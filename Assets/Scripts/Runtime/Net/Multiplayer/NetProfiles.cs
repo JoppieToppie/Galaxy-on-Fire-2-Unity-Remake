@@ -653,7 +653,7 @@ namespace GoF2Remake.Multiplayer
         sealed class PendingDeathPenalty
         {
             public string id;
-            public long dueUtc;
+            public long dueUtc, deathUtc, cargoDueUtc, equipmentDueUtc;
             public int origin, respawn, emergencyShip;
             public int deathOrbit;
             public bool hasDeathOrbit;
@@ -707,32 +707,68 @@ namespace GoF2Remake.Multiplayer
             if (respawn < 0) return false;
             save.deathRecoveries ??= new List<DeathRecovery>();
             save.equipment ??= new List<ItemStack>();
-            // Purchased equipment on emergency loaners remains the player's property.
-            var drop = save.deathLoaner ? null : save.equipment.Find(x => x != null && !x.builtIn && x.amount > 0 && NetGuard.Item(x.item) &&
-                NetGame.Db.Item(x.item)?.TypeId == 3 && save.unsaleable?.Contains(x.item) != true);
-            if (drop != null)
+            // The loss roll is stable across retries of the same durable death intent.
+            var lossRandom = new System.Random(unchecked((int)System.Convert.ToUInt32(pending.id.Substring(0, 8), 16)));
+            if (!save.deathLoaner || Modding.ModPvpPiracy.RentalDeathEquipmentLoss)
             {
-                if (canSpawnLoot) droppedItem = drop.item;
-                if (--drop.amount == 0) save.equipment.Remove(drop);
+                for (int n = 0; n < Modding.ModPvpPiracy.EquipmentLossCount; n++)
+                {
+                    if (lossRandom.Next(100) >= Modding.ModPvpPiracy.EquipmentLossChancePercent) continue;
+                    var drop = save.equipment.Find(x => x != null && !x.builtIn && x.amount > 0 && NetGuard.Item(x.item) &&
+                        (!Modding.ModPvpPiracy.ProtectEquippedWeapons || NetGame.Db.Item(x.item)?.TypeId == 3) &&
+                        save.unsaleable?.Contains(x.item) != true);
+                    if (drop == null) break;
+                    if (canSpawnLoot && droppedItem < 0) droppedItem = drop.item;
+                    if (--drop.amount == 0) save.equipment.Remove(drop);
+                }
             }
-            // Return surviving personal fittings immediately, independently of hull/cargo recovery.
-            // Merge duplicate mounted stacks into a normal cargo inventory; never mint rental gear.
             var returnedEquipment = new List<ItemStack>();
-            if (!AddRecoveryStacks(returnedEquipment, RecoveryStacks(save.equipment)))
+            var gear = RecoveryStacks(save.equipment);
+            var cargo = RecoveryStacks(save.cargo);
+            long deathUtc = pending.deathUtc > 0 ? pending.deathUtc : pending.dueUtc - Modding.ModPvpPiracy.ShipRecoverySeconds;
+            long gearDue = pending.deathUtc > 0 ? pending.equipmentDueUtc : deathUtc + Modding.ModPvpPiracy.EquipmentRecoverySeconds;
+            long cargoDue = pending.deathUtc > 0 ? pending.cargoDueUtc : deathUtc + Modding.ModPvpPiracy.CargoRecoverySeconds;
+            // Each distinct deadline gets its own durable record. Equal deadlines share a record.
+            var records = new Dictionary<long, DeathRecovery>();
+            DeathRecovery At(long due)
             {
-                droppedItem = -1;
-                return false;
+                if (!records.TryGetValue(due, out var record))
+                {
+                    record = new DeathRecovery { id = pending.id + "-" + due, dueUtc = due, originStation = pending.origin,
+                        cargo = new List<ItemStack>(), equipment = new List<ItemStack>() };
+                    records.Add(due, record);
+                }
+                return record;
             }
-            var recovery = new DeathRecovery
+            if (!save.deathLoaner)
             {
-                id = pending.id, dueUtc = pending.dueUtc, originStation = pending.origin,
-                hasHull = !save.deathLoaner,
-                hull = !save.deathLoaner ? new StoredShip(save.ship, 0, save.shipMods) : null,
-                cargo = RecoveryStacks(save.cargo), equipment = new List<ItemStack>()
-            };
-            recovery.refundCredits = RecoveryRefund(save.ship, recovery.hasHull, recovery.cargo);
-            if (recovery.hasHull || recovery.cargo.Count > 0)
-                save.deathRecoveries.Add(recovery);
+                var hull = At(pending.dueUtc);
+                hull.hasHull = true;
+                hull.hull = new StoredShip(save.ship, 0, save.shipMods);
+                hull.refundCredits = RecoveryRefund(save.ship, true, hull.cargo);
+            }
+            if (cargo.Count > 0)
+            {
+                if (cargoDue <= deathUtc)
+                {
+                    if (!AddRecoveryStacks(returnedEquipment, cargo)) { droppedItem = -1; return false; }
+                }
+                else
+                {
+                    var record = At(cargoDue);
+                    record.cargo = cargo;
+                    record.refundCredits = Session.SaturatingAdd(record.refundCredits, RecoveryRefund(save.ship, false, cargo));
+                }
+            }
+            if (gear.Count > 0)
+            {
+                if (gearDue <= deathUtc)
+                {
+                    if (!AddRecoveryStacks(returnedEquipment, gear)) { droppedItem = -1; return false; }
+                }
+                else At(gearDue).equipment = gear;
+            }
+            foreach (var record in records.Values) save.deathRecoveries.Add(record);
             save.ship = emergencyShip;
             save.deathLoaner = true;
             save.shipMods = new List<int>();
@@ -784,10 +820,14 @@ namespace GoF2Remake.Multiplayer
                     NetFactions.DeathRespawnStation(pilot, save.lastDockedStation, pilot.DeathOrigin);
                 // Record the death before requiring a valid emergency hull or docking destination.
                 // Recovery will retry when the world/mod configuration becomes usable again.
+                long deathUtc = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
                 pending = new PendingDeathPenalty
                 {
                     id = pilot.RecordedDeathPenaltyId ?? Guid.NewGuid().ToString("N"),
-                    dueUtc = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + Modding.ModPvpPiracy.ShipRecoverySeconds,
+                    deathUtc = deathUtc,
+                    dueUtc = deathUtc + Modding.ModPvpPiracy.ShipRecoverySeconds,
+                    cargoDueUtc = deathUtc + Modding.ModPvpPiracy.CargoRecoverySeconds,
+                    equipmentDueUtc = deathUtc + Modding.ModPvpPiracy.EquipmentRecoverySeconds,
                     origin = save.lastDockedStation >= 0 ? save.lastDockedStation : pilot.DeathOrigin,
                     respawn = respawn, emergencyShip = emergencyShip,
                     deathOrbit = pilot.DeathOrigin, hasDeathOrbit = true
@@ -812,7 +852,7 @@ namespace GoF2Remake.Multiplayer
                 Session.LastDockedStation = save.lastDockedStation;
             }
             else if (refresh) RefreshProfile(client);
-            if (refresh) NetState.Instance?.Notify(client, "Surviving fitted equipment returned to your hold. Ship and original cargo recovery scheduled where applicable. Your emergency hull has no trade-in value.");
+            if (refresh) NetState.Instance?.Notify(client, "Death recovery applied according to server rules. Your emergency hull has no trade-in value.");
             return true;
         }
 
@@ -904,6 +944,7 @@ namespace GoF2Remake.Multiplayer
         internal static bool TakeBountyEquipment(NetPlayer pilot, out int item)
         {
             item = -1;
+            if (Modding.ModPvpPiracy.EquipmentLossCount == 0 || UnityEngine.Random.Range(0, 100) >= Modding.ModPvpPiracy.EquipmentLossChancePercent) return false;
             ulong client = pilot.OwnerClientId;
             if (!Controls(client) || NetPlayerStations.ProfileWritesBlocked) return false;
             string account = AccountOf(client);
@@ -913,7 +954,7 @@ namespace GoF2Remake.Multiplayer
             var equipment = host ? Session.Equipment : save.equipment;
             // Integrated equipment is part of the hull and regenerated when docking. Dropping it would mint loot.
             var mount = equipment?.Find(s => s != null && !s.builtIn && s.amount > 0 && NetGuard.Item(s.item) &&
-                NetGame.Db.Item(s.item)?.TypeId == 3 &&
+                (!Modding.ModPvpPiracy.ProtectEquippedWeapons || NetGame.Db.Item(s.item)?.TypeId == 3) &&
                 !(host ? Session.Unsaleable.Contains(s.item) : save.unsaleable?.Contains(s.item) == true));
             if (mount == null) return false;
             item = mount.item;
