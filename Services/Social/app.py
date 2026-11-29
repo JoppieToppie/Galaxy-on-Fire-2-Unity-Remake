@@ -55,9 +55,9 @@ def social():
         try: c.execute("INSERT INTO nonces VALUES(?,?,?)",(identity,nonce,now+120))
         except sqlite3.IntegrityError: return fail(401)
         c.execute("INSERT OR IGNORE INTO players(id,name) VALUES(?,?)",(identity,name))
-        c.execute("UPDATE players SET name=?,seen=?,server=? WHERE id=?",(name,now,server,identity))
+        c.execute("UPDATE players SET name=?,seen=?,server=CASE WHEN share=1 AND invisible=0 THEN ? ELSE '' END WHERE id=?",(name,now,server,identity))
         if op=="privacy":
-            c.execute("UPDATE players SET invisible=?,share=? WHERE id=?",(int(p["invisible"]),int(p["share"]),identity))
+            c.execute("UPDATE players SET invisible=?,share=?,server=? WHERE id=?",(int(p["invisible"]),int(p["share"]),server if p["share"] and not p["invisible"] else "",identity))
         if op in ("request","accept","remove","block","unblock"):
             a,b=identity,target
             def state(x,y):
@@ -69,7 +69,8 @@ def social():
                 c.execute("DELETE FROM links WHERE src=? AND dst=? AND state!='blocked'",(x,y))
             own,other=state(a,b),state(b,a)
             if op=="block":
-                delete(b,a); put(a,b,"blocked")
+                if own is not None or c.execute("SELECT count(*) FROM links WHERE src=?",(a,)).fetchone()[0]<200:
+                    delete(b,a); put(a,b,"blocked")
             elif op=="unblock":
                 c.execute("DELETE FROM links WHERE src=? AND dst=? AND state='blocked'",(a,b))
             elif op=="remove":
@@ -82,8 +83,8 @@ def social():
                     put(a,b,"friend"); put(b,a,"friend")
         me=c.execute("SELECT invisible,share FROM players WHERE id=?",(identity,)).fetchone()
         rows=[]
-        for r in c.execute("""SELECT p.*, l.state, l.src FROM links l JOIN players p ON p.id=CASE WHEN l.src=? THEN l.dst ELSE l.src END WHERE (l.src=? OR l.dst=?) AND (l.state='pending' OR l.src=?)""",(identity,identity,identity,identity)):
+        for r in c.execute("""SELECT p.*, l.state, l.src, CASE WHEN l.src=? THEN l.dst ELSE l.src END AS peer FROM links l LEFT JOIN players p ON p.id=CASE WHEN l.src=? THEN l.dst ELSE l.src END WHERE (l.src=? OR l.dst=?) AND (l.state='pending' OR l.src=?)""",(identity,identity,identity,identity,identity)):
             state=r["state"]
             online=state=="friend" and not r["invisible"] and now-r["seen"]<90
-            rows.append(dict(id=r["id"],name=r["name"],state=("incoming" if r["src"]!=identity else "outgoing") if state=="pending" else state,online=bool(online),server=r["server"] if online and r["share"] else ""))
+            rows.append(dict(id=r["peer"],name=r["name"] or r["peer"][:12],state=("incoming" if r["src"]!=identity else "outgoing") if state=="pending" else state,online=bool(online),server=r["server"] if online and r["share"] else ""))
         return jsonify(id=identity,invisible=bool(me["invisible"]),share=bool(me["share"]),friends=rows)
