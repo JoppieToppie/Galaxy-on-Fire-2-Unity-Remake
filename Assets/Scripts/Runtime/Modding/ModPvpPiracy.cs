@@ -25,6 +25,7 @@ namespace GoF2Remake.Modding
         public static int EquipmentLossChancePercent { get; private set; } = 100;
         public static int EquipmentRecoverySeconds { get; private set; } = 0;
         public static int CargoRecoverySeconds { get; private set; } = 1800;
+        public static bool RecoverCargoOnDeath { get; private set; } = true;
         public static bool SecureZoneDeathPenalty { get; private set; } = false;
         public static bool PirateSecureZoneDeathPenalty { get; private set; } = true;
         public static bool RentalEquipmentOccupiesSlots { get; private set; } = true;
@@ -100,7 +101,7 @@ namespace GoF2Remake.Modding
                 throw new ModJsonException($"{File}: rentalEquipmentOccupiesSlots must be a boolean.");
             if (ModJson.Get(options, "rentalDeathEquipmentLoss") is JToken rentalDeathEquipmentLoss && rentalDeathEquipmentLoss.Type != JTokenType.Boolean)
                 throw new ModJsonException($"{File}: rentalDeathEquipmentLoss must be a boolean.");
-            foreach (var key in new[] { "autoMountRecoveredEquipment", "rentalFillEmptySlotsOnly" })
+            foreach (var key in new[] { "autoMountRecoveredEquipment", "rentalFillEmptySlotsOnly", "recoverCargoOnDeath" })
                 if (ModJson.Get(options, key) is JToken setting && setting.Type != JTokenType.Boolean)
                     throw new ModJsonException($"{File}: {key} must be a boolean.");
             if (ModJson.Get(options, "rentalLoadouts") is JToken loadouts)
@@ -142,6 +143,7 @@ namespace GoF2Remake.Modding
             EquipmentLossChancePercent = 100;
             EquipmentRecoverySeconds = 0;
             CargoRecoverySeconds = 1800;
+            RecoverCargoOnDeath = true;
             SecureZoneDeathPenalty = false;
             PirateSecureZoneDeathPenalty = true;
             RentalEquipmentOccupiesSlots = true;
@@ -188,6 +190,7 @@ namespace GoF2Remake.Modding
                     EquipmentLossChancePercent = Mathf.Clamp(ModJson.Int(options, "equipmentLossChancePercent", EquipmentLossChancePercent, File), 0, 100);
                     EquipmentRecoverySeconds = Mathf.Clamp(ModJson.Int(options, "equipmentRecoverySeconds", EquipmentRecoverySeconds, File), 0, 604800);
                     CargoRecoverySeconds = Mathf.Clamp(ModJson.Int(options, "cargoRecoverySeconds", recovery, File), 0, 604800);
+                    RecoverCargoOnDeath = ModJson.Bool(options, "recoverCargoOnDeath", RecoverCargoOnDeath, File);
                     SecureZoneDeathPenalty = ModJson.Bool(options, "secureZoneDeathPenalty", SecureZoneDeathPenalty, File);
                     PirateSecureZoneDeathPenalty = ModJson.Bool(options, "pirateSecureZoneDeathPenalty", PirateSecureZoneDeathPenalty, File);
                     RentalEquipmentOccupiesSlots = ModJson.Bool(options, "rentalEquipmentOccupiesSlots", RentalEquipmentOccupiesSlots, File);

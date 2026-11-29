@@ -41,6 +41,7 @@ All fields below are optional; these are the defaults.
   "equipmentLossChancePercent": 100,
   "equipmentRecoverySeconds": 0,
   "cargoRecoverySeconds": 1800,
+  "recoverCargoOnDeath": true,
   "shipRecoverySeconds": 1800,
   "secureZoneDeathPenalty": false,
   "pirateSecureZoneDeathPenalty": true,
@@ -54,7 +55,7 @@ All fields below are optional; these are the defaults.
 
 The loss count (0–100) is the maximum number of individual item units selected per death; each attempt has the configured percentage chance (0–100). Weapon protection excludes primary, secondary and turret fittings from this loss. Rental death loss applies to personally owned fittings on the emergency hull, never to the rental fittings themselves. Secure-zone switches apply to multiplayer death penalties; arena matches remain exempt.
 
-Equipment and cargo recovery delays accept 0–604800 seconds; zero returns those assets immediately to the hold. Cargo defaults to the ship delay when omitted. Ship recovery accepts 1–604800 seconds. Different deadlines create separate persistent recovery records; existing queued records keep their deadlines. With delayed cargo, existing storage/refund rules apply.
+Equipment and cargo recovery delays accept 0–604800 seconds; zero returns those assets immediately to the hold. Cargo defaults to the ship delay when omitted. Ship recovery accepts 1–604800 seconds. Different deadlines create separate persistent recovery records; existing queued records keep their deadlines. With delayed cargo, existing storage/refund rules apply. Set `recoverCargoOnDeath` to false to permanently discard original hold cargo on a penalized death (including emergency hull deaths), with no recovery record or refund for that cargo. Surviving fitted equipment and hull recovery are unchanged. This policy is recorded in the durable death intent; existing pending deaths and queued recoveries retain their original treatment. Secure/arena exemptions are unchanged.
 
 Rental loadout keys are base ship indices or stable mod ship references; values are arrays of item indices (one unit per entry). An empty array grants no rental items. Missing hull entries use the standard rental loadout. Invalid or class-incompatible fittings are skipped; when slot occupancy is enabled, rentals consume available slots. True hull-integrated items remain distinct.
 

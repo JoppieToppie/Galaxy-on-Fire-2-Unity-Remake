@@ -657,6 +657,8 @@ namespace GoF2Remake.Multiplayer
             public int origin, respawn, emergencyShip;
             public int deathOrbit;
             public bool hasDeathOrbit;
+            // False for older journal entries: preserve their original recovery behavior.
+            public bool discardCargo;
         }
 
         static string PendingDeathPath(string account) => ProfilePath(account) + ".pending-death";
@@ -726,7 +728,8 @@ namespace GoF2Remake.Multiplayer
             }
             var returnedEquipment = new List<ItemStack>();
             var gear = RecoveryStacks(save.equipment);
-            var cargo = RecoveryStacks(save.cargo);
+            // Honor the recorded policy on retries; surviving fitted gear is handled separately.
+            var cargo = pending.discardCargo ? new List<ItemStack>() : RecoveryStacks(save.cargo);
             long deathUtc = pending.deathUtc > 0 ? pending.deathUtc : pending.dueUtc - Modding.ModPvpPiracy.ShipRecoverySeconds;
             long gearDue = pending.deathUtc > 0 ? pending.equipmentDueUtc : deathUtc + Modding.ModPvpPiracy.EquipmentRecoverySeconds;
             long cargoDue = pending.deathUtc > 0 ? pending.cargoDueUtc : deathUtc + Modding.ModPvpPiracy.CargoRecoverySeconds;
@@ -837,6 +840,7 @@ namespace GoF2Remake.Multiplayer
                     deathUtc = deathUtc,
                     dueUtc = deathUtc + Modding.ModPvpPiracy.ShipRecoverySeconds,
                     cargoDueUtc = deathUtc + Modding.ModPvpPiracy.CargoRecoverySeconds,
+                    discardCargo = !Modding.ModPvpPiracy.RecoverCargoOnDeath,
                     equipmentDueUtc = deathUtc + Modding.ModPvpPiracy.EquipmentRecoverySeconds,
                     origin = save.lastDockedStation >= 0 ? save.lastDockedStation : pilot.DeathOrigin,
                     respawn = respawn, emergencyShip = emergencyShip,
