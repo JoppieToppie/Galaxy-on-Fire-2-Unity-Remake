@@ -57,6 +57,27 @@ namespace GoF2Remake.Multiplayer
                 if (name.Length > 0)
                     NetNews.Post(NetNews.Kind.Pilot, $"New pilot in the sector: {NetNews.Safe(NetGame.Clean(name))} registers at Dis", -1, "newpilot", 120f);
             }
+            // Credentials always authenticate the root; only the selected character is loaded.
+            var root = CharacterRoot(account);
+            if (root == null)
+            {
+                NetGame.Kick(client, "Character account is unavailable. Contact the administrator.");
+                return;
+            }
+            int selectedSlot = Math.Max(1, root.selectedCharacterSlot);
+            var selected = selectedSlot == 1 ? root :
+                index.accounts.Find(a => a.characterRoot == root.id && a.characterSlot == selectedSlot);
+            if (selected == null)
+            {
+                NetGame.Kick(client, "Selected character is unavailable. Contact the administrator.");
+                return;
+            }
+            if (HasOtherCharacterOnline(root.id, selected.id))
+            {
+                NetGame.Kick(client, "Another character on your account is still connected. Disconnect it first.");
+                return;
+            }
+            account = selected;
             if (!NetFactions.ReplayPendingReputation(account.id) || !ReplayPendingDeath(account.id))
             {
                 NetGame.Kick(client, "Your reputation or death recovery transaction is pending. Reconnect after the server recovers it.");
@@ -85,10 +106,10 @@ namespace GoF2Remake.Multiplayer
             if (account != null)
             {
                 if (name.Length > 0) account.name = name;
-                account.lastSeen = Now();
-                if (IsHostClient(client) && account.role < NetModeration.Master)
+                account.lastSeen = root.lastSeen = Now();
+                if (IsHostClient(client) && root.role < NetModeration.Master)
                 {
-                    account.role = NetModeration.Master;   // the world's owner
+                    root.role = NetModeration.Master;   // the world's owner
                     Debug.Log($"Server: the host ({account.name}) is this world's master admin.");
                 }
                 SaveIndex();
@@ -150,6 +171,14 @@ namespace GoF2Remake.Multiplayer
                     if (logins.TryGetValue(pair.Value.to, out var to)) Promote(to);
                 }
         }
+        static bool HasOtherCharacterOnline(string root, string selected)
+        {
+            foreach (var login in logins.Values)
+                if (login.account != null && login.account.id != selected && CharacterRootId(login.account.id) == root)
+                    return true;
+            return false;
+        }
+
         static Login ControllerOf(Account account)
         {
             foreach (var l in logins.Values) if (l.account == account && l.controller) return l;
