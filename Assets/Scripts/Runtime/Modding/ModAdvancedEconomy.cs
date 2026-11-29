@@ -247,7 +247,7 @@ namespace GoF2Remake.Modding
         public static int SurplusDiscount { get; private set; } = 30;
         public static int WarMarkup { get; private set; } = 50;
         public static int TransportPerHop { get; private set; } = 5;
-        public static int SellSpread { get; private set; } = 10;
+        public static int SellSpread { get; private set; } = 0;
         public static bool PlayerGateRouting { get; private set; }
         public static bool RestrictedGateRouting { get; private set; }
         public static bool AutomaticRoutes { get; private set; }
@@ -305,7 +305,7 @@ namespace GoF2Remake.Modding
                 - Math.Min(1, Math.Max(0, ratio - 1)) * surplus / 100.0
                 + Math.Clamp(pressure, 0, 100) * war / 10000.0 + Math.Max(0, hops) * freight / 100.0;
             int buy = (int)Math.Clamp(Math.Round(basis * Math.Clamp(multiplier, 0.1, 20)), 1, int.MaxValue);
-            int sell = (int)Math.Clamp(Math.Floor((long)buy * (100 - Math.Clamp(spread, 1, 99)) / 100.0), 0, buy);
+            int sell = (int)Math.Clamp(Math.Floor((long)buy * (100 - Math.Clamp(spread, 0, 99)) / 100.0), 0, buy);
             return (buy, sell);
         }
 
@@ -367,7 +367,7 @@ namespace GoF2Remake.Modding
             DynamicPricing = TransportCosts = PlayerMarketTrade = NpcConstructionSupply = false;
             NpcConstructionUnits = 100;
             PlayerMarketBudget = 0; PlayerMarketUnits = 100;
-            ScarcityMarkup = 100; SurplusDiscount = 30; WarMarkup = 50; TransportPerHop = 5; SellSpread = 10;
+            ScarcityMarkup = 100; SurplusDiscount = 30; WarMarkup = 50; TransportPerHop = 5; SellSpread = 0;
             AutoCapacity = 100; AutoWarLoss = 0; TicksPerHop = 1; MaxAutoHops = 8;
             PhysicalFreight = false; RhinoCapacity = 2500; CormorantCapacity = 400;
             FreightPerOrbit = 4; FreightSalvagePercent = 25; RhinoShip = 51; CormorantShip = 36;
@@ -530,7 +530,7 @@ namespace GoF2Remake.Modding
             int surplus = Math.Clamp(ModJson.Int(o, "surplusDiscountPercent", 30, File), 0, 90);
             int warPrice = Math.Clamp(ModJson.Int(o, "warMarkupPercent", 50, File), 0, 500);
             int freightPrice = Math.Clamp(ModJson.Int(o, "transportCostPerHopPercent", 5, File), 0, 100);
-            int spread = Math.Clamp(ModJson.Int(o, "sellSpreadPercent", 10, File), 1, 99);
+            int spread = Math.Clamp(ModJson.Int(o, "sellSpreadPercent", 0, File), 0, 99);
             bool playerGates = ModJson.Bool(o, "playerGateRouting", false, File);
             bool restrictedGates = ModJson.Bool(o, "restrictedGateRouting", false, File);
             bool automatic = ModJson.Bool(o, "automaticRoutes", false, File);
