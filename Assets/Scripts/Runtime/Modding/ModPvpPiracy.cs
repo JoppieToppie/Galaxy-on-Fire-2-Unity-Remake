@@ -19,6 +19,16 @@ namespace GoF2Remake.Modding
         public static int NpcBountyIncrement { get; private set; } = 10000;
         public static int ShipRecoverySeconds { get; private set; } = 1800;
 
+        public static bool ProtectEquippedWeapons { get; private set; } = true;
+        public static int EquipmentLossCount { get; private set; } = 1;
+        public static int EquipmentLossChancePercent { get; private set; } = 100;
+        public static int EquipmentRecoverySeconds { get; private set; } = 0;
+        public static int CargoRecoverySeconds { get; private set; } = 1800;
+        public static bool SecureZoneDeathPenalty { get; private set; } = false;
+        public static bool PirateSecureZoneDeathPenalty { get; private set; } = true;
+        public static bool RentalEquipmentOccupiesSlots { get; private set; } = true;
+        public static bool RentalDeathEquipmentLoss { get; private set; } = false;
+
         // Pirate crews are quicker to retaliate than ordinary factions.
         public static float PirateHullTolerance(bool extreme) => extreme ? 0.05f : 0.10f;
         public static float PirateEmpTolerance(bool extreme) => extreme ? 0.10f : 0.15f;
@@ -58,6 +68,24 @@ namespace GoF2Remake.Modding
             ModJson.Int(options, "playerKillsForBounty", 5, File);
             ModJson.Int(options, "npcKillsForBounty", 5, File);
             ModJson.Int(options, "shipRecoverySeconds", 1800, File);
+            if (ModJson.Get(options, "protectEquippedWeapons") is JToken protectEquippedWeapons && protectEquippedWeapons.Type != JTokenType.Boolean)
+                throw new ModJsonException($"{File}: protectEquippedWeapons must be a boolean.");
+            if (ModJson.Get(options, "equipmentLossCount") is JToken equipmentLossCount && equipmentLossCount.Type != JTokenType.Integer)
+                throw new ModJsonException($"{File}: equipmentLossCount must be an integer.");
+            if (ModJson.Get(options, "equipmentLossChancePercent") is JToken equipmentLossChancePercent && equipmentLossChancePercent.Type != JTokenType.Integer)
+                throw new ModJsonException($"{File}: equipmentLossChancePercent must be an integer.");
+            if (ModJson.Get(options, "equipmentRecoverySeconds") is JToken equipmentRecoverySeconds && equipmentRecoverySeconds.Type != JTokenType.Integer)
+                throw new ModJsonException($"{File}: equipmentRecoverySeconds must be an integer.");
+            if (ModJson.Get(options, "cargoRecoverySeconds") is JToken cargoRecoverySeconds && cargoRecoverySeconds.Type != JTokenType.Integer)
+                throw new ModJsonException($"{File}: cargoRecoverySeconds must be an integer.");
+            if (ModJson.Get(options, "secureZoneDeathPenalty") is JToken secureZoneDeathPenalty && secureZoneDeathPenalty.Type != JTokenType.Boolean)
+                throw new ModJsonException($"{File}: secureZoneDeathPenalty must be a boolean.");
+            if (ModJson.Get(options, "pirateSecureZoneDeathPenalty") is JToken pirateSecureZoneDeathPenalty && pirateSecureZoneDeathPenalty.Type != JTokenType.Boolean)
+                throw new ModJsonException($"{File}: pirateSecureZoneDeathPenalty must be a boolean.");
+            if (ModJson.Get(options, "rentalEquipmentOccupiesSlots") is JToken rentalEquipmentOccupiesSlots && rentalEquipmentOccupiesSlots.Type != JTokenType.Boolean)
+                throw new ModJsonException($"{File}: rentalEquipmentOccupiesSlots must be a boolean.");
+            if (ModJson.Get(options, "rentalDeathEquipmentLoss") is JToken rentalDeathEquipmentLoss && rentalDeathEquipmentLoss.Type != JTokenType.Boolean)
+                throw new ModJsonException($"{File}: rentalDeathEquipmentLoss must be a boolean.");
             var emergency = ModJson.Get(options, "emergencyShip");
             if (emergency != null)
             {
@@ -80,6 +108,15 @@ namespace GoF2Remake.Modding
             NpcBountyIncrement = 10000;
             ShipRecoverySeconds = 1800;
             EmergencyShipReference = "10";
+            ProtectEquippedWeapons = true;
+            EquipmentLossCount = 1;
+            EquipmentLossChancePercent = 100;
+            EquipmentRecoverySeconds = 0;
+            CargoRecoverySeconds = 1800;
+            SecureZoneDeathPenalty = false;
+            PirateSecureZoneDeathPenalty = true;
+            RentalEquipmentOccupiesSlots = true;
+            RentalDeathEquipmentLoss = false;
             warnedEmergencyShip = null;
             foreach (var mod in ModManager.Active)
             {
@@ -114,6 +151,15 @@ namespace GoF2Remake.Modding
                     MaximumNpcBounty = Mathf.Max(1, ModJson.Int(options, "maximumNpcBounty", MaximumNpcBounty, File));
                     NpcBountyIncrement = Mathf.Max(1, ModJson.Int(options, "npcBountyIncrement", NpcBountyIncrement, File));
                     ShipRecoverySeconds = recovery;
+                    ProtectEquippedWeapons = ModJson.Bool(options, "protectEquippedWeapons", ProtectEquippedWeapons, File);
+                    EquipmentLossCount = Mathf.Clamp(ModJson.Int(options, "equipmentLossCount", EquipmentLossCount, File), 0, 100);
+                    EquipmentLossChancePercent = Mathf.Clamp(ModJson.Int(options, "equipmentLossChancePercent", EquipmentLossChancePercent, File), 0, 100);
+                    EquipmentRecoverySeconds = Mathf.Clamp(ModJson.Int(options, "equipmentRecoverySeconds", EquipmentRecoverySeconds, File), 0, 604800);
+                    CargoRecoverySeconds = Mathf.Clamp(ModJson.Int(options, "cargoRecoverySeconds", recovery, File), 0, 604800);
+                    SecureZoneDeathPenalty = ModJson.Bool(options, "secureZoneDeathPenalty", SecureZoneDeathPenalty, File);
+                    PirateSecureZoneDeathPenalty = ModJson.Bool(options, "pirateSecureZoneDeathPenalty", PirateSecureZoneDeathPenalty, File);
+                    RentalEquipmentOccupiesSlots = ModJson.Bool(options, "rentalEquipmentOccupiesSlots", RentalEquipmentOccupiesSlots, File);
+                    RentalDeathEquipmentLoss = ModJson.Bool(options, "rentalDeathEquipmentLoss", RentalDeathEquipmentLoss, File);
                 }
                 catch (ModJsonException e) { Debug.LogWarning($"[{mod.Id}] {e.Message}"); }
             }
