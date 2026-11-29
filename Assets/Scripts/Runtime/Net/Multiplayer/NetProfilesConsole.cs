@@ -104,38 +104,50 @@ namespace GoF2Remake.Multiplayer
                 : $"Slot {slot} selected. Disconnect normally to save this character, then rejoin the server.";
         }
 
+        internal static bool IsLiveCharacter(string id) => !string.IsNullOrEmpty(id) &&
+            index?.accounts.Exists(a => a.id == id && !a.characterDeleted) == true;
+
         static string CharacterDeletionBlock(Account target)
         {
             if (target == null || target.characterDeleted) return "That character slot is empty.";
             if (IsOnline(target.id)) return "Switch to another character and reconnect before deleting this one.";
             if (HasPendingDeath(target.id) || NetFactions.HasPendingReputation(target.id))
                 return "This character has an unresolved server transaction.";
-            // Require an explicit faction departure, rather than silently transferring leadership or market obligations.
-            if (NetFactions.Of(target.id) != null)
-                return "Leave the faction first (transfer leadership if necessary).";
+            var faction = NetFactions.Of(target.id);
+            bool dissolving = faction != null && faction.members.Count == 1;
+            bool ValidSuccessor(string id) => IsLiveCharacter(id) && id != target.id;
+            bool StationHasSuccession(PlayerStationRecord station)
+            {
+                if (station == null || station.retired || station.offeredForClaimUtc > 0) return true;
+                if (station.ownershipType == PlayerStationOwnershipType.Individual)
+                    return station.ownerProfile != target.id || ValidSuccessor(station.individualSuccessorProfile);
+                if (!dissolving || station.ownerFactionId != faction.id) return true;
+                return (station.factionSuccessorType == PlayerStationOwnershipType.Faction &&
+                        station.factionSuccessorFactionId != faction.id &&
+                        NetFactions.FindById(station.factionSuccessorFactionId) != null) ||
+                    (station.factionSuccessorType == PlayerStationOwnershipType.Individual &&
+                        ValidSuccessor(station.factionSuccessorProfile)) ||
+                    ValidSuccessor(station.originalBuilderProfile);
+            }
             if (NetPlayerStations.Stations != null)
                 foreach (var station in NetPlayerStations.Stations)
-                {
-                    if (station == null) continue;
-                    if (!station.retired && (station.ownerProfile == target.id ||
-                        station.originalBuilderProfile == target.id && station.builderRightsRelinquishedUtc == 0))
-                        return "Transfer station ownership and relinquish builder rights before deleting this character.";
-                    if (station.individualSuccessorProfile == target.id || station.factionSuccessorProfile == target.id ||
-                        station.factionSuccessorDelegateProfile == target.id || station.pendingTransfer?.targetProfile == target.id ||
-                        station.pendingTransfer?.proposedBy == target.id ||
-                        station.dryDockBuilding && station.dryDockBuilderProfile == target.id ||
-                        station.listings?.Exists(x => x != null && x.sellerProfile == target.id) == true ||
-                        station.shipListings?.Exists(x => x != null && x.sellerProfile == target.id) == true ||
-                        station.buyOrders?.Exists(x => x != null && x.fundedByProfile == target.id) == true ||
-                        station.factoryJobs?.Exists(x => x != null && x.operatorProfile == target.id) == true ||
-                        station.factoryRepeatOrders?.Exists(x => x != null && x.createdByProfile == target.id) == true)
-                        return "Resolve outstanding station transactions, orders and appointments before deleting this character.";
-                }
+                    if (!StationHasSuccession(station))
+                        return $"Station {station.name} has no valid successor. Nominate one before deleting this character.";
             if (NetPlayerStations.Jumpgates != null)
                 foreach (var gate in NetPlayerStations.Jumpgates)
-                    if (gate != null && !gate.permanentlyDestroyed && (gate.ownerProfile == target.id ||
-                        gate.building && gate.constructionIssuerProfile == target.id))
-                        return "Transfer jumpgate ownership or finish its construction before deletion.";
+                {
+                    if (gate == null || gate.permanentlyDestroyed) continue;
+                    bool affected = gate.ownershipType == PlayerStationOwnershipType.Individual
+                        ? gate.ownerProfile == target.id
+                        : dissolving && gate.ownerFactionId == faction.id;
+                    if (!affected) continue;
+                    PlayerStationRecord sponsor = null;
+                    if (NetPlayerStations.Stations != null)
+                        foreach (var station in NetPlayerStations.Stations)
+                            if (station != null && station.id == gate.sponsorStationId) { sponsor = station; break; }
+                    if (sponsor == null || sponsor.retired || !StationHasSuccession(sponsor))
+                        return "A jumpgate has no valid sponsoring station succession. Resolve its ownership before deletion.";
+                }
             return null;
         }
 
@@ -164,6 +176,14 @@ namespace GoF2Remake.Multiplayer
                 target.characterDeleted = false;
                 root.selectedCharacterSlot = oldSelection;
                 return "Character deletion could not be saved.";
+            }
+            if (!NetFactions.TryRemoveDeletedCharacter(target.id))
+            {
+                target.characterDeleted = false;
+                root.selectedCharacterSlot = oldSelection;
+                if (!Write(IndexPath, JsonUtility.ToJson(index, true)))
+                    Debug.LogError("Server: character deletion rollback could not be saved.");
+                return "Faction departure could not be saved safely. Try again after resolving pending station transactions.";
             }
             recoveryDue.Remove(target.id);
             BackUp(ProfilePath(target.id));
