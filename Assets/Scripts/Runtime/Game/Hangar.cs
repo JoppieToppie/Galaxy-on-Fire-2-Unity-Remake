@@ -448,7 +448,7 @@ namespace GoF2Remake.Data
             if (e == null || e.builtIn || db == null) return false;
             var it = db.Item(e.item);
             if (!Replaceable(it)) return false;
-            foreach (var b in db.BuiltInItems(Session.ShipIndex)) if (Shop.KindOf(db.Item(b.item)) == Shop.KindOf(it)) return true;
+            foreach (var b in Modding.ModPvpPiracy.RentalEquipmentOccupiesSlots ? db.BuiltInItems(Session.ShipIndex) : HullBuiltInItems(db, Session.ShipIndex, Session.DeathLoaner)) if (Shop.KindOf(db.Item(b.item)) == Shop.KindOf(it)) return true;
             return false;
         }
 
@@ -460,7 +460,7 @@ namespace GoF2Remake.Data
             !db.BuiltInItems(Session.ShipIndex).Exists(b => b.item == e.item);
 
         public static bool TakesSlot(Database db, ItemStack e) =>
-            e != null && (e.builtIn ? RentalBuiltIn(db, e) : !InBuiltInPlace(db, e));
+            e != null && (e.builtIn ? Modding.ModPvpPiracy.RentalEquipmentOccupiesSlots && RentalBuiltIn(db, e) : !InBuiltInPlace(db, e));
 
         /// <summary>Remake mods: the flown ship's built-in items (ships.json "integrated": "items", Database.BuiltInItems) as
         /// built-in stacks first in Session.Equipment, so everything that reads the mounted items (stats, guns, devices) has
@@ -549,7 +549,7 @@ namespace GoF2Remake.Data
             for (int j = 0; j < want.Count; j++)
             {
                 if (matched[j] || replaced[j]) continue;
-                if (RentalBuiltIn(db, new ItemStack(want[j].item, want[j].amount) { builtIn = true }))
+                if (Modding.ModPvpPiracy.RentalEquipmentOccupiesSlots && RentalBuiltIn(db, new ItemStack(want[j].item, want[j].amount) { builtIn = true }))
                 {
                     int type = TypeOfItem(db, want[j].item);
                     var capacity = Modding.KitRules.Slots(db.Ship(Session.ShipIndex));
@@ -561,7 +561,7 @@ namespace GoF2Remake.Data
                 changed = true;
             }
             var slots = Modding.KitRules.Slots(db.Ship(Session.ShipIndex));
-            if (Session.DeathLoaner && slots != null)
+            if (Modding.ModPvpPiracy.RentalEquipmentOccupiesSlots && Session.DeathLoaner && slots != null)
             {
                 for (int type = 0; type <= 3; type++)
                 {
@@ -790,7 +790,7 @@ namespace GoF2Remake.Data
             if (MountedOfType(type).Count < SlotCount(type)) return Result.Ok;
             // A paid primary (or another compatible fitting type) may displace a rental
             // when all ordinary slots are occupied. The rental never enters the hold.
-            swapWith = Session.Equipment.FindIndex(e => RentalBuiltIn(db, e) && TypeOf(e.item) == type);
+            swapWith = Session.Equipment.FindIndex(e => Modding.ModPvpPiracy.RentalEquipmentOccupiesSlots && RentalBuiltIn(db, e) && TypeOf(e.item) == type);
             return swapWith >= 0 ? Result.Swap : Result.NoFreeSlot;
         }
 
