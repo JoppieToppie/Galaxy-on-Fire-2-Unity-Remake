@@ -85,6 +85,8 @@ One root JSON object, edited by **Player-built stations & gates** in the Mod Bui
 | `stockDefenseDecayPercentPerDay` | 1 | Percent decay per day, 0.001..100. |
 | `stockDefenseMinimumIntegrityPercent` | 15 | Decay floor, 15..99 percent. |
 | `playerIdentityEnabled` | false | Boolean permanent pilot identity feature. |
+| `maxCharacterSlots` | 1 | Persistent multiplayer character slots per authenticated account, 1–10. Requires player identity. |
+| `characterSwitchCooldownSeconds` | 300 | Minimum interval between character selections, 0–86400 seconds. |
 | `stationRacePoliciesEnabled`, `stationRaceExemptionsEnabled` | false | Boolean station race policies and exemptions. |
 | `jumpgateRacePoliciesEnabled`, `jumpgateRaceExemptionsEnabled` | false | Boolean jumpgate race policies and exemptions. |
 | `stationRaceMarketLimitPercent` | 0 | Integer 0..100, market policy limit. |
@@ -259,3 +261,10 @@ Legacy mods can still supply `text/npc_population.json` with a `defaultPopulatio
 ## Maintenance and verification
 
 Source references: ModManifest.Read, ModContent, ItemStats, CombatRadar, Gun, WeaponSystem, ModPlayerInfrastructure.Parse, ModShipView, ModNpcFactionWar.Apply, ModPvpPiracy.Apply, PlayerIdentity.ValidateOrigins/CreateOriginProfile, ModWingmen.Apply, NpcShipDogfight and ModFlight. Keep their public data contracts and this reference in step. Do not expose implementation-only variables as mod fields. For any new exposed field, document its JSON location, type, default, bounds, units, effect, multi-mod precedence and multiplayer constraints, and add an example plus a validation test where useful.
+
+
+### Persistent multiplayer character slots
+
+Set `playerIdentityEnabled: true` and `maxCharacterSlots: 3` in the existing `playerInfrastructure.json` object to enable three characters on a persistent multiplayer server. Existing profiles retain their IDs and become slot 1. Additional characters have independent profile IDs, saves, race and portrait, starting assets, faction membership, station ownership and recovery records. Authentication credentials and moderation roles/bans are shared by the original account. Only one character from that account can be connected at a time (existing same-character observer/control behavior is retained).
+
+In the station Multiplayer → Profile → Characters section, choose a slot, then disconnect normally and rejoin. The server also accepts `/character` and `/character <slot>`. Choosing an empty slot creates a new profile; its race and portrait are selected through the existing identity setup. Selection requires the controlling device to be docked and other devices to be disconnected. The configured cooldown is persisted. Lowering the slot limit prevents creating additional slots beyond that limit but does not delete existing characters. There is no deletion or reroll command. Device linking and administrative deletion/pruning of grouped profiles are deliberately restricted until group-safe lifecycle operations are implemented. Co-op campaigns and the local persistent-world host are excluded. Back up the entire ServerProfiles directory before deploying or rolling back this feature.
