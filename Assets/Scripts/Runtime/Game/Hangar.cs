@@ -244,7 +244,7 @@ namespace GoF2Remake.Data
             int forbiddenMoved = ReturnForbiddenFitted(db);
             int reservedMoved = FitReservedSecondarySlots(db, s.secondary);
             var used = new int[5];
-            foreach (var e in Session.Equipment) if (TakesSlot(db, e) && !IsSaleable(e.item)) used[Mathf.Clamp(TypeOfItem(e.item), 0, 4)]++;
+            foreach (var e in Session.Equipment) if (TakesSlot(db, e) && (e.builtIn || !IsSaleable(e.item))) used[Mathf.Clamp(TypeOfItem(e.item), 0, 4)]++;
             // In slot order, so what goes is what sits in the last slots (an item past them first takes an empty one below).
             var bySlot = Enumerable.Range(0, Session.Equipment.Count).OrderBy(i => Session.Equipment[i].slot).ToList();
             var drop = new HashSet<ItemStack>();
@@ -253,7 +253,7 @@ namespace GoF2Remake.Data
             {
                 var e = Session.Equipment[i];
                 int type = Mathf.Clamp(TypeOfItem(e.item), 0, 4);
-                if (!TakesSlot(db, e) || !IsSaleable(e.item)) continue;   // no slot (SyncBuiltIn), or the story's: it stays
+                if (!TakesSlot(db, e) || e.builtIn || !IsSaleable(e.item)) continue;   // no slot (SyncBuiltIn), or the story's: it stays
                 if (used[type] < Slots(type)) used[type]++;
                 else { drop.Add(e); int n = UnitsOf(db, e); if (n > 0) Shop.AddToCargo(e.item, n); moved++; }
             }
@@ -352,7 +352,7 @@ namespace GoF2Remake.Data
             var order = new List<int>();
             if (equipment == null) return order;
             for (int i = 0; i < equipment.Count; i++)
-                if (equipment[i].builtIn && TypeOfItem(db, equipment[i].item) == type) order.Add(i);
+                if (equipment[i].builtIn && !TakesSlot(db, equipment[i]) && TypeOfItem(db, equipment[i].item) == type) order.Add(i);
             int first = order.Count;
             var at = SlotPositions(db, equipment);
             for (int i = 0; i < at.Length; i++)
@@ -371,12 +371,13 @@ namespace GoF2Remake.Data
         {
             if (equipmentIndex < 0 || equipmentIndex >= Session.Equipment.Count) return false;
             var e = Session.Equipment[equipmentIndex];
-            if (!HasSlot(db, e)) return false;
+            if (e.builtIn || !HasSlot(db, e)) return false;
             int type = TypeOf(e.item);
             if (place < 0 || place >= SlotCount(type) || !CanMoveSecondary(equipmentIndex, place)) return false;
             PinSlots(db, Session.Equipment);
             if (e.slot == place + 1) return false;
             var other = Session.Equipment.Find(x => x != e && x.slot == place + 1 && HasSlot(db, x) && TypeOf(x.item) == type);
+            if (other?.builtIn == true) return false;
             if (other != null) other.slot = e.slot;
             e.slot = place + 1;
             return true;
@@ -402,7 +403,7 @@ namespace GoF2Remake.Data
             if (equipmentIndex < 0 || equipmentIndex >= Session.Equipment.Count) return -1;
             var e = Session.Equipment[equipmentIndex];
             int at = SlotPositions(db, Session.Equipment)[equipmentIndex], count = SlotCount(TypeOf(e.item));
-            if (at < 0 || at >= count || count <= 1) return -1;
+            if (e.builtIn || at < 0 || at >= count || count <= 1) return -1;
             for (int i = 1; i < count; i++)
             {
                 int to = (at + direction * i + count) % count;
@@ -431,7 +432,7 @@ namespace GoF2Remake.Data
         {
             var list = new List<int>();
             for (int i = 0; i < Session.Equipment.Count; i++)
-                if (Session.Equipment[i].builtIn || InBuiltInPlace(db, Session.Equipment[i])) list.Add(i);
+                if (!TakesSlot(db, Session.Equipment[i]) && (Session.Equipment[i].builtIn || InBuiltInPlace(db, Session.Equipment[i]))) list.Add(i);
             return list;
         }
 
@@ -447,13 +448,19 @@ namespace GoF2Remake.Data
             if (e == null || e.builtIn || db == null) return false;
             var it = db.Item(e.item);
             if (!Replaceable(it)) return false;
-            foreach (var b in HullBuiltInItems(db, Session.ShipIndex, Session.DeathLoaner)) if (Shop.KindOf(db.Item(b.item)) == Shop.KindOf(it)) return true;
+            foreach (var b in db.BuiltInItems(Session.ShipIndex)) if (Shop.KindOf(db.Item(b.item)) == Shop.KindOf(it)) return true;
             return false;
         }
 
         /// <summary>Whether a mounted stack takes one of the ship's slots: not a built-in one, nor a fitted one in a built-in
         /// one's place.</summary>
-        public static bool TakesSlot(Database db, ItemStack e) => e != null && !e.builtIn && !InBuiltInPlace(db, e);
+        // Emergency rentals occupy normal slots; true hull integrations retain their dedicated mounts.
+        static bool RentalBuiltIn(Database db, ItemStack e) =>
+            e != null && e.builtIn && Session.DeathLoaner && db != null &&
+            !db.BuiltInItems(Session.ShipIndex).Exists(b => b.item == e.item);
+
+        public static bool TakesSlot(Database db, ItemStack e) =>
+            e != null && (e.builtIn ? RentalBuiltIn(db, e) : !InBuiltInPlace(db, e));
 
         /// <summary>Remake mods: the flown ship's built-in items (ships.json "integrated": "items", Database.BuiltInItems) as
         /// built-in stacks first in Session.Equipment, so everything that reads the mounted items (stats, guns, devices) has
@@ -542,11 +549,33 @@ namespace GoF2Remake.Data
             for (int j = 0; j < want.Count; j++)
             {
                 if (matched[j] || replaced[j]) continue;
+                if (RentalBuiltIn(db, new ItemStack(want[j].item, want[j].amount) { builtIn = true }))
+                {
+                    int type = TypeOfItem(db, want[j].item);
+                    var capacity = Modding.KitRules.Slots(db.Ship(Session.ShipIndex));
+                    int limit = type == 0 ? capacity?.primary ?? 0 : type == 3
+                        ? (capacity?.equipment ?? 0) + Session.ModLevel(2) + BaySlot(db, Session.ShipIndex, Session.Equipment) : 0;
+                    if (Session.Equipment.Count(e => TakesSlot(db, e) && TypeOfItem(db, e.item) == type) >= limit) continue;
+                }
                 Session.Equipment.Insert(at++, new ItemStack(want[j].item, want[j].amount) { builtIn = true });
                 changed = true;
             }
-            PinSlots(db, Session.Equipment);
             var slots = Modding.KitRules.Slots(db.Ship(Session.ShipIndex));
+            if (Session.DeathLoaner && slots != null)
+            {
+                for (int type = 0; type <= 3; type++)
+                {
+                    int limit = type switch { 0 => slots.primary, 1 => slots.secondary, 2 => slots.turret, 3 => slots.equipment + Session.ModLevel(2) + BaySlot(db, Session.ShipIndex, Session.Equipment), _ => 0 };
+                    while (Session.Equipment.Count(e => TakesSlot(db, e) && TypeOfItem(db, e.item) == type) > limit)
+                    {
+                        int rentalIndex = Session.Equipment.FindLastIndex(e => RentalBuiltIn(db, e) && TypeOfItem(db, e.item) == type);
+                        if (rentalIndex < 0) break;
+                        Session.Equipment.RemoveAt(rentalIndex);
+                        changed = true;
+                    }
+                }
+            }
+            PinSlots(db, Session.Equipment);
             if (slots != null && FitReservedSecondarySlots(db, slots.secondary) > 0) changed = true;
             if (changed) Session.SelectedSecondary = -1;
             PinSlots(db, Session.Equipment);   // the slots as they are now: an item used up in flight leaves its slot empty
@@ -748,7 +777,7 @@ namespace GoF2Remake.Data
                     for (int i = 0; i < Session.Equipment.Count; i++)
                     {
                         var e = Session.Equipment[i];
-                        if (e.builtIn || !IsSaleable(e.item) || !Shop.Replaces(it, db.Item(e.item))) continue;
+                        if ((e.builtIn ? !RentalBuiltIn(db, e) : !IsSaleable(e.item)) || !Shop.Replaces(it, db.Item(e.item))) continue;
                         if (type == 1 && (positions[i] < 0 || positions[i] >= SlotCount(1) ||
                             !Modding.ShipClassRules.SecondarySlotFits(it, db.Ship(Session.ShipIndex), positions[i] + 1))) continue;
                         swapWith = i;
@@ -779,13 +808,16 @@ namespace GoF2Remake.Data
         /// <summary>Text 287: demount the mounted one-per-ship item and mount the cargo one.</summary>
         public bool Swap(int equipmentIndex, int item)
         {
-            if (equipmentIndex < 0 || equipmentIndex >= Session.Equipment.Count || CargoOf(item) <= 0 || Session.Equipment[equipmentIndex].builtIn) return false;
+            if (equipmentIndex < 0 || equipmentIndex >= Session.Equipment.Count || CargoOf(item) <= 0) return false;
+            bool rental = RentalBuiltIn(db, Session.Equipment[equipmentIndex]);
+            if (Session.Equipment[equipmentIndex].builtIn && !rental) return false;
             if (CanMount(item, out int expected) != Result.Swap || expected != equipmentIndex ||
-                !IsSaleable(Session.Equipment[equipmentIndex].item)) return false;
+                (!rental && !IsSaleable(Session.Equipment[equipmentIndex].item))) return false;
             PinSlots(db, Session.Equipment);
             int slot = Session.Equipment[equipmentIndex].slot;
             if (TypeOf(item) == 1 && !Modding.ShipClassRules.SecondarySlotFits(db.Item(item), db.Ship(Session.ShipIndex), slot)) return false;
-            Demount(equipmentIndex);
+            if (rental) Session.Equipment.RemoveAt(equipmentIndex);
+            else Demount(equipmentIndex);
             MountFromCargo(item, slot);
             SyncBuiltIn(db);
             return true;
