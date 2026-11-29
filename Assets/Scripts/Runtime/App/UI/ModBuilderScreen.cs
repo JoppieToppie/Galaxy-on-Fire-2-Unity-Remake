@@ -59,6 +59,8 @@ namespace GoF2Remake.UI
         {
             ("mbShips", "Ships", ModBuilder.Kind.Ships), ("mbItems", "Items", ModBuilder.Kind.Items), ("mbFx", "Weapon fx", ModBuilder.Kind.WeaponFx),
             ("mbPlayerInfrastructure", "Player-built stations & gates", ModBuilder.Kind.PlayerInfrastructure),
+            ("mbAdvancedEconomy", "Advanced economy", ModBuilder.Kind.AdvancedEconomy),
+            ("mbNpcFactionWar", "NPC faction warfare", ModBuilder.Kind.NpcFactionWarfare),
             ("mbSkins", "Skins", ModBuilder.Kind.Skins), ("mbKits", "Ship kits", ModBuilder.Kind.Kits), ("mbBlueprints", "Blueprints", ModBuilder.Kind.Blueprints),
             ("mbCharacters", "Characters", ModBuilder.Kind.Characters), ("mbQuests", "Missions", ModBuilder.Kind.Quests), ("mbAudio", "Audio", ModBuilder.Kind.Audio),
             ("mbSystems", "Systems", ModBuilder.Kind.Systems), ("mbModRaces", "Races", ModBuilder.Kind.Races), ("mbStations", "Stations", ModBuilder.Kind.Stations), ("mbNpcShips", "NPC ships", ModBuilder.Kind.NpcShips),
@@ -463,6 +465,12 @@ namespace GoF2Remake.UI
                 if (ModBuilder.GoTo(k)) return;
             }
             var was = kind;
+            if (IsRulesKind(was) && was != k)
+            {
+                CloseModal();
+                configurationPageRevision = -1;
+                RequestReload(false);
+            }
             if (k == ModBuilder.Kind.AiTools && was != ModBuilder.Kind.AiTools && (int)was >= 0) kindBeforeAi = was;
             kind = k;
             aiButton?.EnableInClassList("mbv-top-button--on", k == ModBuilder.Kind.AiTools);
@@ -687,6 +695,13 @@ namespace GoF2Remake.UI
         }
 
         int configurationModalRevision = -1;
+        int configurationPageRevision = -1;
+        protected static bool IsRulesKind(ModBuilder.Kind k) => k == ModBuilder.Kind.AdvancedEconomy || k == ModBuilder.Kind.NpcFactionWarfare;
+        protected void RefreshRulesPage()
+        {
+            if (kind == ModBuilder.Kind.AdvancedEconomy) ShowAdvancedEconomyRules();
+            else if (kind == ModBuilder.Kind.NpcFactionWarfare) ShowNpcFactionWarRules();
+        }
         void CheckConfigurationModal()
         {
             if (configurationModalRevision < 0 || Project == null || configurationModalRevision == Project.ConfigurationRevision) return;
@@ -874,8 +889,6 @@ namespace GoF2Remake.UI
             Act(box, T("mbModDetails", "Mod details"), ShowModDetails, "mbv-menu-item");
             Act(box, T("mbModDocumentation", "Modding documentation"), ShowModdingDocumentation, "mbv-menu-item");
             Act(box, T("mbFlightRules", "Flight rules"), ShowFlightRules, "mbv-menu-item");
-            Act(box, T("mbNpcFactionWar", "NPC faction warfare"), ShowNpcFactionWarRules, "mbv-menu-item");
-            Act(box, T("mbAdvancedEconomy", "Advanced economy"), ShowAdvancedEconomyRules, "mbv-menu-item");
             Act(box, T("mbTranslations", "Translations"), () => ShowTranslations(ModProject.TextLanguages[0]), "mbv-menu-item");
             Act(box, T("mbOptimize", "Optimize models and textures"), () => OpenOptimize(), "mbv-menu-item");
             Act(box, T("mbSave", "Save"), () => { if (!TrySaveNow()) return; CloseModal(); Status(T("mbSaved", "Saved."), false); }, "mbv-menu-item");
@@ -1025,9 +1038,9 @@ namespace GoF2Remake.UI
             try { Project.RefreshProtectedConfigurations(); }
             catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException)
             { Status(e.Message, true); return; }
-            configurationModalRevision = Project.ConfigurationRevision;
-            modal.Clear();
-            var box = Add(modal, new VisualElement(), "mbv-modal-box", "mbv-modal-box--list", "mbv-panel");
+            configurationPageRevision = Project.ConfigurationRevision;
+            var box = rightGroups[(int)ModBuilder.Kind.AdvancedEconomy];
+            box.Clear();
             Heading(box, T("mbAdvancedEconomy", "Advanced economy"));
             Segments(box, null, new[] { "General", "Production", "Freight", "Pricing", "Routes" }, economyTab,
                 v => { economyTab = v; ShowAdvancedEconomyRules(); });
@@ -1314,8 +1327,7 @@ namespace GoF2Remake.UI
                 }), "mbv-add");
                 Note(scroll, "Routes require managed stock for the commodity at both stations and an operational path through the jumpgate network. Invalid routes are reported on reload. Dynamic pricing requires durable inventory saving on a profile server.");
             }
-            Act(box, T("mbClose", "Close"), () => { CloseModal(); RequestReload(false); });
-            modal.AddToClassList("mbv-modal--shown");
+            Act(box, T("mbSave", "Save"), () => RequestReload(false));
         }
 
         void ShowNpcFactionWarRules()
@@ -1324,9 +1336,9 @@ namespace GoF2Remake.UI
             try { Project.RefreshProtectedConfigurations(); }
             catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException)
             { Status(e.Message, true); return; }
-            configurationModalRevision = Project.ConfigurationRevision;
-            modal.Clear();
-            var box = Add(modal, new VisualElement(), "mbv-modal-box", "mbv-modal-box--list", "mbv-panel");
+            configurationPageRevision = Project.ConfigurationRevision;
+            var box = rightGroups[(int)ModBuilder.Kind.NpcFactionWarfare];
+            box.Clear();
             Heading(box, T("mbNpcFactionWar", "NPC faction warfare"));
             var scroll = Add(box, new ScrollView(ScrollViewMode.Vertical), "mbv-picker-scroll");
             var rules = Project.NpcFactionWarRules;
@@ -1502,8 +1514,7 @@ namespace GoF2Remake.UI
             SystemList("coreSystems", "Protected core systems");
             SystemList("unprotectedDefaultCores", "Default cores with protection removed");
             Note(scroll, "Explicit frontlines can override built-in hub protection, but not an explicit core, exclusion or maximum security.");
-            Act(box, T("mbClose", "Close"), () => { CloseModal(); RequestReload(false); });
-            modal.AddToClassList("mbv-modal--shown");
+            Act(box, T("mbSave", "Save"), () => RequestReload(false));
 
             void SystemList(string key, string title)
             {
@@ -2093,6 +2104,11 @@ namespace GoF2Remake.UI
             nowMs += dt;
             if (saveDirty && nowMs >= saveAtMs) SaveNow();
             CheckConfigurationModal();
+            if (IsRulesKind(kind) && Project != null && configurationPageRevision != Project.ConfigurationRevision)
+            {
+                CloseModal();
+                RefreshRulesPage();
+            }
             UpdateOptimize();
             UpdateUndoButtons();
             if (reloadPending && !saveDirty && nowMs >= reloadAtMs && CanReload)
