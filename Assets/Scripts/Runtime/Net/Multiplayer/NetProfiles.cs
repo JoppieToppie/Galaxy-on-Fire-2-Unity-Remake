@@ -68,6 +68,11 @@ namespace GoF2Remake.Multiplayer
         class Account
         {
             public string id, name, squad, created, lastSeen;
+            // The original profile is slot one and owns credentials. Additional characters have
+            // independent profile IDs and never own device tokens.
+            public string characterRoot;
+            public int characterSlot, selectedCharacterSlot;
+            public long lastCharacterSelectionUtc;
             public string stationPolicyRace, playerPortrait;
             public List<string> originCompletedMissions = new List<string>();
             public List<Device> devices = new List<Device>();
@@ -1439,11 +1444,38 @@ namespace GoF2Remake.Multiplayer
         internal static long WorthOf(string id) => id == null ? 0 : index?.accounts.Find(x => x.id == id)?.worth ?? 0;
 
         /// <summary>A profile's role (NetModeration), 0 for none / a guest.</summary>
-        internal static int RoleOf(string id) => id == null ? 0 : index?.accounts.Find(x => x.id == id)?.role ?? 0;
+        internal static string CharacterRootId(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return id;
+            var account = index?.accounts.Find(x => x.id == id);
+            return string.IsNullOrEmpty(account?.characterRoot) ? id : account.characterRoot;
+        }
+
+        static Account CharacterRoot(Account account) => account == null ? null :
+            index?.accounts.Find(x => x.id == CharacterRootId(account.id));
+
+        static bool HasCharacterSlots(Account account) => account != null &&
+            (!string.IsNullOrEmpty(account.characterRoot) ||
+             index.accounts.Exists(x => x.characterRoot == account.id));
+
+        static int CharacterSlot(Account account) => account == null ? 0 : Math.Max(1, account.characterSlot);
+
+        internal static IEnumerable<ulong> CharacterAccountClients(string id)
+        {
+            string root = CharacterRootId(id);
+            var result = new List<ulong>();
+            if (root == null) return result;
+            foreach (var l in logins.Values)
+                if (l.account != null && CharacterRootId(l.account.id) == root) result.Add(l.client);
+            return result;
+        }
+
+        internal static int RoleOf(string id) => id == null ? 0 :
+            index?.accounts.Find(x => x.id == CharacterRootId(id))?.role ?? 0;
 
         internal static void SetRole(string id, int role)
         {
-            var a = index?.accounts.Find(x => x.id == id);
+            var a = index?.accounts.Find(x => x.id == CharacterRootId(id));
             if (a == null || a.role == role) return;
             a.role = role;
             SaveIndex();
@@ -1460,7 +1492,7 @@ namespace GoF2Remake.Multiplayer
         /// <summary>The device labels a profile signed in from (a ban holds them all).</summary>
         internal static List<string> DevicesOf(string id)
         {
-            var a = index?.accounts.Find(x => x.id == id);
+            var a = index?.accounts.Find(x => x.id == CharacterRootId(id));
             var list = new List<string>();
             if (a != null) foreach (var d in a.devices) if (!string.IsNullOrEmpty(d.device) && !list.Contains(d.device)) list.Add(d.device);
             return list;
