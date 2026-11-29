@@ -523,7 +523,7 @@ namespace GoF2Remake.Multiplayer
             Debug.LogWarning($"Server: profile {id} ({login.account.name}, client {login.client}): upload not saved: {why}.{since}");
             string staff = $"[server] {login.account.name}'s upload was not saved: {why}.";
             foreach (var other in logins.Values)
-                if (other.account != null && other.account.role >= NetModeration.Op && other.client != login.client)
+                if (other.account != null && RoleOf(other.account.id) >= NetModeration.Op && other.client != login.client)
                     NetState.Instance?.Notify(other.client, staff);
         }
         /// <summary>Without the Debug menu: what can't have happened in the game (null = plausible).</summary>
