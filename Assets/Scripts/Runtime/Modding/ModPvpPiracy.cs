@@ -1,4 +1,5 @@
 // Opt-in multiplayer piracy and faction bounties, from a mod's piracy.json.
+using System.Collections.Generic;
 using GoF2Remake.Data;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
@@ -28,6 +29,16 @@ namespace GoF2Remake.Modding
         public static bool PirateSecureZoneDeathPenalty { get; private set; } = true;
         public static bool RentalEquipmentOccupiesSlots { get; private set; } = true;
         public static bool RentalDeathEquipmentLoss { get; private set; } = false;
+
+        static readonly Dictionary<string, List<int>> rentalLoadouts = new Dictionary<string, List<int>>();
+
+        public static List<int> RentalLoadout(int ship)
+        {
+            foreach (var pair in rentalLoadouts)
+                if ((int.TryParse(pair.Key, out int index) ? index : ModContent.ShipIndexOf(pair.Key)) == ship)
+                    return pair.Value;
+            return new List<int> { 0, 50, 81, 68 };
+        }
 
         // Pirate crews are quicker to retaliate than ordinary factions.
         public static float PirateHullTolerance(bool extreme) => extreme ? 0.05f : 0.10f;
@@ -86,6 +97,18 @@ namespace GoF2Remake.Modding
                 throw new ModJsonException($"{File}: rentalEquipmentOccupiesSlots must be a boolean.");
             if (ModJson.Get(options, "rentalDeathEquipmentLoss") is JToken rentalDeathEquipmentLoss && rentalDeathEquipmentLoss.Type != JTokenType.Boolean)
                 throw new ModJsonException($"{File}: rentalDeathEquipmentLoss must be a boolean.");
+            if (ModJson.Get(options, "rentalLoadouts") is JToken loadouts)
+            {
+                if (!(loadouts is JObject map)) throw new ModJsonException($"{File}: rentalLoadouts must be an object.");
+                foreach (var row in map.Properties())
+                {
+                    if (!(row.Value is JArray items) || (int.TryParse(row.Name, out int hull) ? hull < 0 : !row.Name.Contains(":")))
+                        throw new ModJsonException($"{File}: rentalLoadouts requires ship references and arrays of item indices.");
+                    foreach (var item in items)
+                        if (item.Type != JTokenType.Integer || (long)item < 0 || (long)item > int.MaxValue)
+                            throw new ModJsonException($"{File}: rental loadout items must be non-negative item indices.");
+                }
+            }
             var emergency = ModJson.Get(options, "emergencyShip");
             if (emergency != null)
             {
@@ -117,6 +140,7 @@ namespace GoF2Remake.Modding
             PirateSecureZoneDeathPenalty = true;
             RentalEquipmentOccupiesSlots = true;
             RentalDeathEquipmentLoss = false;
+            rentalLoadouts.Clear();
             warnedEmergencyShip = null;
             foreach (var mod in ModManager.Active)
             {
@@ -160,6 +184,13 @@ namespace GoF2Remake.Modding
                     PirateSecureZoneDeathPenalty = ModJson.Bool(options, "pirateSecureZoneDeathPenalty", PirateSecureZoneDeathPenalty, File);
                     RentalEquipmentOccupiesSlots = ModJson.Bool(options, "rentalEquipmentOccupiesSlots", RentalEquipmentOccupiesSlots, File);
                     RentalDeathEquipmentLoss = ModJson.Bool(options, "rentalDeathEquipmentLoss", RentalDeathEquipmentLoss, File);
+                    if (ModJson.Get(options, "rentalLoadouts") is JObject loadouts)
+                        foreach (var row in loadouts.Properties())
+                        {
+                            var items = new List<int>();
+                            foreach (var item in (JArray)row.Value) items.Add((int)item);
+                            rentalLoadouts[row.Name] = items;
+                        }
                 }
                 catch (ModJsonException e) { Debug.LogWarning($"[{mod.Id}] {e.Message}"); }
             }
