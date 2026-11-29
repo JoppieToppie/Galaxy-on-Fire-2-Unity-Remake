@@ -335,10 +335,12 @@ namespace GoF2Remake.Multiplayer
             return true;
         }
         /// <summary>NetProfiles: a profile was deleted.</summary>
-        public static void OnAccountDeleted(string account)
+        public static void OnAccountDeleted(string account) => TryRemoveDeletedCharacter(account);
+
+        internal static bool TryRemoveDeletedCharacter(string account)
         {
             var faction = Of(account);
-            if (faction != null) Remove(faction, account);
+            return faction == null || Remove(faction, account);
         }
 
     }
