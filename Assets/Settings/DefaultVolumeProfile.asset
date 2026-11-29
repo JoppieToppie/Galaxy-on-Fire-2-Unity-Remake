@@ -1,4 +1,3 @@
-%UNITY 7.0
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
 --- !u!114 &-9214024926011002127
@@ -102,6 +101,37 @@ MonoBehaviour:
   gain:
     m_OverrideState: 1
     m_Value: {x: 1, y: 1, z: 1, w: 0}
+--- !u!114 &-8361900413091446987
+MonoBehaviour:
+  m_ObjectHideFlags: 3
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6a8f8364e4564d979b2a63400c85adea, type: 3}
+  m_Name: ShadowsVolumeOverride
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.ShadowsVolumeOverride
+  active: 1
+  maxShadowDistance:
+    m_OverrideState: 1
+    m_Value: 50
+  cascadeCount:
+    m_OverrideState: 1
+    m_Value: 1
+  cascadeSplit0:
+    m_OverrideState: 1
+    m_Value: 0.067
+  cascadeSplit1:
+    m_OverrideState: 1
+    m_Value: 0.2
+  cascadeSplit2:
+    m_OverrideState: 1
+    m_Value: 0.467
+  lastCascadeBorder:
+    m_OverrideState: 1
+    m_Value: 0.2
 --- !u!114 &-8270506406425502121
 MonoBehaviour:
   m_ObjectHideFlags: 3
@@ -317,6 +347,9 @@ MonoBehaviour:
   intensity:
     m_OverrideState: 1
     m_Value: 1
+  transparencyMode:
+    m_OverrideState: 1
+    m_Value: 0
   lightTransportMultiBounce:
     m_OverrideState: 1
     m_Value: 1
@@ -337,6 +370,12 @@ MonoBehaviour:
   lightTransportWarmupSampleMultiplier:
     m_OverrideState: 1
     m_Value: 2
+  lightTransportPunctualLightCandidateCount:
+    m_OverrideState: 1
+    m_Value: 4
+  lightTransportRayTracingNormalBias:
+    m_OverrideState: 1
+    m_Value: 0
   patchFilteringTemporalSmoothing:
     m_OverrideState: 1
     m_Value: 0.8
@@ -373,6 +412,25 @@ MonoBehaviour:
   volumePatchWarpingEnabled:
     m_OverrideState: 1
     m_Value: 1
+  entityCullingSphereMode:
+    m_OverrideState: 1
+    m_Value: 0
+  entityCullingDistanceMargin:
+    m_OverrideState: 1
+    m_Value: 100
+  entityCullingDistance:
+    m_OverrideState: 1
+    m_Value: 150
+  entityCullingSmallObjectUnit:
+    m_OverrideState: 1
+    m_Value: 0
+  entityCullingMinScreenSize:
+    m_OverrideState: 1
+    m_Value: 16
+  entityCullingMinSolidAngle:
+    m_OverrideState: 1
+    m_Value: 1
+  m_SerializedVersion: 1
 --- !u!114 &-5520245016509672950
 MonoBehaviour:
   m_ObjectHideFlags: 3
@@ -737,6 +795,7 @@ MonoBehaviour:
   - {fileID: -6030084307176072156}
   - {fileID: -4011220088814978431}
   - {fileID: -7962746302000513630}
+  - {fileID: -8361900413091446987}
 --- !u!114 &853819529557874667
 MonoBehaviour:
   m_ObjectHideFlags: 3

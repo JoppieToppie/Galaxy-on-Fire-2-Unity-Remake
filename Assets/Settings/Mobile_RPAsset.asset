@@ -64,10 +64,12 @@ MonoBehaviour:
   m_MainLightRenderingMode: 1
   m_MainLightShadowsSupported: 1
   m_MainLightShadowmapResolution: 1024
+  m_MainLightShadowmapDepthBits: 16
   m_AdditionalLightsRenderingMode: 1
   m_AdditionalLightsPerObjectLimit: 4
   m_AdditionalLightShadowsSupported: 0
   m_AdditionalLightsShadowmapResolution: 2048
+  m_AdditionalLightsShadowmapDepthBits: 16
   m_AdditionalLightsShadowResolutionTierLow: 256
   m_AdditionalLightsShadowResolutionTierMedium: 512
   m_AdditionalLightsShadowResolutionTierHigh: 1024
@@ -87,6 +89,7 @@ MonoBehaviour:
   m_ConservativeEnclosingSphere: 1
   m_NumIterationsEnclosingSphere: 64
   m_SoftShadowQuality: 1
+  m_SoftShadowKernelRadiusPercent: 0
   m_MainLightShadowsPCSS: 0
   m_AdditionalLightShadowsPCSS: 0
   m_AdditionalLightsCookieResolution: 1024
@@ -133,7 +136,7 @@ MonoBehaviour:
   m_PrefilterWriteSmoothness: 1
   m_PrefilterDebugKeywords: 1
   m_PrefilterWriteRenderingLayers: 1
-  m_PrefilterHDROutput: 1
+  m_PrefilterHDROutput: 0
   m_PrefilterAlphaOutput: 1
   m_PrefilterSSAOKeywords: 1
   m_PrefilterDBufferMRT1: 1
@@ -143,7 +146,7 @@ MonoBehaviour:
   m_PrefilterSoftShadowsQualityMedium: 1
   m_PrefilterSoftShadowsQualityHigh: 1
   m_PrefilterSoftShadows: 0
-  m_PrefilterShadowsPCSS: 0
+  m_PrefilterShadowsPCSS: 1
   m_PrefilterScreenCoord: 1
   m_PrefilterScreenSpaceIrradiance: 1
   m_PrefilterNativeRenderPass: 1
@@ -157,7 +160,7 @@ MonoBehaviour:
   m_PrefilterExposure: 1
   m_PrefilterVolumetricFog: 1
   m_PrefilterLightFalloffQuadratic: 1
-  m_PrefilterShadowReceiverNormalBias: 0
+  m_PrefilterShadowReceiverNormalBias: 1
   m_Light2DPrefilteringMode: 0
   m_Light2DKeptVariantCombos: []
   m_ShaderVariantLogLevel: 0
