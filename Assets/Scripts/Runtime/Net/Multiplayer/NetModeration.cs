@@ -136,7 +136,7 @@ namespace GoF2Remake.Multiplayer
         {
             if (list == null) return null;
             Prune();
-            var ban = list.bans.Find(b => (account != null && b.account == account) || (!string.IsNullOrEmpty(device) && b.devices.Contains(device)));
+            var ban = list.bans.Find(b => (account != null && NetProfiles.CharacterRootId(b.account) == NetProfiles.CharacterRootId(account)) || (!string.IsNullOrEmpty(device) && b.devices.Contains(device)));
             if (ban == null) return null;
             string why = ban.reason.Length > 0 ? ban.reason : Localization.Extra("mpBanNoReason", "no reason given");
             return ban.until == 0
@@ -332,21 +332,22 @@ namespace GoF2Remake.Multiplayer
             {
                 var devices = account != null ? NetProfiles.DevicesOf(account) : new List<string>();
                 if (account == null && client.HasValue) { string d = NetProfiles.DeviceOf(client.Value); if (!string.IsNullOrEmpty(d)) devices.Add(d); }
-                list.bans.RemoveAll(b => account != null && b.account == account);
+                account = NetProfiles.CharacterRootId(account);
+                list.bans.RemoveAll(b => account != null && NetProfiles.CharacterRootId(b.account) == account);
                 list.bans.Add(new Ban { account = account ?? "", name = name, reason = reason, by = by, at = DateTime.UtcNow.ToString("o"),
                                         devices = devices, until = minutes < 0 ? 0 : Now + minutes * 60L });
                 Save();
             }
             string length = minutes < 0 ? Localization.Extra("mpAdminForGood", "for good") : minutes > 0 ? string.Format(Localization.Extra("mpAdminFor", "for {0}"), Duration(minutes * 60L)) : "";
             string note = reason.Length > 0 ? $": {reason}" : "";
-            if (client.HasValue)
+            if (client.HasValue || (ban && account != null))
             {
                 string why = kick
                     ? string.Format(Localization.Extra("mpAdminKickedYou", "{0} removed you from the server{1}{2}."), by, minutes > 0 ? $" ({string.Format(Localization.Extra("mpAdminComeBack", "you can come back in {0}"), Duration(minutes * 60L))})" : "", note)
                     : string.Format(Localization.Extra("mpAdminBannedYou", "{0} banned you from the server {1}{2}."), by, length, note);
                 // Every device of the profile goes (a ban holds them all), else the one game.
-                var games = account != null ? new List<ulong>(NetProfiles.ClientsOf(account)) : new List<ulong>();
-                if (!games.Contains(client.Value)) games.Add(client.Value);
+                var games = account != null ? new List<ulong>(NetProfiles.CharacterAccountClients(account)) : new List<ulong>();
+                if (client.HasValue && !games.Contains(client.Value)) games.Add(client.Value);
                 foreach (ulong g in games) NetGame.Kick(g, why);
             }
             NetState.Instance?.Announce(kick
@@ -377,14 +378,14 @@ namespace GoF2Remake.Multiplayer
             if (!Outranks(actor, now) || !Outranks(actor, role)) return Localization.Extra("mpAdminRank", "You can't do that to a pilot of your rank or higher.");
             if (now == role) return string.Format(Localization.Extra("mpAdminAlready", "{0} is a {1} already."), name, RoleName(role));
             NetProfiles.SetRole(account, role);
-            foreach (ulong c in NetProfiles.ClientsOf(account)) SyncRole(c);
+            foreach (ulong c in NetProfiles.CharacterAccountClients(account)) SyncRole(c);
             Tell(account, role == Player ? Localization.Extra("mpAdminYouPlayer", "You are a player again (no server role).")
                                          : string.Format(Localization.Extra("mpAdminYouRole", "You are a {0} of this server now: the station's Multiplayer window (top right) has an Admin tab."), RoleName(role)));
             Debug.Log($"Server: {name} (profile {account}) is a {RoleName(role)} now.");
             return string.Format(Localization.Extra("mpAdminRoleSet", "{0} is a {1} now."), name, RoleName(role));
         }
 
-        static void Tell(string account, string text) { foreach (ulong c in NetProfiles.ClientsOf(account)) NetState.Instance?.Notify(c, text); }
+        static void Tell(string account, string text) { foreach (ulong c in NetProfiles.CharacterAccountClients(account)) NetState.Instance?.Notify(c, text); }
 
         static string BansText()
         {
