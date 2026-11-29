@@ -629,7 +629,8 @@ namespace GoF2Remake.Multiplayer
             save.ship = emergencyShip;
             save.deathLoaner = true;
             save.shipMods = new List<int>();
-            save.equipment = new List<ItemStack>();
+            save.equipment = Hangar.HullBuiltInItems(NetGame.Db, emergencyShip, true)
+                .Select(e => new ItemStack(e.item, e.amount) { builtIn = true }).ToList();
             save.cargo = new List<ItemStack>();
             save.selectedSecondary = -1;
             save.station = save.lastDockedStation = respawn;
