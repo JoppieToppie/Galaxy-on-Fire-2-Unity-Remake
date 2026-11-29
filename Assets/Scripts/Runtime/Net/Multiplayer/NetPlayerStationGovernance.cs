@@ -159,7 +159,7 @@ namespace GoF2Remake.Multiplayer
         {
             if (record == null || string.IsNullOrEmpty(account)) return false;
             return record.ownershipType == PlayerStationOwnershipType.Individual &&
-                string.Equals(record.ownerProfile, account, StringComparison.Ordinal);
+                NetProfiles.SameStationAccount(record.ownerProfile, account);
         }
 
         static void ClearOwnerVisitorRestrictions(PlayerStationRecord record)
@@ -184,13 +184,13 @@ namespace GoF2Remake.Multiplayer
             string account, PlayerStationPermission permission)
         {
             return record?.permissionOverrides?.Find(x => x != null &&
-                string.Equals(x.account, account, StringComparison.Ordinal) && x.permission == permission);
+                NetProfiles.SameStationAccount(x.account, account) && x.permission == permission);
         }
 
         static bool HasRole(PlayerStationRecord record, string account, PlayerStationRole role)
         {
             return record?.roleAssignments?.Exists(x => x != null &&
-                string.Equals(x.account, account, StringComparison.Ordinal) && x.role == role) == true;
+                NetProfiles.SameStationAccount(x.account, account) && x.role == role) == true;
         }
 
         static bool RoleGrants(PlayerStationRecord record, string account, PlayerStationPermission permission)
@@ -325,7 +325,7 @@ namespace GoF2Remake.Multiplayer
                 return false;
 
             if (record.ownershipType == PlayerStationOwnershipType.Individual &&
-                string.Equals(record.ownerProfile, account, StringComparison.Ordinal)) return true;
+                NetProfiles.SameStationAccount(record.ownerProfile, account)) return true;
 
             // The builder's reserved authority is deliberately narrow: visitor control, security,
             // module construction and appearance. It never grants the faction's treasury or assets.
@@ -394,7 +394,7 @@ namespace GoF2Remake.Multiplayer
             account = null;
             if (!IsStationContext(by, record, out account)) return false;
             if (record.ownershipType == PlayerStationOwnershipType.Individual)
-                return string.Equals(record.ownerProfile, account, StringComparison.Ordinal);
+                return NetProfiles.SameStationAccount(record.ownerProfile, account);
             var faction = NetFactions.Of(account);
             return faction != null && string.Equals(faction.id, record.ownerFactionId, StringComparison.Ordinal) &&
                 string.Equals(faction.leader, account, StringComparison.Ordinal);
@@ -463,7 +463,7 @@ namespace GoF2Remake.Multiplayer
                     return "Only the faction leader can appoint a station administrator.";
             }
             record.roleAssignments ??= new List<PlayerStationRoleAssignment>();
-            var previous = record.roleAssignments.Find(x => x != null && string.Equals(x.account, targetAccount, StringComparison.Ordinal));
+            var previous = record.roleAssignments.Find(x => x != null && NetProfiles.SameStationAccount(x.account, targetAccount));
             PlayerStationRoleAssignment savedPrevious = previous == null ? null : new PlayerStationRoleAssignment
             { account = previous.account, role = previous.role, assignedBy = previous.assignedBy, assignedUtc = previous.assignedUtc };
             int oldHistoryCount = record.history?.Count ?? 0, oldSequence = record.nextHistorySequence;
@@ -479,7 +479,7 @@ namespace GoF2Remake.Multiplayer
                     "Assigned " + role + " to " + targetAccount + ".";
             }
             record.roleAssignments.RemoveAll(x => x != null &&
-                string.Equals(x.account, targetAccount, StringComparison.Ordinal));
+                NetProfiles.SameStationAccount(x.account, targetAccount));
             if (savedPrevious != null) record.roleAssignments.Add(savedPrevious);
             if (record.history != null && record.history.Count > oldHistoryCount)
                 record.history.RemoveRange(oldHistoryCount, record.history.Count - oldHistoryCount);
@@ -510,7 +510,7 @@ namespace GoF2Remake.Multiplayer
             string targetAccount = ResolveStationAccount(target);
             if (string.IsNullOrEmpty(targetAccount)) return "Supply a valid target account.";
             if (!builder && record.ownershipType == PlayerStationOwnershipType.Individual &&
-                string.Equals(targetAccount, record.ownerProfile, StringComparison.Ordinal))
+                NetProfiles.SameStationAccount(targetAccount, record.ownerProfile))
                 return "The station owner cannot have their own permissions overridden.";
             var targetFaction = NetFactions.Of(targetAccount);
             if (!builder && record.ownershipType == PlayerStationOwnershipType.Faction &&
@@ -562,7 +562,7 @@ namespace GoF2Remake.Multiplayer
                     : permission + " permission set to " + state + " for " + targetAccount + ".";
             }
             record.permissionOverrides.RemoveAll(x => x != null &&
-                string.Equals(x.account, targetAccount, StringComparison.Ordinal) && x.permission == permission);
+                NetProfiles.SameStationAccount(x.account, targetAccount) && x.permission == permission);
             if (savedPrevious != null) record.permissionOverrides.Add(savedPrevious);
             if (record.history != null && record.history.Count > oldHistoryCount)
                 record.history.RemoveRange(oldHistoryCount, record.history.Count - oldHistoryCount);
@@ -749,7 +749,7 @@ namespace GoF2Remake.Multiplayer
         static bool OriginalBuilderInSession(PlayerStationRecord record)
         {
             if (record == null || !HasBuilderRights(record, record.originalBuilderProfile)) return false;
-            foreach (ulong client in NetProfiles.ClientsOf(record.originalBuilderProfile))
+            foreach (ulong client in NetProfiles.CharacterAccountClients(record.originalBuilderProfile))
                 if (NetProfiles.Controls(client)) return true;
             return false;
         }
@@ -757,7 +757,7 @@ namespace GoF2Remake.Multiplayer
         static bool HasConstructionRole(PlayerStationRecord record, string account)
         {
             return record?.roleAssignments?.Exists(x => x != null &&
-                string.Equals(x.account, account, StringComparison.Ordinal) &&
+                NetProfiles.SameStationAccount(x.account, account) &&
                 (x.role == PlayerStationRole.ConstructionManager ||
                  x.role == PlayerStationRole.StationAdministrator)) == true;
         }
@@ -775,7 +775,7 @@ namespace GoF2Remake.Multiplayer
             if (OriginalBuilderInSession(record)) return false;
 
             if (record.ownershipType == PlayerStationOwnershipType.Individual)
-                return string.Equals(record.ownerProfile, account, StringComparison.Ordinal);
+                return NetProfiles.SameStationAccount(record.ownerProfile, account);
 
             return HasStationPermission(record, account, PlayerStationPermission.Construction);
         }
@@ -785,7 +785,7 @@ namespace GoF2Remake.Multiplayer
             return record != null && !string.IsNullOrEmpty(account) &&
                 !string.IsNullOrEmpty(record.originalBuilderProfile) &&
                 record.builderRightsRelinquishedUtc <= 0 &&
-                string.Equals(record.originalBuilderProfile, account, StringComparison.Ordinal);
+                NetProfiles.SameStationAccount(record.originalBuilderProfile, account);
         }
 
         static void RecordHistory(PlayerStationRecord record, string actor, string action,
@@ -895,7 +895,7 @@ namespace GoF2Remake.Multiplayer
             if (record.ownershipType != PlayerStationOwnershipType.Individual)
                 return "Individual successor nominations apply only to individually owned stations.";
             if (!IsStationAuthority(by, record, out string account) ||
-                !string.Equals(account, record.ownerProfile, StringComparison.Ordinal))
+                !NetProfiles.SameStationAccount(account, record.ownerProfile))
                 return "Only the individual station owner can nominate a successor.";
             string successor = null;
             if (!string.Equals((target ?? "").Trim(), "clear", StringComparison.OrdinalIgnoreCase))
@@ -903,7 +903,7 @@ namespace GoF2Remake.Multiplayer
                 successor = ResolveStationAccount(target);
                 if (string.IsNullOrEmpty(successor))
                     return "Supply a valid player account or use clear to remove the nomination.";
-                if (string.Equals(successor, record.ownerProfile, StringComparison.Ordinal))
+                if (NetProfiles.SameStationAccount(successor, record.ownerProfile))
                     return "The current owner cannot nominate themselves as successor.";
             }
             string previous = record.individualSuccessorProfile;
@@ -1145,7 +1145,7 @@ namespace GoF2Remake.Multiplayer
             var individualStations = string.IsNullOrEmpty(account) ? new List<PlayerStationRecord>() :
                 registry.stations.FindAll(x => x != null &&
                     x.ownershipType == PlayerStationOwnershipType.Individual &&
-                    string.Equals(x.ownerProfile, account, StringComparison.Ordinal) &&
+                    NetProfiles.SameStationAccount(x.ownerProfile, account) &&
                     string.Equals(StationFactionId(x), factionId, StringComparison.Ordinal));
             var factionStations = dissolving ? registry.stations.FindAll(x => x != null &&
                 x.ownershipType == PlayerStationOwnershipType.Faction &&
