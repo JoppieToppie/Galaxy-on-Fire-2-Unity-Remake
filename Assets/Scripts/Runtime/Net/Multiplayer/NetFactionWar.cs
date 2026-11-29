@@ -359,6 +359,8 @@ namespace GoF2Remake.Multiplayer
                 });
             }
             factionWar.AddOrbitRewards(roster.battle.orbit, pending);
+            Debug.Log($"NPC faction war: {(winner == roster.battle.attacker ? "capture" : "defense")} at {roster.battle.orbit}; " +
+                $"winner={winner}, contributors={winningContributions.Count}, eligible={eligible.Count}, rewards={pending.Count}.");
         }
 
         void NotifyVictoryRewards(int orbit)

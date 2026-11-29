@@ -248,6 +248,8 @@ namespace GoF2Remake.World
             // Remake (#251, players' report of the original): a secondary weapon fired empty frees its slot on docking.
             Session.Equipment.RemoveAll(e => e != null && e.amount <= 0 && db.Item(e.item)?.type == "secondary");
             Hangar.FitToSlots(db);   // remake: no more mounted than the ship has slots (a mod's lower slot count, a debug swap)
+            if (stationOverride < 0 && Session.DockedFromSpace && !GoF2Remake.Data.NetSession.Active)
+                NpcFactionWar.ClaimLocalVictoryRewards(db, station);
             shipIndex = shipOverride >= 0 ? shipOverride : Session.ShipIndex;
             Station = db.Stations.Find(s => s.index == station);
             Layout = OrbitLayout.Build(db, station);

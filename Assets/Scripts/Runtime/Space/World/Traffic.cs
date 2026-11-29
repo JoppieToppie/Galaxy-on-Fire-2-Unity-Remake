@@ -247,6 +247,18 @@ namespace GoF2Remake.World
             // Multiplayer: the clients' proxies load the same prefab (an item's turret by its item, NetProxy).
             ship.ModelPath = itemTurret != null ? NpcShip.TurretModelPrefix + spec.turretItem : AssembledObject.PrefabPath(entry);
             ship.Setup(this, db, spec, prefab, fxRoot);
+            if (!NetSession.Active && factionBattle is NpcFactionWar.Battle war && war.IsRosterTag(spec.eventTag) &&
+                !spec.capitalPart && !ship.IsTurret)
+            {
+                ship.Target.Damaged += (_, damage, byNpc) =>
+                {
+                    if (!byNpc && damage > 0) NpcFactionWar.LocalCampaign.RecordLocalHit(war, spec.eventTag, ship.Race, 0d, true);
+                };
+                ship.Target.HullDamageApplied += (_, fraction, byNpc) =>
+                {
+                    if (!byNpc) NpcFactionWar.LocalCampaign.RecordLocalHit(war, spec.eventTag, ship.Race, fraction, false);
+                };
+            }
             // Remake (generic turrets): turret items on its turret mount (SpawnSpec.turretItems, a mod's "npcTurrets") take the
             // fighter turret's place, which sits on that mount.
             if (spec.turretAssembly == null && spec.fixedObject == null && !spec.freighter && !spec.noFighterTurret && FighterTurretAssembly(spec.ship) != null
@@ -638,9 +650,12 @@ namespace GoF2Remake.World
         {
             if (NetSession.Active || !factionBattle.HasValue || !NpcFactionWar.IsWarTag(ship.Spec.eventTag)) return;
             var battle = factionBattle.Value;
-            if (!NpcFactionWar.LocalCampaign.RecordCasualty(battle, ship.Spec.eventTag, ship.Race, NpcFactionWar.Now, out int winner)) return;
+            if (ship.Spec.capitalPart || ship.IsTurret || !NpcFactionWar.LocalCampaign.RecordLocalCasualty(battle, ship.Spec.eventTag, ship.Race,
+                !ship.Target.killedByNpc, NpcFactionWar.Now, out int winner)) return;
             NpcFactionWar.SaveLocal();
             Message?.Invoke($"{Standing.RaceName(winner)} won the battle for this orbit.");
+            if (NpcFactionWar.LocalCampaign.RewardAt(NpcFactionWar.LocalRewardAccount, battle.orbit) != null)
+                Message?.Invoke("Victory reward available. Dock at this station to collect it.");
             int owner = NpcFactionWar.OrbitOwner(db.Systems.Find(s => s.index == battle.system), StationIndex);
             SystemRace = owner;
             AttackRace = Standing.EnemyRaceOf(owner);

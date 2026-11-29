@@ -16,6 +16,9 @@ namespace GoF2Remake.Data
         const int SlotsPerBattle = 256;
         const int LastBattleId = 0x1ffffe;
         public static Campaign NetworkCampaign { get; private set; }
+        // The local campaign lives in the individual save, not the server's profile ledger.
+        public const string LocalRewardAccount = "profile:local-pilot";
+        public static bool LocalVictoryRewardsEnabled => true;
         static string localJson;
         static Campaign local;
         public static Campaign LocalCampaign
@@ -43,6 +46,49 @@ namespace GoF2Remake.Data
         public static long Now => DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         public static void SetNetworkCampaign(Campaign campaign) => NetworkCampaign = campaign;
         public static void SaveLocal() => Session.NpcFactionWarJson = localJson = LocalCampaign.Snapshot();
+
+        // Claim only on a real station arrival. Credits and cargo share the same local save as the entitlement.
+        public static void ClaimLocalVictoryRewards(Database db, int orbit)
+        {
+            if (NetSession.Active || !ModNpcFactionWar.Enabled || db == null) return;
+            var campaign = LocalCampaign;
+            bool changed = false;
+            while (campaign.RewardAt(LocalRewardAccount, orbit) is VictoryReward reward)
+            {
+                if (Session.FactionWarRewardReceipts.Contains(reward.id))
+                {
+                    campaign.RemoveReward(reward);
+                    changed = true;
+                    continue;
+                }
+                var loot = new Dictionary<int, int>();
+                long quantity = 0;
+                bool valid = true;
+                foreach (var row in reward.loot ?? new List<RewardItem>())
+                {
+                    if (row == null || row.amount <= 0 || !ModContent.TryResolveItem(row.item, out int item) ||
+                        ModContent.IsMissingItem(item) || db.Item(item) == null) { valid = false; break; }
+                    loot.TryGetValue(item, out int have);
+                    if ((long)have + row.amount + Shop.CargoOf(item) > int.MaxValue) { valid = false; break; }
+                    loot[item] = have + row.amount;
+                    quantity += row.amount;
+                }
+                if (!valid || quantity > Math.Max(0, Shop.FreeCargo(db)))
+                {
+                    Debug.Log($"NPC faction war: local reward at {orbit} awaits valid loot and cargo room.");
+                    break;
+                }
+                foreach (var row in loot) Shop.AddToCargo(row.Key, row.Value);
+                Session.AddCredits(reward.credits);
+                Session.FactionWarRewardReceipts.Add(reward.id);
+                campaign.RemoveReward(reward);
+                changed = true;
+                SaveLocal();
+                Debug.Log($"NPC faction war: local victory reward claimed at {orbit}: {reward.credits} credits.");
+                ModScripts.Raise("npcFactionWarRewardClaimed", orbit, reward.race, reward.credits);
+            }
+            if (changed) SaveLocal();
+        }
 
         static Campaign Visible => !ModNpcFactionWar.Enabled ? null : NetSession.Active ? NetworkCampaign : LocalCampaign;
         public static int OrbitOwner(SystemData system, int station) => Visible?.OrbitOwner(system, station) ?? system?.raceId ?? -1;
@@ -155,6 +201,9 @@ namespace GoF2Remake.Data
             public readonly HashSet<int> casualties = new HashSet<int>();
             public int defendersLost, attackersLost;
             public long pausedSeconds = -1;
+            public int localAgainstDefenders, localAgainstAttackers, localAttackerReputation, localDefenderReputation;
+            public double localHullAgainstDefenders, localHullAgainstAttackers;
+            public readonly Dictionary<int, float> localRecentHits = new Dictionary<int, float>();
 
             public BattleStatus Status => new BattleStatus
             {
@@ -464,6 +513,67 @@ namespace GoF2Remake.Data
                     nearest = other.index;
                 }
                 return nearest;
+            }
+
+            bool TryLocalRosterSlot(Battle battle, int tag, int race, long now, out Engagement active, out int slot)
+            {
+                slot = battle.Slot(tag);
+                return battles.TryGetValue(battle.system, out active) && active.battle.id == battle.id &&
+                    active.battle.expires >= now && battle.IsRosterTag(tag) && !active.casualties.Contains(slot) &&
+                    race == (slot < battle.shipsPerSide ? battle.defender : battle.attacker);
+            }
+
+            public void RecordLocalHit(Battle battle, int tag, int race, double hullFraction, bool recentHit)
+            {
+                if (NetSession.Active || !TryLocalRosterSlot(battle, tag, race, Now, out var active, out int slot)) return;
+                if (recentHit) active.localRecentHits[slot] = Time.unscaledTime;
+                if (!(hullFraction > 0d && hullFraction <= 1d)) return;
+                if (slot < battle.shipsPerSide) active.localHullAgainstDefenders += hullFraction;
+                else active.localHullAgainstAttackers += hullFraction;
+            }
+
+            public bool RecordLocalCasualty(Battle battle, int tag, int race, bool playerKill, long now, out int winner)
+            {
+                winner = -1;
+                if (NetSession.Active || !TryLocalRosterSlot(battle, tag, race, now, out var active, out int slot)) return false;
+                if (playerKill || (active.localRecentHits.TryGetValue(slot, out float hit) && Time.unscaledTime - hit <= 15f))
+                {
+                    if (slot < battle.shipsPerSide) active.localAgainstDefenders++;
+                    else active.localAgainstAttackers++;
+                    active.localAttackerReputation = Standing.RawToward(battle.attacker);
+                    active.localDefenderReputation = Standing.RawToward(battle.defender);
+                }
+                active.localRecentHits.Remove(slot);
+                if (!RecordCasualty(battle, tag, race, now, out winner)) return false;
+                bool attacking = winner == battle.attacker;
+                int winning = attacking ? active.localAgainstDefenders : active.localAgainstAttackers;
+                int losing = attacking ? active.localAgainstAttackers : active.localAgainstDefenders;
+                if (!QualifiesForCapture(winning, losing, active.localHullAgainstDefenders, active.localHullAgainstAttackers,
+                    ModNpcFactionWar.DoubleSidedDamageThresholdPercent))
+                {
+                    Debug.Log($"NPC faction war: local victory at {battle.orbit}, no eligible contribution (winning={winning}, losing={losing}).");
+                    return true;
+                }
+                int reputation = attacking ? active.localAttackerReputation : active.localDefenderReputation;
+                int previous = RecordParticipation(LocalRewardAccount, winner);
+                var settings = ModNpcFactionWar.RewardFor(winner);
+                int bonus = settings.BonusPercent(reputation, previous);
+                var reward = new VictoryReward { id = Guid.NewGuid().ToString("N"), account = LocalRewardAccount,
+                    race = winner, credits = settings.Scale(settings.credits, bonus) };
+                foreach (var item in settings.loot)
+                {
+                    if (!item.Eligible(reputation, previous) || UnityEngine.Random.Range(0, 100) >= item.Chance(reputation, previous)) continue;
+                    long amount = (item.scaleQuantity ?? settings.scaleLoot) ? settings.Scale(item.amount, bonus) : item.amount;
+                    if (amount > 0) reward.loot.Add(new RewardItem { item = item.item, amount = (int)Math.Min(int.MaxValue, amount) });
+                }
+                if (reward.credits > 0 || reward.loot.Count > 0)
+                {
+                    AddOrbitRewards(battle.orbit, new[] { reward });
+                    SaveLocal();
+                    Debug.Log($"NPC faction war: local victory reward available at {battle.orbit}: {reward.credits} credits.");
+                    ModScripts.Raise("npcFactionWarRewardAvailable", battle.orbit, winner, reward.credits);
+                }
+                return true;
             }
 
             public bool RecordCasualty(Battle battle, int tag, int race, long now, out int winner)
