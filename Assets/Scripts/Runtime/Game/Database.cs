@@ -205,15 +205,23 @@ namespace GoF2Remake.Data
         }
 
         /// <summary>The turret's turn on this mount in the ship's frame: its up onto TurretUpLocal by the shortest turn, and
-        /// straight down as a half turn about the ship's length (the upsideDown turret's, so its rest heading stays forward).</summary>
+        /// straight down as a half turn about the ship's length (the upsideDown turret's, so its rest heading stays forward);
+        /// then turretHeading about its own up.</summary>
         public Quaternion TurretTurn
         {
             get
             {
                 var up = TurretUpLocal;
-                return up.y < -0.9999f ? Quaternion.Euler(0f, 0f, 180f) : Quaternion.FromToRotation(Vector3.up, up);
+                var face = up.y < -0.9999f ? Quaternion.Euler(0f, 0f, 180f) : Quaternion.FromToRotation(Vector3.up, up);
+                return face * Quaternion.AngleAxis(TurretHeading, Vector3.up);
             }
         }
+
+        /// <summary>Remake mods (Discord 2026-11-14), a turret mount: its barrels' rest heading, degrees about the turret's own
+        /// up from where they point otherwise (the nose for a top turret); positive turns them clockwise seen from above the
+        /// turret (Unity's +y turn, the model's right). The turret still turns all the way round to aim.</summary>
+        public float turretHeading;
+        public float TurretHeading => float.IsNaN(turretHeading) || float.IsInfinity(turretHeading) ? 0f : turretHeading;
 
         /// <summary>The turret's base faces below the ship's horizon: its turret view hangs the camera under it, upright.</summary>
         public bool TurretHangs => TurretUpLocal.y < -0.01f;
@@ -253,6 +261,10 @@ namespace GoF2Remake.Data
         /// <summary>Remake mods, a secondary (slotType 1) mount: milliseconds after launch before its homing shots begin
         /// steering toward their lock. Zero / absent = immediate homing; only player secondaries use this value.</summary>
         public int lockDelayMs;
+        /// <summary>Remake mods (Discord 2026-11-14, missiles fanning out like Halo Reach's), a secondary (slotType 1) mount:
+        /// each shot leaves up to this many degrees off launchRotation, at random; homing then pulls it back. 0 = none.</summary>
+        public float launchSpread;
+        public float LaunchSpread => float.IsNaN(launchSpread) ? 0f : Mathf.Clamp(launchSpread, 0f, 180f);
         /// <summary>Remake mods (players' request 2026-11-13, "Third type of hardpoint"), a primary / secondary / turret mount:
         /// the only items its slot takes ("31" or "mod:id"; ModContent writes numbers as text); null or empty = any of its
         /// type, as on every original ship (Hangar.SlotAccepts). An entry that is no item matches nothing.</summary>

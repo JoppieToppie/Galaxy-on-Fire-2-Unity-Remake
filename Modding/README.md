@@ -1689,8 +1689,12 @@ still fly along the nose, from the turned model's muzzle. A secondary mount may 
 turn from the nose that sets its shots' initial direction (Euler degrees `[x, y, z]` or quaternion `[x, y, z, w]`; absent =
 straight ahead). It does not change the weapon model's appearance, and `"rotation"` does not redirect the shot. A secondary
 mount's `"lockDelayMs"` delays homing by that many milliseconds after launch (e.g. `1000` for one second; absent / zero =
-immediate homing). Both fields are per hardpoint, so identical missiles on different mounts can behave differently. Primaries,
-turrets and NPC weapons ignore them. A primary, secondary or turret mount may carry `"accepts": [31, "mod:torpedo"]`: the
+immediate homing). `"launchSpread"` (degrees, 0 to 180) sends each shot up to that far off its launch direction at random,
+so a salvo fans out before homing pulls it in (e.g. `"launchRotation": [-60, 0, 0], "launchSpread": 25, "lockDelayMs": 400`
+for missiles that burst upward and scatter). These fields are per hardpoint, so identical missiles on different mounts can
+behave differently. Primaries, turrets and NPC weapons ignore them. A turret mount's `"turretHeading"` (degrees) turns its
+barrels' rest direction about the turret's base: 0 toward the nose, 90 to the right seen from above the turret; it still
+turns all the way round to aim. A primary, secondary or turret mount may carry `"accepts": [31, "mod:torpedo"]`: the
 player's slot on that mount takes only those items (numbers or `"mod:id"` keys; absent or empty = any item of its type).
 Mounting puts a weapon in the first empty slot that takes it, moving between slots skips the ones that refuse it, and a
 ship bought or docked with a weapon its slot refuses moves it to a free slot that takes it, else to the hold. The slots

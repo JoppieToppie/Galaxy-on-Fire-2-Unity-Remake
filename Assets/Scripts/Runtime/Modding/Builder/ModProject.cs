@@ -166,7 +166,7 @@ namespace GoF2Remake.Modding
             direction = m.direction != null ? (float[])m.direction.Clone() : null,
             rotation = m.rotation != null ? (float[])m.rotation.Clone() : null,
             launchRotation = m.launchRotation != null ? (float[])m.launchRotation.Clone() : null,
-            lockDelayMs = m.lockDelayMs, accepts = m.accepts != null ? (string[])m.accepts.Clone() : null,
+            lockDelayMs = m.lockDelayMs, launchSpread = m.launchSpread, turretHeading = m.turretHeading, accepts = m.accepts != null ? (string[])m.accepts.Clone() : null,
             nodes = m.nodes != null ? (string[])m.nodes.Clone() : null, fxScale = m.fxScale, socketScale = m.socketScale,
         };
 
@@ -437,6 +437,8 @@ namespace GoF2Remake.Modding
             if (m.launchRotation != null && m.launchRotation.Length >= 4) e["launchRotation"] = Floats(m.launchRotation, 4);
             else if (m.launchRotation != null && m.launchRotation.Length >= 3) e["launchRotation"] = Floats(m.launchRotation, 3);
             if (m.lockDelayMs > 0) e["lockDelayMs"] = m.lockDelayMs;
+            if (m.slotType == 1 && m.LaunchSpread > 0f) e["launchSpread"] = (float)Math.Round(m.LaunchSpread, 2);
+            if (m.slotType == 2 && m.TurretHeading != 0f) e["turretHeading"] = (float)Math.Round(m.TurretHeading, 2);
             if (m.slotType >= 0 && m.slotType <= 2 && m.accepts != null && m.accepts.Length > 0)
                 e["accepts"] = new JArray(m.accepts.Select(a => int.TryParse(a, out int n) ? (JToken)n : a));
             if (m.nodes != null && m.nodes.Length > 0) e["nodes"] = new JArray(m.nodes);

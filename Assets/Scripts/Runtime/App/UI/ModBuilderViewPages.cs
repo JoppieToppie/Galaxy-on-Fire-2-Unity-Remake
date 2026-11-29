@@ -457,6 +457,7 @@ namespace GoF2Remake.UI
                     Float(selectedBox, T("mbLaunchRotY", "Yaw (degrees)"), Launch(1), -180f, 180f, v => SetLaunch(1, v));
                     Float(selectedBox, T("mbLaunchRotZ", "Roll (degrees)"), Launch(2), -180f, 180f, v => SetLaunch(2, v));
                 }
+                Float(selectedBox, T("mbLaunchSpread", "Random spread (degrees)"), m.LaunchSpread, 0f, 180f, v => { m.launchSpread = v; OnMountEdited(1); });
                 Int(selectedBox, T("mbLockDelay", "Lock delay (ms)"), m.lockDelayMs, 0, 60000, v => { m.lockDelayMs = v; OnMountEdited(1); });
                 Note(selectedBox, T("mbLaunchNote", "The player's secondaries leave this mount turned this way (0 = straight ahead), and a homing missile waits this long before it seeks its lock."));
             }
@@ -485,6 +486,8 @@ namespace GoF2Remake.UI
                 });
                 var g = new Vector3(-up.x, up.y, up.z);
                 Note(selectedBox, string.Format(T("mbTurretFacesNote", "Facing {0:0.##}, {1:0.##}, {2:0.##}. Dragging it over the hull turns it to the surface."), g.x, g.y, g.z));
+                Float(selectedBox, T("mbTurretHeading", "Barrels at rest (degrees)"), m.TurretHeading, -180f, 180f, v => { m.turretHeading = v; OnMountEdited(2); });
+                Note(selectedBox, T("mbTurretHeadingNote", "Turns the barrels about the turret's base while it is idle: 0 = toward the nose, 90 = to the right seen from above the turret. It still turns all the way round to aim."));
             }
             if (type == 3)
             {
@@ -693,6 +696,7 @@ namespace GoF2Remake.UI
             var c = ProjectShip.Copy(m);
             c.position_engine[0] = -c.position_engine[0];
             if (c.turretUp != null && c.turretUp.Length >= 3) c.turretUp[0] = -c.turretUp[0];   // a side turret faces the other side
+            c.turretHeading = -c.turretHeading;   // barrels turned right on one side turn left on the other
             s.Insert(i + 1, c);
             if (c.slotType < 3 && SlotsFollow && Current.SlotCount(c.slotType) < Current.MountCount(c.slotType)) Current.SetSlotCount(c.slotType, Current.MountCount(c.slotType));
             gizmo.Selected = i + 1;

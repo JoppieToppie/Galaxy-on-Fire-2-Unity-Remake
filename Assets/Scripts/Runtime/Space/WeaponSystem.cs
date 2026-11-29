@@ -416,6 +416,7 @@ namespace GoF2Remake.Flight
                     var mount = mounts[slot % mounts.Count];
                     gun.launchTurn = mount.LaunchTurn;
                     gun.homingDelayMs = Mathf.Max(0, mount.lockDelayMs);
+                    gun.launchSpreadDeg = mount.LaunchSpread;
                 }
                 gun.Ignores = t => t.playerProof;   // multiplayer: through squadmates
                 if (!secondary)

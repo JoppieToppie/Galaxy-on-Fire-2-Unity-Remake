@@ -411,6 +411,15 @@ namespace GoF2Remake.Modding
                 }
                 if (slot != 1 && (hasLaunch || hasDelay))
                     mod.Warnings.Add($"{at}: \"launchRotation\" and \"lockDelayMs\" are only used on secondary mounts (ignored here)");
+                if (ModJson.Has(mount, "launchSpread"))
+                {
+                    float spread = ModJson.Float(mount, "launchSpread", 0f, ShipsFile);
+                    if (spread < 0f || spread > 180f || float.IsNaN(spread))
+                        throw new ModJsonException($"{ModJson.Where(ModJson.Get(mount, "launchSpread"), ShipsFile)}: \"launchSpread\" must be 0 to 180 degrees");
+                    if (slot != 1) mod.Warnings.Add($"{at}: \"launchSpread\" is only used on secondary mounts (ignored here)");
+                }
+                if (ModJson.Has(mount, "turretHeading") && slot != 2)
+                    mod.Warnings.Add($"{at}: \"turretHeading\" is only used on turret mounts (ignored here)");
             }
         }
 

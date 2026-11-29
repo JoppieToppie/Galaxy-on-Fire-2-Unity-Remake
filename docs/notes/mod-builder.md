@@ -270,6 +270,11 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
 - **Secondary hardpoints' launch direction and lock delay** (2026-11-29; PR #347's `launchRotation` / `lockDelayMs`, JSON
   only before): a selected secondary mount's Launch direction (pitch / yaw / roll, Euler degrees; straight ahead writes
   none; a quaternion written by hand is only noted) and Lock delay (ms), `ModBuilderViewPages`.
+- **Launch spread and turret heading** (Discord 2026-11-14, the Halo Reach-style missile fan and sideways barrels): a
+  secondary mount's `launchSpread` (0-180 deg, "Random spread": each shot tilted at random within that cone off
+  `launchRotation`, `Gun.launchSpreadDeg`, every salvo / cluster shot its own; mirrors get it through the shot's velocity) and
+  a turret mount's `turretHeading` (deg about the turret's own up after `TurretTurn`'s facing, "Barrels at rest"; only the
+  rest pose and the turret view's start, aiming still turns all round; Mirror negates it). `ModContent.CheckMounts` checks both.
 - **Races kind** (remake, 2026-10-28; the mods' own races, `ModRaces`, called factions until that day; `ModBuilder.Kind.Races`
   before AiTools, KindCount 15, on the star map beside Systems: `ModBuilderView.OnMap` keeps the map open between the two,
   only Systems drags suns, a tapped system picks the project's race that owns it and the status line names its owner).
