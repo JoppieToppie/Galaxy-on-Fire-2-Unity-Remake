@@ -49,7 +49,7 @@ namespace GoF2Remake.UI
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public sealed partial class MultiplayerWindow : MonoBehaviour
     {
-        enum Tab { Chat, Squad, Trade, Faction, Arena, Profile, OrbitProjects, Admin, Friends }
+        enum Tab { Chat, Squad, Trade, Faction, Arena, Profile, OrbitProjects, Admin }
 
         static MultiplayerWindow current;
 
@@ -245,7 +245,7 @@ namespace GoF2Remake.UI
         void OnChanged()
         {
             if (NetPanel.Latest != null && NetPanel.Latest.role != shownRole && tabs != null) BuildTabs();   // made an op / admin, or no longer
-            if (!isOpen || tab == Tab.Squad || tab == Tab.Trade || tab == Tab.OrbitProjects || tab == Tab.Friends) return;
+            if (!isOpen || tab == Tab.Squad || tab == Tab.Trade || tab == Tab.OrbitProjects) return;
             // Not under a finger or a text field being typed into (a rebuild made new fields: the focus and Android's keyboard
             // went, and a pressed button was gone before its release): once they are done (Update).
             if (Busy) pendingRebuild = true;
