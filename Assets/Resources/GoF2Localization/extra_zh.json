@@ -4020,5 +4020,9 @@
   "npcMissilesHelp": "部分战机携带与你等级相符的火箭或导弹：普通难度四分之一，困难一半，极限四分之三，简单则没有。关闭：只有通缉要犯的飞船携带，与原版相同。",
   "npcShields": "敌方护盾",
   "npcShieldsHelp": "战机获得相当于其船体三分之一的护盾，20 秒内充满。关闭：只有船体，与原版相同。",
-  "itemLastSeen": "上次出售地点：{0}（{1}）"
+  "itemLastSeen": "上次出售地点：{0}（{1}）",
+  "stasisCradle": "Ka'ruuk 静滞摇篮",
+  "stasisCradleHelp": "Vossk 商店出售 Ka'ruuk，可稳住货舱中的不稳定货物。",
+  "catStabilizer": "货物稳定器",
+  "statVolatileDamping": "不稳定货物积累"
 }

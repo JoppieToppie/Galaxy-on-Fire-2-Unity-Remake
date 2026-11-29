@@ -572,7 +572,7 @@ how-to `Modding/ai/README.md`), the examples `Modding/Examples/plasma_arsenal` (
   Savannah); taken out 2026-11-28, the hangar shrinks them (`PlayerHull.FitHangar`). Not done: changing equipment while
   externally docked.
 - **Base content** (`ModManager.BaseContent`, `BaseContentSource`, `Resources/GoF2Base`, 2026-11-01): what the remake adds to the
-  game itself, so far the Khador Slipstream, its blueprint and Khador at Thynome. Why not rows in `items.json`: the original
+  game itself, so far the Khador Slipstream, its blueprint and Khador at Thynome, and the Ka'ruuk (2026-11-29, below). Why not rows in `items.json`: the original
   tables are numbered 0..232 back to back with the text blocks (`GameNames`: 233 reads a medal's name), the mods' numbers start
   at 233 in every player's `mod_registry.json` and saves, so no number after the table is free, and there is no room to reserve
   a block (`db.Items` stays 0..N-1, so a block far up means thousands of placeholders, and moving the mods up means rewriting
@@ -585,6 +585,19 @@ how-to `Modding/ai/README.md`), the examples `Modding/Examples/plasma_arsenal` (
   numbers persistent hosts saw before. `BaseContentTests`; texts are English until they get `extra_<lang>` keys. A
   manifest that can't be read yet (Resources not ready in a fresh Editor) leaves it out instead of throwing out of
   `Active`: `BaseContent` is null, `Active` isn't kept, and the read that finds it bumps `Revision` (review, 2026-11-01).
+- **The Ka'ruuk stasis cradle** (base content `gof2:karuuk`, players' request 2026-10-28, the user's 2026-11-29: "lore
+  accurate", "behind a setting like the slipstream"): a Vossk cargo stabilizer (Vossk for "cradle", in the Vossk gear's
+  naming: H'Belam "father", K'yuul "drilling"), the volatile goods' build-up -60 % (`volatileDamping` 60). A seatless cabin
+  like the mods' missile defense (base 91, `cabinSize` 0: no passengers), its own one-per-ship kind (`Shop.StabilizerKind`
+  1050, `IsStabilizer`; category "Cargo stabilizer", Extra `catStabilizer`, its stat row `statVolatileDamping`), TL 7,
+  occurrence 25, `vosskOnly` (Red Plasma "can only be found deep in Vossk territory"), 44 500-48 950 cr. Name and
+  description per language in `items.json` (Ka'ruuk everywhere, كاروك / カルーク; each table's own Red Plasma). Its
+  per-game rule `SavedGameRules.StasisCradle` (in `RemakeContent`; New Game's Remake Options and the save's rules,
+  `stasisCradle` / `stasisCradleHelp`; `Settings.StasisCradle`): off, `Shop.CradleOff` keeps it from every shop, loot and
+  agent (`ModUnlocks.ItemAvailable`) and a mounted one does nothing (`VolatileCargo.DampingOf`). Its icon
+  (`icons/karuuk.png`, listed in `BaseContentSource.All`): the ZMI Optistore's clamp (item_063) with its lime strips
+  turned red and Red Plasma's orb (item_204) set glowing into the block, made by
+  `Reference/tools/icons/make_karuuk_icon.py`. Tests `BaseContentTests`.
 - **Mod Most Wanted** (`ModWanted`, a mod's `wanted.json`, applied in `ModContent.Apply` after `ModWorld`; 2026-11-02, the
   user's request): each entry is a `WantedData` appended after the game's 25 with `key` "mod_id:id" (`IsMod`), its index
   numbered afresh each load, so `WantedBoard.State` keeps its state by key (`Session.ModWanted`, saved as `modWanted`) and

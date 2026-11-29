@@ -180,6 +180,7 @@ namespace GoF2Remake.UI
             BindRemakeRule("capitalShips", SavedGameRules.CapitalShips);
             BindRemakeRule("derelictWrecks", SavedGameRules.DerelictWrecks);
             BindRemakeRule("khadorSlipstream", SavedGameRules.KhadorSlipstream);
+            BindRemakeRule("stasisCradle", SavedGameRules.StasisCradle);
             Bind("blueprintAutocompleteToggle", () => { autocompleteNext = !autocompleteNext; RefreshSavedRuleToggles(); });
             Bind("cloakBayToggle", () => { cloakBayNext = !cloakBayNext; RefreshSavedRuleToggles(); });
             Bind("kaamoToggle", () => { KaamoFromStart = !KaamoFromStart; RefreshKaamoToggle(); });

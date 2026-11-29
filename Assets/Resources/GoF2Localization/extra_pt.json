@@ -4020,5 +4020,9 @@
   "npcMissilesHelp": "Alguns caças carregam foguetes ou mísseis de acordo com sua patente: um quarto no Normal, metade no Difícil, três quartos no Extremo, nenhum no Fácil. Desligado: só as naves Most Wanted, como no original.",
   "npcShields": "Escudos inimigos",
   "npcShieldsHelp": "Os caças ganham um escudo de um terço do casco que recarrega em 20 segundos. Desligado: só casco, como no original.",
-  "itemLastSeen": "Visto à venda pela última vez: {0} ({1})"
+  "itemLastSeen": "Visto à venda pela última vez: {0} ({1})",
+  "stasisCradle": "Berço de estase Ka'ruuk",
+  "stasisCradleHelp": "As lojas vossk vendem o Ka'ruuk, que estabiliza as mercadorias instáveis no porão.",
+  "catStabilizer": "Estabilizador de carga",
+  "statVolatileDamping": "Instabilidade da carga"
 }

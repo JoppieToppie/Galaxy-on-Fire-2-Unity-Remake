@@ -18,5 +18,53 @@
             "interstellar": 1
         },
         "icon": "icons/khador_slipstream.png"
+    },
+    {
+        "id": "karuuk",
+        "base": 91,
+        "name": {
+            "en": "Ka'ruuk",
+            "de": "Ka'ruuk",
+            "fr": "Ka'ruuk",
+            "es": "Ka'ruuk",
+            "it": "Ka'ruuk",
+            "pt": "Ka'ruuk",
+            "pl": "Ka'ruuk",
+            "ru": "Ka'ruuk",
+            "nl": "Ka'ruuk",
+            "ko": "Ka'ruuk",
+            "zh": "Ka'ruuk",
+            "hi": "Ka'ruuk",
+            "ar": "كاروك",
+            "ja": "カルーク"
+        },
+        "description": {
+            "en": "Ka'ruuk means \"cradle\" in the Vossk tongue, and the name fits: a suspension frame that holds volatile goods in a stasis gel and soaks up the concussions of hard steering, boosting and enemy fire before they reach the cargo. Vossk haulers have long carried Red Plasma out of their gas clouds in it. It cannot make a reckless pilot careful, but it gives a careful one a good deal more room for error.",
+            "de": "Ka'ruuk bedeutet in der Sprache der Vossk \"Wiege\", und der Name passt: ein Federrahmen, der instabile Waren in einem Stasisgel hält und die Erschütterungen von harten Manövern, Boosts und feindlichem Beschuss schluckt, bevor sie die Fracht erreichen. Vossk-Frachterpiloten bringen damit seit langem Rotes Plasma aus ihren Gaswolken. Einen leichtsinnigen Piloten macht er nicht vorsichtig, doch einem vorsichtigen lässt er deutlich mehr Spielraum für Fehler.",
+            "fr": "Ka'ruuk signifie « berceau » dans la langue des Vossk, et le nom lui va bien : un châssis suspendu qui maintient les marchandises instables dans un gel de stase et absorbe les secousses des virages brusques, des boosts et des tirs ennemis avant qu'elles n'atteignent la cargaison. Les transporteurs vossk s'en servent depuis longtemps pour sortir le Plasma rouge de leurs nuages de gaz. Il ne rendra pas prudent un pilote imprudent, mais il laisse à un pilote prudent une bien plus grande marge d'erreur.",
+            "es": "Ka'ruuk significa \"cuna\" en la lengua de los Vossk, y el nombre le va bien: un bastidor de suspensión que mantiene las mercancías inestables en un gel de estasis y absorbe las sacudidas de los giros bruscos, el turbo y el fuego enemigo antes de que lleguen a la carga. Los transportistas vossk llevan mucho tiempo sacando Plasma rojo de sus nubes de gas con él. No vuelve prudente a un piloto temerario, pero da a uno prudente mucho más margen de error.",
+            "it": "Ka'ruuk significa \"culla\" nella lingua dei Vossk, e il nome è azzeccato: un telaio sospeso che tiene le merci instabili in un gel di stasi e assorbe le scosse di virate brusche, boost e fuoco nemico prima che raggiungano il carico. I trasportatori vossk lo usano da tempo per portare il Plasma rosso fuori dalle loro nubi di gas. Non rende prudente un pilota spericolato, ma a uno prudente concede un margine d'errore molto più ampio.",
+            "pt": "Ka'ruuk significa \"berço\" na língua dos Vossk, e o nome cai bem: uma armação suspensa que mantém as mercadorias instáveis num gel de estase e absorve os solavancos de manobras bruscas, do impulso e do fogo inimigo antes que cheguem à carga. Os transportadores vossk há muito levam Plasma Vermelho para fora de suas nuvens de gás com ele. Não torna cuidadoso um piloto imprudente, mas dá a um cuidadoso uma margem de erro bem maior.",
+            "pl": "Ka'ruuk w języku Vossków znaczy \"kołyska\" i nazwa pasuje: to zawieszona rama, która trzyma niestabilne towary w żelu stazy i pochłania wstrząsy ostrych manewrów, dopalacza i ognia wroga, zanim dotrą do ładunku. Vosscy przewoźnicy od dawna wywożą w niej Czerwoną plazmę ze swoich chmur gazu. Nie zrobi z lekkomyślnego pilota ostrożnego, ale ostrożnemu daje dużo większy margines błędu.",
+            "ru": "На языке Воссков Ka'ruuk значит «колыбель», и название подходит: это подвесная рама, которая держит нестабильные грузы в стазис-геле и гасит толчки от резких манёвров, ускорения и вражеского огня, прежде чем они дойдут до груза. Восски-грузоперевозчики давно вывозят в ней Красную плазму из своих газовых облаков. Безрассудного пилота она осторожным не сделает, но осторожному даёт куда больший запас на ошибку.",
+            "nl": "Ka'ruuk betekent \"wieg\" in de taal van de Vossk, en de naam past: een geveerd frame dat instabiele goederen in een stasisgel houdt en de schokken van scherpe bochten, boosts en vijandelijk vuur opvangt voordat ze de lading bereiken. Vossk-vrachtvaarders halen er al lang Rood plasma mee uit hun gaswolken. Een roekeloze piloot maakt het niet voorzichtig, maar een voorzichtige geeft het veel meer ruimte voor fouten.",
+            "ko": "Ka'ruuk은 Vossk어로 \"요람\"이라는 뜻이며 이름 그대로다. 불안정한 화물을 정체 젤 속에 붙잡아 두고, 급선회와 부스트, 적의 사격이 주는 충격을 화물에 닿기 전에 흡수하는 완충 프레임이다. Vossk 화물선들은 오래전부터 이것으로 가스 구름에서 레드 플라스마를 실어 날라 왔다. 무모한 조종사를 신중하게 만들 수는 없지만, 신중한 조종사에게는 훨씬 넉넉한 실수의 여유를 준다.",
+            "zh": "Ka'ruuk 在 Vossk 语中意为「摇篮」，名副其实：这是一套悬挂框架，把不稳定货物封在静滞凝胶中，在急转、加速和敌方火力造成的震动传到货物之前将其吸收。Vossk 货运飞行员很早就用它把红色等离子从他们的气体云中运出来。它无法让鲁莽的飞行员变得谨慎，却能给谨慎的飞行员留出大得多的犯错余地。",
+            "hi": "Vossk भाषा में Ka'ruuk का अर्थ \"पालना\" है, और नाम सटीक है: एक सस्पेंशन फ़्रेम जो अस्थिर माल को स्टेसिस जेल में थामे रखता है और तेज़ मोड़, बूस्ट और दुश्मन की गोलाबारी के झटकों को माल तक पहुँचने से पहले सोख लेता है। Vossk मालवाहक लंबे समय से इसी में अपने गैस बादलों से Red Plasma निकालते आए हैं। यह लापरवाह पायलट को सावधान नहीं बना सकता, लेकिन सावधान पायलट को गलती की कहीं ज़्यादा गुंजाइश देता है।",
+            "ar": "تعني \"كاروك\" بلغة \"فوسك\" \"المهد\"، والاسم في محله: إطار معلّق يحفظ البضائع غير المستقرة في هلام سكوني ويمتص صدمات المناورات الحادة والتعزيز ونيران الأعداء قبل أن تصل إلى الحمولة. ينقل بها ناقلو \"فوسك\" البلازما الحمراء من سحبهم الغازية منذ زمن بعيد. لا تجعل الطيار المتهور حذرًا، لكنها تمنح الطيار الحذر هامشًا أوسع بكثير للخطأ.",
+            "ja": "カルークはヴォスク語で「ゆりかご」を意味し、その名の通りの装置だ。不安定な積荷を静止ジェルの中に保持し、急旋回やブースト、敵の砲火による衝撃が積荷に届く前に吸収する懸架フレームである。ヴォスクの輸送船は昔からこれを使って自分たちのガス雲から赤色プラズマを運び出してきた。無謀なパイロットを慎重にすることはできないが、慎重なパイロットにはずっと大きな失敗の余裕を与えてくれる。"
+        },
+        "techLevel": 7,
+        "occurrence": 25,
+        "vosskOnly": true,
+        "price": [
+            44500,
+            48950
+        ],
+        "stats": {
+            "cabinSize": 0,
+            "volatileDamping": 60
+        },
+        "icon": "icons/karuuk.png"
     }
 ]

@@ -834,7 +834,7 @@ verified on a Mac or an iPhone.
    and uses the same data. Android is available unless the campaign specifies its own economy.
    Blueprint Autocomplete and Cloak Bay default off.
 3. Remake Options has separate toggles for pirate outposts and bosses, capital ship enhancements, derelict
-   freighters and Khador Slipstream. Each starts off and is saved independently.
+   freighters, Khador Slipstream and the Ka'ruuk stasis cradle (2026-11-29). Each starts off and is saved independently.
    Start Game shows the difficulty and appends `/ Hardcore` when enabled.
 
 Difficulty, economy, Hardcore, medals, Tutorials, the Kaamo rules and the individual content options belong

@@ -4020,5 +4020,9 @@
   "npcMissilesHelp": "Niektóre myśliwce mają rakiety dopasowane do twojej rangi: ćwierć na Normalnym, połowa na Trudnym, trzy czwarte na Ekstremalnym, żaden na Łatwym. Wył.: tylko statki Most Wanted, jak w oryginale.",
   "npcShields": "Wrogie tarcze",
   "npcShieldsHelp": "Myśliwce dostają tarczę o sile jednej trzeciej kadłuba, ładującą się w 20 sekund. Wył.: tylko kadłub, jak w oryginale.",
-  "itemLastSeen": "Ostatnio widziane w sprzedaży: {0} ({1})"
+  "itemLastSeen": "Ostatnio widziane w sprzedaży: {0} ({1})",
+  "stasisCradle": "Kołyska stazy Ka'ruuk",
+  "stasisCradleHelp": "Vosskie sklepy sprzedają Ka'ruuk, który uspokaja niestabilne towary w ładowni.",
+  "catStabilizer": "Stabilizator ładunku",
+  "statVolatileDamping": "Narastanie niestabilności"
 }

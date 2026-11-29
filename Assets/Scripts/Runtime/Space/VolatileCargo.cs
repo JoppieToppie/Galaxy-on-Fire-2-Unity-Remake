@@ -41,12 +41,13 @@ namespace GoF2Remake.Flight
 
         /// <summary>Remake (a players' request, 2026-10-28): item attribute 145, ItemStats "volatileDamping": a mounted item
         /// slows the build-up by that percentage (the best one counts, 100 = none). No original item has it.</summary>
-        public const int DampingAttr = 145;
+        public const int DampingAttr = ItemData.VolatileDampingAttr;
 
         public static float DampingOf(Database db)
         {
             int best = 0;
-            foreach (var s in Session.Equipment) best = Mathf.Max(best, db.Item(s.item)?.Attr(DampingAttr) ?? 0);
+            foreach (var s in Session.Equipment)
+                if (!Shop.CradleOff(s.item)) best = Mathf.Max(best, db.Item(s.item)?.Attr(DampingAttr) ?? 0);   // (the Ka'ruuk only with its rule on)
             return 1f - Mathf.Clamp(best, 0, 100) / 100f;
         }
 

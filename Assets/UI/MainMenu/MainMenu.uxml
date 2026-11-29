@@ -141,6 +141,10 @@
                             <ui:Label name="khadorSlipstreamLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
                             <ui:Label name="khadorSlipstreamDesc" class="choice-desc" picking-mode="Ignore" />
                         </ui:Button>
+                        <ui:Button name="stasisCradleToggle" class="choice-button choice-button--toggle">
+                            <ui:Label name="stasisCradleLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
+                            <ui:Label name="stasisCradleDesc" class="choice-desc" picking-mode="Ignore" />
+                        </ui:Button>
                     </ui:ScrollView>
                     <ui:Button name="remakeOptionsStart" class="choice-button choice-button--start">
                         <ui:Label name="remakeOptionsStartLabel" class="choice-title gof-semibold" picking-mode="Ignore" />

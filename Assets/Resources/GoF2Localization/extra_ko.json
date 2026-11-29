@@ -4020,5 +4020,9 @@
   "npcMissilesHelp": "일부 전투기가 당신의 계급에 맞는 로켓이나 미사일을 탑재합니다: 노멀에서 4분의 1, 하드에서 절반, 익스트림에서 4분의 3, 이지에서는 없음. 끄기: 원작처럼 현상수배 함선만.",
   "npcShields": "적 실드",
   "npcShieldsHelp": "전투기가 선체의 3분의 1에 해당하는 실드를 얻고 20초 만에 충전됩니다. 끄기: 원작처럼 선체만.",
-  "itemLastSeen": "마지막 판매 확인: {0} ({1})"
+  "itemLastSeen": "마지막 판매 확인: {0} ({1})",
+  "stasisCradle": "Ka'ruuk 정체 요람",
+  "stasisCradleHelp": "Vossk 상점에서 Ka'ruuk을 판매합니다. 화물칸의 불안정한 화물을 안정시킵니다.",
+  "catStabilizer": "화물 안정기",
+  "statVolatileDamping": "불안정 화물 누적"
 }

@@ -4020,5 +4020,9 @@
   "npcMissilesHelp": "Manche Jäger tragen Raketen passend zu deinem Rang: ein Viertel auf Normal, die Hälfte auf Schwer, drei Viertel auf Extrem, keine auf Leicht. Aus: nur die Most-Wanted-Schiffe, wie im Original.",
   "npcShields": "Gegnerische Schilde",
   "npcShieldsHelp": "Jäger erhalten einen Schild von einem Drittel ihrer Hülle, der sich in 20 Sekunden auflädt. Aus: nur Hülle, wie im Original.",
-  "itemLastSeen": "Zuletzt im Angebot: {0} ({1})"
+  "itemLastSeen": "Zuletzt im Angebot: {0} ({1})",
+  "stasisCradle": "Ka'ruuk-Stasiswiege",
+  "stasisCradleHelp": "Vossk-Läden verkaufen die Ka'ruuk, die instabile Waren im Frachtraum ruhig hält.",
+  "catStabilizer": "Frachtstabilisator",
+  "statVolatileDamping": "Aufbau instabiler Waren"
 }

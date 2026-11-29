@@ -4020,5 +4020,9 @@
   "npcMissilesHelp": "Algunos cazas llevan cohetes o misiles acordes a tu rango: un cuarto en Normal, la mitad en Difícil, tres cuartos en Extremo, ninguno en Fácil. Desactivado: solo las naves Most Wanted, como en el original.",
   "npcShields": "Escudos enemigos",
   "npcShieldsHelp": "Los cazas reciben un escudo de un tercio de su casco que se recarga en 20 segundos. Desactivado: solo casco, como en el original.",
-  "itemLastSeen": "Visto a la venta por última vez: {0} ({1})"
+  "itemLastSeen": "Visto a la venta por última vez: {0} ({1})",
+  "stasisCradle": "Cuna de estasis Ka'ruuk",
+  "stasisCradleHelp": "Las tiendas vossk venden el Ka'ruuk, que estabiliza las mercancías inestables en la bodega.",
+  "catStabilizer": "Estabilizador de carga",
+  "statVolatileDamping": "Inestabilidad de la carga"
 }

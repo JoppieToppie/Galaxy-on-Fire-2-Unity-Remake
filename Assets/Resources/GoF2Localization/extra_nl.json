@@ -4020,5 +4020,9 @@
   "npcMissilesHelp": "Sommige jagers dragen raketten passend bij je rang: een kwart op Normaal, de helft op Moeilijk, driekwart op Extreem, geen op Makkelijk. Uit: alleen de Most Wanted-schepen, zoals in het origineel.",
   "npcShields": "Vijandelijke schilden",
   "npcShieldsHelp": "Jagers krijgen een schild van een derde van hun romp dat in 20 seconden oplaadt. Uit: alleen romp, zoals in het origineel.",
-  "itemLastSeen": "Laatst te koop gezien: {0} ({1})"
+  "itemLastSeen": "Laatst te koop gezien: {0} ({1})",
+  "stasisCradle": "Ka'ruuk-stasiswieg",
+  "stasisCradleHelp": "Vossk-winkels verkopen de Ka'ruuk, die instabiele goederen in het ruim stilhoudt.",
+  "catStabilizer": "Vrachtstabilisator",
+  "statVolatileDamping": "Opbouw instabiele goederen"
 }

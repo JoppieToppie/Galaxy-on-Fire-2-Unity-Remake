@@ -4020,5 +4020,9 @@
   "npcMissilesHelp": "Alcuni caccia portano razzi o missili adatti al tuo grado: un quarto su Normale, metà su Difficile, tre quarti su Estremo, nessuno su Facile. Disattivato: solo le navi Most Wanted, come nell'originale.",
   "npcShields": "Scudi nemici",
   "npcShieldsHelp": "I caccia ricevono uno scudo pari a un terzo dello scafo che si ricarica in 20 secondi. Disattivato: solo scafo, come nell'originale.",
-  "itemLastSeen": "Visto in vendita l'ultima volta: {0} ({1})"
+  "itemLastSeen": "Visto in vendita l'ultima volta: {0} ({1})",
+  "stasisCradle": "Culla di stasi Ka'ruuk",
+  "stasisCradleHelp": "I negozi vossk vendono il Ka'ruuk, che tiene ferme le merci instabili nella stiva.",
+  "catStabilizer": "Stabilizzatore di carico",
+  "statVolatileDamping": "Instabilità delle merci"
 }

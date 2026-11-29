@@ -20,7 +20,8 @@ namespace GoF2Remake.Data
         BlueprintAutocomplete = 32,
         KhadorSlipstream = 64,
         Tutorials = 128,
-        RemakeContent = PirateEvents | CapitalShips | DerelictWrecks | KhadorSlipstream,
+        StasisCradle = 256,
+        RemakeContent = PirateEvents | CapitalShips | DerelictWrecks | KhadorSlipstream | StasisCradle,
         All = RemakeContent | CloakBay | BlueprintAutocomplete | Tutorials,
     }
 

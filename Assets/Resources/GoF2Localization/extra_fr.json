@@ -4020,5 +4020,9 @@
   "npcMissilesHelp": "Certains chasseurs portent des roquettes ou missiles adaptés à votre rang : un quart en Normal, la moitié en Difficile, les trois quarts en Extrême, aucun en Facile. Désactivé : seuls les vaisseaux Most Wanted en ont, comme dans l'original.",
   "npcShields": "Boucliers ennemis",
   "npcShieldsHelp": "Les chasseurs reçoivent un bouclier d'un tiers de leur coque qui se recharge en 20 secondes. Désactivé : coque seule, comme dans l'original.",
-  "itemLastSeen": "Dernière vente vue : {0} ({1})"
+  "itemLastSeen": "Dernière vente vue : {0} ({1})",
+  "stasisCradle": "Berceau de stase Ka'ruuk",
+  "stasisCradleHelp": "Les boutiques vossk vendent le Ka'ruuk, qui stabilise les marchandises instables dans la soute.",
+  "catStabilizer": "Stabilisateur de cargaison",
+  "statVolatileDamping": "Instabilité des marchandises"
 }
