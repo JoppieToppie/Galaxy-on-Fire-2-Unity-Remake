@@ -39,8 +39,9 @@ namespace GoF2Remake.Multiplayer
         static bool CanManageHangar(NetPlayer by, PlayerStationRecord record, out string account, bool recoverProperty = false)
         {
             if (!IsStationContext(by, record, out account, recoverProperty)) return false;
+            string ownerAccount = account;
             return HasStationPermission(record, account, PlayerStationPermission.Hangar) ||
-                (recoverProperty && (record.storedShipOwners?.Exists(owner => NetProfiles.SameStationAccount(owner, account)) == true || record.dryDockShipOwners?.Exists(owner => NetProfiles.SameStationAccount(owner, account)) == true));
+                (recoverProperty && (record.storedShipOwners?.Exists(owner => NetProfiles.SameStationAccount(owner, ownerAccount)) == true || record.dryDockShipOwners?.Exists(owner => NetProfiles.SameStationAccount(owner, ownerAccount)) == true));
         }
 
         [Serializable] internal sealed class ManagementOption
@@ -685,7 +686,7 @@ namespace GoF2Remake.Multiplayer
                 return "Dock at this station using a controlled profile to use storage.";
             string ownerAccount = account;
             if (withdrawal && (record.storageLots?.Exists(lot => lot != null && lot.amount > 0 && NetProfiles.SameStationAccount(lot.ownerProfile, ownerAccount)) == true ||
-                record.storedShipOwners?.Exists(owner => NetProfiles.SameStationAccount(owner, account)) == true || record.dryDockShipOwners?.Exists(owner => NetProfiles.SameStationAccount(owner, account)) == true)) return null;
+                record.storedShipOwners?.Exists(owner => NetProfiles.SameStationAccount(owner, ownerAccount)) == true || record.dryDockShipOwners?.Exists(owner => NetProfiles.SameStationAccount(owner, ownerAccount)) == true)) return null;
             if (!CanManageStorage(pilot, record, out _))
                 return FacilityUseRefusal(record, account, "storage", "You need storage permission to use this facility.");
             return null;
