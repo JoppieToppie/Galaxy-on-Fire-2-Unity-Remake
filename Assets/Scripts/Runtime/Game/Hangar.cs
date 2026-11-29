@@ -787,7 +787,11 @@ namespace GoF2Remake.Data
             }
             if (BayTakes(db, Session.ShipIndex, item, Session.Equipment)) return Result.Ok;   // the cloak bay (remake option)
             if (type == 1) return FreeSecondarySlot(item) > 0 ? Result.Ok : Result.NoFreeSlot;
-            return MountedOfType(type).Count < SlotCount(type) ? Result.Ok : Result.NoFreeSlot;
+            if (MountedOfType(type).Count < SlotCount(type)) return Result.Ok;
+            // A paid primary (or another compatible fitting type) may displace a rental
+            // when all ordinary slots are occupied. The rental never enters the hold.
+            swapWith = Session.Equipment.FindIndex(e => RentalBuiltIn(db, e) && TypeOf(e.item) == type);
+            return swapWith >= 0 ? Result.Swap : Result.NoFreeSlot;
         }
 
         /// <summary>Remake (a player's suggestion): after a blueprint run finished at its production station, whether to ask
