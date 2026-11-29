@@ -217,6 +217,21 @@ namespace GoF2Remake.Modding
                 t["races"] = new JArray(value.Select(ProjectEntry.RefToken));
             }
         }
+        /// <summary>ships.json "integrated" (ModContent.ApplyIntegrated): one key's value, null = not given (a new ship: none,
+        /// an override: the original's). Setting null removes the key, and "integrated" with its last one.</summary>
+        public JToken Integrated(string key) => json["integrated"] is JObject o ? o[key] : null;
+        public void SetIntegrated(string key, JToken value)
+        {
+            if (value == null) { if (json["integrated"] is JObject old) { old.Remove(key); if (!old.HasValues) json.Remove("integrated"); } return; }
+            if (!(json["integrated"] is JObject o)) json["integrated"] = o = new JObject();
+            o[key] = value;
+        }
+        /// <summary>"integrated" "items": equipment built in (a secondary's amount its starting ammo).</summary>
+        public List<ProjectStack> BuiltInItems
+        {
+            get => ProjectStack.Read(Integrated("items"));
+            set => SetIntegrated("items", value == null || value.Count == 0 ? null : ProjectStack.Write(value));
+        }
         public int Armor { get => I("armor", 100); set => json["armor"] = value; }
         public int Cargo { get => I("cargo", 0); set => json["cargo"] = value; }
         public int Handling { get => I("handling", 100); set => json["handling"] = value; }

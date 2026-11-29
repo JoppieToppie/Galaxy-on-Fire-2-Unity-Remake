@@ -129,7 +129,8 @@ how-to `Modding/ai/README.md`), the examples `Modding/Examples/plasma_arsenal` (
   `cloak` true (95's stats) / a cloak item (category 21) / false (`Database.IntegratedCloaks`, defaults 44 / 49 -> 95,
   `Ship::hasCloakIntegrated`; `PlayerCloak.HasCloak` / `Attach`, `Hangar.HasCloakBay`); an override can take an original's
   away; NPCs' cloaking is unchanged (Specters and ship 49). Any item (2026-10-18, the user's request): `integrated.items`
-  [n | "mod:id" | { item, amount }] (`Database.IntegratedItems` / `BuiltInItems`; a secondary's amount its starting ammo,
+  [n | "mod:id" | { item, amount }] (the Mod Builder's Ship page "Built into the ship", 2026-11-29: `ProjectShip.Integrated`,
+  a value equal to the default left out) (`Database.IntegratedItems` / `BuiltInItems`; a secondary's amount its starting ammo,
   default 10; a commodity refused with a warning): `Hangar.SyncBuiltIn` (at docking before `FitToSlots`, `SpaceLevel`'s
   spawn and `SwapPlayerShip`, `SwitchTo`, `Story.TakeShip`, `StationLevel.ReplacePlayerShip`, the Mod Builder's loadout)
   puts the flown ship's first in `Session.Equipment` as `ItemStack.builtIn` stacks (saved with the flag), so every reader of

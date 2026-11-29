@@ -657,6 +657,8 @@ namespace GoF2Remake.UI
             list.Add(Toggle("invertYaw", OptionPage.Controls, () => X("invertX", "Invert left / right"), () => Settings.InvertYaw, v => Settings.InvertYaw = v));
             list.Add(Toggle("invertDrillY", OptionPage.Controls, () => X("invertDrillY", "Mining drill: invert up / down"), () => Settings.InvertDrillY, v => Settings.InvertDrillY = v));
             list.Add(Toggle("invertDrillX", OptionPage.Controls, () => X("invertDrillX", "Mining drill: invert left / right"), () => Settings.InvertDrillX, v => Settings.InvertDrillX = v));
+            list.Add(Toggle("invertTurretY", OptionPage.Controls, () => X("invertTurretY", "Turret view: invert up / down"), () => Settings.InvertTurretY, v => Settings.InvertTurretY = v));
+            list.Add(Toggle("invertTurretX", OptionPage.Controls, () => X("invertTurretX", "Turret view: invert left / right"), () => Settings.InvertTurretX, v => Settings.InvertTurretX = v));
             // Remake (#121): the cameras turned round the ship (free look, Action Freeze, Inspect ship) have their own pair.
             var orbitY = Toggle("invertOrbitY", OptionPage.Controls, () => X("invertOrbitY", "Camera views: invert up / down"),
                 () => Settings.InvertOrbitY, v => Settings.InvertOrbitY = v);
@@ -856,6 +858,10 @@ namespace GoF2Remake.UI
                 () => Settings.BombArming, v => Settings.BombArming = v);
             bombArming.description = () => X("bombArmingHelp", "Bombs only go off on contact after flying 100 m, so a ship near your nose can't set one off at launch. Off: as in the original.");
             list.Add(bombArming);
+            var ownBlast = Toggle("ownBlastDamage", OptionPage.Gameplay, () => X("ownBlastDamage", "Your own blasts hurt you"),
+                () => Settings.OwnBlastDamage, v => Settings.OwnBlastDamage = v);
+            ownBlast.description = () => X("ownBlastDamageHelp", "Your bombs, mines and shock blasts damage your own ship when you are too close, on every difficulty. Off: only on Extreme, as in the original.");
+            list.Add(ownBlast);
             var smartTargeting = Toggle("smarterNpcTargeting", OptionPage.Gameplay, () => X("smarterNpcTargeting", "Smarter NPC targeting"),
                 () => Settings.SmarterNpcTargeting, v => Settings.SmarterNpcTargeting = v);
             smartTargeting.description = () => X("smarterNpcTargetingHelp", "Enemy fighters spread over nearby targets instead of all going for you.");

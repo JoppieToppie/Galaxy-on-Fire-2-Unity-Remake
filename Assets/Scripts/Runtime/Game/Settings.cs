@@ -421,9 +421,13 @@ namespace GoF2Remake.Data
         public static float Sensitivity { get => Get("sensitivity", 1f); set => Set("sensitivity", Mathf.Clamp(value, 0f, 2.2f)); }
         /// <summary>Flight steering, up / down inverted (options[0x10]'s "Invert controls", 500; every input: stick, keys,
         /// touch, tilt, mouse).</summary>
-        public static bool InvertPitch { get => GetBool("invertPitch", false); set => SetBool("invertPitch", value); }
+        public static bool InvertPitch { get => GetBool("invertPitch", false); set { SetBool("invertPitch", value); cache.Remove("invertTurretY"); } }
         /// <summary>Remake: flight steering, left / right inverted.</summary>
-        public static bool InvertYaw { get => GetBool("invertYaw", false); set => SetBool("invertYaw", value); }
+        public static bool InvertYaw { get => GetBool("invertYaw", false); set { SetBool("invertYaw", value); cache.Remove("invertTurretX"); } }
+        /// <summary>Remake (a players' request): the manual turret view inverted on its own, up / down and left / right
+        /// (PlayerTurret). Until set, each follows the flight's (#103's behaviour; the flight setters drop the cached value).</summary>
+        public static bool InvertTurretY { get => GetBool("invertTurretY", InvertPitch); set => SetBool("invertTurretY", value); }
+        public static bool InvertTurretX { get => GetBool("invertTurretX", InvertYaw); set => SetBool("invertTurretX", value); }
         /// <summary>Remake: the mining minigame's drill inverted on its own, up / down and left / right.</summary>
         public static bool InvertDrillY { get => GetBool("invertDrillY", false); set => SetBool("invertDrillY", value); }
         public static bool InvertDrillX { get => GetBool("invertDrillX", false); set => SetBool("invertDrillX", value); }
@@ -591,6 +595,9 @@ namespace GoF2Remake.Data
         /// ship's hit cube (a fighter's +-1000 units) ignites it from the launch, so an enemy near the nose blew it up in
         /// front of the player.</summary>
         public static bool BombArming { get => GetBool("bombArming", false); set => SetBool("bombArming", value); }
+        /// <summary>Remake (a players' request): the player's own bomb, mine and shock blasts hurt the player's ship on every
+        /// difficulty (WeaponSystem.OnIgnited). Off = the original: only on Extreme (BombGun::update's hardcore check).</summary>
+        public static bool OwnBlastDamage { get => GetBool("ownBlastDamage", false); set => SetBool("ownBlastDamage", value); }
         /// <summary>Remake (players' report, 2026-10-17: a raider group ignored the patrols beside it and shredded the
         /// player): an NPC fighter takes the nearest hostile target in its box, the player a little likelier, and spreads out
         /// over the targets (NpcShip.UpdateSmartTargeting, NpcTargetRules). Off (default since 2026-10-18, #121: players found
@@ -1190,6 +1197,20 @@ namespace GoF2Remake.Data
         }
         static string uiFont;
 
+        /// <summary>Remake (a players' request): cargo the automatic tractor beams (attr 23's modes, tractorTargets' extra
+        /// beams) leave floating, by Session.ItemRef; a salvage lock still takes it. Switched on the pause menu's Jettison page.</summary>
+        public static bool TractorSkips(int item) => TractorSkipSet.Count > 0 && TractorSkipSet.Contains(Session.ItemRef(item));   // per crate per frame: no string when empty
+        public static void SetTractorSkip(int item, bool skip)
+        {
+            var set = TractorSkipSet;
+            if (!(skip ? set.Add(Session.ItemRef(item)) : set.Remove(Session.ItemRef(item)))) return;
+            PlayerPrefs.SetString(Prefix + "tractorSkip", string.Join(" ", set));
+            PlayerPrefs.Save();
+        }
+        static HashSet<string> TractorSkipSet => tractorSkip ??= new HashSet<string>(
+            PlayerPrefs.GetString(Prefix + "tractorSkip", "").Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        static HashSet<string> tractorSkip;
+
         /// <summary>Remake: Options > Graphics "Interface width": the HUD and menus in a centred 16:9 or 21:9 band on a wider
         /// screen, or the full width (UiLayout.OptionInsets).</summary>
         public const int UiWidth16x9 = 0, UiWidth21x9 = 1, UiWidthFull = 2;
@@ -1278,7 +1299,7 @@ namespace GoF2Remake.Data
         };
         public static readonly string[] ControlsKeys =
         {
-            "tiltSteering", "tiltSensitivity", "sensitivity", "keyAutofire", "levelPitch", "autoRoll", "boostToggle", "invertPitch", "invertYaw", "invertDrillY", "invertDrillX", "invertOrbitY", "invertOrbitX", "cockpitInCycle", "gyroSteering", "gyroSensitivity", "mouseSteering", "mouseDeadzone", "mouseSensitivity", "vrGrabControls", "haptics", "stickDeadzone", "touchLeftHeight", "touchRightHeight", "floatingTouchStick", "touchOpacity", "padGlyphs", "nintendoLayout",
+            "tiltSteering", "tiltSensitivity", "sensitivity", "keyAutofire", "levelPitch", "autoRoll", "boostToggle", "invertPitch", "invertYaw", "invertDrillY", "invertDrillX", "invertTurretY", "invertTurretX", "invertOrbitY", "invertOrbitX", "cockpitInCycle", "gyroSteering", "gyroSensitivity", "mouseSteering", "mouseDeadzone", "mouseSensitivity", "vrGrabControls", "haptics", "stickDeadzone", "touchLeftHeight", "touchRightHeight", "floatingTouchStick", "touchOpacity", "padGlyphs", "nintendoLayout",
         };
         public static readonly string[] CosmeticsKeys =
         {
@@ -1286,7 +1307,7 @@ namespace GoF2Remake.Data
         };
         public static readonly string[] GameplayKeys =
         {
-            "gameplayExperienceCustom", "informerOriginalRule", "stationScale", "collisionDamage", "kaamoKeepsEquipment", "originalTargetLock", "keepEnemyLock", "modShipTraffic", "cloakLosesPursuers", "empBreaksCloak", "bombArming", "smarterNpcTargeting", "npcDogfight", "es2Aiming", "es2NpcFlight", "shipCollision", "preciseShipCollision", "playOnInConversations", "fastForwardCruise", "hostileAutopilotFastForward", "turretLeadAim", "remakeFreeLook", "flightStyle", "showStoryStep", "speedrunTimer", "speedrunSplits", "speedrunLength", "speedrunTiming", "speedrunCompare", "speedrunPosition", "speedrunLiveSplit",
+            "gameplayExperienceCustom", "informerOriginalRule", "stationScale", "collisionDamage", "kaamoKeepsEquipment", "originalTargetLock", "keepEnemyLock", "modShipTraffic", "cloakLosesPursuers", "empBreaksCloak", "bombArming", "ownBlastDamage", "smarterNpcTargeting", "npcDogfight", "es2Aiming", "es2NpcFlight", "shipCollision", "preciseShipCollision", "playOnInConversations", "fastForwardCruise", "hostileAutopilotFastForward", "turretLeadAim", "remakeFreeLook", "flightStyle", "showStoryStep", "speedrunTimer", "speedrunSplits", "speedrunLength", "speedrunTiming", "speedrunCompare", "speedrunPosition", "speedrunLiveSplit",
         };
         public static readonly string[] LanguageKeys = { "voiceLanguage" };
         public static readonly string[] AccessibilityKeys = { "discordPresence", "uiScale", "uiTextScale", "uiFont", "highContrast", "reduceMotion", "colorblindMarkers", "cursorSize", "dialogueHighlights" };

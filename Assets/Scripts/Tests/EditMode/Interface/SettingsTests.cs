@@ -562,6 +562,34 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void TheTurretViewFollowsTheFlightsInversionUntilSet()
+        {
+            AllDefaults();
+            Assert.IsFalse(Settings.InvertTurretY);
+            Settings.InvertPitch = true;
+            Assert.IsTrue(Settings.InvertTurretY, "unset: the flight's (#103)");
+            Settings.InvertTurretY = false;
+            Assert.IsFalse(Settings.InvertTurretY, "set: its own");
+            Settings.InvertPitch = false;
+            Settings.InvertPitch = true;
+            Assert.IsFalse(Settings.InvertTurretY, "the flight's no longer moves it");
+            Settings.InvertYaw = true;
+            Assert.IsTrue(Settings.InvertTurretX);
+        }
+
+        [Test]
+        public void TheTractorSkipListRemembersCargo()
+        {
+            const int item = 99999;   // no real item: a player's own list is left as it was
+            Assert.IsFalse(Settings.TractorSkips(item));
+            Settings.SetTractorSkip(item, true);
+            Assert.IsTrue(Settings.TractorSkips(item));
+            Assert.IsFalse(Settings.TractorSkips(item - 1));
+            Settings.SetTractorSkip(item, false);
+            Assert.IsFalse(Settings.TractorSkips(item));
+        }
+
+        [Test]
         public void TheCameraViewsInvertOnTheirOwn()
         {
             // #121: free look, Action Freeze, Inspect ship and the Mod Builder's views have their own inversion, apart from

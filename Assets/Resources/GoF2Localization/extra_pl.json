@@ -3996,5 +3996,18 @@
   "movieRecordOn": "NAGRYWAJ UJĘCIA: WŁ.",
   "movieRecordOff": "NAGRYWAJ UJĘCIA: WYŁ.",
   "recordInterface": "Nagrywaj interfejs",
-  "recordInterfaceHelp": "HUD, menu, napisy i efekty ekranu w klipie. Wyłączone: sam obraz 3D."
+  "recordInterfaceHelp": "HUD, menu, napisy i efekty ekranu w klipie. Wyłączone: sam obraz 3D.",
+  "invertTurretY": "Widok wieżyczki: odwróć górę / dół",
+  "invertTurretX": "Widok wieżyczki: odwróć lewo / prawo",
+  "invertTurretHelp": "Odwraca celowanie wieżyczki sterowanej przez ciebie. Dopóki tego nie zmienisz, działa jak odwrócenie sterowania lotem.",
+  "cargoTractorSkip": "Auto promień przyciągający: zostaw w przestrzeni",
+  "cargoTractorTake": "Auto promień przyciągający: zbieraj znowu",
+  "ownBlastDamage": "Własne wybuchy cię ranią",
+  "ownBlastDamageHelp": "Twoje bomby, miny i fale uderzeniowe uszkadzają twój statek, gdy jesteś za blisko, na każdym poziomie trudności. Wył.: tylko na Ekstremalnym, jak w oryginale.",
+  "mpSessionEmpShield": "Tarcza, którą trafienie EMP zabiera graczowi (%)",
+  "mbBuiltIn": "Wbudowane w statek",
+  "mbBuiltInNote": "Wbudowane wyposażenie nie zajmuje slotu i nie można go zdjąć ani sprzedać.",
+  "mbBuiltInDrive": "Napęd Khador",
+  "mbBuiltInCloak": "Płaszcz",
+  "mbBuiltInItems": "Wbudowane przedmioty"
 }

@@ -494,6 +494,9 @@ battle spawns in 156 ms with its hulls.
   **Tractor auto modes** (attr 23, `Radar::Radar` +0x1aa / +0x1ab): 1 (AB-3 Kingfisher) the nearest crate on screen at
   once, 2 (AB-4 Octopus) any crate at once, even off screen and on the autopilot; crates only, never ships. Remake, for
   mods: `tractorTargets` (attr 122) pulls several crates at once without the lock (see "Mods", A modder's requests).
+  Remake (players' request, 2026-11-29: stray ore filling the hold): the pause menu's Jettison page switches a cargo item
+  to "leave it floating" (`Settings.TractorSkips` / `SetTractorSkip`, PlayerPrefs `tractorSkip`: `Session.ItemRef`s); the
+  auto modes and the extra beams pass its crates by (`CombatRadar.Skipped`, the crate's first cargo entry); a lock takes them.
 - **Disruptor vs shields** (remake, a players' request 2026-10-16; its description says it destabilizes shields, which the
   original never made true): a player weapon's hit on a shield counts x `Gun.ShieldFactor` (items.json stat `shieldDamage`,
   attr 124, a percentage; the Disruptor Laser 183 and items based on it 200), the part the shield doesn't absorb going on

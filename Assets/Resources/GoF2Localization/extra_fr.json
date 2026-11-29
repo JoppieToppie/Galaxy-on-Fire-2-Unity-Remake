@@ -3996,5 +3996,18 @@
   "movieRecordOn": "ENREGISTRER LES PRISES : OUI",
   "movieRecordOff": "ENREGISTRER LES PRISES : NON",
   "recordInterface": "Enregistrer l'interface",
-  "recordInterfaceHelp": "Le HUD, les menus, les sous-titres et les effets d'écran dans le clip. Désactivé : l'image 3D seule."
+  "recordInterfaceHelp": "Le HUD, les menus, les sous-titres et les effets d'écran dans le clip. Désactivé : l'image 3D seule.",
+  "invertTurretY": "Vue tourelle : inverser haut / bas",
+  "invertTurretX": "Vue tourelle : inverser gauche / droite",
+  "invertTurretHelp": "Inverse la visée d'une tourelle que vous dirigez vous-même. Tant que vous ne le changez pas, il suit l'inversion du pilotage.",
+  "cargoTractorSkip": "Rayon tracteur auto : le laisser flotter",
+  "cargoTractorTake": "Rayon tracteur auto : le ramasser à nouveau",
+  "ownBlastDamage": "Vos propres explosions vous blessent",
+  "ownBlastDamageHelp": "Vos bombes, mines et ondes de choc endommagent votre vaisseau si vous êtes trop près, quelle que soit la difficulté. Désactivé : seulement en Extrême, comme dans l'original.",
+  "mpSessionEmpShield": "Bouclier qu'un tir IEM retire à un joueur (%)",
+  "mbBuiltIn": "Intégré au vaisseau",
+  "mbBuiltInNote": "L'équipement intégré n'occupe aucun emplacement et ne peut être ni retiré ni vendu.",
+  "mbBuiltInDrive": "Propulsion Khador",
+  "mbBuiltInCloak": "Camouflage",
+  "mbBuiltInItems": "Objets intégrés"
 }

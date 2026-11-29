@@ -160,6 +160,7 @@ namespace GoF2Remake.UI
             "derelicts" => SX("derelictWrecks", "Derelict freighters"),
             NetRules.FlightKey => SX("mpSessionFlight", "Flight model"),
             NetRules.CollisionKey => SX("shipCollision", "Ship collision"),
+            "empshield" => SX("mpSessionEmpShield", "Shield an EMP hit drains from a player (%)"),
             "maxearn" => SX("mpSessionMaxEarn", "Worth a profile may gain per minute"),
             "claimcost" => SX("mpSessionClaimCost", "Faction claim cost"),
             "maxclaims" => SX("mpSessionMaxClaims", "Stations per faction"),

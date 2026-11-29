@@ -3996,5 +3996,18 @@
   "movieRecordOn": "REGISTRA LE RIPRESE: SÌ",
   "movieRecordOff": "REGISTRA LE RIPRESE: NO",
   "recordInterface": "Registra l'interfaccia",
-  "recordInterfaceHelp": "HUD, menu, sottotitoli ed effetti a schermo nella clip. Disattivato: solo l'immagine 3D."
+  "recordInterfaceHelp": "HUD, menu, sottotitoli ed effetti a schermo nella clip. Disattivato: solo l'immagine 3D.",
+  "invertTurretY": "Visuale torretta: inverti su / giù",
+  "invertTurretX": "Visuale torretta: inverti sinistra / destra",
+  "invertTurretHelp": "Inverte la mira di una torretta che guidi tu. Finché non lo cambi, segue l'inversione del volo.",
+  "cargoTractorSkip": "Raggio traente auto: lascialo fluttuare",
+  "cargoTractorTake": "Raggio traente auto: raccoglilo di nuovo",
+  "ownBlastDamage": "Le tue esplosioni ti danneggiano",
+  "ownBlastDamageHelp": "Bombe, mine e onde d'urto danneggiano la tua nave se sei troppo vicino, a ogni difficoltà. Disattivato: solo su Estremo, come nell'originale.",
+  "mpSessionEmpShield": "Scudo che un colpo IEM toglie a un giocatore (%)",
+  "mbBuiltIn": "Integrato nella nave",
+  "mbBuiltInNote": "L'equipaggiamento integrato non occupa slot e non si può smontare né vendere.",
+  "mbBuiltInDrive": "Propulsore Khador",
+  "mbBuiltInCloak": "Occultamento",
+  "mbBuiltInItems": "Oggetti integrati"
 }

@@ -97,7 +97,12 @@ is generated from it by `Reference/tools/weapons/build_weapon_fx.py`; **GoF2 > B
   them like their player (`NetOrbit`: among the other players' targets, `NetPlayer.SentryOwner`); hits on a copy go to
   the owner's sentry (`SentryHitUpRpc`, checked like a hit on the ship; a player's only where players may fight).
 - **Turret view inversion** (#103): the flight's invert options apply to the manual turret view too (`PlayerTurret`), as they
-  already did to the steered Liberator (`WeaponSystem`).
+  already did to the steered Liberator (`WeaponSystem`). 2026-11-29 (players' request): the turret view has its own pair
+  (Options > Controls "Turret view: invert ...", `Settings.InvertTurretY` / `X`), which reads the flight's until the player
+  sets it (the flight setters drop the cached value); the Liberator stays on the flight's.
+- **Own blast damage** (remake, players' request 2026-11-29; Options > Gameplay "Your own blasts hurt you",
+  `Settings.OwnBlastDamage`, off in both presets): `WeaponSystem.OnIgnited`'s self-damage on every difficulty, not only on
+  Extreme (`BombGun::update`'s hardcore check).
 - **One turret for everyone** (remake, `TurretCore` + `TurretTargeting`, plain C#; edit-mode `TurretCoreTests`,
   `NpcTurretTests`): the player's turret items (`PlayerTurret`), the NPC turret objects (`NpcShip` turret mode: the
   capital ships', the outposts' and pirate events', the fighter turrets of 45 / 51, the NPC sentry guns), the player's

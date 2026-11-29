@@ -3996,5 +3996,18 @@
   "movieRecordOn": "TAKES OPNEMEN: AAN",
   "movieRecordOff": "TAKES OPNEMEN: UIT",
   "recordInterface": "Interface opnemen",
-  "recordInterfaceHelp": "De HUD, menu's, ondertitels en schermeffecten in de clip. Uit: alleen het 3D-beeld."
+  "recordInterfaceHelp": "De HUD, menu's, ondertitels en schermeffecten in de clip. Uit: alleen het 3D-beeld.",
+  "invertTurretY": "Geschutzicht: omhoog / omlaag omkeren",
+  "invertTurretX": "Geschutzicht: links / rechts omkeren",
+  "invertTurretHelp": "Keert het richten van een geschut dat je zelf bestuurt om. Zolang je het niet wijzigt, volgt het de omkering van het vliegen.",
+  "cargoTractorSkip": "Auto-trekstraal: laten drijven",
+  "cargoTractorTake": "Auto-trekstraal: weer oppakken",
+  "ownBlastDamage": "Je eigen explosies raken jezelf",
+  "ownBlastDamageHelp": "Je bommen, mijnen en schokgolven beschadigen je eigen schip als je te dichtbij bent, op elke moeilijkheidsgraad. Uit: alleen op Extreem, zoals in het origineel.",
+  "mpSessionEmpShield": "Schild dat een EMP-treffer een speler kost (%)",
+  "mbBuiltIn": "Ingebouwd in het schip",
+  "mbBuiltInNote": "Ingebouwde uitrusting neemt geen plek in en kan niet worden verwijderd of verkocht.",
+  "mbBuiltInDrive": "Khador-aandrijving",
+  "mbBuiltInCloak": "Camouflage",
+  "mbBuiltInItems": "Ingebouwde items"
 }

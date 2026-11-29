@@ -61,6 +61,8 @@ namespace GoF2Remake.Multiplayer
                  v => { NetGame.HostAllowsDebug = v; NetState.Instance?.SetDebugAllowed(v); }),
             Flag("freepvp", "-freepvp", "Players may fight anywhere", () => NetGame.FreePvp,
                  v => { NetGame.FreePvp = v; NetState.Instance?.SetFreePvp(v); }),
+            Num("empshield", "-empshield", "Shield an EMP hit drains from a player (%)", 0, 100, () => NetGame.EmpShieldPercent,
+                v => NetGame.EmpShieldPercent = v),
             Num("maxearn", "-maxearn", "Worth a profile may gain per minute", 0, int.MaxValue, () => NetProfiles.EarnPerMinute, v => NetProfiles.EarnPerMinute = v),
             Num("claimcost", "-claimcost", "Faction claim cost", 0, int.MaxValue, () => NetFactions.ClaimCost, v => NetFactions.ClaimCost = v),
             Num("maxclaims", "-maxclaims", "Stations per faction", 0, 100, () => NetFactions.MaxClaims, v => NetFactions.MaxClaims = v),

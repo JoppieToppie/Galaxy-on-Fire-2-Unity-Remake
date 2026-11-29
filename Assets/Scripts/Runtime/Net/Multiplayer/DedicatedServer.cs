@@ -11,6 +11,7 @@
 //   -allowmods       the session runs every mod in this game's Mods folders (NetMods); off by default
 //   -port N          the local port (default 7777); -fps N the server's frame rate (default 60)
 //   -freepvp         players may fight anywhere (else only in arena matches, NetArena)
+//   -empshield N     the percentage of an EMP hit a player's shield loses (0..100, default 50; NetGame.EmpShieldPercent)
 //   -cloakhides -capitalships -informeroriginal -nopirateevents -nokaamostacking -nokaamoequipment -nocloakbay -noempcloak -smarttargeting -shipcollision exact|mixed|original
 //                    the session's gameplay options (NetRules), each the other way from the game's default
 //   -kaamomaxlevel N how many times one Kaamo Club upgrade can be fitted to a ship (2..20, default 5; NetRules)
@@ -175,6 +176,7 @@ namespace GoF2Remake.Multiplayer
             NetGame.HostAllowsDebug = HasFlag("-allowdebug");
             NetMods.HostAllowsMods = HasFlag("-allowmods");
             NetGame.FreePvp = HasFlag("-freepvp");
+            NetGame.EmpShieldPercent = int.TryParse(Value("-empshield"), out int empShield) ? Mathf.Clamp(empShield, 0, 100) : NetGame.DefaultEmpShieldPercent;
             NetRules.Host = NetRules.Defaults;   // the session's gameplay options: the defaults, a flag turns one the other way
             foreach (var r in NetRules.All) if (HasFlag(r.flag)) NetRules.Host ^= r.bit;
             int collision = SessionRules.ParseCollision(Value(NetRules.CollisionFlag));   // the old -precisecollision = exact

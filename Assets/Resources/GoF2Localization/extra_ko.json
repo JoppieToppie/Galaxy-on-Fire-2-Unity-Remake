@@ -3996,5 +3996,18 @@
   "movieRecordOn": "테이크 녹화: 켬",
   "movieRecordOff": "테이크 녹화: 끔",
   "recordInterface": "인터페이스 녹화",
-  "recordInterfaceHelp": "HUD, 메뉴, 자막, 화면 효과를 클립에 넣습니다. 끔: 3D 화면만."
+  "recordInterfaceHelp": "HUD, 메뉴, 자막, 화면 효과를 클립에 넣습니다. 끔: 3D 화면만.",
+  "invertTurretY": "포탑 시점: 상하 반전",
+  "invertTurretX": "포탑 시점: 좌우 반전",
+  "invertTurretHelp": "직접 조종하는 포탑의 조준을 반대로 합니다. 바꾸기 전까지는 비행의 반전 설정을 따릅니다.",
+  "cargoTractorSkip": "자동 트랙터 빔: 떠다니게 두기",
+  "cargoTractorTake": "자동 트랙터 빔: 다시 회수하기",
+  "ownBlastDamage": "자신의 폭발에 피해를 입음",
+  "ownBlastDamageHelp": "너무 가까우면 모든 난이도에서 자신의 폭탄, 기뢰, 충격파가 자신의 함선에 피해를 줍니다. 끄기: 원작처럼 익스트림에서만.",
+  "mpSessionEmpShield": "EMP 명중 시 플레이어 실드가 줄어드는 비율 (%)",
+  "mbBuiltIn": "함선 내장",
+  "mbBuiltInNote": "내장 장비는 슬롯을 차지하지 않으며 떼어내거나 팔 수 없습니다.",
+  "mbBuiltInDrive": "카도르 드라이브",
+  "mbBuiltInCloak": "클로크",
+  "mbBuiltInItems": "내장 아이템"
 }

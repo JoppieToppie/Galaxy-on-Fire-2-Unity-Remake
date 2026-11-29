@@ -3996,5 +3996,18 @@
   "movieRecordOn": "GRAVAR TOMADAS: SIM",
   "movieRecordOff": "GRAVAR TOMADAS: NÃO",
   "recordInterface": "Gravar a interface",
-  "recordInterfaceHelp": "O HUD, os menus, as legendas e os efeitos de tela no clipe. Desligado: só a imagem 3D."
+  "recordInterfaceHelp": "O HUD, os menus, as legendas e os efeitos de tela no clipe. Desligado: só a imagem 3D.",
+  "invertTurretY": "Visão da torreta: inverter cima / baixo",
+  "invertTurretX": "Visão da torreta: inverter esquerda / direita",
+  "invertTurretHelp": "Inverte a mira de uma torreta que você controla. Até você mudar, segue a inversão do voo.",
+  "cargoTractorSkip": "Raio de tração auto: deixar flutuando",
+  "cargoTractorTake": "Raio de tração auto: recolher de novo",
+  "ownBlastDamage": "Suas explosões ferem você",
+  "ownBlastDamageHelp": "Suas bombas, minas e ondas de choque danificam sua própria nave se você estiver perto demais, em qualquer dificuldade. Desligado: só no Extremo, como no original.",
+  "mpSessionEmpShield": "Escudo que um acerto PEM tira de um jogador (%)",
+  "mbBuiltIn": "Embutido na nave",
+  "mbBuiltInNote": "Equipamento embutido não ocupa espaço e não pode ser removido nem vendido.",
+  "mbBuiltInDrive": "Khador Drive",
+  "mbBuiltInCloak": "Camuflagem",
+  "mbBuiltInItems": "Itens embutidos"
 }

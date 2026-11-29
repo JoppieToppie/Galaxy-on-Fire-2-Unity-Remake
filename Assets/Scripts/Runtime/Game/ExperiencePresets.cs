@@ -46,6 +46,7 @@ namespace GoF2Remake.Data
             new Value("cloakLosesPursuers", 0f, 1f),
             new Value("empBreaksCloak", 0f, 1f),
             new Value("bombArming", 0f, 1f),
+            new Value("ownBlastDamage", 0f, 0f),
             new Value("smarterNpcTargeting", 0f, 1f),
             new Value("npcDogfight", SessionRules.DogfightOriginalMode, SessionRules.DefaultDogfight),
             new Value("es2Aiming", 0f, 0f),

@@ -1086,6 +1086,11 @@ namespace GoF2Remake.Multiplayer
         /// Off (PvE) by default. NetState carries it to every player; the server browser shows it (NetLobby).</summary>
         public static bool FreePvp { get; set; }
 
+        /// <summary>Remake (players' request, 2026-10-17): the share of an EMP hit a player's shield loses, in percent (the
+        /// server settings' "empshield", 0..100, 50 by default; before it, all of it). The server scales it (NetPlayer.EmpUpRpc).</summary>
+        public static int EmpShieldPercent { get; set; } = DefaultEmpShieldPercent;
+        public const int DefaultEmpShieldPercent = 50;
+
         /// <summary>The session has a password (the server browser's tag).</summary>
         internal static bool HasPassword => CleanPassword(HostPassword).Length > 0;
 

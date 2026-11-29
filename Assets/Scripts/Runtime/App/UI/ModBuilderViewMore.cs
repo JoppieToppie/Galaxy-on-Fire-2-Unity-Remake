@@ -108,6 +108,24 @@ namespace GoF2Remake.UI
             if (rules != null) FlightRulesFields(Add(ship, new VisualElement(), "mbv-page-box"), rules, BuildShipPage);
         }
 
+        /// <summary>Remake (a players' request): ships.json "integrated" (mods.md "Built-in equipment"): the Khador Drive, a cloak
+        /// and any equipment, taking no slot. A value equal to the default (none, an override's original) is left out.</summary>
+        void BuildShipBuiltIn(ProjectShip s)
+        {
+            Heading(ship, T("mbBuiltIn", "Built into the ship"));
+            Note(ship, T("mbBuiltInNote", "Built-in equipment takes no slot and can't be removed or sold."));
+            int index = s.IsOverride ? s.OverrideIndex : -1;
+            void Flag(string key, string label, bool original)
+            {
+                var token = s.Integrated(key);
+                bool on = token == null ? original : token.Type != JTokenType.Boolean || (bool)token;   // a cloak item counts as on
+                FlagButton(Row(ship), label, on, v => s.SetIntegrated(key, v == original ? null : new JValue(v)), () => BuildShipPage());
+            }
+            Flag("khadorDrive", T("mbBuiltInDrive", "Khador Drive"), Array.IndexOf(Database.DefaultIntegratedDrives, index) >= 0);
+            Flag("cloak", T("mbBuiltInCloak", "Cloak"), index >= 0 && Database.DefaultIntegratedCloaks.ContainsKey(index));
+            StackList(ship, T("mbBuiltInItems", "Built-in items"), s.BuiltInItems, l => { s.BuiltInItems = l; MarkDirty(); BuildShipPage(); }, true);
+        }
+
         void BuildShipMore(ProjectShip s)
         {
             Heading(ship, T("mbShipSelling", "Where it sells"));

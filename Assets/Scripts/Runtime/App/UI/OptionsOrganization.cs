@@ -33,7 +33,7 @@ namespace GoF2Remake.UI
                 "kaamoKeepsEquipment");
             // (how you fly and aim first, then what weapons and cloaks do, then collisions, then the NPCs)
             Add(OptionPage.Gameplay, OptionSection.GameRules, OptionGroup.Combat,
-                "flightStyle", "remakeFreeLook", "targetLock", "keepEnemyLock", "turretLeadAim", "bombArming",
+                "flightStyle", "remakeFreeLook", "targetLock", "keepEnemyLock", "turretLeadAim", "bombArming", "ownBlastDamage",
                 "cloakLosesPursuers", "empBreaksCloak", "collisionDamage", "shipCollision",
                 "smarterNpcTargeting", "npcDogfight", "es2Aiming", "es2NpcFlight");
             Add(OptionPage.Gameplay, OptionSection.GameRules, OptionGroup.Flight,
@@ -170,7 +170,7 @@ namespace GoF2Remake.UI
             (OptionPage.Controls, new string[0], new[]
             {
                 (OptionSection.ControlsFlight, new[] { "sensitivity", "keyAutofire", "levelPitch", "autoRoll", "boostToggle", "cockpitInCycle" }),
-                (OptionSection.ControlsInvert, new[] { "invert", "invertYaw", "invertDrillY", "invertDrillX", "invertOrbitY", "invertOrbitX" }),
+                (OptionSection.ControlsInvert, new[] { "invert", "invertYaw", "invertDrillY", "invertDrillX", "invertTurretY", "invertTurretX", "invertOrbitY", "invertOrbitX" }),
                 (OptionSection.ControlsMouse, new[] { "mouseSteering", "mouseSensitivity", "mouseDeadzone" }),
                 // (the vibration with what vibrates: the controller, on a phone or tablet the device itself)
                 (OptionSection.ControlsController, UnityEngine.Application.isMobilePlatform

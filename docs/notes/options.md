@@ -124,8 +124,8 @@ preset; a saved `quality` is read for them until each is set, `Settings.OldQuali
 distance (`Settings.DetailDistance`: LOD bias ×0.35 / ×0.6 / ×1, the original's Low / Medium / High, and Ultra ×2), and
 (remake) Texture filtering (`Settings.TextureFiltering`: Bilinear / Anisotropic / Forced / Forced 16×,
 `QualitySettings.anisotropicFiltering` and `Texture.SetGlobalAnisotropicFilteringLimits`; the desktop's default Forced,
-its quality level's), Sensitivity, Invert (500, remake: split into up / down and left / right, and the mining drill's
-own pair), Default settings 497 (remake, players' request: it asks first whether to reset only the tab on show or every
+its quality level's), Sensitivity, Invert (500, remake: split into up / down and left / right, the mining drill's
+own pair and the turret view's, which follows the flight's until set: `Settings.InvertTurretY` / `X`), Default settings 497 (remake, players' request: it asks first whether to reset only the tab on show or every
 tab, or Cancel: the main menu's dialog with a third button (`ShowResetChoice`), the in-game `OptionsView` in its
 footer's place, Esc / B cancels; the keys per tab are `Settings.SoundKeys` / `GraphicsKeys` / `ControlsKeys` /
 `GameplayKeys` / `LanguageKeys`, `OptionsCatalog.ResetPage`; a new option's key goes in its tab's list: the old single
@@ -852,6 +852,7 @@ setup is not a replacement for server configuration.
 | cloak loses pursuers | Off | On | `cloakLosesPursuers` |
 | EMP breaks cloak | Off | On | `empBreaksCloak` |
 | Bomb arming distance | Off | On | `bombArming` |
+| Your own blasts hurt you | Off | Off | `ownBlastDamage` |
 | Smarter NPC targeting | Off | On | `smarterNpcTargeting` |
 | NPC dogfighting | Original | GoF3 for requesting mod hulls | `npcDogfight` |
 | EVERSPACE 2 NPC aiming | Off | Off | `es2Aiming` |

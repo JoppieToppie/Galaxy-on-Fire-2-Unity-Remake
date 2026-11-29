@@ -569,7 +569,7 @@ namespace GoF2Remake.Flight
                     foreach (var cr in Crate.All)
                     {
                         if (cr == null || cr.pulled || cr == Salvaging || cr.Stolen || cr.jettisoned || cr.claimedByOther || !cr.HasLoot) continue;
-                        if (!room && NeedsRoom(cr)) continue;   // it would only come back: the hold has no room for it
+                        if ((!room && NeedsRoom(cr)) || Skipped(cr)) continue;   // no room: it would only come back
                         float d = (cr.transform.position - transform.position).sqrMagnitude;
                         if (d < best) { best = d; pickCrate = cr; }
                     }
@@ -625,7 +625,7 @@ namespace GoF2Remake.Flight
             bool room = Shop.FreeCargo(db) > 0;
             foreach (var cr in Crate.All)
             {
-                if (cr.Stolen || cr.jettisoned || !cr.HasLoot || cr.claimedByOther || (!room && NeedsRoom(cr))) continue;
+                if (cr.Stolen || cr.jettisoned || !cr.HasLoot || cr.claimedByOther || (!room && NeedsRoom(cr)) || Skipped(cr)) continue;
                 if (onScreenOnly)
                 {
                     if (cam == null) return;
@@ -708,6 +708,13 @@ namespace GoF2Remake.Flight
         /// taken, the crate stays in space for another try (a living ship's steal: its crate goes, the ship keeps its
         /// cargo), and no standing is lost for it; what doesn't fit stays in the crate (keepRest). Missiles of a mounted launcher's type reload it (Item::changeAmount), the rest is cargo.</summary>
         /// <summary>Its loot goes in the hold (not a mod blueprint's data crate, which is only learnt).</summary>
+        /// <summary>Remake: the crate's cargo is on the player's skip list (Settings.TractorSkips): the auto beams leave it.</summary>
+        static bool Skipped(Crate crate)
+        {
+            var entry = crate.loot.Find(s => s.amount > 0);
+            return entry != null && Settings.TractorSkips(entry.item);
+        }
+
         static bool NeedsRoom(Crate crate)
         {
             var entry = crate.loot.Find(s => s.amount > 0);

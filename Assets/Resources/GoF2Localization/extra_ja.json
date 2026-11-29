@@ -3996,5 +3996,18 @@
   "movieRecordOn": "テイクを録画：オン",
   "movieRecordOff": "テイクを録画：オフ",
   "recordInterface": "UI を録画",
-  "recordInterfaceHelp": "HUD、メニュー、字幕、画面エフェクトをクリップに含めます。オフ：3D の映像のみ。"
+  "recordInterfaceHelp": "HUD、メニュー、字幕、画面エフェクトをクリップに含めます。オフ：3D の映像のみ。",
+  "invertTurretY": "タレット視点：上下反転",
+  "invertTurretX": "タレット視点：左右反転",
+  "invertTurretHelp": "自分で操作するタレットの照準を反転します。変更するまでは飛行の反転設定に従います。",
+  "cargoTractorSkip": "自動トラクタービーム：漂わせておく",
+  "cargoTractorTake": "自動トラクタービーム：再び回収する",
+  "ownBlastDamage": "自分の爆発でダメージを受ける",
+  "ownBlastDamageHelp": "近すぎると、どの難易度でも自分の爆弾、機雷、衝撃波で自分の艦がダメージを受けます。オフ：オリジナルと同じくエクストリームのみ。",
+  "mpSessionEmpShield": "EMP命中でプレイヤーのシールドが減る割合（%）",
+  "mbBuiltIn": "艦に内蔵",
+  "mbBuiltInNote": "内蔵装備はスロットを使わず、取り外しや売却はできません。",
+  "mbBuiltInDrive": "カドール・ドライブ",
+  "mbBuiltInCloak": "クローク",
+  "mbBuiltInItems": "内蔵アイテム"
 }

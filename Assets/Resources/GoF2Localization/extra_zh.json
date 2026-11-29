@@ -3996,5 +3996,18 @@
   "movieRecordOn": "录制每条拍摄：开",
   "movieRecordOff": "录制每条拍摄：关",
   "recordInterface": "录制界面",
-  "recordInterfaceHelp": "片段中包含 HUD、菜单、字幕和屏幕效果。关闭：只录制 3D 画面。"
+  "recordInterfaceHelp": "片段中包含 HUD、菜单、字幕和屏幕效果。关闭：只录制 3D 画面。",
+  "invertTurretY": "炮塔视角：上下反转",
+  "invertTurretX": "炮塔视角：左右反转",
+  "invertTurretHelp": "反转你亲自操控的炮塔的瞄准方向。在你修改之前，它跟随飞行的反转设置。",
+  "cargoTractorSkip": "自动牵引光束：任其漂浮",
+  "cargoTractorTake": "自动牵引光束：重新拾取",
+  "ownBlastDamage": "自己的爆炸会伤害自己",
+  "ownBlastDamageHelp": "在任何难度下，你离得太近时，你的炸弹、地雷和冲击波都会伤害自己的飞船。关闭：仅在极限难度下，与原版相同。",
+  "mpSessionEmpShield": "EMP 命中时扣除玩家护盾的比例（%）",
+  "mbBuiltIn": "舰船内置",
+  "mbBuiltInNote": "内置装备不占用槽位，无法拆卸或出售。",
+  "mbBuiltInDrive": "Khador驱动器",
+  "mbBuiltInCloak": "隐身器",
+  "mbBuiltInItems": "内置物品"
 }

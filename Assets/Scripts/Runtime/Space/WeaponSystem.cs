@@ -861,7 +861,7 @@ namespace GoF2Remake.Flight
                 float half = gun.magnitude * 0.5f;
                 float d = gun.kind == Gun.Kind.ShockBlast ? 0f : (point - transform.position).magnitude / M;
                 float f = Mathf.Clamp01((half - d) / half * 0.5f) * (gun.kind == Gun.Kind.ShockBlast ? 0.2f : 1f);
-                if (Session.IsExtreme && f > 0f && gun.damage > 0f) owner.Damage((int)(f * gun.damage), false, (transform.position - point).normalized);
+                if ((Session.IsExtreme || Settings.OwnBlastDamage) && f > 0f && gun.damage > 0f) owner.Damage((int)(f * gun.damage), false, (transform.position - point).normalized);
                 // PlayerEgo::addNukeVolatileForce: the volatile goods' meter + 3 f (a nuke at the ship: + 1.5).
                 if (f > 0f) GetComponent<VolatileCargo>()?.Add(3f * f);
             }

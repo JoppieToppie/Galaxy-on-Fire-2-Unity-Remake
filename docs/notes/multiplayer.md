@@ -187,7 +187,9 @@ Single player is untouched: every multiplayer path runs only while `NetGame.Acti
 - **EMP**: the player's EMP on another game's ship is relayed (`Target.RemoteEmp`): on an NPC proxy its owner's ship
   takes it (`NpcShip.OnRemoteEmp`: past a third of its EMP points it turns on that player, like `OnPlayerEmp`), an
   EMP-disabled proxy shows its lightning to everyone (`EmpSparks`); on another player (remake pick: players have no EMP
-  pool) it drains that much shield and shows the lightning on their ship for 1.5 s. Squadmates are exempt.
+  pool) it drains shield and shows the lightning on their ship for 1.5 s. Squadmates are exempt. How much: the server
+  setting `empshield` (players' request 2026-10-17, added 2026-11-29; `-empshield N`, `/set`, the Session settings window;
+  `NetGame.EmpShieldPercent`, 0..100, default 50; before it all of the EMP stat), applied by the server in `EmpUpRpc`.
 - **Standings per player**: each player shares their standing axes and signature (`Standing.*With`), and their
   standings toward mods' races (2026-10-28, `NetModRaceStandings`: "key=value;" in a `FixedString4096Bytes`
   `NetPlayer` variable, packed again only when `ModRaces.StandingRevision` or the Session table changes; before, an

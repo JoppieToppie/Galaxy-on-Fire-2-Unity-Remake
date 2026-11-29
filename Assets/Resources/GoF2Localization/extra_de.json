@@ -3996,5 +3996,18 @@
   "movieRecordOn": "TAKES AUFNEHMEN: AN",
   "movieRecordOff": "TAKES AUFNEHMEN: AUS",
   "recordInterface": "Oberfläche aufnehmen",
-  "recordInterfaceHelp": "HUD, Menüs, Untertitel und Bildschirmeffekte in der Aufnahme. Aus: nur das 3D-Bild."
+  "recordInterfaceHelp": "HUD, Menüs, Untertitel und Bildschirmeffekte in der Aufnahme. Aus: nur das 3D-Bild.",
+  "invertTurretY": "Geschützansicht: oben / unten umkehren",
+  "invertTurretX": "Geschützansicht: links / rechts umkehren",
+  "invertTurretHelp": "Kehrt das Zielen eines selbst gesteuerten Geschützes um. Solange du es nicht änderst, folgt es der Umkehrung der Steuerung.",
+  "cargoTractorSkip": "Auto-Traktorstrahl: treiben lassen",
+  "cargoTractorTake": "Auto-Traktorstrahl: wieder einsammeln",
+  "ownBlastDamage": "Eigene Explosionen schaden dir",
+  "ownBlastDamageHelp": "Deine Bomben, Minen und Schockwellen beschädigen dein eigenes Schiff, wenn du zu nah bist, auf jedem Schwierigkeitsgrad. Aus: nur auf Extrem, wie im Original.",
+  "mpSessionEmpShield": "Schild, den ein EMP-Treffer einem Spieler abzieht (%)",
+  "mbBuiltIn": "Im Schiff eingebaut",
+  "mbBuiltInNote": "Eingebaute Ausrüstung belegt keinen Platz und kann nicht ausgebaut oder verkauft werden.",
+  "mbBuiltInDrive": "Khador-Antrieb",
+  "mbBuiltInCloak": "Tarnkappe",
+  "mbBuiltInItems": "Eingebaute Gegenstände"
 }
