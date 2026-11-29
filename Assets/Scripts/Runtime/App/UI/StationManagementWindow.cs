@@ -311,6 +311,10 @@ namespace GoF2Remake.UI
             stationList.contentContainer.style.flexDirection = small ? FlexDirection.Row : FlexDirection.Column;
             pageBar.style.flexWrap = Wrap.Wrap;
             body.style.flexGrow = 1; body.style.flexBasis = 0; body.style.minHeight = 0; body.style.minWidth = 0;
+            body.contentContainer.style.minWidth = 0;
+            body.contentContainer.style.maxWidth = new StyleLength(Length.Percent(100));
+            stationList.contentContainer.style.minWidth = 0;
+            stationList.contentContainer.style.maxWidth = small ? new StyleLength(StyleKeyword.None) : new StyleLength(Length.Percent(100));
             if (changed && open && placementRoot == null && modelPickerKey == null && choicePickerKey == null) refresh = 0;
         }
 
@@ -545,6 +549,7 @@ namespace GoF2Remake.UI
                     if (live != null) SelectStation(live);
                 }) { text = record.name + "\n" + state, enableRichText = false };
                 button.AddToClassList("player-station-row");
+                button.tooltip = record.name + "\n" + state;
                 button.EnableInClassList("player-station-row--selected", selected.id == record.id);
                 stationList.Add(button);
             }

@@ -31,8 +31,10 @@ namespace GoF2Remake.UI
             var row = new VisualElement(); row.AddToClassList("player-station-info");
             row.style.flexWrap = Wrap.Wrap; row.style.minHeight = 32; row.style.flexShrink = 0;
             var name = new Label(label.TrimEnd().TrimEnd(':') + ":") { enableRichText = false };
-            name.style.whiteSpace = WhiteSpace.Normal; name.style.flexShrink = 0; name.style.marginRight = 8;
+            name.AddToClassList("player-station-info-name");
+            name.style.whiteSpace = WhiteSpace.Normal; name.style.minWidth = 0; name.style.marginRight = 8;
             var detail = new Label(value ?? ""); detail.enableRichText = false; detail.style.whiteSpace = WhiteSpace.Normal;
+            detail.AddToClassList("player-station-info-value");
             detail.style.flexShrink = 1; detail.style.minWidth = 0; detail.style.flexGrow = 1;
             row.Add(name); row.Add(detail); parent.Add(row);
         }
@@ -63,7 +65,7 @@ namespace GoF2Remake.UI
             button.style.marginBottom = 6;
             button.style.alignSelf = Align.Stretch;
             button.style.minWidth = 0;
-            button.style.maxWidth = StyleKeyword.None;
+            button.style.maxWidth = new StyleLength(Length.Percent(100));
             button.style.unityTextAlign = TextAnchor.MiddleLeft;
         }
 
@@ -325,8 +327,8 @@ namespace GoF2Remake.UI
             value = min + (value - min) / quantum * quantum;
             drafts[key] = value.ToString();
             var caption = new Label(label); caption.AddToClassList("player-station-note"); body.Add(caption);
-            var row = new VisualElement(); row.style.flexDirection = FlexDirection.Row; row.style.alignItems = Align.Center;
-            var current = new Label(value.ToString("N0")); current.style.flexGrow = 1; current.style.unityTextAlign = TextAnchor.MiddleCenter;
+            var row = new VisualElement(); row.style.flexDirection = FlexDirection.Row; row.style.flexWrap = Wrap.Wrap; row.style.alignItems = Align.Center; row.style.flexShrink = 0;
+            var current = new Label(value.ToString("N0")); current.style.flexGrow = 1; current.style.minWidth = 0; current.style.flexBasis = 90; current.style.unityTextAlign = TextAnchor.MiddleCenter;
             long[] steps = new[] { quantum, quantum * 10, quantum * 100, quantum * 1000, quantum * 10000, quantum * 100000, quantum * 1000000, quantum * 10000000, quantum * 100000000 }.Where(step => step <= Math.Max(quantum, max - min)).ToArray();
             int stepIndex = drafts.TryGetValue(key + "_step", out string storedStep) && int.TryParse(storedStep, out int savedStep) ? Math.Clamp(savedStep, 0, steps.Length - 1) : 0;
             var picker = new Button { text = "Step: " + steps[stepIndex].ToString("N0") }; picker.AddToClassList("player-station-action");

@@ -104,3 +104,108 @@
 .player-station-compact .player-station-orbit-layout { flex-direction: column; }
 .player-station-compact .player-station-orbit-scene { flex-basis: auto; align-self: stretch; margin-right: 0; }
 .player-station-compact .player-station-orbit-controls { width: auto; min-width: 0; align-self: stretch; margin-top: 6px; }
+
+/* Content-sized text for both skins. Original's sliced button backgrounds stretch with their rows,
+   rather than imposing a single-line height. Keep the scroll content constrained to its viewport. */
+.player-station-window .unity-label {
+    white-space: normal;
+    min-width: 0;
+    max-width: 100%;
+    height: auto;
+    flex-shrink: 0;
+}
+.player-station-window .unity-button {
+    white-space: normal;
+    min-width: 0;
+    max-width: 100%;
+    height: auto;
+    flex-shrink: 0;
+}
+.player-station-window .player-station-title {
+    flex-shrink: 1;
+}
+.player-station-window .player-station-header {
+    flex-wrap: wrap;
+    flex-shrink: 0;
+}
+.player-station-window .player-station-close {
+    min-height: 36px;
+}
+.player-station-window .player-station-action,
+.player-station-window .player-station-row {
+    min-height: 42px;
+}
+.player-station-window .player-station-section,
+.player-station-window .player-station-info,
+.player-station-window .player-station-dashboard-card,
+.player-station-window .player-station-composer,
+.player-station-window .player-station-policy-row {
+    max-width: 100%;
+    flex-shrink: 0;
+}
+.player-station-window .player-station-body > .unity-scroll-view__content-container {
+    min-width: 0;
+}
+.player-station-window .player-station-body .unity-scroll-view__content-container {
+    min-width: 0;
+    max-width: 100%;
+}
+.player-station-window .player-station-list .unity-scroll-view__content-container {
+    min-width: 0;
+}
+.player-station-window .player-station-primary-nav {
+    min-height: 0;
+}
+.player-station-window .player-station-info {
+    align-items: flex-start;
+}
+.player-station-window .player-station-info-name {
+    flex-basis: 34%;
+    flex-grow: 0;
+    flex-shrink: 1;
+}
+.player-station-window .player-station-info-value {
+    flex-basis: 60%;
+    flex-grow: 1;
+    flex-shrink: 1;
+}
+.player-station-window .player-station-policy-label,
+.player-station-window .player-station-policy-state {
+    flex-basis: 32%;
+    flex-shrink: 1;
+}
+.player-station-window .player-station-policy-row .player-station-action {
+    min-width: 62px;
+}
+.player-station-window .player-station-field.unity-base-field {
+    flex-direction: column;
+    align-items: stretch;
+    min-width: 0;
+    max-width: 100%;
+    flex-shrink: 0;
+}
+.player-station-window .player-station-field .unity-base-field__label {
+    width: auto;
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+}
+.player-station-window .player-station-field .unity-base-field__input {
+    min-width: 0;
+    max-width: 100%;
+}
+.player-station-window .player-station-feedback {
+    flex-shrink: 0;
+}
+.player-station-window.player-station-compact .player-station-list .player-station-row {
+    min-width: 150px;
+    max-width: 240px;
+}
+.player-station-window.player-station-compact .player-station-primary-tab {
+    min-width: 100px;
+}
+.player-station-window.player-station-compact .player-station-info-name,
+.player-station-window.player-station-compact .player-station-info-value {
+    flex-basis: 100%;
+    margin-right: 0;
+}
