@@ -317,6 +317,27 @@ namespace GoF2Remake.Multiplayer
         /// mount (items.json allowedClasses / excludedClasses) goes to the same ship's hold: the client enforces it in the
         /// hangar (Hangar.CanMount), this is the server's say on what an upload claims. Original items and ships without a class
         /// never move. A Kaamo Club hull's gear is checked when it is taken out (Hangar.SwitchTo). Returns how many stacks moved.</summary>
+        static bool LoanerSlotsValid(SaveData save)
+        {
+            var db = NetGame.Db;
+            var slots = Modding.KitRules.Slots(db.Ship(save.ship));
+            if (slots == null || save.equipment == null) return false;
+            var integrated = db.BuiltInItems(save.ship);
+            var used = new int[4];
+            foreach (var entry in save.equipment)
+            {
+                if (entry == null) continue;
+                var item = db.Item(entry.item);
+                if (item == null || item.TypeId < 0 || item.TypeId > 3) continue;
+                if (entry.builtIn && integrated.Exists(b => b.item == entry.item)) continue;
+                if (!entry.builtIn && Hangar.Replaceable(item) &&
+                    integrated.Exists(b => Shop.KindOf(db.Item(b.item)) == Shop.KindOf(item))) continue;
+                used[item.TypeId]++;
+            }
+            return used[0] <= slots.primary && used[1] <= slots.secondary && used[2] <= slots.turret &&
+                used[3] <= slots.equipment + Session.ModLevel(save.shipMods, 2) + Hangar.BaySlot(db, save.ship, save.equipment);
+        }
+
         static int ClampClasses(SaveData s)
         {
             var db = NetGame.Db;
@@ -463,6 +484,11 @@ namespace GoF2Remake.Multiplayer
                 if (after >= before) save.deathLoaner = true;
             }
             int cut = ClampMods(save);
+            if (save.deathLoaner && !LoanerSlotsValid(save))
+            {
+                Reject(login, "emergency loaner fittings exceed its available slots");
+                return false;
+            }
             int misfits = ClampClasses(save);   // remake mods: gear the ship's class can't mount
             json = JsonUtility.ToJson(save, false);
             if (cut > 0 || misfits > 0)
