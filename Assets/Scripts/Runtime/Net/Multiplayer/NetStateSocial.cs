@@ -582,14 +582,16 @@ namespace GoF2Remake.Multiplayer
         {
             int orbit = victim.Station;
             bool pose = victim.CurrentPose(out var position, out var rotation, out _, out _);
-            if (!NetProfiles.BeginDeathRecovery(victim, refresh && cratePrefab != null && pose, out int item, refresh)) return false;
-            if (item < 0) return true;
-            var go = Instantiate(cratePrefab);
-            go.GetComponent<NetCrate>().InitBountyDrop(orbit, item, position, rotation);
-            var obj = go.GetComponent<NetworkObject>();
-            obj.CheckObjectVisibility = client => NetInterest.Sees(client, obj.OwnerClientId, orbit);
-            obj.Spawn(false);
-            Notify(victim.OwnerClientId, "One equipped item was lost and can be salvaged from your wreck.");
+            if (!NetProfiles.BeginDeathRecovery(victim, refresh && cratePrefab != null && pose, out var items, refresh)) return false;
+            foreach (int item in items)
+            {
+                var go = Instantiate(cratePrefab);
+                go.GetComponent<NetCrate>().InitBountyDrop(orbit, item, position, rotation);
+                var obj = go.GetComponent<NetworkObject>();
+                obj.CheckObjectVisibility = client => NetInterest.Sees(client, obj.OwnerClientId, orbit);
+                obj.Spawn(false);
+            }
+            if (items.Count > 0) Notify(victim.OwnerClientId, $"{items.Count} equipped item(s) were lost and can be salvaged from your wreck.");
             return true;
         }
 
