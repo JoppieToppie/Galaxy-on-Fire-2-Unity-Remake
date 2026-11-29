@@ -286,6 +286,9 @@ namespace GoF2Remake.UI
         {
             level = Mathf.Clamp(level, 0, 3);
             l.text = T(402 + level);
+            // Remake option (Settings.SystemScaling, players' request 2026-10-20): the enemies' level here beside it.
+            if (Settings.SystemScaling)
+                l.text = string.Format(Localization.Extra("securityEnemyLevel", "{0} · enemies level ~{1}"), l.text, GalaxyMap.SystemLevel(level));
             l.style.color = (Color)GalaxyMap.SecurityColours[level];
             l.style.top = top;
         }

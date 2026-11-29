@@ -2,12 +2,14 @@
 // Feature: the players' mod requests of 2026-11-29 (Modding/README.md): decimal stats kept exactly (ItemData.exactAttrs,
 // Flight.Gun), ships.json "canMine" / "canHack" / "canDockObjects" / "turretHitpoints", "camera": { "minOrbitDistance",
 // "crosshairDistance" } and "collisionBoxes"; the server item ban's list; a turret's side of the hull; an override's NPC
-// weapons on the game's own hulls, a hardpoint's "accepts" (Hangar.SlotAccepts); the system danger levels (NpcTables).
+// weapons on the game's own hulls, a hardpoint's "accepts" (Hangar.SlotAccepts); the system danger levels (NpcTables,
+// GalaxyMap.SystemLevel); the player's level line and level-up notice (UI.PlayerLevel).
 
 using GoF2Remake.Data;
 using GoF2Remake.Flight;
 using GoF2Remake.Modding;
 using GoF2Remake.Multiplayer;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -108,6 +110,29 @@ namespace GoF2Remake.Tests
                 Assert.AreEqual(Session.Rank, NpcTables.NpcRank, "a campaign level keeps the player's");
             }
             finally { NpcTables.SystemRank = NpcTables.SystemSecurity = -1; NpcTables.InCampaignLevel = false; }
+        }
+
+        [Test]
+        public void TheSystemLevelsAndTheirShortcut()
+        {
+            CollectionAssert.AreEqual(new[] { 16, 11, 6, 2 }, new[] { 0, 1, 2, 3 }.Select(GalaxyMap.SystemLevel).ToArray());
+            Assert.AreEqual(GalaxyMap.SystemLevel(1), NpcTables.RollSystemRank(1, 0.5f), "the visit's roll centres on it");
+        }
+
+        [Test]
+        public void TheLevelLineAndItsNotice()
+        {
+            Session.ResetNewGame();
+            StringAssert.Contains("Level 0", UI.PlayerLevel.Line());
+            StringAssert.Contains($"{Session.RankStartXp(1) - Session.Xp} XP to level 1", UI.PlayerLevel.Line());
+            Assert.IsNull(UI.PlayerLevel.LevelUp(), "a new game's first look only takes the level");
+            Cheats.SetRank(3);
+            StringAssert.Contains("3", UI.PlayerLevel.LevelUp());
+            Assert.IsNull(UI.PlayerLevel.LevelUp(), "once");
+            Cheats.SetRank(1);
+            Assert.IsNull(UI.PlayerLevel.LevelUp(), "down: quietly");
+            Cheats.SetRank(Session.MaxRank);
+            StringAssert.Contains("(max)", UI.PlayerLevel.Line());
         }
 
         [Test]

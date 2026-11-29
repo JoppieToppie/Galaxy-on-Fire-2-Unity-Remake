@@ -153,7 +153,9 @@ namespace GoF2Remake.UI
             hints = root.Q("hints");
             fundsCargo = root.Q<Label>("fundsCargo");
             fundsCredits = root.Q<Label>("fundsCredits");
+            fundsLevel = root.Q<Label>("fundsLevel");
             shownCredits = shownLoad = shownMaxLoad = int.MinValue;   // a UI reload: write them again
+            shownLevel = null;
             SetupUiAnimation();
             if (GoF2Remake.Multiplayer.NetGame.Active)
             {
@@ -499,7 +501,8 @@ namespace GoF2Remake.UI
         // mission payout, a medal reward, a fine, a multiplayer trade or a faction toll shows without opening the hangar.
         // Read every frame and written only when a value changed. Hidden under the hangar, Missions and Status windows
         // (StationMenu.uss) and with the rest of the menu under the star map and while it is flown away.
-        Label fundsCargo, fundsCredits;
+        Label fundsCargo, fundsCredits, fundsLevel;
+        string shownLevel;
         long shownCredits = long.MinValue;   // remake: 64-bit credits
         int shownLoad = int.MinValue, shownMaxLoad = int.MinValue;
 

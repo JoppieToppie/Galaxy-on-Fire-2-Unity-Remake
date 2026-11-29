@@ -158,6 +158,10 @@
     color: var(--gof-text);
 }
 
+.station-funds-level {
+    margin-top: var(--space-s);   /* the player's level and XP (PlayerLevel), under the cargo */
+}
+
 .station-funds-cargo--over {
     color: #FF6B5E;
     border-color: #FF6B5E;

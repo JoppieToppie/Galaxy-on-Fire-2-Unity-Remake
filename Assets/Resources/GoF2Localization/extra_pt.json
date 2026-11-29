@@ -4046,5 +4046,9 @@
   "mbAccepts": "Aceita apenas (itens, separados por vírgulas; vazio = qualquer)",
   "mbAcceptsNote": "Números de item ou chaves mod:id. O slot do jogador neste ponto de montagem aceita apenas estes.",
   "systemScaling": "Inimigos pelo perigo do sistema",
-  "systemScalingHelp": "Os inimigos são tão fortes quanto o seu sistema é perigoso, e não conforme o teu nível: sistemas seguros continuam fáceis, os perigosos são mortais no início mas dão melhor saque. As missões e a história mantêm o teu nível. Desligado: os inimigos crescem contigo, como no original."
+  "systemScalingHelp": "Os inimigos são tão fortes quanto o seu sistema é perigoso, e não conforme o teu nível: sistemas seguros continuam fáceis, os perigosos são mortais no início mas dão melhor saque. As missões e a história mantêm o teu nível. Desligado: os inimigos crescem contigo, como no original.",
+  "securityEnemyLevel": "{0} · inimigos nível ~{1}",
+  "levelMax": "Nível {0} (máx.)",
+  "levelNext": "Nível {0} · {1} XP para o nível {2}",
+  "levelUp": "Subiste de nível! Estás agora no nível {0}."
 }

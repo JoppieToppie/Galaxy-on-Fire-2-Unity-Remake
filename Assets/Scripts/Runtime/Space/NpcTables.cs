@@ -70,7 +70,7 @@ namespace GoF2Remake.Flight
 
         /// <summary>A system's level by its security (0 Dangerous .. 3 Secure): 16 / 11 / 6 / 2, +-3 at random, 0..20.</summary>
         public static int RollSystemRank(int security, float roll01) =>
-            Mathf.Clamp(new[] { 16, 11, 6, 2 }[Mathf.Clamp(security, 0, 3)] + Mathf.RoundToInt((roll01 * 2f - 1f) * 3f), 0, 20);
+            Mathf.Clamp(GalaxyMap.SystemLevel(security) + Mathf.RoundToInt((roll01 * 2f - 1f) * 3f), 0, 20);
 
         /// <summary>Loot by the system with the option on: Dangerous +2 (tech level up to 9, one entry more), Risky +1 (up to
         /// 8), Average 0 (the original's: below 8), Secure -1 (below 7).</summary>

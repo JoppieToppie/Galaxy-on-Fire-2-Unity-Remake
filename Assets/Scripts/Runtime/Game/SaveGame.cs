@@ -750,6 +750,7 @@ namespace GoF2Remake.Data
             Session.JumpgatesUsed = s.jumpgatesUsed;
             Session.Kills = s.kills;
             Session.XpBonus = s.xpBonus;
+            Session.LevelSeen = -1;   // no level-up notice for the loaded level
             Session.PirateKills = s.pirateKills;
             if (s.standing != null && s.standing.Length == 2) Session.Standing = s.standing;
             Session.ModRaceStanding = new Dictionary<string, int>(StringComparer.Ordinal);

@@ -534,6 +534,9 @@ namespace GoF2Remake.Data
 
         /// <summary>The highest rank (DAT_00252b0c's last threshold).</summary>
         public const int MaxRank = 20;
+        /// <summary>Remake (the user's request 2026-11-29): the level the player was last told about (UI.PlayerLevel's
+        /// level-up notice); -1 = not yet (a new game or a loaded save: the next look takes the level as it is).</summary>
+        public static int LevelSeen = -1;
 
         /// <summary>The XP rank 'rank' (0..MaxRank) starts at.</summary>
         public static int RankStartXp(int rank) => RankXp[Mathf.Clamp(rank, 0, MaxRank)];
@@ -735,6 +738,7 @@ namespace GoF2Remake.Data
             RecentOrbits = new List<int>();
             Kills = PirateKills = 0;
             XpBonus = 0;
+            LevelSeen = -1;
             PlayerHull = PlayerArmor = -1;
             PlayerShield = -1f;
         }

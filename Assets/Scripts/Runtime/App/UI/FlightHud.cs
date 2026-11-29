@@ -484,6 +484,8 @@ namespace GoF2Remake.UI
                 flashLayer.style.opacity = flash;
                 if (flash > 0.002f) flashLayer.BringToFront();
             }
+            // Remake (the user's request 2026-11-29): a level gained in flight (a kill, ore) on the message plate.
+            if (Time.frameCount % 30 == 0 && PlayerLevel.LevelUp() is string up) miningView?.ShowMessage(up, 2);
             // The layout first: the Mod Builder's space screen below shares this panel and its scale.
             if (lastScreen != ScreenSize() || lastSafeArea != Screen.safeArea || lastLayout != UiLayout.Revision) UpdateLayout();
             // Remake: the Mod Builder's work in space (Stations, Weapon fx): its own screen instead of the HUD.

@@ -589,8 +589,8 @@ how-to `Modding/ai/README.md`), the examples `Modding/Examples/plasma_arsenal` (
   (`WeaponMount.accepts`, text; `ModContent.ReadMount` / ParseShips turn numbers into text for JsonUtility; checked in
   `CheckMounts`): `Hangar.SlotAccepts` maps a slot to its mount as `MountOrder` does; `CanMount` (a free slot that takes
   it, or the swap's), `Mount` (that slot), `Swap`, `MoveToSlot` / `NextSlot` / `PrevSlot` (`CanMoveTo`), and `FitToMounts`
-  after `SwitchTo` and `FitToSlots` (docking). `NoMountTakes` gives the hangar's toast. Not checked: a multiplayer
-  profile's sign-in (`NetProfilesSignIn` checks the classes only). **NPC weapons on any hull** (players' request
+  after `SwitchTo` and `FitToSlots` (docking). `NoMountTakes` gives the hangar's toast. A multiplayer profile's sign-in
+  moves a weapon its hardpoint refuses to the hold (`NetProfilesSignIn.ClampClasses`, after the classes). **NPC weapons on any hull** (players' request
   2026-10-21): an override's `traffic.primaries` / `secondaries` (`ModContentMerging.ApplyNpcWeapons`,
   `ShipData.npcPrimaries` / `npcSecondaries`, read first by `NpcShip.SetOwnPrimary` / `SetOwnSecondary`).
 - **Ship limits and big ships** (2026-11-29, players' requests): ships.json `canMine` / `canHack` / `canDockObjects`

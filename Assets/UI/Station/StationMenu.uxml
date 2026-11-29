@@ -21,6 +21,7 @@
             <ui:VisualElement name="fundsBar" class="station-funds" picking-mode="Ignore">
                 <ui:Label name="fundsCredits" class="station-funds-credits gof-semibold" picking-mode="Ignore" />
                 <ui:Label name="fundsCargo" class="station-funds-cargo gof-semibold" picking-mode="Ignore" />
+                <ui:Label name="fundsLevel" class="station-funds-cargo station-funds-level gof-semibold" picking-mode="Ignore" />
             </ui:VisualElement>
 
             <ui:VisualElement name="sidePanel" class="side-panel" picking-mode="Ignore">

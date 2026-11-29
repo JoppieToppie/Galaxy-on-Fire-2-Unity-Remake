@@ -4046,5 +4046,9 @@
   "mbAccepts": "N'accepte que (objets, séparés par des virgules ; vide = tous)",
   "mbAcceptsNote": "Numéros d'objet ou clés mod:id. L'emplacement du joueur sur ce point d'ancrage n'accepte que ceux-ci.",
   "systemScaling": "Ennemis selon le danger du système",
-  "systemScalingHelp": "Les ennemis sont aussi forts que leur système est dangereux, et non selon ton niveau : les systèmes sûrs restent faciles, les dangereux sont mortels au début mais donnent un meilleur butin. Les missions et l'histoire gardent ton niveau. Désactivé : les ennemis progressent avec toi, comme dans l'original."
+  "systemScalingHelp": "Les ennemis sont aussi forts que leur système est dangereux, et non selon ton niveau : les systèmes sûrs restent faciles, les dangereux sont mortels au début mais donnent un meilleur butin. Les missions et l'histoire gardent ton niveau. Désactivé : les ennemis progressent avec toi, comme dans l'original.",
+  "securityEnemyLevel": "{0} · ennemis niveau ~{1}",
+  "levelMax": "Niveau {0} (max.)",
+  "levelNext": "Niveau {0} · {1} XP avant le niveau {2}",
+  "levelUp": "Niveau supérieur ! Tu es maintenant niveau {0}."
 }

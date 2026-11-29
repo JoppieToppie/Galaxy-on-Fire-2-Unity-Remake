@@ -471,8 +471,10 @@ battle spawns in 156 ms with its hulls.
   clears them). It feeds hull, EMP, gun damage, raider counts and the traffic plan's rank rules, the Void orbit's count,
   the pirate events' tier and boss, capital ship turrets / subsystems, NPC missiles and the mod loadouts' rank windows.
   Loot (`RollLoot`, which never followed the rank) by `LootStep` = 2 - security: Dangerous one entry more and tech below
-  10, Risky below 9, Average the original's below 8, Secure below 7. The Wanted board, missions, cruise and rift
-  encounters keep the player's level.
+  10, Risky below 9, Average the original's below 8, Secure below 7. Missions, cruise and rift encounters keep the
+  player's level. The base levels are `GalaxyMap.SystemLevel` (Game): the star map shows "enemies level ~N" beside the
+  security (`StarMapOverlay.SetSecurity`), the pirate board rolls its tier and bounty from it (`PirateReports.Make`), and
+  a Most Wanted criminal's hull takes `NpcRank` (`TrafficPlanSpecials.AddWanted`; its bounty is wanted.json's).
 - **Missile warning and evasion** (remake; the original has neither): any homing missile (Missile, ClusterMissile,
   Thermo kinds) locked on a boosting or cloaked player loses its lock for good and flies straight on (`Gun.Update`:
   `Bullet.lockLost`, `Target.ShakesMissiles` = `boosting` || `cloaked`, set by `ShipController` / `PlayerCloak` for the

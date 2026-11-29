@@ -4046,5 +4046,9 @@
   "mbAccepts": "Solo admite (objetos, separados por comas; vacío = cualquiera)",
   "mbAcceptsNote": "Números de objeto o claves mod:id. La ranura del jugador en este anclaje solo admite estos.",
   "systemScaling": "Enemigos según el peligro del sistema",
-  "systemScalingHelp": "Los enemigos son tan fuertes como peligroso es su sistema, no según tu nivel: los sistemas seguros siguen siendo fáciles y los peligrosos son letales al principio, pero sueltan mejor botín. Las misiones y la historia mantienen tu nivel. Desactivado: los enemigos crecen contigo, como en el original."
+  "systemScalingHelp": "Los enemigos son tan fuertes como peligroso es su sistema, no según tu nivel: los sistemas seguros siguen siendo fáciles y los peligrosos son letales al principio, pero sueltan mejor botín. Las misiones y la historia mantienen tu nivel. Desactivado: los enemigos crecen contigo, como en el original.",
+  "securityEnemyLevel": "{0} · enemigos nivel ~{1}",
+  "levelMax": "Nivel {0} (máx.)",
+  "levelNext": "Nivel {0} · {1} PX para el nivel {2}",
+  "levelUp": "¡Subes de nivel! Ahora eres nivel {0}."
 }

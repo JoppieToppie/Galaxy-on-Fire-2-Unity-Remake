@@ -152,6 +152,11 @@ generator).
   counter against the gold threshold (remake: at most 100), when the counter's caller shows it: 38 from 30 % at each
   10 %, 39 at every kill below twice the threshold, 40 at each 10 %, 41-44 once reached; none in multiplayer. Test
   `AchievementsTests.SupernovaMedalProgressShowsInFlightAsTheOriginalDoes`.
+- **The player's level in view** (remake, the user's request 2026-11-29; the original shows it only in the Status window
+  and announces nothing, `Status::checkForLevelUp`): `UI.PlayerLevel.Line` ("Level 7 · 12 XP to level 8") in the station's
+  funds under the cargo (`fundsLevel`; the lounge drawer moved down to 284 px) and the Status window; `PlayerLevel.LevelUp`
+  (`Session.LevelSeen`, -1 after a new game or a load so neither announces) gives a toast in the station and the HUD's
+  message plate in flight (checked every 30 frames).
 - **Medal progress in the Status window** (remake, a player's request 2026-11-02; `Achievements.NextGrade` /
   `NextGradeOf` / `Earned`, `StatusWindow.ProgressBar`): "n of 45 medals earned, g of them gold" above the grid
   (`medalsEarned`); under each medal short of gold a bar toward its next grade (none -> its lowest grade, bronze or a

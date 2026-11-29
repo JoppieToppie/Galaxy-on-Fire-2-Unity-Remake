@@ -4046,5 +4046,9 @@
   "mbAccepts": "Neemt alleen (voorwerpen, gescheiden door komma's; leeg = alles)",
   "mbAcceptsNote": "Voorwerpnummers of mod:id-sleutels. Het slot van de speler op dit bevestigingspunt neemt alleen deze op.",
   "systemScaling": "Vijanden naar systeemgevaar",
-  "systemScalingHelp": "Vijanden zijn zo sterk als hun systeem gevaarlijk is, niet naar jouw niveau: veilige systemen blijven makkelijk, gevaarlijke zijn in het begin dodelijk maar laten betere buit vallen. Missies en het verhaal houden jouw niveau aan. Uit: vijanden groeien met je mee, zoals in het origineel."
+  "systemScalingHelp": "Vijanden zijn zo sterk als hun systeem gevaarlijk is, niet naar jouw niveau: veilige systemen blijven makkelijk, gevaarlijke zijn in het begin dodelijk maar laten betere buit vallen. Missies en het verhaal houden jouw niveau aan. Uit: vijanden groeien met je mee, zoals in het origineel.",
+  "securityEnemyLevel": "{0} · vijanden niveau ~{1}",
+  "levelMax": "Niveau {0} (max)",
+  "levelNext": "Niveau {0} · {1} XP tot niveau {2}",
+  "levelUp": "Niveau omhoog! Je bent nu niveau {0}."
 }
