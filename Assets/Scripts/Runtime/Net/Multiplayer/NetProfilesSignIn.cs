@@ -359,28 +359,28 @@ namespace GoF2Remake.Multiplayer
             string json = Unpack(inc.parts);
             if (json != null) Receive(client, json, seq, inc.economyRevision);
         }
-        static void Receive(ulong client, string json, int acceptedSequence = 0, long uploadRevision = 0)
+        static bool Receive(ulong client, string json, int acceptedSequence = 0, long uploadRevision = 0)
         {
-            if (!logins.TryGetValue(client, out var login) || login.account == null) return;
+            if (!logins.TryGetValue(client, out var login) || login.account == null) return false;
             var account = login.account;
             bool handing = handovers.TryGetValue(account.id, out var handover) && handover.from == client;
-            if (NeedsIdentity(account) || (!login.controller && !handing)) return;   // incomplete profiles and observers don't write
+            if (NeedsIdentity(account) || (!login.controller && !handing)) return false;   // incomplete profiles and observers don't write
             if (NetPlayerStations.ProfileWritesBlocked)
             {
                 Reject(login, "a station transaction is awaiting durable recovery; retry after recovery completes");
-                return;
+                return false;
             }
             if (HasPendingDeath(account.id) || NetFactions.HasPendingReputation(account.id))
             {
                 Reject(login, "a death or reputation transaction is pending");
-                return;
+                return false;
             }
-            if (acceptedSequence != 0 && acceptedSequence <= login.lastAcceptedUploadSequence) return;
+            if (acceptedSequence != 0 && acceptedSequence <= login.lastAcceptedUploadSequence) return false;
             float now = Time.realtimeSinceStartup;
             if (!SaveGame.TryParse(json, NetGame.Db, out var save, out string problem))
             {
                 Reject(login, problem);
-                return;
+                return false;
             }
             if (!IsHostClient(client) && Modding.ModAdvancedEconomy.DynamicPricing && save.cargo != null)
             {
@@ -389,7 +389,7 @@ namespace GoF2Remake.Multiplayer
                     if (stack != null && (stack.builtIn || !seen.Add(stack.item)))
                     {
                         Reject(login, "your cargo contains duplicate or integrated item rows");
-                        return;
+                        return false;
                     }
             }
             // Settle the server-observed death before reading the canonical profile.
@@ -399,12 +399,12 @@ namespace GoF2Remake.Multiplayer
                 NetState.Instance?.EnsureDeathPenalty(pilot, refresh: false) != true)
             {
                 Reject(login, "your recorded death has not been settled");
-                return;
+                return false;
             }
             if (acceptedSequence != 0 && (uploadRevision != login.economyRevision || login.economyRevisionDirty || NetPlayerStations.ProfileWritesBlocked))
             {
                 Reject(login, "your profile changed while the upload was being validated");
-                return;
+                return false;
             }
             // A stale upload must not resurrect the pre-death loadout, even if it was
             // assembled after receipt of the new economy revision.
@@ -413,14 +413,14 @@ namespace GoF2Remake.Multiplayer
                 (File.Exists(ProfilePath(account.id)) || File.Exists(ProfilePath(account.id) + ".bak")))
             {
                 Reject(login, "your established server profile is unavailable; administrator recovery is required");
-                return;
+                return false;
             }
             if (!string.IsNullOrEmpty(prior?.lastDeathPenaltyId) &&
                 !string.Equals(prior.lastDeathPenaltyId, save.lastDeathPenaltyId, StringComparison.Ordinal))
             {
                 Reject(login, "your profile has not acknowledged the latest death recovery");
                 if (!IsHostClient(client)) RefreshProfile(client);
-                return;
+                return false;
             }
             if (Flight.Standing.Independent)
             {
@@ -447,7 +447,7 @@ namespace GoF2Remake.Multiplayer
             {
                 Reject(login, "your profile has not acknowledged the latest faction war reward");
                 if (!IsHostClient(client)) RefreshProfile(client);
-                return;
+                return false;
             }
             save.factionWarRewardReceipts = prior?.factionWarRewardReceipts == null
                 ? new List<string>() : new List<string>(prior.factionWarRewardReceipts);
@@ -480,9 +480,9 @@ namespace GoF2Remake.Multiplayer
             {
                 NetAudit.Upload(account.id, account.name, client, prior, save, account.worth, minutes, why);
                 Reject(login, why);
-                return;
+                return false;
             }
-            if (!Write(ProfilePath(account.id), json)) return;
+            if (!Write(ProfilePath(account.id), json)) return false;
             NetAudit.Upload(account.id, account.name, client, prior, save, account.worth, minutes, null);
             login.acceptedUploadSequence = acceptedSequence;
             if (acceptedSequence != 0) login.lastAcceptedUploadSequence = acceptedSequence;
@@ -498,13 +498,17 @@ namespace GoF2Remake.Multiplayer
                 handovers.Remove(account.id);
                 if (logins.TryGetValue(handover.to, out var to)) Promote(to);
             }
+            return true;
         }
         /// <summary>A persistent hosted world: the host's own game saved straight into its profile (NetGame.Shutdown, so the
         /// last minutes aren't lost when the host closes the session).</summary>
         internal static void SaveHost(string json)
         {
-            if (Enabled && !string.IsNullOrEmpty(json)) Receive(Unity.Netcode.NetworkManager.ServerClientId, json);
+            TrySaveHost(json);
         }
+        internal static bool TrySaveHost(string json) =>
+            Enabled && !string.IsNullOrEmpty(json) && Receive(Unity.Netcode.NetworkManager.ServerClientId, json);
+
         static void Reject(Login login, string why)
         {
             NetState.Instance?.Notify(login.client, string.Format(Localization.Extra("mpNotSaved", "The server didn't save your progress: {0}."), why));
