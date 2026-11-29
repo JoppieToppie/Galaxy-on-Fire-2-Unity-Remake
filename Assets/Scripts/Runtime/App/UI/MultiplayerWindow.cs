@@ -49,7 +49,7 @@ namespace GoF2Remake.UI
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public sealed partial class MultiplayerWindow : MonoBehaviour
     {
-        enum Tab { Chat, Squad, Trade, Faction, Arena, Profile, OrbitProjects, Admin }
+        enum Tab { Chat, Squad, Friends, Trade, Faction, Arena, Profile, OrbitProjects, Admin }
 
         static MultiplayerWindow current;
 
@@ -237,6 +237,7 @@ namespace GoF2Remake.UI
             plateButton.text = (label + (waiting || unread ? "  •" : "")).UiCaps();
             if (isOpen && tab == Tab.Squad && SquadKey() != squadKey) Rebuild();
             if (isOpen && tab == Tab.Trade && TradeKey() != tradeKey && !Busy) Rebuild();
+            if (isOpen && tab == Tab.Friends) UpdateFriends();
             if (isOpen && tab == Tab.OrbitProjects) UpdateOrbitProjects();
             // The plate's dot needs a snapshot now and then even while the window is closed.
             if ((refresh -= Time.unscaledDeltaTime) <= 0f) { refresh = isOpen ? NetPanel.RefreshSeconds : NetPanel.RefreshSeconds * 3f; NetPanel.Request(); }
@@ -245,7 +246,7 @@ namespace GoF2Remake.UI
         void OnChanged()
         {
             if (NetPanel.Latest != null && NetPanel.Latest.role != shownRole && tabs != null) BuildTabs();   // made an op / admin, or no longer
-            if (!isOpen || tab == Tab.Squad || tab == Tab.Trade || tab == Tab.OrbitProjects) return;
+            if (!isOpen || tab == Tab.Squad || tab == Tab.Friends || tab == Tab.Trade || tab == Tab.OrbitProjects) return;
             // Not under a finger or a text field being typed into (a rebuild made new fields: the focus and Android's keyboard
             // went, and a pressed button was gone before its release): once they are done (Update).
             if (Busy) pendingRebuild = true;

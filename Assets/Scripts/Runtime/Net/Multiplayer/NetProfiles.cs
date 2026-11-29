@@ -68,6 +68,8 @@ namespace GoF2Remake.Multiplayer
         class Account
         {
             public string id, name, squad, created, lastSeen;
+            public List<string> friends = new List<string>();
+            public List<string> friendRequests = new List<string>();
             // The original profile is slot one and owns credentials. Additional characters have
             // independent profile IDs and never own device tokens.
             public string characterRoot;
@@ -195,6 +197,96 @@ namespace GoF2Remake.Multiplayer
         {
             if (logins.TryGetValue(client, out var login) && login.account != null && login.controller)
                 SendProfile(login, null);
+        }
+
+        // Friendships are character-scoped and server-owned, never accepted in profile uploads.
+        const int MaxFriends = 100, MaxFriendRequests = 50;
+
+        internal static List<NetState.FriendRow> FriendRows(ulong client)
+        {
+            var rows = new List<NetState.FriendRow>();
+            if (!Controls(client)) return rows;
+            var me = logins[client].account;
+            var online = new Dictionary<string, NetPlayer>();
+            foreach (var p in NetPlayer.All)
+                if (p != null && p.IsSpawned && Controls(p.OwnerClientId))
+                    online[AccountOf(p.OwnerClientId)] = p;
+            void Add(string id, bool request)
+            {
+                var other = index?.accounts.Find(x => x != null && x.id == id);
+                if (other == null || (!request && other.friends?.Contains(me.id) != true)) return;
+                online.TryGetValue(id, out var pilot);
+                rows.Add(new NetState.FriendRow { id = id, name = other.name ?? "Pilot", request = request,
+                    online = pilot != null, client = pilot != null ? pilot.OwnerClientId.ToString() : "",
+                    location = !request && pilot != null ? NetCommands.WhereText(pilot) : "" });
+            }
+            if (me.friends != null) foreach (var id in me.friends) Add(id, false);
+            if (me.friendRequests != null) foreach (var id in me.friendRequests) Add(id, true);
+            return rows;
+        }
+
+        internal static string ChangeFriend(ulong client, byte action, ulong target, string id, out string changedId)
+        {
+            changedId = null;
+            if (!Controls(client) || NetPlayerStations.ProfileWritesBlocked) return "Friends require an active server profile.";
+            var me = logins[client].account;
+            if (action == 0)
+            {
+                if (!Controls(target)) return "That pilot is unavailable.";
+                id = AccountOf(target);
+            }
+            if (string.IsNullOrEmpty(id) || id == me.id || id.Length > 64) return "Invalid pilot.";
+            var other = index?.accounts.Find(x => x != null && x.id == id);
+            if (other == null) return "That pilot no longer has a profile.";
+            var mine = new List<string>(me.friends ?? new List<string>());
+            var theirs = new List<string>(other.friends ?? new List<string>());
+            var incoming = new List<string>(me.friendRequests ?? new List<string>());
+            var outgoing = new List<string>(other.friendRequests ?? new List<string>());
+            string result;
+            switch (action)
+            {
+                case 0: // request
+                    if (mine.Contains(id) && theirs.Contains(me.id)) return "Already friends.";
+                    if (outgoing.Contains(me.id)) return "Friend request already sent.";
+                    if (incoming.Contains(id)) return "Accept their incoming request instead.";
+                    if (mine.Count >= MaxFriends || outgoing.Count >= MaxFriendRequests) return "Friend list or request inbox is full.";
+                    outgoing.Add(me.id);
+                    result = "Friend request sent.";
+                    break;
+                case 1: // accept
+                    if (!incoming.Contains(id)) return "No pending request from that pilot.";
+                    if (mine.Count >= MaxFriends || theirs.Count >= MaxFriends) return "A friend list is full.";
+                    if (!mine.Contains(id)) mine.Add(id);
+                    if (!theirs.Contains(me.id)) theirs.Add(me.id);
+                    incoming.RemoveAll(x => x == id);
+                    outgoing.RemoveAll(x => x == me.id);
+                    result = "Friend request accepted.";
+                    break;
+                case 2: // decline
+                    if (!incoming.Remove(id)) return "No pending request from that pilot.";
+                    result = "Friend request declined.";
+                    break;
+                case 3: // remove
+                    if (!mine.Remove(id)) return "Not on your friend list.";
+                    theirs.RemoveAll(x => x == me.id);
+                    incoming.RemoveAll(x => x == id);
+                    outgoing.RemoveAll(x => x == me.id);
+                    result = "Friend removed.";
+                    break;
+                default: return "Invalid friend action.";
+            }
+            var oldMine = me.friends; var oldTheirs = other.friends;
+            var oldIncoming = me.friendRequests; var oldOutgoing = other.friendRequests;
+            me.friends = mine; other.friends = theirs;
+            me.friendRequests = incoming; other.friendRequests = outgoing;
+            if (!Write(IndexPath, JsonUtility.ToJson(index, true)))
+            {
+                me.friends = oldMine; other.friends = oldTheirs;
+                me.friendRequests = oldIncoming; other.friendRequests = oldOutgoing;
+                return "Friend change could not be saved.";
+            }
+            changedId = id;
+            return result;
         }
 
         internal static string AccountOf(ulong client) => logins.TryGetValue(client, out var l) && l.account != null ? l.account.id : null;

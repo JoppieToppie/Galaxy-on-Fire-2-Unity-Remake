@@ -32,6 +32,7 @@ namespace GoF2Remake.UI
             if (focusText != null) body.schedule.Execute(() => RestoreFocus(focusText, focusNth)).ExecuteLater(1);
             if (tab == Tab.Chat) return;   // the chat pane is built once (its line keeps the focus and the draft)
             if (tab == Tab.Squad) { BuildSquad(); scroll.scrollOffset = new Vector2(0f, y); return; }   // no snapshot needed
+            if (tab == Tab.Friends) { BuildFriends(); scroll.scrollOffset = new Vector2(0f, y); return; }
             if (tab == Tab.Trade) { BuildTrade(); scroll.scrollOffset = new Vector2(0f, y); return; }
             if (tab == Tab.OrbitProjects) { BuildOrbitProjects(); scroll.scrollOffset = new Vector2(0f, y); return; }
             var s = NetPanel.Latest;
