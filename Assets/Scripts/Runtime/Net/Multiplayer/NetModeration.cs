@@ -361,7 +361,8 @@ namespace GoF2Remake.Multiplayer
         {
             if (list == null) return Localization.Extra("mpAdminNoBans", "Nobody is banned.");
             Prune();
-            var ban = list.bans.Find(b => b.account == who || string.Equals(b.name, who, StringComparison.OrdinalIgnoreCase));
+            string account = NetProfiles.CharacterRootId(NetProfiles.FindAccount(who) ?? who);
+            var ban = list.bans.Find(b => NetProfiles.CharacterRootId(b.account) == account || string.Equals(b.name, who, StringComparison.OrdinalIgnoreCase));
             if (ban == null) return string.Format(Localization.Extra("mpAdminNotBanned", "\"{0}\" isn't banned."), who);
             list.bans.Remove(ban);
             Save();
@@ -444,7 +445,7 @@ namespace GoF2Remake.Multiplayer
             {
                 foreach (var (name, role, online) in NetProfiles.Staff()) s.staff.Add(new NetPanel.StaffRow { name = name, role = role, online = online });
                 NetProfiles.FillProfiles(s);
-                foreach (var row in s.profileRows) row.banned = list.bans.Exists(b => b.account == row.id);
+                foreach (var row in s.profileRows) row.banned = BanReason(row.id, null) != null;
             }
             Prune();
             foreach (var b in list.bans)
