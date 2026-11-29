@@ -171,7 +171,8 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
 - **Custom hangars and bars** (`ModInteriors`, a mod's `interiors.json`: id, type hangar | bar, model, scale, materials, fov
   (degrees), near / far (metres), ambient, lightIntensity, fog [r, g, b, end m]; hangar startYaw (Unity degrees), parkedMax,
   flights, cruise, gateSpan; stations.json `hangar` / `bar` = an interior key, `interior` still the race): the GLB loads with the
-  station models (`ModStations.LoadInterior`), its glTF cameras / lights removed; marker nodes by name, positions only (room-root
+  station models (`ModStations.LoadInterior`), its glTF cameras / lights removed, its node animations looping like a
+  station model's (`ModGltf.LoopAnimations`, 2026-11-28: the GoF3 Manticore hangar's drones); marker nodes by name, positions only (room-root
   space, Unity metres): hangar `pad` (required), `camera` (required), `camera_target` (default the pad), `parked_N`, `gate` +
   `gate_out` (the flights' lane: `StationLevel.CustomLane`, gateSpan default gate y ± 30, cruise pad + 40), `light`; bar
   `camera` + `camera_target` (required), `camera_start` + `camera_start_target`, `visitor_N` (at least one), `light`. A missing

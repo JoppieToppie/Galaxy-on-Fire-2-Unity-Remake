@@ -321,6 +321,7 @@ namespace GoF2Remake.Modding
                 var scene = new GameObject("scene");
                 scene.transform.SetParent(holder.transform, false);
                 if (!await ModGltf.InstantiateMain(import, scene.transform)) { Object.Destroy(scene); Warn(d.mod, $"{d.model}: no scene to show"); return; }
+                ModGltf.LoopAnimations(scene);   // a room's glTF node animations (the GoF3 Manticore hangar's drones) loop, as a station's do
                 if (rev != ModManager.Revision || holder == null) return;
                 var room = ModInteriors.Build(d, scene);
                 if (room != null)

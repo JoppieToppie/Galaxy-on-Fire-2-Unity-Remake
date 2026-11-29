@@ -2666,6 +2666,9 @@ counts, so their rotation and size don't matter. Names are matched without case;
 Windows that show space work by themselves (the sky and the system's planets are drawn behind the room), and ships fly past
 outside them now and then.
 
+**Moving parts.** The room's glTF node animations (its first clip: drones, carts, fans) play over and over while you're
+docked, like a station model's.
+
 **Scale.** The model's metres are the game's metres (`"scale"` changes that). The original rooms are big: a hangar about
 700 x 300 x 800 m with pads some 200 m apart (the ships are 50-100 m long and float 10-20 m above their pad), a bar about
 350 x 100 x 350 m with the visitors 50-130 m from the middle and the camera some 30 m up.
