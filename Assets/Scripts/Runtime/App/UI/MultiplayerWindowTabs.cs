@@ -370,7 +370,9 @@ namespace GoF2Remake.UI
         {
             if (profile.characterSlots == null || profile.characterSlots.Count == 0) return;
             Section("Characters");
-            body.Add(Text("Select a character while docked, then disconnect normally and rejoin. Empty slots create a new pilot with a new race and portrait.", 14, Dim));
+            body.Add(Text(NetGame.PersistentHost && NetGame.IsServer
+                ? "Select a character while docked, then end hosting normally and host the same persistent world again. Empty slots create a new pilot with a new race and portrait."
+                : "Select a character while docked, then disconnect normally and rejoin. Empty slots create a new pilot with a new race and portrait.", 14, Dim));
             foreach (var slot in profile.characterSlots)
             {
                 var row = Row();
