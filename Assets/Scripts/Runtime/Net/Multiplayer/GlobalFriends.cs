@@ -18,7 +18,7 @@ namespace GoF2Remake.Multiplayer
         internal string Id { get; private set; }
         internal int Revision { get; private set; }
         internal bool Busy { get; private set; }
-        internal string Endpoint => PlayerPrefs.GetString("global_social_endpoint", "");
+        internal string Endpoint => PlayerPrefs.GetString("global_social_endpoint", Environment.GetEnvironmentVariable("GOF2_SOCIAL_ENDPOINT") ?? "");
         RSA key;
         float next;
         string lastServer;
@@ -78,6 +78,8 @@ namespace GoF2Remake.Multiplayer
         internal void Send(string op, string target = "", bool invisible = false, bool share = false)
         {
             if (Busy || key == null || string.IsNullOrEmpty(Endpoint)) return;
+            if (!Uri.TryCreate(Endpoint, UriKind.Absolute, out var uri) || uri.Scheme != "https" || !string.IsNullOrEmpty(uri.UserInfo) || !string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.Fragment))
+            { next = Time.realtimeSinceStartup + 30f; Status = "An HTTPS social service URL is required."; Revision++; return; }
             StartCoroutine(Exchange(op, target, invisible, share));
         }
         IEnumerator Exchange(string op, string target, bool invisible, bool share)
@@ -92,7 +94,7 @@ namespace GoF2Remake.Multiplayer
                 if (name.Length > 48) name = name.Substring(0, 48);
                 var p = new JObject { ["op"] = op, ["target"] = target.Trim().ToLowerInvariant(), ["name"] = name,
                     ["time"] = DateTimeOffset.UtcNow.ToUnixTimeSeconds(), ["nonce"] = Guid.NewGuid().ToString("N"),
-                    ["server"] = lastServer, ["invisible"] = invisible, ["share"] = share };
+                    ["server"] = (op == "privacy" ? share && !invisible : (bool?)Snapshot?["share"] == true && (bool?)Snapshot?["invisible"] != true) ? lastServer : "", ["invisible"] = invisible, ["share"] = share };
                 byte[] bytes = Encoding.UTF8.GetBytes(p.ToString(Newtonsoft.Json.Formatting.None));
                 var pub = key.ExportParameters(false);
                 body = new JObject { ["payload"] = Convert.ToBase64String(bytes), ["modulus"] = Convert.ToBase64String(pub.Modulus),
@@ -101,7 +103,7 @@ namespace GoF2Remake.Multiplayer
             }
             catch (Exception) { body = null; }
             if (body == null) { Busy = false; Status = "Unable to sign social request."; Revision++; yield break; }
-            using (var req = new UnityWebRequest(Endpoint + "/v1/social", "POST"))
+            using (var req = new UnityWebRequest(Endpoint.TrimEnd('/') + "/v1/social", "POST"))
             {
                 req.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(body));
                 req.downloadHandler = new DownloadHandlerBuffer();
