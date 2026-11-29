@@ -218,7 +218,8 @@ namespace GoF2Remake.Multiplayer
                 online.TryGetValue(id, out var pilot);
                 rows.Add(new NetState.FriendRow { id = id, name = other.name ?? "Pilot", request = request,
                     online = pilot != null, client = pilot != null ? pilot.OwnerClientId.ToString() : "",
-                    location = !request && pilot != null ? NetCommands.WhereText(pilot) : "" });
+                    location = !request && pilot != null ? NetCommands.WhereText(pilot) : "",
+                    orbit = !request && pilot != null && pilot.Where != NetPlayer.Place.None && !NetArena.IsArenaOrbit(pilot.Station) ? pilot.Station : -1 });
             }
             if (me.friends != null) foreach (var id in me.friends) Add(id, false);
             if (me.friendRequests != null) foreach (var id in me.friendRequests) Add(id, true);

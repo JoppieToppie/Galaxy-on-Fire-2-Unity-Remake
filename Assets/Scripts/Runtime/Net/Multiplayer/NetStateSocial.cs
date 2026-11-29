@@ -17,6 +17,7 @@ namespace GoF2Remake.Multiplayer
         {
             public string id, name, location, client;
             public bool request, online;
+            public int orbit = -1;
         }
 
         [System.Serializable]

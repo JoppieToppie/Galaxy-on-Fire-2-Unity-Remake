@@ -159,6 +159,8 @@ namespace GoF2Remake.UI
                 if (faction != null) it.name.text += $" [{faction}]";
                 it.name.text += SquadMark(s.index, -1);   // multiplayer: squadmates here
                 it.name.text += MobileMark(s.index, -1);  // remake mods: a mobile station in this system now
+                it.baseName = it.name.text;
+                it.name.text += FriendMark(s.index, -1);
                 int owner = NpcFactionWar.SystemOwner(s);
                 bool owned = ShowsWarOwner(s, owner);
                 // Remake: the owner's emblem in the player's standing colours (allied / neutral / enemy), the old radar icon as fallback;
@@ -203,6 +205,8 @@ namespace GoF2Remake.UI
                 }
                 it.name.text += SquadMark(-1, p.station);   // multiplayer: squadmates at this station
                 it.name.text += MobileMark(-1, p.station);  // remake mods: a mobile station in this orbit now
+                it.baseName = it.name.text;
+                it.name.text += FriendMark(-1, p.station);
                 it.visited.style.display = Session.VisitedStations.Contains(p.station) ? DisplayStyle.Flex : DisplayStyle.None;
                 it.gate.style.display = p.gate ? DisplayStyle.Flex : DisplayStyle.None;
                 it.pulse.style.display = p.station == currentStation ? DisplayStyle.Flex : DisplayStyle.None;
@@ -266,8 +270,49 @@ namespace GoF2Remake.UI
             e.style.top = p.y;
             e.style.visibility = StyleKeyword.Null;   // Modified: shown once placed (MakeItem)
         }
+        float nextMapFriendsRefresh;
+        int mapFriendRevision = -1;
+        void RefreshMapFriends()
+        {
+            if (builder != null || !GoF2Remake.Multiplayer.NetGame.Active) return;
+            var state = GoF2Remake.Multiplayer.NetState.Instance;
+            if (state == null || !state.IsSpawned) return;
+            if (Time.unscaledTime >= nextMapFriendsRefresh)
+            {
+                nextMapFriendsRefresh = Time.unscaledTime + 4f;
+                state.FriendListRequestRpc();
+            }
+            if (mapFriendRevision == state.FriendRevision) return;
+            mapFriendRevision = state.FriendRevision;
+            foreach (var kv in systemItems)
+                kv.Value.name.text = kv.Value.baseName + FriendMark(kv.Key, -1);
+            for (int k = 0; k < planetItems.Count && k < planets.Count; k++)
+                planetItems[k].name.text = planetItems[k].baseName + FriendMark(-1, planets[k].station);
+        }
+
+        string FriendMark(int system, int station)
+        {
+            if (builder != null || !GoF2Remake.Multiplayer.NetGame.Active) return "";
+            var state = GoF2Remake.Multiplayer.NetState.Instance;
+            if (state == null || !state.FriendsAvailable) return "";
+            int count = 0;
+            var names = new System.Text.StringBuilder();
+            foreach (var friend in state.FriendList)
+            {
+                if (friend.request || !friend.online || friend.orbit < 0) continue;
+                if (station >= 0 ? friend.orbit != station : SystemOf(friend.orbit) != system) continue;
+                count++;
+                if (station < 0) continue;
+                if (names.Length > 0) names.Append(", ");
+                names.Append((friend.name ?? "Pilot").Replace("<", "").Replace(">", ""));
+            }
+            if (count == 0) return "";
+            return station >= 0 ? $"\n<color=#66dfff>◆ {names}</color>" : $" <color=#66dfff>◆{count}</color>";
+        }
+
         void UpdateOverlay()
         {
+            RefreshMapFriends();
             var size = PanelSize;
             float pulse = (Mathf.Sin(timeMs * 0.005f) + 1f) * 0.5f;
             float galaxyAlpha = fade / 255f, systemAlpha = 1f - galaxyAlpha;
