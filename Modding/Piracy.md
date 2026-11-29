@@ -45,6 +45,8 @@ All fields below are optional; these are the defaults.
   "secureZoneDeathPenalty": false,
   "pirateSecureZoneDeathPenalty": true,
   "rentalEquipmentOccupiesSlots": true,
+  "autoMountRecoveredEquipment": true,
+  "rentalFillEmptySlotsOnly": true,
   "rentalDeathEquipmentLoss": false,
   "rentalLoadouts": { "10": [0, 50, 81, 68] }
 }
@@ -55,6 +57,8 @@ The loss count (0–100) is the maximum number of individual item units selected
 Equipment and cargo recovery delays accept 0–604800 seconds; zero returns those assets immediately to the hold. Cargo defaults to the ship delay when omitted. Ship recovery accepts 1–604800 seconds. Different deadlines create separate persistent recovery records; existing queued records keep their deadlines. With delayed cargo, existing storage/refund rules apply.
 
 Rental loadout keys are base ship indices or stable mod ship references; values are arrays of item indices (one unit per entry). An empty array grants no rental items. Missing hull entries use the standard rental loadout. Invalid or class-incompatible fittings are skipped; when slot occupancy is enabled, rentals consume available slots. True hull-integrated items remain distinct.
+
+`autoMountRecoveredEquipment` (default true) automatically fits compatible surviving personal equipment when equipment recovery is immediate. Surplus or incompatible items go to cargo; equipment with a delayed recovery remains in its recovery record. `rentalFillEmptySlotsOnly` (default true) makes rental loadouts prefer unoccupied fitting capacity and skip one-per-ship devices already supplied by the pilot. Rental fittings remain nontransferable. When rental slot occupancy is enabled, capacity limits always apply regardless of this setting.
 
 ## Lua hooks
 
