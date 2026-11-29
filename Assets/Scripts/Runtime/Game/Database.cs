@@ -1054,7 +1054,16 @@ namespace GoF2Remake.Data
         public float rate = 30f;             // particles a second
         public int max = 100;                // the most alive per emitter
         public bool local;                   // the particles ride with the emitter (else they stay where they were born)
-        public bool Any => !string.IsNullOrEmpty(texture) && life != null && life.Length >= 1 && life[0] > 0f;
+        // Thrown particles (a room's "particles", Modding.ForkParticles; GoF3's hangar sparks): Fork's cone birth
+        // (_frkParticleBirthCone: a direction within atan(spread / 10) of the emitter's axis, at a speed in [min, max]) and its
+        // gravity (EData +0xd0, _frkParticleDefaultPhysics), in the room's metres
+        public float[] speed;                // [min, max] metres a second (none: still)
+        public float spread;                 // Fork's cone (EData +0xe0): the direction's sideways part against 10 up
+        public float[] axis;                 // the emitter's up (room space; default straight up)
+        public float gravity;                // metres a second squared along the room's y (GoF3's falling sparks: negative)
+        public float[] burstEvery;           // [min, max] seconds between bursts: the emitter only bursts (Fork's burst-only
+        public int[] burstCount;             // emitters, rate 0, which the game fires), [min, max] particles each
+        public bool Any => !string.IsNullOrEmpty(texture) && life != null && life.Length >= 1 && life[life.Length - 1] > 0f;   // (Fork's lives often start at 0)
     }
 
     [System.Serializable] public class AssemblyData

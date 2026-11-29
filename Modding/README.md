@@ -2689,6 +2689,16 @@ docked, like a station model's.
 | `flights` | Hangar: `false` turns the fly-in and take-off off for this room. |
 | `cruise` | Hangar: how high above the pad (metres) ships cross the room on their flights. Default 40. |
 | `gateSpan` | Hangar: `[low, high]`, the heights (metres) ships may fly through the gate at. Default: the gate's height ± 30. |
+| `particles` | Sparks, smoke, steam: `[ { "at": [x, y, z], "emitters": [ ... ] } ]`, each a point in the room (metres, like the
+markers) and the particle emitters there (below). |
+
+**Particles.** Each emitter is a Fork Particle Studio emitter, the same fields as an engine's `trailParticles`:
+`texture` (a PNG in the mod), `life` `[min, max]` seconds, `sizeStart` / `sizeMid` / `sizeEnd` `[min, max]` metres,
+`sizeMidTime`, `colors` (four RGBA keys, 0..1) and `colorTimes`, `rate` (particles a second) and `max`, plus how they fly:
+`speed` `[min, max]` metres a second, `axis` `[x, y, z]` (the way they're thrown; default straight up), `spread` (how wide
+the cone is: the sideways part against 10 along the axis, so 2.5 is about 14 degrees), `gravity` (metres a second squared
+along the room's up; negative falls), and for bursts instead of a steady stream `burstEvery` `[min, max]` seconds and
+`burstCount` `[min, max]` particles. They're added to the room's light (glows, sparks, flames).
 
 A room that can't be read, or misses a required marker, says so in the Mods screen; the station then uses its race's room.
 

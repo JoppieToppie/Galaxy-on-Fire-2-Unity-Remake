@@ -1,6 +1,7 @@
 // BuildRequests.cs  (Editor only)
 // Player builds asked for from outside the Editor (the unity CLI, scripts): write Library/GoF2BuildRequest.json
 //   {"profile": "Assets/Settings/Build Profiles/Android™.asset", "output": "Build/HdrTest/GoF2.apk", "env": ["GOF2_ANDROID_BETA=1"]}
+// ("development": true: a development build, e.g. for PlayerAssetsCheck's -gof2check, which only runs in one)
 // and the build runs as soon as the Editor is idle (not compiling, importing, building or in Play mode); its result goes to
 // Library/GoF2BuildResult.txt ("Succeeded errors 0 00:06:56 ..."). A build queued with EditorApplication.delayCall from an
 // eval was lost whenever a code reload came after the eval (2026-11-28, twice in one session); the request file outlives
@@ -26,6 +27,7 @@ namespace GoF2Remake.EditorTools
             public string profile;
             public string output;
             public string[] env;
+            public bool development;
         }
 
         static BuildRequests() => EditorApplication.update += Poll;
@@ -48,7 +50,7 @@ namespace GoF2Remake.EditorTools
                 var profile = AssetDatabase.LoadAssetAtPath<BuildProfile>(request.profile);
                 if (profile == null) throw new FileNotFoundException("No build profile at " + request.profile);
                 var report = BuildPipeline.BuildPlayer(new BuildPlayerWithProfileOptions
-                    { buildProfile = profile, locationPathName = request.output, options = BuildOptions.None });
+                    { buildProfile = profile, locationPathName = request.output, options = request.development ? BuildOptions.Development : BuildOptions.None });
                 result = $"{report.summary.result} errors {report.summary.totalErrors} {report.summary.totalTime} {request.output}";
             }
             catch (System.Exception e) { result = "Failed " + e; }

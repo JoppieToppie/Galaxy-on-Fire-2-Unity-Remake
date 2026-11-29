@@ -20,7 +20,9 @@
 // "dockSound" / "undockSound" (the mod's sounds by name, played as the docking / take-off starts), "dust" (a 6 x 6 flipbook
 // image, its red / grey the opacity: the docking's landing dust, World.Es2Dock; none without it),
 // both: "ambient" [r, g, b], "lightIntensity", "fog" [r, g, b, end metres], "markers": { "pad": [x, y, z], ... } (the
-// markers placed in the Mod Builder, room metres; they win over the model's nodes of the same name) } ]
+// markers placed in the Mod Builder, room metres; they win over the model's nodes of the same name), "particles": [ { "at":
+// [x, y, z] (room metres), "emitters": [ Data.CustomForkEmitter, ... ] } ] (Fork Particle Studio emitters run there:
+// ForkParticles; the GoF3 Manticore hangar's welding sparks) } ]
 // "model" may be one of the game's rooms ("gof2:hangar_terran", "gof2:bar_vossk"): then the markers come from "markers".
 // A station picks them (stations.json "hangar" / "bar": "mod_id:interior_id", or a race name like "interior"). Built by
 // ModStations with the station models (all in the background at the main menu's start); the room's own glTF cameras and
@@ -44,7 +46,7 @@ namespace GoF2Remake.Modding
         static readonly HashSet<string> Fields = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "id", "type", "model", "scale", "materials", "fov", "near", "far", "startYaw", "parkedMax", "flights", "cruise", "gateSpan",
-            "ambient", "lightIntensity", "fog", "markers", "dock", "rise", "dockZone", "dockSound", "undockSound", "dust",
+            "ambient", "lightIntensity", "fog", "markers", "dock", "rise", "dockZone", "dockSound", "undockSound", "dust", "particles",
         };
 
         /// <summary>One interiors.json entry.</summary>
@@ -73,6 +75,8 @@ namespace GoF2Remake.Modding
             public List<CustomShipMaterial> materials = new List<CustomShipMaterial>();
             /// <summary>"markers": placed in the Mod Builder (room metres), over the model's nodes.</summary>
             public readonly Dictionary<string, Vector3> markers = new Dictionary<string, Vector3>(StringComparer.OrdinalIgnoreCase);
+            /// <summary>"particles": Fork emitters at points of the room (room metres; ForkParticles), each point's list.</summary>
+            public readonly List<(Vector3 at, List<CustomForkEmitter> emitters)> particles = new List<(Vector3, List<CustomForkEmitter>)>();
         }
 
         /// <summary>A built room: its template and its markers (room-root space, Unity metres).</summary>
@@ -173,6 +177,21 @@ namespace GoF2Remake.Modding
                     }
                 if (ModJson.Get(o, "materials") is JArray mats)
                     foreach (var m in mats) d.materials.Add(JsonUtility.FromJson<CustomShipMaterial>(m.ToString()));
+                if (ModJson.Get(o, "particles") is JArray spots)
+                    foreach (var spot in spots)
+                    {
+                        string sw = ModJson.Where(spot, File);
+                        if (!(spot is JObject so) || !(so["at"] is JArray at) || at.Count != 3 || !(so["emitters"] is JArray ems))
+                            throw new ModJsonException($"{sw}: a \"particles\" entry is {{ \"at\": [x, y, z] (metres), \"emitters\": [ ... ] }}");
+                        var kept = new List<CustomForkEmitter>();
+                        foreach (var e in ems)
+                        {
+                            var em = JsonUtility.FromJson<CustomForkEmitter>(e.ToString());
+                            if (em?.Any == true) kept.Add(em);
+                            else Warn(mod, $"{ModJson.Where(e, File)}: an emitter needs a \"texture\" and a \"life\" (left out)");
+                        }
+                        d.particles.Add((new Vector3((float)at[0], (float)at[1], (float)at[2]), kept));
+                    }
                 if (defs.ContainsKey(d.key)) throw new ModJsonException($"{where}: the id \"{id}\" is used twice");
                 defs[d.key] = d;
             }
@@ -292,8 +311,26 @@ namespace GoF2Remake.Modding
             foreach (var kv in marks)
                 if (MarkerName(kv.Key)) room.markers[kv.Key] = kv.Value;
             foreach (var x in numbered) room.markers[x.name + "_" + x.n] = x.pos;
+            AddParticles(d, root);
             rooms[d.key] = room;
             return root;
+        }
+
+        /// <summary>The room's "particles" (ForkParticles) into its template, one material per texture.</summary>
+        static void AddParticles(Def d, GameObject root)
+        {
+            var mats = new Dictionary<string, Material>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < d.particles.Count; i++)
+                for (int j = 0; j < d.particles[i].emitters.Count; j++)
+                {
+                    var em = d.particles[i].emitters[j];
+                    if (!mats.TryGetValue(em.texture, out var mat))
+                    {
+                        mat = mats[em.texture] = ModMaterials.ForkParticles(d.mod, em.texture, $"{d.key} particles {em.texture}");
+                        if (mat == null) Warn(d.mod, $"{File}: \"{d.id}\": \"particles\": no image \"{em.texture}\" (its emitters left out)");
+                    }
+                    if (mat != null) ForkParticles.Add(root.transform, $"particles {i + 1}.{j + 1}", d.particles[i].at, em, mat);
+                }
         }
 
         static GameObject Fail(Def d, GameObject root, string why)

@@ -1135,6 +1135,26 @@ namespace GoF2Remake.Modding
         }
 
         /// <summary>An unlit look's blend (GoF3's BlendStateDescriptor kSolid .. kForkAddAlpha).</summary>
+        /// <summary>A Fork particle emitter's material (ForkParticles, a room's "particles"): GoF2/ModUnlit, its PNG (gamma) x
+        /// the particles' vertex colours (the Fork colour keys), added by its alpha (SrcAlpha, One) as GoF3's particles are;
+        /// no depth write, both sides. Null without the texture or the shader.</summary>
+        public static Material ForkParticles(ModInfo mod, string texture, string label)
+        {
+            if (unlitShader == null) unlitShader = Resources.Load<Shader>("GoF2Mods/ModUnlit");
+            var tex = string.IsNullOrEmpty(texture) ? null : Texture(mod, texture, false);
+            if (unlitShader == null || tex == null) return null;
+            tex.wrapMode = TextureWrapMode.Clamp;
+            var m = new Material(unlitShader) { name = label };
+            m.SetTexture("_MainTex", tex);
+            m.SetFloat("_UseVertexColor", 1f);
+            var (src, dst, op) = UnlitBlend("addAlpha");
+            m.SetFloat("_SrcBlend", (float)src); m.SetFloat("_DstBlend", (float)dst); m.SetFloat("_BlendOp", (float)op);
+            m.SetFloat("_ZWrite", 0f);
+            m.SetFloat("_Cull", (float)UnityEngine.Rendering.CullMode.Off);
+            m.renderQueue = 3010;
+            return m;
+        }
+
         public static (UnityEngine.Rendering.BlendMode src, UnityEngine.Rendering.BlendMode dst, UnityEngine.Rendering.BlendOp op) UnlitBlend(string blend)
         {
             const UnityEngine.Rendering.BlendOp Add = UnityEngine.Rendering.BlendOp.Add;

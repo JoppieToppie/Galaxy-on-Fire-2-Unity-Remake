@@ -172,7 +172,13 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   (degrees), near / far (metres), ambient, lightIntensity, fog [r, g, b, end m]; hangar startYaw (Unity degrees), parkedMax,
   flights, cruise, gateSpan; stations.json `hangar` / `bar` = an interior key, `interior` still the race): the GLB loads with the
   station models (`ModStations.LoadInterior`), its glTF cameras / lights removed, its node animations looping like a
-  station model's (`ModGltf.LoopAnimations`, 2026-11-28: the GoF3 Manticore hangar's drones); marker nodes by name, positions only (room-root
+  station model's (`ModGltf.LoopAnimations`, 2026-11-28: the GoF3 Manticore hangar's drones), its `particles` (2026-11-29:
+  `[{at [x, y, z] room metres, emitters [Data.CustomForkEmitter]}]`, each emitter a `ForkParticles` child of the template:
+  Fork's cone birth along `axis` within `spread`, `speed`, `gravity` on room y, the size / colour keys as `EngineFx`'s
+  trails, quads facing the camera stretched along their motion, GoF2/ModUnlit added in gamma
+  (`ModMaterials.ForkParticles`); `burstEvery` + `burstCount` for Fork's burst-only emitters, rate 0, which GoF3's code
+  fires; the Manticore hangar's welding sparks, romfs particles/hangar_red_sparks / hangar_shipwheel_sparks.psb); marker
+  nodes by name, positions only (room-root
   space, Unity metres): hangar `pad` (required), `camera` (required), `camera_target` (default the pad), `parked_N`, `gate` +
   `gate_out` (the flights' lane: `StationLevel.CustomLane`, gateSpan default gate y ± 30, cruise pad + 40), `light`; bar
   `camera` + `camera_target` (required), `camera_start` + `camera_start_target`, `visitor_N` (at least one), `light`. A missing
