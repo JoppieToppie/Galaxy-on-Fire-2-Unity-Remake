@@ -110,8 +110,6 @@ namespace GoF2Remake.Multiplayer
             if (IsOnline(target.id)) return "Switch to another character and reconnect before deleting this one.";
             if (HasPendingDeath(target.id) || NetFactions.HasPendingReputation(target.id))
                 return "This character has an unresolved server transaction.";
-            if (NetFactions.CharacterDeletionRestricted(target.id))
-                return "Resolve this character's piracy and bounty penalties before deletion.";
             // Require an explicit faction departure, rather than silently transferring leadership or market obligations.
             if (NetFactions.Of(target.id) != null)
                 return "Leave the faction first (transfer leadership if necessary).";
