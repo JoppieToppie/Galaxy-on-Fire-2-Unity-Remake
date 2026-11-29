@@ -691,9 +691,9 @@ namespace GoF2Remake.Multiplayer
         // The intent is durable before any assets change. The profile's transaction ID makes
         // replay safe even if the server stopped after writing the profile but before cleanup.
         static bool SettlePendingDeath(string account, SaveData save, PendingDeathPenalty pending,
-            bool canSpawnLoot, out int droppedItem)
+            bool canSpawnLoot, out List<int> droppedItems)
         {
-            droppedItem = -1;
+            droppedItems = new List<int>();
             if (save == null || pending == null || NetPlayerStations.ProfileWritesBlocked) return false;
             if (save.lastDeathPenaltyId == pending.id) return ClearPendingDeath(account);
             int emergencyShip = pending.emergencyShip;
@@ -708,7 +708,9 @@ namespace GoF2Remake.Multiplayer
             save.deathRecoveries ??= new List<DeathRecovery>();
             save.equipment ??= new List<ItemStack>();
             // The loss roll is stable across retries of the same durable death intent.
-            var lossRandom = new System.Random(unchecked((int)System.Convert.ToUInt32(pending.id.Substring(0, 8), 16)));
+            int lossSeed = 17;
+            foreach (char ch in pending.id) lossSeed = unchecked(lossSeed * 31 + ch);
+            var lossRandom = new System.Random(lossSeed);
             if (!save.deathLoaner || Modding.ModPvpPiracy.RentalDeathEquipmentLoss)
             {
                 for (int n = 0; n < Modding.ModPvpPiracy.EquipmentLossCount; n++)
@@ -718,7 +720,7 @@ namespace GoF2Remake.Multiplayer
                         (!Modding.ModPvpPiracy.ProtectEquippedWeapons || NetGame.Db.Item(x.item)?.TypeId == 3) &&
                         save.unsaleable?.Contains(x.item) != true);
                     if (drop == null) break;
-                    if (canSpawnLoot && droppedItem < 0) droppedItem = drop.item;
+                    if (canSpawnLoot) droppedItems.Add(drop.item);
                     if (--drop.amount == 0) save.equipment.Remove(drop);
                 }
             }
@@ -751,7 +753,7 @@ namespace GoF2Remake.Multiplayer
             {
                 if (cargoDue <= deathUtc)
                 {
-                    if (!AddRecoveryStacks(returnedEquipment, cargo)) { droppedItem = -1; return false; }
+                    if (!AddRecoveryStacks(returnedEquipment, cargo)) { droppedItems = new List<int>(); return false; }
                 }
                 else
                 {
@@ -764,7 +766,7 @@ namespace GoF2Remake.Multiplayer
             {
                 if (gearDue <= deathUtc)
                 {
-                    if (!AddRecoveryStacks(returnedEquipment, gear)) { droppedItem = -1; return false; }
+                    if (!AddRecoveryStacks(returnedEquipment, gear)) { droppedItems = new List<int>(); return false; }
                 }
                 else At(gearDue).equipment = gear;
             }
@@ -778,7 +780,7 @@ namespace GoF2Remake.Multiplayer
             save.selectedSecondary = -1;
             save.station = save.lastDockedStation = respawn;
             save.lastDeathPenaltyId = pending.id;
-            if (!PersistRecoveryProfile(account, save)) { droppedItem = -1; return false; }
+            if (!PersistRecoveryProfile(account, save)) { droppedItems = new List<int>(); return false; }
             // A failed cleanup is safe: the persisted ID prevents replay from charging again.
             ClearPendingDeath(account);
             return true;
@@ -791,9 +793,9 @@ namespace GoF2Remake.Multiplayer
                 SettlePendingDeath(account, ReadSave(account), pending, false, out _);
         }
 
-        internal static bool BeginDeathRecovery(NetPlayer pilot, bool canSpawnLoot, out int droppedItem, bool refresh = true)
+        internal static bool BeginDeathRecovery(NetPlayer pilot, bool canSpawnLoot, out List<int> droppedItems, bool refresh = true)
         {
-            droppedItem = -1;
+            droppedItems = new List<int>();
             if (pilot == null || !Controls(pilot.OwnerClientId)) return false;
             ulong client = pilot.OwnerClientId;
             string account = AccountOf(client);
@@ -837,7 +839,7 @@ namespace GoF2Remake.Multiplayer
             pilot.SetRecordedDeathPenaltyId(pending.id);
             // If the profile transaction previously completed, restore the authoritative copy.
             if (persisted?.lastDeathPenaltyId == pending.id) save = persisted;
-            if (!SettlePendingDeath(account, save, pending, canSpawnLoot, out droppedItem)) return false;
+            if (!SettlePendingDeath(account, save, pending, canSpawnLoot, out droppedItems)) return false;
             pilot.SetRecordedDeathDestination(save.lastDockedStation);
             if (host)
             {
