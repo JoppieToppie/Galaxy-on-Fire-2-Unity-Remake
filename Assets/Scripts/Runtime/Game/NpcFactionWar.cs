@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using GoF2Remake.Flight;
 using GoF2Remake.Modding;
 using UnityEngine;
 
