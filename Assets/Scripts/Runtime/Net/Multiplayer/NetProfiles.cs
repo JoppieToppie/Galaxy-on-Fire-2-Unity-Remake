@@ -1544,6 +1544,12 @@ namespace GoF2Remake.Multiplayer
             return string.IsNullOrEmpty(account?.characterRoot) ? id : account.characterRoot;
         }
 
+        // Personal station rights and storage are shared by authenticated character siblings.
+        // Never use this for save, reputation, faction or discovery transactions.
+        internal static bool SameStationAccount(string a, string b) =>
+            !string.IsNullOrEmpty(a) && !string.IsNullOrEmpty(b) &&
+            string.Equals(CharacterRootId(a), CharacterRootId(b), StringComparison.Ordinal);
+
         static Account CharacterRoot(Account account) => account == null ? null :
             index?.accounts.Find(x => x.id == CharacterRootId(account.id));
 
