@@ -113,7 +113,7 @@ namespace GoF2Remake.Multiplayer
                     if (ProcurementMaterials(project) == null || (!pilot.InHangar && !CanDeliverAtConstructionSite(pilot, project))) continue;
                     bool canFund = project.ownershipType == PlayerStationOwnershipType.Faction
                         ? IsFactionManager(project, account)
-                        : string.Equals(project.ownerProfile, account, StringComparison.Ordinal);
+                        : NetProfiles.SameStationAccount(project.ownerProfile, account);
                     if (!canFund) continue;
                     if (ids.Length >= 3900) break;
                     if (ids.Length > 0) ids.Append(',');
