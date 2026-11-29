@@ -35,7 +35,7 @@ namespace GoF2Remake.UI
             Add(OptionPage.Gameplay, OptionSection.GameRules, OptionGroup.Combat,
                 "flightStyle", "remakeFreeLook", "targetLock", "keepEnemyLock", "turretLeadAim", "targetLead", "bombArming", "ownBlastDamage",
                 "cloakLosesPursuers", "empBreaksCloak", "collisionDamage", "shipCollision",
-                "smarterNpcTargeting", "npcMissiles", "npcShields", "npcDogfight", "es2Aiming", "es2NpcFlight");
+                "smarterNpcTargeting", "npcMissiles", "npcShields", "systemScaling", "npcDogfight", "es2Aiming", "es2NpcFlight");
             Add(OptionPage.Gameplay, OptionSection.GameRules, OptionGroup.Flight,
                 "fastForwardMode", "hostileAutopilotFastForward");
             Add(OptionPage.Gameplay, OptionSection.GameRules, OptionGroup.Missions,

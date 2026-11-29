@@ -613,6 +613,10 @@ namespace GoF2Remake.Data
         /// <summary>Remake (players' request 2026-10-20): fighters without a shield of their own get one of a third of their
         /// hull, recharging in 20 s (World.NpcShip.NpcShield). Off = the original: NPCs have hull only. A session rule.</summary>
         public static bool NpcShields { get => Rule(R.NpcShields, "npcShields", false); set => SetRule(R.NpcShields, "npcShields", value); }
+        /// <summary>Remake (players' request 2026-10-20, "Static NPC ship & Loot scaling"): NPCs in ordinary orbits are as strong
+        /// as their system is dangerous, not as the player's level, and Risky / Dangerous systems drop better loot (Flight.NpcTables
+        /// .NpcRank / RollLoot). Off = the original: NPCs follow the player's level. A session rule.</summary>
+        public static bool SystemScaling { get => Rule(R.SystemScaling, "systemScaling", false); set => SetRule(R.SystemScaling, "systemScaling", value); }
         /// <summary>Remake (players' request 2026-11-13, lasers in PvP): the beams' auto-aim (WeaponSystem.BeamTarget) takes
         /// other players' ships too. On = as before (the original has no players); a session rule, set by the host.</summary>
         public static bool BeamAimPlayers { get => Rule(R.BeamAimPlayers, "beamAimPlayers", true); set => SetRule(R.BeamAimPlayers, "beamAimPlayers", value); }
@@ -738,6 +742,7 @@ namespace GoF2Remake.Data
             if (GetBool("smarterNpcTargeting", false)) m |= R.SmarterNpcTargeting;
             if (GetBool("npcMissiles", false)) m |= R.NpcMissiles;
             if (GetBool("npcShields", false)) m |= R.NpcShields;
+            if (GetBool("systemScaling", false)) m |= R.SystemScaling;
             if (GetBool("beamAimPlayers", true)) m |= R.BeamAimPlayers;
             if (GetBool("es2Aiming", false)) m |= R.Es2Aiming;
             if (GetBool("es2NpcFlight", false)) m |= R.Es2NpcFlight;
@@ -886,7 +891,7 @@ namespace GoF2Remake.Data
         {
             int rules = LocalRules();
             foreach (int bit in new[] { R.CloakLosesPursuers, R.InformerOriginalRule,
-                                        R.KaamoKeepsEquipment, R.EmpBreaksCloak, R.SmarterNpcTargeting, R.NpcMissiles, R.NpcShields,
+                                        R.KaamoKeepsEquipment, R.EmpBreaksCloak, R.SmarterNpcTargeting, R.NpcMissiles, R.NpcShields, R.SystemScaling,
                                         R.Es2Aiming, R.Es2NpcFlight, R.DogfightOriginal, R.DogfightEvery, R.DogfightEs2 })
                 GameHooks.RuleChangedByHost?.Invoke(bit, (rules & bit) != 0);
             int collision = LocalCollision;
@@ -1328,7 +1333,7 @@ namespace GoF2Remake.Data
         };
         public static readonly string[] GameplayKeys =
         {
-            "gameplayExperienceCustom", "informerOriginalRule", "stationScale", "collisionDamage", "kaamoKeepsEquipment", "originalTargetLock", "keepEnemyLock", "modShipTraffic", "cloakLosesPursuers", "empBreaksCloak", "bombArming", "ownBlastDamage", "targetLead", "smarterNpcTargeting", "npcMissiles", "npcShields", "npcDogfight", "es2Aiming", "es2NpcFlight", "shipCollision", "preciseShipCollision", "playOnInConversations", "fastForwardCruise", "hostileAutopilotFastForward", "turretLeadAim", "remakeFreeLook", "flightStyle", "showStoryStep", "speedrunTimer", "speedrunSplits", "speedrunLength", "speedrunTiming", "speedrunCompare", "speedrunPosition", "speedrunLiveSplit",
+            "gameplayExperienceCustom", "informerOriginalRule", "stationScale", "collisionDamage", "kaamoKeepsEquipment", "originalTargetLock", "keepEnemyLock", "modShipTraffic", "cloakLosesPursuers", "empBreaksCloak", "bombArming", "ownBlastDamage", "targetLead", "smarterNpcTargeting", "npcMissiles", "npcShields", "systemScaling", "npcDogfight", "es2Aiming", "es2NpcFlight", "shipCollision", "preciseShipCollision", "playOnInConversations", "fastForwardCruise", "hostileAutopilotFastForward", "turretLeadAim", "remakeFreeLook", "flightStyle", "showStoryStep", "speedrunTimer", "speedrunSplits", "speedrunLength", "speedrunTiming", "speedrunCompare", "speedrunPosition", "speedrunLiveSplit",
         };
         public static readonly string[] LanguageKeys = { "voiceLanguage" };
         public static readonly string[] AccessibilityKeys = { "discordPresence", "uiScale", "uiTextScale", "uiFont", "highContrast", "reduceMotion", "colorblindMarkers", "cursorSize", "dialogueHighlights" };

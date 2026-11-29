@@ -4041,5 +4041,10 @@
   "shipCantDockObjects": "Esta nave no puede acoplarse aquí.",
   "ctlThrottleLever": "Palanca de gases (eje)",
   "turretDestroyed": "{0} destruido",
-  "welcomeCustom": "{0}: elige cada opción tú mismo en {1}."
+  "welcomeCustom": "{0}: elige cada opción tú mismo en {1}.",
+  "noHardpointTakes": "Ningún punto de anclaje de esta nave admite esta arma.",
+  "mbAccepts": "Solo admite (objetos, separados por comas; vacío = cualquiera)",
+  "mbAcceptsNote": "Números de objeto o claves mod:id. La ranura del jugador en este anclaje solo admite estos.",
+  "systemScaling": "Enemigos según el peligro del sistema",
+  "systemScalingHelp": "Los enemigos son tan fuertes como peligroso es su sistema, no según tu nivel: los sistemas seguros siguen siendo fáciles y los peligrosos son letales al principio, pero sueltan mejor botín. Las misiones y la historia mantienen tu nivel. Desactivado: los enemigos crecen contigo, como en el original."
 }

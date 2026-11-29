@@ -154,6 +154,7 @@ namespace GoF2Remake.Modding
                             ExternalDockingRules.ApplyShip(s, o);
                             ExternalDockingRules.ApplyLimits(s, o, ShipsFile);
                             ShipClassRules.ApplyShip(s, o, d.mod);
+                            ApplyNpcWeapons(s, d);
                             if (s is CustomShipData cs)
                             {
                                 cs.race = d.raceRef != null ? (ModRaces.TryResolve(d.raceRef, d.mod, out int ofr) ? ofr : cs.race) : ModJson.Int(o, "race", cs.race, ShipsFile);
@@ -232,6 +233,19 @@ namespace GoF2Remake.Modding
             for (int i = originalShips; i <= max; i++) if (db.Ship(i) == null) db.Ships.Add(PlaceholderShip(i));
             db.Ships.Sort((a, c) => a.index.CompareTo(c.index));
         }
+        /// <summary>Remake mods (players' request 2026-10-21): an override's "traffic": { "primaries", "secondaries" } arm the
+        /// hull's NPCs, the game's own ships too (ShipData.npcPrimaries / npcSecondaries); a later mod's list wins, [] = none.</summary>
+        static void ApplyNpcWeapons(ShipData s, ShipDef d)
+        {
+            if (!(ModJson.Get(d.json, "traffic") is JObject traffic)) return;
+            var only = new JObject();
+            foreach (var k in new[] { "primaries", "secondaries" }) if (ModJson.Get(traffic, k) is JToken v) only[k] = v;
+            if (only.Count == 0) return;
+            var read = JsonUtility.FromJson<CustomTraffic>(only.ToString(Newtonsoft.Json.Formatting.None));
+            if (only["primaries"] != null) s.npcPrimaries = read.primaries ?? new CustomPrimary[0];
+            if (only["secondaries"] != null) s.npcSecondaries = read.secondaries ?? new CustomSecondary[0];
+        }
+
         /// <summary>Remake (generic turrets): ships.json "npcTurrets", the turret items (category 8 / 35, numbers or "mod:id") the
         /// NPC ships of this type carry on its turret mounts in space (World.NpcMountedTurrets) and parked in the hangar; the
         /// later mod wins, an empty list takes them off.</summary>

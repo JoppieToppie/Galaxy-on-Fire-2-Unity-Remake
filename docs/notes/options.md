@@ -859,6 +859,7 @@ setup is not a replacement for server configuration.
 | Smarter NPC targeting | Off | On | `smarterNpcTargeting` |
 | Enemy fighters fire missiles | Off | Off | `npcMissiles` |
 | Enemy shields | Off | Off | `npcShields` |
+| Enemies by system danger | Off | Off | `systemScaling` |
 | NPC dogfighting | Original | GoF3 for requesting mod hulls | `npcDogfight` |
 | EVERSPACE 2 NPC aiming | Off | Off | `es2Aiming` |
 | EVERSPACE 2 NPC flight | Off | Off | `es2NpcFlight` |

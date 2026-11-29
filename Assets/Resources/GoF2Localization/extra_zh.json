@@ -4041,5 +4041,10 @@
   "shipCantDockObjects": "这艘飞船无法在此停靠。",
   "ctlThrottleLever": "油门推杆（轴）",
   "turretDestroyed": "{0} 已被摧毁",
-  "welcomeCustom": "{0}：在{1}中自行选择每个选项。"
+  "welcomeCustom": "{0}：在{1}中自行选择每个选项。",
+  "noHardpointTakes": "这艘飞船没有可以安装此武器的挂点。",
+  "mbAccepts": "仅接受（物品，用逗号分隔；留空 = 任意）",
+  "mbAcceptsNote": "物品编号或 mod:id 键。玩家在此挂点上的槽位只接受这些物品。",
+  "systemScaling": "敌人强度按星系危险度",
+  "systemScalingHelp": "敌人的强度取决于所在星系的危险程度，而不是你的等级：安全星系一直很简单，危险星系在前期非常致命，但会掉落更好的战利品。任务和剧情仍按你的等级。关闭：敌人随你一同变强，与原版相同。"
 }

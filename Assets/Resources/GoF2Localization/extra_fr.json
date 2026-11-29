@@ -4041,5 +4041,10 @@
   "shipCantDockObjects": "Ce vaisseau ne peut pas s'amarrer ici.",
   "ctlThrottleLever": "Manette des gaz (axe)",
   "turretDestroyed": "{0} détruit",
-  "welcomeCustom": "{0} : choisissez chaque option vous-même dans {1}."
+  "welcomeCustom": "{0} : choisissez chaque option vous-même dans {1}.",
+  "noHardpointTakes": "Aucun point d'ancrage de ce vaisseau n'accepte cette arme.",
+  "mbAccepts": "N'accepte que (objets, séparés par des virgules ; vide = tous)",
+  "mbAcceptsNote": "Numéros d'objet ou clés mod:id. L'emplacement du joueur sur ce point d'ancrage n'accepte que ceux-ci.",
+  "systemScaling": "Ennemis selon le danger du système",
+  "systemScalingHelp": "Les ennemis sont aussi forts que leur système est dangereux, et non selon ton niveau : les systèmes sûrs restent faciles, les dangereux sont mortels au début mais donnent un meilleur butin. Les missions et l'histoire gardent ton niveau. Désactivé : les ennemis progressent avec toi, comme dans l'original."
 }

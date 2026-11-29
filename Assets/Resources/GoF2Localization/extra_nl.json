@@ -4041,5 +4041,10 @@
   "shipCantDockObjects": "Dit schip kan hier niet aanmeren.",
   "ctlThrottleLever": "Gashendel (as)",
   "turretDestroyed": "{0} vernietigd",
-  "welcomeCustom": "{0}: kies elke optie zelf in {1}."
+  "welcomeCustom": "{0}: kies elke optie zelf in {1}.",
+  "noHardpointTakes": "Geen bevestigingspunt van dit schip neemt dit wapen op.",
+  "mbAccepts": "Neemt alleen (voorwerpen, gescheiden door komma's; leeg = alles)",
+  "mbAcceptsNote": "Voorwerpnummers of mod:id-sleutels. Het slot van de speler op dit bevestigingspunt neemt alleen deze op.",
+  "systemScaling": "Vijanden naar systeemgevaar",
+  "systemScalingHelp": "Vijanden zijn zo sterk als hun systeem gevaarlijk is, niet naar jouw niveau: veilige systemen blijven makkelijk, gevaarlijke zijn in het begin dodelijk maar laten betere buit vallen. Missies en het verhaal houden jouw niveau aan. Uit: vijanden groeien met je mee, zoals in het origineel."
 }

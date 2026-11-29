@@ -4041,5 +4041,10 @@
   "shipCantDockObjects": "Questa nave non può attraccare qui.",
   "ctlThrottleLever": "Leva del motore (asse)",
   "turretDestroyed": "{0} distrutto",
-  "welcomeCustom": "{0}: scegli tu ogni opzione in {1}."
+  "welcomeCustom": "{0}: scegli tu ogni opzione in {1}.",
+  "noHardpointTakes": "Nessun punto di aggancio di questa nave accetta quest'arma.",
+  "mbAccepts": "Accetta solo (oggetti, separati da virgole; vuoto = tutti)",
+  "mbAcceptsNote": "Numeri di oggetto o chiavi mod:id. Lo slot del giocatore su questo aggancio accetta solo questi.",
+  "systemScaling": "Nemici in base al pericolo del sistema",
+  "systemScalingHelp": "I nemici sono forti quanto è pericoloso il loro sistema, non in base al tuo livello: i sistemi sicuri restano facili, quelli pericolosi sono letali all'inizio ma lasciano bottino migliore. Le missioni e la storia mantengono il tuo livello. Disattivato: i nemici crescono con te, come nell'originale."
 }

@@ -656,7 +656,7 @@ namespace GoF2Remake.World
             if (spec.secondaryItem >= 0 && gun != null) SetSecondaryGun(spec.secondaryItem, spec.secondaryFactor);
             else if (gun != null && spec.group != NpcGroup.Wingman && !spec.noDevices) SetOwnSecondary(db, spec);
             if (secondGun == null && gun != null && spec.group != NpcGroup.Wingman && !spec.noDevices && Settings.NpcMissiles
-                && Random.value < NpcMissileShare(Session.Difficulty) && NpcMissileItem(db, Session.Rank, Random.value) is int rocket && rocket >= 0)
+                && Random.value < NpcMissileShare(Session.Difficulty) && NpcMissileItem(db, NpcTables.NpcRank, Random.value) is int rocket && rocket >= 0)
                 SetSecondaryGun(rocket, 1f);
         }
 
@@ -689,11 +689,12 @@ namespace GoF2Remake.World
         /// item's look, fired every reloadMs (0: the game's), its damage a second 'factor' x the game's NPC gun's.</summary>
         void SetOwnPrimary(Database db, SpawnSpec spec)
         {
-            var list = (db?.Ship(spec.ship) as CustomShipData)?.traffic?.primaries;
+            var hull = db?.Ship(spec.ship);
+            var list = hull?.npcPrimaries ?? (hull as CustomShipData)?.traffic?.primaries;   // an override's first
             if (list == null) return;
             foreach (var p in list)
             {
-                if (p == null || !p.Carried(Session.Rank, Random.value)) continue;
+                if (p == null || !p.Carried(NpcTables.NpcRank, Random.value)) continue;
                 if (Modding.ModContent.TryResolveItem(p.item, out int item) && db.Item(item) != null)
                     SetGun(item, PrimaryShotFactor(p, NpcTables.GunReloadMs), p.reloadMs);
                 return;
@@ -707,13 +708,14 @@ namespace GoF2Remake.World
         /// <summary>Remake mods (GoF3's NPC loadouts): its hull's "traffic": { "secondaries" }, the first one it carries.</summary>
         void SetOwnSecondary(Database db, SpawnSpec spec)
         {
-            var list = (db?.Ship(spec.ship) as CustomShipData)?.traffic?.secondaries;
+            var hull = db?.Ship(spec.ship);
+            var list = hull?.npcSecondaries ?? (hull as CustomShipData)?.traffic?.secondaries;   // an override's first
             if (list == null) return;
             // GoF3's Easy (NPCFactory::getSecondaryWeaponNPCAmmount, secondaryWeaponNPCCapMultiplier 0.5): half carry none
             if (dogfight != null && Session.Difficulty < 0.25f && Random.value >= Gof3Dogfight.EasySecondaryShare) return;
             foreach (var s in list)
             {
-                if (s == null || !s.Carried(Session.Rank, Random.value)) continue;
+                if (s == null || !s.Carried(NpcTables.NpcRank, Random.value)) continue;
                 if (Modding.ModContent.TryResolveItem(s.item, out int item) && db.Item(item) != null) SetSecondaryGun(item, Mathf.Max(0f, s.factor));
                 return;
             }

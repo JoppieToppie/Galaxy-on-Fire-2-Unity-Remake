@@ -90,7 +90,7 @@ namespace GoF2Remake.World
         const float ResupplyMarkup = 1.25f;
         const int RepairPerPoint = 10;
 
-        static int Rank => Mathf.Min(Session.Rank, 20);
+        static int Rank => Mathf.Min(NpcTables.NpcRank, 20);
 
         /// <summary>A killable host (the carrier or the Vossk battleship; the Terran battleship was always killable).</summary>
         public static bool Killable(SpawnSpec s) => s != null && s.capitalEnhanced && (s.capital == SpawnSpec.CapitalCarrier || s.capital == SpawnSpec.CapitalVossk

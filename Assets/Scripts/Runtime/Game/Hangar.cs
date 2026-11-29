@@ -262,7 +262,7 @@ namespace GoF2Remake.Data
                     if (free <= Slots(type)) e.slot = free;
                 }
             }
-            return moved;
+            return moved + FitToMounts(db);
         }
 
         /// <summary>Indices into Session.Equipment of the items mounted in slots of this type, in slot order.</summary>
@@ -287,6 +287,91 @@ namespace GoF2Remake.Data
             for (int n = 0; n < length; n++) slots[n] = -1;
             for (int i = 0; i < at.Length; i++) if (at[i] >= 0 && TypeOf(Session.Equipment[i].item) == type) slots[at[i]] = i;
             return slots;
+        }
+
+        // ---- hardpoint item lists (remake mods) -----------------------------------------------------------------
+
+        /// <summary>Remake mods (players' request 2026-11-13, "Third type of hardpoint"; WeaponMount.accepts): whether slot
+        /// 'place' (0-based) of 'type' on 'ship' takes 'item'. A slot's mount is the one MountOrder puts its weapon on (the
+        /// built-in ones first, extra slots reusing the mounts in turn); a mount without a list takes anything, so every
+        /// original ship does.</summary>
+        public static bool SlotAccepts(Database db, int ship, IList<ItemStack> equipment, int type, int place, int item)
+        {
+            if (db == null || type < 0 || type > 2 || place < 0) return true;
+            var mounts = db.MountsOf(ship, type);
+            if (mounts.Count == 0) return true;
+            int builtIn = 0;
+            if (equipment != null) foreach (var e in equipment) if (e != null && e.builtIn && TypeOfItem(db, e.item) == type) builtIn++;
+            return mounts[(builtIn + place) % mounts.Count].Accepts(item);
+        }
+
+        bool Takes(int type, int place, int item) => SlotAccepts(db, Session.ShipIndex, Session.Equipment, type, place, item);
+
+        /// <summary>The first empty slot of the item's type that takes it, -1 when none.</summary>
+        int FreePlaceFor(int item)
+        {
+            int type = TypeOf(item);
+            var slots = SlotsOfType(type);
+            for (int p = 0; p < SlotCount(type); p++) if ((p >= slots.Length || slots[p] < 0) && Takes(type, p, item)) return p;
+            return -1;
+        }
+
+        /// <summary>The slot of the mounted item at 'equipmentIndex' takes 'item' (a swap into it).</summary>
+        bool PlaceTakes(int equipmentIndex, int item)
+        {
+            int at = SlotPositions(db, Session.Equipment)[equipmentIndex];
+            return at < 0 || Takes(TypeOf(Session.Equipment[equipmentIndex].item), at, item);
+        }
+
+        /// <summary>The mounted item at 'equipmentIndex' may go to slot 'place': that slot takes it, and the one there (if
+        /// any) takes its slot in turn.</summary>
+        bool CanMoveTo(int equipmentIndex, int place)
+        {
+            var e = Session.Equipment[equipmentIndex];
+            int type = TypeOf(e.item), from = SlotPositions(db, Session.Equipment)[equipmentIndex];
+            if (!Takes(type, place, e.item)) return false;
+            var slots = SlotsOfType(type);
+            int other = place < slots.Length ? slots[place] : -1;
+            return other < 0 || other == equipmentIndex || Takes(type, from, Session.Equipment[other].item);
+        }
+
+        /// <summary>No slot of this ship takes the weapon at all (the Hangar's "no hardpoint takes it").</summary>
+        public bool NoMountTakes(int item)
+        {
+            int type = TypeOf(item);
+            if (type > 2) return false;
+            for (int p = 0; p < SlotCount(type); p++) if (Takes(type, p, item)) return false;
+            return SlotCount(type) > 0;
+        }
+
+        /// <summary>The flown ship's weapons each in a slot that takes it: one that sits in a slot refusing it moves to an
+        /// empty one that takes it, else to the hold (the story's unsaleable ones stay). Returns how many went to the hold.</summary>
+        public static int FitToMounts(Database db)
+        {
+            var s = Modding.KitRules.Slots(db.Ship(Session.ShipIndex));
+            if (s == null) return 0;
+            PinSlots(db, Session.Equipment);
+            int moved = 0;
+            for (int type = 0; type <= 2; type++)
+            {
+                int count = type == 0 ? s.primary : type == 1 ? s.secondary : s.turret;
+                var stacks = Session.Equipment.Where(e => HasSlot(db, e) && TypeOfItem(db, e.item) == type).OrderBy(e => e.slot).ToList();
+                foreach (var e in stacks.ToList())
+                {
+                    if (SlotAccepts(db, Session.ShipIndex, Session.Equipment, type, e.slot - 1, e.item)) continue;
+                    int free = -1;
+                    for (int p = 0; p < count && free < 0; p++)
+                        if (!stacks.Exists(x => x.slot == p + 1) && SlotAccepts(db, Session.ShipIndex, Session.Equipment, type, p, e.item)) free = p;
+                    if (free >= 0) { e.slot = free + 1; continue; }
+                    if (!IsSaleable(e.item)) continue;
+                    stacks.Remove(e);
+                    Session.Equipment.Remove(e);
+                    int n = UnitsOf(db, e);
+                    if (n > 0) Shop.AddToCargo(e.item, n);
+                    moved++;
+                }
+            }
+            return moved;
         }
 
         // ---- slot positions ------------------------------------------------------------------------------------
@@ -359,7 +444,7 @@ namespace GoF2Remake.Data
             var e = Session.Equipment[equipmentIndex];
             if (!HasSlot(db, e)) return false;
             int type = TypeOf(e.item);
-            if (place < 0 || place >= SlotCount(type)) return false;
+            if (place < 0 || place >= SlotCount(type) || !CanMoveTo(equipmentIndex, place)) return false;
             PinSlots(db, Session.Equipment);
             if (e.slot == place + 1) return false;
             var other = Session.Equipment.Find(x => x != e && x.slot == place + 1 && HasSlot(db, x) && TypeOf(x.item) == type);
@@ -375,7 +460,9 @@ namespace GoF2Remake.Data
             if (equipmentIndex < 0 || equipmentIndex >= Session.Equipment.Count) return -1;
             var e = Session.Equipment[equipmentIndex];
             int at = SlotPositions(db, Session.Equipment)[equipmentIndex], count = SlotCount(TypeOf(e.item));
-            return at < 0 || count <= 1 ? -1 : (at + 1) % count;
+            if (at < 0 || count <= 1) return -1;
+            for (int k = 1; k < count; k++) if (CanMoveTo(equipmentIndex, (at + k) % count)) return (at + k) % count;   // past slots that refuse it
+            return -1;
         }
 
         /// <summary>Modified: the slot before the one of the mounted item at 'equipmentIndex' (the first one wraps to the last);
@@ -385,7 +472,9 @@ namespace GoF2Remake.Data
             if (equipmentIndex < 0 || equipmentIndex >= Session.Equipment.Count) return -1;
             var e = Session.Equipment[equipmentIndex];
             int at = SlotPositions(db, Session.Equipment)[equipmentIndex], count = SlotCount(TypeOf(e.item));
-            return at < 0 || count <= 1 ? -1 : (at + count - 1) % count;
+            if (at < 0 || count <= 1) return -1;
+            for (int k = 1; k < count; k++) if (CanMoveTo(equipmentIndex, (at + count - k) % count)) return (at + count - k) % count;
+            return -1;
         }
 
         /// <summary>Indices into Session.Equipment of the flown ship's built-in items and of the fitted items in their places
@@ -644,10 +733,11 @@ namespace GoF2Remake.Data
                 // two turret slots (a custom ship) takes a second one; the swap only once every turret slot is taken.
                 bool perSlot = type == 2 && SlotCount(2) > 1 && MountedOfType(2).Count < SlotCount(2);
                 swapWith = perSlot ? -1 : Session.Equipment.FindIndex(e => !e.builtIn && Shop.Replaces(it, db.Item(e.item)));
-                if (swapWith >= 0) return Result.Swap;
+                if (swapWith >= 0) return PlaceTakes(swapWith, item) ? Result.Swap : Result.NotMountable;
             }
             if (BayTakes(db, Session.ShipIndex, item, Session.Equipment)) return Result.Ok;   // the cloak bay (remake option)
-            return MountedOfType(type).Count < SlotCount(type) ? Result.Ok : Result.NoFreeSlot;
+            if (MountedOfType(type).Count >= SlotCount(type)) return Result.NoFreeSlot;
+            return type > 2 || FreePlaceFor(item) >= 0 ? Result.Ok : Result.NotMountable;   // a hardpoint's item list (remake mods)
         }
 
         /// <summary>Remake (a player's suggestion): after a blueprint run finished at its production station, whether to ask
@@ -660,7 +750,9 @@ namespace GoF2Remake.Data
         {
             if (CanMount(item, out _) != Result.Ok) return false;
             PinSlots(db, Session.Equipment);
+            int place = TypeOf(item) <= 2 ? FreePlaceFor(item) : -1, before = Session.Equipment.Count;
             MountFromCargo(item);   // Ship::addEquipment: into the type's first empty slot
+            if (place >= 0 && Session.Equipment.Count > before) Session.Equipment[before].slot = place + 1;   // one that takes it
             SyncBuiltIn(db);   // in a built-in one's place: that one steps aside
             return true;
         }
@@ -669,7 +761,7 @@ namespace GoF2Remake.Data
         public bool Swap(int equipmentIndex, int item)
         {
             if (equipmentIndex < 0 || equipmentIndex >= Session.Equipment.Count || CargoOf(item) <= 0 || Session.Equipment[equipmentIndex].builtIn) return false;
-            if (!string.IsNullOrEmpty(ClassRefusal(db, Session.ShipIndex, item))) return false;
+            if (!string.IsNullOrEmpty(ClassRefusal(db, Session.ShipIndex, item)) || !PlaceTakes(equipmentIndex, item)) return false;
             PinSlots(db, Session.Equipment);
             int slot = Session.Equipment[equipmentIndex].slot;
             Demount(equipmentIndex);
@@ -860,6 +952,7 @@ namespace GoF2Remake.Data
                 foreach (var e in Session.Equipment.Where(x => HasSlot(db, x) && TypeOf(x.item) == type).OrderBy(x => x.slot).ToList()) e.slot = ++n;
             }
             SyncBuiltIn(db);   // the new hull's own
+            FitToMounts(db);   // its hardpoints' item lists (remake mods)
         }
 
         // ---- remake: a lounge seller's ship (AgentOffer.SellShip) ---------------------------------------------------

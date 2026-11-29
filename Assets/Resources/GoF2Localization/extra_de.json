@@ -4041,5 +4041,10 @@
   "shipCantDockObjects": "Dieses Schiff kann hier nicht andocken.",
   "ctlThrottleLever": "Schubhebel (Achse)",
   "turretDestroyed": "{0} zerstört",
-  "welcomeCustom": "{0}: wähle jede Option selbst unter {1}."
+  "welcomeCustom": "{0}: wähle jede Option selbst unter {1}.",
+  "noHardpointTakes": "Kein Waffenträger dieses Schiffs nimmt diese Waffe auf.",
+  "mbAccepts": "Nimmt nur (Gegenstände, durch Kommas getrennt; leer = alle)",
+  "mbAcceptsNote": "Gegenstandsnummern oder mod:id-Schlüssel. Der Slot des Spielers an diesem Träger nimmt nur diese auf.",
+  "systemScaling": "Gegner nach Systemgefahr",
+  "systemScalingHelp": "Gegner sind so stark, wie ihr System gefährlich ist, nicht wie deine Stufe: Sichere Systeme bleiben leicht, gefährliche sind anfangs tödlich, lassen aber bessere Beute fallen. Missionen und die Geschichte nutzen weiter deine Stufe. Aus: Gegner wachsen mit dir, wie im Original."
 }

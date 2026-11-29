@@ -510,6 +510,9 @@ namespace GoF2Remake.World
             // Level::assignGuns reads the level mission (Status+400): a campaign level or a freelance mission's type.
             NpcTables.InCampaignLevel = storyOrbit;
             NpcTables.LevelFreelanceType = freelanceOrbit ? Freelance.Mission.type : -1;
+            // Remake option (Settings.SystemScaling): this visit's NPCs at the system's level (NpcTables.NpcRank).
+            NpcTables.SystemSecurity = Settings.SystemScaling ? GalaxyMap.SecurityOf(db.Systems.Find(s => s.index == Layout.systemIndex)) : -1;
+            NpcTables.SystemRank = NpcTables.SystemSecurity >= 0 ? NpcTables.RollSystemRank(NpcTables.SystemSecurity, Random.value) : -1;
             Traffic = new GameObject("Traffic").AddComponent<Traffic>();
             // Multiplayer: only the first player in an empty orbit builds its traffic and runs it; the others show that player's
             // ships (NetOrbit) and take them over if it leaves, never building new ones.

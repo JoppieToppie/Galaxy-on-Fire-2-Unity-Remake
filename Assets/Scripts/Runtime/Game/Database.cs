@@ -60,6 +60,11 @@ namespace GoF2Remake.Data
         /// on this hull has that many hitpoints and stops working at 0 until the next docking (Flight.PlayerTurret);
         /// 0 = indestructible, as on every original.</summary>
         [System.NonSerialized] public int turretHitpoints;
+        /// <summary>Remake mods (players' request 2026-10-21, "Enemies have a weapon from mods"): an "override" entry's
+        /// "traffic": { "primaries", "secondaries" }, on any hull, the game's own too (World.NpcShip); null = the ship's own
+        /// traffic's (a mod ship's), else none.</summary>
+        [System.NonSerialized] public CustomPrimary[] npcPrimaries;
+        [System.NonSerialized] public CustomSecondary[] npcSecondaries;
         /// <summary>Remake mods (Modding.ShipClassRules, ships.json "shipClass" / "classTags"): the ship's class (a free word a
         /// class scanner shows) and the words it answers to besides; none on every original ship.</summary>
         [System.NonSerialized] public string shipClass;
@@ -248,6 +253,17 @@ namespace GoF2Remake.Data
         /// <summary>Remake mods, a secondary (slotType 1) mount: milliseconds after launch before its homing shots begin
         /// steering toward their lock. Zero / absent = immediate homing; only player secondaries use this value.</summary>
         public int lockDelayMs;
+        /// <summary>Remake mods (players' request 2026-11-13, "Third type of hardpoint"), a primary / secondary / turret mount:
+        /// the only items its slot takes ("31" or "mod:id"; ModContent writes numbers as text); null or empty = any of its
+        /// type, as on every original ship (Hangar.SlotAccepts). An entry that is no item matches nothing.</summary>
+        public string[] accepts;
+
+        public bool Accepts(int item)
+        {
+            if (accepts == null || accepts.Length == 0) return true;
+            foreach (var a in accepts) if (Modding.ModContent.TryResolveItem(a, out int i) && i == item) return true;
+            return false;
+        }
         /// <summary>Remake mods, a primary / secondary mount: nodes of the ship's model (by name) that show only while this mount
         /// carries a weapon (a hardpoint's pylon; Modding.ModHardpoints.AttachWeapons).</summary>
         public string[] nodes;

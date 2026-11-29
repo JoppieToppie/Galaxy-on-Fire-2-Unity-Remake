@@ -57,10 +57,29 @@ namespace GoF2Remake.Flight
         /// "gameWon ? 180 : 4 * campaign", assignGuns' 600 - 2 * 45).</summary>
         static int StatCampaign => (!Session.FreePlay || Session.CompletedWorld) && Session.CampaignMission >= Story.GameWonIndex ? Story.GameWonIndex : Session.CampaignMission;
 
+        /// <summary>Remake option (Settings.SystemScaling, players' request 2026-10-20): the orbit's system level, rolled on
+        /// arrival (SpaceLevel: RollSystemRank), and its security; -1 = off (the player's level, as in the original).</summary>
+        public static int SystemRank = -1, SystemSecurity = -1;
+
+        /// <summary>The option applies here: an ordinary orbit, not a campaign level or a freelance mission's.</summary>
+        static bool Scaled => SystemRank >= 0 && !InCampaignLevel && LevelFreelanceType < 0;
+
+        /// <summary>The level the NPC formulas take (the original's Session.Rank): the system's with the option on, else the
+        /// player's.</summary>
+        public static int NpcRank => Scaled ? SystemRank : Session.Rank;
+
+        /// <summary>A system's level by its security (0 Dangerous .. 3 Secure): 16 / 11 / 6 / 2, +-3 at random, 0..20.</summary>
+        public static int RollSystemRank(int security, float roll01) =>
+            Mathf.Clamp(new[] { 16, 11, 6, 2 }[Mathf.Clamp(security, 0, 3)] + Mathf.RoundToInt((roll01 * 2f - 1f) * 3f), 0, 20);
+
+        /// <summary>Loot by the system with the option on: Dangerous +2 (tech level up to 9, one entry more), Risky +1 (up to
+        /// 8), Average 0 (the original's: below 8), Secure -1 (below 7).</summary>
+        public static int LootStep => Scaled && SystemSecurity >= 0 ? 2 - Mathf.Clamp(SystemSecurity, 0, 3) : 0;
+
         /// <summary>Level::createShip hull. kind: 0 fighter, 1 fixed object (freighter / battleship 14).</summary>
         public static int Hull(int kind, int ship)
         {
-            int rank = Mathf.Min(Session.Rank, 20);
+            int rank = Mathf.Min(NpcRank, 20);
             float hp = 4 * StatCampaign + 14 * rank + 20;
             // Level::createShip 0xcf930 truncates the special ships' hull to an int before the difficulty factor
             if (ship == 51) hp = (int)(hp * 1.7f); else if (ship == 49) hp = (int)(hp * 17f); else if (ship == 44) hp = (int)(hp * 2.25f);
@@ -69,7 +88,7 @@ namespace GoF2Remake.Flight
             return (int)(hp * Difficulty);
         }
 
-        public static int Emp(int kind) => (5 * Mathf.Min(Session.Rank, 20) + 40) * (kind == 1 ? 3 : 1);
+        public static int Emp(int kind) => (5 * Mathf.Min(NpcRank, 20) + 40) * (kind == 1 ? 3 : 1);
         public static float EmpRecoveryMs(int kind) => kind == 1 ? 45000f : 15000f;
         public static float HitRadiusUnits => Session.IsExtreme ? 650f : 1000f;
 
@@ -93,7 +112,7 @@ namespace GoF2Remake.Flight
         public static int GunDamage(SpawnSpec spec, bool wingman, bool turret, out float speed)
         {
             int campaign = Session.CampaignMission;
-            float f = 0.9f * (Session.Rank - 2);
+            float f = 0.9f * (NpcRank - 2);
             int b = f >= 20 ? 20 : f < 0 ? 0 : (int)f;
             int d = (int)(b * Difficulty);
             if (d > 21) d = 22;
@@ -102,7 +121,7 @@ namespace GoF2Remake.Flight
             speed = GunSpeed;
             if ((LevelFreelanceType == MissionType.Wanted && !spec.alwaysFriend) || (LevelFreelanceType == MissionType.Challenge && spec.alwaysFriend))
             {
-                dmg = Session.Rank + baseDmg;
+                dmg = NpcRank + baseDmg;
                 speed = 28f;
             }
             bool story = !Session.FreePlay;
@@ -153,7 +172,8 @@ namespace GoF2Remake.Flight
             int n = Random.Range(0, 3);
             // Android 2.0.16: empty 1 in 3; iOS 1.1.19 (the Default economy): the second roll only when the first is 0, 1 in 9.
             if (Session.Economy == Economy.Default ? n == 0 && Random.Range(0, 3) == 0 : Random.Range(0, 3) == 0) return list;
-            for (int e = 0; e < Mathf.Max(1, n); e++)
+            int step = LootStep;   // remake option: loot by the system's danger
+            for (int e = 0; e < Mathf.Max(1, n) + (step >= 2 ? 1 : 0); e++)
             {
                 ItemStack entry = null;
                 for (int tries = 0; tries < 100 && entry == null; tries++)
@@ -167,7 +187,7 @@ namespace GoF2Remake.Flight
                     if (!Modding.ModUnlocks.ItemAvailable(it.index)) continue;   // remake mods: its "available" condition
                     if (Shop.NotInSession(db, it.index)) continue;   // remake: no time extender in multiplayer
                     if (type == 4) entry = new ItemStack(it.index, Random.Range(0, 9) + 1);
-                    else if (it.techLevel < 8) entry = new ItemStack(it.index, Random.Range(0, 3) + 1);
+                    else if (it.techLevel < 8 + step) entry = new ItemStack(it.index, Random.Range(0, 3) + 1);
                 }
                 entry ??= new ItemStack(154 + Random.Range(0, 10), Random.Range(0, 9) + 1);
                 if (freighter) entry.amount = Mathf.Max(entry.amount * (Random.Range(0, 4) + 2), Random.Range(0, 5) + 8);

@@ -324,6 +324,10 @@ namespace GoF2Remake.Modding
                 var data = (JObject)o.DeepClone();
                 foreach (var k in new[] { "id", "override", "name", "description", "npcTurrets", "build", "sounds", "integrated", "subsystems" }) data.Remove(k);
                 if (d.raceRef != null) data["race"] = -1;
+                // a mount's "accepts": numbers as text, so JsonUtility reads them into WeaponMount.accepts with the "mod:id"s
+                if (ModJson.Get(data, "mounts") is JArray dataMounts)
+                    foreach (var m in dataMounts.OfType<JObject>())
+                        if (ModJson.Get(m, "accepts") is JArray acc) m["accepts"] = new JArray(acc.Select(a => a.ToString()));
                 if (data["traffic"] is JObject traffic && traffic["races"] is JArray races && races.Any(r => r.Type == JTokenType.String))
                 {
                     // mod race keys and race words: kept aside (ShipData resolves them), the numbers stay
@@ -359,6 +363,17 @@ namespace GoF2Remake.Modding
                     mod.Warnings.Add($"{where}: \"engineFx\": \"{field}\" is no longer read (ignored): Galaxy on Fire 3's engines use \"{instead}\" now");
         }
 
+        /// <summary>One mount object as WeaponMount: its "accepts" numbers as text first (JsonUtility reads a string list).</summary>
+        public static WeaponMount ReadMount(JObject m)
+        {
+            if (ModJson.Get(m, "accepts") is JArray acc)
+            {
+                m = (JObject)m.DeepClone();
+                m["accepts"] = new JArray(acc.Select(a => a.ToString()));
+            }
+            return JsonUtility.FromJson<WeaponMount>(m.ToString());
+        }
+
         /// <summary>Validate secondary hardpoint launch settings early, with a location a modder can fix.</summary>
         static void CheckMounts(JObject o, string where, ModInfo mod)
         {
@@ -388,6 +403,12 @@ namespace GoF2Remake.Modding
                 }
                 if (hasDelay && ModJson.Int(mount, "lockDelayMs", 0, ShipsFile) < 0)
                     throw new ModJsonException($"{ModJson.Where(ModJson.Get(mount, "lockDelayMs"), ShipsFile)}: \"lockDelayMs\" must be zero or greater");
+                if (ModJson.Get(mount, "accepts") is JToken acc)
+                {
+                    if (!(acc is JArray list) || list.Any(a => a.Type != JTokenType.Integer && a.Type != JTokenType.String))
+                        throw new ModJsonException($"{ModJson.Where(acc, ShipsFile)}: \"accepts\" must be a list of items [ 31, \"mod:id\" ]");
+                    if (slot < 0 || slot > 2) mod.Warnings.Add($"{at}: \"accepts\" is only used on primary, secondary and turret mounts (ignored here)");
+                }
                 if (slot != 1 && (hasLaunch || hasDelay))
                     mod.Warnings.Add($"{at}: \"launchRotation\" and \"lockDelayMs\" are only used on secondary mounts (ignored here)");
             }

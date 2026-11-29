@@ -879,6 +879,10 @@ namespace GoF2Remake.UI
                 () => Settings.NpcShields, v => Settings.NpcShields = v);
             npcShields.description = () => X("npcShieldsHelp", "Fighters get a shield of a third of their hull that recharges in 20 seconds. Off: hull only, as in the original.");
             list.Add(SessionRule(npcShields));
+            var systemScaling = Toggle("systemScaling", OptionPage.Gameplay, () => X("systemScaling", "Enemies by system danger"),
+                () => Settings.SystemScaling, v => Settings.SystemScaling = v);
+            systemScaling.description = () => X("systemScalingHelp", "Enemies are as strong as their system is dangerous, not as your level: Secure systems stay easy, Dangerous ones are deadly early on but drop better loot. Missions and the story keep your level. Off: enemies grow with you, as in the original.");
+            list.Add(SessionRule(systemScaling));
             // Remake (the GoF3 roadmap's G6; ES2's 2026-11-06): GoF2's fighters, or Galaxy on Fire 3's / EVERSPACE 2's for the mods'
             // hulls that ask for them or for every one (Settings.NpcDogfight, Flight.Gof3Dogfight, Flight.Es2Dogfight).
             list.Add(SessionRule(Choice("npcDogfight", OptionPage.Gameplay, () => X("npcDogfight", "NPC dogfighting"), true,

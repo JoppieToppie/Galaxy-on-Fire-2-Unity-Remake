@@ -463,6 +463,16 @@ battle spawns in 156 ms with its hulls.
   session rule `npcshields` / `-npcshields`, off in both presets; the original's NPCs have hull only): a fighter, not a
   freighter, fixed object, turret or wingman, without a shield of its own gets `NpcShip.NpcShield` = hull / 3 (the hull
   already x the difficulty), recharging in 20 s (`NpcShieldRechargeMs`), written into its spec so the proxies have it.
+- **Enemies by system danger** (remake option, players' request 2026-10-20 "Static NPC ship & Loot scaling"; Options >
+  Gameplay, `Settings.SystemScaling`, session rule `systemscaling` / `-systemscaling`, off in both presets): in an ordinary
+  orbit (not a campaign level or a freelance mission's) the NPC formulas take `NpcTables.NpcRank` = the system's level
+  instead of `Session.Rank`: `RollSystemRank`, by `GalaxyMap.SecurityOf` (Dangerous 16, Risky 11, Average 6, Secure 2,
+  +-3 at random, 0..20), rolled once a visit in `SpaceLevel` (`SystemRank` / `SystemSecurity`, -1 off; MenuBackground
+  clears them). It feeds hull, EMP, gun damage, raider counts and the traffic plan's rank rules, the Void orbit's count,
+  the pirate events' tier and boss, capital ship turrets / subsystems, NPC missiles and the mod loadouts' rank windows.
+  Loot (`RollLoot`, which never followed the rank) by `LootStep` = 2 - security: Dangerous one entry more and tech below
+  10, Risky below 9, Average the original's below 8, Secure below 7. The Wanted board, missions, cruise and rift
+  encounters keep the player's level.
 - **Missile warning and evasion** (remake; the original has neither): any homing missile (Missile, ClusterMissile,
   Thermo kinds) locked on a boosting or cloaked player loses its lock for good and flies straight on (`Gun.Update`:
   `Bullet.lockLost`, `Target.ShakesMissiles` = `boosting` || `cloaked`, set by `ShipController` / `PlayerCloak` for the

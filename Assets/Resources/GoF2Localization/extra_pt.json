@@ -4041,5 +4041,10 @@
   "shipCantDockObjects": "Esta nave não pode atracar aqui.",
   "ctlThrottleLever": "Alavanca de aceleração (eixo)",
   "turretDestroyed": "{0} destruído",
-  "welcomeCustom": "{0}: escolha cada opção você mesmo em {1}."
+  "welcomeCustom": "{0}: escolha cada opção você mesmo em {1}.",
+  "noHardpointTakes": "Nenhum ponto de montagem desta nave aceita esta arma.",
+  "mbAccepts": "Aceita apenas (itens, separados por vírgulas; vazio = qualquer)",
+  "mbAcceptsNote": "Números de item ou chaves mod:id. O slot do jogador neste ponto de montagem aceita apenas estes.",
+  "systemScaling": "Inimigos pelo perigo do sistema",
+  "systemScalingHelp": "Os inimigos são tão fortes quanto o seu sistema é perigoso, e não conforme o teu nível: sistemas seguros continuam fáceis, os perigosos são mortais no início mas dão melhor saque. As missões e a história mantêm o teu nível. Desligado: os inimigos crescem contigo, como no original."
 }

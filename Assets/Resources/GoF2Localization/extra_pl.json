@@ -4041,5 +4041,10 @@
   "shipCantDockObjects": "Ten statek nie może tu dokować.",
   "ctlThrottleLever": "Dźwignia ciągu (oś)",
   "turretDestroyed": "{0} zniszczono",
-  "welcomeCustom": "{0}: wybierz każdą opcję samodzielnie w {1}."
+  "welcomeCustom": "{0}: wybierz każdą opcję samodzielnie w {1}.",
+  "noHardpointTakes": "Żaden punkt montażowy tego statku nie przyjmuje tej broni.",
+  "mbAccepts": "Przyjmuje tylko (przedmioty, oddzielone przecinkami; puste = dowolne)",
+  "mbAcceptsNote": "Numery przedmiotów lub klucze mod:id. Slot gracza na tym punkcie przyjmuje tylko je.",
+  "systemScaling": "Wrogowie wg zagrożenia systemu",
+  "systemScalingHelp": "Wrogowie są tak silni, jak niebezpieczny jest ich system, a nie według twojego poziomu: bezpieczne systemy pozostają łatwe, niebezpieczne są na początku zabójcze, ale dają lepsze łupy. Misje i fabuła zachowują twój poziom. Wyłączone: wrogowie rosną razem z tobą, jak w oryginale."
 }

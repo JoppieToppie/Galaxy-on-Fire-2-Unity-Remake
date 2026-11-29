@@ -407,6 +407,18 @@ namespace GoF2Remake.UI
             Act(acts, T("mbMirror", "Mirror"), Mirror);
             Act(acts, T("mbCentre", "Centre X"), () => { m.position_engine[0] = 0; OnMountEdited(m.slotType); RefreshPoints(); });
             Act(acts, T("mbDelete", "Delete"), DeleteSelected, "mbv-danger");
+            if (type <= 2)
+            {
+                // Remake (players' request 2026-11-13, "Third type of hardpoint"): the only items this mount's slot takes.
+                Text(selectedBox, T("mbAccepts", "Takes only (items, comma-separated; empty = any)"),
+                    m.accepts != null ? string.Join(", ", m.accepts) : "", 400, v =>
+                    {
+                        var list = v.Split(',').Select(x => x.Trim()).Where(x => x.Length > 0).ToArray();
+                        m.accepts = list.Length > 0 ? list : null;
+                        OnMountEdited(m.slotType);
+                    });
+                Note(selectedBox, T("mbAcceptsNote", "Item numbers or mod:id keys. The player's slot on this mount takes only these."));
+            }
             if (type == 4)
             {
                 // External docking hardpoints carry a full attachment orientation, like the station-side docking point.

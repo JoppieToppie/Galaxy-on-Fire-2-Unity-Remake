@@ -117,6 +117,9 @@ namespace GoF2Remake.UI
                     // Modified: a jump drive on a ship with one built in (Hangar.CanMount).
                     if (r == Hangar.Result.NotMountable && GalaxyMap.IsKhadorDrive(item) && GalaxyMap.HasIntegratedDrive(Session.ShipIndex))
                     { menu.ShowToast(Localization.Extra("driveBuiltIn", "This ship has a jump drive built in.")); break; }
+                    // Remake mods: the ship's hardpoints take other weapons only (WeaponMount.accepts).
+                    if (r == Hangar.Result.NotMountable && hangar.NoMountTakes(item))
+                    { menu.ShowToast(Localization.Extra("noHardpointTakes", "No hardpoint on this ship takes this weapon.")); break; }
                     if (r == Hangar.Result.Swap)
                     {
                         string text = Localization.Get(287).Replace("#ITEM1", ItemInfo.ItemName(Session.Equipment[swapWith].item))

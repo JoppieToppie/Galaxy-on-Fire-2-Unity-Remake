@@ -17,6 +17,7 @@
 //   -cloakhides -capitalships -informeroriginal -nopirateevents -nokaamostacking -nokaamoequipment -nocloakbay -noempcloak -smarttargeting -shipcollision exact|mixed|original
 //                    the session's gameplay options (NetRules), each the other way from the game's default;
 //                    -npcmissiles -npcshields: enemy fighters fire missiles / have shields
+//                    -systemscaling: enemies as strong as their system is dangerous, better loot in Risky / Dangerous ones
 //   -kaamomaxlevel N how many times one Kaamo Club upgrade can be fitted to a ship (2..20, default 5; NetRules)
 //   -flightmodel M   the flight model: gof2 (the game's) or es2 (EVERSPACE 2 style) for everyone, or player / any (each
 //                    player's own option, the default; NetRules.HostFlight)

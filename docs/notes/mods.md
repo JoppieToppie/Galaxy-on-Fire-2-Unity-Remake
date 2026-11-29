@@ -585,6 +585,14 @@ how-to `Modding/ai/README.md`), the examples `Modding/Examples/plasma_arsenal` (
   numbers persistent hosts saw before. `BaseContentTests`; texts per language inline in `items.json` (2026-11-29: both items, all 14). A
   manifest that can't be read yet (Resources not ready in a fresh Editor) leaves it out instead of throwing out of
   `Active`: `BaseContent` is null, `Active` isn't kept, and the read that finds it bumps `Revision` (review, 2026-11-01).
+- **Hardpoint item lists** (2026-11-29, players' request 2026-11-13 "Third type of hardpoint"): a mount's `accepts`
+  (`WeaponMount.accepts`, text; `ModContent.ReadMount` / ParseShips turn numbers into text for JsonUtility; checked in
+  `CheckMounts`): `Hangar.SlotAccepts` maps a slot to its mount as `MountOrder` does; `CanMount` (a free slot that takes
+  it, or the swap's), `Mount` (that slot), `Swap`, `MoveToSlot` / `NextSlot` / `PrevSlot` (`CanMoveTo`), and `FitToMounts`
+  after `SwitchTo` and `FitToSlots` (docking). `NoMountTakes` gives the hangar's toast. Not checked: a multiplayer
+  profile's sign-in (`NetProfilesSignIn` checks the classes only). **NPC weapons on any hull** (players' request
+  2026-10-21): an override's `traffic.primaries` / `secondaries` (`ModContentMerging.ApplyNpcWeapons`,
+  `ShipData.npcPrimaries` / `npcSecondaries`, read first by `NpcShip.SetOwnPrimary` / `SetOwnSecondary`).
 - **Ship limits and big ships** (2026-11-29, players' requests): ships.json `canMine` / `canHack` / `canDockObjects`
   (`ShipData.noMining` / `noHacking` / `noObjectDocking`, `ExternalDockingRules.ApplyLimits`; `Mining.MineRefusal`'s
   default, `ObjectDocking.Dock`), `turretHitpoints`, `camera.minOrbitDistance` (`FreeLookCamera.SetMinOrbitDistance`),

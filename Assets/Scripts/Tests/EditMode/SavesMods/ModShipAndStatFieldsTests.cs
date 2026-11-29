@@ -1,7 +1,8 @@
 // ModShipAndStatFieldsTests.cs
 // Feature: the players' mod requests of 2026-11-29 (Modding/README.md): decimal stats kept exactly (ItemData.exactAttrs,
 // Flight.Gun), ships.json "canMine" / "canHack" / "canDockObjects" / "turretHitpoints", "camera": { "minOrbitDistance",
-// "crosshairDistance" } and "collisionBoxes"; the server item ban's list; a turret's side of the hull.
+// "crosshairDistance" } and "collisionBoxes"; the server item ban's list; a turret's side of the hull; an override's NPC
+// weapons on the game's own hulls, a hardpoint's "accepts" (Hangar.SlotAccepts); the system danger levels (NpcTables).
 
 using GoF2Remake.Data;
 using GoF2Remake.Flight;
@@ -54,7 +55,59 @@ namespace GoF2Remake.Tests
                 Assert.AreEqual(0, s.turretHitpoints, s.name);
                 Assert.IsNull(s.collisionBoxes, s.name);
                 Assert.AreEqual(0f, s.crosshairDistance, s.name);
+                Assert.IsNull(s.npcPrimaries, s.name);
+                Assert.IsNull(s.npcSecondaries, s.name);
             }
+        }
+
+        [Test]
+        public void AnOverrideArmsTheGamesOwnNpcs()
+        {
+            WriteMod("d", "t_arm", "1.0", "", ("ships.json",
+                "[ { 'override': 1, 'traffic': { 'primaries': [ { 'item': '9', 'factor': 0.5 } ], 'secondaries': [] } } ]"));
+            ScanAndEnable("t_arm");
+            var s = Database.Load().Ship(1);
+            Assert.AreEqual(1, s.npcPrimaries.Length);
+            Assert.AreEqual("9", s.npcPrimaries[0].item);
+            Assert.AreEqual(0.5f, s.npcPrimaries[0].factor);
+            Assert.AreEqual(0, s.npcSecondaries.Length, "[] takes them away");
+        }
+
+        [Test]
+        public void AHardpointTakesOnlyItsItems()
+        {
+            WriteMod("d", "t_acc", "1.0", "", ("ships.json",
+                "[ { 'override': 1, 'mounts': [ { 'slotType': 1, 'position_engine': [0, 0, 0], 'accepts': [31] }, " +
+                "{ 'slotType': 1, 'position_engine': [10, 0, 0] } ] } ]"));
+            ScanAndEnable("t_acc");
+            var db = Database.Load();
+            CollectionAssert.AreEqual(new[] { "31" }, db.MountsOf(1, 1)[0].accepts);
+            Assert.IsTrue(Hangar.SlotAccepts(db, 1, null, 1, 0, 31));
+            Assert.IsFalse(Hangar.SlotAccepts(db, 1, null, 1, 0, 32), "the first mount refuses it");
+            Assert.IsTrue(Hangar.SlotAccepts(db, 1, null, 1, 1, 32), "the second takes anything");
+            Assert.IsFalse(Hangar.SlotAccepts(db, 1, null, 1, 2, 32), "a third slot reuses the first mount");
+            Assert.IsTrue(Hangar.SlotAccepts(db, 2, null, 1, 0, 32), "an original ship takes anything");
+        }
+
+        [Test]
+        public void ASystemsLevelFollowsItsDanger()
+        {
+            Assert.AreEqual(16, NpcTables.RollSystemRank(0, 0.5f), "Dangerous");
+            Assert.AreEqual(2, NpcTables.RollSystemRank(3, 0.5f), "Secure");
+            Assert.AreEqual(19, NpcTables.RollSystemRank(0, 1f));
+            Assert.AreEqual(0, NpcTables.RollSystemRank(3, 0f), "never below 0");
+            NpcTables.SystemRank = NpcTables.SystemSecurity = -1;
+            Assert.AreEqual(Session.Rank, NpcTables.NpcRank, "off: the player's level");
+            Assert.AreEqual(0, NpcTables.LootStep);
+            NpcTables.SystemRank = 16; NpcTables.SystemSecurity = 0;
+            try
+            {
+                Assert.AreEqual(16, NpcTables.NpcRank);
+                Assert.AreEqual(2, NpcTables.LootStep);
+                NpcTables.InCampaignLevel = true;
+                Assert.AreEqual(Session.Rank, NpcTables.NpcRank, "a campaign level keeps the player's");
+            }
+            finally { NpcTables.SystemRank = NpcTables.SystemSecurity = -1; NpcTables.InCampaignLevel = false; }
         }
 
         [Test]

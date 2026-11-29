@@ -39,10 +39,11 @@ namespace GoF2Remake.Tests
             ("npcmissiles", "-npcmissiles", false),
             ("npcshields", "-npcshields", false),
             ("beamaimpvp", "-nobeamaimpvp", true),
+            ("systemscaling", "-systemscaling", false),
         };
 
         [Test]
-        public void FifteenRulesWithTheirFlagsAndDefaults()
+        public void SixteenRulesWithTheirFlagsAndDefaults()
         {
             Assert.AreEqual(Documented.Length, NetRules.All.Count);
             foreach (var (key, flag, on) in Documented)
