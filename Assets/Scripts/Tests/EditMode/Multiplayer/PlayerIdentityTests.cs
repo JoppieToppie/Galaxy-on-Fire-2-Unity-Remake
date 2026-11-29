@@ -8,6 +8,38 @@ namespace GoF2Remake.Tests
 {
     public class PlayerIdentityTests
     {
+        [Test]
+        public void CharacterSlotsAreOptIn()
+        {
+            var rules = ModPlayerInfrastructure.Parse(new JObject());
+            Assert.AreEqual(1, rules.MaxCharacterSlots);
+            Assert.AreEqual(300, rules.CharacterSwitchCooldownSeconds);
+        }
+
+        [Test]
+        public void CharacterSlotLimitsAreConfigurable()
+        {
+            var rules = ModPlayerInfrastructure.Parse(new JObject
+            {
+                ["playerIdentityEnabled"] = true,
+                ["maxCharacterSlots"] = 3,
+                ["characterSwitchCooldownSeconds"] = 120
+            });
+            Assert.IsTrue(rules.PlayerIdentityEnabled);
+            Assert.AreEqual(3, rules.MaxCharacterSlots);
+            Assert.AreEqual(120, rules.CharacterSwitchCooldownSeconds);
+        }
+
+        [TestCase("{\"maxCharacterSlots\":0}")]
+        [TestCase("{\"maxCharacterSlots\":11}")]
+        [TestCase("{\"maxCharacterSlots\":\"3\"}")]
+        [TestCase("{\"characterSwitchCooldownSeconds\":-1}")]
+        [TestCase("{\"characterSwitchCooldownSeconds\":86401}")]
+        public void InvalidCharacterSlotOptionsAreRejected(string json)
+        {
+            Assert.Throws<ModJsonException>(() => ModPlayerInfrastructure.Parse(JObject.Parse(json)));
+        }
+
         [TestCase(true)]
         [TestCase(false)]
         public void PirateOriginAcceptsBoolean(bool enabled)

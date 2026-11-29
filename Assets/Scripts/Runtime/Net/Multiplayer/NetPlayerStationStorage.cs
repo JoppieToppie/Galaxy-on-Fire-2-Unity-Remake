@@ -39,8 +39,9 @@ namespace GoF2Remake.Multiplayer
         static bool CanManageHangar(NetPlayer by, PlayerStationRecord record, out string account, bool recoverProperty = false)
         {
             if (!IsStationContext(by, record, out account, recoverProperty)) return false;
+            string ownerAccount = account;
             return HasStationPermission(record, account, PlayerStationPermission.Hangar) ||
-                (recoverProperty && (record.storedShipOwners?.Contains(account) == true || record.dryDockShipOwners?.Contains(account) == true));
+                (recoverProperty && (record.storedShipOwners?.Exists(owner => NetProfiles.SameStationAccount(owner, ownerAccount)) == true || record.dryDockShipOwners?.Exists(owner => NetProfiles.SameStationAccount(owner, ownerAccount)) == true));
         }
 
         [Serializable] internal sealed class ManagementOption
@@ -112,7 +113,7 @@ namespace GoF2Remake.Multiplayer
                 for (int i = 0; i < ships.Count && i < 100; i++)
                 {
                     var hull = ships[i];
-                    if (hull == null || (owners != null && (i >= owners.Count || owners[i] != account))) continue;
+                    if (hull == null || (owners != null && (i >= owners.Count || !NetProfiles.SameStationAccount(owners[i], account)))) continue;
                     string label = (NetGame.Db?.Ship(hull.ship)?.name ?? "Unknown hull") + " · Slot " + (i + 1) + " · " + (hull.mods?.Count ?? 0) + " upgrades";
                     string value = prefix + ":" + (i + 1) + ":" + HullFingerprint(hull);
                     Add(group, value, label);
@@ -239,7 +240,7 @@ namespace GoF2Remake.Multiplayer
             EnsureStorageLots(record);
             long total = 0;
             foreach (var lot in record.storageLots)
-                if (lot != null && lot.item == item && string.Equals(lot.ownerProfile, account, StringComparison.Ordinal))
+                if (lot != null && lot.item == item && NetProfiles.SameStationAccount(lot.ownerProfile, account))
                     total += Math.Max(0, lot.amount);
             return (int)Math.Min(int.MaxValue, total);
         }
@@ -251,8 +252,8 @@ namespace GoF2Remake.Multiplayer
             // here would credit the newly added stock to the station owner a second time.
             record.storageLots ??= new List<PlayerStationStorageLot>();
             var lot = record.storageLots.Find(x => x != null && x.item == item &&
-                string.Equals(x.ownerProfile, account, StringComparison.Ordinal));
-            if (lot == null) record.storageLots.Add(lot = new PlayerStationStorageLot { ownerProfile = account, item = item });
+                NetProfiles.SameStationAccount(x.ownerProfile, account));
+            if (lot == null) record.storageLots.Add(lot = new PlayerStationStorageLot { ownerProfile = NetProfiles.CharacterRootId(account), item = item });
             lot.amount = checked(lot.amount + amount);
         }
 
@@ -263,7 +264,7 @@ namespace GoF2Remake.Multiplayer
             for (int i = record.storageLots.Count - 1; i >= 0 && remaining > 0; i--)
             {
                 var lot = record.storageLots[i];
-                if (lot == null || lot.item != item || !string.Equals(lot.ownerProfile, account, StringComparison.Ordinal)) continue;
+                if (lot == null || lot.item != item || !NetProfiles.SameStationAccount(lot.ownerProfile, account)) continue;
                 int take = Math.Min(remaining, lot.amount);
                 lot.amount -= take;
                 remaining -= take;
@@ -393,7 +394,7 @@ namespace GoF2Remake.Multiplayer
             var previousLots = CloneStorageLots(record);
             AddStationItems(record, items, account);
             record.storedShips.Add(BareHull(ship));
-            record.storedShipOwners.Add(account);
+            record.storedShipOwners.Add(NetProfiles.CharacterRootId(account));
             if (!CommitStoredShipTransaction(account, targetShips))
             {
                 record.storedShips.RemoveAt(record.storedShips.Count - 1);
@@ -429,7 +430,7 @@ namespace GoF2Remake.Multiplayer
             var ship = record.storedShips[hangarIndex - 1];
             if (ship == null) return "That stored ship record is invalid.";
             if (hangarIndex > record.storedShipOwners.Count ||
-                !string.Equals(record.storedShipOwners[hangarIndex - 1], account, StringComparison.Ordinal))
+                !NetProfiles.SameStationAccount(record.storedShipOwners[hangarIndex - 1], account))
                 return "That hull belongs to another pilot and cannot be retrieved by this profile.";
             // Older registry records may still contain fitted equipment. Migrate it to station
             // storage before returning a bare hull, rather than silently putting the old behaviour back.
@@ -541,7 +542,7 @@ namespace GoF2Remake.Multiplayer
             AddStationItems(record, items, account);
             record.dryDockShips.Add(BareHull(ship));
             record.dryDockShipOwners ??= new List<string>();
-            record.dryDockShipOwners.Add(account);
+            record.dryDockShipOwners.Add(NetProfiles.CharacterRootId(account));
             if (!CommitStoredShipTransaction(account, targetShips))
             {
                 record.dryDockShips.RemoveAt(record.dryDockShips.Count - 1);
@@ -568,7 +569,7 @@ namespace GoF2Remake.Multiplayer
             var ship = record.dryDockShips[dockIndex - 1];
             if (ship == null) return "That stored ship record is invalid.";
             if (dockIndex > record.dryDockShipOwners.Count ||
-                !string.Equals(record.dryDockShipOwners[dockIndex - 1], account, StringComparison.Ordinal))
+                !NetProfiles.SameStationAccount(record.dryDockShipOwners[dockIndex - 1], account))
                 return "That hull belongs to another pilot and cannot be retrieved by this profile.";
             var items = new Dictionary<int, long>();
             if (!CollectShipInventory(ship, items)) return "The stored ship contains an invalid equipment item; nothing was withdrawn.";
@@ -657,7 +658,7 @@ namespace GoF2Remake.Multiplayer
                     var hull = ships[i];
                     if (hull == null || (!stored && IsDryDockHull(hull) != dryDock)) continue;
                     var owners = dryDock ? record.dryDockShipOwners : record.storedShipOwners;
-                    if (stored && (i >= (owners?.Count ?? 0) || owners[i] != account)) continue;
+                    if (stored && (i >= (owners?.Count ?? 0) || !NetProfiles.SameStationAccount(owners[i], account))) continue;
                     string token = (stored ? (dryDock ? "drydock-hull:" : "hangar-hull:") : "fleet-hull:") +
                         (i + 1) + ":" + HullFingerprint(hull);
                     snapshot.hulls.Add(new StorageHullRow { token = token, ship = hull.ship, stored = stored, dryDock = dryDock });
@@ -684,8 +685,8 @@ namespace GoF2Remake.Multiplayer
             if (!IsStationContext(pilot, record, out account, recoverProperty: withdrawal))
                 return "Dock at this station using a controlled profile to use storage.";
             string ownerAccount = account;
-            if (withdrawal && (record.storageLots?.Exists(lot => lot != null && lot.amount > 0 && lot.ownerProfile == ownerAccount) == true ||
-                record.storedShipOwners?.Contains(account) == true || record.dryDockShipOwners?.Contains(account) == true)) return null;
+            if (withdrawal && (record.storageLots?.Exists(lot => lot != null && lot.amount > 0 && NetProfiles.SameStationAccount(lot.ownerProfile, ownerAccount)) == true ||
+                record.storedShipOwners?.Exists(owner => NetProfiles.SameStationAccount(owner, ownerAccount)) == true || record.dryDockShipOwners?.Exists(owner => NetProfiles.SameStationAccount(owner, ownerAccount)) == true)) return null;
             if (!CanManageStorage(pilot, record, out _))
                 return FacilityUseRefusal(record, account, "storage", "You need storage permission to use this facility.");
             return null;

@@ -23,6 +23,8 @@ namespace GoF2Remake.Modding
         public bool StationRacePoliciesEnabled { get; private set; }
         public bool StationRaceExemptionsEnabled { get; private set; }
         public bool PlayerIdentityEnabled { get; private set; }
+        public int MaxCharacterSlots { get; private set; } = 1;
+        public int CharacterSwitchCooldownSeconds { get; private set; } = 300;
         public bool JumpgateRacePoliciesEnabled { get; private set; }
         public bool JumpgateRaceExemptionsEnabled { get; private set; }
         internal bool RestrictStationModels { get; private set; }
@@ -202,6 +204,8 @@ namespace GoF2Remake.Modding
                 StationRaceExemptionsEnabled = settings["stationRaceExemptionsEnabled"] != null &&
                     ReadToggle(settings, "stationRaceExemptionsEnabled"),
                 PlayerIdentityEnabled = settings["playerIdentityEnabled"] != null && ReadToggle(settings, "playerIdentityEnabled"),
+                MaxCharacterSlots = StructureInt(settings, "maxCharacterSlots", 1, 1, 10),
+                CharacterSwitchCooldownSeconds = StructureInt(settings, "characterSwitchCooldownSeconds", 300, 0, 86400),
                 JumpgateRacePoliciesEnabled = settings["jumpgateRacePoliciesEnabled"] != null &&
                     ReadToggle(settings, "jumpgateRacePoliciesEnabled"),
                 JumpgateRaceExemptionsEnabled = settings["jumpgateRaceExemptionsEnabled"] != null &&

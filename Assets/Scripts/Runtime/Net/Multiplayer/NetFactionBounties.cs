@@ -560,7 +560,8 @@ namespace GoF2Remake.Multiplayer
             if (!Modding.ModPvpPiracy.Enabled || NetState.Instance?.ProfilesOn != true || NetArena.IsArenaOrbit(station))
                 return false;
             var system = PiracySystemAt(station);
-            return GalaxyMap.DeathPenaltiesApply(system, KaamoStateAt(system, client), pirate);
+            return GalaxyMap.SecurityOf(system, KaamoStateAt(system, client)) < 3 ||
+                (pirate ? Modding.ModPvpPiracy.PirateSecureZoneDeathPenalty : Modding.ModPvpPiracy.SecureZoneDeathPenalty);
         }
 
         static SystemData PiracySystemAt(int station)

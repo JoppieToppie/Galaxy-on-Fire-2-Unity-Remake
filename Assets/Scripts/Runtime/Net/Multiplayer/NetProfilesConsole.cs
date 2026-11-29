@@ -26,16 +26,82 @@ namespace GoF2Remake.Multiplayer
                 case "/link":
                     return words.Length == 1 ? NewLinkCode(login) : UseLinkCode(login, words[1], words.Length > 2 && words[2].ToLowerInvariant() == "force");
                 case "/appearance": return SetOwnAppearance(login, words);
+                case "/character": return SelectCharacter(login, words);
                 case "/control":
                     return TakeControl(login);
                 case "/profile": case "/whoami":
                     if (login.account == null) return Localization.Extra("mpGuestShort", "You play as a guest: nothing is saved.");
                     return string.Format(Localization.Extra("mpProfileInfo", "Profile {0}, {1} device(s); this one {2}."), login.account.id,
-                        login.account.devices.Count, login.controller ? Localization.Extra("mpControls", "controls it") : Localization.Extra("mpWatches", "watches"));
+                        CharacterRoot(login.account)?.devices.Count ?? 0, login.controller ? Localization.Extra("mpControls", "controls it") : Localization.Extra("mpWatches", "watches"));
                 default:
                     return Localization.Extra("mpCommands", "Commands: /duel <name>, /accept, /decline, /ffa, /leave, /arena, /top; /faction (help: /faction help), /f <text>; /link (a code for another device), /link CODE, /control, /profile; /staff (ops: /kick, /tempban, /unban, /bans; admins: /ban, /op, /deop).");
             }
         }
+        static string SelectCharacter(Login login, string[] words)
+        {
+            var root = CharacterRoot(login.account);
+            var rules = Modding.ModPlayerInfrastructure.Current;
+            if (root == null || !rules.PlayerIdentityEnabled || NetGame.CoopSession)
+                return "Character slots are available on persistent multiplayer servers with race selection enabled.";
+            int maximum = rules.MaxCharacterSlots;
+            if (maximum <= 1 && !HasCharacterSlots(root)) return "Additional character slots are disabled on this server.";
+            if (words.Length == 1)
+            {
+                var summary = new StringBuilder("Character slots (select with /character <slot>, then disconnect and rejoin):");
+                int count = Math.Max(maximum, 1);
+                foreach (var a in index.accounts)
+                    if (a.characterRoot == root.id) count = Math.Max(count, a.characterSlot);
+                for (int i = 1; i <= count; i++)
+                {
+                    var a = i == 1 ? root : index.accounts.Find(x => x.characterRoot == root.id && x.characterSlot == i);
+                    summary.Append($" | {i}: {(a == null ? "Empty" : a.stationPolicyRace ?? "Race not selected")}");
+                    if (a == login.account) summary.Append(" (playing)");
+                    if (i == Math.Max(1, root.selectedCharacterSlot)) summary.Append(" (next login)");
+                }
+                return summary.ToString();
+            }
+            if (words.Length != 2 || !int.TryParse(words[1], out int slot) || slot < 1 || slot > 10)
+                return "Usage: /character [slot]";
+            if (!login.controller || NeedsIdentity(login.account) || NetPlayerStations.ProfileWritesBlocked)
+                return "Finish profile setup and take control before selecting another character.";
+            var pilot = NetSquad.Find(login.client);
+            if (pilot == null || pilot.Where != NetPlayer.Place.Hangar || pilot.HasRecordedDeath)
+                return "Dock safely before selecting a character.";
+            foreach (ulong c in CharacterAccountClients(root.id))
+                if (c != login.client) return "Disconnect your other devices before selecting another character.";
+            if (slot == Math.Max(1, root.selectedCharacterSlot)) return $"Slot {slot} is already selected.";
+            long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            if (now < root.lastCharacterSelectionUtc + rules.CharacterSwitchCooldownSeconds)
+                return "Character selection is cooling down.";
+            var target = slot == 1 ? root : index.accounts.Find(x => x.characterRoot == root.id && x.characterSlot == slot);
+            if (target == null && slot > maximum) return "That slot is not enabled.";
+            // A local host stops the entire world when switching. Save the current character
+            // synchronously before persisting the next-login selection; do not change the active login.
+            if (IsHostClient(login.client) && !TrySaveHost(SaveGame.ProfileJson()))
+                return "Your current character could not be saved. Character selection was not changed.";
+            if (target == null)
+            {
+                target = new Account { id = NewAccountId(), characterRoot = root.id, characterSlot = slot,
+                    created = Now(), name = root.name };
+                index.accounts.Add(target);
+            }
+            else target = null; // only a newly created record needs rollback
+            int previous = root.selectedCharacterSlot;
+            long previousTime = root.lastCharacterSelectionUtc;
+            root.selectedCharacterSlot = slot;
+            root.lastCharacterSelectionUtc = now;
+            if (!Write(IndexPath, JsonUtility.ToJson(index, true)))
+            {
+                root.selectedCharacterSlot = previous;
+                root.lastCharacterSelectionUtc = previousTime;
+                if (target != null) index.accounts.Remove(target);
+                return "Character selection could not be saved.";
+            }
+            return IsHostClient(login.client)
+                ? $"Slot {slot} selected. End hosting normally, then host the same persistent world again."
+                : $"Slot {slot} selected. Disconnect normally to save this character, then rejoin the server.";
+        }
+
         static string SetOwnAppearance(Login login, string[] words)
         {
             if (!NetGame.IsServer || !Modding.ModPlayerInfrastructure.Current.PlayerIdentityEnabled)
@@ -125,6 +191,7 @@ namespace GoF2Remake.Multiplayer
         static string NewLinkCode(Login login)
         {
             if (login.account == null) return Localization.Extra("mpGuestNoLink", "A guest has no profile to link.");
+            if (HasCharacterSlots(login.account)) return "Device linking is unavailable for accounts with additional characters.";
             if (!login.controller) return Localization.Extra("mpLinkFromController", "Ask for a link code on the device that controls the profile.");
             string code;
             do
@@ -146,6 +213,7 @@ namespace GoF2Remake.Multiplayer
                 return Localization.Extra("mpLinkUnknown", "That link code is unknown or ran out.");
             var target = index.accounts.Find(a => a.id == link.account);
             if (target == null) { links.Remove(code); return Localization.Extra("mpLinkUnknown", "That link code is unknown or ran out."); }
+            if (HasCharacterSlots(target) || HasCharacterSlots(login.account)) return "Device linking is unavailable for accounts with additional characters.";
             if (target == login.account) return Localization.Extra("mpLinkSame", "This device already uses that profile.");
             if (NeedsIdentity(target) && !NeedsIdentity(login.account))
                 return "Complete the target profile's identity on its original device before linking it.";
@@ -235,10 +303,26 @@ namespace GoF2Remake.Multiplayer
                 if (l.account != null)
                 {
                     s.profileId = l.account.id;
-                    s.devices = l.account.devices.Count;
+                    var root = CharacterRoot(l.account);
+                    s.devices = root?.devices.Count ?? 0;
+                    s.characterLinkRestricted = HasCharacterSlots(l.account);
                     s.playerIdentityEnabled = Modding.ModPlayerInfrastructure.Current.PlayerIdentityEnabled;
                     s.playerRace = l.account.stationPolicyRace;
                     s.playerPortrait = l.account.playerPortrait;
+                    if (root != null && s.playerIdentityEnabled && !NetGame.CoopSession)
+                    {
+                        int count = Modding.ModPlayerInfrastructure.Current.MaxCharacterSlots;
+                        foreach (var a in index.accounts)
+                            if (a.characterRoot == root.id) count = Math.Max(count, a.characterSlot);
+                        if (count > 1)
+                            for (int i = 1; i <= count; i++)
+                            {
+                                var a = i == 1 ? root : index.accounts.Find(x => x.characterRoot == root.id && x.characterSlot == i);
+                                s.characterSlots.Add(new NetPanel.CharacterSlotRow { slot = i, exists = a != null,
+                                    playing = a == l.account, selected = i == Math.Max(1, root.selectedCharacterSlot),
+                                    race = a?.stationPolicyRace, portrait = a?.playerPortrait });
+                            }
+                    }
                 }
             }
             s.top = Leaderboard();
@@ -288,6 +372,7 @@ namespace GoF2Remake.Multiplayer
             string id = FindAccount((who ?? "").Trim());
             var a = id != null ? index.accounts.Find(x => x.id == id) : null;
             if (a == null) return $"No profile \"{who}\" (see \"profiles\").";
+            if (HasCharacterSlots(a)) return "Character group deletion is not supported; retain the root and all its slots.";
             var online = new List<ulong>();
             foreach (var l in logins.Values) if (l.account == a) online.Add(l.client);
             if (online.Count > 0 && !force)
@@ -327,7 +412,7 @@ namespace GoF2Remake.Multiplayer
             var gone = new List<Account>();
             foreach (var a in index.accounts)
             {
-                if (a.role > 0 || IsOnline(a.id)) continue;
+                if (a.role > 0 || IsOnline(a.id) || HasCharacterSlots(a)) continue;
                 string when = string.IsNullOrEmpty(a.lastSeen) ? a.created : a.lastSeen;
                 if (!DateTime.TryParse(when, null, System.Globalization.DateTimeStyles.RoundtripKind, out var seen)) continue;   // unknown: kept
                 if (seen.ToUniversalTime() < cutoff) gone.Add(a);

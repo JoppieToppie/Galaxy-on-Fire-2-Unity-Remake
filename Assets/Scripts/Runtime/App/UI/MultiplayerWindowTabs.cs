@@ -32,6 +32,7 @@ namespace GoF2Remake.UI
             if (focusText != null) body.schedule.Execute(() => RestoreFocus(focusText, focusNth)).ExecuteLater(1);
             if (tab == Tab.Chat) return;   // the chat pane is built once (its line keeps the focus and the draft)
             if (tab == Tab.Squad) { BuildSquad(); scroll.scrollOffset = new Vector2(0f, y); return; }   // no snapshot needed
+            if (tab == Tab.Friends) { BuildFriends(); scroll.scrollOffset = new Vector2(0f, y); return; }
             if (tab == Tab.Trade) { BuildTrade(); scroll.scrollOffset = new Vector2(0f, y); return; }
             if (tab == Tab.OrbitProjects) { BuildOrbitProjects(); scroll.scrollOffset = new Vector2(0f, y); return; }
             var s = NetPanel.Latest;
@@ -330,10 +331,16 @@ namespace GoF2Remake.UI
                                            : Localization.Extra("mpPanelWatches", "Another of your devices plays the profile; this one only watches."), 15, s.controller ? Dim : Bad));
                 if (!s.controller) body.Add(Btn(Localization.Extra("mpPanelTakeControl", "Take control (the other device must be docked)"), () => Send("/control"), "squad-button--accept"));
                 if (s.playerIdentityEnabled) BuildPlayerIdentity(s);
+                BuildCharacterSlots(s);
+                if (!s.characterLinkRestricted)
+                {
                 Section(Localization.Extra("mpPanelOtherDevice", "Use this profile on another device"));
                 body.Add(Text(Localization.Extra("mpPanelLinkHint", "Get a code here, then enter it on your other device within 5 minutes."), 14, Dim));
                 if (s.controller) body.Add(Btn(Localization.Extra("mpPanelGetCode", "Get a link code"), () => Send("/link"), "squad-button--accept"));
+                }
             }
+            if (!s.characterLinkRestricted)
+            {
             Section(Localization.Extra("mpPanelLinkHere", "Use another device's profile here"));
             var row = Row();
             row.Add(Field(Localization.Extra("mpPanelCode", "Code"), linkText, 6, 140, v => linkText = v.UiCaps()));
@@ -342,6 +349,8 @@ namespace GoF2Remake.UI
             row.Add(f);
             row.Add(Btn(Localization.Extra("mpPanelLink", "Link"), () => Send($"/link {linkText.Trim()}{(force ? " force" : "")}"), "squad-button--accept"));
             body.Add(row);
+            }
+            else body.Add(Text("Device linking is currently unavailable for accounts with additional characters.", 14, Dim));
             if (!s.guest && s.role < NetModeration.Master)
             {
                 Section(Localization.Extra("mpPanelClaimServer", "Claim this server"));
@@ -356,6 +365,31 @@ namespace GoF2Remake.UI
 
 
 
+
+        void BuildCharacterSlots(NetPanel.State profile)
+        {
+            if (profile.characterSlots == null || profile.characterSlots.Count == 0) return;
+            Section("Characters");
+            body.Add(Text(NetGame.PersistentHost && NetGame.IsServer
+                ? "Select a character while docked, then end hosting normally and host the same persistent world again. Empty slots create a new pilot with a new race and portrait."
+                : "Select a character while docked, then disconnect normally and rejoin. Empty slots create a new pilot with a new race and portrait.", 14, Dim));
+            foreach (var slot in profile.characterSlots)
+            {
+                var row = Row();
+                string raceName = slot.exists ? "Race not selected" : "Empty slot";
+                if (!string.IsNullOrEmpty(slot.race))
+                    raceName = PlayerIdentity.TryResolveRace(slot.race, out int race)
+                        ? (ModRefs.RaceWords.FirstOrDefault(entry => entry.race == race).name ?? ModRaces.Name(race))
+                        : slot.race;
+                string status = (slot.playing ? " · Playing" : "") + (slot.selected ? " · Next login" : "");
+                row.Add(Text($"Slot {slot.slot}: {raceName}{status}", 16, Color.white));
+                int number = slot.slot;
+                var select = Btn(slot.exists ? "Select" : "Create", () => Send($"/character {number}"), "squad-button--accept");
+                select.SetEnabled(profile.controller && !slot.selected);
+                row.Add(select);
+                body.Add(row);
+            }
+        }
 
         void BuildPlayerIdentity(NetPanel.State profile)
         {

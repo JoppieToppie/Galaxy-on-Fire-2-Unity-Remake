@@ -68,6 +68,13 @@ namespace GoF2Remake.Multiplayer
         class Account
         {
             public string id, name, squad, created, lastSeen;
+            public List<string> friends = new List<string>();
+            public List<string> friendRequests = new List<string>();
+            // The original profile is slot one and owns credentials. Additional characters have
+            // independent profile IDs and never own device tokens.
+            public string characterRoot;
+            public int characterSlot, selectedCharacterSlot;
+            public long lastCharacterSelectionUtc;
             public string stationPolicyRace, playerPortrait;
             public List<string> originCompletedMissions = new List<string>();
             public List<Device> devices = new List<Device>();
@@ -190,6 +197,97 @@ namespace GoF2Remake.Multiplayer
         {
             if (logins.TryGetValue(client, out var login) && login.account != null && login.controller)
                 SendProfile(login, null);
+        }
+
+        // Friendships are character-scoped and server-owned, never accepted in profile uploads.
+        const int MaxFriends = 100, MaxFriendRequests = 50;
+
+        internal static List<NetState.FriendRow> FriendRows(ulong client)
+        {
+            var rows = new List<NetState.FriendRow>();
+            if (!Controls(client)) return rows;
+            var me = logins[client].account;
+            var online = new Dictionary<string, NetPlayer>();
+            foreach (var p in NetPlayer.All)
+                if (p != null && p.IsSpawned && Controls(p.OwnerClientId))
+                    online[AccountOf(p.OwnerClientId)] = p;
+            void Add(string id, bool request)
+            {
+                var other = index?.accounts.Find(x => x != null && x.id == id);
+                if (other == null || (!request && other.friends?.Contains(me.id) != true)) return;
+                online.TryGetValue(id, out var pilot);
+                rows.Add(new NetState.FriendRow { id = id, name = other.name ?? "Pilot", request = request,
+                    online = pilot != null, client = pilot != null ? pilot.OwnerClientId.ToString() : "",
+                    location = !request && pilot != null ? NetCommands.WhereText(pilot) : "",
+                    orbit = !request && pilot != null && pilot.Where != NetPlayer.Place.None && !NetArena.IsArenaOrbit(pilot.Station) ? pilot.Station : -1 });
+            }
+            if (me.friends != null) foreach (var id in me.friends) Add(id, false);
+            if (me.friendRequests != null) foreach (var id in me.friendRequests) Add(id, true);
+            return rows;
+        }
+
+        internal static string ChangeFriend(ulong client, byte action, ulong target, string id, out string changedId)
+        {
+            changedId = null;
+            if (!Controls(client) || NetPlayerStations.ProfileWritesBlocked) return "Friends require an active server profile.";
+            var me = logins[client].account;
+            if (action == 0)
+            {
+                if (!Controls(target)) return "That pilot is unavailable.";
+                id = AccountOf(target);
+            }
+            if (string.IsNullOrEmpty(id) || id == me.id || id.Length > 64) return "Invalid pilot.";
+            var other = index?.accounts.Find(x => x != null && x.id == id);
+            if (other == null) return "That pilot no longer has a profile.";
+            var mine = new List<string>(me.friends ?? new List<string>());
+            var theirs = new List<string>(other.friends ?? new List<string>());
+            var incoming = new List<string>(me.friendRequests ?? new List<string>());
+            var outgoing = new List<string>(other.friendRequests ?? new List<string>());
+            string result;
+            switch (action)
+            {
+                case 0: // request
+                    if (mine.Contains(id) && theirs.Contains(me.id)) return "Already friends.";
+                    if (outgoing.Contains(me.id)) return "Friend request already sent.";
+                    if (incoming.Contains(id)) return "Accept their incoming request instead.";
+                    if (mine.Count >= MaxFriends || outgoing.Count >= MaxFriendRequests) return "Friend list or request inbox is full.";
+                    outgoing.Add(me.id);
+                    result = "Friend request sent.";
+                    break;
+                case 1: // accept
+                    if (!incoming.Contains(id)) return "No pending request from that pilot.";
+                    if (mine.Count >= MaxFriends || theirs.Count >= MaxFriends) return "A friend list is full.";
+                    if (!mine.Contains(id)) mine.Add(id);
+                    if (!theirs.Contains(me.id)) theirs.Add(me.id);
+                    incoming.RemoveAll(x => x == id);
+                    outgoing.RemoveAll(x => x == me.id);
+                    result = "Friend request accepted.";
+                    break;
+                case 2: // decline
+                    if (!incoming.Remove(id)) return "No pending request from that pilot.";
+                    result = "Friend request declined.";
+                    break;
+                case 3: // remove
+                    if (!mine.Remove(id)) return "Not on your friend list.";
+                    theirs.RemoveAll(x => x == me.id);
+                    incoming.RemoveAll(x => x == id);
+                    outgoing.RemoveAll(x => x == me.id);
+                    result = "Friend removed.";
+                    break;
+                default: return "Invalid friend action.";
+            }
+            var oldMine = me.friends; var oldTheirs = other.friends;
+            var oldIncoming = me.friendRequests; var oldOutgoing = other.friendRequests;
+            me.friends = mine; other.friends = theirs;
+            me.friendRequests = incoming; other.friendRequests = outgoing;
+            if (!Write(IndexPath, JsonUtility.ToJson(index, true)))
+            {
+                me.friends = oldMine; other.friends = oldTheirs;
+                me.friendRequests = oldIncoming; other.friendRequests = oldOutgoing;
+                return "Friend change could not be saved.";
+            }
+            changedId = id;
+            return result;
         }
 
         internal static string AccountOf(ulong client) => logins.TryGetValue(client, out var l) && l.account != null ? l.account.id : null;
@@ -555,7 +653,7 @@ namespace GoF2Remake.Multiplayer
         sealed class PendingDeathPenalty
         {
             public string id;
-            public long dueUtc;
+            public long dueUtc, deathUtc, cargoDueUtc, equipmentDueUtc;
             public int origin, respawn, emergencyShip;
             public int deathOrbit;
             public bool hasDeathOrbit;
@@ -593,9 +691,9 @@ namespace GoF2Remake.Multiplayer
         // The intent is durable before any assets change. The profile's transaction ID makes
         // replay safe even if the server stopped after writing the profile but before cleanup.
         static bool SettlePendingDeath(string account, SaveData save, PendingDeathPenalty pending,
-            bool canSpawnLoot, out int droppedItem)
+            bool canSpawnLoot, out List<int> droppedItems)
         {
-            droppedItem = -1;
+            droppedItems = new List<int>();
             if (save == null || pending == null || NetPlayerStations.ProfileWritesBlocked) return false;
             if (save.lastDeathPenaltyId == pending.id) return ClearPendingDeath(account);
             int emergencyShip = pending.emergencyShip;
@@ -609,32 +707,88 @@ namespace GoF2Remake.Multiplayer
             if (respawn < 0) return false;
             save.deathRecoveries ??= new List<DeathRecovery>();
             save.equipment ??= new List<ItemStack>();
-            var drop = save.equipment.Find(x => x != null && !x.builtIn && x.amount > 0 && NetGuard.Item(x.item) &&
-                save.unsaleable?.Contains(x.item) != true);
-            if (drop != null)
+            // The loss roll is stable across retries of the same durable death intent.
+            int lossSeed = 17;
+            foreach (char ch in pending.id) lossSeed = unchecked(lossSeed * 31 + ch);
+            var lossRandom = new System.Random(lossSeed);
+            if (!save.deathLoaner || Modding.ModPvpPiracy.RentalDeathEquipmentLoss)
             {
-                if (canSpawnLoot) droppedItem = drop.item;
-                if (--drop.amount == 0) save.equipment.Remove(drop);
+                for (int n = 0; n < Modding.ModPvpPiracy.EquipmentLossCount; n++)
+                {
+                    if (lossRandom.Next(100) >= Modding.ModPvpPiracy.EquipmentLossChancePercent) continue;
+                    var drop = save.equipment.Find(x => x != null && !x.builtIn && x.amount > 0 && NetGuard.Item(x.item) &&
+                        (!Modding.ModPvpPiracy.ProtectEquippedWeapons || NetGame.Db.Item(x.item)?.TypeId == 3) &&
+                        save.unsaleable?.Contains(x.item) != true);
+                    if (drop == null) break;
+                    if (canSpawnLoot) droppedItems.Add(drop.item);
+                    if (--drop.amount == 0) save.equipment.Remove(drop);
+                }
             }
-            var recovery = new DeathRecovery
+            var returnedEquipment = new List<ItemStack>();
+            var gear = RecoveryStacks(save.equipment);
+            var cargo = RecoveryStacks(save.cargo);
+            long deathUtc = pending.deathUtc > 0 ? pending.deathUtc : pending.dueUtc - Modding.ModPvpPiracy.ShipRecoverySeconds;
+            long gearDue = pending.deathUtc > 0 ? pending.equipmentDueUtc : deathUtc + Modding.ModPvpPiracy.EquipmentRecoverySeconds;
+            long cargoDue = pending.deathUtc > 0 ? pending.cargoDueUtc : deathUtc + Modding.ModPvpPiracy.CargoRecoverySeconds;
+            // Each distinct deadline gets its own durable record. Equal deadlines share a record.
+            var records = new Dictionary<long, DeathRecovery>();
+            DeathRecovery At(long due)
             {
-                id = pending.id, dueUtc = pending.dueUtc, originStation = pending.origin,
-                hasHull = !save.deathLoaner,
-                hull = !save.deathLoaner ? new StoredShip(save.ship, 0, save.shipMods) : null,
-                cargo = RecoveryStacks(save.cargo), equipment = RecoveryStacks(save.equipment)
-            };
-            recovery.refundCredits = RecoveryRefund(save.ship, recovery.hasHull, recovery.cargo);
-            if (recovery.hasHull || recovery.cargo.Count > 0 || recovery.equipment.Count > 0)
-                save.deathRecoveries.Add(recovery);
+                if (!records.TryGetValue(due, out var record))
+                {
+                    record = new DeathRecovery { id = pending.id + "-" + due, dueUtc = due, originStation = pending.origin,
+                        cargo = new List<ItemStack>(), equipment = new List<ItemStack>() };
+                    records.Add(due, record);
+                }
+                return record;
+            }
+            if (!save.deathLoaner)
+            {
+                var hull = At(pending.dueUtc);
+                hull.hasHull = true;
+                hull.hull = new StoredShip(save.ship, 0, save.shipMods);
+                hull.refundCredits = RecoveryRefund(save.ship, true, hull.cargo);
+            }
+            if (cargo.Count > 0)
+            {
+                if (cargoDue <= deathUtc)
+                {
+                    if (!AddRecoveryStacks(returnedEquipment, cargo)) { droppedItems = new List<int>(); return false; }
+                }
+                else
+                {
+                    var record = At(cargoDue);
+                    record.cargo = cargo;
+                    record.refundCredits = Session.SaturatingAdd(record.refundCredits, RecoveryRefund(save.ship, false, cargo));
+                }
+            }
+            var fitted = new List<ItemStack>();
+            if (gear.Count > 0)
+            {
+                if (gearDue <= deathUtc)
+                {
+                    var overflow = new List<ItemStack>();
+                    if (Modding.ModPvpPiracy.AutoMountRecoveredEquipment)
+                        fitted = Hangar.FitRecoveredLoanerEquipment(NetGame.Db, emergencyShip, gear, overflow);
+                    else overflow = gear;
+                    if (!AddRecoveryStacks(returnedEquipment, overflow)) { droppedItems = new List<int>(); return false; }
+                }
+                else At(gearDue).equipment = gear;
+            }
+            foreach (var record in records.Values) save.deathRecoveries.Add(record);
             save.ship = emergencyShip;
             save.deathLoaner = true;
             save.shipMods = new List<int>();
-            save.equipment = new List<ItemStack>();
-            save.cargo = new List<ItemStack>();
+            var builtIn = Hangar.HullBuiltInItems(NetGame.Db, emergencyShip, true, fitted);
+            save.equipment = builtIn.FindAll(e => !Hangar.Replaceable(NetGame.Db.Item(e.item)) ||
+                !fitted.Exists(f => Shop.KindOf(NetGame.Db.Item(f.item)) == Shop.KindOf(NetGame.Db.Item(e.item))))
+                .ConvertAll(e => new ItemStack(e.item, e.amount) { builtIn = true, slot = e.slot });
+            save.equipment.AddRange(fitted);
+            save.cargo = returnedEquipment;
             save.selectedSecondary = -1;
             save.station = save.lastDockedStation = respawn;
             save.lastDeathPenaltyId = pending.id;
-            if (!PersistRecoveryProfile(account, save)) { droppedItem = -1; return false; }
+            if (!PersistRecoveryProfile(account, save)) { droppedItems = new List<int>(); return false; }
             // A failed cleanup is safe: the persisted ID prevents replay from charging again.
             ClearPendingDeath(account);
             return true;
@@ -647,9 +801,9 @@ namespace GoF2Remake.Multiplayer
                 SettlePendingDeath(account, ReadSave(account), pending, false, out _);
         }
 
-        internal static bool BeginDeathRecovery(NetPlayer pilot, bool canSpawnLoot, out int droppedItem, bool refresh = true)
+        internal static bool BeginDeathRecovery(NetPlayer pilot, bool canSpawnLoot, out List<int> droppedItems, bool refresh = true)
         {
-            droppedItem = -1;
+            droppedItems = new List<int>();
             if (pilot == null || !Controls(pilot.OwnerClientId)) return false;
             ulong client = pilot.OwnerClientId;
             string account = AccountOf(client);
@@ -676,10 +830,14 @@ namespace GoF2Remake.Multiplayer
                     NetFactions.DeathRespawnStation(pilot, save.lastDockedStation, pilot.DeathOrigin);
                 // Record the death before requiring a valid emergency hull or docking destination.
                 // Recovery will retry when the world/mod configuration becomes usable again.
+                long deathUtc = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
                 pending = new PendingDeathPenalty
                 {
                     id = pilot.RecordedDeathPenaltyId ?? Guid.NewGuid().ToString("N"),
-                    dueUtc = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + Modding.ModPvpPiracy.ShipRecoverySeconds,
+                    deathUtc = deathUtc,
+                    dueUtc = deathUtc + Modding.ModPvpPiracy.ShipRecoverySeconds,
+                    cargoDueUtc = deathUtc + Modding.ModPvpPiracy.CargoRecoverySeconds,
+                    equipmentDueUtc = deathUtc + Modding.ModPvpPiracy.EquipmentRecoverySeconds,
                     origin = save.lastDockedStation >= 0 ? save.lastDockedStation : pilot.DeathOrigin,
                     respawn = respawn, emergencyShip = emergencyShip,
                     deathOrbit = pilot.DeathOrigin, hasDeathOrbit = true
@@ -689,7 +847,7 @@ namespace GoF2Remake.Multiplayer
             pilot.SetRecordedDeathPenaltyId(pending.id);
             // If the profile transaction previously completed, restore the authoritative copy.
             if (persisted?.lastDeathPenaltyId == pending.id) save = persisted;
-            if (!SettlePendingDeath(account, save, pending, canSpawnLoot, out droppedItem)) return false;
+            if (!SettlePendingDeath(account, save, pending, canSpawnLoot, out droppedItems)) return false;
             pilot.SetRecordedDeathDestination(save.lastDockedStation);
             if (host)
             {
@@ -704,7 +862,7 @@ namespace GoF2Remake.Multiplayer
                 Session.LastDockedStation = save.lastDockedStation;
             }
             else if (refresh) RefreshProfile(client);
-            if (refresh) NetState.Instance?.Notify(client, "Ship recovery scheduled. Your emergency hull has no trade-in value.");
+            if (refresh) NetState.Instance?.Notify(client, "Death recovery applied according to server rules. Your emergency hull has no trade-in value.");
             return true;
         }
 
@@ -796,6 +954,7 @@ namespace GoF2Remake.Multiplayer
         internal static bool TakeBountyEquipment(NetPlayer pilot, out int item)
         {
             item = -1;
+            if (Modding.ModPvpPiracy.EquipmentLossCount == 0 || UnityEngine.Random.Range(0, 100) >= Modding.ModPvpPiracy.EquipmentLossChancePercent) return false;
             ulong client = pilot.OwnerClientId;
             if (!Controls(client) || NetPlayerStations.ProfileWritesBlocked) return false;
             string account = AccountOf(client);
@@ -805,6 +964,7 @@ namespace GoF2Remake.Multiplayer
             var equipment = host ? Session.Equipment : save.equipment;
             // Integrated equipment is part of the hull and regenerated when docking. Dropping it would mint loot.
             var mount = equipment?.Find(s => s != null && !s.builtIn && s.amount > 0 && NetGuard.Item(s.item) &&
+                (!Modding.ModPvpPiracy.ProtectEquippedWeapons || NetGame.Db.Item(s.item)?.TypeId == 3) &&
                 !(host ? Session.Unsaleable.Contains(s.item) : save.unsaleable?.Contains(s.item) == true));
             if (mount == null) return false;
             item = mount.item;
@@ -1438,11 +1598,44 @@ namespace GoF2Remake.Multiplayer
         internal static long WorthOf(string id) => id == null ? 0 : index?.accounts.Find(x => x.id == id)?.worth ?? 0;
 
         /// <summary>A profile's role (NetModeration), 0 for none / a guest.</summary>
-        internal static int RoleOf(string id) => id == null ? 0 : index?.accounts.Find(x => x.id == id)?.role ?? 0;
+        internal static string CharacterRootId(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return id;
+            var account = index?.accounts.Find(x => x.id == id);
+            return string.IsNullOrEmpty(account?.characterRoot) ? id : account.characterRoot;
+        }
+
+        // Personal station rights and storage are shared by authenticated character siblings.
+        // Never use this for save, reputation, faction or discovery transactions.
+        internal static bool SameStationAccount(string a, string b) =>
+            !string.IsNullOrEmpty(a) && !string.IsNullOrEmpty(b) &&
+            string.Equals(CharacterRootId(a), CharacterRootId(b), StringComparison.Ordinal);
+
+        static Account CharacterRoot(Account account) => account == null ? null :
+            index?.accounts.Find(x => x.id == CharacterRootId(account.id));
+
+        static bool HasCharacterSlots(Account account) => account != null &&
+            (!string.IsNullOrEmpty(account.characterRoot) ||
+             index.accounts.Exists(x => x.characterRoot == account.id));
+
+        static int CharacterSlot(Account account) => account == null ? 0 : Math.Max(1, account.characterSlot);
+
+        internal static IEnumerable<ulong> CharacterAccountClients(string id)
+        {
+            string root = CharacterRootId(id);
+            var result = new List<ulong>();
+            if (root == null) return result;
+            foreach (var l in logins.Values)
+                if (l.account != null && CharacterRootId(l.account.id) == root) result.Add(l.client);
+            return result;
+        }
+
+        internal static int RoleOf(string id) => id == null ? 0 :
+            index?.accounts.Find(x => x.id == CharacterRootId(id))?.role ?? 0;
 
         internal static void SetRole(string id, int role)
         {
-            var a = index?.accounts.Find(x => x.id == id);
+            var a = index?.accounts.Find(x => x.id == CharacterRootId(id));
             if (a == null || a.role == role) return;
             a.role = role;
             SaveIndex();
@@ -1459,7 +1652,7 @@ namespace GoF2Remake.Multiplayer
         /// <summary>The device labels a profile signed in from (a ban holds them all).</summary>
         internal static List<string> DevicesOf(string id)
         {
-            var a = index?.accounts.Find(x => x.id == id);
+            var a = index?.accounts.Find(x => x.id == CharacterRootId(id));
             var list = new List<string>();
             if (a != null) foreach (var d in a.devices) if (!string.IsNullOrEmpty(d.device) && !list.Contains(d.device)) list.Add(d.device);
             return list;
@@ -1474,7 +1667,8 @@ namespace GoF2Remake.Multiplayer
             for (int i = 0; i < all.Count && i < 200; i++)
             {
                 var a = all[i];
-                s.profileRows.Add(new NetPanel.ProfileRow { id = a.id, name = a.name ?? "", role = a.role, devices = a.devices.Count, online = IsOnline(a.id),
+                string label = HasCharacterSlots(a) ? $"{a.name ?? a.id} · Slot {CharacterSlot(a)}" : a.name ?? "";
+                s.profileRows.Add(new NetPanel.ProfileRow { id = a.id, name = label, role = RoleOf(a.id), devices = CharacterRoot(a)?.devices.Count ?? 0, online = IsOnline(a.id),
                                                          lastSeen = (a.lastSeen ?? "").Length >= 10 ? a.lastSeen.Substring(0, 10) : "" });
             }
         }
@@ -1488,7 +1682,12 @@ namespace GoF2Remake.Multiplayer
             var list = new List<(string, int, bool)>();
             if (index != null)
                 foreach (var a in index.accounts)
-                    if (a.role > 0) list.Add((string.IsNullOrEmpty(a.name) ? a.id : a.name, a.role, IsOnline(a.id)));
+                    if (a.role > 0 && string.IsNullOrEmpty(a.characterRoot))
+                    {
+                        bool online = false;
+                        foreach (var client in CharacterAccountClients(a.id)) { online = true; break; }
+                        list.Add((string.IsNullOrEmpty(a.name) ? a.id : a.name, a.role, online));
+                    }
             return list;
         }
 

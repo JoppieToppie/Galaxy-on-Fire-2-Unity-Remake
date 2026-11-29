@@ -12,6 +12,90 @@ namespace GoF2Remake.Multiplayer
 {
     public partial class NetState
     {
+        [System.Serializable]
+        public sealed class FriendRow
+        {
+            public string id, name, location, client;
+            public bool request, online;
+            public int orbit = -1;
+        }
+
+        [System.Serializable]
+        sealed class FriendBatch { public List<FriendRow> rows = new List<FriendRow>(); }
+
+        readonly List<FriendRow> friendStaging = new List<FriendRow>();
+        public IReadOnlyList<FriendRow> FriendList { get; private set; } = new List<FriendRow>();
+        public int FriendRevision { get; private set; }
+        public bool FriendsLoaded { get; private set; }
+        public bool FriendsAvailable { get; private set; }
+        string friendSnapshotKey;
+
+        [Rpc(SendTo.Server)]
+        public void FriendListRequestRpc(RpcParams rpc = default)
+        {
+            ulong client = rpc.Receive.SenderClientId;
+            if (NetRateLimit.Allow(client, NetRateLimit.Kind.Request)) SendFriends(client);
+        }
+
+        [Rpc(SendTo.Server)]
+        public void FriendActionRpc(byte action, ulong target, string id, RpcParams rpc = default)
+        {
+            ulong client = rpc.Receive.SenderClientId;
+            if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Invite) || (id != null && id.Length > 64)) return;
+            string message = NetProfiles.ChangeFriend(client, action, target, id, out string changed);
+            Notify(client, message);
+            SendFriends(client);
+            if (changed == null) return;
+            foreach (ulong peer in NetProfiles.ClientsOf(changed))
+                if (NetProfiles.Controls(peer))
+                {
+                    if (action == 0) Notify(peer, (NetSquad.Find(client)?.DisplayName ?? "A pilot") + " sent you a friend request.");
+                    SendFriends(peer);
+                }
+        }
+
+        void SendFriends(ulong client)
+        {
+            if (!IsServer) return;
+            var rows = NetProfiles.FriendRows(client);
+            bool available = NetProfiles.Controls(client);
+            // Keep messages below transport limits even with long multibyte pilot names.
+            var batch = new FriendBatch();
+            bool first = true;
+            foreach (var row in rows)
+            {
+                batch.rows.Add(row);
+                if (JsonUtility.ToJson(batch).Length > 1000 && batch.rows.Count > 1)
+                {
+                    batch.rows.RemoveAt(batch.rows.Count - 1);
+                    FriendSnapshotRpc(JsonUtility.ToJson(batch), first, false, available, RpcTarget.Single(client, RpcTargetUse.Temp));
+                    first = false;
+                    batch.rows.Clear();
+                    batch.rows.Add(row);
+                }
+            }
+            FriendSnapshotRpc(JsonUtility.ToJson(batch), first, true, available, RpcTarget.Single(client, RpcTargetUse.Temp));
+        }
+
+        [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
+        void FriendSnapshotRpc(string json, bool first, bool last, bool available, RpcParams rpc = default)
+        {
+            if (first) friendStaging.Clear();
+            var batch = JsonUtility.FromJson<FriendBatch>(json);
+            if (batch?.rows != null) friendStaging.AddRange(batch.rows);
+            if (!last) return;
+            string key = JsonUtility.ToJson(new FriendBatch { rows = friendStaging }) + available;
+            if (!FriendsLoaded || key != friendSnapshotKey)
+            {
+                FriendList = new List<FriendRow>(friendStaging);
+                friendSnapshotKey = key;
+                FriendsAvailable = available;
+                FriendsLoaded = true;
+                FriendRevision++;
+            }
+            friendStaging.Clear();
+        }
+
         // ---- the message of the day (NetMotd) -----------------------------------------------------------------
         /// <summary>A player entered the world: the server's MOTD to them.</summary>
         [Rpc(SendTo.Server)]
@@ -498,14 +582,16 @@ namespace GoF2Remake.Multiplayer
         {
             int orbit = victim.Station;
             bool pose = victim.CurrentPose(out var position, out var rotation, out _, out _);
-            if (!NetProfiles.BeginDeathRecovery(victim, refresh && cratePrefab != null && pose, out int item, refresh)) return false;
-            if (item < 0) return true;
-            var go = Instantiate(cratePrefab);
-            go.GetComponent<NetCrate>().InitBountyDrop(orbit, item, position, rotation);
-            var obj = go.GetComponent<NetworkObject>();
-            obj.CheckObjectVisibility = client => NetInterest.Sees(client, obj.OwnerClientId, orbit);
-            obj.Spawn(false);
-            Notify(victim.OwnerClientId, "One equipped item was lost and can be salvaged from your wreck.");
+            if (!NetProfiles.BeginDeathRecovery(victim, refresh && cratePrefab != null && pose, out var items, refresh)) return false;
+            foreach (int item in items)
+            {
+                var go = Instantiate(cratePrefab);
+                go.GetComponent<NetCrate>().InitBountyDrop(orbit, item, position, rotation);
+                var obj = go.GetComponent<NetworkObject>();
+                obj.CheckObjectVisibility = client => NetInterest.Sees(client, obj.OwnerClientId, orbit);
+                obj.Spawn(false);
+            }
+            if (items.Count > 0) Notify(victim.OwnerClientId, $"{items.Count} equipped item(s) were lost and can be salvaged from your wreck.");
             return true;
         }
 

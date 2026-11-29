@@ -24,6 +24,8 @@ namespace GoF2Remake.Multiplayer
             public bool playerIdentityEnabled;
             public string playerRace, playerPortrait;
             public int devices;
+            public bool characterLinkRestricted;
+            public List<CharacterSlotRow> characterSlots = new List<CharacterSlotRow>();
             public bool controller = true, guest;
             // Faction (NetFactions).
             public bool inFaction;
@@ -62,6 +64,13 @@ namespace GoF2Remake.Multiplayer
 
         /// <summary>A server setting (NetServerSettings): kind 0 number, 1 toggle, 2 text, 3 password (no value sent).</summary>
         [Serializable] public class SettingRow { public string key = "", label = "", value = "", note = ""; public int kind; public bool cli, passwordSet; }
+
+        [Serializable] public class CharacterSlotRow
+        {
+            public int slot;
+            public bool exists, playing, selected;
+            public string race, portrait;
+        }
 
         [Serializable] public class StaffRow { public string name = ""; public int role; public bool online; }
         [Serializable] public class ProfileRow { public string id = "", name = "", lastSeen = ""; public int role, devices; public bool online, banned; }

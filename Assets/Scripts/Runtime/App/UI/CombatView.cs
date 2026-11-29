@@ -5,7 +5,7 @@
 //     camera) the dot / ring, plus the distance for the locked ship at (-61, +61); near: the hull bar (114 x 10 frame at
 //     (-59, +63), 110 x 6 fill) and, when locked, the faction bracket 81 x 81; remake (multiplayer, players' request): another
 //     player's ship has a second frame 11 px above with their shield (the status bar's cyan) and the hull bar takes the
-//     status bar's red hull with their yellow armor over it (Target.netShield / netArmor from NetPlayer), like the HUD's own
+//     status bar's faction colour with their yellow armor over it (Target.netShield / netArmor from NetPlayer), like the HUD's own
 //   crates: far a white diamond 0x4f1, near the white bracket 0x4f2, off screen the box 0x451 (0x44d Void); also a
 //     fighter dying with cargo (KIPlayer+0x48) until it explodes
 //   ship lock: the lock ring on the crosshair (24 frames, from t = 0; crates after 500 ms) and the top plate
@@ -626,8 +626,8 @@ namespace GoF2Remake.UI
             m.empFill.style.width = Mathf.Clamp01(emp) * 110f;
         }
 
-        /// <summary>Remake: a ship's shield bar 11 px above its hull bar, and the hull bar in the status
-        /// bar's red with their armor over it in yellow (Player::damage takes shield, then armor, then hull). A pool of -1 isn't
+        /// <summary>Remake: a ship's shield bar 11 px above its hull bar, retaining the hull's
+        /// bar's faction colour with their armor over it in yellow (Player::damage takes shield, then armor, then hull). A pool of -1 isn't
         /// there; with neither the marker stays as DrawShip drew it.</summary>
         void DrawPools(Marker m, float shield, float armor, bool locked)
         {

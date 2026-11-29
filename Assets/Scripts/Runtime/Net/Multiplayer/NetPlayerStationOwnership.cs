@@ -133,7 +133,7 @@ namespace GoF2Remake.Multiplayer
         {
             if (record == null || string.IsNullOrEmpty(account)) return false;
             if (record.ownershipType == PlayerStationOwnershipType.Individual)
-                return string.Equals(record.ownerProfile, account, StringComparison.Ordinal);
+                return NetProfiles.SameStationAccount(record.ownerProfile, account);
             var faction = NetFactions.Of(account);
             return faction != null && string.Equals(faction.id, record.ownerFactionId, StringComparison.Ordinal) &&
                 string.Equals(faction.leader, account, StringComparison.Ordinal);

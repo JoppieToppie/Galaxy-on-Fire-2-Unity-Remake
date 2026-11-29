@@ -27,7 +27,7 @@ namespace GoF2Remake.Multiplayer
                 ? NetFactions.FindById(station.ownerFactionId) : null;
             if (IsStationOwnerAccount(station, account) || ownerFaction?.leader == account ||
                 (facility == "docking" && HasBuilderRights(station, account))) return true;
-            if (settings.StationRaceExemptionsEnabled && station.facilityRaceExemptions?.Contains(account) == true)
+            if (settings.StationRaceExemptionsEnabled && station.facilityRaceExemptions?.Exists(owner => NetProfiles.SameStationAccount(owner, account)) == true)
                 return true;
             return FacilityRaceAllowed(NetProfiles.StationPolicyRaceOf(account), facility,
                 station.facilityRaceRules, ownerFaction?.stationRaceRules);
@@ -63,11 +63,11 @@ namespace GoF2Remake.Multiplayer
         static int MarketPolicyPercent(PlayerStationRecord station, string account, string facility)
         {
             var settings = ModPlayerInfrastructure.Current;
-            var pilotRule = station.marketplacePilotRules?.Find(rule => rule != null && rule.account == account && rule.operation == facility);
+            var pilotRule = station.marketplacePilotRules?.Find(rule => rule != null && NetProfiles.SameStationAccount(rule.account, account) && rule.operation == facility);
             if (pilotRule != null) return Math.Clamp(pilotRule.percent, facility == "purchase" ? -PilotMarketLimit : 0, PilotMarketLimit);
             int limit = settings.StationRaceMarketLimitPercent;
             if (!settings.StationRacePoliciesEnabled || limit == 0 ||
-                (settings.StationRaceExemptionsEnabled && station.facilityRaceExemptions?.Contains(account) == true)) return 0;
+                (settings.StationRaceExemptionsEnabled && station.facilityRaceExemptions?.Exists(owner => NetProfiles.SameStationAccount(owner, account)) == true)) return 0;
             string race = NetProfiles.StationPolicyRaceOf(account);
             if (string.IsNullOrEmpty(race)) return 0;
             bool Matches(StationFacilityRaceRule rule) => rule != null && rule.race == race &&
@@ -99,8 +99,8 @@ namespace GoF2Remake.Multiplayer
 
         internal static bool HasRaceProtectedProperty(PlayerStationRecord station, string account) =>
             !string.IsNullOrEmpty(account) &&
-            (station.storageLots?.Exists(lot => lot != null && lot.amount > 0 && lot.ownerProfile == account) == true ||
-             station.storedShipOwners?.Contains(account) == true || station.dryDockShipOwners?.Contains(account) == true ||
+            (station.storageLots?.Exists(lot => lot != null && lot.amount > 0 && NetProfiles.SameStationAccount(lot.ownerProfile, account)) == true ||
+             station.storedShipOwners?.Exists(owner => NetProfiles.SameStationAccount(owner, account)) == true || station.dryDockShipOwners?.Exists(owner => NetProfiles.SameStationAccount(owner, account)) == true ||
              station.listings?.Exists(listing => listing != null && listing.amount > 0 && listing.sellerProfile == account) == true ||
              station.shipListings?.Exists(listing => listing?.hull != null && listing.sellerProfile == account) == true ||
              station.buyOrders?.Exists(order => order != null && order.reservedCredits > 0 && order.fundedByProfile == account) == true ||
