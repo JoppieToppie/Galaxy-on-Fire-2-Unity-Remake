@@ -30,6 +30,9 @@ namespace GoF2Remake.Modding
         public static bool RentalEquipmentOccupiesSlots { get; private set; } = true;
         public static bool RentalDeathEquipmentLoss { get; private set; } = false;
 
+        public static bool AutoMountRecoveredEquipment { get; private set; } = true;
+        public static bool RentalFillEmptySlotsOnly { get; private set; } = true;
+
         static readonly Dictionary<string, List<int>> rentalLoadouts = new Dictionary<string, List<int>>();
 
         public static List<int> RentalLoadout(int ship)
@@ -97,6 +100,9 @@ namespace GoF2Remake.Modding
                 throw new ModJsonException($"{File}: rentalEquipmentOccupiesSlots must be a boolean.");
             if (ModJson.Get(options, "rentalDeathEquipmentLoss") is JToken rentalDeathEquipmentLoss && rentalDeathEquipmentLoss.Type != JTokenType.Boolean)
                 throw new ModJsonException($"{File}: rentalDeathEquipmentLoss must be a boolean.");
+            foreach (var key in new[] { "autoMountRecoveredEquipment", "rentalFillEmptySlotsOnly" })
+                if (ModJson.Get(options, key) is JToken setting && setting.Type != JTokenType.Boolean)
+                    throw new ModJsonException($"{File}: {key} must be a boolean.");
             if (ModJson.Get(options, "rentalLoadouts") is JToken loadouts)
             {
                 if (!(loadouts is JObject map)) throw new ModJsonException($"{File}: rentalLoadouts must be an object.");
@@ -140,6 +146,8 @@ namespace GoF2Remake.Modding
             PirateSecureZoneDeathPenalty = true;
             RentalEquipmentOccupiesSlots = true;
             RentalDeathEquipmentLoss = false;
+            AutoMountRecoveredEquipment = true;
+            RentalFillEmptySlotsOnly = true;
             rentalLoadouts.Clear();
             warnedEmergencyShip = null;
             foreach (var mod in ModManager.Active)
@@ -184,6 +192,8 @@ namespace GoF2Remake.Modding
                     PirateSecureZoneDeathPenalty = ModJson.Bool(options, "pirateSecureZoneDeathPenalty", PirateSecureZoneDeathPenalty, File);
                     RentalEquipmentOccupiesSlots = ModJson.Bool(options, "rentalEquipmentOccupiesSlots", RentalEquipmentOccupiesSlots, File);
                     RentalDeathEquipmentLoss = ModJson.Bool(options, "rentalDeathEquipmentLoss", RentalDeathEquipmentLoss, File);
+                    AutoMountRecoveredEquipment = ModJson.Bool(options, "autoMountRecoveredEquipment", AutoMountRecoveredEquipment, File);
+                    RentalFillEmptySlotsOnly = ModJson.Bool(options, "rentalFillEmptySlotsOnly", RentalFillEmptySlotsOnly, File);
                     if (ModJson.Get(options, "rentalLoadouts") is JObject loadouts)
                         foreach (var row in loadouts.Properties())
                         {
