@@ -715,22 +715,30 @@ namespace GoF2Remake.Multiplayer
                 if (canSpawnLoot) droppedItem = drop.item;
                 if (--drop.amount == 0) save.equipment.Remove(drop);
             }
+            // Return surviving personal fittings immediately, independently of hull/cargo recovery.
+            // Merge duplicate mounted stacks into a normal cargo inventory; never mint rental gear.
+            var returnedEquipment = new List<ItemStack>();
+            if (!AddRecoveryStacks(returnedEquipment, RecoveryStacks(save.equipment)))
+            {
+                droppedItem = -1;
+                return false;
+            }
             var recovery = new DeathRecovery
             {
                 id = pending.id, dueUtc = pending.dueUtc, originStation = pending.origin,
                 hasHull = !save.deathLoaner,
                 hull = !save.deathLoaner ? new StoredShip(save.ship, 0, save.shipMods) : null,
-                cargo = RecoveryStacks(save.cargo), equipment = RecoveryStacks(save.equipment)
+                cargo = RecoveryStacks(save.cargo), equipment = new List<ItemStack>()
             };
             recovery.refundCredits = RecoveryRefund(save.ship, recovery.hasHull, recovery.cargo);
-            if (recovery.hasHull || recovery.cargo.Count > 0 || recovery.equipment.Count > 0)
+            if (recovery.hasHull || recovery.cargo.Count > 0)
                 save.deathRecoveries.Add(recovery);
             save.ship = emergencyShip;
             save.deathLoaner = true;
             save.shipMods = new List<int>();
             save.equipment = Hangar.HullBuiltInItems(NetGame.Db, emergencyShip, true)
                 .ConvertAll(e => new ItemStack(e.item, e.amount) { builtIn = true });
-            save.cargo = new List<ItemStack>();
+            save.cargo = returnedEquipment;
             save.selectedSecondary = -1;
             save.station = save.lastDockedStation = respawn;
             save.lastDeathPenaltyId = pending.id;
@@ -804,7 +812,7 @@ namespace GoF2Remake.Multiplayer
                 Session.LastDockedStation = save.lastDockedStation;
             }
             else if (refresh) RefreshProfile(client);
-            if (refresh) NetState.Instance?.Notify(client, "Ship recovery scheduled. Your emergency hull has no trade-in value.");
+            if (refresh) NetState.Instance?.Notify(client, "Surviving fitted equipment returned to your hold. Ship and original cargo recovery scheduled where applicable. Your emergency hull has no trade-in value.");
             return true;
         }
 
