@@ -28,7 +28,33 @@ Mods can choose the emergency replacement using `emergencyShip`: a base-game shi
 
 The recovery timer is wall-clock time, including while disconnected. Mods can set `shipRecoverySeconds` (1–604,800, default 1,800). At expiry the server first tries the last docked player station, then other eligible player stations, with actual storage permission, item and ship capacity, and dry dock requirements for large hulls. Stored assets remain individually owned. Owned Kaamo Club storage is an alternative if it can accept the hull. Otherwise the hull's table price plus the cargo's minimum item prices are credited. Older recovery records containing fitted equipment still deliver that equipment normally. No refund is paid for the lost equipment or an emergency hull. The storage transaction journal and durable profile queue prevent repeated settlements after reconnect or restart. A per-profile death intent is journalled before assets are removed; an authoritative transaction ID prevents duplicate penalties, and unfinished intents replay before login or profile handover. A missing or stale wreck pose does not waive equipment loss, although there may be no loot crate to recover.
 
-Secure non-pirates and organized arena matches are exempt. Event-loaned hulls are not treated as owned ships.
+Secure non-pirates are exempt by default; organized arena matches are always exempt. Event-loaned hulls are not treated as owned ships.
+
+## Configurable death rules
+
+All fields below are optional; these are the defaults.
+
+```json
+{
+  "protectEquippedWeapons": true,
+  "equipmentLossCount": 1,
+  "equipmentLossChancePercent": 100,
+  "equipmentRecoverySeconds": 0,
+  "cargoRecoverySeconds": 1800,
+  "shipRecoverySeconds": 1800,
+  "secureZoneDeathPenalty": false,
+  "pirateSecureZoneDeathPenalty": true,
+  "rentalEquipmentOccupiesSlots": true,
+  "rentalDeathEquipmentLoss": false,
+  "rentalLoadouts": { "10": [0, 50, 81, 68] }
+}
+```
+
+The loss count (0–100) is the maximum number of individual item units selected per death; each attempt has the configured percentage chance (0–100). Weapon protection excludes primary, secondary and turret fittings from this loss. Rental death loss applies to personally owned fittings on the emergency hull, never to the rental fittings themselves. Secure-zone switches apply to multiplayer death penalties; arena matches remain exempt.
+
+Equipment and cargo recovery delays accept 0–604800 seconds; zero returns those assets immediately to the hold. Cargo defaults to the ship delay when omitted. Ship recovery accepts 1–604800 seconds. Different deadlines create separate persistent recovery records; existing queued records keep their deadlines. With delayed cargo, existing storage/refund rules apply.
+
+Rental loadout keys are base ship indices or stable mod ship references; values are arrays of item indices (one unit per entry). An empty array grants no rental items. Missing hull entries use the standard rental loadout. Invalid or class-incompatible fittings are skipped; when slot occupancy is enabled, rentals consume available slots. True hull-integrated items remain distinct.
 
 ## Lua hooks
 
