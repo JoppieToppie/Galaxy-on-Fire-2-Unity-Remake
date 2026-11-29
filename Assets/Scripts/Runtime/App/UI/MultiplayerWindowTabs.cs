@@ -389,15 +389,21 @@ namespace GoF2Remake.UI
                 var select = Btn(slot.exists ? "Select" : "Create", () => Send($"/character {number}"), "squad-button--accept");
                 select.SetEnabled(profile.controller && !slot.selected);
                 row.Add(select);
+                string deletionBlock = !profile.controller ? "Take control of your profile before deleting a character."
+                    : slot.playing ? "Switch to another character and reconnect before deleting this one."
+                    : slot.deletionBlock;
+                bool canDelete = string.IsNullOrEmpty(deletionBlock);
                 if (slot.exists && !string.IsNullOrEmpty(slot.characterId))
                 {
                     string id = slot.characterId;
                     var delete = Btn("Delete", () => { deletingCharacterId = id; Rebuild(); }, "squad-button--leave");
-                    delete.SetEnabled(profile.controller && !slot.playing && string.IsNullOrEmpty(slot.deletionBlock));
-                    delete.tooltip = slot.deletionBlock ?? "Permanently delete this character.";
+                    delete.SetEnabled(canDelete);
+                    delete.tooltip = canDelete ? "Permanently delete this character." : deletionBlock;
                     row.Add(delete);
                 }
                 body.Add(row);
+                if (slot.exists && !canDelete)
+                    body.Add(Text($"Slot {number} cannot be deleted: {deletionBlock}", 14, Bad));
                 if (slot.exists && deletingCharacterId == slot.characterId && !string.IsNullOrEmpty(deletingCharacterId))
                 {
                     body.Add(Text($"Delete slot {number}? All character progression, ships, cargo and credits will be lost. This cannot be undone.", 16, Bad));
@@ -410,7 +416,7 @@ namespace GoF2Remake.UI
                         Send($"/character delete {number} {slot.characterId}");
                         Rebuild();
                     }, "squad-button--leave");
-                    yes.SetEnabled(profile.controller && !slot.playing && string.IsNullOrEmpty(slot.deletionBlock));
+                    yes.SetEnabled(canDelete);
                     confirm.Add(yes);
                     body.Add(confirm);
                     no.schedule.Execute(() => no.Focus()).ExecuteLater(2);
