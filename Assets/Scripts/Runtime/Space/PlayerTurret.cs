@@ -95,6 +95,12 @@ namespace GoF2Remake.Flight
         /// <summary>One of this turret's shots hit (the HUD's orange crosshair, Level+0x30, aimed by hand or auto fire).</summary>
         public event Action Hit;
 
+        /// <summary>Remake mods (ShipData.turretHitpoints): this turret's own hitpoints (0 = indestructible) and whether hits
+        /// have wrecked it (no aim, no fire until the next docking fits the ship again).</summary>
+        public int TurretHitpoints { get; private set; }
+        public bool Wrecked { get; private set; }
+        bool hpHooked;
+
         ShipController ship;
         WeaponSystem weapons;
         ChaseCamera chase;
@@ -256,6 +262,7 @@ namespace GoF2Remake.Flight
             ship = GetComponent<ShipController>();
             weapons = GetComponent<WeaponSystem>();
             chase = chaseCamera;
+            TurretHitpoints = Mathf.Max(0, Database.Shared.Ship(shipIndex)?.turretHitpoints ?? 0);
             Item = item.index;
             MountIndex = mountIndex;
             Hangs = mount.TurretHangs;
@@ -383,7 +390,25 @@ namespace GoF2Remake.Flight
         void OnDestroy()
         {
             if (InTurretView) SetTurretView(false);
+            if (hpHooked && gun?.owner != null) gun.owner.Damaged -= OnShipHit;
         }
+
+        /// <summary>Remake mods (turretHitpoints): a hit on the ship wears down the turrets on the side it came from (its
+        /// incoming direction within 60 degrees of the turret's place on the hull, seen from the ship's middle).
+        /// shortcut: the side, not the hit point (Target.Damage passes no point); a hull-mesh hit point would single out one turret.</summary>
+        void OnShipHit(Target t, int damage, bool byNpc)
+        {
+            if (Wrecked || damage <= 0 || TurretHitpoints <= 0) return;
+            if (TurretHitWears(t.lastHitVector, GunPosition - transform.position)) TurretHitpoints -= damage;
+            if (TurretHitpoints > 0) return;
+            TurretHitpoints = 0;
+            Wrecked = true;
+            GetComponent<Navigation>()?.Post(string.Format(Localization.Extra("turretDestroyed", "{0} destroyed"), GameNames.Item(Item)));
+        }
+
+        /// <summary>A shot flying along 'hitVector' came from the side of the hull 'turretOffset' points to.</summary>
+        public static bool TurretHitWears(Vector3 hitVector, Vector3 turretOffset) =>
+            hitVector.sqrMagnitude > 1e-10f && turretOffset.sqrMagnitude > 1e-10f && Vector3.Dot(-hitVector.normalized, turretOffset.normalized) >= 0.5f;
 
         /// <summary>The touch turret button: toggles auto-fire, or the turret view for a manual turret. Remake, with several
         /// turrets: any auto turret on the ship -> auto fire for all of them; else the view steps to the next manual turret
@@ -484,6 +509,14 @@ namespace GoF2Remake.Flight
             if (core == null || !core.Valid) return;
             float dtMs = Time.deltaTime * 1000f;
             if (gun.owner == null) gun.owner = GetComponent<Target>();   // the player's Target comes after the turret
+            if (TurretHitpoints > 0 && !hpHooked && gun.owner != null) { gun.owner.Damaged += OnShipHit; hpHooked = true; }
+            if (Wrecked)
+            {
+                if (InTurretView) SetTurretView(false);
+                StopShooting();
+                core.SetAnimating(false);
+                return;
+            }
             bool halted = Time.timeScale <= 0f || GunsBlocked || Navigation.ConversationRuns;
             if (!halted && !Navigation.PressesBlocked)   // not a menu's D-pad (multiplayer doesn't pause)
             {

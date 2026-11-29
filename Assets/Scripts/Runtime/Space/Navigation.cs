@@ -81,7 +81,8 @@ namespace GoF2Remake.Flight
         }
 
         const float M = 0.05f;
-        const float CrosshairDistanceMeters = 22000f * M;
+        // 0x46abe000 (22000 units); remake mods: the flown ship's "crosshairDistance" (Modding.ModShipView.CrosshairMeters)
+        static float CrosshairDistanceMeters => Modding.ModShipView.CrosshairMeters;
         public const float AboutToReachUnits = 20000f;   // PlayerEgo+0x330
         const float FastForwardScale = 5f;
         const float PlanetJumpMs = 3000f, PlanetJumpSpeed = 8f;   // dockToPlanet: 8 u/ms for 3 s

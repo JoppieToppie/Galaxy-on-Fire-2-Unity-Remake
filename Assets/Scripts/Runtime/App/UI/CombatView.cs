@@ -149,11 +149,41 @@ namespace GoF2Remake.UI
             return t;
         }
 
+        VisualElement leadMark;
+        WeaponSystem leadWeapons;
+
+        /// <summary>Remake (Settings.TargetLead): the mark where the first primary's shots meet the locked ship, on screen only;
+        /// beams (instant) and a ship without primaries have none.</summary>
+        void UpdateLead(Target locked, PlayerHealth health, Camera cam, Vector2 origin, Vector2 centre)
+        {
+            bool shown = false;
+            if (Settings.TargetLead && locked != null && locked.Alive && locked.isShip && health != null && cam != null)
+            {
+                if (leadWeapons == null || leadWeapons.gameObject != health.gameObject) leadWeapons = health.GetComponent<WeaponSystem>();
+                Gun gun = null;
+                if (leadWeapons != null) foreach (var g in leadWeapons.Guns) if (!g.isSecondary && !g.isBeam && g.speedUnitsPerMs > 0f) { gun = g; break; }
+                if (gun != null)
+                {
+                    var at = TurretTargeting.Intercept(locked, locked.transform.position, health.transform.position, gun.speedUnitsPerMs, gun.lifetimeMs);
+                    if (Project(cam, at, origin, centre, out var p, out _))
+                    {
+                        leadMark.style.left = p.x;
+                        leadMark.style.top = p.y;
+                        shown = true;
+                    }
+                }
+            }
+            leadMark.EnableInClassList("lead-mark--shown", shown);
+        }
+
         public CombatView(VisualElement root)
         {
             for (int i = 0; i < 24; i++) lockFrames[i] = Tex($"lock_{i:00}");
             layer = root.Q("combatMarkers");
             lockRing = root.Q("lockRing");
+            leadMark = new VisualElement { pickingMode = PickingMode.Ignore };   // remake: Settings.TargetLead
+            leadMark.AddToClassList("lead-mark");
+            lockRing.parent?.Add(leadMark);
             lockPlate = root.Q("lockPlate");
             lockClass = root.Q("lockClass");
             lockOre = root.Q<Label>("lockOre");
@@ -308,6 +338,7 @@ namespace GoF2Remake.UI
                     Image(lockRing, lockFrames[Mathf.Clamp(radar.LockFrame, 0, 23)]);
                 }
                 var locked = radar.Locked;
+                UpdateLead(drawLock ? locked : null, health, cam, origin, centre);
                 if (drawLock && plateFree && locked != null)
                 {
                     lockPlate.EnableInClassList("lock-plate--shown", true);

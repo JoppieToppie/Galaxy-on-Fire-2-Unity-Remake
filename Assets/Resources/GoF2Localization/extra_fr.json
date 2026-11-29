@@ -4024,5 +4024,22 @@
   "stasisCradle": "Berceau de stase Ka'ruuk",
   "stasisCradleHelp": "Les boutiques vossk vendent le Ka'ruuk, qui stabilise les marchandises instables dans la soute.",
   "catStabilizer": "Stabilisateur de cargaison",
-  "statVolatileDamping": "Instabilité des marchandises"
+  "statVolatileDamping": "Instabilité des marchandises",
+  "mbLaunchDirection": "Direction de lancement",
+  "mbLaunchQuaternion": "Défini comme quaternion dans ships.json : modifiez-le là.",
+  "mbLaunchRotX": "Tangage (degrés)",
+  "mbLaunchRotY": "Lacet (degrés)",
+  "mbLaunchRotZ": "Roulis (degrés)",
+  "mbLockDelay": "Délai de verrouillage (ms)",
+  "mbLaunchNote": "Les armes secondaires du joueur quittent ce point d'ancrage ainsi tournées (0 = tout droit), et un missile à tête chercheuse attend ce temps avant de chercher sa cible.",
+  "mpSessionBanItems": "Objets interdits (numéros ou mod:id, séparés par des virgules)",
+  "mpSessionBeamAimPvp": "Les rayons visent automatiquement les joueurs",
+  "targetLead": "Marque d'anticipation",
+  "targetLeadHelp": "Une petite marque indique où viser pour que vos armes principales touchent le vaisseau verrouillé en mouvement. Désactivé : visée à l'œil, comme dans l'original.",
+  "shipCantMine": "Ce vaisseau ne peut pas miner.",
+  "shipCantHack": "Ce vaisseau ne peut pas pirater.",
+  "shipCantDockObjects": "Ce vaisseau ne peut pas s'amarrer ici.",
+  "ctlThrottleLever": "Manette des gaz (axe)",
+  "turretDestroyed": "{0} détruit",
+  "welcomeCustom": "{0} : choisissez chaque option vous-même dans {1}."
 }

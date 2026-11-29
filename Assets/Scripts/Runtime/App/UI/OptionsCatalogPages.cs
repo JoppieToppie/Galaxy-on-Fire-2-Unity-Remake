@@ -862,6 +862,10 @@ namespace GoF2Remake.UI
                 () => Settings.OwnBlastDamage, v => Settings.OwnBlastDamage = v);
             ownBlast.description = () => X("ownBlastDamageHelp", "Your bombs, mines and shock blasts damage your own ship when you are too close, on every difficulty. Off: only on Extreme, as in the original.");
             list.Add(ownBlast);
+            var targetLead = Toggle("targetLead", OptionPage.Gameplay, () => X("targetLead", "Target lead mark"),
+                () => Settings.TargetLead, v => Settings.TargetLead = v);
+            targetLead.description = () => X("targetLeadHelp", "A small mark shows where to aim so your primary weapons hit the locked ship as it moves. Off: aim by eye, as in the original.");
+            list.Add(targetLead);
             var smartTargeting = Toggle("smarterNpcTargeting", OptionPage.Gameplay, () => X("smarterNpcTargeting", "Smarter NPC targeting"),
                 () => Settings.SmarterNpcTargeting, v => Settings.SmarterNpcTargeting = v);
             smartTargeting.description = () => X("smarterNpcTargetingHelp", "Enemy fighters spread over nearby targets instead of all going for you.");

@@ -42,7 +42,9 @@ namespace GoF2Remake.Modding
                 foreach (var prop in co.Properties())
                 {
                     if (Array.FindIndex(CameraFields, f => string.Equals(f, prop.Name, StringComparison.OrdinalIgnoreCase)) < 0
-                        && !string.Equals(prop.Name, "orbitDistance", StringComparison.OrdinalIgnoreCase))
+                        && !string.Equals(prop.Name, "orbitDistance", StringComparison.OrdinalIgnoreCase)
+                        && !string.Equals(prop.Name, "minOrbitDistance", StringComparison.OrdinalIgnoreCase)
+                        && !string.Equals(prop.Name, "crosshairDistance", StringComparison.OrdinalIgnoreCase))
                     {
                         string warning = $"{ModJson.Where(prop, file)}: unknown camera field \"{prop.Name}\" (ignored)";
                         if (!mod.Warnings.Contains(warning)) mod.Warnings.Add(warning);
@@ -59,6 +61,8 @@ namespace GoF2Remake.Modding
                         mod.Warnings.Add($"{ModJson.Where(od, file)}: \"orbitDistance\" {(float)od} is outside {MinOrbitDistance}..{MaxOrbitDistance} (clamped)");
                 }
             }
+            if (ModJson.Get(o, "collisionBoxes") is JToken cb && !TryBoxes(cb, out _))
+                throw new ModJsonException($"{ModJson.Where(cb, file)}: \"collisionBoxes\" must be a list of {{ \"center\": [x, y, z], \"size\": [x, y, z] }} (game units, sizes above 0)");
             if (ModJson.Get(o, "cockpit") is JToken k && !TryPoint(k, out _))
                 throw new ModJsonException($"{ModJson.Where(k, file)}: \"cockpit\" must be a point [x, y, z]");
             if (ModJson.Get(o, "smoke") is JToken s)
@@ -90,6 +94,14 @@ namespace GoF2Remake.Modding
                 s.chaseCamera = cam;
                 if (ModJson.Get(c, "orbitDistance") is JToken od && IsNumber(od))
                     s.orbitCameraDistance = Mathf.Clamp((float)od, MinOrbitDistance, MaxOrbitDistance);
+                if (ModJson.Get(c, "minOrbitDistance") is JToken mo && IsNumber(mo))
+                    s.orbitCameraMin = Mathf.Clamp((float)mo, 0f, MaxOrbitDistance);
+                if (ModJson.Get(c, "crosshairDistance") is JToken cd && IsNumber(cd))
+                    s.crosshairDistance = Mathf.Clamp((float)cd, 0f, MaxCrosshairDistance);
+            }
+            if (ModJson.Get(o, "collisionBoxes") is JToken boxes && TryBoxes(boxes, out var boxList))
+            {
+                s.collisionBoxes = boxList.Count > 0 ? boxList : null;
             }
             if (ModJson.Get(o, "cockpit") is JToken k && TryPoint(k, out var seat)) s.cockpit = seat;
             if (ModJson.Get(o, "smoke") is JArray list)
@@ -105,6 +117,22 @@ namespace GoF2Remake.Modding
         /// <summary>The free-look orbit's default radius in game units; absent = the original's 3800.</summary>
         public static float OrbitDistance(ShipData s) => s?.orbitCameraDistance ?? DefaultOrbitDistance;
 
+        /// <summary>Remake mods: free look's nearest orbit for the ship (game units, 0 = the game's).</summary>
+        public static float MinOrbit(ShipData s) => s?.orbitCameraMin ?? 0f;
+
+        public const float DefaultCrosshairDistance = 22000f, MaxCrosshairDistance = 200000f;
+
+        /// <summary>How far ahead of the flown ship the crosshair sits, in metres (Navigation, Mining, CombatRadar, the HUD):
+        /// the ship's "crosshairDistance", else the original's 22000 units (0x46abe000).</summary>
+        public static float CrosshairMeters
+        {
+            get
+            {
+                var s = Database.Shared.Ship(Session.ShipIndex);
+                return (s != null && s.crosshairDistance > 0f ? s.crosshairDistance : DefaultCrosshairDistance) * 0.05f;
+            }
+        }
+
         /// <summary>The chase camera's offsets in the ship's frame (metres; game units x 'metersPerUnit'): the ship's own
         /// "camera", else the original's.</summary>
         public static void CameraOffsets(ShipData s, float metersPerUnit, out Vector3 offset, out Vector3 lookOffset)
@@ -118,6 +146,19 @@ namespace GoF2Remake.Modding
         public static Vector3 ToLocal(Vector3 game, float metersPerUnit) => new Vector3(-game.x, game.y, game.z) * metersPerUnit;
 
         static bool IsNumber(JToken t) => t != null && (t.Type == JTokenType.Integer || t.Type == JTokenType.Float);
+
+        static bool TryBoxes(JToken t, out List<(Vector3 centre, Vector3 size)> boxes)
+        {
+            boxes = new List<(Vector3, Vector3)>();
+            if (!(t is JArray a)) return false;
+            foreach (var e in a)
+            {
+                if (!(e is JObject b) || !TryPoint(ModJson.Get(b, "center"), out var c) || !TryPoint(ModJson.Get(b, "size"), out var size)
+                    || size.x <= 0f || size.y <= 0f || size.z <= 0f) return false;
+                boxes.Add((c, size));
+            }
+            return true;
+        }
 
         static bool TryPoint(JToken t, out Vector3 p)
         {

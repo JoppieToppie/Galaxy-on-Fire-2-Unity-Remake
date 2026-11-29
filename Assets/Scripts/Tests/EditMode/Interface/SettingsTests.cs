@@ -524,7 +524,7 @@ namespace GoF2Remake.Tests
             Assert.IsFalse(Settings.SmarterNpcTargeting, "the original's targeting by default (#121)");
             Assert.AreEqual(SessionRules.CollisionOriginal, Settings.ShipCollision, "Original by default");
             Assert.AreEqual(SessionRules.DogfightModHulls, Settings.NpcDogfight, "GoF3's dogfighting on the hulls that ask for it");
-            Assert.AreEqual(SessionRules.WithCollision(SessionRules.InformerOriginalRule, SessionRules.CollisionOriginal), Settings.LocalRules());
+            Assert.AreEqual(SessionRules.WithCollision(SessionRules.InformerOriginalRule | SessionRules.BeamAimPlayers, SessionRules.CollisionOriginal), Settings.LocalRules());
         }
 
         [Test]

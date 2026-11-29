@@ -39,12 +39,27 @@ namespace GoF2Remake.Data
         [System.NonSerialized] public float[] chaseCamera;
         /// <summary>Remake mods (ships.json \"camera.orbitDistance\"): the free-look orbit's default radius in game units.</summary>
         [System.NonSerialized] public float orbitCameraDistance = 3800f;
+        /// <summary>Remake mods (players' request 2026-11-12, big ships; ships.json "camera": { "minOrbitDistance",
+        /// "crosshairDistance" }, game units): free look comes no closer than this (0 = the game's 1500), and the crosshair
+        /// sits this far ahead (0 = the original's 22000).</summary>
+        [System.NonSerialized] public float orbitCameraMin, crosshairDistance;
+        /// <summary>Remake mods (ships.json "collisionBoxes"): boxes set by hand (centre and size, game units, the ship's
+        /// frame like its mounts) in place of the 8 measured slices (Modding.ModCapitalShips.HullVolumes); null = measured.</summary>
+        [System.NonSerialized] public List<(Vector3 centre, Vector3 size)> collisionBoxes;
         [System.NonSerialized] public Vector3? cockpit;
         [System.NonSerialized] public List<Vector3> smokePoints;
         [System.NonSerialized] public float explosionScale = 1f;
 
         /// <summary>Remake mods (ships.json "dockingRole"): an explicit "internal" or "external" dock role; null preserves size-based legacy eligibility.</summary>
         [System.NonSerialized] public string dockingRole;
+        /// <summary>Remake mods (players' request 2026-11-13, carriers that shouldn't mine; ships.json "canMine" /
+        /// "canHack" / "canDockObjects" false): this hull can't lock asteroids or run the mining beam (Flight.Mining), hack
+        /// (a type-3 object) or dock with the drop-off / pickup objects (Flight.ObjectDocking). False on every original.</summary>
+        [System.NonSerialized] public bool noMining, noHacking, noObjectDocking;
+        /// <summary>Remake mods (players' request 2026-11-11, ships.json "turretHitpoints"): each of the player's turrets
+        /// on this hull has that many hitpoints and stops working at 0 until the next docking (Flight.PlayerTurret);
+        /// 0 = indestructible, as on every original.</summary>
+        [System.NonSerialized] public int turretHitpoints;
         /// <summary>Remake mods (Modding.ShipClassRules, ships.json "shipClass" / "classTags"): the ship's class (a free word a
         /// class scanner shows) and the words it answers to besides; none on every original ship.</summary>
         [System.NonSerialized] public string shipClass;
@@ -94,6 +109,14 @@ namespace GoF2Remake.Data
         public const int CoreYieldAttr = 189;   // (was 172: Flight.Gun.BeamRadiusAttr's)
         /// <summary>Remake: ItemStats "volatileDamping", the volatile goods' build-up slowed by this % (Flight.VolatileCargo).</summary>
         public const int VolatileDampingAttr = 145;
+
+        /// <summary>Remake mods (players' request 2026-11-13, "decimals as values"): a stat a mod gave with a fraction
+        /// keeps it here (its attribute holds the rounded number for everything else); null = none.</summary>
+        [System.NonSerialized] public Dictionary<int, float> exactAttrs;
+
+        /// <summary>The attribute with its fraction (exactAttrs), else the whole number, else 'fallback'.</summary>
+        public float AttrF(int id, float fallback = 0f) =>
+            exactAttrs != null && exactAttrs.TryGetValue(id, out var f) ? f : HasAttr(id) ? Attr(id) : fallback;
         public int CoreYield => Mathf.Max(0, Attr(CoreYieldAttr, 1));
 
         /// <summary>Attribute 1: 0 primary, 1 secondary, 2 turret, 3 equipment, 4 commodity.</summary>

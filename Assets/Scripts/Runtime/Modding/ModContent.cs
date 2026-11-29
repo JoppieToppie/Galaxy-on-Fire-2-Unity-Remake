@@ -258,6 +258,7 @@ namespace GoF2Remake.Modding
             "animations",      // the model's clips by what the ship does: idle, Chorus flight's drift (ModShipAnimator)
             "driftFx",         // Chorus flight's drift look on its nodes: particles and energy-field shells (World.ModDriftFx)
             "dockingRole",   // whether a hull is eligible for internal or external docking (ExternalDockingRules)
+            "canMine", "canHack", "canDockObjects", "turretHitpoints", "collisionBoxes",   // remake (ExternalDockingRules.ApplyLimits, ModShipView)
             "shipClass", "classTags", "className",   // its class, tags and display text (ShipClassRules)
         };
 

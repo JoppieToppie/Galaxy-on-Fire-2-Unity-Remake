@@ -443,6 +443,9 @@ namespace GoF2Remake.Data
         /// <summary>The station that last had 'item' for sale, -1 = none seen.</summary>
         public static int StockSeenAt(int item) => StockSeen.TryGetValue(ItemRef(item), out int station) ? station : -1;
 
+        /// <summary>The station whose dealer last had 'ship' ("ship:" + ShipRef in StockSeen), -1 = none seen.</summary>
+        public static int ShipSeenAt(int ship) => StockSeen.TryGetValue("ship:" + ShipRef(ship), out int station) ? station : -1;
+
         /// <summary>Remake (the conditions' killswith(item) / killed(ship), for the mods' medals): the player's kills by the weapon
         /// that dealt the last hit ("with:" + ItemRef) and by the ship type destroyed ("ship:" + ShipRef). Saved.</summary>
         public static Dictionary<string, int> KillTally = new Dictionary<string, int>(System.StringComparer.Ordinal);

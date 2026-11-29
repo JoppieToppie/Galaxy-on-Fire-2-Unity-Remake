@@ -62,6 +62,7 @@ namespace GoF2Remake.Multiplayer
         readonly NetworkVariable<FixedString4096Bytes> sieges = new NetworkVariable<FixedString4096Bytes>();   // NetFactions' sieges
         readonly NetworkVariable<FixedString4096Bytes> pirateBoard = new NetworkVariable<FixedString4096Bytes>();   // PirateReports' board (JSON)
         readonly NetworkVariable<int> toll = new NetworkVariable<int>();   // NetFactions.Toll
+        readonly NetworkVariable<FixedString512Bytes> bannedItems = new NetworkVariable<FixedString512Bytes>();   // NetGame.BannedItems
         readonly NetworkVariable<int> rules = new NetworkVariable<int>();   // NetRules: the session's gameplay options
         readonly NetworkVariable<byte> kaamoLevel = new NetworkVariable<byte>();   // NetRules.HostKaamoLevel
         readonly NetworkVariable<byte> flightModel = new NetworkVariable<byte>();  // NetRules.HostFlight + 2 (0 = not arrived)
@@ -167,6 +168,10 @@ namespace GoF2Remake.Multiplayer
 
         internal void SetToll(int value) { if (IsServer && toll.Value != value) toll.Value = value; }
 
+        /// <summary>The session's banned items (NetGame.BannedItems: item references, comma-separated).</summary>
+        public string BannedItems => bannedItems.Value.ToString();
+        internal void SetBannedItems(string value) { if (IsServer && bannedItems.Value.ToString() != value) bannedItems.Value = value; }
+
         static string Fit(string text)
         {
             text ??= "";
@@ -204,6 +209,7 @@ namespace GoF2Remake.Multiplayer
                 serverId.Value = NetProfiles.ServerId;
                 freePvp.Value = NetGame.FreePvp;
                 rules.Value = NetRules.Host;
+                bannedItems.Value = NetGame.BannedItems;
                 kaamoLevel.Value = (byte)NetRules.HostKaamoLevel;
                 flightModel.Value = (byte)(NetRules.HostFlight + 2);
                 NetFactions.OnStateSpawned();   // the claims, now that this object exists

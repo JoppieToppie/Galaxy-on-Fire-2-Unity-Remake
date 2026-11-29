@@ -2151,6 +2151,7 @@
 
 .dialog-buttons {
     flex-direction: row;
+    flex-wrap: wrap;   /* remake: the welcome screen's four answers on a phone */
     justify-content: flex-end;
 }
 

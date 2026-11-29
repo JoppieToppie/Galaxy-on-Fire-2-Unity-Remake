@@ -1091,6 +1091,43 @@ namespace GoF2Remake.Multiplayer
         public static int EmpShieldPercent { get; set; } = DefaultEmpShieldPercent;
         public const int DefaultEmpShieldPercent = 50;
 
+        /// <summary>Remake (players' request 2026-11-13: "restrict or remove items", lasers in PvP): the server setting
+        /// "banitems", item references ("9", "mod:id") separated by commas, "" = none; NetState carries it to everyone.
+        /// A banned item is in no shop, loot or reward (ModUnlocks.ItemAvailable) and a mounted banned weapon doesn't fire
+        /// (WeaponSystem). Equipment already fitted keeps working.</summary>
+        public static string BannedItems { get => bannedItems; set => bannedItems = CleanItemList(value); }
+        static string bannedItems = "";
+        static string bannedParsed;
+        static readonly HashSet<string> banned = new HashSet<string>(StringComparer.Ordinal);
+        static readonly Dictionary<int, bool> bannedByIndex = new Dictionary<int, bool>();   // (asked per gun per frame)
+
+        /// <summary>The list tidied: trimmed entries, no empties or repeats, at most 480 characters (the synced string's room).</summary>
+        public static string CleanItemList(string text)
+        {
+            var seen = new List<string>();
+            foreach (var p in (text ?? "").Split(',')) { var t = p.Trim(); if (t.Length > 0 && !seen.Contains(t)) seen.Add(t); }
+            var s = string.Join(",", seen);
+            return s.Length > 480 ? s.Substring(0, s.LastIndexOf(',', 480) is int cut && cut > 0 ? cut : 480) : s;
+        }
+
+        /// <summary>The session bans 'item' (GameHooks.SessionItemBanned): the server's list, a client's from NetState.</summary>
+        public static bool ItemBanned(int item)
+        {
+            if (!Active || item < 0) return false;
+            string list = IsServer ? bannedItems : NetState.Instance != null ? NetState.Instance.BannedItems : "";
+            if (string.IsNullOrEmpty(list)) return false;
+            if (list != bannedParsed)
+            {
+                banned.Clear();
+                bannedByIndex.Clear();
+                foreach (var p in list.Split(',')) banned.Add(p);
+                bannedParsed = list;
+            }
+            if (!bannedByIndex.TryGetValue(item, out bool is_))
+                bannedByIndex[item] = is_ = banned.Contains(Session.ItemRef(item)) || banned.Contains(item.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            return is_;
+        }
+
         /// <summary>The session has a password (the server browser's tag).</summary>
         internal static bool HasPassword => CleanPassword(HostPassword).Length > 0;
 

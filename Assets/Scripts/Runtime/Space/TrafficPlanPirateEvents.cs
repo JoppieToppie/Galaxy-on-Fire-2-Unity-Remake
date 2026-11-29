@@ -185,6 +185,9 @@ namespace GoF2Remake.Flight
                 extraLoot = bossExtra.Count > 0 ? bossExtra : null,
                 pirateEvent = SpawnSpec.EventBoss, eventTier = tier, sightingId = sightingId,
                 name = sighting != null ? sighting.name : null,   // a reported boss goes by its name (the lock plate, its call)
+                // Remake (players' request 2026-10-10, stronger boss weapons): from tier 3 the best rockets / missiles its rank
+                // allows as its second gun, at its gun's factor (most boss hulls have no turret mount: Darkzov alone).
+                secondaryItem = tier >= 3 ? World.NpcShip.NpcMissileItem(db, rank, 0.99f) : -1, secondaryFactor = BossGunFactor[t],
             });
             int escorts = Random.Range(BossEscortsMin[t], BossEscortsMax[t] + 1);
             for (int i = 0; i < escorts; i++)

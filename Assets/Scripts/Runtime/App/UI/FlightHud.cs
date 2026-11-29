@@ -106,7 +106,8 @@ namespace GoF2Remake.UI
         int menuIndex, lastMenuMove, menuOpenedFrame;
         WeaponSystem weapons;
         float hitFlashMs;
-        const float CrosshairDistanceMeters = 22000f * 0.05f;   // 0x46abe000
+        // 0x46abe000 (22000 units); remake mods: the flown ship's "crosshairDistance" (Modding.ModShipView.CrosshairMeters)
+        static float CrosshairDistanceMeters => Modding.ModShipView.CrosshairMeters;
         TouchControls touch;
         float quickMenuCheck;
         bool quickMenuEntries;

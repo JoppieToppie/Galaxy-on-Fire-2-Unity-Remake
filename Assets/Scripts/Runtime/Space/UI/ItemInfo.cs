@@ -76,6 +76,10 @@ namespace GoF2Remake.UI
         static string LoadingTime => Localization.Extra("statLoadingTime", "Loading time");
 
         /// <summary>ListItemWindow::set, items: label (DAT_0025875c) and value + unit (LISTITEMWINDOW_UNITS) per attribute.</summary>
+        /// <summary>Remake mods: a stat with a fraction (ItemData.exactAttrs) as given, "2.5"; else the whole number.</summary>
+        static string Exact(ItemData it, int id, int v) => it.exactAttrs != null && it.exactAttrs.TryGetValue(id, out var f)
+            ? f.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) : v.ToString();
+
         public static List<(string label, string value)> ItemStats(ItemData it)
         {
             var rows = new List<(string, string)>();
@@ -91,8 +95,8 @@ namespace GoF2Remake.UI
                 {
                     case 2: rows.Add((T(320), Category(it))); break;
                     case 3: rows.Add((T(133), v.ToString())); break;
-                    case 9: rows.Add((T(146), v.ToString())); break;
-                    case 10: rows.Add((T(138), v.ToString())); break;
+                    case 9: rows.Add((T(146), Exact(it, 9, v))); break;
+                    case 10: rows.Add((T(138), Exact(it, 10, v))); break;
                     case 11:
                         rows.Add((LoadingTime, $"{v} ms"));
                         if ((it.TypeId == 0 || it.TypeId == 2 || it.categoryId == 39) && v > 0)

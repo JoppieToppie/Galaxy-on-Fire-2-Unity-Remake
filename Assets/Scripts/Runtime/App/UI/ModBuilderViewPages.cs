@@ -424,6 +424,30 @@ namespace GoF2Remake.UI
                 Float(selectedBox, T("mbDockingRotZ", "Rotation Z (degrees)"), Rotation(2), -180f, 180f, v => SetRotation(2, v));
                 Note(selectedBox, T("mbDockingOrientationNote", "The ship is aligned so this hardpoint matches the station's manually placed docking point."));
             }
+            if (type == 1)
+            {
+                // Remake (Discord 2026-11-12, PR #347; ships.json only before): a secondary mount's launch direction (Euler
+                // degrees in the ship's frame; a quaternion written by hand is left alone) and its lock delay.
+                Heading(selectedBox, T("mbLaunchDirection", "Launch direction"));
+                if (m.launchRotation != null && m.launchRotation.Length >= 4)
+                    Note(selectedBox, T("mbLaunchQuaternion", "Set as a quaternion in ships.json: edit it there."));
+                else
+                {
+                    float Launch(int axis) => m.launchRotation != null && m.launchRotation.Length > axis ? m.launchRotation[axis] : 0f;
+                    void SetLaunch(int axis, float value)
+                    {
+                        var r = new[] { Launch(0), Launch(1), Launch(2) };
+                        r[axis] = value;
+                        m.launchRotation = r[0] == 0f && r[1] == 0f && r[2] == 0f ? null : r;   // straight ahead: none written
+                        OnMountEdited(1);
+                    }
+                    Float(selectedBox, T("mbLaunchRotX", "Pitch (degrees)"), Launch(0), -180f, 180f, v => SetLaunch(0, v));
+                    Float(selectedBox, T("mbLaunchRotY", "Yaw (degrees)"), Launch(1), -180f, 180f, v => SetLaunch(1, v));
+                    Float(selectedBox, T("mbLaunchRotZ", "Roll (degrees)"), Launch(2), -180f, 180f, v => SetLaunch(2, v));
+                }
+                Int(selectedBox, T("mbLockDelay", "Lock delay (ms)"), m.lockDelayMs, 0, 60000, v => { m.lockDelayMs = v; OnMountEdited(1); });
+                Note(selectedBox, T("mbLaunchNote", "The player's secondaries leave this mount turned this way (0 = straight ahead), and a homing missile waits this long before it seeks its lock."));
+            }
             if (type == 2)
             {
                 Int(selectedBox, T("mbTurretMountScale", "Turret size (%)"), Mathf.RoundToInt(m.TurretScale * 100f), 1, 100000, v =>

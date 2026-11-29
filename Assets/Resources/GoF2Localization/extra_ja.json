@@ -4024,5 +4024,22 @@
   "stasisCradle": "カルーク静止ゆりかご",
   "stasisCradleHelp": "ヴォスクの店がカルークを販売します。貨物室の不安定な積荷を落ち着かせる装置です。",
   "catStabilizer": "積荷安定装置",
-  "statVolatileDamping": "不安定な積荷の蓄積"
+  "statVolatileDamping": "不安定な積荷の蓄積",
+  "mbLaunchDirection": "発射方向",
+  "mbLaunchQuaternion": "ships.json でクォータニオンとして設定されています。そこで編集してください。",
+  "mbLaunchRotX": "ピッチ（度）",
+  "mbLaunchRotY": "ヨー（度）",
+  "mbLaunchRotZ": "ロール（度）",
+  "mbLockDelay": "ロック遅延（ms）",
+  "mbLaunchNote": "プレイヤーの副兵装はこの取り付け位置からこの向きで発射され（0 = 正面）、誘導ミサイルは目標を探す前にこの時間待機します。",
+  "mpSessionBanItems": "禁止アイテム（番号または mod:id、カンマ区切り）",
+  "mpSessionBeamAimPvp": "ビームがプレイヤーを自動照準",
+  "targetLead": "偏差マーク",
+  "targetLeadHelp": "移動中のロックした艦に主兵装を当てるための照準位置を小さなマークで示します。オフ：オリジナルと同じく目測で照準。",
+  "shipCantMine": "この艦は採掘できません。",
+  "shipCantHack": "この艦はハッキングできません。",
+  "shipCantDockObjects": "この艦はここにドッキングできません。",
+  "ctlThrottleLever": "スロットルレバー（軸）",
+  "turretDestroyed": "{0} が破壊された",
+  "welcomeCustom": "{0}：{1}ですべてのオプションを自分で選びます。"
 }

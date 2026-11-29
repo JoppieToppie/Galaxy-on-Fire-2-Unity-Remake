@@ -108,6 +108,7 @@ namespace GoF2Remake.UI
         int holdTotal, holdDone;   // HeldTrade: the stack counted at the press, the units traded since
         TextField amountField;     // remake: the hold's amount typed in (HookAmountEntry)
         int amountItem = -1;
+        bool padAmount;            // the controller's keyboard is typing the amount (PadAmountEntry)
         const int KeyHold = -2;
 
         // Held up / down (list selection): first repeat after 350 ms, then every 80 ms.

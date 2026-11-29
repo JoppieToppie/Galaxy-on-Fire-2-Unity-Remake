@@ -104,7 +104,8 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   indices); the controller column's capture takes a joystick's controls as well as a gamepad's (`RebindPart`), so its
   buttons, hat and throttle / twist axes (pushed past half way, as a button) can be bound to any row. The stick's
   deadzone is the Input System's (Options "Stick deadzone"). Not tried on real HOTAS hardware yet; an analog throttle
-  axis can't be bound as an axis (rows take buttons, or a whole stick for Steer / Drill).
+  axis is its own row: **Throttle lever (axis)** (2026-11-29, controller column only, `padType` "Axis", unbound):
+  moved, it sets the throttle to its position, -1..1 as 0..1 (`ShipController`); left alone, the keys work as before.
 - **Right stick scrolls the texts** (remake, #169, `StickScroll`): in the main and station menus the right stick, up and
   down, scrolls the shown scroll view that overflows and doesn't hold the focus (the lounge's dialogue, the shop's and
   the item window's descriptions; a focused list scrolls to its focus); of several, the last in the document. Pushed

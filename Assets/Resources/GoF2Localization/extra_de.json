@@ -4024,5 +4024,22 @@
   "stasisCradle": "Ka'ruuk-Stasiswiege",
   "stasisCradleHelp": "Vossk-Läden verkaufen die Ka'ruuk, die instabile Waren im Frachtraum ruhig hält.",
   "catStabilizer": "Frachtstabilisator",
-  "statVolatileDamping": "Aufbau instabiler Waren"
+  "statVolatileDamping": "Aufbau instabiler Waren",
+  "mbLaunchDirection": "Startrichtung",
+  "mbLaunchQuaternion": "Als Quaternion in ships.json gesetzt: dort bearbeiten.",
+  "mbLaunchRotX": "Nicken (Grad)",
+  "mbLaunchRotY": "Gieren (Grad)",
+  "mbLaunchRotZ": "Rollen (Grad)",
+  "mbLockDelay": "Zielerfassungs-Verzögerung (ms)",
+  "mbLaunchNote": "Die Sekundärwaffen des Spielers verlassen diesen Halterungspunkt so gedreht (0 = geradeaus), und eine Lenkrakete wartet so lange, bevor sie ihr Ziel sucht.",
+  "mpSessionBanItems": "Gesperrte Gegenstände (Nummern oder mod:id, Kommas)",
+  "mpSessionBeamAimPvp": "Strahlen zielen automatisch auf Spieler",
+  "targetLead": "Vorhaltemarke",
+  "targetLeadHelp": "Eine kleine Marke zeigt, wohin du zielen musst, damit deine Primärwaffen das erfasste Schiff in Bewegung treffen. Aus: nach Augenmaß zielen, wie im Original.",
+  "shipCantMine": "Dieses Schiff kann keinen Bergbau betreiben.",
+  "shipCantHack": "Dieses Schiff kann nicht hacken.",
+  "shipCantDockObjects": "Dieses Schiff kann hier nicht andocken.",
+  "ctlThrottleLever": "Schubhebel (Achse)",
+  "turretDestroyed": "{0} zerstört",
+  "welcomeCustom": "{0}: wähle jede Option selbst unter {1}."
 }

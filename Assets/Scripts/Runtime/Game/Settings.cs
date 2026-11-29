@@ -598,6 +598,9 @@ namespace GoF2Remake.Data
         /// <summary>Remake (a players' request): the player's own bomb, mine and shock blasts hurt the player's ship on every
         /// difficulty (WeaponSystem.OnIgnited). Off = the original: only on Extreme (BombGun::update's hardcore check).</summary>
         public static bool OwnBlastDamage { get => GetBool("ownBlastDamage", false); set => SetBool("ownBlastDamage", value); }
+        /// <summary>Remake (players' request 2026-11-10, the scanner thread): a mark where the primaries' shots meet the locked
+        /// ship (UI.CombatView, TurretTargeting.Intercept). Off = the original: aim by eye.</summary>
+        public static bool TargetLead { get => GetBool("targetLead", false); set => SetBool("targetLead", value); }
         /// <summary>Remake (players' report, 2026-10-17: a raider group ignored the patrols beside it and shredded the
         /// player): an NPC fighter takes the nearest hostile target in its box, the player a little likelier, and spreads out
         /// over the targets (NpcShip.UpdateSmartTargeting, NpcTargetRules). Off (default since 2026-10-18, #121: players found
@@ -610,6 +613,9 @@ namespace GoF2Remake.Data
         /// <summary>Remake (players' request 2026-10-20): fighters without a shield of their own get one of a third of their
         /// hull, recharging in 20 s (World.NpcShip.NpcShield). Off = the original: NPCs have hull only. A session rule.</summary>
         public static bool NpcShields { get => Rule(R.NpcShields, "npcShields", false); set => SetRule(R.NpcShields, "npcShields", value); }
+        /// <summary>Remake (players' request 2026-11-13, lasers in PvP): the beams' auto-aim (WeaponSystem.BeamTarget) takes
+        /// other players' ships too. On = as before (the original has no players); a session rule, set by the host.</summary>
+        public static bool BeamAimPlayers { get => Rule(R.BeamAimPlayers, "beamAimPlayers", true); set => SetRule(R.BeamAimPlayers, "beamAimPlayers", value); }
         /// <summary>Remake (players' suggestion): the capital ships fight back (World.CapitalShips): escorts, stronger turrets,
         /// a killable carrier and Vossk battleship with loot, the carrier's Inflicts and its resupply dock. Off = the original.
         /// A session rule.</summary>
@@ -732,6 +738,7 @@ namespace GoF2Remake.Data
             if (GetBool("smarterNpcTargeting", false)) m |= R.SmarterNpcTargeting;
             if (GetBool("npcMissiles", false)) m |= R.NpcMissiles;
             if (GetBool("npcShields", false)) m |= R.NpcShields;
+            if (GetBool("beamAimPlayers", true)) m |= R.BeamAimPlayers;
             if (GetBool("es2Aiming", false)) m |= R.Es2Aiming;
             if (GetBool("es2NpcFlight", false)) m |= R.Es2NpcFlight;
             if (HasSavedRule(SavedGameRules.DerelictWrecks)) m |= R.DerelictWrecks;
@@ -1321,7 +1328,7 @@ namespace GoF2Remake.Data
         };
         public static readonly string[] GameplayKeys =
         {
-            "gameplayExperienceCustom", "informerOriginalRule", "stationScale", "collisionDamage", "kaamoKeepsEquipment", "originalTargetLock", "keepEnemyLock", "modShipTraffic", "cloakLosesPursuers", "empBreaksCloak", "bombArming", "ownBlastDamage", "smarterNpcTargeting", "npcMissiles", "npcShields", "npcDogfight", "es2Aiming", "es2NpcFlight", "shipCollision", "preciseShipCollision", "playOnInConversations", "fastForwardCruise", "hostileAutopilotFastForward", "turretLeadAim", "remakeFreeLook", "flightStyle", "showStoryStep", "speedrunTimer", "speedrunSplits", "speedrunLength", "speedrunTiming", "speedrunCompare", "speedrunPosition", "speedrunLiveSplit",
+            "gameplayExperienceCustom", "informerOriginalRule", "stationScale", "collisionDamage", "kaamoKeepsEquipment", "originalTargetLock", "keepEnemyLock", "modShipTraffic", "cloakLosesPursuers", "empBreaksCloak", "bombArming", "ownBlastDamage", "targetLead", "smarterNpcTargeting", "npcMissiles", "npcShields", "npcDogfight", "es2Aiming", "es2NpcFlight", "shipCollision", "preciseShipCollision", "playOnInConversations", "fastForwardCruise", "hostileAutopilotFastForward", "turretLeadAim", "remakeFreeLook", "flightStyle", "showStoryStep", "speedrunTimer", "speedrunSplits", "speedrunLength", "speedrunTiming", "speedrunCompare", "speedrunPosition", "speedrunLiveSplit",
         };
         public static readonly string[] LanguageKeys = { "voiceLanguage" };
         public static readonly string[] AccessibilityKeys = { "discordPresence", "uiScale", "uiTextScale", "uiFont", "highContrast", "reduceMotion", "colorblindMarkers", "cursorSize", "dialogueHighlights" };

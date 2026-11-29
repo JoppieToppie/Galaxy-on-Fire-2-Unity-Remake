@@ -76,6 +76,7 @@ namespace GoF2Remake.Multiplayer
             GameHooks.ProfileUpload = () => NetProfileClient.Upload();
             GameHooks.SharedPirateBoard = () => NetState.Instance != null ? NetState.Instance.PirateBoardJson : null;
             GameHooks.SessionRule = NetRules.TryGet;
+            GameHooks.SessionItemBanned = NetGame.ItemBanned;
             GameHooks.RuleChangedByHost = NetRules.HostChanged;
             GameHooks.SessionKaamoLevel = NetRules.TryGetKaamoLevel;
             GameHooks.KaamoLevelChangedByHost = NetRules.HostKaamoLevelChanged;

@@ -71,7 +71,8 @@ namespace GoF2Remake.Flight
 {
     public class CombatRadar : MonoBehaviour
     {
-        const float M = 0.05f, CrosshairDistanceMeters = 22000f * M, PullSpeed = 10f, CaptureUnits = 400f, SalvageRingDelay = 500f;
+        static float CrosshairDistanceMeters => Modding.ModShipView.CrosshairMeters;   // 22000 units; a mod ship's own
+        const float M = 0.05f, PullSpeed = 10f, CaptureUnits = 400f, SalvageRingDelay = 500f;
         /// <summary>Remake-only tractor beam attributes (Modding.ItemStats "tractorTargets" / "tractorRange").</summary>
         public const int TractorTargetsAttr = 122, TractorRangeAttr = 123, MaxTractorTargets = 8, TractorColorAttr = 136, TractorNoLockAttr = 137;
         public const float DefaultTractorRangeUnits = 30000f;

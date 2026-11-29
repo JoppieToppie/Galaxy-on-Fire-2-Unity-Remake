@@ -4024,5 +4024,22 @@
   "stasisCradle": "Kołyska stazy Ka'ruuk",
   "stasisCradleHelp": "Vosskie sklepy sprzedają Ka'ruuk, który uspokaja niestabilne towary w ładowni.",
   "catStabilizer": "Stabilizator ładunku",
-  "statVolatileDamping": "Narastanie niestabilności"
+  "statVolatileDamping": "Narastanie niestabilności",
+  "mbLaunchDirection": "Kierunek startu",
+  "mbLaunchQuaternion": "Ustawione jako kwaternion w ships.json: edytuj tam.",
+  "mbLaunchRotX": "Pochylenie (stopnie)",
+  "mbLaunchRotY": "Odchylenie (stopnie)",
+  "mbLaunchRotZ": "Przechylenie (stopnie)",
+  "mbLockDelay": "Opóźnienie namierzania (ms)",
+  "mbLaunchNote": "Broń dodatkowa gracza opuszcza ten punkt montażowy tak obrócona (0 = prosto), a pocisk samonaprowadzający czeka tyle, zanim zacznie szukać celu.",
+  "mpSessionBanItems": "Zakazane przedmioty (numery lub mod:id, po przecinku)",
+  "mpSessionBeamAimPvp": "Promienie same celują w graczy",
+  "targetLead": "Znacznik wyprzedzenia",
+  "targetLeadHelp": "Mały znacznik pokazuje, gdzie celować, by broń główna trafiła namierzony statek w ruchu. Wył.: celowanie na oko, jak w oryginale.",
+  "shipCantMine": "Ten statek nie może wydobywać.",
+  "shipCantHack": "Ten statek nie może hakować.",
+  "shipCantDockObjects": "Ten statek nie może tu dokować.",
+  "ctlThrottleLever": "Dźwignia ciągu (oś)",
+  "turretDestroyed": "{0} zniszczono",
+  "welcomeCustom": "{0}: wybierz każdą opcję samodzielnie w {1}."
 }

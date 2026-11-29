@@ -209,6 +209,10 @@ namespace GoF2Remake.UI
                     foreach (var (label, value, compare) in ItemInfo.ShipStatsCompared(s, hangar.ShipPrice(selected.ship), hullMods, current, Session.ShipMods))
                         AddStat(label, value, compare);
                 detailText.text = GameNames.ShipDescription(selected.ship);
+                // Remake (players' request): where a dealer last had this hull, when this one has none (Session.StockSeen).
+                int shipSeen = Session.ShipSeenAt(selected.ship);
+                if (shipSeen >= 0 && shipSeen != hangar.Station && !hangar.Stock.ships.Contains(selected.ship) && db.Stations.Find(st => st.index == shipSeen) is StationData shipAt)
+                    detailText.text += "\n\n" + Localization.Extra("itemLastSeen", "Last seen for sale: {0} ({1})").Replace("{0}", shipAt.name).Replace("{1}", shipAt.systemName);
                 if (selected.kind == RowKind.OwnShip) ItemInfo.FillModLines(detailMods, Session.ShipMods);
                 if (selected.kind == RowKind.ShopShip)
                 {

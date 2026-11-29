@@ -40,10 +40,12 @@ namespace GoF2Remake.Flight
         public enum Phase { Idle, Approaching, Landing, Docked, Mining }
 
         /// <summary>Optional mod rule: why the current ship cannot mine (null = allowed).</summary>
-        public static Func<int, string> MineRefusal = ship => null;
+        public static Func<int, string> MineRefusal = ship => Database.Shared.Ship(ship)?.noMining == true
+            ? Localization.Extra("shipCantMine", "This ship can't mine.") : null;   // remake mods: ships.json "canMine": false
 
         const float M = 0.05f;
-        const float CrosshairDistanceMeters = 22000f * M;   // same aim point as the HUD crosshair
+        // 0x46abe000 (22000 units); remake mods: the flown ship's "crosshairDistance" (Modding.ModShipView.CrosshairMeters)
+        static float CrosshairDistanceMeters => Modding.ModShipView.CrosshairMeters;
 
         public Phase State { get; private set; } = Phase.Idle;
         /// <summary>PlayerEgo::lostMiningGame (+0x39b): the last minigame failed (its energy ran out).</summary>

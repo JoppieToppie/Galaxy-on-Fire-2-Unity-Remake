@@ -152,6 +152,7 @@ namespace GoF2Remake.Modding
                             ModFlight.ApplyShip(s, o, d.where);
                             ModShipView.ApplyShip(s, o);
                             ExternalDockingRules.ApplyShip(s, o);
+                            ExternalDockingRules.ApplyLimits(s, o, ShipsFile);
                             ShipClassRules.ApplyShip(s, o, d.mod);
                             if (s is CustomShipData cs)
                             {
@@ -202,6 +203,7 @@ namespace GoF2Remake.Modding
                         ModFlight.ApplyShip(c, d.json, d.where);
                         ModShipView.ApplyShip(c, d.json);
                         ExternalDockingRules.ApplyShip(c, d.json);
+                        ExternalDockingRules.ApplyLimits(c, d.json, ShipsFile);
                         ShipClassRules.ApplyShip(c, d.json, d.mod);
                         db.Ships.Add(c);
                         if (GameModels.Is(c.model, out string shipModel))
@@ -429,7 +431,14 @@ namespace GoF2Remake.Modding
             if (ModJson.Get(o, "tractorColor") is JToken tc && TractorColorValue(tc) is int rgb && rgb >= 0) SetAttr(it, 136, rgb);   // Flight.CombatRadar
             ShipClassRules.ApplyItem(it, o);   // "allowedClasses", "excludedClasses"
             if (ModJson.Get(o, "stats") is JObject st)
-                foreach (var prop in st.Properties()) SetAttr(it, ItemStats.IdOf(prop.Name), ModJson.Int(st, prop.Name, 0, F));
+                foreach (var prop in st.Properties())
+                {
+                    int id = ItemStats.IdOf(prop.Name);
+                    SetAttr(it, id, ModJson.Int(st, prop.Name, 0, F));
+                    // remake (players' request 2026-11-13): a fraction is kept for what reads it exactly (Flight.Gun, the details)
+                    if (prop.Value.Type == JTokenType.Float && id >= 0 && (double)prop.Value % 1.0 != 0.0) (it.exactAttrs ??= new Dictionary<int, float>())[id] = (float)(double)prop.Value;
+                    else it.exactAttrs?.Remove(id);
+                }
             if (ModJson.Get(o, "attributes") is JObject at)
                 foreach (var prop in at.Properties()) if (int.TryParse(prop.Name, out int id) && id > 8) SetAttr(it, id, ModJson.Int(at, prop.Name, 0, F));
             if (defaultEconomy && ModJson.Get(o, "defaultEconomy") is JObject de) ApplyFields(it, de, false);

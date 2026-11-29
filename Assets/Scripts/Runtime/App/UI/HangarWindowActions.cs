@@ -248,11 +248,32 @@ namespace GoF2Remake.UI
             }, TrickleDown.TrickleDown);
             TextFieldKeys.Guard(amountField);
             PhoneKeyboard.Attach(amountField);
+            // The controller's keyboard (PadAmountEntry) writes the field on Done: that is the trade.
+            amountField.RegisterValueChangedCallback(e =>
+            {
+                if (!padAmount) return;
+                padAmount = false;
+                if (selected != null && selected.kind == RowKind.ShopItem && selected.item == amountItem && int.TryParse(e.newValue?.Trim(), out int target))
+                    TradeTo(amountItem, target);
+            });
+        }
+
+        /// <summary>Remake (the typed amount on a controller): the right stick press on a shop row opens the controller's
+        /// keyboard on the hold's amount (PadKeyboard, as the Kaamo search); Done trades to it.</summary>
+        public void PadAmountEntry()
+        {
+            if (!IsOpen || amountField == null || selected == null || selected.kind != RowKind.ShopItem) return;
+            menu.PlayPush();
+            amountItem = selected.item;
+            padAmount = true;
+            amountField.SetValueWithoutNotify(hangar.CargoOf(amountItem).ToString());
+            PadKeyboard.Open(screenRoot, amountField);
         }
 
         void BeginAmountEntry()
         {
             if (selected == null || selected.kind != RowKind.ShopItem || amountField.style.display == DisplayStyle.Flex) return;
+            padAmount = false;
             amountItem = selected.item;
             amountField.SetValueWithoutNotify(hangar.CargoOf(amountItem).ToString());
             tradeCargo.style.display = DisplayStyle.None;

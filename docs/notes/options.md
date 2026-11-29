@@ -767,7 +767,9 @@ verified on a Mac or an iPhone.
 - **Welcome screen** (remake, 2026-11-04, `MainMenuWelcome`): on the first start, 1.3 s after the main buttons come in (not
   over a panel), the menu's own dialog: what the remake is and where things are (Options > Gameplay, Controls / Key
   bindings, Mods, Multiplayer and Co-op, named by their buttons' own texts), Next, then "How do you want to play?" with
-  Remake / Cosmetic / Original (No = Original, so Back / B / Esc keep the default; the focus starts there).
+  Remake / Cosmetic / Custom / Original (No = Original, so Back / B / Esc keep the default; the focus starts there).
+  Custom (2026-11-29, the user's request; a fourth dialog button `dialogAlt2`, hidden again by `CloseDialog`; the row wraps
+  on a phone) changes nothing and opens Options on the Gameplay tab (`ChooseCustom`).
   `Settings.WelcomeShown` marks it seen. An install played before (`Settings.FreshInstall` false) gets one notice that adds
   where the new row is and that its options are kept.
 - **Station scale** (remake, experimental, 2026-11-15, Gameplay, below "Skip launch and arrival camera";
@@ -853,6 +855,7 @@ setup is not a replacement for server configuration.
 | EMP breaks cloak | Off | On | `empBreaksCloak` |
 | Bomb arming distance | Off | On | `bombArming` |
 | Your own blasts hurt you | Off | Off | `ownBlastDamage` |
+| Target lead mark | Off | Off | `targetLead` |
 | Smarter NPC targeting | Off | On | `smarterNpcTargeting` |
 | Enemy fighters fire missiles | Off | Off | `npcMissiles` |
 | Enemy shields | Off | Off | `npcShields` |

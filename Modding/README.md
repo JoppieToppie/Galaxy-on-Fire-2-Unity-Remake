@@ -283,8 +283,8 @@ energy cells.
 | `reloadMs` | 11 | Time between shots (ms) |
 | `lifetimeMs` | 12 | How long a shot flies (ms); with `speed` this gives the range |
 | `speed` | 13 | Projectile speed (game units per ms) |
-| `blastRadius` | 14 | Explosion radius of bombs, mines and scatter guns |
-| `guided` | 15 | 1 = steerable rocket (like the Liberator) |
+| `blastRadius` | 14 | Explosion radius of bombs, mines and scatter guns; on a rocket or missile, a blast round where it hits (every other target in reach takes the area damage) |
+| `guided` | 15 | 1 = a secondary the stick steers after launch, like the Liberator (rockets, missiles and bombs alike) |
 | `automatic` | 16 | 1 = automatic turret |
 | `turretTurnSpeed` | 17 | Turret turning speed |
 | `shieldCapacity` | 18 | Shield points |
@@ -772,6 +772,9 @@ the scan, pay the reward.
 Any gun or turret that fires ordinary shots (not beam lasers, bombs, mines or cluster missiles) can fire homing missiles
 and salvos:
 
+- `"missiles": 1` on a bomb (EMP bomb, nuke) makes it home on the lock like a missile.
+- Stats take decimals: `"damage": 2.5` fires 2.5 (damage, EMP, reload, range, speed and blast radius are read exactly;
+  the shop shows the value as given).
 - `"missiles": 1`: its shots are homing missiles. A turret's missiles home on the ship it is aiming at (an automatic
   turret's target, else the ship the scanner has locked), a gun's on the scanner's lock like the game's missiles. They keep
   their size, trail smoke and burst like a rocket on a hit; a boost or a cloak shakes them off.
@@ -1126,6 +1129,16 @@ How a ship is seen, for a new ship or an original through `override` (each one o
   them it smokes from its middle. The smoke is shared between the points, so two points don't make twice as much.
 - `explosionScale`: how big the explosion is when the ship dies, as a multiple of a fighter's (1); 0.25 to 20. The NPC
   ships, the player's ship and other players' ships use it. Freighters and capital ships keep their own.
+- `camera` also takes, for big ships: `minOrbitDistance`, how close free look may come to the ship (game units; the
+  game's 1500 below it), and `crosshairDistance`, how far ahead of the ship the crosshair and the lock box sit (game
+  units, the game's 22000). On a carrier with its camera far out, 60000 or more puts the crosshair where its guns meet.
+- `collisionBoxes`: the hull's collision boxes set by hand instead of measured (8 slices along its length): a list of
+  `{ "center": [x, y, z], "size": [x, y, z] }`, game units, in the ship's frame like a hardpoint's `position_engine`.
+  The NPC copies of the ship use them for collisions and the shots that can't use the real hull.
+- `canMine`, `canHack`, `canDockObjects`: `false` keeps the hull from locking asteroids and mining (the beam too),
+  hacking a hackable object, or docking with the drop-off and pickup objects (a capital ship's dock stays open).
+- `turretHitpoints`: each of the player's turrets on this hull has that many hitpoints. Hits from a turret's side of the
+  hull wear it down; at 0 it stops aiming and firing until the ship docks again. Left out = indestructible, as in the game.
 
 The Mod Builder has them on a ship's page under **Camera and damage**.
 

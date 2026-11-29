@@ -171,6 +171,7 @@ namespace GoF2Remake.Flight
             return Maneuver.Start(type);
         }
         public void SetThrottle(float t) => Model.SetThrottle(t);
+        float lastLever;   // the throttle lever's last position (remake, HOTAS)
         public void Boost() => Model.Boost();
 
         /// <summary>Remake (Chorus's Rite of the Star, PlayerDevices): while above 0 the ship flies straight on at this speed
@@ -570,6 +571,10 @@ namespace GoF2Remake.Flight
                 if (GameControls.LevelOut.WasPressedThisFrame()) Model.AlignToHorizon();
                 return Vector2.ClampMagnitude(GameControls.Steer.ReadValue<Vector2>(), 1f);
             }
+            // Remake (HOTAS, "Throttle lever (axis)"): a lever moved sets the throttle to its position (-1..1 -> 0..1);
+            // left alone, the keys and buttons work as before.
+            float lever = GameControls.ThrottleLever.ReadValue<float>();
+            if (Mathf.Abs(lever - lastLever) > 0.01f) { lastLever = lever; Model.SetThrottle(Mathf.InverseLerp(-1f, 1f, lever)); }
             float throttle = GameControls.Throttle.ReadValue<float>();
             if (freeLook == null) freeLook = GetComponent<FreeLookCamera>();
             // In free look the throttle keys zoom the camera instead (FreeLookCamera; a controller has no wheel or pinch).

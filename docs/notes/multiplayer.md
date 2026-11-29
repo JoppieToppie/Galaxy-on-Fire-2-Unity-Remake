@@ -184,6 +184,12 @@ Single player is untouched: every multiplayer path runs only while `NetGame.Acti
   `JumpFxStarted` -> `NetPlayer.ChargeRpc` / `JumpFxRpc`): the Khador Drive's charge (sound 33) and its khador_jump fx with
   sound 32, a jumpgate's `_jump_anim_add` (back to idle afterwards) with sound 31; the ship goes when theirs vanishes
   (`NetPlayer.visible`, the owner's model shown), with an explosion when it was destroyed (the death's model hiding).
+- **Beams and players** (remake, players' request 2026-11-13, lasers in PvP): session rule `beamaimpvp` (on by default,
+  `-nobeamaimpvp`, the Session settings window; `Settings.BeamAimPlayers`): off, `WeaponSystem.BeamTarget` skips
+  `Target.netPilot`. **Item ban**: server setting `banitems` (`-banitems 9,10,mod:id`, `/set`; `NetGame.BannedItems`,
+  tidied by `CleanItemList` to 480 characters, synced by `NetState.bannedItems`): `GameHooks.SessionItemBanned` ->
+  `ModUnlocks.ItemAvailable` keeps it from every shop, loot and reward, and a mounted banned gun doesn't fire
+  (`WeaponSystem.Banned`, primaries and secondaries); other equipment already fitted keeps working.
 - **EMP**: the player's EMP on another game's ship is relayed (`Target.RemoteEmp`): on an NPC proxy its owner's ship
   takes it (`NpcShip.OnRemoteEmp`: past a third of its EMP points it turns on that player, like `OnPlayerEmp`), an
   EMP-disabled proxy shows its lightning to everyone (`EmpSparks`); on another player (remake pick: players have no EMP

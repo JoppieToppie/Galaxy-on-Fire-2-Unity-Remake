@@ -192,6 +192,7 @@ namespace GoF2Remake.UI
             RegisterDeleteHold(Bind("dialogYes", ConfirmDialog));
             Bind("dialogNo", () => { var a = dialogNo; CloseDialog(); a?.Invoke(); });
             Bind("dialogAlt", () => { var a = dialogAlt; CloseDialog(); a?.Invoke(); });
+            Bind("dialogAlt2", () => { var a = dialogAlt2; CloseDialog(); a?.Invoke(); });
 
             foreach (var (tab, pg) in OptionPages) Bind(tab, () => SelectTab(pg));
             Bind("optionsDefaults", ShowResetChoice);   // 497: asks first (this tab or every tab)
@@ -241,6 +242,7 @@ namespace GoF2Remake.UI
             root.Query<Button>(className: "back-button").ForEach(b => { if (b.name != "optionsDefaults" && b.name != "optionsApply") InputGlyph.PadPrompt(b, PadButton.B); });
             InputGlyph.PadPrompt(root.Q<Button>("dialogYes"), PadButton.A, true);
             InputGlyph.PadPrompt(root.Q<Button>("dialogAlt"), PadButton.A, true);
+            InputGlyph.PadPrompt(root.Q<Button>("dialogAlt2"), PadButton.A, true);
             InputGlyph.PadPrompt(root.Q<Button>("dialogNo"), PadButton.B);
             PadKeyboard.Attach(root);   // a controller's keyboard for the text fields (docs/UI-DESIGN.md "Text entry")
             KeyboardLift.Watch(root);   // phones: the focused text field kept above the on-screen keyboard

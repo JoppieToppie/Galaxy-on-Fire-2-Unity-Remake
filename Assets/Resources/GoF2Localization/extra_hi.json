@@ -4024,5 +4024,22 @@
   "stasisCradle": "Ka'ruuk स्टेसिस पालना",
   "stasisCradleHelp": "Vossk दुकानें Ka'ruuk बेचती हैं, जो होल्ड में अस्थिर माल को स्थिर रखता है।",
   "catStabilizer": "कार्गो स्टेबलाइज़र",
-  "statVolatileDamping": "अस्थिर माल का जमाव"
+  "statVolatileDamping": "अस्थिर माल का जमाव",
+  "mbLaunchDirection": "लॉन्च दिशा",
+  "mbLaunchQuaternion": "ships.json में क्वाटर्नियन के रूप में सेट: वहीं बदलें।",
+  "mbLaunchRotX": "पिच (डिग्री)",
+  "mbLaunchRotY": "यॉ (डिग्री)",
+  "mbLaunchRotZ": "रोल (डिग्री)",
+  "mbLockDelay": "लॉक देरी (ms)",
+  "mbLaunchNote": "खिलाड़ी के सेकेंडरी हथियार इस माउंट से ऐसे मुड़कर निकलते हैं (0 = सीधा), और होमिंग मिसाइल लक्ष्य खोजने से पहले इतनी देर रुकती है।",
+  "mpSessionBanItems": "प्रतिबंधित आइटम (नंबर या mod:id, कॉमा से)",
+  "mpSessionBeamAimPvp": "बीम खिलाड़ियों पर अपने आप निशाना लगाते हैं",
+  "targetLead": "लीड निशान",
+  "targetLeadHelp": "एक छोटा निशान दिखाता है कि कहाँ निशाना लगाएँ ताकि आपके प्राथमिक हथियार चलते लॉक किए जहाज़ को लगें। बंद: अंदाज़े से निशाना, मूल जैसा।",
+  "shipCantMine": "यह जहाज़ खनन नहीं कर सकता।",
+  "shipCantHack": "यह जहाज़ हैक नहीं कर सकता।",
+  "shipCantDockObjects": "यह जहाज़ यहाँ डॉक नहीं कर सकता।",
+  "ctlThrottleLever": "थ्रॉटल लीवर (अक्ष)",
+  "turretDestroyed": "{0} नष्ट",
+  "welcomeCustom": "{0}: {1} में हर विकल्प खुद चुनें।"
 }

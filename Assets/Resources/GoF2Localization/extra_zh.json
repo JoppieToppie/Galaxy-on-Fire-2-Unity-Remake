@@ -4024,5 +4024,22 @@
   "stasisCradle": "Ka'ruuk 静滞摇篮",
   "stasisCradleHelp": "Vossk 商店出售 Ka'ruuk，可稳住货舱中的不稳定货物。",
   "catStabilizer": "货物稳定器",
-  "statVolatileDamping": "不稳定货物积累"
+  "statVolatileDamping": "不稳定货物积累",
+  "mbLaunchDirection": "发射方向",
+  "mbLaunchQuaternion": "在 ships.json 中以四元数设定：请在那里编辑。",
+  "mbLaunchRotX": "俯仰（度）",
+  "mbLaunchRotY": "偏航（度）",
+  "mbLaunchRotZ": "滚转（度）",
+  "mbLockDelay": "锁定延迟（毫秒）",
+  "mbLaunchNote": "玩家的副武器以此角度离开该挂载点（0 = 正前方），追踪导弹在搜索目标前等待这么久。",
+  "mpSessionBanItems": "禁用物品（编号或 mod:id，以逗号分隔）",
+  "mpSessionBeamAimPvp": "光束自动瞄准玩家",
+  "targetLead": "提前量标记",
+  "targetLeadHelp": "一个小标记显示应瞄准的位置，让主武器命中移动中的锁定舰船。关闭：凭目测瞄准，与原版相同。",
+  "shipCantMine": "这艘飞船无法采矿。",
+  "shipCantHack": "这艘飞船无法黑入。",
+  "shipCantDockObjects": "这艘飞船无法在此停靠。",
+  "ctlThrottleLever": "油门推杆（轴）",
+  "turretDestroyed": "{0} 已被摧毁",
+  "welcomeCustom": "{0}：在{1}中自行选择每个选项。"
 }

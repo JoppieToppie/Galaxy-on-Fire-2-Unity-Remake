@@ -57,6 +57,10 @@ namespace GoF2Remake.Data
 
         // ---- shared stock, faction prices, profiles, rules, the pirate board (multiplayer) ------------------------------
 
+        /// <summary>Remake (players' request 2026-11-13): the session bans the item (NetGame.ItemBanned, the server setting
+        /// "banitems"): no shop, loot or reward has it and a mounted weapon doesn't fire. Null outside a session.</summary>
+        public static Func<int, bool> SessionItemBanned;
+
         /// <summary>The station's stock is the session's shared one (NetStock.Shared).</summary>
         public static Func<int, bool> StockShared;
         /// <summary>Docking: the shared stock replaces the rolled one (NetStock.OnEnterStation).</summary>

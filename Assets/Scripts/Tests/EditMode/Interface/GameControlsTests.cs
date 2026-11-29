@@ -58,17 +58,19 @@ namespace GoF2Remake.Tests
             "headlights",   // EVERSPACE 2's headlights (Flight.Headlights)
             "recordVideo",   // the built-in screen recorder (UI.ScreenRecorder)
             "primaryGroup",   // which primaries fire (WeaponSystem.CyclePrimaryGroup)
+            "throttleLever",   // HOTAS: an analog lever (ShipController)
         };
 
         [Test]
-        public void ThereAreFortyEightFlightRows()
+        public void ThereAreFortyNineFlightRows()
         {
-            Assert.AreEqual(48, GameControls.Rows.Count);
+            Assert.AreEqual(49, GameControls.Rows.Count);
             CollectionAssert.AreEqual(RowIds, GameControls.Rows.Select(r => r.id).ToArray(), "in the options' order (the overrides are kept by action name)");
             foreach (var r in GameControls.Rows)
             {
                 Assert.IsNotNull(r.label, r.id);
                 Assert.IsFalse(string.IsNullOrWhiteSpace(r.label()), r.id + " label");
+                if (r.id == "throttleLever") { Assert.AreEqual("Axis", r.padType, "an analog axis, the controller column only"); continue; }
                 Assert.IsTrue(r.HasSlot(BindSlot.Key1) && r.HasSlot(BindSlot.Key2), r.id + ": two keyboard slots");
             }
         }

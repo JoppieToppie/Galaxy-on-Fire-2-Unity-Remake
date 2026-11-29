@@ -4024,5 +4024,22 @@
   "stasisCradle": "Cuna de estasis Ka'ruuk",
   "stasisCradleHelp": "Las tiendas vossk venden el Ka'ruuk, que estabiliza las mercancías inestables en la bodega.",
   "catStabilizer": "Estabilizador de carga",
-  "statVolatileDamping": "Inestabilidad de la carga"
+  "statVolatileDamping": "Inestabilidad de la carga",
+  "mbLaunchDirection": "Dirección de lanzamiento",
+  "mbLaunchQuaternion": "Definida como cuaternión en ships.json: edítala allí.",
+  "mbLaunchRotX": "Cabeceo (grados)",
+  "mbLaunchRotY": "Guiñada (grados)",
+  "mbLaunchRotZ": "Alabeo (grados)",
+  "mbLockDelay": "Retardo de fijación (ms)",
+  "mbLaunchNote": "Las armas secundarias del jugador salen de este anclaje giradas así (0 = recto), y un misil guiado espera este tiempo antes de buscar su objetivo.",
+  "mpSessionBanItems": "Objetos prohibidos (números o mod:id, separados por comas)",
+  "mpSessionBeamAimPvp": "Los rayos apuntan solos a los jugadores",
+  "targetLead": "Marca de anticipación",
+  "targetLeadHelp": "Una pequeña marca muestra dónde apuntar para que tus armas primarias alcancen a la nave fijada mientras se mueve. Desactivado: apuntar a ojo, como en el original.",
+  "shipCantMine": "Esta nave no puede minar.",
+  "shipCantHack": "Esta nave no puede hackear.",
+  "shipCantDockObjects": "Esta nave no puede acoplarse aquí.",
+  "ctlThrottleLever": "Palanca de gases (eje)",
+  "turretDestroyed": "{0} destruido",
+  "welcomeCustom": "{0}: elige cada opción tú mismo en {1}."
 }

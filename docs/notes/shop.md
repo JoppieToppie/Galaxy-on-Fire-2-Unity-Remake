@@ -98,7 +98,10 @@ ship trade); the UI is `HangarWindow` (tabs Ship / Shop in `UI/Station`, styles 
   hold amount types the tonnes to have (`HookAmountEntry`, a TextField with the phone keyboard; the game's keys rest
   while it has the focus, `NetChat.SetTyping`); Enter trades up or down to it in one batch (`TradeTo`), Esc or leaving
   the field cancels. Mouse / touch only: the controller has the held arrows.
-- **Last seen for sale** (remake, players' request 2026-10-19; the user: only stations visited): each docking's shop
+- **Typed amount on a controller** (2026-11-29): the right stick press on a shop row (where it doesn't open the Kaamo
+  search) opens `PadKeyboard` on the hidden amount field; Done trades to it (`PadAmountEntry`).
+- **Last seen for sale** (remake, players' request 2026-10-19; ships too since 2026-11-29: "ship:" + `ShipRef`,
+  `Session.ShipSeenAt`, the dealer's list; the user: only stations visited): each docking's shop
   records its stock items' station (`Hangar.RecordStockSeen`, `Session.StockSeen` by `ItemRef`, saved as `stockSeen`;
   not the Kaamo storage, not a station outside `VisitedStations`: a lounge trade's or the debug shops'); an item's
   details name it when this shop has none (Extra `itemLastSeen`). Items only, not the ship dealers.

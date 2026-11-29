@@ -4024,5 +4024,22 @@
   "stasisCradle": "Ka'ruuk 정체 요람",
   "stasisCradleHelp": "Vossk 상점에서 Ka'ruuk을 판매합니다. 화물칸의 불안정한 화물을 안정시킵니다.",
   "catStabilizer": "화물 안정기",
-  "statVolatileDamping": "불안정 화물 누적"
+  "statVolatileDamping": "불안정 화물 누적",
+  "mbLaunchDirection": "발사 방향",
+  "mbLaunchQuaternion": "ships.json에서 쿼터니언으로 설정됨: 그곳에서 편집하세요.",
+  "mbLaunchRotX": "피치 (도)",
+  "mbLaunchRotY": "요 (도)",
+  "mbLaunchRotZ": "롤 (도)",
+  "mbLockDelay": "고정 지연 (ms)",
+  "mbLaunchNote": "플레이어의 보조 무기가 이 장착점에서 이렇게 회전한 채 발사되며(0 = 정면), 유도 미사일은 목표를 찾기 전에 이만큼 기다립니다.",
+  "mpSessionBanItems": "금지 아이템 (번호 또는 mod:id, 쉼표로 구분)",
+  "mpSessionBeamAimPvp": "빔이 플레이어를 자동 조준",
+  "targetLead": "리드 표시",
+  "targetLeadHelp": "작은 표시가 움직이는 고정된 함선을 주무기로 맞히려면 어디를 조준해야 하는지 보여 줍니다. 끄기: 원작처럼 눈대중으로 조준.",
+  "shipCantMine": "이 함선은 채굴할 수 없습니다.",
+  "shipCantHack": "이 함선은 해킹할 수 없습니다.",
+  "shipCantDockObjects": "이 함선은 여기에 도킹할 수 없습니다.",
+  "ctlThrottleLever": "스로틀 레버 (축)",
+  "turretDestroyed": "{0} 파괴됨",
+  "welcomeCustom": "{0}: {1}에서 모든 옵션을 직접 고릅니다."
 }

@@ -101,6 +101,7 @@ namespace GoF2Remake.Modding
         public static bool ItemAvailable(int item)
         {
             if (Data.Shop.CradleOff(item)) return false;   // remake: the base game's Ka'ruuk, a game rule (Settings.StasisCradle)
+            if (Data.GameHooks.SessionItemBanned != null && Data.GameHooks.SessionItemBanned(item)) return false;   // a session's ban
             Build();
             return !items.TryGetValue(item, out var c) || Holds(c.mod, c.text, c.where);
         }

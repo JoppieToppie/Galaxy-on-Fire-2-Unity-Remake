@@ -65,6 +65,7 @@ namespace GoF2Remake.Data
         {
             if (Storage || Station < 0 || !Session.VisitedStations.Contains(Station)) return;
             foreach (var s in Stock.items) if (s.amount > 0) Session.StockSeen[Session.ItemRef(s.item)] = Station;
+            if (Stock.ships != null) foreach (int ship in Stock.ships) if (ship >= 0) Session.StockSeen["ship:" + Session.ShipRef(ship)] = Station;
         }
 
         // Remake: an item's price is fixed for the docking. Each list's prices come from a fresh Random(station), so an

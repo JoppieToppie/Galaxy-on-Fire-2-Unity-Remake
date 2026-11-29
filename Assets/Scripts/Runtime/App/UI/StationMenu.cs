@@ -725,7 +725,11 @@ namespace GoF2Remake.UI
                 // (a controller's keyboard), R / the left stick press = the next sort order.
                 else if (kb != null && kb.digit4Key.wasPressedThisFrame && hangarWindow.VipTools) { Play(buttonPush); hangarWindow.SelectTabNumber(4); }
                 else if (kb != null && kb.fKey.wasPressedThisFrame) hangarWindow.FocusSearch(false);
-                else if (pad != null && pad.rightStickButton.wasPressedThisFrame) hangarWindow.FocusSearch(true);
+                else if (pad != null && pad.rightStickButton.wasPressedThisFrame)
+                {
+                    if (hangarWindow.SearchTab) hangarWindow.FocusSearch(true);
+                    else hangarWindow.PadAmountEntry();   // remake: the shop row's amount on the controller's keyboard
+                }
                 else if ((kb != null && kb.rKey.wasPressedThisFrame) || (pad != null && pad.leftStickButton.wasPressedThisFrame))
                     hangarWindow.CycleSort();
                 else if ((kb != null && kb.iKey.wasPressedThisFrame) || (pad != null && pad.buttonNorth.wasPressedThisFrame))

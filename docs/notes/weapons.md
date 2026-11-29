@@ -104,6 +104,16 @@ is generated from it by `Reference/tools/weapons/build_weapon_fx.py`; **GoF2 > B
   binding "Switch primary weapons", J, no controller default): `WeaponSystem.PrimaryGroup` 0 all (the original) -> 1 the
   damage guns -> 2 the EMP guns (`IsEmpGun`: EMP damage, no hull damage), only with both kinds mounted; the HUD line
   names it (Extra `primaryGroup*`). The other group's guns neither fire, charge nor sound. Per flight, not saved.
+- **Target lead mark** (remake, players' request 2026-11-10; Options > Gameplay "Target lead mark", `Settings.TargetLead`,
+  off in both presets): `CombatView.UpdateLead` draws `.lead-mark` where the first non-beam primary's shot meets the locked
+  ship (`TurretTargeting.Intercept`, the turrets' measured velocity and intercept time), on screen only.
+- **Mod secondaries** (players' request 2026-11-13): a rocket / missile with `blastRadius` blasts round its hit
+  (`Gun.splash`, `AreaDamage` leaving out the one hit; no original has attr 14; cluster missiles' attr 14 is their own),
+  a bomb with attr 105 homes (`homingBomb`, `Homing`), and stats keep their fractions (`ItemData.exactAttrs` / `AttrF`:
+  damage, EMP, reload, range, speed, blast radius). `guided` (attr 15) already steered any secondary.
+- **Turret hitpoints** (remake mods, ships.json `turretHitpoints`): `PlayerTurret.OnShipHit` on the ship's `Damaged`: a hit
+  whose incoming direction is within 60 degrees of the turret's place on the hull (`TurretHitWears`) wears it down; at 0
+  `Wrecked` (no aim, no fire, the turret view closes, a HUD line) until the next docking. The side, not the hit point.
 - **Own blast damage** (remake, players' request 2026-11-29; Options > Gameplay "Your own blasts hurt you",
   `Settings.OwnBlastDamage`, off in both presets): `WeaponSystem.OnIgnited`'s self-damage on every difficulty, not only on
   Extreme (`BombGun::update`'s hardcore check).

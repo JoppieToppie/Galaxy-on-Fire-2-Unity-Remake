@@ -66,7 +66,7 @@ namespace GoF2Remake.Flight
             HudToggle, MultiplayerWindow, DistressCall,
             Thrust, StrafeAxis, Hover, Dampeners, FreeLookHold, Drift, TravelBoost,
             Device1, Device2, Device3,
-            Headlights, RecordVideo, PrimaryGroup;
+            Headlights, RecordVideo, PrimaryGroup, ThrottleLever;
 
         static string X(string key, string english) => Localization.Extra(key, english);
 
@@ -175,6 +175,15 @@ namespace GoF2Remake.Flight
             // Remake (players' request 2026-10-16): which primaries fire, all / the damage guns / the EMP guns
             // (WeaponSystem.CyclePrimaryGroup); J, unused elsewhere, no controller default (every button is taken).
             PrimaryGroup = Button("primaryGroup", () => X("ctlPrimaryGroup", "Switch primary weapons"), "<Keyboard>/j", null, null);
+            // Remake (HOTAS): an analog lever or slider, its position the throttle (ShipController); unbound, the controller
+            // column only, an axis.
+            ThrottleLever = Map.AddAction("throttleLever", InputActionType.Value);
+            ThrottleLever.expectedControlType = "Axis";
+            {
+                var row = new ControlRow { id = "throttleLever", label = () => X("ctlThrottleLever", "Throttle lever (axis)"), action = ThrottleLever, padType = "Axis" };
+                row.slots[2] = new[] { Add(ThrottleLever, null, PadGroup) };
+                rows.Add(row);
+            }
             // Remake (players' request 2026-10-24, flight sticks / HOTAS): a joystick steers with its stick and fires with its
             // trigger out of the box (the only controls every joystick has; the Input System's stick deadzone, Options
             // "Stick deadzone", applies). Not in a slot, so not rebindable; the controller column takes joystick controls too.
@@ -670,9 +679,10 @@ namespace GoF2Remake.Flight
             if (IsPad(slot))
             {
                 bool wholeStick = single && row.padType == "Vector2";
+                bool wholeAxis = single && row.padType == "Axis";   // remake: the throttle lever takes a whole axis
                 op.WithControlsHavingToMatchPath("<Gamepad>")
                   .WithControlsHavingToMatchPath("<Joystick>")   // remake: flight sticks / HOTAS
-                  .WithExpectedControlType(wholeStick ? "Vector2" : "Button");
+                  .WithExpectedControlType(wholeStick ? "Vector2" : wholeAxis ? "Axis" : "Button");
                 if (wholeStick)
                 {
                     // A whole stick (or the D-pad), not one of its directions.
@@ -681,6 +691,7 @@ namespace GoF2Remake.Flight
                             op.WithControlsExcluding($"<Gamepad>/{stick}/{dir}");
                     foreach (var dir in new[] { "up", "down", "left", "right" }) op.WithControlsExcluding($"<Joystick>/stick/{dir}");
                 }
+                else if (wholeAxis) op.WithMagnitudeHavingToBeGreaterThan(0.2f);   // moved, not resting
                 else
                 {
                     // A stick pushed one way is a button too (right stick up / down for the throttle); pushed past half

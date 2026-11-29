@@ -267,6 +267,9 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   conversation in the station, back to the builder), a system on the map with its route, a game hangar as the project's
   room with its markers, a project station in its own orbit, a laser recoloured and a project missile hitting the target
   ship. Not yet: a system dragged by hand, a marker clicked by hand, the campaign play test.
+- **Secondary hardpoints' launch direction and lock delay** (2026-11-29; PR #347's `launchRotation` / `lockDelayMs`, JSON
+  only before): a selected secondary mount's Launch direction (pitch / yaw / roll, Euler degrees; straight ahead writes
+  none; a quaternion written by hand is only noted) and Lock delay (ms), `ModBuilderViewPages`.
 - **Races kind** (remake, 2026-10-28; the mods' own races, `ModRaces`, called factions until that day; `ModBuilder.Kind.Races`
   before AiTools, KindCount 15, on the star map beside Systems: `ModBuilderView.OnMap` keeps the map open between the two,
   only Systems drags suns, a tapped system picks the project's race that owns it and the status line names its owner).

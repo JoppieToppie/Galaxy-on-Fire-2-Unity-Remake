@@ -4024,5 +4024,22 @@
   "stasisCradle": "Ka'ruuk-stasiswieg",
   "stasisCradleHelp": "Vossk-winkels verkopen de Ka'ruuk, die instabiele goederen in het ruim stilhoudt.",
   "catStabilizer": "Vrachtstabilisator",
-  "statVolatileDamping": "Opbouw instabiele goederen"
+  "statVolatileDamping": "Opbouw instabiele goederen",
+  "mbLaunchDirection": "Lanceerrichting",
+  "mbLaunchQuaternion": "Als quaternion in ships.json ingesteld: bewerk het daar.",
+  "mbLaunchRotX": "Stampen (graden)",
+  "mbLaunchRotY": "Gieren (graden)",
+  "mbLaunchRotZ": "Rollen (graden)",
+  "mbLockDelay": "Vergrendelvertraging (ms)",
+  "mbLaunchNote": "De secundaire wapens van de speler verlaten dit bevestigingspunt zo gedraaid (0 = recht vooruit), en een geleide raket wacht zo lang voordat hij zijn doel zoekt.",
+  "mpSessionBanItems": "Verboden items (nummers of mod:id, met komma's)",
+  "mpSessionBeamAimPvp": "Stralen richten automatisch op spelers",
+  "targetLead": "Voorhoudmarkering",
+  "targetLeadHelp": "Een kleine markering toont waar je moet richten zodat je primaire wapens het vergrendelde schip raken terwijl het beweegt. Uit: op het oog richten, zoals in het origineel.",
+  "shipCantMine": "Dit schip kan niet minen.",
+  "shipCantHack": "Dit schip kan niet hacken.",
+  "shipCantDockObjects": "Dit schip kan hier niet aanmeren.",
+  "ctlThrottleLever": "Gashendel (as)",
+  "turretDestroyed": "{0} vernietigd",
+  "welcomeCustom": "{0}: kies elke optie zelf in {1}."
 }

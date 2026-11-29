@@ -582,9 +582,15 @@ how-to `Modding/ai/README.md`), the examples `Modding/Examples/plasma_arsenal` (
   to the player: `UserMods` is `Active` without it for the browser, a save's `mods`, a session's list and `ActiveSignature`; a mod
   can't take the id. `item.modded` stays true on it: that flag means "not in the original tables", which is what the original
   save export and the Mod Builder's base list need. A session numbers its mods first (`EnsureMapping`), so they keep the
-  numbers persistent hosts saw before. `BaseContentTests`; texts are English until they get `extra_<lang>` keys. A
+  numbers persistent hosts saw before. `BaseContentTests`; texts per language inline in `items.json` (2026-11-29: both items, all 14). A
   manifest that can't be read yet (Resources not ready in a fresh Editor) leaves it out instead of throwing out of
   `Active`: `BaseContent` is null, `Active` isn't kept, and the read that finds it bumps `Revision` (review, 2026-11-01).
+- **Ship limits and big ships** (2026-11-29, players' requests): ships.json `canMine` / `canHack` / `canDockObjects`
+  (`ShipData.noMining` / `noHacking` / `noObjectDocking`, `ExternalDockingRules.ApplyLimits`; `Mining.MineRefusal`'s
+  default, `ObjectDocking.Dock`), `turretHitpoints`, `camera.minOrbitDistance` (`FreeLookCamera.SetMinOrbitDistance`),
+  `camera.crosshairDistance` (`ModShipView.CrosshairMeters`: the HUD, the lock box, mining and navigation's aim point),
+  `collisionBoxes` (`ModCapitalShips.HullVolumes` before measuring). Skins for the game's own ships were already there
+  (`"override": N, "skins"`, the Customize panel).
 - **The Ka'ruuk stasis cradle** (base content `gof2:karuuk`, players' request 2026-10-28, the user's 2026-11-29: "lore
   accurate", "behind a setting like the slipstream"): a Vossk cargo stabilizer (Vossk for "cradle", in the Vossk gear's
   naming: H'Belam "father", K'yuul "drilling"), the volatile goods' build-up -60 % (`volatileDamping` 60). A seatless cabin

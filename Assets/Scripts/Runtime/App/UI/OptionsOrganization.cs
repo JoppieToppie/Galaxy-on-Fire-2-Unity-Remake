@@ -33,7 +33,7 @@ namespace GoF2Remake.UI
                 "kaamoKeepsEquipment");
             // (how you fly and aim first, then what weapons and cloaks do, then collisions, then the NPCs)
             Add(OptionPage.Gameplay, OptionSection.GameRules, OptionGroup.Combat,
-                "flightStyle", "remakeFreeLook", "targetLock", "keepEnemyLock", "turretLeadAim", "bombArming", "ownBlastDamage",
+                "flightStyle", "remakeFreeLook", "targetLock", "keepEnemyLock", "turretLeadAim", "targetLead", "bombArming", "ownBlastDamage",
                 "cloakLosesPursuers", "empBreaksCloak", "collisionDamage", "shipCollision",
                 "smarterNpcTargeting", "npcMissiles", "npcShields", "npcDogfight", "es2Aiming", "es2NpcFlight");
             Add(OptionPage.Gameplay, OptionSection.GameRules, OptionGroup.Flight,
@@ -189,7 +189,7 @@ namespace GoF2Remake.UI
             }),
             (OptionPage.Bindings, new[] { "resetBindings" }, new[]
             {
-                (OptionSection.BindFlight, new[] { "bind_steer", "bind_throttle", "bind_brake", "bind_boost", "bind_roll", "bind_levelOut", "bind_strafeLeft",
+                (OptionSection.BindFlight, new[] { "bind_steer", "bind_throttle", "bind_throttleLever", "bind_brake", "bind_boost", "bind_roll", "bind_levelOut", "bind_strafeLeft",
                                                    "bind_strafeRight", "bind_dodgeLeft", "bind_dodgeRight", "bind_thrust", "bind_strafe", "bind_hover",
                                                    "bind_dampeners", "bind_drift", "bind_travelBoost", "bind_mouseSteering" }),
                 (OptionSection.BindWeapons, new[] { "bind_firePrimary", "bind_fireSecondary", "bind_switchSecondary", "bind_primaryGroup", "bind_turretView", "bind_autoTurret",
