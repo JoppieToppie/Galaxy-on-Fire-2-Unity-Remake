@@ -152,6 +152,19 @@ namespace GoF2Remake.Modding
             if (!CustomShips.IsCustom(ship)) return null;
             if (volumeRevision != ModManager.Revision) { volumes.Clear(); volumeRevision = ModManager.Revision; }
             if (volumes.TryGetValue(ship, out var have)) return Copy(have);
+            // Remake mods ("collisionBoxes"): the author's boxes, the ship's frame like its mounts ((-x, y, z) x 0.05 into the
+            // model's), turned as the measured ones are.
+            if (Database.Shared.Ship(ship)?.collisionBoxes is List<(Vector3 centre, Vector3 size)> set)
+            {
+                var own = new List<CollisionVolume>();
+                foreach (var (c, size) in set)
+                {
+                    var half = GameForward * (size * (0.5f * Gun.MetersPerUnit));
+                    own.Add(CollisionVolume.Box(GameForward * (new Vector3(-c.x, c.y, c.z) * Gun.MetersPerUnit), new Vector3(Mathf.Abs(half.x), Mathf.Abs(half.y), Mathf.Abs(half.z))));
+                }
+                volumes[ship] = own;
+                return Copy(own);
+            }
             GameObject template = null;
             foreach (var (index, _, t) in ModShips.Built) if (index == ship && t != null) { template = t; break; }
             if (template == null) return null;

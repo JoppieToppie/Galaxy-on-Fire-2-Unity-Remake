@@ -48,7 +48,9 @@ namespace GoF2Remake.Flight
         public static float MaxOrbitDistance = 20000f;
         public const float FarOrbitDistance = 70000f;
         float shipDefaultDistance;   // SetDefaultOrbitDistance's (game units), 0 = none
-        float OrbitMax => Mathf.Max(MinDistance, MaxOrbitDistance, shipDefaultDistance, Settings.RemakeFreeLook ? FarOrbitDistance : 0f);
+        float shipMinDistance;   // remake mods ("minOrbitDistance", SetMinOrbitDistance): a big ship's nearest orbit, 0 = none
+        float MinDist => Mathf.Max(MinDistance, shipMinDistance);
+        float OrbitMax => Mathf.Max(MinDist, MaxOrbitDistance, shipDefaultDistance, Settings.RemakeFreeLook ? FarOrbitDistance : 0f);
         public enum Mode { Standard = 0, Turret = 1, FirstPerson = 2, FreeLook = 3 }
         const string CockpitPref = "flight_camera_cockpit";
 
@@ -99,11 +101,18 @@ namespace GoF2Remake.Flight
             return f;
         }
 
+        /// <summary>Remake mods (ships.json "camera": { "minOrbitDistance" }): free look comes no nearer the ship (game units).</summary>
+        public void SetMinOrbitDistance(float gameUnits)
+        {
+            shipMinDistance = Mathf.Max(0f, gameUnits);
+            distance = Mathf.Max(distance, MinDist);
+        }
+
         /// <summary>Sets the ship's default free-look orbit radius (game units), clamped to the existing zoom range.</summary>
         public void SetDefaultOrbitDistance(float gameUnits)
         {
-            shipDefaultDistance = Mathf.Clamp(gameUnits, MinDistance, FarOrbitDistance);
-            distance = Mathf.Clamp(gameUnits, MinDistance, OrbitMax);
+            shipDefaultDistance = Mathf.Clamp(gameUnits, MinDist, Mathf.Max(MinDist, FarOrbitDistance));
+            distance = Mathf.Clamp(gameUnits, MinDist, OrbitMax);
             if (Current == Mode.FreeLook) Place();
         }
 
@@ -354,7 +363,7 @@ namespace GoF2Remake.Flight
             float pitch = Mathf.Asin(Mathf.Clamp(-u.y, -1f, 1f)), yaw = Mathf.Atan2(u.x, u.z);
             x = yaw / 0.005f;
             y = Mathf.Clamp(-pitch / 0.005f, -200f, 200f);
-            d = Mathf.Clamp(len / M, MinDistance, OrbitMax);
+            d = Mathf.Clamp(len / M, MinDist, OrbitMax);
             return true;
         }
 
@@ -366,7 +375,7 @@ namespace GoF2Remake.Flight
         void EnterFreeLook()
         {
             px = 0f; py = 0f; fling = Vector2.zero; wheel = 0f;
-            distance = Mathf.Clamp(distance, MinDistance, OrbitMax);
+            distance = Mathf.Clamp(distance, MinDist, OrbitMax);
             es2Look = chase != null && chase.Es2Mode && !DockingHoldsCamera && (DockedView == null || !DockedView());
             if (es2Look)
             {
@@ -571,7 +580,7 @@ namespace GoF2Remake.Flight
             }
             px += delta.x;
             py = Mathf.Clamp(py + delta.y, -200f, 200f);
-            distance = Mathf.Clamp(distance, MinDistance, OrbitMax);
+            distance = Mathf.Clamp(distance, MinDist, OrbitMax);
             Place();
         }
 

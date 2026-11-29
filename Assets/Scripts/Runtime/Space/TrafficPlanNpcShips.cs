@@ -70,7 +70,7 @@ namespace GoF2Remake.Flight
                 host.noLoot = false;
                 if (ck == SpawnSpec.CapitalVossk) host.nameText = -1;
                 // Its turrets as the enhanced capital ships' (World.CapitalShips.Enhance), of its race.
-                int rank = Mathf.Min(Session.Rank, 20);
+                int rank = Mathf.Min(NpcTables.NpcRank, 20);
                 for (int i = first + 1; i < list.Count; i++)
                 {
                     list[i].race = race;
@@ -89,7 +89,7 @@ namespace GoF2Remake.Flight
         /// game freighter, or a boss (a fighter of its ship, the pirate boss's hull and gun by rank).</summary>
         static SpawnSpec NpcHost(Database db, NpcShipType t, int race, Vector3 at)
         {
-            int rank = Mathf.Min(Session.Rank, 20);
+            int rank = Mathf.Min(NpcTables.NpcRank, 20);
             if (t.kind == ModNpcShips.Boss)
             {
                 int ship = t.ship >= 0 ? t.ship : ModTraffic.PickBoss(BossShips[Random.Range(0, BossShips.Length)]);
@@ -188,7 +188,7 @@ namespace GoF2Remake.Flight
         static void AddNpcEscorts(Database db, List<SpawnSpec> list, SpawnSpec host, NpcShipType t, bool ownEscorts)
         {
             var e = t.escorts;
-            int rank = Mathf.Min(Session.Rank, 20);
+            int rank = Mathf.Min(NpcTables.NpcRank, 20);
             int gameCount = 0;
             if (!ownEscorts)
                 for (int i = list.Count - 1; i >= 0; i--)

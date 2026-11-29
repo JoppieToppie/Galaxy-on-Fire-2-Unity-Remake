@@ -145,7 +145,8 @@ namespace GoF2Remake.Data
         static PirateSighting Make(int id, int station, SystemData system, float now, int playerRank)
         {
             bool boss = Random.value < 0.5f;
-            int rank = Mathf.Clamp(playerRank, 0, 20);
+            // Remake option (Settings.SystemScaling): the system's level sets the threat and the bounty, not the player's.
+            int rank = Settings.SystemScaling ? GalaxyMap.SystemLevel(GalaxyMap.SecurityOf(system)) : Mathf.Clamp(playerRank, 0, 20);
             int tier = RollTier(system.securityLevel, rank);
             return new PirateSighting
             {

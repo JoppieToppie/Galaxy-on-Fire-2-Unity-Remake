@@ -180,6 +180,10 @@ namespace GoF2Remake.Data
         /// <summary>Remake (2026-11-20): NVIDIA Image Scaling's sharpening of the finished picture (Streamline's sl.nis,
         /// PictureFiltersPass): 0 off (default) .. 1.</summary>
         public static float NisSharpness { get => Get("nisSharpness", 0f); set => Set("nisSharpness", Mathf.Clamp01(value)); }
+        /// <summary>Remake (#334): AMD's Contrast Adaptive Sharpening on every GPU (Visuals.SharpenPass), 0 = off.</summary>
+        public static float Sharpening { get => Get("sharpening", 0f); set => Set("sharpening", Mathf.Clamp01(value)); }
+        /// <summary>Remake (#386): the player's muzzle flashes light the hull and what is near (Flight.GunRig), off by default.</summary>
+        public static bool MuzzleLights { get => GetBool("muzzleLights", false); set => SetBool("muzzleLights", value); }
 
         /// <summary>Remake (2026-11-20): RTX Dynamic Vibrance (Streamline's sl.deepdvc: AI-driven colour vibrance on the
         /// finished picture), off by default, with NVIDIA's defaults for its two strengths.</summary>
@@ -421,9 +425,13 @@ namespace GoF2Remake.Data
         public static float Sensitivity { get => Get("sensitivity", 1f); set => Set("sensitivity", Mathf.Clamp(value, 0f, 2.2f)); }
         /// <summary>Flight steering, up / down inverted (options[0x10]'s "Invert controls", 500; every input: stick, keys,
         /// touch, tilt, mouse).</summary>
-        public static bool InvertPitch { get => GetBool("invertPitch", false); set => SetBool("invertPitch", value); }
+        public static bool InvertPitch { get => GetBool("invertPitch", false); set { SetBool("invertPitch", value); cache.Remove("invertTurretY"); } }
         /// <summary>Remake: flight steering, left / right inverted.</summary>
-        public static bool InvertYaw { get => GetBool("invertYaw", false); set => SetBool("invertYaw", value); }
+        public static bool InvertYaw { get => GetBool("invertYaw", false); set { SetBool("invertYaw", value); cache.Remove("invertTurretX"); } }
+        /// <summary>Remake (a players' request): the manual turret view inverted on its own, up / down and left / right
+        /// (PlayerTurret). Until set, each follows the flight's (#103's behaviour; the flight setters drop the cached value).</summary>
+        public static bool InvertTurretY { get => GetBool("invertTurretY", InvertPitch); set => SetBool("invertTurretY", value); }
+        public static bool InvertTurretX { get => GetBool("invertTurretX", InvertYaw); set => SetBool("invertTurretX", value); }
         /// <summary>Remake: the mining minigame's drill inverted on its own, up / down and left / right.</summary>
         public static bool InvertDrillY { get => GetBool("invertDrillY", false); set => SetBool("invertDrillY", value); }
         public static bool InvertDrillX { get => GetBool("invertDrillX", false); set => SetBool("invertDrillX", value); }
@@ -591,11 +599,31 @@ namespace GoF2Remake.Data
         /// ship's hit cube (a fighter's +-1000 units) ignites it from the launch, so an enemy near the nose blew it up in
         /// front of the player.</summary>
         public static bool BombArming { get => GetBool("bombArming", false); set => SetBool("bombArming", value); }
+        /// <summary>Remake (a players' request): the player's own bomb, mine and shock blasts hurt the player's ship on every
+        /// difficulty (WeaponSystem.OnIgnited). Off = the original: only on Extreme (BombGun::update's hardcore check).</summary>
+        public static bool OwnBlastDamage { get => GetBool("ownBlastDamage", false); set => SetBool("ownBlastDamage", value); }
+        /// <summary>Remake (players' request 2026-11-10, the scanner thread): a mark where the primaries' shots meet the locked
+        /// ship (UI.CombatView, TurretTargeting.Intercept). Off = the original: aim by eye.</summary>
+        public static bool TargetLead { get => GetBool("targetLead", false); set => SetBool("targetLead", value); }
         /// <summary>Remake (players' report, 2026-10-17: a raider group ignored the patrols beside it and shredded the
         /// player): an NPC fighter takes the nearest hostile target in its box, the player a little likelier, and spreads out
         /// over the targets (NpcShip.UpdateSmartTargeting, NpcTargetRules). Off (default since 2026-10-18, #121: players found
         /// the fights too easy) = the original: the player first. A session rule.</summary>
         public static bool SmarterNpcTargeting { get => Rule(R.SmarterNpcTargeting, "smarterNpcTargeting", false); set => SetRule(R.SmarterNpcTargeting, "smarterNpcTargeting", value); }
+        /// <summary>Remake (players' request 2026-10-24): fighters without a secondary of their own carry rockets or missiles
+        /// at the difficulty's share (World.NpcShip.NpcMissileShare / NpcMissileItem). Off = the original: only the Wanted
+        /// ships and Harval. A session rule.</summary>
+        public static bool NpcMissiles { get => Rule(R.NpcMissiles, "npcMissiles", false); set => SetRule(R.NpcMissiles, "npcMissiles", value); }
+        /// <summary>Remake (players' request 2026-10-20): fighters without a shield of their own get one of a third of their
+        /// hull, recharging in 20 s (World.NpcShip.NpcShield). Off = the original: NPCs have hull only. A session rule.</summary>
+        public static bool NpcShields { get => Rule(R.NpcShields, "npcShields", false); set => SetRule(R.NpcShields, "npcShields", value); }
+        /// <summary>Remake (players' request 2026-10-20, "Static NPC ship & Loot scaling"): NPCs in ordinary orbits are as strong
+        /// as their system is dangerous, not as the player's level, and Risky / Dangerous systems drop better loot (Flight.NpcTables
+        /// .NpcRank / RollLoot). Off = the original: NPCs follow the player's level. A session rule.</summary>
+        public static bool SystemScaling { get => Rule(R.SystemScaling, "systemScaling", false); set => SetRule(R.SystemScaling, "systemScaling", value); }
+        /// <summary>Remake (players' request 2026-11-13, lasers in PvP): the beams' auto-aim (WeaponSystem.BeamTarget) takes
+        /// other players' ships too. On = as before (the original has no players); a session rule, set by the host.</summary>
+        public static bool BeamAimPlayers { get => Rule(R.BeamAimPlayers, "beamAimPlayers", true); set => SetRule(R.BeamAimPlayers, "beamAimPlayers", value); }
         /// <summary>Remake (players' suggestion): the capital ships fight back (World.CapitalShips): escorts, stronger turrets,
         /// a killable carrier and Vossk battleship with loot, the carrier's Inflicts and its resupply dock. Off = the original.
         /// A session rule.</summary>
@@ -716,6 +744,10 @@ namespace GoF2Remake.Data
             if (HasSavedRule(SavedGameRules.CloakBay)) m |= R.CloakBay;
             if (GetBool("empBreaksCloak", false)) m |= R.EmpBreaksCloak;
             if (GetBool("smarterNpcTargeting", false)) m |= R.SmarterNpcTargeting;
+            if (GetBool("npcMissiles", false)) m |= R.NpcMissiles;
+            if (GetBool("npcShields", false)) m |= R.NpcShields;
+            if (GetBool("systemScaling", false)) m |= R.SystemScaling;
+            if (GetBool("beamAimPlayers", true)) m |= R.BeamAimPlayers;
             if (GetBool("es2Aiming", false)) m |= R.Es2Aiming;
             if (GetBool("es2NpcFlight", false)) m |= R.Es2NpcFlight;
             if (HasSavedRule(SavedGameRules.DerelictWrecks)) m |= R.DerelictWrecks;
@@ -762,6 +794,15 @@ namespace GoF2Remake.Data
         /// <summary>Remake: the base game's Khador Slipstream (gof2:khador_slipstream, Shop.SlipstreamOff); off = the game without
         /// it: Khador doesn't offer its blueprint and a mounted one neither cruises nor leaves the system. Mod drives keep theirs.</summary>
         public static bool KhadorSlipstream { get => HasSavedRule(SavedGameRules.KhadorSlipstream); set => SetSavedRule(SavedGameRules.KhadorSlipstream, value); }
+
+        /// <summary>Remake (players' request 2026-10-28, the user's 2026-11-29): the base game's Ka'ruuk stasis cradle
+        /// (gof2:karuuk, Shop.CradleOff), Vossk shops' equipment that slows the volatile goods' build-up; off = the game
+        /// without it: no shop or loot has it and a mounted one does nothing. Chosen per game, like the Slipstream.</summary>
+        public static bool StasisCradle { get => HasSavedRule(SavedGameRules.StasisCradle); set => SetSavedRule(SavedGameRules.StasisCradle, value); }
+
+        /// <summary>Remake (the user's design 2026-11-29): the crew (Data.Crew): bar pilots kept, equipped and paid by flight
+        /// time, who level up and die for good; off = the original's bar wingmen only. Per game; single player only.</summary>
+        public static bool CrewRule { get => HasSavedRule(SavedGameRules.Crew) && !NetSession.Active; set => SetSavedRule(SavedGameRules.Crew, value); }
 
         /// <summary>Remake (players' wish, Discord 2026-10-18: freighter wrecks that keep turning up): now and then an orbit
         /// holds a derelict freighter to hack for its cargo (TrafficPlan.Build, Traffic.OnHackWon). A session rule (the
@@ -858,7 +899,7 @@ namespace GoF2Remake.Data
         {
             int rules = LocalRules();
             foreach (int bit in new[] { R.CloakLosesPursuers, R.InformerOriginalRule,
-                                        R.KaamoKeepsEquipment, R.EmpBreaksCloak, R.SmarterNpcTargeting,
+                                        R.KaamoKeepsEquipment, R.EmpBreaksCloak, R.SmarterNpcTargeting, R.NpcMissiles, R.NpcShields, R.SystemScaling,
                                         R.Es2Aiming, R.Es2NpcFlight, R.DogfightOriginal, R.DogfightEvery, R.DogfightEs2 })
                 GameHooks.RuleChangedByHost?.Invoke(bit, (rules & bit) != 0);
             int collision = LocalCollision;
@@ -1018,10 +1059,17 @@ namespace GoF2Remake.Data
 
         /// <summary>The keyboard / controller hint rows of the HUDs (the touch controls always show).</summary>
         public static bool InputHints { get => GetBool("inputHints", false); set => SetBool("inputHints", value); }
+        /// <summary>Remake (the user's wish 2026-11-29: "less in your face"): the station's "Level N · XP to level N+1" line and
+        /// the level-up notices (UI.PlayerLevel); off hides them. The Status window still shows the level.</summary>
+        public static bool ShowPlayerLevel { get => GetBool("showPlayerLevel", true); set => SetBool("showPlayerLevel", value); }
         /// <summary>Remake (immersion): how much of the flight HUD shows (FlightHud: `.hud-minimal` / `.hud-off`). 0 Full;
         /// 1 Minimal = the crosshair, lock ring, action prompt, missile warning, charge bar and HUD messages; 2 Off = only
         /// the HUD messages. Menus, conversations, the radio, the minigames and the touch controls always show.</summary>
         public const int HudFull = 0, HudMinimal = 1, HudOff = 2;
+        /// <summary>Remake (Data.Crew, the user's wish): what a crew pilot's hold does when they die: every stack drops as
+        /// crates, half of each (rounded up), or it is all destroyed.</summary>
+        public const int CrewCargoAll = 0, CrewCargoHalf = 1, CrewCargoNone = 2;
+        public static int CrewCargoDrop { get => Mathf.Clamp(Mathf.RoundToInt(Get("crewCargoDrop", CrewCargoHalf)), CrewCargoAll, CrewCargoNone); set => Set("crewCargoDrop", Mathf.Clamp(value, CrewCargoAll, CrewCargoNone)); }
         public static int HudMode { get => Mathf.Clamp(Mathf.RoundToInt(Get("hudMode", HudFull)), HudFull, HudOff); set => Set("hudMode", Mathf.Clamp(value, HudFull, HudOff)); }
         /// <summary>Remake (docs/UI-DESIGN.md "HUD"): the flight HUD's panels (status bars, readouts, lock plate, messages,
         /// hints, crosshair) at 70..150 % of their size, apart from the menus' Interface size (FlightHud.ApplyHudLook).</summary>
@@ -1190,6 +1238,20 @@ namespace GoF2Remake.Data
         }
         static string uiFont;
 
+        /// <summary>Remake (a players' request): cargo the automatic tractor beams (attr 23's modes, tractorTargets' extra
+        /// beams) leave floating, by Session.ItemRef; a salvage lock still takes it. Switched on the pause menu's Jettison page.</summary>
+        public static bool TractorSkips(int item) => TractorSkipSet.Count > 0 && TractorSkipSet.Contains(Session.ItemRef(item));   // per crate per frame: no string when empty
+        public static void SetTractorSkip(int item, bool skip)
+        {
+            var set = TractorSkipSet;
+            if (!(skip ? set.Add(Session.ItemRef(item)) : set.Remove(Session.ItemRef(item)))) return;
+            PlayerPrefs.SetString(Prefix + "tractorSkip", string.Join(" ", set));
+            PlayerPrefs.Save();
+        }
+        static HashSet<string> TractorSkipSet => tractorSkip ??= new HashSet<string>(
+            PlayerPrefs.GetString(Prefix + "tractorSkip", "").Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        static HashSet<string> tractorSkip;
+
         /// <summary>Remake: Options > Graphics "Interface width": the HUD and menus in a centred 16:9 or 21:9 band on a wider
         /// screen, or the full width (UiLayout.OptionInsets).</summary>
         public const int UiWidth16x9 = 0, UiWidth21x9 = 1, UiWidthFull = 2;
@@ -1270,7 +1332,7 @@ namespace GoF2Remake.Data
             "musicTrack.specters2", "musicTrack.wanted" };
         public static readonly string[] GraphicsKeys =
         {
-            "displayMode", "resolutionWidth", "resolutionHeight", "frameRate", "quality", "fireSmoke", "fog", "detailDistance", "textureFiltering", "renderScale", "upscaler", "upscalerQuality", "dlssPreset", "fsr4Lite", "frameGeneration", "frameGenerationProvider", "frameGenerationTarget", "reflex", "antiLag", "neuralRendering", "neuralRenderingIntensity", "neuralRenderingTone", "neuralRenderingStructure", "neuralRenderingSkin", "neuralRenderingQuality", "nisSharpness", "dynamicVibrance", "dynamicVibranceIntensity", "dynamicVibranceSaturation",
+            "displayMode", "resolutionWidth", "resolutionHeight", "frameRate", "quality", "fireSmoke", "fog", "detailDistance", "textureFiltering", "renderScale", "upscaler", "upscalerQuality", "dlssPreset", "fsr4Lite", "frameGeneration", "frameGenerationProvider", "frameGenerationTarget", "reflex", "antiLag", "neuralRendering", "neuralRenderingIntensity", "neuralRenderingTone", "neuralRenderingStructure", "neuralRenderingSkin", "neuralRenderingQuality", "nisSharpness", "sharpening", "muzzleLights", "dynamicVibrance", "dynamicVibranceIntensity", "dynamicVibranceSaturation",
             "hdr", "hdrPaperWhite", "hdrDetectLimits", "hdrPeak", "hdrBlack", "hdrTonemapping", "hdrAcesPreset", "hdrRangeReduction", "hdrHueShift",
             "msaa", "postAa", "textureQuality", "brightness", "bloom", "bloomStyle", "bloomStrength", "hangarShadows", "lods", "hangarDof", "hangarRobots", "barRobots", "lensFlare", "liveSkies", "skyStyle", "nebulaClouds", "npcPlayerEngines", "rebuiltPlanets", "hdResources", "remasteredEffects", "fov",
             "cameraShake", "originalChaseCamera", "es2FreeFlightCamera", "uiWidth", "uiMargin", "screenCutout", "showFps", "fpsPosition", "gameCursor",
@@ -1278,15 +1340,15 @@ namespace GoF2Remake.Data
         };
         public static readonly string[] ControlsKeys =
         {
-            "tiltSteering", "tiltSensitivity", "sensitivity", "keyAutofire", "levelPitch", "autoRoll", "boostToggle", "invertPitch", "invertYaw", "invertDrillY", "invertDrillX", "invertOrbitY", "invertOrbitX", "cockpitInCycle", "gyroSteering", "gyroSensitivity", "mouseSteering", "mouseDeadzone", "mouseSensitivity", "vrGrabControls", "haptics", "stickDeadzone", "touchLeftHeight", "touchRightHeight", "floatingTouchStick", "touchOpacity", "padGlyphs", "nintendoLayout",
+            "tiltSteering", "tiltSensitivity", "sensitivity", "keyAutofire", "levelPitch", "autoRoll", "boostToggle", "invertPitch", "invertYaw", "invertDrillY", "invertDrillX", "invertTurretY", "invertTurretX", "invertOrbitY", "invertOrbitX", "cockpitInCycle", "gyroSteering", "gyroSensitivity", "mouseSteering", "mouseDeadzone", "mouseSensitivity", "vrGrabControls", "haptics", "stickDeadzone", "touchLeftHeight", "touchRightHeight", "floatingTouchStick", "touchOpacity", "padGlyphs", "nintendoLayout",
         };
         public static readonly string[] CosmeticsKeys =
         {
-            "cosmeticExperienceCustom", "launchCamera", "hangarFlights", "shopByCategory", "kaamoSpecialUiFeatures", "originalUi", "dyingCargoMarkers", "autoAdvanceDialogue", "animatedDialogue", "inputHints", "hintScale", "hudMode", "hudScale", "hudOpacity", "farShipMarkers", "markerDistance", "interstellarDistance", "systemMapAnimationSpeed", "autoJumpgate",
+            "cosmeticExperienceCustom", "launchCamera", "hangarFlights", "shopByCategory", "kaamoSpecialUiFeatures", "originalUi", "dyingCargoMarkers", "autoAdvanceDialogue", "animatedDialogue", "inputHints", "hintScale", "hudMode", "hudScale", "hudOpacity", "farShipMarkers", "markerDistance", "interstellarDistance", "systemMapAnimationSpeed", "autoJumpgate", "showPlayerLevel",
         };
         public static readonly string[] GameplayKeys =
         {
-            "gameplayExperienceCustom", "informerOriginalRule", "stationScale", "collisionDamage", "kaamoKeepsEquipment", "originalTargetLock", "keepEnemyLock", "modShipTraffic", "cloakLosesPursuers", "empBreaksCloak", "bombArming", "smarterNpcTargeting", "npcDogfight", "es2Aiming", "es2NpcFlight", "shipCollision", "preciseShipCollision", "playOnInConversations", "fastForwardCruise", "hostileAutopilotFastForward", "turretLeadAim", "remakeFreeLook", "flightStyle", "showStoryStep", "speedrunTimer", "speedrunSplits", "speedrunLength", "speedrunTiming", "speedrunCompare", "speedrunPosition", "speedrunLiveSplit",
+            "gameplayExperienceCustom", "informerOriginalRule", "stationScale", "collisionDamage", "kaamoKeepsEquipment", "originalTargetLock", "keepEnemyLock", "modShipTraffic", "cloakLosesPursuers", "empBreaksCloak", "bombArming", "ownBlastDamage", "targetLead", "smarterNpcTargeting", "npcMissiles", "npcShields", "systemScaling", "npcDogfight", "es2Aiming", "es2NpcFlight", "shipCollision", "preciseShipCollision", "playOnInConversations", "fastForwardCruise", "hostileAutopilotFastForward", "turretLeadAim", "remakeFreeLook", "flightStyle", "crewCargoDrop", "showStoryStep", "speedrunTimer", "speedrunSplits", "speedrunLength", "speedrunTiming", "speedrunCompare", "speedrunPosition", "speedrunLiveSplit",
         };
         public static readonly string[] LanguageKeys = { "voiceLanguage" };
         public static readonly string[] AccessibilityKeys = { "discordPresence", "uiScale", "uiTextScale", "uiFont", "highContrast", "reduceMotion", "colorblindMarkers", "cursorSize", "dialogueHighlights" };

@@ -164,6 +164,8 @@ namespace GoF2Remake.UI
             Toggle(X("capitalShips", "Capital ship enhancements"), SavedGameRules.CapitalShips);
             Toggle(X("derelictWrecks", "Derelict freighters"), SavedGameRules.DerelictWrecks);
             Toggle(X("khadorSlipstream", "Khador Slipstream"), SavedGameRules.KhadorSlipstream);
+            Toggle(X("stasisCradle", "Ka'ruuk stasis cradle"), SavedGameRules.StasisCradle);
+            Toggle(X("crew", "Crew"), SavedGameRules.Crew);   // remake (Data.Crew); turned off, the crew stays saved and waits
         }
 
         /// <summary>The Load panel as itself, or as the co-op host's save picker (coopSlotPick, OpenCoopSlots): its own title,

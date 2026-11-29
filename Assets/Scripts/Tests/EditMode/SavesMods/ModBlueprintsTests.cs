@@ -92,7 +92,7 @@ namespace GoF2Remake.Tests
             ModOn();
             var db = Database.Load();
             int deed = ModContent.ItemIndexOf("t_bp:blueprint:yacht_bp");
-            Assert.AreEqual(235, deed, "numbered after the mod's items and the base content's");
+            Assert.AreEqual(236, deed, "numbered after the mod's items and the base content's");
             var item = db.Item(deed);
             Assert.IsNotNull(item);
             Assert.IsTrue(item.modded);

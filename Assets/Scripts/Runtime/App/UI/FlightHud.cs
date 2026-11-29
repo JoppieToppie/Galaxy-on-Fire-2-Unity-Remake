@@ -106,7 +106,8 @@ namespace GoF2Remake.UI
         int menuIndex, lastMenuMove, menuOpenedFrame;
         WeaponSystem weapons;
         float hitFlashMs;
-        const float CrosshairDistanceMeters = 22000f * 0.05f;   // 0x46abe000
+        // 0x46abe000 (22000 units); remake mods: the flown ship's "crosshairDistance" (Modding.ModShipView.CrosshairMeters)
+        static float CrosshairDistanceMeters => Modding.ModShipView.CrosshairMeters;
         TouchControls touch;
         float quickMenuCheck;
         bool quickMenuEntries;
@@ -483,6 +484,8 @@ namespace GoF2Remake.UI
                 flashLayer.style.opacity = flash;
                 if (flash > 0.002f) flashLayer.BringToFront();
             }
+            // Remake (the user's request 2026-11-29): a level gained in flight (a kill, ore) on the message plate.
+            if (Time.frameCount % 30 == 0 && PlayerLevel.LevelUp() is string up && Settings.ShowPlayerLevel) miningView?.ShowMessage(up, 2);
             // The layout first: the Mod Builder's space screen below shares this panel and its scale.
             if (lastScreen != ScreenSize() || lastSafeArea != Screen.safeArea || lastLayout != UiLayout.Revision) UpdateLayout();
             // Remake: the Mod Builder's work in space (Stations, Weapon fx): its own screen instead of the HUD.
@@ -902,7 +905,7 @@ namespace GoF2Remake.UI
             missileWarning?.Update(level.Player != null ? level.Player.transform : null, Camera.main,
                                    !cinematic && level.LaunchCameraOver && health != null && !health.Dead,
                                    level.Player != null && level.Player.Model != null && level.Player.Model.HasBooster, Time.deltaTime * 1000f);
-            cooldownView?.Update(level.Database, level.Player, level.Cloak, level.Extender, level.Devices, weapons, !cinematic && level.LaunchCameraOver && InputMode.Current != InputKind.Touch);
+            cooldownView?.Update(level.Database, level.Player, level.Cloak, level.Extender, level.Devices, weapons, !cinematic && level.LaunchCameraOver && InputMode.Current != InputKind.Touch, FirstAuto());
             // The Ultrascan's class-A letters: Radar::draw too, so not during the launch camera or a cinematic. The range is the
             // level's asteroid field (Level+0xc4), not the autopilot's "Asteroid field" entry: the Void's crystal field has none
             // (players' report: no letters there).

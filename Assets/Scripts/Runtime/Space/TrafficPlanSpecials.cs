@@ -17,7 +17,7 @@ namespace GoF2Remake.Flight
         static void AddWanted(List<SpawnSpec> list, WantedData w, Vector3 wpLocal)
         {
             int race = w.race < 4 || (w.IsMod && Modding.ModRaces.Is(w.race)) ? w.race : Standing.Pirate;   // (a mod's own race)
-            int h = 15 * Mathf.Min(Session.Rank, 20) + w.hitpoints + 4 * 45;
+            int h = 15 * Mathf.Min(NpcTables.NpcRank, 20) + w.hitpoints + 4 * 45;   // (remake option: the system's level)
             int hull = (int)(h * Session.DifficultyFactor);
             list.Add(new SpawnSpec
             {

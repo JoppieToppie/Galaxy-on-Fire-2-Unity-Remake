@@ -164,6 +164,10 @@ namespace GoF2Remake.Data
         public static int SecurityOf(SystemData s) =>
             s == null ? 0 : s.index == KaamoClub.SystemIndex && Session.KaamoState > 1 ? 3 : s.securityLevel;
 
+        /// <summary>Remake option (Settings.SystemScaling): a system's enemy level by its security (0 Dangerous .. 3 Secure):
+        /// 16 / 11 / 6 / 2 (Flight.NpcTables.RollSystemRank adds +-3 a visit; the star map and the pirate board show it).</summary>
+        public static int SystemLevel(int security) => new[] { 16, 11, 6, 2 }[Mathf.Clamp(security, 0, 3)];
+
         public static bool HasOwner(int system) => system != 23 && system != 24 && system != 26 && system != 32 && system != 33;
 
         /// <summary>The galaxy-view sun sprite position (game units).</summary>

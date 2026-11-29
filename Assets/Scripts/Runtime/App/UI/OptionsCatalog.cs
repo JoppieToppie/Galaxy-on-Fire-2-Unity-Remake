@@ -489,6 +489,8 @@ namespace GoF2Remake.UI
             ["invertYaw"] = ("invertXHelp", "Pushing left turns the ship right."),
             ["invertDrillY"] = ("invertDrillHelp", "Reverses the drill's movement in the mining game."),
             ["invertDrillX"] = ("invertDrillHelp", "Reverses the drill's movement in the mining game."),
+            ["invertTurretY"] = ("invertTurretHelp", "Reverses the aim of a turret you steer yourself. Until you change it, it follows the flight's invert option."),
+            ["invertTurretX"] = ("invertTurretHelp", "Reverses the aim of a turret you steer yourself. Until you change it, it follows the flight's invert option."),
             ["gyroSteering"] = ("gyroSteeringHelp", "Tilt the controller to steer: forward and back to pitch, sideways like a wheel to turn. Level out re-centres it."),
             ["gyroSensitivity"] = ("gyroSensitivityHelp", "How strongly tilting the controller turns the ship."),
             ["mouseSteering"] = ("mouseSteeringHelp", "The mouse steers the ship. Off: the cursor clicks the on-screen buttons. M or the middle mouse button switches it in flight."),

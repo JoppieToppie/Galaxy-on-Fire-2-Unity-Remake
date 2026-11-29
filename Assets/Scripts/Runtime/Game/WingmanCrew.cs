@@ -11,10 +11,15 @@ namespace GoF2Remake.Data
     public class WingmanCrew
     {
         public const string Kill = "kill", Lost = "lost", Help = "help", Thanks = "thanks", Warn = "warn", PlayerDown = "playerDown";
-        public static readonly string[] LineKinds = { Kill, Lost, Help, Thanks, Warn, PlayerDown };
+        /// <summary>Remake (Data.Crew): a crew pilot's own kinds too: their last words, the static after, a new level ("{0}" the
+        /// level), mourning another ("{0}" their name).</summary>
+        public const string Death = "death", Static = "static", Level = "level", Mourn = "mourn";
+        public static readonly string[] LineKinds = { Kill, Lost, Help, Thanks, Warn, PlayerDown, Death, Static, Level, Mourn };
 
         public Modding.ModInfo mod;
         public int chance = 40;
+        /// <summary>Remake (Data.Crew): % of the bars' crew pilots (AgentOffer.Crew) who start in one of its ships (default 0).</summary>
+        public int crewChance;
         /// <summary>The ships its crews fly (ship indices; the mod's ships with a "wingmanDevice" unless "ships" names them).</summary>
         public List<int> ships = new List<int>();
         public readonly Dictionary<string, List<string>> lines = new Dictionary<string, List<string>>();

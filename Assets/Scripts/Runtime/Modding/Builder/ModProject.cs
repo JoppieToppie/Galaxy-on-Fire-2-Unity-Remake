@@ -145,7 +145,7 @@ namespace GoF2Remake.Modding
             if (json["mounts"] is JArray a)
                 foreach (var m in a.OfType<JObject>())
                 {
-                    try { Mounts.Add(JsonUtility.FromJson<WeaponMount>(m.ToString())); } catch { }
+                    try { Mounts.Add(ModContent.ReadMount(m)); } catch { }
                 }
         }
 
@@ -166,7 +166,7 @@ namespace GoF2Remake.Modding
             direction = m.direction != null ? (float[])m.direction.Clone() : null,
             rotation = m.rotation != null ? (float[])m.rotation.Clone() : null,
             launchRotation = m.launchRotation != null ? (float[])m.launchRotation.Clone() : null,
-            lockDelayMs = m.lockDelayMs,
+            lockDelayMs = m.lockDelayMs, accepts = m.accepts != null ? (string[])m.accepts.Clone() : null,
             nodes = m.nodes != null ? (string[])m.nodes.Clone() : null, fxScale = m.fxScale, socketScale = m.socketScale,
         };
 
@@ -216,6 +216,21 @@ namespace GoF2Remake.Modding
                 if (!(json["traffic"] is JObject t)) json["traffic"] = t = new JObject();
                 t["races"] = new JArray(value.Select(ProjectEntry.RefToken));
             }
+        }
+        /// <summary>ships.json "integrated" (ModContent.ApplyIntegrated): one key's value, null = not given (a new ship: none,
+        /// an override: the original's). Setting null removes the key, and "integrated" with its last one.</summary>
+        public JToken Integrated(string key) => json["integrated"] is JObject o ? o[key] : null;
+        public void SetIntegrated(string key, JToken value)
+        {
+            if (value == null) { if (json["integrated"] is JObject old) { old.Remove(key); if (!old.HasValues) json.Remove("integrated"); } return; }
+            if (!(json["integrated"] is JObject o)) json["integrated"] = o = new JObject();
+            o[key] = value;
+        }
+        /// <summary>"integrated" "items": equipment built in (a secondary's amount its starting ammo).</summary>
+        public List<ProjectStack> BuiltInItems
+        {
+            get => ProjectStack.Read(Integrated("items"));
+            set => SetIntegrated("items", value == null || value.Count == 0 ? null : ProjectStack.Write(value));
         }
         public int Armor { get => I("armor", 100); set => json["armor"] = value; }
         public int Cargo { get => I("cargo", 0); set => json["cargo"] = value; }
@@ -422,6 +437,8 @@ namespace GoF2Remake.Modding
             if (m.launchRotation != null && m.launchRotation.Length >= 4) e["launchRotation"] = Floats(m.launchRotation, 4);
             else if (m.launchRotation != null && m.launchRotation.Length >= 3) e["launchRotation"] = Floats(m.launchRotation, 3);
             if (m.lockDelayMs > 0) e["lockDelayMs"] = m.lockDelayMs;
+            if (m.slotType >= 0 && m.slotType <= 2 && m.accepts != null && m.accepts.Length > 0)
+                e["accepts"] = new JArray(m.accepts.Select(a => int.TryParse(a, out int n) ? (JToken)n : a));
             if (m.nodes != null && m.nodes.Length > 0) e["nodes"] = new JArray(m.nodes);
             if (m.fxScale > 0f) e["fxScale"] = (float)Math.Round(m.fxScale, 3);
             if (m.socketScale > 0f) e["socketScale"] = (float)Math.Round(m.socketScale, 3);

@@ -22,7 +22,9 @@ namespace GoF2Remake.Multiplayer
                          CloakBay = SessionRules.CloakBay, EmpBreaksCloak = SessionRules.EmpBreaksCloak,
                          SmarterNpcTargeting = SessionRules.SmarterNpcTargeting, PreciseShipCollision = SessionRules.PreciseShipCollision,
                          OriginalCollision = SessionRules.OriginalCollision, Es2Aiming = SessionRules.Es2Aiming,
-                         Es2NpcFlight = SessionRules.Es2NpcFlight, DerelictWrecks = SessionRules.DerelictWrecks;
+                         Es2NpcFlight = SessionRules.Es2NpcFlight, DerelictWrecks = SessionRules.DerelictWrecks,
+                         NpcMissiles = SessionRules.NpcMissiles, NpcShields = SessionRules.NpcShields,
+                         BeamAimPlayers = SessionRules.BeamAimPlayers, SystemScaling = SessionRules.SystemScaling;
 
         /// <summary>One rule: its bit, the server setting's key, the command-line flag that sets it the other way from
         /// its default, the server window's label, and the option's default.</summary>
@@ -47,6 +49,10 @@ namespace GoF2Remake.Multiplayer
             new Rule { bit = Es2Aiming, key = "es2aiming", flag = "-es2aiming", label = "EVERSPACE 2 NPC aiming", fallback = false },
             new Rule { bit = Es2NpcFlight, key = "es2flight", flag = "-es2flight", label = "EVERSPACE 2 NPC flight", fallback = false },
             new Rule { bit = DerelictWrecks, key = "derelicts", flag = "-derelicts", label = "Derelict freighters", fallback = false },
+            new Rule { bit = NpcMissiles, key = "npcmissiles", flag = "-npcmissiles", label = "Enemy fighters fire missiles", fallback = false },
+            new Rule { bit = NpcShields, key = "npcshields", flag = "-npcshields", label = "Enemy shields", fallback = false },
+            new Rule { bit = BeamAimPlayers, key = "beamaimpvp", flag = "-nobeamaimpvp", label = "Beams auto-aim at players", fallback = true },
+            new Rule { bit = SystemScaling, key = "systemscaling", flag = "-systemscaling", label = "Enemies by system danger", fallback = false },
         };
 
         /// <summary>Every rule at its option's default (a dedicated server's start).</summary>

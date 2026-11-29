@@ -145,6 +145,8 @@ namespace GoF2Remake.Flight
         public bool customDeath;
         /// <summary>Asked when the hull runs out: true = saved (PlayerEgo::tryToStartEmergencySystem).</summary>
         [NonSerialized] public Func<bool> SaveFromDeath;
+        /// <summary>Remake (Data.Crew): a line after the lock plate's name (a crew pilot's doing, NpcShip.CrewStatus).</summary>
+        [NonSerialized] public Func<string> PlateStatus;
         /// <summary>Takes no damage (a sentry gun's first 3 s, Player+0xc2 cleared).</summary>
         [NonSerialized] public bool invulnerable;
         /// <summary>Remake mods (World.CapitalSubsystems): every hit x this (a capital ship behind its shield generators: 0 = it

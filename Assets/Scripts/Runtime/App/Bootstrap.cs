@@ -71,6 +71,7 @@ namespace GoF2Remake
             UwpDisplay.Install();                 // UWP: the display's real pixel size (a 4K TV, an Xbox), not its view pixels
 #endif
             Visuals.ClassicBloomPass.Install();   // the "Original" bloom option
+            Visuals.SharpenPass.Install();        // remake (#334): Options > Graphics "Sharpening" (AMD CAS)
             Visuals.RadialBlurPass.Install();     // Modified: the original's boost blur (post effect 0x1400002), always on
             Visuals.PreTransformGuard.Install();  // Android Vulkan: the scene never drawn straight to the pre-rotated back buffer
             FrameGeneration.Install();            // Windows D3D12, NVIDIA: DLSS Frame Generation and Reflex (Streamline)

@@ -135,6 +135,7 @@ namespace GoF2Remake.UI
                 if (chatter.portrait == null && StoryTable.IsNarration(chatter.speakerId)) radioReveal.Clear();
                 else radioReveal.Begin(chatter.text, chatterAlien, voiceClip);
                 if (voiceClip != null && voiceSource != null) { voiceSource.clip = GoF2Remake.Modding.ModSounds.Get(voiceClip); voiceSource.volume = Settings.VoiceVolume; voiceSource.Play(); }
+                else if (chatter.hiss && voiceSource != null) { voiceSource.clip = RadioHiss.Clip; voiceSource.volume = Settings.VoiceVolume * 0.7f; voiceSource.Play(); }   // remake (Data.Crew)
                 return;
             }
             shownChatter = null;

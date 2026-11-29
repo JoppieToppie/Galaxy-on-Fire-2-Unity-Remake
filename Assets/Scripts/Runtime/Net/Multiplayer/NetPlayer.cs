@@ -739,11 +739,11 @@ namespace GoF2Remake.Multiplayer
             var by = NetSquad.Find(shooter);
             if (!NetGuard.SameOrbit(by, this) || NetSquad.Same(by, this)) return;
             if (!by.CollisionModeCompliant) { by.CheckReportedCollisionMode(); return; }
-            EmpRpc(emp, shooter);
+            EmpRpc((int)((long)emp * NetGame.EmpShieldPercent / 100), shooter);   // the session's share (server setting "empshield")
         }
 
-        /// <summary>The checked EMP (EmpUpRpc): players have no EMP pool, so it drains that much shield and shows the
-        /// lightning for 1.5 s (a remake pick).</summary>
+        /// <summary>The checked EMP (EmpUpRpc): players have no EMP pool, so it drains that much shield (the server's
+        /// NetGame.EmpShieldPercent of the hit) and shows the lightning for 1.5 s (a remake pick).</summary>
         [Rpc(SendTo.Owner, InvokePermission = RpcInvokePermission.Server)]
         void EmpRpc(int emp, ulong shooter)
         {

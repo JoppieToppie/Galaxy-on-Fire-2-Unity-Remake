@@ -11,7 +11,7 @@ namespace GoF2Remake.Modding
     public sealed class BaseContentSource : ModSource
     {
         const string Root = "GoF2Base/";
-        static readonly string[] All = { ModManifest.FileName, "items.json", "blueprints.json", "icons/khador_slipstream.png" };
+        static readonly string[] All = { ModManifest.FileName, "items.json", "blueprints.json", "icons/khador_slipstream.png", "icons/karuuk.png" };
 
         public BaseContentSource() { Location = "GoF2Base"; }
 

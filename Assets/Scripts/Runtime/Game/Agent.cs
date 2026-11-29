@@ -22,9 +22,10 @@ namespace GoF2Remake.Data
         public const int Mission = 0, SmallTalk = 1, SellItem = 2, SellBlueprint = 3, SellSystem = 4, Purchase = 5,
                          Wingmen = 6, Diplomat = 7, SellMod = 8, KaamoSpecial = 9, ShipDealer = 10,
                          EventMission = 11,   // remake multiplayer: an event graph's bar mission (EventMissions)
-                         SellShip = 12;       // remake: a custom ship's lounge seller (custom_ships.json "lounge"), sold on
+                         SellShip = 12,       // remake: a custom ship's lounge seller (custom_ships.json "lounge"), sold on
                                               // trade-in. Was 11 before the multiplayer event missions took it: SaveGame
                                               // turns a saved 11 with a ship on offer back into 12.
+                         Crew = 13;           // remake (SavedGameRules.Crew): a pilot who joins the crew (Data.Crew)
     }
 
     /// <summary>Mission types (Mission::getName = text 354 + type).</summary>
@@ -107,8 +108,11 @@ namespace GoF2Remake.Data
         /// <summary>Offer 10 (agent 26, the Kaamo Club's dealer) and 11 (a custom ship's seller): the ship on offer (-1 = none
         /// left); its price in sellPrice.</summary>
         public int sellShip = -1;
-        /// <summary>Agent+0x58: wingmen / diplomat price.</summary>
+        /// <summary>Agent+0x58: wingmen / diplomat price (remake: a crew pilot's, Crew.HirePrice).</summary>
         public int costs;
+        /// <summary>Remake (AgentOffer.Crew): the pilot's level (Crew.FromAgent builds the rest from the agent) and a mod
+        /// crew's ship they start in (wingmen.json "crewChance"; -1 = a cheap hull of the game's).</summary>
+        public int crewLevel, crewShip = -1;
         /// <summary>Remake mods: a diplomat's mod race (ModRaces; -1: a game race's, 'race'). 'race' is then the mod race's
         /// look, which the visitor's face and name follow.</summary>
         [UnityEngine.Serialization.FormerlySerializedAs("faction")] public int modRace = -1;

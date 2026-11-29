@@ -6,6 +6,7 @@
     <ui:Style src="../Dialogue/Dialogue.uss" />
     <ui:Style src="Lounge.uss" />
     <ui:Style src="Status.uss" />
+    <ui:Style src="Crew.uss" />
     <ui:VisualElement name="stationRoot" class="station-root" picking-mode="Ignore">
         <ui:VisualElement class="side-shade" picking-mode="Ignore" />
         <ui:VisualElement class="bottom-shade" picking-mode="Ignore" />
@@ -21,6 +22,7 @@
             <ui:VisualElement name="fundsBar" class="station-funds" picking-mode="Ignore">
                 <ui:Label name="fundsCredits" class="station-funds-credits gof-semibold" picking-mode="Ignore" />
                 <ui:Label name="fundsCargo" class="station-funds-cargo gof-semibold" picking-mode="Ignore" />
+                <ui:Label name="fundsLevel" class="station-funds-cargo station-funds-level gof-semibold" picking-mode="Ignore" />
             </ui:VisualElement>
 
             <ui:VisualElement name="sidePanel" class="side-panel" picking-mode="Ignore">

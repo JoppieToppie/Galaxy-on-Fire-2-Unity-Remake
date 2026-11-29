@@ -122,7 +122,7 @@ namespace GoF2Remake.UI
             lines.AddToClassList("status-pilot-lines");
             pilot.Add(lines);
             Line(lines, ItemInfo.Credits(Session.Credits), true);
-            Line(lines, $"{T(321)} {Session.Rank}", false);
+            Line(lines, PlayerLevel.Line(), false);   // remake: with the XP to the next level
             int minutes = (int)(Session.PlaySeconds / 60f);
             Line(lines, $"{minutes / 60:00}:{minutes % 60:00}", false);
 

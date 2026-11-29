@@ -139,12 +139,17 @@ namespace GoF2Remake.UI
                 detailSub.text = $"{ItemInfo.Category(it)}  ·  {T(133)} {it.techLevel}";
                 foreach (var (label, value) in ItemInfo.ItemStats(it)) AddStat(label, value);
                 detailText.text = ItemInfo.ItemText(db, it, hangar.SystemIndex);
+                // Remake (players' request): where it was last for sale, when this shop has none (Session.StockSeen).
+                int seen = Session.StockSeenAt(item);
+                if (seen >= 0 && seen != hangar.Station && hangar.StockOf(item) <= 0 && db.Stations.Find(st => st.index == seen) is StationData seenAt)
+                    detailText.text += "\n\n" + Localization.Extra("itemLastSeen", "Last seen for sale: {0} ({1})")
+                        .Replace("{0}", seenAt.name).Replace("{1}", seenAt.systemName);
 
                 if (selected.kind == RowKind.ShopItem)
                 {
                     tradeBox.RemoveFromClassList("trade-box--hidden");
-                    tradeStockLabel.text = T(136).UiCaps();
-                    tradeCargoLabel.text = T(183).UiCaps();
+                    tradeStockLabel.text = (hangar.TransferTo != null ? hangar.TransferTo.name : T(136)).UiCaps();   // remake: a crew hold's owner
+                    tradeCargoLabel.text = (Crew.CargoPartner != null ? Crew.CargoPartner.name : T(183)).UiCaps();   // remake: another crew hold
                     bool store = hangar.Storage;
                     sellLabel.text = "‹ " + (store ? Localization.Extra("shopStore", "STORE").OgCase() : Localization.Extra("shopSell", "SELL").OgCase());
                     buyLabel.text = (store ? Localization.Extra("shopTake", "TAKE").OgCase() : Localization.Extra("shopBuy", "BUY").OgCase()) + " ›";
@@ -162,6 +167,13 @@ namespace GoF2Remake.UI
                     tradePrice.EnableInClassList("trade-price--expensive", !store && price > Session.Credits);
                     sellButton.EnableInClassList("trade-arrow--disabled", cargo <= 0);
                     buyButton.EnableInClassList("trade-arrow--disabled", stock <= 0);
+                    // Remake (players' request, the "Sell All" thread): under a commodity, every commodity in the hold at once.
+                    if (actionButton2 != null && it.TypeId > 3 && hangar.HasCommoditiesToSell())
+                    {
+                        SetActionText(actionButton2, store ? Localization.Extra("shopStoreAllCargo", "STORE ALL CARGO").OgCase()
+                                                           : Localization.Extra("shopSellAllCargo", "SELL ALL CARGO").OgCase());
+                        actionButton2.RemoveFromClassList("detail-action--hidden");
+                    }
                 }
                 else if (selected.kind == RowKind.Slot)
                 {
@@ -179,7 +191,8 @@ namespace GoF2Remake.UI
                     var r = hangar.CanMount(item, out _);
                     // Modified: a jump drive on a ship with one built in stays pressable: it says why (HangarWindowActions).
                     bool driveBuiltIn = r == Hangar.Result.NotMountable && GalaxyMap.IsKhadorDrive(item) && GalaxyMap.HasIntegratedDrive(Session.ShipIndex);
-                    ShowAction(T(281).UiCaps(), r == Hangar.Result.Ok || r == Hangar.Result.Swap || driveBuiltIn);
+                    bool noHardpoint = r == Hangar.Result.NotMountable && hangar.NoMountTakes(item);   // says why too
+                    ShowAction(T(281).UiCaps(), r == Hangar.Result.Ok || r == Hangar.Result.Swap || driveBuiltIn || noHardpoint);
                 }
             }
             else if (selected.ship >= 0)
@@ -197,6 +210,10 @@ namespace GoF2Remake.UI
                     foreach (var (label, value, compare) in ItemInfo.ShipStatsCompared(s, hangar.ShipPrice(selected.ship), hullMods, current, Session.ShipMods))
                         AddStat(label, value, compare);
                 detailText.text = GameNames.ShipDescription(selected.ship);
+                // Remake (players' request): where a dealer last had this hull, when this one has none (Session.StockSeen).
+                int shipSeen = Session.ShipSeenAt(selected.ship);
+                if (shipSeen >= 0 && shipSeen != hangar.Station && !hangar.Stock.ships.Contains(selected.ship) && db.Stations.Find(st => st.index == shipSeen) is StationData shipAt)
+                    detailText.text += "\n\n" + Localization.Extra("itemLastSeen", "Last seen for sale: {0} ({1})").Replace("{0}", shipAt.name).Replace("{1}", shipAt.systemName);
                 if (selected.kind == RowKind.OwnShip) ItemInfo.FillModLines(detailMods, Session.ShipMods);
                 if (selected.kind == RowKind.ShopShip)
                 {
@@ -589,7 +606,7 @@ namespace GoF2Remake.UI
         void UpdateFooter()
         {
             UpdateRestock();
-            cargoLabel.text = $"{Localization.Get(184).UiCaps()}  {hangar.Load} / {hangar.MaxLoad} t";
+            cargoLabel.text = $"{(Crew.CargoPartner != null ? Crew.CargoPartner.name : Localization.Get(184)).UiCaps()}  {hangar.Load} / {hangar.MaxLoad} t";
             cargoLabel.EnableInClassList("footer-cargo--over", hangar.Overloaded);
             creditsLabel.text = ItemInfo.Credits(Session.Credits);
         }

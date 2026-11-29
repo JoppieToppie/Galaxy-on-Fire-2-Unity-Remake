@@ -130,6 +130,9 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   multiplayer's shot mirrors show them to the other players (whose own ships they don't hit). Verified in Play mode: the
   salvos in a battle hitting both hulls, the trails, a hostile Vossk battleship firing at the player, a boost with three
   in flight (no hits).
+- **Boss missiles** (remake, players' request 2026-10-10, stronger boss weapons; part of the pirate events): from tier 3
+  a boss carries `NpcShip.NpcMissileItem(rank)` as its second gun at `BossGunFactor` (`TrafficPlanPirateEvents`); a turret
+  wasn't possible, the Darkzov alone of `BossShips` has a turret mount.
 - **Pirate events** (remake, GitHub #6; Options > Gameplay "Pirate outposts and bosses", `Settings.PirateEvents`, on by
   default; `TrafficPlan.AddPirateEvent`, players' suggestions): per free-flight orbit entry 15 % in Dangerous systems
   and 7 % in Risky ones (the system's own security level, texts 402-405; never Average or Secure), not below rank 2,

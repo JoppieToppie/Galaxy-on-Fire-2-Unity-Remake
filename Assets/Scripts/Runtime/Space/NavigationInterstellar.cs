@@ -145,6 +145,9 @@ namespace GoF2Remake.Flight
             if (Interstellar || InterstellarSpace.Drive(db) == null) return false;
             if ((JumpsBlocked != null && JumpsBlocked()) || (KhadorBlocked != null && KhadorBlocked()) || Story.ForcedKhadorTarget(Session.StationIndex) != null) { Say(JumpRefusal); return false; }
             if (GalaxyMap.HasVolatileGoods) { Say(GoF2Remake.Modding.ModJumpFx.VolatileRefusal()); return false; }
+            // Remake mods (#325): the system blocks the Slipstream (systems.json "noKhador")
+            if (GoF2Remake.Modding.ModWorld.KhadorBlocked(Shop.SystemOf(db, Session.StationIndex), -1, true))
+            { Say(GoF2Remake.Modding.ModWorld.KhadorBlockedText(InterstellarSpace.Drive(db) is ItemData d ? GameNames.Item(d.index) : "Khador Slipstream")); return false; }
             InterstellarRequested?.Invoke();
             return true;
         }

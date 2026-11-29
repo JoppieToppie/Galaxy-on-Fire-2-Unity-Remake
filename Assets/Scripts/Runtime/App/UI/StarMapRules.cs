@@ -156,6 +156,19 @@ namespace GoF2Remake.UI
                 TravelByGates(station, false);
                 return;
             }
+            // Remake mods (#325, systems.json "noKhador"): a drive that can't jump from here or to there: the other drive, else
+            // the gates where they reach, else the refusal.
+            bool slip = slipstream && !ModWorld.KhadorBlocked(currentSystem, system, true);
+            if (jumpDrive && otherSystem && ModWorld.KhadorBlocked(currentSystem, system, false))
+            {
+                if (slip && gateJumps > 0)
+                    ShowDialog(travelTo, () => BySlipstream(station), null, yesText: SlipstreamText.UiCaps(),
+                               altText: Localization.Extra("mapRouteGates", "Jumpgates").UiCaps(), onAlt: () => TravelByGates(station, true));
+                else if (slip) ShowDialog(travelTo, () => BySlipstream(station), null, yesText: SlipstreamText.UiCaps());
+                else if (GateReachable(system)) TravelByGates(station, false);
+                else ShowDialog(ModWorld.KhadorBlockedText(ModJumpFx.ActiveDrive() is ModJumpFx.Spec md ? GameNames.Item(md.item) : T(1359)), null, null, true);
+                return;
+            }
             if (jumpDrive && otherSystem)
             {
                 // Remake: where the gates reach the target they are the drive's alternative, so 582 (the jumpgate instead) for
@@ -169,7 +182,7 @@ namespace GoF2Remake.UI
                 if (noGate && cellsInCargo < 2 * cells) { ShowDialog(T(581), () => Choose(station, true), null); return; }
                 // Remake: with the Khador Slipstream the drive's jump, the crossing between the systems, or the gates (where
                 // they reach it), No cancels.
-                if (slipstream)
+                if (slip)
                 {
                     string drive = SlipstreamText.UiCaps();
                     if (gateJumps > 0)

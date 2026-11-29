@@ -45,8 +45,9 @@ violet). Red and green mean hostile and friendly in the HUD and nowhere else.
 
 ### Type
 
-- **Serpentine ICG Light** is the original's interface font and the default. Inter is its fallback for Cyrillic and
-  Latin Extended-A. CJK and Devanagari come from the system's fonts.
+- **Inter** (OFL) is the interface font (since 2026-11-15, docs/notes/player-assets.md "The interface font"): the
+  original's Klavika is commercial and can't ship; players who own it import it in Options > Accessibility "Interface
+  font". CJK and Devanagari come from the system's fonts.
 - `.gof-semibold` is the faux-bold style, for titles, buttons and labels.
 - Capitals with letter spacing (2–6 px) are for titles, buttons, tabs and prompts. Running text (descriptions,
   dialogue, help) is sentence case without extra spacing (XAG 101: all caps is harder to read in blocks).

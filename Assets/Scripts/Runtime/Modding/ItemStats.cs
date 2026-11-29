@@ -118,6 +118,9 @@ namespace GoF2Remake.Modding
             ["scanShip"] = 140, ["scanHitpoints"] = 141, ["scanWeapons"] = 142,
             // Project ship-class identification; separate from hull, hitpoint and weapon readouts.
             ["scanClass"] = 143,
+            // Remake (a players' request, 2026-10-28): the volatile goods' build-up slowed by this percentage while mounted
+            // (Flight.VolatileCargo.DampingAttr; 100 = none at all).
+            ["volatileDamping"] = ItemData.VolatileDampingAttr,
             // items.json's statList names
             ["steerable"] = 15, ["handling"] = 17,
             ["loadingTimeMs"] = 11, ["range"] = 12, ["projectileSpeed"] = 13, ["magnitude"] = 14, ["shieldRegenTime"] = 19,

@@ -34,7 +34,7 @@ namespace GoF2Remake.UI
         const int SortModes = 4;
 
         /// <summary>Free UI tools are shown in the owned club when the cosmetic option is enabled.</summary>
-        public bool VipTools => IsOpen && hangar != null && hangar.Storage && KaamoClub.VipFeatures;
+        public bool VipTools => IsOpen && hangar != null && hangar.Storage && hangar.TransferTo == null && KaamoClub.VipFeatures;
 
         /// <summary>The search box and the sort button are shown: the VIP tools on the Store or Ships tab.</summary>
         public bool SearchTab => VipTools && (tab == Tab.Shop || tab == Tab.Ships) && editing < 0;

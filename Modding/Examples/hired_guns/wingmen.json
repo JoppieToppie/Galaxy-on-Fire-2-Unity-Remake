@@ -13,8 +13,12 @@
     // agent's crew: Inflicts and Taipans), else any of them.
     "ships": [ 5, 27, 9, 18, 30 ],
 
-    // What a wingman in one of these ships says in the flight HUD's radio box. Six kinds, all optional; each is a list
-    // (one line at random) or one line alone.
+    // With the game rule "Crew" on, the bars also offer pilots who stay with you: in percent, how many of them start in
+    // one of these ships instead of a cheap hull of the game's (default 0).
+    "crewChance": 25,
+
+    // What a wingman in one of these ships says in the flight HUD's radio box. All optional; each is a list (one line at
+    // random) or one line alone. The last four are only for crew pilots (the "Crew" game rule).
     "radio": {
         // It destroyed a ship (now and then, not every time).
         "kill": [ "That one's paid for.", "Scratch one. Put it on the bill.", "Target down. Next!" ],
@@ -27,6 +31,13 @@
         // An enemy is close behind you.
         "warn": [ "Boss, check your tail!", "You've picked up a shadow. Break off!" ],
         // Your hull is under a fifth.
-        "playerDown": [ "You're falling apart, boss. Pull back!", "Dead clients don't pay. Get out of there!" ]
+        "playerDown": [ "You're falling apart, boss. Pull back!", "Dead clients don't pay. Get out of there!" ],
+        // A crew pilot's last words as their ship breaks up, and the line after them (with radio hiss).
+        "death": [ "Contract's... void. Mayday!", "Tell the bank I'm not paying-" ],
+        "static": "[nothing but static]",
+        // A crew pilot reached a new level: {0} is the level.
+        "level": "Level {0}. My rate's going up, boss.",
+        // Another crew pilot died: {0} is their name.
+        "mourn": [ "{0} is gone. That one hurts.", "Drinks on me tonight. For {0}." ]
     }
 }

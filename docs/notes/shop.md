@@ -88,6 +88,23 @@ ship trade); the UI is `HangarWindow` (tabs Ship / Shop in `UI/Station`, styles 
   scrolled to it, so the commodities are one press up from the shop's top; only a fresh press wraps, a held key's repeat
   stops at the end. The mouse wheel / touch scrolling don't wrap; the station's focus-navigated lists (lounge visitors,
   Missions, save slots) don't either.
+- **Sell all cargo** (remake, players' request, the "Sell All" thread 2026-10-22: a big hold of many goods took a held
+  arrow per stack; 2026-11-29): under a commodity's shop row SELL ALL CARGO (STORE ALL CARGO at the owned club), G, LT
+  (`HangarWindow.SellAllCargo`, `Hangar.SellAllCommodities`): every commodity in the hold at once, one shared-stock
+  message per item; Energy Cells and the story's unsaleable goods stay. Not a rule: the original sold the same, a unit
+  at a time. The held BUY on a full hold goes through the whole stock (the original's overfilling at a station; before,
+  it stopped at the hold's room and every further unit took a click). Tests `HangarTradeTests`.
+- **Typed amount** (remake, players' request 2026-10-13, "a slider for buying / selling"): a click on the trade box's
+  hold amount types the tonnes to have (`HookAmountEntry`, a TextField with the phone keyboard; the game's keys rest
+  while it has the focus, `NetChat.SetTyping`); Enter trades up or down to it in one batch (`TradeTo`), Esc or leaving
+  the field cancels. Mouse / touch only: the controller has the held arrows.
+- **Typed amount on a controller** (2026-11-29): the right stick press on a shop row (where it doesn't open the Kaamo
+  search) opens `PadKeyboard` on the hidden amount field; Done trades to it (`PadAmountEntry`).
+- **Last seen for sale** (remake, players' request 2026-10-19; ships too since 2026-11-29: "ship:" + `ShipRef`,
+  `Session.ShipSeenAt`, the dealer's list; the user: only stations visited): each docking's shop
+  records its stock items' station (`Hangar.RecordStockSeen`, `Session.StockSeen` by `ItemRef`, saved as `stockSeen`;
+  not the Kaamo storage, not a station outside `VisitedStations`: a lounge trade's or the debug shops'); an item's
+  details name it when this shop has none (Extra `itemLastSeen`). Items only, not the ship dealers.
 - **Mounting:** first free slot of the item's type; on docking the equipment is fitted to the ship's slots (remake,
   `Hangar.FitToSlots`, from `StationLevel`: a mod lowering a ship's slots or a debug hull swap could leave more mounted
   than it has; the rest goes to the hold in slot order like a bought ship's, story items keep their place); secondaries

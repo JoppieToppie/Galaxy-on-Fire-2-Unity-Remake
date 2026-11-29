@@ -23,7 +23,7 @@ namespace GoF2Remake.Data
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public class Hangar
     {
-        public enum Result { Ok, NoStock, NoCredits, NothingToSell, NoFreeSlot, Swap, NotMountable, SameShip, NotSaleable, Passengers, AlreadyStored }
+        public enum Result { Ok, NoStock, NoCredits, NothingToSell, NoFreeSlot, Swap, NotMountable, SameShip, NotSaleable, Passengers, AlreadyStored, HoldFull }
 
         /// <summary>Optional mod rule: why this item cannot be mounted on this ship (null = allowed). Called by every
         /// mounting path and when a ship's built-in equipment is synchronised, so a mod can enforce ship-class rules.</summary>
@@ -56,6 +56,16 @@ namespace GoF2Remake.Data
             AddPrices(stock.items.Select(e => e.item).ToList());
             PinPrices();
             RecordKnownPrices();
+            RecordStockSeen();
+        }
+
+        /// <summary>Remake (Session.StockSeen): every item this shop has in stock was last seen here (not the Kaamo storage);
+        /// only a station the player has visited (the user: a lounge trade's or the debug tools' shop elsewhere doesn't count).</summary>
+        void RecordStockSeen()
+        {
+            if (Storage || Station < 0 || !Session.VisitedStations.Contains(Station)) return;
+            foreach (var s in Stock.items) if (s.amount > 0) Session.StockSeen[Session.ItemRef(s.item)] = Station;
+            if (Stock.ships != null) foreach (int ship in Stock.ships) if (ship >= 0) Session.StockSeen["ship:" + Session.ShipRef(ship)] = Station;
         }
 
         // Remake: an item's price is fixed for the docking. Each list's prices come from a fresh Random(station), so an
@@ -107,7 +117,10 @@ namespace GoF2Remake.Data
 
         public ShipData Ship => db.Ship(Session.ShipIndex);
         /// <summary>HangarWindow+0x11d: the owned Kaamo Club's storage (free transfers, no prices).</summary>
-        public bool Storage => KaamoClub.StorageAt(Station);
+        public bool Storage => TransferTo != null || KaamoClub.StorageAt(Station);
+        /// <summary>Remake (Data.Crew): the crew pilot whose hold the Stock is (HangarWindow's crew hold mode): a storage, its
+        /// STORE limited by their hold's room (Result.HoldFull).</summary>
+        public CrewMember TransferTo;
         public int PriceOf(int item)
         {
             // An item that joined the list after this opening (multiplayer: another player's sale) gets its price now.
@@ -252,7 +265,7 @@ namespace GoF2Remake.Data
                     if (free <= Slots(type)) e.slot = free;
                 }
             }
-            return moved;
+            return moved + FitToMounts(db);
         }
 
         /// <summary>Indices into Session.Equipment of the items mounted in slots of this type, in slot order.</summary>
@@ -277,6 +290,91 @@ namespace GoF2Remake.Data
             for (int n = 0; n < length; n++) slots[n] = -1;
             for (int i = 0; i < at.Length; i++) if (at[i] >= 0 && TypeOf(Session.Equipment[i].item) == type) slots[at[i]] = i;
             return slots;
+        }
+
+        // ---- hardpoint item lists (remake mods) -----------------------------------------------------------------
+
+        /// <summary>Remake mods (players' request 2026-11-13, "Third type of hardpoint"; WeaponMount.accepts): whether slot
+        /// 'place' (0-based) of 'type' on 'ship' takes 'item'. A slot's mount is the one MountOrder puts its weapon on (the
+        /// built-in ones first, extra slots reusing the mounts in turn); a mount without a list takes anything, so every
+        /// original ship does.</summary>
+        public static bool SlotAccepts(Database db, int ship, IList<ItemStack> equipment, int type, int place, int item)
+        {
+            if (db == null || type < 0 || type > 2 || place < 0) return true;
+            var mounts = db.MountsOf(ship, type);
+            if (mounts.Count == 0) return true;
+            int builtIn = 0;
+            if (equipment != null) foreach (var e in equipment) if (e != null && e.builtIn && TypeOfItem(db, e.item) == type) builtIn++;
+            return mounts[(builtIn + place) % mounts.Count].Accepts(item);
+        }
+
+        bool Takes(int type, int place, int item) => SlotAccepts(db, Session.ShipIndex, Session.Equipment, type, place, item);
+
+        /// <summary>The first empty slot of the item's type that takes it, -1 when none.</summary>
+        int FreePlaceFor(int item)
+        {
+            int type = TypeOf(item);
+            var slots = SlotsOfType(type);
+            for (int p = 0; p < SlotCount(type); p++) if ((p >= slots.Length || slots[p] < 0) && Takes(type, p, item)) return p;
+            return -1;
+        }
+
+        /// <summary>The slot of the mounted item at 'equipmentIndex' takes 'item' (a swap into it).</summary>
+        bool PlaceTakes(int equipmentIndex, int item)
+        {
+            int at = SlotPositions(db, Session.Equipment)[equipmentIndex];
+            return at < 0 || Takes(TypeOf(Session.Equipment[equipmentIndex].item), at, item);
+        }
+
+        /// <summary>The mounted item at 'equipmentIndex' may go to slot 'place': that slot takes it, and the one there (if
+        /// any) takes its slot in turn.</summary>
+        bool CanMoveTo(int equipmentIndex, int place)
+        {
+            var e = Session.Equipment[equipmentIndex];
+            int type = TypeOf(e.item), from = SlotPositions(db, Session.Equipment)[equipmentIndex];
+            if (!Takes(type, place, e.item)) return false;
+            var slots = SlotsOfType(type);
+            int other = place < slots.Length ? slots[place] : -1;
+            return other < 0 || other == equipmentIndex || Takes(type, from, Session.Equipment[other].item);
+        }
+
+        /// <summary>No slot of this ship takes the weapon at all (the Hangar's "no hardpoint takes it").</summary>
+        public bool NoMountTakes(int item)
+        {
+            int type = TypeOf(item);
+            if (type > 2) return false;
+            for (int p = 0; p < SlotCount(type); p++) if (Takes(type, p, item)) return false;
+            return SlotCount(type) > 0;
+        }
+
+        /// <summary>The flown ship's weapons each in a slot that takes it: one that sits in a slot refusing it moves to an
+        /// empty one that takes it, else to the hold (the story's unsaleable ones stay). Returns how many went to the hold.</summary>
+        public static int FitToMounts(Database db)
+        {
+            var s = Modding.KitRules.Slots(db.Ship(Session.ShipIndex));
+            if (s == null) return 0;
+            PinSlots(db, Session.Equipment);
+            int moved = 0;
+            for (int type = 0; type <= 2; type++)
+            {
+                int count = type == 0 ? s.primary : type == 1 ? s.secondary : s.turret;
+                var stacks = Session.Equipment.Where(e => HasSlot(db, e) && TypeOfItem(db, e.item) == type).OrderBy(e => e.slot).ToList();
+                foreach (var e in stacks.ToList())
+                {
+                    if (SlotAccepts(db, Session.ShipIndex, Session.Equipment, type, e.slot - 1, e.item)) continue;
+                    int free = -1;
+                    for (int p = 0; p < count && free < 0; p++)
+                        if (!stacks.Exists(x => x.slot == p + 1) && SlotAccepts(db, Session.ShipIndex, Session.Equipment, type, p, e.item)) free = p;
+                    if (free >= 0) { e.slot = free + 1; continue; }
+                    if (!IsSaleable(e.item)) continue;
+                    stacks.Remove(e);
+                    Session.Equipment.Remove(e);
+                    int n = UnitsOf(db, e);
+                    if (n > 0) Shop.AddToCargo(e.item, n);
+                    moved++;
+                }
+            }
+            return moved;
         }
 
         // ---- slot positions ------------------------------------------------------------------------------------
@@ -349,7 +447,7 @@ namespace GoF2Remake.Data
             var e = Session.Equipment[equipmentIndex];
             if (!HasSlot(db, e)) return false;
             int type = TypeOf(e.item);
-            if (place < 0 || place >= SlotCount(type)) return false;
+            if (place < 0 || place >= SlotCount(type) || !CanMoveTo(equipmentIndex, place)) return false;
             PinSlots(db, Session.Equipment);
             if (e.slot == place + 1) return false;
             var other = Session.Equipment.Find(x => x != e && x.slot == place + 1 && HasSlot(db, x) && TypeOf(x.item) == type);
@@ -365,7 +463,9 @@ namespace GoF2Remake.Data
             if (equipmentIndex < 0 || equipmentIndex >= Session.Equipment.Count) return -1;
             var e = Session.Equipment[equipmentIndex];
             int at = SlotPositions(db, Session.Equipment)[equipmentIndex], count = SlotCount(TypeOf(e.item));
-            return at < 0 || count <= 1 ? -1 : (at + 1) % count;
+            if (at < 0 || count <= 1) return -1;
+            for (int k = 1; k < count; k++) if (CanMoveTo(equipmentIndex, (at + k) % count)) return (at + k) % count;   // past slots that refuse it
+            return -1;
         }
 
         /// <summary>Modified: the slot before the one of the mounted item at 'equipmentIndex' (the first one wraps to the last);
@@ -375,7 +475,9 @@ namespace GoF2Remake.Data
             if (equipmentIndex < 0 || equipmentIndex >= Session.Equipment.Count) return -1;
             var e = Session.Equipment[equipmentIndex];
             int at = SlotPositions(db, Session.Equipment)[equipmentIndex], count = SlotCount(TypeOf(e.item));
-            return at < 0 || count <= 1 ? -1 : (at + count - 1) % count;
+            if (at < 0 || count <= 1) return -1;
+            for (int k = 1; k < count; k++) if (CanMoveTo(equipmentIndex, (at + count - k) % count)) return (at + count - k) % count;
+            return -1;
         }
 
         /// <summary>Indices into Session.Equipment of the flown ship's built-in items and of the fitted items in their places
@@ -497,6 +599,7 @@ namespace GoF2Remake.Data
             need = 0;
             var row = Stock.items.Find(s => s.item == item && s.amount > 0);
             if (row == null) return Result.NoStock;
+            if (Crew.CargoPartner != null && Crew.HoldFree(db, Crew.CargoPartner) <= 0) return Result.HoldFull;   // remake: another crew hold's room
             bool free = !Storage && Stock.FreeOf(item) > 0;   // step 67's gifted mines (StationStock.freeUnits)
             int price = Storage || Cheats.FreeShopping || free ? 0 : PriceOf(item);
             if (GameHooks.FactionBuyPrice != null && !free) price = GameHooks.FactionBuyPrice(Station, price);   // multiplayer: a faction station's cut / tax
@@ -518,6 +621,7 @@ namespace GoF2Remake.Data
             var stack = Session.Cargo.Find(s => s.item == item && s.amount > 0);
             if (stack == null) return Result.NothingToSell;
             if (!IsSaleable(item)) return Result.NotSaleable;
+            if (TransferTo != null && Crew.HoldFree(db, TransferTo) <= 0) return Result.HoldFull;   // remake: a crew hold's room
             stack.amount--;
             if (stack.amount <= 0) Session.Cargo.Remove(stack);
             var row = Stock.items.Find(s => s.item == item);
@@ -533,6 +637,27 @@ namespace GoF2Remake.Data
             if (Session.IsBooze(item)) Session.BoozeTypes.Add(item);   // HangarWindow::selectItem: a committed booze trade
             return Result.Ok;
         }
+
+        /// <summary>Remake (players' request, the "Sell All" thread 2026-10-22: a big hold of many goods took a held arrow per
+        /// stack): every commodity in the hold sold (Storage: stored) at once, the shared stock hearing one message per item.
+        /// Kept: Energy Cells (the cloak's and the drives' fuel) and what can't be sold. The units sold.</summary>
+        public int SellAllCommodities()
+        {
+            int sold = 0;
+            BeginBatch();
+            foreach (var stack in Session.Cargo.ToArray())
+            {
+                var it = db.Item(stack.item);
+                if (it == null || it.TypeId <= 3 || stack.item == Flight.Cloak.EnergyCellItem || !IsSaleable(stack.item)) continue;
+                while (Sell(stack.item) == Result.Ok) sold++;
+            }
+            EndBatch();
+            return sold;
+        }
+
+        /// <summary>Remake: the hold has a commodity SellAllCommodities would sell.</summary>
+        public bool HasCommoditiesToSell() => Session.Cargo.Exists(s => s.amount > 0 && db.Item(s.item) is ItemData it && it.TypeId > 3
+                                                                       && s.item != Flight.Cloak.EnergyCellItem && IsSaleable(s.item));
 
         /// <summary>Status::changeCredits: never below 0. Remake (64-bit credits): the original ignored a change over
         /// 1 000 000 000 as absurd, which let a mod ship priced over that be bought for nothing (and sold for nothing).</summary>
@@ -613,10 +738,11 @@ namespace GoF2Remake.Data
                 // two turret slots (a custom ship) takes a second one; the swap only once every turret slot is taken.
                 bool perSlot = type == 2 && SlotCount(2) > 1 && MountedOfType(2).Count < SlotCount(2);
                 swapWith = perSlot ? -1 : Session.Equipment.FindIndex(e => !e.builtIn && Shop.Replaces(it, db.Item(e.item)));
-                if (swapWith >= 0) return Result.Swap;
+                if (swapWith >= 0) return PlaceTakes(swapWith, item) ? Result.Swap : Result.NotMountable;
             }
             if (BayTakes(db, Session.ShipIndex, item, Session.Equipment)) return Result.Ok;   // the cloak bay (remake option)
-            return MountedOfType(type).Count < SlotCount(type) ? Result.Ok : Result.NoFreeSlot;
+            if (MountedOfType(type).Count >= SlotCount(type)) return Result.NoFreeSlot;
+            return type > 2 || FreePlaceFor(item) >= 0 ? Result.Ok : Result.NotMountable;   // a hardpoint's item list (remake mods)
         }
 
         /// <summary>Remake (a player's suggestion): after a blueprint run finished at its production station, whether to ask
@@ -629,7 +755,9 @@ namespace GoF2Remake.Data
         {
             if (CanMount(item, out _) != Result.Ok) return false;
             PinSlots(db, Session.Equipment);
+            int place = TypeOf(item) <= 2 ? FreePlaceFor(item) : -1, before = Session.Equipment.Count;
             MountFromCargo(item);   // Ship::addEquipment: into the type's first empty slot
+            if (place >= 0 && Session.Equipment.Count > before) Session.Equipment[before].slot = place + 1;   // one that takes it
             SyncBuiltIn(db);   // in a built-in one's place: that one steps aside
             return true;
         }
@@ -638,7 +766,7 @@ namespace GoF2Remake.Data
         public bool Swap(int equipmentIndex, int item)
         {
             if (equipmentIndex < 0 || equipmentIndex >= Session.Equipment.Count || CargoOf(item) <= 0 || Session.Equipment[equipmentIndex].builtIn) return false;
-            if (!string.IsNullOrEmpty(ClassRefusal(db, Session.ShipIndex, item))) return false;
+            if (!string.IsNullOrEmpty(ClassRefusal(db, Session.ShipIndex, item)) || !PlaceTakes(equipmentIndex, item)) return false;
             PinSlots(db, Session.Equipment);
             int slot = Session.Equipment[equipmentIndex].slot;
             Demount(equipmentIndex);
@@ -711,7 +839,7 @@ namespace GoF2Remake.Data
         public Result CanBuyShip(int ship, out int need)
         {
             need = 0;
-            if (Session.Passengers > 0) return Result.Passengers;   // 336
+            if (Session.Passengers > 0 && Crew.Editing == null) return Result.Passengers;   // 336 (not for a crew member's ship)
             if (ship == Session.ShipIndex) return Result.SameShip;
             int cost = Cheats.FreeShopping ? 0 : BuyShipPrice(ship) - ShipPrice(Session.ShipIndex);
             if (Session.Credits < cost) { need = (int)(cost - Session.Credits); return Result.NoCredits; }
@@ -829,6 +957,7 @@ namespace GoF2Remake.Data
                 foreach (var e in Session.Equipment.Where(x => HasSlot(db, x) && TypeOf(x.item) == type).OrderBy(x => x.slot).ToList()) e.slot = ++n;
             }
             SyncBuiltIn(db);   // the new hull's own
+            FitToMounts(db);   // its hardpoints' item lists (remake mods)
         }
 
         // ---- remake: a lounge seller's ship (AgentOffer.SellShip) ---------------------------------------------------
@@ -947,8 +1076,10 @@ namespace GoF2Remake.Data
         public Result CanUseStored(int index)
         {
             if (index < 0 || index >= Session.KaamoShips.Count) return Result.NoStock;
-            if (Session.Passengers > 0) return Result.Passengers;
+            if (Session.Passengers > 0 && Crew.Editing == null) return Result.Passengers;   // (not for a crew member's ship)
             if (Session.KaamoShips[index].ship == Session.ShipIndex) return Result.SameShip;
+            // remake (Data.Crew): a crew pilot's old hull takes the row: not a type stored already (one hull per type, 328)
+            if (Crew.Editing != null && KaamoClub.HasShip(Session.ShipIndex)) return Result.AlreadyStored;
             return Result.Ok;
         }
 
@@ -969,6 +1100,45 @@ namespace GoF2Remake.Data
                 KaamoClub.AddToStorage(storedGear);
             }
             Session.KaamoShips[index] = old;
+            return true;
+        }
+
+        // ---- remake (Data.Crew, the user's wish 2026-11-29 "give them my ship"): the player's ship for a crew pilot's -------
+
+        /// <summary>The player and a crew pilot swap ships, each hull with its mods and its own gear. Refused while a ship
+        /// is being equipped or a hold swapped, with a lent ship (Session.ParkedShip), with passengers (336), or when a hold's
+        /// cargo wouldn't fit the other ship's hold ('theirs': the pilot's).</summary>
+        public Result CanSwapWithCrew(CrewMember m, out bool theirs)
+        {
+            theirs = false;
+            if (m == null || m.ship < 0 || Crew.Editing != null || Crew.CargoPartner != null || Session.ParkedShip != null) return Result.NoStock;
+            if (Session.Passengers > 0) return Result.Passengers;
+            if (m.ship == Session.ShipIndex) return Result.SameShip;
+            if (Shop.CargoLoad() > Shop.ShipCargo(db, m.ship, Session.ModLevel(m.mods, 1), m.equipment)) return Result.HoldFull;
+            var mine = Session.Equipment.Where(e => !e.builtIn && IsSaleable(e.item)).ToList();
+            if (Crew.HoldLoad(m) > Shop.ShipCargo(db, Session.ShipIndex, Session.ModLevel(Session.ShipMods, 1), mine)) { theirs = true; return Result.HoldFull; }
+            return Result.Ok;
+        }
+
+        /// <summary>The swap: the pilot's hull (its mods and gear, the story's unsaleable items first, SwitchTo's overflow to
+        /// the hold) becomes the player's, repaired; the player's hull with its saleable gear becomes theirs. The cargo stays
+        /// in each hold.</summary>
+        public bool SwapWithCrew(CrewMember m)
+        {
+            if (CanSwapWithCrew(m, out _) != Result.Ok) return false;
+            int mine = Session.ShipIndex;
+            var myMods = new List<int>(Session.ShipMods ?? new List<int>());
+            var story = Session.Equipment.Where(e => !e.builtIn && !IsSaleable(e.item)).ToList();
+            var myGear = Session.Equipment.Where(e => !e.builtIn && IsSaleable(e.item)).ToList();
+            var theirGear = (m.equipment ?? new List<ItemStack>()).Where(e => !e.builtIn).ToList();
+            SwitchTo(m.ship, m.mods, story.Concat(theirGear).ToList(), bought: false);
+            Session.PlayerHull = Session.PlayerArmor = -1;
+            Session.PlayerShield = -1f;
+            m.ship = mine;
+            m.mods = myMods;
+            m.equipment = myGear;
+            Crew.BeginEdit(db, m);   // their new hull's built-ins (SyncBuiltIn)
+            Crew.EndEdit();
             return true;
         }
 

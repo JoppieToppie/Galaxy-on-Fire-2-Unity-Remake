@@ -587,7 +587,20 @@ namespace GoF2Remake.UI
             arrivalChecksRun = true;
             if (CheckPirateBase() || CheckDockingFine() || CheckStory() || CheckFreelance() || CheckKaamo() || CheckPendingProducts()) return true;
             if (!storyDialogue.IsOpen && (CheckRescue() || CheckMedals() || CheckMedalHints())) return true;
-            return CheckWanted() || CheckWingmenContract();
+            return CheckWanted() || CheckWingmenContract() || CheckCrew();
+        }
+
+        /// <summary>Remake (Data.Crew): the crew's pay at docking: who is out of paid time, who has a few minutes left, who
+        /// waited unpaid too long and left (their ship to the Kaamo Club or sold).</summary>
+        bool CheckCrew()
+        {
+            if (crewChecked) return false;
+            crewChecked = true;
+            var notes = Crew.DockingNotices(level.Database);
+            if (notes.Count == 0) return false;
+            RefreshCredits();
+            ShowDialog(string.Join("\n\n", notes), null, true);
+            return true;
         }
     }
 }

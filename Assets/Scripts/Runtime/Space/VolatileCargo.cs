@@ -29,7 +29,7 @@ namespace GoF2Remake.Flight
         PlayerHealth health;
         AudioSource beep;
         AudioClip clip;
-        float boostRate = 0.13f, sinceBeepMs;
+        float boostRate = 0.13f, sinceBeepMs, damping = 1f;
         Vector2 lastStick;
         bool had;
 
@@ -37,7 +37,19 @@ namespace GoF2Remake.Flight
         public float Force { get; private set; }
 
         /// <summary>PlayerEgo::initManeuver (+0.17) / addNukeVolatileForce (+3 f): only with volatile goods aboard.</summary>
-        public void Add(float amount) { if (GalaxyMap.HasVolatileGoods) Force += amount; }
+        public void Add(float amount) { if (GalaxyMap.HasVolatileGoods) Force += amount * damping; }
+
+        /// <summary>Remake (a players' request, 2026-10-28): item attribute 145, ItemStats "volatileDamping": a mounted item
+        /// slows the build-up by that percentage (the best one counts, 100 = none). No original item has it.</summary>
+        public const int DampingAttr = ItemData.VolatileDampingAttr;
+
+        public static float DampingOf(Database db)
+        {
+            int best = 0;
+            foreach (var s in Session.Equipment)
+                if (!Shop.CradleOff(s.item)) best = Mathf.Max(best, db.Item(s.item)?.Attr(DampingAttr) ?? 0);   // (the Ka'ruuk only with its rule on)
+            return 1f - Mathf.Clamp(best, 0, 100) / 100f;
+        }
 
         public static VolatileCargo Attach(GameObject player, Database db, ShipController ship)
         {
@@ -46,6 +58,7 @@ namespace GoF2Remake.Flight
             v.health = player.GetComponent<PlayerHealth>();
             var booster = Shop.FirstMounted(db, 14);
             v.boostRate = booster != null && booster.index == 195 ? 0.17f : 0.13f;
+            v.damping = DampingOf(db);
             v.clip = GoF2Remake.Modding.ModSounds.Get(SupernovaAssets.Load()?.selfDestruct);
             v.beep = player.AddComponent<AudioSource>();
             v.beep.playOnAwake = false;
@@ -67,9 +80,9 @@ namespace GoF2Remake.Flight
             if (!had) sinceBeepMs = 0f;
             had = true;
             if (dtMs <= 0f) return;
-            Force += InputRate * Mathf.Max(Mathf.Abs(stick.x - lastStick.x), Mathf.Abs(stick.y - lastStick.y));
+            Force += damping * InputRate * Mathf.Max(Mathf.Abs(stick.x - lastStick.x), Mathf.Abs(stick.y - lastStick.y));
             lastStick = stick;
-            if (ship.Model != null && ship.Model.IsBoosting) Force += dtMs * 0.001f * boostRate;
+            if (ship.Model != null && ship.Model.IsBoosting) Force += damping * dtMs * 0.001f * boostRate;
             Force = Mathf.Max(0f, Force - dtMs * 0.001f * 0.025f);   // Player::update: -0.025 per second
             if (Force >= 1f && health != null && !health.invulnerable && !Cheats.GodMode) { health.Kill(); return; }
 

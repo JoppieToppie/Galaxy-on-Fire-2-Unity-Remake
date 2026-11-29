@@ -56,30 +56,51 @@
                 <ui:VisualElement name="difficultyPanel" class="panel">
                     <ui:Label name="difficultyTitle" class="panel-title gof-semibold" />
                     <ui:VisualElement class="panel-accent" />
-                    <ui:Button name="easyButton" class="choice-button">
-                        <ui:Label name="easyLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
-                        <ui:Label name="easyDesc" class="choice-desc" picking-mode="Ignore" />
-                    </ui:Button>
-                    <ui:Button name="normalButton" class="choice-button">
-                        <ui:Label name="normalLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
-                        <ui:Label name="normalDesc" class="choice-desc" picking-mode="Ignore" />
-                    </ui:Button>
-                    <ui:Button name="hardButton" class="choice-button">
-                        <ui:Label name="hardLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
-                        <ui:Label name="hardDesc" class="choice-desc" picking-mode="Ignore" />
-                    </ui:Button>
-                    <ui:Button name="extremeButton" class="choice-button">
-                        <ui:Label name="extremeLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
-                        <ui:Label name="extremeDesc" class="choice-desc" picking-mode="Ignore" />
-                    </ui:Button>
+                    <ui:VisualElement name="difficultyRow" class="difficulty-row">
+                        <ui:Button name="easyButton" class="choice-button">
+                            <ui:Label name="easyLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
+                            <ui:Label name="easyDesc" class="choice-desc" picking-mode="Ignore" />
+                        </ui:Button>
+                        <ui:Button name="normalButton" class="choice-button">
+                            <ui:Label name="normalLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
+                            <ui:Label name="normalDesc" class="choice-desc" picking-mode="Ignore" />
+                        </ui:Button>
+                        <ui:Button name="hardButton" class="choice-button">
+                            <ui:Label name="hardLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
+                            <ui:Label name="hardDesc" class="choice-desc" picking-mode="Ignore" />
+                        </ui:Button>
+                        <ui:Button name="extremeButton" class="choice-button">
+                            <ui:Label name="extremeLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
+                            <ui:Label name="extremeDesc" class="choice-desc" picking-mode="Ignore" />
+                        </ui:Button>
+                    </ui:VisualElement>
+                    <ui:Label name="difficultyDesc" class="difficulty-desc" picking-mode="Ignore" />
                     <ui:Label name="difficultyAdditional" class="difficulty-additional gof-semibold" picking-mode="Ignore" />
-                    <ui:Button name="hardcoreToggle" class="choice-button choice-button--toggle">
+                    <ui:VisualElement name="quickRules" class="quick-rules">
+                        <ui:Button name="hardcoreToggle" class="choice-button choice-button--toggle">
                         <ui:Label name="hardcoreLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
                         <ui:Label name="hardcoreDesc" class="choice-desc" picking-mode="Ignore" />
                     </ui:Button>
-                    <ui:Button name="tutorialToggle" class="choice-button choice-button--toggle">
+                        <ui:Button name="tutorialToggle" class="choice-button choice-button--toggle">
                         <ui:Label name="tutorialLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
                         <ui:Label name="tutorialDesc" class="choice-desc" picking-mode="Ignore" />
+                    </ui:Button>
+                        <ui:Button name="remakeQuickToggle" class="choice-button choice-button--toggle">
+                        <ui:Label name="remakeQuickLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
+                        <ui:Label name="remakeQuickDesc" class="choice-desc" picking-mode="Ignore" />
+                    </ui:Button>
+                        <ui:Button name="crewQuickToggle" class="choice-button choice-button--toggle">
+                        <ui:Label name="crewQuickLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
+                        <ui:Label name="crewQuickDesc" class="choice-desc" picking-mode="Ignore" />
+                    </ui:Button>
+                    </ui:VisualElement>
+                    <ui:Button name="moreRulesButton" class="choice-button choice-button--more">
+                        <ui:Label name="moreRulesLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
+                        <ui:Label name="moreRulesDesc" class="choice-desc" picking-mode="Ignore" />
+                    </ui:Button>
+                    <ui:Button name="newGameStart" class="choice-button choice-button--start">
+                        <ui:Label name="newGameStartLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
+                        <ui:Label name="newGameStartDesc" class="choice-desc" picking-mode="Ignore" />
                     </ui:Button>
                     <ui:Button name="difficultyBack" class="menu-button back-button gof-semibold" />
                 </ui:VisualElement>
@@ -140,6 +161,14 @@
                         <ui:Button name="khadorSlipstreamToggle" class="choice-button choice-button--toggle">
                             <ui:Label name="khadorSlipstreamLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
                             <ui:Label name="khadorSlipstreamDesc" class="choice-desc" picking-mode="Ignore" />
+                        </ui:Button>
+                        <ui:Button name="stasisCradleToggle" class="choice-button choice-button--toggle">
+                            <ui:Label name="stasisCradleLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
+                            <ui:Label name="stasisCradleDesc" class="choice-desc" picking-mode="Ignore" />
+                        </ui:Button>
+                        <ui:Button name="crewToggle" class="choice-button choice-button--toggle">
+                            <ui:Label name="crewLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
+                            <ui:Label name="crewDesc" class="choice-desc" picking-mode="Ignore" />
                         </ui:Button>
                     </ui:ScrollView>
                     <ui:Button name="remakeOptionsStart" class="choice-button choice-button--start">
@@ -377,6 +406,7 @@
                 <ui:VisualElement class="dialog-buttons">
                     <ui:Button name="dialogYes" class="menu-button dialog-button gof-semibold" />
                     <ui:Button name="dialogAlt" class="menu-button dialog-button gof-semibold" style="display: none;" />
+                    <ui:Button name="dialogAlt2" class="menu-button dialog-button gof-semibold" style="display: none;" />
                     <ui:Button name="dialogNo" class="menu-button dialog-button gof-semibold" />
                 </ui:VisualElement>
             </ui:VisualElement>

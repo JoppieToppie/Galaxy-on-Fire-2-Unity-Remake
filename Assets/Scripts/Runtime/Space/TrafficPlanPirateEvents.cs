@@ -87,7 +87,7 @@ namespace GoF2Remake.Flight
             int sec = system.securityLevel;
             var chance = PirateReports.Enabled ? UnreportedChance : EventChance;
             if (Random.Range(0, 100) >= chance[sec]) return;
-            AddPirateEventShips(list, Random.value < 0.5f, PirateReports.RollTier(sec, Session.Rank));
+            AddPirateEventShips(list, Random.value < 0.5f, PirateReports.RollTier(sec, NpcTables.NpcRank));
         }
         /// <summary>PirateEventRules.Allowed (in GoF2.Game, shared with the Pirate activity board).</summary>
         public static bool PirateEventAllowed(Database db, int station, SystemData system, bool anyRank = false) => PirateEventRules.Allowed(db, station, system, anyRank);
@@ -101,7 +101,7 @@ namespace GoF2Remake.Flight
             tier = Mathf.Clamp(tier, 1, PirateReports.MaxTier);
             int t = tier - 1;
             int sightingId = sighting != null ? sighting.id : -1;
-            int rank = Mathf.Min(Session.Rank, 20);
+            int rank = Mathf.Min(NpcTables.NpcRank, 20);
             var db = Database.Shared;
             int Fighter() => tier >= 4 ? NpcTables.StrongFighter(db, Standing.Pirate) : NpcTables.RandomFighter(Standing.Pirate);
             if (outpostEvent)
@@ -185,6 +185,9 @@ namespace GoF2Remake.Flight
                 extraLoot = bossExtra.Count > 0 ? bossExtra : null,
                 pirateEvent = SpawnSpec.EventBoss, eventTier = tier, sightingId = sightingId,
                 name = sighting != null ? sighting.name : null,   // a reported boss goes by its name (the lock plate, its call)
+                // Remake (players' request 2026-10-10, stronger boss weapons): from tier 3 the best rockets / missiles its rank
+                // allows as its second gun, at its gun's factor (most boss hulls have no turret mount: Darkzov alone).
+                secondaryItem = tier >= 3 ? World.NpcShip.NpcMissileItem(db, rank, 0.99f) : -1, secondaryFactor = BossGunFactor[t],
             });
             int escorts = Random.Range(BossEscortsMin[t], BossEscortsMax[t] + 1);
             for (int i = 0; i < escorts; i++)

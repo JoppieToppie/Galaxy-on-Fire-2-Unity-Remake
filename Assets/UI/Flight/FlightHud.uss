@@ -312,6 +312,23 @@
     display: flex;
 }
 
+/* remake (Settings.TargetLead): where the primaries' shots meet the locked ship, a small open diamond */
+.lead-mark {
+    display: none;
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    margin-left: -7px;
+    margin-top: -7px;
+    border-width: 2px;
+    border-color: rgba(255, 200, 80, 0.9);
+    rotate: 45deg;
+}
+
+.lead-mark--shown {
+    display: flex;
+}
+
 .lock-plate {
     display: none;
     position: absolute;

@@ -143,6 +143,7 @@ namespace GoF2Remake.Visuals
         {
             NpcTables.InCampaignLevel = false;   // per-level flags the flight level sets
             NpcTables.LevelFreelanceType = -1;
+            NpcTables.SystemRank = NpcTables.SystemSecurity = -1;
             var player = new GameObject("Player (inactive)");
             player.transform.SetParent(transform, false);
             var target = player.AddComponent<Target>();

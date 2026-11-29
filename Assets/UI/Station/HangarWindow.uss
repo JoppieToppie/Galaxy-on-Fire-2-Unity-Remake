@@ -589,6 +589,17 @@
     color: #FFFFFF;
 }
 
+/* remake: the hold's amount can be clicked and typed (HangarWindow.HookAmountEntry) */
+.trade-side--right {
+    cursor: link;
+}
+
+.trade-amount-field {
+    width: 96px;
+    margin: 0;
+    font-size: var(--text-heading);
+}
+
 /* remake: what of the item is mounted (a missile launcher's remaining ammo), under the hold's amount */
 .trade-side-note {
     font-size: var(--text-small);

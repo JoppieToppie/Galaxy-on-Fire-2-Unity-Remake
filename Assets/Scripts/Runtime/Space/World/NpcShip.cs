@@ -343,6 +343,34 @@ namespace GoF2Remake.World
         WingmanCrew wingCrew;
         int[] wingFace;
         bool wingHelpSaid;
+        /// <summary>Remake (Data.Crew, NpcShipCrew): the crew pilot flying it, breaking off to mend, the hull last frame, the
+        /// mending's fraction.</summary>
+        CrewMember crewMember;
+        bool crewAway;
+        int crewLastHull;
+        float crewMend;
+        /// <summary>Remake (Data.Crew's orders, NpcShipCrew.UpdateCrewTask): the rock being mined and the tonnes taken from it,
+        /// the crate being fetched, the tick, where it flies for the job (null = no job now: formation or the fight).</summary>
+        Target crewRock;
+        Crate crewCrate;
+        int crewDug;
+        float crewTaskMs;
+        Vector3? crewTaskPos;
+        /// <summary>The job's pace (Steer's top speed factor): 0 holding still at the rock, slower nearing a crate, else 1.</summary>
+        float crewPace = 1f;
+        /// <summary>Their mounted launcher (its rounds count down as missiles leave, NpcShipCrew.CrewMissileFired).</summary>
+        ItemStack crewLauncher;
+        /// <summary>Remake (Data.Crew's further orders, NpcShipCrewOrders): who they cover or guard (null = the player / the
+        /// spot), the guarded spot, the derelict they salvage, the haul (0 none, 1 flying in, 2 docked) and its clock, the order
+        /// to go back to after it; their equipment's state: the injector refilling, the repair's fraction and notice, the
+        /// emergency system's time out of harm.</summary>
+        Target crewCover;
+        Vector3? crewGuardPos;
+        NpcShip crewWreck;
+        int crewHaul, crewResume;
+        float crewHaulMs;
+        bool crewInjecting;
+        float crewRepairAcc, crewRepairSaidMs, crewSavedMs;
         /// <summary>Remake mods (NpcDevices: a boss's mind control): ms left of attacking the player (a wingman turned on its
         /// leader), 0 = itself.</summary>
         float mindControlMs;
@@ -532,7 +560,16 @@ namespace GoF2Remake.World
             // red (a player's report: only the Most Wanted criminals were).
             Target.plateRed = spec.wantedIndex >= 0 || spec.nameText == 1611 || spec.nameText == 1663;
             Target.radius = (spec.hitRadius > 0f ? spec.hitRadius : NpcTables.HitRadiusUnits) * M * spec.HullScale * StructureScale;
-            Target.hitpoints = new Hitpoints(spec.hitpoints > 0 ? spec.hitpoints : NpcTables.Hull(kind, spec.ship), Mathf.Max(0, spec.shield));
+            int npcHull = spec.hitpoints > 0 ? spec.hitpoints : NpcTables.Hull(kind, spec.ship);
+            // Remake (players' request 2026-10-20, Options > Gameplay "Enemy shields", a session rule; the original's NPCs have
+            // hull only): a fighter without a shield of its own gets one (NpcShield), kept in its spec for the proxies.
+            if (spec.shield <= 0 && Settings.NpcShields && !spec.freighter && spec.fixedObject == null && spec.turretAssembly == null
+                && spec.group != NpcGroup.Wingman)
+            {
+                spec.shield = NpcShield(npcHull);
+                spec.shieldRechargeMs = NpcShieldRechargeMs;
+            }
+            Target.hitpoints = new Hitpoints(npcHull, Mathf.Max(0, spec.shield));
             Target.hitpoints.energyResistance = Mathf.Clamp01(spec.energyResistance);
             Target.hitpoints.ballisticResistance = Mathf.Clamp01(spec.ballisticResistance);
             Target.hitpoints.SetEmp(spec.empPoints > 0 ? spec.empPoints : NpcTables.Emp(kind), NpcTables.EmpRecoveryMs(kind));   // also with a hull override
@@ -646,17 +683,46 @@ namespace GoF2Remake.World
                 mounted = NpcMountedTurrets.Build(this, db, spec.ship, spec.turretItems ?? db.NpcTurretsOf(spec.ship), model, fxRoot, GunHit);
             if (spec.secondaryItem >= 0 && gun != null) SetSecondaryGun(spec.secondaryItem, spec.secondaryFactor);
             else if (gun != null && spec.group != NpcGroup.Wingman && !spec.noDevices) SetOwnSecondary(db, spec);
+            if (secondGun == null && gun != null && spec.group != NpcGroup.Wingman && !spec.noDevices && Settings.NpcMissiles
+                && Random.value < NpcMissileShare(Session.Difficulty) && NpcMissileItem(db, NpcTables.NpcRank, Random.value) is int rocket && rocket >= 0)
+                SetSecondaryGun(rocket, 1f);
+        }
+
+        /// <summary>Remake ("Enemy shields"): a third of the hull (the hull already scaled by the difficulty), recharging fully
+        /// in 20 s (Hitpoints.RegenerateShield, as a mod NPC's shield).</summary>
+        public static int NpcShield(int hull) => Mathf.Max(1, hull / 3);
+        public const int NpcShieldRechargeMs = 20000;
+
+        /// <summary>Remake (players' request 2026-10-24, Options > Gameplay "Enemy fighters fire missiles", a session rule;
+        /// the original armed only the Wanted ships and Harval): the share of fighters that carry one, by the difficulty
+        /// (Easy none, Normal a quarter, Hard half, Extreme three quarters).</summary>
+        public static float NpcMissileShare(float difficulty) => Mathf.Clamp01(difficulty * 0.5f);
+
+        /// <summary>The rocket or missile such a fighter carries (sorts 4 / 5): one of tech level 1 + rank / 2 at most, the
+        /// highest there is, 'roll' picking among those; -1 = none.</summary>
+        public static int NpcMissileItem(Database db, int rank, float roll)
+        {
+            int cap = Mathf.Clamp(1 + rank / 2, 1, 10), best = -1;
+            var pick = new List<int>();
+            foreach (var it in db.Items)
+            {
+                if (it == null || it.modded || (it.categoryId != 4 && it.categoryId != 5) || it.techLevel > cap) continue;
+                if (it.techLevel > best) { best = it.techLevel; pick.Clear(); }
+                if (it.techLevel == best) pick.Add(it.index);
+            }
+            return pick.Count == 0 ? -1 : pick[Mathf.Min(pick.Count - 1, (int)(roll * pick.Count))];
         }
 
         /// <summary>Remake mods (Chorus's NPC weapons): its hull's "traffic": { "primaries" }, the first one it carries: that
         /// item's look, fired every reloadMs (0: the game's), its damage a second 'factor' x the game's NPC gun's.</summary>
         void SetOwnPrimary(Database db, SpawnSpec spec)
         {
-            var list = (db?.Ship(spec.ship) as CustomShipData)?.traffic?.primaries;
+            var hull = db?.Ship(spec.ship);
+            var list = hull?.npcPrimaries ?? (hull as CustomShipData)?.traffic?.primaries;   // an override's first
             if (list == null) return;
             foreach (var p in list)
             {
-                if (p == null || !p.Carried(Session.Rank, Random.value)) continue;
+                if (p == null || !p.Carried(NpcTables.NpcRank, Random.value)) continue;
                 if (Modding.ModContent.TryResolveItem(p.item, out int item) && db.Item(item) != null)
                     SetGun(item, PrimaryShotFactor(p, NpcTables.GunReloadMs), p.reloadMs);
                 return;
@@ -670,13 +736,14 @@ namespace GoF2Remake.World
         /// <summary>Remake mods (GoF3's NPC loadouts): its hull's "traffic": { "secondaries" }, the first one it carries.</summary>
         void SetOwnSecondary(Database db, SpawnSpec spec)
         {
-            var list = (db?.Ship(spec.ship) as CustomShipData)?.traffic?.secondaries;
+            var hull = db?.Ship(spec.ship);
+            var list = hull?.npcSecondaries ?? (hull as CustomShipData)?.traffic?.secondaries;   // an override's first
             if (list == null) return;
             // GoF3's Easy (NPCFactory::getSecondaryWeaponNPCAmmount, secondaryWeaponNPCCapMultiplier 0.5): half carry none
             if (dogfight != null && Session.Difficulty < 0.25f && Random.value >= Gof3Dogfight.EasySecondaryShare) return;
             foreach (var s in list)
             {
-                if (s == null || !s.Carried(Session.Rank, Random.value)) continue;
+                if (s == null || !s.Carried(NpcTables.NpcRank, Random.value)) continue;
                 if (Modding.ModContent.TryResolveItem(s.item, out int item) && db.Item(item) != null) SetSecondaryGun(item, Mathf.Max(0f, s.factor));
                 return;
             }
@@ -831,7 +898,7 @@ namespace GoF2Remake.World
             reselectTimer += dtMs;
             boostTimer += dtMs;
             if (mindControlMs > 0f) UpdateMindControlled(dtMs);
-            else if (IsWingman) { UpdateWingman(); UpdateWingmanCrew(dtMs); } else UpdateTargeting();
+            else if (IsWingman) { UpdateCrewPilot(dtMs); UpdateCrewTask(dtMs); UpdateWingman(); UpdateWingmanCrew(dtMs); } else UpdateTargeting();
             UpdateDogfight(dtMs);   // remake option (NpcShipDogfight)
             if (IsJumper && followingWaypoint) { jumpMs += dtMs; if (jumpMs >= 20000f) { jumpMs = 0f; Current = State.JumpingOut; } }
             else jumpMs = 0f;

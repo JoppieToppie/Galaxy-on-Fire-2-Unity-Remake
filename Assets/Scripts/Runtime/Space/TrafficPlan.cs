@@ -195,7 +195,7 @@ namespace GoF2Remake.Flight
             // anywhere in the orbit, always enemy; nothing else.
             if (station == Session.VoidOrbit)
             {
-                int n = 2, more = Session.Rank / 2 - 1 + Random.Range(0, 2);
+                int n = 2, more = NpcTables.NpcRank / 2 - 1 + Random.Range(0, 2);
                 if (more >= 2 && Session.CampaignMission != 0x21 && Session.CampaignMission != 0x44) n = more;
                 for (int i = 0; i < n; i++)
                     list.Add(new SpawnSpec { group = NpcGroup.Raider, race = Standing.Void, ship = NpcTables.RandomFighter(Standing.Void), alwaysEnemy = true,
@@ -214,7 +214,7 @@ namespace GoF2Remake.Flight
             var localRaces = Modding.ModWorld.Locals(system.index, station);   // (an orbit's own, else its system's)
             var raiderRaces = Modding.ModWorld.Raiders(system.index, station);
             bool hardcore = Session.IsExtreme;
-            int rank = Session.Rank;
+            int rank = NpcTables.NpcRank;   // the player's (remake option: the system's)
             int cm = Session.CampaignMission;
             bool story = !Session.FreePlay;
 

@@ -237,6 +237,17 @@ namespace GoF2Remake.UI
                 fundsCargo.text = $"{Localization.Get(184).UiCaps()}  {load} / {max} t";   // 184 Cargo, as the hangar's footer
                 fundsCargo.EnableInClassList("station-funds-cargo--over", load > max);
             }
+            // Remake (the user's request 2026-11-29): the level and the XP to the next, and a notice when it goes up.
+            // remake (Settings.ShowPlayerLevel): the line and the notice can be hidden; the level is still followed
+            bool show = Settings.ShowPlayerLevel;
+            string line = show ? PlayerLevel.Line() : "";
+            if (fundsLevel != null && line != shownLevel)
+            {
+                shownLevel = line;
+                fundsLevel.text = line;
+                fundsLevel.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
+            }
+            if (PlayerLevel.LevelUp() is string up && show) ShowToast(up);
         }
     }
 }

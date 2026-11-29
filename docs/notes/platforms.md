@@ -65,6 +65,10 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   (tablets, the iPad mini's 8.3" up, stay desktop); iOS defaults to 60 fps and the Medium preset, its upscaler MetalFX
   Spatial (options.md "Graphics preset"). Not done: a thermal-state response (ProcessInfo.thermalState needs a native plugin), anything Duo-specific by
   model (its identifier isn't known). Not run on the device or a simulator of it.
+- **Android system bars** (#369, Android 12 / MIUI 13 after the 2026-11-20 update: the status bar over the pause button
+  and the Mod Builder's tabs): `GoF2GameActivity` hides the system bars (API 30+ `WindowInsetsController`, transient by
+  swipe; older: immersive sticky flags) in onCreate, onResume, on regaining focus, 0.3 s after the keyboard closes and
+  2 s after the system shows them. Checked only by compiling against stand-ins for GameActivity, not on a device.
 - **Android Vulkan pre-transform** (Player settings > Android > "Apply display rotation during rendering",
   `PlayerSettings.vulkanEnablePreTransform`): on, with `PreTransformGuard` (Space, installed by `Bootstrap`): while it is in
   use (`PreTransformGuard.Active`: Vulkan, `SystemInfo.supportsSwapChainPreTransform`, not

@@ -240,6 +240,7 @@ namespace GoF2Remake.World
                 && ship.Target.lastPlayerWeapon == 179 && Session.StoryMission != null)
                 Session.StoryMission.value++;
             if (!byPlayer) return;
+            if (ship.Target.hostileToPlayer && !ship.IsWingman) CrewAssists();   // remake (Data.Crew)
             // Player::damage: no standing change for a kill in the black market (Loma); the kill still counts
             // (Level::enemyDied's incKills, PlayerFighter::update's incPirateKills).
             if (!blackMarket) Standing.ApplyKill(ship.Race, SystemRace);

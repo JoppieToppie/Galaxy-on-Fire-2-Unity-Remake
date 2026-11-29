@@ -316,8 +316,11 @@ namespace GoF2Remake.UI
             HideAutopilotMenu();
         }
         /// <summary>Hud::initHudMenu(2): 307 Fire at will, 308 Attack my target, 309 Secure next waypoint, 310 / 311 Use laser /
-        /// Use EMP blaster; a command goes to every living wingman, closes the menu and resumes the game.</summary>
-        void OpenWingmanMenu()
+        /// Use EMP blaster; a command goes to every living wingman, closes the menu and resumes the game. Remake (Data.Crew,
+        /// the user's wishes 2026-11-29): with crew flying, a row a pilot first (what they are doing, NpcShip.CrewStatus; a
+        /// pick makes them the addressee, Crew.OrdersTo, "All crew" everyone), then the crew's orders, those that take the lock
+        /// naming it (cover / guard the locked friend), and the pilots' toggles.</summary>
+        void OpenWingmanMenu(int select = 0)
         {
             var traffic = level != null ? level.Traffic : null;
             if (traffic == null) return;
@@ -325,16 +328,60 @@ namespace GoF2Remake.UI
             menuButtons.Clear();
             menuActions.Clear();
             root.Q<Label>("autopilotMenuTitle").text = Localization.Get(306).UiCaps();
-            foreach (var (command, text) in new[] { (1, 307), (3, 308), (2, 309), (0, Session.WingmanShowEmp ? 311 : 310) })
+            string X(string key, string text) => Localization.Extra(key, text);
+            var entries = new List<(string text, System.Action act)>();
+            var locked = level.Radar != null ? level.Radar.Locked : null;
+            void Order(int cmd, string text) => entries.Add((text, () =>
             {
-                int cmd = command;
-                System.Action act = () =>
+                traffic.CommandWingmen(cmd, level.Radar != null ? level.Radar.Locked : null, nav.PlayerRoute);
+                CloseAutopilotMenu();
+                root.Q<Label>("autopilotMenuTitle").text = Localization.Get(571).UiCaps();
+            }));
+            var pilots = new List<NpcShip>();
+            if (Crew.Enabled) foreach (var w in traffic.LivingWingmen) if (w.CrewPilot != null) pilots.Add(w);
+            if (Crew.OrdersTo != null && !pilots.Exists(w => w.CrewPilot == Crew.OrdersTo)) Crew.OrdersTo = null;
+            if (pilots.Count > 0)
+            {
+                // the addressee rows: "› " marks the one the orders go to
+                string Mark(bool on, string text) => (on ? "› " : "") + text;
+                entries.Add((Mark(Crew.OrdersTo == null, X("crewOrdersAll", "All crew")), () => { Crew.OrdersTo = null; OpenWingmanMenu(0); }));
+                for (int i = 0; i < pilots.Count; i++)
                 {
-                    traffic.CommandWingmen(cmd, level.Radar != null ? level.Radar.Locked : null, nav.PlayerRoute);
-                    CloseAutopilotMenu();
-                    root.Q<Label>("autopilotMenuTitle").text = Localization.Get(571).UiCaps();
-                };
-                var b = new Button { text = MenuLabel(menuButtons.Count, Localization.Get(text)) };
+                    var w = pilots[i];
+                    int row = i + 1;
+                    var m = w.CrewPilot;
+                    entries.Add((Mark(Crew.OrdersTo == m, $"{m.name} · {w.CrewStatus()} · {Crew.HoldLoad(m)} / {Crew.HoldOf(level.Database, m)} t"),
+                                 () => { Crew.OrdersTo = m; OpenWingmanMenu(row); }));
+                }
+            }
+            Order(1, Localization.Get(307));
+            Order(3, Localization.Get(308));
+            Order(2, Localization.Get(309));
+            if (pilots.Count > 0)
+            {
+                // a friend locked (another crew ship, a freighter): cover / guard it, else the player / this spot
+                var me = Crew.OrdersTo != null ? pilots.Find(w => w.CrewPilot == Crew.OrdersTo)?.Target : null;
+                bool friend = locked != null && locked.Alive && !locked.hostileToPlayer && !locked.isPlayer && locked != me;
+                string name = friend ? (string.IsNullOrEmpty(locked.displayName) ? "?" : locked.displayName) : null;
+                Order(Crew.OrderFormUp, X("wingFormUp", "Form up"));
+                Order(Crew.OrderCover, friend && !locked.isAsteroid ? string.Format(X("wingCoverIt", "Cover {0}"), name) : X("wingCoverMe", "Cover me"));
+                Order(Crew.OrderGuard, friend ? string.Format(X("wingGuardIt", "Guard {0}"), name) : X("wingGuardHere", "Guard this position"));
+                Order(Crew.OrderFallBack, X("wingFallBack", "Fall back"));
+                Order(Crew.OrderMine, X("wingMine", "Crew: mine asteroids"));
+                Order(Crew.OrderCollect, X("wingCollect", "Crew: collect cargo"));
+                Order(Crew.OrderSalvage, X("wingSalvage", "Salvage a wreck"));
+                if (traffic.HasStation) Order(Crew.OrderHaul, X("wingHaul", "Sell their cargo at the station"));
+                // the toggles say what a pick does: all of the addressed hold it already = release
+                var to = Crew.OrdersTo != null ? new List<CrewMember> { Crew.OrdersTo } : pilots.ConvertAll(w => w.CrewPilot);
+                bool AllHold(int order) => to.TrueForAll(m => Crew.Held(m, order));
+                Order(Crew.OrderHoldFire, AllHold(Crew.OrderHoldFire) ? X("wingOpenFire", "Crew: open fire") : X("wingHoldFire", "Crew: hold fire"));
+                Order(Crew.OrderMissiles, AllHold(Crew.OrderMissiles) ? X("wingMissilesFire", "Crew: use missiles") : X("wingMissilesHold", "Crew: hold missiles"));
+                Order(Crew.OrderGear, AllHold(Crew.OrderGear) ? X("wingGearUse", "Crew: use equipment") : X("wingGearHold", "Crew: hold equipment"));
+            }
+            Order(0, Localization.Get(Session.WingmanShowEmp ? 311 : 310));
+            foreach (var (text, act) in entries)
+            {
+                var b = new Button { text = MenuLabel(menuButtons.Count, text) };
                 b.AddToClassList("autopilot-menu-item");
                 b.AddToClassList("gof-semibold");
                 b.focusable = false;
@@ -343,7 +390,7 @@ namespace GoF2Remake.UI
                 menuButtons.Add((b, null));
                 menuActions.Add(act);
             }
-            menuIndex = 0;
+            menuIndex = Mathf.Clamp(select, 0, menuButtons.Count - 1);
             HighlightMenu();
         }
         /// <summary>Hud::initHudMenu(1): each mounted secondary as "<name> (<amount>)"; a pick selects it, closes the menu and

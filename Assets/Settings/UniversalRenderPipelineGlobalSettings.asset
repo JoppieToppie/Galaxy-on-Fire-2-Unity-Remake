@@ -81,7 +81,29 @@ MonoBehaviour:
       - rid: 7146566248358215681
       - rid: 2994102259275005952
     m_RuntimeSettings:
-      m_List: []
+      m_List:
+      - rid: 6852985685364965378
+      - rid: 6852985685364965380
+      - rid: 6852985685364965381
+      - rid: 6852985685364965384
+      - rid: 6852985685364965387
+      - rid: 6852985685364965392
+      - rid: 6852985685364965394
+      - rid: 8712630790384254976
+      - rid: 4284062438471237637
+      - rid: 5747374308340793348
+      - rid: 6588237625532874753
+      - rid: 6588237625532874755
+      - rid: 6588237625532874757
+      - rid: 6588237625532874759
+      - rid: 6588237625532874761
+      - rid: 3196867971078422529
+      - rid: 3196867971078422530
+      - rid: 3196867971078422532
+      - rid: 3196867971078422533
+      - rid: 7146566248358215680
+      - rid: 7146566248358215681
+      - rid: 2994102259275005952
   m_AssetVersion: 17
   m_ObsoleteDefaultVolumeProfile: {fileID: 0}
   m_RenderingLayerNames:
@@ -122,8 +144,8 @@ MonoBehaviour:
       data:
         m_Version: 0
         m_Generators:
-        - rid: 3196867971078422535
         - rid: 3196867971078422536
+        - rid: 3196867971078422535
         m_GeometryVersion: 0
     - rid: 3196867971078422530
       type: {class: URPExposureSettings, ns: UnityEngine.Rendering.Universal, asm: Unity.RenderPipelines.Universal.Runtime}

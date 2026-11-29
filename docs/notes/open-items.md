@@ -10,7 +10,6 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   `--sounddef`, `--ids`, `--json`). `build_event_table.py` writes `Reference/research/fmod_event_ids.txt` (all 2293
   system ids -> name, group, .ogg files); `fev_events.name_of` uses it. Envelope values: pitch ×2^(8v − 4), volume
   linear.
-- Data conversion lost some non-ASCII characters (U+FFFD in `stations.json` names like "Neh?bru" and a few texts).
 - `PartAnimation`: Scale keys are in the mesh's own (engine) axis order, not the Z-up swap of the position keys (the
   explosion debris streaks stretch sclZ 45x lengthwise; swapped they were km-long lines); every other animated mesh with
   uneven scale follows this too, only the explosion was checked in Play mode. The UV scrolls `v5_0` (u) / `v5_1` (v),

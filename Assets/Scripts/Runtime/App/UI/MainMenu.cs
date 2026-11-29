@@ -102,6 +102,7 @@ namespace GoF2Remake.UI
         /// SetPanelMode): its own title, co-op games only, the co-op host settings.</summary>
         bool coopPanelMode;
         Action dialogYes, dialogNo, dialogAlt;   // dialogAlt: the third button, only for ShowResetChoice
+        Action dialogAlt2;   // remake: a fourth button, only for the welcome screen's Custom (ShowExperienceChoice)
         Func<bool> dialogCheck;   // the Yes button closes the dialog only when this passes (null = always)
         TextField dialogField;
         MenuState screen = MenuState.Splash;
@@ -649,6 +650,7 @@ namespace GoF2Remake.UI
             RefreshUpdateButton();
             p.schedule.Execute(() => FocusFirst(p)).ExecuteLater(30);
             if (name == "campaignPanel") { RefreshNgPlus(true); RefreshModCampaigns(); RefreshChallenge(); }
+            if (name == "difficultyPanel") RefreshNewGamePage();   // remake: back from All rules too
             if (name == "modsPanel") modBrowser?.Open();
             if (name == Modding.ModBuilder.ProjectsPanel) modProjects?.Open();
             if (name == "multiplayerPanel")
@@ -937,6 +939,9 @@ namespace GoF2Remake.UI
                 InputGlyph.SetText(root.Q<Button>("dialogYes"), Localization.Get(134).UiCaps());
             }
             dialogAlt = null;
+            var alt2 = root.Q<Button>("dialogAlt2");
+            if (alt2 != null) alt2.style.display = DisplayStyle.None;
+            dialogAlt2 = null;
             if (no.style.display == DisplayStyle.None || dialogRelabelled || dialogField != null && dialogField.style.display == DisplayStyle.Flex)
             {
                 dialogRelabelled = false;

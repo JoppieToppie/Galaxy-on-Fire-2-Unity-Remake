@@ -184,10 +184,18 @@ Single player is untouched: every multiplayer path runs only while `NetGame.Acti
   `JumpFxStarted` -> `NetPlayer.ChargeRpc` / `JumpFxRpc`): the Khador Drive's charge (sound 33) and its khador_jump fx with
   sound 32, a jumpgate's `_jump_anim_add` (back to idle afterwards) with sound 31; the ship goes when theirs vanishes
   (`NetPlayer.visible`, the owner's model shown), with an explosion when it was destroyed (the death's model hiding).
+- **Beams and players** (remake, players' request 2026-11-13, lasers in PvP): session rule `beamaimpvp` (on by default,
+  `-nobeamaimpvp`, the Session settings window; `Settings.BeamAimPlayers`): off, `WeaponSystem.BeamTarget` skips
+  `Target.netPilot`. **Item ban**: server setting `banitems` (`-banitems 9,10,mod:id`, `/set`; `NetGame.BannedItems`,
+  tidied by `CleanItemList` to 480 characters, synced by `NetState.bannedItems`): `GameHooks.SessionItemBanned` ->
+  `ModUnlocks.ItemAvailable` keeps it from every shop, loot and reward, and a mounted banned gun doesn't fire
+  (`WeaponSystem.Banned`, primaries and secondaries); other equipment already fitted keeps working.
 - **EMP**: the player's EMP on another game's ship is relayed (`Target.RemoteEmp`): on an NPC proxy its owner's ship
   takes it (`NpcShip.OnRemoteEmp`: past a third of its EMP points it turns on that player, like `OnPlayerEmp`), an
   EMP-disabled proxy shows its lightning to everyone (`EmpSparks`); on another player (remake pick: players have no EMP
-  pool) it drains that much shield and shows the lightning on their ship for 1.5 s. Squadmates are exempt.
+  pool) it drains shield and shows the lightning on their ship for 1.5 s. Squadmates are exempt. How much: the server
+  setting `empshield` (players' request 2026-10-17, added 2026-11-29; `-empshield N`, `/set`, the Session settings window;
+  `NetGame.EmpShieldPercent`, 0..100, default 50; before it all of the EMP stat), applied by the server in `EmpUpRpc`.
 - **Standings per player**: each player shares their standing axes and signature (`Standing.*With`), and their
   standings toward mods' races (2026-10-28, `NetModRaceStandings`: "key=value;" in a `FixedString4096Bytes`
   `NetPlayer` variable, packed again only when `ModRaces.StandingRevision` or the Session table changes; before, an
@@ -209,7 +217,8 @@ Single player is untouched: every multiplayer path runs only while `NetGame.Acti
   co-op campaign's save, else the server defaults (`NetRules.FromOptions`; `/set` changes them): the session start resets
   the game, so `Session`'s would all be off. A dedicated server starts at the defaults, each flag
   (`-cloakhides`, `-capitalships`, `-informeroriginal`, `-nopirateevents`, `-nokaamostacking`, `-nokaamoequipment`,
-  `-nocloakbay`, `-noempcloak`, `-smarttargeting`, `-es2aiming`, `-es2flight`, `-derelicts`) turns
+  `-nocloakbay`, `-noempcloak`, `-smarttargeting`, `-es2aiming`, `-es2flight`, `-derelicts`, `-npcmissiles`, `-systemscaling`,
+  `-npcshields`) turns
   one the other way (the ship collision mode is `-shipcollision exact|mixed|original`, two bits set as one setting,
   `NetRules.SetCollision`), and the server settings (`cloakhides` ...) change them while running. Clients report their
   effective ship collision mode to the server; a mismatch is reported privately and weapon damage from that game is

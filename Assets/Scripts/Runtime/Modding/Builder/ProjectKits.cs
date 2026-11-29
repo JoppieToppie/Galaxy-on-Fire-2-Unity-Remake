@@ -155,7 +155,7 @@ namespace GoF2Remake.Modding
             Mounts.Clear();
             if (json["mounts"] is JArray a)
                 foreach (var m in a.OfType<JObject>())
-                    try { Mounts.Add(JsonUtility.FromJson<WeaponMount>(m.ToString())); } catch { }
+                    try { Mounts.Add(ModContent.ReadMount(m)); } catch { }
         }
 
         public void Flush()

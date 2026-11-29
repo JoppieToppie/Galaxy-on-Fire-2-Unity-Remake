@@ -130,6 +130,14 @@ namespace GoF2Remake.Flight
                 if (refusal != null) { Say(refusal); return false; }
             }
             if (Refusal?.Invoke(target) is string levelRefusal) { Say(levelRefusal); return false; }
+            // Remake mods (ships.json "canHack" / "canDockObjects": false): a hull that may not (a capital ship's dock stays).
+            var hull = Database.Shared.Ship(Session.ShipIndex);
+            if (hull != null && target.DockingType != Resupply && (target.DockingType == Hackable ? hull.noHacking : hull.noObjectDocking))
+            {
+                Say(target.DockingType == Hackable ? Localization.Extra("shipCantHack", "This ship can't hack.")
+                                                   : Localization.Extra("shipCantDockObjects", "This ship can't dock here."));
+                return false;
+            }
             var points = SpacePoints.Set(target.SpacePointSet);
             if (!NearestPoints(target, points)) return false;
             Target = target;

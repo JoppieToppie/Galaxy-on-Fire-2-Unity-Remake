@@ -130,7 +130,8 @@ namespace GoF2Remake.UI
                 left.AddToClassList("game-options-left");
                 var anchor = panel.Q("gameOptionsStart");
                 anchor.parent.Insert(anchor.parent.IndexOf(anchor), body);
-                foreach (var name in new[] { "kaamoToggle", "kaamoVipToggle", "kaamoStackingToggle", "medalsToggle", "economyToggle", "blueprintAutocompleteToggle", "cloakBayToggle" })
+                foreach (var name in new[] { "kaamoToggle", "kaamoVipToggle", "kaamoStackingToggle", "medalsToggle", "economyToggle", "blueprintAutocompleteToggle", "cloakBayToggle",
+                                             "pirateEventsToggle", "capitalShipsToggle", "derelictWrecksToggle", "khadorSlipstreamToggle", "stasisCradleToggle", "crewToggle" })
                     if (panel.Q(name) is VisualElement e) left.Add(e);
                 body.Add(left);
                 var right = new VisualElement();
@@ -235,17 +236,27 @@ namespace GoF2Remake.UI
                 (kaamoVipNext ? Localization.Extra("kaamoVipCard", "Buy at the club") : Localization.Extra("kaamoVipOff", "Off"))).UiCaps();
         }
 
+        /// <summary>The New game page with the original's rules and Normal picked: every choice starts as the original's.</summary>
         void OpenDifficultyForNewGame()
         {
             hardcoreNext = tutorialsNext = false;
             RefreshHardcoreToggle();
             RefreshTutorialToggle();
+            ResetGameRules();
+            pendingDifficulty = Session.DifficultyNormal;
             OpenPanel("difficultyPanel");
         }
 
+        /// <summary>Remake (the new game's rework): picking a difficulty marks it (Start begins the game); it used to go on to
+        /// the next page and reset the rules there.</summary>
         void PickDifficulty(float difficulty)
         {
             pendingDifficulty = difficulty;
+            RefreshNewGamePage();
+        }
+
+        void ResetGameRules()
+        {
             remakeRulesNext = SavedGameRules.None;
             autocompleteNext = cloakBayNext = false;
             kaamoStackLimitNext = 1;
@@ -257,7 +268,55 @@ namespace GoF2Remake.UI
             RefreshSavedRuleToggles();
             RefreshKaamoRules();
             RefreshModOptions();   // remake mods: their new-game options
-            OpenPanel("gameOptionsPanel");
+        }
+
+        /// <summary>The New game page: the picked difficulty marked with its text under the row, the quick choices, how many
+        /// of the other rules differ from the original game's, and Start's line.</summary>
+        void RefreshNewGamePage()
+        {
+            var page = panels.TryGetValue("difficultyPanel", out var p) ? p : null;
+            if (page == null) return;
+            string X(string key, string fallback) => Localization.Extra(key, fallback);
+            var picks = new (string id, float d)[] { ("easy", Session.DifficultyEasy), ("normal", Session.DifficultyNormal), ("hard", Session.DifficultyHard), ("extreme", Session.DifficultyExtreme) };
+            foreach (var (id, d) in picks)
+            {
+                bool on = Mathf.Approximately(d, pendingDifficulty);
+                page.Q<Button>(id + "Button")?.EnableInClassList("choice-button--on", on);
+                if (on && page.Q<Label>("difficultyDesc") is Label desc) desc.text = page.Q<Label>(id + "Desc")?.text ?? "";
+            }
+            bool allRemake = (remakeRulesNext & SavedGameRules.RemakeContent) == SavedGameRules.RemakeContent;
+            int remakeOn = 0, remakeAll = 0;
+            for (int bit = 1; bit <= (int)SavedGameRules.Crew; bit <<= 1)
+                if (((int)SavedGameRules.RemakeContent & bit) != 0) { remakeAll++; if (((int)remakeRulesNext & bit) != 0) remakeOn++; }
+            string remakeValue = remakeOn == 0 ? X("off", "Off") : allRemake ? X("on", "On") : string.Format(X("newGameSome", "{0} of {1}"), remakeOn, remakeAll);
+            page.Q<Button>("remakeQuickToggle")?.EnableInClassList("choice-button--on", remakeOn > 0);
+            if (page.Q<Label>("remakeQuickLabel") is Label rl) rl.text = (X("newGameRemakeExtras", "Remake extras") + ": " + remakeValue).UiCaps();
+            if (page.Q<Label>("remakeQuickDesc") is Label rd) rd.text = X("newGameRemakeExtrasHelp", "Pirate outposts, capital ships, derelicts and more.");
+            // the user's wish (2026-11-29): one short line each here; the All rules page keeps the long ones
+            if (page.Q<Label>("hardcoreDesc") is Label hd) hd.text = X("newGameHardcoreShort", "One life: losing your ship ends the game.");
+            if (page.Q<Label>("tutorialDesc") is Label td) td.text = X("newGameTutorialShort", "Help popups the first time.");
+            bool crew = (remakeRulesNext & SavedGameRules.Crew) != 0;
+            page.Q<Button>("crewQuickToggle")?.EnableInClassList("choice-button--on", crew);
+            if (page.Q<Label>("crewQuickLabel") is Label cl) cl.text = (X("crew", "Crew") + ": " + (crew ? X("on", "On") : X("off", "Off"))).UiCaps();
+            if (page.Q<Label>("crewQuickDesc") is Label cd) cd.text = X("crewShortHelp", "Pilots who stay, grow and can die.");
+            int changed = 0;
+            for (int bit = 1; bit <= (int)SavedGameRules.Crew; bit <<= 1)
+                if (((int)remakeRulesNext & bit) != 0 && bit != (int)SavedGameRules.Tutorials) changed++;
+            if (autocompleteNext) changed++;
+            if (cloakBayNext) changed++;
+            if (KaamoFromStart) changed++;
+            if (kaamoStackLimitNext != 1) changed++;
+            if (kaamoVipNext) changed++;
+            if (noMedalsNext) changed++;
+            if (pendingEconomy != (pendingModCampaign?.economy ?? Economy.Default)) changed++;
+            foreach (var o in Modding.ModGameOptions.Cards()) if (Modding.ModGameOptions.Chosen(o)) changed++;
+            if (page.Q<Label>("moreRulesLabel") is Label ml) ml.text = X("newGameAllRules", "All rules").UiCaps();
+            if (page.Q<Label>("moreRulesDesc") is Label md)
+                md.text = changed == 0 ? X("newGameAllRulesNone", "Everything as in the original.")
+                                       : string.Format(X("newGameAllRulesSome", "{0} changed from the original."), changed);
+            if (page.Q<Label>("newGameStartLabel") is Label sl) sl.text = X("gameOptionsStart", "Start game").UiCaps();
+            if (page.Q<Label>("newGameStartDesc") is Label sd)
+                sd.text = Session.DifficultyName(pendingDifficulty) + (hardcoreNext ? " / " + X("hardcoreTitle", "Hardcore") : "");
         }
 
         void RefreshEconomyToggle()
@@ -390,10 +449,13 @@ namespace GoF2Remake.UI
             RefreshRemakeRule(SavedGameRules.CapitalShips, "capitalShips", "Capital ship enhancements", "Capital ships get escorts and stronger turrets. Carriers and Vossk battleships can be destroyed and docked at.");
             RefreshRemakeRule(SavedGameRules.DerelictWrecks, "derelictWrecks", "Derelict freighters", "Dock with derelict freighters and hack them for cargo.");
             RefreshRemakeRule(SavedGameRules.KhadorSlipstream, "khadorSlipstream", "Khador Slipstream", "Khador offers the Slipstream blueprint on Thynome.");
+            RefreshRemakeRule(SavedGameRules.StasisCradle, "stasisCradle", "Ka'ruuk stasis cradle", "Vossk shops sell the Ka'ruuk, which steadies volatile goods in the hold.");
+            RefreshRemakeRule(SavedGameRules.Crew, "crew", "Crew", "Keep bar pilots as your crew (three at most, hired guns included): buy and equip their ships, pay them by flight time; they level up, learn skills and can die for good. Off: the original's bar wingmen only.");
             Refresh("blueprintAutocomplete", X("blueprintAutocomplete", "Blueprint autocomplete"), ToggleValue(autocompleteNext),
                 X("blueprintAutocompleteHelp", "Pay credits to supply missing blueprint ingredients where autocomplete is allowed."), autocompleteNext);
             Refresh("cloakBay", X("cloakBay", "Cloak bay"), ToggleValue(cloakBayNext),
                 X("cloakBayHelp", "On the Specter and Scimitar a mounted cloak takes no equipment slot."), cloakBayNext);
+            RefreshNewGamePage();
         }
 
         void RefreshRemakeRule(SavedGameRules rule, string id, string title, string help)
