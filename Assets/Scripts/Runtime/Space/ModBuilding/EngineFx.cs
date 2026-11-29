@@ -562,7 +562,7 @@ namespace GoF2Remake.Modding
 
         static float Range(float[] r) => r == null || r.Length == 0 ? 0f : r.Length == 1 ? r[0] : Random.Range(r[0], r[1]);
 
-        static Color ForkColour(CustomForkEmitter em, float t)
+        internal static Color ForkColour(CustomForkEmitter em, float t)
         {
             var c = em.colors; var k = em.colorTimes;
             if (c == null || c.Length < 16) return Color.white;
