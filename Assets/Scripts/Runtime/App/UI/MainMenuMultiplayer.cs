@@ -539,6 +539,18 @@ namespace GoF2Remake.UI
                 mpJoinPassword.RegisterValueChangedCallback(e => GoF2Remake.Multiplayer.NetGame.JoinPassword = e.newValue);
             }
             mpServerList = root.Q<ScrollView>("mpServerList");
+            if (mpServerList?.parent != null && mpServerList.parent.Q("globalFriendsToggle") == null)
+            {
+                var friends = new ScrollView { name = "globalFriendsPanel" };
+                friends.style.maxHeight = 360;
+                friends.style.display = DisplayStyle.None;
+                friends.Add(new GlobalFriendsPanel(code => WithName(() => StartCoroutine(LeaveForMultiplayer(code)))));
+                var toggle = new Button(() => friends.style.display = friends.style.display.value == DisplayStyle.None ? DisplayStyle.Flex : DisplayStyle.None)
+                    { name = "globalFriendsToggle", text = Localization.Extra("mpTabFriends", "Friends").UiCaps() };
+                toggle.AddToClassList("tab-button");
+                mpServerList.parent.Insert(0, toggle);
+                mpServerList.parent.Insert(1, friends);
+            }
             Bind("mpModePublic", () => SetHostMode(HostMode.Public));
             Bind("mpModePrivate", () => SetHostMode(HostMode.Private));
             Bind("mpModeLocal", () => SetHostMode(HostMode.Local));
