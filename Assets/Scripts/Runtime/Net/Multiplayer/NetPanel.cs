@@ -69,7 +69,7 @@ namespace GoF2Remake.Multiplayer
         {
             public int slot;
             public bool exists, playing, selected;
-            public string race, portrait;
+            public string race, portrait, characterId, deletionBlock;
         }
 
         [Serializable] public class StaffRow { public string name = ""; public int role; public bool online; }

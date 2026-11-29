@@ -309,7 +309,7 @@ namespace GoF2Remake.Multiplayer
             new Command { name = "appearance", usage = "<race ID> <portrait ID>", arg = Arg.Text, available = Everyone, allowed = Anyone,
                 run = (a, by) => Handler(NetProfiles.Command, true, "appearance", a, by), needsPlayer = true,
                 description = () => X("mpCmdAppearance", "save your pilot race and portrait") },
-            new Command { name = "character", usage = "[slot]", arg = Arg.Text, optional = true, available = Everyone, allowed = Anyone,
+            new Command { name = "character", usage = "[slot | delete slot character-id]", arg = Arg.Text, optional = true, available = Everyone, allowed = Anyone,
                 run = (a, by) => Handler(NetProfiles.Command, true, "character", a, by), needsPlayer = true,
                 description = () => X("mpCmdCharacter", "list character slots or select a character for your next login") },
             new Command { name = "profile", available = Everyone, allowed = Anyone,

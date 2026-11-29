@@ -74,6 +74,8 @@ namespace GoF2Remake.Multiplayer
             // independent profile IDs and never own device tokens.
             public string characterRoot;
             public int characterSlot, selectedCharacterSlot;
+            // Retain deleted IDs as tombstones: credentials, bans and old world references must never be reassigned.
+            public bool characterDeleted;
             public long lastCharacterSelectionUtc;
             public string stationPolicyRace, playerPortrait;
             public List<string> originCompletedMissions = new List<string>();
@@ -1451,7 +1453,7 @@ namespace GoF2Remake.Multiplayer
 
         static SaveData ReadSave(string id)
         {
-            if (id == null || folder == null) return null;
+            if (id == null || folder == null || index?.accounts.Find(x => x.id == id)?.characterDeleted == true) return null;
             try
             {
                 string path = ProfilePath(id);
@@ -1619,10 +1621,13 @@ namespace GoF2Remake.Multiplayer
             index?.accounts.Find(x => x.id == CharacterRootId(account.id));
 
         static bool HasCharacterSlots(Account account) => account != null &&
-            (!string.IsNullOrEmpty(account.characterRoot) ||
+            (account.characterDeleted || !string.IsNullOrEmpty(account.characterRoot) ||
              index.accounts.Exists(x => x.characterRoot == account.id));
 
         static int CharacterSlot(Account account) => account == null ? 0 : Math.Max(1, account.characterSlot);
+
+        static Account CharacterAt(Account root, int slot) => root == null ? null :
+            slot == 1 && !root.characterDeleted ? root : index.accounts.Find(x => !x.characterDeleted && x.characterRoot == root.id && x.characterSlot == slot);
 
         internal static IEnumerable<ulong> CharacterAccountClients(string id)
         {
@@ -1649,7 +1654,7 @@ namespace GoF2Remake.Multiplayer
         internal static string FindAccount(string idOrName)
         {
             if (index == null || string.IsNullOrEmpty(idOrName)) return null;
-            var a = index.accounts.Find(x => x.id == idOrName) ?? index.accounts.Find(x => string.Equals(x.name, idOrName, StringComparison.OrdinalIgnoreCase));
+            var a = index.accounts.Find(x => x.id == idOrName) ?? index.accounts.Find(x => !x.characterDeleted && string.Equals(x.name, idOrName, StringComparison.OrdinalIgnoreCase));
             return a?.id;
         }
 
@@ -1666,7 +1671,7 @@ namespace GoF2Remake.Multiplayer
         internal static void FillProfiles(NetPanel.State s)
         {
             if (index == null) return;
-            var all = new List<Account>(index.accounts);
+            var all = index.accounts.FindAll(x => !x.characterDeleted);
             all.Sort((a, b) => string.CompareOrdinal(b.lastSeen ?? "", a.lastSeen ?? ""));
             for (int i = 0; i < all.Count && i < 200; i++)
             {

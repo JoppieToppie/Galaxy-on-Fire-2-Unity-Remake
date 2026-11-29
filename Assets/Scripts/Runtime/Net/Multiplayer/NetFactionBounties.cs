@@ -60,6 +60,16 @@ namespace GoF2Remake.Multiplayer
             account != null && piracyByAccount.TryGetValue(account, out var record) && record.pirate;
         internal static bool HasPiracyHistory(string account) =>
             account != null && piracyByAccount.TryGetValue(account, out var record) && (record.pirate || record.everPirate);
+        internal static bool CharacterDeletionRestricted(string account)
+        {
+            long now = UnixNow;
+            if (IsPirateAccount(account) || HasPendingReputation(account)) return true;
+            if (piracyByAccount.TryGetValue(account, out var piracy) &&
+                piracy.kills.Exists(k => k >= now - MaxPiracyWindowSeconds)) return true;
+            return bountiesByAccount.TryGetValue(account, out var records) &&
+                records.Exists(r => r.wantedUntil > now || r.pvpKills.Exists(k => k > now - BountyWindowSeconds) ||
+                    r.pveKills.Exists(k => k > now - BountyWindowSeconds));
+        }
         internal static bool HasPendingReputation(string account) =>
             bountyFile?.reputation?.Exists(p => p.account == account) == true;
 

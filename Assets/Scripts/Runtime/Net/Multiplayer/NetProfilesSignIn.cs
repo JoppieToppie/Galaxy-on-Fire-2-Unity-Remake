@@ -65,8 +65,7 @@ namespace GoF2Remake.Multiplayer
                 return;
             }
             int selectedSlot = Math.Max(1, root.selectedCharacterSlot);
-            var selected = selectedSlot == 1 ? root :
-                index.accounts.Find(a => a.characterRoot == root.id && a.characterSlot == selectedSlot);
+            var selected = CharacterAt(root, selectedSlot);
             if (selected == null)
             {
                 NetGame.Kick(client, "Selected character is unavailable. Contact the administrator.");

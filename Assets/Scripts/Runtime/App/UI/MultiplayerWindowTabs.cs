@@ -366,6 +366,8 @@ namespace GoF2Remake.UI
 
 
 
+        public static bool NativeCharacterDeletion => true;
+        string deletingCharacterId;
         void BuildCharacterSlots(NetPanel.State profile)
         {
             if (profile.characterSlots == null || profile.characterSlots.Count == 0) return;
@@ -387,7 +389,32 @@ namespace GoF2Remake.UI
                 var select = Btn(slot.exists ? "Select" : "Create", () => Send($"/character {number}"), "squad-button--accept");
                 select.SetEnabled(profile.controller && !slot.selected);
                 row.Add(select);
+                if (slot.exists && !string.IsNullOrEmpty(slot.characterId))
+                {
+                    string id = slot.characterId;
+                    var delete = Btn("Delete", () => { deletingCharacterId = id; Rebuild(); }, "squad-button--leave");
+                    delete.SetEnabled(profile.controller && !slot.playing && string.IsNullOrEmpty(slot.deletionBlock));
+                    delete.tooltip = slot.deletionBlock ?? "Permanently delete this character.";
+                    row.Add(delete);
+                }
                 body.Add(row);
+                if (slot.exists && deletingCharacterId == slot.characterId && !string.IsNullOrEmpty(deletingCharacterId))
+                {
+                    body.Add(Text($"Delete slot {number}? All character progression, ships, cargo and credits will be lost. This cannot be undone.", 16, Bad));
+                    var confirm = Row();
+                    var no = Btn("No", () => { deletingCharacterId = null; Rebuild(); }, "squad-button--accept");
+                    confirm.Add(no);
+                    var yes = Btn("Yes", () =>
+                    {
+                        deletingCharacterId = null;
+                        Send($"/character delete {number} {slot.characterId}");
+                        Rebuild();
+                    }, "squad-button--leave");
+                    yes.SetEnabled(profile.controller && !slot.playing && string.IsNullOrEmpty(slot.deletionBlock));
+                    confirm.Add(yes);
+                    body.Add(confirm);
+                    no.schedule.Execute(() => no.Focus()).ExecuteLater(2);
+                }
             }
         }
 

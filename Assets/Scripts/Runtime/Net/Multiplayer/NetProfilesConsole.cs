@@ -53,15 +53,17 @@ namespace GoF2Remake.Multiplayer
                     if (a.characterRoot == root.id) count = Math.Max(count, a.characterSlot);
                 for (int i = 1; i <= count; i++)
                 {
-                    var a = i == 1 ? root : index.accounts.Find(x => x.characterRoot == root.id && x.characterSlot == i);
+                    var a = CharacterAt(root, i);
                     summary.Append($" | {i}: {(a == null ? "Empty" : a.stationPolicyRace ?? "Race not selected")}");
                     if (a == login.account) summary.Append(" (playing)");
                     if (i == Math.Max(1, root.selectedCharacterSlot)) summary.Append(" (next login)");
                 }
                 return summary.ToString();
             }
+            if (words.Length == 4 && words[1].Equals("delete", StringComparison.OrdinalIgnoreCase) && int.TryParse(words[2], out int deleting))
+                return DeleteCharacter(login, root, deleting, words[3]);
             if (words.Length != 2 || !int.TryParse(words[1], out int slot) || slot < 1 || slot > 10)
-                return "Usage: /character [slot]";
+                return "Usage: /character [slot] or /character delete <slot> <character-id>";
             if (!login.controller || NeedsIdentity(login.account) || NetPlayerStations.ProfileWritesBlocked)
                 return "Finish profile setup and take control before selecting another character.";
             var pilot = NetSquad.Find(login.client);
@@ -73,7 +75,7 @@ namespace GoF2Remake.Multiplayer
             long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
             if (now < root.lastCharacterSelectionUtc + rules.CharacterSwitchCooldownSeconds)
                 return "Character selection is cooling down.";
-            var target = slot == 1 ? root : index.accounts.Find(x => x.characterRoot == root.id && x.characterSlot == slot);
+            var target = CharacterAt(root, slot);
             if (target == null && slot > maximum) return "That slot is not enabled.";
             // A local host stops the entire world when switching. Save the current character
             // synchronously before persisting the next-login selection; do not change the active login.
@@ -100,6 +102,75 @@ namespace GoF2Remake.Multiplayer
             return IsHostClient(login.client)
                 ? $"Slot {slot} selected. End hosting normally, then host the same persistent world again."
                 : $"Slot {slot} selected. Disconnect normally to save this character, then rejoin the server.";
+        }
+
+        static string CharacterDeletionBlock(Account target)
+        {
+            if (target == null || target.characterDeleted) return "That character slot is empty.";
+            if (IsOnline(target.id)) return "Switch to another character and reconnect before deleting this one.";
+            if (HasPendingDeath(target.id) || NetFactions.HasPendingReputation(target.id))
+                return "This character has an unresolved server transaction.";
+            if (NetFactions.CharacterDeletionRestricted(target.id))
+                return "Resolve this character's piracy and bounty penalties before deletion.";
+            // Require an explicit faction departure, rather than silently transferring leadership or market obligations.
+            if (NetFactions.Of(target.id) != null)
+                return "Leave the faction first (transfer leadership if necessary).";
+            if (NetPlayerStations.Stations != null)
+                foreach (var station in NetPlayerStations.Stations)
+                {
+                    if (station == null) continue;
+                    if (!station.retired && (station.ownerProfile == target.id ||
+                        station.originalBuilderProfile == target.id && station.builderRightsRelinquishedUtc == 0))
+                        return "Transfer station ownership and relinquish builder rights before deleting this character.";
+                    if (station.individualSuccessorProfile == target.id || station.factionSuccessorProfile == target.id ||
+                        station.factionSuccessorDelegateProfile == target.id || station.pendingTransfer?.targetProfile == target.id ||
+                        station.pendingTransfer?.proposedBy == target.id ||
+                        station.dryDockBuilding && station.dryDockBuilderProfile == target.id ||
+                        station.listings?.Exists(x => x != null && x.sellerProfile == target.id) == true ||
+                        station.shipListings?.Exists(x => x != null && x.sellerProfile == target.id) == true ||
+                        station.buyOrders?.Exists(x => x != null && x.fundedByProfile == target.id) == true ||
+                        station.factoryJobs?.Exists(x => x != null && x.operatorProfile == target.id) == true ||
+                        station.factoryRepeatOrders?.Exists(x => x != null && x.createdByProfile == target.id) == true)
+                        return "Resolve outstanding station transactions, orders and appointments before deleting this character.";
+                }
+            if (NetPlayerStations.Jumpgates != null)
+                foreach (var gate in NetPlayerStations.Jumpgates)
+                    if (gate != null && !gate.permanentlyDestroyed && (gate.ownerProfile == target.id ||
+                        gate.building && gate.constructionIssuerProfile == target.id))
+                        return "Transfer jumpgate ownership or finish its construction before deletion.";
+            return null;
+        }
+
+        static string DeleteCharacter(Login login, Account root, int slot, string expectedId)
+        {
+            if (!NetGame.IsServer || !login.controller || NeedsIdentity(login.account) || NetPlayerStations.ProfileWritesBlocked)
+                return "Finish profile setup and take control before deleting a character.";
+            var pilot = NetSquad.Find(login.client);
+            if (pilot == null || pilot.Where != NetPlayer.Place.Hangar || pilot.HasRecordedDeath)
+                return "Dock safely before deleting a character.";
+            foreach (ulong client in CharacterAccountClients(root.id))
+                if (client != login.client) return "Disconnect your other devices first.";
+            if (slot < 1 || slot > 10) return "Invalid character slot.";
+            var target = CharacterAt(root, slot);
+            if (target == null || target.id != expectedId) return "The slot has changed. Refresh and try again.";
+            if (target == login.account) return "Switch to another character and reconnect before deleting this one.";
+            string refusal = CharacterDeletionBlock(target);
+            if (refusal != null) return refusal;
+            // Commit the tombstone first. A crash can leave an unreachable old file, but cannot resurrect a character
+            // or allow a new pilot to inherit old claims, rewards or credentials. Slot one is recreated with a fresh child ID.
+            int oldSelection = root.selectedCharacterSlot;
+            target.characterDeleted = true;
+            if (Math.Max(1, oldSelection) == slot) root.selectedCharacterSlot = CharacterSlot(login.account);
+            if (!Write(IndexPath, JsonUtility.ToJson(index, true)))
+            {
+                target.characterDeleted = false;
+                root.selectedCharacterSlot = oldSelection;
+                return "Character deletion could not be saved.";
+            }
+            recoveryDue.Remove(target.id);
+            BackUp(ProfilePath(target.id));
+            Debug.Log($"Server: character slot {slot} ({target.id}) deleted by its account controller.");
+            return $"Character slot {slot} deleted. The slot is now empty.";
         }
 
         static string SetOwnAppearance(Login login, string[] words)
@@ -317,10 +388,11 @@ namespace GoF2Remake.Multiplayer
                         if (count > 1)
                             for (int i = 1; i <= count; i++)
                             {
-                                var a = i == 1 ? root : index.accounts.Find(x => x.characterRoot == root.id && x.characterSlot == i);
+                                var a = CharacterAt(root, i);
                                 s.characterSlots.Add(new NetPanel.CharacterSlotRow { slot = i, exists = a != null,
                                     playing = a == l.account, selected = i == Math.Max(1, root.selectedCharacterSlot),
-                                    race = a?.stationPolicyRace, portrait = a?.playerPortrait });
+                                    race = a?.stationPolicyRace, portrait = a?.playerPortrait, characterId = a?.id,
+                                    deletionBlock = a == null ? null : CharacterDeletionBlock(a) });
                             }
                     }
                 }
@@ -341,7 +413,7 @@ namespace GoF2Remake.Multiplayer
         public static string Leaderboard()
         {
             if (!Enabled) return Localization.Extra("mpTopNone", "This server keeps no profiles, so no leaderboard.");
-            var list = index.accounts.FindAll(a => a.arenaKills + a.arenaDeaths > 0);
+            var list = index.accounts.FindAll(a => !a.characterDeleted && a.arenaKills + a.arenaDeaths > 0);
             if (list.Count == 0) return Localization.Extra("mpTopEmpty", "No arena matches fought yet.");
             list.Sort((a, b) => a.arenaWins != b.arenaWins ? b.arenaWins.CompareTo(a.arenaWins) : b.arenaKills.CompareTo(a.arenaKills));
             var sb = new StringBuilder(Localization.Extra("mpTopTitle", "Arena leaderboard (wins, kills / deaths):"));
