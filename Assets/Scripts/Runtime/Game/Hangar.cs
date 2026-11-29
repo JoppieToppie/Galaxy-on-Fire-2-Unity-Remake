@@ -493,29 +493,24 @@ namespace GoF2Remake.Data
             var result = new List<ItemStack>(integrated);
             var slots = Modding.KitRules.Slots(db.Ship(ship));
             if (slots == null) return result;
-            int primaries = slots.primary;
-            int devices = slots.equipment;
-            foreach (var entry in integrated)
-            {
-                var item = db.Item(entry.item);
-                if (item?.TypeId == 0) primaries--;
-                if (item?.TypeId == 3) devices--;
-            }
-            foreach (int id in new[] { 0, 50, 81, 68 })
+            var free = new[] { slots.primary, slots.secondary, slots.turret, slots.equipment };
+            foreach (int id in Modding.ModPvpPiracy.RentalLoadout(ship))
             {
                 var item = db.Item(id);
-                if (item == null || !string.IsNullOrEmpty(ClassRefusal(db, ship, id))) continue;
-                if (item.TypeId == 0)
+                if (item == null || item.TypeId < 0 || item.TypeId > 3 ||
+                    !string.IsNullOrEmpty(ClassRefusal(db, ship, id))) continue;
+                int type = item.TypeId;
+                if (integrated.Exists(e => e.item == id)) continue;
+                if (type == 3 && !Shop.CanInstallMultiple(Shop.KindOf(item)) &&
+                    result.Exists(e => Shop.KindOf(db.Item(e.item)) == Shop.KindOf(item))) continue;
+                if (Modding.ModPvpPiracy.RentalEquipmentOccupiesSlots && free[type] <= 0) continue;
+                if (type == 1 && Modding.ShipClassRules.HasSecondaryReservations(db.Ship(ship)))
                 {
-                    if (primaries <= 0) continue;
-                    primaries--;
+                    // Reserved secondary slots require explicit compatible fitting; do not grant an illegal rental.
+                    int slot = slots.secondary - free[1] + 1;
+                    if (!Modding.ShipClassRules.SecondarySlotFits(item, db.Ship(ship), slot)) continue;
                 }
-                else if (item.TypeId == 3)
-                {
-                    if (devices <= 0 || result.Exists(e => Shop.KindOf(db.Item(e.item)) == Shop.KindOf(item))) continue;
-                    devices--;
-                }
-                else continue;
+                free[type]--;
                 result.Add(new ItemStack(id, 1) { builtIn = true });
             }
             return result;
@@ -553,8 +548,8 @@ namespace GoF2Remake.Data
                 {
                     int type = TypeOfItem(db, want[j].item);
                     var capacity = Modding.KitRules.Slots(db.Ship(Session.ShipIndex));
-                    int limit = type == 0 ? capacity?.primary ?? 0 : type == 3
-                        ? (capacity?.equipment ?? 0) + Session.ModLevel(2) + BaySlot(db, Session.ShipIndex, Session.Equipment) : 0;
+                    int limit = type switch { 0 => capacity?.primary ?? 0, 1 => capacity?.secondary ?? 0, 2 => capacity?.turret ?? 0,
+                        3 => (capacity?.equipment ?? 0) + Session.ModLevel(2) + BaySlot(db, Session.ShipIndex, Session.Equipment), _ => 0 };
                     if (Session.Equipment.Count(e => TakesSlot(db, e) && TypeOfItem(db, e.item) == type) >= limit) continue;
                 }
                 Session.Equipment.Insert(at++, new ItemStack(want[j].item, want[j].amount) { builtIn = true });
