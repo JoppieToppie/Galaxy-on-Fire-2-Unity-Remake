@@ -28,12 +28,34 @@ namespace GoF2Remake.Flight
         // Native shared acceleration estimates, sampled at most every 80 ms per target.
         public const bool NativeAccelerationLead = true;
         const float AccelInterval = 0.08f, AccelMaxGap = 0.55f, AccelMax = 600f;
+        // Direction changes invalidate constant-acceleration extrapolation. Keep a per-target
+        // holdoff so rapid alternating thrust cannot rebuild confidence between reversals.
+        public struct AccelerationGuard
+        {
+            Vector3 direction;
+            double lastMeaningful, blockedUntil;
+            public bool Observe(Vector3 acceleration, double now)
+            {
+                if (acceleration.sqrMagnitude >= 25f)
+                {
+                    Vector3 next = acceleration.normalized;
+                    if (direction.sqrMagnitude > 0f && now - lastMeaningful <= 0.55 &&
+                        Vector3.Dot(direction, next) < -0.25f)
+                        blockedUntil = now + 0.9;
+                    direction = next;
+                    lastMeaningful = now;
+                }
+                return now < blockedUntil;
+            }
+        }
+
         sealed class AccelMotion
         {
             public Vector3 position, previousVelocity, velocity, acceleration;
             public double time;
             public float previousDt, confidence;
             public bool hasVelocity;
+            public AccelerationGuard guard;
         }
         static readonly Dictionary<Target, AccelMotion> accelerations = new Dictionary<Target, AccelMotion>();
         static double nextAccelSweep;
@@ -340,6 +362,7 @@ namespace GoF2Remake.Flight
                 m.hasVelocity = false;
                 m.velocity = m.acceleration = Vector3.zero;
                 m.confidence = 0f;
+                m.guard = default;
                 return m;
             }
             Vector3 raw = (position - previous) / dt;
@@ -348,13 +371,15 @@ namespace GoF2Remake.Flight
                 m.hasVelocity = false;
                 m.velocity = m.acceleration = Vector3.zero;
                 m.confidence = 0f;
+                m.guard = default;
                 return m;
             }
             if (m.hasVelocity)
             {
                 Vector3 a = (raw - m.previousVelocity) / (0.5f * (dt + m.previousDt));
                 float magnitude = a.magnitude;
-                if (!(magnitude <= AccelMax * 2.5f))
+                bool unstable = m.guard.Observe(a, now);
+                if (unstable || !(magnitude <= AccelMax * 2.5f))
                 {
                     m.acceleration = Vector3.zero;
                     m.confidence = 0f;
