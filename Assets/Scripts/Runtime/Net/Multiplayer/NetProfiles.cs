@@ -1507,7 +1507,8 @@ namespace GoF2Remake.Multiplayer
             for (int i = 0; i < all.Count && i < 200; i++)
             {
                 var a = all[i];
-                s.profileRows.Add(new NetPanel.ProfileRow { id = a.id, name = a.name ?? "", role = a.role, devices = a.devices.Count, online = IsOnline(a.id),
+                string label = HasCharacterSlots(a) ? $"{a.name ?? a.id} · Slot {CharacterSlot(a)}" : a.name ?? "";
+                s.profileRows.Add(new NetPanel.ProfileRow { id = a.id, name = label, role = RoleOf(a.id), devices = CharacterRoot(a)?.devices.Count ?? 0, online = IsOnline(a.id),
                                                          lastSeen = (a.lastSeen ?? "").Length >= 10 ? a.lastSeen.Substring(0, 10) : "" });
             }
         }
@@ -1521,7 +1522,12 @@ namespace GoF2Remake.Multiplayer
             var list = new List<(string, int, bool)>();
             if (index != null)
                 foreach (var a in index.accounts)
-                    if (a.role > 0) list.Add((string.IsNullOrEmpty(a.name) ? a.id : a.name, a.role, IsOnline(a.id)));
+                    if (a.role > 0 && string.IsNullOrEmpty(a.characterRoot))
+                    {
+                        bool online = false;
+                        foreach (var client in CharacterAccountClients(a.id)) { online = true; break; }
+                        list.Add((string.IsNullOrEmpty(a.name) ? a.id : a.name, a.role, online));
+                    }
             return list;
         }
 
