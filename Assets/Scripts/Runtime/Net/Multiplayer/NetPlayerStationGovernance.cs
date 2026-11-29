@@ -1051,10 +1051,10 @@ namespace GoF2Remake.Multiplayer
                     // otherwise unresolvable profile cannot receive ownership. In that case,
                     // fall back to the original builder only if that profile still exists.
                     string newOwner = record.factionSuccessorType == PlayerStationOwnershipType.Individual &&
-                        !string.IsNullOrEmpty(successor) && NetProfiles.FindAccount(successor) != null
+                        NetProfiles.IsLiveCharacter(successor)
                         ? successor
                         : (!string.IsNullOrEmpty(record.originalBuilderProfile) &&
-                           NetProfiles.FindAccount(record.originalBuilderProfile) != null
+                           NetProfiles.IsLiveCharacter(record.originalBuilderProfile)
                             ? record.originalBuilderProfile : null);
                     record.ownershipType = PlayerStationOwnershipType.Individual;
                     record.ownerProfile = newOwner;
@@ -1129,7 +1129,8 @@ namespace GoF2Remake.Multiplayer
                     {
                         gate.ownershipType = PlayerStationOwnershipType.Individual;
                         gate.ownerFactionId = null;
-                        gate.ownerProfile = NetProfiles.FindAccount(formerFaction?.leader) != null ? formerFaction.leader : fallbackOwner;
+                        gate.ownerProfile = NetProfiles.IsLiveCharacter(formerFaction?.leader) ? formerFaction.leader :
+                            (NetProfiles.IsLiveCharacter(fallbackOwner) ? fallbackOwner : null);
                         gate.ownerName = gate.ownerProfile ?? "Unclaimed";
                     }
                 }
