@@ -424,14 +424,10 @@ namespace GoF2Remake.Multiplayer
             }
             if (Flight.Standing.Independent)
             {
-                if (!IsHostClient(client) && !string.IsNullOrEmpty(prior?.reputationRevision) &&
-                    !string.Equals(prior.reputationRevision, save.reputationRevision, StringComparison.Ordinal))
-                {
-                    Reject(login, "your profile has not acknowledged the latest reputation change");
-                    if (pilot != null && pilot.Where == NetPlayer.Place.Hangar) RefreshProfile(client);
-                    else PublishReputation(pilot, prior, true);
-                    return;
-                }
+                // Reputation can change while an otherwise valid upload is in flight.
+                // PreserveServerReputation below replaces the client's standing and revision;
+                // the accepted upload publishes the canonical snapshot back to its owner.
+                // Do not refresh the entire profile or discard unrelated progress here.
                 if (!IsHostClient(client))
                     PreserveServerReputation(save, prior, NetFactions.HasPiracyHistory(account.id), NetFactions.IsPirateAccount(account.id));
                 if (SavedReputation(prior).ContainsKey(Flight.Standing.PiracyHistoryKey) || NetFactions.HasPiracyHistory(account.id))

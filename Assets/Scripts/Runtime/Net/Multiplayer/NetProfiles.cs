@@ -614,7 +614,8 @@ namespace GoF2Remake.Multiplayer
             if (respawn < 0) return false;
             save.deathRecoveries ??= new List<DeathRecovery>();
             save.equipment ??= new List<ItemStack>();
-            var drop = save.equipment.Find(x => x != null && !x.builtIn && x.amount > 0 && NetGuard.Item(x.item) &&
+            // Purchased equipment on emergency loaners remains the player's property.
+            var drop = save.deathLoaner ? null : save.equipment.Find(x => x != null && !x.builtIn && x.amount > 0 && NetGuard.Item(x.item) &&
                 save.unsaleable?.Contains(x.item) != true);
             if (drop != null)
             {
