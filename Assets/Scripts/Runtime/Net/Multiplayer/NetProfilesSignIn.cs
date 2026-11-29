@@ -484,7 +484,7 @@ namespace GoF2Remake.Multiplayer
                 if (after >= before) save.deathLoaner = true;
             }
             int cut = ClampMods(save);
-            if (save.deathLoaner && !LoanerSlotsValid(save))
+            if (Modding.ModPvpPiracy.RentalEquipmentOccupiesSlots && save.deathLoaner && !LoanerSlotsValid(save))
             {
                 Reject(login, "emergency loaner fittings exceed its available slots");
                 return false;
