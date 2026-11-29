@@ -762,11 +762,16 @@ namespace GoF2Remake.Multiplayer
                     record.refundCredits = Session.SaturatingAdd(record.refundCredits, RecoveryRefund(save.ship, false, cargo));
                 }
             }
+            var fitted = new List<ItemStack>();
             if (gear.Count > 0)
             {
                 if (gearDue <= deathUtc)
                 {
-                    if (!AddRecoveryStacks(returnedEquipment, gear)) { droppedItems = new List<int>(); return false; }
+                    var overflow = new List<ItemStack>();
+                    if (Modding.ModPvpPiracy.AutoMountRecoveredEquipment)
+                        fitted = Hangar.FitRecoveredLoanerEquipment(NetGame.Db, emergencyShip, gear, overflow);
+                    else overflow = gear;
+                    if (!AddRecoveryStacks(returnedEquipment, overflow)) { droppedItems = new List<int>(); return false; }
                 }
                 else At(gearDue).equipment = gear;
             }
@@ -774,8 +779,11 @@ namespace GoF2Remake.Multiplayer
             save.ship = emergencyShip;
             save.deathLoaner = true;
             save.shipMods = new List<int>();
-            save.equipment = Hangar.HullBuiltInItems(NetGame.Db, emergencyShip, true)
-                .ConvertAll(e => new ItemStack(e.item, e.amount) { builtIn = true });
+            var builtIn = Hangar.HullBuiltInItems(NetGame.Db, emergencyShip, true, fitted);
+            save.equipment = builtIn.FindAll(e => !Hangar.Replaceable(NetGame.Db.Item(e.item)) ||
+                !fitted.Exists(f => Shop.KindOf(NetGame.Db.Item(f.item)) == Shop.KindOf(NetGame.Db.Item(e.item))))
+                .ConvertAll(e => new ItemStack(e.item, e.amount) { builtIn = true, slot = e.slot });
+            save.equipment.AddRange(fitted);
             save.cargo = returnedEquipment;
             save.selectedSecondary = -1;
             save.station = save.lastDockedStation = respawn;
