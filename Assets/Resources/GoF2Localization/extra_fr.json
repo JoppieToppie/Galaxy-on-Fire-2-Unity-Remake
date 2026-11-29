@@ -4009,5 +4009,16 @@
   "mbBuiltInNote": "L'équipement intégré n'occupe aucun emplacement et ne peut être ni retiré ni vendu.",
   "mbBuiltInDrive": "Propulsion Khador",
   "mbBuiltInCloak": "Camouflage",
-  "mbBuiltInItems": "Objets intégrés"
+  "mbBuiltInItems": "Objets intégrés",
+  "shopSellAllCargo": "VENDRE TOUTE LA CARGAISON",
+  "shopStoreAllCargo": "STOCKER TOUTE LA CARGAISON",
+  "primaryGroupAll": "Armes principales : toutes",
+  "primaryGroupDamage": "Armes principales : armes à dégâts",
+  "primaryGroupEmp": "Armes principales : armes IEM",
+  "ctlPrimaryGroup": "Changer d'armes principales",
+  "npcMissiles": "Les chasseurs ennemis tirent des missiles",
+  "npcMissilesHelp": "Certains chasseurs portent des roquettes ou missiles adaptés à votre rang : un quart en Normal, la moitié en Difficile, les trois quarts en Extrême, aucun en Facile. Désactivé : seuls les vaisseaux Most Wanted en ont, comme dans l'original.",
+  "npcShields": "Boucliers ennemis",
+  "npcShieldsHelp": "Les chasseurs reçoivent un bouclier d'un tiers de leur coque qui se recharge en 20 secondes. Désactivé : coque seule, comme dans l'original.",
+  "itemLastSeen": "Dernière vente vue : {0} ({1})"
 }

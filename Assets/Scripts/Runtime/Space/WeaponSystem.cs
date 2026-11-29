@@ -115,6 +115,7 @@ namespace GoF2Remake.Flight
         static InputAction firePrimaryAction => GameControls.FirePrimary;
         static InputAction fireSecondaryAction => GameControls.FireSecondary;
         static InputAction cycleSecondaryAction => GameControls.SwitchSecondary;
+        static InputAction primaryGroupAction => GameControls.PrimaryGroup;
         [Range(0f, 1f)] public float shotVolume = 0.7f;
 
         class Rig
@@ -555,6 +556,29 @@ namespace GoF2Remake.Flight
         }
 
         /// <summary>Remake: the next mounted secondary item (the original picks it in the HUD quick menu).</summary>
+        /// <summary>Remake (players' request 2026-10-16: "2 lasers and 2 EMPs and choose which to use, like your wingmen"):
+        /// which primaries the fire button fires: 0 all (the original), 1 the damage guns, 2 the EMP guns. Kept per flight.</summary>
+        public int PrimaryGroup { get; private set; }
+
+        /// <summary>A primary that only disables (EMP damage, no hull damage).</summary>
+        public static bool IsEmpGun(Gun g) => g.emp > 0f && g.damage <= 0f;
+
+        /// <summary>The fire button fires this primary (PrimaryGroup).</summary>
+        public static bool InGroup(int group, Gun g) => group == 0 || (group == 2) == IsEmpGun(g);
+
+        /// <summary>The "Switch primary weapons" key: all -> the damage guns -> the EMP guns -> all, only with both kinds
+        /// mounted; the HUD names the choice.</summary>
+        public void CyclePrimaryGroup()
+        {
+            bool emp = false, dmg = false;
+            foreach (var r in rigs) if (!r.gun.isSecondary) { if (IsEmpGun(r.gun)) emp = true; else dmg = true; }
+            if (!emp || !dmg) { PrimaryGroup = 0; return; }
+            PrimaryGroup = (PrimaryGroup + 1) % 3;
+            GetComponent<Navigation>()?.Post(PrimaryGroup == 0 ? Localization.Extra("primaryGroupAll", "Primary weapons: all")
+                : PrimaryGroup == 1 ? Localization.Extra("primaryGroupDamage", "Primary weapons: damage guns")
+                : Localization.Extra("primaryGroupEmp", "Primary weapons: EMP guns"));
+        }
+
         public void CycleSecondary()
         {
             var items = new List<int>();
@@ -600,6 +624,7 @@ namespace GoF2Remake.Flight
             if (!halted && !TurretView && useBuiltInInput && fireSecondaryAction.WasReleasedThisFrame() && !secondaryLatched) FireSecondary();
             if (!secondaryPressed) secondaryLatched = false;
             if (!Navigation.PressesBlocked && useBuiltInInput && cycleSecondaryAction.WasPressedThisFrame()) CycleSecondary();
+            if (!Navigation.PressesBlocked && useBuiltInInput && primaryGroupAction.WasPressedThisFrame()) CyclePrimaryGroup();
 
             if (liberator != null) UpdateLiberator(dtMs);
             var cam = Camera.main;
@@ -619,8 +644,9 @@ namespace GoF2Remake.Flight
             foreach (var r in rigs)
             {
                 var gun = r.gun;
-                if (!gun.isSecondary) gun.Charge(dtMs, primaryHeld);   // remake mods: a charge-up (chargeMs)
-                if (!gun.isSecondary && primaryHeld && gun.Charged)
+                bool fires = primaryHeld && InGroup(PrimaryGroup, gun);   // remake: the chosen primaries (PrimaryGroup)
+                if (!gun.isSecondary) gun.Charge(dtMs, fires);   // remake mods: a charge-up (chargeMs)
+                if (!gun.isSecondary && fires && gun.Charged)
                 {
                     // Remake debug: reloaded as fast as the bullet pool sustains (every frame emptied it in a burst).
                     if (Cheats.NoPrimaryCooldown && gun.reloadAcc >= gun.SustainedReloadMs) gun.reloadAcc = gun.WaitMs + 1f;
@@ -634,7 +660,7 @@ namespace GoF2Remake.Flight
                 r.visuals.UpdateVisuals(dtMs, cam, transform.forward);
                 if (r.loop != null)
                 {
-                    bool firing = primaryHeld && !gun.isSecondary && Sounds(r);
+                    bool firing = primaryHeld && !gun.isSecondary && InGroup(PrimaryGroup, gun) && Sounds(r);
                     if (firing)
                     {
                         // Held again while ending: it just carries on.

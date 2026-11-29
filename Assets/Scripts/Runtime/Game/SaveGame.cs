@@ -150,6 +150,8 @@ namespace GoF2Remake.Data
         // (remake, no version of its own) the mods' medals earned (Session.ModMedals: "mod_id:id|tier") and the kills by
         // weapon / ship type (Session.KillTally: "with:12|3", "ship:mod:id|1")
         public List<string> modMedals, killTally;
+        // (remake, no version of its own) where each item was last for sale (Session.StockSeen: "12|34", "mod:id|7")
+        public List<string> stockSeen;
 
         [Serializable]
         public class KnownPrice { public int item, price, system; }
@@ -531,6 +533,7 @@ namespace GoF2Remake.Data
                 wasteTons = Session.WasteTons, wasteDry = Session.WasteDry, wasteSinceRare = Session.WasteSinceRare,
                 shipsBought = new List<string>(Session.ShipsBought),
                 modMedals = Session.ModMedals.Select(kv => kv.Key + "|" + kv.Value).ToList(),
+                stockSeen = Session.StockSeen.Select(kv => kv.Key + "|" + kv.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToList(),
                 killTally = Session.KillTally.Select(kv => kv.Key + "|" + kv.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToList(),
                 campaignMission = Session.CampaignMission,
                 station = Session.StationIndex,
@@ -787,6 +790,13 @@ namespace GoF2Remake.Data
             {
                 int bar = e?.LastIndexOf('|') ?? -1;
                 if (bar > 0 && bar < e.Length - 1) Session.ModMedals[e.Substring(0, bar)] = e.Substring(bar + 1);
+            }
+            Session.StockSeen = new Dictionary<string, int>(StringComparer.Ordinal);
+            foreach (var e in s.stockSeen ?? new List<string>())
+            {
+                int bar = e?.LastIndexOf('|') ?? -1;
+                if (bar > 0 && int.TryParse(e.Substring(bar + 1), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int station))
+                    Session.StockSeen[e.Substring(0, bar)] = station;
             }
             Session.KillTally = new Dictionary<string, int>(StringComparer.Ordinal);
             foreach (var e in s.killTally ?? new List<string>())

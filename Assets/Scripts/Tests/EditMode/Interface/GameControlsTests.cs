@@ -57,12 +57,13 @@ namespace GoF2Remake.Tests
             "device1", "device2", "device3",   // the active devices (PlayerDevices)
             "headlights",   // EVERSPACE 2's headlights (Flight.Headlights)
             "recordVideo",   // the built-in screen recorder (UI.ScreenRecorder)
+            "primaryGroup",   // which primaries fire (WeaponSystem.CyclePrimaryGroup)
         };
 
         [Test]
-        public void ThereAreFortySevenFlightRows()
+        public void ThereAreFortyEightFlightRows()
         {
-            Assert.AreEqual(47, GameControls.Rows.Count);
+            Assert.AreEqual(48, GameControls.Rows.Count);
             CollectionAssert.AreEqual(RowIds, GameControls.Rows.Select(r => r.id).ToArray(), "in the options' order (the overrides are kept by action name)");
             foreach (var r in GameControls.Rows)
             {

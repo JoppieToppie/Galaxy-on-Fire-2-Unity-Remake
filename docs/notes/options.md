@@ -854,6 +854,8 @@ setup is not a replacement for server configuration.
 | Bomb arming distance | Off | On | `bombArming` |
 | Your own blasts hurt you | Off | Off | `ownBlastDamage` |
 | Smarter NPC targeting | Off | On | `smarterNpcTargeting` |
+| Enemy fighters fire missiles | Off | Off | `npcMissiles` |
+| Enemy shields | Off | Off | `npcShields` |
 | NPC dogfighting | Original | GoF3 for requesting mod hulls | `npcDogfight` |
 | EVERSPACE 2 NPC aiming | Off | Off | `es2Aiming` |
 | EVERSPACE 2 NPC flight | Off | Off | `es2NpcFlight` |

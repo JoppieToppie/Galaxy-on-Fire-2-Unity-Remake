@@ -866,6 +866,15 @@ namespace GoF2Remake.UI
                 () => Settings.SmarterNpcTargeting, v => Settings.SmarterNpcTargeting = v);
             smartTargeting.description = () => X("smarterNpcTargetingHelp", "Enemy fighters spread over nearby targets instead of all going for you.");
             list.Add(SessionRule(smartTargeting));
+            // Remake (players' requests): harder fighters, off by default (the original's rules), session rules.
+            var npcMissiles = Toggle("npcMissiles", OptionPage.Gameplay, () => X("npcMissiles", "Enemy fighters fire missiles"),
+                () => Settings.NpcMissiles, v => Settings.NpcMissiles = v);
+            npcMissiles.description = () => X("npcMissilesHelp", "Some fighters carry rockets or missiles matching your rank: a quarter on Normal, half on Hard, three quarters on Extreme, none on Easy. Off: only the Most Wanted ships carry them, as in the original.");
+            list.Add(SessionRule(npcMissiles));
+            var npcShields = Toggle("npcShields", OptionPage.Gameplay, () => X("npcShields", "Enemy shields"),
+                () => Settings.NpcShields, v => Settings.NpcShields = v);
+            npcShields.description = () => X("npcShieldsHelp", "Fighters get a shield of a third of their hull that recharges in 20 seconds. Off: hull only, as in the original.");
+            list.Add(SessionRule(npcShields));
             // Remake (the GoF3 roadmap's G6; ES2's 2026-11-06): GoF2's fighters, or Galaxy on Fire 3's / EVERSPACE 2's for the mods'
             // hulls that ask for them or for every one (Settings.NpcDogfight, Flight.Gof3Dogfight, Flight.Es2Dogfight).
             list.Add(SessionRule(Choice("npcDogfight", OptionPage.Gameplay, () => X("npcDogfight", "NPC dogfighting"), true,

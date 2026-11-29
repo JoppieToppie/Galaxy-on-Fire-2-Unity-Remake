@@ -4009,5 +4009,16 @@
   "mbBuiltInNote": "Wbudowane wyposażenie nie zajmuje slotu i nie można go zdjąć ani sprzedać.",
   "mbBuiltInDrive": "Napęd Khador",
   "mbBuiltInCloak": "Płaszcz",
-  "mbBuiltInItems": "Wbudowane przedmioty"
+  "mbBuiltInItems": "Wbudowane przedmioty",
+  "shopSellAllCargo": "SPRZEDAJ CAŁY ŁADUNEK",
+  "shopStoreAllCargo": "ZŁÓŻ CAŁY ŁADUNEK",
+  "primaryGroupAll": "Broń główna: wszystka",
+  "primaryGroupDamage": "Broń główna: broń zadająca obrażenia",
+  "primaryGroupEmp": "Broń główna: broń EMP",
+  "ctlPrimaryGroup": "Przełącz broń główną",
+  "npcMissiles": "Wrogie myśliwce strzelają rakietami",
+  "npcMissilesHelp": "Niektóre myśliwce mają rakiety dopasowane do twojej rangi: ćwierć na Normalnym, połowa na Trudnym, trzy czwarte na Ekstremalnym, żaden na Łatwym. Wył.: tylko statki Most Wanted, jak w oryginale.",
+  "npcShields": "Wrogie tarcze",
+  "npcShieldsHelp": "Myśliwce dostają tarczę o sile jednej trzeciej kadłuba, ładującą się w 20 sekund. Wył.: tylko kadłub, jak w oryginale.",
+  "itemLastSeen": "Ostatnio widziane w sprzedaży: {0} ({1})"
 }

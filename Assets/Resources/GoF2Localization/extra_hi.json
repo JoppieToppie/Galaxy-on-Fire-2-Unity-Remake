@@ -4009,5 +4009,16 @@
   "mbBuiltInNote": "निर्मित उपकरण कोई स्लॉट नहीं लेता और इसे हटाया या बेचा नहीं जा सकता।",
   "mbBuiltInDrive": "Khador Drive",
   "mbBuiltInCloak": "क्लोक",
-  "mbBuiltInItems": "निर्मित आइटम"
+  "mbBuiltInItems": "निर्मित आइटम",
+  "shopSellAllCargo": "सारा कार्गो बेचें",
+  "shopStoreAllCargo": "सारा कार्गो रखें",
+  "primaryGroupAll": "प्राथमिक हथियार: सभी",
+  "primaryGroupDamage": "प्राथमिक हथियार: नुकसान वाले",
+  "primaryGroupEmp": "प्राथमिक हथियार: EMP वाले",
+  "ctlPrimaryGroup": "प्राथमिक हथियार बदलें",
+  "npcMissiles": "दुश्मन फ़ाइटर मिसाइल चलाते हैं",
+  "npcMissilesHelp": "कुछ फ़ाइटर आपकी रैंक के अनुसार रॉकेट या मिसाइल रखते हैं: Normal पर एक चौथाई, Hard पर आधे, Extreme पर तीन चौथाई, Easy पर कोई नहीं। बंद: केवल Most Wanted जहाज़, मूल जैसा।",
+  "npcShields": "दुश्मन की ढाल",
+  "npcShieldsHelp": "फ़ाइटर को उनके हल की एक तिहाई ढाल मिलती है जो 20 सेकंड में भर जाती है। बंद: केवल हल, मूल जैसा।",
+  "itemLastSeen": "आखिरी बार बिक्री पर देखा: {0} ({1})"
 }

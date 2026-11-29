@@ -139,6 +139,11 @@ namespace GoF2Remake.UI
                 detailSub.text = $"{ItemInfo.Category(it)}  ·  {T(133)} {it.techLevel}";
                 foreach (var (label, value) in ItemInfo.ItemStats(it)) AddStat(label, value);
                 detailText.text = ItemInfo.ItemText(db, it, hangar.SystemIndex);
+                // Remake (players' request): where it was last for sale, when this shop has none (Session.StockSeen).
+                int seen = Session.StockSeenAt(item);
+                if (seen >= 0 && seen != hangar.Station && hangar.StockOf(item) <= 0 && db.Stations.Find(st => st.index == seen) is StationData seenAt)
+                    detailText.text += "\n\n" + Localization.Extra("itemLastSeen", "Last seen for sale: {0} ({1})")
+                        .Replace("{0}", seenAt.name).Replace("{1}", seenAt.systemName);
 
                 if (selected.kind == RowKind.ShopItem)
                 {
@@ -162,6 +167,13 @@ namespace GoF2Remake.UI
                     tradePrice.EnableInClassList("trade-price--expensive", !store && price > Session.Credits);
                     sellButton.EnableInClassList("trade-arrow--disabled", cargo <= 0);
                     buyButton.EnableInClassList("trade-arrow--disabled", stock <= 0);
+                    // Remake (players' request, the "Sell All" thread): under a commodity, every commodity in the hold at once.
+                    if (actionButton2 != null && it.TypeId > 3 && hangar.HasCommoditiesToSell())
+                    {
+                        SetActionText(actionButton2, store ? Localization.Extra("shopStoreAllCargo", "STORE ALL CARGO").OgCase()
+                                                           : Localization.Extra("shopSellAllCargo", "SELL ALL CARGO").OgCase());
+                        actionButton2.RemoveFromClassList("detail-action--hidden");
+                    }
                 }
                 else if (selected.kind == RowKind.Slot)
                 {

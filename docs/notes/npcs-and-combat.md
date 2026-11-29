@@ -455,6 +455,14 @@ battle spawns in 156 ms with its hulls.
   the first entry it carries: the item's look, fired every reloadMs (0: `NpcTables.GunReloadMs`; `MakeGun`'s reload), its
   shot `gunBase` x `PrimaryShotFactor` = factor x reloadMs / GunReloadMs, so `factor` is its damage a second against the
   game's NPC gun at the same level. The Chorus importer writes each hull's blueprint gun against the Circle fighter's.
+  Remake option (players' request 2026-10-24; Options > Gameplay "Enemy fighters fire missiles", `Settings.NpcMissiles`,
+  session rule `npcmissiles` / `-npcmissiles`, off in both presets): a fighter (not a wingman) without a secondary
+  carries one at `NpcShip.NpcMissileShare` = difficulty / 2 (Easy none, Normal 25 %, Hard 50 %, Extreme 75 %), the
+  highest-tech original rocket / missile (sorts 4 / 5) of tech 1 + rank / 2 at most (`NpcMissileItem`), at x1.
+- **Enemy shields** (remake option, players' request 2026-10-20; Options > Gameplay "Enemy shields", `Settings.NpcShields`,
+  session rule `npcshields` / `-npcshields`, off in both presets; the original's NPCs have hull only): a fighter, not a
+  freighter, fixed object, turret or wingman, without a shield of its own gets `NpcShip.NpcShield` = hull / 3 (the hull
+  already x the difficulty), recharging in 20 s (`NpcShieldRechargeMs`), written into its spec so the proxies have it.
 - **Missile warning and evasion** (remake; the original has neither): any homing missile (Missile, ClusterMissile,
   Thermo kinds) locked on a boosting or cloaked player loses its lock for good and flies straight on (`Gun.Update`:
   `Bullet.lockLost`, `Target.ShakesMissiles` = `boosting` || `cloaked`, set by `ShipController` / `PlayerCloak` for the

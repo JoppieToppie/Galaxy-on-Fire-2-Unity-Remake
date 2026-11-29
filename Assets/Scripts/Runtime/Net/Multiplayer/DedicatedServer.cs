@@ -13,7 +13,8 @@
 //   -freepvp         players may fight anywhere (else only in arena matches, NetArena)
 //   -empshield N     the percentage of an EMP hit a player's shield loses (0..100, default 50; NetGame.EmpShieldPercent)
 //   -cloakhides -capitalships -informeroriginal -nopirateevents -nokaamostacking -nokaamoequipment -nocloakbay -noempcloak -smarttargeting -shipcollision exact|mixed|original
-//                    the session's gameplay options (NetRules), each the other way from the game's default
+//                    the session's gameplay options (NetRules), each the other way from the game's default;
+//                    -npcmissiles -npcshields: enemy fighters fire missiles / have shields
 //   -kaamomaxlevel N how many times one Kaamo Club upgrade can be fitted to a ship (2..20, default 5; NetRules)
 //   -flightmodel M   the flight model: gof2 (the game's) or es2 (EVERSPACE 2 style) for everyone, or player / any (each
 //                    player's own option, the default; NetRules.HostFlight)

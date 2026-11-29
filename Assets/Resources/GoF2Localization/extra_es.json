@@ -4009,5 +4009,16 @@
   "mbBuiltInNote": "El equipo integrado no ocupa ranura y no se puede desmontar ni vender.",
   "mbBuiltInDrive": "Motor Khador",
   "mbBuiltInCloak": "Camuflaje",
-  "mbBuiltInItems": "Objetos integrados"
+  "mbBuiltInItems": "Objetos integrados",
+  "shopSellAllCargo": "VENDER TODA LA CARGA",
+  "shopStoreAllCargo": "ALMACENAR TODA LA CARGA",
+  "primaryGroupAll": "Armas primarias: todas",
+  "primaryGroupDamage": "Armas primarias: armas de daño",
+  "primaryGroupEmp": "Armas primarias: armas PEM",
+  "ctlPrimaryGroup": "Cambiar armas primarias",
+  "npcMissiles": "Los cazas enemigos disparan misiles",
+  "npcMissilesHelp": "Algunos cazas llevan cohetes o misiles acordes a tu rango: un cuarto en Normal, la mitad en Difícil, tres cuartos en Extremo, ninguno en Fácil. Desactivado: solo las naves Most Wanted, como en el original.",
+  "npcShields": "Escudos enemigos",
+  "npcShieldsHelp": "Los cazas reciben un escudo de un tercio de su casco que se recarga en 20 segundos. Desactivado: solo casco, como en el original.",
+  "itemLastSeen": "Visto a la venta por última vez: {0} ({1})"
 }

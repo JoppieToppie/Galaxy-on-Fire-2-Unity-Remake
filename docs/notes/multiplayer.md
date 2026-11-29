@@ -211,7 +211,8 @@ Single player is untouched: every multiplayer path runs only while `NetGame.Acti
   co-op campaign's save, else the server defaults (`NetRules.FromOptions`; `/set` changes them): the session start resets
   the game, so `Session`'s would all be off. A dedicated server starts at the defaults, each flag
   (`-cloakhides`, `-capitalships`, `-informeroriginal`, `-nopirateevents`, `-nokaamostacking`, `-nokaamoequipment`,
-  `-nocloakbay`, `-noempcloak`, `-smarttargeting`, `-es2aiming`, `-es2flight`, `-derelicts`) turns
+  `-nocloakbay`, `-noempcloak`, `-smarttargeting`, `-es2aiming`, `-es2flight`, `-derelicts`, `-npcmissiles`,
+  `-npcshields`) turns
   one the other way (the ship collision mode is `-shipcollision exact|mixed|original`, two bits set as one setting,
   `NetRules.SetCollision`), and the server settings (`cloakhides` ...) change them while running. Clients report their
   effective ship collision mode to the server; a mismatch is reported privately and weapon damage from that game is

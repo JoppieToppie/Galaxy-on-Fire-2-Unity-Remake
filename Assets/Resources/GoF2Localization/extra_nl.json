@@ -4009,5 +4009,16 @@
   "mbBuiltInNote": "Ingebouwde uitrusting neemt geen plek in en kan niet worden verwijderd of verkocht.",
   "mbBuiltInDrive": "Khador-aandrijving",
   "mbBuiltInCloak": "Camouflage",
-  "mbBuiltInItems": "Ingebouwde items"
+  "mbBuiltInItems": "Ingebouwde items",
+  "shopSellAllCargo": "ALLE VRACHT VERKOPEN",
+  "shopStoreAllCargo": "ALLE VRACHT OPSLAAN",
+  "primaryGroupAll": "Primaire wapens: alle",
+  "primaryGroupDamage": "Primaire wapens: schadewapens",
+  "primaryGroupEmp": "Primaire wapens: EMP-wapens",
+  "ctlPrimaryGroup": "Primaire wapens wisselen",
+  "npcMissiles": "Vijandelijke jagers vuren raketten af",
+  "npcMissilesHelp": "Sommige jagers dragen raketten passend bij je rang: een kwart op Normaal, de helft op Moeilijk, driekwart op Extreem, geen op Makkelijk. Uit: alleen de Most Wanted-schepen, zoals in het origineel.",
+  "npcShields": "Vijandelijke schilden",
+  "npcShieldsHelp": "Jagers krijgen een schild van een derde van hun romp dat in 20 seconden oplaadt. Uit: alleen romp, zoals in het origineel.",
+  "itemLastSeen": "Laatst te koop gezien: {0} ({1})"
 }

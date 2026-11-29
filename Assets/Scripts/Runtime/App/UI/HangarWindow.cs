@@ -106,6 +106,8 @@ namespace GoF2Remake.UI
         bool dragging, dragMoved;
         float heldMs;
         int holdTotal, holdDone;   // HeldTrade: the stack counted at the press, the units traded since
+        TextField amountField;     // remake: the hold's amount typed in (HookAmountEntry)
+        int amountItem = -1;
         const int KeyHold = -2;
 
         // Held up / down (list selection): first repeat after 350 ms, then every 80 ms.
@@ -159,6 +161,7 @@ namespace GoF2Remake.UI
             buyHomeIndex = buyHome.IndexOf(buyButton);
             tradeStock = root.Q<Label>("tradeStock");
             tradeCargo = root.Q<Label>("tradeCargo");
+            HookAmountEntry();
             tradeMounted = root.Q<Label>("tradeMounted");
             tradePrice = root.Q<Label>("tradePrice");
             cargoLabel = root.Q<Label>("cargoLabel");
@@ -208,7 +211,8 @@ namespace GoF2Remake.UI
             details.Insert(0, ogInfo);
             actionButton.clicked += Action;
             KeepInButton(actionButton);   // Modified: it can sit inside the selected row (PlaceRowActions)
-            if (actionButton2 != null) actionButton2.clicked += SecondaryAction;
+            // On a shop row it is SELL ALL CARGO (X / the left arrow still sell one unit there, SecondaryAction).
+            if (actionButton2 != null) actionButton2.clicked += () => { if (selected?.kind == RowKind.ShopItem) SellAllCargo(); else SecondaryAction(); };
             // Remake: inside a blueprint the trade arrows are TAKE / ADD.
             HookArrow(sellButton, -1);
             HookArrow(buyButton, 1);

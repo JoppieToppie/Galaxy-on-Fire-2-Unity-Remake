@@ -532,7 +532,16 @@ namespace GoF2Remake.World
             // red (a player's report: only the Most Wanted criminals were).
             Target.plateRed = spec.wantedIndex >= 0 || spec.nameText == 1611 || spec.nameText == 1663;
             Target.radius = (spec.hitRadius > 0f ? spec.hitRadius : NpcTables.HitRadiusUnits) * M * spec.HullScale * StructureScale;
-            Target.hitpoints = new Hitpoints(spec.hitpoints > 0 ? spec.hitpoints : NpcTables.Hull(kind, spec.ship), Mathf.Max(0, spec.shield));
+            int npcHull = spec.hitpoints > 0 ? spec.hitpoints : NpcTables.Hull(kind, spec.ship);
+            // Remake (players' request 2026-10-20, Options > Gameplay "Enemy shields", a session rule; the original's NPCs have
+            // hull only): a fighter without a shield of its own gets one (NpcShield), kept in its spec for the proxies.
+            if (spec.shield <= 0 && Settings.NpcShields && !spec.freighter && spec.fixedObject == null && spec.turretAssembly == null
+                && spec.group != NpcGroup.Wingman)
+            {
+                spec.shield = NpcShield(npcHull);
+                spec.shieldRechargeMs = NpcShieldRechargeMs;
+            }
+            Target.hitpoints = new Hitpoints(npcHull, Mathf.Max(0, spec.shield));
             Target.hitpoints.energyResistance = Mathf.Clamp01(spec.energyResistance);
             Target.hitpoints.ballisticResistance = Mathf.Clamp01(spec.ballisticResistance);
             Target.hitpoints.SetEmp(spec.empPoints > 0 ? spec.empPoints : NpcTables.Emp(kind), NpcTables.EmpRecoveryMs(kind));   // also with a hull override
@@ -646,6 +655,34 @@ namespace GoF2Remake.World
                 mounted = NpcMountedTurrets.Build(this, db, spec.ship, spec.turretItems ?? db.NpcTurretsOf(spec.ship), model, fxRoot, GunHit);
             if (spec.secondaryItem >= 0 && gun != null) SetSecondaryGun(spec.secondaryItem, spec.secondaryFactor);
             else if (gun != null && spec.group != NpcGroup.Wingman && !spec.noDevices) SetOwnSecondary(db, spec);
+            if (secondGun == null && gun != null && spec.group != NpcGroup.Wingman && !spec.noDevices && Settings.NpcMissiles
+                && Random.value < NpcMissileShare(Session.Difficulty) && NpcMissileItem(db, Session.Rank, Random.value) is int rocket && rocket >= 0)
+                SetSecondaryGun(rocket, 1f);
+        }
+
+        /// <summary>Remake ("Enemy shields"): a third of the hull (the hull already scaled by the difficulty), recharging fully
+        /// in 20 s (Hitpoints.RegenerateShield, as a mod NPC's shield).</summary>
+        public static int NpcShield(int hull) => Mathf.Max(1, hull / 3);
+        public const int NpcShieldRechargeMs = 20000;
+
+        /// <summary>Remake (players' request 2026-10-24, Options > Gameplay "Enemy fighters fire missiles", a session rule;
+        /// the original armed only the Wanted ships and Harval): the share of fighters that carry one, by the difficulty
+        /// (Easy none, Normal a quarter, Hard half, Extreme three quarters).</summary>
+        public static float NpcMissileShare(float difficulty) => Mathf.Clamp01(difficulty * 0.5f);
+
+        /// <summary>The rocket or missile such a fighter carries (sorts 4 / 5): one of tech level 1 + rank / 2 at most, the
+        /// highest there is, 'roll' picking among those; -1 = none.</summary>
+        public static int NpcMissileItem(Database db, int rank, float roll)
+        {
+            int cap = Mathf.Clamp(1 + rank / 2, 1, 10), best = -1;
+            var pick = new List<int>();
+            foreach (var it in db.Items)
+            {
+                if (it == null || it.modded || (it.categoryId != 4 && it.categoryId != 5) || it.techLevel > cap) continue;
+                if (it.techLevel > best) { best = it.techLevel; pick.Clear(); }
+                if (it.techLevel == best) pick.Add(it.index);
+            }
+            return pick.Count == 0 ? -1 : pick[Mathf.Min(pick.Count - 1, (int)(roll * pick.Count))];
         }
 
         /// <summary>Remake mods (Chorus's NPC weapons): its hull's "traffic": { "primaries" }, the first one it carries: that

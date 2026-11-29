@@ -36,10 +36,12 @@ namespace GoF2Remake.Tests
             ("es2aiming", "-es2aiming", false),
             ("es2flight", "-es2flight", false),
             ("derelicts", "-derelicts", false),
+            ("npcmissiles", "-npcmissiles", false),
+            ("npcshields", "-npcshields", false),
         };
 
         [Test]
-        public void TwelveRulesWithTheirFlagsAndDefaults()
+        public void FourteenRulesWithTheirFlagsAndDefaults()
         {
             Assert.AreEqual(Documented.Length, NetRules.All.Count);
             foreach (var (key, flag, on) in Documented)

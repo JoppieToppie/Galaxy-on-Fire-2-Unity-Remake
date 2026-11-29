@@ -4009,5 +4009,16 @@
   "mbBuiltInNote": "내장 장비는 슬롯을 차지하지 않으며 떼어내거나 팔 수 없습니다.",
   "mbBuiltInDrive": "카도르 드라이브",
   "mbBuiltInCloak": "클로크",
-  "mbBuiltInItems": "내장 아이템"
+  "mbBuiltInItems": "내장 아이템",
+  "shopSellAllCargo": "모든 화물 팔기",
+  "shopStoreAllCargo": "모든 화물 보관",
+  "primaryGroupAll": "주무기: 전부",
+  "primaryGroupDamage": "주무기: 피해 무기",
+  "primaryGroupEmp": "주무기: EMP 무기",
+  "ctlPrimaryGroup": "주무기 전환",
+  "npcMissiles": "적 전투기가 미사일을 발사함",
+  "npcMissilesHelp": "일부 전투기가 당신의 계급에 맞는 로켓이나 미사일을 탑재합니다: 노멀에서 4분의 1, 하드에서 절반, 익스트림에서 4분의 3, 이지에서는 없음. 끄기: 원작처럼 현상수배 함선만.",
+  "npcShields": "적 실드",
+  "npcShieldsHelp": "전투기가 선체의 3분의 1에 해당하는 실드를 얻고 20초 만에 충전됩니다. 끄기: 원작처럼 선체만.",
+  "itemLastSeen": "마지막 판매 확인: {0} ({1})"
 }

@@ -35,7 +35,7 @@ namespace GoF2Remake.UI
             Add(OptionPage.Gameplay, OptionSection.GameRules, OptionGroup.Combat,
                 "flightStyle", "remakeFreeLook", "targetLock", "keepEnemyLock", "turretLeadAim", "bombArming", "ownBlastDamage",
                 "cloakLosesPursuers", "empBreaksCloak", "collisionDamage", "shipCollision",
-                "smarterNpcTargeting", "npcDogfight", "es2Aiming", "es2NpcFlight");
+                "smarterNpcTargeting", "npcMissiles", "npcShields", "npcDogfight", "es2Aiming", "es2NpcFlight");
             Add(OptionPage.Gameplay, OptionSection.GameRules, OptionGroup.Flight,
                 "fastForwardMode", "hostileAutopilotFastForward");
             Add(OptionPage.Gameplay, OptionSection.GameRules, OptionGroup.Missions,
@@ -192,7 +192,7 @@ namespace GoF2Remake.UI
                 (OptionSection.BindFlight, new[] { "bind_steer", "bind_throttle", "bind_brake", "bind_boost", "bind_roll", "bind_levelOut", "bind_strafeLeft",
                                                    "bind_strafeRight", "bind_dodgeLeft", "bind_dodgeRight", "bind_thrust", "bind_strafe", "bind_hover",
                                                    "bind_dampeners", "bind_drift", "bind_travelBoost", "bind_mouseSteering" }),
-                (OptionSection.BindWeapons, new[] { "bind_firePrimary", "bind_fireSecondary", "bind_switchSecondary", "bind_turretView", "bind_autoTurret",
+                (OptionSection.BindWeapons, new[] { "bind_firePrimary", "bind_fireSecondary", "bind_switchSecondary", "bind_primaryGroup", "bind_turretView", "bind_autoTurret",
                                                     "bind_unlockTarget" }),
                 (OptionSection.BindNavigation, new[] { "bind_action", "bind_autopilotMenu", "bind_actionsMenu", "bind_fastForward", "bind_khadorDrive",
                                                        "bind_drill" }),

@@ -4009,5 +4009,16 @@
   "mbBuiltInNote": "内置装备不占用槽位，无法拆卸或出售。",
   "mbBuiltInDrive": "Khador驱动器",
   "mbBuiltInCloak": "隐身器",
-  "mbBuiltInItems": "内置物品"
+  "mbBuiltInItems": "内置物品",
+  "shopSellAllCargo": "出售全部货物",
+  "shopStoreAllCargo": "存放全部货物",
+  "primaryGroupAll": "主武器：全部",
+  "primaryGroupDamage": "主武器：伤害武器",
+  "primaryGroupEmp": "主武器：EMP 武器",
+  "ctlPrimaryGroup": "切换主武器",
+  "npcMissiles": "敌方战机发射导弹",
+  "npcMissilesHelp": "部分战机携带与你等级相符的火箭或导弹：普通难度四分之一，困难一半，极限四分之三，简单则没有。关闭：只有通缉要犯的飞船携带，与原版相同。",
+  "npcShields": "敌方护盾",
+  "npcShieldsHelp": "战机获得相当于其船体三分之一的护盾，20 秒内充满。关闭：只有船体，与原版相同。",
+  "itemLastSeen": "上次出售地点：{0}（{1}）"
 }

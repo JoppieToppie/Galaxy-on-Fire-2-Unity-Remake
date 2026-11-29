@@ -435,6 +435,13 @@ namespace GoF2Remake.Data
         /// ("bronze", "gold", a mod's "platinum"). Saved; kept for a mod that is off.</summary>
         public static Dictionary<string, string> ModMedals = new Dictionary<string, string>(System.StringComparer.Ordinal);
 
+        /// <summary>Remake (players' request 2026-10-19, an item availability tracker): the station whose shop last had the
+        /// item in stock, by ItemRef (Hangar records it at each docking; HangarWindow shows it). Saved.</summary>
+        public static Dictionary<string, int> StockSeen = new Dictionary<string, int>(System.StringComparer.Ordinal);
+
+        /// <summary>The station that last had 'item' for sale, -1 = none seen.</summary>
+        public static int StockSeenAt(int item) => StockSeen.TryGetValue(ItemRef(item), out int station) ? station : -1;
+
         /// <summary>Remake (the conditions' killswith(item) / killed(ship), for the mods' medals): the player's kills by the weapon
         /// that dealt the last hit ("with:" + ItemRef) and by the ship type destroyed ("ship:" + ShipRef). Saved.</summary>
         public static Dictionary<string, int> KillTally = new Dictionary<string, int>(System.StringComparer.Ordinal);
@@ -702,6 +709,7 @@ namespace GoF2Remake.Data
             VisitedStations = new HashSet<int> { 78 };
             ShipsBought = new HashSet<string>();
             ModMedals = new Dictionary<string, string>(System.StringComparer.Ordinal);
+            StockSeen = new Dictionary<string, int>(System.StringComparer.Ordinal);
             KillTally = new Dictionary<string, int>(System.StringComparer.Ordinal);
             ProgrammedStation = -1;
             RouteDestination = -1;

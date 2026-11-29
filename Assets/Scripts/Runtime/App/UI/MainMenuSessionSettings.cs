@@ -155,6 +155,8 @@ namespace GoF2Remake.UI
             "cloakbay" => SX("cloakBay", "Cloak bay on cloaking ships"),
             "empcloak" => SX("empBreaksCloak", "EMP breaks cloaks"),
             "smarttargeting" => SX("smarterNpcTargeting", "Smarter NPC targeting"),
+            "npcmissiles" => SX("npcMissiles", "Enemy fighters fire missiles"),
+            "npcshields" => SX("npcShields", "Enemy shields"),
             "es2aiming" => SX("es2Aiming", "EVERSPACE 2 NPC aiming"),
             "es2flight" => SX("es2NpcFlight", "EVERSPACE 2 NPC flight"),
             "derelicts" => SX("derelictWrecks", "Derelict freighters"),

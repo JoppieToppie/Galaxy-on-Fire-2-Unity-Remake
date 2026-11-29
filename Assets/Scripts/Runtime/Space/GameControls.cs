@@ -66,7 +66,7 @@ namespace GoF2Remake.Flight
             HudToggle, MultiplayerWindow, DistressCall,
             Thrust, StrafeAxis, Hover, Dampeners, FreeLookHold, Drift, TravelBoost,
             Device1, Device2, Device3,
-            Headlights, RecordVideo;
+            Headlights, RecordVideo, PrimaryGroup;
 
         static string X(string key, string english) => Localization.Extra(key, english);
 
@@ -172,6 +172,14 @@ namespace GoF2Remake.Flight
             // Remake (2026-11-28): the built-in screen recorder's start / stop (UI.ScreenRecorder), any scene; F9 like the
             // overlays' record keys. Added last: the saved overrides are by action and binding index.
             RecordVideo = Button("recordVideo", () => X("ctlRecordVideo", "Record video (start / stop)"), "<Keyboard>/f9", null, null);
+            // Remake (players' request 2026-10-16): which primaries fire, all / the damage guns / the EMP guns
+            // (WeaponSystem.CyclePrimaryGroup); J, unused elsewhere, no controller default (every button is taken).
+            PrimaryGroup = Button("primaryGroup", () => X("ctlPrimaryGroup", "Switch primary weapons"), "<Keyboard>/j", null, null);
+            // Remake (players' request 2026-10-24, flight sticks / HOTAS): a joystick steers with its stick and fires with its
+            // trigger out of the box (the only controls every joystick has; the Input System's stick deadzone, Options
+            // "Stick deadzone", applies). Not in a slot, so not rebindable; the controller column takes joystick controls too.
+            Steer.AddBinding("<Joystick>/stick", groups: PadGroup);
+            FirePrimary.AddBinding("<Joystick>/trigger", groups: PadGroup);
 
             bool Free() => FlightStyles.IsFree(loadedStyle);
             bool Es2() => loadedStyle == FlightStyles.Free;
@@ -663,6 +671,7 @@ namespace GoF2Remake.Flight
             {
                 bool wholeStick = single && row.padType == "Vector2";
                 op.WithControlsHavingToMatchPath("<Gamepad>")
+                  .WithControlsHavingToMatchPath("<Joystick>")   // remake: flight sticks / HOTAS
                   .WithExpectedControlType(wholeStick ? "Vector2" : "Button");
                 if (wholeStick)
                 {
@@ -670,6 +679,7 @@ namespace GoF2Remake.Flight
                     foreach (var stick in new[] { "leftStick", "rightStick" })
                         foreach (var dir in new[] { "up", "down", "left", "right" })
                             op.WithControlsExcluding($"<Gamepad>/{stick}/{dir}");
+                    foreach (var dir in new[] { "up", "down", "left", "right" }) op.WithControlsExcluding($"<Joystick>/stick/{dir}");
                 }
                 else
                 {
@@ -679,6 +689,7 @@ namespace GoF2Remake.Flight
                     foreach (var stick in new[] { "leftStick", "rightStick" })
                         foreach (var axis in new[] { "x", "y" })
                             op.WithControlsExcluding($"<Gamepad>/{stick}/{axis}");
+                    foreach (var axis in new[] { "x", "y" }) op.WithControlsExcluding($"<Joystick>/stick/{axis}");
                 }
             }
             else

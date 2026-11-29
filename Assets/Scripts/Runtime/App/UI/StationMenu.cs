@@ -730,6 +730,8 @@ namespace GoF2Remake.UI
                     hangarWindow.CycleSort();
                 else if ((kb != null && kb.iKey.wasPressedThisFrame) || (pad != null && pad.buttonNorth.wasPressedThisFrame))
                     hangarWindow.OpenInfo();   // remake keys for the row's info button
+                else if ((kb != null && kb.gKey.wasPressedThisFrame) || (pad != null && pad.leftTrigger.wasPressedThisFrame))
+                    hangarWindow.SellAllCargo();   // remake: the shop's SELL ALL CARGO
                 return;
             }
 

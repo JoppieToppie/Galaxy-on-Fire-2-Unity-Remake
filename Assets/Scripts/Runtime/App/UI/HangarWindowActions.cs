@@ -224,6 +224,84 @@ namespace GoF2Remake.UI
         }
 
         /// <summary>The second row button (X / controller X): Sell a stored hull (330 -> 334).</summary>
+        // Remake (players' request, the "Hangar UI" thread 2026-10-13: "a slider for buying / selling"): a click on the hold's
+        // amount in the trade box types the tonnes to have; the shop buys or sells up or down to it in one trade.
+        void HookAmountEntry()
+        {
+            var side = tradeCargo?.parent;
+            if (side == null) return;
+            side.pickingMode = PickingMode.Position;   // (Ignore in the UXML)
+            amountField = new TextField { maxLength = 7 };
+            amountField.AddToClassList("gof-field");
+            amountField.AddToClassList("trade-amount-field");
+            amountField.style.display = DisplayStyle.None;
+            side.Add(amountField);
+            side.RegisterCallback<ClickEvent>(_ => BeginAmountEntry());
+            amountField.RegisterCallback<FocusInEvent>(_ => GoF2Remake.Multiplayer.NetChat.SetTyping(true));   // the game's keys rest
+            amountField.RegisterCallback<FocusOutEvent>(_ => EndAmountEntry(true));
+            amountField.RegisterCallback<KeyDownEvent>(e =>
+            {
+                bool enter = e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter;
+                if (!enter && e.keyCode != KeyCode.Escape) return;
+                e.StopPropagation();
+                EndAmountEntry(enter);
+            }, TrickleDown.TrickleDown);
+            TextFieldKeys.Guard(amountField);
+            PhoneKeyboard.Attach(amountField);
+        }
+
+        void BeginAmountEntry()
+        {
+            if (selected == null || selected.kind != RowKind.ShopItem || amountField.style.display == DisplayStyle.Flex) return;
+            amountItem = selected.item;
+            amountField.SetValueWithoutNotify(hangar.CargoOf(amountItem).ToString());
+            tradeCargo.style.display = DisplayStyle.None;
+            amountField.style.display = DisplayStyle.Flex;
+            amountField.schedule.Execute(() => { amountField.Focus(); amountField.SelectAll(); });
+        }
+
+        void EndAmountEntry(bool apply)
+        {
+            if (amountField == null || amountField.style.display != DisplayStyle.Flex) return;
+            amountField.style.display = DisplayStyle.None;
+            tradeCargo.style.display = DisplayStyle.Flex;
+            GoF2Remake.Multiplayer.NetChat.SetTyping(false);
+            if (apply && selected != null && selected.kind == RowKind.ShopItem && selected.item == amountItem
+                && int.TryParse(amountField.value?.Trim(), out int target))
+                TradeTo(amountItem, target);
+        }
+
+        /// <summary>The hold's 'item' bought or sold up or down to 'target' t, as far as the stock and the credits reach; one
+        /// batch, so a session's shared stock hears one message.</summary>
+        void TradeTo(int item, int target)
+        {
+            int have = hangar.CargoOf(item), start = have, need = 0;
+            target = Mathf.Max(0, target);
+            bool broke = false;
+            hangar.BeginBatch();
+            while (have < target)
+            {
+                var r = hangar.Buy(item, out need);
+                if (r != Hangar.Result.Ok) { broke = r == Hangar.Result.NoCredits; break; }
+                have++;
+            }
+            while (have > target && hangar.Sell(item) == Hangar.Result.Ok) have--;
+            hangar.EndBatch();
+            if (broke) menu.ShowToast(Localization.Get(203).Replace("#C", ItemInfo.Credits(need)));
+            if (have == start) return;
+            menu.PlayClip(have > start ? menu.shopBuy : menu.shopSell);
+            Rebuild();
+        }
+
+        /// <summary>Remake (players' request): every commodity in the hold sold (stored) at once, Energy Cells kept
+        /// (Hangar.SellAllCommodities); the shop row's SELL ALL CARGO, G, LT.</summary>
+        public void SellAllCargo()
+        {
+            if (!IsOpen || tab != Tab.Shop || !hangar.HasCommoditiesToSell() || hangar.SellAllCommodities() <= 0) return;
+            menu.PlayClip(menu.shopSell);
+            Rebuild();
+        }
+
         public void SecondaryAction()
         {
             // Remake: X / the left arrow (an ingredient's TAKE).
@@ -360,7 +438,8 @@ namespace GoF2Remake.UI
             if (selected != null && selected.kind == RowKind.ShopItem)
             {
                 holdTotal = direction < 0 ? hangar.CargoOf(selected.item)
-                          : Mathf.Min(hangar.StockOf(selected.item), Mathf.Max(1, hangar.MaxLoad - hangar.Load));
+                          : hangar.MaxLoad > hangar.Load ? Mathf.Min(hangar.StockOf(selected.item), hangar.MaxLoad - hangar.Load)
+                          : hangar.StockOf(selected.item);   // players' request: a full hold, the original's overfilling at a station, held too
                 if (!holdBatch) { hangar.BeginBatch(); holdBatch = true; }
             }
             else if (selected != null && selected.kind == RowKind.Ingredient)

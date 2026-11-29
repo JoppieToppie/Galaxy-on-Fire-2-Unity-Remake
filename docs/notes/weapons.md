@@ -100,6 +100,10 @@ is generated from it by `Reference/tools/weapons/build_weapon_fx.py`; **GoF2 > B
   already did to the steered Liberator (`WeaponSystem`). 2026-11-29 (players' request): the turret view has its own pair
   (Options > Controls "Turret view: invert ...", `Settings.InvertTurretY` / `X`), which reads the flight's until the player
   sets it (the flight setters drop the cached value); the Liberator stays on the flight's.
+- **Primary weapon groups** (remake, players' request 2026-10-16: "2 lasers and 2 EMPs and choose which to use"; key
+  binding "Switch primary weapons", J, no controller default): `WeaponSystem.PrimaryGroup` 0 all (the original) -> 1 the
+  damage guns -> 2 the EMP guns (`IsEmpGun`: EMP damage, no hull damage), only with both kinds mounted; the HUD line
+  names it (Extra `primaryGroup*`). The other group's guns neither fire, charge nor sound. Per flight, not saved.
 - **Own blast damage** (remake, players' request 2026-11-29; Options > Gameplay "Your own blasts hurt you",
   `Settings.OwnBlastDamage`, off in both presets): `WeaponSystem.OnIgnited`'s self-damage on every difficulty, not only on
   Extreme (`BombGun::update`'s hardcore check).

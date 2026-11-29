@@ -56,6 +56,15 @@ namespace GoF2Remake.Data
             AddPrices(stock.items.Select(e => e.item).ToList());
             PinPrices();
             RecordKnownPrices();
+            RecordStockSeen();
+        }
+
+        /// <summary>Remake (Session.StockSeen): every item this shop has in stock was last seen here (not the Kaamo storage);
+        /// only a station the player has visited (the user: a lounge trade's or the debug tools' shop elsewhere doesn't count).</summary>
+        void RecordStockSeen()
+        {
+            if (Storage || Station < 0 || !Session.VisitedStations.Contains(Station)) return;
+            foreach (var s in Stock.items) if (s.amount > 0) Session.StockSeen[Session.ItemRef(s.item)] = Station;
         }
 
         // Remake: an item's price is fixed for the docking. Each list's prices come from a fresh Random(station), so an
@@ -533,6 +542,27 @@ namespace GoF2Remake.Data
             if (Session.IsBooze(item)) Session.BoozeTypes.Add(item);   // HangarWindow::selectItem: a committed booze trade
             return Result.Ok;
         }
+
+        /// <summary>Remake (players' request, the "Sell All" thread 2026-10-22: a big hold of many goods took a held arrow per
+        /// stack): every commodity in the hold sold (Storage: stored) at once, the shared stock hearing one message per item.
+        /// Kept: Energy Cells (the cloak's and the drives' fuel) and what can't be sold. The units sold.</summary>
+        public int SellAllCommodities()
+        {
+            int sold = 0;
+            BeginBatch();
+            foreach (var stack in Session.Cargo.ToArray())
+            {
+                var it = db.Item(stack.item);
+                if (it == null || it.TypeId <= 3 || stack.item == Flight.Cloak.EnergyCellItem || !IsSaleable(stack.item)) continue;
+                while (Sell(stack.item) == Result.Ok) sold++;
+            }
+            EndBatch();
+            return sold;
+        }
+
+        /// <summary>Remake: the hold has a commodity SellAllCommodities would sell.</summary>
+        public bool HasCommoditiesToSell() => Session.Cargo.Exists(s => s.amount > 0 && db.Item(s.item) is ItemData it && it.TypeId > 3
+                                                                       && s.item != Flight.Cloak.EnergyCellItem && IsSaleable(s.item));
 
         /// <summary>Status::changeCredits: never below 0. Remake (64-bit credits): the original ignored a change over
         /// 1 000 000 000 as absurd, which let a mod ship priced over that be bought for nothing (and sold for nothing).</summary>

@@ -4009,5 +4009,16 @@
   "mbBuiltInNote": "L'equipaggiamento integrato non occupa slot e non si può smontare né vendere.",
   "mbBuiltInDrive": "Propulsore Khador",
   "mbBuiltInCloak": "Occultamento",
-  "mbBuiltInItems": "Oggetti integrati"
+  "mbBuiltInItems": "Oggetti integrati",
+  "shopSellAllCargo": "VENDI TUTTO IL CARICO",
+  "shopStoreAllCargo": "DEPOSITA TUTTO IL CARICO",
+  "primaryGroupAll": "Armi primarie: tutte",
+  "primaryGroupDamage": "Armi primarie: armi a danno",
+  "primaryGroupEmp": "Armi primarie: armi IEM",
+  "ctlPrimaryGroup": "Cambia armi primarie",
+  "npcMissiles": "I caccia nemici sparano missili",
+  "npcMissilesHelp": "Alcuni caccia portano razzi o missili adatti al tuo grado: un quarto su Normale, metà su Difficile, tre quarti su Estremo, nessuno su Facile. Disattivato: solo le navi Most Wanted, come nell'originale.",
+  "npcShields": "Scudi nemici",
+  "npcShieldsHelp": "I caccia ricevono uno scudo pari a un terzo dello scafo che si ricarica in 20 secondi. Disattivato: solo scafo, come nell'originale.",
+  "itemLastSeen": "Visto in vendita l'ultima volta: {0} ({1})"
 }

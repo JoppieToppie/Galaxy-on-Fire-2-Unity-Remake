@@ -4009,5 +4009,16 @@
   "mbBuiltInNote": "Equipamento embutido não ocupa espaço e não pode ser removido nem vendido.",
   "mbBuiltInDrive": "Khador Drive",
   "mbBuiltInCloak": "Camuflagem",
-  "mbBuiltInItems": "Itens embutidos"
+  "mbBuiltInItems": "Itens embutidos",
+  "shopSellAllCargo": "VENDER TODA A CARGA",
+  "shopStoreAllCargo": "GUARDAR TODA A CARGA",
+  "primaryGroupAll": "Armas primárias: todas",
+  "primaryGroupDamage": "Armas primárias: armas de dano",
+  "primaryGroupEmp": "Armas primárias: armas PEM",
+  "ctlPrimaryGroup": "Trocar armas primárias",
+  "npcMissiles": "Caças inimigos disparam mísseis",
+  "npcMissilesHelp": "Alguns caças carregam foguetes ou mísseis de acordo com sua patente: um quarto no Normal, metade no Difícil, três quartos no Extremo, nenhum no Fácil. Desligado: só as naves Most Wanted, como no original.",
+  "npcShields": "Escudos inimigos",
+  "npcShieldsHelp": "Os caças ganham um escudo de um terço do casco que recarrega em 20 segundos. Desligado: só casco, como no original.",
+  "itemLastSeen": "Visto à venda pela última vez: {0} ({1})"
 }

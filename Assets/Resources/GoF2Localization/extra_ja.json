@@ -4009,5 +4009,16 @@
   "mbBuiltInNote": "内蔵装備はスロットを使わず、取り外しや売却はできません。",
   "mbBuiltInDrive": "カドール・ドライブ",
   "mbBuiltInCloak": "クローク",
-  "mbBuiltInItems": "内蔵アイテム"
+  "mbBuiltInItems": "内蔵アイテム",
+  "shopSellAllCargo": "積荷をすべて売る",
+  "shopStoreAllCargo": "積荷をすべて預ける",
+  "primaryGroupAll": "主兵装：すべて",
+  "primaryGroupDamage": "主兵装：ダメージ兵器",
+  "primaryGroupEmp": "主兵装：EMP兵器",
+  "ctlPrimaryGroup": "主兵装の切り替え",
+  "npcMissiles": "敵戦闘機がミサイルを撃つ",
+  "npcMissilesHelp": "一部の戦闘機があなたのランクに応じたロケットやミサイルを搭載します：ノーマルで4分の1、ハードで半分、エクストリームで4分の3、イージーではなし。オフ：オリジナルと同じく指名手配の艦のみ。",
+  "npcShields": "敵のシールド",
+  "npcShieldsHelp": "戦闘機は船体の3分の1のシールドを持ち、20秒で回復します。オフ：オリジナルと同じく船体のみ。",
+  "itemLastSeen": "最後に販売を見た場所：{0}（{1}）"
 }

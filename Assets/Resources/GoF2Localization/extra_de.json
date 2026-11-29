@@ -4009,5 +4009,16 @@
   "mbBuiltInNote": "Eingebaute Ausrüstung belegt keinen Platz und kann nicht ausgebaut oder verkauft werden.",
   "mbBuiltInDrive": "Khador-Antrieb",
   "mbBuiltInCloak": "Tarnkappe",
-  "mbBuiltInItems": "Eingebaute Gegenstände"
+  "mbBuiltInItems": "Eingebaute Gegenstände",
+  "shopSellAllCargo": "ALLE FRACHT VERKAUFEN",
+  "shopStoreAllCargo": "ALLE FRACHT EINLAGERN",
+  "primaryGroupAll": "Primärwaffen: alle",
+  "primaryGroupDamage": "Primärwaffen: Schadenswaffen",
+  "primaryGroupEmp": "Primärwaffen: EMP-Waffen",
+  "ctlPrimaryGroup": "Primärwaffen wechseln",
+  "npcMissiles": "Gegnerische Jäger feuern Raketen",
+  "npcMissilesHelp": "Manche Jäger tragen Raketen passend zu deinem Rang: ein Viertel auf Normal, die Hälfte auf Schwer, drei Viertel auf Extrem, keine auf Leicht. Aus: nur die Most-Wanted-Schiffe, wie im Original.",
+  "npcShields": "Gegnerische Schilde",
+  "npcShieldsHelp": "Jäger erhalten einen Schild von einem Drittel ihrer Hülle, der sich in 20 Sekunden auflädt. Aus: nur Hülle, wie im Original.",
+  "itemLastSeen": "Zuletzt im Angebot: {0} ({1})"
 }
