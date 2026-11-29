@@ -643,8 +643,8 @@ namespace GoF2Remake.UI
             }
             var at = m.bar.style.translate.value;
             float x = at.x.value, y = at.y.value;
-            // The hull fill (DrawShip's, at the faction colour) in the status bar's red, so the yellow armor reads over it.
-            m.fill.style.backgroundImage = new StyleBackground(Tex("status_hull_fill"));
+            // Preserve DrawShip's faction-coloured hull fill, even with shields or armor.
+            // The cyan shield and yellow armor remain independent overlays.
             m.fill.style.height = 6f;
             bool hasShield = shield >= 0f;
             Show(m.shieldBar, hasShield);
