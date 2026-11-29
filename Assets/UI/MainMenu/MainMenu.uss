@@ -1873,6 +1873,80 @@
     font-size: var(--text-small);
 }
 
+/* Remake (the new game's rework, 2026-11-29): the difficulties side by side, the picked one's text under them; the big
+   choices two by two; "All rules" opens the rest (gameOptionsPanel). */
+.difficulty-row {
+    flex-direction: row;
+    flex-shrink: 0;
+    margin: 0 -4px;   /* the outer buttons' edges in line with the column below */
+}
+
+#difficultyPanel .difficulty-row .choice-button {
+    flex-grow: 1;
+    flex-basis: 0;
+    margin: 4px 4px;
+    padding: 12px 8px;
+    border-left-width: 1px;   /* an even frame: segments, not list rows */
+}
+
+#difficultyPanel .difficulty-row .choice-button:focus,
+#difficultyPanel .difficulty-row .choice-button:active {
+    padding-left: 8px;
+}
+
+.difficulty-row .choice-title {
+    -unity-text-align: middle-center;
+    letter-spacing: 2px;
+}
+
+.difficulty-row .choice-desc {
+    display: none;
+}
+
+.difficulty-row .choice-button--on {
+    border-color: var(--gof-amber);
+    background-color: var(--gof-cyan-faint);
+}
+
+.difficulty-desc {
+    margin: 4px 4px 4px 4px;
+    min-height: 20px;
+    font-size: var(--text-small);
+    color: var(--gof-text-dim);
+    white-space: normal;
+}
+
+.quick-rules {
+    flex-direction: row;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+    justify-content: space-between;
+}
+
+#difficultyPanel .quick-rules .choice-button--toggle {
+    width: 49%;
+    margin-top: var(--space-s);
+    padding-top: 8px;
+    padding-bottom: 8px;
+}
+
+#difficultyPanel .difficulty-additional {
+    display: none;   /* the grid of main choices needs no heading */
+}
+
+#difficultyPanel .choice-button--more {
+    margin-top: var(--space-m);
+    padding-top: 8px;
+    padding-bottom: 8px;
+    flex-shrink: 0;
+}
+
+#difficultyPanel .choice-button--start {
+    margin-top: var(--space-m);
+    padding-top: 8px;
+    padding-bottom: 8px;
+}
+
 #difficultyPanel .choice-button--toggle,
 #gameOptionsPanel .choice-button--toggle,
 #remakeOptionsPanel .choice-button--toggle {

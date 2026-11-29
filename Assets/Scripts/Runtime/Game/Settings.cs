@@ -800,6 +800,10 @@ namespace GoF2Remake.Data
         /// without it: no shop or loot has it and a mounted one does nothing. Chosen per game, like the Slipstream.</summary>
         public static bool StasisCradle { get => HasSavedRule(SavedGameRules.StasisCradle); set => SetSavedRule(SavedGameRules.StasisCradle, value); }
 
+        /// <summary>Remake (the user's design 2026-11-29): the crew (Data.Crew): bar pilots kept, equipped and paid by flight
+        /// time, who level up and die for good; off = the original's bar wingmen only. Per game; single player only.</summary>
+        public static bool CrewRule { get => HasSavedRule(SavedGameRules.Crew) && !NetSession.Active; set => SetSavedRule(SavedGameRules.Crew, value); }
+
         /// <summary>Remake (players' wish, Discord 2026-10-18: freighter wrecks that keep turning up): now and then an orbit
         /// holds a derelict freighter to hack for its cargo (TrafficPlan.Build, Traffic.OnHackWon). A session rule (the
         /// orbit's runner rolls the wreck for everyone there); off = the original, whose only wrecks are the five hidden
@@ -1055,10 +1059,17 @@ namespace GoF2Remake.Data
 
         /// <summary>The keyboard / controller hint rows of the HUDs (the touch controls always show).</summary>
         public static bool InputHints { get => GetBool("inputHints", false); set => SetBool("inputHints", value); }
+        /// <summary>Remake (the user's wish 2026-11-29: "less in your face"): the station's "Level N · XP to level N+1" line and
+        /// the level-up notices (UI.PlayerLevel); off hides them. The Status window still shows the level.</summary>
+        public static bool ShowPlayerLevel { get => GetBool("showPlayerLevel", true); set => SetBool("showPlayerLevel", value); }
         /// <summary>Remake (immersion): how much of the flight HUD shows (FlightHud: `.hud-minimal` / `.hud-off`). 0 Full;
         /// 1 Minimal = the crosshair, lock ring, action prompt, missile warning, charge bar and HUD messages; 2 Off = only
         /// the HUD messages. Menus, conversations, the radio, the minigames and the touch controls always show.</summary>
         public const int HudFull = 0, HudMinimal = 1, HudOff = 2;
+        /// <summary>Remake (Data.Crew, the user's wish): what a crew pilot's hold does when they die: every stack drops as
+        /// crates, half of each (rounded up), or it is all destroyed.</summary>
+        public const int CrewCargoAll = 0, CrewCargoHalf = 1, CrewCargoNone = 2;
+        public static int CrewCargoDrop { get => Mathf.Clamp(Mathf.RoundToInt(Get("crewCargoDrop", CrewCargoHalf)), CrewCargoAll, CrewCargoNone); set => Set("crewCargoDrop", Mathf.Clamp(value, CrewCargoAll, CrewCargoNone)); }
         public static int HudMode { get => Mathf.Clamp(Mathf.RoundToInt(Get("hudMode", HudFull)), HudFull, HudOff); set => Set("hudMode", Mathf.Clamp(value, HudFull, HudOff)); }
         /// <summary>Remake (docs/UI-DESIGN.md "HUD"): the flight HUD's panels (status bars, readouts, lock plate, messages,
         /// hints, crosshair) at 70..150 % of their size, apart from the menus' Interface size (FlightHud.ApplyHudLook).</summary>
@@ -1333,11 +1344,11 @@ namespace GoF2Remake.Data
         };
         public static readonly string[] CosmeticsKeys =
         {
-            "cosmeticExperienceCustom", "launchCamera", "hangarFlights", "shopByCategory", "kaamoSpecialUiFeatures", "originalUi", "dyingCargoMarkers", "autoAdvanceDialogue", "animatedDialogue", "inputHints", "hintScale", "hudMode", "hudScale", "hudOpacity", "farShipMarkers", "markerDistance", "interstellarDistance", "systemMapAnimationSpeed", "autoJumpgate",
+            "cosmeticExperienceCustom", "launchCamera", "hangarFlights", "shopByCategory", "kaamoSpecialUiFeatures", "originalUi", "dyingCargoMarkers", "autoAdvanceDialogue", "animatedDialogue", "inputHints", "hintScale", "hudMode", "hudScale", "hudOpacity", "farShipMarkers", "markerDistance", "interstellarDistance", "systemMapAnimationSpeed", "autoJumpgate", "showPlayerLevel",
         };
         public static readonly string[] GameplayKeys =
         {
-            "gameplayExperienceCustom", "informerOriginalRule", "stationScale", "collisionDamage", "kaamoKeepsEquipment", "originalTargetLock", "keepEnemyLock", "modShipTraffic", "cloakLosesPursuers", "empBreaksCloak", "bombArming", "ownBlastDamage", "targetLead", "smarterNpcTargeting", "npcMissiles", "npcShields", "systemScaling", "npcDogfight", "es2Aiming", "es2NpcFlight", "shipCollision", "preciseShipCollision", "playOnInConversations", "fastForwardCruise", "hostileAutopilotFastForward", "turretLeadAim", "remakeFreeLook", "flightStyle", "showStoryStep", "speedrunTimer", "speedrunSplits", "speedrunLength", "speedrunTiming", "speedrunCompare", "speedrunPosition", "speedrunLiveSplit",
+            "gameplayExperienceCustom", "informerOriginalRule", "stationScale", "collisionDamage", "kaamoKeepsEquipment", "originalTargetLock", "keepEnemyLock", "modShipTraffic", "cloakLosesPursuers", "empBreaksCloak", "bombArming", "ownBlastDamage", "targetLead", "smarterNpcTargeting", "npcMissiles", "npcShields", "systemScaling", "npcDogfight", "es2Aiming", "es2NpcFlight", "shipCollision", "preciseShipCollision", "playOnInConversations", "fastForwardCruise", "hostileAutopilotFastForward", "turretLeadAim", "remakeFreeLook", "flightStyle", "crewCargoDrop", "showStoryStep", "speedrunTimer", "speedrunSplits", "speedrunLength", "speedrunTiming", "speedrunCompare", "speedrunPosition", "speedrunLiveSplit",
         };
         public static readonly string[] LanguageKeys = { "voiceLanguage" };
         public static readonly string[] AccessibilityKeys = { "discordPresence", "uiScale", "uiTextScale", "uiFont", "highContrast", "reduceMotion", "colorblindMarkers", "cursorSize", "dialogueHighlights" };

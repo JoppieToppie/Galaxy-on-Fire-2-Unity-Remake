@@ -1,0 +1,323 @@
+/* Crew screen (remake, CrewScreen, Data.Crew; the user's design 2026-11-29): the list on the left, the picked pilot's card
+   on the right, their ship on the pad between them. The root gets crew-open while it shows; the station's side panel,
+   Launch and the ticker give way to it. */
+
+.crew-screen {
+    display: none;
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+}
+
+.crew-open .crew-screen {
+    display: flex;
+}
+
+.crew-open .side-panel,
+.crew-open .side-shade,
+.crew-open .launch-button,
+.crew-open .station-ticker,
+.crew-open .station-funds,
+.crew-open .lounge-tags,
+.crew-open .lounge-list {
+    display: none;
+}
+
+.crew-drag {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100px;
+    bottom: 0;
+}
+
+.crew-panel {
+    position: absolute;
+    top: 120px;
+    bottom: 96px;
+    width: 420px;
+    background-color: var(--gof-panel);
+    border-width: 1px;
+    border-color: var(--gof-line);
+    border-top-width: 3px;
+    border-top-color: var(--gof-amber);
+    padding: 14px 16px;
+}
+
+.crew-panel--list {
+    left: 48px;
+}
+
+.crew-panel--card {
+    right: 40px;
+}
+
+.crew-title {
+    font-size: var(--text-subhead);
+    letter-spacing: 3px;
+    color: var(--gof-cyan);
+    margin-bottom: 8px;
+}
+
+.crew-list {
+    flex-grow: 1;
+    flex-shrink: 1;
+}
+
+.crew-row {
+    flex-direction: row;
+    align-items: center;
+    margin: 4px 0;
+    padding: 8px 10px;
+    background-color: rgba(255, 255, 255, 0.04);
+    border-width: 1px;
+    border-color: var(--gof-line);
+    border-left-width: 3px;
+    border-radius: 2px;
+}
+
+.crew-row:focus,
+.can-hover .crew-row:hover {
+    background-color: var(--gof-cyan-faint);
+}
+
+.crew-row--selected {
+    border-left-color: var(--gof-amber);
+    background-color: var(--gof-cyan-faint);
+}
+
+/* The faces are Portrait.Show's 160 x 200 layers, scaled down whole (a smaller box cropped them). */
+.crew-row-face {
+    width: 48px;
+    height: 60px;
+    flex-shrink: 0;
+    margin-right: 10px;
+    overflow: hidden;
+    -unity-background-scale-mode: stretch-to-fill;
+}
+
+.crew-row-face .portrait-layers,
+.crew-row-face .portrait-frame {
+    transform-origin: left top;
+    scale: 0.3 0.3;
+}
+
+.crew-row--empty {
+    background-color: rgba(0, 0, 0, 0);
+    border-left-width: 1px;
+    border-color: rgba(255, 255, 255, 0.12);
+}
+
+.crew-row--empty .crew-row-name {
+    color: var(--gof-text-dim);
+}
+
+.crew-row-face--empty {
+    border-width: 1px;
+    border-color: rgba(255, 255, 255, 0.12);
+    background-color: rgba(255, 255, 255, 0.03);
+}
+
+.crew-row-texts {
+    flex-grow: 1;
+    flex-shrink: 1;
+}
+
+.crew-row-name {
+    font-size: var(--text-body);
+    color: #FFFFFF;
+}
+
+.crew-row-sub {
+    font-size: var(--text-small);
+    color: var(--gof-text-dim);
+    white-space: normal;
+}
+
+.crew-row-time {
+    font-size: var(--text-body);
+    color: #FFFFFF;
+    margin-left: 8px;
+}
+
+.crew-row-time--low {
+    color: var(--gof-amber);
+}
+
+.crew-note {
+    font-size: var(--text-small);
+    color: var(--gof-text-dim);
+    white-space: normal;
+    margin: 8px 2px;
+}
+
+.crew-back {
+    align-self: flex-start;
+}
+
+.crew-card-head {
+    flex-direction: row;
+    align-items: center;
+}
+
+.crew-face {
+    width: 80px;
+    height: 100px;
+    flex-shrink: 0;
+    margin-right: 14px;
+    overflow: hidden;
+    -unity-background-scale-mode: stretch-to-fill;
+}
+
+.crew-face .portrait-layers,
+.crew-face .portrait-frame {
+    transform-origin: left top;
+    scale: 0.5 0.5;
+}
+
+.crew-card-names {
+    flex-grow: 1;
+    flex-shrink: 1;
+}
+
+.crew-card-name {
+    font-size: var(--text-heading);
+    color: #FFFFFF;
+}
+
+.crew-card-sub {
+    font-size: var(--text-small);
+    color: var(--gof-text-dim);
+    white-space: normal;
+}
+
+.crew-level-label {
+    margin-top: 10px;
+    font-size: var(--text-small);
+    color: var(--gof-cyan);
+}
+
+.crew-level-bar {
+    height: 6px;
+    margin: 4px 0 8px 0;
+    background-color: rgba(255, 255, 255, 0.08);
+}
+
+.crew-level-fill {
+    height: 100%;
+    background-color: var(--gof-cyan);
+}
+
+.crew-card-scroll {
+    flex-grow: 1;
+    flex-shrink: 1;
+}
+
+.crew-stat {
+    flex-direction: row;
+    justify-content: space-between;
+    padding: 1px 0;
+    border-bottom-width: 1px;
+    border-bottom-color: rgba(255, 255, 255, 0.06);
+}
+
+.crew-stat-label {
+    font-size: var(--text-small);
+    color: var(--gof-text-dim);
+}
+
+.crew-stat-value {
+    font-size: var(--text-small);
+    color: #FFFFFF;
+}
+
+.crew-section {
+    margin-top: 12px;
+    margin-bottom: 2px;
+    font-size: var(--text-small);
+    letter-spacing: 2px;
+    color: var(--gof-cyan);
+}
+
+.crew-gear {
+    margin-top: 8px;
+}
+
+.crew-help {
+    margin-top: 8px;
+    font-size: var(--text-small);
+    color: var(--gof-text-dim);
+    white-space: normal;
+}
+
+.crew-actions {
+    flex-shrink: 0;
+    margin-top: 8px;
+}
+
+.crew-actions-row {
+    flex-direction: row;
+}
+
+.crew-actions-row .crew-action {
+    letter-spacing: 1px;
+    white-space: nowrap;
+    padding-left: 6px;
+    padding-right: 6px;
+}
+
+.crew-actions-row .crew-action--equip,
+.crew-actions-row .crew-action--hold {
+    flex-grow: 1;
+    flex-basis: 0;
+}
+
+.crew-actions-row .crew-action--equip {
+    margin-right: 6px;
+}
+
+.crew-actions-row .crew-action--extend {
+    flex-grow: 3;
+    flex-basis: 0;
+    margin-right: 6px;
+}
+
+.crew-actions-row .crew-action--dismiss,
+.crew-actions-row .crew-action--swap {
+    flex-grow: 1;
+    flex-basis: 0;
+}
+
+.crew-action {
+    margin: 4px 0;
+    padding: 8px 12px;
+    -unity-text-align: middle-center;
+    font-size: var(--text-body);
+    letter-spacing: 3px;
+    color: #FFFFFF;
+    background-color: rgba(255, 255, 255, 0.04);
+    border-width: 1px;
+    border-color: var(--gof-line);
+    border-radius: 2px;
+}
+
+.crew-action:focus,
+.can-hover .crew-action:hover {
+    background-color: var(--gof-cyan-faint);
+    border-color: var(--gof-cyan);
+}
+
+.crew-action--equip {
+    border-color: var(--gof-amber);
+}
+
+.crew-action--expensive {
+    color: #E0605A;
+}
+
+.crew-action--dismiss {
+    color: #E0605A;
+    border-color: rgba(224, 96, 90, 0.6);
+}

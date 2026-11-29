@@ -229,8 +229,18 @@ namespace GoF2Remake.Data
         /// compression (attr 22, category 12) % / 100).</summary>
         public static int MaxLoad(Database db)
         {
-            int b = Modding.KitRules.Cargo(db.Ship(Session.ShipIndex), 0) + 30 * Session.ModLevel(1), pct = 0;   // a kit ship's build too
-            foreach (var e in Session.Equipment) { var it = db.Item(e.item); if (it != null && it.categoryId == 12) pct += it.Attr(22); }
+            // remake (Crew.Editing): while a crew ship is equipped the hold is still the player's own ship's (the crew's holds are
+            // their own, CrewMember.cargo)
+            if (Crew.CargoPartner is CrewMember cp) return Crew.HoldOf(db, cp);   // another pilot's hold standing in (crew hold mode)
+            if (Crew.Editing is ParkedShip p) return ShipCargo(db, p.ship, Session.ModLevel(p.mods, 1), p.equipment);
+            return ShipCargo(db, Session.ShipIndex, Session.ModLevel(1), Session.Equipment);
+        }
+
+        /// <summary>One ship's hold: its cargo with 'cargoMods' hold upgrades and the compression mounted in 'equipment'.</summary>
+        public static int ShipCargo(Database db, int ship, int cargoMods, List<ItemStack> equipment)
+        {
+            int b = Modding.KitRules.Cargo(db.Ship(ship), 0) + 30 * cargoMods, pct = 0;   // a kit ship's build too
+            foreach (var e in equipment) { var it = db.Item(e.item); if (it != null && it.categoryId == 12) pct += it.Attr(22); }
             return b + (int)(b * pct / 100f);
         }
 

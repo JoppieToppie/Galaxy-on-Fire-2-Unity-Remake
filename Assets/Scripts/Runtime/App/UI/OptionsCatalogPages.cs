@@ -884,6 +884,11 @@ namespace GoF2Remake.UI
                 () => Settings.NpcMissiles, v => Settings.NpcMissiles = v);
             npcMissiles.description = () => X("npcMissilesHelp", "Some fighters carry rockets or missiles matching your rank: a quarter on Normal, half on Hard, three quarters on Extreme, none on Easy. Off: only the Most Wanted ships carry them, as in the original.");
             list.Add(SessionRule(npcMissiles));
+            // Remake (Data.Crew, the user's wish): a dead crew pilot's hold as crates, half of it, or none.
+            list.Add(Choice("crewCargoDrop", OptionPage.Gameplay, () => X("crewCargoDrop", "Crew cargo on death"), true,
+                () => new[] { X("crewCargoAll", "All as crates"), X("crewCargoHalf", "Half as crates"), X("crewCargoNone", "Destroyed") },
+                () => Settings.CrewCargoDrop, i => Settings.CrewCargoDrop = i,
+                () => X("crewCargoDropHelp", "What a crew pilot's hold does when they die: it drops as crates where they died, half of it does, or it is lost with them.")));
             var npcShields = Toggle("npcShields", OptionPage.Gameplay, () => X("npcShields", "Enemy shields"),
                 () => Settings.NpcShields, v => Settings.NpcShields = v);
             npcShields.description = () => X("npcShieldsHelp", "Fighters get a shield of a third of their hull that recharges in 20 seconds. Off: hull only, as in the original.");
@@ -986,6 +991,11 @@ namespace GoF2Remake.UI
                 () => Settings.InputHints, v => Settings.InputHints = v);
             inputHints.description = () => X("inputHintsHelp", "Shows which keys and controller buttons do what, in flight, in the menus and in the station.");
             list.Add(inputHints);
+            // Remake (the user's wish): the player's level and XP line in the station and the level-up notices, on by default.
+            var showLevel = Toggle("showPlayerLevel", OptionPage.Gameplay, () => X("showPlayerLevel", "Show level and XP"),
+                () => Settings.ShowPlayerLevel, v => Settings.ShowPlayerLevel = v);
+            showLevel.description = () => X("showPlayerLevelHelp", "Your level and the XP to the next one in the station, and a notice at each new level. The Status window always shows them.");
+            list.Add(showLevel);
             // Remake (#171, a player's request): the hint rows' own size, apart from the Interface and Text sizes.
             var hintScale = Choice("hintScale", OptionPage.Gameplay, () => X("hintScale", "Button hint size"), false,
                 () => System.Array.ConvertAll(HintScaleSteps, p => p + " %"),

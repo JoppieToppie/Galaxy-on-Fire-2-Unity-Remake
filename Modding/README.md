@@ -2449,8 +2449,11 @@ The Space Lounges' wingmen offers can fly your ships: a `wingmen.json` in the mo
         "help": [ "Help me, I can't shake him off!" ],
         "thanks": [ "Nice shot!" ],
         "warn": [ "Enemy behind you!" ],
-        "playerDown": [ "Pull out, you're on fire!" ]
-    }
+        "playerDown": [ "Pull out, you're on fire!" ],
+        "death": [ "Mayday! I'm going down!" ],
+        "level": [ "Level {0}. Getting there." ]
+    },
+    "crewChance": 25
 }
 ```
 
@@ -2458,10 +2461,21 @@ The Space Lounges' wingmen offers can fly your ships: a `wingmen.json` in the mo
 |---|---|
 | `chance` | % of the bars' wingmen offers whose crew flies your ships (default 40). With several mods' crews each is rolled in turn, in load order; the first that comes up flies, else the game's way (a fighter of the agent's race, the same one for a name every time). |
 | `ships` | The ships they fly (`"mod:id"`, your own by their `id`, or numbers). Default: your ships with a `wingmanDevice`. Each pilot gets one of those of the agent's race, else any of them; the agent and its friends may fly different ones. |
-| `radio` | Lines a wingman in one of these ships says in the flight HUD's radio box, with its name and face: `kill` (it destroyed a ship; now and then), `lost` (another of them was shot down), `help` (its hull under a third), `thanks` (you destroyed a ship that was after it), `warn` (an enemy after you within 1.5 km behind you; then quiet for 30 seconds), `playerDown` (your hull under a fifth; once until it is back over half). A list of lines (one at random) or one line; at most one line every 12 seconds, and none over other radio calls. |
+| `radio` | Lines a wingman in one of these ships says in the flight HUD's radio box, with its name and face: `kill` (it destroyed a ship; now and then), `lost` (another of them was shot down), `help` (its hull under a third), `thanks` (you destroyed a ship that was after it), `warn` (an enemy after you within 1.5 km behind you; then quiet for 30 seconds), `playerDown` (your hull under a fifth; once until it is back over half). A list of lines (one at random) or one line; at most one line every 12 seconds, and none over other radio calls. A [crew](#crew) pilot flying one of these ships says your lines first, and has four kinds more: `death` (their last words), `static` (the line after them, with radio hiss), `level` (a new level, `{0}` the level) and `mourn` (another crew member died, `{0}` their name; else your `lost`). |
+| `crewChance` | % of the bars' [crew](#crew) pilots (the "Crew" game rule) who start in one of `ships` instead of a cheap hull of the game's (default 0). Each mod's is rolled in turn, like `chance`. |
 
 A ship's `wingmanDevice` (see [ships.json](#shipsjson)) works whenever a hired wingman flies it, with or without a
 `wingmen.json`. The crew's ships are saved with the contract; a ship no longer there is replaced the game's way.
+
+### Crew
+
+With the per-game rule "Crew" on, the bars also offer pilots who stay: three places at most with the hired guns, paid
+by flight time, their ship bought and equipped by the player in the hangar's Crew tab, levelling up and dying for good.
+A mod reaches them through `wingmen.json` (`crewChance`, the crew radio kinds above), its ships' `wingmanDevice` (it
+works for a crew pilot too), and scripts: the events `crewHired`, `crewLevelUp`, `crewDied` and `crewLeft` below, the
+pilots themselves in `Session.CrewMembers` (`CrewMember`: `name`, `xp`, `gunnery`, `piloting`, `nerve`, `ship`,
+`equipment`, `paidMs`, `flownMs`, `kills`), and `game.patch` on the `Crew` class's rules (the wage, the skill cap, the
+hull, the guns, the lines).
 
 ## Medals
 
@@ -3111,6 +3125,8 @@ Every script has the global table `game`:
 | `trade` | an item was bought or sold in a shop | the item's number, the amount (+ bought, - sold), the price, the station |
 | `missionAccepted`, `missionSucceeded`, `missionFailed` | a Space Lounge mission | the mission (`FreelanceMission`); succeeded: also the pay |
 | `storyStep` | the campaign moved on | the new step, the one before |
+| `crewHired`, `crewDied`, `crewLeft` | a [crew](#crew) pilot joined, was shot down for good, or left (dismissed or unpaid too long) | the pilot (`CrewMember`) |
+| `crewLevelUp` | a crew pilot reached a new level | the pilot (`CrewMember`), the level |
 | `chat` | a chat line arrived (multiplayer) | who, the text, whether it is your own |
 | `gameLoaded` | a saved game was loaded: `game.saved` is that save's now | |
 | `saving` | just before `game.saved` is written | |

@@ -238,9 +238,16 @@ namespace GoF2Remake.UI
                 fundsCargo.EnableInClassList("station-funds-cargo--over", load > max);
             }
             // Remake (the user's request 2026-11-29): the level and the XP to the next, and a notice when it goes up.
-            string line = PlayerLevel.Line();
-            if (fundsLevel != null && line != shownLevel) { shownLevel = line; fundsLevel.text = line; }
-            if (PlayerLevel.LevelUp() is string up) ShowToast(up);
+            // remake (Settings.ShowPlayerLevel): the line and the notice can be hidden; the level is still followed
+            bool show = Settings.ShowPlayerLevel;
+            string line = show ? PlayerLevel.Line() : "";
+            if (fundsLevel != null && line != shownLevel)
+            {
+                shownLevel = line;
+                fundsLevel.text = line;
+                fundsLevel.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
+            }
+            if (PlayerLevel.LevelUp() is string up && show) ShowToast(up);
         }
     }
 }

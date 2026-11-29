@@ -343,6 +343,34 @@ namespace GoF2Remake.World
         WingmanCrew wingCrew;
         int[] wingFace;
         bool wingHelpSaid;
+        /// <summary>Remake (Data.Crew, NpcShipCrew): the crew pilot flying it, breaking off to mend, the hull last frame, the
+        /// mending's fraction.</summary>
+        CrewMember crewMember;
+        bool crewAway;
+        int crewLastHull;
+        float crewMend;
+        /// <summary>Remake (Data.Crew's orders, NpcShipCrew.UpdateCrewTask): the rock being mined and the tonnes taken from it,
+        /// the crate being fetched, the tick, where it flies for the job (null = no job now: formation or the fight).</summary>
+        Target crewRock;
+        Crate crewCrate;
+        int crewDug;
+        float crewTaskMs;
+        Vector3? crewTaskPos;
+        /// <summary>The job's pace (Steer's top speed factor): 0 holding still at the rock, slower nearing a crate, else 1.</summary>
+        float crewPace = 1f;
+        /// <summary>Their mounted launcher (its rounds count down as missiles leave, NpcShipCrew.CrewMissileFired).</summary>
+        ItemStack crewLauncher;
+        /// <summary>Remake (Data.Crew's further orders, NpcShipCrewOrders): who they cover or guard (null = the player / the
+        /// spot), the guarded spot, the derelict they salvage, the haul (0 none, 1 flying in, 2 docked) and its clock, the order
+        /// to go back to after it; their equipment's state: the injector refilling, the repair's fraction and notice, the
+        /// emergency system's time out of harm.</summary>
+        Target crewCover;
+        Vector3? crewGuardPos;
+        NpcShip crewWreck;
+        int crewHaul, crewResume;
+        float crewHaulMs;
+        bool crewInjecting;
+        float crewRepairAcc, crewRepairSaidMs, crewSavedMs;
         /// <summary>Remake mods (NpcDevices: a boss's mind control): ms left of attacking the player (a wingman turned on its
         /// leader), 0 = itself.</summary>
         float mindControlMs;
@@ -870,7 +898,7 @@ namespace GoF2Remake.World
             reselectTimer += dtMs;
             boostTimer += dtMs;
             if (mindControlMs > 0f) UpdateMindControlled(dtMs);
-            else if (IsWingman) { UpdateWingman(); UpdateWingmanCrew(dtMs); } else UpdateTargeting();
+            else if (IsWingman) { UpdateCrewPilot(dtMs); UpdateCrewTask(dtMs); UpdateWingman(); UpdateWingmanCrew(dtMs); } else UpdateTargeting();
             UpdateDogfight(dtMs);   // remake option (NpcShipDogfight)
             if (IsJumper && followingWaypoint) { jumpMs += dtMs; if (jumpMs >= 20000f) { jumpMs = 0f; Current = State.JumpingOut; } }
             else jumpMs = 0f;

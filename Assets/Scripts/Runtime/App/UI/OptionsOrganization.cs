@@ -19,7 +19,7 @@ namespace GoF2Remake.UI
             Add(OptionPage.Cosmetics, OptionSection.SpecialFeatures, OptionGroup.None,
                 "presentationPreset", "launchCamera", "hangarFlights", "animatedDialogue", "autoAdvance", "systemMapAnimationSpeed");
             Add(OptionPage.Cosmetics, OptionSection.Interface, OptionGroup.None,
-                "originalUi", "inputHints", "hintScale", "shopByCategory", "kaamoSpecialUiFeatures", "autoJumpgate");
+                "originalUi", "inputHints", "hintScale", "shopByCategory", "kaamoSpecialUiFeatures", "autoJumpgate", "showPlayerLevel");
             Add(OptionPage.Cosmetics, OptionSection.Hud, OptionGroup.None,
                 "hudMode", "hudScale", "hudOpacity", "farShipMarkers", "markerDistance", "dyingCargoMarkers", "interstellarDistance");
             Add(OptionPage.Gameplay, OptionSection.Tools, OptionGroup.None,
@@ -35,7 +35,7 @@ namespace GoF2Remake.UI
             Add(OptionPage.Gameplay, OptionSection.GameRules, OptionGroup.Combat,
                 "flightStyle", "remakeFreeLook", "targetLock", "keepEnemyLock", "turretLeadAim", "targetLead", "bombArming", "ownBlastDamage",
                 "cloakLosesPursuers", "empBreaksCloak", "collisionDamage", "shipCollision",
-                "smarterNpcTargeting", "npcMissiles", "npcShields", "systemScaling", "npcDogfight", "es2Aiming", "es2NpcFlight");
+                "smarterNpcTargeting", "npcMissiles", "npcShields", "systemScaling", "npcDogfight", "es2Aiming", "es2NpcFlight", "crewCargoDrop");
             Add(OptionPage.Gameplay, OptionSection.GameRules, OptionGroup.Flight,
                 "fastForwardMode", "hostileAutopilotFastForward");
             Add(OptionPage.Gameplay, OptionSection.GameRules, OptionGroup.Missions,

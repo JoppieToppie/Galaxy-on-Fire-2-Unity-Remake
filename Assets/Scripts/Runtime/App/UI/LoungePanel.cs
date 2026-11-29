@@ -393,6 +393,7 @@ namespace GoF2Remake.UI
             var a = chat.Agent;
             // "Let me see it" (776): ListItemWindow::set(..., showPrice = false), the full-screen details.
             if ((a.offer == AgentOffer.ShipDealer || a.offer == AgentOffer.SellShip) && a.sellShip >= 0) { menu.InfoWindow?.ShowShip(Db, a.sellShip, 0, false); return; }
+            if (a.offer == AgentOffer.Crew) { menu.InfoWindow?.ShowShip(Db, Crew.FromAgent(Db, a).ship, 0, false); return; }   // remake: the crew pilot's own ship
             int item = a.offer == AgentOffer.SellBlueprint ? LoungeChat.BlueprintProduct(a.sellBlueprint) : a.sellItem;
             int bpShip = Modding.ModBlueprints.ShipOf(item);   // remake mods: a ship blueprint shows its ship
             if (bpShip >= 0) { menu.InfoWindow?.ShowShip(Db, bpShip, 0, false); return; }

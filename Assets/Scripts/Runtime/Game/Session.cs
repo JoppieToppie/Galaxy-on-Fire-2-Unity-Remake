@@ -21,7 +21,9 @@ namespace GoF2Remake.Data
         KhadorSlipstream = 64,
         Tutorials = 128,
         StasisCradle = 256,
-        RemakeContent = PirateEvents | CapitalShips | DerelictWrecks | KhadorSlipstream | StasisCradle,
+        /// <summary>Remake (the user's design 2026-11-29): the crew (Data.Crew), pilots kept, equipped and paid by flight time.</summary>
+        Crew = 512,
+        RemakeContent = PirateEvents | CapitalShips | DerelictWrecks | KhadorSlipstream | StasisCradle | Crew,
         All = RemakeContent | CloakBay | BlueprintAutocomplete | Tutorials,
     }
 
@@ -101,6 +103,9 @@ namespace GoF2Remake.Data
         public static int[] WingmanPortrait = new int[5];
         public static int WingmenHired;
         public static bool WingmanShowEmp = true;
+        /// <summary>Remake (SavedGameRules.Crew, Data.Crew): the player's crew, and how many died (statistic).</summary>
+        public static List<CrewMember> CrewMembers = new List<CrewMember>();
+        public static int CrewLost;
         /// <summary>Blueprints the player owns (BluePrint::unlock), by product item index.</summary>
         public static HashSet<int> UnlockedBlueprints = new HashSet<int>();
         /// <summary>Story agents (agents.json index) whose one-time offer was taken: the original keeps its story agents
@@ -623,6 +628,9 @@ namespace GoF2Remake.Data
             WingmanPortrait = new int[5];
             WingmenHired = 0;
             WingmanShowEmp = true;
+            CrewMembers = new List<CrewMember>();
+            CrewLost = 0;
+            Crew.Reset();
             UnlockedBlueprints = new HashSet<int>();
             StoryAgentsAccepted = new HashSet<int>();
             GraphQuests = new List<GraphQuestState>();

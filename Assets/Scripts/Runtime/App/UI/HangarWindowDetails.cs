@@ -148,8 +148,8 @@ namespace GoF2Remake.UI
                 if (selected.kind == RowKind.ShopItem)
                 {
                     tradeBox.RemoveFromClassList("trade-box--hidden");
-                    tradeStockLabel.text = T(136).UiCaps();
-                    tradeCargoLabel.text = T(183).UiCaps();
+                    tradeStockLabel.text = (hangar.TransferTo != null ? hangar.TransferTo.name : T(136)).UiCaps();   // remake: a crew hold's owner
+                    tradeCargoLabel.text = (Crew.CargoPartner != null ? Crew.CargoPartner.name : T(183)).UiCaps();   // remake: another crew hold
                     bool store = hangar.Storage;
                     sellLabel.text = "‹ " + (store ? Localization.Extra("shopStore", "STORE").OgCase() : Localization.Extra("shopSell", "SELL").OgCase());
                     buyLabel.text = (store ? Localization.Extra("shopTake", "TAKE").OgCase() : Localization.Extra("shopBuy", "BUY").OgCase()) + " ›";
@@ -606,7 +606,7 @@ namespace GoF2Remake.UI
         void UpdateFooter()
         {
             UpdateRestock();
-            cargoLabel.text = $"{Localization.Get(184).UiCaps()}  {hangar.Load} / {hangar.MaxLoad} t";
+            cargoLabel.text = $"{(Crew.CargoPartner != null ? Crew.CargoPartner.name : Localization.Get(184)).UiCaps()}  {hangar.Load} / {hangar.MaxLoad} t";
             cargoLabel.EnableInClassList("footer-cargo--over", hangar.Overloaded);
             creditsLabel.text = ItemInfo.Credits(Session.Credits);
         }

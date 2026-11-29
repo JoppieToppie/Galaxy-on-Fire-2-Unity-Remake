@@ -60,5 +60,22 @@ namespace GoF2Remake.Tests
             Assert.AreSame(crew, ModWingmen.Roll(db, n => 29));
             StringAssert.Contains("is no ship", AllMessages(Installed("t_wing")));
         }
+
+        [Test]
+        public void CrewPilotsCanStartInItsShipsAndSpeakItsCrewLines()
+        {
+            var db = Load("{ 'chance': 0, 'crewChance': 50, 'radio': { 'death': ['Not like this!'], 'level': 'Level {0}!', 'mourn': 'Farewell, {0}.' } }");
+            var crew = db.WingmanCrews[0];
+            Assert.AreEqual(50, crew.crewChance);
+            Assert.IsNull(ModWingmen.RollCrew(db, n => 50), "50 % misses at 50");
+            Assert.AreSame(crew, ModWingmen.RollCrew(db, n => 49));
+            Assert.AreEqual("Not like this!", crew.Line(WingmanCrew.Death, n => 0), "a crew pilot's kinds are known");
+            Assert.AreEqual("Level {0}!", crew.Line(WingmanCrew.Level, n => 0));
+            Assert.IsTrue(ModContent.TryResolveShip("t_wing:medic", out int medic));
+            Session.ResetNewGame();
+            var a = new Agent { name = "Mod Pilot", race = 0, station = 3, offer = AgentOffer.Crew, crewLevel = 4, crewShip = medic };
+            Assert.AreEqual(medic, Crew.FromAgent(db, a).ship, "the bar's pilot starts in the mod crew's ship");
+            StringAssert.DoesNotContain("crewChance", AllMessages(Installed("t_wing")));
+        }
     }
 }

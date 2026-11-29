@@ -100,7 +100,7 @@ namespace GoF2Remake.UI
 
             if (tab == Tab.Shop)
             {
-                if (hangar.Storage)
+                if (hangar.Storage && hangar.TransferTo == null)
                 {
                     // Remake: the Kaamo Club VIP Card, for sale at the top of the Store (HangarWindowKaamoVip).
                     if (KaamoClub.VipForSale) AddRow(new Row { kind = RowKind.VipCard });
@@ -160,7 +160,8 @@ namespace GoF2Remake.UI
             }
             else
             {
-                AddHeader(T(183));
+                // remake (Data.Crew): a crew pilot's ship being equipped
+                AddHeader(Crew.EditingMember != null && crewEquipping ? string.Format(X("crewShipHeader", "{0}'s ship"), Crew.EditingMember.name).UiCaps() : T(183));
                 AddRow(new Row { kind = RowKind.OwnShip, ship = Session.ShipIndex });
                 // Remake mods: the ship's built-in items (ships.json "integrated": "items"), in no slot.
                 var builtIn = hangar.BuiltInStacks();

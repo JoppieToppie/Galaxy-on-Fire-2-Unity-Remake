@@ -38,12 +38,16 @@ namespace GoF2Remake.UI
                         ReleaseArrow();
                         break;
                     }
+                    if (r == Hangar.Result.HoldFull && !(all && changed))   // remake (Data.Crew): the other crew hold's room
+                        menu.ShowToast(string.Format(Localization.Extra("crewHoldFull", "{0}'s hold is full."), Crew.CargoPartner?.name));
                     if (r != Hangar.Result.Ok) { ReleaseArrow(); break; }
                 }
                 else
                 {
                     var r = hangar.Sell(selected.item);
                     if (r == Hangar.Result.NotSaleable) menu.ShowToast(Localization.Get(323));
+                    if (r == Hangar.Result.HoldFull && !(all && changed))   // remake (Data.Crew): a crew hold's room
+                        menu.ShowToast(string.Format(Localization.Extra("crewHoldFull", "{0}'s hold is full."), hangar.TransferTo?.name));
                     if (r != Hangar.Result.Ok) { ReleaseArrow(); break; }
                 }
                 changed = true;
@@ -142,7 +146,7 @@ namespace GoF2Remake.UI
                 case RowKind.ShopShip:
                 {
                     int ship = selected.ship;
-                    if (KaamoClub.Owned && !NetSession.Active && !shipDestinationChosen)
+                    if (KaamoClub.Owned && !NetSession.Active && !shipDestinationChosen && Crew.Editing == null)
                     {
                         menu.ShowDialog(Localization.Get(304), () => menu.ShowChoice(
                             string.Format(Localization.Extra("shipDeliveryChoice", "Fly the new ship, or deliver it to Kaamo for {0} without trading your current ship?"), ItemInfo.Credits(hangar.BuyShipPrice(ship))),
@@ -181,7 +185,7 @@ namespace GoF2Remake.UI
                             : Localization.Extra("shopTradeInRefund", "Your {0} is traded in for {1}, so you get {2} back."),
                         ItemInfo.ShipName(Session.ShipIndex), ItemInfo.Credits(oldPrice), ItemInfo.Credits(Mathf.Abs(difference)))
                         + "\n\n" + Localization.Extra("shopGearToHold", "Your equipment goes into the cargo hold.");
-                    if (!KaamoClub.Owned) { menu.ShowDialog(tradeIn, TradeIn); break; }
+                    if (!KaamoClub.Owned) { menu.ShowDialog(tradeIn, TradeIn); break; }   // (remake: a crew pilot's old ship can be kept too)
                     // 304, then 327 "sell your old ship or keep it and have it brought to your station?" (330 / 331).
                     void ChooseOldShip() => menu.ShowChoice(Localization.Get(327), Localization.Get(330), Localization.Get(331), TradeIn, () =>
                     {
@@ -196,9 +200,11 @@ namespace GoF2Remake.UI
                 }
                 case RowKind.StoredShip:
                 {
+                    // remake (Data.Crew): a crew pilot's ship takes a stored hull the same way (their old one takes its row)
                     int index = selected.equipment;
                     var r = hangar.CanUseStored(index);
                     if (r == Hangar.Result.Passengers) { menu.ShowToast(Localization.Get(336)); break; }
+                    if (r == Hangar.Result.AlreadyStored) { menu.ShowDialog(Localization.Get(328), null, true); break; }
                     if (r == Hangar.Result.SameShip) { menu.ShowToast(Localization.Get(329)); break; }
                     if (r != Hangar.Result.Ok) break;
                     menu.ShowDialog(Localization.Get(333), () =>

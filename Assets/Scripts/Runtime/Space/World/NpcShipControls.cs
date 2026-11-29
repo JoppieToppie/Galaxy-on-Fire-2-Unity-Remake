@@ -205,10 +205,13 @@ namespace GoF2Remake.World
         }
 
         /// <summary>PlayerFighter::setWingmanCommand 0xf096c: 1 fire at will (boosts off for good), 2 secure the next
-        /// waypoint (a clone of the player's route), 3 attack the locked ship; 0 toggles laser / EMP blaster.</summary>
+        /// waypoint (a clone of the player's route), 3 attack the locked ship; 0 toggles laser / EMP blaster. Remake (Data.Crew,
+        /// the menu's entry with the Crew rule on): 4 form up: in formation, no attacks, until another order.</summary>
         public void WingmanCommand(int command, Target locked, Route playerRoute)
         {
             if (!IsWingman || Current != State.Fly) return;
+            if (crewHaul == 2) return;   // remake (Data.Crew): docked at the station, selling (NpcShipCrewOrders.Haul)
+            if (crewMember != null && command != 0 && crewHaul == 1) crewHaul = 0;   // flying in to haul: called back
             switch (command)
             {
                 case 0: useEmp = !useEmp; return;
@@ -225,6 +228,25 @@ namespace GoF2Remake.World
                     wingTarget = locked;
                     reselectTimer = 5001f;
                     break;
+                case 4: wingTarget = null; scout = null; break;   // remake: form up
+                // remake (Data.Crew): the crew's own orders (NpcShipCrewOrders.StartCrewOrder: the lock picks the rock, the
+                // friend to cover or guard, the wreck); hired guns keep their order
+                case Crew.OrderMine: case Crew.OrderCollect: case Crew.OrderCover: case Crew.OrderGuard:
+                case Crew.OrderFallBack: case Crew.OrderSalvage: case Crew.OrderHaul:
+                    if (crewMember == null) return;
+                    if (command == Crew.OrderMine && Crew.Drill(db, crewMember) == null)
+                    {
+                        traffic.Warn(string.Format(Localization.Extra("crewNoDrill", "{0} has no drill mounted."), crewMember.name));
+                        return;
+                    }
+                    if (command == Crew.OrderHaul && !traffic.HasStation)
+                    {
+                        traffic.Warn(string.Format(Localization.Extra("crewNoStation", "No station here: {0} stays."), crewMember.name));
+                        return;
+                    }
+                    wingTarget = null; scout = null;
+                    StartCrewOrder(command, locked);
+                    break;
             }
             wingCommand = command;
             speed = baseSpeed;
@@ -233,6 +255,14 @@ namespace GoF2Remake.World
         /// <summary>Remake mods: one of its crew's radio lines (Data.WingmanCrew's kinds), null crew or none of that kind = silent.</summary>
         public void WingmanSays(string kind, float chance = 1f)
         {
+            // remake (Data.Crew): a crew pilot's own lines, now and then
+            if (IsWingman && crewMember != null)
+            {
+                if (kind == WingmanCrew.Help) CrewSays(Crew.Help, 0.6f);
+                else if (kind == WingmanCrew.Thanks) CrewSays(Crew.Thanks);
+                else if (kind == WingmanCrew.Warn) CrewSays(Crew.Warn, 0.5f);
+                return;
+            }
             if (!IsWingman || wingCrew == null || traffic == null || !Target.Alive && kind != WingmanCrew.Lost) return;
             traffic.WingmanSay(wingCrew.Line(kind, n => Random.Range(0, n)), Target.displayName, wingFace, chance);
         }
@@ -243,6 +273,7 @@ namespace GoF2Remake.World
         {
             if (Hp.hull >= Hp.maxHull * 0.5f) wingHelpSaid = false;
             else if (!wingHelpSaid && Hp.hull < Hp.maxHull / 3f) { wingHelpSaid = true; WingmanSays(WingmanCrew.Help); }
+            if (crewMember != null && traffic.TakeEnemyOnTail()) WingmanSays(WingmanCrew.Warn);   // remake (Data.Crew)
             var player = traffic.Player;
             var php = player != null && player.Alive ? player.hitpoints : null;
             int pool = php != null ? Mathf.Max(1, php.maxHull + php.maxArmor) : 1;
@@ -289,22 +320,33 @@ namespace GoF2Remake.World
                 scout = null;
                 wingCommand = 1;
             }
-            if (!attacking && wingCommand != 3 && gun != null)
+            if (crewAway) { target = null; attacking = false; }   // remake (Data.Crew): breaking off to mend
+            // remake (Data.Crew): at work (mining, collecting) while no enemy is near: to the rock or crate
+            if (crewTaskPos.HasValue && !crewAway) { targetPos = crewTaskPos.Value; followingWaypoint = true; return; }
+            if (UpdateCrewOrders(player)) return;   // remake (Data.Crew): cover, guard, fall back, hold fire, the haul
+            if (!attacking && wingCommand != 3 && wingCommand != 4 && gun != null && !crewAway)
                 foreach (var s in traffic.Ships)
                 {
                     if (s == this || s.Gone || s.IsWingman || s.Current != State.Fly || s.Hidden) continue;
                     if (s.Target.Alive && s.Target.hostileToPlayer) { target = s.Target; attacking = true; break; }
                 }
             // Multiplayer: another game's hostile ship here (the orbit's authority runs them).
-            if (!attacking && wingCommand != 3 && gun != null && GoF2Remake.Data.NetSession.Active)
+            if (!attacking && wingCommand != 3 && wingCommand != 4 && gun != null && !crewAway && GoF2Remake.Data.NetSession.Active)
                 foreach (var t in Target.NetShips)
                     if (HostileOther(t) && InBox(t)) { target = t; attacking = true; break; }
             if (target != null) { targetPos = target.transform.position; return; }
             if (player == null) { targetPos = transform.position + transform.forward; return; }
-            // Formation point (per frame a one-point route).
-            Vector3 f = player.forward, r = player.right, u = player.up;
-            Vector3 off = wingSlot == 0 ? -r * 4000f - f * 3000f : wingSlot == 1 ? r * 4000f - f * 3000f : u * 2000f - f * 2000f;
-            targetPos = player.position + off * M;
+            FormUpOn(player, 1f);
+        }
+
+        /// <summary>The formation point on 'lead' (per frame a one-point route); 'spread' x the slot's offset (remake: a crew
+        /// pilot covering another ship forms up on it, one falling back keeps further off).</summary>
+        void FormUpOn(Transform lead, float spread)
+        {
+            Vector3 f = lead.forward, r = lead.right, u = lead.up;
+            Vector3 off = wingSlot == 0 ? -r * 4000f - f * 3000f : wingSlot == 1 ? r * 4000f - f * 3000f
+                        : wingSlot == 2 ? u * 2000f - f * 2000f : -u * 2000f - f * 2000f;   // remake: a crew's fourth pilot below
+            targetPos = lead.position + off * (spread * M);
             followingWaypoint = true;
         }
     }

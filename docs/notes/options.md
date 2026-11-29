@@ -830,7 +830,20 @@ verified on a Mac or an iPhone.
 - Kaamo numeric shortcuts follow visible order: 1 Ship, 2 Store, 3 Ships, 4 Blueprints when the extra tab is present. Ordinary hangars keep 1/2/3 and ignore 4. Cycling and tooltips use the same order.
 
 
+**Show level and XP** (remake, the user's wish 2026-11-29, Cosmetics > Interface `Settings.ShowPlayerLevel`, Original
+preset off, Remake on): the station's "Level N · XP to level N+1" line under the cargo and the level-up notices (station
+toast, flight HUD message, `UI.PlayerLevel`); off hides them, the Status window still shows the level.
+
 ## New game setup
+
+Reworked 2026-11-29 (the user's request: "so many options to toggle now"): one **New game** page (`difficultyPanel`,
+`MainMenuNewGame.RefreshNewGamePage`) with the difficulties side by side (a pick marks one, its text under the row;
+Extreme still asks), the main choices two by two (Hardcore, Tutorials, "Remake extras" = every `SavedGameRules.RemakeContent`
+rule at once, showing "n of 6" when mixed, and Crew), an **All rules** button (says how many rules differ from the
+original game) and Start (focused first). All rules is the former Game options page (`gameOptionsPanel`, its button now
+"Done" back to New game) with the Remake options' toggles and Crew moved into its scrolling list (`RefreshModOptions`);
+`remakeOptionsPanel` is no longer reached. Opening New game resets every choice to the original's (`ResetGameRules`), a
+difficulty pick no longer does. The steps before the rework:
 
 1. Select a campaign and difficulty. Hardcore and Tutorials sit below the difficulty choices and default off.
 2. Game Options has a scrollable list with fixed Continue and Back controls. Choose Kaamo ownership, VIP,
@@ -863,6 +876,7 @@ setup is not a replacement for server configuration.
 | Smarter NPC targeting | Off | On | `smarterNpcTargeting` |
 | Enemy fighters fire missiles | Off | Off | `npcMissiles` |
 | Enemy shields | Off | Off | `npcShields` |
+| Crew cargo on death (Crew rule only) | Destroyed | Half as crates | `crewCargoDrop` |
 | Enemies by system danger | Off | Off | `systemScaling` |
 | NPC dogfighting | Original | GoF3 for requesting mod hulls | `npcDogfight` |
 | EVERSPACE 2 NPC aiming | Off | Off | `es2Aiming` |

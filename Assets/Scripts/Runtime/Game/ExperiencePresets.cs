@@ -33,6 +33,7 @@ namespace GoF2Remake.Data
             new Value("farShipMarkers", Settings.FarMarkerOriginal, Settings.FarMarkerOriginal),
             new Value("markerDistance", 0f, 1f),
             new Value("interstellarDistance", 1f, 1f),
+            new Value("showPlayerLevel", 0f, 1f),   // the station's level / XP line and level-up notices: the original showed the level in Status only
             // Preserve the presentation policies introduced on main after the original PR.
             new Value("rebuiltPlanets", 0f, 1f),
             new Value("cameraShake", 1f, 0.3f),
@@ -67,6 +68,7 @@ namespace GoF2Remake.Data
             new Value("informerOriginalRule", 1f, 0f),
             new Value("playOnInConversations", 0f, 0f),
             new Value("modShipTraffic", 0f, 2f),
+            new Value("crewCargoDrop", Settings.CrewCargoNone, Settings.CrewCargoHalf),   // (Data.Crew: a remake rule only)
         });
 
         public static IReadOnlyList<Value> ForScope(bool cosmetics) => cosmetics ? Cosmetics : Gameplay;

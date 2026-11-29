@@ -650,6 +650,7 @@ namespace GoF2Remake.UI
             RefreshUpdateButton();
             p.schedule.Execute(() => FocusFirst(p)).ExecuteLater(30);
             if (name == "campaignPanel") { RefreshNgPlus(true); RefreshModCampaigns(); RefreshChallenge(); }
+            if (name == "difficultyPanel") RefreshNewGamePage();   // remake: back from All rules too
             if (name == "modsPanel") modBrowser?.Open();
             if (name == Modding.ModBuilder.ProjectsPanel) modProjects?.Open();
             if (name == "multiplayerPanel")

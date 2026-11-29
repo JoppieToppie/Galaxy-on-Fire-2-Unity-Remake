@@ -636,7 +636,7 @@ how-to `Modding/ai/README.md`), the examples `Modding/Examples/plasma_arsenal` (
   with that skin (its colours, livery, decal; `Normalize`d), flown once `ModShips.BuildLoaded`, else warmed and the plain
   assembly this time; `ModTraffic.Warm` warms every wanted skin build too (`WarmSkins`, within `WarmBuilds`). An unknown
   skin or one the type doesn't allow flies the plain build. `ModWantedTests.ASkinIsTheKitSkinItsShipWears`.
-- **Mod wingmen** (remake, 2026-11-05, the GoF3 roadmap's G5 after GoF3's wingmen, the user's choice: GoF2's progression
+- **Mod wingmen** (remake, 2026-11-05; the crew's hooks 2026-11-29: wingmen.json `crewChance`, the radio kinds death / static / level / mourn, the scripts' crew events: docs/notes/bar-and-freelance.md "Crew"; the GoF3 roadmap's G5 after GoF3's wingmen, the user's choice: GoF2's progression
   systems plus what it lacks; Modding/README.md "Wingmen"): ships.json "wingmanDevice" (`CustomShipData.wingmanDevice`,
   checked in `ModWingmen.Apply`) gives a hired wingman flying that hull GoF3's device (`Flight.WingmanDevice`, Core: Hull
   Repair, Ammo Supply, Charged Shots with DeviceConfigurationWingman*'s numbers); `NpcShip.UpdateWingmanCrew` runs it

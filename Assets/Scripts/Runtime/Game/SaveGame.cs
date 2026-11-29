@@ -72,6 +72,8 @@ namespace GoF2Remake.Data
         public float wingmanContractMs;
         public int[] wingmanPortrait;
         public int wingmenHired;
+        public List<CrewMember> crew;   // remake (SavedGameRules.Crew): Session.CrewMembers
+        public int crewLost;
         public List<int> unlockedBlueprints, shipMods;
         public List<BlueprintState> blueprints;
         public List<PendingProduct> pendingProducts;
@@ -437,6 +439,7 @@ namespace GoF2Remake.Data
             Drop(s.cargo, "hold");
             Drop(s.kaamoItems, "Kaamo Club storage");
             if (s.kaamoShips != null) foreach (var k in s.kaamoShips) if (k != null) Drop(k.equipment, "Kaamo Club ship's equipment");
+            if (s.crew != null) foreach (var c in s.crew) if (c != null) { Drop(c.equipment, "crew ship's equipment"); Drop(c.cargo, "crew ship's hold"); }
             if (s.parkedShip != null) { Drop(s.parkedShip.equipment, "parked ship's equipment"); Drop(s.parkedShip.cargo, "parked ship's hold"); }
             if (s.recentStations != null)
                 foreach (var rs in s.recentStations)
@@ -497,7 +500,15 @@ namespace GoF2Remake.Data
             Session.DockedFromSpace = false;
         }
 
+        /// <summary>The game now; with a crew ship being edited in the hangar (Crew.Editing) the player's own ship is saved.</summary>
         static SaveData Capture()
+        {
+            SaveData d = null;
+            Crew.WithPlayerShip(() => d = CaptureNow());
+            return d;
+        }
+
+        static SaveData CaptureNow()
         {
             Modding.ModScripts.CaptureSaved();   // the script mods' game.saved tables into Session.ScriptData
             static List<SaveData.KnownPrice> Prices(Dictionary<int, (int price, int system)> d)
@@ -575,6 +586,7 @@ namespace GoF2Remake.Data
                 informerKilled = Session.InformerKilled,
                 wingmen = Session.Wingmen, wingmanShips = Session.WingmanShips, wingmanRace = Session.WingmanRace, wingmanContractMs = Session.WingmanContractMs,
                 wingmanPortrait = Session.WingmanPortrait, wingmenHired = Session.WingmenHired,
+                crew = Session.CrewMembers, crewLost = Session.CrewLost,
                 unlockedBlueprints = new List<int>(Session.UnlockedBlueprints), shipMods = Session.ShipMods,
                 blueprints = Session.Blueprints, pendingProducts = Session.PendingProducts, goodsProduced = Session.GoodsProduced,
                 medals = Session.Medals, asteroidsDestroyed = Session.AsteroidsDestroyed, oreMined = Session.OreMined, coresMined = Session.CoresMined,
@@ -666,6 +678,15 @@ namespace GoF2Remake.Data
                                 return "a broken bar visitor";
                 }
             if (s.kaamoShips != null && s.kaamoShips.Exists(k => k == null || !Ship(k.ship))) return "an unknown ship in the Kaamo Club";
+            if (s.crew != null)
+                foreach (var c in s.crew)
+                {
+                    if (c == null) continue;
+                    if (c.ship >= 0 && !Ship(c.ship)) return "an unknown crew ship";
+                    if (!Finite(c.xp) || !Finite(c.paidMs) || !Finite(c.graceMs) || !Finite(c.flownMs)) return "a broken crew timer";
+                    if (Stacks(c.equipment, "crew ship") is string ec) return ec;
+                    if (Stacks(c.cargo, "crew ship's hold") is string eh) return eh;
+                }
             if (s.kaamoShips != null)
                 foreach (var k in s.kaamoShips)
                     if (Stacks(k.equipment, "Kaamo Club ships' equipment") is string e5) return e5;
@@ -831,6 +852,10 @@ namespace GoF2Remake.Data
                 Session.WingmanContractMs = s.wingmanContractMs;
                 if (s.wingmanPortrait != null && s.wingmanPortrait.Length == 5) Session.WingmanPortrait = s.wingmanPortrait;
                 Session.WingmenHired = s.wingmenHired;
+                Session.CrewMembers = s.crew != null ? s.crew.FindAll(c => c != null) : new List<CrewMember>();
+                foreach (var c in Session.CrewMembers) { c.equipment ??= new List<ItemStack>(); c.cargo ??= new List<ItemStack>(); c.mods ??= new List<int>(); if (c.portrait == null || c.portrait.Length != 5) c.portrait = new int[5]; }
+                Session.CrewLost = s.crewLost;
+                Crew.Reset();
                 Session.UnlockedBlueprints = new HashSet<int>(s.unlockedBlueprints ?? new List<int>());
                 // Saves made while step 59 locked the Liberator blueprint again (the original's lock is a no-op): back,
                 // for every game past 58 (a Supernova campaign advances through 58 too: startSupernova's 0x54 steps).

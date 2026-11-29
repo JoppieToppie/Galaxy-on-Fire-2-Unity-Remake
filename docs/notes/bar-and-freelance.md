@@ -128,6 +128,117 @@ generator).
   waypoint, laser / EMP blaster); a dead wingman leaves the contract; the 10-minute contract runs while flying, goodbye
   313 at the next docking. Remake mods (2026-11-05, after GoF3's wingmen): a mod crew's ships (wingmen.json,
   `Session.WingmanShips`), a hull's wingman device and the crew's radio lines: docs/notes/mods.md "Mod wingmen".
+- **Crew** (remake, the user's design 2026-11-29, per-game rule `SavedGameRules.Crew` "Crew", off = the original's bar
+  wingmen only; a Remake extra on the New game page; single player only, `Settings.CrewRule` is off in sessions): pilots
+  kept from the bars (`Data.Crew`, `CrewMember`, `Session.CrewMembers`, saved `crew` / `crewLost`).
+  - **Places**: `Crew.MaxSlots` 3, the original's most (Level::createWingmen: an agent and 0-2 friends), shared with the
+    hired guns (`Session.Wingmen`; their offer is refused without room, `crewFull`).
+  - **Bars**: `AgentGenerator.AddCrewOffer`, in about one bar of four from step 16 (not the Kaamo Club), a visitor
+    `AgentOffer.Crew` (13) in a small talker's place, level = the player's minus 0-3 (`Crew.OfferLevel`), price
+    `Crew.HirePrice` (15 minutes' wage + the first 30 minutes). "Let me see it" shows their ship; `Crew.FromAgent` builds
+    the same pilot from the agent each time (seeded by name, station, level): skills 1 each + 2 + level / 4 points, a hull
+    of 10 000-60 000 credits (or a mod crew's, wingmen.json `crewChance`), one gun of tech 2 + level / 6 (two from level 6,
+    E2 Exoclad from 10).
+  - **Pay** by flight time only (`Crew.Tick` from `Traffic.TickCrew` in `SpaceLevel.Update`): `WagePerMinute` =
+    (81.6 + 0.128 L^3) x difficulty (0.8 / 1 / 1.25 / 1.6) x (1 - loyalty: 2 % an hour flown together, at most 25 %),
+    ~8 % of an hour of missions at that level (`Reference/tools/crew/crewsim.py`); contract extensions of 60 / 120 minutes (10 % off).
+    Unpaid, they stay off the flights and wait `GraceMs` (2 h of flight), then leave at a docking (`Crew.Leave`: the ship
+    to the Kaamo Club when owned and none of its type is there, else ship and gear sold at half price);
+    `StationMenu.CheckCrew` says it (and "a few minutes left" under 5).
+  - **Levels** on the player's scale (`Session.RankStartXp`), never past the player's: a kill +1, the player's kill while
+    they fly +0.5, a flight minute +1/4. Each level: a skill point to the skill used most since the last (kills /
+    hits taken / break-offs) and one at random, each skill at most `SkillCap` 3 + level / 2 (10 from 14), so a pilot
+    raised from level 1 ends near 10 / 10 / 10 while a bar hire of the same level has a few points. Titles by time
+    together: Unknown, Rookie (1 h), Regular (3 h), Veteran (8 h), Old friend (20 h).
+  - **In flight** (`Traffic.SpawnWingmen` after the hired guns, `NpcShip.MakeCrew`, NpcShipCrew): their own ship;
+    hull `Crew.Hull` = an NPC hull of their level + 2 x (the ship's armour + the plating) x piloting (up to 1/0.75), at
+    least 300; shield 2 x the mounted one's; one gun of the best mounted primary's look with the sum of the primaries'
+    damage a second at gunnery's 50-80 %, the first secondary likewise; nerve 3+ breaks off below 15-45 % of the hull and
+    mends 1 %/s to 60 % (`crewAway`). A fourth formation slot below the player. Not used: turrets and other equipment.
+  - **Holds** (the user's choice 2026-11-29, after a shared hold: each ship's own): `CrewMember.cargo` (saved), its size
+    `Crew.HoldOf` (the ship's cargo, hold upgrades, compression). What they mine or collect goes in (`Crew.AddToHold`,
+    `Crew.TakeLoot`: a crate's loot as far as it has room, the crate's race minding as for the beam), their launcher
+    reloads from it; when they die it drops by the Gameplay option "Crew cargo on death" (`Settings.CrewCargoDrop`: all
+    as crates, half of each stack rounded up (default), or destroyed; `Crew.Dropped`, `NpcShip.SetLoot` then
+    `DropCrate`: a crate a kind), the rest lost (`Crew.Died` returns those tonnes: "Lost with {name}: n t"); leaving, it goes to
+    the Kaamo Club storage with the ship, or is sold at half price. The player's hold (`Shop.MaxLoad`) stays their own.
+    Moving goods: the Crew screen's HOLD opens the hangar's Store as their hold (`HangarWindow.BeginCrewHold`,
+    `Hangar.TransferTo`: a storage, TAKE to the player's hold, STORE to theirs as far as it has room,
+    `Hangar.Result.HoldFull`; the only tab; closing returns to the Crew screen). Its "With" button (more than one pilot)
+    steps the other side through the player's hold and each other pilot's: `Crew.SwapCargoWith` puts that pilot's hold
+    in `Session.Cargo` meanwhile (`Shop.MaxLoad` = theirs, `Hangar.Buy` minds its room), `EndCargoSwap` on closing,
+    launching or a save (`Crew.WithPlayerShip`) puts the player's back.
+  - **Missiles**: their mounted launcher's rounds (`ItemStack.amount`) count down per missile (`Gun.Fired`,
+    `NpcShipCrew.CrewMissileFired`), reload from their hold (`Crew.ReloadSecondary`), and with none left they fire no
+    more this flight ("{name} is out of {item}."). The flight menu's "Crew: hold missiles" / "use missiles"
+    toggles the pilot's `CrewMember.holdMissiles` (saved; Steer then fires the gun instead).
+  - **Orders**: they are wingmen, so the flight menu's Wingmen entry (306) commands them with the hired guns (307-311);
+    with crew flying it also has their own (`Crew.OrderFormUp` / `OrderMine` / `OrderCollect`, commands 4-7; hired guns
+    keep their order): Form up (formation, no attacks), Mine asteroids (needs a drill on their ship, `Crew.Drill`, else
+    "{name} has no drill mounted."; the nearest rock within 2.5 km of the player, one pilot a rock, slowing in and holding
+    still at `scale x 2500` units + 60 m (`crewPace`, Steer's top speed), a tonne of its ore into their hold every
+    `Crew.MineTickMs` (4 s - 250 ms per drill tech level, at least 1.5 s), `Crew.RockTonnes` (D 6 .. A 15 t) then it breaks
+    up as a mined rock (no crate), +1 XP; not counted as the player's ore) and Collect cargo (the nearest free crate within
+    2.5 km, reached within 90 m: its loot into their hold, `Crew.TakeLoot`; not a steal's or a mission's). An enemy within 1.5 km: they fight first, then go back to work;
+    their hold full or nothing left: they form up and the HUD says why (NpcShipCrew.UpdateCrewTask).
+  - **More orders** (the user's request 2026-11-29 "add all"; `NpcShipCrewOrders`, commands 8-14). The menu starts with
+    a row a pilot: "All crew", then "name · what they do · load / max t" (`NpcShip.CrewStatus`); a row picks the
+    addressee (`Crew.OrdersTo`, not saved; "› " marks it), the orders below go to that pilot alone (Traffic.CommandWingmen).
+    The lock plate shows a locked crew ship's doing too (`Target.PlateStatus`). The lock fills an order where it fits
+    (`StartCrewOrder`): Cover (a locked friend, another crew ship or a freighter, else the player; the menu says "Cover
+    {name}" / "Cover me"): the hostile ships going for it first (`Threat`: their `target`), else any within 1.5 km of
+    it, else formation on it (`FormUpOn`). Guard (a locked friend or object, else the player's spot at the order): hostile
+    ships within 2.5 km of it, else waiting 400 m off it. Fall back (behind the player or the locked friend at 2.5x the
+    slot's distance, no fighting, mending 1 %/s to full, then "patched up" and formation). Mine takes a locked asteroid
+    first. Salvage: a derelict (`Settings.DerelictWrecks`; the locked one, else the nearest in the orbit), at it for
+    `Crew.SalvageMs` (40 s - 2 s a piloting point, at least 12 s), then `WreckField.DerelictLoot` into their hold, what has
+    no room in a junk crate; no blueprint (the hacking game's). Haul ("Sell their cargo at the station", only with a
+    station, `Traffic.HasStation`): to within 1.5 km of the station's centre, "docked" there (hidden, invulnerable,
+    untargetable) for `Crew.HaulDockedMs` 15 s while `Crew.SellHold` sells their commodities for the player as the
+    hangar's SELL ALL CARGO (their missiles and gear stay; the owned Kaamo Club stores them), then back out to the order
+    before. Mining with a full hold hauls by itself and goes back to mining. Docked, they take no orders; flying in, any
+    order calls them back. Toggles, each pilot's own (`CrewMember.holdFire` / `holdMissiles` / `holdGear`, saved;
+    `Crew.Toggle`: all hold unless all already do): hold fire (no attacks, formation, whatever the order), missiles,
+    equipment. Their equipment (`UpdateCrewGear`, unless held): a repair beam (kind 37) mends the player's hull in its
+    reach (attr 53) at the original's NPC rate (dt x 0.03 x attr54 / 100), else the most damaged crew ship, a notice every
+    30 s; a shield injector (43) refills their empty shield for 30 t Blue Plasma (202) from their hold; an emergency
+    system (27, `Target.SaveFromDeath` = `CrewEmergency`) saves them once at 1 hull, 10 s out of harm, and is used up.
+    No beam or bubble is drawn for them. Tests `CrewTests.TogglesAreEachPilotsOwnAndFlipTogether` /
+    `HaulingSellsTheirCommoditiesForThePlayerAndKeepsTheirMissiles`.
+  - **Death** for good (`Crew.Died`, `CrewLost`): a cry at once over the radio, then a static line with a made-up hiss
+    (`Traffic.CrewDeath`, `Chatter.now` / `hiss`, `UI.RadioHiss`), another crew member may mourn.
+  - **Radio** (`Crew.Line`, `crew_<kind><i>`): kill, help, thanks, warn, level, mourn (each pilot two thirds of each
+    kind by `voice`), death (8), static (4); one in three events (`Crew.Chance`), at most one every 45 s
+    (`Traffic.CrewSay`), never over another line. A mod crew's ship speaks its wingmen.json lines first.
+  - **Crew screen** (`CrewScreen`, `Crew.uss`; the user's layout 2026-11-29, replacing a hangar tab): the station button
+    Crew under Status (with the rule on, enabled once the bars open), the root's `crew-open` hiding the side panel,
+    Launch and the ticker. The places in a list on the left; a picked pilot's ship takes the pad (`Crew.BeginEdit` puts
+    their ship, gear and mods in the flown ship's place; a hired gun's: a stand-in with nothing mounted), framed in
+    the middle by Inspect ship's camera (`StationLevel.BeginInspect`, a fresh orbit per hull; no Inspect overlay or
+    controls meanwhile), and their card stands on the right, clear of it: the pilot's (face, title, level bar, skills, kills, time together, pay and wage),
+    then a SHIP section apart (its name, the hangar's ship rows without the price or empty slot kinds, the armour with
+    the plating `Crew.ShipArmor`, its shield and fire power, the gear). A drag on the open middle turns the orbit, the
+    wheel zooms (`crewDrag`, under the top bar).
+    EQUIP SHIP (`StationMenu.EquipCrewShip`, `HangarWindow.BeginCrewEquip`): the hangar's Ship tab on their ship (mount
+    from the player's hold; `Shop.MaxLoad` stays the player's hold, `Crew.Editing`), the Store sells to the hold and buys
+    ships for them on trade-in; with the Kaamo Club owned (the user's wish 2026-11-29) "Keep" sends their old hull
+    there too (not "Buy to Kaamo": that's the player's), and at the club the Store's stored hulls are theirs to take
+    (`Hangar.UseStored` on their ship: their old hull, with its gear, takes the row; the player's passengers don't stop
+    it; a hull of a type stored already can't take a row, 328, `Result.AlreadyStored`); Back / closing the hangar returns
+    to the Crew screen. SWAP SHIPS WITH YOU (`Hangar.SwapWithCrew`, asked first): the player takes their hull with its
+    mods and gear (the story's unsaleable items stay the player's, mounted first, SwitchTo's overflow to the hold;
+    repaired), they take the player's with its saleable gear; each hold's cargo stays put. Refused with passengers
+    (336), a lent ship (`Session.ParkedShip`), the same type, or a hold whose cargo wouldn't fit the other ship's
+    (`CanSwapWithCrew`). So "give them my ship when I upgrade": swap, then buy the new one trading in their old hull.
+    Tests `CrewTests.ACrewShipTakesAStoredKaamoHullAndLeavesItsOwnInTheRow` / `ThePlayerAndAPilotSwapShipsEachWithItsGear`.
+    EXTEND: their contract, 60 minutes at once (its price on the button), paid time capped at `Crew.MaxPaidMinutes`
+    (5 h, the user's choice 2026-11-29: no buying hours ahead at a low level's wage; the last press buys only what fits,
+    then "FULLY PAID"); DISMISS asks once and refunds the unused paid time as paid (`CrewMember.paidValue`, shrinking as
+    it is flown, `Crew.Refund` in `Crew.Leave`; the hire's first half hour counts, the signing fee doesn't; a death
+    refunds nothing). Test `CrewTests.PaidTimeIsCappedAndTheUnusedPartRefundedOnDismissal`. Closing the screen, the hangar or launching
+    puts the player's ship back; a save meanwhile writes the player's (`SaveGame.Capture` via `Crew.WithPlayerShip`).
+  - **Mods**: wingmen.json `crewChance` and the radio kinds death / static / level / mourn; scripts' events `crewHired`,
+    `crewLevelUp`, `crewDied`, `crewLeft` (the `CrewMember`); every `Crew` method can be patched.
 - **Station extras**: the news ticker on the main view (`NewsTicker`: the campaign window's story news + 2 random items,
   tokens, 50 px/s; a press holds it and it follows the pointer 1:1, no inertia, `NewsTicker::OnTouchBegin` /
   `OnTouchMove`; remake: the full width of the UI along its bottom edge, repeated so it is never empty, and it keeps

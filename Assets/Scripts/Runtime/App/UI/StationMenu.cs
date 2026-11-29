@@ -66,6 +66,8 @@ namespace GoF2Remake.UI
         VisualElement root, safeArea, dragZone, hints, dialog;
         Button hangarButton, loungeButton, mapButton, missionsButton, statusButton, inspectButton, launchButton, dialogYes, dialogNo;
         Button customizeButton;   // remake mods: a customizable ship's Customize screen (ShipCustomizePanel)
+        Button crewButton;        // remake (Data.Crew): the Crew screen (CrewScreen), with the rule on
+        CrewScreen crewScreen;
         StatusWindow status;
         LoungePanel lounge;
         bool safeAreaHidden;
@@ -173,6 +175,13 @@ namespace GoF2Remake.UI
             mapButton = Bind("mapButton", OpenMap);
             missionsButton = Bind("missionsButton", OpenMissions);
             statusButton = Bind("statusButton", OpenStatus);
+            // Remake (Data.Crew): Crew, under Status, with the per-game rule on (ApplyStoryLocks).
+            crewButton = new Button { name = "crewButton" };
+            crewButton.AddToClassList("station-button");
+            crewButton.AddToClassList("gof-semibold");
+            statusButton.parent.Insert(statusButton.parent.IndexOf(statusButton) + 1, crewButton);
+            crewButton.RegisterCallback<PointerDownEvent>(_ => Play(buttonPush), TrickleDown.TrickleDown);
+            crewButton.clicked += () => { Play(buttonRelease); OpenCrew(); };
             inspectButton = Bind("inspectButton", BeginInspect);
             // Remake mods: Customize, under Inspect ship, only for a customizable ship (Modding.ModShipKits).
             customizeButton = new Button { name = "customizeButton" };
@@ -201,6 +210,7 @@ namespace GoF2Remake.UI
             SetupTicker();
             missions = new MissionsWindow(this, level, root);
             status = new StatusWindow(this, level, root);
+            crewScreen = new CrewScreen(this, level, root);
             root.Q("storyDialogue").pickingMode = PickingMode.Ignore;
             if (voiceSource == null)
             {
@@ -396,7 +406,7 @@ namespace GoF2Remake.UI
 
         bool kaamoChecked;
 
-        bool wingmenChecked;
+        bool wingmenChecked, crewChecked;
 
         bool pendingChecked, rescueChecked;
 
@@ -526,7 +536,8 @@ namespace GoF2Remake.UI
             // Remake hangar flights: the menu hides while the ship flies in or out; the conversations, windows and hints
             // wait until it has landed. Any key / tap / button skips the flight.
             bool flying = level.PlayerFlying;
-            bool inspecting = level.Inspect.Active;
+            // remake (Data.Crew): the Crew screen frames its ship with Inspect ship's camera but is no Inspect ship
+            bool inspecting = level.Inspect.Active && !(crewScreen != null && crewScreen.IsOpen);
             UpdateUiAnimation(flying || inspecting);   // Inspect ship: the menu flies out like for a flight
             // Modified: in the lounge before its bar shows (the camera intro), the hangar's menu is hidden at once, as the
             // hangar window hides it (Lounge.uss .lounge-intro); lounge-open takes over in the same frame it comes.
@@ -663,6 +674,7 @@ namespace GoF2Remake.UI
                 SetTouchMode(false);
                 var target = missions != null && missions.IsOpen ? MenuFocus.First(missions.NavItems())
                            : status != null && status.IsOpen ? MenuFocus.First(status.NavItems())
+                           : crewScreen != null && crewScreen.IsOpen ? MenuFocus.First(crewScreen.NavItems())
                            : lounge != null && lounge.ChatOpen ? MenuFocus.First(lounge.NavItems())
                            : DefaultFocus();
                 target?.Focus();
@@ -670,6 +682,7 @@ namespace GoF2Remake.UI
             if (DialogOpen || SystemMenuOpen) return;
             if (missions != null && missions.IsOpen) return;
             if (status != null && status.IsOpen) return;
+            if (crewScreen != null && crewScreen.IsOpen) return;
             if (lounge != null && lounge.NumberKey(kb)) return;   // #75: in the lounge the number keys pick its visitors
             // The PC version's "Menu button 1 - 9" (3356) tap Globals::sub_menu_buttons: the main view's Hangar / Lounge / Map /
             // Missions / Status, the hangar window's three tabs (HangarWindow::initialize): 4 / 5 do nothing there.

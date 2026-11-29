@@ -23,7 +23,7 @@ namespace GoF2Remake.Data
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public class Hangar
     {
-        public enum Result { Ok, NoStock, NoCredits, NothingToSell, NoFreeSlot, Swap, NotMountable, SameShip, NotSaleable, Passengers, AlreadyStored }
+        public enum Result { Ok, NoStock, NoCredits, NothingToSell, NoFreeSlot, Swap, NotMountable, SameShip, NotSaleable, Passengers, AlreadyStored, HoldFull }
 
         /// <summary>Optional mod rule: why this item cannot be mounted on this ship (null = allowed). Called by every
         /// mounting path and when a ship's built-in equipment is synchronised, so a mod can enforce ship-class rules.</summary>
@@ -117,7 +117,10 @@ namespace GoF2Remake.Data
 
         public ShipData Ship => db.Ship(Session.ShipIndex);
         /// <summary>HangarWindow+0x11d: the owned Kaamo Club's storage (free transfers, no prices).</summary>
-        public bool Storage => KaamoClub.StorageAt(Station);
+        public bool Storage => TransferTo != null || KaamoClub.StorageAt(Station);
+        /// <summary>Remake (Data.Crew): the crew pilot whose hold the Stock is (HangarWindow's crew hold mode): a storage, its
+        /// STORE limited by their hold's room (Result.HoldFull).</summary>
+        public CrewMember TransferTo;
         public int PriceOf(int item)
         {
             // An item that joined the list after this opening (multiplayer: another player's sale) gets its price now.
@@ -596,6 +599,7 @@ namespace GoF2Remake.Data
             need = 0;
             var row = Stock.items.Find(s => s.item == item && s.amount > 0);
             if (row == null) return Result.NoStock;
+            if (Crew.CargoPartner != null && Crew.HoldFree(db, Crew.CargoPartner) <= 0) return Result.HoldFull;   // remake: another crew hold's room
             bool free = !Storage && Stock.FreeOf(item) > 0;   // step 67's gifted mines (StationStock.freeUnits)
             int price = Storage || Cheats.FreeShopping || free ? 0 : PriceOf(item);
             if (GameHooks.FactionBuyPrice != null && !free) price = GameHooks.FactionBuyPrice(Station, price);   // multiplayer: a faction station's cut / tax
@@ -617,6 +621,7 @@ namespace GoF2Remake.Data
             var stack = Session.Cargo.Find(s => s.item == item && s.amount > 0);
             if (stack == null) return Result.NothingToSell;
             if (!IsSaleable(item)) return Result.NotSaleable;
+            if (TransferTo != null && Crew.HoldFree(db, TransferTo) <= 0) return Result.HoldFull;   // remake: a crew hold's room
             stack.amount--;
             if (stack.amount <= 0) Session.Cargo.Remove(stack);
             var row = Stock.items.Find(s => s.item == item);
@@ -834,7 +839,7 @@ namespace GoF2Remake.Data
         public Result CanBuyShip(int ship, out int need)
         {
             need = 0;
-            if (Session.Passengers > 0) return Result.Passengers;   // 336
+            if (Session.Passengers > 0 && Crew.Editing == null) return Result.Passengers;   // 336 (not for a crew member's ship)
             if (ship == Session.ShipIndex) return Result.SameShip;
             int cost = Cheats.FreeShopping ? 0 : BuyShipPrice(ship) - ShipPrice(Session.ShipIndex);
             if (Session.Credits < cost) { need = (int)(cost - Session.Credits); return Result.NoCredits; }
@@ -1071,8 +1076,10 @@ namespace GoF2Remake.Data
         public Result CanUseStored(int index)
         {
             if (index < 0 || index >= Session.KaamoShips.Count) return Result.NoStock;
-            if (Session.Passengers > 0) return Result.Passengers;
+            if (Session.Passengers > 0 && Crew.Editing == null) return Result.Passengers;   // (not for a crew member's ship)
             if (Session.KaamoShips[index].ship == Session.ShipIndex) return Result.SameShip;
+            // remake (Data.Crew): a crew pilot's old hull takes the row: not a type stored already (one hull per type, 328)
+            if (Crew.Editing != null && KaamoClub.HasShip(Session.ShipIndex)) return Result.AlreadyStored;
             return Result.Ok;
         }
 
@@ -1093,6 +1100,45 @@ namespace GoF2Remake.Data
                 KaamoClub.AddToStorage(storedGear);
             }
             Session.KaamoShips[index] = old;
+            return true;
+        }
+
+        // ---- remake (Data.Crew, the user's wish 2026-11-29 "give them my ship"): the player's ship for a crew pilot's -------
+
+        /// <summary>The player and a crew pilot swap ships, each hull with its mods and its own gear. Refused while a ship
+        /// is being equipped or a hold swapped, with a lent ship (Session.ParkedShip), with passengers (336), or when a hold's
+        /// cargo wouldn't fit the other ship's hold ('theirs': the pilot's).</summary>
+        public Result CanSwapWithCrew(CrewMember m, out bool theirs)
+        {
+            theirs = false;
+            if (m == null || m.ship < 0 || Crew.Editing != null || Crew.CargoPartner != null || Session.ParkedShip != null) return Result.NoStock;
+            if (Session.Passengers > 0) return Result.Passengers;
+            if (m.ship == Session.ShipIndex) return Result.SameShip;
+            if (Shop.CargoLoad() > Shop.ShipCargo(db, m.ship, Session.ModLevel(m.mods, 1), m.equipment)) return Result.HoldFull;
+            var mine = Session.Equipment.Where(e => !e.builtIn && IsSaleable(e.item)).ToList();
+            if (Crew.HoldLoad(m) > Shop.ShipCargo(db, Session.ShipIndex, Session.ModLevel(Session.ShipMods, 1), mine)) { theirs = true; return Result.HoldFull; }
+            return Result.Ok;
+        }
+
+        /// <summary>The swap: the pilot's hull (its mods and gear, the story's unsaleable items first, SwitchTo's overflow to
+        /// the hold) becomes the player's, repaired; the player's hull with its saleable gear becomes theirs. The cargo stays
+        /// in each hold.</summary>
+        public bool SwapWithCrew(CrewMember m)
+        {
+            if (CanSwapWithCrew(m, out _) != Result.Ok) return false;
+            int mine = Session.ShipIndex;
+            var myMods = new List<int>(Session.ShipMods ?? new List<int>());
+            var story = Session.Equipment.Where(e => !e.builtIn && !IsSaleable(e.item)).ToList();
+            var myGear = Session.Equipment.Where(e => !e.builtIn && IsSaleable(e.item)).ToList();
+            var theirGear = (m.equipment ?? new List<ItemStack>()).Where(e => !e.builtIn).ToList();
+            SwitchTo(m.ship, m.mods, story.Concat(theirGear).ToList(), bought: false);
+            Session.PlayerHull = Session.PlayerArmor = -1;
+            Session.PlayerShield = -1f;
+            m.ship = mine;
+            m.mods = myMods;
+            m.equipment = myGear;
+            Crew.BeginEdit(db, m);   // their new hull's built-ins (SyncBuiltIn)
+            Crew.EndEdit();
             return true;
         }
 

@@ -57,6 +57,29 @@ namespace GoF2Remake.World
             return true;
         }
         const float WingmanQuietMs = 12000f;
+
+        /// <summary>Remake (Data.Crew): a crew pilot's line in the radio box, now and then ('chance'), at most one every
+        /// Crew.QuietMs, and not over another line. False = not said.</summary>
+        public bool CrewSay(string text, string name, int[] face, float chance)
+        {
+            if (string.IsNullOrEmpty(text) || crewQuietMs > 0f || chatter != null || chatterQueue.Count > 0) return false;
+            if (chance < 1f && UnityEngine.Random.value >= chance) return false;
+            crewQuietMs = Crew.QuietMs;
+            Say(new Chatter { text = text, speaker = name, portrait = face });
+            return true;
+        }
+
+        /// <summary>Remake (Data.Crew): a crew pilot's death: their cry at once over whatever was on the radio, then static.</summary>
+        public void CrewDeath(CrewMember m, string cry, string staticLine, int[] face)
+        {
+            if (m == null) return;
+            flyingCrew.Remove(m);
+            chatterQueue.Clear();
+            chatter = null;
+            crewQuietMs = Crew.QuietMs;
+            if (!string.IsNullOrEmpty(cry)) chatterQueue.Enqueue(new Chatter { text = cry, speaker = m.name, portrait = face, now = true });
+            if (!string.IsNullOrEmpty(staticLine)) chatterQueue.Enqueue(new Chatter { text = staticLine, speaker = m.name, portrait = face, hiss = true, now = true });
+        }
         /// <summary>The warn line: an enemy after the player within TailM behind it (looked for once a second; then quiet for
         /// TailQuietMs).</summary>
         public bool TakeEnemyOnTail()
@@ -90,6 +113,7 @@ namespace GoF2Remake.World
         void UpdateChatter(float dtMs)
         {
             if (wingmanQuietMs > 0f) wingmanQuietMs -= dtMs;
+            if (crewQuietMs > 0f) crewQuietMs -= dtMs;
             if (tailScanMs > 0f) tailScanMs -= dtMs;
             if (tailQuietMs > 0f) tailQuietMs -= dtMs;
             if (chatter != null)
@@ -100,7 +124,7 @@ namespace GoF2Remake.World
             }
             if (chatterQueue.Count == 0) return;
             chatter = chatterQueue.Dequeue();
-            chatterMs = 0f;
+            chatterMs = chatter.now ? 2000f : 0f;
             chatterDurationMs = Mathf.Max(1, Mathf.CeilToInt(chatter.text.Length / 55f)) * 2000f + 1500f;
         }
         /// <summary>A HUD message (Hud::hudEvent), e.g. "Signature invalid".</summary>

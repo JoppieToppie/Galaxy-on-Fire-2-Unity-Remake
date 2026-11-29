@@ -161,10 +161,30 @@ namespace GoF2Remake.Data
                 var a = agents.Find(x => x.offer == AgentOffer.Mission && x.HasMission && x.mission.reward < 50000);
                 if (a != null) a.mission.reward = Math.Min(a.mission.reward * 10, 50000);
             }
+            AddCrewOffer(db, station, agents);
             AddCustomShipSellers(db, station, agents);
             AddModBlueprintSellers(db, station, agents);
             AddStoryBlueprintSellers(db, station, agents);
             return agents;
+        }
+
+        /// <summary>Remake (SavedGameRules.Crew): in about one bar of four (from the bar wingmen's step 16), a pilot looking
+        /// for a crew to join, in place of a small talker (or as one more visitor). Not at the Kaamo Club.</summary>
+        static void AddCrewOffer(Database db, int station, List<Agent> agents)
+        {
+            if (!Settings.CrewRule || station == 108 || (!Session.FreePlay && Session.CampaignMission < 16)) return;
+            if (R(100) >= 25) return;
+            int race = Standing.Look(Sys(db, SystemOf(db, station))?.raceId ?? 0);
+            if (race < 0 || race > 3 || race == 1) race = 0;   // Vossk never fly for hire (Generator::createAgent's wingmen rule)
+            bool male = race != 0 || R(100) < 60;
+            int level = Crew.OfferLevel(R);
+            var a = new Agent { name = RandomName(race, male), race = race, male = male, station = station, offer = AgentOffer.Crew,
+                                portrait = CreatePortrait(male, race), crewLevel = level, costs = Crew.HirePrice(level) };
+            // remake mods (wingmen.json "crewChance"): now and then in a mod crew's ship
+            var modCrew = Modding.ModWingmen.RollCrew(db, R);
+            if (modCrew != null && modCrew.Pick(race, 1, R) is var picked && picked.Count > 0) a.crewShip = picked[0];
+            int i = agents.FindLastIndex(x => !x.IsStory && x.offer == AgentOffer.SmallTalk);
+            if (i >= 0) agents[i] = a; else if (agents.Count < 6) agents.Add(a);
         }
 
         /// <summary>Remake (players' report): the blueprints only the campaign unlocks (Blueprints.UnlockFromStory: steps 34,
