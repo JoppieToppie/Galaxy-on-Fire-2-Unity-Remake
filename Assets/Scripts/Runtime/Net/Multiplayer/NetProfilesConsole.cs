@@ -32,7 +32,7 @@ namespace GoF2Remake.Multiplayer
                 case "/profile": case "/whoami":
                     if (login.account == null) return Localization.Extra("mpGuestShort", "You play as a guest: nothing is saved.");
                     return string.Format(Localization.Extra("mpProfileInfo", "Profile {0}, {1} device(s); this one {2}."), login.account.id,
-                        login.account.devices.Count, login.controller ? Localization.Extra("mpControls", "controls it") : Localization.Extra("mpWatches", "watches"));
+                        CharacterRoot(login.account)?.devices.Count ?? 0, login.controller ? Localization.Extra("mpControls", "controls it") : Localization.Extra("mpWatches", "watches"));
                 default:
                     return Localization.Extra("mpCommands", "Commands: /duel <name>, /accept, /decline, /ffa, /leave, /arena, /top; /faction (help: /faction help), /f <text>; /link (a code for another device), /link CODE, /control, /profile; /staff (ops: /kick, /tempban, /unban, /bans; admins: /ban, /op, /deop).");
             }
@@ -54,7 +54,7 @@ namespace GoF2Remake.Multiplayer
                 for (int i = 1; i <= count; i++)
                 {
                     var a = i == 1 ? root : index.accounts.Find(x => x.characterRoot == root.id && x.characterSlot == i);
-                    summary.Append($"\\n{i}: {(a == null ? "Empty" : a.stationPolicyRace ?? "Race not selected")}");
+                    summary.Append($" | {i}: {(a == null ? "Empty" : a.stationPolicyRace ?? "Race not selected")}");
                     if (a == login.account) summary.Append(" (playing)");
                     if (i == Math.Max(1, root.selectedCharacterSlot)) summary.Append(" (next login)");
                 }
@@ -297,10 +297,26 @@ namespace GoF2Remake.Multiplayer
                 if (l.account != null)
                 {
                     s.profileId = l.account.id;
-                    s.devices = l.account.devices.Count;
+                    var root = CharacterRoot(l.account);
+                    s.devices = root?.devices.Count ?? 0;
+                    s.characterLinkRestricted = HasCharacterSlots(l.account);
                     s.playerIdentityEnabled = Modding.ModPlayerInfrastructure.Current.PlayerIdentityEnabled;
                     s.playerRace = l.account.stationPolicyRace;
                     s.playerPortrait = l.account.playerPortrait;
+                    if (root != null && s.playerIdentityEnabled && !NetGame.CoopSession && !IsHostClient(client))
+                    {
+                        int count = Modding.ModPlayerInfrastructure.Current.MaxCharacterSlots;
+                        foreach (var a in index.accounts)
+                            if (a.characterRoot == root.id) count = Math.Max(count, a.characterSlot);
+                        if (count > 1)
+                            for (int i = 1; i <= count; i++)
+                            {
+                                var a = i == 1 ? root : index.accounts.Find(x => x.characterRoot == root.id && x.characterSlot == i);
+                                s.characterSlots.Add(new NetPanel.CharacterSlotRow { slot = i, exists = a != null,
+                                    playing = a == l.account, selected = i == Math.Max(1, root.selectedCharacterSlot),
+                                    race = a?.stationPolicyRace, portrait = a?.playerPortrait });
+                            }
+                    }
                 }
             }
             s.top = Leaderboard();
