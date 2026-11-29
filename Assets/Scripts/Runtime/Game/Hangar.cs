@@ -447,7 +447,7 @@ namespace GoF2Remake.Data
             if (e == null || e.builtIn || db == null) return false;
             var it = db.Item(e.item);
             if (!Replaceable(it)) return false;
-            foreach (var b in db.BuiltInItems(Session.ShipIndex)) if (Shop.KindOf(db.Item(b.item)) == Shop.KindOf(it)) return true;
+            foreach (var b in HullBuiltInItems(db, Session.ShipIndex, Session.DeathLoaner)) if (Shop.KindOf(db.Item(b.item)) == Shop.KindOf(it)) return true;
             return false;
         }
 
@@ -478,11 +478,47 @@ namespace GoF2Remake.Data
             return moved;
         }
 
+        // Emergency equipment is tied to the loaned hull, never a recoverable or tradeable asset.
+        public static List<ItemStack> HullBuiltInItems(Database db, int ship, bool deathLoaner)
+        {
+            var integrated = db.BuiltInItems(ship);
+            if (!deathLoaner) return integrated;
+            var result = new List<ItemStack>(integrated);
+            var slots = Modding.KitRules.Slots(db.Ship(ship));
+            if (slots == null) return result;
+            int primaries = slots.primary;
+            int devices = slots.equipment;
+            foreach (var entry in integrated)
+            {
+                var item = db.Item(entry.item);
+                if (item?.TypeId == 0) primaries--;
+                if (item?.TypeId == 3) devices--;
+            }
+            foreach (int id in new[] { 0, 50, 81, 68 })
+            {
+                var item = db.Item(id);
+                if (item == null || !string.IsNullOrEmpty(ClassRefusal(db, ship, id))) continue;
+                if (item.TypeId == 0)
+                {
+                    if (primaries <= 0) continue;
+                    primaries--;
+                }
+                else if (item.TypeId == 3)
+                {
+                    if (devices <= 0 || result.Exists(e => Shop.KindOf(db.Item(e.item)) == Shop.KindOf(item))) continue;
+                    devices--;
+                }
+                else continue;
+                result.Add(new ItemStack(id, 1) { builtIn = true });
+            }
+            return result;
+        }
+
         public static bool SyncBuiltIn(Database db)
         {
             if (db == null || Session.Equipment == null) return false;
             bool changed = ReturnForbiddenFitted(db) > 0;
-            var want = db.BuiltInItems(Session.ShipIndex);
+            var want = HullBuiltInItems(db, Session.ShipIndex, Session.DeathLoaner);
             var matched = new bool[want.Count];
             // A fitted item of the same one-per-ship kind has taken a built-in one's place: that one steps aside (counted as
             // matched, so it isn't added; one present goes below).
