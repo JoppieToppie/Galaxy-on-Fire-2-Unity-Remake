@@ -329,6 +329,21 @@ namespace GoF2Remake.Tests
             Assert.Less(quote.sell, quote.buy);
         }
 
+        [TestCase(100, 100)]
+        [TestCase(100, 17)]
+        [TestCase(200, 75)]
+        public void ZeroSpreadRoundTripReturnsExactPurchasePrice(int initialStock, int quantity)
+        {
+            long buy = 0, sell = 0;
+            for (int stock = initialStock; stock > initialStock - quantity; stock--)
+                buy += ModAdvancedEconomy.TradeUnitPrice(101, stock, 100, 50, 2, 100, 30, 50, 5, 0, true);
+            for (int stock = initialStock - quantity; stock < initialStock; stock++)
+                sell += ModAdvancedEconomy.TradeUnitPrice(101, stock, 100, 50, 2, 100, 30, 50, 5, 0, false);
+            Assert.AreEqual(buy, sell);
+            var quote = ModAdvancedEconomy.Quote(int.MaxValue, 100, 100, 0, 0, 100, 30, 50, 5, 0);
+            Assert.AreEqual(quote.buy, quote.sell);
+        }
+
         [Test]
         public void DynamicQuoteRespondsToScarcityWarAndFreight()
         {
