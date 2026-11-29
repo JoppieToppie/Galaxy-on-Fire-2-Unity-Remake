@@ -486,14 +486,74 @@ namespace GoF2Remake.Data
         }
 
         // Emergency equipment is tied to the loaned hull, never a recoverable or tradeable asset.
-        public static List<ItemStack> HullBuiltInItems(Database db, int ship, bool deathLoaner)
+        // Build the owned fitting before adding rental items. No live Session state is used,
+        // so this works for remote profiles, the host and journal replay.
+        public static List<ItemStack> FitRecoveredLoanerEquipment(Database db, int ship,
+            List<ItemStack> recovered, List<ItemStack> overflow)
+        {
+            var fitted = new List<ItemStack>();
+            var hull = db.Ship(ship);
+            var slots = Modding.KitRules.Slots(hull);
+            var integrated = db.BuiltInItems(ship);
+            var capacity = slots == null ? new int[4] : new[] { slots.primary, slots.secondary, slots.turret, slots.equipment };
+            var used = new HashSet<(int type, int slot)>();
+            foreach (var entry in recovered)
+            {
+                var item = db.Item(entry.item);
+                int type = item?.TypeId ?? -1;
+                int slot = 0;
+                bool allowed = slots != null && type >= 0 && type <= 3 &&
+                    Modding.ModContent.ItemAvailableFor(entry.item, "equipment") &&
+                    string.IsNullOrEmpty(ClassRefusal(db, ship, entry.item)) &&
+                    !(GalaxyMap.IsKhadorDrive(entry.item) && GalaxyMap.HasIntegratedDrive(ship));
+                if (allowed && !Shop.CanInstallMultiple(Shop.KindOf(item)) && type != 2 &&
+                    !DuplicateSecondaryMountAllowed(db, entry.item, fitted, Modding.ModContent.MultipleSecondaryMountsEnabled) &&
+                    fitted.Exists(e => Shop.Replaces(item, db.Item(e.item)))) allowed = false;
+                bool integratedPlace = allowed && Replaceable(item) &&
+                    integrated.Exists(e => Shop.KindOf(db.Item(e.item)) == Shop.KindOf(item));
+                if (allowed && !integratedPlace)
+                {
+                    int limit = capacity[type];
+                    if (type == 3 && HasCloakBay(ship) && IsCloak(db, entry.item)) limit++;
+                    for (int n = 1; n <= limit; n++)
+                        if (!used.Contains((type, n)) && (type != 1 ||
+                            Modding.ShipClassRules.SecondarySlotFits(item, hull, n))) { slot = n; break; }
+                    if (slot == 0) allowed = false;
+                }
+                if (!allowed)
+                {
+                    overflow.Add(new ItemStack(entry.item, entry.amount));
+                    continue;
+                }
+                if (slot > 0) used.Add((type, slot));
+                fitted.Add(new ItemStack(entry.item, entry.amount) { slot = slot });
+            }
+            return fitted;
+        }
+
+        public static List<ItemStack> HullBuiltInItems(Database db, int ship, bool deathLoaner,
+            List<ItemStack> owned = null)
         {
             var integrated = db.BuiltInItems(ship);
             if (!deathLoaner) return integrated;
             var result = new List<ItemStack>(integrated);
-            var slots = Modding.KitRules.Slots(db.Ship(ship));
+            var hull = db.Ship(ship);
+            var slots = Modding.KitRules.Slots(hull);
             if (slots == null) return result;
             var free = new[] { slots.primary, slots.secondary, slots.turret, slots.equipment };
+            var secondaryUsed = new HashSet<int>();
+            bool fill = Modding.ModPvpPiracy.RentalFillEmptySlotsOnly && owned != null;
+            if (fill)
+                foreach (var entry in owned)
+                {
+                    if (entry == null || entry.builtIn) continue;
+                    var item = db.Item(entry.item);
+                    int type = item?.TypeId ?? -1;
+                    if (type < 0 || type > 3) continue;
+                    if (Replaceable(item) && integrated.Exists(e => Shop.KindOf(db.Item(e.item)) == Shop.KindOf(item))) continue;
+                    free[type]--;
+                    if (type == 1 && entry.slot > 0) secondaryUsed.Add(entry.slot);
+                }
             foreach (int id in Modding.ModPvpPiracy.RentalLoadout(ship))
             {
                 var item = db.Item(id);
@@ -502,16 +562,20 @@ namespace GoF2Remake.Data
                 int type = item.TypeId;
                 if (integrated.Exists(e => e.item == id)) continue;
                 if (type == 3 && !Shop.CanInstallMultiple(Shop.KindOf(item)) &&
-                    result.Exists(e => Shop.KindOf(db.Item(e.item)) == Shop.KindOf(item))) continue;
-                if (Modding.ModPvpPiracy.RentalEquipmentOccupiesSlots && free[type] <= 0) continue;
-                if (type == 1 && Modding.ShipClassRules.HasSecondaryReservations(db.Ship(ship)))
+                    (result.Exists(e => Shop.KindOf(db.Item(e.item)) == Shop.KindOf(item)) ||
+                     (fill && owned.Exists(e => !e.builtIn && Shop.KindOf(db.Item(e.item)) == Shop.KindOf(item))))) continue;
+                if ((Modding.ModPvpPiracy.RentalEquipmentOccupiesSlots || fill) && free[type] <= 0) continue;
+                int slot = 0;
+                if (type == 1)
                 {
-                    // Reserved secondary slots require explicit compatible fitting; do not grant an illegal rental.
-                    int slot = slots.secondary - free[1] + 1;
-                    if (!Modding.ShipClassRules.SecondarySlotFits(item, db.Ship(ship), slot)) continue;
+                    for (int n = 1; n <= slots.secondary; n++)
+                        if (!secondaryUsed.Contains(n) && Modding.ShipClassRules.SecondarySlotFits(item, hull, n))
+                        { slot = n; break; }
+                    if (slot == 0) continue;
+                    secondaryUsed.Add(slot);
                 }
                 free[type]--;
-                result.Add(new ItemStack(id, 1) { builtIn = true });
+                result.Add(new ItemStack(id, 1) { builtIn = true, slot = slot });
             }
             return result;
         }
@@ -520,7 +584,7 @@ namespace GoF2Remake.Data
         {
             if (db == null || Session.Equipment == null) return false;
             bool changed = ReturnForbiddenFitted(db) > 0;
-            var want = HullBuiltInItems(db, Session.ShipIndex, Session.DeathLoaner);
+            var want = HullBuiltInItems(db, Session.ShipIndex, Session.DeathLoaner, Session.Equipment);
             var matched = new bool[want.Count];
             // A fitted item of the same one-per-ship kind has taken a built-in one's place: that one steps aside (counted as
             // matched, so it isn't added; one present goes below).
@@ -552,7 +616,7 @@ namespace GoF2Remake.Data
                         3 => (capacity?.equipment ?? 0) + Session.ModLevel(2) + BaySlot(db, Session.ShipIndex, Session.Equipment), _ => 0 };
                     if (Session.Equipment.Count(e => TakesSlot(db, e) && TypeOfItem(db, e.item) == type) >= limit) continue;
                 }
-                Session.Equipment.Insert(at++, new ItemStack(want[j].item, want[j].amount) { builtIn = true });
+                Session.Equipment.Insert(at++, new ItemStack(want[j].item, want[j].amount) { builtIn = true, slot = want[j].slot });
                 changed = true;
             }
             var slots = Modding.KitRules.Slots(db.Ship(Session.ShipIndex));
