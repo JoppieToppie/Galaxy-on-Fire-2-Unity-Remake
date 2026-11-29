@@ -136,6 +136,26 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void ASystemBlocksTheKhadorDrive()
+        {
+            WriteMod("d", "t_nokh", "1.0", "", ("systems.json", "[ { 'override': 0, 'noKhador': 'drive' } ]"));
+            ScanAndEnable("t_nokh");
+            Database.Load();
+            Assert.IsTrue(ModWorld.KhadorBlocked(0, -1, false), "from it");
+            Assert.IsTrue(ModWorld.KhadorBlocked(-1, 0, false), "to it");
+            Assert.IsFalse(ModWorld.KhadorBlocked(0, -1, true), "the Slipstream still works");
+            Assert.IsFalse(ModWorld.KhadorBlocked(1, 2, false), "other systems");
+        }
+
+        [Test]
+        public void TheNewGraphicsOptionsStartOff()
+        {
+            Settings.Reset(new[] { "sharpening", "muzzleLights" });   // (other tests set them)
+            Assert.AreEqual(0f, Settings.Sharpening);
+            Assert.IsFalse(Settings.MuzzleLights);
+        }
+
+        [Test]
         public void TheBanListIsTidied()
         {
             Assert.AreEqual("9,10,mod:gun", NetGame.CleanItemList(" 9, 10 ,,9, mod:gun "));

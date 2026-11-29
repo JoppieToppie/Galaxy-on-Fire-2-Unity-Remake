@@ -4050,5 +4050,10 @@
   "securityEnemyLevel": "{0} · ennemis niveau ~{1}",
   "levelMax": "Niveau {0} (max.)",
   "levelNext": "Niveau {0} · {1} XP avant le niveau {2}",
-  "levelUp": "Niveau supérieur ! Tu es maintenant niveau {0}."
+  "levelUp": "Niveau supérieur ! Tu es maintenant niveau {0}.",
+  "khadorBlockedHere": "Impossible d'utiliser {0} ici.",
+  "muzzleLights": "Lumière des tirs",
+  "muzzleLightsHelp": "Chaque tir de tes armes éclaire brièvement ton vaisseau et ses abords. Coûte un peu de performances.",
+  "sharpening": "Netteté",
+  "sharpeningHelp": "Accentue la netteté de l'image finale avec le Contrast Adaptive Sharpening d'AMD, sur toute carte graphique. Les contours sont plus nets, sans halos. Pas avec le HDR."
 }

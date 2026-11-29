@@ -4050,5 +4050,10 @@
   "securityEnemyLevel": "{0} · 적 레벨 ~{1}",
   "levelMax": "레벨 {0} (최대)",
   "levelNext": "레벨 {0} · 레벨 {2}까지 {1} XP",
-  "levelUp": "레벨 업! 이제 레벨 {0}입니다."
+  "levelUp": "레벨 업! 이제 레벨 {0}입니다.",
+  "khadorBlockedHere": "여기서는 {0}을(를) 사용할 수 없습니다.",
+  "muzzleLights": "총구 화염 조명",
+  "muzzleLightsHelp": "무기를 쏠 때마다 함선과 그 주변이 잠깐 밝아집니다. 성능이 약간 듭니다.",
+  "sharpening": "선명하게",
+  "sharpeningHelp": "AMD의 Contrast Adaptive Sharpening으로 최종 화면을 선명하게 합니다. 모든 그래픽 카드에서 작동합니다. 후광 없이 가장자리가 또렷해집니다. HDR에서는 사용할 수 없습니다."
 }

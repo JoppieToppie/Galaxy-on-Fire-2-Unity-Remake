@@ -4050,5 +4050,10 @@
   "securityEnemyLevel": "{0} · vijanden niveau ~{1}",
   "levelMax": "Niveau {0} (max)",
   "levelNext": "Niveau {0} · {1} XP tot niveau {2}",
-  "levelUp": "Niveau omhoog! Je bent nu niveau {0}."
+  "levelUp": "Niveau omhoog! Je bent nu niveau {0}.",
+  "khadorBlockedHere": "{0} kan hier niet worden gebruikt.",
+  "muzzleLights": "Licht van mondingsvuur",
+  "muzzleLightsHelp": "Elk schot van je wapens verlicht kort je schip en wat er dichtbij is. Kost wat prestaties.",
+  "sharpening": "Verscherpen",
+  "sharpeningHelp": "Verscherpt het uiteindelijke beeld met AMD's Contrast Adaptive Sharpening, op elke videokaart. Randen worden scherper zonder halo's. Niet met HDR."
 }

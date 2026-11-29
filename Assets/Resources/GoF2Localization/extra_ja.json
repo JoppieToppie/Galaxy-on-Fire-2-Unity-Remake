@@ -4050,5 +4050,10 @@
   "securityEnemyLevel": "{0}・敵レベル 約{1}",
   "levelMax": "レベル {0}（最大）",
   "levelNext": "レベル {0}・レベル {2} まであと {1} XP",
-  "levelUp": "レベルアップ！レベル {0} になりました。"
+  "levelUp": "レベルアップ！レベル {0} になりました。",
+  "khadorBlockedHere": "ここでは{0}を使用できません。",
+  "muzzleLights": "マズルフラッシュの光",
+  "muzzleLightsHelp": "武器を撃つたびに、自機とその周囲が一瞬照らされます。少し負荷がかかります。",
+  "sharpening": "シャープ化",
+  "sharpeningHelp": "AMD の Contrast Adaptive Sharpening で最終画像をシャープにします。どのグラフィックカードでも使えます。ハローなしで輪郭がくっきりします。HDR では無効です。"
 }

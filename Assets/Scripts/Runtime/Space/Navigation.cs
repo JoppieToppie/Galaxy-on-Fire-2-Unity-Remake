@@ -555,6 +555,9 @@ namespace GoF2Remake.Flight
             if (target.kind == Kind.KhadorDrive)
             {
                 if (((JumpsBlocked != null && JumpsBlocked()) || (KhadorBlocked != null && KhadorBlocked())) && Story.ForcedKhadorTarget(Session.StationIndex) == null) { Say(JumpRefusal); return; }
+                // Remake mods (#325): the system blocks the drive (systems.json "noKhador")
+                if (GoF2Remake.Modding.ModWorld.KhadorBlocked(Shop.SystemOf(db, Session.StationIndex), -1, false))
+                { Say(GoF2Remake.Modding.ModWorld.KhadorBlockedText(GoF2Remake.Modding.ModJumpFx.ActiveDrive() is GoF2Remake.Modding.ModJumpFx.Spec md ? GameNames.Item(md.item) : Localization.Get(1359))); return; }
                 if (GalaxyMap.HasVolatileGoods) { Say(GoF2Remake.Modding.ModJumpFx.VolatileRefusal()); return; }   // MGame::UseKhadorDrive: ChoiceWindow 612 (Modified: by the mod drive's name)
                 KhadorRequested?.Invoke();
                 return;

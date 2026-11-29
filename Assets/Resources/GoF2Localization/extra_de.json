@@ -4050,5 +4050,10 @@
   "securityEnemyLevel": "{0} · Gegner Stufe ~{1}",
   "levelMax": "Stufe {0} (max.)",
   "levelNext": "Stufe {0} · {1} EP bis Stufe {2}",
-  "levelUp": "Stufenaufstieg! Du bist jetzt Stufe {0}."
+  "levelUp": "Stufenaufstieg! Du bist jetzt Stufe {0}.",
+  "khadorBlockedHere": "{0} kann hier nicht benutzt werden.",
+  "muzzleLights": "Mündungsfeuer-Licht",
+  "muzzleLightsHelp": "Jeder Schuss deiner Waffen beleuchtet kurz dein Schiff und seine Umgebung. Kostet etwas Leistung.",
+  "sharpening": "Schärfen",
+  "sharpeningHelp": "Schärft das fertige Bild mit AMDs Contrast Adaptive Sharpening, auf jeder Grafikkarte. Kanten werden klarer, ohne Lichthöfe. Nicht mit HDR."
 }

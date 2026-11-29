@@ -10,10 +10,19 @@
 // point before the cursor), tells the keyboard where the cursor now is, and leaves the restart out. Everything else (other
 // keys, a hardware keyboard's Backspace, the keyboard closed) goes on as before. Put in the manifest in place of
 // UnityPlayerGameActivity by the Editor's AndroidGameActivity. In Unity's package to reach its view class.
+// Remake (#369, Android 12 / MIUI 13 after the 2026-11-20 update): the status bar stayed on screen over the pause button
+// and the Mod Builder's tabs although the player settings ask for full screen. The system bars are hidden again whenever
+// the window gets the focus back, on resume, and two seconds after the system shows them (a swipe, the keyboard closing):
+// immersive, a swipe from the edge shows them for a moment.
 
 package com.unity3d.player;
 
 import android.content.Context;
+import android.os.Build;
+import android.os.Bundle;
+import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.text.Editable;
 import android.text.Selection;
 import android.view.KeyEvent;
@@ -60,6 +69,56 @@ public class GoF2GameActivity extends UnityPlayerGameActivity
                 imm.updateSelection(this, Selection.getSelectionStart(text), Selection.getSelectionEnd(text),
                                     BaseInputConnection.getComposingSpanStart(text), BaseInputConnection.getComposingSpanEnd(text));
         }
+    }
+
+    final Runnable hideBars = this::hideSystemBars;
+
+    @SuppressWarnings("deprecation")
+    void hideSystemBars()
+    {
+        View decor = getWindow().getDecorView();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
+        {
+            WindowInsetsController c = decor.getWindowInsetsController();
+            if (c == null) return;
+            c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            c.hide(WindowInsets.Type.systemBars());
+        }
+        else
+            decor.setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
+    }
+
+    @SuppressWarnings("deprecation")
+    @Override protected void onCreate(Bundle savedInstanceState)
+    {
+        super.onCreate(savedInstanceState);
+        View decor = getWindow().getDecorView();
+        // the bars shown (no FULLSCREEN flag): hidden again a little later, as a sticky swipe would
+        decor.setOnSystemUiVisibilityChangeListener(v ->
+        {
+            if ((v & View.SYSTEM_UI_FLAG_FULLSCREEN) == 0) { decor.removeCallbacks(hideBars); decor.postDelayed(hideBars, 2000); }
+        });
+        hideSystemBars();
+    }
+
+    @Override protected void onResume()
+    {
+        super.onResume();
+        hideSystemBars();
+    }
+
+    @Override public void onWindowFocusChanged(boolean hasFocus)
+    {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) hideSystemBars();
+    }
+
+    @Override public void onSoftwareKeyboardVisibilityChanged(boolean visible)
+    {
+        super.onSoftwareKeyboardVisibilityChanged(visible);
+        if (!visible) { View decor = getWindow().getDecorView(); decor.removeCallbacks(hideBars); decor.postDelayed(hideBars, 300); }
     }
 
     @Override protected InputEnabledSurfaceView createSurfaceView()

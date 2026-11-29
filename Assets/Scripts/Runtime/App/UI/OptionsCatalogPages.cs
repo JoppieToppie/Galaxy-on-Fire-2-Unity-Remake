@@ -44,6 +44,10 @@ namespace GoF2Remake.UI
             var fog = Toggle("fog", OptionPage.Graphics, () => X("fog", "Fog"), () => Settings.Fog, v => Settings.Fog = v);
             fog.description = () => X("fogHelp", "The haze of the star systems that have it.");
             list.Add(fog);
+            // Remake (#386): the muzzle flashes light up the ship, off by default.
+            var muzzleLights = Toggle("muzzleLights", OptionPage.Graphics, () => X("muzzleLights", "Muzzle flash lights"), () => Settings.MuzzleLights, v => Settings.MuzzleLights = v);
+            muzzleLights.description = () => X("muzzleLightsHelp", "Each shot of your guns briefly lights up your ship and what is close to it. Costs a little performance.");
+            list.Add(muzzleLights);
             list.Add(Choice("detailDistance", OptionPage.Graphics, () => X("detailDistance", "Detail distance"), true,
                 () => new[] { Localization.Get(507), Localization.Get(508), Localization.Get(509), X("presetUltra", "Ultra") },
                 () => Settings.DetailDistance, i => Settings.DetailDistance = i,
@@ -212,6 +216,11 @@ namespace GoF2Remake.UI
             nis.description = () => FrameGeneration.PictureHelp(X("nisSharpnessHelp", "Sharpens the finished picture with NVIDIA Image Scaling's filter. Useful with DLSS, which has no sharpening of its own."));
             nis.visible = () => FrameGeneration.SharpeningOffered;
             list.Add(nis);
+            // Remake (#334): AMD's Contrast Adaptive Sharpening, on every GPU (Visuals.SharpenPass).
+            var sharpening = Slider("sharpening", OptionPage.Graphics, () => X("sharpening", "Sharpening"), 0f, 1f,
+                () => Settings.Sharpening, v => Settings.Sharpening = v, v => v <= 0.005f ? X("off", "Off") : Percent(v));
+            sharpening.description = () => X("sharpeningHelp", "Sharpens the finished picture with AMD's Contrast Adaptive Sharpening, on any graphics card. Edges get crisper without halos. Not with HDR.");
+            list.Add(sharpening);
             var vibrance = Toggle("dynamicVibrance", OptionPage.Graphics, () => "RTX Dynamic Vibrance", () => Settings.DynamicVibrance, v => Settings.DynamicVibrance = v);
             vibrance.description = () => FrameGeneration.PictureHelp(X("dynamicVibranceHelp", "NVIDIA's AI filter for more vivid colours, without crushing the details the way plain saturation does. GeForce RTX cards."));
             vibrance.visible = () => FrameGeneration.VibranceOffered;

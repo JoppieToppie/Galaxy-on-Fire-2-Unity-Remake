@@ -467,6 +467,7 @@ namespace GoF2Remake.Flight
             var rig = new Rig { visuals = new GunRig(gun, WeaponFx.Load(gun.itemIndex), fxRoot, FirePose) };
             rig.visuals.Tint(WeaponTint.For(Database.Shared.Item(gun.itemIndex), WeaponTint.PlayerColor()));   // the build's weapon colour
             rig.visuals.EnableTrails();   // RocketGun::setRadar: the player's rockets / missiles / thermo shots trail smoke
+            rig.visuals.EnableMuzzleLights();   // remake (#386): lit only while the option is on
             var fx = rig.fx;
             // Remake mods: a kit ship's weapon model may bring its own sound (its shots, or a loop while held).
             rig.modSound = GoF2Remake.Modding.ModShipSounds.Weapon(Session.ShipIndex, Database.Shared.Item(gun.itemIndex));

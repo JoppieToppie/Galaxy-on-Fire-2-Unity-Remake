@@ -97,8 +97,8 @@ namespace GoF2Remake.UI
             (OptionSection.GraphicsUpscaling, new[] { "renderScale", "upscaler", "upscalerQuality", "dlssPreset", "fsr4Lite" }),
             // (what makes frames and what paces them: frame generation with Reflex / Anti-Lag beside it)
             (OptionSection.GraphicsFrames, new[] { "frameGeneration", "frameGenerationProvider", "frameGenerationTarget", "reflex", "antiLag" }),
-            (OptionSection.GraphicsQuality, new[] { "msaa", "postAa", "nisSharpness", "textureQuality", "textureFiltering", "detailDistance", "lods" }),
-            (OptionSection.GraphicsEffects, new[] { "bloom", "bloomStrength", "lensFlare", "fireSmoke", "fog", "npcPlayerEngines",
+            (OptionSection.GraphicsQuality, new[] { "msaa", "postAa", "nisSharpness", "sharpening", "textureQuality", "textureFiltering", "detailDistance", "lods" }),
+            (OptionSection.GraphicsEffects, new[] { "bloom", "bloomStrength", "lensFlare", "fireSmoke", "fog", "muzzleLights", "npcPlayerEngines",
                                                     "dynamicVibrance", "dynamicVibranceIntensity", "dynamicVibranceSaturation",
                                                     "neuralRendering", "neuralRenderingIntensity", "neuralRenderingTone", "neuralRenderingStructure",
                                                     "neuralRenderingSkin", "neuralRenderingQuality", "remasteredEffects" }),

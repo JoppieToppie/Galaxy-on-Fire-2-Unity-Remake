@@ -96,6 +96,13 @@ is generated from it by `Reference/tools/weapons/build_weapon_fx.py`; **GoF2 > B
   (model, aim, hull, explosion; a marker and a lock with the player's relation) and the NPCs another game runs attack
   them like their player (`NetOrbit`: among the other players' targets, `NetPlayer.SentryOwner`); hits on a copy go to
   the owner's sentry (`SentryHitUpRpc`, checked like a hit on the ship; a player's only where players may fight).
+- **Auto turret on the HUD** (remake, #314): `CooldownView`'s turret slot after the time extender: the first auto
+  turret's icon (`FlightHud.FirstAuto`), lit while `AutoEnabled`, shaded while off (it flashes when switched on); keyboard
+  and controller only, like the other slots (touch has its button).
+- **Muzzle flash lights** (remake, #386; Graphics, Effects "Muzzle flash lights" `Settings.MuzzleLights`, off): the
+  player's guns (`WeaponSystem.BuildRig` -> `GunRig.EnableMuzzleLights`) carry a point light (14 m, pixel, no shadows)
+  in each muzzle flash, the weapon colour or a warm white, lit at each shot while the option is on and fading with
+  the flash (`muzzleMs`). Not on NPCs, turrets or other players' guns.
 - **Turret view inversion** (#103): the flight's invert options apply to the manual turret view too (`PlayerTurret`), as they
   already did to the steered Liberator (`WeaponSystem`). 2026-11-29 (players' request): the turret view has its own pair
   (Options > Controls "Turret view: invert ...", `Settings.InvertTurretY` / `X`), which reads the flight's until the player

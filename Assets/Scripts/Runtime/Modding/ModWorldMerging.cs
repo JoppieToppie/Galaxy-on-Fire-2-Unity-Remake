@@ -22,7 +22,7 @@ namespace GoF2Remake.Modding
             stationModels.Clear(); gateModels.Clear(); stationInterior.Clear(); planetTextures.Clear(); planetSpheres.Clear(); sunTextures.Clear(); sunColors.Clear(); skyboxes.Clear();
             mapTextures.Clear(); mapRings.Clear(); orbits.Clear(); mapPlaces.Clear();
             stationHangar.Clear(); stationBar.Clear(); mobiles.Clear();
-            modTrafficSystems.Clear(); systemLocals.Clear(); systemRaiders.Clear(); systemPirateHeld.Clear(); systemPirateHideout.Clear();
+            modTrafficSystems.Clear(); systemLocals.Clear(); systemRaiders.Clear(); systemPirateHeld.Clear(); systemPirateHideout.Clear(); systemNoKhador.Clear();
             if (systemAt.Count == 0 && stationAt.Count == 0 && missingSystems.Count == 0 && missingStations.Count == 0
                 && !ModManager.Active.Any(m => ModContent.Parse(m).systems.Count + ModContent.Parse(m).stations.Count > 0)) return;
             var gates = new List<(int a, int b)>();
@@ -70,6 +70,14 @@ namespace GoF2Remake.Modding
                         if (ModJson.Has(o, "pirateHideout"))
                         {
                             if (ModJson.Bool(o, "pirateHideout", false, d.file)) systemPirateHideout.Add(s.index); else systemPirateHideout.Remove(s.index);
+                        }
+                        if (ModJson.Get(o, "noKhador") is JToken nk)
+                        {
+                            int bits = nk.Type == JTokenType.Boolean ? ((bool)nk ? 3 : 0)
+                                : ((string)nk)?.ToLowerInvariant() switch { "both" => 3, "drive" => 1, "slipstream" => 2, _ => -1 };
+                            if (bits < 0) Report(mod, $"{d.where}: \"noKhador\" must be true, false, \"both\", \"drive\" or \"slipstream\"");
+                            else if (bits == 0) systemNoKhador.Remove(s.index);
+                            else systemNoKhador[s.index] = bits;
                         }
                         foreach (var (field, into) in new[] { ("locals", systemLocals), ("raiders", systemRaiders) })
                         {

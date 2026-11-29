@@ -4050,5 +4050,10 @@
   "securityEnemyLevel": "{0} · wrogowie poziom ~{1}",
   "levelMax": "Poziom {0} (maks.)",
   "levelNext": "Poziom {0} · {1} PD do poziomu {2}",
-  "levelUp": "Awans! Masz teraz poziom {0}."
+  "levelUp": "Awans! Masz teraz poziom {0}.",
+  "khadorBlockedHere": "Nie można tu użyć: {0}.",
+  "muzzleLights": "Światło błysków wylotowych",
+  "muzzleLightsHelp": "Każdy strzał twojej broni na chwilę oświetla statek i jego otoczenie. Kosztuje trochę wydajności.",
+  "sharpening": "Wyostrzanie",
+  "sharpeningHelp": "Wyostrza gotowy obraz za pomocą Contrast Adaptive Sharpening firmy AMD, na każdej karcie graficznej. Krawędzie są wyraźniejsze bez obwódek. Nie z HDR."
 }

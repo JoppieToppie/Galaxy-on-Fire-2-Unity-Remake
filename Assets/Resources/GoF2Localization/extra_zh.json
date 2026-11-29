@@ -4050,5 +4050,10 @@
   "securityEnemyLevel": "{0} · 敌人等级约 {1}",
   "levelMax": "等级 {0}（最高）",
   "levelNext": "等级 {0} · 距等级 {2} 还需 {1} 经验",
-  "levelUp": "升级了！你现在是 {0} 级。"
+  "levelUp": "升级了！你现在是 {0} 级。",
+  "khadorBlockedHere": "此处无法使用{0}。",
+  "muzzleLights": "枪口焰照明",
+  "muzzleLightsHelp": "武器每次射击都会短暂照亮你的飞船及其周围。会消耗少量性能。",
+  "sharpening": "锐化",
+  "sharpeningHelp": "使用 AMD 的对比度自适应锐化（CAS）锐化最终画面，适用于任何显卡。边缘更清晰且没有光晕。HDR 下不可用。"
 }

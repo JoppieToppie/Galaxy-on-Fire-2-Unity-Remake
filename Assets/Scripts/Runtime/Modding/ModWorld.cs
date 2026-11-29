@@ -15,6 +15,8 @@
 //   mods' ships fly there: no game fighters, freighters or capital ships, no GoF2 pirate events; ModTraffic and
 //   ModCapitalShips without the "Mod ships in traffic" chance), "locals": [races / mod races] (the local fighters' sides,
 //   default the owner), "raiders": [races / mod races] (who raids it, default the owner's hostile enemies, else pirates).
+//   "noKhador" (#325, a mod campaign's "void interference"): true or "both", "drive" or "slipstream": that drive can't
+//   jump to or from the system (KhadorBlocked; the jumpgates still work), false lifts an earlier mod's.
 //   Both may name "available": a condition (ModUnlocks, the event graphs' expressions): while it holds the system is on
 //   the map, while it doesn't it is hidden, revealed or not (GalaxyMap.Visibility); a player in it is taken out.
 // stations.json may name "music" too (that station's docked music), "spaceMusic" (the calm music in that station's orbit)
@@ -91,7 +93,7 @@ namespace GoF2Remake.Modding
 
         static readonly HashSet<string> SystemFields = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             { "id", "override", "name", "race", "security", "visible", "position", "sky", "gates", "gateStation", "spaceMusic", "stationMusic",
-              "battleMusic", "sunTexture", "sunColor", "skybox", "available", "traffic", "locals", "raiders", "jumpgate", "pirateHeld", "pirateHideout" };
+              "battleMusic", "sunTexture", "sunColor", "skybox", "available", "traffic", "locals", "raiders", "jumpgate", "pirateHeld", "pirateHideout", "noKhador" };
         static readonly HashSet<string> StationFields = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             { "id", "override", "name", "system", "techLevel", "planet", "looksLike", "music", "model", "modelSize", "modelYaw", "modelCentre",
               "materials", "collision", "volumes", "interior", "planetTexture", "mapTexture", "mapRing", "mapPlace", "orbit", "hangar", "bar", "mobile",
@@ -622,6 +624,9 @@ namespace GoF2Remake.Modding
         static readonly HashSet<int> systemPirateHeld = new HashSet<int>();
         /// <summary>systems.json "pirateHideout": a pirate hideout like Alda (TrafficPlan's loot orbits).</summary>
         static readonly HashSet<int> systemPirateHideout = new HashSet<int>();
+        /// <summary>systems.json "noKhador" (#325): what can't jump to or from the system, bits 1 the Khador Drive (and a mod
+        /// jump drive), 2 the Khador Slipstream.</summary>
+        static readonly Dictionary<int, int> systemNoKhador = new Dictionary<int, int>();
 
         // ---- mobile stations (MobileStations) -----------------------------------------------------------------------
 

@@ -693,6 +693,10 @@ verified on a Mac or an iPhone.
   75, 90, 100, 120, 144, 165, 180, 200, 240, 300, 360, Uncapped, V-Sync (`Settings.FrameRateChoices`: the order shown;
   the enum's first five keep their stored numbers, the new ones follow; `Settings.FrameRateLimit`). A phone or tablet
   shows only the limits its screen reaches (`Bootstrap.FrameRateChoices`), a desktop all of them.
+- **Sharpening** (remake, #334; Graphics, Quality "Sharpening" `Settings.Sharpening` 0 off .. 1): AMD's Contrast Adaptive
+  Sharpening on every GPU, `Visuals.SharpenPass` (installed by Bootstrap like ClassicBloomPass; AfterRenderingPostProcessing
+  + 2, after the picture filters) through `Resources/GoF2PostFx/Sharpen` (CAS's single pass in gamma space, the slider
+  its sharpness: peak -1/8 .. -1/5) into a new camera colour. Not with HDR output. NIS's sharpening stays for Streamline GPUs.
 - **Image Scaling and Dynamic Vibrance** (remake, 2026-11-20, the user's request; Graphics, Effects: "NVIDIA Image
   Scaling sharpening" `Settings.NisSharpness` 0 off .. 1, "RTX Dynamic Vibrance" `Settings.DynamicVibrance` with its
   intensity and saturation; `PictureFiltersPass`, the plugin's `OnPicture`): Streamline's two filters of the finished
