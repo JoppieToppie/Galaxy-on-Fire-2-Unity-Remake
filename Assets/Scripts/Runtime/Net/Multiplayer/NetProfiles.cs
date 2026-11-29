@@ -709,7 +709,7 @@ namespace GoF2Remake.Multiplayer
             save.equipment ??= new List<ItemStack>();
             // Purchased equipment on emergency loaners remains the player's property.
             var drop = save.deathLoaner ? null : save.equipment.Find(x => x != null && !x.builtIn && x.amount > 0 && NetGuard.Item(x.item) &&
-                save.unsaleable?.Contains(x.item) != true);
+                NetGame.Db.Item(x.item)?.TypeId == 3 && save.unsaleable?.Contains(x.item) != true);
             if (drop != null)
             {
                 if (canSpawnLoot) droppedItem = drop.item;
@@ -905,6 +905,7 @@ namespace GoF2Remake.Multiplayer
             var equipment = host ? Session.Equipment : save.equipment;
             // Integrated equipment is part of the hull and regenerated when docking. Dropping it would mint loot.
             var mount = equipment?.Find(s => s != null && !s.builtIn && s.amount > 0 && NetGuard.Item(s.item) &&
+                NetGame.Db.Item(s.item)?.TypeId == 3 &&
                 !(host ? Session.Unsaleable.Contains(s.item) : save.unsaleable?.Contains(s.item) == true));
             if (mount == null) return false;
             item = mount.item;
