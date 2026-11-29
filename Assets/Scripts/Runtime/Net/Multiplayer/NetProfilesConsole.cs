@@ -41,7 +41,7 @@ namespace GoF2Remake.Multiplayer
         {
             var root = CharacterRoot(login.account);
             var rules = Modding.ModPlayerInfrastructure.Current;
-            if (root == null || !rules.PlayerIdentityEnabled || NetGame.CoopSession || IsHostClient(login.client))
+            if (root == null || !rules.PlayerIdentityEnabled || NetGame.CoopSession)
                 return "Character slots are available on persistent multiplayer servers with race selection enabled.";
             int maximum = rules.MaxCharacterSlots;
             if (maximum <= 1 && !HasCharacterSlots(root)) return "Additional character slots are disabled on this server.";
@@ -75,6 +75,10 @@ namespace GoF2Remake.Multiplayer
                 return "Character selection is cooling down.";
             var target = slot == 1 ? root : index.accounts.Find(x => x.characterRoot == root.id && x.characterSlot == slot);
             if (target == null && slot > maximum) return "That slot is not enabled.";
+            // A local host stops the entire world when switching. Save the current character
+            // synchronously before persisting the next-login selection; do not change the active login.
+            if (IsHostClient(login.client) && !TrySaveHost(SaveGame.ProfileJson()))
+                return "Your current character could not be saved. Character selection was not changed.";
             if (target == null)
             {
                 target = new Account { id = NewAccountId(), characterRoot = root.id, characterSlot = slot,
@@ -93,7 +97,9 @@ namespace GoF2Remake.Multiplayer
                 if (target != null) index.accounts.Remove(target);
                 return "Character selection could not be saved.";
             }
-            return $"Slot {slot} selected. Disconnect normally to save this character, then rejoin the server.";
+            return IsHostClient(login.client)
+                ? $"Slot {slot} selected. End hosting normally, then host the same persistent world again."
+                : $"Slot {slot} selected. Disconnect normally to save this character, then rejoin the server.";
         }
 
         static string SetOwnAppearance(Login login, string[] words)
@@ -303,7 +309,7 @@ namespace GoF2Remake.Multiplayer
                     s.playerIdentityEnabled = Modding.ModPlayerInfrastructure.Current.PlayerIdentityEnabled;
                     s.playerRace = l.account.stationPolicyRace;
                     s.playerPortrait = l.account.playerPortrait;
-                    if (root != null && s.playerIdentityEnabled && !NetGame.CoopSession && !IsHostClient(client))
+                    if (root != null && s.playerIdentityEnabled && !NetGame.CoopSession)
                     {
                         int count = Modding.ModPlayerInfrastructure.Current.MaxCharacterSlots;
                         foreach (var a in index.accounts)
