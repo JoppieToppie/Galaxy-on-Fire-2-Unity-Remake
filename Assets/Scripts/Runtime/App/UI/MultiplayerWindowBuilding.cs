@@ -207,6 +207,7 @@ namespace GoF2Remake.UI
                 var name = t == Tab.Faction ? Localization.Extra("mpTabFaction", "Faction") : t == Tab.Arena ? Localization.Extra("mpTabArena", "Arena")
                          : t == Tab.Profile ? Localization.Extra("mpTabProfile", "Profile") : Localization.Extra("mpTabAdmin", "Admin");
                 if (t == Tab.Chat) name = Localization.Extra("mpChat", "Chat");
+                if (t == Tab.Friends) name = Localization.Extra("mpTabFriends", "Friends");
                 if (t == Tab.Squad) name = Localization.Extra("mpTabSquad", "Squad");
                 if (t == Tab.Trade) name = Localization.Extra("mpTabTrade", "Trade");
                 if (t == Tab.OrbitProjects) name = Localization.Extra("mpTabOrbitProjects", "Orbit projects");
