@@ -17,6 +17,7 @@ namespace GoF2Remake.UI
         readonly Toggle share = new Toggle("Share current server with friends");
         readonly Action<string> join;
         int revision = -1;
+        bool privacyDirty;
         public GlobalFriendsPanel(Action<string> joinServer = null)
         {
             join = joinServer;
@@ -29,7 +30,9 @@ namespace GoF2Remake.UI
             request = Button("Send friend request", () => Send("request", target.value)); Add(request);
             block = Button("Block friend code", () => Send("block", target.value)); Add(block);
             Add(invisible); Add(share);
-            privacy = Button("Save privacy", () => GlobalFriends.Instance?.Send("privacy", "", invisible.value, share.value)); Add(privacy);
+            invisible.RegisterValueChangedCallback(_ => privacyDirty = true);
+            share.RegisterValueChangedCallback(_ => privacyDirty = true);
+            privacy = Button("Save privacy", () => { privacyDirty = false; GlobalFriends.Instance?.Send("privacy", "", invisible.value, share.value); }); Add(privacy);
             refresh = Button("Refresh", () => Send("sync", "")); Add(refresh);
             Add(rows);
             endpoint.value = GlobalFriends.Instance?.Endpoint ?? "";
@@ -52,8 +55,11 @@ namespace GoF2Remake.UI
             rows.Clear();
             var snapshot = client.Snapshot;
             if (snapshot == null) return;
-            invisible.SetValueWithoutNotify((bool?)snapshot["invisible"] ?? false);
-            share.SetValueWithoutNotify((bool?)snapshot["share"] ?? false);
+            if (!privacyDirty)
+            {
+                invisible.SetValueWithoutNotify((bool?)snapshot["invisible"] ?? false);
+                share.SetValueWithoutNotify((bool?)snapshot["share"] ?? false);
+            }
             foreach (var f in (JArray)snapshot["friends"])
             {
                 string id = (string)f["id"], name = (string)f["name"], state = (string)f["state"];
