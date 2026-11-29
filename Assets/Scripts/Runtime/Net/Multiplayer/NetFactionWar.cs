@@ -269,6 +269,9 @@ namespace GoF2Remake.Multiplayer
             var damage = slot < roster.battle.shipsPerSide ? roster.hullAgainstDefenders : roster.hullAgainstAttackers;
             damage.TryGetValue(account, out double total);
             damage[account] = total + hullFraction;
+            // The orbit runner applies its own hits locally, bypassing the remote NoteHit path.
+            // A validated actual hull hit must also qualify for the ordinary recent-hit assist window.
+            NoteHit(ship.NetworkObjectId, shooter);
         }
 
         void RecordWarContribution(FleetRoster roster, NetProxy ship, ulong killer)
@@ -306,6 +309,7 @@ namespace GoF2Remake.Multiplayer
                 if (NpcFactionWar.QualifiesForCapture(entry.Value, opposite, defenderDamage, attackerDamage,
                     ModNpcFactionWar.DoubleSidedDamageThresholdPercent))
                     eligible.Add(entry.Key);
+                else Debug.Log($"NPC faction war: rejected contributor at {roster.battle.orbit}; winning={entry.Value}, losing={opposite}, defenderHull={defenderDamage:F2}, attackerHull={attackerDamage:F2}.");
             }
             eligible.Sort(System.StringComparer.Ordinal);
             var pending = new List<NpcFactionWar.VictoryReward>();
@@ -451,8 +455,13 @@ namespace GoF2Remake.Multiplayer
                 factionWarDirty = true;
                 return;
             }
-            if (!TryResolveVictoryLoot(reward, out var loot)) return;
+            if (!TryResolveVictoryLoot(reward, out var loot))
+            {
+                Debug.LogWarning($"NPC faction war: reward at {pilot.Station} has unresolved loot; entitlement retained.");
+                return;
+            }
             if (!NetProfiles.PayVictoryReward(pilot, save, reward, loot)) return;
+            Debug.Log($"NPC faction war: reward claimed at {pilot.Station}; credits={reward.credits}, lootTypes={loot.Count}.");
             factionWar.RemoveReward(reward);
             factionWarDirty = true;
             SendVictoryReward(pilot.OwnerClientId, reward, loot);

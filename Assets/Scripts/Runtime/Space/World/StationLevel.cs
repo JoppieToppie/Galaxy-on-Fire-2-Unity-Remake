@@ -348,9 +348,11 @@ namespace GoF2Remake.World
 
             // Remake: docked from space = fly in through the forcefield (not after loading a save, a new game, a reload).
             // (a station docked EVERSPACE 2's way has its ship on the pad already: World.Es2Dock landed it in its orbit)
-            bool flyIn = Session.DockedFromSpace && Settings.HangarFlights && !Es2Docked;
+            bool arrivedFromSpace = Session.DockedFromSpace;
+            bool flyIn = arrivedFromSpace && Settings.HangarFlights && !Es2Docked;
             Session.DockedFromSpace = false;
-            ArrivedFlying = flyIn;
+            // Eligibility follows the actual arrival, not the user's optional docking animation.
+            ArrivedFlying = arrivedFromSpace;
             var lane = Lane;
             if (flyIn && lane != null && playerShip != null)
             {
