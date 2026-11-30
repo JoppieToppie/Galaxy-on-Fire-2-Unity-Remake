@@ -547,7 +547,7 @@ namespace GoF2Remake.UI
                                                 : Badge(Localization.Extra("shopMounted", "MOUNTED").OgCase(), "row-badge--mounted"));
                     // A fitted item in a built-in one's place: which one it stands in for (it is back when this is demounted).
                     if (!stack.builtIn && Hangar.InBuiltInPlace(db, stack)
-                        && (Hangar.IntegratedWeaponDefault(db, Session.ShipIndex, stack) ?? db.BuiltInItems(Session.ShipIndex).Find(b => db.Item(b.item)?.categoryId == db.Item(stack.item)?.categoryId)) is ItemStack replaced)
+                        && (Hangar.IntegratedItemDefault(db, Session.ShipIndex, stack) ?? db.BuiltInItems(Session.ShipIndex).Find(b => db.Item(b.item)?.categoryId == db.Item(stack.item)?.categoryId)) is ItemStack replaced)
                         subText.text = string.Format(Localization.Extra("shopReplacesBuiltIn", "Replaces the built-in {0}"), ItemInfo.ItemName(replaced.item));
                     break;
                 }
