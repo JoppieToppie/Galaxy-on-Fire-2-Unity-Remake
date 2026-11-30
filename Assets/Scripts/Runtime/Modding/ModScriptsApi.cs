@@ -615,6 +615,10 @@ LIMITS
                     a.AsType(0, "game.weightLoungeRace", DataType.String).String,
                     a.AsType(1, "game.weightLoungeRace", DataType.String).String,
                     (float)a.AsType(2, "game.weightLoungeRace", DataType.Number).Number)));
+                Fn(g, "weightLoungeSpecies", a => OwnRule(ModInteractionRules.RegisterLoungeSpeciesWeight(
+                    a.AsType(0, "game.weightLoungeSpecies", DataType.String).String,
+                    (int)a.AsType(1, "game.weightLoungeSpecies", DataType.Number).Number,
+                    (float)a.AsType(2, "game.weightLoungeSpecies", DataType.Number).Number)));
                 Fn(g, "hook", a => Hook(a, "game.hook", true));
                 Fn(g, "listen", a => Hook(a, "game.listen", false));
 
@@ -849,6 +853,13 @@ LIMITS
         static readonly List<ClassRestriction> miningRestrictions = new List<ClassRestriction>();
         static readonly List<ClassRestriction> boardingRestrictions = new List<ClassRestriction>();
         static readonly List<LoungeWeight> loungeWeights = new List<LoungeWeight>();
+        sealed class LoungeSpeciesWeight
+        {
+            public string system;
+            public int species;
+            public float chance;
+        }
+        static readonly List<LoungeSpeciesWeight> loungeSpeciesWeights = new List<LoungeSpeciesWeight>();
         static System.Random loungeRandom = new System.Random();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -857,6 +868,7 @@ LIMITS
             miningRestrictions.Clear();
             boardingRestrictions.Clear();
             loungeWeights.Clear();
+            loungeSpeciesWeights.Clear();
             loungeRandom = new System.Random();
         }
 
@@ -907,6 +919,38 @@ LIMITS
             var rule = new LoungeWeight { system = system, race = race.Trim(), chance = chance };
             loungeWeights.Add(rule);
             return () => loungeWeights.Remove(rule);
+        }
+
+        // Stock species identities are independent of mod territorial factions and their visual look.
+        public static Action RegisterLoungeSpeciesWeight(string system, int species, float chance)
+        {
+            system = NormalizeLoungeSystem(system);
+            if (system.Length == 0 || species < 0 || species > 7 || float.IsNaN(chance) ||
+                float.IsInfinity(chance) || chance < 0 || chance > 100)
+                throw new ArgumentException("A system name, stock species ID (0–7), and chance from 0 to 100 are required.");
+            var rule = new LoungeSpeciesWeight { system = system, species = species, chance = chance };
+            loungeSpeciesWeights.Add(rule);
+            return () => loungeSpeciesWeights.Remove(rule);
+        }
+
+        public static int? WeightedLoungeSpecies(Database db, int stationIndex)
+        {
+            if (db == null || loungeSpeciesWeights.Count == 0) return null;
+            var station = db.Stations.Find(s => s != null && s.index == stationIndex);
+            if (station == null) return null;
+            var system = db.Systems.Find(s => s != null && s.index == station.system);
+            if (system == null) return null;
+            string key = NormalizeLoungeSystem(system.name);
+            var seen = new HashSet<int>();
+            double roll = loungeRandom.NextDouble() * 100.0;
+            for (int i = loungeSpeciesWeights.Count - 1; i >= 0; i--)
+            {
+                var rule = loungeSpeciesWeights[i];
+                if (rule.system != key || !seen.Add(rule.species)) continue;
+                if (roll < rule.chance) return rule.species;
+                roll -= rule.chance;
+            }
+            return null;
         }
 
         // A single draw for all registered weights. Remaining probability uses the original visitor race.
