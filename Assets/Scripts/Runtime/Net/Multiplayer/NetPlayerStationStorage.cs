@@ -195,7 +195,7 @@ namespace GoF2Remake.Multiplayer
             if (ship == null || items == null) return false;
             foreach (var stack in ship.equipment ?? new List<ItemStack>())
             {
-                if (stack == null) continue;
+                if (stack == null || stack.builtIn) continue;
                 int units = Hangar.UnitsOf(NetGame.Db, stack);
                 if (units == 0) continue;
                 if (NetGame.Db?.Item(stack.item) == null) return false;
