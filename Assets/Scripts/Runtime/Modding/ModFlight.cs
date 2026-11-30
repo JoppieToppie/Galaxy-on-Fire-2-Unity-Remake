@@ -264,7 +264,11 @@ namespace GoF2Remake.Modding
         public static FlightRules RulesFor(ShipData ship)
         {
             FlightRules rules = ShipClassRules.IsCanonicalClass(ShipClassRules.ClassOf(ship)) ? FlightRules.Default.Clone() : null;
-            if (rules != null) rules.equalDirectionalTopSpeed = true;
+            if (rules != null)
+            {
+                rules.equalDirectionalTopSpeed = true;
+                rules.percentageHandlingUpgrades = true;
+            }
             foreach (var mod in ModManager.Active)
                 if (ModContent.Parse(mod).flightRules is Dictionary<string, float> g && g.Count > 0)
                     (rules ??= FlightRules.Default.Clone()).Apply(g);
