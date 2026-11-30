@@ -20,7 +20,9 @@ speaker and voice, radio lines; speakers' portrait descriptors and part offsets)
   far). `IsLevelMission` = `departStation` (which orbit is a story orbit), `BlocksDocking` / `BlocksJumps` (525 "Not
   possible on a mission."), planet jumps from index 10, menu unlocks (Hangar 5, Map 9, Lounge 13: OnKeyPress refuses it
   before 13, a player's report), checkpoint repairs on load (25 → 24, 29 → 28, 41 → 39; remake: 79 → 78, a save the old
-  Khador advance stranded, #49). Story items are unsaleable and can't be demounted (323).
+  Khador advance stranded, #49). Story items are unsaleable and can't be demounted (323). `Session.Unsaleable` holds item
+  numbers, not the original's one flagged Item: the Alien Remains (131) lock from 25 covers every unit, the Void ships'
+  loot too; it goes at 27's hand-over, at step 28 (co-op catch-up skips the docking) and on a load outside 24-27.
 - **Start**: a new game starts the story (`StartCampaign`): main game = the prologue in flight (index 0, Phantom at Var
   Hastra's orbit), then the rescue (1), then docked at Var Hastra (the Phantom becomes Betty with Gunant's Drill + Telta
   Quickscan when docking at index 1); Valkyrie = 45 advances, Inflict at Dima; Supernova = 84 advances, Berger CrossXT

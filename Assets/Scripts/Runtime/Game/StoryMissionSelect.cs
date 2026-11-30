@@ -262,6 +262,7 @@ namespace GoF2Remake.Data
             // Remake fix: step 77's unsaleable jump drive is the original's flag on that one Item, which goes with it at 78;
             // kept as the item number it locked every Khador Drive bought after the Valkyrie campaign (saves since then).
             if (Index != 77) Session.Unsaleable.Remove(GalaxyMap.KhadorDriveItem);
+            if (Index < 24 || Index > 27) Session.Unsaleable.Remove(131);   // the Alien Remains' lock (steps 25-27), as SaveGame.Load
         }
     }
 }

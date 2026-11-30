@@ -104,7 +104,7 @@ namespace GoF2Remake.Tests
             Session.Equipment.Add(new ItemStack(GalaxyMap.KhadorDriveItem, 1));
             Session.Equipment.Add(new ItemStack(GalaxyMap.KhadorDriveItem, 1));
             Session.Unsaleable.Add(GalaxyMap.KhadorDriveItem);
-            Session.Unsaleable.Add(131);   // another story item keeps its lock
+            Session.Unsaleable.Add(209);   // another story item keeps its lock (the Toad Mutagen; 131 is freed past step 27)
             Assert.IsTrue(SaveGame.Save(1));
             Assert.IsTrue(SaveGame.Load(1));
             Assert.IsFalse(Hangar.IsSaleable(GalaxyMap.KhadorDriveItem), "step 77: locked");
@@ -114,7 +114,7 @@ namespace GoF2Remake.Tests
             Assert.IsTrue(SaveGame.Save(1));
             Assert.IsTrue(SaveGame.Load(1));
             Assert.IsTrue(Hangar.IsSaleable(GalaxyMap.KhadorDriveItem), "past the Valkyrie campaign: free again");
-            Assert.IsFalse(Hangar.IsSaleable(131));
+            Assert.IsFalse(Hangar.IsSaleable(209));
         }
     }
 }

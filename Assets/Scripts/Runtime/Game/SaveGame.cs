@@ -895,6 +895,9 @@ namespace GoF2Remake.Data
             // 2026-10-10 kept that lock past the Valkyrie campaign, as the item number, on every Khador Drive bought or built
             // later; StoryMissionSelect drops it the same way.
             if (Session.CampaignMission != 77) Session.Unsaleable.Remove(GalaxyMap.KhadorDriveItem);
+            // Remake fix (Discord bug report 2026-11-28): the Alien Remains are locked from step 25 to the hand-over at 27 only;
+            // saves stuck with the lock past it get it off (GameRecord::load does the same once the game is won).
+            if (Session.CampaignMission < 24 || Session.CampaignMission > 27) Session.Unsaleable.Remove(131);
             if (s.version >= 3)
             {
                 Session.FreelanceMission = s.freelanceMission ?? new FreelanceMission();
