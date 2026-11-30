@@ -226,7 +226,7 @@ namespace GoF2Remake.Data
         {
             var data = db?.Item(item);
             if (data?.TypeId != 3) return false;
-            if (data.categoryId == 21 && HasCloakBay(ship)) return true;
+            if (data.categoryId == 21 && db.IntegratedCloak(ship) >= 0 && Settings.CloakBay) return true;
             int kind = Shop.KindOf(data);
             return db.EquipmentBays.TryGetValue(ship, out var kinds) && kinds.Contains(kind) &&
                 (kind != 18 || GalaxyMap.IsKhadorDrive(item));
@@ -235,12 +235,15 @@ namespace GoF2Remake.Data
         // Count only occupied, slot-consuming bays. Factory integrations are already exempt.
         public static int BaySlot(Database db, int ship, List<ItemStack> equipment)
         {
-            if (equipment == null || db == null) return 0;
+            if (equipment == null || db == null || equipment.Count == 0) return 0;
+            if (!db.EquipmentBays.ContainsKey(ship) && !(Settings.CloakBay && db.IntegratedCloak(ship) >= 0)) return 0;
+            var factory = db.BuiltInItems(ship);
             var occupied = new HashSet<int>();
             foreach (var e in equipment)
                 if (e != null && HasEquipmentBay(db, ship, e.item) &&
                     (!e.builtIn || Modding.ModPvpPiracy.RentalEquipmentOccupiesSlots) &&
-                    IntegratedItemDefault(db, ship, e) == null)
+                    IntegratedItemDefault(db, ship, e) == null &&
+                    !factory.Exists(b => b.item == e.item || (Replaceable(db.Item(e.item)) && Shop.KindOf(db.Item(b.item)) == Shop.KindOf(db.Item(e.item)))))
                     occupied.Add(Shop.KindOf(db.Item(e.item)));
             return occupied.Count;
         }
