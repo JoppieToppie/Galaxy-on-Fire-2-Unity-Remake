@@ -188,7 +188,7 @@ namespace GoF2Remake.Events
 
 
         static readonly string[] Triggers = { "died", "docked", "launched", "joined", "left", "entered", "kill", "cleared", "pvpkill", "respawned", "near", "hacked", "pad", "scanned" };
-        static readonly string[] MissionKeys = { "title", "offer", "client", "reward", "players", "stations", "kind", "starts", "chance", "takers", "repeat", "once" };
+        static readonly string[] MissionKeys = { "title", "offer", "client", "reward", "players", "stations", "kind", "starts", "chance", "takers", "repeat", "once", "races" };
 
         /// <summary>A bar mission's details: the Start node's Mission settings (the "mission &lt;key&gt; &lt;value&gt;" lines).</summary>
         public sealed class MissionInfo
@@ -196,6 +196,17 @@ namespace GoF2Remake.Events
             public const int DefaultChance = 35;
 
             public string name = "", title = "", offer = "", client = "", reward = "", starts = "";
+            public readonly List<string> races = new List<string>(); // empty: unrestricted; stable race references, never reputation
+            public bool AllowsRace(string identityKey)
+            {
+                if (races.Count == 0) return true;
+                if (!GoF2Remake.Multiplayer.PlayerIdentity.TryResolveRace(identityKey, out int race)) return false;
+                foreach (string reference in races)
+                    if (Modding.ModRaces.TryResolve(reference, null, out int allowed) && allowed == race) return true;
+                return false;
+            }
+            internal bool AllowsPilot(ulong client) => AllowsRace(EventHost.Local ? Session.PlayerIdentityRace :
+                GoF2Remake.Multiplayer.NetProfiles.StationPolicyRaceOf(GoF2Remake.Multiplayer.NetProfiles.AccountOf(client)));
             public readonly List<int> stations = new List<int>();   // offered at (none: at every station)
             public int minPlayers = 1, maxPlayers = 4;
             // "mission chance": the percentage of a station's bars offering it (EventMissions.Offered: decided for a while per
