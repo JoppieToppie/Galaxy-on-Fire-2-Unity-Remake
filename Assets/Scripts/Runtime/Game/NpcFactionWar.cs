@@ -154,6 +154,8 @@ namespace GoF2Remake.Data
                 this.attackerSupply = attackerSupply <= 0 ? 100 : Math.Clamp(attackerSupply, 50, 150);
             }
 
+            public float EquipmentFactor(bool defender) => 1f + ((defender ? defenderSupply : attackerSupply) - 100) / 200f;
+
             public int Tag(int slot) => FirstTag + (id - 1) * SlotsPerBattle + slot;
             public int Slot(int tag) => tag - Tag(0);
             public bool OwnsTag(int tag) => Slot(tag) >= 0 && Slot(tag) < SlotsPerBattle;
@@ -439,6 +441,7 @@ namespace GoF2Remake.Data
                 readonly Dictionary<int, int> owners = new Dictionary<int, int>();
                 readonly Dictionary<int, HashSet<int>> links = new Dictionary<int, HashSet<int>>();
                 readonly Dictionary<int, double> industry = new Dictionary<int, double>();
+                readonly HashSet<int> suppliedRaces = new HashSet<int>();
                 readonly bool economic;
                 public Logistics(Campaign campaign, Database db)
                 {
@@ -471,6 +474,7 @@ namespace GoF2Remake.Data
                                 industry[orbit] = production + (ModAdvancedEconomy.Production ? rule.Produced : 0) * weight;
                             }
                             supply[key] = row;
+                            if (row.target > 0) suppliedRaces.Add(race);
                         }
                     }
                 }
@@ -499,6 +503,9 @@ namespace GoF2Remake.Data
                             if (owners.TryGetValue(there, out int owner) && owner == race && visited.Add(there))
                                 queue.Enqueue((there, node.hops + 1));
                     }
+                    // A faction with economic data but no reachable supplier is cut off.
+                    if (total.target <= 0 && suppliedRaces.Contains(race))
+                        return readiness[key] = 100 - ModNpcFactionWar.LogisticsMaxPercent / 2;
                     return readiness[key] = SupplyReadiness(total.stock, total.target, total.output, total.demand,
                         ModNpcFactionWar.LogisticsMaxPercent);
                 }
@@ -511,6 +518,9 @@ namespace GoF2Remake.Data
                 double flowScore = demand > 0 ? Math.Clamp(output / demand - 1d, -1d, 1d) : output > 0 ? 0.5d : 0d;
                 return (int)Math.Round(100d + Math.Clamp(limit, 0, 50) * (0.75d * stockScore + 0.25d * flowScore));
             }
+
+            public static double AttritionWeight(bool defender, int defenderSupply, int attackerSupply) =>
+                Math.Clamp(defender ? attackerSupply : defenderSupply, 50, 150);
 
             // Weighted choice rather than always selecting the maximum: preserve contested fronts
             // and allow weaker factions to take opportunities.
