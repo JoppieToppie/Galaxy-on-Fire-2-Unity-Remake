@@ -9,6 +9,45 @@ namespace GoF2Remake.Tests
     public class AdvancedEconomyTests
     {
         [Test]
+        public void SystemMarketCombinesInventoryInsteadOfAveragingOrbitPrices()
+        {
+            // One tiny shortage and one large surplus should not get equal weight.
+            var market = new NetStock.SystemSupply();
+            market.Add(0, 20, 0);
+            market.Add(180, 100, 4);
+            Assert.AreEqual(180, market.Amount);
+            Assert.AreEqual(120, market.Target);
+            Assert.AreEqual(4, market.Hops);
+            Assert.AreEqual(1050, ModAdvancedEconomy.MarketUnitPrice(1000,
+                market.Amount, market.Target, 0, market.Hops, 100, 30, 50, 5, 10, true));
+        }
+
+        [Test]
+        public void SystemMarketWeightsImportDistanceByAvailableStock()
+        {
+            var market = new NetStock.SystemSupply();
+            market.Add(10, 100, 10);
+            market.Add(90, 100, 0);
+            market.Add(0, 100, 50);
+            Assert.AreEqual(100, market.Amount);
+            Assert.AreEqual(300, market.Target);
+            Assert.AreEqual(1, market.Hops);
+        }
+
+        [Test]
+        public void SystemMarketMarginalTradeUsesCombinedStock()
+        {
+            var market = new NetStock.SystemSupply();
+            market.Add(10, 100, 0);
+            market.Add(90, 100, 0);
+            int buy = ModAdvancedEconomy.TradeUnitPrice(1000, market.Amount,
+                market.Target, 0, market.Hops, 100, 30, 50, 5, 0, true);
+            int sell = ModAdvancedEconomy.TradeUnitPrice(1000, market.Amount - 1,
+                market.Target, 0, market.Hops, 100, 30, 50, 5, 0, false);
+            Assert.AreEqual(buy, sell, "a trade crosses the same system stock boundary in either orbit");
+        }
+
+        [Test]
         public void IdenticalCatalogueRowsDoNotRequireRebuild()
         {
             var first = new List<ItemStack> { new ItemStack(1, 12), new ItemStack(2, 7) };
