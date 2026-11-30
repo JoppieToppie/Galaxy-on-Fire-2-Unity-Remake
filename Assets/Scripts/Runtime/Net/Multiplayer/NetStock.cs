@@ -315,7 +315,7 @@ namespace GoF2Remake.Multiplayer
             Changed?.Invoke(station);
             GoF2Remake.UI.UiHooks.RefreshStationCredits?.Invoke();
         }
-        static float nextEconomyTick, nextFreightPulse, nextFreightDispatch;
+        static float nextEconomyTick, nextFreightPulse, nextFreightDispatch, nextLocalTrade;
         static bool economyDiagnosticStarted;
         static float nextEconomyDiagnosticWarning;
         static readonly List<Action> pending = new List<Action>();
@@ -344,7 +344,7 @@ namespace GoF2Remake.Multiplayer
             localSave = null;
             stocks.Clear();
             quotes.Clear(); priceTradePending = false;
-            nextEconomyTick = nextFreightPulse = nextFreightDispatch = 0;
+            nextEconomyTick = nextFreightPulse = nextFreightDispatch = nextLocalTrade = 0;
             economyDiagnosticStarted = false;
             nextEconomyDiagnosticWarning = 0;
             db = null;
@@ -712,11 +712,14 @@ namespace GoF2Remake.Multiplayer
             if (nextEconomyTick <= 0) nextEconomyTick = now + ModAdvancedEconomy.TickSeconds;
             if (freightClock && nextFreightPulse <= 0) nextFreightPulse = now + 1f;
             if (freightClock && nextFreightDispatch <= 0) nextFreightDispatch = now + ModAdvancedEconomy.FreightDispatchSeconds;
+            if (ModAdvancedEconomy.LocalOrbitTrade && nextLocalTrade <= 0) nextLocalTrade = now + ModAdvancedEconomy.LocalTradeSeconds;
+            bool localTradeDue = ModAdvancedEconomy.LocalOrbitTrade && now >= nextLocalTrade;
             bool economyDue = now >= nextEconomyTick;
             bool freightDue = freightClock && now >= nextFreightPulse;
             bool dispatchDue = freightClock && now >= nextFreightDispatch;
-            if (economyDue || freightDue || dispatchDue)
+            if (economyDue || freightDue || dispatchDue || localTradeDue)
             {
+                if (localTradeDue) nextLocalTrade = now + ModAdvancedEconomy.LocalTradeSeconds;
                 if (economyDue) nextEconomyTick = now + ModAdvancedEconomy.TickSeconds;
                 if (freightDue) nextFreightPulse = now + 1f;
                 if (dispatchDue) nextFreightDispatch = now + ModAdvancedEconomy.FreightDispatchSeconds;
@@ -753,10 +756,14 @@ namespace GoF2Remake.Multiplayer
                         changed.Add(station);
                     }
                 }
+                if (localTradeDue || economyDue && ModAdvancedEconomy.LocalOrbitTrade)
+                    AdvancedEconomyLedger.TickLocalOrbitTrade(db, Participates, changed);
                 if (local && (economyDue || dispatchDue)) PirateReports.Refresh(db);
-                var graph = ModAdvancedEconomy.RegionalTrade ? AdvancedEconomyRoutes.Cached(db) : null;
-                var incoming = AdvancedEconomyLedger.TickTrade(db, Participates, Pressure, changed, graph,
-                    advance: freightClock ? freightDue : economyDue, dispatch: freightClock ? dispatchDue : economyDue);
+                var graph = ModAdvancedEconomy.RegionalTrade && (economyDue || freightDue || dispatchDue) ? AdvancedEconomyRoutes.Cached(db) : null;
+                var incoming = economyDue || freightDue || dispatchDue
+                    ? AdvancedEconomyLedger.TickTrade(db, Participates, Pressure, changed, graph,
+                        advance: freightClock ? freightDue : economyDue, dispatch: freightClock ? dispatchDue : economyDue)
+                    : null;
                 if (economyDue && !local)
                 {
                     var autoGraph = ModAdvancedEconomy.AutomaticRoutes ? graph : null;
