@@ -28,6 +28,8 @@ namespace GoF2Remake.Multiplayer
         static float uploadTimer = UploadSeconds;
         static int outSeq;
         static long economyRevision;
+        internal static long EconomyRevision => economyRevision;
+        internal static bool CanRequestCompactTrade => CanResolveModJump && !ModJumpPending() && !WreckPickupPending();
 
         internal static void OnEconomyRevision(long revision)
         {

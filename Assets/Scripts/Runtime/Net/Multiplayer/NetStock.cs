@@ -74,7 +74,9 @@ namespace GoF2Remake.Multiplayer
 
         static bool priceTradePending;
         static long priceTradeSequence;
-        static int priceTradeStation, priceTradeItem;
+        static int priceTradeStation, priceTradeItem, priceTradeUnits;
+        static long priceTradeQuote;
+        static bool priceTradeBuy, priceTradeCompact;
         internal static bool PriceTradePending => priceTradePending;
 
         public static bool ManagedPricing(int station, int item) =>
@@ -278,18 +280,38 @@ namespace GoF2Remake.Multiplayer
         {
             units = Math.Min(500, units);
             if (!Ready || priceTradePending || !TryTotal(station, item, units, buy, out long quote)) return false;
-            int sequence = NetGame.IsServer && NetGame.PersistentHost ? 0 : NetProfileClient.UploadForStationStorage();
-            if (sequence == 0 && !(NetGame.IsServer && NetGame.PersistentHost)) return false;
+            bool host = NetGame.IsServer && NetGame.PersistentHost;
+            if (!host && !NetProfileClient.CanRequestCompactTrade) return false;
             priceTradePending = true;
             priceTradeStation = station; priceTradeItem = item;
-            NetState.Instance.EconomyTradeRpc(station, item, units, buy, quote, sequence, ++priceTradeSequence);
+            priceTradeUnits = units; priceTradeBuy = buy; priceTradeQuote = quote;
+            priceTradeCompact = !host;
+            long request = ++priceTradeSequence;
+            if (host) NetState.Instance.EconomyTradeRpc(station, item, units, buy, quote, 0, request);
+            else NetState.Instance.EconomyTradeCompactRpc(station, item, units, buy, quote, request,
+                NetProfileClient.EconomyRevision, Session.ShipIndex, Session.Credits, Shop.CargoOf(item),
+                Math.Max(0, Shop.FreeCargo(NetGame.Db)), Hangar.IsSaleable(item));
             return true;
         }
 
-        internal static void PriceTradeResult(int station, int item, int delta, long credits, string result, long request)
+        internal static void PriceTradeResult(int station, int item, int delta, long credits, string result, long request, bool needsUpload = false)
         {
             if (!priceTradePending || request != priceTradeSequence || station != priceTradeStation || item != priceTradeItem) return;
             priceTradePending = false;
+            // Only a refusal before settlement can request an upload. Retry at most once, with
+            // a new request sequence and the original quote. Never retry a committed transfer.
+            if (needsUpload && priceTradeCompact && delta == 0 && NetPlayer.Local?.InHangar == true && NetPlayer.Local.Station == station)
+            {
+                priceTradeCompact = false;
+                int sequence = NetProfileClient.UploadForStationStorage();
+                if (sequence != 0)
+                {
+                    priceTradePending = true;
+                    NetState.Instance.EconomyTradeRpc(station, item, priceTradeUnits, priceTradeBuy, priceTradeQuote, sequence, ++priceTradeSequence);
+                    return;
+                }
+            }
+            priceTradeCompact = false;
             if (!(NetGame.IsServer && NetGame.PersistentHost) && delta != 0)
             {
                 if (delta > 0) Shop.AddToCargo(item, delta); else Shop.RemoveFromCargo(item, -delta);
@@ -1006,12 +1028,12 @@ namespace GoF2Remake.Multiplayer
             ModAdvancedEconomy.At(station)?.ContainsKey(item) == true;
 
         internal static string HostPricedTrade(ulong client, int station, int item, int units, bool buy, long expected,
-            int uploadSequence, out int delta, out long credits)
+            int uploadSequence, out int delta, out long credits, bool compactValidated = false)
         {
             delta = 0; credits = 0;
             if (!HostManagedPricing(station, item) || !NetProfiles.Controls(client) ||
                 NetPlayerStations.ProfileWritesBlocked || !AdvancedEconomyLedger.CanJournal ||
-                !(NetGame.PersistentHost && client == NetGame.LocalId) && !NetProfiles.ConsumeActionUpload(client, uploadSequence))
+                !(NetGame.PersistentHost && client == NetGame.LocalId) && !compactValidated && !NetProfiles.ConsumeActionUpload(client, uploadSequence))
                 return "Economy unavailable or profile not synchronized. Try again.";
             var pilot = NetSquad.Find(client);
             string account = NetProfiles.AccountOf(client);

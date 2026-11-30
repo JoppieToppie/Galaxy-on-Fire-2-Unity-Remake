@@ -100,6 +100,7 @@ namespace GoF2Remake.Multiplayer
             public bool controller;
             public float acceptedAt;   // real time of the login or the last accepted upload (the earning allowance)
             public int acceptedUploadSequence, lastAcceptedUploadSequence;
+            public long lastCommodityRequest;
             public long economyRevision;
             public bool economyRevisionDirty;
         }
@@ -1154,6 +1155,38 @@ namespace GoF2Remake.Multiplayer
             }
         }
 
+        // The receipt sequence is scoped to the connected login; a repeated request can never
+        // settle another purchase, even when it has a valid quote and unchanged stock.
+        internal static bool BeginCommodityRequest(ulong client, long request)
+        {
+            if (!Controls(client) || request <= 0 || !logins.TryGetValue(client, out var login) ||
+                request <= login.lastCommodityRequest) return false;
+            login.lastCommodityRequest = request;
+            return true;
+        }
+
+        internal enum TradeBaseline { Match, NeedsUpload, Unavailable }
+
+        // Values sent by the client are only preconditions, not balances to be trusted or stored.
+        // If any trade-relevant value has changed locally, use the normal validated upload once.
+        internal static TradeBaseline CheckTradeBaseline(ulong client, int item, long revision,
+            int ship, long credits, int cargo, int room, bool saleable)
+        {
+            if (!Controls(client) || !logins.TryGetValue(client, out var login) ||
+                NetPlayerStations.ProfileWritesBlocked || revision != login.economyRevision || login.economyRevisionDirty ||
+                HasPendingDeath(login.account.id) || NetFactions.HasPendingReputation(login.account.id) ||
+                handovers.ContainsKey(login.account.id) || incoming.ContainsKey(client)) return TradeBaseline.Unavailable;
+            var pilot = NetSquad.Find(client);
+            if (pilot == null || pilot.HasRecordedDeath && pilot.RecordedDeathRequiresPenalty) return TradeBaseline.NeedsUpload;
+            var save = ReadSave(login.account.id);
+            if (save == null || save.ship != ship || pilot.ShipIndex != ship || save.credits != credits ||
+                SavedCargoAmount(save.cargo, item) != cargo || (save.unsaleable?.Contains(item) != true) != saleable ||
+                SavedCargoRoom(pilot, save) != room) return TradeBaseline.NeedsUpload;
+            // Do not leave a previously accepted upload available for a second action.
+            login.acceptedUploadSequence = 0;
+            return TradeBaseline.Match;
+        }
+
         internal static bool ConsumeActionUpload(ulong client, int sequence)
         {
             if (NetPlayerStations.ProfileWritesBlocked || sequence == 0 || !logins.TryGetValue(client, out var login) ||
@@ -1209,9 +1242,14 @@ namespace GoF2Remake.Multiplayer
             if (IsHostClient(pilot.OwnerClientId))
                 return Session.ShipIndex == ship.index ? Math.Max(0, Shop.FreeCargo(db)) : 0;
 
-            // Only the profile snapshot accepted immediately before the pickup is used here.
-            var save = ReadSave(account);
-            if (save == null || save.ship != ship.index) return 0;
+            return SavedCargoRoom(pilot, ReadSave(account));
+        }
+
+        static int SavedCargoRoom(NetPlayer pilot, SaveData save)
+        {
+            var db = NetGame.Db;
+            var ship = db?.Ship(pilot.ShipIndex);
+            if (ship == null || save == null || save.ship != ship.index) return 0;
             int baseCargo = ship.cargo;
             var kit = Modding.ModShipKits.CustomizationOf(ship.index);
             if (kit != null)

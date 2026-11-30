@@ -109,22 +109,48 @@ namespace GoF2Remake.Multiplayer
         [Rpc(SendTo.Server)]
         public void EconomyTradeRpc(int station, int item, int units, bool buy, long quote, int sequence, long request, RpcParams rpc = default)
         {
-            ulong client = rpc.Receive.SenderClientId;
+            ExecuteCommodityTrade(rpc.Receive.SenderClientId, station, item, units, buy, quote, sequence, request);
+        }
+
+        [Rpc(SendTo.Server)]
+        public void EconomyTradeCompactRpc(int station, int item, int units, bool buy, long quote, long request,
+            long revision, int ship, long balance, int cargo, int room, bool saleable, RpcParams rpc = default)
+        {
+            ExecuteCommodityTrade(rpc.Receive.SenderClientId, station, item, units, buy, quote, 0, request,
+                true, revision, ship, balance, cargo, room, saleable);
+        }
+
+        void ExecuteCommodityTrade(ulong client, int station, int item, int units, bool buy, long quote, int sequence, long request,
+            bool compact = false, long revision = 0, int ship = -1, long balance = 0, int cargo = 0, int room = 0, bool saleable = false)
+        {
             int delta = 0; long credits = 0;
+            bool needsUpload = false;
             string result = "Invalid or rate-limited commodity trade.";
             if (NetRateLimit.Allow(client, NetRateLimit.Kind.Trade) && NetGuard.Station(station) &&
-                NetGuard.Item(item) && NetGuard.DockedAt(client, station))
+                NetGuard.Item(item) && NetGuard.DockedAt(client, station) && units >= 1 && units <= 500 &&
+                NetStock.HostManagedPricing(station, item) && NetProfiles.BeginCommodityRequest(client, request))
             {
-                result = NetStock.HostPricedTrade(client, station, item, units, buy, quote, sequence, out delta, out credits);
-                dirtyStock.Add(station);
-                if (delta != 0) NetStock.AddSystemMarketRefreshes(dirtyStock);
+                var baseline = compact ? NetProfiles.CheckTradeBaseline(client, item, revision, ship, balance, cargo, room, saleable)
+                    : NetProfiles.TradeBaseline.Match;
+                if (baseline == NetProfiles.TradeBaseline.Match)
+                {
+                    result = NetStock.HostPricedTrade(client, station, item, units, buy, quote, sequence, out delta, out credits,
+                        compactValidated: compact);
+                    dirtyStock.Add(station);
+                    if (delta != 0) NetStock.AddSystemMarketRefreshes(dirtyStock);
+                }
+                else
+                {
+                    needsUpload = baseline == NetProfiles.TradeBaseline.NeedsUpload;
+                    result = needsUpload ? "Profile changes need synchronization before this trade." : "Profile update pending. Try the trade again shortly.";
+                }
             }
-            EconomyTradeResultRpc(station, item, delta, credits, result, request, RpcTarget.Single(client, RpcTargetUse.Temp));
+            EconomyTradeResultRpc(station, item, delta, credits, result, request, needsUpload, RpcTarget.Single(client, RpcTargetUse.Temp));
         }
 
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
-        void EconomyTradeResultRpc(int station, int item, int delta, long credits, string result, long request, RpcParams rpc = default) =>
-            NetStock.PriceTradeResult(station, item, delta, credits, result, request);
+        void EconomyTradeResultRpc(int station, int item, int delta, long credits, string result, long request, bool needsUpload, RpcParams rpc = default) =>
+            NetStock.PriceTradeResult(station, item, delta, credits, result, request, needsUpload);
 
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
         void ItemRefusedRpc(int station, int item, int price, int count, RpcParams rpc = default) => NetStock.ItemRefused(station, item, price, count);
