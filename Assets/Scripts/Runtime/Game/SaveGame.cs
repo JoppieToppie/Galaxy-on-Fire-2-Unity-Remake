@@ -67,6 +67,7 @@ namespace GoF2Remake.Data
         public float storyStepStart;
         public bool storyRadioPending;
         public int freelanceCompleted, storyCounter, voidInvasionSystem = -1, voidInvasionStation = -1, invasionDepartures;
+        public List<RacialMissionCount> racialFreelanceCompleted;
         public List<int> unsaleable;
         // version 3: the bar (agents live in recentStations)
         public FreelanceMission freelanceMission;
@@ -624,6 +625,7 @@ namespace GoF2Remake.Data
                 storyStepStart = Session.StoryStepStart,
                 storyRadioPending = Session.StoryRadioPending,
                 freelanceCompleted = Session.FreelanceCompleted,
+                racialFreelanceCompleted = new List<RacialMissionCount>(Session.RacialFreelanceCompleted),
                 storyCounter = Session.StoryCounter,
                 voidInvasionSystem = Session.VoidInvasionSystem,
                 voidInvasionStation = Session.VoidInvasionStation,
@@ -925,6 +927,7 @@ namespace GoF2Remake.Data
             Session.StoryStepStart = s.storyStepStart;
             Session.StoryRadioPending = s.storyRadioPending;
             Session.FreelanceCompleted = s.freelanceCompleted;
+            Session.RacialFreelanceCompleted = s.racialFreelanceCompleted ?? new List<RacialMissionCount>();
             Session.StoryCounter = s.storyCounter;
             Session.VoidInvasionSystem = s.voidInvasionSystem;
             Session.VoidInvasionStation = s.voidInvasionStation;
