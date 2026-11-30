@@ -96,6 +96,92 @@ namespace GoF2Remake.Multiplayer
                 ModAdvancedEconomy.ScarcityMarkup, ModAdvancedEconomy.SurplusDiscount, ModAdvancedEconomy.WarMarkup,
                 ModAdvancedEconomy.TransportCosts ? ModAdvancedEconomy.TransportPerHop : 0, ModAdvancedEconomy.SellSpread, buy);
 
+        // Aggregate quantities, not orbit price averages: a large producer contributes more than a
+        // small outpost. Freight distance is weighted by stock actually on hand, not by station count.
+        internal struct SystemSupply
+        {
+            long amount, target, weightedHops;
+            public int Amount => (int)Math.Min(int.MaxValue, amount);
+            public int Target => (int)Math.Min(int.MaxValue, target);
+            public int Hops => amount > 0 ? (int)Math.Round(weightedHops / (double)amount) : 0;
+            public void Add(int stock, int goal, int hops)
+            {
+                amount += Math.Max(0, stock);
+                target += Math.Max(0, goal);
+                weightedHops += (long)Math.Max(0, stock) * Math.Max(0, hops);
+            }
+        }
+
+        // Include configured NPC orbits at their saved/initial balances even before first docking;
+        // the visit-only option still controls simulation, not which markets count towards a quote.
+        static IEnumerable<int> MarketOrbits(Database database, int station)
+        {
+            var system = database.Systems.Find(s => s.index == Shop.SystemOf(database, station));
+            if (system?.stations == null) yield break;
+            foreach (int orbit in system.stations)
+                if (!Shop.UsesPlayerMarketplace(orbit) && !KaamoClub.StorageAt(orbit) &&
+                    ModAdvancedEconomy.At(orbit) != null) yield return orbit;
+        }
+
+        static SystemSupply AggregateSupply(Database database, int station, int item = -1)
+        {
+            var supply = new SystemSupply();
+            foreach (int orbit in MarketOrbits(database, station))
+            {
+                var rules = ModAdvancedEconomy.At(orbit);
+                if (item >= 0)
+                {
+                    if (!rules.TryGetValue(item, out var rule) || !ModAdvancedEconomy.Eligible(database, item)) continue;
+                    var balance = AdvancedEconomyLedger.Get(orbit, rule);
+                    supply.Add(balance.Amount, rule.Target, balance.ImportHops);
+                }
+                else foreach (var rule in rules.Values)
+                {
+                    if (!ModAdvancedEconomy.Eligible(database, rule.Item)) continue;
+                    var balance = AdvancedEconomyLedger.Get(orbit, rule);
+                    supply.Add(balance.Amount, rule.Target, balance.ImportHops);
+                }
+            }
+            return supply;
+        }
+
+        // Build a whole-system snapshot in one pass for the wire quote; the station's physical
+        // stock is encoded separately, so no aggregate quantity can be bought as local inventory.
+        static SortedDictionary<int, SystemSupply> SystemSupplies(Database database, int station)
+        {
+            var result = new SortedDictionary<int, SystemSupply>();
+            foreach (int orbit in MarketOrbits(database, station))
+                foreach (var rule in ModAdvancedEconomy.At(orbit).Values)
+                {
+                    if (!ModAdvancedEconomy.Eligible(database, rule.Item)) continue;
+                    var balance = AdvancedEconomyLedger.Get(orbit, rule);
+                    result.TryGetValue(rule.Item, out var supply);
+                    supply.Add(balance.Amount, rule.Target, balance.ImportHops);
+                    result[rule.Item] = supply;
+                }
+            return result;
+        }
+
+        static int MarketPressure(Database database, int station) =>
+            ModAdvancedEconomy.SystemPressure(database, Shop.SystemOf(database, station));
+
+        // Only occupied NPC shops need price-only updates. Local stock remains independent.
+        internal static void AddSystemMarketRefreshes(HashSet<int> changed)
+        {
+            if (!ModAdvancedEconomy.DynamicPricing || !AdvancedEconomyLedger.Active || changed.Count == 0 || db == null) return;
+            var systems = new HashSet<int>();
+            foreach (int station in changed) systems.Add(Shop.SystemOf(db, station));
+            if (AdvancedEconomyLedger.LocalActive)
+            {
+                int station = Session.StationIndex;
+                if (station >= 0 && systems.Contains(Shop.SystemOf(db, station)) && LocalParticipates(station)) changed.Add(station);
+                return;
+            }
+            foreach (var player in NetPlayer.All)
+                if (player != null && player.IsSpawned && player.InHangar && Shared(player.Station) &&
+                    systems.Contains(Shop.SystemOf(db, player.Station))) changed.Add(player.Station);
+        }
+
         // Managed multiplayer commodities retain the authoritative transaction RPC; other
         // goods and hulls retain their existing stock/purchase protocols.
         public static int? NpcMarketPrice(int station, int item, int basis, bool buy)
@@ -107,39 +193,31 @@ namespace GoF2Remake.Multiplayer
                 return null;
 
             int amount = 0, target = 0, pressure = 0, hops = 0;
-            long weightedHops = 0;
             var database = Database.Shared;
+            if (database == null) return null;
+            if (item >= 0) basis = Shop.SystemItemPrice(database, station, item);
             if (AdvancedEconomyLedger.LocalActive)
             {
                 EnsureLocalSession();
-                if (database == null) return null;
-                pressure = ModAdvancedEconomy.Pressure(database, station);
-                var rules = ModAdvancedEconomy.At(station);
-                if (item >= 0 && rules != null && rules.TryGetValue(item, out var own) &&
-                    ModAdvancedEconomy.Eligible(database, item))
+                pressure = MarketPressure(database, station);
+                if (item >= 0)
                 {
-                    var b = AdvancedEconomyLedger.Get(station, own);
-                    return UnitPrice(basis, b.Amount, own.Target, pressure, b.ImportHops, buy);
+                    var own = AggregateSupply(database, station, item);
+                    if (own.Target > 0)
+                        return UnitPrice(basis, own.Amount, own.Target, pressure, own.Hops, buy);
                 }
-                if (rules != null)
-                    foreach (var rule in rules.Values)
-                    {
-                        if (!ModAdvancedEconomy.Eligible(database, rule.Item)) continue;
-                        var b = AdvancedEconomyLedger.Get(station, rule);
-                        amount += b.Amount; target += rule.Target;
-                        weightedHops += (long)b.Amount * b.ImportHops;
-                    }
-                hops = amount > 0 ? (int)Math.Round(weightedHops / (double)amount) : 0;
+                var market = AggregateSupply(database, station);
+                amount = market.Amount; target = market.Target; hops = market.Hops;
             }
             else
             {
                 if (!Shared(station)) return null;
                 if (item >= 0 && quotes.TryGetValue((station, item), out var own))
-                    return UnitPrice(basis, own.stock, own.target, own.pressure, own.hops, buy);
+                    return UnitPrice(own.basis, own.stock, own.target, own.pressure, own.hops, buy);
                 if (marketQuotes.TryGetValue(station, out var market))
                     (amount, target, pressure, hops) = market;
-                else if (database != null)
-                    pressure = ModAdvancedEconomy.Pressure(database, station);
+                else
+                    pressure = MarketPressure(database, station);
             }
             return ModAdvancedEconomy.MarketUnitPrice(basis, amount, target, pressure, hops,
                 ModAdvancedEconomy.ScarcityMarkup, ModAdvancedEconomy.SurplusDiscount, ModAdvancedEconomy.WarMarkup,
@@ -150,7 +228,9 @@ namespace GoF2Remake.Multiplayer
         {
             total = 0;
             if (!ManagedPricing(station, item) || !quotes.TryGetValue((station, item), out var q) ||
-                units < 1 || units > 500 || (buy && units > q.stock)) return false;
+                units < 1 || units > 500) return false;
+            // The quote's stock is system-wide, but only the current shop can fulfil the order.
+            if (buy && units > (Session.RecentStations.Find(s => s.station == station)?.items.Find(s => s.item == item)?.amount ?? 0)) return false;
             for (int i = 0; i < units; i++)
             {
                 int list = UnitPrice(q.basis, q.stock + (buy ? -i : i), q.target, q.pressure, q.hops, buy);
@@ -164,7 +244,7 @@ namespace GoF2Remake.Multiplayer
             if (!quotes.TryGetValue((station, item), out var q) ||
                 !TryPrice(station, item, true, out int buy) || !TryPrice(station, item, false, out int sell)) return "";
             string supply = q.stock < q.target ? $"Shortage {q.target - q.stock:N0} t" : q.stock > q.target ? $"Surplus {q.stock - q.target:N0} t" : "Balanced";
-            return $"Next unit: Buy {buy:N0} / Sell {sell:N0} cr • Stock {q.stock:N0}/{q.target:N0} t • {supply} • War {q.pressure}% • Import {q.hops} hops";
+            return $"Next unit: Buy {buy:N0} / Sell {sell:N0} cr • System stock {q.stock:N0}/{q.target:N0} t • {supply} • War {q.pressure}% • Import {q.hops} hops";
         }
 
         public static bool RequestPricedTrade(int station, int item, int units, bool buy)
@@ -650,8 +730,9 @@ namespace GoF2Remake.Multiplayer
                 if (economyDue && !local && ModAdvancedEconomy.DynamicPricing)
                     foreach (var player in NetPlayer.All)
                         if (player != null && player.IsSpawned && player.InHangar &&
-                            stocks.ContainsKey(player.Station) && ModAdvancedEconomy.At(player.Station) != null && Participates(player.Station))
+                            stocks.ContainsKey(player.Station) && Shared(player.Station))
                             changed.Add(player.Station);
+                AddSystemMarketRefreshes(changed);
                 foreach (int station in changed)
                     if (local)
                     {
@@ -903,8 +984,9 @@ namespace GoF2Remake.Multiplayer
                 return "This commodity cannot be traded.";
             var rule = ModAdvancedEconomy.At(station)[item];
             var balance = AdvancedEconomyLedger.Get(station, rule);
-            int basis = Shop.PriceList(db, station, new[] { item })[0];
-            int pressure = ModAdvancedEconomy.Pressure(db, station);
+            int basis = Shop.SystemItemPrice(db, station, item);
+            int pressure = MarketPressure(db, station);
+            var supply = AggregateSupply(db, station, item);
             if (buy && (units > balance.Amount || units > NetProfiles.WreckSalvageCargoRoom(pilot, account)))
                 return "Not enough stock or cargo capacity.";
             if (!buy && (units > rule.Maximum - balance.Amount || units > NetProfiles.CargoAmount(account, item)))
@@ -913,7 +995,7 @@ namespace GoF2Remake.Multiplayer
             string faction = null;
             for (int i = 0; i < units; i++)
             {
-                int list = UnitPrice(basis, balance.Amount + (buy ? -i : i), rule.Target, pressure, balance.ImportHops, buy);
+                int list = UnitPrice(basis, supply.Amount + (buy ? -i : i), supply.Target, pressure, supply.Hops, buy);
                 total += NetFactions.EconomyPrice(client, station, list, buy, buy && i >= balance.Resale ? 1 : 0,
                     out string owner, out long unitTax);
                 if (unitTax > 0) { faction = owner; tax += unitTax; }
@@ -1064,20 +1146,17 @@ namespace GoF2Remake.Multiplayer
             if (ModAdvancedEconomy.DynamicPricing && AdvancedEconomyLedger.Active)
             {
                 sb.Append('|');
-                var rules = ModAdvancedEconomy.At(station);
                 bool first = true;
-                int pressure = rules != null ? ModAdvancedEconomy.Pressure(db, station) : 0;
-                if (rules != null)
-                    foreach (var rule in rules.Values)
-                    {
-                        if (!ModAdvancedEconomy.Eligible(db, rule.Item)) continue;
-                        var balance = AdvancedEconomyLedger.Get(station, rule);
-                        int basis = Shop.PriceList(db, station, new[] { rule.Item })[0];
-                        if (!first) sb.Append(',');
-                        first = false;
-                        sb.Append(rule.Item).Append(':').Append(basis).Append(':').Append(balance.Amount).Append(':')
-                            .Append(rule.Target).Append(':').Append(pressure).Append(':').Append(balance.ImportHops);
-                    }
+                int pressure = MarketPressure(db, station);
+                foreach (var pair in SystemSupplies(db, station))
+                {
+                    int basis = Shop.SystemItemPrice(db, station, pair.Key);
+                    var supply = pair.Value;
+                    if (!first) sb.Append(',');
+                    first = false;
+                    sb.Append(pair.Key).Append(':').Append(basis).Append(':').Append(supply.Amount).Append(':')
+                        .Append(supply.Target).Append(':').Append(pressure).Append(':').Append(supply.Hops);
+                }
             }
             return sb.ToString();
         }
