@@ -497,8 +497,7 @@ namespace GoF2Remake.Events
             return string.Join(GS.ToString(), list);
         }
 
-        /// <summary>Single player (remake, a modder's request): a bar mission's "Starts when" holds and, with "Only once", it
-        /// isn't done yet. A session's bars ignore both: the server has no one player's game to ask.</summary>
+        /// <summary>Persistent multiplayer: evaluate the requirements against the requesting character, never the host's Session.</summary>
         internal static bool StartableForPilot(EventRunner.MissionInfo m, ulong client)
         {
             if (m.builtIn) return true; // existing built-in multiplayer events retain their behaviour
