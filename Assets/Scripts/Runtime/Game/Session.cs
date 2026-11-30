@@ -323,6 +323,8 @@ namespace GoF2Remake.Data
         public static List<ItemStack> ValkyrieItems = new List<ItemStack>();
         public static List<StoredShip> ValkyrieShips = new List<StoredShip>();
         public static int LastHome = -1;
+        /// <summary>Remake: the Valkyrie's own VIP Card bought (Valkyrie.WithVip; saved).</summary>
+        public static bool ValkyrieVip;
         /// <summary>Remake mods: the mods' new-game options switched on for this game ("mod_id:option_id",
         /// Modding.ModGameOptions; saved).</summary>
         public static HashSet<string> ModGameOptions = new HashSet<string>();
@@ -676,6 +678,7 @@ namespace GoF2Remake.Data
             ValkyrieItems = new List<ItemStack>();
             ValkyrieShips = new List<StoredShip>();
             LastHome = -1;
+            ValkyrieVip = false;
             ModGameOptions = new HashSet<string>();
             ShipBuilds = new Dictionary<string, string>();
             GraphQuestsDone = new HashSet<string>();

@@ -157,6 +157,7 @@ namespace GoF2Remake.Data
         public List<ItemStack> valkyrieItems;     // (remake) its own storage (Session.ValkyrieItems / ValkyrieShips)
         public List<StoredShip> valkyrieShips;
         public int lastHome = -1;                 // (remake) Session.LastHome
+        public bool valkyrieVip;                  // (remake) the Valkyrie's VIP Card (Session.ValkyrieVip)
         // (remake, no version of its own) the ships bought or built, by reference (Session.ShipsBought: "12", "mod:id")
         public List<string> shipsBought;
         // (remake, no version of its own) the mods' medals earned (Session.ModMedals: "mod_id:id|tier") and the kills by
@@ -560,7 +561,7 @@ namespace GoF2Remake.Data
                 wasteTons = Session.WasteTons, wasteDry = Session.WasteDry, wasteSinceRare = Session.WasteSinceRare,
                 facilities = new List<Facility>(Session.Facilities), facilitySlots = Session.FacilitySlots,
                 valkyrieStage = Session.ValkyrieStage, valkyrieReadyAt = Session.ValkyrieReadyAt, valkyrieDelivered = (int[])Session.ValkyrieDelivered.Clone(),
-                valkyrieItems = Session.ValkyrieItems, valkyrieShips = Session.ValkyrieShips, lastHome = Session.LastHome,
+                valkyrieItems = Session.ValkyrieItems, valkyrieShips = Session.ValkyrieShips, lastHome = Session.LastHome, valkyrieVip = Session.ValkyrieVip,
                 shipsBought = new List<string>(Session.ShipsBought),
                 modMedals = Session.ModMedals.Select(kv => kv.Key + "|" + kv.Value).ToList(),
                 stockSeen = Session.StockSeen.Select(kv => kv.Key + "|" + kv.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToList(),
@@ -859,6 +860,7 @@ namespace GoF2Remake.Data
             Session.ValkyrieItems = s.valkyrieItems ?? new List<ItemStack>();
             Session.ValkyrieShips = s.valkyrieShips ?? new List<StoredShip>();
             Session.LastHome = s.lastHome;
+            Session.ValkyrieVip = s.valkyrieVip;
             Session.ShipsBought = new HashSet<string>(s.shipsBought ?? new List<string>());
             Session.ModMedals = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (var e in s.modMedals ?? new List<string>())

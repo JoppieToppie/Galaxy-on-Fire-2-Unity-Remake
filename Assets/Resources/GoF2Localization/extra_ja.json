@@ -4752,5 +4752,10 @@
   "crewLeftStoredValkyrie": "{0} がクルーを離れました。{1} はValkyrieに停めてあります。",
   "bpShipStoredValkyrie": "{0} はValkyrieに停めてあります。",
   "crewHaulStoredValkyrie": "{0} がValkyrieに {1} t を保管しました。",
-  "facilityCourse": "針路を設定"
+  "facilityCourse": "針路を設定",
+  "valkyrieVip": "Valkyrie VIPカード",
+  "valkyrieVipRow": "Valkyrieの施設が{0}%引き",
+  "valkyrieVipText": "VIP会員はValkyrie自身の施設の建設・強化・修理が{0}%引きになります（ここから派遣する作業班を含む）。",
+  "valkyrieVipConfirm": "Valkyrie VIPカードを{0}で購入しますか？",
+  "valkyrieVipBought": "ようこそ、VIP！ Valkyrieの施設の建設・強化・修理が{0}%引きになりました。"
 }

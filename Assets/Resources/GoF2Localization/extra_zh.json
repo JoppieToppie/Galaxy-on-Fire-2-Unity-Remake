@@ -4752,5 +4752,10 @@
   "crewLeftStoredValkyrie": "{0} 离开了你的船员队伍。其 {1} 停在Valkyrie上。",
   "bpShipStoredValkyrie": "你的 {0} 停在Valkyrie上。",
   "crewHaulStoredValkyrie": "{0} 在Valkyrie存放了 {1} 吨。",
-  "facilityCourse": "设定航线"
+  "facilityCourse": "设定航线",
+  "valkyrieVip": "Valkyrie VIP卡",
+  "valkyrieVipRow": "Valkyrie设施{0}%折扣",
+  "valkyrieVipText": "VIP会员在建造、升级和修理Valkyrie自身的设施时享受{0}%折扣，包括从这里派出的工作队。",
+  "valkyrieVipConfirm": "以 {0} 购买Valkyrie VIP卡？",
+  "valkyrieVipBought": "欢迎登舰，VIP！你现在建造、升级和修理Valkyrie的设施时享受{0}%折扣。"
 }

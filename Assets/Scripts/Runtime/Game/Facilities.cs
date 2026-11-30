@@ -254,7 +254,7 @@ namespace GoF2Remake.Data
         public static long Price(Database db, int station, int tier)
         {
             double basePrice = (double)BaseRate(db, station) * PaybackHours * TierCost[System.Math.Clamp(tier, 1, MaxTier)];
-            return (long)(System.Math.Round(basePrice / 1000.0) * 1000.0);
+            return Valkyrie.WithVip((long)(System.Math.Round(basePrice / 1000.0) * 1000.0), station);   // the Valkyrie's VIP Card
         }
 
         /// <summary>The two construction goods and the tons of each the next tier takes from the hold.</summary>
@@ -338,7 +338,7 @@ namespace GoF2Remake.Data
         {
             if (f == null) return 0;
             double worth = UnitsPerHour(db, f.station, f.item, f.tier) * Value(db, f.item) * (remote ? Valkyrie.CrewCost : 1f);
-            return (long)System.Math.Round(worth * (Broken(f) ? BreakdownHours : MaintenanceHours * Wear(f)));
+            return Valkyrie.WithVip((long)System.Math.Round(worth * (Broken(f) ? BreakdownHours : MaintenanceHours * Wear(f))), f.station);
         }
 
         /// <summary>From another station: a crew from the rebuilt Valkyrie can repair it.</summary>

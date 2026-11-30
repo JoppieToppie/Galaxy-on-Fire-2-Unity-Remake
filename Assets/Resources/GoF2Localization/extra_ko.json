@@ -4752,5 +4752,10 @@
   "crewLeftStoredValkyrie": "{0}이(가) 승무원에서 떠났습니다. {1}은(는) Valkyrie에 세워져 있습니다.",
   "bpShipStoredValkyrie": "{0}이(가) Valkyrie에 세워져 있습니다.",
   "crewHaulStoredValkyrie": "{0}이(가) Valkyrie에 {1} t를 보관했습니다.",
-  "facilityCourse": "항로 설정"
+  "facilityCourse": "항로 설정",
+  "valkyrieVip": "Valkyrie VIP 카드",
+  "valkyrieVipRow": "Valkyrie 시설 {0}% 할인",
+  "valkyrieVipText": "VIP 회원은 Valkyrie 자체 시설의 건설, 업그레이드, 수리를 {0}% 할인받습니다(여기서 보내는 작업반 포함).",
+  "valkyrieVipConfirm": "Valkyrie VIP 카드를 {0}에 구입하시겠습니까?",
+  "valkyrieVipBought": "환영합니다, VIP! 이제 Valkyrie 시설의 건설, 업그레이드, 수리를 {0}% 할인받습니다."
 }

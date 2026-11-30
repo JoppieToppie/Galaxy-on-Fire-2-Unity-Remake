@@ -4752,5 +4752,10 @@
   "crewLeftStoredValkyrie": "{0} hat deine Crew verlassen. Ihre {1} steht auf der Valkyrie.",
   "bpShipStoredValkyrie": "Deine {0} steht auf der Valkyrie.",
   "crewHaulStoredValkyrie": "{0} hat {1} t auf der Valkyrie eingelagert.",
-  "facilityCourse": "Kurs setzen"
+  "facilityCourse": "Kurs setzen",
+  "valkyrieVip": "Valkyrie-VIP-Karte",
+  "valkyrieVipRow": "{0}% Rabatt auf die Anlagen der Valkyrie",
+  "valkyrieVipText": "Die VIP-Mitgliedschaft gibt {0}% Rabatt auf Bau, Ausbau und Reparatur der eigenen Anlagen der Valkyrie, von hier geschickte Crews eingeschlossen.",
+  "valkyrieVipConfirm": "Die Valkyrie-VIP-Karte für {0} kaufen?",
+  "valkyrieVipBought": "Willkommen an Bord, VIP! Du erhältst jetzt {0}% Rabatt auf Bau, Ausbau und Reparatur der Anlagen der Valkyrie."
 }

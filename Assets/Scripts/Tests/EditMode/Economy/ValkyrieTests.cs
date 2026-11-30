@@ -4,7 +4,7 @@
 // Kaamo Club.
 // Expected: only in a finished GoF2 campaign with the rule on; goods delivered over several trips, the stage paid and
 // timed; orbit 101 dockable again once done; then it has a storage of its own (the club's stays apart; hulls kept
-// elsewhere go to the home last docked at) and sells the VIP Card; two home facilities need no slot, offer the best of
+// elsewhere go to the home last docked at) and sells its own VIP Card (a facility discount there); two home facilities need no slot, offer the best of
 // every kind and wear slower; remote repairs cost CrewCost times as much; the state survives the save's JSON.
 
 using System.Collections.Generic;
@@ -89,8 +89,8 @@ namespace GoF2Remake.Tests
             Assert.IsTrue(KaamoClub.HasStorage);
             Assert.IsTrue(KaamoClub.StorageAt(Valkyrie.Station));
             Assert.IsFalse(KaamoClub.StorageAt(KaamoClub.Station), "the club is not the player's");
-            Assert.IsTrue(KaamoClub.VipForSale || !Session.KaamoUpgradesEnabled || Settings.KaamoVipMode != Settings.KaamoVipCard,
-                "the VIP Card on sale there");
+            Assert.IsTrue(Valkyrie.VipForSale, "its own VIP Card on sale there");
+            Assert.IsFalse(KaamoClub.VipForSale, "not the club's");
             Assert.IsTrue(KaamoClub.Store(12, 0, new List<int>()), "a hull kept elsewhere goes to the only home");
             Assert.AreEqual(1, Session.ValkyrieShips.Count);
             Assert.AreEqual(0, Session.KaamoShips.Count);
@@ -148,6 +148,35 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void ItsVipCardDiscountsItsFacilitiesOnly()
+        {
+            var db = Db;
+            Assert.IsFalse(Valkyrie.VipForSale, "nothing to sell before it stands");
+            Rebuild();
+            int other = db.Stations.Find(st => st.techLevel == 5 && Facilities.Offered(db, st.index)).index;
+            long home = Facilities.Price(db, Valkyrie.Station, 1), away = Facilities.Price(db, other, 1);
+            Session.Credits = Valkyrie.VipPrice - 1;
+            Assert.IsFalse(Valkyrie.BuyVip(), "short of credits");
+            Session.Credits = Valkyrie.VipPrice;
+            Assert.IsTrue(Valkyrie.BuyVip());
+            Assert.AreEqual(0, Session.Credits);
+            Assert.IsFalse(Valkyrie.VipForSale, "bought once");
+            Assert.AreEqual(home - home * Valkyrie.VipDiscountPercent / 100, Facilities.Price(db, Valkyrie.Station, 1));
+            Assert.AreEqual(away, Facilities.Price(db, other, 1), "only at the Valkyrie");
+            Assert.IsFalse(KaamoClub.VipDiscount, "nothing to do with the club's card");
+            Session.Credits = 100000000;
+            Session.Cargo = new List<ItemStack>();
+            foreach (var (item, tons) in Facilities.Materials(db, Valkyrie.Station, 1)) Shop.AddToCargo(item, tons);
+            Assert.IsTrue(Facilities.Buy(db, Valkyrie.Station, Facilities.Choices(db, Valkyrie.Station)[0]));
+            var f = Facilities.At(Valkyrie.Station);
+            Session.PlaySeconds = f.readyAt + 3600f;
+            Session.ValkyrieVip = false;
+            long full = Facilities.RepairCost(db, f);
+            Session.ValkyrieVip = true;
+            Assert.AreEqual(full - full * Valkyrie.VipDiscountPercent / 100, Facilities.RepairCost(db, f), "repairs too");
+        }
+
+        [Test]
         public void RemoteRepairsNeedTheValkyrie()
         {
             var db = Db;
@@ -174,6 +203,7 @@ namespace GoF2Remake.Tests
             Session.ValkyrieShips = new List<StoredShip> { new StoredShip(12, 0, new List<int>(), null) };
             Session.ValkyrieItems = new List<ItemStack> { new ItemStack(155, 9) };
             Session.LastHome = Valkyrie.Station;
+            Session.ValkyrieVip = true;
             Assert.IsTrue(SaveGame.TryParse(SaveGame.SnapshotJson(), Database.Load(), out var back, out string problem), problem);
             Assert.AreEqual(2, back.valkyrieStage);
             Assert.AreEqual(1234f, back.valkyrieReadyAt);
@@ -181,6 +211,7 @@ namespace GoF2Remake.Tests
             Assert.AreEqual(12, back.valkyrieShips[0].ship);
             Assert.AreEqual(9, back.valkyrieItems[0].amount);
             Assert.AreEqual(Valkyrie.Station, back.lastHome);
+            Assert.IsTrue(back.valkyrieVip);
             back.valkyrieStage = 9;
             Assert.IsFalse(SaveGame.TryParse(UnityEngine.JsonUtility.ToJson(back), Database.Load(), out _, out problem), "a stage past the last");
         }

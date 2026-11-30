@@ -4752,5 +4752,10 @@
   "crewLeftStoredValkyrie": "{0} a quitté votre équipage. Son {1} est garé sur la Valkyrie.",
   "bpShipStoredValkyrie": "Votre {0} est garé sur la Valkyrie.",
   "crewHaulStoredValkyrie": "{0} a entreposé {1} t sur la Valkyrie.",
-  "facilityCourse": "Tracer la route"
+  "facilityCourse": "Tracer la route",
+  "valkyrieVip": "Carte VIP de la Valkyrie",
+  "valkyrieVipRow": "{0} % de remise sur les installations de la Valkyrie",
+  "valkyrieVipText": "L'adhésion VIP donne {0} % de remise sur la construction, l'amélioration et la réparation des installations de la Valkyrie, équipes envoyées d'ici comprises.",
+  "valkyrieVipConfirm": "Acheter la carte VIP de la Valkyrie pour {0} ?",
+  "valkyrieVipBought": "Bienvenue à bord, VIP ! Vous bénéficiez désormais de {0} % de remise sur la construction, l'amélioration et la réparation des installations de la Valkyrie."
 }

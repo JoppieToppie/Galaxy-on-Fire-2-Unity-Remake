@@ -4752,5 +4752,10 @@
   "crewLeftStoredValkyrie": "غادر {0} طاقمك. سفينته {1} مركونة على فالكيري.",
   "bpShipStoredValkyrie": "{0} مركونة على فالكيري.",
   "crewHaulStoredValkyrie": "خزّن {0} {1} طن على فالكيري.",
-  "facilityCourse": "حدد المسار"
+  "facilityCourse": "حدد المسار",
+  "valkyrieVip": "بطاقة VIP لفالكيري",
+  "valkyrieVipRow": "خصم {0}% على منشآت فالكيري",
+  "valkyrieVipText": "تمنحك عضوية VIP خصمًا بنسبة {0}% على بناء منشآت فالكيري الخاصة وترقيتها وإصلاحها، بما في ذلك الطواقم المرسلة من هنا.",
+  "valkyrieVipConfirm": "أتشتري بطاقة VIP لفالكيري مقابل {0}؟",
+  "valkyrieVipBought": "مرحبًا بك على متنها يا VIP! تحصل الآن على خصم {0}% على بناء منشآت فالكيري وترقيتها وإصلاحها."
 }

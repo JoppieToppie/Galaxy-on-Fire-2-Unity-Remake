@@ -117,6 +117,26 @@ namespace GoF2Remake.Data
             return true;
         }
 
+        // ---- its VIP Card (the user: "give the vip card a facility discount at the Valkyrie, should be its own item and
+        // nothing to do with kaamo"): sold in the Valkyrie's Store tab, VipDiscountPercent off building, upgrading and
+        // repairing the Valkyrie's own facilities. The Kaamo Club's card is another (KaamoClub.Vip*).
+        public const long VipPrice = 1000000;
+        public const int VipDiscountPercent = 20;
+
+        public static bool VipForSale => Rebuilt && !Session.ValkyrieVip;
+
+        public static bool BuyVip()
+        {
+            if (!VipForSale || Session.Credits < VipPrice) return false;
+            Session.Credits -= VipPrice;
+            Session.ValkyrieVip = true;
+            return true;
+        }
+
+        /// <summary>A facility price at 'station' with the card: VipDiscountPercent off at the Valkyrie, else as it is.</summary>
+        public static long WithVip(long price, int station) =>
+            IsHome(station) && Session.ValkyrieVip && price > 0 ? price - price * VipDiscountPercent / 100 : price;
+
         public static string StageName(int stage) => stage switch
         {
             0 => Localization.Extra("valkyrieStageHull", "Hull frame"),

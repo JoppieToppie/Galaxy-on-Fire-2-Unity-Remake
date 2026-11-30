@@ -363,9 +363,13 @@ ship trade); the UI is `HangarWindow` (tabs Ship / Shop in `UI/Station`, styles 
     `Ships` are its lists (`Session.KaamoItems` / `KaamoShips` stay the club's own: medal 37 counts the club's). Texts
     name it: the `...Valkyrie` keys (`shipDeliveryChoiceValkyrie`, `shipDeliveredValkyrie`, `crewLeftStoredValkyrie`,
     `bpShipStoredValkyrie`, `loungeShipAtValkyrie`, `crewDismissValkyrie`, `crewHaulStoredValkyrie`) when
-    `KaamoClub.HomeIsValkyrie`. The VIP Card is on sale in its Store tab too and the storage tools work there
-    (`VipForSale` / `VipFeatures` / `VipDiscount` take `HasStorage`; one card, its discount still at the club's
-    mechanics, the only ones). The map's orange house on Herjaza. Not the club's mechanics or dealer.
+    `KaamoClub.HomeIsValkyrie`. The storage tools work there (`KaamoClub.VipFeatures` takes `HasStorage`). The map's
+    orange house on Herjaza. Not the club's mechanics, dealer or VIP Card.
+  - Its own VIP Card (the user: "a facility discount at the Valkyrie, should be its own item and nothing to do with
+    kaamo"): the first row of its Store tab while not bought (`Valkyrie.VipForSale`, `HangarWindowKaamoVip.ValkyrieCard`),
+    1 M, `VipDiscountPercent` 20 % off building, upgrading and repairing the Valkyrie's own facilities (crews sent from
+    there to them too; `Valkyrie.WithVip` in `Facilities.Price` / `RepairCost`); none of the Kaamo rules (upgrade limit,
+    VIP mode) apply. Saved `valkyrieVip`.
   - Two home facilities (`Valkyrie.HomeBays`; `Facility.bay` 0 / 1, every other station one spot, `Facilities.Bays` /
     `FreeBay`, the rules take the bay with the station, the screen keys rows by station and bay, the breakdown roll adds
     the bay): no slot (`Facilities.SlotsUsed` skips them), the station counts as tech level 10 (the top output rate) and

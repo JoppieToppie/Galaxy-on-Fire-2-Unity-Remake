@@ -4752,5 +4752,10 @@
   "crewLeftStoredValkyrie": "{0} ने आपका दल छोड़ दिया। उनका {1} Valkyrie पर खड़ा है।",
   "bpShipStoredValkyrie": "आपका {0} Valkyrie पर खड़ा है।",
   "crewHaulStoredValkyrie": "{0} ने Valkyrie पर {1} t जमा किया।",
-  "facilityCourse": "मार्ग तय करें"
+  "facilityCourse": "मार्ग तय करें",
+  "valkyrieVip": "Valkyrie VIP कार्ड",
+  "valkyrieVipRow": "Valkyrie की सुविधाओं पर {0}% छूट",
+  "valkyrieVipText": "VIP सदस्यता Valkyrie की अपनी सुविधाएँ बनाने, अपग्रेड करने और ठीक करने पर {0}% छूट देती है, यहाँ से भेजे दल समेत।",
+  "valkyrieVipConfirm": "Valkyrie VIP कार्ड {0} में खरीदें?",
+  "valkyrieVipBought": "स्वागत है, VIP! अब आपको Valkyrie की सुविधाएँ बनाने, अपग्रेड करने और ठीक करने पर {0}% छूट मिलती है।"
 }
