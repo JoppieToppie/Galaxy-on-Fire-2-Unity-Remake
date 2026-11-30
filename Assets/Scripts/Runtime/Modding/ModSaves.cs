@@ -77,7 +77,7 @@ namespace GoF2Remake.Modding
                     if (st == null || !Changed(st.item)) continue;
                     int n = Map(st.item);
                     if (n >= 0) { st.item = n; continue; }
-                    if (pay && price.TryGetValue(st.item, out int p)) refund += p * Math.Max(1, st.amount);
+                    if (pay && !st.builtIn && price.TryGetValue(st.item, out int p)) refund += p * Math.Max(1, st.amount);
                     l.RemoveAt(i);
                 }
             }
@@ -166,7 +166,10 @@ namespace GoF2Remake.Modding
                     UnityEngine.Debug.Log($"Mods: the save's ship {s.ship} came from a mod that isn't on: a Phantom instead, its equipment in the hold");
                     s.ship = FallbackShip;
                     s.cargo ??= new List<ItemStack>();
-                    if (s.equipment != null) s.cargo.AddRange(s.equipment);
+                    if (s.equipment != null)
+                        foreach (var stack in s.equipment)
+                            if (stack != null && !stack.builtIn && stack.amount > 0)
+                                s.cargo.Add(new ItemStack(stack.item, stack.amount));
                     s.equipment = new List<ItemStack>();
                     s.shipMods = new List<int>();
                 }
