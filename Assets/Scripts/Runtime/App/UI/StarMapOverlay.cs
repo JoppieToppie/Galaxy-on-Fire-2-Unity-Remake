@@ -126,6 +126,8 @@ namespace GoF2Remake.UI
             string clock = $"{remaining / 60:00}:{remaining % 60:00}";
             it.warTime.text = battle.Paused ? $"AUTO RESOLUTION PAUSED  ·  {clock}" :
                 $"AUTO RESOLUTION  ·  {clock}";
+            if (Modding.ModNpcFactionWar.LogisticalAdvantage)
+                it.warTime.text += $"  ·  SUPPLY ATK {battle.attackerSupply}% / DEF {battle.defenderSupply}%";
         }
 
         static VisualElement Img(VisualElement parent, string cls, Texture2D tex)
