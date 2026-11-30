@@ -3,6 +3,7 @@
 
 using NUnit.Framework;
 using GoF2Remake.World;
+using GoF2Remake.UI;
 
 namespace GoF2Remake.Tests
 {
@@ -62,6 +63,39 @@ namespace GoF2Remake.Tests
         public void SessionAndHullOptInsRemainIndependent(bool session, string ai, bool mobile, bool optIn, bool expected)
         {
             Assert.AreEqual(expected, SmepAiRules.RequestedForSession(session, ai, mobile, optIn));
+        }
+
+        [TestCase(false, InputKind.KeyboardMouse, false)]
+        [TestCase(false, InputKind.Gamepad, true)]
+        [TestCase(false, InputKind.Touch, false)]
+        [TestCase(true, InputKind.KeyboardMouse, true)]
+        [TestCase(true, InputKind.Gamepad, true)]
+        [TestCase(true, InputKind.Touch, true)]
+        public void GamepadAndMobileUseTheSameTargetPolicy(bool mobilePlatform, InputKind input, bool expected)
+        {
+            Assert.AreEqual(expected, SmepAiRules.UsesMobileTargetPolicy(mobilePlatform, input));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void GamepadSwitchDuringCombatUsesMobileFallbackAndRestoresDesktopFlight(bool remote)
+        {
+            bool Protected(InputKind input, string shipClass)
+            {
+                bool policy = SmepAiRules.UsesMobileTargetPolicy(false, input);
+                // Remote uses its replicated policy, never the host's input classification.
+                bool targetPolicy = SmepAiRules.IsMobileTarget(!remote, remote, remote && policy, !remote && policy);
+                return SmepAiRules.ProtectedMobile(targetPolicy, shipClass);
+            }
+            Assert.IsTrue(SmepAiRules.UseCustomFlight(true, Protected(InputKind.KeyboardMouse, "Fighter"), false, true, false));
+            Assert.IsFalse(SmepAiRules.UseCustomFlight(true, Protected(InputKind.Gamepad, "Fighter"), false, true, false));
+            Assert.IsTrue(SmepAiRules.UseCustomFlight(true, Protected(InputKind.KeyboardMouse, "Fighter"), false, true, false));
+            Assert.IsFalse(Protected(InputKind.Gamepad, "Carrier"));
+            Assert.IsFalse(Protected(InputKind.Gamepad, "Cruiser"));
+            Assert.IsFalse(Protected(InputKind.Gamepad, "Frigate"));
+            Assert.IsFalse(Protected(InputKind.Gamepad, "Freighter"));
+            Assert.IsFalse(SmepAiRules.PreferPlayerTarget(Protected(InputKind.Gamepad, "Fighter"), 1f, true, false, 100f));
+            Assert.IsTrue(SmepAiRules.PreferPlayerTarget(Protected(InputKind.Gamepad, "Fighter"), 1f, false, false, 100f));
         }
 
         [TestCase(true, false, false, true, true)]

@@ -2,7 +2,7 @@
 // NpcShip, part: optional session-wide or per-hull SMEP fighter flight mode.
 // Eligible NPCs use authoritative 6DOF translation, with native ES2 flight reserved for controller fallback.
 // ES2 aim and combat assist, acceleration-aware lead and native collision avoidance remain integrated.
-// Mobile small-ship targets use conventional flight; large player hulls have platform parity.
+// Mobile and gamepad small-ship targets use conventional flight; large player hulls have platform parity.
 
 using System.Collections.Generic;
 using GoF2Remake.Data;
@@ -69,11 +69,15 @@ namespace GoF2Remake.World
             return Vector3.ClampMagnitude((end - start) / (dtMs * scale), Mathf.Max(0f, maxSpeed));
         }
 
-        /// <summary>Classifies local and remote player targets using the owning player's platform, not the host's.</summary>
+        /// <summary>Gamepad pilots share the mobile target policy; mobile devices remain protected with any input.</summary>
+        public static bool UsesMobileTargetPolicy(bool mobilePlatform, InputKind inputKind)
+            => mobilePlatform || inputKind == InputKind.Gamepad;
+
+        /// <summary>Classifies local and remote player targets using the owning player's mobile/gamepad policy, not the host's.</summary>
         public static bool IsMobileTarget(bool isPlayer, bool netPilot, bool remoteMobilePlatform, bool localMobilePlatform)
             => (isPlayer || netPilot) && (netPilot ? remoteMobilePlatform : localMobilePlatform);
 
-        /// <summary>For a new target, desktop players outrank mobile players; distance breaks ties within a tier.</summary>
+        /// <summary>For a new target, unprotected players outrank mobile/gamepad players; distance breaks ties within a tier.</summary>
         public static bool PreferPlayerTarget(bool candidateMobile, float candidateDistanceSq,
                                               bool bestExists, bool bestMobile, float bestDistanceSq)
             => !bestExists || (bestMobile && !candidateMobile)
@@ -170,16 +174,17 @@ namespace GoF2Remake.World
                                  && Spec.capital == 0 && !Spec.capitalPart && !Spec.modCapital && !Spec.stationary
                                  && !Spec.structure && !Spec.stationPort && !Spec.eventWreck && Spec.eventTag == 0
                                  && !IsStructure(Spec);
-        // Mobile protection applies only to non-capital player hulls.
+        // Mobile/gamepad protection applies only to non-capital player hulls.
         bool SmepEnabledForTarget => SmepHullEligible && !ProtectedMobileTarget(target);
         bool SmepEligible => SmepEnabledForTarget;
 
-        static bool MobilePlatformTarget(Target t)
-            => t != null && SmepAiRules.IsMobileTarget(t.isPlayer, t.netPilot, t.mobilePlatform, Application.isMobilePlatform);
+        static bool MobilePolicyTarget(Target t)
+            => t != null && SmepAiRules.IsMobileTarget(t.isPlayer, t.netPilot, t.mobilePlatform,
+                SmepAiRules.UsesMobileTargetPolicy(Application.isMobilePlatform, InputMode.Current));
 
         bool ProtectedMobileTarget(Target t)
         {
-            if (!MobilePlatformTarget(t)) return false;
+            if (!MobilePolicyTarget(t)) return false;
             int index = t.netShipIndex >= 0 ? t.netShipIndex : t.shipType;
             return SmepAiRules.ProtectedMobile(true, index >= 0 ? ShipClassRules.ClassOf(db?.Ship(index)) : null);
         }
@@ -238,7 +243,7 @@ namespace GoF2Remake.World
             return true;
         }
 
-        /// <summary>Keep valid combat targets; otherwise prefer desktop remotes, then mobile remotes.</summary>
+        /// <summary>Keep valid combat targets; otherwise prefer unprotected remotes, then mobile/gamepad remotes.</summary>
         void UpdateSmepTargetPriority()
         {
             if (!SmepHullEligible) return;

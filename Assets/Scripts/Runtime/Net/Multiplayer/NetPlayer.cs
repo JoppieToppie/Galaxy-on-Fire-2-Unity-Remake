@@ -122,7 +122,8 @@ namespace GoF2Remake.Multiplayer
         readonly NetworkVariable<bool> admin = new NetworkVariable<bool>(false);   // the server's: admin commands (NetCommands)
         readonly NetworkVariable<byte> staffRole = new NetworkVariable<byte>(0);   // the server's: the profile's role (NetModeration)
         readonly NetworkVariable<bool> visible = new NetworkVariable<bool>(true, Read, Write);   // the ship's model shows (gone in a jump, exploded)
-        // Owner-written platform/input flags for mod-selected SMEP AI. Unknown clients default to mobile touch.
+        // Owner-written SMEP target-policy and touch flags. The existing mobilePlatform slot also covers active gamepads.
+        // Unknown clients default to protected mobile touch; no new network variable is needed.
         readonly NetworkVariable<bool> mobilePlatform = new NetworkVariable<bool>(true, Read, Write);
         readonly NetworkVariable<bool> mobileTouchControls = new NetworkVariable<bool>(true, Read, Write);
         readonly NetworkVariable<int> standing0 = new NetworkVariable<int>(0, Read, Write);    // Session.Standing, the signature
@@ -1529,12 +1530,14 @@ namespace GoF2Remake.Multiplayer
             }
             ReportCollisionModeIfNeeded();
             bool isMobile = Application.isMobilePlatform;
-            bool usesTouch = isMobile && InputMode.Current == InputKind.Touch;
-            if (mobilePlatform.Value != isMobile) mobilePlatform.Value = isMobile;
+            var inputKind = InputMode.Current;
+            bool mobilePolicy = SmepAiRules.UsesMobileTargetPolicy(isMobile, inputKind);
+            bool usesTouch = isMobile && inputKind == InputKind.Touch;
+            if (mobilePlatform.Value != mobilePolicy) mobilePlatform.Value = mobilePolicy;
             if (mobileTouchControls.Value != usesTouch) mobileTouchControls.Value = usesTouch;
             if (target != null)
             {
-                target.mobilePlatform = isMobile;
+                target.mobilePlatform = mobilePolicy;
                 target.mobileTouchControls = usesTouch;
             }
             NetProfileClient.Tick();   // the server profile's periodic upload
