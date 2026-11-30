@@ -12,6 +12,15 @@ namespace GoF2Remake.Multiplayer
     {
         public enum Act { Keep, Wait, HandOver, Sweep }
 
+        // Netcode can return a disconnected player's objects to the server. The
+        // original creator is irrelevant after any number of earlier transfers.
+        public static bool InheritedOwner(ulong expectedOwner, ulong currentOwner) => expectedOwner != currentOwner;
+
+        // Once a siege member has existed, even zero survivors means the existing
+        // siege is defeated, not that a fresh siege should be generated.
+        public static bool InitializeSiege(bool observed, bool granted, bool wantsStart) =>
+            !observed && (granted || wantsStart);
+
         /// <summary>The seconds a squad mission's ship waits for a squadmate's promotion before the runner gets it.</summary>
         public const float MissionWaitSeconds = 6f;
 
