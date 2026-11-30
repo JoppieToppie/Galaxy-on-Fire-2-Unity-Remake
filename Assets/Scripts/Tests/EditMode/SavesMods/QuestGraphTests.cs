@@ -20,6 +20,39 @@ namespace GoF2Remake.Tests
 {
     public class QuestGraphTests : SavesModsTest
     {
+        [Test]
+        public void QuestRaceRestrictionsCompileAndRoundTrip()
+        {
+            var quest = new JObject { ["format"] = "gof2mission", ["kind"] = "mission", ["title"] = "Origins",
+                ["races"] = new JArray("vossk", 4, "example:grey"), ["steps"] = new JArray() };
+            var problems = new List<string>();
+            string script = QuestFile.Compile(quest, problems);
+            Assert.IsEmpty(problems);
+            StringAssert.Contains("mission races vossk, 4, example:grey", script);
+            Assert.IsNull(RunnerError(script));
+            var back = QuestFile.FromScript(script, "Origins", new List<string>());
+            CollectionAssert.AreEqual(new[] { "vossk", "4", "example:grey" }, ((JArray)back["races"]).Select(x => x.ToString()).ToArray());
+            quest["races"] = new JArray("not_a_race");
+            QuestFile.Compile(quest, problems);
+            Assert.IsNotEmpty(problems);
+        }
+
+        [Test]
+        public void QuestRaceEligibilityIsBasedOnSelectedRaceNotUnknownIdentity()
+        {
+            var mission = new EventRunner.MissionInfo();
+            Assert.IsTrue(mission.AllowsRace(null), "unrestricted missions remain available");
+            mission.races.Add("vossk");
+            mission.races.Add("octopod");
+            Assert.IsTrue(mission.AllowsRace("1"));
+            Assert.IsTrue(mission.AllowsRace("4"));
+            Assert.IsFalse(mission.AllowsRace("0"));
+            Assert.IsFalse(mission.AllowsRace(null));
+            mission.races.Clear();
+            mission.races.Add("missing_mod:race");
+            Assert.IsFalse(mission.AllowsRace("0"), "unknown references never broaden eligibility");
+        }
+
         static string RunnerError(string script)
         {
             var compile = typeof(EventRunner).GetMethod("Compile", BindingFlags.NonPublic | BindingFlags.Static, null, new[] { typeof(string), typeof(string).MakeByRefType() }, null);
