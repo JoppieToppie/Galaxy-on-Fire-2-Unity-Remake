@@ -183,9 +183,10 @@ simulates an orbit's traffic) and `ship_combat.md` (+ `Reference/tools/combat/co
   particles material at `_Glow` 7 (the shared one 2.5: the original's gamma-space additive blending saturates the plume
   to white, the linear pipeline doesn't), so the plume is the original's bright three-lobed flame and covers the engine
   glow's dashed ring (before: thin, dim plumes with the glow discs showing). Remake (#85, `ShipExhaust.PlumeSetback`):
-  the plume starts a quarter of a particle's size
+  the plume starts a tenth of a particle's size
   behind the anchor: from the side or a rear corner the newest camera-facing quad lay over the engine housing (the Dark
-  Angel's); half the size cleared it but uncovered the glow rings in the chase view. Each particle's cell is copied out
+  Angel's); half the size cleared it but uncovered the glow rings in the chase view, and a quarter (2026-10-10 to
+  2026-11-30) left a gap behind the nozzles from the side (Discord "Thruster fire gap"). Each particle's cell is copied out
   of particles.png into its own 128 px render texture (clamped, its own mipmaps, `ShipExhaust.CellMaterial`): the glows
   are the atlas's top row with the trail strips right under them, and with the fx atlases' mipmaps a UV inset only held
   at full size, so lines showed under the plume. Only the cell's middle is copied (`CellInset`: 10 texels off each side,
