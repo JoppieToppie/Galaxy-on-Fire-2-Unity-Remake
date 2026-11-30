@@ -30,6 +30,8 @@ namespace GoF2Remake.UI
         BindFlight, BindWeapons, BindNavigation, BindEquipment, BindCamera, BindMultiplayer,
         // (added later, kept at the end: the Graphics tab's screen recorder rows)
         GraphicsRecording,
+        // (the Sound tab's voice chat rows, NetVoice)
+        SoundVoice,
     }
     public enum OptionGroup { None, Debug, World, Progression, Combat, Flight, Custom, Mods, Missions }
 
@@ -266,6 +268,7 @@ namespace GoF2Remake.UI
             OptionSection.SoundVolume => X("sectionSoundVolume", "Volume"),
             OptionSection.SoundEffects => X("sectionSoundEffects", "Sound effects"),
             OptionSection.SoundMusic => X("sectionSoundMusic", "Battle music"),
+            OptionSection.SoundVoice => X("sectionSoundVoice", "Voice chat"),
             OptionSection.ControlsFlight => X("sectionControlsFlight", "Steering and flight"),
             OptionSection.ControlsInvert => X("sectionControlsInvert", "Inverted axes"),
             OptionSection.ControlsMouse => X("sectionControlsMouse", "Mouse"),
@@ -351,6 +354,28 @@ namespace GoF2Remake.UI
                 Slider("music", OptionPage.Sound, () => Localization.Get(34), 0f, 1f, () => Settings.MusicVolume, v => Settings.MusicVolume = v, Percent),
                 Slider("sfx", OptionPage.Sound, () => Localization.Get(35), 0f, 1f, () => Settings.SfxVolume, v => Settings.SfxVolume = v, Percent),
                 Slider("voice", OptionPage.Sound, () => Localization.Get(36), 0f, 1f, () => Settings.VoiceVolume, v => Settings.VoiceVolume = v, Percent),
+                // Remake multiplayer voice chat (the user's request 2026-11-30; NetVoice).
+                Described(Toggle("voiceChat", OptionPage.Sound, () => X("voiceChat", "Voice chat"), () => Settings.VoiceChat, v => Settings.VoiceChat = v),
+                    () => X("voiceChatHelp", "Talk to the other pilots in multiplayer and co-op. Pilots nearby come in over your ship's comms, clearer the closer they are; your squad over the long-range radio; pilots docked with you as if in the same room.")),
+                Choice("voiceMode", OptionPage.Sound, () => X("voiceMode", "Voice mode"), false,
+                    () => new[] { X("voiceModeHold", "Push to talk (hold)"), X("voiceModeToggle", "Push to talk (toggle)"), X("voiceModeOpen", "Open mic") },
+                    () => Settings.VoiceMode, i => Settings.VoiceMode = i,
+                    () => X("voiceModeHelp", "Hold the talk key to talk, press it once to start and again to stop, or keep the microphone open (it sends when you speak). The squad radio key always talks to your squad.")),
+                Slider("voiceChatVolume", OptionPage.Sound, () => X("voiceChatVolume", "Voice chat volume"), 0f, 1f, () => Settings.VoiceChatVolume, v => Settings.VoiceChatVolume = v, Percent),
+                Slider("voiceMicVolume", OptionPage.Sound, () => X("voiceMicVolume", "Microphone volume"), 0f, 1f, () => Settings.VoiceMicVolume, v => Settings.VoiceMicVolume = v, Percent),
+                Described(OpenMicOnly(Slider("voiceSensitivity", OptionPage.Sound, () => X("voiceSensitivity", "Open mic sensitivity"), 0f, 1f, () => Settings.VoiceSensitivity, v => Settings.VoiceSensitivity = v, Percent)),
+                    () => X("voiceSensitivityHelp", "How readily the open microphone starts sending: higher picks up quieter speech, lower ignores more background noise.")),
+                Choice("voiceMic", OptionPage.Sound, () => X("voiceMic", "Microphone"), false,
+                    () => { var list = new List<string> { X("voiceMicDefault", "System default") }; list.AddRange(Multiplayer.NetVoice.Microphones); return list.ToArray(); },
+                    () => Mathf.Max(0, Multiplayer.NetVoice.Microphones.IndexOf(Settings.VoiceMic) + 1),
+                    i => Settings.VoiceMic = i <= 0 || i > Multiplayer.NetVoice.Microphones.Count ? "" : Multiplayer.NetVoice.Microphones[i - 1],
+                    () => X("voiceMicHelp", "The microphones show once voice chat has connected in a multiplayer game.")),
+                Choice("voiceEffects", OptionPage.Sound, () => X("voiceEffects", "Comms effects"), false,
+                    () => new[] { X("voiceFxFull", "Full"), X("voiceFxLight", "Light"), X("voiceFxOff", "Off") },
+                    () => Settings.VoiceEffects, i => Settings.VoiceEffects = i,
+                    () => X("voiceEffectsHelp", "Full: voices sound like your ship's comms, with static and a weaker signal at a distance, under EMP or with a damaged hull. Light: the comms sound with a clean signal. Off: voices as recorded.")),
+                Toggle("voiceKeySounds", OptionPage.Sound, () => X("voiceKeySounds", "Mic click sounds"), () => Settings.VoiceKeySounds, v => Settings.VoiceKeySounds = v),
+                Toggle("voiceTalkingLabel", OptionPage.Sound, () => X("voiceTalkingLabel", "Show who is talking"), () => Settings.VoiceTalkingLabel, v => Settings.VoiceTalkingLabel = v),
                 // Remake: the original sounds only the first primary gun (Player::calcWeaponSounds).
                 Described(Toggle("eachWeaponSound", OptionPage.Sound, () => X("eachWeaponSound", "Every weapon's own shot sound"),
                     () => Settings.EachWeaponSound, v => Settings.EachWeaponSound = v),
@@ -503,6 +528,10 @@ namespace GoF2Remake.UI
             ["animatedDialogue"] = ("animatedDialogueHelp", "Dialogue types in letter by letter. Off: each page appears at once."),
             ["playOnInConversations"] = ("playOnInConversationsHelp", "In flight, the world keeps moving while a conversation is open. Your controls wait, nothing fires and story missions hold until it closes. Off: the game pauses."),
             ["khadorSlipstream"] = ("khadorSlipstreamHelp", "Khador's drive that cruises through an orbit and flies between the systems, and his offer of its blueprint at Thynome. Off: Khador doesn't offer it, and a mounted one does nothing."),
+            ["voiceChatVolume"] = ("voiceChatVolumeHelp", "How loud the other pilots' voices are."),
+            ["voiceMicVolume"] = ("voiceMicVolumeHelp", "How loud your own voice reaches the other pilots."),
+            ["voiceKeySounds"] = ("voiceKeySoundsHelp", "A click and a burst of static when you start and stop talking, like keying a radio."),
+            ["voiceTalkingLabel"] = ("voiceTalkingLabelHelp", "The names of the pilots talking, and yours, above the chat. Each fades a second after they fall silent."),
             ["discordPresence"] = ("discordPresenceHelp", "Shows your ship, location and mission on your Discord profile."),
             ["language"] = ("languageHelp", "The language of every text in the game."),
         };
@@ -519,6 +548,14 @@ namespace GoF2Remake.UI
                                 Func<float, string> format) =>
             new OptionDef { id = id, page = page, kind = OptionKind.Slider, label = label, min = min, max = max, get = get, set = set, format = format,
                             volume = page == OptionPage.Sound };   // the Sound page's sliders are the volumes
+
+        /// <summary>Voice chat's open mic sensitivity: no speaker (not a volume), shown with the open mic only.</summary>
+        static OptionDef OpenMicOnly(OptionDef d)
+        {
+            d.volume = false;
+            d.visible = () => Settings.VoiceMode == Settings.VoiceOpenMic;
+            return d;
+        }
 
         /// <summary>A Gameplay option that is the session's rule in multiplayer (NetRules): its row hides for a player in
         /// someone else's session (the host or the server decides; a player host changes it for everyone).</summary>

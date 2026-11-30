@@ -186,3 +186,36 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   backwards in the pivot) turned to the opposite side; it measures from the barrel now
   (`TurretCoreTests.LeadAimTurnsABackwardsGunToThePoint`). Not done: a quick-menu entry, a gunner riding along through
   the pilot's jumps (the seat ends there), the pilot's secondary weapons.
+- **Voice chat** (`NetVoice` on the NetworkManager's GameObject, `NetVoiceSpeaker`, `VoiceRadio` in Core; the user's
+  request 2026-11-30: proximity voice with radio effects, free, none of it through Relay). Unity Vivox
+  (`com.unity.services.vivox` 16.13, its own voice servers, free up to its concurrent-user cap) signed in with the same
+  anonymous player as online sessions (`NetGame.SignInForOnline`): no token server, no Relay bytes. A dedicated server
+  never joins; a LAN game without internet has no voice. Vivox's display name is `p<client id>`: the voice's NetPlayer.
+  - Channels from the session's random `NetState.VoiceKey`: `gof2-<key>-s<station>` (everyone in that orbit or docked
+    there) and `gof2-<key>-q<squad>` (the squad; a co-op crew is one squad, `NetCoop.KeepCrewSquad`), joined / left once
+    a second as the player jumps, docks or changes squad. The mic transmits to one channel at a time
+    (`SetChannelTransmissionModeAsync(Single)`), muted (`MuteInputDevice`) when not talking.
+  - Vivox's own mix is silenced: each other voice is a participant audio tap (`CreateVivoxParticipantTap`, made at once
+    in ParticipantAdded) with `NetVoiceSpeaker` after it (filters run in component order). How it sounds
+    (`VoiceRadio.Mode`): both docked at one station = in person (clean, Unity's Room reverb); both in the orbit = ship
+    comms panned from the speaker's ship (spatialBlend 0.55), clear to 12000 game units, weaker to 60000, silent past
+    it; hangar <-> orbit = the station's relay (quality 0.75); the squad channel = long-range radio (0.95 same orbit,
+    0.8 same system, 0.6 elsewhere), but in person when both are docked in the same hangar. Interference: own EMP x0.25,
+    a hull under 30 % (either side) down to x0.55, a cloaked speaker down to x0.6. Quality drives the band (low / high
+    pass), tanh drive, sample-and-hold crunch, drop-outs, static and crackle; a click when the link keys, a squelch
+    tail 0.5 s after it goes quiet. Options "Comms effects" Light = quality 1, Off = in person without the reverb.
+  - Hangar rule: the talk key in a hangar reaches everyone docked there in person and the orbit through the relay; the
+    squad key reaches squadmates (in person beside you, by radio elsewhere), and other pilots in the hangar hear none of it.
+  - Talking (`Settings.VoiceMode`): push to talk held / toggled, or an open mic (Vivox's voice detection, its
+    sensitivity an option; the squad key still talks to the squad). Keys `GameControls.VoiceTalk` P and `VoiceSquad`
+    O, read from the devices (`HeldNow`, works in the station), never while a chat line is typed; no controller
+    default (every button is taken): a controller slot to bind. Touch screens: hold-to-talk buttons above the chat
+    (`ChatViewVoice`, `NetVoice.TouchHeld`). Local key-up / release clicks are generated clips (`KeyClip`).
+  - Who is talking: `NetVoice.Talkers` (a voice above speech level, `VoiceRadio.Speaking`, or one's own open mic), shown
+    above the chat with the channel's colour, fading 1 s after silence (`ChatViewVoice`). Pilot card: Mute voice (this
+    session, `NetVoice.SetMuted`). Options > Sound: voice chat on / off, mode, volume, mic volume, open mic sensitivity,
+    microphone (Vivox's device list, filled after the first connection), comms effects, click sounds, the talking names.
+  - Platforms: Vivox ships Windows, Linux (x86_64), macOS, Android, iOS, UWP plugins. Android: the package's AAR adds
+    RECORD_AUDIO (and Bluetooth); the permission is asked on the first talk. iOS: `microphoneUsageDescription` set; UWP:
+    the Microphone capability. Tests: `VoiceRadioTests` (the DSP). Not verified yet: two real clients talking (it needs
+    Vivox switched on for the project in the Unity Cloud dashboard), the taps on Android / iOS / Linux builds.

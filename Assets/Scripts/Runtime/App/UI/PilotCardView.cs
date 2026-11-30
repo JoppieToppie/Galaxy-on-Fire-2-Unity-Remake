@@ -92,6 +92,14 @@ namespace GoF2Remake.UI
             if (p != me)
             {
                 buttons.Add(Btn(Localization.Extra("pilotWhisper", "Whisper"), () => { Close(); MultiplayerWindow.WhisperAny(p.DisplayName); }, null));
+                // Voice chat (NetVoice): their voice off for oneself, the rest of the session.
+                if (NetVoice.Ready)
+                {
+                    ulong client = p.OwnerClientId;
+                    Button mute = null;
+                    mute = Btn(VoiceMuteText(client), () => { NetVoice.SetMuted(client, !NetVoice.IsMuted(client)); mute.text = VoiceMuteText(client).UiCaps(); }, null);
+                    buttons.Add(mute);
+                }
                 if (p.LookingForWing && !NetSquad.Same(me, p))
                     buttons.Add(Btn(Localization.Extra("pilotJoin", "Join"), () => { Close(); NetState.Instance?.JoinOpenSquadRpc(p.OwnerClientId); }, "squad-button--accept"));
                 if (p.InSpace && !(me != null && me.InSpace && me.Station == p.Station))
@@ -108,6 +116,9 @@ namespace GoF2Remake.UI
             shown = scrim;
             if (InputMode.Current != InputKind.Touch && !InputMode.MousePointing) close.schedule.Execute(() => { if (close.panel != null) close.Focus(); }).ExecuteLater(1);
         }
+
+        static string VoiceMuteText(ulong client) => NetVoice.IsMuted(client)
+            ? Localization.Extra("pilotUnmuteVoice", "Unmute voice") : Localization.Extra("pilotMuteVoice", "Mute voice");
 
         static Label Text(string text, int size, Color colour)
         {

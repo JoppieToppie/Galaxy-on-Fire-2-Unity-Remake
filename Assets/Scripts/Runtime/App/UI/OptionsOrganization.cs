@@ -166,6 +166,8 @@ namespace GoF2Remake.UI
                 (OptionSection.SoundVolume, new[] { "master", "music", "sfx", "voice", "muteInBackground" }),
                 (OptionSection.SoundEffects, new[] { "eachWeaponSound", "challengeComboSounds", "medalSound" }),
                 (OptionSection.SoundMusic, MusicTrackRows.Select(row => "musicTrack_" + row.track).ToArray()),
+                (OptionSection.SoundVoice, new[] { "voiceChat", "voiceMode", "voiceChatVolume", "voiceMicVolume", "voiceSensitivity", "voiceMic",
+                                                   "voiceEffects", "voiceKeySounds", "voiceTalkingLabel" }),
             }),
             (OptionPage.Controls, new string[0], new[]
             {
@@ -199,7 +201,8 @@ namespace GoF2Remake.UI
                 (OptionSection.BindEquipment, new[] { "bind_wingmen", "bind_cloak", "bind_timeExtender", "bind_device1", "bind_device2", "bind_device3",
                                                       "bind_headlights" }),
                 (OptionSection.BindCamera, new[] { "bind_camera", "bind_cockpitView", "bind_freeLookHold", "bind_hudToggle", "bind_screenshot", "bind_recordVideo" }),
-                (OptionSection.BindMultiplayer, new[] { "bind_chat", "bind_chatSend", "bind_chatChannel", "bind_multiplayerWindow", "bind_distressCall" }),
+                (OptionSection.BindMultiplayer, new[] { "bind_chat", "bind_chatSend", "bind_chatChannel", "bind_multiplayerWindow", "bind_distressCall",
+                                                         "bind_voiceTalk", "bind_voiceSquad" }),
             }),
         };
 

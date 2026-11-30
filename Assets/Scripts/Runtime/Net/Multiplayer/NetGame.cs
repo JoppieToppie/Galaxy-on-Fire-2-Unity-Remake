@@ -929,6 +929,7 @@ namespace GoF2Remake.Multiplayer
             transport.MaxConnectAttempts = 10;   // a wrong address gives up after about 10 s
             transport.DisconnectTimeoutMS = 5000;   // a player whose game closed without leaving is gone after 5 s (default 30)
             manager = go.AddComponent<NetworkManager>();
+            go.AddComponent<NetVoice>();   // voice chat, gone with the session (a dedicated server's turns itself off)
             // No scene management: every player loads their own scenes (the shared world, see the header).
             // Connection approval: every connecting game sends its version (ConnectionData) and only the exact same one gets
             // in (Approve). Builds from before the check don't use approval, which is part of Netcode's config hash: they

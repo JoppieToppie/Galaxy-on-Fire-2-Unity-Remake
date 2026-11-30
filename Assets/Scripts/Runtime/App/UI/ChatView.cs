@@ -53,7 +53,7 @@ using UnityEngine.UIElements;
 
 namespace GoF2Remake.UI
 {
-    public sealed class ChatView : MonoBehaviour
+    public sealed partial class ChatView : MonoBehaviour
     {
         const float ShowSeconds = 12f, FadeSeconds = 2f;
         const int Lines = 8, LargeLines = 5, LargeOpenLines = 4;
@@ -82,6 +82,10 @@ namespace GoF2Remake.UI
         bool slashTyped;                // "/" this frame (Keyboard.onTextInput): open with it in the line
         UnityEngine.InputSystem.Keyboard textHooked;
         NetChat.Channel shownChannel = (NetChat.Channel)(-1);
+        // Voice chat (ChatViewVoice): who is talking, and the touch screen's hold-to-talk buttons.
+        VisualElement voiceList, voiceButtons;
+        Button talkButton, squadButton;
+        readonly System.Collections.Generic.List<VisualElement> voiceRows = new System.Collections.Generic.List<VisualElement>();
 
         /// <summary>The panel on 'parent' (again after a UI reload), on the HUD's own GameObject.</summary>
         public static void Attach(GameObject host, VisualElement parent)
@@ -121,6 +125,7 @@ namespace GoF2Remake.UI
                 else Open();
                 e.StopPropagation();
             }, TrickleDown.TrickleDown);
+            BuildVoice();
             box.Add(tab);
             log = new VisualElement { pickingMode = PickingMode.Ignore };
             log.AddToClassList("chat-log");
@@ -629,6 +634,7 @@ namespace GoF2Remake.UI
             // a phone typing hides it (the line stays above the keyboard).
             if (tab.parent != box) tab.style.display = session && !window && !(open && SoftKeyboard) ? DisplayStyle.Flex : DisplayStyle.None;
             UpdateStats(session);
+            UpdateVoice(session && !window);
             if (!session || window) { if (open) Suspend(); return; }
             PollKeyboard();
             if (NetChat.SendingNow != shownChannel) RefreshChannel();   // left the squad / faction: back on Local

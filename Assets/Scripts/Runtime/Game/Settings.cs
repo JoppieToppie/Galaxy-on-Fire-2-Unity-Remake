@@ -1078,6 +1078,34 @@ namespace GoF2Remake.Data
         /// <summary>Remake multiplayer (the user's request 2026-11-29: "chat via radio"): in flight, the other players' lines
         /// (this orbit, the squad, the faction, a whisper) also play in the radio box with their face (ChatView).</summary>
         public static bool ChatOnRadio { get => GetBool("chatOnRadio", true); set => SetBool("chatOnRadio", value); }
+
+        // ---- Remake multiplayer voice chat (the user's request 2026-11-30; NetVoice, Options > Sound)
+        /// <summary>Voice chat in multiplayer sessions (Vivox): off = no sign-in to the voice service at all.</summary>
+        public static bool VoiceChat { get => GetBool("voiceChat", true); set => SetBool("voiceChat", value); }
+        public const int VoiceHold = 0, VoiceToggle = 1, VoiceOpenMic = 2;
+        /// <summary>How the microphone opens: 0 push to talk (held), 1 push to talk (a press starts, the next ends), 2 open
+        /// mic (the voice service's voice detection; the squad key still talks to the squad).</summary>
+        public static int VoiceMode { get => Mathf.Clamp(Mathf.RoundToInt(Get("voiceMode", VoiceHold)), 0, 2); set => Set("voiceMode", Mathf.Clamp(value, 0, 2)); }
+        /// <summary>The other pilots' voices, 0..1 (on top of the master volume).</summary>
+        public static float VoiceChatVolume { get => Get("voiceChatVolume", 1f); set => Set("voiceChatVolume", Mathf.Clamp01(value)); }
+        /// <summary>The microphone's level, 0..1 (0.5 = as recorded; the voice service's -50..50).</summary>
+        public static float VoiceMicVolume { get => Get("voiceMicVolume", 0.5f); set => Set("voiceMicVolume", Mathf.Clamp01(value)); }
+        /// <summary>Open mic: how readily it opens, 0..1 (the voice detection's sensitivity, 0.43 its default).</summary>
+        public static float VoiceSensitivity { get => Get("voiceSensitivity", 0.43f); set => Set("voiceSensitivity", Mathf.Clamp01(value)); }
+        public const int VoiceFxFull = 0, VoiceFxLight = 1, VoiceFxOff = 2;
+        /// <summary>The comms sound on other pilots' voices (VoiceRadio): 0 full (static, distance, interference, squelch),
+        /// 1 light (the comms band only, a clean signal), 2 off (the voices as recorded).</summary>
+        public static int VoiceEffects { get => Mathf.Clamp(Mathf.RoundToInt(Get("voiceEffects", VoiceFxFull)), 0, 2); set => Set("voiceEffects", Mathf.Clamp(value, 0, 2)); }
+        /// <summary>The click and static of one's own key-up / release (push to talk).</summary>
+        public static bool VoiceKeySounds { get => GetBool("voiceKeySounds", true); set => SetBool("voiceKeySounds", value); }
+        /// <summary>The "who is talking" names beside the chat.</summary>
+        public static bool VoiceTalkingLabel { get => GetBool("voiceTalkingLabel", true); set => SetBool("voiceTalkingLabel", value); }
+        /// <summary>The microphone by the voice service's device name; "" = the system's default.</summary>
+        public static string VoiceMic
+        {
+            get => PlayerPrefs.GetString(Prefix + "voiceMic", "");
+            set { PlayerPrefs.SetString(Prefix + "voiceMic", value ?? ""); PlayerPrefs.Save(); RaiseChanged(); }
+        }
         /// <summary>Remake (immersion): how much of the flight HUD shows (FlightHud: `.hud-minimal` / `.hud-off`). 0 Full;
         /// 1 Minimal = the crosshair, lock ring, action prompt, missile warning, charge bar and HUD messages; 2 Off = only
         /// the HUD messages. Menus, conversations, the radio, the minigames and the touch controls always show.</summary>
@@ -1345,7 +1373,8 @@ namespace GoF2Remake.Data
         // the game's / Cheats' state.
         public static readonly string[] SoundKeys = { "masterVolume", "musicVolume", "sfxVolume", "voiceVolume", "eachWeaponSound", "challengeComboSounds", "medalSound", "muteInBackground",
             "musicTrack.battleLow", "musicTrack.battleMedium", "musicTrack.battleFull", "musicTrack.voidBattle", "musicTrack.specters1",
-            "musicTrack.specters2", "musicTrack.wanted" };
+            "musicTrack.specters2", "musicTrack.wanted",
+            "voiceChat", "voiceMode", "voiceChatVolume", "voiceMicVolume", "voiceSensitivity", "voiceMic", "voiceEffects", "voiceKeySounds", "voiceTalkingLabel" };
         public static readonly string[] GraphicsKeys =
         {
             "displayMode", "resolutionWidth", "resolutionHeight", "frameRate", "quality", "fireSmoke", "fog", "detailDistance", "textureFiltering", "renderScale", "upscaler", "upscalerQuality", "dlssPreset", "fsr4Lite", "frameGeneration", "frameGenerationProvider", "frameGenerationTarget", "reflex", "antiLag", "neuralRendering", "neuralRenderingIntensity", "neuralRenderingTone", "neuralRenderingStructure", "neuralRenderingSkin", "neuralRenderingQuality", "nisSharpness", "sharpening", "muzzleLights", "dynamicVibrance", "dynamicVibranceIntensity", "dynamicVibranceSaturation",

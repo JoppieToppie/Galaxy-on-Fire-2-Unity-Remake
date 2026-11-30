@@ -75,6 +75,7 @@ namespace GoF2Remake.Multiplayer
         readonly NetworkVariable<byte> economy = new NetworkVariable<byte>();   // NetSession.Economy (EconomyCode): Android but in a co-op campaign
         readonly NetworkVariable<double> utcBase = new NetworkVariable<double>();   // the server's UTC seconds minus its ServerTime (NetSession.UtcSeconds)
         readonly NetworkVariable<FixedString4096Bytes> world = new NetworkVariable<FixedString4096Bytes>();   // NetWorld's published state (JSON)
+        readonly NetworkVariable<FixedString32Bytes> voiceKey = new NetworkVariable<FixedString32Bytes>();   // NetVoice's channel names: this session's own
         /// <summary>Server, co-op: the players whose story conversation is open (the leader's level holds in their orbit).</summary>
         readonly Dictionary<ulong, float> coopDialogs = new Dictionary<ulong, float>();
         readonly Dictionary<int, HashSet<int>> destroyed = new Dictionary<int, HashSet<int>>();
@@ -186,6 +187,8 @@ namespace GoF2Remake.Multiplayer
         }
 
         /// <summary>Free for all (/pvp, an event): every other player is an enemy (NetAggression.IsHostile), squadmates excepted.</summary>
+        /// <summary>A random key for this session's voice channels (NetVoice); "" until the state arrives.</summary>
+        public static string VoiceKey => Instance != null && Instance.IsSpawned ? Instance.voiceKey.Value.ToString() : "";
         public static bool FreeForAll => Instance != null && Instance.IsSpawned && Instance.freeForAll.Value;
 
         /// <summary>Server: free for all on / off.</summary>
@@ -205,6 +208,7 @@ namespace GoF2Remake.Multiplayer
                 NetNews.ServerStart();   // the saved news (a dedicated server with profiles)
                 NetMotd.Load();          // motd.txt
                 seed.Value = pendingSeed;
+                voiceKey.Value = System.Guid.NewGuid().ToString("N").Substring(0, 16);
                 dedicated.Value = pendingDedicated;
                 debugAllowed.Value = NetGame.HostAllowsDebug;
                 profilesOn.Value = NetProfiles.Enabled;
