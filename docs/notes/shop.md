@@ -378,3 +378,10 @@ ship trade); the UI is `HangarWindow` (tabs Ship / Shop in `UI/Station`, styles 
     repairs a facility for `CrewCost` x2 the price (`Facilities.Repair(db, station, remote, bay)`); collecting still
     means flying there.
   - Mod scripts: `valkyrieStageStarted(stage)`. Tests `ValkyrieTests`, `SaveParseTests.StationFacilitiesAreCheckedLikeTheRest`.
+  - Corny (a player's suggestion on Discord, 2026-11-30, "putting corny in the Valkyrie space lounge"): its lounge is
+    Herjaza's Terran bar (`StationTables.BarRace`, no room of its own: the user said to build one only if there was none).
+    `Valkyrie.SeatCorny` (from `Shop.EnterStation`, so a kept bar gets him too) seats Cornelius Tenner (speaker 56, name
+    1653, `Agent.corny`) as a Terran visitor, in the last generic small talker's place in a full bar of 5. Known on sight
+    (plate "Void speaker", `cornyRole`), his story portrait (`Portrait.ShowSpeaker`, a mod's replacement too), no Terran
+    voice; each chat a new `Valkyrie.VoidLine` (2-4 words of 3-6 capitals, like step 81's) in the alien font
+    (`LoungeChat.Alien` -> `AlienText.Set` / `TextReveal`), a single Okay. Verified in Play mode at 101.

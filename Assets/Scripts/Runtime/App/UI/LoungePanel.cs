@@ -245,13 +245,9 @@ namespace GoF2Remake.UI
             if (index < 0 || index >= level.VisitorAgentCount) return;
             selected = index;
             // Remake (the user's request): a visitor standing in the right half of the view keeps to the right, the chat
-            // window on the left; one in the left half the other way round (it was always the window on the right).
-            var cam = level.MainCamera;
-            if (cam != null)
-            {
-                var vp = cam.WorldToViewportPoint(level.VisitorHead(index));
-                chatOnLeft = vp.z > 0f && vp.x > 0.5f;
-            }
+            // window on the left; one in the left half the other way round (it was always the window on the right). The room's
+            // resting view decides, not the camera of the moment (StationLevel.RightOfRestView).
+            chatOnLeft = level.RightOfRestView(index);
             chatWindow.EnableInClassList("chat-window--left", chatOnLeft);
             level.FocusVisitor(index);   // remake: the camera turns to them and zooms in a little
             var a = level.VisitorAgent(index);
@@ -267,6 +263,7 @@ namespace GoF2Remake.UI
                 Portrait.ShowCharacter(portrait, Modding.ModCharacters.Find(eventOffer.character), false);   // a mod's character as the client
             else if (eventOffer != null && eventOffer.face == null && eventOffer.speakerId >= 0)
                 Portrait.ShowSpeaker(portrait, eventOffer.speakerId, eventOffer.speakerId == 0);   // a story character as the client
+            else if (a.corny) Portrait.ShowSpeaker(portrait, Valkyrie.CornySpeaker, false);   // his story portrait (a mod's replacement too)
             else Portrait.Show(portrait, a.portrait, false);
             if (root.focusController?.focusedElement is VisualElement f) f.Blur();
             ShowChat();
@@ -285,9 +282,9 @@ namespace GoF2Remake.UI
 
         void ShowChat()
         {
-            chatText.text = chat.Text;
+            AlienText.Set(chatText, chat.Text, chat.Alien);
             chatScroll.scrollOffset = Vector2.zero;
-            chatReveal.Begin(chat.Text, false, speaker: chat.Agent?.name);
+            chatReveal.Begin(chat.Text, chat.Alien, speaker: chat.Agent?.name);
             choices.Clear();
             choiceButtons.Clear();
             foreach (var c in chat.Choices)

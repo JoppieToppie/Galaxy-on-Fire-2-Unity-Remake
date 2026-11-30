@@ -63,7 +63,11 @@ slots, ship heights, fighters per race, music) are in `StationTables`.
     spanned the screen from the side panel's edge and covered the visitors. A visitor standing in the right half of the
     view at the click keeps to the right: the window goes to the bottom left (`.chat-window--left`,
     `LoungePanel.chatOnLeft`) and `ChatFrameX` frames the visitor in the middle of the room right of it (the user's
-    request, 2026-10-18; it was always the window on the right).
+    request, 2026-10-18; it was always the window on the right). Which half: in the room's resting view (camera B,
+    `StationLevel.RightOfRestView`, 2026-11-30), not the camera of the moment: mid-intro or still turned to the last
+    visitor, a visitor right of the middle got the window on the right and the turn swung 40-45 degrees right, into the
+    quarter of the Terran bar the original never modelled (it sits behind camera B; the room is three quarters of a
+    ring). Now the turns stay within about 25 degrees of B, either way.
   - Visitor list (#175, remake; review 2026-10-28): a drawer at the right edge (`LoungePanel.SetDrawer`, Lounge.uss
     `.lounge-list--closed`), closed until its arrow tab is clicked: open, it covered the bar's right side. A row taking
     the focus by keys or a controller opens it (any focus while not `InputMode.MousePointing` or touch: the station's

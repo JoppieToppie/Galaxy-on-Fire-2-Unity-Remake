@@ -15,6 +15,8 @@
 //              CrewCost times the price (collecting still means flying there)
 // The numbers: docs/notes/shop.md "Valkyrie".
 
+using System.Collections.Generic;
+
 namespace GoF2Remake.Data
 {
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
@@ -143,5 +145,38 @@ namespace GoF2Remake.Data
             1 => Localization.Extra("valkyrieStageSystems", "Systems"),
             _ => Localization.Extra("valkyrieStageDock", "Dock and hangar"),
         };
+
+        // ---- Corny (a player's suggestion on Discord, 2026-11-30): Cornelius Tenner, whom Alice's Void wiring left speaking
+        // only Void (the Valkyrie add-on's end: Keith takes him to Deep Science, Kothar next door), sits in the rebuilt
+        // Valkyrie's lounge (Herjaza's Terran bar), still in the alien font.
+        public const int CornySpeaker = 56;
+
+        /// <summary>Shop.EnterStation: Corny among the visitors at the rebuilt Valkyrie, in place of the last generic small
+        /// talker of a full bar (5, AgentGenerator.CreateAgents' most), else as one more.</summary>
+        public static void SeatCorny(int station, List<Agent> agents)
+        {
+            if (agents == null || !IsHome(station) || agents.Exists(a => a.corny)) return;
+            var corny = new Agent
+            {
+                name = StoryTable.SpeakerName(CornySpeaker), race = 0, male = true, station = station, corny = true,
+                offer = AgentOffer.SmallTalk, portrait = (int[])StoryTable.Portrait(CornySpeaker)?.Clone() ?? new int[5],
+            };
+            int i = agents.FindLastIndex(a => !a.IsStory && a.offer == AgentOffer.SmallTalk);
+            if (agents.Count >= 5 && i >= 0) agents[i] = corny;
+            else agents.Add(corny);
+        }
+
+        /// <summary>A line of Void like the add-on's (step 81's "ZTDON OBZFD JMNG XWXFR!"): 2-4 words of 3-6 capitals.</summary>
+        public static string VoidLine(System.Random rng)
+        {
+            var words = new string[rng.Next(2, 5)];
+            for (int w = 0; w < words.Length; w++)
+            {
+                var c = new char[rng.Next(3, 7)];
+                for (int k = 0; k < c.Length; k++) c[k] = (char)('A' + rng.Next(26));
+                words[w] = new string(c);
+            }
+            return string.Join(" ", words) + (rng.Next(3) == 0 ? "." : "!");
+        }
     }
 }

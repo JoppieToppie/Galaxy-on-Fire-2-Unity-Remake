@@ -142,6 +142,16 @@ namespace GoF2Remake.World
             chatVisitor = index >= 0 && index < visitors.Count ? index : -1;
             if (chatVisitor >= 0) chatTarget = visitors[chatVisitor].feet + Vector3.up * visitors[chatVisitor].height * 0.5f;   // the figure's middle
         }
+        /// <summary>Visitor 'index' stands right of the middle of the room's resting view (camera B, no sway or chat turn).
+        /// LoungePanel picks the chat window's side by it: by the camera of the moment (mid-intro, or still turned to the last
+        /// visitor) a visitor right of the middle got the window on the right, and the turn to frame them left of it swung
+        /// the camera 40-45 degrees right, into the quarter of the Terran bar the original never modelled (behind camera B).</summary>
+        public bool RightOfRestView(int index)
+        {
+            if (index < 0 || index >= visitors.Count) return false;
+            var local = Quaternion.Inverse(barRotB) * (VisitorHead(index) - barPosB);
+            return local.z > 0f && local.x > 0f;
+        }
         /// <summary>VR: standing in the room, still (no drift, sway or intro). The hangar: on the floor beside the pad, between
         /// the original camera's spot and the ship, facing it, the eyes 1.7 m above the hull's bottom (the pad); the bar: the
         /// original's view point (B), level.</summary>
