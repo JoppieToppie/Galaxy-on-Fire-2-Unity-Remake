@@ -476,9 +476,9 @@ namespace GoF2Remake.UI
                 }
                 else if (selected.kind == RowKind.Slot)
                 {
-                    bool builtInWeapon = selected.equipment >= 0 && Session.Equipment[selected.equipment].builtIn &&
-                        Hangar.IntegratedWeaponDefault(db, Session.ShipIndex, Session.Equipment[selected.equipment]) != null;
-                    if (builtInWeapon) ShowAction(Localization.Extra("shopReplaceWeapon", "Replace").UiCaps(), hangar.IntegratedWeaponReplacements(selected.equipment).Length > 0);
+                    bool builtInItem = selected.equipment >= 0 && Session.Equipment[selected.equipment].builtIn &&
+                        Hangar.IntegratedItemDefault(db, Session.ShipIndex, Session.Equipment[selected.equipment]) != null;
+                    if (builtInItem) ShowAction(Localization.Extra("shopReplaceIntegratedItem", "Replace").UiCaps(), hangar.IntegratedItemReplacements(selected.equipment).Length > 0);
                     else ShowAction(T(282).UiCaps(), !(selected.equipment >= 0 && Session.Equipment[selected.equipment].builtIn));
                     // Remake (players' feedback): MOVE to the next slot of its type, for a type with more than one slot.
                     if (actionButton2 != null && selected.equipment >= 0 && hangar.NextSlot(selected.equipment) >= 0)
