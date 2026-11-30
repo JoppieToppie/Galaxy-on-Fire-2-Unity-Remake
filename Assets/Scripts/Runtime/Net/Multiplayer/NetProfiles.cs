@@ -79,6 +79,10 @@ namespace GoF2Remake.Multiplayer
             public long lastCharacterSelectionUtc;
             public string stationPolicyRace, playerPortrait;
             public List<string> originCompletedMissions = new List<string>();
+            // Server-owned progression, not included in client save uploads.
+            public List<RacialMissionCount> racialMissionService = new List<RacialMissionCount>();
+            public List<long> freelanceCompletionReceipts = new List<long>();
+            public List<string> completedStoryMissions = new List<string>();
             public List<Device> devices = new List<Device>();
             public long worth;     // at the last accepted upload (Worth)
             public float playSeconds;
@@ -325,6 +329,60 @@ namespace GoF2Remake.Multiplayer
         internal static bool OriginMissionBlocked(ulong client, string mission) =>
             Enabled && logins.TryGetValue(client, out var login) &&
             login.account?.originCompletedMissions?.Contains(mission) == true;
+
+        static Account MissionAccount(ulong client) =>
+            Enabled && Controls(client) && logins.TryGetValue(client, out var login) ? login.account : null;
+
+        internal static bool HasMissionProgressionProfile(ulong client) => MissionAccount(client) != null;
+
+        internal static int MissionRank(ulong client)
+        {
+            if (MissionAccount(client) == null) return -1;
+            if (IsHostClient(client)) return Session.Rank;
+            var save = ReadSave(AccountOf(client));
+            if (save == null) return -1;
+            long xp = (long)save.oreMined / 50 + save.kills + save.wingmenHired / 3 + save.coresMined +
+                2L * save.freelanceCompleted + (save.freePlay ? 0 : save.campaignMission) +
+                (save.visitedStations?.Count ?? 0) + save.xpBonus;
+            int rank = 0;
+            for (int i = 0; i <= Session.MaxRank; i++)
+                if (xp >= Session.RankStartXp(i)) rank = i;
+            return rank;
+        }
+
+        internal static int RacialService(ulong client, int race) =>
+            RacialMissionCount.Get(MissionAccount(client)?.racialMissionService, race);
+
+        internal static bool StoryMissionCompleted(ulong client, string mission)
+        {
+            var a = MissionAccount(client);
+            return a != null && (a.completedStoryMissions?.Contains(mission) == true ||
+                                 a.originCompletedMissions?.Contains(mission) == true);
+        }
+
+        // Called only after the server accepts a tracked mission's successful result.
+        internal static void RecordRacialService(ulong client, int race, long receipt)
+        {
+            var a = MissionAccount(client);
+            if (a == null || receipt == 0 || !(race >= 0 && race <= 10 || Modding.ModRaces.Is(race))) return;
+            if (a.freelanceCompletionReceipts == null) a.freelanceCompletionReceipts = new List<long>();
+            if (a.freelanceCompletionReceipts.Contains(receipt)) return;
+            if (a.racialMissionService == null) a.racialMissionService = new List<RacialMissionCount>();
+            a.freelanceCompletionReceipts.Add(receipt);
+            RacialMissionCount.Add(a.racialMissionService, race);
+            SaveIndex();
+        }
+
+        // Only native successful event graph termination calls this; never trust an uploaded completion list.
+        internal static void RecordStoryMission(ulong client, string mission)
+        {
+            var a = MissionAccount(client);
+            if (a == null || string.IsNullOrWhiteSpace(mission)) return;
+            if (a.completedStoryMissions == null) a.completedStoryMissions = new List<string>();
+            if (a.completedStoryMissions.Contains(mission)) return;
+            a.completedStoryMissions.Add(mission);
+            SaveIndex();
+        }
 
         static bool NeedsIdentity(Account account) => account != null && Modding.ModPlayerInfrastructure.Current.PlayerIdentityEnabled &&
             !PlayerIdentity.IsComplete(account.stationPolicyRace, account.playerPortrait);
