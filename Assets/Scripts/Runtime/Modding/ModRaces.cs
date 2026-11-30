@@ -48,7 +48,7 @@ namespace GoF2Remake.Modding
             public Color color = Color.white;
             public int look, start, race = -1, gunItem = -1;
             public float visitorScale = 1f;
-            public bool hostile, diplomats = true;
+            public bool hostile, diplomats = true, showReputation = true;
             /// <summary>"relations" as written (race references -> -1 / 0 / 1); resolved in Relations.</summary>
             public Dictionary<string, int> relationRefs = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             /// <summary>Resolved: race number -> -1 / 0 / 1.</summary>
@@ -56,7 +56,7 @@ namespace GoF2Remake.Modding
         }
 
         static readonly HashSet<string> Fields = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-            { "id", "name", "description", "icon", "color", "look", "standing", "hostile", "diplomats", "relations", "gun", "visitor", "visitorScale" };
+            { "id", "name", "description", "icon", "color", "look", "standing", "hostile", "diplomats", "relations", "gun", "visitor", "visitorScale", "showReputation" };
 
         static int mappedRevision = -1;
         static readonly Dictionary<string, Def> byKey = new Dictionary<string, Def>(StringComparer.Ordinal);
@@ -110,6 +110,7 @@ namespace GoF2Remake.Modding
                 d.start = Mathf.Clamp(ModJson.Int(o, "standing", 0, File), -100, 100);
                 d.hostile = ModJson.Bool(o, "hostile", false, File);
                 d.diplomats = ModJson.Bool(o, "diplomats", !d.hostile, File);
+                d.showReputation = ModJson.Bool(o, "showReputation", true, File);
                 if (ModJson.Get(o, "relations") is JToken rel)
                 {
                     if (!(rel is JObject ro)) throw new ModJsonException($"{where}: \"relations\" must be {{ \"race\": \"friend\" | \"neutral\" | \"enemy\" }}");
