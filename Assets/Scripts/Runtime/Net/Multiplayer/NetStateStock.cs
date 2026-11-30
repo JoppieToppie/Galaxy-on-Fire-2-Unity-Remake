@@ -103,6 +103,8 @@ namespace GoF2Remake.Multiplayer
                 ItemRefusedRpc(station, item, price, -delta - done, RpcTarget.Single(client, RpcTargetUse.Temp));
             if (delta < 0 && vatUnits > 0 && NetProfiles.Enabled) NetFactions.OnPurchase(client, station, item, price, vatUnits);   // a faction station's VAT
             dirtyStock.Add(station);
+            if (done > 0 && Modding.ModAdvancedEconomy.At(station)?.ContainsKey(item) == true)
+                NetStock.AddSystemMarketRefreshes(dirtyStock);
         }
         [Rpc(SendTo.Server)]
         public void EconomyTradeRpc(int station, int item, int units, bool buy, long quote, int sequence, long request, RpcParams rpc = default)
@@ -115,6 +117,7 @@ namespace GoF2Remake.Multiplayer
             {
                 result = NetStock.HostPricedTrade(client, station, item, units, buy, quote, sequence, out delta, out credits);
                 dirtyStock.Add(station);
+                if (delta != 0) NetStock.AddSystemMarketRefreshes(dirtyStock);
             }
             EconomyTradeResultRpc(station, item, delta, credits, result, request, RpcTarget.Single(client, RpcTargetUse.Temp));
         }
