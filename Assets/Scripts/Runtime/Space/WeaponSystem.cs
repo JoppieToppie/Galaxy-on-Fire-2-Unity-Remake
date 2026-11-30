@@ -658,11 +658,10 @@ namespace GoF2Remake.Flight
                     int b = Fire(gun);
                     if (b >= 0) OnShot(r, Sounds(r));
                 }
-                gun.Update(dtMs, Target.All, homing);
+                BulletBatch.Update(gun, dtMs, Target.All, homing, r.visuals, cam, transform.forward);   // (+ the visuals; the rig reads no reload)
                 // remake (2026-11-04): overheated guns reload at Overheat.DamagedFactor (a rift's Overheated Systems)
                 if (!gun.isSecondary && GoF2Remake.Flight.Overheat.Hot(GoF2Remake.Flight.Overheat.Slot.Primary))
                     gun.reloadAcc -= dtMs * (1f - GoF2Remake.Flight.Overheat.DamagedFactor);
-                r.visuals.UpdateVisuals(dtMs, cam, transform.forward);
                 if (r.loop != null)
                 {
                     bool firing = primaryHeld && !gun.isSecondary && InGroup(PrimaryGroup, gun) && Sounds(r);

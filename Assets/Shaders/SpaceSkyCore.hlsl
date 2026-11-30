@@ -99,6 +99,9 @@ half3 Layer(TEXTURECUBE_PARAM(cube, cubeSampler), TEXTURE2D_PARAM(map, mapSample
 // it) down to 0.6 of a screen pixel, so sharp at any resolution; a star drawn smaller than its source is brighter by the
 // area it lost, at most twice (a pin-sharp star keeps its light, but doesn't flare into the bloom). The grid's 2 x 2 cells
 // round the pixel hold every star within half a cell (SkyStars.Cells); at a face's edge the clamped cell is read once.
+// Compiled in only with _SKY_STARPOINTS (SkyStars.Apply sets it on a sky with them; KhadorFx copies it to the rift, and
+// InterstellarField.LoadBlendSky onto the sky that blends another's in): the phones' plain skies skip its code.
+#if defined(_SKY_STARPOINTS)
 half3 StarPoints(TEXTURE2D_PARAM(index, si), TEXTURE2D_PARAM(data, sd), float4 grid, float3 d, half starsGain, half nebulaGain)
 {
     float3 n = normalize(d);
@@ -108,7 +111,7 @@ half3 StarPoints(TEXTURE2D_PARAM(index, si), TEXTURE2D_PARAM(data, sd), float4 g
     if (a.x >= a.y && a.x >= a.z) { face = n.x > 0 ? 0 : 1; f = float2(n.x > 0 ? -n.z : n.z, n.y) / a.x; }
     else if (a.y >= a.z) { face = n.y > 0 ? 2 : 3; f = float2(n.x, n.y > 0 ? -n.z : n.z) / a.y; }
     else { face = n.z > 0 ? 4 : 5; f = float2(n.z > 0 ? n.x : -n.x, n.y) / a.z; }
-    int g = (int)grid.x, w = (int)grid.y;
+    int g = (int)grid.x;   // (grid.y: the data width, SkyStars.DataWidth = 1024, as & 1023 / >> 10 below)
     int2 b = (int2)floor((f * 0.5 + 0.5) * grid.x - 0.5);
     int2 c0 = clamp(b, 0, g - 1), c1 = clamp(b + 1, 0, g - 1);
     half3 c = 0;
@@ -124,7 +127,7 @@ half3 StarPoints(TEXTURE2D_PARAM(index, si), TEXTURE2D_PARAM(data, sd), float4 g
             int id = j == 0 ? ids.x : ids.y;
             if (id <= 0) continue;
             int t = (id - 1) * 2;
-            int2 at = int2(t % w, t / w);
+            int2 at = int2(t & 1023, t >> 10);
             float4 s = LOAD_TEXTURE2D(data, at);
             float4 col = LOAD_TEXTURE2D(data, at + int2(1, 0));
             float sg = max(s.w * 0.6, pix * 0.6);
@@ -135,6 +138,7 @@ half3 StarPoints(TEXTURE2D_PARAM(index, si), TEXTURE2D_PARAM(data, sd), float4 g
     }
     return c;
 }
+#endif
 
 // The layered sky (_CHORUS_SKY; OrbitBuilder.SetChorusSky from a systems.json skybox "chorus" block): Chorus's sky as its
 // M_Skybox_MASTER draws it, and EVERSPACE 2's sky methods with it (2026-11-14, the user: "combine es2s methods with chorus
@@ -296,7 +300,9 @@ half3 BaseStars(float3 d)
         const int starsMode = 0;
     #endif
     half3 c = Layer(TEXTURECUBE_ARGS(_Stars, sampler_Stars), TEXTURE2D_ARGS(_StarsMap, sampler_StarsMap), _StarsMap_TexelSize, d, starsMode) * _StarsGain;
+    #if defined(_SKY_STARPOINTS)
     if (_StarGrid.x > 0) c += StarPoints(TEXTURE2D_ARGS(_StarIndex, sampler_StarIndex), TEXTURE2D_ARGS(_StarData, sampler_StarData), _StarGrid, d, _StarsGain, _NebulaGain);
+    #endif
     return c;
 }
 
@@ -320,7 +326,9 @@ half3 Sky(float3 world)
         float3 e = mul((float3x3)_BlendRotation, world);
         half3 other = Layer(TEXTURECUBE_ARGS(_BlendStars, sampler_BlendStars), TEXTURE2D_ARGS(_BlendStarsMap, sampler_BlendStarsMap), _BlendStarsTexel, e, (int)_BlendStarsMode) * _BlendStarsGain
                     + Layer(TEXTURECUBE_ARGS(_BlendNebula, sampler_BlendNebula), TEXTURE2D_ARGS(_BlendNebulaMap, sampler_BlendNebulaMap), _BlendNebulaTexel, e, (int)_BlendNebulaMode) * _BlendNebulaGain;
+        #if defined(_SKY_STARPOINTS)
         if (_BlendStarGrid.x > 0) other += StarPoints(TEXTURE2D_ARGS(_BlendStarIndex, sampler_BlendStarIndex), TEXTURE2D_ARGS(_BlendStarData, sampler_BlendStarData), _BlendStarGrid, e, _BlendStarsGain, _BlendNebulaGain);
+        #endif
         c = lerp(c, other * _BlendExposure / max(_Exposure, 0.001), _SkyBlend);
     }
     return c;

@@ -323,7 +323,7 @@ namespace GoF2Remake.Data
             if (Session.Hardcore && slot != AutoSaveSlot) return false;
             var s = Capture();
             if (HostSaves) { s.difficulty = hostDifficulty; s.economy = hostEconomy; s.savedGameRules = hostSavedGameRules; }   // the game's own, not the session's
-            Modding.ModSaves.Record(s, Database.Load());
+            Modding.ModSaves.Record(s, Database.Shared);   // Record only reads prices
             try
             {
                 Directory.CreateDirectory(Dir);

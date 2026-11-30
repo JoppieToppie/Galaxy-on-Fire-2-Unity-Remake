@@ -102,7 +102,7 @@ namespace GoF2Remake.Multiplayer
                     var order = w.Length > 1 && int.TryParse(w[1].TrimStart('#'), out int id) ? save.market.Find(o => o.id == id && o.key == key) : null;
                     if (order == null) return X("marketNoOwnOrder", "You have no such order (/market at its station).");
                     if (order.station != station) return string.Format(X("marketCancelThere", "Dock at {0} to take those goods back."), Place(order.station));
-                    if (order.amount <= 0) return X("marketBusy", "Someone is buying that order right now.");
+                    if (order.amount <= 0 || MarketHeld(order)) return X("marketBusy", "Someone is buying that order right now.");
                     save.market.Remove(order);
                     dirty = true;
                     Deliver(p, order.item, order.amount, true, "");
@@ -179,9 +179,13 @@ namespace GoF2Remake.Multiplayer
             long earned = (long)(pay.total * (1f - MarketFee));
             Pay(pay.order.key, earned, 0, 0, string.Format(X("marketSold", "Market: {0} bought {1} x{2} at {3}. +{4:N0} cr (after the 5 % fee)."),
                 NetNews.Safe(pay.name), ItemName(pay.order.item), pay.amount, Place(pay.order.station), earned));
-            if (pay.order.amount <= 0) save.market.Remove(pay.order);
+            if (pay.order.amount <= 0 && !MarketHeld(pay.order)) save.market.Remove(pay.order);
             dirty = true;
         }
+
+        /// <summary>A purchase on the order still waits for its payment: its held units may come back, so the order
+        /// stays listed (and can't be cancelled) until then, else those units would be lost.</summary>
+        static bool MarketHeld(MarketOrder order) => marketPays.Values.Any(q => !q.sell && q.order == order);
 
         /// <summary>Payments that never came back: a held purchase goes back on sale.</summary>
         static void ExpireMarketPays()

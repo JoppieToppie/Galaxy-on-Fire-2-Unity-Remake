@@ -437,6 +437,9 @@ namespace GoF2Remake.Modding
 
             // ---- events and timers ----
 
+            /// <summary>Raise would call a handler: a caller can skip building the arguments.</summary>
+            public bool Handles(string name) => !stopped && handlers.TryGetValue(name, out var list) && list.Count > 0;
+
             public void Raise(string name, object[] args)
             {
                 if (stopped || !handlers.TryGetValue(name, out var list) || list.Count == 0) return;

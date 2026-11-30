@@ -51,7 +51,7 @@ float4 _LiveryForward;     // the parts' forward, right and up in object space
 float4 _LiveryRight;
 float4 _LiveryUp;
 // GoF2: a kit's decal (ModShips.ApplyDecals): x 1 = the base map is a decal mask (R x colour 1 + G x colour 2 + B x border),
-// y 1 = no decal (cut away).
+// y 1 = no decal (the shader ignores it: ApplyDecals turns the material's passes off instead of a discard).
 float4 _DecalParams;
 half4 _DecalColor1;
 half4 _DecalColor2;
@@ -267,8 +267,17 @@ float ChorusShellNoiseLod(float2 uv0)
 // The vertex shader's push, model units: push + pushNoise x (1 - the noise)
 float ChorusShellPush(float2 uv0) { return _ChorusEmitG.x + _ChorusEmitG.y * (1.0 - ChorusShellNoiseLod(uv0)); }
 
-// Whether this material is Chorus's shell (only it pushes and dissolves: the crystal's and the tissue's vectors mean else)
-bool ChorusIsShell() { return _ChorusParams.x > 2.5 && _ChorusParams.x < 3.5; }
+// Whether this material is Chorus's shell (only it pushes and dissolves: the crystal's and the tissue's vectors mean else).
+// Only in the mods' variant (_GOF2_PBR, declared for both stages in every pass that calls this): the game's hulls carry
+// neither the vertex shader's noise reads nor the dissolve's discard (2026-11-30, tile GPUs' early depth).
+bool ChorusIsShell()
+{
+#if defined(_GOF2_PBR)
+    return _ChorusParams.x > 2.5 && _ChorusParams.x < 3.5;
+#else
+    return false;
+#endif
+}
 
 // The shell's dissolve (M_Guilt_Shell's masked depth pass; every pass that draws it, the shadow and depth passes too): the
 // noise flowed, T_Guilt_A's red (the body) and green (the arms), a screen dither at 'pixel'; ((mask.r + Arms Fade) x 0.5 +

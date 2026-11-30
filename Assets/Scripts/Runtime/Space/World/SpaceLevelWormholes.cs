@@ -737,6 +737,9 @@ namespace GoF2Remake.World
         public void LoadLastSave()
         {
             if (Modding.ModBuilder.PlayTesting) { Modding.ModBuilder.EndPlayTest(); return; }   // a Mod Builder play test: back to the builder
+            // MGame::OnTouchBegin: game over at campaign 0x9e reloads space (module 2) and loads no record: the duel again
+            // with Status as the level found it (the dead ship stored nothing, PlayerHealth.OnDestroy), not 157 from Damarque.
+            if (Story.Index == 158 && Campaign != null && Campaign.BuiltIndex == 158) { Reload(); return; }
             if (Session.LoadAutosave() && Application.CanStreamedLevelBeLoaded(stationScene)) SceneManager.LoadScene(stationScene);
             else SceneManager.LoadScene("MainMenu");   // (build index 0 is the Splash scene)
         }

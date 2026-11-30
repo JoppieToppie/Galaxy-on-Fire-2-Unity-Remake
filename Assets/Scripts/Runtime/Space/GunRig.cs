@@ -56,6 +56,8 @@ namespace GoF2Remake.Flight
         readonly List<Light> muzzleLights = new List<Light>();
         public const float MuzzleLightRange = 14f, MuzzleLightIntensity = 3f;
         readonly Dictionary<Renderer, Material[]> ownMaterials = new Dictionary<Renderer, Material[]>();
+        /// <summary>The frame of the last UpdateVisuals: CameraFacing takes over facing this rig's objects once it is past.</summary>
+        internal int visualsFrame = -10;
 
         /// <param name="fxRoot">Parent of the projectiles and impacts (world space).</param>
         /// <param name="muzzleParent">The ship (null = no muzzle flash).</param>
@@ -81,7 +83,7 @@ namespace GoF2Remake.Flight
                     go.name = $"{fx.projectile.name} {i}";
                     StripForFx(go);
                     EnableFades(go);
-                    if (billboard) go.AddComponent<CameraFacing>();
+                    if (billboard) CameraFacing.ForRig(go, this);
                     go.SetActive(false);
                     projectiles[i] = go.transform;
                 }
@@ -124,7 +126,7 @@ namespace GoF2Remake.Flight
                     impacts[i] = Object.Instantiate(fx.impact, fxRoot);
                     StripForFx(impacts[i]);
                     EnableFades(impacts[i]);
-                    impacts[i].AddComponent<CameraFacing>();   // "_lookat" meshes
+                    CameraFacing.ForRig(impacts[i], this);   // "_lookat" meshes
                     impacts[i].SetActive(false);
                 }
                 impactParts = new (PartAnimation[], Modding.ModFxPart[])[impactPool];
@@ -391,6 +393,7 @@ namespace GoF2Remake.Flight
 
         public void UpdateVisuals(float dtMs, Camera cam, Vector3 fallbackForward)
         {
+            visualsFrame = Time.frameCount;
             if (gun.isBeam)
             {
                 UpdateBeam(dtMs);

@@ -96,20 +96,26 @@ Shader "GoF2/ShieldBubble"
                 // Modified: the PC version's two energy bands, the noise texture's iso-lines at levels sweeping from 0.1 to 0.9
                 // (one up, one down, half a cycle apart, a cycle 2.5 s), shown in a 9 s cycle (in over 0-3 s, out over 4-8 s).
                 // The noise is read like the normal map, by the direction (the mesh's UVs break where they wrap).
-                float noise1 = SAMPLE_TEXTURE2D(_NoiseMap, sampler_NoiseMap, d.yz * 0.25 + 0.5).r * w.x
-                             + SAMPLE_TEXTURE2D(_NoiseMap, sampler_NoiseMap, d.xz * 0.25 + 0.5).r * w.y
-                             + SAMPLE_TEXTURE2D(_NoiseMap, sampler_NoiseMap, d.xy * 0.25 + 0.5).r * w.z;
-                float noise2 = SAMPLE_TEXTURE2D(_NoiseMap, sampler_NoiseMap, d.yz * 0.25 + 0.5 + float2(0.25, 0.5)).r * w.x
-                             + SAMPLE_TEXTURE2D(_NoiseMap, sampler_NoiseMap, d.xz * 0.25 + 0.5 + float2(0.25, 0.5)).r * w.y
-                             + SAMPLE_TEXTURE2D(_NoiseMap, sampler_NoiseMap, d.xy * 0.25 + 0.5 + float2(0.25, 0.5)).r * w.z;
-                float t = _Anim;
-                float level1 = smoothstep(0.0, 1.0, frac(t * 0.4)) * 0.8 + 0.1;
-                float level2 = smoothstep(0.0, 1.0, 1.0 - frac(t * 0.4 + 0.5)) * 0.8 + 0.1;
-                float cycle = fmod(t, 9.0);
-                float shown = smoothstep(0.0, 3.0, cycle) * (1.0 - smoothstep(4.0, 8.0, cycle));
-                float band1 = smoothstep(level1 - 0.04, level1, noise1) * (1.0 - smoothstep(level1, level1 + 0.04, noise1));
-                float band2 = smoothstep(level2 - 0.06, level2, noise2) * (1.0 - smoothstep(level2, level2 + 0.06, noise2));
-                half3 bands = shown * (band1 * half3(0.0, 0.4, 0.7) + band2 * half3(0.0, 0.3, 0.5)) * step(0.5, _GoF2RemasteredFx);
+                // Only with Remastered effects on: a uniform branch, so the phone's look skips the six noise reads.
+                half3 bands = 0;
+                UNITY_BRANCH
+                if (_GoF2RemasteredFx > 0.5)
+                {
+                    half noise1 = SAMPLE_TEXTURE2D(_NoiseMap, sampler_NoiseMap, d.yz * 0.25 + 0.5).r * w.x
+                                + SAMPLE_TEXTURE2D(_NoiseMap, sampler_NoiseMap, d.xz * 0.25 + 0.5).r * w.y
+                                + SAMPLE_TEXTURE2D(_NoiseMap, sampler_NoiseMap, d.xy * 0.25 + 0.5).r * w.z;
+                    half noise2 = SAMPLE_TEXTURE2D(_NoiseMap, sampler_NoiseMap, d.yz * 0.25 + 0.5 + float2(0.25, 0.5)).r * w.x
+                                + SAMPLE_TEXTURE2D(_NoiseMap, sampler_NoiseMap, d.xz * 0.25 + 0.5 + float2(0.25, 0.5)).r * w.y
+                                + SAMPLE_TEXTURE2D(_NoiseMap, sampler_NoiseMap, d.xy * 0.25 + 0.5 + float2(0.25, 0.5)).r * w.z;
+                    float t = _Anim;   // float: it grows over the bubble's life
+                    half level1 = smoothstep(0.0, 1.0, frac(t * 0.4)) * 0.8 + 0.1;
+                    half level2 = smoothstep(0.0, 1.0, 1.0 - frac(t * 0.4 + 0.5)) * 0.8 + 0.1;
+                    float cycle = fmod(t, 9.0);
+                    half shown = smoothstep(0.0, 3.0, cycle) * (1.0 - smoothstep(4.0, 8.0, cycle));
+                    half band1 = smoothstep(level1 - 0.04h, level1, noise1) * (1.0h - smoothstep(level1, level1 + 0.04h, noise1));
+                    half band2 = smoothstep(level2 - 0.06h, level2, noise2) * (1.0h - smoothstep(level2, level2 + 0.06h, noise2));
+                    bands = shown * (band1 * half3(0.0, 0.4, 0.7) + band2 * half3(0.0, 0.3, 0.5));
+                }
                 return half4(saturate(min(scene, 1.0) + rimFx + bands), 1);
             }
             ENDHLSL

@@ -73,6 +73,14 @@ namespace GoF2Remake.Events
             }
 
             /// <summary>The players in the session this run is about.</summary>
+            /// <summary>Players().Count > 0 without the list (every tick).</summary>
+            bool AnyPlayer()
+            {
+                var all = EventHost.Pilots;
+                for (int i = 0; i < all.Count; i++) { var p = all[i]; if (p != null && p.IsSpawned && InScope(p)) return true; }
+                return false;
+            }
+
             List<IPilot> Players()
             {
                 var list = new List<IPilot>();
@@ -189,7 +197,7 @@ namespace GoF2Remake.Events
             public void Tick()
             {
                 float now = EventHost.Now;
-                if (team != null && Players().Count == 0)
+                if (team != null && !AnyPlayer())
                 {
                     Debug.Log($"Server: the mission {running} ended: its players left");
                     End();

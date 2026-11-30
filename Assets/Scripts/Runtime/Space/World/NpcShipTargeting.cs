@@ -1,8 +1,10 @@
 // NpcShipTargeting.cs
 // Part of NpcShip: relations (hostile / friend flags), sleeping and waking, and target selection: the original's
-// rules, the cloak pursuit and the remake's smart targeting (NpcTargetRules).
+// rules, the cloak pursuit and the remake's smart targeting (NpcTargetRules). The scans' box tests run in NpcScan's Burst
+// job when many ships scan (ScanHits), else here.
 
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using GoF2Remake.Data;
 using GoF2Remake.Flight;
 using GoF2Remake.Visuals;
@@ -35,13 +37,85 @@ namespace GoF2Remake.World
             Target.friendToPlayer = friend;
         }
 
-        bool InBox(Target t)
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        bool InBox(Target t) => InBox(t, transform.position, BoxReach, Time.frameCount);
+
+        /// <summary>InBox from 'self' (this ship's position, read once by a loop's caller); 'reach' = BoxReach.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        static bool InBox(Target t, Vector3 self, float reach, int frame) => Within(CentreOf(t, frame) - self, reach);
+
+        float BoxReach { [MethodImpl(MethodImplOptions.AggressiveInlining)] get => (detectRange > 0f ? detectRange : NpcTables.DetectRange) * M; }
+
+        /// <summary>The box test (the same function NpcScan's Burst job runs).</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static bool Within(Vector3 d, float r) => NpcScanMath.Within(d.x, d.y, d.z, r);
+
+        // ---- NpcScan: the box tests of the orbit's scanning ships in one Burst job ----------------------------------------
+        // (Its per-ship fields are here, beside their only users; none has an initializer, so the parts' order can't matter.)
+
+        Target[] scanList;   // the enemy list as last mapped to NpcScan's ids (scanIds), scanCount long, of id table scanGen
+        int[] scanIds;
+        int scanCount, scanGen, scanStamp, scanStart;   // scanStamp == NpcScan.Stamp: this frame's slots from scanStart
+        Vector3 scanSelf;
+        float scanReach;
+
+        /// <summary>Taken into the frame's batch: a ship whose Update will likely run a box scan (asleep, or flying without
+        /// a target). Only a guess: a ship left out, or in it but not scanning, costs time, never a different answer.</summary>
+        internal bool ScanCandidate => Current == State.Fly && enemies.Count > 0
+            && (Asleep ? !inactive : !attacking && !IsTurret && !IsFreighter && !IsWingman && !parked && !frozen);
+
+        /// <summary>The reach its scan will use: a sleeping freighter / fixed object's +-50 000 (UpdateSleep), else BoxReach
+        /// (which a sleeper's SleepTarget reach equals whenever it scans).</summary>
+        internal float ScanReachNow => Asleep && (IsFixed || IsFreighter) ? NpcTables.DetectRange * M : BoxReach;
+
+        /// <summary>Its enemies' ids in NpcScan's table ('count' of them), mapped again only when the list changed.</summary>
+        internal int[] ScanMap(out int count)
         {
-            var d = t.transform.position - transform.position;
-            float r = (detectRange > 0f ? detectRange : NpcTables.DetectRange) * M;
-            return Mathf.Abs(d.x) < r && Mathf.Abs(d.y) < r && Mathf.Abs(d.z) < r;
+            int n = enemies.Count;
+            bool same = scanGen == NpcScan.Gen && scanCount == n;
+            for (int i = 0; same && i < n; i++) same = ReferenceEquals(enemies[i], scanList[i]);
+            if (!same)
+            {
+                if (scanList == null || scanList.Length < n) { scanList = new Target[n + 8]; scanIds = new int[n + 8]; }
+                for (int i = 0; i < n; i++) { var t = enemies[i]; scanList[i] = t; scanIds[i] = NpcScan.IdOf(t); }
+                scanCount = n;
+                scanGen = NpcScan.Gen;
+            }
+            count = n;
+            return scanIds;
         }
 
+        internal void ScanSlot(int stamp, int start, Vector3 self, float reach)
+        {
+            scanStamp = stamp;
+            scanStart = start;
+            scanSelf = self;
+            scanReach = reach;
+        }
+
+        /// <summary>This frame's batch answers this scan: true with 'at' = enemy 0's slot (NpcScan.Hit(at + i)), when the batch
+        /// was made from this very position (exactly), reach and enemy list; false = test on the main thread.</summary>
+        bool ScanHits(Vector3 self, float reach, out int at)
+        {
+            at = 0;
+            if (!NpcScan.Ready(traffic) || scanStamp != NpcScan.Stamp || scanReach != reach
+                || scanSelf.x != self.x || scanSelf.y != self.y || scanSelf.z != self.z) return false;
+            int n = enemies.Count;
+            if (n != scanCount) return false;
+            for (int i = 0; i < n; i++) if (!ReferenceEquals(enemies[i], scanList[i])) return false;
+            at = scanStart;
+            return true;
+        }
+
+        /// <summary>Remake (performance): the target's position as measured once a frame (Target.BroadSphere's centre), so a
+        /// box test per enemy needs no engine calls (its transform and position).</summary>
+        static Vector3 CentreOf(Target t, int frame)
+        {
+            t.BroadSphere(frame, out var c);
+            return c;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         static bool Valid(Target t) => t != null && t.Targetable && !t.npcIgnored;
 
         /// <summary>State 5 (sleeping): a hostile sleeper wakes when the player (or the steered Liberator) comes within its
@@ -55,20 +129,28 @@ namespace GoF2Remake.World
             if (modelGo != null && modelGo.activeSelf == hide) modelGo.SetActive(!hide);
             Target.untargetable = true;
             if (inactive) return;
-            bool Near(Vector3 p, float units) { var d = p - transform.position; float r = units * M; return Mathf.Abs(d.x) < r && Mathf.Abs(d.y) < r && Mathf.Abs(d.z) < r; }
+            var self = transform.position;
+            int frame = Time.frameCount;
+            bool Near(Vector3 p, float units) => Within(p - self, units * M);
             // Freighters and fixed objects are PlayerFixedObjects: PlayerFixedObject::update (0x17f480) state 5 wakes them on
             // the first active enemy within +-50 000 per axis (a constant: no detect range, and no cloak test, only
             // Player::isActive).
             if (IsFixed || IsFreighter)
             {
+                // (the batch's box first: the in-box test has no side effect left once the batch measured the centres)
+                if (ScanHits(self, NpcTables.DetectRange * M, out int slot))
+                {
+                    for (int i = 0; i < enemies.Count; i++) if (NpcScan.Hit(slot + i) && Valid(enemies[i])) { Wake(); return; }
+                    return;
+                }
                 foreach (var e in enemies)
-                    if (Valid(e) && Near(e.transform.position, NpcTables.DetectRange)) { Wake(); return; }
+                    if (Valid(e) && Near(CentreOf(e, frame), NpcTables.DetectRange)) { Wake(); return; }
                 return;
             }
             // PlayerFighter::update: KIPlayer+0x124 is the detect range (50 000 by default; 0 = never by proximity).
             float dr = detectRange >= 0f ? detectRange : NpcTables.DetectRange;
             if (dr <= 0f) return;
-            var sleepTarget = SleepTarget(dr);
+            var sleepTarget = SleepTarget(dr, self, frame);
             if (Target.hostileToPlayer)
             {
                 // 0xf19b8: a hostile sleeper (Player+0x5c) has its target delta (+0x16c) overwritten by the player's position,
@@ -84,7 +166,8 @@ namespace GoF2Remake.World
                     foreach (var r in remote)
                     {
                         if (r == null || !r.Alive || !r.isActiveAndEnabled || !HostileToRemote(this, r)) continue;
-                        if (Near(r.transform.position, 25000f) || (!r.cloaked && Near(r.transform.position, dr))) { Wake(); return; }
+                        var rp = CentreOf(r, frame);
+                        if (Near(rp, 25000f) || (!r.cloaked && Near(rp, dr))) { Wake(); return; }
                     }
             }
             // State 5: the delta to the target itself, within the detect range (not for a cloaked target).
@@ -95,18 +178,22 @@ namespace GoF2Remake.World
         /// box; a non-hostile ship's pick of the player moves on to index 1, and any pick but the player becomes the first
         /// race-hostile ship at any range; with none (the sleeper is inactive, so the route branch fails Player::isActive)
         /// enemy 0, the player. The 5 s re-roll's random picks are left out.</summary>
-        Target SleepTarget(float dr)
+        Target SleepTarget(float dr, Vector3 self, int frame)
         {
             int n = enemies.Count, idx = -1;
             bool anyRange = TakesAtAnyRange(Race, turnedEnemy);
             float r = dr * M;
-            for (int i = 0; i < n; i++)
+            if (!anyRange && ScanHits(self, r, out int at))
             {
-                var e = enemies[i];
-                if (!Valid(e)) continue;
-                var d = e.transform.position - transform.position;
-                if (anyRange || (Mathf.Abs(d.x) < r && Mathf.Abs(d.y) < r && Mathf.Abs(d.z) < r)) { idx = i; break; }
+                for (int i = 0; i < n; i++) if (NpcScan.Hit(at + i) && Valid(enemies[i])) { idx = i; break; }
             }
+            else
+                for (int i = 0; i < n; i++)
+                {
+                    var e = enemies[i];
+                    if (!Valid(e)) continue;
+                    if (anyRange || InBox(e, self, r, frame)) { idx = i; break; }
+                }
             if (!Target.hostileToPlayer && idx == 0) idx = 1;
             if (idx > 0)
             {
@@ -129,7 +216,9 @@ namespace GoF2Remake.World
         /// <summary>Remake option (Settings.CloakLosesPursuers, off = the original, which keeps chasing a cloaked target
         /// and only holds its fire): a cloaked target is lost. The ship flies to where it was last seen, then back to its
         /// route.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         static bool LostToCloak(Target t) => t != null && t.cloaked && Settings.CloakLosesPursuers;   // a session: the host's (NetRules)
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         static bool Pursuable(Target t) => Valid(t) && !LostToCloak(t);
 
         /// <summary>PlayerFighter::update 0xf131e / 0xf1444: a turned ship (Player::turnedEnemy, +0xe0) of any race but the
@@ -196,8 +285,18 @@ namespace GoF2Remake.World
             if (reselectTimer < 5001f)
             {
                 if (!attacking)
-                    for (int i = 0; i < n; i++)
-                        if (Pursuable(enemies[i]) && (anyRange || InBox(enemies[i]))) { idx = i; attacking = true; break; }
+                {
+                    var self = transform.position;
+                    float reach = BoxReach;
+                    int frame = Time.frameCount;
+                    if (!anyRange && ScanHits(self, reach, out int at))
+                    {
+                        for (int i = 0; i < n; i++) if (NpcScan.Hit(at + i) && Pursuable(enemies[i])) { idx = i; attacking = true; break; }
+                    }
+                    else
+                        for (int i = 0; i < n; i++)
+                            if (Pursuable(enemies[i]) && (anyRange || InBox(enemies[i], self, reach, frame))) { idx = i; attacking = true; break; }
+                }
             }
             else
             {
@@ -311,10 +410,13 @@ namespace GoF2Remake.World
             smartCandidates.Clear();
             smartIndices.Clear();
             var at = transform.position;
+            float reach = BoxReach;
+            int frame = Time.frameCount;
+            bool batched = ScanHits(at, reach, out int slot);
             for (int i = 0; i < n; i++)
             {
                 var e = enemies[i];
-                if (!SmartEligible(e) || !InBox(e)) continue;
+                if (batched ? !NpcScan.Hit(slot + i) || !SmartEligible(e) : !SmartEligible(e) || !InBox(e, at, reach, frame)) continue;
                 smartCandidates.Add(new NpcTargetRules.Candidate
                 {
                     sqrDistance = (e.NearestPoint(at) - at).sqrMagnitude,

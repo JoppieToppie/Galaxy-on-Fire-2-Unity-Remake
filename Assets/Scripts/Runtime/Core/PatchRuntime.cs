@@ -3,8 +3,9 @@
 // IL2CPP compiles the game ahead of time, so a method can't be rewritten at run time (what Harmony does); instead the build
 // weaves a check into the start of every method of the game's assemblies (Scripts/Editor/CodeGen/PatchWeaver.cs, an
 // ILPostProcessor, run on every compile, the Editor's too):
-//     var h = PatchTable.Table[id];                    (PatchTable: one per assembly, made by the weaver)
-//     if (h != null && !PatchRuntime.Skip(h)) return (T)h(this, new object[] { a, b });   (ref / out values copied back)
+//     if (PatchTable.Table != null)                    (PatchTable: one per assembly, made by the weaver; null until a patch)
+//         var h = PatchTable.Table[id];
+//         if (h != null && !PatchRuntime.Skip(h)) return (T)h(this, new object[] { a, b });   (ref / out values copied back)
 //     ... the method's own code ...
 // A woven method carries [PatchSite(id)]. Not woven (so not patchable): constructors, generic methods and classes, a
 // struct's instance methods, compiler-made code (lambdas, iterators' MoveNext, auto-properties), [AggressiveInlining]
@@ -41,7 +42,8 @@ namespace GoF2Remake.Patching
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static class PatchRuntime
     {
-        public const string TableType = "GoF2Remake.Patching.PatchTable", TableField = "Table", SkippedField = "Skipped", BasePrefix = "__patchBase_";
+        public const string TableType = "GoF2Remake.Patching.PatchTable", TableField = "Table", CountField = "Count", SkippedField = "Skipped",
+                            BasePrefix = "__patchBase_";
 
         sealed class Site
         {
@@ -76,9 +78,9 @@ namespace GoF2Remake.Patching
         public static (int sites, int skipped) Woven(Assembly assembly)
         {
             var t = assembly?.GetType(TableType);
-            var table = t?.GetField(TableField, BindingFlags.Public | BindingFlags.Static)?.GetValue(null) as PatchHandler[];
+            var count = t?.GetField(CountField, BindingFlags.Public | BindingFlags.Static)?.GetRawConstantValue();
             var skipped = t?.GetField(SkippedField, BindingFlags.Public | BindingFlags.Static)?.GetRawConstantValue();
-            return (table?.Length ?? 0, skipped is int n ? n : 0);
+            return (count is int c ? c : 0, skipped is int n ? n : 0);
         }
 
         /// <summary>The method was woven (PatchRuntime.cs lists what isn't); else why not, for a message.</summary>
@@ -135,7 +137,10 @@ namespace GoF2Remake.Patching
             int id = m.GetCustomAttribute<PatchSiteAttribute>(false).Id;
             var assembly = m.DeclaringType.Assembly;
             if (sites.TryGetValue((assembly, id), out var site)) return site;
-            var table = (PatchHandler[])assembly.GetType(TableType).GetField(TableField, BindingFlags.Public | BindingFlags.Static).GetValue(null);
+            // The woven table stays null (the no-mod path: one load and a branch) until its assembly's first patch.
+            var field = assembly.GetType(TableType).GetField(TableField, BindingFlags.Public | BindingFlags.Static);
+            var table = (PatchHandler[])field.GetValue(null);
+            if (table == null) field.SetValue(null, table = new PatchHandler[Woven(assembly).sites]);
             var ps = m.GetParameters();
             var types = new Type[ps.Length];
             var defaults = new Type[ps.Length];

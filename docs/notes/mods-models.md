@@ -381,7 +381,8 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   LitPassVertex and, since 2026-11-11, in the ShadowCaster, DepthOnly and DepthNormals passes too (Hull.shader's
   `HullShadowPassVertex` / `HullDepthOnlyVertex` (its own Attributes with the normal) / `HullDepthNormalsVertex` and their
   fragments; those passes at target 3.0 for the vertex texture read; the material turns `_ALPHATEST_ON` on with a
-  `_Cutoff` of 0 so URP's passes carry the UVs, its own test never clipping). `ChorusIsShell()` (x 3 only) gates the push:
+  `_Cutoff` of 0 so URP's passes carry the UVs, its own test never clipping).
+  `ChorusIsShell()` (x 3 only, and only under `_GOF2_PBR`, 2026-11-30) gates the push:
   before, `x > 2.5` pushed the crystal and the tissue too, by their unrelated `_ChorusEmitG`. Its normal (the base pass's)
   is the noise map's red and green at the two flowed UVs as a tangent normal, blended as the noise, Unreal's green
   flipped (`_NORMALMAP` on). Slots: _BaseMap the mask (T_Guilt_A), _OcclusionMap the noise (and its normal),
@@ -551,7 +552,10 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   through `HullDepthOnlyFragment` / `HullDepthNormalsFragment` (the world position rebuilt from the pixel), the depth
   passes; its edge glows at 2x. `WreckBreakup.Paint` sets them per piece with a property block (pieces whose materials
   are all GoF2/Hull; BurnAt: cold by halfway, DissolveAt: from 0.6 of the life), shadows off once cutting (the shadow pass
-  doesn't clip); others still shrink. Tests: WreckBreakupTests (the passes compiled with ShaderUtil.CompilePass).
+  doesn't clip); others still shrink. Since 2026-11-30 on `WreckVariant` copies of their materials (`_GOF2_WRECK`: the
+  effects are compiled into that variant alone, so the other hulls carry no discard; "No discard in the game's hulls" in
+  space-scene.md); the warp-in wears them too and puts the ship's own back once whole. Tests: WreckBreakupTests (the
+  passes compiled with ShaderUtil.CompilePass), HullWarpInTests.
 - **Death effects** (remake, 2026-11-11, after Chorus's death effect configs and their Cascade explosions): ships.json
   `"deathFx"` (`CustomShipData.deathFx`, a JSON file: `CustomFxFile` / `CustomFx` / `CustomFxEmitter` in Database.cs).
   `World.ModDeathFx`: the files read once per mod revision (by ship); `SpawnMain` in place of `Explosion.Spawn` at the

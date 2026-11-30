@@ -31,6 +31,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using UnityEngine;
 
 namespace GoF2Remake.Flight
@@ -53,6 +54,7 @@ namespace GoF2Remake.Flight
         public static CollisionVolume Sphere(Vector3 centre, float radius) => new CollisionVolume { sphere = true, centre = centre, radius = radius };
 
         /// <summary>outerCollide: 'p' relative to the owner.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool Contains(Vector3 p)
         {
             var d = p - centre;
@@ -62,6 +64,7 @@ namespace GoF2Remake.Flight
 
         /// <summary>Remake: where the line from 'from' along 'dir' (a unit vector, both relative to the owner) enters this
         /// volume, in the line's own metres: 0 from inside it, float.MaxValue when it misses or the volume lies behind.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public float RayEntry(Vector3 from, Vector3 dir) => sphere ? SphereEntry(from, dir, centre, radius) : BoxEntry(from, dir, centre, half);
 
         /// <summary>The slab test: the line's entry into the axis-aligned box of half extents 'half' about 'centre'.</summary>
@@ -86,6 +89,7 @@ namespace GoF2Remake.Flight
         }
 
         /// <summary>The line's entry into the sphere of 'radius' about 'centre'.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static float SphereEntry(Vector3 from, Vector3 dir, Vector3 centre, float radius)
         {
             var m = from - centre;

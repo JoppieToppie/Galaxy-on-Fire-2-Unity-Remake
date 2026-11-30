@@ -39,7 +39,10 @@ prefabs + `LODGroup`).
   generic ships 2900-4900 each, unreadable), all but the deep science station's: `AutoLods.CopiedLevels` finds each copy
   by its LOD 0 hull (counts, bounds, place), and while on it shows that hull's made level instead (`SwapCopied`: level k
   for the original's level k, the deepest there is past it; put back when off); the builder cuts those hulls from 500
-  triangles (`LodMeshes.MinTrianglesCopied`, the asteroids). Every other
+  triangles (`LodMeshes.MinTrianglesCopied`, the asteroids). Since 2026-11-30 the prefabs point those renderers at the
+  LOD 0 mesh itself (`AssemblyBuilder.PointCopiesAtHull`, "Share LOD 0 Meshes"), so the `*_lod_N` copies aren't loaded;
+  `CopiedLevels` still finds them, and `HullCollision` takes a mesh at one place once (off, the cut group no longer marks
+  them low). Every other
   object gets made levels (`LodMeshes`: the Mod Builder optimizer's `MeshSimplifier` after joining vertices alike in every
   byte, in its `seams` / `borders` mode: a seam point collapses with all its copies at once, each onto a copy of the
   neighbour it shares a triangle with, and a point on one open border only along it, the border edges' upright planes
@@ -66,7 +69,7 @@ prefabs + `LODGroup`).
   (optimized
   again, undone) is cut again and its old file deleted; the Optimize window drops the mod's folder (`Forget`) before the
   reload, `ModManager.Scan` the uninstalled mods' (`PruneCache`). Full detail (`AutoLods.FullDetail`, no made levels):
-  the player's own ship, the hangar's close-up rooms, the previews, icons, model viewer, menu backdrop, sky layers and gun
+  the player's own ship, the hangar's close-up rooms, the previews, icons, model viewer, sky layers and gun
   rigs (beside their ForceLOD(0) / LODGroup off). `HullCollision` counts as lower LODs only what LOD 0 doesn't show. Not
   in batch mode (servers).
 - Stations are placed rotated (0, pi, 0); stored as `spawnRotationEngine`, not baked in. State-dependent parts (mission,

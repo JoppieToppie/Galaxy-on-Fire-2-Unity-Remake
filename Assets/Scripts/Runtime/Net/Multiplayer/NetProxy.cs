@@ -36,10 +36,17 @@ using UnityEngine;
 
 namespace GoF2Remake.Multiplayer
 {
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public sealed class NetProxy : NetworkBehaviour, World.IOrbitProxy, INetPosed
     {
         public const byte Hostile = 0, Friend = 1, Neutral = 2;
         public const byte Flying = 0, Dying = 1, Dead = 2;
+
+        /// <summary>The spawned proxies (OnNetworkSpawn to OnNetworkDespawn), instead of a FindObjectsByType each frame.</summary>
+        public static readonly List<NetProxy> Live = new List<NetProxy>();
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() => Live.Clear();
 
         static readonly NetworkVariableReadPermission Read = NetworkVariableReadPermission.Everyone;
         static readonly NetworkVariableWritePermission Owner = NetworkVariableWritePermission.Owner;
@@ -76,6 +83,11 @@ namespace GoF2Remake.Multiplayer
         World.NpcCloak cloakLook;   // the cloak drawn on this copy (NpcCloak.Show), like another player's
         string specRead;            // the spec text last decoded (Spec)
         ProxySpec specCache;
+        // Set when 'spec' / 'aggressors' may have changed (OnValueChanged, a local write, a spawn): read again only then.
+        bool specDirty = true, aggressorsDirty = true;
+        ulong[] aggressorIds = System.Array.Empty<ulong>();
+        NetworkVariable<FixedString4096Bytes>.OnValueChangedDelegate onSpecChanged;
+        NetworkVariable<FixedString128Bytes>.OnValueChangedDelegate onAggressorsChanged;
         float specCheckTimer, keptSince = -1f;
 
         NetProxyStatus St => status.Value;
@@ -119,6 +131,8 @@ namespace GoF2Remake.Multiplayer
         {
             get
             {
+                if (!specDirty) return specCache;
+                specDirty = false;
                 string text = spec.Value.ToString();
                 if (text != specRead) { specRead = text; specCache = ProxySpec.Decode(text); }
                 return specCache;
@@ -238,6 +252,11 @@ namespace GoF2Remake.Multiplayer
         {
             DontDestroyOnLoad(gameObject);
             NetPoses.Register(this);
+            if (!Live.Contains(this)) Live.Add(this);
+            // The spawn's values arrive without OnValueChanged: read them again.
+            specDirty = aggressorsDirty = true;
+            spec.OnValueChanged += onSpecChanged ??= (_, _) => specDirty = true;
+            aggressors.OnValueChanged += onAggressorsChanged ??= (_, _) => aggressorsDirty = true;
             if (IsServer)
             {
                 station.Value = pendingStation;
@@ -280,6 +299,7 @@ namespace GoF2Remake.Multiplayer
         void WriteJunk(int kind)
         {
             spec.Value = new ProxySpec { junkKind = kind, label = Target.JunkName, explosionScale = 0.5f }.Encode();
+            specDirty = true;
             var s = St;
             s.race = Standing.Pirate;
             s.relation = Hostile;
@@ -320,7 +340,7 @@ namespace GoF2Remake.Multiplayer
             }
             string text = p.Encode();
             if (System.Text.Encoding.UTF8.GetByteCount(text) > 4000) { p.spec.route = null; text = p.Encode(); }   // a very long route
-            if (spec.Value.ToString() != text) spec.Value = text;
+            if (spec.Value.ToString() != text) { spec.Value = text; specDirty = true; }
         }
 
         /// <summary>The proxy of the ship made from 's' (0 = none, or not spawned yet: written again once it is).</summary>
@@ -470,6 +490,9 @@ namespace GoF2Remake.Multiplayer
         public override void OnNetworkDespawn()
         {
             NetPoses.Unregister(this);
+            Live.Remove(this);
+            if (onSpecChanged != null) spec.OnValueChanged -= onSpecChanged;
+            if (onAggressorsChanged != null) aggressors.OnValueChanged -= onAggressorsChanged;
             if (target != null) { Target.NetShips.Remove(target); Target.RadarObjects.Remove(target); }
             sender?.Unhook();
             mirror?.Clear();
@@ -708,12 +731,19 @@ namespace GoF2Remake.Multiplayer
         }
 
         /// <summary>The other players this ship is hostile to (their client ids), for a takeover.</summary>
-        public IEnumerable<ulong> Aggressors
+        public IEnumerable<ulong> Aggressors => AggressorIds;
+
+        /// <summary>Aggressors, parsed once per change (read every frame by ApplyTarget).</summary>
+        ulong[] AggressorIds
         {
             get
             {
+                if (!aggressorsDirty) return aggressorIds;
+                aggressorsDirty = false;
+                var ids = new List<ulong>();
                 foreach (var part in aggressors.Value.ToString().Split(','))
-                    if (ulong.TryParse(part, out ulong id)) yield return id;
+                    if (ulong.TryParse(part, out ulong id)) ids.Add(id);
+                return aggressorIds = ids.ToArray();
             }
         }
 
@@ -763,6 +793,7 @@ namespace GoF2Remake.Multiplayer
                 string list = string.Join(",", ship.aggressors);
                 if (list.Length > 120) list = list.Substring(0, list.LastIndexOf(',', 120));
                 aggressors.Value = list;
+                aggressorsDirty = true;
             }
         }
 
@@ -866,7 +897,7 @@ namespace GoF2Remake.Multiplayer
             var owner = NetSquad.Find(OwnerClientId);
             bool mateOwner = me != null && NetSquad.Same(owner, me);
             bool shotBySquad = false;
-            foreach (var id in Aggressors) if (NetSquad.SameClient(id, me)) { shotBySquad = true; break; }
+            foreach (var id in AggressorIds) if (NetSquad.SameClient(id, me)) { shotBySquad = true; break; }
             bool empDisabled = st.Has(NetProxyStatus.EmpDisabled);
             // ... and this player's own standing toward its race (Standing.IsEnemy / IsFriend), which the owner's AI uses too.
             target.hostileToPlayer = st.Has(NetProxyStatus.AlwaysHostile) || shotBySquad || Standing.IsEnemy(st.race) || (mateOwner && st.relation == Hostile);

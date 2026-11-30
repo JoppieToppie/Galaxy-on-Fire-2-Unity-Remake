@@ -24,6 +24,7 @@ namespace GoF2Remake.World
         int inside = -1;
         System.Func<bool> corroded;
         Material[] overlays = new Material[0];
+        Renderer[] overlayViews = new Renderer[0];
         UnityEngine.Rendering.Volume heatBloom;
         float frozenMs;
 
@@ -37,7 +38,7 @@ namespace GoF2Remake.World
             if (spec?.hazards != null) h.zones = spec.hazards.ToArray();
             var looks = new GameObject("Hazard volumes");
             looks.transform.SetParent(level.transform, false);
-            h.overlays = HazardLooks.Build(looks.transform, h.zones);
+            h.overlays = HazardLooks.Build(looks.transform, h.zones, out h.overlayViews);
             h.heatBloom = HazardLooks.HeatBloom(looks.transform, h.zones);
             h.corroded = () => h.corrodedMs > 0f;
             PlayerDebuffs.Register(h.corroded, () => h.corrodedMs = 0f);   // (a System Recovery Routine lifts it)
@@ -113,9 +114,9 @@ namespace GoF2Remake.World
             // the views from inside: the frost with its buildup (whole while frozen), the radiation toward the next dose
             float frostView = frozenMs > 0f ? 1f : frostMs / Hazards.FrostBuildupMs;
             float radiationView = 0.3f + 0.7f * Mathf.Clamp01(radiationMs / Hazards.RadiationBuildupMs);
-            for (int i = 0; i < zones.Length && i < overlays.Length; i++)
-                if (overlays[i] != null) overlays[i].SetFloat("_Amount", zones[i].kind == Modding.ModWorld.HazardKind.Frost ? frostView : radiationView);
             var cam = Camera.main;
+            for (int i = 0; i < zones.Length && i < overlays.Length; i++)
+                if (overlays[i] != null) HazardLooks.SetOverlay(overlays[i], overlayViews[i], zones[i].kind == Modding.ModWorld.HazardKind.Frost ? frostView : radiationView, cam);
             if (heatBloom != null && cam != null) heatBloom.weight = HazardLooks.HeatDepth(zones, cam.transform.position);
             if (frozen && !health.invulnerable)
             {

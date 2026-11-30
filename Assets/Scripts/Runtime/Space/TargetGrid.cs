@@ -6,6 +6,7 @@
 // pass: each target sits in every cell its sphere's box overlaps, and a point inside the sphere is in one of those cells.
 
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using UnityEngine;
 
 namespace GoF2Remake.Flight
@@ -92,11 +93,14 @@ namespace GoF2Remake.Flight
             }
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         static int Cell(float v, float size) => Mathf.FloorToInt(v / size);
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         static long Key(Vector3 p, float size) => Pack(Cell(p.x, size), Cell(p.y, size), Cell(p.z, size));
 
         /// <summary>21 bits a coordinate: +-1 million cells, far past any orbit (positions are checked to 1e6 m).</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         static long Pack(int x, int y, int z) =>
             ((long)(x & 0x1FFFFF) << 42) | ((long)(y & 0x1FFFFF) << 21) | (long)(z & 0x1FFFFF);
     }

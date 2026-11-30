@@ -21,6 +21,9 @@ namespace GoF2Remake.World
     {
         public const int GridSize = 512, DataWidth = 1024, Slots = 2, MaxStars = 65534;
         public const int LayerStars = 0, LayerNebula = 1;
+        /// <summary>GoF2/SpaceSky's (and KhadorRift's) local keyword that compiles the stars in (SpaceSkyCore.hlsl StarPoints;
+        /// the shader reads the data as DataWidth = 1024 wide).</summary>
+        public const string Keyword = "_SKY_STARPOINTS";
         static readonly byte[] Magic = { (byte)'G', (byte)'S', (byte)'L', (byte)'1' };
 
         public struct Star
@@ -182,7 +185,8 @@ namespace GoF2Remake.World
         /// <summary>The grid on a GoF2/SpaceSky (or KhadorRift) material: _StarGrid (grid size, data width; 0: off).</summary>
         public static void Apply(Material sky, (Texture2D index, Texture2D data)? grid)
         {
-            if (grid is not { } g) { sky.SetVector("_StarGrid", Vector4.zero); return; }
+            if (grid is not { } g) { sky.SetVector("_StarGrid", Vector4.zero); sky.DisableKeyword(Keyword); return; }
+            sky.EnableKeyword(Keyword);
             sky.SetTexture("_StarIndex", g.index);
             sky.SetTexture("_StarData", g.data);
             sky.SetVector("_StarGrid", new Vector4(GridSize, DataWidth, 0f, 0f));

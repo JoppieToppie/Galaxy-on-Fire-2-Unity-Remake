@@ -736,6 +736,17 @@ verified on a Mac or an iPhone.
   horizontal, as the PC version's BloomShader.fx, the user's files) and the vertical one (9 taps,
   texSize 256), then clamp(scene + glow) (`Engine::switchBloom` = 3 in the binary); URP's Bloom is off meanwhile. The
   original also blooms its HUD (drawn into the same FBO); the remake's UI Toolkit HUD doesn't.
+- **Pipeline assets' default volumes and phone costs** (2026-11-30, a GPU audit for tile-based GPUs): the URP assets'
+  default profiles (`Mobile_RPAsset` -> `SampleSceneProfile`, `PC_RPAsset` -> `PC_RPAsset_VolumeProfile`) had URP's
+  template Bloom (0.25, HQ filtering), Neutral tonemapping and a 0.2 vignette under every camera: bloom "Off" still
+  bloomed and the flight / station scenes were tonemapped. Those three overrides are gone (MotionBlur inactive and the
+  shadows override stay); the scenes' own volumes (`GoF2_VolumeProfile`: Bloom; `MainMenuVolume`: its own bloom,
+  vignette and Neutral tonemapping) carry the look. On phones `ApplyPostProcessing` also gives each scene bloom
+  `highQualityFiltering` off, `downscale` Quarter and `maxIterations` 4. `Mobile_RPAsset`: 2 additional lights per
+  object (was 4), reflection probe blending / box projection / atlas off (no probes: the hulls' reflection is the custom
+  environment cubemap, `SkyReflection`). `PC_Renderer` SSAO downsampled (no option or preset turns it off). Android
+  frame pacing (Swappy) on. `PC_RPAsset` keeps Depth / Opaque Texture on: the Chorus fx and `ModEs2Trail` shaders read
+  the depth texture without a per-camera request.
 - **Boost blur** (`RadialBlurPass` + `Resources/GoF2PostFx/RadialBlur.shader`, remake 2026-11-17, always on): the
   original's post effect 0x1400002, which `MGame::OnUpdate` switches on while `PlayerEgo::boosting` (not docking to a
   planet): the screen smeared toward the player's ship on screen, mixed in by clamp(distance x the boost percentage);
@@ -815,12 +826,18 @@ verified on a Mac or an iPhone.
   is pointless under a temporal upscaler, so TAA draws as SMAA while either is on (`ScreenAntialiasing.Mode`); picking TAA
   turns MSAA off, picking MSAA takes TAA back to SMAA, and under a temporal upscaler the help says SMAA is used. The
   station camera still prefers TAA under SMAA (see "Station scene"). Ghosting of TAA on fast flight is the player's trade.
+  Phones (2026-11-30, a GPU audit for tile-based GPUs): no TAA preference on the station camera (TAA picked stays), SMAA
+  at Low quality (`ScreenAntialiasing.Apply`), and MSAA at most 4× whatever is picked (`Bootstrap.AppliedMsaa`; the row
+  still lists 8×, which Ultra picks).
 - **Texture quality** (remake, Graphics, `Settings.TextureQuality`: Full / Half / Quarter = `QualitySettings.
   globalTextureMipmapLimit` 0 / 1 / 2, Bootstrap; half in the Low preset): the space skies, reflection cubemaps and HUD / UI
   images keep every level (`AssetImport.KeepsFullMips` sets their importers' ignoreMipmapLimit: stars blurred smaller, the
   reflections pick their blur by mip level); textures made at run time (the mods') aren't affected. Android already
   compresses everything as ASTC (the project's Android default format). Mobile is always display-synced: V-Sync there
   means `targetFrameRate` = display refresh rate.
+  Mipmap streaming (2026-11-30, QualitySettings.asset, both levels: all cameras, up to 2 levels dropped): budget 256 MB on
+  Mobile (Android, iOS, UWP, Quest), 1024 MB on PC; only textures whose importer has `streamingMipmaps` stream. On top of
+  the mip limit above, which still caps the top level.
 
 - Interface style belongs to Cosmetics > UI, including reset ownership. Remake is the default even with Original presets. Original UI is a manual legacy appearance option; experience presets preserve that choice.
 - Original and Remake experience presets activate only through explicit selection. Any manual change in the corresponding Cosmetics or Gameplay section persistently selects Custom, even after values return to a preset match. Gameplay Custom and Expand share the same consent gate: accepting selects Custom without altering any rule or cheat; cancelling changes nothing.

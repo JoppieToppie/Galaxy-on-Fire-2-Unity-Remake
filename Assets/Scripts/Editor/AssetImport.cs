@@ -52,15 +52,44 @@ namespace GoF2Remake.EditorTools
         /// <summary>Modified: the reflection cubemaps (Resources/GoF2Reflections, HangarCubemapCapture's 256 px faces): 128 px
         /// faces on phones (Android / iOS), memory (the user's request, 2026-11-16). A cubemap's Max Size limits its face, not
         /// the 1 x 6 strip (a 512 x 3072 strip under the default 2048 imports at 512).</summary>
-        static void ReflectionCube(TextureImporter ti)
+        static void ReflectionCube(TextureImporter ti) => PhoneCap(ti, 128);
+
+        /// <summary>Modified: phones (Android and iOS alike) at most 'max' px, normal quality (Automatic: ASTC 6x6 with the
+        /// project's ASTC default). On a cubemap 'max' limits the face, not the 6:1 strip.</summary>
+        static void PhoneCap(TextureImporter ti, int max)
         {
             foreach (var platform in new[] { "Android", "iPhone" })
             {
                 var mobile = ti.GetPlatformTextureSettings(platform);
                 mobile.overridden = true;
-                mobile.maxTextureSize = 128;
+                mobile.maxTextureSize = max;
+                mobile.format = TextureImporterFormat.Automatic;
+                mobile.textureCompression = TextureImporterCompression.Compressed;
                 ti.SetPlatformTextureSettings(mobile);
             }
+        }
+
+        /// <summary>Modified: mipmap streaming for a world texture with mipmaps (QualitySettings' budget picks its mips by
+        /// how big it is on screen); a cubemap or a texture the Texture quality option leaves whole doesn't stream.</summary>
+        static void Stream(TextureImporter ti, int priority)
+        {
+            ti.streamingMipmaps = ti.mipmapEnabled && ti.textureShape == TextureImporterShape.Texture2D && !ti.ignoreMipmapLimit;
+            ti.streamingMipmapsPriority = priority;
+        }
+
+        /// <summary>The interface images (UI Toolkit / HUD): not the app icons, which the platforms take from the source.</summary>
+        static bool IsUiImage(string path) =>
+            path.StartsWith("Assets/Resources/GoF2Hud/") || path.StartsWith("Assets/Resources/GoF2Races/")
+            || (path.StartsWith("Assets/UI/") && !path.StartsWith("Assets/UI/AppIcon/"));
+
+        /// <summary>Modified: UI images over 64 px compressed like the shop icons (BC7 on PC, ASTC 4x4 on phones: memory, the
+        /// HUD's 287 RGBA32 images and the main menu's cards and logos); up to 64 px uncompressed, the only kind UI Toolkit's
+        /// dynamic atlas takes. No mipmaps.</summary>
+        static void UiImage(TextureImporter ti)
+        {
+            ti.GetSourceTextureWidthAndHeight(out int w, out int h);
+            ti.mipmapEnabled = false;
+            ti.textureCompression = Mathf.Max(w, h) > 64 ? TextureImporterCompression.CompressedHQ : TextureImporterCompression.Uncompressed;
         }
 
         void OnPreprocessTexture()
@@ -69,6 +98,25 @@ namespace GoF2Remake.EditorTools
             if (KeepsFullMips(assetPath, name)) ((TextureImporter)assetImporter).ignoreMipmapLimit = true;
             if (assetPath.StartsWith(ItemIconBuilder.OutDir + "/")) { ShopIcon((TextureImporter)assetImporter); return; }
             if (assetPath.StartsWith(ImportSettings.Root + "/Resources/GoF2Reflections/")) { ReflectionCube((TextureImporter)assetImporter); return; }
+            if (IsUiImage(assetPath)) { UiImage((TextureImporter)assetImporter); return; }
+            if (assetPath.StartsWith("Assets/Resources/GoF2Sky/") || assetPath.StartsWith("Assets/Resources/GoF2SkyHd/"))
+            {
+                // Modified: the space skies' cubemaps (2048 px faces) at 1024 px faces on phones, the stars at 2048 (smaller,
+                // the point stars blur); OriginalSkies renders them at 1024 there. The old Android 8192 cap was on the face, so
+                // it left them at 2048.
+                PhoneCap((TextureImporter)assetImporter, name.StartsWith("stars_") ? 2048 : 1024);
+                return;
+            }
+            if (assetPath.StartsWith(ImportSettings.Root + "/Resources/GoF2Planets3D/"))
+            {
+                // Modified: the 3D planets' maps (CompressedHQ, albedos 4096 x 2048) on phones: the albedo at 2048, the rest at
+                // 1024. ring_profile (a 384 x 1 lookup, uncompressed, no mipmaps) stays as it is.
+                if (name == "ring_profile") return;
+                var pi = (TextureImporter)assetImporter;
+                PhoneCap(pi, name == "albedo" ? 2048 : 1024);
+                Stream(pi, 0);
+                return;
+            }
             if (assetPath.StartsWith("Assets/Resources/GoF2SkyLayers/"))
             {
                 // the layered skies' masks (Reference/tools/sky/nebula_clouds.py, sky_layers.py): data, not colour; tiled. The
@@ -79,6 +127,9 @@ namespace GoF2Remake.EditorTools
                 mi.wrapMode = patch ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
                 mi.mipmapEnabled = true;
                 mi.textureCompression = TextureImporterCompression.CompressedHQ;
+                // Modified: phones: the nebula patches (1536 px) at 1024, the star mask (4096 px source) at 2048.
+                if (patch) PhoneCap(mi, 1024);
+                else if (name == "star_mask") PhoneCap(mi, 2048);
                 return;
             }
             if (!assetPath.StartsWith(ImportSettings.Root + "/Textures/")) return;
@@ -86,17 +137,15 @@ namespace GoF2Remake.EditorTools
             ti.maxTextureSize = 2048;
             // Modified: a replacement texture larger than 2048 px (a high-resolution repaint, e.g. the Valkyrie battlestation's
             // 4096 px hull) was cut back to 2048 and looked as pixelated as the original on the km-wide hulls. Desktop keeps
-            // it up to 4096 in high quality; Android stays at 2048 (memory). The original textures (2048 at most) are unchanged.
+            // it up to 4096 in high quality; phones (Android, and iOS alike) stay at 2048 (memory). The original textures
+            // (2048 at most) are unchanged.
             ti.GetSourceTextureWidthAndHeight(out int srcW, out int srcH);
             if (Mathf.Max(srcW, srcH) > 2048)
             {
                 ti.maxTextureSize = 4096;
                 // BC7 / BC5 instead of BC1 / DXT5nm: the 4x4 blocks of the normal quality stepped every slanted edge.
                 ti.textureCompression = TextureImporterCompression.CompressedHQ;
-                var android = ti.GetPlatformTextureSettings("Android");
-                android.overridden = true;
-                android.maxTextureSize = 2048;
-                ti.SetPlatformTextureSettings(android);
+                PhoneCap(ti, 2048);
             }
             ti.mipmapEnabled = true;
 
@@ -107,6 +156,7 @@ namespace GoF2Remake.EditorTools
             else if (name.Contains("_metallic_smoothness"))
             {
                 ti.sRGBTexture = false;
+                PhoneCap(ti, 1024);   // Modified: phones at 1024 (the reflection mask needs no more; memory)
             }
             else if (name.Contains("cubemap"))
             {
@@ -144,6 +194,12 @@ namespace GoF2Remake.EditorTools
                 ti.mipmapEnabled = false;
                 ti.alphaIsTransparency = true;
             }
+
+            // Modified: the world's surface maps stream their mipmaps (hulls, stations, rooms, the backdrop planets), not the
+            // sky layers or the cubemaps (Stream); hull colour and normals first.
+            if (assetPath.Contains("/skyboxes/")) return;
+            if (name.EndsWith("_diffuse") || name.Contains("_normal_specular")) Stream(ti, 1);
+            else if (name.Contains("_metallic_smoothness") || assetPath.Contains("/planets/")) Stream(ti, 0);
         }
 
         /// <summary>The fx textures that are atlases of separate cells (not the tiling fog, noise, stream and sphere maps).</summary>
@@ -172,7 +228,9 @@ namespace GoF2Remake.EditorTools
             mi.importCameras = false;
             mi.importLights = false;
             mi.importNormals = ModelImporterNormals.Import;
-            mi.importTangents = ModelImporterTangents.CalculateMikk;
+            // Modified: no tangents on the unlit layers (memory, mostly phones): their shaders (GoF2/Additive, AlphaBlend,
+            // Unlit) have no normal map.
+            mi.importTangents = IsUnlitModel(assetPath) ? ModelImporterTangents.None : ModelImporterTangents.CalculateMikk;
             // Read/Write only where runtime code reads the mesh: Valkyrie 80 splits the deep science station's damaged
             // thruster flames per engine (ValkyrieLevels.MakeFlamePieces80, #70), and the hulls get MeshColliders
             // (HullCollision: a player build can't cook a collider from a mesh it can't read).
@@ -184,6 +242,18 @@ namespace GoF2Remake.EditorTools
                             || (assetPath.Contains("/skyboxes/sn_skybox_") && assetPath.Contains("_flares_"))
                             // Modified: the gamma shield blaze's cones, which MeshSmoother rounds (PlayerHealth.SoftenBlaze).
                             || assetPath.Contains("/sn_ship_blaze_");
+        }
+
+        /// <summary>A model drawn only with unlit materials (resources.json's shading, checked 2026-11-30): the additive /
+        /// light layers (`_add`) and the effects (fx/). Not the `_emissive` layers (EmissiveReflection draws them with
+        /// GoF2/EmissiveCube, which reads the hull's normal map), hangar_nivelian_alt_alpha_add (URP Lit with a normal map,
+        /// "bump_alpha_glow") or v_shield (URP Lit).</summary>
+        public static bool IsUnlitModel(string path)
+        {
+            string p = path.Replace('\\', '/');
+            string name = Path.GetFileNameWithoutExtension(p);
+            if (name == "hangar_nivelian_alt_alpha_add" || name == "v_shield") return false;
+            return name.Contains("_add") || p.Contains("/fx/");
         }
 
         /// <summary>A model whose meshes become collision hulls (HullCollision): ships, stations, jumpgates, turrets and the
@@ -469,7 +539,8 @@ namespace GoF2Remake.EditorTools
         [MenuItem("GoF2/Import/Reapply Import Settings", priority = 300)]
         public static void ReapplyImportSettings()
         {
-            foreach (var f in new[] { "Models", "Textures", "Audio" })
+            foreach (var f in new[] { "Models", "Textures", "Audio", "UI", "Resources/GoF2Sky", "Resources/GoF2SkyHd", "Resources/GoF2SkyLayers",
+                                      "Resources/GoF2Planets3D", "Resources/GoF2Hud", "Resources/GoF2Races", "Resources/GoF2Reflections" })
                 AssetDatabase.ImportAsset(R(f), ImportAssetOptions.ImportRecursive | ImportAssetOptions.ForceUpdate);
             Debug.Log("GoF2: import settings reapplied.");
         }

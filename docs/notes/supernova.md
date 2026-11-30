@@ -9,11 +9,17 @@ Sounds / music / the 89 sky in `Resources/GoF2Story/SupernovaAssets` (**GoF2 > B
 against the FEV's LGCY data, see "Sound").
 
 - **Story rules** (`Story`): step side effects 89-144 (items given / taken, systems 27-31 revealed, counters reset); empty
-  missions at 45 / 84 / 128 / 130 / 162; a pending blueprint product completes 143's purchase; `RequirementRefusal` (the planet
+  missions at 45 / 84 / 128 / 130 / 162; a pending blueprint product completes 143's purchase in space only (docked,
+  `CheckPendingProducts` moves it to the hold first: `missionCompleted`'s 0x8f branch skips it docked, else the product
+  stayed waiting for a free second one); `RequirementRefusal` (the planet
   jump's, the launch's and, since #186, the star map's checks, `StarMap.Confirm` as `StarMap::OnTouchEnd`: cabins 3214, 91
   seats for all ten survivors and 94 any cabin, 105 gamma shield II 3217, 135 3213, 139 the Vol Noor (0x2a passes as it is)
   or another Vossk ship with the signature 190 3215, 142 3216 / 3218). The star map also has `OnTouchEnd`'s step 24 check
   (scanner and tractor beam, else 532; the planet jump's is `StorySpace.RefusePlanetJump`).
+  No docking fine (`Story.SkipsDockingFine`, ModStation+0xd4 in `ModStation::OnInitialize`): Katashun (120) at 98 / 100,
+  B'akrram (58) at 138, Bak S'ondorr (126) at 120, Var Hastra (78) at 141, system 27 before 158 and Thynome (10) at 110
+  (the original's `enterSpaceLounge`; the remake docks at 110 into the hangar, not the lounge). The add-on starts
+  (`StartCampaign`) end with 0 credits like `startValkyrie` / `startSupernova` (`setCredits(0)` after 45's 40 000).
   `StorySpace`: the after-success teleports (95, 96 / 127, 100, 110, 120, 126, 134, 144, 155, 161, 162), Carla's chapter calls,
   125's decoy scan. `StationMenu`: the 116 bars (90 / 91 / 92 / 94) and the 148 brokers (55 / 66 / 9).
 - **Levels** (`SupernovaLevels`, run by `CampaignLevel` after the main / Valkyrie levels; the header lists every level and the
@@ -36,8 +42,11 @@ against the FEV's LGCY data, see "Sound").
   there, so the DOCK prompt showed and the action did nothing, a player's report). From state 9 the Valkyrie is race 8,
   always enemy and on the radar, still in `Level+0xf8`, so the auto turret shoots it as in the original
   (`handleAutoTurret` takes any active, enemy, not radar-hidden KIPlayer within 60 000; the state makes Hans vulnerable,
-  not the Valkyrie). Remake pick: in 105's opening shot the player and the
-  escorts fly 2.5 u/ms, just ahead of the camera's dolly (at the launch speed they slid back at it tail first).
+  not the Valkyrie). Hans has his own hull, `Target.invulnerable` until state 9 (`createCampaignMission` 0x9a:
+  setVulnerable(false); the remake had given him the 9 999 999 hit points of 0x91's object, so every third Void
+  fighter shot at him for ever); nothing in 0x9a checks him, so shot down the mission goes on (2026-11-30). Remake
+  pick: in 105's opening shot the player and the escorts fly 2.5 u/ms, just ahead of the camera's dolly (at the
+  launch speed they slid back at it tail first).
 - **89, Luur's supernova** (`StarSystem::switchSunForSupernovaIntro` and LevelScript states 1-4): the look-at helper
   starts 100 000 units sunward of Luur and 200 000 to its own right, drifting back so the view reaches the sun as it
   explodes; the sun is sn_sun_011 before the blast (system 27's sun is 0.99182, 1.37329 from 0x6a, its streak
@@ -72,6 +81,10 @@ against the FEV's LGCY data, see "Sound").
   patrol, which brings him near; in the duel he fires guns and Shesha missiles (seen in Play mode) and drops back
   to the patrol whenever a re-roll finds the player outside the box. `LevelScript::process` calls setAlwaysEnemy at
   six more places (0x1627fc, 0x165634, 0x16742e, 0x167466, 0x16d3a6, 0x16dd74): not checked against the remake.
+- **158, dying**: `MGame::OnTouchBegin` after game over at campaign 0x9e sets module 2 (space) and loads no record:
+  the duel starts again. `SpaceLevel.LoadLastSave` (the game-over tap, `FlightHud.LoadLastSave`, goes through it at 158)
+  calls `Reload`: the Space scene again, Status as the level found it (the dead ship's `PlayerHealth.OnDestroy` stores
+  no hull). Until 2026-11-30 it loaded the autosave, docked at Damarque in 156 / 157, so each retry replayed 157.
 - **Object docking** (`ObjectDocking` on the player, `SpacePoints` = `docks_hd.json` sets: type 1 approach, 2 docking point):
   NPC static objects with a `DockingType` (1 drop-off, 2 pickup, 3 hackable) are lockable "DOCK" targets (`Navigation`); the
   autopilot to the approach point, a 2000 ms ease in, a look-at camera, then transfers 1 unit / 1500 ms (ore 1000; "Loading"

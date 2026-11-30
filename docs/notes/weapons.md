@@ -195,3 +195,18 @@ is generated from it by `Reference/tools/weapons/build_weapon_fx.py`; **GoF2 > B
   ship explosion). Measured (Editor, 50 explosions/s for 20 s): garbage 193 KB/frame -> none after warm-up, the worst
   spawning frame 36 ms -> 4 ms, p95 frame 21.3 -> 17.8 ms. Projectiles, impacts, rocket trails (`GunRig`) and shot
   sounds (`ShotVoices`) were pooled already.
+- **Batched bullets** (remake, performance, 2026-11-30; `BulletBatch`, tests `BulletBatchTests`): after a frame with 64 live
+  shots or more (`BulletBatch.From`, Play mode only) the next frame's gun updates wait in one batch: the callers (`NpcShip`,
+  `WeaponSystem`, `TurretCore`, `CapitalShip`, `NetShotMirror`) call `BulletBatch.Update(gun, ..., rig, cam, forward)` for
+  gun.Update + rig.UpdateVisuals; the reload and heat tick at once (`Gun.Tick`), a plain gun's bullets fly at once
+  (`Gun.Batchable`: no homing, rocket, bomb, mine, beam; `Gun.Step` with defer) and queue their segments, other guns wait
+  whole. A player loop step right after the scripts' Update runs the queue in the callers' order with the per-gun path's
+  own code (`Gun.TestShot`), first answering every segment's hull sweep (`SpherecastCommand.ScheduleBatch`, 8 hits a shot)
+  and asteroid picks (`RockJob`, Burst) on the worker threads; a path cut short, a full or tied sweep and an overfull pick
+  list ask the managed way. Whatever reads a gun's bullets settles the batch first (`IsActive`, `TryFire` when ready,
+  `Inject`, `ShootDown`, `RemoveAll`, `BombInFlight`, `SteerBullet`, a beam's `Ready`, `Hit` / `AreaHit` / `Ignited`
+  handlers coming or going, a direct `Gun.Update`); a bullet cleared from outside before the run (`GunRig.HideAll`) is still
+  tested and cleared again. Not kept: the tests see the ships where they are at the run, and what reads the targets in
+  between (an AI's `Alive`) sees those hits later in the frame. The players' devices (`PlayerDevicesStorm`), the player's
+  capital missiles and the Mod Builder still call `Gun.Update` (it settles first). The NPC guns' 4-bullet pools are often
+  full when ready, so their `TryFire` settles the batch mid-frame (smaller batches): measure before tuning `From`.

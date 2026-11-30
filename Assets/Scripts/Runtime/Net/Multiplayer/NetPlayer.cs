@@ -99,227 +99,18 @@ namespace GoF2Remake.Multiplayer
         readonly NetworkVariable<ulong> gunnerOf = new NetworkVariable<ulong>(ulong.MaxValue);   // the server's: mans this pilot's turret (NetGunner)
         readonly NetworkVariable<int> gunnerTurret = new NetworkVariable<int>(-1);   // the server's: ... the one on this turret mount
 
+        // ---- The synced state the others read --------------------------------------------------------------------
+
         /// <summary>Every player in the session, the local one included.</summary>
         public static readonly List<NetPlayer> All = new List<NetPlayer>();
         /// <summary>The local player's, null outside a session.</summary>
         public static NetPlayer Local { get; private set; }
 
-        public int Station => station.Value;
-        /// <summary>The ship's pose in its orbit (Unity space; the owner's ship; elsewhere the pose stream's last, NetPoses),
-        /// for NetTeleport, the events, the commands.</summary>
-        public Vector3 Position => posePosition;
-        public Quaternion Rotation => poseRotation;
-        public Place Where => (Place)place.Value;
-        public bool InSpace => Where == Place.Space;
-        /// <summary>Docked (taking off included).</summary>
-        public bool InHangar => Where == Place.Hangar || Where == Place.Departing;
-        /// <summary>This player's game says it runs its orbit's traffic (it built it, or was handed it): the server's pick
-        /// among the claims is RunsOrbit.</summary>
-        public bool OrbitAuthority => authority.Value;
-        /// <summary>The orbit the server made this player run (NetState.UpdateOrbitRunners).</summary>
-        public int RunsOrbit => runsOrbit.Value;
-        /// <summary>Whether the server selected this player as an orbit runner (separate from the orbit id: Void is -1).</summary>
-        public bool RunsOrbitActive => runsOrbitActive.Value;
-        public int ShipIndex => ship.Value;
         /// <summary>Server: the ship this player flew before ShipIndex (a dealer trade-in puts it on the dealer's list,
         /// NetState.StockShipRpc: the trade may arrive before or after the new ship), -1 = none.</summary>
         public int PreviousShip { get; private set; } = -1;
-        public int SquadId => squad.Value;
-        /// <summary>This player's standing axes and signature (their Session): Standing.IsEnemyWith / IsFriendWith.</summary>
-        public int Standing0 => standing0.Value;
-        public int Standing1 => standing1.Value;
-        public int Signature => signature.Value;
-        /// <summary>This player's standings toward mods'races (mod race key -> value): Standing.IsEnemyWith.</summary>
-        public IReadOnlyDictionary<string, int> ModRaceStandings => IsOwner ? Session.ModRaceStanding : modRaceStandings;
-        public float CloakPercent => look.cloak;
-        /// <summary>The squad mission (FreelanceMission.netId) this player's level runs here, 0 = none.</summary>
-        public long MissionRun => missionRun.Value;
-        /// <summary>The squad mission (netId) this player holds, 0 = none (the reward split, NetMissions).</summary>
-        public long MissionHeld => missionHeld.Value;
-        /// <summary>What this player carries for the mission (NetMissions.PackCargo), handed over if they disconnect.</summary>
-        public int MissionCargo => missionCargo.Value;
-        public string MissionRoute => missionRoute.Value.ToString();
-        public float MissionClock => missionClock.Value;
-        public int MissionScore => missionScore.Value;
-        /// <summary>This player's level runs the Kaamo siege in its orbit (KaamoSiege's one-per-orbit rule).</summary>
-        public bool SiegeRun => siegeRun.Value;
-        /// <summary>Docked at an object in space (ObjectDocking.PlayerDocked): NPC hits x0.75, like the local player's.</summary>
-        public bool DockedAtObject => atObject.Value;
-        /// <summary>The turret item on the ship (-1 = none): shown on its model in space and in the hangar (NetHangar).</summary>
-        public int TurretItem => turretItem.Value < 0 ? -1 : turretItem.Value & 0xffff;
-        /// <summary>Every turret item on the ship, in mount order (remake: a custom ship can carry two).</summary>
-        public int[] TurretItems => UnpackTurrets(turretItem.Value);
 
-        /// <summary>The turret items in one int: -1 none, else the first in the low 16 bits and the second + 1 in the high 16
-        /// (0 = none), so a single turret is its item index, as before.</summary>
-        public static int PackTurrets(System.Collections.Generic.IList<int> items)
-        {
-            if (items != null && items.Contains(-1)) items = System.Linq.Enumerable.ToList(System.Linq.Enumerable.Where(items, i => i >= 0));   // empty slots (PlayerTurret.TurretItems)
-            if (items == null || items.Count == 0 || items[0] < 0) return -1;
-            int second = items.Count > 1 && items[1] >= 0 ? items[1] + 1 : 0;
-            return (items[0] & 0xffff) | ((second & 0x7fff) << 16);
-        }
-
-        public static int[] UnpackTurrets(int packed)
-        {
-            if (packed < 0) return new int[0];
-            int first = packed & 0xffff, second = ((packed >> 16) & 0x7fff) - 1;
-            return second >= 0 ? new[] { first, second } : new[] { first };
-        }
-
-        /// <summary>The mounted primary and secondary weapons, "p,p|s,s" (PackWeapons): a kit ship shows them as models
-        /// (Modding.ModHardpoints), on its model in space and in the hangar (NetHangar).</summary>
-        public string Weapons => weapons.Value.ToString();
-
-        /// <summary>Server-side validation that a reported weapon belongs to this player's synchronised loadout.</summary>
-        public bool HasWeaponItem(int item)
-        {
-            if (item < 0) return false;
-            foreach (int turret in UnpackTurrets(turretItem.Value)) if (turret == item) return true;
-            // The flyable capital hulls have built-in turrets and the Intelli Jet / S'koonn salvo outside the normal loadout.
-            if (ship.Value == 14 && (item == World.CapitalShips.TerranMissile || item == World.CapitalShips.VosskMissile || item == 48 || item == 49)) return true;
-            foreach (var stack in WeaponStacks(NetGame.Db, weapons.Value.ToString())) if (stack.item == item) return true;
-            return false;
-        }
-
-        /// <summary>The build of this player's customizable ship (Modding.ModShipKits: parts, tier, colours, the save's text),
-        /// "" = not a kit ship or its default build; the others show their ship so (its parts load on demand).</summary>
-        public string BuildText => build.Value.ToString();
-
-        /// <summary>This player's ship build as the others' games show it (normalized; the default for "" or unknown parts),
-        /// null = no kit ship.</summary>
-        public Modding.ModShipKits.Build ShownBuild => Modding.ModShipKits.RemoteBuild(ship.Value, BuildText);
-
-        /// <summary>The local player's build text to share: their kit ship's build, "" for another ship (or a text past the
-        /// variable's 512 bytes: the default build shows then).</summary>
-        static string LocalBuildText()
-        {
-            if (Modding.ModShipKits.CustomizationOf(Session.ShipIndex) == null) return "";
-            string text = Modding.ModShipKits.PlayerBuild(Session.ShipIndex)?.ToString() ?? "";
-            return System.Text.Encoding.UTF8.GetByteCount(text) <= 500 ? text : "";
-        }
-
-        /// <summary>The primary and secondary weapon items of 'equipment' on their mounts, -1 for an empty slot between two
-        /// (at most 12 of each, within the variable's 128 bytes); "" = none.</summary>
-        public static string PackWeapons(Database db, System.Collections.Generic.IList<ItemStack> equipment)
-        {
-            string List(bool secondary) => string.Join(",", Modding.ModHardpoints.WeaponItems(db, equipment, secondary).Take(12).Select(i => i?.index ?? -1));
-            string text = List(false) + "|" + List(true);
-            if (text == "|") return "";
-            if (text.Length > 120) text = text.Substring(0, text.LastIndexOf(',', 120));   // never a cut number
-            return text;
-        }
-
-        /// <summary>PackWeapons' text as equipment stacks, each in the slot of its place (an empty slot's -1, unknown or
-        /// unreadable numbers left out; an older version's text has no -1: its weapons side by side).</summary>
-        public static System.Collections.Generic.List<ItemStack> WeaponStacks(Database db, string packed)
-        {
-            var list = new System.Collections.Generic.List<ItemStack>();
-            if (string.IsNullOrEmpty(packed) || db == null) return list;
-            foreach (var half in packed.Split('|'))
-            {
-                var parts = half.Split(',');
-                for (int place = 0; place < parts.Length; place++)
-                    if (int.TryParse(parts[place], out int n) && n >= 0 && db.Item(n) is ItemData it && (it.type == "primary" || it.type == "secondary"))
-                        list.Add(new ItemStack(n, 1) { slot = place + 1 });
-            }
-            return list;
-        }
-
-        /// <summary>The packed turret items as equipment stacks (PlayerTurret.BuildStatic).</summary>
-        public static ItemStack[] TurretStacks(int packed)
-        {
-            var items = UnpackTurrets(packed);
-            var stacks = new ItemStack[items.Length];
-            for (int i = 0; i < items.Length; i++) stacks[i] = new ItemStack(items[i], 1);
-            return stacks;
-        }
-        /// <summary>Docked and running the hangar's NPC ships for everyone docked there (NetHangar).</summary>
-        public bool HangarRun => hangarRun.Value;
-        /// <summary>Docked by flying in from the orbit (not a session start, a respawn, a load): the others see it land.</summary>
-        public bool ArrivedFlying => arrivedFlying.Value;
-        /// <summary>The asteroid this player is drilling (its index in the orbit's seeded field), -1 = none: the ore is split
-        /// between everyone drilling the same one (Mining).</summary>
-        public int MiningAsteroid => miningAsteroid.Value;
-        /// <summary>The asteroid this player's ship is landing on, sits on or drills (-1 = none): its spin stops for everyone
-        /// (NetOrbit), like it does for the miner (Mining).</summary>
-        public int LandedAsteroid => landedAsteroid.Value;
-        public float Hull => WireQuant.Fraction(look.hull);
-        /// <summary>Shield / armor fractions, -1 = the ship has none.</summary>
-        public float Shield => WireQuant.Fraction(look.shield);
-        public float Armor => WireQuant.Fraction(look.armor);
-        /// <summary>Made an admin for the session by the host or the server console (the host's own player is one anyway,
-        /// NetCommands.IsAdmin).</summary>
-        public bool IsAdmin => admin.Value;
-        /// <summary>Server: admin rights on / off.</summary>
-        public void SetAdmin(bool on) { if (IsServer && admin.Value != on) admin.Value = on; }
-        /// <summary>The profile's server role on a dedicated server with profiles (NetModeration: 0 player, 1 op, 2 admin,
-        /// 3 master); admins and masters get the admin commands too (NetCommands.IsAdmin).</summary>
-        public int StaffRole => staffRole.Value;
-        /// <summary>Server: NetModeration's role for this player.</summary>
-        public void SetStaffRole(int role) { if (IsServer && staffRole.Value != role) staffRole.Value = (byte)Mathf.Clamp(role, 0, 3); }
-        /// <summary>Host: into squad 'id' (0 = none).</summary>
-        public void SetSquad(int id) { if (IsServer && squad.Value != id) squad.Value = id; }
-        /// <summary>Server: this player runs 'orbit'; active distinguishes the Void's -1 id from no assigned orbit.</summary>
-        public void SetRunsOrbit(int orbit, bool active)
-        {
-            if (!IsServer) return;
-            if (runsOrbit.Value != orbit) runsOrbit.Value = orbit;
-            if (runsOrbitActive.Value != active) runsOrbitActive.Value = active;
-        }
-        /// <summary>Another device of this player's profile controls it: this one stays docked (NetProfiles).</summary>
-        public bool Observer => observer.Value;
-        /// <summary>Server: NetProfiles' role for this device.</summary>
-        public void SetObserver(bool on) { if (IsServer && observer.Value != on) observer.Value = on; }
-        /// <summary>The player's faction tag (NetFactions), "" = no faction.</summary>
-        public string FactionTag => factionTag.Value.ToString();
-        /// <summary>Server: NetFactions' tag for this player.</summary>
-        public void SetFactionTag(string tag) { if (IsServer && factionTag.Value.ToString() != (tag ?? "")) factionTag.Value = tag ?? ""; }
-        /// <summary>This pilot calls their squad for help (NetDistress).</summary>
-        public bool Distress => distress.Value;
-        /// <summary>The pilot's card (Data.Career.CardText; PilotCard.Parse reads it), "" before it arrived.</summary>
-        public string Card => card.Value.ToString();
-        /// <summary>The career rank on the card (the first field), 0 before it arrived.</summary>
-        public int CareerRank
-        {
-            get
-            {
-                string c = Card;
-                int bar = c.IndexOf('|');
-                return bar > 0 && int.TryParse(c.Substring(0, bar), out int r) ? r : 0;
-            }
-        }
-        /// <summary>The pilot wants wingmen: anyone may join their squad from anywhere.</summary>
-        public bool LookingForWing => lookingForWing.Value;
-        public void SetCard(string text)
-        {
-            if (!IsOwner || text == null) return;
-            while (System.Text.Encoding.UTF8.GetByteCount(text) > 480) text = text.Substring(0, text.Length - 8);
-            if (card.Value.ToString() != text) card.Value = text;
-        }
-        public void SetLookingForWing(bool on) { if (IsOwner && lookingForWing.Value != on) lookingForWing.Value = on; }
-        /// <summary>The pilot leads the squad's travel: the squadmates follow them (NetLead).</summary>
-        public bool Leading => leading.Value;
-        public void SetLeading(bool on) { if (IsOwner && leading.Value != on) leading.Value = on; }
-        /// <summary>Where this pilot paid the toll for the current visit (-1 = none): a held station's defence spares them.</summary>
-        public int TollStation => tollStation.Value;
-        /// <summary>The faction's home station (NetFactions; a destroyed member respawns there), -1 = none.</summary>
-        public int FactionHome => factionHome.Value;
-        /// <summary>Server: NetFactions' home for this player.</summary>
-        public void SetFactionHome(int station) { if (IsServer && factionHome.Value != station) factionHome.Value = station; }
-        /// <summary>The name with the faction's tag before it ("[TAG] Name"): the lock plate and the chat.</summary>
-        public string TaggedName => FactionTag.Length > 0 ? $"[{FactionTag}] {DisplayName}" : DisplayName;
-        public string DisplayName
-        {
-            get
-            {
-                string n = NetGame.Clean(pilot.Value.ToString());
-                return n.Length > 0 ? n : string.Format(Localization.Extra("mpPlayerName", "Player {0}"),
-                    OwnerClientId + (NetState.Instance != null && NetState.Instance.Dedicated ? 0ul : 1ul));   // a server's players start at 1
-            }
-        }
-        /// <summary>A remote player in the local player's orbit: their ship is shown here.</summary>
-        public bool SharesOrbit => !IsOwner && Local != null && Local.InSpace && InSpace && Station == Local.Station;
+        // ---- The remote ship and spawning ------------------------------------------------------------------------
 
         readonly NetSmoothing smoothing = new NetSmoothing();
         SpaceLevel level;
@@ -420,69 +211,11 @@ namespace GoF2Remake.Multiplayer
             spawnedAt = Time.unscaledTime;
         }
 
-        /// <summary>Whether this pilot has confirmed that its weapon hit tests use the server's collision rule.</summary>
-        internal bool CollisionModeCompliant => IsOwner && IsServer
-            ? HullCollision.Mode == NetRules.HostCollision
-            : reportedCollisionMode == (byte)NetRules.HostCollision;
-
-        /// <summary>The owner's effective collision mode, not its saved preference. Repeated reports recover from a lost
-        /// update and let the server block weapon damage from a client that remains on a different mode.</summary>
-        void ReportCollisionModeIfNeeded()
-        {
-            if (!IsOwner || IsServer || !NetGame.Active || !NetRules.TryGetCollision(out _)) return;
-            float now = Time.unscaledTime;
-            byte actual = (byte)HullCollision.Mode;
-            if (actual == lastCollisionModeReported && now < nextCollisionModeReport) return;
-            lastCollisionModeReported = actual;
-            nextCollisionModeReport = now + CollisionModeReportInterval;
-            ReportCollisionModeRpc(actual);
-        }
+        // ---- Collision-mode check --------------------------------------------------------------------------------
 
         byte lastCollisionModeReported = UnknownCollisionMode;
 
-        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
-        void ReportCollisionModeRpc(byte mode, RpcParams rpc = default)
-        {
-            if (!IsServer || rpc.Receive.SenderClientId != OwnerClientId) return;
-            if (!NetRateLimit.Allow(OwnerClientId, NetRateLimit.Kind.Request)) return;
-            if (mode > SessionRules.CollisionOriginal)
-            {
-                NetRateLimit.Reject(OwnerClientId, "an invalid collision-mode report");
-                return;
-            }
-
-            reportedCollisionMode = mode;
-            CheckReportedCollisionMode();
-        }
-
-        internal void CheckReportedCollisionMode()
-        {
-            if (!IsServer || IsOwner) return;
-            if (reportedCollisionMode == UnknownCollisionMode && Time.unscaledTime < collisionModeReportDeadline) return;
-            bool matches = reportedCollisionMode == NetRules.HostCollision;
-            if (matches)
-            {
-                collisionModeMismatchSince = 0f;
-                if (collisionModeWarningSent)
-                {
-                    collisionModeWarningSent = false;
-                    NetState.Instance?.NoticeTo(this, Localization.Extra("mpCollisionModeRestored", "Your ship collision mode now matches the server."));
-                }
-                return;
-            }
-
-            if (collisionModeMismatchSince <= 0f) collisionModeMismatchSince = Time.unscaledTime;
-            if (Time.unscaledTime - collisionModeMismatchSince < CollisionModeMismatchGrace) return;
-            if (collisionModeWarningSent) return;
-            collisionModeWarningSent = true;
-            string actual = reportedCollisionMode == UnknownCollisionMode
-                ? Localization.Extra("mpCollisionModeUnknown", "not reported")
-                : SessionRules.CollisionText(reportedCollisionMode);
-            string expected = SessionRules.CollisionText(NetRules.HostCollision);
-            string message = string.Format(Localization.Extra("mpCollisionModeMismatch", "Your ship collision mode ({0}) does not match this server's {1} mode. Weapon damage from your game is disabled until it matches."), actual, expected);
-            NetState.Instance?.NoticeTo(this, message);
-            Debug.LogWarning($"NetPlayer: {DisplayName}'s collision mode is {actual}; server requires {expected}. Weapon damage from this game is blocked.");
-        }
+        // ---- Despawn ---------------------------------------------------------------------------------------------
 
         public override void OnNetworkDespawn()
         {
@@ -518,19 +251,7 @@ namespace GoF2Remake.Multiplayer
         GameObject turretModel, weaponModels;
         static bool testDocked, testLaunched, testGunner;
 
-        /// <summary>The mounted turret on the model (CutScene::checkForTurret's static turret: the shots are mirrored), and a
-        /// kit ship's weapon models (ModHardpoints; the shots come mirrored from the owner's muzzles).</summary>
-        void BuildTurret()
-        {
-            if (turretModel != null) Destroy(turretModel);
-            if (weaponModels != null) Destroy(weaponModels);
-            turretModel = weaponModels = null;
-            if (model == null) return;
-            // On the mounts of the build their model shows (a kit ship: theirs; else the ship's own).
-            var kitBuild = ShownBuild;
-            if (turretItem.Value >= 0) turretModel = PlayerTurret.BuildStatic(NetGame.Db, ship.Value, TurretStacks(turretItem.Value), model.transform, kitBuild);
-            weaponModels = Modding.ModHardpoints.AttachWeapons(NetGame.Db, ship.Value, WeaponStacks(NetGame.Db, Weapons), model.transform, kitBuild);
-        }
+        // ---- PvP rules and the name ------------------------------------------------------------------------------
 
         /// <summary>The local player and 'other' (in the same orbit) may shoot each other: in an arena match (its own orbit
         /// id), during a siege between their two factions there (NetFactions), anywhere on a server started with -freepvp
@@ -554,237 +275,7 @@ namespace GoF2Remake.Multiplayer
             name = $"NetPlayer {OwnerClientId} ({target.displayName})";
         }
 
-        /// <summary>Another game's hit on this player's ship (a player's weapon, or an NPC that orbit's authority runs), through
-        /// the server: only a game flying in this player's orbit, never a squadmate's weapon (squadmates are out of each
-        /// other's line of fire), a finite damage up to NetGuard.MaxDamage, at its rate. (A direct RPC to the owner let a
-        /// modified client destroy any player anywhere, or send NaN damage.)</summary>
-        [Rpc(SendTo.Server)]
-        void HitUpRpc(float amount, Vector3 hitVector, bool byNpc, float shieldFactor, int weaponItem, ulong sourceObjectId, uint shotId, RpcParams rpc = default)
-        {
-            ulong shooter = rpc.Receive.SenderClientId;
-            if (shooter == OwnerClientId || !NetRateLimit.Allow(shooter, NetRateLimit.Kind.Hit)) return;
-            if (shotId != 0 && (sourceObjectId == 0 || NetShotRegistry.IsCanceled(sourceObjectId, shotId))) return;
-            if (!NetGuard.Damage(amount) || !NetGuard.Finite(hitVector)) { NetRateLimit.Reject(shooter, $"a hit of {amount}"); return; }
-            // a weapon's shield factor (Flight.Gun.ShieldFactor: 0.01 .. 10, or 0 = through the shield); an NPC's shot has none
-            shieldFactor = byNpc || float.IsNaN(shieldFactor) ? 1f : shieldFactor <= 0f ? 0f : Mathf.Clamp(shieldFactor, 0.01f, 10f);
-            var by = NetSquad.Find(shooter);
-            if (!NetGuard.SameOrbit(by, this)) return;   // gone from the orbit a moment ago, or a hit from elsewhere
-            // "byNpc" is supplied by the caller, so it is not proof of an NPC hit. Only the server-selected
-            // runner of this orbit may relay NPC damage. This closes the easy bypass where any client could
-            // set byNpc=true to ignore PvP and squad protection. The runner still simulates NPC combat locally;
-            // fully proving an individual shot requires authoritative NPC combat, not a client flag.
-            if (byNpc && !NetGuard.NpcDamageFrom(by, Station))
-            {
-                NetRateLimit.Reject(shooter, "NPC damage from a client that does not run this orbit");
-                return;
-            }
-            if (!byNpc && weaponItem >= 0)
-            {
-                var weapon = Database.Shared.Item(weaponItem);
-                if (!by.HasWeaponItem(weaponItem) || weapon == null) { NetRateLimit.Reject(shooter, $"a hit from unmounted weapon {weaponItem}"); return; }
-                shieldFactor = Gun.ShieldFactor(weapon); // typed damage never trusts a client-supplied shield multiplier
-            }
-            if (byNpc && weaponItem >= 0 && (by.RunsOrbit != Station || Database.Shared.Item(weaponItem) == null)) { NetRateLimit.Reject(shooter, $"an NPC hit from untrusted weapon {weaponItem}"); return; }
-            if (!byNpc && NetSquad.Same(by, this)) return;
-            if (!by.CollisionModeCompliant)
-            {
-                by.CheckReportedCollisionMode();
-                return;
-            }
-            NetState.Instance?.NoteHit(NetworkObjectId, shooter);
-            HitRpc(amount, hitVector, byNpc, shooter, shieldFactor, weaponItem);
-        }
-
-        /// <summary>The checked hit (HitUpRpc): this player's own ship takes it; destroyed by a player = a notice for everyone.</summary>
-        [Rpc(SendTo.Owner, InvokePermission = RpcInvokePermission.Server)]
-        void HitRpc(float amount, Vector3 hitVector, bool byNpc, ulong shooter, float shieldFactor, int weaponItem)
-        {
-            var own = level != null && level.Health != null ? level.Health.Target : null;
-            if (own == null) return;
-            // A player's hit counts only where players may fight (an arena match, or a -freepvp server) and from the same
-            // orbit: a modified game can't hurt anyone in free roam.
-            if (!byNpc)
-            {
-                var from = NetSquad.Find(shooter);
-                if (from == null || from.Station != Station || !PvpWith(from)) return;
-            }
-            bool alive = own.Alive;
-            if (alive && !byNpc) NetAggression.Hit(shooter, amount);   // an attack makes them an enemy here (NetAggression)
-            var item = weaponItem >= 0 ? GoF2Remake.Data.Database.Shared.Item(weaponItem) : null;
-            var damageType = item != null ? (DamageType)Mathf.Clamp(item.Attr(Gun.DamageTypeAttr), 0, 2) : DamageType.None;
-            own.lastPlayerWeapon = byNpc ? -1 : weaponItem;
-            own.Damage(amount, byNpc, hitVector, shieldFactor, damageType);
-            if (alive && !own.Alive && !byNpc && NetState.Instance != null) NetState.Instance.DestroyedByRpc(shooter);
-        }
-
-        void SendShot(int item, Vector3 position, Vector3 velocity, Vector3 up, float lifetimeMs, float homingDelayMs, ulong targetId, uint shotId) =>
-            ShotUpRpc(new NetShotData(item, position, velocity, up, lifetimeMs, homingDelayMs, targetId, shotId));
-
-        /// <summary>The owner's shot, through the server (only the owner sends this player's shots): checked (a weapon item,
-        /// finite values) and limited, then drawn by the mirrors of the players in the same orbit (NetInterest). (Unchecked,
-        /// any client could put shots on any player's ship for everyone, or flood them.) Sent once, when fired (NetShotData):
-        /// every game flies its own copy.</summary>
-        [Rpc(SendTo.Server, Delivery = RpcDelivery.Unreliable, InvokePermission = RpcInvokePermission.Owner)]
-        void ShotUpRpc(NetShotData shot)
-        {
-            if (!NetRateLimit.Allow(OwnerClientId, NetRateLimit.Kind.Shot)) return;
-            if (!NetGuard.Shot(shot.item, shot.position, shot.velocity, shot.up, shot.lifetimeMs, shot.homingDelayMs)) { NetRateLimit.Reject(OwnerClientId, $"a shot of item {shot.item}"); return; }
-            NetShotRegistry.Register(NetworkObjectId, shot.shotId, shot.item, shot.targetId, Mathf.Max(0f, shot.lifetimeMs + 2000f));
-            if (InSpace && NetInterest.OrbitGroup(this, Station, OwnerClientId, out var to)) ShotRpc(shot, to);
-        }
-
-        [Rpc(SendTo.SpecifiedInParams, Delivery = RpcDelivery.Unreliable, InvokePermission = RpcInvokePermission.Server)]
-        void ShotRpc(NetShotData shot, RpcParams rpc = default)
-        {
-            if (shown) mirror?.Shot(shot.item, shot.position, shot.velocity, shot.up, shot.lifetimeMs, shot.homingDelayMs, NetShots.Resolve(shot.targetId), shot.shotId, NetworkObjectId, true);
-        }
-
-        public static void InterceptMirrorShot(ulong sourceObjectId, uint shotId) => Local?.InterceptUpRpc(sourceObjectId, shotId);
-
-        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
-        void InterceptUpRpc(ulong sourceObjectId, uint shotId, RpcParams rpc = default)
-        {
-            ulong requester = rpc.Receive.SenderClientId;
-            if (requester != OwnerClientId || !NetRateLimit.Allow(requester, NetRateLimit.Kind.Shot)) return;
-            if (NetworkManager.Singleton == null || !NetworkManager.Singleton.SpawnManager.SpawnedObjects.TryGetValue(sourceObjectId, out var sourceObject)) return;
-            var source = sourceObject.GetComponent<NetPlayer>();
-            var defender = NetSquad.Find(requester);
-            if (source == null || defender == null || source == this || source.OwnerClientId == requester || source.Station != Station || NetSquad.Same(defender, source)) return;
-            if (!NetShotRegistry.TryCancel(sourceObjectId, shotId, NetworkObjectId)) return;
-            source.CancelShotRpc(shotId);
-        }
-
-        [Rpc(SendTo.Owner, InvokePermission = RpcInvokePermission.Server)]
-        void CancelShotRpc(uint shotId) => sender?.CancelShot(shotId);
-
-        /// <summary>The owner's blast (a bomb's ignition), through the server like a shot.</summary>
-        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
-        void BlastUpRpc(int item, Vector3 point)
-        {
-            if (!NetRateLimit.Allow(OwnerClientId, NetRateLimit.Kind.Shot)) return;
-            if (!NetGuard.Item(item) || !NetGuard.Position(point)) { NetRateLimit.Reject(OwnerClientId, $"a blast of item {item}"); return; }
-            if (InSpace && NetInterest.OrbitGroup(this, Station, OwnerClientId, out var to)) BlastRpc(item, point, to);
-        }
-
-        [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
-        void BlastRpc(int item, Vector3 point, RpcParams rpc = default)
-        {
-            if (shown) mirror?.Blast(item, point);
-        }
-
-        void OnModShipModels()
-        {
-            if (this != null && !IsOwner && IsSpawned) BuildModel(ship.Value);
-        }
-
-        void BuildModel(int index)
-        {
-            if (model != null) Destroy(model);
-            if (index < 0 || NetGame.Dedicated) return;   // a dedicated server shows nobody
-            // A customizable ship in this player's build (its parts loading meanwhile show the default build; ModShips.ModelsChanged
-            // builds it again), any other ship its own model.
-            var kitBuild = Modding.ModShipKits.RemoteBuild(index, BuildText);
-            var prefab = AssembledObject.LoadPrefab(kitBuild != null ? Modding.ModShipKits.VariantAssembly(index, kitBuild) : Database.Shared.ShipAssembly(index));
-            if (prefab == null) return;
-            model = Instantiate(prefab, transform, false);
-            model.GetComponent<AssembledObject>()?.SetPlayerVariant(true);
-            // The hit cube and the collision sphere from the model's size (its renderers' bounds, at the origin pose).
-            var bounds = new Bounds(transform.position, Vector3.zero);
-            foreach (var r in model.GetComponentsInChildren<Renderer>()) if (r is MeshRenderer || r is SkinnedMeshRenderer) bounds.Encapsulate(r.bounds);   // not the trails (empty at the origin)
-            float size = Mathf.Max(5f, bounds.extents.magnitude);
-            if (target != null) target.radius = size * 0.7f;
-            if (obstacle != null)
-            {
-                obstacle.volumes.Clear();
-                obstacle.volumes.Add(CollisionVolume.Sphere(Vector3.zero, size * CollisionScale));
-            }
-            model.SetActive(shown);
-            // Shots hit and the local ship slides along its real shape; with Original ship collision its cube and its sphere.
-            HullCollision.Attach(model, target, obstacle, HullCollision.FlyableShip(index));
-            BuildTurret();
-            // Its look and sound: the exhaust (their build's exhaust style, ModExhausts, in place of the particles), the cloak,
-            // the engine loop (3D, at space distances).
-            if (kitBuild != null) Modding.ModExhausts.Apply(Database.Load(), index, model, kitBuild,
-                                                            Modding.ModShipKits.MountsShown(Database.Load(), index, 3, kitBuild));
-            asm = model.GetComponent<AssembledObject>();
-            if (exhaust != null) Destroy(exhaust);
-            exhaust = ShipExhaust.AttachRemote(gameObject, Database.Shared, model.transform, index, () => shown && look.engine && look.cloak < 25,
-                                               () => Boost, () => look.cloak,
-                                               mounts: kitBuild != null ? Modding.ModShipKits.MountsShown(Database.Shared, index, 3, kitBuild) : null);
-            cloakLook?.Dispose();
-            cloakLook = new World.NpcCloak(model.transform, keepEngine: true);
-            if (engineLoop != null) Destroy(engineLoop);
-            engineLoop = World.HangarFlight.AddEngine(model, true, Database.Shared, index, out engineVolume);
-            if (engineLoop != null) EngineVoices.Setup3D(engineLoop);   // the engine events' rolloff (0.05 .. 500 m) in space
-        }
-
-        /// <summary>Remote: the ship, its marker, lock and collision only in the local player's orbit.</summary>
-        void SetShown(bool on)
-        {
-            shown = on;
-            if (model != null) model.SetActive(on);
-            if (target != null) { target.enabled = on; target.untargetable = !on; }
-            if (obstacle != null) obstacle.enabled = on;
-            if (!on) { mirror?.Clear(); sparks?.SetEmitting(false); if (engineLoop != null) engineLoop.Stop(); }
-            else smoothing.Snap();
-        }
-
-        /// <summary>Remote, shown: the glow, the engine loop, the cloak and the EMP lightning from the owner's state.</summary>
-        void ApplyLook(float dtMs)
-        {
-            bool cloaked = look.cloak > 0, hidden = look.cloak >= 25;
-            asm?.SetExhaust(look.engine && !hidden, true);
-            cloakLook?.Show(look.cloak, dtMs);
-            if (target != null)
-            {
-                target.cloaked = cloaked;          // NPCs keep chasing but hold their fire (Target.cloaked)
-                // Off the radar, its markers and the lock (a lock held is dropped, CombatRadar) as soon as the cloak engages,
-                // like the original's Player+0x5e; the auto turrets and sentries ignore it too.
-                target.untargetable = cloaked;
-                target.boosting = look.boost > 0;   // remake: a boost (or the cloak) shakes off the missiles homing on them (Gun)
-                target.phased = look.phase;          // remake: a phase cloak: shots and blasts pass through
-            }
-            if (obstacle != null) obstacle.enabled = !look.phase;   // and the local ship flies through it
-            if (engineLoop != null)
-            {
-                bool run = look.engine && !hidden;
-                engineLoop.volume = engineVolume;
-                engineLoop.pitch = 1f + 0.12f * Boost;
-                if (run && !engineLoop.isPlaying) engineLoop.Play();
-                else if (!run && engineLoop.isPlaying) engineLoop.Stop();
-            }
-            if (look.empShock && sparks == null) sparks = new EmpSparks(transform);
-            sparks?.SetEmitting(look.empShock);
-        }
-
-        /// <summary>Another game's EMP on this player's ship, through the server like a hit (the same orbit, no squadmate, a
-        /// sane amount, its rate).</summary>
-        [Rpc(SendTo.Server)]
-        void EmpUpRpc(int emp, RpcParams rpc = default)
-        {
-            ulong shooter = rpc.Receive.SenderClientId;
-            if (shooter == OwnerClientId || !NetRateLimit.Allow(shooter, NetRateLimit.Kind.Hit)) return;
-            if (emp <= 0 || emp > NetGuard.MaxDamage) { NetRateLimit.Reject(shooter, $"an EMP of {emp}"); return; }
-            var by = NetSquad.Find(shooter);
-            if (!NetGuard.SameOrbit(by, this) || NetSquad.Same(by, this)) return;
-            if (!by.CollisionModeCompliant) { by.CheckReportedCollisionMode(); return; }
-            EmpRpc((int)((long)emp * NetGame.EmpShieldPercent / 100), shooter);   // the session's share (server setting "empshield")
-        }
-
-        /// <summary>The checked EMP (EmpUpRpc): players have no EMP pool, so it drains that much shield (the server's
-        /// NetGame.EmpShieldPercent of the hit) and shows the lightning for 1.5 s (a remake pick).</summary>
-        [Rpc(SendTo.Owner, InvokePermission = RpcInvokePermission.Server)]
-        void EmpRpc(int emp, ulong shooter)
-        {
-            var from = NetSquad.Find(shooter);
-            if (from == null || from.Station != Station || !PvpWith(from)) return;   // only where players may fight
-            var hp = level != null && level.Health != null && level.Health.Target != null ? level.Health.Target.hitpoints : null;
-            if (hp == null || !hp.Alive || level.Health.Target.phased) return;   // a phase cloak: it passes through
-            PlayerCloak.Of(level.Health)?.Break();   // remake (Settings.EmpBreaksCloak, the session's): the cloak drops
-            NetAggression.Hit(shooter, emp);
-            hp.shield = Mathf.Max(0f, hp.shield - emp);
-            empShockMs = 1500f;
-        }
+        // ---- Scene, jump effects and pools -----------------------------------------------------------------------
 
         void OnSceneLoaded(Scene scene, LoadSceneMode mode) => FindLevel();
 
@@ -850,6 +341,13 @@ namespace GoF2Remake.Multiplayer
             ownSparks = null;   // went with the last level's ship
             sender?.Unhook();   // the last level's guns
         }
+
+        // ---- Update: the owner writes, the others show -----------------------------------------------------------
+
+        // Remake (CPU): the owner's loadout texts are built again only when their inputs change (Update), not every frame.
+        GoF2Remake.Data.Hangar.EquipmentWatch loadoutWatch;
+        string sentRoute;
+        float nextBuildCheck, loadoutSpawnedAt = -1f;
 
         void Update()
         {
@@ -946,22 +444,42 @@ namespace GoF2Remake.Multiplayer
             var run = level != null && level.FreelanceOrbit != null && level.FreelanceOrbit.Running && Freelance.Active ? level.FreelanceOrbit : null;
             long mission = run != null ? Freelance.Mission.netId : 0;
             if (missionRun.Value != mission) missionRun.Value = mission;
+            if (loadoutSpawnedAt != spawnedAt)   // spawned (again): the variables start empty, so send everything anew
+            {
+                loadoutSpawnedAt = spawnedAt;
+                loadoutWatch = new GoF2Remake.Data.Hangar.EquipmentWatch();
+                sentRoute = null;
+                nextBuildCheck = 0f;
+            }
             if (run != null)
             {
-                string route = run.RouteText;
-                if (missionRoute.Value.ToString() != route) missionRoute.Value = route;
+                string route = run.RouteText;   // a kept string, assigned anew when the route changes
+                if (!ReferenceEquals(route, sentRoute))
+                {
+                    sentRoute = route;
+                    if (missionRoute.Value.ToString() != route) missionRoute.Value = route;
+                }
                 if (Mathf.Abs(missionClock.Value - run.ClockMs) > 500f) missionClock.Value = run.ClockMs;
                 int score = run.PlayerKills << 16 | run.OtherKills;
                 if (missionScore.Value != score) missionScore.Value = score;
             }
             long held = Freelance.Active ? Freelance.Mission.netId : 0;
             if (missionHeld.Value != held) missionHeld.Value = held;
-            int turretNow = PackTurrets(PlayerTurret.TurretItems(NetGame.Db, Session.Equipment));   // also changed in the hangar
-            if (turretItem.Value != turretNow) turretItem.Value = turretNow;
-            string weaponsNow = PackWeapons(NetGame.Db, Session.Equipment);   // also changed in the hangar
-            if (weapons.Value.ToString() != weaponsNow) weapons.Value = weaponsNow;
-            string buildNow = LocalBuildText();   // the hangar's Customize ship
-            if (build.Value.ToString() != buildNow) build.Value = buildNow;
+            if (loadoutWatch.Changed(NetGame.Db, Session.Equipment))   // everything TurretItems / PackWeapons read (Hangar.MountOrder)
+            {
+                int turretNow = PackTurrets(PlayerTurret.TurretItems(NetGame.Db, Session.Equipment));   // also changed in the hangar
+                if (turretItem.Value != turretNow) turretItem.Value = turretNow;
+                string weaponsNow = PackWeapons(NetGame.Db, Session.Equipment);   // also changed in the hangar
+                if (weapons.Value.ToString() != weaponsNow) weapons.Value = weaponsNow;
+            }
+            // shortcut: the build text (Session.ShipBuilds, the mods' kits) is checked 4 times a second, so a Customize change
+            // reaches the others up to 250 ms later; key it on its inputs (ModShipKits) if that ever shows.
+            if (Time.unscaledTime >= nextBuildCheck)
+            {
+                nextBuildCheck = Time.unscaledTime + 0.25f;
+                string buildNow = LocalBuildText();   // the hangar's Customize ship
+                if (build.Value.ToString() != buildNow) build.Value = buildNow;
+            }
             bool runsHangar = dock != null && NetHangar.Running;
             if (hangarRun.Value != runsHangar) hangarRun.Value = runsHangar;
             bool flew = dock != null && dock.ArrivedFlying;

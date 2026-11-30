@@ -100,6 +100,7 @@ namespace GoF2Remake.World
         {
             layout = orbit;
             cam = camera;
+            placedValid = false;
             var sunDir = OrbitLayout.DirToUnity(orbit.lightDirection).normalized;
             var sunMat = Load(orbit.sunTexture, true);
             sun = Make("Sun", sunMat, 2900, sunDir, Quaternion.identity, orbit.sunScale);
@@ -208,6 +209,7 @@ namespace GoF2Remake.World
             }
             sun.dir = streak.dir = Vector3.Slerp(sunFrom, sun.dir, sunAt);
             if (glow != null) glow.dir = sun.dir;
+            placedValid = false;
         }
 
         /// <summary>The bodies' opacity: the planets and rings 'planets', the sun's layers 'sunLayers'.</summary>
@@ -294,6 +296,7 @@ namespace GoF2Remake.World
         public void SwitchOrbitPlanetForIntro()
         {
             var mat = Load("planet_000_big");
+            placedValid = false;
             foreach (var p in planets)
             {
                 if (!p.orbitPlanet) continue;
@@ -375,9 +378,28 @@ namespace GoF2Remake.World
         // may run after this one, and the bodies then trailed the camera by a frame (a stutter at fast-forward's x5).
         void OnEnable() => RenderPipelineManager.beginCameraRendering += OnBeginCamera;
         void OnDisable() => RenderPipelineManager.beginCameraRendering -= OnBeginCamera;
+        // LateUpdate stays (the HUD's planet markers read PlanetTargets in their LateUpdate, the lens flare FlareVisible);
+        // the callback places again only when something the placement goes by changed since (mostly the camera).
         void OnBeginCamera(ScriptableRenderContext context, Camera camera)
         {
-            if (camera == cam) LateUpdate();
+            if (camera == cam && (!placedValid || !placedFor.Equals(PlacementKey()))) LateUpdate();
+        }
+
+        /// <summary>What LateUpdate's placement goes by, besides the bodies' own directions (Turn, SwitchOrbitPlanetForIntro
+        /// clear placedValid).</summary>
+        (Vector3, Quaternion, Matrix4x4, Vector2Int, Vector4, float?, bool, int) PlacementKey()
+        {
+            var t = cam.transform;
+            return (t.position, t.rotation, cam.projectionMatrix, new Vector2Int(Screen.width, Screen.height),
+                new Vector4(planetSize, sunScaleFactor, swell, supernovaRing), orbitZ, NoSwell, supernova.Count);
+        }
+        (Vector3, Quaternion, Matrix4x4, Vector2Int, Vector4, float?, bool, int) placedFor;
+        bool placedValid;
+
+        /// <summary>SetActive only on a change.</summary>
+        static void Show(GameObject go, bool on)
+        {
+            if (go.activeSelf != on) go.SetActive(on);
         }
 
         /// <summary>The sun layers' HDR core for the bloom option in force (the remake's bloom: sunGlow on the near-white
@@ -399,6 +421,7 @@ namespace GoF2Remake.World
                 block.SetFloat("_CoreGlow", core);
                 b.r.SetPropertyBlock(block);
             }
+            sunInStreak = null;   // (the streak's block replaced: SunInStreak sets it again)
             // Remake mods: the star planets' small glow (only under the remake's bloom, like the sun's core).
             Modding.ModBackdrop.StarPlanets(out float planetGlow);
             foreach (var p in planets)
@@ -442,7 +465,7 @@ namespace GoF2Remake.World
                 float streakY = (s + e) * s / ((1f - e) * 6f + 6f) * StreakThickness;
                 float streakX = (s + e) * e * (s + e + 1f) * StreakLength;
                 Place(streak, c, sunRot, new Vector3(streakX, streakY, 1f));
-                streak.t.gameObject.SetActive(e > 0f);
+                Show(streak.t.gameObject, e > 0f);
                 SunInStreak(streak, new Vector2(s + e, s + e), new Vector2(streakX, streakY));
             }
             else
@@ -460,7 +483,7 @@ namespace GoF2Remake.World
                     Place(sun, c, fixedRot, new Vector3(s, s, 1f));
                     Place(glow, c, sunRot, new Vector3(glowScale.x, glowScale.y, 1f));
                     Place(streak, c, sunRot, new Vector3(streakScale.x, streakScale.y, 1f));
-                    streak.t.gameObject.SetActive(e > 0f);
+                    Show(streak.t.gameObject, e > 0f);
                     // Limited against the glow quad only (the streak's own texture, the same up): the sun under both has
                     // its own texture and a world-fixed roll, which _SunInStreak's axis-aligned uv mapping can't follow,
                     // so over the supernova sun's disc the streak can still add past its white.
@@ -473,7 +496,7 @@ namespace GoF2Remake.World
                     var scale = kind == NovaPart.Ring ? Vector3.one * baseScale : kind == NovaPart.CoreGlow ? glowScale : streakScale;
                     part.SetPositionAndRotation(c + sun.dir * Distance, kind == NovaPart.Ring ? fixedRot : sunRot);
                     part.localScale = scale * norm;
-                    if (kind == NovaPart.CoreStreak) part.gameObject.SetActive(e > 0f);
+                    if (kind == NovaPart.CoreStreak) Show(part.gameObject, e > 0f);
                 }
             }
 
@@ -506,10 +529,12 @@ namespace GoF2Remake.World
                 if (p.starStreak != null)
                 {
                     Place(p.starStreak, c, starRot, new Vector3(size * (1f + ef * StarStreakLength), size * StarStreakHeight, 1f));
-                    p.starStreak.t.gameObject.SetActive(ef > 0f);
+                    Show(p.starStreak.t.gameObject, ef > 0f);
                 }
             }
             foreach (var r in rings) Place(r, c, r.rot, Vector3.one * (r.scale * planetSize));
+            placedFor = PlacementKey();
+            placedValid = true;
         }
 
         /// <summary>The supernova sun's world-fixed rotation: facing 'dir' with game +x (Unity +x) as its up, as
@@ -530,6 +555,8 @@ namespace GoF2Remake.World
         }
 
         MaterialPropertyBlock streakBlock;
+        Vector4? sunInStreak;   // what SunInStreak last set (null: not since the block was replaced)
+        static readonly int SunInStreakId = Shader.PropertyToID("_SunInStreak");
 
         /// <summary>Modified: the sun never swells or streaks (the station's rooms: StationLevel).</summary>
         [System.NonSerialized] public bool NoSwell;
@@ -539,10 +566,13 @@ namespace GoF2Remake.World
         void SunInStreak(Body b, Vector2 sunSize, Vector2 streakSize)
         {
             if (b == null || !b.t.gameObject.activeSelf || streakSize.x <= 0f || sunSize.y <= 0f) return;
+            var value = new Vector4(sunSize.x / streakSize.x, streakSize.y / sunSize.y, 0f, 0f);
+            if (sunInStreak is Vector4 set && set.Equals(value)) return;   // (only on a change: a block set dirties the renderer)
+            sunInStreak = value;
             var r = b.r;
             streakBlock ??= new MaterialPropertyBlock();
             r.GetPropertyBlock(streakBlock);   // keeps _Color / _CoreGlow
-            streakBlock.SetVector("_SunInStreak", new Vector4(sunSize.x / streakSize.x, streakSize.y / sunSize.y, 0f, 0f));
+            streakBlock.SetVector(SunInStreakId, value);
             r.SetPropertyBlock(streakBlock);
         }
 

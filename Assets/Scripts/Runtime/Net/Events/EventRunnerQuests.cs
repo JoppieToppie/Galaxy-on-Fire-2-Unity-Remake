@@ -184,7 +184,7 @@ namespace GoF2Remake.Events
             if (!EventHost.Local || RestorePending) return;
             foreach (var info in QuestGraphs())
             {
-                if (Session.GraphQuestsDone.Contains(info.name) || Session.GraphQuests.Exists(q => q.name == info.name)) continue;
+                if (Session.GraphQuestsDone.Contains(info.name) || UnderWay(info.name)) continue;
                 bool again = Session.GraphQuestRepeats.TryGetValue(info.name, out float readyAt);
                 if (again && Session.PlaySeconds < readyAt) continue;
                 string when = info.starts.Trim();
@@ -201,6 +201,14 @@ namespace GoF2Remake.Events
                 string why = StartQuest(info.name, true);
                 if (why != null) Debug.LogWarning($"Event: quest {info.name}: {why}");
             }
+        }
+
+        /// <summary>Session.GraphQuests has the quest 'name' (a loop: no capturing lambda once a second per quest).</summary>
+        static bool UnderWay(string name)
+        {
+            var l = Session.GraphQuests;
+            for (int i = 0; i < l.Count; i++) if (l[i].name == name) return true;
+            return false;
         }
 
         /// <summary>Remake (mods: Modding.ModUnlocks): a condition in the events' expression language outside any event, for

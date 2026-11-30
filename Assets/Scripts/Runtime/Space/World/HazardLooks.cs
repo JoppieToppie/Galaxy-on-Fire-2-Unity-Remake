@@ -40,10 +40,12 @@ namespace GoF2Remake.World
             _ => new Color(1f, 0.45f, 0.12f),
         };
 
-        /// <summary>The volumes' particles under 'parent'; the inside overlays (null for the kinds without one), one per zone.</summary>
-        public static Material[] Build(Transform parent, Modding.ModWorld.HazardSpec[] zones)
+        /// <summary>The volumes' particles under 'parent'; the inside overlays (null for the kinds without one), one per zone, and
+        /// their renderers ('views', for SetOverlay).</summary>
+        public static Material[] Build(Transform parent, Modding.ModWorld.HazardSpec[] zones, out Renderer[] views)
         {
             var overlays = new Material[zones.Length];
+            views = new Renderer[zones.Length];
             var assets = CombatAssets.Load();
             var overlayShader = Resources.Load<Shader>("GoF2Combat/HazardVolume");
             var cloudShader = Resources.Load<Shader>("GoF2Combat/HazardCloud");
@@ -65,12 +67,12 @@ namespace GoF2Remake.World
                     case Modding.ModWorld.HazardKind.Radiation:
                         Clouds(root.transform, cloudShader, r, c, 1f, 2f, 3f, 3f, 5f, 1f, 2f);
                         Motes(root.transform, assets, r, c, SparkCell, 30f, 0.5f, 1f, 0.01f, 0.03f, 0f);
-                        overlays[i] = Overlay(root.transform, overlayShader, r, new Vector4(1f, 1f, 0.39f, 1f), 2f);   // (RadiationColor, linear)
+                        overlays[i] = Overlay(root.transform, overlayShader, r, new Vector4(1f, 1f, 0.39f, 1f), 2f, out views[i]);   // (RadiationColor, linear)
                         break;
                     case Modding.ModWorld.HazardKind.Frost:
                         Clouds(root.transform, cloudShader, r, c, 2f, 1.2f, 3f, 3f, 5f, 0.8f, 1.5f);
                         Motes(root.transform, assets, r, c, GlowCell, 40f, 2f, 4f, 0.015f, 0.04f, 30f);
-                        overlays[i] = Overlay(root.transform, overlayShader, r, new Vector4(0.8f, 0.92f, 1f, 1f), 1f);
+                        overlays[i] = Overlay(root.transform, overlayShader, r, new Vector4(0.8f, 0.92f, 1f, 1f), 1f, out views[i]);
                         break;
                     case Modding.ModWorld.HazardKind.Heat:
                         Clouds(root.transform, cloudShader, r, c, 0f, 0.4f, 2f, 3f, 5f, 0.8f, 1.6f);
@@ -199,9 +201,10 @@ namespace GoF2Remake.World
             Finish(ps, assets != null ? assets.fireMaterial : null, null, 2f);
         }
 
-        /// <summary>The inside view's overlay (GoF2/HazardVolume in 'mode') on the volume's sphere, its amount 0.</summary>
-        static Material Overlay(Transform parent, Shader shader, float radius, Vector4 linearColor, float mode)
+        /// <summary>The inside view's overlay (GoF2/HazardVolume in 'mode') on the volume's sphere, its amount 0 (off).</summary>
+        static Material Overlay(Transform parent, Shader shader, float radius, Vector4 linearColor, float mode, out Renderer view)
         {
+            view = null;
             if (shader == null) return null;
             var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             go.name = "Inside view";
@@ -211,12 +214,24 @@ namespace GoF2Remake.World
             var r = go.GetComponent<MeshRenderer>();
             r.shadowCastingMode = ShadowCastingMode.Off;
             r.receiveShadows = false;
+            r.enabled = false;   // (SetOverlay)
+            view = r;
             var m = new Material(shader) { name = "Hazard inside view" };
             m.SetVector("_Color", linearColor);   // (ES2's linear colours as they are)
             m.SetFloat("_Mode", mode);
             m.SetFloat("_Amount", 0f);
             r.sharedMaterial = m;
             return m;
+        }
+
+        /// <summary>An inside view's amount; drawn only while 'camera' (Unity) is in its sphere and there is something to show:
+        /// GoF2/HazardVolume's own test (CameraInside: object radius 0.5) on the CPU. From outside its back faces (Cull Front,
+        /// ZTest Always) ran the whole procedural shader over the sphere's screen area for nothing (x 0), a phone's cost.</summary>
+        public static void SetOverlay(Material m, Renderer view, float amount, Camera camera)
+        {
+            m.SetFloat("_Amount", amount);
+            if (view != null)
+                view.enabled = amount >= 1e-3f && camera != null && view.transform.InverseTransformPoint(camera.transform.position).magnitude <= 0.5f;
         }
 
         /// <summary>The heat volumes' bloom (BP_HeatDamageVolume's PostProcess, BloomIntensity 2): a global volume over the

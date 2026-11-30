@@ -96,10 +96,11 @@ Shader "GoF2/SpaceSky"
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
-            #pragma multi_compile_instancing
+            // (no multi_compile_instancing: a skybox is never instanced; VR's stereo variants need no pragma, as URP's CoreBlit)
             #pragma multi_compile_local _ _NEBULA_PANORAMA _NEBULA_STRIP
             #pragma multi_compile_local _ _STARS_PANORAMA _STARS_STRIP
             #pragma multi_compile_local _ _CHORUS_SKY
+            #pragma multi_compile_local _ _SKY_STARPOINTS   // Enhanced skies' stars (SkyStars.Apply)
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
             #include "Assets/Shaders/SpaceSkyCore.hlsl"

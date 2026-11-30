@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 
 // Hitpoints.cs
 // The original's Player stat object (Reference/research/ship_combat.md 2): three pools, no damage reduction.
@@ -37,13 +38,13 @@ namespace GoF2Remake.Flight
         float empTimer;
         double shieldTickMs, hullTickMs, armorTickMs;
 
-        public bool Alive => hull > 0;
-        public float HullFraction => maxHull > 0 ? (float)hull / maxHull : 0f;
-        public float ShieldFraction => maxShield > 0 ? shield / maxShield : 0f;
-        public float ArmorFraction => maxArmor > 0 ? (float)armor / maxArmor : 0f;
-        public float EmpFraction => maxEmp > 0 ? (float)emp / maxEmp : 1f;
+        public bool Alive { [MethodImpl(MethodImplOptions.AggressiveInlining)] get => hull > 0; }
+        public float HullFraction { [MethodImpl(MethodImplOptions.AggressiveInlining)] get => maxHull > 0 ? (float)hull / maxHull : 0f; }
+        public float ShieldFraction { [MethodImpl(MethodImplOptions.AggressiveInlining)] get => maxShield > 0 ? shield / maxShield : 0f; }
+        public float ArmorFraction { [MethodImpl(MethodImplOptions.AggressiveInlining)] get => maxArmor > 0 ? (float)armor / maxArmor : 0f; }
+        public float EmpFraction { [MethodImpl(MethodImplOptions.AggressiveInlining)] get => maxEmp > 0 ? (float)emp / maxEmp : 1f; }
         /// <summary>shield + armor + hull, the player's "was I hit" check (PlayerEgo+0x130).</summary>
-        public float Combined => shield + armor + hull;
+        public float Combined { [MethodImpl(MethodImplOptions.AggressiveInlining)] get => shield + armor + hull; }
 
         public Hitpoints(int hull, int shield = 0, int armor = 0)
         {

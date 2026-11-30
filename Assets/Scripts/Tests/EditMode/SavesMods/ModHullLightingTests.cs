@@ -29,12 +29,16 @@ namespace GoF2Remake.Tests
             {
                 m.EnableKeyword("_NORMALMAP");
                 m.EnableKeyword("_EMISSION");
-                int pass = m.FindPass("ForwardLit");
-                Assert.GreaterOrEqual(pass, 0);
                 foreach (bool pbr in new[] { false, true })
                 {
                     if (pbr) m.EnableKeyword("_GOF2_PBR"); else m.DisableKeyword("_GOF2_PBR");
-                    UnityEditor.ShaderUtil.CompilePass(m, pass, true);
+                    // (and the shell's push and dissolve in the shadow and depth passes, 2026-11-30)
+                    foreach (var name in new[] { "ForwardLit", "ShadowCaster", "DepthOnly", "DepthNormals" })
+                    {
+                        int pass = m.FindPass(name);
+                        Assert.GreaterOrEqual(pass, 0, name);
+                        UnityEditor.ShaderUtil.CompilePass(m, pass, true);
+                    }
                     var errors = System.Linq.Enumerable.Where(UnityEditor.ShaderUtil.GetShaderMessages(m.shader),
                         x => x.severity == UnityEditor.Rendering.ShaderCompilerMessageSeverity.Error);
                     CollectionAssert.IsEmpty(System.Linq.Enumerable.Select(errors, x => $"{x.file}:{x.line} {x.message}"), pbr ? "the mods' variant" : "the game's");

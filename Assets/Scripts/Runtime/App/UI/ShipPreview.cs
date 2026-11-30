@@ -59,6 +59,12 @@ namespace GoF2Remake.UI
         RenderTexture rt;
         float yawPx, flingPx, lastX, travel;
         int pointer = -1;
+        // Remake (phone GPU cost): the camera is off and renders on demand (RenderNow): when the turn, the ship or the
+        // texture changes, the slow auto-spin at most 30 times a second. It drew every frame while the box was open.
+        float renderedYaw = float.NaN, lastRender;
+        int renderUntilFrame;
+        RenderTexture shownRt;
+        const float SpinRenderInterval = 1f / 30f;
 
         static Texture2D Hud(string n) => GoF2Remake.Data.OriginalTextures.Image("GoF2Hud/" + n);
 
@@ -159,6 +165,7 @@ namespace GoF2Remake.UI
             camGo.transform.SetParent(stage.transform, false);
             camGo.transform.localPosition = new Vector3(1362f, 1690f, 5257f) * M;
             cam = camGo.AddComponent<Camera>();
+            cam.enabled = false;   // rendered on demand (RenderNow)
             cam.cullingMask = 1 << PreviewLayer;
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = new Color(0f, 0f, 0f, 0f);
@@ -200,12 +207,24 @@ namespace GoF2Remake.UI
                 UnityEngine.Rendering.RenderPipelineManager.endCameraRendering += OnEndCamera;
                 lightHooked = true;
             }
-            image.style.backgroundImage = new StyleBackground(Background.FromRenderTexture(rt));
             yawPx = 260f;   // ListItemWindow: starts at 260 px
             flingPx = 0f;
             ApplyYaw();
             FitTexture();
             PlaceFloor();
+            // Drawn now, and again on the next two frames: the new ship's Start (variant, levels, part poses) runs after this.
+            if (shownRt != rt) RenderNow();   // (FitTexture drew it already when it made a new texture)
+            renderUntilFrame = Time.frameCount + 2;
+        }
+
+        /// <summary>Remake: draws the preview once (the camera is off) and shows that texture.</summary>
+        void RenderNow()
+        {
+            if (cam == null || rt == null) return;
+            cam.Render();
+            renderedYaw = yawPx;
+            lastRender = Time.unscaledTime;
+            if (shownRt != rt) { image.style.backgroundImage = new StyleBackground(Background.FromRenderTexture(rt)); shownRt = rt; }
         }
 
         /// <summary>Modified: an off-centre hull (the VoidX, StationLevel.OffCentreShip: its middle ~18 m along its length from
@@ -267,7 +286,7 @@ namespace GoF2Remake.UI
                 : new RenderTexture(pwI, phI, 24, RenderTextureFormat.ARGB32) { useMipMap = true, autoGenerateMips = true, filterMode = FilterMode.Trilinear };
             cam.targetTexture = rt;
             cam.ResetAspect();
-            image.style.backgroundImage = new StyleBackground(Background.FromRenderTexture(rt));
+            RenderNow();   // draws the new texture and shows it
             old.Release();
             Object.Destroy(old);
         }
@@ -413,6 +432,8 @@ namespace GoF2Remake.UI
             previewLight = null;
             Element.style.display = DisplayStyle.None;
             image.style.backgroundImage = StyleKeyword.None;
+            shownRt = null;
+            renderedYaw = float.NaN;
             EndDrag();
             RenderPipelineManager.beginCameraRendering -= BeginPreviewRender;
             RenderPipelineManager.endCameraRendering -= EndPreviewRender;
@@ -448,6 +469,13 @@ namespace GoF2Remake.UI
             }
             else if (pointer < 0) yawPx += AutoSpin * frames;
             ApplyYaw();
+            if (rt == null) return;
+            bool fresh = Time.frameCount <= renderUntilFrame || !rt.IsCreated();   // a new ship settling, or the texture lost
+            if (!fresh && yawPx == renderedYaw) return;
+            // Only the slow spin is held to 30 Hz; a drag or a fling draws every frame.
+            bool spinOnly = pointer < 0 && flingPx == 0f;
+            if (!fresh && spinOnly && Time.unscaledTime - lastRender < SpinRenderInterval) return;
+            RenderNow();
         }
     }
 }

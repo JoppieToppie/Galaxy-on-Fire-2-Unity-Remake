@@ -339,8 +339,7 @@ namespace GoF2Remake.Flight
         public void Tick(float dtMs, System.Collections.Generic.IReadOnlyList<Target> targets, Target homing)
         {
             if (Gun == null) return;
-            Gun.Update(dtMs, targets, homing);
-            Rig?.UpdateVisuals(dtMs, Camera.main, BarrelForward);
+            BulletBatch.Update(Gun, dtMs, targets, homing, Rig, Camera.main, BarrelForward);
         }
 
         /// <summary>The model's own animations (the auto turrets' spinning barrels) run or stand still.</summary>

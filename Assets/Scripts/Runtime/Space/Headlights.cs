@@ -8,7 +8,7 @@
 //   reach 50 000 cm, intensity 1 with the Star_Burst4 IES profile and a falloff exponent of 4, no shadows. Here: the same
 //   cone, the reach in the ship's scale (500 m x the kit's scale), URP's intensity a tunable (Intensity; the exposures
 //   differ and the IES profile isn't shipped), no shadows.
-//   The bounce light (HeadLightBounceLight, VFX quality 3 and up): a point light at the spot the headlight's ray hits
+//   The bounce light (HeadLightBounceLight, VFX quality 3 and up; here detail distance High and Ultra): a point light at the spot the headlight's ray hits
 //   (a line trace along the headlight's forward over its reach); its soft source radius eased (4/s) to the cone's radius
 //   there, sqrt((d / cos 22 deg)^2 - d^2), its reach to 4 x that, its position eased (4/s) to the hit, its intensity eased
 //   (2/s) to the headlight's falloff there (LIB_F_General.CalculateLightIntensityFalloff(reach, 10, exponent 2, from, to): not
@@ -154,7 +154,9 @@ namespace GoF2Remake.Flight
 
         void UpdateBounce(float dt)
         {
-            if (inStation) { FadeBounce(dt, true); return; }
+            // EVERSPACE 2 lights the bounce from VFX quality 3 only: here from detail High (not the Low / Medium presets, the
+            // phones' defaults), a second per-pixel light and a ray a frame saved.
+            if (inStation || Settings.DetailDistance < 2) { FadeBounce(dt, true); return; }
             var from = spot.transform.position;
             var dir = spot.transform.forward;
             float reach = spot.range;

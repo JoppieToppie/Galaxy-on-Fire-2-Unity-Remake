@@ -52,7 +52,12 @@ namespace GoF2Remake.World
         /// <summary>§5.4 fire, turn, bank, move.</summary>
         void Steer(float dtMs)
         {
-            var smepBeforePosition = transform.position;
+            // The pose read once: nothing below moves or turns the ship before the rotation is set (Transform.forward / right /
+            // up are rotation * the axis, so the results are the same to the bit).
+            var pos = transform.position;
+            var rot = transform.rotation;
+            var fwd = rot * Vector3.forward;
+            var smepBeforePosition = pos;
             // Observe actual displacement while conventional flight is active so SMEP
             // can resume without inventing full-speed forward momentum.
             if (smepPreviousSteerFrame == Time.frameCount - 1 && dtMs > 0f && M > 0f)
@@ -86,18 +91,18 @@ namespace GoF2Remake.World
             else if (chorusF) aimPos = ChorusFightGoal(aimPos, out dogHold);   // (remake mods: Chorus's way, NpcShipChorus)
             float formationSpeed = 1f;
             if (!dog && !es2 && !chorusF && FormationSlot(dtMs, out var slot, out formationSpeed)) aimPos = slot;   // (GoF3's V formations)
-            var dir = aimPos - transform.position;
-            if (RoleFlees) dir = transform.position - FleeFrom.transform.position;   // (remake: a loot drone runs, NpcShipRoles)
+            var dir = aimPos - pos;
+            if (RoleFlees) dir = pos - FleeFrom.transform.position;   // (remake: a loot drone runs, NpcShipRoles)
             // PlayerFighter::update's fly state: the player docked at an object (PlayerEgo::isDockedToDockingPoint) is circled
             // at +-12000 instead of +-8000, and not fired at while it is above the ship (0xf2cfa).
             bool dockedPlayer = target != null && target.isPlayer && ObjectDocking.PlayerDocked;
             if (target != null && !followingWaypoint && RoleBreaksOff && !dog && !es2 && !chorusF)   // (remake: a detonator flies into it, NpcShipRoles; GoF3's veer off, ES2's runs)
             {
                 float r = (dockedPlayer ? 12000f : NpcTables.BreakOffRange) * M;
-                var toCentre = targetPos - transform.position;
-                if (Mathf.Abs(toCentre.x) < r && Mathf.Abs(toCentre.y) < r && Mathf.Abs(toCentre.z) < r) dir = transform.right;
+                var toCentre = targetPos - pos;
+                if (Mathf.Abs(toCentre.x) < r && Mathf.Abs(toCentre.y) < r && Mathf.Abs(toCentre.z) < r) dir = rot * Vector3.right;
             }
-            if (dir.sqrMagnitude < 1e-8f) dir = transform.forward;
+            if (dir.sqrMagnitude < 1e-8f) dir = fwd;
             var dirN = dir.normalized;
             var local = transform.InverseTransformDirection(dirN);
 
@@ -107,8 +112,8 @@ namespace GoF2Remake.World
                 else if (RoleFires && !dogHold && !(es2Aimed && Es2Suppressed))   // (remake: the support drones and the detonator hold their guns, NpcShipRoles; GoF3's runs; ES2's director)
                 {
                     // ES2's way of fighting flies elsewhere than it shoots: the guns go off when the nose is on the reticule
-                    var d = (es2 ? shotAt : aimPos) - transform.position;
-                    var fireLocal = es2 ? transform.InverseTransformDirection(d.sqrMagnitude > 1e-8f ? d.normalized : transform.forward) : local;
+                    var d = (es2 ? shotAt : aimPos) - pos;
+                    var fireLocal = es2 ? transform.InverseTransformDirection(d.sqrMagnitude > 1e-8f ? d.normalized : fwd) : local;
                     float fr = NpcTables.FireRange * M * RoleRangeFactor;   // (remake: a sniper's reach)
                     if ((!es2 || fireLocal.z > 0f) && Mathf.Abs(fireLocal.x) < NpcTables.FireCone && Mathf.Abs(fireLocal.y) < NpcTables.FireCone
                         && Mathf.Abs(d.x) < fr && Mathf.Abs(d.y) < fr && Mathf.Abs(d.z) < fr)
@@ -118,21 +123,20 @@ namespace GoF2Remake.World
                         if (firing == null || !target.Targetable) attacking = false;
                         // PlayerFighter::update's fire block checks the target's cloak (+0x5e), not its own: a cloaked Specter
                         // fires (handleCloaking only sets the look and the radar flag); a script's hidden ship doesn't.
-                        else if (shootingEnabled && !HoldFire && !radarHidden && !(dockedPlayer && target.transform.position.y > transform.position.y)
-                                 && firing.TryFire(transform) >= 0)
+                        else if (shootingEnabled && !HoldFire && !radarHidden && !(dockedPlayer && target.transform.position.y > pos.y)
+                                 && firing.TryFire(pos, rot) >= 0)
                         {
                             int shot = NpcTables.ShotSound(Race);
                             // The rigs' own fx (WeaponFx.Load was a formatted path and a Resources lookup per shot).
                             var clip = firing == empGun ? (empRig?.fx ?? WeaponFx.Load(18))?.Shot
                                      : firing == secondGun ? (secondRig?.fx ?? WeaponFx.Load(secondGun.itemIndex))?.Shot
                                      : assets != null && assets.shots != null && shot < assets.shots.Length ? assets.shots[shot] : null;
-                            if (clip != null) ShotVoices.PlayAt(clip, transform.position, 0.8f);   // shared voices (FEV max_playbacks)
+                            if (clip != null) ShotVoices.PlayAt(clip, pos, 0.8f);   // shared voices (FEV max_playbacks)
                         }
                     }
                 }
             }
 
-            var fwd = transform.forward;
             // LevelScript::process: during the launch / arrival camera every wingman drifts (KIPlayer+0x129, no steering).
             bool noSteer = drift || (IsWingman && traffic != null && traffic.LaunchCameraRunning != null && traffic.LaunchCameraRunning())
                            || !slow.CanTurn;   // remake: an EMP device's slow
@@ -172,7 +176,7 @@ namespace GoF2Remake.World
                     if (Mathf.Abs(diff.x) + Mathf.Abs(diff.y) + Mathf.Abs(diff.z) < 0.0625f) h = dirN;
                 }
                 float a = Mathf.Acos(Mathf.Clamp(Vector3.Dot(fwd, h), -1f, 1f));
-                if (Vector3.Dot(transform.right, h) > 0f) a = -a;
+                if (Vector3.Dot(rot * Vector3.right, h) > 0f) a = -a;
                 turnRing[ringIndex] = a * OriginalFrame.Ms / dtMs;   // per original frame, like the original's samples
                 ringIndex = (ringIndex + 1) % turnRing.Length;
                 if (ringFilled < turnRing.Length) ringFilled++;
@@ -180,7 +184,7 @@ namespace GoF2Remake.World
                 for (int i = 0; i < ringFilled; i++) avg += turnRing[i];
                 avg /= ringFilled;
                 bankTarget = Mathf.Clamp(avg * 750f * 15.139f, -750f, 750f);
-                transform.rotation = Quaternion.LookRotation(h, transform.up);
+                transform.rotation = Quaternion.LookRotation(h, rot * Vector3.up);
             }
             else { bankTarget = 0f; ringFilled = 0; }
 

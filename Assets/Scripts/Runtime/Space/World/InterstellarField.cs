@@ -449,6 +449,8 @@ namespace GoF2Remake.World
             {
                 Shader.SetGlobalTexture("_BlendStarIndex", sky.GetTexture("_StarIndex"));
                 Shader.SetGlobalTexture("_BlendStarData", sky.GetTexture("_StarData"));
+                // the sky drawing the blend compiles them in only with the keyword (a sky of mod images has none of its own)
+                if (RenderSettings.skybox != null) RenderSettings.skybox.EnableKeyword(SkyStars.Keyword);
             }
         }
 

@@ -77,6 +77,7 @@ namespace GoF2Remake.UI
                 SceneManager.LoadScene("Station");
                 return;
             }
+            if (level != null && Story.Index == 158 && level.Campaign != null && level.Campaign.BuiltIndex == 158) { level.LoadLastSave(); return; }   // 0x9e: the duel again (SpaceLevel.LoadLastSave)
             if (Session.LoadAutosave() && Application.CanStreamedLevelBeLoaded("Station")) SceneManager.LoadScene("Station");
             else BackToMenu();
         }
@@ -131,6 +132,9 @@ namespace GoF2Remake.UI
             var rt = runtimePanel != null ? runtimePanel.targetTexture : null;
             return rt != null ? new Vector2Int(rt.width, rt.height) : new Vector2Int(Screen.width, Screen.height);
         }
+        /// <summary>The crosshair's centre in its parent's units (the safe area) as UpdateCrosshair last placed it: the touch
+        /// gauge and the lock rings follow it (its style.left / top stay 0, the translate carries it).</summary>
+        internal Vector2 CrosshairPos { get; private set; }
         void UpdateCrosshair()
         {
             var cam = Camera.main;
@@ -158,8 +162,16 @@ namespace GoF2Remake.UI
             if (!visible) return;
             var p = RuntimePanelUtils.CameraTransformWorldToPanel(crosshair.panel, aim, cam);
             var parent = crosshair.parent.worldBound;
-            crosshair.style.left = p.x - parent.x;
-            crosshair.style.top = p.y - parent.y;
+            CrosshairPos = new Vector2(p.x - parent.x, p.y - parent.y);
+            // By the translate on left / top 0 (left / top ran the panel's layout every frame); the lock ring rides along.
+            // Equal left / top writes are skipped by UI Toolkit, so these cost no layout after the first.
+            var at = new Translate(CrosshairPos.x, CrosshairPos.y);
+            crosshair.style.left = 0f;
+            crosshair.style.top = 0f;
+            crosshair.style.translate = at;
+            lockRingElement.style.left = 0f;
+            lockRingElement.style.top = 0f;
+            lockRingElement.style.translate = at;
             if (hitFlashMs > 0f) hitFlashMs -= Time.deltaTime * 1000f;
             crosshair.EnableInClassList("crosshair--hit", hitFlashMs > 0f);
         }

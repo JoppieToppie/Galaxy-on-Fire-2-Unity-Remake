@@ -146,6 +146,9 @@ namespace GoF2Remake.Flight
         Color? beamColor;
         /// <summary>The crates the extra beams pull now (tractorTargets).</summary>
         public int ExtraPulls => extra.Count;
+        // The lock loop's and AutoSalvage's screen points, projected at once (a Burst job in fleet battles); AutoSalvage's crates.
+        readonly RadarProjection projection = new RadarProjection();
+        readonly List<Crate> autoCrates = new List<Crate>();
 
         /// <summary>The orbit's gas clouds (SpaceLevel; null without): the spectral filters' lock and markers.</summary>
         [System.NonSerialized] public GasCloudField Clouds;
@@ -239,6 +242,7 @@ namespace GoF2Remake.Flight
         {
             if (beam != null) Destroy(beam.gameObject);
             for (int i = extra.Count - 1; i >= 0; i--) ReleaseExtra(i);
+            projection.Dispose();
         }
 
         void Update()
@@ -280,7 +284,8 @@ namespace GoF2Remake.Flight
             {
                 // (Remake free look, #302: the middle of the view in free look; else the ship's crosshair, as the original)
                 var c = LockCrosshairPoint(cam, transform, Settings.RemakeFreeLook && freeLook != null && freeLook.FreeLookActive);
-                float box = Screen.width / 16f, bestD = float.MaxValue, stealD = float.MaxValue;
+                var view = new ScreenView(cam);
+                float box = view.Width / 16f, bestD = float.MaxValue, stealD = float.MaxValue;
                 if (c.z > 0f)
                 {
                     // Remake: the smarter lock (see the header): hostile first, then the nearest to the crosshair; no
@@ -288,13 +293,38 @@ namespace GoF2Remake.Flight
                     bool smart = !Settings.OriginalTargetLock;
                     bool keepHostile = TargetLockRules.HoldsEnemy(smart, Settings.KeepEnemyLock, Locked != null && Locked.Alive && Locked.hostileToPlayer);
                     // Unlock target: the ship let go stays out until it leaves the box.
-                    if (Released != null && !TargetLockRules.StillReleased(Released.Alive && Released.isActiveAndEnabled, InBox(cam, c, box, Released.transform.position, out _))) Released = null;
+                    if (Released != null && !TargetLockRules.StillReleased(Released.Alive && Released.isActiveAndEnabled, InBox(view, c, box, Released.transform.position, out _))) Released = null;
+                    // Every candidate's screen point at once, in the loops' order (RadarProjection: a Burst job from 32 on); an
+                    // object every loop below passes over anyway gets a slot that is never on the screen.
+                    projection.Clear();
+                    var radarObjects = Target.RadarObjects;
+                    foreach (var o in radarObjects)
+                        if (o != null && o.Alive && !o.untargetable) projection.Add(o.transform.position); else projection.Skip();
+                    int trafficAt = projection.Count;
+                    var ships = traffic != null ? traffic.Ships : null;
+                    if (ships != null)
+                        foreach (var s in ships)
+                            if (!s.Gone && !s.Hidden && !s.RadarHidden) projection.Add(s.transform.position); else projection.Skip();
+                    int netAt = projection.Count;
+                    var netShips = Target.NetShips;
+                    foreach (var o in netShips)
+                        if (o != null && o.Alive && !o.untargetable) projection.Add(o.transform.position); else projection.Skip();
+                    int crateAt = projection.Count;
+                    var crates = Crate.All;
+                    if (!tractorNoLock)
+                        foreach (var cr in crates)
+                            if (cr != null && !cr.pulled && !cr.claimedByOther) projection.Add(cr.transform.position); else projection.Skip();
+                    int cloudAt = projection.Count;
+                    if (CloudRadar && Clouds != null)
+                        for (int i = 0; i < Clouds.Count; i++)
+                            if (Clouds.IsLive(i)) projection.Add(Clouds.PositionOf(i)); else projection.Skip();
+                    projection.Project(view);
+                    bool Box(int slot, out Vector3 p) => projection.OnScreen(slot, out p) && InBox(c, box, p);
                     float bestScore = float.MaxValue;
                     bool StealingFrom(Target t) => Salvaging != null && (Salvaging.stolenFromRemote == t || (Salvaging.stolenFrom != null && Salvaging.stolenFrom.Target == t));
-                    bool Better(Target t)
+                    bool Better(Target t, Vector3 p)   // p: t's screen point, from InBox
                     {
                         if (!TargetLockRules.Eligible(keepHostile, t.hostileToPlayer, t == Released)) return false;
-                        var p = cam.WorldToScreenPoint(t.transform.position);
                         float score = TargetLockRules.Score(p.x - c.x, p.y - c.y, t.hostileToPlayer);
                         if (score >= bestScore) return false;
                         bestScore = score;
@@ -302,41 +332,48 @@ namespace GoF2Remake.Flight
                     }
                     // PlayerJunk objects: Level::createMission (Junk removal) puts them in the ship list before the pirates,
                     // so the first in the box is the junk, not a ship behind it (#28).
-                    foreach (var o in Target.RadarObjects)
-                        if (o != null && o.Alive && !o.untargetable && o != Released && InBox(cam, c, box, o.transform.position, out float dj))
+                    for (int i = 0; i < radarObjects.Count; i++)
+                    {
+                        var o = radarObjects[i];
+                        if (o != null && o.Alive && !o.untargetable && o != Released && Box(i, out var pj))
                         {
                             if (!smart) { best = o; break; }
-                            if (Better(o)) best = o;
+                            if (Better(o, pj)) best = o;
                         }
+                    }
                     // The ship loop skips inactive players (Player::isActive): no lock on a sleeper, which has no marker.
-                    if (traffic != null)
-                        foreach (var s in traffic.Ships)
+                    if (ships != null)
+                        for (int i = 0; i < ships.Count; i++)
                         {
+                            var s = ships[i];
                             // Radar::draw: a fighter dying with cargo (KIPlayer+0x48) is salvage until it explodes.
                             if (s.DyingWithCargo && !s.Gone && !s.Hidden && !s.RadarHidden)
                             {
-                                if (InBox(cam, c, box, s.transform.position, out float dd) && dd < stealD) { stealD = dd; bestSteal = s.Target; }
+                                if (Box(trafficAt + i, out var pd) && pd.z < stealD) { stealD = pd.z; bestSteal = s.Target; }
                                 continue;
                             }
                             // KIPlayer untargetable (a Rhino's / Myfft's turret, Level::createFighterTurrets): no lock; it was
                             // locked, dropped and locked again every frame, so the Rhino under it couldn't be scanned.
                             if (s.Gone || !s.Target.Alive || s.Hidden || s.RadarHidden || s.DockingOnly || s.Asleep || s.Target.untargetable) continue;
-                            if (!InBox(cam, c, box, s.transform.position, out float d)) continue;
+                            if (!Box(trafficAt + i, out var ps)) continue;
+                            float d = ps.z;
                             // KIPlayer+0x20: a disabled ship with cargo is salvage (it wins over the ship locks).
                             if (s.Hp.empDisabled && s.HasCargo) { if (d < stealD && !StealingFrom(s.Target)) { stealD = d; bestSteal = s.Target; } }
-                            else if (smart) { if (Better(s.Target)) best = s.Target; }
+                            else if (smart) { if (Better(s.Target, ps)) best = s.Target; }
                             else if (best == null && s.Target != Released) best = s.Target;   // Radar::draw: the first ship of the list in the box
                         }
                     // Multiplayer: the other players and the host's ships (on a client), after the traffic's. Another game's
                     // EMP-disabled NPC with cargo is a steal like a traffic ship (it was a ship lock candidate here, so only
                     // the player whose game ran the orbit's NPCs could steal: Discord report 2026-10-21).
-                    foreach (var o in Target.NetShips)
+                    for (int i = 0; i < netShips.Count; i++)
                     {
-                        if (o == null || !o.Alive || o.untargetable || !InBox(cam, c, box, o.transform.position, out float dn)) continue;
+                        var o = netShips[i];
+                        if (o == null || !o.Alive || o.untargetable || !Box(netAt + i, out var pn)) continue;
+                        float dn = pn.z;
                         if (o.NetStealable) { if (dn < stealD && !StealingFrom(o)) { stealD = dn; bestSteal = o; } continue; }
                         if (bestSteal != null || o == Released) continue;
                         if (!smart) { if (best == null) best = o; continue; }   // the first in the list, after the traffic's
-                        if (Better(o)) best = o;
+                        if (Better(o, pn)) best = o;
                     }
                     if (bestSteal != null) best = null;
                     // Remake, the smarter lock (#76): a crate in the box also beats the ship already locked (that lock stays,
@@ -347,8 +384,11 @@ namespace GoF2Remake.Flight
                     if ((best == null || crateFirst) && bestSteal == null && !tractorNoLock)
                     {
                         bestD = float.MaxValue;
-                        foreach (var cr in Crate.All)
-                            if (cr != Salvaging && !cr.pulled && !cr.claimedByOther && InBox(cam, c, box, cr.transform.position, out float d) && d < bestD) { bestD = d; bestCrate = cr; }
+                        for (int i = 0; i < crates.Count; i++)
+                        {
+                            var cr = crates[i];
+                            if (cr != Salvaging && !cr.pulled && !cr.claimedByOther && Box(crateAt + i, out var pc) && pc.z < bestD) { bestD = pc.z; bestCrate = cr; }
+                        }
                         if (bestCrate != null) best = null;
                     }
                     // Radar::draw 0x1570ec, a spectral filter with attr 57: a live gas cloud in the box is a lock candidate
@@ -357,7 +397,7 @@ namespace GoF2Remake.Flight
                     {
                         float cd = float.MaxValue;
                         for (int i = 0; i < Clouds.Count; i++)
-                            if (Clouds.IsLive(i) && InBox(cam, c, box, Clouds.PositionOf(i), out float d) && d < cd) { cd = d; bestCloud = i; }
+                            if (Clouds.IsLive(i) && Box(cloudAt + i, out var pg) && pg.z < cd) { cd = pg.z; bestCloud = i; }
                     }
                 }
             }
@@ -625,17 +665,26 @@ namespace GoF2Remake.Flight
             Crate pick = null;
             float best = float.MaxValue;
             bool room = Shop.FreeCargo(db) > 0;
+            var self = transform.position;
+            autoCrates.Clear();
+            projection.Clear();
             foreach (var cr in Crate.All)
             {
                 if (cr.Stolen || cr.jettisoned || !cr.HasLoot || cr.claimedByOther || (!room && NeedsRoom(cr)) || Skipped(cr)) continue;
-                if (onScreenOnly)
-                {
-                    if (cam == null) return;
-                    var p = cam.WorldToScreenPoint(cr.transform.position);
-                    if (p.z <= 0f || p.x < 0f || p.y < 0f || p.x > Screen.width || p.y > Screen.height) continue;
-                }
-                float d = (cr.transform.position - transform.position).sqrMagnitude;
-                if (d < best) { best = d; pick = cr; }
+                autoCrates.Add(cr);
+                projection.Add(cr.transform.position);
+            }
+            if (autoCrates.Count == 0) return;
+            if (onScreenOnly)
+            {
+                if (cam == null) return;
+                projection.Project(new ScreenView(cam));   // a Burst job from RadarProjection.JobThreshold crates on
+            }
+            for (int i = 0; i < autoCrates.Count; i++)
+            {
+                if (onScreenOnly && !projection.OnScreen(i, out _)) continue;
+                float d = (projection.Point(i) - self).sqrMagnitude;
+                if (d < best) { best = d; pick = autoCrates[i]; }
             }
             if (pick != null) StartSalvage(pick);
         }
@@ -659,14 +708,42 @@ namespace GoF2Remake.Flight
             return cam.WorldToScreenPoint(ChaseCamera.AimOrigin(ship) + ship.forward * CrosshairDistanceMeters);
         }
 
-        static bool InBox(Camera cam, Vector3 crosshair, float box, Vector3 world, out float dist)
+        /// <param name="p">The screen point (z the eye distance), handed to Better so a ship is projected once.</param>
+        static bool InBox(in ScreenView view, Vector3 crosshair, float box, Vector3 world, out Vector3 p) =>
+            view.OnScreen(world, out p) && InBox(crosshair, box, p);
+
+        /// <param name="p">A screen point already known to be on the screen.</param>
+        static bool InBox(Vector3 crosshair, float box, Vector3 p) =>
+            !(Mathf.Abs(p.x - crosshair.x) >= box || Mathf.Abs(p.y - crosshair.y) >= box);
+
+        /// <summary>Camera.WorldToScreenPoint with the camera and Screen's size read once a frame (the per-object native
+        /// calls were most of the lock's time in fleet battles); the same math as CombatView.Project. Many points at once:
+        /// RadarProjection, whose Burst job repeats OnScreen float for float.</summary>
+        internal readonly struct ScreenView
         {
-            dist = 0f;
-            var p = cam.WorldToScreenPoint(world);
-            if (p.z <= 0f || p.x < 0f || p.y < 0f || p.x > Screen.width || p.y > Screen.height) return false;
-            if (Mathf.Abs(p.x - crosshair.x) >= box || Mathf.Abs(p.y - crosshair.y) >= box) return false;
-            dist = p.z;
-            return true;
+            internal readonly Matrix4x4 viewProj;
+            internal readonly float px, py, pw, ph;   // cam.pixelRect
+            public readonly float Width, Height;
+
+            public ScreenView(Camera cam) : this(cam.projectionMatrix * cam.worldToCameraMatrix, cam.pixelRect, Screen.width, Screen.height) { }
+
+            internal ScreenView(Matrix4x4 viewProj, Rect pixelRect, float width, float height)
+            {
+                this.viewProj = viewProj;
+                px = pixelRect.x; py = pixelRect.y; pw = pixelRect.width; ph = pixelRect.height;
+                Width = width;
+                Height = height;
+            }
+
+            /// <summary>The screen point (z the eye distance, the clip w) and whether it is in front and on the screen.</summary>
+            public bool OnScreen(Vector3 world, out Vector3 p)
+            {
+                var c = viewProj * new Vector4(world.x, world.y, world.z, 1f);
+                float w = c.w;
+                float vx = w != 0f ? c.x / w * 0.5f + 0.5f : 0f, vy = w != 0f ? c.y / w * 0.5f + 0.5f : 0f;
+                p = new Vector3(px + vx * pw, py + vy * ph, w);
+                return w > 0f && p.x >= 0f && p.y >= 0f && p.x <= Width && p.y <= Height;
+            }
         }
 
         /// <summary>TractorBeam::update: pull the crate in, capture it within 400 units.</summary>

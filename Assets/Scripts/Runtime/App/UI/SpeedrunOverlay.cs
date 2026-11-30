@@ -35,6 +35,8 @@ namespace GoF2Remake.UI
         Vector4 placedInsets;
         double lastTick = -1;
         bool sceneLoaded;
+        bool inSplash;   // the active scene is Splash, kept on scene changes (not read per frame)
+        long shownTenths = -1;   // the timer's text is made again only when its tenths change
         float nextRows;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -64,12 +66,15 @@ namespace GoF2Remake.UI
             panelRenderer = GetComponent<PanelRenderer>();
             panelRenderer.RegisterUIReloadCallback(OnUIReload);
             SceneManager.sceneLoaded += OnSceneLoaded;
+            SceneManager.activeSceneChanged += OnActiveSceneChanged;
+            CheckSplash();
         }
 
         void OnDisable()
         {
             panelRenderer?.UnregisterUIReloadCallback(OnUIReload);
             SceneManager.sceneLoaded -= OnSceneLoaded;
+            SceneManager.activeSceneChanged -= OnActiveSceneChanged;
         }
 
         void OnDestroy()
@@ -79,7 +84,9 @@ namespace GoF2Remake.UI
             if (instance == this) instance = null;
         }
 
-        void OnSceneLoaded(Scene scene, LoadSceneMode mode) => sceneLoaded = true;
+        void OnSceneLoaded(Scene scene, LoadSceneMode mode) { sceneLoaded = true; CheckSplash(); }
+        void OnActiveSceneChanged(Scene from, Scene to) => CheckSplash();
+        void CheckSplash() => inSplash = SceneManager.GetActiveScene().name == "Splash";
 
         static Label MakeLabel(float size, Color color, TextAnchor align)
         {
@@ -146,6 +153,7 @@ namespace GoF2Remake.UI
                 box.Add(row);
             }
             timer = MakeLabel(26, Text, TextAnchor.MiddleRight);
+            shownTenths = -1;
             timer.style.unityFontStyleAndWeight = FontStyle.Bold;
             timer.style.marginTop = 2;
             box.Add(timer);
@@ -191,13 +199,16 @@ namespace GoF2Remake.UI
 
             if (box == null) return;
             bool want = Settings.SpeedrunTimer && Speedrun.Current != Speedrun.State.Off && Speedrun.Route != null && !FpsCounter.Suppressed
-                        && SceneManager.GetActiveScene().name != "Splash";
+                        && !inSplash;
             var display = want ? DisplayStyle.Flex : DisplayStyle.None;
             if (box.style.display != display) box.style.display = display;
             if (!want) return;
             Place();
 
-            Set(timer, Speedrun.Format(Speedrun.Time), TimerColor());
+            double time = Speedrun.Time;
+            long tenths = System.TimeSpan.FromMilliseconds(System.Math.Max(0, time)).Ticks / (System.TimeSpan.TicksPerMillisecond * 100);   // what Format shows
+            if (tenths != shownTenths) { shownTenths = tenths; timer.text = Speedrun.Format(time); }
+            Set(timer, timer.text, TimerColor());
             if (Time.unscaledTime < nextRows) return;
             nextRows = Time.unscaledTime + RowRefreshSeconds;
             Speedrun.RefreshComparison();

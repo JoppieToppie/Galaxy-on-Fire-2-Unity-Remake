@@ -69,7 +69,8 @@ namespace GoF2Remake.Visuals
             OrbitBuilder.SetupLights(Layout, sunLight, planetLight);
 
             Station = OrbitBuilder.SpawnStation(db, Layout, transform);
-            if (Station != null) { GoF2Remake.Visuals.AutoLods.FullDetail(Station); foreach (var lg in Station.GetComponentsInChildren<LODGroup>()) lg.enabled = false; }
+            // Remake (phone GPU cost): the station keeps its levels of detail (Options > Graphics "Levels of detail"; off, the
+            // original's always-LOD-0). It was forced to full detail "like this build of the game", which that option now is.
             var gate = OrbitBuilder.SpawnJumpgate(db, Layout, transform);
             OrbitBuilder.AddObstacles(Layout, Station, gate);
             SpawnStatics();

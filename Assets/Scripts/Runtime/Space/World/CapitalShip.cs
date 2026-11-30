@@ -402,8 +402,7 @@ namespace GoF2Remake.World
             if (!missilesTried) SetupMissiles();
             if (missiles == null) return;
             var lockTarget = missileTarget != null && missileTarget.Alive && !missileTarget.cloaked ? missileTarget : null;
-            missiles.Update(dtMs, ship.HitTargets, lockTarget);   // a boost shakes off the missiles in flight (Gun, Target.boosting)
-            missileRig.UpdateVisuals(dtMs, Camera.main, ship.transform.up);
+            BulletBatch.Update(missiles, dtMs, ship.HitTargets, lockTarget, missileRig, Camera.main, ship.transform.up);   // a boost shakes off the missiles in flight (Gun, Target.boosting)
             // ...and calls off the rest of the salvo at that ship.
             if (lockTarget != null && lockTarget.boosting) { missileTarget = lockTarget = null; salvoLeft = 0; }
             if (salvoLeft > 0)

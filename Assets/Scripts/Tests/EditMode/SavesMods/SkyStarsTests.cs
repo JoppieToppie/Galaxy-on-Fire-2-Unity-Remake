@@ -133,6 +133,8 @@ namespace GoF2Remake.Tests
                 Assert.AreEqual(GoF2Remake.Visuals.OriginalSkies.Hd("stars_001"), sky.GetTexture("_Stars"));
                 Assert.AreEqual(GoF2Remake.Visuals.OriginalSkies.Hd("nebula_016"), sky.GetTexture("_Nebula"));
                 Assert.AreEqual(new Vector4(SkyStars.GridSize, SkyStars.DataWidth, 0, 0), sky.GetVector("_StarGrid"));
+                Assert.IsTrue(sky.IsKeywordEnabled(SkyStars.Keyword), "the shader compiles the stars in");
+                Assert.AreEqual(1024, SkyStars.DataWidth, "SpaceSkyCore.hlsl StarPoints reads the data as & 1023 / >> 10");
                 var index = sky.GetTexture("_StarIndex");
                 Assert.AreEqual(6 * SkyStars.GridSize, index.width);
                 Assert.AreEqual(SkyStars.GridSize, index.height);
@@ -141,6 +143,7 @@ namespace GoF2Remake.Tests
                 var plain = new Material(Shader.Find("GoF2/SpaceSky"));
                 OrbitBuilder.Enhance(plain, -1, -1);
                 Assert.AreEqual(Vector4.zero, plain.GetVector("_StarGrid"), "a sky of mod images only: nothing to enhance");
+                Assert.IsFalse(plain.IsKeywordEnabled(SkyStars.Keyword));
                 Object.DestroyImmediate(plain);
             }
             finally { Object.DestroyImmediate(sky); }
