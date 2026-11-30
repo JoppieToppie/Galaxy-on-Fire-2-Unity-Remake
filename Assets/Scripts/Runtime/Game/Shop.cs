@@ -303,10 +303,18 @@ namespace GoF2Remake.Data
         /// +- 2 % comes from java.util.Random(station x 10007 + item), the same for an item at a station whatever list it is
         /// in. Single player keeps the original's prices (Reference/tools/shop/prices.py; a docking's prices are pinned
         /// there, Hangar.PinPrices).</summary>
-        public static int[] PriceList(Database db, int station, IList<int> items)
+        public static int[] PriceList(Database db, int station, IList<int> items) =>
+            PriceList(db, station, items, false);
+
+        // Advanced economy: the same deterministic underlying item price at every orbit in a system,
+        // including single-player. Vanilla price lists keep their original station-dependent behavior.
+        public static int SystemItemPrice(Database db, int station, int item) =>
+            PriceList(db, station, new[] { item }, true)[0];
+
+        static int[] PriceList(Database db, int station, IList<int> items, bool systemMarket)
         {
             int system = SystemOf(db, station);
-            var rnd = NetSession.Active ? null : new JavaRandom(station);
+            var rnd = NetSession.Active || systemMarket ? null : new JavaRandom(station);
             var prices = new int[items.Count];
             for (int n = 0; n < items.Count; n++)
             {
@@ -323,7 +331,7 @@ namespace GoF2Remake.Data
                 if (!(f < 1f)) f = 1f;
                 int b = it.minPrice + (int)(f * (it.maxPrice - it.minPrice));
                 int d = Mathf.Max(1, (int)(b * 0.02f));
-                prices[n] = b - d + (rnd ?? new JavaRandom(station * 10007L + items[n])).NextInt(2 * d + 1);
+                prices[n] = b - d + (rnd ?? new JavaRandom((systemMarket ? system : station) * 10007L + items[n])).NextInt(2 * d + 1);
             }
             return prices;
         }
