@@ -160,7 +160,7 @@ namespace GoF2Remake.Multiplayer
         // Creator and HandedOver cannot identify a second or later inherited ownership.
         internal ulong ExpectedOwner { get; private set; }
         internal void ExpectOwner(ulong client) { if (IsServer) ExpectedOwner = client; }
-        internal bool InheritedOwnership => IsServer && ExpectedOwner != OwnerClientId;
+        internal bool InheritedOwnership => IsServer && NetHandOverRule.InheritedOwner(ExpectedOwner, OwnerClientId);
         /// <summary>Server: before the ownership change (HandOver).</summary>
         public void MarkHandedOver() { if (IsServer) handedOver.Value = true; }
         /// <summary>A flying mission ship (or the mining plant, junk) of another game, for a squadmate's takeover (FreelanceOrbit).</summary>
