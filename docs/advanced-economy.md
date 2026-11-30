@@ -77,9 +77,9 @@ Enable automaticRoutes to discover suppliers for shortages, using shortest reach
 ## Dynamic pricing and freight
 
 Enable `dynamicPricing` together with `saveInventory` on a persistent profile server.
-Only explicitly managed commodity rows use the server-priced transaction path. NPC weapons, equipment, other commodities and all dealer hulls use the same configured price modifiers based on the station's aggregate managed commodity stock and target, stock-weighted import distance and war pressure. A station without managed rows uses balanced supply and zero import hops (war still applies). Single-player managed commodities use their own ledger and marginal unit boundary; other goods and ships use the aggregate market. Trade-ins and sales apply the sell spread; player-set marketplace listings, free story gifts and Kaamo storage are not repriced. Ordinary goods and hulls retain their existing purchase/stock protocols.
-The host uses the existing station-specific base price, then adds scarcity, war pressure
-and optional weighted import-hop costs, or applies a surplus discount. A configurable
+Only explicitly managed commodity rows use the server-priced transaction path. Dynamic prices are shared by NPC shops in the same star system, rather than calculated independently for each orbit. For a commodity, the market sums its managed stock and target across configured NPC orbits in the system; import distance is weighted by available stock. NPC weapons, equipment, commodities with no managed row anywhere in the system, and all dealer hulls use the aggregate supply of all managed commodities. Systems without managed rows use balanced supply and zero import hops (war still applies). Configured, unvisited NPC orbits contribute their saved or initial balances even when unvisited simulation is disabled; that option still controls whether their balances advance. Physical inventory, capacity, production, consumption, freight and dealer catalogues remain orbit-specific.
+The host uses a deterministic system-specific base price and system-wide war pressure, then adds scarcity
+and optional weighted import-hop costs, or applies a surplus discount. Single-player uses the same system market and marginal pricing. Trades update the shared quote for occupied NPC shops in the affected system. Faction taxes and other explicit station pricing policies can still affect the final charge. Trade-ins and sales apply the sell spread; player-set marketplace listings, free story gifts and Kaamo storage are not repriced. Ordinary goods and hulls retain their existing purchase/stock protocols. A configurable
 buy/sell spread and marginal per-unit pricing prevent profiting from an immediate bulk
 buy-and-resell solely by moving along the stock curve. Each batch quotes the sum of all
 unit prices rather than selling or buying the whole batch at the first unit's price. Both the quote and the actual credit/cargo
@@ -92,7 +92,7 @@ Settings (all feature switches default false): `dynamicPricing`, `transportCosts
 `scarcityMarkupPercent` (100), `surplusDiscountPercent` (30), `warMarkupPercent` (50),
 `transportCostPerHopPercent` (5), `sellSpreadPercent` (10). Prices are bounded between
 10% and 2000% of the underlying list price and int range before faction adjustments.
-The hangar shows buy/sell quotes, stock target, war pressure and weighted import hops.
+The hangar shows buy/sell quotes, combined system stock and target, war pressure and weighted import hops; the item catalogue continues to show the current station's actual inventory.
 
 ## Player marketplace procurement
 
