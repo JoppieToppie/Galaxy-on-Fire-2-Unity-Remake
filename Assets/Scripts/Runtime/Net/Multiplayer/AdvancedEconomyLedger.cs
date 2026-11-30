@@ -1051,6 +1051,68 @@ namespace GoF2Remake.Multiplayer
             return NetGuard.Position(proxy.WorldPosition) && (proxy.WorldPosition - end).sqrMagnitude < 500f * 500f;
         }
 
+        // Same-system commerce is an atomic ledger transfer: no freighter, jumpgate, route or travel timer.
+        // Preserve stock, resale provenance and import distance; no artificial production or duplicated cargo.
+        internal static void TickLocalOrbitTrade(Database db, Func<int, bool> participates, HashSet<int> changed)
+        {
+            if (!ModAdvancedEconomy.LocalOrbitTrade) return;
+            Load();
+            var incoming = new Dictionary<(int station, int item), int>();
+            foreach (var pair in shipments)
+            {
+                var endpoints = pair.Key.Split('|');
+                if (endpoints.Length != 3 || !ModWorld.TryResolveStation(endpoints[1], out int destination)) continue;
+                foreach (var line in CargoRows(pair.Key, pair.Value))
+                    if (ModContent.TryResolveItem(line.Item, out int item)) AdjustIncoming(incoming, destination, item, line.Amount);
+            }
+
+            var markets = new Dictionary<(int system, int item), List<(int station, ModAdvancedEconomy.Rule rule, Balance balance)>>();
+            foreach (int station in ModAdvancedEconomy.Stations)
+            {
+                if (!participates(station)) continue;
+                int system = Shop.SystemOf(db, station);
+                foreach (var rule in ModAdvancedEconomy.At(station).Values)
+                {
+                    if (!ModAdvancedEconomy.Eligible(db, rule.Item)) continue;
+                    var key = (system, rule.Item);
+                    if (!markets.TryGetValue(key, out var rows))
+                        markets[key] = rows = new List<(int, ModAdvancedEconomy.Rule, Balance)>();
+                    rows.Add((station, rule, Get(station, rule)));
+                }
+            }
+            foreach (var rows in markets.Values)
+            {
+                if (rows.Count < 2) continue;
+                // Most undersupplied markets buy first. Suppliers retain their own target inventory.
+                var sources = rows.Where(x => x.balance.Amount > x.rule.Target)
+                    .OrderByDescending(x => (double)x.balance.Amount / x.rule.Target).ThenBy(x => x.station).ToArray();
+                if (sources.Length == 0) continue;
+                var destinations = rows.Where(x => x.balance.Amount < x.rule.Target)
+                    .OrderBy(x => (double)x.balance.Amount / x.rule.Target).ThenBy(x => x.station).ToArray();
+                foreach (var dest in destinations)
+                {
+                    incoming.TryGetValue((dest.station, dest.rule.Item), out int reserved);
+                    int budget = Math.Max(1, (int)((long)dest.rule.Target * ModAdvancedEconomy.LocalTradeCapacityPercent / 100));
+                    foreach (var source in sources)
+                    {
+                        if (budget <= 0) break;
+                        int count = Math.Min(budget, ModAdvancedEconomy.LocalTransferAmount(source.balance.Amount,
+                            source.rule.Target, dest.balance.Amount, dest.rule.Target, reserved, ModAdvancedEconomy.LocalTradeCapacityPercent));
+                        if (count <= 0) continue;
+                        int resale = Math.Min(count, source.balance.Resale);
+                        int old = dest.balance.Amount;
+                        int hops = (int)Math.Round(((long)old * dest.balance.ImportHops +
+                            (long)count * source.balance.ImportHops) / (double)(old + count));
+                        Set(source.station, source.rule, source.balance.Amount - count, source.balance.Resale - resale);
+                        Set(dest.station, dest.rule, old + count, dest.balance.Resale + resale);
+                        dest.balance.ImportHops = hops;
+                        budget -= count;
+                        changed.Add(source.station); changed.Add(dest.station);
+                    }
+                }
+            }
+        }
+
         // A route carries at most one finite shipment. Debits, cargo in transit and arrivals live in the same snapshot.
         // A disabled or removed route freezes its shipment; it never silently redirects cargo to another endpoint.
         internal static Dictionary<(int station, int item), int> TickTrade(Database db, Func<int, bool> participates, Func<int, int> pressure, HashSet<int> changed, AdvancedEconomyRoutes graph, bool advance = true, bool dispatch = true)
@@ -1104,7 +1166,9 @@ namespace GoF2Remake.Multiplayer
                         int best = -1, bestHops = int.MaxValue;
                         foreach (int source in sources)
                         {
-                            int hops = graph.Distance(Shop.SystemOf(db, source), destinationSystem);
+                            int sourceSystem = Shop.SystemOf(db, source);
+                            if (ModAdvancedEconomy.LocalOrbitTrade && sourceSystem == destinationSystem) continue;
+                            int hops = graph.Distance(sourceSystem, destinationSystem);
                             if (hops < 0 || hops > ModAdvancedEconomy.MaxAutoHops || hops >= bestHops) continue;
                             best = source; bestHops = hops;
                         }
@@ -1138,6 +1202,8 @@ namespace GoF2Remake.Multiplayer
                     !to.TryGetValue(route.Item, out var destinationRule)) continue;
                 string key = RouteKey(route);
                 shipments.TryGetValue(key, out var shipment);
+                // Keep already launched shipments alive, but never launch another same-system freighter.
+                if (shipment == null && ModAdvancedEconomy.LocalOrbitTrade && Shop.SystemOf(db, route.Source) == Shop.SystemOf(db, route.Destination)) continue;
                 if (shipment != null && !advance) continue;
                 if (shipment == null && (!dispatch || activeCargo.Contains(key) || (physical && ModAdvancedEconomy.FreightMixedShipments))) continue;
                 int origin = physical && shipment != null && shipment.RemainingSeconds >= 0 ? shipment.Orbit : route.Source;
@@ -1268,6 +1334,7 @@ namespace GoF2Remake.Multiplayer
             {
                 int source = group.Key.source, destination = group.Key.destination;
                 if (!participates(source) || !participates(destination)) continue;
+                if (ModAdvancedEconomy.LocalOrbitTrade && Shop.SystemOf(db, source) == Shop.SystemOf(db, destination)) continue;
                 var from = ModAdvancedEconomy.At(source);
                 var to = ModAdvancedEconomy.At(destination);
                 if (from == null || to == null) continue;
