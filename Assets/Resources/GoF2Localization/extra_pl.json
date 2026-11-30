@@ -4757,5 +4757,13 @@
   "valkyrieVipRow": "{0}% zniżki na zakłady Valkyrie",
   "valkyrieVipText": "Członkostwo VIP daje {0}% zniżki na budowę, rozbudowę i naprawy zakładów Valkyrie, łącznie z ekipami wysyłanymi stąd.",
   "valkyrieVipConfirm": "Kupić kartę VIP Valkyrie za {0}?",
-  "valkyrieVipBought": "Witaj na pokładzie, VIP! Masz teraz {0}% zniżki na budowę, rozbudowę i naprawy zakładów Valkyrie."
+  "valkyrieVipBought": "Witaj na pokładzie, VIP! Masz teraz {0}% zniżki na budowę, rozbudowę i naprawy zakładów Valkyrie.",
+  "mpStartTitle": "Wybierz swój start",
+  "mpStartFreelancer": "Wolny strzelec",
+  "mpStartSame": "Każdy start jest wart tyle samo.",
+  "mpStartCardRandomShip": "Losowy statek",
+  "mpStartCardSecure": "Zadokowany w bezpiecznym systemie",
+  "mpStartCardHome": "Zadokowany w bezpiecznej stacji ({0})",
+  "mpStartCardFavour": "Odrobina przychylności ({0})",
+  "mpStartCardNeutral": "Neutralny wobec wszystkich"
 }

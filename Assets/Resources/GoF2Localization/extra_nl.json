@@ -4757,5 +4757,13 @@
   "valkyrieVipRow": "{0}% korting op de installaties van de Valkyrie",
   "valkyrieVipText": "Het VIP-lidmaatschap geeft {0}% korting op het bouwen, uitbreiden en repareren van de eigen installaties van de Valkyrie, ploegen die van hier gaan inbegrepen.",
   "valkyrieVipConfirm": "De Valkyrie VIP-kaart kopen voor {0}?",
-  "valkyrieVipBought": "Welkom aan boord, VIP! Je krijgt nu {0}% korting op het bouwen, uitbreiden en repareren van de installaties van de Valkyrie."
+  "valkyrieVipBought": "Welkom aan boord, VIP! Je krijgt nu {0}% korting op het bouwen, uitbreiden en repareren van de installaties van de Valkyrie.",
+  "mpStartTitle": "Kies je start",
+  "mpStartFreelancer": "Freelancer",
+  "mpStartSame": "Elke start is evenveel waard.",
+  "mpStartCardRandomShip": "Een willekeurig schip",
+  "mpStartCardSecure": "Aangemeerd in een veilig systeem",
+  "mpStartCardHome": "Aangemeerd bij een veilig station ({0})",
+  "mpStartCardFavour": "Een beetje gunst ({0})",
+  "mpStartCardNeutral": "Neutraal tegenover iedereen"
 }

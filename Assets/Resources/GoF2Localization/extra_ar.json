@@ -4757,5 +4757,13 @@
   "valkyrieVipRow": "خصم {0}% على منشآت فالكيري",
   "valkyrieVipText": "تمنحك عضوية VIP خصمًا بنسبة {0}% على بناء منشآت فالكيري الخاصة وترقيتها وإصلاحها، بما في ذلك الطواقم المرسلة من هنا.",
   "valkyrieVipConfirm": "أتشتري بطاقة VIP لفالكيري مقابل {0}؟",
-  "valkyrieVipBought": "مرحبًا بك على متنها يا VIP! تحصل الآن على خصم {0}% على بناء منشآت فالكيري وترقيتها وإصلاحها."
+  "valkyrieVipBought": "مرحبًا بك على متنها يا VIP! تحصل الآن على خصم {0}% على بناء منشآت فالكيري وترقيتها وإصلاحها.",
+  "mpStartTitle": "اختر بدايتك",
+  "mpStartFreelancer": "مستقل",
+  "mpStartSame": "كل البدايات متساوية القيمة.",
+  "mpStartCardRandomShip": "سفينة عشوائية",
+  "mpStartCardSecure": "راسٍ في نظام آمن",
+  "mpStartCardHome": "راسٍ في محطة آمنة ({0})",
+  "mpStartCardFavour": "قليل من الرضا ({0})",
+  "mpStartCardNeutral": "محايد مع الجميع"
 }

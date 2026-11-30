@@ -16,7 +16,21 @@ Single player is untouched: every multiplayer path runs only while `NetGame.Acti
   game in the finished game's world (below) docked at Dis (70) and plays it like single player, their own scenes, economy, map,
   jumps and docking. A new pilot starts in Betty with 10 000 credits and a simple loadout (Nirai Impulse EX 1, Targe Shield,
   Telta Quickscan, IMT Extract 1.3; `NetGame.StartShip` / `StartCredits` / `StartEquipment` in `PrepareSession`), not
-  resetGame's Phantom, so they work up to better ships; a server profile replaces it once it loads. The network objects
+  resetGame's Phantom, so they work up to better ships; a server profile replaces it once it loads. **Start picker**
+  (remake, the user's request 2026-11-30 from the Discord suggestion "Multiplayer: New Server Gamemode Idea";
+  `Data.StartKits`): a new pilot who came through the main menu (`NetGame.StartChoiceOffered`; no profile, or a session
+  without profiles; not co-op or a dedicated server) waits in the menu's dialog (`NetGame.ChoosingStart`,
+  `MainMenuMultiplayer.StartPicker`: five cards in the menu's dialog, each with the race logo, ship picture, home and
+  favour; Back brings them up again) before the world loads: a race (its bottom ship, the pilot builds up from there:
+  Terran Inflict, Nivelian Night Owl, Midorian Betty; the Vossk's cheapest, the H'Soc at 120 000, is four times the
+  others, so the Vossk start flies a Hector, the user's pick; the community says the Vol Noor isn't a Vossk ship whatever
+  `Shop.ShipRace` says; one gun of the race, a secondary with rounds, Targe Shield, Telta Quickscan and IMT Extract 1.3,
+  what the Betty has room for) docked at a random station of its safest systems (the highest
+  security among them, not Loma or Shima: Terran 3, Vossk / Nivelian 2, Midorian 0), standing reset to neutral and +25
+  toward it (its rival on the axis -25), or **Freelancer** (Back; a random mix of the four kits' parts, a station of a
+  Secure system, neutral). Every start is worth `StartKits.Worth` 60 000 (ship price + items at minPrice + credits,
+  NetAudit's measure), the credits making up the difference. Scripted sessions (tests, `-mpname` clients) keep the
+  Betty at Dis. Tests `StartKitsTests`. The network objects
   live in DontDestroyOnLoad and each player shows only what is where they are.
   The host spawns NetState and its own NetPlayer and loads `Station`; a client connects (10 x 1 s) and loads `Station` when
   NetState reaches it (`NetGame.EnterWorld`); each connecting player gets a NetPlayer. Nothing is saved in a session

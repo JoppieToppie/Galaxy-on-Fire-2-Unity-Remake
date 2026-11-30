@@ -4757,5 +4757,13 @@
   "valkyrieVipRow": "{0}% de descuento en las instalaciones de la Valkyrie",
   "valkyrieVipText": "La membresía VIP da un {0}% de descuento en construir, mejorar y reparar las instalaciones de la Valkyrie, incluidos los equipos enviados desde aquí.",
   "valkyrieVipConfirm": "¿Comprar la tarjeta VIP de la Valkyrie por {0}?",
-  "valkyrieVipBought": "¡Bienvenido a bordo, VIP! Ahora tienes un {0}% de descuento en construir, mejorar y reparar las instalaciones de la Valkyrie."
+  "valkyrieVipBought": "¡Bienvenido a bordo, VIP! Ahora tienes un {0}% de descuento en construir, mejorar y reparar las instalaciones de la Valkyrie.",
+  "mpStartTitle": "Elige tu inicio",
+  "mpStartFreelancer": "Independiente",
+  "mpStartSame": "Todos los inicios valen lo mismo.",
+  "mpStartCardRandomShip": "Una nave al azar",
+  "mpStartCardSecure": "Atracado en un sistema seguro",
+  "mpStartCardHome": "Atracado en una estación segura ({0})",
+  "mpStartCardFavour": "Un poco de favor ({0})",
+  "mpStartCardNeutral": "Neutral con todos"
 }

@@ -4757,5 +4757,13 @@
   "valkyrieVipRow": "Valkyrie设施{0}%折扣",
   "valkyrieVipText": "VIP会员在建造、升级和修理Valkyrie自身的设施时享受{0}%折扣，包括从这里派出的工作队。",
   "valkyrieVipConfirm": "以 {0} 购买Valkyrie VIP卡？",
-  "valkyrieVipBought": "欢迎登舰，VIP！你现在建造、升级和修理Valkyrie的设施时享受{0}%折扣。"
+  "valkyrieVipBought": "欢迎登舰，VIP！你现在建造、升级和修理Valkyrie的设施时享受{0}%折扣。",
+  "mpStartTitle": "选择起点",
+  "mpStartFreelancer": "自由职业者",
+  "mpStartSame": "每种起点的价值都相同。",
+  "mpStartCardRandomShip": "随机飞船",
+  "mpStartCardSecure": "停靠在安全星系",
+  "mpStartCardHome": "停靠在安全的空间站（{0}）",
+  "mpStartCardFavour": "少许好感（{0}）",
+  "mpStartCardNeutral": "对所有势力中立"
 }

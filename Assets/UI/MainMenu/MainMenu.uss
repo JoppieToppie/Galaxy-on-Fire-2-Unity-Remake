@@ -2676,3 +2676,85 @@
     background-color: var(--gof-amber);
     border-color: var(--gof-amber);
 }
+
+/* ---- multiplayer start picker (MainMenu.StartPicker, in the dialog) -------------------- */
+
+.dialog--start {
+    max-width: 1180px;
+    width: 94%;
+}
+
+.start-cards {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin-top: var(--space-l);
+}
+
+.start-card {
+    width: 200px;
+    margin: var(--space-s);
+    padding: var(--space-m) var(--space-s);
+    align-items: center;
+    background-color: rgba(255, 255, 255, 0.03);
+    border-width: 2px;
+    border-color: var(--gof-line);
+    border-radius: 6px;
+    scale: 1 1;
+    transition-duration: 0.2s;
+    transition-timing-function: ease-out-cubic;
+}
+
+.can-hover .start-card:hover,
+.start-card:focus,
+.start-card:active {
+    scale: 1.05 1.05;
+    border-color: var(--gof-amber);
+}
+
+.start-card__logo {
+    width: 64px;
+    height: 64px;
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.start-card__mark {
+    height: 64px;
+    font-size: 44px;
+    color: var(--gof-cyan);
+    -unity-text-align: middle-center;
+}
+
+.start-card__name {
+    margin-top: var(--space-xs);
+    font-size: var(--text-subhead);
+    color: var(--gof-cyan);
+}
+
+.start-card__ship {
+    width: 180px;
+    height: 88px;
+    margin-top: var(--space-s);
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.start-card__ship-name {
+    margin-top: var(--space-xs);
+    font-size: var(--text-body);
+    color: var(--gof-text);
+}
+
+.start-card__line {
+    margin-top: var(--space-xs);
+    font-size: var(--text-small);
+    color: var(--gof-text-dim);
+    white-space: normal;
+    -unity-text-align: upper-center;
+}
+
+.start-note {
+    margin-top: var(--space-m);
+    font-size: var(--text-small);
+    color: var(--gof-text-dim);
+    -unity-text-align: middle-center;
+}

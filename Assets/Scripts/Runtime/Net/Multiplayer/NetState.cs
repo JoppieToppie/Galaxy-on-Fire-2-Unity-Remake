@@ -249,7 +249,7 @@ namespace GoF2Remake.Multiplayer
                 if (coop.Value) NetCoop.OnJoined(coopStory.Value.ToString());   // a co-op guest: the crew's story before the profile
                 // A server with profiles: the world waits for this player's profile (NetProfileClient.Begin -> EnterWorld).
                 if (profilesOn.Value) NetProfileClient.Begin(serverId.Value.ToString(), seed.Value);
-                else NetGame.EnterWorld(seed.Value);
+                else NetGame.EnterWorld(seed.Value, true);
             }
         }
 

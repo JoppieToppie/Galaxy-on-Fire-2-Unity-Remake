@@ -423,6 +423,101 @@ namespace GoF2Remake.UI
             }
         }
 
+        /// <summary>Remake (the user's request 2026-11-30): a new pilot picks how they start (StartKits) on five cards in the
+        /// menu's dialog (so a controller stays in it): each race's logo, ship, home and favour, and Freelancer (the four
+        /// ships, any Secure system, neutral). Back closes nothing: the cards come up again. Every start is worth the same.</summary>
+        IEnumerator StartPicker()
+        {
+            fade.RemoveFromClassList("fade--on");
+            screen = MenuState.Menu;
+            StartCoroutine(FadeMusic(Settings.MusicVolume, 1f));
+            void Choose(int race)
+            {
+                EndStartPicker();
+                CloseDialog();
+                GoF2Remake.Multiplayer.NetGame.ChooseStart(race);
+            }
+            while (GoF2Remake.Multiplayer.NetGame.Active && GoF2Remake.Multiplayer.NetGame.ChoosingStart)
+            {
+                if (!dialog.ClassListContains("dialog-backdrop--shown")) ShowStartPicker(Choose);   // the first time, or after Back
+                yield return null;
+            }
+            EndStartPicker();
+            if (dialog.ClassListContains("dialog-backdrop--shown")) CloseDialog();
+            if (GoF2Remake.Multiplayer.NetGame.Active)
+            {
+                screen = MenuState.Leaving;
+                fade.AddToClassList("fade--on");
+                StartCoroutine(FadeMusic(0f, 1.2f));
+            }
+        }
+
+        void ShowStartPicker(Action<int> choose)
+        {
+            EndStartPicker();
+            ShowDialog(Localization.Extra("mpStartTitle", "Choose your start"), "", null);
+            var text = root.Q<Label>("dialogText");
+            var box = text.parent;
+            box.AddToClassList("dialog--start");
+            text.style.display = DisplayStyle.None;
+            box.Q(className: "dialog-buttons").style.display = DisplayStyle.None;
+            var cards = new VisualElement { name = "startCards" };
+            cards.AddToClassList("start-cards");
+            for (int r = 0; r < 4; r++) cards.Add(StartCard(r, choose));
+            cards.Add(StartCard(StartKits.Freelancer, choose));
+            box.Insert(box.IndexOf(text), cards);
+            var note = new Label(Localization.Extra("mpStartSame", "Every start is worth the same.")) { name = "startNote" };
+            note.AddToClassList("start-note");
+            box.Insert(box.IndexOf(cards) + 1, note);
+            Select(cards[0]);
+        }
+
+        /// <summary>The dialog back to a plain one (its text and buttons, its width).</summary>
+        void EndStartPicker()
+        {
+            root.Q("startCards")?.RemoveFromHierarchy();
+            root.Q("startNote")?.RemoveFromHierarchy();
+            var text = root.Q<Label>("dialogText");
+            text.style.display = StyleKeyword.Null;
+            text.parent.RemoveFromClassList("dialog--start");
+            text.parent.Q(className: "dialog-buttons").style.display = StyleKeyword.Null;
+        }
+
+        /// <summary>One start's card: the race's logo (a "?" for Freelancer), name, ship picture and name, home and favour.
+        /// Without the original's images the pictures stay empty (OriginalTextures).</summary>
+        Button StartCard(int race, Action<int> choose)
+        {
+            bool free = race == StartKits.Freelancer;
+            string raceName = free ? "" : GameNames.Race(race);
+            var card = new Button(() => { Play(buttonRelease); choose(race); });
+            card.AddToClassList("start-card");
+            void Add(VisualElement e, string cls) { e.AddToClassList(cls); e.pickingMode = PickingMode.Ignore; card.Add(e); }
+            var logo = free ? null : OriginalTextures.Image($"GoF2Hud/logo_{race}");
+            if (logo != null) Add(new VisualElement { style = { backgroundImage = new StyleBackground(logo) } }, "start-card__logo");
+            else Add(new Label(free ? "?" : ""), "start-card__mark");
+            Add(new Label((free ? Localization.Extra("mpStartFreelancer", "Freelancer") : raceName).UiCaps()), "start-card__name");
+            var ship = new VisualElement();
+            if (free)
+            {
+                // Any of the four races' ships: the four pictures at half size.
+                ship.style.flexDirection = FlexDirection.Row;
+                ship.style.flexWrap = Wrap.Wrap;
+                for (int r = 0; r < 4; r++)
+                    ship.Add(new VisualElement { pickingMode = PickingMode.Ignore, style = { width = 90, height = 44,
+                        backgroundImage = new StyleBackground(ItemInfo.ShipIcon(StartKits.ShipOf(r))),
+                        unityBackgroundScaleMode = ScaleMode.ScaleToFit } });
+            }
+            else ship.style.backgroundImage = new StyleBackground(ItemInfo.ShipIcon(StartKits.ShipOf(race)));
+            Add(ship, "start-card__ship");
+            Add(new Label(free ? Localization.Extra("mpStartCardRandomShip", "A random ship")
+                               : GameNames.Ship(StartKits.ShipOf(race))), "start-card__ship-name");
+            Add(new Label(free ? Localization.Extra("mpStartCardSecure", "Docked in a Secure system")
+                               : string.Format(Localization.Extra("mpStartCardHome", "Docked at a safe {0} station"), raceName)), "start-card__line");
+            Add(new Label(free ? Localization.Extra("mpStartCardNeutral", "Neutral with everyone")
+                               : string.Format(Localization.Extra("mpStartCardFavour", "A little {0} favour"), raceName)), "start-card__line");
+            return card;
+        }
+
         static string LobbyText(bool host)
         {
             var crew = GoF2Remake.Multiplayer.NetCoop.CrewNames();
@@ -801,6 +896,7 @@ namespace GoF2Remake.UI
         {
             if (screen != MenuState.Menu) yield break;
             screen = MenuState.Leaving;
+            GoF2Remake.Multiplayer.NetGame.StartChoiceOffered = true;   // a new pilot picks a start (StartPicker)
             bool started;
             if (address == null && Mode != HostMode.Local)
             {
@@ -858,7 +954,10 @@ namespace GoF2Remake.UI
                 }
             }
             // A new co-op campaign's lobby: the crew gathers here until the host starts (the scene change ends this).
-            while (started && GoF2Remake.Multiplayer.NetGame.Active && !GoF2Remake.Multiplayer.NetGame.InLobby) yield return null;
+            // A new pilot: the start picker first (NetGame.ChoosingStart).
+            while (started && GoF2Remake.Multiplayer.NetGame.Active && !GoF2Remake.Multiplayer.NetGame.InLobby
+                   && !GoF2Remake.Multiplayer.NetGame.ChoosingStart) yield return null;
+            if (started && GoF2Remake.Multiplayer.NetGame.Active && GoF2Remake.Multiplayer.NetGame.ChoosingStart) yield return StartPicker();
             if (started && GoF2Remake.Multiplayer.NetGame.Active && GoF2Remake.Multiplayer.NetGame.InLobby) yield return CoopLobby();
             while (started && GoF2Remake.Multiplayer.NetGame.Active) yield return null;   // the scene change ends this
             SetMpStatus(GoF2Remake.Multiplayer.NetGame.Status);

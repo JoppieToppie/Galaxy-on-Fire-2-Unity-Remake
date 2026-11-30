@@ -4757,5 +4757,13 @@
   "valkyrieVipRow": "Valkyrie 시설 {0}% 할인",
   "valkyrieVipText": "VIP 회원은 Valkyrie 자체 시설의 건설, 업그레이드, 수리를 {0}% 할인받습니다(여기서 보내는 작업반 포함).",
   "valkyrieVipConfirm": "Valkyrie VIP 카드를 {0}에 구입하시겠습니까?",
-  "valkyrieVipBought": "환영합니다, VIP! 이제 Valkyrie 시설의 건설, 업그레이드, 수리를 {0}% 할인받습니다."
+  "valkyrieVipBought": "환영합니다, VIP! 이제 Valkyrie 시설의 건설, 업그레이드, 수리를 {0}% 할인받습니다.",
+  "mpStartTitle": "시작 선택",
+  "mpStartFreelancer": "프리랜서",
+  "mpStartSame": "모든 시작은 같은 가치입니다.",
+  "mpStartCardRandomShip": "무작위 함선",
+  "mpStartCardSecure": "안전한 성계에 정박",
+  "mpStartCardHome": "안전한 정거장에 정박 ({0})",
+  "mpStartCardFavour": "약간의 호감 ({0})",
+  "mpStartCardNeutral": "모두에게 중립"
 }

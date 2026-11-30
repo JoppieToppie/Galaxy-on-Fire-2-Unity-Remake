@@ -4757,5 +4757,13 @@
   "valkyrieVipRow": "Скидка {0}% на предприятия Valkyrie",
   "valkyrieVipText": "VIP-членство даёт скидку {0}% на постройку, улучшение и ремонт собственных предприятий Valkyrie, включая бригады, отправленные отсюда.",
   "valkyrieVipConfirm": "Купить VIP-карту Valkyrie за {0}?",
-  "valkyrieVipBought": "Добро пожаловать на борт, VIP! Теперь у вас скидка {0}% на постройку, улучшение и ремонт предприятий Valkyrie."
+  "valkyrieVipBought": "Добро пожаловать на борт, VIP! Теперь у вас скидка {0}% на постройку, улучшение и ремонт предприятий Valkyrie.",
+  "mpStartTitle": "Выбери старт",
+  "mpStartFreelancer": "Вольный пилот",
+  "mpStartSame": "Все варианты старта равноценны.",
+  "mpStartCardRandomShip": "Случайный корабль",
+  "mpStartCardSecure": "Пристыкован в безопасной системе",
+  "mpStartCardHome": "Пристыкован к безопасной станции ({0})",
+  "mpStartCardFavour": "Немного расположения ({0})",
+  "mpStartCardNeutral": "Нейтрален ко всем"
 }

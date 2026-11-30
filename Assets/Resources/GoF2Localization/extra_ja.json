@@ -4757,5 +4757,13 @@
   "valkyrieVipRow": "Valkyrieの施設が{0}%引き",
   "valkyrieVipText": "VIP会員はValkyrie自身の施設の建設・強化・修理が{0}%引きになります（ここから派遣する作業班を含む）。",
   "valkyrieVipConfirm": "Valkyrie VIPカードを{0}で購入しますか？",
-  "valkyrieVipBought": "ようこそ、VIP！ Valkyrieの施設の建設・強化・修理が{0}%引きになりました。"
+  "valkyrieVipBought": "ようこそ、VIP！ Valkyrieの施設の建設・強化・修理が{0}%引きになりました。",
+  "mpStartTitle": "スタートを選択",
+  "mpStartFreelancer": "フリーランサー",
+  "mpStartSame": "どのスタートも価値は同じです。",
+  "mpStartCardRandomShip": "ランダムな船",
+  "mpStartCardSecure": "安全なシステムにドッキング",
+  "mpStartCardHome": "安全なステーションにドッキング（{0}）",
+  "mpStartCardFavour": "少しの好感度（{0}）",
+  "mpStartCardNeutral": "全勢力に中立"
 }

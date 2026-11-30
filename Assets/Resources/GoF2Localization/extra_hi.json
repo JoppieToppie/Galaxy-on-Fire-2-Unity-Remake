@@ -4757,5 +4757,13 @@
   "valkyrieVipRow": "Valkyrie की सुविधाओं पर {0}% छूट",
   "valkyrieVipText": "VIP सदस्यता Valkyrie की अपनी सुविधाएँ बनाने, अपग्रेड करने और ठीक करने पर {0}% छूट देती है, यहाँ से भेजे दल समेत।",
   "valkyrieVipConfirm": "Valkyrie VIP कार्ड {0} में खरीदें?",
-  "valkyrieVipBought": "स्वागत है, VIP! अब आपको Valkyrie की सुविधाएँ बनाने, अपग्रेड करने और ठीक करने पर {0}% छूट मिलती है।"
+  "valkyrieVipBought": "स्वागत है, VIP! अब आपको Valkyrie की सुविधाएँ बनाने, अपग्रेड करने और ठीक करने पर {0}% छूट मिलती है।",
+  "mpStartTitle": "अपनी शुरुआत चुनें",
+  "mpStartFreelancer": "फ्रीलांसर",
+  "mpStartSame": "हर शुरुआत का मूल्य बराबर है।",
+  "mpStartCardRandomShip": "एक यादृच्छिक जहाज़",
+  "mpStartCardSecure": "किसी सुरक्षित सिस्टम में डॉक",
+  "mpStartCardHome": "किसी सुरक्षित स्टेशन पर डॉक ({0})",
+  "mpStartCardFavour": "थोड़ी कृपा ({0})",
+  "mpStartCardNeutral": "सबके प्रति तटस्थ"
 }

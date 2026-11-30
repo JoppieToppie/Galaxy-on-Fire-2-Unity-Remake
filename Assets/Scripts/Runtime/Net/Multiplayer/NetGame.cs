@@ -436,7 +436,7 @@ namespace GoF2Remake.Multiplayer
             // A persistent world: the host signs in to its own profile like any player (NetProfileClient: the world is
             // entered once the profile has arrived), else a fresh game at once.
             if (PersistentHost) NetProfileClient.Begin(NetProfiles.ServerId, Seed);
-            else EnterWorld();
+            else EnterWorld(newPilot: true);
             return true;
         }
 
@@ -590,13 +590,15 @@ namespace GoF2Remake.Multiplayer
 
         /// <summary>The world's state is here (the host at once, a client when NetState spawns): the seed, then the game
         /// starts docked at Dis (no fly-in: the others see the ship appear on a pad), a new free-play game.</summary>
-        internal static void EnterWorld(int seed = -1)
+        internal static void EnterWorld(int seed = -1, bool newPilot = false)
         {
             if (worldEntered) return;
             if (seed >= 0) Seed = seed;
             // A new co-op campaign: the crew gathers in its lobby (the menu) until the host's Start (NetCoop.OnStarted).
             if (NetCoop.WaitsInLobby) { InLobby = true; return; }
             InLobby = false;
+            // A new pilot who came through the menu picks how they start first (ChooseStart); scripted games keep Dis' Betty.
+            if (newPilot && StartChoiceOffered && !CoopSession && !NetCoop.Active && !Dedicated) { ChoosingStart = true; return; }
             worldEntered = true;
             Session.DockedFromSpace = false;
             NetMotd.RequestOnEnter();   // the server's message of the day (shown unless already seen)
@@ -610,6 +612,22 @@ namespace GoF2Remake.Multiplayer
 
         /// <summary>This game waits in a new co-op campaign's lobby (the main menu shows it, MainMenuMultiplayer).</summary>
         public static bool InLobby { get; private set; }
+
+        /// <summary>The main menu started this session and shows the start picker (a new pilot's ChoosingStart); off for
+        /// scripted sessions (tests, -mpname clients), which start in Dis' Betty.</summary>
+        public static bool StartChoiceOffered;
+
+        /// <summary>A new pilot waits in the menu's start picker until ChooseStart.</summary>
+        public static bool ChoosingStart { get; private set; }
+
+        /// <summary>The start picker's answer: a race's start (0..3) or StartKits.Freelancer, then into the world.</summary>
+        public static void ChooseStart(int race)
+        {
+            if (!ChoosingStart) return;
+            ChoosingStart = false;
+            StartKits.Apply(Db, race, new System.Random());
+            EnterWorld();
+        }
 
         static bool closing, quitAfter, lostHandled;
         static string hostEndReason;
@@ -651,6 +669,7 @@ namespace GoF2Remake.Multiplayer
             NetLead.Clear();
             NetTradeClient.Clear();
             worldEntered = false;
+            ChoosingStart = StartChoiceOffered = false;
             if (manager == null || closing) return;
             if (manager.IsServer && manager.IsListening && OthersConnected > 0 && NetState.Instance != null && NetState.Instance.IsSpawned)
             {
@@ -879,6 +898,7 @@ namespace GoF2Remake.Multiplayer
             playersSpawned.Clear();   // statics outlive a session (and, with domain reload off, Play mode)
             worldEntered = transportConnected = lostHandled = false;
             closing = quitAfter = false;
+            ChoosingStart = false;
             sessionGame = true;
             InLobby = false;
             Dedicated = false;
