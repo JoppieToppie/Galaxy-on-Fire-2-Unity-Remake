@@ -363,6 +363,13 @@
                                     <ui:Button name="mpCoopRewardsFull" class="choice-segment choice-segment--last gof-semibold" />
                                 </ui:VisualElement>
                             </ui:VisualElement>
+                            <ui:VisualElement name="mpCoopKaamoRow" class="mp-debug-row">
+                                <ui:Label name="mpCoopKaamoLabel" class="mp-label mp-debug-label gof-semibold" />
+                                <ui:VisualElement class="choice-segments mp-debug-segments">
+                                    <ui:Button name="mpCoopKaamoOwned" class="choice-segment gof-semibold" />
+                                    <ui:Button name="mpCoopKaamoBuy" class="choice-segment choice-segment--last gof-semibold" />
+                                </ui:VisualElement>
+                            </ui:VisualElement>
                             <ui:VisualElement class="mp-debug-row">
                                 <ui:Label name="mpDebugLabel" class="mp-label mp-debug-label gof-semibold" />
                                 <ui:VisualElement class="choice-segments mp-debug-segments">

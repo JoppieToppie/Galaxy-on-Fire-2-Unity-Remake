@@ -154,6 +154,28 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void TheKaamoClubSettingGivesEveryGuestTheClub()
+        {
+            CoopCampaign.KaamoOwned = true;
+            string on = LeaderAt(5);
+            CoopCampaign.KaamoOwned = false;
+            string off = LeaderAt(5);
+            GuestAt(5);
+            CoopCampaign.ApplyLeader(off, db);
+            Assert.AreEqual(0, Session.KaamoState, "off: the siege and the purchase as in the original");
+            CoopCampaign.ApplyLeader(on, db);
+            Assert.IsTrue(KaamoClub.Owned, "on: owned like single player's new-game option");
+            Session.ResetNewGame();
+            CoopCampaign.Reset();
+            CoopCampaign.PrepareGuest(CoopCampaign.FromJson(on), db);
+            Assert.IsTrue(KaamoClub.Owned, "a new guest");
+            Session.KaamoState = 1;   // a returning guest's profile from a campaign without it
+            CoopCampaign.AfterProfile(db);
+            Assert.IsTrue(KaamoClub.Owned, "a profile without the club");
+            Assert.IsFalse(CoopCampaign.FromJson("{\"index\":5}").kaamo, "a State from before the setting");
+        }
+
+        [Test]
         public void AStateFromBeforeTheSpawningSettingSpawnsNoExtras()
         {
             var s = CoopCampaign.FromJson("{\"index\":20,\"strength\":100,\"splitRewards\":true}");

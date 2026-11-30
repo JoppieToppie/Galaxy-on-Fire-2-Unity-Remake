@@ -92,6 +92,13 @@ namespace GoF2Remake.Multiplayer
             get => PlayerPrefs.GetInt("mp_coop_split", 1) != 0;
             set => PlayerPrefs.SetInt("mp_coop_split", value ? 1 : 0);
         }
+        /// <summary>The co-op crew owns the Kaamo Club from the start (PlayerPrefs "mp_coop_kaamo", on by default like single
+        /// player's new-game option; CoopCampaign.KaamoOwned).</summary>
+        public static bool CoopKaamo
+        {
+            get => PlayerPrefs.GetInt("mp_coop_kaamo", 1) != 0;
+            set => PlayerPrefs.SetInt("mp_coop_kaamo", value ? 1 : 0);
+        }
         /// <summary>Where the co-op campaign keeps its guests' games (the host's own is in the save slots, SaveGame.HostSaves).</summary>
         public static string CoopFolder => System.IO.Path.Combine(GoF2Remake.GamePaths.Data, "CoopCampaign");
         /// <summary>Where a persistent hosted world keeps its files (the dedicated server's ServerProfiles layout).</summary>
