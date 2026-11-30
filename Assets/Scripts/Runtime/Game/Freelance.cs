@@ -246,7 +246,8 @@ namespace GoF2Remake.Data
             if (docked && pay >= 1000001) pay = 6666;
             if (GameHooks.SplitReward != null) pay = GameHooks.SplitReward(m, pay);   // multiplayer: an equal share for everyone in the squad
             pay = Mathf.RoundToInt(pay * Career.More(Perk.Contractor));   // remake multiplayer career: the Contractor perk
-            Standing.ApplyDelict(m.clientRace, -5);
+            Standing.ApplyDelict(m.CommissioningRace, -5);
+            if (!NetSession.Active) RacialMissionCount.Add(Session.RacialFreelanceCompleted, m.CommissioningRace);
             Session.FreelanceCompleted++;
             CoopCampaign.FreelanceDone(m.netId);   // remake co-op: the crew's count for step 13 (a squad mission once)
             Session.Credits += pay;
