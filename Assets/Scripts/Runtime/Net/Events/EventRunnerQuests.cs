@@ -216,6 +216,16 @@ namespace GoF2Remake.Events
         /// <summary>Remake (mods: Modding.ModUnlocks): a condition in the events' expression language outside any event, for
         /// this game (the quests' "Starts when" words: campaign, credits, rank, visited(...), quest(...), option(...), won(...),
         /// systemsvisited...). Empty = true; nonzero = true; a bad expression is false with 'error'.</summary>
+        public static bool ProgressionCondition(string expression, Func<string, string, double> read, out string error)
+        {
+            error = null;
+            if (string.IsNullOrWhiteSpace(expression)) return true;
+            if (expression.Trim().Equals("never", StringComparison.OrdinalIgnoreCase)) return false;
+            if (expression.Length > 512) { error = "Mission requirement too long."; return false; }
+            try { return EventRun.ProgressionProbe(expression, read); }
+            catch (Exception e) { error = e.Message; return false; }
+        }
+
         public static bool Condition(string expression, out string error)
         {
             error = null;
