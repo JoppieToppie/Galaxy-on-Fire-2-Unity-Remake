@@ -415,7 +415,7 @@ namespace GoF2Remake.Multiplayer
             }
             bool granted = siegeGrants.TryGetValue(station, out ulong previous);
             if (!wantsStart && !granted && !siegeObserved.Contains(station)) return;
-            bool initial = !siegeObserved.Contains(station);
+            bool initial = NetHandOverRule.InitializeSiege(siegeObserved.Contains(station), granted, wantsStart);
             // Until any member has replicated, an interrupted initial spawn may be retried.
             // Once observed, an empty survivor set is a defeated siege, never a new one.
             if (initial && (!granted || previous != client))
@@ -442,7 +442,7 @@ namespace GoF2Remake.Multiplayer
             bool heldHere = PirateHold.Marked(station, system);   // remake mods: a pirate-held station's siege
             if ((station != KaamoClub.Station && !heldHere) || !NetGuard.InOrbit(client, station) ||
                 !orbitRunners.TryGetValue(station, out ulong runner) || runner != client) { NetRateLimit.Reject(client, $"a siege won at {station}"); return; }
-            if (!siegeWins.Add(station)) return;
+            if ((!siegeGrants.ContainsKey(station) && !siegeObserved.Contains(station)) || !siegeWins.Add(station)) return;
             // The news: everyone fighting there broke it.
             var heroes = new List<string>();
             foreach (var p in NetPlayer.All)
