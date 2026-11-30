@@ -492,7 +492,6 @@ namespace GoF2Remake.Multiplayer
             json = JsonUtility.ToJson(save, false);
             if (cut > 0 || misfits > 0)
             {
-                json = JsonUtility.ToJson(save, false);
                 if (cut > 0) Debug.LogWarning($"Server: profile {account.id} ({account.name}): {cut} Kaamo upgrade level(s) past {Session.MaxModLevel} per mod removed.");
                 if (misfits > 0) Debug.LogWarning($"Server: profile {account.id} ({account.name}): {misfits} item(s) the ship's class can't mount moved to the hold.");
             }

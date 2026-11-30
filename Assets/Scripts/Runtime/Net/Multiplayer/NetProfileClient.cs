@@ -325,15 +325,16 @@ namespace GoF2Remake.Multiplayer
         }
 
         internal static int UploadForStationStorage() =>
-            ModJumpPending() || WreckPickupPending() ? 0 : UploadSnapshot(handover: false);
+            ModJumpPending() || WreckPickupPending() ? 0 : UploadSnapshot(handover: false, latencySensitive: true);
 
-        static int UploadSnapshot(bool handover)
+        static int UploadSnapshot(bool handover, bool latencySensitive = false)
         {
             if (NetStock.PriceTradePending || !Active || waiting || Guest || (!Controller && !handover) || NetState.Instance == null || !NetState.Instance.IsSpawned) return 0;
             if (SaveGame.HostSaves) return 0;   // the co-op host's game is in its save slots
             if (NetArenaClient.InMatch) return 0;   // nothing of an arena match is saved (its start uploaded the profile)
             uploadTimer = UploadSeconds;
-            var parts = NetProfiles.Pack(SaveGame.ProfileJson());
+            var parts = NetProfiles.Pack(SaveGame.ProfileJson(), latencySensitive);
+            if (parts.Count == 0) return 0;
             int seq = ++outSeq;
             for (int i = 0; i < parts.Count; i++) NetState.Instance.UploadChunkRpc(seq, i, parts.Count, economyRevision, parts[i]);
             return seq;

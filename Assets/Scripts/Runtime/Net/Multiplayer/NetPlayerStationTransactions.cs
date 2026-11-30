@@ -140,13 +140,13 @@ namespace GoF2Remake.Multiplayer
         }
 
         internal static bool CommitEconomyTrade(string account, int item, int delta, long credits,
-            string faction, long tax, string economyJson)
+            string faction, long tax, string economyJson, bool registryUnchanged = false)
         {
             if (string.IsNullOrEmpty(economyJson)) return false;
             return CommitProfileTransaction(new List<(string account, int item, int delta)> { (account, item, delta) },
                 credits == 0 ? null : new List<(string account, long delta)> { (account, credits) },
                 tax == 0 ? null : new List<(string factionId, long delta)> { (faction, tax) },
-                economyJson: economyJson);
+                economyJson: economyJson, registryUnchanged: registryUnchanged);
         }
 
         internal static bool CommitFreightRescueReward(string account, long reward, string economyJson)
@@ -160,7 +160,8 @@ namespace GoF2Remake.Multiplayer
             List<(string account, long delta)> creditChanges,
             List<(string factionId, long delta)> factionBankChanges,
             List<(string account, List<StoredShip> ships)> shipChanges = null,
-            StationRecoveryTarget recoveryTarget = null, bool registryOnly = false, string economyJson = null)
+            StationRecoveryTarget recoveryTarget = null, bool registryOnly = false, string economyJson = null,
+            bool registryUnchanged = false)
         {
             if (!NetGame.IsServer || persistenceFaulted || registry == null || string.IsNullOrEmpty(path)) return false;
             if (File.Exists(TransactionPath))
@@ -223,8 +224,11 @@ namespace GoF2Remake.Multiplayer
             }
             if (recoveryTarget != null && (string.IsNullOrEmpty(recoveryTarget.account) || recoveryTarget.recoveries == null)) return false;
             if (!registryOnly && cargoTargets.Count == 0 && creditTargets.Count == 0 && factionBankTargets.Count == 0 && shipTargets.Count == 0 && recoveryTarget == null) return false;
-            if (!CanPublishStationSnapshot(Snapshot)) return false;
-            var journal = new StationTransactionJournal { registryJson = JsonUtility.ToJson(registry, true), advancedEconomyJson = economyJson };
+            // An NPC commodity purchase changes the economy ledger and profile, not station records.
+            // Keep the complete registry in the journal for backward-compatible crash recovery,
+            // but avoid building the public snapshot when no registry update is being published.
+            if (!registryUnchanged && !CanPublishStationSnapshot(Snapshot)) return false;
+            var journal = new StationTransactionJournal { registryJson = JsonUtility.ToJson(registry, !registryUnchanged), advancedEconomyJson = economyJson };
             foreach (var target in cargoTargets)
                 journal.cargo.Add(new StationCargoTarget { account = target.Key.account, item = target.Key.item, amount = target.Value });
             foreach (var target in creditTargets)
@@ -244,7 +248,7 @@ namespace GoF2Remake.Multiplayer
             foreach (string account in affectedAccounts) NetProfiles.InvalidateEconomyUploads(account);
             try
             {
-                if (!FinishTransaction(journal, preserveLiveRegistry: true))
+                if (!FinishTransaction(journal, preserveLiveRegistry: true, registryUnchanged: registryUnchanged))
                     Debug.LogWarning("NetPlayerStations: station transaction is journalled and will be retried during recovery.");
             }
             catch (Exception e)
@@ -285,14 +289,17 @@ namespace GoF2Remake.Multiplayer
             }
         }
 
-        static bool FinishTransaction(StationTransactionJournal journal, bool preserveLiveRegistry = false)
+        static bool FinishTransaction(StationTransactionJournal journal, bool preserveLiveRegistry = false, bool registryUnchanged = false)
         {
             if (journal.completed) return CleanupCompletedJournal();
             // Validate the economy snapshot and registry before changing any participant's durable balance.
             Func<bool, bool> persistEconomy = null;
             if (!string.IsNullOrEmpty(journal.advancedEconomyJson) &&
                 !AdvancedEconomyLedger.TryPrepareJournalSnapshot(journal.advancedEconomyJson, out persistEconomy)) return false;
-            var recovered = JsonUtility.FromJson<Registry>(journal.registryJson);
+            // Only the synchronous caller can assert the registry is unchanged. Recovery always
+            // validates and restores the complete journal target as before.
+            bool skipRegistry = preserveLiveRegistry && registryUnchanged;
+            var recovered = skipRegistry ? registry : JsonUtility.FromJson<Registry>(journal.registryJson);
             if (recovered == null || recovered.stations == null || recovered.jumpgates == null) return false;
             var bankTargets = new Dictionary<string, long>(StringComparer.Ordinal);
             foreach (var target in journal.factionBanks)
@@ -341,16 +348,18 @@ namespace GoF2Remake.Multiplayer
             if (!NetFactions.SetBankAmounts(bankTargets)) return false;
 
             if (persistEconomy != null && !persistEconomy(!preserveLiveRegistry)) return false;
-            if (!NetProfiles.Write(path, journal.registryJson)) return false;
-            // A normal synchronous commit already has exactly this state in memory. Keep
-            // object identity for callers; only recovery must replace the live registry.
-            if (!preserveLiveRegistry) registry = recovered;
-            MarkConstructionScheduleDirty();
+            if (!skipRegistry)
+            {
+                if (!NetProfiles.Write(path, journal.registryJson)) return false;
+                // A synchronous commit already has exactly this state in memory. Keep object identity.
+                if (!preserveLiveRegistry) registry = recovered;
+                MarkConstructionScheduleDirty();
+            }
             // Record completion before attempting deletion. A cleanup failure must never
             // cause already committed absolute targets to be applied a second time.
             journal.completed = true;
             if (!NetProfiles.Write(TransactionPath, JsonUtility.ToJson(journal, true))) return false;
-            NetState.Instance?.PublishPlayerStations(Snapshot);
+            if (!skipRegistry) NetState.Instance?.PublishPlayerStations(Snapshot);
             return CleanupCompletedJournal();
         }
 

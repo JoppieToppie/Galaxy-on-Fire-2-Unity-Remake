@@ -1824,14 +1824,14 @@ namespace GoF2Remake.Multiplayer
         }
 
         /// <summary>A profile's JSON gzipped and cut into network-sized chunks (none for an empty text).</summary>
-        public static List<byte[]> Pack(string json)
+        public static List<byte[]> Pack(string json, bool latencySensitive = false)
         {
             var parts = new List<byte[]>();
             if (string.IsNullOrEmpty(json)) return parts;
             byte[] packed;
             using (var ms = new MemoryStream())
             {
-                using (var gz = new GZipStream(ms, System.IO.Compression.CompressionLevel.Optimal, true))
+                using (var gz = new GZipStream(ms, latencySensitive ? System.IO.Compression.CompressionLevel.Fastest : System.IO.Compression.CompressionLevel.Optimal, true))
                 {
                     byte[] raw = Encoding.UTF8.GetBytes(json);
                     gz.Write(raw, 0, raw.Length);
@@ -1844,6 +1844,9 @@ namespace GoF2Remake.Multiplayer
                 Buffer.BlockCopy(packed, i, chunk, 0, chunk.Length);
                 parts.Add(chunk);
             }
+            // Keep the existing wire format and size limit. If fast compression cannot fit,
+            // retry with the original compression level instead of sending a rejected upload.
+            if (parts.Count > MaxChunks && latencySensitive) return Pack(json);
             if (parts.Count > MaxChunks) Debug.LogError($"NetProfiles: a profile of {packed.Length} bytes gzipped is too big to send.");
             return parts;
         }

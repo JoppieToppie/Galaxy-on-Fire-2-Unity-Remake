@@ -296,13 +296,16 @@ namespace GoF2Remake.Multiplayer
                 Session.Credits = Math.Max(0L, Session.SaturatingAdd(Session.Credits, credits));
             }
             if (!string.IsNullOrEmpty(result)) NetChat.Notice(result);
-            Changed?.Invoke(station);
+            changedStations.Add(station);
             GoF2Remake.UI.UiHooks.RefreshStationCredits?.Invoke();
         }
         static float nextEconomyTick, nextFreightPulse, nextFreightDispatch, nextLocalTrade;
         static bool economyDiagnosticStarted;
         static float nextEconomyDiagnosticWarning;
         static readonly List<Action> pending = new List<Action>();
+        // A trade receipt and its stock snapshot often arrive together. Rebuild the hangar
+        // once after both have been applied, rather than once per packet.
+        static readonly HashSet<int> changedStations = new HashSet<int>();
         /// <summary>A player's: each station's clocks as the last list said (seconds left, -1 = none) and when it arrived.</summary>
         static readonly Dictionary<int, (float at, int reset, int rare)> clocks = new Dictionary<int, (float, int, int)>();
         static readonly Dictionary<int, string> receivedQuotes = new Dictionary<int, string>();
@@ -335,6 +338,7 @@ namespace GoF2Remake.Multiplayer
             AdvancedEconomyLedger.Reset();
             AdvancedEconomyRoutes.ResetCache();
             pending.Clear();
+            changedStations.Clear();
             reservations.Clear();
             clocks.Clear(); receivedQuotes.Clear(); lastCatalogueChange.Clear(); nextCatalogueWarning.Clear();
         }
@@ -354,10 +358,16 @@ namespace GoF2Remake.Multiplayer
         /// <summary>NetState, every frame: what arrived is applied now (not inside a trade).</summary>
         internal static void Flush()
         {
-            if (pending.Count == 0) return;
-            var now = pending.ToArray();
-            pending.Clear();
-            foreach (var a in now) a();
+            if (pending.Count > 0)
+            {
+                var now = pending.ToArray();
+                pending.Clear();
+                foreach (var a in now) a();
+            }
+            if (changedStations.Count == 0) return;
+            var changed = new List<int>(changedStations);
+            changedStations.Clear();
+            foreach (int station in changed) Changed?.Invoke(station);
         }
 
         // ---- the players --------------------------------------------------------------------------------------
@@ -525,7 +535,7 @@ namespace GoF2Remake.Multiplayer
             stock.ships.Clear();
             stock.ships.AddRange(ships);
             stock.PruneShipMods();   // the shared list carries no mods: a modded row only this player traded in keeps them
-            Changed?.Invoke(station);
+            changedStations.Add(station);
         }
 
         internal static bool SameItemRows(IReadOnlyList<ItemStack> first, IReadOnlyList<ItemStack> second)
@@ -1033,7 +1043,7 @@ namespace GoF2Remake.Multiplayer
             int moved = buy ? units : -units;
             long creditChange = buy ? -total : total;
             AdvancedEconomyLedger.Set(station, rule, old - moved, buy ? Math.Max(0, oldResale - units) : oldResale + units);
-            if (!NetPlayerStations.CommitEconomyTrade(account, item, moved, creditChange, faction, tax, AdvancedEconomyLedger.Snapshot()))
+            if (!NetPlayerStations.CommitEconomyTrade(account, item, moved, creditChange, faction, tax, AdvancedEconomyLedger.Snapshot(), registryUnchanged: true))
             {
                 AdvancedEconomyLedger.Set(station, rule, old, oldResale);
                 return "Trade could not be journalled. No transfer was committed.";
