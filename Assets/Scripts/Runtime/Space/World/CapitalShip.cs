@@ -176,7 +176,9 @@ namespace GoF2Remake.World
             if (sinceAttackMs < float.MaxValue) sinceAttackMs += dtMs;
             if (ship.Spec.fleetBattle) UpdateBattle(dtMs);
             if (ship.Spec.npcType == null || ship.Spec.npcType.Missiles) UpdateMissiles(dtMs);   // remake mods: "missiles": false
-            if (!CapitalShips.HasDeck(ship.Spec) || launched >= CapitalShips.LaunchTotal(ship.Spec) || pads.Count == 0) return;
+            if (!CapitalShips.HasDeck(ship.Spec) || pads.Count == 0) return;
+            if (waveLeft > 0) { LaunchNext(); return; }
+            if (launched >= CapitalShips.LaunchTotal(ship.Spec)) return;
             if (sinceAttackMs >= CapitalShips.UnderAttackMs) return;
             waveMs -= dtMs;
             if (waveMs > 0f) return;
@@ -184,38 +186,50 @@ namespace GoF2Remake.World
             Launch();
         }
 
+        // Remake (performance, 2026-11-30): a wave leaves one ship a frame; all at once was a 25-40 ms frame in the
+        // benchmark's fleet battles (five ships' Instantiate, collider and LOD setup).
+        int waveLeft, waveIndex;
+
         /// <summary>One wave of Inflicts (the carrier) / H'Socs (the Vossk battleship) off the pads, climbing out along its heading.</summary>
         void Launch()
         {
-            int n = Mathf.Min(CapitalShips.PerWave(ship.Spec), CapitalShips.LaunchTotal(ship.Spec) - launched);
+            waveLeft = Mathf.Min(CapitalShips.PerWave(ship.Spec), CapitalShips.LaunchTotal(ship.Spec) - launched);
+            waveIndex = 0;
             bool hostile = ship.alwaysEnemy || ship.turnedEnemy;
-            var up = ship.transform.up;
-            var dir = (ship.transform.forward + up * 0.35f).normalized;
-            for (int i = 0; i < n; i++)
-            {
-                var at = ship.transform.TransformPoint(pads[(launched + i) % pads.Count]) + up * (i / pads.Count) * 1000f * M;
-                var spec = new SpawnSpec
-                {
-                    // OrbitScale: the original's coordinates (NpcShip maps spawns and route points; Place below puts it on the pad)
-                    group = NpcGroup.Escort, race = ship.Race, ship = CapitalShips.LaunchShip(ship.Spec), position = OrbitScale.ToGame(at),
-                    alwaysEnemy = hostile, noLoot = true, capitalPart = true, capitalHost = ship.Spec, capitalEnhanced = true,
-                    // With nothing to fight they loop round their ship like its escorts (the default patrol box was in front
-                    // of the station, out of the battle).
-                    route = CapitalShips.LoopAround(ship.Spec, OrbitScale.ToGame(ship.transform.position), launched + i),
-                    routeAround = ship.Spec,
-                };
-                var s = traffic.SpawnShip(spec);
-                s.Place(at, dir);
-                foreach (var a in ship.aggressors) s.aggressors.Add(a);
-            }
-            launched += n;
-            traffic.ConnectPlayers();
+            LaunchNext();
             if (hostile && ship.Spec.npcType?.launches != null)
                 traffic.Warn(string.Format(Localization.Extra("npcLaunch", "{0} is launching fighters!"), CapitalShips.HostName(ship)));
             else if (hostile)
                 traffic.Warn(ship.Spec.capital == SpawnSpec.CapitalVossk
                     ? Localization.Extra("vosskLaunch", "The Vossk battleship is launching its H'Socs!")
                     : Localization.Extra("carrierLaunch", "The carrier is launching its Inflicts!"));
+        }
+
+        /// <summary>The wave's next ship off its pad (the wave's i-th: a second row of pads 1000 units up); the enemy lists
+        /// are made again once the wave is out.</summary>
+        void LaunchNext()
+        {
+            if (waveLeft <= 0) return;
+            int i = waveIndex;
+            var up = ship.transform.up;
+            var dir = (ship.transform.forward + up * 0.35f).normalized;
+            var at = ship.transform.TransformPoint(pads[launched % pads.Count]) + up * (i / pads.Count) * 1000f * M;
+            var spec = new SpawnSpec
+            {
+                // OrbitScale: the original's coordinates (NpcShip maps spawns and route points; Place below puts it on the pad)
+                group = NpcGroup.Escort, race = ship.Race, ship = CapitalShips.LaunchShip(ship.Spec), position = OrbitScale.ToGame(at),
+                alwaysEnemy = ship.alwaysEnemy || ship.turnedEnemy, noLoot = true, capitalPart = true, capitalHost = ship.Spec, capitalEnhanced = true,
+                // With nothing to fight they loop round their ship like its escorts (the default patrol box was in front
+                // of the station, out of the battle).
+                route = CapitalShips.LoopAround(ship.Spec, OrbitScale.ToGame(ship.transform.position), launched),
+                routeAround = ship.Spec,
+            };
+            var s = traffic.SpawnShip(spec);
+            s.Place(at, dir);
+            foreach (var a in ship.aggressors) s.aggressors.Add(a);
+            launched++;
+            waveIndex++;
+            if (--waveLeft == 0) traffic.ConnectPlayers();
         }
 
         /// <summary>The fleet battle: its turrets ride along, it sails beside the enemy capital ship, the opening call.</summary>

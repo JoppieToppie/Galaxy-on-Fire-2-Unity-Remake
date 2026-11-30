@@ -73,6 +73,13 @@ Research behind it: Elite Dangerous (Pilots Federation ranks, engineers, communi
     2 minutes in the orbit is paid (credits, renown, merits by the definition, x1.5 for a win). A win gives every pilot
     +winBonus renown for bonusHours (`WorldSave.bonus`). `/world start <key> [station] [now]` (admins; "now" = in 5 s),
     `/world stop`, `/world` (anyone: what's on).
+  - **Built-in** (`Resources/GoF2World/builtin.json`, 2026-11-30: 25 events, 8 operations): skirmishes Pirate Raid / Armada,
+    Hijacked Carrier, Vossk Strike / Raiders (no battleship, short), Fleet Battle, Midorian Blockade, Nivelian Uprising, Void
+    Incursion (race 9), Specter Haunting (race 10, tougher hulls), Battleship Mutiny (Terran mutineers, the `battleship` boss,
+    loyal Terran allies), Midorian Relief Fleet (pirates against Midorian allies); The Kingpin's Fleet (elite pirate hulls and
+    `pirate_boss`, weight 0: only Operation Kingpin's climax or /world start); operations Iron Wall, Black Sun, Red Horizon,
+    Stolen Wings, Deep Void, Ghost Light, Loyal Guns, Kingpin. Texts English only (the definitions are data a server may
+    replace).
   - **Rewards** reach a pilot online at once (`NetCareer.Reward`: credits through `NetProfiles.MoveCredits` so the upload
     check fits, renown and merits through `NetState.CareerRewardRpc`), else on their next sign-in (`WorldSave.pending`).
   - **The weekly board**: each pilot's renown this week from their card (`Career.WeekRenown`, capped at 250 000: a card
@@ -109,7 +116,7 @@ Research behind it: Elite Dangerous (Pilots Federation ranks, engineers, communi
   launches 5 s after the leader moves on. Stop following leaves the formation until the leader changes (Travel with
   them rejoins). Two leaders: the lowest client id. Not in the co-op campaign nor arena matches.
 - **Squad missions** (the user's request 2026-11-30: "a lot more missions that work with co-op, also solo, push players to
-  play together, larger ones, the bar missions are very short"): 17 long bar missions in the base content
+  play together, larger ones, the bar missions are very short"): 29 long bar missions in the base content
   (`Resources/GoF2Base/events/<name>.gof2mission.bytes`, found by `BaseContentSource.Missions` (`Resources.LoadAll`, no
   list to keep); read through the base
   content like a mod's, so single player's bars offer them too, and a session's), 1 to 4 pilots, 15-30 minutes, several
@@ -124,7 +131,25 @@ Research behind it: Elite Dangerous (Pilots Federation ranks, engineers, communi
   who take one every 40 s), Rock Hounds (guard a mining barge for five minutes), Breakout (cripple a prison transport,
   scoop six escape pods, escape the warden), Hot Potato (a timed courier relay through three drops), Through the Looking
   Glass (a rift to `randomstation()`, three anomalies, the rift home), Turf War (pick a gang in a standoff; the pirates
-  double-cross). Squad design: a `fight` spawns its ships in every team pilot's game in that orbit (enemies scale with the
+  double-cross); 2026-11-30, twelve more: Blockade Runner (three freighters through two Vossk pickets and on to Dekato, paid
+  per freighter that arrives, `saved * 15000`; a vote: the medicine to the colony or sold), Fuel Run (a tanker to a
+  stranded Terran battleship, three minutes of pirate waves while it pumps, the tanker home), Eyes in the Dark (three
+  survey points held within 6 km for 40 s each, in any order: a squad splits them by role; Void hunters at each, then the
+  Watcher), Silent Hunter (four named freighters, one hides a Vossk spy: the team's locks, `scanned(<name>)`, unmask it,
+  shooting a wrong one fails; the spy's ship runs for the jump point), Signal Fire (two relays far apart, a raid on one
+  each minute for four: a squad holds one each, alone you fly between; paid per relay left), Highway Robbery (a pirate
+  fence's job in Magnetar: a Terran payroll convoy, the police after two minutes, escape to Var Hastra; paid per
+  freighter cracked, Terran standing -10), Pilgrim Fleet (five unarmed Nivelian pilgrim ships through three Void
+  attacks, paid per ship that arrives), The Hive (a Vossk drone carrier launching more drones every 30 s while it lives,
+  a bonus for a kill within 3 min of its spawn), Evacuation (four batches of shuttles from a station under a Vossk
+  battleship, paid per shuttle out, a bonus for sinking it), Prison Riot (the warden's shuttle home through convicts in
+  stolen fighters, then the rest of them; the ringleader's surrender is a vote: alive for standing, dead for a bounty),
+  The Twins (two aces at opposite ends to kill within 30 s of each other: else the survivor runs for the jump point;
+  roles split them), Ambush Alley (keep a decoy freighter alive 75 s until a hidden Navy wing springs the trap, then the
+  Gutter King).
+  Written by generators (`Reference/tools/missions/squad/<key>.py <events folder>`, `mlib.L` takes the
+  14 languages in order), checked by `BaseMissionTests`; `GOF2_MISSION_SAMPLE=a,b` in the Editor's process makes
+  `EveryMissionOpensWithoutAnError` open those instead of the day's 15. Squad design: a `fight` spawns its ships in every team pilot's game in that orbit (enemies scale with the
   squad), a one-off ship (a convoy, a boss, a hulk) is spawned for `@r[orbit=<station>]` (one random pilot there) so the
   squad shares it, hulls take `players` (`"hull": "2.5 + 0.75 * (players - 1)"`); a station variable in a condition is
   written in braces (`inorbit({st})`: a bare word is read as a station's name). The offer's `startsWhen` gates single

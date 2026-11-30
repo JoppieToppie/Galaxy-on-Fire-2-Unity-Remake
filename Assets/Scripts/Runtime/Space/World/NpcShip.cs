@@ -517,6 +517,9 @@ namespace GoF2Remake.World
             db = database;
             Spec = spec;
             fxRootRef = fxRoot;
+            // Remake (performance, 2026-11-30): the 5 s target re-roll starts up to ~0.5 s early by the ship's place in the
+            // list, so a wave spawned in one frame doesn't re-roll in one frame (the benchmark's 100 ships: ~9 ms every 5 s).
+            reselectTimer = (owner != null ? owner.Ships.Count % 16 : 0) * 31f;
             assets = CombatAssets.Load();
             StructureScale = IsStructure(spec) ? OrbitScale.Factor : 1f;   // OrbitScale: a structure grows like the stations
             transform.SetPositionAndRotation(SpawnPoint(spec),

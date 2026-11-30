@@ -102,6 +102,9 @@ namespace GoF2Remake.Tests
                 // different set each day (the day's number and the name's hash).
                 int day = (int)(System.DateTime.UtcNow - new System.DateTime(2026, 1, 1)).TotalDays;
                 var sample = Modding.BaseContentSource.Missions.OrderBy(n => Data.Contacts.StableHash(n + day)).Take(15).ToList();
+                // GOF2_MISSION_SAMPLE="a,b": those missions instead (new ones checked at once, set in the Editor's process)
+                string only = System.Environment.GetEnvironmentVariable("GOF2_MISSION_SAMPLE");
+                if (!string.IsNullOrWhiteSpace(only)) sample = only.Split(',').Select(n => n.Trim()).Where(n => n.Length > 0).ToList();
                 foreach (string name in sample)
                 {
                     var info = EventRunner.MissionGraphs().Find(m => m.name == name);

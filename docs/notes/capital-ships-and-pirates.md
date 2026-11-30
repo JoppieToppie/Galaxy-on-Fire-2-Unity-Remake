@@ -46,7 +46,8 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   the enhanced Terran battleship's missiles on them). The carrier and the Vossk battleship, attacked in the last 20 s
   (by NPCs, or by a player who provoked it), launch 5 fighters every 20 s from their pads' approach points, 15 in all:
   the carrier Inflicts (ship 5) from its deck (docking set 5), the Vossk battleship H'Socs (ship 9) from its four wing
-  pads (set 8, the original's own points on that hull) (`CapitalShips.HasDeck` / `LaunchShip` / `PadSet`), hostile to
+  pads (set 8, the original's own points on that hull) (`CapitalShips.HasDeck` / `LaunchShip` / `PadSet`; a wave leaves
+  one ship a frame, `CapitalShip.LaunchNext`, 2026-11-30: five at once were a 25-40 ms frame in the benchmark), hostile to
   the player once provoked (multiplayer: to the players who shot it, `NpcShip.aggressors`). Resupply: the carrier
   ("Carrier", `CapitalShips.CarrierName`; not text 1512, a medal that reads "Spediteur" / "Курьер" in the other
   languages) and the Vossk battleship ("Battleship", 1667) are docking targets (`ObjectDocking.Resupply`, their pads;

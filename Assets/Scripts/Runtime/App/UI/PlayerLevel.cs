@@ -7,16 +7,29 @@ using GoF2Remake.Data;
 
 namespace GoF2Remake.UI
 {
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static class PlayerLevel
     {
         static string X(string key, string english) => Localization.Extra(key, english);
 
+        // the last line made (the station asks every frame): its level, XP and format (another language: another format)
+        static int lineRank = -1, lineXp;
+        static string lineFormat, lineText;
+
+        [UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() { lineRank = -1; lineFormat = lineText = null; }
+
         /// <summary>"Level 7 · 12 XP to level 8", or "Level 20 (max)".</summary>
         public static string Line()
         {
-            int rank = Session.Rank;
-            if (rank >= Session.MaxRank) return string.Format(X("levelMax", "Level {0} (max)"), rank);
-            return string.Format(X("levelNext", "Level {0} · {1} XP to level {2}"), rank, Session.RankStartXp(rank + 1) - Session.Xp, rank + 1);
+            int rank = Session.Rank, xp = Session.Xp;
+            bool max = rank >= Session.MaxRank;
+            string format = max ? X("levelMax", "Level {0} (max)") : X("levelNext", "Level {0} · {1} XP to level {2}");
+            if (lineText != null && rank == lineRank && xp == lineXp && format == lineFormat) return lineText;
+            lineRank = rank;
+            lineXp = xp;
+            lineFormat = format;
+            return lineText = max ? string.Format(format, rank) : string.Format(format, rank, Session.RankStartXp(rank + 1) - xp, rank + 1);
         }
 
         /// <summary>The level-up notice when the level rose since the last look, else null. The first look after a new
