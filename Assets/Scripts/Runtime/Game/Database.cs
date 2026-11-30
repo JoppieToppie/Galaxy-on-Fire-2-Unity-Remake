@@ -423,6 +423,8 @@ namespace GoF2Remake.Data
         /// <summary>Ship::hasJumpDriveIntegrated: the ships with a Khador Drive built in (37 Cronus, 38 Typhon, 40 Nemesis);
         /// remake mods add or remove them (ships.json "integrated": "khadorDrive", Modding.ModContent).</summary>
         [System.NonSerialized] public HashSet<int> IntegratedDrives = new HashSet<int>(DefaultIntegratedDrives);
+        // One reserved, empty equipment place per configured Shop.KindOf value.
+        [System.NonSerialized] public Dictionary<int, HashSet<int>> EquipmentBays = new Dictionary<int, HashSet<int>>();
         /// <summary>Ship::hasCloakIntegrated: the ships with a cloak built in, by ship index the cloak item whose stats it has
         /// (44 Specter and 49 Scimitar: the U'tool, 95); remake mods add or remove them ("integrated": "cloak").</summary>
         [System.NonSerialized] public Dictionary<int, int> IntegratedCloaks = new Dictionary<int, int>(DefaultIntegratedCloaks);
