@@ -1,7 +1,7 @@
 // CapitalShipsTests.cs
 // Feature: CLAUDE.md "NPCs and combat" > Capital ships and pirate bases (the original's specials), Capital ship
 // enhancements, Fleet battles (remake): TrafficPlan.AddCapitalShipAt / AddFleetBattle and World.CapitalShips (Enhance,
-// LoopAround, LaunchShip / PadSet / HasDeck / Killable, BattleBounty, RollLoot, Store, ResupplyOffers, Buy, UnitPrice).
+// LoopAround, LaunchShip / PadSet / HasDeck / Killable, Provoked, BattleBounty, RollLoot, Store, ResupplyOffers, Buy, UnitPrice).
 // Expected values: Reference/research/npc_combat_specials.md 2.2-2.4 (the turret tables 0x253604 / 0x253544 / 0x2536ac,
 // 1000 HP, scale 6, turret_002 / turret_003, the battleship's hull 25 x (4 cm + 14 rank + 20)), CLAUDE.md "Capital ship
 // enhancements" (escorts 3 + rank / 7, +1 Hard / Extreme, +2 carrier, hull x1.5, gun x1.3; turrets (500 + 50 rank) x
@@ -267,6 +267,17 @@ namespace GoF2Remake.Tests
         {
             InFreePlay(rank);
             Assert.AreEqual(bounty, CapitalShips.BattleBounty);
+        }
+
+        [Test]
+        public void ProvokedByLockedHitsNotByStrays()
+        {
+            const int hull = 60000;   // 0.5 % = 300, 5 % = 3000
+            Assert.IsTrue(CapitalShips.Provoked(3, 30, 30, hull), "3 hits with it locked");
+            Assert.IsTrue(CapitalShips.Provoked(1, 300, 300, hull), "0.5 % of the hull with it locked");
+            Assert.IsFalse(CapitalShips.Provoked(0, 0, 2999, hull), "an auto turret's strays: many hits, under 5 %");
+            Assert.IsTrue(CapitalShips.Provoked(0, 0, 3000, hull), "5 % from strays");
+            Assert.IsTrue(CapitalShips.Provoked(0, 0, 500, 1000), "a small hull still takes 500 of strays");
         }
 
         [Test]
