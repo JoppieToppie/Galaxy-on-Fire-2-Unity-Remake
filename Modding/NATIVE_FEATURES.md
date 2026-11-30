@@ -292,3 +292,25 @@ The first example replaces an intrinsic Khador Drive with an empty jump-drive ba
 ## Original fighter hull traffic
 
 Original ship overrides now accept explicit `traffic.races` and `traffic.weight` for ordinary fighter selection (patrols, escorts, raiders and other native fighter rolls). For example, `{ "override": 37, "traffic": { "races": ["my_mod:grey"], "weight": 1 } }`. Race references accept numeric IDs, race words or qualified mod IDs. Weight zero disables this candidate; an empty race array clears the explicit assignment. No original hull becomes eligible merely because it has weapon configuration. Stock capital/freighter hulls and capital/freighter ship classes are excluded. A custom race uses its available candidate pool regardless of the global mod-traffic chance. Other factions' traffic and ordinary freight remain independent.
+
+
+## Racial mission progression
+
+Bar mission graphs use their existing `starts` condition and `once` flag for progression. For example:
+
+```json
+{
+  "format": "gof2mission",
+  "kind": "mission",
+  "title": "Ancient Secrets",
+  "starts": "rank >= 15 and standing(my_mod:grey) >= 60 and missionscompleted(my_mod:grey) >= 30 and quest(grey_recovery) == 2",
+  "once": true,
+  "steps": []
+}
+```
+
+The Mod Builder's **Starts when** field accepts this expression. All requirements connected with `and` must hold. The usual race eligibility list is independent. `missionscompleted(race)` counts successful ordinary freelance missions only (including eligible squad members), not named graph missions, failures or abandonments. `quest(name) == 2` checks successful named graph completion; a repeating graph can satisfy prerequisites, too. Use the mission filename without extension. `once` prevents another acceptance after success; it does not prevent retry after failure. Older saves start with zero racial service because their total mission count does not identify commissioning races.
+
+In persistent multiplayer worlds, the server filters offers per requesting character and rechecks every squad member at acceptance. Rank comes from the host's live character or the latest accepted server profile save; standing comes from the native profile reputation system. Server-owned service totals, freelance completion IDs and named graph completions are persisted in accounts.json against the character's unique profile, not supplied by the client save. Existing race-origin precompleted missions satisfy prerequisites. Dedicated and persistent hosted sessions require a controlling profile for gated missions; unprofiled sessions can still play ungated missions. Built-in multiplayer examples retain their existing behaviour. Multiplayer gating supports rank, standing(race), missionscompleted(race), quest(name), numeric arithmetic/comparisons, and boolean operators; unsupported expressions fail closed rather than evaluate against the host's character. Single-player conditions retain the existing broader expression vocabulary.
+
+For custom factions whose civilian species differs from their borrowed visual look, add `"civilianSpecies": 7` to the race definition (stock species IDs 0–7; Grey is 7, Octopod is 4). A civilian of that species in the faction's own orbit commissions a mission on behalf of that custom faction; the visual species remains unchanged. Other visiting species count toward their own commissioning race, not the orbit owner. A generated custom commission is checked against the commissioning station's owner and configured species on the server. The ordinary freelance protocol still relies on the client's accepted mission and result reports; the new ledger prevents client-uploaded counters and duplicate recorded IDs, but does not make legacy freelance objective simulation fully server-authoritative.
