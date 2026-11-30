@@ -138,8 +138,9 @@ namespace GoF2Remake.Events
                         var allowed = new List<string>();
                         foreach (var entry in raceArray)
                         {
-                            string reference = Ref(entry);
-                            if (reference.Length == 0 || reference.Contains(",") || reference.Contains("\\n") || reference.Contains("\\r"))
+                            string reference = entry is JValue v && (v.Type == JTokenType.Integer || v.Type == JTokenType.String)
+                                ? v.ToString(CultureInfo.InvariantCulture).Trim() : "";
+                            if (!EventRunner.MissionInfo.ValidRaceReference(reference))
                                 problems.Add("Invalid race reference in races.");
                             else allowed.Add(reference);
                         }
