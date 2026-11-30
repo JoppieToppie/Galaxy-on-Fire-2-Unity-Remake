@@ -130,7 +130,7 @@ namespace GoF2Remake.Events
                 {
                     Line("mission kind mission");
                     Line("mission title " + title);
-                    // Single player: offered only while startsWhen holds; once: never again once completed.
+                    // Per-character mission eligibility in single player and persistent multiplayer.
                     string barStarts = Str(o, "startsWhen").Trim();
                     if (barStarts.Length > 0) Line("mission starts " + Expr(barStarts));
                     if (Bool(o, "once", false)) Line("mission once");
