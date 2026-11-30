@@ -352,7 +352,7 @@ namespace GoF2Remake.Data
             var order = new List<int>();
             if (equipment == null) return order;
             for (int i = 0; i < equipment.Count; i++)
-                if ((equipment[i].builtIn || IntegratedWeaponDefault(db, Session.ShipIndex, equipment[i]) != null) &&
+                if ((equipment[i].builtIn || IntegratedItemDefault(db, Session.ShipIndex, equipment[i]) != null) &&
                     !TakesSlot(db, equipment[i]) && TypeOfItem(db, equipment[i].item) == type) order.Add(i);
             // A replacement stays on its original physical mount, even when identical factory weapons are present.
             order = order.OrderBy(i => equipment[i].integratedMount > 0 ? equipment[i].integratedMount : int.MaxValue).ToList();
@@ -439,20 +439,32 @@ namespace GoF2Remake.Data
             return list.OrderBy(i => Session.Equipment[i].integratedMount > 0 ? Session.Equipment[i].integratedMount : int.MaxValue).ToList();
         }
 
-        /// <summary>The original weapon for a dedicated mount on this hull, or null for ordinary fittings and rentals.</summary>
-        public static ItemStack IntegratedWeaponDefault(Database db, int ship, ItemStack stack)
+        /// <summary>The original item for a dedicated factory mount on this hull, or null for ordinary fittings and rentals.</summary>
+        public static ItemStack IntegratedItemDefault(Database db, int ship, ItemStack stack)
         {
             if (db == null || stack == null || stack.integratedMount <= 0) return null;
             var list = db.BuiltInItems(ship);
             if (stack.integratedMount > list.Count) return null;
             var original = list[stack.integratedMount - 1];
-            int type = TypeOfItem(db, original.item);
-            return type >= 0 && type <= 2 && TypeOfItem(db, stack.item) == type &&
-                (!stack.builtIn || original.item == stack.item) ? original : null;
+            var factory = db.Item(original.item);
+            var fitted = db.Item(stack.item);
+            return CompatibleIntegratedItem(factory, fitted) && (!stack.builtIn || original.item == stack.item) ? original : null;
         }
 
-        /// <summary>Remake mods: one-per-ship equipment (a shield, armor, booster, scanner, drill, cloak...) can
-        /// automatically take over a built-in place. Dedicated weapons are replaced explicitly, by mount identity.</summary>
+        // Weapons match their hardpoint type; equipment must fulfil the same role (including mod device kinds).
+        static bool CompatibleIntegratedItem(ItemData factory, ItemData fitted) => factory != null && fitted != null &&
+            factory.TypeId >= 0 && factory.TypeId <= 3 && fitted.TypeId == factory.TypeId &&
+            (factory.TypeId != 3 || Shop.KindOf(factory) == Shop.KindOf(fitted));
+
+        // Preserve the public weapon helpers used by existing integrations and tests.
+        public static ItemStack IntegratedWeaponDefault(Database db, int ship, ItemStack stack) =>
+            TypeOfItem(db, stack?.item ?? -1) <= 2 ? IntegratedItemDefault(db, ship, stack) : null;
+        public bool CanReplaceIntegratedWeapon(int equipmentIndex, int item) => TypeOf(item) <= 2 && CanReplaceIntegratedItem(equipmentIndex, item);
+        public bool ReplaceIntegratedWeapon(int equipmentIndex, int item) => TypeOf(item) <= 2 && ReplaceIntegratedItem(equipmentIndex, item);
+        public int[] IntegratedWeaponReplacements(int equipmentIndex) => IntegratedItemReplacements(equipmentIndex).Where(item => TypeOf(item) <= 2).ToArray();
+
+        /// <summary>Legacy one-per-ship equipment automatically occupies a matching factory or rental place; factory
+        /// equipment is migrated to a dedicated mount identity by SyncBuiltIn.</summary>
         public static bool Replaceable(ItemData it) => it != null && it.TypeId == 3 && !Shop.CanInstallMultiple(Shop.KindOf(it));
 
         /// <summary>'e' is a fitted item in the place of one of the flown ship's built-in items (the same one-per-ship kind):
@@ -460,10 +472,17 @@ namespace GoF2Remake.Data
         public static bool InBuiltInPlace(Database db, ItemStack e)
         {
             if (e == null || e.builtIn || db == null) return false;
-            if (IntegratedWeaponDefault(db, Session.ShipIndex, e) != null) return true;
+            if (IntegratedItemDefault(db, Session.ShipIndex, e) != null) return true;
             var it = db.Item(e.item);
             if (!Replaceable(it)) return false;
-            foreach (var b in Modding.ModPvpPiracy.RentalEquipmentOccupiesSlots ? db.BuiltInItems(Session.ShipIndex) : HullBuiltInItems(db, Session.ShipIndex, Session.DeathLoaner)) if (Shop.KindOf(db.Item(b.item)) == Shop.KindOf(it)) return true;
+            var factory = db.BuiltInItems(Session.ShipIndex);
+            for (int j = 0; j < factory.Count; j++)
+                if (CompatibleIntegratedItem(db.Item(factory[j].item), it) &&
+                    !Session.Equipment.Exists(x => !x.builtIn && x.integratedMount == j + 1 && IntegratedItemDefault(db, Session.ShipIndex, x) != null)) return true;
+            // Legacy rental integrations retain their existing one-per-ship replacement rule.
+            if (!Modding.ModPvpPiracy.RentalEquipmentOccupiesSlots)
+                foreach (var b in HullBuiltInItems(db, Session.ShipIndex, Session.DeathLoaner).Skip(factory.Count))
+                    if (Shop.KindOf(db.Item(b.item)) == Shop.KindOf(it)) return true;
             return false;
         }
 
@@ -494,7 +513,7 @@ namespace GoF2Remake.Data
                 if (e.builtIn || string.IsNullOrEmpty(ClassRefusal(db, Session.ShipIndex, e.item))) continue;
                 int amount = UnitsOf(db, e);
                 Session.Equipment.RemoveAt(i);
-                RestoreIntegratedWeapon(db, e);
+                RestoreIntegratedItem(db, e);
                 if (amount > 0) Shop.AddToCargo(e.item, amount);
                 moved++;
             }
@@ -566,7 +585,7 @@ namespace GoF2Remake.Data
                     var item = db.Item(entry.item);
                     int type = item?.TypeId ?? -1;
                     if (type < 0 || type > 3) continue;
-                    if (IntegratedWeaponDefault(db, ship, entry) != null || (Replaceable(item) && integrated.Exists(e => Shop.KindOf(db.Item(e.item)) == Shop.KindOf(item)))) continue;
+                    if (IntegratedItemDefault(db, ship, entry) != null || (Replaceable(item) && integrated.Exists(e => Shop.KindOf(db.Item(e.item)) == Shop.KindOf(item)))) continue;
                     free[type]--;
                     if (type == 1 && entry.slot > 0) secondaryUsed.Add(entry.slot);
                 }
@@ -608,23 +627,33 @@ namespace GoF2Remake.Data
             foreach (var e in Session.Equipment)
             {
                 if (e.builtIn || e.integratedMount == 0) continue;
-                if (IntegratedWeaponDefault(db, Session.ShipIndex, e) != null && !replaced[e.integratedMount - 1])
+                if (IntegratedItemDefault(db, Session.ShipIndex, e) != null && !replaced[e.integratedMount - 1])
                     replaced[e.integratedMount - 1] = true;
                 else { e.integratedMount = 0; e.integratedAmmo = 0; changed = true; }
             }
             for (int j = 0; j < want.Count; j++)
             {
                 var it = db.Item(want[j].item);
-                if (Replaceable(it) && Session.Equipment.Exists(e => !e.builtIn && Shop.KindOf(db.Item(e.item)) == Shop.KindOf(it)))
-                    replaced[j] = true;
+                if (replaced[j] || !Replaceable(it)) continue;
+                // Old saves used a kind-only substitution. Bind each owned item to at most one factory mount.
+                var legacy = Session.Equipment.Find(e => !e.builtIn && e.integratedMount == 0 && Shop.KindOf(db.Item(e.item)) == Shop.KindOf(it));
+                if (legacy == null) continue;
+                replaced[j] = true;
+                if (j < integratedCount)
+                {
+                    var original = Session.Equipment.Find(e => e.builtIn && (e.integratedMount == j + 1 || e.integratedMount == 0 && e.item == want[j].item));
+                    legacy.integratedMount = j + 1;
+                    legacy.integratedAmmo = Stacked(db, want[j].item) ? Mathf.Max(0, original?.amount ?? want[j].amount) : 0;
+                    changed = true;
+                }
             }
-            // Match identified factory weapons first, so repeated identical items cannot take each other's mounts.
+            // Match identified factory items first, so repeated identical items cannot take each other's mounts.
             for (int i = 0; i < Session.Equipment.Count; i++)
             {
                 var e = Session.Equipment[i];
                 if (!e.builtIn || e.integratedMount == 0) continue;
                 int k = e.integratedMount - 1;
-                if (IntegratedWeaponDefault(db, Session.ShipIndex, e) != null && !matched[k] && !replaced[k]) matched[k] = true;
+                if (IntegratedItemDefault(db, Session.ShipIndex, e) != null && !matched[k] && !replaced[k]) matched[k] = true;
                 else { Session.Equipment.RemoveAt(i--); changed = true; }
             }
             for (int i = 0; i < Session.Equipment.Count; i++)
@@ -635,7 +664,7 @@ namespace GoF2Remake.Data
                 for (int j = 0; j < want.Count; j++) if (!matched[j] && !replaced[j] && want[j].item == e.item) { k = j; break; }
                 if (k < 0) { Session.Equipment.RemoveAt(i--); changed = true; continue; }
                 matched[k] = true;
-                if (k < integratedCount && TypeOfItem(db, e.item) <= 2) { e.integratedMount = k + 1; changed = true; }
+                if (k < integratedCount && TypeOfItem(db, e.item) <= 3) { e.integratedMount = k + 1; changed = true; }
             }
             int at = 0;
             while (at < Session.Equipment.Count && Session.Equipment[at].builtIn) at++;
@@ -651,7 +680,7 @@ namespace GoF2Remake.Data
                     if (Session.Equipment.Count(e => TakesSlot(db, e) && TypeOfItem(db, e.item) == type) >= limit) continue;
                 }
                 Session.Equipment.Insert(at++, new ItemStack(want[j].item, want[j].amount) { builtIn = true, slot = want[j].slot,
-                    integratedMount = j < integratedCount && TypeOfItem(db, want[j].item) <= 2 ? j + 1 : 0 });
+                    integratedMount = j < integratedCount && TypeOfItem(db, want[j].item) <= 3 ? j + 1 : 0 });
                 changed = true;
             }
             var slots = Modding.KitRules.Slots(db.Ship(Session.ShipIndex));
@@ -809,7 +838,7 @@ namespace GoF2Remake.Data
             var invalid = new List<ItemStack>();
             foreach (var e in Session.Equipment)
             {
-                if (e.builtIn || IntegratedWeaponDefault(db, Session.ShipIndex, e) != null || db.Item(e.item)?.TypeId != 1) continue;
+                if (e.builtIn || IntegratedItemDefault(db, Session.ShipIndex, e) != null || db.Item(e.item)?.TypeId != 1) continue;
                 if (e.slot > 0 && e.slot <= capacity && Modding.ShipClassRules.SecondarySlotFits(db.Item(e.item), ship, e.slot) && used.Add(e.slot)) continue;
                 invalid.Add(e);
             }
@@ -836,16 +865,18 @@ namespace GoF2Remake.Data
             return 0;
         }
 
-        /// <summary>Only a compatible owned weapon can replace the selected dedicated factory mount. Rentals are excluded.</summary>
-        public bool CanReplaceIntegratedWeapon(int equipmentIndex, int item)
+        /// <summary>Only a compatible owned item can replace the selected dedicated factory mount. Rentals are excluded.</summary>
+        public bool CanReplaceIntegratedItem(int equipmentIndex, int item)
         {
             if (equipmentIndex < 0 || equipmentIndex >= Session.Equipment.Count || !Session.Cargo.Exists(e => e.item == item && e.amount > 0 && !e.builtIn)) return false;
             var current = Session.Equipment[equipmentIndex];
-            var original = IntegratedWeaponDefault(db, Session.ShipIndex, current);
+            var original = IntegratedItemDefault(db, Session.ShipIndex, current);
             var data = db.Item(item);
-            if (original == null || data == null || current.item == item || data.TypeId != TypeOf(current.item) ||
+            if (original == null || !CompatibleIntegratedItem(db.Item(original.item), data) || current.item == item ||
                 (!current.builtIn && !IsSaleable(current.item)) || !Modding.ModContent.ItemAvailableFor(item, "equipment") ||
-                !string.IsNullOrEmpty(ClassRefusal(db, Session.ShipIndex, item))) return false;
+                !string.IsNullOrEmpty(ClassRefusal(db, Session.ShipIndex, item)) ||
+                (GalaxyMap.IsKhadorDrive(item) && GalaxyMap.HasIntegratedDrive(Session.ShipIndex))) return false;
+            if (Replaceable(data) && Session.Equipment.Where((e, i) => i != equipmentIndex).Any(e => Shop.Replaces(data, db.Item(e.item)))) return false;
             // Keep the existing secondary duplicate policy; integrated mounts are outside numbered slot reservations.
             if (data.TypeId == 1 && !Shop.CanInstallMultiple(Shop.KindOf(data)) &&
                 Session.Equipment.Where((e, i) => i != equipmentIndex).Any(e => Shop.Replaces(data, db.Item(e.item))) &&
@@ -853,21 +884,21 @@ namespace GoF2Remake.Data
             return true;
         }
 
-        public int[] IntegratedWeaponReplacements(int equipmentIndex) => Session.Cargo
-            .Where(e => e.amount > 0 && CanReplaceIntegratedWeapon(equipmentIndex, e.item)).Select(e => e.item).Distinct().ToArray();
+        public int[] IntegratedItemReplacements(int equipmentIndex) => Session.Cargo
+            .Where(e => e.amount > 0 && CanReplaceIntegratedItem(equipmentIndex, e.item)).Select(e => e.item).Distinct().ToArray();
 
-        public bool ReplaceIntegratedWeapon(int equipmentIndex, int item)
+        public bool ReplaceIntegratedItem(int equipmentIndex, int item)
         {
-            if (!CanReplaceIntegratedWeapon(equipmentIndex, item)) return false;
+            if (!CanReplaceIntegratedItem(equipmentIndex, item)) return false;
             var old = Session.Equipment[equipmentIndex];
             var cargo = Session.Cargo.Find(e => e.item == item && e.amount > 0 && !e.builtIn);
             if (cargo == null) return false;
             int amount = Stacked(db, item) ? cargo.amount : 1;
             cargo.amount -= amount;
             if (cargo.amount <= 0) Session.Cargo.Remove(cargo);
-            // The factory weapon never enters cargo. Only a previously purchased replacement can be returned.
+            // The factory item never enters cargo. Only a previously purchased replacement can be returned.
             var replacement = new ItemStack(item, amount) { integratedMount = old.integratedMount,
-                integratedAmmo = old.builtIn ? (TypeOf(old.item) == 1 ? Mathf.Max(0, old.amount) : 0) : old.integratedAmmo };
+                integratedAmmo = old.builtIn ? (Stacked(db, old.item) ? Mathf.Max(0, old.amount) : 0) : old.integratedAmmo };
             Session.Equipment[equipmentIndex] = replacement;
             if (!old.builtIn && UnitsOf(db, old) > 0) AddToCargo(old.item, UnitsOf(db, old));
             Session.SeenItems.Add(item);
@@ -876,12 +907,12 @@ namespace GoF2Remake.Data
             return true;
         }
 
-        static void RestoreIntegratedWeapon(Database db, ItemStack replacement)
+        static void RestoreIntegratedItem(Database db, ItemStack replacement)
         {
             if (replacement.builtIn) return;
-            var original = IntegratedWeaponDefault(db, Session.ShipIndex, replacement);
+            var original = IntegratedItemDefault(db, Session.ShipIndex, replacement);
             if (original == null || Session.Equipment.Exists(e => e.integratedMount == replacement.integratedMount)) return;
-            Session.Equipment.Add(new ItemStack(original.item, TypeOfItem(db, original.item) == 1 ?
+            Session.Equipment.Add(new ItemStack(original.item, Stacked(db, original.item) ?
                 Mathf.Max(0, replacement.integratedAmmo) : original.amount) { builtIn = true, integratedMount = replacement.integratedMount });
         }
 
@@ -902,6 +933,18 @@ namespace GoF2Remake.Data
             // (SyncBuiltIn sets the built-in one aside); one fitted there already is swapped as usual.
             // Remake: more of a mounted consumable device join its stack (like bought missiles of a mounted type).
             if (Shop.IsConsumableDevice(it) && Session.Equipment.Exists(e => e.item == item)) return Result.Ok;
+            // Single-install equipment upgrades must replace the factory fitting, even if ordinary slots are free.
+            if (Replaceable(it))
+            {
+                int integrated = Session.Equipment.FindIndex(e => IntegratedItemDefault(db, Session.ShipIndex, e) != null &&
+                    CompatibleIntegratedItem(db.Item(e.item), it));
+                if (integrated >= 0)
+                {
+                    if (!CanReplaceIntegratedItem(integrated, item)) return Result.NotMountable;
+                    swapWith = integrated;
+                    return Result.Swap;
+                }
+            }
             if (InBuiltInPlace(db, new ItemStack(item, 1)))
             {
                 swapWith = Session.Equipment.FindIndex(e => !e.builtIn && Shop.KindOf(db.Item(e.item)) == Shop.KindOf(it));
@@ -920,7 +963,7 @@ namespace GoF2Remake.Data
                     for (int i = 0; i < Session.Equipment.Count; i++)
                     {
                         var e = Session.Equipment[i];
-                        if (IntegratedWeaponDefault(db, Session.ShipIndex, e) != null ||
+                        if (IntegratedItemDefault(db, Session.ShipIndex, e) != null ||
                             (e.builtIn ? !RentalBuiltIn(db, e) : !IsSaleable(e.item)) || !Shop.Replaces(it, db.Item(e.item))) continue;
                         if (type == 1 && (positions[i] < 0 || positions[i] >= SlotCount(1) ||
                             !Modding.ShipClassRules.SecondarySlotFits(it, db.Ship(Session.ShipIndex), positions[i] + 1))) continue;
@@ -931,9 +974,9 @@ namespace GoF2Remake.Data
             }
             if (BayTakes(db, Session.ShipIndex, item, Session.Equipment)) return Result.Ok;   // the cloak bay (remake option)
             if (type == 1 ? FreeSecondarySlot(item) > 0 : MountedOfType(type).Count < SlotCount(type)) return Result.Ok;
-            // Prefer ordinary fitting slots; offer a dedicated weapon swap when none are available.
+            // Prefer ordinary fitting slots; offer a compatible dedicated swap when none are available.
             for (int i = 0; i < Session.Equipment.Count; i++)
-                if (CanReplaceIntegratedWeapon(i, item)) { swapWith = i; return Result.Swap; }
+                if (CanReplaceIntegratedItem(i, item)) { swapWith = i; return Result.Swap; }
             if (type == 1) return Result.NoFreeSlot;
             // A paid primary (or another compatible fitting type) may displace a rental
             // when all ordinary slots are occupied. The rental never enters the hold.
@@ -960,8 +1003,8 @@ namespace GoF2Remake.Data
         public bool Swap(int equipmentIndex, int item)
         {
             if (equipmentIndex < 0 || equipmentIndex >= Session.Equipment.Count || CargoOf(item) <= 0) return false;
-            if (IntegratedWeaponDefault(db, Session.ShipIndex, Session.Equipment[equipmentIndex]) != null)
-                return ReplaceIntegratedWeapon(equipmentIndex, item);
+            if (IntegratedItemDefault(db, Session.ShipIndex, Session.Equipment[equipmentIndex]) != null)
+                return ReplaceIntegratedItem(equipmentIndex, item);
             bool rental = RentalBuiltIn(db, Session.Equipment[equipmentIndex]);
             if (Session.Equipment[equipmentIndex].builtIn && !rental) return false;
             if (CanMount(item, out int expected) != Result.Swap || expected != equipmentIndex ||
@@ -1001,7 +1044,7 @@ namespace GoF2Remake.Data
             // out a free missile); other items as 1 unit.
             int amount = UnitsOf(db, e);
             if (amount > 0) AddToCargo(e.item, amount);
-            RestoreIntegratedWeapon(db, e);
+            RestoreIntegratedItem(db, e);
             SyncBuiltIn(db);   // a fitted item in a built-in one's place gone: the built-in one is back
         }
 
@@ -1047,7 +1090,7 @@ namespace GoF2Remake.Data
             {
                 var e = Session.Equipment[i];
                 if (e.item != item) continue;
-                if (!e.builtIn && IntegratedWeaponDefault(db, Session.ShipIndex, e) == null && (positions[i] < 0 || positions[i] >= capacity ||
+                if (!e.builtIn && IntegratedItemDefault(db, Session.ShipIndex, e) == null && (positions[i] < 0 || positions[i] >= capacity ||
                     !Modding.ShipClassRules.SecondarySlotFits(data, ship, positions[i] + 1))) continue;
                 target ??= e;
             }
@@ -1254,7 +1297,7 @@ namespace GoF2Remake.Data
             for (int i = 0; i < mounted.Count; i++)
             {
                 // A stored hull keeps its own dedicated replacements; moving gear to a different hull never transfers the factory mount.
-                if (mount == null || IntegratedWeaponDefault(db, ship, mounted[i]) == null)
+                if (mount == null || IntegratedItemDefault(db, ship, mounted[i]) == null)
                 { mounted[i].integratedMount = 0; mounted[i].integratedAmmo = 0; }
                 mounted[i].slot = mount == null || (reserved && TypeOf(mounted[i].item) == 1) ? at[i] + 1 : 0;
             }
@@ -1264,7 +1307,7 @@ namespace GoF2Remake.Data
             {
                 int type = TypeOf(e.item);
                 if ((!dismount || !IsSaleable(e.item)) && (reserved && type == 1 ||
-                    IntegratedWeaponDefault(db, ship, e) != null || MountedOfType(type).Count < SlotCount(type) || BayTakes(db, ship, e.item, Session.Equipment))) Session.Equipment.Add(e);
+                    IntegratedItemDefault(db, ship, e) != null || MountedOfType(type).Count < SlotCount(type) || BayTakes(db, ship, e.item, Session.Equipment))) Session.Equipment.Add(e);
                 else if (UnitsOf(db, e) > 0) AddToCargo(e.item, UnitsOf(db, e));
             }
             Session.Equipment = Session.Equipment.OrderBy(e => listOrder.IndexOf(e)).ToList();
