@@ -38,7 +38,8 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   | answers` with `answer <k>` / `end` blocks (each answer runs its block as a thread for that player; the flow waits for all
   answers or the time), `vote ...` with `choice <k>` / `end` blocks (the most picked answer's block, a tie at random, `choice 0`
   when nobody voted), `startevent <name> [setting=value ...]` (ends this event, starts that one with the same starter; 5 a
-  second at most), `points <players> <n>`,
+  second at most), `points <players> <n>`, `record <players> <board> <value> [high]` (a records board's time or score,
+  multiplayer-progression.md "Records"),
   `scoreboard on [title] / off` (every player's screen, `NetAdmin.Order.Scoreboard` -> `EventScreen`, the top 10 by the score
   mode, sent when it changes and every 5 s), `stop`, `score <kills | time | points>`, `winner [kills | time | points]` ("The
   winner is X with N kills" on screen and in the chat). Each line may end in `#@<node id>` (the live view). Expressions:

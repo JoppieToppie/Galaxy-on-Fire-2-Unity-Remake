@@ -22,6 +22,20 @@ namespace GoF2Remake.Multiplayer
         public List<int> points = new List<int>();
         public List<float> presence = new List<float>();
         public List<long> counted = new List<long>();
+        /// <summary>Each entry's squad (0: none), for the alliance bonus (NetWorld.EndEvent).</summary>
+        public List<int> squads = new List<int>();
+        /// <summary>A nemesis (NetWorldNemesis): its own title and boss name, its rank, hull / gun factors and bounty.</summary>
+        public string title = "", bossName = "";
+        public int rank;
+        public float hull = 1f, guns = 1f;
+        public long bounty;
+        public bool bossDown;
+        /// <summary>A heist (NetWorldHeist): the carrier's key and name (none: the cargo floats at cargoStation / cargoAt, game
+        /// coordinates; not placed yet while cargoStation is -2).</summary>
+        public string carrier = "", carrierName = "";
+        public int cargoStation = -2;
+        public float cargoX, cargoY, cargoZ;
+        public double nextHeistNews;
     }
 
     /// <summary>The running operation.</summary>
@@ -74,6 +88,21 @@ namespace GoF2Remake.Multiplayer
         public long warChest, sponsorPool;
         public int donationWeek = -1;
         public List<string> donations = new List<string>();
+        /// <summary>The records boards (NetWorldRecords): "board|key|name|value", ten a board.</summary>
+        public List<string> records = new List<string>();
+        /// <summary>Market orders (NetMarket).</summary>
+        public List<MarketOrder> market = new List<MarketOrder>();
+        public int marketSerial;
+    }
+
+    /// <summary>A sell order at a station (NetMarket): the goods are the server's until bought or cancelled.</summary>
+    [Serializable]
+    public class MarketOrder
+    {
+        public int id, station, item, amount;
+        public long price;
+        public string key = "", name = "";
+        public double posted;
     }
 
     // ---- published to every game
@@ -113,6 +142,9 @@ namespace GoF2Remake.Multiplayer
         public float hull = 1f, guns = 1f;
         public double start, end;
         public bool bossSeen, enemyCapitalSeen, allyCapitalSeen, climax;
+        /// <summary>A heist: where the hot cargo is (its carrier's orbit, -1 none), who carries it.</summary>
+        public int carrierStation = -1;
+        public string carrierName = "";
 
         /// <summary>The batch tags (SpawnSpec.eventTag): enemies, the enemy boss / capital ship, allies, the allied capital ship.</summary>
         public int EnemyTag => tag;

@@ -238,6 +238,13 @@ fleet battles). A won battle gives every pilot a renown bonus for some hours. Pl
 - `/world reload`: reads the files below again.
 - `/world donate <credits>` (pilots): credits into the server's war chest, for renown and merits; every 5 000 000 in the
   chest gives every pilot +10 % renown for 2 hours, in the donor's name.
+- `/bounty` (pilots): the nemeses at large, pirates who destroyed a pilot and now wait a day where they did it, each with
+  a bounty; `/bounty <number> <credits>` adds to one. Whoever destroys it shares the bounty; escaped, it goes to the
+  war chest.
+- `/market` (pilots, docked): the station's sell orders; `/market sell <item> <amount> <price each>` puts goods from the
+  hold on sale, `/market buy <number> [amount]`, `/market cancel <number>`, `/market all` (the cheapest anywhere). The
+  seller is paid when someone buys, even offline (at the next sign-in), less a 5 % fee. Kept in `world.json`.
+- `/records [board]`: the ten best times of the Void rifts and time trials (bar missions), kept in `world.json`.
 
 **Your own events.** A `.gof2world` file in the server's `Events` folder (where the `.gof2event` graphs go: `Events` in
 the game's data folder, or next to the server's executable), or in a mod's `events/` folder, adds battles and

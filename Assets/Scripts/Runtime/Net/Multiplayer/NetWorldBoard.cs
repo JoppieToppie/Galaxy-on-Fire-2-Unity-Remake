@@ -89,8 +89,10 @@ namespace GoF2Remake.Multiplayer
                 {
                     id = e.id, station = e.station, state = e.state, killed = e.killed, budget = e.budget, race = d.race, alive = d.alive,
                     alivePerPlayer = d.alivePerPlayer, maxAlive = d.maxAlive, allyRace = d.allyRace, allies = d.allies, tag = TagBase + e.id * 4,
-                    key = d.key, title = Cut(d.title, 48), text = Cut(d.text, 160), kind = d.kind, boss = d.boss, bossName = Cut(d.bossName, 32),
-                    ships = d.ships.Take(12).ToList(), hull = d.hull, guns = d.guns, start = e.start, end = e.end,
+                    key = d.key, title = Cut(e.title.Length > 0 ? e.title : d.title, 48), text = Cut(d.text, 160), kind = d.kind, boss = d.boss,
+                    bossName = Cut(e.bossName.Length > 0 ? e.bossName : d.bossName, 32),
+                    ships = d.ships.Take(12).ToList(), hull = d.hull * e.hull, guns = d.guns * e.guns, start = e.start, end = e.end,
+                    carrierStation = d.kind == "heist" ? (e.carrier.Length > 0 ? CarrierStation(e) : e.cargoStation) : -1, carrierName = Cut(e.carrierName, 24),
                     bossSeen = e.bossSeen, enemyCapitalSeen = e.enemyCapitalSeen, allyCapitalSeen = e.allyCapitalSeen, climax = e.climax,
                 });
             }

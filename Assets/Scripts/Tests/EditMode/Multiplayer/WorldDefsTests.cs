@@ -38,6 +38,28 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void TheHeistAndTheNemesisAreBuiltIn()
+        {
+            WorldDefs.Load();
+            var heist = WorldDefs.Event("hot_cargo");
+            Assert.IsNotNull(heist);
+            Assert.AreEqual("heist", heist.kind);
+            Assert.Greater(heist.weight, 0, "picked as a skirmish");
+            var nemesis = WorldDefs.Event(NetWorld.NemesisKey);
+            Assert.IsNotNull(nemesis);
+            Assert.AreEqual("nemesis", nemesis.kind);
+            Assert.AreEqual(0, nemesis.weight, "only raised by a pilot's death, never picked");
+            Assert.IsNotNull(Modding.ModNpcShips.Get(nemesis.boss), "its boss is an NPC ship type");
+        }
+
+        [Test]
+        public void RecordTimesReadAsMinutesAndSeconds()
+        {
+            Assert.AreEqual("1:05.3", NetWorld.RecordValue(65.3, false));
+            Assert.AreEqual("0:09.0", NetWorld.RecordValue(9, false));
+        }
+
+        [Test]
         public void TheContactsFinalesAreWorldEvents()
         {
             WorldDefs.Load();

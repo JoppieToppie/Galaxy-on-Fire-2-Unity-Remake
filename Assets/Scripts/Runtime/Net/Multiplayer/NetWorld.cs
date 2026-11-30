@@ -55,6 +55,7 @@ namespace GoF2Remake.Multiplayer
         {
             running = !NetGame.CoopSession;
             published = null;
+            downed.Clear(); pvpDowned.Clear(); marketPays.Clear(); latePays.Clear(); memoryRecords.Clear();   // a new session's client ids
             if (!running) { save = null; return; }
             WorldDefs.Load();
             save = null;
@@ -80,7 +81,10 @@ namespace GoF2Remake.Multiplayer
             foreach (var e in s.events)
             {
                 e.keys ??= new List<string>(); e.names ??= new List<string>(); e.points ??= new List<int>();
-                e.presence ??= new List<float>(); e.counted ??= new List<long>();
+                e.presence ??= new List<float>(); e.counted ??= new List<long>(); e.squads ??= new List<int>();
+                e.title ??= ""; e.bossName ??= ""; e.carrier ??= ""; e.carrierName ??= "";
+                if (e.hull <= 0f) e.hull = 1f;
+                if (e.guns <= 0f) e.guns = 1f;
                 int n = e.keys.Count;
                 if (e.names.Count != n || e.points.Count != n || e.presence.Count != n) { e.keys.Clear(); e.names.Clear(); e.points.Clear(); e.presence.Clear(); }
             }
@@ -92,7 +96,7 @@ namespace GoF2Remake.Multiplayer
             if (s.hasOp && (s.op == null || WorldDefs.Operation(s.op.key) == null)) { s.hasOp = false; s.op = null; }
             s.pending ??= new List<WorldPending>();
             s.board ??= new List<string>(); s.lastBoard ??= new List<string>(); s.history ??= new List<string>();
-            s.donations ??= new List<string>();
+            s.donations ??= new List<string>(); s.records ??= new List<string>(); s.market ??= new List<MarketOrder>();
             if (s.goalScale <= 0f) s.goalScale = 1f;
         }
 
@@ -117,10 +121,11 @@ namespace GoF2Remake.Multiplayer
             double now = Now;
             if (save.bonusUntil > 0 && now >= save.bonusUntil) { save.bonus = 0f; save.bonusUntil = 0; dirty = true; }
             TickEvents(now, step);
+            TickNemeses(now);
             TickOperation(now);
             TickSkirmish(now);
             if ((boardTimer -= step) <= 0f) { boardTimer = 10f; TickBoard(); }
-            if ((pendingTimer -= step) <= 0f) { pendingTimer = 5f; DeliverPending(); ExpireCharges(); }
+            if ((pendingTimer -= step) <= 0f) { pendingTimer = 5f; DeliverPending(); ExpireCharges(); ExpireMarketPays(); }
             Publish();
             if ((saveTimer -= step) <= 0f || (dirty && saveTimer < 25f)) { saveTimer = 30f; if (dirty) Save(); }
         }

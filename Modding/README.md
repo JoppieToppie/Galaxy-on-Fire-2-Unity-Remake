@@ -3782,7 +3782,10 @@ The game's own are the full example (`builtin.json` in the game's `Resources/GoF
 Events:
 - `kind`: `waves` (enemies keep coming until `budget` + `budgetPerPlayer` x the pilots there are destroyed, then the boss),
   `fleet` (a Terran capital ship and its wing fight a Vossk battleship and its wing; the players win by destroying the Vossk
-  capital ship and lose with the Terran one), or `graph` (your event graph `graph`, with `settings` like `/event`'s).
+  capital ship and lose with the Terran one), `graph` (your event graph `graph`, with `settings` like `/event`'s), or
+  `heist` (hot cargo: an orb in the orbit that a pilot grabs by flying through it and has to dock with at any other
+  station, while `alive` + `alivePerPlayer` pirates of `race` hunt it wherever it is; destroyed, the carrier drops it).
+  (`nemesis` is the game's own, raised when a pirate destroys a pilot.)
 - `race`: the enemies' race (0 Terran, 1 Vossk, 2 Nivelian, 3 Midorian, 8 pirates, a mod race's number); `ships`: their
   hulls (ships.json numbers), empty = the race's fighters. `alive` + `alivePerPlayer` x pilots fly at once, at most `maxAlive`.
 - `boss`: an NPC ship type's key ([npcships.json](#npc-ships-npcshipsjson): `pirate_boss`, `battleship`, `carrier`,

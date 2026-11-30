@@ -33,7 +33,7 @@ namespace GoF2Remake.Multiplayer
             if (save.skirmishHours <= 0f || now < save.nextSkirmish) return;
             save.nextSkirmish = now + save.skirmishHours * 3600.0;
             dirty = true;
-            if (save.events.Any(e => e.state <= 1 && !e.climax)) return;   // one skirmish at a time
+            if (save.events.Any(e => e.state <= 1 && !e.climax && e.key != NemesisKey)) return;   // one skirmish at a time (a nemesis waits beside them)
             var def = WorldDefs.Pick(WorldDefs.Events.Where(d => d.weight > 0).ToList(), d => d.weight, rng);
             if (def == null) return;
             int station = PickStation();
@@ -90,7 +90,7 @@ namespace GoF2Remake.Multiplayer
             int bossFlying = 0, enemyCapFlying = 0, allyCapFlying = 0;
             foreach (var s in EventHost.EventShips())
             {
-                if (s.tag < tag || s.tag > tag + 3 || s.station != e.station) continue;
+                if (s.tag < tag || s.tag > tag + 3 || (s.station != e.station && def.kind != "heist")) continue;
                 int part = s.tag - tag;
                 if (s.flying)
                 {
@@ -101,16 +101,19 @@ namespace GoF2Remake.Multiplayer
                 if (s.killer == ulong.MaxValue || part >= 2 || e.counted.Contains(s.key)) continue;
                 e.counted.Add(s.key);
                 if (part == 0) e.killed++;
+                else if (part == 1) e.bossDown = true;
                 var killer = NetSquad.Find(s.killer);
                 if (killer != null) e.points[Entry(e, killer)] += part == 1 ? 10 : 1;
                 dirty = true;
             }
+            if (def.kind == "heist") { RunHeist(e, def, now); return; }
             bool won, lost = false;
             if (def.kind == "fleet")
             {
                 won = e.enemyCapitalSeen && enemyCapFlying == 0;
                 lost = !won && e.allyCapitalSeen && allyCapFlying == 0;
             }
+            else if (def.kind == "nemesis") won = e.bossDown;   // a day long: its ship gone with an empty orbit isn't a win
             else won = e.killed >= e.budget && (string.IsNullOrEmpty(def.boss) || (e.bossSeen && bossFlying == 0));
             if (won) EndEvent(e, def, true, now);
             else if (lost || now >= e.end) EndEvent(e, def, false, now);
@@ -149,6 +152,8 @@ namespace GoF2Remake.Multiplayer
             int i = e.keys.IndexOf(key);
             if (i >= 0) { e.names[i] = p.DisplayName; return i; }
             e.keys.Add(key); e.names.Add(p.DisplayName); e.points.Add(0); e.presence.Add(0f);
+            while (e.squads.Count < e.keys.Count - 1) e.squads.Add(0);   // (a save from before the alliance bonus)
+            e.squads.Add(p.SquadId);
             return e.keys.Count - 1;
         }
 
@@ -160,21 +165,34 @@ namespace GoF2Remake.Multiplayer
             e.end = Math.Min(e.end, now);
             if (won) save.eventsWon++; else save.eventsLost++;
             float factor = won ? 1.5f : 1f;
+            bool nemesis = e.key == NemesisKey;
+            string title = e.title.Length > 0 ? e.title : def.title;
+            // The alliance bonus (Sea of Thieves' lesson: reward the crews who meet and don't fight): two or more crews (a
+            // squad, or a pilot alone) scored side by side: +20 % for all of them.
+            int crews = 0;
+            var seen = new HashSet<string>();
+            for (int i = 0; i < e.keys.Count; i++)
+                if (e.points[i] > 0 && seen.Add(i < e.squads.Count && e.squads[i] > 0 ? "s" + e.squads[i] : e.keys[i])) crews++;
+            if (crews >= 2) factor *= 1f + AllianceBonus;
+            int totalPoints = Math.Max(1, e.points.Sum());
             var paid = new List<string>();
             for (int i = 0; i < e.keys.Count; i++)
             {
                 int pts = e.points[i];
-                if (pts <= 0 && e.presence[i] < PresenceForReward) continue;
-                long credits = Math.Min(400000, (long)((def.credits + (long)def.creditsPerPoint * pts) * factor));
+                if (pts <= 0 && (nemesis || e.presence[i] < PresenceForReward)) continue;   // a nemesis pays its hunters only
+                long bounty = won ? e.bounty * pts / totalPoints : 0;
+                long credits = Math.Min(400000, (long)((def.credits + (long)def.creditsPerPoint * pts) * factor)) + bounty;
                 int renown = Math.Min(3000, (int)((def.renown + def.renownPerPoint * pts) * factor));
                 int tokens = Math.Min(40, (int)((def.tokens + pts / 3) * factor));
                 Pay(e.keys[i], credits, renown, tokens, string.Format(X("worldEventPaid", "{0} {1}: {2} points. +{3} cr, +{4} renown, +{5} merits."),
-                    def.title, won ? X("worldWon", "won") : X("worldLost", "lost"), pts, credits.ToString("N0"), renown, tokens));
+                    title, won ? X("worldWon", "won") : X("worldLost", "lost"), pts, credits.ToString("N0"), renown, tokens));
                 paid.Add(e.names[i]);
             }
             int best = -1;
             for (int i = 0; i < e.keys.Count; i++) if (e.points[i] > 0 && (best < 0 || e.points[i] > e.points[best])) best = i;
             string ace = best >= 0 ? string.Format(X("worldEventAce", " Top pilot: {0} ({1} points)."), NetNews.Safe(e.names[best]), e.points[best]) : "";
+            if (crews >= 2) ace += string.Format(X("worldEventAlliance", " {0} crews fought side by side: +{1} % for all of them."), crews, Mathf.RoundToInt(AllianceBonus * 100));
+            if (nemesis) { EndNemesis(e, won, ace); return; }
             if (won && def.winBonus > 0f)
             {
                 save.bonus = Mathf.Max(save.bonus, def.winBonus);

@@ -18,7 +18,8 @@ namespace GoF2Remake.Multiplayer
     {
         public string key = "", title = "", text = "";
         /// <summary>"waves" (enemies kept coming until the budget is destroyed, then the boss), "fleet" (a Terran and a Vossk
-        /// capital ship with their wings: destroy the enemy's), or "graph" (the event graph 'graph' with 'settings').</summary>
+        /// capital ship with their wings: destroy the enemy's), "graph" (the event graph 'graph' with 'settings'), "heist" (hot cargo
+        /// to carry to another station, NetWorldHeist) or "nemesis" (the built-in one only: NetWorldNemesis).</summary>
         public string kind = "waves";
         /// <summary>The enemy race (Standing: 0 Terran, 1 Vossk, 2 Nivelian, 3 Midorian, 8 pirates...).</summary>
         public int race = 8;
@@ -145,7 +146,8 @@ namespace GoF2Remake.Multiplayer
         {
             if (e == null || string.IsNullOrEmpty(e.key)) return "no key";
             e.kind = (e.kind ?? "waves").ToLowerInvariant();
-            if (e.kind != "waves" && e.kind != "fleet" && e.kind != "graph") return $"kind \"{e.kind}\" (waves, fleet or graph)";
+            if (e.kind != "waves" && e.kind != "fleet" && e.kind != "graph" && e.kind != "heist" && e.kind != "nemesis")
+                return $"kind \"{e.kind}\" (waves, fleet, graph, heist or nemesis)";
             if (e.kind == "graph" && string.IsNullOrEmpty(e.graph)) return "a graph event needs \"graph\"";
             e.ships ??= new List<int>();
             e.minutes = Mathf.Clamp(e.minutes, 3, 180);

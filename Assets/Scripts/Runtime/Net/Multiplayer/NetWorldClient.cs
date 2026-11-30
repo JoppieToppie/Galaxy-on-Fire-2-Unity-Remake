@@ -63,6 +63,8 @@ namespace GoF2Remake.Multiplayer
             var s = State;
             if (s == null) return null;
             foreach (var e in s.events) if (e.station == station && e.Running) return e;
+            // A heist's hot cargo carried away: its hunters come wherever the carrier is.
+            foreach (var e in s.events) if (e.kind == "heist" && e.Running && e.carrierStation == station) return e;
             return null;
         }
 
@@ -82,13 +84,19 @@ namespace GoF2Remake.Multiplayer
         {
             var list = Upcoming();
             if (list.Count == 0) return null;
-            var e = list[0];
+            // A nemesis waits a day for its hunter: the banner keeps to the battles.
+            var e = list.Find(x => x.kind != "nemesis");
+            if (e == null) return null;
             string where = NetNews.Place(e.station);
             if (!e.Running)
                 return string.Format(Localization.Extra("worldBannerSoon", "⚔ {0} at {1} in {2}"), e.title, where, Career.Duration(e.start - Now));
             if (e.kind == "waves")
                 return string.Format(Localization.Extra("worldBannerWaves", "⚔ {0} at {1}: {2} / {3} destroyed, {4} left"), e.title, where,
                     Mathf.Min(e.killed, e.budget), e.budget, Career.Duration(e.end - Now));
+            if (e.kind == "heist")
+                return e.carrierName.Length > 0
+                    ? string.Format(Localization.Extra("worldBannerHeistCarried", "⚔ {0}: {1} carries it at {2}, {3} left"), e.title, e.carrierName, NetNews.Place(e.carrierStation), Career.Duration(e.end - Now))
+                    : string.Format(Localization.Extra("worldBannerHeistLoose", "⚔ {0}: floating free at {1}, {2} left"), e.title, NetNews.Place(e.carrierStation >= 0 ? e.carrierStation : e.station), Career.Duration(e.end - Now));
             return string.Format(Localization.Extra("worldBannerNow", "⚔ {0} at {1}: {2} left"), e.title, where, Career.Duration(e.end - Now));
         }
 

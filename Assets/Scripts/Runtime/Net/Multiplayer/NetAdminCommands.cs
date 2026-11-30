@@ -605,6 +605,15 @@ namespace GoF2Remake.Multiplayer
         /// <summary>/pickup [players] &lt;station x y z [unmarked] [named name] | remove name | clear&gt;: a glowing orb at those
         /// game coordinates in that orbit, a named one marked on the HUD unless unmarked (EventPickups); only shown: a mission collects it with an
         /// "on near" at the same point whose steps remove it.</summary>
+        /// <summary>/record [players] &lt;board&gt; &lt;value&gt; [high]: each pilot's run on a records board (NetWorld.Record), the
+        /// answer on their screen.</summary>
+        public static string Record(string args, IPilot by) => ForTargets(args, by, false, (t, rest) =>
+        {
+            var w = rest.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            if (w.Length < 2 || !double.TryParse(w[1], NumberStyles.Float, CultureInfo.InvariantCulture, out double v)) return Usage("record");
+            EventHost.NoticeTo(t, NetWorld.Record(t, w[0], v, w.Length > 2 && w[2].Equals("high", StringComparison.OrdinalIgnoreCase)));
+            return "";
+        });
         public static string Pickup(string args, IPilot by) => ForTargets(args, by, true, (t, rest) =>
         {
             rest = rest.Trim();

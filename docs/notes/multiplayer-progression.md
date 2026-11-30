@@ -183,6 +183,45 @@ Research behind it: Elite Dangerous (Pilots Federation ranks, engineers, communi
     five a day (`Career.Train`).
   - **Investing in a contact** (Career > Contacts): 250 000 cr x (reputation level + 1) for +60 reputation, once a day
     each (`Career.Invest`).
+- **More for pilots together** (the user's request 2026-11-30: "check online for cool multiplayer features and see what
+  would fit this game", ideas from EVE, Elite, Freelancer Discovery and Sea of Thieves; the gunner seat left for later):
+  - **Nemeses** (`NetWorldNemesis.cs`, `/bounty [<number> <credits>]`): a pilot destroyed in space by anything but a player
+    (the server polls each pilot's hull; a player's kill is noted by `NetState.DestroyedByRpc` -> `NetWorld.NotePvpDeath`)
+    raises, 35 % of the time, three on the server at most, none where another event runs, a world event of the built-in
+    kind "nemesis" (builtin.json, weight 0): no waves, only its boss (`pirate_boss`, named "<pirate>, Bane of <pilot>"),
+    a day long; `WorldEventState.title` / `bossName` / `rank` / `hull` / `guns` / `bounty` override the def when published.
+    Each further pilot it destroys there ranks it up (hull 1 + 0.35 x rank, guns 1 + 0.15 x rank, +25 000 cr). It comes
+    back each time a pilot finds its orbit (`NetOrbitWorld`: a nemesis ignores `bossSeen`) and is won only when its ship
+    is killed (`bossDown`), not when it vanishes with an empty orbit. Only its hunters are paid (points > 0), the bounty
+    split by points; escaped: the bounty goes to the war chest. Bounties are charged like donations (the charge's
+    `target` is the nemesis's event id, `BountyPaid`; 5 000 cr at least). The banner skips nemeses.
+  - **Hot cargo** (`NetWorldHeist.cs`, world event kind "heist", builtin `hot_cargo`, a skirmish pick): a pickup orb
+    ("Hot cargo", `NetAdmin.Pickup` run by the server) 2.5 km from the first pilot in space there; within 150 m a pilot
+    grabs it (the server keeps the carrier, `OrbitScale.ToGame(p.Position)` against the cargo's game coordinates); the
+    carrier's orbit is published (`WorldEventPublic.carrierStation`, `NetWorldClient.RunningAt` finds the heist there) so
+    the pirates hunting it spawn wherever it is; destroyed or gone: it floats free where last seen; docked at any other
+    station: won (the carrier +20 points, squadmates +5). Players joining later don't see an orb placed before they came.
+  - **Alliance bonus** (`NetWorld.EndEvent`, Sea of Thieves' lesson): two or more crews (a squad, or a pilot alone,
+    `WorldEventState.squads`) scoring in the same world event: +20 % for all of them, said in the end announcement.
+  - **Records** (`NetWorldRecords.cs`, `/records [board]`): an event graph's `record <players> <board> <value> [high]`
+    (`NetAdmin.Record`; a `command` step) enters each pilot's time (lower wins) or score; the server keeps each board's
+    ten best (`WorldSave.records`, "board|key|name|value"; in memory without profiles), announces a new server record;
+    single player keeps the pilot's own best (PlayerPrefs `gof2.record.<board>`).
+  - **Void rifts** (`void_rift.gof2mission`, Dr. Ines Kowal, the squads' bar mission; EVE's Abyssal Deadspace): a vote
+    picks the tier (Calm I .. Abyssal IV), a wormhole into the Void, three pockets of Void ships (more with the tier, the
+    pocket and the pilots; tier 1-2 healed between them) against a timer of 330 - 30 x tier s: collapsed, the squad is
+    sent home (tier IV: destroyed) and the mission fails; cleared: 25 000 x tier² cr each, the time on
+    `Void_rift_tier_<n>`.
+  - **Time trials** (`time_trial.gof2mission`, Race Marshal Dario Reyes; a squad flies it as a relay, any of them taking
+    a gate, on its own `_squad` board): one of three courses of six pickup gates
+    in front of the station (game coordinates, `distance(@team, x, y, z) < 3000`), the clock from gate 1, a quiet orbit;
+    a missed gate (90 s) fails; up to 30 000 cr less 100 a second; the time on `Time_trial_<course>`. No ghosts yet.
+  - **Market orders** (`NetWorldMarket.cs`, `/market [sell <item> <amount> <price each> | buy <number> [amount] |
+    cancel <number> | all]`, docked): sell orders kept in `WorldSave.market`; the goods and credits move through the
+    trades' payment step (`NetState.TradePay` / `TradeDeliver` with ids from `NetWorld.MarketIdBase`; `NetTrade.Paid`
+    hands those to `MarketPaid`; a late payment goes back), the profiles' worth and saved credits with them; the seller
+    is paid 95 % through `Pay` (offline: when they next come), the 5 % a money sink; ten orders a seller; a purchase
+    holds its units while the buyer's game pays (20 s).
 - **On screen**: `WorldBanner` (the flight HUD's top: the next / running battle with its kills; the station: also the
   operation's goal and the victory bonus), the star map's marks (`StarMapOverlay.WorldMark`: an orange ⚔ at a battle,
   a blue ★ at the operation's station), rank-ups.

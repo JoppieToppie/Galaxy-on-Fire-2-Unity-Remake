@@ -6,6 +6,7 @@
 // - "waves": enemies kept flying (more with more pilots there) until the event's budget is destroyed, then its boss.
 // - "fleet": a Terran and a Vossk capital ship with their wings (TrafficPlan.AddFleetBattle), the Vossk side the enemy and
 //   reinforced by fighters until its capital ship goes.
+// - "nemesis": no waves, only its boss (NetWorldNemesis); "heist": hunters kept flying where the hot cargo is (NetWorldHeist).
 // The battle's zone is 3 km in front of the station; reinforcements come in 2.5 to 4 km out from it.
 
 using System.Collections.Generic;
@@ -63,6 +64,14 @@ namespace GoF2Remake.Multiplayer
                 SpawnFighters(e.allyRace, e.allies, DebugSpawner.Behaviour.Friendly, e.AllyTag, 1f, 1f, null);
             }
 
+            if (e.kind == "heist")
+            {
+                // The hot cargo's hunters: only where the cargo is (NetWorldHeist), two at a time.
+                if (e.carrierStation == station && enemies < want)
+                    SpawnFighters(e.race, Mathf.Min(2, want - enemies), DebugSpawner.Behaviour.Hostile, e.EnemyTag, e.hull, e.guns, e.ships);
+                return;
+            }
+
             if (e.kind == "fleet")
             {
                 if (!fleetSpawned && !e.enemyCapitalSeen && boss == 0) { fleetSpawned = true; SpawnFleet(e, station); return; }
@@ -73,7 +82,8 @@ namespace GoF2Remake.Multiplayer
             int remaining = e.budget - e.killed - enemies;
             if (remaining > 0 && enemies < want)
                 SpawnFighters(e.race, Mathf.Min(4, Mathf.Min(want - enemies, remaining)), DebugSpawner.Behaviour.Hostile, e.EnemyTag, e.hull, e.guns, e.ships);
-            else if (remaining <= 0 && !string.IsNullOrEmpty(e.boss) && boss == 0 && !e.bossSeen && !bossSpawned)
+            // (A nemesis comes back each time a pilot finds its orbit again, until somebody destroys it.)
+            else if (remaining <= 0 && !string.IsNullOrEmpty(e.boss) && boss == 0 && (!e.bossSeen || e.kind == "nemesis") && !bossSpawned)
             {
                 bossSpawned = true;
                 SpawnBoss(e);

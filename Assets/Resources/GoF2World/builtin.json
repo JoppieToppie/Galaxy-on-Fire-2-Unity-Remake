@@ -1,6 +1,24 @@
 {
   "events": [
     {
+      "key": "hot_cargo",
+      "title": "Hot Cargo",
+      "text": "A smuggler's vault is loose in the orbit. Whoever grabs it and docks at any other station gets the payout; pirates hunt the carrier.",
+      "kind": "heist", "race": 8,
+      "alive": 2, "alivePerPlayer": 1, "maxAlive": 8,
+      "minutes": 30, "weight": 8,
+      "credits": 10000, "creditsPerPoint": 3000, "renown": 60, "renownPerPoint": 15, "tokens": 3
+    },
+    {
+      "key": "nemesis",
+      "title": "Nemesis",
+      "text": "A pirate ace who destroyed a pilot here. Destroy it for the bounty on its head.",
+      "kind": "nemesis", "race": 8,
+      "boss": "pirate_boss",
+      "minutes": 1440, "weight": 0,
+      "credits": 0, "creditsPerPoint": 1500, "renown": 0, "renownPerPoint": 20, "tokens": 2
+    },
+    {
       "key": "pirate_raid",
       "title": "Pirate Raid",
       "text": "Pirates are raiding the station's traffic. The station police need every gun.",

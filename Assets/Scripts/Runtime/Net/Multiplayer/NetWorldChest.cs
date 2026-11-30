@@ -25,14 +25,18 @@ namespace GoF2Remake.Multiplayer
         const double SponsorSeconds = 2 * 3600;
 
         static int nextToken = TokenBase;
-        static readonly Dictionary<int, (string key, string name, long amount, float until)> charges = new Dictionary<int, (string, string, long, float)>();
+        /// <summary>The charges asked of the players' games; 'target' -1 a donation, else a nemesis's event id (a bounty).</summary>
+        static readonly Dictionary<int, (string key, string name, long amount, float until, int target)> charges = new Dictionary<int, (string, string, long, float, int)>();
 
         /// <summary>/world donate N: the charge asked of the player's game; the answer for now ("" = wait for it).</summary>
-        static string Donate(GoF2Remake.Events.IPilot by, string arg)
+        static string Donate(GoF2Remake.Events.IPilot by, string arg) => Charge(by, arg, MinDonation, -1);
+
+        static string Charge(GoF2Remake.Events.IPilot by, string arg, long min, int target)
         {
             if (by == null) return X("worldDonateConsole", "Only a pilot can donate.");
-            if (!long.TryParse((arg ?? "").Replace(",", "").Replace(".", "").Replace(" ", ""), out long amount) || amount < MinDonation)
-                return string.Format(X("worldDonateUsage", "/world donate <credits>: {0:N0} at least."), MinDonation);
+            if (!long.TryParse((arg ?? "").Replace(",", "").Replace(".", "").Replace(" ", ""), out long amount) || amount < min)
+                return target < 0 ? string.Format(X("worldDonateUsage", "/world donate <credits>: {0:N0} at least."), min)
+                                  : string.Format(X("bountyMin", "A bounty takes {0:N0} credits at least."), min);
             ulong client = by.OwnerClientId;
             var p = NetSquad.Find(client);
             if (p == null) return "";
@@ -46,7 +50,7 @@ namespace GoF2Remake.Multiplayer
             }
             int token = nextToken++;
             if (nextToken < TokenBase) nextToken = TokenBase;
-            charges[token] = (KeyOf(p), p.DisplayName, amount, Time.realtimeSinceStartup + ChargeSeconds);
+            charges[token] = (KeyOf(p), p.DisplayName, amount, Time.realtimeSinceStartup + ChargeSeconds, target);
             NetState.Instance?.Charge(client, token, amount);
             return "";
         }
@@ -69,7 +73,8 @@ namespace GoF2Remake.Multiplayer
                     return;
                 }
             }
-            Donated(p, c.key, c.name, c.amount);
+            if (c.target >= 0) BountyPaid(p, c.target, c.amount);
+            else Donated(p, c.key, c.name, c.amount);
         }
 
         static void Donated(NetPlayer p, string key, string name, long amount)
