@@ -510,19 +510,34 @@ namespace GoF2Remake.Multiplayer
         int stationUiSequence;
         float stationUiSentAt;
         System.Action<string> stationUiReply;
+        string stationUiCompactArgs;
+        int stationUiStorageOrbit;
+        bool stationUiStorage;
+        int lastStationStorageSequence;
+        internal bool StationStoragePending => stationUiStorage && stationUiReply != null && Time.realtimeSinceStartup - stationUiSentAt < 10f;
         internal bool RequestStationUiCommand(string command, System.Action<string> reply)
         {
             if (!IsOwner || !IsSpawned || reply == null || string.IsNullOrEmpty(command) ||
                 !command.StartsWith("/station ", System.StringComparison.OrdinalIgnoreCase)) return false;
-            if (stationUiReply != null && Time.realtimeSinceStartup - stationUiSentAt < 10f) return false;
+            if (NetStock.PriceTradePending || stationUiReply != null && Time.realtimeSinceStartup - stationUiSentAt < 10f) return false;
             string args = command.Substring(9);
             bool syncStorage = IsStorageUiCommand(args) && !IsServer;
-            int uploadSequence = syncStorage ? NetProfileClient.UploadForStationStorage() : 0;
-            if (syncStorage && uploadSequence == 0) return false;
+            bool goods = TryParseStorageGoods(args, out int storageStation, out int item, out int amount, out bool deposit);
+            bool compact = syncStorage && goods;
+            if (compact && !NetProfileClient.CanRequestCompactTrade) return false;
+            int uploadSequence = syncStorage && !compact ? NetProfileClient.UploadForStationStorage() : 0;
+            if (syncStorage && !compact && uploadSequence == 0) return false;
             stationUiReply = reply;
             stationUiSentAt = Time.realtimeSinceStartup;
             stationUiSequence = stationUiSequence == int.MaxValue ? 1 : stationUiSequence + 1;
-            if (syncStorage) NetState.Instance.RequestStationStorageRpc(stationUiSequence, args, uploadSequence);
+            stationUiStorage = syncStorage;
+            stationUiStorageOrbit = Station;
+            stationUiCompactArgs = compact ? args : null;
+            if (compact)
+                NetState.Instance.RequestStationCargoRpc(stationUiSequence, storageStation, item, amount, deposit,
+                    NetProfileClient.EconomyRevision, Session.ShipIndex, Session.Credits, Shop.CargoOf(item),
+                    System.Math.Max(0, Shop.FreeCargo(NetGame.Db)), Hangar.IsSaleable(item));
+            else if (syncStorage) NetState.Instance.RequestStationStorageRpc(stationUiSequence, args, uploadSequence);
             else StationUiCommandRpc(stationUiSequence, args);
             return true;
         }
@@ -536,6 +551,58 @@ namespace GoF2Remake.Multiplayer
                 "storage-store-hull" or "storage-take-hull" or "storage-store-large" or "storage-take-large";
         }
 
+        static bool TryParseStorageGoods(string args, out int station, out int item, out int amount, out bool deposit)
+        {
+            station = item = amount = 0; deposit = false;
+            var words = args.Split(' ');
+            if (words.Length != 4) return false;
+            string command = words[0].ToLowerInvariant();
+            deposit = command == "deposit";
+            return (deposit || command == "withdraw") && int.TryParse(words[1], out station) &&
+                int.TryParse(words[2], out item) && int.TryParse(words[3], out amount) && amount >= 1 && amount <= 500;
+        }
+
+        bool BeginStationStorageRequest(int sequence)
+        {
+            if (sequence <= 0 || (sequence <= lastStationStorageSequence && !(lastStationStorageSequence == int.MaxValue && sequence == 1))) return false;
+            lastStationStorageSequence = sequence;
+            return true;
+        }
+
+        internal void ReceiveStationCargoCommand(int sequence, int station, int item, int amount, bool deposit,
+            long revision, int ship, long balance, int cargo, int room, bool saleable)
+        {
+            if (!IsServer) return;
+            if (!BeginStationStorageRequest(sequence) || !InHangar || !NetGuard.Item(item) || amount < 1 || amount > 500 ||
+                !NetRateLimit.Allow(OwnerClientId, NetRateLimit.Kind.Command))
+            { StationUiResultRpc(sequence, "Invalid or rate-limited storage transaction."); return; }
+            var baseline = NetProfiles.CheckTradeBaseline(OwnerClientId, item, revision, ship, balance, cargo, room, saleable);
+            if (baseline == NetProfiles.TradeBaseline.NeedsUpload)
+            { StationCargoNeedsUploadRpc(sequence); return; }
+            if (baseline != NetProfiles.TradeBaseline.Match)
+            { StationUiResultRpc(sequence, "Profile update pending. Try the transfer again shortly."); return; }
+            ExecuteStationUiCommand(sequence, $"{(deposit ? "deposit" : "withdraw")} {station} {item} {amount}", rateChecked: true);
+        }
+
+        [Rpc(SendTo.Owner, InvokePermission = RpcInvokePermission.Server)]
+        void StationCargoNeedsUploadRpc(int sequence)
+        {
+            if (!IsOwner || sequence != stationUiSequence || stationUiReply == null || stationUiCompactArgs == null) return;
+            string args = stationUiCompactArgs;
+            stationUiCompactArgs = null; stationUiStorage = false;
+            int upload = InHangar && Station == stationUiStorageOrbit ? NetProfileClient.UploadForStationStorage() : 0;
+            if (upload == 0)
+            {
+                var reply = stationUiReply; stationUiReply = null;
+                reply?.Invoke("Cargo data could not synchronize. Try the transfer again.");
+                return;
+            }
+            stationUiStorage = true;
+            stationUiSentAt = Time.realtimeSinceStartup;
+            stationUiSequence = stationUiSequence == int.MaxValue ? 1 : stationUiSequence + 1;
+            NetState.Instance.RequestStationStorageRpc(stationUiSequence, args, upload);
+        }
+
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
         void StationUiCommandRpc(int sequence, string args, RpcParams rpc = default)
         {
@@ -546,19 +613,19 @@ namespace GoF2Remake.Multiplayer
         internal void ReceiveStationStorageCommand(int sequence, string args, int uploadSequence)
         {
             if (!IsServer) return;
-            if (string.IsNullOrWhiteSpace(args) || args.Length > NetGuard.MaxCommandArgs || !IsStorageUiCommand(args))
+            if (!BeginStationStorageRequest(sequence) || string.IsNullOrWhiteSpace(args) || args.Length > NetGuard.MaxCommandArgs || !IsStorageUiCommand(args))
                 StationUiResultRpc(sequence, "Invalid storage command.");
             else if (!NetProfiles.ConsumeActionUpload(OwnerClientId, uploadSequence))
                 StationUiResultRpc(sequence, "Cargo or fleet data has not synced yet. Try the transfer again.");
             else ExecuteStationUiCommand(sequence, args);
         }
 
-        void ExecuteStationUiCommand(int sequence, string args)
+        void ExecuteStationUiCommand(int sequence, string args, bool rateChecked = false)
         {
             string result;
             if (string.IsNullOrWhiteSpace(args) || args.Length > NetGuard.MaxCommandArgs)
                 result = "Invalid station command.";
-            else if (!NetRateLimit.Allow(OwnerClientId, NetRateLimit.Kind.Command))
+            else if (!rateChecked && !NetRateLimit.Allow(OwnerClientId, NetRateLimit.Kind.Command))
                 result = "Too many station requests. Try again shortly.";
             else if (!ResolveManagementCommand(ref args))
                 result = "This selection is no longer available. Refresh the page and select again.";
@@ -573,6 +640,7 @@ namespace GoF2Remake.Multiplayer
             if (!IsOwner || sequence != stationUiSequence) return;
             var reply = stationUiReply;
             stationUiReply = null;
+            stationUiStorage = false; stationUiCompactArgs = null;
             if (!string.IsNullOrEmpty(result)) NetChat.Notice(result);
             reply?.Invoke(result);
         }

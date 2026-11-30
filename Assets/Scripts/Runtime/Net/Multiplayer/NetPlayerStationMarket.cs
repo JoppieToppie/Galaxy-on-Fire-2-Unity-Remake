@@ -787,16 +787,14 @@ namespace GoF2Remake.Multiplayer
             bool buyerIsHost = NetGame.PersistentHost && by.OwnerClientId == NetGame.LocalId;
             if (!buyerIsHost)
             {
-                NetState.Instance?.SendAdmin(by.OwnerClientId, NetAdmin.Order.Credits,
-                    -(int)charge, 0, 0, "", "Station marketplace");
-                NetState.Instance?.SendAdmin(by.OwnerClientId, NetAdmin.Order.Give, listing.item, amount, 0, "", "Station marketplace");
+                NetState.Instance?.SendStationGoodsDelta(by.OwnerClientId, listing.item, amount, -charge);
             }
 
             foreach (ulong client in (paidToFaction || proceeds == 0 ? new List<ulong>() : NetProfiles.ClientsOf(seller)))
             {
                 if (!NetProfiles.Controls(client)) continue;
                 if (!(NetGame.PersistentHost && client == NetGame.LocalId))
-                    NetState.Instance?.SendAdmin(client, NetAdmin.Order.Credits, (int)proceeds, 0, 0, "", "Station marketplace");
+                    NetState.Instance?.SendStationCreditDelta(client, proceeds, "Station marketplace");
                 break;
             }
 

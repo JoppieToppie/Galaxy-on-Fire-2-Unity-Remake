@@ -754,7 +754,7 @@ namespace GoF2Remake.Multiplayer
                     return "Storage transaction could not be journalled; no cargo was taken.";
                 }
                 if (!(NetGame.PersistentHost && by.OwnerClientId == NetGame.LocalId))
-                    NetState.Instance?.SendAdmin(by.OwnerClientId, NetAdmin.Order.Take, item, amount, 0, "", "Station storage");
+                    NetState.Instance?.SendStationGoodsDelta(by.OwnerClientId, item, -amount, 0);
                 return "Stored " + amount + " x " + (NetGame.Db?.Item(item)?.name ?? ("item " + item)) + " at " + record.name + ".";
             }
 
@@ -777,7 +777,7 @@ namespace GoF2Remake.Multiplayer
                 return "Storage transaction could not be journalled; the withdrawal was cancelled.";
             }
             if (!(NetGame.PersistentHost && by.OwnerClientId == NetGame.LocalId))
-                NetState.Instance?.SendAdmin(by.OwnerClientId, NetAdmin.Order.Give, item, amount, 0, "", "Station storage");
+                NetState.Instance?.SendStationGoodsDelta(by.OwnerClientId, item, amount, 0);
             return "Withdrew " + amount + " x " + (NetGame.Db?.Item(item)?.name ?? ("item " + item)) + " from " + record.name + ".";
         }
     }

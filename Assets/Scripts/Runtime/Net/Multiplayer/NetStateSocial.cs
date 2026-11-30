@@ -256,6 +256,22 @@ namespace GoF2Remake.Multiplayer
             if (IsServer && delta != 0) StationCreditDeltaRpc(delta, reason ?? "Station transaction", RpcTarget.Single(client, RpcTargetUse.Temp));
         }
 
+        // A durable goods settlement is one receipt, not separate admin messages for credits and cargo.
+        internal void SendStationGoodsDelta(ulong client, int item, int amount, long credits)
+        {
+            if (IsServer && amount != 0) StationGoodsDeltaRpc(item, amount, credits, RpcTarget.Single(client, RpcTargetUse.Temp));
+        }
+
+        [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
+        void StationGoodsDeltaRpc(int item, int amount, long credits, RpcParams rpc = default)
+        {
+            if (!NetGuard.Item(item) || amount == 0) return;
+            if (amount > 0) Shop.AddToCargo(item, amount); else Shop.RemoveFromCargo(item, -amount);
+            Session.Credits = System.Math.Max(0L, Session.SaturatingAdd(Session.Credits, credits));
+            GoF2Remake.UI.UiHooks.StationCargoChanged?.Invoke();
+            if (credits != 0) GoF2Remake.UI.UiHooks.RefreshStationCredits?.Invoke();
+        }
+
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
         void StationCreditDeltaRpc(long delta, string reason, RpcParams rpc = default)
         {
@@ -844,6 +860,15 @@ namespace GoF2Remake.Multiplayer
             ulong client = rpc.Receive.SenderClientId;
             var pilot = NetPlayer.All.Find(player => player != null && player.IsSpawned && player.OwnerClientId == client);
             pilot?.ReceiveStationStorageCommand(sequence, args, uploadSequence);
+        }
+
+        [Rpc(SendTo.Server)]
+        internal void RequestStationCargoRpc(int sequence, int station, int item, int amount, bool deposit,
+            long revision, int ship, long balance, int cargo, int room, bool saleable, RpcParams rpc = default)
+        {
+            if (!IsServer) return;
+            var pilot = NetSquad.Find(rpc.Receive.SenderClientId);
+            pilot?.ReceiveStationCargoCommand(sequence, station, item, amount, deposit, revision, ship, balance, cargo, room, saleable);
         }
 
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
