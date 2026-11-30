@@ -31,6 +31,7 @@ namespace GoF2Remake.Modding
         public static bool DynamicFrontlines { get; private set; } = true;
         public static bool GateOnlyFrontlines { get; private set; }
         public static bool StrategicPrioritization { get; private set; } = true;
+        public static int ConsolidationPriorityPercent { get; private set; } = 90;
         public static bool LogisticalAdvantage { get; private set; } = true;
         public static int LogisticsMaxPercent { get; private set; } = 30;
         public static int LogisticsSupplyHops { get; private set; } = 3;
@@ -150,7 +151,9 @@ namespace GoF2Remake.Modding
         static readonly HashSet<int> ExtraCores = new HashSet<int>();
         static readonly HashSet<int> UnprotectedDefaultCores = new HashSet<int>();
         static readonly HashSet<int> ExplicitFrontlines = new HashSet<int>();
+        static readonly HashSet<int> StrategicSystems = new HashSet<int>();
         static readonly HashSet<int> ExcludedSystems = new HashSet<int>();
+        public static bool IsStrategicSystem(SystemData system) => system != null && StrategicSystems.Contains(system.index);
         public static bool IsExplicitFrontline(SystemData system) => system != null && ExplicitFrontlines.Contains(system.index);
         public static bool IsWarOrbit(int orbit) => orbit >= 0 && orbit < 100000;
         public static bool CanContest(SystemData system) => system != null && Participates(system.raceId) &&
@@ -173,10 +176,12 @@ namespace GoF2Remake.Modding
             DynamicFrontlines = true;
             GateOnlyFrontlines = false;
             StrategicPrioritization = LogisticalAdvantage = true;
+            ConsolidationPriorityPercent = 90;
             LogisticsMaxPercent = 30; LogisticsSupplyHops = 3;
             UnprotectedDefaultCores.Clear();
             ExtraCores.Clear();
             ExplicitFrontlines.Clear();
+            StrategicSystems.Clear();
             ExcludedSystems.Clear();
             foreach (var mod in ModManager.Active)
             {
@@ -198,22 +203,26 @@ namespace GoF2Remake.Modding
                     bool dynamicFrontlines = ModJson.Bool(options, "dynamicFrontlines", DynamicFrontlines, File);
                     bool gateOnlyFrontlines = ModJson.Bool(options, "gateOnlyFrontlines", GateOnlyFrontlines, File);
                     bool strategic = ModJson.Bool(options, "strategicPrioritization", StrategicPrioritization, File);
+                    int consolidation = Mathf.Clamp(ModJson.Int(options, "consolidationPriorityPercent", ConsolidationPriorityPercent, File), 0, 100);
                     bool logistics = ModJson.Bool(options, "logisticalAdvantage", LogisticalAdvantage, File);
                     int logisticsMax = Mathf.Clamp(ModJson.Int(options, "logisticsMaxPercent", LogisticsMaxPercent, File), 0, 50);
                     int logisticsHops = Mathf.Clamp(ModJson.Int(options, "logisticsSupplyHops", LogisticsSupplyHops, File), 1, 8);
                     var unprotected = ReadSystems(options, "unprotectedDefaultCores", mod.Id);
                     var cores = ReadSystems(options, "coreSystems", mod.Id);
                     var frontlines = ReadSystems(options, "frontlineSystems", mod.Id);
+                    var strategicSystems = ReadSystems(options, "strategicSystems", mod.Id);
                     var excluded = ReadSystems(options, "excludedSystems", mod.Id);
                     if (enabled) ReadFleetRules(options, mod, db);
                     ReadRewards(options, mod);
                     UnprotectedDefaultCores.UnionWith(unprotected);
                     ExtraCores.UnionWith(cores);
                     ExplicitFrontlines.UnionWith(frontlines);
+                    StrategicSystems.UnionWith(strategicSystems);
                     ExcludedSystems.UnionWith(excluded);
                     DynamicFrontlines = dynamicFrontlines;
                     GateOnlyFrontlines = gateOnlyFrontlines;
                     StrategicPrioritization = strategic; LogisticalAdvantage = logistics;
+                    ConsolidationPriorityPercent = consolidation;
                     LogisticsMaxPercent = logisticsMax; LogisticsSupplyHops = logisticsHops;
                     Enabled |= enabled;
                     ShipsPerSide = ships;
