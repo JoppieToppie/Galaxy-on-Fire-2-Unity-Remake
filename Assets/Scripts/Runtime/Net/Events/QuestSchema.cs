@@ -207,6 +207,7 @@ namespace GoF2Remake.Events
                                              ["description"] = "quest: a story mission, starts by itself when startsWhen holds; mission: a bar mission offered in the Space Lounges; event: started by /event or another's startevent step" },
                     ["startsWhen"] = Str("a story mission's start: \"\" at once, \"never\" only by a startquest step, else a condition (visited(78), quest(other) == 2, campaign >= 20...); a bar mission (single player): no bar offers it until it holds"),
                     ["once"] = new JObject { ["type"] = "boolean", ["description"] = "a bar mission (single player): once completed, no bar offers it again in this game (quest(name) then reads 2)" },
+                    ["races"] = new JObject { ["type"] = "array", ["items"] = Ref("a stock race word, numeric stock race ID or mod_id:race"), ["description"] = "allowed player races; omitted or empty: all. Every multiplayer participant must qualify." },
                     ["reward"] = new JObject { ["type"] = "integer", ["minimum"] = 0, ["description"] = "credits paid at complete" },
                     ["repeat"] = new JObject { ["type"] = "number", ["minimum"] = 0, ["description"] = "a story mission that comes again: this many minutes of playing time after it was done, as soon as its startsWhen holds then (add a chance to it, random(1, 300) == 1, for a random moment; 0 / left out: once)" },
                     ["offer"] = Text("a bar mission: what the visitor says"),
