@@ -367,7 +367,8 @@ namespace GoF2Remake.Data
                         : Localization.Extra("loungeShipTradeInBack", "With your #SHIP_NAME traded in, you get #C back.");
                     // Remake (the Kaamo Club VIP Card): a type already parked at the club says so.
                     string atKaamo = KaamoClub.VipFeatures && KaamoClub.HasShip(a.sellShip)
-                        ? "\n" + string.Format(Localization.Extra("loungeShipAtKaamo", "(You already keep a {0} at the Kaamo Club.)"), ItemInfo.ShipName(a.sellShip))
+                        ? "\n" + string.Format(KaamoClub.HomeIsValkyrie ? Localization.Extra("loungeShipAtValkyrie", "(You already keep a {0} on the Valkyrie.)")
+                            : Localization.Extra("loungeShipAtKaamo", "(You already keep a {0} at the Kaamo Club.)"), ItemInfo.ShipName(a.sellShip))
                         : "";
                     return T(intro) + "\n" + T(line).Replace("#Q", "1").Replace("#P", ItemInfo.ShipName(a.sellShip)).Replace("#C", C(a.sellPrice))
                          + " " + trade.Replace("#SHIP_NAME", ItemInfo.ShipName(Session.ShipIndex)).Replace("#C", C(Math.Abs(net))) + atKaamo;
@@ -570,7 +571,7 @@ namespace GoF2Remake.Data
                 {
                     // Remake: the dealer's checks (336 / 329 / 203) at the trade-in price; 873 "Buy ship for #C?".
                     var r = TradeHangar().CanBuyShipFor(a.sellShip, a.sellPrice, out int need);
-                    bool delivery = KaamoClub.Owned && !NetSession.Active && TradeHangar().CanBuyShipToKaamoFor(a.sellShip, a.sellPrice, out _) == Hangar.Result.Ok;
+                    bool delivery = KaamoClub.HasStorage && !NetSession.Active && TradeHangar().CanBuyShipToKaamoFor(a.sellShip, a.sellPrice, out _) == Hangar.Result.Ok;
                     if (!delivery && r == Hangar.Result.Passengers) return Refuse(T(336));
                     if (!delivery && r == Hangar.Result.SameShip) return Refuse(T(329));
                     if (!delivery && r == Hangar.Result.NoCredits) return Refuse(T(203).Replace("#C", C(need)));

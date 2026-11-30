@@ -12,7 +12,7 @@ Research: `Reference/research/space_level_setup.md`, `space_backdrop.md` (+ `spa
   jumpgate only in the system's `jumpgateStation` orbit.
 - **Empty orbits** (`OrbitLayout.IsEmptyOrbit`, `Status::inEmptyOrbit` 0xb8ee8; no docking, no station target): 102-104,
   109, 110, 132-134 always, 111 (Luur) above index 0x5d, 101 (Herjaza, the Valkyrie's orbit) from 0x54 (the
-  battlestation is in the Void then), 78 at index 0 / 1 (the prologue, the rescue, a menu backdrop rolled there); the
+  battlestation is in the Void then; remake: back once the player rebuilt it, shop.md "Valkyrie"), 78 at index 0 / 1 (the prologue, the rescue, a menu backdrop rolled there); the
   station's model stays in 27 / 110 / 111 (`Level::createSpace` 0xbc0f6, `OrbitLayout.stationObject`). Free play and
   sessions read index 20.
 - **Stable layout:** the original's RNG is `java.util.Random` (`JavaRandom`), seeded per station: jumpgates and sky

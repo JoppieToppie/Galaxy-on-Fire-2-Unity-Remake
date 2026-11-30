@@ -484,8 +484,8 @@ namespace GoF2Remake.UI
         {
             var m = Picked;
             if (m == null) return;
-            string where = KaamoClub.Owned && !KaamoClub.HasShip(m.ship)
-                ? X("crewDismissKaamo", "Their ship and its gear go to the Kaamo Club.")
+            string where = KaamoClub.HasStorage && !KaamoClub.HasShip(m.ship)
+                ? KaamoClub.HomeIsValkyrie ? X("crewDismissValkyrie", "Their ship and its gear go to the Valkyrie.") : X("crewDismissKaamo", "Their ship and its gear go to the Kaamo Club.")
                 : X("crewDismissSold", "Their ship and its gear are sold for you at half price.");
             long refund = Crew.Refund(m);
             if (refund > 0) where += " " + string.Format(X("crewDismissRefund", "Their unused paid time is refunded: {0}."), ItemInfo.Credits(refund));

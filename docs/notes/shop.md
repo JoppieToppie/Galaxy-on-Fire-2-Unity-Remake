@@ -266,7 +266,7 @@ ship trade); the UI is `HangarWindow` (tabs Ship / Shop in `UI/Station`, styles 
   explicit Name/Price sorts retain their own meaning. Stock, cargo, prices and item definitions are not reordered.
 - **Station facilities** (`Facilities`, `FacilityScreen` + Facility.uss, `StationMenuFacility`; remake-only, 2026-11-30, a player's suggestion on Discord,
   "investments to the station's local facilities"; reworked into slots the same day, the user's design): the station menu's
-  FACILITY button (under Crew; once the map is open; hidden where the station can't have one) opens the Facility screen.
+  FACILITIES button (under Crew; FACILITY until the user asked for the plural; once the map is open; hidden where the station can't have one) opens the Facility screen.
   - The rule: `SavedGameRules.Facilities` (`Settings.FacilitiesRule`, `Facilities.Enabled`), one of the remake extras
     (New game page, All rules, the save's campaign settings); off = the original game, no button anywhere, what was built
     stays saved and waits. In a session the session rule "facilities" (on by default, `-nofacilities`, SERVER.md).
@@ -335,5 +335,42 @@ ship trade); the UI is `HangarWindow` (tabs Ship / Shop in `UI/Station`, styles 
   - Tests: `FacilitiesTests` (the rule, every station's choices and bands, slots, the pick, payback, storage and Collect,
     breakdowns and repairs, tiers, demolishing, credits, multiplayer stations, the JSON), `FacilitiesModTests`,
     `SaveParseTests.StationFacilitiesAreCheckedLikeTheRest`, play mode `MultiplayerSessionTests.HostedFacilityWorks`.
-  - Not done: one shared facility per station in multiplayer (claimable like the factions'); a "home" for facilities (a
-    player's suggestion: rebuild the Valkyrie as a second home for them).
+  - Getting there (the user, for the wear and breakdowns): SET COURSE on a facility elsewhere (and on the Valkyrie row away
+    from the yard) opens the travel map on its station like the Missions window's (`StarMap.Open` Mission mode, a
+    confirmed station launches with it programmed); the star map lists the player's facilities under their station's
+    name (red broken, amber full, else green) and marks their system with a diamond, red when one there needs a visit
+    (`StarMapOverlay.FacilityMark`). The station menu's button reads FACILITIES (the user asked for the plural).
+  - Not done: one shared facility per station in multiplayer (claimable like the factions').
+- **Valkyrie** (`Valkyrie`, the Facilities screen's Valkyrie row; remake-only, 2026-11-30, a player's suggestion on Discord,
+  "rebuild Valkyrie ... second home but it is used for facilities", made "like a second Kaamo Club" with its own storage,
+  the VIP Card and two facility spots at the user's request): the player rebuilds the battlestation at Herjaza (101).
+  - When: part of the Station facilities rule; a GoF2 campaign once the Supernova campaign is finished (`Story.LastIndex`,
+    the user's call: by then the Valkyrie is lost for good; orbit 101 is empty from 0x54, `OrbitLayout.IsEmptyOrbit`);
+    single player only (the orbit is everyone's in a session), not free play (the battlestation stands there at index
+    20) nor a mod's campaign.
+  - The work, at Kothar's yard (`Valkyrie.Yard` 100, the deep science station next door; Herjaza has no other dockable
+    station): three stages, Hull frame (Titanium, Mechanical Supplies, Hydraulics, 40 t each, 5 M, 60 min), Systems
+    (Electronics, Nanotech, Energy Cells, 50 t, 10 M, 90 min), Dock and hangar (Optics, Plastics, Microchips, 60 t, 15 M,
+    120 min): 30 M in all, the Kaamo Club's price. Goods delivered from the hold over any number of trips (Deliver takes
+    only what the stage still needs), then Start the work pays and starts the timer (playing time). Saved:
+    `valkyrieStage` (stages started), `valkyrieReadyAt`, `valkyrieDelivered` (checked by `SaveGame.TryParse`).
+  - Rebuilt: orbit 101 has its station again (the battlestation, arms unfolded), dockable, the battlestation hangar.
+    Like the owned club (`KaamoClub.HasStorage`: keeping old hulls, delivering bought ships, a dismissed pilot's ship;
+    `KaamoClub.StorageAt`: the Store tab, the stored hulls parked on the hangar's five pads) with a storage of its own
+    (`Session.ValkyrieItems` / `ValkyrieShips`, saved `valkyrieItems` / `valkyrieShips`, checked and mod-mapped like the
+    club's). `KaamoClub.Home` picks the storage in use: the home docked at, else the one last docked at
+    (`Session.LastHome`, saved `lastHome`, set on docking), else the club, else the Valkyrie; `KaamoClub.Items` /
+    `Ships` are its lists (`Session.KaamoItems` / `KaamoShips` stay the club's own: medal 37 counts the club's). Texts
+    name it: the `...Valkyrie` keys (`shipDeliveryChoiceValkyrie`, `shipDeliveredValkyrie`, `crewLeftStoredValkyrie`,
+    `bpShipStoredValkyrie`, `loungeShipAtValkyrie`, `crewDismissValkyrie`, `crewHaulStoredValkyrie`) when
+    `KaamoClub.HomeIsValkyrie`. The VIP Card is on sale in its Store tab too and the storage tools work there
+    (`VipForSale` / `VipFeatures` / `VipDiscount` take `HasStorage`; one card, its discount still at the club's
+    mechanics, the only ones). The map's orange house on Herjaza. Not the club's mechanics or dealer.
+  - Two home facilities (`Valkyrie.HomeBays`; `Facility.bay` 0 / 1, every other station one spot, `Facilities.Bays` /
+    `FreeBay`, the rules take the bay with the station, the screen keys rows by station and bay, the breakdown roll adds
+    the bay): no slot (`Facilities.SlotsUsed` skips them), the station counts as tech level 10 (the top output rate) and
+    offers the most valuable product of every kind plus credits (`HomeChoices`; the user: "should be good as well"),
+    `HomeLife` x2 as long (slower wear and breakdowns, `Facilities.LifeOf`). From any other station SEND A CREW
+    repairs a facility for `CrewCost` x2 the price (`Facilities.Repair(db, station, remote, bay)`); collecting still
+    means flying there.
+  - Mod scripts: `valkyrieStageStarted(stage)`. Tests `ValkyrieTests`, `SaveParseTests.StationFacilitiesAreCheckedLikeTheRest`.

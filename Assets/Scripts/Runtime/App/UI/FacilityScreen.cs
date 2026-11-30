@@ -19,15 +19,18 @@ namespace GoF2Remake.UI
     {
         const float RefreshSeconds = 0.25f;   // the storage and construction bars move while it is open
         const int BuildHere = -1;            // 'selected': a free slot, the station docked at
+        const int ValkyrieRow = -3;          // 'selected': the Valkyrie rebuild (Data.Valkyrie)
 
         readonly StationMenu menu;
         readonly StationLevel level;
         readonly VisualElement root, rows, choices, icon, tiers, body;
         readonly Label listTitle, listCount, title, sub, note;
-        readonly Button buySlot, back, collect, repair, buy, demolish;
+        readonly Button buySlot, back, collect, repair, buy, demolish, course;
         readonly List<(Button row, Facility f, VisualElement fill, Label status)> rowParts = new List<(Button, Facility, VisualElement, Label)>();
         readonly List<Button> choiceButtons = new List<Button>();
-        int selected = BuildHere;   // a facility's station, or BuildHere
+        int selected = BuildHere;   // a facility's Key, BuildHere or ValkyrieRow
+        VisualElement valkyrieFill;
+        Label valkyrieStatus;
         int picked = Facilities.NoProduct;
         float refreshIn;
 
@@ -75,6 +78,7 @@ namespace GoF2Remake.UI
             var actions = Box(detail, "facility-actions");
             collect = Action(actions, "facility-action--collect", Collect);
             repair = Action(actions, "facility-action--repair", Repair);
+            course = Action(actions, "facility-action--course", SetCourse);
             var actions2 = Box(detail, "facility-actions");
             buy = Action(actions2, "facility-action--buy", Buy);
             demolish = Action(actions2, "facility-action--demolish", AskDemolish);
@@ -124,9 +128,10 @@ namespace GoF2Remake.UI
         {
             root.AddToClassList("facility-open");
             int here = Here;
-            selected = Facilities.At(here) != null ? here
+            selected = Facilities.At(here) is Facility built ? Key(built)
+                     : here == Valkyrie.Yard && ProjectShown ? ValkyrieRow   // Kothar's yard: the rebuild
                      : Facilities.Offered(level.Database, here) || Session.Facilities.Count == 0 ? BuildHere
-                     : Session.Facilities[0].station;
+                     : Key(Session.Facilities[0]);
             picked = Facilities.NoProduct;
             Build();
         }
@@ -140,6 +145,15 @@ namespace GoF2Remake.UI
 
         int Here => level.Station != null ? level.Station.index : -1;
 
+        /// <summary>'selected' for a facility: its station and spot (the Valkyrie has two, Facilities.Bays).</summary>
+        static int Key(Facility f) => f.station * 8 + f.bay;
+        static Facility ByKey(int key) => key >= 0 ? Session.Facilities.Find(f => Key(f) == key) : null;
+        /// <summary>The spot a new facility here goes into (-1: none free).</summary>
+        int BuildBay => Facilities.FreeBay(Here);
+
+        /// <summary>The Valkyrie rebuild has a row: open to the player and not done yet.</summary>
+        static bool ProjectShown => Valkyrie.Available && !Valkyrie.Rebuilt;
+
         /// <summary>Keyboard / controller: the slots, Buy slot, the product choices, the actions, Back.</summary>
         public VisualElement[] NavItems()
         {
@@ -147,7 +161,7 @@ namespace GoF2Remake.UI
             foreach (var r in rowParts) items.Add(r.row);
             if (Shown(buySlot)) items.Add(buySlot);
             foreach (var c in choiceButtons) items.Add(c);
-            foreach (var b in new[] { collect, repair, buy, demolish })
+            foreach (var b in new[] { collect, repair, course, buy, demolish })
                 if (Shown(b)) items.Add(b);
             items.Add(back);
             return items.ToArray();
@@ -165,8 +179,9 @@ namespace GoF2Remake.UI
             refreshIn -= dt;
             if (refreshIn > 0f) return;
             refreshIn = RefreshSeconds;
-            foreach (var r in rowParts) RowState(r.f, r.fill, r.status);
-            if (selected != BuildHere && Facilities.At(selected) != null) Detail();
+            foreach (var r in rowParts) if (r.f != null) RowState(r.f, r.fill, r.status);   // (a free row has nothing live)
+            if (valkyrieFill != null) ValkyrieRowState();
+            if (selected == ValkyrieRow ? Valkyrie.Building : ByKey(selected) != null) Detail();
         }
 
         // ---- the slots --------------------------------------------------------------------------------------------------
@@ -174,13 +189,19 @@ namespace GoF2Remake.UI
         void Build()
         {
             refreshIn = RefreshSeconds;
-            if (selected != BuildHere && Facilities.At(selected) == null) selected = BuildHere;
+            if (selected == ValkyrieRow ? !ProjectShown : selected >= 0 && ByKey(selected) == null) selected = BuildHere;
             var db = level.Database;
             listTitle.text = X("facilityYours", "Your facilities").UiCaps();
-            listCount.text = string.Format(X("facilitySlotsCount", "{0} / {1} slots"), Session.Facilities.Count, Facilities.Slots);
+            listCount.text = string.Format(X("facilitySlotsCount", "{0} / {1} slots"), Facilities.SlotsUsed, Facilities.Slots);
             rows.Clear();
             rowParts.Clear();
+            valkyrieFill = null;
+            valkyrieStatus = null;
+            if (ProjectShown) AddValkyrieRow();
             foreach (var f in Session.Facilities) AddRow(db, f);
+            if (Valkyrie.Rebuilt)
+                for (int bay = 0, first = 1; bay < Valkyrie.HomeBays; bay++)
+                    if (Facilities.At(Valkyrie.Station, bay) == null) { AddHomeRow(first == 1); first = 0; }
             for (int n = Facilities.FreeSlots; n > 0; n--) AddFreeRow(n == Facilities.FreeSlots);
             for (int n = Facilities.Slots; n < Facilities.MaxSlots; n++)
             {
@@ -200,7 +221,7 @@ namespace GoF2Remake.UI
         {
             var b = new Button { focusable = true };
             b.AddToClassList("facility-row");
-            b.EnableInClassList("facility-row--picked", selected == f.station);
+            b.EnableInClassList("facility-row--picked", selected == Key(f));
             var line = Box(b, "facility-row-line");
             var small = Box(line, "facility-row-icon");
             if (f.item >= 0 && ItemInfo.ItemIcon(f.item) is Texture2D tex) small.style.backgroundImage = new StyleBackground(tex);
@@ -209,15 +230,16 @@ namespace GoF2Remake.UI
             Text(texts, "facility-row-name", Facilities.Title(f.item)).AddToClassList("gof-semibold");
             string station = db.Stations.Find(s => s.index == f.station)?.name ?? "?";
             string tier = string.Format(X("facilityTierShort", "Tier {0}"), f.tier);
+            if (Valkyrie.IsHome(f.station)) tier += $"  ·  {X("valkyrieHome", "Home")}";
             Text(texts, "facility-row-sub", f.station == Here ? $"{station}  ·  {tier}  ·  {X("facilityHere", "here").UiCaps()}" : $"{station}  ·  {tier}");
             var status = Text(line, "facility-row-status");
             status.AddToClassList("gof-semibold");
             var bar = Box(b, "facility-row-bar");
             var fill = Box(bar, "facility-bar-fill");
             RowState(f, fill, status);
-            int st = f.station;
+            int key = Key(f);
             b.RegisterCallback<PointerDownEvent>(_ => menu.PlayPush(), TrickleDown.TrickleDown);
-            b.clicked += () => { menu.PlayRelease(); Select(st); };
+            b.clicked += () => { menu.PlayRelease(); Select(key); };
             rows.Add(b);
             rowParts.Add((b, f, fill, status));
         }
@@ -241,7 +263,7 @@ namespace GoF2Remake.UI
         void AddFreeRow(bool first)
         {
             var db = level.Database;
-            bool here = first && Facilities.Offered(db, Here) && Facilities.At(Here) == null;
+            bool here = first && Facilities.Offered(db, Here) && Facilities.At(Here) == null && !Valkyrie.IsHome(Here);
             var b = new Button { focusable = here };
             b.AddToClassList("facility-row");
             b.AddToClassList("facility-row--free");
@@ -260,9 +282,62 @@ namespace GoF2Remake.UI
             rows.Add(b);
         }
 
-        void Select(int station)
+        /// <summary>The Valkyrie's own slot, free (no licence): build there.</summary>
+        void AddHomeRow(bool first)
         {
-            selected = station;
+            bool here = first && Here == Valkyrie.Station;
+            var b = new Button { focusable = here };
+            b.AddToClassList("facility-row");
+            b.AddToClassList("facility-row--free");
+            b.EnableInClassList("facility-row--picked", here && selected == BuildHere);
+            Text(b, "facility-row-name", X("valkyrieHomeSlot", "Home slot")).AddToClassList("gof-semibold");
+            Text(b, "facility-row-sub", here ? string.Format(X("facilityFreeSlotHere", "Build here: {0}"), level.Station.name)
+                                             : X("valkyrieHomeSlotAway", "On the Valkyrie: no licence needed"));
+            if (here)
+            {
+                b.RegisterCallback<PointerDownEvent>(_ => menu.PlayPush(), TrickleDown.TrickleDown);
+                b.clicked += () => { menu.PlayRelease(); Select(BuildHere); };
+                rowParts.Add((b, null, null, null));
+            }
+            else b.pickingMode = PickingMode.Ignore;
+            rows.Add(b);
+        }
+
+        /// <summary>The Valkyrie rebuild: its stages so far and a bar.</summary>
+        void AddValkyrieRow()
+        {
+            var b = new Button { focusable = true };
+            b.AddToClassList("facility-row");
+            b.EnableInClassList("facility-row--picked", selected == ValkyrieRow);
+            var line = Box(b, "facility-row-line");
+            var texts = Box(line, "facility-row-texts");
+            Text(texts, "facility-row-name", X("valkyrieRowName", "Valkyrie")).AddToClassList("gof-semibold");
+            Text(texts, "facility-row-sub", X("valkyrieRowSub", "Your own station at Herjaza"));
+            valkyrieStatus = Text(line, "facility-row-status");
+            valkyrieStatus.AddToClassList("gof-semibold");
+            var bar = Box(b, "facility-row-bar");
+            valkyrieFill = Box(bar, "facility-bar-fill");
+            ValkyrieRowState();
+            b.RegisterCallback<PointerDownEvent>(_ => menu.PlayPush(), TrickleDown.TrickleDown);
+            b.clicked += () => { menu.PlayRelease(); Select(ValkyrieRow); };
+            rows.Add(b);
+            rowParts.Add((b, null, null, null));
+        }
+
+        void ValkyrieRowState()
+        {
+            int stage = Valkyrie.Stage;
+            bool building = Valkyrie.Building;
+            float part = building ? 1f - Valkyrie.MinutesLeft / (float)Mathf.Max(1, Valkyrie.Minutes(stage - 1)) : 0f;
+            valkyrieFill.style.width = Length.Percent((building ? stage - 1 + part : stage) / (float)Valkyrie.Stages * 100f);
+            valkyrieFill.EnableInClassList("facility-bar-fill--build", building);
+            valkyrieStatus.text = building ? X("facilityRowBuilding", "Building")
+                                : string.Format(X("valkyrieRowStage", "Stage {0} / {1}"), Mathf.Min(stage + 1, Valkyrie.Stages), Valkyrie.Stages);
+        }
+
+        void Select(int key)
+        {
+            selected = key;
             picked = Facilities.NoProduct;
             Build();
         }
@@ -279,12 +354,14 @@ namespace GoF2Remake.UI
 
         void Detail()
         {
+            if (selected == ValkyrieRow) { ValkyrieDetail(); return; }
             var db = level.Database;
-            var f = selected != BuildHere ? Facilities.At(selected) : null;
-            bool atStation = f != null ? f.station == Here : Facilities.Offered(db, Here) && Facilities.At(Here) == null;
+            var f = ByKey(selected);
+            int bay = f != null ? f.bay : BuildBay;
+            bool atStation = f != null ? f.station == Here : Facilities.Offered(db, Here) && bay >= 0;
             int station = f != null ? f.station : Here;
             var st = db.Stations.Find(s => s.index == station);
-            var offers = f == null && atStation ? Facilities.Choices(db, station) : new List<int>();
+            var offers = f == null && atStation ? Facilities.Choices(db, station, bay) : new List<int>();
             if (f == null && !offers.Contains(picked)) picked = offers.Count > 0 ? offers[0] : Facilities.NoProduct;
             int item = f != null ? f.item : picked;
             int tier = f?.tier ?? 0, next = tier + 1;
@@ -367,7 +444,7 @@ namespace GoF2Remake.UI
                     Row(GameNames.Item(good), $"{have} / {tons} t", have < tons);
                 }
                 Row(X("facilityBuildTime", "Construction time"), Crew.Duration(Facilities.BuildMinutes(next) * 60000f));
-                refusal = Facilities.Refusal(db, station);
+                refusal = Facilities.Refusal(db, station, bay);
             }
 
             // The buttons: only at the facility's own station.
@@ -379,16 +456,19 @@ namespace GoF2Remake.UI
             buy.style.display = offer ? DisplayStyle.Flex : DisplayStyle.None;
             buy.text = (tier == 0 ? Facilities.BuildText : Facilities.UpgradeText).OgCase();
             buy.SetEnabled(refusal == null);
-            long repairCost = Facilities.RepairCost(db, f);
+            bool remote = f != null && !atStation && Facilities.CrewsAvailable;   // a crew from the Valkyrie
+            long repairCost = Facilities.RepairCost(db, f, remote);
             bool brokenNow = Facilities.Broken(f);
-            repair.style.display = f != null && atStation && !building ? DisplayStyle.Flex : DisplayStyle.None;
-            repair.text = $"{(brokenNow ? X("facilityFix", "Fix") : X("facilityRepair", "Repair")).OgCase()}  {GameNames.Credits(repairCost)}";
+            repair.style.display = f != null && (atStation || remote) && !building ? DisplayStyle.Flex : DisplayStyle.None;
+            repair.text = $"{(remote ? X("valkyrieSendCrew", "Send a crew") : brokenNow ? X("facilityFix", "Fix") : X("facilityRepair", "Repair")).OgCase()}  {GameNames.Credits(repairCost)}";
             repair.SetEnabled(repairCost > 0 && Session.Credits >= repairCost);
             repair.EnableInClassList("facility-action--urgent", brokenNow);
             demolish.style.display = f != null && atStation ? DisplayStyle.Flex : DisplayStyle.None;
             demolish.text = X("facilityDemolish", "Demolish").OgCase();
+            CourseButton(f != null && !atStation ? f.station : -1);
             note.text = refusal
-                ?? (f != null && !atStation ? string.Format(X("facilityDockThere", "Dock at {0} to collect, repair, upgrade or demolish."), st?.name)
+                ?? (f != null && !atStation ? string.Format(remote ? X("valkyrieDockThere", "Dock at {0} to collect, upgrade or demolish; a crew from the Valkyrie can repair it from here.")
+                                                                  : X("facilityDockThere", "Dock at {0} to collect, repair, upgrade or demolish."), st?.name)
                 : f != null && item != Facilities.CreditsItem ? string.Format(X("facilityFree", "Free in your hold: {0} t"), room) : "");
             note.EnableInClassList("facility-note--warn", refusal != null);
             note.style.display = note.text.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
@@ -453,16 +533,22 @@ namespace GoF2Remake.UI
 
         void Collect()
         {
-            int station = Here, n = Facilities.Collect(level.Database, station);
-            menu.ShowToast(n > 0 ? Facilities.Collected(level.Database, n, Facilities.At(station).item) : Facilities.NothingCollected);
+            if (selected == ValkyrieRow) { Deliver(); return; }
+            var f = ByKey(selected);
+            if (f == null) return;
+            int n = Facilities.Collect(level.Database, f.station, f.bay);
+            menu.ShowToast(n > 0 ? Facilities.Collected(level.Database, n, f.item) : Facilities.NothingCollected);
             menu.RefreshCredits();
             Build();
         }
 
         void Repair()
         {
-            long cost = Facilities.RepairCost(level.Database, Facilities.At(Here));
-            if (!Facilities.Repair(level.Database, Here)) return;
+            var f = ByKey(selected);
+            if (f == null) return;
+            bool remote = f.station != Here;   // a crew from the Valkyrie
+            long cost = Facilities.RepairCost(level.Database, f, remote);
+            if (!Facilities.Repair(level.Database, f.station, remote, f.bay)) return;
             menu.ShowToast(string.Format(X("facilityRepaired", "Repaired for {0}."), GameNames.Credits(cost)));
             menu.RefreshCredits();
             Build();
@@ -470,23 +556,134 @@ namespace GoF2Remake.UI
 
         void Buy()
         {
-            if (!Facilities.Buy(level.Database, Here, picked)) return;
-            selected = Here;
+            if (selected == ValkyrieRow) { StartStage(); return; }
+            int bay = ByKey(selected) is Facility f ? f.bay : BuildBay;   // an upgrade, else a new one
+            if (!Facilities.Buy(level.Database, Here, picked, bay)) return;
+            selected = Key(Facilities.At(Here, bay));
             menu.ShowToast(Facilities.BuiltToast);
+            menu.RefreshCredits();
+            Build();
+        }
+
+        // ---- the Valkyrie rebuild ---------------------------------------------------------------------------------------
+
+        void ValkyrieDetail()
+        {
+            var db = level.Database;
+            bool atYard = Here == Valkyrie.Yard;
+            int stage = Valkyrie.Stage, open = Valkyrie.Open;
+            bool building = Valkyrie.Building;
+            string yard = db.Stations.Find(s => s.index == Valkyrie.Yard)?.name ?? "";
+            title.text = X("valkyrieTitle", "Rebuild the Valkyrie").UiCaps();
+            sub.text = string.Format(X("valkyrieSub", "Herjaza  ·  built at {0}"), yard);
+            icon.style.display = DisplayStyle.None;
+            tiers.Clear();
+            tiers.style.display = DisplayStyle.Flex;
+            for (int t = 0; t < Valkyrie.Stages; t++)
+            {
+                var mark = Box(tiers, "facility-tier");
+                mark.EnableInClassList("facility-tier--on", t < stage && !(building && t == stage - 1));
+                mark.EnableInClassList("facility-tier--building", building && t == stage - 1);
+                Text(mark, "facility-tier-label", Valkyrie.StageName(t).UiCaps());
+            }
+            Choices(db, Here, new List<int>());
+
+            body.Clear();
+            Text(body, "facility-text", string.Format(X("valkyriePitch", "The battlestation is gone, but its berth at Herjaza is still there. The yard at {0} can build it again for you: a station of your own, with a storage of its own for your goods and ships and a hangar to park them in, the VIP Card on sale, two facilities that need no licence, make the best of everything and wear slower, and crews who repair your facilities anywhere."), yard));
+            if (building)
+            {
+                Section(Valkyrie.StageName(stage - 1));
+                float total = Valkyrie.Minutes(stage - 1) * 60f, left = Valkyrie.MinutesLeft * 60f;
+                Bar(1f - Mathf.Clamp01(left / Mathf.Max(1f, total)), "facility-bar-fill--build");
+                Text(body, "facility-text", string.Format(X("facilityLeft", "{0} left"), Crew.Duration(left * 1000f)));
+            }
+            string refusal = null;
+            if (open >= 0)
+            {
+                Section(string.Format(X("valkyrieStage", "Stage {0} of {1}: {2}"), open + 1, Valkyrie.Stages, Valkyrie.StageName(open)));
+                foreach (var (good, need, got) in Valkyrie.Goods(open))
+                {
+                    int have = Shop.CargoOf(good);
+                    string value = $"{got} / {need} t";
+                    if (got < need && have > 0) value += $"  ·  {string.Format(X("valkyrieInHold", "{0} t in your hold"), have)}";
+                    Row(GameNames.Item(good), value, got < need);
+                }
+                long cost = Valkyrie.Cost(open);
+                Row(X("facilityCost", "Cost"), GameNames.Credits(cost), Session.Credits < cost);
+                Row(X("facilityBuildTime", "Construction time"), Crew.Duration(Valkyrie.Minutes(open) * 60000f));
+                if (atYard) refusal = Valkyrie.Refusal();
+            }
+
+            int deliverable = Valkyrie.Deliverable();
+            collect.style.display = atYard && open >= 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            collect.text = (deliverable > 0 ? $"{X("valkyrieDeliver", "Deliver")}  {deliverable} t" : X("valkyrieDeliver", "Deliver")).OgCase();
+            collect.SetEnabled(deliverable > 0);
+            buy.style.display = atYard && open >= 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            buy.text = X("valkyrieStart", "Start the work").OgCase();
+            buy.SetEnabled(refusal == null);
+            repair.style.display = DisplayStyle.None;
+            demolish.style.display = DisplayStyle.None;
+            CourseButton(!atYard && open >= 0 ? Valkyrie.Yard : -1);
+            note.text = !atYard ? string.Format(X("valkyrieDockYard", "Dock at {0} to deliver the goods and pay for the work."), yard)
+                      : refusal ?? (open >= 0 ? X("valkyrieDeliverHint", "Deliver the goods over as many trips as you like; the work starts once all are in and paid for.") : "");
+            note.EnableInClassList("facility-note--warn", atYard && refusal != null && deliverable == 0);
+            note.style.display = note.text.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+        }
+
+        int courseTo = -1;
+
+        /// <summary>The user ("a button to start navigating to the station with the facility"): SET COURSE for a station
+        /// elsewhere (-1: hidden), where the station's Map would take the player.</summary>
+        void CourseButton(int station)
+        {
+            courseTo = station;
+            bool shown = station >= 0 && station != Here && menu.CanTravelFromMap;
+            course.style.display = shown ? DisplayStyle.Flex : DisplayStyle.None;
+            course.text = X("facilityCourse", "Set course").OgCase();
+        }
+
+        /// <summary>The travel map on that station, as the Missions window's (a confirmed station launches with it programmed).</summary>
+        void SetCourse()
+        {
+            if (courseTo < 0) return;
+            root.AddToClassList("station-map-open");
+            var map = StarMap.Open(level.Database, StarMapMode.Mission, GalaxyMap.HasJumpDrive(level.Database), r =>
+            {
+                root.RemoveFromClassList("station-map-open");
+                if (r.station >= 0) { Close(); menu.TravelFromMap(r); return; }
+                course.Focus();
+            }, -1, courseTo, false, -1, -1, menu.CanTravelFromMap);
+            if (map == null) root.RemoveFromClassList("station-map-open");
+            else map.SetHelp(menu.MapHelpText);
+        }
+
+        void Deliver()
+        {
+            int n = Valkyrie.Deliver();
+            menu.ShowToast(n > 0 ? string.Format(X("valkyrieDelivered", "{0} t delivered to the yard."), n) : X("valkyrieNothing", "Nothing in your hold the yard still needs."));
+            Build();
+        }
+
+        void StartStage()
+        {
+            if (!Valkyrie.StartStage()) return;
+            menu.ShowToast(Valkyrie.Stage >= Valkyrie.Stages
+                ? X("valkyrieLastStarted", "The last stage is under way: once it is done the Valkyrie waits for you at Herjaza.")
+                : X("valkyrieStageStarted", "The yard has started work on the next stage."));
             menu.RefreshCredits();
             Build();
         }
 
         void AskDemolish()
         {
-            var f = Facilities.At(Here);
+            var f = ByKey(selected);
             if (f == null) return;
             var db = level.Database;
             string text = string.Format(X("facilityDemolishAsk", "Demolish the {0} at {1}? What it has stored is lost; you get back {2}."),
                 Facilities.Title(f.item), level.Station.name, GameNames.Credits(Facilities.RefundOf(f)));
             menu.ShowChoice(text, X("facilityDemolish", "Demolish"), Localization.Get(135), () =>
             {
-                long back = Facilities.Demolish(Here);
+                long back = Facilities.Demolish(f.station, f.bay);
                 menu.ShowToast(string.Format(X("facilityDemolished", "Facility demolished: {0} back."), GameNames.Credits(back)));
                 menu.RefreshCredits();
                 selected = BuildHere;

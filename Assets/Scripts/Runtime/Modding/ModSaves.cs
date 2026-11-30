@@ -106,6 +106,8 @@ namespace GoF2Remake.Modding
             Stacks(s.cargo, true);
             Stacks(s.kaamoItems, true);
             if (s.kaamoShips != null) foreach (var k in s.kaamoShips) if (k != null) Stacks(k.equipment, true);
+            Stacks(s.valkyrieItems, true);
+            if (s.valkyrieShips != null) foreach (var k in s.valkyrieShips) if (k != null) Stacks(k.equipment, true);
             if (s.parkedShip != null) { Stacks(s.parkedShip.equipment, true); Stacks(s.parkedShip.cargo, true); }
             if (s.recentStations != null)
                 foreach (var rs in s.recentStations)
@@ -171,14 +173,15 @@ namespace GoF2Remake.Modding
                     s.shipMods = new List<int>();
                 }
             }
-            if (s.kaamoShips != null)
-                for (int i = s.kaamoShips.Count - 1; i >= 0; i--)
-                {
-                    var k = s.kaamoShips[i];
-                    if (k == null || !Changed(k.ship)) continue;
-                    int n = Map(k.ship);
-                    if (n >= 0) k.ship = n; else { refund += Price(k.ship); s.kaamoShips.RemoveAt(i); }
-                }
+            foreach (var stored in new[] { s.kaamoShips, s.valkyrieShips })   // (remake: the Valkyrie's own too)
+                if (stored != null)
+                    for (int i = stored.Count - 1; i >= 0; i--)
+                    {
+                        var k = stored[i];
+                        if (k == null || !Changed(k.ship)) continue;
+                        int n = Map(k.ship);
+                        if (n >= 0) k.ship = n; else { refund += Price(k.ship); stored.RemoveAt(i); }
+                    }
             if (s.hasParkedShip && s.parkedShip != null && Changed(s.parkedShip.ship))
             {
                 int n = Map(s.parkedShip.ship);

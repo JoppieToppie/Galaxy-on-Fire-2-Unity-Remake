@@ -3163,6 +3163,7 @@ Every script has the global table `game`:
 | `facilityRepaired` | a facility was repaired (fixed up, or fixed after a breakdown) | the facility (`Facility`), the cost |
 | `facilityDemolished` | a facility was demolished | the facility (`Facility`), the credits paid back |
 | `facilitySlotBought` | a facility slot was unlocked | how many slots the player has now |
+| `valkyrieStageStarted` | a stage of the Valkyrie rebuild was paid for and started | the stage (1-3; the Valkyrie stands once 3 is done) |
 | `chat` | a chat line arrived (multiplayer) | who, the text, whether it is your own |
 | `gameLoaded` | a saved game was loaded: `game.saved` is that save's now | |
 | `saving` | just before `game.saved` is written | |

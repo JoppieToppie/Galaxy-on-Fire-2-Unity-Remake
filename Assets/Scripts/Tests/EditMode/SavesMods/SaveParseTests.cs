@@ -63,6 +63,10 @@ namespace GoF2Remake.Tests
             StringAssert.Contains("facility", Refusal(s => { var f = Ok(); f.tier = 4; s.facilities = new List<Facility> { f }; }));
             StringAssert.Contains("facility", Refusal(s => { var f = Ok(); f.stored = -1f; s.facilities = new List<Facility> { f }; }));
             StringAssert.Contains("facility", Refusal(s => { var f = Ok(); f.since = float.NaN; s.facilities = new List<Facility> { f }; }));
+            StringAssert.Contains("facility", Refusal(s => { var f = Ok(); f.bay = 1; s.facilities = new List<Facility> { f }; }), "a second spot only at the Valkyrie");
+            var home = Valid();   // the Valkyrie's two spots (Valkyrie.HomeBays), none of them a slot
+            home.facilities = new List<Facility> { new Facility { station = Valkyrie.Station, item = 155, tier = 1 }, new Facility { station = Valkyrie.Station, bay = 1, item = 155, tier = 1 } };
+            Assert.IsTrue(Parse(JsonUtility.ToJson(home), out _, out problem), problem);
         }
 
         [Test]

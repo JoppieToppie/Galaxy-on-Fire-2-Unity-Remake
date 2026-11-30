@@ -891,10 +891,11 @@ namespace GoF2Remake.Data
                 bool rebuilt = bp != null && bp.requiresShip >= 0 && bp.requiresShip == old;
                 string how;
                 if (rebuilt) how = string.Format(Localization.Extra("bpShipRebuilt", "Your {0} was rebuilt into it."), oldName);
-                else if (KaamoClub.Owned && !KaamoClub.HasShip(old))
+                else if (KaamoClub.HasStorage && !KaamoClub.HasShip(old))
                 {
                     KaamoClub.Store(old, 0, oldMods, EquipmentToStore());
-                    how = string.Format(Localization.Extra("bpShipStored", "Your {0} is parked in the Kaamo Club."), oldName);
+                    how = string.Format(KaamoClub.HomeIsValkyrie ? Localization.Extra("bpShipStoredValkyrie", "Your {0} is parked on the Valkyrie.")
+                        : Localization.Extra("bpShipStored", "Your {0} is parked in the Kaamo Club."), oldName);
                 }
                 else
                 {
@@ -1018,7 +1019,7 @@ namespace GoF2Remake.Data
         public Result CanBuyShipToKaamoFor(int ship, int price, out int need)
         {
             need = 0;
-            if (!KaamoClub.Owned || NetSession.Active || db.Ship(ship) == null || price < 0) return Result.NotSaleable;
+            if (!KaamoClub.HasStorage || NetSession.Active || db.Ship(ship) == null || price < 0) return Result.NotSaleable;
             if (KaamoClub.HasShip(ship)) return Result.AlreadyStored;
             int cost = Cheats.FreeShopping ? 0 : price;
             if (Session.Credits < cost) { need = (int)(cost - Session.Credits); return Result.NoCredits; }
@@ -1081,9 +1082,9 @@ namespace GoF2Remake.Data
         /// <summary>Row button 1 "Use" (332): 336 with passengers, 329 for the same type, else 333 asks.</summary>
         public Result CanUseStored(int index)
         {
-            if (index < 0 || index >= Session.KaamoShips.Count) return Result.NoStock;
+            if (index < 0 || index >= KaamoClub.Ships.Count) return Result.NoStock;
             if (Session.Passengers > 0 && Crew.Editing == null) return Result.Passengers;   // (not for a crew member's ship)
-            if (Session.KaamoShips[index].ship == Session.ShipIndex) return Result.SameShip;
+            if (KaamoClub.Ships[index].ship == Session.ShipIndex) return Result.SameShip;
             // remake (Data.Crew): a crew pilot's old hull takes the row: not a type stored already (one hull per type, 328)
             if (Crew.Editing != null && KaamoClub.HasShip(Session.ShipIndex)) return Result.AlreadyStored;
             return Result.Ok;
@@ -1095,7 +1096,7 @@ namespace GoF2Remake.Data
         public bool UseStored(int index)
         {
             if (CanUseStored(index) != Result.Ok) return false;
-            var stored = Session.KaamoShips[index];
+            var stored = KaamoClub.Ships[index];
             var storedGear = stored.equipment ?? new List<ItemStack>();
             var kept = EquipmentToStore();
             var old = new StoredShip(Session.ShipIndex, 0, Session.ShipMods, kept);
@@ -1105,7 +1106,7 @@ namespace GoF2Remake.Data
                 SwitchTo(stored.ship, stored.mods, bought: false);
                 KaamoClub.AddToStorage(storedGear);
             }
-            Session.KaamoShips[index] = old;
+            KaamoClub.Ships[index] = old;
             return true;
         }
 
@@ -1149,15 +1150,15 @@ namespace GoF2Remake.Data
         }
 
         /// <summary>The stored hull's sell value (ListItem::getPrice = the adjusted Ship::getPrice; mods add nothing).</summary>
-        public int StoredPrice(int index) => index >= 0 && index < Session.KaamoShips.Count ? ShipPrice(Session.KaamoShips[index].ship) : 0;
+        public int StoredPrice(int index) => index >= 0 && index < KaamoClub.Ships.Count ? ShipPrice(KaamoClub.Ships[index].ship) : 0;
 
         /// <summary>Row button 10 "Sell" (330) -> 334 -> Yes.</summary>
         public bool SellStored(int index)
         {
-            if (index < 0 || index >= Session.KaamoShips.Count) return false;
+            if (index < 0 || index >= KaamoClub.Ships.Count) return false;
             ChangeCredits(StoredPrice(index));
-            KaamoClub.AddToStorage(Session.KaamoShips[index].equipment);   // remake: its items stay in the club
-            Session.KaamoShips.RemoveAt(index);
+            KaamoClub.AddToStorage(KaamoClub.Ships[index].equipment);   // remake: its items stay in the club
+            KaamoClub.Ships.RemoveAt(index);
             return true;
         }
     }

@@ -178,7 +178,8 @@ namespace GoF2Remake.World
                 Target.invulnerable = Target.untargetable = true;
                 var (units, credits, stored) = Crew.SellHold(db, crewMember, traffic.StationIndex);
                 traffic.Warn(units <= 0 ? string.Format(Localization.Extra("crewHaulNothing", "{0} docked: nothing to sell."), crewMember.name)
-                    : stored ? string.Format(Localization.Extra("crewHaulStored", "{0} stored {1} t at the Kaamo Club."), crewMember.name, units)
+                    : stored ? string.Format(traffic.StationIndex == Data.Valkyrie.Station ? Localization.Extra("crewHaulStoredValkyrie", "{0} stored {1} t on the Valkyrie.")
+                        : Localization.Extra("crewHaulStored", "{0} stored {1} t at the Kaamo Club."), crewMember.name, units)
                     : string.Format(Localization.Extra("crewHaulSold", "{0} sold {1} t: +{2}"), crewMember.name, units, GameNames.Credits(credits)));
                 return;
             }

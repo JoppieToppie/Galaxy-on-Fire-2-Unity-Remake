@@ -45,6 +45,9 @@ Research: `Reference/research/kaamo_club.md` (states, the siege, docking convers
   economy (with Hardcore and Start game) (`MainMenu.KaamoFromStart`, PlayerPrefs `newgame_kaamo`): the club owned from
   the start, no siege, no purchase.
 - **VIP Card** (design proposal #295): 1,000,000 credits buys 20% off ship upgrades by mechanics at the owned Kaamo Club. Ships and equipment retain normal prices; non-members incur no inflated dealer prices. Existing purchased cards and New Game+ retain the same save flag. Off and Buy at the club are selected before starting a save. The card is unavailable when Kaamo Club Upgrades is Off.
+- **A second home** (remake): the rebuilt Valkyrie (shop.md "Valkyrie") is a home with its own storage at Herjaza
+  (`KaamoClub.HasStorage` / `StorageAt` / `Home`: the club's lists stay `Session.KaamoItems` / `KaamoShips`); it sells
+  the VIP Card too.
 - **Kaamo special UI features** is free in Cosmetics > UI, defaults on, and is independent of membership.
 
 - Not wired in the original and left out: advert 189, the 478 hint (no shop to jump to), radio 3162 / 3163 (voiced, never sent).

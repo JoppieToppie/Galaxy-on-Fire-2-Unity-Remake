@@ -273,18 +273,18 @@ namespace GoF2Remake.UI
             }
         }
 
-        /// <summary>The stored hulls (indices into Session.KaamoShips) the search finds, in the chosen order.</summary>
+        /// <summary>The stored hulls (indices into KaamoClub.Ships) the search finds, in the chosen order.</summary>
         List<int> StoredShips()
         {
             var names = NameOrder;
-            var found = Enumerable.Range(0, Session.KaamoShips.Count).Where(i => ShipMatches(Session.KaamoShips[i].ship));
-            string Name(int i) => ItemInfo.ShipName(Session.KaamoShips[i].ship);
+            var found = Enumerable.Range(0, KaamoClub.Ships.Count).Where(i => ShipMatches(KaamoClub.Ships[i].ship));
+            string Name(int i) => ItemInfo.ShipName(KaamoClub.Ships[i].ship);
             switch ((Sort)sortMode)
             {
                 case Sort.Name: return found.OrderBy(Name, names).ToList();
                 case Sort.Price: return found.OrderByDescending(i => hangar.StoredPrice(i)).ThenBy(Name, names).ToList();
                 case Sort.Race:
-                    return found.OrderBy(i => { int r = Shop.ShipMakerRace(Session.KaamoShips[i].ship); return r < 0 ? int.MaxValue : r; })
+                    return found.OrderBy(i => { int r = Shop.ShipMakerRace(KaamoClub.Ships[i].ship); return r < 0 ? int.MaxValue : r; })
                                 .ThenBy(Name, names).ToList();
                 default: return found.ToList();
             }
@@ -295,9 +295,9 @@ namespace GoF2Remake.UI
         {
             AddHeader(Localization.Get(173).UiCaps());
             var order = StoredShips();
-            foreach (int i in order) AddRow(new Row { kind = RowKind.StoredShip, ship = Session.KaamoShips[i].ship, equipment = i });
+            foreach (int i in order) AddRow(new Row { kind = RowKind.StoredShip, ship = KaamoClub.Ships[i].ship, equipment = i });
             if (order.Count > 0) return;
-            AddNote(Session.KaamoShips.Count == 0
+            AddNote(KaamoClub.Ships.Count == 0
                 ? Localization.Extra("kaamoNoShips", "No ships stored yet. Keep your old ship when you buy a new one and it is parked here.")
                 : NoMatchText());
         }

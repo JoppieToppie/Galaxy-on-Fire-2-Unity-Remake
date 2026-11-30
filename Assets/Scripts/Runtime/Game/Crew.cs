@@ -516,10 +516,11 @@ namespace GoF2Remake.Data
             Modding.ModScripts.Raise("crewLeft", m);
             if (m.ship < 0 || db.Ship(m.ship) == null) return string.Format(Localization.Extra("crewLeft", "{0} left your crew."), m.name);
             string shipName = GameNames.Ship(m.ship);
-            if (KaamoClub.Owned && KaamoClub.Store(m.ship, 0, m.mods, m.equipment.Where(e => !e.builtIn).ToList()))
+            if (KaamoClub.HasStorage && KaamoClub.Store(m.ship, 0, m.mods, m.equipment.Where(e => !e.builtIn).ToList()))
             {
                 KaamoClub.AddToStorage(m.cargo);   // their hold's goods into the club's storage with the ship
-                return string.Format(Localization.Extra("crewLeftStored", "{0} left your crew. Their {1} is parked in the Kaamo Club."), m.name, shipName);
+                return string.Format(KaamoClub.HomeIsValkyrie ? Localization.Extra("crewLeftStoredValkyrie", "{0} left your crew. Their {1} is parked on the Valkyrie.")
+                    : Localization.Extra("crewLeftStored", "{0} left your crew. Their {1} is parked in the Kaamo Club."), m.name, shipName);
             }
             long value = (db.Ship(m.ship)?.price ?? 0) / 2;
             foreach (var e in m.equipment)

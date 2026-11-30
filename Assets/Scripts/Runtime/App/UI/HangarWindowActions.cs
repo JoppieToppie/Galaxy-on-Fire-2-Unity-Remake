@@ -146,11 +146,12 @@ namespace GoF2Remake.UI
                 case RowKind.ShopShip:
                 {
                     int ship = selected.ship;
-                    if (KaamoClub.Owned && !NetSession.Active && !shipDestinationChosen && Crew.Editing == null)
+                    if (KaamoClub.HasStorage && !NetSession.Active && !shipDestinationChosen && Crew.Editing == null)
                     {
                         menu.ShowDialog(Localization.Get(304), () => menu.ShowChoice(
-                            string.Format(Localization.Extra("shipDeliveryChoice", "Fly the new ship, or deliver it to Kaamo for {0} without trading your current ship?"), ItemInfo.Credits(hangar.BuyShipPrice(ship))),
-                            Localization.Extra("shipDeliveryFly", "Fly new ship"), Localization.Extra("shipDeliveryKaamo", "Buy to Kaamo"),
+                            string.Format(KaamoClub.HomeIsValkyrie ? Localization.Extra("shipDeliveryChoiceValkyrie", "Fly the new ship, or deliver it to the Valkyrie for {0} without trading your current ship?")
+                                : Localization.Extra("shipDeliveryChoice", "Fly the new ship, or deliver it to Kaamo for {0} without trading your current ship?"), ItemInfo.Credits(hangar.BuyShipPrice(ship))),
+                            Localization.Extra("shipDeliveryFly", "Fly new ship"), KaamoClub.HomeIsValkyrie ? Localization.Extra("shipDeliveryValkyrie", "Buy to Valkyrie") : Localization.Extra("shipDeliveryKaamo", "Buy to Kaamo"),
                             () => Action(true), () => BuyToKaamo(ship), true));
                         break;
                     }
@@ -185,7 +186,7 @@ namespace GoF2Remake.UI
                             : Localization.Extra("shopTradeInRefund", "Your {0} is traded in for {1}, so you get {2} back."),
                         ItemInfo.ShipName(Session.ShipIndex), ItemInfo.Credits(oldPrice), ItemInfo.Credits(Mathf.Abs(difference)))
                         + "\n\n" + Localization.Extra("shopGearToHold", "Your equipment goes into the cargo hold.");
-                    if (!KaamoClub.Owned) { menu.ShowDialog(tradeIn, TradeIn); break; }   // (remake: a crew pilot's old ship can be kept too)
+                    if (!KaamoClub.HasStorage) { menu.ShowDialog(tradeIn, TradeIn); break; }   // (remake: a crew pilot's old ship can be kept too)
                     // 304, then 327 "sell your old ship or keep it and have it brought to your station?" (330 / 331).
                     void ChooseOldShip() => menu.ShowChoice(Localization.Get(327), Localization.Get(330), Localization.Get(331), TradeIn, () =>
                     {
@@ -227,7 +228,8 @@ namespace GoF2Remake.UI
             if (result != Hangar.Result.Ok) return;
             if (!hangar.BuyShipToKaamo(ship)) return;
             level.RefreshParkedShips();
-            menu.ShowToast(string.Format(Localization.Extra("shipDeliveredKaamo", "Your {0} was delivered to Kaamo."), ItemInfo.ShipName(ship)));
+            menu.ShowToast(string.Format(KaamoClub.HomeIsValkyrie ? Localization.Extra("shipDeliveredValkyrie", "Your {0} was delivered to the Valkyrie.")
+                : Localization.Extra("shipDeliveredKaamo", "Your {0} was delivered to Kaamo."), ItemInfo.ShipName(ship)));
             selected = null;
             Rebuild();
         }

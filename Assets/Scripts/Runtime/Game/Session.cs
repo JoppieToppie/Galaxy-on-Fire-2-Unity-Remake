@@ -313,6 +313,16 @@ namespace GoF2Remake.Data
         public static List<Facility> Facilities = new List<Facility>();
         /// <summary>Remake: the facility slots bought (Facilities.Slots: at least Facilities.StartSlots; saved).</summary>
         public static int FacilitySlots;
+        /// <summary>Remake: the Valkyrie rebuild (Valkyrie; saved): stages started, when the last one is done (playing
+        /// time) and the tons of each good delivered to the open stage.</summary>
+        public static int ValkyrieStage;
+        public static float ValkyrieReadyAt;
+        public static int[] ValkyrieDelivered = new int[0];
+        /// <summary>Remake: the rebuilt Valkyrie's own storage (KaamoClub.Items / Ships while it is the home in use; saved)
+        /// and the home the player last docked at (KaamoClub.Home: where hulls and items go from elsewhere; -1 none yet).</summary>
+        public static List<ItemStack> ValkyrieItems = new List<ItemStack>();
+        public static List<StoredShip> ValkyrieShips = new List<StoredShip>();
+        public static int LastHome = -1;
         /// <summary>Remake mods: the mods' new-game options switched on for this game ("mod_id:option_id",
         /// Modding.ModGameOptions; saved).</summary>
         public static HashSet<string> ModGameOptions = new HashSet<string>();
@@ -660,6 +670,12 @@ namespace GoF2Remake.Data
             WasteTons = WasteDry = WasteSinceRare = 0;
             Facilities = new List<Facility>();
             FacilitySlots = 0;
+            ValkyrieStage = 0;
+            ValkyrieReadyAt = 0f;
+            ValkyrieDelivered = new int[0];
+            ValkyrieItems = new List<ItemStack>();
+            ValkyrieShips = new List<StoredShip>();
+            LastHome = -1;
             ModGameOptions = new HashSet<string>();
             ShipBuilds = new Dictionary<string, string>();
             GraphQuestsDone = new HashSet<string>();
