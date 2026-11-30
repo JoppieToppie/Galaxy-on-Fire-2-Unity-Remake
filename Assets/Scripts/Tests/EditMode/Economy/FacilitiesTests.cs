@@ -174,6 +174,21 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void MultiplayerOffersTheSameStations()
+        {
+            var db = Db;
+            var single = db.Stations.FindAll(s => Facilities.Offered(db, s.index)).ConvertAll(s => s.index);
+            var old = NetSession.ActiveProvider;
+            try
+            {
+                NetSession.ActiveProvider = () => true;
+                CollectionAssert.AreEqual(single, db.Stations.FindAll(s => Facilities.Offered(db, s.index)).ConvertAll(s => s.index),
+                    "each player's own facilities, at the same stations");
+            }
+            finally { NetSession.ActiveProvider = old; }
+        }
+
+        [Test]
         public void TheFacilitiesSurviveTheSavesJson()
         {
             var data = new SaveData { facilities = new List<Facility> { new Facility { station = 7, item = 155, tier = 2, readyAt = 12f, since = 15f, stored = 3.5f } } };

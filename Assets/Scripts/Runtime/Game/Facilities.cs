@@ -15,7 +15,9 @@
 //                construction goods from the hold; an upgrade TierCost x the station's base price: each tier pays back
 //                slower than the one before (10 h, ~19 h, ~36 h), so the first facilities are the good investments
 //   building     TierMinutes of playing time per tier, making nothing meanwhile
-// Single player only (a multiplayer profile's credits are the server's). The numbers: docs/notes/shop.md "Station facilities".
+// Multiplayer: each player's own, kept in their game like their credits and hold (a dedicated server's profile; the
+// upload checks, SaveGame.TryParse and NetProfiles' worth limit, guard them as the rest of the client-run economy).
+// The numbers: docs/notes/shop.md "Station facilities".
 
 using System.Collections.Generic;
 
@@ -55,13 +57,13 @@ namespace GoF2Remake.Data
 
         static int TechOf(Database db, int station) => db.Stations.Find(s => s.index == station)?.techLevel ?? 0;
 
-        /// <summary>A station that can have one: single player, a real station of tech level 1 or more with a product, one
+        /// <summary>A station that can have one (in multiplayer too: each player's own): a real station of tech level 1 or more with a product, one
         /// of the HostPercent the station's number picks (the user's call: ~50 of the 129 such stations, not every one; a
         /// built facility always stays). A mod's stations.json "facility" decides for its station (Modding.ModWorld.FacilityOf):
         /// "none" never, a product always (even a mobile or tech level 0 station, which then counts as tech level 1).</summary>
         public static bool Offered(Database db, int station)
         {
-            if (NetSession.Active || station < 0 || db.Stations.Find(s => s.index == station) == null) return false;
+            if (station < 0 || db.Stations.Find(s => s.index == station) == null) return false;
             string mod = Modding.ModWorld.FacilityOf(station);
             if (mod == NoneKey) return false;
             if (ModProduct(db, mod) != NoProduct) return true;

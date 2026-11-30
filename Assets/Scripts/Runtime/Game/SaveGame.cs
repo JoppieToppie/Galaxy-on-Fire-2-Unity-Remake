@@ -713,6 +713,20 @@ namespace GoF2Remake.Data
             if (s.blueprints != null && s.blueprints.Exists(b => b == null || !Item(b.item))) return "an unknown blueprint";
             if (s.pendingProducts != null && s.pendingProducts.Exists(p => p == null || !Item(p.item) || !StationOrNone(p.station) || p.quantity < 0))
                 return "an unknown item or station in the production queue";
+            // Station facilities (Data.Facilities): a multiplayer profile's upload comes through here too, so nothing the rules
+            // can't take (Facilities.Stored caps what is stored at the storage, whatever the file says).
+            if (s.facilities != null)
+            {
+                var seen = new HashSet<int>();
+                foreach (var f in s.facilities)
+                {
+                    if (f == null) continue;
+                    if (!Station(f.station) || !seen.Add(f.station)) return "an unknown or doubled station facility";
+                    if (f.item != Facilities.CreditsItem && !Item(f.item)) return "an unknown item in a station facility";
+                    if (f.tier < 1 || f.tier > Facilities.MaxTier) return "an unknown station facility tier";
+                    if (!Finite(f.readyAt) || !Finite(f.since) || !Finite(f.stored) || f.stored < 0f) return "a broken station facility";
+                }
+            }
             return null;
         }
 

@@ -265,7 +265,7 @@ ship trade); the UI is `HangarWindow` (tabs Ship / Shop in `UI/Station`, styles 
   looks follow the same rule as firing. Turrets use attr 16 == 1. The Kaamo Type sort uses these subgroups too;
   explicit Name/Price sorts retain their own meaning. Stock, cargo, prices and item definitions are not reordered.
 - **Station facilities** (`Facilities`, `FacilityScreen` + Facility.uss, `StationMenuFacility`; remake-only, 2026-11-30, a player's suggestion on Discord,
-  "investments to the station's local facilities"): the station menu's FACILITY button (under Crew; single player, once
+  "investments to the station's local facilities"): the station menu's FACILITY button (under Crew; once
   the map is open; hidden where the station can't have one) builds a facility that makes one thing of that station.
   - The Facility screen (the user: "more of a feature" than a popup; no camera move, the user's call, although all six
     hangars were checked and have machinery in the camera's view): one panel in the middle (the credits / cargo plates
@@ -304,4 +304,12 @@ ship trade); the UI is `HangarWindow` (tabs Ship / Shop in `UI/Station`, styles 
     after ~29 h; the 20th alone takes ~690 h, so players stop around 10-15. Tests: `FacilitiesTests` hold the bands.
   - Mod scripts: events `facilityBuilt(facility)` (tier 1 built, 2 / 3 upgraded) and `facilityCollected(facility, units)`;
     `Facilities` and `Session.Facilities` are public (and every method patchable) for the rest.
-  - Not done: multiplayer, a list of all facilities.
+  - Multiplayer (2026-11-30, the user's request): each player's own facilities, at the same 50 stations, kept in their
+    game like their credits and hold, so a dedicated server's profile carries them (the profile is a SaveData). Not run by
+    the server: the economy is the client's in multiplayer (docs/notes/multiplayer-server.md "Player profiles"), so
+    facilities follow its model: `SaveGame.TryParse`, which checks every upload, refuses an unknown or doubled station,
+    an unknown item, a tier outside 1-3 or broken numbers, `Facilities.Stored` caps the output at the storage whatever
+    the file says, and the profiles' worth limit and money log cover what is collected. Tests: `SaveParseTests`
+    (`StationFacilitiesAreCheckedLikeTheRest`), `FacilitiesTests.MultiplayerOffersTheSameStations`, play mode
+    `MultiplayerSessionTests.HostedFacilityWorks` (hosting: the button, the screen, collecting, the upload).
+  - Not done: a list of all facilities; one shared facility per station in multiplayer (claimable like the factions').
