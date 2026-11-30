@@ -167,7 +167,7 @@ namespace GoF2Remake.Events
         public static string ChatText(Offer o)
         {
             var parts = new List<string>();
-            if (o.text.Length > 0) parts.Add(o.text);
+            if (o.text.Length > 0) parts.Add(EventHost.Personalize(o.text));
             if (EventHost.Local)
             {
                 // Single player: one pilot, no squad.
@@ -335,7 +335,7 @@ namespace GoF2Remake.Events
         {
             var f = (entry ?? "").Split(US);
             if (f.Length < 9) return null;
-            var o = new Offer { name = f[0], title = f[1], text = f[2] };
+            var o = new Offer { name = f[0], title = EventHost.Personalize(f[1]), text = f[2] };
             int.TryParse(f[4], out o.race);
             o.male = f[5] == "1";
             int.TryParse(f[6], out o.reward);
@@ -344,15 +344,18 @@ namespace GoF2Remake.Events
             // The client: "id RS name RS face" (NetAdmin.ResolveSpeaker): a generated face (-1) or a story speaker.
             if (SpeakerSpec.TryParse(f[3], RS, out var who))
             {
+                bool reader = who.id == SpeakerSpec.Reader;
+                who = who.ResolveLocalReader();
                 int id = who.id;
-                o.clientName = who.name;
+                if (reader && PlayerIdentity.TryResolveRace(EventHost.LocalRaceKey, out int race)) o.race = race;
+                o.clientName = EventHost.Personalize(who.name);
                 if (id == SpeakerSpec.Generated) o.face = who.face;
                 else if (id == SpeakerSpec.Character)
                 {
                     o.character = who.characterKey;
                     var c = who.CharacterDef;
                     if (c != null) { if (c.hasRace) o.race = c.race; if (c.hasGender) o.male = c.male; }   // only explicit identity fields override the mission client
-                    o.clientName = who.DisplayName("");
+                    o.clientName = EventHost.Personalize(who.DisplayName(EventHost.LocalName));
                 }
                 else if (id >= 0)
                 {
