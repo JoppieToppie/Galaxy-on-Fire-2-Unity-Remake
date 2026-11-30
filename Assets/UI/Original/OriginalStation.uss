@@ -841,13 +841,60 @@
     border-top-color: #3A4F66;
 }
 
+/* The lounge header contains two text lines, unlike the single-line station strip.
+   Let it grow for translated or modded visitor names/roles; do not squeeze the header
+   or the Back button when the chat body needs to scroll. */
 .ui-style-original .chat-header {
-    height: 27px;
-    padding: 0 0 0 7px;
+    height: auto;
+    min-height: 44px;
+    flex-shrink: 0;
+    padding: 3px 5px 3px 7px;
     background-image: none;
     background-color: #1C242C;
     border-bottom-width: 1px;
     border-bottom-color: #3A444E;
+}
+
+.ui-style-original .chat-header .chat-titles {
+    min-width: 0;
+    flex-shrink: 1;
+    margin-right: 8px;
+}
+
+.ui-style-original .chat-header .chat-name,
+.ui-style-original .chat-header .chat-sub {
+    flex-shrink: 0;
+    margin: 0;
+    padding: 0;
+    white-space: normal;
+}
+
+/* The chat shares hangar-close for input visibility, not the hangar's button geometry.
+   Use the compact station button art (also used by the lounge's answers). */
+.ui-style-original .chat-header #chatClose {
+    min-width: 100px;
+    min-height: 30px;
+    height: auto;
+    flex-shrink: 0;
+    margin: 0;
+    padding: 3px 12px;
+    background-image: url("project://database/Assets/UI/Original/og_st_button.png");
+    -unity-slice-left: 4;
+    -unity-slice-right: 4;
+    -unity-slice-top: 4;
+    -unity-slice-bottom: 4;
+    -unity-slice-scale: 1px;
+    font-size: var(--text-caption);
+    letter-spacing: 0.5px;
+    -unity-text-align: middle-center;
+}
+
+.ui-style-original .chat-header #chatClose:focus,
+.ui-style-original .chat-header #chatClose:active,
+.ui-style-original .can-hover .chat-header #chatClose:hover,
+.ui-style-original.can-hover .chat-header #chatClose:hover {
+    background-image: url("project://database/Assets/UI/Original/og_st_button_on.png");
+    color: #FFFFFF;
 }
 
 .ui-style-original .chat-name {
