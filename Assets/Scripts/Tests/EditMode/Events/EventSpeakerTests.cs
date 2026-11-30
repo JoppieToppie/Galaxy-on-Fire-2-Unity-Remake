@@ -50,6 +50,43 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void TheSameReaderTokenResolvesToEachPilotsOwnIdentity()
+        {
+            Assert.IsTrue(SpeakerSpec.TryParse("-2" + US + "%player%" + US, US, out var token));
+            var first = token.ResolveReader("VosskPilot", "1", "stock/1/1-0");
+            var second = token.ResolveReader("OctopodPilot", "4", "stock/4/4-1");
+            Assert.AreEqual(SpeakerSpec.Generated, first.id);
+            Assert.AreEqual(SpeakerSpec.Generated, second.id);
+            Assert.AreEqual("VosskPilot", first.DisplayName("unused"));
+            Assert.AreEqual("OctopodPilot", second.DisplayName("unused"));
+            Assert.AreEqual(1, first.face[0]);
+            Assert.AreEqual(4, second.face[0]);
+            Assert.AreEqual(SpeakerSpec.Reader, token.id, "the shared wire token is unchanged");
+            Assert.IsTrue(PlayerIdentity.TryResolvePortrait(4, "stock/4/4-1", out var selected, out _));
+            CollectionAssert.AreEqual(selected, second.face, "use the exact selected portrait, not a new random face");
+        }
+
+        [Test]
+        public void AReaderWithoutAValidPortraitKeepsTheirName()
+        {
+            var token = new SpeakerSpec { id = SpeakerSpec.Reader, name = "%player%" };
+            var fallback = token.ResolveReader("Pilot", "4", "stock/1/1-0");
+            Assert.AreEqual(0, fallback.id);
+            Assert.AreEqual("Pilot", fallback.name);
+            Assert.IsNull(fallback.face);
+        }
+
+        [Test]
+        public void ExplicitStoryAndModCharactersAreNotReplacedByTheReader()
+        {
+            var story = new SpeakerSpec { id = 0, name = "Keith" };
+            var custom = new SpeakerSpec { id = SpeakerSpec.Character, characterKey = "example:captain", name = "Captain" };
+            Assert.AreEqual(0, story.ResolveReader("Pilot", "4", "stock/4/4-0").id);
+            Assert.AreEqual("Keith", story.ResolveReader("Pilot", "4", "stock/4/4-0").name);
+            Assert.AreEqual("example:captain", custom.ResolveReader("Pilot", "4", "stock/4/4-0").characterKey);
+        }
+
+        [Test]
         public void ASpecOfAModCharacter()
         {
             Assert.IsTrue(SpeakerSpec.TryParse("-3" + US + "Captain" + US + "frontier_systems:vega", US, out var s));
