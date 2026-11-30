@@ -287,6 +287,9 @@ namespace GoF2Remake.Data
                         if (type == 1 && (positions[i] < 0 || positions[i] >= SlotCount(1) ||
                             !Modding.ShipClassRules.SecondarySlotFits(it, db.Ship(Session.ShipIndex), positions[i] + 1))) continue;
                         if (!PlaceTakes(i, item)) continue;
+                        // A different device kind cannot take a reserved bay when ordinary slots are full.
+                        if (type == 3 && HasEquipmentBay(db, Session.ShipIndex, e.item) && !HasEquipmentBay(db, Session.ShipIndex, item) &&
+                            TakesSlot(db, e) && MountedOfType(type).Count >= SlotCount(type)) continue;
                         swapWith = i;
                         return Result.Swap;
                     }
