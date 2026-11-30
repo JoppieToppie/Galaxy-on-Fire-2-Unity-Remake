@@ -531,4 +531,30 @@ namespace GoF2Remake.Tests
             Assert.AreEqual(180, rule.Advance(200, true, true));
         }
     }
+
+    public class SystemMarketPriceTests : EconomyTest
+    {
+        [Test]
+        public void EveryNpcOrbitInASystemHasTheSameItemBasis()
+        {
+            var firstBySystem = new Dictionary<int, int>();
+            int compared = 0;
+            foreach (var station in Db.Stations)
+            {
+                if (station == null || Shop.UsesPlayerMarketplace(station.index)) continue;
+                if (!firstBySystem.TryGetValue(station.system, out int first))
+                {
+                    firstBySystem[station.system] = station.index;
+                    continue;
+                }
+                foreach (int item in new[] { 2, 54, 122 })
+                    Assert.AreEqual(Shop.SystemItemPrice(Db, first, item),
+                        Shop.SystemItemPrice(Db, station.index, item),
+                        "advanced economy item basis must be independent of orbit");
+                compared++;
+            }
+            Assert.Greater(compared, 0, "exercise systems containing multiple NPC orbits");
+        }
+    }
+
 }
