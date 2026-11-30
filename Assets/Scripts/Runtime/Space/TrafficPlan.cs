@@ -100,6 +100,7 @@ namespace GoF2Remake.Flight
         public float secondaryFactor = 1f; // ... at x4
         public int hiddenBlueprint = -1;   // a Supernova wreck's hidden blueprint (TrafficPlan.HiddenBlueprints slot)
         public int modBlueprint = -1;      // remake mods: a derelict's blueprint (the product item; blueprints.json "derelict")
+        public bool siegeMember;          // Kaamo / pirate-held orbit siege, preserved through network handovers
         public int pirateEvent;            // remake: EventOutpost / EventBoss / EventTurret (TrafficPlan.AddPirateEvent), 0 = none
         public int eventTier = 3;          // ... its threat tier 1-5 (PirateReports.TierName): its strength and bounty
         public int sightingId = -1;        // ... a Pirate activity report's (PirateReports): its bounty, its name
