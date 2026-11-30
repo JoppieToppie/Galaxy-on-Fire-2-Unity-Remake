@@ -393,8 +393,10 @@ namespace GoF2Remake.Data
             int campaign = Session.CampaignMission;
             int owner = NpcFactionWar.OrbitOwner(Sys(db, SystemOf(db, station)), station);
             int race = Standing.Look(owner >= 0 ? owner : 0);   // (a mod race's system: its look race's visitors)
-            if (R(100) < 20) race = R(8);
-            race = Modding.ModInteractionRules.WeightedLoungeSpecies(db, station) ?? race;
+            bool foreign = R(100) < 20;
+            if (foreign) race = R(8);
+            int? weightedSpecies = Modding.ModInteractionRules.WeightedLoungeSpecies(db, station);
+            race = weightedSpecies ?? race;
             if (race < 0 || race > 7) race = 0; // combat factions have no civilian name/portrait set
             int offer;
             do offer = R(7); while ((race == 1 && offer == AgentOffer.Wingmen) || offer == 3 || offer == 4);   // Vossk never offer wingmen
@@ -404,6 +406,9 @@ namespace GoF2Remake.Data
             bool male = race == 0 && offer != AgentOffer.Wingmen ? R(100) < 60 : true;   // only Terrans can be female
 
             var a = new Agent { race = race, male = male, station = station, offer = offer };
+            var faction = Modding.ModRaces.Get(owner);
+            if (faction != null && (faction.civilianSpecies >= 0 ? faction.civilianSpecies == race : !foreign && !weightedSpecies.HasValue && faction.look == race))
+                a.commissioningFaction = faction.key;
             a.name = RandomName(race, male);
             if (string.IsNullOrWhiteSpace(a.name)) a.name = race == 4 ? "Trot Lykkt" : race == 7 ? "Janfor" : "Civilian " + (1000 + R(9000));
             a.portrait = CreatePortrait(male, race);
@@ -522,7 +527,7 @@ namespace GoF2Remake.Data
             var m = new FreelanceMission
             {
                 type = type, target = target, clientName = agent.name, clientRace = agent.race, clientMale = agent.male,
-                clientPortrait = (int[])agent.portrait.Clone(), clientStation = agent.station,
+                clientPortrait = (int[])agent.portrait.Clone(), clientStation = agent.station, commissioningFaction = agent.commissioningFaction,
             };
             int diff = Session.CampaignMission < 16 ? R(2) : R(9);
             if (type == MissionType.Purchase)
