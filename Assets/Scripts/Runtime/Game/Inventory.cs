@@ -22,9 +22,9 @@ namespace GoF2Remake.Data
         /// <summary>A mounted stack's place among its type's slots, 1-based (Ship::getSlotPos + 1); 0 = none yet: it takes
         /// the first free one (old saves, starting gear). Hangar.SlotPositions reads it, Hangar.PinSlots writes it.</summary>
         public int slot;
-        // One-based index in the hull's integrated items, for dedicated weapon mounts only (0 = ordinary fitting).
+        // One-based index in the hull's integrated items, for dedicated weapon or equipment mounts (0 = ordinary fitting).
         public int integratedMount;
-        // Remaining factory ammunition while an owned secondary occupies the dedicated mount.
+        // Remaining factory ammo or consumable charges while an owned item occupies the dedicated mount.
         public int integratedAmmo;
 
         public ItemStack(int item, int amount) { this.item = item; this.amount = amount; }
