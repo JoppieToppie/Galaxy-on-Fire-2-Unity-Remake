@@ -90,7 +90,7 @@ namespace GoF2Remake.Data
             if (items == null) return;
             foreach (var e in items)
             {
-                if (e == null) continue;
+                if (e == null || e.builtIn) continue;
                 int n = Hangar.UnitsOf(Database.Shared, e);   // an empty secondary is nothing
                 if (n <= 0) continue;
                 var row = Session.KaamoItems.Find(s => s.item == e.item);
