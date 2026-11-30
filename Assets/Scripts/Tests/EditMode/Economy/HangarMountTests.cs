@@ -321,6 +321,107 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void IntegratedArmorUpgradeIsASwapEvenWithFreeSlots()
+        {
+            int ship = Session.ShipIndex;
+            var previous = Db.IntegratedItems.TryGetValue(ship, out var list) ? list : null;
+            try
+            {
+                Db.IntegratedItems[ship] = new List<ItemStack> { new ItemStack(59, 1) };
+                Session.Equipment = new List<ItemStack>();
+                Session.Cargo = new List<ItemStack> { new ItemStack(55, 1), new ItemStack(54, 1) };
+                Hangar.SyncBuiltIn(Db);
+                var h = Dis();
+                var factory = Session.Equipment.Single(e => e.builtIn);
+                int index = Session.Equipment.IndexOf(factory);
+                Assert.AreEqual(Hangar.Result.Swap, h.CanMount(55, out int suggested));
+                Assert.AreEqual(index, suggested);
+                Assert.IsFalse(h.CanReplaceIntegratedItem(index, 54), "a shield cannot replace armor");
+                h.Demount(index);
+                Assert.AreEqual(0, h.CargoOf(59));
+                Assert.IsTrue(h.Swap(index, 55));
+                Assert.AreEqual(0, h.CargoOf(59));
+                Assert.AreEqual(0, h.CargoOf(55));
+                Assert.AreEqual(0, h.MountedOfType(3).Count, "a factory fitting does not consume a normal slot");
+                Hangar.SyncBuiltIn(Db);
+                var paid = Session.Equipment.Single(e => e.integratedMount == 1);
+                Assert.IsFalse(paid.builtIn);
+                Assert.AreEqual(55, paid.item);
+                h.Demount(Session.Equipment.IndexOf(paid));
+                Assert.AreEqual(1, h.CargoOf(55));
+                Assert.AreEqual(0, h.CargoOf(59));
+                Assert.AreEqual(59, Session.Equipment.Single(e => e.builtIn && e.integratedMount == 1).item);
+            }
+            finally
+            {
+                if (previous == null) Db.IntegratedItems.Remove(ship);
+                else Db.IntegratedItems[ship] = previous;
+            }
+        }
+
+        [Test]
+        public void IntegratedMultiInstallEquipmentCanBeReplacedIndividually()
+        {
+            int ship = Session.ShipIndex;
+            var previous = Db.IntegratedItems.TryGetValue(ship, out var list) ? list : null;
+            try
+            {
+                var original = Db.Item(64);
+                int kind = Shop.KindOf(original);
+                Assert.IsTrue(Shop.CanInstallMultiple(kind));
+                int upgrade = Db.Items.First(it => it != null && it.index != original.index && it.TypeId == 3 &&
+                    Shop.KindOf(it) == kind && GoF2Remake.Modding.ModContent.ItemAvailableFor(it.index, "equipment")).index;
+                Db.IntegratedItems[ship] = new List<ItemStack> { new ItemStack(64, 1), new ItemStack(64, 1) };
+                Session.Equipment = new List<ItemStack>();
+                Session.Cargo = new List<ItemStack> { new ItemStack(upgrade, 1) };
+                Hangar.SyncBuiltIn(Db);
+                var h = Dis();
+                int index = Session.Equipment.FindIndex(e => e.integratedMount == 2);
+                Assert.IsTrue(h.IntegratedItemReplacements(index).Contains(upgrade));
+                Assert.IsTrue(h.ReplaceIntegratedItem(index, upgrade));
+                Hangar.SyncBuiltIn(Db);
+                Assert.AreEqual(2, h.BuiltInStacks().Count);
+                Assert.AreEqual(0, h.MountedOfType(3).Count);
+                Assert.AreEqual(64, Session.Equipment.Single(e => e.integratedMount == 1).item);
+                Assert.AreEqual(upgrade, Session.Equipment.Single(e => e.integratedMount == 2).item);
+                Assert.AreEqual(0, h.CargoOf(64));
+            }
+            finally
+            {
+                if (previous == null) Db.IntegratedItems.Remove(ship);
+                else Db.IntegratedItems[ship] = previous;
+            }
+        }
+
+        [Test]
+        public void LegacyIntegratedEquipmentUpgradeAcquiresFactoryMountOnSync()
+        {
+            int ship = Session.ShipIndex;
+            var previous = Db.IntegratedItems.TryGetValue(ship, out var list) ? list : null;
+            try
+            {
+                Db.IntegratedItems[ship] = new List<ItemStack> { new ItemStack(59, 1) };
+                Session.Equipment = new List<ItemStack> { new ItemStack(55, 1) };
+                Session.Cargo = new List<ItemStack>();
+                Assert.IsTrue(Hangar.SyncBuiltIn(Db));
+                var paid = Session.Equipment.Single();
+                Assert.AreEqual(1, paid.integratedMount);
+                Assert.AreEqual(55, paid.item);
+                Assert.IsFalse(paid.builtIn);
+                Dis().Demount(0);
+                Assert.AreEqual(59, Session.Equipment.Single().item);
+                Assert.IsTrue(Session.Equipment.Single().builtIn);
+                Assert.AreEqual(1, Shop.CargoOf(55));
+                Assert.AreEqual(0, Shop.CargoOf(59));
+            }
+            finally
+            {
+                if (previous == null) Db.IntegratedItems.Remove(ship);
+                else Db.IntegratedItems[ship] = previous;
+            }
+        }
+
+        [Test]
         public void FullSlotsRefuse()
         {
             Session.Cargo.Add(new ItemStack(0, 1));   // a third laser on a 2-primary ship
