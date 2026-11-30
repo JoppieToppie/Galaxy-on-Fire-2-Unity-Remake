@@ -45,6 +45,9 @@ namespace GoF2Remake.Data
         public bool won, failed;
         public string clientName = "";
         public int clientRace;
+        public string commissioningFaction;
+        public int CommissioningRace => !string.IsNullOrEmpty(commissioningFaction) &&
+            Modding.ModRaces.TryResolve(commissioningFaction, null, out int race) ? race : clientRace;
         public bool clientMale = true;
         public int[] clientPortrait = new int[5];
         /// <summary>The agent's station (where it was offered; Recovery / Salvage return there, Challenge flies there).</summary>
@@ -76,7 +79,7 @@ namespace GoF2Remake.Data
             get
             {
                 if (type == MissionType.Purchase || type == MissionType.Challenge) return 0;
-                return AgentGenerator.Round50(reward * AgentGenerator.MissionBonus(clientRace));
+                return AgentGenerator.Round50(reward * AgentGenerator.MissionBonus(CommissioningRace));
             }
         }
         /// <summary>Remake (a player's report): the bonus promised when the mission was taken (Freelance.Accept); the original pays the
@@ -92,6 +95,7 @@ namespace GoF2Remake.Data
         public string name = "";
         public string character;
         public int race, station = -1;
+        public string commissioningFaction;
         public bool male = true;
         /// <summary>Agent+0x38: agents.json index of a story agent, -1 = generic.</summary>
         public int storyIndex = -1;
