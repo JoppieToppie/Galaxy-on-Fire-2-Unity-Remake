@@ -233,6 +233,13 @@ namespace GoF2Remake.Events
             if (runs.Count >= MaxRuns) return X("mpEventTooMany", "Too many events and missions are running.");
             var info = Info(compiled);
             info.name = name;
+            if (info.races.Count > 0)
+            {
+                if (team == null && !EventHost.Local)
+                    return "Race-restricted missions must start for an eligible team, not as a global multiplayer event.";
+                if (team == null ? !info.AllowsPilot(0) : System.Linq.Enumerable.Any(team, client => !info.AllowsPilot(client)))
+                    return "This mission is restricted to the selected races; every participating pilot must qualify.";
+            }
             var run = new EventRun(name, compiled, info, team, station, by, given) { record = record };
             // (Load's 'from' is the mod's id for a mod's event, else a file's path or "built in")
             run.mod = System.Linq.Enumerable.FirstOrDefault(Modding.ModManager.Active, m => m.Manifest != null && string.Equals(m.Manifest.id, from, StringComparison.Ordinal))?.Id;
@@ -280,6 +287,9 @@ namespace GoF2Remake.Events
                         break;
                     case "chance":
                         if (double.TryParse(v.TrimEnd('%'), NumberStyles.Float, CultureInfo.InvariantCulture, out double pc)) info.chance = Mathf.Clamp((int)Math.Round(pc), 0, 100);
+                        break;
+                    case "races":
+                        foreach (string part in v.Split(',')) if (!string.IsNullOrWhiteSpace(part)) info.races.Add(part.Trim());
                         break;
                     case "stations":
                         foreach (string part in v.Split(','))
