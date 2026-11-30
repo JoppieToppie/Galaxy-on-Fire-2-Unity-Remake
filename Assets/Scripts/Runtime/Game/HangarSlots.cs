@@ -512,7 +512,8 @@ namespace GoF2Remake.Data
                     var capacity = Modding.KitRules.Slots(db.Ship(Session.ShipIndex));
                     int limit = type switch { 0 => capacity?.primary ?? 0, 1 => capacity?.secondary ?? 0, 2 => capacity?.turret ?? 0,
                         3 => (capacity?.equipment ?? 0) + Session.ModLevel(2) + BaySlot(db, Session.ShipIndex, Session.Equipment), _ => 0 };
-                    if (Session.Equipment.Count(e => TakesSlot(db, e) && TypeOfItem(db, e.item) == type) >= limit) continue;
+                    if (Session.Equipment.Count(e => TakesSlot(db, e) && TypeOfItem(db, e.item) == type) >= limit &&
+                        !(type == 3 && BayTakes(db, Session.ShipIndex, want[j].item, Session.Equipment))) continue;
                 }
                 Session.Equipment.Insert(at++, new ItemStack(want[j].item, want[j].amount) { builtIn = true, slot = want[j].slot,
                     integratedMount = j < integratedCount && TypeOfItem(db, want[j].item) <= 3 ? j + 1 : 0 });
@@ -524,9 +525,11 @@ namespace GoF2Remake.Data
                 for (int type = 0; type <= 3; type++)
                 {
                     int limit = type switch { 0 => slots.primary, 1 => slots.secondary, 2 => slots.turret, 3 => slots.equipment + Session.ModLevel(2) + BaySlot(db, Session.ShipIndex, Session.Equipment), _ => 0 };
-                    while (Session.Equipment.Count(e => TakesSlot(db, e) && TypeOfItem(db, e.item) == type) > limit)
+                    while (Session.Equipment.Count(e => TakesSlot(db, e) && TypeOfItem(db, e.item) == type) >
+                        (type == 3 ? slots.equipment + Session.ModLevel(2) + BaySlot(db, Session.ShipIndex, Session.Equipment) : limit))
                     {
-                        int rentalIndex = Session.Equipment.FindLastIndex(e => RentalBuiltIn(db, e) && TypeOfItem(db, e.item) == type);
+                        int rentalIndex = Session.Equipment.FindLastIndex(e => RentalBuiltIn(db, e) && TypeOfItem(db, e.item) == type && !HasEquipmentBay(db, Session.ShipIndex, e.item));
+                        if (rentalIndex < 0) rentalIndex = Session.Equipment.FindLastIndex(e => RentalBuiltIn(db, e) && TypeOfItem(db, e.item) == type);
                         if (rentalIndex < 0) break;
                         Session.Equipment.RemoveAt(rentalIndex);
                         changed = true;
