@@ -96,6 +96,7 @@ namespace GoF2Remake.UI
             }
             else if (q.Kind == "mission") BuildMissionOffer(q);
             else Note(questPage, T("mbEventKindNote", "An event runs for everyone when an admin starts it (/event <name>) or a Next event step does."));
+            if (q.Kind != "event") BuildQuestRaces(q);
             if (q.Kind != "event") Int(questPage, T("mbRewardCredits", "Reward (credits)"), q.Reward, 0, 999999999, v => { q.Reward = v; QuestEdited(); });
             BuildVariables(q);
             if (q.Kind != "event")
