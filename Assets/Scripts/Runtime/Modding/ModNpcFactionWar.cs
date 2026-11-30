@@ -30,6 +30,10 @@ namespace GoF2Remake.Modding
         public static int DoubleSidedDamageThresholdPercent { get; private set; } = DefaultDoubleSidedDamageThresholdPercent;
         public static bool DynamicFrontlines { get; private set; } = true;
         public static bool GateOnlyFrontlines { get; private set; }
+        public static bool StrategicPrioritization { get; private set; } = true;
+        public static bool LogisticalAdvantage { get; private set; } = true;
+        public static int LogisticsMaxPercent { get; private set; } = 30;
+        public static int LogisticsSupplyHops { get; private set; } = 3;
 
         public sealed class LootRule
         {
@@ -168,6 +172,8 @@ namespace GoF2Remake.Modding
             DoubleSidedDamageThresholdPercent = DefaultDoubleSidedDamageThresholdPercent;
             DynamicFrontlines = true;
             GateOnlyFrontlines = false;
+            StrategicPrioritization = LogisticalAdvantage = true;
+            LogisticsMaxPercent = 30; LogisticsSupplyHops = 3;
             UnprotectedDefaultCores.Clear();
             ExtraCores.Clear();
             ExplicitFrontlines.Clear();
@@ -191,6 +197,10 @@ namespace GoF2Remake.Modding
                     int doubleSidedThreshold = Mathf.Clamp(ModJson.Int(options, "doubleSidedDamageThresholdPercent", DoubleSidedDamageThresholdPercent, File), 0, MaxDoubleSidedDamageThresholdPercent);
                     bool dynamicFrontlines = ModJson.Bool(options, "dynamicFrontlines", DynamicFrontlines, File);
                     bool gateOnlyFrontlines = ModJson.Bool(options, "gateOnlyFrontlines", GateOnlyFrontlines, File);
+                    bool strategic = ModJson.Bool(options, "strategicPrioritization", StrategicPrioritization, File);
+                    bool logistics = ModJson.Bool(options, "logisticalAdvantage", LogisticalAdvantage, File);
+                    int logisticsMax = Mathf.Clamp(ModJson.Int(options, "logisticsMaxPercent", LogisticsMaxPercent, File), 0, 50);
+                    int logisticsHops = Mathf.Clamp(ModJson.Int(options, "logisticsSupplyHops", LogisticsSupplyHops, File), 1, 8);
                     var unprotected = ReadSystems(options, "unprotectedDefaultCores", mod.Id);
                     var cores = ReadSystems(options, "coreSystems", mod.Id);
                     var frontlines = ReadSystems(options, "frontlineSystems", mod.Id);
@@ -203,6 +213,8 @@ namespace GoF2Remake.Modding
                     ExcludedSystems.UnionWith(excluded);
                     DynamicFrontlines = dynamicFrontlines;
                     GateOnlyFrontlines = gateOnlyFrontlines;
+                    StrategicPrioritization = strategic; LogisticalAdvantage = logistics;
+                    LogisticsMaxPercent = logisticsMax; LogisticsSupplyHops = logisticsHops;
                     Enabled |= enabled;
                     ShipsPerSide = ships;
                     IntervalSeconds = interval;
