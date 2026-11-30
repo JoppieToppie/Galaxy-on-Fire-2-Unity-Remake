@@ -65,10 +65,12 @@ namespace GoF2Remake.Multiplayer
         static readonly Dictionary<int, Entry> stocks = new Dictionary<int, Entry>();   // the host's
         static Database db;
         static Dictionary<string, string> localSave;
-        static readonly Dictionary<(int station, int item), (int basis, int stock, int target, int pressure, int hops)> quotes =
-            new Dictionary<(int, int), (int, int, int, int, int)>();
-        static readonly Dictionary<int, (int amount, int target, int pressure, int hops)> marketQuotes =
-            new Dictionary<int, (int, int, int, int)>();
+        struct MarketQuote
+        {
+            public int basis, stock, target, pressure, hops, localStock, localTarget, localHops, peerPrice, peerStock, peerSurplus;
+        }
+        static readonly Dictionary<(int station, int item), MarketQuote> quotes =
+            new Dictionary<(int, int), MarketQuote>();
 
         static bool priceTradePending;
         static long priceTradeSequence;
@@ -86,7 +88,7 @@ namespace GoF2Remake.Multiplayer
         {
             price = 0;
             if (!ManagedPricing(station, item) || !quotes.TryGetValue((station, item), out var q)) return false;
-            int listPrice = UnitPrice(q.basis, q.stock, q.target, q.pressure, q.hops, buy);
+            int listPrice = CompetitiveUnitPrice(q, 0, buy);
             price = buy ? NetFactionsClient.BuyPrice(station, listPrice) : NetFactionsClient.SellPrice(station, listPrice);
             return true;
         }
@@ -95,6 +97,28 @@ namespace GoF2Remake.Multiplayer
             ModAdvancedEconomy.TradeUnitPrice(basis, stock, target, pressure, hops,
                 ModAdvancedEconomy.ScarcityMarkup, ModAdvancedEconomy.SurplusDiscount, ModAdvancedEconomy.WarMarkup,
                 ModAdvancedEconomy.TransportCosts ? ModAdvancedEconomy.TransportPerHop : 0, ModAdvancedEconomy.SellSpread, buy);
+
+        static int RawPrice(int basis, int stock, int target, int pressure, int hops) =>
+            ModAdvancedEconomy.Quote(basis, target > 0 ? stock : 1, Math.Max(1, target), pressure, hops,
+                ModAdvancedEconomy.ScarcityMarkup, ModAdvancedEconomy.SurplusDiscount, ModAdvancedEconomy.WarMarkup,
+                ModAdvancedEconomy.TransportCosts ? ModAdvancedEconomy.TransportPerHop : 0, 0).buy;
+
+        static int CompetitiveUnitPrice(MarketQuote q, int delta, bool buy, int basisOverride = 0, bool marginal = true, int deliveryHops = 0)
+        {
+            int basis = basisOverride > 0 ? basisOverride : q.basis;
+            int offset = delta - (buy && marginal ? 1 : 0);
+            int system = RawPrice(basis, (int)Math.Clamp((long)q.stock + offset, 0, int.MaxValue), q.target, q.pressure, q.hops + deliveryHops);
+            int price = system;
+            if (q.localTarget > 0)
+            {
+                int localStock = (int)Math.Clamp((long)q.localStock + offset, 0, int.MaxValue);
+                int local = RawPrice(basis, localStock, q.localTarget, q.pressure, q.localHops + deliveryHops);
+                int peer = (int)Math.Clamp(Math.Round((double)basis * q.peerPrice / 10000), 0, int.MaxValue);
+                price = ModAdvancedEconomy.CompetitiveBuyPrice(local, system, peer, q.peerStock, q.peerSurplus,
+                    Math.Max(0, q.localTarget - localStock), ModAdvancedEconomy.CompetitiveSubsidy);
+            }
+            return buy ? price : (int)((long)price * (100 - ModAdvancedEconomy.SellSpread) / 100);
+        }
 
         // Aggregate quantities, not orbit price averages: a large producer contributes more than a
         // small outpost. Freight distance is weighted by stock actually on hand, not by station count.
@@ -162,6 +186,35 @@ namespace GoF2Remake.Multiplayer
             return result;
         }
 
+        static MarketQuote BuildMarketQuote(Database database, int station, int item, int basis)
+        {
+            var system = new SystemSupply();
+            var q = new MarketQuote { basis = basis, pressure = MarketPressure(database, station) };
+            long peerStock = 0, peerSurplus = 0;
+            foreach (int orbit in MarketOrbits(database, station))
+            {
+                var local = new SystemSupply();
+                foreach (var rule in ModAdvancedEconomy.At(orbit).Values)
+                {
+                    if ((item >= 0 && rule.Item != item) || !ModAdvancedEconomy.Eligible(database, rule.Item)) continue;
+                    var balance = AdvancedEconomyLedger.Get(orbit, rule);
+                    local.Add(balance.Amount, rule.Target, balance.ImportHops);
+                    system.Add(balance.Amount, rule.Target, balance.ImportHops);
+                }
+                if (orbit == station)
+                { q.localStock = local.Amount; q.localTarget = local.Target; q.localHops = local.Hops; }
+                else if (local.Amount > 0 && local.Target > 0)
+                {
+                    int competitor = RawPrice(10000, local.Amount, local.Target, q.pressure, local.Hops);
+                    q.peerPrice = q.peerPrice == 0 ? competitor : Math.Min(q.peerPrice, competitor);
+                    peerStock += local.Amount; peerSurplus += Math.Max(0, local.Amount - local.Target);
+                }
+            }
+            q.stock = system.Amount; q.target = system.Target; q.hops = system.Hops;
+            q.peerStock = (int)Math.Min(int.MaxValue, peerStock); q.peerSurplus = (int)Math.Min(int.MaxValue, peerSurplus);
+            return q;
+        }
+
         static int MarketPressure(Database database, int station) =>
             ModAdvancedEconomy.SystemPressure(database, Shop.SystemOf(database, station));
 
@@ -192,36 +245,26 @@ namespace GoF2Remake.Multiplayer
             if (!NetGame.Active && !AdvancedEconomyLedger.LocalActive || CoopCampaign.Active)
                 return null;
 
-            int amount = 0, target = 0, pressure = 0, hops = 0;
             var database = Database.Shared;
             if (database == null) return null;
             if (item >= 0) basis = Shop.SystemItemPrice(database, station, item);
+            if (basis <= 0) return 0;
             if (AdvancedEconomyLedger.LocalActive)
             {
                 EnsureLocalSession();
-                pressure = MarketPressure(database, station);
                 if (item >= 0)
                 {
-                    var own = AggregateSupply(database, station, item);
-                    if (own.Target > 0)
-                        return UnitPrice(basis, own.Amount, own.Target, pressure, own.Hops, buy);
+                    var own = BuildMarketQuote(database, station, item, basis);
+                    if (own.target > 0) return CompetitiveUnitPrice(own, 0, buy, basis);
                 }
-                var market = AggregateSupply(database, station);
-                amount = market.Amount; target = market.Target; hops = market.Hops;
+                return CompetitiveUnitPrice(BuildMarketQuote(database, station, -1, basis), 0, buy, basis, false);
             }
-            else
-            {
-                if (!Shared(station)) return null;
-                if (item >= 0 && quotes.TryGetValue((station, item), out var own))
-                    return UnitPrice(own.basis, own.stock, own.target, own.pressure, own.hops, buy);
-                if (marketQuotes.TryGetValue(station, out var market))
-                    (amount, target, pressure, hops) = market;
-                else
-                    pressure = MarketPressure(database, station);
-            }
-            return ModAdvancedEconomy.MarketUnitPrice(basis, amount, target, pressure, hops,
-                ModAdvancedEconomy.ScarcityMarkup, ModAdvancedEconomy.SurplusDiscount, ModAdvancedEconomy.WarMarkup,
-                ModAdvancedEconomy.TransportCosts ? ModAdvancedEconomy.TransportPerHop : 0, ModAdvancedEconomy.SellSpread, buy);
+            if (!Shared(station)) return null;
+            if (item >= 0 && quotes.TryGetValue((station, item), out var quote))
+                return CompetitiveUnitPrice(quote, 0, buy, basis);
+            if (quotes.TryGetValue((station, -1), out var market))
+                return CompetitiveUnitPrice(market, 0, buy, basis, false);
+            return CompetitiveUnitPrice(new MarketQuote { basis = basis, pressure = MarketPressure(database, station) }, 0, buy, basis, false);
         }
 
         static bool TryTotal(int station, int item, int units, bool buy, out long total)
@@ -233,7 +276,7 @@ namespace GoF2Remake.Multiplayer
             if (buy && units > (Session.RecentStations.Find(s => s.station == station)?.items.Find(s => s.item == item)?.amount ?? 0)) return false;
             for (int i = 0; i < units; i++)
             {
-                int list = UnitPrice(q.basis, q.stock + (buy ? -i : i), q.target, q.pressure, q.hops, buy);
+                int list = CompetitiveUnitPrice(q, buy ? -i : i, buy);
                 total += buy ? NetFactionsClient.BuyPrice(station, list) : NetFactionsClient.SellPrice(station, list);
             }
             return true;
@@ -244,7 +287,7 @@ namespace GoF2Remake.Multiplayer
             if (!quotes.TryGetValue((station, item), out var q) ||
                 !TryPrice(station, item, true, out int buy) || !TryPrice(station, item, false, out int sell)) return "";
             string supply = q.stock < q.target ? $"Shortage {q.target - q.stock:N0} t" : q.stock > q.target ? $"Surplus {q.stock - q.target:N0} t" : "Balanced";
-            return $"Next unit: Buy {buy:N0} / Sell {sell:N0} cr • System stock {q.stock:N0}/{q.target:N0} t • {supply} • War {q.pressure}% • Import {q.hops} hops";
+            return $"Next unit: Buy {buy:N0} / Sell {sell:N0} cr • Local {q.localStock:N0}/{q.localTarget:N0} t • System {q.stock:N0}/{q.target:N0} t • {supply} • War {q.pressure}% • Import {q.hops} hops";
         }
 
         public static bool RequestPricedTrade(int station, int item, int units, bool buy)
@@ -300,7 +343,7 @@ namespace GoF2Remake.Multiplayer
         {
             localSave = null;
             stocks.Clear();
-            quotes.Clear(); marketQuotes.Clear(); priceTradePending = false;
+            quotes.Clear(); priceTradePending = false;
             nextEconomyTick = nextFreightPulse = nextFreightDispatch = 0;
             economyDiagnosticStarted = false;
             nextEconomyDiagnosticWarning = 0;
@@ -475,24 +518,23 @@ namespace GoF2Remake.Multiplayer
             var oldQuotes = new List<(int station, int item)>();
             foreach (var key in quotes.Keys) if (key.station == station) oldQuotes.Add(key);
             foreach (var key in oldQuotes) quotes.Remove(key);
-            marketQuotes.Remove(station);
-            var marketSupply = new SystemSupply();
-            int marketPressure = 0;
             if (parts.Length >= 5)
                 foreach (string entry in parts[4].Split(','))
                 {
                     var fields = entry.Split(':');
-                    if (fields.Length == 6 && int.TryParse(fields[0], out int item) && int.TryParse(fields[1], out int basis) &&
-                        int.TryParse(fields[2], out int amount) && int.TryParse(fields[3], out int target) &&
-                        int.TryParse(fields[4], out int pressure) && int.TryParse(fields[5], out int hops))
+                    if (fields.Length != 12) continue;
+                    var numbers = new int[12];
+                    bool valid = true;
+                    for (int i = 0; i < numbers.Length; i++)
+                        if (!int.TryParse(fields[i], out numbers[i])) { valid = false; break; }
+                    if (!valid) continue;
+                    quotes[(station, numbers[0])] = new MarketQuote
                     {
-                        quotes[(station, item)] = (basis, amount, target, pressure, hops);
-                        marketSupply.Add(amount, target, hops);
-                        marketPressure = Math.Max(marketPressure, pressure);
-                    }
+                        basis = numbers[1], stock = numbers[2], target = numbers[3], pressure = numbers[4], hops = numbers[5],
+                        localStock = numbers[6], localTarget = numbers[7], localHops = numbers[8],
+                        peerPrice = numbers[9], peerStock = numbers[10], peerSurplus = numbers[11]
+                    };
                 }
-            if (marketSupply.Target > 0)
-                marketQuotes[station] = (marketSupply.Amount, marketSupply.Target, marketPressure, marketSupply.Hops);
             stock.items.Clear();
             stock.items.AddRange(items);
             if (stock.ships == null) stock.ships = new List<int>();
@@ -784,11 +826,11 @@ namespace GoF2Remake.Multiplayer
                         bool aggregate = ModAdvancedEconomy.DynamicPricing;
                         int basis = aggregate ? Shop.SystemItemPrice(db, station, rule.Item) : Shop.PriceList(db, station, new[] { rule.Item })[0];
                         int pressure = aggregate ? MarketPressure(db, station) : pressureAt(station);
-                        var supply = aggregate ? AggregateSupply(db, station, rule.Item) : new SystemSupply();
-                        if (!aggregate) supply.Add(balance.Amount, rule.Target, balance.ImportHops);
-                        // The order must cover the shared market's most expensive marginal unit plus delivery distance.
-                        while (count > 0 && order.unitPrice < UnitPrice(basis, supply.Amount - count + 1,
-                            supply.Target, pressure, supply.Hops + distance, true)) count--;
+                        var quote = aggregate ? BuildMarketQuote(db, station, rule.Item, basis) : default;
+                        // The order covers the source's competitive marginal quote plus delivery distance.
+                        while (count > 0 && order.unitPrice < (aggregate
+                            ? CompetitiveUnitPrice(quote, 1 - count, true, deliveryHops: distance)
+                            : UnitPrice(basis, balance.Amount - count + 1, rule.Target, pressure, balance.ImportHops + distance, true))) count--;
                         if (count == 0 || basis <= 0) continue;
                         int old = balance.Amount, resale = balance.Resale, hops = balance.ImportHops;
                         int shipped = NetPlayerStations.SupplyNpcConstruction(project, order, count,
@@ -856,9 +898,9 @@ namespace GoF2Remake.Multiplayer
                             int need = Math.Min(remainingUnits, rule.Target - balance.Amount - reserved);
                             if (need <= 0) break;
                             // Earlier purchases may have changed the system price; re-read before each settlement.
-                            var supply = aggregate ? AggregateSupply(db, station, rule.Item) : new SystemSupply();
-                            if (!aggregate) supply.Add(balance.Amount, rule.Target, balance.ImportHops);
-                            int ceiling = HostQuote(basis, pressure, supply).buy;
+                            int ceiling = aggregate
+                                ? CompetitiveUnitPrice(BuildMarketQuote(db, station, rule.Item, basis), 0, true, marginal: false)
+                                : RawPrice(basis, balance.Amount, rule.Target, pressure, balance.ImportHops);
                             int old = balance.Amount, resale = balance.Resale, hops = balance.ImportHops;
                             int count = NetPlayerStations.PurchaseForNpcEconomy(market, listing, need, ceiling, budget,
                                 units =>
@@ -990,7 +1032,7 @@ namespace GoF2Remake.Multiplayer
             var balance = AdvancedEconomyLedger.Get(station, rule);
             int basis = Shop.SystemItemPrice(db, station, item);
             int pressure = MarketPressure(db, station);
-            var supply = AggregateSupply(db, station, item);
+            var quote = BuildMarketQuote(db, station, item, basis);
             if (buy && (units > balance.Amount || units > NetProfiles.WreckSalvageCargoRoom(pilot, account)))
                 return "Not enough stock or cargo capacity.";
             if (!buy && (units > rule.Maximum - balance.Amount || units > NetProfiles.CargoAmount(account, item)))
@@ -999,7 +1041,7 @@ namespace GoF2Remake.Multiplayer
             string faction = null;
             for (int i = 0; i < units; i++)
             {
-                int list = UnitPrice(basis, supply.Amount + (buy ? -i : i), supply.Target, pressure, supply.Hops, buy);
+                int list = CompetitiveUnitPrice(quote, buy ? -i : i, buy);
                 total += NetFactions.EconomyPrice(client, station, list, buy, buy && i >= balance.Resale ? 1 : 0,
                     out string owner, out long unitTax);
                 if (unitTax > 0) { faction = owner; tax += unitTax; }
@@ -1150,16 +1192,18 @@ namespace GoF2Remake.Multiplayer
             if (ModAdvancedEconomy.DynamicPricing && AdvancedEconomyLedger.Active)
             {
                 sb.Append('|');
-                bool first = true;
-                int pressure = MarketPressure(db, station);
+                void AppendQuote(int item, MarketQuote q)
+                {
+                    sb.Append(item).Append(':').Append(q.basis).Append(':').Append(q.stock).Append(':')
+                        .Append(q.target).Append(':').Append(q.pressure).Append(':').Append(q.hops).Append(':')
+                        .Append(q.localStock).Append(':').Append(q.localTarget).Append(':').Append(q.localHops).Append(':')
+                        .Append(q.peerPrice).Append(':').Append(q.peerStock).Append(':').Append(q.peerSurplus);
+                }
+                AppendQuote(-1, BuildMarketQuote(db, station, -1, 10000));
                 foreach (var pair in SystemSupplies(db, station))
                 {
-                    int basis = Shop.SystemItemPrice(db, station, pair.Key);
-                    var supply = pair.Value;
-                    if (!first) sb.Append(',');
-                    first = false;
-                    sb.Append(pair.Key).Append(':').Append(basis).Append(':').Append(supply.Amount).Append(':')
-                        .Append(supply.Target).Append(':').Append(pressure).Append(':').Append(supply.Hops);
+                    sb.Append(',');
+                    AppendQuote(pair.Key, BuildMarketQuote(db, station, pair.Key, Shop.SystemItemPrice(db, station, pair.Key)));
                 }
             }
             return sb.ToString();
