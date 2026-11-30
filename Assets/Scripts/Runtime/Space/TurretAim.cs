@@ -54,9 +54,10 @@ namespace GoF2Remake.Flight
             // Yaw belongs to the base pivot's frame, not the already-pitched gun frame.
             // Apply yaw first, then measure pitch in the gun's updated frame; otherwise pitch
             // contaminates yaw and the two axes fight each other on elevated/depressed targets.
+            // Measured from the barrel, not the base's forward: an item turret's gun faces backwards in its pivot (the
+            // assembly's (0, pi, 0)), and the base's frame turned it to the opposite side (2026-11-30, the gunner seat).
             var direction = (world - gunNode.position).normalized;
-            var yawLocal = yawNode.InverseTransformDirection(direction);
-            float yawError = Mathf.Atan2(yawLocal.x, yawLocal.z);
+            float yawError = YawError(direction);
             Yaw += Mathf.Clamp(yawError, -yawRatePerMs * dtMs, yawRatePerMs * dtMs);
             Apply();
 
@@ -69,13 +70,19 @@ namespace GoF2Remake.Flight
 
             // Verify each axis in the frame in which that axis is actually controlled.
             direction = (world - gunNode.position).normalized;
-            yawLocal = yawNode.InverseTransformDirection(direction);
             pitchLocal = gunNode.InverseTransformDirection(direction);
-            float remainingYaw = Mathf.Atan2(yawLocal.x, yawLocal.z);
+            float remainingYaw = YawError(direction);
             float remainingPitch = Mathf.Atan2(pitchLocal.y,
                 Mathf.Sqrt(pitchLocal.x * pitchLocal.x + pitchLocal.z * pitchLocal.z));
-            return yawLocal.z > 0f && Mathf.Abs(remainingYaw) <= AlignmentToleranceRad &&
+            return pitchLocal.z > 0f && Mathf.Abs(remainingYaw) <= AlignmentToleranceRad &&
                    Mathf.Abs(remainingPitch) <= AlignmentToleranceRad;
+        }
+
+        /// <summary>The yaw turn (radians, + = Yaw's way) from the barrel to 'direction', both seen along the base's yaw axis.</summary>
+        float YawError(Vector3 direction)
+        {
+            var axis = yawNode.up;
+            return Vector3.SignedAngle(Vector3.ProjectOnPlane(gunNode.forward, axis), Vector3.ProjectOnPlane(direction, axis), axis) * Mathf.Deg2Rad;
         }
 
         /// <summary>The original's step (PlayerTurret::handleRotation): a fixed-rate turn while the aim is outside the 0.05

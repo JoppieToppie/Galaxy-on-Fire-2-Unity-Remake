@@ -140,9 +140,9 @@ namespace GoF2Remake.Multiplayer
         /// -mpaccept accepts squad invitations while docked (NetPlayer), so the real squad flow runs without a hand on it;
         /// -mphost hosts from the main menu (a phone: adb shell am start ... -e unity "-mphost");
         /// -mptrade answers trades (NetTradeClient): accepts a request while docked, offers 500 credits, accepts once the other
-        /// side has.</summary>
+        /// side has; -mpgunner takes the first squadmate's gunner seat once, both docked at one station (NetGunner).</summary>
         public static readonly bool TestDock = TestFlag("-mpdock"), TestAccept = TestFlag("-mpaccept"), TestHost = TestFlag("-mphost"),
-                                    TestTrade = TestFlag("-mptrade");
+                                    TestTrade = TestFlag("-mptrade"), TestGunner = TestFlag("-mpgunner");
 
         /// <summary>Testing, development builds only: -mplaunch N launches from the hangar once, N seconds after docking (the
         /// bandwidth measurement's client, docs/notes/multiplayer-sync.md "Bandwidth"); 0 = off.</summary>
@@ -647,6 +647,7 @@ namespace GoF2Remake.Multiplayer
             NetChat.Clear();
             NetSquad.Clear();
             NetFollow.Clear();
+            NetGunner.Clear();
             NetLead.Clear();
             NetTradeClient.Clear();
             worldEntered = false;

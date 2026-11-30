@@ -341,6 +341,8 @@ namespace GoF2Remake.Multiplayer
                 description = () => X("mpCmdLead", "leads your squad's travel: your squadmates follow you through jumps, gates, docking and launches (again: stops)") },
             new Command { name = "follow", usage = "[<player>]", arg = Arg.Player, optional = true, available = Everyone, local = Follow,
                 description = () => X("mpCmdFollow", "goes after a squadmate whenever they jump to another orbit or system; no name: stops") },
+            new Command { name = "gunner", usage = "[<player> [turret]]", arg = Arg.PlayerText, optional = true, available = Everyone, local = Gunner,
+                description = () => X("mpCmdGunner", "in the hangar: takes a docked squadmate's gunner seat (you launch with them, they fly, you aim and fire); no name: leaves it") },
             new Command { name = "squad", usage = "[invite <player> | accept | decline | leave]", arg = Arg.Text, optional = true, available = Everyone,
                 local = Squad, description = () => X("mpCmdSquad", "your squad; invite a pilot docked at your station, answer an invitation, leave") },
             // Trades between players (NetTradeClient / NetTrade): asked and answered by this game, the server checks them.
@@ -563,6 +565,18 @@ namespace GoF2Remake.Multiplayer
             if (mate == null || mate == NetPlayer.Local || !NetSquad.Same(mate, NetPlayer.Local))
                 NetChat.Notice(string.Format(X("mpHelpNoMate", "No squadmate called \"{0}\"."), who));
             else NetChat.Notice(NetFollow.Toggle(mate) ?? "");
+        }
+
+        /// <summary>/gunner: man a squadmate's turret, or (no name, or the one sat with) leave the seat (NetGunner).</summary>
+        static void Gunner(string who)
+        {
+            who = (who ?? "").Trim();
+            string rest = "";
+            var mate = who.Length > 0 ? MatchPlayer(who, out rest) as NetPlayer : null;
+            if (who.Length > 0 && (mate == null || mate == NetPlayer.Local)) { NetChat.Notice(string.Format(X("mpHelpNoMate", "No squadmate called \"{0}\"."), who)); return; }
+            int.TryParse(rest, out int turret);   // turret n of theirs; none = the first free one
+            string msg = NetGunner.Toggle(mate, turret);
+            if (!string.IsNullOrEmpty(msg)) NetChat.Notice(msg);
         }
 
         static string X(string key, string english) => Localization.Extra(key, english);

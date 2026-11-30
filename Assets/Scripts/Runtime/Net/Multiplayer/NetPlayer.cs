@@ -96,6 +96,8 @@ namespace GoF2Remake.Multiplayer
         readonly NetworkVariable<FixedString512Bytes> card = new NetworkVariable<FixedString512Bytes>(default, Read, Write);   // Career.CardText: rank, face, statistics, motto
         readonly NetworkVariable<bool> lookingForWing = new NetworkVariable<bool>(false, Read, Write);   // an open squad: others may Join (NetState.JoinOpenSquadRpc)
         readonly NetworkVariable<bool> leading = new NetworkVariable<bool>(false, Read, Write);   // leads the squad's travel (NetLead)
+        readonly NetworkVariable<ulong> gunnerOf = new NetworkVariable<ulong>(ulong.MaxValue);   // the server's: mans this pilot's turret (NetGunner)
+        readonly NetworkVariable<int> gunnerTurret = new NetworkVariable<int>(-1);   // the server's: ... the one on this turret mount
 
         /// <summary>Every player in the session, the local one included.</summary>
         public static readonly List<NetPlayer> All = new List<NetPlayer>();
@@ -514,7 +516,7 @@ namespace GoF2Remake.Multiplayer
         }
 
         GameObject turretModel, weaponModels;
-        static bool testDocked, testLaunched;
+        static bool testDocked, testLaunched, testGunner;
 
         /// <summary>The mounted turret on the model (CutScene::checkForTurret's static turret: the shots are mirrored), and a
         /// kit ship's weapon models (ModHardpoints; the shots come mirrored from the owner's muzzles).</summary>
@@ -853,6 +855,7 @@ namespace GoF2Remake.Multiplayer
         {
             if (!IsSpawned) return;
             if (IsServer) CheckReportedCollisionMode();
+            if (IsServer && gunnerOf.Value != NetGunner.None) CheckGunnerSeat();
             if (!IsOwner)
             {
                 if (target != null)
@@ -908,6 +911,7 @@ namespace GoF2Remake.Multiplayer
             if (tollStation.Value != NetFactionsClient.TollStation) tollStation.Value = NetFactionsClient.TollStation;
             NetDistress.Tick(this);
             NetFollow.Tick(this);
+            NetGunner.Tick(this, level);
             NetLead.Tick(this);   // a squad's travel leader: follow them, dock and launch with them
             if (distress.Value != NetDistress.Active) distress.Value = NetDistress.Active;
             if (ship.Value != Session.ShipIndex) ship.Value = Session.ShipIndex;   // bought another
@@ -976,6 +980,9 @@ namespace GoF2Remake.Multiplayer
             if (NetGame.TestDock && !testDocked && level != null && level.LaunchCameraOver && Time.timeSinceLevelLoad > 8f) { testDocked = true; level.Dock(true); }
             if (NetGame.TestLaunch > 0f && !testLaunched && dock != null && now == Place.Hangar && Time.timeSinceLevelLoad > NetGame.TestLaunch) { testLaunched = true; dock.Launch(); }
             if (NetGame.TestAccept && now == Place.Hangar && NetSquad.Invites.Count > 0) NetSquad.Accept(NetSquad.Invites[NetSquad.Invites.Count - 1]);
+            if (NetGame.TestGunner && !testGunner && now == Place.Hangar && Time.timeSinceLevelLoad > 5f)
+                foreach (var mate in NetSquad.Members())
+                    if (mate != this && mate.InHangar && mate.Station == Station) { testGunner = true; NetChat.Notice(NetGunner.Toggle(mate) ?? "gunner seat asked"); break; }
             if (level == null)
             {
                 // Docked: repaired (the pools' presence stays as last seen in space).

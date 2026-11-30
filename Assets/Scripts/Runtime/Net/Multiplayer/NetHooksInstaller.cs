@@ -153,14 +153,16 @@ namespace GoF2Remake.Multiplayer
             SpaceHooks.DistressArrival = NetDistress.ArrivalNear;
             SpaceHooks.FollowSquadmate = client => NetFollow.Toggle(NetSquad.Find(client));
             SpaceHooks.FollowedSquadmate = () => NetFollow.Following;
+            SpaceHooks.GunnerSeated = () => NetPlayer.Local != null && NetPlayer.Local.GunnerOf != NetGunner.None;
+            SpaceHooks.GunnerHoldsLaunch = NetGunner.HoldsLaunch;
             SpaceHooks.TeleportPose = NetTeleport.TakePose;
             SpaceHooks.ArenaProvider = () => NetArenaClient.Current;
             SpaceHooks.InArenaMatch = () => NetArenaClient.InMatch;
             SpaceHooks.ArenaSpawnPose = NetArenaClient.SpawnPose;
             SpaceHooks.ArenaLevelReady = NetArenaClient.OnLevelReady;
 
-            SpaceHooks.EventNoDocking = () => EventRules.NoDocking;
-            SpaceHooks.EventNoJumps = () => EventRules.NoJumps;
+            SpaceHooks.EventNoDocking = () => EventRules.NoDocking || NetGunner.Aboard;   // a gunner docks with their pilot
+            SpaceHooks.EventNoJumps = () => EventRules.NoJumps || NetGunner.Aboard;
             SpaceHooks.EventNoKhador = () => EventRules.NoKhador;
             SpaceHooks.EventCinematic = () => EventCutscene.Cinematic;
             SpaceHooks.EventInvulnerable = () => EventCutscene.Invulnerable;

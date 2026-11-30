@@ -50,6 +50,7 @@ namespace GoF2Remake.Multiplayer
             if (me == null) return null;
             if (CoopCampaign.Active) return X("mpLeadCoop", "In the co-op campaign the crew follows the leader's story already.");
             if (me.Leading) { me.SetLeading(false); return X("mpLeadOff", "You no longer lead the squad's travel."); }
+            if (NetGunner.AboardRefusal() is string aboard) return aboard;
             if (me.SquadId == 0) return X("mpLeadSquad", "Form a squad first: then your squadmates can travel with you.");
             var other = LeaderOf(me);
             if (other != null && other != me) return string.Format(X("mpLeadTaken", "{0} leads the squad's travel already."), other.DisplayName);

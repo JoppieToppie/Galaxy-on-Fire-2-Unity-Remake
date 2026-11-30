@@ -826,13 +826,14 @@ namespace GoF2Remake.World
             if (Traffic != null) Traffic.HoldFire = warpHolds || Navigation.ConversationRuns;   // remake: a conversation the game runs on through
             Health.invulnerable = warpHolds || launchCameraMs > 0f || DriveArriving || Navigation.Jumping || (SystemJump != null && SystemJump.Cinematic) || Es2Busy || DockedInOrbit
                                   || (Campaign != null && (Campaign.PlayerInvulnerable || Campaign.Held)) || (StorySpace != null && StorySpace.SuccessPending)
-                                  || GoF2Remake.World.SpaceHooks.Invulnerable || Navigation.ConversationRuns;
+                                  || GoF2Remake.World.SpaceHooks.Invulnerable || Navigation.ConversationRuns || SpaceHooks.Gunner;
             // Modified: while a mod drive's jump has hidden the ship (vanished into its effect, or not yet out of the arrival fx),
             // enemy shots fly through it (Target.phased) and nothing targets it (untargetable: NPC fighters, turrets and
             // sentries drop it). The gate's and the Khador Drive's scenes are left as they are.
-            SetSceneHidden((SystemJump != null && SystemJump.ModDriveHidden) || DriveArrivalHidden);
+            // Multiplayer's gunner seat (NetGunner): the own ship is parked inside the pilot's, out of every fight.
+            SetSceneHidden((SystemJump != null && SystemJump.ModDriveHidden) || DriveArrivalHidden || SpaceHooks.Gunner);
             Collision.off = warpHolds || launchCameraMs > 0f || DriveArriving || Navigation.Jumping || (SystemJump != null && SystemJump.Cinematic) || Es2Busy || DockedInOrbit
-                            || (Campaign != null && Campaign.CollisionOff);   // PlayerEgo+0x144
+                            || (Campaign != null && Campaign.CollisionOff) || SpaceHooks.Gunner;   // PlayerEgo+0x144
             Collision.ignoreGate = Navigation.GoingToGate;
             // Hostiles, or a radio line on screen, block fast-forward (MGame::OnUpdate).
             Navigation.FastForwardRadioBlocked = (Traffic != null && Traffic.ChatterVisible != null)

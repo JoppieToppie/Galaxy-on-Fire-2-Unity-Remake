@@ -46,6 +46,7 @@ namespace GoF2Remake.Multiplayer
             if (IsFollowing(target)) return Stop();
             var me = NetPlayer.Local;
             if (target == null || me == null || target == me) return null;
+            if (NetGunner.AboardRefusal() is string aboard) return aboard;
             if (CoopCampaign.Active) return X("mpFollowCoop", "In the co-op campaign the crew follows the leader's story already.");
             if (!NetSquad.Same(target, me)) return X("mpFollowSquad", "You can follow squadmates only: form a squad first (docked: /squad invite <pilot>).");
             Following = target.OwnerClientId;
