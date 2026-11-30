@@ -106,6 +106,7 @@ namespace GoF2Remake.World
         // ---- the shared orbit (NetOrbit, NetPlayer, NetProxy, NetCrate, NetState) ----------------------------------------
 
         public static Func<IEnumerable<IOrbitPeer>> PeersProvider;
+        public static Func<int, int> OrbitInstance;
         public static Func<IOrbitPeer> LocalPeerProvider;
         public static Func<IEnumerable<IOrbitProxy>> ProxiesProvider;
         public static Func<IEnumerable<IOrbitCrate>> CratesProvider;

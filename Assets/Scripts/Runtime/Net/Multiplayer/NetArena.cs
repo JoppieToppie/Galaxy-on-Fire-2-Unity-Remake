@@ -50,7 +50,7 @@ namespace GoF2Remake.Multiplayer
         /// <summary>The chat option that brings the Void fighters into a match.</summary>
         const string VoidsWord = "voids";
 
-        public static bool IsArenaOrbit(int orbit) => orbit >= OrbitBase;
+        public static bool IsArenaOrbit(int orbit) => orbit >= OrbitBase && !NetKaamoInstances.Reserved(orbit);
 
         class Match
         {

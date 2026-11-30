@@ -743,6 +743,7 @@ namespace GoF2Remake.Multiplayer
         [Rpc(SendTo.Server, Delivery = RpcDelivery.Unreliable, InvokePermission = RpcInvokePermission.Owner)]
         void ShotUpRpc(NetShotData shot)
         {
+            if (NetKaamoInstances.Reserved(Station) && !NetGuard.InOrbit(OwnerClientId, Station)) return;
             if (!NetRateLimit.Allow(OwnerClientId, NetRateLimit.Kind.Shot)) return;
             if (!NetGuard.Shot(shot.item, shot.position, shot.velocity, shot.up, shot.lifetimeMs, shot.homingDelayMs)) { NetRateLimit.Reject(OwnerClientId, $"an NPC shot of item {shot.item}"); return; }
             NetShotRegistry.Register(NetworkObjectId, shot.shotId, shot.item, shot.targetId,
@@ -762,6 +763,7 @@ namespace GoF2Remake.Multiplayer
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
         void BlastUpRpc(int item, Vector3 point)
         {
+            if (NetKaamoInstances.Reserved(Station) && !NetGuard.InOrbit(OwnerClientId, Station)) return;
             if (!NetRateLimit.Allow(OwnerClientId, NetRateLimit.Kind.Shot)) return;
             if (!NetGuard.Item(item) || !NetGuard.Position(point)) { NetRateLimit.Reject(OwnerClientId, $"an NPC blast of item {item}"); return; }
             if (NetInterest.OrbitGroup(this, station.Value, OwnerClientId, out var to)) BlastRpc(item, point, to);

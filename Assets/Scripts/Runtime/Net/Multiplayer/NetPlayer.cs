@@ -167,13 +167,14 @@ namespace GoF2Remake.Multiplayer
         /// <summary>The local player's, null outside a session.</summary>
         public static NetPlayer Local { get; private set; }
 
-        public int Station => station.Value;
+        public int Station => NetKaamoInstances.Validate(this, station.Value, Where == Place.Space);
+        public int PhysicalStation => NetKaamoInstances.Physical(Station);
         /// <summary>The ship's pose in its orbit (Unity space; the owner's ship; elsewhere the pose stream's last, NetPoses),
         /// for NetTeleport, the events, the commands.</summary>
         public Vector3 Position => posePosition;
         public Quaternion Rotation => poseRotation;
         public Place Where => (Place)place.Value;
-        public bool InSpace => Where == Place.Space;
+        public bool InSpace => Where == Place.Space && Station != NetKaamoInstances.Invalid;
         /// <summary>Docked (taking off included).</summary>
         public bool InHangar => Where == Place.Hangar || Where == Place.Departing;
         /// <summary>This player's game says it runs its orbit's traffic (it built it, or was handed it): the server's pick

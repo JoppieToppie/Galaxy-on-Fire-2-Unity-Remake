@@ -35,6 +35,24 @@ namespace GoF2Remake.Modding
 
         public static bool SquadFriendlyFireEnabled => HasSquadFriendlyFire(ModManager.Active);
 
+        /// <summary>Vanilla stays public. SMEP defaults to squad privacy; a manifest can explicitly override that default.</summary>
+        public static string KaamoInstancePolicy
+        {
+            get
+            {
+                string policy = "public";
+                foreach (var m in ModManager.Active)
+                {
+                    if (m == null || m.IsBase || m.Manifest == null) continue;
+                    string value = m.Manifest.kaamoInstancePolicy;
+                    if (string.IsNullOrEmpty(value) && m.Id == "spectre_s_multiplayer_expansion_pack") value = "squad";
+                    if (string.Equals(value, "squad", StringComparison.OrdinalIgnoreCase)) return "squad";
+                    if (string.Equals(value, "personal", StringComparison.OrdinalIgnoreCase)) policy = "personal";
+                }
+                return policy;
+            }
+        }
+
         public static bool HasSquadFriendlyFire(IEnumerable<ModInfo> mods)
         {
             if (mods == null) return false;

@@ -501,11 +501,27 @@ namespace GoF2Remake.Multiplayer
         /// <summary>The proxy showing 'ship' to the others (for shot targets), null = none.</summary>
         public NetProxy ProxyOf(NpcShip ship) => ship != null && proxies.TryGetValue(ship, out var p) ? p : null;
 
+        bool changingInstance;
         void Update()
         {
             if (localFreight) { UpdateLocalFreight(); return; }
             var state = NetState.Instance;
             if (state == null || !state.IsSpawned) return;
+            // A squad membership change invalidates this scene's orbit identity. Rebuild the local simulation;
+            // never relabel existing NPCs, crates or asteroid state into the new instance.
+            if (level != null && level.Layout != null && level.Layout.stationIndex == KaamoClub.Station &&
+                NetPlayer.Local != null && NetKaamoInstances.LocalOrbit(KaamoClub.Station) != Station)
+            {
+                ClearNpcHooks();
+                level.Siege?.SuspendNetworkSiege();
+                if (!changingInstance && !level.Leaving && !level.DockedInOrbit && level.Health != null && !level.Health.Dead)
+                {
+                    changingInstance = true;
+                    Session.LaunchedFromStation = false;
+                    UnityEngine.SceneManagement.SceneManager.LoadScene("Space");
+                }
+                return;
+            }
             if (!requestedList) { requestedList = true; state.RequestDestroyedRpc(Station); }
             WatchTraffic();
             UpdateHeldAsteroids();
@@ -888,7 +904,7 @@ namespace GoF2Remake.Multiplayer
                 return;
             }
             if (level.Siege != null && (!level.Siege.Active || level.Siege.Running)) return;
-            if (Station != KaamoClub.Station && !PirateHold.Marked(Station, level.Layout.systemIndex)) return;
+            if (NetKaamoInstances.Physical(Station) != KaamoClub.Station && !PirateHold.Marked(Station, level.Layout.systemIndex)) return;
             if (Time.unscaledTime < siegeRequestAt) return;
             siegeRequestAt = Time.unscaledTime + 1f;
             state.RequestSiegeStateRpc(Station, level.Siege != null && level.Siege.Active, Session.IsExtreme ? 8 : 6);

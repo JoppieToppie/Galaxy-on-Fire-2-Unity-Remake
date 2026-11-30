@@ -168,6 +168,15 @@ namespace GoF2Remake.Multiplayer
             if (!IsServer || text.Length == 0) return;
             if (sender != null && NetAdmin.IsMuted(sender.OwnerClientId, out string mutedText)) { NoticeTo(sender, mutedText); return; }   // /mute
             if (sender == null) ServerChat(NetCommands.IssuerName(null), text);
+            else if (!global && NetKaamoInstances.Enabled && NetKaamoInstances.Physical(sender.Station) == KaamoClub.Station)
+            {
+                foreach (var p in NetPlayer.All)
+                    if (p != null && p.IsSpawned && p.Station == sender.Station &&
+                        NetKaamoInstances.SameHangar(sender, p, KaamoClub.Station) &&
+                        ((p.InSpace && sender.InSpace) || (p.InHangar && sender.InHangar)))
+                        KaamoChatRpc(sender.OwnerClientId, sender.TaggedName, text, sender.Station, sender.InSpace, sender.InHangar,
+                            RpcTarget.Single(p.OwnerClientId, RpcTargetUse.Temp));
+            }
             else ChatRpc(sender.OwnerClientId, sender.TaggedName, text, global, sender.Station, sender.InSpace, sender.InHangar);
         }
         /// <summary>Server: a global chat line from the server itself (the dedicated server's say command).</summary>
@@ -179,6 +188,12 @@ namespace GoF2Remake.Multiplayer
         [Rpc(SendTo.Everyone, InvokePermission = RpcInvokePermission.Server)]
         void ChatRpc(ulong sender, string from, string text, bool global, int station, bool inSpace, bool inHangar)
             => NetChat.Receive(sender, from, text, global, station, inSpace, inHangar);
+        [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
+        void KaamoChatRpc(ulong sender, string from, string text, int station, bool inSpace, bool inHangar, RpcParams rpc = default)
+        {
+            if (NetKaamoInstances.SameHangar(NetSquad.Find(sender), NetPlayer.Local, KaamoClub.Station))
+                NetChat.Receive(sender, from, text, false, station, inSpace, inHangar);
+        }
         /// <summary>Server: /w, a private message passed on to that player only, and a copy back to the sender (null = the
         /// server's console, which logs it).</summary>
         internal void Whisper(NetPlayer from, NetPlayer to, string text)
@@ -279,7 +294,7 @@ namespace GoF2Remake.Multiplayer
         internal void Invite(NetPlayer from, NetPlayer to)
         {
             if (!IsServer || from == null || to == null || NetSquad.Same(from, to)) return;
-            if (!from.InHangar || !to.InHangar || from.Station != to.Station) return;
+            if (!from.InHangar || !to.InHangar || from.Station != to.Station || !NetKaamoInstances.SameHangar(from, to, from.Station)) return;
             if (NetSquad.IsFull(from)) { NoticeTo(from, "Your squad is full (6/6)."); return; }
             invites[(from.OwnerClientId, to.OwnerClientId)] = Time.unscaledTime;
             InvitedRpc(from.OwnerClientId, from.DisplayName, RpcTarget.Single(to.OwnerClientId, RpcTargetUse.Temp));
@@ -302,7 +317,7 @@ namespace GoF2Remake.Multiplayer
                 return;
             }
             // Squads form only in a hangar: both docked at the same station.
-            if (!leader.InHangar || !joiner.InHangar || leader.Station != joiner.Station)
+            if (!leader.InHangar || !joiner.InHangar || leader.Station != joiner.Station || !NetKaamoInstances.SameHangar(leader, joiner, leader.Station))
             {
                 NoticeToRpc(Localization.Extra("mpSquadHangarOnly", "Squads can only be formed while docked in the same hangar."),
                             RpcTarget.Single(joiner.OwnerClientId, RpcTargetUse.Temp));
@@ -522,7 +537,7 @@ namespace GoF2Remake.Multiplayer
                 NetArena.InMatch(victim.OwnerClientId)) return;
             // Record immediately, not on the next periodic scan: a reconnect or another
             // owner pose must never erase a death the server already received.
-            victim.RecordDeathRespawn(victim.Station);
+            victim.RecordDeathRespawn(victim.PhysicalStation);
             if (Modding.ModPvpPiracy.Enabled && NetProfiles.Enabled) ProcessPiracyDeath(victim);
         }
 
@@ -556,7 +571,7 @@ namespace GoF2Remake.Multiplayer
             }
             if (!registeredPiracyDeaths.Contains(id) && !uncreditedBountyDeaths.ContainsKey(id))
                 uncreditedBountyDeaths.Add(id, (Time.unscaledTime + 5f, NetFactions.WantedDeathAccount(victim)));
-            victim.RecordDeathRespawn(victim.Station);
+            victim.RecordDeathRespawn(victim.PhysicalStation);
             EnsureDeathPenalty(victim);
         }
 
@@ -564,7 +579,7 @@ namespace GoF2Remake.Multiplayer
         {
             if (!IsServer || victim == null || (!victim.HasRecordedDeath && victim.Hull != 0f)) return false;
             if (NetArena.InMatch(victim.OwnerClientId)) return true;
-            if (!victim.HasRecordedDeath) victim.RecordDeathRespawn(victim.Station);
+            if (!victim.HasRecordedDeath) victim.RecordDeathRespawn(victim.PhysicalStation);
             if (!victim.HasRecordedDeath) return false;
             if (!victim.RecordedDeathRequiresPenalty) return true;
             ulong id = victim.NetworkObjectId;

@@ -95,7 +95,7 @@ namespace GoF2Remake.Multiplayer
         public static bool OtherDockedHere(int station)
         {
             foreach (var p in NetPlayer.All)
-                if (p != null && !p.IsOwner && p.IsSpawned && p.InHangar && p.Station == station) return true;
+                if (p != null && !p.IsOwner && p.IsSpawned && p.InHangar && p.Station == station && NetKaamoInstances.SameHangar(NetPlayer.Local, p, station)) return true;
             return false;
         }
 
@@ -157,7 +157,7 @@ namespace GoF2Remake.Multiplayer
             runnerCheckMs = 500f;
             ulong me = NetGame.LocalId, best = ulong.MaxValue;
             foreach (var p in NetPlayer.All)
-                if (p != null && !p.IsOwner && p.IsSpawned && p.Where == NetPlayer.Place.Hangar && p.Station == Here && p.HangarRun && p.OwnerClientId < best)
+                if (p != null && !p.IsOwner && p.IsSpawned && p.Where == NetPlayer.Place.Hangar && p.Station == Here && NetKaamoInstances.SameHangar(NetPlayer.Local, p, Here) && p.HangarRun && p.OwnerClientId < best)
                     best = p.OwnerClientId;
             var state = NetState.Instance;
             if (traffic.RunsNpcs)
@@ -215,7 +215,7 @@ namespace GoF2Remake.Multiplayer
                 ulong id = p.OwnerClientId;
                 present.Add(id);
                 bool known = seen.TryGetValue(id, out var before);
-                bool dockedHere = p.InHangar && p.Station == here;
+                bool dockedHere = p.InHangar && p.Station == here && NetKaamoInstances.SameHangar(NetPlayer.Local, p, here);
                 if (dockedHere)
                 {
                     // Another ship, another build (customized while docked), or that build's parts just loaded: parked again.
@@ -225,7 +225,7 @@ namespace GoF2Remake.Multiplayer
                     {
                         // Flies in only when seen docking from this orbit (not on this player's own arrival).
                         // (Not a player who just appears: a session start, a respawn at the station.)
-                        bool fly = !first && known && before.place == NetPlayer.Place.Space && before.station == here && p.ArrivedFlying;
+                        bool fly = !first && known && before.place == NetPlayer.Place.Space && NetKaamoInstances.Physical(before.station) == here && p.ArrivedFlying;
                         traffic.GuestArrives((long)id, p.ShipIndex, fly);
                     }
                     else if (p.Where == NetPlayer.Place.Departing) traffic.GuestLeaves((long)id, true);
@@ -233,7 +233,7 @@ namespace GoF2Remake.Multiplayer
                 else if (traffic.HasGuest((long)id))
                 {
                     // Launched straight into this orbit (their flights off): still a take-off here; else just gone.
-                    bool launched = p.InSpace && p.Station == here;
+                    bool launched = p.InSpace && NetKaamoInstances.Physical(p.Station) == here && NetKaamoInstances.SameHangar(NetPlayer.Local, p, here);
                     traffic.GuestLeaves((long)id, launched);
                 }
                 ShowTurret(id, dockedHere ? traffic.GuestShip((long)id) : null, p);

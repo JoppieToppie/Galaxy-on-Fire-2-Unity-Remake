@@ -128,7 +128,7 @@ namespace GoF2Remake.Multiplayer
         {
             if (from == null || to == null) return "";
             if (from == to) return X("mpTradeSelf", "You can't trade with yourself.");
-            if (!from.InHangar || !to.InHangar || from.Station != to.Station)
+            if (!from.InHangar || !to.InHangar || from.Station != to.Station || !NetKaamoInstances.SameHangar(from, to, from.Station))
                 return X("mpTradeHangarOnly", "Trades are only possible while docked in the same hangar.");
             if (Of(from.OwnerClientId) != null) return X("mpTradeBusySelf", "You are trading already.");
             if (Of(to.OwnerClientId) != null) return string.Format(X("mpTradeBusyOther", "{0} is trading with someone else."), to.DisplayName);
@@ -149,7 +149,7 @@ namespace GoF2Remake.Multiplayer
                 return;
             }
             requests.Remove((from, client));
-            if (!asker.InHangar || !me.InHangar || asker.Station != me.Station)
+            if (!asker.InHangar || !me.InHangar || asker.Station != me.Station || !NetKaamoInstances.SameHangar(asker, me, me.Station))
             {
                 Notify(client, X("mpTradeHangarOnly", "Trades are only possible while docked in the same hangar."));
                 return;
@@ -425,7 +425,7 @@ namespace GoF2Remake.Multiplayer
                     var pa = NetSquad.Find(t.a);
                     var pb = NetSquad.Find(t.b);
                     if (!Docked(pa, t.station)) End(t, Left(pa));
-                    else if (!Docked(pb, t.station)) End(t, Left(pb));
+                    else if (!Docked(pb, t.station) || !NetKaamoInstances.SameHangar(pa, pb, t.station)) End(t, Left(pb));
                 }
                 else if (t.phase == Phase.Paying && now - t.payStart > PaySeconds)
                     Fail(t, X("mpTradeTimeout", "The trade fell through: no answer in time."));

@@ -199,6 +199,7 @@ namespace GoF2Remake.Multiplayer
                     level.gameObject.AddComponent<NetOrbit>().SetupLocalFreight(level);
             };
             SpaceHooks.StationBuilt = level => { if (NetGame.Active) level.gameObject.AddComponent<NetHangar>().Setup(level); };
+            SpaceHooks.OrbitInstance = NetKaamoInstances.LocalOrbit;
             SpaceHooks.OrbitEmpty = NetState.OrbitEmpty;
             SpaceHooks.OutOfSight = NetOrbit.OutOfSight;
             SpaceHooks.OtherDockedHere = NetHangar.OtherDockedHere;
