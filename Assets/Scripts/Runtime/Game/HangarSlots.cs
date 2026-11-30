@@ -370,10 +370,9 @@ namespace GoF2Remake.Data
                     fitted.Exists(e => Shop.Replaces(item, db.Item(e.item)))) allowed = false;
                 bool integratedPlace = allowed && Replaceable(item) &&
                     integrated.Exists(e => Shop.KindOf(db.Item(e.item)) == Shop.KindOf(item));
-                if (allowed && !integratedPlace)
+                if (allowed && !integratedPlace && !BayTakes(db, ship, entry.item, fitted))
                 {
                     int limit = capacity[type];
-                    if (type == 3 && HasCloakBay(ship) && IsCloak(db, entry.item)) limit++;
                     for (int n = 1; n <= limit; n++)
                         if (!used.Contains((type, n)) && (type != 1 ||
                             Modding.ShipClassRules.SecondarySlotFits(item, hull, n))) { slot = n; break; }
@@ -403,6 +402,8 @@ namespace GoF2Remake.Data
             var free = new[] { slots.primary, slots.secondary, slots.turret, slots.equipment };
             var secondaryUsed = new HashSet<int>();
             bool fill = Modding.ModPvpPiracy.RentalFillEmptySlotsOnly && owned != null;
+            var bayOccupants = owned != null ? new List<ItemStack>(owned) : new List<ItemStack>();
+            if (fill) free[3] += BaySlot(db, ship, owned);
             if (fill)
                 foreach (var entry in owned)
                 {
@@ -424,7 +425,8 @@ namespace GoF2Remake.Data
                 if (type == 3 && !Shop.CanInstallMultiple(Shop.KindOf(item)) &&
                     (result.Exists(e => Shop.KindOf(db.Item(e.item)) == Shop.KindOf(item)) ||
                      (fill && owned.Exists(e => !e.builtIn && Shop.KindOf(db.Item(e.item)) == Shop.KindOf(item))))) continue;
-                if ((Modding.ModPvpPiracy.RentalEquipmentOccupiesSlots || fill) && free[type] <= 0) continue;
+                bool dedicatedBay = type == 3 && BayTakes(db, ship, id, bayOccupants);
+                if ((Modding.ModPvpPiracy.RentalEquipmentOccupiesSlots || fill) && free[type] <= 0 && !dedicatedBay) continue;
                 int slot = 0;
                 if (type == 1)
                 {
@@ -434,8 +436,10 @@ namespace GoF2Remake.Data
                     if (slot == 0) continue;
                     secondaryUsed.Add(slot);
                 }
-                free[type]--;
-                result.Add(new ItemStack(id, 1) { builtIn = true, slot = slot });
+                if (!dedicatedBay) free[type]--;
+                var rental = new ItemStack(id, 1) { builtIn = true, slot = slot };
+                result.Add(rental);
+                bayOccupants.Add(rental);
             }
             return result;
         }
