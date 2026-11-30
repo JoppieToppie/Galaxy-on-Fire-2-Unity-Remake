@@ -198,6 +198,9 @@ namespace GoF2Remake.Multiplayer
         static readonly List<Action> pending = new List<Action>();
         /// <summary>A player's: each station's clocks as the last list said (seconds left, -1 = none) and when it arrived.</summary>
         static readonly Dictionary<int, (float at, int reset, int rare)> clocks = new Dictionary<int, (float, int, int)>();
+        static readonly Dictionary<int, string> receivedQuotes = new Dictionary<int, string>();
+        static readonly Dictionary<int, float> lastCatalogueChange = new Dictionary<int, float>();
+        static readonly Dictionary<int, float> nextCatalogueWarning = new Dictionary<int, float>();
         static readonly Dictionary<long, (Action granted, Action refused)> reservations = new Dictionary<long, (Action, Action)>();
         static long Key(int station, int ship) => (long)station << 32 | (uint)ship;
 
@@ -226,7 +229,7 @@ namespace GoF2Remake.Multiplayer
             AdvancedEconomyRoutes.ResetCache();
             pending.Clear();
             reservations.Clear();
-            clocks.Clear();
+            clocks.Clear(); receivedQuotes.Clear(); lastCatalogueChange.Clear(); nextCatalogueWarning.Clear();
         }
 
         /// <summary>The hangar window's footer: seconds to the next re-roll of 'station's shared stock and to its rare goods'
@@ -263,6 +266,9 @@ namespace GoF2Remake.Multiplayer
             }
             if (!Ready || stock == null || !Shared(stock.station)) return;
             // Nothing to trade until the host's list is here (Apply); the bar's agents stay.
+            receivedQuotes.Remove(stock.station);
+            lastCatalogueChange.Remove(stock.station);
+            nextCatalogueWarning.Remove(stock.station);
             stock.items.Clear();
             stock.ships?.Clear();   // (a traded-in row's mods wait for the list: Apply prunes against it)
             NetState.Instance.StockRequestRpc(stock.station);
@@ -349,11 +355,47 @@ namespace GoF2Remake.Multiplayer
             var stock = Session.RecentStations.Find(s => s.station == station);
             if (stock == null || !Shared(station)) return;
             Decode(text, out var items, out var ships, out int reset, out int rare);
+            var parts = text.Split('|');
+            string quotePayload = parts.Length >= 5 ? parts[4] : "";
+            // Add the player's private mission documents before comparing the visible catalogue.
+            var incoming = new StationStock { station = station, items = items, ships = ships };
+            Freelance.OnEnterStation(incoming);
+            bool sameItems = SameItemRows(stock.items, items);
+            bool sameShips = SameShipRows(stock.ships, ships);
+            bool received = receivedQuotes.TryGetValue(station, out string previousQuotes);
+            clocks[station] = (Time.unscaledTime, reset, rare);
+            if (received && sameItems && sameShips && previousQuotes == quotePayload) return;
+            // A clock-only update must not rebuild the entire hangar. However, compare
+            // against the actual local rows (not just the last packet) to reconcile trades.
+            if (received && (!sameItems || !sameShips))
+            {
+                float now = Time.unscaledTime;
+                if (lastCatalogueChange.TryGetValue(station, out float last) && now - last < 5f &&
+                    (!nextCatalogueWarning.TryGetValue(station, out float warn) || now >= warn))
+                {
+                    int changed = 0, unmanaged = 0;
+                    var rules = ModAdvancedEconomy.At(station);
+                    var before = new Dictionary<int, int>();
+                    foreach (var row in stock.items) if (row != null) before[row.item] = row.amount;
+                    foreach (var row in items)
+                    {
+                        if (!before.TryGetValue(row.item, out int amount) || amount != row.amount)
+                        { changed++; if (rules?.ContainsKey(row.item) != true) unmanaged++; }
+                        before.Remove(row.item);
+                    }
+                    foreach (var row in before)
+                    { changed++; if (rules?.ContainsKey(row.Key) != true) unmanaged++; }
+                    Debug.LogWarning($"[MarketSync] rapid catalogue change: station={station}, seconds={now - last:F2}, changedRows={changed}, unmanagedRows={unmanaged}, dealerChanged={!sameShips}, quotesChanged={previousQuotes != quotePayload}");
+                    nextCatalogueWarning[station] = now + 15f;
+                }
+                lastCatalogueChange[station] = now;
+            }
+            else if (!received) lastCatalogueChange[station] = Time.unscaledTime;
+            receivedQuotes[station] = quotePayload;
             var oldQuotes = new List<(int station, int item)>();
             foreach (var key in quotes.Keys) if (key.station == station) oldQuotes.Add(key);
             foreach (var key in oldQuotes) quotes.Remove(key);
             marketQuotes.Remove(station);
-            var parts = text.Split('|');
             int marketAmount = 0, marketTarget = 0, marketPressure = 0;
             long marketWeightedHops = 0;
             if (parts.Length >= 5)
@@ -374,15 +416,29 @@ namespace GoF2Remake.Multiplayer
             if (marketTarget > 0)
                 marketQuotes[station] = (marketAmount, marketTarget, marketPressure,
                     marketAmount > 0 ? (int)Math.Round(marketWeightedHops / (double)marketAmount) : 0);
-            clocks[station] = (Time.unscaledTime, reset, rare);
             stock.items.Clear();
             stock.items.AddRange(items);
             if (stock.ships == null) stock.ships = new List<int>();
             stock.ships.Clear();
             stock.ships.AddRange(ships);
             stock.PruneShipMods();   // the shared list carries no mods: a modded row only this player traded in keeps them
-            Freelance.OnEnterStation(stock);   // a Stolen goods mission's documents (only its team's)
             Changed?.Invoke(station);
+        }
+
+        internal static bool SameItemRows(IReadOnlyList<ItemStack> first, IReadOnlyList<ItemStack> second)
+        {
+            if (first == null || second == null || first.Count != second.Count) return false;
+            for (int i = 0; i < first.Count; i++)
+                if (first[i] == null || second[i] == null || first[i].item != second[i].item ||
+                    first[i].amount != second[i].amount) return false;
+            return true;
+        }
+
+        internal static bool SameShipRows(IReadOnlyList<int> first, IReadOnlyList<int> second)
+        {
+            if (first == null || second == null || first.Count != second.Count) return false;
+            for (int i = 0; i < first.Count; i++) if (first[i] != second[i]) return false;
+            return true;
         }
 
         /// <summary>NetMissions: a squadmate bought the documents: gone from this player's list too.</summary>
@@ -401,6 +457,7 @@ namespace GoF2Remake.Multiplayer
             if (db == null) db = Database.Load();
             e = Make(station, null);
             stocks[station] = e;
+            Debug.Log($"[MarketSync] initial catalogue: station={station}, rows={e.items.Count}, dealer={e.ships.Count}, nextRestockSeconds={e.due - Time.unscaledTime:F1}");
             return e;
         }
 
@@ -966,7 +1023,9 @@ namespace GoF2Remake.Multiplayer
             if (expired != null)
                 foreach (int station in expired)
                 {
-                    stocks[station] = Make(station, stocks[station]);   // the rare and managed goods carried over
+                    var previous = stocks[station];
+                    stocks[station] = Make(station, previous);   // the rare and managed goods carried over
+                    Debug.Log($"[MarketSync] full restock: station={station}, previousAgeSeconds={Time.unscaledTime - previous.made:F1}, nextRestockSeconds={stocks[station].due - Time.unscaledTime:F1}");
                     state.BroadcastStock(station);
                 }
             if (restocked != null)
