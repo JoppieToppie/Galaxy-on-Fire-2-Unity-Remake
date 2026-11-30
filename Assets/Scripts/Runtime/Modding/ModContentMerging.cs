@@ -134,6 +134,7 @@ namespace GoF2Remake.Modding
             db.ShipOwnTextures.Clear();
             db.IntegratedDrives = new HashSet<int>(Database.DefaultIntegratedDrives);
             db.EquipmentBays = new Dictionary<int, HashSet<int>>();
+            db.OriginalFighterTraffic.Clear();
             db.IntegratedCloaks = new Dictionary<int, int>(Database.DefaultIntegratedCloaks);
             db.IntegratedItems = new Dictionary<int, List<ItemStack>>();
             foreach (var mod in ModManager.Active)
@@ -163,6 +164,7 @@ namespace GoF2Remake.Modding
                             ExternalDockingRules.ApplyLimits(s, o, ShipsFile);
                             ShipClassRules.ApplyShip(s, o, d.mod);
                             ApplyNpcWeapons(s, d);
+                            if (t < originalShips) ApplyOriginalFighterTraffic(db, d, t);
                             if (s is CustomShipData cs)
                             {
                                 cs.race = d.raceRef != null ? (ModRaces.TryResolve(d.raceRef, d.mod, out int ofr) ? ofr : cs.race) : ModJson.Int(o, "race", cs.race, ShipsFile);
@@ -243,6 +245,40 @@ namespace GoF2Remake.Modding
         }
         /// <summary>Remake mods (players' request 2026-10-21): an override's "traffic": { "primaries", "secondaries" } arm the
         /// hull's NPCs, the game's own ships too (ShipData.npcPrimaries / npcSecondaries); a later mod's list wins, [] = none.</summary>
+        static void ApplyOriginalFighterTraffic(Database db, ShipDef d, int ship)
+        {
+            if (!(ModJson.Get(d.json, "traffic") is JObject traffic)) return;
+            bool had = db.OriginalFighterTraffic.TryGetValue(ship, out var previous);
+            var token = ModJson.Get(traffic, "races");
+            if (token == null && !had) return; // stock traffic is opt-in, not an implicit assignment
+            int[] races = had ? previous.races : System.Array.Empty<int>();
+            if (token != null)
+            {
+                if (!(token is JArray list))
+                { Report(d.mod, $"{d.where}: traffic.races must be an array"); return; }
+                var resolved = new HashSet<int>();
+                foreach (var entry in list)
+                {
+                    if ((entry.Type != JTokenType.String && entry.Type != JTokenType.Integer) ||
+                        !ModRaces.TryResolve(entry.ToString(), d.mod, out int race))
+                    { Report(d.mod, $"{d.where}: traffic.races: {entry} is no race"); return; }
+                    resolved.Add(race);
+                }
+                races = resolved.ToArray();
+            }
+            float weight = had ? previous.weight : 1f;
+            if (ModJson.Get(traffic, "weight") is JToken w)
+            {
+                if (w.Type != JTokenType.Integer && w.Type != JTokenType.Float)
+                { Report(d.mod, $"{d.where}: traffic.weight must be a nonnegative number"); return; }
+                weight = (float)w;
+                if (float.IsNaN(weight) || float.IsInfinity(weight) || weight < 0f)
+                { Report(d.mod, $"{d.where}: traffic.weight must be a finite nonnegative number"); return; }
+            }
+            if (races.Length == 0) db.OriginalFighterTraffic.Remove(ship);
+            else db.OriginalFighterTraffic[ship] = (races, weight);
+        }
+
         static void ApplyNpcWeapons(ShipData s, ShipDef d)
         {
             if (!(ModJson.Get(d.json, "traffic") is JObject traffic)) return;
