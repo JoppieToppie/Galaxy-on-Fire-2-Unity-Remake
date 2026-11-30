@@ -7,6 +7,7 @@ using System.Linq;
 using GoF2Remake.Data;
 using GoF2Remake.Flight;
 using NUnit.Framework;
+using UnityEngine;
 
 namespace GoF2Remake.Tests
 {
@@ -53,6 +54,67 @@ namespace GoF2Remake.Tests
             Assert.IsTrue(GoF2Remake.Modding.ModFlight.RulesFor(new ShipData { shipClass = "interceptor" }).equalDirectionalTopSpeed);
             Assert.IsFalse(GoF2Remake.Modding.ModFlight.RulesFor(new ShipData()).equalDirectionalTopSpeed);
             Assert.IsFalse(FlightRules.Default.equalDirectionalTopSpeed);
+        }
+
+        [TestCase(40f, 0.75f)]
+        [TestCase(120f, 0f)]
+        [TestCase(180f, 0f)]
+        public void PercentageHandlingUpgradesScaleActualFlightWithoutChangingHullBalance(float handling, float mass)
+        {
+            FlightModel Model(int upgrades)
+            {
+                var model = new FlightModel { FreeFlight = true, Mass = mass };
+                var rules = FlightRules.Default.Clone();
+                rules.percentageHandlingUpgrades = true;
+                rules.equalDirectionalTopSpeed = true;
+                rules.freePitchRateDeg = 90f;
+                rules.freeYawRateDeg = 45f;
+                rules.freeRollRateDeg = 120f;
+                model.Configure(new FlightStats { handling = handling, handlingUpgrades = upgrades, rules = rules });
+                return model;
+            }
+            var plain = Model(0);
+            var upgraded = Model(1);
+            Assert.AreEqual(plain.Handling, upgraded.Handling);
+            Assert.AreEqual(plain.TopSpeed, upgraded.TopSpeed);
+            Assert.AreEqual(plain.Inertia, upgraded.Inertia);
+            var steering = new FlightModel.FreeInput { aim = Vector2.one, roll = 1f };
+            var first = plain.StepFree(steering, 1f, Quaternion.identity, Vector3.up, Vector3.right);
+            var firstUpgraded = upgraded.StepFree(steering, 1f, Quaternion.identity, Vector3.up, Vector3.right);
+            Assert.AreEqual(first.pitchDeg * 1.1025f, firstUpgraded.pitchDeg, 0.00001f);
+            Assert.AreEqual(first.yawDeg * 1.1025f, firstUpgraded.yawDeg, 0.00001f);
+            Assert.AreEqual(first.rollDeg * 1.1025f, firstUpgraded.rollDeg, 0.00001f);
+            var full = plain.StepFree(steering, 100000f, Quaternion.identity, Vector3.up, Vector3.right);
+            var fullUpgraded = upgraded.StepFree(steering, 100000f, Quaternion.identity, Vector3.up, Vector3.right);
+            Assert.AreEqual(full.pitchDeg * 1.05f, fullUpgraded.pitchDeg, 2f);
+            Assert.AreEqual(full.yawDeg * 1.05f, fullUpgraded.yawDeg, 2f);
+            Assert.AreEqual(full.rollDeg * 1.05f, fullUpgraded.rollDeg, 2f);
+            foreach (var input in new[] {
+                new FlightModel.FreeInput { thrust = 1f }, new FlightModel.FreeInput { thrust = -1f },
+                new FlightModel.FreeInput { strafe = 1f }, new FlightModel.FreeInput { hover = 1f } })
+            {
+                plain = Model(0); upgraded = Model(1);
+                plain.StepFree(input, 10f, Quaternion.identity, Vector3.up, Vector3.right);
+                upgraded.StepFree(input, 10f, Quaternion.identity, Vector3.up, Vector3.right);
+                Assert.Greater(plain.FreeVelocity.magnitude, 0f);
+                Assert.AreEqual(plain.FreeVelocity.magnitude * 1.03f, upgraded.FreeVelocity.magnitude, 0.00001f);
+            }
+        }
+
+        [Test]
+        public void ClassifiedShipsUsePercentageUpgradesAndUnclassifiedShipsKeepLegacy()
+        {
+            var rules = GoF2Remake.Modding.ModFlight.RulesFor(new ShipData { shipClass = "interceptor" });
+            Assert.IsTrue(rules.percentageHandlingUpgrades);
+            Assert.IsFalse(FlightRules.Default.percentageHandlingUpgrades);
+            var model = new FlightModel();
+            model.Configure(new FlightStats { handling = 100, handlingUpgrades = 3, rules = rules });
+            Assert.AreEqual(1.15f, model.HandlingTurnUpgradeScale, 0.00001f);
+            Assert.AreEqual(1.15f, model.HandlingResponseUpgradeScale, 0.00001f);
+            Assert.AreEqual(1.09f, model.HandlingAccelerationUpgradeScale, 0.00001f);
+            model.Configure(new FlightStats { handling = 100, handlingUpgrades = 1 });
+            Assert.AreEqual(24f, model.Handling, 0.00001f);
+            Assert.AreEqual(1f, model.HandlingTurnUpgradeScale);
         }
 
         [Test]
