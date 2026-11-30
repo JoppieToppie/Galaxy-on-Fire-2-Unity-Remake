@@ -7,6 +7,7 @@
     <ui:Style src="Lounge.uss" />
     <ui:Style src="Status.uss" />
     <ui:Style src="Crew.uss" />
+    <ui:Style src="Facility.uss" />
     <ui:VisualElement name="stationRoot" class="station-root" picking-mode="Ignore">
         <ui:VisualElement class="side-shade" picking-mode="Ignore" />
         <ui:VisualElement class="bottom-shade" picking-mode="Ignore" />

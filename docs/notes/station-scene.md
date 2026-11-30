@@ -377,7 +377,10 @@ slots, ship heights, fighters per race, music) are in `StationTables`.
   y up to ~6760). Parts 2 / 35 / 10 / 5 -> 2 / 14 / 5 / 2, replaced in place (same .meta GUIDs; every new part name
   was in the old file, so the per-mesh prefabs' materials still apply). `_add_part0` is an animated quad at scale 0.01.
   The old `_add_part32 / 33` fix (`PlaceValkyrieHangarParts`, `PartAnimation.PinLocalX`) went with them. The forcefield
-  moved: the lane's gate z 12 -> 54 m (its centre, `_alpha_part1`; height unchanged). Hangar heights rebuilt (only
+  moved: the lane's gate z 12 -> 54 m (its centre, `_alpha_part1`; height unchanged), then -30 m (2026-11-30, a player's
+  report: ships shrank mid-hangar): the field runs z -55..163 but only z < -15 is in the hangar camera's view, so from
+  its centre a departing ship left the view, and shrank, 190-325 m inside the room; through the strip in view the shrink
+  starts 41 m before the field from every pad (measured with `HangarFlight.Departure` in Play mode). Hangar heights rebuilt (only
   hangar 8's entries changed). Checked in Play mode at station 101: the room, its textures, the turntable ship.
   Pads: a 3 x 2 grid of 86 m pads (centres from `_emissive_part1`'s rims, glass tops `_alpha_part4` at 0.7 m), the
   turntable and five more: parked slots 0-4 game (2298, 0, 7), (4588, 0, 7), (8, 0, -2177), (2298, 0, -2177),

@@ -1,0 +1,245 @@
+/* Facility screen (remake, FacilityScreen, Data.Facilities; 2026-11-30): one panel in the middle (the user's call), clear
+   of the credits / cargo plates at the right, which stay (the costs need them), in the Crew screen's look. The root gets facility-open while it shows; the station's side panel, Launch and the ticker
+   give way to it. */
+
+.facility-screen {
+    display: none;
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+}
+
+.facility-open .facility-screen {
+    display: flex;
+    align-items: center;
+}
+
+.facility-open .side-panel,
+.facility-open .side-shade,
+.facility-open .launch-button,
+.facility-open .station-ticker,
+.facility-open .lounge-tags,
+.facility-open .lounge-list {
+    display: none;
+}
+
+.facility-panel {
+    flex-grow: 1;
+    margin-top: 120px;
+    margin-bottom: 96px;
+    width: 560px;
+    background-color: var(--gof-panel);
+    border-width: 1px;
+    border-color: var(--gof-line);
+    border-top-width: 3px;
+    border-top-color: var(--gof-amber);
+    padding: 16px 20px;
+}
+
+.facility-head {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.facility-names {
+    flex-grow: 1;
+    flex-shrink: 1;
+    margin-right: 12px;
+}
+
+.facility-title {
+    font-size: var(--text-heading);
+    letter-spacing: 2px;
+    color: #FFFFFF;
+    white-space: normal;
+}
+
+.facility-sub {
+    margin-top: 4px;
+    font-size: var(--text-small);
+    color: var(--gof-text-dim);
+    white-space: normal;
+}
+
+/* The product's hold icon (ItemInfo.ItemIcon, 180 x 88). */
+.facility-icon {
+    width: 180px;
+    height: 88px;
+    flex-shrink: 0;
+}
+
+.facility-tiers {
+    flex-direction: row;
+    flex-shrink: 0;
+    margin: 14px 0 4px 0;
+}
+
+.facility-tier {
+    flex-grow: 1;
+    flex-basis: 0;
+    margin-right: 6px;
+    padding: 4px 0;
+    border-width: 1px;
+    border-color: var(--gof-line);
+    background-color: rgba(255, 255, 255, 0.03);
+}
+
+.facility-tier:last-child {
+    margin-right: 0;
+}
+
+.facility-tier-label {
+    -unity-text-align: middle-center;
+    font-size: var(--text-caption);
+    letter-spacing: 2px;
+    color: var(--gof-text-disabled);
+}
+
+.facility-tier--on {
+    border-color: var(--gof-amber);
+    background-color: var(--gof-amber-soft);
+}
+
+.facility-tier--on .facility-tier-label {
+    color: #FFFFFF;
+}
+
+.facility-tier--building {
+    border-color: var(--gof-cyan);
+    background-color: var(--gof-cyan-faint);
+}
+
+.facility-tier--building .facility-tier-label {
+    color: var(--gof-cyan);
+}
+
+.facility-body-scroll {
+    flex-grow: 1;
+    flex-shrink: 1;
+}
+
+.facility-section {
+    margin-top: 14px;
+    margin-bottom: 4px;
+    font-size: var(--text-small);
+    letter-spacing: 2px;
+    color: var(--gof-cyan);
+}
+
+.facility-bar {
+    height: 8px;
+    margin: 2px 0 6px 0;
+    background-color: rgba(255, 255, 255, 0.08);
+}
+
+.facility-bar-fill {
+    height: 100%;
+    background-color: var(--gof-amber);
+}
+
+.facility-bar-fill--full {
+    background-color: #E0605A;
+}
+
+.facility-bar-fill--build {
+    background-color: var(--gof-cyan);
+}
+
+.facility-row {
+    flex-direction: row;
+    justify-content: space-between;
+    padding: 2px 0;
+    border-bottom-width: 1px;
+    border-bottom-color: rgba(255, 255, 255, 0.06);
+}
+
+.facility-row-label {
+    font-size: var(--text-small);
+    color: var(--gof-text-dim);
+}
+
+.facility-row-value {
+    font-size: var(--text-small);
+    color: #FFFFFF;
+}
+
+.facility-row-value--missing {
+    color: #E0605A;
+}
+
+.facility-text {
+    margin-top: 6px;
+    font-size: var(--text-small);
+    color: var(--gof-text-dim);
+    white-space: normal;
+}
+
+.facility-warn {
+    margin-top: 6px;
+    font-size: var(--text-small);
+    color: #E0605A;
+    white-space: normal;
+}
+
+.facility-note {
+    flex-shrink: 0;
+    margin-top: 8px;
+    font-size: var(--text-small);
+    color: var(--gof-text-dim);
+    white-space: normal;
+}
+
+.facility-note--warn {
+    color: #E0605A;
+}
+
+.facility-actions {
+    flex-direction: row;
+    flex-shrink: 0;
+    margin-top: 8px;
+}
+
+.facility-action {
+    flex-grow: 1;
+    flex-basis: 0;
+    margin: 4px 0;
+    padding: 8px 12px;
+    -unity-text-align: middle-center;
+    font-size: var(--text-body);
+    letter-spacing: 2px;
+    white-space: nowrap;
+    color: #FFFFFF;
+    background-color: rgba(255, 255, 255, 0.04);
+    border-width: 1px;
+    border-color: var(--gof-line);
+    border-radius: 2px;
+}
+
+.facility-action--collect {
+    margin-right: 6px;
+}
+
+.facility-action--buy {
+    border-color: var(--gof-amber);
+}
+
+.facility-action:focus,
+.can-hover .facility-action:hover {
+    background-color: var(--gof-cyan-faint);
+    border-color: var(--gof-cyan);
+}
+
+.facility-action:disabled {
+    opacity: 0.35;
+}
+
+.facility-back {
+    flex-grow: 0;
+    flex-basis: auto;
+    align-self: flex-start;
+    padding-left: 24px;
+    padding-right: 24px;
+}

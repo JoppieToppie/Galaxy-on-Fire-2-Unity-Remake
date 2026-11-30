@@ -97,7 +97,7 @@ namespace GoF2Remake.Modding
         static readonly HashSet<string> StationFields = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             { "id", "override", "name", "system", "techLevel", "planet", "looksLike", "music", "model", "modelSize", "modelYaw", "modelCentre",
               "materials", "collision", "volumes", "interior", "planetTexture", "mapTexture", "mapRing", "mapPlace", "orbit", "hangar", "bar", "mobile",
-              "subtitle", "description", "life", "planetSphere", "spaceMusic", "battleMusic" };
+              "subtitle", "description", "life", "planetSphere", "spaceMusic", "battleMusic", "facility" };
 
         /// <summary>ModContent.Parse: a mod's systems.json and stations.json into 'systems' / 'stations'.</summary>
         public static void Parse(ModInfo mod, List<Def> systems, List<Def> stations)
@@ -235,6 +235,7 @@ namespace GoF2Remake.Modding
         static readonly Dictionary<int, StationModel> stationModels = new Dictionary<int, StationModel>();
         static readonly Dictionary<int, int> stationInterior = new Dictionary<int, int>();
         static readonly Dictionary<int, string> stationHangar = new Dictionary<int, string>(), stationBar = new Dictionary<int, string>();
+        static readonly Dictionary<int, string> stationFacility = new Dictionary<int, string>();   // stations.json "facility" (FacilityOf)
 
         const string NoBarKey = "none";
         /// <summary>Remake (2026-11-04): a station's planet drawn as a lit sphere (stations.json "planetSphere", World.Backdrop),

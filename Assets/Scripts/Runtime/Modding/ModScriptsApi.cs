@@ -93,6 +93,8 @@ EVENTS  (game.on)
   trade(item, amount, price, station)   bought (+) or sold (-) in a shop
   missionAccepted(mission), missionSucceeded(mission, pay), missionFailed(mission)
   storyStep(step, previous)  the campaign moved on
+  facilityBuilt(facility)    a station facility built or upgraded (facility.station, .item, .tier)
+  facilityCollected(facility, units)   its output collected (item -1 = credits)
   chat(from, text, own)      a chat line arrived (multiplayer)
   gameLoaded()               a save was loaded (game.saved is that save's)
   saving()                   just before game.saved is written

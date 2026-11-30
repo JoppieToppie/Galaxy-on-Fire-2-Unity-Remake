@@ -147,6 +147,8 @@ namespace GoF2Remake.Data
         // (remake, no version of its own: older saves have none) the Space Waste tons sorted and the bad-luck counters
         // (Session.WasteTons / WasteDry / WasteSinceRare)
         public int wasteTons, wasteDry, wasteSinceRare;
+        // (remake, no version of its own: older saves have none) the station facilities (Session.Facilities, Data.Facilities)
+        public List<Facility> facilities;
         // (remake, no version of its own) the ships bought or built, by reference (Session.ShipsBought: "12", "mod:id")
         public List<string> shipsBought;
         // (remake, no version of its own) the mods' medals earned (Session.ModMedals: "mod_id:id|tier") and the kills by
@@ -546,6 +548,7 @@ namespace GoF2Remake.Data
                 shipBuilds = Session.ShipBuilds.Select(kv => kv.Key + "|" + kv.Value).ToList(),
                 pirateSightings = new List<PirateSighting>(Session.PirateSightings), nextPirateSightingId = Session.NextPirateSightingId,
                 wasteTons = Session.WasteTons, wasteDry = Session.WasteDry, wasteSinceRare = Session.WasteSinceRare,
+                facilities = new List<Facility>(Session.Facilities),
                 shipsBought = new List<string>(Session.ShipsBought),
                 modMedals = Session.ModMedals.Select(kv => kv.Key + "|" + kv.Value).ToList(),
                 stockSeen = Session.StockSeen.Select(kv => kv.Key + "|" + kv.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToList(),
@@ -810,6 +813,7 @@ namespace GoF2Remake.Data
             Session.WasteTons = s.wasteTons;
             Session.WasteDry = s.wasteDry;
             Session.WasteSinceRare = s.wasteSinceRare;
+            Session.Facilities = s.facilities != null ? s.facilities.FindAll(f => f != null && f.tier >= 1) : new List<Facility>();
             Session.ShipsBought = new HashSet<string>(s.shipsBought ?? new List<string>());
             Session.ModMedals = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (var e in s.modMedals ?? new List<string>())

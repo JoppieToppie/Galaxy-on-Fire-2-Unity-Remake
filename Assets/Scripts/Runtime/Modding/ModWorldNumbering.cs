@@ -96,6 +96,9 @@ namespace GoF2Remake.Modding
         public static string BarKey(int station) => stationBar.TryGetValue(station, out var k) && k != NoBarKey ? k : null;
         /// <summary>stations.json "bar": "none": the station has no Space Lounge (its button hidden, Story.LoungeUnlocked false).</summary>
         public static bool NoBar(int station) => stationBar.TryGetValue(station, out var k) && k == NoBarKey;
+        /// <summary>stations.json "facility" (Data.Facilities): "none" (never one), "credits", an item reference ("mod:id" or
+        /// a number), or null: the game's own pick.</summary>
+        public static string FacilityOf(int station) => stationFacility.TryGetValue(station, out var k) ? k : null;
         /// <summary>The station's own model (null: an original's, "looksLike").</summary>
         public static StationModel ModelOf(int station) => stationModels.TryGetValue(station, out var m) ? m : null;
         /// <summary>Every station with its own model (ModStations loads them).</summary>

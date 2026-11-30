@@ -67,7 +67,9 @@ namespace GoF2Remake.UI
         Button hangarButton, loungeButton, mapButton, missionsButton, statusButton, inspectButton, launchButton, dialogYes, dialogNo;
         Button customizeButton;   // remake mods: a customizable ship's Customize screen (ShipCustomizePanel)
         Button crewButton;        // remake (Data.Crew): the Crew screen (CrewScreen), with the rule on
+        Button facilityButton;    // remake (Data.Facilities): the station's facility, built / upgraded / collected
         CrewScreen crewScreen;
+        FacilityScreen facilityScreen;   // remake (Data.Facilities)
         StatusWindow status;
         LoungePanel lounge;
         bool safeAreaHidden;
@@ -184,6 +186,13 @@ namespace GoF2Remake.UI
             statusButton.parent.Insert(statusButton.parent.IndexOf(statusButton) + 1, crewButton);
             crewButton.RegisterCallback<PointerDownEvent>(_ => Play(buttonPush), TrickleDown.TrickleDown);
             crewButton.clicked += () => { Play(buttonRelease); OpenCrew(); };
+            // Remake (Data.Facilities): Facility, under Crew, at a station that can have one.
+            facilityButton = new Button { name = "facilityButton" };
+            facilityButton.AddToClassList("station-button");
+            facilityButton.AddToClassList("gof-semibold");
+            crewButton.parent.Insert(crewButton.parent.IndexOf(crewButton) + 1, facilityButton);
+            facilityButton.RegisterCallback<PointerDownEvent>(_ => Play(buttonPush), TrickleDown.TrickleDown);
+            facilityButton.clicked += () => { Play(buttonRelease); OpenFacility(); };
             inspectButton = Bind("inspectButton", BeginInspect);
             // Remake mods: Customize, under Inspect ship, only for a customizable ship (Modding.ModShipKits).
             customizeButton = new Button { name = "customizeButton" };
@@ -213,6 +222,7 @@ namespace GoF2Remake.UI
             missions = new MissionsWindow(this, level, root);
             status = new StatusWindow(this, level, root);
             crewScreen = new CrewScreen(this, level, root);
+            facilityScreen = new FacilityScreen(this, level, root);
             root.Q("storyDialogue").pickingMode = PickingMode.Ignore;
             if (voiceSource == null)
             {
@@ -536,6 +546,7 @@ namespace GoF2Remake.UI
             }
             UpdateTicker();   // scrolls on under dialogs and windows (it used to wait, then fly in again)
             UpdateFunds();
+            facilityScreen?.Tick(Time.unscaledDeltaTime);
             // Remake hangar flights: the menu hides while the ship flies in or out; the conversations, windows and hints
             // wait until it has landed. Any key / tap / button skips the flight.
             bool flying = level.PlayerFlying;
@@ -678,6 +689,7 @@ namespace GoF2Remake.UI
                 var target = missions != null && missions.IsOpen ? MenuFocus.First(missions.NavItems())
                            : status != null && status.IsOpen ? MenuFocus.First(status.NavItems())
                            : crewScreen != null && crewScreen.IsOpen ? MenuFocus.First(crewScreen.NavItems())
+                           : facilityScreen != null && facilityScreen.IsOpen ? MenuFocus.First(facilityScreen.NavItems())
                            : lounge != null && lounge.ChatOpen ? MenuFocus.First(lounge.NavItems())
                            : DefaultFocus();
                 target?.Focus();
@@ -686,6 +698,7 @@ namespace GoF2Remake.UI
             if (missions != null && missions.IsOpen) return;
             if (status != null && status.IsOpen) return;
             if (crewScreen != null && crewScreen.IsOpen) return;
+            if (facilityScreen != null && facilityScreen.IsOpen) return;
             if (lounge != null && lounge.NumberKey(kb)) return;   // #75: in the lounge the number keys pick its visitors
             // The PC version's "Menu button 1 - 9" (3356) tap Globals::sub_menu_buttons: the main view's Hangar / Lounge / Map /
             // Missions / Status, the hangar window's three tabs (HangarWindow::initialize): 4 / 5 do nothing there.

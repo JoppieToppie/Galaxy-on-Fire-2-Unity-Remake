@@ -307,6 +307,8 @@ namespace GoF2Remake.Data
         /// roll), the empty ones in a row since the last find and the tons since the last rare find (its bad-luck caps;
         /// all saved).</summary>
         public static int WasteTons, WasteDry, WasteSinceRare;
+        /// <summary>Remake: the station facilities the player built (Facilities; saved).</summary>
+        public static List<Facility> Facilities = new List<Facility>();
         /// <summary>Remake mods: the mods' new-game options switched on for this game ("mod_id:option_id",
         /// Modding.ModGameOptions; saved).</summary>
         public static HashSet<string> ModGameOptions = new HashSet<string>();
@@ -652,6 +654,7 @@ namespace GoF2Remake.Data
             NoMedals = false;
             RunId = System.Guid.NewGuid().ToString("N");
             WasteTons = WasteDry = WasteSinceRare = 0;
+            Facilities = new List<Facility>();
             ModGameOptions = new HashSet<string>();
             ShipBuilds = new Dictionary<string, string>();
             GraphQuestsDone = new HashSet<string>();

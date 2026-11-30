@@ -264,3 +264,44 @@ ship trade); the UI is `HangarWindow` (tabs Ship / Shop in `UI/Station`, styles 
   manual turrets precede automatic ones. `ItemData.IsBeamLook` is shared with `Gun.IsBeamLook`, so mod-derived beam
   looks follow the same rule as firing. Turrets use attr 16 == 1. The Kaamo Type sort uses these subgroups too;
   explicit Name/Price sorts retain their own meaning. Stock, cargo, prices and item definitions are not reordered.
+- **Station facilities** (`Facilities`, `FacilityScreen` + Facility.uss, `StationMenuFacility`; remake-only, 2026-11-30, a player's suggestion on Discord,
+  "investments to the station's local facilities"): the station menu's FACILITY button (under Crew; single player, once
+  the map is open; hidden where the station can't have one) builds a facility that makes one thing of that station.
+  - The Facility screen (the user: "more of a feature" than a popup; no camera move, the user's call, although all six
+    hangars were checked and have machinery in the camera's view): one panel in the middle (the credits / cargo plates
+    stay at the right; the side menu, Launch and the ticker give way, root class `facility-open`), in the Crew screen's
+    look: the title ("TITANIUM FACILITY") with the product's hold icon (`ItemInfo.ItemIcon`) at the top right, its kind,
+    the station and the tier, three tier markers (amber built, cyan building); Storage (a bar, red when full, stored /
+    capacity, output, "Full in"); Construction (a bar and the time left; the next tier waits until it is done); Building
+    it / Upgrade to tier N (output and storage now -> next, the cost, each construction good have / need in red when
+    short, the construction time); COLLECT with what fits, BUILD / UPGRADE greyed with `Facilities.Refusal` above,
+    BACK (Esc / B as the other screens). Rebuilt every 0.25 s while open (`StationMenu.Update` -> `Tick`).
+  - Which stations (the user: ~50, not all): of tech level 1+, not mobile, with a product, and `Facilities.Hosts`: a hash
+    of the station's number under `HostPercent` 36 = 50 of the 129 such stations (each on its own, so a mod's stations
+    don't change which originals have one); a built one always stays. Mods: stations.json `"facility"` (`"none"`,
+    `"credits"` or an item reference: `ModWorld.FacilityOf`, any station, tech level 0 counting as 1), see mods.md.
+  - Product (the user's wish: items, not a money printer): `JavaRandom(station)` picks the kind (goods 30 %, consumables
+    25 %, gear 15 %, blueprint parts 20 %, credits 10 %), then an item of it the shops stock (occurrence > 0, a price) of
+    the station's tech level or lower: goods = commodities / ores / cores, parts = the goods in the original's blueprint
+    recipes, consumables = secondaries, all three worth at least 50$ and enough that tier 1 makes at most
+    `MaxUnitsPerHour` 80 units an hour; gear = weapons / turrets / equipment down to 3 tech levels below, cheap enough for
+    a piece every 4 h. A kind with nothing falls back to goods. Never booze, waste, Buskat (the Kaamo Club's price), plasma, anything a
+    blueprint makes, the Collectible Figure, documents, secure containers, alien remains, Toad Mutagen, Chromo Plasma.
+    The built facility keeps its item (`Facility.item`, -1 = credits) if the tables change.
+  - Tiers 1-3: output worth 6,000$ x tech level an hour of playing time (`Session.PlaySeconds`) at tier 1, x1.8 / x2.5 at
+    2 / 3, in units of the product (gear x0.5, credits x0.6: no hauling or selling); storage 4 h of output, then it stops;
+    credits are collected into the account, never the hold. Price 10 h of tier 1's output (TL5: 300,000$),
+    x1.25 per facility already owned; upgrades x1.5 / x2.5 of the station's base price, so each tier pays back slower
+    (10 h, ~19 h, ~36 h). Construction goods from the hold, (2 + TL / 2) x tier tons each: Hydraulics / Mechanical
+    Supplies (TL4+) and Electronics / Nanotech (TL7+). Building takes 45 / 60 / 90 minutes of play, making nothing.
+  - Nothing enters the hold by itself: the screen shows what is stored, Collect moves what fits, the rest stays.
+    Saved in `SaveData.facilities` (older saves: none); a new game (and New Game+) starts without any.
+  - Balance sim (2026-11-30, the user's request; an Editor eval over every station in both tables): before the 80-unit
+    band a TL10 station's ~60$ good made ~970 t an hour (storage 3,870 t, more than any hold), and a 500,000$ gun one piece
+    in 6 h. After it: 50 stations (Android: 31 goods, 5 consumables, 8 gear, 6 credits; 29 products), goods / consumables
+    1.8-79 units an hour (storage 7-314 at tier 1), gear 0.3-12 pieces an hour; payback tier 1 / +2 / +3 10 / 19 / 36 h
+    (gear 20 / 38 / 71, credits 17 / 31 / 60). Building more: 10 facilities ~10 M spent, ~340,000$ an hour, all paid back
+    after ~29 h; the 20th alone takes ~690 h, so players stop around 10-15. Tests: `FacilitiesTests` hold the bands.
+  - Mod scripts: events `facilityBuilt(facility)` (tier 1 built, 2 / 3 upgraded) and `facilityCollected(facility, units)`;
+    `Facilities` and `Session.Facilities` are public (and every method patchable) for the rest.
+  - Not done: multiplayer, a list of all facilities.

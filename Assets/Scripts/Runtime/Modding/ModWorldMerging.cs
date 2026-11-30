@@ -21,7 +21,7 @@ namespace GoF2Remake.Modding
             systemSpaceMusic.Clear(); systemStationMusic.Clear(); systemBattleMusic.Clear(); stationMusic.Clear(); stationSpaceMusic.Clear(); stationBattleMusic.Clear(); stationSubtitle.Clear(); stationLore.Clear();
             stationModels.Clear(); gateModels.Clear(); stationInterior.Clear(); planetTextures.Clear(); planetSpheres.Clear(); sunTextures.Clear(); sunColors.Clear(); skyboxes.Clear();
             mapTextures.Clear(); mapRings.Clear(); orbits.Clear(); mapPlaces.Clear();
-            stationHangar.Clear(); stationBar.Clear(); mobiles.Clear();
+            stationHangar.Clear(); stationBar.Clear(); stationFacility.Clear(); mobiles.Clear();
             modTrafficSystems.Clear(); systemLocals.Clear(); systemRaiders.Clear(); systemPirateHeld.Clear(); systemPirateHideout.Clear(); systemNoKhador.Clear();
             if (systemAt.Count == 0 && stationAt.Count == 0 && missingSystems.Count == 0 && missingStations.Count == 0
                 && !ModManager.Active.Any(m => ModContent.Parse(m).systems.Count + ModContent.Parse(m).stations.Count > 0)) return;
@@ -177,6 +177,9 @@ namespace GoF2Remake.Modding
                         if (ModJson.Str(o, "hangar") is string hk) stationHangar[st.index] = hk.Contains(":") ? hk : mod.Id + ":" + hk;
                         // ("bar": "none": the station has no Space Lounge, NoBar)
                         if (ModJson.Str(o, "bar") is string bk) stationBar[st.index] = bk.Contains(":") || bk == NoBarKey ? bk : mod.Id + ":" + bk;
+                        // ("facility": "none" / "credits" / an item: whether and what the station's facility makes, Data.Facilities)
+                        if (ModJson.Str(o, "facility") is string fk)
+                            stationFacility[st.index] = fk == NoBarKey || fk == "credits" || fk.Contains(":") || int.TryParse(fk, out _) ? fk : mod.Id + ":" + fk;
                         if (ModJson.Str(o, "model") is string model)
                         {
                             var sm = new StationModel
