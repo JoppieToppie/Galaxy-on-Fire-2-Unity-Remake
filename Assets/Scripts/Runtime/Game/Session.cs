@@ -9,6 +9,28 @@ using UnityEngine;
 
 namespace GoF2Remake.Data
 {
+    [System.Serializable]
+    public sealed class RacialMissionCount
+    {
+        public string race;
+        public int count;
+
+        public static int Get(List<RacialMissionCount> entries, int faction)
+        {
+            string key = Flight.Standing.ReputationKey(faction);
+            return entries?.Find(e => e != null && e.race == key)?.count ?? 0;
+        }
+
+        public static void Add(List<RacialMissionCount> entries, int faction)
+        {
+            if (entries == null || !(faction >= 0 && faction <= 10 || Modding.ModRaces.Is(faction))) return;
+            string key = Flight.Standing.ReputationKey(faction);
+            var entry = entries.Find(e => e != null && e.race == key);
+            if (entry == null) entries.Add(new RacialMissionCount { race = key, count = 1 });
+            else if (entry.count < int.MaxValue) entry.count++;
+        }
+    }
+
     [System.Flags]
     public enum SavedGameRules
     {
@@ -81,6 +103,7 @@ namespace GoF2Remake.Data
         public static bool StoryRadioPending;
         /// <summary>Status+0x1c4: freelance missions completed.</summary>
         public static int FreelanceCompleted;
+        public static List<RacialMissionCount> RacialFreelanceCompleted = new List<RacialMissionCount>();
         /// <summary>Status missions[1]: the freelance mission (Freelance), type -1 = none.</summary>
         public static FreelanceMission FreelanceMission = new FreelanceMission();
         /// <summary>Status+0x34: passengers aboard (Passenger missions).</summary>
@@ -660,6 +683,7 @@ namespace GoF2Remake.Data
             StoryStepStart = 0f;
             StoryRadioPending = false;
             FreelanceCompleted = 0;
+            RacialFreelanceCompleted = new List<RacialMissionCount>();
             FreelanceMission = new FreelanceMission();
             Passengers = 0;
             UsedMissionTypes = new bool[15];
