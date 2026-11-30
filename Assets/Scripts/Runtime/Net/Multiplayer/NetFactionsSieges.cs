@@ -30,6 +30,8 @@ namespace GoF2Remake.Multiplayer
         {
             var db = NetGame.Db;
             return orbit >= 0 && db?.Stations != null && CanRespawnAt(orbit, account) &&
+                !(Modding.ModNpcFactionWar.Enabled && Modding.ModNpcFactionWar.BlockBattleRespawns &&
+                  NpcFactionWar.NetworkCampaign?.TryGetBattle(orbit, NpcFactionWar.Now, out _) == true) &&
                 !NetPlayerStations.StationClosedByCombat(orbit) && NetPlayerStations.CanVisitStation(orbit, account) &&
                 db.Stations.Exists(s => s != null && s.index == orbit) && OrbitLayout.Build(db, orbit)?.hasStation == true;
         }
