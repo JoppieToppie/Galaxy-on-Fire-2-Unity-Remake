@@ -901,7 +901,6 @@ namespace GoF2Remake.Multiplayer
                 NetState.RunnerOf(Station) != me || level.Leaving || level.DockedInOrbit) return;
             if (won) { level.Siege?.OnRemoteWin(); return; }
             if (level.Siege != null && (!level.Siege.Active || level.Siege.Running)) return;
-            if (initial && level.Siege == null) return;
             var ships = new List<NpcShip>();
             foreach (ulong id in survivors)
             {
@@ -949,11 +948,21 @@ namespace GoF2Remake.Multiplayer
             foreach (var proxy in handed)
             {
                 if (taken.Contains(proxy)) continue;
-                handedSince.Remove(proxy);
                 var p = proxy.Spec;
                 // Dying, dead or a wreck: as it is (its owner here finishes the death; a wreck stays where it is).
-                if (proxy.Life != NetProxy.Flying) { proxy.KeepAsIs(); continue; }
-                if (p == null && !proxy.IsJunk) continue; // description may arrive after ownership; retry next scan
+                if (proxy.Life != NetProxy.Flying) { handedSince.Remove(proxy); proxy.KeepAsIs(); continue; }
+                if (p == null && !proxy.IsJunk)
+                {
+                    // The description can arrive after ownership. Keep trying rather
+                    // than permanently marking a live ship as a non-simulated wreck.
+                    if (now - handedSince[proxy] >= 5f)
+                    {
+                        Debug.LogWarning($"[OrbitHandoff] station={Station}, proxy={proxy.NetworkObjectId}: awaiting ship description");
+                        handedSince[proxy] = now;
+                    }
+                    continue;
+                }
+                handedSince.Remove(proxy);
                 var at = GamePosition(proxy.ShownPosition);
                 if (proxy.IsJunk)
                 {
