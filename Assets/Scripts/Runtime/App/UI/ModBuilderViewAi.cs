@@ -205,16 +205,22 @@ namespace GoF2Remake.UI
         internal override string ExternalHangar(string which, out string done)
         {
             done = null;
-            var choices = HangarChoices(out int current);
+            var db = Database.Shared;
+            var choices = HangarChoices(out _);
             string w = (which ?? "").Trim().ToLowerInvariant();
-            var pick = choices.FirstOrDefault(c => c.name.ToLowerInvariant() == w || c.name.ToLowerInvariant().Replace(" ", "") == w.Replace(" ", "")
-                                                   || int.TryParse(w, out int n) && c.station == n);
-            if (pick.name == null)
-                return "which: " + string.Join(", ", choices.Select(c => $"{c.name.ToLowerInvariant()} ({Database.Shared.Stations[c.station].name}, {c.station})"));
-            done = $"{pick.name} hangar at {Database.Shared.Stations[pick.station].name}";
-            if (pick.room == current) { done += " (already there)"; return null; }
+            // A hangar kind, else any station by number or name.
+            int station = choices.Where(c => c.name.ToLowerInvariant() == w || c.name.ToLowerInvariant().Replace(" ", "") == w.Replace(" ", ""))
+                .Select(c => c.station).DefaultIfEmpty(-1).First();
+            if (station < 0)
+                station = int.TryParse(w, out int n) ? n
+                    : Enumerable.Range(0, db.Stations.Count).Where(i => db.Stations[i]?.name?.ToLowerInvariant() == w).DefaultIfEmpty(-1).First();
+            if (!ModBuilder.CanHost(station, db))
+                return "which: " + string.Join(", ", choices.Select(c => $"{c.name.ToLowerInvariant()} ({db.Stations[c.station].name}, {c.station})"))
+                    + ", or any other station's number or name (not the Kaamo Club, the pirate bases, Loma or an empty orbit)";
+            done = $"{HangarTypeName(station)} hangar at {db.Stations[station].name}";
+            if (station == Session.StationIndex) { done += " (already there)"; return null; }
             SaveNow();
-            ModBuilder.SwitchStation(pick.station);
+            ModBuilder.SwitchStation(station);
             return null;
         }
 

@@ -22,7 +22,9 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   replacing an installed mod of that id after asking, `ModImport.Delete`), Open folder, Delete. Opening one
   (`Modding.ModBuilder.Begin`): a throwaway free-play game (completed world) docked at the project's station (Dis, 70, until
   the top bar's Hangar button picks one station per hangar type: Terran Dis, Vossk, Nivelian, Midorian Var Hastra, deep
-  science; builder.json "station", `ModBuilder.SwitchStation` reloads the scene, `CanHost` leaves out empty orbits, the Kaamo
+  science, then every station that can host, by system, with a search (its system's sky and reflections: Talidor,
+  Wah'norr, VulZen 2026-11-13; the MCP `switch_hangar` takes any station's number or name too);
+  builder.json "station", `ModBuilder.SwitchStation` reloads the scene, `CanHost` leaves out empty orbits, the Kaamo
   Club, the pirate bases and Loma; the test flights fly from that orbit), the project the only active
   mod (`ModManager.SetBuilderProject`: Active = the project and its dependencies, the enabled mods aside), nothing saved
   (`SaveGame.Save` / `AutoSave` refuse while `ModBuilder.Active`). The Station scene then shows `ModBuilderView`
