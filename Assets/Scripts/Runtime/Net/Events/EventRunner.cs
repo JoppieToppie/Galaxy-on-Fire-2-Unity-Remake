@@ -575,14 +575,25 @@ namespace GoF2Remake.Events
                 startTime = EventHost.Now;
             }
 
+            internal static bool ProgressionProbe(string expression, Func<string, string, double> read)
+            {
+                var parser = new Parser(null, expression, read);
+                double value = parser.Or();
+                parser.SkipSpace();
+                if (!parser.AtEnd) throw new Exception("Unexpected text in mission requirement.");
+                return value != 0 && !double.IsNaN(value) && !double.IsInfinity(value);
+            }
+
             /// <summary>A small recursive-descent evaluator: or / and / not, comparisons, + -, * / %, unary -, ( ), numbers,
             /// names and the functions random, min, max.</summary>
             sealed class Parser
             {
                 readonly EventRun run;
                 readonly string s;
+                readonly Func<string, string, double> progression;
                 int i;
-                public Parser(EventRun run, string text) { this.run = run; s = text ?? ""; }
+                public Parser(EventRun run, string text, Func<string, string, double> progression = null)
+                { this.run = run; s = text ?? ""; this.progression = progression; }
                 public bool AtEnd => i >= s.Length;
                 public void SkipSpace() { while (i < s.Length && char.IsWhiteSpace(s[i])) i++; }
 
@@ -685,9 +696,26 @@ namespace GoF2Remake.Events
                     {
                         while (i < s.Length && (char.IsLetterOrDigit(s[i]) || s[i] == '_')) i++;
                         string name = s.Substring(start, i - start).ToLowerInvariant();
+                        // Eligibility conditions never read the server host's Session or run event commands.
+                        if (progression != null)
+                        {
+                            if (name == "rank" && !Peek('(')) return progression(name, null);
+                            if ((name == "standing" || name == "missionscompleted" || name == "quest") && Sym("("))
+                            {
+                                int from = i;
+                                while (i < s.Length && s[i] != ')') i++;
+                                if (i >= s.Length) throw new Exception("Missing closing parenthesis in mission requirement.");
+                                string arg = s.Substring(from, i - from).Trim();
+                                i++;
+                                if (arg.Length == 0 || arg.IndexOfAny(new[] { '(', '{', '}', ',' }) >= 0)
+                                    throw new Exception("Invalid mission requirement argument.");
+                                return progression(name, arg);
+                            }
+                            throw new Exception("Unsupported multiplayer mission requirement: " + name);
+                        }
                         if ((name == "cargo" || name == "has" || name == "visited" || name == "quest" || name == "option" || name == "won" || name == "standing"
                              || name == "medals" || name == "bought" || name == "produced" || name == "unlocked"
-                             || name == "medal" || name == "killswith" || name == "killed" || name == "stat" || name == "rep") && Peek('('))
+                             || name == "medal" || name == "killswith" || name == "killed" || name == "stat" || name == "rep" || name == "missionscompleted") && Peek('('))
                         {
                             // An item / station / quest by number or name: the text up to its ")" ({expression} parts filled in).
                             Sym("(");
@@ -790,6 +818,12 @@ namespace GoF2Remake.Events
                 /// <summary>cargo / has / visited / quest with their argument.</summary>
                 static double GameState(string name, string arg)
                 {
+                    if (name == "missionscompleted")
+                    {
+                        if (!Modding.ModRaces.TryResolve(arg, null, out int race))
+                            throw new Exception("Unknown mission commissioning race: " + arg);
+                        return RacialMissionCount.Get(Session.RacialFreelanceCompleted, race);
+                    }
                     if (name == "quest")
                         return Session.GraphQuestsDone.Contains(arg) || Session.GraphQuestRepeats.ContainsKey(arg) ? 2 : Session.GraphQuests.Exists(q => q.name == arg) ? 1 : 0;
                     // option(<mod id>:<option id>): a mod's new-game option is on in this game (Modding.ModGameOptions).
