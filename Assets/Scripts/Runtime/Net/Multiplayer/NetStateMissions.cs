@@ -285,7 +285,7 @@ namespace GoF2Remake.Multiplayer
         /// <summary>The record of 'from's mission 'm', made now with 'from' in its team if there is none.</summary>
         static int CommissioningRace(FreelanceMission m, NetPlayer from)
         {
-            if (m.clientRace < 0 || m.clientRace > 10) return -1;
+            if (m.clientRace < 0 || (m.clientRace > 10 && !Modding.ModRaces.Is(m.clientRace))) return -1;
             if (string.IsNullOrEmpty(m.commissioningFaction)) return m.clientRace;
             if (!Modding.ModRaces.TryResolve(m.commissioningFaction, null, out int faction)) return m.clientRace;
             var def = Modding.ModRaces.Get(faction);
