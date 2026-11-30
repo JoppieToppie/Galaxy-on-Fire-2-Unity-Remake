@@ -491,13 +491,18 @@ namespace GoF2Remake.Data
                     var key = (system, race);
                     if (readiness.TryGetValue(key, out int cached)) return cached;
                     var total = new Supply();
+                    double industrialDepth = 0d;
                     var queue = new Queue<(int system, int hops)>();
                     var visited = new HashSet<int> { system };
                     queue.Enqueue((system, 0));
                     while (queue.Count > 0)
                     {
                         var node = queue.Dequeue();
-                        if (supply.TryGetValue((node.system, race), out var row)) total.Add(row, 1d / (1 + node.hops));
+                        if (supply.TryGetValue((node.system, race), out var row))
+                        {
+                            total.Add(row, 1d / (1 + node.hops));
+                            if (node.hops > 0 && row.output > 0) industrialDepth += 1d / node.hops;
+                        }
                         if (node.hops >= ModNpcFactionWar.LogisticsSupplyHops || !links.TryGetValue(node.system, out var next)) continue;
                         foreach (int there in next)
                             if (owners.TryGetValue(there, out int owner) && owner == race && visited.Add(there))
@@ -507,16 +512,18 @@ namespace GoF2Remake.Data
                     if (total.target <= 0 && suppliedRaces.Contains(race))
                         return readiness[key] = 100 - ModNpcFactionWar.LogisticsMaxPercent / 2;
                     return readiness[key] = SupplyReadiness(total.stock, total.target, total.output, total.demand,
-                        ModNpcFactionWar.LogisticsMaxPercent);
+                        ModNpcFactionWar.LogisticsMaxPercent, industrialDepth);
                 }
             }
 
-            public static int SupplyReadiness(double stock, double target, double output, double demand, int limit)
+            public static int SupplyReadiness(double stock, double target, double output, double demand, int limit, double industrialDepth = 0d)
             {
                 if (target <= 0) return 100; // no configured economic data: no invented disadvantage
                 double stockScore = Math.Clamp(stock / target - 1d, -1d, 1d);
                 double flowScore = demand > 0 ? Math.Clamp(output / demand - 1d, -1d, 1d) : output > 0 ? 0.5d : 0d;
-                return (int)Math.Round(100d + Math.Clamp(limit, 0, 50) * (0.75d * stockScore + 0.25d * flowScore));
+                double depthBonus = 0.15d * Math.Clamp(industrialDepth / 3d, 0d, 1d);
+                double readiness = Math.Clamp(0.75d * stockScore + 0.25d * flowScore + depthBonus, -1d, 1d);
+                return (int)Math.Round(100d + Math.Clamp(limit, 0, 50) * readiness);
             }
 
             public static double AttritionWeight(bool defender, int defenderSupply, int attackerSupply) =>
