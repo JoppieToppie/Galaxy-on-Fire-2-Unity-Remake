@@ -173,7 +173,11 @@ against the FEV's LGCY data, see "Sound").
   129 / 130: lines repeated): each wanted message (uncover 0x12, attack 0x10, kill) replaces the lines waiting or showing,
   as `Level::createRadioMessage` does (`Traffic.WantedRadio`; the remake had queued them all), and for the storyline 0 / 1
   a first hit after the lock's uncover says nothing (remake: `uncoverWanted` never sets Level+0x29c, so the original
-  greeted twice, "Damn it. Someone found me!" both times; wanted 2 / 6 keep their taunt). A mod's criminals
+  greeted twice, "Damn it. Someone found me!" both times; wanted 2 / 6 keep their taunt). Criminals' answers (remake, a
+  player's suggestion, Discord 2026-11-21): the original's generic criminals stay silent after Keith's uncover line; the
+  21 without lines of their own (not 0 / 1 / 2 / 6) answer in text, no voice (`WantedBoard.Taunt` / `Taunts`, each from
+  its board description 3174 + i, Extra `wantedTaunt<i>` in all 14 languages; 18 and 21 are the suggestion's own; a mod
+  criminal says only its `taunt`). `WantedBoardTests`. A mod's criminals
   (`wanted.json`) follow the game's 25 in `db.Wanted`: see "Mod Most Wanted" in docs/notes/mods.md.
 - **Specters** (race 10): `NpcCloak` (the player cloak's look, 2000 ms fades, off radar from 25 % and, remake, cloaked
   for everyone's targeting from there (`Target.cloaked`, the player's rule: turrets, auto turrets and sentry guns don't

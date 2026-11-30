@@ -120,6 +120,46 @@ namespace GoF2Remake.Data
         /// <summary>Status::isStorylineWanted: entries 0 and 1 (Pal Tyyrt, Kehnor).</summary>
         public static bool IsStoryline(int index) => index == 0 || index == 1;
 
+        /// <summary>Remake (a player's suggestion, Discord 2026-11-21): what a criminal says after Keith's uncover line. A
+        /// mod's its "taunt"; the game's own were silent (Level::uncoverWanted queues Keith only), so the 21 without lines of
+        /// their own get one, text only (Extra "wantedTaunt" + index). Not 0 / 1 (the storyline pairs) nor 2 / 6 (their
+        /// attack taunts, 3146-3150).</summary>
+        public static string Taunt(WantedData w)
+        {
+            if (w == null) return null;
+            if (w.IsMod) return string.IsNullOrEmpty(w.taunt) ? null : w.taunt;
+            return w.index >= 0 && w.index < Taunts.Length && Taunts[w.index] != null
+                ? Localization.Extra("wantedTaunt" + w.index, Taunts[w.index]) : null;
+        }
+
+        /// <summary>The English lines by criminal index, each from its board description (3174 + index).</summary>
+        public static readonly string[] Taunts =
+        {
+            null, null, null,
+            "You want to see my newest weapons, human? Then look closely!",                       // 3 Korr Bekkt
+            "Bargand Surr himself greets you! ...No? Then Bloodscar will have to do.",            // 4 Hongar Meton
+            "Mind if I hum a little waltz while I blow you to bits?",                             // 5 Trent Jameson
+            null,
+            "I left that life behind long ago! Can't a Multipod just enjoy the view?",            // 7 Mrrkt Nimkk
+            "Did the Vossk send you? Tell them I've got plenty of paint left!",                   // 8 Alvar Julen
+            "My own armor design, human. Let's see your guns crack it.",                          // 9 Vortt Baskk
+            "It was a wrong turn! One wrong turn, and now the whole galaxy is after me!",         // 10 Oluchi Erland
+            "Orssk got lucky. You won't.",                                                        // 11 Orp Tsam
+            "Got a cough, human? I have just the syrup for you.",                                 // 12 Urr Sakant
+            "Are you the original, pilot? Or just another copy?",                                 // 13 Borsul Tarand
+            "I grew up in the dark decks of Quineros. You don't scare me.",                       // 14 Vilhelm Lindon
+            "Who sent you, the Nivelians or the Midorians? Doesn't matter, I've worked for both.", // 15 Tamir Prakupy
+            "A race, then! You know the rules: only the winner survives.",                        // 16 Merson Surr
+            "Liberators, to me! We have a bounty hunter to deal with!",                           // 17 Ganfor Kant
+            "The Nivelian Republic must be destroyed! All of it!",                                // 18 Malon Sentendar
+            "My brother and I never leave survivors. You'll be no exception.",                    // 19 Toma Prakupy
+            "You look like a Mido official to me!",                                               // 20 Nombur Talénah
+            "Body parts! The more the merrier!",                                                  // 21 Bartolomeu Drew
+            "Wait, wait! How about a blueprint instead? Ground-breaking, I promise!",             // 22 Doni Trillyx
+            "Perfect, a new test target for my prototype!",                                       // 23 Mashon Redal
+            "The storm is coming, bounty hunter, and you're standing right in it!",               // 24 Heinrich Wickel
+        };
+
         /// <summary>Status::wantedBoardAccessible.</summary>
         public static bool Accessible(Database db, int station)
         {

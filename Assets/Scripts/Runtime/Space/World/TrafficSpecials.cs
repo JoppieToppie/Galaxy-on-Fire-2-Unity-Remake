@@ -123,7 +123,8 @@ namespace GoF2Remake.World
             if (w.index == 0) { WantedLine(3134, -1, w); WantedLine(3135, w.index, w); }
             else if (w.index == 1) { WantedLine(3139, -1, w); WantedLine(3140, w.index, w); }
             else WantedLine(3141 + UnityEngine.Random.Range(0, 5), -1, w);
-            if (!string.IsNullOrEmpty(w.taunt)) chatterQueue.Enqueue(CriminalSays(w, w.taunt, null));   // (a mod's "taunt")
+            var taunt = WantedBoard.Taunt(w);   // a mod's "taunt", or the remake's line for the game's own
+            if (taunt != null) chatterQueue.Enqueue(CriminalSays(w, taunt, null));
         }
         /// <summary>Level::attackWanted 0xd642c: the player's first hit (instead of the friendly-fire rules).</summary>
         public void AttackWanted(NpcShip s, int dmg)
