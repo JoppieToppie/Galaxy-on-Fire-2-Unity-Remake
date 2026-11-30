@@ -394,6 +394,8 @@ namespace GoF2Remake.Data
             int owner = NpcFactionWar.OrbitOwner(Sys(db, SystemOf(db, station)), station);
             int race = Standing.Look(owner >= 0 ? owner : 0);   // (a mod race's system: its look race's visitors)
             if (R(100) < 20) race = R(8);
+            race = Modding.ModInteractionRules.WeightedLoungeSpecies(db, station) ?? race;
+            if (race < 0 || race > 7) race = 0; // combat factions have no civilian name/portrait set
             int offer;
             do offer = R(7); while ((race == 1 && offer == AgentOffer.Wingmen) || offer == 3 || offer == 4);   // Vossk never offer wingmen
             if (R(100) < 33) offer = AgentOffer.Mission;
@@ -403,6 +405,7 @@ namespace GoF2Remake.Data
 
             var a = new Agent { race = race, male = male, station = station, offer = offer };
             a.name = RandomName(race, male);
+            if (string.IsNullOrWhiteSpace(a.name)) a.name = race == 4 ? "Trot Lykkt" : race == 7 ? "Janfor" : "Civilian " + (1000 + R(9000));
             a.portrait = CreatePortrait(male, race);
             if (offer == AgentOffer.Wingmen)
             {
