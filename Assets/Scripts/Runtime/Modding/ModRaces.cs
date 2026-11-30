@@ -46,7 +46,7 @@ namespace GoF2Remake.Modding
             public string where, localId, key, icon, gun, visitor;
             public Dictionary<string, string> name, description;
             public Color color = Color.white;
-            public int look, start, race = -1, gunItem = -1;
+            public int look, start, race = -1, gunItem = -1, civilianSpecies = -1;
             public float visitorScale = 1f;
             public bool hostile, diplomats = true, showReputation = true;
             /// <summary>"relations" as written (race references -> -1 / 0 / 1); resolved in Relations.</summary>
@@ -56,7 +56,7 @@ namespace GoF2Remake.Modding
         }
 
         static readonly HashSet<string> Fields = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-            { "id", "name", "description", "icon", "color", "look", "standing", "hostile", "diplomats", "relations", "gun", "visitor", "visitorScale", "showReputation" };
+            { "id", "name", "description", "icon", "color", "look", "standing", "hostile", "diplomats", "relations", "gun", "visitor", "visitorScale", "showReputation", "civilianSpecies" };
 
         static int mappedRevision = -1;
         static readonly Dictionary<string, Def> byKey = new Dictionary<string, Def>(StringComparer.Ordinal);
@@ -111,6 +111,9 @@ namespace GoF2Remake.Modding
                 d.hostile = ModJson.Bool(o, "hostile", false, File);
                 d.diplomats = ModJson.Bool(o, "diplomats", !d.hostile, File);
                 d.showReputation = ModJson.Bool(o, "showReputation", true, File);
+                d.civilianSpecies = ModJson.Int(o, "civilianSpecies", -1, File);
+                if (d.civilianSpecies < -1 || d.civilianSpecies > 7)
+                    throw new ModJsonException($"{where}: civilianSpecies must be -1 or a stock species ID 0–7.");
                 if (ModJson.Get(o, "relations") is JToken rel)
                 {
                     if (!(rel is JObject ro)) throw new ModJsonException($"{where}: \"relations\" must be {{ \"race\": \"friend\" | \"neutral\" | \"enemy\" }}");
