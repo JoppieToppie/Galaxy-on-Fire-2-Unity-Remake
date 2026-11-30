@@ -70,6 +70,32 @@ namespace GoF2Remake.Tests
 
         static int Race(string id) { Assert.IsTrue(ModRaces.TryResolve("t_fac:" + id, null, out int r), id); return r; }
 
+        [Test]
+        public void StockHullOverridesSupplyTheCustomRaceFighterRoster()
+        {
+            const string ships = @"[
+                { 'override': 37, 'traffic': { 'races': ['guild'], 'weight': 1 } },
+                { 'override': 38, 'traffic': { 'races': ['guild'], 'weight': 1 } },
+                { 'override': 40, 'traffic': { 'races': ['guild'], 'weight': 1 } },
+                { 'override': 42, 'traffic': { 'races': ['guild'], 'weight': 0 } },
+                { 'override': 48, 'traffic': { 'races': [] } }
+            ]";
+            WriteMod("f", "t_fac", "1.0", "", ("races.json", Races), ("ships.json", ships));
+            ScanAndEnable("t_fac");
+            var db = Database.Load();
+            int race = Race("guild");
+            CollectionAssert.AreEquivalent(new[] { 37, 38, 40 }, ModTraffic.Candidates(race).Select(c => c.ship).ToArray());
+            Assert.IsTrue(ModTraffic.Candidates(race).All(c => c.weight == 1f));
+            for (int i = 0; i < 100; i++)
+            {
+                CollectionAssert.Contains(new[] { 37, 38, 40 }, ModTraffic.Pick(race, 2));
+                CollectionAssert.Contains(new[] { 37, 38, 40 }, ModTraffic.Pick(race, 2, strong: true));
+            }
+            Assert.IsFalse(ModTraffic.Candidates(Race("allies")).Any(c => c.ship == 37 || c.ship == 38 || c.ship == 40));
+            Assert.IsTrue(db.OriginalFighterTraffic.ContainsKey(42)); // weight zero is an explicit exclusion
+            Assert.IsFalse(db.OriginalFighterTraffic.ContainsKey(48));
+        }
+
         void LoadIndependentReputation()
         {
             WriteMod("f", "t_fac", "1.0", "", ("races.json", Races),
