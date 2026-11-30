@@ -8,6 +8,35 @@ namespace GoF2Remake.Tests
 {
     public class AdvancedEconomyTests
     {
+        [TestCase(2000, 1200, 1000, 180, 80, 80, 85, 1320)]
+        [TestCase(2000, 1200, 1000, 20, 0, 80, 85, 1830)]
+        [TestCase(2000, 1200, 1000, 0, 0, 80, 85, 2000)]
+        [TestCase(2000, 1800, 1000, 180, 80, 80, 100, 1800)]
+        [TestCase(700, 1200, 1000, 180, 80, 80, 85, 700)]
+        [TestCase(2000, 1200, 2100, 180, 80, 80, 85, 2000)]
+        public void CompetitiveSubsidyDependsOnActualNeighbourSupply(int local, int system, int peer,
+            int peerStock, int surplus, int shortage, int subsidy, int expected)
+        {
+            Assert.AreEqual(expected, ModAdvancedEconomy.CompetitiveBuyPrice(local, system, peer,
+                peerStock, surplus, shortage, subsidy));
+        }
+
+        [TestCase(180, 100, 20, 100, 0, 25, 25)]
+        [TestCase(110, 100, 20, 100, 0, 25, 10)]
+        [TestCase(180, 100, 20, 100, 70, 25, 10)]
+        [TestCase(180, 100, 20, 100, 80, 25, 0)]
+        [TestCase(90, 100, 20, 100, 0, 25, 0)]
+        [TestCase(180, 100, 99, 100, 0, 25, 1)]
+        public void LocalTradeMovesOnlySurplusWithinCapacityAndReservedDemand(int source, int sourceTarget,
+            int destination, int destinationTarget, int reserved, int percent, int expected)
+        {
+            int moved = ModAdvancedEconomy.LocalTransferAmount(source, sourceTarget, destination, destinationTarget, reserved, percent);
+            Assert.AreEqual(expected, moved);
+            Assert.AreEqual(source + destination, source - moved + destination + moved);
+            Assert.LessOrEqual(moved, System.Math.Max(0, source - sourceTarget));
+            Assert.LessOrEqual(moved, System.Math.Max(0, destinationTarget - destination - reserved));
+        }
+
         [Test]
         public void SystemMarketCombinesInventoryInsteadOfAveragingOrbitPrices()
         {
