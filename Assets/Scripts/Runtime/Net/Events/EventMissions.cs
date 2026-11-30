@@ -369,6 +369,7 @@ namespace GoF2Remake.Events
             if (outcome == Outcome.Success)
             {
                 // Like a freelance mission's (Freelance.Succeed): missions completed +1, standing +5 toward the client's race.
+                if (EventHost.Local) Session.GraphQuestsDone.Add(name);
                 Session.FreelanceCompleted++;
                 Career.Note(Deed.Mission);
                 Flight.Standing.ApplyDelict(Active.race, -5);
@@ -485,7 +486,7 @@ namespace GoF2Remake.Events
             var list = new List<string>();
             foreach (var m in EventRunner.MissionGraphs())
                 if (!m.AllowsPilot(client ?? 0)) continue;
-                else if (client.HasValue && NetProfiles.OriginMissionBlocked(client.Value, m.name)) continue;
+                else if (client.HasValue && (NetProfiles.OriginMissionBlocked(client.Value, m.name) || !StartableForPilot(m, client.Value))) continue;
                 else if (singlePlayer && PlayTested(m.name)) list.Add(Entry(m, station));   // the builder's play test: here for sure
                 else
                 // Single player: the mods' and the Events folder's graphs for one pilot (the built-ins are multiplayer examples).
@@ -498,6 +499,36 @@ namespace GoF2Remake.Events
 
         /// <summary>Single player (remake, a modder's request): a bar mission's "Starts when" holds and, with "Only once", it
         /// isn't done yet. A session's bars ignore both: the server has no one player's game to ask.</summary>
+        internal static bool StartableForPilot(EventRunner.MissionInfo m, ulong client)
+        {
+            if (m.builtIn) return true; // existing built-in multiplayer events retain their behaviour
+            if (!m.once && string.IsNullOrWhiteSpace(m.starts)) return true;
+            if (!NetProfiles.HasMissionProgressionProfile(client)) return false;
+            if (m.once && NetProfiles.StoryMissionCompleted(client, m.name)) return false;
+            var pilot = EventHost.Find(client) as NetPlayer;
+            if (pilot == null) return false;
+            int rank = NetProfiles.MissionRank(client);
+            double Read(string name, string arg)
+            {
+                if (name == "rank")
+                {
+                    if (rank < 0) throw new Exception("No accepted character save.");
+                    return rank;
+                }
+                if (name == "quest") return NetProfiles.StoryMissionCompleted(client, arg) ? 2 :
+                    EventRunner.MissionInfoOf(client)?.name == arg ? 1 : 0;
+                if (!Modding.ModRaces.TryResolve(arg, null, out int race))
+                    throw new Exception("Unknown commissioning race: " + arg);
+                if (name == "missionscompleted") return NetProfiles.RacialService(client, race);
+                if (name == "standing") return (Modding.ModRaces.Is(race) ? Modding.ModRaces.Get(race)?.hostile == true : race > 3) ?
+                    -100 : NetProfiles.ProfileStanding(pilot, race);
+                throw new Exception("Unknown mission requirement: " + name);
+            }
+            bool eligible = EventRunner.ProgressionCondition(m.starts, Read, out string error);
+            if (error != null) Debug.LogWarning($"Event: bar mission {m.name}'s multiplayer requirement: {error}");
+            return eligible;
+        }
+
         internal static bool Startable(EventRunner.MissionInfo m)
         {
             if (m.once && Session.GraphQuestsDone.Contains(m.name)) return false;
@@ -531,6 +562,9 @@ namespace GoF2Remake.Events
             foreach (var member in members)
                 if (NetProfiles.OriginMissionBlocked(member.OwnerClientId, name))
                 { Refuse("A squad member already knows the information from this mission."); return; }
+            foreach (var member in members)
+                if (!StartableForPilot(info, member.OwnerClientId))
+                { Refuse("Every squad member must meet this mission's rank, reputation, service and prerequisite requirements."); return; }
             if (team.Count < info.minPlayers || team.Count > info.maxPlayers)
             { Refuse(string.Format(X("mpEventMissionCount", "This mission takes {0} to {1} pilots."), info.minPlayers, info.maxPlayers)); return; }
             string requirements = RequirementsRefusal(new Offer { name = name, station = station });
@@ -548,7 +582,11 @@ namespace GoF2Remake.Events
             if (team == null || !EventHost.ServerReady) return;
             string payload = name + US + ((int)outcome).ToString(CultureInfo.InvariantCulture);
             foreach (ulong id in team)
-                if (EventHost.Find(id) != null) EventHost.EventMission(id, false, payload);
+                if (EventHost.Find(id) != null)
+                {
+                    if (!EventHost.Local && outcome == Outcome.Success) NetProfiles.RecordStoryMission(id, name);
+                    EventHost.EventMission(id, false, payload);
+                }
         }
     }
 }
