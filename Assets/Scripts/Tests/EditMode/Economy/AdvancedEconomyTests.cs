@@ -8,6 +8,21 @@ namespace GoF2Remake.Tests
 {
     public class AdvancedEconomyTests
     {
+        [Test]
+        public void IdenticalCatalogueRowsDoNotRequireRebuild()
+        {
+            var first = new List<ItemStack> { new ItemStack(1, 12), new ItemStack(2, 7) };
+            var second = new List<ItemStack> { new ItemStack(1, 12), new ItemStack(2, 7) };
+            Assert.IsTrue(NetStock.SameItemRows(first, second));
+            second[1].amount--;
+            Assert.IsFalse(NetStock.SameItemRows(first, second));
+            second[1].amount++;
+            second.Add(new ItemStack(3, 1));
+            Assert.IsFalse(NetStock.SameItemRows(first, second));
+            Assert.IsTrue(NetStock.SameShipRows(new[] { 1, 2 }, new[] { 1, 2 }));
+            Assert.IsFalse(NetStock.SameShipRows(new[] { 1, 2 }, new[] { 1, 3 }));
+        }
+
         [TestCase(50, 100, 0, 0, true, 1500)]
         [TestCase(50, 100, 0, 0, false, 1350)]
         [TestCase(200, 100, 0, 0, true, 700)]
