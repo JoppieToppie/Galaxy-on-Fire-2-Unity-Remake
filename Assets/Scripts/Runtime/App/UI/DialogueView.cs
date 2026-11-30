@@ -232,6 +232,8 @@ namespace GoF2Remake.UI
             else if (p.agentPortrait != null) Portrait.Show(portrait, p.agentPortrait, false);
             else Portrait.ShowSpeaker(portrait, p.speaker, p.speaker == 0);
             bool last = page == pages.Count - 1;
+            // Remake: a one-page note fits its text; conversations keep the fixed box so the pages don't jump.
+            root.Q(className: "dialogue-box")?.EnableInClassList("dialogue-box--message", message);
             back.EnableInClassList("dialogue-button--hidden", message || page == 0);
             skip.EnableInClassList("dialogue-button--hidden", message || pages.Count <= 1);
             auto.EnableInClassList("dialogue-button--hidden", message || pages.Count <= 1);
