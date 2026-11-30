@@ -147,9 +147,9 @@ namespace GoF2Remake.UI
                     int item = Session.Equipment[selected.equipment].item;
                     if (Session.Equipment[selected.equipment].builtIn)
                     {
-                        if (hangar.IntegratedWeaponReplacements(selected.equipment).Length > 0)
+                        if (hangar.IntegratedItemReplacements(selected.equipment).Length > 0)
                         {
-                            OfferIntegratedWeaponReplacement(selected.equipment);
+                            OfferIntegratedItemReplacement(selected.equipment);
                             break;
                         }
                         menu.ShowToast(string.Format(Localization.Extra("shopBuiltInStays", "Built into the {0}: it stays with the ship."), ItemInfo.ShipName(Session.ShipIndex)));
@@ -176,8 +176,8 @@ namespace GoF2Remake.UI
                     if (r == Hangar.Result.Swap)
                     {
                         var old = Session.Equipment[swapWith];
-                        string text = old.builtIn && Hangar.IntegratedWeaponDefault(db, Session.ShipIndex, old) != null
-                            ? string.Format(Localization.Extra("shopIntegratedWeaponSwap", "Replace the built-in {0} with {1}? The factory weapon stays with the ship."), ItemInfo.ItemName(old.item), ItemInfo.ItemName(item))
+                        string text = old.builtIn && Hangar.IntegratedItemDefault(db, Session.ShipIndex, old) != null
+                            ? string.Format(Localization.Extra("shopIntegratedItemSwap", "Replace the built-in {0} with {1}? The factory item stays with the ship."), ItemInfo.ItemName(old.item), ItemInfo.ItemName(item))
                             : Localization.Get(287).Replace("#ITEM1", ItemInfo.ItemName(old.item)).Replace("#ITEM2", ItemInfo.ItemName(item));
                         menu.ShowDialog(text, () =>
                         {
@@ -290,18 +290,18 @@ namespace GoF2Remake.UI
             Rebuild();
         }
 
-        void OfferIntegratedWeaponReplacement(int equipmentIndex)
+        void OfferIntegratedItemReplacement(int equipmentIndex)
         {
             var original = Session.Equipment[equipmentIndex];
-            var choices = hangar.IntegratedWeaponReplacements(equipmentIndex);
+            var choices = hangar.IntegratedItemReplacements(equipmentIndex);
             void Offer(int n)
             {
                 if (n >= choices.Length) return;
                 int item = choices[n];
-                string text = string.Format(Localization.Extra("shopIntegratedWeaponSwap", "Replace the built-in {0} with {1}? The factory weapon stays with the ship."), ItemInfo.ItemName(original.item), ItemInfo.ItemName(item));
-                menu.ShowChoice(text, Localization.Extra("shopReplaceWeapon", "Replace"), n + 1 < choices.Length ? Localization.Extra("shopNextWeapon", "Next weapon") : Localization.Extra("shopCancelWeapon", "Cancel"), () =>
+                string text = string.Format(Localization.Extra("shopIntegratedItemSwap", "Replace the built-in {0} with {1}? The factory item stays with the ship."), ItemInfo.ItemName(original.item), ItemInfo.ItemName(item));
+                menu.ShowChoice(text, Localization.Extra("shopReplaceIntegratedItem", "Replace"), n + 1 < choices.Length ? Localization.Extra("shopNextIntegratedItem", "Next item") : Localization.Extra("shopCancelIntegratedItem", "Cancel"), () =>
                 {
-                    if (equipmentIndex >= Session.Equipment.Count || Session.Equipment[equipmentIndex] != original || !hangar.ReplaceIntegratedWeapon(equipmentIndex, item)) return;
+                    if (equipmentIndex >= Session.Equipment.Count || Session.Equipment[equipmentIndex] != original || !hangar.ReplaceIntegratedItem(equipmentIndex, item)) return;
                     menu.PlayClip(menu.shopMount);
                     Rebuild();
                 }, () => Offer(n + 1), true);
