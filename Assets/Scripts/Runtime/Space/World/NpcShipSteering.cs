@@ -114,7 +114,8 @@ namespace GoF2Remake.World
                     if ((!es2 || fireLocal.z > 0f) && Mathf.Abs(fireLocal.x) < NpcTables.FireCone && Mathf.Abs(fireLocal.y) < NpcTables.FireCone
                         && Mathf.Abs(d.x) < fr && Mathf.Abs(d.y) < fr && Mathf.Abs(d.z) < fr)
                     {
-                        var firing = useEmp && empGun != null ? empGun : useSecond && secondGun != null ? secondGun : gun;
+                        // remake (Data.Crew): the crew's secondaries held while the flight menu says so
+                        var firing = useEmp && empGun != null ? empGun : useSecond && secondGun != null && !(crewMember != null && crewMember.holdMissiles) ? secondGun : gun;
                         if (firing == null || !target.Targetable) attacking = false;
                         // PlayerFighter::update's fire block checks the target's cloak (+0x5e), not its own: a cloaked Specter
                         // fires (handleCloaking only sets the look and the radar flag); a script's hidden ship doesn't.
@@ -137,7 +138,7 @@ namespace GoF2Remake.World
             bool noSteer = drift || (IsWingman && traffic != null && traffic.LaunchCameraRunning != null && traffic.LaunchCameraRunning())
                            || !slow.CanTurn;   // remake: an EMP device's slow
             float dogSpeed = dog ? dogfight.SpeedFactor * Gof3EasySlowdown() : chorusF ? chorusFight.SpeedFactor : formationSpeed;   // (GoF3's Easy: slower in your sights)
-            float topSpeed = speed * slow.SpeedFactor * roleSpeedFactor * dogSpeed * RolePace;   // (remake mods: a pursuer's pace)   // units a ms (remake: a rift's)
+            float topSpeed = speed * slow.SpeedFactor * roleSpeedFactor * dogSpeed * RolePace * crewPace;   // (remake mods: a pursuer's pace; remake: a crew job's, NpcShipCrew)   // units a ms (remake: a rift's)
             bool useSmepFlight = SmepAiRules.UseCustomFlight(SmepHullEligible, ProtectedMobileTarget(target), Hp.empDisabled, slow.CanTurn, noSteer);
             if (useSmepFlight)
             {

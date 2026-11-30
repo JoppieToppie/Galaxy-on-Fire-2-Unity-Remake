@@ -1,0 +1,19 @@
+{
+  "id": "khressk",
+  "speaker": "vossk male Envoy Kh'ressk",
+  "lang": "it",
+  "name": "Inviato Kh'ressk",
+  "bio": "Veterano con un occhio solo della guerra contro i Terran, che ha scelto la pace e ora parla per il clan Ressk nell'Alto Consiglio. Incide una tacca sul suo parartigli per ogni debito d'onore pagato, e crede che una battuta debba essere breve come una vita umana.",
+  "greetings": [
+    "Dunque. Un pelle-molle in un bar vossk. Sono Kh'ressk. Non do lavoro agli estranei. Do prove.",
+    "Pilota. Sei tornato. La maggior parte non torna. Siediti. Non lì, quella sedia morde.",
+    "Campione. I bar parlano ancora di te. Li lascio fare. Mi risparmia di parlare.",
+    "Fratello di lama. Siediti, bevi, e non guardarmi l'occhio. Ssi'kara dice che facevi domande. Anche lei ne fa troppe.",
+    "Consanguineo. Bene. Il clan è inquieto e mi fido di pochissimi. Tu sei sulla lista. È una lista corta.",
+    "Fratello di covata. Siediti. Stanotte io parlo e tu bevi, e nessuno dei due conta le tacche."
+  ],
+  "listIntro": "Ecco cosa c'è da fare. L'onore è un debito. Scegline uno e pagalo per intero.",
+  "noJobs": "Niente oggi. I clan sono tranquilli. I clan tranquilli stanno affilando qualcosa. Torna più tardi.",
+  "busy": "Porti già uno dei miei debiti. Paga prima quello. I Vossk non prendono in prestito due volte.",
+  "farewell": "Vola bene. Muori vecchio. È l'unica benedizione vossk che conti."
+}

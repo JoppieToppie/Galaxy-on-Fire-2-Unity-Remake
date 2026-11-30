@@ -102,6 +102,7 @@ namespace GoF2Remake.UI
         /// SetPanelMode): its own title, co-op games only, the co-op host settings.</summary>
         bool coopPanelMode;
         Action dialogYes, dialogNo, dialogAlt;   // dialogAlt: the third button, only for ShowResetChoice
+        Action dialogAlt2;   // remake: a fourth button, only for the welcome screen's Custom (ShowExperienceChoice)
         Func<bool> dialogCheck;   // the Yes button closes the dialog only when this passes (null = always)
         TextField dialogField;
         MenuState screen = MenuState.Splash;
@@ -650,6 +651,7 @@ namespace GoF2Remake.UI
             RefreshUpdateButton();
             p.schedule.Execute(() => FocusFirst(p)).ExecuteLater(30);
             if (name == "campaignPanel") { RefreshNgPlus(true); RefreshModCampaigns(); RefreshChallenge(); }
+            if (name == "difficultyPanel") RefreshNewGamePage();   // remake: back from All rules too
             if (name == "modsPanel") modBrowser?.Open();
             if (name == Modding.ModBuilder.ProjectsPanel) modProjects?.Open();
             if (name == "multiplayerPanel")
@@ -781,15 +783,13 @@ namespace GoF2Remake.UI
         /// left, the cheat toggles on the right.</summary>
         VisualElement debugMissionFocus, debugCheatFocus;   // where the focus was in each Debug column (OnNavigate)
 
-        /// <summary>Resume and Debug both shown (every row, eight): the column moves up so Exit stays clear of the version
-        /// text and its tap zone at the bottom left (.main-column--full).</summary>
+        /// <summary>Resume or Debug shown or hidden: the numbers again, and the hero row (GoF2Common "ranked menu lists") is
+        /// Resume with a save, Start New Game without one.</summary>
         void UpdateColumnFit()
         {
             RefreshMenuNumbers();
-            if (mainColumn == null) return;
             bool resume = resumeButton != null && !resumeButton.ClassListContains("menu-button--gone");
-            bool debug = debugButton != null && !debugButton.ClassListContains("menu-button--gone");
-            mainColumn.EnableInClassList("main-column--full", resume && debug);
+            newGameButton?.EnableInClassList("list-hero", !resume);
         }
 
         string menuNumbersKey;
@@ -938,6 +938,9 @@ namespace GoF2Remake.UI
                 InputGlyph.SetText(root.Q<Button>("dialogYes"), Localization.Get(134).UiCaps());
             }
             dialogAlt = null;
+            var alt2 = root.Q<Button>("dialogAlt2");
+            if (alt2 != null) alt2.style.display = DisplayStyle.None;
+            dialogAlt2 = null;
             if (no.style.display == DisplayStyle.None || dialogRelabelled || dialogField != null && dialogField.style.display == DisplayStyle.Flex)
             {
                 dialogRelabelled = false;
@@ -946,6 +949,8 @@ namespace GoF2Remake.UI
                 InputGlyph.SetText(root.Q<Button>("dialogYes"), Localization.Get(134).UiCaps());
             }
             if (dialogField != null) dialogField.style.display = StyleKeyword.Null;
+            var dialogFace = root.Q("dialogFace");   // the pilot prompt's (MainMenuMultiplayer.AskPilot)
+            if (dialogFace != null) dialogFace.style.display = StyleKeyword.Null;
             root.Q("dialogProgress")?.RemoveFromClassList("dialog-progress--shown");   // the updater's (MainMenuUpdate)
             dialog.RemoveFromClassList("dialog-backdrop--shown");
             dialogYes = dialogNo = null;

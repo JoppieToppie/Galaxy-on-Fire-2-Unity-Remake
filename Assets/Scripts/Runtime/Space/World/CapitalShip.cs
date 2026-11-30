@@ -3,8 +3,9 @@
 // battleship, the carrier, the Vossk battleship) built with the option on (SpawnSpec.capitalEnhanced). Added by Traffic next
 // to its NpcShip. The rules are CapitalShips' (see there):
 //   provoked    the player's first hit on a friendly or neutral one says "Hold your fire!" (Traffic.FriendTurnedEnemy); 3
-//               hits or 0.5 % of its hull turn the race hostile (Traffic.AlarmAllFriends: its turrets, escorts and the local
-//               fighters, the station remembers); a hostile one is provoked by the first hit
+//               hits or 0.5 % of its hull with it locked, or 5 % from strays too, turn the race hostile (CapitalShips.Provoked;
+//               Traffic.AlarmAllFriends: its turrets, escorts and the local fighters, the station remembers); a hostile one is
+//               provoked by the first hit
 //   launches    the carrier (Inflicts, docking set 5's deck pads) and the Vossk battleship (H'Socs, set 8's wing pads),
 //               attacked by NPCs or by a provoking player in the last 20 s, launch 5 fighters from the pads' approach points
 //               every 20 s, 15 in all, hostile to the player once provoked (and to the other players who shot it, its
@@ -144,10 +145,18 @@ namespace GoF2Remake.World
             playerDamageTotal += dmg;
             if (provoked) { sinceAttackMs = 0f; return; }
             if (ship.Target.hostileToPlayer) { Provoke(); return; }
-            playerHits++;
-            playerDamage += dmg;
+            if (LockedByPlayer()) { playerHits++; playerDamage += dmg; }
             if (!warned) { warned = true; traffic.FriendTurnedEnemy(ship.Race); }   // "Hold your fire!"
-            if (playerHits >= 3 || playerDamage >= Mathf.Max(50, ship.Hp.maxHull / 200)) Provoke();
+            if (CapitalShips.Provoked(playerHits, playerDamage, playerDamageTotal, ship.Hp.maxHull)) Provoke();
+        }
+
+        bool LockedByPlayer()
+        {
+            var locked = traffic.LockedTarget?.Invoke();
+            if (locked == null) return false;
+            if (locked == ship.Target) return true;
+            var part = locked.GetComponent<NpcShip>();
+            return part != null && part.Spec.capitalHost == ship.Spec;
         }
 
         void Provoke()

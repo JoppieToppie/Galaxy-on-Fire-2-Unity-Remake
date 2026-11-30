@@ -65,22 +65,6 @@ namespace GoF2Remake.World
                 r.sharedMaterial = c;
             }
         }
-        /// <summary>Remake: the Valkyrie battlestation hangar's v_hangar_battlestation_add_part32 / 33 sat off their place (their
-        /// X keys are the absolute place while the import baked it into their vertices too): held at a local x placed by eye
-        /// in the remake (their other keys still play).</summary>
-        static void PlaceValkyrieHangarParts(GameObject room)
-        {
-            if (room == null) return;
-            foreach (var t in room.GetComponentsInChildren<Transform>(true))
-            {
-                float x;
-                if (t.name == "v_hangar_battlestation_add_part32") x = -57.2f;
-                else if (t.name == "v_hangar_battlestation_add_part33") x = -57.1f;
-                else continue;
-                var anim = t.GetComponentInParent<PartAnimation>(true);
-                if (anim == null || !anim.PinLocalX(t, x)) t.localPosition = new Vector3(x, t.localPosition.y, t.localPosition.z);
-            }
-        }
         void BuildHangar()
         {
             hangarRoot = new GameObject("Hangar").transform;
@@ -126,7 +110,6 @@ namespace GoF2Remake.World
                     if (a.gameObject.name.StartsWith("hangar_terran_bot_")) a.headingFirst = true;
                 }
             SetupTerranBots(roomGo);
-            if (customHangar == null) PlaceValkyrieHangarParts(roomGo);
             DrawPadsWithDepth(roomGo);
             CollectRoomHighlights(roomGo);
 
@@ -287,12 +270,12 @@ namespace GoF2Remake.World
             int max = ParkedMaxCount;
             if (slotCount <= 0 || max <= 0 || Evacuated) return;   // remake: an evacuated station's hangar is empty
             bool club = KaamoClub.StorageAt(Layout.stationIndex);
-            int count = Mathf.Min(club ? Mathf.Min(Session.KaamoShips.Count, max) : Random.Range(0, max + 1), slotCount);
+            int count = Mathf.Min(club ? Mathf.Min(KaamoClub.Ships.Count, max) : Random.Range(0, max + 1), slotCount);
             if (GoF2Remake.Data.NetSession.Active && !club) count = Mathf.Min(count, slotCount - 1);   // a pad for another player
             var taken = new bool[slotCount];
             for (int n = 0; n < count; n++)
             {
-                int ship = club ? Session.KaamoShips[n].ship : NewParkedShip();
+                int ship = club ? KaamoClub.Ships[n].ship : NewParkedShip();
                 int slot = Random.Range(0, slotCount), tries = 0;
                 while (taken[slot] && ++tries < 100) slot = Random.Range(0, slotCount);
                 if (taken[slot]) break;
@@ -301,7 +284,7 @@ namespace GoF2Remake.World
                 var rot = OrbitLayout.RotationToUnity(new Vector3(0f, yaw, 0f));
                 var parked = SpawnShip(ship, ParkedPosition(slot, ship, rot), rot, hangarRoot, $"Parked ship {n}");
                 // Remake: its turrets (a stored hull its own mounted ones, Settings.KaamoKeepsEquipment; an NPC's its type's).
-                AddNpcTurrets(parked, ship, club ? GoF2Remake.Flight.PlayerTurret.TurretItems(db, Session.KaamoShips[n].equipment) : null);
+                AddNpcTurrets(parked, ship, club ? GoF2Remake.Flight.PlayerTurret.TurretItems(db, KaamoClub.Ships[n].equipment) : null);
                 if (parked != null) parkedShips.Add(new HangarTraffic.Parked { go = parked, slot = slot, ship = ship, yaw = yaw });
             }
         }

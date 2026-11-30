@@ -124,6 +124,7 @@ namespace GoF2Remake.Modding
             slotType = m.slotType, upsideDown = m.upsideDown, position_engine = (int[])m.position_engine?.Clone(),
             turretAngles = (float[])m.turretAngles?.Clone(), glowColor = (float[])m.glowColor?.Clone(),
             glowSize = (float[])m.glowSize?.Clone(), glowShape = m.glowShape, turretUp = (float[])m.turretUp?.Clone(),
+            turretHeading = m.turretHeading,
         };
         static void ApplyShips(Database db, bool dflt)
         {
@@ -158,7 +159,9 @@ namespace GoF2Remake.Modding
                             ModFlight.ApplyShip(s, o, d.where);
                             ModShipView.ApplyShip(s, o);
                             ExternalDockingRules.ApplyShip(s, o);
+                            ExternalDockingRules.ApplyLimits(s, o, ShipsFile);
                             ShipClassRules.ApplyShip(s, o, d.mod);
+                            ApplyNpcWeapons(s, d);
                             if (s is CustomShipData cs)
                             {
                                 cs.race = d.raceRef != null ? (ModRaces.TryResolve(d.raceRef, d.mod, out int ofr) ? ofr : cs.race) : ModJson.Int(o, "race", cs.race, ShipsFile);
@@ -208,6 +211,7 @@ namespace GoF2Remake.Modding
                         ModFlight.ApplyShip(c, d.json, d.where);
                         ModShipView.ApplyShip(c, d.json);
                         ExternalDockingRules.ApplyShip(c, d.json);
+                        ExternalDockingRules.ApplyLimits(c, d.json, ShipsFile);
                         ShipClassRules.ApplyShip(c, d.json, d.mod);
                         db.Ships.Add(c);
                         if (GameModels.Is(c.model, out string shipModel))
@@ -236,6 +240,19 @@ namespace GoF2Remake.Modding
             for (int i = originalShips; i <= max; i++) if (db.Ship(i) == null) db.Ships.Add(PlaceholderShip(i));
             db.Ships.Sort((a, c) => a.index.CompareTo(c.index));
         }
+        /// <summary>Remake mods (players' request 2026-10-21): an override's "traffic": { "primaries", "secondaries" } arm the
+        /// hull's NPCs, the game's own ships too (ShipData.npcPrimaries / npcSecondaries); a later mod's list wins, [] = none.</summary>
+        static void ApplyNpcWeapons(ShipData s, ShipDef d)
+        {
+            if (!(ModJson.Get(d.json, "traffic") is JObject traffic)) return;
+            var only = new JObject();
+            foreach (var k in new[] { "primaries", "secondaries" }) if (ModJson.Get(traffic, k) is JToken v) only[k] = v;
+            if (only.Count == 0) return;
+            var read = JsonUtility.FromJson<CustomTraffic>(only.ToString(Newtonsoft.Json.Formatting.None));
+            if (only["primaries"] != null) s.npcPrimaries = read.primaries ?? new CustomPrimary[0];
+            if (only["secondaries"] != null) s.npcSecondaries = read.secondaries ?? new CustomSecondary[0];
+        }
+
         /// <summary>Remake (generic turrets): ships.json "npcTurrets", the turret items (category 8 / 35, numbers or "mod:id") the
         /// NPC ships of this type carry on its turret mounts in space (World.NpcMountedTurrets) and parked in the hangar; the
         /// later mod wins, an empty list takes them off.</summary>
@@ -443,7 +460,14 @@ namespace GoF2Remake.Modding
             if (ModJson.Get(o, "tractorColor") is JToken tc && TractorColorValue(tc) is int rgb && rgb >= 0) SetAttr(it, 136, rgb);   // Flight.CombatRadar
             ShipClassRules.ApplyItem(it, o);   // "allowedClasses", "excludedClasses"
             if (ModJson.Get(o, "stats") is JObject st)
-                foreach (var prop in st.Properties()) SetAttr(it, ItemStats.IdOf(prop.Name), ModJson.Int(st, prop.Name, 0, F));
+                foreach (var prop in st.Properties())
+                {
+                    int id = ItemStats.IdOf(prop.Name);
+                    SetAttr(it, id, ModJson.Int(st, prop.Name, 0, F));
+                    // remake (players' request 2026-11-13): a fraction is kept for what reads it exactly (Flight.Gun, the details)
+                    if (prop.Value.Type == JTokenType.Float && id >= 0 && (double)prop.Value % 1.0 != 0.0) (it.exactAttrs ??= new Dictionary<int, float>())[id] = (float)(double)prop.Value;
+                    else it.exactAttrs?.Remove(id);
+                }
             if (ModJson.Get(o, "attributes") is JObject at)
                 foreach (var prop in at.Properties()) if (int.TryParse(prop.Name, out int id) && id > 8) SetAttr(it, id, ModJson.Int(at, prop.Name, 0, F));
             if (defaultEconomy && ModJson.Get(o, "defaultEconomy") is JObject de) ApplyFields(it, de, false);

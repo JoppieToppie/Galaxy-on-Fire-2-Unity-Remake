@@ -817,6 +817,12 @@ namespace GoF2Remake.UI
             Text(Localization.Extra("cargoJettisonHint", "Thrown out in a container behind the ship. A tractor beam can take it back."));
             Item(Localization.Extra("cargoJettisonAll", "Jettison all ({0} t)").Replace("{0}", have.ToString()).UiCaps(), () => DoJettison(have));
             if (have > 1) Item(Localization.Extra("cargoJettisonOne", "Jettison 1 t").UiCaps(), () => DoJettison(1));
+            // Remake (a players' request): leave this cargo to a salvage lock, not the automatic tractor beams.
+            int item = jettisonItem;
+            bool skip = Settings.TractorSkips(item);
+            Item((skip ? Localization.Extra("cargoTractorTake", "Auto tractor beam: collect it again")
+                       : Localization.Extra("cargoTractorSkip", "Auto tractor beam: leave it floating")).UiCaps(),
+                 () => { Settings.SetTractorSkip(item, !skip); Show(Page.Jettison); });
         }
 
         void DoJettison(int amount)

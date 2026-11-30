@@ -222,8 +222,8 @@ namespace GoF2Remake.Multiplayer
             {
                 waiting = false;
                 // The game starts docked where the profile last docked (SaveGame.ApplyProfile; a new pilot: Dis). Not the
-                // faction's home any more: signing out and in was a free trip home.
-                NetGame.EnterWorld(seed);
+                // faction's home any more: signing out and in was a free trip home. No profile yet: the start picker first.
+                NetGame.EnterWorld(seed, !applied);
                 return;
             }
             // Already playing (promoted, linked): the station again with the new profile.

@@ -1,0 +1,19 @@
+{
+  "id": "vance",
+  "speaker": "terran female Commander Rhea Vance",
+  "lang": "pl",
+  "name": "Komandor Rhea Vance",
+  "bio": "Dowódczyni posterunku granicznego marynarki Terran w Mido, wychowana w kopalniach Kernstal, niegdyś pierwszy oficer zaginionego pancernika Resolute. Prowadzi papierową księgę każdego pilota, którego straciła, i nie lubi dopisywać do niej nazwisk.",
+  "greetings": [
+    "Jesteś tym najemnikiem. Siadaj. Nie ruszaj kawy, jest zimna i moja. Mam robotę i płacę na czas.",
+    "Przybłędo. Dobrze, wróciłeś. Większość najemników nie wraca za drugim razem.",
+    "Przybłędo. Przysuń krzesło. Mam coś, czego nie chcę na oficjalnej tablicy.",
+    "Jesteś. Przestałam ufać własnemu sztabowi, Przybłędo. Tobie ufać nie przestałam. Odnotowane do protokołu.",
+    "Przybłędo. Flota pyta teraz o ciebie po imieniu. Mówię im, że jesteś mój. Siadaj, mamy wojnę do wygrania.",
+    "Przybłędo. Cokolwiek się tam stanie, twoje nazwisko trafi do mojej księgi. Do drugiej kolumny. Tej z żywymi."
+  ],
+  "listIntro": "Oto tablica. Krótkie zdania, jasne rozkazy, uczciwa zapłata. Wybieraj.",
+  "noJobs": "Na razie nic dla ciebie. Na posterunku spokój. Nie ufam spokojowi, ale go biorę. Wróć później.",
+  "busy": "Masz już moje rozkazy. Wykonaj je, potem porozmawiamy. Vance, bez odbioru.",
+  "farewell": "Pilnuj ogona, Przybłędo. Liczę każdego, kto wychodzi z tego baru. Chciałabym policzyć cię, jak wracasz."
+}

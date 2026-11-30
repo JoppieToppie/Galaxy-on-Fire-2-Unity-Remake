@@ -432,10 +432,13 @@ namespace GoF2Remake.Events
                 string type = r.Ref("npc");
                 if (type.Length == 0) { r.Problem("pick the NPC ship type."); return null; }
                 string name = r.S("name"), at = r.Xyz("at");
-                return QuestReader.Join("spawn", r.Who, "type", type, name.Length > 0 ? "named " + name : "", at.Length > 0 ? "at " + at : "");
+                return QuestReader.Join("spawn", r.Who, "type", type, Factor(r, "hull"), Factor(r, "guns"), name.Length > 0 ? "named " + name : "", at.Length > 0 ? "at " + at : "");
             }, Who(), F("npc", QuestFieldKind.NpcShip, "NPC ship type", "pirate_boss"),
                F("name", QuestFieldKind.Text, "Its name (on the lock plate; the orders use it)", optional: true),
-               F("at", QuestFieldKind.Xyz, "At (x y z in the orbit; empty: 3.5 km ahead of the player)", optional: true)),
+               F("at", QuestFieldKind.Xyz, "At (x y z in the orbit; empty: 3.5 km ahead of the player)", optional: true),
+               // Remake (the missions' squads, 2026-11-30): the ship itself tougher with the team ("1 + 0.5 * (players - 1)"); its escorts as they are.
+               F("hull", QuestFieldKind.Float, "Hull x (empty: as usual; 2 = twice as tough)", optional: true, min: 0.1f, max: 50f),
+               F("guns", QuestFieldKind.Float, "Gun damage x (empty: as usual)", optional: true, min: 0.1f, max: 50f)),
             Plain("wreck", "ships", "Hackable wreck", "A damaged freighter the player can dock at and hack (\"When something happens\": the player hacks a wreck)", r =>
             {
                 string name = r.S("name"), at = r.Xyz("at");

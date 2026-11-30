@@ -337,17 +337,19 @@ namespace GoF2Remake.UI
                         if (!toKaamo) level.ReplacePlayerShip(Session.ShipIndex);
                         if (keep || toKaamo) level.RefreshParkedShips();
                         menu.ShowToast(toKaamo
-                            ? string.Format(Localization.Extra("shipDeliveredKaamo", "Your {0} was delivered to Kaamo."), ItemInfo.ShipName(current.Agent.sellShip))
+                            ? string.Format(KaamoClub.HomeIsValkyrie ? Localization.Extra("shipDeliveredValkyrie", "Your {0} was delivered to the Valkyrie.")
+                                : Localization.Extra("shipDeliveredKaamo", "Your {0} was delivered to Kaamo."), ItemInfo.ShipName(current.Agent.sellShip))
                             : Localization.Get(303).Replace("#N", ItemInfo.ShipName(Session.ShipIndex)));
                         AfterDeal(current);
                     }
-                    if (KaamoClub.Owned)
+                    if (KaamoClub.HasStorage)
                     {
                         void Fly() => menu.ShowChoice(Localization.Get(327), Localization.Get(330), Localization.Get(331), () => Trade(false),
                             () => menu.AskMoveEquipment(move => Trade(true, move)), true);
                         if (!NetSession.Active)
-                            menu.ShowChoice(string.Format(Localization.Extra("shipDeliveryChoice", "Fly the new ship, or deliver it to Kaamo for {0} without trading your current ship?"), ItemInfo.Credits(current.Agent.sellPrice)),
-                                Localization.Extra("shipDeliveryFly", "Fly new ship"), Localization.Extra("shipDeliveryKaamo", "Buy to Kaamo"),
+                            menu.ShowChoice(string.Format(KaamoClub.HomeIsValkyrie ? Localization.Extra("shipDeliveryChoiceValkyrie", "Fly the new ship, or deliver it to the Valkyrie for {0} without trading your current ship?")
+                                    : Localization.Extra("shipDeliveryChoice", "Fly the new ship, or deliver it to Kaamo for {0} without trading your current ship?"), ItemInfo.Credits(current.Agent.sellPrice)),
+                                Localization.Extra("shipDeliveryFly", "Fly new ship"), KaamoClub.HomeIsValkyrie ? Localization.Extra("shipDeliveryValkyrie", "Buy to Valkyrie") : Localization.Extra("shipDeliveryKaamo", "Buy to Kaamo"),
                                 Fly, () => Trade(false, false, true), true);
                         else Fly();
                     }
@@ -393,6 +395,7 @@ namespace GoF2Remake.UI
             var a = chat.Agent;
             // "Let me see it" (776): ListItemWindow::set(..., showPrice = false), the full-screen details.
             if ((a.offer == AgentOffer.ShipDealer || a.offer == AgentOffer.SellShip) && a.sellShip >= 0) { menu.InfoWindow?.ShowShip(Db, a.sellShip, 0, false); return; }
+            if (a.offer == AgentOffer.Crew) { menu.InfoWindow?.ShowShip(Db, Crew.FromAgent(Db, a).ship, 0, false); return; }   // remake: the crew pilot's own ship
             int item = a.offer == AgentOffer.SellBlueprint ? LoungeChat.BlueprintProduct(a.sellBlueprint) : a.sellItem;
             int bpShip = Modding.ModBlueprints.ShipOf(item);   // remake mods: a ship blueprint shows its ship
             if (bpShip >= 0) { menu.InfoWindow?.ShowShip(Db, bpShip, 0, false); return; }

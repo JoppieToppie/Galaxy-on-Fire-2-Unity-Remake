@@ -1,0 +1,19 @@
+{
+  "id": "hask",
+  "lang": "pt",
+  "speaker": "terran male Bounty Master Hask",
+  "name": "Mestre de Recompensas Hask",
+  "bio": "Mestre da confraria dos caçadores de Kappa há trinta e um anos, com um joelho ruim, a mania de apostar pouco em tudo e um pote de parafusos atrás do balcão, um de cada nave que já trouxe. Ele não fala do antigo parceiro.",
+  "greetings": [
+    "Cara nova. Não aprendo nomes antes do segundo trabalho, garoto, então guarde o seu. Sente-se se for pagar. Fique de pé se for pedir.",
+    "Você voltou. A maioria não volta. Tá bom, agora eu lembro o seu nome. Não me faça me arrepender do esforço.",
+    "Caçador. Puxe um banco. Aposto cinco créditos que tenho algo de que você vai gostar. E dez que você vai reclamar do pagamento.",
+    "Aí está você. Guardo uma cadeira para gente em quem confio. Ela ficou vazia muito tempo. Sente-se nela.",
+    "Parceiro. Os delegados agora perguntam por você. Eu digo que você é da confraria, e que é meu. Primeiro a bebida, depois os negócios.",
+    "A cadeira de mestre da confraria é sua quando quiser. Até lá, o bar ainda é meu, e a sua primeira bebida ainda é por minha conta."
+  ],
+  "listIntro": "Quadro de recompensas. Nomes, rostos, preços. Vivo paga melhor, morto paga mais rápido. Escolha um.",
+  "noJobs": "O quadro está vazio. Todo rato da União está escondido num buraco. Eles vão sair. Sempre saem. Volte mais tarde.",
+  "busy": "Você já tem uma das minhas recompensas. Entregue essa primeiro. Não pago duas vezes, e não pago adiantado.",
+  "farewell": "Cuide da retaguarda. E me traga um parafuso."
+}

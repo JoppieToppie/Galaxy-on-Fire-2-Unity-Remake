@@ -40,7 +40,10 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   rolls (a player's report 2026-10-16: within the hour the crate was empty, and the battleship had a freighter's roll);
   the player's kill is a delict of 20 (on top of the kill's 5), the Vossk one counts for medal 39. The player's first
   hit on a friendly or neutral one radios "Hold your fire!", 3 hits or 0.5 % of the hull turn the race
-  (`Traffic.AlarmAllFriends`; a hostile one at once). The carrier and the Vossk battleship, attacked in the last 20 s
+  (`Traffic.AlarmAllFriends`; a hostile one at once). Only while the player has it or one of its parts locked
+  (`Traffic.LockedTarget`): unlocked hits are strays, and only 5 % of the hull (at least 500) from all hits together
+  provokes it (`CapitalShips.Provoked`; players' report 2026-10-29: an auto turret's strays in a pirate fight nearby set
+  the enhanced Terran battleship's missiles on them). The carrier and the Vossk battleship, attacked in the last 20 s
   (by NPCs, or by a player who provoked it), launch 5 fighters every 20 s from their pads' approach points, 15 in all:
   the carrier Inflicts (ship 5) from its deck (docking set 5), the Vossk battleship H'Socs (ship 9) from its four wing
   pads (set 8, the original's own points on that hull) (`CapitalShips.HasDeck` / `LaunchShip` / `PadSet`), hostile to
@@ -130,6 +133,9 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   multiplayer's shot mirrors show them to the other players (whose own ships they don't hit). Verified in Play mode: the
   salvos in a battle hitting both hulls, the trails, a hostile Vossk battleship firing at the player, a boost with three
   in flight (no hits).
+- **Boss missiles** (remake, players' request 2026-10-10, stronger boss weapons; part of the pirate events): from tier 3
+  a boss carries `NpcShip.NpcMissileItem(rank)` as its second gun at `BossGunFactor` (`TrafficPlanPirateEvents`); a turret
+  wasn't possible, the Darkzov alone of `BossShips` has a turret mount.
 - **Pirate events** (remake, GitHub #6; Options > Gameplay "Pirate outposts and bosses", `Settings.PirateEvents`, on by
   default; `TrafficPlan.AddPirateEvent`, players' suggestions): per free-flight orbit entry 15 % in Dangerous systems
   and 7 % in Risky ones (the system's own security level, texts 402-405; never Average or Secure), not below rank 2,

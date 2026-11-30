@@ -42,6 +42,8 @@
 // stand-in gun at the mount, aimed and shown in the turret view like the model's). A kit with a turret model (ModHardpoints)
 // shows that instead of the stand-in: its pivot turns, its gun tilts, the shots and the stream leave from its muzzle
 // (TurretCore.ForItemModel on it).
+// Remake, multiplayer (NetGunner): a squadmate in the gunner seat aims and fires it (Gunner, fed every frame while they sit):
+// the turret turns to their camera's direction and fires while they hold fire; no auto aim and no turret view meanwhile.
 // Remake, for mods: with missile defense mounted (equipment with "missileDefense", PointDefense) an auto turret turns to a
 // homing missile flying at the ship within that reach before its ship target, and its shots destroy it.
 
@@ -82,6 +84,13 @@ namespace GoF2Remake.Flight
         IncomingMissiles.Missile missile;   // ... this one
         float missileFlightMs;      // ... its shot's flight time
         public bool InTurretView { get; private set; }
+        Vector3 gunnerAim;          // multiplayer's gunner seat: the aim (world direction) ...
+        bool gunnerFire;            // ... and the fire button, while gunnerFrame is this frame or the last
+        int gunnerFrame = -10;
+        /// <summary>Multiplayer (NetGunner): a squadmate's aim this frame; the turret is theirs while this comes every frame.</summary>
+        public void Gunner(Vector3 aimWorld, bool fire) { gunnerAim = aimWorld; gunnerFire = fire; gunnerFrame = Time.frameCount; }
+        /// <summary>A squadmate mans this turret now (Gunner came this frame or the last).</summary>
+        public bool Gunnered => Time.frameCount - gunnerFrame <= 1;
         public int Item { get; private set; } = -1;
         /// <summary>Remake: which slot-2 mount it sits on (0 = the first) and whether its base faces below the ship's horizon
         /// (WeaponMount.TurretHangs: the turret view's camera hangs under it, upright).</summary>
@@ -94,6 +103,12 @@ namespace GoF2Remake.Flight
         public event Action<string> Message;
         /// <summary>One of this turret's shots hit (the HUD's orange crosshair, Level+0x30, aimed by hand or auto fire).</summary>
         public event Action Hit;
+
+        /// <summary>Remake mods (ShipData.turretHitpoints): this turret's own hitpoints (0 = indestructible) and whether hits
+        /// have wrecked it (no aim, no fire until the next docking fits the ship again).</summary>
+        public int TurretHitpoints { get; private set; }
+        public bool Wrecked { get; private set; }
+        bool hpHooked;
 
         ShipController ship;
         WeaponSystem weapons;
@@ -256,6 +271,7 @@ namespace GoF2Remake.Flight
             ship = GetComponent<ShipController>();
             weapons = GetComponent<WeaponSystem>();
             chase = chaseCamera;
+            TurretHitpoints = Mathf.Max(0, Database.Shared.Ship(shipIndex)?.turretHitpoints ?? 0);
             Item = item.index;
             MountIndex = mountIndex;
             Hangs = mount.TurretHangs;
@@ -397,7 +413,25 @@ namespace GoF2Remake.Flight
         void OnDestroy()
         {
             if (InTurretView) SetTurretView(false);
+            if (hpHooked && gun?.owner != null) gun.owner.Damaged -= OnShipHit;
         }
+
+        /// <summary>Remake mods (turretHitpoints): a hit on the ship wears down the turrets on the side it came from (its
+        /// incoming direction within 60 degrees of the turret's place on the hull, seen from the ship's middle).
+        /// shortcut: the side, not the hit point (Target.Damage passes no point); a hull-mesh hit point would single out one turret.</summary>
+        void OnShipHit(Target t, int damage, bool byNpc)
+        {
+            if (Wrecked || damage <= 0 || TurretHitpoints <= 0) return;
+            if (TurretHitWears(t.lastHitVector, GunPosition - transform.position)) TurretHitpoints -= damage;
+            if (TurretHitpoints > 0) return;
+            TurretHitpoints = 0;
+            Wrecked = true;
+            GetComponent<Navigation>()?.Post(string.Format(Localization.Extra("turretDestroyed", "{0} destroyed"), GameNames.Item(Item)));
+        }
+
+        /// <summary>A shot flying along 'hitVector' came from the side of the hull 'turretOffset' points to.</summary>
+        public static bool TurretHitWears(Vector3 hitVector, Vector3 turretOffset) =>
+            hitVector.sqrMagnitude > 1e-10f && turretOffset.sqrMagnitude > 1e-10f && Vector3.Dot(-hitVector.normalized, turretOffset.normalized) >= 0.5f;
 
         /// <summary>The touch turret button: toggles auto-fire, or the turret view for a manual turret. Remake, with several
         /// turrets: any auto turret on the ship -> auto fire for all of them; else the view steps to the next manual turret
@@ -407,7 +441,8 @@ namespace GoF2Remake.Flight
             var group = On(gameObject);
             var firstAuto = group.Find(t => t.IsAuto);
             if (firstAuto != null && (!manualFirst || !group.Exists(t => !t.IsAuto))) { firstAuto.SetAuto(!firstAuto.AutoEnabled); return; }
-            var manual = group.FindAll(t => !t.IsAuto);
+            var manual = group.FindAll(t => !t.IsAuto && !t.Gunnered);   // a squadmate's turret (NetGunner) is skipped
+            if (manual.Count == 0 && group.Exists(t => t.Gunnered)) { group[0].Message?.Invoke(Localization.Extra("turretManned", "Another player is controlling this turret.")); return; }
             int at = manual.FindIndex(t => t.InTurretView);
             if (at < 0) { if (manual.Count > 0) manual[0].SetTurretView(true); }
             else if (at + 1 < manual.Count) manual[at + 1].SetTurretView(true);
@@ -456,6 +491,12 @@ namespace GoF2Remake.Flight
         /// one turret view at a time (entering this one leaves another's).</summary>
         public void SetTurretView(bool on)
         {
+            if (on && Gunnered)
+            {
+                var herald = On(gameObject);
+                (herald.Count > 0 ? herald[0] : this).Message?.Invoke(Localization.Extra("turretManned", "Another player is controlling this turret."));
+                return;
+            }
             if (on && (IsAuto || weapons == null || GunsBlocked || Time.timeScale <= 0f || Navigation.ConversationRuns)) return;
             if (InTurretView == on) return;
             if (on) foreach (var other in On(gameObject)) if (other != this && other.InTurretView) other.SetTurretView(false);
@@ -498,6 +539,14 @@ namespace GoF2Remake.Flight
             if (core == null || !core.Valid) return;
             float dtMs = Time.deltaTime * 1000f;
             if (gun.owner == null) gun.owner = GetComponent<Target>();   // the player's Target comes after the turret
+            if (TurretHitpoints > 0 && !hpHooked && gun.owner != null) { gun.owner.Damaged += OnShipHit; hpHooked = true; }
+            if (Wrecked)
+            {
+                if (InTurretView) SetTurretView(false);
+                StopShooting();
+                core.SetAnimating(false);
+                return;
+            }
             bool halted = Time.timeScale <= 0f || GunsBlocked || Navigation.ConversationRuns;
             if (!halted && !Navigation.PressesBlocked)   // not a menu's D-pad (multiplayer doesn't pause)
             {
@@ -516,12 +565,22 @@ namespace GoF2Remake.Flight
             if (dead) { StopShooting(); core.SetAnimating(false); core.Tick(dtMs, Target.All, null); return; }
 
             bool fire = false;
-            if (!halted && InTurretView)
+            if (Gunnered && InTurretView) SetTurretView(false);
+            if (Gunnered)
+            {
+                defending = false;
+                if (!halted && gunnerAim.sqrMagnitude > 0.5f)
+                {
+                    core.StepToward(GunPosition + gunnerAim.normalized * 2000f, dtMs);   // the far point along their view
+                    fire = gunnerFire && !IsCollector;
+                }
+            }
+            else if (!halted && InTurretView)
             {
                 // A hanging turret's own axes point the other way round than its upright view's: mirror the stick.
                 var stick = ship != null ? ship.SteerInput : Vector2.zero;
-                // #103: the flight's invert options apply to the turret too (like the Liberator, WeaponSystem).
-                if (ship != null) stick = new Vector2(ship.invertYaw ? -stick.x : stick.x, ship.invertPitch ? -stick.y : stick.y);
+                // #103: inverted like the flight; remake: the turret view's own pair, which follows the flight's until set.
+                stick = new Vector2(Settings.InvertTurretX ? -stick.x : stick.x, Settings.InvertTurretY ? -stick.y : stick.y);
                 aim.Drive(Hangs ? -stick : stick, dtMs);
                 // The camera turns with the turret, at half the gun's pitch; its up is the turret's (upright when hanging).
                 var yawAxis = mountRoot != null ? mountRoot.up : transform.up;

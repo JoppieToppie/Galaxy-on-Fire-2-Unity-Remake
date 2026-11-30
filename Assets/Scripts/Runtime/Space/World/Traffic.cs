@@ -35,6 +35,8 @@ namespace GoF2Remake.World
         public int Security { get; private set; }
         public int StationIndex { get; private set; }
         public Vector3 StationPosition { get; private set; }
+        /// <summary>The orbit has a station (StationPosition): a crew pilot can haul to it (Data.Crew).</summary>
+        public bool HasStation { get; private set; }
         /// <summary>Radar+0x1b8: hostile living ships (0 without a scanner).</summary>
         public int HostileCount { get; private set; }
         public event Action<string> Message;
@@ -75,6 +77,7 @@ namespace GoF2Remake.World
             if (hasScanner) Session.BlindKills = 0;
             Session.EmpDisabledNow = Session.RocketAsteroids = 0;
             if (station != null) StationPosition = station.transform.position;
+            HasStation = station != null;
 
             fxRoot = new GameObject("NPC weapon fx").transform;
             fxRoot.SetParent(transform, false);
@@ -320,31 +323,68 @@ namespace GoF2Remake.World
         /// hull at least; unarmed in a Challenge. Not at campaign 158.</summary>
         public void SpawnWingmen(Transform player, bool unarmed)
         {
+            flyingCrew.Clear();
             var names = Session.Wingmen;
-            if (names == null || names.Count == 0 || player == null || Session.CampaignMission == 158) return;
+            var crew = Crew.Flying();   // remake (SavedGameRules.Crew): the paid crew after the hired guns
+            if ((names == null || names.Count == 0) && crew.Count == 0 || player == null || Session.CampaignMission == 158) return;
             // Level::createWingmen: not in the supernova system (27) either, before campaign 0x9e.
             if (!Session.FreePlay && Session.CampaignMission < 0x9e && (db.Stations.Find(s => s.index == StationIndex)?.system ?? -1) == 27) return;
-            float[] right = { -1000f, 2000f, 0f };
-            for (int i = 0; i < Mathf.Min(Modding.ModWingmen.MaxTotal, names.Count); i++)
+            
+            float[] right = { -1000f, 2000f, 0f, 0f };
+            float[] up = { 0f, 0f, 1000f, -1000f };
+            int hired = Mathf.Min(Modding.ModWingmen.MaxTotal, names?.Count ?? 0);
+            for (int i = 0; i < hired + crew.Count; i++)
             {
                 int race = i < Session.WingmanRaces.Count ? Session.WingmanRaces[i] : Session.WingmanRace;
-                var state = UnityEngine.Random.state;
-                UnityEngine.Random.InitState(5 * names[i].Length);
-                int ship = NpcTables.RandomFighter(race <= 3 || Modding.ModRaces.Is(race) ? race : Standing.Pirate);   // races 4-7: the pirate pool
-                UnityEngine.Random.state = state;
-                // remake mods (wingmen.json): a mod crew flies its own ships (one no longer there: the game's way)
-                if (i < Session.WingmanShips.Count && Session.WingmanShips[i] >= 0 && db.Ship(Session.WingmanShips[i]) != null) ship = Session.WingmanShips[i];
-                var pos = player.position + (player.right * right[i % 3] - player.forward * (2000f + 1800f * (i / 3)) + Vector3.up * (i % 3 == 2 ? 1000f : 0f)) * 0.05f;
+                var m = i >= hired ? crew[i - hired] : null;
+                int ship = m != null ? m.ship : HiredGunShip(db, i);
+                var pos = player.position + (player.right * right[i % 4] - player.forward * (2000f + i / 4 * 2200f) + Vector3.up * up[i % 4]) * 0.05f;
                 var spec = new SpawnSpec
                 {
-                    group = NpcGroup.Wingman, race = race, ship = ship, alwaysFriend = true, noLoot = true, name = names[i],
-                    position = OrbitScale.ToGame(pos), hitpoints = Mathf.Max(600, NpcTables.Hull(0, ship)),
+                    group = NpcGroup.Wingman, race = m != null ? m.race : race, ship = ship, alwaysFriend = true, noLoot = true, name = m != null ? m.name : names[i],
+                    position = OrbitScale.ToGame(pos), hitpoints = m != null ? Crew.Hull(db, m) : Mathf.Max(600, NpcTables.Hull(0, ship)),
                 };
+                if (m != null) { var (cap, recharge) = Crew.Shield(db, m); spec.shield = cap; spec.shieldRechargeMs = (int)recharge; }
                 var s = Create(spec);
                 s.transform.rotation = player.rotation;
                 s.MakeWingman(i, !unarmed);
+                if (m != null) { s.MakeCrew(m); flyingCrew.Add(m); }
             }
             ConnectPlayers();
+        }
+
+        /// <summary>Level::createWingmen's hull for hired wingman 'i': a fighter of their race from a generator seeded with 5 x
+        /// the name's length (each flies the same ship everywhere); remake mods: a mod crew's own ship. -1 = no such wingman.</summary>
+        public static int HiredGunShip(Database db, int i)
+        {
+            var names = Session.Wingmen;
+            if (names == null || i < 0 || i >= names.Count) return -1;
+            int race = i < Session.WingmanRaces.Count ? Session.WingmanRaces[i] : Session.WingmanRace;
+            var state = UnityEngine.Random.state;
+            UnityEngine.Random.InitState(5 * names[i].Length);
+            int ship = NpcTables.RandomFighter(race <= 3 || Modding.ModRaces.Is(race) ? race : Standing.Pirate);   // races 4-7: the pirate pool
+            UnityEngine.Random.state = state;
+            // remake mods (wingmen.json): a mod crew flies its own ships (one no longer there: the game's way)
+            if (i < Session.WingmanShips.Count && Session.WingmanShips[i] >= 0 && db.Ship(Session.WingmanShips[i]) != null) ship = Session.WingmanShips[i];
+            return ship;
+        }
+
+        /// <summary>Remake (Data.Crew): the crew pilots flying in this orbit.</summary>
+        public List<CrewMember> FlyingCrew => flyingCrew;
+
+        /// <summary>Remake (Data.Crew): a frame of the crew's clocks; a level from flight time is said by its pilot.</summary>
+        public void TickCrew(float dtMs)
+        {
+            if (!Crew.Enabled) return;
+            var levelled = Crew.Tick(dtMs, flyingCrew);
+            if (levelled == null) return;
+            foreach (var w in LivingWingmen) if (w.CrewPilot != null && levelled.Contains(w.CrewPilot)) w.CrewLevelUp();
+        }
+
+        /// <summary>Remake (Data.Crew): the player's kill gives the crew flying half the experience.</summary>
+        void CrewAssists()
+        {
+            foreach (var w in LivingWingmen) w.CrewAssist();
         }
 
         public List<NpcShip> LivingWingmen => Ships.FindAll(s => s.IsWingman && !s.Gone && s.Current == NpcShip.State.Fly);
@@ -353,7 +393,10 @@ namespace GoF2Remake.World
         public void CommandWingmen(int command, Target locked, Route playerRoute)
         {
             if (command == 0) Session.WingmanShowEmp = !Session.WingmanShowEmp;   // Status+0xf8
-            foreach (var w in LivingWingmen) w.WingmanCommand(command, locked, playerRoute);
+            // remake (Data.Crew): the menu's addressee (Crew.OrdersTo, null = everyone); the toggles are the pilots' own
+            var to = Crew.OrdersTo;
+            if (Crew.IsToggle(command)) { Crew.Toggle(to != null ? new List<CrewMember> { to } : flyingCrew, command); return; }
+            foreach (var w in LivingWingmen) if (to == null || w.CrewPilot == to) w.WingmanCommand(command, locked, playerRoute);
         }
 
         /// <summary>Level::createShip for a campaign level: one ship; call ConnectPlayers once all are spawned.</summary>
@@ -402,6 +445,8 @@ namespace GoF2Remake.World
             public int speakerId = -1;  // a story speaker (9 Pirate Boss)
             public string character;    // a mod's character ("mod_id:id", Modding.ModCharacters): its portrait
             public string voice;        // Globals::getDialogueSoundId (the story's radio calls)
+            public bool hiss;           // remake (Data.Crew): radio static under it (a crew pilot's death)
+            public bool now;            // remake: shown at once, without the radio's 2 s delay
         }
 
         /// <summary>Status::getMission (Status+400) is not empty: the orbit is a story level's or the freelance mission's
@@ -452,6 +497,9 @@ namespace GoF2Remake.World
         /// <summary>Remake mods (Data.WingmanCrew's radio): ms before a wingman speaks again; the player-down line said.</summary>
         float wingmanQuietMs, tailScanMs, tailQuietMs;
         bool playerDownSaid;
+        /// <summary>Remake (Data.Crew): ms before a crew pilot speaks again; the crew flying in this orbit.</summary>
+        float crewQuietMs;
+        readonly List<CrewMember> flyingCrew = new List<CrewMember>();
         bool lomaAskPending;
         int lomaToll, lomaPercent;
 

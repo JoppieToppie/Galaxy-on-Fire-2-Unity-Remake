@@ -155,8 +155,8 @@ namespace GoF2Remake.World
         /// <summary>UNK_00253ee8: parked ships = nextInt(max + 1). Remake: Midorian 5 (the original's 3), its remodelled
         /// room's third row of pads; Terran 5 (the original's 2), its remodelled room's three new pads; Vossk 18 (the
         /// original's 9) of its remodelled room's 49 bays; Nivelian 5 (the original's 2), its remodelled room's three new
-        /// pads (ParkedSlots).</summary>
-        public static readonly int[] ParkedMax = { 5, 18, 5, 5, 0, 0, 0, 3, 0 };
+        /// pads (ParkedSlots); battlestation 5 (the original's 0), its full room's five pads.</summary>
+        public static readonly int[] ParkedMax = { 5, 18, 5, 5, 0, 0, 0, 3, 5 };
 
         /// <summary>Parked-ship slots (UNK_00253f10 ...); the ship's own height is added to y.</summary>
         public static readonly Vector3[][] ParkedSlots =
@@ -207,7 +207,13 @@ namespace GoF2Remake.World
             },
             null, null, null,
             new[] { new Vector3(-1961, 0, 8512), new Vector3(-1961, 0, 5562), new Vector3(-1961, 0, 2610) },
-            new[] { new Vector3(4096, 0, 0) },
+            // Remake: the full battlestation room (2026-11-30): a 3 x 2 grid of pads round the turntable, centres from
+            // v_hangar_battlestation_emissive's rims (the original's one slot, (4096, 0, 0), was in the partial room).
+            new[]
+            {
+                new Vector3(2298, 0, 7), new Vector3(4588, 0, 7),
+                new Vector3(8, 0, -2177), new Vector3(2298, 0, -2177), new Vector3(4588, 0, -2177),
+            },
         };
 
         /// <summary>Remake-only hangar flights (HangarFlight): the way in and out of each hangar, in UNITY metres (hangar
@@ -255,7 +261,10 @@ namespace GoF2Remake.World
             new HangarLane { gate = new Vector3(-203f, 50f, -407f), outward = Vector3.back, gateSpan = new Vector2(20f, 80f), cruise = 45f },   // Midorian
             null, null, null,
             new HangarLane { gate = new Vector3(177f, 80f, -633f), outward = Vector3.back, gateSpan = new Vector2(10f, 180f), cruise = 50f },   // Deep Science
-            new HangarLane { gate = new Vector3(-226f, 50f, 12f), outward = Vector3.left, gateSpan = new Vector2(25f, 85f), cruise = 40f },     // Battlestation
+            // Battlestation (the full room's field, 2026-11-30, z -55..163): not its centre (z 54, outside the hangar camera's
+            // view, so a departing ship left the view, and shrank, in the middle of the room; a player's report) but the strip
+            // in view (z < -15), 25 m from its edge: the ship leaves the view ~160 m outside the field.
+            new HangarLane { gate = new Vector3(-226f, 50f, -30f), outward = Vector3.left, gateSpan = new Vector2(25f, 85f), cruise = 40f },
         };
 
         /// <summary>Phone camera table DAT_002546c4, relative to the ship pivot (0, ShipY, 0).</summary>

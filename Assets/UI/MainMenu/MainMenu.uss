@@ -113,27 +113,14 @@
     display: flex;
 }
 
+/* The list stands on the bottom edge, 120 units up: the version text at the bottom left and its tap zone
+   (.footer-version, 40 units round the text) stay clear however many rows show. It was centred under a top padding
+   that was a share of the width, so Exit ran over the version line on a tall window (2026-11-30). */
 .main-column {
     width: 30%;
     padding-left: 3%;
-    padding-top: 13%;
-    justify-content: center;
-}
-
-.main-buttons {
-    margin-top: 48px;
-}
-
-/* Every row shown (Resume with a save and Debug with the debug tools on: eight rows): centred like the shorter list,
-   Exit ended up over the version text at the bottom left (and its tap zone, .footer-version) and couldn't be pressed.
-   The column starts higher and keeps the bottom 110 units free, the logo still clear above it. */
-.main-column--full {
-    padding-top: 10%;
-    padding-bottom: 110px;
-}
-
-.main-column--full .main-buttons {
-    margin-top: var(--space-l);
+    padding-bottom: 120px;
+    justify-content: flex-end;
 }
 
 /* the menu root prefix keeps the pressed state above the (can-hover) hover state */
@@ -1873,6 +1860,80 @@
     font-size: var(--text-small);
 }
 
+/* Remake (the new game's rework, 2026-11-29): the difficulties side by side, the picked one's text under them; the big
+   choices two by two; "All rules" opens the rest (gameOptionsPanel). */
+.difficulty-row {
+    flex-direction: row;
+    flex-shrink: 0;
+    margin: 0 -4px;   /* the outer buttons' edges in line with the column below */
+}
+
+#difficultyPanel .difficulty-row .choice-button {
+    flex-grow: 1;
+    flex-basis: 0;
+    margin: 4px 4px;
+    padding: 12px 8px;
+    border-left-width: 1px;   /* an even frame: segments, not list rows */
+}
+
+#difficultyPanel .difficulty-row .choice-button:focus,
+#difficultyPanel .difficulty-row .choice-button:active {
+    padding-left: 8px;
+}
+
+.difficulty-row .choice-title {
+    -unity-text-align: middle-center;
+    letter-spacing: 2px;
+}
+
+.difficulty-row .choice-desc {
+    display: none;
+}
+
+.difficulty-row .choice-button--on {
+    border-color: var(--gof-amber);
+    background-color: var(--gof-cyan-faint);
+}
+
+.difficulty-desc {
+    margin: 4px 4px 4px 4px;
+    min-height: 20px;
+    font-size: var(--text-small);
+    color: var(--gof-text-dim);
+    white-space: normal;
+}
+
+.quick-rules {
+    flex-direction: row;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+    justify-content: space-between;
+}
+
+#difficultyPanel .quick-rules .choice-button--toggle {
+    width: 49%;
+    margin-top: var(--space-s);
+    padding-top: 8px;
+    padding-bottom: 8px;
+}
+
+#difficultyPanel .difficulty-additional {
+    display: none;   /* the grid of main choices needs no heading */
+}
+
+#difficultyPanel .choice-button--more {
+    margin-top: var(--space-m);
+    padding-top: 8px;
+    padding-bottom: 8px;
+    flex-shrink: 0;
+}
+
+#difficultyPanel .choice-button--start {
+    margin-top: var(--space-m);
+    padding-top: 8px;
+    padding-bottom: 8px;
+}
+
 #difficultyPanel .choice-button--toggle,
 #gameOptionsPanel .choice-button--toggle,
 #remakeOptionsPanel .choice-button--toggle {
@@ -2149,8 +2210,67 @@
     margin: -8px 0 24px 0;
 }
 
+/* The pilot prompt's face (MainMenu.BuildFacePicker): the face, the race segments and Another face / Male-Female. */
+.dialog-face {
+    display: none;
+    flex-direction: row;
+    align-items: center;
+    margin: 0 0 24px 0;
+}
+
+.dialog-face-buttons {
+    flex-grow: 1;
+    flex-shrink: 1;
+    margin-left: 20px;
+}
+
+.dialog-face-buttons .choice-segments {
+    margin-bottom: 8px;
+}
+
+/* The Multiplayer panel's face beside the pilot name: opens the pilot prompt. */
+.mp-face {
+    width: 48px;
+    height: 60px;
+    padding: 0;
+    margin: 0 12px 0 0;
+    border-width: 1px;
+    border-color: var(--gof-line);
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.mp-face:hover,
+.mp-face:focus {
+    border-color: var(--gof-amber);
+}
+
+/* Dialogue.uss's .portrait rules, which the main menu doesn't load (MultiplayerWindow.SmallFace). */
+.portrait {
+    width: 160px;
+    height: 200px;
+    overflow: hidden;
+    -unity-background-scale-mode: stretch-to-fill;
+}
+
+.portrait-layers,
+.portrait-frame {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 160px;
+    height: 200px;
+}
+
+.portrait-part,
+.portrait-frame {
+    position: absolute;
+    left: 0;
+    -unity-background-scale-mode: stretch-to-fill;
+}
+
 .dialog-buttons {
     flex-direction: row;
+    flex-wrap: wrap;   /* remake: the welcome screen's four answers on a phone */
     justify-content: flex-end;
 }
 
@@ -2241,8 +2361,7 @@
    fifth of the height down (the nine rows ran past the version line) and left the gap under the logo uneven. The
    column stays in the flow (the panel host sits beside it); an absolute child ignores its padding, so 'left' takes it
    over: 10 % of the column's 30 % is the logo's 3 %. The rows touch, each still 64 units high, so nine fit. */
-.layout-phone .main-buttons,
-.layout-phone .main-column--full .main-buttons {
+.layout-phone .main-buttons {
     position: absolute;
     top: 22%;
     bottom: 11%;
@@ -2254,6 +2373,12 @@
 
 .layout-phone .main-buttons .menu-button {
     margin: 0;
+    min-height: 64px;   /* the touch minimum for the smaller secondary rows too */
+}
+
+.layout-phone .main-buttons .list-divider {
+    margin-top: var(--space-xs);
+    margin-bottom: var(--space-xs);
 }
 
 .layout-phone .panel-host {
@@ -2600,4 +2725,154 @@
     color: rgb(20, 12, 0);
     background-color: var(--gof-amber);
     border-color: var(--gof-amber);
+}
+
+/* ---- multiplayer start picker (MainMenu.StartPicker, in the dialog) -------------------- */
+
+.dialog--start {
+    max-width: 1180px;
+    width: 94%;
+}
+
+.start-cards {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin-top: var(--space-l);
+}
+
+.start-card {
+    width: 200px;
+    margin: var(--space-s);
+    padding: var(--space-m) var(--space-s);
+    align-items: center;
+    background-color: rgba(255, 255, 255, 0.03);
+    border-width: 2px;
+    border-color: var(--gof-line);
+    border-radius: 6px;
+    scale: 1 1;
+    transition-duration: 0.2s;
+    transition-timing-function: ease-out-cubic;
+}
+
+.can-hover .start-card:hover,
+.start-card:focus,
+.start-card:active {
+    scale: 1.05 1.05;
+    border-color: var(--gof-amber);
+}
+
+.start-card__logo {
+    width: 64px;
+    height: 64px;
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.start-card__mark {
+    height: 64px;
+    font-size: 44px;
+    color: var(--gof-cyan);
+    -unity-text-align: middle-center;
+}
+
+.start-card__name {
+    margin-top: var(--space-xs);
+    font-size: var(--text-subhead);
+    color: var(--gof-cyan);
+}
+
+.start-card__ship {
+    width: 180px;
+    height: 88px;
+    margin-top: var(--space-s);
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.start-card__ship-name {
+    margin-top: var(--space-xs);
+    font-size: var(--text-body);
+    color: var(--gof-text);
+}
+
+.start-card__line {
+    margin-top: var(--space-xs);
+    font-size: var(--text-small);
+    color: var(--gof-text-dim);
+    white-space: normal;
+    -unity-text-align: upper-center;
+}
+
+.start-note {
+    margin-top: var(--space-m);
+    font-size: var(--text-small);
+    color: var(--gof-text-dim);
+    -unity-text-align: middle-center;
+}
+
+/* ---- co-op lobby slots (MainMenu.UpdateLobbySlots, in the dialog above its text) -------------------- */
+
+.coop-slots__head {
+    font-size: var(--text-caption);
+    letter-spacing: 2px;
+    color: var(--gof-text-dim);
+    margin-bottom: var(--space-s);
+}
+
+.coop-slots {
+    flex-shrink: 0;
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin-bottom: var(--space-l);
+}
+
+.coop-slot {
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+    height: 48px;
+    padding: 0 var(--space-m);
+    margin-bottom: var(--space-xs);
+    background-color: rgba(255, 255, 255, 0.05);
+    border-left-width: 3px;
+    border-left-color: var(--gof-cyan);
+}
+
+.coop-slots--wide .coop-slot {
+    width: 49%;
+    margin-right: 1%;
+}
+
+.coop-slot--open {
+    background-color: rgba(255, 255, 255, 0.015);
+    border-left-color: var(--gof-line);
+}
+
+.coop-slot__number {
+    width: 36px;
+    font-size: var(--text-small);
+    color: var(--gof-text-dim);
+}
+
+.coop-slot__name {
+    flex-grow: 1;
+    flex-shrink: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: var(--text-body);
+    color: var(--gof-text);
+}
+
+.coop-slot--open > .coop-slot__name {
+    color: var(--gof-text-dim);
+    -unity-font-style: italic;
+}
+
+.coop-slot__tag {
+    margin-left: var(--space-s);
+    padding: 2px 8px;
+    font-size: var(--text-caption);
+    letter-spacing: 2px;
+    color: rgb(20, 12, 0);
+    background-color: var(--gof-amber);
+    border-radius: 2px;
 }

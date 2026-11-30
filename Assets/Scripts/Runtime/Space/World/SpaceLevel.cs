@@ -515,6 +515,9 @@ namespace GoF2Remake.World
             // Level::assignGuns reads the level mission (Status+400): a campaign level or a freelance mission's type.
             NpcTables.InCampaignLevel = storyOrbit;
             NpcTables.LevelFreelanceType = freelanceOrbit ? Freelance.Mission.type : -1;
+            // Remake option (Settings.SystemScaling): this visit's NPCs at the system's level (NpcTables.NpcRank).
+            NpcTables.SystemSecurity = Settings.SystemScaling ? GalaxyMap.SecurityOf(db.Systems.Find(s => s.index == Layout.systemIndex)) : -1;
+            NpcTables.SystemRank = NpcTables.SystemSecurity >= 0 ? NpcTables.RollSystemRank(NpcTables.SystemSecurity, Random.value) : -1;
             Traffic = new GameObject("Traffic").AddComponent<Traffic>();
             // Multiplayer: only the first player in an empty orbit builds its traffic and runs it; the others show that player's
             // ships (NetOrbit) and take them over if it leaves, never building new ones.
@@ -843,6 +846,7 @@ namespace GoF2Remake.World
         {
             // MGame::OnUpdate: the wingmen's contract runs down while flying (fast-forward included, not while paused).
             if (Session.Wingmen.Count > 0 && Session.WingmanContractMs > 0f) Session.WingmanContractMs = Mathf.Max(0f, Session.WingmanContractMs - Time.deltaTime * 1000f);
+            Traffic?.TickCrew(Time.deltaTime * 1000f);   // remake (Data.Crew): their pay, time together and experience
             if (Health == null) return;
             UpdatePlayerJumpgate();
             UpdatePlayerStationLifecycle();
@@ -852,13 +856,14 @@ namespace GoF2Remake.World
             if (Traffic != null) Traffic.HoldFire = warpHolds || Navigation.ConversationRuns;   // remake: a conversation the game runs on through
             Health.invulnerable = warpHolds || launchCameraMs > 0f || DriveArriving || Navigation.Jumping || (SystemJump != null && SystemJump.Cinematic) || Es2Busy || DockedInOrbit
                                   || (Campaign != null && (Campaign.PlayerInvulnerable || Campaign.Held)) || (StorySpace != null && StorySpace.SuccessPending)
-                                  || GoF2Remake.World.SpaceHooks.Invulnerable || Navigation.ConversationRuns;
+                                  || GoF2Remake.World.SpaceHooks.Invulnerable || Navigation.ConversationRuns || SpaceHooks.Gunner;
             // Modified: while a mod drive's jump has hidden the ship (vanished into its effect, or not yet out of the arrival fx),
             // enemy shots fly through it (Target.phased) and nothing targets it (untargetable: NPC fighters, turrets and
             // sentries drop it). The gate's and the Khador Drive's scenes are left as they are.
-            SetSceneHidden((SystemJump != null && SystemJump.ModDriveHidden) || DriveArrivalHidden);
+            // Multiplayer's gunner seat (NetGunner): the own ship is parked inside the pilot's, out of every fight.
+            SetSceneHidden((SystemJump != null && SystemJump.ModDriveHidden) || DriveArrivalHidden || SpaceHooks.Gunner);
             Collision.off = warpHolds || launchCameraMs > 0f || DriveArriving || Navigation.Jumping || (SystemJump != null && SystemJump.Cinematic) || Es2Busy || DockedInOrbit
-                            || (Campaign != null && Campaign.CollisionOff);   // PlayerEgo+0x144
+                            || (Campaign != null && Campaign.CollisionOff) || SpaceHooks.Gunner;   // PlayerEgo+0x144
             Collision.ignoreGate = Navigation.GoingToGate;
             // Hostiles, or a radio line on screen, block fast-forward (MGame::OnUpdate).
             Navigation.FastForwardRadioBlocked = (Traffic != null && Traffic.ChatterVisible != null)

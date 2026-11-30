@@ -63,10 +63,10 @@ namespace GoF2Remake.Flight
         public static readonly InputAction Steer, Throttle, Brake, Boost, LevelOut, Roll, StrafeLeft, StrafeRight, DodgeLeft, DodgeRight, Drill,
             FirePrimary, FireSecondary, SwitchSecondary, UnlockTarget, Action, AutopilotMenu, ActionsMenu, Wingmen, KhadorDrive, FastForward,
             Camera, CockpitView, TurretView, AutoTurret, Cloak, TimeExtender, MouseSteering, Chat, ChatSend, ChatChannel, Screenshot,
-            HudToggle, MultiplayerWindow, DistressCall,
+            HudToggle, MultiplayerWindow, DistressCall, VoiceTalk, VoiceSquad,
             Thrust, StrafeAxis, Hover, Dampeners, FreeLookHold, Drift, TravelBoost,
             Device1, Device2, Device3,
-            Headlights, RecordVideo;
+            Headlights, RecordVideo, PrimaryGroup, ThrottleLever;
 
         static string X(string key, string english) => Localization.Extra(key, english);
 
@@ -143,6 +143,12 @@ namespace GoF2Remake.Flight
             // Added last: the saved overrides are by action and binding index.
             MultiplayerWindow = Button("multiplayerWindow", () => X("ctlMultiplayerWindow", "Multiplayer window"), "<Keyboard>/n", null, null);
             DistressCall = Button("distressCall", () => X("ctlDistressCall", "Distress call (multiplayer)"), null, null, null);
+            // Remake multiplayer voice chat (NetVoice, Settings.VoiceMode): talk to the pilots nearby / to the squad, held (or
+            // pressed, in its toggle mode). P and O are free in every layout; no controller default (every button is taken):
+            // Options > Controls binds one, phones have the chat's mic buttons. Read from the devices (HeldNow): the station
+            // has no flight map.
+            VoiceTalk = Button("voiceTalk", () => X("ctlVoiceTalk", "Voice: talk (multiplayer)"), "<Keyboard>/p", null, null);
+            VoiceSquad = Button("voiceSquad", () => X("ctlVoiceSquad", "Voice: squad radio (multiplayer)"), "<Keyboard>/o", null, null);
             // Remake: the free flight's own rows (Settings.FlightStyle, FreeFlight; unbound in the original layout, which doesn't
             // read them), and free look while held (both styles).
             Thrust = Composite("thrust", () => X("ctlThrust", "Thrust"), InputActionType.Value, "Axis", "1DAxis",
@@ -172,6 +178,23 @@ namespace GoF2Remake.Flight
             // Remake (2026-11-28): the built-in screen recorder's start / stop (UI.ScreenRecorder), any scene; F9 like the
             // overlays' record keys. Added last: the saved overrides are by action and binding index.
             RecordVideo = Button("recordVideo", () => X("ctlRecordVideo", "Record video (start / stop)"), "<Keyboard>/f9", null, null);
+            // Remake (players' request 2026-10-16): which primaries fire, all / the damage guns / the EMP guns
+            // (WeaponSystem.CyclePrimaryGroup); J, unused elsewhere, no controller default (every button is taken).
+            PrimaryGroup = Button("primaryGroup", () => X("ctlPrimaryGroup", "Switch primary weapons"), "<Keyboard>/j", null, null);
+            // Remake (HOTAS): an analog lever or slider, its position the throttle (ShipController); unbound, the controller
+            // column only, an axis.
+            ThrottleLever = Map.AddAction("throttleLever", InputActionType.Value);
+            ThrottleLever.expectedControlType = "Axis";
+            {
+                var row = new ControlRow { id = "throttleLever", label = () => X("ctlThrottleLever", "Throttle lever (axis)"), action = ThrottleLever, padType = "Axis" };
+                row.slots[2] = new[] { Add(ThrottleLever, null, PadGroup) };
+                rows.Add(row);
+            }
+            // Remake (players' request 2026-10-24, flight sticks / HOTAS): a joystick steers with its stick and fires with its
+            // trigger out of the box (the only controls every joystick has; the Input System's stick deadzone, Options
+            // "Stick deadzone", applies). Not in a slot, so not rebindable; the controller column takes joystick controls too.
+            Steer.AddBinding("<Joystick>/stick", groups: PadGroup);
+            FirePrimary.AddBinding("<Joystick>/trigger", groups: PadGroup);
 
             bool Free() => FlightStyles.IsFree(loadedStyle);
             bool Es2() => loadedStyle == FlightStyles.Free;
@@ -574,6 +597,21 @@ namespace GoF2Remake.Flight
             return false;
         }
 
+        /// <summary>A control bound to 'action' is held down now, read from the devices themselves (works while the map is off,
+        /// in the station too: NetVoice's talk keys).</summary>
+        public static bool HeldNow(InputAction action)
+        {
+            if (action == null) return false;
+            foreach (var b in action.bindings)
+            {
+                if (b.isComposite || b.isPartOfComposite || string.IsNullOrEmpty(b.effectivePath)) continue;
+                using (var controls = InputSystem.FindControls(b.effectivePath))
+                    foreach (var c in controls)
+                        if (c is ButtonControl button && button.isPressed) return true;
+            }
+            return false;
+        }
+
         /// <summary>The first bound slot's text for the keyboard or the controller ("" = none): the flight hints' #KEY_ tokens.</summary>
         public static string KeyText(InputAction action, bool pad)
         {
@@ -662,15 +700,19 @@ namespace GoF2Remake.Flight
             if (IsPad(slot))
             {
                 bool wholeStick = single && row.padType == "Vector2";
+                bool wholeAxis = single && row.padType == "Axis";   // remake: the throttle lever takes a whole axis
                 op.WithControlsHavingToMatchPath("<Gamepad>")
-                  .WithExpectedControlType(wholeStick ? "Vector2" : "Button");
+                  .WithControlsHavingToMatchPath("<Joystick>")   // remake: flight sticks / HOTAS
+                  .WithExpectedControlType(wholeStick ? "Vector2" : wholeAxis ? "Axis" : "Button");
                 if (wholeStick)
                 {
                     // A whole stick (or the D-pad), not one of its directions.
                     foreach (var stick in new[] { "leftStick", "rightStick" })
                         foreach (var dir in new[] { "up", "down", "left", "right" })
                             op.WithControlsExcluding($"<Gamepad>/{stick}/{dir}");
+                    foreach (var dir in new[] { "up", "down", "left", "right" }) op.WithControlsExcluding($"<Joystick>/stick/{dir}");
                 }
+                else if (wholeAxis) op.WithMagnitudeHavingToBeGreaterThan(0.2f);   // moved, not resting
                 else
                 {
                     // A stick pushed one way is a button too (right stick up / down for the throttle); pushed past half
@@ -679,6 +721,7 @@ namespace GoF2Remake.Flight
                     foreach (var stick in new[] { "leftStick", "rightStick" })
                         foreach (var axis in new[] { "x", "y" })
                             op.WithControlsExcluding($"<Gamepad>/{stick}/{axis}");
+                    foreach (var axis in new[] { "x", "y" }) op.WithControlsExcluding($"<Joystick>/stick/{axis}");
                 }
             }
             else

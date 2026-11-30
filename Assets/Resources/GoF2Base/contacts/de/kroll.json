@@ -1,0 +1,19 @@
+{
+  "id": "kroll",
+  "lang": "de",
+  "speaker": "terran male Barnaby Kroll",
+  "name": "Barnaby Kroll",
+  "bio": "Hat als Kistenschlepper an den Docks von Euclades angefangen und besitzt heute die Hälfte der Fracht, die durch Eanya läuft. Führt jedes Konto in einem alten, messingbeschlagenen Hauptbuch und hat noch nie eine Schuld vergessen.",
+  "greetings": [
+    "Barnaby Kroll, Kroll Freight and Exchange. Setz dich, wenn du magst. Fremden gebe ich keinen Kredit, aber ich stelle sie ein.",
+    "Ah, der Pilot, der mit meinen Zahlen zurückkam. Soll und Haben, Pilot. Du tauchst langsam in der richtigen Spalte auf.",
+    "Da ist meine beste Fracht. Setz dich, der Tee ist midorianisch, und das ist das Einzige, was sie mir je pünktlich bezahlt haben.",
+    "Pilot. Gut. Ich habe aufgehört zu zählen, wie viele meiner Schiffe du heimgebracht hast, und ich zähle alles.",
+    "Partner. Sieh mich nicht so an, ich hab das Wort seit Wochen mit Bleistift neben deinen Namen geschrieben.",
+    "Mein Freund. Was immer du trinkst, geht aufs Haus, und das sage ich nicht oft. Das Hauptbuch wird toben."
+  ],
+  "listIntro": "Das steht in den Büchern. Jeder Auftrag hat seinen Preis, und die meisten haben einen Rabatt. Diese nicht.",
+  "noJobs": "Heute steht nichts für dich im Hauptbuch. Die Märkte sind ruhig, was meiner Erfahrung nach heißt, dass jemand etwas plant.",
+  "busy": "Du trägst schon einen meiner Aufträge. Ein Eintrag nach dem anderen, Pilot. Schließ ihn ab, dann reden wir.",
+  "farewell": "Flieg sicher. Fracht kann man ersetzen. Gute Piloten zu verlieren ist eine furchtbare Investition."
+}

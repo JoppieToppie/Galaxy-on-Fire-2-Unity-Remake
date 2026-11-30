@@ -183,9 +183,10 @@ simulates an orbit's traffic) and `ship_combat.md` (+ `Reference/tools/combat/co
   particles material at `_Glow` 7 (the shared one 2.5: the original's gamma-space additive blending saturates the plume
   to white, the linear pipeline doesn't), so the plume is the original's bright three-lobed flame and covers the engine
   glow's dashed ring (before: thin, dim plumes with the glow discs showing). Remake (#85, `ShipExhaust.PlumeSetback`):
-  the plume starts a quarter of a particle's size
+  the plume starts a tenth of a particle's size
   behind the anchor: from the side or a rear corner the newest camera-facing quad lay over the engine housing (the Dark
-  Angel's); half the size cleared it but uncovered the glow rings in the chase view. Each particle's cell is copied out
+  Angel's); half the size cleared it but uncovered the glow rings in the chase view, and a quarter (2026-10-10 to
+  2026-11-30) left a gap behind the nozzles from the side (Discord "Thruster fire gap"). Each particle's cell is copied out
   of particles.png into its own 128 px render texture (clamped, its own mipmaps, `ShipExhaust.CellMaterial`): the glows
   are the atlas's top row with the trail strips right under them, and with the fx atlases' mipmaps a UV inset only held
   at full size, so lines showed under the plume. Only the cell's middle is copied (`CellInset`: 10 texels off each side,
@@ -455,6 +456,26 @@ battle spawns in 156 ms with its hulls.
   the first entry it carries: the item's look, fired every reloadMs (0: `NpcTables.GunReloadMs`; `MakeGun`'s reload), its
   shot `gunBase` x `PrimaryShotFactor` = factor x reloadMs / GunReloadMs, so `factor` is its damage a second against the
   game's NPC gun at the same level. The Chorus importer writes each hull's blueprint gun against the Circle fighter's.
+  Remake option (players' request 2026-10-24; Options > Gameplay "Enemy fighters fire missiles", `Settings.NpcMissiles`,
+  session rule `npcmissiles` / `-npcmissiles`, off in both presets): a fighter (not a wingman) without a secondary
+  carries one at `NpcShip.NpcMissileShare` = difficulty / 2 (Easy none, Normal 25 %, Hard 50 %, Extreme 75 %), the
+  highest-tech original rocket / missile (sorts 4 / 5) of tech 1 + rank / 2 at most (`NpcMissileItem`), at x1.
+- **Enemy shields** (remake option, players' request 2026-10-20; Options > Gameplay "Enemy shields", `Settings.NpcShields`,
+  session rule `npcshields` / `-npcshields`, off in both presets; the original's NPCs have hull only): a fighter, not a
+  freighter, fixed object, turret or wingman, without a shield of its own gets `NpcShip.NpcShield` = hull / 3 (the hull
+  already x the difficulty), recharging in 20 s (`NpcShieldRechargeMs`), written into its spec so the proxies have it.
+- **Enemies by system danger** (remake option, players' request 2026-10-20 "Static NPC ship & Loot scaling"; Options >
+  Gameplay, `Settings.SystemScaling`, session rule `systemscaling` / `-systemscaling`, off in both presets): in an ordinary
+  orbit (not a campaign level or a freelance mission's) the NPC formulas take `NpcTables.NpcRank` = the system's level
+  instead of `Session.Rank`: `RollSystemRank`, by `GalaxyMap.SecurityOf` (Dangerous 16, Risky 11, Average 6, Secure 2,
+  +-3 at random, 0..20), rolled once a visit in `SpaceLevel` (`SystemRank` / `SystemSecurity`, -1 off; MenuBackground
+  clears them). It feeds hull, EMP, gun damage, raider counts and the traffic plan's rank rules, the Void orbit's count,
+  the pirate events' tier and boss, capital ship turrets / subsystems, NPC missiles and the mod loadouts' rank windows.
+  Loot (`RollLoot`, which never followed the rank) by `LootStep` = 2 - security: Dangerous one entry more and tech below
+  10, Risky below 9, Average the original's below 8, Secure below 7. Missions, cruise and rift encounters keep the
+  player's level. The base levels are `GalaxyMap.SystemLevel` (Game): the star map shows "enemies level ~N" beside the
+  security (`StarMapOverlay.SetSecurity`), the pirate board rolls its tier and bounty from it (`PirateReports.Make`), and
+  a Most Wanted criminal's hull takes `NpcRank` (`TrafficPlanSpecials.AddWanted`; its bounty is wanted.json's).
 - **Missile warning and evasion** (remake; the original has neither): any homing missile (Missile, ClusterMissile,
   Thermo kinds) locked on a boosting or cloaked player loses its lock for good and flies straight on (`Gun.Update`:
   `Bullet.lockLost`, `Target.ShakesMissiles` = `boosting` || `cloaked`, set by `ShipController` / `PlayerCloak` for the
@@ -494,6 +515,9 @@ battle spawns in 156 ms with its hulls.
   **Tractor auto modes** (attr 23, `Radar::Radar` +0x1aa / +0x1ab): 1 (AB-3 Kingfisher) the nearest crate on screen at
   once, 2 (AB-4 Octopus) any crate at once, even off screen and on the autopilot; crates only, never ships. Remake, for
   mods: `tractorTargets` (attr 122) pulls several crates at once without the lock (see "Mods", A modder's requests).
+  Remake (players' request, 2026-11-29: stray ore filling the hold): the pause menu's Jettison page switches a cargo item
+  to "leave it floating" (`Settings.TractorSkips` / `SetTractorSkip`, PlayerPrefs `tractorSkip`: `Session.ItemRef`s); the
+  auto modes and the extra beams pass its crates by (`CombatRadar.Skipped`, the crate's first cargo entry); a lock takes them.
 - **Disruptor vs shields** (remake, a players' request 2026-10-16; its description says it destabilizes shields, which the
   original never made true): a player weapon's hit on a shield counts x `Gun.ShieldFactor` (items.json stat `shieldDamage`,
   attr 124, a percentage; the Disruptor Laser 183 and items based on it 200), the part the shield doesn't absorb going on

@@ -31,6 +31,16 @@ namespace GoF2Remake.Modding
                 throw new ModJsonException($"{ModJson.Where(token, file)}: \"dockingRole\" must be \"internal\" or \"external\"");
         }
 
+        /// <summary>Remake (ShipData.noMining / noHacking / noObjectDocking): ships.json "canMine", "canHack",
+        /// "canDockObjects" (true / false; left out = as before).</summary>
+        public static void ApplyLimits(ShipData ship, JObject o, string file)
+        {
+            if (ModJson.Has(o, "canMine")) ship.noMining = !ModJson.Bool(o, "canMine", true, file);
+            if (ModJson.Has(o, "canHack")) ship.noHacking = !ModJson.Bool(o, "canHack", true, file);
+            if (ModJson.Has(o, "canDockObjects")) ship.noObjectDocking = !ModJson.Bool(o, "canDockObjects", true, file);
+            if (ModJson.Has(o, "turretHitpoints")) ship.turretHitpoints = Math.Max(0, ModJson.Int(o, "turretHitpoints", 0, file));
+        }
+
         /// <summary>Apply an optional role; null or an empty string clears an earlier mod's setting.</summary>
         public static void ApplyShip(ShipData ship, JObject o)
         {

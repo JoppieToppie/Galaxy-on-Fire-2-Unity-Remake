@@ -1,0 +1,19 @@
+{
+  "id": "petrak",
+  "lang": "es",
+  "speaker": "terran female Chief Engineer Iva Petrak",
+  "name": "Jefa de ingenieros Iva Petrak",
+  "bio": "Jefa de ingenieros de los astilleros de Lopat, ex de la armada, directa como una placa de casco. Hace doce años una junta de la armada culpó a su reactor de la pérdida de un portanaves prototipo, y desde entonces no ha dejado de medir ese veredicto en busca de fallos.",
+  "greetings": [
+    "¿Vuelas? Bien. Siéntate, no saludes. Mido a la gente como a las piezas: por sus tolerancias.",
+    "Has vuelto. La gente que vuelve es más rara que las buenas bobinas.",
+    "Chispas. Sí, ahora ese es tu nombre. Lo ha decidido el astillero. Yo no se lo he impedido.",
+    "Ahí estás. Tengo la tetera al fuego. Yo no suelo tener la tetera al fuego.",
+    "Socio. Acerca una caja. Tengo un problema con tu nombre escrito.",
+    "Chispas. Ahora el astillero se para por ti, ¿sabes? Y yo también. Siéntate, el té está caliente."
+  ],
+  "listIntro": "Órdenes de trabajo. Léelas dos veces, elige una. Mide dos veces, quema una.",
+  "noJobs": "No hay nada en el tablón. Todo aguanta. Eso nunca dura, así que disfrútalo.",
+  "busy": "Ya estás con uno de los míos. Termínalo. El trabajo a medias es lo que hace que las naves se desmonten.",
+  "farewell": "Vuela dentro de tolerancia. Y tráeme las piezas de la nave de una pieza. Las tuyas también."
+}

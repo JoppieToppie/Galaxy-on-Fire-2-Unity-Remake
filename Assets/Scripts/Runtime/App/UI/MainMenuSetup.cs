@@ -169,9 +169,20 @@ namespace GoF2Remake.UI
                 pendingEconomy = pendingEconomy == Economy.Android ? Economy.Default : Economy.Android;
                 RefreshEconomyToggle();
             });
-            Bind("gameOptionsStart", () => OpenPanel("remakeOptionsPanel"));
+            // Remake (the new game's rework, 2026-11-29): one New game page (difficulty, the big choices, Start); the other
+            // rules on the All rules page (gameOptionsPanel, its Done back to it). remakeOptionsPanel's toggles live there too.
+            Bind("gameOptionsStart", () => OpenPanel("difficultyPanel"));
             Bind("remakeOptionsStart", () => BeginGame(pendingEconomy));
-            Bind("tutorialToggle", () => { tutorialsNext = !tutorialsNext; RefreshTutorialToggle(); });
+            Bind("newGameStart", () => BeginGame(pendingEconomy));
+            Bind("moreRulesButton", () => { RefreshModOptions(); OpenPanel("gameOptionsPanel"); });
+            Bind("remakeQuickToggle", () =>
+            {
+                bool all = (remakeRulesNext & SavedGameRules.RemakeContent) == SavedGameRules.RemakeContent;
+                remakeRulesNext = all ? remakeRulesNext & ~SavedGameRules.RemakeContent : remakeRulesNext | SavedGameRules.RemakeContent;
+                RefreshSavedRuleToggles();
+            });
+            Bind("crewQuickToggle", () => { remakeRulesNext ^= SavedGameRules.Crew; RefreshSavedRuleToggles(); });
+            Bind("tutorialToggle", () => { tutorialsNext = !tutorialsNext; RefreshTutorialToggle(); RefreshNewGamePage(); });
             Bind("kaamoStackingToggle", () => { kaamoStackLimitNext = (kaamoStackLimitNext + 1) % (SessionRules.DefaultKaamoLevel + 1); RefreshKaamoRules(); });
             Bind("kaamoVipToggle", () => { kaamoVipNext = !kaamoVipNext; RefreshKaamoRules(); });
             void BindRemakeRule(string id, SavedGameRules rule) =>
@@ -180,10 +191,13 @@ namespace GoF2Remake.UI
             BindRemakeRule("capitalShips", SavedGameRules.CapitalShips);
             BindRemakeRule("derelictWrecks", SavedGameRules.DerelictWrecks);
             BindRemakeRule("khadorSlipstream", SavedGameRules.KhadorSlipstream);
+            BindRemakeRule("stasisCradle", SavedGameRules.StasisCradle);
+            BindRemakeRule("crew", SavedGameRules.Crew);
+            BindRemakeRule("facilities", SavedGameRules.Facilities);
             Bind("blueprintAutocompleteToggle", () => { autocompleteNext = !autocompleteNext; RefreshSavedRuleToggles(); });
             Bind("cloakBayToggle", () => { cloakBayNext = !cloakBayNext; RefreshSavedRuleToggles(); });
             Bind("kaamoToggle", () => { KaamoFromStart = !KaamoFromStart; RefreshKaamoToggle(); });
-            Bind("hardcoreToggle", () => { hardcoreNext = !hardcoreNext; RefreshHardcoreToggle(); });
+            Bind("hardcoreToggle", () => { hardcoreNext = !hardcoreNext; RefreshHardcoreToggle(); RefreshNewGamePage(); });
             Bind("medalsToggle", () => { noMedalsNext = !noMedalsNext; RefreshMedalsToggle(); });
             Bind("ngPlusToggle", () => { newGamePlus = !newGamePlus && ngPlusSave != null; RefreshNgPlus(false); });
             // The Supernova Challenge (293, SupernovaChallenge): its description (298) asks "Start Supernova Challenge?".
@@ -191,6 +205,7 @@ namespace GoF2Remake.UI
             RegisterDeleteHold(Bind("dialogYes", ConfirmDialog));
             Bind("dialogNo", () => { var a = dialogNo; CloseDialog(); a?.Invoke(); });
             Bind("dialogAlt", () => { var a = dialogAlt; CloseDialog(); a?.Invoke(); });
+            Bind("dialogAlt2", () => { var a = dialogAlt2; CloseDialog(); a?.Invoke(); });
 
             foreach (var (tab, pg) in OptionPages) Bind(tab, () => SelectTab(pg));
             Bind("optionsDefaults", ShowResetChoice);   // 497: asks first (this tab or every tab)
@@ -246,6 +261,7 @@ namespace GoF2Remake.UI
             root.Query<Button>(className: "back-button").ForEach(b => { if (b.name != "optionsDefaults" && b.name != "optionsApply") InputGlyph.PadPrompt(b, PadButton.B); });
             InputGlyph.PadPrompt(root.Q<Button>("dialogYes"), PadButton.A, true);
             InputGlyph.PadPrompt(root.Q<Button>("dialogAlt"), PadButton.A, true);
+            InputGlyph.PadPrompt(root.Q<Button>("dialogAlt2"), PadButton.A, true);
             InputGlyph.PadPrompt(root.Q<Button>("dialogNo"), PadButton.B);
             PadKeyboard.Attach(root);   // a controller's keyboard for the text fields (docs/UI-DESIGN.md "Text entry")
             KeyboardLift.Watch(root);   // phones: the focused text field kept above the on-screen keyboard

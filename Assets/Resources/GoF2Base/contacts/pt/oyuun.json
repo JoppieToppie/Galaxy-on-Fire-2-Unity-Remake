@@ -1,0 +1,19 @@
+{
+  "id": "oyuun",
+  "lang": "pt",
+  "speaker": "midorian female Mother Oyuun",
+  "name": "Mãe Oyuun",
+  "bio": "Uma cirurgiã de campanha midoriana da velha guerra que hoje dirige o Hearth, uma rede de socorro com hospitais, orfanatos e tênderes para as colônias externas. Serve chá para todo mundo, chama todo mundo de 'criança' e guarda um colar de contas, uma para cada nave que não conseguiu trazer para casa.",
+  "greetings": [
+    "Sente-se, criança. Chá primeiro, depois trabalho. Essa é a regra desta casa. Hum. Seus olhos estão contando os meus créditos. Veremos.",
+    "Ah, você voltou. Bom. Servi duas xícaras esta manhã e odeio desperdiçar chá.",
+    "Aí está você. Sente-se na cadeira boa, não nessa, ela bambeia. Meu colar de contas não cresceu desde que você começou a voar para mim.",
+    "Minhas mãos. Sim, é assim que te chamo agora. As minhas tremem demais para o trabalho; as suas não. Sente-se, me conte tudo.",
+    "Parceiro. Parei de contar as xícaras que sirvo para você, e em Mido é assim que sabemos que alguém é da família.",
+    "Parente do Hearth. Essa cadeira é sua, para sempre. Não bambeia. Eu verifiquei. Sente-se, e deixe uma velha sentir orgulho de você."
+  ],
+  "listIntro": "As colônias estão sempre doentes de alguma coisa. Eis o que está queimando, quebrando ou tossindo hoje. Escolha com cuidado.",
+  "noJobs": "Nada hoje, criança. Dias tranquilos são raros, então beba o seu chá devagar e não provoque o universo.",
+  "busy": "Você já está levando um dos meus doentes, criança. Termine esse primeiro. Um paciente de cada vez, é assim que os mantemos vivos.",
+  "farewell": "Vá com cuidado. Créditos são contados. Vidas são lembradas."
+}

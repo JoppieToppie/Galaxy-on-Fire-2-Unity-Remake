@@ -49,6 +49,27 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void StationFacilitiesAreCheckedLikeTheRest()
+        {
+            // A multiplayer profile's upload comes through TryParse too: a broken facility never reaches the rules.
+            static Facility Ok() => new Facility { station = 78, item = 155, tier = 2, readyAt = 5f, since = 5f, stored = 12f };
+            var good = Valid();
+            good.facilities = new List<Facility> { Ok(), new Facility { station = 3, item = Facilities.CreditsItem, tier = 1 } };
+            Assert.IsTrue(Parse(JsonUtility.ToJson(good), out var parsed, out string problem), problem);
+            Assert.AreEqual(2, parsed.facilities.Count);
+            StringAssert.Contains("facility", Refusal(s => s.facilities = new List<Facility> { Ok(), Ok() }), "two at one station");
+            StringAssert.Contains("facility", Refusal(s => { var f = Ok(); f.station = 9999; s.facilities = new List<Facility> { f }; }));
+            StringAssert.Contains("facility", Refusal(s => { var f = Ok(); f.item = 9999; s.facilities = new List<Facility> { f }; }));
+            StringAssert.Contains("facility", Refusal(s => { var f = Ok(); f.tier = 4; s.facilities = new List<Facility> { f }; }));
+            StringAssert.Contains("facility", Refusal(s => { var f = Ok(); f.stored = -1f; s.facilities = new List<Facility> { f }; }));
+            StringAssert.Contains("facility", Refusal(s => { var f = Ok(); f.since = float.NaN; s.facilities = new List<Facility> { f }; }));
+            StringAssert.Contains("facility", Refusal(s => { var f = Ok(); f.bay = 1; s.facilities = new List<Facility> { f }; }), "a second spot only at the Valkyrie");
+            var home = Valid();   // the Valkyrie's two spots (Valkyrie.HomeBays), none of them a slot
+            home.facilities = new List<Facility> { new Facility { station = Valkyrie.Station, item = 155, tier = 1 }, new Facility { station = Valkyrie.Station, bay = 1, item = 155, tier = 1 } };
+            Assert.IsTrue(Parse(JsonUtility.ToJson(home), out _, out problem), problem);
+        }
+
+        [Test]
         public void AFileTheGameWroteIsAccepted()
         {
             Session.Credits = 5;

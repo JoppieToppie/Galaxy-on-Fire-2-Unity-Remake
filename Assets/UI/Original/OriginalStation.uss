@@ -1131,3 +1131,8 @@
 .ui-style-original .player-station-section-title {
     color: var(--gof-cyan);
 }
+
+/* The ranked list (GoF2Common "ranked menu lists"): the original's bars are all alike, no hairline. */
+.ui-style-original .station-buttons .list-divider {
+    display: none;
+}

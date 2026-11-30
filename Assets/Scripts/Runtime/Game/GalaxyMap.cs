@@ -170,6 +170,10 @@ namespace GoF2Remake.Data
         public static bool DeathPenaltiesApply(SystemData s, int kaamoState, bool pirate) =>
             s != null && (pirate || SecurityOf(s, kaamoState) < 3);
 
+        /// <summary>Remake option (Settings.SystemScaling): a system's enemy level by its security (0 Dangerous .. 3 Secure):
+        /// 16 / 11 / 6 / 2 (Flight.NpcTables.RollSystemRank adds +-3 a visit; the star map and the pirate board show it).</summary>
+        public static int SystemLevel(int security) => new[] { 16, 11, 6, 2 }[Mathf.Clamp(security, 0, 3)];
+
         public static bool HasOwner(int system) => system != 23 && system != 24 && system != 26 && system != 32 && system != 33;
 
         /// <summary>The galaxy-view sun sprite position (game units).</summary>
@@ -323,7 +327,7 @@ namespace GoF2Remake.Data
             if (freeJumps) return 0;
             int cells = extreme ? n * 2 : n;
             if (drive != null && drive.cellsFactor != 1f) cells = Mathf.CeilToInt(cells * drive.cellsFactor);
-            return cells;
+            return Career.JumpCells(cells);   // remake: the career's Navigator
         }
 
         public static int CellsInCargo() => Session.Cargo.Find(s => s.item == EnergyCellItem)?.amount ?? 0;

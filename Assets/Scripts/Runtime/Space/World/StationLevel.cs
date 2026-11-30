@@ -264,7 +264,8 @@ namespace GoF2Remake.World
             {
                 if (preview.def.hangar) customHangar = preview; else customBar = preview;
             }
-            Session.VisitedStations.Add(station);   // Galaxy::setVisited: the star map's "Already visited"
+            bool firstVisit = Session.VisitedStations.Add(station);   // Galaxy::setVisited: the star map's "Already visited"
+            Career.Docked(station, firstVisit);   // remake multiplayer career: a new station, a different one
             // Docking repairs the ship (the original launches with Status hull / shield / armor = -1, "full", StarMap::
             // depart; assumed for every launch) and autosaves (ModStation::autosave).
             // Survivor medal: the hull % this ship arrived with (before the repair).

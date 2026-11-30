@@ -163,7 +163,11 @@ namespace GoF2Remake.World
             hit.lastNpcWeapon = g.itemIndex;
             hit.Damage(dmg, true, g.bullets[bullet].velocity, 1f, g.damageType);
             hit.lastNpcWeapon = -1;
-            if (IsWingman && wasAlive && !hit.Alive && !hit.isPlayer) WingmanSays(WingmanCrew.Kill, 0.5f);   // remake mods: its crew's lines
+            if (IsWingman && wasAlive && !hit.Alive && !hit.isPlayer)
+            {
+                if (crewMember != null) CrewKill();   // remake (Data.Crew): experience, now and then a line
+                else WingmanSays(WingmanCrew.Kill, 0.5f);   // remake mods: its crew's lines
+            }
             // remake mods: a webber's hit slows the player's ship (NpcRoles)
             if (Role == NpcRoles.Role.Webber && hit.isPlayer && Target.hostileToPlayer) hit.SlowBy?.Invoke(Random.Range(NpcRoles.WebMinMs, NpcRoles.WebMaxMs), NpcRoles.WebSpeedFactor, false);
             if (g.emp > 0f) EmpBreaksCloak(hit);
@@ -291,9 +295,10 @@ namespace GoF2Remake.World
                 int bp = Modding.ModBlueprints.RollDrop(Race, Spec.ship);
                 if (bp >= 0 && !Crate.HoldsAny(bp)) Crate.Spawn(transform.position, new[] { new ItemStack(bp, 1) }, Race, Crate.LookJunk);
             }
-            if (IsWingman) Wingmen.Died(Target.displayName);   // Level::wingmanDied: gone from the contract
+            if (IsWingman && crewMember != null) CrewDied();   // remake (Data.Crew): gone for good, a cry, then static
+            else if (IsWingman) Wingmen.Died(Target.displayName);   // Level::wingmanDied: gone from the contract
             // remake mods (wingmen.json): another wingman tells of it; the player shot down what was after a wingman
-            if (IsWingman) traffic.LivingWingmen.Find(w => w != this)?.WingmanSays(WingmanCrew.Lost);
+            if (IsWingman && crewMember == null) traffic.LivingWingmen.Find(w => w != this)?.WingmanSays(WingmanCrew.Lost);
             else if (!Target.killedByNpc && target != null && target.wingman) target.GetComponent<NpcShip>()?.WingmanSays(WingmanCrew.Thanks);
             if (Spec.ship == 14 && !Target.killedByNpc) Achievements.Progress(39, ++Session.BattleshipsDestroyed);   // Status+0x118
             Current = State.Dying;

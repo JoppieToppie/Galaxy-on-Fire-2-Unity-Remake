@@ -217,7 +217,7 @@ slots, ship heights, fighters per race, music) are in `StationTables`.
   as it is, so a fly-in starts with the menu away and a ship simply on its pad shows it at once); its conversations,
   fines, medals and hints wait until the ship has landed; any key / tap / button skips the flight. `HangarTraffic`: the
   parked ships (the original's 0..max) come and go every 12-35 s (landings likelier the emptier the hangar, at a random
-  parking yaw like the parked ones; not in the owned Kaamo Club, none at the battlestation, max 0); one flight in the
+  parking yaw like the parked ones; not in the owned Kaamo Club; the battlestation's max 5 since its full room, 2026-11-30); one flight in the
   air at a time, the player's included, so nothing collides: the traffic waits for the player, and a departing player
   holds over its pad while an NPC flight finishes.
 - **Parking heights** (remake, `StationTables.PadPivotY`, `Resources/GoF2Data/hangar_heights.json` from **GoF2 > Build >
@@ -372,3 +372,18 @@ slots, ship heights, fighters per race, music) are in `StationTables`.
   layers as solid (it skipped every `_add` as light, and the hulls fell into the pit): every pad lifts the original's
   four ships as the original pads did. Tests `HangarPillarTests` (every pad, 12 pillars). Checked in Play mode at
   Nehébru (station 0): the room, the pads, the player ship's shadow on the turntable.
+- **Battlestation hangar, remodel** (remake, 2026-11-30, the user's `v_hangar_battlestation(_add/_alpha/_emissive).aem`,
+  converted with `convert_remodel.py`): the room made whole (it was open past the camera's view; game x up to ~9170,
+  y up to ~6760). Parts 2 / 35 / 10 / 5 -> 2 / 14 / 5 / 2, replaced in place (same .meta GUIDs; every new part name
+  was in the old file, so the per-mesh prefabs' materials still apply). `_add_part0` is an animated quad at scale 0.01.
+  The old `_add_part32 / 33` fix (`PlaceValkyrieHangarParts`, `PartAnimation.PinLocalX`) went with them. The forcefield
+  moved: the lane's gate z 12 -> 54 m (its centre, `_alpha_part1`; height unchanged), then -30 m (2026-11-30, a player's
+  report: ships shrank mid-hangar): the field runs z -55..163 but only z < -15 is in the hangar camera's view, so from
+  its centre a departing ship left the view, and shrank, 190-325 m inside the room; through the strip in view the shrink
+  starts 41 m before the field from every pad (measured with `HangarFlight.Departure` in Play mode). Hangar heights rebuilt (only
+  hangar 8's entries changed). Checked in Play mode at station 101: the room, its textures, the turntable ship.
+  Pads: a 3 x 2 grid of 86 m pads (centres from `_emissive_part1`'s rims, glass tops `_alpha_part4` at 0.7 m), the
+  turntable and five more: parked slots 0-4 game (2298, 0, 7), (4588, 0, 7), (8, 0, -2177), (2298, 0, -2177),
+  (4588, 0, -2177) (`ParkedMax` 0 -> 5, so the NPC traffic lands there too; the original's one slot (4096, 0, 0) was in
+  the partial room). Hangar heights rebuilt (lifts on the new pads match the turntable's). Checked: five parked ships,
+  each centred on its pad.

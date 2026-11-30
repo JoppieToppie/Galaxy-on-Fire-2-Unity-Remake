@@ -81,6 +81,13 @@ namespace GoF2Remake.Flight
                    Mathf.Abs(Vector3.Dot(direction, gunNode.up)) <= AlignmentToleranceRad;
         }
 
+        /// <summary>The yaw turn (radians, + = Yaw's way) from the barrel to 'direction', both seen along the base's yaw axis.</summary>
+        float YawError(Vector3 direction)
+        {
+            var axis = yawNode.up;
+            return Vector3.SignedAngle(Vector3.ProjectOnPlane(gunNode.forward, axis), Vector3.ProjectOnPlane(direction, axis), axis) * Mathf.Deg2Rad;
+        }
+
         /// <summary>The original's step (PlayerTurret::handleRotation): a fixed-rate turn while the aim is outside the 0.05
         /// dead zone (or behind), aligned inside it.</summary>
         bool StepOriginal(Vector3 world, float dtMs)

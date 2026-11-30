@@ -245,6 +245,7 @@ namespace GoF2Remake.World
                 && ship.Target.lastPlayerWeapon == 179 && Session.StoryMission != null)
                 Session.StoryMission.value++;
             if (!byPlayer) return;
+            if (ship.Target.hostileToPlayer && !ship.IsWingman) CrewAssists();   // remake (Data.Crew)
             // Player::damage: no standing change for a kill in the black market (Loma); the kill still counts
             // (Level::enemyDied's incKills, PlayerFighter::update's incPirateKills).
             if (!blackMarket) Standing.ApplyKill(ship.Race, SystemRace);
@@ -257,14 +258,20 @@ namespace GoF2Remake.World
                 }
                 else emergencyKills = 0;
                 CountKill(ship);
-                if (ship.Race == Standing.Pirate) Session.PirateKills++;
+                if (ship.Race == Standing.Pirate) { Session.PirateKills++; Career.Note(Deed.PirateKill, 1, 0); }
             }
         }
+
+        /// <summary>Remake (the multiplayer career): a kill's renown, more for a Most Wanted criminal, a capital ship and a
+        /// pirate event's ship (by its tier).</summary>
+        static int KillRenown(NpcShip ship) =>
+            ship.Spec.wantedIndex >= 0 ? 60 : ship.Spec.capital != 0 ? 50 : ship.Spec.pirateEvent != 0 ? 10 + 8 * Mathf.Max(1, ship.Spec.eventTier) : Career.RenownOf(Deed.Kill);
         /// <summary>Level::enemyDied: Status::incKills; without a scanner also Status+0x11c (medal 40 Blindfolded Killer).
         /// Remake (the mods' medals: killswith(item) / killed(ship)): the kill by its last hit's weapon and by the ship type.</summary>
         void CountKill(NpcShip ship)
         {
             Session.Kills++;
+            Career.Note(Deed.Kill, 1, KillRenown(ship));
             void Tally(string key) => Session.KillTally[key] = (Session.KillTally.TryGetValue(key, out int n) ? n : 0) + 1;
             if (ship.Target.lastPlayerWeapon >= 0) Tally("with:" + Session.ItemRef(ship.Target.lastPlayerWeapon));
             if (ship.Spec.ship >= 0) Tally("ship:" + Session.ShipRef(ship.Spec.ship));

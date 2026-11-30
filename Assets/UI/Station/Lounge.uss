@@ -64,7 +64,7 @@
     display: none;
     position: absolute;
     right: 40px;
-    top: 228px;   /* under the credits and the cargo below them (.station-funds) */
+    top: 284px;   /* under the credits, the cargo and the level below them (.station-funds) */
     /* Modified: a drawer (LoungePanel.SetDrawer): the arrow tab, then the rows; closed, it slides right by the rows' width
        and only the tab stays on screen (the rows' first 40 px beside it, faded out: SetDrawer turns their picking off). */
     flex-direction: row;

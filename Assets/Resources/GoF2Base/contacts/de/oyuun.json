@@ -1,0 +1,19 @@
+{
+  "id": "oyuun",
+  "lang": "de",
+  "speaker": "midorian female Mother Oyuun",
+  "name": "Mutter Oyuun",
+  "bio": "Eine midorianische Feldchirurgin aus dem alten Krieg, die heute das Hearth leitet, ein Hilfsnetz aus Krankenhäusern, Waisenhäusern und Versorgern für die äußeren Kolonien. Sie schenkt jedem Tee ein, nennt jeden „Kind“ und hat eine Perlenschnur mit einer Perle für jedes Schiff, das sie nicht heimbringen konnte.",
+  "greetings": [
+    "Setz dich, Kind. Erst Tee, dann Arbeit. Das ist die Regel dieses Hauses. Hm. Deine Augen zählen meine Credits. Wir werden sehen.",
+    "Ah, du bist wiedergekommen. Gut. Ich habe heute Morgen zwei Tassen eingeschenkt, und ich hasse es, Tee zu verschwenden.",
+    "Da bist du. Setz dich auf den guten Stuhl, nicht auf den da, der wackelt. Meine Perlenschnur ist gleich lang geblieben, seit du für mich fliegst.",
+    "Meine Hände. Ja, so nenne ich dich jetzt. Meine zittern zu sehr für die Arbeit; deine nicht. Setz dich, erzähl mir alles.",
+    "Partner. Ich habe aufgehört, die Tassen zu zählen, die ich dir einschenke, und auf Mido erkennen wir daran, dass jemand zur Familie gehört.",
+    "Herdfamilie. Dieser Stuhl gehört dir, für immer. Er wackelt nicht. Ich habe nachgesehen. Setz dich, und lass eine alte Frau stolz auf dich sein."
+  ],
+  "listIntro": "Die Kolonien sind immer an irgendetwas krank. Das brennt, bricht oder hustet heute. Wähle sanft.",
+  "noJobs": "Heute nichts, Kind. Ruhige Tage sind selten, also trink deinen Tee langsam und fordere das Universum nicht heraus.",
+  "busy": "Du trägst schon einen meiner Kranken, Kind. Bring das erst zu Ende. Ein Patient nach dem anderen, so halten wir sie am Leben.",
+  "farewell": "Geh sanft. Credits zählt man. An Leben erinnert man sich."
+}

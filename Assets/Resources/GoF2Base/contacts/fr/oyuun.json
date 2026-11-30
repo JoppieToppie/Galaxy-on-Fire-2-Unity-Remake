@@ -1,0 +1,19 @@
+{
+  "id": "oyuun",
+  "lang": "fr",
+  "speaker": "midorian female Mother Oyuun",
+  "name": "Mère Oyuun",
+  "bio": "Chirurgienne de campagne midorienne de l'ancienne guerre, elle dirige aujourd'hui le Foyer, un réseau d'entraide d'hôpitaux, d'orphelinats et de ravitailleurs pour les colonies extérieures. Elle sert le thé à tout le monde, appelle tout le monde « mon enfant » et garde un collier avec une perle pour chaque vaisseau qu'elle n'a pas pu ramener.",
+  "greetings": [
+    "Assieds-toi, mon enfant. Le thé d'abord, le travail ensuite. C'est la règle de cette maison. Hm. Tes yeux comptent mes crédits. Nous verrons.",
+    "Ah, tu es revenu. Bien. J'ai servi deux tasses ce matin et je déteste gaspiller le thé.",
+    "Te voilà. Prends le bon fauteuil, pas celui-là, il est bancal. Mon collier n'a pas gagné une perle depuis que tu voles pour moi.",
+    "Mes mains. Oui, c'est comme ça que je t'appelle maintenant. Les miennes tremblent trop pour ce travail ; les tiennes, non. Assieds-toi, raconte-moi tout.",
+    "Associé. J'ai cessé de compter les tasses que je te sers, et sur Mido, c'est comme ça qu'on sait que quelqu'un fait partie de la famille.",
+    "Enfant du Foyer. Ce fauteuil est à toi, pour toujours. Il n'est pas bancal. J'ai vérifié. Assieds-toi, et laisse une vieille femme être fière de toi."
+  ],
+  "listIntro": "Les colonies sont toujours malades de quelque chose. Voici ce qui brûle, se casse ou tousse aujourd'hui. Choisis avec douceur.",
+  "noJobs": "Rien aujourd'hui, mon enfant. Les jours calmes sont rares, alors bois ton thé lentement et ne tente pas l'univers.",
+  "busy": "Tu portes déjà un de mes malades, mon enfant. Termine d'abord. Un patient à la fois, c'est comme ça qu'on les garde en vie.",
+  "farewell": "Va doucement. Les crédits, on les compte. Les vies, on s'en souvient."
+}

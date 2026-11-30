@@ -130,6 +130,9 @@ namespace GoF2Remake.Modding
             // Strict allow-lists apply even to unclassified ships. Fixed beams do not snap onto targets.
             // Per-mount defense roles: 0 legacy, 1 offensive, 2 balanced, 3 dedicated.
             ["strictShipClass"] = StrictShipClassAttr, ["fixedBeam"] = FixedBeamAttr, ["turretDefenseRole"] = TurretDefenseRoleAttr,
+            // Remake (a players' request, 2026-10-28): the volatile goods' build-up slowed by this percentage while mounted
+            // (Flight.VolatileCargo.DampingAttr; 100 = none at all).
+            ["volatileDamping"] = ItemData.VolatileDampingAttr,
             // items.json's statList names
             ["steerable"] = 15, ["handling"] = 17,
             ["loadingTimeMs"] = 11, ["range"] = 12, ["projectileSpeed"] = 13, ["magnitude"] = 14, ["shieldRegenTime"] = 19,

@@ -85,7 +85,7 @@ namespace GoF2Remake.Tests
             var p = ModProject.Create("Side turret", "tests");
             var s = p.AddOverride(Database.Shared, 28);
             s.Mounts.Clear();
-            var side = new WeaponMount { slotType = 2, position_engine = new[] { 100, 0, 0 }, turretScale = 2.5f };
+            var side = new WeaponMount { slotType = 2, position_engine = new[] { 100, 0, 0 }, turretScale = 2.5f, turretHeading = 45f };
             side.SetTurretUp(new UnityEngine.Vector3(1f, 0f, 0f));
             var under = new WeaponMount { slotType = 2, position_engine = new[] { 0, -50, 0 } };
             under.SetTurretUp(new UnityEngine.Vector3(0f, -1f, 0f));
@@ -101,6 +101,7 @@ namespace GoF2Remake.Tests
             var back = ModProject.Load(p.Folder).Ships.Single().Mounts;
             CollectionAssert.AreEqual(new[] { 1f, 0f, 0f }, back[0].turretUp);
             Assert.AreEqual(2.5f, back[0].TurretScale, "the scale survives a project save and reload");
+            Assert.AreEqual(45f, back[0].TurretHeading, "so does the barrels' rest heading");
             Assert.IsTrue(back[1].TurretHangs);
         }
 

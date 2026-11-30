@@ -47,6 +47,12 @@ namespace GoF2Remake.Multiplayer
                 return nm != null && nm.IsListening ? nm.ServerTime.Time : -1;
             };
 
+            // The multiplayer career (Data.Career, NetCareer) and the world director (NetWorld).
+            NetSession.UtcProvider = () => NetState.Instance != null ? NetState.Instance.UtcNow : -1;
+            GameHooks.WingmatesNearby = NetCareer.MatesInOrbit;
+            GameHooks.CareerDeed = NetCareer.OnDeed;
+            GameHooks.RenownBonus = () => NetWorldClient.RenownBonus;
+
             GameHooks.SquadAcceptRefusal = NetMissions.AcceptRefusal;
             GameHooks.MissionAccepted = NetMissions.OnAccepted;
             GameHooks.MissionShared = NetMissions.Share;
@@ -103,6 +109,7 @@ namespace GoF2Remake.Multiplayer
             GameHooks.ReportReputationDelict = (race, amount) => NetState.Instance?.ReportReputationDelictRpc(race, amount);
             GameHooks.SharedPirateBoard = () => NetState.Instance != null ? NetState.Instance.PirateBoardJson : null;
             GameHooks.SessionRule = NetRules.TryGet;
+            GameHooks.SessionItemBanned = NetGame.ItemBanned;
             GameHooks.RuleChangedByHost = NetRules.HostChanged;
             GameHooks.SessionKaamoLevel = NetRules.TryGetKaamoLevel;
             GameHooks.KaamoLevelChangedByHost = NetRules.HostKaamoLevelChanged;
@@ -245,14 +252,16 @@ namespace GoF2Remake.Multiplayer
             SpaceHooks.DistressArrival = NetDistress.ArrivalNear;
             SpaceHooks.FollowSquadmate = client => NetFollow.Toggle(NetSquad.Find(client));
             SpaceHooks.FollowedSquadmate = () => NetFollow.Following;
+            SpaceHooks.GunnerSeated = () => NetPlayer.Local != null && NetPlayer.Local.GunnerOf != NetGunner.None;
+            SpaceHooks.GunnerHoldsLaunch = NetGunner.HoldsLaunch;
             SpaceHooks.TeleportPose = NetTeleport.TakePose;
             SpaceHooks.ArenaProvider = () => NetArenaClient.Current;
             SpaceHooks.InArenaMatch = () => NetArenaClient.InMatch;
             SpaceHooks.ArenaSpawnPose = NetArenaClient.SpawnPose;
             SpaceHooks.ArenaLevelReady = NetArenaClient.OnLevelReady;
 
-            SpaceHooks.EventNoDocking = () => EventRules.NoDocking;
-            SpaceHooks.EventNoJumps = () => EventRules.NoJumps;
+            SpaceHooks.EventNoDocking = () => EventRules.NoDocking || NetGunner.Aboard;   // a gunner docks with their pilot
+            SpaceHooks.EventNoJumps = () => EventRules.NoJumps || NetGunner.Aboard;
             SpaceHooks.EventNoKhador = () => EventRules.NoKhador;
             SpaceHooks.EventCinematic = () => EventCutscene.Cinematic;
             SpaceHooks.EventInvulnerable = () => EventCutscene.Invulnerable;

@@ -1,0 +1,19 @@
+{
+  "id": "kroll",
+  "lang": "es",
+  "speaker": "terran male Barnaby Kroll",
+  "name": "Barnaby Kroll",
+  "bio": "Empezó cargando cajas en los muelles de Euclades y ahora es dueño de la mitad de la carga que pasa por Eanya. Lleva todas las cuentas en un viejo libro con cantoneras de latón y nunca ha olvidado una deuda.",
+  "greetings": [
+    "Barnaby Kroll, Kroll Freight and Exchange. Siéntate si quieres. No doy crédito a desconocidos, pero sí los contrato.",
+    "Ah, el piloto que volvió con mis números. Debe y haber, piloto. Empiezas a aparecer en la columna correcta.",
+    "Ahí está mi mejor carga. Siéntate, el té es midoriano y es lo único que me pagaron a tiempo.",
+    "Piloto. Bien. He dejado de contar cuántas de mis naves has traído a casa, y yo lo cuento todo.",
+    "Socio. No me mires así, llevo semanas con esa palabra escrita a lápiz junto a tu nombre.",
+    "Amigo mío. Lo que estés bebiendo corre a cuenta de la casa, y yo eso no lo digo. El libro de cuentas se pondrá furioso."
+  ],
+  "listIntro": "Esto es lo que hay en los libros. Cada trabajo tiene un precio, y casi todos tienen descuento. Estos no.",
+  "noJobs": "Hoy no hay nada en el libro para ti. Los mercados están tranquilos, lo que según mi experiencia significa que alguien está tramando algo.",
+  "busy": "Ya llevas uno de mis trabajos. Un asiento cada vez, piloto. Ciérralo y luego hablamos.",
+  "farewell": "Vuela con cuidado. La carga se puede reponer. Perder a un buen piloto es una inversión pésima."
+}

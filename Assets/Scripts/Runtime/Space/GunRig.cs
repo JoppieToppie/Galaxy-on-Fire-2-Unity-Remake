@@ -51,6 +51,10 @@ namespace GoF2Remake.Flight
         RocketTrail[] trails;
         ParticleSystem[] flames;   // bombs: record 12, fireworks 47 (RocketTrail.MissileTrail)
         Color? tint;   // the weapon colour (WeaponTint), null = the weapon's own look
+        // Remake (#386, Options > Graphics "Muzzle flash lights"): a point light in each muzzle flash (the player's guns,
+        // EnableMuzzleLights), lit while the flash shows and fading with it.
+        readonly List<Light> muzzleLights = new List<Light>();
+        public const float MuzzleLightRange = 14f, MuzzleLightIntensity = 3f;
         readonly Dictionary<Renderer, Material[]> ownMaterials = new Dictionary<Renderer, Material[]>();
 
         /// <param name="fxRoot">Parent of the projectiles and impacts (world space).</param>
@@ -260,6 +264,8 @@ namespace GoF2Remake.Flight
             if (muzzle == null || parent == null || localPositions == null || localPositions.Length == 0) return;
             foreach (var e in extraMuzzles) if (e.go != null) Object.Destroy(e.go);
             extraMuzzles.Clear();
+            bool lit = muzzleLights.Count > 0;
+            muzzleLights.Clear();
             muzzle.transform.SetParent(parent, false);
             muzzle.transform.SetLocalPositionAndRotation(localPositions[0], Quaternion.identity);
             for (int i = 1; i < localPositions.Length; i++)
@@ -270,6 +276,33 @@ namespace GoF2Remake.Flight
                 go.SetActive(muzzle.activeSelf);
                 extraMuzzles.Add((go, Parts(go)));
             }
+            if (lit) EnableMuzzleLights();   // (the copies carry the first one's light)
+        }
+
+        /// <summary>Remake (#386): a light in the muzzle flash (and its copies), in the weapon colour or a warm white; it
+        /// shows only while Settings.MuzzleLights is on.</summary>
+        public void EnableMuzzleLights()
+        {
+            if (muzzle == null || muzzleLights.Count > 0) return;
+            AddLight(muzzle);
+            foreach (var e in extraMuzzles) if (e.go != null) AddLight(e.go);
+        }
+
+        void AddLight(GameObject flash)
+        {
+            var l = flash.GetComponentInChildren<Light>(true);
+            if (l == null)
+            {
+                var go = new GameObject("Muzzle light");
+                go.transform.SetParent(flash.transform, false);
+                l = go.AddComponent<Light>();
+                l.type = LightType.Point;
+                l.range = MuzzleLightRange;
+                l.shadows = LightShadows.None;
+                l.renderMode = LightRenderMode.ForcePixel;
+            }
+            l.enabled = false;
+            muzzleLights.Add(l);
         }
 
         /// <summary>A shot left the gun: the muzzle flash.</summary>
@@ -298,6 +331,14 @@ namespace GoF2Remake.Flight
                 PartAnimation.PlayOnce(parts.anims, parts.mods);
             }
             muzzleMs = muzzleLength;
+            bool lights = GoF2Remake.Data.Settings.MuzzleLights;
+            foreach (var l in muzzleLights)
+            {
+                if (l == null) continue;
+                l.enabled = lights;
+                l.color = tint ?? new Color(1f, 0.78f, 0.5f);
+                l.intensity = MuzzleLightIntensity;
+            }
         }
 
         /// <summary>A bullet hit something at 'point'.</summary>
@@ -431,6 +472,8 @@ namespace GoF2Remake.Flight
             if (muzzle != null && muzzleMs > 0f)
             {
                 muzzleMs -= dtMs;
+                float fade = Mathf.Clamp01(muzzleMs / Mathf.Max(1f, muzzleLength));
+                foreach (var l in muzzleLights) if (l != null && l.enabled) { l.intensity = MuzzleLightIntensity * fade; if (fade <= 0f) l.enabled = false; }
                 if (muzzleMs <= 0f)
                 {
                     muzzle.SetActive(false);

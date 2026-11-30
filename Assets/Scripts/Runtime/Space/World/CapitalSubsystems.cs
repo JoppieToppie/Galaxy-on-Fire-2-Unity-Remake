@@ -115,7 +115,7 @@ namespace GoF2Remake.World
 
         void Build()
         {
-            int rank = Mathf.Min(Session.Rank, 20);
+            int rank = Mathf.Min(NpcTables.NpcRank, 20);
             float diff = Session.DifficultyFactor;
             float k = host.Spec.HullScale;   // an NPC ship type's size: its hardpoints out from the pivot and as big
             for (int i = 0; i < specs.Count; i++)

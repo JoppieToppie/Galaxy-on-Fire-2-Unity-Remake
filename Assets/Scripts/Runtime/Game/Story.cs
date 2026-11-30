@@ -450,7 +450,12 @@ namespace GoF2Remake.Data
                 case 24: Session.VoidInvasionSystem = 9; Session.VoidInvasionStation = 48; break;
                 case 25: Session.Unsaleable.Add(131); break;                            // Alien Remains
                 case 26: Session.VoidInvasionSystem = Session.VoidInvasionStation = -1; break;
-                case 28: Session.VoidInvasionSystem = 18; Session.VoidInvasionStation = 91; break;
+                case 28:
+                    Session.VoidInvasionSystem = 18; Session.VoidInvasionStation = 91;
+                    // Remake fix: step 27's hand-over (OnDocked) frees the Alien Remains only when docking there; a co-op
+                    // catch-up advances past 27 without docking, which left every Alien Remains unsaleable for good.
+                    Session.Unsaleable.Remove(131);
+                    break;
                 case 34: Shop.RemoveFromCargo(164, 50); Blueprints.UnlockFromStory(db, n); break;   // the Void Crystals -> the Khador blueprint
                 case 58: Blueprints.UnlockFromStory(db, n); RestoreOwnShip(); break;              // Liberator; the own ship back
                 case 72:   // case 0x47: the Disruptor blueprint (0xb7) unlocked and a Void Essence (175) in the hold (Ship::addCargo),

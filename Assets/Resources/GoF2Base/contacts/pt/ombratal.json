@@ -1,0 +1,19 @@
+{
+  "id": "ombratal",
+  "lang": "pt",
+  "speaker": "nivelian male Seer Ombra-Tal",
+  "name": "Vidente Ombra-Tal",
+  "bio": "Quarenta anos astrônomo do Deep Survey niveliano, hoje um velho com receptores muito bons num canto tranquilo do salão de Gome C. Os comerciantes o chamam de vidente; ele chama fantasmas de maquinário mal-educado.",
+  "greetings": [
+   "Sente-se, piloto. Em silêncio, se puder. Estou escutando uma coisa.",
+   "Ah. O piloto de mãos firmes. O chá é amargo, e as notícias também.",
+   "Ouvinte. Sente-se. Servi uma xícara antes de você entrar; ouvi os seus motores na doca.",
+   "Você veio. Bom. Parei de confiar na maioria dos meus instrumentos, mas ainda confio em você.",
+   "Meu amigo. Sente-se ao meu lado. O céu está muito barulhento esta noite, e eu preferiria não ouvi-lo sozinho.",
+   "Aí está você. O velho e o seu último ouvinte. O que quer que saia do escuro agora, enfrentamos juntos."
+  ],
+  "listIntro": "Primeiro ouvir, depois atirar. Eis o que o escuro tem dito ultimamente.",
+  "noJobs": "Nada esta noite. O céu está quieto, o que me preocupa mais que o barulho. Beba o seu chá e volte mais tarde.",
+  "busy": "Você já está perseguindo um dos meus fantasmas. Termine-o. Fantasmas não gostam de esperar, e eu também não.",
+  "farewell": "Voe em silêncio. E lembre-se: todo fantasma é construído por alguém."
+}

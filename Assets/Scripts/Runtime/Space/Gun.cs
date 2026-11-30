@@ -87,6 +87,8 @@ namespace GoF2Remake.Flight
         public float spreadError;             // Gun+0xe0: 2 auto-cannon/scatter, 20 thermo, 0 otherwise
         /// <summary>Hardpoint-relative launch turn; assigned only to player secondary guns by WeaponSystem.</summary>
         [System.NonSerialized] public Quaternion launchTurn = Quaternion.identity;
+        /// <summary>Remake mods (WeaponMount.launchSpread): each shot leaves up to this many degrees off launchTurn, at random.</summary>
+        public float launchSpreadDeg;
         /// <summary>RocketGun::update: homing only once the bullet is this old (NPC rockets 1000 ms, the player's at once).</summary>
         public float homingDelayMs;
         /// <summary>Remake (mods, ItemStats 127-130): a second, weaker blast at each hit, a little later. Null = none.</summary>
@@ -150,7 +152,9 @@ namespace GoF2Remake.Flight
         /// ship's salvo is mirrored at its own target, not the ship's).</summary>
         public Target LastLock { get; private set; }
 
-        public bool Homing => kind == Kind.Missile || kind == Kind.ClusterMissile || kind == Kind.Thermo || missiles;
+        public bool Homing => kind == Kind.Missile || kind == Kind.ClusterMissile || kind == Kind.Thermo || missiles || homingBomb;
+        /// <summary>Remake mods: a bomb with "missiles": 1 (homes on the lock); a rocket / missile with a blastRadius.</summary>
+        readonly bool homingBomb, splash;
         /// <summary>Rockets and missiles: no impact mesh, a rocket burst on a hit (GunRig.ShowImpact), a smoke trail.</summary>
         public bool IsMissile => kind == Kind.Rocket || kind == Kind.Missile || kind == Kind.ClusterMissile || missiles;
         bool Coasts => kind == Kind.Rocket || kind == Kind.Missile || kind == Kind.ClusterMissile;
@@ -268,7 +272,7 @@ namespace GoF2Remake.Flight
             isSecondary = secondary;
             int look = item.Look;   // a mod's item works like its base (Modding.ModContent)
             isBeam = IsBeamLook(look);
-            damage = item.Attr(9);
+            damage = item.AttrF(9);   // (remake mods: with a fraction, ItemData.exactAttrs)
             damageType = (DamageType)Mathf.Clamp(item.Attr(DamageTypeAttr), 0, 2);
             shieldFactor = ShieldFactor(item);
             slowMs = Mathf.Max(0, item.Attr(SlowMsAttr));
@@ -286,11 +290,15 @@ namespace GoF2Remake.Flight
             chargeMs = Mathf.Max(0, item.Attr(ChargeMsAttr));
             heatCoolMs = Mathf.Max(1, item.Attr(HeatCoolMsAttr, 10000));
             overheatMs = Mathf.Max(0, item.Attr(OverheatMsAttr, 5000));
-            emp = item.Attr(10);
-            reloadMs = Mathf.Max(1, item.Attr(11, 500));
-            lifetimeMs = kind == Kind.ShockBlast ? 1f : item.Attr(12, 2000);
-            speedUnitsPerMs = kind == Kind.Mine ? MineSpeedUnits : kind == Kind.ShockBlast ? 0f : item.Attr(13, 20);
-            magnitude = kind == Kind.ShockBlast ? ShockBlastRadiusUnits : item.Attr(14);
+            emp = item.AttrF(10);
+            reloadMs = Mathf.Max(1f, item.AttrF(11, 500f));
+            lifetimeMs = kind == Kind.ShockBlast ? 1f : item.AttrF(12, 2000f);
+            speedUnitsPerMs = kind == Kind.Mine ? MineSpeedUnits : kind == Kind.ShockBlast ? 0f : item.AttrF(13, 20f);
+            magnitude = kind == Kind.ShockBlast ? ShockBlastRadiusUnits : item.AttrF(14);
+            // Remake mods (players' request 2026-11-13): "missiles": 1 on a bomb homes it on the lock like a missile, and a
+            // rocket or missile with a blastRadius also blasts round where it hits (no original one has attribute 14).
+            homingBomb = IsBomb && item.Attr(105) == 1;
+            splash = (kind == Kind.Rocket || kind == Kind.Missile) && magnitude > 0f;
             if (FiresPlainShots(item))
             {
                 missiles = item.Attr(105) == 1;
@@ -401,7 +409,11 @@ namespace GoF2Remake.Flight
 
             var fwd = rotation * Vector3.forward;
             var up = rotation * Vector3.up;
-            var shotFwd = rotation * (launchTurn * Vector3.forward);
+            // Each shot its own random tilt within launchSpreadDeg (sqrt: even over the cone's disc), about a random axis.
+            Vector3 Launch(Vector3 d) => rotation * (launchTurn * (launchSpreadDeg > 0f
+                ? Quaternion.AngleAxis(launchSpreadDeg * Mathf.Sqrt(UnityEngine.Random.value),
+                    Quaternion.AngleAxis(UnityEngine.Random.value * 360f, Vector3.forward) * Vector3.right) * d
+                : d));
             Vector3 Spawn() => ShotSpawn(origin, rotation, addForwardOffset);
 
             if (isBeam)
@@ -450,7 +462,7 @@ namespace GoF2Remake.Flight
                     if (bullets[i].timer > FreeLimit) continue;
                     ref var c = ref bullets[i];
                     c.position = Spawn();
-                    c.velocity = shotFwd * speedUnitsPerMs * MetersPerUnit;
+                    c.velocity = Launch(Vector3.forward) * speedUnitsPerMs * MetersPerUnit;
                     c.up = up;
                     c.timer = lifetimeMs;
                     c.age = 0f;
@@ -472,7 +484,7 @@ namespace GoF2Remake.Flight
                     ref var c = ref bullets[i];
                     float side = (made - (salvoShots - 1) * 0.5f) * SalvoSpreadUnits * MetersPerUnit;
                     c.position = Spawn() + rotation * Vector3.right * side;
-                    c.velocity = shotFwd * speedUnitsPerMs * MetersPerUnit;
+                    c.velocity = Launch(Vector3.forward) * speedUnitsPerMs * MetersPerUnit;
                     c.up = up;
                     c.timer = lifetimeMs;
                     c.age = 0f;
@@ -496,7 +508,7 @@ namespace GoF2Remake.Flight
             ref var b = ref bullets[free];
             b.position = Spawn();
             b.velocity = kind == Kind.Mine ? (fwd + up).normalized * MineSpeedUnits * MetersPerUnit
-                                           : rotation * (launchTurn * dir.normalized) * speedUnitsPerMs * MetersPerUnit;
+                                           : Launch(dir.normalized) * speedUnitsPerMs * MetersPerUnit;
             b.up = up;
             b.timer = lifetimeMs;
             b.age = 0f;
@@ -1111,14 +1123,14 @@ namespace GoF2Remake.Flight
         }
 
         /// <summary>The blast: every target within attr 14 (or 'radius', units) takes damage * f * scale and EMP * f * scale.</summary>
-        void AreaDamage(Vector3 center, IReadOnlyList<Target> targets, bool bomb, float scale = 1f, float radius = 0f)
+        void AreaDamage(Vector3 center, IReadOnlyList<Target> targets, bool bomb, float scale = 1f, float radius = 0f, Target skip = null)
         {
             float reach = radius > 0f ? radius : magnitude;
             if (targets == null || reach <= 0f) return;
             for (int t = 0; t < targets.Count; t++)
             {
                 var target = targets[t];
-                if (target == null || target == owner || !target.Alive || target.isPlayer || target.phased) continue;
+                if (target == null || target == owner || target == skip || !target.Alive || target.isPlayer || target.phased) continue;
                 if (kind == Kind.EmpBomb && target.isAsteroid) continue;   // sort 6 skips asteroids
                 float d = (target.transform.position - center).magnitude / MetersPerUnit;
                 if (d >= reach) continue;
@@ -1140,6 +1152,8 @@ namespace GoF2Remake.Flight
         void Struck(Vector3 point)
         {
             if (echo != null) echo.Schedule(point);
+            // Remake mods (splash): the blast round the hit, every other target in reach (the one hit took the shot).
+            if (splash) { AreaDamage(point, lastTargets, false, 1f, 0f, lastStruck); Ignited?.Invoke(point); }
         }
 
         /// <summary>The echo goes off: the blast at percent of the shot's damage, EMP and size (echoRadius, else attr 14).

@@ -124,8 +124,8 @@ preset; a saved `quality` is read for them until each is set, `Settings.OldQuali
 distance (`Settings.DetailDistance`: LOD bias ×0.35 / ×0.6 / ×1, the original's Low / Medium / High, and Ultra ×2), and
 (remake) Texture filtering (`Settings.TextureFiltering`: Bilinear / Anisotropic / Forced / Forced 16×,
 `QualitySettings.anisotropicFiltering` and `Texture.SetGlobalAnisotropicFilteringLimits`; the desktop's default Forced,
-its quality level's), Sensitivity, Invert (500, remake: split into up / down and left / right, and the mining drill's
-own pair), Default settings 497 (remake, players' request: it asks first whether to reset only the tab on show or every
+its quality level's), Sensitivity, Invert (500, remake: split into up / down and left / right, the mining drill's
+own pair and the turret view's, which follows the flight's until set: `Settings.InvertTurretY` / `X`), Default settings 497 (remake, players' request: it asks first whether to reset only the tab on show or every
 tab, or Cancel: the main menu's dialog with a third button (`ShowResetChoice`), the in-game `OptionsView` in its
 footer's place, Esc / B cancels; the keys per tab are `Settings.SoundKeys` / `GraphicsKeys` / `ControlsKeys` /
 `GameplayKeys` / `LanguageKeys`, `OptionsCatalog.ResetPage`; a new option's key goes in its tab's list: the old single
@@ -693,6 +693,10 @@ verified on a Mac or an iPhone.
   75, 90, 100, 120, 144, 165, 180, 200, 240, 300, 360, Uncapped, V-Sync (`Settings.FrameRateChoices`: the order shown;
   the enum's first five keep their stored numbers, the new ones follow; `Settings.FrameRateLimit`). A phone or tablet
   shows only the limits its screen reaches (`Bootstrap.FrameRateChoices`), a desktop all of them.
+- **Sharpening** (remake, #334; Graphics, Quality "Sharpening" `Settings.Sharpening` 0 off .. 1): AMD's Contrast Adaptive
+  Sharpening on every GPU, `Visuals.SharpenPass` (installed by Bootstrap like ClassicBloomPass; AfterRenderingPostProcessing
+  + 2, after the picture filters) through `Resources/GoF2PostFx/Sharpen` (CAS's single pass in gamma space, the slider
+  its sharpness: peak -1/8 .. -1/5) into a new camera colour. Not with HDR output. NIS's sharpening stays for Streamline GPUs.
 - **Image Scaling and Dynamic Vibrance** (remake, 2026-11-20, the user's request; Graphics, Effects: "NVIDIA Image
   Scaling sharpening" `Settings.NisSharpness` 0 off .. 1, "RTX Dynamic Vibrance" `Settings.DynamicVibrance` with its
   intensity and saturation; `PictureFiltersPass`, the plugin's `OnPicture`): Streamline's two filters of the finished
@@ -767,7 +771,9 @@ verified on a Mac or an iPhone.
 - **Welcome screen** (remake, 2026-11-04, `MainMenuWelcome`): on the first start, 1.3 s after the main buttons come in (not
   over a panel), the menu's own dialog: what the remake is and where things are (Options > Gameplay, Controls / Key
   bindings, Mods, Multiplayer and Co-op, named by their buttons' own texts), Next, then "How do you want to play?" with
-  Remake / Cosmetic / Original (No = Original, so Back / B / Esc keep the default; the focus starts there).
+  Remake / Cosmetic / Custom / Original (No = Original, so Back / B / Esc keep the default; the focus starts there).
+  Custom (2026-11-29, the user's request; a fourth dialog button `dialogAlt2`, hidden again by `CloseDialog`; the row wraps
+  on a phone) changes nothing and opens Options on the Gameplay tab (`ChooseCustom`).
   `Settings.WelcomeShown` marks it seen. An install played before (`Settings.FreshInstall` false) gets one notice that adds
   where the new row is and that its options are kept.
 - **Station scale** (remake, experimental, 2026-11-15, Gameplay, below "Skip launch and arrival camera";
@@ -824,7 +830,20 @@ verified on a Mac or an iPhone.
 - Kaamo numeric shortcuts follow visible order: 1 Ship, 2 Store, 3 Ships, 4 Blueprints when the extra tab is present. Ordinary hangars keep 1/2/3 and ignore 4. Cycling and tooltips use the same order.
 
 
+**Show level and XP** (remake, the user's wish 2026-11-29, Cosmetics > Interface `Settings.ShowPlayerLevel`, Original
+preset off, Remake on): the station's "Level N · XP to level N+1" line under the cargo and the level-up notices (station
+toast, flight HUD message, `UI.PlayerLevel`); off hides them, the Status window still shows the level.
+
 ## New game setup
+
+Reworked 2026-11-29 (the user's request: "so many options to toggle now"): one **New game** page (`difficultyPanel`,
+`MainMenuNewGame.RefreshNewGamePage`) with the difficulties side by side (a pick marks one, its text under the row;
+Extreme still asks), the main choices two by two (Hardcore, Tutorials, "Remake extras" = every `SavedGameRules.RemakeContent`
+rule at once, showing "n of 6" when mixed, and Crew), an **All rules** button (says how many rules differ from the
+original game) and Start (focused first). All rules is the former Game options page (`gameOptionsPanel`, its button now
+"Done" back to New game) with the Remake options' toggles and Crew moved into its scrolling list (`RefreshModOptions`);
+`remakeOptionsPanel` is no longer reached. Opening New game resets every choice to the original's (`ResetGameRules`), a
+difficulty pick no longer does. The steps before the rework:
 
 1. Select a campaign and difficulty. Hardcore and Tutorials sit below the difficulty choices and default off.
 2. Game Options has a scrollable list with fixed Continue and Back controls. Choose Kaamo ownership, VIP,
@@ -834,7 +853,7 @@ verified on a Mac or an iPhone.
    and uses the same data. Android is available unless the campaign specifies its own economy.
    Blueprint Autocomplete and Cloak Bay default off.
 3. Remake Options has separate toggles for pirate outposts and bosses, capital ship enhancements, derelict
-   freighters and Khador Slipstream. Each starts off and is saved independently.
+   freighters, Khador Slipstream and the Ka'ruuk stasis cradle (2026-11-29). Each starts off and is saved independently.
    Start Game shows the difficulty and appends `/ Hardcore` when enabled.
 
 Difficulty, economy, Hardcore, medals, Tutorials, the Kaamo rules and the individual content options belong
@@ -852,7 +871,13 @@ setup is not a replacement for server configuration.
 | cloak loses pursuers | Off | On | `cloakLosesPursuers` |
 | EMP breaks cloak | Off | On | `empBreaksCloak` |
 | Bomb arming distance | Off | On | `bombArming` |
+| Your own blasts hurt you | Off | Off | `ownBlastDamage` |
+| Target lead mark | Off | Off | `targetLead` |
 | Smarter NPC targeting | Off | On | `smarterNpcTargeting` |
+| Enemy fighters fire missiles | Off | Off | `npcMissiles` |
+| Enemy shields | Off | Off | `npcShields` |
+| Crew cargo on death (Crew rule only) | Destroyed | Half as crates | `crewCargoDrop` |
+| Enemies by system danger | Off | Off | `systemScaling` |
 | NPC dogfighting | Original | GoF3 for requesting mod hulls | `npcDogfight` |
 | EVERSPACE 2 NPC aiming | Off | Off | `es2Aiming` |
 | EVERSPACE 2 NPC flight | Off | Off | `es2NpcFlight` |
@@ -866,5 +891,6 @@ setup is not a replacement for server configuration.
 | Lenient informer missions | Off | On | `informerOriginalRule` (inverted UI) |
 | Game runs in conversations | Off | Off | `playOnInConversations` |
 | Mod ships in traffic | Off | 25% | `modShipTraffic` |
+| Random encounters | Off | Normal | `randomEncounters` (Off / Rare / Normal / Often; docs/notes/event-graphs.md "Random encounters") |
 | Turrets lead moving targets | Off | On | `turretLeadAim` |
 | Remake free look | Off | On | `remakeFreeLook` |

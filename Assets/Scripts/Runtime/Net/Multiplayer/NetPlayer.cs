@@ -162,6 +162,11 @@ namespace GoF2Remake.Multiplayer
         readonly NetworkVariable<bool> arrivedFlying = new NetworkVariable<bool>(false, Read, Write);   // docked by flying in (StationLevel)
         readonly NetworkVariable<int> miningAsteroid = new NetworkVariable<int>(-1, Read, Write);   // drilling this asteroid (NetOrbit index)
         readonly NetworkVariable<int> landedAsteroid = new NetworkVariable<int>(-1, Read, Write);   // landing on / docked at / drilling it
+        readonly NetworkVariable<FixedString512Bytes> card = new NetworkVariable<FixedString512Bytes>(default, Read, Write);   // Career.CardText: rank, face, statistics, motto
+        readonly NetworkVariable<bool> lookingForWing = new NetworkVariable<bool>(false, Read, Write);   // an open squad: others may Join (NetState.JoinOpenSquadRpc)
+        readonly NetworkVariable<bool> leading = new NetworkVariable<bool>(false, Read, Write);   // leads the squad's travel (NetLead)
+        readonly NetworkVariable<ulong> gunnerOf = new NetworkVariable<ulong>(ulong.MaxValue);   // the server's: mans this pilot's turret (NetGunner)
+        readonly NetworkVariable<int> gunnerTurret = new NetworkVariable<int>(-1);   // the server's: ... the one on this turret mount
 
         /// <summary>Every player in the session, the local one included.</summary>
         public static readonly List<NetPlayer> All = new List<NetPlayer>();
@@ -392,6 +397,30 @@ namespace GoF2Remake.Multiplayer
         }
         /// <summary>This pilot calls their squad for help (NetDistress).</summary>
         public bool Distress => distress.Value;
+        /// <summary>The pilot's card (Data.Career.CardText; PilotCard.Parse reads it), "" before it arrived.</summary>
+        public string Card => card.Value.ToString();
+        /// <summary>The career rank on the card (the first field), 0 before it arrived.</summary>
+        public int CareerRank
+        {
+            get
+            {
+                string c = Card;
+                int bar = c.IndexOf('|');
+                return bar > 0 && int.TryParse(c.Substring(0, bar), out int r) ? r : 0;
+            }
+        }
+        /// <summary>The pilot wants wingmen: anyone may join their squad from anywhere.</summary>
+        public bool LookingForWing => lookingForWing.Value;
+        public void SetCard(string text)
+        {
+            if (!IsOwner || text == null) return;
+            while (System.Text.Encoding.UTF8.GetByteCount(text) > 480) text = text.Substring(0, text.Length - 8);
+            if (card.Value.ToString() != text) card.Value = text;
+        }
+        public void SetLookingForWing(bool on) { if (IsOwner && lookingForWing.Value != on) lookingForWing.Value = on; }
+        /// <summary>The pilot leads the squad's travel: the squadmates follow them (NetLead).</summary>
+        public bool Leading => leading.Value;
+        public void SetLeading(bool on) { if (IsOwner && leading.Value != on) leading.Value = on; }
         /// <summary>Where this pilot paid the toll for the current visit (-1 = none): a held station's defence spares them.</summary>
         public int TollStation => tollStation.Value;
         /// <summary>The faction's home station (NetFactions; a destroyed member respawns there), -1 = none.</summary>
@@ -1055,7 +1084,7 @@ namespace GoF2Remake.Multiplayer
         }
 
         GameObject turretModel, weaponModels;
-        static bool testDocked, testLaunched;
+        static bool testDocked, testLaunched, testGunner;
 
         /// <summary>The mounted turret on the model (CutScene::checkForTurret's static turret: the shots are mirrored), and a
         /// kit ship's weapon models (ModHardpoints; the shots come mirrored from the owner's muzzles).</summary>
@@ -1395,11 +1424,11 @@ namespace GoF2Remake.Multiplayer
             var by = NetSquad.Find(shooter);
             if (!NetGuard.SameOrbit(by, this) || SquadDamageBlocked(by, this)) return;
             if (!by.CollisionModeCompliant) { by.CheckReportedCollisionMode(); return; }
-            EmpRpc(emp, shooter);
+            EmpRpc((int)((long)emp * NetGame.EmpShieldPercent / 100), shooter);   // the session's share (server setting "empshield")
         }
 
-        /// <summary>The checked EMP (EmpUpRpc): players have no EMP pool, so it drains that much shield and shows the
-        /// lightning for 1.5 s (a remake pick).</summary>
+        /// <summary>The checked EMP (EmpUpRpc): players have no EMP pool, so it drains that much shield (the server's
+        /// NetGame.EmpShieldPercent of the hit) and shows the lightning for 1.5 s (a remake pick).</summary>
         [Rpc(SendTo.Owner, InvokePermission = RpcInvokePermission.Server)]
         void EmpRpc(int emp, ulong shooter)
         {
@@ -1487,6 +1516,7 @@ namespace GoF2Remake.Multiplayer
                 return;
             }
             if (IsServer) { CheckReportedCollisionMode(); ValidateDeathRespawnArrival(); }
+            if (IsServer && gunnerOf.Value != NetGunner.None) CheckGunnerSeat();
             if (!IsOwner)
             {
                 if (target != null)
@@ -1545,6 +1575,8 @@ namespace GoF2Remake.Multiplayer
             if (tollStation.Value != NetFactionsClient.TollStation) tollStation.Value = NetFactionsClient.TollStation;
             NetDistress.Tick(this);
             NetFollow.Tick(this);
+            NetGunner.Tick(this, level);
+            NetLead.Tick(this);   // a squad's travel leader: follow them, dock and launch with them
             if (distress.Value != NetDistress.Active) distress.Value = NetDistress.Active;
             if (ship.Value != Session.ShipIndex) ship.Value = Session.ShipIndex;   // bought another
             // SpaceLevel builds the actual mounted/integrated cloak on launch. No per-frame equipment search.
@@ -1615,6 +1647,9 @@ namespace GoF2Remake.Multiplayer
             if (NetGame.TestDock && !testDocked && level != null && level.LaunchCameraOver && Time.timeSinceLevelLoad > 8f) { testDocked = true; level.Dock(true); }
             if (NetGame.TestLaunch > 0f && !testLaunched && dock != null && now == Place.Hangar && Time.timeSinceLevelLoad > NetGame.TestLaunch) { testLaunched = true; dock.Launch(); }
             if (NetGame.TestAccept && now == Place.Hangar && NetSquad.Invites.Count > 0) NetSquad.Accept(NetSquad.Invites[NetSquad.Invites.Count - 1]);
+            if (NetGame.TestGunner && !testGunner && now == Place.Hangar && Time.timeSinceLevelLoad > 5f)
+                foreach (var mate in NetSquad.Members())
+                    if (mate != this && mate.InHangar && mate.Station == Station) { testGunner = true; NetChat.Notice(NetGunner.Toggle(mate) ?? "gunner seat asked"); break; }
             if (level == null)
             {
                 if (constructionDockProject.Value != -1) constructionDockProject.Value = -1;

@@ -159,6 +159,27 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void LeadAimTurnsABackwardsGunToThePoint()
+        {
+            // An item turret's gun faces backwards in its pivot (the assembly's (0, pi, 0)); the lead aim measured the yaw in
+            // the pivot's frame and turned it to the opposite side (the gunner seat, 2026-11-30).
+            bool was = Settings.TurretLeadAim;
+            try
+            {
+                Settings.TurretLeadAim = true;
+                var (root, pivot, gun) = Model();
+                gun.localRotation = Quaternion.Euler(0f, 180f, 0f);
+                var core = TurretCore.Wrap(root, pivot, gun, TurretCore.StaticAim(pivot, gun), TurretCore.ShotFrom.AheadOfBarrel);
+                var point = gun.position + new Vector3(100f, 0f, 20f);
+                bool aligned = false;
+                for (int i = 0; i < 400 && !aligned; i++) aligned = core.StepToward(point, 33f);
+                Assert.IsTrue(aligned, "it gets there");
+                Assert.Greater(Vector3.Dot(gun.forward, (point - gun.position).normalized), 0.99f, "the barrel on the point");
+            }
+            finally { Settings.TurretLeadAim = was; }
+        }
+
+        [Test]
         public void APointBeyondThePitchLimitIsOutOfReach()
         {
             var (root, pivot, gun) = Model();

@@ -36,10 +36,18 @@ namespace GoF2Remake.Tests
             ("es2aiming", "-es2aiming", false),
             ("es2flight", "-es2flight", false),
             ("derelicts", "-derelicts", false),
+            ("npcmissiles", "-npcmissiles", false),
+            ("npcshields", "-npcshields", false),
+            ("beamaimpvp", "-nobeamaimpvp", true),
+            ("systemscaling", "-systemscaling", false),
+            ("careerperks", "-nocareerperks", true),
+            ("medals", "-nomedals", true),
+            ("crew", "-nocrew", true),
+            ("facilities", "-nofacilities", true),
         };
 
         [Test]
-        public void TwelveRulesWithTheirFlagsAndDefaults()
+        public void TwentyRulesWithTheirFlagsAndDefaults()
         {
             Assert.AreEqual(Documented.Length, NetRules.All.Count);
             foreach (var (key, flag, on) in Documented)
@@ -85,7 +93,10 @@ namespace GoF2Remake.Tests
         [Test]
         public void TheDefaultsAreTheRulesOnByDefault()
         {
-            int expected = NetRules.PirateEvents | NetRules.KaamoStacking | NetRules.KaamoKeepsEquipment | NetRules.CloakBay | NetRules.EmpBreaksCloak;
+            int expected = NetRules.PirateEvents | NetRules.KaamoStacking | NetRules.KaamoKeepsEquipment | NetRules.CloakBay | NetRules.EmpBreaksCloak
+                           | NetRules.BeamAimPlayers   // (beams auto-aim at players unless a host turns it off)
+                           | NetRules.CareerPerks | NetRules.SessionMedals | NetRules.SessionCrew   // the career's perks, medals and crew in sessions
+                           | NetRules.SessionFacilities;   // station facilities in sessions
             Assert.AreEqual(expected, NetRules.Defaults);
         }
 

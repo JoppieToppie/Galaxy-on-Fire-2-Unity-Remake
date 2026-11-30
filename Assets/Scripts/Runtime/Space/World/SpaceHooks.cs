@@ -231,6 +231,11 @@ namespace GoF2Remake.World
         /// the one followed (ulong.MaxValue = nobody). Multiplayer.NetFollow.</summary>
         public static Func<ulong, string> FollowSquadmate;
         public static Func<ulong> FollowedSquadmate;
+        /// <summary>This pilot mans a squadmate's turret (Multiplayer.NetGunner): the own ship is parked, hidden, out of reach.</summary>
+        public static Func<bool> GunnerSeated;
+        public static bool Gunner => GunnerSeated != null && GunnerSeated();
+        /// <summary>A gunner travels with their pilot: no launch of their own (true = refused, the reason already shown).</summary>
+        public static Func<bool> GunnerHoldsLaunch;
         /// <summary>A teleport's pose for this arrival (NetTeleport.TakePose).</summary>
         public static PoseQuery TeleportPose;
 

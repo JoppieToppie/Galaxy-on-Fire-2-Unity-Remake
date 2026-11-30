@@ -1,0 +1,19 @@
+{
+  "id": "selimara",
+  "speaker": "nivelian female Archivist Sel-Imara",
+  "lang": "it",
+  "name": "Archivista Sel-Imara",
+  "bio": "Custode dell'Archivio di Io Ombak, precisa fino alla terza cifra decimale e allergica alle supposizioni. Trent'anni fa doveva partire con la spedizione perduta del suo maestro, la Tessellate; aveva la febbre ed è rimasta, e da allora aspetta il ritorno della Cadence.",
+  "greetings": [
+    "Per la cronaca: non ti conosco. Il capo dei moli dice che sei competente. Raccomanda anche i noodle del ponte quattro, quindi tengo le mie aspettative misurate.",
+    "Di nuovo tu. Bene. Annotato. Archiviato. Siediti, se vuoi; la sedia è catalogata, ma puoi usarla.",
+    "Collega. Sì, ora ti chiamo così. Non rendere la cosa imbarazzante.",
+    "Ah, eccoti. Ho cominciato a tenere un fascicolo separato per te. Sta diventando spesso. È un complimento.",
+    "Amico mio. L'ho archiviato, è ufficiale. Per favore non contestarlo, le scartoffie sono terribili.",
+    "Coautore. La porta dell'Archivio è sempre aperta per te, e così, scopro, anche la mia. Tè? È freddo. È sempre freddo. Me ne dimentico mentre leggo."
+  ],
+  "listIntro": "Ecco di cosa ha bisogno l'Archivio, in ordine di urgenza. Li ho classificati. Li classifico sempre.",
+  "noJobs": "Niente per te oggi. La Cadence è silenziosa, e anche la gente di Dross, il che mi preoccupa di più. Torna più tardi.",
+  "busy": "Hai già in mano una delle mie richieste. Finiscila. Un lavoro lasciato a metà è solo una bozza molto lunga.",
+  "farewell": "Vola con prudenza. Tieni accese le lampade. E cerca di non diventare una nota a piè di pagina."
+}

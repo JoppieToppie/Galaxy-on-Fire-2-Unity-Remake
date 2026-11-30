@@ -252,6 +252,16 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void Step28FreesTheAlienRemainsWithoutTheHandOver()
+        {
+            // Co-op catch-up advances 25 -> 28 without docking at step 27's station (Discord bug report 2026-11-28).
+            EnterStep(25);
+            Assert.IsTrue(Session.Unsaleable.Contains(131));
+            EnterStep(28);
+            Assert.IsFalse(Session.Unsaleable.Contains(131));
+        }
+
+        [Test]
         public void Step13NeedsThreeMoreFreelanceMissions()
         {
             // Modified: three (Story.StepThirteenMissions; the original binary sets the count + 1).

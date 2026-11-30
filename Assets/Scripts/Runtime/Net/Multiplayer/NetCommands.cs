@@ -215,6 +215,16 @@ namespace GoF2Remake.Multiplayer
             new Command { name = "waypoint", usage = "[players] <station x y z | off>", arg = Arg.PlayerText, self = true,
                 available = () => LocalIsAdmin, allowed = IsAdmin, run = NetAdmin.Waypoint,
                 description = () => X("mpCmdWaypoint", "admins: a waypoint to fly to (game coordinates in a station's orbit; /pos shows yours)") },
+            new Command { name = "record", usage = "[players] <board> <value> [high]", arg = Arg.PlayerText, self = true,
+                available = () => LocalIsAdmin, allowed = IsAdmin, run = NetAdmin.Record,
+                description = () => X("mpCmdRecord", "admins and missions: enters a time (lower is better) or a score (high) on a records board") },
+            new Command { name = "records", usage = "[board]", arg = Arg.Text, optional = true, available = Everyone, allowed = Anyone,
+                run = NetWorld.RecordsCommand, description = () => X("mpCmdRecords", "the records boards of the Void rifts and time trials") },
+            new Command { name = "bounty", usage = "[<number> <credits>]", arg = Arg.Text, optional = true, available = Everyone, allowed = Anyone,
+                run = NetWorld.BountyCommand, description = () => X("mpCmdBounty", "the nemeses (pirates who killed a pilot) and their bounties; adds credits to one") },
+            new Command { name = "market", usage = "[sell <item> <amount> <price each> | buy <number> [amount] | cancel <number> | all]", arg = Arg.Text, optional = true,
+                available = Everyone, allowed = Anyone, run = NetWorld.MarketCommand, needsPlayer = true,
+                description = () => X("mpCmdMarket", "this station's market orders: sell from your hold to players who come by, buy theirs") },
             new Command { name = "pickup", usage = "[players] <station x y z [unmarked] [named <name>] | remove <name> | clear>", arg = Arg.PlayerText, self = true,
                 available = () => LocalIsAdmin, allowed = IsAdmin, run = NetAdmin.Pickup,
                 description = () => X("mpCmdPickup", "admins: a glowing orb in a station's orbit (game coordinates), its name on the HUD; remove takes it away") },
@@ -312,6 +322,9 @@ namespace GoF2Remake.Multiplayer
             new Command { name = "character", usage = "[slot | delete slot character-id]", arg = Arg.Text, optional = true, available = Everyone, allowed = Anyone,
                 run = (a, by) => Handler(NetProfiles.Command, true, "character", a, by), needsPlayer = true,
                 description = () => X("mpCmdCharacter", "list character slots or select a character for your next login") },
+            new Command { name = "world", usage = "[list | donate <credits> | start <event> [station] [now] | stop | op [key | next | on | off] | skirmish <hours> | scale <x> | reload]", arg = Arg.Text,
+                optional = true, available = Everyone, allowed = Anyone, run = NetWorld.Command,
+                description = () => X("mpCmdWorld2", "the operation, the world events and the next battle; donate to the war chest (admins: start, stop, schedule them)") },
             new Command { name = "profile", available = Everyone, allowed = Anyone,
                 run = (a, by) => Handler(NetProfiles.Command, true, "profile", a, by), needsPlayer = true,
                 description = () => X("mpCmdProfile", "your profile on this server") },
@@ -341,8 +354,12 @@ namespace GoF2Remake.Multiplayer
                 description = () => X("mpCmdSos", "in space: calls your squad for help, or ends the call") },
             new Command { name = "assist", usage = "<player>", arg = Arg.Player, available = Everyone, local = Assist,
                 description = () => X("mpCmdAssist", "flies to a squadmate calling for help") },
+            new Command { name = "lead", available = Everyone, local = _ => NetChat.Notice(NetLead.Toggle() ?? ""),
+                description = () => X("mpCmdLead", "leads your squad's travel: your squadmates follow you through jumps, gates, docking and launches (again: stops)") },
             new Command { name = "follow", usage = "[<player>]", arg = Arg.Player, optional = true, available = Everyone, local = Follow,
                 description = () => X("mpCmdFollow", "goes after a squadmate whenever they jump to another orbit or system; no name: stops") },
+            new Command { name = "gunner", usage = "[<player> [turret]]", arg = Arg.PlayerText, optional = true, available = Everyone, local = Gunner,
+                description = () => X("mpCmdGunner", "in the hangar: takes a docked squadmate's gunner seat (you launch with them, they fly, you aim and fire); no name: leaves it") },
             new Command { name = "squad", usage = "[invite <player> | accept | decline | leave]", arg = Arg.Text, optional = true, available = Everyone,
                 local = Squad, description = () => X("mpCmdSquad", "your squad; invite a pilot docked at your station, answer an invitation, leave") },
             // Trades between players (NetTradeClient / NetTrade): asked and answered by this game, the server checks them.
@@ -1323,6 +1340,18 @@ namespace GoF2Remake.Multiplayer
             if (mate == null || mate == NetPlayer.Local || !NetSquad.Same(mate, NetPlayer.Local))
                 NetChat.Notice(string.Format(X("mpHelpNoMate", "No squadmate called \"{0}\"."), who));
             else NetChat.Notice(NetFollow.Toggle(mate) ?? "");
+        }
+
+        /// <summary>/gunner: man a squadmate's turret, or (no name, or the one sat with) leave the seat (NetGunner).</summary>
+        static void Gunner(string who)
+        {
+            who = (who ?? "").Trim();
+            string rest = "";
+            var mate = who.Length > 0 ? MatchPlayer(who, out rest) as NetPlayer : null;
+            if (who.Length > 0 && (mate == null || mate == NetPlayer.Local)) { NetChat.Notice(string.Format(X("mpHelpNoMate", "No squadmate called \"{0}\"."), who)); return; }
+            int.TryParse(rest, out int turret);   // turret n of theirs; none = the first free one
+            string msg = NetGunner.Toggle(mate, turret);
+            if (!string.IsNullOrEmpty(msg)) NetChat.Notice(msg);
         }
 
         static string X(string key, string english) => Localization.Extra(key, english);

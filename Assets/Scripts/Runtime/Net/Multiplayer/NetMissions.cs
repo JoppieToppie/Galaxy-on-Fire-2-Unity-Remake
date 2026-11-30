@@ -226,6 +226,8 @@ namespace GoF2Remake.Multiplayer
                 if (result == Success && share > 0 && Squad)
                 {
                     Session.Credits += share;
+                    Career.Note(Deed.SquadMission);
+                    Contacts.WordGetsAround();
                     NetChat.Notice(string.Format(Localization.Extra("mpMissionDone", "{0} completed {1}: your share +{2} credits."), from,
                                                  Localization.Extra("mpSquadMission", "the squad's mission"), share));
                 }
@@ -240,6 +242,8 @@ namespace GoF2Remake.Multiplayer
                 Standing.ApplyDelict(m.clientRace, -5);   // Standing::applyMissionCompleted
                 Session.FreelanceCompleted++;
                 Session.Credits += share;
+                Career.Note(Deed.SquadMission);
+                    Contacts.WordGetsAround();
                 if (!shown) NetChat.Notice(string.Format(Localization.Extra("mpMissionDone", "{0} completed {1}: your share +{2} credits."), from, m.Name, share));
             }
             else if (shown) { }

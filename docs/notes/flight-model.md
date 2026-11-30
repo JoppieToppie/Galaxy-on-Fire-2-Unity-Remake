@@ -69,7 +69,9 @@ here stay the defaults.
   remake: a sideways flick of the right stick) slides the ship 1200 ms toward it (dt·4·(1 − t/1200)·H·0.05 units), turns
   the nose away (k·0.00628 rad per 30-fps frame) and banks by a yaw rate sin(πt/1200)·15H; no steering meanwhile, the
   autopilot included; each request adds 0.17 to the volatile goods. A player bomb's ignition adds 3 f to them
-  (`addNukeVolatileForce`, f by the distance; the damage stays Extreme-only). The chase camera (`TargetFollowCamera`):
+  (`addNukeVolatileForce`, f by the distance; the damage stays Extreme-only). Remake, for mods (players' request
+  2026-10-28, a stabilizer): item stat `volatileDamping` (attribute 145) on a mounted item scales every build-up by
+  1 - its % (`VolatileCargo.DampingOf`, the best one; no original item has it: the base game's Ka'ruuk, mods.md). The chase camera (`TargetFollowCamera`):
   the target offset, the look-at point, shifts x = −3 × the yaw rate, and the camera and that point both take back 0.9 ×
   the slide per frame (`dodgeLag`); the camera looks at the eased point from where it is (`MatrixGetLookAt`), so it
   turns about 40 deg after the sliding ship and keeps it in view (the point is only ~34 m ahead of the camera). Until

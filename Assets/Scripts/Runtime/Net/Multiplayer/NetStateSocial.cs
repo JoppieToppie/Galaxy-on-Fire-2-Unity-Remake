@@ -397,6 +397,7 @@ namespace GoF2Remake.Multiplayer
         {
             if (!IsServer || p == null || p.SquadId == 0) return;
             if (Coop) { NoticeToRpc(Localization.Extra("coopNoLeave", "The crew of a co-op campaign stays one squad."), RpcTarget.Single(p.OwnerClientId, RpcTargetUse.Temp)); return; }
+            if (p.GunnerOf != NetGunner.None && !p.InHangar) return;   // aboard a squadmate's ship (NetGunner): stays until docked
             int id = p.SquadId;
             p.SetSquad(0);
             NetProfiles.SquadLeft(p.OwnerClientId);
@@ -516,6 +517,7 @@ namespace GoF2Remake.Multiplayer
             }
             NetArena.OnKill(victim.OwnerClientId, by.OwnerClientId);   // an arena match's score
             NetFactions.OnPilotKilled(victim, by);                     // a siege fight: the killer repaired
+            NetWorld.NotePvpDeath(victim.OwnerClientId);               // no nemesis from a player's kill
             NoticeRpc(string.Format(Localization.Extra("mpDestroyedBy", "{0} was destroyed by {1}."), victim.DisplayName, by.DisplayName));
             EventRunner.OnPlayerKilled(by, victim);   // an event's "on pvpkill"
         }
@@ -930,7 +932,9 @@ namespace GoF2Remake.Multiplayer
         [Rpc(SendTo.Server)]
         public void ChargedRpc(int token, bool paid, RpcParams rpc = default)
         {
-            if (NetRateLimit.Allow(rpc.Receive.SenderClientId, NetRateLimit.Kind.Mission)) NetFactions.OnCharged(rpc.Receive.SenderClientId, token, paid);
+            if (!NetRateLimit.Allow(rpc.Receive.SenderClientId, NetRateLimit.Kind.Mission)) return;
+            if (token >= NetWorld.TokenBase) NetWorld.OnCharged(rpc.Receive.SenderClientId, token, paid);   // a war chest donation
+            else NetFactions.OnCharged(rpc.Receive.SenderClientId, token, paid);
         }
         public NetFactions.PlayerWantedSnapshot PlayerWanted { get; private set; } = new NetFactions.PlayerWantedSnapshot();
         public int PlayerWantedRevision { get; private set; }

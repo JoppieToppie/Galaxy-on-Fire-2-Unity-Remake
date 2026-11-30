@@ -159,8 +159,9 @@ namespace GoF2Remake.UI
                 // Multiplayer: a faction holding a station here (NetFactions).
                 string faction = GoF2Remake.Multiplayer.NetFactionsClient.SystemTag(db, s.index);
                 if (faction != null) it.name.text += $" [{faction}]";
-                it.name.text += SquadMark(s.index, -1);   // multiplayer: squadmates here
+                it.name.text += SquadMark(s.index, -1) + WorldMark(s.index, -1);   // multiplayer: squadmates here, battles
                 it.name.text += MobileMark(s.index, -1);  // remake mods: a mobile station in this system now
+                it.name.text += FacilityMark(s.index, -1);   // remake: the player's facilities here
                 it.baseName = it.name.text;
                 it.name.text += FriendMark(s.index, -1);
                 int owner = NpcFactionWar.SystemOwner(s);
@@ -169,9 +170,9 @@ namespace GoF2Remake.UI
                 // remake mods: a mod race's own emblem.
                 if (owned) it.raceIcon.style.backgroundImage = new StyleBackground(Modding.ModRaces.Icon(owner) ?? StatusWindow.StandingIcon(owner) ?? Tex($"race_{owner}"));
                 it.raceIcon.style.display = owned ? DisplayStyle.Flex : DisplayStyle.None;
-                if (s.index == KaamoClub.SystemIndex && KaamoClub.Owned)
+                if ((s.index == KaamoClub.SystemIndex && KaamoClub.Owned) || (s.index == Valkyrie.SystemIndex && Valkyrie.Rebuilt))
                 {
-                    // 0x545, the orange house of the owned Kaamo Club, where an owner's race icon would be.
+                    // 0x545, the orange house of the owned Kaamo Club (remake: and of the rebuilt Valkyrie's Herjaza), where an owner's race icon would be.
                     it.raceIcon.style.backgroundImage = new StyleBackground(Tex("map_home"));
                     it.raceIcon.AddToClassList("map-race-icon--home");
                     it.raceIcon.style.display = DisplayStyle.Flex;
@@ -205,8 +206,9 @@ namespace GoF2Remake.UI
                     if (Modding.ModNpcFactionWar.CanContest(system))
                         it.name.text = $"[{GoF2Remake.Flight.Standing.RaceName(NpcFactionWar.OrbitOwner(system, p.station))}] {it.name.text}";
                 }
-                it.name.text += SquadMark(-1, p.station);   // multiplayer: squadmates at this station
+                it.name.text += SquadMark(-1, p.station) + WorldMark(-1, p.station);   // multiplayer: squadmates at this station, battles
                 it.name.text += MobileMark(-1, p.station);  // remake mods: a mobile station in this orbit now
+                it.name.text += FacilityMark(-1, p.station);   // remake: the player's facilities here
                 it.baseName = it.name.text;
                 it.name.text += FriendMark(-1, p.station);
                 it.visited.style.display = Session.VisitedStations.Contains(p.station) ? DisplayStyle.Flex : DisplayStyle.None;
@@ -444,6 +446,9 @@ namespace GoF2Remake.UI
         {
             level = Mathf.Clamp(level, 0, 3);
             l.text = T(402 + level);
+            // Remake option (Settings.SystemScaling, players' request 2026-10-20): the enemies' level here beside it.
+            if (Settings.SystemScaling)
+                l.text = string.Format(Localization.Extra("securityEnemyLevel", "{0} · enemies level ~{1}"), l.text, GalaxyMap.SystemLevel(level));
             l.style.color = (Color)GalaxyMap.SecurityColours[level];
             l.style.top = top;
         }
@@ -563,6 +568,20 @@ namespace GoF2Remake.UI
         }
         /// <summary>Multiplayer: the squadmates in 'system' (a count) or at 'station' (their names), green; red with "⚠" when
         /// one of them calls for help (NetDistress). "" = none (or no session). Read when the map opens.</summary>
+        /// <summary>Multiplayer (the world director, NetWorldClient): a battle announced or running in 'system' / at 'station'
+        /// (orange "⚔"), the operation's station (blue "★"). "" = none.</summary>
+        string WorldMark(int system, int station)
+        {
+            var w = GoF2Remake.Multiplayer.NetWorldClient.State;
+            if (w == null) return "";
+            var sb = new System.Text.StringBuilder();
+            bool Here(int st) => station >= 0 ? st == station : db.Stations.Find(x => x.index == st)?.system == system;
+            foreach (var e in w.events)
+                if (!e.Over && Here(e.station)) sb.Append(station >= 0 ? $"\n<color=#ffc766>⚔ {e.title}</color>" : " <color=#ffc766>⚔</color>");
+            if (w.hasOp && w.op.state <= 1 && Here(w.op.station)) sb.Append(station >= 0 ? $"\n<color=#8fd9ff>★ {w.op.title}</color>" : " <color=#8fd9ff>★</color>");
+            return sb.ToString();
+        }
+
         string SquadMark(int system, int station)
         {
             if (!GoF2Remake.Multiplayer.NetGame.Active) return "";
@@ -586,6 +605,29 @@ namespace GoF2Remake.UI
         }
         /// <summary>Remake mods: the mobile stations (Modding.MobileStations) in 'system' (their names) or in the orbit of
         /// 'station' (their names and how long until they leave its system), amber. "" = none. Read when the map opens.</summary>
+        /// <summary>Remake (Data.Facilities, the user: "show on the map", for the wear and breakdowns): the player's
+        /// facilities at a station, one line each (red broken, amber full, else green), or a system's one mark (red when
+        /// one there needs a visit).</summary>
+        string FacilityMark(int system, int station)
+        {
+            if (!Facilities.Enabled || Session.Facilities.Count == 0) return "";
+            var sb = new System.Text.StringBuilder();
+            bool any = false, needed = false;
+            foreach (var f in Session.Facilities)
+            {
+                if (station >= 0 ? f.station != station : SystemOf(f.station) != system) continue;
+                bool broken = Facilities.Broken(f);
+                bool full = !broken && Facilities.Stored(db, f) >= Facilities.Capacity(db, f.station, f.item, f.tier);
+                any = true;
+                needed |= broken || full;
+                if (station < 0) continue;
+                string state = broken ? $"  ·  {Localization.Extra("facilityRowBroken", "Broken")}" : full ? $"  ·  {Localization.Extra("facilityRowFull", "Full")}" : "";
+                sb.Append($"\n<color={(broken ? "#ff6b5b" : full ? "#ffc766" : "#9fd8a8")}>{Facilities.Title(f.item)}{state}</color>");
+            }
+            if (station < 0 && any) sb.Append($" <color={(needed ? "#ff6b5b" : "#9fd8a8")}>◆</color>");
+            return sb.ToString();
+        }
+
         string MobileMark(int system, int station)
         {
             var mobiles = ModWorld.Mobiles();

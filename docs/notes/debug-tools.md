@@ -36,8 +36,8 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   StationMenu / FlightHud) and the debug, pause, system-menu and choice rows grow about 1.35x.
 - **Debug panel** (remake-only testing tools, `MainMenu.BuildDebugPanel`; F10, LB + RB or three fingers held for 1 s, or
   five taps on the version text, each within 1 s of the last; its tap zone reaches 40-60 px past the text; or Options >
-  Gameplay "Debug tools", `Cheats.Unlocked`, which also shows a Debug button in the main menu; with Resume shown too the
-  column starts higher, `.main-column--full`, so Exit stays clear of the version text and its tap zone): on the left the
+  Gameplay "Debug tools", `Cheats.Unlocked`, which also shows a Debug button in the main menu; the list stands
+  on the bottom edge 120 units up, `.main-column`, so Exit stays clear of the version text and its tap zone): on the left the
   mission list: a search field (every word must match; a number matches the step index) and every step 0-162 by campaign
   (53 / 129 skipped), "index · title · station" over an optional subtitle (`StepSummaries`,
   `Resources/GoF2Data/step_summaries.json` from the hand-written table in

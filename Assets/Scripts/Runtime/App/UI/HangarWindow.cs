@@ -96,6 +96,12 @@ namespace GoF2Remake.UI
         Hangar hangar;
         Row selected;
         Tab tab = Tab.Shop;   // HangarWindow's static lastTab starts at 1 (Shop)
+        /// <summary>Remake (HangarWindowCrew): the Ship / Shop tabs work on a crew pilot's ship (the Crew screen's EQUIP SHIP); the
+        /// Store is a crew pilot's hold (HOLD, crewHold: Hangar.TransferTo) and the only tab.</summary>
+        bool crewEquipping;
+        CrewMember crewHold;
+        /// <summary>Remake (HangarWindowCrew): crew hold mode's "With: you / a pilot", whose hold is the other side.</summary>
+        Button crewWithButton;
         // Remake: each tab keeps its own scroll and selected row while the window is open (switching tabs carried the list's
         // scroll over to the other tab, opened part-way down); forgotten on Open.
         readonly Dictionary<Tab, float> tabScroll = new Dictionary<Tab, float>();
@@ -115,6 +121,9 @@ namespace GoF2Remake.UI
         bool dragging, dragMoved;
         float heldMs;
         int holdTotal, holdDone;   // HeldTrade: the stack counted at the press, the units traded since
+        TextField amountField;     // remake: the hold's amount typed in (HookAmountEntry)
+        int amountItem = -1;
+        bool padAmount;            // the controller's keyboard is typing the amount (PadAmountEntry)
         const int KeyHold = -2;
 
         // Held up / down (list selection): first repeat after 350 ms, then every 80 ms.
@@ -168,6 +177,7 @@ namespace GoF2Remake.UI
             buyHomeIndex = buyHome.IndexOf(buyButton);
             tradeStock = root.Q<Label>("tradeStock");
             tradeCargo = root.Q<Label>("tradeCargo");
+            HookAmountEntry();
             tradeMounted = root.Q<Label>("tradeMounted");
             tradePrice = root.Q<Label>("tradePrice");
             cargoLabel = root.Q<Label>("cargoLabel");
@@ -221,7 +231,8 @@ namespace GoF2Remake.UI
             details.Insert(0, ogInfo);
             actionButton.clicked += Action;
             KeepInButton(actionButton);   // Modified: it can sit inside the selected row (PlaceRowActions)
-            if (actionButton2 != null) actionButton2.clicked += SecondaryAction;
+            // On a shop row it is SELL ALL CARGO (X / the left arrow still sell one unit there, SecondaryAction).
+            if (actionButton2 != null) actionButton2.clicked += () => { if (selected?.kind == RowKind.ShopItem) SellAllCargo(); else SecondaryAction(); };
             // Remake: inside a blueprint the trade arrows are TAKE / ADD.
             HookArrow(sellButton, -1);
             HookArrow(buyButton, 1);
@@ -541,7 +552,7 @@ namespace GoF2Remake.UI
             playerMarketPage = 0;
             nextPlayerMarketQuery = 0f;
             PlaceBack();
-            hangar = new Hangar(level.Database, level.Stock);   // prices are recomputed on every open, like the original
+            hangar = MakeHangar();   // prices are recomputed on every open, like the original
             tabShop.text = PlayerMarketplace ? "MARKETPLACE" : Localization.Get(hangar.Storage ? 186 : 185).UiCaps();   // "Store" at the owned club
             ResetVipTools();
             ClearBlueprintShopHighlight();
@@ -569,7 +580,7 @@ namespace GoF2Remake.UI
             if (!IsOpen) return;
             if (editing >= 0 || HasPending) { stockDirty = true; return; }   // after the blueprint view (Back / SetTab)
             stockDirty = false;
-            hangar = new Hangar(level.Database, level.Stock);
+            hangar = MakeHangar();
             Rebuild();
         }
 
@@ -580,7 +591,7 @@ namespace GoF2Remake.UI
         {
             if (!stockDirty || !IsOpen) return;
             stockDirty = false;
-            hangar = new Hangar(level.Database, level.Stock);
+            hangar = MakeHangar();
         }
 
         public void Close()
@@ -595,6 +606,11 @@ namespace GoF2Remake.UI
             editing = -1;
             ReleaseArrow();
             UpdatePreview();
+            EndCrewPreview();   // remake (Data.Crew): the player's own ship back on the pad
+            if (crewHold != null) tabShip.style.display = tabBlueprints.style.display = StyleKeyword.Null;
+            crewHold = null;
+            Crew.EndCargoSwap();   // the player's own hold back
+            if (crewWithButton != null) crewWithButton.style.display = DisplayStyle.None;
         }
 
         /// <summary>HangarWindow::readyToClose: an uncommitted shipment to another station asks first.</summary>
@@ -621,7 +637,7 @@ namespace GoF2Remake.UI
         public bool Back()
         {
             if (CancelDistributionNavigation()) return true;
-            if (editing < 0) return false;
+            if (editing < 0) return false;   // (equipping a crew pilot's ship: the hangar closes, StationMenu.CloseHangar returns to the crew)
             if (HasPending) { Commit(() => Back()); return true; }
             editing = -1; selected = null; CatchUpStock(); Rebuild();
             return true;
@@ -632,6 +648,7 @@ namespace GoF2Remake.UI
             if (t == Tab.Storage && !HasPlayerStorage) return;
             EndSearchEntry();
             if (t == Tab.Ships && !VipTools) return;   // the extra tab, only with the free UI tools at the club
+            if (crewHold != null && t != Tab.Shop) return;   // remake (Data.Crew): a crew hold has only its Store
             if (tab == t && rows.Count > 0 && editing < 0) return;
             if (tab == Tab.Shop && t != Tab.Shop) ClearBlueprintShopHighlight();
             // Confirm freight for the entire pending shipment before leaving the recipe.

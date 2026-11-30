@@ -20,7 +20,12 @@ namespace GoF2Remake.Data
         BlueprintAutocomplete = 32,
         KhadorSlipstream = 64,
         Tutorials = 128,
-        RemakeContent = PirateEvents | CapitalShips | DerelictWrecks | KhadorSlipstream,
+        StasisCradle = 256,
+        /// <summary>Remake (the user's design 2026-11-29): the crew (Data.Crew), pilots kept, equipped and paid by flight time.</summary>
+        Crew = 512,
+        /// <summary>Remake (2026-11-30): station facilities (Data.Facilities); off = the original game, no Facility button.</summary>
+        Facilities = 1024,
+        RemakeContent = PirateEvents | CapitalShips | DerelictWrecks | KhadorSlipstream | StasisCradle | Crew | Facilities,
         All = RemakeContent | CloakBay | BlueprintAutocomplete | Tutorials,
     }
 
@@ -103,6 +108,16 @@ namespace GoF2Remake.Data
         public static string PlayerIdentityRace, PlayerIdentityPortrait;
         public static int WingmenHired;
         public static bool WingmanShowEmp = true;
+        /// <summary>Remake (SavedGameRules.Crew, Data.Crew): the player's crew, and how many died (statistic).</summary>
+        public static List<CrewMember> CrewMembers = new List<CrewMember>();
+        /// <summary>Remake (Data.Contacts): reputation points with the bar missions' contacts, by contact id.</summary>
+        public static Dictionary<string, int> ContactRep = new Dictionary<string, int>(System.StringComparer.OrdinalIgnoreCase);
+        /// <summary>Remake (Data.Contacts): when each contact has a new job again (UTC seconds since 1970).</summary>
+        public static Dictionary<string, double> ContactBusyUntil = new Dictionary<string, double>(System.StringComparer.OrdinalIgnoreCase);
+        /// <summary>Remake (Data.Contacts): each contact's job board: the missions on it and when each expires (UTC seconds).</summary>
+        public static Dictionary<string, string> ContactLastDone = new Dictionary<string, string>(System.StringComparer.OrdinalIgnoreCase);
+        public static Dictionary<string, List<KeyValuePair<string, double>>> ContactBoards = new Dictionary<string, List<KeyValuePair<string, double>>>(System.StringComparer.OrdinalIgnoreCase);
+        public static int CrewLost;
         /// <summary>Blueprints the player owns (BluePrint::unlock), by product item index.</summary>
         public static HashSet<int> UnlockedBlueprints = new HashSet<int>();
         /// <summary>Story agents (agents.json index) whose one-time offer was taken: the original keeps its story agents
@@ -298,6 +313,22 @@ namespace GoF2Remake.Data
         /// roll), the empty ones in a row since the last find and the tons since the last rare find (its bad-luck caps;
         /// all saved).</summary>
         public static int WasteTons, WasteDry, WasteSinceRare;
+        /// <summary>Remake: the station facilities the player built (Facilities; saved).</summary>
+        public static List<Facility> Facilities = new List<Facility>();
+        /// <summary>Remake: the facility slots bought (Facilities.Slots: at least Facilities.StartSlots; saved).</summary>
+        public static int FacilitySlots;
+        /// <summary>Remake: the Valkyrie rebuild (Valkyrie; saved): stages started, when the last one is done (playing
+        /// time) and the tons of each good delivered to the open stage.</summary>
+        public static int ValkyrieStage;
+        public static float ValkyrieReadyAt;
+        public static int[] ValkyrieDelivered = new int[0];
+        /// <summary>Remake: the rebuilt Valkyrie's own storage (KaamoClub.Items / Ships while it is the home in use; saved)
+        /// and the home the player last docked at (KaamoClub.Home: where hulls and items go from elsewhere; -1 none yet).</summary>
+        public static List<ItemStack> ValkyrieItems = new List<ItemStack>();
+        public static List<StoredShip> ValkyrieShips = new List<StoredShip>();
+        public static int LastHome = -1;
+        /// <summary>Remake: the Valkyrie's own VIP Card bought (Valkyrie.WithVip; saved).</summary>
+        public static bool ValkyrieVip;
         /// <summary>Remake mods: the mods' new-game options switched on for this game ("mod_id:option_id",
         /// Modding.ModGameOptions; saved).</summary>
         public static HashSet<string> ModGameOptions = new HashSet<string>();
@@ -448,6 +479,16 @@ namespace GoF2Remake.Data
         /// ("bronze", "gold", a mod's "platinum"). Saved; kept for a mod that is off.</summary>
         public static Dictionary<string, string> ModMedals = new Dictionary<string, string>(System.StringComparer.Ordinal);
 
+        /// <summary>Remake (players' request 2026-10-19, an item availability tracker): the station whose shop last had the
+        /// item in stock, by ItemRef (Hangar records it at each docking; HangarWindow shows it). Saved.</summary>
+        public static Dictionary<string, int> StockSeen = new Dictionary<string, int>(System.StringComparer.Ordinal);
+
+        /// <summary>The station that last had 'item' for sale, -1 = none seen.</summary>
+        public static int StockSeenAt(int item) => StockSeen.TryGetValue(ItemRef(item), out int station) ? station : -1;
+
+        /// <summary>The station whose dealer last had 'ship' ("ship:" + ShipRef in StockSeen), -1 = none seen.</summary>
+        public static int ShipSeenAt(int ship) => StockSeen.TryGetValue("ship:" + ShipRef(ship), out int station) ? station : -1;
+
         /// <summary>Remake (the conditions' killswith(item) / killed(ship), for the mods' medals): the player's kills by the weapon
         /// that dealt the last hit ("with:" + ItemRef) and by the ship type destroyed ("ship:" + ShipRef). Saved.</summary>
         public static Dictionary<string, int> KillTally = new Dictionary<string, int>(System.StringComparer.Ordinal);
@@ -536,6 +577,9 @@ namespace GoF2Remake.Data
 
         /// <summary>The highest rank (DAT_00252b0c's last threshold).</summary>
         public const int MaxRank = 20;
+        /// <summary>Remake (the user's request 2026-11-29): the level the player was last told about (UI.PlayerLevel's
+        /// level-up notice); -1 = not yet (a new game or a loaded save: the next look takes the level as it is).</summary>
+        public static int LevelSeen = -1;
 
         /// <summary>The XP rank 'rank' (0..MaxRank) starts at.</summary>
         public static int RankStartXp(int rank) => RankXp[Mathf.Clamp(rank, 0, MaxRank)];
@@ -630,6 +674,14 @@ namespace GoF2Remake.Data
             PlayerIdentityRace = PlayerIdentityPortrait = null;
             WingmenHired = 0;
             WingmanShowEmp = true;
+            CrewMembers = new List<CrewMember>();
+            CrewLost = 0;
+            Career.Reset();
+            ContactRep = new Dictionary<string, int>(System.StringComparer.OrdinalIgnoreCase);
+            ContactBusyUntil = new Dictionary<string, double>(System.StringComparer.OrdinalIgnoreCase);
+            ContactBoards = new Dictionary<string, List<KeyValuePair<string, double>>>(System.StringComparer.OrdinalIgnoreCase);
+            ContactLastDone = new Dictionary<string, string>(System.StringComparer.OrdinalIgnoreCase);
+            Crew.Reset();
             UnlockedBlueprints = new HashSet<int>();
             StoryAgentsAccepted = new HashSet<int>();
             GraphQuests = new List<GraphQuestState>();
@@ -639,6 +691,15 @@ namespace GoF2Remake.Data
             NoMedals = false;
             RunId = System.Guid.NewGuid().ToString("N");
             WasteTons = WasteDry = WasteSinceRare = 0;
+            Facilities = new List<Facility>();
+            FacilitySlots = 0;
+            ValkyrieStage = 0;
+            ValkyrieReadyAt = 0f;
+            ValkyrieDelivered = new int[0];
+            ValkyrieItems = new List<ItemStack>();
+            ValkyrieShips = new List<StoredShip>();
+            LastHome = -1;
+            ValkyrieVip = false;
             ModGameOptions = new HashSet<string>();
             ShipBuilds = new Dictionary<string, string>();
             GraphQuestsDone = new HashSet<string>();
@@ -726,6 +787,7 @@ namespace GoF2Remake.Data
             VisitedStations = new HashSet<int> { 78 };
             ShipsBought = new HashSet<string>();
             ModMedals = new Dictionary<string, string>(System.StringComparer.Ordinal);
+            StockSeen = new Dictionary<string, int>(System.StringComparer.Ordinal);
             KillTally = new Dictionary<string, int>(System.StringComparer.Ordinal);
             ProgrammedStation = -1;
             RouteDestination = -1;
@@ -747,6 +809,7 @@ namespace GoF2Remake.Data
             RecentOrbits = new List<int>();
             Kills = PirateKills = 0;
             XpBonus = 0;
+            LevelSeen = -1;
             PlayerHull = PlayerArmor = -1;
             PlayerShield = -1f;
         }

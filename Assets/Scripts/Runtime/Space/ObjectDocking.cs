@@ -133,6 +133,14 @@ namespace GoF2Remake.Flight
             }
             if (SpaceHooks.DerelictBoardingClassRefusal(Session.ShipIndex, target) is string classRefusal) { Say(classRefusal); return false; }
             if (Refusal?.Invoke(target) is string levelRefusal) { Say(levelRefusal); return false; }
+            // Remake mods (ships.json "canHack" / "canDockObjects": false): a hull that may not (a capital ship's dock stays).
+            var hull = Database.Shared.Ship(Session.ShipIndex);
+            if (hull != null && target.DockingType != ConstructionSite && target.DockingType != Resupply && (target.DockingType == Hackable ? hull.noHacking : hull.noObjectDocking))
+            {
+                Say(target.DockingType == Hackable ? Localization.Extra("shipCantHack", "This ship can't hack.")
+                                                   : Localization.Extra("shipCantDockObjects", "This ship can't dock here."));
+                return false;
+            }
             var points = target.DockingType == ConstructionSite ? null : SpacePoints.Set(target.SpacePointSet);
             if (target.DockingType == ConstructionSite)
             {

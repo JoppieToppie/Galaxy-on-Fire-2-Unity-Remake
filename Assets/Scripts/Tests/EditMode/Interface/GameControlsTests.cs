@@ -53,21 +53,25 @@ namespace GoF2Remake.Tests
             "firePrimary", "fireSecondary", "switchSecondary", "camera", "cockpitView", "turretView", "autoTurret", "unlockTarget", "action", "autopilotMenu", "actionsMenu",
             "fastForward", "wingmen", "khadorDrive", "cloak", "timeExtender", "mouseSteering", "chat", "chatSend", "chatChannel",
             "screenshot", "hudToggle", "multiplayerWindow", "distressCall",
+            "voiceTalk", "voiceSquad",   // multiplayer voice chat (NetVoice)
             "thrust", "strafe", "hover", "dampeners", "drift", "travelBoost", "freeLookHold",   // free flight (PR #87), Chorus's drift and travel boost (2026-11-11)
             "device1", "device2", "device3",   // the active devices (PlayerDevices)
             "headlights",   // EVERSPACE 2's headlights (Flight.Headlights)
             "recordVideo",   // the built-in screen recorder (UI.ScreenRecorder)
+            "primaryGroup",   // which primaries fire (WeaponSystem.CyclePrimaryGroup)
+            "throttleLever",   // HOTAS: an analog lever (ShipController)
         };
 
         [Test]
-        public void ThereAreFortySevenFlightRows()
+        public void ThereAreFiftyOneFlightRows()
         {
-            Assert.AreEqual(47, GameControls.Rows.Count);
+            Assert.AreEqual(51, GameControls.Rows.Count);
             CollectionAssert.AreEqual(RowIds, GameControls.Rows.Select(r => r.id).ToArray(), "in the options' order (the overrides are kept by action name)");
             foreach (var r in GameControls.Rows)
             {
                 Assert.IsNotNull(r.label, r.id);
                 Assert.IsFalse(string.IsNullOrWhiteSpace(r.label()), r.id + " label");
+                if (r.id == "throttleLever") { Assert.AreEqual("Axis", r.padType, "an analog axis, the controller column only"); continue; }
                 Assert.IsTrue(r.HasSlot(BindSlot.Key1) && r.HasSlot(BindSlot.Key2), r.id + ": two keyboard slots");
             }
         }

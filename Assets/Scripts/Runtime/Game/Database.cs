@@ -41,12 +41,32 @@ namespace GoF2Remake.Data
         [System.NonSerialized] public float orbitCameraDistance = 3800f;
         /// <summary>Per-ship targeting reference offset in metres: positive X right, positive Y up.</summary>
         [System.NonSerialized] public Vector2 crosshairOffset;
+        /// <summary>Remake mods (players' request 2026-11-12, big ships; ships.json "camera": { "minOrbitDistance",
+        /// "crosshairDistance" }, game units): free look comes no closer than this (0 = the game's 1500), and the crosshair
+        /// sits this far ahead (0 = the original's 22000).</summary>
+        [System.NonSerialized] public float orbitCameraMin, crosshairDistance;
+        /// <summary>Remake mods (ships.json "collisionBoxes"): boxes set by hand (centre and size, game units, the ship's
+        /// frame like its mounts) in place of the 8 measured slices (Modding.ModCapitalShips.HullVolumes); null = measured.</summary>
+        [System.NonSerialized] public List<(Vector3 centre, Vector3 size)> collisionBoxes;
         [System.NonSerialized] public Vector3? cockpit;
         [System.NonSerialized] public List<Vector3> smokePoints;
         [System.NonSerialized] public float explosionScale = 1f;
 
         /// <summary>Legacy dockingRole metadata retained for mod compatibility. External docking eligibility follows the canonical ship class.</summary>
         [System.NonSerialized] public string dockingRole;
+        /// <summary>Remake mods (players' request 2026-11-13, carriers that shouldn't mine; ships.json "canMine" /
+        /// "canHack" / "canDockObjects" false): this hull can't lock asteroids or run the mining beam (Flight.Mining), hack
+        /// (a type-3 object) or dock with the drop-off / pickup objects (Flight.ObjectDocking). False on every original.</summary>
+        [System.NonSerialized] public bool noMining, noHacking, noObjectDocking;
+        /// <summary>Remake mods (players' request 2026-11-11, ships.json "turretHitpoints"): each of the player's turrets
+        /// on this hull has that many hitpoints and stops working at 0 until the next docking (Flight.PlayerTurret);
+        /// 0 = indestructible, as on every original.</summary>
+        [System.NonSerialized] public int turretHitpoints;
+        /// <summary>Remake mods (players' request 2026-10-21, "Enemies have a weapon from mods"): an "override" entry's
+        /// "traffic": { "primaries", "secondaries" }, on any hull, the game's own too (World.NpcShip); null = the ship's own
+        /// traffic's (a mod ship's), else none.</summary>
+        [System.NonSerialized] public CustomPrimary[] npcPrimaries;
+        [System.NonSerialized] public CustomSecondary[] npcSecondaries;
         /// <summary>Remake mods (Modding.ShipClassRules, ships.json "shipClass" / "classTags"): the ship's class (a free word a
         /// class scanner shows) and the words it answers to besides; none on every original ship.</summary>
         [System.NonSerialized] public string shipClass;
@@ -94,6 +114,16 @@ namespace GoF2Remake.Data
 
         /// <summary>CLAUDE.md "Mining": cores from a completed class-A asteroid; absent = one, negative = zero.</summary>
         public const int CoreYieldAttr = 189;   // (was 172: Flight.Gun.BeamRadiusAttr's)
+        /// <summary>Remake: ItemStats "volatileDamping", the volatile goods' build-up slowed by this % (Flight.VolatileCargo).</summary>
+        public const int VolatileDampingAttr = 145;
+
+        /// <summary>Remake mods (players' request 2026-11-13, "decimals as values"): a stat a mod gave with a fraction
+        /// keeps it here (its attribute holds the rounded number for everything else); null = none.</summary>
+        [System.NonSerialized] public Dictionary<int, float> exactAttrs;
+
+        /// <summary>The attribute with its fraction (exactAttrs), else the whole number, else 'fallback'.</summary>
+        public float AttrF(int id, float fallback = 0f) =>
+            exactAttrs != null && exactAttrs.TryGetValue(id, out var f) ? f : HasAttr(id) ? Attr(id) : fallback;
         public int CoreYield => Mathf.Max(0, Attr(CoreYieldAttr, 1));
 
         /// <summary>Attribute 1: 0 primary, 1 secondary, 2 turret, 3 equipment, 4 commodity.</summary>
@@ -180,15 +210,23 @@ namespace GoF2Remake.Data
         }
 
         /// <summary>The turret's turn on this mount in the ship's frame: its up onto TurretUpLocal by the shortest turn, and
-        /// straight down as a half turn about the ship's length (the upsideDown turret's, so its rest heading stays forward).</summary>
+        /// straight down as a half turn about the ship's length (the upsideDown turret's, so its rest heading stays forward);
+        /// then turretHeading about its own up.</summary>
         public Quaternion TurretTurn
         {
             get
             {
                 var up = TurretUpLocal;
-                return up.y < -0.9999f ? Quaternion.Euler(0f, 0f, 180f) : Quaternion.FromToRotation(Vector3.up, up);
+                var face = up.y < -0.9999f ? Quaternion.Euler(0f, 0f, 180f) : Quaternion.FromToRotation(Vector3.up, up);
+                return face * Quaternion.AngleAxis(TurretHeading, Vector3.up);
             }
         }
+
+        /// <summary>Remake mods (Discord 2026-11-14), a turret mount: its barrels' rest heading, degrees about the turret's own
+        /// up from where they point otherwise (the nose for a top turret); positive turns them clockwise seen from above the
+        /// turret (Unity's +y turn, the model's right). The turret still turns all the way round to aim.</summary>
+        public float turretHeading;
+        public float TurretHeading => float.IsNaN(turretHeading) || float.IsInfinity(turretHeading) ? 0f : turretHeading;
 
         /// <summary>The turret's base faces below the ship's horizon: its turret view hangs the camera under it, upright.</summary>
         public bool TurretHangs => TurretUpLocal.y < -0.01f;
@@ -228,6 +266,21 @@ namespace GoF2Remake.Data
         /// <summary>Remake mods, a secondary (slotType 1) mount: milliseconds after launch before its homing shots begin
         /// steering toward their lock. Zero / absent = immediate homing; only player secondaries use this value.</summary>
         public int lockDelayMs;
+        /// <summary>Remake mods (Discord 2026-11-14, missiles fanning out like Halo Reach's), a secondary (slotType 1) mount:
+        /// each shot leaves up to this many degrees off launchRotation, at random; homing then pulls it back. 0 = none.</summary>
+        public float launchSpread;
+        public float LaunchSpread => float.IsNaN(launchSpread) ? 0f : Mathf.Clamp(launchSpread, 0f, 180f);
+        /// <summary>Remake mods (players' request 2026-11-13, "Third type of hardpoint"), a primary / secondary / turret mount:
+        /// the only items its slot takes ("31" or "mod:id"; ModContent writes numbers as text); null or empty = any of its
+        /// type, as on every original ship (Hangar.SlotAccepts). An entry that is no item matches nothing.</summary>
+        public string[] accepts;
+
+        public bool Accepts(int item)
+        {
+            if (accepts == null || accepts.Length == 0) return true;
+            foreach (var a in accepts) if (Modding.ModContent.TryResolveItem(a, out int i) && i == item) return true;
+            return false;
+        }
         /// <summary>Remake mods, a primary / secondary mount: nodes of the ship's model (by name) that show only while this mount
         /// carries a weapon (a hardpoint's pylon; Modding.ModHardpoints.AttachWeapons).</summary>
         public string[] nodes;

@@ -1,0 +1,19 @@
+{
+  "id": "kroll",
+  "speaker": "terran male Barnaby Kroll",
+  "lang": "pl",
+  "name": "Barnaby Kroll",
+  "bio": "Zaczynał od noszenia skrzyń w dokach Euclades, a dziś posiada połowę ładunków, które przepływają przez Eanya. Wszystkie rachunki prowadzi w starej księdze okutej mosiądzem i nigdy nie zapomniał żadnego długu.",
+  "greetings": [
+    "Barnaby Kroll, Kroll Freight and Exchange. Usiądź, jeśli chcesz. Nie udzielam kredytu obcym, ale ich zatrudniam.",
+    "Ach, pilot, który wrócił z moimi liczbami. Winien i ma, pilocie. Zaczynasz pojawiać się we właściwej kolumnie.",
+    "Oto mój najlepszy ładunek. Siadaj, herbata jest midoriańska i to jedyne, za co kiedykolwiek zapłacili mi na czas.",
+    "Pilocie. Dobrze. Przestałem liczyć, ile moich statków przyprowadziłeś do domu, a ja liczę wszystko.",
+    "Wspólniku. Nie patrz tak na mnie, od tygodni mam to słowo zapisane ołówkiem obok twojego nazwiska.",
+    "Przyjacielu. Cokolwiek pijesz, na koszt firmy, a ja tego nie mówię. Księga będzie wściekła."
+  ],
+  "listIntro": "Oto, co jest w księgach. Każde zlecenie ma swoją cenę, a większość ma rabat. Te nie mają.",
+  "noJobs": "Dziś nic dla ciebie w księdze. Rynki są spokojne, co z mojego doświadczenia znaczy, że ktoś coś planuje.",
+  "busy": "Wieziesz już jedno z moich zleceń. Jeden wpis naraz, pilocie. Zamknij go, potem porozmawiamy.",
+  "farewell": "Bezpiecznego lotu. Ładunek można zastąpić. Utrata dobrego pilota to fatalna inwestycja."
+}

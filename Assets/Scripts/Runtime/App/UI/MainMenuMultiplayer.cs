@@ -439,6 +439,13 @@ namespace GoF2Remake.UI
                 mpName.value = GoF2Remake.Multiplayer.NetGame.PlayerName;
                 mpName.RegisterValueChangedCallback(e => { GoF2Remake.Multiplayer.NetGame.PlayerName = e.newValue; ApplyHostMode(); });
             }
+            var mpFace = root.Q<Button>("mpFace");
+            if (mpFace != null)
+            {
+                mpFace.tooltip = Localization.Extra("mpPilotTitle", "Your pilot");
+                mpFace.clicked += () => { if (dialogField != null) AskPilot(null); };
+                ShowMpFace();
+            }
             mpAddressList = root.Q("mpAddressList");
             mpPort = root.Q<TextField>("mpPort");
             if (mpPort != null)
@@ -789,9 +796,9 @@ namespace GoF2Remake.UI
             OpenPanel("multiplayerPanel");
         }
 
-        /// <summary>A new co-op campaign's lobby (NetGame.InLobby): the menu's dialog lists the crew; the host's Start takes
-        /// everyone into the campaign at once (the main game's prologue in flight), Leave ends the session for this player
-        /// (the host's: for everyone).</summary>
+        /// <summary>A new co-op campaign's lobby (NetGame.InLobby): the menu's dialog lists the crew in slots (the user's
+        /// request 2026-11-30: a list, not a line of names); the host's Start takes everyone into the campaign at once (the
+        /// main game's prologue in flight), Leave ends the session for this player (the host's: for everyone).</summary>
         IEnumerator CoopLobby()
         {
             fade.RemoveFromClassList("fade--on");
@@ -806,12 +813,20 @@ namespace GoF2Remake.UI
             else yes.style.display = DisplayStyle.None;
             InputGlyph.SetText(no, Localization.Extra("coopLeave", "Leave").UiCaps());
             Select(host ? yes : no);
+            lobbySlotsKey = null;
             // Kept up to date while the crew comes and goes, until the host starts or the session ends.
+            float next = 0f;
             while (GoF2Remake.Multiplayer.NetGame.Active && GoF2Remake.Multiplayer.NetGame.InLobby)
             {
-                if (dialog.ClassListContains("dialog-backdrop--shown")) root.Q<Label>("dialogText").text = LobbyText(host);
-                yield return new WaitForSecondsRealtime(0.5f);
+                if (Time.realtimeSinceStartup >= next && dialog.ClassListContains("dialog-backdrop--shown"))
+                {
+                    next = Time.realtimeSinceStartup + 0.5f;
+                    root.Q<Label>("dialogText").text = LobbyText(host);
+                    UpdateLobbySlots();
+                }
+                yield return null;
             }
+            EndLobbySlots();
             yes.style.display = StyleKeyword.Null;
             if (dialog.ClassListContains("dialog-backdrop--shown")) CloseDialog();
             if (GoF2Remake.Multiplayer.NetGame.Active)
@@ -823,17 +838,166 @@ namespace GoF2Remake.UI
             }
         }
 
+        /// <summary>Remake (the user's request 2026-11-30): a new pilot picks how they start (StartKits) on five cards in the
+        /// menu's dialog (so a controller stays in it): each race's logo, ship, home and favour, and Freelancer (the four
+        /// ships, any Secure system, neutral). Back closes nothing: the cards come up again. Every start is worth the same.</summary>
+        IEnumerator StartPicker()
+        {
+            fade.RemoveFromClassList("fade--on");
+            screen = MenuState.Menu;
+            StartCoroutine(FadeMusic(Settings.MusicVolume, 1f));
+            void Choose(int race)
+            {
+                EndStartPicker();
+                CloseDialog();
+                GoF2Remake.Multiplayer.NetGame.ChooseStart(race);
+            }
+            while (GoF2Remake.Multiplayer.NetGame.Active && GoF2Remake.Multiplayer.NetGame.ChoosingStart)
+            {
+                if (!dialog.ClassListContains("dialog-backdrop--shown")) ShowStartPicker(Choose);   // the first time, or after Back
+                yield return null;
+            }
+            EndStartPicker();
+            if (dialog.ClassListContains("dialog-backdrop--shown")) CloseDialog();
+            if (GoF2Remake.Multiplayer.NetGame.Active)
+            {
+                screen = MenuState.Leaving;
+                fade.AddToClassList("fade--on");
+                StartCoroutine(FadeMusic(0f, 1.2f));
+            }
+        }
+
+        void ShowStartPicker(Action<int> choose)
+        {
+            EndStartPicker();
+            ShowDialog(Localization.Extra("mpStartTitle", "Choose your start"), "", null);
+            var text = root.Q<Label>("dialogText");
+            var box = text.parent;
+            box.AddToClassList("dialog--start");
+            text.style.display = DisplayStyle.None;
+            box.Q(className: "dialog-buttons").style.display = DisplayStyle.None;
+            var cards = new VisualElement { name = "startCards" };
+            cards.AddToClassList("start-cards");
+            for (int r = 0; r < 4; r++) cards.Add(StartCard(r, choose));
+            cards.Add(StartCard(StartKits.Freelancer, choose));
+            box.Insert(box.IndexOf(text), cards);
+            var note = new Label(Localization.Extra("mpStartSame", "Every start is worth the same.")) { name = "startNote" };
+            note.AddToClassList("start-note");
+            box.Insert(box.IndexOf(cards) + 1, note);
+            Select(cards[0]);
+        }
+
+        /// <summary>The dialog back to a plain one (its text and buttons, its width).</summary>
+        void EndStartPicker()
+        {
+            root.Q("startCards")?.RemoveFromHierarchy();
+            root.Q("startNote")?.RemoveFromHierarchy();
+            var text = root.Q<Label>("dialogText");
+            text.style.display = StyleKeyword.Null;
+            text.parent.RemoveFromClassList("dialog--start");
+            text.parent.Q(className: "dialog-buttons").style.display = StyleKeyword.Null;
+        }
+
+        /// <summary>One start's card: the race's logo (a "?" for Freelancer), name, ship picture and name, home and favour.
+        /// Without the original's images the pictures stay empty (OriginalTextures).</summary>
+        Button StartCard(int race, Action<int> choose)
+        {
+            bool free = race == StartKits.Freelancer;
+            string raceName = free ? "" : GameNames.Race(race);
+            var card = new Button(() => { Play(buttonRelease); choose(race); });
+            card.AddToClassList("start-card");
+            void Add(VisualElement e, string cls) { e.AddToClassList(cls); e.pickingMode = PickingMode.Ignore; card.Add(e); }
+            var logo = free ? null : OriginalTextures.Image($"GoF2Hud/logo_{race}");
+            if (logo != null) Add(new VisualElement { style = { backgroundImage = new StyleBackground(logo) } }, "start-card__logo");
+            else Add(new Label(free ? "?" : ""), "start-card__mark");
+            Add(new Label((free ? Localization.Extra("mpStartFreelancer", "Freelancer") : raceName).UiCaps()), "start-card__name");
+            var ship = new VisualElement();
+            if (free)
+            {
+                // Any of the four races' ships: the four pictures at half size.
+                ship.style.flexDirection = FlexDirection.Row;
+                ship.style.flexWrap = Wrap.Wrap;
+                for (int r = 0; r < 4; r++)
+                    ship.Add(new VisualElement { pickingMode = PickingMode.Ignore, style = { width = 90, height = 44,
+                        backgroundImage = new StyleBackground(ItemInfo.ShipIcon(StartKits.ShipOf(r))),
+                        unityBackgroundScaleMode = ScaleMode.ScaleToFit } });
+            }
+            else ship.style.backgroundImage = new StyleBackground(ItemInfo.ShipIcon(StartKits.ShipOf(race)));
+            Add(ship, "start-card__ship");
+            Add(new Label(free ? Localization.Extra("mpStartCardRandomShip", "A random ship")
+                               : GameNames.Ship(StartKits.ShipOf(race))), "start-card__ship-name");
+            Add(new Label(free ? Localization.Extra("mpStartCardSecure", "Docked in a Secure system")
+                               : string.Format(Localization.Extra("mpStartCardHome", "Docked at a safe {0} station"), raceName)), "start-card__line");
+            Add(new Label(free ? Localization.Extra("mpStartCardNeutral", "Neutral with everyone")
+                               : string.Format(Localization.Extra("mpStartCardFavour", "A little {0} favour"), raceName)), "start-card__line");
+            return card;
+        }
+
+        /// <summary>The lobby's lines under the slots: the economy, the join code (host), who starts.</summary>
         static string LobbyText(bool host)
         {
-            var crew = GoF2Remake.Multiplayer.NetCoop.CrewNames();
-            string list = string.Format(Localization.Extra("coopLobbyCrew", "Crew ({0}/{1}): {2}"), crew.Count,
-                                        GoF2Remake.Data.CoopCampaign.CrewLimit, string.Join(", ", crew))
-                + "\n" + Session.EconomyName(NetSession.Economy);   // the session's prices (the host's pick)
+            var leader = GoF2Remake.Multiplayer.NetCoop.LeaderPlayer;
+            string list = Session.EconomyName(NetSession.Economy);   // the session's prices (the host's pick)
             string code = GoF2Remake.Multiplayer.NetGame.JoinCode;
             if (host && !string.IsNullOrEmpty(code)) list += "\n" + string.Format(Localization.Extra("coopLobbyCode", "Join code: {0}"), code);
             string wait = host ? Localization.Extra("coopLobbyHost", "Start once the crew is here: everyone begins the campaign together.")
-                               : string.Format(Localization.Extra("coopLobbyWait", "Waiting for {0} to start the campaign."), crew.Count > 0 ? crew[0] : "");
+                               : string.Format(Localization.Extra("coopLobbyWait", "Waiting for {0} to start the campaign."), leader != null ? leader.DisplayName : "");
             return list + "\n\n" + wait;
+        }
+
+        string lobbySlotsKey;
+
+        /// <summary>The lobby's slot list above the dialog's text: one row per place in the crew (CoopCampaign.CrewLimit),
+        /// the host first, then the guests, the rest open. Rebuilt only when the crew changes.</summary>
+        void UpdateLobbySlots()
+        {
+            var text = root.Q<Label>("dialogText");
+            var box = text.parent;
+            var list = box.Q("coopSlots");
+            if (list == null)
+            {
+                box.AddToClassList("dialog--lobby");
+                var head = new Label { name = "coopSlotsHead" };
+                head.AddToClassList("coop-slots__head");
+                box.Insert(box.IndexOf(text), head);
+                list = new VisualElement { name = "coopSlots" };
+                list.AddToClassList("coop-slots");
+                box.Insert(box.IndexOf(text), list);
+                lobbySlotsKey = null;
+            }
+            var crew = GoF2Remake.Multiplayer.NetCoop.Crew();
+            var leader = GoF2Remake.Multiplayer.NetCoop.LeaderPlayer;
+            var local = GoF2Remake.Multiplayer.NetPlayer.Local;
+            int limit = CoopCampaign.CrewLimit;
+            string key = $"{limit}|{crew.IndexOf(leader)}|{crew.IndexOf(local)}|" + string.Join("|", crew.ConvertAll(p => p.DisplayName));
+            if (key == lobbySlotsKey) return;
+            lobbySlotsKey = key;
+            box.Q<Label>("coopSlotsHead").text = string.Format(Localization.Extra("coopLobbySlots", "Crew ({0}/{1})"), crew.Count, limit).UiCaps();
+            // Two columns past 8 places; open places only up to 16 rows (the head has the count). shortcut: a crew past 16
+            // grows the dialog past the screen; page or scroll it if such crews get common.
+            list.EnableInClassList("coop-slots--wide", limit > 8);
+            list.Clear();
+            Label Add(VisualElement row, string s, string cls) { var l = new Label(s); l.AddToClassList(cls); row.Add(l); return l; }
+            for (int i = 0; i < Mathf.Max(Mathf.Min(limit, 16), crew.Count); i++)
+            {
+                var p = i < crew.Count ? crew[i] : null;
+                var row = new VisualElement();
+                row.AddToClassList("coop-slot");
+                row.EnableInClassList("coop-slot--open", p == null);
+                Add(row, (i + 1).ToString(), "coop-slot__number");
+                Add(row, p != null ? p.DisplayName : Localization.Extra("coopLobbyOpen", "Open slot"), "coop-slot__name");
+                if (p != null && p == leader) Add(row, Localization.Extra("coopLobbyHostTag", "Host").UiCaps(), "coop-slot__tag");
+                if (p != null && p == local) Add(row, Localization.Extra("coopLobbyYou", "You").UiCaps(), "coop-slot__tag");
+                list.Add(row);
+            }
+        }
+
+        /// <summary>The dialog back to a plain one (EndStartPicker's counterpart).</summary>
+        void EndLobbySlots()
+        {
+            root.Q("coopSlotsHead")?.RemoveFromHierarchy();
+            root.Q("coopSlots")?.RemoveFromHierarchy();
+            root.Q<Label>("dialogText").parent.RemoveFromClassList("dialog--lobby");
         }
 
         void StartCoopFromLobby()
@@ -1120,16 +1284,35 @@ namespace GoF2Remake.UI
             if (NeedsName(null)) dialogNo = () => { if (openPanel == panels["multiplayerPanel"]) Back(); };
         }
 
-        /// <summary>Multiplayer needs a pilot name (the others see it on the lock plate, in the chat and the pilot lists):
-        /// without one (NetGame.PlayerName empty) a prompt asks for it, then runs 'then'. False = a name is set already.</summary>
+        /// <summary>Multiplayer needs a pilot name and face (the others see them on the lock plate, in the chat, the radio
+        /// and the pilot lists): without both (NetGame.PlayerName empty, no Career.ChosenFace) the pilot prompt asks for
+        /// them, then runs 'then'. False = both are set already. A -mpname test instance needs no face.</summary>
         bool NeedsName(Action then)
         {
-            if (GoF2Remake.Multiplayer.NetGame.Clean(GoF2Remake.Multiplayer.NetGame.PlayerName).Length > 0 || dialogField == null) return false;
-            ShowDialog(Localization.Extra("mpNameTitle", "Pilot name"),
-                       Localization.Extra("mpNameText", "The name other pilots see. Change it later at the top of the Multiplayer panel."), then);
-            dialogField.value = "";
+            if (dialogField == null) return false;
+            if (GoF2Remake.Multiplayer.NetGame.Clean(GoF2Remake.Multiplayer.NetGame.PlayerName).Length > 0
+                && (GoF2Remake.Multiplayer.NetGame.NameOverride != null || Career.ChosenFace(out _) != null)) return false;
+            AskPilot(then);
+            return true;
+        }
+
+        /// <summary>The pilot prompt: the name field and the face picker (also the Multiplayer panel's face button). The
+        /// face is kept only on OK.</summary>
+        void AskPilot(Action then)
+        {
+            ShowDialog(Localization.Extra("mpPilotTitle", "Your pilot"),
+                       Localization.Extra("mpPilotText", "The name and face other pilots see. Change them later at the top of the Multiplayer panel."), then);
+            dialogField.value = GoF2Remake.Multiplayer.NetGame.Clean(GoF2Remake.Multiplayer.NetGame.PlayerName);
             dialogField.textEdition.placeholder = Localization.Extra("mpNamePlaceholder", "Your pilot name");
             dialogField.style.display = DisplayStyle.Flex;
+            int race;
+            int[] face = Career.ChosenFace(out race) ?? Career.MakeFace(new System.Random(), race = 0, true);
+            var faceBox = root.Q("dialogFace");
+            if (faceBox != null)
+            {
+                BuildFacePicker(faceBox, face, race, (f, r) => { face = f; race = r; });
+                faceBox.style.display = DisplayStyle.Flex;
+            }
             InputGlyph.SetText(root.Q<Button>("dialogYes"), "OK");
             InputGlyph.SetText(root.Q<Button>("dialogNo"), Localization.Get(170).UiCaps());   // Back
             dialogCheck = () =>
@@ -1138,6 +1321,8 @@ namespace GoF2Remake.UI
                 if (name.Length == 0) { dialogField.Focus(); return false; }
                 GoF2Remake.Multiplayer.NetGame.PlayerName = name;
                 if (mpName != null) mpName.SetValueWithoutNotify(GoF2Remake.Multiplayer.NetGame.PlayerName);
+                Career.SetChosenFace(face, race);
+                ShowMpFace();
                 ApplyHostMode();   // the default game name is the pilot's
                 return true;
             };
@@ -1145,10 +1330,72 @@ namespace GoF2Remake.UI
             // at once brought the Xbox's keyboard up before the prompt had settled, and what it typed got lost (#20).
             if (InputMode.Current == InputKind.Gamepad) Select(root.Q<Button>("dialogYes"));
             else dialogField.Focus();
-            return true;
         }
 
-        /// <summary>Hosting and joining: 'action' once there is a pilot name (asked first when there is none).</summary>
+        /// <summary>The pilot prompt's face picker into 'host': the face, the four races, Another face and Male / Female
+        /// (Career.MakeFace, like the career window's Mastery &amp; card). Updated in place, so a controller keeps its focus;
+        /// 'changed' gets each new face and its race.</summary>
+        static void BuildFacePicker(VisualElement host, int[] face, int race, Action<int[], int> changed)
+        {
+            host.Clear();
+            host.Add(new VisualElement());   // the face, replaced by Refresh
+            var col = new VisualElement();
+            col.AddToClassList("dialog-face-buttons");
+            var races = new VisualElement();
+            races.AddToClassList("choice-segments");
+            var raceButtons = new Button[4];
+            var another = new Button { text = Localization.Extra("cardNewFace", "Another face") };
+            var sex = new Button();
+            another.clicked += () => Pick(race, Career.IsMaleFace(face));
+            sex.clicked += () => Pick(0, !Career.IsMaleFace(face));
+            for (int r = 0; r < raceButtons.Length; r++)
+            {
+                int pick = r;
+                var b = new Button(() => Pick(pick, true)) { text = Localization.Get(406 + r) };
+                b.AddToClassList("choice-segment");
+                b.AddToClassList("gof-semibold");
+                if (r == raceButtons.Length - 1) b.AddToClassList("choice-segment--last");
+                races.Add(raceButtons[r] = b);
+            }
+            col.Add(races);
+            var more = new VisualElement();
+            more.AddToClassList("choice-segments");
+            foreach (var b in new[] { another, sex }) { b.AddToClassList("choice-segment"); b.AddToClassList("gof-semibold"); more.Add(b); }
+            sex.AddToClassList("choice-segment--last");
+            col.Add(more);
+            host.Add(col);
+            Refresh();
+
+            void Pick(int r, bool male)
+            {
+                race = r;
+                face = Career.MakeFace(new System.Random(), r, male);
+                changed(face, race);
+                Refresh();
+            }
+
+            void Refresh()
+            {
+                host.RemoveAt(0);
+                host.Insert(0, MultiplayerWindow.SmallFace(face, 0.6f));
+                for (int i = 0; i < raceButtons.Length; i++) raceButtons[i].EnableInClassList("choice-segment--active", i == race);
+                sex.text = Career.IsMaleFace(face) ? Localization.Extra("cardFemale", "Female") : Localization.Extra("cardMale", "Male");
+                sex.style.display = race == 0 ? DisplayStyle.Flex : DisplayStyle.None;   // only Terrans have a female set
+                another.EnableInClassList("choice-segment--last", race != 0);
+            }
+        }
+
+        /// <summary>The Multiplayer panel's face beside the pilot name (empty until one is picked).</summary>
+        void ShowMpFace()
+        {
+            var b = root.Q<Button>("mpFace");
+            if (b == null) return;
+            b.Clear();
+            var face = Career.ChosenFace(out _);
+            if (face != null) b.Add(MultiplayerWindow.SmallFace(face, 0.3f));
+        }
+
+        /// <summary>Hosting and joining: 'action' once there is a pilot name and face (asked first when there are none).</summary>
         void WithName(Action action)
         {
             if (!NeedsName(action)) action();
@@ -1201,6 +1448,7 @@ namespace GoF2Remake.UI
         {
             if (screen != MenuState.Menu) yield break;
             screen = MenuState.Leaving;
+            GoF2Remake.Multiplayer.NetGame.StartChoiceOffered = true;   // a new pilot picks a start (StartPicker)
             bool started;
             if (address == null && Mode != HostMode.Local)
             {
@@ -1258,7 +1506,10 @@ namespace GoF2Remake.UI
                 }
             }
             // A new co-op campaign's lobby: the crew gathers here until the host starts (the scene change ends this).
-            while (started && GoF2Remake.Multiplayer.NetGame.Active && !GoF2Remake.Multiplayer.NetGame.InLobby) yield return null;
+            // A new pilot: the start picker first (NetGame.ChoosingStart).
+            while (started && GoF2Remake.Multiplayer.NetGame.Active && !GoF2Remake.Multiplayer.NetGame.InLobby
+                   && !GoF2Remake.Multiplayer.NetGame.ChoosingStart) yield return null;
+            if (started && GoF2Remake.Multiplayer.NetGame.Active && GoF2Remake.Multiplayer.NetGame.ChoosingStart) yield return StartPicker();
             if (started && GoF2Remake.Multiplayer.NetGame.Active && GoF2Remake.Multiplayer.NetGame.InLobby) yield return CoopLobby();
             while (started && GoF2Remake.Multiplayer.NetGame.Active) yield return null;   // the scene change ends this
             SetMpStatus(GoF2Remake.Multiplayer.NetGame.Status);

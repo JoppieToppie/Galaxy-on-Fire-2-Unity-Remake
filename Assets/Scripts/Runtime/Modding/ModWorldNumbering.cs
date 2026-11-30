@@ -98,6 +98,9 @@ namespace GoF2Remake.Modding
         public static string BarKey(int station) => stationBar.TryGetValue(station, out var k) && k != NoBarKey ? k : null;
         /// <summary>stations.json "bar": "none": the station has no Space Lounge (its button hidden, Story.LoungeUnlocked false).</summary>
         public static bool NoBar(int station) => stationBar.TryGetValue(station, out var k) && k == NoBarKey;
+        /// <summary>stations.json "facility" (Data.Facilities): "none" (never one), "credits", an item reference ("mod:id" or
+        /// a number), or null: the game's own pick.</summary>
+        public static string FacilityOf(int station) => stationFacility.TryGetValue(station, out var k) ? k : null;
         /// <summary>The station's own model (null: an original's, "looksLike").</summary>
         public static StationModel ModelOf(int station) => stationModels.TryGetValue(station, out var m) ? m : null;
         /// <summary>Every station with its own model (ModStations loads them).</summary>
@@ -124,6 +127,17 @@ namespace GoF2Remake.Modding
         /// <summary>Remake (a modder's wish, 2026-10-18): systems.json "pirateHideout", the traffic of the game's pirate loot
         /// orbits (Skor Terpa, Alda: TrafficPlan) on every visit, and none of the pirate events, encounters or fleet battles.</summary>
         public static bool PirateHideout(int system) => systemPirateHideout.Contains(system);
+        /// <summary>Remake mods (#325, systems.json "noKhador"): the Khador Drive (slipstream false; a mod jump drive too) or
+        /// the Khador Slipstream can't jump from 'from' or to 'to' (either -1 = not checked).</summary>
+        public static bool KhadorBlocked(int from, int to, bool slipstream)
+        {
+            int bit = slipstream ? 2 : 1;
+            return (systemNoKhador.TryGetValue(from, out int a) && (a & bit) != 0) || (systemNoKhador.TryGetValue(to, out int b) && (b & bit) != 0);
+        }
+
+        /// <summary>The refusal: "{drive} can't be used here." with the drive's name.</summary>
+        public static string KhadorBlockedText(string drive) =>
+            string.Format(Localization.Extra("khadorBlockedHere", "The {0} can't be used here."), drive);
         /// <summary>The station's planet place on the star map, null: the game's.</summary>
         public static MapPlace MapPlaceOf(int station) => mapPlaces.TryGetValue(station, out var p) ? p : null;
         static Vector3? Xyz(JObject o, string key, string where)

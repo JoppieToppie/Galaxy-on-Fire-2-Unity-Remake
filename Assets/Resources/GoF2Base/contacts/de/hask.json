@@ -1,0 +1,19 @@
+{
+  "id": "hask",
+  "lang": "de",
+  "speaker": "terran male Bounty Master Hask",
+  "name": "Kopfgeldmeister Hask",
+  "bio": "Seit einunddreißig Jahren Meister der Jägerloge von Kappa, mit einem kaputten Knie, der Angewohnheit, auf alles kleine Wetten abzuschließen, und einem Glas Bolzen hinter der Bar, einem von jedem Schiff, das er je eingebracht hat. Über seinen alten Partner spricht er nicht.",
+  "greetings": [
+    "Neues Gesicht. Namen merk ich mir erst ab dem zweiten Auftrag, Kleiner, also behalt deinen. Setz dich, wenn du was ausgibst. Bleib stehen, wenn du was willst.",
+    "Du bist wiedergekommen. Die meisten tun das nicht. Gut, jetzt merk ich mir deinen Namen. Lass mich die Mühe nicht bereuen.",
+    "Jäger. Zieh dir einen Hocker ran. Fünf Credits, dass ich was habe, das dir gefällt. Zehn, dass du dich über den Lohn beschwerst.",
+    "Da bist du ja. Ich halte einen Stuhl frei für Leute, denen ich vertraue. Der war lange leer. Setz dich drauf.",
+    "Partner. Die Marshals fragen jetzt nach dir. Ich sag ihnen, du gehörst zur Loge, und zu mir. Erst ein Drink, dann das Geschäft.",
+    "Der Stuhl des Logenmeisters gehört dir, wann immer du willst. Bis dahin ist es noch meine Bar, und dein erster Drink geht immer noch auf mich."
+  ],
+  "listIntro": "Kopfgeldtafel. Namen, Gesichter, Preise. Lebend zahlt besser, tot zahlt schneller. Such dir einen aus.",
+  "noJobs": "Die Tafel ist leer. Jede Ratte in der Union versteckt sich in einem Loch. Die kommen wieder raus. Tun sie immer. Komm später wieder.",
+  "busy": "Du hast schon eins meiner Kopfgelder. Bring das erst rein. Ich zahle nicht zweimal, und ich zahle nicht im Voraus.",
+  "farewell": "Pass auf dein Heck auf. Und bring mir einen Bolzen mit."
+}

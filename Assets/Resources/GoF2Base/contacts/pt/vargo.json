@@ -1,0 +1,19 @@
+{
+  "id": "vargo",
+  "lang": "pt",
+  "speaker": "pirate male Vargo Ruz",
+  "name": "Vargo Ruz",
+  "bio": "Comandou metade do submundo de Weymire até que o sócio, Dace Morrow, o vendeu à Marinha terrana oito anos atrás. De volta à sua mesa de canto em Himo, com uma tigela de pistaches e um livro-caixa, e cada dívida anotada.",
+  "greetings": [
+    "Sente-se, piloto. Não nessa cadeira, nessa. Gosto de ver a porta. Agora, quem te mandou, e quanto você deve a eles?",
+    "Ah, meu amigo da corrida. Pistache? Vá, estão pagos. Tudo nesta mesa é pago, mais cedo ou mais tarde.",
+    "Aí está o piloto que não perde a minha carga. Sente-se. A casa está de bom humor esta noite.",
+    "Sócio. Cuidado com as cascas, eu as conto. A Tamsin diz que você é o único de nós que dorme à noite. Acho isso suspeito.",
+    "Você entrou e o bar inteiro ficou em silêncio. Oito anos esperei por esse silêncio, e agora ele é para você. Sente-se, sócio, na cadeira boa.",
+    "Família. Tem um lugar nesta mesa com o seu nome riscado nele. Fui eu que fiz, com a velha faca do Dace. Tudo é uma dívida, e eu nunca vou terminar de te pagar."
+  ],
+  "listIntro": "Eis o que está no livro-caixa. Escolha uma página. Cada uma paga, e cada uma custa algo a alguém. De preferência ao Dace.",
+  "noJobs": "O livro-caixa está quieto esta noite. Coma um pistache, beba alguma coisa, volte quando a casa tiver uma mão para dar.",
+  "busy": "Você já está com uma das minhas cartas. Jogue-a primeiro. Não gosto de pontas soltas; elas viram forcas.",
+  "farewell": "Vá com cuidado. Tudo é uma dívida, e eu odiaria cobrar a sua de um destroço."
+}

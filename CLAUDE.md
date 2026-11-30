@@ -42,7 +42,8 @@ This file holds only what every task needs. Everything about one area of the gam
 | [multiplayer-sync.md](docs/notes/multiplayer-sync.md) | Orbit authority, NPCs and players, proxies, shots, crates, mining, hangars, shared stock |
 | [multiplayer-server.md](docs/notes/multiplayer-server.md) | Dedicated server, settings, moderation, profiles, persistent host, MOTD, news, web admin, server checks |
 | [multiplayer-factions.md](docs/notes/multiplayer-factions.md) | Factions, bank, claims, sieges, garrisons, tolls, VAT |
-| [multiplayer-social.md](docs/notes/multiplayer-social.md) | Squads, squad bar missions, arena matches, trades, distress calls |
+| [multiplayer-social.md](docs/notes/multiplayer-social.md) | Squads, squad bar missions, arena matches, trades, distress calls, voice chat |
+| [multiplayer-progression.md](docs/notes/multiplayer-progression.md) | The career (renown, ranks, perks, mastery, contracts, merits), the world director (operations, world events, .gof2world), pilot cards, chat on the radio, open squads, travelling together |
 | [multiplayer-coop.md](docs/notes/multiplayer-coop.md) | The co-op campaign: hosting, the leader's story, catch-up, crew wins, story orbit followers, holds, failures |
 | [chat-and-commands.md](docs/notes/chat-and-commands.md) | Chat, chat commands, admin tools, selectors |
 | [event-graphs.md](docs/notes/event-graphs.md) | Events, event graph files and nodes, quests, bar missions, cutscenes, ship orders, wormholes, Movie mode (the timeline) |
@@ -103,6 +104,8 @@ This file holds only what every task needs. Everything about one area of the gam
   interpreter of the mods' scripts (`ModScripts`, "Mod scripts" in docs/notes/mods.md). A plain precompiled DLL every
   assembly sees; only GoF2.Game's `ModScripts*` files use it. `Assets/link.xml` keeps it and the game's assemblies from
   the code stripper (scripts reach the game by reflection).
+- `com.unity.services.vivox` 16.13.0 (Unity Vivox: the multiplayer voice chat, `NetVoice`; "Voice chat" in
+  docs/notes/multiplayer-social.md). Needs Vivox switched on for the Unity Cloud project, like Relay and Lobby.
 - `com.unity.services.user-reporting` 2.0.15 (Unity's User Reporting: the pause menu's "Report an issue", see
   "Issue reports" in docs/notes/platforms.md); `GoF2.App.asmdef` sets `GOF2_USER_REPORTING` while it is installed.
 - Driving the Editor: if the `unity` CLI is available, use it to read the Console, run menu items, enter Play mode and inspect the scene. Check with `unity status` first. When an Editor is connected, don't hand-edit `.unity` / `.prefab` / `.asset` YAML.

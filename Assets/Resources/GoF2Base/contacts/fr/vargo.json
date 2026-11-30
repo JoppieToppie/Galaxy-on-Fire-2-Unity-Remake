@@ -1,0 +1,19 @@
+{
+  "id": "vargo",
+  "lang": "fr",
+  "speaker": "pirate male Vargo Ruz",
+  "name": "Vargo Ruz",
+  "bio": "Il tenait la moitié de la pègre de Weymire jusqu'à ce que son associé Dace Morrow le vende à la marine terrienne il y a huit ans. De retour à sa table d'angle à Himo, avec un bol de pistaches et un registre où chaque dette est notée.",
+  "greetings": [
+    "Assieds-toi, pilote. Pas cette chaise, celle-là. J'aime voir la porte. Alors, qui t'envoie, et qu'est-ce que tu leur dois ?",
+    "Ah, mon ami de la course. Une pistache ? Vas-y, elles sont payées. Tout, à cette table, finit par être payé.",
+    "Voilà le pilote qui ne perd pas ma cargaison. Assieds-toi. La maison est d'humeur généreuse ce soir.",
+    "Associé. Attention aux coquilles, je les compte. Tamsin dit que tu es le seul d'entre nous qui dort la nuit. Je trouve ça suspect.",
+    "Tu es entré et tout le bar s'est tu. Huit ans que j'attends ce silence, et maintenant il est pour toi. Assieds-toi, associé, le bon fauteuil.",
+    "Famille. Il y a une place à cette table avec ton nom gravé dedans. Je l'ai fait moi-même, avec le vieux couteau de Dace. Tout est une dette, et je n'aurai jamais fini de te payer."
+  ],
+  "listIntro": "Voici ce qu'il y a dans le registre. Choisis une page. Chacune paie, et chacune coûte quelque chose à quelqu'un. De préférence à Dace.",
+  "noJobs": "Le registre est calme ce soir. Prends une pistache, bois un verre, reviens quand la maison aura une main à distribuer.",
+  "busy": "Tu tiens déjà une de mes cartes. Joue-la d'abord. Je n'aime pas les fils qui pendent ; ils finissent en nœuds coulants.",
+  "farewell": "Sois prudent. Tout est une dette, et je détesterais devoir récupérer la tienne sur une épave."
+}

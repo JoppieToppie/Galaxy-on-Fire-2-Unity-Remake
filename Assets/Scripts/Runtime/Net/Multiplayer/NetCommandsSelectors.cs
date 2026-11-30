@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text;
 using GoF2Remake.Data;
 using Unity.Netcode;
@@ -17,7 +18,8 @@ namespace GoF2Remake.Multiplayer
         /// nearest other player (the same orbit by distance, else the same station, else anyone), @r a random other
         /// player; else a whole name (MatchPlayer) or a client id. A selector may carry a filter in brackets:
         /// [orbit=&lt;station&gt;] (a number, a name or "void") keeps the players in that orbit or docked at its station
-        /// ("@alive[orbit=78]", "@r[orbit=Var Hastra]"). 'error' says why none.</summary>
+        /// ("@alive[orbit=78]", "@r[orbit=Var Hastra]"); [role=N] the pilot holding the running event's role N (EventRunner.
+        /// Roster: alone every role is yours), [role=!N] everyone else. 'error' says why none.</summary>
         public static List<IPilot> FindTargets(string args, IPilot issuer, out string rest, out string error)
         {
             var list = new List<IPilot>();
@@ -122,11 +124,35 @@ namespace GoF2Remake.Multiplayer
                     where = p => before(p) && p.Station == station;
                     continue;
                 }
-                error = string.Format(X("mpSelFilter", "Unknown selector filter \"{0}\": [orbit=<station>]."), key);
+                if (key == "role")
+                {
+                    // Remake (the user's request 2026-11-30: missions that use what multiplayer can do): a mission's jobs by
+                    // role. Pilot ((N - 1) mod pilots) + 1 of the roster holds role N, so a mission written for roles
+                    // still works alone (every role is the one pilot's) and with fewer pilots than roles.
+                    // "role=!N": everyone but the pilot holding role N ("the rest of you").
+                    bool not = value.StartsWith("!");
+                    if (!int.TryParse(not ? value.Substring(1) : value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int role) || role < 1)
+                    {
+                        error = string.Format(X("mpSelRole", "A role is a number from 1: \"{0}\"."), value);
+                        return false;
+                    }
+                    var before = where;
+                    where = p => before(p) && HoldsRole(p, role) != not;
+                    continue;
+                }
+                error = string.Format(X("mpSelFilter2", "Unknown selector filter \"{0}\": [orbit=<station>], [role=<number>]."), key);
                 return false;
             }
             return true;
         }
+        /// <summary>The pilot holds role 'role' of the running event's roster (EventRunner.Roster).</summary>
+        static bool HoldsRole(IPilot p, int role)
+        {
+            var roster = EventRunner.Roster();
+            int i = roster.IndexOf(p);
+            return i >= 0 && i == (role - 1) % roster.Count;
+        }
+
         /// <summary>The one player the arguments start with (a selector that picks one, a name or a client id).</summary>
         public static IPilot FindTarget(string args, IPilot issuer, out string rest, out string error)
         {

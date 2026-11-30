@@ -33,6 +33,8 @@ namespace GoF2Remake.Data
             new Value("farShipMarkers", Settings.FarMarkerOriginal, Settings.FarMarkerOriginal),
             new Value("markerDistance", 0f, 1f),
             new Value("interstellarDistance", 1f, 1f),
+            new Value("showPlayerLevel", 0f, 1f),   // the station's level / XP line and level-up notices: the original showed the level in Status only
+            new Value("chatOnRadio", 1f, 1f),       // multiplayer: the other players' lines on the flight radio (the original has no multiplayer)
             // Preserve the presentation policies introduced on main after the original PR.
             new Value("rebuiltPlanets", 0f, 1f),
             new Value("cameraShake", 1f, 0.3f),
@@ -46,7 +48,12 @@ namespace GoF2Remake.Data
             new Value("cloakLosesPursuers", 0f, 1f),
             new Value("empBreaksCloak", 0f, 1f),
             new Value("bombArming", 0f, 1f),
+            new Value("ownBlastDamage", 0f, 0f),
+            new Value("targetLead", 0f, 0f),
             new Value("smarterNpcTargeting", 0f, 1f),
+            new Value("npcMissiles", 0f, 0f),
+            new Value("npcShields", 0f, 0f),
+            new Value("systemScaling", 0f, 0f),
             new Value("npcDogfight", SessionRules.DogfightOriginalMode, SessionRules.DefaultDogfight),
             new Value("es2Aiming", 0f, 0f),
             new Value("es2NpcFlight", 0f, 0f),
@@ -63,6 +70,8 @@ namespace GoF2Remake.Data
             new Value("informerOriginalRule", 1f, 0f),
             new Value("playOnInConversations", 0f, 0f),
             new Value("modShipTraffic", 0f, 2f),
+            new Value("randomEncounters", 0f, 2f),   // the original has no random encounters
+            new Value("crewCargoDrop", Settings.CrewCargoNone, Settings.CrewCargoHalf),   // (Data.Crew: a remake rule only)
         });
 
         public static IReadOnlyList<Value> ForScope(bool cosmetics) => cosmetics ? Cosmetics : Gameplay;

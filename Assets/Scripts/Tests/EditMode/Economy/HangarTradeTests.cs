@@ -16,6 +16,33 @@ namespace GoF2Remake.Tests
     {
         Hangar Dis(params int[] stock) => new Hangar(Db, Stock(70, stock));
 
+        /// <summary>Remake (players' request): SELL ALL CARGO sells every commodity, keeping Energy Cells, equipment and
+        /// what the story made unsaleable.</summary>
+        [Test]
+        public void SellAllCommoditiesKeepsCellsEquipmentAndStoryItems()
+        {
+            Session.Cargo.Clear();
+            Session.Cargo.Add(new ItemStack(118, 3));   // Electronics
+            Session.Cargo.Add(new ItemStack(125, 2));   // Mechanical Supplies: made unsaleable below
+            Session.Cargo.Add(new ItemStack(122, 5));   // Energy Cells
+            Session.Cargo.Add(new ItemStack(55, 1));    // E2 Exoclad
+            Session.Unsaleable.Add(125);
+            try
+            {
+                var h = Dis(0, 1);
+                Assert.IsTrue(h.HasCommoditiesToSell());
+                long before = Session.Credits;
+                Assert.AreEqual(3, h.SellAllCommodities());
+                Assert.AreEqual(0, h.CargoOf(118));
+                Assert.AreEqual(2, h.CargoOf(125));
+                Assert.AreEqual(5, h.CargoOf(122));
+                Assert.AreEqual(1, h.CargoOf(55));
+                Assert.Greater(Session.Credits, before);
+                Assert.IsFalse(h.HasCommoditiesToSell());
+            }
+            finally { Session.Unsaleable.Remove(125); }
+        }
+
         [Test]
         public void ShopListIsByItemIndexAsTheOriginal()
         {

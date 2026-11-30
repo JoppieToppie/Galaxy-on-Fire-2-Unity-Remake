@@ -1,0 +1,19 @@
+{
+  "id": "hask",
+  "speaker": "terran male Bounty Master Hask",
+  "lang": "pl",
+  "name": "Mistrz łowców Hask",
+  "bio": "Od trzydziestu jeden lat mistrz loży łowców w Kappa, z chorym kolanem, nawykiem obstawiania drobnych zakładów o wszystko i słoikiem śrub za barem, po jednej z każdego statku, który kiedykolwiek przyprowadził. Nie mówi o swoim dawnym wspólniku.",
+  "greetings": [
+    "Nowa twarz. Imion uczę się dopiero przy drugim zleceniu, młody, więc swoje zachowaj dla siebie. Siadaj, jeśli stawiasz. Stój, jeśli o coś prosisz.",
+    "Wróciłeś. Większość nie wraca. Dobra, teraz pamiętam, jak się nazywasz. Nie każ mi żałować tego wysiłku.",
+    "Łowco. Przysuń stołek. Stawiam pięć kredytów, że mam coś, co ci się spodoba. Dziesięć, że będziesz narzekał na zapłatę.",
+    "Jesteś. Trzymam krzesło dla ludzi, którym ufam. Długo stało puste. Siadaj na nim.",
+    "Wspólniku. Szeryfowie pytają teraz o ciebie. Mówię im, że jesteś z loży i że jesteś mój. Najpierw drink, potem interesy.",
+    "Fotel mistrza loży jest twój, kiedy tylko zechcesz. Do tego czasu to wciąż mój bar, a twój pierwszy drink wciąż jest na mój koszt."
+  ],
+  "listIntro": "Tablica nagród. Nazwiska, twarze, ceny. Żywy płaci lepiej, martwy płaci szybciej. Wybieraj.",
+  "noJobs": "Tablica pusta. Każdy szczur w Unii schował się w norze. Wypełzną. Zawsze wypełzają. Wróć później.",
+  "busy": "Masz już jedną z moich nagród. Najpierw ją przyprowadź. Nie płacę dwa razy i nie płacę z góry.",
+  "farewell": "Pilnuj ogona. I przywieź mi śrubę."
+}

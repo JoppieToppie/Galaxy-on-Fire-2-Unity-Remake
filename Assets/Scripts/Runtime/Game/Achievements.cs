@@ -36,9 +36,9 @@ namespace GoF2Remake.Data
         /// <summary>Achievements::getValue(i, grade): the threshold shown in the hint.</summary>
         public static int Threshold(int medal, int grade) => grade >= 1 && grade <= 3 ? Thresholds[medal, grade - 1] : 0;
 
-        /// <summary>Medals are awarded and shown: not in multiplayer, not in a game started without medals
+        /// <summary>Medals are awarded and shown: in multiplayer only while the session's "medals" rule is on, not in a game started without medals
         /// (Session.NoMedals, remake; a player's request 2026-11-04).</summary>
-        public static bool Enabled => !NetSession.Active && !Session.NoMedals;
+        public static bool Enabled => (!NetSession.Active || Settings.SessionMedals) && !Session.NoMedals;   // remake: in sessions too (the "medals" rule)
 
         /// <summary>Thynome's VoidX (and the all-gold hint 650): every base medal gold (gotAllGoldMedals); in a game
         /// without medals the main story won (Story.GameWonIndex: a Valkyrie or Supernova start counts it won too).</summary>
@@ -97,7 +97,7 @@ namespace GoF2Remake.Data
                 case 19: return (int)(Session.CloakMs / 60000);   // Ninja: minutes cloaked
                 case 20: return Session.BombsDetonated;
                 case 43: return Session.GraveRiserKills;
-                case 37: return Session.KaamoShips.Count;   // Ship Collector: stored hulls (one per type)
+                case 37: return Session.KaamoShips.Count;   // Ship Collector: stored hulls (one per type; the club's, as the original)
                 case 39: return Session.BattleshipsDestroyed;
                 case 22: return Session.ArrivedWithoutGear ? 1 : 0;
                 case 38: case 40: case 41: case 42: case 44: return Session.EliteFlags.Contains(medal) ? Thresholds[medal, 0] : 0;

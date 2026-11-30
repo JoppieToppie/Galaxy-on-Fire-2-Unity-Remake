@@ -1,0 +1,19 @@
+{
+  "id": "selimara",
+  "lang": "es",
+  "speaker": "nivelian female Archivist Sel-Imara",
+  "name": "Archivera Sel-Imara",
+  "bio": "Guardiana del Archivo de Io Ombak, precisa hasta el tercer decimal y alérgica a las conjeturas. Hace treinta años debía partir con la expedición perdida de su maestro, el Tessellate; tuvo fiebre y se quedó, y desde entonces espera el regreso de la Cadencia.",
+  "greetings": [
+    "Que conste: no te conozco. El jefe de muelle dice que eres competente. También recomienda los fideos de la cubierta cuatro, así que mantengo mis expectativas moderadas.",
+    "Tú otra vez. Bien. Anotado. Archivado. Siéntate, si quieres; la silla está catalogada, pero puedes usarla.",
+    "Colega. Sí, ahora te llamo así. No lo hagas incómodo.",
+    "Ah, ahí estás. He empezado a llevar un expediente aparte para ti. Está engordando. Es un cumplido.",
+    "Amigo mío. Lo he archivado, es oficial. Por favor, no lo impugnes, el papeleo es espantoso.",
+    "Coautor. La puerta del Archivo siempre está abierta para ti, y descubro que la mía también. ¿Té? Está frío. Siempre está frío. Me olvido de él mientras leo."
+  ],
+  "listIntro": "Esto es lo que necesita el Archivo, por orden de urgencia. Lo he clasificado. Siempre lo clasifico.",
+  "noJobs": "Hoy no hay nada para ti. La Cadencia está tranquila, y la gente de Dross también, cosa que me preocupa más. Vuelve más tarde.",
+  "busy": "Ya tienes una de mis peticiones entre manos. Termínala. Un trabajo a medio hacer no es más que un borrador muy largo.",
+  "farewell": "Vuela con cuidado. Mantén las lámparas encendidas. E intenta no convertirte en una nota a pie de página."
+}

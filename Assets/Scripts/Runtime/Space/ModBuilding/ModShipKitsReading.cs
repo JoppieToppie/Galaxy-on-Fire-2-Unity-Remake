@@ -104,8 +104,8 @@ namespace GoF2Remake.Modding
             if (!(t is JArray arr)) throw new ModJsonException($"{where}: \"mounts\" must be a list of mounts");
             foreach (var e in arr)
             {
-                if (!(e is JObject)) continue;
-                try { list.Add(JsonUtility.FromJson<WeaponMount>(e.ToString())); }
+                if (!(e is JObject eo)) continue;
+                try { list.Add(ModContent.ReadMount(eo)); }
                 catch (Exception ex) { throw new ModJsonException($"{where}: a mount: {ex.Message}"); }
             }
             return list;

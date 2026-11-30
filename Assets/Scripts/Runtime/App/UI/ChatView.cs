@@ -53,7 +53,7 @@ using UnityEngine.UIElements;
 
 namespace GoF2Remake.UI
 {
-    public sealed class ChatView : MonoBehaviour
+    public sealed partial class ChatView : MonoBehaviour
     {
         const float ShowSeconds = 12f, FadeSeconds = 2f;
         const int Lines = 8, LargeLines = 5, LargeOpenLines = 4;
@@ -82,6 +82,10 @@ namespace GoF2Remake.UI
         bool slashTyped;                // "/" this frame (Keyboard.onTextInput): open with it in the line
         UnityEngine.InputSystem.Keyboard textHooked;
         NetChat.Channel shownChannel = (NetChat.Channel)(-1);
+        // Voice chat (ChatViewVoice): who is talking, and the touch screen's hold-to-talk buttons.
+        VisualElement voiceList, voiceButtons;
+        Button talkButton, squadButton;
+        readonly System.Collections.Generic.List<VisualElement> voiceRows = new System.Collections.Generic.List<VisualElement>();
 
         /// <summary>The panel on 'parent' (again after a UI reload), on the HUD's own GameObject.</summary>
         public static void Attach(GameObject host, VisualElement parent)
@@ -121,6 +125,7 @@ namespace GoF2Remake.UI
                 else Open();
                 e.StopPropagation();
             }, TrickleDown.TrickleDown);
+            BuildVoice();
             box.Add(tab);
             log = new VisualElement { pickingMode = PickingMode.Ignore };
             log.AddToClassList("chat-log");
@@ -452,7 +457,33 @@ namespace GoF2Remake.UI
                 string w = string.Format(m.own ? Localization.Extra("mpWhisperTo", "To {0}") : Localization.Extra("mpWhisperFrom", "From {0}"), m.from);
                 return $"<color=#d6a2ff>[{w}]</color> {m.text}";
             }
-            return $"<color={NetChat.ChannelColor(m.channel)}>[{NetChat.ChannelName(m.channel)}]</color> <b>{m.from}</b>: {m.text}";
+            return $"<color={NetChat.ChannelColor(m.channel)}>[{NetChat.ChannelName(m.channel)}]</color> <link=\"pilot\"><b>{m.from}</b></link>: {m.text}";
+        }
+
+        /// <summary>Remake (pilot cards): a click on a line's name opens that pilot's card (PilotCardView); the label's
+        /// userData is its message.</summary>
+        internal static void LinkNames(Label line, VisualElement cardRoot)
+        {
+            line.RegisterCallback<UnityEngine.UIElements.Experimental.PointerUpLinkTagEvent>(e =>
+            {
+                if (e.linkID == "pilot" && line.userData is NetChat.Message m && !m.own) PilotCardView.ShowByName(cardRoot, m.from);
+            });
+        }
+
+        /// <summary>Remake (the user's request 2026-11-29, "chat via radio"): another player's line in flight in the radio box
+        /// (this orbit, the squad, the faction, a whisper; Settings.ChatOnRadio) with their face, at once.</summary>
+        static void ToRadio(NetChat.Message m)
+        {
+            if (!Settings.ChatOnRadio || m.own || string.IsNullOrEmpty(m.text)) return;
+            if (m.channel != NetChat.Channel.Local && m.channel != NetChat.Channel.Squad && m.channel != NetChat.Channel.Faction && m.channel != NetChat.Channel.Whisper) return;
+            var me = NetPlayer.Local;
+            if (me == null || !me.InSpace) return;
+            var level = Object.FindAnyObjectByType<World.SpaceLevel>();
+            if (level == null || level.Traffic == null) return;
+            NetPlayer from = null;
+            foreach (var p in NetPlayer.All) if (p != null && p.IsSpawned && (p.TaggedName == m.from || p.DisplayName == m.from)) { from = p; break; }
+            int[] face = from != null ? PilotCard.Parse(from.Card, (int)from.OwnerClientId).face : Career.FaceFromSeed(m.from.GetHashCode());
+            level.Traffic.Say(new World.Traffic.Chatter { text = m.text, speaker = m.from, portrait = face, hiss = true, now = true });
         }
 
         /// <summary>The field lost the focus: no more typing (the game's keys back), the draft kept for the next Open.</summary>
@@ -505,6 +536,7 @@ namespace GoF2Remake.UI
         void OnAdded(NetChat.Message m)
         {
             Rebuild();
+            if (!InStation) ToRadio(m);
             // A line from another player (not one's own, not a join / leave notice): the incoming-message sound.
             if (m.channel != NetChat.Channel.Notice && !m.own) PlayMessageSound();
         }
@@ -533,7 +565,10 @@ namespace GoF2Remake.UI
             for (int i = Mathf.Max(0, all.Count - VisibleLines); i < all.Count; i++)
             {
                 var m = all[i];
-                var line = new Label { pickingMode = PickingMode.Ignore, userData = m, text = Format(m) };
+                // Remake (pilot cards): a name may be clicked docked, and in flight while the chat is open.
+                bool pick = (InStation || open) && m.channel != NetChat.Channel.Notice && !m.own;
+                var line = new Label { pickingMode = pick ? PickingMode.Position : PickingMode.Ignore, userData = m, text = Format(m) };
+                if (pick) LinkNames(line, box?.parent ?? box);
                 line.AddToClassList("chat-line");
                 if (m.channel == NetChat.Channel.Notice) line.AddToClassList("chat-line--notice");
                 else if (m.own) line.AddToClassList("chat-line--own");
@@ -599,6 +634,7 @@ namespace GoF2Remake.UI
             // a phone typing hides it (the line stays above the keyboard).
             if (tab.parent != box) tab.style.display = session && !window && !(open && SoftKeyboard) ? DisplayStyle.Flex : DisplayStyle.None;
             UpdateStats(session);
+            UpdateVoice(session && !window);
             if (!session || window) { if (open) Suspend(); return; }
             PollKeyboard();
             if (NetChat.SendingNow != shownChannel) RefreshChannel();   // left the squad / faction: back on Local

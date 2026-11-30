@@ -59,6 +59,10 @@ namespace GoF2Remake.Data
 
         // ---- shared stock, faction prices, profiles, rules, the pirate board (multiplayer) ------------------------------
 
+        /// <summary>Remake (players' request 2026-11-13): the session bans the item (NetGame.ItemBanned, the server setting
+        /// "banitems"): no shop, loot or reward has it and a mounted weapon doesn't fire. Null outside a session.</summary>
+        public static Func<int, bool> SessionItemBanned;
+
         /// <summary>The station's stock is the session's shared one (NetStock.Shared).</summary>
         public static Func<int, bool> StockShared;
         /// <summary>Docking: the shared stock replaces the rolled one (NetStock.OnEnterStation).</summary>
@@ -183,6 +187,13 @@ namespace GoF2Remake.Data
         public static Action<IEnumerable<string>> ModsScanned;
         /// <summary>A line on the flight HUD's message plate (Achievements.Progress, Hud::hudEventMedal); unset: not in flight.</summary>
         public static Action<string> FlightMessage;
+        /// <summary>Remake multiplayer career (Data.Career.Note): a deed this game noted, for the session (the squad's share of
+        /// a kill, the community goal).</summary>
+        public static Action<Deed, long> CareerDeed;
+        /// <summary>Remake multiplayer: squadmates flying in the player's orbit (the career's wing bonus); unset = none.</summary>
+        public static Func<int> WingmatesNearby;
+        /// <summary>Remake multiplayer: the server-wide renown bonus now (0.2 = +20 %, a world event won); unset = none.</summary>
+        public static Func<float> RenownBonus;
 
         // ---- mod scripts (Modding.ModScripts) ------------------------------------------------------------------------
 

@@ -136,7 +136,8 @@ how-to `Modding/ai/README.md`), the examples `Modding/Examples/plasma_arsenal` (
   `cloak` true (95's stats) / a cloak item (category 21) / false (`Database.IntegratedCloaks`, defaults 44 / 49 -> 95,
   `Ship::hasCloakIntegrated`; `PlayerCloak.HasCloak` / `Attach`, `Hangar.HasCloakBay`); an override can take an original's
   away; NPCs' cloaking is unchanged (Specters and ship 49). Any item (2026-10-18, the user's request): `integrated.items`
-  [n | "mod:id" | { item, amount }] (`Database.IntegratedItems` / `BuiltInItems`; a secondary's amount its starting ammo,
+  [n | "mod:id" | { item, amount }] (the Mod Builder's Ship page "Built into the ship", 2026-11-29: `ProjectShip.Integrated`,
+  a value equal to the default left out) (`Database.IntegratedItems` / `BuiltInItems`; a secondary's amount its starting ammo,
   default 10; a commodity refused with a warning): `Hangar.SyncBuiltIn` (at docking before `FitToSlots`, `SpaceLevel`'s
   spawn and `SwapPlayerShip`, `SwitchTo`, `Story.TakeShip`, `StationLevel.ReplacePlayerShip`, the Mod Builder's loadout)
   puts the flown ship's first in `Session.Equipment` as `ItemStack.builtIn` stacks (saved with the flag), so every reader of
@@ -564,7 +565,8 @@ how-to `Modding/ai/README.md`), the examples `Modding/Examples/plasma_arsenal` (
   boost effects. Hangar models keep their context when carried under the orbit's station hull; other orbit ships retain
   flight effects. Tests `EngineStationContextTests` cover flight inputs, hangar previews and all five effect components.
 - **Base content** (`ModManager.BaseContent`, `BaseContentSource`, `Resources/GoF2Base`, 2026-11-01): what the remake adds to the
-  game itself, so far the Khador Slipstream, its blueprint and Khador at Thynome. Why not rows in `items.json`: the original
+  game itself, so far the Khador Slipstream, its blueprint and Khador at Thynome, the Ka'ruuk (2026-11-29, below) and 17 long
+  bar missions (`events/*.gof2mission`, multiplayer-progression.md "Squad missions"; a text file is kept as `.bytes`). Why not rows in `items.json`: the original
   tables are numbered 0..232 back to back with the text blocks (`GameNames`: 233 reads a medal's name), the mods' numbers start
   at 233 in every player's `mod_registry.json` and saves, so no number after the table is free, and there is no room to reserve
   a block (`db.Items` stays 0..N-1, so a block far up means thousands of placeholders, and moving the mods up means rewriting
@@ -574,9 +576,42 @@ how-to `Modding/ai/README.md`), the examples `Modding/Examples/plasma_arsenal` (
   to the player: `UserMods` is `Active` without it for the browser, a save's `mods`, a session's list and `ActiveSignature`; a mod
   can't take the id. `item.modded` stays true on it: that flag means "not in the original tables", which is what the original
   save export and the Mod Builder's base list need. A session numbers its mods first (`EnsureMapping`), so they keep the
-  numbers persistent hosts saw before. `BaseContentTests`; texts are English until they get `extra_<lang>` keys. A
+  numbers persistent hosts saw before. `BaseContentTests`; texts per language inline in `items.json` (2026-11-29: both items, all 14). A
   manifest that can't be read yet (Resources not ready in a fresh Editor) leaves it out instead of throwing out of
   `Active`: `BaseContent` is null, `Active` isn't kept, and the read that finds it bumps `Revision` (review, 2026-11-01).
+- **Hardpoint item lists** (2026-11-29, players' request 2026-11-13 "Third type of hardpoint"): a mount's `accepts`
+  (`WeaponMount.accepts`, text; `ModContent.ReadMount` / ParseShips turn numbers into text for JsonUtility; checked in
+  `CheckMounts`): `Hangar.SlotAccepts` maps a slot to its mount as `MountOrder` does; `CanMount` (a free slot that takes
+  it, or the swap's), `Mount` (that slot), `Swap`, `MoveToSlot` / `NextSlot` / `PrevSlot` (`CanMoveTo`), and `FitToMounts`
+  after `SwitchTo` and `FitToSlots` (docking). `NoMountTakes` gives the hangar's toast. A multiplayer profile's sign-in
+  moves a weapon its hardpoint refuses to the hold (`NetProfilesSignIn.ClampClasses`, after the classes). **NPC weapons on any hull** (players' request
+  2026-10-21): an override's `traffic.primaries` / `secondaries` (`ModContentMerging.ApplyNpcWeapons`,
+  `ShipData.npcPrimaries` / `npcSecondaries`, read first by `NpcShip.SetOwnPrimary` / `SetOwnSecondary`).
+- **Ship limits and big ships** (2026-11-29, players' requests): ships.json `canMine` / `canHack` / `canDockObjects`
+  (`ShipData.noMining` / `noHacking` / `noObjectDocking`, `ExternalDockingRules.ApplyLimits`; `Mining.MineRefusal`'s
+  default, `ObjectDocking.Dock`), `turretHitpoints`, `camera.minOrbitDistance` (`FreeLookCamera.SetMinOrbitDistance`),
+  `camera.crosshairDistance` (`ModShipView.CrosshairMeters`: the HUD, the lock box, mining and navigation's aim point),
+  `collisionBoxes` (`ModCapitalShips.HullVolumes` before measuring). Skins for the game's own ships were already there
+  (`"override": N, "skins"`, the Customize panel).
+- **The Ka'ruuk stasis cradle** (base content `gof2:karuuk`, players' request 2026-10-28, the user's 2026-11-29: "lore
+  accurate", "behind a setting like the slipstream"): a Vossk cargo stabilizer (Vossk for "cradle", in the Vossk gear's
+  naming: H'Belam "father", K'yuul "drilling"), the volatile goods' build-up -60 % (`volatileDamping` 60). A seatless cabin
+  like the mods' missile defense (base 91, `cabinSize` 0: no passengers), its own one-per-ship kind (`Shop.StabilizerKind`
+  1050, `IsStabilizer`; category "Cargo stabilizer", Extra `catStabilizer`, its stat row `statVolatileDamping`), TL 7,
+  occurrence 25, `vosskOnly` (Red Plasma "can only be found deep in Vossk territory"), 44 500-48 950 cr. Name and
+  description per language in `items.json` (Ka'ruuk everywhere, كاروك / カルーク; each table's own Red Plasma). Its
+  per-game rule `SavedGameRules.StasisCradle` (in `RemakeContent`; New Game's Remake Options and the save's rules,
+  `stasisCradle` / `stasisCradleHelp`; `Settings.StasisCradle`): off, `Shop.CradleOff` keeps it from every shop, loot and
+  agent (`ModUnlocks.ItemAvailable`) and a mounted one does nothing (`VolatileCargo.DampingOf`). Its icon
+  (`icons/karuuk.png`, listed in `BaseContentSource.All`): the ZMI Optistore's clamp (item_063) with its lime strips
+  turned red and Red Plasma's orb (item_204) set glowing into the block, made by
+  `Reference/tools/icons/make_karuuk_icon.py`. Tests `BaseContentTests`.
+- **Station facilities** (2026-11-30, `Facilities`, docs/notes/shop.md "Station facilities"): stations.json `"facility"`
+  (original stations through `"override"` too; `ModWorld.FacilityOf`): `"none"` never one, `"credits"`, or an item
+  reference with a price ("mod:id", the mod's own id, a number; unknown or priceless: the game's own pick); scripts get
+  `facilityBuilt(facility)` / `facilityCollected(facility, units)` / `facilityRepaired(facility, cost)` /
+  `facilityDemolished(facility, refund)` / `facilitySlotBought(slots)` / `valkyrieStageStarted(stage)` (shop.md "Valkyrie").
+  Test `FacilitiesModTests`.
 - **Mod Most Wanted** (`ModWanted`, a mod's `wanted.json`, applied in `ModContent.Apply` after `ModWorld`; 2026-11-02, the
   user's request): each entry is a `WantedData` appended after the game's 25 with `key` "mod_id:id" (`IsMod`), its index
   numbered afresh each load, so `WantedBoard.State` keeps its state by key (`Session.ModWanted`, saved as `modWanted`) and
@@ -601,7 +636,7 @@ how-to `Modding/ai/README.md`), the examples `Modding/Examples/plasma_arsenal` (
   with that skin (its colours, livery, decal; `Normalize`d), flown once `ModShips.BuildLoaded`, else warmed and the plain
   assembly this time; `ModTraffic.Warm` warms every wanted skin build too (`WarmSkins`, within `WarmBuilds`). An unknown
   skin or one the type doesn't allow flies the plain build. `ModWantedTests.ASkinIsTheKitSkinItsShipWears`.
-- **Mod wingmen** (remake, 2026-11-05, the GoF3 roadmap's G5 after GoF3's wingmen, the user's choice: GoF2's progression
+- **Mod wingmen** (remake, 2026-11-05; the crew's hooks 2026-11-29: wingmen.json `crewChance`, the radio kinds death / static / level / mourn, the scripts' crew events: docs/notes/bar-and-freelance.md "Crew"; the GoF3 roadmap's G5 after GoF3's wingmen, the user's choice: GoF2's progression
   systems plus what it lacks; Modding/README.md "Wingmen"): ships.json "wingmanDevice" (`CustomShipData.wingmanDevice`,
   checked in `ModWingmen.Apply`) gives a hired wingman flying that hull GoF3's device (`Flight.WingmanDevice`, Core: Hull
   Repair, Ammo Supply, Charged Shots with DeviceConfigurationWingman*'s numbers); `NpcShip.UpdateWingmanCrew` runs it

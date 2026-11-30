@@ -71,7 +71,8 @@ namespace GoF2Remake.Flight
 {
     public class CombatRadar : MonoBehaviour
     {
-        const float M = 0.05f, CrosshairDistanceMeters = 22000f * M, PullSpeed = 10f, CaptureUnits = 400f, SalvageRingDelay = 500f;
+        static float CrosshairDistanceMeters => Modding.ModShipView.CrosshairMeters;   // 22000 units; a mod ship's own
+        const float M = 0.05f, PullSpeed = 10f, CaptureUnits = 400f, SalvageRingDelay = 500f;
         /// <summary>Remake-only tractor beam attributes (Modding.ItemStats "tractorTargets" / "tractorRange").</summary>
         public const int TractorTargetsAttr = 122, TractorRangeAttr = 123, MaxTractorTargets = 8, TractorColorAttr = 136, TractorNoLockAttr = 137;
         public const float DefaultTractorRangeUnits = 30000f;
@@ -282,6 +283,7 @@ namespace GoF2Remake.Flight
             ConfigureSensors(db, true);
             localRadar = this;
             lockTimeMs = scanner != null && scanner.HasAttr(29) ? scanner.Attr(29) : 8000;
+            lockTimeMs = Mathf.RoundToInt(lockTimeMs * Career.Less(Perk.FastLock));   // remake: the career's Fast Lock
             lockTimeMs = Cheats.LockMs(lockTimeMs);
             cargoScan = scanner != null ? Mathf.Clamp(scanner.Attr(31), 0, 2) : 0;
             ShipScan = scanner != null && scanner.Attr(ScanShipAttr) == 1;
@@ -688,7 +690,7 @@ namespace GoF2Remake.Flight
                     foreach (var cr in Crate.All)
                     {
                         if (cr == null || cr.pulled || cr == Salvaging || cr.Stolen || cr.jettisoned || cr.claimedByOther || !cr.HasLoot) continue;
-                        if (!room && NeedsRoom(cr)) continue;   // it would only come back: the hold has no room for it
+                        if ((!room && NeedsRoom(cr)) || Skipped(cr)) continue;   // no room: it would only come back
                         float d = (cr.transform.position - transform.position).sqrMagnitude;
                         if (d < best) { best = d; pickCrate = cr; }
                     }
@@ -744,7 +746,7 @@ namespace GoF2Remake.Flight
             bool room = Shop.FreeCargo(db) > 0;
             foreach (var cr in Crate.All)
             {
-                if (cr.Stolen || cr.jettisoned || !cr.HasLoot || cr.claimedByOther || (!room && NeedsRoom(cr))) continue;
+                if (cr.Stolen || cr.jettisoned || !cr.HasLoot || cr.claimedByOther || (!room && NeedsRoom(cr)) || Skipped(cr)) continue;
                 if (onScreenOnly)
                 {
                     if (cam == null) return;
@@ -837,6 +839,13 @@ namespace GoF2Remake.Flight
         /// taken, the crate stays in space for another try (a living ship's steal: its crate goes, the ship keeps its
         /// cargo), and no standing is lost for it; what doesn't fit stays in the crate (keepRest). Missiles of a mounted launcher's type reload it (Item::changeAmount), the rest is cargo.</summary>
         /// <summary>Its loot goes in the hold (not a mod blueprint's data crate, which is only learnt).</summary>
+        /// <summary>Remake: the crate's cargo is on the player's skip list (Settings.TractorSkips): the auto beams leave it.</summary>
+        static bool Skipped(Crate crate)
+        {
+            var entry = crate.loot.Find(s => s.amount > 0);
+            return entry != null && Settings.TractorSkips(entry.item);
+        }
+
         static bool NeedsRoom(Crate crate)
         {
             var entry = crate.loot.Find(s => s.amount > 0);

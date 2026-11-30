@@ -40,12 +40,14 @@ namespace GoF2Remake.Flight
         public enum Phase { Idle, Approaching, Landing, Docked, Mining }
 
         /// <summary>Optional mod rule: why the current ship cannot mine (null = allowed).</summary>
-        public static Func<int, string> MineRefusal = ship => null;
+        public static Func<int, string> MineRefusal = ship => Database.Shared.Ship(ship)?.noMining == true
+            ? Localization.Extra("shipCantMine", "This ship can't mine.") : null;   // remake mods: ships.json "canMine": false
         static string MiningRefusal(int ship) =>
             GoF2Remake.World.SpaceHooks.MiningClassRefusal(ship) ?? MineRefusal?.Invoke(ship);
 
         const float M = 0.05f;
-        const float CrosshairDistanceMeters = 22000f * M;   // same aim point as the HUD crosshair
+        // 0x46abe000 (22000 units); remake mods: the flown ship's "crosshairDistance" (Modding.ModShipView.CrosshairMeters)
+        static float CrosshairDistanceMeters => Modding.ModShipView.CrosshairMeters;
 
         public Phase State { get; private set; } = Phase.Idle;
         /// <summary>PlayerEgo::lostMiningGame (+0x39b): the last minigame failed (its energy ran out).</summary>
@@ -405,7 +407,9 @@ namespace GoF2Remake.Flight
 
         void StartMinigame()
         {
-            Game = new MiningGame(Target.quality, Target.oreItem, drill.Attr(32), drill.Attr(33), Session.CampaignMission <= 4,
+            // Remake multiplayer career: Steady Hands (the drill's handling) and Prospector (its yield).
+            Game = new MiningGame(Target.quality, Target.oreItem, Mathf.RoundToInt(drill.Attr(32) * Career.More(Perk.SteadyHands)),
+                                  Mathf.RoundToInt(drill.Attr(33) * Career.More(Perk.Prospector)), Session.CampaignMission <= 4,
                                   db.Item(Target.oreItem)?.Attr(132, 100) ?? 100);   // the ore's mining time (items.json "miningTime")
             LostGame = false;
             mouseOffset = Vector2.zero;   // MGame::OnUpdate zeroes the mouse deltas while docking: the drill starts centred
@@ -539,6 +543,7 @@ namespace GoF2Remake.Flight
                     {
                         Shop.AddToCargo(core, cores);
                         Session.CoresMined += cores;
+                        Career.Note(Deed.Core, cores);
                         Session.CoreTypesMined.Add(core);
                         Say($"{cores}t {GameNames.Item(core)}", HudMessageKind.Gain);
                         n = Mathf.Min(n, Shop.FreeCargo(db));
@@ -547,6 +552,7 @@ namespace GoF2Remake.Flight
                     {
                         Shop.AddToCargo(ore, n);
                         Session.OreMined += n;
+                        Career.Note(Deed.Ore, n);
                         Session.OreTypesMined.Add(ore);
                         Say($"{n}t {GameNames.Item(ore)}", HudMessageKind.Gain);
                     }
@@ -759,8 +765,8 @@ namespace GoF2Remake.Flight
         void Launch(Target from, Vector3 contact, Vector3 normal, int item, bool core)
         {
             Shop.AddToCargo(item, 1);
-            if (core) Session.CoresMined++;
-            else Session.OreMined++;
+            if (core) { Session.CoresMined++; Career.Note(Deed.Core); }
+            else { Session.OreMined++; Career.Note(Deed.Ore); }
             beamCut[item] = (beamCut.TryGetValue(item, out int n) ? n : 0) + 1;
             beamFx.Launch(from, contact, normal, item, core);
         }

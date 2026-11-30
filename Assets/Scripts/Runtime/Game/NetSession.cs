@@ -15,7 +15,7 @@ namespace GoF2Remake.Data
 
         public static Func<bool> ActiveProvider, SessionGameProvider, DebugAllowedProvider, HostingProvider;
         public static Func<Database> DbProvider;
-        public static Func<double> ServerTimeProvider;
+        public static Func<double> ServerTimeProvider, UtcProvider;
         public static Func<ulong> LocalIdProvider;
         public static Func<int, int> OrbitSeedProvider;
 
@@ -49,6 +49,17 @@ namespace GoF2Remake.Data
 
         /// <summary>The session's clock in seconds (Netcode's server time), -1 = not connected.</summary>
         public static double ServerTime => ServerTimeProvider != null ? ServerTimeProvider() : -1;
+
+        /// <summary>Remake (the career's days and weeks): the session's UTC clock in seconds since 1970, the server's (NetState
+        /// publishes its own at its start), else this machine's.</summary>
+        public static double UtcSeconds
+        {
+            get
+            {
+                double t = UtcProvider != null && Active ? UtcProvider() : -1;
+                return t > 0 ? t : DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0;
+            }
+        }
 
         /// <summary>The economy the session's games play on (Session.Economy under the session's rules, SaveGame.ApplyProfile):
         /// the Android tables in every free-roam session and on a dedicated server (NetGame.PrepareSession); a co-op campaign

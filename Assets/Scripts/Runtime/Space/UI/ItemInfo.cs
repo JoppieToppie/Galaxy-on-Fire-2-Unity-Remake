@@ -64,6 +64,7 @@ namespace GoF2Remake.UI
             ? Localization.Extra("bpShipBlueprint", "Ship blueprint")   // a mod's ship blueprint (its hidden item)
             : it.Attr(Flight.PointDefense.Attribute) > 0 ? Localization.Extra("catMissileDefense", "Missile defense")   // (a mod's, on a seatless cabin)
             : Shop.IsCruiseDrive(it) ? Localization.Extra("catCruiseDrive", "Cruise drive")   // (a mod's, made from the Khador Drive)
+            : Shop.IsStabilizer(it) ? Localization.Extra("catStabilizer", "Cargo stabilizer")   // (the Ka'ruuk, a mod's: a seatless cabin)
             : Shop.IsDevice(it) ? Localization.Extra("catDevice", "Device")   // (a mod's active device, Flight.Device)
             : Localization.Get(221 + it.categoryId);
 
@@ -75,6 +76,10 @@ namespace GoF2Remake.UI
         static string LoadingTime => Localization.Extra("statLoadingTime", "Loading time");
 
         /// <summary>ListItemWindow::set, items: label (DAT_0025875c) and value + unit (LISTITEMWINDOW_UNITS) per attribute.</summary>
+        /// <summary>Remake mods: a stat with a fraction (ItemData.exactAttrs) as given, "2.5"; else the whole number.</summary>
+        static string Exact(ItemData it, int id, int v) => it.exactAttrs != null && it.exactAttrs.TryGetValue(id, out var f)
+            ? f.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) : v.ToString();
+
         public static List<(string label, string value)> ItemStats(ItemData it)
         {
             var rows = new List<(string, string)>();
@@ -90,8 +95,8 @@ namespace GoF2Remake.UI
                 {
                     case 2: rows.Add((T(320), Category(it))); break;
                     case 3: rows.Add((T(133), v.ToString())); break;
-                    case 9: rows.Add((T(146), v.ToString())); break;
-                    case 10: rows.Add((T(138), v.ToString())); break;
+                    case 9: rows.Add((T(146), Exact(it, 9, v))); break;
+                    case 10: rows.Add((T(138), Exact(it, 10, v))); break;
                     case 11:
                         rows.Add((LoadingTime, $"{v} ms"));
                         if ((it.TypeId == 0 || it.TypeId == 2 || it.categoryId == 39) && v > 0)
@@ -151,7 +156,11 @@ namespace GoF2Remake.UI
                     case 32: if (it.Attr(100) != 1) rows.Add((T(164), $"{v} %")); break;   // a mining beam has no drill handling
                     case 101: if (it.Attr(100) == 1) rows.Add((T(151), $"{v / 20} m")); break;   // remake: the mining beam's reach
                     case 33: rows.Add((T(144), $"{v} %")); break;
-                    case 34: if (v > 0 || (it.Attr(Flight.PointDefense.Attribute) <= 0 && !Shop.IsDevice(it))) rows.Add((T(145), v.ToString())); break;   // (not a missile defense's or a device's seatless cabin)
+                    case 34: if (v > 0 || (it.Attr(Flight.PointDefense.Attribute) <= 0 && !Shop.IsDevice(it) && !Shop.IsStabilizer(it))) rows.Add((T(145), v.ToString())); break;   // (not a missile defense's, a device's or a stabilizer's seatless cabin)
+                    // Remake: a cargo stabilizer (the Ka'ruuk): how much slower the volatile goods build up.
+                    case ItemData.VolatileDampingAttr:
+                        rows.Add((Localization.Extra("statVolatileDamping", "Volatile goods build-up"), "-" + Mathf.Clamp(v, 0, 100) + " %"));
+                        break;
                     case 48: rows.Add((T(145), $"{v} t")); break;
                     case 35: case 41: case 42: rows.Add((T(157), $"{v} ms")); break;
                     case 38: rows.Add((T(150), v.ToString())); break;

@@ -1,0 +1,18 @@
+{
+  "id": "ombratal",
+  "speaker": "nivelian male Seer Ombra-Tal",
+  "name": "Seer Ombra-Tal",
+  "bio": "Forty years an astronomer of the Nivelian Deep Survey, now an old man with very good receivers in a quiet corner of Gome C's lounge. The traders call him a seer; he calls ghosts machinery with poor manners.",
+  "greetings": [
+   "Sit, pilot. Quietly, if you can. I am listening to something.",
+   "Ah. The pilot with steady hands. The tea is bitter, and so is the news.",
+   "Listener. Sit. I poured you a cup before you came in; I heard your engines in the dock.",
+   "You came. Good. I have stopped trusting most of my instruments, but I still trust you.",
+   "My friend. Sit by me. The sky is very loud tonight, and I would rather not hear it alone.",
+   "There you are. The old man and his last listener. Whatever comes out of the dark now, we meet it together."
+  ],
+  "listIntro": "Listen first, shoot second. Here is what the dark has been saying lately.",
+  "noJobs": "Nothing tonight. The sky is quiet, which worries me more than noise. Drink your tea and come back later.",
+  "busy": "You are already chasing one of my ghosts. Finish it. Ghosts do not like to be kept waiting, and neither do I.",
+  "farewell": "Fly quietly. And remember: every ghost is built by somebody."
+}

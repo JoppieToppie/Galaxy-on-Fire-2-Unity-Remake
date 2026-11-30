@@ -404,6 +404,16 @@ namespace GoF2Remake.Flight
             return m;
         }
 
+        /// <summary>Remake (the HUD's lead mark, Settings.TargetLead): where a shot from 'from' at this speed meets 't'
+        /// aimed at 'aimPoint', as the turrets lead (its velocity measured frame to frame).</summary>
+        public static Vector3 Intercept(Target t, Vector3 aimPoint, Vector3 from, float speedUnitsPerMs, float lifetimeMs)
+        {
+            float speed = speedUnitsPerMs * M * 1000f;
+            if (t == null || speed <= 1e-5f) return aimPoint;
+            var velocity = VelocityOf(t);
+            return aimPoint + velocity * InterceptSeconds(aimPoint - from, velocity, speed, lifetimeMs * 0.001f);
+        }
+
         static Vector3 VelocityOf(Target t)
         {
             float now = Time.time;

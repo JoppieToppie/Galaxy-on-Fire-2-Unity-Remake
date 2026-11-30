@@ -694,3 +694,12 @@
 .ui-style-original .identity-briefing-warning {
     background-color: rgba(65,37,12,0.94); border-width: 1px; border-color: var(--gof-amber); border-radius: 0;
 }
+
+/* The ranked list (GoF2Common "ranked menu lists"): the original's bars are all alike, no hairline, no hero fill. */
+.ui-style-original .main-buttons .list-divider {
+    display: none;
+}
+
+.ui-style-original .main-buttons .menu-button.list-hero {
+    background-color: rgba(0, 0, 0, 0);
+}

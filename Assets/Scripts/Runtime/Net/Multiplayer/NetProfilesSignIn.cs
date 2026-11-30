@@ -315,7 +315,8 @@ namespace GoF2Remake.Multiplayer
         /// <summary>Remake mods (Modding.ShipClassRules): what the flown ship and the parked one carry that their class can't
         /// mount (items.json allowedClasses / excludedClasses) goes to the same ship's hold: the client enforces it in the
         /// hangar (Hangar.CanMount), this is the server's say on what an upload claims. Original items and ships without a class
-        /// never move. A Kaamo Club hull's gear is checked when it is taken out (Hangar.SwitchTo). Returns how many stacks moved.</summary>
+        /// never move; nor do weapons whose hardpoint takes them (ships.json mounts' "accepts"). A Kaamo Club hull's gear is
+        /// checked when it is taken out (Hangar.SwitchTo). Returns how many stacks moved.</summary>
         static bool LoanerSlotsValid(SaveData save)
         {
             var db = NetGame.Db;
@@ -346,15 +347,29 @@ namespace GoF2Remake.Multiplayer
                 if (equipment == null || cargo == null) return 0;
                 var hull = db.Ship(ship);
                 int moved = 0;
-                for (int i = equipment.Count - 1; i >= 0; i--)
+                void ToHold(int i)
                 {
                     var e = equipment[i];
-                    if (e == null || e.builtIn || Modding.ShipClassRules.Fits(db.Item(e.item), hull)) continue;
                     equipment.RemoveAt(i);
                     int units = Mathf.Max(1, e.amount);
                     var held = cargo.Find(c => c != null && c.item == e.item);
                     if (held != null) held.amount += units; else cargo.Add(new ItemStack(e.item, units));
                     moved++;
+                }
+                for (int i = equipment.Count - 1; i >= 0; i--)
+                {
+                    var e = equipment[i];
+                    if (e == null || e.builtIn || Modding.ShipClassRules.Fits(db.Item(e.item), hull)) continue;
+                    ToHold(i);
+                }
+                // Remake mods (WeaponMount.accepts): a weapon in a slot whose hardpoint refuses it (Hangar.SlotAccepts).
+                var at = Hangar.SlotPositions(db, equipment);
+                for (int i = equipment.Count - 1; i >= 0; i--)
+                {
+                    var e = equipment[i];
+                    int type = e == null ? 4 : db.Item(e.item)?.TypeId ?? 4;
+                    if (e == null || at[i] < 0 || type > 2 || Hangar.SlotAccepts(db, ship, equipment, type, at[i], e.item)) continue;
+                    ToHold(i);
                 }
                 return moved;
             }

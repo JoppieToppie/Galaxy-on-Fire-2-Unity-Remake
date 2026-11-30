@@ -23,6 +23,10 @@ namespace GoF2Remake.Multiplayer
                          SmarterNpcTargeting = SessionRules.SmarterNpcTargeting, PreciseShipCollision = SessionRules.PreciseShipCollision,
                          OriginalCollision = SessionRules.OriginalCollision, Es2Aiming = SessionRules.Es2Aiming,
                          Es2NpcFlight = SessionRules.Es2NpcFlight, DerelictWrecks = SessionRules.DerelictWrecks,
+                         NpcMissiles = SessionRules.NpcMissiles, NpcShields = SessionRules.NpcShields,
+                         BeamAimPlayers = SessionRules.BeamAimPlayers, SystemScaling = SessionRules.SystemScaling,
+                         CareerPerks = SessionRules.CareerPerks, SessionMedals = SessionRules.SessionMedals, SessionCrew = SessionRules.SessionCrew,
+                         SessionFacilities = SessionRules.SessionFacilities,
                          SmepFighterAi = SessionRules.SmepFighterAi;
 
         /// <summary>One rule: its bit, the server setting's key, the command-line flag that sets it the other way from
@@ -49,6 +53,14 @@ namespace GoF2Remake.Multiplayer
             new Rule { bit = Es2NpcFlight, key = "es2flight", flag = "-es2flight", label = "EVERSPACE 2 NPC flight", fallback = false },
             new Rule { bit = SmepFighterAi, key = "smepfighterai", flag = "-smepfighterai", label = "SMEP 6DOF fighter AI", fallback = false },
             new Rule { bit = DerelictWrecks, key = "derelicts", flag = "-derelicts", label = "Derelict freighters", fallback = false },
+            new Rule { bit = NpcMissiles, key = "npcmissiles", flag = "-npcmissiles", label = "Enemy fighters fire missiles", fallback = false },
+            new Rule { bit = NpcShields, key = "npcshields", flag = "-npcshields", label = "Enemy shields", fallback = false },
+            new Rule { bit = BeamAimPlayers, key = "beamaimpvp", flag = "-nobeamaimpvp", label = "Beams auto-aim at players", fallback = true },
+            new Rule { bit = SystemScaling, key = "systemscaling", flag = "-systemscaling", label = "Enemies by system danger", fallback = false },
+            new Rule { bit = CareerPerks, key = "careerperks", flag = "-nocareerperks", label = "Career perks and ship mastery", fallback = true },
+            new Rule { bit = SessionMedals, key = "medals", flag = "-nomedals", label = "Medals in sessions", fallback = true },
+            new Rule { bit = SessionCrew, key = "crew", flag = "-nocrew", label = "Crew pilots from the bars", fallback = true },
+            new Rule { bit = SessionFacilities, key = "facilities", flag = "-nofacilities", label = "Station facilities", fallback = true },
         };
 
         /// <summary>Every rule at its option's default (a dedicated server's start).</summary>

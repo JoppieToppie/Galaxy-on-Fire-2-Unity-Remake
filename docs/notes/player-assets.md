@@ -113,7 +113,8 @@ Per folder, by path rule, checked against the iOS 1.1.19 app (2026-11-15):
 - **LangFile** (`Scripts/Runtime/Core/Content/LangFile.cs`, 2026-11-15): the `.lang` text tables (big-endian u16 length +
   UTF-8, string after string) to text_<lang>.json (gb -> en, ptl -> pt, zs -> zh, zt -> zh-Hant). Android's tables equal
   the project's except the remake's corrections (3,392-3,399 of 3,401 a language: "Rockets", "S'kolptorr", "your next
-  target", lowercase gods, 2026-11-01) and Arabic (Android's `ar.lang` is an older 3,291-string table; the project's was
+  target", lowercase gods, 2026-11-01; one more since 2026-11-29: the N'Tirrk's description names the cheaper H'Soc
+  instead of the S'Kanarr, a players' report) and Arabic (Android's `ar.lang` is an older 3,291-string table; the project's was
   realigned and completed, #224, 2026-11-03 / 05). iOS' tables have 3,402 strings and wording of its own (English 3,281
   the same, Portuguese 2,961, Chinese: the original's `zs` vs the remake's PR #50 table 2,124). The corrections, the
   remake's own translations (ar, nl, hi, zh) and an edition's differing strings are string overlays in the packs.

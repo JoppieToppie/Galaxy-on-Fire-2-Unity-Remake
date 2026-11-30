@@ -1,0 +1,18 @@
+{
+  "id": "oyuun",
+  "speaker": "midorian female Mother Oyuun",
+  "name": "Mother Oyuun",
+  "bio": "A Midorian field surgeon of the old war who now runs the Hearth, a relief network of hospitals, orphanages and tenders for the outer colonies. She pours tea for everyone, calls everyone 'child', and keeps a string of beads for every ship she could not bring home.",
+  "greetings": [
+    "Sit, child. Tea first, then work. That is the rule of this house. Hm. Your eyes are counting my credits. We will see.",
+    "Ah, you came back. Good. I poured two cups this morning and I hate wasting tea.",
+    "There you are. Sit in the good chair, not that one, it wobbles. My beads have stayed the same length since you started flying for me.",
+    "My hands. Yes, that is what I call you now. Mine shake too much for the work; yours do not. Sit, tell me everything.",
+    "Partner. I have stopped counting the cups I pour for you, and on Mido that is how we know someone is family.",
+    "Hearth-kin. That chair is yours, forever. It does not wobble. I checked. Sit, and let an old woman be proud of you."
+  ],
+  "listIntro": "The colonies are always sick of something. Here is what is burning, breaking or coughing today. Choose gently.",
+  "noJobs": "Nothing today, child. Quiet days are rare, so drink your tea slowly and do not tempt the universe.",
+  "busy": "You are already carrying one of my sick, child. Finish that first. One patient at a time, that is how we keep them alive.",
+  "farewell": "Go gently. Credits are counted. Lives are remembered."
+}

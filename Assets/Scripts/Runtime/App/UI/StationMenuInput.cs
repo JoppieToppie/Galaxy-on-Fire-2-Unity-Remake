@@ -133,6 +133,8 @@ namespace GoF2Remake.UI
             string t = HangarOpen ? Localization.Get(167)
                 : missions != null && missions.IsOpen ? Localization.Get(129)
                 : status != null && status.IsOpen ? Localization.Get(169)
+                : crewScreen != null && crewScreen.IsOpen ? Localization.Extra("crewTab", "Crew")
+                : facilityScreen != null && facilityScreen.IsOpen ? Facilities.ButtonText
                 : level.View == StationView.Lounge ? Localization.Get(398) : "";
             t = t.UiCaps();
             if (viewTitle.text == t) return;
@@ -218,7 +220,7 @@ namespace GoF2Remake.UI
                 root.focusController?.IgnoreEvent(e);
                 return;
             }
-            var stationItems = new VisualElement[] { hangarButton, loungeButton, mapButton, missionsButton, statusButton, stationManagement?.MenuButton, inspectButton, customizeButton, root.Q<Button>("netButton"), launchButton };
+            var stationItems = new VisualElement[] { hangarButton, loungeButton, mapButton, missionsButton, statusButton, crewButton, facilityButton, stationManagement?.MenuButton, inspectButton, customizeButton, root.Q<Button>("netButton"), launchButton };
             VisualElement[] items;
             // A squad invitation / trade request (SquadView): its Accept and Decline, like a dialog's Yes and No.
             bool squadPopup = !DialogOpen && SquadView.PopupOpen;
@@ -229,6 +231,8 @@ namespace GoF2Remake.UI
             else if (dryDock != null && dryDock.IsOpen) { items = dryDock.NavItems(); vertical |= horizontal; }
             else if (missions != null && missions.IsOpen) { items = missions.NavItems(); vertical |= horizontal; }
             else if (status != null && status.IsOpen) { items = status.NavItems(); vertical |= horizontal; }
+            else if (crewScreen != null && crewScreen.IsOpen) { items = crewScreen.NavItems(); vertical |= horizontal; }
+            else if (facilityScreen != null && facilityScreen.IsOpen) { items = facilityScreen.NavItems(); vertical |= horizontal; }
             else if (lounge != null && lounge.ChatOpen) items = lounge.NavItems();
             else if (lounge != null && lounge.Active)
             {
@@ -303,7 +307,7 @@ namespace GoF2Remake.UI
             var focusedNow = root.focusController?.focusedElement as VisualElement;
             int index = System.Array.IndexOf(items, focusedNow);
             bool mainView = !DialogOpen && !squadPopup && !SystemMenuOpen && stationManagement?.IsOpen != true &&
-                            !(dryDock != null && dryDock.IsOpen) && !(missions != null && missions.IsOpen) && !(status != null && status.IsOpen)
+                            !(dryDock != null && dryDock.IsOpen) && !(missions != null && missions.IsOpen) && !(status != null && status.IsOpen) && crewScreen?.IsOpen != true && facilityScreen?.IsOpen != true
                             && !(lounge != null && lounge.ChatOpen);
             if (mainView && index >= 0 && focusedNow != launchButton) lastSideItem = focusedNow;
             if (mainView && horizontal && InputMode.Current == InputKind.Gamepad)

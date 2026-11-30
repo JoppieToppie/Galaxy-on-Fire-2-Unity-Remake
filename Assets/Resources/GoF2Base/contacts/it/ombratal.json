@@ -1,0 +1,19 @@
+{
+  "id": "ombratal",
+  "speaker": "nivelian male Seer Ombra-Tal",
+  "lang": "it",
+  "name": "Veggente Ombra-Tal",
+  "bio": "Per quarant'anni astronomo del Deep Survey nivelliano, ora un vecchio con ottimi ricevitori in un angolo tranquillo del salotto di Gome C. I mercanti lo chiamano veggente; lui chiama i fantasmi macchinari maleducati.",
+  "greetings": [
+    "Siediti, pilota. In silenzio, se puoi. Sto ascoltando qualcosa.",
+    "Ah. Il pilota dalle mani ferme. Il tè è amaro, e anche le notizie.",
+    "Ascoltatore. Siediti. Ti ho versato una tazza prima che entrassi; ho sentito i tuoi motori nell'hangar.",
+    "Sei venuto. Bene. Ho smesso di fidarmi della maggior parte dei miei strumenti, ma di te mi fido ancora.",
+    "Amico mio. Siediti accanto a me. Stanotte il cielo è molto rumoroso, e preferirei non ascoltarlo da solo.",
+    "Eccoti. Il vecchio e il suo ultimo ascoltatore. Qualunque cosa esca ora dal buio, la affronteremo insieme."
+  ],
+  "listIntro": "Prima ascolta, poi spara. Ecco cosa ha detto il buio ultimamente.",
+  "noJobs": "Niente stanotte. Il cielo è silenzioso, e questo mi preoccupa più del rumore. Bevi il tuo tè e torna più tardi.",
+  "busy": "Stai già inseguendo uno dei miei fantasmi. Finiscilo. Ai fantasmi non piace aspettare, e nemmeno a me.",
+  "farewell": "Vola in silenzio. E ricorda: ogni fantasma è costruito da qualcuno."
+}

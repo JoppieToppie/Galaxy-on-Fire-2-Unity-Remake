@@ -524,7 +524,9 @@ namespace GoF2Remake.Tests
             Assert.IsFalse(Settings.SmarterNpcTargeting, "the original's targeting by default (#121)");
             Assert.AreEqual(SessionRules.CollisionOriginal, Settings.ShipCollision, "Original by default");
             Assert.AreEqual(SessionRules.DogfightModHulls, Settings.NpcDogfight, "GoF3's dogfighting on the hulls that ask for it");
-            Assert.AreEqual(SessionRules.WithCollision(SessionRules.InformerOriginalRule, SessionRules.CollisionOriginal), Settings.LocalRules());
+            Assert.AreEqual(SessionRules.WithCollision(SessionRules.InformerOriginalRule | SessionRules.BeamAimPlayers | SessionRules.CareerPerks | SessionRules.SessionMedals
+                                                       | SessionRules.SessionCrew | SessionRules.SessionFacilities,
+                                                       SessionRules.CollisionOriginal), Settings.LocalRules());
         }
 
         [Test]
@@ -572,6 +574,34 @@ namespace GoF2Remake.Tests
             Settings.Es2NpcFlight = true;
             Assert.AreEqual(SessionRules.Es2NpcFlight, Settings.LocalRules() & (SessionRules.Es2NpcFlight | SessionRules.Es2Aiming), "a bit of its own");
             Settings.Es2NpcFlight = false;
+        }
+
+        [Test]
+        public void TheTurretViewFollowsTheFlightsInversionUntilSet()
+        {
+            AllDefaults();
+            Assert.IsFalse(Settings.InvertTurretY);
+            Settings.InvertPitch = true;
+            Assert.IsTrue(Settings.InvertTurretY, "unset: the flight's (#103)");
+            Settings.InvertTurretY = false;
+            Assert.IsFalse(Settings.InvertTurretY, "set: its own");
+            Settings.InvertPitch = false;
+            Settings.InvertPitch = true;
+            Assert.IsFalse(Settings.InvertTurretY, "the flight's no longer moves it");
+            Settings.InvertYaw = true;
+            Assert.IsTrue(Settings.InvertTurretX);
+        }
+
+        [Test]
+        public void TheTractorSkipListRemembersCargo()
+        {
+            const int item = 99999;   // no real item: a player's own list is left as it was
+            Assert.IsFalse(Settings.TractorSkips(item));
+            Settings.SetTractorSkip(item, true);
+            Assert.IsTrue(Settings.TractorSkips(item));
+            Assert.IsFalse(Settings.TractorSkips(item - 1));
+            Settings.SetTractorSkip(item, false);
+            Assert.IsFalse(Settings.TractorSkips(item));
         }
 
         [Test]

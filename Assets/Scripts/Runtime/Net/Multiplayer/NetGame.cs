@@ -140,9 +140,9 @@ namespace GoF2Remake.Multiplayer
         /// -mpaccept accepts squad invitations while docked (NetPlayer), so the real squad flow runs without a hand on it;
         /// -mphost hosts from the main menu (a phone: adb shell am start ... -e unity "-mphost");
         /// -mptrade answers trades (NetTradeClient): accepts a request while docked, offers 500 credits, accepts once the other
-        /// side has.</summary>
+        /// side has; -mpgunner takes the first squadmate's gunner seat once, both docked at one station (NetGunner).</summary>
         public static readonly bool TestDock = TestFlag("-mpdock"), TestAccept = TestFlag("-mpaccept"), TestHost = TestFlag("-mphost"),
-                                    TestTrade = TestFlag("-mptrade");
+                                    TestTrade = TestFlag("-mptrade"), TestGunner = TestFlag("-mpgunner");
 
         /// <summary>Testing, development builds only: -mplaunch N launches from the hangar once, N seconds after docking (the
         /// bandwidth measurement's client, docs/notes/multiplayer-sync.md "Bandwidth"); 0 = off.</summary>
@@ -436,7 +436,7 @@ namespace GoF2Remake.Multiplayer
             // A persistent world: the host signs in to its own profile like any player (NetProfileClient: the world is
             // entered once the profile has arrived), else a fresh game at once.
             if (PersistentHost) NetProfileClient.Begin(NetProfiles.ServerId, Seed);
-            else EnterWorld();
+            else EnterWorld(newPilot: true);
             return true;
         }
 
@@ -592,13 +592,15 @@ namespace GoF2Remake.Multiplayer
 
         /// <summary>The world's state is here (the host at once, a client when NetState spawns): the seed, then the game
         /// starts docked at Dis (no fly-in: the others see the ship appear on a pad), a new free-play game.</summary>
-        internal static void EnterWorld(int seed = -1)
+        internal static void EnterWorld(int seed = -1, bool newPilot = false)
         {
             if (worldEntered) return;
             if (seed >= 0) Seed = seed;
             // A new co-op campaign: the crew gathers in its lobby (the menu) until the host's Start (NetCoop.OnStarted).
             if (NetCoop.WaitsInLobby) { InLobby = true; return; }
             InLobby = false;
+            // A new pilot who came through the menu picks how they start first (ChooseStart); scripted games keep Dis' Betty.
+            if (newPilot && StartChoiceOffered && !CoopSession && !NetCoop.Active && !Dedicated) { ChoosingStart = true; return; }
             worldEntered = true;
             Session.DockedFromSpace = false;
             NetMotd.RequestOnEnter();   // the server's message of the day (shown unless already seen)
@@ -612,6 +614,22 @@ namespace GoF2Remake.Multiplayer
 
         /// <summary>This game waits in a new co-op campaign's lobby (the main menu shows it, MainMenuMultiplayer).</summary>
         public static bool InLobby { get; private set; }
+
+        /// <summary>The main menu started this session and shows the start picker (a new pilot's ChoosingStart); off for
+        /// scripted sessions (tests, -mpname clients), which start in Dis' Betty.</summary>
+        public static bool StartChoiceOffered;
+
+        /// <summary>A new pilot waits in the menu's start picker until ChooseStart.</summary>
+        public static bool ChoosingStart { get; private set; }
+
+        /// <summary>The start picker's answer: a race's start (0..3) or StartKits.Freelancer, then into the world.</summary>
+        public static void ChooseStart(int race)
+        {
+            if (!ChoosingStart) return;
+            ChoosingStart = false;
+            StartKits.Apply(Db, race, new System.Random());
+            EnterWorld();
+        }
 
         static bool closing, quitAfter, lostHandled;
         static string hostEndReason;
@@ -649,8 +667,11 @@ namespace GoF2Remake.Multiplayer
             NetChat.Clear();
             NetSquad.Clear();
             NetFollow.Clear();
+            NetGunner.Clear();
+            NetLead.Clear();
             NetTradeClient.Clear();
             worldEntered = false;
+            ChoosingStart = StartChoiceOffered = false;
             if (manager == null || closing) return;
             if (manager.IsServer && manager.IsListening && OthersConnected > 0 && NetState.Instance != null && NetState.Instance.IsSpawned)
             {
@@ -879,6 +900,7 @@ namespace GoF2Remake.Multiplayer
             playersSpawned.Clear();   // statics outlive a session (and, with domain reload off, Play mode)
             worldEntered = transportConnected = lostHandled = false;
             closing = quitAfter = false;
+            ChoosingStart = false;
             sessionGame = true;
             InLobby = false;
             Dedicated = false;
@@ -929,6 +951,7 @@ namespace GoF2Remake.Multiplayer
             transport.MaxConnectAttempts = 10;   // a wrong address gives up after about 10 s
             transport.DisconnectTimeoutMS = 5000;   // a player whose game closed without leaving is gone after 5 s (default 30)
             manager = go.AddComponent<NetworkManager>();
+            go.AddComponent<NetVoice>();   // voice chat, gone with the session (a dedicated server's turns itself off)
             // No scene management: every player loads their own scenes (the shared world, see the header).
             // Connection approval: every connecting game sends its version (ConnectionData) and only the exact same one gets
             // in (Approve). Builds from before the check don't use approval, which is part of Netcode's config hash: they
@@ -1087,6 +1110,48 @@ namespace GoF2Remake.Multiplayer
         /// (the Host card's Combat switch, PlayerPrefs "mp_pvp"; a dedicated server's -freepvp; the server settings' "freepvp").
         /// Off (PvE) by default. NetState carries it to every player; the server browser shows it (NetLobby).</summary>
         public static bool FreePvp { get; set; }
+
+        /// <summary>Remake (players' request, 2026-10-17): the share of an EMP hit a player's shield loses, in percent (the
+        /// server settings' "empshield", 0..100, 50 by default; before it, all of it). The server scales it (NetPlayer.EmpUpRpc).</summary>
+        public static int EmpShieldPercent { get; set; } = DefaultEmpShieldPercent;
+        public const int DefaultEmpShieldPercent = 50;
+
+        /// <summary>Remake (players' request 2026-11-13: "restrict or remove items", lasers in PvP): the server setting
+        /// "banitems", item references ("9", "mod:id") separated by commas, "" = none; NetState carries it to everyone.
+        /// A banned item is in no shop, loot or reward (ModUnlocks.ItemAvailable) and a mounted banned weapon doesn't fire
+        /// (WeaponSystem). Equipment already fitted keeps working.</summary>
+        public static string BannedItems { get => bannedItems; set => bannedItems = CleanItemList(value); }
+        static string bannedItems = "";
+        static string bannedParsed;
+        static readonly HashSet<string> banned = new HashSet<string>(StringComparer.Ordinal);
+        static readonly Dictionary<int, bool> bannedByIndex = new Dictionary<int, bool>();   // (asked per gun per frame)
+
+        /// <summary>The list tidied: trimmed entries, no empties or repeats, at most 480 characters (the synced string's room).</summary>
+        public static string CleanItemList(string text)
+        {
+            var seen = new List<string>();
+            foreach (var p in (text ?? "").Split(',')) { var t = p.Trim(); if (t.Length > 0 && !seen.Contains(t)) seen.Add(t); }
+            var s = string.Join(",", seen);
+            return s.Length > 480 ? s.Substring(0, s.LastIndexOf(',', 480) is int cut && cut > 0 ? cut : 480) : s;
+        }
+
+        /// <summary>The session bans 'item' (GameHooks.SessionItemBanned): the server's list, a client's from NetState.</summary>
+        public static bool ItemBanned(int item)
+        {
+            if (!Active || item < 0) return false;
+            string list = IsServer ? bannedItems : NetState.Instance != null ? NetState.Instance.BannedItems : "";
+            if (string.IsNullOrEmpty(list)) return false;
+            if (list != bannedParsed)
+            {
+                banned.Clear();
+                bannedByIndex.Clear();
+                foreach (var p in list.Split(',')) banned.Add(p);
+                bannedParsed = list;
+            }
+            if (!bannedByIndex.TryGetValue(item, out bool is_))
+                bannedByIndex[item] = is_ = banned.Contains(Session.ItemRef(item)) || banned.Contains(item.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            return is_;
+        }
 
         /// <summary>The session has a password (the server browser's tag).</summary>
         internal static bool HasPassword => CleanPassword(HostPassword).Length > 0;

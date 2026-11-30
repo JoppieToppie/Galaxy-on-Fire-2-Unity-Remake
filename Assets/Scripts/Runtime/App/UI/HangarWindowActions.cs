@@ -44,12 +44,16 @@ namespace GoF2Remake.UI
                         ReleaseArrow();
                         break;
                     }
+                    if (r == Hangar.Result.HoldFull && !(all && changed))   // remake (Data.Crew): the other crew hold's room
+                        menu.ShowToast(string.Format(Localization.Extra("crewHoldFull", "{0}'s hold is full."), Crew.CargoPartner?.name));
                     if (r != Hangar.Result.Ok) { ReleaseArrow(); break; }
                 }
                 else
                 {
                     var r = hangar.Sell(selected.item);
                     if (r == Hangar.Result.NotSaleable) menu.ShowToast(Localization.Get(323));
+                    if (r == Hangar.Result.HoldFull && !(all && changed))   // remake (Data.Crew): a crew hold's room
+                        menu.ShowToast(string.Format(Localization.Extra("crewHoldFull", "{0}'s hold is full."), hangar.TransferTo?.name));
                     if (r != Hangar.Result.Ok) { ReleaseArrow(); break; }
                 }
                 changed = true;
@@ -173,6 +177,9 @@ namespace GoF2Remake.UI
                     // Modified: a jump drive on a ship with one built in (Hangar.CanMount).
                     if (r == Hangar.Result.NotMountable && GalaxyMap.IsKhadorDrive(item) && GalaxyMap.HasIntegratedDrive(Session.ShipIndex))
                     { menu.ShowToast(Localization.Extra("driveBuiltIn", "This ship has a jump drive built in.")); break; }
+                    // Remake mods: the ship's hardpoints take other weapons only (WeaponMount.accepts).
+                    if (r == Hangar.Result.NotMountable && hangar.NoMountTakes(item))
+                    { menu.ShowToast(Localization.Extra("noHardpointTakes", "No hardpoint on this ship takes this weapon.")); break; }
                     if (r == Hangar.Result.Swap)
                     {
                         var old = Session.Equipment[swapWith];
@@ -206,11 +213,12 @@ namespace GoF2Remake.UI
                             () => SendPlayerMarketCommand($"buy-ship {marketStation} {listing}"));
                         break;
                     }
-                    if (KaamoClub.Owned && !NetSession.Active && !shipDestinationChosen)
+                    if (KaamoClub.HasStorage && !NetSession.Active && !shipDestinationChosen && Crew.Editing == null)
                     {
                         menu.ShowDialog(Localization.Get(304), () => menu.ShowChoice(
-                            string.Format(Localization.Extra("shipDeliveryChoice", "Fly the new ship, or deliver it to Kaamo for {0} without trading your current ship?"), ItemInfo.Credits(hangar.BuyShipPrice(ship))),
-                            Localization.Extra("shipDeliveryFly", "Fly new ship"), Localization.Extra("shipDeliveryKaamo", "Buy to Kaamo"),
+                            string.Format(KaamoClub.HomeIsValkyrie ? Localization.Extra("shipDeliveryChoiceValkyrie", "Fly the new ship, or deliver it to the Valkyrie for {0} without trading your current ship?")
+                                : Localization.Extra("shipDeliveryChoice", "Fly the new ship, or deliver it to Kaamo for {0} without trading your current ship?"), ItemInfo.Credits(hangar.BuyShipPrice(ship))),
+                            Localization.Extra("shipDeliveryFly", "Fly new ship"), KaamoClub.HomeIsValkyrie ? Localization.Extra("shipDeliveryValkyrie", "Buy to Valkyrie") : Localization.Extra("shipDeliveryKaamo", "Buy to Kaamo"),
                             () => Action(true), () => BuyToKaamo(ship), true));
                         break;
                     }
@@ -245,7 +253,7 @@ namespace GoF2Remake.UI
                             : Localization.Extra("shopTradeInRefund", "Your {0} is traded in for {1}, so you get {2} back."),
                         ItemInfo.ShipName(Session.ShipIndex), ItemInfo.Credits(oldPrice), ItemInfo.Credits(Mathf.Abs(difference)))
                         + "\n\n" + Localization.Extra("shopGearToHold", "Your equipment goes into the cargo hold.");
-                    if (!KaamoClub.Owned || Session.DeathLoaner) { menu.ShowDialog(tradeIn, TradeIn); break; }
+                    if (!KaamoClub.HasStorage || Session.DeathLoaner) { menu.ShowDialog(tradeIn, TradeIn); break; }
                     // 304, then 327 "sell your old ship or keep it and have it brought to your station?" (330 / 331).
                     void ChooseOldShip() => menu.ShowChoice(Localization.Get(327), Localization.Get(330), Localization.Get(331), TradeIn, () =>
                     {
@@ -260,9 +268,11 @@ namespace GoF2Remake.UI
                 }
                 case RowKind.StoredShip:
                 {
+                    // remake (Data.Crew): a crew pilot's ship takes a stored hull the same way (their old one takes its row)
                     int index = selected.equipment;
                     var r = hangar.CanUseStored(index);
                     if (r == Hangar.Result.Passengers) { menu.ShowToast(Localization.Get(336)); break; }
+                    if (r == Hangar.Result.AlreadyStored) { menu.ShowDialog(Localization.Get(328), null, true); break; }
                     if (r == Hangar.Result.SameShip) { menu.ShowToast(Localization.Get(329)); break; }
                     if (r != Hangar.Result.Ok) break;
                     menu.ShowDialog(Localization.Get(333), () =>
@@ -285,7 +295,8 @@ namespace GoF2Remake.UI
             if (result != Hangar.Result.Ok) return;
             if (!hangar.BuyShipToKaamo(ship)) return;
             level.RefreshParkedShips();
-            menu.ShowToast(string.Format(Localization.Extra("shipDeliveredKaamo", "Your {0} was delivered to Kaamo."), ItemInfo.ShipName(ship)));
+            menu.ShowToast(string.Format(KaamoClub.HomeIsValkyrie ? Localization.Extra("shipDeliveredValkyrie", "Your {0} was delivered to the Valkyrie.")
+                : Localization.Extra("shipDeliveredKaamo", "Your {0} was delivered to Kaamo."), ItemInfo.ShipName(ship)));
             selected = null;
             Rebuild();
         }
@@ -310,6 +321,105 @@ namespace GoF2Remake.UI
         }
 
         /// <summary>The second row button (X / controller X): Sell a stored hull (330 -> 334).</summary>
+        // Remake (players' request, the "Hangar UI" thread 2026-10-13: "a slider for buying / selling"): a click on the hold's
+        // amount in the trade box types the tonnes to have; the shop buys or sells up or down to it in one trade.
+        void HookAmountEntry()
+        {
+            var side = tradeCargo?.parent;
+            if (side == null) return;
+            side.pickingMode = PickingMode.Position;   // (Ignore in the UXML)
+            amountField = new TextField { maxLength = 7 };
+            amountField.AddToClassList("gof-field");
+            amountField.AddToClassList("trade-amount-field");
+            amountField.style.display = DisplayStyle.None;
+            side.Add(amountField);
+            side.RegisterCallback<ClickEvent>(_ => BeginAmountEntry());
+            amountField.RegisterCallback<FocusInEvent>(_ => GoF2Remake.Multiplayer.NetChat.SetTyping(true));   // the game's keys rest
+            amountField.RegisterCallback<FocusOutEvent>(_ => EndAmountEntry(true));
+            amountField.RegisterCallback<KeyDownEvent>(e =>
+            {
+                bool enter = e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter;
+                if (!enter && e.keyCode != KeyCode.Escape) return;
+                e.StopPropagation();
+                EndAmountEntry(enter);
+            }, TrickleDown.TrickleDown);
+            TextFieldKeys.Guard(amountField);
+            PhoneKeyboard.Attach(amountField);
+            // The controller's keyboard (PadAmountEntry) writes the field on Done: that is the trade.
+            amountField.RegisterValueChangedCallback(e =>
+            {
+                if (!padAmount) return;
+                padAmount = false;
+                if (selected != null && selected.kind == RowKind.ShopItem && selected.item == amountItem && int.TryParse(e.newValue?.Trim(), out int target))
+                    TradeTo(amountItem, target);
+            });
+        }
+
+        /// <summary>Remake (the typed amount on a controller): the right stick press on a shop row opens the controller's
+        /// keyboard on the hold's amount (PadKeyboard, as the Kaamo search); Done trades to it.</summary>
+        public void PadAmountEntry()
+        {
+            if (!IsOpen || amountField == null || selected == null || selected.kind != RowKind.ShopItem) return;
+            menu.PlayPush();
+            amountItem = selected.item;
+            padAmount = true;
+            amountField.SetValueWithoutNotify(hangar.CargoOf(amountItem).ToString());
+            PadKeyboard.Open(screenRoot, amountField);
+        }
+
+        void BeginAmountEntry()
+        {
+            if (selected == null || selected.kind != RowKind.ShopItem || amountField.style.display == DisplayStyle.Flex) return;
+            padAmount = false;
+            amountItem = selected.item;
+            amountField.SetValueWithoutNotify(hangar.CargoOf(amountItem).ToString());
+            tradeCargo.style.display = DisplayStyle.None;
+            amountField.style.display = DisplayStyle.Flex;
+            amountField.schedule.Execute(() => { amountField.Focus(); amountField.SelectAll(); });
+        }
+
+        void EndAmountEntry(bool apply)
+        {
+            if (amountField == null || amountField.style.display != DisplayStyle.Flex) return;
+            amountField.style.display = DisplayStyle.None;
+            tradeCargo.style.display = DisplayStyle.Flex;
+            GoF2Remake.Multiplayer.NetChat.SetTyping(false);
+            if (apply && selected != null && selected.kind == RowKind.ShopItem && selected.item == amountItem
+                && int.TryParse(amountField.value?.Trim(), out int target))
+                TradeTo(amountItem, target);
+        }
+
+        /// <summary>The hold's 'item' bought or sold up or down to 'target' t, as far as the stock and the credits reach; one
+        /// batch, so a session's shared stock hears one message.</summary>
+        void TradeTo(int item, int target)
+        {
+            int have = hangar.CargoOf(item), start = have, need = 0;
+            target = Mathf.Max(0, target);
+            bool broke = false;
+            hangar.BeginBatch();
+            while (have < target)
+            {
+                var r = hangar.Buy(item, out need);
+                if (r != Hangar.Result.Ok) { broke = r == Hangar.Result.NoCredits; break; }
+                have++;
+            }
+            while (have > target && hangar.Sell(item) == Hangar.Result.Ok) have--;
+            hangar.EndBatch();
+            if (broke) menu.ShowToast(Localization.Get(203).Replace("#C", ItemInfo.Credits(need)));
+            if (have == start) return;
+            menu.PlayClip(have > start ? menu.shopBuy : menu.shopSell);
+            Rebuild();
+        }
+
+        /// <summary>Remake (players' request): every commodity in the hold sold (stored) at once, Energy Cells kept
+        /// (Hangar.SellAllCommodities); the shop row's SELL ALL CARGO, G, LT.</summary>
+        public void SellAllCargo()
+        {
+            if (!IsOpen || tab != Tab.Shop || !hangar.HasCommoditiesToSell() || hangar.SellAllCommodities() <= 0) return;
+            menu.PlayClip(menu.shopSell);
+            Rebuild();
+        }
+
         public void SecondaryAction()
         {
             if (BeginOrApplyDistributionNavigation()) return;
@@ -458,7 +568,8 @@ namespace GoF2Remake.UI
             if (selected != null && selected.kind == RowKind.ShopItem)
             {
                 holdTotal = direction < 0 ? hangar.CargoOf(selected.item)
-                          : Mathf.Min(hangar.StockOf(selected.item), Mathf.Max(1, hangar.MaxLoad - hangar.Load));
+                          : hangar.MaxLoad > hangar.Load ? Mathf.Min(hangar.StockOf(selected.item), hangar.MaxLoad - hangar.Load)
+                          : hangar.StockOf(selected.item);   // players' request: a full hold, the original's overfilling at a station, held too
                 if (!holdBatch) { hangar.BeginBatch(); holdBatch = true; }
             }
             else if (selected != null && selected.kind == RowKind.Ingredient)

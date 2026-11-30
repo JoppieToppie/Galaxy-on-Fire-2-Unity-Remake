@@ -123,6 +123,55 @@ namespace GoF2Remake.Tests
             Assert.IsNotEmpty(ModContent.Parse(ModManager.BaseContent).items[0].json["icon"].ToString());
         }
 
+        // ---- the Ka'ruuk stasis cradle (Settings.StasisCradle, players' request 2026-10-28)
+
+        const string CradleKey = "gof2:karuuk";
+
+        [Test]
+        public void TheKaruukIsAVosskCargoStabilizerOfItsOwnKind()
+        {
+            var db = Database.Load();
+            var cradle = db.Item(ModContent.ItemIndexOf(CradleKey));
+            Assert.IsNotNull(cradle);
+            Assert.AreEqual("Ka'ruuk", GameNames.Item(cradle.index));
+            Assert.AreEqual(3, cradle.TypeId, "equipment");
+            Assert.IsTrue(Shop.IsStabilizer(cradle));
+            Assert.AreEqual(Shop.StabilizerKind, Shop.KindOf(cradle));
+            Assert.IsFalse(Shop.CanInstallMultiple(Shop.KindOf(cradle)), "one per ship");
+            Assert.AreEqual(0, cradle.Attr(34), "a seatless cabin: no passengers");
+            Assert.Greater(cradle.occurrence, 0, "Vossk shops stock it");
+            Assert.IsNotNull(ModManager.BaseContent.Source.ReadBytes("icons/karuuk.png"), "its own icon");
+        }
+
+        [Test]
+        public void TheKaruuksGameRuleKeepsItOutOfPlay()
+        {
+            var db = Database.Load();
+            int cradle = ModContent.ItemIndexOf(CradleKey);
+            var saved = Session.Equipment;
+            Session.Equipment = new System.Collections.Generic.List<ItemStack> { new ItemStack(cradle, 1) };
+            try
+            {
+                using (new SettingsScope<bool>(() => Settings.StasisCradle, v => Settings.StasisCradle = v))
+                {
+                    Settings.StasisCradle = true;
+                    Assert.IsTrue(ModUnlocks.ItemAvailable(cradle));
+                    Assert.AreEqual(0.4f, VolatileCargo.DampingOf(db), 1e-4f, "60 % slower");
+                    Settings.StasisCradle = false;
+                    Assert.IsFalse(Shop.CradleOff(85), "only the Ka'ruuk");
+                    Assert.IsFalse(ModUnlocks.ItemAvailable(cradle), "no shop or loot");
+                    Assert.AreEqual(1f, VolatileCargo.DampingOf(db), "a mounted one does nothing");
+                }
+            }
+            finally { Session.Equipment = saved; }
+        }
+
+        [Test]
+        public void TheRemakeExperienceTurnsTheKaruukOn()
+        {
+            Assert.AreEqual(SavedGameRules.StasisCradle, SavedGameRules.RemakeContent & SavedGameRules.StasisCradle);
+        }
+
         [Test]
         public void AModsNumbersAreNotTouched()
         {

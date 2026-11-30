@@ -44,6 +44,10 @@ namespace GoF2Remake.UI
             var fog = Toggle("fog", OptionPage.Graphics, () => X("fog", "Fog"), () => Settings.Fog, v => Settings.Fog = v);
             fog.description = () => X("fogHelp", "The haze of the star systems that have it.");
             list.Add(fog);
+            // Remake (#386): the muzzle flashes light up the ship, off by default.
+            var muzzleLights = Toggle("muzzleLights", OptionPage.Graphics, () => X("muzzleLights", "Muzzle flash lights"), () => Settings.MuzzleLights, v => Settings.MuzzleLights = v);
+            muzzleLights.description = () => X("muzzleLightsHelp", "Each shot of your guns briefly lights up your ship and what is close to it. Costs a little performance.");
+            list.Add(muzzleLights);
             list.Add(Choice("detailDistance", OptionPage.Graphics, () => X("detailDistance", "Detail distance"), true,
                 () => new[] { Localization.Get(507), Localization.Get(508), Localization.Get(509), X("presetUltra", "Ultra") },
                 () => Settings.DetailDistance, i => Settings.DetailDistance = i,
@@ -212,6 +216,11 @@ namespace GoF2Remake.UI
             nis.description = () => FrameGeneration.PictureHelp(X("nisSharpnessHelp", "Sharpens the finished picture with NVIDIA Image Scaling's filter. Useful with DLSS, which has no sharpening of its own."));
             nis.visible = () => FrameGeneration.SharpeningOffered;
             list.Add(nis);
+            // Remake (#334): AMD's Contrast Adaptive Sharpening, on every GPU (Visuals.SharpenPass).
+            var sharpening = Slider("sharpening", OptionPage.Graphics, () => X("sharpening", "Sharpening"), 0f, 1f,
+                () => Settings.Sharpening, v => Settings.Sharpening = v, v => v <= 0.005f ? X("off", "Off") : Percent(v));
+            sharpening.description = () => X("sharpeningHelp", "Sharpens the finished picture with AMD's Contrast Adaptive Sharpening, on any graphics card. Edges get crisper without halos. Not with HDR.");
+            list.Add(sharpening);
             var vibrance = Toggle("dynamicVibrance", OptionPage.Graphics, () => "RTX Dynamic Vibrance", () => Settings.DynamicVibrance, v => Settings.DynamicVibrance = v);
             vibrance.description = () => FrameGeneration.PictureHelp(X("dynamicVibranceHelp", "NVIDIA's AI filter for more vivid colours, without crushing the details the way plain saturation does. GeForce RTX cards."));
             vibrance.visible = () => FrameGeneration.VibranceOffered;
@@ -657,6 +666,8 @@ namespace GoF2Remake.UI
             list.Add(Toggle("invertYaw", OptionPage.Controls, () => X("invertX", "Invert left / right"), () => Settings.InvertYaw, v => Settings.InvertYaw = v));
             list.Add(Toggle("invertDrillY", OptionPage.Controls, () => X("invertDrillY", "Mining drill: invert up / down"), () => Settings.InvertDrillY, v => Settings.InvertDrillY = v));
             list.Add(Toggle("invertDrillX", OptionPage.Controls, () => X("invertDrillX", "Mining drill: invert left / right"), () => Settings.InvertDrillX, v => Settings.InvertDrillX = v));
+            list.Add(Toggle("invertTurretY", OptionPage.Controls, () => X("invertTurretY", "Turret view: invert up / down"), () => Settings.InvertTurretY, v => Settings.InvertTurretY = v));
+            list.Add(Toggle("invertTurretX", OptionPage.Controls, () => X("invertTurretX", "Turret view: invert left / right"), () => Settings.InvertTurretX, v => Settings.InvertTurretX = v));
             // Remake (#121): the cameras turned round the ship (free look, Action Freeze, Inspect ship) have their own pair.
             var orbitY = Toggle("invertOrbitY", OptionPage.Controls, () => X("invertOrbitY", "Camera views: invert up / down"),
                 () => Settings.InvertOrbitY, v => Settings.InvertOrbitY = v);
@@ -856,10 +867,36 @@ namespace GoF2Remake.UI
                 () => Settings.BombArming, v => Settings.BombArming = v);
             bombArming.description = () => X("bombArmingHelp", "Bombs only go off on contact after flying 100 m, so a ship near your nose can't set one off at launch. Off: as in the original.");
             list.Add(bombArming);
+            var ownBlast = Toggle("ownBlastDamage", OptionPage.Gameplay, () => X("ownBlastDamage", "Your own blasts hurt you"),
+                () => Settings.OwnBlastDamage, v => Settings.OwnBlastDamage = v);
+            ownBlast.description = () => X("ownBlastDamageHelp", "Your bombs, mines and shock blasts damage your own ship when you are too close, on every difficulty. Off: only on Extreme, as in the original.");
+            list.Add(ownBlast);
+            var targetLead = Toggle("targetLead", OptionPage.Gameplay, () => X("targetLead", "Target lead mark"),
+                () => Settings.TargetLead, v => Settings.TargetLead = v);
+            targetLead.description = () => X("targetLeadHelp", "A small mark shows where to aim so your primary weapons hit the locked ship as it moves. Off: aim by eye, as in the original.");
+            list.Add(targetLead);
             var smartTargeting = Toggle("smarterNpcTargeting", OptionPage.Gameplay, () => X("smarterNpcTargeting", "Smarter NPC targeting"),
                 () => Settings.SmarterNpcTargeting, v => Settings.SmarterNpcTargeting = v);
             smartTargeting.description = () => X("smarterNpcTargetingHelp", "Enemy fighters spread over nearby targets instead of all going for you.");
             list.Add(SessionRule(smartTargeting));
+            // Remake (players' requests): harder fighters, off by default (the original's rules), session rules.
+            var npcMissiles = Toggle("npcMissiles", OptionPage.Gameplay, () => X("npcMissiles", "Enemy fighters fire missiles"),
+                () => Settings.NpcMissiles, v => Settings.NpcMissiles = v);
+            npcMissiles.description = () => X("npcMissilesHelp", "Some fighters carry rockets or missiles matching your rank: a quarter on Normal, half on Hard, three quarters on Extreme, none on Easy. Off: only the Most Wanted ships carry them, as in the original.");
+            list.Add(SessionRule(npcMissiles));
+            // Remake (Data.Crew, the user's wish): a dead crew pilot's hold as crates, half of it, or none.
+            list.Add(Choice("crewCargoDrop", OptionPage.Gameplay, () => X("crewCargoDrop", "Crew cargo on death"), true,
+                () => new[] { X("crewCargoAll", "All as crates"), X("crewCargoHalf", "Half as crates"), X("crewCargoNone", "Destroyed") },
+                () => Settings.CrewCargoDrop, i => Settings.CrewCargoDrop = i,
+                () => X("crewCargoDropHelp", "What a crew pilot's hold does when they die: it drops as crates where they died, half of it does, or it is lost with them.")));
+            var npcShields = Toggle("npcShields", OptionPage.Gameplay, () => X("npcShields", "Enemy shields"),
+                () => Settings.NpcShields, v => Settings.NpcShields = v);
+            npcShields.description = () => X("npcShieldsHelp", "Fighters get a shield of a third of their hull that recharges in 20 seconds. Off: hull only, as in the original.");
+            list.Add(SessionRule(npcShields));
+            var systemScaling = Toggle("systemScaling", OptionPage.Gameplay, () => X("systemScaling", "Enemies by system danger"),
+                () => Settings.SystemScaling, v => Settings.SystemScaling = v);
+            systemScaling.description = () => X("systemScalingHelp", "Enemies are as strong as their system is dangerous, not as your level: Secure systems stay easy, Dangerous ones are deadly early on but drop better loot. Missions and the story keep your level. Off: enemies grow with you, as in the original.");
+            list.Add(SessionRule(systemScaling));
             // Remake (the GoF3 roadmap's G6; ES2's 2026-11-06): GoF2's fighters, or Galaxy on Fire 3's / EVERSPACE 2's for the mods'
             // hulls that ask for them or for every one (Settings.NpcDogfight, Flight.Gof3Dogfight, Flight.Es2Dogfight).
             list.Add(SessionRule(Choice("npcDogfight", OptionPage.Gameplay, () => X("npcDogfight", "NPC dogfighting"), true,
@@ -921,6 +958,10 @@ namespace GoF2Remake.UI
                 () => new[] { X("modShipTrafficOff", "Off"), "10 %", "25 %", "50 %" },
                 () => Settings.ModShipTraffic, i => Settings.ModShipTraffic = i,
                 () => X("modShipTrafficHelp", "How often NPC fighters fly your mods' ships; their hulls and guns stay the game's.")));
+            list.Add(Choice("randomEncounters", OptionPage.Gameplay, () => X("randomEncounters", "Random encounters"), true,
+                () => new[] { X("modShipTrafficOff", "Off"), X("encountersRare", "Rare"), X("encountersNormal", "Normal"), X("encountersOften", "Often") },
+                () => Settings.RandomEncounters, i => Settings.RandomEncounters = i,
+                () => X("randomEncountersHelp", "Now and then, when you are on no mission, something happens to you: in space or in the station's hangar and bar. In multiplayer the host's setting counts.")));
             list.Add(Toggle("autoAdvance", OptionPage.Gameplay, () => X("autoPlayDialogue", "Auto-play dialogue"),
                 () => Settings.AutoAdvanceDialogue, v => Settings.AutoAdvanceDialogue = v));
             list.Add(Toggle("animatedDialogue", OptionPage.Gameplay, () => X("animatedDialogue", "Animated dialogue"),
@@ -958,6 +999,16 @@ namespace GoF2Remake.UI
                 () => Settings.InputHints, v => Settings.InputHints = v);
             inputHints.description = () => X("inputHintsHelp", "Shows which keys and controller buttons do what, in flight, in the menus and in the station.");
             list.Add(inputHints);
+            // Remake (the user's wish): the player's level and XP line in the station and the level-up notices, on by default.
+            var showLevel = Toggle("showPlayerLevel", OptionPage.Gameplay, () => X("showPlayerLevel", "Show level and XP"),
+                () => Settings.ShowPlayerLevel, v => Settings.ShowPlayerLevel = v);
+            showLevel.description = () => X("showPlayerLevelHelp", "Your level and the XP to the next one in the station, and a notice at each new level. The Status window always shows them.");
+            list.Add(showLevel);
+            // Remake multiplayer (the user's request 2026-11-29): the other players' chat on the flight radio.
+            var chatRadio = Toggle("chatOnRadio", OptionPage.Gameplay, () => X("chatOnRadio", "Chat on the radio"),
+                () => Settings.ChatOnRadio, v => Settings.ChatOnRadio = v);
+            chatRadio.description = () => X("chatOnRadioHelp", "In multiplayer flight, what the pilots in your orbit, your squad and your faction say (and whispers) also comes in over the radio with their face.");
+            list.Add(chatRadio);
             // Remake (#171, a player's request): the hint rows' own size, apart from the Interface and Text sizes.
             var hintScale = Choice("hintScale", OptionPage.Gameplay, () => X("hintScale", "Button hint size"), false,
                 () => System.Array.ConvertAll(HintScaleSteps, p => p + " %"),

@@ -1,0 +1,19 @@
+{
+  "id": "kroll",
+  "speaker": "terran male Barnaby Kroll",
+  "lang": "nl",
+  "name": "Barnaby Kroll",
+  "bio": "Begon met het sjouwen van kratten op de kades van Euclades en bezit nu de helft van alle vracht die door Eanya gaat. Houdt elke rekening bij in een oud kasboek met koperen beslag en is nog nooit één schuld vergeten.",
+  "greetings": [
+    "Barnaby Kroll, Kroll Freight and Exchange. Ga zitten als je wilt. Ik geef vreemden geen krediet, maar ik neem ze wel aan.",
+    "Ah, de piloot die met mijn cijfers terugkwam. Debet en credit, piloot. Je begint in de juiste kolom te verschijnen.",
+    "Daar is mijn beste vracht. Ga zitten, de thee is Midoriaans en het is het enige waarvoor ze me ooit op tijd hebben betaald.",
+    "Piloot. Goed. Ik ben opgehouden te tellen hoeveel van mijn schepen jij thuis hebt gebracht, en ik tel alles.",
+    "Partner. Kijk me niet zo aan, ik heb het woord al weken met potlood naast je naam staan.",
+    "Mijn vriend. Wat je ook drinkt, het is van het huis, en dat zeg ik niet zomaar. Het kasboek zal woedend zijn."
+  ],
+  "listIntro": "Dit staat er in de boeken. Elke klus heeft een prijs, en de meeste hebben een korting. Deze niet.",
+  "noJobs": "Vandaag niets in het kasboek voor jou. De markten zijn stil, en in mijn ervaring betekent dat dat iemand iets beraamt.",
+  "busy": "Je hebt al een klus van mij. Eén post tegelijk, piloot. Sluit die af, dan praten we.",
+  "farewell": "Vlieg veilig. Vracht is vervangbaar. Goede piloten zijn een vreselijke investering om te verliezen."
+}

@@ -3,7 +3,22 @@
         "id": "khador_slipstream",
         "base": 85,
         "name": "Khador Slipstream",
-        "description": "Khador's answer to his own drive: where the Khador Drive folds space shut behind the ship, this holds the fold open. Hold the charge and the ship slips through an orbit at many times its speed, paying in energy cells; anything solid ahead, a locked destination close by or a fight breaks the slipstream. Or leave the system altogether for the dark between the stars, where every system on the map can be flown to, an energy cell for each gate hop of the way.",
+        "description": {
+            "en": "Khador's answer to his own drive: where the Khador Drive folds space shut behind the ship, this holds the fold open. Hold the charge and the ship slips through an orbit at many times its speed, paying in energy cells; anything solid ahead, a locked destination close by or a fight breaks the slipstream. Or leave the system altogether for the dark between the stars, where every system on the map can be flown to, an energy cell for each gate hop of the way.",
+            "de": "Khadors Antwort auf seinen eigenen Antrieb: Wo der Khador-Antrieb den Raum hinter dem Schiff zuklappt, hält dieser die Falte offen. Halte die Ladung, und das Schiff gleitet um ein Vielfaches seiner Geschwindigkeit durch einen Orbit und zahlt mit Energiezellen; alles Feste voraus, ein nahes gesperrtes Ziel oder ein Kampf beendet den Slipstream. Oder verlasse das System ganz für die Dunkelheit zwischen den Sternen, wo jedes System der Karte erreichbar ist, eine Energiezelle für jeden Torsprung des Weges.",
+            "fr": "La réponse de Khador à sa propre propulsion : là où la Propulsion Khador referme l'espace derrière le vaisseau, celle-ci maintient le pli ouvert. Maintenez la charge et le vaisseau glisse à travers une orbite à plusieurs fois sa vitesse, payée en cellules d'énergie ; tout obstacle solide devant, une destination verrouillée toute proche ou un combat rompt le slipstream. Ou quittez le système pour l'obscurité entre les étoiles, d'où chaque système de la carte est accessible, une cellule d'énergie par saut de portail sur le trajet.",
+            "es": "La respuesta de Khador a su propio motor: donde el Motor Khador cierra el espacio tras la nave, este mantiene abierto el pliegue. Mantén la carga y la nave se desliza por una órbita a muchas veces su velocidad, pagando en celdas energéticas; cualquier objeto sólido delante, un destino fijado cercano o un combate rompen el slipstream. O sal del sistema hacia la oscuridad entre las estrellas, desde donde se llega a cualquier sistema del mapa, una celda energética por cada salto de puerta del camino.",
+            "it": "La risposta di Khador al suo stesso propulsore: dove il Propulsore Khador richiude lo spazio dietro la nave, questo tiene aperta la piega. Tieni la carica e la nave scivola attraverso un'orbita a molte volte la sua velocità, pagando in cellule di energia; qualsiasi cosa solida davanti, una destinazione agganciata vicina o un combattimento interrompono lo slipstream. Oppure lascia il sistema per il buio tra le stelle, da cui ogni sistema della mappa è raggiungibile, una cellula di energia per ogni salto di portale del percorso.",
+            "nl": "Khadors antwoord op zijn eigen aandrijving: waar de Khador-aandrijving de ruimte achter het schip dichtvouwt, houdt deze de plooi open. Houd de lading vast en het schip glijdt met vele malen zijn snelheid door een baan, betaald in energiecellen; alles wat vast is vooruit, een nabije vergrendelde bestemming of een gevecht breekt de slipstream. Of verlaat het systeem voor het donker tussen de sterren, waar elk systeem op de kaart te bereiken is, een energiecel voor elke poortsprong van de route.",
+            "pl": "Odpowiedź Khadora na jego własny napęd: tam, gdzie Napęd Khador zamyka przestrzeń za statkiem, ten utrzymuje fałdę otwartą. Przytrzymaj ładowanie, a statek przemknie przez orbitę z wielokrotnością swojej prędkości, płacąc komórkami energetycznymi; cokolwiek stałego przed dziobem, bliski namierzony cel lub walka przerywają slipstream. Albo opuść system i wleć w ciemność między gwiazdami, skąd dotrzesz do każdego systemu na mapie, płacąc komórkę energetyczną za każdy skok przez wrota po drodze.",
+            "pt": "A resposta de Khador ao seu próprio motor: onde o Khador Drive fecha o espaço atrás da nave, este mantém a dobra aberta. Segure a carga e a nave desliza por uma órbita a muitas vezes a sua velocidade, pagando em células de energia; qualquer coisa sólida à frente, um destino travado próximo ou um combate rompem o slipstream. Ou deixe o sistema rumo à escuridão entre as estrelas, de onde se chega a qualquer sistema do mapa, uma célula de energia para cada salto de portal do caminho.",
+            "ru": "Ответ Кадора на собственный двигатель: там, где Двигатель Кадора смыкает пространство за кораблём, этот удерживает складку открытой. Удерживайте зарядку, и корабль скользит по орбите во много раз быстрее, расплачиваясь энергобатареями; что-либо твёрдое впереди, близкая захваченная цель или бой обрывают слипстрим. Или покиньте систему и уйдите во тьму между звёздами, откуда можно долететь до любой системы на карте, по одной энергобатарее за каждый прыжок через ретранслятор на пути.",
+            "zh": "Khador 对自己驱动器的回应：Khador驱动器在飞船身后合上空间，而它让褶皱保持敞开。按住充能，飞船就以数倍于自身的速度滑过轨道，以能量元为代价；前方任何实体、附近已锁定的目的地或一场战斗都会打断滑流。或者干脆离开星系，进入群星之间的黑暗，从那里可以飞往星图上的任何星系，途中每经过一次星门跃迁消耗一个能量元。",
+            "hi": "अपनी ही ड्राइव पर Khador का जवाब: जहाँ Khador Drive जहाज़ के पीछे अंतरिक्ष को बंद कर देती है, यह उस तह को खुला रखती है। चार्ज थामे रखें और जहाज़ अपनी गति से कई गुना तेज़ कक्षा में फिसलता है, Energy Cells से भुगतान करते हुए; आगे कोई ठोस चीज़, पास का लॉक किया गंतव्य या कोई लड़ाई स्लिपस्ट्रीम तोड़ देती है। या सिस्टम छोड़कर तारों के बीच के अंधेरे में चले जाएँ, जहाँ से नक्शे का हर सिस्टम पहुँच में है, रास्ते के हर गेट जंप के लिए एक Energy Cell।",
+            "ar": "رد \"خادور\" على محركه الخاص: حيث يطوي محرك خادور الفضاء خلف السفينة، يُبقي هذا الطيّة مفتوحة. اضغط مطولًا على الشحن فتنزلق السفينة عبر المدار بأضعاف سرعتها، وتدفع الثمن خلايا طاقة؛ أي جسم صلب أمامها أو وجهة مقفلة قريبة أو قتال يقطع التيار. أو غادر النظام كله إلى الظلام بين النجوم، حيث يمكن بلوغ كل نظام على الخريطة، بخلية طاقة لكل قفزة بوابة في الطريق.",
+            "ja": "自らのドライブに対するカドールの答え。カドール・ドライブが船の背後で空間を閉じるのに対し、これは折り目を開いたまま保つ。チャージを続ければ、船はエネルギー電池を代償に何倍もの速度で軌道を滑り抜ける。前方の固体、近くのロックした目的地、あるいは戦闘がスリップストリームを断ち切る。あるいは星系そのものを離れ、星々の間の闇へ。そこからは星図のどの星系へも飛べ、道中のゲートジャンプ1回ごとにエネルギー電池を1つ消費する。",
+            "ko": "자신의 드라이브에 대한 카도르의 답. 카도르 드라이브가 함선 뒤의 공간을 접어 닫는다면, 이것은 그 주름을 열어 둔다. 충전을 유지하면 함선이 에너지 셀을 대가로 몇 배의 속도로 궤도를 미끄러지듯 가로지른다. 앞을 막는 단단한 물체, 가까이 고정한 목적지, 또는 전투가 슬립스트림을 끊는다. 아니면 성계를 떠나 별들 사이의 어둠으로 나아가라. 그곳에서는 성도의 모든 성계로 갈 수 있으며, 경로의 게이트 점프마다 에너지 셀 하나가 든다."
+        },
         "techLevel": 10,
         "occurrence": 0,
         "price": [
@@ -18,5 +33,53 @@
             "interstellar": 1
         },
         "icon": "icons/khador_slipstream.png"
+    },
+    {
+        "id": "karuuk",
+        "base": 91,
+        "name": {
+            "en": "Ka'ruuk",
+            "de": "Ka'ruuk",
+            "fr": "Ka'ruuk",
+            "es": "Ka'ruuk",
+            "it": "Ka'ruuk",
+            "pt": "Ka'ruuk",
+            "pl": "Ka'ruuk",
+            "ru": "Ka'ruuk",
+            "nl": "Ka'ruuk",
+            "ko": "Ka'ruuk",
+            "zh": "Ka'ruuk",
+            "hi": "Ka'ruuk",
+            "ar": "كاروك",
+            "ja": "カルーク"
+        },
+        "description": {
+            "en": "Ka'ruuk means \"cradle\" in the Vossk tongue, and the name fits: a suspension frame that holds volatile goods in a stasis gel and soaks up the concussions of hard steering, boosting and enemy fire before they reach the cargo. Vossk haulers have long carried Red Plasma out of their gas clouds in it. It cannot make a reckless pilot careful, but it gives a careful one a good deal more room for error.",
+            "de": "Ka'ruuk bedeutet in der Sprache der Vossk \"Wiege\", und der Name passt: ein Federrahmen, der instabile Waren in einem Stasisgel hält und die Erschütterungen von harten Manövern, Boosts und feindlichem Beschuss schluckt, bevor sie die Fracht erreichen. Vossk-Frachterpiloten bringen damit seit langem Rotes Plasma aus ihren Gaswolken. Einen leichtsinnigen Piloten macht er nicht vorsichtig, doch einem vorsichtigen lässt er deutlich mehr Spielraum für Fehler.",
+            "fr": "Ka'ruuk signifie « berceau » dans la langue des Vossk, et le nom lui va bien : un châssis suspendu qui maintient les marchandises instables dans un gel de stase et absorbe les secousses des virages brusques, des boosts et des tirs ennemis avant qu'elles n'atteignent la cargaison. Les transporteurs vossk s'en servent depuis longtemps pour sortir le Plasma rouge de leurs nuages de gaz. Il ne rendra pas prudent un pilote imprudent, mais il laisse à un pilote prudent une bien plus grande marge d'erreur.",
+            "es": "Ka'ruuk significa \"cuna\" en la lengua de los Vossk, y el nombre le va bien: un bastidor de suspensión que mantiene las mercancías inestables en un gel de estasis y absorbe las sacudidas de los giros bruscos, el turbo y el fuego enemigo antes de que lleguen a la carga. Los transportistas vossk llevan mucho tiempo sacando Plasma rojo de sus nubes de gas con él. No vuelve prudente a un piloto temerario, pero da a uno prudente mucho más margen de error.",
+            "it": "Ka'ruuk significa \"culla\" nella lingua dei Vossk, e il nome è azzeccato: un telaio sospeso che tiene le merci instabili in un gel di stasi e assorbe le scosse di virate brusche, boost e fuoco nemico prima che raggiungano il carico. I trasportatori vossk lo usano da tempo per portare il Plasma rosso fuori dalle loro nubi di gas. Non rende prudente un pilota spericolato, ma a uno prudente concede un margine d'errore molto più ampio.",
+            "pt": "Ka'ruuk significa \"berço\" na língua dos Vossk, e o nome cai bem: uma armação suspensa que mantém as mercadorias instáveis num gel de estase e absorve os solavancos de manobras bruscas, do impulso e do fogo inimigo antes que cheguem à carga. Os transportadores vossk há muito levam Plasma Vermelho para fora de suas nuvens de gás com ele. Não torna cuidadoso um piloto imprudente, mas dá a um cuidadoso uma margem de erro bem maior.",
+            "pl": "Ka'ruuk w języku Vossków znaczy \"kołyska\" i nazwa pasuje: to zawieszona rama, która trzyma niestabilne towary w żelu stazy i pochłania wstrząsy ostrych manewrów, dopalacza i ognia wroga, zanim dotrą do ładunku. Vosscy przewoźnicy od dawna wywożą w niej Czerwoną plazmę ze swoich chmur gazu. Nie zrobi z lekkomyślnego pilota ostrożnego, ale ostrożnemu daje dużo większy margines błędu.",
+            "ru": "На языке Воссков Ka'ruuk значит «колыбель», и название подходит: это подвесная рама, которая держит нестабильные грузы в стазис-геле и гасит толчки от резких манёвров, ускорения и вражеского огня, прежде чем они дойдут до груза. Восски-грузоперевозчики давно вывозят в ней Красную плазму из своих газовых облаков. Безрассудного пилота она осторожным не сделает, но осторожному даёт куда больший запас на ошибку.",
+            "nl": "Ka'ruuk betekent \"wieg\" in de taal van de Vossk, en de naam past: een geveerd frame dat instabiele goederen in een stasisgel houdt en de schokken van scherpe bochten, boosts en vijandelijk vuur opvangt voordat ze de lading bereiken. Vossk-vrachtvaarders halen er al lang Rood plasma mee uit hun gaswolken. Een roekeloze piloot maakt het niet voorzichtig, maar een voorzichtige geeft het veel meer ruimte voor fouten.",
+            "ko": "Ka'ruuk은 Vossk어로 \"요람\"이라는 뜻이며 이름 그대로다. 불안정한 화물을 정체 젤 속에 붙잡아 두고, 급선회와 부스트, 적의 사격이 주는 충격을 화물에 닿기 전에 흡수하는 완충 프레임이다. Vossk 화물선들은 오래전부터 이것으로 가스 구름에서 레드 플라스마를 실어 날라 왔다. 무모한 조종사를 신중하게 만들 수는 없지만, 신중한 조종사에게는 훨씬 넉넉한 실수의 여유를 준다.",
+            "zh": "Ka'ruuk 在 Vossk 语中意为「摇篮」，名副其实：这是一套悬挂框架，把不稳定货物封在静滞凝胶中，在急转、加速和敌方火力造成的震动传到货物之前将其吸收。Vossk 货运飞行员很早就用它把红色等离子从他们的气体云中运出来。它无法让鲁莽的飞行员变得谨慎，却能给谨慎的飞行员留出大得多的犯错余地。",
+            "hi": "Vossk भाषा में Ka'ruuk का अर्थ \"पालना\" है, और नाम सटीक है: एक सस्पेंशन फ़्रेम जो अस्थिर माल को स्टेसिस जेल में थामे रखता है और तेज़ मोड़, बूस्ट और दुश्मन की गोलाबारी के झटकों को माल तक पहुँचने से पहले सोख लेता है। Vossk मालवाहक लंबे समय से इसी में अपने गैस बादलों से Red Plasma निकालते आए हैं। यह लापरवाह पायलट को सावधान नहीं बना सकता, लेकिन सावधान पायलट को गलती की कहीं ज़्यादा गुंजाइश देता है।",
+            "ar": "تعني \"كاروك\" بلغة \"فوسك\" \"المهد\"، والاسم في محله: إطار معلّق يحفظ البضائع غير المستقرة في هلام سكوني ويمتص صدمات المناورات الحادة والتعزيز ونيران الأعداء قبل أن تصل إلى الحمولة. ينقل بها ناقلو \"فوسك\" البلازما الحمراء من سحبهم الغازية منذ زمن بعيد. لا تجعل الطيار المتهور حذرًا، لكنها تمنح الطيار الحذر هامشًا أوسع بكثير للخطأ.",
+            "ja": "カルークはヴォスク語で「ゆりかご」を意味し、その名の通りの装置だ。不安定な積荷を静止ジェルの中に保持し、急旋回やブースト、敵の砲火による衝撃が積荷に届く前に吸収する懸架フレームである。ヴォスクの輸送船は昔からこれを使って自分たちのガス雲から赤色プラズマを運び出してきた。無謀なパイロットを慎重にすることはできないが、慎重なパイロットにはずっと大きな失敗の余裕を与えてくれる。"
+        },
+        "techLevel": 7,
+        "occurrence": 25,
+        "vosskOnly": true,
+        "price": [
+            44500,
+            48950
+        ],
+        "stats": {
+            "cabinSize": 0,
+            "volatileDamping": 60
+        },
+        "icon": "icons/karuuk.png"
     }
 ]

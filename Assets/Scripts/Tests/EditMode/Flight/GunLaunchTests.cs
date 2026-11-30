@@ -112,6 +112,23 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void LaunchSpreadScattersShotsWithinItsCone()
+        {
+            var turn = Quaternion.Euler(-90f, 0f, 0f);   // straight up
+            bool scattered = false;
+            for (int i = 0; i < 50; i++)
+            {
+                var gun = new Gun(Missile(), Vector3.zero, true) { launchTurn = turn, launchSpreadDeg = 30f };
+                float off = Vector3.Angle(Vector3.up, Fire(gun, Quaternion.identity));
+                Assert.LessOrEqual(off, 30.01f, "within the spread of the launch direction");
+                scattered |= off > 1f;
+            }
+            Assert.IsTrue(scattered, "the shots do not all leave the same way");
+            Assert.AreEqual(180f, new WeaponMount { launchSpread = 500f }.LaunchSpread);
+            Assert.AreEqual(0f, new WeaponMount { launchSpread = -5f }.LaunchSpread);
+        }
+
+        [Test]
         public void LaunchRotationDoesNotChangeProjectileSpeed()
         {
             var gun = new Gun(Missile(), Vector3.zero, true)

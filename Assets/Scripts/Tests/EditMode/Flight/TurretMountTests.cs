@@ -57,6 +57,19 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void TurretHeadingTurnsTheBarrelsAboutTheTurretsOwnUp()
+        {
+            var top = new WeaponMount { slotType = 2, turretHeading = 90f };
+            Near(Vector3.up, top.TurretTurn * Vector3.up, "the base still faces up");
+            Near(Vector3.right, top.TurretTurn * Vector3.forward, "barrels to the right at rest");
+            var side = Facing(1f, 0f, 0f);
+            side.turretHeading = 90f;
+            Near(Vector3.left, side.TurretTurn * Vector3.up, "the base still faces left");
+            Near(Vector3.up, side.TurretTurn * Vector3.forward, "barrels turned up the hull's side");
+            Assert.AreEqual(0f, new WeaponMount { turretHeading = float.NaN }.TurretHeading);
+        }
+
+        [Test]
         public void TurretUpWinsOverUpsideDown()
         {
             var m = Facing(0f, 1f, 0f);

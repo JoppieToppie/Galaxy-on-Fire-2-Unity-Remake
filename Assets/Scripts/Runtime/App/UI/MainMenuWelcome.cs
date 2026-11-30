@@ -61,18 +61,36 @@ namespace GoF2Remake.UI
             string text = string.Format(X("welcomeOriginal", "{0}: the game as it was, nothing added."), names[Settings.ExperienceOriginal])
                           + "\n" + string.Format(X("welcomeCosmetic", "{0}: the original plus the remake's presentation, like ships flying in and out of the hangars and animated dialogue."), names[Settings.ExperienceCosmetic])
                           + "\n" + string.Format(X("welcomeRemake", "{0}: every new feature on, like pirate outposts, stronger capital ships and the Khador Slipstream."), names[Settings.ExperienceRemake])
+                          + "\n" + string.Format(X("welcomeCustom", "{0}: pick every option yourself in {1}."), names[Settings.ExperienceCustom], OptionsName)
                           + "\n\n" + string.Format(X("welcomeChangeLater", "You can change it, or any single feature, in {0} > {1}."), OptionsName, GameplayName);
             ShowDialog(X("welcomeChoiceTitle", "How do you want to play?"), text, () => ChooseExperience(Settings.ExperienceRemake));
             dialogAlt = () => ChooseExperience(Settings.ExperienceCosmetic);
+            dialogAlt2 = ChooseCustom;
             dialogNo = () => ChooseExperience(Settings.ExperienceOriginal);
             var yes = root.Q<Button>("dialogYes");
             var alt = root.Q<Button>("dialogAlt");
+            var alt2 = root.Q<Button>("dialogAlt2");
             var no = root.Q<Button>("dialogNo");
             InputGlyph.SetText(yes, names[Settings.ExperienceRemake].UiCaps());
             InputGlyph.SetText(alt, names[Settings.ExperienceCosmetic].UiCaps());
             InputGlyph.SetText(no, names[Settings.ExperienceOriginal].UiCaps());
+            InputGlyph.SetText(alt2, names[Settings.ExperienceCustom].UiCaps());
             alt.style.display = DisplayStyle.Flex;
+            alt2.style.display = DisplayStyle.Flex;
             Select(no);
+        }
+
+        /// <summary>Remake (the user's request 2026-11-29): Custom keeps the options as they are (the Original's on a fresh
+        /// install) and opens Options on the Gameplay tab, where every option is, from the game experience row down.</summary>
+        void ChooseCustom()
+        {
+            Settings.WelcomeShown = true;
+            root.schedule.Execute(() =>
+            {
+                foreach (var c in optionControls) c.Refresh();
+                OpenPanel("optionsPanel");
+                SelectTab(PageName(OptionPage.Gameplay));
+            });
         }
 
         void ChooseExperience(int experience)
