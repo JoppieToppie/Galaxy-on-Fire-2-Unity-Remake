@@ -29,7 +29,13 @@ namespace GoF2Remake.Multiplayer
             }
             List<int> empty = null;
             foreach (int orbit in orbitRunners.Keys) if (!here.ContainsKey(orbit)) (empty ??= new List<int>()).Add(orbit);
-            if (empty != null) foreach (int orbit in empty) orbitRunners.Remove(orbit);   // its objects go with the sweep
+            if (empty != null) foreach (int orbit in empty)
+            {
+                orbitRunners.Remove(orbit);   // its objects go with the sweep
+                siegeGrants.Remove(orbit);
+                siegeObserved.Remove(orbit);
+                siegeWins.Remove(orbit);
+            }
             foreach (var pair in here)
             {
                 NetPlayer runner = null;
@@ -103,7 +109,10 @@ namespace GoF2Remake.Multiplayer
                 if ((proxy == null && crate == null) || (crate != null && crate.IsBountyDrop)) continue;
                 int station = proxy != null ? proxy.Station : crate.Station;
                 if (!orbitRunners.TryGetValue(station, out ulong runner) || !here.TryGetValue(station, out var players)) continue;
-                bool ownerHere = players.Exists(p => p.OwnerClientId == obj.OwnerClientId);
+                bool siege = proxy?.Spec?.spec?.siegeMember == true;
+                if (siege) siegeObserved.Add(station);
+                bool ownerHere = players.Exists(p => p.OwnerClientId == obj.OwnerClientId) &&
+                    (!siege || obj.OwnerClientId == runner);
                 // A co-op story level's ship: the leader's level left with it (the crew there sees the level end).
                 if (proxy != null && proxy.IsStoryShip && !ownerHere && proxy.Creator == obj.OwnerClientId)
                 {
@@ -112,20 +121,30 @@ namespace GoF2Remake.Multiplayer
                     continue;
                 }
                 // A disconnected player's object the host inherited while flying there: its game has no ship for it.
-                bool inherited = proxy != null && proxy.Creator != obj.OwnerClientId && !proxy.HandedOver;
+                bool inherited = proxy != null && proxy.InheritedOwnership;
                 bool mission = proxy != null && (proxy.IsMissionShip || proxy.IsJunk) && players.Exists(p => NetSquad.SameClient(proxy.Creator, p));
                 float waited = mission && handOverWait.TryGetValue(obj.NetworkObjectId, out float since) ? now - since : 0f;
                 var act = NetHandOverRule.Decide(ownerHere, crate != null, inherited, proxy != null && proxy.IsWingman, proxy == null || proxy.HandOverable, mission, waited);
                 if (act == NetHandOverRule.Act.Wait && !handOverWait.ContainsKey(obj.NetworkObjectId)) handOverWait[obj.NetworkObjectId] = now;
                 if (act != NetHandOverRule.Act.HandOver) continue;   // its game runs it, a squadmate's promotion, or the sweep's
                 handOverWait.Remove(obj.NetworkObjectId);
-                if (proxy != null) proxy.MarkHandedOver();
-                if (obj.OwnerClientId != runner)
+                try
                 {
-                    if (runner != NetworkManager.ServerClientId && !obj.IsNetworkVisibleTo(runner)) obj.NetworkShow(runner);
-                    obj.ChangeOwnership(runner);
+                    if (proxy != null) proxy.MarkHandedOver();
+                    if (obj.OwnerClientId != runner)
+                    {
+                        if (runner != NetworkManager.ServerClientId && !obj.IsNetworkVisibleTo(runner)) obj.NetworkShow(runner);
+                        obj.ChangeOwnership(runner);
+                    }
+                    proxy?.ExpectOwner(runner);
+                    staleSince.Remove(obj.NetworkObjectId);
                 }
-                staleSince.Remove(obj.NetworkObjectId);
+                catch (System.Exception e)
+                {
+                    // One failed transfer must not prevent the rest of the orbit being handed over.
+                    // Keep the old expected owner so the next sweep retries the transfer.
+                    Debug.LogWarning($"[OrbitHandoff] station={station}, object={obj.NetworkObjectId}, runner={runner}: {e.Message}");
+                }
             }
         }
         /// <summary>Server: 'shooter' hit the network object 'target' (a NetPlayer or a NetProxy) now.</summary>
@@ -353,6 +372,54 @@ namespace GoF2Remake.Multiplayer
         }
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
         void HangarSnapshotToRpc(string data, RpcParams rpc = default) => NetHangar.Current?.OnSnapshot(data);
+        // Siege initialization belongs to the occupied orbit, not the pilot who happens
+        // to run it. Only the selected runner can receive an initial spawn grant.
+        readonly Dictionary<int, ulong> siegeGrants = new Dictionary<int, ulong>();
+        readonly HashSet<int> siegeObserved = new HashSet<int>();
+        readonly HashSet<int> siegeWins = new HashSet<int>();
+
+        [Rpc(SendTo.Server)]
+        public void RequestSiegeStateRpc(int station, bool wantsStart, RpcParams rpc = default)
+        {
+            ulong client = rpc.Receive.SenderClientId;
+            if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Request) || !NetGuard.InOrbit(client, station) ||
+                !orbitRunners.TryGetValue(station, out ulong runner) || runner != client) return;
+            int system = NetGame.Db.Stations.Find(s => s.index == station)?.system ?? -1;
+            if (station != KaamoClub.Station && !PirateHold.Marked(station, system)) return;
+            if (siegeWins.Contains(station))
+            {
+                SiegeStateToRpc(station, false, true, new ulong[0], RpcTarget.Single(client, RpcTargetUse.Temp));
+                return;
+            }
+            var survivors = new List<ulong>();
+            foreach (var obj in NetworkManager.SpawnManager.SpawnedObjectsList)
+            {
+                var proxy = obj.GetComponent<NetProxy>();
+                if (proxy == null || !proxy.IsSpawned || proxy.Station != station) continue;
+                // A just-spawned proxy's description may be in flight. Do not grant
+                // a fresh siege until the existing objects have been identified.
+                var spec = proxy.Spec;
+                if (spec == null && Time.unscaledTime - proxy.SpawnedAt < 3f) return;
+                if (spec?.spec?.siegeMember != true) continue;
+                siegeObserved.Add(station);
+                if (!proxy.FlyingNow) continue;
+                if (obj.OwnerClientId != client || proxy.InheritedOwnership) return;
+                survivors.Add(obj.NetworkObjectId);
+            }
+            bool granted = siegeGrants.TryGetValue(station, out ulong previous);
+            if (!wantsStart && !granted && !siegeObserved.Contains(station)) return;
+            bool initial = !siegeObserved.Contains(station);
+            // Until any member has replicated, an interrupted initial spawn may be retried.
+            // Once observed, an empty survivor set is a defeated siege, never a new one.
+            if (initial && (!granted || previous != client))
+                siegeGrants[station] = client;
+            SiegeStateToRpc(station, initial, false, survivors.ToArray(), RpcTarget.Single(client, RpcTargetUse.Temp));
+        }
+
+        [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
+        void SiegeStateToRpc(int station, bool initial, bool won, ulong[] survivors, RpcParams rpc = default) =>
+            NetOrbit.Current?.ReceiveSiegeState(station, initial, won, survivors);
+
         /// <summary>The Kaamo siege won in a player's game (flying in the Kaamo Club's orbit): the others there (their siege
         /// view) win it too.</summary>
         [Rpc(SendTo.Server)]
@@ -362,7 +429,9 @@ namespace GoF2Remake.Multiplayer
             if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Siege)) return;
             int system = NetGame.Db.Stations.Find(s => s.index == station)?.system ?? -1;
             bool heldHere = PirateHold.Marked(station, system);   // remake mods: a pirate-held station's siege
-            if ((station != KaamoClub.Station && !heldHere) || !NetGuard.InOrbit(client, station)) { NetRateLimit.Reject(client, $"a siege won at {station}"); return; }
+            if ((station != KaamoClub.Station && !heldHere) || !NetGuard.InOrbit(client, station) ||
+                !orbitRunners.TryGetValue(station, out ulong runner) || runner != client) { NetRateLimit.Reject(client, $"a siege won at {station}"); return; }
+            if (!siegeWins.Add(station)) return;
             // The news: everyone fighting there broke it.
             var heroes = new List<string>();
             foreach (var p in NetPlayer.All)
