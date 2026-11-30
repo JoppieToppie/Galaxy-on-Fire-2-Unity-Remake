@@ -104,7 +104,7 @@ namespace GoF2Remake.Events
                             ["properties"] = new JObject
                             {
                                 ["speaker"] = Str("Keith, a story character, \"mod_id:character\", \"vossk K'ekki\", player"),
-                                ["text"] = Text("the page; %player% is the player's name, {variable} a variable"),
+                                ["text"] = Text("the page; %player% is the player's name, %player_race% their race, {variable} a variable"),
                                 ["voice"] = Str("a voice clip (voices.md or the mod's voices/)"),
                             },
                         },
