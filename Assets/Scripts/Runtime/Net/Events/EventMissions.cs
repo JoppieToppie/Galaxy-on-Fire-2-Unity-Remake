@@ -216,7 +216,7 @@ namespace GoF2Remake.Events
         static void AcceptLocal(Offer o)
         {
             var info = EventRunner.MissionGraphs().Find(m => m.name == o.name);
-            if (info == null || ((!Offered(info, o.station) || !Startable(info)) && !PlayTested(o.name))) { EventHost.NoticeTo(LocalPilot.Instance, X("mpEventMissionGone", "That mission isn't offered here any more.")); return; }
+            if (info == null || !info.AllowsPilot(0) || ((!Offered(info, o.station) || !Startable(info)) && !PlayTested(o.name))) { EventHost.NoticeTo(LocalPilot.Instance, X("mpEventMissionGone", "That mission isn't offered here any more.")); return; }
             string requirements = RequirementsRefusal(o);
             if (requirements != null) { EventHost.NoticeTo(LocalPilot.Instance, requirements); return; }
             var record = new GraphQuestState { name = o.name, kind = GraphQuestState.KindMission, title = o.title, station = o.station, offer = o.entry,
@@ -372,7 +372,8 @@ namespace GoF2Remake.Events
         {
             var list = new List<string>();
             foreach (var m in EventRunner.MissionGraphs())
-                if (client.HasValue && NetProfiles.OriginMissionBlocked(client.Value, m.name)) continue;
+                if (!m.AllowsPilot(client ?? 0)) continue;
+                else if (client.HasValue && NetProfiles.OriginMissionBlocked(client.Value, m.name)) continue;
                 else if (singlePlayer && PlayTested(m.name)) list.Add(Entry(m, station));   // the builder's play test: here for sure
                 else
                 // Single player: the mods' and the Events folder's graphs for one pilot (the built-ins are multiplayer examples).
@@ -412,6 +413,9 @@ namespace GoF2Remake.Events
                     if (q != null && q.IsSpawned && q != p && q.SquadId == p.SquadId) { team.Add(q.OwnerClientId); members.Add(q); }
             foreach (var q in members)
                 if (!q.InHangar || q.Station != station) { Refuse(X("mpMissionSquadHere", "The whole squad must be docked at this station to accept a mission.")); return; }
+            foreach (var member in members)
+                if (!info.AllowsPilot(member.OwnerClientId))
+                { Refuse("Every squad member must belong to an eligible race for this mission."); return; }
             foreach (var member in members)
                 if (NetProfiles.OriginMissionBlocked(member.OwnerClientId, name))
                 { Refuse("A squad member already knows the information from this mission."); return; }
