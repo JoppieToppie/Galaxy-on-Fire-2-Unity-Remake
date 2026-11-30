@@ -227,6 +227,85 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void IntegratedWeaponReplacementKeepsDedicatedMountAndFactoryWeaponOutOfCargo()
+        {
+            int ship = Session.ShipIndex;
+            var previous = Db.IntegratedItems.TryGetValue(ship, out var list) ? list : null;
+            try
+            {
+                Db.IntegratedItems[ship] = new List<ItemStack> { new ItemStack(2, 1), new ItemStack(2, 1) };
+                Session.Cargo = new List<ItemStack> { new ItemStack(0, 1), new ItemStack(11, 1) };
+                var h = Dis();
+                Hangar.SyncBuiltIn(Db);
+                var second = Session.Equipment.Single(e => e.builtIn && e.integratedMount == 2);
+                int index = Session.Equipment.IndexOf(second);
+                h.Demount(index);
+                Assert.IsTrue(Session.Equipment.Contains(second), "factory weapons cannot be demounted");
+                Assert.AreEqual(Hangar.Result.NothingToSell, h.Sell(2), "factory weapons never enter the hold");
+                Assert.IsTrue(h.ReplaceIntegratedWeapon(index, 0));
+                Assert.AreEqual(0, h.CargoOf(0));
+                Assert.AreEqual(0, h.CargoOf(2));
+                Assert.AreEqual(2, h.MountedOfType(0).Count, "ordinary primary slots are unchanged");
+                Hangar.SyncBuiltIn(Db);
+                var order = Hangar.MountOrder(Db, Session.Equipment, 0);
+                Assert.AreEqual(2, Session.Equipment[order[0]].item);
+                Assert.AreEqual(0, Session.Equipment[order[1]].item);
+                var replacement = Session.Equipment[order[1]];
+                Assert.AreEqual(2, replacement.Clone().integratedMount);
+                Assert.IsFalse(replacement.builtIn);
+                Assert.IsTrue(h.ReplaceIntegratedWeapon(order[1], 11));
+                Assert.AreEqual(1, h.CargoOf(0), "only the paid replacement can return to cargo");
+                replacement = Session.Equipment.Single(e => !e.builtIn && e.integratedMount == 2);
+                h.Demount(Session.Equipment.IndexOf(replacement));
+                Assert.AreEqual(1, h.CargoOf(11));
+                Assert.AreEqual(0, h.CargoOf(2));
+                Assert.IsTrue(Session.Equipment.Single(e => e.integratedMount == 2).builtIn);
+                Assert.AreEqual(4, Hangar.MountOrder(Db, Session.Equipment, 0).Count);
+            }
+            finally
+            {
+                if (previous == null) Db.IntegratedItems.Remove(ship);
+                else Db.IntegratedItems[ship] = previous;
+            }
+        }
+
+        [Test]
+        public void IntegratedSecondaryRestoresRemainingFactoryAmmoRatherThanRefilling()
+        {
+            int ship = Session.ShipIndex;
+            var previous = Db.IntegratedItems.TryGetValue(ship, out var list) ? list : null;
+            try
+            {
+                Db.IntegratedItems[ship] = new List<ItemStack> { new ItemStack(36, 6) };
+                Session.Equipment = new List<ItemStack>();
+                Session.Cargo = new List<ItemStack> { new ItemStack(37, 4), new ItemStack(2, 1) };
+                Hangar.SyncBuiltIn(Db);
+                var factory = Session.Equipment.Single(e => e.builtIn && e.integratedMount == 1);
+                factory.amount = 2;
+                var h = Dis();
+                int index = Session.Equipment.IndexOf(factory);
+                Assert.IsFalse(h.ReplaceIntegratedWeapon(index, 2), "no cross-type replacement");
+                Assert.IsTrue(h.ReplaceIntegratedWeapon(index, 37));
+                Assert.AreEqual(0, h.CargoOf(36));
+                var paid = Session.Equipment.Single(e => !e.builtIn && e.integratedMount == 1);
+                Assert.AreEqual(4, paid.amount);
+                Assert.AreEqual(2, paid.Clone().integratedAmmo);
+                Hangar.SyncBuiltIn(Db);
+                h.Demount(Session.Equipment.IndexOf(paid));
+                var restored = Session.Equipment.Single(e => e.integratedMount == 1);
+                Assert.IsTrue(restored.builtIn);
+                Assert.AreEqual(2, restored.amount, "no free ammunition on restoration");
+                Assert.AreEqual(4, h.CargoOf(37));
+                Assert.AreEqual(0, h.CargoOf(36));
+            }
+            finally
+            {
+                if (previous == null) Db.IntegratedItems.Remove(ship);
+                else Db.IntegratedItems[ship] = previous;
+            }
+        }
+
+        [Test]
         public void FullSlotsRefuse()
         {
             Session.Cargo.Add(new ItemStack(0, 1));   // a third laser on a 2-primary ship
