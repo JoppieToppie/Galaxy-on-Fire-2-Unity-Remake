@@ -79,7 +79,7 @@ namespace GoF2Remake.Data
             get
             {
                 if (type == MissionType.Purchase || type == MissionType.Challenge) return 0;
-                return AgentGenerator.Round50(reward * AgentGenerator.MissionBonus(CommissioningRace));
+                return AgentGenerator.Round50(reward * AgentGenerator.MissionBonus(clientRace));
             }
         }
         /// <summary>Remake (a player's report): the bonus promised when the mission was taken (Freelance.Accept); the original pays the
