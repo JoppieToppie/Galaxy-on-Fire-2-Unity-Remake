@@ -732,8 +732,19 @@ namespace GoF2Remake.World
 
         /// <summary>Multiplayer: the orbit as the other players see it: the station's index, or an arena match's own id
         /// (NetArena.OrbitBase + the match), so a match is a private copy of its template orbit.</summary>
-        public int NetOrbitId => GoF2Remake.World.SpaceHooks.Arena != null ? GoF2Remake.World.SpaceHooks.Arena.orbitId
-                               : Layout != null ? (Layout.interstellar ? InterstellarSpace.OrbitId : Layout.stationIndex) : -1;
+        int? networkOrbitInstance;
+        public int NetOrbitId
+        {
+            get
+            {
+                if (SpaceHooks.Arena != null) return SpaceHooks.Arena.orbitId;
+                if (Layout == null) return -1;
+                if (Layout.interstellar) return InterstellarSpace.OrbitId;
+                if (!networkOrbitInstance.HasValue)
+                    networkOrbitInstance = SpaceHooks.OrbitInstance?.Invoke(Layout.stationIndex) ?? Layout.stationIndex;
+                return networkOrbitInstance.Value;
+            }
+        }
 
         /// <summary>Multiplayer: this player runs the orbit's NPC traffic (the first one here), see NetOrbit.</summary>
         public bool NetAuthority { get; private set; }

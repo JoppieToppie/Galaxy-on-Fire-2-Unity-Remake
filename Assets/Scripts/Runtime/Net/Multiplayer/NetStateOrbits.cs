@@ -36,6 +36,7 @@ namespace GoF2Remake.Multiplayer
                 siegeFighterCounts.Remove(orbit);
                 siegeObserved.Remove(orbit);
                 siegeWins.Remove(orbit);
+                if (NetKaamoInstances.Reserved(orbit)) { destroyed.Remove(orbit); emptySince.Remove(orbit); }
             }
             foreach (var pair in here)
             {
@@ -57,6 +58,7 @@ namespace GoF2Remake.Multiplayer
                 int orbit = active ? p.Station : -1;
                 p.SetRunsOrbit(orbit, active);
             }
+            // HandOver uses the current object list populated by UpdateInterest.
             UpdateInterest();
             HandOver(here);
         }
@@ -212,17 +214,28 @@ namespace GoF2Remake.Multiplayer
             if (index < 0 || index >= MaxAsteroids || !NetGuard.InOrbit(client, station)) { NetRateLimit.Reject(client, $"asteroid {index} of orbit {station}"); return; }
             if (!destroyed.TryGetValue(station, out var set)) destroyed[station] = set = new HashSet<int>();
             var by = NetSquad.Find(client);
-            if (set.Add(index)) AsteroidGoneRpc(station, index, by != null ? by.DisplayName : "", mined);
+            if (!set.Add(index)) return;
+            string name = by != null ? by.DisplayName : "";
+            if (NetKaamoInstances.Reserved(station))
+            {
+                foreach (var p in NetPlayer.All)
+                    if (p != null && p.IsSpawned && p.InSpace && p.Station == station)
+                        AsteroidGonePrivateRpc(station, index, name, mined, RpcTarget.Single(p.OwnerClientId, RpcTargetUse.Temp));
+            }
+            else AsteroidGoneRpc(station, index, name, mined);
         }
         /// <summary>'by': the pilot who destroyed it, 'mined': drilled out (else shot / rammed): a miner's message (Mining).</summary>
         [Rpc(SendTo.Everyone, InvokePermission = RpcInvokePermission.Server)]
         void AsteroidGoneRpc(int station, int index, string by, bool mined) => NetOrbit.Current?.OnAsteroidGone(station, index, by, mined);
+        [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
+        void AsteroidGonePrivateRpc(int station, int index, string by, bool mined, RpcParams rpc = default) =>
+            NetOrbit.Current?.OnAsteroidGone(station, index, by, mined);
         /// <summary>A player arrived in 'station': the asteroids already gone there.</summary>
         [Rpc(SendTo.Server)]
         public void RequestDestroyedRpc(int station, RpcParams rpc = default)
         {
             ulong client = rpc.Receive.SenderClientId;
-            if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Request) || !NetGuard.Orbit(station)) return;
+            if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Request) || !NetGuard.Orbit(station) || !NetKaamoInstances.MayRequest(client, station)) return;
             var list = destroyed.TryGetValue(station, out var set) ? new List<int>(set).ToArray() : new int[0];
             DestroyedListRpc(station, list, RpcTarget.Single(client, RpcTargetUse.Temp));
         }
@@ -239,7 +252,7 @@ namespace GoF2Remake.Multiplayer
         void RequestSpawn(ulong client, int station, int localId, bool crate)
         {
             if (!NetRateLimit.Allow(client, crate ? NetRateLimit.Kind.CrateSpawn : NetRateLimit.Kind.ProxySpawn)) return;
-            if (localId < 0 || !NetGuard.Orbit(station) || NetSquad.Find(client) == null) { NetRateLimit.Reject(client, $"a spawn {localId} in orbit {station}"); return; }
+            if (localId < 0 || !NetGuard.Orbit(station) || !NetKaamoInstances.MayRequest(client, station) || NetSquad.Find(client) == null) { NetRateLimit.Reject(client, $"a spawn {localId} in orbit {station}"); return; }
             owned.TryGetValue(client, out var n);
             if (crate ? n.crates >= MaxCrates : n.proxies >= MaxProxies + (Modding.ModNpcFactionWar.Enabled ? 2 * Mathf.Max(0, Modding.ModNpcFactionWar.ShipsPerSide - 24) : 0)) { NetRateLimit.Reject(client, crate ? "too many crates" : "too many ships"); return; }
             var request = new SpawnRequest { client = client, station = station, localId = localId, crate = crate, time = Time.unscaledTime };
@@ -337,7 +350,7 @@ namespace GoF2Remake.Multiplayer
                 return;
             }
             foreach (var p in NetPlayer.All)
-                if (p != null && p.IsSpawned && p.OwnerClientId != client && p.InHangar && p.Station == station)
+                if (p != null && p.IsSpawned && p.OwnerClientId != client && p.InHangar && p.Station == station && NetKaamoInstances.SameHangar(NetSquad.Find(client), p, station))
                     HangarNpcToRpc(landing, key, ship, yaw, RpcTarget.Single(p.OwnerClientId, RpcTargetUse.Temp));
         }
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
@@ -347,10 +360,10 @@ namespace GoF2Remake.Multiplayer
         public void HangarSnapshotRequestRpc(int station, RpcParams rpc = default)
         {
             ulong client = rpc.Receive.SenderClientId;
-            if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Request) || !NetGuard.Station(station)) return;
+            if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Request) || !NetGuard.Station(station) || !NetGuard.DockedAt(client, station)) return;
             NetPlayer runner = null;
             foreach (var p in NetPlayer.All)
-                if (p != null && p.IsSpawned && p.OwnerClientId != client && p.InHangar && p.Station == station && p.HangarRun
+                if (p != null && p.IsSpawned && p.OwnerClientId != client && p.InHangar && p.Station == station && p.HangarRun && NetKaamoInstances.SameHangar(NetSquad.Find(client), p, station)
                     && (runner == null || p.OwnerClientId < runner.OwnerClientId)) runner = p;
             if (runner != null) HangarSnapshotAskRpc(client, RpcTarget.Single(runner.OwnerClientId, RpcTargetUse.Temp));
         }
@@ -363,7 +376,7 @@ namespace GoF2Remake.Multiplayer
             ulong client = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Hangar)) return;
             var to = NetSquad.Find(requester);
-            if (to == null || to.OwnerClientId == client || !to.InHangar || !NetGuard.DockedAt(client, to.Station)
+            if (to == null || to.OwnerClientId == client || !to.InHangar || !NetGuard.DockedAt(client, to.Station) || !NetKaamoInstances.SameHangar(NetSquad.Find(client), to, to.Station)
                 || (data != null && data.Length > NetGuard.MaxSnapshot))
             {
                 NetRateLimit.Reject(client, "a hangar snapshot");
@@ -391,8 +404,8 @@ namespace GoF2Remake.Multiplayer
             ulong client = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Request) || !NetGuard.InOrbit(client, station) ||
                 !orbitRunners.TryGetValue(station, out ulong runner) || runner != client) return;
-            int system = NetGame.Db.Stations.Find(s => s.index == station)?.system ?? -1;
-            if (station != KaamoClub.Station && !PirateHold.Marked(station, system)) return;
+            int system = NetGame.Db.Stations.Find(s => s.index == NetKaamoInstances.Physical(station))?.system ?? -1;
+            if (NetKaamoInstances.Physical(station) != KaamoClub.Station && !PirateHold.Marked(station, system)) return;
             if (siegeWins.Contains(station))
             {
                 SiegeStateToRpc(station, false, true, 0, new ulong[0], RpcTarget.Single(client, RpcTargetUse.Temp));
@@ -438,9 +451,9 @@ namespace GoF2Remake.Multiplayer
         {
             ulong client = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Siege)) return;
-            int system = NetGame.Db.Stations.Find(s => s.index == station)?.system ?? -1;
-            bool heldHere = PirateHold.Marked(station, system);   // remake mods: a pirate-held station's siege
-            if ((station != KaamoClub.Station && !heldHere) || !NetGuard.InOrbit(client, station) ||
+            int system = NetGame.Db.Stations.Find(s => s.index == NetKaamoInstances.Physical(station))?.system ?? -1;
+            bool heldHere = PirateHold.Marked(NetKaamoInstances.Physical(station), system);   // remake mods: a pirate-held station's siege
+            if ((NetKaamoInstances.Physical(station) != KaamoClub.Station && !heldHere) || !NetGuard.InOrbit(client, station) ||
                 !orbitRunners.TryGetValue(station, out ulong runner) || runner != client) { NetRateLimit.Reject(client, $"a siege won at {station}"); return; }
             if ((!siegeGrants.ContainsKey(station) && !siegeObserved.Contains(station)) || !siegeWins.Add(station)) return;
             // The news: everyone fighting there broke it.
@@ -451,13 +464,17 @@ namespace GoF2Remake.Multiplayer
                 NetNews.Post(NetNews.Kind.Defense, $"{NetNews.Names(heroes)} {(heroes.Count == 1 ? "drives" : "drive")} the pirates out of {NetNews.Place(station)}",
                              station, "pirateHold" + station, 1800f);
             else
-                NetNews.Post(NetNews.Kind.Defense, $"{NetNews.Names(heroes)} {(heroes.Count == 1 ? "breaks" : "break")} the pirate siege of the Kaamo Club ({NetNews.Place(station)})",
-                             station, "kaamo", 1800f);
+                NetNews.Post(NetNews.Kind.Defense, $"{NetNews.Names(heroes)} {(heroes.Count == 1 ? "breaks" : "break")} the pirate siege of the Kaamo Club ({NetNews.Place(NetKaamoInstances.Physical(station))})",
+                             NetKaamoInstances.Physical(station), "kaamo", 1800f);
             foreach (var p in NetPlayer.All)
                 if (p != null && p.IsSpawned && p.OwnerClientId != client && p.InSpace && p.Station == station)
-                    SiegeWonToRpc(RpcTarget.Single(p.OwnerClientId, RpcTargetUse.Temp));
+                    SiegeWonToRpc(station, RpcTarget.Single(p.OwnerClientId, RpcTargetUse.Temp));
         }
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
-        void SiegeWonToRpc(RpcParams rpc = default) => World.KaamoSiege.Current?.OnRemoteWin();
+        void SiegeWonToRpc(int station, RpcParams rpc = default)
+        {
+            if (NetOrbit.Current != null && NetOrbit.Current.Station == station && NetPlayer.Local != null && NetPlayer.Local.Station == station)
+                World.KaamoSiege.Current?.OnRemoteWin();
+        }
     }
 }

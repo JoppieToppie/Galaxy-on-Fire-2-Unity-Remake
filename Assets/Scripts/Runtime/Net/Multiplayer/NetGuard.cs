@@ -59,7 +59,7 @@ namespace GoF2Remake.Multiplayer
         }
 
         /// <summary>An orbit: a station's, or the Void's (Session.VoidOrbit).</summary>
-        public static bool Orbit(int station) => station == Session.VoidOrbit || Station(station);
+        public static bool Orbit(int station) => station == Session.VoidOrbit || Station(station) || (NetKaamoInstances.Enabled && NetKaamoInstances.Reserved(station));
 
         public static bool Item(int item) => item >= 0 && NetGame.Db.Item(item) != null;
         public static bool Ship(int ship) => ship >= 0 && NetGame.Db.Ship(ship) != null;
@@ -103,4 +103,39 @@ namespace GoF2Remake.Multiplayer
             && Finite(lifetimeMs) && lifetimeMs >= -5000f && lifetimeMs <= MaxLifetimeMs   // a coasting rocket's timer runs below 0
             && Finite(homingDelayMs) && homingDelayMs >= 0f && homingDelayMs <= MaxLifetimeMs;
     }
+    /// <summary>Private Kaamo network orbit namespace. Physical station IDs are never changed in the save or hangar.
+    /// Squad IDs are server-owned; a reported virtual ID is accepted only for the reporting pilot's own scope.</summary>
+    internal static class NetKaamoInstances
+    {
+        internal const int Base = 1000000000, End = 2000000000, Invalid = int.MinValue;
+        internal static bool Enabled => Modding.ModContent.KaamoInstancePolicy != "public";
+        internal static bool Reserved(int orbit) => orbit >= Base && orbit < End;
+        internal static int Physical(int orbit) => Reserved(orbit) ? KaamoClub.Station : orbit;
+        internal static int Key(ulong client, int squad, bool share)
+        {
+            // Even keys are squads; odd keys are solo pilots. No overlap with arena IDs.
+            if (share && squad > 0 && squad < 500000000) return Base + squad * 2;
+            return client < 500000000UL ? Base + (int)client * 2 + 1 : Invalid;
+        }
+        internal static int For(NetPlayer p) => p == null ? Invalid :
+            Key(p.OwnerClientId, p.SquadId, Modding.ModContent.KaamoInstancePolicy == "squad");
+        internal static int LocalOrbit(int station)
+        {
+            if (station != KaamoClub.Station || !Enabled || !NetGame.Active) return station;
+            var local = NetPlayer.Local;
+            return local != null ? For(local) : Key(NetGame.LocalId, 0, false);
+        }
+        internal static int Validate(NetPlayer p, int reported, bool space)
+        {
+            if (Reserved(reported)) return Enabled && space && For(p) == reported ? reported : Invalid;
+            if (Enabled && space && reported == KaamoClub.Station) return Invalid;
+            return reported;
+        }
+        internal static bool SameHangar(NetPlayer a, NetPlayer b, int station) =>
+            !Enabled || station != KaamoClub.Station ||
+            (a != null && b != null && For(a) == For(b) && For(a) != Invalid);
+        internal static bool MayRequest(ulong client, int orbit) =>
+            !Reserved(orbit) || (Enabled && For(NetSquad.Find(client)) == orbit);
+    }
+
 }

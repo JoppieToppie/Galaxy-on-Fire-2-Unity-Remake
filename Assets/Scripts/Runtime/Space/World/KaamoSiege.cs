@@ -184,7 +184,7 @@ namespace GoF2Remake.World
             var me = GoF2Remake.World.SpaceHooks.LocalPeer;
             if (me == null) return false;
             foreach (var p in GoF2Remake.World.SpaceHooks.Peers)
-                if (p != null && p != me && p.IsSpawned && p.InSpace && p.Station == level.Layout.stationIndex && p.SiegeRun && p.OwnerClientId < me.OwnerClientId)
+                if (p != null && p != me && p.IsSpawned && p.InSpace && p.Station == level.NetOrbitId && p.SiegeRun && p.OwnerClientId < me.OwnerClientId)
                     return true;
             return false;
         }
@@ -231,7 +231,7 @@ namespace GoF2Remake.World
             if (level.StorySpace == null || level.StorySpace.DialogueOpen) return;
             won = true;
             if (Running && !remoteWin && GoF2Remake.Data.NetSession.Active)
-                SpaceHooks.SiegeWon?.Invoke(level.Layout.stationIndex);   // the others here win it too
+                SpaceHooks.SiegeWon?.Invoke(level.NetOrbitId);   // the others here win it too
             var assets = CombatAssets.Load();
             if (level.Player != null) Sfx.PlayAt(assets != null ? assets.missionAccomplished : null, level.Player.transform.position);
             if (held)
