@@ -558,7 +558,7 @@ namespace GoF2Remake.World
                 foreach (var t in Target.NetShips)
                     if (t != null && t.enabled && !t.untargetable && !t.isPlayer && t.Alive && t.hostileToPlayer) hostiles++;
             HostileCount = hostiles;
-            if (!MenuBackdrop) UpdateMusic(Time.unscaledDeltaTime);   // the menu plays its own theme
+            if (!MenuBackdrop) { EncounterMusic.ObserveFactionTraffic(this); UpdateMusic(Time.unscaledDeltaTime); }   // the menu plays its own theme
         }
 
         NpcFactionWar.Battle? factionBattle;
