@@ -303,7 +303,9 @@ namespace GoF2Remake.Data
             if (type == 1) return Result.NoFreeSlot;
             // A paid primary (or another compatible fitting type) may displace a rental
             // when all ordinary slots are occupied. The rental never enters the hold.
-            swapWith = Session.Equipment.FindIndex(e => Modding.ModPvpPiracy.RentalEquipmentOccupiesSlots && RentalBuiltIn(db, e) && TypeOf(e.item) == type && PlaceTakes(Session.Equipment.IndexOf(e), item));
+            swapWith = Session.Equipment.FindIndex(e => Modding.ModPvpPiracy.RentalEquipmentOccupiesSlots && RentalBuiltIn(db, e) &&
+                TypeOf(e.item) == type && PlaceTakes(Session.Equipment.IndexOf(e), item) &&
+                (type != 3 || !HasEquipmentBay(db, Session.ShipIndex, e.item) || HasEquipmentBay(db, Session.ShipIndex, item)));
             return swapWith >= 0 ? Result.Swap : Result.NoFreeSlot;
         }
         /// <summary>Remake (a player's suggestion): after a blueprint run finished at its production station, whether to ask
