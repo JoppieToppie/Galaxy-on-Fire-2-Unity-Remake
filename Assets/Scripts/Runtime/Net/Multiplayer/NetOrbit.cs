@@ -891,10 +891,10 @@ namespace GoF2Remake.Multiplayer
             if (Station != KaamoClub.Station && !PirateHold.Marked(Station, level.Layout.systemIndex)) return;
             if (Time.unscaledTime < siegeRequestAt) return;
             siegeRequestAt = Time.unscaledTime + 1f;
-            state.RequestSiegeStateRpc(Station, level.Siege != null && level.Siege.Active);
+            state.RequestSiegeStateRpc(Station, level.Siege != null && level.Siege.Active, Session.IsExtreme ? 8 : 6);
         }
 
-        internal void ReceiveSiegeState(int station, bool initial, bool won, ulong[] survivors)
+        internal void ReceiveSiegeState(int station, bool initial, bool won, int fighterCount, ulong[] survivors)
         {
             var me = NetPlayer.Local;
             if (station != Station || !Authority || me == null || !me.InSpace ||
@@ -913,7 +913,7 @@ namespace GoF2Remake.Multiplayer
                 if (proxy.BoundShip == null) return; // adoption not finished; request a fresh list next second
                 ships.Add(proxy.BoundShip);
             }
-            level.EnsureNetworkSiege().BeginNetworkSiege(initial, ships);
+            level.EnsureNetworkSiege().BeginNetworkSiege(initial, ships, fighterCount);
         }
 
         /// <summary>How long a squad mission's own ships wait for FreelanceOrbit's promotion (with their roles) before they
