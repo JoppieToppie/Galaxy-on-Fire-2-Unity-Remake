@@ -490,8 +490,9 @@ namespace GoF2Remake.Data
                     if (other == null || other.index == system.index || !ModNpcFactionWar.Participates(other.raceId)) continue;
                     bool adjacent = system.jumpRoutesTo?.Contains(other.index) == true || other.jumpRoutesTo?.Contains(system.index) == true;
                     if (!adjacent && (gateOnly || (other.index != nearest && other.jumpRoutesTo?.Count > 0))) continue;
-                    bool foothold = other.stations?.Exists(station => ModNpcFactionWar.IsWarOrbit(station) && OrbitOwner(other, station) == attacker) == true;
-                    if (!foothold && SystemOwner(other) != attacker) continue;
+                    // A local foothold permits further battles in that system, but only a
+                    // strict system majority can project the frontline into a neighbour.
+                    if (SystemOwner(other) != attacker) continue;
                     if (adjacent || (!gateOnly && (other.index == nearest || Nearest(db, other) == system.index))) return true;
                 }
                 return false;
