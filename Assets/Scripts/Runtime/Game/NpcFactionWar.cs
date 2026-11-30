@@ -441,18 +441,20 @@ namespace GoF2Remake.Data
                 readonly Dictionary<int, int> owners = new Dictionary<int, int>();
                 readonly Dictionary<int, HashSet<int>> links = new Dictionary<int, HashSet<int>>();
                 readonly Dictionary<int, double> industry = new Dictionary<int, double>();
+                readonly Dictionary<int, double> systemIndustry = new Dictionary<int, double>();
                 readonly HashSet<int> suppliedRaces = new HashSet<int>();
                 readonly bool economic;
                 public Logistics(Campaign campaign, Database db)
                 {
                     economic = ModNpcFactionWar.LogisticalAdvantage && AdvancedEconomyLedger.Active;
+                    bool assessIndustry = ModNpcFactionWar.StrategicPrioritization && ModAdvancedEconomy.Enabled && ModAdvancedEconomy.Production;
                     foreach (var system in db.Systems)
                     {
                         if (system == null) continue;
                         owners[system.index] = campaign.SystemOwner(system);
                         if (system.jumpRoutesTo != null) foreach (int to in system.jumpRoutesTo)
                         { Link(system.index, to); Link(to, system.index); }
-                        if (!economic || system.stations == null) continue;
+                        if ((!economic && !assessIndustry) || system.stations == null) continue;
                         foreach (int orbit in system.stations)
                         {
                             if (!ModNpcFactionWar.IsWarOrbit(orbit) || Shop.UsesPlayerMarketplace(orbit) || KaamoClub.StorageAt(orbit)) continue;
@@ -466,12 +468,18 @@ namespace GoF2Remake.Data
                                 if (!ModAdvancedEconomy.Eligible(db, rule.Item)) continue;
                                 // Explicit war-demand goods have greater military relevance.
                                 double weight = rule.WarDemand > 0 ? 3d : 1d;
-                                row.stock += AdvancedEconomyLedger.Get(orbit, rule).Amount * weight;
-                                row.target += rule.Target * weight;
-                                row.output += (ModAdvancedEconomy.Production ? rule.Produced : 0) * weight;
-                                row.demand += ((ModAdvancedEconomy.Consumption ? rule.Consumed : 0) + rule.WarDemand) * weight;
+                                double output = (ModAdvancedEconomy.Production ? rule.Produced : 0) * weight;
+                                if (economic)
+                                {
+                                    row.stock += AdvancedEconomyLedger.Get(orbit, rule).Amount * weight;
+                                    row.target += rule.Target * weight;
+                                    row.output += output;
+                                    row.demand += ((ModAdvancedEconomy.Consumption ? rule.Consumed : 0) + rule.WarDemand) * weight;
+                                }
                                 industry.TryGetValue(orbit, out double production);
-                                industry[orbit] = production + (ModAdvancedEconomy.Production ? rule.Produced : 0) * weight;
+                                industry[orbit] = production + output;
+                                systemIndustry.TryGetValue(system.index, out double systemOutput);
+                                systemIndustry[system.index] = systemOutput + output;
                             }
                             supply[key] = row;
                             if (row.target > 0) suppliedRaces.Add(race);
@@ -485,6 +493,7 @@ namespace GoF2Remake.Data
                 }
                 public int Degree(int system) => links.TryGetValue(system, out var next) ? next.Count : 0;
                 public double Industry(int orbit) => industry.TryGetValue(orbit, out double output) ? output : 0;
+                public double SystemIndustry(int system) => systemIndustry.TryGetValue(system, out double output) ? output : 0;
                 public int Readiness(int system, int race)
                 {
                     if (!economic) return 100;
@@ -531,15 +540,38 @@ namespace GoF2Remake.Data
 
             // Weighted choice rather than always selecting the maximum: preserve contested fronts
             // and allow weaker factions to take opportunities.
-            public static double StrategicWeight(int own, int count, int degree, double industry, int attackerSupply, int defenderSupply)
+            public static bool ConsolidationObjective(int own, int count, int degree, double systemIndustry, bool designated)
+                => own > 0 && own < count && (designated || degree >= 2 || systemIndustry > 0);
+
+            public static double StrategicWeight(int own, int count, int degree, double industry, int attackerSupply, int defenderSupply,
+                double systemIndustry = 0, bool designated = false)
             {
+                bool strategic = designated || degree >= 2 || systemIndustry > 0 || industry > 0;
+                double progress = (double)own / Math.Max(1, count);
                 double majority = own + 1 > count / 2 && own <= count / 2 ? 3d : 0d;
-                double foothold = own > 0 ? 2d + (double)own / Math.Max(1, count) : 0d;
+                double foothold = own > 0 ? 2d + 4d * progress : 0d;
+                double secure = own > count / 2 && own < count ? (strategic ? 4d : 2d) : 0d;
+                double completion = count > 0 && own == count - 1 ? (strategic ? 8d : 3d) : 0d;
                 double hub = Math.Min(2d, degree * 0.35d);
                 double industrial = Math.Min(2d, Math.Log(1d + Math.Max(0d, industry)) / 4d);
+                double strategicValue = designated ? 2d : 0d;
                 double advantage = Math.Clamp(attackerSupply / (double)Math.Max(1, defenderSupply), 0.5d, 2d);
-                return (1d + majority + foothold + hub + industrial) * advantage;
+                return (1d + majority + foothold + secure + completion + hub + industrial + strategicValue) * advantage;
             }
+
+            sealed class AttackCandidate
+            {
+                public SystemData system;
+                public int orbit, defender, attacker;
+                public double weight;
+                public bool consolidation;
+            }
+
+            // A reserve of offensive opportunities for each faction, not a galaxy-wide veto.
+            // If a strategic pocket cannot be attacked now (occupied battle, protection, etc.),
+            // other objectives remain available.
+            public static bool PreferConsolidation(bool hasConsolidation, int priorityPercent, double roll)
+                => hasConsolidation && (priorityPercent >= 100 || roll < Math.Clamp(priorityPercent, 0, 100) / 100d);
 
             bool CanStartAt(SystemData system, int orbit, long now) =>
                 ModNpcFactionWar.IsWarOrbit(orbit) && ModNpcFactionWar.CanContest(system) &&
@@ -587,9 +619,9 @@ namespace GoF2Remake.Data
                 battle = default;
                 if (!CanSchedule(db, now)) return false;
                 var logistics = new Logistics(this, db);
-                SystemData selectedSystem = null;
-                int selectedOrbit = -1, selectedDefender = -1, selectedAttacker = -1;
-                double total = 0;
+                bool strategic = ModNpcFactionWar.StrategicPrioritization;
+                var candidates = new Dictionary<int, List<AttackCandidate>>();
+                var targetCounts = new Dictionary<(int system, int attacker), int>();
                 foreach (var system in db.Systems)
                 {
                     if (!ModNpcFactionWar.CanContest(system) || system.stations == null ||
@@ -603,6 +635,9 @@ namespace GoF2Remake.Data
                         int owner = OrbitOwner(system, orbit);
                         counts.TryGetValue(owner, out int n); counts[owner] = n + 1;
                     }
+                    int degree = logistics.Degree(system.index);
+                    double production = logistics.SystemIndustry(system.index);
+                    bool designated = ModNpcFactionWar.IsStrategicSystem(system);
                     var frontier = new Dictionary<int, bool>();
                     foreach (int orbit in system.stations)
                     {
@@ -614,18 +649,47 @@ namespace GoF2Remake.Data
                                 frontier[attacker] = eligible = Frontline(db, system, attacker);
                             if (!eligible) continue;
                             counts.TryGetValue(attacker, out int own);
-                            double weight = ModNpcFactionWar.StrategicPrioritization
-                                ? StrategicWeight(own, count, logistics.Degree(system.index), logistics.Industry(orbit),
-                                    logistics.Readiness(system.index, attacker), logistics.Readiness(system.index, defender)) : 1d;
-                            total += weight;
-                            if (selectedSystem != null && UnityEngine.Random.value * total >= weight) continue;
-                            selectedSystem = system; selectedOrbit = orbit;
-                            selectedDefender = defender; selectedAttacker = attacker;
+                            double weight = strategic
+                                ? StrategicWeight(own, count, degree, logistics.Industry(orbit),
+                                    logistics.Readiness(system.index, attacker), logistics.Readiness(system.index, defender), production, designated)
+                                : 1d;
+                            if (!candidates.TryGetValue(attacker, out var list))
+                                candidates[attacker] = list = new List<AttackCandidate>();
+                            list.Add(new AttackCandidate { system = system, orbit = orbit, defender = defender, attacker = attacker,
+                                weight = weight, consolidation = strategic && ConsolidationObjective(own, count, degree, production, designated) });
+                            var key = (system.index, attacker);
+                            targetCounts.TryGetValue(key, out int targets); targetCounts[key] = targets + 1;
                         }
                     }
                 }
-                if (selectedSystem == null) return false;
-                battle = Start(selectedSystem, selectedOrbit, selectedDefender, selectedAttacker, now, logistics);
+                // First select the attacking faction. Average per-system opportunities when strategic
+                // planning is enabled, so many enemy orbits do not drown out a nearly secured hub.
+                List<AttackCandidate> selectedFaction = null;
+                double total = 0;
+                foreach (var list in candidates.Values)
+                {
+                    double weight = 0;
+                    foreach (var target in list)
+                    {
+                        if (strategic) target.weight /= targetCounts[(target.system.index, target.attacker)];
+                        weight += target.weight;
+                    }
+                    total += weight;
+                    if (selectedFaction == null || UnityEngine.Random.value * total < weight) selectedFaction = list;
+                }
+                if (selectedFaction == null) return false;
+                bool prefer = strategic && PreferConsolidation(selectedFaction.Exists(x => x.consolidation),
+                    ModNpcFactionWar.ConsolidationPriorityPercent, UnityEngine.Random.value);
+                AttackCandidate selected = null;
+                total = 0;
+                foreach (var target in selectedFaction)
+                {
+                    if (prefer && !target.consolidation) continue;
+                    total += target.weight;
+                    if (selected == null || UnityEngine.Random.value * total < target.weight) selected = target;
+                }
+                if (selected == null) return false;
+                battle = Start(selected.system, selected.orbit, selected.defender, selected.attacker, now, logistics);
                 return true;
             }
 
