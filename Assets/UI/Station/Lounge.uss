@@ -292,6 +292,8 @@
 
 .missions-body {
     flex-grow: 1;
+    flex-shrink: 1;
+    min-height: 0;
     flex-direction: row;
     padding: 16px 20px;
 }
@@ -300,6 +302,7 @@
 .missions-section {
     flex-grow: 1;
     flex-basis: 0;
+    min-height: 0;
     padding-right: var(--space-l);
 }
 
@@ -311,6 +314,7 @@
 }
 
 .missions-heading {
+    flex-shrink: 0;
     font-size: var(--text-label);
     letter-spacing: 4px;
     color: var(--gof-amber);
@@ -327,12 +331,20 @@
     flex-shrink: 1;
 }
 
+/* Mission pages fill their window, unlike the compact lounge conversation scroll. */
 .missions-scroll {
+    min-height: 0;
     max-height: none;
     flex-grow: 1;
+    flex-shrink: 1;
+}
+
+.wanted-list-scroll {
+    flex-basis: 0;
 }
 
 .missions-footer {
+    flex-shrink: 0;
     flex-direction: row;
     justify-content: flex-end;
     padding-top: var(--space-s);
@@ -401,6 +413,7 @@
 }
 
 .wanted-row {
+    flex-shrink: 0;
     margin: 2px 0;
     padding: 8px 12px;
     font-size: var(--text-body);
