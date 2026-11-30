@@ -283,16 +283,31 @@ namespace GoF2Remake.Multiplayer
             return null;
         }
         /// <summary>The record of 'from's mission 'm', made now with 'from' in its team if there is none.</summary>
+        static int CommissioningRace(FreelanceMission m, NetPlayer from)
+        {
+            if (m.clientRace < 0 || m.clientRace > 10) return -1;
+            if (string.IsNullOrEmpty(m.commissioningFaction)) return m.clientRace;
+            if (!Modding.ModRaces.TryResolve(m.commissioningFaction, null, out int faction)) return m.clientRace;
+            var def = Modding.ModRaces.Get(faction);
+            var db = NetGame.Db;
+            var station = db?.Stations.Find(x => x.index == from.Station);
+            var system = station == null ? null : db.Systems.Find(x => x.index == station.system);
+            if (def == null || system == null || NpcFactionWar.OrbitOwner(system, station.index) != faction ||
+                m.clientRace != (def.civilianSpecies >= 0 ? def.civilianSpecies : def.look)) return m.clientRace;
+            return faction;
+        }
+
         MissionRecord Register(FreelanceMission m, NetPlayer from)
         {
             var record = RecordOf(m.netId, from.OwnerClientId);
-            if (record != null) return record;
+            if (record != null) return record.ended ? null : record;
+            if (from.Where != NetPlayer.Place.Hangar || m.clientStation != from.Station) return null;
             if (!missions.TryGetValue(m.netId, out var list)) missions[m.netId] = list = new List<MissionRecord>();
             if (list.Count >= 8) return null;   // ids are random: more teams on one id is a client making them up
             int reward = Mathf.Clamp(m.reward, 0, MaxMissionPay);
             record = new MissionRecord
             {
-                reward = reward, wager = m.type == MissionType.Challenge ? reward : 0, amount = Mathf.Clamp(m.amount, 0, 1023), clientRace = m.clientRace,
+                reward = reward, wager = m.type == MissionType.Challenge ? reward : 0, amount = Mathf.Clamp(m.amount, 0, 1023), clientRace = CommissioningRace(m, from),
             };
             record.members.Add(from.OwnerClientId);
             list.Add(record);
@@ -317,7 +332,7 @@ namespace GoF2Remake.Multiplayer
             if (!ParseMission(json, out var m)) { NetRateLimit.Reject(client, "a malformed mission"); return; }
             if (from.SquadId == 0)
             {
-                if (Flight.Standing.Independent && NetProfiles.Controls(client) && isNew && from.Where == NetPlayer.Place.Hangar)
+                if (NetProfiles.Controls(client) && isNew && from.Where == NetPlayer.Place.Hangar)
                     Register(m, from);
                 return;
             }
@@ -386,11 +401,14 @@ namespace GoF2Remake.Multiplayer
             }
             record.ended = true;
             record.endedAt = Time.unscaledTime;
-            if (Flight.Standing.Independent && result == NetMissions.Success)
+            if (result == NetMissions.Success)
             {
                 void Award(NetPlayer p)
                 {
-                    if (p == null || NetProfiles.IsHostClient(p.OwnerClientId) || !record.members.Contains(p.OwnerClientId)) return;
+                    if (p == null || !record.members.Contains(p.OwnerClientId) ||
+                        (p != from && p.MissionHeld != netId)) return;
+                    NetProfiles.RecordRacialService(p.OwnerClientId, record.clientRace, netId);
+                    if (!Flight.Standing.Independent || NetProfiles.IsHostClient(p.OwnerClientId)) return;
                     NetFactions.RecordReputationMove(p.OwnerClientId, record.clientRace,
                         5 * NetProfiles.ReputationDifficultyMultiplier(NetProfiles.AccountOf(p.OwnerClientId)));
                 }
