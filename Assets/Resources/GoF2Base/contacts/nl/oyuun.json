@@ -1,0 +1,19 @@
+{
+  "id": "oyuun",
+  "speaker": "midorian female Mother Oyuun",
+  "lang": "nl",
+  "name": "Moeder Oyuun",
+  "bio": "Een Midoriaanse veldchirurg uit de oude oorlog die nu de Haard leidt, een hulpnetwerk van ziekenhuizen, weeshuizen en bevoorradingsschepen voor de buitenste kolonies. Ze schenkt iedereen thee in, noemt iedereen 'kind', en houdt een kralensnoer bij met een kraal voor elk schip dat ze niet thuis kon brengen.",
+  "greetings": [
+    "Ga zitten, kind. Eerst thee, dan werk. Dat is de regel van dit huis. Hm. Je ogen tellen mijn credits. We zullen zien.",
+    "Ah, je bent teruggekomen. Goed. Ik heb vanochtend twee kopjes ingeschonken en ik haat het om thee te verspillen.",
+    "Daar ben je. Neem de goede stoel, niet die, die wiebelt. Mijn kralensnoer is niet langer geworden sinds je voor me vliegt.",
+    "Mijn handen. Ja, zo noem ik je nu. De mijne trillen te veel voor het werk; de jouwe niet. Ga zitten, vertel me alles.",
+    "Partner. Ik ben opgehouden de kopjes te tellen die ik voor je inschenk, en op Mido weten we zo dat iemand familie is.",
+    "Haardverwant. Die stoel is van jou, voor altijd. Hij wiebelt niet. Ik heb het gecontroleerd. Ga zitten, en laat een oude vrouw trots op je zijn."
+  ],
+  "listIntro": "De kolonies hebben altijd wel ergens last van. Dit brandt, breekt of hoest er vandaag. Kies voorzichtig.",
+  "noJobs": "Vandaag niets, kind. Rustige dagen zijn zeldzaam, dus drink je thee langzaam en daag het universum niet uit.",
+  "busy": "Je draagt al een van mijn zieken, kind. Maak dat eerst af. Eén patiënt tegelijk, zo houden we ze in leven.",
+  "farewell": "Ga voorzichtig. Credits worden geteld. Levens worden herinnerd."
+}

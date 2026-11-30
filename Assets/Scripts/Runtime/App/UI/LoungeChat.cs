@@ -96,7 +96,21 @@ namespace GoF2Remake.Data
                 EventMissions.MarkTalked(a);   // the visitor is made anew at the next docking
                 closing = a.accepted || o == null;
                 offerSpent = closing;
-                Text = closing ? T(858) : T(750 + Random.Range(0, 6)) + " " + EventMissions.ChatText(o) + "\n" + T(841 + Random.Range(0, 3));
+                // Remake (Data.Contacts): a contact greets in their own voice and lists their jobs to pick from.
+                var info = Contacts.InfoOf(EventMissions.ContactOf(o));
+                if (EventMissions.JobsOf(a) is List<EventMissions.Offer> none && none.Count == 0)
+                {
+                    // On a breather after their last job: ordinary bar jobs shorten it.
+                    closing = true;
+                    offerSpent = true;
+                    Text = (info != null && info.noJobs.Length > 0 ? info.noJobs : T(858)) + "\n\n"
+                         + string.Format(Localization.Extra("contactBreather", "(Nothing new for {0}. Every ordinary job from the bar shortens the wait by {1} min and raises your reputation with your contacts.)"),
+                                         Career.Duration(Contacts.BusyFor(EventMissions.ContactOf(o))), (int)Contacts.ShortenMinutes);
+                }
+                else if (EventMissions.JobsOf(a) != null)
+                    Text = closing ? (info != null && info.busy.Length > 0 ? info.busy : T(858)) : EventMissions.ContactText(a) + "\n" + T(841 + Random.Range(0, 3));
+                else
+                    Text = closing ? T(858) : T(750 + Random.Range(0, 6)) + " " + EventMissions.ChatText(o) + "\n" + T(841 + Random.Range(0, 3));
                 SetChoices();
                 return;
             }
@@ -204,6 +218,7 @@ namespace GoF2Remake.Data
                           || a.offer == AgentOffer.KaamoSpecial || a.offer == AgentOffer.ShipDealer || a.offer == AgentOffer.SellShip
                           || a.offer == AgentOffer.Crew;   // remake: "Let me see it" shows the crew pilot's ship
             if (seller) Choices.Add(Choice.Map);
+            else if (a.offer == AgentOffer.EventMission && EventMissions.JobsOf(a) is List<EventMissions.Offer> jobs && jobs.Count > 1) Choices.Add(Choice.Map);   // Next job
             else if (a.offer == AgentOffer.Mission && a.HasMission && a.mission.type != MissionType.Challenge)
             {
                 Choices.Add(Choice.Map);
@@ -216,7 +231,8 @@ namespace GoF2Remake.Data
             Choice.Okay => T(860),
             Choice.NoThanks => T(861),
             Choice.Repeat => T(862),
-            Choice.Map => agent.offer == AgentOffer.Mission || agent.offer == AgentOffer.Purchase ? T(804) : T(776),
+            Choice.Map => agent.offer == AgentOffer.EventMission ? Localization.Extra("contactNextJob", "Next job")
+                        : agent.offer == AgentOffer.Mission || agent.offer == AgentOffer.Purchase ? T(804) : T(776),
             _ => T(807),
         };
 
@@ -463,6 +479,14 @@ namespace GoF2Remake.Data
                     SetChoices();
                     return Outcome.None;
                 case Choice.Map:
+                    if (a.offer == AgentOffer.EventMission && EventMissions.JobsOf(a) != null)
+                    {
+                        // Remake (Data.Contacts): the contact's next job.
+                        EventMissions.NextJob(a);
+                        Text = EventMissions.ContactText(a) + "\n" + T(841 + Random.Range(0, 3));
+                        SetChoices();
+                        return Outcome.None;
+                    }
                     askedMap = true;
                     if (!IsMissionOffer) { MapTarget = -1; return Outcome.ShowMap; }   // "Let me see it": the item details
                     int target = a.mission.target;

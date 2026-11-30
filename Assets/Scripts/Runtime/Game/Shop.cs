@@ -233,7 +233,8 @@ namespace GoF2Remake.Data
             // their own, CrewMember.cargo)
             if (Crew.CargoPartner is CrewMember cp) return Crew.HoldOf(db, cp);   // another pilot's hold standing in (crew hold mode)
             if (Crew.Editing is ParkedShip p) return ShipCargo(db, p.ship, Session.ModLevel(p.mods, 1), p.equipment);
-            return ShipCargo(db, Session.ShipIndex, Session.ModLevel(1), Session.Equipment);
+            int hold = ShipCargo(db, Session.ShipIndex, Session.ModLevel(1), Session.Equipment);
+            return Career.PerksOn ? Mathf.RoundToInt(hold * Career.More(Perk.CargoExpert)) : hold;   // remake: the career's Cargo Expert
         }
 
         /// <summary>One ship's hold: its cargo with 'cargoMods' hold upgrades and the compression mounted in 'equipment'.</summary>

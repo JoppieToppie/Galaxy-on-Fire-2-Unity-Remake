@@ -438,7 +438,7 @@ namespace GoF2Remake.UI
 
         Button statusTab, medalsTab;
         bool showMedals;
-        static bool MedalsShown => !GoF2Remake.Multiplayer.NetGame.Active && !Session.NoMedals;   // none in multiplayer or a game without medals
+        static bool MedalsShown => Achievements.Enabled;   // none in a game without medals, nor in a session whose "medals" rule is off
 
         Button TabButton(string text, bool medals)
         {

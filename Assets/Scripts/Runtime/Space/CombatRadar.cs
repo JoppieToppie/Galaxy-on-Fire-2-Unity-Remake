@@ -173,6 +173,7 @@ namespace GoF2Remake.Flight
             var scanner = Shop.FirstMounted(db, 17);
             HasScanner = scanner != null;
             lockTimeMs = scanner != null && scanner.HasAttr(29) ? scanner.Attr(29) : 8000;
+            lockTimeMs = Mathf.RoundToInt(lockTimeMs * Career.Less(Perk.FastLock));   // remake: the career's Fast Lock
             lockTimeMs = Cheats.LockMs(lockTimeMs);
             cargoScan = scanner != null ? Mathf.Clamp(scanner.Attr(31), 0, 2) : 0;
             ShipScan = scanner != null && scanner.Attr(ScanShipAttr) == 1;

@@ -187,7 +187,8 @@ namespace GoF2Remake.Multiplayer
                     int sep = spec.IndexOf('@');
                     var type = Modding.ModNpcShips.Get(sep < 0 ? spec : spec.Substring(0, sep));
                     if (type == null) return;
-                    Notice(by, DebugSpawner.SpawnNpcType(level, type, sep < 0 ? null : ParseAt(spec.Substring(sep + 1)), typeName, a));
+                    Notice(by, DebugSpawner.SpawnNpcType(level, type, sep < 0 ? null : ParseAt(spec.Substring(sep + 1)), typeName, a,
+                                                         hullFactor: b > 0 ? b / 100f : 1f, gunFactor: c > 0 ? c / 100f : 1f));
                     break;
                 }
                 case Order.Ship:

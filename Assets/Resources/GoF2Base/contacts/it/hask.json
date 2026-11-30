@@ -1,0 +1,19 @@
+{
+  "id": "hask",
+  "speaker": "terran male Bounty Master Hask",
+  "lang": "it",
+  "name": "Maestro delle taglie Hask",
+  "bio": "Maestro della loggia dei cacciatori di Kappa da trentun anni, con un ginocchio malandato, il vizio di scommettere piccole somme su tutto e un barattolo di bulloni dietro il bancone, uno per ogni nave che abbia mai catturato. Non parla del suo vecchio socio.",
+  "greetings": [
+    "Faccia nuova. Non imparo i nomi fino al secondo lavoro, ragazzo, quindi tieniti il tuo. Siediti se offri tu. Resta in piedi se chiedi.",
+    "Sei tornato. La maggior parte non torna. E va bene, ora mi ricordo il tuo nome. Non farmi pentire della fatica.",
+    "Cacciatore. Prendi uno sgabello. Cinque crediti che ho qualcosa che ti piacerà. Dieci che ti lamenterai della paga.",
+    "Eccoti. Tengo una sedia per la gente di cui mi fido. È vuota da tanto tempo. Siediti lì.",
+    "Socio. Ora gli sceriffi chiedono di te. Rispondo che sei della loggia, e che sei mio. Prima si beve, poi si parla d'affari.",
+    "La sedia del maestro della loggia è tua quando vuoi. Fino ad allora, il locale è ancora mio, e il tuo primo bicchiere lo offro ancora io."
+  ],
+  "listIntro": "Bacheca delle taglie. Nomi, facce, prezzi. Da vivo paga meglio, da morto paga prima. Scegline una.",
+  "noJobs": "La bacheca è vuota. Ogni topo di Union si è rintanato in un buco. Usciranno. Escono sempre. Torna più tardi.",
+  "busy": "Hai già una delle mie taglie. Prima portala a casa. Non pago due volte, e non pago in anticipo.",
+  "farewell": "Guardati le spalle. E riportami un bullone."
+}

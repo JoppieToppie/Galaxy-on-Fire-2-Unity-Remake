@@ -1,0 +1,19 @@
+{
+  "id": "vance",
+  "lang": "de",
+  "speaker": "terran female Commander Rhea Vance",
+  "name": "Commander Rhea Vance",
+  "bio": "Kommandantin der Grenzpostenkette der terranischen Navy in Mido, aufgewachsen in den Minen von Kernstal, einst Erster Offizier des verschollenen Schlachtschiffs Resolute. Sie führt ein Hauptbuch auf Papier mit jedem Piloten, den sie verloren hat, und sie trägt nicht gern neue Namen ein.",
+  "greetings": [
+    "Du bist der Freiberufler. Setz dich. Fass den Kaffee nicht an, er ist kalt und er gehört mir. Ich habe Arbeit, und ich zahle pünktlich.",
+    "Streuner. Gut, du bist wiedergekommen. Die meisten Söldner tun das beim zweiten Mal nicht.",
+    "Streuner. Zieh dir einen Stuhl ran. Ich habe etwas, das ich nicht auf der offiziellen Tafel haben will.",
+    "Da bist du. Ich habe aufgehört, meinem eigenen Stab zu trauen, Streuner. Dir traue ich noch. Fürs Protokoll vermerkt.",
+    "Streuner. Die Flotte fragt jetzt namentlich nach dir. Ich sage ihnen, du gehörst zu mir. Setz dich, wir haben einen Krieg zu gewinnen.",
+    "Streuner. Was da draußen auch passiert, dein Name kommt in mein Hauptbuch. In die andere Spalte. Die mit den Lebenden."
+  ],
+  "listIntro": "Hier ist die Tafel. Kurze Sätze, klare Befehle, ehrlicher Lohn. Such dir einen aus.",
+  "noJobs": "Gerade nichts für dich. Die Postenkette ist ruhig. Ich traue Ruhe nicht, aber ich nehme sie. Komm später wieder.",
+  "busy": "Du hast schon meine Befehle. Führ sie aus, dann reden wir. Vance Ende.",
+  "farewell": "Pass auf dein Heck auf, Streuner. Ich zähle jeden, der diese Bar verlässt. Ich würde dich gern zurückkommen zählen."
+}

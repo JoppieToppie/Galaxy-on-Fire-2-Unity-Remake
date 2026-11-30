@@ -244,6 +244,13 @@ namespace GoF2Remake.Multiplayer
                 localId.Value = pendingId;
                 creator.Value = OwnerClientId;
                 SpawnedAt = Time.unscaledTime;
+                // The career's assists for a kill its own game's player made (a remote killer's go with its kill credit).
+                status.OnValueChanged += (was, now) =>
+                {
+                    if (assisted || was.life != Flying || now.life == Flying || now.killer == ulong.MaxValue) return;
+                    assisted = true;
+                    NetCareer.GiveAssists(NetworkObjectId, now.killer);
+                };
             }
             if (IsOwner && creator.Value == NetworkManager.LocalClientId && !handedOver.Value)
             {
@@ -669,6 +676,7 @@ namespace GoF2Remake.Multiplayer
         }
 
         bool credited;   // the server: this ship's kill credit went out (one per proxy: a relaunched ship gets a new one)
+        bool assisted;   // the server: the career's assists for its kill went out
 
         /// <summary>The ship's game says 'shooter' destroyed it: the server passes the credit on once, and only to a player who
         /// hit this ship a moment ago (a modified owner can't hand out kills, or standing changes, to anyone at will).</summary>
@@ -683,6 +691,7 @@ namespace GoF2Remake.Multiplayer
                 return;
             }
             credited = true;
+            if (!assisted) { assisted = true; NetCareer.GiveAssists(NetworkObjectId, shooter); }   // everyone else who hit it a moment ago
             KillCreditRpc(Mathf.Clamp(race, -1, 15), Mathf.Clamp(systemRace, -1, 15), wasHostile, RpcTarget.Single(shooter, RpcTargetUse.Temp));
         }
 
@@ -694,7 +703,8 @@ namespace GoF2Remake.Multiplayer
             if (Shop.SystemOf(NetGame.Db, Session.StationIndex) != 25) Standing.ApplyKill(race, systemRace);   // not in Loma
             if (!wasHostile) return;
             Session.Kills++;
-            if (race == Standing.Pirate) Session.PirateKills++;
+            Career.Note(Deed.Kill);
+            if (race == Standing.Pirate) { Session.PirateKills++; Career.Note(Deed.PirateKill, 1, 0); }
         }
 
         /// <summary>The other players this ship is hostile to (their client ids), for a takeover.</summary>

@@ -1,0 +1,19 @@
+{
+  "id": "vance",
+  "lang": "pt",
+  "speaker": "terran female Commander Rhea Vance",
+  "name": "Comandante Rhea Vance",
+  "bio": "Comandante do piquete de fronteira de Mido da Marinha terrana, criada nas minas de Kernstal, ex-imediata do encouraçado perdido Resolute. Mantém um livro de papel com todos os pilotos que perdeu, e não gosta de acrescentar nomes a ele.",
+  "greetings": [
+    "Você é o freelancer. Sente-se. Não toque no café, está frio e é meu. Tenho trabalho, e pago em dia.",
+    "Desgarrado. Bom, você voltou. A maioria dos mercenários não volta, na segunda vez.",
+    "Desgarrado. Puxe uma cadeira. Tenho uma coisa que não quero no quadro oficial.",
+    "Aí está você. Parei de confiar no meu próprio estado-maior, Desgarrado. Não parei de confiar em você. Anotado para constar.",
+    "Desgarrado. A frota agora pede por você pelo nome. Eu digo que você é meu. Sente-se, temos uma guerra para vencer.",
+    "Desgarrado. Aconteça o que acontecer lá fora, o seu nome vai no meu livro. Na outra coluna. A dos vivos."
+  ],
+  "listIntro": "Eis o quadro. Frases curtas, ordens claras, pagamento honesto. Escolha um.",
+  "noJobs": "Nada para você agora. O piquete está quieto. Não confio no silêncio, mas aceito. Volte mais tarde.",
+  "busy": "Você já tem as minhas ordens. Cumpra-as, depois conversamos. Vance desligando.",
+  "farewell": "Cuide da retaguarda, Desgarrado. Conto todo mundo que sai deste bar. Gostaria de contar você voltando."
+}

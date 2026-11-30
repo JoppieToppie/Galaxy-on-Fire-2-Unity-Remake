@@ -1,0 +1,19 @@
+{
+  "id": "kroll",
+  "lang": "fr",
+  "speaker": "terran male Barnaby Kroll",
+  "name": "Barnaby Kroll",
+  "bio": "Il a commencé en trimballant des caisses sur les docks d'Euclades et possède aujourd'hui la moitié du fret qui transite par Eanya. Il tient tous ses comptes dans un vieux registre cerclé de laiton et n'a jamais oublié une seule dette.",
+  "greetings": [
+    "Barnaby Kroll, Kroll Fret et Change. Assieds-toi si tu veux. Je ne fais pas crédit aux inconnus, mais je les embauche.",
+    "Ah, le pilote qui m'a rapporté mes chiffres. Débit et crédit, pilote. Tu commences à apparaître dans la bonne colonne.",
+    "Voilà mon meilleur fret. Assieds-toi, le thé est midorien et c'est la seule chose qu'ils m'aient jamais payée à temps.",
+    "Pilote. Bien. J'ai arrêté de compter combien de mes vaisseaux tu as ramenés, et pourtant je compte tout.",
+    "Associé. Ne me regarde pas comme ça, j'ai écrit le mot au crayon à côté de ton nom depuis des semaines.",
+    "Mon ami. Ce que tu bois est offert par la maison, et je ne dis jamais ça. Le registre va être furieux."
+  ],
+  "listIntro": "Voici ce qui est inscrit au registre. Chaque contrat a un prix, et la plupart ont une remise. Pas ceux-là.",
+  "noJobs": "Rien au registre pour toi aujourd'hui. Les marchés sont calmes, ce qui, d'expérience, veut dire que quelqu'un prépare un coup.",
+  "busy": "Tu as déjà un de mes contrats en cours. Une écriture à la fois, pilote. Solde-la, ensuite on discute.",
+  "farewell": "Bon vol. La cargaison se remplace. Un bon pilote, c'est un investissement terrible à perdre."
+}

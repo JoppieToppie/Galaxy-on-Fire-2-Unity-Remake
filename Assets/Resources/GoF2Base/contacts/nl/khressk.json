@@ -1,0 +1,19 @@
+{
+  "id": "khressk",
+  "speaker": "vossk male Envoy Kh'ressk",
+  "lang": "nl",
+  "name": "Gezant Kh'ressk",
+  "bio": "Een eenogige veteraan van de Terraanse oorlog die voor de vrede koos en nu namens clan Ressk spreekt in de Hoge Raad. Kerft een kerf in zijn klauwbeschermer voor elke betaalde ereschuld, en vindt dat een grap zo kort moet zijn als een mensenleven.",
+  "greetings": [
+    "Zo. Een zachthuid in een Vossk-bar. Ik ben Kh'ressk. Ik geef geen werk aan vreemden. Ik geef proeven.",
+    "Piloot. Je bent teruggekomen. De meesten niet. Ga zitten. Niet daar, die stoel bijt.",
+    "Kampioen. De bars praten nog steeds over je. Ik laat ze. Dat scheelt mij praten.",
+    "Klingverwant. Ga zitten, drink, en kijk niet naar mijn oog. Ssi'kara zegt dat je ernaar vroeg. Zij vraagt ook te veel.",
+    "Verwant. Goed. De clan is onrustig en ik vertrouw maar weinigen. Jij staat op de lijst. Het is een korte lijst.",
+    "Broedgenoot. Ga zitten. Vannacht praat ik en drink jij, en geen van ons telt de kerven."
+  ],
+  "listIntro": "Dit moet er gebeuren. Eer is een schuld. Kies er een en betaal hem volledig.",
+  "noJobs": "Vandaag niets. De clans zijn stil. Stille clans slijpen iets. Kom later terug.",
+  "busy": "Je draagt al een schuld van mij. Betaal die eerst. Vossk lenen niet twee keer.",
+  "farewell": "Vlieg goed. Sterf oud. Dat is de enige Vossk-zegen die ertoe doet."
+}

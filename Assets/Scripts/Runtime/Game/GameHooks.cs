@@ -132,6 +132,13 @@ namespace GoF2Remake.Data
         public static Action<IEnumerable<string>> ModsScanned;
         /// <summary>A line on the flight HUD's message plate (Achievements.Progress, Hud::hudEventMedal); unset: not in flight.</summary>
         public static Action<string> FlightMessage;
+        /// <summary>Remake multiplayer career (Data.Career.Note): a deed this game noted, for the session (the squad's share of
+        /// a kill, the community goal).</summary>
+        public static Action<Deed, long> CareerDeed;
+        /// <summary>Remake multiplayer: squadmates flying in the player's orbit (the career's wing bonus); unset = none.</summary>
+        public static Func<int> WingmatesNearby;
+        /// <summary>Remake multiplayer: the server-wide renown bonus now (0.2 = +20 %, a world event won); unset = none.</summary>
+        public static Func<float> RenownBonus;
 
         // ---- mod scripts (Modding.ModScripts) ------------------------------------------------------------------------
 

@@ -1,0 +1,19 @@
+{
+  "id": "selimara",
+  "lang": "fr",
+  "speaker": "nivelian female Archivist Sel-Imara",
+  "name": "Archiviste Sel-Imara",
+  "bio": "Gardienne des Archives d'Io Ombak, précise à la troisième décimale et allergique aux suppositions. Il y a trente ans, elle devait partir avec l'expédition perdue de son maître, la Tessellate ; elle avait de la fièvre et est restée à quai, et depuis, elle attend le retour de la Cadence.",
+  "greetings": [
+    "Pour mémoire : je ne te connais pas. Le chef de quai dit que tu es compétent. Il recommande aussi les nouilles du pont quatre, donc je reste mesurée dans mes attentes.",
+    "Encore toi. Bien. Noté. Classé. Assieds-toi, si tu veux ; la chaise est cataloguée, mais tu peux t'en servir.",
+    "Collègue. Oui, je t'appelle comme ça maintenant. Ne rends pas la chose gênante.",
+    "Ah, te voilà. J'ai commencé un dossier à part pour toi. Il s'épaissit. C'est un compliment.",
+    "Mon ami. Je l'ai classé, c'est officiel. Ne le conteste pas, je t'en prie, la paperasse est épouvantable.",
+    "Coauteur. La porte des Archives t'est toujours ouverte, et la mienne aussi, je m'en aperçois. Du thé ? Il est froid. Il est toujours froid. Je l'oublie en lisant."
+  ],
+  "listIntro": "Voici ce dont les Archives ont besoin, par ordre d'urgence. Je les ai classés. Je les classe toujours.",
+  "noJobs": "Rien pour toi aujourd'hui. La Cadence est silencieuse, et les gens de Dross aussi, ce qui m'inquiète davantage. Reviens plus tard.",
+  "busy": "Tu as déjà une de mes demandes en main. Termine-la. Un travail à moitié fini n'est qu'un très long brouillon.",
+  "farewell": "Vole prudemment. Garde les lampes allumées. Et essaie de ne pas finir en note de bas de page."
+}

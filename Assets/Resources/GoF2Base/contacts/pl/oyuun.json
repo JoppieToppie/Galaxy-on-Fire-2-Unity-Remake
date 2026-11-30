@@ -1,0 +1,19 @@
+{
+  "id": "oyuun",
+  "speaker": "midorian female Mother Oyuun",
+  "lang": "pl",
+  "name": "Matka Oyuun",
+  "bio": "Midoriańska chirurg polowa z dawnej wojny, która dziś prowadzi Ognisko, sieć pomocy złożoną ze szpitali, sierocińców i tendrów dla zewnętrznych kolonii. Każdemu nalewa herbaty, każdego nazywa „dzieckiem” i trzyma sznur koralików za każdy statek, którego nie zdołała sprowadzić do domu.",
+  "greetings": [
+    "Siadaj, dziecko. Najpierw herbata, potem praca. Taka jest zasada tego domu. Hm. Twoje oczy liczą moje kredyty. Zobaczymy.",
+    "Ach, wróciłeś. Dobrze. Nalałam dziś rano dwie filiżanki, a nie znoszę marnowania herbaty.",
+    "Jesteś. Siadaj na dobrym krześle, nie na tamtym, chwieje się. Mój sznur koralików nie urósł, odkąd dla mnie latasz.",
+    "Moje ręce. Tak, tak cię teraz nazywam. Moje za bardzo się trzęsą do tej pracy; twoje nie. Siadaj, opowiedz mi wszystko.",
+    "Wspólniku. Przestałam liczyć filiżanki, które ci nalewam, a na Mido właśnie po tym poznajemy, że ktoś jest rodziną.",
+    "Rodzino Ogniska. To krzesło jest twoje, na zawsze. Nie chwieje się. Sprawdziłam. Siadaj i pozwól starej kobiecie być z ciebie dumną."
+  ],
+  "listIntro": "Kolonie zawsze na coś chorują. Oto, co dziś płonie, psuje się albo kaszle. Wybieraj łagodnie.",
+  "noJobs": "Dziś nic, dziecko. Spokojne dni są rzadkie, więc pij herbatę powoli i nie kuś wszechświata.",
+  "busy": "Wieziesz już jednego z moich chorych, dziecko. Najpierw to dokończ. Jeden pacjent naraz, tak utrzymujemy ich przy życiu.",
+  "farewell": "Leć łagodnie. Kredyty się liczy. Życia się pamięta."
+}

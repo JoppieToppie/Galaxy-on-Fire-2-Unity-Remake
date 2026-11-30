@@ -313,7 +313,7 @@ namespace GoF2Remake.Data
             // Modified: a mod drive's own cost (its jumpFx "cellsFactor", x the Khador Drive's, Extreme's x2 included).
             var drive = GoF2Remake.Modding.ModJumpFx.ActiveDrive();
             if (drive != null && drive.cellsFactor != 1f) cells = Mathf.CeilToInt(cells * drive.cellsFactor);
-            return cells;
+            return Career.JumpCells(cells);   // remake: the career's Navigator
         }
 
         public static int CellsInCargo() => Session.Cargo.Find(s => s.item == EnergyCellItem)?.amount ?? 0;

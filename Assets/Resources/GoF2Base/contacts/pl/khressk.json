@@ -1,0 +1,19 @@
+{
+  "id": "khressk",
+  "speaker": "vossk male Envoy Kh'ressk",
+  "lang": "pl",
+  "name": "Wysłannik Kh'ressk",
+  "bio": "Jednooki weteran wojny z Terranami, który wybrał pokój i teraz przemawia w imieniu klanu Ressk w Wysokiej Radzie. Na ochraniaczu pazura wycina nacięcie za każdy spłacony dług honorowy i uważa, że żart powinien być krótki jak ludzkie życie.",
+  "greetings": [
+    "Tak. Miękkoskóry w vosskim barze. Jestem Kh'ressk. Nie daję pracy obcym. Daję próby.",
+    "Pilocie. Wróciłeś. Większość wraca. Siadaj. Nie tam, to krzesło gryzie.",
+    "Czempionie. W barach wciąż o tobie mówią. Pozwalam im. Oszczędza mi to mówienia.",
+    "Bracie ostrza. Siadaj, pij i nie patrz na moje oko. Ssi'kara mówi, że pytałeś. Ona też pyta za dużo.",
+    "Krewniaku. Dobrze. Klan jest niespokojny, a ja ufam niewielu. Jesteś na liście. To krótka lista.",
+    "Bracie z lęgu. Siadaj. Dziś ja mówię, a ty pijesz, i żaden z nas nie liczy nacięć."
+  ],
+  "listIntro": "Oto, co trzeba zrobić. Honor to dług. Wybierz jeden i spłać go w całości.",
+  "noJobs": "Dziś nic. Klany są spokojne. Spokojne klany coś ostrzą. Wróć później.",
+  "busy": "Nosisz już jeden z moich długów. Najpierw spłać ten. Vossk nie pożyczają dwa razy.",
+  "farewell": "Leć dobrze. Umrzyj stary. To jedyne vosskie błogosławieństwo, które ma znaczenie."
+}

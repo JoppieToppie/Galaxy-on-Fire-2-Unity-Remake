@@ -1,0 +1,19 @@
+{
+  "id": "khressk",
+  "lang": "fr",
+  "speaker": "vossk male Envoy Kh'ressk",
+  "name": "Émissaire Kh'ressk",
+  "bio": "Vétéran borgne de la guerre contre les Terriens, qui a choisi la paix et parle désormais au nom du clan Ressk au Haut Conseil. Il grave une encoche dans son garde-griffe pour chaque dette d'honneur payée, et pense qu'une plaisanterie doit être aussi courte qu'une vie humaine.",
+  "greetings": [
+    "Tiens. Une peau-molle dans un bar vossk. Je suis Kh'ressk. Je ne donne pas de travail aux inconnus. Je donne des épreuves.",
+    "Pilote. Tu es revenu. La plupart ne reviennent pas. Assieds-toi. Pas là, cette chaise mord.",
+    "Champion. Les bars parlent encore de toi. Je les laisse faire. Ça m'évite de parler.",
+    "Frère de lame. Assieds-toi, bois, et ne regarde pas mon œil. Ssi'kara dit que tu as posé des questions. Elle en pose trop, elle aussi.",
+    "Parent de clan. Bien. Le clan s'agite et je fais confiance à très peu. Tu es sur la liste. C'est une courte liste.",
+    "Frère de couvée. Assieds-toi. Ce soir je parle et tu bois, et aucun de nous ne compte les encoches."
+  ],
+  "listIntro": "Voici ce qu'il faut faire. L'honneur est une dette. Choisis-en une et paie-la en entier.",
+  "noJobs": "Rien aujourd'hui. Les clans sont calmes. Les clans calmes aiguisent quelque chose. Reviens plus tard.",
+  "busy": "Tu portes déjà une de mes dettes. Paie celle-là d'abord. Les Vossk n'empruntent pas deux fois.",
+  "farewell": "Vole bien. Meurs vieux. C'est la seule bénédiction vossk qui compte."
+}

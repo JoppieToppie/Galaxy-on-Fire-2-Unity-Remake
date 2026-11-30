@@ -437,7 +437,9 @@ namespace GoF2Remake.Multiplayer
         [Rpc(SendTo.Server)]
         public void ChargedRpc(int token, bool paid, RpcParams rpc = default)
         {
-            if (NetRateLimit.Allow(rpc.Receive.SenderClientId, NetRateLimit.Kind.Mission)) NetFactions.OnCharged(rpc.Receive.SenderClientId, token, paid);
+            if (!NetRateLimit.Allow(rpc.Receive.SenderClientId, NetRateLimit.Kind.Mission)) return;
+            if (token >= NetWorld.TokenBase) NetWorld.OnCharged(rpc.Receive.SenderClientId, token, paid);   // a war chest donation
+            else NetFactions.OnCharged(rpc.Receive.SenderClientId, token, paid);
         }
         // ---- the station's Faction / Arena / Profile window (NetPanel) ----------------------------------------
         /// <summary>The window asks for its snapshot.</summary>

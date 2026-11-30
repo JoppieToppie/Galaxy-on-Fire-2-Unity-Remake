@@ -1,0 +1,19 @@
+{
+  "id": "kroll",
+  "speaker": "terran male Barnaby Kroll",
+  "lang": "it",
+  "name": "Barnaby Kroll",
+  "bio": "Ha cominciato trasportando casse sui moli di Euclades e ora possiede metà delle merci che passano per Eanya. Tiene ogni conto in un vecchio registro rilegato in ottone e non ha mai dimenticato un debito.",
+  "greetings": [
+    "Barnaby Kroll, Kroll Freight and Exchange. Siediti, se vuoi. Non faccio credito agli estranei, ma li assumo.",
+    "Ah, il pilota che è tornato con i miei numeri. Dare e avere, pilota. Cominci a comparire nella colonna giusta.",
+    "Ecco il mio miglior carico. Siediti, il tè è midoriano ed è l'unica cosa che mi abbiano mai pagato puntuali.",
+    "Pilota. Bene. Ho smesso di contare quante mie navi hai riportato a casa, e io conto tutto.",
+    "Socio. Non guardarmi così, è da settimane che ho quella parola scritta a matita accanto al tuo nome.",
+    "Amico mio. Qualsiasi cosa tu stia bevendo, offre la casa, e io non lo dico mai. Il registro sarà furioso."
+  ],
+  "listIntro": "Ecco cosa c'è nei libri. Ogni lavoro ha un prezzo, e quasi tutti hanno uno sconto. Questi no.",
+  "noJobs": "Niente nel registro per te oggi. I mercati sono tranquilli, il che per esperienza significa che qualcuno sta tramando qualcosa.",
+  "busy": "Stai già portando uno dei miei lavori. Una voce alla volta, pilota. Chiudila, poi parliamo.",
+  "farewell": "Vola sicuro. Il carico si può sostituire. Perdere un buon pilota è un pessimo investimento."
+}

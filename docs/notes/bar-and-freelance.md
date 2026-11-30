@@ -129,7 +129,8 @@ generator).
   313 at the next docking. Remake mods (2026-11-05, after GoF3's wingmen): a mod crew's ships (wingmen.json,
   `Session.WingmanShips`), a hull's wingman device and the crew's radio lines: docs/notes/mods.md "Mod wingmen".
 - **Crew** (remake, the user's design 2026-11-29, per-game rule `SavedGameRules.Crew` "Crew", off = the original's bar
-  wingmen only; a Remake extra on the New game page; single player only, `Settings.CrewRule` is off in sessions): pilots
+  wingmen only; a Remake extra on the New game page; in a session the session rule "crew" instead, on by default, `-nocrew` (2026-11-30, the
+  user's request: the crew fly as the player's wingmen, which every game already sees)): pilots
   kept from the bars (`Data.Crew`, `CrewMember`, `Session.CrewMembers`, saved `crew` / `crewLost`).
   - **Places**: `Crew.MaxSlots` 3, the original's most (Level::createWingmen: an agent and 0-2 friends), shared with the
     hired guns (`Session.Wingmen`; their offer is refused without room, `crewFull`).

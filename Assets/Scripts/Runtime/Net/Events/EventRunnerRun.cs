@@ -48,6 +48,30 @@ namespace GoF2Remake.Events
                 return best;
             }
 
+            /// <summary>The roles' order: this run's players, the one who took it first, then by client id.</summary>
+            public List<IPilot> Roster()
+            {
+                var list = Players();
+                list.Sort((a, b) => a.OwnerClientId == starter ? (b.OwnerClientId == starter ? 0 : -1) : b.OwnerClientId == starter ? 1
+                                  : a.OwnerClientId.CompareTo(b.OwnerClientId));
+                return list;
+            }
+
+            /// <summary>The nearest of the pilots a selector finds to a point of their orbit (game units; -1: none in space).</summary>
+            public double NearestPilot(string selector, Vector3 gamePoint)
+            {
+                var list = NetCommands.FindTargets(selector, null, out _, out string error);
+                if (list.Count == 0 && error != null && error != NetCommands.NobodyMatches) throw new Exception(error);
+                double best = -1;
+                foreach (var p in list)
+                {
+                    if (!p.InSpace || p.Hull <= 0f) continue;
+                    double d = (World.OrbitScale.ToGame(p.Position) - gamePoint).magnitude;
+                    if (best < 0 || d < best) best = d;
+                }
+                return best;
+            }
+
             /// <summary>The players in the session this run is about.</summary>
             List<IPilot> Players()
             {
@@ -211,16 +235,19 @@ namespace GoF2Remake.Events
 
             // ---- the end of a mission ----
 
-            /// <summary>"complete [reward] [| title]": the reward (an expression; none: the mission's) split evenly across the
-            /// run's players still in the session (a global event: everyone), each share in the reward box under the title
-            /// (default "Mission accomplished!"); then the run ends.</summary>
+            /// <summary>"complete [reward] [| title]": the reward (an expression; none: the mission's) for the run's players still
+            /// in the session, each share in the reward box under the title (default "Mission accomplished!"); then the run ends.
+            /// A bar mission (remake, the user's request 2026-11-29: "push players to play missions together"): every pilot of
+            /// the team gets the whole reward and SquadBonus more for each squadmate (up to 8 pilots), and in a session the
+            /// career's renown and merits by the share (NetCareer.Reward); a global event splits it evenly as before.</summary>
             void Complete(string rewardText, string title)
             {
                 string expr = (rewardText ?? "").Trim();
                 if (expr.Length == 0) expr = info.reward.Length > 0 ? info.reward : "0";
                 double reward = Math.Max(0, Eval(Fill(expr)));
                 var players = Players();
-                long share = players.Count > 0 ? (long)Math.Floor(reward / players.Count) : 0;
+                long share = team != null || record != null ? (long)Math.Floor(reward * SquadFactor(players.Count))
+                           : players.Count > 0 ? (long)Math.Floor(reward / players.Count) : 0;
                 title = NetChat.Clean(Fill(title ?? ""));
                 if (title.Length == 0) title = Localization.Get(216);   // "Mission accomplished!"
                 var was = executing;
@@ -232,8 +259,14 @@ namespace GoF2Remake.Events
                         string id = p.OwnerClientId.ToString(CultureInfo.InvariantCulture);
                         if (share > 0) NetCommands.RunOnServer("reward", $"{id} {share} | {title}", null);
                         else NetCommands.RunOnServer("title", $"{id} {title} for 6", null);
+                        // The career (a session's bar mission): renown and merits by the share.
+                        if (team != null && share > 0 && NetGame.Active && p is NetPlayer np)
+                            NetCareer.Reward(np.OwnerClientId, 0, (int)Math.Min(2500, share / 250), (int)Math.Min(25, share / 12000), null);
                     }
                 }
+                finally { executing = was; }
+                executing = this;
+                try { SquadReport(players, share); }
                 finally { executing = was; }
                 int killed = 0;
                 foreach (int k in kills.Values) killed += k;
@@ -249,6 +282,9 @@ namespace GoF2Remake.Events
                 }
                 End();
             }
+
+            /// <summary>A bar mission's reward per pilot for a team of 'pilots': 1 + SquadBonus x (pilots - 1), pilots 1..8.</summary>
+            public static double SquadFactor(int pilots) => 1.0 + SquadBonus * (Math.Clamp(pilots, 1, 8) - 1);
 
             /// <summary>"fail [title]": the title (default "Mission failed!") on the run's players' screens, then the run ends.</summary>
             void FailMission(string title)

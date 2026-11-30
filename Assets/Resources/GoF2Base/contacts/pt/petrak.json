@@ -1,0 +1,19 @@
+{
+  "id": "petrak",
+  "lang": "pt",
+  "speaker": "terran female Chief Engineer Iva Petrak",
+  "name": "Engenheira-Chefe Iva Petrak",
+  "bio": "Engenheira-chefe dos estaleiros de Lopat, ex-Marinha, direta como uma placa de casco. Doze anos atrás uma comissão da Marinha culpou o reator dela pela perda de um protótipo de porta-naves, e desde então ela nunca parou de medir aquele veredito em busca de falhas.",
+  "greetings": [
+    "Você voa? Bom. Sente-se, não bata continência. Meço pessoas como peças: pelas tolerâncias.",
+    "Você voltou. Gente que volta é mais rara que bobinas boas.",
+    "Faísca. Sim, agora esse é o seu nome. O estaleiro decidiu. Eu não impedi.",
+    "Aí está você. Pus a chaleira no fogo. Eu não costumo pôr a chaleira no fogo.",
+    "Sócio. Puxe um caixote. Tenho um problema com o seu nome nele.",
+    "Faísca. O estaleiro agora para por você, sabia? Eu também. Sente-se, o chá está quente."
+  ],
+  "listIntro": "Ordens de serviço. Leia duas vezes, escolha uma. Meça duas vezes, queime uma.",
+  "noJobs": "Nada no quadro. Tudo está aguentando. Isso nunca dura, então aproveite.",
+  "busy": "Você já está num dos meus. Termine-o. Trabalho pela metade é como as naves se desmancham.",
+  "farewell": "Voe dentro da tolerância. E traga as peças das minhas naves inteiras. As suas também."
+}

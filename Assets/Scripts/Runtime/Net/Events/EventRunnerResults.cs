@@ -81,6 +81,8 @@ namespace GoF2Remake.Events
                 kills.Clear();
                 alive.Clear();
                 outOfFight.Clear();
+                downs.Clear();
+                downNow.Clear();
                 countedKills.Clear();
                 points.Clear();
                 scoreMode = ScoreMode.Time;
@@ -107,7 +109,11 @@ namespace GoF2Remake.Events
                 }
                 foreach (var p in EventHost.Pilots)
                 {
-                    if (p == null || !p.IsSpawned || !InScope(p) || outOfFight.Contains(p.OwnerClientId) || !p.InSpace) continue;
+                    if (p == null || !p.IsSpawned || !InScope(p) || !p.InSpace) continue;
+                    ulong id = p.OwnerClientId;
+                    if (p.Hull <= 0f) { if (downNow.Add(id)) { downs.TryGetValue(id, out int d); downs[id] = d + 1; } }
+                    else downNow.Remove(id);
+                    if (outOfFight.Contains(id)) continue;
                     if (p.Hull <= 0f) { if (alive.ContainsKey(p.OwnerClientId)) outOfFight.Add(p.OwnerClientId); continue; }
                     alive.TryGetValue(p.OwnerClientId, out float a);
                     alive[p.OwnerClientId] = a + dt;
@@ -117,6 +123,36 @@ namespace GoF2Remake.Events
             /// <summary>@survivors: a player alive in space who has been in this event's fight and never destroyed in it.</summary>
             public bool Survived(IPilot p) =>
                 !ended && p != null && InScope(p) && p.InSpace && p.Hull > 0f && alive.ContainsKey(p.OwnerClientId) && !outOfFight.Contains(p.OwnerClientId);
+
+            /// <summary>Remake (the user's request 2026-11-30: missions that use what multiplayer can do): a squad's mission done,
+            /// every pilot's score (the event's ships destroyed + its points) and times downed to the team, and the top pilot
+            /// (the best score, then the fewest downs; a tie shares it) TopPilotBonus of the share more. Nothing for one pilot.</summary>
+            void SquadReport(List<IPilot> players, long share)
+            {
+                if (team == null || players.Count < 2) return;
+                var rows = new List<(IPilot p, double score, int downs)>();
+                foreach (var p in players)
+                {
+                    ulong id = p.OwnerClientId;
+                    kills.TryGetValue(id, out int k);
+                    points.TryGetValue(id, out double pts);
+                    downs.TryGetValue(id, out int d);
+                    rows.Add((p, k + pts, d));
+                }
+                rows.Sort((a, b) => a.score != b.score ? b.score.CompareTo(a.score) : a.downs.CompareTo(b.downs));
+                var parts = new List<string>();
+                foreach (var r in rows)
+                    parts.Add(string.Format(X("mpSquadRow", "{0} {1} pts, {2} down"), r.p.DisplayName, Format(r.score), r.downs));
+                NoticeScope(string.Format(X("mpSquadReport", "Squad report: {0}."), string.Join(" · ", parts)));
+                if (rows[0].score <= 0) return;
+                long bonus = (long)Math.Floor(share * TopPilotBonus);
+                foreach (var r in rows)
+                {
+                    if (r.score != rows[0].score || r.downs != rows[0].downs) break;
+                    if (bonus > 0) NetCommands.RunOnServer("credits", r.p.OwnerClientId.ToString(CultureInfo.InvariantCulture) + " " + bonus, null);
+                    NoticeScope(string.Format(X("mpSquadTop", "{0} is the squad's top pilot: +{1} cr."), r.p.DisplayName, bonus.ToString("N0", CultureInfo.InvariantCulture)));
+                }
+            }
 
             static string Clock(float seconds)
             {

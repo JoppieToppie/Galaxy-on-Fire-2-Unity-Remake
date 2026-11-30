@@ -91,12 +91,12 @@ namespace GoF2Remake.Flight
             sfx.playOnAwake = false;
             sfx.spatialBlend = 0f;
 
-            int hull = Modding.ModShipKits.Armor(db.Ship(Session.ShipIndex), 100) + 40 * Session.ModLevel(0);   // Ship::getMaxHP: +40 per mod 0
+            int hull = Career.HullPoints(Modding.ModShipKits.Armor(db.Ship(Session.ShipIndex), 100) + 40 * Session.ModLevel(0));   // Ship::getMaxHP: +40 per mod 0 (remake: the career's Reinforced Hull, ship mastery)
             var shieldItem = Shop.FirstMounted(db, 9);
             var armorItem = Shop.FirstMounted(db, 10);
             var repair = Shop.FirstMounted(db, 15);
-            int shield = shieldItem != null ? shieldItem.Attr(18) : 0;
-            shieldRechargeMs = shieldItem != null ? shieldItem.Attr(19) : 0;
+            int shield = shieldItem != null ? Career.ShieldPoints(shieldItem.Attr(18)) : 0;   // remake: Shield Tuning, ship mastery
+            shieldRechargeMs = shieldItem != null ? Career.ShieldRechargeMs(shieldItem.Attr(19)) : 0;   // remake: Shield Recharge
             int armor = armorItem != null ? armorItem.Attr(20) : 0;
             HasShield = shield > 0;
             HasArmor = armor > 0;
@@ -150,12 +150,12 @@ namespace GoF2Remake.Flight
             float hullShare = Hp.maxHull > 0 ? (float)Hp.hull / Hp.maxHull : 1f;
             float shieldShare = Hp.maxShield > 0 ? Hp.shield / Hp.maxShield : 1f;
             float armorShare = Hp.maxArmor > 0 ? (float)Hp.armor / Hp.maxArmor : 1f;
-            int hull = Modding.ModShipKits.Armor(db.Ship(Session.ShipIndex), 100) + 40 * Session.ModLevel(0);
+            int hull = Career.HullPoints(Modding.ModShipKits.Armor(db.Ship(Session.ShipIndex), 100) + 40 * Session.ModLevel(0));
             var shieldItem = Shop.FirstMounted(db, 9);
             var armorItem = Shop.FirstMounted(db, 10);
             var repair = Shop.FirstMounted(db, 15);
-            int shield = shieldItem != null ? shieldItem.Attr(18) : 0;
-            shieldRechargeMs = shieldItem != null ? shieldItem.Attr(19) : 0;
+            int shield = shieldItem != null ? Career.ShieldPoints(shieldItem.Attr(18)) : 0;   // remake: Shield Tuning, ship mastery
+            shieldRechargeMs = shieldItem != null ? Career.ShieldRechargeMs(shieldItem.Attr(19)) : 0;   // remake: Shield Recharge
             int armor = armorItem != null ? armorItem.Attr(20) : 0;
             HasShield = shield > 0;
             HasArmor = armor > 0;

@@ -73,6 +73,8 @@ namespace GoF2Remake.Multiplayer
         readonly NetworkVariable<FixedString4096Bytes> coopStory = new NetworkVariable<FixedString4096Bytes>();   // the leader's story (CoopCampaign.State)
         readonly NetworkVariable<bool> coopStarted = new NetworkVariable<bool>(true);   // a new co-op campaign: false while the crew gathers (NetCoop's lobby)
         readonly NetworkVariable<byte> economy = new NetworkVariable<byte>();   // NetSession.Economy (EconomyCode): Android but in a co-op campaign
+        readonly NetworkVariable<double> utcBase = new NetworkVariable<double>();   // the server's UTC seconds minus its ServerTime (NetSession.UtcSeconds)
+        readonly NetworkVariable<FixedString4096Bytes> world = new NetworkVariable<FixedString4096Bytes>();   // NetWorld's published state (JSON)
         /// <summary>Server, co-op: the players whose story conversation is open (the leader's level holds in their orbit).</summary>
         readonly Dictionary<ulong, float> coopDialogs = new Dictionary<ulong, float>();
         readonly Dictionary<int, HashSet<int>> destroyed = new Dictionary<int, HashSet<int>>();
@@ -223,6 +225,8 @@ namespace GoF2Remake.Multiplayer
                 cratePrefab = Resources.Load<GameObject>($"{NetGame.PrefabFolder}/NetCrate");
                 NetRateLimit.Reset();
                 NetTrade.Reset();
+                utcBase.Value = System.DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0 - NetworkManager.ServerTime.Time;
+                NetWorld.ServerStart();   // operations, world events, the weekly board
             }
             // The session's Pirate activity board on every game (the host's too), now and whenever the server changes it.
             pirateBoard.OnValueChanged += (_, now) => PirateReports.ApplyShared(now.ToString());
@@ -357,6 +361,7 @@ namespace GoF2Remake.Multiplayer
             NetStock.Flush();   // the shared stock that arrived, applied between frames (every player)
             NetTradeClient.Tick();   // this player's trade offer goes out, kept within the hold
             NetCoop.Tick(this);   // a co-op campaign: the leader's story out, a guest's catch-up and progress
+            NetCareer.Tick(this);   // the career: the card, a minute beside squadmates, deeds for the server
             if (!IsServer || !IsSpawned) return;
             NetTrade.Tick();      // trade requests and trades that ran out, sides that left the hangar
             NetAudit.Tick();      // the shop runs that stopped, into the money log
@@ -372,6 +377,7 @@ namespace GoF2Remake.Multiplayer
             UpdatePendingSpawns();   // their senders' places arrived
             UpdateOrbitRunners();    // who runs each orbit, the ships of one who left handed on
             EventRunner.Tick();   // a running event
+            NetWorld.Tick();      // operations, world events, the weekly board
             if ((sweepTimer -= Time.unscaledDeltaTime) > 0f) return;
             sweepTimer = SweepSeconds;
             NetRateLimit.Tick();   // the clients that kept flooding go

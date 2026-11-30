@@ -16,6 +16,20 @@ namespace GoF2Remake.Events
     {
         // ---- files --------------------------------------------------------------------------------------------
 
+        /// <summary>A client's name for its contact: the speaker words without their race and gender ("terran female Ilse
+        /// Varga" -> "Ilse Varga").</summary>
+        static string ContactName(string client)
+        {
+            var words = new List<string>((client ?? "").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries));
+            while (words.Count > 1 && Array.IndexOf(SpeakerWords, words[0].ToLowerInvariant()) >= 0) words.RemoveAt(0);
+            return string.Join(" ", words);
+        }
+
+        static readonly string[] SpeakerWords = { "terran", "vossk", "nivelian", "midorian", "pirate", "void", "male", "female" };
+
+        /// <summary>The Events folders (the world director's .gof2world files go there too, NetWorld).</summary>
+        public static IEnumerable<string> EventFolders() => Folders();
+
         static IEnumerable<string> Folders()
         {
             yield return Path.Combine(GoF2Remake.GamePaths.Data, "Events");
@@ -267,9 +281,16 @@ namespace GoF2Remake.Events
                         break;
                     }
                     case "kind":
-                        info.kind = v.Equals("quest", StringComparison.OrdinalIgnoreCase) ? 2 : v.Equals("mission", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+                        info.kind = v.Equals("quest", StringComparison.OrdinalIgnoreCase) ? 2 : v.Equals("mission", StringComparison.OrdinalIgnoreCase) ? 1
+                                  : v.Equals("encounter", StringComparison.OrdinalIgnoreCase) ? 3 : 0;
                         break;
                     case "starts": info.starts = v; break;
+                    case "where":
+                        info.where = v.Equals("docked", StringComparison.OrdinalIgnoreCase) ? "docked" : v.Equals("any", StringComparison.OrdinalIgnoreCase) ? "any" : "space";
+                        break;
+                    case "weight":
+                        if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out int wt)) info.weight = Mathf.Clamp(wt, 0, 1000);
+                        break;
                     case "once": info.once = v.Length == 0 || v == "1" || v.Equals("true", StringComparison.OrdinalIgnoreCase); break;
                     case "repeat":
                         if (double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out double rm)) info.repeatMinutes = Mathf.Max(0f, (float)rm);
@@ -280,6 +301,19 @@ namespace GoF2Remake.Events
                         break;
                     case "chance":
                         if (double.TryParse(v.TrimEnd('%'), NumberStyles.Float, CultureInfo.InvariantCulture, out double pc)) info.chance = Mathf.Clamp((int)Math.Round(pc), 0, 100);
+                        break;
+                    case "contact":
+                        info.contact = v.Trim().ToLowerInvariant();
+                        if (info.contact.Length > 0 && info.client.Length > 0 && !Contacts.Names.ContainsKey(info.contact)) Contacts.Names[info.contact] = ContactName(info.client);
+                        break;
+                    case "replevel":
+                        if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out int rl)) info.repLevel = Mathf.Clamp(rl, 0, Contacts.MaxLevel);
+                        break;
+                    case "difficulty":
+                        if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out int df)) info.difficulty = Mathf.Clamp(df, 1, 5);
+                        break;
+                    case "repgain":
+                        if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out int rg)) info.repGain = Mathf.Clamp(rg, 0, 1000);
                         break;
                     case "stations":
                         foreach (string part in v.Split(','))

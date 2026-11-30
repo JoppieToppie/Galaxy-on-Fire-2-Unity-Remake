@@ -164,6 +164,8 @@ namespace GoF2Remake.UI
                 ChatView.Attach(gameObject, safeArea ?? root);   // multiplayer chat
                 SquadView.Attach(gameObject, safeArea ?? root, level != null && level.Layout != null ? level.Layout.stationIndex : -1);   // squad, pilots here
                 MultiplayerWindow.Attach(gameObject, safeArea ?? root);   // the Faction / Arena / Profile window
+                worldBanner?.Remove();
+                worldBanner = new WorldBanner(safeArea ?? root, true);   // the battles, the operation's goal
             }
 
             InputGlyph.TrackHintsOption(hints, new Vector2(100f, 100f));   // the row's bottom right (.station-hints)
@@ -512,6 +514,7 @@ namespace GoF2Remake.UI
         // Read every frame and written only when a value changed. Hidden under the hangar, Missions and Status windows
         // (StationMenu.uss) and with the rest of the menu under the star map and while it is flown away.
         Label fundsCargo, fundsCredits, fundsLevel;
+        WorldBanner worldBanner;   // multiplayer: the battles, the operation's goal (WorldBanner)
         string shownLevel;
         long shownCredits = long.MinValue;   // remake: 64-bit credits
         int shownLoad = int.MinValue, shownMaxLoad = int.MinValue;

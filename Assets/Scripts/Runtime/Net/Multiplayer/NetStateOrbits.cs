@@ -136,6 +136,14 @@ namespace GoF2Remake.Multiplayer
         /// <summary>Server: 'shooter' hit 'target' within the last 'seconds'.</summary>
         internal bool HitRecently(ulong target, ulong shooter, float seconds) =>
             hits.TryGetValue((target, shooter), out float t) && Time.unscaledTime - t <= seconds;
+        /// <summary>Server: every player who hit 'target' within the last 'seconds' (assists, NetCareer.GiveAssists).</summary>
+        internal List<ulong> RecentShooters(ulong target, float seconds)
+        {
+            var list = new List<ulong>();
+            float now = Time.unscaledTime;
+            foreach (var kv in hits) if (kv.Key.target == target && now - kv.Value <= seconds) list.Add(kv.Key.shooter);
+            return list;
+        }
         // ---- asteroids --------------------------------------------------------------------------------------
         /// <summary>A player destroyed asteroid 'index' of 'station' (shot, mined, rammed): only a player flying there (else
         /// one client could empty every field of the session).</summary>

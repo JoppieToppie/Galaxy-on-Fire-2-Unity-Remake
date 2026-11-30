@@ -65,6 +65,7 @@ namespace GoF2Remake.UI
         SpaceLevel level;
         Mining mining;
         MiningView miningView;
+        WorldBanner worldBanner;   // multiplayer: the next / running battle (WorldBanner)
         ObjectDocking docking;
         HackingView hackingView;
         Label transferCounter;
@@ -292,6 +293,8 @@ namespace GoF2Remake.UI
 
             HookPress(dockPrompt, null, Interact);
             miningView = new MiningView(root);
+            worldBanner?.Remove();
+            worldBanner = new WorldBanner(safeArea ?? root, false);
             readout = new HudReadout(safeArea);
             challengeView = new ChallengeView(safeArea);   // the Supernova Challenge's score and combo
             hackingView = new HackingView(root);
@@ -486,6 +489,9 @@ namespace GoF2Remake.UI
             }
             // Remake (the user's request 2026-11-29): a level gained in flight (a kill, ore) on the message plate.
             if (Time.frameCount % 30 == 0 && PlayerLevel.LevelUp() is string up && Settings.ShowPlayerLevel) miningView?.ShowMessage(up, 2);
+            // Remake multiplayer: the career's rank-up on the message plate, the world's battle banner.
+            if (Time.frameCount % 30 == 15 && Career.RankUp() is string rankUp) miningView?.ShowMessage(rankUp, 2);
+            worldBanner?.Tick();
             // The layout first: the Mod Builder's space screen below shares this panel and its scale.
             if (lastScreen != ScreenSize() || lastSafeArea != Screen.safeArea || lastLayout != UiLayout.Revision) UpdateLayout();
             // Remake: the Mod Builder's work in space (Stations, Weapon fx): its own screen instead of the HUD.

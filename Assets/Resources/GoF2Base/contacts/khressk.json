@@ -1,0 +1,18 @@
+{
+  "id": "khressk",
+  "speaker": "vossk male Envoy Kh'ressk",
+  "name": "Envoy Kh'ressk",
+  "bio": "A one-eyed veteran of the Terran war who chose the peace and now speaks for Clan Ressk on the High Council. Carves a notch in his claw-guard for every debt of honour paid, and believes a joke should be as short as a human life.",
+  "greetings": [
+    "So. A soft-skin in a Vossk bar. I am Kh'ressk. I do not give work to strangers. I give tests.",
+    "Pilot. You came back. Most do not. Sit. Not there, that chair bites.",
+    "Champion. The bars still talk about you. I let them. It saves me talking.",
+    "Blade-kin. Sit, drink, and do not look at my eye. Ssi'kara says you were asking. She asks too much as well.",
+    "Kin. Good. The clan is restless and I trust very few. You are on the list. It is a short list.",
+    "Brood-sibling. Sit. Tonight I talk and you drink, and neither of us counts the notches."
+  ],
+  "listIntro": "Here is what needs doing. Honour is a debt. Pick one and pay it in full.",
+  "noJobs": "Nothing today. The clans are quiet. Quiet clans are sharpening something. Come back later.",
+  "busy": "You already carry one of my debts. Pay that one first. Vossk do not borrow twice.",
+  "farewell": "Fly well. Die old. That is the only Vossk blessing that matters."
+}

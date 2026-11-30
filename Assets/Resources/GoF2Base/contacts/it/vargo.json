@@ -1,0 +1,19 @@
+{
+  "id": "vargo",
+  "speaker": "pirate male Vargo Ruz",
+  "lang": "it",
+  "name": "Vargo Ruz",
+  "bio": "Gestiva metà della malavita di Weymire finché il suo socio Dace Morrow non lo vendette alla Marina Terran otto anni fa. Di nuovo al suo tavolo d'angolo a Himo, con una ciotola di pistacchi e un registro, e ogni debito messo per iscritto.",
+  "greetings": [
+    "Siediti, pilota. Non quella sedia, quella. Mi piace vedere la porta. Allora, chi ti manda, e cosa gli devi?",
+    "Ah, il mio amico della gara. Pistacchio? Avanti, sono pagati. Tutto a questo tavolo è pagato, prima o poi.",
+    "Ecco il pilota che non perde il mio carico. Siediti. Stanotte la casa è di umore generoso.",
+    "Socio. Attento ai gusci, li conto. Tamsin dice che sei l'unico di noi che dorme la notte. Lo trovo sospetto.",
+    "Sei entrato e tutto il locale ha fatto silenzio. Otto anni ho aspettato quel silenzio, e ora è per te. Siediti, socio, la sedia buona.",
+    "Famiglia. A questo tavolo c'è un posto con il tuo nome inciso sopra. L'ho fatto io, con il vecchio coltello di Dace. Tutto è un debito, e non finirò mai di ripagarti."
+  ],
+  "listIntro": "Ecco cosa c'è nel registro. Scegli una pagina. Ognuna paga, e ognuna costa qualcosa a qualcuno. Preferibilmente a Dace.",
+  "noJobs": "Stanotte il registro è tranquillo. Prendi un pistacchio, bevi qualcosa, torna quando la casa avrà una mano da distribuire.",
+  "busy": "Hai già in mano una delle mie carte. Prima giocala fino in fondo. Non mi piacciono i fili sciolti; diventano cappi.",
+  "farewell": "Va' con prudenza. Tutto è un debito, e mi dispiacerebbe riscuotere il tuo da un relitto."
+}

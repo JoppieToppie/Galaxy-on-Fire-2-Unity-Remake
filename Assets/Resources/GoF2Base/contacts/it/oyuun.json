@@ -1,0 +1,19 @@
+{
+  "id": "oyuun",
+  "speaker": "midorian female Mother Oyuun",
+  "lang": "it",
+  "name": "Madre Oyuun",
+  "bio": "Chirurga da campo midoriana della vecchia guerra che ora dirige il Focolare, una rete di soccorso fatta di ospedali, orfanotrofi e navi appoggio per le colonie esterne. Versa il tè a tutti, chiama tutti \"creatura\" e tiene un filo di perline per ogni nave che non è riuscita a riportare a casa.",
+  "greetings": [
+    "Siediti, creatura. Prima il tè, poi il lavoro. È la regola di questa casa. Mm. I tuoi occhi stanno contando i miei crediti. Vedremo.",
+    "Ah, sei tornato. Bene. Stamattina ho versato due tazze e odio sprecare il tè.",
+    "Eccoti. Siediti sulla sedia buona, non su quella, traballa. Le mie perline sono rimaste della stessa lunghezza da quando voli per me.",
+    "Mani mie. Sì, ora ti chiamo così. Le mie tremano troppo per questo lavoro; le tue no. Siediti, raccontami tutto.",
+    "Socio. Ho smesso di contare le tazze che ti verso, e su Mido è così che sappiamo che qualcuno è di famiglia.",
+    "Sangue del Focolare. Quella sedia è tua, per sempre. Non traballa. Ho controllato. Siediti, e lascia che una vecchia sia fiera di te."
+  ],
+  "listIntro": "Le colonie hanno sempre qualche malanno. Ecco cosa brucia, si rompe o tossisce oggi. Scegli con gentilezza.",
+  "noJobs": "Niente oggi, creatura. I giorni tranquilli sono rari, quindi bevi il tuo tè con calma e non tentare l'universo.",
+  "busy": "Stai già portando uno dei miei malati, creatura. Prima finisci quello. Un paziente alla volta, è così che li teniamo in vita.",
+  "farewell": "Va' con gentilezza. I crediti si contano. Le vite si ricordano."
+}

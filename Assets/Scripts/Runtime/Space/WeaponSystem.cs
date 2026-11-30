@@ -422,8 +422,8 @@ namespace GoF2Remake.Flight
                 if (!secondary)
                 {
                     // Level::createPlayer: damage = int(attr9 * damageFactor), reload = int(attr11 * fireRate), type-0 items only.
-                    gun.damage = (int)(gun.damage * damageFactor);
-                    gun.reloadMs = Mathf.Max(1f, (int)(gun.reloadMs * fireRate));
+                    gun.damage = (int)(gun.damage * damageFactor * Career.More(Perk.Gunnery));   // remake: the career's Gunnery
+                    gun.reloadMs = Mathf.Max(1f, (int)(gun.reloadMs * fireRate * Career.Less(Perk.RapidLoader)));   // ... and Rapid Loader
                 }
                 if (gun.isBeam) gun.AutoAim = BeamTarget;
                 if (gun.beamRadius > 0f) gun.BeamSweeps = t => t.isShip ? t.hostileToPlayer || t == LockTarget : !t.friendToPlayer;   // remake mods: a wide beam

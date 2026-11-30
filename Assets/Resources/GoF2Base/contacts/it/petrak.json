@@ -1,0 +1,19 @@
+{
+  "id": "petrak",
+  "speaker": "terran female Chief Engineer Iva Petrak",
+  "lang": "it",
+  "name": "Capo ingegnere Iva Petrak",
+  "bio": "Capo ingegnere dei cantieri di Lopat, ex Marina, schietta come una piastra di scafo. Dodici anni fa una commissione della Marina diede la colpa al suo reattore per la perdita di una portaerei prototipo, e lei non ha mai smesso di cercare i difetti di quel verdetto.",
+  "greetings": [
+    "Sai volare? Bene. Siediti, niente saluto militare. Misuro le persone come i pezzi: dalle loro tolleranze.",
+    "Sei tornato. La gente che torna è più rara delle bobine buone.",
+    "Scintilla. Sì, ora ti chiami così. L'ha deciso il cantiere. Non li ho fermati.",
+    "Eccoti. Ho messo su il bollitore. Di solito non metto su il bollitore.",
+    "Socio. Prendi una cassa. Ho un problema con sopra il tuo nome.",
+    "Scintilla. Ora il cantiere si ferma per te, sai. E anch'io. Siediti, il tè è caldo."
+  ],
+  "listIntro": "Ordini di lavoro. Leggili due volte, scegli una volta. Misura due volte, taglia una.",
+  "noJobs": "Niente in bacheca. Tutto regge. Non dura mai, quindi goditela.",
+  "busy": "Sei già su uno dei miei. Finiscilo. Il lavoro fatto a metà è il modo in cui le navi vanno in pezzi.",
+  "farewell": "Vola entro le tolleranze. E riportami i pezzi delle mie navi tutti interi. Anche i tuoi."
+}

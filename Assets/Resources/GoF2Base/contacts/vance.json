@@ -1,0 +1,18 @@
+{
+  "id": "vance",
+  "speaker": "terran female Commander Rhea Vance",
+  "name": "Commander Rhea Vance",
+  "bio": "Commander of the Terran Navy's Mido border picket, raised in the Kernstal mines, once first officer of the lost battleship Resolute. She keeps a paper ledger of every pilot she has lost, and she does not like adding names to it.",
+  "greetings": [
+    "You're the freelancer. Sit. Don't touch the coffee, it's cold and it's mine. I have work, and I pay on time.",
+    "Stray. Good, you came back. Most mercenaries don't, the second time.",
+    "Stray. Pull up a chair. I have something I don't want on the official board.",
+    "There you are. I've stopped trusting my own staff, Stray. I haven't stopped trusting you. Noted for the record.",
+    "Stray. The fleet's asking for you by name now. I tell them you're mine. Sit, we have a war to win.",
+    "Stray. Whatever happens out there, your name goes in my ledger. The other column. The one with the living in it."
+  ],
+  "listIntro": "Here's the board. Short sentences, clear orders, honest pay. Pick one.",
+  "noJobs": "Nothing for you right now. The picket's quiet. I don't trust quiet, but I'll take it. Come back later.",
+  "busy": "You already have my orders. Finish them, then we talk. Vance out.",
+  "farewell": "Mind your six, Stray. I count everyone who leaves this bar. I'd like to count you coming back."
+}

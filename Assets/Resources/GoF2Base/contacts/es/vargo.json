@@ -1,0 +1,19 @@
+{
+  "id": "vargo",
+  "lang": "es",
+  "speaker": "pirate male Vargo Ruz",
+  "name": "Vargo Ruz",
+  "bio": "Dirigía la mitad de los bajos fondos de Weymire hasta que su socio Dace Morrow lo vendió a la armada terránea hace ocho años. Ha vuelto a su mesa del rincón en Himo con un cuenco de pistachos y un libro de cuentas, con todas las deudas apuntadas.",
+  "greetings": [
+    "Siéntate, piloto. En esa silla no, en esa. Me gusta ver la puerta. Bien, ¿quién te envía, y qué le debes?",
+    "Ah, mi amigo de la carrera. ¿Un pistacho? Venga, están pagados. Todo en esta mesa está pagado, tarde o temprano.",
+    "Ahí está el piloto que no pierde mi carga. Siéntate. La casa está generosa esta noche.",
+    "Socio. Cuidado con las cáscaras, las cuento. Tamsin dice que eres el único de nosotros que duerme por las noches. Eso me parece sospechoso.",
+    "Entraste y todo el bar se quedó en silencio. Ocho años esperé ese silencio, y ahora es para ti. Siéntate, socio, en la silla buena.",
+    "Familia. Hay un asiento en esta mesa con tu nombre grabado. Lo hice yo mismo, con el viejo cuchillo de Dace. Todo es una deuda, y nunca terminaré de pagarte la tuya."
+  ],
+  "listIntro": "Esto es lo que hay en el libro. Elige una página. Todas pagan, y todas le cuestan algo a alguien. A ser posible, a Dace.",
+  "noJobs": "El libro está tranquilo esta noche. Cómete un pistacho, bebe algo y vuelve cuando la casa tenga una mano que repartir.",
+  "busy": "Ya tienes una de mis cartas en la mano. Juégala primero. No me gustan los cabos sueltos; se convierten en sogas.",
+  "farewell": "Ve con cuidado. Todo es una deuda, y no me gustaría cobrar la tuya de un pecio."
+}

@@ -248,6 +248,9 @@ namespace GoF2Remake.UI
                 fundsLevel.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
             }
             if (PlayerLevel.LevelUp() is string up && show) ShowToast(up);
+            // Remake multiplayer: the career's rank-up and the world's banner.
+            if (Career.RankUp() is string rank) ShowToast(rank);
+            worldBanner?.Tick();
         }
     }
 }

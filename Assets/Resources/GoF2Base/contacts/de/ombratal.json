@@ -1,0 +1,19 @@
+{
+  "id": "ombratal",
+  "lang": "de",
+  "speaker": "nivelian male Seer Ombra-Tal",
+  "name": "Seher Ombra-Tal",
+  "bio": "Vierzig Jahre Astronom der nivelianischen Tiefenvermessung, heute ein alter Mann mit sehr guten Empfängern in einer stillen Ecke der Lounge von Gome C. Die Händler nennen ihn einen Seher; er nennt Geister Maschinen mit schlechten Manieren.",
+  "greetings": [
+   "Setz dich, Pilot. Leise, wenn du kannst. Ich lausche gerade etwas.",
+   "Ah. Der Pilot mit den ruhigen Händen. Der Tee ist bitter, und die Nachrichten auch.",
+   "Lauscher. Setz dich. Ich habe dir eine Tasse eingeschenkt, bevor du hereinkamst; ich habe deine Triebwerke im Dock gehört.",
+   "Du bist gekommen. Gut. Den meisten meiner Instrumente traue ich nicht mehr, aber dir traue ich noch.",
+   "Mein Freund. Setz dich zu mir. Der Himmel ist heute Nacht sehr laut, und ich höre ihn lieber nicht allein.",
+   "Da bist du. Der alte Mann und sein letzter Lauscher. Was jetzt auch aus dem Dunkel kommt, wir begegnen ihm gemeinsam."
+  ],
+  "listIntro": "Erst zuhören, dann schießen. Das hat das Dunkel in letzter Zeit gesagt.",
+  "noJobs": "Heute Nacht nichts. Der Himmel ist still, und das beunruhigt mich mehr als Lärm. Trink deinen Tee und komm später wieder.",
+  "busy": "Du jagst schon einen meiner Geister. Bring es zu Ende. Geister lassen sich nicht gern warten, und ich auch nicht.",
+  "farewell": "Flieg leise. Und denk daran: Jeder Geist wird von jemandem gebaut."
+}

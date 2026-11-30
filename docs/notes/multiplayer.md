@@ -237,7 +237,8 @@ Single player is untouched: every multiplayer path runs only while `NetGame.Acti
   wins), before a mod ship's or campaign's; the Options row then says "Now set by the multiplayer session". The other players' rows are
   hidden (`OptionsCatalog.SessionRule`, `NetRules.ClientLocked`). Options that only change what one player sees or how
   they steer (target lock, salvage markers, cameras, dialogue, hints) stay each player's own.
-- **Medals** are off in sessions (`Achievements.Check` / `Elite` award nothing, the Status window hides the medal column).
+- **Medals** in sessions follow the session rule "medals" (on by default since 2026-11-29, multiplayer-progression.md;
+  off: `Achievements.Check` / `Elite` award nothing, the Status window hides the medal column).
 - **Off while a session runs**: the game pausing (the pause menu and dialogs keep `Time.timeScale` at 1; fast-forward is a cruise mode, see "Navigation";
   the flight controls stop instead while a menu, conversation or map is open, `Navigation.InputHalted`; the pause menu
   doesn't mute the sound), the Time Extender (the world can't slow for one player; nothing sells or drops it in a

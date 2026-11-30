@@ -1,0 +1,19 @@
+{
+  "id": "hask",
+  "lang": "fr",
+  "speaker": "terran male Bounty Master Hask",
+  "name": "Maître chasseur Hask",
+  "bio": "Maître de la loge des chasseurs de Kappa depuis trente et un ans, avec un genou en vrac, la manie de parier des petites sommes sur tout et, derrière le comptoir, un bocal de boulons : un pour chaque vaisseau qu'il a ramené. Il ne parle pas de son ancien associé.",
+  "greetings": [
+    "Nouvelle tête. Je n'apprends les noms qu'au deuxième contrat, gamin, alors garde le tien. Assieds-toi si tu paies la tournée. Reste debout si tu viens demander.",
+    "T'es revenu. La plupart ne reviennent pas. Bon, je me souviens de ton nom maintenant. Ne me fais pas regretter l'effort.",
+    "Chasseur. Prends un tabouret. Cinq crédits que j'ai un truc qui va te plaire. Dix que tu vas te plaindre de la paie.",
+    "Te voilà. Je garde une chaise pour les gens en qui j'ai confiance. Elle est vide depuis longtemps. Assieds-toi dessus.",
+    "Associé. Les marshals me posent des questions sur toi, maintenant. Je leur dis que tu es de la loge, et que tu es à moi. D'abord on boit, ensuite les affaires.",
+    "Le fauteuil du maître de la loge est à toi quand tu veux. D'ici là, c'est encore mon bar, et ton premier verre est toujours pour moi."
+  ],
+  "listIntro": "Tableau des primes. Des noms, des têtes, des prix. Vivant, ça paie mieux. Mort, ça paie plus vite. Choisis.",
+  "noJobs": "Le tableau est vide. Tous les rats de l'Union se terrent dans un trou. Ils ressortiront. Ils ressortent toujours. Reviens plus tard.",
+  "busy": "Tu as déjà une de mes primes sur le dos. Ramène-la d'abord. Je ne paie pas deux fois, et je ne paie pas d'avance.",
+  "farewell": "Surveille tes arrières. Et rapporte-moi un boulon."
+}

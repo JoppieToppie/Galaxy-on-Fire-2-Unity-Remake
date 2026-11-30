@@ -133,7 +133,7 @@ namespace GoF2Remake.World
         /// plate's name, 'eventTag' the event's batch (its escorts too); the result text. 'spawned' (Mod Builder's NPC ship test
         /// flight, ModBuilderRange): the ships made, the type's own (its host) first.</summary>
         public static string SpawnNpcType(SpaceLevel level, Modding.NpcShipType type, Vector3? at = null, string name = null, int eventTag = 0,
-                                          System.Collections.Generic.List<NpcShip> spawned = null)
+                                          System.Collections.Generic.List<NpcShip> spawned = null, float hullFactor = 1f, float gunFactor = 1f)
         {
             if (level == null || level.Traffic == null || level.Player == null) return Localization.Extra("debugNoFlight", "Only in flight.");
             if (type == null) return Localization.Extra("debugNoNpcTypes", "No mod NPC ships are on.");
@@ -149,6 +149,7 @@ namespace GoF2Remake.World
             {
                 var s = list[i];
                 if (eventTag != 0) s.eventTag = eventTag;
+                if (i == first) Scale(s, hullFactor, gunFactor);   // the type's own ship (a mission's boss), not its escorts
                 var ship = level.Traffic.SpawnShip(s);
                 if (spawned != null && ship != null && (i == first || spawned.Count > 0)) spawned.Add(ship);
             }

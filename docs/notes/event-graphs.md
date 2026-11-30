@@ -218,7 +218,13 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   (same orbit by distance, else the same station), @r a random other player, and by state @alive (in space, not
   destroyed), @space, @docked, @dead, @survivors (an event's players never destroyed since its fight began,
   `EventRunner.Survived`: "reward @survivors {wave * 1000}"), each narrowed to one orbit by `[orbit=<station>]` (in its
-  space or docked at its station: `@alive[orbit=78]`, `@r[orbit=Var Hastra]`); a command on several players runs for
+  space or docked at its station: `@alive[orbit=78]`, `@r[orbit=Var Hastra]`), and by **role** `[role=N]` (2026-11-30,
+  missions' jobs: the running event's roster, `EventRunner.Roster`, the pilot who took it first, then by client id; role N
+  is pilot ((N - 1) mod pilots) + 1, so alone every role is yours) or `[role=!N]` (everyone else), combinable
+  (`@alive[orbit=78,role=2]`); `distance(<selector>, x, y, z)` the nearest pilot it finds; `distance(<ship>, player |
+  <selector>)` ship to the nearest pilot in its orbit (`EventRun.ShipToPilots`); `scanned(<ship>)` the team's locks of that
+  named ship (`scannedShips`, from `OnShipScanned`); `spawntype` `hull` / `guns` (the NPC-type order's b / c in hundredths,
+  `DebugSpawner.SpawnNpcType` scales the type's own ship only); a command on several players runs for
   each
   ("/tp @a Player1", "/kick @r"); a destination is one player. Tab offers the selectors too. Typing "/" lists the
   matching commands over the line, after a command that
@@ -264,6 +270,16 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   a save at its checkpoint restored without repeating the dialogue, docking at the target completing it (+5000, done); a mod
   bar mission offered, accepted, saved, restored and discarded; a mod's replacement station theme and a new track by
   /music; hosting and /event waves after the refactor.
+  **Random encounters** (2026-11-30, the user's request "a whole bunch of random encounters that just happen when doing
+  no other mission, in space or in the hangar / bar"; `EventRunnerEncounters.cs`): a `.gof2mission` of kind `encounter`
+  (`mission kind encounter`, `MissionInfo.IsEncounter`, kind 3) with `where` space / docked / any, `weight` (the pick),
+  `repeat` (minutes before the same pilot gets it again, default 45), `startsWhen` (single player), `players`. Every 2 s
+  (single player: `LocalEvents` in a game scene; a session: the server in `EventRunner.Tick`) a pilot settled 30 s in one
+  place (an orbit, or docked) whose timer is due (Options > Gameplay "Random encounters": Rare 25-40 min, Normal 12-20,
+  Often 6-10, Off; in a session the host's) and who is free (`FreeForEncounter`: no mission run, not the original's
+  freelance job, not a story or special orbit, not the co-op campaign or an arena match) gets one that fits, with the
+  free squadmates in the same place as its team (`StartMission`: a bar mission's run, unsaved). The base content's
+  are `Resources/GoF2Base/events/enc_*.gof2mission.bytes` (BaseMissionTests compiles them).
   **Repeatable** story missions: `.gof2mission` `"repeat"` minutes (`mission repeat`, `MissionInfo.repeatMinutes`; the
   Start node's RepeatMinutes, the builder's `ProjectQuest.Repeat`): `EventRunner.QuestDone` puts it in
   `Session.GraphQuestRepeats` (name -> `PlaySeconds` it may start again; saved as `graphQuestRepeats` "name|seconds", no
@@ -305,7 +321,8 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   (`EventRunner.StartMission`, the run's `team`: while it ticks `NetCommands.Scope` limits every selector to the team, @team names
   them; its counts, triggers, scoreboard and notices cover only them); every member holds it (`EventMissions.Active`: the
   Missions window's left panel shows it in a session), the others get the mission card. Mission Complete (`complete [reward] [|
-  title]`: the reward (else the mission's) split evenly across the team in the reward box) and Mission Failed (`fail [title]`)
+  title]`: the reward (else the mission's) for every pilot of the team, +10 % per squadmate since 2026-11-30
+  (multiplayer-progression.md "Squad missions"; a global /event still splits it evenly), in the reward box) and Mission Failed (`fail [title]`)
   end it; so do the team leaving its ships' orbits for 3 s (failed) or the session. One mission per player at a time.
   Verified in Play mode (hosted, solo): the offer at Var Hastra, the chat, accepting, the hideout's pirates, the reward.
   Stolen goods: the documents are only in the team's shop (not the shared stock); one member buying them takes them for

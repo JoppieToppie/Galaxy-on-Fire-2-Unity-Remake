@@ -1,0 +1,213 @@
+{
+  "events": [
+    {
+      "key": "pirate_raid",
+      "title": "Pirate Raid",
+      "text": "Pirates are raiding the station's traffic. The station police need every gun.",
+      "kind": "waves", "race": 8,
+      "budget": 15, "budgetPerPlayer": 5, "alive": 5, "alivePerPlayer": 2, "maxAlive": 14,
+      "allyRace": 0, "allies": 3,
+      "minutes": 15, "weight": 12,
+      "credits": 15000, "creditsPerPoint": 1500, "renown": 80, "renownPerPoint": 15, "tokens": 4,
+      "winBonus": 0.1, "bonusHours": 3
+    },
+    {
+      "key": "pirate_armada",
+      "title": "Pirate Armada",
+      "text": "A pirate armada and its flagship are closing in. Break the waves, then take down the boss.",
+      "kind": "waves", "race": 8,
+      "budget": 25, "budgetPerPlayer": 8, "alive": 6, "alivePerPlayer": 2, "maxAlive": 18,
+      "boss": "pirate_boss", "bossName": "Armada Flagship",
+      "minutes": 20, "weight": 10,
+      "credits": 25000, "creditsPerPoint": 2000, "renown": 120, "renownPerPoint": 20, "tokens": 6,
+      "winBonus": 0.2, "bonusHours": 6
+    },
+    {
+      "key": "rogue_carrier",
+      "title": "Hijacked Carrier",
+      "text": "Pirates seized a Terran carrier and are launching its fighters at the station. Destroy the escort, then the carrier.",
+      "kind": "waves", "race": 8,
+      "budget": 15, "budgetPerPlayer": 6, "alive": 6, "alivePerPlayer": 2, "maxAlive": 16,
+      "boss": "carrier", "bossName": "Hijacked Carrier",
+      "minutes": 25, "weight": 4,
+      "credits": 35000, "creditsPerPoint": 2500, "renown": 160, "renownPerPoint": 25, "tokens": 8,
+      "winBonus": 0.25, "bonusHours": 8
+    },
+    {
+      "key": "vossk_strike",
+      "title": "Vossk Strike",
+      "text": "A Vossk battleship leads a strike force into the system. Hold the line, then bring the dreadnought down.",
+      "kind": "waves", "race": 1,
+      "budget": 20, "budgetPerPlayer": 8, "alive": 6, "alivePerPlayer": 2, "maxAlive": 18,
+      "boss": "vossk_battleship", "bossName": "Vossk Dreadnought", "hull": 1.3,
+      "minutes": 25, "weight": 6,
+      "credits": 40000, "creditsPerPoint": 2500, "renown": 180, "renownPerPoint": 25, "tokens": 8,
+      "winBonus": 0.25, "bonusHours": 8
+    },
+    {
+      "key": "fleet_battle",
+      "title": "Fleet Battle",
+      "text": "A Terran capital ship engages a Vossk battleship. Fight beside the Terran fleet: if their capital falls, the battle is lost.",
+      "kind": "fleet", "race": 1,
+      "alive": 6, "alivePerPlayer": 2, "maxAlive": 16,
+      "minutes": 25, "weight": 6,
+      "credits": 45000, "creditsPerPoint": 2500, "renown": 200, "renownPerPoint": 25, "tokens": 10,
+      "winBonus": 0.3, "bonusHours": 12
+    },
+    {
+      "key": "midorian_blockade",
+      "title": "Midorian Blockade",
+      "text": "Midorian warships blockade the station. Break through before the supplies run out.",
+      "kind": "waves", "race": 3,
+      "budget": 30, "budgetPerPlayer": 8, "alive": 6, "alivePerPlayer": 2, "maxAlive": 16, "guns": 1.2,
+      "minutes": 20, "weight": 5,
+      "credits": 30000, "creditsPerPoint": 2000, "renown": 140, "renownPerPoint": 20, "tokens": 6,
+      "winBonus": 0.15, "bonusHours": 6
+    },
+    {
+      "key": "nivelian_uprising",
+      "title": "Nivelian Uprising",
+      "text": "Rebel Nivelian squadrons attack the station. Terran wings are on their way.",
+      "kind": "waves", "race": 2,
+      "budget": 25, "budgetPerPlayer": 7, "alive": 5, "alivePerPlayer": 2, "maxAlive": 15,
+      "allyRace": 0, "allies": 4,
+      "minutes": 20, "weight": 4,
+      "credits": 28000, "creditsPerPoint": 2000, "renown": 130, "renownPerPoint": 20, "tokens": 6,
+      "winBonus": 0.15, "bonusHours": 6
+    },
+    {
+      "key": "contact_hask",
+      "title": "The Last Bounty",
+      "text": "A contact's last job, opened to the whole server: everyone can join the fight.",
+      "kind": "graph", "graph": "hask_last_bounty", "station": 55,
+      "minutes": 60, "weight": 1,
+      "credits": 60000, "creditsPerPoint": 3000, "renown": 300, "renownPerPoint": 30, "tokens": 10,
+      "winBonus": 0.25, "bonusHours": 6
+    },
+    {
+      "key": "contact_khressk",
+      "title": "The Last Oath",
+      "text": "A contact's last job, opened to the whole server: everyone can join the fight.",
+      "kind": "graph", "graph": "khressk_last_oath", "station": 16,
+      "minutes": 60, "weight": 1,
+      "credits": 60000, "creditsPerPoint": 3000, "renown": 300, "renownPerPoint": 30, "tokens": 10,
+      "winBonus": 0.25, "bonusHours": 6
+    },
+    {
+      "key": "contact_kroll",
+      "title": "The Last Ledger",
+      "text": "A contact's last job, opened to the whole server: everyone can join the fight.",
+      "kind": "graph", "graph": "kroll_last_ledger", "station": 21,
+      "minutes": 60, "weight": 1,
+      "credits": 60000, "creditsPerPoint": 3000, "renown": 300, "renownPerPoint": 30, "tokens": 10,
+      "winBonus": 0.25, "bonusHours": 6
+    },
+    {
+      "key": "contact_mendez",
+      "title": "The Last Contract",
+      "text": "A contact's last job, opened to the whole server: everyone can join the fight.",
+      "kind": "graph", "graph": "mendez_last_contract", "station": 90,
+      "minutes": 60, "weight": 1,
+      "credits": 60000, "creditsPerPoint": 3000, "renown": 300, "renownPerPoint": 30, "tokens": 10,
+      "winBonus": 0.25, "bonusHours": 6
+    },
+    {
+      "key": "contact_ombratal",
+      "title": "The Lantern",
+      "text": "A contact's last job, opened to the whole server: everyone can join the fight.",
+      "kind": "graph", "graph": "ombratal_the_lantern", "station": 95,
+      "minutes": 60, "weight": 1,
+      "credits": 60000, "creditsPerPoint": 3000, "renown": 300, "renownPerPoint": 30, "tokens": 10,
+      "winBonus": 0.25, "bonusHours": 6
+    },
+    {
+      "key": "contact_oyuun",
+      "title": "The Hearth",
+      "text": "A contact's last job, opened to the whole server: everyone can join the fight.",
+      "kind": "graph", "graph": "oyuun_the_hearth", "station": 81,
+      "minutes": 60, "weight": 1,
+      "credits": 60000, "creditsPerPoint": 3000, "renown": 300, "renownPerPoint": 30, "tokens": 10,
+      "winBonus": 0.25, "bonusHours": 6
+    },
+    {
+      "key": "contact_petrak",
+      "title": "Iron Phoenix",
+      "text": "A contact's last job, opened to the whole server: everyone can join the fight.",
+      "kind": "graph", "graph": "petrak_iron_phoenix", "station": 65,
+      "minutes": 60, "weight": 1,
+      "credits": 60000, "creditsPerPoint": 3000, "renown": 300, "renownPerPoint": 30, "tokens": 10,
+      "winBonus": 0.25, "bonusHours": 6
+    },
+    {
+      "key": "contact_selimara",
+      "title": "Keep the Lamps Lit",
+      "text": "A contact's last job, opened to the whole server: everyone can join the fight.",
+      "kind": "graph", "graph": "selimara_the_tessellate", "station": 35,
+      "minutes": 60, "weight": 1,
+      "credits": 60000, "creditsPerPoint": 3000, "renown": 300, "renownPerPoint": 30, "tokens": 10,
+      "winBonus": 0.25, "bonusHours": 6
+    },
+    {
+      "key": "contact_vance",
+      "title": "Resolute",
+      "text": "A contact's last job, opened to the whole server: everyone can join the fight.",
+      "kind": "graph", "graph": "vance_resolute", "station": 78,
+      "minutes": 60, "weight": 1,
+      "credits": 60000, "creditsPerPoint": 3000, "renown": 300, "renownPerPoint": 30, "tokens": 10,
+      "winBonus": 0.25, "bonusHours": 6
+    },
+    {
+      "key": "contact_vargo",
+      "title": "Crown of Thieves",
+      "text": "A contact's last job, opened to the whole server: everyone can join the fight.",
+      "kind": "graph", "graph": "vargo_crown_of_thieves", "station": 46,
+      "minutes": 60, "weight": 1,
+      "credits": 60000, "creditsPerPoint": 3000, "renown": 300, "renownPerPoint": 30, "tokens": 10,
+      "winBonus": 0.25, "bonusHours": 6
+    }
+  ],
+  "operations": [
+    {
+      "key": "iron_wall",
+      "title": "Operation Iron Wall",
+      "text": "The Vossk are massing at the border. Stock the station, thin their scouts, then meet their fleet.",
+      "phases": [
+        { "goal": "deliver", "target": 1200, "title": "", "text": "Haul the goods the fleet needs to the station." },
+        { "goal": "kills", "target": 350, "title": "", "text": "Thin out the hostile ships across the sectors." }
+      ],
+      "climax": "fleet_battle", "weight": 10, "phaseDays": 3
+    },
+    {
+      "key": "black_sun",
+      "title": "Operation Black Sun",
+      "text": "A pirate lord is gathering an armada. Hunt the raiders, fund the defence, and be ready when it strikes.",
+      "phases": [
+        { "goal": "pirates", "target": 220, "title": "", "text": "Destroy pirates anywhere." },
+        { "goal": "ore", "target": 1500, "title": "", "text": "Mine ore to pay for the defences." },
+        { "goal": "deliver", "target": 900, "title": "", "text": "Bring the supplies to the station." }
+      ],
+      "climax": "pirate_armada", "weight": 10, "phaseDays": 3
+    },
+    {
+      "key": "red_horizon",
+      "title": "Operation Red Horizon",
+      "text": "A Vossk strike force has been sighted. Keep the lanes open and the contracts running.",
+      "phases": [
+        { "goal": "kills", "target": 300, "title": "", "text": "Destroy hostile ships." },
+        { "goal": "missions", "target": 40, "title": "", "text": "Complete freelance missions for the stations." }
+      ],
+      "climax": "vossk_strike", "weight": 8, "phaseDays": 3
+    },
+    {
+      "key": "stolen_wings",
+      "title": "Operation Stolen Wings",
+      "text": "Pirates hijacked a Terran carrier. Choke their supply and their money, then take the carrier back.",
+      "phases": [
+        { "goal": "pirates", "target": 200, "title": "", "text": "Destroy pirates anywhere." },
+        { "goal": "profit", "target": 3000, "title": "", "text": "Trade at a profit to fund the strike." },
+        { "goal": "fund", "target": 25000, "title": "", "text": "Fill the war chest: the strike force needs ships, and ships need credits." }
+      ],
+      "climax": "rogue_carrier", "weight": 6, "phaseDays": 3
+    }
+  ]
+}

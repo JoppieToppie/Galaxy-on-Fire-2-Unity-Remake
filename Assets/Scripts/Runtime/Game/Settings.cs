@@ -538,6 +538,8 @@ namespace GoF2Remake.Data
         public static bool KeepEnemyLock { get => GetBool("keepEnemyLock", true); set => SetBool("keepEnemyLock", value); }
         /// <summary>Remake mods: how often an NPC fighter flies one of the mods' ships of its race (Modding.ModTraffic): 0 off,
         /// 1 10 %, 2 25 % (default), 3 50 %.</summary>
+        /// <summary>Remake (EventRunnerEncounters): how often random encounters come: 0 off, 1 rare, 2 normal, 3 often.</summary>
+        public static int RandomEncounters { get => Mathf.Clamp(Mathf.RoundToInt(Get("randomEncounters", 2)), 0, 3); set => Set("randomEncounters", Mathf.Clamp(value, 0, 3)); }
         public static int ModShipTraffic { get => Mathf.Clamp(Mathf.RoundToInt(Get("modShipTraffic", 2)), 0, 3); set => Set("modShipTraffic", Mathf.Clamp(value, 0, 3)); }
         public static float ModShipTrafficChance => ModShipTraffic switch { 1 => 0.1f, 2 => 0.25f, 3 => 0.5f, _ => 0f };
         /// <summary>The crate markers on a ship dying with cargo (Radar::draw, the original's; NpcShip.DyingWithCargo). Off
@@ -621,6 +623,12 @@ namespace GoF2Remake.Data
         /// as their system is dangerous, not as the player's level, and Risky / Dangerous systems drop better loot (Flight.NpcTables
         /// .NpcRank / RollLoot). Off = the original: NPCs follow the player's level. A session rule.</summary>
         public static bool SystemScaling { get => Rule(R.SystemScaling, "systemScaling", false); set => SetRule(R.SystemScaling, "systemScaling", value); }
+        /// <summary>Remake (the multiplayer career, Data.Career): the career's perks and ship mastery change the ships' stats.
+        /// Off = renown, ranks and contracts only (even PvP). A session rule.</summary>
+        public static bool CareerPerks { get => Rule(R.CareerPerks, "careerPerks", true); set => SetRule(R.CareerPerks, "careerPerks", value); }
+        /// <summary>Remake (the multiplayer career): medals are awarded in sessions too, kept in the profile. Off = the
+        /// remake's earlier rule, none in sessions. A session rule.</summary>
+        public static bool SessionMedals { get => Rule(R.SessionMedals, "sessionMedals", true); set => SetRule(R.SessionMedals, "sessionMedals", value); }
         /// <summary>Remake (players' request 2026-11-13, lasers in PvP): the beams' auto-aim (WeaponSystem.BeamTarget) takes
         /// other players' ships too. On = as before (the original has no players); a session rule, set by the host.</summary>
         public static bool BeamAimPlayers { get => Rule(R.BeamAimPlayers, "beamAimPlayers", true); set => SetRule(R.BeamAimPlayers, "beamAimPlayers", value); }
@@ -747,6 +755,9 @@ namespace GoF2Remake.Data
             if (GetBool("npcMissiles", false)) m |= R.NpcMissiles;
             if (GetBool("npcShields", false)) m |= R.NpcShields;
             if (GetBool("systemScaling", false)) m |= R.SystemScaling;
+            if (GetBool("careerPerks", true)) m |= R.CareerPerks;
+            if (GetBool("sessionMedals", true)) m |= R.SessionMedals;
+            if (GetBool("sessionCrew", true)) m |= R.SessionCrew;
             if (GetBool("beamAimPlayers", true)) m |= R.BeamAimPlayers;
             if (GetBool("es2Aiming", false)) m |= R.Es2Aiming;
             if (GetBool("es2NpcFlight", false)) m |= R.Es2NpcFlight;
@@ -802,7 +813,9 @@ namespace GoF2Remake.Data
 
         /// <summary>Remake (the user's design 2026-11-29): the crew (Data.Crew): bar pilots kept, equipped and paid by flight
         /// time, who level up and die for good; off = the original's bar wingmen only. Per game; single player only.</summary>
-        public static bool CrewRule { get => HasSavedRule(SavedGameRules.Crew) && !NetSession.Active; set => SetSavedRule(SavedGameRules.Crew, value); }
+        /// <summary>Remake (the user's request 2026-11-30, crew in multiplayer): in a session the session's rule "crew" (on by
+        /// default; the crew fly as the player's wingmen, which every game already sees), else the game's own rule.</summary>
+        public static bool CrewRule { get => NetSession.Active ? Rule(R.SessionCrew, "sessionCrew", true) : HasSavedRule(SavedGameRules.Crew); set => SetSavedRule(SavedGameRules.Crew, value); }
 
         /// <summary>Remake (players' wish, Discord 2026-10-18: freighter wrecks that keep turning up): now and then an orbit
         /// holds a derelict freighter to hack for its cargo (TrafficPlan.Build, Traffic.OnHackWon). A session rule (the
@@ -1062,6 +1075,9 @@ namespace GoF2Remake.Data
         /// <summary>Remake (the user's wish 2026-11-29: "less in your face"): the station's "Level N · XP to level N+1" line and
         /// the level-up notices (UI.PlayerLevel); off hides them. The Status window still shows the level.</summary>
         public static bool ShowPlayerLevel { get => GetBool("showPlayerLevel", true); set => SetBool("showPlayerLevel", value); }
+        /// <summary>Remake multiplayer (the user's request 2026-11-29: "chat via radio"): in flight, the other players' lines
+        /// (this orbit, the squad, the faction, a whisper) also play in the radio box with their face (ChatView).</summary>
+        public static bool ChatOnRadio { get => GetBool("chatOnRadio", true); set => SetBool("chatOnRadio", value); }
         /// <summary>Remake (immersion): how much of the flight HUD shows (FlightHud: `.hud-minimal` / `.hud-off`). 0 Full;
         /// 1 Minimal = the crosshair, lock ring, action prompt, missile warning, charge bar and HUD messages; 2 Off = only
         /// the HUD messages. Menus, conversations, the radio, the minigames and the touch controls always show.</summary>
@@ -1344,11 +1360,11 @@ namespace GoF2Remake.Data
         };
         public static readonly string[] CosmeticsKeys =
         {
-            "cosmeticExperienceCustom", "launchCamera", "hangarFlights", "shopByCategory", "kaamoSpecialUiFeatures", "originalUi", "dyingCargoMarkers", "autoAdvanceDialogue", "animatedDialogue", "inputHints", "hintScale", "hudMode", "hudScale", "hudOpacity", "farShipMarkers", "markerDistance", "interstellarDistance", "systemMapAnimationSpeed", "autoJumpgate", "showPlayerLevel",
+            "cosmeticExperienceCustom", "launchCamera", "hangarFlights", "shopByCategory", "kaamoSpecialUiFeatures", "originalUi", "dyingCargoMarkers", "autoAdvanceDialogue", "animatedDialogue", "inputHints", "hintScale", "hudMode", "hudScale", "hudOpacity", "farShipMarkers", "markerDistance", "interstellarDistance", "systemMapAnimationSpeed", "autoJumpgate", "showPlayerLevel", "chatOnRadio",
         };
         public static readonly string[] GameplayKeys =
         {
-            "gameplayExperienceCustom", "informerOriginalRule", "stationScale", "collisionDamage", "kaamoKeepsEquipment", "originalTargetLock", "keepEnemyLock", "modShipTraffic", "cloakLosesPursuers", "empBreaksCloak", "bombArming", "ownBlastDamage", "targetLead", "smarterNpcTargeting", "npcMissiles", "npcShields", "systemScaling", "npcDogfight", "es2Aiming", "es2NpcFlight", "shipCollision", "preciseShipCollision", "playOnInConversations", "fastForwardCruise", "hostileAutopilotFastForward", "turretLeadAim", "remakeFreeLook", "flightStyle", "crewCargoDrop", "showStoryStep", "speedrunTimer", "speedrunSplits", "speedrunLength", "speedrunTiming", "speedrunCompare", "speedrunPosition", "speedrunLiveSplit",
+            "gameplayExperienceCustom", "informerOriginalRule", "stationScale", "collisionDamage", "kaamoKeepsEquipment", "originalTargetLock", "keepEnemyLock", "modShipTraffic", "cloakLosesPursuers", "empBreaksCloak", "bombArming", "ownBlastDamage", "targetLead", "smarterNpcTargeting", "npcMissiles", "npcShields", "systemScaling", "npcDogfight", "es2Aiming", "es2NpcFlight", "shipCollision", "preciseShipCollision", "playOnInConversations", "fastForwardCruise", "hostileAutopilotFastForward", "turretLeadAim", "remakeFreeLook", "flightStyle", "crewCargoDrop", "showStoryStep", "speedrunTimer", "speedrunSplits", "speedrunLength", "speedrunTiming", "speedrunCompare", "speedrunPosition", "speedrunLiveSplit", "randomEncounters",
         };
         public static readonly string[] LanguageKeys = { "voiceLanguage" };
         public static readonly string[] AccessibilityKeys = { "discordPresence", "uiScale", "uiTextScale", "uiFont", "highContrast", "reduceMotion", "colorblindMarkers", "cursorSize", "dialogueHighlights" };

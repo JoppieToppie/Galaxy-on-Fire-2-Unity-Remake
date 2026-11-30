@@ -954,6 +954,10 @@ namespace GoF2Remake.UI
                 () => new[] { X("modShipTrafficOff", "Off"), "10 %", "25 %", "50 %" },
                 () => Settings.ModShipTraffic, i => Settings.ModShipTraffic = i,
                 () => X("modShipTrafficHelp", "How often NPC fighters fly your mods' ships; their hulls and guns stay the game's.")));
+            list.Add(Choice("randomEncounters", OptionPage.Gameplay, () => X("randomEncounters", "Random encounters"), true,
+                () => new[] { X("modShipTrafficOff", "Off"), X("encountersRare", "Rare"), X("encountersNormal", "Normal"), X("encountersOften", "Often") },
+                () => Settings.RandomEncounters, i => Settings.RandomEncounters = i,
+                () => X("randomEncountersHelp", "Now and then, when you are on no mission, something happens to you: in space or in the station's hangar and bar. In multiplayer the host's setting counts.")));
             list.Add(Toggle("autoAdvance", OptionPage.Gameplay, () => X("autoPlayDialogue", "Auto-play dialogue"),
                 () => Settings.AutoAdvanceDialogue, v => Settings.AutoAdvanceDialogue = v));
             list.Add(Toggle("animatedDialogue", OptionPage.Gameplay, () => X("animatedDialogue", "Animated dialogue"),
@@ -996,6 +1000,11 @@ namespace GoF2Remake.UI
                 () => Settings.ShowPlayerLevel, v => Settings.ShowPlayerLevel = v);
             showLevel.description = () => X("showPlayerLevelHelp", "Your level and the XP to the next one in the station, and a notice at each new level. The Status window always shows them.");
             list.Add(showLevel);
+            // Remake multiplayer (the user's request 2026-11-29): the other players' chat on the flight radio.
+            var chatRadio = Toggle("chatOnRadio", OptionPage.Gameplay, () => X("chatOnRadio", "Chat on the radio"),
+                () => Settings.ChatOnRadio, v => Settings.ChatOnRadio = v);
+            chatRadio.description = () => X("chatOnRadioHelp", "In multiplayer flight, what the pilots in your orbit, your squad and your faction say (and whispers) also comes in over the radio with their face.");
+            list.Add(chatRadio);
             // Remake (#171, a player's request): the hint rows' own size, apart from the Interface and Text sizes.
             var hintScale = Choice("hintScale", OptionPage.Gameplay, () => X("hintScale", "Button hint size"), false,
                 () => System.Array.ConvertAll(HintScaleSteps, p => p + " %"),

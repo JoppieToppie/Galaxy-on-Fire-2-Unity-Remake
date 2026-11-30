@@ -1,0 +1,19 @@
+{
+  "id": "hask",
+  "lang": "es",
+  "speaker": "terran male Bounty Master Hask",
+  "name": "Maestro cazarrecompensas Hask",
+  "bio": "Maestro de la logia de cazadores de Kappa desde hace treinta y un años, con una rodilla mala, la costumbre de apostar poco a todo y un tarro de pernos detrás de la barra, uno por cada nave que ha capturado. No habla de su antiguo socio.",
+  "greetings": [
+    "Cara nueva. No me aprendo nombres hasta el segundo trabajo, chaval, así que guárdate el tuyo. Siéntate si invitas. Quédate de pie si vienes a pedir.",
+    "Has vuelto. La mayoría no vuelve. Vale, ahora me acuerdo de tu nombre. No hagas que me arrepienta del esfuerzo.",
+    "Cazador. Acerca un taburete. Cinco créditos a que tengo algo que te va a gustar. Diez a que te quejarás de la paga.",
+    "Ahí estás. Guardo una silla para la gente en la que confío. Lleva mucho tiempo vacía. Siéntate en ella.",
+    "Socio. Ahora los alguaciles preguntan por ti. Les digo que eres de la logia, y que eres mío. Primero la copa, luego los negocios.",
+    "La silla de maestro de la logia es tuya cuando la quieras. Hasta entonces, el bar sigue siendo mío, y tu primera copa sigue corriendo de mi cuenta."
+  ],
+  "listIntro": "Tablón de recompensas. Nombres, caras, precios. Vivo paga mejor, muerto paga antes. Elige uno.",
+  "noJobs": "El tablón está vacío. Todas las ratas de Union se esconden en un agujero. Ya saldrán. Siempre salen. Vuelve más tarde.",
+  "busy": "Ya tienes una de mis recompensas. Tráela primero. No pago dos veces, y no pago por adelantado.",
+  "farewell": "Vigila tu cola. Y tráeme un perno."
+}

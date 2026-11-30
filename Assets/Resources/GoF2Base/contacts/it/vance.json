@@ -1,0 +1,19 @@
+{
+  "id": "vance",
+  "speaker": "terran female Commander Rhea Vance",
+  "lang": "it",
+  "name": "Comandante Rhea Vance",
+  "bio": "Comandante del picchetto di confine della Marina Terran a Mido, cresciuta nelle miniere di Kernstal, un tempo primo ufficiale della corazzata perduta Resolute. Tiene un registro di carta con ogni pilota che ha perso, e non le piace aggiungervi nomi.",
+  "greetings": [
+    "Sei il mercenario. Siediti. Non toccare il caffè, è freddo ed è mio. Ho del lavoro, e pago puntuale.",
+    "Randagio. Bene, sei tornato. La maggior parte dei mercenari non torna, la seconda volta.",
+    "Randagio. Prendi una sedia. Ho qualcosa che non voglio sulla bacheca ufficiale.",
+    "Eccoti. Ho smesso di fidarmi del mio stato maggiore, Randagio. Non ho smesso di fidarmi di te. Messo agli atti.",
+    "Randagio. Ora la flotta chiede di te per nome. Rispondo che sei mio. Siediti, abbiamo una guerra da vincere.",
+    "Randagio. Qualunque cosa succeda là fuori, il tuo nome va nel mio registro. Nell'altra colonna. Quella dei vivi."
+  ],
+  "listIntro": "Ecco la bacheca. Frasi brevi, ordini chiari, paga onesta. Scegline uno.",
+  "noJobs": "Niente per te adesso. Il picchetto è tranquillo. Non mi fido della calma, ma me la prendo. Torna più tardi.",
+  "busy": "Hai già i miei ordini. Portali a termine, poi parliamo. Vance, chiudo.",
+  "farewell": "Guardati le spalle, Randagio. Conto tutti quelli che escono da questo bar. Vorrei contarti anche al ritorno."
+}

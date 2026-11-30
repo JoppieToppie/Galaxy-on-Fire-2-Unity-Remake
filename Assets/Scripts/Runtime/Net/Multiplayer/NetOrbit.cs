@@ -54,6 +54,7 @@ namespace GoF2Remake.Multiplayer
         int nextCrateId;
         bool applyingRemote, requestedList;
         float scanTimer;
+        NetOrbitWorld world;   // a world event's battle here (NetWorld)
 
         public int Station => level != null && level.Layout != null ? level.NetOrbitId : -1;   // an arena: the match's own id
         /// <summary>The orbit's system race (a remote kill's standing, Standing.ApplyKill).</summary>
@@ -490,6 +491,7 @@ namespace GoF2Remake.Multiplayer
             UpdateGarrison();
             FollowRunner();
             UpdateDerelictStandIns();
+            (world ??= new NetOrbitWorld(level)).Tick(Authority, Station);   // a world event's battle in this orbit
             // This player's own NPCs: the orbit's traffic (the authority) or a freelance mission's (anyone).
             bool ownNpcs = Authority || (level.Traffic != null && level.Traffic.Ships.Count > 0) || level.FreelanceOrbit != null
                            || takenJunk.Count > 0 || crateIds.Count > 0;

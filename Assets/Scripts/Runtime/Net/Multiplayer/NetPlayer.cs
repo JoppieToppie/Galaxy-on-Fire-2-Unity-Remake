@@ -93,6 +93,9 @@ namespace GoF2Remake.Multiplayer
         readonly NetworkVariable<bool> arrivedFlying = new NetworkVariable<bool>(false, Read, Write);   // docked by flying in (StationLevel)
         readonly NetworkVariable<int> miningAsteroid = new NetworkVariable<int>(-1, Read, Write);   // drilling this asteroid (NetOrbit index)
         readonly NetworkVariable<int> landedAsteroid = new NetworkVariable<int>(-1, Read, Write);   // landing on / docked at / drilling it
+        readonly NetworkVariable<FixedString512Bytes> card = new NetworkVariable<FixedString512Bytes>(default, Read, Write);   // Career.CardText: rank, face, statistics, motto
+        readonly NetworkVariable<bool> lookingForWing = new NetworkVariable<bool>(false, Read, Write);   // an open squad: others may Join (NetState.JoinOpenSquadRpc)
+        readonly NetworkVariable<bool> leading = new NetworkVariable<bool>(false, Read, Write);   // leads the squad's travel (NetLead)
 
         /// <summary>Every player in the session, the local one included.</summary>
         public static readonly List<NetPlayer> All = new List<NetPlayer>();
@@ -272,6 +275,30 @@ namespace GoF2Remake.Multiplayer
         public void SetFactionTag(string tag) { if (IsServer && factionTag.Value.ToString() != (tag ?? "")) factionTag.Value = tag ?? ""; }
         /// <summary>This pilot calls their squad for help (NetDistress).</summary>
         public bool Distress => distress.Value;
+        /// <summary>The pilot's card (Data.Career.CardText; PilotCard.Parse reads it), "" before it arrived.</summary>
+        public string Card => card.Value.ToString();
+        /// <summary>The career rank on the card (the first field), 0 before it arrived.</summary>
+        public int CareerRank
+        {
+            get
+            {
+                string c = Card;
+                int bar = c.IndexOf('|');
+                return bar > 0 && int.TryParse(c.Substring(0, bar), out int r) ? r : 0;
+            }
+        }
+        /// <summary>The pilot wants wingmen: anyone may join their squad from anywhere.</summary>
+        public bool LookingForWing => lookingForWing.Value;
+        public void SetCard(string text)
+        {
+            if (!IsOwner || text == null) return;
+            while (System.Text.Encoding.UTF8.GetByteCount(text) > 480) text = text.Substring(0, text.Length - 8);
+            if (card.Value.ToString() != text) card.Value = text;
+        }
+        public void SetLookingForWing(bool on) { if (IsOwner && lookingForWing.Value != on) lookingForWing.Value = on; }
+        /// <summary>The pilot leads the squad's travel: the squadmates follow them (NetLead).</summary>
+        public bool Leading => leading.Value;
+        public void SetLeading(bool on) { if (IsOwner && leading.Value != on) leading.Value = on; }
         /// <summary>Where this pilot paid the toll for the current visit (-1 = none): a held station's defence spares them.</summary>
         public int TollStation => tollStation.Value;
         /// <summary>The faction's home station (NetFactions; a destroyed member respawns there), -1 = none.</summary>
@@ -881,6 +908,7 @@ namespace GoF2Remake.Multiplayer
             if (tollStation.Value != NetFactionsClient.TollStation) tollStation.Value = NetFactionsClient.TollStation;
             NetDistress.Tick(this);
             NetFollow.Tick(this);
+            NetLead.Tick(this);   // a squad's travel leader: follow them, dock and launch with them
             if (distress.Value != NetDistress.Active) distress.Value = NetDistress.Active;
             if (ship.Value != Session.ShipIndex) ship.Value = Session.ShipIndex;   // bought another
             if (standing0.Value != Session.Standing[0]) standing0.Value = Session.Standing[0];

@@ -154,6 +154,10 @@ namespace GoF2Remake.Data
         public List<string> modMedals, killTally;
         // (remake, no version of its own) where each item was last for sale (Session.StockSeen: "12|34", "mod:id|7")
         public List<string> stockSeen;
+        // (remake, no version of its own) the multiplayer career (Career, docs/notes/multiplayer-progression.md)
+        public CareerSave career;
+        // (remake, no version of its own) reputation with the bar missions' contacts (Data.Contacts: "id|points")
+        public List<string> contactRep;
 
         [Serializable]
         public class KnownPrice { public int item, price, system; }
@@ -586,7 +590,7 @@ namespace GoF2Remake.Data
                 informerKilled = Session.InformerKilled,
                 wingmen = Session.Wingmen, wingmanShips = Session.WingmanShips, wingmanRace = Session.WingmanRace, wingmanContractMs = Session.WingmanContractMs,
                 wingmanPortrait = Session.WingmanPortrait, wingmenHired = Session.WingmenHired,
-                crew = Session.CrewMembers, crewLost = Session.CrewLost,
+                crew = Session.CrewMembers, crewLost = Session.CrewLost, career = Career.State, contactRep = Contacts.Save(),
                 unlockedBlueprints = new List<int>(Session.UnlockedBlueprints), shipMods = Session.ShipMods,
                 blueprints = Session.Blueprints, pendingProducts = Session.PendingProducts, goodsProduced = Session.GoodsProduced,
                 medals = Session.Medals, asteroidsDestroyed = Session.AsteroidsDestroyed, oreMined = Session.OreMined, coresMined = Session.CoresMined,
@@ -856,6 +860,8 @@ namespace GoF2Remake.Data
                 foreach (var c in Session.CrewMembers) { c.equipment ??= new List<ItemStack>(); c.cargo ??= new List<ItemStack>(); c.mods ??= new List<int>(); if (c.portrait == null || c.portrait.Length != 5) c.portrait = new int[5]; }
                 Session.CrewLost = s.crewLost;
                 Crew.Reset();
+                Career.Load(s.career);
+                Contacts.Load(s.contactRep);
                 Session.UnlockedBlueprints = new HashSet<int>(s.unlockedBlueprints ?? new List<int>());
                 // Saves made while step 59 locked the Liberator blueprint again (the original's lock is a no-op): back,
                 // for every game past 58 (a Supernova campaign advances through 58 too: startSupernova's 0x54 steps).

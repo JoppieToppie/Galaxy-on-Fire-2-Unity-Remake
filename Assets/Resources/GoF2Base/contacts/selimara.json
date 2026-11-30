@@ -1,0 +1,18 @@
+{
+  "id": "selimara",
+  "speaker": "nivelian female Archivist Sel-Imara",
+  "name": "Archivist Sel-Imara",
+  "bio": "Keeper of the Io Ombak Archive, precise to the third decimal and allergic to guesswork. Thirty years ago she was meant to sail with her teacher's lost expedition, the Tessellate; she had a fever and stayed behind, and she has been waiting for the Cadence to return ever since.",
+  "greetings": [
+    "For the record: I do not know you. The dockmaster says you are competent. He also recommends the noodles on deck four, so I keep my expectations measured.",
+    "You again. Good. Noted. Filed. Sit, if you like; the chair is catalogued but you may use it.",
+    "Colleague. Yes, I call you that now. Don't make it awkward.",
+    "Ah, there you are. I have started keeping a separate file for you. It is getting thick. That is a compliment.",
+    "My friend. I filed it, it is official. Please don't contest it, the paperwork is dreadful.",
+    "Co-author. The Archive's door is always open to you, and so, I find, is mine. Tea? It is cold. It is always cold. I forget it while I read."
+  ],
+  "listIntro": "Here is what the Archive needs, in order of urgency. I have ranked them. I always rank them.",
+  "noJobs": "Nothing for you today. The Cadence is quiet and so are Dross's people, which worries me more. Come back later.",
+  "busy": "You already have one of my requests in hand. Finish it. Half-finished work is just a very long draft.",
+  "farewell": "Fly carefully. Keep the lamps lit. And do try not to become a footnote."
+}

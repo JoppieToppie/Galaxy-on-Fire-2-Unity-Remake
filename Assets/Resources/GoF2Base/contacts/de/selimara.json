@@ -1,0 +1,19 @@
+{
+  "id": "selimara",
+  "lang": "de",
+  "speaker": "nivelian female Archivist Sel-Imara",
+  "name": "Archivarin Sel-Imara",
+  "bio": "Hüterin des Archivs von Io Ombak, genau bis zur dritten Nachkommastelle und allergisch gegen Vermutungen. Vor dreißig Jahren sollte sie mit der verschollenen Expedition ihres Lehrers aufbrechen, der Tessellate; sie hatte Fieber und blieb zurück, und seitdem wartet sie auf die Rückkehr der Kadenz.",
+  "greetings": [
+    "Fürs Protokoll: Ich kenne dich nicht. Der Dockmeister sagt, du seist kompetent. Er empfiehlt auch die Nudeln auf Deck vier, also halte ich meine Erwartungen in Grenzen.",
+    "Du schon wieder. Gut. Notiert. Abgelegt. Setz dich, wenn du magst; der Stuhl ist katalogisiert, aber du darfst ihn benutzen.",
+    "Kollege. Ja, so nenne ich dich jetzt. Mach es nicht peinlich.",
+    "Ah, da bist du. Ich habe angefangen, eine eigene Akte über dich zu führen. Sie wird dick. Das ist ein Kompliment.",
+    "Mein Freund. Ich habe es abgelegt, es ist offiziell. Bitte fechte es nicht an, der Papierkram ist entsetzlich.",
+    "Mitautor. Die Tür des Archivs steht dir immer offen, und meine, wie ich feststelle, auch. Tee? Er ist kalt. Er ist immer kalt. Ich vergesse ihn beim Lesen."
+  ],
+  "listIntro": "Das braucht das Archiv, nach Dringlichkeit geordnet. Ich habe sie gereiht. Ich reihe sie immer.",
+  "noJobs": "Heute nichts für dich. Die Kadenz ist still, und Dross' Leute auch, was mich mehr beunruhigt. Komm später wieder.",
+  "busy": "Du hast schon eine meiner Anfragen in der Hand. Bring sie zu Ende. Halbfertige Arbeit ist nur ein sehr langer Entwurf.",
+  "farewell": "Flieg vorsichtig. Lass die Lampen brennen. Und versuch bitte, keine Fußnote zu werden."
+}

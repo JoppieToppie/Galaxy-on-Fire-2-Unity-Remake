@@ -81,6 +81,7 @@ namespace GoF2Remake.Multiplayer
         void PirateBountyRpc(int amount, int shares, RpcParams rpc = default)
         {
             if (amount <= 0) return;
+            Career.Note(Deed.Bounty);   // the career
             var traffic = FindAnyObjectByType<GoF2Remake.World.Traffic>();
             if (traffic != null) traffic.PayBounty(amount);
             else { Session.Credits += amount; GoF2Remake.UI.UiHooks.RefreshStationCredits?.Invoke(); }

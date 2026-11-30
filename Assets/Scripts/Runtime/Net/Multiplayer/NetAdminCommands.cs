@@ -159,7 +159,9 @@ namespace GoF2Remake.Multiplayer
                 if (type == null)
                     return string.Format(X("mpAdmNoNpcType", "No NPC ship type \"{0}\" (battleship, carrier, vossk_battleship, freighter, pirate_boss or a mod's mod:id)."), typeWords[1]);
                 int typeTag = EventRunner.NewBatch(1, true);
-                Send(t, Order.NpcType, typeTag, 0, 0, by, $"spawned NPC type {type.key}{(at != null ? " at " + at : "")}{(name != null ? " named " + name : "")}",
+                // b / c: the ship's hull and gun factors in hundredths (0: as usual).
+                Send(t, Order.NpcType, typeTag, Mathf.RoundToInt(hullFactor * 100f), Mathf.RoundToInt(gunFactor * 100f), by,
+                    $"spawned NPC type {type.key}{(at != null ? " at " + at : "")}{(name != null ? " named " + name : "")}",
                     type.key + (at != null ? "@" + at : "") + (name != null ? NameSeparator + name : ""));
                 return string.Format(X("mpAdmSpawnedType", "Spawning {0} at {1}."), name ?? type.name ?? type.key, t.DisplayName);
             }
@@ -419,7 +421,8 @@ namespace GoF2Remake.Multiplayer
             }
             string name = NetChat.Clean(string.Join(" ", words)).Replace("\u001f", " ");
             if (name.Length == 0) name = Localization.Get(406 + race);
-            string spec = "-1\u001f" + name + "\u001f" + string.Join(",", AgentGenerator.CreatePortrait(male, race));
+            // Remake (contacts, 2026-11-30): a named speaker has one face everywhere (seeded by the words that name them).
+            string spec = "-1\u001f" + name + "\u001f" + string.Join(",", Career.MakeFace(new System.Random(Contacts.StableHash(who)), race, male));
             faces[who.ToLowerInvariant()] = spec;
             return spec;
         }

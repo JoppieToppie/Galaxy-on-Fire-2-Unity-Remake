@@ -24,7 +24,8 @@ namespace GoF2Remake.Multiplayer
                          OriginalCollision = SessionRules.OriginalCollision, Es2Aiming = SessionRules.Es2Aiming,
                          Es2NpcFlight = SessionRules.Es2NpcFlight, DerelictWrecks = SessionRules.DerelictWrecks,
                          NpcMissiles = SessionRules.NpcMissiles, NpcShields = SessionRules.NpcShields,
-                         BeamAimPlayers = SessionRules.BeamAimPlayers, SystemScaling = SessionRules.SystemScaling;
+                         BeamAimPlayers = SessionRules.BeamAimPlayers, SystemScaling = SessionRules.SystemScaling,
+                         CareerPerks = SessionRules.CareerPerks, SessionMedals = SessionRules.SessionMedals, SessionCrew = SessionRules.SessionCrew;
 
         /// <summary>One rule: its bit, the server setting's key, the command-line flag that sets it the other way from
         /// its default, the server window's label, and the option's default.</summary>
@@ -53,6 +54,9 @@ namespace GoF2Remake.Multiplayer
             new Rule { bit = NpcShields, key = "npcshields", flag = "-npcshields", label = "Enemy shields", fallback = false },
             new Rule { bit = BeamAimPlayers, key = "beamaimpvp", flag = "-nobeamaimpvp", label = "Beams auto-aim at players", fallback = true },
             new Rule { bit = SystemScaling, key = "systemscaling", flag = "-systemscaling", label = "Enemies by system danger", fallback = false },
+            new Rule { bit = CareerPerks, key = "careerperks", flag = "-nocareerperks", label = "Career perks and ship mastery", fallback = true },
+            new Rule { bit = SessionMedals, key = "medals", flag = "-nomedals", label = "Medals in sessions", fallback = true },
+            new Rule { bit = SessionCrew, key = "crew", flag = "-nocrew", label = "Crew pilots from the bars", fallback = true },
         };
 
         /// <summary>Every rule at its option's default (a dedicated server's start).</summary>

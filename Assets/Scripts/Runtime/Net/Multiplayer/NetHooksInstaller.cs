@@ -33,6 +33,12 @@ namespace GoF2Remake.Multiplayer
                 return nm != null && nm.IsListening ? nm.ServerTime.Time : -1;
             };
 
+            // The multiplayer career (Data.Career, NetCareer) and the world director (NetWorld).
+            NetSession.UtcProvider = () => NetState.Instance != null ? NetState.Instance.UtcNow : -1;
+            GameHooks.WingmatesNearby = NetCareer.MatesInOrbit;
+            GameHooks.CareerDeed = NetCareer.OnDeed;
+            GameHooks.RenownBonus = () => NetWorldClient.RenownBonus;
+
             GameHooks.SquadAcceptRefusal = NetMissions.AcceptRefusal;
             GameHooks.MissionAccepted = NetMissions.OnAccepted;
             GameHooks.MissionShared = NetMissions.Share;

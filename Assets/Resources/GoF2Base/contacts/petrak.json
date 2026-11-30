@@ -1,0 +1,18 @@
+{
+  "id": "petrak",
+  "speaker": "terran female Chief Engineer Iva Petrak",
+  "name": "Chief Engineer Iva Petrak",
+  "bio": "Chief engineer of the Lopat yards, ex-navy, blunt as a hull plate. Twelve years ago a navy board blamed her reactor for losing a prototype carrier, and she has never stopped measuring that verdict for flaws.",
+  "greetings": [
+    "You fly? Good. Sit, don't salute. I measure people like parts: by their tolerances.",
+    "You came back. People who come back are rarer than good coils.",
+    "Sparks. Yes, that's your name now. The yard decided. I didn't stop them.",
+    "There you are. I've had the kettle on. I don't usually have the kettle on.",
+    "Partner. Pull up a crate. I've got a problem with your name on it.",
+    "Sparks. The yard stops for you now, you know. So do I. Sit, the tea's hot."
+  ],
+  "listIntro": "Work orders. Read them twice, pick once. Measure twice, burn once.",
+  "noJobs": "Nothing on the board. Everything's holding. That never lasts, so enjoy it.",
+  "busy": "You're already on one of mine. Finish it. Half-done work is how ships fall apart.",
+  "farewell": "Fly within tolerance. And bring my ship parts back in one piece. Yours too."
+}

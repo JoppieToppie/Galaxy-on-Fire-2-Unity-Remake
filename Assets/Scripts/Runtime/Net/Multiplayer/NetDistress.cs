@@ -116,6 +116,7 @@ namespace GoF2Remake.Multiplayer
             helping = ulong.MaxValue;
             helpStation = int.MinValue;
             if (caller == null || !caller.InSpace || caller.Station != station) return false;
+            if (caller.Distress) Career.Note(Deed.Distress);   // the career: a call for help answered
             var at = caller.Position;
             var dir = Random.onUnitSphere;
             dir.y *= 0.3f;

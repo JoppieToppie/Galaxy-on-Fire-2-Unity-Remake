@@ -91,7 +91,7 @@ namespace GoF2Remake.UI
                 // Multiplayer: a faction holding a station here (NetFactions).
                 string faction = GoF2Remake.Multiplayer.NetFactionsClient.SystemTag(db, s.index);
                 if (faction != null) it.name.text += $" [{faction}]";
-                it.name.text += SquadMark(s.index, -1);   // multiplayer: squadmates here
+                it.name.text += SquadMark(s.index, -1) + WorldMark(s.index, -1);   // multiplayer: squadmates here, battles
                 it.name.text += MobileMark(s.index, -1);  // remake mods: a mobile station in this system now
                 bool owned = GalaxyMap.HasOwner(s.index) && (s.raceId >= 0 && s.raceId <= 3 || Modding.ModRaces.Icon(s.raceId) != null);
                 // Remake: the owner's emblem in the player's standing colours (allied / neutral / enemy), the old radar icon as fallback;
@@ -128,7 +128,7 @@ namespace GoF2Remake.UI
                 var it = MakeItem(true);
                 it.name.text = ItemInfo.WithTag(StationName(p.station, false), GameNames.StationTag(p.station));
                 if (GoF2Remake.Multiplayer.NetFactionsClient.Owner(p.station, out string faction, out _)) it.name.text = $"[{faction}] {it.name.text}";
-                it.name.text += SquadMark(-1, p.station);   // multiplayer: squadmates at this station
+                it.name.text += SquadMark(-1, p.station) + WorldMark(-1, p.station);   // multiplayer: squadmates at this station, battles
                 it.name.text += MobileMark(-1, p.station);  // remake mods: a mobile station in this orbit now
                 it.visited.style.display = Session.VisitedStations.Contains(p.station) ? DisplayStyle.Flex : DisplayStyle.None;
                 it.gate.style.display = p.gate ? DisplayStyle.Flex : DisplayStyle.None;
@@ -398,6 +398,20 @@ namespace GoF2Remake.UI
         }
         /// <summary>Multiplayer: the squadmates in 'system' (a count) or at 'station' (their names), green; red with "⚠" when
         /// one of them calls for help (NetDistress). "" = none (or no session). Read when the map opens.</summary>
+        /// <summary>Multiplayer (the world director, NetWorldClient): a battle announced or running in 'system' / at 'station'
+        /// (orange "⚔"), the operation's station (blue "★"). "" = none.</summary>
+        string WorldMark(int system, int station)
+        {
+            var w = GoF2Remake.Multiplayer.NetWorldClient.State;
+            if (w == null) return "";
+            var sb = new System.Text.StringBuilder();
+            bool Here(int st) => station >= 0 ? st == station : db.Stations.Find(x => x.index == st)?.system == system;
+            foreach (var e in w.events)
+                if (!e.Over && Here(e.station)) sb.Append(station >= 0 ? $"\n<color=#ffc766>⚔ {e.title}</color>" : " <color=#ffc766>⚔</color>");
+            if (w.hasOp && w.op.state <= 1 && Here(w.op.station)) sb.Append(station >= 0 ? $"\n<color=#8fd9ff>★ {w.op.title}</color>" : " <color=#8fd9ff>★</color>");
+            return sb.ToString();
+        }
+
         string SquadMark(int system, int station)
         {
             if (!GoF2Remake.Multiplayer.NetGame.Active) return "";

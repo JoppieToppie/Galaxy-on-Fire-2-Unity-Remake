@@ -610,6 +610,7 @@ namespace GoF2Remake.Data
             if (!Storage) Shared(item, -1, price);   // multiplayer: the shared stock
             AddToCargo(item, 1);
             if (price > 0) ChangeCredits(-price);
+            if (!Storage) Career.Bought(item, price);   // remake multiplayer career: what it cost, for the profit of its sale
             Session.SeenItems.Add(item);
             if (Session.IsBooze(item)) Session.BoozeTypes.Add(item);   // HangarWindow::transaction: Status+0xac
             return Result.Ok;
@@ -632,7 +633,12 @@ namespace GoF2Remake.Data
                 Stock.items.Insert(at < 0 ? Stock.items.Count : at, new ItemStack(item, 1));   // the stock stays in index order
             }
             if (!Storage) Shared(item, 1, 0);   // multiplayer: the shared stock
-            if (!Storage) ChangeCredits(GameHooks.FactionSellPrice != null ? GameHooks.FactionSellPrice(Station, PriceOf(item)) : PriceOf(item));   // multiplayer: no more than a member pays
+            if (!Storage)
+            {
+                int got = GameHooks.FactionSellPrice != null ? GameHooks.FactionSellPrice(Station, PriceOf(item)) : PriceOf(item);   // multiplayer: no more than a member pays
+                ChangeCredits(got);
+                Career.Sold(item, got);   // remake multiplayer career: the profit over its cost
+            }
             Session.SeenItems.Add(item);
             if (Session.IsBooze(item)) Session.BoozeTypes.Add(item);   // HangarWindow::selectItem: a committed booze trade
             return Result.Ok;

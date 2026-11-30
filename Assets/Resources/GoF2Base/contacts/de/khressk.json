@@ -1,0 +1,19 @@
+{
+  "id": "khressk",
+  "lang": "de",
+  "speaker": "vossk male Envoy Kh'ressk",
+  "name": "Gesandter Kh'ressk",
+  "bio": "Ein einäugiger Veteran des Terranerkriegs, der den Frieden wählte und nun im Hohen Rat für Clan Ressk spricht. Er ritzt für jede bezahlte Ehrenschuld eine Kerbe in seinen Klauenschutz und findet, ein Witz sollte so kurz sein wie ein Menschenleben.",
+  "greetings": [
+    "So. Eine Weichhaut in einer Vossk-Bar. Ich bin Kh'ressk. Ich gebe Fremden keine Arbeit. Ich gebe Prüfungen.",
+    "Pilot. Du bist wiedergekommen. Die meisten tun das nicht. Setz dich. Nicht dorthin, der Stuhl beißt.",
+    "Champion. Die Bars reden noch über dich. Ich lasse sie. Das erspart mir das Reden.",
+    "Klingenblut. Setz dich, trink, und sieh nicht auf mein Auge. Ssi'kara sagt, du hast gefragt. Sie fragt auch zu viel.",
+    "Sippe. Gut. Der Clan ist unruhig, und ich vertraue nur wenigen. Du stehst auf der Liste. Es ist eine kurze Liste.",
+    "Brutgeschwister. Setz dich. Heute Nacht rede ich und du trinkst, und keiner von uns zählt die Kerben."
+  ],
+  "listIntro": "Das ist zu tun. Ehre ist eine Schuld. Wähle eine und bezahl sie vollständig.",
+  "noJobs": "Heute nichts. Die Clans sind ruhig. Ruhige Clans schärfen etwas. Komm später wieder.",
+  "busy": "Du trägst schon eine meiner Schulden. Bezahl erst diese. Vossk borgen nicht zweimal.",
+  "farewell": "Flieg gut. Stirb alt. Das ist der einzige Vossk-Segen, der zählt."
+}

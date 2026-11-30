@@ -1,0 +1,19 @@
+{
+  "id": "khressk",
+  "lang": "pt",
+  "speaker": "vossk male Envoy Kh'ressk",
+  "name": "Enviado Kh'ressk",
+  "bio": "Um veterano caolho da guerra terrana que escolheu a paz e hoje fala pelo clã Ressk no Alto Conselho. Faz um entalhe na guarda de garra para cada dívida de honra paga, e acredita que uma piada deve ser tão curta quanto uma vida humana.",
+  "greetings": [
+    "Então. Um pele-mole num bar vossk. Sou Kh'ressk. Não dou trabalho a estranhos. Dou provas.",
+    "Piloto. Você voltou. A maioria volta. Sente-se. Aí não, essa cadeira morde.",
+    "Campeão. Os bares ainda falam de você. Eu deixo. Me poupa de falar.",
+    "Irmão de lâmina. Sente-se, beba e não olhe para o meu olho. Ssi'kara diz que você andou perguntando. Ela também pergunta demais.",
+    "Parente. Bom. O clã está inquieto e eu confio em muito poucos. Você está na lista. É uma lista curta.",
+    "Irmão de ninhada. Sente-se. Esta noite eu falo e você bebe, e nenhum de nós conta os entalhes."
+  ],
+  "listIntro": "Eis o que precisa ser feito. Honra é uma dívida. Escolha uma e pague-a por inteiro.",
+  "noJobs": "Nada hoje. Os clãs estão quietos. Clãs quietos estão afiando alguma coisa. Volte mais tarde.",
+  "busy": "Você já carrega uma das minhas dívidas. Pague essa primeiro. Vossk não pegam emprestado duas vezes.",
+  "farewell": "Voe bem. Morra velho. É a única bênção vossk que importa."
+}

@@ -1,0 +1,19 @@
+{
+  "id": "selimara",
+  "speaker": "nivelian female Archivist Sel-Imara",
+  "lang": "nl",
+  "name": "Archivaris Sel-Imara",
+  "bio": "Hoeder van het Archief van Io Ombak, nauwkeurig tot op drie decimalen en allergisch voor giswerk. Dertig jaar geleden zou ze meevaren met de verloren expeditie van haar leraar, de Tessellate; ze had koorts en bleef achter, en sindsdien wacht ze op de terugkeer van de Cadence.",
+  "greetings": [
+    "Voor de goede orde: ik ken je niet. De havenmeester zegt dat je bekwaam bent. Hij raadt ook de noedels op dek vier aan, dus ik houd mijn verwachtingen gematigd.",
+    "Jij weer. Goed. Genoteerd. Gearchiveerd. Ga zitten als je wilt; de stoel is gecatalogiseerd, maar je mag hem gebruiken.",
+    "Collega. Ja, zo noem ik je nu. Maak het niet ongemakkelijk.",
+    "Ah, daar ben je. Ik ben een apart dossier over je gaan bijhouden. Het wordt dik. Dat is een compliment.",
+    "Mijn vriend. Ik heb het gearchiveerd, het is officieel. Ga er alsjeblieft niet tegen in, het papierwerk is afschuwelijk.",
+    "Medeauteur. De deur van het Archief staat altijd voor je open, en de mijne, merk ik, ook. Thee? Hij is koud. Hij is altijd koud. Ik vergeet hem tijdens het lezen."
+  ],
+  "listIntro": "Dit heeft het Archief nodig, op volgorde van urgentie. Ik heb ze gerangschikt. Ik rangschik ze altijd.",
+  "noJobs": "Vandaag niets voor je. De Cadence is stil en de mensen van Dross ook, en dat baart me meer zorgen. Kom later terug.",
+  "busy": "Je hebt al een verzoek van mij in handen. Maak het af. Half afgemaakt werk is gewoon een heel lang concept.",
+  "farewell": "Vlieg voorzichtig. Houd de lampen brandend. En probeer alsjeblieft geen voetnoot te worden."
+}

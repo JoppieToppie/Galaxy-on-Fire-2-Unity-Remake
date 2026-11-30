@@ -2776,6 +2776,9 @@ The file name (without `.gof2event`) is the graph's name; keep it one word. The 
   In single player, **Starts when** works for a bar mission too: no bar offers it until it holds (`never`: only another
   graph's **Start Mission** starts it), and **Only once** keeps it out of the bars for good once it was completed (a failed
   or discarded one is offered again; `quest(<name>)` then reads 2). A multiplayer session's bars ignore both.
+  The reward goes to every pilot of the squad, 10 % more for each squadmate who flies it (a squad earns more each than a
+  pilot alone); a multiplayer `/event` splits its reward instead. The game's own long squad missions (`Resources/GoF2Base/
+  events` in the source) are full examples.
   In single player it is the player's one mission, like the game's freelance missions: it shows in the
   Missions window's Freelance panel with **Discard**, and a success counts like a freelance mission (only missions for one
   pilot are offered there: **Min pilots** 1). In multiplayer the squad takes it together.
@@ -2889,8 +2892,16 @@ shows it). It can be written by hand too:
 }
 ```
 
+**Contacts** (bar missions of a recurring mission giver): `"contact": "vance"` puts the mission on that giver's job board
+(the game's ten: hask, khressk, kroll, mendez, ombratal, oyuun, petrak, selimara, vance, vargo; another id makes a new
+giver, named after the mission's `client`, without greetings of their own), `"repLevel": 0..5` the reputation it needs
+with them (Stranger, Known, Trusted, Valued, Partner, Legend), `"repGain"` the reputation it gives (default 40 + 20 x the
+level), `"difficulty": 1..5` your estimate, shown as stars and weighed against the pilot's rank and squad. A contact shows
+three or four of their unlocked jobs at a time, each for 40 to 90 minutes, and pays 5 % more per reputation level. The
+game's own (`Resources/GoF2Base/events/<contact>_*.gof2mission.bytes`) are examples.
+
 `kind` is `quest`, `mission` (a bar mission: `offer`, `client`, `stations`, `players` [min, max] as the Start node's, and
-in single player `startsWhen` and `"once": true`, see above) or
+in single player `startsWhen` and `"once": true`, see above), `encounter` (below) or
 `event` (started by `/event <name>` or another one's Next event step). A `quest` with `"repeat": <minutes>` (the Start node's
 "Comes again after", the builder's "Comes again after (minutes of play)") is an encounter that comes back: done, it isn't
 done for good but starts again that many minutes of playing time later, as soon as its `startsWhen` holds (add a chance to
@@ -2900,7 +2911,22 @@ pirate base's system; -1 when none), kept in a variable; a text shows its name w
 with `{systemname(st)}`, and a station field takes the variable (`"station": "{st}"`). `variables`: numbers the mission keeps (`setting`: true
 lets `/event name x=3` change it); a text shows one in braces (`{waves}`). Without `complete` / `fail` a mission completes after
 its last step (`"autoComplete": false` turns that off). Every step takes `who` (whom it is for: `@a` everyone the mission is for,
-the default; `@trigger` the player a When block is about; any selector). The steps:
+the default; `@trigger` the player a When block is about; any selector). A selector's `[role=N]` gives a squad's pilots
+different jobs: the pilot who took the mission is role 1, the others follow, and role N belongs to pilot
+((N - 1) mod pilots) + 1, so alone every role is yours (`"who": "@a[role=2]"`, `count(@alive[role=2]) > 0`,
+`distance(@a[role=1], x, y, z)`); `[role=!N]` is everyone else. `distance(<ship name>, player)` (or a selector instead of
+`player`) measures from the nearest of those ships to the nearest pilot in its orbit, and `scanned(<ship name>)` counts how
+often the team locked a ship of that name. A `spawntype` takes `hull` and `guns` (expressions like
+`"1 + 0.5 * (players - 1)"`) for the ship itself, its escorts as they are. In a squad, every pilot's `points` and kills make the
+squad report at the end, whose top pilot gets 10 % more.
+
+**Random encounters**: `"kind": "encounter"` comes by itself now and then to a pilot (and the squadmates beside them) on
+no other mission, where they are: `"where": "space"`, `"docked"` (the hangar / bar: dialogs) or `"any"`; `"weight"` (10 by
+default) how often it is picked among those that fit, `"repeat"` the minutes before the same pilot gets it again (45 by
+default), `startsWhen` (single player), `players`. `missionstation` is where it happens (`"variables": [{ "name": "here",
+"value": "missionstation" }]`, then `"station": "{here}"`); a `spawn` or `wreck` without `at` appears ahead of the player.
+Options > Gameplay "Random encounters" sets how often (Off, Rare, Normal, Often; a session's host's). The game's own:
+`Resources/GoF2Base/events/enc_*.gof2mission.bytes`. The steps:
 
 | Group | Steps (fields) |
 |---|---|
@@ -3717,6 +3743,61 @@ server uses every mod in its Mods folder with `-allowmods` (`ALLOWMODS=1` in its
 
 A session's script mods run in every player's game, and each player must have allowed them: see
 [Scripts in multiplayer](#scripts-in-multiplayer).
+
+### World events
+
+A multiplayer server runs **world events** (battles at a station that every pilot may join, announced 10 minutes ahead)
+and **operations** (a few days of community goals at a station, ending in a battle). You can add your own, or replace
+the game's, with a `.gof2world` file: in a mod's `events/` folder, or in a server's `Events` folder (beside its event
+graphs). It is JSON with an `events` list and an `operations` list; an entry with the key of an existing one replaces it.
+The game's own are the full example (`builtin.json` in the game's `Resources/GoF2World`).
+
+```json
+{
+  "events": [
+    {
+      "key": "my_raid", "title": "Smugglers' Revenge", "text": "The smugglers want their cargo back.",
+      "kind": "waves", "race": 8, "ships": [],
+      "budget": 20, "budgetPerPlayer": 6, "alive": 6, "alivePerPlayer": 2, "maxAlive": 16,
+      "boss": "pirate_boss", "bossName": "The Smuggler King", "hull": 1.2, "guns": 1.0,
+      "allyRace": 0, "allies": 3,
+      "minutes": 20, "weight": 8,
+      "credits": 25000, "creditsPerPoint": 2000, "renown": 120, "renownPerPoint": 20, "tokens": 6,
+      "winBonus": 0.2, "bonusHours": 6
+    }
+  ],
+  "operations": [
+    {
+      "key": "my_operation", "title": "Operation Long Haul", "text": "Stock the station, then hold it.",
+      "phases": [
+        { "goal": "deliver", "item": -1, "target": 1000, "text": "Bring the goods." },
+        { "goal": "pirates", "target": 200 }
+      ],
+      "climax": "my_raid", "weight": 10, "phaseDays": 3
+    }
+  ]
+}
+```
+
+Events:
+- `kind`: `waves` (enemies keep coming until `budget` + `budgetPerPlayer` x the pilots there are destroyed, then the boss),
+  `fleet` (a Terran capital ship and its wing fight a Vossk battleship and its wing; the players win by destroying the Vossk
+  capital ship and lose with the Terran one), or `graph` (your event graph `graph`, with `settings` like `/event`'s).
+- `race`: the enemies' race (0 Terran, 1 Vossk, 2 Nivelian, 3 Midorian, 8 pirates, a mod race's number); `ships`: their
+  hulls (ships.json numbers), empty = the race's fighters. `alive` + `alivePerPlayer` x pilots fly at once, at most `maxAlive`.
+- `boss`: an NPC ship type's key ([npcships.json](#npc-ships-npcshipsjson): `pirate_boss`, `battleship`, `carrier`,
+  `vossk_battleship`, or your own), its turrets and escorts with it; `bossName` its name on the lock plate. Empty: no boss.
+- `allyRace` / `allies`: friendly ships beside the players. `hull` / `guns`: the enemies' strength.
+- `minutes`: how long it lasts; `weight`: how often it comes up by itself (0 = only as an operation's climax or `/world start`).
+- Rewards per pilot: `credits` + `creditsPerPoint` x points (a kill 1, the boss 10), `renown` likewise, `tokens` (merits);
+  half again for a win. `winBonus` / `bonusHours`: every pilot's renown bonus after a win.
+
+Operations: `phases` are community goals, each open until its `target` or `phaseDays` days: `deliver` (`item` sold at the
+operation's station; -1 = a commodity picked when it starts), `kills`, `pirates`, `ore` (tons), `missions`, `profit`
+(thousands of credits). `climax` is the event that ends it. `title` / `text` per phase are optional.
+
+Admins try them with `/world list`, `/world start <key> [station] now` and `/world reload`; a broken entry is named in the
+server log and `/world reload`'s answer.
 
 ## When something is wrong
 

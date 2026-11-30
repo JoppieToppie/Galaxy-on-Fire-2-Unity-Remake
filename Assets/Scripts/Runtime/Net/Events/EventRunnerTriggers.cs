@@ -199,6 +199,7 @@ namespace GoF2Remake.Events
             internal void OnShipScanned(IPilot pilot, int station, string ship)
             {
                 if (ended || pilot == null || !InScope(pilot)) return;
+                if (!string.IsNullOrEmpty(ship)) { scannedShips.TryGetValue(ship, out int n); scannedShips[ship] = n + 1; }   // scanned(<name>)
                 Fire("scanned", pilot.OwnerClientId, pilot.DisplayName, station, ship ?? "");
             }
 

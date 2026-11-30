@@ -405,7 +405,9 @@ namespace GoF2Remake.Flight
 
         void StartMinigame()
         {
-            Game = new MiningGame(Target.quality, Target.oreItem, drill.Attr(32), drill.Attr(33), Session.CampaignMission <= 4,
+            // Remake multiplayer career: Steady Hands (the drill's handling) and Prospector (its yield).
+            Game = new MiningGame(Target.quality, Target.oreItem, Mathf.RoundToInt(drill.Attr(32) * Career.More(Perk.SteadyHands)),
+                                  Mathf.RoundToInt(drill.Attr(33) * Career.More(Perk.Prospector)), Session.CampaignMission <= 4,
                                   db.Item(Target.oreItem)?.Attr(132, 100) ?? 100);   // the ore's mining time (items.json "miningTime")
             LostGame = false;
             mouseOffset = Vector2.zero;   // MGame::OnUpdate zeroes the mouse deltas while docking: the drill starts centred
@@ -539,6 +541,7 @@ namespace GoF2Remake.Flight
                     {
                         Shop.AddToCargo(core, cores);
                         Session.CoresMined += cores;
+                        Career.Note(Deed.Core, cores);
                         Session.CoreTypesMined.Add(core);
                         Say($"{cores}t {GameNames.Item(core)}", HudMessageKind.Gain);
                         n = Mathf.Min(n, Shop.FreeCargo(db));
@@ -547,6 +550,7 @@ namespace GoF2Remake.Flight
                     {
                         Shop.AddToCargo(ore, n);
                         Session.OreMined += n;
+                        Career.Note(Deed.Ore, n);
                         Session.OreTypesMined.Add(ore);
                         Say($"{n}t {GameNames.Item(ore)}", HudMessageKind.Gain);
                     }
@@ -759,8 +763,8 @@ namespace GoF2Remake.Flight
         void Launch(Target from, Vector3 contact, Vector3 normal, int item, bool core)
         {
             Shop.AddToCargo(item, 1);
-            if (core) Session.CoresMined++;
-            else Session.OreMined++;
+            if (core) { Session.CoresMined++; Career.Note(Deed.Core); }
+            else { Session.OreMined++; Career.Note(Deed.Ore); }
             beamCut[item] = (beamCut.TryGetValue(item, out int n) ? n : 0) + 1;
             beamFx.Launch(from, contact, normal, item, core);
         }

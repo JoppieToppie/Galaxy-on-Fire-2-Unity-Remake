@@ -105,6 +105,13 @@ namespace GoF2Remake.Data
         public static bool WingmanShowEmp = true;
         /// <summary>Remake (SavedGameRules.Crew, Data.Crew): the player's crew, and how many died (statistic).</summary>
         public static List<CrewMember> CrewMembers = new List<CrewMember>();
+        /// <summary>Remake (Data.Contacts): reputation points with the bar missions' contacts, by contact id.</summary>
+        public static Dictionary<string, int> ContactRep = new Dictionary<string, int>(System.StringComparer.OrdinalIgnoreCase);
+        /// <summary>Remake (Data.Contacts): when each contact has a new job again (UTC seconds since 1970).</summary>
+        public static Dictionary<string, double> ContactBusyUntil = new Dictionary<string, double>(System.StringComparer.OrdinalIgnoreCase);
+        /// <summary>Remake (Data.Contacts): each contact's job board: the missions on it and when each expires (UTC seconds).</summary>
+        public static Dictionary<string, string> ContactLastDone = new Dictionary<string, string>(System.StringComparer.OrdinalIgnoreCase);
+        public static Dictionary<string, List<KeyValuePair<string, double>>> ContactBoards = new Dictionary<string, List<KeyValuePair<string, double>>>(System.StringComparer.OrdinalIgnoreCase);
         public static int CrewLost;
         /// <summary>Blueprints the player owns (BluePrint::unlock), by product item index.</summary>
         public static HashSet<int> UnlockedBlueprints = new HashSet<int>();
@@ -630,6 +637,11 @@ namespace GoF2Remake.Data
             WingmanShowEmp = true;
             CrewMembers = new List<CrewMember>();
             CrewLost = 0;
+            Career.Reset();
+            ContactRep = new Dictionary<string, int>(System.StringComparer.OrdinalIgnoreCase);
+            ContactBusyUntil = new Dictionary<string, double>(System.StringComparer.OrdinalIgnoreCase);
+            ContactBoards = new Dictionary<string, List<KeyValuePair<string, double>>>(System.StringComparer.OrdinalIgnoreCase);
+            ContactLastDone = new Dictionary<string, string>(System.StringComparer.OrdinalIgnoreCase);
             Crew.Reset();
             UnlockedBlueprints = new HashSet<int>();
             StoryAgentsAccepted = new HashSet<int>();

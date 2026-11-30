@@ -647,6 +647,7 @@ namespace GoF2Remake.Multiplayer
             NetChat.Clear();
             NetSquad.Clear();
             NetFollow.Clear();
+            NetLead.Clear();
             NetTradeClient.Clear();
             worldEntered = false;
             if (manager == null || closing) return;
