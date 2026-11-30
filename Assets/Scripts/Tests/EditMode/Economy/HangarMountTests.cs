@@ -744,6 +744,49 @@ namespace GoF2Remake.Tests
             }
         }
 
+        [Test]
+        public void DedicatedEquipmentBaysOnlyIncreaseCapacityWhenOccupied()
+        {
+            Session.ShipIndex = 0;
+            Session.Equipment = new List<ItemStack>();
+            var kinds = new HashSet<int> { Shop.KindOf(Db.Item(90)), Shop.KindOf(Db.Item(82)) };
+            Db.EquipmentBays[0] = kinds;
+            try
+            {
+                Assert.AreEqual(0, Hangar.BaySlot(Db, 0, Session.Equipment));
+                Assert.IsTrue(Hangar.BayTakes(Db, 0, 90, Session.Equipment));
+                Assert.IsTrue(Hangar.BayTakes(Db, 0, 82, Session.Equipment));
+                Assert.IsFalse(Hangar.BayTakes(Db, 0, 54, Session.Equipment));
+                Session.Equipment.Add(new ItemStack(90, 1));
+                Assert.AreEqual(1, Hangar.BaySlot(Db, 0, Session.Equipment));
+                Assert.IsFalse(Hangar.BayTakes(Db, 0, 90, Session.Equipment));
+                Assert.IsTrue(Hangar.BayTakes(Db, 0, 82, Session.Equipment));
+                Session.Equipment.Add(new ItemStack(82, 1));
+                Assert.AreEqual(2, Hangar.BaySlot(Db, 0, Session.Equipment));
+                Assert.AreEqual(0, Hangar.BaySlot(Db, 10, Session.Equipment));
+                Session.Equipment.RemoveAt(0);
+                Assert.AreEqual(1, Hangar.BaySlot(Db, 0, Session.Equipment));
+            }
+            finally { Db.EquipmentBays.Remove(0); }
+        }
+
+        [Test]
+        public void DedicatedDrillBayDoesNotDisplaceOrdinaryRecoverySlots()
+        {
+            Db.EquipmentBays[0] = new HashSet<int> { Shop.KindOf(Db.Item(90)) };
+            try
+            {
+                var recovered = new List<ItemStack> { new ItemStack(90, 1), new ItemStack(54, 1),
+                    new ItemStack(82, 1), new ItemStack(73, 1) };
+                var overflow = new List<ItemStack>();
+                var fitted = Hangar.FitRecoveredLoanerEquipment(Db, 0, recovered, overflow);
+                Assert.AreEqual(4, fitted.Count);
+                Assert.IsEmpty(overflow);
+                Assert.AreEqual(1, Hangar.BaySlot(Db, 0, fitted));
+            }
+            finally { Db.EquipmentBays.Remove(0); }
+        }
+
         // ---- "Mount it now?" after a blueprint run (remake, a player's suggestion) ------------------------------------
         // HangarWindow.Finish asks only when Hangar.OffersMountAfterBuild: the product went to the hold at its production
         // station and has a free slot (no swap, no commodity, not merged into a mounted stack).
