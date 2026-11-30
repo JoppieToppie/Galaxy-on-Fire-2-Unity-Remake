@@ -10,13 +10,13 @@ step lists. A field marked (wirable) can hold `{ "$value": "v1" }` instead, wire
 
 ### `dialog`: Conversation
 
-Pages with portraits, like the story's
+Pages with portraits; player uses each reader's selected portrait and pilot name. Text: %player%, %player_race%.
 
 - `pages`: the pages in order: [{ speaker, text, voice }].
 
 ### `radio`: Radio call
 
-A call in the flight HUD
+A call in the flight HUD; player uses the reader's selected portrait and pilot name.
 
 - `speaker`: who calls; Keith, a story character, "mod_id:character", "vossk K'ekki", player.
 - `text`: the line.
