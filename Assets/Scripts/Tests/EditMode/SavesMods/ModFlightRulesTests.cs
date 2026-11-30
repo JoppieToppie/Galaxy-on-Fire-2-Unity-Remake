@@ -44,6 +44,43 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void StrategicSystemsRemainPriorityUntilEveryWarOrbitIsHeld()
+        {
+            Assert.IsFalse(NpcFactionWar.Campaign.ConsolidationObjective(0, 4, 3, 0, false));
+            Assert.IsTrue(NpcFactionWar.Campaign.ConsolidationObjective(1, 4, 3, 0, false));
+            Assert.IsTrue(NpcFactionWar.Campaign.ConsolidationObjective(3, 4, 3, 0, false));
+            Assert.IsFalse(NpcFactionWar.Campaign.ConsolidationObjective(4, 4, 3, 0, false));
+            Assert.IsFalse(NpcFactionWar.Campaign.ConsolidationObjective(3, 4, 1, 0, false));
+            Assert.IsTrue(NpcFactionWar.Campaign.ConsolidationObjective(3, 4, 1, 10, false));
+            Assert.IsTrue(NpcFactionWar.Campaign.ConsolidationObjective(3, 4, 0, 0, true));
+
+            double majority = NpcFactionWar.Campaign.StrategicWeight(2, 4, 3, 0, 100, 100);
+            double finish = NpcFactionWar.Campaign.StrategicWeight(3, 4, 3, 0, 100, 100);
+            Assert.Greater(finish, majority);
+            Assert.Greater(finish, NpcFactionWar.Campaign.StrategicWeight(0, 4, 3, 0, 100, 100));
+            Assert.Greater(finish, NpcFactionWar.Campaign.StrategicWeight(3, 4, 1, 0, 100, 100));
+        }
+
+        [Test]
+        public void ConsolidationPreferenceIsConfigurableAndFallsBackWhenNoTargetExists()
+        {
+            Assert.IsTrue(NpcFactionWar.Campaign.PreferConsolidation(true, 90, 0.89));
+            Assert.IsFalse(NpcFactionWar.Campaign.PreferConsolidation(true, 90, 0.90));
+            Assert.IsFalse(NpcFactionWar.Campaign.PreferConsolidation(false, 100, 0));
+            Assert.IsFalse(NpcFactionWar.Campaign.PreferConsolidation(true, 0, 0));
+            Assert.IsTrue(NpcFactionWar.Campaign.PreferConsolidation(true, 100, 1));
+            WriteMod("war", Mod, "1.0", "",
+                ("npc-faction-war.json", "{ 'enabled': true, 'strategicSystems': [3], 'consolidationPriorityPercent': 75 }"));
+            ScanAndEnable(Mod);
+            var db = Database.Load();
+            Assert.AreEqual(75, GoF2Remake.Modding.ModNpcFactionWar.ConsolidationPriorityPercent);
+            Assert.IsTrue(GoF2Remake.Modding.ModNpcFactionWar.IsStrategicSystem(db.Systems.Find(s => s.index == 3)));
+            Assert.IsFalse(GoF2Remake.Modding.ModNpcFactionWar.IsStrategicSystem(db.Systems.Find(s => s.index == 13)));
+            Assert.IsFalse(GoF2Remake.Modding.ModNpcFactionWar.CanContest(db.Systems.Find(s => s.index == 3)),
+                "designation cannot override core protection");
+        }
+
+        [Test]
         public void ExplicitFrontlinesOverrideDefaultHubsButNotExclusionsOrSecurity()
         {
             WriteMod("war", Mod, "1.0", "",
