@@ -90,8 +90,11 @@ The story for a crew of players, 4 by default (remake-only, 2026-11-01). Code: `
   Free roam stays Android (docs/notes/shop.md "Economy" says why). Tested by `CoopCampaignTests` (the pick, the byte,
   a guest's tables, a profile across economies); not with two games yet.
 - **Lobby** (a new campaign): the session opens with `NetState.CoopStarted` false (`NetCoop.LobbyWanted`), so
-  `NetGame.EnterWorld` waits (`NetGame.InLobby`) and every game stays in the main menu, whose dialog lists the crew
-  (`NetCoop.CrewNames`, the host first, the join code for the host), kept current every 0.5 s (`MainMenu.CoopLobby`). The
+  `NetGame.EnterWorld` waits (`NetGame.InLobby`) and every game stays in the main menu, whose dialog lists the crew in
+  slots (2026-11-30, `MainMenu.UpdateLobbySlots`: one row per place up to `CrewLimit`, `NetCoop.Crew` the host first,
+  HOST / YOU tags, the rest "Open slot"; two columns past 8 places, open rows only up to 16, a plain element since a
+  ScrollView here doesn't grow with its rows), the economy and the host's join code under it, kept current every 0.5 s
+  (`MainMenu.CoopLobby`; rows rebuilt only when the crew changes). The
   host's Start (`NetCoop.StartCampaign`) sets the flag and everyone enters the world at once (`OnStarted`); Leave ends the
   session for that player (the host's: for all). A player joining after the Start enters at once; Continue has no lobby.
 - **Starting**: the host's game is `CoopCampaign.NewCampaign`: resetGame's Phantom and no credits (`Session.ResetStartShip`,

@@ -396,9 +396,9 @@ namespace GoF2Remake.UI
             OpenPanel("multiplayerPanel");
         }
 
-        /// <summary>A new co-op campaign's lobby (NetGame.InLobby): the menu's dialog lists the crew; the host's Start takes
-        /// everyone into the campaign at once (the main game's prologue in flight), Leave ends the session for this player
-        /// (the host's: for everyone).</summary>
+        /// <summary>A new co-op campaign's lobby (NetGame.InLobby): the menu's dialog lists the crew in slots (the user's
+        /// request 2026-11-30: a list, not a line of names); the host's Start takes everyone into the campaign at once (the
+        /// main game's prologue in flight), Leave ends the session for this player (the host's: for everyone).</summary>
         IEnumerator CoopLobby()
         {
             fade.RemoveFromClassList("fade--on");
@@ -413,12 +413,20 @@ namespace GoF2Remake.UI
             else yes.style.display = DisplayStyle.None;
             InputGlyph.SetText(no, Localization.Extra("coopLeave", "Leave").UiCaps());
             Select(host ? yes : no);
+            lobbySlotsKey = null;
             // Kept up to date while the crew comes and goes, until the host starts or the session ends.
+            float next = 0f;
             while (GoF2Remake.Multiplayer.NetGame.Active && GoF2Remake.Multiplayer.NetGame.InLobby)
             {
-                if (dialog.ClassListContains("dialog-backdrop--shown")) root.Q<Label>("dialogText").text = LobbyText(host);
-                yield return new WaitForSecondsRealtime(0.5f);
+                if (Time.realtimeSinceStartup >= next && dialog.ClassListContains("dialog-backdrop--shown"))
+                {
+                    next = Time.realtimeSinceStartup + 0.5f;
+                    root.Q<Label>("dialogText").text = LobbyText(host);
+                    UpdateLobbySlots();
+                }
+                yield return null;
             }
+            EndLobbySlots();
             yes.style.display = StyleKeyword.Null;
             if (dialog.ClassListContains("dialog-backdrop--shown")) CloseDialog();
             if (GoF2Remake.Multiplayer.NetGame.Active)
@@ -525,17 +533,71 @@ namespace GoF2Remake.UI
             return card;
         }
 
+        /// <summary>The lobby's lines under the slots: the economy, the join code (host), who starts.</summary>
         static string LobbyText(bool host)
         {
-            var crew = GoF2Remake.Multiplayer.NetCoop.CrewNames();
-            string list = string.Format(Localization.Extra("coopLobbyCrew", "Crew ({0}/{1}): {2}"), crew.Count,
-                                        GoF2Remake.Data.CoopCampaign.CrewLimit, string.Join(", ", crew))
-                + "\n" + Session.EconomyName(NetSession.Economy);   // the session's prices (the host's pick)
+            var leader = GoF2Remake.Multiplayer.NetCoop.LeaderPlayer;
+            string list = Session.EconomyName(NetSession.Economy);   // the session's prices (the host's pick)
             string code = GoF2Remake.Multiplayer.NetGame.JoinCode;
             if (host && !string.IsNullOrEmpty(code)) list += "\n" + string.Format(Localization.Extra("coopLobbyCode", "Join code: {0}"), code);
             string wait = host ? Localization.Extra("coopLobbyHost", "Start once the crew is here: everyone begins the campaign together.")
-                               : string.Format(Localization.Extra("coopLobbyWait", "Waiting for {0} to start the campaign."), crew.Count > 0 ? crew[0] : "");
+                               : string.Format(Localization.Extra("coopLobbyWait", "Waiting for {0} to start the campaign."), leader != null ? leader.DisplayName : "");
             return list + "\n\n" + wait;
+        }
+
+        string lobbySlotsKey;
+
+        /// <summary>The lobby's slot list above the dialog's text: one row per place in the crew (CoopCampaign.CrewLimit),
+        /// the host first, then the guests, the rest open. Rebuilt only when the crew changes.</summary>
+        void UpdateLobbySlots()
+        {
+            var text = root.Q<Label>("dialogText");
+            var box = text.parent;
+            var list = box.Q("coopSlots");
+            if (list == null)
+            {
+                box.AddToClassList("dialog--lobby");
+                var head = new Label { name = "coopSlotsHead" };
+                head.AddToClassList("coop-slots__head");
+                box.Insert(box.IndexOf(text), head);
+                list = new VisualElement { name = "coopSlots" };
+                list.AddToClassList("coop-slots");
+                box.Insert(box.IndexOf(text), list);
+                lobbySlotsKey = null;
+            }
+            var crew = GoF2Remake.Multiplayer.NetCoop.Crew();
+            var leader = GoF2Remake.Multiplayer.NetCoop.LeaderPlayer;
+            var local = GoF2Remake.Multiplayer.NetPlayer.Local;
+            int limit = CoopCampaign.CrewLimit;
+            string key = $"{limit}|{crew.IndexOf(leader)}|{crew.IndexOf(local)}|" + string.Join("|", crew.ConvertAll(p => p.DisplayName));
+            if (key == lobbySlotsKey) return;
+            lobbySlotsKey = key;
+            box.Q<Label>("coopSlotsHead").text = string.Format(Localization.Extra("coopLobbySlots", "Crew ({0}/{1})"), crew.Count, limit).UiCaps();
+            // Two columns past 8 places; open places only up to 16 rows (the head has the count). shortcut: a crew past 16
+            // grows the dialog past the screen; page or scroll it if such crews get common.
+            list.EnableInClassList("coop-slots--wide", limit > 8);
+            list.Clear();
+            Label Add(VisualElement row, string s, string cls) { var l = new Label(s); l.AddToClassList(cls); row.Add(l); return l; }
+            for (int i = 0; i < Mathf.Max(Mathf.Min(limit, 16), crew.Count); i++)
+            {
+                var p = i < crew.Count ? crew[i] : null;
+                var row = new VisualElement();
+                row.AddToClassList("coop-slot");
+                row.EnableInClassList("coop-slot--open", p == null);
+                Add(row, (i + 1).ToString(), "coop-slot__number");
+                Add(row, p != null ? p.DisplayName : Localization.Extra("coopLobbyOpen", "Open slot"), "coop-slot__name");
+                if (p != null && p == leader) Add(row, Localization.Extra("coopLobbyHostTag", "Host").UiCaps(), "coop-slot__tag");
+                if (p != null && p == local) Add(row, Localization.Extra("coopLobbyYou", "You").UiCaps(), "coop-slot__tag");
+                list.Add(row);
+            }
+        }
+
+        /// <summary>The dialog back to a plain one (EndStartPicker's counterpart).</summary>
+        void EndLobbySlots()
+        {
+            root.Q("coopSlotsHead")?.RemoveFromHierarchy();
+            root.Q("coopSlots")?.RemoveFromHierarchy();
+            root.Q<Label>("dialogText").parent.RemoveFromClassList("dialog--lobby");
         }
 
         void StartCoopFromLobby()

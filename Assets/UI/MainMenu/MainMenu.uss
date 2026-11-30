@@ -2808,3 +2808,71 @@
     color: var(--gof-text-dim);
     -unity-text-align: middle-center;
 }
+
+/* ---- co-op lobby slots (MainMenu.UpdateLobbySlots, in the dialog above its text) -------------------- */
+
+.coop-slots__head {
+    font-size: var(--text-caption);
+    letter-spacing: 2px;
+    color: var(--gof-text-dim);
+    margin-bottom: var(--space-s);
+}
+
+.coop-slots {
+    flex-shrink: 0;
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin-bottom: var(--space-l);
+}
+
+.coop-slot {
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+    height: 48px;
+    padding: 0 var(--space-m);
+    margin-bottom: var(--space-xs);
+    background-color: rgba(255, 255, 255, 0.05);
+    border-left-width: 3px;
+    border-left-color: var(--gof-cyan);
+}
+
+.coop-slots--wide .coop-slot {
+    width: 49%;
+    margin-right: 1%;
+}
+
+.coop-slot--open {
+    background-color: rgba(255, 255, 255, 0.015);
+    border-left-color: var(--gof-line);
+}
+
+.coop-slot__number {
+    width: 36px;
+    font-size: var(--text-small);
+    color: var(--gof-text-dim);
+}
+
+.coop-slot__name {
+    flex-grow: 1;
+    flex-shrink: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: var(--text-body);
+    color: var(--gof-text);
+}
+
+.coop-slot--open > .coop-slot__name {
+    color: var(--gof-text-dim);
+    -unity-font-style: italic;
+}
+
+.coop-slot__tag {
+    margin-left: var(--space-s);
+    padding: 2px 8px;
+    font-size: var(--text-caption);
+    letter-spacing: 2px;
+    color: rgb(20, 12, 0);
+    background-color: var(--gof-amber);
+    border-radius: 2px;
+}

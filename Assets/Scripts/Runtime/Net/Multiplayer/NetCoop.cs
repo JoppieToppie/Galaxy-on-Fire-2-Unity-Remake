@@ -59,13 +59,13 @@ namespace GoF2Remake.Multiplayer
         /// <summary>The co-op campaign's world opens in flight: step 0, the prologue (every crew member a Phantom in the belt).</summary>
         internal static bool StartsInFlight => Active && !Session.FreePlay && Story.Index == 0;
 
-        /// <summary>The lobby's crew (names, the host first).</summary>
-        public static System.Collections.Generic.List<string> CrewNames()
+        /// <summary>The lobby's crew (the host first).</summary>
+        public static System.Collections.Generic.List<NetPlayer> Crew()
         {
-            var list = new System.Collections.Generic.List<string>();
+            var list = new System.Collections.Generic.List<NetPlayer>();
             var l = LeaderPlayer;
-            if (l != null) list.Add(l.DisplayName);
-            foreach (var p in NetPlayer.All) if (p != null && p.IsSpawned && p != l) list.Add(p.DisplayName);
+            if (l != null) list.Add(l);
+            foreach (var p in NetPlayer.All) if (p != null && p.IsSpawned && p != l) list.Add(p);
             return list;
         }
 
