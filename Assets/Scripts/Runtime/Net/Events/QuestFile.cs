@@ -130,6 +130,22 @@ namespace GoF2Remake.Events
                     var stations = Refs(o["stations"]);
                     if (stations.Count > 0) Line("mission stations " + string.Join(", ", stations));
                 }
+                if (o["races"] != null)
+                {
+                    if (!(o["races"] is JArray raceArray)) problems.Add("races must be an array of race references.");
+                    else
+                    {
+                        var allowed = new List<string>();
+                        foreach (var entry in raceArray)
+                        {
+                            string reference = Ref(entry);
+                            if (reference.Length == 0 || reference.Contains(",") || reference.Contains("\\n") || reference.Contains("\\r"))
+                                problems.Add("Invalid race reference in races.");
+                            else allowed.Add(reference);
+                        }
+                        if (allowed.Count > 0) Line("mission races " + string.Join(", ", allowed));
+                    }
+                }
                 foreach (var v in (o["variables"] as JArray ?? new JArray()).OfType<JObject>())
                 {
                     string name = Str(v, "name").ToLowerInvariant(), value = Expr(Str(v, "value"));
