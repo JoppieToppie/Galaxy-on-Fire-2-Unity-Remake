@@ -631,7 +631,6 @@ namespace GoF2Remake.UI
             {
                 AddSection("STATION DIRECTORY", "Select an accessible station or construction project from the directory.");
                 if (selected != null) { AddInfo("Selected station", selected.name); AddStationLocation(selected); AddAction("Open overview", () => ChangeManagementPage("overview")); }
-                if (Modding.ModPlayerInfrastructure.Current.Enabled) AddAction("Plan new station", () => ChangeManagementPage("build"));
                 return;
             }
             if (managementPage == "build")
