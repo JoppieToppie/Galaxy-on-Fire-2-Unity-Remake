@@ -446,7 +446,8 @@ namespace GoF2Remake.Data
                 readonly bool economic;
                 public Logistics(Campaign campaign, Database db)
                 {
-                    economic = ModNpcFactionWar.LogisticalAdvantage && AdvancedEconomyLedger.Active;
+                    economic = ModNpcFactionWar.LogisticalAdvantage && GameHooks.AdvancedEconomyStockAmount != null &&
+                        GameHooks.AdvancedEconomyActive?.Invoke() == true;
                     bool assessIndustry = ModNpcFactionWar.StrategicPrioritization && ModAdvancedEconomy.Enabled && ModAdvancedEconomy.Production;
                     foreach (var system in db.Systems)
                     {
@@ -471,7 +472,7 @@ namespace GoF2Remake.Data
                                 double output = (ModAdvancedEconomy.Production ? rule.Produced : 0) * weight;
                                 if (economic)
                                 {
-                                    row.stock += AdvancedEconomyLedger.Get(orbit, rule).Amount * weight;
+                                    row.stock += GameHooks.AdvancedEconomyStockAmount(orbit, rule) * weight;
                                     row.target += rule.Target * weight;
                                     row.output += output;
                                     row.demand += ((ModAdvancedEconomy.Consumption ? rule.Consumed : 0) + rule.WarDemand) * weight;

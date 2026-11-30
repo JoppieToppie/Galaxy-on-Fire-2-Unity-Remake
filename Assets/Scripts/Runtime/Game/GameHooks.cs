@@ -66,6 +66,9 @@ namespace GoF2Remake.Data
         /// <summary>A unit bought / sold at the station: station, item, delta, price (NetStock.ItemChanged).</summary>
         public static Action<int, int, int, int> StockItemChanged;
         public static Func<int, int, bool> AdvancedPricedItem;
+        // Host/local ledger queries; the Game assembly must not depend on GoF2.Net.
+        public static Func<bool> AdvancedEconomyActive;
+        public static Func<int, GoF2Remake.Modding.ModAdvancedEconomy.Rule, int> AdvancedEconomyStockAmount;
         public static Func<int, int, int?> AdvancedBuyQuote;
         public static Func<int, int, int?> AdvancedSellQuote;
         // Station, item (-1 for a hull), base price, buying. Null means vanilla pricing.

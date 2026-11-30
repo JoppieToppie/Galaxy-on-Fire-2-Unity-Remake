@@ -84,6 +84,8 @@ namespace GoF2Remake.Multiplayer
             GameHooks.StockEntered = NetStock.OnEnterStation;
             GameHooks.BeforeSave = NetStock.SaveLocal;
             GameHooks.AdvancedPricedItem = NetStock.ManagedPricing;
+            GameHooks.AdvancedEconomyActive = () => AdvancedEconomyLedger.Active;
+            GameHooks.AdvancedEconomyStockAmount = (station, rule) => AdvancedEconomyLedger.Get(station, rule).Amount;
             GameHooks.AdvancedBuyQuote = NetStock.DisplayBuyQuote;
             GameHooks.AdvancedSellQuote = (station, item) => NetStock.TryPrice(station, item, false, out int price) ? price : (int?)null;
             GameHooks.NpcMarketPrice = NetStock.NpcMarketPrice;
