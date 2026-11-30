@@ -18,8 +18,16 @@ namespace GoF2Remake.Flight
         [Header("Original flight")]
         [Range(0.1f, 50f), Tooltip("Top speed of every ship, game units per ms (2 = 100 m/s).")]
         public float baseSpeed = FlightModel.BaseSpeed;
-        [Range(0f, 5f), Tooltip("Handling each handling upgrade adds (0.2 = +20 handling).")]
+        [Range(0f, 5f), Tooltip("Legacy handling each upgrade adds (0.2 = +20 handling). Used when percentageHandlingUpgrades is disabled.")]
         public float handlingPerUpgrade = 0.2f;
+        [Tooltip("Scale configured flight rates instead of adding raw handling. Enabled by default for classified hulls.")]
+        public bool percentageHandlingUpgrades;
+        [Range(0f, 100f), Tooltip("Percent additional pitch, yaw and roll rate per handling upgrade.")]
+        public float handlingUpgradeTurnPercent = 5f;
+        [Range(0f, 100f), Tooltip("Percent faster angular response per handling upgrade (inverse ramp time).")]
+        public float handlingUpgradeResponsePercent = 5f;
+        [Range(0f, 100f), Tooltip("Percent additional translational acceleration per handling upgrade.")]
+        public float handlingUpgradeAccelerationPercent = 3f;
         [Range(1f, 10000f), Tooltip("Top turn rate: full stick x this x handling / the divisor below.")]
         public float turnRateScale = FlightModel.TargetRateScale;
         [Range(1f, 10000f), Tooltip("Divides the top turn rate (whole numbers, like the original).")]
