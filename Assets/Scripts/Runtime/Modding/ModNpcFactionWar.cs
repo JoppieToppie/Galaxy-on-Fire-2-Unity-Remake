@@ -32,6 +32,7 @@ namespace GoF2Remake.Modding
         public static bool GateOnlyFrontlines { get; private set; }
         public static bool StrategicPrioritization { get; private set; } = true;
         public static int ConsolidationPriorityPercent { get; private set; } = 90;
+        public static int ChokepointPriorityPercent { get; private set; } = 300;
         public static bool LogisticalAdvantage { get; private set; } = true;
         public static int LogisticsMaxPercent { get; private set; } = 30;
         public static int LogisticsSupplyHops { get; private set; } = 3;
@@ -177,6 +178,7 @@ namespace GoF2Remake.Modding
             GateOnlyFrontlines = false;
             StrategicPrioritization = LogisticalAdvantage = true;
             ConsolidationPriorityPercent = 90;
+            ChokepointPriorityPercent = 300;
             LogisticsMaxPercent = 30; LogisticsSupplyHops = 3;
             UnprotectedDefaultCores.Clear();
             ExtraCores.Clear();
@@ -204,6 +206,7 @@ namespace GoF2Remake.Modding
                     bool gateOnlyFrontlines = ModJson.Bool(options, "gateOnlyFrontlines", GateOnlyFrontlines, File);
                     bool strategic = ModJson.Bool(options, "strategicPrioritization", StrategicPrioritization, File);
                     int consolidation = Mathf.Clamp(ModJson.Int(options, "consolidationPriorityPercent", ConsolidationPriorityPercent, File), 0, 100);
+                    int chokepoints = Mathf.Clamp(ModJson.Int(options, "chokepointPriorityPercent", ChokepointPriorityPercent, File), 0, 1000);
                     bool logistics = ModJson.Bool(options, "logisticalAdvantage", LogisticalAdvantage, File);
                     int logisticsMax = Mathf.Clamp(ModJson.Int(options, "logisticsMaxPercent", LogisticsMaxPercent, File), 0, 50);
                     int logisticsHops = Mathf.Clamp(ModJson.Int(options, "logisticsSupplyHops", LogisticsSupplyHops, File), 1, 8);
@@ -223,6 +226,7 @@ namespace GoF2Remake.Modding
                     GateOnlyFrontlines = gateOnlyFrontlines;
                     StrategicPrioritization = strategic; LogisticalAdvantage = logistics;
                     ConsolidationPriorityPercent = consolidation;
+                    ChokepointPriorityPercent = chokepoints;
                     LogisticsMaxPercent = logisticsMax; LogisticsSupplyHops = logisticsHops;
                     Enabled |= enabled;
                     ShipsPerSide = ships;
