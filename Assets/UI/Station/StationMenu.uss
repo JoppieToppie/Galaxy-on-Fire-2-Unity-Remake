@@ -250,7 +250,35 @@
     transition-timing-function: ease-out-cubic;
 }
 
-.station-button--current {
+/* The ranked list (GoF2Common "ranked menu lists", the main menu's look): Hangar, Space Lounge and Map large and bright,
+   a hairline, then Missions, Status and Inspect ship smaller. Here, not in the theme: this sheet's .station-button
+   outranks the theme's rules. Before --current and the hover / focus rules, which win on order. */
+.station-button.list-primary {
+    font-size: var(--text-heading);
+    letter-spacing: 5px;
+    color: var(--gof-text);
+}
+
+.station-button.list-secondary {
+    font-size: var(--text-subhead);
+    letter-spacing: 4px;
+    margin-top: 2px;
+    margin-bottom: 2px;
+    padding-top: var(--space-s);
+    padding-bottom: var(--space-s);
+}
+
+/* The original's bars are all alike. */
+.ui-style-original .station-buttons .station-button {
+    font-size: var(--text-heading);
+    letter-spacing: 5px;
+    margin: 4px 0;
+    padding-top: 16px;
+    padding-bottom: 16px;
+}
+
+.station-button--current,
+.station-button.list-primary.station-button--current {
     color: #FFFFFF;
     border-left-color: var(--gof-cyan);
     background-color: rgba(4, 10, 18, 0.55);

@@ -113,27 +113,14 @@
     display: flex;
 }
 
+/* The list stands on the bottom edge, 120 units up: the version text at the bottom left and its tap zone
+   (.footer-version, 40 units round the text) stay clear however many rows show. It was centred under a top padding
+   that was a share of the width, so Exit ran over the version line on a tall window (2026-11-30). */
 .main-column {
     width: 30%;
     padding-left: 3%;
-    padding-top: 13%;
-    justify-content: center;
-}
-
-.main-buttons {
-    margin-top: 48px;
-}
-
-/* Every row shown (Resume with a save and Debug with the debug tools on: eight rows): centred like the shorter list,
-   Exit ended up over the version text at the bottom left (and its tap zone, .footer-version) and couldn't be pressed.
-   The column starts higher and keeps the bottom 110 units free, the logo still clear above it. */
-.main-column--full {
-    padding-top: 10%;
-    padding-bottom: 110px;
-}
-
-.main-column--full .main-buttons {
-    margin-top: var(--space-l);
+    padding-bottom: 120px;
+    justify-content: flex-end;
 }
 
 /* the menu root prefix keeps the pressed state above the (can-hover) hover state */
@@ -2374,8 +2361,7 @@
    fifth of the height down (the nine rows ran past the version line) and left the gap under the logo uneven. The
    column stays in the flow (the panel host sits beside it); an absolute child ignores its padding, so 'left' takes it
    over: 10 % of the column's 30 % is the logo's 3 %. The rows touch, each still 64 units high, so nine fit. */
-.layout-phone .main-buttons,
-.layout-phone .main-column--full .main-buttons {
+.layout-phone .main-buttons {
     position: absolute;
     top: 22%;
     bottom: 11%;
@@ -2387,6 +2373,12 @@
 
 .layout-phone .main-buttons .menu-button {
     margin: 0;
+    min-height: 64px;   /* the touch minimum for the smaller secondary rows too */
+}
+
+.layout-phone .main-buttons .list-divider {
+    margin-top: var(--space-xs);
+    margin-bottom: var(--space-xs);
 }
 
 .layout-phone .panel-host {

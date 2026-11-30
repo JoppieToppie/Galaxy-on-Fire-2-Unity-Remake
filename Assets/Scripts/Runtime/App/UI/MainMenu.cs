@@ -782,15 +782,13 @@ namespace GoF2Remake.UI
         /// left, the cheat toggles on the right.</summary>
         VisualElement debugMissionFocus, debugCheatFocus;   // where the focus was in each Debug column (OnNavigate)
 
-        /// <summary>Resume and Debug both shown (every row, eight): the column moves up so Exit stays clear of the version
-        /// text and its tap zone at the bottom left (.main-column--full).</summary>
+        /// <summary>Resume or Debug shown or hidden: the numbers again, and the hero row (GoF2Common "ranked menu lists") is
+        /// Resume with a save, Start New Game without one.</summary>
         void UpdateColumnFit()
         {
             RefreshMenuNumbers();
-            if (mainColumn == null) return;
             bool resume = resumeButton != null && !resumeButton.ClassListContains("menu-button--gone");
-            bool debug = debugButton != null && !debugButton.ClassListContains("menu-button--gone");
-            mainColumn.EnableInClassList("main-column--full", resume && debug);
+            newGameButton?.EnableInClassList("list-hero", !resume);
         }
 
         string menuNumbersKey;

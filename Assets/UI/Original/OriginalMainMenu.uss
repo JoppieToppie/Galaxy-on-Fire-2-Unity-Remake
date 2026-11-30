@@ -674,3 +674,12 @@
     border-radius: 0;
     background-color: rgba(0, 0, 0, 0.45);
 }
+
+/* The ranked list (GoF2Common "ranked menu lists"): the original's bars are all alike, no hairline, no hero fill. */
+.ui-style-original .main-buttons .list-divider {
+    display: none;
+}
+
+.ui-style-original .main-buttons .menu-button.list-hero {
+    background-color: rgba(0, 0, 0, 0);
+}

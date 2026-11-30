@@ -33,12 +33,13 @@
                     <ui:Label name="raceName" class="info-line" picking-mode="Ignore" />
                 </ui:VisualElement>
                 <ui:VisualElement class="station-buttons" picking-mode="Ignore">
-                    <ui:Button name="hangarButton" class="station-button gof-semibold" />
-                    <ui:Button name="loungeButton" class="station-button gof-semibold" />
-                    <ui:Button name="mapButton" class="station-button gof-semibold" />
-                    <ui:Button name="missionsButton" class="station-button gof-semibold" />
-                    <ui:Button name="statusButton" class="station-button gof-semibold" />
-                    <ui:Button name="inspectButton" class="station-button gof-semibold" />
+                    <ui:Button name="hangarButton" class="station-button list-primary gof-semibold" />
+                    <ui:Button name="loungeButton" class="station-button list-primary gof-semibold" />
+                    <ui:Button name="mapButton" class="station-button list-primary gof-semibold" />
+                    <ui:VisualElement class="list-divider" picking-mode="Ignore" />
+                    <ui:Button name="missionsButton" class="station-button list-secondary gof-semibold" />
+                    <ui:Button name="statusButton" class="station-button list-secondary gof-semibold" />
+                    <ui:Button name="inspectButton" class="station-button list-secondary gof-semibold" />
                 </ui:VisualElement>
             </ui:VisualElement>
 
