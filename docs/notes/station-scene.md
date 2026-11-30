@@ -217,7 +217,7 @@ slots, ship heights, fighters per race, music) are in `StationTables`.
   as it is, so a fly-in starts with the menu away and a ship simply on its pad shows it at once); its conversations,
   fines, medals and hints wait until the ship has landed; any key / tap / button skips the flight. `HangarTraffic`: the
   parked ships (the original's 0..max) come and go every 12-35 s (landings likelier the emptier the hangar, at a random
-  parking yaw like the parked ones; not in the owned Kaamo Club, none at the battlestation, max 0); one flight in the
+  parking yaw like the parked ones; not in the owned Kaamo Club; the battlestation's max 5 since its full room, 2026-11-30); one flight in the
   air at a time, the player's included, so nothing collides: the traffic waits for the player, and a departing player
   holds over its pad while an NPC flight finishes.
 - **Parking heights** (remake, `StationTables.PadPivotY`, `Resources/GoF2Data/hangar_heights.json` from **GoF2 > Build >
@@ -379,3 +379,8 @@ slots, ship heights, fighters per race, music) are in `StationTables`.
   The old `_add_part32 / 33` fix (`PlaceValkyrieHangarParts`, `PartAnimation.PinLocalX`) went with them. The forcefield
   moved: the lane's gate z 12 -> 54 m (its centre, `_alpha_part1`; height unchanged). Hangar heights rebuilt (only
   hangar 8's entries changed). Checked in Play mode at station 101: the room, its textures, the turntable ship.
+  Pads: a 3 x 2 grid of 86 m pads (centres from `_emissive_part1`'s rims, glass tops `_alpha_part4` at 0.7 m), the
+  turntable and five more: parked slots 0-4 game (2298, 0, 7), (4588, 0, 7), (8, 0, -2177), (2298, 0, -2177),
+  (4588, 0, -2177) (`ParkedMax` 0 -> 5, so the NPC traffic lands there too; the original's one slot (4096, 0, 0) was in
+  the partial room). Hangar heights rebuilt (lifts on the new pads match the turntable's). Checked: five parked ships,
+  each centred on its pad.

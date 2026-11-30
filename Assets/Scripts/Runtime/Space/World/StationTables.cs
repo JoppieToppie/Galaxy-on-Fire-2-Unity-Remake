@@ -155,8 +155,8 @@ namespace GoF2Remake.World
         /// <summary>UNK_00253ee8: parked ships = nextInt(max + 1). Remake: Midorian 5 (the original's 3), its remodelled
         /// room's third row of pads; Terran 5 (the original's 2), its remodelled room's three new pads; Vossk 18 (the
         /// original's 9) of its remodelled room's 49 bays; Nivelian 5 (the original's 2), its remodelled room's three new
-        /// pads (ParkedSlots).</summary>
-        public static readonly int[] ParkedMax = { 5, 18, 5, 5, 0, 0, 0, 3, 0 };
+        /// pads (ParkedSlots); battlestation 5 (the original's 0), its full room's five pads.</summary>
+        public static readonly int[] ParkedMax = { 5, 18, 5, 5, 0, 0, 0, 3, 5 };
 
         /// <summary>Parked-ship slots (UNK_00253f10 ...); the ship's own height is added to y.</summary>
         public static readonly Vector3[][] ParkedSlots =
@@ -207,7 +207,13 @@ namespace GoF2Remake.World
             },
             null, null, null,
             new[] { new Vector3(-1961, 0, 8512), new Vector3(-1961, 0, 5562), new Vector3(-1961, 0, 2610) },
-            new[] { new Vector3(4096, 0, 0) },
+            // Remake: the full battlestation room (2026-11-30): a 3 x 2 grid of pads round the turntable, centres from
+            // v_hangar_battlestation_emissive's rims (the original's one slot, (4096, 0, 0), was in the partial room).
+            new[]
+            {
+                new Vector3(2298, 0, 7), new Vector3(4588, 0, 7),
+                new Vector3(8, 0, -2177), new Vector3(2298, 0, -2177), new Vector3(4588, 0, -2177),
+            },
         };
 
         /// <summary>Remake-only hangar flights (HangarFlight): the way in and out of each hangar, in UNITY metres (hangar
