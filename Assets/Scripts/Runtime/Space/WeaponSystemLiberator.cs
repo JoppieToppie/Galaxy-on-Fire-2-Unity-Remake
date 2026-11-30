@@ -128,6 +128,7 @@ namespace GoF2Remake.Flight
         void StopLoops()
         {
             foreach (var r in rigs) if (r.loop != null) r.loop.Stop();
+            if (seekLoop != null) seekLoop.Stop();
         }
     }
 }

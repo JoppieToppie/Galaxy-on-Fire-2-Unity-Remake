@@ -18,7 +18,7 @@ namespace GoF2Remake.Tests
             var all = files.Append(("items.json", "[ { 'id': 'mat', 'base': 182, 'name': 'Missile turret', 'fx': " + fxJson + " } ]")).ToArray();
             WriteMod("fx", Mod, "1.0", "", all);
             ScanAndEnable(Mod);
-            var defs = ModWeapons.Defs();
+            var defs = ModDefs();
             return defs.Count == 1 ? defs[0] : null;
         }
 

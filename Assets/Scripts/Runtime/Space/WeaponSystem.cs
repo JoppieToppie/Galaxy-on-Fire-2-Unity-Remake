@@ -680,6 +680,7 @@ namespace GoF2Remake.Flight
                     else if (r.loop.isPlaying || r.releasing) UpdateLoopRelease(r, Time.unscaledDeltaTime * 1000f);
                 }
             }
+            UpdateSeekLoop();
         }
 
         /// <summary>Player::resetGunDelay(0) (PlayerEgo::dockToAsteroid / approachDockingPoint / dockToDockingPoint /
@@ -696,6 +697,26 @@ namespace GoF2Remake.Flight
         {
             var t = LockTarget;
             return t != null && t.Alive && !t.cloaked ? t : null;
+        }
+
+        /// <summary>The beta bra launchers (Gun.seekNearest, wiki "Glitches"): the tractor beam's loop repeats while one of
+        /// their shots flies.</summary>
+        AudioSource seekLoop;
+        void UpdateSeekLoop()
+        {
+            bool flying = false;
+            foreach (var r in rigs) if (r.gun.seekNearest && r.gun.AnyActive()) { flying = true; break; }
+            if (!flying) { if (seekLoop != null && seekLoop.isPlaying) seekLoop.Stop(); return; }
+            if (seekLoop == null)
+            {
+                seekLoop = gameObject.AddComponent<AudioSource>();
+                seekLoop.playOnAwake = false;
+                seekLoop.loop = true;
+                seekLoop.spatialBlend = 0f;
+                seekLoop.clip = GoF2Remake.Modding.ModSounds.Get(CombatAssets.Load()?.tractorLoop);
+            }
+            seekLoop.volume = Settings.SfxVolume;
+            if (seekLoop.clip != null && !seekLoop.isPlaying) seekLoop.Play();
         }
         ShipController shipController;
         /// <summary>Where the shots leave: the banked, tilted model (ShipController.visualModel) when the ship has one, so

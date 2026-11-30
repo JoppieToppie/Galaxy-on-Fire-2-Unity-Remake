@@ -321,6 +321,7 @@ energy cells.
 | `miningBeamLook` | 103 | Mining beam: the beam laser whose beam and impact it shows (9, 10, 11 or 228; default 228) |
 | `phaseCloak` | 104 | 1 = a cloak that also phases the ship through objects, shots and explosions while cloaked (see [Phase cloaks](#phase-cloaks)) |
 | `missiles` | 105 | 1 = a gun or turret whose shots are homing missiles (see [Missile turrets and salvos](#missile-turrets-and-salvos)) |
+| `seekNearest` | 203 | 1 = a homing weapon's shots home on the ship nearest each one, friend or foe (your wingmen too), instead of your lock; a tractor beam's hum loops while one flies (the beta's bra launchers, the base game's Exploding Bra) |
 | `salvoShots` | 106 | Shots fired side by side per trigger (default 1) |
 | `salvoCount` | 107 | Salvos per magazine: after the last one comes `reloadMs` (default 1) |
 | `salvoGapMs` | 108 | Time between the salvos of one magazine (ms) |
@@ -3704,7 +3705,7 @@ model comes with everything it has: its textures, lights, engine glows, animatio
 | ships.json `model` | A new ship on a game ship's model: `"model": "gof2:ship_028_terran"`. It gets that ship's hardpoints (unless the entry has its own `mounts`), sits on the hangar pads like that ship (unless it gives `hangarHeight`) and uses its shop icon (unless it gives `icon`). Textures of its own go in `textures/ships/<ship id>/` (see [A new ship on a game model](#a-new-ship-on-a-game-model)). On an `override` it gives an original ship another ship's model. `modelLength`, `modelYaw` and the other model fields don't apply: the model is used as made. |
 | stations.json `model` | A station on any game model, at its own size unless `modelSize` is given: `"model": "gof2:station_078_midorian"`. |
 | items.json fx `turret` | A turret on any game model: `"turret": "gof2:turret_003_ship_mounted"` (a model without the turret's `pivot` / `*_gun` nodes turns as one piece), or `"turret": { "item": 48 }` for that game turret's model with its own muzzle and shot start. `scale` and `offset` work on both. |
-| items.json fx parts | A projectile, muzzle flash or impact on a game model: `{ "model": "gof2:rocket_002", "size": 300 }`; or another item's own part with `{ "item": 46 }` (see [Weapon effects](#weapon-effects)). Two props that aren't in the model list work here too: `"gof2:bra"` and `"gof2:beer"`, the bra and beer can that drift through the ending (see `Modding/Examples/exploding_bra`). |
+| items.json fx parts | A projectile, muzzle flash or impact on a game model: `{ "model": "gof2:rocket_002", "size": 300 }`; or another item's own part with `{ "item": 46 }` (see [Weapon effects](#weapon-effects)). Two props that aren't in the model list work here too: `"gof2:bra"` and `"gof2:beer"`, the bra and beer can that drift through the ending (the base game's Exploding Bra flies the bra). |
 | items.json / ships.json `icon` | One of the game's shop icons: `"icon": "gof2:item_046"`, `"icon": "gof2:ship_028"`. |
 
 The Mod Builder offers the same without typing names: **+ New ship on a game model** and **Game model…** on the Ship tab,
@@ -3825,7 +3826,6 @@ and read its files: every field carries a comment on what it does.
 | Example | What it shows |
 |---|---|
 | `plasma_arsenal` | [items.json](#itemsjson): a new weapon with its own bolts, flash, impact and shot sound, a new missile, a change to an original shield; texts per language (`text/de.json`); a preview image. |
-| `exploding_bra` | A weapon whose projectile is one of [the game's own models](#the-games-own-models) (`"gof2:bra"`): no 3D file. |
 | `courier_ships` | [ships.json](#shipsjson): two new ships on the game's models (sold by dealers and a lounge seller, a Default Economy price, kept out of NPC traffic) and a change to the Betty's hold. |
 | `warlord_fleet` | [npcships.json](#npc-ships-npcshipsjson): a pirate capital ship with turret hardpoints, escorts, loot and where it appears, and a pirate boss. |
 | `frontier_systems` | [systems.json and stations.json](#systemsjson-and-stationsjson): a system with its own sun and sky, a station with its own model, planet, hangar and bar ([interiors.json](#hangars-and-bars), GLBs with their markers), one built from the game's parts with a hand-laid orbit, and a [character](#characters). |

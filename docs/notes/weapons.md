@@ -118,6 +118,17 @@ is generated from it by `Reference/tools/weapons/build_weapon_fx.py`; **GoF2 > B
   (`Gun.splash`, `AreaDamage` leaving out the one hit; no original has attr 14; cluster missiles' attr 14 is their own),
   a bomb with attr 105 homes (`homingBomb`, `Homing`), and stats keep their fractions (`ItemData.exactAttrs` / `AttrF`:
   damage, EMP, reload, range, speed, blast radius). `guided` (attr 15) already steered any secondary.
+- **Exploding Bra** (2026-11-30, Discord suggestion "Add the exploding bra as a meme"; the user: "add that to the main
+  game, we can remove the mod"): `gof2:exploding_bra` in `GoF2Base/items.json` replaces the Fireworks-based example mod.
+  It is the beta's bra launchers (Pulseflect / Retropulse, offered by lounge visitors before patch 1.5.1, wiki "Glitches";
+  2.0.16's code and tables keep none of it): a pink bra from the nose that homes on the nearest ship, friend or foe, with
+  the tractor beam's repeating sound, exploding on contact. Built on the Edo (36) with the Pulseflect's wiki numbers (tech 3,
+  235 damage, 1200 ms, magnitude 15000 as `blastRadius`, 517 Cr; the beta's speed / range 0 replaced by the Edo's).
+  Remake attr 203 `seekNearest` (`Gun.seekNearest`, `NearestShip`: ships only, not its owner, cloaked, untargetable or
+  phased), re-picked every frame; `WeaponSystem.UpdateSeekLoop` loops `CombatAssets.tractorLoop` while a shot flies.
+  Occurrence 1: lounge sellers pick any item with an occurrence (rare among ~250), shops about 1 % a visit, not never.
+  Not done: the Shureblock (wanders, then homes). Multiplayer mirrors have no hit list, so they fly straight there.
+  Test `NpcGunTests.ASeekNearestMissileHomesOnTheNearestShipNotTheLock`.
 - **Turret hitpoints** (remake mods, ships.json `turretHitpoints`): `PlayerTurret.OnShipHit` on the ship's `Damaged`: a hit
   whose incoming direction is within 60 degrees of the turret's place on the hull (`TurretHitWears`) wears it down; at 0
   `Wrecked` (no aim, no fire, the turret view closes, a HUD line) until the next docking. The side, not the hit point.

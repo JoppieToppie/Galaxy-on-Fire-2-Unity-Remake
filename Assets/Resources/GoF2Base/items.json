@@ -81,5 +81,63 @@
             "volatileDamping": 60
         },
         "icon": "icons/karuuk.png"
+    },
+    {
+        // The beta's bra launchers (Pulseflect / Retropulse, offered by lounge visitors before patch 1.5.1, wiki "Glitches";
+        // the Discord's "Add the exploding bra" suggestion): a pink bra out of the nose that homes on the nearest ship,
+        // friend or foe (seekNearest), the tractor beam's loop sounding while it flies, going off on contact. The
+        // Pulseflect's numbers (tech level 3, damage 235, loading 1200 ms, magnitude 15000, 517 Cr); speed and range the
+        // Edo's (the beta's were 0). Occurrence 1: a lounge seller's rare find, almost never in a shop.
+        "id": "exploding_bra",
+        "base": 36,
+        "name": {
+            "en": "Exploding Bra",
+            "de": "Explodierender BH",
+            "fr": "Soutien-gorge explosif",
+            "es": "Sujetador explosivo",
+            "it": "Reggiseno esplosivo",
+            "pt": "Sutiã Explosivo",
+            "pl": "Wybuchowy biustonosz",
+            "ru": "Взрывной бюстгальтер",
+            "nl": "Exploderende beha",
+            "ko": "폭발하는 브래지어",
+            "zh": "爆炸胸罩",
+            "hi": "विस्फोटक ब्रा",
+            "ar": "حمالة صدر متفجرة",
+            "ja": "爆発ブラ"
+        },
+        "description": {
+            "en": "A prototype that slipped out of a weapons lab before anyone could stop it. Launched from the nose, the bra goes for whichever ship is nearest, friend or foe, humming like a tractor beam, and explodes on contact. Choose your moment well, and your distance from your wingmen. Not machine washable. One size fits all.",
+            "de": "Ein Prototyp, der aus einem Waffenlabor entwischt ist, bevor ihn jemand aufhalten konnte. Aus dem Bug gestartet, steuert der BH auf das nächste Schiff zu, ob Freund oder Feind, summend wie ein Traktorstrahl, und explodiert bei Berührung. Wähle deinen Moment gut, und deinen Abstand zu deinen Flügelmännern. Nicht maschinenwaschbar. Einheitsgröße.",
+            "fr": "Un prototype échappé d'un laboratoire d'armement avant que quiconque puisse l'arrêter. Lancé depuis le nez, le soutien-gorge fonce vers le vaisseau le plus proche, ami ou ennemi, en bourdonnant comme un rayon tracteur, et explose au contact. Choisissez bien votre moment, et votre distance avec vos ailiers. Ne passe pas en machine. Taille unique.",
+            "es": "Un prototipo que se escapó de un laboratorio de armas antes de que nadie pudiera detenerlo. Lanzado desde el morro, el sujetador va a por la nave más cercana, amiga o enemiga, zumbando como un rayo tractor, y explota al contacto. Elige bien el momento, y la distancia a tus escoltas. No lavar a máquina. Talla única.",
+            "it": "Un prototipo sfuggito a un laboratorio di armi prima che qualcuno potesse fermarlo. Lanciato dal muso, il reggiseno punta sulla nave più vicina, amica o nemica, ronzando come un raggio traente, ed esplode al contatto. Scegli bene il momento, e la distanza dai tuoi gregari. Non lavabile in lavatrice. Taglia unica.",
+            "pt": "Um protótipo que escapou de um laboratório de armas antes que alguém pudesse detê-lo. Lançado pela proa, o sutiã vai atrás da nave mais próxima, amiga ou inimiga, zumbindo como um raio trator, e explode ao contato. Escolha bem o momento, e a distância dos seus alas. Não lavar na máquina. Tamanho único.",
+            "pl": "Prototyp, który uciekł z laboratorium broni, zanim ktokolwiek zdążył go powstrzymać. Wystrzelony z dziobu biustonosz leci do najbliższego statku, przyjaciela czy wroga, buczy jak promień ściągający i wybucha przy zetknięciu. Dobrze wybierz moment i odległość od swoich skrzydłowych. Nie prać w pralce. Rozmiar uniwersalny.",
+            "ru": "Прототип, сбежавший из оружейной лаборатории прежде, чем его успели остановить. Выпущенный из носа корабля, бюстгальтер летит к ближайшему кораблю, другу или врагу, гудя как тяговый луч, и взрывается при касании. Выбирай момент и держись подальше от своих ведомых. Не стирать в машине. Один размер подходит всем.",
+            "nl": "Een prototype dat uit een wapenlab ontsnapte voordat iemand het kon tegenhouden. Vanuit de neus gelanceerd koerst de beha af op het dichtstbijzijnde schip, vriend of vijand, zoemend als een trekstraal, en ontploft bij aanraking. Kies je moment goed, en je afstand tot je wingmen. Niet in de wasmachine. Eén maat voor iedereen.",
+            "ko": "누군가 막기도 전에 무기 연구소를 빠져나간 시제품. 기수에서 발사된 브래지어는 아군이든 적이든 가장 가까운 함선을 향해 트랙터 빔처럼 웅웅거리며 날아가 닿는 순간 폭발합니다. 타이밍과 윙맨과의 거리를 잘 고르십시오. 세탁기 사용 금지. 프리 사이즈.",
+            "zh": "一件在任何人阻止之前就从武器实验室溜走的原型。从舰首发射后，胸罩会像牵引光束一样嗡嗡作响，飞向最近的飞船（无论敌友），并在接触时爆炸。请选好时机，也和你的僚机保持距离。不可机洗。均码。",
+            "hi": "एक प्रोटोटाइप जो किसी के रोकने से पहले ही हथियार प्रयोगशाला से निकल भागा। नाक से छोड़े जाने पर ब्रा ट्रैक्टर बीम की तरह गुनगुनाती हुई सबसे नज़दीकी जहाज़ की ओर बढ़ती है, चाहे दोस्त हो या दुश्मन, और छूते ही फट जाती है। अपना समय सोच-समझकर चुनें, और अपने विंगमैन से दूरी भी। मशीन में न धोएँ। एक ही साइज़ सबके लिए।",
+            "ar": "نموذج أولي أفلت من مختبر أسلحة قبل أن يتمكن أحد من إيقافه. تنطلق حمالة الصدر من مقدمة السفينة نحو أقرب سفينة، صديقة كانت أم عدوة، وهي تطن كشعاع الجر، وتنفجر عند الملامسة. اختر لحظتك بعناية، وابتعد عن مرافقيك. لا تُغسل في الغسالة. مقاس واحد يناسب الجميع.",
+            "ja": "誰にも止められないうちに兵器研究所から抜け出した試作品。機首から発射されたブラはトラクタービームのような音を立てながら、敵味方を問わず最も近い船へ向かい、触れた瞬間に爆発する。タイミングと僚機との距離はよく考えること。洗濯機不可。フリーサイズ。"
+        },
+        "techLevel": 3,
+        "occurrence": 1,
+        "price": [
+            517,
+            569
+        ],
+        "stats": {
+            "damage": 235,
+            "reloadMs": 1200,
+            "blastRadius": 15000,
+            "seekNearest": 1
+        },
+        "fx": {
+            // The ending's bra (Level::createScene's 0x37d1), spinning about its flight; no smoke trail.
+            "projectile": { "model": "gof2:bra", "size": 800, "spin": 540 },
+            "trail": false
+        }
     }
 ]

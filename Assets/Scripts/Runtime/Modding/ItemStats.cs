@@ -51,6 +51,9 @@ namespace GoF2Remake.Modding
             ["shieldDamage"] = 124,
             // Explicit damage channel: 0 = legacy/none, 1 = energy, 2 = ballistic.
             ["damageType"] = 190,   // (Flight.Gun.DamageTypeAttr; was 182, the Chorus devices' deviceElementalProof)
+            // A homing weapon's shots home on the ship nearest them, friend or foe, not the lock (Flight.Gun.SeekNearestAttr:
+            // the beta's bra launchers, the Exploding Bra)
+            ["seekNearest"] = 203,
             // per-axis flight bonuses in % (ModFlight, #350; were 170-181, taken by the Chorus stack's stats)
             ["pitchTurnRate"] = ModFlight.PitchTurnRate, ["yawTurnRate"] = ModFlight.YawTurnRate, ["rollTurnRate"] = ModFlight.RollTurnRate,
             ["pitchTurnAcceleration"] = ModFlight.PitchTurnAcceleration, ["yawTurnAcceleration"] = ModFlight.YawTurnAcceleration,

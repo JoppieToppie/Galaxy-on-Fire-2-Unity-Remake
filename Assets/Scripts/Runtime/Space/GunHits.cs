@@ -308,6 +308,22 @@ namespace GoF2Remake.Flight
             for (int k = 0; k < targets.Count; k++) if ((object)targets[k] == t) return true;
             return false;
         }
+        /// <summary>seekNearest: the ship nearest 'p' it may hit, friend or foe (not cloaked or untargetable), null = none.</summary>
+        Target NearestShip(Vector3 p, IReadOnlyList<Target> targets)
+        {
+            Target best = null;
+            float bestSq = float.MaxValue;
+            if (targets == null) return null;
+            for (int k = 0; k < targets.Count; k++)
+            {
+                var t = targets[k];
+                if (t == null || !t.isShip || t == owner || !t.Alive || t.cloaked || t.untargetable || t.phased
+                    || (Ignores != null && Ignores(t))) continue;
+                float d = (t.transform.position - p).sqrMagnitude;
+                if (d < bestSq) { bestSq = d; best = t; }
+            }
+            return best;
+        }
         /// <summary>The first target without hit boxes whose cube holds 'p' (a turret on 'hull'), else 'hull'.</summary>
         Target SmallerInside(Target hull, Vector3 p, IReadOnlyList<Target> targets, int frame)
         {
