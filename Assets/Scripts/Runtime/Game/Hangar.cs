@@ -436,7 +436,7 @@ namespace GoF2Remake.Data
             var list = new List<int>();
             for (int i = 0; i < Session.Equipment.Count; i++)
                 if (!TakesSlot(db, Session.Equipment[i]) && (Session.Equipment[i].builtIn || InBuiltInPlace(db, Session.Equipment[i]))) list.Add(i);
-            return list;
+            return list.OrderBy(i => Session.Equipment[i].integratedMount > 0 ? Session.Equipment[i].integratedMount : int.MaxValue).ToList();
         }
 
         /// <summary>The original weapon for a dedicated mount on this hull, or null for ordinary fittings and rentals.</summary>
@@ -566,7 +566,7 @@ namespace GoF2Remake.Data
                     var item = db.Item(entry.item);
                     int type = item?.TypeId ?? -1;
                     if (type < 0 || type > 3) continue;
-                    if (Replaceable(item) && integrated.Exists(e => Shop.KindOf(db.Item(e.item)) == Shop.KindOf(item))) continue;
+                    if (IntegratedWeaponDefault(db, ship, entry) != null || (Replaceable(item) && integrated.Exists(e => Shop.KindOf(db.Item(e.item)) == Shop.KindOf(item)))) continue;
                     free[type]--;
                     if (type == 1 && entry.slot > 0) secondaryUsed.Add(entry.slot);
                 }
@@ -731,7 +731,7 @@ namespace GoF2Remake.Data
         public Result Sell(int item)
         {
             if (!Storage && GameHooks.AdvancedPricedItem?.Invoke(Station, item) == true) return Result.NothingToSell;
-            var stack = Session.Cargo.Find(s => s.item == item && s.amount > 0);
+            var stack = Session.Cargo.Find(s => s.item == item && s.amount > 0 && !s.builtIn);
             if (stack == null) return Result.NothingToSell;
             if (!IsSaleable(item)) return Result.NotSaleable;
             int salePrice = Storage ? 0 : SellPriceOf(item);
@@ -839,7 +839,7 @@ namespace GoF2Remake.Data
         /// <summary>Only a compatible owned weapon can replace the selected dedicated factory mount. Rentals are excluded.</summary>
         public bool CanReplaceIntegratedWeapon(int equipmentIndex, int item)
         {
-            if (equipmentIndex < 0 || equipmentIndex >= Session.Equipment.Count || CargoOf(item) <= 0) return false;
+            if (equipmentIndex < 0 || equipmentIndex >= Session.Equipment.Count || !Session.Cargo.Exists(e => e.item == item && e.amount > 0 && !e.builtIn)) return false;
             var current = Session.Equipment[equipmentIndex];
             var original = IntegratedWeaponDefault(db, Session.ShipIndex, current);
             var data = db.Item(item);
@@ -860,7 +860,8 @@ namespace GoF2Remake.Data
         {
             if (!CanReplaceIntegratedWeapon(equipmentIndex, item)) return false;
             var old = Session.Equipment[equipmentIndex];
-            var cargo = Session.Cargo.Find(e => e.item == item && e.amount > 0);
+            var cargo = Session.Cargo.Find(e => e.item == item && e.amount > 0 && !e.builtIn);
+            if (cargo == null) return false;
             int amount = Stacked(db, item) ? cargo.amount : 1;
             cargo.amount -= amount;
             if (cargo.amount <= 0) Session.Cargo.Remove(cargo);
