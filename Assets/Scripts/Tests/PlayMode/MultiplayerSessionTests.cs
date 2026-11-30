@@ -76,7 +76,7 @@ namespace GoF2Remake.Tests
             Session.Cargo.Clear();
             float now = Session.PlaySeconds;
             int item = Facilities.Product(db, station) is int p && p >= 0 ? p : 155;
-            Session.Facilities.Add(new Facility { station = station, item = item, tier = 1, readyAt = now - 7200f, since = now - 7200f });
+            Session.Facilities.Add(new Facility { station = station, item = item, tier = 1, readyAt = now - 7200f, since = now - 7200f, breaksAt = float.MaxValue });
             Assert.IsTrue(Facilities.Offered(db, station), "a built facility stays offered, in a session too");
 
             var menu = Find<GoF2Remake.UI.StationMenu>();

@@ -265,51 +265,75 @@ ship trade); the UI is `HangarWindow` (tabs Ship / Shop in `UI/Station`, styles 
   looks follow the same rule as firing. Turrets use attr 16 == 1. The Kaamo Type sort uses these subgroups too;
   explicit Name/Price sorts retain their own meaning. Stock, cargo, prices and item definitions are not reordered.
 - **Station facilities** (`Facilities`, `FacilityScreen` + Facility.uss, `StationMenuFacility`; remake-only, 2026-11-30, a player's suggestion on Discord,
-  "investments to the station's local facilities"): the station menu's FACILITY button (under Crew; once
-  the map is open; hidden where the station can't have one) builds a facility that makes one thing of that station.
+  "investments to the station's local facilities"; reworked into slots the same day, the user's design): the station menu's
+  FACILITY button (under Crew; once the map is open; hidden where the station can't have one) opens the Facility screen.
+  - The rule: `SavedGameRules.Facilities` (`Settings.FacilitiesRule`, `Facilities.Enabled`), one of the remake extras
+    (New game page, All rules, the save's campaign settings); off = the original game, no button anywhere, what was built
+    stays saved and waits. In a session the session rule "facilities" (on by default, `-nofacilities`, SERVER.md).
+  - Slots, like the crew's: none free, each a building licence the stations' owners sell (`SlotPrices` 150 000 / 300 000 /
+    600 000 / 1.2 M / 2.4 M / 4.8 M, `Session.FacilitySlots`, saved as `facilitySlots`), at most 6, one facility each, at any
+    station of tech level 1+ that isn't mobile. Demolish frees the slot and pays 25 % of what its tiers cost back
+    (`Facility.invested`); what it stored is lost (asked first).
+  - Products: `JavaRandom(station)` picks the station's kind (goods 30 %, consumables 25 %, gear 15 %, blueprint parts 20 %,
+    credits 10 %), then up to three items of it (`Choices`, a seeded partial shuffle; credits alone), the player picks one
+    when building. Items the shops stock (occurrence > 0, a price) up to one tech level above the station's (so a tech
+    level 1 station has goods worth enough): goods = commodities / ores / cores, parts = the goods in the original's
+    blueprint recipes, consumables = secondaries, all three worth at least 50$ and enough that tier 1 makes at most
+    `MaxUnitsPerHour` 80 units an hour; gear = weapons / turrets / equipment down to 3 tech levels below, cheap enough for a
+    piece every 4 h. A kind with nothing falls back to goods. Never booze, waste, Buskat (the Kaamo Club's price), plasma,
+    anything a blueprint makes, the Collectible Figure, documents, secure containers, alien remains, Toad Mutagen, Chromo
+    Plasma. Mods: stations.json `"facility"` (`"none"`, `"credits"` or an item reference: `ModWorld.FacilityOf`, any
+    station, tech level 0 counting as 1), see mods.md.
+  - Output: worth 2 800 x (4 + tech level) credits an hour of playing time (`Session.PlaySeconds`) at tier 1 (the 4 flattens
+    the tech levels: with slots at any station a plain x tech level sent everything to tech level 10; tech level 1 makes
+    14 000, tech level 10 39 200), x1.8 / x2.5 at tiers 2 / 3, in units of the product (gear x0.5, credits x0.6: no hauling
+    or selling); storage 4 h of output, then it stops; credits are collected into the account, never the hold. Price 10 h
+    of tier 1's output, upgrades x1.5 / x2.5: each tier pays back slower (10 h, ~19 h, ~36 h). Construction goods from the
+    hold, (2 + TL / 2) x tier tons each: Hydraulics / Mechanical Supplies (TL4+) and Electronics / Nanotech (TL7+). Building
+    takes 45 / 60 / 90 minutes of play, making nothing.
+  - Wear and breakdowns (the user: "it gets wear over time, the more wear it has, the higher chance it breaks, so you need
+    to fix it up from time to time or fix it when broken"; no shutdown, "you build it yourself"; better with each tier):
+    wear grows with the hours of play since it was built, upgraded or repaired; the moment it breaks is a Rayleigh draw
+    (risk rising in step with the hours, `LifeHours` 10 / 15 / 20 per tier) rolled then and kept (`Facility.breaksAt`,
+    seeded by station, tier and time: a reloaded save repaired at the same moment gets the same life); broken it makes
+    nothing until fixed. Repair (at its station): a working one `MaintenanceHours` 2 h of its output's worth at full wear
+    (in step with its wear), a broken one `BreakdownHours` 3 h. Wear reads 100 % at twice the life; the screen shows the
+    chance it breaks in the next 4 h.
+  - Nothing enters the hold by itself: the screen shows what is stored, Collect moves what fits, the rest stays. Saved in
+    `SaveData.facilities` / `facilitySlots`.
   - The Facility screen (the user: "more of a feature" than a popup; no camera move, the user's call, although all six
-    hangars were checked and have machinery in the camera's view): one panel in the middle (the credits / cargo plates
-    stay at the right; the side menu, Launch and the ticker give way, root class `facility-open`), in the Crew screen's
-    look: the title ("TITANIUM FACILITY") with the product's hold icon (`ItemInfo.ItemIcon`) at the top right, its kind,
-    the station and the tier, three tier markers (amber built, cyan building); Storage (a bar, red when full, stored /
-    capacity, output, "Full in"); Construction (a bar and the time left; the next tier waits until it is done); Building
-    it / Upgrade to tier N (output and storage now -> next, the cost, each construction good have / need in red when
-    short, the construction time); COLLECT with what fits, BUILD / UPGRADE greyed with `Facilities.Refusal` above,
-    BACK (Esc / B as the other screens). Rebuilt every 0.25 s while open (`StationMenu.Update` -> `Tick`).
-  - Which stations (the user: ~50, not all): of tech level 1+, not mobile, with a product, and `Facilities.Hosts`: a hash
-    of the station's number under `HostPercent` 36 = 50 of the 129 such stations (each on its own, so a mod's stations
-    don't change which originals have one); a built one always stays. Mods: stations.json `"facility"` (`"none"`,
-    `"credits"` or an item reference: `ModWorld.FacilityOf`, any station, tech level 0 counting as 1), see mods.md.
-  - Product (the user's wish: items, not a money printer): `JavaRandom(station)` picks the kind (goods 30 %, consumables
-    25 %, gear 15 %, blueprint parts 20 %, credits 10 %), then an item of it the shops stock (occurrence > 0, a price) of
-    the station's tech level or lower: goods = commodities / ores / cores, parts = the goods in the original's blueprint
-    recipes, consumables = secondaries, all three worth at least 50$ and enough that tier 1 makes at most
-    `MaxUnitsPerHour` 80 units an hour; gear = weapons / turrets / equipment down to 3 tech levels below, cheap enough for
-    a piece every 4 h. A kind with nothing falls back to goods. Never booze, waste, Buskat (the Kaamo Club's price), plasma, anything a
-    blueprint makes, the Collectible Figure, documents, secure containers, alien remains, Toad Mutagen, Chromo Plasma.
-    The built facility keeps its item (`Facility.item`, -1 = credits) if the tables change.
-  - Tiers 1-3: output worth 6,000$ x tech level an hour of playing time (`Session.PlaySeconds`) at tier 1, x1.8 / x2.5 at
-    2 / 3, in units of the product (gear x0.5, credits x0.6: no hauling or selling); storage 4 h of output, then it stops;
-    credits are collected into the account, never the hold. Price 10 h of tier 1's output (TL5: 300,000$),
-    x1.25 per facility already owned; upgrades x1.5 / x2.5 of the station's base price, so each tier pays back slower
-    (10 h, ~19 h, ~36 h). Construction goods from the hold, (2 + TL / 2) x tier tons each: Hydraulics / Mechanical
-    Supplies (TL4+) and Electronics / Nanotech (TL7+). Building takes 45 / 60 / 90 minutes of play, making nothing.
-  - Nothing enters the hold by itself: the screen shows what is stored, Collect moves what fits, the rest stays.
-    Saved in `SaveData.facilities` (older saves: none); a new game (and New Game+) starts without any.
-  - Balance sim (2026-11-30, the user's request; an Editor eval over every station in both tables): before the 80-unit
-    band a TL10 station's ~60$ good made ~970 t an hour (storage 3,870 t, more than any hold), and a 500,000$ gun one piece
-    in 6 h. After it: 50 stations (Android: 31 goods, 5 consumables, 8 gear, 6 credits; 29 products), goods / consumables
-    1.8-79 units an hour (storage 7-314 at tier 1), gear 0.3-12 pieces an hour; payback tier 1 / +2 / +3 10 / 19 / 36 h
-    (gear 20 / 38 / 71, credits 17 / 31 / 60). Building more: 10 facilities ~10 M spent, ~340,000$ an hour, all paid back
-    after ~29 h; the 20th alone takes ~690 h, so players stop around 10-15. Tests: `FacilitiesTests` hold the bands.
-  - Mod scripts: events `facilityBuilt(facility)` (tier 1 built, 2 / 3 upgraded) and `facilityCollected(facility, units)`;
-    `Facilities` and `Session.Facilities` are public (and every method patchable) for the rest.
-  - Multiplayer (2026-11-30, the user's request): each player's own facilities, at the same 50 stations, kept in their
-    game like their credits and hold, so a dedicated server's profile carries them (the profile is a SaveData). Not run by
-    the server: the economy is the client's in multiplayer (docs/notes/multiplayer-server.md "Player profiles"), so
-    facilities follow its model: `SaveGame.TryParse`, which checks every upload, refuses an unknown or doubled station,
-    an unknown item, a tier outside 1-3 or broken numbers, `Facilities.Stored` caps the output at the storage whatever
-    the file says, and the profiles' worth limit and money log cover what is collected. Tests: `SaveParseTests`
-    (`StationFacilitiesAreCheckedLikeTheRest`), `FacilitiesTests.MultiplayerOffersTheSameStations`, play mode
-    `MultiplayerSessionTests.HostedFacilityWorks` (hosting: the button, the screen, collecting, the upload).
-  - Not done: a list of all facilities; one shared facility per station in multiplayer (claimable like the factions').
+    hangars were checked and have machinery in the camera's view): two panels in the middle (the credits / cargo plates stay
+    at the right; the side menu, Launch and the ticker give way, root class `facility-open`). Left, the slots like the Crew
+    screen's list: each facility (icon, "Titanium Facility", station, tier, HERE, how full or Building / Broken, a bar),
+    the free slots ("Build here: <station>" when this one can have one), the locked ones, UNLOCK SLOT with its price, BACK.
+    Right, the selected one: the title with the product's hold icon, kind, station and tier, three tier markers (amber
+    built, cyan building); Storage (a bar, stored / capacity, output, "Full in"); Condition (a wear bar, wear, the chance
+    it breaks in the next 4 h, or "Broken down"); Construction (a bar and the time left; the next tier waits); Upgrade to
+    tier N (output and storage now -> next, the cost, each construction good have / need in red when short, the
+    construction time); COLLECT with what fits, REPAIR / FIX with its cost, UPGRADE (greyed with `Facilities.Refusal`
+    above), DEMOLISH. One at another station shows its state and "Dock at <station> to collect, repair, upgrade or
+    demolish". A free slot here shows the station's products as cards to pick (icon, name, output an hour) and BUILD.
+    The live refresh (0.25 s, `StationMenu.Update` -> `Tick`) moves only the bars and the selected one's numbers, so the
+    keyboard / controller focus stays.
+  - Multiplayer (the user's request): each player's own facilities and slots, kept in their game like their credits and
+    hold, so a dedicated server's profile carries them. Not run by the server: the economy is the client's in multiplayer
+    (docs/notes/multiplayer-server.md "Player profiles"), so facilities follow its model: `SaveGame.TryParse`, which checks
+    every upload, refuses a slot count outside 0-6, more facilities than slots, an unknown or doubled station, an unknown
+    item, a tier outside 1-3 or broken numbers; `Facilities.Stored` caps the output at the storage whatever the file says;
+    the profiles' worth limit and money log cover what is collected.
+  - Balance sim (2026-11-30, the user's request; Editor evals over every station in both tables and a Monte Carlo of the
+    lives): 129 stations, 65-68 products, tier 1 0.26-80 units an hour, at most 800 t of storage at tier 3. Kept share of
+    the output after repairs and breakdowns, visited and repaired every 2 / 4 / 8 / 12 / 24 h: tier 1 87 / 82 / 31 / 15 / 4 %,
+    tier 2 92 / 90 / 39 / 21 / 6 %, tier 3 94 / 93 / 42 / 25 / 8 % (the storage alone caps 8 h at 50 %): a facility the
+    player doesn't visit is nearly worthless, so owning more than they can tend costs. Building up at tech level 10, tier 3,
+    every 4 h: 1 facility 2.1 M for 91 000 an hour net (23 h), 3 6.9 M for 273 000 (25 h), 6 21.2 M for 546 000 (39 h), the
+    sixth alone 74 h. An earlier pass found a TL10 station's ~60$ good making ~970 t an hour (hence the 80-unit band) and a
+    500 000$ gun one piece in 6 h (hence the gear cap).
+  - Mod scripts: events `facilityBuilt(facility)` (tier 1 built, 2 / 3 upgraded), `facilityCollected(facility, units)`,
+    `facilityRepaired(facility, cost)`, `facilityDemolished(facility, refund)`, `facilitySlotBought(slots)`; `Facilities`
+    and `Session.Facilities` are public (and every method patchable) for the rest.
+  - Tests: `FacilitiesTests` (the rule, every station's choices and bands, slots, the pick, payback, storage and Collect,
+    breakdowns and repairs, tiers, demolishing, credits, multiplayer stations, the JSON), `FacilitiesModTests`,
+    `SaveParseTests.StationFacilitiesAreCheckedLikeTheRest`, play mode `MultiplayerSessionTests.HostedFacilityWorks`.
+  - Not done: one shared facility per station in multiplayer (claimable like the factions'); a "home" for facilities (a
+    player's suggestion: rebuild the Valkyrie as a second home for them).

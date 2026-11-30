@@ -616,7 +616,8 @@ how-to `Modding/ai/README.md`), the examples `Modding/Examples/plasma_arsenal` (
 - **Station facilities** (2026-11-30, `Facilities`, docs/notes/shop.md "Station facilities"): stations.json `"facility"`
   (original stations through `"override"` too; `ModWorld.FacilityOf`): `"none"` never one, `"credits"`, or an item
   reference with a price ("mod:id", the mod's own id, a number; unknown or priceless: the game's own pick); scripts get
-  `facilityBuilt(facility)` / `facilityCollected(facility, units)`. Test `FacilitiesModTests`.
+  `facilityBuilt(facility)` / `facilityCollected(facility, units)` / `facilityRepaired(facility, cost)` /
+  `facilityDemolished(facility, refund)` / `facilitySlotBought(slots)`. Test `FacilitiesModTests`.
 - **Mod Most Wanted** (`ModWanted`, a mod's `wanted.json`, applied in `ModContent.Apply` after `ModWorld`; 2026-11-02, the
   user's request): each entry is a `WantedData` appended after the game's 25 with `key` "mod_id:id" (`IsMod`), its index
   numbered afresh each load, so `WantedBoard.State` keeps its state by key (`Session.ModWanted`, saved as `modWanted`) and

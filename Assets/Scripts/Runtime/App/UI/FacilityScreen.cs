@@ -1,10 +1,11 @@
 // FacilityScreen.cs
-// Remake (Data.Facilities; the user's wish 2026-11-30: "more of a feature" than a popup): the station's Facility screen,
-// from its own station button. One panel at the right, clear of the ship: the product (its hold icon, its kind, the
-// station, the three tier markers), the storage filling while it is open, the construction under way, what building or
-// the next tier gives and costs (each construction good as have / need), and COLLECT (only when asked: into the hold as
-// far as it has room), BUILD / UPGRADE (greyed with what is missing) and BACK. Built in code, styled by Facility.uss;
-// a plain class driven by StationMenu like CrewScreen.
+// Remake (Data.Facilities; the user's design 2026-11-30): the station's Facility screen, from its own station button.
+// Two panels in the middle: the slots on the left like the Crew screen's list (each facility with its station, icon,
+// tier and how full it is; the free slots; the locked ones and UNLOCK SLOT, a building licence), the selected one on the right: a facility's
+// storage filling while it is open, its construction, the next tier's output / storage / cost with each construction
+// good as have / need, and COLLECT / UPGRADE / DEMOLISH while docked at its station (elsewhere it says where to dock);
+// a free slot shows what the station here offers (up to three products to pick from) and BUILD. Built in code, styled
+// by Facility.uss; a plain class driven by StationMenu like CrewScreen.
 
 using System.Collections.Generic;
 using GoF2Remake.Data;
@@ -17,12 +18,17 @@ namespace GoF2Remake.UI
     public class FacilityScreen
     {
         const float RefreshSeconds = 0.25f;   // the storage and construction bars move while it is open
+        const int BuildHere = -1;            // 'selected': a free slot, the station docked at
 
         readonly StationMenu menu;
         readonly StationLevel level;
-        readonly VisualElement root, icon, tiers, body;
-        readonly Label title, sub, note;
-        readonly Button collect, buy, back;
+        readonly VisualElement root, rows, choices, icon, tiers, body;
+        readonly Label listTitle, listCount, title, sub, note;
+        readonly Button buySlot, back, collect, repair, buy, demolish;
+        readonly List<(Button row, Facility f, VisualElement fill, Label status)> rowParts = new List<(Button, Facility, VisualElement, Label)>();
+        readonly List<Button> choiceButtons = new List<Button>();
+        int selected = BuildHere;   // a facility's station, or BuildHere
+        int picked = Facilities.NoProduct;
         float refreshIn;
 
         static string X(string key, string fallback) => Localization.Extra(key, fallback);
@@ -35,29 +41,52 @@ namespace GoF2Remake.UI
             var screen = new VisualElement { name = "facilityScreen", pickingMode = PickingMode.Ignore };
             screen.AddToClassList("facility-screen");
             (root.Q("safeArea") ?? root).Add(screen);
-            var panel = new VisualElement();
-            panel.AddToClassList("facility-panel");
-            screen.Add(panel);
 
-            var head = Box(panel, "facility-head");
+            // The slots.
+            var list = Panel(screen, "facility-panel--list");
+            var listHead = Box(list, "facility-list-head");
+            listTitle = Text(listHead, "facility-list-title");
+            listTitle.AddToClassList("gof-semibold");
+            listCount = Text(listHead, "facility-list-count");
+            var scroll = new ScrollView(ScrollViewMode.Vertical);
+            scroll.AddToClassList("facility-list");
+            scroll.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
+            list.Add(scroll);
+            rows = scroll.contentContainer;
+            buySlot = Action(list, "facility-buy-slot", BuySlot);
+            back = Action(list, "facility-back", Close);
+
+            // The selected one.
+            var detail = Panel(screen, "facility-panel--detail");
+            var head = Box(detail, "facility-head");
             var names = Box(head, "facility-names");
             title = Text(names, "facility-title");
             title.AddToClassList("gof-semibold");
             sub = Text(names, "facility-sub");
             icon = Box(head, "facility-icon");
-            tiers = Box(panel, "facility-tiers");
-
-            var scroll = new ScrollView(ScrollViewMode.Vertical);
-            scroll.AddToClassList("facility-body-scroll");
-            scroll.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
-            panel.Add(scroll);
-            body = Box(scroll, "facility-body");
-
-            note = Text(panel, "facility-note");
-            var actions = Box(panel, "facility-actions");
+            tiers = Box(detail, "facility-tiers");
+            choices = Box(detail, "facility-choices");
+            var bodyScroll = new ScrollView(ScrollViewMode.Vertical);
+            bodyScroll.AddToClassList("facility-body-scroll");
+            bodyScroll.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
+            detail.Add(bodyScroll);
+            body = Box(bodyScroll, "facility-body");
+            note = Text(detail, "facility-note");
+            var actions = Box(detail, "facility-actions");
             collect = Action(actions, "facility-action--collect", Collect);
-            buy = Action(actions, "facility-action--buy", Buy);
-            back = Action(panel, "facility-back", Close);
+            repair = Action(actions, "facility-action--repair", Repair);
+            var actions2 = Box(detail, "facility-actions");
+            buy = Action(actions2, "facility-action--buy", Buy);
+            demolish = Action(actions2, "facility-action--demolish", AskDemolish);
+        }
+
+        static VisualElement Panel(VisualElement parent, string cls)
+        {
+            var p = new VisualElement();
+            p.AddToClassList("facility-panel");
+            p.AddToClassList(cls);
+            parent.Add(p);
+            return p;
         }
 
         static VisualElement Box(VisualElement parent, string cls)
@@ -90,9 +119,15 @@ namespace GoF2Remake.UI
 
         public bool IsOpen => root.ClassListContains("facility-open");
 
+        /// <summary>The screen, on the facility here (else a free slot to build here, else the first facility).</summary>
         public void Open()
         {
             root.AddToClassList("facility-open");
+            int here = Here;
+            selected = Facilities.At(here) != null ? here
+                     : Facilities.Offered(level.Database, here) || Session.Facilities.Count == 0 ? BuildHere
+                     : Session.Facilities[0].station;
+            picked = Facilities.NoProduct;
             Build();
         }
 
@@ -103,47 +138,170 @@ namespace GoF2Remake.UI
             menu.OnFacilityClosed();
         }
 
-        /// <summary>Keyboard / controller: Collect, Build / Upgrade (when they can be pressed), Back.</summary>
+        int Here => level.Station != null ? level.Station.index : -1;
+
+        /// <summary>Keyboard / controller: the slots, Buy slot, the product choices, the actions, Back.</summary>
         public VisualElement[] NavItems()
         {
             var items = new List<VisualElement>();
-            foreach (var b in new[] { collect, buy })
-                if (b.resolvedStyle.display != DisplayStyle.None && b.enabledSelf) items.Add(b);
+            foreach (var r in rowParts) items.Add(r.row);
+            if (Shown(buySlot)) items.Add(buySlot);
+            foreach (var c in choiceButtons) items.Add(c);
+            foreach (var b in new[] { collect, repair, buy, demolish })
+                if (Shown(b)) items.Add(b);
             items.Add(back);
             return items.ToArray();
         }
 
+        static bool Shown(Button b) => b.resolvedStyle.display != DisplayStyle.None && b.enabledSelf;
+
         public void RefreshTexts() { if (IsOpen) Build(); }
 
-        /// <summary>StationMenu.Update: the storage and construction move on while it is open.</summary>
+        /// <summary>StationMenu.Update: the fill bars and the selected facility's numbers move on while it is open (only
+        /// those: rebuilding the rows and buttons would take the keyboard / controller focus away).</summary>
         public void Tick(float dt)
         {
             if (!IsOpen) return;
             refreshIn -= dt;
             if (refreshIn > 0f) return;
-            Build();
+            refreshIn = RefreshSeconds;
+            foreach (var r in rowParts) RowState(r.f, r.fill, r.status);
+            if (selected != BuildHere && Facilities.At(selected) != null) Detail();
         }
+
+        // ---- the slots --------------------------------------------------------------------------------------------------
 
         void Build()
         {
             refreshIn = RefreshSeconds;
+            if (selected != BuildHere && Facilities.At(selected) == null) selected = BuildHere;
             var db = level.Database;
-            var st = level.Station;
-            if (st == null) return;
-            int station = st.index;
-            var f = Facilities.At(station);
-            int item = Facilities.Product(db, station), tier = f?.tier ?? 0, next = tier + 1;
+            listTitle.text = X("facilityYours", "Your facilities").UiCaps();
+            listCount.text = string.Format(X("facilitySlotsCount", "{0} / {1} slots"), Session.Facilities.Count, Facilities.Slots);
+            rows.Clear();
+            rowParts.Clear();
+            foreach (var f in Session.Facilities) AddRow(db, f);
+            for (int n = Facilities.FreeSlots; n > 0; n--) AddFreeRow(n == Facilities.FreeSlots);
+            for (int n = Facilities.Slots; n < Facilities.MaxSlots; n++)
+            {
+                var locked = Box(rows, "facility-row");
+                locked.AddToClassList("facility-row--locked");
+                Text(locked, "facility-row-name", X("facilityLockedSlot", "Locked slot"));
+            }
+            long price = Facilities.NextSlotPrice;
+            buySlot.style.display = price >= 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            buySlot.text = price >= 0 ? $"{X("facilityBuySlot", "Unlock slot").OgCase()}  {GameNames.Credits(price)}" : "";
+            buySlot.SetEnabled(price >= 0 && Session.Credits >= price);
+            back.text = Localization.Extra("hudBack", "BACK").OgCase();
+            Detail();
+        }
+
+        void AddRow(Database db, Facility f)
+        {
+            var b = new Button { focusable = true };
+            b.AddToClassList("facility-row");
+            b.EnableInClassList("facility-row--picked", selected == f.station);
+            var line = Box(b, "facility-row-line");
+            var small = Box(line, "facility-row-icon");
+            if (f.item >= 0 && ItemInfo.ItemIcon(f.item) is Texture2D tex) small.style.backgroundImage = new StyleBackground(tex);
+            else small.style.display = DisplayStyle.None;
+            var texts = Box(line, "facility-row-texts");
+            Text(texts, "facility-row-name", Facilities.Title(f.item)).AddToClassList("gof-semibold");
+            string station = db.Stations.Find(s => s.index == f.station)?.name ?? "?";
+            string tier = string.Format(X("facilityTierShort", "Tier {0}"), f.tier);
+            Text(texts, "facility-row-sub", f.station == Here ? $"{station}  ·  {tier}  ·  {X("facilityHere", "here").UiCaps()}" : $"{station}  ·  {tier}");
+            var status = Text(line, "facility-row-status");
+            status.AddToClassList("gof-semibold");
+            var bar = Box(b, "facility-row-bar");
+            var fill = Box(bar, "facility-bar-fill");
+            RowState(f, fill, status);
+            int st = f.station;
+            b.RegisterCallback<PointerDownEvent>(_ => menu.PlayPush(), TrickleDown.TrickleDown);
+            b.clicked += () => { menu.PlayRelease(); Select(st); };
+            rows.Add(b);
+            rowParts.Add((b, f, fill, status));
+        }
+
+        /// <summary>A row's fill and status: building, full, or how full.</summary>
+        void RowState(Facility f, VisualElement fill, Label status)
+        {
+            var db = level.Database;
+            float share = Facilities.Stored(db, f) / Mathf.Max(1, Facilities.Capacity(db, f.station, f.item, f.tier));
+            bool building = Facilities.Building(f), broken = Facilities.Broken(f);
+            fill.style.width = Length.Percent(Mathf.Clamp01(building ? 1f - Facilities.MinutesLeft(f) * 60f / (Facilities.BuildMinutes(f.tier) * 60f) : share) * 100f);
+            fill.EnableInClassList("facility-bar-fill--build", building);
+            fill.EnableInClassList("facility-bar-fill--full", !building && (share >= 1f || broken));
+            status.text = building ? X("facilityRowBuilding", "Building")
+                        : broken ? X("facilityRowBroken", "Broken")
+                        : share >= 1f ? X("facilityRowFull", "Full")
+                        : string.Format(X("facilityRowFill", "{0} %"), Mathf.FloorToInt(share * 100f));
+            status.EnableInClassList("facility-row-status--full", !building && (share >= 1f || broken));
+        }
+
+        void AddFreeRow(bool first)
+        {
+            var db = level.Database;
+            bool here = first && Facilities.Offered(db, Here) && Facilities.At(Here) == null;
+            var b = new Button { focusable = here };
+            b.AddToClassList("facility-row");
+            b.AddToClassList("facility-row--free");
+            b.EnableInClassList("facility-row--picked", here && selected == BuildHere);
+            Text(b, "facility-row-name", X("facilityFreeSlot", "Free slot")).AddToClassList("gof-semibold");
+            Text(b, "facility-row-sub", here ? string.Format(X("facilityFreeSlotHere", "Build here: {0}"), level.Station.name)
+                                             : X("facilityFreeSlotNone", "Dock at a station with room to build"));
+            if (here)
+            {
+                b.RegisterCallback<PointerDownEvent>(_ => menu.PlayPush(), TrickleDown.TrickleDown);
+                b.clicked += () => { menu.PlayRelease(); Select(BuildHere); };
+                rowParts.Add((b, null, null, null));
+                // (a free row has nothing live: RowState skips it below)
+            }
+            else b.pickingMode = PickingMode.Ignore;
+            rows.Add(b);
+        }
+
+        void Select(int station)
+        {
+            selected = station;
+            picked = Facilities.NoProduct;
+            Build();
+        }
+
+        void BuySlot()
+        {
+            if (!Facilities.BuySlot()) return;
+            menu.ShowToast(string.Format(X("facilitySlotBought", "Slot {0} unlocked: the station owners will let you build."), Facilities.Slots));
+            menu.RefreshCredits();
+            Build();
+        }
+
+        // ---- the selected one -------------------------------------------------------------------------------------------
+
+        void Detail()
+        {
+            var db = level.Database;
+            var f = selected != BuildHere ? Facilities.At(selected) : null;
+            bool atStation = f != null ? f.station == Here : Facilities.Offered(db, Here) && Facilities.At(Here) == null;
+            int station = f != null ? f.station : Here;
+            var st = db.Stations.Find(s => s.index == station);
+            var offers = f == null && atStation ? Facilities.Choices(db, station) : new List<int>();
+            if (f == null && !offers.Contains(picked)) picked = offers.Count > 0 ? offers[0] : Facilities.NoProduct;
+            int item = f != null ? f.item : picked;
+            int tier = f?.tier ?? 0, next = tier + 1;
             bool building = Facilities.Building(f);
 
-            title.text = Facilities.Title(item).UiCaps();
-            sub.text = $"{Facilities.KindName(Facilities.KindOf(db, item))}  ·  {st.name}  ·  "
-                       + (tier > 0 ? string.Format(X("facilityTier", "Tier {0} of {1}"), tier, Facilities.MaxTier) : X("facilityNone", "Not built yet"));
+            // The head.
+            if (f != null) title.text = Facilities.Title(item).UiCaps();
+            else title.text = X("facilityNewTitle", "Build a facility").UiCaps();
+            string kind = item != Facilities.NoProduct ? Facilities.KindName(Facilities.KindOf(db, item)) : "";
+            sub.text = f != null ? $"{kind}  ·  {st?.name}  ·  {string.Format(X("facilityTier", "Tier {0} of {1}"), tier, Facilities.MaxTier)}"
+                     : atStation ? $"{kind}  ·  {st?.name}" : st?.name ?? "";
             var tex = item >= 0 ? ItemInfo.ItemIcon(item) : null;
             icon.style.display = tex != null ? DisplayStyle.Flex : DisplayStyle.None;
             if (tex != null) icon.style.backgroundImage = new StyleBackground(tex);
-
             tiers.Clear();
-            for (int t = 1; t <= Facilities.MaxTier; t++)
+            tiers.style.display = f != null ? DisplayStyle.Flex : DisplayStyle.None;
+            for (int t = 1; f != null && t <= Facilities.MaxTier; t++)
             {
                 var mark = Box(tiers, "facility-tier");
                 mark.EnableInClassList("facility-tier--on", t < tier || t == tier && !building);
@@ -151,9 +309,19 @@ namespace GoF2Remake.UI
                 Text(mark, "facility-tier-label", string.Format(X("facilityTierShort", "Tier {0}"), t).UiCaps());
             }
 
+            // The product choices (a free slot here): rebuilt only when picked again, not on the live refresh.
+            Choices(db, station, offers);
+
             body.Clear();
-            if (f == null)
-                Text(body, "facility-text", string.Format(X("facilityPitch", "This station has room for a facility that makes {0}. Once built, it keeps working while you are away; collect what it has made whenever you dock here."), Facilities.Name(item)));
+            string refusal = null;
+            bool offer = false;
+            if (f == null && !atStation)
+                Text(body, "facility-text", X("facilityNoRoom", "This station has no room for a facility."));
+            else if (f == null)
+            {
+                Text(body, "facility-text", X("facilityPitch", "Once built, it keeps working while you are away; collect what it has made whenever you dock here."));
+                offer = true;
+            }
             else
             {
                 Section(X("facilityStorage", "Storage"));
@@ -165,6 +333,17 @@ namespace GoF2Remake.UI
                 float hours = Facilities.HoursToFull(db, f);
                 if (hours == 0f) Text(body, "facility-warn", X("facilityFull", "Full: it has stopped until you collect."));
                 else if (hours > 0f) Text(body, "facility-text", string.Format(X("facilityFullIn", "Full in {0}"), Crew.Duration(hours * 3600000f)));
+                if (!building)
+                {
+                    Section(X("facilityCondition", "Condition"));
+                    float wear = Facilities.Wear(f);
+                    bool broken = Facilities.Broken(f);
+                    Bar(broken ? 1f : wear, broken || wear >= 0.5f ? "facility-bar-fill--full" : "facility-bar-fill--wear");
+                    Row(X("facilityWear", "Wear"), $"{Mathf.RoundToInt(wear * 100f)} %");
+                    if (broken) Text(body, "facility-warn", X("facilityBroken", "Broken down: it makes nothing until it is fixed."));
+                    else Row(X("facilityRisk", "Chance it breaks in the next 4 h"), $"{Mathf.RoundToInt(Facilities.BreakChance(f, 4f) * 100f)} %",
+                             Facilities.BreakChance(f, 4f) >= 0.25f);
+                }
                 if (building)
                 {
                     Section(X("facilityConstruction", "Construction"));
@@ -172,11 +351,10 @@ namespace GoF2Remake.UI
                     Bar(1f - Mathf.Clamp01(left / Mathf.Max(1f, total)), "facility-bar-fill--build");
                     Text(body, "facility-text", string.Format(X("facilityLeft", "{0} left"), Crew.Duration(left * 1000f)));
                 }
+                offer = atStation && next <= Facilities.MaxTier && !building;   // under construction: the next tier waits
+                if (atStation && next > Facilities.MaxTier && !building) Text(body, "facility-text", X("facilityMaxTier", "This facility is at its highest tier."));
             }
-
-            string refusal = null;
-            bool offer = next <= Facilities.MaxTier && !building;   // under construction: the next tier waits until it is done
-            if (offer)
+            if (offer && item != Facilities.NoProduct)
             {
                 Section(tier == 0 ? X("facilityBuildSection", "Building it") : string.Format(X("facilityUpgradeSection", "Upgrade to tier {0}"), next));
                 Change(X("facilityOutput", "Output"), tier, next, t => Facilities.PerHour(db, item, Facilities.UnitsPerHour(db, station, item, t)));
@@ -191,21 +369,64 @@ namespace GoF2Remake.UI
                 Row(X("facilityBuildTime", "Construction time"), Crew.Duration(Facilities.BuildMinutes(next) * 60000f));
                 refusal = Facilities.Refusal(db, station);
             }
-            else if (!building) Text(body, "facility-text", X("facilityMaxTier", "This facility is at its highest tier."));
 
-            // The buttons.
+            // The buttons: only at the facility's own station.
             int room = System.Math.Max(0, Shop.FreeCargo(db));
             int canTake = f == null ? 0 : item == Facilities.CreditsItem ? (int)Facilities.Stored(db, f) : System.Math.Min((int)Facilities.Stored(db, f), room);
-            collect.style.display = f != null ? DisplayStyle.Flex : DisplayStyle.None;
+            collect.style.display = f != null && atStation ? DisplayStyle.Flex : DisplayStyle.None;
             collect.text = (canTake > 0 ? $"{Facilities.CollectText}  {Facilities.Amount(db, item, canTake)}" : Facilities.CollectText).OgCase();
             collect.SetEnabled(canTake > 0);
             buy.style.display = offer ? DisplayStyle.Flex : DisplayStyle.None;
             buy.text = (tier == 0 ? Facilities.BuildText : Facilities.UpgradeText).OgCase();
             buy.SetEnabled(refusal == null);
-            back.text = Localization.Extra("hudBack", "BACK").OgCase();
-            note.text = refusal ?? (f != null && item != Facilities.CreditsItem ? string.Format(X("facilityFree", "Free in your hold: {0} t"), room) : "");
+            long repairCost = Facilities.RepairCost(db, f);
+            bool brokenNow = Facilities.Broken(f);
+            repair.style.display = f != null && atStation && !building ? DisplayStyle.Flex : DisplayStyle.None;
+            repair.text = $"{(brokenNow ? X("facilityFix", "Fix") : X("facilityRepair", "Repair")).OgCase()}  {GameNames.Credits(repairCost)}";
+            repair.SetEnabled(repairCost > 0 && Session.Credits >= repairCost);
+            repair.EnableInClassList("facility-action--urgent", brokenNow);
+            demolish.style.display = f != null && atStation ? DisplayStyle.Flex : DisplayStyle.None;
+            demolish.text = X("facilityDemolish", "Demolish").OgCase();
+            note.text = refusal
+                ?? (f != null && !atStation ? string.Format(X("facilityDockThere", "Dock at {0} to collect, repair, upgrade or demolish."), st?.name)
+                : f != null && item != Facilities.CreditsItem ? string.Format(X("facilityFree", "Free in your hold: {0} t"), room) : "");
             note.EnableInClassList("facility-note--warn", refusal != null);
             note.style.display = note.text.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+        }
+
+        /// <summary>The station's products as cards (icon, name, output an hour); the picked one marked.</summary>
+        void Choices(Database db, int station, List<int> offers)
+        {
+            choices.Clear();
+            choiceButtons.Clear();
+            choices.style.display = offers.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            if (offers.Count == 0) return;
+            Text(choices, "facility-section", X("facilityChoose", "Choose what it makes").UiCaps());
+            var row = Box(choices, "facility-choice-row");
+            foreach (int item in offers)
+            {
+                var b = new Button { focusable = true };
+                b.AddToClassList("facility-choice");
+                b.EnableInClassList("facility-choice--picked", item == picked);
+                var pic = Box(b, "facility-choice-icon");
+                if (item >= 0 && ItemInfo.ItemIcon(item) is Texture2D tex) pic.style.backgroundImage = new StyleBackground(tex);
+                else pic.AddToClassList("facility-choice-icon--credits");
+                Text(b, "facility-choice-name", Facilities.Name(item)).AddToClassList("gof-semibold");
+                Text(b, "facility-choice-rate", Facilities.PerHour(db, item, Facilities.UnitsPerHour(db, station, item, 1)));
+                int it = item;
+                b.RegisterCallback<PointerDownEvent>(_ => menu.PlayPush(), TrickleDown.TrickleDown);
+                b.clicked += () =>
+                {
+                    menu.PlayRelease();
+                    picked = it;
+                    Detail();
+                    if (InputMode.Current != InputKind.Touch && choiceButtons.Count > 0)
+                        choiceButtons.Find(c => (int)c.userData == it)?.Focus();   // the keys / controller stay on it
+                };
+                b.userData = item;
+                row.Add(b);
+                choiceButtons.Add(b);
+            }
         }
 
         void Section(string text) => Text(body, "facility-section", text.UiCaps());
@@ -220,7 +441,7 @@ namespace GoF2Remake.UI
 
         void Row(string label, string value, bool missing = false)
         {
-            var r = Box(body, "facility-row");
+            var r = Box(body, "facility-row-stat");
             Text(r, "facility-row-label", label);
             var v = Text(r, "facility-row-value", value);
             v.EnableInClassList("facility-row-value--missing", missing);
@@ -232,18 +453,45 @@ namespace GoF2Remake.UI
 
         void Collect()
         {
-            int station = level.Station.index, n = Facilities.Collect(level.Database, station);
+            int station = Here, n = Facilities.Collect(level.Database, station);
             menu.ShowToast(n > 0 ? Facilities.Collected(level.Database, n, Facilities.At(station).item) : Facilities.NothingCollected);
+            menu.RefreshCredits();
+            Build();
+        }
+
+        void Repair()
+        {
+            long cost = Facilities.RepairCost(level.Database, Facilities.At(Here));
+            if (!Facilities.Repair(level.Database, Here)) return;
+            menu.ShowToast(string.Format(X("facilityRepaired", "Repaired for {0}."), GameNames.Credits(cost)));
             menu.RefreshCredits();
             Build();
         }
 
         void Buy()
         {
-            if (!Facilities.Buy(level.Database, level.Station.index)) return;
+            if (!Facilities.Buy(level.Database, Here, picked)) return;
+            selected = Here;
             menu.ShowToast(Facilities.BuiltToast);
             menu.RefreshCredits();
             Build();
+        }
+
+        void AskDemolish()
+        {
+            var f = Facilities.At(Here);
+            if (f == null) return;
+            var db = level.Database;
+            string text = string.Format(X("facilityDemolishAsk", "Demolish the {0} at {1}? What it has stored is lost; you get back {2}."),
+                Facilities.Title(f.item), level.Station.name, GameNames.Credits(Facilities.RefundOf(f)));
+            menu.ShowChoice(text, X("facilityDemolish", "Demolish"), Localization.Get(135), () =>
+            {
+                long back = Facilities.Demolish(Here);
+                menu.ShowToast(string.Format(X("facilityDemolished", "Facility demolished: {0} back."), GameNames.Credits(back)));
+                menu.RefreshCredits();
+                selected = BuildHere;
+                Build();
+            }, null, true);
         }
     }
 }

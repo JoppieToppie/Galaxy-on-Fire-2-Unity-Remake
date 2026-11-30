@@ -1,19 +1,23 @@
 // Facilities.cs
 // Remake-only (a player's suggestion on Discord, 2026-10-30: "investments to the station's local facilities"): a facility
 // the player pays for at a station, which then makes one product of that station's own, kept there until collected.
-//   product      each station makes one thing, picked from the station's number, so stations differ: its kind (Kind:
-//                goods, consumables, gear, blueprint parts or, at a few stations, credits; KindWeight), then an item of
-//                that kind the shops stock, of the station's tech level or lower (gear down to 3 below); no booze, waste,
-//                Buskat (the Kaamo Club's price), plasma, blueprint-made items nor story goods; goods and consumables
-//                worth MinValue or more
-//   output       worth ValuePerTech x tech level credits an hour of playing time (Session.PlaySeconds) at tier 1, in units
+//   slots        like the crew (the user's design 2026-11-30): one facility a slot, up to MaxSlots, each slot a building
+//                licence the stations' owners sell (SlotPrices, none free), at any station of tech level 1 or more (not a mobile one; a mod's stations.json "facility"
+//                decides for its station); Demolish frees a slot and pays DemolishRefund of what was spent back
+//   product      each station offers up to ChoiceCount things of its own, picked from the station's number, so stations
+//                differ: its kind (Kind: goods, consumables, gear, blueprint parts or, at a few stations, credits;
+//                KindWeight), then items of that kind the shops stock, up to one tech level above the station's (gear
+//                down to 3 below); the player picks one when building. No booze, waste, Buskat (the Kaamo Club's price),
+//                plasma, blueprint-made items nor story goods; goods and consumables worth MinValue or more
+//   output       worth ValuePerTech x (TechBase + tech level) credits an hour of playing time (Session.PlaySeconds) at tier 1, in units
 //                of the product (gear GearRate, credits CreditsRate of that: no hauling or selling); tiers 2 / 3 make
 //                TierRate times that
 //   storage      StorageHours of output at most, then it stops until collected; never put into the hold by itself:
 //                Collect takes as much as the hold has room for, the rest stays (credits go to the account)
-//   cost         credits worth PaybackHours of tier 1's output (x CostGrowth for every facility already owned) and two
-//                construction goods from the hold; an upgrade TierCost x the station's base price: each tier pays back
-//                slower than the one before (10 h, ~19 h, ~36 h), so the first facilities are the good investments
+//   cost         credits worth PaybackHours of tier 1's output and two construction goods from the hold; an upgrade
+//                TierCost x the station's base price: each tier pays back slower than the one before (10 h, ~19 h, ~36 h);
+//                the slots double in price, so the cap on facilities is also the cost ladder: the sixth alone takes
+//                ~70 h of play to pay back (docs/notes/shop.md, the balance sim)
 //   building     TierMinutes of playing time per tier, making nothing meanwhile
 // Multiplayer: each player's own, kept in their game like their credits and hold (a dedicated server's profile; the
 // upload checks, SaveGame.TryParse and NetProfiles' worth limit, guard them as the rest of the client-run economy).
@@ -31,14 +35,24 @@ namespace GoF2Remake.Data
         public float readyAt;             // playing time (s) the construction or upgrade is done
         public float since;               // playing time (s) the output is counted from
         public float stored;              // units (credits) made and not collected
+        public long invested;             // credits paid for it (its tiers): what Demolish pays a share of back
+        public float wornSince;           // playing time (s) its wear counts from (built, upgraded or repaired; readyAt at the latest)
+        public float breaksAt;            // playing time (s) it breaks down unless repaired before (Facilities.Broken)
     }
 
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static class Facilities
     {
         public const int MaxTier = 3;
-        public const int ValuePerTech = 6000;
-        public const float PaybackHours = 10f, StorageHours = 4f, CostGrowth = 1.25f, MinValue = 50f;
+        /// <summary>Output a tier 1 facility is worth an hour: ValuePerTech x (TechBase + tech level). The base flattens
+        /// the tech levels (with slots at any station, a plain x tech level sent every facility to tech level 10; now
+        /// tech level 1 makes a third of tech level 10's, so a station on the player's own routes is worth it).</summary>
+        public const int ValuePerTech = 2800, TechBase = 4;
+        public const float PaybackHours = 10f, StorageHours = 4f, MinValue = 50f, DemolishRefund = 0.25f;
+        public const int MaxSlots = 6, ChoiceCount = 3;
+        /// <summary>The price of slot n (index 1..MaxSlots): a building licence, doubling, from ~4 hours of a tech level 10
+        /// facility's output to a late-game goal (the user: "the station owners don't just allow you to build for free").</summary>
+        static readonly long[] SlotPrices = { 0, 150000, 300000, 600000, 1200000, 2400000, 4800000 };
         public const float GearRate = 0.5f, CreditsRate = 0.6f, MaxUnitsPerHour = 80f;
         static readonly float[] TierRate = { 0f, 1f, 1.8f, 2.5f };
         static readonly float[] TierCost = { 0f, 1f, 1.5f, 2.5f };
@@ -53,22 +67,44 @@ namespace GoF2Remake.Data
 
         static float Now => Session.PlaySeconds;
 
+        /// <summary>The game's rule (Settings.FacilitiesRule, part of the remake extras): off = the original, no Facility
+        /// button anywhere; what was built stays saved and waits.</summary>
+        public static bool Enabled => Settings.FacilitiesRule;
+
         public static Facility At(int station) => Session.Facilities.Find(f => f.station == station);
 
         static int TechOf(Database db, int station) => db.Stations.Find(s => s.index == station)?.techLevel ?? 0;
 
-        /// <summary>A station that can have one (in multiplayer too: each player's own): a real station of tech level 1 or more with a product, one
-        /// of the HostPercent the station's number picks (the user's call: ~50 of the 129 such stations, not every one; a
-        /// built facility always stays). A mod's stations.json "facility" decides for its station (Modding.ModWorld.FacilityOf):
-        /// "none" never, a product always (even a mobile or tech level 0 station, which then counts as tech level 1).</summary>
+        /// <summary>A station that can have one (in multiplayer too: each player's own): a real station of tech level 1 or
+        /// more, not a mobile one, with something to make; a built one always stays. A mod's stations.json "facility" decides
+        /// for its station (Modding.ModWorld.FacilityOf): "none" never, a product always (even a mobile or tech level 0
+        /// station, which then counts as tech level 1).</summary>
         public static bool Offered(Database db, int station)
         {
-            if (station < 0 || db.Stations.Find(s => s.index == station) == null) return false;
+            if (!Enabled || station < 0 || db.Stations.Find(s => s.index == station) == null) return false;
+            if (At(station) != null) return true;
             string mod = Modding.ModWorld.FacilityOf(station);
             if (mod == NoneKey) return false;
             if (ModProduct(db, mod) != NoProduct) return true;
-            return !Modding.ModWorld.IsMobile(station) && TechOf(db, station) >= 1 && (At(station) != null || Hosts(station))
-                   && Product(db, station) != NoProduct;
+            return !Modding.ModWorld.IsMobile(station) && TechOf(db, station) >= 1 && Choices(db, station).Count > 0;
+        }
+
+        // ---- slots (like the crew's) -----------------------------------------------------------------------------------
+
+        /// <summary>The slots the player has unlocked (Session.FacilitySlots, saved; a new game none).</summary>
+        public static int Slots => System.Math.Clamp(Session.FacilitySlots, 0, MaxSlots);
+        public static int FreeSlots => System.Math.Max(0, Slots - Session.Facilities.Count);
+        /// <summary>The next slot's price; -1 = all bought.</summary>
+        public static long NextSlotPrice => Slots < MaxSlots ? SlotPrices[Slots + 1] : -1;
+
+        public static bool BuySlot()
+        {
+            long price = NextSlotPrice;
+            if (price < 0 || Session.Credits < price) return false;
+            Session.Credits -= price;
+            Session.FacilitySlots = Slots + 1;
+            Modding.ModScripts.Raise("facilitySlotBought", Session.FacilitySlots);
+            return true;
         }
 
         const string NoneKey = "none", CreditsKey = "credits";
@@ -80,18 +116,6 @@ namespace GoF2Remake.Data
             if (key == CreditsKey) return CreditsItem;
             return Modding.ModContent.TryResolveItem(key, out int item) && db.Item(item) is ItemData it && it.minPrice > 0 ? item : NoProduct;
         }
-
-        /// <summary>The station is one of those with room for a facility: a hash of its number (each station on its own, so
-        /// a mod's stations don't change which of the original's have one).</summary>
-        public static bool Hosts(int station)
-        {
-            uint h = (uint)station * 2654435761u;
-            h ^= h >> 15;
-            h *= 2246822519u;
-            h ^= h >> 13;
-            return h % 100 < HostPercent;
-        }
-        public const int HostPercent = 36;
 
         public static float Value(Database db, int item)
         {
@@ -124,11 +148,12 @@ namespace GoF2Remake.Data
             // The balance sim (2026-11-30): a cheap good at a high tech level made ~970 t an hour, far more than a hold
             // carries, so a station makes only what keeps tier 1 under MaxUnitsPerHour, and gear one piece every
             // StorageHours at least (a 500,000$ gun made one piece in 6 h and stopped).
-            float minValue = System.Math.Max(MinValue, ValuePerTech * tech / MaxUnitsPerHour);
-            float maxGear = ValuePerTech * tech * GearRate * StorageHours;
+            float rate = RateAt(tech);
+            float minValue = System.Math.Max(MinValue, rate / MaxUnitsPerHour);
+            float maxGear = rate * GearRate * StorageHours;
             foreach (var it in db.Items)
             {
-                if (!Stocked(it) || it.techLevel > tech) continue;
+                if (!Stocked(it) || it.techLevel > tech + 1) continue;   // one above: a tech level 1 station has goods worth enough
                 float v = Value(db, it.index);
                 bool ok = kind switch
                 {
@@ -143,30 +168,48 @@ namespace GoF2Remake.Data
             return l;
         }
 
-        /// <summary>What the station's facility makes (the built one's, else the station's pick): an item, CreditsItem or
-        /// NoProduct.</summary>
-        public static int Product(Database db, int station)
+        /// <summary>What the station offers to make: the built facility's product alone, a mod's ("facility"), else up to
+        /// ChoiceCount items of the station's kind picked from its number (credits: that alone); empty = nothing.</summary>
+        public static List<int> Choices(Database db, int station)
         {
-            if (At(station) is Facility f) return f.item;
+            if (At(station) is Facility f) return new List<int> { f.item };
             int modItem = ModProduct(db, Modding.ModWorld.FacilityOf(station));
-            if (modItem != NoProduct) return modItem;
+            if (modItem != NoProduct) return new List<int> { modItem };
             int tech = TechOf(db, station);
             var rnd = new JavaRandom(station * 7919L + 104729L);
             int roll = rnd.NextInt(100), k = 0;
             while (k < KindWeight.Length - 1 && roll >= KindWeight[k]) roll -= KindWeight[k++];
             var kind = (Kind)k;
-            if (kind == Kind.Credits) return CreditsItem;
+            if (kind == Kind.Credits) return new List<int> { CreditsItem };
             var pool = Products(db, kind, tech);
             if (pool.Count == 0) pool = Products(db, Kind.Goods, tech);
-            return pool.Count == 0 ? NoProduct : pool[rnd.NextInt(pool.Count)];
+            // A partial shuffle, seeded by the station: its own few out of the pool.
+            for (int i = 0; i < pool.Count - 1 && i < ChoiceCount; i++)
+            {
+                int j = i + rnd.NextInt(pool.Count - i);
+                (pool[i], pool[j]) = (pool[j], pool[i]);
+            }
+            return pool.GetRange(0, System.Math.Min(ChoiceCount, pool.Count));
         }
+
+        /// <summary>What the station's facility makes (the built one's, else the station's first choice): an item,
+        /// CreditsItem or NoProduct.</summary>
+        public static int Product(Database db, int station)
+        {
+            var c = Choices(db, station);
+            return c.Count > 0 ? c[0] : NoProduct;
+        }
+
+        /// <summary>The station's kind (what its choices are), for the screen.</summary>
+        public static Kind StationKind(Database db, int station) => KindOf(db, Product(db, station));
 
         /// <summary>The share of the base rate this product is made at: gear slower, credits less.</summary>
         static float RateOf(Database db, int item) =>
             item == CreditsItem ? CreditsRate : db.Item(item) is ItemData it && !Goods(it) && it.TypeId != 1 ? GearRate : 1f;
 
         /// <summary>Credits worth of output an hour at tier 1, before the product's share (RateOf).</summary>
-        public static int BaseRate(Database db, int station) => ValuePerTech * System.Math.Max(1, TechOf(db, station));
+        public static int BaseRate(Database db, int station) => RateAt(System.Math.Max(1, TechOf(db, station)));
+        static int RateAt(int tech) => ValuePerTech * (TechBase + tech);
 
         public static float UnitsPerHour(Database db, int station, int item, int tier)
         {
@@ -180,8 +223,7 @@ namespace GoF2Remake.Data
         /// <summary>The price of the next tier (1 = building it).</summary>
         public static long Price(Database db, int station, int tier)
         {
-            double basePrice = (double)BaseRate(db, station) * PaybackHours * TierCost[tier];
-            if (tier == 1) basePrice *= System.Math.Pow(CostGrowth, Session.Facilities.Count);
+            double basePrice = (double)BaseRate(db, station) * PaybackHours * TierCost[System.Math.Clamp(tier, 1, MaxTier)];
             return (long)(System.Math.Round(basePrice / 1000.0) * 1000.0);
         }
 
@@ -203,6 +245,8 @@ namespace GoF2Remake.Data
             int tier = NextTier(station);
             if (tier > MaxTier) return Localization.Extra("facilityMaxTier", "This facility is at its highest tier.");
             if (Building(At(station))) return Localization.Extra("facilityBusy", "The facility is still under construction.");
+            if (tier == 1 && Slots == 0) return Localization.Extra("facilityNeedSlot", "Unlock a facility slot first: the station owners sell building licences.");
+            if (tier == 1 && FreeSlots == 0) return Localization.Extra("facilityNoSlot", "All your facility slots are in use.");
             var missing = new List<string>();
             long price = Price(db, station, tier);
             if (Session.Credits < price) missing.Add(GameNames.Credits(price - Session.Credits));
@@ -212,13 +256,81 @@ namespace GoF2Remake.Data
                 : string.Format(Localization.Extra("facilityMissing", "You still need: {0}."), string.Join(", ", missing));
         }
 
-        /// <summary>Units made and not collected by now.</summary>
+        // ---- wear and breakdowns (the user's design 2026-11-30: "it gets wear over time, the more wear it has, the higher
+        // chance it breaks, so you need to fix it up from time to time or fix it when broken"; no shutdown otherwise) ------
+        // Wear grows with every hour of play since the facility was built, upgraded or repaired. The chance it breaks grows
+        // with it (a Rayleigh life: the risk rises in step with the hours, LifeHours its scale per tier); when it breaks it
+        // makes nothing until repaired. The moment it breaks is rolled when it is (re)built or repaired and kept with it,
+        // so loading a save doesn't roll again. Repair: a working one for MaintenanceHours of its output's worth at full
+        // wear (in step with its wear), a broken one BreakdownHours. Better with each tier ("better the higher tier it
+        // is"): longer lives. Visited every 4 h and fixed up, a facility costs ~20 / 11 / 7.5 % of its output on average,
+        // breakdowns included; left alone it breaks within half a day.
+        public const float MaintenanceHours = 2f, BreakdownHours = 3f;
+        static readonly float[] LifeHours = { 0f, 10f, 15f, 20f };
+
+        public static float LifeHoursOf(int tier) => LifeHours[System.Math.Clamp(tier, 1, MaxTier)];
+        /// <summary>Wear reads 100 % at twice the life (by then it has broken 86 times in 100).</summary>
+        static float WearFullHours(int tier) => 2f * LifeHoursOf(tier);
+
+        static double WornFrom(Facility f) => System.Math.Max(f.wornSince, f.readyAt);
+
+        /// <summary>Its wear now, 0..1.</summary>
+        public static float Wear(Facility f) => f == null ? 0f
+            : (float)System.Math.Clamp((Now - WornFrom(f)) / 3600.0 / WearFullHours(f.tier), 0.0, 1.0);
+
+        public static bool Broken(Facility f) => f != null && Now >= f.breaksAt && Now >= f.readyAt;
+
+        /// <summary>The chance it breaks in the next 'hours' of play if not repaired (0 when broken already).</summary>
+        public static float BreakChance(Facility f, float hours)
+        {
+            if (f == null || Broken(f)) return 0f;
+            double s = LifeHoursOf(f.tier), t = System.Math.Max(0.0, (Now - WornFrom(f)) / 3600.0);
+            return (float)(1.0 - System.Math.Exp(-((t + hours) * (t + hours) - t * t) / (2.0 * s * s)));
+        }
+
+        /// <summary>When a facility worn from 'from' breaks: a Rayleigh draw seeded by the station, its tier and the time,
+        /// so the same repair gives the same life.</summary>
+        static float RollBreak(Facility f, float from)
+        {
+            var rnd = new JavaRandom(f.station * 92821L + f.tier * 7L + (long)(from * 10f));
+            double u = (rnd.NextInt(1 << 30) + 1.0) / ((1 << 30) + 1.0);   // (0, 1]
+            return from + (float)(LifeHoursOf(f.tier) * System.Math.Sqrt(-2.0 * System.Math.Log(u)) * 3600.0);
+        }
+
+        /// <summary>Output an hour now (nothing while broken).</summary>
+        public static float PerHourNow(Database db, Facility f) => f == null || Broken(f) ? 0f : UnitsPerHour(db, f.station, f.item, f.tier);
+
+        /// <summary>What a repair costs now: a broken one BreakdownHours of its output's worth, a working one in step with
+        /// its wear.</summary>
+        public static long RepairCost(Database db, Facility f)
+        {
+            if (f == null) return 0;
+            double worth = UnitsPerHour(db, f.station, f.item, f.tier) * Value(db, f.item);
+            return (long)System.Math.Round(worth * (Broken(f) ? BreakdownHours : MaintenanceHours * Wear(f)));
+        }
+
+        /// <summary>Repairs the station's facility: wear gone, a new life rolled; false when the credits don't reach (or
+        /// nothing to repair).</summary>
+        public static bool Repair(Database db, int station)
+        {
+            var f = At(station);
+            long cost = RepairCost(db, f);
+            if (f == null || cost <= 0 || Building(f) || Session.Credits < cost) return false;
+            Settle(db, f);   // what it made up to now (or up to its breakdown) stays in storage
+            Session.Credits -= cost;
+            f.wornSince = Now;
+            f.breaksAt = RollBreak(f, Now);
+            Modding.ModScripts.Raise("facilityRepaired", f, cost);
+            return true;
+        }
+
+        /// <summary>Units made and not collected by now (nothing after it broke).</summary>
         public static float Stored(Database db, Facility f)
         {
             if (f == null) return 0f;
-            float start = System.Math.Max(f.since, f.readyAt);
-            float made = System.Math.Max(0f, Now - start) / 3600f * UnitsPerHour(db, f.station, f.item, f.tier);
-            return System.Math.Min(Capacity(db, f.station, f.item, f.tier), f.stored + made);
+            double start = System.Math.Max(f.since, f.readyAt), end = System.Math.Min(Now, f.breaksAt);
+            double made = System.Math.Max(0.0, end - start) / 3600.0 * UnitsPerHour(db, f.station, f.item, f.tier);
+            return (float)System.Math.Min(Capacity(db, f.station, f.item, f.tier), f.stored + made);
         }
 
         static void Settle(Database db, Facility f)
@@ -227,20 +339,27 @@ namespace GoF2Remake.Data
             f.since = Now;
         }
 
-        /// <summary>Builds or upgrades the station's facility (Refusal == null): pays, takes the goods, starts the work.</summary>
-        public static bool Buy(Database db, int station)
+        /// <summary>Builds (making 'product', one of the station's Choices; else its first) or upgrades the station's
+        /// facility (Refusal == null): pays, takes the goods, starts the work.</summary>
+        public static bool Buy(Database db, int station, int product = NoProduct)
         {
             if (Refusal(db, station) != null) return false;
             int tier = NextTier(station);
+            var choices = Choices(db, station);
+            if (tier == 1 && !choices.Contains(product)) product = choices.Count > 0 ? choices[0] : NoProduct;
+            if (tier == 1 && product == NoProduct) return false;
             long price = Price(db, station, tier);
             foreach (var (item, tons) in Materials(db, station, tier)) Shop.RemoveFromCargo(item, tons);
             Session.Credits -= price;
             var f = At(station);
-            if (f == null) Session.Facilities.Add(f = new Facility { station = station, item = Product(db, station) });
+            if (f == null) Session.Facilities.Add(f = new Facility { station = station, item = product });
             else Settle(db, f);   // what was made before the upgrade stays in storage
+            f.invested += price;
             f.tier = tier;
             f.readyAt = Now + TierMinutes[tier] * 60f;
             f.since = f.readyAt;
+            f.wornSince = f.readyAt;   // built or upgraded: as new, a new life
+            f.breaksAt = RollBreak(f, f.readyAt);
             Modding.ModScripts.Raise("facilityBuilt", f);   // the mods' scripts (tier 1 = built, 2 / 3 = upgraded)
             return true;
         }
@@ -259,6 +378,21 @@ namespace GoF2Remake.Data
             f.stored -= n;
             Modding.ModScripts.Raise("facilityCollected", f, n);
             return n;
+        }
+
+        /// <summary>What Demolish pays back: DemolishRefund of what was spent on its tiers.</summary>
+        public static long RefundOf(Facility f) => f == null ? 0 : (long)(f.invested * DemolishRefund);
+
+        /// <summary>Takes the station's facility down: its slot is free again, what it stored is lost, RefundOf paid back.</summary>
+        public static long Demolish(int station)
+        {
+            var f = At(station);
+            if (f == null) return 0;
+            long refund = RefundOf(f);
+            Session.Facilities.Remove(f);
+            Session.Credits += refund;
+            Modding.ModScripts.Raise("facilityDemolished", f, refund);
+            return refund;
         }
 
         // ---- texts (the station menu's Facility button and screen, StationMenu, FacilityScreen) --------------------------------------------------
@@ -303,7 +437,7 @@ namespace GoF2Remake.Data
         public static float HoursToFull(Database db, Facility f)
         {
             float perHour = UnitsPerHour(db, f.station, f.item, f.tier);
-            if (perHour <= 0f || Building(f)) return -1f;
+            if (perHour <= 0f || Building(f) || Broken(f)) return -1f;
             return System.Math.Max(0f, (Capacity(db, f.station, f.item, f.tier) - Stored(db, f)) / perHour);
         }
 

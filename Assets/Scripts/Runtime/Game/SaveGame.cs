@@ -149,6 +149,7 @@ namespace GoF2Remake.Data
         public int wasteTons, wasteDry, wasteSinceRare;
         // (remake, no version of its own: older saves have none) the station facilities (Session.Facilities, Data.Facilities)
         public List<Facility> facilities;
+        public int facilitySlots;   // (remake) the facility slots bought (Session.FacilitySlots; 0 = the starting ones)
         // (remake, no version of its own) the ships bought or built, by reference (Session.ShipsBought: "12", "mod:id")
         public List<string> shipsBought;
         // (remake, no version of its own) the mods' medals earned (Session.ModMedals: "mod_id:id|tier") and the kills by
@@ -548,7 +549,7 @@ namespace GoF2Remake.Data
                 shipBuilds = Session.ShipBuilds.Select(kv => kv.Key + "|" + kv.Value).ToList(),
                 pirateSightings = new List<PirateSighting>(Session.PirateSightings), nextPirateSightingId = Session.NextPirateSightingId,
                 wasteTons = Session.WasteTons, wasteDry = Session.WasteDry, wasteSinceRare = Session.WasteSinceRare,
-                facilities = new List<Facility>(Session.Facilities),
+                facilities = new List<Facility>(Session.Facilities), facilitySlots = Session.FacilitySlots,
                 shipsBought = new List<string>(Session.ShipsBought),
                 modMedals = Session.ModMedals.Select(kv => kv.Key + "|" + kv.Value).ToList(),
                 stockSeen = Session.StockSeen.Select(kv => kv.Key + "|" + kv.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToList(),
@@ -715,8 +716,10 @@ namespace GoF2Remake.Data
                 return "an unknown item or station in the production queue";
             // Station facilities (Data.Facilities): a multiplayer profile's upload comes through here too, so nothing the rules
             // can't take (Facilities.Stored caps what is stored at the storage, whatever the file says).
+            if (s.facilitySlots < 0 || s.facilitySlots > Facilities.MaxSlots) return "an unknown number of facility slots";
             if (s.facilities != null)
             {
+                if (s.facilities.Count > Facilities.MaxSlots) return "more station facilities than slots";
                 var seen = new HashSet<int>();
                 foreach (var f in s.facilities)
                 {
@@ -724,7 +727,8 @@ namespace GoF2Remake.Data
                     if (!Station(f.station) || !seen.Add(f.station)) return "an unknown or doubled station facility";
                     if (f.item != Facilities.CreditsItem && !Item(f.item)) return "an unknown item in a station facility";
                     if (f.tier < 1 || f.tier > Facilities.MaxTier) return "an unknown station facility tier";
-                    if (!Finite(f.readyAt) || !Finite(f.since) || !Finite(f.stored) || f.stored < 0f) return "a broken station facility";
+                    if (!Finite(f.readyAt) || !Finite(f.since) || !Finite(f.stored) || !Finite(f.wornSince) || !Finite(f.breaksAt)
+                        || f.stored < 0f || f.invested < 0) return "a broken station facility";
                 }
             }
             return null;
@@ -828,6 +832,7 @@ namespace GoF2Remake.Data
             Session.WasteDry = s.wasteDry;
             Session.WasteSinceRare = s.wasteSinceRare;
             Session.Facilities = s.facilities != null ? s.facilities.FindAll(f => f != null && f.tier >= 1) : new List<Facility>();
+            Session.FacilitySlots = s.facilitySlots;
             Session.ShipsBought = new HashSet<string>(s.shipsBought ?? new List<string>());
             Session.ModMedals = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (var e in s.modMedals ?? new List<string>())

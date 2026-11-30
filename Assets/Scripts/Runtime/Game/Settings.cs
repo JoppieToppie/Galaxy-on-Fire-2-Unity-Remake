@@ -758,6 +758,7 @@ namespace GoF2Remake.Data
             if (GetBool("careerPerks", true)) m |= R.CareerPerks;
             if (GetBool("sessionMedals", true)) m |= R.SessionMedals;
             if (GetBool("sessionCrew", true)) m |= R.SessionCrew;
+            if (GetBool("sessionFacilities", true)) m |= R.SessionFacilities;
             if (GetBool("beamAimPlayers", true)) m |= R.BeamAimPlayers;
             if (GetBool("es2Aiming", false)) m |= R.Es2Aiming;
             if (GetBool("es2NpcFlight", false)) m |= R.Es2NpcFlight;
@@ -816,6 +817,11 @@ namespace GoF2Remake.Data
         /// <summary>Remake (the user's request 2026-11-30, crew in multiplayer): in a session the session's rule "crew" (on by
         /// default; the crew fly as the player's wingmen, which every game already sees), else the game's own rule.</summary>
         public static bool CrewRule { get => NetSession.Active ? Rule(R.SessionCrew, "sessionCrew", true) : HasSavedRule(SavedGameRules.Crew); set => SetSavedRule(SavedGameRules.Crew, value); }
+
+        /// <summary>Remake (the user's request 2026-11-30: "behind a setting, so players who want the original still can"):
+        /// station facilities (Data.Facilities). Per game, part of the remake extras; in a session the session's rule
+        /// "facilities" (on by default). Off: no Facility button; facilities already built stay saved and wait.</summary>
+        public static bool FacilitiesRule { get => NetSession.Active ? Rule(R.SessionFacilities, "sessionFacilities", true) : HasSavedRule(SavedGameRules.Facilities); set => SetSavedRule(SavedGameRules.Facilities, value); }
 
         /// <summary>Remake (players' wish, Discord 2026-10-18: freighter wrecks that keep turning up): now and then an orbit
         /// holds a derelict freighter to hack for its cargo (TrafficPlan.Build, Traffic.OnHackWon). A session rule (the

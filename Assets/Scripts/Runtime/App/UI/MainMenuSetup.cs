@@ -193,6 +193,7 @@ namespace GoF2Remake.UI
             BindRemakeRule("khadorSlipstream", SavedGameRules.KhadorSlipstream);
             BindRemakeRule("stasisCradle", SavedGameRules.StasisCradle);
             BindRemakeRule("crew", SavedGameRules.Crew);
+            BindRemakeRule("facilities", SavedGameRules.Facilities);
             Bind("blueprintAutocompleteToggle", () => { autocompleteNext = !autocompleteNext; RefreshSavedRuleToggles(); });
             Bind("cloakBayToggle", () => { cloakBayNext = !cloakBayNext; RefreshSavedRuleToggles(); });
             Bind("kaamoToggle", () => { KaamoFromStart = !KaamoFromStart; RefreshKaamoToggle(); });

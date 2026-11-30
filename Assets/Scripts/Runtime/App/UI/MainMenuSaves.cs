@@ -166,6 +166,7 @@ namespace GoF2Remake.UI
             Toggle(X("khadorSlipstream", "Khador Slipstream"), SavedGameRules.KhadorSlipstream);
             Toggle(X("stasisCradle", "Ka'ruuk stasis cradle"), SavedGameRules.StasisCradle);
             Toggle(X("crew", "Crew"), SavedGameRules.Crew);   // remake (Data.Crew); turned off, the crew stays saved and waits
+            Toggle(X("facilities", "Station facilities"), SavedGameRules.Facilities);   // remake (Data.Facilities); off, they stay saved and wait
         }
 
         /// <summary>The Load panel as itself, or as the co-op host's save picker (coopSlotPick, OpenCoopSlots): its own title,

@@ -286,7 +286,7 @@ namespace GoF2Remake.UI
             }
             bool allRemake = (remakeRulesNext & SavedGameRules.RemakeContent) == SavedGameRules.RemakeContent;
             int remakeOn = 0, remakeAll = 0;
-            for (int bit = 1; bit <= (int)SavedGameRules.Crew; bit <<= 1)
+            for (int bit = 1; bit <= (int)SavedGameRules.Facilities; bit <<= 1)
                 if (((int)SavedGameRules.RemakeContent & bit) != 0) { remakeAll++; if (((int)remakeRulesNext & bit) != 0) remakeOn++; }
             string remakeValue = remakeOn == 0 ? X("off", "Off") : allRemake ? X("on", "On") : string.Format(X("newGameSome", "{0} of {1}"), remakeOn, remakeAll);
             page.Q<Button>("remakeQuickToggle")?.EnableInClassList("choice-button--on", remakeOn > 0);
@@ -300,7 +300,7 @@ namespace GoF2Remake.UI
             if (page.Q<Label>("crewQuickLabel") is Label cl) cl.text = (X("crew", "Crew") + ": " + (crew ? X("on", "On") : X("off", "Off"))).UiCaps();
             if (page.Q<Label>("crewQuickDesc") is Label cd) cd.text = X("crewShortHelp", "Pilots who stay, grow and can die.");
             int changed = 0;
-            for (int bit = 1; bit <= (int)SavedGameRules.Crew; bit <<= 1)
+            for (int bit = 1; bit <= (int)SavedGameRules.Facilities; bit <<= 1)
                 if (((int)remakeRulesNext & bit) != 0 && bit != (int)SavedGameRules.Tutorials) changed++;
             if (autocompleteNext) changed++;
             if (cloakBayNext) changed++;
@@ -450,6 +450,7 @@ namespace GoF2Remake.UI
             RefreshRemakeRule(SavedGameRules.DerelictWrecks, "derelictWrecks", "Derelict freighters", "Dock with derelict freighters and hack them for cargo.");
             RefreshRemakeRule(SavedGameRules.KhadorSlipstream, "khadorSlipstream", "Khador Slipstream", "Khador offers the Slipstream blueprint on Thynome.");
             RefreshRemakeRule(SavedGameRules.StasisCradle, "stasisCradle", "Ka'ruuk stasis cradle", "Vossk shops sell the Ka'ruuk, which steadies volatile goods in the hold.");
+            RefreshRemakeRule(SavedGameRules.Facilities, "facilities", "Station facilities", "Unlock slots and build facilities at stations that make goods, gear or credits; they wear down and need repairs. Off: the original game.");
             RefreshRemakeRule(SavedGameRules.Crew, "crew", "Crew", "Keep bar pilots as your crew (three at most, hired guns included): buy and equip their ships, pay them by flight time; they level up, learn skills and can die for good. Off: the original's bar wingmen only.");
             Refresh("blueprintAutocomplete", X("blueprintAutocomplete", "Blueprint autocomplete"), ToggleValue(autocompleteNext),
                 X("blueprintAutocompleteHelp", "Pay credits to supply missing blueprint ingredients where autocomplete is allowed."), autocompleteNext);

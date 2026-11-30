@@ -23,7 +23,9 @@ namespace GoF2Remake.Data
         StasisCradle = 256,
         /// <summary>Remake (the user's design 2026-11-29): the crew (Data.Crew), pilots kept, equipped and paid by flight time.</summary>
         Crew = 512,
-        RemakeContent = PirateEvents | CapitalShips | DerelictWrecks | KhadorSlipstream | StasisCradle | Crew,
+        /// <summary>Remake (2026-11-30): station facilities (Data.Facilities); off = the original game, no Facility button.</summary>
+        Facilities = 1024,
+        RemakeContent = PirateEvents | CapitalShips | DerelictWrecks | KhadorSlipstream | StasisCradle | Crew | Facilities,
         All = RemakeContent | CloakBay | BlueprintAutocomplete | Tutorials,
     }
 
@@ -309,6 +311,8 @@ namespace GoF2Remake.Data
         public static int WasteTons, WasteDry, WasteSinceRare;
         /// <summary>Remake: the station facilities the player built (Facilities; saved).</summary>
         public static List<Facility> Facilities = new List<Facility>();
+        /// <summary>Remake: the facility slots bought (Facilities.Slots: at least Facilities.StartSlots; saved).</summary>
+        public static int FacilitySlots;
         /// <summary>Remake mods: the mods' new-game options switched on for this game ("mod_id:option_id",
         /// Modding.ModGameOptions; saved).</summary>
         public static HashSet<string> ModGameOptions = new HashSet<string>();
@@ -655,6 +659,7 @@ namespace GoF2Remake.Data
             RunId = System.Guid.NewGuid().ToString("N");
             WasteTons = WasteDry = WasteSinceRare = 0;
             Facilities = new List<Facility>();
+            FacilitySlots = 0;
             ModGameOptions = new HashSet<string>();
             ShipBuilds = new Dictionary<string, string>();
             GraphQuestsDone = new HashSet<string>();

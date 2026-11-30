@@ -2068,7 +2068,7 @@ by hand it looks like this:
 | `spaceMusic`, `battleMusic` | A mod's track for the calm music in its orbit, and for its orbit's fights (one or three, like a system's). Each beats its system's; without them the system's plays. See [Music](#music). |
 | `mobile` | A new station that moves: `true` or `{ "route": [stations] \| "any", "stayMinutes": 15, "systemMinutes": 90, "speed": 0.2, "race": "terran", "engines": [mounts] }`. See [Mobile stations](#mobile-stations). |
 | `life` | Drones at work round its own `model`, like EVERSPACE 2's worker drones. See [Station life](#station-life). |
-| `facility` | Whether the player can build a facility here and what it makes (the station menu's FACILITY): `"none"` never, `"credits"`, or an item (`"mod_id:item_id"`, your own item's id, or a game item's number) that has a price. Without it the game decides: about 50 of its stations have one, each making something of its own. Output is worth 6,000$ an hour of play per tech level at tier 1 whatever the item, so an expensive item comes slowly. |
+| `facility` | Whether the player can build a facility here and what it makes (the station menu's FACILITY): `"none"` never, `"credits"`, or an item (`"mod_id:item_id"`, your own item's id, or a game item's number) that has a price. Without it the game decides: every station of tech level 1 or more offers up to three products of its own kind. Output is worth the same at a given tech level whatever the item, so an expensive item comes slowly. |
 
 Changing a station (`"override"`): `name`, `subtitle`, `description`, `techLevel`, and the looks: `model` and its fields, `interior`, `planetTexture`,
 `mapTexture`, `mapRing`, `mapPlace`, `orbit`, `music`, `spaceMusic`, `battleMusic`, `facility` (an original station can get a new model too).
@@ -3160,6 +3160,9 @@ Every script has the global table `game`:
 | `crewLevelUp` | a crew pilot reached a new level | the pilot (`CrewMember`), the level |
 | `facilityBuilt` | a station facility was built (tier 1) or upgraded (2, 3) | the facility (`Facility`: `station`, `item` (-1 = credits), `tier`, `stored`) |
 | `facilityCollected` | the player collected a facility's output | the facility (`Facility`), the units (credits) taken |
+| `facilityRepaired` | a facility was repaired (fixed up, or fixed after a breakdown) | the facility (`Facility`), the cost |
+| `facilityDemolished` | a facility was demolished | the facility (`Facility`), the credits paid back |
+| `facilitySlotBought` | a facility slot was unlocked | how many slots the player has now |
 | `chat` | a chat line arrived (multiplayer) | who, the text, whether it is your own |
 | `gameLoaded` | a saved game was loaded: `game.saved` is that save's now | |
 | `saving` | just before `game.saved` is written | |

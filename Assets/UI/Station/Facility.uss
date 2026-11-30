@@ -1,6 +1,7 @@
-/* Facility screen (remake, FacilityScreen, Data.Facilities; 2026-11-30): one panel in the middle (the user's call), clear
-   of the credits / cargo plates at the right, which stay (the costs need them), in the Crew screen's look. The root gets facility-open while it shows; the station's side panel, Launch and the ticker
-   give way to it. */
+/* Facility screen (remake, FacilityScreen, Data.Facilities; 2026-11-30): two panels in the middle, the slots on the left
+   and the selected facility on the right (the user's call), clear of the credits / cargo plates at the right, which stay
+   (the costs need them), in the Crew screen's look. The root gets facility-open while it shows; the station's side
+   panel, Launch and the ticker give way to it. */
 
 .facility-screen {
     display: none;
@@ -13,7 +14,10 @@
 
 .facility-open .facility-screen {
     display: flex;
-    align-items: center;
+    flex-direction: row;
+    justify-content: center;
+    padding-top: 120px;
+    padding-bottom: 96px;
 }
 
 .facility-open .side-panel,
@@ -26,10 +30,6 @@
 }
 
 .facility-panel {
-    flex-grow: 1;
-    margin-top: 120px;
-    margin-bottom: 96px;
-    width: 560px;
     background-color: var(--gof-panel);
     border-width: 1px;
     border-color: var(--gof-line);
@@ -37,6 +37,119 @@
     border-top-color: var(--gof-amber);
     padding: 16px 20px;
 }
+
+.facility-panel--list {
+    width: 400px;
+    margin-right: 16px;
+}
+
+.facility-panel--detail {
+    width: 560px;
+}
+
+/* ---- the slots ---- */
+
+.facility-list-head {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: flex-end;
+    margin-bottom: 8px;
+    flex-shrink: 0;
+}
+
+.facility-list-title {
+    font-size: var(--text-subhead);
+    letter-spacing: 3px;
+    color: var(--gof-cyan);
+}
+
+.facility-list-count {
+    font-size: var(--text-small);
+    color: var(--gof-text-dim);
+}
+
+.facility-list {
+    flex-grow: 1;
+    flex-shrink: 1;
+}
+
+.facility-row {
+    margin: 4px 0;
+    padding: 8px 10px;
+    background-color: rgba(255, 255, 255, 0.04);
+    border-width: 1px;
+    border-color: var(--gof-line);
+    border-left-width: 3px;
+    border-radius: 2px;
+}
+
+.facility-row:focus,
+.can-hover .facility-row:hover {
+    background-color: var(--gof-cyan-faint);
+    border-color: var(--gof-cyan);
+}
+
+.facility-row--picked {
+    border-left-color: var(--gof-amber);
+    background-color: var(--gof-amber-soft);
+}
+
+.facility-row--free {
+    border-style: dashed;
+    background-color: rgba(255, 255, 255, 0.02);
+}
+
+.facility-row--locked {
+    opacity: 0.45;
+    background-color: rgba(255, 255, 255, 0.01);
+}
+
+.facility-row-line {
+    flex-direction: row;
+    align-items: center;
+}
+
+.facility-row-icon {
+    width: 90px;
+    height: 44px;
+    flex-shrink: 0;
+    margin-right: 10px;
+}
+
+.facility-row-texts {
+    flex-grow: 1;
+    flex-shrink: 1;
+}
+
+.facility-row-name {
+    font-size: var(--text-body);
+    color: #FFFFFF;
+}
+
+.facility-row-sub {
+    font-size: var(--text-caption);
+    color: var(--gof-text-dim);
+    white-space: normal;
+}
+
+.facility-row-status {
+    flex-shrink: 0;
+    margin-left: 8px;
+    font-size: var(--text-small);
+    color: var(--gof-amber);
+}
+
+.facility-row-status--full {
+    color: #E0605A;
+}
+
+.facility-row-bar {
+    height: 4px;
+    margin-top: 6px;
+    background-color: rgba(255, 255, 255, 0.08);
+}
+
+/* ---- the selected one ---- */
 
 .facility-head {
     flex-direction: row;
@@ -116,6 +229,67 @@
     color: var(--gof-cyan);
 }
 
+/* The station's products to pick from (a free slot). */
+.facility-choices {
+    flex-shrink: 0;
+}
+
+.facility-choice-row {
+    flex-direction: row;
+}
+
+.facility-choice {
+    flex-grow: 1;
+    flex-basis: 0;
+    margin: 4px 6px 4px 0;
+    padding: 8px 6px;
+    align-items: center;
+    background-color: rgba(255, 255, 255, 0.04);
+    border-width: 1px;
+    border-color: var(--gof-line);
+    border-radius: 2px;
+}
+
+.facility-choice:last-child {
+    margin-right: 0;
+}
+
+.facility-choice:focus,
+.can-hover .facility-choice:hover {
+    background-color: var(--gof-cyan-faint);
+    border-color: var(--gof-cyan);
+}
+
+.facility-choice--picked {
+    border-color: var(--gof-amber);
+    border-width: 2px;
+    background-color: var(--gof-amber-soft);
+}
+
+.facility-choice-icon {
+    width: 135px;
+    height: 66px;
+}
+
+.facility-choice-icon--credits {
+    display: none;
+}
+
+.facility-choice-name {
+    margin-top: 4px;
+    -unity-text-align: middle-center;
+    white-space: normal;
+    font-size: var(--text-small);
+    color: #FFFFFF;
+}
+
+.facility-choice-rate {
+    -unity-text-align: middle-center;
+    white-space: normal;
+    font-size: var(--text-caption);
+    color: var(--gof-text-dim);
+}
+
 .facility-body-scroll {
     flex-grow: 1;
     flex-shrink: 1;
@@ -148,7 +322,11 @@
     background-color: var(--gof-cyan);
 }
 
-.facility-row {
+.facility-bar-fill--wear {
+    background-color: #C9B458;
+}
+
+.facility-row-stat {
     flex-direction: row;
     justify-content: space-between;
     padding: 2px 0;
@@ -199,13 +377,13 @@
 .facility-actions {
     flex-direction: row;
     flex-shrink: 0;
-    margin-top: 8px;
+    margin-top: 4px;
 }
 
 .facility-action {
     flex-grow: 1;
     flex-basis: 0;
-    margin: 4px 0;
+    margin: 2px 6px 2px 0;
     padding: 8px 12px;
     -unity-text-align: middle-center;
     font-size: var(--text-body);
@@ -218,12 +396,17 @@
     border-radius: 2px;
 }
 
-.facility-action--collect {
-    margin-right: 6px;
+.facility-action:last-child {
+    margin-right: 0;
 }
 
 .facility-action--buy {
     border-color: var(--gof-amber);
+}
+
+.facility-action--urgent {
+    border-color: #E0605A;
+    color: #FFB0A8;
 }
 
 .facility-action:focus,
@@ -236,9 +419,20 @@
     opacity: 0.35;
 }
 
+/* In the list panel: one per line. */
+.facility-buy-slot,
 .facility-back {
     flex-grow: 0;
     flex-basis: auto;
+    margin-right: 0;
+}
+
+.facility-buy-slot {
+    margin-top: 8px;
+    border-color: var(--gof-amber);
+}
+
+.facility-back {
     align-self: flex-start;
     padding-left: 24px;
     padding-right: 24px;

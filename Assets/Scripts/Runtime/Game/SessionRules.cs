@@ -11,7 +11,7 @@ namespace GoF2Remake.Data
                          SmarterNpcTargeting = 256, PreciseShipCollision = 512, OriginalCollision = 1024,
                          DogfightOriginal = 2048, DogfightEvery = 4096, Es2Aiming = 8192, DogfightEs2 = 16384, Es2NpcFlight = 32768,
                          DerelictWrecks = 65536, NpcMissiles = 131072, NpcShields = 262144, BeamAimPlayers = 524288,
-                         SystemScaling = 1048576, CareerPerks = 2097152, SessionMedals = 4194304, SessionCrew = 8388608;
+                         SystemScaling = 1048576, CareerPerks = 2097152, SessionMedals = 4194304, SessionCrew = 8388608, SessionFacilities = 16777216;
 
         /// <summary>Remake (the GoF3 roadmap's G6; ES2's added 2026-11-06): how NPC fighters fight (Settings.NpcDogfight,
         /// Flight.Gof3Dogfight / Es2Dogfight), three bits: DogfightOriginal = GoF2's everywhere, DogfightEvery = GoF3's for every

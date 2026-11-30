@@ -43,10 +43,11 @@ namespace GoF2Remake.Tests
             ("careerperks", "-nocareerperks", true),
             ("medals", "-nomedals", true),
             ("crew", "-nocrew", true),
+            ("facilities", "-nofacilities", true),
         };
 
         [Test]
-        public void NineteenRulesWithTheirFlagsAndDefaults()
+        public void TwentyRulesWithTheirFlagsAndDefaults()
         {
             Assert.AreEqual(Documented.Length, NetRules.All.Count);
             foreach (var (key, flag, on) in Documented)
@@ -94,7 +95,8 @@ namespace GoF2Remake.Tests
         {
             int expected = NetRules.PirateEvents | NetRules.KaamoStacking | NetRules.KaamoKeepsEquipment | NetRules.CloakBay | NetRules.EmpBreaksCloak
                            | NetRules.BeamAimPlayers   // (beams auto-aim at players unless a host turns it off)
-                           | NetRules.CareerPerks | NetRules.SessionMedals | NetRules.SessionCrew;   // the career's perks, medals and crew in sessions
+                           | NetRules.CareerPerks | NetRules.SessionMedals | NetRules.SessionCrew   // the career's perks, medals and crew in sessions
+                           | NetRules.SessionFacilities;   // station facilities in sessions
             Assert.AreEqual(expected, NetRules.Defaults);
         }
 

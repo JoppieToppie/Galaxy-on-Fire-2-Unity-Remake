@@ -14,9 +14,10 @@ namespace GoF2Remake.Tests
         [Test]
         public void AModDecidesAStationsFacility()
         {
+            Session.GameRules |= SavedGameRules.Facilities;   // the game's rule
             var db = Database.Load();
             int hosted = db.Stations.Find(s => Facilities.Offered(db, s.index)).index;
-            int notHosted = db.Stations.Find(s => s.techLevel >= 1 && !Facilities.Offered(db, s.index)).index;
+            int notHosted = db.Stations.Find(s => !Facilities.Offered(db, s.index)).index;   // tech level 0: none of its own
             int byItem = db.Stations.Find(s => s.index != hosted && s.index != notHosted).index;
             int unknown = db.Stations.Find(s => s.index != hosted && s.index != notHosted && s.index != byItem && s.techLevel >= 1).index;
             bool unknownOffered = Facilities.Offered(db, unknown);
