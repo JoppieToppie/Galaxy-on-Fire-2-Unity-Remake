@@ -237,6 +237,10 @@ namespace GoF2Remake.Modding
         public static int FrontlinePressure { get; private set; } = 50;
         public static int BattlePressure { get; private set; } = 100;
         public static bool DynamicPricing { get; private set; }
+        public static int CompetitiveSubsidy { get; private set; } = 85;
+        public static bool LocalOrbitTrade { get; private set; } = true;
+        public static int LocalTradeSeconds { get; private set; } = 15;
+        public static int LocalTradeCapacityPercent { get; private set; } = 25;
         public static bool PlayerMarketTrade { get; private set; }
         public static bool NpcConstructionSupply { get; private set; }
         public static int NpcConstructionUnits { get; private set; } = 100;
@@ -328,6 +332,25 @@ namespace GoF2Remake.Modding
             return buy ? quote.buy : quote.sell;
         }
 
+        // The station can subsidize toward a cheaper competitor, but never below the shared scarcity reference
+        // merely because a small neighbouring market has a temporarily cheap quote. More available local surplus
+        // makes a deeper subsidy sustainable; an empty system cannot manufacture a discount.
+        public static int CompetitiveBuyPrice(int localPrice, int systemPrice, int competitorPrice,
+            int peerStock, int peerSurplus, int localShortage, int maxSubsidyPercent)
+        {
+            if (peerStock <= 0 || competitorPrice <= 0 || localPrice <= 0) return localPrice;
+            int reference = Math.Max(systemPrice, competitorPrice);
+            if (reference >= localPrice) return localPrice;
+            double coverage = Math.Min(1.0, Math.Max(0, peerSurplus) / (double)Math.Max(1, localShortage));
+            double alignment = Math.Clamp(maxSubsidyPercent, 0, 100) / 100.0 * (0.25 + 0.75 * coverage);
+            return (int)Math.Round(localPrice - (localPrice - reference) * alignment);
+        }
+
+        // Each pulse transports a bounded share of the destination target, never more than actual source surplus.
+        public static int LocalTransferAmount(int source, int sourceTarget, int destination, int destinationTarget,
+            int reserved, int percent) => DispatchAmount(source, sourceTarget, destination + Math.Max(0, reserved),
+                destinationTarget, Math.Max(1, (int)((long)destinationTarget * Math.Clamp(percent, 1, 100) / 100)));
+
         public static int DispatchAmount(int source, int sourceTarget, int destination, int destinationTarget, int capacity) =>
             Math.Min(Math.Max(0, capacity), Math.Min(Math.Max(0, source - sourceTarget), Math.Max(0, destinationTarget - destination)));
 
@@ -365,6 +388,7 @@ namespace GoF2Remake.Modding
             RegionalTrade = WarPressure = TradeDisruption = PlayerGateRouting = RestrictedGateRouting = AutomaticRoutes = false;
             FrontlinePressure = 50; BattlePressure = 100;
             DynamicPricing = TransportCosts = PlayerMarketTrade = NpcConstructionSupply = false;
+            CompetitiveSubsidy = 85; LocalOrbitTrade = true; LocalTradeSeconds = 15; LocalTradeCapacityPercent = 25;
             NpcConstructionUnits = 100;
             PlayerMarketBudget = 0; PlayerMarketUnits = 100;
             ScarcityMarkup = 100; SurplusDiscount = 30; WarMarkup = 50; TransportPerHop = 5; SellSpread = 0;
@@ -520,6 +544,10 @@ namespace GoF2Remake.Modding
             bool war = ModJson.Bool(o, "warPressure", false, File);
             bool disruption = ModJson.Bool(o, "tradeDisruption", false, File);
             bool pricing = ModJson.Bool(o, "dynamicPricing", false, File);
+            int competitiveSubsidy = Math.Clamp(ModJson.Int(o, "competitiveSubsidyPercent", 85, File), 0, 100);
+            bool localTrade = ModJson.Bool(o, "localOrbitTrade", true, File);
+            int localSeconds = Math.Clamp(ModJson.Int(o, "localTradeIntervalSeconds", 15, File), 5, 300);
+            int localCapacity = Math.Clamp(ModJson.Int(o, "localTradeCapacityPercent", 25, File), 1, 100);
             bool freight = ModJson.Bool(o, "transportCosts", false, File);
             bool market = ModJson.Bool(o, "playerMarketTrade", false, File);
             bool construction = ModJson.Bool(o, "npcConstructionSupply", false, File);
@@ -631,11 +659,13 @@ namespace GoF2Remake.Modding
             EconomyOnlyFreighters |= economyOnlyFreighters;
             if (!inventory) return;
             PersistentInventory = true;
+            LocalOrbitTrade = localTrade; LocalTradeSeconds = localSeconds; LocalTradeCapacityPercent = localCapacity;
             SinglePlayerEnabled |= singlePlayer;
             SaveInventory |= save;
             if (pricing && save)
             {
                 DynamicPricing = true;
+                CompetitiveSubsidy = competitiveSubsidy;
                 ScarcityMarkup = scarcity; SurplusDiscount = surplus; WarMarkup = warPrice;
                 SellSpread = spread; TransportCosts = freight; TransportPerHop = freightPrice;
             }
