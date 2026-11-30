@@ -60,7 +60,11 @@ namespace GoF2Remake.Multiplayer
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetFreightProxies() => freightProxies.Clear();
 
-        void FreightSpecChanged(FixedString4096Bytes before, FixedString4096Bytes after) => RefreshFreightIndex();
+        void FreightSpecChanged(FixedString4096Bytes before, FixedString4096Bytes after)
+        {
+            RefreshFreightIndex();
+            if (IsServer && Spec?.spec?.siegeMember == true) NetState.Instance?.RecordSiegeMember(Station);
+        }
 
         void RefreshFreightIndex()
         {
