@@ -133,6 +133,7 @@ namespace GoF2Remake.Modding
             db.ShipModels.Clear();
             db.ShipOwnTextures.Clear();
             db.IntegratedDrives = new HashSet<int>(Database.DefaultIntegratedDrives);
+            db.EquipmentBays = new Dictionary<int, HashSet<int>>();
             db.IntegratedCloaks = new Dictionary<int, int>(Database.DefaultIntegratedCloaks);
             db.IntegratedItems = new Dictionary<int, List<ItemStack>>();
             foreach (var mod in ModManager.Active)
@@ -342,6 +343,20 @@ namespace GoF2Remake.Modding
                 {
                     if (v.Type != JTokenType.Boolean) { Report(mod, $"{d.where}: \"integrated\": \"khadorDrive\" must be true or false"); continue; }
                     if ((bool)v) db.IntegratedDrives.Add(ship); else db.IntegratedDrives.Remove(ship);
+                }
+                else if (string.Equals(prop.Name, "equipmentBays", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (!(v is JArray bays)) { Report(mod, $"{d.where}: integrated.equipmentBays must be an array of equipment item references"); continue; }
+                    var kinds = new HashSet<int>();
+                    bool valid = true;
+                    foreach (var entry in bays)
+                    {
+                        string reference = entry.Type == JTokenType.Integer ? ((int)entry).ToString() : entry.Type == JTokenType.String ? (string)entry : null;
+                        if (reference == null || !TryResolveItem(reference, out int item) || db.Item(item)?.TypeId != 3)
+                        { Report(mod, $"{d.where}: integrated.equipmentBays: {entry} is not an equipment item"); valid = false; continue; }
+                        kinds.Add(Shop.KindOf(db.Item(item)));
+                    }
+                    if (valid) db.EquipmentBays[ship] = kinds;
                 }
                 else if (string.Equals(prop.Name, "cloak", StringComparison.OrdinalIgnoreCase))
                 {
