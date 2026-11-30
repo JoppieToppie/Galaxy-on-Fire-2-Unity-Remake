@@ -152,6 +152,11 @@ namespace GoF2Remake.Multiplayer
         public bool HandOverable => !IsWingman && (Spec != null || localId.Value >= NetOrbit.JunkBase);
         /// <summary>The server handed it to this orbit's runner: its new owner rebuilds it (NetOrbit.AdoptHandedOver).</summary>
         public bool HandedOver => handedOver.Value;
+        // Server-local expected owner: NGO may silently return an object to the host on disconnect.
+        // Creator and HandedOver cannot identify a second or later inherited ownership.
+        internal ulong ExpectedOwner { get; private set; }
+        internal void ExpectOwner(ulong client) { if (IsServer) ExpectedOwner = client; }
+        internal bool InheritedOwnership => IsServer && ExpectedOwner != OwnerClientId;
         /// <summary>Server: before the ownership change (HandOver).</summary>
         public void MarkHandedOver() { if (IsServer) handedOver.Value = true; }
         /// <summary>A flying mission ship (or the mining plant, junk) of another game, for a squadmate's takeover (FreelanceOrbit).</summary>
@@ -285,6 +290,7 @@ namespace GoF2Remake.Multiplayer
                 station.Value = pendingStation;
                 localId.Value = pendingId;
                 creator.Value = OwnerClientId;
+                ExpectedOwner = OwnerClientId;
                 SpawnedAt = Time.unscaledTime;
                 bountyKillRecorded = false;
                 status.OnValueChanged += RecordOwnerBountyKill;
