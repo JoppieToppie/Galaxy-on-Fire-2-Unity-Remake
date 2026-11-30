@@ -13,6 +13,8 @@ namespace GoF2Remake.Modding
         // Also accept a staged config from older Mod Builder MCP versions that cannot write this root file.
         public const string StagedFile = "text/npc-faction-war.json";
         public static bool Enabled { get; private set; }
+        public static bool BlockBattleRespawns { get; private set; }
+        public static string BattleMusic { get; private set; }
         public static int PirateMoveMin { get; private set; } = 600;
         public static int PirateMoveMax { get; private set; } = 1200;
         public static int PirateEscapeSeconds { get; private set; } = 12;
@@ -164,6 +166,8 @@ namespace GoF2Remake.Modding
         internal static void Apply(Database db)
         {
             Enabled = false;
+            BlockBattleRespawns = false;
+            BattleMusic = null;
             defaultReward = new RewardSettings { credits = 100000 };
             factionRewards.Clear();
             opponents.Clear(); Pair(0, 1); Pair(2, 3);
@@ -198,6 +202,14 @@ namespace GoF2Remake.Modding
                     PirateGuardCount = Mathf.Clamp(ModJson.Int(options, "pirateGuardCount", PirateGuardCount, File), 0, 24);
                     PirateCapitalShip = ModJson.Int(options, "pirateCapitalShip", PirateCapitalShip, File);
                     bool enabled = ModJson.Bool(options, "enabled", false, File);
+                    bool blockRespawns = ModJson.Bool(options, "blockBattleRespawns", BlockBattleRespawns, File);
+                    string music = BattleMusic;
+                    if (ModJson.Get(options, "battleMusic") is JToken track)
+                    {
+                        if (track.Type != JTokenType.String || ((string)track).Length > 128)
+                            throw new ModJsonException($"{File}: battleMusic must be a track name (max 128 characters).");
+                        music = ((string)track).Trim();
+                    }
                     int ships = Mathf.Clamp(ModJson.Int(options, "shipsPerSide", ShipsPerSide, File), 4, NpcFactionWar.MaxShipsPerSide);
                     int interval = Mathf.Clamp(ModJson.Int(options, "intervalSeconds", IntervalSeconds, File), 60, 86400);
                     int duration = Mathf.Clamp(ModJson.Int(options, "battleSeconds", BattleSeconds, File), 60, 3600);
@@ -229,6 +241,7 @@ namespace GoF2Remake.Modding
                     ChokepointPriorityPercent = chokepoints;
                     LogisticsMaxPercent = logisticsMax; LogisticsSupplyHops = logisticsHops;
                     Enabled |= enabled;
+                    if (enabled) { BlockBattleRespawns = blockRespawns; BattleMusic = music; }
                     ShipsPerSide = ships;
                     IntervalSeconds = interval;
                     BattleSeconds = duration;
