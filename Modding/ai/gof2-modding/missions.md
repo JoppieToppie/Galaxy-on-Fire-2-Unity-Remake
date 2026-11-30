@@ -6,6 +6,15 @@ Mod Builder's graph edits). The machine-readable form is `mission.schema.json` b
 Every step that acts on players also takes `who` (wirable): @a everyone the mission is for (default), @trigger the player an "on" block is about, @alive, @docked, @survivors, @r, or @alive[orbit=<station>]. Blocks hold their own
 step lists. A field marked (wirable) can hold `{ "$value": "v1" }` instead, wired to a value node in `values`.
 
+## Race-specific missions
+
+Set the top-level `races` array in a story quest or bar mission to restrict it to selected player identities.
+For example, `"races": ["vossk", "octopod", "my_mod:grey"]`. Stock race words, stock IDs (0–10), and qualified custom race keys are supported.
+Omitting the field or using an empty array leaves the mission unrestricted. Unresolved custom race keys never grant access.
+In multiplayer, the server checks the saved race of the player requesting an offer and every participant when accepting or starting the mission.
+A restricted mission cannot be run as a global multiplayer event. Persistent story quests remain single-player; use a bar mission for multiplayer.
+In the Mod Builder, edit **Allowed player races** in the quest settings.
+
 ## Story
 
 ### `dialog`: Conversation
