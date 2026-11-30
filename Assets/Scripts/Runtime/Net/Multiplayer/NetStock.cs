@@ -476,8 +476,8 @@ namespace GoF2Remake.Multiplayer
             foreach (var key in quotes.Keys) if (key.station == station) oldQuotes.Add(key);
             foreach (var key in oldQuotes) quotes.Remove(key);
             marketQuotes.Remove(station);
-            int marketAmount = 0, marketTarget = 0, marketPressure = 0;
-            long marketWeightedHops = 0;
+            var marketSupply = new SystemSupply();
+            int marketPressure = 0;
             if (parts.Length >= 5)
                 foreach (string entry in parts[4].Split(','))
                 {
@@ -487,15 +487,12 @@ namespace GoF2Remake.Multiplayer
                         int.TryParse(fields[4], out int pressure) && int.TryParse(fields[5], out int hops))
                     {
                         quotes[(station, item)] = (basis, amount, target, pressure, hops);
-                        marketAmount += Math.Max(0, amount);
-                        marketTarget += Math.Max(0, target);
+                        marketSupply.Add(amount, target, hops);
                         marketPressure = Math.Max(marketPressure, pressure);
-                        marketWeightedHops += (long)Math.Max(0, amount) * Math.Max(0, hops);
                     }
                 }
-            if (marketTarget > 0)
-                marketQuotes[station] = (marketAmount, marketTarget, marketPressure,
-                    marketAmount > 0 ? (int)Math.Round(marketWeightedHops / (double)marketAmount) : 0);
+            if (marketSupply.Target > 0)
+                marketQuotes[station] = (marketSupply.Amount, marketSupply.Target, marketPressure, marketSupply.Hops);
             stock.items.Clear();
             stock.items.AddRange(items);
             if (stock.ships == null) stock.ships = new List<int>();
@@ -784,11 +781,14 @@ namespace GoF2Remake.Multiplayer
                         int count = ModAdvancedEconomy.ConstructionSupplyAmount(balance.Amount, rule.Target,
                             order.remaining, NetPlayerStations.NpcConstructionRemaining(project, order.item), remaining);
                         if (count == 0) continue;
-                        int basis = Shop.PriceList(db, station, new[] { rule.Item })[0];
-                        int pressure = pressureAt(station);
-                        // Require the bid to cover the most expensive marginal unit, including delivery distance.
-                        while (count > 0 && order.unitPrice < UnitPrice(basis, balance.Amount - count + 1,
-                            rule.Target, pressure, balance.ImportHops + distance, true)) count--;
+                        bool aggregate = ModAdvancedEconomy.DynamicPricing;
+                        int basis = aggregate ? Shop.SystemItemPrice(db, station, rule.Item) : Shop.PriceList(db, station, new[] { rule.Item })[0];
+                        int pressure = aggregate ? MarketPressure(db, station) : pressureAt(station);
+                        var supply = aggregate ? AggregateSupply(db, station, rule.Item) : new SystemSupply();
+                        if (!aggregate) supply.Add(balance.Amount, rule.Target, balance.ImportHops);
+                        // The order must cover the shared market's most expensive marginal unit plus delivery distance.
+                        while (count > 0 && order.unitPrice < UnitPrice(basis, supply.Amount - count + 1,
+                            supply.Target, pressure, supply.Hops + distance, true)) count--;
                         if (count == 0 || basis <= 0) continue;
                         int old = balance.Amount, resale = balance.Resale, hops = balance.ImportHops;
                         int shipped = NetPlayerStations.SupplyNpcConstruction(project, order, count,
@@ -828,8 +828,9 @@ namespace GoF2Remake.Multiplayer
                     var balance = AdvancedEconomyLedger.Get(station, rule);
                     incoming.TryGetValue((station, rule.Item), out int reserved);
                     if (balance.Amount + reserved >= rule.Target) continue;
-                    int basis = Shop.PriceList(db, station, new[] { rule.Item })[0];
-                    int pressure = pressureAt(station);
+                    bool aggregate = ModAdvancedEconomy.DynamicPricing;
+                    int basis = aggregate ? Shop.SystemItemPrice(db, station, rule.Item) : Shop.PriceList(db, station, new[] { rule.Item })[0];
+                    int pressure = aggregate ? MarketPressure(db, station) : pressureAt(station);
                     foreach (var market in markets)
                     {
                         if (market == null || !market.npcEconomyPurchases || market.listings == null) continue;
@@ -854,7 +855,10 @@ namespace GoF2Remake.Multiplayer
                             if (listing.amount <= 0) continue;
                             int need = Math.Min(remainingUnits, rule.Target - balance.Amount - reserved);
                             if (need <= 0) break;
-                            int ceiling = HostQuote(basis, pressure, rule, balance).buy;
+                            // Earlier purchases may have changed the system price; re-read before each settlement.
+                            var supply = aggregate ? AggregateSupply(db, station, rule.Item) : new SystemSupply();
+                            if (!aggregate) supply.Add(balance.Amount, rule.Target, balance.ImportHops);
+                            int ceiling = HostQuote(basis, pressure, supply).buy;
                             int old = balance.Amount, resale = balance.Resale, hops = balance.ImportHops;
                             int count = NetPlayerStations.PurchaseForNpcEconomy(market, listing, need, ceiling, budget,
                                 units =>
@@ -959,9 +963,9 @@ namespace GoF2Remake.Multiplayer
             !Shop.UsesPlayerMarketplace(station) && !KaamoClub.StorageAt(station) &&
             ModAdvancedEconomy.At(station)?.ContainsKey(item) == true;
 
-        static (int buy, int sell, int pressure) HostQuote(int basis, int pressure, ModAdvancedEconomy.Rule rule, AdvancedEconomyLedger.Balance balance)
+        static (int buy, int sell, int pressure) HostQuote(int basis, int pressure, SystemSupply supply)
         {
-            var quote = ModAdvancedEconomy.Quote(basis, balance.Amount, rule.Target, pressure, balance.ImportHops,
+            var quote = ModAdvancedEconomy.Quote(basis, supply.Amount, supply.Target, pressure, supply.Hops,
                 ModAdvancedEconomy.ScarcityMarkup, ModAdvancedEconomy.SurplusDiscount, ModAdvancedEconomy.WarMarkup,
                 ModAdvancedEconomy.TransportCosts ? ModAdvancedEconomy.TransportPerHop : 0, ModAdvancedEconomy.SellSpread);
             return (quote.buy, quote.sell, pressure);
