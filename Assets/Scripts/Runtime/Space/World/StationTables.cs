@@ -255,7 +255,7 @@ namespace GoF2Remake.World
             new HangarLane { gate = new Vector3(-203f, 50f, -407f), outward = Vector3.back, gateSpan = new Vector2(20f, 80f), cruise = 45f },   // Midorian
             null, null, null,
             new HangarLane { gate = new Vector3(177f, 80f, -633f), outward = Vector3.back, gateSpan = new Vector2(10f, 180f), cruise = 50f },   // Deep Science
-            new HangarLane { gate = new Vector3(-226f, 50f, 12f), outward = Vector3.left, gateSpan = new Vector2(25f, 85f), cruise = 40f },     // Battlestation
+            new HangarLane { gate = new Vector3(-226f, 50f, 54f), outward = Vector3.left, gateSpan = new Vector2(25f, 85f), cruise = 40f },     // Battlestation (the full room's field, 2026-11-30)
         };
 
         /// <summary>Phone camera table DAT_002546c4, relative to the ship pivot (0, ShipY, 0).</summary>

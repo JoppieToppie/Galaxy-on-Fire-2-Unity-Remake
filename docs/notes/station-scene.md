@@ -372,3 +372,10 @@ slots, ship heights, fighters per race, music) are in `StationTables`.
   layers as solid (it skipped every `_add` as light, and the hulls fell into the pit): every pad lifts the original's
   four ships as the original pads did. Tests `HangarPillarTests` (every pad, 12 pillars). Checked in Play mode at
   Nehébru (station 0): the room, the pads, the player ship's shadow on the turntable.
+- **Battlestation hangar, remodel** (remake, 2026-11-30, the user's `v_hangar_battlestation(_add/_alpha/_emissive).aem`,
+  converted with `convert_remodel.py`): the room made whole (it was open past the camera's view; game x up to ~9170,
+  y up to ~6760). Parts 2 / 35 / 10 / 5 -> 2 / 14 / 5 / 2, replaced in place (same .meta GUIDs; every new part name
+  was in the old file, so the per-mesh prefabs' materials still apply). `_add_part0` is an animated quad at scale 0.01.
+  The old `_add_part32 / 33` fix (`PlaceValkyrieHangarParts`, `PartAnimation.PinLocalX`) went with them. The forcefield
+  moved: the lane's gate z 12 -> 54 m (its centre, `_alpha_part1`; height unchanged). Hangar heights rebuilt (only
+  hangar 8's entries changed). Checked in Play mode at station 101: the room, its textures, the turntable ship.
