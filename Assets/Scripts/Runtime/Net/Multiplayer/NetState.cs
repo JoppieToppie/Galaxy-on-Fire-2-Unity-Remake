@@ -376,7 +376,7 @@ namespace GoF2Remake.Multiplayer
         {
             if (station < 0) return null;
             foreach (var p in NetPlayer.All)
-                if (p != null && p.IsSpawned && p.RunsOrbit == station) return p;
+                if (p != null && p.IsSpawned && p.InSpace && p.Station == station && p.RunsOrbitActive && p.RunsOrbit == station) return p;
             return null;
         }
 
@@ -529,7 +529,7 @@ namespace GoF2Remake.Multiplayer
                 // A new one waits for its owner's position (sent at the tick, maybe after the spawn request).
                 if (Time.unscaledTime - (proxy != null ? proxy.SpawnedAt : crate.SpawnedAt) < 3f) continue;
                 // Its game flies there and runs it (an object the host inherited from a disconnected player waits for HandOver).
-                bool inherited = proxy != null && proxy.Creator != obj.OwnerClientId && !proxy.HandedOver;
+                bool inherited = proxy != null && proxy.InheritedOwnership;
                 if (!inherited && owners.TryGetValue(obj.OwnerClientId, out var owner) && owner.InSpace && owner.Station == station) { staleSince.Remove(obj.NetworkObjectId); continue; }
                 // Players still in that orbit get it (HandOver: every kind but a player's wingmen, which go with their
                 // player); nobody there any more: it goes (the next player builds the orbit anew).
