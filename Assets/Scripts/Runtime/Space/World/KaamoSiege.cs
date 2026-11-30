@@ -93,7 +93,7 @@ namespace GoF2Remake.World
         /// <summary>NetState: the runner's game won it (every outpost and pirate dead).</summary>
         public void OnRemoteWin()
         {
-            if (!Running) remoteWin = true;
+            remoteWin = true;
         }
 
         public void Setup(SpaceLevel spaceLevel, Traffic orbitTraffic)
@@ -110,7 +110,7 @@ namespace GoF2Remake.World
                 // NpcShip grows with the stations (NpcShip.IsStructure: model, wreck, volumes, hit cube, explosion).
                 outposts.Add(traffic.SpawnShip(new SpawnSpec
                 {
-                    group = NpcGroup.Raider, race = Standing.Pirate, ship = -1, position = p,
+                    group = NpcGroup.Raider, race = Standing.Pirate, ship = -1, position = p, siegeMember = true,
                     fixedObject = "station_pirates", collisionId = OutpostCollision, hitRadius = OutpostHitRadius,
                     wreckPrefab = assets != null ? assets.outpostWreck : null, explosionScale = OutpostExplosionScale,
                     stationary = true, alwaysEnemy = true, noLoot = true, hitpoints = hull, nameText = 441,
@@ -123,7 +123,7 @@ namespace GoF2Remake.World
                 var ships = StationTables.PirateFighters;
                 pirates.Add(traffic.SpawnShip(new SpawnSpec
                 {
-                    group = NpcGroup.Raider, race = Standing.Pirate, ship = ships[Random.Range(0, ships.Length)],
+                    group = NpcGroup.Raider, race = Standing.Pirate, ship = ships[Random.Range(0, ships.Length)], siegeMember = true,
                     position = new Vector3(Random.Range(0, 40000) - 20000, Random.Range(0, 40000) - 20000, Random.Range(0, 40000) - 20000),
                     alwaysEnemy = true,
                 }));
@@ -133,7 +133,7 @@ namespace GoF2Remake.World
 
         void Update()
         {
-            if (won || level == null || traffic == null) return;
+            if (won || level == null || traffic == null || level.Leaving || level.DockedInOrbit) return;
             if (level.Health != null && level.Health.Dead) return;
             float dtMs = Time.deltaTime * 1000f;
             levelMs += dtMs;
@@ -147,16 +147,33 @@ namespace GoF2Remake.World
                     level.StorySpace.ShowPages(KaamoClub.SiegeCall(), null);
                 }
             }
-            if (!Running)
-            {
-                // A squadmate's (or anyone's) siege: won with theirs; alone here, this game builds it (anew).
-                if (remoteWin) { Win(); return; }
-                if (levelMs >= 3000f && !OtherRunsHere(level.Layout.stationIndex)) Setup(level, traffic);
-                return;
-            }
-            if (GoF2Remake.Data.NetSession.Active && levelMs < 15000f && LowerRunnerHere()) { StandDown(); return; }
+            if (remoteWin) { Win(); return; }
+            // Multiplayer promotion is granted by the server after the existing
+            // network objects are transferred. Never roll a replacement siege here.
+            if (!Running) return;
+            if (NetSession.Active && !level.NetAuthority) return;
             UpdateRespawn(dtMs);
             if (levelMs >= 5000f && AllDead()) Win();
+        }
+
+        public void SuspendNetworkSiege() { Running = false; }
+
+        public void BeginNetworkSiege(bool initial, IEnumerable<NpcShip> survivors)
+        {
+            if (won || Running) return;
+            outposts.Clear(); pirates.Clear();
+            respawnMs = 0f;
+            if (initial) { Setup(level, traffic); return; }
+            foreach (var ship in survivors) RegisterTransferred(ship);
+            Running = true;
+            traffic.ConnectPlayers();
+        }
+
+        public void RegisterTransferred(NpcShip ship)
+        {
+            if (ship == null || !ship.Spec.siegeMember) return;
+            var list = ship.Spec.fixedObject == "station_pirates" ? outposts : pirates;
+            if (!list.Contains(ship)) list.Add(ship);
         }
 
         bool LowerRunnerHere()
@@ -204,7 +221,7 @@ namespace GoF2Remake.World
         {
             if (level.StorySpace == null || level.StorySpace.DialogueOpen) return;
             won = true;
-            if (Running && GoF2Remake.Data.NetSession.Active)
+            if (Running && !remoteWin && GoF2Remake.Data.NetSession.Active)
                 SpaceHooks.SiegeWon?.Invoke(level.Layout.stationIndex);   // the others here win it too
             var assets = CombatAssets.Load();
             if (level.Player != null) Sfx.PlayAt(assets != null ? assets.missionAccomplished : null, level.Player.transform.position);
