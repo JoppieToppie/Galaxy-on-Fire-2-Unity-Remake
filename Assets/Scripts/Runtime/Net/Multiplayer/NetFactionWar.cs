@@ -135,11 +135,18 @@ namespace GoF2Remake.Multiplayer
                     }
                     if (now < roster.nextLossAt) continue;
                     roster.nextLossAt = now + roster.lossInterval;
-                    // Symmetric abstract attrition. An unresolved engagement still times out.
+                    // A better supplied fleet inflicts more losses. The surviving roster remains
+                    // finite and the same on takeover; no extra ships or invented casualties.
                     if (UnityEngine.Random.value < 0.25f) continue;
-                    int selected = -1, count = 0;
+                    int selected = -1;
+                    double weightTotal = 0;
                     for (int slot = 0; slot < 2 * battle.shipsPerSide; slot++)
-                        if (!roster.casualties.Contains(slot) && UnityEngine.Random.Range(0, ++count) == 0) selected = slot;
+                    {
+                        if (roster.casualties.Contains(slot)) continue;
+                        double weight = NpcFactionWar.Campaign.AttritionWeight(slot < battle.shipsPerSide, battle.defenderSupply, battle.attackerSupply);
+                        weightTotal += weight;
+                        if (selected < 0 || UnityEngine.Random.value * weightTotal < weight) selected = slot;
+                    }
                     if (selected >= 0) RecordWarLoss(roster, selected, now);
                 }
                 foreach (int orbit in retiredWarOrbits) fleetByOrbit.Remove(orbit);
@@ -153,7 +160,9 @@ namespace GoF2Remake.Multiplayer
                     !fleetByOrbit.ContainsKey(orbit) && !NetArena.IsArenaOrbit(orbit) &&
                     !NetPlayerStations.StationClosedByCombat(orbit), out var battle))
                 {
-                    int interval = Mathf.Max(1, ModNpcFactionWar.BattleSeconds / (2 * battle.shipsPerSide));
+                    // Leave enough loss opportunities for abstract battles to actually reach a verdict;
+                    // the old 25% skipped-pulse budget made equal fleets almost always time out.
+                    int interval = Mathf.Max(1, ModNpcFactionWar.BattleSeconds / ((ModNpcFactionWar.LogisticalAdvantage ? 3 : 2) * battle.shipsPerSide));
                     var roster = new FleetRoster { battle = battle, lossInterval = interval, nextLossAt = now + interval };
                     fleetByOrbit[battle.orbit] = roster;
                     SetWarPaused(roster, WarOrbitOccupied(battle.orbit), now);
@@ -213,13 +222,13 @@ namespace GoF2Remake.Multiplayer
             else if (roster.creator != client) return;
             var battle = roster.battle;
             StartFactionBattleRpc(battle.id, battle.orbit, battle.system, battle.defender, battle.attacker, battle.shipsPerSide,
-                battle.expires, battle.defenderHull, battle.attackerHull, new List<int>(roster.casualties).ToArray(), RpcTarget.Single(client, RpcTargetUse.Temp));
+                battle.expires, battle.defenderHull, battle.attackerHull, battle.defenderSupply, battle.attackerSupply, new List<int>(roster.casualties).ToArray(), RpcTarget.Single(client, RpcTargetUse.Temp));
         }
 
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
-        void StartFactionBattleRpc(int id, int orbit, int system, int defender, int attacker, int ships, long expires, int defenderHull, int attackerHull,
+        void StartFactionBattleRpc(int id, int orbit, int system, int defender, int attacker, int ships, long expires, int defenderHull, int attackerHull, int defenderSupply, int attackerSupply,
             int[] casualties, RpcParams rpc = default) =>
-            NetOrbit.Current?.BeginFactionBattle(new NpcFactionWar.Battle(id, orbit, system, defender, attacker, ships, expires, defenderHull, attackerHull), casualties);
+            NetOrbit.Current?.BeginFactionBattle(new NpcFactionWar.Battle(id, orbit, system, defender, attacker, ships, expires, defenderHull, attackerHull, defenderSupply, attackerSupply), casualties);
 
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
         void EndFactionBattleRpc(int id, int orbit, int ships, RpcParams rpc = default) =>
