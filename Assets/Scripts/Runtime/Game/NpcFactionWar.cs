@@ -438,6 +438,7 @@ namespace GoF2Remake.Data
                 readonly Dictionary<(int system, int race), Supply> supply = new Dictionary<(int, int), Supply>();
                 readonly Dictionary<(int system, int race), int> readiness = new Dictionary<(int, int), int>();
                 readonly Dictionary<int, int> owners = new Dictionary<int, int>();
+                readonly Dictionary<int, int> nearestSystems = new Dictionary<int, int>();
                 readonly Dictionary<int, HashSet<int>> links = new Dictionary<int, HashSet<int>>();
                 readonly Dictionary<(int system, int race), int> chokepoints = new Dictionary<(int, int), int>();
                 readonly Dictionary<int, double> industry = new Dictionary<int, double>();
@@ -498,6 +499,13 @@ namespace GoF2Remake.Data
                     if (!chokepoints.TryGetValue(key, out int impact))
                         chokepoints[key] = impact = ChokepointImpact(system, race, links, owners);
                     return impact;
+                }
+                public int Owner(SystemData system) => owners[system.index];
+                public int NearestSystem(Database db, SystemData system)
+                {
+                    if (!nearestSystems.TryGetValue(system.index, out int nearest))
+                        nearestSystems[system.index] = nearest = Campaign.Nearest(db, system);
+                    return nearest;
                 }
                 public int Degree(int system) => links.TryGetValue(system, out var next) ? next.Count : 0;
                 public double Industry(int orbit) => industry.TryGetValue(orbit, out double output) ? output : 0;
@@ -647,7 +655,7 @@ namespace GoF2Remake.Data
                 int attacker = -1;
                 double total = 0;
                 foreach (int enemy in ModNpcFactionWar.Opponents(defender))
-                    if (Frontline(db, system, enemy))
+                    if (Frontline(db, system, enemy, logistics))
                     {
                         double weight = ModNpcFactionWar.StrategicPrioritization ? logistics.Readiness(system.index, enemy) : 1d;
                         total += weight;
@@ -691,7 +699,7 @@ namespace GoF2Remake.Data
                         foreach (int attacker in ModNpcFactionWar.Opponents(defender))
                         {
                             if (!frontier.TryGetValue(attacker, out bool eligible))
-                                frontier[attacker] = eligible = Frontline(db, system, attacker);
+                                frontier[attacker] = eligible = Frontline(db, system, attacker, logistics);
                             if (!eligible) continue;
                             counts.TryGetValue(attacker, out int own);
                             int choke = strategic && ModNpcFactionWar.ChokepointPriorityPercent > 0 ? logistics.Chokepoint(system.index, defender) : 0;
@@ -761,15 +769,16 @@ namespace GoF2Remake.Data
                 return false;
             }
 
-            bool Frontline(Database db, SystemData system, int attacker)
+            bool Frontline(Database db, SystemData system, int attacker, Logistics logistics = null)
             {
-                if (!ModNpcFactionWar.CanContest(system)) return false;
+                if (!ModNpcFactionWar.CanContest(system) || system.stations == null) return false;
                 if (ModNpcFactionWar.IsExplicitFrontline(system)) return true;
                 if (!ModNpcFactionWar.DynamicFrontlines) return false;
                 if (system.stations.Exists(station => ModNpcFactionWar.IsWarOrbit(station) && OrbitOwner(system, station) == attacker))
                     return true;
                 bool gateOnly = ModNpcFactionWar.GateOnlyFrontlines;
-                int nearest = !gateOnly && (system.jumpRoutesTo == null || system.jumpRoutesTo.Count == 0) ? Nearest(db, system) : -1;
+                int nearest = !gateOnly && (system.jumpRoutesTo == null || system.jumpRoutesTo.Count == 0)
+                    ? (logistics != null ? logistics.NearestSystem(db, system) : Nearest(db, system)) : -1;
                 foreach (var other in db.Systems)
                 {
                     if (other == null || other.index == system.index || !ModNpcFactionWar.Participates(other.raceId)) continue;
@@ -777,8 +786,9 @@ namespace GoF2Remake.Data
                     if (!adjacent && (gateOnly || (other.index != nearest && other.jumpRoutesTo?.Count > 0))) continue;
                     // A local foothold permits further battles in that system, but only a
                     // strict system majority can project the frontline into a neighbour.
-                    if (SystemOwner(other) != attacker) continue;
-                    if (adjacent || (!gateOnly && (other.index == nearest || Nearest(db, other) == system.index))) return true;
+                    if ((logistics != null ? logistics.Owner(other) : SystemOwner(other)) != attacker) continue;
+                    if (adjacent || (!gateOnly && (other.index == nearest ||
+                        (logistics != null ? logistics.NearestSystem(db, other) : Nearest(db, other)) == system.index))) return true;
                 }
                 return false;
             }
