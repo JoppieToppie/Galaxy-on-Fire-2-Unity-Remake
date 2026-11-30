@@ -33,6 +33,7 @@ namespace GoF2Remake.Multiplayer
             {
                 orbitRunners.Remove(orbit);   // its objects go with the sweep
                 siegeGrants.Remove(orbit);
+                siegeFighterCounts.Remove(orbit);
                 siegeObserved.Remove(orbit);
                 siegeWins.Remove(orbit);
             }
@@ -376,10 +377,16 @@ namespace GoF2Remake.Multiplayer
         // to run it. Only the selected runner can receive an initial spawn grant.
         readonly Dictionary<int, ulong> siegeGrants = new Dictionary<int, ulong>();
         readonly HashSet<int> siegeObserved = new HashSet<int>();
+        readonly Dictionary<int, int> siegeFighterCounts = new Dictionary<int, int>();
+
+        internal void RecordSiegeMember(int orbit)
+        {
+            if (IsServer && orbitRunners.ContainsKey(orbit)) siegeObserved.Add(orbit);
+        }
         readonly HashSet<int> siegeWins = new HashSet<int>();
 
         [Rpc(SendTo.Server)]
-        public void RequestSiegeStateRpc(int station, bool wantsStart, RpcParams rpc = default)
+        public void RequestSiegeStateRpc(int station, bool wantsStart, int fighterCount, RpcParams rpc = default)
         {
             ulong client = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Request) || !NetGuard.InOrbit(client, station) ||
@@ -388,7 +395,7 @@ namespace GoF2Remake.Multiplayer
             if (station != KaamoClub.Station && !PirateHold.Marked(station, system)) return;
             if (siegeWins.Contains(station))
             {
-                SiegeStateToRpc(station, false, true, new ulong[0], RpcTarget.Single(client, RpcTargetUse.Temp));
+                SiegeStateToRpc(station, false, true, 0, new ulong[0], RpcTarget.Single(client, RpcTargetUse.Temp));
                 return;
             }
             var survivors = new List<ulong>();
@@ -412,13 +419,17 @@ namespace GoF2Remake.Multiplayer
             // Until any member has replicated, an interrupted initial spawn may be retried.
             // Once observed, an empty survivor set is a defeated siege, never a new one.
             if (initial && (!granted || previous != client))
+            {
                 siegeGrants[station] = client;
-            SiegeStateToRpc(station, initial, false, survivors.ToArray(), RpcTarget.Single(client, RpcTargetUse.Temp));
+                siegeFighterCounts[station] = fighterCount >= 8 ? 8 : 6;
+            }
+            int slots = siegeFighterCounts.TryGetValue(station, out int count) ? count : 6;
+            SiegeStateToRpc(station, initial, false, slots, survivors.ToArray(), RpcTarget.Single(client, RpcTargetUse.Temp));
         }
 
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
-        void SiegeStateToRpc(int station, bool initial, bool won, ulong[] survivors, RpcParams rpc = default) =>
-            NetOrbit.Current?.ReceiveSiegeState(station, initial, won, survivors);
+        void SiegeStateToRpc(int station, bool initial, bool won, int fighterCount, ulong[] survivors, RpcParams rpc = default) =>
+            NetOrbit.Current?.ReceiveSiegeState(station, initial, won, fighterCount, survivors);
 
         /// <summary>The Kaamo siege won in a player's game (flying in the Kaamo Club's orbit): the others there (their siege
         /// view) win it too.</summary>
