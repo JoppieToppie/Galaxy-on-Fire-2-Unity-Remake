@@ -286,14 +286,17 @@ namespace GoF2Remake.Multiplayer
         static int CommissioningRace(FreelanceMission m, NetPlayer from)
         {
             if (m.clientRace < 0 || (m.clientRace > 10 && !Modding.ModRaces.Is(m.clientRace))) return -1;
-            if (string.IsNullOrEmpty(m.commissioningFaction)) return m.clientRace;
-            if (!Modding.ModRaces.TryResolve(m.commissioningFaction, null, out int faction)) return m.clientRace;
+            if (string.IsNullOrEmpty(m.commissioningFaction) && !Modding.ModRaces.Is(m.clientRace)) return m.clientRace;
+            int faction = m.clientRace;
+            if (!string.IsNullOrEmpty(m.commissioningFaction) && !Modding.ModRaces.TryResolve(m.commissioningFaction, null, out faction))
+                return m.clientRace <= 10 ? m.clientRace : -1;
             var def = Modding.ModRaces.Get(faction);
             var db = NetGame.Db;
             var station = db?.Stations.Find(x => x.index == from.Station);
             var system = station == null ? null : db.Systems.Find(x => x.index == station.system);
             if (def == null || system == null || NpcFactionWar.OrbitOwner(system, station.index) != faction ||
-                m.clientRace != (def.civilianSpecies >= 0 ? def.civilianSpecies : def.look)) return m.clientRace;
+                (m.clientRace != faction && m.clientRace != (def.civilianSpecies >= 0 ? def.civilianSpecies : def.look)))
+                return m.clientRace <= 10 ? m.clientRace : -1;
             return faction;
         }
 
