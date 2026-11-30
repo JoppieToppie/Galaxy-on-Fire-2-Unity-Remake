@@ -33,6 +33,13 @@ namespace GoF2Remake.Events
         {
             get
             {
+                // A selected role-playing identity may use the configured pilot name;
+                // an ordinary campaign keeps its original hero.
+                if (PlayerIdentity.IsComplete(Session.PlayerIdentityRace, Session.PlayerIdentityPortrait))
+                {
+                    string pilot = NetGame.Clean(NetGame.PlayerName);
+                    if (!string.IsNullOrEmpty(pilot)) return pilot;
+                }
                 string n = StoryTable.SpeakerName(0);
                 return string.IsNullOrEmpty(n) ? "Keith" : n;
             }
