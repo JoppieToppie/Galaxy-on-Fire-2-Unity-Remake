@@ -231,7 +231,7 @@ namespace GoF2Remake.UI
             var parts = new List<string>();
             if (story) parts.Add(Story.ObjectiveText(db));
             var quests = GoF2Remake.Events.EventRunner.Quests();
-            foreach (var q in quests) parts.Add(q.title.UiCaps() + (q.objective.Length > 0 ? "\n" + q.objective : ""));
+            foreach (var q in quests) parts.Add(GoF2Remake.Events.EventHost.Personalize(q.title).UiCaps() + (q.objective.Length > 0 ? "\n" + GoF2Remake.Events.EventHost.Personalize(q.objective) : ""));
             storyText.text = parts.Count > 0 ? string.Join("\n\n", parts) : Localization.Extra("missionsNoStory", "No story mission right now.");   // the original: 174 "-BLANK-"
             // Remake multiplayer (no story there): the event graph mission the squad is on (EventMissions).
             var eventMission = GoF2Remake.Events.EventMissions.Active;
@@ -256,7 +256,7 @@ namespace GoF2Remake.UI
             {
                 freelanceClient.text = graphMission.clientName.UiCaps();
                 freelanceWhere.text = (db.Stations.Find(s => s.index == graphMission.station)?.name ?? "") + "\n" + graphMission.title;
-                string objective = GoF2Remake.Events.EventRunner.LocalMissionObjective;
+                string objective = GoF2Remake.Events.EventHost.Personalize(GoF2Remake.Events.EventRunner.LocalMissionObjective);
                 freelanceText.text = (objective.Length > 0 ? objective + "\n\n" : "") + GoF2Remake.Events.EventMissions.ActiveText;
                 Show(freelanceMap, GoF2Remake.Events.EventRunner.LocalMissionTarget >= 0);
                 Show(discard, true);
