@@ -16,6 +16,34 @@ namespace GoF2Remake.Tests
         const string Mod = "t_flightrules";
 
         [Test]
+        public void LogisticsReadinessIsBoundedAndTracksStockProductionAndSupplyDepth()
+        {
+            Assert.AreEqual(100, NpcFactionWar.Campaign.SupplyReadiness(0, 0, 0, 0, 30));
+            Assert.AreEqual(70, NpcFactionWar.Campaign.SupplyReadiness(0, 100, 0, 10, 30));
+            Assert.AreEqual(100, NpcFactionWar.Campaign.SupplyReadiness(100, 100, 10, 10, 30));
+            Assert.AreEqual(130, NpcFactionWar.Campaign.SupplyReadiness(200, 100, 20, 10, 30));
+            Assert.AreEqual(100, NpcFactionWar.Campaign.SupplyReadiness(0, 100, 0, 10, 0));
+            Assert.Greater(NpcFactionWar.Campaign.SupplyReadiness(100, 100, 10, 10, 30, 3),
+                NpcFactionWar.Campaign.SupplyReadiness(100, 100, 10, 10, 30));
+        }
+
+        [Test]
+        public void StrategyPrefersMajorityCapturesAndIndustrialTargetsWithoutExcludingWeakFactions()
+        {
+            double baseline = NpcFactionWar.Campaign.StrategicWeight(0, 4, 1, 0, 100, 100);
+            Assert.Greater(NpcFactionWar.Campaign.StrategicWeight(2, 4, 1, 0, 100, 100), baseline);
+            Assert.Greater(NpcFactionWar.Campaign.StrategicWeight(0, 4, 5, 1000, 100, 100), baseline);
+            double weak = NpcFactionWar.Campaign.StrategicWeight(0, 4, 1, 0, 70, 130);
+            Assert.Greater(weak, 0d);
+            Assert.Less(weak, baseline);
+            Assert.Greater(NpcFactionWar.Campaign.AttritionWeight(true, 70, 130),
+                NpcFactionWar.Campaign.AttritionWeight(false, 70, 130));
+            var battle = new NpcFactionWar.Battle(1, 2, 3, 0, 1, 20, 1000, defenderSupply: 70, attackerSupply: 130);
+            Assert.AreEqual(0.85f, battle.EquipmentFactor(true), 0.00001f);
+            Assert.AreEqual(1.15f, battle.EquipmentFactor(false), 0.00001f);
+        }
+
+        [Test]
         public void ExplicitFrontlinesOverrideDefaultHubsButNotExclusionsOrSecurity()
         {
             WriteMod("war", Mod, "1.0", "",
