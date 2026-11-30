@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using System.Globalization;
 using GoF2Remake.Flight;
 using GoF2Remake.Modding;
-using GoF2Remake.Multiplayer;
 using UnityEngine;
 
 namespace GoF2Remake.Data
