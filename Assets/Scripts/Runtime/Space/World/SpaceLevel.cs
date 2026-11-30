@@ -647,13 +647,13 @@ namespace GoF2Remake.World
             else if (siege)
             {
                 Siege = new GameObject("Kaamo siege").AddComponent<KaamoSiege>();
-                if (GoF2Remake.Data.NetSession.Active && KaamoSiege.OtherRunsHere(station)) Siege.SetupFollower(this, Traffic);   // one siege per orbit
+                if (GoF2Remake.Data.NetSession.Active) Siege.SetupFollower(this, Traffic);   // one siege per orbit
                 else Siege.Setup(this, Traffic);
             }
             else if (pirateHeld)
             {
                 Siege = new GameObject("Pirate hold").AddComponent<KaamoSiege>();
-                Siege.SetupHeld(this, Traffic, GoF2Remake.Data.NetSession.Active && KaamoSiege.OtherRunsHere(station));   // one siege per orbit
+                Siege.SetupHeld(this, Traffic, GoF2Remake.Data.NetSession.Active);   // one siege per orbit
             }
             else if (challenge)
             {
@@ -756,6 +756,17 @@ namespace GoF2Remake.World
             foreach (var s in Traffic.Ships)
                 if (s != null && !s.Gone && !s.MissionShip && !s.StoryShip && !s.IsWingman && (Siege == null || !Siege.Owns(s))) s.Vanish();
             Traffic.SetPassive(true);
+        }
+
+        // A pilot may have already completed Kaamo personally but still become
+        // the runner of an active shared siege. Resume it without building new ships.
+        public KaamoSiege EnsureNetworkSiege()
+        {
+            if (Siege != null) return Siege;
+            Siege = new GameObject("Shared pirate siege").AddComponent<KaamoSiege>();
+            if (Layout.stationIndex == KaamoClub.Station) Siege.SetupFollower(this, Traffic);
+            else Siege.SetupHeld(this, Traffic, true);
+            return Siege;
         }
 
         bool ownPassive;
