@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using GoF2Remake.Flight;
 using GoF2Remake.Modding;
+using GoF2Remake.Multiplayer;
 using UnityEngine;
 
 namespace GoF2Remake.Data
@@ -108,6 +109,7 @@ namespace GoF2Remake.Data
         public struct BattleStatus
         {
             public int id, orbit, system, defender, attacker, shipsPerSide, defendersLost, attackersLost, defenderHull, attackerHull;
+            public int defenderSupply, attackerSupply;
             public long expires, pausedSeconds;
             public bool Paused => pausedSeconds >= 0;
             public int DefendersAlive => shipsPerSide - defendersLost;
@@ -135,10 +137,10 @@ namespace GoF2Remake.Data
 
         public readonly struct Battle
         {
-            public readonly int id, orbit, system, defender, attacker, shipsPerSide, defenderHull, attackerHull;
+            public readonly int id, orbit, system, defender, attacker, shipsPerSide, defenderHull, attackerHull, defenderSupply, attackerSupply;
             public readonly long expires;
 
-            public Battle(int id, int orbit, int system, int defender, int attacker, int shipsPerSide, long expires, int defenderHull = 0, int attackerHull = 0)
+            public Battle(int id, int orbit, int system, int defender, int attacker, int shipsPerSide, long expires, int defenderHull = 0, int attackerHull = 0, int defenderSupply = 100, int attackerSupply = 100)
             {
                 this.id = id;
                 this.orbit = orbit;
@@ -148,6 +150,8 @@ namespace GoF2Remake.Data
                 this.shipsPerSide = shipsPerSide;
                 this.expires = expires;
                 this.defenderHull = defenderHull; this.attackerHull = attackerHull;
+                this.defenderSupply = defenderSupply <= 0 ? 100 : Math.Clamp(defenderSupply, 50, 150);
+                this.attackerSupply = attackerSupply <= 0 ? 100 : Math.Clamp(attackerSupply, 50, 150);
             }
 
             public int Tag(int slot) => FirstTag + (id - 1) * SlotsPerBattle + slot;
@@ -211,7 +215,8 @@ namespace GoF2Remake.Data
                 id = battle.id, orbit = battle.orbit, system = battle.system, defender = battle.defender,
                 attacker = battle.attacker, shipsPerSide = battle.shipsPerSide, expires = battle.expires,
                 defendersLost = defendersLost, attackersLost = attackersLost, pausedSeconds = pausedSeconds,
-                defenderHull = battle.defenderHull, attackerHull = battle.attackerHull
+                defenderHull = battle.defenderHull, attackerHull = battle.attackerHull,
+                defenderSupply = battle.defenderSupply, attackerSupply = battle.attackerSupply
             };
         }
 
@@ -313,7 +318,7 @@ namespace GoF2Remake.Data
                                 !Major(entry.defender) || !Major(entry.attacker) || entry.shipsPerSide < 4 || entry.shipsPerSide > MaxShipsPerSide ||
                                 entry.defendersLost < 0 || entry.defendersLost >= entry.shipsPerSide ||
                                 entry.attackersLost < 0 || entry.attackersLost >= entry.shipsPerSide) continue;
-                            var battle = new Battle(entry.id, entry.orbit, entry.system, entry.defender, entry.attacker, entry.shipsPerSide, entry.expires, entry.defenderHull, entry.attackerHull);
+                            var battle = new Battle(entry.id, entry.orbit, entry.system, entry.defender, entry.attacker, entry.shipsPerSide, entry.expires, entry.defenderHull, entry.attackerHull, entry.defenderSupply, entry.attackerSupply);
                             campaign.battles[entry.system] = new Engagement { battle = battle, pausedSeconds = entry.pausedSeconds,
                                 defendersLost = entry.defendersLost, attackersLost = entry.attackersLost };
                             campaign.nextBattleId = Math.Max(campaign.nextBattleId, entry.id);
@@ -379,7 +384,7 @@ namespace GoF2Remake.Data
                     active.pausedSeconds = -1;
                 }
                 active.battle = updated = new Battle(battle.id, battle.orbit, battle.system, battle.defender,
-                    battle.attacker, battle.shipsPerSide, expires, battle.defenderHull, battle.attackerHull);
+                    battle.attacker, battle.shipsPerSide, expires, battle.defenderHull, battle.attackerHull, battle.defenderSupply, battle.attackerSupply);
                 return true;
             }
 
@@ -415,49 +420,196 @@ namespace GoF2Remake.Data
                 return orbits == 0 ? system.raceId : -1;
             }
 
+            // A planning snapshot is built once per scheduling pass, not once per candidate.
+            // Supply is counted from NPC stock at currently held orbits; neutral/enemy markets
+            // cannot provide a military supply corridor. Only majority-held systems relay supplies.
+            sealed class Logistics
+            {
+                struct Supply
+                {
+                    public double stock, target, output, demand;
+                    public void Add(Supply other, double weight)
+                    {
+                        stock += other.stock * weight; target += other.target * weight;
+                        output += other.output * weight; demand += other.demand * weight;
+                    }
+                }
+                readonly Dictionary<(int system, int race), Supply> supply = new Dictionary<(int, int), Supply>();
+                readonly Dictionary<(int system, int race), int> readiness = new Dictionary<(int, int), int>();
+                readonly Dictionary<int, int> owners = new Dictionary<int, int>();
+                readonly Dictionary<int, HashSet<int>> links = new Dictionary<int, HashSet<int>>();
+                readonly Dictionary<int, double> industry = new Dictionary<int, double>();
+                readonly bool economic;
+                public Logistics(Campaign campaign, Database db)
+                {
+                    economic = ModNpcFactionWar.LogisticalAdvantage && AdvancedEconomyLedger.Active;
+                    foreach (var system in db.Systems)
+                    {
+                        if (system == null) continue;
+                        owners[system.index] = campaign.SystemOwner(system);
+                        if (system.jumpRoutesTo != null) foreach (int to in system.jumpRoutesTo)
+                        { Link(system.index, to); Link(to, system.index); }
+                        if (!economic || system.stations == null) continue;
+                        foreach (int orbit in system.stations)
+                        {
+                            if (!ModNpcFactionWar.IsWarOrbit(orbit) || Shop.UsesPlayerMarketplace(orbit) || KaamoClub.StorageAt(orbit)) continue;
+                            int race = campaign.OrbitOwner(system, orbit);
+                            var rules = ModAdvancedEconomy.At(orbit);
+                            if (!Major(race) || rules == null) continue;
+                            var key = (system.index, race);
+                            supply.TryGetValue(key, out var row);
+                            foreach (var rule in rules.Values)
+                            {
+                                if (!ModAdvancedEconomy.Eligible(db, rule.Item)) continue;
+                                // Explicit war-demand goods have greater military relevance.
+                                double weight = rule.WarDemand > 0 ? 3d : 1d;
+                                row.stock += AdvancedEconomyLedger.Get(orbit, rule).Amount * weight;
+                                row.target += rule.Target * weight;
+                                row.output += (ModAdvancedEconomy.Production ? rule.Produced : 0) * weight;
+                                row.demand += ((ModAdvancedEconomy.Consumption ? rule.Consumed : 0) + rule.WarDemand) * weight;
+                                industry.TryGetValue(orbit, out double production);
+                                industry[orbit] = production + (ModAdvancedEconomy.Production ? rule.Produced : 0) * weight;
+                            }
+                            supply[key] = row;
+                        }
+                    }
+                }
+                void Link(int from, int to)
+                {
+                    if (!links.TryGetValue(from, out var next)) links[from] = next = new HashSet<int>();
+                    next.Add(to);
+                }
+                public int Degree(int system) => links.TryGetValue(system, out var next) ? next.Count : 0;
+                public double Industry(int orbit) => industry.TryGetValue(orbit, out double output) ? output : 0;
+                public int Readiness(int system, int race)
+                {
+                    if (!economic) return 100;
+                    var key = (system, race);
+                    if (readiness.TryGetValue(key, out int cached)) return cached;
+                    var total = new Supply();
+                    var queue = new Queue<(int system, int hops)>();
+                    var visited = new HashSet<int> { system };
+                    queue.Enqueue((system, 0));
+                    while (queue.Count > 0)
+                    {
+                        var node = queue.Dequeue();
+                        if (supply.TryGetValue((node.system, race), out var row)) total.Add(row, 1d / (1 + node.hops));
+                        if (node.hops >= ModNpcFactionWar.LogisticsSupplyHops || !links.TryGetValue(node.system, out var next)) continue;
+                        foreach (int there in next)
+                            if (owners.TryGetValue(there, out int owner) && owner == race && visited.Add(there))
+                                queue.Enqueue((there, node.hops + 1));
+                    }
+                    return readiness[key] = SupplyReadiness(total.stock, total.target, total.output, total.demand,
+                        ModNpcFactionWar.LogisticsMaxPercent);
+                }
+            }
+
+            public static int SupplyReadiness(double stock, double target, double output, double demand, int limit)
+            {
+                if (target <= 0) return 100; // no configured economic data: no invented disadvantage
+                double stockScore = Math.Clamp(stock / target - 1d, -1d, 1d);
+                double flowScore = demand > 0 ? Math.Clamp(output / demand - 1d, -1d, 1d) : output > 0 ? 0.5d : 0d;
+                return (int)Math.Round(100d + Math.Clamp(limit, 0, 50) * (0.75d * stockScore + 0.25d * flowScore));
+            }
+
+            // Weighted choice rather than always selecting the maximum: preserve contested fronts
+            // and allow weaker factions to take opportunities.
+            public static double StrategicWeight(int own, int count, int degree, double industry, int attackerSupply, int defenderSupply)
+            {
+                double majority = own + 1 > count / 2 && own <= count / 2 ? 3d : 0d;
+                double foothold = own > 0 ? 2d + (double)own / Math.Max(1, count) : 0d;
+                double hub = Math.Min(2d, degree * 0.35d);
+                double industrial = Math.Min(2d, Math.Log(1d + Math.Max(0d, industry)) / 4d);
+                double advantage = Math.Clamp(attackerSupply / (double)Math.Max(1, defenderSupply), 0.5d, 2d);
+                return (1d + majority + foothold + hub + industrial) * advantage;
+            }
+
+            bool CanStartAt(SystemData system, int orbit, long now) =>
+                ModNpcFactionWar.IsWarOrbit(orbit) && ModNpcFactionWar.CanContest(system) &&
+                (!battles.TryGetValue(system.index, out var existing) || existing.battle.expires < now);
+
+            bool CanSchedule(Database db, long now) => ModNpcFactionWar.Enabled && db?.Systems != null &&
+                now >= nextBattle && nextBattleId != LastBattleId;
+
+            Battle Start(SystemData system, int orbit, int defender, int attacker, long now, Logistics logistics)
+            {
+                var battle = new Battle(++nextBattleId, orbit, system.index, defender, attacker,
+                    ModNpcFactionWar.ShipsPerSide, now + ModNpcFactionWar.BattleSeconds,
+                    ModNpcFactionWar.RollBattleship(defender), ModNpcFactionWar.RollBattleship(attacker),
+                    logistics.Readiness(system.index, defender), logistics.Readiness(system.index, attacker));
+                battles[system.index] = new Engagement { battle = battle };
+                nextBattle = now + ModNpcFactionWar.IntervalSeconds;
+                return battle;
+            }
+
             public bool TryStart(Database db, int orbit, long now, out Battle battle)
             {
                 battle = default;
-                if (!ModNpcFactionWar.Enabled || db?.Systems == null || !ModNpcFactionWar.IsWarOrbit(orbit) ||
-                    now < nextBattle || nextBattleId == LastBattleId) return false;
+                if (!CanSchedule(db, now)) return false;
                 var system = db.Systems.Find(s => s != null && s.stations != null && s.stations.Contains(orbit));
-                if (!ModNpcFactionWar.CanContest(system)) return false;
-                if (battles.TryGetValue(system.index, out var existing) && existing.battle.expires >= now) return false;
+                if (!CanStartAt(system, orbit, now)) return false;
                 int defender = OrbitOwner(system, orbit);
-                var attackers = new List<int>();
+                var logistics = new Logistics(this, db);
+                int attacker = -1;
+                double total = 0;
                 foreach (int enemy in ModNpcFactionWar.Opponents(defender))
-                    if (Frontline(db, system, enemy)) attackers.Add(enemy);
-                if (attackers.Count == 0) return false;
-                int attacker = attackers[UnityEngine.Random.Range(0, attackers.Count)];
-                battle = new Battle(++nextBattleId, orbit, system.index, defender, attacker,
-                    ModNpcFactionWar.ShipsPerSide, now + ModNpcFactionWar.BattleSeconds,
-                    ModNpcFactionWar.RollBattleship(defender), ModNpcFactionWar.RollBattleship(attacker));
-                battles[system.index] = new Engagement { battle = battle };
-                nextBattle = now + ModNpcFactionWar.IntervalSeconds;
+                    if (Frontline(db, system, enemy))
+                    {
+                        double weight = ModNpcFactionWar.StrategicPrioritization ? logistics.Readiness(system.index, enemy) : 1d;
+                        total += weight;
+                        if (UnityEngine.Random.value * total < weight || attacker < 0) attacker = enemy;
+                    }
+                if (attacker < 0) return false;
+                battle = Start(system, orbit, defender, attacker, now, logistics);
                 return true;
             }
 
-            // The server schedules the campaign independently of which orbits have players.
+            // Select an eligible attack (orbit and attacker together) with strategic weighting.
             public bool TryStartAny(Database db, long now, Func<int, bool> allowed, out Battle battle)
             {
                 battle = default;
-                if (!ModNpcFactionWar.Enabled || db?.Systems == null || now < nextBattle || nextBattleId == LastBattleId) return false;
-                var candidates = new List<int>();
+                if (!CanSchedule(db, now)) return false;
+                var logistics = new Logistics(this, db);
+                SystemData selectedSystem = null;
+                int selectedOrbit = -1, selectedDefender = -1, selectedAttacker = -1;
+                double total = 0;
                 foreach (var system in db.Systems)
-                    if (ModNpcFactionWar.CanContest(system) && system.stations != null)
-                        foreach (int orbit in system.stations)
-                            if (ModNpcFactionWar.IsWarOrbit(orbit) && (allowed == null || allowed(orbit))) candidates.Add(orbit);
-                // Randomise without replacement; TryStart retains the frontier and one-battle-per-system checks.
-                while (candidates.Count > 0)
                 {
-                    int index = UnityEngine.Random.Range(0, candidates.Count);
-                    int orbit = candidates[index];
-                    int last = candidates.Count - 1;
-                    candidates[index] = candidates[last];
-                    candidates.RemoveAt(last);
-                    if (TryStart(db, orbit, now, out battle)) return true;
+                    if (!ModNpcFactionWar.CanContest(system) || system.stations == null ||
+                        battles.TryGetValue(system.index, out var active) && active.battle.expires >= now) continue;
+                    var counts = new Dictionary<int, int>();
+                    int count = 0;
+                    foreach (int orbit in system.stations)
+                    {
+                        if (!ModNpcFactionWar.IsWarOrbit(orbit)) continue;
+                        count++;
+                        int owner = OrbitOwner(system, orbit);
+                        counts.TryGetValue(owner, out int n); counts[owner] = n + 1;
+                    }
+                    var frontier = new Dictionary<int, bool>();
+                    foreach (int orbit in system.stations)
+                    {
+                        if (!CanStartAt(system, orbit, now) || allowed != null && !allowed(orbit)) continue;
+                        int defender = OrbitOwner(system, orbit);
+                        foreach (int attacker in ModNpcFactionWar.Opponents(defender))
+                        {
+                            if (!frontier.TryGetValue(attacker, out bool eligible))
+                                frontier[attacker] = eligible = Frontline(db, system, attacker);
+                            if (!eligible) continue;
+                            counts.TryGetValue(attacker, out int own);
+                            double weight = ModNpcFactionWar.StrategicPrioritization
+                                ? StrategicWeight(own, count, logistics.Degree(system.index), logistics.Industry(orbit),
+                                    logistics.Readiness(system.index, attacker), logistics.Readiness(system.index, defender)) : 1d;
+                            total += weight;
+                            if (selectedSystem != null && UnityEngine.Random.value * total >= weight) continue;
+                            selectedSystem = system; selectedOrbit = orbit;
+                            selectedDefender = defender; selectedAttacker = attacker;
+                        }
+                    }
                 }
-                return false;
+                if (selectedSystem == null) return false;
+                battle = Start(selectedSystem, selectedOrbit, selectedDefender, selectedAttacker, now, logistics);
+                return true;
             }
 
             public bool IsFrontline(Database db, SystemData system)
