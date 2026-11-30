@@ -544,11 +544,22 @@ namespace GoF2Remake.World
                 int race = defender ? battle.defender : battle.attacker;
                 int column = slot % battle.shipsPerSide;
                 int capital = defender ? battle.defenderHull : battle.attackerHull;
+                float equipment = battle.EquipmentFactor(defender);
                 float sign = defender ? -1f : 1f;
                 if (column == 0 && capital > 0)
                 {
                     var capitalPosition = new Vector3(sign * (cell * width * 0.5f + Modding.ModNpcFactionWar.FormationCapitalOffsetKm * 1000f), 7000f, centre);
-                    foreach (var spec in TrafficPlan.WarBattleship(db, race, capital, capitalPosition, battle.Tag(slot))) SpawnShip(spec);
+                    foreach (var spec in TrafficPlan.WarBattleship(db, race, capital, capitalPosition, battle.Tag(slot)))
+                    {
+                        if (equipment != 1f)
+                        {
+                            if (spec.hitpoints > 0 && spec.hitpoints < 9999999) spec.hitpoints = Mathf.Max(1, Mathf.RoundToInt(spec.hitpoints * equipment));
+                            spec.gunFactor *= equipment;
+                            spec.secondaryFactor *= equipment;
+                            if (spec.shield > 0) spec.shield = Mathf.Max(1, Mathf.RoundToInt(spec.shield * equipment));
+                        }
+                        SpawnShip(spec);
+                    }
                     continue;
                 }
                 int row = column / width, wing = column % width;
@@ -563,8 +574,11 @@ namespace GoF2Remake.World
                 route.points.Add(approach);
                 route.points.Add(pocket + new Vector3(-offset.z, spacing * 0.5f, offset.x) * sign);
                 route.points.Add(p);
-                var fighter = SpawnShip(new SpawnSpec { group = NpcGroup.Special, race = race, ship = NpcTables.RandomFighter(race),
-                    position = p, route = route, eventTag = battle.Tag(slot), noLoot = true });
+                int hull = NpcTables.RandomFighter(race);
+                var fighter = SpawnShip(new SpawnSpec { group = NpcGroup.Special, race = race, ship = hull,
+                    position = p, route = route, eventTag = battle.Tag(slot), noLoot = true,
+                    hitpoints = equipment == 1f ? -1 : Mathf.Max(1, Mathf.RoundToInt(NpcTables.Hull(0, hull) * equipment)),
+                    gunFactor = equipment, secondaryFactor = equipment });
                 if (fighter != null) fighters.Add(fighter);
             }
             // Face the nearest surviving opponent, not an empty slot left by abstract attrition.
