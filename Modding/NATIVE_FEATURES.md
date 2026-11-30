@@ -296,14 +296,14 @@ Original ship overrides now accept explicit `traffic.races` and `traffic.weight`
 
 ## Racial mission progression
 
-Bar mission graphs use their existing `starts` condition and `once` flag for progression. For example:
+Bar mission graphs use their existing `startsWhen` condition and `once` flag for progression. For example:
 
 ```json
 {
   "format": "gof2mission",
   "kind": "mission",
   "title": "Ancient Secrets",
-  "starts": "rank >= 15 and standing(my_mod:grey) >= 60 and missionscompleted(my_mod:grey) >= 30 and quest(grey_recovery) == 2",
+  "startsWhen": "rank >= 15 and standing(my_mod:grey) >= 60 and missionscompleted(my_mod:grey) >= 30 and quest(grey_recovery) == 2",
   "once": true,
   "steps": []
 }
