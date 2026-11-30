@@ -457,6 +457,35 @@ namespace GoF2Remake.UI
             group = m.Success ? m.Groups[1].Value.Trim() : null;
             return m.Success;
         }
+        void BuildQuestRaces(ProjectQuest q)
+        {
+            Caption(questPage, T("mbQuestAllowedRaces", "Allowed player races"));
+            var list = (q.Get("races") as JArray ?? new JArray()).Select(x => x.ToString()).ToList();
+            var row = Row(questPage);
+            Add(row, new Label(list.Count == 0 ? T("mbQuestAllRaces", "All races") :
+                string.Join(", ", list.Select(s => RefLabel(RefKind.Race, s, s)))), "mbv-inline-label");
+            Act(row, "+", () => PickRef(RefKind.Race, T("mbQuestAllowedRaces", "Allowed player races"), e =>
+            {
+                if (!list.Contains(e.value)) list.Add(e.value);
+                q.Set("races", new JArray(list));
+                QuestEdited(true);
+            }), "mbv-step");
+            if (list.Count > 0)
+            {
+                Act(row, "×", () => { q.Set("races", null); QuestEdited(true); }, "mbv-step");
+                foreach (string race in list)
+                {
+                    string selected = race;
+                    Act(Row(questPage), "− " + RefLabel(RefKind.Race, selected, selected), () =>
+                    {
+                        list.Remove(selected);
+                        q.Set("races", list.Count == 0 ? null : new JArray(list));
+                        QuestEdited(true);
+                    }, "mbv-step");
+                }
+            }
+            Note(questPage, T("mbQuestRaceNote", "Only pilots of these selected races may start this mission. Every multiplayer squad member must qualify. Empty means unrestricted."));
+        }
         void BuildMissionOffer(ProjectQuest q)
         {
             // Single player: no bar offers it until Starts holds ("never": only a Start Mission step's chain); Only once.
