@@ -440,6 +440,7 @@ namespace GoF2Remake.Data
                 readonly Dictionary<(int system, int race), int> readiness = new Dictionary<(int, int), int>();
                 readonly Dictionary<int, int> owners = new Dictionary<int, int>();
                 readonly Dictionary<int, HashSet<int>> links = new Dictionary<int, HashSet<int>>();
+                readonly Dictionary<(int system, int race), int> chokepoints = new Dictionary<(int, int), int>();
                 readonly Dictionary<int, double> industry = new Dictionary<int, double>();
                 readonly Dictionary<int, double> systemIndustry = new Dictionary<int, double>();
                 readonly HashSet<int> suppliedRaces = new HashSet<int>();
@@ -491,6 +492,13 @@ namespace GoF2Remake.Data
                     if (!links.TryGetValue(from, out var next)) links[from] = next = new HashSet<int>();
                     next.Add(to);
                 }
+                public int Chokepoint(int system, int race)
+                {
+                    var key = (system, race);
+                    if (!chokepoints.TryGetValue(key, out int impact))
+                        chokepoints[key] = impact = ChokepointImpact(system, race, links, owners);
+                    return impact;
+                }
                 public int Degree(int system) => links.TryGetValue(system, out var next) ? next.Count : 0;
                 public double Industry(int orbit) => industry.TryGetValue(orbit, out double output) ? output : 0;
                 public double SystemIndustry(int system) => systemIndustry.TryGetValue(system, out double output) ? output : 0;
@@ -540,13 +548,48 @@ namespace GoF2Remake.Data
 
             // Weighted choice rather than always selecting the maximum: preserve contested fronts
             // and allow weaker factions to take opportunities.
-            public static bool ConsolidationObjective(int own, int count, int degree, double systemIndustry, bool designated)
-                => own > 0 && own < count && (designated || degree >= 2 || systemIndustry > 0);
+            // Remove the target from the defender's majority-owned gate graph. Count only
+            // components attached to it, not unrelated enclaves already isolated elsewhere.
+            // Even after losing majority, a defender with an orbit left could restore this
+            // corridor by recapturing the system; score that counterfactual until fully secured.
+            public static int ChokepointImpact(int target, int race, IReadOnlyDictionary<int, HashSet<int>> graph,
+                IReadOnlyDictionary<int, int> ownership)
+            {
+                if (!graph.TryGetValue(target, out var neighbours) || neighbours.Count < 2) return 0;
+                var visited = new HashSet<int> { target };
+                var queue = new Queue<int>();
+                int total = 0, largest = 0;
+                foreach (int neighbour in neighbours)
+                {
+                    if (!ownership.TryGetValue(neighbour, out int owner) || owner != race || !visited.Add(neighbour)) continue;
+                    int size = 0;
+                    queue.Enqueue(neighbour);
+                    while (queue.Count > 0)
+                    {
+                        int here = queue.Dequeue();
+                        size++;
+                        if (!graph.TryGetValue(here, out var next)) continue;
+                        foreach (int there in next)
+                            if (ownership.TryGetValue(there, out int other) && other == race && visited.Add(there))
+                                queue.Enqueue(there);
+                    }
+                    total += size;
+                    largest = Math.Max(largest, size);
+                }
+                return total - largest;
+            }
+
+            public static double ChokepointMultiplier(int isolatedSystems, int priorityPercent)
+                => 1d + Math.Clamp(priorityPercent, 0, 1000) / 100d *
+                    Math.Min(3d, Math.Sqrt(Math.Max(0, isolatedSystems)));
+
+            public static bool ConsolidationObjective(int own, int count, int degree, double systemIndustry, bool designated, int chokeImpact = 0)
+                => own > 0 && own < count && (designated || degree >= 2 || systemIndustry > 0 || chokeImpact > 0);
 
             public static double StrategicWeight(int own, int count, int degree, double industry, int attackerSupply, int defenderSupply,
-                double systemIndustry = 0, bool designated = false)
+                double systemIndustry = 0, bool designated = false, int chokeImpact = 0, int chokePriority = 300)
             {
-                bool strategic = designated || degree >= 2 || systemIndustry > 0 || industry > 0;
+                bool strategic = designated || degree >= 2 || systemIndustry > 0 || industry > 0 || chokeImpact > 0;
                 double progress = (double)own / Math.Max(1, count);
                 double majority = own + 1 > count / 2 && own <= count / 2 ? 3d : 0d;
                 double foothold = own > 0 ? 2d + 4d * progress : 0d;
@@ -556,7 +599,8 @@ namespace GoF2Remake.Data
                 double industrial = Math.Min(2d, Math.Log(1d + Math.Max(0d, industry)) / 4d);
                 double strategicValue = designated ? 2d : 0d;
                 double advantage = Math.Clamp(attackerSupply / (double)Math.Max(1, defenderSupply), 0.5d, 2d);
-                return (1d + majority + foothold + secure + completion + hub + industrial + strategicValue) * advantage;
+                return (1d + majority + foothold + secure + completion + hub + industrial + strategicValue) * advantage *
+                    ChokepointMultiplier(chokeImpact, chokePriority);
             }
 
             sealed class AttackCandidate
@@ -565,6 +609,7 @@ namespace GoF2Remake.Data
                 public int orbit, defender, attacker;
                 public double weight;
                 public bool consolidation;
+                public bool choke;
             }
 
             // A reserve of offensive opportunities for each faction, not a galaxy-wide veto.
@@ -649,14 +694,17 @@ namespace GoF2Remake.Data
                                 frontier[attacker] = eligible = Frontline(db, system, attacker);
                             if (!eligible) continue;
                             counts.TryGetValue(attacker, out int own);
+                            int choke = strategic && ModNpcFactionWar.ChokepointPriorityPercent > 0 ? logistics.Chokepoint(system.index, defender) : 0;
                             double weight = strategic
                                 ? StrategicWeight(own, count, degree, logistics.Industry(orbit),
-                                    logistics.Readiness(system.index, attacker), logistics.Readiness(system.index, defender), production, designated)
+                                    logistics.Readiness(system.index, attacker), logistics.Readiness(system.index, defender), production, designated,
+                                    choke, ModNpcFactionWar.ChokepointPriorityPercent)
                                 : 1d;
                             if (!candidates.TryGetValue(attacker, out var list))
                                 candidates[attacker] = list = new List<AttackCandidate>();
                             list.Add(new AttackCandidate { system = system, orbit = orbit, defender = defender, attacker = attacker,
-                                weight = weight, consolidation = strategic && ConsolidationObjective(own, count, degree, production, designated) });
+                                weight = weight, choke = choke > 0,
+                                consolidation = strategic && ConsolidationObjective(own, count, degree, production, designated, choke) });
                             var key = (system.index, attacker);
                             targetCounts.TryGetValue(key, out int targets); targetCounts[key] = targets + 1;
                         }
@@ -680,11 +728,15 @@ namespace GoF2Remake.Data
                 if (selectedFaction == null) return false;
                 bool prefer = strategic && PreferConsolidation(selectedFaction.Exists(x => x.consolidation),
                     ModNpcFactionWar.ConsolidationPriorityPercent, UnityEngine.Random.value);
+                // Finish securing an actual enemy corridor before ordinary strategic hubs
+                // when the faction is on a consolidation turn. New choke offensives remain
+                // in the ordinary weighted pool until a foothold has been established.
+                bool finishChoke = prefer && selectedFaction.Exists(x => x.consolidation && x.choke);
                 AttackCandidate selected = null;
                 total = 0;
                 foreach (var target in selectedFaction)
                 {
-                    if (prefer && !target.consolidation) continue;
+                    if (prefer && !target.consolidation || finishChoke && !target.choke) continue;
                     total += target.weight;
                     if (selected == null || UnityEngine.Random.value * total < target.weight) selected = target;
                 }
