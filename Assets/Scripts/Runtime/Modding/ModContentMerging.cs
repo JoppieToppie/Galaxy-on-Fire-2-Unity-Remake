@@ -393,7 +393,7 @@ namespace GoF2Remake.Modding
                     }
                     if (items.Count > 0) db.IntegratedItems[ship] = items; else db.IntegratedItems.Remove(ship);
                 }
-                else mod.Warnings.Add($"{d.where}: \"integrated\": unknown field \"{prop.Name}\" (ignored; \"khadorDrive\", \"cloak\", \"items\")");
+                else mod.Warnings.Add($"{d.where}: \"integrated\": unknown field \"{prop.Name}\" (ignored; \"khadorDrive\", \"cloak\", \"items\", \"equipmentBays\")");
             }
         }
         /// <summary>A mod ship whose mod isn't on: never sold, can't be flown (ModSaves moves the player out of it).</summary>
