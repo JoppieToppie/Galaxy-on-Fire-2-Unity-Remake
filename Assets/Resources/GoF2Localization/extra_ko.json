@@ -4222,7 +4222,6 @@
   "crewHaulSold": "{0}이(가) {1} t를 팔았습니다: +{2}",
   "crewHaulBack": "{0}이(가) 정거장에서 다시 나왔습니다.",
   "crewYou": "당신",
-  "crewRepairing": "{0}이(가) {1}을(를) 수리 중입니다.",
   "crewInjector": "{0}: 실드 인젝터, -{1} t {2}",
   "crewEmergency": "비상 시스템이 {0}을(를) 구했습니다.",
   "crewPatchedUp": "{0}의 수리가 끝났습니다: 편대로 복귀합니다.",

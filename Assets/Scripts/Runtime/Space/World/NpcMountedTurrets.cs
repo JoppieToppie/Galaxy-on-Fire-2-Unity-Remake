@@ -68,8 +68,11 @@ namespace GoF2Remake.World
                 ship.ExtraGuns.Add(gun);   // multiplayer: the other players see its shots
                 t.picking = new TurretTargeting(TurretTargeting.Rule.Timed, item.Attr(109) > 0 ? item.Attr(109) : RangeUnits)
                 {
-                    Candidate = e => e != null && e.Targetable && !e.cloaked   // no aiming at a cloaked target
-                        && (e.isPlayer ? ship.Target.hostileToPlayer : e.isShip && e.race >= 0 && Standing.RacesHostile(e.race, ship.Race)),
+                    // no aiming at a cloaked target; a wingman's (a crew pilot's turrets, Data.Crew) at what is hostile to the
+                    // player, as the player's own turrets
+                    Candidate = e => e != null && e.Targetable && !e.cloaked
+                        && (ship.IsWingman ? !e.isPlayer && e.isShip && e.hostileToPlayer
+                            : e.isPlayer ? ship.Target.hostileToPlayer : e.isShip && e.race >= 0 && Standing.RacesHostile(e.race, ship.Race)),
                 };
             }
             return set;

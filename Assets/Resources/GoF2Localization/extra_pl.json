@@ -4222,7 +4222,6 @@
   "crewHaulSold": "{0} sprzedał(a) {1} t: +{2}",
   "crewHaulBack": "{0} wylatuje z powrotem ze stacji.",
   "crewYou": "ciebie",
-  "crewRepairing": "{0} naprawia: {1}.",
   "crewInjector": "{0}: wtryskiwacz osłon, -{1} t {2}",
   "crewEmergency": "System awaryjny uratował {0}.",
   "crewPatchedUp": "{0} jest połatany(-a): powrót do szyku.",

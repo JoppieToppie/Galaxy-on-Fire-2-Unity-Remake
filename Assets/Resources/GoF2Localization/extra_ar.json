@@ -4222,7 +4222,6 @@
   "crewHaulSold": "باع {0} {1} طن: +{2}",
   "crewHaulBack": "خرج {0} من المحطة مجددًا.",
   "crewYou": "أنت",
-  "crewRepairing": "يصلح {0}: {1}.",
   "crewInjector": "{0}: حاقن الدرع، -{1} طن {2}",
   "crewEmergency": "أنقذ نظام الطوارئ {0}.",
   "crewPatchedUp": "تم إصلاح {0}: يعود إلى التشكيل.",

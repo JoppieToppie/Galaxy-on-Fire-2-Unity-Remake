@@ -23,6 +23,7 @@ namespace GoF2Remake.World
             crewLastHull = Hp.hull;
             Target.SaveFromDeath = CrewEmergency;   // their emergency system, if fitted (NpcShipCrewOrders)
             Target.PlateStatus = CrewStatus;        // the lock plate: what they are doing
+            SetupCrewGear(m);                       // their beams, cloak and repair bot, as the player's (NpcShipCrewOrders)
             if (gun == null) return;   // unarmed (a Challenge)
             var (item, damage, reload) = Crew.Primary(db, m);
             if (item < 0) { rig?.HideAll(); gun = null; return; }
@@ -57,7 +58,7 @@ namespace GoF2Remake.World
             var m = crewMember;
             if (m == null) return;
             if (Hp.hull < crewLastHull) m.pilotingUse++;
-            if (crewSavedMs > 0f && (crewSavedMs -= dtMs) <= 0f) Hp.vulnerable = true;   // the emergency system's time is up
+            UpdateCrewEmergency(dtMs);
             UpdateCrewGear(dtMs);
             float share = Hp.hull / (float)Mathf.Max(1, Hp.maxHull);
             float retreat = Crew.RetreatShare(m.nerve);

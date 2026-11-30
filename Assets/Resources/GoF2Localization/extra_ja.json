@@ -4222,7 +4222,6 @@
   "crewHaulSold": "{0}が{1} t売却：+{2}",
   "crewHaulBack": "{0}がステーションから戻った。",
   "crewYou": "あなた",
-  "crewRepairing": "{0}が{1}を修理中。",
   "crewInjector": "{0}：シールドインジェクター、-{1} t {2}",
   "crewEmergency": "緊急システムが{0}を救った。",
   "crewPatchedUp": "{0}の修理完了：編隊に戻る。",

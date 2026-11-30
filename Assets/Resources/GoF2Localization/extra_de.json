@@ -4222,7 +4222,6 @@
   "crewHaulSold": "{0} hat {1} t verkauft: +{2}",
   "crewHaulBack": "{0} hat die Station wieder verlassen.",
   "crewYou": "dich",
-  "crewRepairing": "{0} repariert {1}.",
   "crewInjector": "{0}: Schildinjektor, -{1} t {2}",
   "crewEmergency": "Das Notfallsystem hat {0} gerettet.",
   "crewPatchedUp": "{0} ist wieder heil: zurück in Formation.",

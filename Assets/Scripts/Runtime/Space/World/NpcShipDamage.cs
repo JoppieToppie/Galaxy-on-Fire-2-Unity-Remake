@@ -157,11 +157,11 @@ namespace GoF2Remake.World
         /// <summary>Remake (Settings.EmpBreaksCloak): an EMP hit drops this ship's cloak (NpcCloak.Break).</summary>
         public void BreakCloak()
         {
-            if (cloak != null && Settings.EmpBreaksCloak) cloak.Break();
+            if (cloak != null && Settings.EmpBreaksCloak) { cloak.Break(); crewCloak?.Break(); }   // a crew cloak's cooldown starts
         }
 
         /// <summary>Remake (Chorus's Rite of the Senses): its cloak dropped, whatever the EMP option.</summary>
-        public void Uncloak() { if (cloak != null) cloak.Break(); }
+        public void Uncloak() { if (cloak != null) { cloak.Break(); crewCloak?.Break(); } }
 
         /// <summary>An NPC's EMP shot on 'hit': its cloak drops, the player's or another NPC's (Settings.EmpBreaksCloak).</summary>
         static void EmpBreaksCloak(Target hit)

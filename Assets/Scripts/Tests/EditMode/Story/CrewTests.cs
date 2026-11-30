@@ -415,6 +415,24 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void TheirWeaponModAndTurretsWorkAsThePlayers()
+        {
+            var m = Crew.FromAgent(db, Pilot(5));
+            m.equipment.RemoveAll(e => db.Item(e.item).categoryId == 28 || db.Item(e.item).categoryId == 8);
+            var (item, damage, reload) = Crew.Primary(db, m);
+            Assert.That(item, Is.GreaterThanOrEqualTo(0));
+            var mod = db.Item(186);   // Nirai Overdrive
+            m.equipment.Add(new ItemStack(186, 1) { slot = 3 });
+            var (_, modDamage, modReload) = Crew.Primary(db, m);
+            Assert.AreEqual(UnityEngine.Mathf.Max(50f, reload * (1f - mod.Attr(39) / 100f)), modReload, 0.01f, "WeaponSystem's fire rate factor");
+            Assert.AreEqual(damage * (1f + mod.Attr(40) / 100f), modDamage, 0.01f, "and its damage factor");
+            Assert.IsEmpty(Crew.Turrets(db, m));
+            m.equipment.Add(new ItemStack(47, 1) { slot = 2 });    // Hammerhead D1
+            m.equipment.Add(new ItemStack(180, 1) { slot = 2 });   // Berger AGT 20mm
+            CollectionAssert.AreEqual(new[] { 47, 180 }, Crew.Turrets(db, m), "on their turret mounts, in mount order");
+        }
+
+        [Test]
         public void EveryRadioKindHasLines()
         {
             var m = Crew.FromAgent(db, Pilot(2));

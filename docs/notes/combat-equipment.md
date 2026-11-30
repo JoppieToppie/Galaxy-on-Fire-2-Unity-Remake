@@ -87,7 +87,8 @@ Research: `Reference/research/combat_equipment.md`. All equipment is looked up b
   hit), a friendly one (a squadmate, a friendly NPC another game runs) healed through its owner (`Target.RemoteHeal`:
   `NetProxy.HealUpRpc` / `NetPlayer.HealUpRpc`, the server checks the orbit, a squadmate for a player, the amount and the
   rate), whole points every 250 ms; their real max hull (`Target.netMaxHull`) keeps the most-damaged pick right. The beam
-  is drawn only in the beam owner's game.
+  is drawn only in the beam owner's game. A crew pilot's beams are the same component on their ship (`RepairBeam.AttachCrew`,
+  "Their equipment" in bar-and-freelance.md).
 - **Missile defense** (remake, for mods: EVERSPACE 2's Missile Defense System, the user's idea; `Flight.PointDefense`,
   items.json stat `missileDefense`, attr 131, a reach in game units, on any mounted item, `PointDefense.ReachUnits`):
   the ship's auto turrets (`PlayerTurret.DefenseAim`, before `AutoAim`) turn to the nearest homing missile flying at the

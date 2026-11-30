@@ -155,7 +155,10 @@ generator).
     hull `Crew.Hull` = an NPC hull of their level + 2 x (the ship's armour + the plating) x piloting (up to 1/0.75), at
     least 300; shield 2 x the mounted one's; one gun of the best mounted primary's look with the sum of the primaries'
     damage a second at gunnery's 50-80 %, the first secondary likewise; nerve 3+ breaks off below 15-45 % of the hull and
-    mends 1 %/s to 60 % (`crewAway`). A fourth formation slot below the player. Not used: turrets and other equipment.
+    mends 1 %/s to 60 % (`crewAway`). A fourth formation slot below the player. A weapon mod (28, Overdrive /
+    Overcharge) scales their primaries as the player's (`Crew.Primary`); their turret items (8) sit on their ship's
+    turret mounts (`Crew.Turrets` -> `SpawnSpec.turretItems`, `NpcMountedTurrets`, aiming at what is hostile to the player
+    while they don't hold fire, break off or haul). Their other equipment: see "Their equipment" below.
   - **Holds** (the user's choice 2026-11-29, after a shared hold: each ship's own): `CrewMember.cargo` (saved), its size
     `Crew.HoldOf` (the ship's cargo, hold upgrades, compression). What they mine or collect goes in (`Crew.AddToHold`,
     `Crew.TakeLoot`: a crate's loot as far as it has room, the crate's race minding as for the beam), their launcher
@@ -200,12 +203,24 @@ generator).
     before. Mining with a full hold hauls by itself and goes back to mining. Docked, they take no orders; flying in, any
     order calls them back. Toggles, each pilot's own (`CrewMember.holdFire` / `holdMissiles` / `holdGear`, saved;
     `Crew.Toggle`: all hold unless all already do): hold fire (no attacks, formation, whatever the order), missiles,
-    equipment. Their equipment (`UpdateCrewGear`, unless held): a repair beam (kind 37) mends the player's hull in its
-    reach (attr 53) at the original's NPC rate (dt x 0.03 x attr54 / 100), else the most damaged crew ship, a notice every
-    30 s; a shield injector (43) refills their empty shield for 30 t Blue Plasma (202) from their hold; an emergency
-    system (27, `Target.SaveFromDeath` = `CrewEmergency`) saves them once at 1 hull, 10 s out of harm, and is used up.
-    No beam or bubble is drawn for them. Tests `CrewTests.TogglesAreEachPilotsOwnAndFlipTogether` /
-    `HaulingSellsTheirCommoditiesForThePlayerAndKeepsTheirMissiles`.
+    equipment.
+  - **Their equipment** (the user's request 2026-11-30: "as if the player is using them, also make it visible";
+    `SetupCrewGear` / `UpdateCrewGear`; held by the equipment toggle, a haul's docking or death, but the repair bot):
+    the repair and transfusion beams (37 / 41) are the player's `RepairBeam` on their ship (`AttachCrew`): attr 55
+    slots re-picked every 2.5 s within attr 53, the repair beam on the most damaged friendly ships, the player and the
+    other crew ships among them (never their own), the transfusion on hostile ships while their own shield isn't full,
+    filling it, its kills theirs (`CrewBeamKill`); beams 19092 / 19093 drawn from their ship, the loop heard from it
+    (`Sfx.Place`: the one-shots' distance and side). Shield injector (43): attr 59 t Blue Plasma from their hold, 0.15 a
+    ms, sounds 2258 / 2257 / 2259 from the ship. Emergency system (27, `Target.SaveFromDeath` = `CrewEmergency`): 1 hull,
+    attr 41 ms out of harm in the player's `EmergencyBubble` with loop 1115, used up. Cloak (21, else the ship's
+    integrated one): the player's `Flight.Cloak` rules (attr 38 Energy Cells from their hold, charge attr 36, attr 35 ms
+    with the fades, the difficulty's cooldown, an EMP breaks it) and the Specters' look (`NpcCloak`, sound 30), engaged
+    while a hostile ship is going for them (`Threat`) and they break off, fall back or are below 35 % hull (cloaked:
+    off the radar and the lock, NPCs hold fire). Repair bot (15): `Hitpoints.Repair` at the player's rates. Not taken:
+    the time extender (it slows the whole world), boosters and thrusters (NPCs boost on their own rules), scanners,
+    tractor beams, gamma shields, collectors, mod devices. Tests `CrewTests.TogglesAreEachPilotsOwnAndFlipTogether` /
+    `HaulingSellsTheirCommoditiesForThePlayerAndKeepsTheirMissiles` / `TheirWeaponModAndTurretsWorkAsThePlayers`; in
+    flight the play-mode `CrewEquipmentFlightTests` (beams drawn, injector, cloak, bubble; screenshots `Temp/crew_gear_*.png`).
   - **Death** for good (`Crew.Died`, `CrewLost`): a cry at once over the radio, then a static line with a made-up hiss
     (`Traffic.CrewDeath`, `Chatter.now` / `hiss`, `UI.RadioHiss`), another crew member may mourn.
   - **Radio** (`Crew.Line`, `crew_<kind><i>`): kill, help, thanks, warn, level, mourn (each pilot two thirds of each

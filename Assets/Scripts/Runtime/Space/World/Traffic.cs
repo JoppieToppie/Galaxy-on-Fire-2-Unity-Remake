@@ -307,7 +307,13 @@ namespace GoF2Remake.World
                     group = NpcGroup.Wingman, race = m != null ? m.race : race, ship = ship, alwaysFriend = true, noLoot = true, name = m != null ? m.name : names[i],
                     position = OrbitScale.ToGame(pos), hitpoints = m != null ? Crew.Hull(db, m) : Mathf.Max(600, NpcTables.Hull(0, ship)),
                 };
-                if (m != null) { var (cap, recharge) = Crew.Shield(db, m); spec.shield = cap; spec.shieldRechargeMs = (int)recharge; }
+                if (m != null)
+                {
+                    var (cap, recharge) = Crew.Shield(db, m);
+                    spec.shield = cap;
+                    spec.shieldRechargeMs = (int)recharge;
+                    spec.turretItems = unarmed ? new List<int>() : Crew.Turrets(db, m);   // their turret items, as the player's
+                }
                 var s = Create(spec);
                 s.transform.rotation = player.rotation;
                 s.MakeWingman(i, !unarmed);

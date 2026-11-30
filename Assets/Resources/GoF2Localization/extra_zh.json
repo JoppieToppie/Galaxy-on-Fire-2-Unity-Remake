@@ -4222,7 +4222,6 @@
   "crewHaulSold": "{0}售出{1}吨：+{2}",
   "crewHaulBack": "{0}已从空间站返回。",
   "crewYou": "你",
-  "crewRepairing": "{0}正在修理{1}。",
   "crewInjector": "{0}：护盾注入器，-{1}吨{2}",
   "crewEmergency": "紧急系统救了{0}一命。",
   "crewPatchedUp": "{0}已修复：返回编队。",
