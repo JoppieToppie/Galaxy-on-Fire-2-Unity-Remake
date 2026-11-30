@@ -98,6 +98,9 @@ namespace GoF2Remake.Events
                             }
                             case "chance": if (int.TryParse(v.TrimEnd('%'), out int pc)) o["chance"] = pc; break;
                             case "takers": if (v == "station" || v == "any") o["takers"] = v; break;
+                            case "races":
+                                o["races"] = new JArray(v.Split(',').Select(x => x.Trim()));
+                                break;
                             case "stations":
                                 o["stations"] = new JArray(v.Split(',').Select(x => x.Trim()).Where(x => x.Length > 0).Select(x => int.TryParse(x, out int i) ? (JToken)i : x));
                                 break;
