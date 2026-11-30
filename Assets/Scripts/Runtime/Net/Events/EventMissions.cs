@@ -505,15 +505,17 @@ namespace GoF2Remake.Events
             if (!m.once && string.IsNullOrWhiteSpace(m.starts)) return true;
             if (!NetProfiles.HasMissionProgressionProfile(client)) return false;
             if (m.once && NetProfiles.StoryMissionCompleted(client, m.name)) return false;
+            if (string.IsNullOrWhiteSpace(m.starts)) return true;
             var pilot = EventHost.Find(client) as NetPlayer;
             if (pilot == null) return false;
-            int rank = NetProfiles.MissionRank(client);
+            int? rank = null;
             double Read(string name, string arg)
             {
                 if (name == "rank")
                 {
-                    if (rank < 0) throw new Exception("No accepted character save.");
-                    return rank;
+                    if (!rank.HasValue) rank = NetProfiles.MissionRank(client);
+                    if (rank.Value < 0) throw new Exception("No accepted character save.");
+                    return rank.Value;
                 }
                 if (name == "quest") return NetProfiles.StoryMissionCompleted(client, arg) ? 2 :
                     EventRunner.MissionInfoOf(client)?.name == arg ? 1 : 0;
