@@ -47,6 +47,7 @@ namespace GoF2Remake.World
         readonly List<NpcShip> outposts = new List<NpcShip>();
         readonly List<NpcShip> pirates = new List<NpcShip>();
         float levelMs, respawnMs;
+        int fighterSlots;
         bool called, won;
         /// <summary>A mod's pirate-held station (Data.PirateHold), not the Kaamo Club.</summary>
         bool held;
@@ -96,7 +97,7 @@ namespace GoF2Remake.World
             remoteWin = true;
         }
 
-        public void Setup(SpaceLevel spaceLevel, Traffic orbitTraffic)
+        public void Setup(SpaceLevel spaceLevel, Traffic orbitTraffic, int fighterCount = 0)
         {
             level = spaceLevel;
             traffic = orbitTraffic;
@@ -116,19 +117,20 @@ namespace GoF2Remake.World
                     stationary = true, alwaysEnemy = true, noLoot = true, hitpoints = hull, nameText = 441,
                 }));
             }
-            int count = Session.IsExtreme ? 8 : 6;
-            for (int i = 0; i < count; i++)
-            {
-                // createShip(race 8, kind 0, Globals::getRandomEnemyFighter(8)): pirate models, the standard NPC stats.
-                var ships = StationTables.PirateFighters;
-                pirates.Add(traffic.SpawnShip(new SpawnSpec
-                {
-                    group = NpcGroup.Raider, race = Standing.Pirate, ship = ships[Random.Range(0, ships.Length)], siegeMember = true,
-                    position = new Vector3(Random.Range(0, 40000) - 20000, Random.Range(0, 40000) - 20000, Random.Range(0, 40000) - 20000),
-                    alwaysEnemy = true,
-                }));
-            }
+            fighterSlots = fighterCount > 0 ? fighterCount : Session.IsExtreme ? 8 : 6;
+            for (int i = 0; i < fighterSlots; i++)
+                SpawnPirate(new Vector3(Random.Range(0, 40000) - 20000, Random.Range(0, 40000) - 20000, Random.Range(0, 40000) - 20000));
             traffic.ConnectPlayers();
+        }
+
+        void SpawnPirate(Vector3 position)
+        {
+            var ships = StationTables.PirateFighters;
+            pirates.Add(traffic.SpawnShip(new SpawnSpec
+            {
+                group = NpcGroup.Raider, race = Standing.Pirate, ship = ships[Random.Range(0, ships.Length)],
+                siegeMember = true, position = position, alwaysEnemy = true,
+            }));
         }
 
         void Update()
@@ -158,12 +160,13 @@ namespace GoF2Remake.World
 
         public void SuspendNetworkSiege() { Running = false; }
 
-        public void BeginNetworkSiege(bool initial, IEnumerable<NpcShip> survivors)
+        public void BeginNetworkSiege(bool initial, IEnumerable<NpcShip> survivors, int fighterCount)
         {
             if (won || Running) return;
             outposts.Clear(); pirates.Clear();
             respawnMs = 0f;
-            if (initial) { Setup(level, traffic); return; }
+            fighterSlots = fighterCount >= 8 ? 8 : 6;
+            if (initial) { Setup(level, traffic, fighterSlots); return; }
             foreach (var ship in survivors) RegisterTransferred(ship);
             Running = true;
             traffic.ConnectPlayers();
@@ -206,15 +209,21 @@ namespace GoF2Remake.World
             respawnMs = 0f;
             if (outposts.TrueForAll(Dead) || level.Player == null) return;
             float Sign() => Random.value < 0.5f ? -1f : 1f;
+            Vector3 Offset() => new Vector3(Sign() * (40000 + Random.Range(0, 40000)), Sign() * (5000 + Random.Range(0, 5000)),
+                                      Sign() * (40000 + Random.Range(0, 40000)));
             foreach (var p in pirates)
             {
                 if (p == null || !p.Gone) continue;
-                var off = new Vector3(Sign() * (40000 + Random.Range(0, 40000)), Sign() * (5000 + Random.Range(0, 5000)),
-                                      Sign() * (40000 + Random.Range(0, 40000)));
+                var off = Offset();
                 // OrbitScale: the offset in the original's coordinates, then mapped: a player close to the grown club doesn't get
                 // pirates back inside its hull (far out the map only shifts, the same spot as before; the identity at 1x).
                 p.Revive(OrbitScale.ToUnity(OrbitScale.ToGame(level.Player.transform.position) + off));
             }
+            // Destroyed fighters whose old proxies were already removed are not
+            // transferred. Refill those slots at the ordinary reinforcement tick only.
+            pirates.RemoveAll(p => p == null);
+            int missing = Mathf.Max(0, fighterSlots - pirates.Count);
+            for (int i = 0; i < missing; i++) SpawnPirate(OrbitScale.ToGame(level.Player.transform.position) + Offset());
         }
 
         void Win()
