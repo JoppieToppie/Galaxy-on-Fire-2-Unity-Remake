@@ -8,6 +8,31 @@ namespace GoF2Remake.Tests
 {
     public class AdvancedEconomyTests
     {
+        [Test]
+        public void CompactFleetDigestIsStableAcrossSaveRoundTripAndDetectsChanges()
+        {
+            var first = new StoredShip(2, 1, new List<int> { 1 });
+            var second = new StoredShip(3, 1, new List<int>());
+            var fleet = new List<StoredShip> { first, second };
+            string digest = NetProfiles.FleetDigest(fleet);
+            Assert.AreEqual(64, digest.Length);
+            var restored = UnityEngine.JsonUtility.FromJson<StoredShip>(UnityEngine.JsonUtility.ToJson(first));
+            Assert.AreEqual(digest, NetProfiles.FleetDigest(new List<StoredShip> { restored, second }));
+            Assert.AreNotEqual(digest, NetProfiles.FleetDigest(new List<StoredShip> { second, first }));
+            Assert.AreNotEqual(digest, NetProfiles.FleetDigest(new List<StoredShip> { first }));
+            Assert.AreNotEqual(digest, NetProfiles.FleetDigest(new List<StoredShip> { first, new StoredShip(3, 1, new List<int> { 2 }) }));
+            Assert.AreEqual(NetProfiles.FleetDigest(null), NetProfiles.FleetDigest(new List<StoredShip>()));
+        }
+
+        [Test]
+        public void FastTransactionFallbackUploadUsesExistingProfileWireFormat()
+        {
+            const string json = "{\"credits\":123456789,\"pilot\":\"Mīdōrian\"}";
+            var packed = NetProfiles.Pack(json, latencySensitive: true);
+            Assert.IsNotEmpty(packed);
+            Assert.AreEqual(json, NetProfiles.Unpack(packed.ToArray()));
+        }
+
         [TestCase(2000, 1200, 1000, 180, 80, 80, 85, 1320)]
         [TestCase(2000, 1200, 1000, 20, 0, 80, 85, 1830)]
         [TestCase(2000, 1200, 1000, 0, 0, 80, 85, 2000)]
