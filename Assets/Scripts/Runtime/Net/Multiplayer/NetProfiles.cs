@@ -1169,20 +1169,55 @@ namespace GoF2Remake.Multiplayer
 
         // Values sent by the client are only preconditions, not balances to be trusted or stored.
         // If any trade-relevant value has changed locally, use the normal validated upload once.
-        internal static TradeBaseline CheckTradeBaseline(ulong client, int item, long revision,
-            int ship, long credits, int cargo, int room, bool saleable)
+        static TradeBaseline ReadTradeBaseline(ulong client, long revision, int ship, long credits,
+            out Login login, out NetPlayer pilot, out SaveData save)
         {
-            if (!Controls(client) || !logins.TryGetValue(client, out var login) ||
+            login = null; pilot = null; save = null;
+            if (!Controls(client) || !logins.TryGetValue(client, out login) ||
                 NetPlayerStations.ProfileWritesBlocked || revision != login.economyRevision || login.economyRevisionDirty ||
                 HasPendingDeath(login.account.id) || NetFactions.HasPendingReputation(login.account.id) ||
                 handovers.ContainsKey(login.account.id) || incoming.ContainsKey(client)) return TradeBaseline.Unavailable;
-            var pilot = NetSquad.Find(client);
+            pilot = NetSquad.Find(client);
             if (pilot == null || pilot.HasRecordedDeath && pilot.RecordedDeathRequiresPenalty) return TradeBaseline.NeedsUpload;
-            var save = ReadSave(login.account.id);
-            if (save == null || save.ship != ship || pilot.ShipIndex != ship || save.credits != credits ||
-                SavedCargoAmount(save.cargo, item) != cargo || (save.unsaleable?.Contains(item) != true) != saleable ||
+            save = ReadSave(login.account.id);
+            if (save == null || save.ship != ship || pilot.ShipIndex != ship || save.credits != credits)
+                return TradeBaseline.NeedsUpload;
+            return TradeBaseline.Match;
+        }
+
+        internal static TradeBaseline CheckTradeBaseline(ulong client, int item, long revision,
+            int ship, long credits, int cargo, int room, bool saleable)
+        {
+            var status = ReadTradeBaseline(client, revision, ship, credits, out var login, out var pilot, out var save);
+            if (status != TradeBaseline.Match) return status;
+            if (SavedCargoAmount(save.cargo, item) != cargo || (save.unsaleable?.Contains(item) != true) != saleable ||
                 SavedCargoRoom(pilot, save) != room) return TradeBaseline.NeedsUpload;
             // Do not leave a previously accepted upload available for a second action.
+            login.acceptedUploadSequence = 0;
+            return TradeBaseline.Match;
+        }
+
+        // A fixed-size digest of only the stored fleet. Order is significant; lengths
+        // delimit each serialized hull. The digest is a precondition, never an asset grant.
+        internal static string FleetDigest(List<StoredShip> fleet)
+        {
+            var input = new StringBuilder();
+            if (fleet != null)
+                foreach (var hull in fleet)
+                {
+                    string row = hull == null ? "null" : JsonUtility.ToJson(hull, false);
+                    input.Append(row.Length).Append(':').Append(row);
+                }
+            using var sha = SHA256.Create();
+            return Hex(sha.ComputeHash(Encoding.UTF8.GetBytes(input.ToString())));
+        }
+
+        internal static TradeBaseline CheckFleetBaseline(ulong client, long revision, int ship, long credits, string digest)
+        {
+            var status = ReadTradeBaseline(client, revision, ship, credits, out var login, out _, out var save);
+            if (status != TradeBaseline.Match) return status;
+            if (digest == null || digest.Length != 64 || !string.Equals(FleetDigest(save.kaamoShips), digest, StringComparison.Ordinal))
+                return TradeBaseline.NeedsUpload;
             login.acceptedUploadSequence = 0;
             return TradeBaseline.Match;
         }

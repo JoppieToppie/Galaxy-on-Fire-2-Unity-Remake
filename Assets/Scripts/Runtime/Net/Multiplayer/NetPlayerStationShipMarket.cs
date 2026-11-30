@@ -72,7 +72,7 @@ namespace GoF2Remake.Multiplayer
             return $"Ship #{escrow.id} listed at {station.name} for {price:N0} credits.";
         }
 
-        internal static string SettleMarketplaceShip(NetPlayer pilot, int stationId, int listingId, bool cancel)
+        internal static string SettleMarketplaceShip(NetPlayer pilot, int stationId, int listingId, bool cancel, bool compactReceipt = false)
         {
             var station = Find(stationId);
             if (!ShipMarketContext(pilot, station, out string buyer, recoverProperty: cancel))
@@ -114,7 +114,11 @@ namespace GoF2Remake.Multiplayer
                 return "The ship transaction could not be saved. The hull remains in escrow.";
             }
 
-            if (!(NetGame.PersistentHost && pilot.OwnerClientId == NetGame.LocalId)) NetProfiles.RefreshProfile(pilot.OwnerClientId);
+            if (!(NetGame.PersistentHost && pilot.OwnerClientId == NetGame.LocalId))
+            {
+                if (compactReceipt) NetState.Instance?.SendStationHullDelta(pilot.OwnerClientId, listing.hull, -charge);
+                else NetProfiles.RefreshProfile(pilot.OwnerClientId);
+            }
             if (cancel) return "The listing was cancelled and the hull is back in your personal fleet.";
             NotifyProfileCreditChange(listing.sellerProfile, proceeds, "Station ship marketplace");
             return $"Purchased the hull for {charge:N0} credits. The hull is in your personal fleet.";

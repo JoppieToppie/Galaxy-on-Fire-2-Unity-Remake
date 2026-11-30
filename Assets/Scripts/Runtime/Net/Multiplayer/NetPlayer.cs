@@ -521,9 +521,10 @@ namespace GoF2Remake.Multiplayer
                 !command.StartsWith("/station ", System.StringComparison.OrdinalIgnoreCase)) return false;
             if (NetStock.PriceTradePending || stationUiReply != null && Time.realtimeSinceStartup - stationUiSentAt < 10f) return false;
             string args = command.Substring(9);
-            bool syncStorage = IsStorageUiCommand(args) && !IsServer;
             bool goods = TryParseStorageGoods(args, out int storageStation, out int item, out int amount, out bool deposit);
-            bool compact = syncStorage && goods;
+            bool hull = TryParseMarketplaceHull(args, out int hullStation, out int listing, out bool cancel);
+            bool syncStorage = (IsStorageUiCommand(args) || hull) && !IsServer;
+            bool compact = syncStorage && (goods || hull);
             if (compact && !NetProfileClient.CanRequestCompactTrade) return false;
             int uploadSequence = syncStorage && !compact ? NetProfileClient.UploadForStationStorage() : 0;
             if (syncStorage && !compact && uploadSequence == 0) return false;
@@ -533,7 +534,10 @@ namespace GoF2Remake.Multiplayer
             stationUiStorage = syncStorage;
             stationUiStorageOrbit = Station;
             stationUiCompactArgs = compact ? args : null;
-            if (compact)
+            if (compact && hull)
+                NetState.Instance.RequestStationHullPurchaseRpc(stationUiSequence, hullStation, listing, cancel,
+                    NetProfileClient.EconomyRevision, Session.ShipIndex, Session.Credits, NetProfiles.FleetDigest(Session.KaamoShips));
+            else if (compact)
                 NetState.Instance.RequestStationCargoRpc(stationUiSequence, storageStation, item, amount, deposit,
                     NetProfileClient.EconomyRevision, Session.ShipIndex, Session.Credits, Shop.CargoOf(item),
                     System.Math.Max(0, Shop.FreeCargo(NetGame.Db)), Hangar.IsSaleable(item));
@@ -562,6 +566,17 @@ namespace GoF2Remake.Multiplayer
                 int.TryParse(words[2], out item) && int.TryParse(words[3], out amount) && amount >= 1 && amount <= 500;
         }
 
+        static bool TryParseMarketplaceHull(string args, out int station, out int listing, out bool cancel)
+        {
+            station = listing = 0; cancel = false;
+            var words = args.Split(' ');
+            if (words.Length != 3) return false;
+            string command = words[0].ToLowerInvariant();
+            cancel = command == "delist-ship";
+            return (cancel || command == "buy-ship") && int.TryParse(words[1], out station) &&
+                int.TryParse(words[2], out listing) && listing > 0;
+        }
+
         bool BeginStationStorageRequest(int sequence)
         {
             if (sequence <= 0 || (sequence <= lastStationStorageSequence && !(lastStationStorageSequence == int.MaxValue && sequence == 1))) return false;
@@ -584,6 +599,23 @@ namespace GoF2Remake.Multiplayer
             ExecuteStationUiCommand(sequence, $"{(deposit ? "deposit" : "withdraw")} {station} {item} {amount}", rateChecked: true);
         }
 
+        internal void ReceiveStationHullPurchase(int sequence, int station, int listing, bool cancel,
+            long revision, int ship, long balance, string digest)
+        {
+            if (!IsServer) return;
+            if (!BeginStationStorageRequest(sequence) || !InHangar || listing <= 0 || digest == null || digest.Length != 64 ||
+                !NetRateLimit.Allow(OwnerClientId, NetRateLimit.Kind.Command))
+            { StationUiResultRpc(sequence, "Invalid or rate-limited ship transaction."); return; }
+            var baseline = NetProfiles.CheckFleetBaseline(OwnerClientId, revision, ship, balance, digest);
+            if (baseline == NetProfiles.TradeBaseline.NeedsUpload)
+            { StationCargoNeedsUploadRpc(sequence); return; }
+            if (baseline != NetProfiles.TradeBaseline.Match)
+            { StationUiResultRpc(sequence, "Profile update pending. Try the purchase again shortly."); return; }
+            // The same station-market settlement validates docking, listing ownership, fleet
+            // capacity, credits and tax; only the success receipt changes.
+            StationUiResultRpc(sequence, NetPlayerStations.SettleMarketplaceShip(this, station, listing, cancel, compactReceipt: true));
+        }
+
         [Rpc(SendTo.Owner, InvokePermission = RpcInvokePermission.Server)]
         void StationCargoNeedsUploadRpc(int sequence)
         {
@@ -594,7 +626,7 @@ namespace GoF2Remake.Multiplayer
             if (upload == 0)
             {
                 var reply = stationUiReply; stationUiReply = null;
-                reply?.Invoke("Cargo data could not synchronize. Try the transfer again.");
+                reply?.Invoke("Profile data could not synchronize. Try the transaction again.");
                 return;
             }
             stationUiStorage = true;
@@ -613,7 +645,8 @@ namespace GoF2Remake.Multiplayer
         internal void ReceiveStationStorageCommand(int sequence, string args, int uploadSequence)
         {
             if (!IsServer) return;
-            if (!BeginStationStorageRequest(sequence) || string.IsNullOrWhiteSpace(args) || args.Length > NetGuard.MaxCommandArgs || !IsStorageUiCommand(args))
+            if (!BeginStationStorageRequest(sequence) || string.IsNullOrWhiteSpace(args) || args.Length > NetGuard.MaxCommandArgs ||
+                !(IsStorageUiCommand(args) || TryParseMarketplaceHull(args, out _, out _, out _)))
                 StationUiResultRpc(sequence, "Invalid storage command.");
             else if (!NetProfiles.ConsumeActionUpload(OwnerClientId, uploadSequence))
                 StationUiResultRpc(sequence, "Cargo or fleet data has not synced yet. Try the transfer again.");

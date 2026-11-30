@@ -250,6 +250,25 @@ namespace GoF2Remake.Multiplayer
         /// <summary>Server: an admin's order for player 'who''s game (NetAdmin: /kill, /heal, /give, /credits, /spawn, /ship...).</summary>
         internal void SendAdmin(ulong who, NetAdmin.Order order, int a, int b, int c, string text, string by) =>
             AdminRpc((byte)order, a, b, c, text ?? "", by, RpcTarget.Single(who, RpcTargetUse.Temp));
+        // The marketplace hull was checked against the buyer's saved fleet before the transaction.
+        // Apply only the newly purchased/returned hull and its price; do not reload the scene.
+        internal void SendStationHullDelta(ulong client, StoredShip hull, long credits)
+        {
+            if (IsServer && hull != null) StationHullDeltaRpc(JsonUtility.ToJson(hull), credits, RpcTarget.Single(client, RpcTargetUse.Temp));
+        }
+
+        [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
+        void StationHullDeltaRpc(string json, long credits, RpcParams rpc = default)
+        {
+            var hull = JsonUtility.FromJson<StoredShip>(json);
+            if (hull == null || NetGame.Db?.Ship(hull.ship) == null) return;
+            Session.KaamoShips ??= new List<StoredShip>();
+            Session.KaamoShips.Add(hull);
+            Session.Credits = System.Math.Max(0L, Session.SaturatingAdd(Session.Credits, credits));
+            GoF2Remake.UI.UiHooks.StationCargoChanged?.Invoke();
+            if (credits != 0) GoF2Remake.UI.UiHooks.RefreshStationCredits?.Invoke();
+        }
+
         // One reliable 64-bit settlement message instead of splitting into Int32-sized admin orders.
         internal void SendStationCreditDelta(ulong client, long delta, string reason)
         {
@@ -869,6 +888,14 @@ namespace GoF2Remake.Multiplayer
             if (!IsServer) return;
             var pilot = NetSquad.Find(rpc.Receive.SenderClientId);
             pilot?.ReceiveStationCargoCommand(sequence, station, item, amount, deposit, revision, ship, balance, cargo, room, saleable);
+        }
+
+        [Rpc(SendTo.Server)]
+        internal void RequestStationHullPurchaseRpc(int sequence, int station, int listing, bool cancel,
+            long revision, int ship, long balance, string digest, RpcParams rpc = default)
+        {
+            if (!IsServer || digest == null || digest.Length != 64) return;
+            NetSquad.Find(rpc.Receive.SenderClientId)?.ReceiveStationHullPurchase(sequence, station, listing, cancel, revision, ship, balance, digest);
         }
 
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
