@@ -242,6 +242,18 @@ namespace GoF2Remake.Tests
                 h.Demount(index);
                 Assert.IsTrue(Session.Equipment.Contains(second), "factory weapons cannot be demounted");
                 Assert.AreEqual(Hangar.Result.NothingToSell, h.Sell(2), "factory weapons never enter the hold");
+                Assert.AreEqual(Hangar.Result.Swap, h.CanMount(0, out int suggested), "full ordinary slots offer a factory mount swap");
+                Assert.IsTrue(Session.Equipment[suggested].builtIn);
+                var previousRefusal = Hangar.MountRefusal;
+                try
+                {
+                    Hangar.MountRefusal = (hull, item) => item == 0 ? "Restricted" : null;
+                    Assert.IsFalse(h.ReplaceIntegratedWeapon(index, 0));
+                    Assert.AreEqual(1, h.CargoOf(0));
+                }
+                finally { Hangar.MountRefusal = previousRefusal; }
+                KaamoClub.AddToStorage(new[] { second });
+                Assert.IsFalse(Session.KaamoItems.Exists(e => e.item == second.item), "factory weapons cannot enter storage");
                 Assert.IsTrue(h.ReplaceIntegratedWeapon(index, 0));
                 Assert.AreEqual(0, h.CargoOf(0));
                 Assert.AreEqual(0, h.CargoOf(2));
@@ -290,6 +302,9 @@ namespace GoF2Remake.Tests
                 var paid = Session.Equipment.Single(e => !e.builtIn && e.integratedMount == 1);
                 Assert.AreEqual(4, paid.amount);
                 Assert.AreEqual(2, paid.Clone().integratedAmmo);
+                var loaded = UnityEngine.JsonUtility.FromJson<ItemStack>(UnityEngine.JsonUtility.ToJson(paid));
+                Assert.AreEqual(1, loaded.integratedMount);
+                Assert.AreEqual(2, loaded.integratedAmmo);
                 Hangar.SyncBuiltIn(Db);
                 h.Demount(Session.Equipment.IndexOf(paid));
                 var restored = Session.Equipment.Single(e => e.integratedMount == 1);
