@@ -95,6 +95,8 @@ namespace GoF2Remake.Data
         public bool male = true;
         /// <summary>Agent+0x38: agents.json index of a story agent, -1 = generic.</summary>
         public int storyIndex = -1;
+        /// <summary>Remake: Cornelius Tenner in the rebuilt Valkyrie's lounge (Valkyrie.SeatCorny): he speaks only Void.</summary>
+        public bool corny;
         public int offer;
         /// <summary>Agent+0x4c &gt; 0: talked to before (isKnown).</summary>
         public bool known;

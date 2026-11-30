@@ -215,5 +215,28 @@ namespace GoF2Remake.Tests
             back.valkyrieStage = 9;
             Assert.IsFalse(SaveGame.TryParse(UnityEngine.JsonUtility.ToJson(back), Database.Load(), out _, out problem), "a stage past the last");
         }
+
+        [Test]
+        public void CornySpeaksVoidInTheRebuiltValkyriesLounge()
+        {
+            var agents = new List<Agent>();
+            Valkyrie.SeatCorny(Valkyrie.Station, agents);
+            Assert.IsEmpty(agents, "not rebuilt yet");
+            Rebuild();
+            for (int i = 0; i < 5; i++) agents.Add(new Agent { offer = AgentOffer.SmallTalk });
+            Valkyrie.SeatCorny(Valkyrie.Station, agents);
+            Valkyrie.SeatCorny(Valkyrie.Station, agents);   // a kept bar on the next docking
+            Assert.AreEqual(5, agents.Count, "in a small talker's place in a full bar");
+            Assert.AreEqual(1, agents.FindAll(a => a.corny).Count, "once");
+            var kothar = new List<Agent>();
+            Valkyrie.SeatCorny(Valkyrie.Yard, kothar);
+            Assert.IsEmpty(kothar, "only at the Valkyrie");
+
+            var chat = new LoungeChat(Db, agents.Find(a => a.corny), Valkyrie.Station, null);
+            chat.Start();
+            Assert.IsTrue(chat.Alien && chat.SingleOkay);
+            StringAssert.IsMatch("^[A-Z]{3,6}( [A-Z]{3,6}){1,3}[.!]$", chat.Text);
+            Assert.IsNull(chat.VoiceName(), "no Terran greeting");
+        }
     }
 }

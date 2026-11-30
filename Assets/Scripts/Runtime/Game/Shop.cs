@@ -429,6 +429,7 @@ namespace GoF2Remake.Data
             }
             AgentGenerator.RefreshKaamoMechanics(db, station, stock.agents);
             AgentGenerator.AddNamedSellers(db, station, stock.agents);
+            Valkyrie.SeatCorny(station, stock.agents);
             // The Kaamo Club never has a dealer (getShipBuyList); a save from a test build that gave it one is cleared.
             if (station == 108 && stock.ships != null) stock.ships.Clear();
             // Status::departStation: at the owned club the storage is the station's stock (one shared list here).

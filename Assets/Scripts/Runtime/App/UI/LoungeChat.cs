@@ -45,6 +45,8 @@ namespace GoF2Remake.Data
         public string RefusalText { get; private set; } = "";
         /// <summary>The single white "Okay." (not the green / red pair).</summary>
         public bool SingleOkay => Choices.Count == 1;
+        /// <summary>Text is in the alien font (Corny, Valkyrie.SeatCorny).</summary>
+        public bool Alien => Agent.corny;
 
         /// <summary>A story seller's blueprint -> the produced item (agents.json sellBlueprint is the product's item index).</summary>
         public static Func<int, int> BlueprintProduct = bp => bp;
@@ -89,6 +91,16 @@ namespace GoF2Remake.Data
             var a = Agent;
             bool first = !a.known;
             Choices.Clear();
+            if (a.corny)
+            {
+                // Remake (Valkyrie.SeatCorny): a new line of Void at every chat, drawn in the alien font (Alien).
+                if (first) Session.AgentsTalkedTo++;
+                a.known = true;
+                Text = Valkyrie.VoidLine(AgentGenerator.Rng);
+                closing = offerSpent = true;
+                SetChoices();
+                return;
+            }
             if (a.offer == AgentOffer.EventMission)
             {
                 var o = EventMissions.OfferOf(a);
@@ -721,6 +733,7 @@ namespace GoF2Remake.Data
         public string VoiceName()
         {
             var a = Agent;
+            if (a.corny) return null;   // no Terran greeting: he speaks only Void
             string set = a.race switch
             {
                 0 or 5 => a.male ? "TERRAN_MALE" : "TERRAN_FEMALE",
@@ -766,6 +779,7 @@ namespace GoF2Remake.Data
         /// agents, the role (the mission type, 306 Wingmen, 305 Merchant, 884 Diplomat).</summary>
         public static (string name, string role) Plate(Agent a)
         {
+            if (a.corny) return (a.name, Localization.Extra("cornyRole", "Void speaker"));   // known on sight
             if (!a.known && !a.IsStory && SellerOf(a) == null) return (T(406 + a.race), "");   // a named seller is known on sight
             if (a.offer == AgentOffer.EventMission) return (a.name, EventMissions.OfferOf(a)?.title ?? "");   // once talked to, like a mission agent
             if (!a.known) return (a.name, "");
