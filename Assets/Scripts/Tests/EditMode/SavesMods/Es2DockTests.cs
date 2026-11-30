@@ -47,7 +47,8 @@ namespace GoF2Remake.Tests
         public void AHangarDocksEs2sWay()
         {
             WriteMod("d", "t_dock", "1.0", "", ("interiors.json",
-                "[ { 'id': 'pad', 'type': 'hangar', 'model': 'pad.glb', 'scale': 2.8, 'dock': 'es2', 'rise': 20, 'dockZone': [100, 50, 100], 'flights': false, 'dust': 'textures/dust.png' }, " +
+                "[ { 'id': 'pad', 'type': 'hangar', 'model': 'pad.glb', 'scale': 2.8, 'dock': 'es2', 'rise': 20, 'dockZone': [100, 50, 100], 'flights': false, 'dust': 'textures/dust.png', " +
+                "    'dockAnimation': false, 'takeOffAnimation': false, 'cameraFollowsShip': false }, " +
                 "  { 'id': 'plain', 'type': 'hangar', 'model': 'pad.glb' } ]"));
             ScanAndEnable("t_dock");
             var d = ModInteriors.Find("t_dock:pad", true);
@@ -57,8 +58,11 @@ namespace GoF2Remake.Tests
             Assert.AreEqual(new UnityEngine.Vector3(100f, 50f, 100f), d.dockZone);
             Assert.IsFalse(d.flights);
             Assert.AreEqual("textures/dust.png", d.dust);
+            Assert.IsFalse(d.dockAnimation || d.takeOffAnimation || d.cameraFollowsShip);
+            StringAssert.DoesNotContain("unknown field", AllMessages(Installed("t_dock")));
             var plain = ModInteriors.Find("t_dock:plain", true);
             Assert.IsFalse(plain.es2Dock);
+            Assert.IsTrue(plain.dockAnimation && plain.takeOffAnimation && plain.cameraFollowsShip, "on by default");
             Assert.AreEqual(14f, plain.rise, "ES2's TakeOffHeight 500 cm x 2.8");
             Assert.IsNull(plain.dust);
         }

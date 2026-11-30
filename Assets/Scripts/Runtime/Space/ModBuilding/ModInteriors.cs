@@ -18,7 +18,8 @@
 // "dock": "es2" (EVERSPACE 2's docking, World.Es2Dock: the room is the station's own model, docked from the station's orbit
 // and taken off from it; no hangar flights), "rise" (metres the take-off first climbs; default 14), "dockZone",
 // "dockSound" / "undockSound" (the mod's sounds by name, played as the docking / take-off starts), "dust" (a 6 x 6 flipbook
-// image, its red / grey the opacity: the docking's landing dust, World.Es2Dock; none without it),
+// image, its red / grey the opacity: the docking's landing dust, World.Es2Dock; none without it), "dockAnimation" /
+// "takeOffAnimation" (false: no docking / take-off flight), "cameraFollowsShip" (false: the camera stays on camera_target),
 // both: "ambient" [r, g, b], "lightIntensity", "fog" [r, g, b, end metres], "markers": { "pad": [x, y, z], ... } (the
 // markers placed in the Mod Builder, room metres; they win over the model's nodes of the same name) } ]
 // "model" may be one of the game's rooms ("gof2:hangar_terran", "gof2:bar_vossk"): then the markers come from "markers".
@@ -45,6 +46,7 @@ namespace GoF2Remake.Modding
         {
             "id", "type", "model", "scale", "materials", "fov", "near", "far", "startYaw", "parkedMax", "flights", "cruise", "gateSpan",
             "ambient", "lightIntensity", "fog", "markers", "dock", "rise", "dockZone", "dockSound", "undockSound", "dust",
+            "dockAnimation", "takeOffAnimation", "cameraFollowsShip",
         };
 
         /// <summary>One interiors.json entry.</summary>
@@ -67,6 +69,9 @@ namespace GoF2Remake.Modding
             /// <summary>"dust": the landing dust's flipbook (6 x 6 frames, its red / grey channel the opacity; P_Vehicle_LandingDust's
             /// T_Smoke_001_M), or null for none.</summary>
             public string dust;
+            /// <summary>"dockAnimation" / "takeOffAnimation" (default true): false cuts straight to docked / to the take-off's
+            /// end. "cameraFollowsShip" (default true): false keeps the dock's camera on "camera_target".</summary>
+            public bool dockAnimation = true, takeOffAnimation = true, cameraFollowsShip = true;
             public Vector2? gateSpan;
             public Color? ambient, fogColor;
             public float fogEnd;
@@ -153,6 +158,9 @@ namespace GoF2Remake.Modding
                     rise = ModJson.Float(o, "rise", 14f, File),
                     dockSound = ModJson.Str(o, "dockSound"), undockSound = ModJson.Str(o, "undockSound"),
                     dust = ModJson.Str(o, "dust"),
+                    dockAnimation = ModJson.Bool(o, "dockAnimation", true, File),
+                    takeOffAnimation = ModJson.Bool(o, "takeOffAnimation", true, File),
+                    cameraFollowsShip = ModJson.Bool(o, "cameraFollowsShip", true, File),
                 };
                 string dock = ModJson.Str(o, "dock", "");
                 if (!string.IsNullOrEmpty(dock))

@@ -151,13 +151,17 @@ namespace GoF2Remake.World
         Vector3 DockedPos => external
             ? externalPoint.position - DockedRot * WeaponSystem.MountToLocal(externalMount)
             : W(room.ship) - DockedRot * hullCentre;   // GetShipDockingTransform: the bounds' centre on it
-        Vector3 LookAt(Vector3 shipPos, Quaternion shipRot) => shipPos + shipRot * hullCentre + (W(room.cameraTarget) - W(room.ship));
+        // Remake: "cameraFollowsShip": false keeps the dock's camera on camera_target (a bridge view whose pad is out of sight).
+        Vector3 LookAt(Vector3 shipPos, Quaternion shipRot) => !room.def.cameraFollowsShip ? W(room.cameraTarget)
+            : shipPos + shipRot * hullCentre + (W(room.cameraTarget) - W(room.ship));
 
         /// <summary>BeginDocking: the ship glides onto the pad under the dock's camera; 'landed' runs when it is down (the
         /// station's scene).</summary>
         public void BeginDocking(Action landed)
         {
             if (Running) return;
+            // Remake: "dockAnimation": false cuts straight to docked, as a save or a story move does
+            if (!room.def.dockAnimation) { docked = null; HoldDocked(); landed?.Invoke(); return; }
             docked = landed;
             startPos = ship.transform.position;
             startRot = ship.transform.rotation;
@@ -220,6 +224,16 @@ namespace GoF2Remake.World
             climbPos = startPos + hull.up * (room.def.rise * Scale);
             climbRot = Quaternion.LookRotation(W(room.takeoff) - climbPos, hull.up);
             Begin(Phase.TakeOff);
+            if (!room.def.takeOffAnimation)
+            {
+                // Remake: "takeOffAnimation": false: at the take-off's end at once, facing takeoff_ahead, the player flies
+                ship.transform.SetPositionAndRotation(W(room.takeoff), Facing(room.takeoff, room.takeoffAhead));
+                ship.ExternalSpeedMetersPerSecond = 0f;
+                cam.fieldOfView = lastFov;
+                End();
+                chase.Snap();
+                return;
+            }
             PlaySound(room.def.undockSound);   // UndockSound (S_SC_Undocking) at the ship
             cam.transform.rotation = lastStationRot = Quaternion.LookRotation(LookAt(startPos, startRot) - cam.transform.position, hull.up);
         }
