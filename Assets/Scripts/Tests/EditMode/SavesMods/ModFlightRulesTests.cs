@@ -4,6 +4,7 @@
 // a value past its [Range] clamped to it, and FlightRules.Default untouched without a mod.
 
 using System.Linq;
+using System.Collections.Generic;
 using GoF2Remake.Data;
 using GoF2Remake.Flight;
 using NUnit.Framework;
@@ -41,6 +42,44 @@ namespace GoF2Remake.Tests
             var battle = new NpcFactionWar.Battle(1, 2, 3, 0, 1, 20, 1000, defenderSupply: 70, attackerSupply: 130);
             Assert.AreEqual(0.85f, battle.EquipmentFactor(true), 0.00001f);
             Assert.AreEqual(1.15f, battle.EquipmentFactor(false), 0.00001f);
+        }
+
+        [Test]
+        public void ChokepointsMeasureDisconnectedEnemyTerritoryNotGateCount()
+        {
+            var graph = new Dictionary<int, HashSet<int>>();
+            void Link(int a, int b)
+            {
+                if (!graph.TryGetValue(a, out var x)) graph[a] = x = new HashSet<int>();
+                if (!graph.TryGetValue(b, out var y)) graph[b] = y = new HashSet<int>();
+                x.Add(b); y.Add(a);
+            }
+            // 0--1--2--3, plus a detached enclave 4--5 and another branch 1--6.
+            Link(0, 1); Link(1, 2); Link(2, 3); Link(4, 5); Link(1, 6);
+            var owners = Enumerable.Range(0, 7).ToDictionary(x => x, x => 1);
+            Assert.AreEqual(2, NpcFactionWar.Campaign.ChokepointImpact(1, 1, graph, owners));
+            Assert.AreEqual(0, NpcFactionWar.Campaign.ChokepointImpact(0, 1, graph, owners));
+            // Losing majority does not remove the value of consolidating the last hostile orbit.
+            owners[1] = 0;
+            Assert.AreEqual(2, NpcFactionWar.Campaign.ChokepointImpact(1, 1, graph, owners));
+            // A bypass through enemy-owned territory eliminates the cutoff.
+            Link(0, 2); Link(6, 3);
+            Assert.AreEqual(0, NpcFactionWar.Campaign.ChokepointImpact(1, 1, graph, owners));
+            // A bypass through a third faction is not a friendly corridor.
+            owners[2] = 2;
+            Assert.AreEqual(1, NpcFactionWar.Campaign.ChokepointImpact(1, 1, graph, owners));
+        }
+
+        [Test]
+        public void ChokepointsGetGreaterPriorityForLargerCutoffs()
+        {
+            Assert.AreEqual(1d, NpcFactionWar.Campaign.ChokepointMultiplier(0, 300));
+            Assert.AreEqual(4d, NpcFactionWar.Campaign.ChokepointMultiplier(1, 300));
+            Assert.AreEqual(7d, NpcFactionWar.Campaign.ChokepointMultiplier(4, 300));
+            Assert.AreEqual(10d, NpcFactionWar.Campaign.ChokepointMultiplier(100, 300));
+            Assert.AreEqual(1d, NpcFactionWar.Campaign.ChokepointMultiplier(4, 0));
+            Assert.Greater(NpcFactionWar.Campaign.StrategicWeight(3, 4, 2, 0, 100, 100, chokeImpact: 2),
+                NpcFactionWar.Campaign.StrategicWeight(3, 4, 6, 1000, 100, 100));
         }
 
         [Test]
