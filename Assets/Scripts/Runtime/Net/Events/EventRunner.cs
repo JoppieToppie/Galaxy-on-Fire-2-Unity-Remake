@@ -196,6 +196,17 @@ namespace GoF2Remake.Events
             public const int DefaultChance = 35;
 
             public string name = "", title = "", offer = "", client = "", reward = "", starts = "";
+            internal static bool ValidRaceReference(string reference)
+            {
+                if (string.IsNullOrWhiteSpace(reference)) return false;
+                reference = reference.Trim();
+                if (int.TryParse(reference, out int stock)) return stock >= 0 && stock <= 10;
+                if (Modding.ModRaces.GameRaceWord(reference) >= 0) return true;
+                // Qualified custom keys may refer to a mod currently being edited,
+                // so validate their form here and resolve against active mods at runtime.
+                var parts = reference.Split(':');
+                return parts.Length == 2 && Modding.ModManifest.ValidId(parts[0]) && Modding.ModManifest.ValidId(parts[1]);
+            }
             public readonly List<string> races = new List<string>(); // empty: unrestricted; stable race references, never reputation
             public bool AllowsRace(string identityKey)
             {
