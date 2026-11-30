@@ -2223,6 +2223,64 @@
     margin: -8px 0 24px 0;
 }
 
+/* The pilot prompt's face (MainMenu.BuildFacePicker): the face, the race segments and Another face / Male-Female. */
+.dialog-face {
+    display: none;
+    flex-direction: row;
+    align-items: center;
+    margin: 0 0 24px 0;
+}
+
+.dialog-face-buttons {
+    flex-grow: 1;
+    flex-shrink: 1;
+    margin-left: 20px;
+}
+
+.dialog-face-buttons .choice-segments {
+    margin-bottom: 8px;
+}
+
+/* The Multiplayer panel's face beside the pilot name: opens the pilot prompt. */
+.mp-face {
+    width: 48px;
+    height: 60px;
+    padding: 0;
+    margin: 0 12px 0 0;
+    border-width: 1px;
+    border-color: var(--gof-line);
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.mp-face:hover,
+.mp-face:focus {
+    border-color: var(--gof-amber);
+}
+
+/* Dialogue.uss's .portrait rules, which the main menu doesn't load (MultiplayerWindow.SmallFace). */
+.portrait {
+    width: 160px;
+    height: 200px;
+    overflow: hidden;
+    -unity-background-scale-mode: stretch-to-fill;
+}
+
+.portrait-layers,
+.portrait-frame {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 160px;
+    height: 200px;
+}
+
+.portrait-part,
+.portrait-frame {
+    position: absolute;
+    left: 0;
+    -unity-background-scale-mode: stretch-to-fill;
+}
+
 .dialog-buttons {
     flex-direction: row;
     flex-wrap: wrap;   /* remake: the welcome screen's four answers on a phone */

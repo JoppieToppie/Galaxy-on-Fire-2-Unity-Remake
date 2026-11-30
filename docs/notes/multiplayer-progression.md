@@ -90,8 +90,10 @@ Research behind it: Elite Dangerous (Pilots Federation ranks, engineers, communi
   Invite / Whisper / Fly to / Follow). Built from this game's own state; rebuilt when `LiveKey` changes.
 - **Pilot cards** (`PilotCardView`): face, name, faction, rank and title, ship and its mastery stars, where, motto,
   record. The card is `NetPlayer.card` (owner-written, `Career.CardText`, every 4 s when it changed; `PilotCard.Parse`).
-  The face: picked in Mastery & card (race, male / female for Terrans, another face; `Career.MakeFace`, the original's
-  portrait sets), else made from the career's seed. A name in the chat opens it (`ChatView.LinkNames`: `<link="pilot">`,
+  The face: picked with the pilot name in the main menu's pilot prompt or in Mastery & card (race, male / female for
+  Terrans, another face; `Career.MakeFace`, the original's portrait sets), saved per machine like the name
+  (`Career.ChosenFace`, PlayerPrefs `mp_face`, 2026-11-30); else an older save's `CareerSave.portrait`, else made from
+  the career's seed. A name in the chat opens it (`ChatView.LinkNames`: `<link="pilot">`,
   docked or with the chat open in flight, and in the window's Chat tab).
 - **Chat on the radio** (`Settings.ChatOnRadio`, Options > Cosmetics > Interface, on): in flight the other players' lines
   (this orbit, the squad, the faction, whispers) also play in the radio box with their face and name at once

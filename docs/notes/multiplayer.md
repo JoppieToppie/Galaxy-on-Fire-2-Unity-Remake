@@ -53,10 +53,13 @@ Single player is untouched: every multiplayer path runs only while `NetGame.Acti
   NPC hulls / reloads and the Kaamo outposts use the won game's capped 45 / 180. Naneroh keeps the original's
   gamma rays after the story, 1/s (and the gamma blaze with a gamma shield), like single player (#80; first the remake had none).
 - **Menu**: the main menu's Multiplayer button (between New game and Load) opens the Multiplayer panel (a fixed 84 %
-  high panel: the title with the "Experimental" badge and the pilot name `mp_name`, a one-line intro, then the server
-  browser and the host column). **Pilot name required**: without one (`NetGame.PlayerName` empty, no `-mpname`) opening
-  the panel asks for it in the menu's dialog (`MainMenu.NeedsName`: its `dialogField`, OK refuses an empty name, Back
-  closes), and so do Host, Join and a server browser row before they start (`WithName`). **Server browser**
+  high panel: the title with the "Experimental" badge, the pilot's face `mp_face` and name `mp_name`, a one-line intro,
+  then the server browser and the host column). **Pilot name and face required** (2026-11-30): without both
+  (`NetGame.PlayerName` empty, no `-mpname`; no `Career.ChosenFace`, not needed with `-mpname`) opening the panel asks
+  for them in the menu's dialog (`MainMenu.NeedsName` -> `AskPilot`: its `dialogField` and `dialogFace`, the race
+  segments / Another face / Male-Female of `BuildFacePicker`; OK refuses an empty name, Back closes and keeps nothing), and
+  so do Host, Join and a server browser row before they start (`WithName`). The face button beside the name opens the
+  same prompt. Both are per machine (PlayerPrefs), not per save or server. **Server browser**
   (`NetLobby.Query` every 5 s while the panel is open; rows rebuilt
   only when the list changed, so a controller's focus stays): every listed game of every version, this version's first
   and the fullest first; two lines per game: its name with SERVER (dedicated) / PASSWORD / MODDED tags and PVP / PVE

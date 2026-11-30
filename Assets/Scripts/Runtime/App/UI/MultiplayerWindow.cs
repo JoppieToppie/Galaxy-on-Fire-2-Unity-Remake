@@ -296,7 +296,6 @@ namespace GoF2Remake.UI
 
         string liveKey = "";
         int careerPage;
-        bool faceMale = true;
         string mottoText;
 
     }

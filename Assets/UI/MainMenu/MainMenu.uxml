@@ -258,6 +258,7 @@
                         <ui:Label name="mpBadge" class="mp-badge gof-semibold" />
                         <ui:VisualElement class="mp-title-spacer" />
                         <ui:Label name="mpNameLabel" class="mp-label mp-name-label gof-semibold" />
+                        <ui:Button name="mpFace" class="mp-face" />
                         <ui:TextField name="mpName" class="debug-filter mp-name" />
                     </ui:VisualElement>
                     <ui:VisualElement class="panel-accent" />
@@ -407,6 +408,7 @@
                     <ui:VisualElement name="dialogProgressFill" class="dialog-progress-fill" picking-mode="Ignore" />
                 </ui:VisualElement>
                 <ui:TextField name="dialogField" class="debug-filter dialog-field" />
+                <ui:VisualElement name="dialogFace" class="dialog-face" />
                 <ui:VisualElement class="dialog-buttons">
                     <ui:Button name="dialogYes" class="menu-button dialog-button gof-semibold" />
                     <ui:Button name="dialogAlt" class="menu-button dialog-button gof-semibold" style="display: none;" />

@@ -237,17 +237,18 @@ namespace GoF2Remake.UI
             row.Add(SmallFace(Career.Face(), 0.55f));
             var col = new VisualElement();
             col.style.marginLeft = 12; col.style.flexGrow = 1; col.style.flexShrink = 1;
+            var chosen = Career.ChosenFace(out int chosenRace);
+            bool faceMale = Career.IsMaleFace(chosen);
             var races = Row();
-            int[] raceIds = { 0, 1, 2, 3 };
-            foreach (int race in raceIds)
+            for (int race = 0; race < 4; race++)
             {
                 int r = race;
-                races.Add(Btn(Localization.Get(406 + r), () => NewFace(r, Career.State.portraitRace == r && r == 0 ? !faceMale : true), Career.State.portraitRace == r && Career.State.portrait.Count == 5 ? "squad-button--accept" : null));
+                races.Add(Btn(Localization.Get(406 + r), () => NewFace(r, true), chosen != null && chosenRace == r ? "squad-button--accept" : null));
             }
             col.Add(races);
             var more = Row();
-            more.Add(Btn(Localization.Extra("cardNewFace", "Another face"), () => NewFace(Career.State.portraitRace, faceMale), null));
-            if (Career.State.portraitRace == 0)
+            more.Add(Btn(Localization.Extra("cardNewFace", "Another face"), () => NewFace(chosenRace, faceMale), null));
+            if (chosenRace == 0)
                 more.Add(Btn(faceMale ? Localization.Extra("cardFemale", "Female") : Localization.Extra("cardMale", "Male"), () => NewFace(0, !faceMale), null));
             col.Add(more);
             var motto = Row();
@@ -291,10 +292,7 @@ namespace GoF2Remake.UI
 
         void NewFace(int race, bool male)
         {
-            faceMale = male;
-            Career.State.portraitRace = race;
-            var f = Career.MakeFace(new System.Random(), race, male);
-            Career.State.portrait = new List<int>(f);
+            Career.SetChosenFace(Career.MakeFace(new System.Random(), race, male), race);
             Rebuild();
         }
 

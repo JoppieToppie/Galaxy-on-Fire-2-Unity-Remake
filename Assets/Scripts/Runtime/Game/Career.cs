@@ -377,12 +377,35 @@ namespace GoF2Remake.Data
 
         // ---- The profile card
 
-        /// <summary>The face shown for the pilot (Portrait.Show's descriptor): chosen, else made from the seed.</summary>
+        /// <summary>The face shown for the pilot (Portrait.Show's descriptor): the one chosen with the pilot name, else an
+        /// older save's own, else made from the seed.</summary>
         public static int[] Face()
         {
+            var chosen = ChosenFace(out _);
+            if (chosen != null) return chosen;
             if (State.portrait != null && State.portrait.Count == 5) return State.portrait.ToArray();
             return FaceFromSeed(State.seed);
         }
+
+        /// <summary>The face picked with the pilot name (the main menu's pilot prompt, Mastery &amp; card), per machine like
+        /// NetGame.PlayerName: PlayerPrefs "mp_face", "race|body,a,b,c,d". Null = none picked yet.</summary>
+        public static int[] ChosenFace(out int race)
+        {
+            race = 0;
+            string[] s = PlayerPrefs.GetString("mp_face", "").Split('|');
+            if (s.Length != 2 || !int.TryParse(s[0], out race)) return null;
+            string[] parts = s[1].Split(',');
+            if (parts.Length != 5) return null;
+            var f = new int[5];
+            for (int i = 0; i < 5; i++) if (!int.TryParse(parts[i], NumberStyles.Integer, CultureInfo.InvariantCulture, out f[i])) return null;
+            return f;
+        }
+
+        /// <summary>False for MakeFace's female Terran set (10).</summary>
+        public static bool IsMaleFace(int[] face) => face == null || face[0] != 10;
+
+        public static void SetChosenFace(int[] face, int race) =>
+            PlayerPrefs.SetString("mp_face", race.ToString(CultureInfo.InvariantCulture) + "|" + string.Join(",", face));
 
         /// <summary>A Terran face made from a number (another pilot's game without a face of its own).</summary>
         public static int[] FaceFromSeed(int seed) => MakeFace(new System.Random(seed), 0, (seed & 1) == 0);
