@@ -60,8 +60,11 @@ namespace GoF2Remake.Events
 
         public static string Personalize(string text)
         {
-            string race = PlayerIdentity.TryResolveRace(LocalRaceKey, out int id) ? Modding.ModRaces.Name(id) : Modding.ModRaces.Name(0);
-            return (text ?? "").Replace("%player_race%", race ?? "").Replace("%player%", LocalName ?? "");
+            text = text ?? "";
+            if (text.Contains("%player_race%"))
+                text = text.Replace("%player_race%", GameNames.Race(PlayerIdentity.TryResolveRace(LocalRaceKey, out int id) ? id : 0));
+            if (text.Contains("%player%")) text = text.Replace("%player%", LocalName ?? "");
+            return text;
         }
 
         /// <summary>The player with that id (null: none).</summary>
