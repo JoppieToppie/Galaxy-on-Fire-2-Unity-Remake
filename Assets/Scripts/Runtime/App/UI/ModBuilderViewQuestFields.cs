@@ -488,8 +488,9 @@ namespace GoF2Remake.UI
         }
         void BuildMissionOffer(ProjectQuest q)
         {
-            // Single player: no bar offers it until Starts holds ("never": only a Start Mission step's chain); Only once.
+            // Persistent multiplayer and single player: per-character progression.
             BuildStartsWhen(q);
+            Note(questPage, T("mbMissionProgressionNote", "Multiplayer: use rank, standing(race), missionscompleted(race) and quest(name), combined with and/or. Every squad member must qualify."));
             FlagButton(Row(questPage), T("mbOnlyOnce", "Only once: no bar offers it again once completed"), q.Get("once") is JValue once && once.Type == JTokenType.Boolean && (bool)once,
                        v => { q.Set("once", v ? (JToken)true : null); QuestEdited(); });
             Text(questPage, T("mbOffer", "What the visitor says"), q.Offer, 600, v => { q.Offer = v; QuestEdited(); }, true);
