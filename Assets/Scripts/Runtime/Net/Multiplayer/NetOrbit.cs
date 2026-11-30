@@ -511,6 +511,7 @@ namespace GoF2Remake.Multiplayer
             UpdateHeldAsteroids();
             UpdateGarrison();
             FollowRunner();
+            FollowSiege(state);
             RequestFactionBattle(state);
             RequestFreight(state);
             UpdateDerelictStandIns();
@@ -874,6 +875,47 @@ namespace GoF2Remake.Multiplayer
             else if (!Authority && runner == me) level.TakeOverNetAuthority();
         }
 
+        float siegeRequestAt;
+        void FollowSiege(NetState state)
+        {
+            var me = NetPlayer.Local;
+            bool confirmed = Authority && me != null && me.InSpace && me.Station == Station &&
+                NetState.RunnerOf(Station) == me;
+            if (!confirmed || level.Leaving || level.DockedInOrbit)
+            {
+                level.Siege?.SuspendNetworkSiege();
+                siegeRequestAt = 0f;
+                return;
+            }
+            if (level.Siege != null && (!level.Siege.Active || level.Siege.Running)) return;
+            if (Station != KaamoClub.Station && !PirateHold.Marked(Station, level.Layout.systemIndex)) return;
+            if (Time.unscaledTime < siegeRequestAt) return;
+            siegeRequestAt = Time.unscaledTime + 1f;
+            state.RequestSiegeStateRpc(Station, level.Siege != null && level.Siege.Active);
+        }
+
+        internal void ReceiveSiegeState(int station, bool initial, bool won, ulong[] survivors)
+        {
+            var me = NetPlayer.Local;
+            if (station != Station || !Authority || me == null || !me.InSpace ||
+                NetState.RunnerOf(Station) != me || level.Leaving || level.DockedInOrbit) return;
+            if (won) { level.Siege?.OnRemoteWin(); return; }
+            if (level.Siege != null && (!level.Siege.Active || level.Siege.Running)) return;
+            if (initial && level.Siege == null) return;
+            var ships = new List<NpcShip>();
+            foreach (ulong id in survivors)
+            {
+                var manager = Unity.Netcode.NetworkManager.Singleton;
+                if (manager == null || !manager.SpawnManager.SpawnedObjects.TryGetValue(id, out var obj)) return;
+                var proxy = obj.GetComponent<NetProxy>();
+                if (proxy == null || !proxy.IsOwner) return;
+                if (!proxy.FlyingNow) continue;
+                if (proxy.BoundShip == null) return; // adoption not finished; request a fresh list next second
+                ships.Add(proxy.BoundShip);
+            }
+            level.EnsureNetworkSiege().BeginNetworkSiege(initial, ships);
+        }
+
         /// <summary>How long a squad mission's own ships wait for FreelanceOrbit's promotion (with their roles) before they
         /// are rebuilt as plain ships.</summary>
         const float MissionPromotionSeconds = 5f;
@@ -910,7 +952,8 @@ namespace GoF2Remake.Multiplayer
                 handedSince.Remove(proxy);
                 var p = proxy.Spec;
                 // Dying, dead or a wreck: as it is (its owner here finishes the death; a wreck stays where it is).
-                if (proxy.Life != NetProxy.Flying || (p == null && !proxy.IsJunk)) { proxy.KeepAsIs(); continue; }
+                if (proxy.Life != NetProxy.Flying) { proxy.KeepAsIs(); continue; }
+                if (p == null && !proxy.IsJunk) continue; // description may arrive after ownership; retry next scan
                 var at = GamePosition(proxy.ShownPosition);
                 if (proxy.IsJunk)
                 {
@@ -930,6 +973,7 @@ namespace GoF2Remake.Multiplayer
                 built[proxy.NetworkObjectId] = ship;
                 requestedShips.Add(level.Traffic.Ships.IndexOf(ship));   // its proxy is this one (no new spawn)
                 proxy.Bind(ship);
+                if (ship.Spec.siegeMember && level.Siege?.Running == true) level.Siege.RegisterTransferred(ship);
                 adopted = true;
                 // The parts its creation made again (a fighter turret, a mod capital ship's subsystems): the old parts' proxies.
                 for (int i = before; i < level.Traffic.Ships.Count; i++)
