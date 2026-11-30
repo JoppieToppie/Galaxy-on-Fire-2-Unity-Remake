@@ -176,7 +176,7 @@ namespace GoF2Remake.UI
             // Remake mods: the mods' races (ModRaces), two to a row, each with its own standing; not the always hostile
             // ones (like the game's pirates and the Void, which have no reputation box either).
             var races = new List<Modding.ModRaces.Def>();
-            foreach (var f in Modding.ModRaces.All) if (!f.hostile) races.Add(f);
+            foreach (var f in Modding.ModRaces.All) if (!f.hostile && f.showReputation) races.Add(f);
             for (int i = 0; i < races.Count; i += 2)
             {
                 var frow = Row(left);
