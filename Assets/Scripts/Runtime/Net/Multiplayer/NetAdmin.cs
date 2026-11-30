@@ -240,11 +240,11 @@ namespace GoF2Remake.Multiplayer
                 case Order.Title:
                 {
                     int nl = (text ?? "").IndexOf('\n');
-                    EventScreen.ShowTitle(nl < 0 ? text : text.Substring(0, nl), nl < 0 ? "" : text.Substring(nl + 1), a / 1000f);
+                    EventScreen.ShowTitle(EventHost.Personalize(nl < 0 ? text : text.Substring(0, nl)), EventHost.Personalize(nl < 0 ? "" : text.Substring(nl + 1)), a / 1000f);
                     break;
                 }
                 case Order.Timer:
-                    EventScreen.ShowTimer(a, text);
+                    EventScreen.ShowTimer(a, EventHost.Personalize(text));
                     break;
                 case Order.Scoreboard:
                     EventScreen.ShowScoreboard(text);
