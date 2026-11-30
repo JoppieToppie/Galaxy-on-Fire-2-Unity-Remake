@@ -120,14 +120,15 @@ namespace GoF2Remake.Flight
         /// at most once a frame (the HUD asks for Next every frame).</summary>
         System.Collections.Generic.List<PlayerTurret> Manual()
         {
-            if (manualFrame != Time.frameCount || manualCache == null)
+            if (manualFrame != Time.frameCount)
             {
-                manualCache = PlayerTurret.On(gameObject).FindAll(t => !t.IsAuto);
+                PlayerTurret.On(gameObject, manualCache);   // refilled in place: no allocation
+                manualCache.RemoveAll(t => t.IsAuto);
                 manualFrame = Time.frameCount;
             }
             return manualCache;
         }
-        System.Collections.Generic.List<PlayerTurret> manualCache;
+        readonly System.Collections.Generic.List<PlayerTurret> manualCache = new System.Collections.Generic.List<PlayerTurret>();
         int manualFrame = -1;
 
         PlayerTurret CurrentTurret

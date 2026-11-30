@@ -16,6 +16,11 @@ namespace GoF2Remake.Tests
         [TestCase("FOG_EXP2")]
         [TestCase("LOD_FADE_CROSSFADE")]
         [TestCase("_LIGHT_COOKIES")]
+        [TestCase("_SHADOWS_PCSS")]
+        [TestCase("_SCREEN_SPACE_IRRADIANCE")]
+        [TestCase("_VOLUMETRIC_FOG")]
+        [TestCase("_FOG_VOLUMETRIC")]
+        [TestCase("_LIGHT_FALLOFF_QUADRATIC")]
         public void WhatTheGameCantTurnOnIsLeftOut(string keyword)
         {
             Assert.IsTrue(ShaderVariantRules.UnusedKeyword(keyword, true));
@@ -36,7 +41,12 @@ namespace GoF2Remake.Tests
         [TestCase("_SCREEN_SPACE_OCCLUSION")]
         [TestCase("_ADDITIONAL_LIGHT_SHADOWS")]
         [TestCase("_GOF2_PBR")]
+        [TestCase("_GOF2_WRECK")]
         [TestCase("_EMISSION")]
+        [TestCase("_FOG_ANALYTIC")]
+        [TestCase("_REFLECTION_PROBE_BLENDING")]   // (on from the URP assets: see ShaderVariantRules)
+        [TestCase("_LIGHT_LAYERS")]
+        [TestCase("REFLECTION_PROBE_ROTATION")]
         public void WhatTheGameUsesStays(string keyword) => Assert.IsFalse(ShaderVariantRules.UnusedKeyword(keyword, false));
 
         [Test]

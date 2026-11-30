@@ -173,17 +173,13 @@ namespace GoF2Remake.EditorTools
             ti.mipmapEnabled = true;
             ti.maxTextureSize = 16384;   // the 6-face strip's width
             ti.textureCompression = TextureImporterCompression.CompressedHQ;
-            // Phones: the strip at 8192 (faces of 1365 px), two of them in memory per orbit.
-            var android = ti.GetPlatformTextureSettings("Android");
-            android.overridden = true;
-            android.maxTextureSize = 8192;
-            ti.SetPlatformTextureSettings(android);
+            // Phones: ImportPostprocessor caps GoF2Sky's faces (1024, the stars 2048) when the reimport below runs.
             ApplyUwpOverride(ti);
             ti.SaveAndReimport();
             return AssetDatabase.LoadAssetAtPath<Cubemap>(pngPath);
         }
 
-        /// <summary>UWP (#20): uncompressed RGBA32 with 1365 px faces (the 12288 px strip capped at 8192, like Android). On the
+        /// <summary>UWP (#20): uncompressed RGBA32 (Max Size 8192 limits the face, so the 2048 px faces stay whole). On the
         /// Xbox the nebula cubemaps showed bands of shifted tiles with BC7 (the default's CompressedHQ; the Xbox runs UWP apps
         /// at Direct3D feature level 10, which has no BC7) and bands with a criss-cross with BC1. Uncompressed tells whether
         /// it is the compression at all; Windows keeps BC7.</summary>

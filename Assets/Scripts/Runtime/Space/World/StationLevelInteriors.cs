@@ -243,6 +243,8 @@ namespace GoF2Remake.World
         /// kit ship's weapon models (ModHardpoints), rebuilt when the weapons change too.</summary>
         void RefreshTurret(bool force)
         {
+            // Remake (CPU): none of what the items string reads changed, so it would be the same (it ran every frame).
+            if (!turretWatch.Changed(db, Session.Equipment) && !force) return;
             string items = string.Join(",", GoF2Remake.Flight.PlayerTurret.TurretItems(db, Session.Equipment)) + "|"
                          + string.Join(",", Modding.ModHardpoints.WeaponItems(db, Session.Equipment, false).Select(i => i?.index ?? -1)) + "|"
                          + string.Join(",", Modding.ModHardpoints.WeaponItems(db, Session.Equipment, true).Select(i => i?.index ?? -1));

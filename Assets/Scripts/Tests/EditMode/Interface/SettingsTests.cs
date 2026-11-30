@@ -788,6 +788,9 @@ namespace GoF2Remake.Tests
             Assert.AreEqual(1, Bootstrap.AppliedMsaa(1, 0.9f, true, false));
             Assert.AreEqual(1, Bootstrap.AppliedMsaa(1, 1.25f, true, false));
             Assert.AreEqual(1, Bootstrap.AppliedMsaa(1, 1f, false, false));
+            // Phones get at most 4x (8x on a tile-based GPU); desktops as picked.
+            Assert.AreEqual(4, Bootstrap.AppliedMsaa(8, 1f, true, false));
+            Assert.AreEqual(8, Bootstrap.AppliedMsaa(8, 1f, false, false));
             Assert.AreEqual(1f, Bootstrap.AppliedRenderScale(1f, false, true));
         }
 

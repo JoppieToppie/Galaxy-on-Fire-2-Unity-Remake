@@ -465,6 +465,7 @@ namespace GoF2Remake.UI
             int race = NpcFactionWar.OrbitOwner(sys, st);
             if (st == 100 || st == 101 || st == 108 || level.Station.system == 25 || race < 0 || race > 3 || PirateBases.StationHasBase(st)) return false;
             if (!Session.FreePlay && Session.CampaignMission == 0x30) return false;
+            if (Story.SkipsDockingFine(st, level.Station.system)) return false;   // ModStation+0xd4: the Supernova story's dockings
             // The current friendly owner (or the pilot's own player faction) waives docking fines.
             // Leave the attack record intact: a later neutral or hostile owner can still enforce it.
             bool enemy = GoF2Remake.Flight.Standing.IsEnemy(race);

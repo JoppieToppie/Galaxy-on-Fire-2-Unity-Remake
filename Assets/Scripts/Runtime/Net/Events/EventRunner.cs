@@ -375,15 +375,24 @@ namespace GoF2Remake.Events
             if (!EventHost.Local && EventHost.ServerReady) CheckEncounters();   // a session's server (single player: LocalEvents)
             if (runs.Count == 0) return;
             if (!EventHost.ServerReady) { Reset(); return; }
-            foreach (var r in runs.ToArray())
+            // A copy (runs change while they tick), taken from a reused list; a nested Tick gets its own.
+            var list = tickList ?? new List<EventRun>();
+            tickList = null;
+            list.AddRange(runs);
+            try
             {
-                if (r.ended) continue;
-                ticking = r;
-                NetCommands.Scope = r.team != null ? r.InScope : (Func<IPilot, bool>)null;
-                try { r.Tick(); }
-                finally { ticking = null; NetCommands.Scope = null; }
+                foreach (var r in list)
+                {
+                    if (r.ended) continue;
+                    ticking = r;
+                    NetCommands.Scope = r.team != null ? r.InScope : (Func<IPilot, bool>)null;
+                    try { r.Tick(); }
+                    finally { ticking = null; NetCommands.Scope = null; }
+                }
             }
+            finally { list.Clear(); tickList = list; }
         }
+        static List<EventRun> tickList = new List<EventRun>();
 
         /// <summary>NetState.AnswerRpc (server): a player's answer (0 = skipped) to the run that asked.</summary>
         internal static void OnAnswer(ulong client, int id, int choice)

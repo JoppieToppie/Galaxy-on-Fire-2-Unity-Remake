@@ -119,6 +119,7 @@ namespace GoF2Remake.Flight
         Vector2[] uvs;
         Color32[] cols;
         int[] tris;
+        int trisSet = -1;   // the sections the mesh's triangles cover now, -1 = cleared
 
         /// <summary>A mod's colour (TrailLook.color), white = the game's.</summary>
         readonly Color tint;
@@ -207,9 +208,10 @@ namespace GoF2Remake.Flight
         void Build(Vector3? head, Camera cam)
         {
             int n = count + (head.HasValue ? 1 : 0);
-            if (n < 2 || cam == null) { mesh.Clear(); return; }
+            if (n < 2 || cam == null) { if (trisSet >= 0) { mesh.Clear(); trisSet = -1; } return; }
             var camPos = cam.transform.position;
             float half = rec.size * M;
+            Vector3 min = new Vector3(float.MaxValue, float.MaxValue, float.MaxValue), max = -min;
             Vector3 P(int k) => k < count ? points[(first + k) % rec.pool] : head.Value;
             float Age(int k) => k < count ? clock - born[(first + k) % rec.pool] : 0f;
             for (int k = 0; k < n; k++)
@@ -220,6 +222,8 @@ namespace GoF2Remake.Flight
                 side = side.sqrMagnitude > 1e-8f ? side.normalized * half : Vector3.zero;
                 verts[k * 2] = p - side;
                 verts[k * 2 + 1] = p + side;
+                min = Vector3.Min(min, Vector3.Min(p - side, p + side));
+                max = Vector3.Max(max, Vector3.Max(p - side, p + side));
                 // the whole strip per section, mirrored every other one; u across, v along
                 float v = (k & 1) == 0 ? rec.uv.yMin : rec.uv.yMax;
                 uvs[k * 2] = new Vector2(rec.uv.xMin, v);
@@ -229,12 +233,13 @@ namespace GoF2Remake.Flight
                 cols[k * 2] = cols[k * 2 + 1] = new Color32((byte)(255f * f * tint.r), (byte)(255f * f * tint.g), (byte)(255f * f * tint.b), (byte)(255f * f * tint.a));
             }
             for (int k = n; k < verts.Length / 2; k++) verts[k * 2] = verts[k * 2 + 1] = verts[(n - 1) * 2];
-            mesh.Clear();
-            mesh.vertices = verts;
-            mesh.uv = uvs;
-            mesh.colors32 = cols;
-            mesh.SetTriangles(tris, 0, (n - 1) * 6, 0);
-            mesh.RecalculateBounds();
+            // The same vertex count every frame: no Clear, the triangles only when the sections change, the bounds from the
+            // points (the unused vertices sit on the last one).
+            mesh.SetVertices(verts, 0, verts.Length, UnityEngine.Rendering.MeshUpdateFlags.DontRecalculateBounds);
+            mesh.SetUVs(0, uvs);
+            mesh.SetColors(cols);
+            if (trisSet != n) { mesh.SetTriangles(tris, 0, (n - 1) * 6, 0, false); trisSet = n; }
+            mesh.bounds = new Bounds((min + max) * 0.5f, max - min);
         }
 
         public void Destroy()

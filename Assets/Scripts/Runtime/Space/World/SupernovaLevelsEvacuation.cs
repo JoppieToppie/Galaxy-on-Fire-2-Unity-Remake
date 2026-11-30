@@ -107,7 +107,8 @@ namespace GoF2Remake.World
                 var at = new Vector3(R(140000) - 70000, 0, -70000 - 35000 * R(3));
                 Specter(at, true, s => { s.asleep = true; }).CloakingPossible = false;
             }
-            var freighter = Static("cargo_001_midorian", new Vector3(80000, 0, 110000), Vector3.zero, 3209, ObjectDocking.DropOff, 4);
+            var freighter = Static("cargo_001_midorian", new Vector3(80000, 0, 110000), Vector3.zero, 3209, ObjectDocking.DropOff, 4,
+                                   s => s.hitpoints = MidorianFreighterHull());
             MovePlayer(new Vector3(0, 0, 200000), G(freighter) - new Vector3(0, 0, 200000));
             c.WinObjective = () => c.Radio != null && c.Radio.LastOver;   // 0x16
             c.FailObjective = () => c.ShipDestroyed(3);                          // 1 (3): the freighter destroyed
@@ -118,7 +119,8 @@ namespace GoF2Remake.World
         {
             for (int i = 0; i < 6; i++) Specter(new Vector3(-700000, 0, -700000), true, s => s.asleep = true).CloakingPossible = false;
             var burning = Static("sn_burning_station_mission_object", Vector3.zero, new Vector3(0, -2.356f, 0), 3208, ObjectDocking.Pickup, 6);
-            var freighter = Static("cargo_001_midorian", new Vector3(30000, -5000, 40000), Vector3.zero, 3209, ObjectDocking.DropOff, 4);
+            var freighter = Static("cargo_001_midorian", new Vector3(30000, -5000, 40000), Vector3.zero, 3209, ObjectDocking.DropOff, 4,
+                                   s => s.hitpoints = MidorianFreighterHull());
             // [8, 9] Midorian shuttles looping station -> (20000, -3000, 30000) -> freighter, 12 s at each end.
             for (int i = 0; i < 2; i++)
             {
@@ -130,6 +132,16 @@ namespace GoF2Remake.World
                                            dockAt = new[] { burning?.transform, null, freighter?.transform }, dockSets = new[] { 6, 0, 4 } });
             }
             c.FailObjective = () => c.ShipDestroyed(7);   // Objective(1, 7): the freighter destroyed
+        }
+
+        /// <summary>Level::createStaticObject 0xcda54's 0x4299 (cargo_001_midorian) branch: Player(1000, f * (0.5 + options[0x2c]))
+        /// with f = 5 ((game won ? 180 : 4 campaign) + (level &lt; 21 ? 15 level + 100 : 400)); 92 / 94 keep it, so the freighter
+        /// can die (their fail objectives). The same terms as KaamoClub.OutpostHull (0x37a3: + 20 / 320).</summary>
+        static int MidorianFreighterHull()
+        {
+            int rank = Session.Rank;
+            float f = 5f * ((Story.GameWon && (!Session.FreePlay || Session.CompletedWorld) ? 180 : 4 * Session.CampaignMission) + (rank < 21 ? 15 * rank + 100 : 400));
+            return Mathf.Max(1, (int)(f * Session.DifficultyFactor));
         }
 
         // "Meanwhile, back on Thynome station..." (95, 99, 109, 119, 126, 133, 160, 161): the ctor block 0x15f852.
@@ -326,7 +338,10 @@ namespace GoF2Remake.World
                 case 1:
                     // The docking target shows now; docking at it with no transfer yet (the radio line calls everyone aboard).
                     if (wreck != null && wreck.DockingType == 0) wreck.DockingType = ObjectDocking.DropOff;   // lockable, no transfer
-                    if (dock != null && dock.IsDocked && dock.Target == wreck) Step = 2;
+                    // Docked: back to the original's type 0 (LevelScript ev1 never sets one) before ObjectDocking.Transfer's first
+                    // 1.5 s tick, so survivors loaded on an earlier visit aren't unloaded into the wreck (a Passengers DropOff
+                    // target unloads); state 2's end makes it the Pickup.
+                    if (dock != null && dock.IsDocked && dock.Target == wreck) { wreck.DockingType = 0; Step = 2; }
                     break;
                 case 2:
                     if (Over(5) && wreck != null) { wreck.DockingType = ObjectDocking.Pickup; Step = 3; }

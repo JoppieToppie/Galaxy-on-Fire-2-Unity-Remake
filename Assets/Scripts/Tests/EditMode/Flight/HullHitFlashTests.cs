@@ -50,6 +50,7 @@ namespace GoF2Remake.Tests
                 Assert.AreEqual(0.5f, f.AgeOf(0), 1e-4f, "halfway through its 0.04 s");
                 f.Step(0.05f);
                 Assert.AreEqual(1f, f.AgeOf(0), "over");
+                Assert.IsFalse(hull.GetComponent<Renderer>().HasPropertyBlock(), "its block gone (the SRP Batcher takes it again)");
                 other.GetComponent<Renderer>().GetPropertyBlock(block);
                 Assert.IsTrue(block.isEmpty, "the plain one untouched");
             }

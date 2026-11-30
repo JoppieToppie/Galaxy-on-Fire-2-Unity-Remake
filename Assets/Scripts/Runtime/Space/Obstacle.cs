@@ -34,7 +34,7 @@ namespace GoF2Remake.Flight
         public bool projectFromVolume = true;
         public List<CollisionVolume> volumes = new List<CollisionVolume>();
         /// <summary>Remake: the player slides along this hull's MeshColliders instead of the volumes (HullCollision); NPC
-        /// NPC fighters steer by the same mesh when available, with volumes as fallback. Null = none.</summary>
+        /// fighters still steer by the volumes. Null = none.</summary>
         [System.NonSerialized] public HullBody hull;
         /// <summary>The player collides with the hull, not the volumes.</summary>
         public bool UsesHull => hull != null && hull.Collides;   // not taken by the ship collision mode (Mixed: another player's ship; Original: any): its volumes
@@ -50,7 +50,9 @@ namespace GoF2Remake.Flight
 
         /// <summary>'world' may touch the volumes (or the contact cube): within their bounding sphere and the obstacle active.
         /// Measured once per 'frame'.</summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public bool MayTouch(Vector3 world, int frame) => MayReach(world, 0f, frame);
+
 
         /// <summary>Conservative sphere overlap using the same per-frame obstacle bounds.</summary>
         internal bool MayReach(Vector3 world, float radius, int frame)
@@ -109,6 +111,7 @@ namespace GoF2Remake.Flight
         /// <summary>projectCollisionOnSurface: 'world' moved out of every volume containing it.</summary>
         public Vector3 PushOut(Vector3 world) => ToWorld(CollisionVolume.ProjectOut(Local(world), volumes));
 
+
         /// <summary>
         /// Station contact for the player's full clearance sphere. The original station volumes are a coarse safety shell
         /// around the detailed mesh; testing only the ship centre let small ships slip through gaps between adjacent boxes.
@@ -139,6 +142,7 @@ namespace GoF2Remake.Flight
             }
             return false;
         }
+
 
         /// <summary>Push the player's clearance sphere out of all intersecting station volumes, with two passes for overlaps.</summary>
         public Vector3 PushOutSphere(Vector3 world, float radius)

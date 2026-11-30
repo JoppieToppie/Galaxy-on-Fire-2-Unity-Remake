@@ -2,14 +2,18 @@
 // The build step behind the mod scripts' game.patch (Scripts/Runtime/Core/PatchRuntime.cs has the whole picture): an
 // ILPostProcessor, so Unity runs it on the game's five runtime assemblies after every compile, the Editor's and a
 // player's, before IL2CPP. Every method it can handle gets [PatchSite(id)] and, in front of its own code:
-//     PatchHandler h = PatchTable.Table[id];
-//     if (h != null && !PatchRuntime.Skip(h))
+//     if (PatchTable.Table != null)
 //     {
-//         object r = h(this or null, new object[] { each argument, boxed; a ref / out one's value });
-//         each ref / out argument = the array's value;
-//         return (T)r;
+//         PatchHandler h = PatchTable.Table[id];
+//         if (h != null && !PatchRuntime.Skip(h))
+//         {
+//             object r = h(this or null, new object[] { each argument, boxed; a ref / out one's value });
+//             each ref / out argument = the array's value;
+//             return (T)r;
+//         }
 //     }
-// PatchTable (Table, the Skipped count) is made here, one per assembly. An overridable method also gets
+// PatchTable (Table, null until PatchRuntime installs a patch; the Count and Skipped constants) is made here, one per
+// assembly, without a static constructor (IL2CPP would put a class-init check in front of every woven method). An overridable method also gets
 // "__patchBase_<Name>": the same signature, calling it without virtual dispatch (PatchRuntime's way to its own code).
 // Left out (Eligible): what can't be boxed or isn't one method one body, and what must stay fast or is another tool's:
 // [AggressiveInlining], RPCs and Netcode's generated members ("__..."), Burst, native callbacks.
@@ -75,7 +79,9 @@ namespace GoF2Remake.Patching.CodeGen
                     var tableType = new TypeDefinition(Ns, "PatchTable",
                         TypeAttributes.NotPublic | TypeAttributes.Abstract | TypeAttributes.Sealed | TypeAttributes.BeforeFieldInit | TypeAttributes.Class,
                         module.TypeSystem.Object);
-                    table = new FieldDefinition("Table", FieldAttributes.Public | FieldAttributes.Static | FieldAttributes.InitOnly, new ArrayType(handlerType));
+                    // Null until PatchRuntime installs the first patch (it allocates Count slots): no static constructor and no
+                    // initialiser, so IL2CPP emits no class-init check in front of every woven method's load of it.
+                    table = new FieldDefinition("Table", FieldAttributes.Public | FieldAttributes.Static, new ArrayType(handlerType));
                     tableType.Fields.Add(table);
 
                     int count = 0;
@@ -97,15 +103,8 @@ namespace GoF2Remake.Patching.CodeGen
 
                     tableType.Fields.Add(new FieldDefinition("Skipped", FieldAttributes.Public | FieldAttributes.Static | FieldAttributes.Literal | FieldAttributes.HasDefault,
                                                              module.TypeSystem.Int32) { Constant = skipped });
-                    var cctor = new MethodDefinition(".cctor",
-                        MethodAttributes.Private | MethodAttributes.HideBySig | MethodAttributes.SpecialName | MethodAttributes.RTSpecialName | MethodAttributes.Static,
-                        module.TypeSystem.Void);
-                    var il = cctor.Body.GetILProcessor();
-                    il.Emit(OpCodes.Ldc_I4, count);
-                    il.Emit(OpCodes.Newarr, handlerType);
-                    il.Emit(OpCodes.Stsfld, table);
-                    il.Emit(OpCodes.Ret);
-                    tableType.Methods.Add(cctor);
+                    tableType.Fields.Add(new FieldDefinition("Count", FieldAttributes.Public | FieldAttributes.Static | FieldAttributes.Literal | FieldAttributes.HasDefault,
+                                                             module.TypeSystem.Int32) { Constant = count });
                     module.Types.Add(tableType);
                     return Write(assembly);
                 }
@@ -236,6 +235,8 @@ namespace GoF2Remake.Patching.CodeGen
 
                 var code = new List<Instruction>
                 {
+                    Instruction.Create(OpCodes.Ldsfld, table),   // (null until a patch is installed: the no-mod path ends here)
+                    Instruction.Create(OpCodes.Brfalse, first),
                     Instruction.Create(OpCodes.Ldsfld, table),
                     Instruction.Create(OpCodes.Ldc_I4, id),
                     Instruction.Create(OpCodes.Ldelem_Ref),

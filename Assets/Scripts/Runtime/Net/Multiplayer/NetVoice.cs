@@ -82,7 +82,8 @@ namespace GoF2Remake.Multiplayer
         string key, stationChannel, squadChannel, appliedTx, appliedMic;
         bool started, loggedIn, subscribed, txBusy, wasNear, wasSquad, settingsDirty = true;
         Talk toggled, shownTx;
-        float nextReconcile;
+        float nextReconcile, retryAt;
+        int failures;
         int appliedMicLevel = int.MinValue, appliedSensitivity = -1;
         AudioSource keySource;
         AudioClip keyUp, keyDown;
@@ -147,7 +148,7 @@ namespace GoF2Remake.Multiplayer
             if (!started)
             {
                 key = NetState.VoiceKey;
-                if (me == null || string.IsNullOrEmpty(key)) return;
+                if (me == null || string.IsNullOrEmpty(key) || Time.unscaledTime < retryAt) return;
                 started = true;
                 _ = Begin(me.OwnerClientId);
                 return;
@@ -179,12 +180,17 @@ namespace GoF2Remake.Multiplayer
                 vivox.MuteInputDevice();
                 appliedTx = null;
                 loggedIn = true;
+                failures = 0;
                 settingsDirty = true;
                 nextReconcile = 0f;
             }
             catch (Exception e)
             {
-                Debug.LogWarning("NetVoice: voice chat unavailable (" + e.Message + ")");
+                // Tried again by Update after 5, 10, 20, 40, then every 60 s; logged on the first failure only.
+                if (failures == 0) Debug.LogWarning("NetVoice: voice chat unavailable, retrying (" + e.Message + ")");
+                retryAt = Time.unscaledTime + Mathf.Min(60f, 5f * (1 << Mathf.Min(failures, 4)));
+                failures++;
+                started = false;
             }
         }
 

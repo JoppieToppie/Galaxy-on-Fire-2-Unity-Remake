@@ -89,7 +89,10 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   generator refuses ("FontAsset is invalid", every text blank), and DynamicOS looks the family up among the installed
   fonts. Bold / italic: the family's other imported files (the same family, or one named after it plus the style,
   "LDFComicSansBold") or its installed styles, through the asset's weight table, else faux bold; Inter is the fallback
-  (found by name among the loaded assets). Checked in Play mode with Arial and an imported LDF Comic Sans (regular +
+  (found by name among the loaded assets). Installed faces load from their files when one is found (`UiFont.SystemFile`,
+  2026-11-30): the by-name asset of Calibri Bold drew nothing (7000.0a22; every bold text blank under the automatic
+  Calibri: the benchmark's buttons and table), Calibri Regular and Arial Bold did; the same face from calibrib.ttf draws.
+  Checked in Play mode with Arial and an imported LDF Comic Sans (regular +
   bold); not yet on Android / iOS (their pickers, their system fonts). Symbols Inter hasn't show as
   boxes where the system has no fallback (phones): ▾ ✕ ✖ ➔ were replaced by ▼ × × → (2026-10-24, the host card's "More
   options" on a phone); check a new symbol against both fonts. **Controller keyboard** (`PadKeyboard`,

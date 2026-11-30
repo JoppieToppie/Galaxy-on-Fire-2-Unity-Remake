@@ -119,7 +119,7 @@ namespace GoF2Remake.World
         public static Vector3? AsteroidCentre(int index, int station, bool alien)
         {
             if (Session.FreePlay) return null;
-            if (index == 89) return new Vector3(-100000, 0, -50000);
+            if (index == 89 && station == 109) return new Vector3(-100000, 0, -50000);   // && Status::inSupernovaOrbit (Naneroh)
             // Modified: Level::createAsteroids' mission 0x5b at station 0x6e (Valpatro) case, missing here: the field stood at
             // the station's seeded place, on the other side of the supernova (a player's comparison with the original).
             if (index == 91 && station == 110) return new Vector3(60000, 0, 50000);

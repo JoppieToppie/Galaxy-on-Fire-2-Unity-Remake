@@ -48,6 +48,7 @@
 // Directions: "right" is Unity's transform.right (the original's mirrored model space may circle the other way).
 
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using GoF2Remake.Data;
 using GoF2Remake.Flight;
 using GoF2Remake.Visuals;
@@ -62,12 +63,12 @@ namespace GoF2Remake.World
         public enum State { Fly = 1, Dying = 3, Dead = 4, JumpingOut = 6 }
 
         public SpawnSpec Spec { get; private set; }
-        public int Race => Spec.race;
-        public bool IsFreighter => Spec.freighter;
+        public int Race { [MethodImpl(MethodImplOptions.AggressiveInlining)] get => Spec.race; }
+        public bool IsFreighter { [MethodImpl(MethodImplOptions.AggressiveInlining)] get => Spec.freighter; }
         /// <summary>Level::createStaticObject: a Pirate Outpost (never moves, never shoots).</summary>
         public bool IsFixed => Spec.fixedObject != null;
         /// <summary>A capital ship's turret (PlayerTurret).</summary>
-        public bool IsTurret => Spec.turretAssembly != null;
+        public bool IsTurret { [MethodImpl(MethodImplOptions.AggressiveInlining)] get => Spec.turretAssembly != null; }
         /// <summary>Remake: the turret items on its turret mounts (SpawnSpec.turretItems, Database.NpcTurrets), null = none.</summary>
         NpcMountedTurrets mounted;
         public NpcMountedTurrets MountedTurrets => mounted;
@@ -78,10 +79,10 @@ namespace GoF2Remake.World
         AudioClip turretShot;     // a turret item's own shot sound (SpawnSpec.turretItem), null = the race's
         const float TurretRangeUnits = 50000f, TurretDeathMs = 4500f;
         public Target Target { get; private set; }
-        public Hitpoints Hp => Target.hitpoints;
+        public Hitpoints Hp { [MethodImpl(MethodImplOptions.AggressiveInlining)] get => Target.hitpoints; }
         public State Current { get; private set; } = State.Fly;
         /// <summary>Dead and cleaned up (inactive): the level may relaunch it.</summary>
-        public bool Gone => !gameObject.activeSelf;
+        public bool Gone { [MethodImpl(MethodImplOptions.AggressiveInlining)] get => !gameObject.activeSelf; }
         public bool IsJumper => Spec.group == NpcGroup.Jumper;
 
         [System.NonSerialized] public bool alwaysEnemy, turnedEnemy, alwaysFriend;
@@ -165,6 +166,7 @@ namespace GoF2Remake.World
         public static System.Func<NpcShip, int> TerritoryToLocal;
         Target remoteTarget;
         readonly List<Target> hitList = new List<Target>();
+        int hitListFrame = -1;   // HitTargets: hitList built this frame (Time.frameCount)
         readonly Dictionary<ulong, int> remoteHullDamage = new Dictionary<ulong, int>(), remoteEmp = new Dictionary<ulong, int>();
 
         /// <summary>Multiplayer: another game's ship shown here (NetProxy), hostile to the local player: a wingman's target.</summary>
@@ -182,6 +184,10 @@ namespace GoF2Remake.World
                 var remote = RemotePlayers;
                 bool others = IsWingman && GoF2Remake.Data.NetSession.Active && Target.NetShips.Count > 0;
                 if ((remote == null || remote.Count == 0 || HostileToRemote == null) && !others) return enemies;
+                // Remake (performance): built once a frame; its guns, the mounted turrets and a capital ship's missiles all ask.
+                int frame = Time.frameCount;
+                if (hitListFrame == frame) return hitList;
+                hitListFrame = frame;
                 hitList.Clear();
                 hitList.AddRange(enemies);
                 if (remote != null) foreach (var r in remote) if (r != null) hitList.Add(r);   // in the line of fire like the local player
@@ -539,6 +545,9 @@ namespace GoF2Remake.World
             db = database;
             Spec = spec;
             fxRootRef = fxRoot;
+            // Remake (performance, 2026-11-30): the 5 s target re-roll starts up to ~0.5 s early by the ship's place in the
+            // list, so a wave spawned in one frame doesn't re-roll in one frame (the benchmark's 100 ships: ~9 ms every 5 s).
+            reselectTimer = (owner != null ? owner.Ships.Count % 16 : 0) * 31f;
             assets = CombatAssets.Load();
             StructureScale = IsStructure(spec) ? OrbitScale.Factor : 1f;   // OrbitScale: a structure grows like the stations
             transform.SetPositionAndRotation(SpawnPoint(spec),
@@ -676,7 +685,7 @@ namespace GoF2Remake.World
             lastHull = Hp.hull;
             if (!spec.freighter && spec.fixedObject == null && spec.turretAssembly == null) smoke = new ShipSmoke(transform, db?.Ship(spec.ship)?.smokePoints);
 
-            if (spec.turretAssembly != null) SetupTurret();
+            if (spec.turretAssembly != null) { SetupTurret(); turretPicking?.StaggerFirstPick(); }
             else if (!spec.freighter && spec.fixedObject == null && spec.ship != 51)
             {
                 gunBase = NpcTables.GunDamage(spec, false, false, out gunSpeed);
@@ -881,23 +890,16 @@ namespace GoF2Remake.World
             float dtMs = Time.deltaTime * 1000f;
             if (dtMs <= 0f) return;
             SyncTurret();
-            if (gun != null)
-            {
-                gun.Update(dtMs, HitTargets, IsTurret ? TurretHoming : HomingTarget);
-                rig.UpdateVisuals(dtMs, Camera.main, transform.forward);
-            }
+            var cam = gun != null || secondGun != null || empGun != null ? Camera.main : null;   // one lookup for the three rigs
+            // (BulletBatch: in a busy frame the hit tests wait for the frame's batch, in this order)
+            if (gun != null) BulletBatch.Update(gun, dtMs, HitTargets, IsTurret ? TurretHoming : HomingTarget, rig, cam, transform.forward);
             if (secondGun != null)
             {
-                secondGun.Update(dtMs, HitTargets, HomingTarget);
-                secondRig.UpdateVisuals(dtMs, Camera.main, transform.forward);
+                BulletBatch.Update(secondGun, dtMs, HitTargets, HomingTarget, secondRig, cam, transform.forward);
                 slotMs += dtMs;
                 if (slotMs >= SlotToggleMs) { slotMs = 0f; useSecond = !useSecond; }
             }
-            if (empGun != null)
-            {
-                empGun.Update(dtMs, HitTargets, null);
-                empRig.UpdateVisuals(dtMs, Camera.main, transform.forward);
-            }
+            if (empGun != null) BulletBatch.Update(empGun, dtMs, HitTargets, null, empRig, cam, transform.forward);
             // Remake: turret items on its turret mounts (NpcMountedTurrets) aim and fire while it flies, awake and armed.
             mounted?.Update(dtMs, enemies, HitTargets, Current == State.Fly && !Asleep && !inactive && !Hidden && (!parked || Spec.modCapital) && !frozen
                                                      && shootingEnabled && !Hp.empDisabled && Target.Alive);

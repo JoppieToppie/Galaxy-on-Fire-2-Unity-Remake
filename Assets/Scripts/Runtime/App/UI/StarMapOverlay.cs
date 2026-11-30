@@ -74,8 +74,10 @@ namespace GoF2Remake.UI
             labels.Add(it.root);
             return it;
         }
+
         // Small generated crossed swords, avoiding reliance on a font having the Unicode sword glyph.
         static Texture2D warMarkerTexture;
+
         static Texture2D WarMarkerTexture()
         {
             if (warMarkerTexture != null) return warMarkerTexture;
@@ -108,6 +110,7 @@ namespace GoF2Remake.UI
             return warMarkerTexture;
         }
 
+
         void ShowWarStatus(Item it, int system, int orbit, bool selected, float y, float pulse)
         {
             if (it.warIcon == null) return;
@@ -129,7 +132,6 @@ namespace GoF2Remake.UI
             if (Modding.ModNpcFactionWar.LogisticalAdvantage)
                 it.warTime.text += $"  ·  SUPPLY ATK {battle.attackerSupply}% / DEF {battle.defenderSupply}%";
         }
-
         static VisualElement Img(VisualElement parent, string cls, Texture2D tex)
         {
             var e = new VisualElement { pickingMode = PickingMode.Ignore };
@@ -274,8 +276,11 @@ namespace GoF2Remake.UI
             e.style.top = p.y;
             e.style.visibility = StyleKeyword.Null;   // Modified: shown once placed (MakeItem)
         }
+
         float nextMapFriendsRefresh;
+
         int mapFriendRevision = -1;
+
         void RefreshMapFriends()
         {
             if (builder != null || !GoF2Remake.Multiplayer.NetGame.Active) return;
@@ -293,6 +298,7 @@ namespace GoF2Remake.UI
             for (int k = 0; k < planetItems.Count && k < planets.Count; k++)
                 planetItems[k].name.text = planetItems[k].baseName + FriendMark(-1, planets[k].station);
         }
+
 
         string FriendMark(int system, int station)
         {
@@ -313,7 +319,6 @@ namespace GoF2Remake.UI
             if (count == 0) return "";
             return station >= 0 ? $"\n<color=#66dfff>◆ {names}</color>" : $" <color=#66dfff>◆{count}</color>";
         }
-
         void UpdateOverlay()
         {
             RefreshMapFriends();
@@ -342,7 +347,7 @@ namespace GoF2Remake.UI
                 it.name.style.opacity = other ? 64f / 255f : 1f;
                 if (it.raceIcon != null) it.raceIcon.style.opacity = other ? 64f / 255f : 1f;
                 it.pulse.style.opacity = pulse;
-                var sys = db.Systems.Find(s => s.index == i);
+                var sys = SystemAt(db, i);
                 int owner = NpcFactionWar.SystemOwner(sys);
                 string controller = sel ? WarControlLabel(sys, owner) : null;
                 if (sel && NpcFactionWar.IsFrontline(db, sys))
@@ -391,7 +396,7 @@ namespace GoF2Remake.UI
                     ShowWarStatus(it, zoomSystem, planets[k].station, false, 0f, pulse);
                     continue;
                 }
-                int tech = db.Stations.Find(s => s.index == planets[k].station)?.techLevel ?? 0;
+                int tech = StationAt(db, planets[k].station)?.techLevel ?? 0;
                 it.line1.style.display = sel && tech > 0 ? DisplayStyle.Flex : DisplayStyle.None;
                 if (sel && tech > 0) { it.line1.text = $"{T(133)}: {tech}"; it.line1.style.top = 68.5f + 30f; }
                 // Remake mods: what the place is (stations.json "subtitle") under the tech level.
@@ -442,24 +447,44 @@ namespace GoF2Remake.UI
             planetLore.Q<Label>(className: "planet-lore-title").text = string.IsNullOrEmpty(sub) ? name : $"{name} · {sub}";
             planetLore.Q<Label>(className: "planet-lore-text").text = lore;
         }
+        /// <summary>db.Systems.Find(s => s.index == i) without the lambda (every label, every frame): the list is in index order.</summary>
+        static SystemData SystemAt(Database db, int i)
+        {
+            var l = db.Systems;
+            if (i >= 0 && i < l.Count && l[i].index == i) return l[i];
+            for (int k = 0; k < l.Count; k++) if (l[k].index == i) return l[k];
+            return null;
+        }
+
+        /// <summary>db.Stations.Find(s => s.index == i) without the lambda.</summary>
+        static StationData StationAt(Database db, int i)
+        {
+            var l = db.Stations;
+            if (i >= 0 && i < l.Count && l[i].index == i) return l[i];
+            for (int k = 0; k < l.Count; k++) if (l[k].index == i) return l[k];
+            return null;
+        }
+
         static void SetSecurity(Label l, int level, float top)
         {
             level = Mathf.Clamp(level, 0, 3);
-            l.text = T(402 + level);
+            string text = T(402 + level);
             // Remake option (Settings.SystemScaling, players' request 2026-10-20): the enemies' level here beside it.
             if (Settings.SystemScaling)
-                l.text = string.Format(Localization.Extra("securityEnemyLevel", "{0} · enemies level ~{1}"), l.text, GalaxyMap.SystemLevel(level));
+                text = string.Format(Localization.Extra("securityEnemyLevel", "{0} · enemies level ~{1}"), text, GalaxyMap.SystemLevel(level));
+            l.text = text;
             l.style.color = (Color)GalaxyMap.SecurityColours[level];
             l.style.top = top;
         }
+
         static bool ShowsWarOwner(SystemData system, int owner) => system != null &&
             (GalaxyMap.HasOwner(system.index) || owner != system.raceId) &&
             (owner >= 0 && owner <= 3 || Modding.ModRaces.Is(owner));
 
+
         static string WarControlLabel(SystemData system, int owner) =>
             ShowsWarOwner(system, owner) ? GoF2Remake.Flight.Standing.RaceName(owner) :
             Modding.ModNpcFactionWar.Enabled && owner < 0 && Modding.ModNpcFactionWar.CanContest(system) ? "Contested" : null;
-
         void FillSystemHeader(int system)
         {
             var sys = db.Systems.Find(s => s.index == system);

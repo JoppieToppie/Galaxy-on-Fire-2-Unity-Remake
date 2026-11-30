@@ -13,7 +13,9 @@ namespace GoF2Remake.World
     public class HullHitFlash : MonoBehaviour
     {
         static readonly int HitFxId = Shader.PropertyToID("_HitFx"), HitPosId = Shader.PropertyToID("_HitPos");
-        readonly List<(Renderer r, Vector4 fx)> flashing = new List<(Renderer, Vector4)>();
+        // 'clear': no property block before ours, so it goes again when the flash is over (a block left on a renderer takes it
+        // out of the SRP Batcher); one that had a block keeps it (no way to take only our values out)
+        readonly List<(Renderer r, Vector4 fx, bool clear)> flashing = new List<(Renderer, Vector4, bool)>();
         MaterialPropertyBlock block;
         float ageS = float.MaxValue;
         bool scanned;
@@ -26,6 +28,7 @@ namespace GoF2Remake.World
         /// <summary>The renderers with a hit block, found again (a new hull, its model loaded later).</summary>
         public int Rescan()
         {
+            var was = flashing.ToArray();   // (a renderer already listed keeps its flag: its block may be ours)
             flashing.Clear();
             foreach (var r in GetComponentsInChildren<Renderer>(true))
             {
@@ -34,7 +37,10 @@ namespace GoF2Remake.World
                 {
                     if (m == null || !m.HasProperty(HitFxId)) continue;
                     var fx = m.GetVector(HitFxId);
-                    if (fx.w > 0f) { flashing.Add((r, fx)); break; }
+                    if (fx.w <= 0f) continue;
+                    int k = System.Array.FindIndex(was, f => f.r == r);
+                    flashing.Add((r, fx, k >= 0 ? was[k].clear : !r.HasPropertyBlock()));
+                    break;
                 }
             }
             scanned = true;
@@ -53,7 +59,7 @@ namespace GoF2Remake.World
             ageS = 0f;
             block ??= new MaterialPropertyBlock();
             var at = PointOn(box, from);
-            foreach (var (r, _) in flashing)
+            foreach (var (r, _, _) in flashing)
             {
                 r.GetPropertyBlock(block);
                 block.SetVector(HitPosId, at);
@@ -77,9 +83,11 @@ namespace GoF2Remake.World
         void Apply()
         {
             block ??= new MaterialPropertyBlock();
-            foreach (var (r, fx) in flashing)
+            foreach (var (r, fx, clear) in flashing)
             {
                 if (r == null) continue;
+                // over: the material's own _HitFx again (x = 1, no flash), the block gone where it was only ours
+                if (ageS == float.MaxValue && clear) { r.SetPropertyBlock(null); continue; }
                 r.GetPropertyBlock(block);
                 block.SetVector(HitFxId, new Vector4(Mathf.Clamp01(ageS / Mathf.Max(1e-3f, fx.z)), fx.y, fx.z, fx.w));
                 r.SetPropertyBlock(block);
@@ -87,7 +95,7 @@ namespace GoF2Remake.World
         }
 
         /// <summary>The flash's age (s) as the shader reads it: 1 = over (tests).</summary>
-        public float AgeOf(int i) => i >= 0 && i < flashing.Count && flashing[i].r != null && Fx(i).x < 1f ? Fx(i).x : 1f;
+        public float AgeOf(int i) => ageS != float.MaxValue && i >= 0 && i < flashing.Count && flashing[i].r != null && Fx(i).x < 1f ? Fx(i).x : 1f;
         Vector4 Fx(int i) { block ??= new MaterialPropertyBlock(); flashing[i].r.GetPropertyBlock(block); return block.GetVector(HitFxId); }
 
         /// <summary>'dt' seconds on (Update; the tests step it).</summary>
@@ -95,10 +103,10 @@ namespace GoF2Remake.World
         {
             if (ageS == float.MaxValue) return;
             float longest = 0f;
-            foreach (var (_, fx) in flashing) longest = Mathf.Max(longest, fx.z);
+            foreach (var (_, fx, _) in flashing) longest = Mathf.Max(longest, fx.z);
             ageS += dt;
-            Apply();
             if (ageS >= longest) ageS = float.MaxValue;
+            Apply();
         }
 
         void Update() => Step(Time.deltaTime);

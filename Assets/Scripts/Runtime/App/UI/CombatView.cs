@@ -5,7 +5,7 @@
 //     camera) the dot / ring, plus the distance for the locked ship at (-61, +61); near: the hull bar (114 x 10 frame at
 //     (-59, +63), 110 x 6 fill) and, when locked, the faction bracket 81 x 81; remake (multiplayer, players' request): another
 //     player's ship has a second frame 11 px above with their shield (the status bar's cyan) and the hull bar takes the
-//     status bar's faction colour with their yellow armor over it (Target.netShield / netArmor from NetPlayer), like the HUD's own
+//     status bar's red hull with their yellow armor over it (Target.netShield / netArmor from NetPlayer), like the HUD's own
 //   crates: far a white diamond 0x4f1, near the white bracket 0x4f2, off screen the box 0x451 (0x44d Void); also a
 //     fighter dying with cargo (KIPlayer+0x48) until it explodes
 //   ship lock: the lock ring on the crosshair (24 frames, from t = 0; crates after 500 ms) and the top plate
@@ -37,10 +37,21 @@ namespace GoF2Remake.UI
         static float EllipseX => 657f * FlightHud.RadarScale;
         static float EllipseY => 491f * FlightHud.RadarScale;
 
+        /// <summary>A marker's image with what was last written to it: Show and Image run 5-7 times a marker a frame (860 ships
+        /// in a fleet battle), so unchanged display / image / size writes are skipped (each looked the style up again, and the
+        /// size read the texture's natively).</summary>
+        class MarkerImage : VisualElement
+        {
+            public bool shown;          // display: NewImage starts it None
+            public Texture2D tex;       // the background Image last wrote (null: write again)
+            public float scale;
+            public Vector2 size;        // its width / height then
+        }
+
         class Marker
         {
-            public VisualElement dot, bar, fill, bracket, emp, empFill;
-            public VisualElement shieldBar, shieldFill, armorFill;   // ship health pools, made on first use (DrawPools)
+            public MarkerImage dot, bar, fill, bracket, emp, empFill;
+            public MarkerImage shieldBar, shieldFill, armorFill;   // another player's pools, made on first use (DrawPools)
             public Label distance;
             public Label pilot;   // another player's name over their marker, made on first use (DrawPilotName)
             public bool used;
@@ -57,9 +68,13 @@ namespace GoF2Remake.UI
         readonly VisualElement arcBox, safeBox;   // the arcs' 0 x 0 box at the screen centre, the HUD's safe area
         readonly Texture2D[] lockFrames = new Texture2D[24];
         readonly Dictionary<Object, Marker> markers = new Dictionary<Object, Marker>();
+
         readonly List<WeaponSystem.LeadProfile> leadProfiles = new List<WeaponSystem.LeadProfile>();
-        readonly List<VisualElement> leadMarkers = new List<VisualElement>();
+
+        readonly List<MarkerImage> leadMarkers = new List<MarkerImage>();
+
         readonly TurretTargeting.HudLeadMotion leadMotion = new TurretTargeting.HudLeadMotion();
+
         readonly TurretTargeting.HudLeadDisplay leadDisplay = new TurretTargeting.HudLeadDisplay();
         readonly Dictionary<string, Texture2D> textures = new Dictionary<string, Texture2D>();
         // 3: the player's wingmen (remake #216): the friend images, tinted (FactionTextures).
@@ -171,8 +186,7 @@ namespace GoF2Remake.UI
                     var at = TurretTargeting.Intercept(locked, locked.transform.position, health.transform.position, gun.speedUnitsPerMs, gun.lifetimeMs);
                     if (Project(cam, at, origin, centre, out var p, out _))
                     {
-                        leadMark.style.left = p.x;
-                        leadMark.style.top = p.y;
+                        Place(leadMark, p.x, p.y);
                         shown = true;
                     }
                 }
@@ -185,8 +199,10 @@ namespace GoF2Remake.UI
             for (int i = 0; i < 24; i++) lockFrames[i] = Tex($"lock_{i:00}");
             layer = root.Q("combatMarkers");
             lockRing = root.Q("lockRing");
-            leadMark = new VisualElement { pickingMode = PickingMode.Ignore };   // remake: Settings.TargetLead
+            leadMark = new VisualElement { pickingMode = PickingMode.Ignore, usageHints = UsageHints.DynamicTransform };   // remake: Settings.TargetLead
             leadMark.AddToClassList("lead-mark");
+            leadMark.style.left = 0f;   // placed by its translate (Place); its rotate turns about its centre, not the offset
+            leadMark.style.top = 0f;
             lockRing.parent?.Add(leadMark);
             lockPlate = root.Q("lockPlate");
             lockClass = root.Q("lockClass");
@@ -227,6 +243,25 @@ namespace GoF2Remake.UI
             e.style.height = tex.height;
         }
 
+        /// <summary>A marker's image at 'scale' of its size, written only when it changed (MarkerImage).</summary>
+        static void Image(MarkerImage e, Texture2D tex, float scale = 1f)
+        {
+            if (tex == null || (tex == e.tex && scale == e.scale)) return;
+            e.tex = tex;
+            e.scale = scale;
+            e.size = new Vector2(tex.width * scale, tex.height * scale);
+            e.style.backgroundImage = new StyleBackground(tex);
+            e.style.width = e.size.x;
+            e.style.height = e.size.y;
+        }
+
+        static void Show(MarkerImage e, bool on)
+        {
+            if (e.shown == on) return;
+            e.shown = on;
+            e.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
+        }
+
         /// <summary>The markers move every frame: by their translate, which only changes their transform, not their left / top,
         /// which ran the panel's layout every frame (absolute elements are laid out too).</summary>
         static void Place(VisualElement e, float x, float y) => e.style.translate = new Translate(x, y);
@@ -248,9 +283,9 @@ namespace GoF2Remake.UI
             e.style.top = y;
         }
 
-        VisualElement NewImage()
+        MarkerImage NewImage()
         {
-            var e = new VisualElement { pickingMode = PickingMode.Ignore, usageHints = UsageHints.DynamicTransform };
+            var e = new MarkerImage { pickingMode = PickingMode.Ignore, usageHints = UsageHints.DynamicTransform };
             e.AddToClassList("nav-abs");
             e.style.display = DisplayStyle.None;
             layer.Add(e);
@@ -424,10 +459,12 @@ namespace GoF2Remake.UI
             if (gone != null) foreach (var k in gone) markers.Remove(k);
         }
 
+
         void HideLeadMarkers(int from)
         {
             for (int i = from; i < leadMarkers.Count; i++) Show(leadMarkers[i], false);
         }
+
 
         // A lightweight non-interactive ring per projectile profile, reused across frames.
         void DrawLeadMarkers(CombatRadar radar, Camera cam, Vector2 origin, Vector2 centre)
@@ -461,7 +498,7 @@ namespace GoF2Remake.UI
                         var smoothed = leadDisplay.Smooth(profile, targetPosition, point, dt, remote);
                         if (Project(cam, smoothed, origin, centre, out var filtered, out _)) p = filtered;
                         else leadDisplay.Forget(profile); // fall back to the visible raw point; do not carry stale history
-                        VisualElement marker;
+                        MarkerImage marker;
                         if (used == leadMarkers.Count)
                         {
                             marker = NewImage();
@@ -588,10 +625,8 @@ namespace GoF2Remake.UI
                 };
                 if (tex != null)
                 {
-                    float w = tex.width * look.scale, h = tex.height * look.scale;
-                    m.dot.style.backgroundImage = new StyleBackground(tex);
-                    m.dot.style.width = w;
-                    m.dot.style.height = h;
+                    Image(m.dot, tex, look.scale);
+                    float w = m.dot.size.x, h = m.dot.size.y;
                     Place(m.dot, p.x - w / 2f, p.y - look.rise - h / 2f);
                     m.top = p.y - look.rise - h / 2f;
                 }
@@ -655,7 +690,7 @@ namespace GoF2Remake.UI
         /// <summary>Radar::draw (ship_combat.md 7.2): a near ship's EMP bar 8 px under its hull bar while EMP &lt; max.</summary>
         void DrawEmp(Marker m, float emp)
         {
-            bool on = m.bar.style.display.value == DisplayStyle.Flex && emp < 1f;
+            bool on = m.bar.shown && emp < 1f;
             Show(m.emp, on);
             Show(m.empFill, on);
             if (!on) return;
@@ -668,12 +703,12 @@ namespace GoF2Remake.UI
             m.empFill.style.width = Mathf.Clamp01(emp) * 110f;
         }
 
-        /// <summary>Remake: a ship's shield bar 11 px above its hull bar, retaining the hull's
-        /// bar's faction colour with their armor over it in yellow (Player::damage takes shield, then armor, then hull). A pool of -1 isn't
+        /// <summary>Remake (multiplayer): another player's shield bar 11 px above their hull bar, and the hull bar in the status
+        /// bar's red with their armor over it in yellow (Player::damage takes shield, then armor, then hull). A pool of -1 isn't
         /// there; with neither the marker stays as DrawShip drew it.</summary>
         void DrawPools(Marker m, float shield, float armor, bool locked)
         {
-            bool bar = m.bar.style.display.value == DisplayStyle.Flex;
+            bool bar = m.bar.shown;
             if (!bar || shield < 0f && armor < 0f) { HidePools(m); return; }
             if (m.shieldBar == null)
             {
@@ -688,6 +723,7 @@ namespace GoF2Remake.UI
             // Preserve DrawShip's faction-coloured hull fill, even with shields or armor.
             // The cyan shield and yellow armor remain independent overlays.
             m.fill.style.height = 6f;
+            m.fill.tex = null;   // written past Image: DrawShip's faction fill goes back on next frame
             bool hasShield = shield >= 0f;
             Show(m.shieldBar, hasShield);
             Show(m.shieldFill, hasShield);
@@ -732,7 +768,7 @@ namespace GoF2Remake.UI
             Show(m.dot, onScreen || !Vr.VrMode.Enabled);   // VR: no off-screen boxes on the ellipse
             var tex = !onScreen ? Tex(voidCrate ? "crate_off_void" : "crate_off") : near ? Tex("bracket") : Tex("crate_dot");
             Image(m.dot, tex);
-            if (tex != null) Place(m.dot, p.x - tex.width / 2f, p.y - tex.height / 2f);
+            if (tex != null) Place(m.dot, p.x - m.dot.size.x / 2f, p.y - m.dot.size.y / 2f);
         }
 
         /// <summary>A gas cloud (Radar::draw): on screen the white diamond 0x4f1 with the distance under it while locked; off
@@ -749,7 +785,7 @@ namespace GoF2Remake.UI
             if (!dot) return;
             var tex = onScreen ? Tex("crate_dot") : Tex("cloud_off");
             Image(m.dot, tex);
-            if (tex != null) Place(m.dot, p.x - tex.width / 2f, p.y - tex.height / 2f);
+            if (tex != null) Place(m.dot, p.x - m.dot.size.x / 2f, p.y - m.dot.size.y / 2f);
             if (onScreen && locked)
             {
                 m.distance.text = Navigation.FormatDistance((world - camPos).magnitude / M);

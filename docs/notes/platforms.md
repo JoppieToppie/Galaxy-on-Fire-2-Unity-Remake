@@ -383,6 +383,8 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   but redoes all of IL2CPP. A cancelled build seems to lose the shader it was on: Hull started over on 2026-10-31 (2884 of 4232).
   Not stripped, they are live: SSAO, both main-light shadow keywords, soft shadows, UberPost's effects (the photo tools use
   them). `PaniniProjection ... stripped` in a player's log is URP's own (it was never in the build).
+  Hull's `_GOF2_WRECK` (2026-11-30, a multi_compile: set only on runtime copies) doubles its ForwardLit, DepthOnly and
+  DepthNormals variants; never strip it (the wrecks and warp-ins would draw uncut). Not measured.
   **Backend profiles** (`BuildProfilesBuilder`, GoF2 > Build > Backend Build Profiles, 2026-10-31): a build compiles every
   shader once per graphics API, so each platform has a profile per backend beside its multiple-backend one, which keeps its
   name and the project's list: Linux (OpenGLCore, then Vulkan, automatic), Linux Vulkan, Linux OpenGL; Windows (D3D12, D3D11),

@@ -192,9 +192,10 @@ namespace GoF2Remake
 
         public const float AndroidFullScale = 0.94f;
 
-        /// <summary>The MSAA samples URP gets for the ones picked (after the temporal upscalers' 1): as picked. (Android's
-        /// 100 % with MSAA off got 2x from 2026.10.24 until AppliedRenderScale took over, #163.)</summary>
-        public static int AppliedMsaa(int picked, float pickedScale, bool android, bool temporal) => picked;
+        /// <summary>The MSAA samples URP gets for the ones picked (after the temporal upscalers' 1): as picked, at most 4x on
+        /// phones ('mobile': 8x is a tile-based GPU's worst case, and many don't support it). (Android's 100 % with MSAA off
+        /// got 2x from 2026.10.24 until AppliedRenderScale took over, #163.)</summary>
+        public static int AppliedMsaa(int picked, float pickedScale, bool mobile, bool temporal) => mobile ? Mathf.Min(picked, 4) : picked;
 
         // ---- upscaler ----------------------------------------------------------------------------------------
 
@@ -217,7 +218,7 @@ namespace GoF2Remake
             // STP, DLSS and FSR 2+ are temporal: URP's temporal anti-aliasing path, which needs MSAA off
             // (UniversalCameraData.IsTemporalAAEnabled). Only set when it changes (a change can rebuild render targets).
             bool temporal = IsTemporal(upscaler);
-            int msaa = AppliedMsaa(temporal ? 1 : Settings.Msaa > 0 ? Settings.Msaa : defaultMsaa, PickedRenderScale, Android, temporal);
+            int msaa = AppliedMsaa(temporal ? 1 : Settings.Msaa > 0 ? Settings.Msaa : defaultMsaa, PickedRenderScale, Application.isMobilePlatform, temporal);
             if (urp.msaaSampleCount != msaa) urp.msaaSampleCount = msaa;
             // The Post-process AA option (SMAA / FXAA / off) on the screen cameras; after the MSAA and the upscaler, which
             // decide whether the station camera can take TAA.
@@ -615,6 +616,13 @@ namespace GoF2Remake
                     bloom.active = Settings.Bloom;
                     // The strength option scales the profile asset's own intensity ('p' is this volume's runtime copy).
                     if (v.sharedProfile.TryGet(out Bloom own)) bloom.intensity.value = own.intensity.value * Settings.BloomStrength;
+                    // Phones (tile-based GPUs): each bloom mip is a pass with a store and a load; fewer, smaller, cheaper ones.
+                    if (Application.isMobilePlatform)
+                    {
+                        bloom.highQualityFiltering.Override(false);
+                        bloom.downscale.Override(BloomDownscaleMode.Quarter);
+                        bloom.maxIterations.Override(4);
+                    }
                 }
                 if (!p.TryGet(out ColorAdjustments color)) color = p.Add<ColorAdjustments>();
                 color.postExposure.overrideState = true;

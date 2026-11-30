@@ -55,6 +55,8 @@ namespace GoF2Remake.Visuals
         TrailRenderer[] trails;
         Material trailMaterial;
         float level = -1f;
+        float writtenLevel = float.NaN;   // what the renderers' block last got (NaN: write next frame)
+        Color writtenColor;
         World.SpaceLevel spaceLevel;
         bool inStation;      // the docked station scene: hangar flights (arriving, leaving) never leave a trail
 
@@ -63,6 +65,7 @@ namespace GoF2Remake.Visuals
             if (trails == null) BuildTrails();
             renderers = GetComponent<Renderer>() != null ? new[] { GetComponent<Renderer>() } : new Renderer[0];
             block ??= new MaterialPropertyBlock();
+            writtenLevel = float.NaN;
             if (drive == null) drive = new EngineDrive(transform); else drive.Reset();
             inStation = EngineDrive.IsStationModel(transform);
             spaceLevel = inStation ? null : FindAnyObjectByType<World.SpaceLevel>();
@@ -137,14 +140,21 @@ namespace GoF2Remake.Visuals
             // is steady like the game's own engine glow: dark on the pad, lit through the take-off and all flight.
             if (inStation && off >= 0f && engineState != null && !engineState.activeInHierarchy) target = off;
             level = level < 0f ? target : Mathf.Lerp(level, target, 1f - Mathf.Exp(-dt * response));
-            block.SetFloat(GlowId, level);
-            block.SetColor(ColorId, color);
-            foreach (var r in renderers) if (r != null) r.SetPropertyBlock(block);
+            // Written only when it changed: a steady glow (cruising, parked) set every renderer's block every frame.
+            bool changed = level != writtenLevel || !color.Equals(writtenColor);
+            if (changed)
+            {
+                writtenLevel = level;
+                writtenColor = color;
+                block.SetFloat(GlowId, level);
+                block.SetColor(ColorId, color);
+                foreach (var r in renderers) if (r != null) r.SetPropertyBlock(block);
+            }
             // The trail while boosting or travelling (above full throttle), as bright as the glow.
             if (trails != null && trails.Length > 0)
             {
                 bool emit = d > 1.05f && gameObject.activeInHierarchy && !TrailSuppressed;
-                if (trailMaterial != null) trailMaterial.SetFloat(GlowId, Mathf.Max(full, level) * trailBrightness);
+                if (changed && trailMaterial != null) trailMaterial.SetFloat(GlowId, Mathf.Max(full, level) * trailBrightness);
                 foreach (var t in trails) if (t != null && t.emitting != emit) t.emitting = emit;
             }
         }

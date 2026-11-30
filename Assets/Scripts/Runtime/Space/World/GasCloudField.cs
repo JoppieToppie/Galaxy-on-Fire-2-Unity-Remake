@@ -65,11 +65,13 @@ namespace GoF2Remake.World
         /// so a hull swap's turrets are found.</summary>
         PlayerTurret FindTurret()
         {
-            var all = PlayerTurret.On(ship != null ? ship.gameObject : null);
+            var all = turrets;
+            PlayerTurret.On(ship != null ? ship.gameObject : null, all);
             foreach (var t in all) if (t.InTurretView) return t;
             foreach (var t in all) if (t.IsCollector) return t;
             return all.Count > 0 ? all[0] : null;
         }
+        readonly List<PlayerTurret> turrets = new List<PlayerTurret>();   // FindTurret's scratch list
         AudioSource sfx;
         AudioClip[] collected;
 
@@ -235,8 +237,12 @@ namespace GoF2Remake.World
         {
             float dtMs = Time.deltaTime * 1000f;
             if (dtMs <= 0f) return;
-            turret = FindTurret();
             FlushMessage(dtMs);
+            // Only burst clouds' sparks use the turret (PlasmaInRange finds none without one either): no look-up meanwhile.
+            bool active = false;
+            foreach (var c in clouds) if (c.exploded && !c.done) { active = true; break; }
+            if (!active) return;
+            turret = FindTurret();
             bool collecting = turret != null && turret.IsCollector && turret.InTurretView;
             var gun = turret != null ? turret.GunPosition : ship != null ? ship.transform.position : Vector3.zero;
             foreach (var c in clouds)

@@ -9,8 +9,8 @@
 // collision, nothing a multiplayer copy sees (each game breaks its own copy). Remake (2026-11-11, Chorus's wreck
 // materials, MF_WreckBurn and the masters' Dissolve): on the hull shader the pieces glow where they burn ("burn", cooling
 // over the first half) and disintegrate over the last 40 % with a glowing edge instead of shrinking (HullWreck.hlsl,
-// _WreckFx per piece); shadows off once they do. With a "burnMap" (2026-11-11, MF_WreckBurn) the burn is Chorus's own from
-// that noise (_WreckBurnMap / _WreckBurn, the temperature in _WreckBurnColor.a; HullWreck.hlsl HullWreckBurn).
+// _WreckFx per piece, on WreckVariant copies of their materials); shadows off once they do. With a "burnMap" (2026-11-11,
+// MF_WreckBurn) the burn is Chorus's own from that noise (_WreckBurnMap / _WreckBurn, the temperature in _WreckBurnColor.a; HullWreck.hlsl HullWreckBurn).
 
 using System.Collections.Generic;
 using GoF2Remake.Data;
@@ -19,6 +19,7 @@ using UnityEngine;
 
 namespace GoF2Remake.World
 {
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public class WreckBreakup : MonoBehaviour
     {
         class Piece
@@ -95,6 +96,12 @@ namespace GoF2Remake.World
             foreach (var r in renderers)
             {
                 var piece = new Piece { t = r.transform, r = r, hull = OnHullShader(r) };
+                if (piece.hull)
+                {
+                    var ms = r.sharedMaterials;
+                    for (int i = 0; i < ms.Length; i++) ms[i] = WreckVariant(ms[i]);
+                    r.sharedMaterials = ms;
+                }
                 var mesh = r.TryGetComponent<MeshFilter>(out var mf) && mf.sharedMesh != null ? mf.sharedMesh.bounds : r.localBounds;
                 piece.cells = BurnTiling / Mathf.Max(1e-4f, Mathf.Max(mesh.size.x, Mathf.Max(mesh.size.y, mesh.size.z)));
                 var out_ = r.bounds.center - all.center;
@@ -113,6 +120,38 @@ namespace GoF2Remake.World
                 pieces[i].burn.SetBurning(true);
             }
             Paint();
+        }
+
+        /// <summary>GoF2/Hull's wreck variant (HullWreck.hlsl): the burn and the cut are compiled into it alone, so the other
+        /// hulls draw without a discard (tile GPUs lose their early depth test over one).</summary>
+        public const string WreckKeyword = "_GOF2_WRECK";
+        static readonly Dictionary<Material, Material> Variants = new Dictionary<Material, Material>();
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            foreach (var v in Variants.Values) if (v != null) Destroy(v);
+            Variants.Clear();
+        }
+
+        /// <summary>'m' with WreckKeyword on (a property block can't set a keyword): one copy per material, shared by every
+        /// piece and warp-in (their numbers stay in their property blocks), so none to destroy with them.</summary>
+        public static Material WreckVariant(Material m)
+        {
+            if (m == null || m.IsKeywordEnabled(WreckKeyword)) return m;
+            if (Variants.TryGetValue(m, out var v) && v != null) return v;
+            // (materials gone, the mods reloaded: their copies go too)
+            var gone = new List<Material>();
+            foreach (var kv in Variants) if (kv.Key == null) gone.Add(kv.Key);
+            foreach (var k in gone)
+            {
+                if (Variants[k] != null) { if (Application.isPlaying) Destroy(Variants[k]); else DestroyImmediate(Variants[k]); }
+                Variants.Remove(k);
+            }
+            v = new Material(m) { name = m.name };
+            v.EnableKeyword(WreckKeyword);
+            Variants[m] = v;
+            return v;
         }
 
         static bool OnHullShader(Renderer r)

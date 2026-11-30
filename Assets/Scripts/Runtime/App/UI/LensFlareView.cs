@@ -52,8 +52,15 @@ namespace GoF2Remake.UI
             var tex = new[] { Tex("flare_0"), Tex("flare_1"), Tex("flare_2") };
             for (int i = 0; i < Elements.Length; i++)
             {
-                var e = new VisualElement { pickingMode = PickingMode.Ignore };
+                var e = new VisualElement { pickingMode = PickingMode.Ignore, usageHints = UsageHints.DynamicTransform };
                 e.AddToClassList("lens-flare-image");
+                // Placed and sized by translate + scale from the top left of an ImageWidth square: left / top / width /
+                // height ran the panel's layout every frame.
+                e.style.left = 0f;
+                e.style.top = 0f;
+                e.style.width = ImageWidth;
+                e.style.height = ImageWidth;
+                e.style.transformOrigin = new TransformOrigin(0f, 0f);
                 if (tex[Elements[i].image] != null) e.style.backgroundImage = new StyleBackground(tex[Elements[i].image]);
                 layer.Add(e);
                 images[i] = e;
@@ -87,10 +94,8 @@ namespace GoF2Remake.UI
                 if (!on) continue;
                 float s = el.size * w;
                 var p = centre + (sun - centre) * el.t;
-                e.style.left = p.x - s * 0.5f;
-                e.style.top = p.y - s * 0.5f;
-                e.style.width = s;
-                e.style.height = s;
+                e.style.translate = new Translate(p.x - s * 0.5f, p.y - s * 0.5f);
+                e.style.scale = new Scale(new Vector3(s / ImageWidth, s / ImageWidth, 1f));
                 e.style.unityBackgroundImageTintColor = new Color(colour.r, colour.g, colour.b, GammaAlpha(Mathf.Min(alpha, 255f) / 255f) * backdrop.flareShown);
             }
             bool glareOn = I > 0f;
@@ -99,6 +104,8 @@ namespace GoF2Remake.UI
         }
 
         /// <summary>A gamma-space blend's alpha for the linear-space UI (the same result over black).</summary>
-        static float GammaAlpha(float a) => QualitySettings.activeColorSpace == ColorSpace.Linear ? Mathf.Pow(a, 2.2f) : a;
+        float GammaAlpha(float a) => linear ? Mathf.Pow(a, 2.2f) : a;
+
+        readonly bool linear = QualitySettings.activeColorSpace == ColorSpace.Linear;   // read once, not per image per frame
     }
 }

@@ -10,7 +10,7 @@
 //             have passed (the first after 3 s); the nearest candidate within range, the unreachable one only when nothing
 //             else is nearer; running into a limit keeps the target until the next pick, which then prefers another.
 // The aim point: the target's position + its heading * 1500 units (the lead both use). Remake (#354, Settings.TurretLeadAim,
-// off by default): ballistic lead from the class-appropriate combat aim point, by its measured speed and the shot's.
+// off by default): a ballistic lead from the nearest point of its hull, by its measured speed and the shot's.
 
 using System;
 using System.Collections.Generic;
@@ -25,9 +25,12 @@ namespace GoF2Remake.Flight
         public const float PickMs = 3000f, LeadUnits = 1500f;
         const float TeleportSpeed = 5000f, MaxVelocitySampleSeconds = 0.5f;
         sealed class Motion { public Vector3 position, velocity; public float time; public int frame; }
+
         // Native shared acceleration estimates, sampled at most every 80 ms per target.
         public const bool NativeAccelerationLead = true;
+
         const float AccelInterval = 0.08f, AccelMaxGap = 0.55f, AccelMax = 600f;
+
         // Direction changes invalidate constant-acceleration extrapolation. Keep a per-target
         // holdoff so rapid alternating thrust cannot rebuild confidence between reversals.
         public struct AccelerationGuard
@@ -49,6 +52,7 @@ namespace GoF2Remake.Flight
             }
         }
 
+
         sealed class AccelMotion
         {
             public Vector3 position, previousVelocity, velocity, acceleration;
@@ -57,8 +61,11 @@ namespace GoF2Remake.Flight
             public bool hasVelocity;
             public AccelerationGuard guard;
         }
+
         static readonly Dictionary<Target, AccelMotion> accelerations = new Dictionary<Target, AccelMotion>();
+
         static double nextAccelSweep;
+
         public bool accelerationLead;
         static readonly Dictionary<Target, Motion> motions = new Dictionary<Target, Motion>();
         static readonly List<Target> gone = new List<Target>();
@@ -75,6 +82,7 @@ namespace GoF2Remake.Flight
         public float intervalMs = PickMs;
         /// <summary>May 't' be picked at all (hostility, cloak, radar-hidden...). Null = any.</summary>
         public Func<Target, bool> Candidate;
+
         /// <summary>Sensor contact, checked on acquisition and every frame of retention.</summary>
         public Func<Target, bool> Sensor;
         /// <summary>Its distance in metres from 'from' (default: to its position), given the best distance so far (metres);
@@ -102,12 +110,22 @@ namespace GoF2Remake.Flight
             if (pickAtOnce) pickMs = intervalMs;
         }
 
+        /// <summary>Remake (performance): a Timed pick's first one comes up to a quarter interval early, so the turrets made in
+        /// one frame (a capital ship's) don't all pick in the same frame every 3 s. UnityEngine.Random: not the seeded game
+        /// RNG, so layouts are unaffected.</summary>
+        public void StaggerFirstPick()
+        {
+            if (rule == Rule.Timed) pickMs = UnityEngine.Random.Range(0f, intervalMs * 0.25f);
+        }
+
+
         /// <summary>Only the four explicitly classified large hulls use nearest-surface aim.</summary>
         public static bool UsesHullSurface(string shipClass) =>
             string.Equals(shipClass, Modding.ShipClassRules.Freighter, StringComparison.OrdinalIgnoreCase) ||
             string.Equals(shipClass, Modding.ShipClassRules.Frigate, StringComparison.OrdinalIgnoreCase) ||
             string.Equals(shipClass, Modding.ShipClassRules.Cruiser, StringComparison.OrdinalIgnoreCase) ||
             string.Equals(shipClass, Modding.ShipClassRules.Carrier, StringComparison.OrdinalIgnoreCase);
+
 
         /// <summary>Shared offensive aim point for fighters and all turret owners, based on the target, not the shooter.
         /// Unclassified ships aim at their collision-hull centre; non-ship targets retain the turret's old hull aim.</summary>
@@ -125,10 +143,10 @@ namespace GoF2Remake.Flight
         /// <summary>The player's lead point: where the target will be (its position + heading * 1500 units).</summary>
         public static Vector3 LeadPoint(Target t) => t.transform.position + t.transform.forward * LeadUnits * M;
 
-        /// <summary>Legacy heading lead from the class-appropriate aim point, for a particular turret muzzle.</summary>
+        /// <summary>Lead from the nearest point on the target's real collision meshes, for a particular turret muzzle.</summary>
         public static Vector3 LeadPoint(Target t, Vector3 from) => CombatAimPoint(t, from) + t.transform.forward * LeadUnits * M;
 
-        /// <summary>Ballistic lead to the class-appropriate aim point, using projectile speed and lifetime.</summary>
+        /// <summary>Ballistic lead to a target's nearest hull point, using the projectile's speed and lifetime.</summary>
         public Vector3 LeadPoint(Target t, Vector3 from, float projectileSpeedUnitsPerMs, float projectileLifetimeMs) =>
             t == null ? Vector3.zero : !Settings.TurretLeadAim ? (t.isShip ? LeadPoint(t, from) : LeadPoint(t))
             : LeadPoint(t, CombatAimPoint(t, from), from, projectileSpeedUnitsPerMs, projectileLifetimeMs);
@@ -147,6 +165,7 @@ namespace GoF2Remake.Flight
             return aimPoint + velocity * flightSeconds;
         }
 
+
         /// <summary>One bounded motion estimate per target, shared by native turrets and SMEP fighters.
         /// A newly acquired or discontinuously moving target falls back to the caller's original aim.</summary>
         internal static bool TryPredictedLead(Target target, Vector3 aimPoint, Vector3 from, float speed, float lifetime, out Vector3 point)
@@ -160,6 +179,7 @@ namespace GoF2Remake.Flight
             return true;
         }
 
+
         /// <summary>Pure ballistic prediction, in metres and seconds. Return the direct aim when no
         /// reachable linear intercept exists; use linear lead if the bounded acceleration solver fails.</summary>
         public static Vector3 PredictIntercept(Vector3 relative, Vector3 velocity, Vector3 acceleration, float speed, float lifetime)
@@ -168,6 +188,7 @@ namespace GoF2Remake.Flight
             float linearTime = InterceptSeconds(relative, velocity, speed, lifetime);
             return PredictFromLinearTime(relative, velocity, acceleration, speed, lifetime, linearTime);
         }
+
 
         /// <summary>HUD prediction must distinguish a reachable intercept from the turret's direct-aim fallback.</summary>
         public static bool TryIntercept(Vector3 relative, Vector3 velocity, Vector3 acceleration, float speed, float lifetime, out Vector3 point)
@@ -181,9 +202,11 @@ namespace GoF2Remake.Flight
             return true;
         }
 
+
         /// <summary>A lead is advisory, not permission to inflict damage. Friendly, squad and protected
         /// players can be tracked exactly like other live scanner contacts.</summary>
         public static bool HudLeadEligible(Target t) => t != null && t.Targetable && !t.cloaked;
+
 
         /// <summary>Per-HUD, per-frame motion estimator. Separate from the 80 ms shared NPC/turret cache.
         /// Remote targets are sampled at their interpolated render pose, not at irregular packet arrival times.</summary>
@@ -278,6 +301,7 @@ namespace GoF2Remake.Flight
             }
         }
 
+
         /// <summary>Display-only smoothing of the lead offset relative to the target's current world position.
         /// Each ballistic profile has its own history; only profiles visible on consecutive frames are blended.
         /// No screen-space filtering, so camera motion and target translation do not introduce extra lag.</summary>
@@ -318,6 +342,7 @@ namespace GoF2Remake.Flight
             }
         }
 
+
         static Vector3 PredictFromLinearTime(Vector3 relative, Vector3 velocity, Vector3 acceleration, float speed, float lifetime, float linearTime)
         {
             Vector3 linear = relative + velocity * linearTime;
@@ -337,6 +362,7 @@ namespace GoF2Remake.Flight
             }
             return linear;
         }
+
 
         static AccelMotion SampleAcceleration(Target target)
         {

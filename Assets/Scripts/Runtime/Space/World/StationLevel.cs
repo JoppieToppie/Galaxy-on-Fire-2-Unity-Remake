@@ -379,6 +379,7 @@ namespace GoF2Remake.World
 
         GameObject turret, hardpoints;
         string turretItems = "";
+        readonly Hangar.EquipmentWatch turretWatch = new Hangar.EquipmentWatch();   // RefreshTurret's inputs
 
         readonly List<HangarTraffic.Parked> parkedShips = new List<HangarTraffic.Parked>();
 

@@ -259,7 +259,9 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   `_Livery*` on copies (`GoF2/Hull`: its own `HullInput.hlsl`, a copy of URP's LitInput with the livery / decal values
   in UnityPerMaterial, and `GoF2LiveryMask` in `HullForwardPass.hlsl`). **Decals**: M_ShipModules_Decals_Parent: the
   mask's R x colour 1 + G x colour 2 + B x the border, A coverage, on materials marked `"decal": "insignia" | "type"`
-  (`_DecalParams`, `_DecalColor1..3`; colour slot properties `decal1..3`, `livery`). **Engine trails**
+  (`_DecalParams`, `_DecalColor1..3`; colour slot properties `decal1..3`, `livery`); no decal: the copy's passes off
+  (`SetShaderPassEnabled`, 2026-11-30; before, a `clip(-1)` put a discard into every hull variant). Both compiled only
+  into the mods' variant (`_GOF2_PBR`: kit parts are mod materials). **Engine trails**
   (`Modding.Es2Trails` + `GoF2/ModEs2Trail`, driven by `Es2EngineVfx`): EVERSPACE 2's 13 customization trails
   (DT_ShipExhaustParticles; BP_Ship_Player.UpdateEngineTrails: ThrustParticlesID at the engine sockets, BoostParticlesID
   at the booster sockets) decompiled from their Niagara VM scripts, curves and renderers and their materials' compiled

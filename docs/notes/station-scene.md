@@ -19,6 +19,11 @@ slots, ship heights, fighters per race, music) are in `StationTables`.
   - 0..N parked ships: 70 % of the hangar's race, 30 % a random race or pirates.
   - Camera: the phone table, relative to the ship; FOV 0.8 rad vertical; slow random position drift.
   - Lighting: one fixed light from the camera side, a flat per-race ambient, and fog in Vossk hangars.
+  - The details panel's and item window's turning ship (`ShipPreview`, see shop.md) has its camera off and draws it on
+    demand (`RenderNow`, remake 2026-11-30, phone GPU cost: a second URP camera with 2x MSAA every frame, the PC's mip
+    chain rebuilt each frame): on a new ship (and its next two frames, while its Start runs), a new texture size, a
+    turn by drag or fling, the details panel's slow spin at most 30 times a second (unscaled time), or a lost texture.
+    A ship's own part animations stand still between turns.
   - Depth of field (remake option, Graphics "Hangar depth of field", `Settings.HangarDepthOfField`, off by default (it
     was on except on phones until 2026-10); `StationLevel.SetupDepthOfField` / `UpdateDepthOfField`): URP's DoF on a
     volume of its own (layer 26, only in the station camera's volume mask, so the star map and the item window stay
@@ -66,7 +71,10 @@ slots, ship heights, fighters per race, music) are in `StationTables`.
     (`StationMenu.OnNavigate`, trickle-down on the root, stops every one), so keyboard players walked hidden rows and
     Enter opened chats they couldn't see. Closed, the rows' first 40 units stay beside the tab at opacity 0: their
     picking is off then, and a row keeping the focus (closed with the mouse) gives it up.
-  - Lighting: the system's sun, with skybox ambient.
+  - Lighting: the system's sun, with skybox ambient. Its realtime shadows (`ApplyLoungeLighting`, remake, 2026-11-30, phone
+    GPU cost: a static room's shadow map drawn every frame) follow the detail distance: soft from High on, hard at
+    Medium, none at Low (the Low preset, Android's default; the rooms keep the original's baked `_shadow_alpha` layers).
+    The room's `_add` / `_alpha` parts and any transparent-queue renderer (a mod bar's) cast none.
   - Anti-aliasing (remake, `StationLevel.ApplyAntialiasing`, both rooms): URP's TAA on the station camera, SMAA when a temporal
     upscaler (DLSS / FSR 2+ / STP) is active or MSAA is on (with the Post-process AA option at SMAA, its default; FXAA, TAA
     and Off as picked, `ScreenAntialiasing` registers the camera as preferring TAA); the thin glossy parts (the Nivelian bar stools, the Midorian

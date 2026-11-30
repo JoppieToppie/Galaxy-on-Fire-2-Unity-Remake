@@ -11,6 +11,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using GoF2Remake.Visuals;
 using UnityEngine;
 
@@ -180,7 +181,7 @@ namespace GoF2Remake.Flight
         /// <summary>Remake: the hull of MeshColliders shots hit instead of the cube / boxes (HullCollision), null = none.</summary>
         [NonSerialized] public HullBody hull;
         /// <summary>Shots test the hull (HullCollision.Cast), not the cube / boxes.</summary>
-        public bool HasHull => hull != null && hull.Collides;   // not taken by the ship collision mode (Mixed: a flyable ship's; Original: any): the cube / boxes
+        public bool HasHull { [MethodImpl(MethodImplOptions.AggressiveInlining)] get => hull != null && hull.Collides; }   // not taken by the ship collision mode (Mixed: a flyable ship's; Original: any): the cube / boxes
         /// <summary>Remake: a target with a hull is also hit by a shot passing within this many metres of its centre (0 = only
         /// the hull): the player's ship, its collision probe (PlayerCollision), as its real shape alone was too thin a target.</summary>
         [NonSerialized] public float hitSphereRadius;
@@ -212,10 +213,10 @@ namespace GoF2Remake.Flight
         /// mod's ore (remake mods' orbit "ores") is no game ore, and ore + 11 was whatever item came 11 numbers after it.</summary>
         public int CoreItem => oreItem == 217 ? 218 : oreItem >= 154 && oreItem <= 164 ? oreItem + 11 : -1;
 
-        public bool Alive => hitpoints != null ? hitpoints.Alive : hp > 0f;
-        public float HullFraction => hitpoints != null ? hitpoints.HullFraction : maxHp > 0f ? hp / maxHp : 0f;
+        public bool Alive { [MethodImpl(MethodImplOptions.AggressiveInlining)] get => hitpoints != null ? hitpoints.Alive : hp > 0f; }
+        public float HullFraction { [MethodImpl(MethodImplOptions.AggressiveInlining)] get => hitpoints != null ? hitpoints.HullFraction : maxHp > 0f ? hp / maxHp : 0f; }
         /// <summary>Active and alive (a valid target for NPCs).</summary>
-        public bool Targetable => Alive && isActiveAndEnabled && !untargetable;
+        public bool Targetable { [MethodImpl(MethodImplOptions.AggressiveInlining)] get => Alive && isActiveAndEnabled && !untargetable; }
 
         /// <summary>(target, damage, byNpc) after every hit, before the death check.</summary>
         public event Action<Target, int, bool> Damaged;
@@ -319,6 +320,7 @@ namespace GoF2Remake.Flight
         /// margin for the target still moving later in the frame. Every bullet was tested against every target with several
         /// engine calls per pair (the destroyed check, the transform, its position); this is plain arithmetic. A destroyed
         /// target: false.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool MayContain(Vector3 point, int frame)
         {
             float reach = BroadSphere(frame, out var centre);

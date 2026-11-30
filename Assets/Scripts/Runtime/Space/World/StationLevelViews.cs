@@ -79,7 +79,15 @@ namespace GoF2Remake.World
         void ApplyLoungeLighting()
         {
             SkyReflection.SetSystem(Layout);
-            OrbitBuilder.SetupLights(Layout, keyLight, null, sunIntensityAt2, sunShadows: LightShadows.Soft, gammaSun: false);   // the room's own shadows
+            // The room's own shadows. Remake (phone GPU cost): hard at Medium detail, none at Low (the Low preset, Android's
+            // default; the rooms carry the original's baked _shadow_alpha layers); soft from High on.
+            var shadows = Settings.DetailDistance switch { 0 => LightShadows.None, 1 => LightShadows.Hard, _ => LightShadows.Soft };
+            OrbitBuilder.SetupLights(Layout, keyLight, null, sunIntensityAt2, sunShadows: shadows, gammaSun: false);
+            // The additive / alpha layers (glows, the baked shadow layers, a custom room's transparents) cast nothing.
+            if (BarRoom != null)
+                foreach (var r in BarRoom.GetComponentsInChildren<Renderer>(true))
+                    if (r.name.Contains("_add") || r.name.Contains("_alpha") || (r.sharedMaterial != null && r.sharedMaterial.renderQueue > (int)RenderQueue.GeometryLast))
+                        r.shadowCastingMode = ShadowCastingMode.Off;
             RenderSettings.ambientMode = AmbientMode.Skybox;
             DynamicGI.UpdateEnvironment();
             if (customBar != null)

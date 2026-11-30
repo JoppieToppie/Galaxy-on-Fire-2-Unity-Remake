@@ -185,6 +185,8 @@ namespace GoF2Remake.Flight
         static readonly Collider[] overlaps = new Collider[32];
         SphereCollider probe;
 
+        Func<HullBody, bool> solid;
+
         /// <summary>A hull the ship collides with: an obstacle's (Active: it has volumes too, so a mod station's "collision":
         /// "none" has no hull contact either), not the gate the autopilot flies into, not the object being docked at (nor the
         /// station a docking target stands in for).</summary>
@@ -216,8 +218,9 @@ namespace GoF2Remake.Flight
             // And the ship's centre as a ray (the contributor's way), which can't start inside: a slanted face beside the path
             // already touches the half sphere where it starts. The nearer stop wins.
             float half = r * 0.5f, stop = float.MaxValue;
-            if (HullCollision.Sweep(lastPosition, pos, half, Solid, out float sphereHit)) stop = sphereHit - half;
-            if (HullCollision.Sweep(lastPosition, pos, 0.01f, Solid, out float centreHit)) stop = Mathf.Min(stop, centreHit - r);
+            solid ??= Solid;   // one delegate, not one per call
+            if (HullCollision.Sweep(lastPosition, pos, half, solid, out float sphereHit)) stop = sphereHit - half;
+            if (HullCollision.Sweep(lastPosition, pos, 0.01f, solid, out float centreHit)) stop = Mathf.Min(stop, centreHit - r);
             if (stop == float.MaxValue) return;
             transform.position = lastPosition + step / len * Mathf.Max(0f, stop);
         }
@@ -257,7 +260,7 @@ namespace GoF2Remake.Flight
         /// tests the ship's centre point, so half the hull sank into a station). Made once per model.</summary>
         float ProbeRadius()
         {
-            var ship = GetComponent<ShipController>();
+            if (ship == null) ship = GetComponent<ShipController>();
             var model = ship != null ? ship.visualModel : null;
             if (probe == null)
             {

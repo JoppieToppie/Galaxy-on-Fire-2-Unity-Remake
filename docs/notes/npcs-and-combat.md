@@ -55,7 +55,8 @@ simulates an orbit's traffic) and `ship_combat.md` (+ `Reference/tools/combat/co
   (hostile ships the player first, neutral / friendly ships the race-hostile ships: pirates / Void vs everyone, Terran
   vs Vossk, Nivelian vs Midorian); turn toward the target at `dt·48/65536` (like a handling-100 ship, no inertia); fire
   inside a ±0.0076 cone within ±35 000; circle away inside ±8000; boost 5 % per 5 s or after losing 40 %; re-roll the
-  target every 5 s. Same-race ships never target or hit each other. Remake option (Options > Gameplay "Smarter NPC
+  target every 5 s (a ship's first re-roll up to ~0.5 s early by its place in `Traffic.Ships`, 2026-11-30: a wave spawned
+  in one frame re-rolled in one frame, ~9 ms every 5 s for the benchmark's 100 ships). Same-race ships never target or hit each other. Remake option (Options > Gameplay "Smarter NPC
   targeting", `Settings.SmarterNpcTargeting`, off by default since 2026-10-18 (#121: players found the fights too easy;
   it was on), a session rule; players' report 2026-10-17: a raider group arriving ignored the patrols beside it and all
   seven shredded the player, since the player is first in every enemy list): a fighter takes the nearest target in its

@@ -345,7 +345,7 @@ namespace GoF2Remake.Data
                 s.lastArrivalHullPercent = 100;
             }
             if (HostSaves) { s.difficulty = hostDifficulty; s.economy = hostEconomy; s.savedGameRules = hostSavedGameRules; }   // the game's own, not the session's
-            Modding.ModSaves.Record(s, Database.Load());
+            Modding.ModSaves.Record(s, Database.Shared);   // Record only reads prices
             try
             {
                 Directory.CreateDirectory(Dir);

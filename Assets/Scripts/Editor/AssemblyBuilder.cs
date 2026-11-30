@@ -147,7 +147,10 @@ namespace GoF2Remake.EditorTools
                 if (e.scale != null && e.scale.Length == 3) root.transform.localScale = new Vector3(e.scale[0], e.scale[1], e.scale[2]);
 
                 if (e.lodDistances != null && e.lodDistances.Length > 0 && byLevel.Count > 0)
+                {
                     SetupLods(root, e, byLevel);
+                    PointCopiesAtHull(root);
+                }
 
                 string pack = string.IsNullOrEmpty(e.pack) ? "main" : e.pack;
                 string outPath = $"{OutRoot}/{pack}/{e.category}/{e.name}.prefab";
@@ -156,6 +159,59 @@ namespace GoF2Remake.EditorTools
                 return true;
             }
             finally { Object.DestroyImmediate(root); }
+        }
+
+        /// <summary>
+        /// The original's LOD meshes are, as converted, copies of LOD 0 (AutoLods.CopiedLevels, CLAUDE.md "Levels of
+        /// detail"): each such renderer gets its LOD 0 mesh instead, so the copied *_lod_N models are neither loaded nor
+        /// shipped. AutoLods.CopiedLevels still finds them (the same counts, bounds and place) and swaps in the made levels.
+        /// Their part is unpacked so the prefab keeps no link to the copy's per-mesh prefab. Returns the renderers changed.
+        /// </summary>
+        static int PointCopiesAtHull(GameObject root)
+        {
+            int n = 0;
+            foreach (var (lower, hull, _) in AutoLods.CopiedLevels(root.transform, root.GetComponent<LODGroup>().GetLODs()))
+            {
+                if (lower.sharedMesh == hull.sharedMesh) continue;
+                var part = PrefabUtility.GetOutermostPrefabInstanceRoot(lower.gameObject);
+                if (part != null && part != root)
+                    PrefabUtility.UnpackPrefabInstance(part, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+                lower.sharedMesh = hull.sharedMesh;
+                n++;
+            }
+            return n;
+        }
+
+        /// <summary>Menu "GoF2/Build/Assembled Prefabs: Share LOD 0 Meshes": PointCopiesAtHull on the prefabs as they are, in
+        /// place, so the hand edits a full rebuild would undo stay (the freighters' lights in every level, the Cronus).</summary>
+        [MenuItem("GoF2/Build/Assembled Prefabs: Share LOD 0 Meshes", priority = 242)]
+        public static void ShareLod0Meshes()
+        {
+            int prefabs = 0, renderers = 0;
+            var guids = AssetDatabase.FindAssets("t:Prefab", new[] { OutRoot });
+            try
+            {
+                for (int i = 0; i < guids.Length; i++)
+                {
+                    string path = AssetDatabase.GUIDToAssetPath(guids[i]);
+                    if (i % 10 == 0 && EditorUtility.DisplayCancelableProgressBar("GoF2", "Share LOD 0 meshes: " + path, (float)i / guids.Length)) break;
+                    var asset = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                    var group = asset != null ? asset.GetComponent<LODGroup>() : null;
+                    if (group == null || group.lodCount < 2
+                        || AutoLods.CopiedLevels(asset.transform, group.GetLODs()).TrueForAll(c => c.lower.sharedMesh == c.hull.sharedMesh)) continue;
+                    var root = PrefabUtility.LoadPrefabContents(path);
+                    try
+                    {
+                        renderers += PointCopiesAtHull(root);
+                        PrefabUtility.SaveAsPrefabAsset(root, path);
+                        prefabs++;
+                    }
+                    finally { PrefabUtility.UnloadPrefabContents(root); }
+                }
+            }
+            finally { EditorUtility.ClearProgressBar(); }
+            AssetDatabase.SaveAssets();
+            Debug.Log($"GoF2: {renderers} copied LOD renderer(s) in {prefabs} assembled prefab(s) now show their LOD 0 mesh.");
         }
 
         /// <summary>Renderers inside a part's own hierarchy, excluding other assembly parts parented under it.</summary>

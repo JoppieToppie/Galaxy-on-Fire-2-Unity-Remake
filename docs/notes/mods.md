@@ -836,9 +836,13 @@ how-to `Modding/ai/README.md`), the examples `Modding/Examples/plasma_arsenal` (
   rewrite a method at run time (Harmony's way), so the build does the preparing: `PatchWeaver` is an ILPostProcessor
   (assembly `Unity.GoF2.Patching.CodeGen`: Unity hands the ILPostProcessing API only to assemblies named
   `Unity.*.CodeGen`; Unity.Pipeline's CodeReload weaver was the model) run on GoF2.Core / Game / Space / Net / App after
-  every compile, the Editor's too. Each method gets `[PatchSite(id)]` and a prologue `h = PatchTable.Table[id]; if (h !=
-  null && !PatchRuntime.Skip(h)) return (T)h(this, args)` (arguments boxed into an object[], ref / out values copied
-  back; `PatchTable` is made per assembly: a readonly array, the `Skipped` count). 13,573 methods woven on 2026-11-20
+  every compile, the Editor's too. Each method gets `[PatchSite(id)]` and a prologue `if (PatchTable.Table != null) { h =
+  PatchTable.Table[id]; if (h != null && !PatchRuntime.Skip(h)) return (T)h(this, args) }` (arguments boxed into an
+  object[], ref / out values copied back; `PatchTable` is made per assembly: the array, the `Count` and `Skipped`
+  constants). **No static constructor** (2026-11-30): `Table` stays null until `PatchRuntime` installs the assembly's
+  first patch (`SiteOf` allocates `Count` slots), because a `.cctor` (or any initialiser) made IL2CPP put a class-init
+  check, a null check and a bounds-checked load in front of every call of every game method, mods or not; a static
+  constructor must never come back (`TheTableNeedsNoClassInit`). 13,573 methods woven on 2026-11-20
   (Core 583, Game 3477, Space 4340, Net 1905, App 3268; the DLLs +15 %), left out: constructors (4160), compiler-made
   code (lambdas, iterator / async state machines, local functions: 8670), auto-property accessors (1429), RPCs (160)
   and Netcode's generated `__` members (its ILPP runs first), struct instance methods (36), generics (26), ref-struct /
@@ -854,7 +858,8 @@ how-to `Modding/ai/README.md`), the examples `Modding/Examples/plasma_arsenal` (
   elsewhere); a value of a type scripts can't hold is nil in Lua and passes through; off the main thread / stopped /
   game.off: the method as it was; a Lua error: the method's own behaviour without running it twice, 5 in a row take
   the patch out. The classes are named `Patch*` so the sandbox's prefix rule denies them to scripts. Cost with no
-  patch: a static array load and a branch per call (edit-mode suite 94 -> 100 s). Tests `ModScriptPatchTests` (16).
+  patch at all: a static load and a branch per call (edit-mode suite 94 -> 100 s before that was cut from the array
+  element load); once any patch is in, that assembly's methods also load their slot. Tests `ModScriptPatchTests` (17).
   Checked in a Windows IL2CPP development build (2026-11-20; run headless as `-server -allowmods -noprofiles` with
   `$GOF2_DATA` naming a scratch data folder holding the Scavenger example and a self-test script mod, results read
   from the log): static, instance and private methods, out values, two stacked patches, removal, the method's own

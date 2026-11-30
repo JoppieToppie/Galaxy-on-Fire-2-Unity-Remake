@@ -72,6 +72,24 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void TheTableNeedsNoClassInit()
+        {
+            // The no-mod cost of every woven method is one load of Table and a branch: a static constructor would add
+            // IL2CPP's class-init check to each call, and the runtime allocates the table on the first patch (not readonly).
+            foreach (string name in GameAssemblies)
+            {
+                var t = Game(name).GetType(PatchRuntime.TableType);
+                Assert.IsNull(t.TypeInitializer, name + ": PatchTable has no static constructor");
+                Assert.IsFalse(t.GetField(PatchRuntime.TableField).IsInitOnly, name);
+            }
+            using (PatchRuntime.Add(Method(typeof(Shop), "StationStocks"), (original, self, args) => original(self, args)))
+            {
+                var table = (PatchHandler[])typeof(Shop).Assembly.GetType(PatchRuntime.TableType).GetField(PatchRuntime.TableField).GetValue(null);
+                Assert.AreEqual(PatchRuntime.Woven(typeof(Shop).Assembly).sites, table.Length, "allocated with a slot per woven method");
+            }
+        }
+
+        [Test]
         public void AnOverridableMethodHasItsBaseCall()
         {
             int found = 0;

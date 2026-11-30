@@ -255,18 +255,25 @@ namespace GoF2Remake.Flight
                 // Remake, the Smart lock (TargetLockRules "asteroids"): the rock under the crosshair, else the one nearest it.
                 bool smart = !Settings.OriginalTargetLock;
                 Vector3 eye = cam.transform.position, aim = aimPoint - eye;
+                Vector3 camForward = cam.transform.forward, shipPos = ship.transform.position;
                 if (c.z > 0f)
                     foreach (var t in Target.All)
                     {
-                        if (t == null || !t.Alive || t.oreItem < 0) continue;
-                        float score = smart ? TargetLockRules.AsteroidScore(eye, aim, t.transform.position, SurfaceRadius(t), t == Candidate) : 0f;
+                        // The ore field first: no native null check for the ships (Target.All drops a target in OnDisable).
+                        if ((object)t == null || t.oreItem < 0 || t == null || !t.Alive) continue;
+                        var tp = t.transform.position;
+                        float score = smart ? TargetLockRules.AsteroidScore(eye, aim, tp, SurfaceRadius(t), ReferenceEquals(t, Candidate)) : 0f;
                         if (!smart || !TargetLockRules.IsUnderCrosshair(score))
                         {
-                            var p = cam.WorldToScreenPoint(t.transform.position);
+                            // Clearly behind the camera (over ~6 degrees past its plane): the projection's z <= 0 below, unprojected.
+                            var to = tp - eye;
+                            float ahead = Vector3.Dot(to, camForward);
+                            if (ahead < 0f && ahead * ahead > 0.01f * to.sqrMagnitude) continue;
+                            var p = cam.WorldToScreenPoint(tp);
                             if (p.z <= 0f || p.x < 0f || p.y < 0f || p.x > Screen.width || p.y > Screen.height) continue;
                             if (Mathf.Abs(p.x - c.x) >= r || Mathf.Abs(p.y - c.y) >= r) continue;
                         }
-                        float d = smart ? score : (t.transform.position - ship.transform.position).sqrMagnitude;
+                        float d = smart ? score : (tp - shipPos).sqrMagnitude;
                         if (d < bestDist) { bestDist = d; best = t; }
                     }
             }

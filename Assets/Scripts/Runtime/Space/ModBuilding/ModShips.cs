@@ -840,9 +840,13 @@ namespace GoF2Remake.Modding
             }
         }
 
+        /// <summary>GoF2/Hull's passes by their LightMode tags (Material.SetShaderPassEnabled).</summary>
+        static readonly string[] HullPasses = { "UniversalForward", "ShadowCaster", "UniversalGBuffer", "DepthOnly", "DepthNormals",
+                                                "Meta", "Universal2D", "MotionVectors", "XRMotionVectors" };
+
         /// <summary>A build's decal (ModShipKits.Kit.DecalOf) onto copies of the kit's "decal" materials: its insignia or
         /// type mask as the base map in GoF2/Hull's decal mode (_DecalParams.x; the colours from the "decal1..3" colour slots,
-        /// ApplyColors). No decal: the decal faces stay empty (a clear map, cut away by the alpha clip).</summary>
+        /// ApplyColors). No decal: the decal faces drawn by none of GoF2/Hull's passes (HullPasses).</summary>
         static void ApplyDecals(GameObject root, ModShipKits.Kit kit, ModShipKits.Build build)
         {
             var specs = kit.materials.Where(m => m != null && !string.IsNullOrEmpty(m.decal) && !string.IsNullOrEmpty(m.material)).ToList();
@@ -874,7 +878,13 @@ namespace GoF2Remake.Modding
                         if (copy.HasProperty("_MainTex")) copy.SetTexture("_MainTex", tex);
                         copy.SetVector("_DecalParams", new Vector4(1f, 0f, 0f, 0f));
                     }
-                    else copy.SetVector("_DecalParams", new Vector4(1f, 1f, 0f, 0f));   // y: none, every pixel cut away
+                    else
+                    {
+                        // y: none. Its passes off, so it draws nothing (a clip in the shader put a discard into every
+                        // hull variant: tile GPUs lose their early depth test over one)
+                        copy.SetVector("_DecalParams", new Vector4(1f, 1f, 0f, 0f));
+                        foreach (var pass in HullPasses) copy.SetShaderPassEnabled(pass, false);
+                    }
                     copies[m] = copy;
                     mats[i] = copy;
                     changed = true;

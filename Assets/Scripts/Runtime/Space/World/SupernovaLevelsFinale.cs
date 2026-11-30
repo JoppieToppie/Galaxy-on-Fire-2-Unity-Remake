@@ -18,7 +18,10 @@ namespace GoF2Remake.World
             var p = new Vector3(0, 0, 140000);
             MovePlayer(p, -p);
             var beside = Player.position + ToUnity(GameRight(Player) * 2600f + PlayerDirGame * 4000f);   // OrbitScale: an offset, not mapped
-            var hans = c.SpawnShip(0, 51, SpecAt(beside), false, s => { s.alwaysFriend = true; s.hitpoints = 9999999; s.noLoot = true; s.nameText = 1652; });
+            // createCampaignMission 0x9a: his own hull, Player::setVulnerable(false) until state 9 (the 9 999 999
+            // hit points are 0x91's object, not his). Nothing in 0x9a checks him: shot down after that, the mission goes on.
+            var hans = c.SpawnShip(0, 51, SpecAt(beside), false, s => { s.alwaysFriend = true; s.noLoot = true; s.nameText = 1652; });
+            hans.Target.invulnerable = true;
             hans.Place(beside, Player.forward);
             hans.SetOnlyEnemy(null);
             hans.frozen = true;
@@ -225,6 +228,7 @@ namespace GoF2Remake.World
                         s.scriptedSpeed = -1f;
                         s.SetOnlyEnemy(i % 3 == 0 && hans != null ? hans.Target : level.Health.Target);
                     }
+                    if (hans != null) hans.Target.invulnerable = false;   // process 0x9a state 9: setEnemies(enemies[0], null), setVulnerable(true)
                     if (valkyrie != null)
                     {
                         valkyrie.SetRace(Standing.Pirate);

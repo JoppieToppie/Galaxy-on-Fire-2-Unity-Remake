@@ -55,6 +55,7 @@ using UnityEngine.InputSystem;
 
 namespace GoF2Remake.Flight
 {
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]   // 'groupVersion' only counts up: nothing to reset
     public class PlayerTurret : MonoBehaviour
     {
         const float IdleStopMs = 500f;
@@ -148,6 +149,7 @@ namespace GoF2Remake.Flight
                 t.Setup(it, fx, mounts[m], m, chase, shipIndex);
                 list.Add(t);
             }
+            groupVersion++;
             return list;
         }
 
@@ -162,14 +164,38 @@ namespace GoF2Remake.Flight
                     t.removed = true;
                     Destroy(t);
                 }
+            groupVersion++;
         }
 
         /// <summary>The turrets on this player's ship, in mount order.</summary>
         public static List<PlayerTurret> On(GameObject player)
         {
             var list = new List<PlayerTurret>();
-            if (player != null) foreach (var t in player.GetComponents<PlayerTurret>()) if (t != null && !t.removed) list.Add(t);
+            On(player, list);
             return list;
+        }
+
+        /// <summary>On without the allocations: 'into' is cleared and filled.</summary>
+        public static void On(GameObject player, List<PlayerTurret> into)
+        {
+            into.Clear();
+            if (player == null) return;
+            player.GetComponents(into);
+            into.RemoveAll(t => t == null || t.removed);
+        }
+
+        /// <summary>Bumped by AttachAll / RemoveAll: the turrets on a player changed (Group).</summary>
+        static int groupVersion;
+        readonly List<PlayerTurret> groupCache = new List<PlayerTurret>();
+        int groupSeen = -1;
+
+        /// <summary>On(gameObject) for Update, kept until turrets are attached or removed (or one is destroyed otherwise).</summary>
+        List<PlayerTurret> Group()
+        {
+            bool valid = groupSeen == groupVersion;
+            if (valid) foreach (var t in groupCache) if (t == null || t.removed) { valid = false; break; }
+            if (!valid) { On(gameObject, groupCache); groupSeen = groupVersion; }
+            return groupCache;
         }
 
         /// <summary>The turret the HUD and the camera talk about: the one in the turret view, else the first.</summary>
@@ -469,6 +495,7 @@ namespace GoF2Remake.Flight
         }
 
         ObjectDocking docking;
+        Target self;   // GetComponent<Target>, fetched again while missing
 
         /// <summary>The guns are blocked, except by docking at an object: PlayerEgo::setTurretMode 0xa6a48 refuses only while
         /// mining (+0x1e4), steering the Liberator (+0x194) or for an auto turret (+0x180), so docked (the evacuations, the
@@ -552,7 +579,7 @@ namespace GoF2Remake.Flight
             {
                 // The view key (V / D-pad up) is the camera button now: FreeLookCamera cycles standard / turret / free look.
                 // With several turrets the first manual / auto one answers the keys for all of them (Toggle / SetAuto).
-                var group = On(gameObject);
+                var group = Group();
                 if (viewAction.WasPressedThisFrame() && GetComponent<FreeLookCamera>() == null && group[0] == this)
                 {
                     Toggle(true);
@@ -560,7 +587,8 @@ namespace GoF2Remake.Flight
                 if (autoAction.WasPressedThisFrame() && IsAuto && group.Exists(t => !t.IsAuto)
                     && group.Find(t => t.IsAuto) == this) SetAuto(!AutoEnabled);
             }
-            bool dead = GetComponent<Target>() is Target me && !me.Alive;
+            if (self == null) self = GetComponent<Target>();
+            bool dead = self != null && !self.Alive;
             if (InTurretView && (GunsBlocked || dead)) SetTurretView(false);
             if (dead) { StopShooting(); core.SetAnimating(false); core.Tick(dtMs, Target.All, null); return; }
 
@@ -589,7 +617,7 @@ namespace GoF2Remake.Flight
                 fire = weapons != null && weapons.FireHeld && !IsCollector;   // a collector collects by aiming (GasCloudField)
                 if (IsCollector) core.SetAnimating(true);
             }
-            else if (!halted && IsAuto && AutoEnabled && GetComponent<Target>() is Target self && self.Alive)
+            else if (!halted && IsAuto && AutoEnabled && self != null && self.Alive)
                 fire = DefenseAim(dtMs) ?? AutoAim(dtMs);
             else defending = false;
 

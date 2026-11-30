@@ -683,6 +683,22 @@ verified on a Mac or an iPhone.
     effects 205 -> 214, orbit 902 -> 898 (1 % low 434 -> 568). Left: `PartAnimation` (0.8 ms in the effects scene in
     the Editor: a key's rotation is worked out again every frame), the NPC plumes' particle systems, the Entities
     default world's systems running every frame for nothing (Netcode's package).
+  - **Profiled again** (2026-11-30, the user: "run the benchmark with the profiler running ... no lag spikes"): an Editor
+    collector (`EditorApplication.update` reading every measured frame through `ProfilerDriver`: per scene the markers'
+    self / total ms, GC bytes by call stack with `ProfilerMemoryRecordMode.GCAlloc`, the slowest frames' hot paths and their
+    place in the scene) over three runs, then a development IL2CPP build with `-benchmark` and the hitch logger. In the
+    Editor most spikes are its own: `CoreCLR.JIT` (first calls) and texture streaming / culling reading assets
+    synchronously (`Loading.ReadObject` under `TextureStreamingManager.UpdateRenderers`, 30-80 ms). Real ones, fixed: a
+    carrier / battleship wave launched in one frame (25-40 ms: `CapitalShip.LaunchNext`, a ship a frame) and every NPC of a
+    wave re-rolling its target in the same frame every 5 s (~9 ms, large dogfight: `NpcShip.Setup` staggers
+    `reselectTimer`); the hangar's level line was formatted every frame (`PlayerLevel.Line` caches it). Editor, before ->
+    after: large dogfight worst main-thread frame 18.4 -> 9.6 ms (0.1 % 16.9 -> 7.2), large fleet battle 21.7 -> 10.5
+    (0.1 % 15.5 -> 9.9). The build (RTX 4080, 1280 x 720 window): CPU-limited everywhere; orbit 661 fps (1 % 421), dogfight
+    483, large dogfight 223 (1 % 166, 0.1 % 125, worst 12 ms), fleet 385, large fleet 228, effects 181 (worst 11 ms),
+    hangar 920; no measured frame over 2.5x its scene's median more than twice per scene, the hitch log's only frames over
+    33 ms are loads and the runner's own spawn of 20-160 ships at +3 s (with a GC, 75-170 ms; not measured). The render
+    thread's one texture made every frame is UI Toolkit's (`UIR.ShaderInfoStorage.UpdateTexture`), not streaming. Left:
+    the steady cost is spread thin (NPC update, part animation, particles, HUD), each under 1 ms on this CPU.
   - **Checked** (2026-11-20, Editor, RTX 4080): three runs through `BenchmarkPressed`; the last, all seven scenes,
     252 fps average (386 orbit, 320 / 176 dogfights, 248 / 151 fleet battles, 132 effects, 423 hangar), no console
     errors, the image and files written; a fourth for the suggestions ("Detail distance: High -> Medium", "Fire and
@@ -736,6 +752,17 @@ verified on a Mac or an iPhone.
   horizontal, as the PC version's BloomShader.fx, the user's files) and the vertical one (9 taps,
   texSize 256), then clamp(scene + glow) (`Engine::switchBloom` = 3 in the binary); URP's Bloom is off meanwhile. The
   original also blooms its HUD (drawn into the same FBO); the remake's UI Toolkit HUD doesn't.
+- **Pipeline assets' default volumes and phone costs** (2026-11-30, a GPU audit for tile-based GPUs): the URP assets'
+  default profiles (`Mobile_RPAsset` -> `SampleSceneProfile`, `PC_RPAsset` -> `PC_RPAsset_VolumeProfile`) had URP's
+  template Bloom (0.25, HQ filtering), Neutral tonemapping and a 0.2 vignette under every camera: bloom "Off" still
+  bloomed and the flight / station scenes were tonemapped. Those three overrides are gone (MotionBlur inactive and the
+  shadows override stay); the scenes' own volumes (`GoF2_VolumeProfile`: Bloom; `MainMenuVolume`: its own bloom,
+  vignette and Neutral tonemapping) carry the look. On phones `ApplyPostProcessing` also gives each scene bloom
+  `highQualityFiltering` off, `downscale` Quarter and `maxIterations` 4. `Mobile_RPAsset`: 2 additional lights per
+  object (was 4), reflection probe blending / box projection / atlas off (no probes: the hulls' reflection is the custom
+  environment cubemap, `SkyReflection`). `PC_Renderer` SSAO downsampled (no option or preset turns it off). Android
+  frame pacing (Swappy) on. `PC_RPAsset` keeps Depth / Opaque Texture on: the Chorus fx and `ModEs2Trail` shaders read
+  the depth texture without a per-camera request.
 - **Boost blur** (`RadialBlurPass` + `Resources/GoF2PostFx/RadialBlur.shader`, remake 2026-11-17, always on): the
   original's post effect 0x1400002, which `MGame::OnUpdate` switches on while `PlayerEgo::boosting` (not docking to a
   planet): the screen smeared toward the player's ship on screen, mixed in by clamp(distance x the boost percentage);
@@ -815,12 +842,18 @@ verified on a Mac or an iPhone.
   is pointless under a temporal upscaler, so TAA draws as SMAA while either is on (`ScreenAntialiasing.Mode`); picking TAA
   turns MSAA off, picking MSAA takes TAA back to SMAA, and under a temporal upscaler the help says SMAA is used. The
   station camera still prefers TAA under SMAA (see "Station scene"). Ghosting of TAA on fast flight is the player's trade.
+  Phones (2026-11-30, a GPU audit for tile-based GPUs): no TAA preference on the station camera (TAA picked stays), SMAA
+  at Low quality (`ScreenAntialiasing.Apply`), and MSAA at most 4× whatever is picked (`Bootstrap.AppliedMsaa`; the row
+  still lists 8×, which Ultra picks).
 - **Texture quality** (remake, Graphics, `Settings.TextureQuality`: Full / Half / Quarter = `QualitySettings.
   globalTextureMipmapLimit` 0 / 1 / 2, Bootstrap; half in the Low preset): the space skies, reflection cubemaps and HUD / UI
   images keep every level (`AssetImport.KeepsFullMips` sets their importers' ignoreMipmapLimit: stars blurred smaller, the
   reflections pick their blur by mip level); textures made at run time (the mods') aren't affected. Android already
   compresses everything as ASTC (the project's Android default format). Mobile is always display-synced: V-Sync there
   means `targetFrameRate` = display refresh rate.
+  Mipmap streaming (2026-11-30, QualitySettings.asset, both levels: all cameras, up to 2 levels dropped): budget 256 MB on
+  Mobile (Android, iOS, UWP, Quest), 1024 MB on PC; only textures whose importer has `streamingMipmaps` stream. On top of
+  the mip limit above, which still caps the top level.
 
 - Interface style belongs to Cosmetics > UI, including reset ownership. Remake is the default even with Original presets. Original UI is a manual legacy appearance option; experience presets preserve that choice.
 - Original and Remake experience presets activate only through explicit selection. Any manual change in the corresponding Cosmetics or Gameplay section persistently selects Custom, even after values return to a preset match. Gameplay Custom and Expand share the same consent gate: accepting selects Custom without altering any rule or cheat; cancelling changes nothing.
