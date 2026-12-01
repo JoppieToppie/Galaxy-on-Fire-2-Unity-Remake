@@ -224,6 +224,7 @@ namespace GoF2Remake.Modding
         public float gearRate = .5f, creditsRate = .6f, maxUnitsPerHour = 80f, materialMultiplier = 1f;
         public float maintenanceHours = 2f, breakdownHours = 3f;
         public bool allowModItems, allowMobileStations, breakdowns = true;
+        public Dictionary<string, List<string>> stationProducts = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
         public long[] slotPrices = { 0, 150000, 300000, 600000, 1200000, 2400000, 4800000 };
         public float[] tierRate = { 0f, 1f, 1.8f, 2.5f }, tierCost = { 0f, 1f, 1.5f, 2.5f },
             lifeHours = { 0f, 10f, 15f, 20f };
@@ -300,6 +301,25 @@ namespace GoF2Remake.Modding
             Ints("kindWeights", r.kindWeights, 0, 0, 10000);
             int sum = 0; foreach (int w in r.kindWeights) sum += w;
             if (sum == 0) throw new ModJsonException($"{file}: kindWeights must include a positive weight.");
+            if (ModJson.Get(o, "stationProducts") is JToken products)
+            {
+                if (!(products is JObject map)) throw new ModJsonException($"{file}: stationProducts must be an object.");
+                foreach (var entry in map.Properties())
+                {
+                    if (string.IsNullOrWhiteSpace(entry.Name) || !(entry.Value is JArray list) || list.Count > 20)
+                        throw new ModJsonException($"{file}: stationProducts requires station keys and lists of up to 20 products.");
+                    var refs = new List<string>();
+                    foreach (var item in list)
+                    {
+                        if (item.Type != JTokenType.String && item.Type != JTokenType.Integer)
+                            throw new ModJsonException($"{file}: each station product must be a reference or credits.");
+                        string key = item.ToString();
+                        if (string.IsNullOrWhiteSpace(key)) throw new ModJsonException($"{file}: empty product reference.");
+                        refs.Add(key);
+                    }
+                    r.stationProducts[entry.Name] = refs;
+                }
+            }
             var prices = Array("slotPrices", 6);
             if (prices != null)
                 for (int i = 1; i <= 6; i++)
