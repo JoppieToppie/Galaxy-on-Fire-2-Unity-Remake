@@ -11,7 +11,7 @@ namespace GoF2Remake.Multiplayer
 {
     public static partial class NetWorld
     {
-        static WorldOperationDef OpDef => !Modding.ModContent.WorldOperationsDisabled && save != null && save.hasOp ? WorldDefs.Operation(save.op.key) : null;
+        static WorldOperationDef OpDef => !Modding.ModContent.WorldOperationsDisabled && save != null && save.hasOp && save.op != null ? WorldDefs.Operation(save.op.key) : null;
 
         static WorldPhaseDef CurrentPhase()
         {
