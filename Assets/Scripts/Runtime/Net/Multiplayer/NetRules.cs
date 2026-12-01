@@ -26,7 +26,7 @@ namespace GoF2Remake.Multiplayer
                          NpcMissiles = SessionRules.NpcMissiles, NpcShields = SessionRules.NpcShields,
                          BeamAimPlayers = SessionRules.BeamAimPlayers, SystemScaling = SessionRules.SystemScaling,
                          CareerPerks = SessionRules.CareerPerks, SessionMedals = SessionRules.SessionMedals, SessionCrew = SessionRules.SessionCrew,
-                         SessionFacilities = SessionRules.SessionFacilities;
+                         SessionFacilities = SessionRules.SessionFacilities, FactionBounties = SessionRules.FactionBounties;
 
         /// <summary>One rule: its bit, the server setting's key, the command-line flag that sets it the other way from
         /// its default, the server window's label, and the option's default.</summary>
@@ -59,6 +59,7 @@ namespace GoF2Remake.Multiplayer
             new Rule { bit = SessionMedals, key = "medals", flag = "-nomedals", label = "Medals in sessions", fallback = true },
             new Rule { bit = SessionCrew, key = "crew", flag = "-nocrew", label = "Crew pilots from the bars", fallback = true },
             new Rule { bit = SessionFacilities, key = "facilities", flag = "-nofacilities", label = "Station facilities", fallback = true },
+            new Rule { bit = FactionBounties, key = "factionbounties", flag = "-nofactionbounties", label = "Faction bounties on players", fallback = true },
         };
 
         /// <summary>Every rule at its option's default (a dedicated server's start).</summary>

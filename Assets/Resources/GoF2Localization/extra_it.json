@@ -4962,5 +4962,16 @@
   "mbCondUnlocked": "Conosce il progetto di un oggetto",
   "mbCondProduced": "Ha costruito il progetto di un oggetto",
   "mbCondGold": "Medaglie d'oro almeno",
-  "mbCondAllGold": "Tutte le medaglie d'oro"
+  "mbCondAllGold": "Tutte le medaglie d'oro",
+  "fbPosted": "Taglia di fazione ({0}): {1:N0} cr su {2}, che ha distrutto le sue navi. Distruggilo per riscuoterla (/bounty).",
+  "fbYou": "Taglia di fazione ({0}): {1:N0} cr sulla tua testa. Qualsiasi pilota ti distrugga la riscuote. Scade tra {2}, o quando la tua reputazione si riprende.",
+  "fbLifted": "La taglia di fazione ({0}) su {1} è revocata.",
+  "fbReward": "Taglia di fazione ({0}) su {1}: +{2:N0} cr, +{3} di reputazione.",
+  "fbPaid": "Taglia di fazione ({0}): {1} ha distrutto {2} e riscuote {3:N0} cr.",
+  "fbSquadmate": "Nessuna taglia di fazione per aver distrutto un compagno di squadra.",
+  "fbCooldown": "Hai riscosso una taglia su {0} meno di un giorno fa: questa volta niente.",
+  "fbEnemy": "Nessuna taglia di fazione: quella razza considera nemico anche te.",
+  "fbRow": "{0}: ricercato ({1}), {2:N0} cr, restano {3}",
+  "fbWanted": "Ricercato ({0}): {1:N0} cr",
+  "mpSessionFactionBounties": "Taglie di fazione sui giocatori"
 }

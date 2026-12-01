@@ -453,6 +453,8 @@ namespace GoF2Remake.UI
             col.style.marginLeft = 8; col.style.flexGrow = 1; col.style.flexShrink = 1;
             col.Add(Text($"{name}  ·  {Career.RankLine(card.rank)}" + (NetSquad.Same(me, p) ? "  ·  " + Localization.Extra("pilotSquadmate", "squadmate") : ""), 17, NetSquad.Same(me, p) ? Good : Color.white));
             col.Add(Text($"{where}  ·  {GameNames.Ship(p.ShipIndex)}" + (string.IsNullOrEmpty(card.motto) ? "" : $"  ·  “{card.motto}”"), 16, Dim));
+            string wanted = NetWorldClient.WantedText(p.DisplayName);
+            if (wanted.Length > 0) col.Add(Text(wanted, 16, Bad));
             var buttons = Row();
             buttons.Add(Btn(Localization.Extra("pilotCard", "Card"), () => PilotCardView.Show(window, p), null));
             if (p.LookingForWing && !NetSquad.Same(me, p))

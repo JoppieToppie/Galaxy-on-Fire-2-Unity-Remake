@@ -176,6 +176,7 @@ Players on a different game version are turned away with a message saying which 
 | `-nomedals` | No medals in the sessions (they are awarded by default, kept in the profile). |
 | `-nocrew` | No crew pilots from the bars (players hire and keep them by default; they fly as wingmen). |
 | `-nofacilities` | No station facilities (players unlock slots and build them by default, each their own, kept in their profile). |
+| `-nofactionbounties` | No faction bounties: by default a race puts a bounty on a pilot who destroyed many of its ships at enemy standing, paid to the player who destroys them. |
 | `-shipcollision MODE` | Ship collision: `exact` (shots hit every ship and object on its real shape, and players' ships meet each other on it), `mixed` (the default: fighters and players' ships are hit on a box and meet as spheres, as in the original; freighters, capital ships, stations and objects keep their real shape) or `original` (the original's boxes and spheres for everything). The old `-precisecollision` still means `exact`. |
 | `-port N` | The port for local network play (default 7777, UDP). |
 | `-fps N` | The server's frame rate (default 60). |

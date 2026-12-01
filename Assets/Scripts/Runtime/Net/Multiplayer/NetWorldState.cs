@@ -121,6 +121,8 @@ namespace GoF2Remake.Multiplayer
         /// <summary>The war chest's total, the pool toward the next boost, and the week's patrons ("name|credits").</summary>
         public long warChest, sponsorPool;
         public List<string> patrons = new List<string>();
+        /// <summary>The faction bounties on players ("name|race|credits|end", NetWorldBounties).</summary>
+        public List<string> wanted = new List<string>();
     }
 
     [Serializable]

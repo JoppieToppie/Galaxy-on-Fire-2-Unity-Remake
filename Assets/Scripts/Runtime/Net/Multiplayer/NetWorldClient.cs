@@ -5,6 +5,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using GoF2Remake.Data;
 using UnityEngine;
 
@@ -37,7 +38,7 @@ namespace GoF2Remake.Multiplayer
                     {
                         parsed.events ??= new List<WorldEventPublic>();
                         parsed.board ??= new List<string>(); parsed.lastBoard ??= new List<string>(); parsed.history ??= new List<string>();
-                        parsed.patrons ??= new List<string>();
+                        parsed.patrons ??= new List<string>(); parsed.wanted ??= new List<string>();
                         foreach (var e in parsed.events) e.ships ??= new List<int>();
                     }
                 }
@@ -98,6 +99,22 @@ namespace GoF2Remake.Multiplayer
                     ? string.Format(Localization.Extra("worldBannerHeistCarried", "⚔ {0}: {1} carries it at {2}, {3} left"), e.title, e.carrierName, NetNews.Place(e.carrierStation), Career.Duration(e.end - Now))
                     : string.Format(Localization.Extra("worldBannerHeistLoose", "⚔ {0}: floating free at {1}, {2} left"), e.title, NetNews.Place(e.carrierStation >= 0 ? e.carrierStation : e.station), Career.Duration(e.end - Now));
             return string.Format(Localization.Extra("worldBannerNow", "⚔ {0} at {1}: {2} left"), e.title, where, Career.Duration(e.end - Now));
+        }
+
+        /// <summary>The faction bounties on the pilot named 'name' ("Wanted (Terran): 80 000 cr"), "" when none.</summary>
+        public static string WantedText(string name)
+        {
+            var s = State;
+            if (s == null) return "";
+            var parts = new List<string>();
+            foreach (var w in s.wanted)
+            {
+                var f = w.Split('|');
+                if (f.Length < 3 || f[0] != name || !int.TryParse(f[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int race)
+                    || !long.TryParse(f[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out long credits)) continue;
+                parts.Add(string.Format(Localization.Extra("fbWanted", "Wanted ({0}): {1:N0} cr"), GoF2Remake.Flight.Standing.RaceName(race), credits));
+            }
+            return string.Join("  ·  ", parts);
         }
 
         /// <summary>The operation's goal ("Deliver 1 500 t of Hydrogen to ...") with its progress, null when none runs.</summary>

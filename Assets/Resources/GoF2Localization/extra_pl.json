@@ -4962,5 +4962,16 @@
   "mbCondUnlocked": "Zna plan przedmiotu",
   "mbCondProduced": "Zbudował plan przedmiotu",
   "mbCondGold": "Złote medale co najmniej",
-  "mbCondAllGold": "Każdy medal złoty"
+  "mbCondAllGold": "Każdy medal złoty",
+  "fbPosted": "Nagroda frakcji ({0}): {1:N0} kr za {2}, który niszczył jej statki. Zniszcz go, aby ją zgarnąć (/bounty).",
+  "fbYou": "Nagroda frakcji ({0}): {1:N0} kr za twoją głowę. Każdy pilot, który cię zniszczy, ją zgarnia. Wygasa za {2} lub gdy twoja reputacja się poprawi.",
+  "fbLifted": "Nagroda frakcji ({0}) za {1} została cofnięta.",
+  "fbReward": "Nagroda frakcji ({0}) za {1}: +{2:N0} kr, +{3} reputacji.",
+  "fbPaid": "Nagroda frakcji ({0}): {1} zniszczył {2} i zgarnia {3:N0} kr.",
+  "fbSquadmate": "Brak nagrody frakcji za zniszczenie towarzysza z eskadry.",
+  "fbCooldown": "Zgarnąłeś nagrodę za {0} niecały dzień temu: tym razem nic.",
+  "fbEnemy": "Brak nagrody frakcji: ta rasa również uważa cię za wroga.",
+  "fbRow": "{0}: poszukiwany ({1}), {2:N0} kr, zostało {3}",
+  "fbWanted": "Poszukiwany ({0}): {1:N0} kr",
+  "mpSessionFactionBounties": "Nagrody frakcji za graczy"
 }

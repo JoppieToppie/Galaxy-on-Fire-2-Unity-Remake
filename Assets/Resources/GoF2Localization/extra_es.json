@@ -4962,5 +4962,16 @@
   "mbCondUnlocked": "Conoce el plano de un objeto",
   "mbCondProduced": "Ha construido el plano de un objeto",
   "mbCondGold": "Medallas de oro al menos",
-  "mbCondAllGold": "Todas las medallas de oro"
+  "mbCondAllGold": "Todas las medallas de oro",
+  "fbPosted": "Recompensa de facción ({0}): {1:N0} cr por {2}, que destruyó sus naves. Destrúyelo para cobrarla (/bounty).",
+  "fbYou": "Recompensa de facción ({0}): {1:N0} cr por tu cabeza. Cualquier piloto que te destruya la cobra. Caduca en {2}, o cuando tu reputación se recupere.",
+  "fbLifted": "La recompensa de facción ({0}) por {1} se ha retirado.",
+  "fbReward": "Recompensa de facción ({0}) por {1}: +{2:N0} cr, +{3} de reputación.",
+  "fbPaid": "Recompensa de facción ({0}): {1} destruyó a {2} y cobra {3:N0} cr.",
+  "fbSquadmate": "No hay recompensa de facción por destruir a un compañero de escuadrón.",
+  "fbCooldown": "Cobraste una recompensa por {0} hace menos de un día: esta vez no.",
+  "fbEnemy": "No hay recompensa de facción: esa raza también te considera su enemigo.",
+  "fbRow": "{0}: buscado ({1}), {2:N0} cr, quedan {3}",
+  "fbWanted": "Buscado ({0}): {1:N0} cr",
+  "mpSessionFactionBounties": "Recompensas de facción por jugadores"
 }

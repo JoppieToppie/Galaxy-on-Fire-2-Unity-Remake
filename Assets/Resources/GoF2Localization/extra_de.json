@@ -4962,5 +4962,16 @@
   "mbCondUnlocked": "Kennt die Blaupause eines Gegenstands",
   "mbCondProduced": "Hat die Blaupause eines Gegenstands gebaut",
   "mbCondGold": "Goldmedaillen mindestens",
-  "mbCondAllGold": "Jede Medaille in Gold"
+  "mbCondAllGold": "Jede Medaille in Gold",
+  "fbPosted": "Fraktionskopfgeld ({0}): {1:N0} Cr auf {2}, der ihre Schiffe zerstört hat. Zerstöre ihn, um es zu kassieren (/bounty).",
+  "fbYou": "Fraktionskopfgeld ({0}): {1:N0} Cr auf deinen Kopf. Jeder Pilot, der dich zerstört, kassiert es. Es verfällt in {2} oder sobald sich dein Ansehen erholt.",
+  "fbLifted": "Fraktionskopfgeld ({0}) auf {1} ist aufgehoben.",
+  "fbReward": "Fraktionskopfgeld ({0}) auf {1}: +{2:N0} Cr, +{3} Ansehen.",
+  "fbPaid": "Fraktionskopfgeld ({0}): {1} hat {2} zerstört und kassiert {3:N0} Cr.",
+  "fbSquadmate": "Kein Fraktionskopfgeld für das Zerstören eines Staffelkameraden.",
+  "fbCooldown": "Du hast vor weniger als einem Tag ein Kopfgeld auf {0} kassiert: diesmal keins.",
+  "fbEnemy": "Kein Fraktionskopfgeld: Diese Rasse sieht auch dich als Feind.",
+  "fbRow": "{0}: gesucht ({1}), {2:N0} Cr, noch {3}",
+  "fbWanted": "Gesucht ({0}): {1:N0} Cr",
+  "mpSessionFactionBounties": "Fraktionskopfgelder auf Spieler"
 }

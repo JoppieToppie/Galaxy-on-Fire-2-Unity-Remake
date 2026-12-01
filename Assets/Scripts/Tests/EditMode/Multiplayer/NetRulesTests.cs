@@ -44,6 +44,7 @@ namespace GoF2Remake.Tests
             ("medals", "-nomedals", true),
             ("crew", "-nocrew", true),
             ("facilities", "-nofacilities", true),
+            ("factionbounties", "-nofactionbounties", true),
         };
 
         [Test]
@@ -96,7 +97,8 @@ namespace GoF2Remake.Tests
             int expected = NetRules.PirateEvents | NetRules.KaamoStacking | NetRules.KaamoKeepsEquipment | NetRules.CloakBay | NetRules.EmpBreaksCloak
                            | NetRules.BeamAimPlayers   // (beams auto-aim at players unless a host turns it off)
                            | NetRules.CareerPerks | NetRules.SessionMedals | NetRules.SessionCrew   // the career's perks, medals and crew in sessions
-                           | NetRules.SessionFacilities;   // station facilities in sessions
+                           | NetRules.SessionFacilities   // station facilities in sessions
+                           | NetRules.FactionBounties;   // faction bounties on players
             Assert.AreEqual(expected, NetRules.Defaults);
         }
 

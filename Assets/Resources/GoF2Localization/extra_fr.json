@@ -4962,5 +4962,16 @@
   "mbCondUnlocked": "Connaît le plan d'un objet",
   "mbCondProduced": "A construit le plan d'un objet",
   "mbCondGold": "Médailles d'or au moins",
-  "mbCondAllGold": "Toutes les médailles en or"
+  "mbCondAllGold": "Toutes les médailles en or",
+  "fbPosted": "Prime de faction ({0}) : {1:N0} cr sur {2}, qui a détruit ses vaisseaux. Détruisez-le pour la toucher (/bounty).",
+  "fbYou": "Prime de faction ({0}) : {1:N0} cr sur votre tête. Tout pilote qui vous détruit la touche. Elle expire dans {2}, ou dès que votre réputation remonte.",
+  "fbLifted": "La prime de faction ({0}) sur {1} est levée.",
+  "fbReward": "Prime de faction ({0}) sur {1} : +{2:N0} cr, +{3} de réputation.",
+  "fbPaid": "Prime de faction ({0}) : {1} a détruit {2} et touche {3:N0} cr.",
+  "fbSquadmate": "Pas de prime de faction pour avoir détruit un équipier.",
+  "fbCooldown": "Vous avez touché une prime sur {0} il y a moins d'un jour : rien cette fois.",
+  "fbEnemy": "Pas de prime de faction : cette race vous considère aussi comme un ennemi.",
+  "fbRow": "{0} : recherché ({1}), {2:N0} cr, il reste {3}",
+  "fbWanted": "Recherché ({0}) : {1:N0} cr",
+  "mpSessionFactionBounties": "Primes de faction sur les joueurs"
 }
