@@ -346,6 +346,14 @@ namespace GoF2Remake.Data
             }
             return 2;
         }
+        /// <summary>How many gameplay rules differ from the Original experience (the New game page's "n changed").</summary>
+        public static int GameplayRulesChanged()
+        {
+            int n = 0;
+            foreach (var value in ExperiencePresets.ForScope(false))
+                if (!Mathf.Approximately(StoredScopedValue(value), value.Original)) n++;
+            return n;
+        }
         static float StoredScopedValue(ExperiencePresets.Value value) => value.Key switch
         {
             "shipCollision" => LocalCollision,

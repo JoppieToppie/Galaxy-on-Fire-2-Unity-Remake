@@ -903,7 +903,11 @@ rule at once, showing "n of 6" when mixed, and Crew), an **All rules** button (s
 original game) and Start (focused first). All rules is the former Game options page (`gameOptionsPanel`, its button now
 "Done" back to New game) with the Remake options' toggles and Crew moved into its scrolling list (`RefreshModOptions`);
 `remakeOptionsPanel` is no longer reached. Opening New game resets every choice to the original's (`ResetGameRules`), a
-difficulty pick no longer does. The steps before the rework:
+difficulty pick no longer does. All rules takes every `choice-button--toggle` of both panels (2026-12-01: a name list
+had left Station facilities out), then under a Gameplay heading the Gameplay tab's Experience row and its Game Rules
+rows, built from `OptionsCatalog.All()` like that tab: a new rule there shows here by itself. Those stay install
+settings (New game doesn't reset them); the "n changed" count adds `Settings.GameplayRulesChanged()` (rules off the
+Original experience). The steps before the rework:
 
 1. Select a campaign and difficulty. Hardcore and Tutorials sit below the difficulty choices and default off.
 2. Game Options has a scrollable list with fixed Continue and Back controls. Choose Kaamo ownership, VIP,

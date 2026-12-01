@@ -130,9 +130,37 @@ namespace GoF2Remake.UI
                 left.AddToClassList("game-options-left");
                 var anchor = panel.Q("gameOptionsStart");
                 anchor.parent.Insert(anchor.parent.IndexOf(anchor), body);
-                foreach (var name in new[] { "kaamoToggle", "kaamoVipToggle", "kaamoStackingToggle", "medalsToggle", "economyToggle", "blueprintAutocompleteToggle", "cloakBayToggle",
-                                             "pirateEventsToggle", "capitalShipsToggle", "derelictWrecksToggle", "khadorSlipstreamToggle", "stasisCradleToggle", "gateTrafficToggle", "crewToggle", "conflictZonesToggle", "recaptureMissionsToggle", "cargoSpooferToggle" })
-                    if (panel.Q(name) is VisualElement e) left.Add(e);
+                // Every toggle of this panel and of the old Remake options page, in the UXML's order: a name list here
+                // left out the rules added after it (Station facilities).
+                var rules = panel.Query<Button>(className: "choice-button--toggle").ToList();
+                rules.AddRange(panels["remakeOptionsPanel"].Query<Button>(className: "choice-button--toggle").ToList());
+                foreach (var e in rules) left.Add(e);
+                // Remake (the user's wish 2026-12-01): every gameplay change of the remake too, the Gameplay tab's Experience
+                // row and its Game Rules rows built from OptionsCatalog like that tab, so a rule added there shows here by
+                // itself. They are this install's settings, not the save's: opening New game leaves them as they are.
+                gameplayRulesHeading = new Label { pickingMode = PickingMode.Ignore };
+                gameplayRulesHeading.AddToClassList("options-section-title");
+                gameplayRulesHeading.AddToClassList("gof-semibold");
+                left.Add(gameplayRulesHeading);
+                gameplayRuleControls.Clear();
+                foreach (var def in OptionsCatalog.All())
+                {
+                    if (def.inGameOnly || def.page != OptionPage.Gameplay
+                        || (def.section != OptionSection.GameRules && def.id != "gameplayExperience")) continue;
+                    var c = new OptionControl(def);
+                    c.Field.AddToClassList("option-row");
+                    HookFocusSound(c.Field);
+                    if (def.kind == OptionKind.Choice || def.kind == OptionKind.Toggle) c.Changed += () => Play(buttonRelease);
+                    c.Changed += () =>
+                    {
+                        // (rules depend on each other, and the Options tab shows the same settings)
+                        foreach (var o in gameplayRuleControls) if (o != c) o.Refresh();
+                        foreach (var o in optionControls) o.Refresh();
+                        RefreshNewGamePage();
+                    };
+                    left.Add(c.Root);
+                    gameplayRuleControls.Add(c);
+                }
                 body.Add(left);
                 var right = new VisualElement();
                 right.AddToClassList("mod-option-column");
@@ -148,6 +176,8 @@ namespace GoF2Remake.UI
                 body.Add(right);
                 new DragScroll(modOptionCards);   // a drag (mouse or finger) scrolls the cards sideways
             }
+            gameplayRulesHeading.text = OptionsCatalog.PageTitle(OptionPage.Gameplay).UiCaps();
+            foreach (var c in gameplayRuleControls) c.Refresh();   // (changed in Options since, or a new language)
             modOptionCards.Clear();
             var all = Modding.ModGameOptions.Cards();
             modOptionCards.parent.style.display = all.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
@@ -209,6 +239,8 @@ namespace GoF2Remake.UI
             OpenDifficultyForNewGame();
         }
 
+        readonly List<OptionControl> gameplayRuleControls = new List<OptionControl>();
+        Label gameplayRulesHeading;
         bool kaamoVipNext, tutorialsNext, autocompleteNext, cloakBayNext;
         int kaamoStackLimitNext = 1;
         RuleSet remakeRulesNext = RuleSet.Empty;
@@ -306,6 +338,7 @@ namespace GoF2Remake.UI
             if (noMedalsNext) changed++;
             if (pendingEconomy != (pendingModCampaign?.economy ?? Economy.Default)) changed++;
             foreach (var o in Modding.ModGameOptions.Cards()) if (Modding.ModGameOptions.Chosen(o)) changed++;
+            changed += Settings.GameplayRulesChanged();
             if (page.Q<Label>("moreRulesLabel") is Label ml) ml.text = X("newGameAllRules", "All rules").UiCaps();
             if (page.Q<Label>("moreRulesDesc") is Label md)
                 md.text = changed == 0 ? X("newGameAllRulesNone", "Everything as in the original.")
