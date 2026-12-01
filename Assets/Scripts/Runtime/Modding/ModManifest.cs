@@ -49,6 +49,7 @@ namespace GoF2Remake.Modding
         /// <summary>Suppress the world director's community operation goals, not skirmishes.</summary>
         public bool disableWorldOperations;
         public FacilityModRules facilityRules;
+        public CrewModRules crewRules;
         public bool disableBuiltinWorldOperations;
         public WorldModRules worldRules;
         /// <summary>Kaamo multiplayer orbit and hangar isolation: public, personal, or squad.</summary>
@@ -200,6 +201,10 @@ namespace GoF2Remake.Modding
                 if (ModJson.Get(rules, "world") is JToken world)
                     m.worldRules = WorldModRules.Read(world, featureRules);
             }
+            // Crew recruitment and balance share the wingmen file but are independent of temporary contracts.
+            if (ModJson.Read(source, ModWingmen.File) is JObject wingmen &&
+                ModJson.Get(wingmen, "crew") is JToken crew)
+                m.crewRules = CrewModRules.Read(crew, ModWingmen.File);
             // "id>=version": the id in the list, the version aside.
             for (int i = 0; i < m.dependencies.Count; i++)
             {
@@ -354,6 +359,136 @@ namespace GoF2Remake.Modding
             r.initialOperationDelayMinutes = F("initialOperationDelayMinutes", 1, 0, 10080);
             r.initialSkirmishDelayMinutes = F("initialSkirmishDelayMinutes", 20, 0, 10080);
             r.skirmishAnnouncementMinutes = F("skirmishAnnouncementMinutes", 10, 0, 1440);
+            return r;
+        }
+    }
+
+
+    /// <summary>Persistent pilot rules. No values are required; omitted values retain the remake defaults.</summary>
+    public sealed class CrewModRules
+    {
+        public static readonly CrewModRules Default = new CrewModRules();
+        public bool enabled = true, sharedSlots = true, capAtPlayerRank = true, allowKaamoRecruitment;
+        public int maxCrew = 3, maxCompanions = 3, recruitmentChance = 25, minimumRank = 1, campaignUnlock = 16;
+        public int hireMinutes = 30, signingMinutes = 15, extendMinutes = 60, maxPaidMinutes = 300,
+            graceMinutes = 120, lowPayMinutes = 5;
+        public int offerRankBelow = 3, maximumLevel = 0, skillMaximum = 10, skillBase = 3, skillLevelsPerPoint = 2,
+            startingSkillPoints = 2, startingSkillLevelsPerPoint = 4, skillPointsPerLevel = 2;
+        public int minimumStartingShipPrice = 10000, maximumStartingShipPrice = 60000;
+        public float baseWage = 81.6f, wageLevelCubed = .128f, wageMultiplier = 1f, minimumWage = 10f,
+            loyaltyPerHour = .02f, maximumLoyalty = .25f, longBlockDiscount = .1f;
+        public int longBlockMinutes = 120;
+        public float[] difficultyPay = { .8f, 1f, 1.25f, 1.6f };
+        public int[] recruitmentSpecies = { 0, 2, 3 };
+        public float xpMultiplier = 1f, killXp = 1f, assistXp = .5f, flightXpPerMinute = .25f;
+        public float gunMinimum = .5f, gunMaximum = .8f, hullDamageReduction = .25f,
+            armorMultiplier = 2f, shieldMultiplier = 2f, dismissalRefund = 1f, liquidationFraction = .5f,
+            miningTimeMultiplier = 1f, miningYieldMultiplier = 1f, salvageTimeMultiplier = 1f,
+            haulDockSeconds = 15f, radioChance = .35f, radioCooldownSeconds = 45f;
+
+        public static CrewModRules Read(JToken token, string file)
+        {
+            if (!(token is JObject o)) throw new ModJsonException($"{file}: crew must be an object.");
+            var r = new CrewModRules();
+            float F(string key, float fallback, float min, float max)
+            {
+                var t = ModJson.Get(o, key);
+                if (t == null) return fallback;
+                if (t.Type != JTokenType.Float && t.Type != JTokenType.Integer)
+                    throw new ModJsonException($"{file}: crew.{key} must be numeric.");
+                double n = (double)t;
+                if (double.IsNaN(n) || double.IsInfinity(n) || n < min || n > max)
+                    throw new ModJsonException($"{file}: crew.{key} must be between {min} and {max}.");
+                return (float)n;
+            }
+            int I(string key, int fallback, int min, int max)
+            {
+                var t = ModJson.Get(o, key);
+                if (t != null && t.Type != JTokenType.Integer)
+                    throw new ModJsonException($"{file}: crew.{key} must be an integer.");
+                return (int)F(key, fallback, min, max);
+            }
+            bool B(string key, bool fallback) => ModJson.Bool(o, key, fallback, file);
+            r.enabled = B("enabled", true);
+            r.sharedSlots = B("sharedSlots", true);
+            r.capAtPlayerRank = B("capAtPlayerRank", true);
+            r.allowKaamoRecruitment = B("allowKaamoRecruitment", false);
+            r.maxCrew = I("maxCrew", 3, 0, 48);
+            r.maxCompanions = I("maxCompanions", 3, 0, 48);
+            r.recruitmentChance = I("recruitmentChance", 25, 0, 100);
+            r.minimumRank = I("minimumRank", 1, 0, 1000);
+            r.campaignUnlock = I("campaignUnlock", 16, 0, 1000);
+            r.hireMinutes = I("hireMinutes", 30, 1, 1440);
+            r.signingMinutes = I("signingMinutes", 15, 0, 1440);
+            r.extendMinutes = I("extendMinutes", 60, 1, 1440);
+            r.maxPaidMinutes = I("maxPaidMinutes", 300, r.hireMinutes, 10080);
+            r.graceMinutes = I("graceMinutes", 120, 0, 10080);
+            r.lowPayMinutes = I("lowPayMinutes", 5, 0, 1440);
+            r.offerRankBelow = I("offerRankBelow", 3, 0, 100);
+            r.maximumLevel = I("maximumLevel", 0, 0, 1000);
+            r.skillMaximum = I("skillMaximum", 10, 1, 10);
+            r.skillBase = I("skillBase", 3, 1, 10);
+            r.skillLevelsPerPoint = I("skillLevelsPerPoint", 2, 1, 100);
+            r.startingSkillPoints = I("startingSkillPoints", 2, 0, 30);
+            r.startingSkillLevelsPerPoint = I("startingSkillLevelsPerPoint", 4, 1, 100);
+            r.skillPointsPerLevel = I("skillPointsPerLevel", 2, 0, 30);
+            r.minimumStartingShipPrice = I("minimumStartingShipPrice", 10000, 0, 100000000);
+            r.maximumStartingShipPrice = I("maximumStartingShipPrice", 60000, r.minimumStartingShipPrice, 100000000);
+            r.baseWage = F("baseWage", 81.6f, 0, 100000);
+            r.wageLevelCubed = F("wageLevelCubed", .128f, 0, 100);
+            r.wageMultiplier = F("wageMultiplier", 1, 0, 100);
+            r.minimumWage = F("minimumWage", 10, 0, 100000);
+            r.loyaltyPerHour = F("loyaltyPerHour", .02f, 0, 1);
+            r.maximumLoyalty = F("maximumLoyalty", .25f, 0, 1);
+            r.longBlockDiscount = F("longBlockDiscount", .1f, 0, 1);
+            r.longBlockMinutes = I("longBlockMinutes", 120, 1, 10080);
+            r.xpMultiplier = F("xpMultiplier", 1, 0, 100);
+            r.killXp = F("killXp", 1, 0, 1000);
+            r.assistXp = F("assistXp", .5f, 0, 1000);
+            r.flightXpPerMinute = F("flightXpPerMinute", .25f, 0, 1000);
+            r.gunMinimum = F("gunMinimum", .5f, 0, 20);
+            r.gunMaximum = F("gunMaximum", .8f, r.gunMinimum, 20);
+            r.hullDamageReduction = F("hullDamageReduction", .25f, 0, .95f);
+            r.armorMultiplier = F("armorMultiplier", 2, 0, 20);
+            r.shieldMultiplier = F("shieldMultiplier", 2, 0, 20);
+            r.dismissalRefund = F("dismissalRefund", 1, 0, 1);
+            r.liquidationFraction = F("liquidationFraction", .5f, 0, 1);
+            r.miningTimeMultiplier = F("miningTimeMultiplier", 1, .01f, 100);
+            r.miningYieldMultiplier = F("miningYieldMultiplier", 1, 0, 100);
+            r.salvageTimeMultiplier = F("salvageTimeMultiplier", 1, .01f, 100);
+            r.haulDockSeconds = F("haulDockSeconds", 15, 0, 3600);
+            r.radioChance = F("radioChance", .35f, 0, 1);
+            r.radioCooldownSeconds = F("radioCooldownSeconds", 45, 0, 3600);
+            if (ModJson.Get(o, "difficultyPay") is JToken difficulty)
+            {
+                if (!(difficulty is JArray a) || a.Count != 4) throw new ModJsonException($"{file}: crew.difficultyPay requires four numbers.");
+                for (int i = 0; i < a.Count; i++)
+                {
+                    if ((a[i].Type != JTokenType.Integer && a[i].Type != JTokenType.Float) ||
+                        !double.TryParse(a[i].ToString(Newtonsoft.Json.Formatting.None), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double v) ||
+                        double.IsNaN(v) || double.IsInfinity(v) || v < 0 || v > 100)
+                        throw new ModJsonException($"{file}: crew.difficultyPay values must be 0–100.");
+                    r.difficultyPay[i] = (float)v;
+                }
+            }
+            if (ModJson.Get(o, "recruitmentSpecies") is JToken species)
+            {
+                if (!(species is JArray a) || a.Count == 0 || a.Count > 8)
+                    throw new ModJsonException($"{file}: crew.recruitmentSpecies requires 1–8 stock civilian species IDs.");
+                var list = new List<int>();
+                foreach (var entry in a)
+                {
+                    if (entry.Type != JTokenType.Integer || (long)entry < 0 || (long)entry > 7)
+                        throw new ModJsonException($"{file}: crew.recruitmentSpecies IDs must be 0–7.");
+                    int id = (int)entry;
+                    if (!list.Contains(id)) list.Add(id);
+                }
+                r.recruitmentSpecies = list.ToArray();
+            }
+            // Cross-field bounds apply even if one of the two settings was omitted.
+            if (r.maxPaidMinutes < r.hireMinutes || r.maximumStartingShipPrice < r.minimumStartingShipPrice ||
+                r.gunMaximum < r.gunMinimum)
+                throw new ModJsonException($"{file}: inconsistent crew bounds.");
             return r;
         }
     }
