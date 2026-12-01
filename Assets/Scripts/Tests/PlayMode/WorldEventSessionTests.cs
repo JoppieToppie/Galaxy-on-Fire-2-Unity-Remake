@@ -97,5 +97,44 @@ namespace GoF2Remake.Tests
             yield return Run(1f);
             Assert.IsFalse(NetSession.Active, "the session ended");
         }
+
+        /// <summary>Faction bounties (NetWorldBounties): a host at Terran standing -100 destroys ten Terran ships (a battle of
+        /// our own); the server counts them through the proxies, posts a Terran bounty and publishes it; the rule off lifts it.</summary>
+        [UnityTest]
+        public IEnumerator ARacePostsABountyOnAPilotWhoDestroysItsShips()
+        {
+            yield return Load("MainMenu");
+            Assert.IsTrue(NetGame.StartHost(), NetGame.Status);
+            yield return WaitFor(() => Find<StationLevel>() != null, 60f, "docked at the session's station");
+            Assert.IsTrue(Settings.FactionBounties, "the rule is on by default");
+            Assert.IsTrue(WorldDefs.Add("{\"events\":[{\"key\":\"test_terrans\",\"title\":\"Test Patrol\",\"race\":0,\"budget\":10,\"budgetPerPlayer\":0,"
+                                        + "\"alive\":10,\"alivePerPlayer\":0,\"maxAlive\":10,\"allies\":0,\"minutes\":5,\"weight\":0}]}", "test"));
+            Find<StationLevel>().Launch();
+            yield return WaitFor(() => Find<SpaceLevel>() != null && Find<SpaceLevel>().Player != null, 60f, "the shared orbit");
+            yield return Run(3f);
+            var level = Find<SpaceLevel>();
+            int station = NetPlayer.Local.Station;
+            string name = NetPlayer.Local.DisplayName;
+            StringAssert.Contains("Test Patrol", NetCommands.RunOnServer("world", $"start test_terrans {station} now", null));
+            yield return WaitFor(() => NetWorldClient.RunningAt(station) != null, 20f, "the battle begins");
+            var e = NetWorldClient.RunningAt(station);
+
+            float until = Time.realtimeSinceStartup + 60f;
+            while (Time.realtimeSinceStartup < until && NetWorldClient.WantedText(name).Length == 0)
+            {
+                Session.Standing[0] = -100;   // the Terrans' enemy (synced to the server by NetPlayer)
+                foreach (var s in level.Traffic.Ships.ToArray())
+                    if (s != null && s.Spec != null && s.Spec.eventTag == e.EnemyTag && s.Target != null && s.Target.Alive) s.Target.Damage(1e9f);
+                yield return Run(0.5f);
+            }
+            StringAssert.Contains(GoF2Remake.Flight.Standing.RaceName(0), NetWorldClient.WantedText(name), "a Terran bounty on the host, published");
+            Assert.AreEqual(1, NetWorldClient.State.wanted.Count);
+
+            NetRules.Set(NetRules.FactionBounties, false);
+            yield return WaitFor(() => NetWorldClient.WantedText(name).Length == 0, 5f, "the rule off lifts it");
+            NetRules.Set(NetRules.FactionBounties, true);
+            NetGame.ShutdownNow();
+            yield return Run(1f);
+        }
     }
 }

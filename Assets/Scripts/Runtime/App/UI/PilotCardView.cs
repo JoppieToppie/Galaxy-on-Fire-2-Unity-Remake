@@ -17,7 +17,7 @@ namespace GoF2Remake.UI
         static VisualElement shown;
 
         static readonly Color Panel = new Color(0.02f, 0.04f, 0.07f, 0.96f), Accent = new Color(0.56f, 0.85f, 1f),
-                              Dim = new Color(0.85f, 0.92f, 0.97f, 0.7f), Good = new Color(0.47f, 0.9f, 0.55f);
+                              Dim = new Color(0.85f, 0.92f, 0.97f, 0.7f), Good = new Color(0.47f, 0.9f, 0.55f), Bad = new Color(1f, 0.55f, 0.47f);
 
         public static bool IsOpen => shown != null && shown.panel != null;
 
@@ -77,6 +77,8 @@ namespace GoF2Remake.UI
             col.Add(Text(where, 18, Dim));
             if (NetSquad.Same(me, p) && me != p) col.Add(Text(Localization.Extra("pilotSquadmate", "squadmate"), 18, Good));
             if (!string.IsNullOrEmpty(card.motto)) col.Add(Text($"“{card.motto}”", 20, Color.white));
+            string wanted = NetWorldClient.WantedText(p.DisplayName);
+            if (wanted.Length > 0) col.Add(Text(wanted, 20, Bad));
             head.Add(col);
             panel.Add(head);
 

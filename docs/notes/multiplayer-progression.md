@@ -222,6 +222,22 @@ Research behind it: Elite Dangerous (Pilots Federation ranks, engineers, communi
     is killed (`bossDown`), not when it vanishes with an empty orbit. Only its hunters are paid (points > 0), the bounty
     split by points; escaped: the bounty goes to the war chest. Bounties are charged like donations (the charge's
     `target` is the nemesis's event id, `BountyPaid`; 5 000 cr at least). The banner skips nemeses.
+  - **Faction bounties** (a Discord suggestion, 2026-12-01; rules `Data.FactionBounties`, server `NetWorldBounties.cs`,
+    session rule "factionbounties", `-nofactionbounties`, `Settings.FactionBounties`, on): the server counts the ships of
+    each great race (Terran, Vossk, Nivelian, Midorian; not pirates, the Void, Specters or mods' races) a pilot destroys:
+    every NPC kill reaches it as its `NetProxy` status turning dead with a killer (`NetWorld.NoteRaceKill`; the owner's own
+    kill, or a player who hit it within 15 s; none in an arena match). With 10 kills and standing -71 or below toward
+    that race (`Standing.TowardWith` on the `NetPlayer`'s synced axes and signature) the race posts a bounty: 20 000 +
+    2 500 a kill + 1 000 a point below -71 (400 000 at most), +2 500 for each further kill while it runs; announced to
+    everyone, told to the target, published in `WorldPublic.wanted` ("name|race|credits|end": the pilot card and the
+    Pilots tab show "Wanted (race): N cr"; `/bounty` lists them after the nemeses). A player who destroys the target
+    (`NetState.DestroyedByRpc` -> `NetWorld.OnPilotKilled`) is paid it (`Pay`: credits, offline later) and +3 standing with
+    the race (`Order.Standing`); the bounty clears, and the kills count again from 0. It lapses after 2 h, or when the
+    target's standing rises above -50 (online). No payout to the target, a squadmate, a killer the race counts as an enemy
+    (-71 or below), or the same killer on the same target again within 24 h (two friends taking turns). In memory for the
+    session (not in world.json). Off (`SessionRules.FactionBounties` = 33 554 432, the Session settings window's row):
+    vanilla, `FactionBounties.On` false: nothing counted, posted, paid or announced, the posted ones dropped silently
+    (the wanted list empties). Tests `FactionBountiesTests` (`OffIsVanilla` the off case). Not tested with two games yet.
   - **Hot cargo** (`NetWorldHeist.cs`, world event kind "heist", builtin `hot_cargo`, a skirmish pick): a pickup orb
     ("Hot cargo", `NetAdmin.Pickup` run by the server) 2.5 km from the first pilot in space there; within 150 m a pilot
     grabs it (the server keeps the carrier, `OrbitScale.ToGame(p.Position)` against the cargo's game coordinates); the

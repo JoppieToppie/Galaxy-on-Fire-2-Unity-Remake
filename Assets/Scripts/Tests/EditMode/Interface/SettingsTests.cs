@@ -525,7 +525,7 @@ namespace GoF2Remake.Tests
             Assert.AreEqual(SessionRules.CollisionOriginal, Settings.ShipCollision, "Original by default");
             Assert.AreEqual(SessionRules.DogfightModHulls, Settings.NpcDogfight, "GoF3's dogfighting on the hulls that ask for it");
             Assert.AreEqual(SessionRules.WithCollision(SessionRules.InformerOriginalRule | SessionRules.BeamAimPlayers | SessionRules.CareerPerks | SessionRules.SessionMedals
-                                                       | SessionRules.SessionCrew | SessionRules.SessionFacilities,
+                                                       | SessionRules.SessionCrew | SessionRules.SessionFacilities | SessionRules.FactionBounties,
                                                        SessionRules.CollisionOriginal), Settings.LocalRules());
         }
 

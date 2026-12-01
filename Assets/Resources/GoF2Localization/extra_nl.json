@@ -4996,5 +4996,16 @@
   "debugRecapture": "Hier een heroveringsmissie aannemen",
   "debugRecaptureTaken": "Heroveringsmissie aangenomen: het {0} in deze baan. Vertrek om haar te vliegen.",
   "recaptureMissions": "Heroveringsmissies",
-  "recaptureMissionsHelp": "In de bars vraagt men je kapitaalschepen die piraten hebben gekaapt te bevrijden door hun geschutskoepels uit te schieten. Vereist de kapitaalschipverbeteringen."
+  "recaptureMissionsHelp": "In de bars vraagt men je kapitaalschepen die piraten hebben gekaapt te bevrijden door hun geschutskoepels uit te schieten. Vereist de kapitaalschipverbeteringen.",
+  "fbPosted": "Factiepremie ({0}): {1:N0} cr op {2}, die hun schepen vernietigde. Vernietig hem om haar te innen (/bounty).",
+  "fbYou": "Factiepremie ({0}): {1:N0} cr op je hoofd. Elke piloot die je vernietigt, int haar. Ze vervalt over {2}, of zodra je aanzien herstelt.",
+  "fbLifted": "De factiepremie ({0}) op {1} is ingetrokken.",
+  "fbReward": "Factiepremie ({0}) op {1}: +{2:N0} cr, +{3} aanzien.",
+  "fbPaid": "Factiepremie ({0}): {1} vernietigde {2} en int {3:N0} cr.",
+  "fbSquadmate": "Geen factiepremie voor het vernietigen van een squadgenoot.",
+  "fbCooldown": "Je hebt minder dan een dag geleden een premie op {0} geïnd: deze keer niet.",
+  "fbEnemy": "Geen factiepremie: dat ras ziet jou ook als vijand.",
+  "fbRow": "{0}: gezocht ({1}), {2:N0} cr, nog {3}",
+  "fbWanted": "Gezocht ({0}): {1:N0} cr",
+  "mpSessionFactionBounties": "Factiepremies op spelers"
 }

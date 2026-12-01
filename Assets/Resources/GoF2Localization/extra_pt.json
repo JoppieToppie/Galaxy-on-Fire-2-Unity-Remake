@@ -4996,5 +4996,16 @@
   "debugRecapture": "Aceitar uma missão de recaptura aqui",
   "debugRecaptureTaken": "Missão de recaptura aceita: o {0} nesta órbita. Decole para cumpri-la.",
   "recaptureMissions": "Missões de recaptura",
-  "recaptureMissionsHelp": "Nos bares pedem que você liberte naves capitais sequestradas por piratas derrubando as torres delas. Requer as melhorias das naves capitais."
+  "recaptureMissionsHelp": "Nos bares pedem que você liberte naves capitais sequestradas por piratas derrubando as torres delas. Requer as melhorias das naves capitais.",
+  "fbPosted": "Recompensa de facção ({0}): {1:N0} cr por {2}, que destruiu as suas naves. Destrua-o para recebê-la (/bounty).",
+  "fbYou": "Recompensa de facção ({0}): {1:N0} cr pela sua cabeça. Qualquer piloto que o destruir a recebe. Expira em {2}, ou quando a sua reputação se recuperar.",
+  "fbLifted": "A recompensa de facção ({0}) por {1} foi retirada.",
+  "fbReward": "Recompensa de facção ({0}) por {1}: +{2:N0} cr, +{3} de reputação.",
+  "fbPaid": "Recompensa de facção ({0}): {1} destruiu {2} e recebe {3:N0} cr.",
+  "fbSquadmate": "Sem recompensa de facção por destruir um colega de esquadrão.",
+  "fbCooldown": "Você recebeu uma recompensa por {0} há menos de um dia: desta vez não.",
+  "fbEnemy": "Sem recompensa de facção: essa raça também o considera inimigo.",
+  "fbRow": "{0}: procurado ({1}), {2:N0} cr, restam {3}",
+  "fbWanted": "Procurado ({0}): {1:N0} cr",
+  "mpSessionFactionBounties": "Recompensas de facção por jogadores"
 }

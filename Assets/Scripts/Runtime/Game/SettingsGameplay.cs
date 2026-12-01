@@ -138,6 +138,9 @@ namespace GoF2Remake.Data
         /// <summary>Remake (the multiplayer career): medals are awarded in sessions too, kept in the profile. Off = the
         /// remake's earlier rule, none in sessions. A session rule.</summary>
         public static bool SessionMedals { get => Rule(R.SessionMedals, "sessionMedals", true); set => SetRule(R.SessionMedals, "sessionMedals", value); }
+        /// <summary>Remake (multiplayer, Data.FactionBounties): a race posts bounties on pilots who destroyed many of its ships
+        /// at enemy standing, paid to the player who destroys them. A session rule.</summary>
+        public static bool FactionBounties { get => Rule(R.FactionBounties, "factionBounties", true); set => SetRule(R.FactionBounties, "factionBounties", value); }
         /// <summary>Remake (players' request 2026-11-13, lasers in PvP): the beams' auto-aim (WeaponSystem.BeamTarget) takes
         /// other players' ships too. On = as before (the original has no players); a session rule, set by the host.</summary>
         public static bool BeamAimPlayers { get => Rule(R.BeamAimPlayers, "beamAimPlayers", true); set => SetRule(R.BeamAimPlayers, "beamAimPlayers", value); }
@@ -257,6 +260,7 @@ namespace GoF2Remake.Data
             if (GetBool("sessionMedals", true)) m |= R.SessionMedals;
             if (GetBool("sessionCrew", true)) m |= R.SessionCrew;
             if (GetBool("sessionFacilities", true)) m |= R.SessionFacilities;
+            if (GetBool("factionBounties", true)) m |= R.FactionBounties;
             if (GetBool("beamAimPlayers", true)) m |= R.BeamAimPlayers;
             if (GetBool("es2Aiming", false)) m |= R.Es2Aiming;
             if (GetBool("es2NpcFlight", false)) m |= R.Es2NpcFlight;

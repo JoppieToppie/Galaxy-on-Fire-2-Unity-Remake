@@ -166,6 +166,7 @@ namespace GoF2Remake.UI
             "empshield" => SX("mpSessionEmpShield", "Shield an EMP hit drains from a player (%)"),
             "banitems" => SX("mpSessionBanItems", "Banned items (numbers or mod:id, commas)"),
             "beamaimpvp" => SX("mpSessionBeamAimPvp", "Beams auto-aim at players"),
+            "factionbounties" => SX("mpSessionFactionBounties", "Faction bounties on players"),
             "maxearn" => SX("mpSessionMaxEarn", "Worth a profile may gain per minute"),
             "claimcost" => SX("mpSessionClaimCost", "Faction claim cost"),
             "maxclaims" => SX("mpSessionMaxClaims", "Stations per faction"),

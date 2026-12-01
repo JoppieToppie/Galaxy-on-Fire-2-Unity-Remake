@@ -266,6 +266,10 @@ namespace GoF2Remake.Multiplayer
                 // The career's assists for a kill its own game's player made (a remote killer's go with its kill credit).
                 status.OnValueChanged += (was, now) =>
                 {
+                    // A faction bounty's count (NetWorldBounties): the owner's own kill, or a player who hit it a moment ago.
+                    if (was.life == Flying && now.life != Flying && now.killer != ulong.MaxValue
+                        && (now.killer == OwnerClientId || NetState.Instance != null && NetState.Instance.HitRecently(NetworkObjectId, now.killer, 15f)))
+                        NetWorld.NoteRaceKill(now.killer, now.race);
                     if (assisted || was.life != Flying || now.life == Flying || now.killer == ulong.MaxValue) return;
                     assisted = true;
                     NetCareer.GiveAssists(NetworkObjectId, now.killer);

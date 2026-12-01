@@ -64,6 +64,7 @@ namespace GoF2Remake.Multiplayer
             var pub = new WorldPublic { bonus = save.bonusUntil > Now ? save.bonus : 0f, bonusUntil = save.bonusUntil, opsWon = save.opsWon, eventsWon = save.eventsWon,
                                         warChest = save.warChest, sponsorPool = save.sponsorPool };
             pub.patrons.AddRange(Patrons());
+            pub.wanted.AddRange(WantedPublic());
             pub.history.AddRange(save.history.Take(5).Select(h => Cut(h, 90)));
             pub.board.AddRange(Sorted().Take(10).Select(r => Cut(r.name, 24) + "|" + r.renown.ToString(CultureInfo.InvariantCulture)));
             pub.lastBoard.AddRange(save.lastBoard);
