@@ -44,6 +44,10 @@ namespace GoF2Remake.Modding
         public bool multipleSecondaryMounts;
         /// <summary>Allow squadmate damage wherever player-versus-player combat is permitted.</summary>
         public bool squadFriendlyFire;
+        /// <summary>Suppress personal station facility investments, not player infrastructure.</summary>
+        public bool disableStationFacilities;
+        /// <summary>Suppress the world director's community operation goals, not skirmishes.</summary>
+        public bool disableWorldOperations;
         /// <summary>Kaamo multiplayer orbit and hangar isolation: public, personal, or squad.</summary>
         public string kaamoInstancePolicy;
         /// <summary>Opt in to rank- and difficulty-scaled shields for ordinary fighter NPCs.</summary>
@@ -142,6 +146,8 @@ namespace GoF2Remake.Modding
                 preview = ModJson.Str(o, "preview", "preview.png"),
                 multipleSecondaryMounts = ModJson.Bool(o, "multipleSecondaryMounts", false, FileName),
                 squadFriendlyFire = ModJson.Bool(o, "squadFriendlyFire", false, FileName),
+                disableStationFacilities = ModJson.Bool(o, "disableStationFacilities", false, FileName),
+                disableWorldOperations = ModJson.Bool(o, "disableWorldOperations", false, FileName),
                 kaamoInstancePolicy = o.Value<string>("kaamoInstancePolicy"),
                 fighterNpcShields = ModJson.Bool(o, "fighterNpcShields", false, FileName),
                 npcScannerDetection = ModJson.Bool(o, "npcScannerDetection", false, FileName),
