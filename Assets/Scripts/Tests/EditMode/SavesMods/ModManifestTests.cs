@@ -141,6 +141,49 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void PersistentCrewRulesLoadWithoutChangingWingmanContractSettings()
+        {
+            WriteMod("pilots", "pilot_rules", "1.0", "", ("wingmen.json", Q(@"{
+                'multipleGroups': true, 'maxTotal': 12,
+                'crew': { 'sharedSlots': false, 'maxCrew': 6, 'recruitmentChance': 70,
+                    'minimumRank': 5, 'wageMultiplier': 2, 'hireMinutes': 45,
+                    'maxPaidMinutes': 180, 'graceMinutes': 60, 'skillMaximum': 8,
+                    'recruitmentSpecies': [0,4,7], 'gunMinimum': 0.6, 'gunMaximum': 1.2 }
+            }")));
+            ScanAndEnable("pilot_rules");
+            GoF2Remake.Data.Database.Load();
+            var r = ModContent.CrewRules;
+            Assert.AreEqual(6, r.maxCrew);
+            Assert.IsFalse(r.sharedSlots);
+            Assert.AreEqual(12, ModWingmen.MaxTotal);
+            Assert.AreEqual(4, GoF2Remake.Data.Crew.Capacity(2, 12));
+            Assert.AreEqual(0, GoF2Remake.Data.Crew.Capacity(6, 0));
+            Assert.AreEqual(70, r.recruitmentChance);
+            Assert.AreEqual(2f, r.wageMultiplier);
+            Assert.AreEqual(45, GoF2Remake.Data.Crew.HireMinutes);
+            Assert.AreEqual(180, GoF2Remake.Data.Crew.MaxPaidMinutes);
+            Assert.AreEqual(60f * 60000f, GoF2Remake.Data.Crew.GraceMs);
+            Assert.AreEqual(8, GoF2Remake.Data.Crew.SkillCap(20));
+            Assert.AreEqual(1.2f, GoF2Remake.Data.Crew.GunFactor(8), .0001f);
+            CollectionAssert.AreEqual(new[] { 0,4,7 }, r.recruitmentSpecies);
+        }
+
+        [Test]
+        public void SharedCrewCapacityAndInvalidRulesAreChecked()
+        {
+            WriteMod("pilots", "shared_pilots", "1.0", "", ("wingmen.json", Q(@"{
+                'crew': { 'maxCrew': 8, 'maxCompanions': 10, 'sharedSlots': true, 'enabled': false }
+            }")));
+            ScanAndEnable("shared_pilots");
+            Assert.AreEqual(2, GoF2Remake.Data.Crew.Capacity(3, 5));
+            Assert.AreEqual(0, GoF2Remake.Data.Crew.Capacity(8, 4));
+            Assert.IsFalse(GoF2Remake.Data.Settings.CrewRule);
+            Assert.Throws<ModJsonException>(() => CrewModRules.Read(Newtonsoft.Json.Linq.JObject.Parse("{\"maxCrew\":49}"), "test"));
+            Assert.Throws<ModJsonException>(() => CrewModRules.Read(Newtonsoft.Json.Linq.JObject.Parse("{\"recruitmentSpecies\":[9]}"), "test"));
+            Assert.Throws<ModJsonException>(() => CrewModRules.Read(Newtonsoft.Json.Linq.JObject.Parse("{\"hireMinutes\":60,\"maxPaidMinutes\":30}"), "test"));
+        }
+
+        [Test]
         public void DefaultsForTheOptionalFields()
         {
             var m = Read(Q("{ 'id': 'bare' }"));
