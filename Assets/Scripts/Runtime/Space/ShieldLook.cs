@@ -172,7 +172,7 @@ namespace GoF2Remake.Flight
         {
             if (string.IsNullOrEmpty(name)) return;
             var clip = ModSounds.Named(name);
-            if (clip != null) Sfx.PlayAt(clip, transform.position, Settings.SfxVolume);
+            if (clip != null) Sfx.PlayAt(clip, transform.position);   // Sfx.VolumeAt applies the SFX volume
         }
 
         void Drop()

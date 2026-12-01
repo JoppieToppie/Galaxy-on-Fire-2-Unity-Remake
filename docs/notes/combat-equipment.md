@@ -72,7 +72,8 @@ Research: `Reference/research/combat_equipment.md`. All equipment is looked up b
   end in server time and its length), and their copy takes no hits meanwhile (`Target.invulnerable`).
 - **Time extender** (184): the fast-forward slot shows its clock outside the autopilot (touch), or X / left stick press:
   15 s (attr 42) of world ×0.3 (`Time.timeScale`, `Navigation.ApplyTimeScale`) with the player's own updates (flight,
-  chase camera, guns, cloak, beams) at ×0.7 (`TimeExtender.PlayerFactor`), sounds pitched down, sound 1120
+  chase camera, guns, cloak, beams, and passive recovery: shield regen, repair bot, emergency bubble, injector, #377;
+  `PlayerHealth.Tick`, gamma stays on the world's ×0.3) at ×0.7 (`TimeExtender.PlayerFactor`), sounds pitched down, sound 1120
   TimeShift_Start, 1119 TimeShift_01b at the end; tap again ends it; 30 s cooldown (attr 43), then the icon flashes.
   Cinematics, jumps and death cancel it. Not in multiplayer (`TimeExtender.Attach`: the shared world can't slow for one
   player), where it isn't obtainable either (`Shop.NotInSession`: no shop, loot, crate, armory, bar seller or Purchase

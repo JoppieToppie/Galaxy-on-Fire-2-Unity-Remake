@@ -19,6 +19,10 @@ namespace GoF2Remake.Tests
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public class WantedBoardTests : StoryAreaTestBase
     {
+        SettingsScope<bool> rework;
+        [SetUp] public void OriginalWanted() { rework = new SettingsScope<bool>(() => Settings.WantedRework, v => Settings.WantedRework = v); Settings.WantedRework = false; }
+        [TearDown] public void OptionBack() => rework.Dispose();
+
         static readonly int[] Rewards =
         {
             50000, 60000, 75000, 85000, 100000, 120000, 140000, 60000, 75000, 85000, 100000, 120000, 140000,

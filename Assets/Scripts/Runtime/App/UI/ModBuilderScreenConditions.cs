@@ -65,7 +65,7 @@ namespace GoF2Remake.UI
             void Join(string op) => PickConditionWord(word =>
             {
                 string cur = f.value?.Trim() ?? "";
-                f.value = cur.Length == 0 ? word : op == "or" ? $"({cur}) or {word}" : $"{cur} and {word}";   // fires set and Check
+                f.value = JoinCondition(cur, op, word);   // fires set and Check
             });
             if (string.IsNullOrWhiteSpace(value)) Act(row, T("mbCondAdd", "+ Add…"), () => Join(null), "mbv-step");
             else
@@ -74,6 +74,16 @@ namespace GoF2Remake.UI
                 Act(row, T("mbCondOr", "+ Or…"), () => Join("or"), "mbv-step");
             }
             Note(parent, T("mbConditionNote", "Empty = always. E.g. won(main), credits > 100000, quest(my_quest) == 2."));
+        }
+
+        /// <summary>Joins a picked word onto the condition so it reads as built: 'and' binds tighter than 'or'
+        /// (EventRunner), so text holding an 'or' is wrapped before an 'and' is added.</summary>
+        internal static string JoinCondition(string cur, string op, string word)
+        {
+            if (cur.Length == 0) return word;
+            if (op == "or") return $"({cur}) or {word}";
+            bool hasOr = cur.Contains(" or ") || cur.Contains("||");   // extra brackets are harmless
+            return $"{(hasOr ? $"({cur})" : cur)} and {word}";
         }
 
         /// <summary>The condition words as tiles; one taking a reference opens its picker next.</summary>

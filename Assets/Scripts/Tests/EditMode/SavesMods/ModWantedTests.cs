@@ -12,6 +12,10 @@ namespace GoF2Remake.Tests
 {
     public class ModWantedTests : SavesModsTest
     {
+        SettingsScope<bool> rework;
+        [SetUp] public void OriginalWanted() { rework = new SettingsScope<bool>(() => Settings.WantedRework, v => Settings.WantedRework = v); Settings.WantedRework = false; }
+        [TearDown] public void OptionBack() => rework.Dispose();
+
         Database Load()
         {
             WriteMod("w", "t_wanted", "1.0", "", ("wanted.json",

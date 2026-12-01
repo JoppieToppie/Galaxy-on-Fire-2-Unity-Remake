@@ -21,6 +21,10 @@ namespace GoF2Remake.Tests
 {
     public class TrafficPlanSpecialsTests : NpcTestBase
     {
+        SettingsScope<bool> rework;
+        [SetUp] public void OriginalWanted() { rework = new SettingsScope<bool>(() => Settings.WantedRework, v => Settings.WantedRework = v); Settings.WantedRework = false; }
+        [TearDown] public void OptionBack() => rework.Dispose();
+
         // ---- the alien orbit ----------------------------------------------------------------------------------------
 
         [Test]

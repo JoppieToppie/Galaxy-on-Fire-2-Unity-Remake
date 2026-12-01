@@ -60,6 +60,16 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void BuilderJoinReadsAsBuilt()
+        {
+            // "1", "+ Or…" "1", "+ And…" "0" means (1 or 1) and 0; unwrapped the game read 1 or (1 and 0)
+            string join(string cur, string op, string word) => UI.ModBuilderScreen.JoinCondition(cur, op, word);
+            Fails(join(join(join("", null, "1"), "or", "1"), "and", "0"));
+            Holds(join(join(join("", null, "0"), "and", "0"), "or", "1"));
+            Fails(join(join("", null, "1"), "and", "0"));
+        }
+
+        [Test]
         public void NonzeroIsTrue()
         {
             Holds("1");

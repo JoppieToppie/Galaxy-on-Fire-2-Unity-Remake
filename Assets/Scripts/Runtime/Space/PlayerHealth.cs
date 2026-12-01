@@ -548,22 +548,27 @@ namespace GoF2Remake.Flight
             }
         }
 
-        void Update()
+        void Update() => Tick(Time.deltaTime * 1000f);
+
+        /// <summary>One frame: 'dtMs' of world time (Time.deltaTime, 0.3 of real time while the time extender runs).</summary>
+        internal void Tick(float dtMs)
         {
             if (Target == null) return;
-            float dtMs = Time.deltaTime * 1000f;
             ShieldHitMs = Mathf.Max(0f, ShieldHitMs - dtMs);
             for (int i = 0; i < 4; i++) ArcMs[i] = Mathf.Max(0f, ArcMs[i] - dtMs);
             if (Dead) { UpdateDeath(dtMs); return; }
 
             UpdateShieldLook();
             Hp.vulnerable = !invulnerable;
-            UpdateEmergency(dtMs);
+            // MGame::OnUpdate 0x1acb60 gives PlayerEgo::update the player's dt (MGame+0x44, 0.7 dt under the time extender): the
+            // bubble (+0x30c), shield regen (+0x118), repair bot (+0x120 / +0x128) and injector run on it; gamma is Level::update's.
+            float playerMs = dtMs * TimeExtender.PlayerFactor;
+            UpdateEmergency(playerMs);
             UpdateGamma(dtMs);
-            Hp.RegenerateShield(dtMs * GoF2Remake.Flight.Overheat.Factor(GoF2Remake.Flight.Overheat.Slot.Shield), shieldRechargeMs);   // (remake: overheated, Overheat)
-            UpdateInjector(dtMs);
-            if (hasRepair) Hp.Repair(dtMs, repairHullMs, repairArmorMs);
-            if (hullRegen > 0f) Hp.RegenerateHull(dtMs, hullRegen);   // remake mods: the ship's own (ships.json "hullRegen")
+            Hp.RegenerateShield(playerMs * GoF2Remake.Flight.Overheat.Factor(GoF2Remake.Flight.Overheat.Slot.Shield), shieldRechargeMs);   // (remake: overheated, Overheat)
+            UpdateInjector(playerMs);
+            if (hasRepair) Hp.Repair(playerMs, repairHullMs, repairArmorMs);
+            if (hullRegen > 0f) Hp.RegenerateHull(playerMs, hullRegen);   // remake mods: the ship's own (ships.json "hullRegen")
             Target.hp = Hp.hull;
 
             float combined = Hp.Combined;
