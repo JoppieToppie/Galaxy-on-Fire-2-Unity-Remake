@@ -3767,6 +3767,14 @@ particle `image`, a shield look's pattern, a planet. Three kinds work:
 `sheet` is `[columns, rows]` (needed), `fps` the frames a second (default 12), `frames` how many when the last row isn't
 full. A file without an entry stays a still picture.
 
+**Blinking or colour-changing lights.** On your own ship: give the lights' material an `emission` texture that is a GIF,
+video or sprite sheet (or make it an `additive` layer), and only the lights blink. On one of the game's ships: its
+lights are a glow mesh drawn from the race's glow atlas (`glow_terran`, `glow_vossk`...), so put an animated copy of that
+atlas in `textures/<model>/` (e.g. `textures/ship_036_terran/glow_terran.png` with a sheet entry) where only the lights'
+patch changes per frame (recoloured, or black for off). Most game ships draw their engine glow from the same patch,
+which would then blink too; the Terran models `ship_017_terran`, `ship_027_terran`, `ship_033_terran`,
+`ship_034_terran` and `ship_036_terran` keep their lights on a patch of their own.
+
 Every use of the same file plays in step (two ships with one animated glow pulse together). Frame sides that are multiples of
 4 pixels keep the frames compressed like other textures. Not animated: images inside a `.glb` (give the material a texture
 file instead), and normal maps on Android are taken without the phone layout. The Mod Builder's texture pickers (weapon

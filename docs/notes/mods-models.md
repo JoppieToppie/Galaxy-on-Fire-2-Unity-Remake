@@ -448,6 +448,13 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   GIF, interlaced rows, the frame clock, a sheet and a GIF as frame-sized textures, a bad entry); checked in the Editor:
   the GIF's and the sheet's frames read back from the GPU after `Tick` (red, then the second frame's blue), and in Play
   mode a 2 s red / blue .webm read back blue, red, blue a second apart at 64 x 64 with 7 mips.
+  Blinking lights on game ships (2026-12-01, the user's question): a game ship's lights are its `*_lights_add` mesh on the
+  race's glow atlas (GoF2/Additive), so a per-model `textures/<model>/glow_<race>` sheet recolouring the lights' UV patch
+  per frame makes them blink. Most ships' `*_engine_add` meshes sample the same patch (the Veteran's lights sit at UV
+  0.10-0.12 x 0.34-0.36 inside its engine strips 0.094-0.119 x 0.31-0.39); a scan of every main-pack ship (UV boxes of
+  the lights against each other renderer's triangles on the same texture) found only ship_017 / 027 / 033 / 034 / 036
+  terran (and cargo_003_terran, battleship_terran) with lights on a patch of their own. Seen live on the title screen
+  (ship_036 under the menu camera, red / green / blue under the bloom).
 - **Chorus portals** (remake, 2026-11-11, for Chorus's jumpgate): a material's `"portal"` block (`ChorusPortalSpec` in
   Database.cs, `ModMaterials.Portal`, GoF2/ChorusPortal in Resources/GoF2Fx) after Chorus's FTL portal's compiled shaders:
   M_FTL_Portal's base pass (a bump offset by HeightRatioInput x the spherical gradient along the view, the UVs to polar
