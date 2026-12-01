@@ -73,7 +73,7 @@ namespace GoF2Remake.Data
         /// <summary>Piloting: the hull takes up to 25 % fewer hits (as a bigger hull).</summary>
         public static float HullFactor(int piloting) => 1f / (1f - Rules.hullDamageReduction * SkillShare(piloting));
         /// <summary>Nerve: below this share of the hull they break off to mend (0 = they fight on to the end).</summary>
-        public static float RetreatShare(int nerve) => nerve < 3 ? 0f : 0.15f + 0.03f * Mathf.Min(10, nerve);
+        public static float RetreatShare(int nerve) => nerve < Rules.retreatMinimumNerve ? 0f : Mathf.Clamp01(Rules.retreatBase + Rules.retreatPerNerve * Mathf.Min(MaximumSkill, nerve));
 
         static readonly float[] TitleHours = { 1f, 3f, 8f, 20f };
         static readonly string[] TitleKeys = { "crewTitle0", "crewTitle1", "crewTitle2", "crewTitle3", "crewTitle4" };
@@ -155,7 +155,7 @@ namespace GoF2Remake.Data
             {
                 id = NextId(), name = a.name, race = a.race, male = a.male,
                 portrait = a.portrait != null ? (int[])a.portrait.Clone() : new int[5],
-                xp = Session.RankStartXp(level), voice = rng.Next(1 << 20), paidMs = HireMinutes * 60000f, paidValue = BlockPrice(level, HireMinutes),
+                xp = Session.RankStartXp(level), voice = rng.Next(1 << 20), paidMs = HireMinutes * 60000f, paidValue = BlockPrice(level, HireMinutes), graceMs = GraceMs,
             };
             // 2 + level / 4 points over the 1s, within the level's cap: an "unknown" whatever the level
             for (int p = Rules.startingSkillPoints + level / Rules.startingSkillLevelsPerPoint; p > 0; p--) AddSkill(m, rng.Next(3), level);
