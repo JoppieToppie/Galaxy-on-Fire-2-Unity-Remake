@@ -50,6 +50,7 @@ namespace GoF2Remake.Modding
         public bool disableWorldOperations;
         public FacilityModRules facilityRules;
         public bool disableBuiltinWorldOperations;
+        public WorldModRules worldRules;
         /// <summary>Kaamo multiplayer orbit and hangar isolation: public, personal, or squad.</summary>
         public string kaamoInstancePolicy;
         /// <summary>Opt in to rank- and difficulty-scaled shields for ordinary fighter NPCs.</summary>
@@ -112,7 +113,7 @@ namespace GoF2Remake.Modding
         {
             if (multiplayerIgnore == null || multiplayerIgnore.Count == 0) return false;
             string f = file.Replace('\\', '/').TrimStart('/').ToLowerInvariant();
-            if (f.StartsWith("events/", StringComparison.Ordinal)) return false;
+            if (f.StartsWith("events/", StringComparison.Ordinal) || f == "text/remake_features.json" || f == "text/world_operations.json") return false;
             if (f.IndexOf('/') < 0 && f.EndsWith(".json", StringComparison.Ordinal)) return false;
             if (ignorePattern == null)
             {
@@ -196,6 +197,8 @@ namespace GoF2Remake.Modding
                 m.disableBuiltinWorldOperations = ModJson.Bool(rules, "disableBuiltinWorldOperations", false, featureRules);
                 if (ModJson.Get(rules, "facilities") is JToken facilities)
                     m.facilityRules = FacilityModRules.Read(facilities, featureRules);
+                if (ModJson.Get(rules, "world") is JToken world)
+                    m.worldRules = WorldModRules.Read(world, featureRules);
             }
             // "id>=version": the id in the list, the version aside.
             for (int i = 0; i < m.dependencies.Count; i++)
@@ -305,6 +308,32 @@ namespace GoF2Remake.Modding
                         throw new ModJsonException($"{file}: slotPrices must be integers from 0 to 1 trillion.");
                     r.slotPrices[i] = (long)prices[i-1];
                 }
+            return r;
+        }
+    }
+
+    public sealed class WorldModRules
+    {
+        public static readonly WorldModRules Default = new WorldModRules();
+        public float skirmishHours = -1f, goalScale = -1f;
+        public float initialOperationDelayMinutes = 1f, initialSkirmishDelayMinutes = 20f, skirmishAnnouncementMinutes = 10f;
+        public static WorldModRules Read(JToken token, string file)
+        {
+            if (!(token is JObject o)) throw new ModJsonException($"{file}: world must be an object.");
+            var r = new WorldModRules();
+            float F(string key, float fallback, float min, float max)
+            {
+                if (ModJson.Get(o, key) == null) return fallback;
+                float v = ModJson.Float(o, key, fallback, file);
+                if (float.IsNaN(v) || float.IsInfinity(v) || v < min || v > max)
+                    throw new ModJsonException($"{file}: world.{key} must be between {min} and {max}.");
+                return v;
+            }
+            r.skirmishHours = F("skirmishHours", -1, 0, 168);
+            r.goalScale = F("goalScale", -1, .05f, 100);
+            r.initialOperationDelayMinutes = F("initialOperationDelayMinutes", 1, 0, 10080);
+            r.initialSkirmishDelayMinutes = F("initialSkirmishDelayMinutes", 20, 0, 10080);
+            r.skirmishAnnouncementMinutes = F("skirmishAnnouncementMinutes", 10, 0, 1440);
             return r;
         }
     }
