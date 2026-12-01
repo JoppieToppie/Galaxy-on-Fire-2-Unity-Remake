@@ -115,6 +115,7 @@ namespace GoF2Remake.UI
         TouchControls touch;
         float quickMenuCheck;
         bool quickMenuEntries;
+        bool lastSubsystemAvailable;
         ShipController ship;
         bool carryBlocksFire;
         ChaseCamera chase;
@@ -869,7 +870,6 @@ namespace GoF2Remake.UI
             // Remake: Unlock target (U / B, a tap on the lock plate), its hint while a ship is locked.
             if (radar != null && !Navigation.PressesBlocked && GameControls.UnlockTarget.WasPressedThisFrame()) UnlockTarget();
             bool shipLocked = radar != null && radar.Locked != null;
-            if (shipLocked != lastShipLocked) { lastShipLocked = shipLocked; BuildHints(InputMode.Current); }
             bool lockFf = nav != null && !autopilot && nav.CanFastForward;   // remake: fast-forward to a stationary lock (its hint)
             if (lockFf != lastLockFastForward) { lastLockFastForward = lockFf; BuildHints(InputMode.Current); }
             lockPlate.pickingMode = shipLocked && InputMode.Current == InputKind.Touch ? PickingMode.Position : PickingMode.Ignore;
@@ -962,7 +962,15 @@ namespace GoF2Remake.UI
             bool plateFree = mining == null || (mining.State == Mining.Phase.Idle && mining.Locked == null);
             // Radar::draw isn't called while the launch / arrival camera runs: no ship markers (their layer sets its display
             // inline, which the .hud-launch rule can't override).
-            combatView.Update(radar, traffic, health, Camera.main, cinematic, plateFree, !level.LaunchCameraOver);
+            bool cycleSubsystem = SubsystemFlightActive && !Navigation.PressesBlocked && GameControls.SelectSubsystem.WasPressedThisFrame();
+            combatView.Update(radar, traffic, health, Camera.main, cinematic, plateFree, !level.LaunchCameraOver, cycleSubsystem);
+            bool subsystemAvailable = CanSelectSubsystem;
+            if (shipLocked != lastShipLocked || subsystemAvailable != lastSubsystemAvailable)
+            {
+                lastShipLocked = shipLocked;
+                lastSubsystemAvailable = subsystemAvailable;
+                BuildHints(InputMode.Current);
+            }
             missileWarning?.Update(level.Player != null ? level.Player.transform : null, Camera.main,
                                    !cinematic && level.LaunchCameraOver && health != null && !health.Dead,
                                    level.Player != null && level.Player.Model != null && level.Player.Model.HasBooster, Time.deltaTime * 1000f);
@@ -976,6 +984,17 @@ namespace GoF2Remake.UI
             PlaceDockPrompt();
             UpdateFade();
         }
+
+        bool SubsystemFlightActive => level != null && level.isActiveAndEnabled && level.LaunchCameraOver && !level.Cutscene
+            && level.HudShown > 0f && Settings.HudMode != Settings.HudOff && (movie == null || !movie.Active)
+            && health != null && !health.Dead && (nav == null || !nav.Jumping) && (jump == null || !jump.Cinematic)
+            && (docking == null || !docking.Busy) && (mining == null || (mining.State == Mining.Phase.Idle && mining.Locked == null))
+            && !GoF2Remake.Multiplayer.NetChat.Typing;
+
+        bool CanSelectSubsystem => SubsystemFlightActive && combatView != null && combatView.CanCycleSubsystem(radar);
+
+        bool HasActionsEntries => nav != null
+            && (CanSelectSubsystem || nav.MenuEntries(true).Count > 0 || MultiplayerWindow.CanOpenOrbitManagementAny);
 
         // ---- autopilot menu (Hud::initHudMenu(3)) --------------------------------------------------------------
 

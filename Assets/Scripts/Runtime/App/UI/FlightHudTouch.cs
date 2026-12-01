@@ -151,7 +151,7 @@ namespace GoF2Remake.UI
                 if (Time.unscaledTime >= quickMenuCheck && nav != null)
                 {
                     quickMenuCheck = Time.unscaledTime + 0.5f;
-                    quickMenuEntries = nav.MenuEntries(true).Count > 0 || MultiplayerWindow.CanOpenOrbitManagementAny;
+                    quickMenuEntries = HasActionsEntries;
                 }
                 f.menu = quickMenuEntries;
                 var fl = level.FreeLook;

@@ -192,12 +192,13 @@ namespace GoF2Remake.UI
                 Hint(T("hudMissile", "MISSILE"), GameControls.FireSecondary);
                 if (weapons != null && weapons.CanCycleSecondary) Hint(T("hudSwitchSecondary", "SWITCH"), GameControls.SwitchSecondary);
                 if (radar != null && radar.Locked != null) Hint(T("hudUnlock", "UNLOCK"), GameControls.UnlockTarget);
+                if (CanSelectSubsystem) Hint(T("hudSubsystem", "Select subsystem"), GameControls.SelectSubsystem);
                 Hint(T("hudFreeLook", "FREE LOOK"), GameControls.FreeLookHold);
                 if (FirstAuto() != null) Hint(Localization.Get(37).UiCaps(), HasManualTurret() ? GameControls.AutoTurret : GameControls.TurretView);
                 if (HasManualTurret()) Hint(T("hudTurretView", "TURRET VIEW"), GameControls.TurretView);
                 CockpitHint(pad);
                 if (!SupernovaChallenge.Active) Hint(Localization.Get(571).UiCaps(), GameControls.AutopilotMenu);   // no autopilot menu there (0xb7)
-                if (nav != null && (nav.MenuEntries(true).Count > 0 || MultiplayerWindow.CanOpenOrbitManagementAny)) Hint(T("hudActions", "ACTIONS"), GameControls.ActionsMenu);
+                if (HasActionsEntries) Hint(T("hudActions", "ACTIONS"), GameControls.ActionsMenu);
                 Hint(T("hudMenu", "MENU"), menuKey);
                 return;
             }
@@ -212,6 +213,7 @@ namespace GoF2Remake.UI
             Hint(T("hudMissile", "MISSILE"), GameControls.FireSecondary);
             if (weapons != null && weapons.CanCycleSecondary) Hint(T("hudSwitchSecondary", "SWITCH"), GameControls.SwitchSecondary);
             if (radar != null && radar.Locked != null) Hint(T("hudUnlock", "UNLOCK"), GameControls.UnlockTarget);
+            if (CanSelectSubsystem) Hint(T("hudSubsystem", "Select subsystem"), GameControls.SelectSubsystem);
             Hint(T("hudStrafe", "STRAFE"), GameControls.StrafeLeft, GameControls.StrafeRight);
             Hint(T("hudDodge", "DODGE"), GameControls.DodgeLeft, GameControls.DodgeRight);   // left out while unbound
             Hint(T("hudRoll", "ROLL"), GameControls.Roll);
@@ -221,7 +223,7 @@ namespace GoF2Remake.UI
             if (HasManualTurret()) Hint(T("hudTurretView", "TURRET VIEW"), GameControls.TurretView);
             CockpitHint(pad);
             if (!SupernovaChallenge.Active) Hint(Localization.Get(571).UiCaps(), GameControls.AutopilotMenu);   // no autopilot menu there (0xb7)
-            if (nav != null && (nav.MenuEntries(true).Count > 0 || MultiplayerWindow.CanOpenOrbitManagementAny)) Hint(T("hudActions", "ACTIONS"), GameControls.ActionsMenu);
+            if (HasActionsEntries) Hint(T("hudActions", "ACTIONS"), GameControls.ActionsMenu);
             Hint(T("hudMenu", "MENU"), menuKey);
         }
         /// <summary>The cockpit view's own key (F2), or with a controller the camera button held (FreeLookCamera.ToggleCockpit;
