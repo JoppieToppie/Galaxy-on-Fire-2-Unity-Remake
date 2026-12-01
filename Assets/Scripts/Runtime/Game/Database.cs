@@ -114,6 +114,9 @@ namespace GoF2Remake.Data
         public const int CoreYieldAttr = 189;   // (was 172: Flight.Gun.BeamRadiusAttr's)
         /// <summary>Remake: ItemStats "volatileDamping", the volatile goods' build-up slowed by this % (Flight.VolatileCargo).</summary>
         public const int VolatileDampingAttr = 145;
+        /// <summary>Remake (a player's request, 2026-12-01): a repair bot's ms per hull point / per 2 armor points, a shield
+        /// injector's refill in shield points a second; unset = the original's (Flight.PlayerHealth.RepairRates / InjectorRefill).</summary>
+        public const int RepairHullMsAttr = 146, RepairArmorMsAttr = 147, InjectorRateAttr = 148;
 
         /// <summary>Remake mods (players' request 2026-11-13, "decimals as values"): a stat a mod gave with a fraction
         /// keeps it here (its attribute holds the rounded number for everything else); null = none.</summary>

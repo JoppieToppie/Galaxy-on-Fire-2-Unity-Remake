@@ -124,6 +124,10 @@ namespace GoF2Remake.Modding
             // Remake (a players' request, 2026-10-28): the volatile goods' build-up slowed by this percentage while mounted
             // (Flight.VolatileCargo.DampingAttr; 100 = none at all).
             ["volatileDamping"] = ItemData.VolatileDampingAttr,
+            // A repair bot's ms per hull point and per 2 armor points, a shield injector's shield points a second (2026-12-01;
+            // Flight.PlayerHealth.RepairRates / InjectorRefill; unset = the original's).
+            ["repairHullMs"] = ItemData.RepairHullMsAttr, ["repairArmorMs"] = ItemData.RepairArmorMsAttr,
+            ["injectorRate"] = ItemData.InjectorRateAttr,
             // items.json's statList names
             ["steerable"] = 15, ["handling"] = 17,
             ["loadingTimeMs"] = 11, ["range"] = 12, ["projectileSpeed"] = 13, ["magnitude"] = 14, ["shieldRegenTime"] = 19,

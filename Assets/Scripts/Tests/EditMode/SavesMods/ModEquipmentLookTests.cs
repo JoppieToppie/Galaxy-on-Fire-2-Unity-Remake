@@ -28,7 +28,9 @@ namespace GoF2Remake.Tests
                 { 'id': 'many', 'base': 68, 'name': 'Many', 'stats': { 'tractorTargets': 99 } },
                 { 'id': 'void', 'base': 183, 'name': 'Void Disruptor', 'fx': { 'projectile': { 'item': 5 }, 'muzzle': { 'item': 5 }, 'impact': { 'item': 5 } } },
                 { 'id': 'soft', 'base': 0, 'name': 'Soft', 'stats': { 'shieldDamage': 50 } },
-                { 'id': 'hard', 'base': 183, 'name': 'Hard', 'stats': { 'shieldDamage': 300 } }
+                { 'id': 'hard', 'base': 183, 'name': 'Hard', 'stats': { 'shieldDamage': 300 } },
+                { 'id': 'fixer', 'base': 188, 'name': 'Fixer', 'stats': { 'repairHullMs': 200, 'repairArmorMs': 250 } },
+                { 'id': 'pump', 'base': 227, 'name': 'Pump', 'stats': { 'injectorRate': 40 } }
             ]"));
             ScanAndEnable("t_eq");
             Assert.IsFalse(Installed("t_eq").Broken, AllMessages(Installed("t_eq")));
@@ -102,6 +104,23 @@ namespace GoF2Remake.Tests
             Assert.AreEqual(3f, Gun.ShieldFactor(db.Item(ModContent.ItemIndexOf("t_eq:hard"))), "shieldDamage overrides the Disruptor's");
             // the NPCs' generic gun (Level::assignGuns), the Disruptor at step 0x46 too: no bonus
             Assert.AreEqual(1f, new Gun(db.Item(183), 10f, 500f, 4, 3000f, 16f).shieldFactor);
+        }
+
+        [Test]
+        public void RepairAndInjectorRates()
+        {
+            // repairHullMs / repairArmorMs (146 / 147) replace the bot's intervals, injectorRate (148) the injector's 0.15 a ms
+            var db = ModOn();
+            PlayerHealth.RepairRates(db.Item(75), out float h, out float a);
+            Assert.AreEqual((600f, 1000f), (h, a), "Ketar Repair Bot");
+            PlayerHealth.RepairRates(db.Item(188), out h, out a);
+            Assert.AreEqual((420f, 700f), (h, a), "Ketar Repair Bot II");
+            PlayerHealth.RepairRates(db.Item(ModContent.ItemIndexOf("t_eq:fixer")), out h, out a);
+            Assert.AreEqual((200f, 250f), (h, a));
+            Assert.AreEqual(12f, PlayerHealth.InjectorRefill(db.Item(227), 10f, 100f, 16f), "10 + 2.4, cut to whole points");
+            Assert.AreEqual(11f, PlayerHealth.InjectorRefill(db.Item(227), 10f, 100f, 1f), "at least 1 a frame");
+            Assert.AreEqual(10.64f, PlayerHealth.InjectorRefill(db.Item(ModContent.ItemIndexOf("t_eq:pump")), 10f, 100f, 16f), 1e-4f);
+            Assert.AreEqual(100f, PlayerHealth.InjectorRefill(db.Item(ModContent.ItemIndexOf("t_eq:pump")), 99.9f, 100f, 16f), "capped");
         }
     }
 }

@@ -359,6 +359,8 @@ energy cells.
 | `missileDefenseCycleMs` | 187 | Optional delay in milliseconds after an auto turret's defense shot reaches the projectile before it is destroyed (0 = destroy on arrival). The largest mounted value applies. |
 | `missileDefenseCapacity` | 188 | Optional maximum number of incoming projectiles point defense can engage at once. Positive values from mounted defense items are added; omit it or set 0 on any mounted defense item for unlimited capacity. |
 | `volatileDamping` | 145 | Slows how fast volatile goods (Supernova's unstable cargo) build up toward exploding, in percent: 50 halves every source (steering, boosting, dodges, shots, hits, asteroids, your own bombs), 100 stops it. Any mounted item can carry it; the best one counts. |
+| `repairHullMs`, `repairArmorMs` | 146, 147 | Repair bots: the time to repair one hull point, and two armor points once the hull is full (ms). Unset, the bot repairs at its base's rate: Ketar Repair Bot 600 / 1000, Ketar Repair Bot II 420 / 700. `"repairHullMs": 200` = 5 hull a second |
+| `injectorRate` | 148 | Shield injectors: shield points refilled a second. Unset, the original's 150 a second (at least 1 a frame) |
 | `cruiseSpeed` | 133 | A cruise drive's speed factor in hundredths (400 = x4; > 0 makes an item based on the Khador Drive a cruise drive, see [Cruise drives](#cruise-drives)) |
 | `interstellar` | 135 | 1: the mounted cruise drive also flies the space between the systems ([Cruise drives](#cruise-drives)) |
 | `cruiseRange` | 134 | Cruise drive: the distance one leg of energy cells buys (game units, 20 per metre; default 60000 = 3 km) |

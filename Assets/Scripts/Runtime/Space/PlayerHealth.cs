@@ -81,6 +81,7 @@ namespace GoF2Remake.Flight
         public int ShieldItem => shieldLookItem;
         Transform shieldLookModel;
         int injectorCost = 30;
+        ItemData injectorItem;
         AudioSource injectorLoop;
         // gamma
         float gammaRate;
@@ -132,18 +133,32 @@ namespace GoF2Remake.Flight
             Target.SaveFromDeath = TryEmergency;
             EmergencyActive = false;
             var injector = Shop.FirstMounted(db, 43);
+            injectorItem = injector;
             if (injector != null) { hasInjector = true; injectorCost = injector.Attr(59, 30); }
             SetupGamma(db);
             SetupBlaze(db);
         }
 
         /// <summary>PlayerEgo::update's repair bot: hull +1 per 'hullMs', then armor +2 per 'armorMs' (the Mk II's 420 / 700 ms,
-        /// else 600 / 1000); the item details' per-second rows read it too (ItemInfo).</summary>
+        /// else 600 / 1000; remake: an item's repairHullMs / repairArmorMs in their place); the item details' per-second rows
+        /// read it too (ItemInfo).</summary>
         public static void RepairRates(ItemData repair, out float hullMs, out float armorMs)
         {
             bool mk2 = repair != null && repair.Look != 75;
             hullMs = mk2 ? 420f : 600f;
             armorMs = mk2 ? 700f : 1000f;
+            if (repair == null) return;
+            if (repair.Attr(ItemData.RepairHullMsAttr) > 0) hullMs = repair.Attr(ItemData.RepairHullMsAttr);
+            if (repair.Attr(ItemData.RepairArmorMsAttr) > 0) armorMs = repair.Attr(ItemData.RepairArmorMsAttr);
+        }
+
+        /// <summary>PlayerEgo::update's shield injector: + 0.15 a ms, at least 1 a frame, whole points; remake: an item's
+        /// injectorRate (shield points a second) adds exactly that instead. The crew's injector too (NpcShip).</summary>
+        public static float InjectorRefill(ItemData injector, float shield, float maxShield, float dtMs)
+        {
+            int rate = injector != null ? injector.Attr(ItemData.InjectorRateAttr) : 0;
+            if (rate <= 0) return Mathf.Min(maxShield, (int)(shield + Mathf.Max(dtMs * 0.15f, 1f)));
+            return Mathf.Min(maxShield, shield + dtMs * rate / 1000f);
         }
 
         /// <summary>Remake debug: the hull, shield and armor maxima, the shield recharge, the repair bots, the emergency system
@@ -180,6 +195,7 @@ namespace GoF2Remake.Flight
             if (emergency != null) { emergencyItem = emergency.index; emergencyLength = emergency.Attr(41, 10000); }
             var injector = Shop.FirstMounted(db, 43);
             hasInjector = injector != null;
+            injectorItem = injector;
             if (injector != null) injectorCost = injector.Attr(59, 30);
         }
 
@@ -265,7 +281,7 @@ namespace GoF2Remake.Flight
             }
             if (Hp.shield < Hp.maxShield)
             {
-                Hp.shield = Mathf.Min(Hp.maxShield, (int)(Hp.shield + Mathf.Max(dtMs * 0.15f, 1f)));
+                Hp.shield = InjectorRefill(injectorItem, Hp.shield, Hp.maxShield, dtMs);
                 if (injectorLoop != null) injectorLoop.pitch = 0.8f + 0.4f * Hp.ShieldFraction;   // FMOD parameter 0 = the shield fraction
                 return;
             }

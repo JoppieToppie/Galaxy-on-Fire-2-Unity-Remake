@@ -247,7 +247,7 @@ namespace GoF2Remake.World
             }
             if (Hp.shield < Hp.maxShield)
             {
-                Hp.shield = Mathf.Min(Hp.maxShield, (int)(Hp.shield + Mathf.Max(dtMs * 0.15f, 1f)));
+                Hp.shield = PlayerHealth.InjectorRefill(injector, Hp.shield, Hp.maxShield, dtMs);
                 if (crewInjectorLoop != null)
                 {
                     Sfx.Place(crewInjectorLoop, transform.position, 1f);
