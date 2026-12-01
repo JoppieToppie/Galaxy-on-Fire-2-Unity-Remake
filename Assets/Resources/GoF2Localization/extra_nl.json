@@ -3817,6 +3817,7 @@
   "neuralRenderingSkin": "Neurale rendering: huiddetail",
   "neuralRenderingQuality": "Neurale rendering: kwaliteit",
   "hdrHelp": "HDR-uitvoer: fellere hooglichten en diepere kleuren op een HDR-beeldscherm.",
+  "hdrRestartHelp": "HDR-uitvoer: fellere hooglichten en diepere kleuren op een HDR-beeldscherm. Zolang framegeneratie draait, geldt een wijziging vanaf de volgende start.",
   "hdrUnavailable": "HDR-uitvoer. Zet eerst HDR voor dit beeldscherm aan in de beeldscherminstellingen van Windows.",
   "hdrUnavailablePhone": "HDR-uitvoer. Dit scherm ondersteunt geen HDR.",
   "hdrPaperWhite": "HDR-papierwit",

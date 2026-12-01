@@ -540,6 +540,12 @@ namespace GoF2Remake
         /// <summary>The HDR volume again (UI.HdrCalibration opened or closed: it wants the picture untouched meanwhile).</summary>
         public static void RefreshHdr() => ApplyHdr();
 
+        static bool hdrStarted;      // the start's own switch is behind us (Unity starts in HDR, the option may want it off)
+        static int hdrRequested = -1;   // the mode last asked of Unity (it switches a frame or more later), -1 none
+
+        /// <summary>An HDR change waits for the next start: a frame generation hook holds the swap chain.</summary>
+        public static bool HdrNeedsRestart => hdrStarted && (FrameGeneration.Bound || FrameGeneration.FsrRunning);
+
         static void ApplyHdr()
         {
             if (!Application.isPlaying || Application.isEditor) return;
@@ -547,21 +553,32 @@ namespace GoF2Remake
             bool available;
             try { available = HDROutputSettings.main != null && HDROutputSettings.main.available; }
             catch (System.Exception) { return; }
+            bool active = available && (hdrRequested >= 0 ? hdrRequested == 1 : HDROutputSettings.main.active);
             // A display Unity can't switch at runtime (an older phone: the 2026.11.21 build stayed in HDR on a OnePlus 7T,
             // untonemapped and very dark) keeps the HDR it started in, so it gets the tonemapping too.
-            bool stuck = available && HDROutputSettings.main.active && !HdrSwitchable;
+            bool stuck = active && !HdrSwitchable;
             bool want = available && (HdrOption || stuck);
+            // After the start, a format change under frame generation's swap chain proxy can leave the screen black for good
+            // (DLSS-G, exclusive fullscreen, HDR on from the options, 2026-12-01: no more frame signals, the game running on
+            // unseen): the change waits for the next start, and the picture keeps matching the output it has.
+            if (want != active && HdrNeedsRestart)
+            {
+                Debug.Log("HDR output " + (want ? "on" : "off") + " at the next start (frame generation holds the swap chain)");
+                want = active;
+            }
             // HDR output needs the 64-bit colour buffer: R11G11B10's 5 / 6-bit mantissas banded every dark gradient (the
             // nebulae: hard steps with green edges, S24 Ultra 2026-11-28) once the 10-bit PQ output could show them.
             if (urp != null) urp.hdrColorBufferPrecision = want ? HDRColorBufferPrecision._64Bits : HDRColorBufferPrecision._32Bits;
             // The sky, fog and planet textures' RGB565 steps, which HDR lifts out of near-black: dithered (GoF2Deband.hlsl).
             Shader.SetGlobalFloat(DebandId, want ? 1f : 0f);
-            if (available && HDROutputSettings.main.active != want)
+            if (available && active != want)
             {
                 FrameGeneration.Pause(90);   // the swap chain changes its format: no generated frames across it
                 HDROutputSettings.main.RequestHDRModeChange(want);
+                hdrRequested = want ? 1 : 0;
                 Debug.Log("HDR output " + (want ? "on" : "off"));
             }
+            if (available) hdrStarted = true;
             if (!want)
             {
                 if (hdrVolume != null) hdrVolume.gameObject.SetActive(false);

@@ -3817,6 +3817,7 @@
   "neuralRenderingSkin": "الرسم العصبي: تفاصيل البشرة",
   "neuralRenderingQuality": "الرسم العصبي: الجودة",
   "hdrHelp": "إخراج HDR: إضاءات أسطع وألوان أعمق على شاشة HDR.",
+  "hdrRestartHelp": "إخراج HDR: إضاءات أسطع وألوان أعمق على شاشة HDR. أثناء عمل توليد الإطارات، يسري التغيير عند التشغيل التالي.",
   "hdrUnavailable": "إخراج HDR. فعّل أولًا HDR لهذه الشاشة في إعدادات العرض في Windows.",
   "hdrUnavailablePhone": "إخراج HDR. هذه الشاشة لا تدعم HDR.",
   "hdrPaperWhite": "سطوع الأبيض في HDR",

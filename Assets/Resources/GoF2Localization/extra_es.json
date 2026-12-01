@@ -3817,6 +3817,7 @@
   "neuralRenderingSkin": "Renderizado neuronal: detalle de la piel",
   "neuralRenderingQuality": "Renderizado neuronal: calidad",
   "hdrHelp": "Salida HDR: altas luces más brillantes y colores más profundos en una pantalla HDR.",
+  "hdrRestartHelp": "Salida HDR: altas luces más brillantes y colores más profundos en una pantalla HDR. Mientras la generación de fotogramas está activa, el cambio se aplica en el próximo inicio.",
   "hdrUnavailable": "Salida HDR. Activa primero el HDR para esta pantalla en la configuración de pantalla de Windows.",
   "hdrUnavailablePhone": "Salida HDR. Esta pantalla no admite HDR.",
   "hdrPaperWhite": "Blanco papel HDR",

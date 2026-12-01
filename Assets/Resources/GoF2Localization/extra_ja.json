@@ -3817,6 +3817,7 @@
   "neuralRenderingSkin": "ニューラルレンダリング：肌のディテール",
   "neuralRenderingQuality": "ニューラルレンダリング：品質",
   "hdrHelp": "HDR出力：HDRディスプレイで、より明るいハイライトと深みのある色を表示します。",
+  "hdrRestartHelp": "HDR出力：HDRディスプレイで、より明るいハイライトと深みのある色を表示します。フレーム生成の動作中は、変更が次回の起動時に反映されます。",
   "hdrUnavailable": "HDR出力。先にWindowsのディスプレイ設定で、このディスプレイのHDRをオンにしてください。",
   "hdrUnavailablePhone": "HDR出力。この画面はHDRに対応していません。",
   "hdrPaperWhite": "HDRペーパーホワイト",

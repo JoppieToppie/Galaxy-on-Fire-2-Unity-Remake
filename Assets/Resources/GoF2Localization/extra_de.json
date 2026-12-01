@@ -3817,6 +3817,7 @@
   "neuralRenderingSkin": "Neuronales Rendering: Hautdetails",
   "neuralRenderingQuality": "Neuronales Rendering: Qualität",
   "hdrHelp": "HDR-Ausgabe: hellere Glanzlichter und kräftigere Farben auf einem HDR-Bildschirm.",
+  "hdrRestartHelp": "HDR-Ausgabe: hellere Glanzlichter und kräftigere Farben auf einem HDR-Bildschirm. Solange die Frame-Generierung läuft, gilt eine Änderung ab dem nächsten Start.",
   "hdrUnavailable": "HDR-Ausgabe. Schalte zuerst HDR für diesen Bildschirm in den Anzeigeeinstellungen von Windows ein.",
   "hdrUnavailablePhone": "HDR-Ausgabe. Dieser Bildschirm unterstützt kein HDR.",
   "hdrPaperWhite": "HDR-Papierweiß",

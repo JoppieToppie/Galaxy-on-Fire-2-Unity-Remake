@@ -3817,6 +3817,7 @@
   "neuralRenderingSkin": "Rendering neuronowy: szczegóły skóry",
   "neuralRenderingQuality": "Rendering neuronowy: jakość",
   "hdrHelp": "Wyjście HDR: jaśniejsze światła i głębsze kolory na ekranie HDR.",
+  "hdrRestartHelp": "Wyjście HDR: jaśniejsze światła i głębsze kolory na ekranie HDR. Gdy działa generowanie klatek, zmiana obowiązuje od następnego uruchomienia.",
   "hdrUnavailable": "Wyjście HDR. Najpierw włącz HDR dla tego ekranu w ustawieniach ekranu systemu Windows.",
   "hdrUnavailablePhone": "Wyjście HDR. Ten ekran nie obsługuje HDR.",
   "hdrPaperWhite": "Biel papieru HDR",

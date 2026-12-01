@@ -476,6 +476,12 @@ verified on a Mac or an iPhone.
   display, a build): found and on (HDR10, `A2B10G10R10`, 0 - 400 nits, paper white 160), off again by the option at
   the start, and on together with DLSS-G (2.00 frames shown, no tag errors) and with FSR frame generation (its context
   made for the 10-bit format). Not checked: the picture itself by eye, the calibration pattern, a change while flying.
+  **Restart while frame generation runs** (2026-12-01): HDR switched on from the options in exclusive fullscreen with
+  DLSS-G left the owner's build black for good (the swap chain gave no frame signals, the game and its sound ran on
+  unseen; switching it off a minute before had worked). After the start's own switch, a change while a frame
+  generation hook holds the swap chain (`FrameGeneration.Bound || FsrRunning`, `Bootstrap.HdrNeedsRestart`) waits for
+  the next start: the picture keeps the output it has, the log says "HDR output on at the next start", the row's help
+  says so (`hdrRestartHelp`). Unity starts in HDR, so the next start keeps it or the start's switch turns it off.
   **Phones** (2026-11-28, checked on an S24 Ultra, Android 17: HDR10, 450 nits, `RuntimeSwitchable`): the option and its
   rows on Android / iOS too (`Bootstrap.HasHdrOptions`). The "Allow" / "Use" settings are global, so phones start in HDR
   like the desktop and the option switches it off in the first frames (S24: off within a frame, on again from the option;

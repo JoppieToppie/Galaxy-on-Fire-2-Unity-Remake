@@ -304,7 +304,9 @@ namespace GoF2Remake.UI
             {
                 var hdr = Toggle("hdr", OptionPage.Graphics, () => "HDR", () => Settings.Hdr, v => Settings.Hdr = v);
                 hdr.description = () => Bootstrap.HdrAvailable
-                    ? X("hdrHelp", "HDR output: brighter highlights and deeper colours on an HDR display.")
+                    ? Bootstrap.HdrNeedsRestart
+                        ? X("hdrRestartHelp", "HDR output: brighter highlights and deeper colours on an HDR display. While frame generation runs, a change takes effect at the next start.")
+                        : X("hdrHelp", "HDR output: brighter highlights and deeper colours on an HDR display.")
                     : Application.isMobilePlatform ? X("hdrUnavailablePhone", "HDR output. This screen doesn't support HDR.")
                     : X("hdrUnavailable", "HDR output. Turn on HDR for this display in Windows' display settings first.");
                 hdr.enabled = () => Bootstrap.HdrAvailable && Bootstrap.HdrSwitchable;
