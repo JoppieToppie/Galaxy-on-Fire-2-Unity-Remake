@@ -48,6 +48,8 @@ namespace GoF2Remake.Modding
         public bool disableStationFacilities;
         /// <summary>Suppress the world director's community operation goals, not skirmishes.</summary>
         public bool disableWorldOperations;
+        public FacilityModRules facilityRules;
+        public bool disableBuiltinWorldOperations;
         /// <summary>Kaamo multiplayer orbit and hangar isolation: public, personal, or squad.</summary>
         public string kaamoInstancePolicy;
         /// <summary>Opt in to rank- and difficulty-scaled shields for ordinary fighter NPCs.</summary>
@@ -191,6 +193,9 @@ namespace GoF2Remake.Modding
                     throw new ModJsonException($"{featureRules}: must be an object.");
                 m.disableStationFacilities |= ModJson.Bool(rules, "disableStationFacilities", false, featureRules);
                 m.disableWorldOperations |= ModJson.Bool(rules, "disableWorldOperations", false, featureRules);
+                m.disableBuiltinWorldOperations = ModJson.Bool(rules, "disableBuiltinWorldOperations", false, featureRules);
+                if (ModJson.Get(rules, "facilities") is JToken facilities)
+                    m.facilityRules = FacilityModRules.Read(facilities, featureRules);
             }
             // "id>=version": the id in the list, the version aside.
             for (int i = 0; i < m.dependencies.Count; i++)
@@ -206,4 +211,102 @@ namespace GoF2Remake.Modding
             return m;
         }
     }
+
+    /// <summary>Optional stock personal facility balance. Defaults exactly match the original implementation.</summary>
+    public sealed class FacilityModRules
+    {
+        public static readonly FacilityModRules Default = new FacilityModRules();
+        public int valuePerTech = 2800, techBase = 4, slotLimit = 6, choiceCount = 3, minimumTech = 1;
+        public float paybackHours = 10f, storageHours = 4f, minimumProductValue = 50f, demolitionRefund = .25f;
+        public float gearRate = .5f, creditsRate = .6f, maxUnitsPerHour = 80f, materialMultiplier = 1f;
+        public float maintenanceHours = 2f, breakdownHours = 3f;
+        public bool allowModItems, allowMobileStations, breakdowns = true;
+        public long[] slotPrices = { 0, 150000, 300000, 600000, 1200000, 2400000, 4800000 };
+        public float[] tierRate = { 0f, 1f, 1.8f, 2.5f }, tierCost = { 0f, 1f, 1.5f, 2.5f },
+            lifeHours = { 0f, 10f, 15f, 20f };
+        public int[] tierMinutes = { 0, 45, 60, 90 }, kindWeights = { 30, 25, 15, 20, 10 };
+
+        public static FacilityModRules Read(JToken token, string file)
+        {
+            if (!(token is JObject o)) throw new ModJsonException($"{file}: facilities must be an object.");
+            var r = new FacilityModRules();
+            float Number(JToken t, string key, float min, float max)
+            {
+                if (t.Type != JTokenType.Integer && t.Type != JTokenType.Float)
+                    throw new ModJsonException($"{ModJson.Where(t, file)}: {key} must be numeric.");
+                double n = (double)t;
+                if (double.IsNaN(n) || double.IsInfinity(n) || n < min || n > max)
+                    throw new ModJsonException($"{ModJson.Where(t, file)}: {key} must be between {min} and {max}.");
+                return (float)n;
+            }
+            float F(string key, float fallback, float min, float max) =>
+                ModJson.Get(o, key) is JToken t ? Number(t, key, min, max) : fallback;
+            int I(string key, int fallback, int min, int max)
+            {
+                var t = ModJson.Get(o, key);
+                if (t == null) return fallback;
+                if (t.Type != JTokenType.Integer) throw new ModJsonException($"{file}: {key} must be an integer.");
+                return (int)Number(t, key, min, max);
+            }
+            JArray Array(string key, int length)
+            {
+                var t = ModJson.Get(o, key);
+                if (t == null) return null;
+                if (!(t is JArray a) || a.Count != length)
+                    throw new ModJsonException($"{file}: {key} must contain {length} entries.");
+                return a;
+            }
+            void Floats(string key, float[] dest, float min, float max)
+            {
+                var a = Array(key, dest.Length - 1);
+                if (a == null) return;
+                for (int i = 1; i < dest.Length; i++) dest[i] = Number(a[i-1], key, min, max);
+            }
+            void Ints(string key, int[] dest, int offset, int min, int max)
+            {
+                var a = Array(key, dest.Length - offset);
+                if (a == null) return;
+                for (int i = offset; i < dest.Length; i++)
+                {
+                    if (a[i-offset].Type != JTokenType.Integer) throw new ModJsonException($"{file}: {key} requires integers.");
+                    dest[i] = (int)Number(a[i-offset], key, min, max);
+                }
+            }
+            r.valuePerTech = I("valuePerTech", r.valuePerTech, 1, 100000);
+            r.techBase = I("techBase", r.techBase, 0, 20);
+            r.slotLimit = I("slotLimit", r.slotLimit, 0, 6);
+            r.choiceCount = I("choiceCount", r.choiceCount, 1, 20);
+            r.minimumTech = I("minimumTech", r.minimumTech, 0, 10);
+            r.paybackHours = F("paybackHours", r.paybackHours, .01f, 1000);
+            r.storageHours = F("storageHours", r.storageHours, .01f, 168);
+            r.minimumProductValue = F("minimumProductValue", r.minimumProductValue, 0, 1000000);
+            r.demolitionRefund = F("demolitionRefund", r.demolitionRefund, 0, 1);
+            r.gearRate = F("gearRate", r.gearRate, .01f, 10);
+            r.creditsRate = F("creditsRate", r.creditsRate, .01f, 10);
+            r.maxUnitsPerHour = F("maxUnitsPerHour", r.maxUnitsPerHour, 1, 100000);
+            r.materialMultiplier = F("materialMultiplier", r.materialMultiplier, 0, 100);
+            r.maintenanceHours = F("maintenanceHours", r.maintenanceHours, .01f, 100);
+            r.breakdownHours = F("breakdownHours", r.breakdownHours, .01f, 100);
+            r.allowModItems = ModJson.Bool(o, "allowModItems", false, file);
+            r.allowMobileStations = ModJson.Bool(o, "allowMobileStations", false, file);
+            r.breakdowns = ModJson.Bool(o, "breakdowns", true, file);
+            Floats("tierRate", r.tierRate, .01f, 10);
+            Floats("tierCost", r.tierCost, .01f, 100);
+            Floats("lifeHours", r.lifeHours, .01f, 1000);
+            Ints("tierMinutes", r.tierMinutes, 1, 0, 10080);
+            Ints("kindWeights", r.kindWeights, 0, 0, 10000);
+            int sum = 0; foreach (int w in r.kindWeights) sum += w;
+            if (sum == 0) throw new ModJsonException($"{file}: kindWeights must include a positive weight.");
+            var prices = Array("slotPrices", 6);
+            if (prices != null)
+                for (int i = 1; i <= 6; i++)
+                {
+                    if (prices[i-1].Type != JTokenType.Integer || (decimal)prices[i-1] < 0 || (decimal)prices[i-1] > 1000000000000M)
+                        throw new ModJsonException($"{file}: slotPrices must be integers from 0 to 1 trillion.");
+                    r.slotPrices[i] = (long)prices[i-1];
+                }
+            return r;
+        }
+    }
+
 }
