@@ -320,3 +320,69 @@ For custom factions whose civilian species differs from their borrowed visual lo
 In mod.json, `"disableStationFacilities": true` disables the stock personal station facility investment feature (including buying licences, construction, repairs, collection and demolition). Saved facilities are retained. Player-built station modules, player infrastructure and advanced economy are independent. `"disableWorldOperations": true` suppresses the world director's community operation goals (such as Operation Black Sun), their progress display and new starts, including admin starts. Existing operation records are retained; ordinary world skirmishes, individual career contracts, named missions and NPC faction warfare remain independent. Both flags default to false; an active mod's true flag takes precedence over other settings.
 
 Alternatively, put the same two boolean fields in `text/remake_features.json`. This allows configuring a mod from older builders that cannot edit the new manifest fields. A true flag in either file wins; omit the fields or set both to false to restore the feature.
+
+
+## Personal station facility balance and world operations
+
+The optional `text/remake_features.json` file supports the following additional sections. Existing disable flags remain independent. Omitted fields retain vanilla defaults; the last active mod defining a section supplies that entire section. The two gameplay JSON files cannot be excluded from multiplayer signatures.
+
+```json
+{
+  "disableStationFacilities": false,
+  "disableWorldOperations": false,
+  "disableBuiltinWorldOperations": true,
+  "facilities": {
+    "valuePerTech": 2800, "techBase": 4, "slotLimit": 6,
+    "slotPrices": [150000,300000,600000,1200000,2400000,4800000],
+    "choiceCount": 3, "minimumTech": 1,
+    "paybackHours": 10, "storageHours": 4, "minimumProductValue": 50,
+    "demolitionRefund": 0.25, "gearRate": 0.5, "creditsRate": 0.6,
+    "maxUnitsPerHour": 80, "materialMultiplier": 1,
+    "tierRate": [1,1.8,2.5], "tierCost": [1,1.5,2.5],
+    "tierMinutes": [45,60,90], "lifeHours": [10,15,20],
+    "maintenanceHours": 2, "breakdownHours": 3, "breakdowns": true,
+    "kindWeights": [30,25,15,20,10],
+    "allowModItems": false, "allowMobileStations": false,
+    "stationProducts": { "78": ["credits",118], "my_mod:example_station": [] }
+  },
+  "world": {
+    "skirmishHours": 2, "goalScale": 1,
+    "initialOperationDelayMinutes": 1, "initialSkirmishDelayMinutes": 20,
+    "skirmishAnnouncementMinutes": 10
+  }
+}
+```
+
+Facility tier arrays contain three values (tiers 1–3); licence prices contain six values. The slot limit can restrict new investments to 0–6 without invalidating saves with more previously acquired slots. `kindWeights` order is goods, consumables, gear, blueprint parts, credits; weights need not sum to 100. A zero material multiplier removes the construction material requirement. The stationProducts map uses original station numbers as strings or stable qualified mod keys; a list overrides the normal products, an empty list prevents new facilities. Existing investments retain their product and saved construction/breakdown timestamps. Explicit station rosters can use qualified item keys or credits, regardless of normal random product eligibility. These are personal investments, not player infrastructure modules. World skirmish interval zero disables scheduled skirmishes. Goal scale and interval, if supplied, are applied on server start; subsequent admin commands can change them for the running server.
+
+World operations can be authored in `events/*.gof2world` or `text/world_operations.json`. Entries replace earlier definitions by key. `removeOperations` and `removeEvents` remove earlier definitions; disableBuiltinWorldOperations removes only the stock operation roster, preserving custom operations and ordinary events. For example:
+
+```json
+{
+  "removeOperations": ["black_sun"],
+  "operations": [{
+    "key": "example_patrol", "title": "Patrol the frontier",
+    "stationKey": "my_mod:example_station", "weight": 10,
+    "phaseDays": 3, "restHours": 6,
+    "climax": "example_finale", "climaxDelayMinutes": 45, "climaxIntervalMinutes": 60,
+    "rewardTiers": 5, "topCount": 3, "topMultiplier": 1.5,
+    "minimumContribution": 1,
+    "creditsPerTier": 12000, "creditsPerShare": 60000,
+    "renownPerTier": 80, "renownPerShare": 1500, "renownShareCap": 600,
+    "tokensPerTier": 2, "tokensPerShare": 30, "tokensShareCap": 10,
+    "phases": [
+      {"goal":"missions","target":25,"hours":24,"rewardMultiplier":1},
+      {"goal":"deliver","itemKey":"118","target":500,"hours":12,"rewardMultiplier":2}
+    ]
+  }],
+  "events": [{
+    "key":"example_finale","kind":"waves","title":"Frontier defence",
+    "raceKey":"pirates","shipKeys":["25"],"budget":30,"weight":0,
+    "credits":20000,"creditsPerPoint":2000,"renown":100,"renownPerPoint":20,"tokens":5,
+    "victoryMultiplier":1.5,"defeatMultiplier":1,"allianceBonus":0.2,
+    "presenceSeconds":120,"creditCap":400000,"renownCap":3000,"tokenCap":40,"pointsPerToken":3
+  }]
+}
+```
+
+The original numeric fields remain supported. Qualified references are available as stationKey (operation or event), raceKey, allyRaceKey, shipKeys and delivery itemKey. Supported phase goals are kills, pirates, ore, missions, profit, fund and deliver. An empty climax means no final battle. Phase hours zero inherits phaseDays; climaxIntervalMinutes zero schedules at the delay without rounding to the next clock boundary. Weight zero excludes automatic picks but permits manual starts. Operation payouts use configurable progress tiers plus contribution share, multiplied by top-rank and phase factors; event payouts use individual points/presence and configured caps. Unknown goals, malformed timings, out-of-range rewards and missing climax definitions are reported and excluded. These rules are distinct from NPC faction wars and racial mission progression.
