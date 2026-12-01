@@ -1127,7 +1127,7 @@ namespace GoF2Remake.Multiplayer
             if (missionCargo.Value != carried) missionCargo.Value = carried;
             int spoof = CargoSpoof.ChanceOf(NetGame.Db, Session.Equipment);
             if (spoofChance.Value != spoof) spoofChance.Value = spoof;
-            long holdShown = CargoSpoof.ShownPacked(Session.Cargo, spoof);
+            long holdShown = CargoSpoof.ShownPacked(Session.Cargo, spoof, System.HashCode.Combine(OwnerClientId, Station));
             if (shownCargo.Value != holdShown) shownCargo.Value = holdShown;
             // Testing (development builds): -mpdock / -mpaccept (NetGame).
             if (NetGame.TestDock && !testDocked && level != null && level.LaunchCameraOver && Time.timeSinceLevelLoad > 8f) { testDocked = true; level.Dock(true); }

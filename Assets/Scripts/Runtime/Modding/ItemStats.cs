@@ -144,6 +144,7 @@ namespace GoF2Remake.Modding
             ["injectorRate"] = ItemData.InjectorRateAttr,
             // Remake (2026-12-01): a cargo spoofer's chance in percent that a customs scan reads its cover load (Data.CargoSpoof).
             ["cargoSpoof"] = CargoSpoof.ChanceAttr,
+            ["cargoSpoofPenetration"] = CargoSpoof.PenetrationAttr,
             // items.json's statList names
             ["steerable"] = 15, ["handling"] = 17,
             ["loadingTimeMs"] = 11, ["range"] = 12, ["projectileSpeed"] = 13, ["magnitude"] = 14, ["shieldRegenTime"] = 19,

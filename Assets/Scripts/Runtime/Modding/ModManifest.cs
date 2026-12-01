@@ -379,7 +379,7 @@ namespace GoF2Remake.Modding
         internal static readonly string[] Switches =
         {
             "disableGateTraffic", "disableConflictZones", "disableRecapture", "disableCargoSpoofer",
-            "disableFactionBounties", "disableWantedRework", "disableTurretFriendlyFireCheck", "disableTurretMissileTargetLock",
+            "disableFactionBounties", "disableWantedRework", "disableWantedCombatRadio", "disableTurretFriendlyFireCheck", "disableTurretMissileTargetLock",
         };
 
         internal readonly HashSet<string> Disabled = new HashSet<string>(StringComparer.Ordinal);
@@ -410,6 +410,19 @@ namespace GoF2Remake.Modding
             ReadInt("recaptureBaseReward", 0, 1000000);
             ReadInt("wantedGeneratedBoardSize", 0, 10);
             ReadInt("factionBountyMinKills", 1, 10000);
+            if (ModJson.Get(json, "enableWantedCombatRadio") != null)
+                result.Values["enableWantedCombatRadio"] = ModJson.Bool(json, "enableWantedCombatRadio", false, file) ? 1 : 0;
+            if (ModJson.Get(json, "cargoSpoofScanners") is JToken scanners)
+            {
+                if (!(scanners is JObject entries)) throw new ModJsonException($"{file}: cargoSpoofScanners must be an object.");
+                foreach (var entry in entries.Properties())
+                {
+                    if (string.IsNullOrWhiteSpace(entry.Name) || entry.Value.Type != JTokenType.Integer ||
+                        (decimal)entry.Value < 0 || (decimal)entry.Value > 100)
+                        throw new ModJsonException($"{file}: cargoSpoofScanners needs item references and integer chances from 0 to 100.");
+                    result.Values["cargoSpoofScanner:" + entry.Name] = (int)entry.Value;
+                }
+            }
             return result;
         }
     }

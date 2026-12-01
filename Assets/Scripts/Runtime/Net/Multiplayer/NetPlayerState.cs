@@ -81,6 +81,7 @@ namespace GoF2Remake.Multiplayer
         public int MissionCargo => missionCargo.Value;
         /// <summary>Remake: the mounted cargo spoofer's chance (Data.CargoSpoof; owner-written, so the server's events trust it).</summary>
         public int CargoSpoofChance => spoofChance.Value;
+        internal long PublicCargoScan => shownCargo.Value;
         static System.Collections.Generic.IReadOnlyList<ItemStack> ShownList(long packed)
         {
             var s = CargoSpoof.Unpack(packed);

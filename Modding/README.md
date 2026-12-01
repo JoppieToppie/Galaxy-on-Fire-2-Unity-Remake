@@ -4012,6 +4012,14 @@ Any active mod can set a disable key to `true`. The underlying save and host rul
 
 Use `items.json` to rebalance or hide Exploding Bra (`gof2:exploding_bra`) and tune individual spoofers, repair bots, shield injectors and scatter turrets. Use `wanted.json` to author individual criminals and `wingmen.json` for crew rules and loadouts.
 
+### Cargo scanner countermeasures
+
+Set `cargoSpoofScanners` in `text/remake_features.json` to a map of scanner item references and chances, for example `{"83": 25, "84": 50}`. Alternatively, set `stats.cargoSpoofPenetration` on the scanner in `items.json`. This gives a cargo-capable scanner a 0–100% chance to read through a player's spoofed manifest. The persistent session server checks the equipped scanner and returns the first real cargo entry privately on a successful in-range scan. Relocking does not reroll the same scanner against the same pilot in that orbit. The cover is selected from a pool of legal commodities and stays stable for that pilot at that orbit. Customs continues to use the fitted spoofer's separate `stats.cargoSpoof` value.
+
+### Most Wanted combat radio
+
+A `wanted.json` criminal can set `personality` to `showman`, `brute`, `fanatic`, `coward`, `professional`, or `tinkerer`. Setting `disableWantedRework: true` in `text/remake_features.json` keeps authored stats, routes and progression without the stock rework's scaling, escape and replacement mechanics. Set `enableWantedCombatRadio: true` to retain the radio with the rework off. Set `disableWantedCombatRadio: true` to turn it off explicitly.
+
 ### Random orbit encounters
 
 Put `random-events.json` at the root of a mod. Entries apply in mod load order by `key`. An existing key keeps its ID and fields you omit. Use `enabled: false` to disable a scenario, `remove: true` to remove it from the active catalogue, or `enabled: true` in a later mod to restore it. Removing a scenario also prevents scheduled world events that reference it from running. Use `orbit: false` for a scenario reserved for scheduled world events.

@@ -134,6 +134,7 @@ namespace GoF2Remake.World
         /// <summary>The orbit's traffic played the jumpgate's jump (a ship through it, Traffic.GateFlash; the gate's Unity
         /// position): the other players here play it too (NetPlayer.AnnounceGateJump). Single player: nothing.</summary>
         public static Action<Vector3> GateJumped;
+        public static Action<GoF2Remake.Flight.Target, Action<ItemStack>> InspectSpoofedCargo;
 
         /// <summary>The players' games in the session (this one's included); none outside one.</summary>
         public static IEnumerable<IOrbitPeer> Peers => PeersProvider != null ? PeersProvider() : Array.Empty<IOrbitPeer>();

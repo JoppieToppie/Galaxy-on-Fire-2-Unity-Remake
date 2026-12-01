@@ -103,6 +103,37 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void PlayerCoverVariesButKeepsTonnageAndDoesNotChangeOnRelock()
+        {
+            var hold = new[] { new ItemStack(103, 8), new ItemStack(107, 4) };
+            var goods = new HashSet<int>();
+            for (int seed = 0; seed < 16; seed++)
+            {
+                long packed = CargoSpoof.ShownPacked(hold, 95, seed);
+                var cover = CargoSpoof.Unpack(packed);
+                Assert.AreEqual(12, cover.amount);
+                Assert.AreEqual(packed, CargoSpoof.ShownPacked(hold, 95, seed));
+                goods.Add(cover.item);
+            }
+            Assert.Greater(goods.Count, 1);
+            Assert.IsFalse(goods.Contains(103) || goods.Contains(107));
+        }
+
+        [Test]
+        public void ModsCanSetPenetrationPerCargoScanner()
+        {
+            WriteMod("scanners", "custom_scanners", "1.0", "", ("text/remake_features.json", Q(@"{
+                'cargoSpoofScanners': { '81': 100, '83': 25, '84': 50 }
+            }")));
+            ScanAndEnable("custom_scanners");
+            var db = Database.Load();
+            Assert.AreEqual(0, CargoSpoof.PenetrationOf(db.Item(81)), "no cargo readout");
+            Assert.AreEqual(0, CargoSpoof.PenetrationOf(db.Item(82)), "no configured penetration");
+            Assert.AreEqual(25, CargoSpoof.PenetrationOf(db.Item(83)));
+            Assert.AreEqual(50, CargoSpoof.PenetrationOf(db.Item(84)));
+        }
+
+        [Test]
         public void ShopsSellItOnlyInDangerousSystems()
         {
             Assert.IsTrue(CargoSpoof.SoldAt(0));

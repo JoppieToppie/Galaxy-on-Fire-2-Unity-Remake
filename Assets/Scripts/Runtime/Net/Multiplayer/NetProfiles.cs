@@ -1596,6 +1596,13 @@ namespace GoF2Remake.Multiplayer
             }
             catch (Exception e) { Debug.LogError($"NetProfiles: profile {id} unreadable: {e.Message}"); return null; }
         }
+        internal static SaveData CargoScanProfile(ulong client)
+        {
+            if (!Enabled || !Controls(client)) return null;
+            if (!IsHostClient(client)) return ReadSave(AccountOf(client));
+            return new SaveData { equipment = Session.Equipment, cargo = Session.Cargo };
+        }
+
         internal static List<StoredShip> StoredShipsOf(string id, ulong client)
         {
             if (string.IsNullOrEmpty(id)) return null;

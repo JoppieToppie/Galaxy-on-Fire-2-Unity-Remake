@@ -361,6 +361,7 @@ namespace GoF2Remake.Data
         // Remake option (Settings.WantedRework): one the boards made up (WantedHunt), with its threat tier; it goes the mods'
         // way (a key, its own texts, its state by key).
         [System.NonSerialized] public int huntTier, huntCrime;
+        [System.NonSerialized] public WantedHunt.Personality personality = WantedHunt.Personality.None;
         public bool IsMod => key != null;
         public bool Hunted => key != null && key.StartsWith(WantedHunt.KeyPrefix, System.StringComparison.Ordinal);
     }

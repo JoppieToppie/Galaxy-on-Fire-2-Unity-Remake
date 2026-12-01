@@ -254,6 +254,7 @@ namespace GoF2Remake.Flight
         CombatAssets assets;
         AudioSource sfx, beamLoop;
         int lockTimeMs = 8000, tractorItem = -1, tractorLockMs, tractorMode;
+        int cargoSpoofPenetration;
         int cargoScan;   // attr 31: 0 none, 1 the first cargo entry (the original), 2 the whole hold (remake mods)
         bool hitpointScan, weaponScan, classScan;
         float timer;
@@ -310,6 +311,7 @@ namespace GoF2Remake.Flight
             lockTimeMs = scanner != null && scanner.HasAttr(29) ? scanner.Attr(29) : 8000;
             lockTimeMs = Mathf.RoundToInt(lockTimeMs * Career.Less(Perk.FastLock));   // remake: the career's Fast Lock
             lockTimeMs = Cheats.LockMs(lockTimeMs);
+            cargoSpoofPenetration = CargoSpoof.PenetrationOf(scanner);
             cargoScan = scanner != null ? Mathf.Clamp(scanner.Attr(31), 0, 2) : 0;
             ShipScan = scanner != null && scanner.Attr(ScanShipAttr) == 1;
             hitpointScan = scanner != null && scanner.Attr(ScanHitpointsAttr) == 1;
@@ -657,6 +659,12 @@ namespace GoF2Remake.Flight
                 text = string.IsNullOrEmpty(text) ? cls : cls + " · " + text;
             }
             if (text != null) Message?.Invoke(text, 0, HudMessageKind.Scan);
+            if (ship == null && locked.netPilot && cargoMode > 0 && cargoSpoofPenetration > 0)
+                GoF2Remake.World.SpaceHooks.InspectSpoofedCargo?.Invoke(locked, result =>
+                {
+                    if (Locked == locked && result != null)
+                        Message?.Invoke(ScanReadout(1, new[] { result }, null, null), 0, HudMessageKind.Scan);
+                });
         }
 
         /// <summary>The readout line of a new ship lock, its parts joined by " · ": the hitpoints ("Shield 40/80", "Armor ...",

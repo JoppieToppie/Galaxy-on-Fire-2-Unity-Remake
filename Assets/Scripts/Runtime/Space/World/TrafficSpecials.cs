@@ -122,7 +122,11 @@ namespace GoF2Remake.World
                 damageAfterSurrender = 0;
                 WantedBoard.OnSurrender(db, w.index, StationIndex);
             }
-            if (w != null && WantedHunt.On && !wantedSurrendered && wantedShip.alwaysEnemy) { UpdateWantedEscape(w); UpdateWantedChatter(w); }
+            if (w != null && !wantedSurrendered && wantedShip.alwaysEnemy)
+            {
+                if (WantedHunt.On) UpdateWantedEscape(w);
+                if (WantedHunt.CombatRadioOn) UpdateWantedChatter(w);
+            }
         }
         /// <summary>Remake option "Reworked Most Wanted" (Data.WantedHunt): the criminal talks on the radio in the fight, by its
         /// personality, paced like a person (WantedHunt.FightRadio: a few lines a fight, long uneven pauses, never over other
@@ -248,7 +252,7 @@ namespace GoF2Remake.World
             if (reward > 0) BountyCollected?.Invoke(reward);
             WantedRadio();
             // remake option "Reworked Most Wanted": its last words by its personality (not the storyline pair's)
-            if (WantedHunt.On && !WantedBoard.IsStoryline(w.index) && WantedHunt.Say(w, WantedHunt.Line.Last) is string last)
+            if (WantedHunt.CombatRadioOn && !WantedBoard.IsStoryline(w.index) && WantedHunt.Say(w, WantedHunt.Line.Last) is string last)
                 chatterQueue.Enqueue(CriminalSays(w, last, null));
             WantedLine(3151 + UnityEngine.Random.Range(0, 5), -1, w);   // Level::killWanted: "a job well done"
         }

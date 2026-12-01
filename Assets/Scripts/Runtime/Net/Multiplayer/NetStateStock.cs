@@ -12,6 +12,67 @@ namespace GoF2Remake.Multiplayer
 {
     public partial class NetState
     {
+        int cargoInspectionSequence;
+        System.Action<ItemStack> cargoInspectionReply;
+
+        internal void InspectSpoofedCargo(Flight.Target target, System.Action<ItemStack> reply)
+        {
+            if (!ProfilesOn || target == null) return;
+            foreach (var pilot in NetPlayer.All)
+            {
+                if (pilot == null || pilot.IsOwner || pilot.LocalTarget != target) continue;
+                cargoInspectionReply = reply;
+                InspectSpoofedCargoRpc(pilot.OwnerClientId, ++cargoInspectionSequence);
+                return;
+            }
+        }
+
+        [Rpc(SendTo.Server)]
+        void InspectSpoofedCargoRpc(ulong targetId, int sequence, RpcParams rpc = default)
+        {
+            ulong client = rpc.Receive.SenderClientId;
+            if (client == targetId || !NetRateLimit.Allow(client, NetRateLimit.Kind.CargoInspection)) return;
+            var scanner = NetSquad.Find(client);
+            var target = NetSquad.Find(targetId);
+            if (scanner == null || target == null || scanner.Observer || target.Observer || !scanner.InSpace || !target.InSpace ||
+                scanner.Hull <= 0f || target.Hull <= 0f || scanner.Station != target.Station ||
+                NetArena.IsArenaOrbit(scanner.Station) || target.CargoSpoofChance <= 0) return;
+
+            var scanProfile = NetProfiles.CargoScanProfile(client);
+            var db = NetGame.Db;
+            int best = 0, scannerId = -1;
+            foreach (var mount in scanProfile?.equipment ?? System.Linq.Enumerable.Empty<ItemStack>())
+            {
+                var item = mount != null ? db?.Item(mount.item) : null;
+                int chance = CargoSpoof.PenetrationOf(item);
+                if (chance <= best) continue;
+                float range = Mathf.Max(24000, item.Attr(Modding.ItemStats.ScannerRangeAttr)) * 0.05f;
+                if ((scanner.Position - target.Position).sqrMagnitude > range * range) continue;
+                best = chance;
+                scannerId = mount.item;
+            }
+            if (best == 0) return;
+            // A lock retry with the same scanner and target in this orbit does not grant another roll.
+            int roll = (int)((uint)System.HashCode.Combine(client, targetId, scanner.Station, scannerId) % 100u);
+            if (!CargoSpoof.Fools(best, roll)) return;
+
+            var targetProfile = NetProfiles.CargoScanProfile(targetId);
+            if (CargoSpoof.ChanceOf(db, targetProfile?.equipment) == 0) return;
+            long actual = CargoSpoof.ShownPacked(targetProfile.cargo, 0);
+            var first = CargoSpoof.Unpack(actual);
+            if (first == null || db?.Item(first.item) == null || actual == target.PublicCargoScan) return;
+            SpoofedCargoReadRpc(sequence, actual, RpcTarget.Single(client, RpcTargetUse.Temp));
+        }
+
+        [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
+        void SpoofedCargoReadRpc(int sequence, long packed, RpcParams rpc = default)
+        {
+            if (sequence != cargoInspectionSequence) return;
+            var reply = cargoInspectionReply;
+            cargoInspectionReply = null;
+            reply?.Invoke(CargoSpoof.Unpack(packed));
+        }
+
         [Rpc(SendTo.Server)]
         internal void RequestFreightRpc(int orbit, uint epoch, bool ships, bool wrecks, bool initial, RpcParams rpc = default)
         {

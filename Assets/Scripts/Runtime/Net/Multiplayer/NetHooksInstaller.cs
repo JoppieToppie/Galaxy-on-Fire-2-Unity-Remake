@@ -277,6 +277,7 @@ namespace GoF2Remake.Multiplayer
             SpaceHooks.Respawn = () => { if (EventRespawn.Active) EventRespawn.Go(); else NetCoop.Respawn(); };
             SpaceHooks.CoopLevelState = NetCoop.LevelState;
             SpaceHooks.CoopRadioShown = NetCoop.Radio;
+            SpaceHooks.InspectSpoofedCargo = (target, reply) => NetState.Instance?.InspectSpoofedCargo(target, reply);
             SpaceHooks.CoopRoute = NetCoop.Route;
             SpaceHooks.CoopCamera = NetCoop.Camera;
             SpaceHooks.CoopFx = NetCoop.Fx;
