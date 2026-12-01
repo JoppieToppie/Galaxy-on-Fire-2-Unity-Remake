@@ -23,7 +23,7 @@ namespace GoF2Remake.Modding
     {
         public const string File = "wingmen.json";
 
-        static readonly HashSet<string> Fields = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "chance", "ships", "radio", "crewChance", "multipleGroups", "minGroupSize", "maxGroupSize", "maxTotal", "extendContracts", "extensionPricePercent", "extensionSeconds" };
+        static readonly HashSet<string> Fields = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "chance", "ships", "radio", "crewChance", "multipleGroups", "minGroupSize", "maxGroupSize", "maxTotal", "extendContracts", "extensionPricePercent", "extensionSeconds", "crew" };
 
         public static bool ExtendContracts { get; private set; }
         public static int ExtensionPricePercent { get; private set; } = 50;
