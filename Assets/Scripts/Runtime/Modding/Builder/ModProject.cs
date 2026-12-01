@@ -115,7 +115,7 @@ namespace GoF2Remake.Modding
 
         /// <summary>Where the builder saves the game's textures to paint over (never exported).</summary>
         public const string TemplatesFolder = "templates";
-        static readonly string[] ImageExtensions = ImageImport.FileExtensions;   // every format the game reads
+        static readonly string[] ImageExtensions = System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Concat(ImageImport.FileExtensions, ModAnimatedTextures.FileExtensions));   // every format the game reads (GIF / video: animated)
 
         // ---- audio: plain files ---------------------------------------------------------------------------------
 

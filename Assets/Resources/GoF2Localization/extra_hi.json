@@ -4926,5 +4926,13 @@
   "mbShieldBreakMs": "टूटना चलता है (ms)",
   "mbShieldBreakSound": "टूटने पर आवाज़ (मॉड के sounds फ़ोल्डर की एक आवाज़)",
   "mbShieldRestoreMs": "लौटना चलता है (ms)",
-  "mbShieldRestoreSound": "लौटने पर आवाज़"
+  "mbShieldRestoreSound": "लौटने पर आवाज़",
+  "mbSpriteCount": "{0} स्प्राइट, हर शॉट पर एक",
+  "mbMoreSprites": "और स्प्राइट…",
+  "mbInTurn": "बारी-बारी से (यादृच्छिक नहीं)",
+  "mbSheetColumns": "शीट के कॉलम",
+  "mbSheetRows": "शीट की पंक्तियाँ",
+  "mbSheetFps": "फ़्रेम प्रति सेकंड (0: पूरे जीवनकाल में एक बार)",
+  "mbRandomFrame": "हर शॉट पर एक यादृच्छिक फ़्रेम",
+  "mbRandomRoll": "हर शॉट पर यादृच्छिक घुमाव (° के चरण, 0: कोई नहीं)"
 }

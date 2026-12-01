@@ -4926,5 +4926,13 @@
   "mbShieldBreakMs": "Zusammenbrechen dauert (ms)",
   "mbShieldBreakSound": "Sound beim Zusammenbrechen (ein Sound im sounds-Ordner der Mod)",
   "mbShieldRestoreMs": "Wiederaufbau dauert (ms)",
-  "mbShieldRestoreSound": "Sound beim Wiederaufbau"
+  "mbShieldRestoreSound": "Sound beim Wiederaufbau",
+  "mbSpriteCount": "{0} Sprites, eins pro Schuss",
+  "mbMoreSprites": "Weitere Sprites…",
+  "mbInTurn": "Der Reihe nach (nicht zufällig)",
+  "mbSheetColumns": "Spalten des Sheets",
+  "mbSheetRows": "Zeilen des Sheets",
+  "mbSheetFps": "Bilder pro Sekunde (0: einmal über die Lebensdauer)",
+  "mbRandomFrame": "Zufälliges Bild pro Schuss",
+  "mbRandomRoll": "Zufällige Drehung pro Schuss (in °-Schritten, 0: keine)"
 }

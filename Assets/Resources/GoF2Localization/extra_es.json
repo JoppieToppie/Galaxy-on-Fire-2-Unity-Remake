@@ -4926,5 +4926,13 @@
   "mbShieldBreakMs": "La rotura dura (ms)",
   "mbShieldBreakSound": "Sonido al romperse (un sonido de la carpeta sounds del mod)",
   "mbShieldRestoreMs": "La recuperación dura (ms)",
-  "mbShieldRestoreSound": "Sonido al recuperarse"
+  "mbShieldRestoreSound": "Sonido al recuperarse",
+  "mbSpriteCount": "{0} sprites, uno por disparo",
+  "mbMoreSprites": "Más sprites…",
+  "mbInTurn": "Por turnos (no al azar)",
+  "mbSheetColumns": "Columnas de la hoja",
+  "mbSheetRows": "Filas de la hoja",
+  "mbSheetFps": "Fotogramas por segundo (0: una vez durante su vida)",
+  "mbRandomFrame": "Un fotograma al azar por disparo",
+  "mbRandomRoll": "Giro al azar por disparo (pasos de °, 0: ninguno)"
 }

@@ -4926,5 +4926,13 @@
   "mbShieldBreakMs": "مدة الانهيار (مللي ثانية)",
   "mbShieldBreakSound": "صوت عند الانهيار (صوت في مجلد sounds الخاص بالتعديل)",
   "mbShieldRestoreMs": "مدة العودة (مللي ثانية)",
-  "mbShieldRestoreSound": "صوت عند العودة"
+  "mbShieldRestoreSound": "صوت عند العودة",
+  "mbSpriteCount": "{0} صور، واحدة لكل طلقة",
+  "mbMoreSprites": "صور أخرى…",
+  "mbInTurn": "بالتناوب (ليس عشوائيًا)",
+  "mbSheetColumns": "أعمدة الورقة",
+  "mbSheetRows": "صفوف الورقة",
+  "mbSheetFps": "إطارات في الثانية (0: مرة واحدة طوال عمرها)",
+  "mbRandomFrame": "إطار عشوائي لكل طلقة",
+  "mbRandomRoll": "دوران عشوائي لكل طلقة (بخطوات °، 0: بلا)"
 }

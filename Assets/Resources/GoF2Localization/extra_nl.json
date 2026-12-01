@@ -4926,5 +4926,13 @@
   "mbShieldBreakMs": "Bezwijken duurt (ms)",
   "mbShieldBreakSound": "Geluid als het bezwijkt (een geluid in de sounds-map van de mod)",
   "mbShieldRestoreMs": "Terugkomen duurt (ms)",
-  "mbShieldRestoreSound": "Geluid als het terugkomt"
+  "mbShieldRestoreSound": "Geluid als het terugkomt",
+  "mbSpriteCount": "{0} sprites, één per schot",
+  "mbMoreSprites": "Meer sprites…",
+  "mbInTurn": "Om de beurt (niet willekeurig)",
+  "mbSheetColumns": "Kolommen van het sheet",
+  "mbSheetRows": "Rijen van het sheet",
+  "mbSheetFps": "Beelden per seconde (0: één keer over de levensduur)",
+  "mbRandomFrame": "Een willekeurig beeld per schot",
+  "mbRandomRoll": "Willekeurige draai per schot (in stappen van °, 0: geen)"
 }

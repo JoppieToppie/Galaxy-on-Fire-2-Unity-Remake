@@ -4926,5 +4926,13 @@
   "mbShieldBreakMs": "Załamanie trwa (ms)",
   "mbShieldBreakSound": "Dźwięk przy załamaniu (dźwięk z folderu sounds moda)",
   "mbShieldRestoreMs": "Powrót trwa (ms)",
-  "mbShieldRestoreSound": "Dźwięk przy powrocie"
+  "mbShieldRestoreSound": "Dźwięk przy powrocie",
+  "mbSpriteCount": "{0} sprite'ów, jeden na strzał",
+  "mbMoreSprites": "Więcej sprite'ów…",
+  "mbInTurn": "Po kolei (nie losowo)",
+  "mbSheetColumns": "Kolumny arkusza",
+  "mbSheetRows": "Wiersze arkusza",
+  "mbSheetFps": "Klatki na sekundę (0: raz przez czas życia)",
+  "mbRandomFrame": "Losowa klatka na strzał",
+  "mbRandomRoll": "Losowy obrót na strzał (co °, 0: brak)"
 }

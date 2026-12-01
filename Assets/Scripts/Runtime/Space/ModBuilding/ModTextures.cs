@@ -1,6 +1,6 @@
 // ModTextures.cs
 // Remake mods: texture replacements (skins). A mod that is on ships files in its textures folder (textures/<name>.png | .jpg,
-// or .tga / .bmp / .dds / .aei: ImageImport)
+// or .tga / .bmp / .dds / .aei: ImageImport; a .gif / .webm / .mp4 or a sprite sheet plays: ModAnimatedTextures)
 // named like one of the game's textures (the file names in Assets/Textures/<pack>/..., e.g. ship_028_terran_diffuse for the
 // Veteran's hull, ship_028_terran_normal_specular for its normal map): each replaces that texture on every assembled object
 // that uses it (ships in flight, the NPCs, the hangar, the item window; AssembledObject.Awake -> Apply) and on the backdrop's
@@ -32,7 +32,7 @@ namespace GoF2Remake.Modding
     public static class ModTextures
     {
         public const string Folder = ModContent.TexturesFolder;
-        static readonly string[] Extensions = ImageImport.FileExtensions;   // PNG, JPG, TGA, BMP, DDS, the game's .aei
+        static readonly string[] Extensions = System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Concat(ImageImport.FileExtensions, ModAnimatedTextures.FileExtensions));   // PNG, JPG, TGA, BMP, DDS, the game's .aei; GIF / video: animated
         // The texture slots of the game's materials (URP Lit copies and the GoF2 Shader Graphs).
         static readonly string[] Slots = { "_BaseMap", "_MainTex", "_BumpMap", "_MetallicGlossMap", "_EmissionMap" };
 

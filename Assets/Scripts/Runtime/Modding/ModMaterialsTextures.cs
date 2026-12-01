@@ -27,6 +27,13 @@ namespace GoF2Remake.Modding
             if (mod == null || string.IsNullOrEmpty(path)) return null;
             string key = Key(mod, path, linear, readable, normal);
             if (textures.TryGetValue(key, out var t)) return t;
+            if (!readable && ModAnimatedTextures.IsAnimated(mod, path))
+            {
+                // A GIF, a video or a sprite sheet: one frame's texture that plays (ModAnimatedTextures).
+                t = ModAnimatedTextures.Get(mod, path, linear);
+                textures[key] = t;
+                return t;
+            }
             byte[] bytes;
             try { bytes = mod.Source.ReadBytes(path); }
             catch (System.Exception e) when (ModFileException.IsFileError(e)) { Warn(mod, e.Message); textures[key] = null; return null; }
@@ -59,6 +66,7 @@ namespace GoF2Remake.Modding
         {
             Check();
             if (mod == null || string.IsNullOrEmpty(path)) return Task.CompletedTask;
+            if (!readable && ModAnimatedTextures.IsAnimated(mod, path)) return ModAnimatedTextures.Preload(mod, path);
             string key = Key(mod, path, linear, readable, normal);
             var remap = normal && NormalsInAlpha ? Remap.NormalToAlpha : Remap.None;
             return Once(key, () => Decode(key, mod.Id + ":" + path, mod.Id, path, null, () => mod.LocalFile(path), linear, readable, remap));

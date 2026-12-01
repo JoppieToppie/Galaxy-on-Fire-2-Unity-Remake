@@ -277,6 +277,12 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   `launchRotation`, `Gun.launchSpreadDeg`, every salvo / cluster shot its own; mirrors get it through the shot's velocity) and
   a turret mount's `turretHeading` (deg about the turret's own up after `TurretTurn`'s facing, "Barrels at rest"; only the
   rest pose and the turret view's start, aiming still turns all round; Mirror negates it). `ModContent.CheckMounts` checks both.
+- **Animated textures in the pickers** (2026-12-01; mods-models.md "Animated textures"): `ModBuilderScreen.PickTexture` is
+  PickImage that keeps a GIF / .webm / .mp4 as it is (`AnimatedExtension` by the first bytes: "GIF8", EBML 1A 45 DF A3,
+  "ftyp" at 4) and hands the rest over as a PNG; the weapon sprite pickers and the shield look's pattern use it and save
+  the file with its own extension. The weapon fx sprite part also has "More sprites…" (the `"sprite"` list, × back to the
+  first), "In turn", sheet columns / rows, fps, random frame and random turn (mods-weapons-audio.md "Several looks per
+  weapon"). Sprite sheets for other textures (mod.json `"animatedTextures"`) have no page: JSON only.
 - **Shield look** (2026-12-01; mods-models.md "Shield look"): `ModBuilderView.ShieldLookFields` (ModBuilderViewShield.cs)
   under the Ship page's engine flame and on a shield item's page (category 9): on / off, the pattern (a PNG copied to
   `textures/<id>_shield.png`), the colours (full; drained, flare and break each behind a switch), opacity, size, edge

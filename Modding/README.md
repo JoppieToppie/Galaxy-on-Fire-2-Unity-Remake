@@ -116,6 +116,7 @@ What mods can do so far:
 **Image formats:** wherever this guide asks for a PNG (icons, portraits, textures and skins, planets, suns, skies, card art,
 the preview), JPG, TGA (uncompressed or RLE), BMP, DDS (DXT1, DXT3, DXT5, ATC or uncompressed; not BC7) and the game's own `.aei`
 files (from the PC, Android or iOS version) work too. PNG stays the safe choice. The Mod Builder's pickers take all of them and store the picture as a PNG.
+Wherever a mod names a texture file, it can also be an animation: a GIF, a video or a sprite sheet (see [Animated textures](#animated-textures)).
 
 ## Where mods go
 
@@ -189,6 +190,7 @@ Every mod needs a `mod.json` at its top level:
 | `tag` | A short tag shown smaller and half transparent after the names of everything the mod adds, so players tell content from different games or packs apart: `"GoF3"` shows "Veteran [GoF3]". Its new ships and items in the hangar, shop, cargo and Kaamo lists, their details, the item window and the status screen; its new systems and stations on the star map and in the docked station's title; its Most Wanted criminals on the board and in the pause menu. A string, or one text per language. One tag per mod: what it only changes (an `override`) keeps its name as it is. |
 | `preview` | The image shown in the Mods screen, PNG or JPG. Default `preview.png`. 16:9 looks best, for example 640 × 360. |
 | `dependencies` | Ids of mods that must be on too, optionally with the lowest version: `["ship_pack", "frontier_systems>=1.2"]`. They are loaded first, turning this mod on turns them on as well, and turning one of them off turns this mod off. See [Building on other mods](#building-on-other-mods). |
+| `animatedTextures` | Images of the mod that are sprite sheets, played as animations wherever the file is used: `{ "textures/glow.png": { "sheet": [4, 2], "fps": 12 } }`. See [Animated textures](#animated-textures). |
 | `multiplayerIgnore` | Files multiplayer doesn't compare: what only changes how the mod looks, or what the game never reads. `"folder/"` means everything in that folder, `*` any characters: `["parts/", "maps/*.png", "icons/", "preview.png", "tools/"]`. With it a lighter phone build of the mod (smaller models and textures under the same names) plays with the PC build. The data always counts, whatever the list says: `mod.json`'s `id`, `version`, `dependencies` and this list, the `.json` files at the mod's root, and everything in `events/`. See [Multiplayer](#multiplayer). |
 
 ## items.json
@@ -896,6 +898,21 @@ With a sprite or model:
 | `alongFlight` | Sprites: stretched along the direction it flies and turned about it to face the camera, like a laser bolt, instead of a round sprite. Use with `stretch`. |
 | `stretch` | Sprites: its length as a multiple of `size` (a 64 x 256 PNG wants `4`). Default 1. |
 | `rotate` | Models: `[x, y, z]` degrees, when the model doesn't point forward (+Z). |
+| `sprite` as a list | `"sprite": ["fx/flash_a.png", "fx/flash_b.png", "fx/flash_c.png"]`: one of them per shot, at random, or in turn with `"order": "cycle"`. They share the part's other fields. |
+| `sheet` | Sprites: the PNG is a sprite sheet, `[columns, rows]` of frames read row by row from the top left. Without `fps` they play once over the part's `lifetime`; with `"fps": 24` they loop at that pace from the shot (a projectile needs `fps`: it has no lifetime). `"randomFrame": true` shows one frame at random per shot (with `fps`: where it starts). Several sheets in a `sprite` list: a random animation per shot. |
+| `randomRoll` | Each shot turned about its facing axis by a random multiple of this many degrees: `90` gives the four turns of the game's muzzle flashes, `1` any angle. |
+| `colorOverLife` | Over the `lifetime`: `[r, g, b, r, g, b, ...]` colours spread evenly from start to end, times its `color`. |
+| `alphaOverLife` | Over the `lifetime`: opacities 0 to 1 spread evenly (`[0, 1, 1, 0]` fades in and out), in place of `fade`. |
+| `sizeOverLife` | Over the `lifetime`: sizes spread evenly, times its size (and `grow`). |
+| `emitters` | Particles with the part: a list of emitters, or a JSON file in the mod holding `{ "emitters": [ ... ] }`, exactly as a ship's [`deathFx`](#shipsjson) (`image`, `sheet` / `frames` / `randomFrame`, `bursts`, `rate`, `life`, `size`, `speed`, `spin`, `colorOverLife`, ...). They start again with every shot or hit; a fast gun's sparks overlap. They also work without a sprite or model (`{ "emitters": [...] }`: only particles) and on the original's part (`{ "scale": 1, "emitters": [...] }`). Light emitters are left out on weapons. |
+
+A muzzle flash with three sheets, turned in quarter turns, sparks flying off:
+
+```json
+"muzzle": { "sprite": ["fx/flash_a.png", "fx/flash_b.png", "fx/flash_c.png"], "sheet": [4, 1], "lifetime": 120,
+            "randomRoll": 90, "colorOverLife": [1, 1, 1, 1, 0.4, 0.1],
+            "emitters": [ { "image": "fx/spark.png", "bursts": [0, 8], "life": [0.2, 0.4], "size": [30, 60], "speed": [800, 1600] } ] }
+```
 
 **Beam lasers** (an item based on the M6 A3 "Wolverine" family's beams: 9, 10, 11 or 228): the projectile is the beam
 itself, drawn from the gun to the beam's reach. A `sprite` there runs the whole length of the beam, `size` units wide,
@@ -3631,7 +3648,7 @@ yours. Only a weapon's own shot can be set on the item instead (`fx` → `shot`,
 
 ## Textures (skins)
 
-Put images in the mod's `textures` folder (`.png`, `.jpg`, `.tga`, `.bmp`, `.dds` or `.aei`), each named like one of the game's textures: it is used instead
+Put images in the mod's `textures` folder (`.png`, `.jpg`, `.tga`, `.bmp`, `.dds` or `.aei`; a `.gif`, `.webm` or `.mp4` plays, see [Animated textures](#animated-textures)), each named like one of the game's textures: it is used instead
 on every ship, station and object that uses it. The names are the file names in the game's `Assets/Textures` folders, for
 example `ship_028_terran_diffuse` (the Veteran's hull paint), `ship_028_terran_normal_specular` (its bumps and shine) or
 `ship_010_terran_diffuse` (the Phantom). A ship's hull texture is `ship_<number>_<race>_diffuse`; the race is the one in its
@@ -3730,6 +3747,30 @@ small_markers/
     ship_dot_friend.png
     ship_dot_neutral.png
 ```
+
+### Animated textures
+
+Any texture a mod names by file can play: a ship's or station's `materials`, a skin in `textures/`, a weapon's sprite, a
+particle `image`, a shield look's pattern, a planet. Three kinds work:
+
+- **A GIF** (`.gif`): plays with each frame's own delay. Simple to make, but only 256 colours and hard transparent edges,
+  and every frame is kept in memory (at most 256 frames; about 60 frames of 512 x 512 is fine).
+- **A video**: `.webm` (VP8, which can carry transparency) works on every platform; `.mp4` (H.264) doesn't play on Linux
+  and never has transparency. It streams, so a long one costs no more memory than a short one, but each video playing at
+  once takes a decoder: a handful is fine. No sound; it loops and stops with the pause.
+- **A sprite sheet**: a PNG / JPG of frames in a grid, read row by row from the top left, named in `mod.json`:
+
+```json
+"animatedTextures": { "textures/ship_028_terran_glow.png": { "sheet": [4, 2], "fps": 12, "frames": 7 } }
+```
+
+`sheet` is `[columns, rows]` (needed), `fps` the frames a second (default 12), `frames` how many when the last row isn't
+full. A file without an entry stays a still picture.
+
+Every use of the same file plays in step (two ships with one animated glow pulse together). Frame sides that are multiples of
+4 pixels keep the frames compressed like other textures. Not animated: images inside a `.glb` (give the material a texture
+file instead), and normal maps on Android are taken without the phone layout. The Mod Builder's texture pickers (weapon
+sprites, the shield look) take GIFs and videos as they are.
 
 ## The game's own models
 

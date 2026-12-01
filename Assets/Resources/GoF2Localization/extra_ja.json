@@ -4926,5 +4926,13 @@
   "mbShieldBreakMs": "破壊の長さ(ms)",
   "mbShieldBreakSound": "破壊時のサウンド(MODのsoundsフォルダー内のサウンド)",
   "mbShieldRestoreMs": "復帰の長さ(ms)",
-  "mbShieldRestoreSound": "復帰時のサウンド"
+  "mbShieldRestoreSound": "復帰時のサウンド",
+  "mbSpriteCount": "スプライト{0}枚(1発ごとに1枚)",
+  "mbMoreSprites": "スプライトを追加…",
+  "mbInTurn": "順番に(ランダムではなく)",
+  "mbSheetColumns": "シートの列数",
+  "mbSheetRows": "シートの行数",
+  "mbSheetFps": "毎秒フレーム数(0: 寿命の間に1回)",
+  "mbRandomFrame": "1発ごとにランダムなフレーム",
+  "mbRandomRoll": "1発ごとのランダム回転(°刻み、0: なし)"
 }

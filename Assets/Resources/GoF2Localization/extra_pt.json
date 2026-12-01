@@ -4926,5 +4926,13 @@
   "mbShieldBreakMs": "A quebra dura (ms)",
   "mbShieldBreakSound": "Som ao quebrar (um som da pasta sounds do mod)",
   "mbShieldRestoreMs": "O regresso dura (ms)",
-  "mbShieldRestoreSound": "Som ao regressar"
+  "mbShieldRestoreSound": "Som ao regressar",
+  "mbSpriteCount": "{0} sprites, um por disparo",
+  "mbMoreSprites": "Mais sprites…",
+  "mbInTurn": "Por vez (não ao acaso)",
+  "mbSheetColumns": "Colunas da folha",
+  "mbSheetRows": "Linhas da folha",
+  "mbSheetFps": "Quadros por segundo (0: uma vez durante a vida)",
+  "mbRandomFrame": "Um quadro ao acaso por disparo",
+  "mbRandomRoll": "Giro ao acaso por disparo (passos de °, 0: nenhum)"
 }

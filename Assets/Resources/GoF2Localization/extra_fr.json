@@ -4926,5 +4926,13 @@
   "mbShieldBreakMs": "La rupture dure (ms)",
   "mbShieldBreakSound": "Son quand il cède (un son du dossier sounds du mod)",
   "mbShieldRestoreMs": "Le retour dure (ms)",
-  "mbShieldRestoreSound": "Son quand il revient"
+  "mbShieldRestoreSound": "Son quand il revient",
+  "mbSpriteCount": "{0} sprites, un par tir",
+  "mbMoreSprites": "Plus de sprites…",
+  "mbInTurn": "À tour de rôle (pas au hasard)",
+  "mbSheetColumns": "Colonnes de la planche",
+  "mbSheetRows": "Lignes de la planche",
+  "mbSheetFps": "Images par seconde (0 : une fois sur sa durée)",
+  "mbRandomFrame": "Une image au hasard par tir",
+  "mbRandomRoll": "Rotation au hasard par tir (par pas de °, 0 : aucune)"
 }

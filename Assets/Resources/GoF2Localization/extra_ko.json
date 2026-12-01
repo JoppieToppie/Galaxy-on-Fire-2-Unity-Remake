@@ -4926,5 +4926,13 @@
   "mbShieldBreakMs": "붕괴 지속 시간(ms)",
   "mbShieldBreakSound": "붕괴 시 사운드(모드의 sounds 폴더에 있는 사운드)",
   "mbShieldRestoreMs": "복구 지속 시간(ms)",
-  "mbShieldRestoreSound": "복구 시 사운드"
+  "mbShieldRestoreSound": "복구 시 사운드",
+  "mbSpriteCount": "스프라이트 {0}개, 발사마다 하나",
+  "mbMoreSprites": "스프라이트 추가…",
+  "mbInTurn": "차례대로 (무작위 아님)",
+  "mbSheetColumns": "시트 열 수",
+  "mbSheetRows": "시트 행 수",
+  "mbSheetFps": "초당 프레임 (0: 수명 동안 한 번)",
+  "mbRandomFrame": "발사마다 무작위 프레임",
+  "mbRandomRoll": "발사마다 무작위 회전 (° 단위, 0: 없음)"
 }

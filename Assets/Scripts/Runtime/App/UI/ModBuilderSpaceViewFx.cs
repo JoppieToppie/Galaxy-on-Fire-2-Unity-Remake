@@ -293,9 +293,9 @@ namespace GoF2Remake.UI
                     case 0: f.Remove(part); break;
                     case 1: f[part] = new JObject { ["item"] = FxBase }; break;
                     case 2:
-                        PickImage(T("mbPickSprite", "Choose the sprite (white on black)"), path =>
+                        PickTexture(T("mbPickSprite", "Choose the sprite (white on black)"), path =>
                         {
-                            string file = Project.AddFile(path, "fx", FxFileId + "_" + part, ".png");
+                            string file = Project.AddFile(path, "fx", FxFileId + "_" + part, System.IO.Path.GetExtension(path));
                             Fx(true)[part] = new JObject { ["sprite"] = file, ["size"] = part == "impact" ? 2400 : part == "muzzle" ? 500 : 450 };
                             FxEdited();
                         });
@@ -321,12 +321,38 @@ namespace GoF2Remake.UI
             if (mode == 2)
             {
                 var row = Row(fxPage);
-                Add(row, new Label(System.IO.Path.GetFileName((string)o["sprite"] ?? "")), "mbv-inline-label");
-                Act(row, T("mbReplaceFile", "Replace…"), () => PickImage(T("mbPickSprite", "Choose the sprite (white on black)"), path =>
+                // "sprite": one file, or a list of them shown one per shot (at random, or in turn with "order": "cycle").
+                var sprites = o["sprite"] is JArray sl ? sl.Select(t => (string)t).ToList() : new List<string> { (string)o["sprite"] ?? "" };
+                Add(row, new Label(sprites.Count > 1 ? string.Format(T("mbSpriteCount", "{0} sprites, one per shot"), sprites.Count) : System.IO.Path.GetFileName(sprites[0])), "mbv-inline-label");
+                Act(row, T("mbReplaceFile", "Replace…"), () => PickTexture(T("mbPickSprite", "Choose the sprite (white on black)"), path =>
                 {
-                    o["sprite"] = Project.AddFile(path, "fx", FxFileId + "_" + part, ".png");
+                    o["sprite"] = Project.AddFile(path, "fx", FxFileId + "_" + part, System.IO.Path.GetExtension(path));
+                    o.Remove("order");
                     FxEdited();
                 }), "mbv-step");
+                Act(row, T("mbMoreSprites", "More sprites…"), () => PickTexture(T("mbPickSprite", "Choose the sprite (white on black)"), path =>
+                {
+                    var list = new JArray(sprites.Where(f => f.Length > 0).ToArray()) { Project.AddFile(path, "fx", FxFileId + "_" + part, System.IO.Path.GetExtension(path)) };
+                    o["sprite"] = list;
+                    FxEdited();
+                }), "mbv-step");
+                if (sprites.Count > 1)
+                {
+                    Act(row, "×", () => { o["sprite"] = sprites[0]; o.Remove("order"); FxEdited(); }, "mbv-step");
+                    FlagFx(Row(fxPage), T("mbInTurn", "In turn (not at random)"), (string)o["order"] == "cycle", v => Set("order", v ? new JValue("cycle") : null));
+                }
+                // A sprite sheet: its frames over the part's life, or at a pace of their own; a random one per shot.
+                var srow = Row(fxPage);
+                int cols = o["sheet"] is JArray sh0 && sh0.Count == 2 ? (int)sh0[0] : 1, rws = o["sheet"] is JArray sh1 && sh1.Count == 2 ? (int)sh1[1] : 1;
+                void Sheet(int c, int r) { if (c * r > 1) o["sheet"] = new JArray(c, r); else o.Remove("sheet"); FxEdited(); }
+                Int(srow, T("mbSheetColumns", "Sheet columns"), cols, 1, 64, v => Sheet(v, rws));
+                Int(srow, T("mbSheetRows", "Sheet rows"), rws, 1, 64, v => Sheet(cols, v));
+                if (cols * rws > 1)
+                {
+                    Float(fxPage, T("mbSheetFps", "Frames a second (0: once over its life)"), Num("fps", 0f), 0f, 240f, v => Set("fps", v > 0f ? new JValue(v) : null));
+                    FlagFx(Row(fxPage), T("mbRandomFrame", "A random frame per shot"), Flag("randomFrame", false), v => Set("randomFrame", v ? new JValue(true) : null));
+                }
+                Float(fxPage, T("mbRandomRoll", "Random turn per shot (steps of °, 0: none)"), Num("randomRoll", 0f), 0f, 360f, v => Set("randomRoll", v > 0f ? new JValue(v) : null));
                 Float(fxPage, T("mbSizeUnits", "Size (units; a blaster bolt is ~1600)"), Num("size", 200f), 1f, 100000f, v => Set("size", v));
                 var frow = Row(fxPage);
                 FlagFx(frow, T("mbAdditive", "Glowing (additive)"), Flag("additive", true), v => Set("additive", v ? null : new JValue(false)));

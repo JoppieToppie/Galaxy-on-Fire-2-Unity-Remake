@@ -37,9 +37,9 @@ namespace GoF2Remake.UI
             var trow = Row(box);
             string tex = (string)o["texture"];
             Add(trow, new Label($"{T("mbShieldTexture", "Pattern")}: {(string.IsNullOrEmpty(tex) ? T("mbShieldNoTexture", "none (plain)") : System.IO.Path.GetFileName(tex))}"), "mbv-inline-label");
-            Act(trow, T("mbChoose", "Choose…"), () => PickImage(T("mbPickShieldTexture", "Choose the pattern (white shows, black doesn't; tiled round the bubble)"), path =>
+            Act(trow, T("mbChoose", "Choose…"), () => PickTexture(T("mbPickShieldTexture", "Choose the pattern (white shows, black doesn't; tiled round the bubble)"), path =>
             {
-                o["texture"] = Project.AddFile(path, "textures", fileId + "_shield", ".png");
+                o["texture"] = Project.AddFile(path, "textures", fileId + "_shield", System.IO.Path.GetExtension(path));
                 Changed();
                 rebuild();
             }), "mbv-step");

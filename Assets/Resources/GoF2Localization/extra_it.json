@@ -4926,5 +4926,13 @@
   "mbShieldBreakMs": "Il cedimento dura (ms)",
   "mbShieldBreakSound": "Suono quando cede (un suono nella cartella sounds della mod)",
   "mbShieldRestoreMs": "Il ritorno dura (ms)",
-  "mbShieldRestoreSound": "Suono quando ritorna"
+  "mbShieldRestoreSound": "Suono quando ritorna",
+  "mbSpriteCount": "{0} sprite, uno per colpo",
+  "mbMoreSprites": "Altri sprite…",
+  "mbInTurn": "A turno (non a caso)",
+  "mbSheetColumns": "Colonne del foglio",
+  "mbSheetRows": "Righe del foglio",
+  "mbSheetFps": "Fotogrammi al secondo (0: una volta per la sua durata)",
+  "mbRandomFrame": "Un fotogramma a caso per colpo",
+  "mbRandomRoll": "Rotazione casuale per colpo (a passi di °, 0: nessuna)"
 }

@@ -58,6 +58,7 @@ namespace GoF2Remake.Modding
         {
             foreach (var o in made) if (o != null) Gone(o);
             made.Clear();
+            ModAnimatedTextures.Release();
             textures.Clear();
             solids.Clear();
             pending.Clear();   // what is still loading is dropped when it ends (Store: the revision changed)

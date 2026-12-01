@@ -58,7 +58,7 @@ namespace GoF2Remake.Modding
             string prefix = ShipTexturesFolder + "/" + localId + "/";
             foreach (string f in mod.Source.Files)
                 if (f.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && f.IndexOf('/', prefix.Length) < 0
-                    && Array.Exists(ImageImport.FileExtensions, e => f.EndsWith(e, StringComparison.OrdinalIgnoreCase)))
+                    && (Array.Exists(ImageImport.FileExtensions, e => f.EndsWith(e, StringComparison.OrdinalIgnoreCase)) || Array.Exists(ModAnimatedTextures.FileExtensions, e => f.EndsWith(e, StringComparison.OrdinalIgnoreCase))))
                     return true;
             return false;
         }

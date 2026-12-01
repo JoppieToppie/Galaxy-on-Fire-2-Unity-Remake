@@ -38,6 +38,24 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   its explosion, the blast sound kept (`GunRig.ShowBlast`: the player's `WeaponSystem.OnIgnited`, other players'
   `NetShotMirror.Blast`, the builder's range); `false` = nothing. Not scatter shells (no impact pool). Test
   `ModWeaponsTests.AModsImpactShowsWhereAMissileHits`.
+- **Several looks per weapon** (2026-12-01, Discord suggestion 2026-11-14, G628479's "A weapon has multiple visual
+  effects", with Camera-Guy's animated sprite sheets, random sheets, muzzle flashes turned in steps of 90 degrees and
+  colour over lifetime): a part's `"sprite"` may be a list (`Part.sprites`; the others built as extra quads on the
+  first's, `ModFxPart.variants`, one renderer enabled per `Restart`, at random or `"order": "cycle"` in turn, shared per
+  part name in a static table), `"sheet": [c, r]` (each copy's quads get their own mesh whose UVs show the frame: any
+  shader; `"fps"` loops from the shot, else once over `lifetime`, `"randomFrame"` a random frame / start; `FrameAt`),
+  `"randomRoll"` (a random multiple of it about the facing axis, added to `spin`), `"colorOverLife"` / `"alphaOverLife"`
+  (in place of `fade`) / `"sizeOverLife"` (samples spread over 0..1, `Sample` / `SampleRgb`, as the emitters'), and
+  `"emitters"` (a list, or a JSON file of `{ "emitters": [...] }`; `ModDeathFx.Build` once per part under an "emitters"
+  node of the part's root (the base's part wrapped in a new root, `WithEmitters`), whose ModFxPart restarts them per shot
+  with `Stop(StopEmitting)` + `Play` so a fast gun's sparks overlap, and holds the part for their life (`holdMs`, in
+  `MaxLength` / `RestartAll`); only emitters: a root of particles alone (`Part.EmittersOnly`); light emitters left out with
+  a warning). Unity serializes null arrays as empty ones through `Instantiate`: the part's checks go by length. Builder:
+  the sprite part's "More sprites…", "In turn", sheet columns / rows, fps, random frame, random turn (no curves or emitters).
+  Tests `ModWeaponsTests` (parse, refusals, emitters alone / on the original's part, turns / roll / frames). Checked in Play
+  mode on a mod gun in a sandbox data folder: the muzzle's two sprites alternated, rolls were multiples of 90, the sheet's
+  first frame UVs (0, 0)-(0.5, 1), 12 particles per shot (24 after a second within their life), the impact a particles-only
+  root, its light emitter warned. Not seen fired in flight.
 - **Weapon effects** (2026-11-01, the user's request: the Weapon fx kind adds whole effects and changes a game weapon's):
   `weaponfx.json` (`ModContent.WeaponEffectsFile`, `ModWeapons.Effects`): { "id", "name", "base", the fx fields }, keyed
   "mod id:id"; an item takes one with items.json `"fx": "<id>"` / `"<mod id>:<id>"` (`ParseEffect`: `File` is weaponfx.json

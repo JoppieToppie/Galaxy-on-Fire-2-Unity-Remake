@@ -4926,5 +4926,13 @@
   "mbShieldBreakMs": "Пробитие длится (мс)",
   "mbShieldBreakSound": "Звук при пробитии (звук из папки sounds мода)",
   "mbShieldRestoreMs": "Восстановление длится (мс)",
-  "mbShieldRestoreSound": "Звук при восстановлении"
+  "mbShieldRestoreSound": "Звук при восстановлении",
+  "mbSpriteCount": "Спрайтов: {0}, по одному на выстрел",
+  "mbMoreSprites": "Ещё спрайты…",
+  "mbInTurn": "По очереди (не случайно)",
+  "mbSheetColumns": "Столбцы листа",
+  "mbSheetRows": "Строки листа",
+  "mbSheetFps": "Кадров в секунду (0: один раз за время жизни)",
+  "mbRandomFrame": "Случайный кадр на выстрел",
+  "mbRandomRoll": "Случайный поворот на выстрел (шаг в °, 0: нет)"
 }

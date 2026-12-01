@@ -429,6 +429,25 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   loader; PVRTC 4bpp on that iOS file (the Midorian ships' atlas, identical to an independent Python decode); PVRTC 2bpp
   and ATC only against hand-built blocks (`ImageImportTests`), no real file.
 
+- **Animated textures** (remake, 2026-12-01, the user's wish after the Discord suggestion "A weapon has multiple visual
+  effects": animated textures "not just for weapons but also ships and anything else"; `ModAnimatedTextures`,
+  `GifDecoder`, `ModAnimatedTextureDriver`): `ModMaterials.Texture` (and `PreloadTexture`) hands a GIF, a .webm / .mp4 or a
+  PNG / JPG that mod.json `"animatedTextures"` names (`{ "<file>": { "sheet": [c, r], "fps": 12, "frames": n } }`,
+  `ModManifest.Sheet`; a bad entry is a warning and a still, `ModManifest.warnings` -> `ModInfo.Warnings`) to
+  ModAnimatedTextures: one texture the size of a frame, into which the frame due is copied on the GPU
+  (`Graphics.CopyTexture`, whole frame with its mips) by a hidden DontDestroyOnLoad object's Update (`Tick(Time.time)`), so
+  every material taking the file animates unchanged (materials, skins / ModTextures, weapon sprites, particle images, the
+  shield look). Frames are made once: GIF decoded in the background (`Preload`; global / local tables, LZW,
+  interlacing, delay (< 2 cs plays at 10, as browsers), transparency, disposal 2 / 3; at most 256 frames), a sheet split on
+  the CPU (rows from the top left); each frame RGBA32 with mips, compressed when its sides are multiples of 4. A video:
+  Unity's VideoPlayer (APIOnly, URL from `ModInfo.LocalFile`, looping, no audio, GameTime) blitted into a render texture
+  with mips made, then copied; the texture starts 4 x 4 black and is `Reinitialize`d to the video's size at its first frame
+  (kept readable for that). Not covered: `readable` textures, Android's normal-map layout, images inside a GLB.
+  `ModMaterials.Release` releases them. ModTextures' file list and the builder's skin lookups take .gif / .webm / .mp4;
+  the builder's `PickTexture` keeps them as they are (by their first bytes). Tests `AnimatedTexturesTests` (a Pillow-made
+  GIF, interlaced rows, the frame clock, a sheet and a GIF as frame-sized textures, a bad entry); checked in the Editor:
+  the GIF's and the sheet's frames read back from the GPU after `Tick` (red, then the second frame's blue), and in Play
+  mode a 2 s red / blue .webm read back blue, red, blue a second apart at 64 x 64 with 7 mips.
 - **Chorus portals** (remake, 2026-11-11, for Chorus's jumpgate): a material's `"portal"` block (`ChorusPortalSpec` in
   Database.cs, `ModMaterials.Portal`, GoF2/ChorusPortal in Resources/GoF2Fx) after Chorus's FTL portal's compiled shaders:
   M_FTL_Portal's base pass (a bump offset by HeightRatioInput x the spherical gradient along the view, the UVs to polar

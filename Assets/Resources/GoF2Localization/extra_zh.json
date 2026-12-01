@@ -4926,5 +4926,13 @@
   "mbShieldBreakMs": "破碎持续时间(毫秒)",
   "mbShieldBreakSound": "破碎时的声音(模组 sounds 文件夹中的声音)",
   "mbShieldRestoreMs": "恢复持续时间(毫秒)",
-  "mbShieldRestoreSound": "恢复时的声音"
+  "mbShieldRestoreSound": "恢复时的声音",
+  "mbSpriteCount": "{0} 个精灵图,每次射击一个",
+  "mbMoreSprites": "更多精灵图…",
+  "mbInTurn": "依次(而非随机)",
+  "mbSheetColumns": "图集列数",
+  "mbSheetRows": "图集行数",
+  "mbSheetFps": "每秒帧数(0:在其寿命内播放一次)",
+  "mbRandomFrame": "每次射击随机一帧",
+  "mbRandomRoll": "每次射击随机旋转(以 ° 为步长,0:无)"
 }

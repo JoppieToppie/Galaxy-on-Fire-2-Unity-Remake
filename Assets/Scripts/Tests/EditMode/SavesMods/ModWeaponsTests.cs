@@ -197,6 +197,90 @@ namespace GoF2Remake.Tests
             Assert.AreEqual(false, d.shotLoops);
         }
 
+        // ---- several looks per weapon (Discord suggestion 2026-11-14: random or cycled sprites, sprite sheets, turns in
+        // steps of 90 degrees, colour over life, particle emitters) ----------------------------------------------------
+
+        [Test]
+        public void ASpriteListASheetARandomRollAndOverLifeCurves()
+        {
+            var d = DefOf(@"{ 'muzzle': { 'sprite': ['fx/a.png', 'fx/b.gif'], 'order': 'cycle', 'sheet': [4, 2], 'fps': 24, 'randomFrame': true,
+                                'randomRoll': 90, 'colorOverLife': [1, 1, 1, 1, 0.5, 0], 'alphaOverLife': [1, 0], 'sizeOverLife': [1, 2, 3] } }",
+                ("fx/a.png", "png"), ("fx/b.gif", "gif"));
+            var m = d.muzzle;
+            CollectionAssert.AreEqual(new[] { "fx/a.png", "fx/b.gif" }, m.sprites);
+            Assert.AreEqual("fx/a.png", m.sprite, "the first is the sprite");
+            Assert.IsTrue(m.cycle);
+            Assert.AreEqual((4, 2), (m.columns, m.rows));
+            Assert.AreEqual(24f, m.fps);
+            Assert.IsTrue(m.randomFrame);
+            Assert.AreEqual(90f, m.roll);
+            Assert.AreEqual(6, m.colorOverLife.Length);
+            Assert.AreEqual(3, m.sizeOverLife.Length);
+            Assert.IsEmpty(Installed(Mod).Warnings, AllMessages(Installed(Mod)));
+        }
+
+        [Test]
+        public void ABadSheetOrAMissingSpriteOfTheListIsRefused()
+        {
+            Assert.IsNull(DefOf("{ 'muzzle': { 'sprite': 'fx/a.png', 'sheet': [0, 2] } }", ("fx/a.png", "png")));
+            StringAssert.Contains("[columns, rows]", AllMessages(Installed(Mod)));
+            Assert.IsNull(DefOf("{ 'muzzle': { 'sprite': ['fx/a.png', 'fx/gone.png'] } }", ("fx/a.png", "png")));
+            StringAssert.Contains("fx/gone.png isn't in the mod", AllMessages(Installed(Mod)));
+        }
+
+        [Test]
+        public void EmittersAloneOrOnTheOriginalsPart()
+        {
+            var d = DefOf(@"{ 'impact': { 'emitters': [ { 'image': 'fx/spark.png', 'bursts': [0, 20], 'life': [0.2, 0.4] } ] },
+                              'muzzle': { 'scale': 1.5, 'emitters': 'fx/flash.json' } }",
+                ("fx/spark.png", "png"), ("fx/flash.json", "{ 'emitters': [ { 'bursts': [0, 5] }, { 'rate': 10 } ] }"));
+            Assert.IsTrue(d.impact.EmittersOnly, "only particles");
+            Assert.IsFalse(d.impact.copy);
+            Assert.AreEqual(20f, d.impact.emitters.emitters[0].bursts[1]);
+            Assert.IsTrue(d.muzzle.copy, "the base item's muzzle, larger, with the file's emitters");
+            Assert.IsFalse(d.muzzle.EmittersOnly);
+            Assert.AreEqual(2, d.muzzle.emitters.emitters.Length);
+            Assert.IsEmpty(Installed(Mod).Warnings, AllMessages(Installed(Mod)));
+        }
+
+        [Test]
+        public void APartTakesTurnsRollsInStepsAndPlaysItsSheet()
+        {
+            var go = new UnityEngine.GameObject("part");
+            try
+            {
+                var a = go.AddComponent<UnityEngine.MeshRenderer>();
+                var b = new UnityEngine.GameObject("b").AddComponent<UnityEngine.MeshRenderer>();
+                b.transform.SetParent(go.transform, false);
+                var part = go.AddComponent<ModFxPart>();
+                part.variants = new UnityEngine.Renderer[] { a, b };
+                part.cycle = true;
+                part.cycleKey = "test part " + System.Guid.NewGuid();
+                part.roll = 90f;
+                var shown = new System.Collections.Generic.List<int>();
+                for (int i = 0; i < 4; i++)
+                {
+                    part.Restart();
+                    shown.Add(a.enabled ? 0 : 1);
+                    Assert.AreNotEqual(a.enabled, b.enabled, "one at a time");
+                    float z = go.transform.localEulerAngles.z;
+                    Assert.AreEqual(0f, UnityEngine.Mathf.DeltaAngle(z, UnityEngine.Mathf.Round(z / 90f) * 90f), 1e-3f, "a multiple of 90");
+                }
+                CollectionAssert.AreEqual(new[] { 0, 1, 0, 1 }, shown, "in turn");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(go); }
+
+            Assert.AreEqual(0, ModFxPart.FrameAt(8, 0, 0f, 400f, 0f));
+            Assert.AreEqual(4, ModFxPart.FrameAt(8, 0, 0f, 400f, 200f), "once over the lifetime: halfway, frame 4 of 8");
+            Assert.AreEqual(7, ModFxPart.FrameAt(8, 0, 0f, 400f, 900f), "the last frame held");
+            Assert.AreEqual(1, ModFxPart.FrameAt(8, 6, 10f, 400f, 300f), "at 10 a second from frame 6: 3 frames on, looping");
+            Assert.AreEqual(5, ModFxPart.FrameAt(8, 5, 0f, 400f, 300f), "a random frame stays");
+            Assert.AreEqual(0.5f, ModFxPart.Sample(new[] { 1f, 0f }, 0.5f), 1e-5f);
+            Assert.AreEqual(3f, ModFxPart.Sample(new[] { 1f, 2f, 3f }, 1f), 1e-5f);
+            var c = ModFxPart.SampleRgb(new[] { 1f, 1f, 1f, 1f, 0f, 0f }, 0.5f);
+            Assert.AreEqual(0.5f, c.g, 1e-5f);
+        }
+
         // ---- a beam laser's sprite (a modder's report: under the beam's length scale a camera-facing sprite smeared) -------
 
         [Test]
