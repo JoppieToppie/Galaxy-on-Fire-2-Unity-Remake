@@ -4962,5 +4962,6 @@
   "mbCondUnlocked": "किसी वस्तु का ब्लूप्रिंट जानता है",
   "mbCondProduced": "किसी वस्तु का ब्लूप्रिंट बनाया है",
   "mbCondGold": "स्वर्ण पदक कम से कम",
-  "mbCondAllGold": "हर पदक स्वर्ण"
+  "mbCondAllGold": "हर पदक स्वर्ण",
+  "conflictZone": "संघर्ष क्षेत्र: टेरन और Vossk बेड़े युद्ध में"
 }

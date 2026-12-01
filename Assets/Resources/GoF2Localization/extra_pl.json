@@ -4962,5 +4962,6 @@
   "mbCondUnlocked": "Zna plan przedmiotu",
   "mbCondProduced": "Zbudował plan przedmiotu",
   "mbCondGold": "Złote medale co najmniej",
-  "mbCondAllGold": "Każdy medal złoty"
+  "mbCondAllGold": "Każdy medal złoty",
+  "conflictZone": "Strefa konfliktu: floty Terran i Vossków w walce"
 }

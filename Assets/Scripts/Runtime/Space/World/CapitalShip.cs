@@ -517,7 +517,13 @@ namespace GoF2Remake.World
             blastMs = 0f;
             missileRig?.HideAll();
             missiles?.RemoveAll();
-            if (ship.Spec.fleetBattle) BattleOver(t);
+            if (ship.Spec.fleetBattle)
+            {
+                BattleOver(t);
+                // The battle is decided: this system's conflict zone is over (ConflictZones).
+                int system = Database.Shared.Stations.Find(x => x.index == Session.StationIndex)?.system ?? -1;
+                if (system >= 0) ConflictZones.End(system);
+            }
             if (CapitalShips.Killable(ship.Spec)) traffic.DestroyCapitalTurrets(ship.Spec);
             if (t.killedByNpc) return;
             if (CapitalShips.Killable(ship.Spec))

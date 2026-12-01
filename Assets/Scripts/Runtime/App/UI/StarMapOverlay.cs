@@ -83,6 +83,7 @@ namespace GoF2Remake.UI
         }
         void BuildSystemItems()
         {
+            ConflictZones.Tick(db);   // remake: the fleet battles going on now (single player)
             foreach (var s in db.Systems)
             {
                 if (s.index >= suns.Length || suns[s.index] == null) continue;
@@ -92,6 +93,7 @@ namespace GoF2Remake.UI
                 string faction = GoF2Remake.Multiplayer.NetFactionsClient.SystemTag(db, s.index);
                 if (faction != null) it.name.text += $" [{faction}]";
                 it.name.text += SquadMark(s.index, -1) + WorldMark(s.index, -1);   // multiplayer: squadmates here, battles
+                if (ConflictZones.At(s.index) != null) it.name.text += " <color=#ffc766>⚔</color>";   // remake: a fleet battle here
                 it.name.text += MobileMark(s.index, -1);  // remake mods: a mobile station in this system now
                 it.name.text += FacilityMark(s.index, -1);   // remake: the player's facilities here
                 bool owned = GalaxyMap.HasOwner(s.index) && (s.raceId >= 0 && s.raceId <= 3 || Modding.ModRaces.Icon(s.raceId) != null);
@@ -215,7 +217,7 @@ namespace GoF2Remake.UI
                 if (sel && owned) { it.line1.text = GoF2Remake.Flight.Standing.RaceName(sys.raceId); it.line1.style.top = y; y += 30f; }
                 it.line1.style.display = sel && owned ? DisplayStyle.Flex : DisplayStyle.None;
                 it.line2.style.display = sel ? DisplayStyle.Flex : DisplayStyle.None;
-                if (sel) SetSecurity(it.line2, GalaxyMap.SecurityOf(sys), y);
+                if (sel) SetSecurity(it.line2, GalaxyMap.SecurityOf(sys), y, i);
                 if (sel) it.root.BringToFront();
             }
 
@@ -302,14 +304,14 @@ namespace GoF2Remake.UI
             return null;
         }
 
-        static void SetSecurity(Label l, int level, float top)
+        static void SetSecurity(Label l, int level, float top, int system)
         {
             level = Mathf.Clamp(level, 0, 3);
             string text = T(402 + level);
             // Remake option (Settings.SystemScaling, players' request 2026-10-20): the enemies' level here beside it.
             if (Settings.SystemScaling)
                 text = string.Format(Localization.Extra("securityEnemyLevel", "{0} · enemies level ~{1}"), text, GalaxyMap.SystemLevel(level));
-            l.text = text;
+            l.text = text + ConflictZones.InfoLine(system);   // remake: a fleet battle going on here
             l.style.color = (Color)GalaxyMap.SecurityColours[level];
             l.style.top = top;
         }
@@ -331,7 +333,7 @@ namespace GoF2Remake.UI
             var race = root.Q<Label>("systemRace");
             race.text = owned ? GoF2Remake.Flight.Standing.RaceName(sys.raceId) : "";
             race.style.display = owned ? DisplayStyle.Flex : DisplayStyle.None;
-            SetSecurity(root.Q<Label>("systemSecurity"), GalaxyMap.SecurityOf(sys), 0f);
+            SetSecurity(root.Q<Label>("systemSecurity"), GalaxyMap.SecurityOf(sys), 0f, system);
             root.Q<Label>("systemSecurity").style.top = StyleKeyword.Auto;
         }
         /// <summary>StarMap::draw lines: the route network (white, alpha 34) and the pulse toward the gate neighbours.</summary>

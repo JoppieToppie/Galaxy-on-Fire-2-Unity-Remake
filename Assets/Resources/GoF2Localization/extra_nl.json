@@ -4962,5 +4962,6 @@
   "mbCondUnlocked": "Kent de blauwdruk van een voorwerp",
   "mbCondProduced": "Heeft de blauwdruk van een voorwerp gebouwd",
   "mbCondGold": "Gouden medailles minstens",
-  "mbCondAllGold": "Elke medaille goud"
+  "mbCondAllGold": "Elke medaille goud",
+  "conflictZone": "Conflictgebied: Terraanse en Vossk-vloten in gevecht"
 }

@@ -4962,5 +4962,6 @@
   "mbCondUnlocked": "Conhece a planta de um item",
   "mbCondProduced": "Construiu a planta de um item",
   "mbCondGold": "Medalhas de ouro pelo menos",
-  "mbCondAllGold": "Todas as medalhas de ouro"
+  "mbCondAllGold": "Todas as medalhas de ouro",
+  "conflictZone": "Zona de conflito: frotas terranas e vossk em combate"
 }

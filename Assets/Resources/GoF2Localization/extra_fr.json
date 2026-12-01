@@ -4962,5 +4962,6 @@
   "mbCondUnlocked": "Connaît le plan d'un objet",
   "mbCondProduced": "A construit le plan d'un objet",
   "mbCondGold": "Médailles d'or au moins",
-  "mbCondAllGold": "Toutes les médailles en or"
+  "mbCondAllGold": "Toutes les médailles en or",
+  "conflictZone": "Zone de conflit : flottes terriennes et vossk au combat"
 }

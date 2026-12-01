@@ -4962,5 +4962,6 @@
   "mbCondUnlocked": "アイテムの設計図を知っている",
   "mbCondProduced": "アイテムの設計図を製造した",
   "mbCondGold": "金メダルが以上",
-  "mbCondAllGold": "全メダルが金"
+  "mbCondAllGold": "全メダルが金",
+  "conflictZone": "紛争地帯：テランとヴォスクの艦隊が交戦中"
 }

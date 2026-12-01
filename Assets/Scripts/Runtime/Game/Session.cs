@@ -258,6 +258,9 @@ namespace GoF2Remake.Data
         /// <summary>Remake: the Pirate activity board's reports (PirateReports) and the next report's id.</summary>
         public static List<PirateSighting> PirateSightings = new List<PirateSighting>();
         public static int NextPirateSightingId;
+        /// <summary>Remake: the systems with a fleet battle going on (ConflictZones) and the playing time of the next roll.</summary>
+        public static List<ConflictZone> Conflicts = new List<ConflictZone>();
+        public static float ConflictRollAt;
         /// <summary>hints[0x2a] (601, the Terran board), hints 613 (the other boards) and 0x33-0x36 (3232, ships 45-48 at
         /// Quineros) shown, as bits 0 / 1 / 2-5.</summary>
         public static int WantedHints;
@@ -739,6 +742,8 @@ namespace GoF2Remake.Data
             HuntNext = 0;
             PirateSightings = new List<PirateSighting>();
             NextPirateSightingId = 0;
+            Conflicts = new List<ConflictZone>();
+            ConflictRollAt = 0f;
             WantedHints = 0;
             HiddenBlueprintsFound = 0;
             VoidInvasionSystem = VoidInvasionStation = -1;

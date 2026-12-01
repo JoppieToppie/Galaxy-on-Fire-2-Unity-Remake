@@ -4962,5 +4962,6 @@
   "mbCondUnlocked": "已知某物品的蓝图",
   "mbCondProduced": "已建造某物品的蓝图",
   "mbCondGold": "金牌至少",
-  "mbCondAllGold": "所有奖章均为金牌"
+  "mbCondAllGold": "所有奖章均为金牌",
+  "conflictZone": "冲突区域：人类与Vossk舰队正在交战"
 }

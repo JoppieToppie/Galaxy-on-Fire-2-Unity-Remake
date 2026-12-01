@@ -4962,5 +4962,6 @@
   "mbCondUnlocked": "Conosce il progetto di un oggetto",
   "mbCondProduced": "Ha costruito il progetto di un oggetto",
   "mbCondGold": "Medaglie d'oro almeno",
-  "mbCondAllGold": "Tutte le medaglie d'oro"
+  "mbCondAllGold": "Tutte le medaglie d'oro",
+  "conflictZone": "Zona di conflitto: flotte terrestri e vossk in battaglia"
 }

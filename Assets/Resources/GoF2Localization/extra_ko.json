@@ -4962,5 +4962,6 @@
   "mbCondUnlocked": "아이템 설계도를 앎",
   "mbCondProduced": "아이템 설계도를 제작함",
   "mbCondGold": "금메달 이상",
-  "mbCondAllGold": "모든 메달 금"
+  "mbCondAllGold": "모든 메달 금",
+  "conflictZone": "분쟁 지역: 테란과 Vossk 함대가 교전 중"
 }

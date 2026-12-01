@@ -4962,5 +4962,6 @@
   "mbCondUnlocked": "Kennt die Blaupause eines Gegenstands",
   "mbCondProduced": "Hat die Blaupause eines Gegenstands gebaut",
   "mbCondGold": "Goldmedaillen mindestens",
-  "mbCondAllGold": "Jede Medaille in Gold"
+  "mbCondAllGold": "Jede Medaille in Gold",
+  "conflictZone": "Konfliktzone: Terraner- und Vossk-Flotten im Gefecht"
 }
