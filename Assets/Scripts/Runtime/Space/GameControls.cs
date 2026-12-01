@@ -66,7 +66,7 @@ namespace GoF2Remake.Flight
             HudToggle, MultiplayerWindow, DistressCall, VoiceTalk, VoiceSquad,
             Thrust, StrafeAxis, Hover, Dampeners, FreeLookHold, Drift, TravelBoost,
             Device1, Device2, Device3,
-            Headlights, RecordVideo, PrimaryGroup, ThrottleLever;
+            Headlights, RecordVideo, PrimaryGroup, ThrottleLever, SelectSubsystem;
 
         static string X(string key, string english) => Localization.Extra(key, english);
 
@@ -190,6 +190,8 @@ namespace GoF2Remake.Flight
                 row.slots[2] = new[] { Add(ThrottleLever, null, PadGroup) };
                 rows.Add(row);
             }
+            // All stock gamepad buttons are in use. Actions offers subsystem selection without a direct binding.
+            SelectSubsystem = Button("selectSubsystem", () => X("hudSubsystem", "Select subsystem"), "<Keyboard>/i", null, null);
             // Remake (players' request 2026-10-24, flight sticks / HOTAS): a joystick steers with its stick and fires with its
             // trigger out of the box (the only controls every joystick has; the Input System's stick deadzone, Options
             // "Stick deadzone", applies). Not in a slot, so not rebindable; the controller column takes joystick controls too.

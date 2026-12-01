@@ -112,6 +112,13 @@ namespace GoF2Remake.Flight
         /// <summary>The flight HUD's PC cursor mode: true while the mouse is over one of its buttons, so a click there (the
         /// fire button's own, the boost, the menus...) isn't also the mouse's fire / missile binding.</summary>
         [System.NonSerialized] public System.Func<bool> mouseOverControls;
+        internal System.Func<Target> SubsystemShortcutTarget;
+        internal System.Action CycleLockedSubsystem;
+
+        const float SubsystemDoubleTapSeconds = 0.25f;
+        Gamepad pendingSecondaryPad;
+        Target pendingSubsystemTarget;
+        float pendingSecondaryUntil;
         // The controls are GameControls' (rebindable): FirePrimary, FireSecondary, SwitchSecondary.
         static InputAction firePrimaryAction => GameControls.FirePrimary;
         static InputAction fireSecondaryAction => GameControls.FireSecondary;
@@ -353,7 +360,11 @@ namespace GoF2Remake.Flight
             shotSource.spatialBlend = 0f;
         }
 
-        void OnDisable() => StopLoops();
+        void OnDisable()
+        {
+            ClearSecondaryTap();
+            StopLoops();
+        }
 
         void OnDestroy()
         {
@@ -626,6 +637,55 @@ namespace GoF2Remake.Flight
             Session.SelectedSecondary = SelectedSecondary;
         }
 
+        void ClearSecondaryTap()
+        {
+            pendingSecondaryPad = null;
+            pendingSubsystemTarget = null;
+        }
+
+        void UpdateSecondarySwitch()
+        {
+            if (Navigation.PressesBlocked || !useBuiltInInput || !cycleSecondaryAction.enabled)
+            {
+                ClearSecondaryTap();
+                return;
+            }
+
+            float now = Time.unscaledTime;
+            bool pressed = cycleSecondaryAction.WasPressedThisFrame();
+            var pad = cycleSecondaryAction.activeControl?.device as Gamepad;
+            bool dpadRight = pressed && pad != null && cycleSecondaryAction.activeControl == pad.dpad.right;
+            var target = dpadRight ? SubsystemShortcutTarget?.Invoke() : null;
+
+            if (pendingSecondaryPad != null)
+            {
+                if (!pendingSecondaryPad.added)
+                    ClearSecondaryTap();
+                else if (now >= pendingSecondaryUntil || pressed)
+                {
+                    bool doubleTap = now < pendingSecondaryUntil && dpadRight && pad == pendingSecondaryPad
+                        && target != null && target == pendingSubsystemTarget;
+                    ClearSecondaryTap();
+                    if (doubleTap)
+                    {
+                        CycleLockedSubsystem?.Invoke();
+                        return;
+                    }
+                    CycleSecondary();
+                }
+            }
+
+            if (!pressed) return;
+            if (target == null)
+            {
+                CycleSecondary();
+                return;
+            }
+            pendingSecondaryPad = pad;
+            pendingSubsystemTarget = target;
+            pendingSecondaryUntil = now + SubsystemDoubleTapSeconds;
+        }
+
         // ---- per frame ----------------------------------------------------------------------------------------
 
         void Update()
@@ -660,7 +720,7 @@ namespace GoF2Remake.Flight
             if (primaryHeld && FireClaimed != null && FireClaimed()) primaryHeld = false;   // the mining beam
             if (!halted && !TurretView && useBuiltInInput && fireSecondaryAction.WasReleasedThisFrame() && !secondaryLatched) FireSecondary();
             if (!secondaryPressed) secondaryLatched = false;
-            if (!Navigation.PressesBlocked && useBuiltInInput && cycleSecondaryAction.WasPressedThisFrame()) CycleSecondary();
+            UpdateSecondarySwitch();
             if (!Navigation.PressesBlocked && useBuiltInInput && primaryGroupAction.WasPressedThisFrame()) CyclePrimaryGroup();
 
             if (liberator != null) UpdateLiberator(dtMs);

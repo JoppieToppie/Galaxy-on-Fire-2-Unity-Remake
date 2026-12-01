@@ -179,12 +179,27 @@ namespace GoF2Remake.UI
             return target.MountFrame.TransformPoint(target.Mounts[selectedMount].localPosition);
         }
 
-        void UpdateSubsystem(Target host, Camera cam, Vector2 origin, Vector2 centre)
+        public bool CanCycleSubsystem(CombatRadar radar)
+        {
+            var host = subsystemHost;
+            return radar != null && radar.HasScanner && !RadarJam.Active && !SupernovaChallenge.Active
+                && host != null && radar.Locked == host && host.Targetable && !host.cloaked && radar.Detects(host)
+                && (host.Mounts?.Count ?? 0) > 0;
+        }
+
+        public void CycleSubsystem()
+        {
+            int count = subsystemHost?.Mounts?.Count ?? 0;
+            selectedMount = selectedMount + 1 < count ? selectedMount + 1 : -1;
+        }
+
+        void UpdateSubsystem(Target host, Camera cam, Vector2 origin, Vector2 centre, bool cycle = false)
         {
             if (host != subsystemHost) { subsystemHost = host; selectedMount = -1; }
             bool available = host != null && host.Mounts != null && host.Mounts.Count > 0;
             subsystemButton.style.display = available ? DisplayStyle.Flex : DisplayStyle.None;
             if (available && selectedMount >= host.Mounts.Count) selectedMount = -1;
+            if (available && cycle) CycleSubsystem();
             bool selected = available && selectedMount >= 0;
             if (available) subsystemButton.text = selected ? host.Mounts[selectedMount].Name : Localization.Extra("hudSubsystem", "Select subsystem");
             bool shown = false;
@@ -234,11 +249,7 @@ namespace GoF2Remake.UI
             lockRing.parent?.Add(leadMark);
             lockPlate = root.Q("lockPlate");
             lockClass = root.Q("lockClass");
-            subsystemButton = new Button(() =>
-            {
-                int count = subsystemHost?.Mounts?.Count ?? 0;
-                selectedMount = selectedMount + 1 < count ? selectedMount + 1 : -1;
-            });
+            subsystemButton = new Button(CycleSubsystem);
             subsystemButton.style.display = DisplayStyle.None;
             subsystemButton.RegisterCallback<PointerDownEvent>(e => e.StopPropagation());
             subsystemButton.RegisterCallback<ClickEvent>(e => e.StopPropagation());
@@ -354,7 +365,7 @@ namespace GoF2Remake.UI
 
         /// <param name="plateFree">No landmark / asteroid owns the top plate this frame.</param>
         /// <param name="markersOff">Hide the ship / crate markers only (the launch / arrival camera).</param>
-        public void Update(CombatRadar radar, Traffic traffic, PlayerHealth health, Camera cam, bool cinematic, bool plateFree, bool markersOff = false)
+        public void Update(CombatRadar radar, Traffic traffic, PlayerHealth health, Camera cam, bool cinematic, bool plateFree, bool markersOff = false, bool cycleSubsystem = false)
         {
             UpdateStatus(health, cinematic);
             farStyle = Settings.FarShipMarkers;
@@ -427,7 +438,7 @@ namespace GoF2Remake.UI
                 var locked = radar.Locked;
                 // Damage can arrive after CombatRadar.Update but before the HUD paints this frame.
                 if (locked != null && (!locked.Targetable || locked.cloaked || !radar.Detects(locked))) locked = null;
-                UpdateSubsystem(drawLock && plateFree ? locked : null, cam, origin, centre);
+                UpdateSubsystem(drawLock && plateFree ? locked : null, cam, origin, centre, cycleSubsystem);
                 bool scannerLead = radar?.ScanLead == true;
                 DrawLeadMarkers(drawLock && scannerLead ? radar : null, cam, origin, centre);
                 UpdateLead(drawLock && !scannerLead ? locked : null, health, cam, origin, centre);

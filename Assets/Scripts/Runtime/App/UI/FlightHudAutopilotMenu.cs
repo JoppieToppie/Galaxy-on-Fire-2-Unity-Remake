@@ -16,6 +16,7 @@ namespace GoF2Remake.UI
     {
         void OpenAutopilotMenu(bool actions = false)
         {
+            var subsystemTarget = actions && CanSelectSubsystem ? radar.Locked : null;
             nav.OpenMenu(actions);
             if (!nav.MenuOpen) return;
             touch?.ReleaseAll();
@@ -36,6 +37,25 @@ namespace GoF2Remake.UI
                 autopilotMenuItems.Add(b);
                 menuButtons.Add((b, target));
                 menuActions.Add(null);
+            }
+            if (subsystemTarget != null)
+            {
+                System.Action select = () =>
+                {
+                    CloseAutopilotMenu();
+                    if (!Navigation.InputHalted && CanSelectSubsystem && radar.Locked == subsystemTarget)
+                        combatView.CycleSubsystem();
+                };
+                var button = new Button(select)
+                {
+                    text = MenuLabel(menuButtons.Count, Localization.Extra("hudSubsystem", "Select subsystem")),
+                    focusable = false
+                };
+                button.AddToClassList("autopilot-menu-item");
+                button.AddToClassList("gof-semibold");
+                autopilotMenuItems.Add(button);
+                menuButtons.Add((button, null));
+                menuActions.Add(select);
             }
             if (actions && MultiplayerWindow.CanOpenOrbitManagementAny)
             {
