@@ -45,7 +45,8 @@ namespace GoF2Remake.Data
         }
 
         public static bool CanHire(Agent agent) => agent != null && (!Hired || Modding.ModWingmen.MultipleGroups && !Expired) &&
-            Session.Wingmen.Count + agent.wingmen.Count + 1 <= Modding.ModWingmen.MaxTotal;
+            Session.Wingmen.Count + agent.wingmen.Count + 1 <= Modding.ModWingmen.MaxTotal &&
+            agent.wingmen.Count + 1 <= Crew.WingmanRoom;
 
         /// <summary>setWingmen(names), race, contract 600 000 ms, the agent's portrait, hired += friends + 1.</summary>
         public static void Hire(Agent agent)
