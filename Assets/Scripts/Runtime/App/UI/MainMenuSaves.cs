@@ -189,7 +189,7 @@ namespace GoF2Remake.UI
             });
             Toggle(X("blueprintAutocomplete", "Blueprint autocomplete"), SavedGameRules.BlueprintAutocomplete);
             Toggle(X("cloakBay", "Cloak bay"), SavedGameRules.CloakBay);
-            Toggle(X("pirateEvents", "Pirate outposts and bosses"), SavedGameRules.PirateEvents);
+            Toggle(X("randomEvents", "Random events"), SavedGameRules.RandomEvents);
             Toggle(X("capitalShips", "Capital ship enhancements"), SavedGameRules.CapitalShips);
             Toggle(X("conflictZones", "Conflict zones"), SavedGameRules.ConflictZones);   // remake (Data.ConflictZones); off, the 3 % roll
             Toggle(X("derelictWrecks", "Derelict freighters"), SavedGameRules.DerelictWrecks);

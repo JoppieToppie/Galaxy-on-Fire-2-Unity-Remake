@@ -174,6 +174,24 @@ namespace GoF2Remake.World
             return Localization.Extra("debugFleetBattle", "Fleet battle spawned ahead.");
         }
 
+        /// <summary>Remake (Data.RandomEvents): random event 'id' centred about 7 km ahead of the player, built as an orbit's roll
+        /// builds it (its hostiles neutral until the player joins: fly within RandomEvents.JoinM or shoot one), called at once;
+        /// the result text.</summary>
+        public static string SpawnRandomEvent(SpaceLevel level, int id)
+        {
+            if (level == null || level.Traffic == null || level.Player == null) return Localization.Extra("debugNoFlight", "Only in flight.");
+            var kind = RandomEvents.Get(id);
+            if (kind == null) return "?";
+            var p = level.Player.transform;
+            var list = new System.Collections.Generic.List<SpawnSpec>();
+            TrafficPlan.AddRandomEventShips(level.Database, list, id, Session.StationIndex, level.Traffic.SystemRace, ToGame(p.position + p.forward * 7000f));
+            foreach (var s in list) level.Traffic.SpawnShip(s);
+            level.Traffic.ConnectPlayers();
+            level.Traffic.RestartRandomEvent();
+            return string.Format(Localization.Extra("debugRandomEvent", "{0} spawned ahead. Fly within {1} of it or shoot one of its ships to join."),
+                                 RandomEvents.Title(kind), RangeText(RandomEvents.JoinM));
+        }
+
         /// <summary>An assembled object ahead of the player, far enough out for its size, facing the player, or centred on 'at'
         /// (a Unity position in this orbit, multiplayer's /object ... at x y z); 'name' (/spawn ... named): a HUD marker with
         /// that name on it (Navigation.Kind.Marker: the bracket, name and distance near the crosshair, never locked); the

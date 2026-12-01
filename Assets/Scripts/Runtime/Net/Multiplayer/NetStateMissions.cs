@@ -90,6 +90,60 @@ namespace GoF2Remake.Multiplayer
                                              GoF2Remake.UI.ItemInfo.Credits(amount), shares));
             NetProfileClient.Upload();
         }
+        /// <summary>Remake (Data.RandomEvents): the game running an orbit runs a random event there: everyone hears of it.</summary>
+        [Rpc(SendTo.Server)]
+        public void RandomEventSpottedRpc(int station, int id, RpcParams rpc = default)
+        {
+            ulong client = rpc.Receive.SenderClientId;
+            var kind = RandomEvents.Get(id);
+            if (kind == null || !NetRateLimit.Allow(client, NetRateLimit.Kind.Request)) return;
+            var from = NetSquad.Find(client);
+            if (from == null || from.RunsOrbit != station || !NetGuard.InOrbit(client, station)) return;
+            Announce(string.Format(Localization.Extra("re_spotted", "⚔ {0} out beyond {1}. Fly in to join it."), RandomEvents.Title(kind), NetNews.Place(station)));
+        }
+        /// <summary>... it was won: each of its pilots still in that orbit is paid the pay, +10 % a pilot more (at most +50 %),
+        /// and everyone hears who did it. Checked: the sender runs that orbit, the pay is at most the event's at rank 20.</summary>
+        [Rpc(SendTo.Server)]
+        public void RandomEventDoneRpc(int station, int id, int pay, ulong[] pilots, RpcParams rpc = default)
+        {
+            ulong client = rpc.Receive.SenderClientId;
+            var kind = RandomEvents.Get(id);
+            if (kind == null || !NetRateLimit.Allow(client, NetRateLimit.Kind.Kill)) return;
+            var from = NetSquad.Find(client);
+            if (from == null || from.RunsOrbit != station || !NetGuard.InOrbit(client, station)) return;
+            if (pay < 0 || pay > RandomEvents.Pay(kind, 20) || pilots == null || pilots.Length == 0 || pilots.Length > 16)
+            {
+                NetRateLimit.Reject(client, $"a random event's pay of {pay} for {pilots?.Length ?? 0} pilots");
+                return;
+            }
+            var paid = new List<ulong>();
+            var names = new List<string>();
+            foreach (ulong p in pilots)
+            {
+                if (paid.Contains(p) || !NetworkManager.ConnectedClients.ContainsKey(p) || !NetGuard.InOrbit(p, station)) continue;
+                paid.Add(p);
+                var who = NetSquad.Find(p);
+                if (who != null) names.Add(who.DisplayName);
+            }
+            if (paid.Count == 0) return;
+            int each = (int)(pay * Mathf.Min(1.5f, 1f + 0.1f * (paid.Count - 1)));
+            foreach (ulong p in paid) RandomEventPayRpc(each, paid.Count, id, RpcTarget.Single(p, RpcTargetUse.Temp));
+            if (names.Count > 0)
+                Announce(string.Format(Localization.Extra("re_wonBy", "⚔ {0} at {1} won by {2}."), RandomEvents.Title(kind), NetNews.Place(station), string.Join(", ", names)));
+        }
+        /// <summary>A random event's pay (this pilot's): the flight HUD's bounty line in flight, a chat notice.</summary>
+        [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
+        void RandomEventPayRpc(int amount, int pilots, int id, RpcParams rpc = default)
+        {
+            if (amount <= 0) return;
+            Career.Note(Deed.Bounty);
+            var traffic = FindAnyObjectByType<GoF2Remake.World.Traffic>();
+            if (traffic != null) traffic.PayBounty(amount);
+            else { Session.Credits += amount; GoF2Remake.UI.UiHooks.RefreshStationCredits?.Invoke(); }
+            NetChat.Notice(string.Format(Localization.Extra("re_paid", "{0}: +{1} ({2} pilots, +10 % each extra pilot)"),
+                                         RandomEvents.Title(RandomEvents.Get(id)), GoF2Remake.UI.ItemInfo.Credits(amount), pilots));
+            NetProfileClient.Upload();
+        }
         /// <summary>Server: credits from the faction bank to the player's game.</summary>
         internal void Grant(ulong client, long amount)
         {

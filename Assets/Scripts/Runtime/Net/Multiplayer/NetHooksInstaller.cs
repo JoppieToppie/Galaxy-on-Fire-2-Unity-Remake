@@ -125,6 +125,8 @@ namespace GoF2Remake.Multiplayer
                 if (s != null && s.IsSpawned) s.SiegeWonRpc(station);
             };
             SpaceHooks.PirateSightingDone = (id, killer) => NetState.Instance?.PirateSightingDoneRpc(id, killer);
+            SpaceHooks.RandomEventSpotted = (station, id) => NetState.Instance?.RandomEventSpottedRpc(station, id);
+            SpaceHooks.RandomEventDone = (station, id, pay, pilots) => NetState.Instance?.RandomEventDoneRpc(station, id, pay, pilots);
             SpaceHooks.WreckHacked = (station, name) =>
             {
                 if (EventHost.Local) EventRunner.OnWreckHacked(LocalPilot.Instance, station, name);

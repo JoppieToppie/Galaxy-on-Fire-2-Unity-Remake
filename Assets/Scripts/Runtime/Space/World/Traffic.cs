@@ -139,7 +139,7 @@ namespace GoF2Remake.World
         /// yet (a jumper, one asleep or held by a script), what the arrival alone can decide (a Most Wanted criminal, an event), a
         /// turret or a part on a hull, a fleet battle's. What this leaves out, or whose model isn't ready, grows in instead
         /// (ArrivalScale.Add), and enemies wait for the warp's end.</summary>
-        public static bool Carried(SpawnSpec spec) => !Enemy(spec) && !spec.startsDead && !spec.inactive && !spec.asleep && spec.wantedIndex < 0 && spec.pirateEvent == 0
+        public static bool Carried(SpawnSpec spec) => !Enemy(spec) && !spec.startsDead && !spec.inactive && !spec.asleep && spec.wantedIndex < 0 && spec.pirateEvent == 0 && spec.randomEvent == 0
             && spec.turretAssembly == null && spec.capitalHost == null && spec.battleFoe == null;
 
         /// <summary>A ship that will be hostile as it comes in (NpcShip's targeting, by the race and flags it starts with).</summary>
@@ -385,7 +385,8 @@ namespace GoF2Remake.World
             {
                 s.enemies.Clear();
                 if (Player != null && s.Race != playerExemptRace) s.enemies.Add(Player);
-                if (freeFlight && s.Race == Standing.Specter) continue;
+                // (Remake: a random event's Specters hunt its freighters too, TrafficRandomEvents.)
+                if (freeFlight && s.Race == Standing.Specter && s.Spec.randomEvent == 0) continue;
                 // Remake (a player's report): a wreck held at its end (deadButSelectable: the Supernova's hidden-blueprint freighters, mods'
                 // derelicts) is nobody's target; the Terran one at Wah'norr drew the orbit's Vossk onto it (invulnerable decor).
                 // Level::connectPlayers 0xcc330: race != shooter's race, or the shooter is a wingman (every other ship is in a
@@ -513,6 +514,7 @@ namespace GoF2Remake.World
             UpdateConvoy();
             UpdateWanted();
             UpdatePirateEvent(dtMs);
+            UpdateRandomEvent(dtMs);   // remake (Data.RandomEvents)
             int hostiles = 0;
             if (hasScanner)
                 foreach (var s in Ships)

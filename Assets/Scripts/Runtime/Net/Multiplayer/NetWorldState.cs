@@ -140,6 +140,8 @@ namespace GoF2Remake.Multiplayer
     {
         public int id, station, state, killed, budget, race, alive, alivePerPlayer, maxAlive, allyRace, allies, tag;
         public string key = "", title = "", text = "", kind = "", boss = "", bossName = "";
+        /// <summary>Kind "random": its random event's key (WorldEventDef.scenario).</summary>
+        public string scenario = "";
         public List<int> ships = new List<int>();
         public float hull = 1f, guns = 1f;
         public double start, end;

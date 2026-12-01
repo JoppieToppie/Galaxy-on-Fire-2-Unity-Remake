@@ -105,6 +105,8 @@ namespace GoF2Remake.Flight
         public int eventTier = 3;          // ... its threat tier 1-5 (PirateReports.TierName): its strength and bounty
         public int sightingId = -1;        // ... a Pirate activity report's (PirateReports): its bounty, its name
         public const int EventOutpost = 1, EventBoss = 2, EventTurret = 3, EventGuard = 4;   // EventGuard: an outpost's guard, a boss's escort
+        public int randomEvent;            // remake (Data.RandomEvents): its random event's id (1..), 0 = none ...
+        public int eventSide;              // ... and its side in it (RandomEvents.Hostile / Boss / Helper / Protect / Third / Trigger)
         // Remake (Settings.CapitalShips, World.CapitalShips): the capital ship enhancements.
         public int capital;                // the host: CapitalBattleship / CapitalCarrier / CapitalVossk, 0 = none
         public bool capitalPart;           // one of its turrets or escorts (its turrets go with it: Traffic.DestroyCapitalTurrets)
@@ -482,7 +484,12 @@ namespace GoF2Remake.Flight
                 for (int i = 0; i < specters; i++)
                     list.Add(new SpawnSpec { group = NpcGroup.Special, race = Standing.Specter, ship = 44, alwaysEnemy = true, position = sp + Jitter() });
             }
-            AddPirateEvent(list, db, station, system, secEff, story, cm, baseSystem, raiders > 0);
+            // Remake (Data.RandomEvents, the Random events rule): now and then a rare large event out beyond the station, never
+            // on top of a fleet battle, a Most Wanted criminal, an Informer's spy, the Specters or a special orbit; no
+            // unannounced pirate event with it.
+            bool randomEvent = AddRandomEvent(list, db, station, system, sysRace,
+                                              fleetBattle || wanted != null || informer || quietOrbit || baseSystem || specters > 0);
+            AddPirateEvent(list, db, station, system, secEff, story, cm, baseSystem, raiders > 0 || randomEvent);
             return list;
         }
 

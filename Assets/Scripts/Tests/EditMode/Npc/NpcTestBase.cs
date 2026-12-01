@@ -35,7 +35,7 @@ namespace GoF2Remake.Tests
             savedFailCount = Session.FailCount;
             savedLastFailed = Session.LastFailedMission;
             savedMenuCamera = TrafficPlan.MenuCamera;
-            savedPirateEvents = Settings.PirateEvents;
+            savedPirateEvents = Settings.RandomEvents;
             savedCapitalShips = Settings.CapitalShips;
             Session.Difficulty = Session.DifficultyNormal;
             NpcTables.LevelFreelanceType = -1;
@@ -43,7 +43,7 @@ namespace GoF2Remake.Tests
             Session.FailCount = 0;
             Session.LastFailedMission = -1;
             TrafficPlan.MenuCamera = null;
-            if (Settings.PirateEvents) Settings.PirateEvents = false;
+            if (Settings.RandomEvents) Settings.RandomEvents = false;
             if (Settings.CapitalShips) Settings.CapitalShips = false;
             savedConflictZones = Settings.ConflictZones;
             if (savedConflictZones) Settings.ConflictZones = false;
@@ -52,6 +52,9 @@ namespace GoF2Remake.Tests
             // No conflict zone (ConflictZones) rolls while building traffic: only where a test puts one.
             Session.Conflicts = new List<ConflictZone>();
             Session.ConflictRollAt = float.MaxValue;
+            // No random event (RandomEvents) rolls while building traffic either: only where a test asks for one.
+            RandomEvents.Clear();
+            RandomEvents.Rolls = false;
         }
 
         [TearDown]
@@ -63,10 +66,12 @@ namespace GoF2Remake.Tests
             Session.FailCount = savedFailCount;
             Session.LastFailedMission = savedLastFailed;
             TrafficPlan.MenuCamera = savedMenuCamera;
-            if (Settings.PirateEvents != savedPirateEvents) Settings.PirateEvents = savedPirateEvents;
+            if (Settings.RandomEvents != savedPirateEvents) Settings.RandomEvents = savedPirateEvents;
             if (Settings.CapitalShips != savedCapitalShips) Settings.CapitalShips = savedCapitalShips;
             if (Settings.ConflictZones != savedConflictZones) Settings.ConflictZones = savedConflictZones;
             if (Settings.DerelictWrecks != savedDerelicts) Settings.DerelictWrecks = savedDerelicts;
+            RandomEvents.Rolls = true;
+            RandomEvents.Clear();
             Session.Conflicts = new List<ConflictZone>();
             Session.ConflictRollAt = 0f;
         }

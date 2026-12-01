@@ -916,7 +916,7 @@ Original experience). The steps before the rework:
    50 t of Buskat. Medals and Classic economy are the defaults. Classic is the previous Default economy
    and uses the same data. Android is available unless the campaign specifies its own economy.
    Blueprint Autocomplete and Cloak Bay default off.
-3. Remake Options has separate toggles for pirate outposts and bosses, capital ship enhancements, derelict
+3. Remake Options has separate toggles for random events (pirate outposts and bosses and more), capital ship enhancements, derelict
    freighters, Khador Slipstream and the Ka'ruuk stasis cradle (2026-11-29). Each starts off and is saved independently.
    Start Game shows the difficulty and appends `/ Hardcore` when enabled.
 

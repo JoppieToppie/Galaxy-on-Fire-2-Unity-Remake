@@ -147,9 +147,9 @@
                     <ui:Label name="remakeOptionsTitle" class="panel-title gof-semibold" />
                     <ui:VisualElement class="panel-accent" />
                     <ui:ScrollView name="remakeOptionsScroll" class="remake-options-scroll">
-                        <ui:Button name="pirateEventsToggle" class="choice-button choice-button--toggle">
-                            <ui:Label name="pirateEventsLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
-                            <ui:Label name="pirateEventsDesc" class="choice-desc" picking-mode="Ignore" />
+                        <ui:Button name="randomEventsToggle" class="choice-button choice-button--toggle">
+                            <ui:Label name="randomEventsLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
+                            <ui:Label name="randomEventsDesc" class="choice-desc" picking-mode="Ignore" />
                         </ui:Button>
                         <ui:Button name="capitalShipsToggle" class="choice-button choice-button--toggle">
                             <ui:Label name="capitalShipsLabel" class="choice-title gof-semibold" picking-mode="Ignore" />

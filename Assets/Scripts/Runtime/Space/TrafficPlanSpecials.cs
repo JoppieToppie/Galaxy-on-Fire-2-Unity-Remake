@@ -106,22 +106,8 @@ namespace GoF2Remake.Flight
         /// <summary>Remake (Data.Recapture): the freelance Recapture's hijacked capital ship of 'kind' in front of 'station', its
         /// enhancements on (turrets, escorts, killable hull): the hull, its turrets and escorts all pirates (one race, so none
         /// fires at another) and hostile whatever the standing, the escorts pirate fighters. Returns the host's index.</summary>
-        public static int AddHijackedCapitalShip(Database db, List<SpawnSpec> list, int kind, int station)
-        {
-            int first = AddCapitalShipAt(db, list, kind, CapitalSpot(station, kind), true);
-            var host = list[first];
-            for (int i = first; i < list.Count; i++)
-            {
-                var s = list[i];
-                s.race = Standing.Pirate;
-                s.alwaysEnemy = true;
-                if (s.group != NpcGroup.Escort || s.capitalHost != host) continue;
-                s.ship = NpcTables.StrongFighter(db, Standing.Pirate);   // CapitalShips.Enhance's escort, of the pirates' fighters
-                s.hitpoints = (int)(NpcTables.Hull(0, s.ship) * 1.5f);
-                s.gunItem = NpcTables.GunItem(Standing.Pirate);
-            }
-            return first;
-        }
+        public static int AddHijackedCapitalShip(Database db, List<SpawnSpec> list, int kind, int station) =>
+            AddPirateCapitalAt(db, list, kind, CapitalSpot(station, kind));   // (TrafficPlanRandomEvents)
         /// <summary>Remake mods: a mod's capital ship (Modding.ModCapitalShips) parked in the Terran battleship's box, clear of
         /// the station.</summary>
         static void AddModCapital(List<SpawnSpec> list, int ship, int race, int station)

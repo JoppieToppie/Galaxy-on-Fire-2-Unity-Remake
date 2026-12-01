@@ -22,8 +22,8 @@ namespace GoF2Remake.Tests
         [SetUp]
         public void EventsOn()
         {
-            pirateEvents = new SettingsScope<bool>(() => Settings.PirateEvents, v => Settings.PirateEvents = v);
-            Settings.PirateEvents = true;
+            pirateEvents = new SettingsScope<bool>(() => Settings.RandomEvents, v => Settings.RandomEvents = v);
+            Settings.RandomEvents = true;
             PirateReports.ServerReset();
         }
 
@@ -175,7 +175,7 @@ namespace GoF2Remake.Tests
         {
             SetRankFreePlay(8);
             Session.PirateSightings.Add(Sighting(500, 21, 4));
-            Settings.PirateEvents = false;
+            Settings.RandomEvents = false;
             PirateReports.Refresh(Db);
             Assert.AreEqual(1, Session.PirateSightings.Count, "no refresh");
             Assert.IsNull(PirateReports.At(21));
@@ -315,7 +315,7 @@ namespace GoF2Remake.Tests
         {
             Session.FreePlay = true;
             PirateReports.ServerTick(Db, j => { });
-            Settings.PirateEvents = false;
+            Settings.RandomEvents = false;
             string published = null;
             PirateReports.ServerTick(Db, j => published = j);
             Assert.AreEqual("", published);

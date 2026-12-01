@@ -68,7 +68,7 @@ namespace GoF2Remake.Data
             foreach (var c in World.OrbitScale.Choices) if (Mathf.Abs(c - v) < Mathf.Abs(best - v)) best = c;
             return best;
         }
-        public static bool PirateEvents { get => GameHooks.SessionRule != null && GameHooks.SessionRule(R.PirateEvents, out bool on) ? on : HasSavedRule(SavedGameRules.PirateEvents); set => SetSavedRule(SavedGameRules.PirateEvents, value); }
+        public static bool RandomEvents { get => GameHooks.SessionRule != null && GameHooks.SessionRule(R.RandomEvents, out bool on) ? on : HasSavedRule(SavedGameRules.RandomEvents); set => SetSavedRule(SavedGameRules.RandomEvents, value); }
         /// <summary>Remake (players' suggestion): the Kaamo Club mechanics sell their upgrade again, the price doubling per
         /// level (LoungeChat.ModPrice); off = the original's one of each. Levels already fitted stay either way. A session
         /// rule.</summary>
@@ -231,7 +231,7 @@ namespace GoF2Remake.Data
         internal static RuleSet LegacySaveRules()
         {
             var rules = SavedGameRules.None;
-            if (GetBool("pirateEvents", false)) rules |= SavedGameRules.PirateEvents;
+            if (GetBool("pirateEvents", false)) rules |= SavedGameRules.RandomEvents;
             if (GetBool("capitalShips", false)) rules |= SavedGameRules.CapitalShips;
             if (GetBool("derelictWrecks", false)) rules |= SavedGameRules.DerelictWrecks;
             if (GetBool("cloakBay", false)) rules |= SavedGameRules.CloakBay;
@@ -244,7 +244,7 @@ namespace GoF2Remake.Data
         {
             var m = RuleSet.Empty;
             if (GetBool("cloakLosesPursuers", false)) m |= R.CloakLosesPursuers;
-            if (HasSavedRule(SavedGameRules.PirateEvents)) m |= R.PirateEvents;
+            if (HasSavedRule(SavedGameRules.RandomEvents)) m |= R.RandomEvents;
             if (HasSavedRule(SavedGameRules.CapitalShips)) m |= R.CapitalShips;
             if (GetBool("informerOriginalRule", true)) m |= R.InformerOriginalRule;
             if (Session.StackKaamoUpgrades) m |= R.KaamoStacking;

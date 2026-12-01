@@ -157,8 +157,8 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
 - **Boss missiles** (remake, players' request 2026-10-10, stronger boss weapons; part of the pirate events): from tier 3
   a boss carries `NpcShip.NpcMissileItem(rank)` as its second gun at `BossGunFactor` (`TrafficPlanPirateEvents`); a turret
   wasn't possible, the Darkzov alone of `BossShips` has a turret mount.
-- **Pirate events** (remake, GitHub #6; Options > Gameplay "Pirate outposts and bosses", `Settings.PirateEvents`, on by
-  default; `TrafficPlan.AddPirateEvent`, players' suggestions): per free-flight orbit entry 15 % in Dangerous systems
+- **Pirate events** (remake, GitHub #6; the save / session rule "Random events", was "Pirate outposts and bosses",
+  random-events.md; `Settings.RandomEvents`, on by default; `TrafficPlan.AddPirateEvent`, players' suggestions): per free-flight orbit entry 15 % in Dangerous systems
   and 7 % in Risky ones (the system's own security level, texts 402-405; never Average or Secure), not below rank 2,
   before campaign 0x10, in Mido in free play, at any station a step of the three campaigns sends the player to
   (story.json's stations, the Void-attacked station, step 59's targets: `InStoryline`), in a pirate base system, the
@@ -193,7 +193,7 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   several kinds drops a crate per kind, thrown apart at 3x a crate's push in directions spread over a sphere
   (`NpcShip.DropCrate`, `Crate.Launch`; a crate holds all of one thing), and a crate of several stacks gives every one
   (`CombatRadar.Capture`; the capital ships' crates gave only the first).
-- **Pirate activity board** (remake, same suggestion; part of the option "Pirate outposts and bosses", so a session
+- **Pirate activity board** (remake, same suggestion; part of the rule "Random events", so a session
   rule; `PirateReports` plain C#, `MissionsWindow`'s third tab "Pirate activity"): the authorities report 3-5 sightings
   (3 + rank / 8) of an outpost or a named boss (names combined from preset epithets, first names and surnames in seven
   patterns, untranslated), each at a hidden station of a visible system where `TrafficPlan.PirateEventAllowed` lets an

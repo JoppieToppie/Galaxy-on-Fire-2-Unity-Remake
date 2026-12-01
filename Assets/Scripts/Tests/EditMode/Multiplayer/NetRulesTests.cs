@@ -6,7 +6,7 @@
 // Expected values: CLAUDE.md's rule list and defaults (cloak shakes off pursuers off, pirate outposts and bosses on,
 // capital ship enhancements off, the informer missions' original rule off, stackable Kaamo upgrades on, stored ships keep
 // their equipment on, the cloak bay on, EMP breaks cloaks on, smarter NPC targeting on; the ship collision mode, mixed by default, a setting of its own) and flags (-cloakhides,
-// -nopirateevents, -capitalships, -informeroriginal, -nokaamostacking, -nokaamoequipment, -nocloakbay, -noempcloak,
+// -norandomevents, -capitalships, -informeroriginal, -nokaamostacking, -nokaamoequipment, -nocloakbay, -noempcloak,
 // -smarttargeting, -shipcollision exact|mixed|original, the old -precisecollision = exact); the setting ranges (2..100 players,
 // 0..100 claims per faction, 1..3650 lapse days).
 
@@ -25,7 +25,7 @@ namespace GoF2Remake.Tests
         static readonly (string key, string flag, bool on)[] Documented =
         {
             ("cloakhides", "-cloakhides", false),
-            ("pirateevents", "-nopirateevents", true),
+            ("randomevents", "-norandomevents", true),
             ("capitalships", "-capitalships", false),
             ("informeroriginal", "-informeroriginal", false),
             ("kaamostacking", "-nokaamostacking", true),
@@ -73,7 +73,7 @@ namespace GoF2Remake.Tests
         public void TheNamesAreTheSessionRules()
         {
             Assert.AreEqual(SessionRules.CloakLosesPursuers, NetRules.CloakLosesPursuers);
-            Assert.AreEqual(SessionRules.PirateEvents, NetRules.PirateEvents);
+            Assert.AreEqual(SessionRules.RandomEvents, NetRules.RandomEvents);
             Assert.AreEqual(SessionRules.CapitalShips, NetRules.CapitalShips);
             Assert.AreEqual(SessionRules.InformerOriginalRule, NetRules.InformerOriginalRule);
             Assert.AreEqual(SessionRules.KaamoStacking, NetRules.KaamoStacking);
@@ -88,7 +88,7 @@ namespace GoF2Remake.Tests
         [Test]
         public void TheDefaultsAreTheRulesOnByDefault()
         {
-            var expected = RuleSet.Of(NetRules.PirateEvents, NetRules.KaamoStacking, NetRules.KaamoKeepsEquipment, NetRules.CloakBay, NetRules.EmpBreaksCloak,
+            var expected = RuleSet.Of(NetRules.RandomEvents, NetRules.KaamoStacking, NetRules.KaamoKeepsEquipment, NetRules.CloakBay, NetRules.EmpBreaksCloak,
                                       NetRules.BeamAimPlayers,   // (beams auto-aim at players unless a host turns it off)
                                       NetRules.CareerPerks, NetRules.SessionMedals, NetRules.SessionCrew,   // the career's perks, medals and crew in sessions
                                       NetRules.SessionFacilities,   // station facilities in sessions

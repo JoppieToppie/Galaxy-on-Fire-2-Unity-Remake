@@ -113,6 +113,13 @@ namespace GoF2Remake.Multiplayer
                 won = e.enemyCapitalSeen && enemyCapFlying == 0;
                 lost = !won && e.allyCapitalSeen && allyCapFlying == 0;
             }
+            else if (def.kind == "random")
+            {
+                // Data.RandomEvents' battle: its enemies (and reinforcements) to the budget and its boss down; lost with every
+                // ship it protects (tagged as allied capital ships, NetOrbitWorld.SpawnScenario).
+                won = e.killed >= e.budget && bossFlying == 0;
+                lost = !won && e.allyCapitalSeen && allyCapFlying == 0;
+            }
             else if (def.kind == "nemesis") won = e.bossDown;   // a day long: its ship gone with an empty orbit isn't a win
             else won = e.killed >= e.budget && (string.IsNullOrEmpty(def.boss) || (e.bossSeen && bossFlying == 0));
             if (won) EndEvent(e, def, true, now);

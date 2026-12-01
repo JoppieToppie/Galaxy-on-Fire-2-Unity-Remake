@@ -149,6 +149,76 @@
       "winBonus": 0.15, "bonusHours": 6
     },
     {
+      "key": "re_armada",
+      "title": "Pirate Carrier Assault",
+      "text": "A pirate-crewed carrier is battering the system's battleship. Bring the carrier down before the battleship falls.",
+      "kind": "random", "scenario": "armada", "race": 8,
+      "budget": 20, "budgetPerPlayer": 6, "alive": 4, "alivePerPlayer": 2, "maxAlive": 14,
+      "minutes": 25, "weight": 3,
+      "credits": 40000, "creditsPerPoint": 2500, "renown": 180, "renownPerPoint": 25, "tokens": 8,
+      "winBonus": 0.25, "bonusHours": 8
+    },
+    {
+      "key": "re_brawl",
+      "title": "Three-Way Brawl",
+      "text": "Pirates crashed a Terran and Vossk fleet battle. Break the raid and its leader; the fleets fight on.",
+      "kind": "random", "scenario": "brawl", "race": 8,
+      "budget": 18, "budgetPerPlayer": 6, "alive": 5, "alivePerPlayer": 2, "maxAlive": 14,
+      "minutes": 20, "weight": 3,
+      "credits": 35000, "creditsPerPoint": 2000, "renown": 160, "renownPerPoint": 22, "tokens": 7,
+      "winBonus": 0.2, "bonusHours": 6
+    },
+    {
+      "key": "re_convoy",
+      "title": "Convoy Under Siege",
+      "text": "A convoy is pinned by pirates. Keep at least one freighter alive and break the attack.",
+      "kind": "random", "scenario": "convoy", "race": 8,
+      "budget": 18, "budgetPerPlayer": 6, "alive": 5, "alivePerPlayer": 2, "maxAlive": 14,
+      "minutes": 20, "weight": 4,
+      "credits": 28000, "creditsPerPoint": 2000, "renown": 130, "renownPerPoint": 20, "tokens": 6,
+      "winBonus": 0.15, "bonusHours": 6
+    },
+    {
+      "key": "re_rift",
+      "title": "Void Rift",
+      "text": "A Void rift opened beside the station and keeps spilling hunters. Destroy them until it collapses.",
+      "kind": "random", "scenario": "rift", "race": 9,
+      "budget": 24, "budgetPerPlayer": 8, "alive": 5, "alivePerPlayer": 2, "maxAlive": 16,
+      "minutes": 20, "weight": 3,
+      "credits": 32000, "creditsPerPoint": 2500, "renown": 150, "renownPerPoint": 22, "tokens": 7,
+      "winBonus": 0.2, "bonusHours": 6
+    },
+    {
+      "key": "re_specters",
+      "title": "Specter Ambush",
+      "text": "Specters fell on Nivelian freighters. Save what you can and burn the Specters out.",
+      "kind": "random", "scenario": "specters", "race": 10,
+      "budget": 12, "budgetPerPlayer": 4, "alive": 4, "alivePerPlayer": 2, "maxAlive": 10,
+      "minutes": 20, "weight": 2,
+      "credits": 36000, "creditsPerPoint": 3000, "renown": 160, "renownPerPoint": 25, "tokens": 7,
+      "winBonus": 0.2, "bonusHours": 6
+    },
+    {
+      "key": "re_refugees",
+      "title": "Refugee Exodus",
+      "text": "Refugee transports from Ginoya are under pirate attack. Guard them and break the raiders.",
+      "kind": "random", "scenario": "refugees", "race": 8,
+      "budget": 16, "budgetPerPlayer": 6, "alive": 5, "alivePerPlayer": 2, "maxAlive": 14,
+      "minutes": 20, "weight": 3,
+      "credits": 26000, "creditsPerPoint": 2000, "renown": 130, "renownPerPoint": 20, "tokens": 6,
+      "winBonus": 0.15, "bonusHours": 6
+    },
+    {
+      "key": "re_warband",
+      "title": "Skavac Warband",
+      "text": "The Skavac warband claims the orbit. Kill its warlord and the rest of the band.",
+      "kind": "random", "scenario": "warband", "race": 8,
+      "budget": 16, "budgetPerPlayer": 6, "alive": 5, "alivePerPlayer": 2, "maxAlive": 14,
+      "minutes": 20, "weight": 3,
+      "credits": 34000, "creditsPerPoint": 2500, "renown": 160, "renownPerPoint": 22, "tokens": 7,
+      "winBonus": 0.2, "bonusHours": 6
+    },
+    {
       "key": "pirate_kingpin",
       "title": "The Kingpin's Fleet",
       "text": "The pirate kingpin himself flies in with his whole guard. Elite hulls, heavy guns, a fortune on his head.",

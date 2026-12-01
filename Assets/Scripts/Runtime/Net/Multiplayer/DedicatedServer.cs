@@ -14,7 +14,7 @@
 //   -empshield N     the percentage of an EMP hit a player's shield loses (0..100, default 50; NetGame.EmpShieldPercent)
 //   -banitems LIST   items no shop, loot or reward has and whose mounted weapons don't fire: "9,10,mod:id" (NetGame.BannedItems)
 //   -nobeamaimpvp    the beams' auto-aim leaves other players' ships alone (NetRules)
-//   -cloakhides -capitalships -informeroriginal -nopirateevents -nokaamostacking -nokaamoequipment -nocloakbay -noempcloak -smarttargeting -shipcollision exact|mixed|original
+//   -cloakhides -capitalships -informeroriginal -norandomevents -nokaamostacking -nokaamoequipment -nocloakbay -noempcloak -smarttargeting -shipcollision exact|mixed|original
 //                    the session's gameplay options (NetRules), each the other way from the game's default;
 //                    -npcmissiles -npcshields: enemy fighters fire missiles / have shields
 //                    -systemscaling: enemies as strong as their system is dangerous, better loot in Risky / Dangerous ones

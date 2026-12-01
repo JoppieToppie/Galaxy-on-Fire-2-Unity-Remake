@@ -264,7 +264,7 @@ namespace GoF2Remake.Data
         static RuleSet RulesOf(SaveData save)
         {
             if (save.savedGameRules == 0) return Settings.LegacySaveRules();
-            return !string.IsNullOrEmpty(save.gameRules) ? RuleSet.Parse(save.gameRules) : SavedGameRules.FromLegacyMask(save.savedGameRules - 1);
+            return !string.IsNullOrEmpty(save.gameRules) ? SavedGameRules.Renamed(RuleSet.Parse(save.gameRules)) : SavedGameRules.FromLegacyMask(save.savedGameRules - 1);
         }
 
         public static bool TryReadCampaignRules(int slot, out string snapshot, out CampaignRules rules)

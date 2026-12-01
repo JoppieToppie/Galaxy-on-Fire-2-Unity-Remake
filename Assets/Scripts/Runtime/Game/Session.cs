@@ -11,13 +11,15 @@ using UnityEngine;
 namespace GoF2Remake.Data
 {
     /// <summary>The game's own rules, kept in each save (Session.GameRules): each one a named rule (RuleSet; a name, not a
-    /// number, since 2026-12-01). Saves keep the names ("pirateEvents,crew"); a save from before keeps a number, read by
+    /// number, since 2026-12-01). Saves keep the names ("randomEvents,crew"); a save from before keeps a number, read by
     /// FromLegacyMask. Never rename a rule's name: saves know it by that.</summary>
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static class SavedGameRules
     {
         public static readonly RuleSet None = RuleSet.Empty;
-        public static readonly RuleSet PirateEvents = RuleSet.Of("pirateEvents");
+        /// <summary>Random events (was "Pirate outposts and bosses", "pirateEvents"; renamed 2026-12-01, the user's call):
+        /// the pirate outposts and bosses and the rare large events (Data.RandomEvents). Older saves' name: Renamed.</summary>
+        public static readonly RuleSet RandomEvents = RuleSet.Of("randomEvents");
         public static readonly RuleSet CapitalShips = RuleSet.Of("capitalShips");
         public static readonly RuleSet DerelictWrecks = RuleSet.Of("derelictWrecks");
         public static readonly RuleSet CloakBay = RuleSet.Of("cloakBay");
@@ -41,17 +43,20 @@ namespace GoF2Remake.Data
         /// loot has them and a mounted one does nothing.</summary>
         public static readonly RuleSet CargoSpoofer = RuleSet.Of("cargoSpoofer");
         /// <summary>The remake's extras (the new game's "Remake extras" switch turns them on together).</summary>
-        public static readonly RuleSet RemakeContent = PirateEvents | CapitalShips | DerelictWrecks | KhadorSlipstream | StasisCradle | Crew
+        public static readonly RuleSet RemakeContent = RandomEvents | CapitalShips | DerelictWrecks | KhadorSlipstream | StasisCradle | Crew
                                                        | Facilities | GateTraffic | ConflictZones | Recapture | CargoSpoofer;
         public static readonly RuleSet All = RemakeContent | CloakBay | BlueprintAutocomplete | Tutorials;
 
         /// <summary>The bit each rule had while a save kept them as one number (before 2026-12-01; frozen, never extended).</summary>
         static readonly (int bit, RuleSet rule)[] LegacyBits =
         {
-            (1, PirateEvents), (2, CapitalShips), (4, DerelictWrecks), (8, CloakBay), (32, BlueprintAutocomplete),
+            (1, RandomEvents), (2, CapitalShips), (4, DerelictWrecks), (8, CloakBay), (32, BlueprintAutocomplete),
             (64, KhadorSlipstream), (128, Tutorials), (256, StasisCradle), (512, Crew), (1024, Facilities),
             (2048, GateTraffic), (4096, ConflictZones), (8192, Recapture), (16384, CargoSpoofer),
         };
+
+        /// <summary>A save's rules with the renamed ones under their new names ("pirateEvents" is RandomEvents now).</summary>
+        public static RuleSet Renamed(RuleSet rules) => rules != null && rules.Has("pirateEvents") ? rules.Without("pirateEvents") | RandomEvents : rules;
 
         /// <summary>The rules of an older save's number.</summary>
         public static RuleSet FromLegacyMask(int mask)

@@ -773,7 +773,8 @@ namespace GoF2Remake.Multiplayer
             // A cloaked ship isn't hidden here: the others draw its cloak and can still hit it (an EMP breaks it, a blind
             // shot lands), as in its own game; only a level's or a sleeper's hiding hides the copy.
             if (ship.Hidden || ship.ScriptRadarHidden) f |= NetProxyStatus.Hidden;
-            if (t.race == Standing.Pirate || t.race == Standing.Void || t.race == Standing.Specter) f |= NetProxyStatus.AlwaysHostile;
+            // (not a neutral one: a loot drone, a random event's before anyone joined it, Data.RandomEvents)
+            if ((t.race == Standing.Pirate || t.race == Standing.Void || t.race == Standing.Specter) && !ship.alwaysNeutral) f |= NetProxyStatus.AlwaysHostile;
             if (emp) f |= NetProxyStatus.EmpDisabled;
             if (ship.Asleep) f |= NetProxyStatus.Asleep;
             if (ship.Inactive) f |= NetProxyStatus.Inactive;

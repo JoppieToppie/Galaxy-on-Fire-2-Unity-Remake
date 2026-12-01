@@ -93,7 +93,7 @@ namespace GoF2Remake.UI
                 string faction = GoF2Remake.Multiplayer.NetFactionsClient.SystemTag(db, s.index);
                 if (faction != null) it.name.text += $" [{faction}]";
                 it.name.text += SquadMark(s.index, -1) + WorldMark(s.index, -1);   // multiplayer: squadmates here, battles
-                if (ConflictZones.At(s.index) != null) it.name.text += " <color=#ffc766>⚔</color>";   // remake: a fleet battle here
+                if (ConflictZones.At(s.index) != null || RandomEvents.InSystem(s.index) != null) it.name.text += " <color=#ffc766>⚔</color>";   // remake: a fleet battle, a random event here
                 it.name.text += MobileMark(s.index, -1);  // remake mods: a mobile station in this system now
                 it.name.text += FacilityMark(s.index, -1);   // remake: the player's facilities here
                 bool owned = GalaxyMap.HasOwner(s.index) && (s.raceId >= 0 && s.raceId <= 3 || Modding.ModRaces.Icon(s.raceId) != null);
@@ -316,7 +316,7 @@ namespace GoF2Remake.UI
             // Remake option (Settings.SystemScaling, players' request 2026-10-20): the enemies' level here beside it.
             if (Settings.SystemScaling)
                 text = string.Format(Localization.Extra("securityEnemyLevel", "{0} · enemies level ~{1}"), text, GalaxyMap.SystemLevel(level));
-            l.text = text + ConflictZones.InfoLine(system);   // remake: a fleet battle going on here
+            l.text = text + ConflictZones.InfoLine(system) + RandomEvents.InfoLine(system);   // remake: a fleet battle, a random event (Data.RandomEvents) here
             l.style.color = (Color)GalaxyMap.SecurityColours[level];
             l.style.top = top;
         }

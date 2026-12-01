@@ -147,7 +147,7 @@ namespace GoF2Remake.UI
         static string SessionLabel(NetServerSettings.Setting s) => s.key switch
         {
             "cloakhides" => SX("cloakLosesPursuers", "Cloak shakes off pursuers"),
-            "pirateevents" => SX("pirateEvents", "Pirate outposts and bosses"),
+            "randomevents" => SX("randomEvents", "Random events"),
             "capitalships" => SX("capitalShips", "Capital ship enhancements"),
             "informeroriginal" => SX("mpSessionInformer", "Informer missions: the original's rule"),
             "kaamostacking" => SX("kaamoStacking", "Stackable Kaamo Club upgrades"),

@@ -324,11 +324,14 @@ namespace GoF2Remake.World
                 // Remake (CapitalShips): a fleet battle's fighter takes the nearest race-hostile ship (its hull's nearest
                 // point), not the first of the list: in a Terran system the local patrols come first, so the Vossk side's
                 // fighters flew off to them and never touched the enemy capital ship.
-                bool nearest = Spec.capitalPart && Spec.capitalHost != null && Spec.capitalHost.fleetBattle;
+                // Remake (Data.RandomEvents): a random event's ships likewise, within the event's area (Traffic.RandomEventArea),
+                // so they fight each other there and don't fly off to the station's patrols.
+                bool eventShip = Spec.randomEvent != 0 && Spec.eventTag == 0 && traffic != null;
+                bool nearest = (Spec.capitalPart && Spec.capitalHost != null && Spec.capitalHost.fleetBattle) || eventShip;
                 // ... and only within the battle's area, so the fighters stay between and around the capital ships.
                 Vector3 centre = Vector3.zero;
                 float reach = 0f;
-                bool leash = nearest && CapitalShip.BattleArea(Spec.capitalHost, out centre, out reach);
+                bool leash = nearest && (eventShip ? traffic.RandomEventArea(out centre, out reach) : CapitalShip.BattleArea(Spec.capitalHost, out centre, out reach));
                 // Remake (performance, 2026-10-22): the nearest pick is held for NearestHoldMs while it can still be taken,
                 // then made again: every fighter of a fleet battle scanned every enemy's hull every frame (20 fleet battles,
                 // ~600 fighters: 20 ms of an 80 ms frame).

@@ -513,7 +513,7 @@ namespace GoF2Remake.Tests
             AllDefaults();
             Assert.IsFalse(Settings.CloakLosesPursuers, "off by default");
             // The Original experience by default (2026-11-04): every remake rule off.
-            Assert.IsFalse(Settings.PirateEvents, "off by default");
+            Assert.IsFalse(Settings.RandomEvents, "off by default");
             Assert.IsFalse(Settings.CapitalShips, "off by default");
             Assert.IsTrue(Settings.InformerOriginalRule, "the original's by default");
             Assert.IsFalse(Settings.KaamoStacking, "off by default");
@@ -635,7 +635,7 @@ namespace GoF2Remake.Tests
         {
             AllDefaults();
             Settings.CapitalShips = true;
-            Settings.PirateEvents = false;
+            Settings.RandomEvents = false;
             Settings.CloakLosesPursuers = true;
             Settings.InformerOriginalRule = true;
             Settings.ShipCollision = SessionRules.CollisionOriginal;
@@ -646,11 +646,11 @@ namespace GoF2Remake.Tests
             Settings.ShipCollision = SessionRules.CollisionMixed;
             Assert.IsTrue((Settings.LocalRules() & RuleSet.Of(SessionRules.PreciseShipCollision, SessionRules.OriginalCollision)).IsEmpty, "Mixed: neither rule");
             Assert.IsTrue(m.Has(SessionRules.CapitalShips));
-            Assert.IsFalse(m.Has(SessionRules.PirateEvents));
+            Assert.IsFalse(m.Has(SessionRules.RandomEvents));
             Assert.IsTrue(m.Has(SessionRules.CloakLosesPursuers));
             Assert.IsTrue(m.Has(SessionRules.InformerOriginalRule));
             // the names are distinct, and a set survives its text (what NetState sends)
-            string[] names = { SessionRules.CloakLosesPursuers, SessionRules.PirateEvents, SessionRules.CapitalShips, SessionRules.InformerOriginalRule,
+            string[] names = { SessionRules.CloakLosesPursuers, SessionRules.RandomEvents, SessionRules.CapitalShips, SessionRules.InformerOriginalRule,
                                SessionRules.KaamoStacking, SessionRules.KaamoKeepsEquipment, SessionRules.CloakBay, SessionRules.EmpBreaksCloak,
                                SessionRules.SmarterNpcTargeting, SessionRules.PreciseShipCollision, SessionRules.OriginalCollision };
             Assert.AreEqual(names.Length, names.Distinct().Count());

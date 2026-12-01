@@ -139,6 +139,12 @@ namespace GoF2Remake.World
         public static Action<int> SiegeWon;
         /// <summary>A pirate sighting's event is destroyed (id, killer's client id; NetState.PirateSightingDoneRpc).</summary>
         public static Action<int, ulong> PirateSightingDone;
+        /// <summary>Remake (Data.RandomEvents): this game runs a random event in its orbit (station, event id): the server tells
+        /// everyone (NetState.RandomEventSpottedRpc).</summary>
+        public static Action<int, int> RandomEventSpotted;
+        /// <summary>... it was won (station, event id, the pay, the pilots who were in it): the server pays each
+        /// (NetState.RandomEventDoneRpc).</summary>
+        public static Action<int, int, int, ulong[]> RandomEventDone;
         /// <summary>The player hacked a wreck in this orbit (station, the wreck's name): an event's or quest's "on hacked"
         /// (EventRunner.OnWreckHacked; in a session through NetState.WreckHackedRpc).</summary>
         public static Action<int, string> WreckHacked;
