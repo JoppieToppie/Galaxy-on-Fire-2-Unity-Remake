@@ -129,8 +129,7 @@ namespace GoF2Remake.Tests
             ZonesOn();
             Settings.ConflictZones = false;
             Assert.IsFalse(ConflictZones.Enabled);
-            Assert.AreEqual(SavedGameRules.None, SavedGameRules.ConflictZones & ~SavedGameRules.RemakeContent, "one of the remake extras");
-            Assert.AreEqual(4096, (int)SavedGameRules.ConflictZones);
+            Assert.IsTrue(SavedGameRules.RemakeContent.HasAll(SavedGameRules.ConflictZones), "one of the remake extras");
             Session.Conflicts.Add(new ConflictZone { system = 12, startedAt = 0f, endsAt = 1e8f });
             Assert.IsNull(ConflictZones.At(12, 10f));
             Assert.AreEqual("", ConflictZones.InfoLine(12));

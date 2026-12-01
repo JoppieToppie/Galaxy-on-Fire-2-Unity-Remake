@@ -135,13 +135,9 @@ namespace GoF2Remake.UI
                 row.Changed += change;
                 Add(row);
             }
-            void Toggle(string title, SavedGameRules rule)
+            void Toggle(string title, RuleSet rule)
             {
-                Choice(title, new[] { off, on }, (campaignEdit.Rules & rule) != 0 ? 1 : 0, i =>
-                {
-                    if (i == 0) campaignEdit.Rules &= ~rule;
-                    else campaignEdit.Rules |= rule;
-                });
+                Choice(title, new[] { off, on }, campaignEdit.Rules.HasAny(rule) ? 1 : 0, i => campaignEdit.Rules = campaignEdit.Rules.With(rule, i == 1));
             }
             float[] difficulties = { Session.DifficultyEasy, Session.DifficultyNormal, Session.DifficultyHard, Session.DifficultyExtreme };
             Choice(X("difficulty", "Difficulty"), Array.ConvertAll(difficulties, Session.DifficultyName),

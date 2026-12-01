@@ -223,7 +223,9 @@ Single player is untouched: every multiplayer path runs only while `NetGame.Acti
   own session (`KillCreditRpc`: `Standing.ApplyKill`, the kill counted when it was after them, pirate kills).
 - **Joining**: the menu stays up while connecting ("Connecting to ..."), it fades only once connected; `-mpjoin`
   clients open the Multiplayer panel and keep retrying quietly.
-- **Gameplay rules** (`NetRules`, NetState's `rules` bit mask): the Gameplay options that change how the game plays are
+- **Gameplay rules** (`NetRules`, NetState's `rules`: a `RuleSet` of the rules' names as text, `FixedString4096Bytes`,
+  parsed again only when it changes; one int's bits until 2026-12-01, which ran out at 32 and let side-by-side features
+  pick the same bit; each name is the rule's server setting key, `SessionRules`): the Gameplay options that change how the game plays are
   one rule for the whole session, since every orbit's NPCs, loot and missions run in one player's game: cloak shakes off
   pursuers, pirate outposts and bosses, capital ship enhancements, the informer missions' rule, stackable Kaamo Club
   upgrades, stored ships keep their equipment, the cloak bay, EMP breaks cloaks, smarter NPC targeting, the ship
@@ -241,7 +243,7 @@ Single player is untouched: every multiplayer path runs only while `NetGame.Acti
   effective ship collision mode to the server; a mismatch is reported privately and weapon damage from that game is
   refused until it matches (`NetPlayer.ReportCollisionModeRpc`, `CollisionModeCompliant`). The Kaamo Club upgrade
   limit
-  is a number beside the bits (`NetRules.HostKaamoLevel`, `NetState.KaamoLevel`, `GameHooks.SessionKaamoLevel`;
+  is a number beside the rules (`NetRules.HostKaamoLevel`, `NetState.KaamoLevel`, `GameHooks.SessionKaamoLevel`;
   `-kaamomaxlevel N`, `/set kaamomaxlevel`, 2..20, default 5). So is the flight model (2026-10-16; players flying free
   flight beside the original in PvP had other turn rates, strafing and drift): `NetRules.HostFlight` (`SessionRules`:
   FlightStyles.Original "gof2", Free "es2", or `PlayerFlight` -1 "player" / "any" / "unrestricted" = each player's own

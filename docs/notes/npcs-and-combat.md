@@ -28,7 +28,7 @@ simulates an orbit's traffic) and `ship_combat.md` (+ `Reference/tools/combat/co
   only the player (`ConnectPlayers`).
 - **Gate traffic** (remake, 2026-12-01, Discord "Random NPCs using jumpgates" and players' wish for escorted convoys;
   `TrafficGate` runs it, the rules in `TrafficPlanGate`, tests `TrafficGateTests`; a per-game rule,
-  `SavedGameRules.GateTraffic` = 2048 "Traffic through jumpgates" (`Settings.GateTraffic`), one of the remake extras
+  `SavedGameRules.GateTraffic` ("gateTraffic") "Traffic through jumpgates" (`Settings.GateTraffic`), one of the remake extras
   (`RemakeContent`: New Game's remake options and the Saves page's rules; off in a vanilla game, and in saves made before
   it until turned on there); `TrafficPlan.GateTrafficHere` checks it before every gate event (arrival, departure,
   convoy); in multiplayer the rules of the game running the orbit's traffic count): in an orbit with a visible jumpgate

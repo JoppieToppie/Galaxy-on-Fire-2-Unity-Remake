@@ -109,8 +109,11 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   Hardcore flag and run ID. Hardcore allows only the docking auto-save, and death deletes that run's saves
   unless a respawn rule applies. Medals are selected in Game Options and default on. A save without medals
   shows “No medals” after the economy, separated by a comma.
-- **Campaign rules**: each new save records its Kaamo upgrade limit and VIP rule, plus a bit mask for
-  Tutorials, Blueprint Autocomplete, Cloak Bay and the four independent Remake Options. An older save
+- **Campaign rules**: each new save records its Kaamo upgrade limit and VIP rule, plus the game's rules by name
+  (`SaveData.gameRules`, "capitalShips,crew": `Data.RuleSet`, `SavedGameRules`' names; since 2026-12-01, the user's
+  "dont use a number, use tags"; `savedGameRules` 1). A save from before kept them as a bit mask in `savedGameRules`
+  (one plus the mask), read by `SavedGameRules.FromLegacyMask` (its frozen bit table, never extended; test
+  `RuleSetTests`). Never rename a rule's name: saves know it by that. An older save
   without that mask imports the former local preferences when loaded and records them on its next save.
   Old slots without Kaamo rule fields also import the former stacking limit and VIP purchase availability.
   The retired Always on setting becomes Buy at the club. Purchased cards and fitted upgrades remain saved.

@@ -50,7 +50,7 @@ namespace GoF2Remake.Tests
             Session.FreePlay = true;
             Assert.IsFalse(Valkyrie.Available, "free play keeps it standing");
             Session.FreePlay = false;
-            Session.GameRules &= ~SavedGameRules.Facilities;
+            Session.GameRules -= SavedGameRules.Facilities;
             Assert.IsFalse(Valkyrie.Available, "the original game");
         }
 

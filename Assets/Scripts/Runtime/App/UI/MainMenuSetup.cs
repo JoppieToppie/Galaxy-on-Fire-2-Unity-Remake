@@ -177,15 +177,14 @@ namespace GoF2Remake.UI
             Bind("moreRulesButton", () => { RefreshModOptions(); OpenPanel("gameOptionsPanel"); });
             Bind("remakeQuickToggle", () =>
             {
-                bool all = (remakeRulesNext & SavedGameRules.RemakeContent) == SavedGameRules.RemakeContent;
-                remakeRulesNext = all ? remakeRulesNext & ~SavedGameRules.RemakeContent : remakeRulesNext | SavedGameRules.RemakeContent;
+                remakeRulesNext = remakeRulesNext.With(SavedGameRules.RemakeContent, !remakeRulesNext.HasAll(SavedGameRules.RemakeContent));
                 RefreshSavedRuleToggles();
             });
             Bind("crewQuickToggle", () => { remakeRulesNext ^= SavedGameRules.Crew; RefreshSavedRuleToggles(); });
             Bind("tutorialToggle", () => { tutorialsNext = !tutorialsNext; RefreshTutorialToggle(); RefreshNewGamePage(); });
             Bind("kaamoStackingToggle", () => { kaamoStackLimitNext = (kaamoStackLimitNext + 1) % (SessionRules.DefaultKaamoLevel + 1); RefreshKaamoRules(); });
             Bind("kaamoVipToggle", () => { kaamoVipNext = !kaamoVipNext; RefreshKaamoRules(); });
-            void BindRemakeRule(string id, SavedGameRules rule) =>
+            void BindRemakeRule(string id, RuleSet rule) =>
                 Bind(id + "Toggle", () => { remakeRulesNext ^= rule; RefreshSavedRuleToggles(); });
             BindRemakeRule("pirateEvents", SavedGameRules.PirateEvents);
             BindRemakeRule("capitalShips", SavedGameRules.CapitalShips);

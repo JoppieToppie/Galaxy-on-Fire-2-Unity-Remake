@@ -14,7 +14,7 @@ namespace GoF2Remake.Tests
 {
     public class TrafficGateTests : NpcTestBase
     {
-        SavedGameRules savedRules;
+        RuleSet savedRules;
         [SetUp] public void GateTrafficOn() { savedRules = Session.GameRules; Settings.GateTraffic = true; }   // (part of the remake extras)
         [TearDown] public void RulesBack() => Session.GameRules = savedRules;
 
@@ -54,7 +54,7 @@ namespace GoF2Remake.Tests
             var sys = TerranSystem();
             int station = Db.Stations.First(s => s.system == sys.index).index;
             Assert.IsTrue(TrafficPlan.GateTrafficHere(station, sys, false, Plain(NpcGroup.Local)));
-            Session.GameRules &= ~SavedGameRules.GateTraffic;   // a vanilla game (the remake extras off)
+            Session.GameRules -= SavedGameRules.GateTraffic;   // a vanilla game (the remake extras off)
             Assert.IsFalse(Settings.GateTraffic);
             Assert.IsFalse(TrafficPlan.GateTrafficHere(station, sys, false, Plain(NpcGroup.Local)), "no arrival, departure or convoy");
             Session.GameRules = SavedGameRules.RemakeContent;

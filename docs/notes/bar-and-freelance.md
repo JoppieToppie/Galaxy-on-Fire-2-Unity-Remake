@@ -78,7 +78,7 @@ generator).
   squad), not only through its own dialogs (#48, `FreelanceOrbit.routeCleared`).
 - **Recapture missions** (remake, a Discord suggestion "Capture missions", 2026-12-01; `Data.Recapture`, type 16
   `MissionType.Recapture`): pirates hold a hijacked capital ship in the target orbit; shoot down every turret and its crew
-  takes it back. A per-game rule of its own, one of the remake extras (`SavedGameRules.Recapture` = 8192,
+  takes it back. A per-game rule of its own, one of the remake extras (`SavedGameRules.Recapture` ("recapture"),
   `Settings.RecaptureMissions`, "Recapture missions" on the new game's rules page and the Saves page; the user's rule
   2026-12-01: off, the game plays as the original: no type 16 and not one draw more in the freelance roll,
   `RecaptureTests.WithItsRuleOffTheFreelanceRollIsTheOriginals`), checked in `Recapture.Offered` from

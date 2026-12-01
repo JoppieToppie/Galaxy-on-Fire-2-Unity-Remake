@@ -21,7 +21,6 @@ namespace GoF2Remake.Tests
         [Test]
         public void TheRemakeExtrasTurnTheSpoofersOn()
         {
-            Assert.AreEqual(16384, (int)SavedGameRules.CargoSpoofer, "the flag the parallel branches agreed on");
             Assert.AreEqual(SavedGameRules.CargoSpoofer, SavedGameRules.RemakeContent & SavedGameRules.CargoSpoofer);
         }
 

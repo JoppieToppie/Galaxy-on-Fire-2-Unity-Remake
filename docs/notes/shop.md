@@ -273,7 +273,7 @@ ship trade); the UI is `HangarWindow` (tabs Ship / Shop in `UI/Station`, styles 
   (event-graphs.md "Random encounters": Random Inspection keeps the Drugs, The Smuggler's Run's papers always pass) and
   other players' cargo scanners (npcs-and-combat.md "Scanner cargo readout"). No docking inspection: the original has no
   rule against cargo (mining.md), and the user's call (2026-12-01) was not to add one. Its per-game rule (the user, the
-  same day: "the game must stay playable as vanilla") `SavedGameRules.CargoSpoofer` 16384 (in `RemakeContent`; New Game's
+  same day: "the game must stay playable as vanilla") `SavedGameRules.CargoSpoofer` ("cargoSpoofer") (in `RemakeContent`; New Game's
   Remake Options and the save's rules, `cargoSpoofer` / `cargoSpooferHelp`; `Settings.CargoSpoofer`): off, `CargoSpoof.Off`
   keeps both from every shop, loot and agent (`ModUnlocks.ItemAvailable`) and a mounted one does nothing
   (`CargoSpoof.ChanceOf` 0: `spoofed` never fools, others read the real first entry). In a session each pilot's own

@@ -1,6 +1,6 @@
 // NetRulesTests.cs
 // Feature: CLAUDE.md "Multiplayer" > Gameplay rules (NetRules: the Gameplay options that change how the game plays are
-// one rule for the session, a bit each; a dedicated server starts at the options' defaults and each flag turns one the
+// one rule for the session, a name each; a dedicated server starts at the options' defaults and each flag turns one the
 // other way) and Server settings while running (NetServerSettings: /set <key> <value>, numbers clamped to their range,
 // on / off toggles, saved to server_settings.json beside the profiles, an option given on the command line wins).
 // Expected values: CLAUDE.md's rule list and defaults (cloak shakes off pursuers off, pirate outposts and bosses on,
@@ -62,21 +62,15 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
-        public void EachRuleIsItsOwnBit()
+        public void EachRuleIsItsOwnName()
         {
-            int all = 0;
+            Assert.AreEqual(NetRules.All.Count, NetRules.All.Select(r => r.key).Distinct().Count());
             foreach (var r in NetRules.All)
-            {
-                Assert.AreEqual(1, CountBits(r.bit), r.key + ": one bit");
-                Assert.AreEqual(0, all & r.bit, r.key + ": a bit of its own");
-                all |= r.bit;
-            }
+                Assert.IsFalse(string.IsNullOrWhiteSpace(r.key) || r.key.Contains(","), r.key + ": a name RuleSet can keep");
         }
 
-        static int CountBits(int v) { int n = 0; while (v != 0) { n += v & 1; v >>= 1; } return n; }
-
         [Test]
-        public void TheBitsAreTheSessionRules()
+        public void TheNamesAreTheSessionRules()
         {
             Assert.AreEqual(SessionRules.CloakLosesPursuers, NetRules.CloakLosesPursuers);
             Assert.AreEqual(SessionRules.PirateEvents, NetRules.PirateEvents);
@@ -94,11 +88,11 @@ namespace GoF2Remake.Tests
         [Test]
         public void TheDefaultsAreTheRulesOnByDefault()
         {
-            int expected = NetRules.PirateEvents | NetRules.KaamoStacking | NetRules.KaamoKeepsEquipment | NetRules.CloakBay | NetRules.EmpBreaksCloak
-                           | NetRules.BeamAimPlayers   // (beams auto-aim at players unless a host turns it off)
-                           | NetRules.CareerPerks | NetRules.SessionMedals | NetRules.SessionCrew   // the career's perks, medals and crew in sessions
-                           | NetRules.SessionFacilities   // station facilities in sessions
-                           | NetRules.FactionBounties;   // faction bounties on players
+            var expected = RuleSet.Of(NetRules.PirateEvents, NetRules.KaamoStacking, NetRules.KaamoKeepsEquipment, NetRules.CloakBay, NetRules.EmpBreaksCloak,
+                                      NetRules.BeamAimPlayers,   // (beams auto-aim at players unless a host turns it off)
+                                      NetRules.CareerPerks, NetRules.SessionMedals, NetRules.SessionCrew,   // the career's perks, medals and crew in sessions
+                                      NetRules.SessionFacilities,   // station facilities in sessions
+                                      NetRules.FactionBounties);   // faction bounties on players
             Assert.AreEqual(expected, NetRules.Defaults);
         }
 
@@ -107,8 +101,8 @@ namespace GoF2Remake.Tests
         {
             // Free roam: the options, but the rules a save keeps start at the server's defaults (the session start has just
             // reset the game, so Session's would all be off).
-            int m = NetRules.FromOptions(null, out int level);
-            Assert.AreEqual(Settings.CloakLosesPursuers, (m & NetRules.CloakLosesPursuers) != 0);
+            var m = NetRules.FromOptions(null, out int level);
+            Assert.AreEqual(Settings.CloakLosesPursuers, m.Has(NetRules.CloakLosesPursuers));
             Assert.AreEqual(NetRules.Defaults & NetRules.SaveRules, m & NetRules.SaveRules);
             Assert.AreEqual(SessionRules.DefaultKaamoLevel, level);
         }
@@ -118,15 +112,15 @@ namespace GoF2Remake.Tests
         {
             var save = new SaveData
             {
-                savedGameRules = 1 + (int)(SavedGameRules.CapitalShips | SavedGameRules.DerelictWrecks),
+                savedGameRules = 1, gameRules = (SavedGameRules.CapitalShips | SavedGameRules.DerelictWrecks).ToString(),
                 stackKaamoUpgrades = true, kaamoUpgradeLimit = 8, kaamoVipRule = 2,
             };
-            int m = NetRules.FromOptions(save, out int level);
-            Assert.AreEqual(NetRules.CapitalShips | NetRules.DerelictWrecks | NetRules.KaamoStacking, m & NetRules.SaveRules);
+            var m = NetRules.FromOptions(save, out int level);
+            Assert.AreEqual(RuleSet.Of(NetRules.CapitalShips, NetRules.DerelictWrecks, NetRules.KaamoStacking), m & NetRules.SaveRules);
             Assert.AreEqual(8, level);
             save.stackKaamoUpgrades = false; save.kaamoUpgradeLimit = 1;
             m = NetRules.FromOptions(save, out level);
-            Assert.AreEqual(0, m & NetRules.KaamoStacking);
+            Assert.IsFalse(m.Has(NetRules.KaamoStacking));
             Assert.AreEqual(SessionRules.DefaultKaamoLevel, level);
         }
 
@@ -134,30 +128,31 @@ namespace GoF2Remake.Tests
         public void OutsideASessionNoRuleIsTheSessions()
         {
             foreach (var r in NetRules.All)
-                Assert.IsFalse(NetRules.TryGet(r.bit, out _), r.key);
+                Assert.IsFalse(NetRules.TryGet(r.key, out _), r.key);
         }
 
         [Test]
         public void SetTurnsOneBit()
         {
-            int saved = NetRules.Host;
+            var saved = NetRules.Host;
             try
             {
-                NetRules.Host = 0;
+                NetRules.Host = RuleSet.Empty;
                 NetRules.Set(NetRules.CapitalShips, true);
-                Assert.AreEqual(NetRules.CapitalShips, NetRules.Host);
+                Assert.AreEqual(RuleSet.Of(NetRules.CapitalShips), NetRules.Host);
                 NetRules.Set(NetRules.CloakBay, true);
                 NetRules.Set(NetRules.CapitalShips, false);
-                Assert.AreEqual(NetRules.CloakBay, NetRules.Host);
+                Assert.AreEqual(RuleSet.Of(NetRules.CloakBay), NetRules.Host);
                 NetRules.HostChanged(NetRules.EmpBreaksCloak, true);
-                Assert.AreEqual(NetRules.CloakBay, NetRules.Host, "only a server takes a host's change");
+                Assert.AreEqual(RuleSet.Of(NetRules.CloakBay), NetRules.Host, "only a server takes a host's change");
             }
             finally { NetRules.Host = saved; }
         }
 
         // ---- NetServerSettings ----
 
-        int savedMaxPlayers, savedClaims, savedLapse, savedRules, savedKaamoLevel, savedFlight;
+        int savedMaxPlayers, savedClaims, savedLapse, savedKaamoLevel, savedFlight;
+        RuleSet savedRules;
 
         void BeginSettings()
         {
@@ -203,9 +198,9 @@ namespace GoF2Remake.Tests
                 Assert.IsNull(NetServerSettings.ChooseForHost(claims, "500"));   // clamped to 0..100, as /set does
                 Assert.IsNotNull(NetServerSettings.ChooseForHost(claims, "many"), "not a number");
                 Assert.AreEqual("100", NetServerSettings.HostChoice(claims));
-                NetRules.Host = 0;   // what StartHost has set before it applies the choices
+                NetRules.Host = RuleSet.Empty;   // what StartHost has set before it applies the choices
                 NetServerSettings.ApplyHostChoices();
-                Assert.AreNotEqual(0, NetRules.Host & NetRules.CapitalShips);
+                Assert.IsTrue(NetRules.Host.Has(NetRules.CapitalShips));
                 Assert.AreEqual(100, NetFactions.MaxClaims);
                 NetServerSettings.ClearHostChoices();
                 Assert.IsNull(NetServerSettings.HostChoice(capital));
@@ -268,13 +263,13 @@ namespace GoF2Remake.Tests
                 Assert.That(NetServerSettings.Set("shipcollision", "sometimes", "test"), Does.Contain("exact, mixed or original"));
                 NetServerSettings.Set("shipcollision", "Original", "test");
                 Assert.AreEqual(SessionRules.CollisionOriginal, NetRules.HostCollision);
-                Assert.AreNotEqual(0, NetRules.Host & NetRules.OriginalCollision);
+                Assert.IsTrue(NetRules.Host.Has(NetRules.OriginalCollision));
                 NetServerSettings.Set("shipcollision", "exact", "test");
                 Assert.AreEqual(SessionRules.CollisionExact, NetRules.HostCollision);
-                Assert.AreEqual(0, NetRules.Host & NetRules.OriginalCollision, "one mode at a time");
+                Assert.IsFalse(NetRules.Host.Has(NetRules.OriginalCollision), "one mode at a time");
                 Assert.AreEqual("exact", NetServerSettings.All.Single(s => s.key == "shipcollision").get());
                 NetServerSettings.Set("shipcollision", "mixed", "test");
-                Assert.AreEqual(0, NetRules.Host & (NetRules.PreciseShipCollision | NetRules.OriginalCollision));
+                Assert.IsTrue((NetRules.Host & RuleSet.Of(NetRules.PreciseShipCollision, NetRules.OriginalCollision)).IsEmpty);
             }
             finally { EndSettings(); }
         }
@@ -370,15 +365,15 @@ namespace GoF2Remake.Tests
             BeginSettings();
             try
             {
-                NetRules.Host = 0;
+                NetRules.Host = RuleSet.Empty;
                 NetServerSettings.Set("capitalships", "yes", "test");
-                Assert.AreNotEqual(0, NetRules.Host & NetRules.CapitalShips);
+                Assert.IsTrue(NetRules.Host.Has(NetRules.CapitalShips));
                 NetServerSettings.Set("capitalships", "0", "test");
-                Assert.AreEqual(0, NetRules.Host & NetRules.CapitalShips);
+                Assert.IsFalse(NetRules.Host.Has(NetRules.CapitalShips));
                 NetServerSettings.Set("cloakbay", "TRUE", "test");
-                Assert.AreNotEqual(0, NetRules.Host & NetRules.CloakBay);
+                Assert.IsTrue(NetRules.Host.Has(NetRules.CloakBay));
                 NetServerSettings.Set("cloakbay", "off", "test");
-                Assert.AreEqual(0, NetRules.Host & NetRules.CloakBay);
+                Assert.IsFalse(NetRules.Host.Has(NetRules.CloakBay));
             }
             finally { EndSettings(); }
         }
@@ -390,11 +385,11 @@ namespace GoF2Remake.Tests
             try
             {
                 NetGame.MaxPlayers = 20;
-                NetRules.Host = 0;
+                NetRules.Host = RuleSet.Empty;
                 Assert.IsNotEmpty(NetServerSettings.Set("maxplayers", "lots", "test"));
                 Assert.AreEqual(20, NetGame.MaxPlayers);
                 Assert.IsNotEmpty(NetServerSettings.Set("capitalships", "maybe", "test"));
-                Assert.AreEqual(0, NetRules.Host);
+                Assert.AreEqual(RuleSet.Empty, NetRules.Host);
                 Assert.AreEqual(Localization.Extra("mpSetUnknown", "Unknown setting. /settings lists them."), NetServerSettings.Set("nosuchsetting", "1", "test"));
                 Assert.AreEqual(Localization.Extra("mpSetUnknown", "Unknown setting. /settings lists them."), NetServerSettings.Set(null, "1", "test"));
             }

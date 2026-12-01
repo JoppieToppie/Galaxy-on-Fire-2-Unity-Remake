@@ -82,9 +82,9 @@ namespace GoF2Remake.Multiplayer
             int at = list.FindIndex(x => x.key == "freepvp") + 1;
             foreach (var r in NetRules.All)
             {
-                int bit = r.bit;
-                list.Insert(at++, Flag(r.key, r.flag, r.label, () => (NetRules.Host & bit) != 0, v => NetRules.Set(bit, v)));
-                if (bit == NetRules.KaamoStacking)
+                string rule = r.key;
+                list.Insert(at++, Flag(r.key, r.flag, r.label, () => NetRules.Host.Has(rule), v => NetRules.Set(rule, v)));
+                if (rule == NetRules.KaamoStacking)
                     list.Insert(at++, Num(NetRules.KaamoLevelKey, NetRules.KaamoLevelFlag, NetRules.KaamoLevelLabel,
                         SessionRules.MinKaamoLevel, SessionRules.MaxKaamoLevel, () => NetRules.HostKaamoLevel, NetRules.SetKaamoLevel,
                         "higher profiles are cut back at sign-in"));

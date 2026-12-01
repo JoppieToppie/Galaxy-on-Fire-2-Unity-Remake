@@ -27,7 +27,7 @@ namespace GoF2Remake.Tests
         {
             var db = Db;
             int st = Station(db, 5).index;
-            Session.GameRules &= ~SavedGameRules.Facilities;
+            Session.GameRules -= SavedGameRules.Facilities;
             Assert.IsFalse(Facilities.Enabled);
             Assert.IsEmpty(db.Stations.FindAll(s => Facilities.Offered(db, s.index)), "no Facility button anywhere");
             Session.GameRules |= SavedGameRules.Facilities;

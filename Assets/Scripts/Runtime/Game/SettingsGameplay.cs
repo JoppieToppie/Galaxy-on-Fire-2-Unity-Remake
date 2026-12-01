@@ -220,16 +220,15 @@ namespace GoF2Remake.Data
         }
         /// <summary>The Gameplay options that change how the game plays are the session's in multiplayer (NetRules), else the
         /// player's own.</summary>
-        static bool Rule(int bit, string key, bool fallback) => GameHooks.SessionRule != null && GameHooks.SessionRule(bit, out bool on) ? on : GetBool(key, fallback);
-        static void SetRule(int bit, string key, bool value) { SetBool(key, value); GameHooks.RuleChangedByHost?.Invoke(bit, value); }
+        static bool Rule(string rule, string key, bool fallback) => GameHooks.SessionRule != null && GameHooks.SessionRule(rule, out bool on) ? on : GetBool(key, fallback);
+        static void SetRule(string rule, string key, bool value) { SetBool(key, value); GameHooks.RuleChangedByHost?.Invoke(rule, value); }
         /// <summary>The player's own values of the session rules (a player host's start, NetRules).</summary>
-        static bool HasSavedRule(SavedGameRules rule) => (Session.GameRules & rule) != 0;
-        static void SetSavedRule(SavedGameRules rule, bool on) =>
-            Session.GameRules = on ? Session.GameRules | rule : Session.GameRules & ~rule;
+        static bool HasSavedRule(RuleSet rule) => Session.GameRules.HasAny(rule);
+        static void SetSavedRule(RuleSet rule, bool on) => Session.GameRules = Session.GameRules.With(rule, on);
         internal static bool LegacyKaamoStacking => GetBool("kaamoStacking", false);
         internal static int LegacyKaamoLimit => R.ClampKaamoLevel(Mathf.RoundToInt(Get("kaamoMaxLevel", R.DefaultKaamoLevel)));
         internal static bool LegacyKaamoCardAvailable => Mathf.RoundToInt(Get("kaamoVip", KaamoVipOff)) != KaamoVipOff;
-        internal static SavedGameRules LegacySaveRules()
+        internal static RuleSet LegacySaveRules()
         {
             var rules = SavedGameRules.None;
             if (GetBool("pirateEvents", false)) rules |= SavedGameRules.PirateEvents;
@@ -241,9 +240,9 @@ namespace GoF2Remake.Data
             if (GetBool("tutorialHints", false)) rules |= SavedGameRules.Tutorials;
             return rules;
         }
-        public static int LocalRules()
+        public static RuleSet LocalRules()
         {
-            int m = 0;
+            var m = RuleSet.Empty;
             if (GetBool("cloakLosesPursuers", false)) m |= R.CloakLosesPursuers;
             if (HasSavedRule(SavedGameRules.PirateEvents)) m |= R.PirateEvents;
             if (HasSavedRule(SavedGameRules.CapitalShips)) m |= R.CapitalShips;
@@ -375,11 +374,11 @@ namespace GoF2Remake.Data
         }
         static void NotifyExperienceRules()
         {
-            int rules = LocalRules();
-            foreach (int bit in new[] { R.CloakLosesPursuers, R.InformerOriginalRule,
-                                        R.KaamoKeepsEquipment, R.EmpBreaksCloak, R.SmarterNpcTargeting, R.NpcMissiles, R.NpcShields, R.SystemScaling,
-                                        R.Es2Aiming, R.Es2NpcFlight, R.DogfightOriginal, R.DogfightEvery, R.DogfightEs2 })
-                GameHooks.RuleChangedByHost?.Invoke(bit, (rules & bit) != 0);
+            var rules = LocalRules();
+            foreach (string rule in new[] { R.CloakLosesPursuers, R.InformerOriginalRule,
+                                            R.KaamoKeepsEquipment, R.EmpBreaksCloak, R.SmarterNpcTargeting, R.NpcMissiles, R.NpcShields, R.SystemScaling,
+                                            R.Es2Aiming, R.Es2NpcFlight, R.DogfightOriginal, R.DogfightEvery, R.DogfightEs2 })
+                GameHooks.RuleChangedByHost?.Invoke(rule, rules.Has(rule));
             int collision = LocalCollision;
             GameHooks.RuleChangedByHost?.Invoke(R.PreciseShipCollision, collision == R.CollisionExact);
             GameHooks.RuleChangedByHost?.Invoke(R.OriginalCollision, collision == R.CollisionOriginal);

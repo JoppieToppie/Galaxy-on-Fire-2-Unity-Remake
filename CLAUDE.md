@@ -247,6 +247,8 @@ The full list with what each item makes and writes: [docs/notes/editor-tools.md]
   - 18/19 shield capacity/regen, 20 armor, 22 cargo bonus
   - 25/26/27 boost speed/recharge/duration, 28 agility, 31 radar
   - 39/40 fire-rate/damage factor
+  - The remake's own attributes are 100 and up, one constant each: a new one takes the next free number
+    (`AttributeNumberTests.FreeNumber`, one past the highest in use); the test fails when two share a number.
 
 ## Working with Reference/
 

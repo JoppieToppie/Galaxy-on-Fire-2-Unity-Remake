@@ -5,39 +5,64 @@
 // "Var Hastra" (system 15 Mido) with the starting equipment, empty cargo. Saving and loading: SaveGame.
 
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace GoF2Remake.Data
 {
-    [System.Flags]
-    public enum SavedGameRules
+    /// <summary>The game's own rules, kept in each save (Session.GameRules): each one a named rule (RuleSet; a name, not a
+    /// number, since 2026-12-01). Saves keep the names ("pirateEvents,crew"); a save from before keeps a number, read by
+    /// FromLegacyMask. Never rename a rule's name: saves know it by that.</summary>
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+    public static class SavedGameRules
     {
-        None = 0,
-        PirateEvents = 1,
-        CapitalShips = 2,
-        DerelictWrecks = 4,
-        CloakBay = 8,
-        BlueprintAutocomplete = 32,
-        KhadorSlipstream = 64,
-        Tutorials = 128,
-        StasisCradle = 256,
+        public static readonly RuleSet None = RuleSet.Empty;
+        public static readonly RuleSet PirateEvents = RuleSet.Of("pirateEvents");
+        public static readonly RuleSet CapitalShips = RuleSet.Of("capitalShips");
+        public static readonly RuleSet DerelictWrecks = RuleSet.Of("derelictWrecks");
+        public static readonly RuleSet CloakBay = RuleSet.Of("cloakBay");
+        public static readonly RuleSet BlueprintAutocomplete = RuleSet.Of("blueprintAutocomplete");
+        public static readonly RuleSet KhadorSlipstream = RuleSet.Of("khadorSlipstream");
+        public static readonly RuleSet Tutorials = RuleSet.Of("tutorials");
+        public static readonly RuleSet StasisCradle = RuleSet.Of("stasisCradle");
         /// <summary>Remake (the user's design 2026-11-29): the crew (Data.Crew), pilots kept, equipped and paid by flight time.</summary>
-        Crew = 512,
+        public static readonly RuleSet Crew = RuleSet.Of("crew");
         /// <summary>Remake (2026-11-30): station facilities (Data.Facilities); off = the original game, no Facility button.</summary>
-        Facilities = 1024,
+        public static readonly RuleSet Facilities = RuleSet.Of("facilities");
         /// <summary>Remake (Discord "Random NPCs using jumpgates", 2026-12-01): ships and convoys come and go through the orbit's
         /// jumpgate (World.TrafficGate); off = the original's traffic.</summary>
-        GateTraffic = 2048,
+        public static readonly RuleSet GateTraffic = RuleSet.Of("gateTraffic");
         /// <summary>Remake (Discord "Conflict zones and invasions", 2026-12): single-player fleet battles as known conflict zones
         /// (Data.ConflictZones); off = the 3 % fleet battle roll per orbit (with the Capital ships rule).</summary>
-        ConflictZones = 4096,
+        public static readonly RuleSet ConflictZones = RuleSet.Of("conflictZones");
         /// <summary>Remake (2026-12-01): bar visitors offer Recapture missions (Data.Recapture); off = the original's freelance roll.</summary>
-        Recapture = 8192,
+        public static readonly RuleSet Recapture = RuleSet.Of("recapture");
         /// <summary>Remake (2026-12-01): the Masquerade cargo spoofers (Data.CargoSpoof); off = the original game, no shop or
         /// loot has them and a mounted one does nothing.</summary>
-        CargoSpoofer = 16384,
-        RemakeContent = PirateEvents | CapitalShips | DerelictWrecks | KhadorSlipstream | StasisCradle | Crew | Facilities | GateTraffic | ConflictZones | Recapture | CargoSpoofer,
-        All = RemakeContent | CloakBay | BlueprintAutocomplete | Tutorials,
+        public static readonly RuleSet CargoSpoofer = RuleSet.Of("cargoSpoofer");
+        /// <summary>The remake's extras (the new game's "Remake extras" switch turns them on together).</summary>
+        public static readonly RuleSet RemakeContent = PirateEvents | CapitalShips | DerelictWrecks | KhadorSlipstream | StasisCradle | Crew
+                                                       | Facilities | GateTraffic | ConflictZones | Recapture | CargoSpoofer;
+        public static readonly RuleSet All = RemakeContent | CloakBay | BlueprintAutocomplete | Tutorials;
+
+        /// <summary>The bit each rule had while a save kept them as one number (before 2026-12-01; frozen, never extended).</summary>
+        static readonly (int bit, RuleSet rule)[] LegacyBits =
+        {
+            (1, PirateEvents), (2, CapitalShips), (4, DerelictWrecks), (8, CloakBay), (32, BlueprintAutocomplete),
+            (64, KhadorSlipstream), (128, Tutorials), (256, StasisCradle), (512, Crew), (1024, Facilities),
+            (2048, GateTraffic), (4096, ConflictZones), (8192, Recapture), (16384, CargoSpoofer),
+        };
+
+        /// <summary>The rules of an older save's number.</summary>
+        public static RuleSet FromLegacyMask(int mask)
+        {
+            var r = None;
+            foreach (var (bit, rule) in LegacyBits) if ((mask & bit) != 0) r |= rule;
+            return r;
+        }
+
+        /// <summary>A rule's name (the single name of a one-rule set).</summary>
+        public static string NameOf(RuleSet rule) => rule != null && rule.Count == 1 ? rule.First() : rule?.ToString();
     }
 
     public enum Campaign { GalaxyOnFire2, Valkyrie, Supernova }
@@ -215,7 +240,7 @@ namespace GoF2Remake.Data
         public static int KaamoState;
         /// <summary>Remake: the Kaamo Club VIP Card was bought (KaamoClub.VipDiscount; saved, carried into New Game+).</summary>
         public static bool KaamoVip;
-        public static SavedGameRules GameRules;
+        public static RuleSet GameRules = RuleSet.Empty;
         public static bool StackKaamoUpgrades;
         public static int KaamoUpgradeLimit = SessionRules.DefaultKaamoLevel;
         public static int KaamoVipRule = Settings.KaamoVipOff;

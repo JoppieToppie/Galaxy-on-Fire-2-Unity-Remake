@@ -211,7 +211,7 @@ namespace GoF2Remake.UI
 
         bool kaamoVipNext, tutorialsNext, autocompleteNext, cloakBayNext;
         int kaamoStackLimitNext = 1;
-        SavedGameRules remakeRulesNext;
+        RuleSet remakeRulesNext = RuleSet.Empty;
 
         void RefreshKaamoRules()
         {
@@ -284,10 +284,8 @@ namespace GoF2Remake.UI
                 page.Q<Button>(id + "Button")?.EnableInClassList("choice-button--on", on);
                 if (on && page.Q<Label>("difficultyDesc") is Label desc) desc.text = page.Q<Label>(id + "Desc")?.text ?? "";
             }
-            bool allRemake = (remakeRulesNext & SavedGameRules.RemakeContent) == SavedGameRules.RemakeContent;
-            int remakeOn = 0, remakeAll = 0;
-            for (int bit = 1; bit <= (int)SavedGameRules.GateTraffic; bit <<= 1)
-                if (((int)SavedGameRules.RemakeContent & bit) != 0) { remakeAll++; if (((int)remakeRulesNext & bit) != 0) remakeOn++; }
+            bool allRemake = remakeRulesNext.HasAll(SavedGameRules.RemakeContent);
+            int remakeOn = (remakeRulesNext & SavedGameRules.RemakeContent).Count, remakeAll = SavedGameRules.RemakeContent.Count;
             string remakeValue = remakeOn == 0 ? X("off", "Off") : allRemake ? X("on", "On") : string.Format(X("newGameSome", "{0} of {1}"), remakeOn, remakeAll);
             page.Q<Button>("remakeQuickToggle")?.EnableInClassList("choice-button--on", remakeOn > 0);
             if (page.Q<Label>("remakeQuickLabel") is Label rl) rl.text = (X("newGameRemakeExtras", "Remake extras") + ": " + remakeValue).UiCaps();
@@ -295,13 +293,11 @@ namespace GoF2Remake.UI
             // the user's wish (2026-11-29): one short line each here; the All rules page keeps the long ones
             if (page.Q<Label>("hardcoreDesc") is Label hd) hd.text = X("newGameHardcoreShort", "One life: losing your ship ends the game.");
             if (page.Q<Label>("tutorialDesc") is Label td) td.text = X("newGameTutorialShort", "Help popups the first time.");
-            bool crew = (remakeRulesNext & SavedGameRules.Crew) != 0;
+            bool crew = remakeRulesNext.HasAny(SavedGameRules.Crew);
             page.Q<Button>("crewQuickToggle")?.EnableInClassList("choice-button--on", crew);
             if (page.Q<Label>("crewQuickLabel") is Label cl) cl.text = (X("crew", "Crew") + ": " + (crew ? X("on", "On") : X("off", "Off"))).UiCaps();
             if (page.Q<Label>("crewQuickDesc") is Label cd) cd.text = X("crewShortHelp", "Pilots who stay, grow and can die.");
-            int changed = 0;
-            for (int bit = 1; bit <= (int)SavedGameRules.GateTraffic; bit <<= 1)
-                if (((int)remakeRulesNext & bit) != 0 && bit != (int)SavedGameRules.Tutorials) changed++;
+            int changed = (remakeRulesNext - SavedGameRules.Tutorials).Count;
             if (autocompleteNext) changed++;
             if (cloakBayNext) changed++;
             if (KaamoFromStart) changed++;
@@ -463,9 +459,9 @@ namespace GoF2Remake.UI
             RefreshNewGamePage();
         }
 
-        void RefreshRemakeRule(SavedGameRules rule, string id, string title, string help)
+        void RefreshRemakeRule(RuleSet rule, string id, string title, string help)
         {
-            bool on = (remakeRulesNext & rule) != 0;
+            bool on = remakeRulesNext.HasAny(rule);
             root.Q<Button>(id + "Toggle").EnableInClassList("choice-button--on", on);
             root.Q<Label>(id + "Label").text = (Localization.Extra(id, title) + ": " +
                 (on ? Localization.Extra("on", "On") : Localization.Extra("off", "Off"))).UiCaps();

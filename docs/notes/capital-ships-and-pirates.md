@@ -120,7 +120,7 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   ~120 / s, the Vossk's ~150 / s: about 8 minutes to the battleship's death). Not played through as a player; not tested
   in multiplayer.
 - **Conflict zones** (remake, Discord suggestion "Conflict zones and invasions" 2026-12; `ConflictZones` plain C# in
-  GoF2.Game): its own per-game rule `SavedGameRules.ConflictZones` (4096, one of the remake extras, `RemakeContent`:
+  GoF2.Game): its own per-game rule `SavedGameRules.ConflictZones` ("conflictZones", one of the remake extras, `RemakeContent`:
   `Settings.ConflictZones`; New Game's remake rules and the All rules page, `conflictZones` / `conflictZonesHelp`, and
   the save's rules on the Saves page; older saves have it off), on top of the Capital ships rule. With it, in single
   player the fleet battles are known places, not the 3 % roll per orbit (`TrafficPlan.FleetBattleHere`: past its station

@@ -26,7 +26,10 @@ namespace GoF2Remake.Data
         public float playSeconds;
         public int campaign;
         public float difficulty;
-        public int savedGameRules;   // 0 = older save, otherwise one plus the rule mask
+        public int savedGameRules;   // 0 = a save from before the rules were kept; otherwise one plus an older save's rule mask (1 since the names)
+        /// <summary>The game's rules by name ("capitalShips,crew", RuleSet), since 2026-12-01; empty in an older save, whose
+        /// savedGameRules has them as a number.</summary>
+        public string gameRules;
         public bool stackKaamoUpgrades;
         public int kaamoUpgradeLimit;
         public int kaamoVipRule;   // 0 = legacy save, 1 = purchasable, 2 = off
@@ -192,7 +195,8 @@ namespace GoF2Remake.Data
         // Remake (co-op campaign, NetCoop.PrepareHost): the hosting player's session game is its single-player game.
         static bool hostSaves;
         static float hostDifficulty;
-        static int hostEconomy, hostSavedGameRules;
+        static int hostEconomy;
+        static RuleSet hostRules = RuleSet.Empty;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() => hostSaves = false;
@@ -209,7 +213,7 @@ namespace GoF2Remake.Data
             hostSaves = true;
             hostDifficulty = from != null ? from.difficulty : Session.DifficultyNormal;
             hostEconomy = (int)CoopCampaign.HostEconomy(from, newGame);
-            hostSavedGameRules = from?.savedGameRules ?? 1;
+            hostRules = from != null ? ReadCampaignRules(from).Rules : RuleSet.Empty;
         }
 
         public static void EndHostSaves() => hostSaves = false;
@@ -233,7 +237,7 @@ namespace GoF2Remake.Data
         public struct CampaignRules
         {
             public float Difficulty;
-            public SavedGameRules Rules;
+            public RuleSet Rules;
             public int UpgradeLimit;
             public bool StackUpgrades;
             public bool VipAvailable;
@@ -247,12 +251,20 @@ namespace GoF2Remake.Data
             return new CampaignRules
             {
                 Difficulty = save.difficulty,
-                Rules = save.savedGameRules == 0 ? Settings.LegacySaveRules() : (SavedGameRules)(save.savedGameRules - 1),
+                Rules = RulesOf(save),
                 StackUpgrades = stackUpgrades,
                 UpgradeLimit = legacyKaamo ? (stackUpgrades ? Settings.LegacyKaamoLimit : 1)
                     : Mathf.Clamp(save.kaamoUpgradeLimit, 0, SessionRules.MaxKaamoLevel),
                 VipAvailable = legacyKaamo ? save.kaamoVip || Settings.LegacyKaamoCardAvailable : save.kaamoVipRule == 1,
             };
+        }
+
+        /// <summary>A save's rules: by name, else an older save's number (savedGameRules - 1), else (savedGameRules 0, from before
+        /// saves kept them) the player's old options.</summary>
+        static RuleSet RulesOf(SaveData save)
+        {
+            if (save.savedGameRules == 0) return Settings.LegacySaveRules();
+            return !string.IsNullOrEmpty(save.gameRules) ? RuleSet.Parse(save.gameRules) : SavedGameRules.FromLegacyMask(save.savedGameRules - 1);
         }
 
         public static bool TryReadCampaignRules(int slot, out string snapshot, out CampaignRules rules)
@@ -278,7 +290,7 @@ namespace GoF2Remake.Data
                     && rules.Difficulty != Session.DifficultyHard && rules.Difficulty != Session.DifficultyExtreme)
                 || rules.UpgradeLimit < 0 || rules.UpgradeLimit > SessionRules.MaxKaamoLevel) return false;
 
-            const SavedGameRules editable = SavedGameRules.RemakeContent | SavedGameRules.BlueprintAutocomplete | SavedGameRules.CloakBay;
+            var editable = SavedGameRules.RemakeContent | SavedGameRules.BlueprintAutocomplete | SavedGameRules.CloakBay;
             string path = PathOf(slot);
             string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try
@@ -287,7 +299,8 @@ namespace GoF2Remake.Data
                 var json = JObject.Load(reader);
                 json["savedAtUtc"] = DateTime.UtcNow.ToString("o");
                 json["difficulty"] = rules.Difficulty;
-                json["savedGameRules"] = 1 + (int)((before.Rules & ~editable) | (rules.Rules & editable));
+                json["savedGameRules"] = 1;
+                json["gameRules"] = ((before.Rules - editable) | (rules.Rules & editable)).ToString();
                 json["kaamoUpgradeLimit"] = rules.UpgradeLimit;
                 json["stackKaamoUpgrades"] = rules.UpgradeLimit == before.UpgradeLimit ? before.StackUpgrades : rules.UpgradeLimit > 1;
                 json["kaamoVipRule"] = rules.UpgradeLimit > 0 && rules.VipAvailable ? 1 : 2;
@@ -331,7 +344,7 @@ namespace GoF2Remake.Data
             // Hardcore: only the auto-save (no slot to go back to after a death).
             if (Session.Hardcore && slot != AutoSaveSlot) return false;
             var s = Capture();
-            if (HostSaves) { s.difficulty = hostDifficulty; s.economy = hostEconomy; s.savedGameRules = hostSavedGameRules; }   // the game's own, not the session's
+            if (HostSaves) { s.difficulty = hostDifficulty; s.economy = hostEconomy; s.savedGameRules = 1; s.gameRules = hostRules.ToString(); }   // the game's own, not the session's
             Modding.ModSaves.Record(s, Database.Shared);   // Record only reads prices
             try
             {
@@ -549,7 +562,8 @@ namespace GoF2Remake.Data
                 playSeconds = Session.PlaySeconds,
                 campaign = (int)Session.Campaign,
                 difficulty = Session.Difficulty,
-                savedGameRules = 1 + (int)Session.GameRules,
+                savedGameRules = 1,
+                gameRules = Session.GameRules.ToString(),
                 stackKaamoUpgrades = Session.StackKaamoUpgrades,
                 kaamoUpgradeLimit = Session.KaamoUpgradeLimit,
                 kaamoVipRule = Settings.KaamoVipMode == Settings.KaamoVipCard ? 1 : 2,
