@@ -739,7 +739,12 @@ namespace GoF2Remake.UI
                 ship = level != null ? level.Player : null;
                 if (ship == null) return;
                 weapons = level.Weapons;
-                if (weapons != null) weapons.mouseOverControls = MouseOverControls;
+                if (weapons != null)
+                {
+                    weapons.mouseOverControls = MouseOverControls;
+                    weapons.SubsystemShortcutTarget = SubsystemShortcutTarget;
+                    weapons.CycleLockedSubsystem = () => combatView.CycleSubsystem();
+                }
                 if (weapons != null) weapons.Message += OnMiningMessage;   // remake: a weapon overheated
                 if (level.FreeLook != null) level.FreeLook.pointerOverHud = PointerOverHud;   // Modified: the docked left drag
                 mining = level.Mining;
@@ -992,6 +997,10 @@ namespace GoF2Remake.UI
             && !GoF2Remake.Multiplayer.NetChat.Typing;
 
         bool CanSelectSubsystem => SubsystemFlightActive && combatView != null && combatView.CanCycleSubsystem(radar);
+
+        GoF2Remake.Flight.Target SubsystemShortcutTarget() =>
+            isActiveAndEnabled && !StarMap.IsOpen && !(pauseMenu?.IsOpen ?? false) && !(storyDialogue?.IsOpen ?? false)
+                && !MultiplayerWindow.IsOpenAny && CanSelectSubsystem ? radar.Locked : null;
 
         bool HasActionsEntries => nav != null
             && (CanSelectSubsystem || nav.MenuEntries(true).Count > 0 || MultiplayerWindow.CanOpenOrbitManagementAny);
