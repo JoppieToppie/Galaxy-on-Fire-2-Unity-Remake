@@ -114,6 +114,10 @@ namespace GoF2Remake.Tests
             Directory.CreateDirectory(Path.Combine(dir, "text"));
             File.WriteAllText(Path.Combine(dir, "text", "remake_features.json"), Q(@"{
                 'disableBuiltinWorldOperations': true,
+                'disableGateTraffic': true,
+                'disableRecapture': false,
+                'autosaveHistoryCount': 0,
+                'recaptureOfferPercent': 25,
                 'facilities': { 'slotLimit': 4, 'tierMinutes': [10,20,30],
                     'slotPrices': [100,200,300,400,500,600], 'storageHours': 8,
                     'breakdowns': false, 'stationProducts': { '78': ['credits',118], '79': [] } },
@@ -122,6 +126,12 @@ namespace GoF2Remake.Tests
             using var source = ModSource.Open(dir);
             var m = ModManifest.Read(source);
             Assert.IsTrue(m.disableBuiltinWorldOperations);
+            CollectionAssert.AreEquivalent(new[] { "disableGateTraffic" }, m.gameplayRules.Disabled);
+            Assert.AreEqual(0, m.gameplayRules.Values["autosaveHistoryCount"]);
+            Assert.AreEqual(25, m.gameplayRules.Values["recaptureOfferPercent"]);
+            Assert.IsFalse(m.gameplayRules.Values.ContainsKey("gateTrafficShipCap"));
+            Assert.Throws<ModJsonException>(() => RemakeGameplayRules.Read(
+                Newtonsoft.Json.Linq.JObject.Parse("{\"recaptureOfferPercent\":101}"), "test"));
             Assert.IsFalse(m.disableWorldOperations);
             Assert.AreEqual(4, m.facilityRules.slotLimit);
             Assert.AreEqual(20, m.facilityRules.tierMinutes[2]);
@@ -138,6 +148,31 @@ namespace GoF2Remake.Tests
             Assert.Throws<ModJsonException>(() => FacilityModRules.Read(Newtonsoft.Json.Linq.JObject.Parse("{\"slotLimit\":7}"), "test"));
             Assert.Throws<ModJsonException>(() => FacilityModRules.Read(Newtonsoft.Json.Linq.JObject.Parse("{\"kindWeights\":[0,0,0,0,0]}"), "test"));
             Assert.Throws<ModJsonException>(() => FacilityModRules.Read(Newtonsoft.Json.Linq.JObject.Parse("{\"tierMinutes\":[10,20]}"), "test"));
+        }
+
+        [Test]
+        public void ActiveRemakeControlsLayerByFieldAndReleaseWhenTheModIsDisabled()
+        {
+            const string file = "text/remake_features.json";
+            WriteMod("first", "gameplay_first", "1.0", "", (file, Q(@"{
+                'disableGateTraffic': true, 'gateTrafficShipCap': 12, 'recaptureBaseReward': 75000
+            }")));
+            WriteMod("second", "gameplay_second", "1.0", "", (file, Q(@"{
+                'disableGateTraffic': false, 'gateTrafficShipCap': 6
+            }")));
+            ScanAndEnable("gameplay_first", "gameplay_second");
+
+            GoF2Remake.Data.Settings.GateTraffic = true;
+            Assert.IsFalse(GoF2Remake.Data.Settings.GateTraffic);
+            Assert.AreEqual(6, ModContent.RemakeFeatureValue("gateTrafficShipCap", 8));
+            Assert.AreEqual(75000f, GoF2Remake.Data.Recapture.Reward(GoF2Remake.Data.Recapture.Battleship));
+
+            ModManager.SetEnabled("gameplay_second", false);
+            Assert.AreEqual(12, ModContent.RemakeFeatureValue("gateTrafficShipCap", 8));
+            ModManager.SetEnabled("gameplay_first", false);
+            Assert.IsTrue(GoF2Remake.Data.Settings.GateTraffic);
+            Assert.AreEqual(8, ModContent.RemakeFeatureValue("gateTrafficShipCap", 8));
+            Assert.AreEqual(60000f, GoF2Remake.Data.Recapture.Reward(GoF2Remake.Data.Recapture.Battleship));
         }
 
         [Test]

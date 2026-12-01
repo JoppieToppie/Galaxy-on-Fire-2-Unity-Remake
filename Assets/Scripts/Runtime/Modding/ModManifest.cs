@@ -51,6 +51,7 @@ namespace GoF2Remake.Modding
         public FacilityModRules facilityRules;
         public CrewModRules crewRules;
         public bool disableBuiltinWorldOperations;
+        internal RemakeGameplayRules gameplayRules;
         public WorldModRules worldRules;
         /// <summary>Kaamo multiplayer orbit and hangar isolation: public, personal, or squad.</summary>
         public string kaamoInstancePolicy;
@@ -208,6 +209,7 @@ namespace GoF2Remake.Modding
                 m.disableStationFacilities |= ModJson.Bool(rules, "disableStationFacilities", false, featureRules);
                 m.disableWorldOperations |= ModJson.Bool(rules, "disableWorldOperations", false, featureRules);
                 m.disableBuiltinWorldOperations = ModJson.Bool(rules, "disableBuiltinWorldOperations", false, featureRules);
+                m.gameplayRules = RemakeGameplayRules.Read(rules, featureRules);
                 if (ModJson.Get(rules, "facilities") is JToken facilities)
                     m.facilityRules = FacilityModRules.Read(facilities, featureRules);
                 if (ModJson.Get(rules, "world") is JToken world)
@@ -368,6 +370,47 @@ namespace GoF2Remake.Modding
                     r.slotPrices[i] = (long)prices[i-1];
                 }
             return r;
+        }
+    }
+
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+    internal sealed class RemakeGameplayRules
+    {
+        internal static readonly string[] Switches =
+        {
+            "disableGateTraffic", "disableConflictZones", "disableRecapture", "disableCargoSpoofer",
+            "disableFactionBounties", "disableWantedRework", "disableTurretFriendlyFireCheck", "disableTurretMissileTargetLock",
+        };
+
+        internal readonly HashSet<string> Disabled = new HashSet<string>(StringComparer.Ordinal);
+        internal readonly Dictionary<string, int> Values = new Dictionary<string, int>(StringComparer.Ordinal);
+
+        internal static RemakeGameplayRules Read(JObject json, string file)
+        {
+            var result = new RemakeGameplayRules();
+            foreach (string key in Switches)
+                if (ModJson.Bool(json, key, false, file)) result.Disabled.Add(key);
+
+            void ReadInt(string key, int min, int max)
+            {
+                var token = ModJson.Get(json, key);
+                if (token == null) return;
+                if (token.Type != JTokenType.Integer || (decimal)token < min || (decimal)token > max)
+                    throw new ModJsonException($"{file}: {key} must be an integer between {min} and {max}.");
+                result.Values[key] = (int)token;
+            }
+
+            ReadInt("autosaveHistoryCount", 0, 20);
+            ReadInt("gateTrafficIntervalPercent", 10, 1000);
+            ReadInt("gateTrafficShipCap", 0, 32);
+            ReadInt("conflictBorderChance", 0, 100);
+            ReadInt("conflictInnerChance", 0, 100);
+            ReadInt("conflictMaxZones", 0, 32);
+            ReadInt("recaptureOfferPercent", 0, 100);
+            ReadInt("recaptureBaseReward", 0, 1000000);
+            ReadInt("wantedGeneratedBoardSize", 0, 10);
+            ReadInt("factionBountyMinKills", 1, 10000);
+            return result;
         }
     }
 

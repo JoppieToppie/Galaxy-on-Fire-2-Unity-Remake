@@ -3980,6 +3980,38 @@ server uses every mod in its Mods folder with `-allowmods` (`ALLOWMODS=1` in its
 A session's script mods run in every player's game, and each player must have allowed them: see
 [Scripts in multiplayer](#scripts-in-multiplayer).
 
+### Remake gameplay controls
+
+Add these keys to an optional `text/remake_features.json` file at the root of a mod.
+
+| Key | Effect |
+| --- | --- |
+| `disableGateTraffic` | Stops new NPC jumpgate arrivals, departures and convoys. |
+| `disableConflictZones` | Returns to the original occasional fleet-battle roll. |
+| `disableRecapture` | Stops new stock Recapture mission offers. |
+| `disableCargoSpoofer` | Turns off cargo spoofing and removes stock spoofers from new offers. |
+| `disableFactionBounties` | Turns off multiplayer faction bounties on pilots. |
+| `disableWantedRework` | Uses the original Most Wanted board behavior. |
+| `disableTurretFriendlyFireCheck` | Restores automatic player turret fire through other non-hostile ships. |
+| `disableTurretMissileTargetLock` | Lets missiles follow the turret's current target instead of locking to its target at launch. |
+
+Any active mod can set a disable key to `true`. The underlying save and host rules still apply. For each tuning value, the last active mod that specifies that key wins.
+
+| Key | Default | Range |
+| --- | ---: | ---: |
+| `autosaveHistoryCount` | 5 | 0–20, with 0 stopping new history copies |
+| `gateTrafficIntervalPercent` | 100 | 10–1,000 |
+| `gateTrafficShipCap` | 8 | 0–32 |
+| `conflictBorderChance` | 20 | 0–100 percent per roll |
+| `conflictInnerChance` | 3 | 0–100 percent per roll |
+| `conflictMaxZones` | 3 | 0–32 |
+| `recaptureOfferPercent` | 10 | 0–100 |
+| `recaptureBaseReward` | 60,000 | 0–1,000,000 credits before hull and rank scaling |
+| `wantedGeneratedBoardSize` | 2 | 0–10 generated criminals per board |
+| `factionBountyMinKills` | 10 | 1–10,000 ships |
+
+Use `items.json` to rebalance or hide Exploding Bra (`gof2:exploding_bra`) and tune individual spoofers, repair bots, shield injectors and scatter turrets. Use `wanted.json` to author individual criminals and `wingmen.json` for crew rules and loadouts.
+
 ### Random orbit encounters
 
 Put `random-events.json` at the root of a mod. Entries apply in mod load order by `key`. An existing key keeps its ID and fields you omit. Use `enabled: false` to disable a scenario, `remove: true` to remove it from the active catalogue, or `enabled: true` in a later mod to restore it. Removing a scenario also prevents scheduled world events that reference it from running. Use `orbit: false` for a scenario reserved for scheduled world events.

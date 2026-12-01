@@ -43,7 +43,9 @@ namespace GoF2Remake.World
             if (gateIncoming.Count + gateReturning.Count > 0 && (gateOutMs -= dtMs) <= 0f) ComeOutOfGate();
             UpdateGateShips(dtMs);
             if (IsStoryOrbit) return;
-            if (gateEventMs < 0f) gateEventMs = Random.Range(TrafficPlan.GateEventMinS, TrafficPlan.GateEventMaxS) * 1000f;
+            if (gateEventMs < 0f)
+                gateEventMs = Random.Range(TrafficPlan.GateEventMinS, TrafficPlan.GateEventMaxS)
+                    * (Modding.ModContent.RemakeFeatureValue("gateTrafficIntervalPercent", 100) / 100f) * 1000f;
             if ((gateEventMs -= dtMs) > 0f) return;
             gateEventMs = -1f;
             if (GateFlashing || gateIncoming.Count + gateReturning.Count > 0) return;
@@ -61,17 +63,18 @@ namespace GoF2Remake.World
             var sys = db.Systems.Find(x => x.index == systemIndex);
             if (!TrafficPlan.GateTrafficHere(StationIndex, sys, IsStoryOrbit, gateSpecs)) return;
             var at = OrbitScale.ToGame(Gate.transform.position);
+            int shipCap = Modding.ModContent.RemakeFeatureValue("gateTrafficShipCap", TrafficPlan.GateShipCap);
             switch (TrafficPlan.GateRoll(Random.value, convoyHere))
             {
                 case TrafficPlan.GateEvent.Arrival:
-                    if (here >= TrafficPlan.GateShipCap) break;
+                    if (here >= shipCap) break;
                     var spare = Ships.Find(x => x.Gone && x.Spec.group == NpcGroup.Gate && !InGateConvoy(x));
                     if (spare != null) gateReturning.Add(spare);
                     else gateIncoming.Add(TrafficPlan.GateArrival(StationIndex, sys, at));
                     OutOfGate();
                     break;
                 case TrafficPlan.GateEvent.Convoy:
-                    if (here + 6 <= TrafficPlan.GateShipCap)
+                    if (here + 6 <= shipCap)
                     {
                         var ahead = OrbitScale.ToGame(Gate.transform.position + GateOut) - at;
                         ahead = ahead.sqrMagnitude > 1f ? ahead.normalized : Vector3.forward;

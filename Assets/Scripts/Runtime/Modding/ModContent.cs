@@ -38,6 +38,32 @@ namespace GoF2Remake.Modding
         public static bool StationFacilitiesDisabled => HasStationFacilitiesDisabled(ModManager.Active);
         public static bool WorldOperationsDisabled => HasWorldOperationsDisabled(ModManager.Active);
         public static bool BuiltinWorldOperationsDisabled => ModManager.Active.Any(m => m != null && !m.IsBase && m.Manifest?.disableBuiltinWorldOperations == true);
+        static int gameplayRulesRevision = -1;
+        static RemakeGameplayRules activeGameplayRules = new RemakeGameplayRules();
+
+        static RemakeGameplayRules GameplayRules
+        {
+            get
+            {
+                if (gameplayRulesRevision == ModManager.Revision) return activeGameplayRules;
+                var mods = ModManager.Active;
+                var merged = new RemakeGameplayRules();
+                foreach (var mod in mods)
+                {
+                    var rules = mod?.Manifest?.gameplayRules;
+                    if (mod == null || mod.IsBase || rules == null) continue;
+                    merged.Disabled.UnionWith(rules.Disabled);
+                    foreach (var value in rules.Values) merged.Values[value.Key] = value.Value;
+                }
+                gameplayRulesRevision = ModManager.Revision;
+                return activeGameplayRules = merged;
+            }
+        }
+
+        public static bool RemakeFeatureEnabled(string key) => !GameplayRules.Disabled.Contains(key);
+        public static int RemakeFeatureValue(string key, int fallback) =>
+            GameplayRules.Values.TryGetValue(key, out int value) ? value : fallback;
+
         public static WorldModRules WorldRules
         {
             get

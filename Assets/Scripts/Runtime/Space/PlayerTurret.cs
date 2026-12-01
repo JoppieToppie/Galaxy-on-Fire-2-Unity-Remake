@@ -680,7 +680,8 @@ namespace GoF2Remake.Flight
                 picking.LeadPoint(t, GunPosition, gun.speedUnitsPerMs, gun.lifetimeMs);
             bool aligned = core.StepToward(lead, dtMs);
             if (aim.LimitHit || aligned && core.Blocked) { picking.LimitHit(dtMs); return false; }   // (its own hull in the way: another target)
-            return aligned && !FriendInLine(GunPosition, lead, t, self, Target.All);
+            return aligned && (!Modding.ModContent.RemakeFeatureEnabled("disableTurretFriendlyFireCheck")
+                || !FriendInLine(GunPosition, lead, t, self, Target.All));
         }
 
         /// <summary>Remake (Discord suggestions 2026-12-01): an auto turret holds its fire while a ship that isn't hostile (a

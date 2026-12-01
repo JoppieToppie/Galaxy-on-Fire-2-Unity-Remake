@@ -501,7 +501,7 @@ namespace GoF2Remake.Data
             if (SystemOf(db, currentStation) == 15) target = Sys(db, 15).stations[0] + R(4);
             int type = PickType(agent.race);
             // Remake (Data.Recapture): now and then a hijacked capital ship instead, outside the used-types rotation.
-            if (!purchase && Recapture.Offered() && R(100) < Recapture.OfferPercent) type = MissionType.Recapture;
+            if (!purchase && Recapture.Offered() && R(100) < Modding.ModContent.RemakeFeatureValue("recaptureOfferPercent", Recapture.OfferPercent)) type = MissionType.Recapture;
             if (type == MissionType.Challenge) target = agent.station;
             if (purchase) { type = MissionType.Purchase; target = agent.station; }
             else

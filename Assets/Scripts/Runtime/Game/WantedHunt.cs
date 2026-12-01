@@ -290,7 +290,8 @@ namespace GoF2Remake.Data
             int alive = 0;
             foreach (var w in db.Wanted) if (w.Hunted && w.board == board && WantedBoard.State(db, w.index)?.terminated != true) alive++;
             int made = 0;
-            for (; alive < BoardSize; alive++, made++)
+            int boardSize = Modding.ModContent.RemakeFeatureValue("wantedGeneratedBoardSize", BoardSize);
+            for (; alive < boardSize; alive++, made++)
             {
                 var h = Make(db, board);
                 if (h == null) break;

@@ -38,11 +38,11 @@ namespace GoF2Remake.Data
         /// <summary>Remake (EventRunnerEncounters): how often random encounters come: 0 off, 1 rare, 2 normal, 3 often.</summary>
         /// <summary>Remake (a player's suggestion, Discord 2026-11-14 "New wanted individuals"; WantedHunt): the Most Wanted
         /// criminals get threat tiers, tougher fights, escapes and new faces once a board is cleared. Off = the original's.</summary>
-        public static bool WantedRework { get => GetBool("wantedRework", false); set => SetBool("wantedRework", value); }
+        public static bool WantedRework { get => Modding.ModContent.RemakeFeatureEnabled("disableWantedRework") && GetBool("wantedRework", false); set => SetBool("wantedRework", value); }
         /// <summary>Remake (Discord "Random NPCs using jumpgates"): ships and convoys come and go through the orbit's jumpgate
         /// (World.TrafficGate). Per game, part of the remake extras (off in a vanilla game); in multiplayer the rules of the
         /// game running the orbit's traffic count.</summary>
-        public static bool GateTraffic { get => HasSavedRule(SavedGameRules.GateTraffic); set => SetSavedRule(SavedGameRules.GateTraffic, value); }
+        public static bool GateTraffic { get => Modding.ModContent.RemakeFeatureEnabled("disableGateTraffic") && HasSavedRule(SavedGameRules.GateTraffic); set => SetSavedRule(SavedGameRules.GateTraffic, value); }
         public static int RandomEncounters { get => Mathf.Clamp(Mathf.RoundToInt(Get("randomEncounters", 2)), 0, 3); set => Set("randomEncounters", Mathf.Clamp(value, 0, 3)); }
         public static int ModShipTraffic { get => Mathf.Clamp(Mathf.RoundToInt(Get("modShipTraffic", 2)), 0, 3); set => Set("modShipTraffic", Mathf.Clamp(value, 0, 3)); }
         public static float ModShipTrafficChance => ModShipTraffic switch { 1 => 0.1f, 2 => 0.25f, 3 => 0.5f, _ => 0f };
@@ -303,7 +303,7 @@ namespace GoF2Remake.Data
         /// it: Khador doesn't offer its blueprint and a mounted one neither cruises nor leaves the system. Mod drives keep theirs.</summary>
         public static bool KhadorSlipstream { get => HasSavedRule(SavedGameRules.KhadorSlipstream); set => SetSavedRule(SavedGameRules.KhadorSlipstream, value); }
         /// <summary>Remake (Data.Recapture): bar visitors offer Recapture missions (with CapitalShips too). Off: the original's freelance roll.</summary>
-        public static bool RecaptureMissions { get => HasSavedRule(SavedGameRules.Recapture); set => SetSavedRule(SavedGameRules.Recapture, value); }
+        public static bool RecaptureMissions { get => Modding.ModContent.RemakeFeatureEnabled("disableRecapture") && HasSavedRule(SavedGameRules.Recapture); set => SetSavedRule(SavedGameRules.Recapture, value); }
         /// <summary>Remake (players' request 2026-10-28, the user's 2026-11-29): the base game's Ka'ruuk stasis cradle
         /// (gof2:karuuk, Shop.CradleOff), Vossk shops' equipment that slows the volatile goods' build-up; off = the game
         /// without it: no shop or loot has it and a mounted one does nothing. Chosen per game, like the Slipstream.</summary>
@@ -311,11 +311,11 @@ namespace GoF2Remake.Data
         /// <summary>Remake (Discord "Conflict zones and invasions", 2026-12): the fleet battles (Capital ships rule) as known
         /// conflict zones, most often on the Terran-Vossk front, marked on the star map (Data.ConflictZones); off = the 3 %
         /// roll per orbit. Per game, part of the remake extras; single player only (a session keeps the roll).</summary>
-        public static bool ConflictZones { get => HasSavedRule(SavedGameRules.ConflictZones); set => SetSavedRule(SavedGameRules.ConflictZones, value); }
+        public static bool ConflictZones { get => Modding.ModContent.RemakeFeatureEnabled("disableConflictZones") && HasSavedRule(SavedGameRules.ConflictZones); set => SetSavedRule(SavedGameRules.ConflictZones, value); }
         /// <summary>Remake (2026-12-01): the base game's Masquerade cargo spoofers (Data.CargoSpoof); off = the game without
         /// them: no shop or loot has them (CargoSpoof.Off) and a mounted one fools no scan (CargoSpoof.ChanceOf). Per game; in a
         /// session each pilot's own game's rule (it only changes what that pilot's hold shows).</summary>
-        public static bool CargoSpoofer { get => HasSavedRule(SavedGameRules.CargoSpoofer); set => SetSavedRule(SavedGameRules.CargoSpoofer, value); }
+        public static bool CargoSpoofer { get => Modding.ModContent.RemakeFeatureEnabled("disableCargoSpoofer") && HasSavedRule(SavedGameRules.CargoSpoofer); set => SetSavedRule(SavedGameRules.CargoSpoofer, value); }
         /// <summary>Remake (the user's design 2026-11-29): the crew (Data.Crew): bar pilots kept, equipped and paid by flight
         /// time, who level up and die for good; off = the original's bar wingmen only. Per game; single player only.</summary>
         /// <summary>Remake (the user's request 2026-11-30, crew in multiplayer): in a session the session's rule "crew" (on by

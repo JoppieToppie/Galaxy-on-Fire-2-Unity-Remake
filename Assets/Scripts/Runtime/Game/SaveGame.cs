@@ -411,6 +411,8 @@ namespace GoF2Remake.Data
 
         static void KeepAutoSaveHistory()
         {
+            int count = Modding.ModContent.RemakeFeatureValue("autosaveHistoryCount", AutoSaveHistoryCount);
+            if (count == 0) return;
             var prev = Preview(AutoSaveSlot);
             if (prev == null || prev.hardcore) return;
             try
@@ -420,7 +422,7 @@ namespace GoF2Remake.Data
                 File.Copy(PathOf(AutoSaveSlot), to, true);
                 File.SetLastWriteTime(to, DateTime.Now);   // the Load list's time
                 var all = AutoSaveHistory();
-                for (int i = AutoSaveHistoryCount; i < all.Length; i++) File.Delete(all[i]);
+                for (int i = count; i < all.Length; i++) File.Delete(all[i]);
             }
             catch (Exception e) { Debug.LogWarning($"SaveGame: couldn't keep the auto-save history: {e.Message}"); }
         }
