@@ -613,7 +613,9 @@ verified on a Mac or an iPhone.
     large fleet battle (Nehebru, 0; `DebugSpawner.SpawnFleetBattle(level, at)`, one or three), effects (Dis: 160 neutral
     ships in 16 rows, `DebugSpawner.KillAround` four times a second with a range growing 200 m/s: about a row of
     explosions, wrecks and crates a second), hangar (the Station scene at Dis). A scene settles 3 s (plus 1 s after its
-    spawns), then 15-25 s are measured.
+    spawns), then 15-25 s are measured. No normal traffic or wingmen in its orbits (`SpaceLevel`: `Benchmark.Active` makes
+    the orbit passive like a story orbit; the user, 2026-12-01: enemies in the station orbit scene, "should be an empty
+    space"): only the runner's own spawns, the same ships in every run.
   - **Fully automatic** (the user: "make sure user can't control during benchmark"): the runner flies the ship itself,
     as a cutscene does (`ShipController.externalControl` + `inputLocked`, the transform moved along a weave about the
     start heading by the game's clock, a speed per scene), so the path is the same whatever the flight style (in free

@@ -502,6 +502,8 @@ namespace GoF2Remake.World
             // Remake: a Mod Builder test flight (Modding.ModBuilder): a quiet orbit with its own pirates (ModBuilderRange).
             // The builder's own work in space (Stations, Weapon fx: ModBuilder.InSpace) too, with nothing flying at all.
             bool builderTest = Modding.ModBuilder.TestFlying || Modding.ModBuilder.InSpace;
+            // Remake: a benchmark scene (UI.BenchmarkRunner): only the ships it spawns, the same in every run.
+            bool benchmark = GoF2Remake.Data.Benchmark.Active;
             // Remake mods: a station its mod marks held by pirates (PirateHold): the Kaamo siege on every visit (KaamoSiege).
             bool pirateHeld = !storyOrbit && !missionHere && !siege && !questOrbit && !builderTest && plainOrbit && !prologue && Layout.stationObject
                               && PirateHold.Held(station, Layout.systemIndex);
@@ -518,7 +520,7 @@ namespace GoF2Remake.World
             // ships (NetOrbit) and take them over if it leaves, never building new ones.
             // An arena: no NPCs, or with the Void fighters the alien orbit's own (run by the first player in the match's orbit).
             NetAuthority = GoF2Remake.Data.NetSession.Active && !interstellar && (arena == null || arena.voids) && GoF2Remake.World.SpaceHooks.IsOrbitEmpty(NetOrbitId);
-            ownPassive = storyOrbit || freelanceOrbit || siege || pirateHeld || questOrbit || builderTest || challenge || interstellar || (arena != null && !arena.voids);
+            ownPassive = storyOrbit || freelanceOrbit || siege || pirateHeld || questOrbit || builderTest || benchmark || challenge || interstellar || (arena != null && !arena.voids);
             Traffic.LevelMissionActive = () => (storyOrbit && Story.IsLevelMission(station)) || (missionHere && Freelance.IsMissionOrbit(station));
             Traffic.Setup(db, Layout, Health.Target, Station, ownPassive || (GoF2Remake.Data.NetSession.Active && !NetAuthority), Wormhole,
                           warpArrival && !missionHere && !GoF2Remake.Data.NetSession.Active);
@@ -673,7 +675,7 @@ namespace GoF2Remake.World
                 Traffic.ConvoyDone += () => { Navigation.SetAutopilot(null); Navigation.SetRoute(null); };
             }
             // Level::createWingmen: after the mission's ships (Challenge: unarmed).
-            if (plainOrbit && !builderTest && !challenge) Traffic.SpawnWingmen(Player.transform, FreelanceOrbit != null && FreelanceOrbit.Type == MissionType.Challenge);
+            if (plainOrbit && !builderTest && !benchmark && !challenge) Traffic.SpawnWingmen(Player.transform, FreelanceOrbit != null && FreelanceOrbit.Type == MissionType.Challenge);
             Navigation.HasWingmen = () => Traffic != null && Traffic.LivingWingmen.Count > 0;
             StorySpace = gameObject.AddComponent<StorySpace>();
             StorySpace.Setup(this, Campaign);
