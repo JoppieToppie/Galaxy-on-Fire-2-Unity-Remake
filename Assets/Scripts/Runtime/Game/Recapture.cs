@@ -27,11 +27,12 @@ namespace GoF2Remake.Data
         /// level's 10 x level^3 like every other mission.</summary>
         public const int BaseReward = 60000;
 
-        /// <summary>A bar visitor may offer it: the Capital ships rule on (its turrets and escorts), single player (the
-        /// hijacked ship isn't a squad's mission ship), from MinCampaign.</summary>
-        public static bool Offered(bool capitalShips, bool session, int campaign) => capitalShips && !session && campaign >= MinCampaign;
+        /// <summary>A bar visitor may offer it: its own per-game rule (SavedGameRules.Recapture, Settings.RecaptureMissions;
+        /// off = the original's freelance roll, not one draw more) and the Capital ships rule (its turrets and escorts), single
+        /// player (the hijacked ship isn't a squad's mission ship), from MinCampaign.</summary>
+        public static bool Offered(bool rule, bool capitalShips, bool session, int campaign) => rule && capitalShips && !session && campaign >= MinCampaign;
 
-        public static bool Offered() => Offered(Settings.CapitalShips, NetSession.Active, Session.CampaignMission);
+        public static bool Offered() => Offered(Settings.RecaptureMissions, Settings.CapitalShips, NetSession.Active, Session.CampaignMission);
 
         /// <summary>The ship held: the Terran battleship; the carrier from CarrierCampaign and CarrierRank, the Vossk battleship
         /// from VosskCampaign and VosskRank, each of those allowed equally likely. 'roll(n)' = 0..n-1.</summary>

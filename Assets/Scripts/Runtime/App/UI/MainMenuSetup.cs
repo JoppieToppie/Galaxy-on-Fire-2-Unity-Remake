@@ -194,6 +194,7 @@ namespace GoF2Remake.UI
             BindRemakeRule("stasisCradle", SavedGameRules.StasisCradle);
             BindRemakeRule("crew", SavedGameRules.Crew);
             BindRemakeRule("facilities", SavedGameRules.Facilities);
+            BindRemakeRule("recaptureMissions", SavedGameRules.Recapture);
             Bind("blueprintAutocompleteToggle", () => { autocompleteNext = !autocompleteNext; RefreshSavedRuleToggles(); });
             Bind("cloakBayToggle", () => { cloakBayNext = !cloakBayNext; RefreshSavedRuleToggles(); });
             Bind("kaamoToggle", () => { KaamoFromStart = !KaamoFromStart; RefreshKaamoToggle(); });

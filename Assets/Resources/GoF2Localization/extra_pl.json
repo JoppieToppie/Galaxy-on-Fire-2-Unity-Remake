@@ -4971,5 +4971,7 @@
   "recaptureBriefing": "Oto on: {0} z piracką eskortą. Zniszcz jego wieżyczki, wszystkie, i nie strzelaj w kadłub.",
   "recaptureRadio": "Tu {0}. Piraci się poddali, mostek znów jest nasz. Dzięki za pomoc, pilocie!",
   "debugRecapture": "Przyjmij tu misję odbicia statku",
-  "debugRecaptureTaken": "Przyjęto misję odbicia statku: {0} na tej orbicie. Wystartuj, aby ją wykonać."
+  "debugRecaptureTaken": "Przyjęto misję odbicia statku: {0} na tej orbicie. Wystartuj, aby ją wykonać.",
+  "recaptureMissions": "Misje odbicia statków",
+  "recaptureMissionsHelp": "W barach proszą cię o odbicie okrętów porwanych przez piratów przez zestrzelenie ich wieżyczek. Wymaga ulepszeń okrętów liniowych."
 }

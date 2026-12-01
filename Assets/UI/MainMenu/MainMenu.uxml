@@ -175,6 +175,10 @@
                             <ui:Label name="facilitiesLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
                             <ui:Label name="facilitiesDesc" class="choice-desc" picking-mode="Ignore" />
                         </ui:Button>
+                        <ui:Button name="recaptureMissionsToggle" class="choice-button choice-button--toggle">
+                            <ui:Label name="recaptureMissionsLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
+                            <ui:Label name="recaptureMissionsDesc" class="choice-desc" picking-mode="Ignore" />
+                        </ui:Button>
                     </ui:ScrollView>
                     <ui:Button name="remakeOptionsStart" class="choice-button choice-button--start">
                         <ui:Label name="remakeOptionsStartLabel" class="choice-title gof-semibold" picking-mode="Ignore" />

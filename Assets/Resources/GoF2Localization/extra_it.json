@@ -4971,5 +4971,7 @@
   "recaptureBriefing": "Eccola: la {0}, con la sua scorta pirata. Distruggi le sue torrette, tutte, e non colpire lo scafo.",
   "recaptureRadio": "Qui la {0}. I pirati si sono arresi, il ponte è di nuovo nostro. Grazie dell'aiuto, pilota!",
   "debugRecapture": "Prendi una missione di riconquista qui",
-  "debugRecaptureTaken": "Missione di riconquista accettata: la {0} in quest'orbita. Decolla per eseguirla."
+  "debugRecaptureTaken": "Missione di riconquista accettata: la {0} in quest'orbita. Decolla per eseguirla.",
+  "recaptureMissions": "Missioni di riconquista",
+  "recaptureMissionsHelp": "Nei bar ti chiedono di liberare navi capitali dirottate dai pirati abbattendone le torrette. Richiede i potenziamenti delle navi capitali."
 }

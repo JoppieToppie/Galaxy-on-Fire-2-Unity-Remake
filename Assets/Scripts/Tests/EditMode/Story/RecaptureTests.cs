@@ -15,10 +15,15 @@ namespace GoF2Remake.Tests
 {
     public class RecaptureTests : StoryAreaTestBase
     {
-        bool savedCapitalShips;
+        bool savedCapitalShips, savedRule;
 
-        [SetUp] public void SaveRule() => savedCapitalShips = Settings.CapitalShips;
-        [TearDown] public void RestoreRule() { if (Settings.CapitalShips != savedCapitalShips) Settings.CapitalShips = savedCapitalShips; }
+        [SetUp] public void SaveRule() { savedCapitalShips = Settings.CapitalShips; savedRule = Settings.RecaptureMissions; }
+        [TearDown]
+        public void RestoreRule()
+        {
+            if (Settings.CapitalShips != savedCapitalShips) Settings.CapitalShips = savedCapitalShips;
+            if (Settings.RecaptureMissions != savedRule) Settings.RecaptureMissions = savedRule;
+        }
 
         [Test]
         public void KindsAreTheSpaceLayersCapitalNumbers()
@@ -29,12 +34,14 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
-        public void OfferedWithTheRuleInSinglePlayerFromTheBigBattlesStep()
+        public void OfferedWithTheRulesInSinglePlayerFromTheBigBattlesStep()
         {
-            Assert.IsTrue(Recapture.Offered(true, false, 0x20));
-            Assert.IsFalse(Recapture.Offered(false, false, 0x80), "needs the Capital ships rule");
-            Assert.IsFalse(Recapture.Offered(true, true, 0x80), "not in a session");
-            Assert.IsFalse(Recapture.Offered(true, false, 0x1f), "not before step 0x20");
+            Assert.IsTrue(Recapture.Offered(true, true, false, 0x20));
+            Assert.IsFalse(Recapture.Offered(false, true, false, 0x80), "needs its own rule");
+            Assert.IsFalse(Recapture.Offered(true, false, false, 0x80), "needs the Capital ships rule");
+            Assert.IsFalse(Recapture.Offered(true, true, true, 0x80), "not in a session");
+            Assert.IsFalse(Recapture.Offered(true, true, false, 0x1f), "not before step 0x20");
+            Assert.AreEqual(SavedGameRules.Recapture, SavedGameRules.RemakeContent & SavedGameRules.Recapture, "one of the remake extras");
         }
 
         [Test]
@@ -71,23 +78,53 @@ namespace GoF2Remake.Tests
             Assert.AreEqual(Recapture.State.Failed, Recapture.Check(2, true, true), "the orbit left");
         }
 
-        [Test]
-        public void TheGeneratorOffersItWithTheRuleOnly()
+        static Agent Client() => new Agent { name = "Test Client", race = 0, station = 55, male = true, portrait = new int[5] };
+
+        static int AtStepAndLevel()
         {
             SetRankFreePlay(10);
             Session.FreePlay = false;
             Session.Kills -= 0x70;
             Session.CampaignMission = 0x70;
-            int level = Session.Rank;
-            var agent = new Agent { name = "Test Client", race = 0, station = 55, male = true, portrait = new int[5] };
+            return Session.Rank;
+        }
 
-            Settings.CapitalShips = false;
-            for (int seed = 0; seed < 300; seed++)
+        /// <summary>The missions seeds 0..n-1 generate, as comparable strings; every used-types rotation fresh.</summary>
+        static string[] Roll(int n)
+        {
+            var list = new string[n];
+            for (int seed = 0; seed < n; seed++)
             {
                 AgentGenerator.Rng = new System.Random(seed);
-                Assert.AreNotEqual(MissionType.Recapture, AgentGenerator.CreateMission(Db, agent, 55, false).type);
+                System.Array.Clear(Session.UsedMissionTypes, 0, Session.UsedMissionTypes.Length);
+                var m = AgentGenerator.CreateMission(Db, Client(), 55, false);
+                list[seed] = $"{m.type} {m.target} {m.difficulty} {m.good} {m.amount} {m.reward} {m.bonus} {m.costs} {m.targetName}";
             }
+            return list;
+        }
 
+        [Test]
+        public void WithItsRuleOffTheFreelanceRollIsTheOriginals()
+        {
+            AtStepAndLevel();
+            Settings.CapitalShips = false;
+            Settings.RecaptureMissions = false;
+            var vanilla = Roll(300);
+            Settings.CapitalShips = true;   // the Capital ships rule alone changes nothing
+            var capitalOnly = Roll(300);
+            CollectionAssert.AreEqual(vanilla, capitalOnly, "not one draw more");
+            Assert.IsFalse(capitalOnly.Any(m => m.StartsWith(MissionType.Recapture + " ")), "no Recapture offered");
+            Settings.CapitalShips = false;
+            Settings.RecaptureMissions = true;   // nor its own rule without the capital ships
+            CollectionAssert.AreEqual(vanilla, Roll(300));
+        }
+
+        [Test]
+        public void TheGeneratorOffersItWithTheRulesOnly()
+        {
+            int level = AtStepAndLevel();
+            var agent = Client();
+            Settings.RecaptureMissions = true;
             Settings.CapitalShips = true;
             int found = 0;
             for (int seed = 0; seed < 300; seed++)

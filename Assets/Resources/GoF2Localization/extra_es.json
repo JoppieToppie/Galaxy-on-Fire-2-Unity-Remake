@@ -4971,5 +4971,7 @@
   "recaptureBriefing": "Ahí está: el {0}, con su escolta pirata. Elimina sus torretas, todas, y no dispares al casco.",
   "recaptureRadio": "Aquí el {0}. Los piratas se han rendido, volvemos a tener el puente. ¡Gracias por la ayuda, piloto!",
   "debugRecapture": "Aceptar una misión de recuperación aquí",
-  "debugRecaptureTaken": "Misión de recuperación aceptada: el {0} en esta órbita. Despega para cumplirla."
+  "debugRecaptureTaken": "Misión de recuperación aceptada: el {0} en esta órbita. Despega para cumplirla.",
+  "recaptureMissions": "Misiones de recuperación",
+  "recaptureMissionsHelp": "En los bares te piden liberar naves capitales secuestradas por piratas derribando sus torretas. Requiere las mejoras de naves capitales."
 }

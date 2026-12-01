@@ -4971,5 +4971,7 @@
   "recaptureBriefing": "Lá está ele: o {0}, com a sua escolta pirata. Destrua as torres dele, todas, e poupe o casco.",
   "recaptureRadio": "Aqui é o {0}. Os piratas se renderam, a ponte é nossa de novo. Obrigado pela ajuda, piloto!",
   "debugRecapture": "Aceitar uma missão de recaptura aqui",
-  "debugRecaptureTaken": "Missão de recaptura aceita: o {0} nesta órbita. Decole para cumpri-la."
+  "debugRecaptureTaken": "Missão de recaptura aceita: o {0} nesta órbita. Decole para cumpri-la.",
+  "recaptureMissions": "Missões de recaptura",
+  "recaptureMissionsHelp": "Nos bares pedem que você liberte naves capitais sequestradas por piratas derrubando as torres delas. Requer as melhorias das naves capitais."
 }

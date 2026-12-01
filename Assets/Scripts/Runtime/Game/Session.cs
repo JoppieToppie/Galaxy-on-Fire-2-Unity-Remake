@@ -25,7 +25,9 @@ namespace GoF2Remake.Data
         Crew = 512,
         /// <summary>Remake (2026-11-30): station facilities (Data.Facilities); off = the original game, no Facility button.</summary>
         Facilities = 1024,
-        RemakeContent = PirateEvents | CapitalShips | DerelictWrecks | KhadorSlipstream | StasisCradle | Crew | Facilities,
+        /// <summary>Remake (2026-12-01): bar visitors offer Recapture missions (Data.Recapture); off = the original's freelance roll.</summary>
+        Recapture = 8192,
+        RemakeContent = PirateEvents | CapitalShips | DerelictWrecks | KhadorSlipstream | StasisCradle | Crew | Facilities | Recapture,
         All = RemakeContent | CloakBay | BlueprintAutocomplete | Tutorials,
     }
 

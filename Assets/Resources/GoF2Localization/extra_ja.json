@@ -4971,5 +4971,7 @@
   "recaptureBriefing": "あれだ。海賊の護衛を連れた{0}だ。砲塔をすべて破壊しろ。船体には撃つな。",
   "recaptureRadio": "こちら{0}。海賊は降伏し、ブリッジは再び我々のものだ。協力に感謝する、パイロット！",
   "debugRecapture": "ここで奪還ミッションを受ける",
-  "debugRecaptureTaken": "奪還ミッションを受けた：この軌道の{0}。発進して遂行せよ。"
+  "debugRecaptureTaken": "奪還ミッションを受けた：この軌道の{0}。発進して遂行せよ。",
+  "recaptureMissions": "奪還ミッション",
+  "recaptureMissionsHelp": "バーで、海賊に乗っ取られた主力艦を砲塔を撃ち落として取り戻す依頼が来る。主力艦の強化が必要。"
 }

@@ -4971,5 +4971,7 @@
   "recaptureBriefing": "Daar is het: het {0}, met zijn piratenescorte. Schakel de geschutskoepels uit, allemaal, en spaar de romp.",
   "recaptureRadio": "Hier het {0}. De piraten hebben zich overgegeven, de brug is weer van ons. Bedankt voor de hulp, piloot!",
   "debugRecapture": "Hier een heroveringsmissie aannemen",
-  "debugRecaptureTaken": "Heroveringsmissie aangenomen: het {0} in deze baan. Vertrek om haar te vliegen."
+  "debugRecaptureTaken": "Heroveringsmissie aangenomen: het {0} in deze baan. Vertrek om haar te vliegen.",
+  "recaptureMissions": "Heroveringsmissies",
+  "recaptureMissionsHelp": "In de bars vraagt men je kapitaalschepen die piraten hebben gekaapt te bevrijden door hun geschutskoepels uit te schieten. Vereist de kapitaalschipverbeteringen."
 }

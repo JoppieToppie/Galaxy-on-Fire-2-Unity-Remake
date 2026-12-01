@@ -4971,5 +4971,7 @@
   "recaptureBriefing": "Le voilà : le {0}, avec son escorte pirate. Détruisez ses tourelles, toutes, et épargnez la coque.",
   "recaptureRadio": "Ici le {0}. Les pirates se sont rendus, nous avons repris la passerelle. Merci pour votre aide, pilote !",
   "debugRecapture": "Prendre une mission de reconquête ici",
-  "debugRecaptureTaken": "Mission de reconquête acceptée : le {0} sur cette orbite. Décollez pour la mener."
+  "debugRecaptureTaken": "Mission de reconquête acceptée : le {0} sur cette orbite. Décollez pour la mener.",
+  "recaptureMissions": "Missions de reconquête",
+  "recaptureMissionsHelp": "Dans les bars, on vous demande de libérer des vaisseaux capitaux détournés par des pirates en abattant leurs tourelles. Nécessite les améliorations des vaisseaux capitaux."
 }
