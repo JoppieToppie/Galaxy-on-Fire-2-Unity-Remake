@@ -318,3 +318,5 @@ For custom factions whose civilian species differs from their borrowed visual lo
 ## Disable optional remake features
 
 In mod.json, `"disableStationFacilities": true` disables the stock personal station facility investment feature (including buying licences, construction, repairs, collection and demolition). Saved facilities are retained. Player-built station modules, player infrastructure and advanced economy are independent. `"disableWorldOperations": true` suppresses the world director's community operation goals (such as Operation Black Sun), their progress display and new starts, including admin starts. Existing operation records are retained; ordinary world skirmishes, individual career contracts, named missions and NPC faction warfare remain independent. Both flags default to false; an active mod's true flag takes precedence over other settings.
+
+Alternatively, put the same two boolean fields in `text/remake_features.json`. This allows configuring a mod from older builders that cannot edit the new manifest fields. A true flag in either file wins; omit the fields or set both to false to restore the feature.
