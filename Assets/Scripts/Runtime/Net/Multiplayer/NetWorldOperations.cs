@@ -16,7 +16,7 @@ namespace GoF2Remake.Multiplayer
         static WorldPhaseDef CurrentPhase()
         {
             var def = OpDef;
-            return def != null && save.op.phase < def.phases.Count ? def.phases[save.op.phase] : null;
+            return def != null && save.op.phase >= 0 && save.op.phase < def.phases.Count ? def.phases[save.op.phase] : null;
         }
 
         static string OpTitle() => OpDef?.title ?? "";
@@ -48,7 +48,10 @@ namespace GoF2Remake.Multiplayer
 
         static void TickOperation(double now)
         {
-            if (Modding.ModContent.WorldOperationsDisabled || save.operationsOff || WorldDefs.Operations.Count == 0) return;
+            if (Modding.ModContent.WorldOperationsDisabled || save.operationsOff) return;
+            if (save.hasOp && (save.op == null || OpDef == null || (save.op.state == 0 && CurrentPhase() == null)))
+            { save.hasOp = false; save.op = null; dirty = true; }
+            if (WorldDefs.Operations.Count == 0) return;
             if (!save.hasOp)
             {
                 if (now >= save.nextOp) StartOperation(null, now);
@@ -84,7 +87,10 @@ namespace GoF2Remake.Multiplayer
                 def = WorldDefs.Pick(choice, o => o.weight, rng);
             }
             if (def == null) { save.nextOp = now + 3600; return X("worldNoOperation", "No such operation."); }
-            save.op = new WorldOpState { key = def.key, station = PickStation() };
+            int station = def.station >= 0 ? def.station : PickStation();
+            if (NetGame.Db?.Stations.Find(s => s.index == station) == null)
+            { save.nextOp = now + 3600; return X("worldNoStation", "The operation has no valid station."); }
+            save.op = new WorldOpState { key = def.key, station = station };
             save.hasOp = true;
             save.lastOp = def.key;
             save.opSerial++;
@@ -105,7 +111,7 @@ namespace GoF2Remake.Multiplayer
             op.item = phase.goal == "deliver" ? (phase.item >= 0 ? phase.item : PickCommodity()) : -1;
             if (phase.goal == "deliver" && op.item < 0) op.item = 0;
             op.target = Math.Max(1, (long)Math.Round(phase.target * save.goalScale));
-            op.phaseEnds = now + Math.Max(0.25f, def.phaseDays) * 86400.0;
+            op.phaseEnds = now + (phase.hours > 0 ? phase.hours * 3600.0 : def.phaseDays * 86400.0);
             if (op.phase > 0)
                 Announce(string.Format(X("worldPhaseStarted", "{0}, phase {1} of {2}: {3}."), def.title, op.phase + 1, def.phases.Count, PhaseTitle()), op.station, NetNews.Kind.Galnet);
         }
@@ -117,18 +123,19 @@ namespace GoF2Remake.Multiplayer
             var op = save.op;
             var def = OpDef;
             float done = op.target > 0 ? Mathf.Clamp01(op.total / (float)op.target) : 0f;
-            int tier = Mathf.FloorToInt(done * 5f + 0.0001f);
+            int tier = Mathf.FloorToInt(done * def.rewardTiers + 0.0001f);
+            float multiplier = CurrentPhase()?.rewardMultiplier ?? 1f;
             string phaseTitle = PhaseTitle();
             var order = Enumerable.Range(0, op.keys.Count).OrderByDescending(i => op.amounts[i]).ToList();
             for (int rank = 0; rank < order.Count; rank++)
             {
                 int i = order[rank];
-                if (op.amounts[i] <= 0) continue;
+                if (op.amounts[i] < def.minimumContribution) continue;
                 float share = Mathf.Clamp01(op.amounts[i] / (float)Math.Max(1, op.target));
-                float top = rank < 3 ? 1.5f : 1f;
-                long credits = (long)((12000 * tier + 60000 * share) * top);
-                int renown = (int)((80 * tier + Mathf.Min(600, 1500 * share)) * top);
-                int tokens = (int)((2 * tier + Mathf.Min(10, 30 * share)) * top);
+                double top = (rank < def.topCount ? def.topMultiplier : 1f) * multiplier;
+                long credits = (long)((def.creditsPerTier * (double)tier + def.creditsPerShare * (double)share) * top);
+                int renown = (int)Math.Min(int.MaxValue, (def.renownPerTier * (double)tier + Math.Min(def.renownShareCap, def.renownPerShare * (double)share)) * top);
+                int tokens = (int)Math.Min(int.MaxValue, (def.tokensPerTier * (double)tier + Math.Min(def.tokensShareCap, def.tokensPerShare * (double)share)) * top);
                 if (credits + renown + tokens <= 0) continue;
                 Pay(op.keys[i], credits, renown, tokens, string.Format(X("worldPhasePaid", "{0}: \"{1}\" closed at {2} %. Your part: +{3} cr, +{4} renown, +{5} merits."),
                     def.title, phaseTitle, Mathf.RoundToInt(done * 100), credits.ToString("N0"), renown, tokens));
@@ -142,7 +149,12 @@ namespace GoF2Remake.Multiplayer
             // The climax: the next full hour at least 45 minutes away (a time players can plan for).
             var climax = WorldDefs.Event(def.climax);
             if (climax == null) { FinishOperation(now, done >= 1f); return; }
-            double at = Math.Ceiling((now + 45 * 60) / 3600.0) * 3600.0;
+            double at = now + def.climaxDelayMinutes * 60.0;
+            if (def.climaxIntervalMinutes > 0)
+            {
+                double interval = def.climaxIntervalMinutes * 60.0;
+                at = Math.Ceiling(at / interval) * interval;
+            }
             var e = NewEvent(climax, op.station, at, true);
             op.climaxEvent = e.id;
             op.state = 1;
@@ -158,11 +170,12 @@ namespace GoF2Remake.Multiplayer
             var op = save.op;
             op.state = 2;
             op.won = won;
-            op.nextAt = now + RestSeconds;
+            double rest = (def?.restHours ?? 6f) * 3600.0;
+            op.nextAt = now + rest;
             if (won) save.opsWon++; else save.opsLost++;
             string title = def?.title ?? op.key;
-            Announce(won ? string.Format(X("worldOpWon", "{0} is a success! The next operation begins in {1}."), title, Career.Duration(RestSeconds))
-                         : string.Format(X("worldOpLost", "{0} failed. The next operation begins in {1}."), title, Career.Duration(RestSeconds)), op.station, NetNews.Kind.Breaking);
+            Announce(won ? string.Format(X("worldOpWon", "{0} is a success! The next operation begins in {1}."), title, Career.Duration(rest))
+                         : string.Format(X("worldOpLost", "{0} failed. The next operation begins in {1}."), title, Career.Duration(rest)), op.station, NetNews.Kind.Breaking);
             History(string.Format(won ? X("worldHistoryOpWon", "{0}: success") : X("worldHistoryOpLost", "{0}: failed"), title));
             dirty = true;
         }
