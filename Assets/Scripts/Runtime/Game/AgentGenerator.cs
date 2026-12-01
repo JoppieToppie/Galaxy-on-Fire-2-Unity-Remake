@@ -178,14 +178,14 @@ namespace GoF2Remake.Data
         /// for a crew to join, in place of a small talker (or as one more visitor). Not at the Kaamo Club.</summary>
         static void AddCrewOffer(Database db, int station, List<Agent> agents)
         {
-            if (!Settings.CrewRule || station == 108 || (!Session.FreePlay && Session.CampaignMission < 16)) return;
-            if (R(100) >= 25) return;
+            if (!Crew.CanRecruit(station) || R(100) >= Crew.Rules.recruitmentChance) return;
             int race = Standing.Look(Sys(db, SystemOf(db, station))?.raceId ?? 0);
-            if (race < 0 || race > 3 || race == 1) race = 0;   // Vossk never fly for hire (Generator::createAgent's wingmen rule)
+            if (System.Array.IndexOf(Crew.Rules.recruitmentSpecies, race) < 0) race = Crew.Rules.recruitmentSpecies[0];
             bool male = race != 0 || R(100) < 60;
             int level = Crew.OfferLevel(R);
             var a = new Agent { name = RandomName(race, male), race = race, male = male, station = station, offer = AgentOffer.Crew,
                                 portrait = CreatePortrait(male, race), crewLevel = level, costs = Crew.HirePrice(level) };
+            if (string.IsNullOrWhiteSpace(a.name)) a.name = race == 4 ? "Trot Lykkt" : race == 7 ? "Janfor" : "Civilian " + (1000 + R(9000));
             // remake mods (wingmen.json "crewChance"): now and then in a mod crew's ship
             var modCrew = Modding.ModWingmen.RollCrew(db, R);
             if (modCrew != null && modCrew.Pick(race, 1, R) is var picked && picked.Count > 0) a.crewShip = picked[0];
