@@ -182,6 +182,7 @@ namespace GoF2Remake.UI
             // Remake (Data.Crew): Crew, under Status, with the per-game rule on (ApplyStoryLocks).
             crewButton = new Button { name = "crewButton" };
             crewButton.AddToClassList("station-button");
+            crewButton.AddToClassList("list-secondary");   // the ranked list: below the hairline, like Missions / Status
             crewButton.AddToClassList("gof-semibold");
             statusButton.parent.Insert(statusButton.parent.IndexOf(statusButton) + 1, crewButton);
             crewButton.RegisterCallback<PointerDownEvent>(_ => Play(buttonPush), TrickleDown.TrickleDown);
@@ -189,6 +190,7 @@ namespace GoF2Remake.UI
             // Remake (Data.Facilities): Facility, under Crew, at a station that can have one.
             facilityButton = new Button { name = "facilityButton" };
             facilityButton.AddToClassList("station-button");
+            facilityButton.AddToClassList("list-secondary");   // the ranked list: below the hairline, like Missions / Status
             facilityButton.AddToClassList("gof-semibold");
             crewButton.parent.Insert(crewButton.parent.IndexOf(crewButton) + 1, facilityButton);
             facilityButton.RegisterCallback<PointerDownEvent>(_ => Play(buttonPush), TrickleDown.TrickleDown);
@@ -197,6 +199,7 @@ namespace GoF2Remake.UI
             // Remake mods: Customize, under Inspect ship, only for a customizable ship (Modding.ModShipKits).
             customizeButton = new Button { name = "customizeButton" };
             customizeButton.AddToClassList("station-button");
+            customizeButton.AddToClassList("list-secondary");   // the ranked list: below the hairline, like Missions / Status
             customizeButton.AddToClassList("gof-semibold");
             inspectButton.parent.Insert(inspectButton.parent.IndexOf(inspectButton) + 1, customizeButton);
             customizeButton.RegisterCallback<PointerDownEvent>(_ => Play(buttonPush), TrickleDown.TrickleDown);

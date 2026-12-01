@@ -534,11 +534,11 @@ namespace GoF2Remake.UI
             // Remake mods: a station without a Space Lounge ("bar": "none") has no button for it
             loungeButton.style.display = Modding.ModWorld.NoBar(station) ? DisplayStyle.None : DisplayStyle.Flex;
             // remake (Data.Crew): with the rule on, once the bars are open (or a crew is kept)
-            crewButton.style.display = Crew.Enabled ? DisplayStyle.Flex : DisplayStyle.None;
-            crewButton.SetEnabled(Story.LoungeUnlocked(station) || Session.CrewMembers.Count > 0 || Session.Wingmen.Count > 0);
+            // (hidden, not greyed, until then: the original has no such rows to keep in place)
+            bool crewOpen = Story.LoungeUnlocked(station) || Session.CrewMembers.Count > 0 || Session.Wingmen.Count > 0;
+            crewButton.style.display = Crew.Enabled && crewOpen ? DisplayStyle.Flex : DisplayStyle.None;
             // remake (Data.Facilities): at a station that can have one, once the map is open (past the tutorial)
-            facilityButton.style.display = level != null && Facilities.Offered(level.Database, station) ? DisplayStyle.Flex : DisplayStyle.None;
-            facilityButton.SetEnabled(Story.MapUnlocked);
+            facilityButton.style.display = Story.MapUnlocked && level != null && Facilities.Offered(level.Database, station) ? DisplayStyle.Flex : DisplayStyle.None;
             if (hints != null) BuildHints(InputMode.Current);   // the key hints follow the enabled buttons
         }
         bool HangarOpen => hangarWindow != null && hangarWindow.IsOpen;

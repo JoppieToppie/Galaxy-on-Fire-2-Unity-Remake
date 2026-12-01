@@ -9,6 +9,9 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
 with no fades, like `ModStation`. Research: `Reference/research/station_interior.md`. All tables (camera positions,
 slots, ship heights, fighters per race, music) are in `StationTables`.
 
+- **Menu list** (2026-12-01): Hangar / Space Lounge / Map `list-primary`, then every other row `list-secondary` (Crew,
+  Facility and Customize built in code too). Locked rows an opaque grey, not opacity (`.station-button:disabled`): with
+  HDR the UI blends in linear light and a 35 % row looked open. Crew and Facility are hidden, not greyed, until unlocked.
 - **Hangar index:** station 101 uses the battlestation hangar, 100 the deep science one, every other station its system's race.
   - Rooms: the assembled `hangar_*` prefabs sit at identity; the `bar_*` prefabs at Unity yaw 180 (game identity).
     Verified in Unity: ships sit on the pads and visitors stand on the floor.
