@@ -183,6 +183,15 @@ namespace GoF2Remake.Modding
                     m.scannerClassDetectionPercent[entry.Name.ToLowerInvariant()] = (int)entry.Value;
                 }
             }
+            // Optional gameplay feature rules, also writable by older Mod Builder versions.
+            const string featureRules = "text/remake_features.json";
+            if (source.Exists(featureRules))
+            {
+                if (!(ModJson.Read(source, featureRules) is JObject rules))
+                    throw new ModJsonException($"{featureRules}: must be an object.");
+                m.disableStationFacilities |= ModJson.Bool(rules, "disableStationFacilities", false, featureRules);
+                m.disableWorldOperations |= ModJson.Bool(rules, "disableWorldOperations", false, featureRules);
+            }
             // "id>=version": the id in the list, the version aside.
             for (int i = 0; i < m.dependencies.Count; i++)
             {
