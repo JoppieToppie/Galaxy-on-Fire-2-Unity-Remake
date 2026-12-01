@@ -49,6 +49,7 @@ namespace GoF2Remake.Data
             new Value("empBreaksCloak", 0f, 1f),
             new Value("bombArming", 0f, 1f),
             new Value("ownBlastDamage", 0f, 0f),
+            new Value("spreadSecondaries", 0f, 0f),
             new Value("targetLead", 0f, 0f),
             new Value("smarterNpcTargeting", 0f, 1f),
             new Value("npcMissiles", 0f, 0f),
@@ -71,6 +72,7 @@ namespace GoF2Remake.Data
             new Value("playOnInConversations", 0f, 0f),
             new Value("modShipTraffic", 0f, 2f),
             new Value("randomEncounters", 0f, 2f),   // the original has no random encounters
+            new Value("wantedRework", 0f, 1f),
             new Value("crewCargoDrop", Settings.CrewCargoNone, Settings.CrewCargoHalf),   // (Data.Crew: a remake rule only)
         });
 

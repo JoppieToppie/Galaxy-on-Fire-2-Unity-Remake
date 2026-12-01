@@ -179,11 +179,16 @@ namespace GoF2Remake.Data
         {
             var items = Session.Cargo.Where(s => s.amount > 0).Select(s => s.item)
                 .Concat(Stock.items.Where(s => s.amount > 0).Select(s => s.item)).Distinct().Where(Known);
-            return (Settings.ShopByCategory
+            return Ordered(db, items);
+        }
+
+        /// <summary>The station lists' order within a type (the Shop and Ship tabs; the pause menu's cargo hold uses it too, a
+        /// Discord request: the hold in flight was in the order things were picked up).</summary>
+        public static List<int> Ordered(Database db, IEnumerable<int> items) =>
+            (Settings.ShopByCategory
                 ? items.OrderBy(i => db.Item(i).categoryId).ThenBy(i => DisplaySubtype(db.Item(i)))
                     .ThenBy(i => db.Item(i).techLevel).ThenBy(i => i)
                 : items.OrderBy(i => i)).ToList();
-        }
 
         /// <summary>Display-only subgroups: ordinary lasers before M6 beams, manual turrets before automatic ones.</summary>
         public static int DisplaySubtype(ItemData item) => item.categoryId switch

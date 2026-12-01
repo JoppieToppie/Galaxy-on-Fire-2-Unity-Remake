@@ -123,6 +123,12 @@ Research: `Reference/research/space_level_setup.md`, `space_backdrop.md` (+ `spa
   `HullWarpIn` and `HullHitFlash` drop theirs (`SetPropertyBlock(null)`) when the effect ends, where the renderer had none
   before (they note `HasPropertyBlock()` on finding it); one that had a block keeps it, values and all (Unity can't take
   single values out of a block).
+- **Fog near-plane fade** (2026-12-01, Discord "Space particle upgrades"): the dust sprites face the view plane, as the
+  original's (`SpriteSystemDraw` spreads the corners along the camera's right / up), so the near plane cuts one whole.
+  The original fades by distance only, so a 500 m fog sprite passing beside the camera was still near full strength and
+  popped out. The remake also fades SET_FOG by depth ahead of the camera over 50 m (`_NearFade`, `SpawnDust`); the
+  stars keep none (2 m sprites, already gone within 100 m). Camera-facing sprites were asked for and not done: not the
+  original's look.
 - **Phones' fill rate and lights** (2026-11-30): the flight scene's costs a phone feels, cut on the low settings only.
   - **Fog sprites at Low**: SET_FOG's 15 additive sprites of 10 000 units (500 m, `OrbitBuilder.SpawnDust`, `SpaceDust`)
     wrap round the camera at full strength from 50 m in, so 2-5 of them cover the whole screen at any time. At detail

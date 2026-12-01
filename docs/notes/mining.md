@@ -44,6 +44,10 @@ logic (plain C#); `MiningView` draws the lock ring, ore plate, HUD messages and 
   clamped to +-0.7 of half the screen, linear; centred when the approach docks); `MiningGame.SetInput` = 3 x the shaped
   value (it squared again: the stick ran at raw^4). Perfect runs with IMT Extract 1.3: D 14 t, C 20, B 28, A 37 + 1 core
   (verified in Play mode).
+- **Steady mining drill** (remake, accessibility, 2026-12-01, Discord: players who can't steer it; Options > Accessibility,
+  `Settings.SteadyMining`, off): `MiningGame.Steady` drops the random drift and pulls the drill back to the centre
+  (the tutorial's spring, always), so a whole asteroid mines itself; steering still works. Same ore as a perfect run.
+  `MiningGameTests.ASteadyDrillWinsAClassAAsteroidWithoutInput`.
 - **Payout:** ore capped to free cargo (core first), "12t Pyresium" messages, the asteroid explodes (no crate); ores and
   cores are normal commodities in the shop.
   **Core yield** (`ItemData.CoreYield`, attr 172, mods' `stats.coreYield`): completed class-A mining pays this many cores,

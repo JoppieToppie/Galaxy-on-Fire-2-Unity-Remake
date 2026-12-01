@@ -198,6 +198,7 @@ namespace GoF2Remake.Multiplayer
             SpaceHooks.PeersProvider = () => NetPlayer.All;
             SpaceHooks.LocalPeerProvider = () => NetPlayer.Local;
             SpaceHooks.InterceptMirrorShot = NetPlayer.InterceptMirrorShot;   // point defense (PointDefense)
+            SpaceHooks.GateJumped = NetPlayer.AnnounceGateJump;   // an NPC through the gate (TrafficGate)
             SpaceHooks.ProxiesProvider = () => Object.FindObjectsByType<NetProxy>();
             SpaceHooks.CratesProvider = () => Object.FindObjectsByType<NetCrate>();
             SpaceHooks.SharedOrbitProvider = () => NetGame.Active ? NetOrbit.Current : null;
@@ -219,6 +220,8 @@ namespace GoF2Remake.Multiplayer
             };
             SpaceHooks.PirateSightingDone = (id, killer) => NetState.Instance?.PirateSightingDoneRpc(id, killer);
             SpaceHooks.PirateEscaped = (id, station) => NetState.Instance?.PirateEscapedRpc(id, station);
+            SpaceHooks.RandomEventSpotted = (station, id) => NetState.Instance?.RandomEventSpottedRpc(station, id);
+            SpaceHooks.RandomEventDone = (station, id, pay, pilots) => NetState.Instance?.RandomEventDoneRpc(station, id, pay, pilots);
             SpaceHooks.WreckHacked = (station, name) =>
             {
                 if (EventHost.Local) EventRunner.OnWreckHacked(LocalPilot.Instance, station, name);

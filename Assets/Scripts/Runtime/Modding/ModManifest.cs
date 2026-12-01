@@ -71,6 +71,18 @@ namespace GoF2Remake.Modding
         /// <summary>Files left out of the multiplayer check (see the header): "folder/", or a pattern with "*".</summary>
         public List<string> multiplayerIgnore = new List<string>();
         Regex ignorePattern;
+        /// <summary>Remake (2026-12-01, animated textures): "animatedTextures" { "<file>": { "sheet": [columns, rows], "fps": 12,
+        /// "frames": n } }: images of the mod that are sprite sheets, played as animations wherever the file is used
+        /// (ModAnimatedTextures; GIFs and videos animate without an entry). Keyed by the path, lower case, '/'.</summary>
+        public Dictionary<string, ModSheet> animatedTextures = new Dictionary<string, ModSheet>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>What reading mod.json found wrong but could leave out (ModInfo takes them as its warnings).</summary>
+        public readonly List<string> warnings = new List<string>();
+
+        /// <summary>The sprite sheet entry of a file (null: none).</summary>
+        public ModSheet Sheet(string path) =>
+            animatedTextures.Count > 0 && animatedTextures.TryGetValue(ModSource.Normalise(path), out var s) ? s : null;
+
         /// <summary>The lowest version a dependency must have (by id; only those that give one).</summary>
         public Dictionary<string, string> dependencyVersions = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
@@ -212,6 +224,28 @@ namespace GoF2Remake.Modding
                 int ge = d.IndexOf(">=", StringComparison.Ordinal);
                 if (ge > 0) { m.dependencyVersions[d.Substring(0, ge).Trim()] = d.Substring(ge + 2).Trim(); d = d.Substring(0, ge).Trim(); }
                 m.dependencies[i] = d;
+            }
+            if (ModJson.Get(o, "animatedTextures") is JToken at)
+            {
+                // A bad entry is left out with a warning (the image then shows as a still), never the whole mod.
+                if (!(at is JObject ao)) m.warnings.Add($"{FileName}: \"animatedTextures\" is {{ \"<file>\": {{ \"sheet\": [columns, rows], \"fps\": 12 }} }} (ignored)");
+                else
+                    foreach (var p in ao.Properties())
+                    {
+                        string where = $"{FileName}: \"animatedTextures\": {p.Name}";
+                        if (!(p.Value is JObject e) || !(ModJson.Get(e, "sheet") is JArray sh) || sh.Count != 2
+                            || sh[0].Type != JTokenType.Integer || sh[1].Type != JTokenType.Integer || (int)sh[0] < 1 || (int)sh[1] < 1)
+                        { m.warnings.Add($"{where}: needs \"sheet\": [columns, rows], whole numbers from 1 (shown as a still)"); continue; }
+                        var sheet = new ModSheet { columns = (int)sh[0], rows = (int)sh[1] };
+                        try
+                        {
+                            sheet.fps = ModJson.Float(e, "fps", 12f, FileName);
+                            sheet.frames = ModJson.Int(e, "frames", 0, FileName);
+                        }
+                        catch (ModJsonException x) { m.warnings.Add($"{where}: {x.Message} (shown as a still)"); continue; }
+                        if (sheet.fps <= 0f) { m.warnings.Add($"{where}: \"fps\" must be above 0 (shown as a still)"); continue; }
+                        m.animatedTextures[ModSource.Normalise(p.Name)] = sheet;
+                    }
             }
             if (string.IsNullOrEmpty(m.id)) throw new ModJsonException($"{FileName}: \"id\" is missing");
             if (!ValidId(m.id))
@@ -498,4 +532,13 @@ namespace GoF2Remake.Modding
         }
     }
 
+
+    /// <summary>A sprite sheet of mod.json "animatedTextures": its frames row by row from the top left, 'frames' of them
+    /// (0: columns x rows), 'fps' a second, looping.</summary>
+    public class ModSheet
+    {
+        public int columns = 1, rows = 1, frames;
+        public float fps = 12f;
+        public int Count => frames > 0 ? Math.Min(frames, columns * rows) : columns * rows;
+    }
 }

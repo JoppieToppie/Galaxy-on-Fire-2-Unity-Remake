@@ -26,6 +26,38 @@ simulates an orbit's traffic) and `ship_combat.md` (+ `Reference/tools/combat/co
   half the way put up to 19 Extreme pirates on a player within a minute of arriving, a player's report 2026-10-16), the
   carrier box (±40000, ±20000, 100000 + rnd 80000), Specters around one shared point. In free flight Specters target
   only the player (`ConnectPlayers`).
+- **Gate traffic** (remake, 2026-12-01, Discord "Random NPCs using jumpgates" and players' wish for escorted convoys;
+  `TrafficGate` runs it, the rules in `TrafficPlanGate`, tests `TrafficGateTests`; a per-game rule,
+  `SavedGameRules.GateTraffic` ("gateTraffic") "Traffic through jumpgates" (`Settings.GateTraffic`), one of the remake extras
+  (`RemakeContent`: New Game's remake options and the Saves page's rules; off in a vanilla game, and in saves made before
+  it until turned on there); `TrafficPlan.GateTrafficHere` checks it before every gate event (arrival, departure,
+  convoy); in multiplayer the rules of the game running the orbit's traffic count): in an orbit with a visible jumpgate
+  (`Traffic.Gate`, set by SpaceLevel), every 50-110 s one roll (`TrafficPlan.GateRoll`): 40 % one ship comes out of the
+  gate (a system freighter or a fighter of the orbit's locals), 35 % a calm ship of the orbit's leaves through it, 12 %
+  a convoy comes out (not while one is here), else nothing. Coming out: the gate's jump plays (`SystemJump.PlayGateJump`,
+  sound 31, `ResetGate` at its end) and 1 s later the ship appears at the gate's centre facing the station; a freighter
+  docks at the station (`NpcOrder` Dock), a fighter half the time too (a trader), else it flies to the locals' box in
+  front of the station (Move, fighting on the way) and patrols there. A convoy (`GateConvoy`): 1-2 freighters side by
+  side and 2-4 system-race escorts following them (`escortLeader`, Traffic.Create's Follow order); with the Capital
+  ships rule a quarter of them are a capital ship with its wing instead (Terran battleship; Vossk battleship past step
+  0x8c), parked 45000 units past the gate like the capital special (capitals don't fly), not with one already in the
+  orbit. Leaving (`MayLeaveByGate`, a ship flying its own route, not attacking, not hostile to the player): a local,
+  freighter or gate ship, never a story, event, mission, Wanted, Informer, convoy, capital or escort ship, flies to the
+  gate's centre (Move) and is gone with the flash 1.2 radii from it (the gate's obstacle sphere only turns ships away
+  inside its radius); a local comes back from the station as dead locals do. A gate ship whose order is done stays 60-150
+  s, then leaves the same way. Group `NpcGroup.Gate` (never relaunched); at most 8 out at once. Not while the gate's
+  jump plays or the player is on the way into it (`GateBusy`); only where the traffic is this game's own
+  (`GateTrafficHere`: not `IsStoryOrbit`, so no story / mission / quest / siege orbit and no multiplayer orbit another
+  player runs; never the Void's orbit, an Informer's, step 59's convoy orbits, Loma, the pirate loot orbits / hideouts, a
+  "traffic": "mod" system, the supernova system before 0x9e) and the orbit's plan holds locals, freighters or jumpers (so
+  an empty plan, `"traffic": "none"` included, gets none). Multiplayer: the runner spawns them, the others see the ships
+  through their proxies and the flash through `SpaceHooks.GateJumped` (`NetPlayer.AnnounceGateJump`: the runner's own
+  jump effect RPC, `JumpFxRpc` with the gate, under its Fx rate limit). A gone gate ship comes out again for the next
+  arrival instead of a new one (a lone ship for a lone arrival, a whole gone convoy for a convoy, `gateConvoys`), so
+  `Traffic.Ships` only grows to the most gate ships out at once; nothing is taken out of the list (NetOrbit's proxies
+  follow it by index). `NpcOrder` Dock counts only the station's volumes (`Obstacle.isStation`): a ship out of the gate's
+  ring was "in a landmark" and vanished at once. Not done: a mod's freighter type (npcships.json "override") for the gate
+  freighters.
 - **NPC stats**: hull only, `4·campaign + 14·rank + 20` (freighters ×5, Extreme ×2), hit cube ±1000 units (±650
   Extreme); one gun per fighter: 4 bullets, 16 u/ms, 3000 ms, reload `600 − 2·campaign`, damage 3..22 by rank, the
   race's projectile and shot sound. Engine loop per ship: sound 46 = the FEV sound definition `Engine_Enemy_01`, one of
@@ -170,7 +202,9 @@ simulates an orbit's traffic) and `ship_combat.md` (+ `Reference/tools/combat/co
   autosaves.
 - **Damage smoke** (`ShipSmoke`, `Reference/research/prologue_particles.md`): below 33 % of the hull an NPC fighter
   trails smoke (`sprite_smoke`, alpha) and fire (`sprite_fire`, additive), the prologue wreck's records 15 / 42; off
-  when repaired, burning through the death tumble, off at the explosion. The player has none. **Death burn**
+  when repaired, burning through the death tumble, off at the explosion. The player has none in the original; remake
+  (2026-12-01, players' request; Graphics "Smoke from your damaged ship", `Settings.PlayerDamageSmoke`, off, needs Fire and
+  smoke): `PlayerHealth.UpdateDamageSmoke`, the same rule on the player's hull (the ship's `smokePoints` for a mod ship). **Death burn**
   (`ShipBurn`, `PlayerEgo::explode` / `PlayerFighter`): record 9 SET_EXPLOSION (sprite_explosion, 8/s, 700 ms, 100..1100
   +500/s) from the first dying frame through the tumble, then record 11's one particle (2000..3000, 1500 ms;
   `emitManual` writes one) at the explosion; the player's tumble is the original's fixed +0.03 rad per 30-fps frame on
@@ -519,6 +553,9 @@ battle spawns in 156 ms with its hulls.
   Remake (players' request, 2026-11-29: stray ore filling the hold): the pause menu's Jettison page switches a cargo item
   to "leave it floating" (`Settings.TractorSkips` / `SetTractorSkip`, PlayerPrefs `tractorSkip`: `Session.ItemRef`s); the
   auto modes and the extra beams pass its crates by (`CombatRadar.Skipped`, the crate's first cargo entry); a lock takes them.
+  Remake (2026-12-01, a player's report: an AB-4 beam kept lasers from ever locking): with the Smart target lock a pulling
+  beam (`Salvaging`) no longer blocks the ship lock in `CombatRadar.Update`; crate, steal and cloud candidates still wait
+  for it. The Original lock keeps the original's block.
 - **Disruptor vs shields** (remake, a players' request 2026-10-16; its description says it destabilizes shields, which the
   original never made true): a player weapon's hit on a shield counts x `Gun.ShieldFactor` (items.json stat `shieldDamage`,
   attr 124, a percentage; the Disruptor Laser 183 and items based on it 200), the part the shield doesn't absorb going on
@@ -541,6 +578,10 @@ battle spawns in 156 ms with its hulls.
   "scanShip" (140) puts the hull after the plate's name, "Pirate · Phantom 85%" (`Target.shipType`, -1 for fixed objects,
   turrets and other players; CombatView). Every completed ship lock fires "on scanned" (`SpaceHooks.ShipScanned`, the
   plate name as %victim%, `CombatRadar.PlateName`; in a session `NetState.ShipScannedRpc`).
+  Another player's ship (2026-12-01): the cargo readout reads what their game shows the others (`Target.netCargo`, NetPlayer's
+  owner-written `shownCargo`, `CargoSpoof.Shown`): the first entry held, or with a cargo spoofer mounted (shop.md "Cargo
+  spoofer") the whole hold's tonnage as Basic Food; one entry only, also for a whole-hold scanner. The real hold never
+  leaves the owner's game while a spoofer is on.
 - **Voices of generic speakers** (`GenericVoice`, `Globals::getDialogueSoundId`): the text -> voice table 0x255210
   (`Resources/GoF2Data/voice_table.json` from `Reference/tools/dialogue/build_voice_table.py`), else the agent's GENERIC
   set by race / gender / face (Terran male / female, Vossk, Nivelian (Midorians of body 2), Multipod, Bobolan, Grey,

@@ -476,6 +476,12 @@ verified on a Mac or an iPhone.
   display, a build): found and on (HDR10, `A2B10G10R10`, 0 - 400 nits, paper white 160), off again by the option at
   the start, and on together with DLSS-G (2.00 frames shown, no tag errors) and with FSR frame generation (its context
   made for the 10-bit format). Not checked: the picture itself by eye, the calibration pattern, a change while flying.
+  **Restart while frame generation runs** (2026-12-01): HDR switched on from the options in exclusive fullscreen with
+  DLSS-G left the owner's build black for good (the swap chain gave no frame signals, the game and its sound ran on
+  unseen; switching it off a minute before had worked). After the start's own switch, a change while a frame
+  generation hook holds the swap chain (`FrameGeneration.Bound || FsrRunning`, `Bootstrap.HdrNeedsRestart`) waits for
+  the next start: the picture keeps the output it has, the log says "HDR output on at the next start", the row's help
+  says so (`hdrRestartHelp`). Unity starts in HDR, so the next start keeps it or the start's switch turns it off.
   **Phones** (2026-11-28, checked on an S24 Ultra, Android 17: HDR10, 450 nits, `RuntimeSwitchable`): the option and its
   rows on Android / iOS too (`Bootstrap.HasHdrOptions`). The "Allow" / "Use" settings are global, so phones start in HDR
   like the desktop and the option switches it off in the first frames (S24: off within a frame, on again from the option;
@@ -607,14 +613,17 @@ verified on a Mac or an iPhone.
     large fleet battle (Nehebru, 0; `DebugSpawner.SpawnFleetBattle(level, at)`, one or three), effects (Dis: 160 neutral
     ships in 16 rows, `DebugSpawner.KillAround` four times a second with a range growing 200 m/s: about a row of
     explosions, wrecks and crates a second), hangar (the Station scene at Dis). A scene settles 3 s (plus 1 s after its
-    spawns), then 15-25 s are measured.
+    spawns), then 15-25 s are measured. No normal traffic or wingmen in its orbits (`SpaceLevel`: `Benchmark.Active` makes
+    the orbit passive like a story orbit; the user, 2026-12-01: enemies in the station orbit scene, "should be an empty
+    space"): only the runner's own spawns, the same ships in every run.
   - **Fully automatic** (the user: "make sure user can't control during benchmark"): the runner flies the ship itself,
     as a cutscene does (`ShipController.externalControl` + `inputLocked`, the transform moved along a weave about the
     start heading by the game's clock, a speed per scene), so the path is the same whatever the flight style (in free
     flight a ship without input stands still). The player's input is off four ways: `GameControls.Suspend` (the action
     map), `Navigation.InputHalted` while `Benchmark.Active` (steering, guns, the free-look camera's direct mouse / stick
     reads), `GameControls.ModalOpen` (the menus' keys) and the runner's full-screen panel taking the pointer. Only
-    Esc / B is read (from the devices): it ends the run, nothing kept. The flight HUD's key hints are left out
+    Esc / B is read (from the devices): it ends the run, nothing kept (the flight HUD's own Esc waits while
+    `GameControls.BlocksMenus`: the pause menu flashed up before the run ended, 2026-12-01). The flight HUD's key hints are left out
     meanwhile (`FlightHud.BuildHints`, the user's request).
   - **Nothing limits it:** `Benchmark.Active` makes `Bootstrap.ApplyFrameRate` act as Uncapped (no V-Sync) and
     `FrameGeneration.FrameLimitUs` 0 (Reflex's limiter); both come back when the run ends. In the Editor the Game view's
@@ -770,6 +779,16 @@ verified on a Mac or an iPhone.
   post-processing on the camera with a `ChaseCamera` whose ship boosts (`BoostVisualPercent`). The PC version's
   BlurShader.fx is another, zoom-style blur (6 scaled samples, `u_radial_bright`) whose strength and brightness aren't
   known; the phone's is the one ported.
+- **Motion blur** (remake 2026-12-01, players' request on Discord "Motion blur fx setting" after the photo mode's
+  shutter: "shutter angle and sample count settings"; Graphics > Effects `shutterAngle` / `motionBlurSamples`): URP's
+  MotionBlur override, mode CameraAndObjects (the motion vector texture, so the chase camera's ship stays sharp),
+  added to each scene's global volume by `Bootstrap.ApplyPostProcessing`. Shutter angle 0 = Off (default) .. 720 in
+  steps of 15; URP's gather spans 2 x intensity x a frame's travel (CameraMotionBlur.shader doubles the velocity, then
+  samples half of it each way), so intensity = angle / 720 (`Settings.MotionBlurIntensity`). Samples 4 / 6 / 8 =
+  URP's quality Low / Medium / High (2 / 3 / 4 iterations each way), 6 by default. Off in VR; the photo mode's volume
+  sets it to 0 (its own shutter is `PhotoMotionPass`), but Action Freeze opens with its shutter at the same open time
+  while that is off (the user, 2026-12-01: "should also be in photo mode"; see "Photo tools" in input.md). Not in the
+  presets or experiences.
 - Frame rate option (`Settings.FrameRate`: 30 / 60 / 120 / Uncapped / V-Sync, default V-Sync; 60 on Android, the user's choice
   2026-10-22: a 120 Hz phone at 120 heats up and throttles; 60 on iOS too since 2026-11-14, `Settings.IosDefaults`) is
   applied by `Bootstrap.ApplyFrameRate`.
@@ -835,6 +854,14 @@ verified on a Mac or an iPhone.
   on load, 41 tracks streamed.
 - **Post-process AA** (remake, 2026-11-05, Graphics, below MSAA; `Settings.PostAntialiasing`, key `postAa`: 0 SMAA,
   1 FXAA, 2 TAA, 3 Off; `Visuals.ScreenAntialiasing`): the URP camera anti-aliasing of the cameras that draw to the screen.
+  **Out of the game for now** (2026-12-01, the owner: "lets just leave post process AA out of the game"):
+  `ScreenAntialiasing.Disabled` gives every camera none and hides the row; the setting stays. With SMAA, and FXAA too,
+  the owner's build (7000.0.0a22, D3D12, RTX 4080; HDR on or off, any upscaler, MSAA on or off) drew the whole 3D view
+  dark now and then, the interface untouched; with it off never, and many more frames a second. The Editor showed it as
+  well: per-frame mean brightness of the main menu (`ScreenCapture.CaptureScreenshotIntoRenderTexture` + readback),
+  SMAA: one frame at 17 against 30 in 600, then a run of ten at 24. Cause not found (URP's `SmaaPostProcessPass` is
+  stock; one SMAA camera per scene). Set `Disabled` false to bring it back after a Unity update, and measure again.
+  The station camera's TAA preference (below) is off with it, so its rooms' thin parts may shimmer again.
   They were all SMAA as built (Space / MainMenu / Station scenes, the star map) and stay so by default; FXAA is the Low
   preset's (Android's default). A camera is registered once (`Register`: `Bootstrap.OnSceneLoaded` takes each loaded
   scene's base cameras without a target texture that have anti-aliasing; `StarMapScene`; the VR eye `Follow`s its camera)
@@ -876,7 +903,11 @@ rule at once, showing "n of 6" when mixed, and Crew), an **All rules** button (s
 original game) and Start (focused first). All rules is the former Game options page (`gameOptionsPanel`, its button now
 "Done" back to New game) with the Remake options' toggles and Crew moved into its scrolling list (`RefreshModOptions`);
 `remakeOptionsPanel` is no longer reached. Opening New game resets every choice to the original's (`ResetGameRules`), a
-difficulty pick no longer does. The steps before the rework:
+difficulty pick no longer does. All rules takes every `choice-button--toggle` of both panels (2026-12-01: a name list
+had left Station facilities out), then under a Gameplay heading the Gameplay tab's Experience row and its Game Rules
+rows, built from `OptionsCatalog.All()` like that tab: a new rule there shows here by itself. Those stay install
+settings (New game doesn't reset them); the "n changed" count adds `Settings.GameplayRulesChanged()` (rules off the
+Original experience). The steps before the rework:
 
 1. Select a campaign and difficulty. Hardcore and Tutorials sit below the difficulty choices and default off.
 2. Game Options has a scrollable list with fixed Continue and Back controls. Choose Kaamo ownership, VIP,
@@ -885,7 +916,7 @@ difficulty pick no longer does. The steps before the rework:
    50 t of Buskat. Medals and Classic economy are the defaults. Classic is the previous Default economy
    and uses the same data. Android is available unless the campaign specifies its own economy.
    Blueprint Autocomplete and Cloak Bay default off.
-3. Remake Options has separate toggles for pirate outposts and bosses, capital ship enhancements, derelict
+3. Remake Options has separate toggles for random events (pirate outposts and bosses and more), capital ship enhancements, derelict
    freighters, Khador Slipstream and the Ka'ruuk stasis cradle (2026-11-29). Each starts off and is saved independently.
    Start Game shows the difficulty and appends `/ Hardcore` when enabled.
 
@@ -925,5 +956,6 @@ setup is not a replacement for server configuration.
 | Game runs in conversations | Off | Off | `playOnInConversations` |
 | Mod ships in traffic | Off | 25% | `modShipTraffic` |
 | Random encounters | Off | Normal | `randomEncounters` (Off / Rare / Normal / Often; docs/notes/event-graphs.md "Random encounters") |
+| Reworked Most Wanted | Off | On | `wantedRework` (docs/notes/supernova.md "Reworked Most Wanted") |
 | Turrets lead moving targets | Off | On | `turretLeadAim` |
 | Remake free look | Off | On | `remakeFreeLook` |

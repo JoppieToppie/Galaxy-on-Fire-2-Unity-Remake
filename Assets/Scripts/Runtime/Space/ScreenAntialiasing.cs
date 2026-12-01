@@ -23,6 +23,13 @@ namespace GoF2Remake.Visuals
         // The cameras that follow the option; true = it prefers TAA where SMAA is picked.
         static readonly Dictionary<Camera, bool> cameras = new();
 
+        /// <summary>Post-process AA is out of the game for now (2026-12-01, the owner's call): with SMAA or FXAA on, now
+        /// and then the whole 3D view drew dark for a frame or several (Unity 7000.0.0a22, D3D12; the Editor too: a frame
+        /// at about half brightness in 600, the interface untouched), never with it off. Every camera gets none and the
+        /// option's row is hidden; the setting is kept.</summary>
+        // shortcut: off for every camera whatever the option says; set false (the row comes back) once a Unity update fixes it.
+        public static readonly bool Disabled = true;
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() => cameras.Clear();
 
@@ -89,7 +96,8 @@ namespace GoF2Remake.Visuals
             // Phones: no TAA preference (its history copies cost a tile-based GPU a full-screen load and store each frame;
             // TAA picked in the option stays) and SMAA's cheapest quality.
             bool mobile = Application.isMobilePlatform;
-            var mode = Mode(Settings.PostAntialiasing, prefersTemporal && !mobile, temporalUpscaler, urp != null && urp.msaaSampleCount > 1);
+            var mode = Disabled ? AntialiasingMode.None
+                : Mode(Settings.PostAntialiasing, prefersTemporal && !mobile, temporalUpscaler, urp != null && urp.msaaSampleCount > 1);
             if (data.antialiasing != mode) data.antialiasing = mode;
             if (mobile && mode == AntialiasingMode.SubpixelMorphologicalAntiAliasing) data.antialiasingQuality = AntialiasingQuality.Low;
         }

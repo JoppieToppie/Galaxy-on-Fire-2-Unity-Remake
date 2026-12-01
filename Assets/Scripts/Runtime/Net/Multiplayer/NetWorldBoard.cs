@@ -64,6 +64,7 @@ namespace GoF2Remake.Multiplayer
             var pub = new WorldPublic { bonus = save.bonusUntil > Now ? save.bonus : 0f, bonusUntil = save.bonusUntil, opsWon = save.opsWon, eventsWon = save.eventsWon,
                                         warChest = save.warChest, sponsorPool = save.sponsorPool };
             pub.patrons.AddRange(Patrons());
+            pub.wanted.AddRange(WantedPublic());
             pub.history.AddRange(save.history.Take(5).Select(h => Cut(h, 90)));
             pub.board.AddRange(Sorted().Take(10).Select(r => Cut(r.name, 24) + "|" + r.renown.ToString(CultureInfo.InvariantCulture)));
             pub.lastBoard.AddRange(save.lastBoard);
@@ -89,7 +90,7 @@ namespace GoF2Remake.Multiplayer
                 {
                     id = e.id, station = e.station, state = e.state, killed = e.killed, budget = e.budget, race = d.race, alive = d.alive,
                     alivePerPlayer = d.alivePerPlayer, maxAlive = d.maxAlive, allyRace = d.allyRace, allies = d.allies, tag = TagBase + e.id * 4,
-                    key = d.key, title = Cut(e.title.Length > 0 ? e.title : d.title, 48), text = Cut(d.text, 160), kind = d.kind, boss = d.boss,
+                    key = d.key, title = Cut(e.title.Length > 0 ? e.title : d.title, 48), text = Cut(d.text, 160), kind = d.kind, boss = d.boss, scenario = d.scenario ?? "",
                     bossName = Cut(e.bossName.Length > 0 ? e.bossName : d.bossName, 32),
                     ships = d.ships.Take(12).ToList(), hull = d.hull * e.hull, guns = d.guns * e.guns, start = e.start, end = e.end,
                     carrierStation = d.kind == "heist" ? (e.carrier.Length > 0 ? CarrierStation(e) : e.cargoStation) : -1, carrierName = Cut(e.carrierName, 24),

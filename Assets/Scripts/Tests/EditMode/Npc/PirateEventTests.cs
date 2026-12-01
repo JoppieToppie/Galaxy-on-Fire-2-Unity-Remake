@@ -41,7 +41,7 @@ namespace GoF2Remake.Tests
         {
             InFreePlay(5);
             Assert.IsFalse(Allowed(20));
-            Settings.PirateEvents = true;
+            Settings.RandomEvents = true;
             Assert.IsTrue(Allowed(20));
             Assert.IsFalse(PirateEventRules.Allowed(Db, 20, null));
         }
@@ -49,7 +49,7 @@ namespace GoF2Remake.Tests
         [Test]
         public void DangerousAndRiskySystemsOnly()
         {
-            Settings.PirateEvents = true;
+            Settings.RandomEvents = true;
             InFreePlay(5);
             Assert.IsTrue(Allowed(20), "Eanya, Dangerous");
             Assert.IsTrue(Allowed(5), "Pan, Risky");
@@ -61,7 +61,7 @@ namespace GoF2Remake.Tests
         public void NoneWithVolatileGoodsAboard()
         {
             // #308: step 120's K'mirkk Toad Mutagen (209) forbids shooting and boosting; a boss there ended the mission.
-            Settings.PirateEvents = true;
+            Settings.RandomEvents = true;
             InFreePlay(5);
             Session.Cargo.Add(new ItemStack(209, 1));
             Assert.IsFalse(Allowed(20));
@@ -73,7 +73,7 @@ namespace GoF2Remake.Tests
         [Test]
         public void NotBelowRank2UnlessReported()
         {
-            Settings.PirateEvents = true;
+            Settings.RandomEvents = true;
             InFreePlay(1);
             Assert.IsFalse(Allowed(20));
             Assert.IsTrue(Allowed(20, true));
@@ -84,7 +84,7 @@ namespace GoF2Remake.Tests
         [Test]
         public void NotBeforeCampaign0x10InTheStory()
         {
-            Settings.PirateEvents = true;
+            Settings.RandomEvents = true;
             InStory(0x0f, 2);
             Assert.IsFalse(Allowed(20));
             InStory(0x10, 2);
@@ -94,7 +94,7 @@ namespace GoF2Remake.Tests
         [Test]
         public void MidoOnlyOnceKeithHasLeft()
         {
-            Settings.PirateEvents = true;
+            Settings.RandomEvents = true;
             InFreePlay(5);
             Assert.IsFalse(Allowed(75), "free play keeps Mido quiet");
             InStory(20, 2);
@@ -105,7 +105,7 @@ namespace GoF2Remake.Tests
         public void NotAtTheStorylinesStations()
         {
             // story.json sends the player to 22 (Eanya) and 30 (Behén) at some step; 20 / 21 are never a step's station.
-            Settings.PirateEvents = true;
+            Settings.RandomEvents = true;
             InFreePlay(5);
             Assert.IsTrue(PirateEventRules.InStoryline(22));
             Assert.IsFalse(Allowed(22));
@@ -134,7 +134,7 @@ namespace GoF2Remake.Tests
         public void NotInTheSpecialOrbits(int station)
         {
             // the empty orbits, the dropship orbits, Shima (Kaamo), Loma (25), the pirate loot systems (32 / 33)
-            Settings.PirateEvents = true;
+            Settings.RandomEvents = true;
             InFreePlay(5);
             Assert.IsFalse(Allowed(station));
             Assert.IsTrue(Allowed(115), "Talidor (115), Dangerous, no storyline: allowed for comparison");
@@ -143,7 +143,7 @@ namespace GoF2Remake.Tests
         [Test]
         public void NotInTheSupernovaSystem()
         {
-            Settings.PirateEvents = true;
+            Settings.RandomEvents = true;
             InFreePlay(5);
             var ginoya = Db.Systems.Find(s => s.index == 27);
             foreach (int st in ginoya.stations) Assert.IsFalse(PirateEventRules.Allowed(Db, st, ginoya));
@@ -152,7 +152,7 @@ namespace GoF2Remake.Tests
         [Test]
         public void NotInAPirateBaseSystemUntilTheBaseFalls()
         {
-            Settings.PirateEvents = true;
+            Settings.RandomEvents = true;
             InFreePlay(5);
             Assert.IsFalse(Allowed(31), "Behén has a base");
             Session.PirateBaseDestroyed[1] = true;
@@ -183,7 +183,7 @@ namespace GoF2Remake.Tests
         {
             // the board is part of the option: Dangerous 5 %, Risky 2 % of the visits without raiders, half outposts, half
             // bosses.
-            Settings.PirateEvents = true;
+            Settings.RandomEvents = true;
             InFreePlay(5);
             var d = CountEvents(20, 18000, 1);
             Assert.AreEqual(0.05, (d.outposts + d.bosses) / (double)d.visits, 0.015);
@@ -211,7 +211,7 @@ namespace GoF2Remake.Tests
         [Test]
         public void AReportedBossSpawnsWhateverTheRank()
         {
-            Settings.PirateEvents = true;
+            Settings.RandomEvents = true;
             InFreePlay(0);
             Session.PirateSightings.Add(Sighting(20, true, 4));
             Random.InitState(5);
@@ -230,7 +230,7 @@ namespace GoF2Remake.Tests
         public void NoEventInAnInformerOrbit()
         {
             // A pirate killed in the Informer's orbit spoiled the mission; the orbit is the spy and the police alone.
-            Settings.PirateEvents = true;
+            Settings.RandomEvents = true;
             InFreePlay(0);
             Session.PirateSightings.Add(Sighting(20, true, 4));
             Session.FreelanceMission = new FreelanceMission { type = MissionType.Informer, target = 20 };
@@ -244,7 +244,7 @@ namespace GoF2Remake.Tests
         public void AReportedEventComesEvenWithRaiders()
         {
             // Only the unannounced roll gives way to a raider group (players' report 2026-10-16); a report is a contract.
-            Settings.PirateEvents = true;
+            Settings.RandomEvents = true;
             InFreePlay(5);
             Session.PirateSightings.Add(Sighting(20, true, 3));
             Random.InitState(8);
@@ -261,7 +261,7 @@ namespace GoF2Remake.Tests
         [Test]
         public void AReportedOutpostSpawnsItsTier()
         {
-            Settings.PirateEvents = true;
+            Settings.RandomEvents = true;
             InFreePlay(0);
             Session.PirateSightings.Add(Sighting(21, false, 2));
             Random.InitState(6);
@@ -273,7 +273,7 @@ namespace GoF2Remake.Tests
         [Test]
         public void ExpiredOrDoneReportsSpawnNothing()
         {
-            Settings.PirateEvents = true;
+            Settings.RandomEvents = true;
             InFreePlay(0);   // rank 0: no unannounced roll either
             var s = Sighting(20, true, 3);
             s.expiresAt = -1f;
@@ -283,7 +283,7 @@ namespace GoF2Remake.Tests
             s.done = true;
             Assert.AreEqual(0, CountEvents(20, 200, 8).bosses);
             s.done = false;
-            Settings.PirateEvents = false;
+            Settings.RandomEvents = false;
             Assert.AreEqual(0, CountEvents(20, 200, 9).bosses, "the option off");
         }
 

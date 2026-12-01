@@ -23,6 +23,8 @@ namespace GoF2Remake.UI
             hardpoints.style.display = n == 1 ? DisplayStyle.Flex : DisplayStyle.None;
             loadout.style.display = n == 2 ? DisplayStyle.Flex : DisplayStyle.None;
             if (n != 1) placing = -1;
+            // A Discord request (2026-12-01, fat fingers on a phone): a ship's hardpoints show and move on their own tab only.
+            if (kind == ModBuilder.Kind.Ships) gizmo.gameObject.SetActive(n == 1);
         }
         void RebuildShips()
         {
@@ -142,6 +144,21 @@ namespace GoF2Remake.UI
                 Add(srow, new Label(T("mbScale", "Scale")), "mbv-inline-label");
                 Act(srow, "-10%", () => ResizeModel(s, Mathf.Max(50f, Mathf.Round(s.ModelLength / 1.1f))));
                 Act(srow, "+10%", () => ResizeModel(s, Mathf.Min(200000f, Mathf.Round(s.ModelLength * 1.1f))));
+                // A Discord request (2026-12-01): the size against the file's own (1 m in Blender = 1 m in the game), and a
+                // button back to it; the length above is what the model is fitted to.
+                var fileRow = Add(ship, new VisualElement(), "mbv-row");
+                var fileScale = Add(fileRow, new Label(), "mbv-inline-label");
+                float HullScale() { var h = HullOf(boundTransform); return h != null && !reloading ? h.localScale.x : 0f; }
+                void ShowFileScale() => fileScale.text = HullScale() is float f && f > 0f
+                    ? string.Format(T("mbFileScale", "{0}% of the model file's size"), (f * 100f).ToString(f < 0.1f ? "0.##" : "0.#"))
+                    : T("mbFileScaleWait", "Size against the file: once the ship is built");
+                ShowFileScale();
+                fileScale.schedule.Execute(ShowFileScale).Every(500);
+                Act(fileRow, T("mbFileScale100", "100% (the file's size)"), () =>
+                {
+                    float f = HullScale();
+                    if (f > 0f) ResizeModel(s, Mathf.Clamp(Mathf.Round(s.ModelLength / f * 100f) / 100f, 50f, 200000f));
+                });
                 // The model's orientation in its file: a turn about each axis in 90 deg steps (Unity Euler x / y / z).
                 void TurnRow(string key, string english, Func<float> get, Action<float> set)
                 {
@@ -317,6 +334,13 @@ namespace GoF2Remake.UI
             BuildHardpointsPage();
         }
         /// <summary>The model sized to 'length' (nose to tail); its hardpoints scale with it about the model's origin.</summary>
+        /// <summary>The built ship's model (ModShipBuilder's "hull"), null before it is built.</summary>
+        static Transform HullOf(Transform ship)
+        {
+            if (ship == null) return null;
+            foreach (var t in ship.GetComponentsInChildren<Transform>(true)) if (t.name == "hull") return t;
+            return null;
+        }
         void ResizeModel(ProjectShip s, float length)
         {
             float k = length / Mathf.Max(1f, s.ModelLength);
@@ -356,6 +380,8 @@ namespace GoF2Remake.UI
                 b.EnableInClassList("mbv-type-button--on", placing == type);
             }
             Note(hardpoints, T("mbPointsHelp", "Drag a point or its arrows (Ctrl snaps). Drag elsewhere to turn, wheel to zoom. Delete removes, M mirrors."));
+            FlagButton(Row(hardpoints), T("mbLockPoints", "Lock the hardpoints (dragging turns the view only)"), mountsLocked, v => mountsLocked = v,
+                () => { if (gizmo.Selected >= 0) { gizmo.Selected = -1; gizmo.Refresh(); } });
 
             for (int t = 0; t < 3; t++)
             {
@@ -501,6 +527,19 @@ namespace GoF2Remake.UI
             }
             if (type == 3)
             {
+                // A Discord request (2026-12-01): the nozzle turned on the hull (WeaponMount.rotation, Euler degrees in the
+                // ship model's frame): the glow disc, the plume and the exhaust styles blow that way.
+                float Turn(int axis) => m.rotation != null && m.rotation.Length > axis && m.rotation.Length < 4 ? m.rotation[axis] : 0f;
+                void SetTurn(int axis, float value)
+                {
+                    var r = new[] { Turn(0), Turn(1), Turn(2) };
+                    r[axis] = value;
+                    m.rotation = r[0] == 0f && r[1] == 0f && r[2] == 0f ? null : r;
+                    OnMountEdited(3);
+                }
+                var turnRow = Row(selectedBox, "mbv-xyz");
+                Add(turnRow, new Label(T("mbNozzleTurn", "Nozzle turn (degrees: pitch, yaw, roll)")), "mbv-inline-label");
+                for (int k = 0; k < 3; k++) { int axis = k; Float(turnRow, "XYZ".Substring(axis, 1), Turn(axis), -180f, 180f, v => SetTurn(axis, v)); }
                 // The flame's box (WeaponMount.glowSize: half width, half height, length) and its outline in it (glowShape).
                 float Size(int k) => m.glowSize != null && m.glowSize.Length > k ? m.glowSize[k]
                                    : k == 0 ? 24f : k == 1 ? Size(0) : 0.87f * 0.5f * (Size(0) + Size(1));

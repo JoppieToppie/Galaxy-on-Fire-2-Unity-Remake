@@ -20,7 +20,7 @@ using UnityEngine;
 
 namespace GoF2Remake.Flight
 {
-    public enum NpcGroup { Local, Jumper, Freighter, Raider, Wingman, Escort, Special, Turret, Guard, Outpost }
+    public enum NpcGroup { Local, Jumper, Freighter, Raider, Wingman, Escort, Special, Turret, Guard, Outpost, Gate }   // Gate: came out of the jumpgate (remake, TrafficGate)
 
     public class SpawnSpec
     {
@@ -94,6 +94,7 @@ namespace GoF2Remake.Flight
         public bool noDevices;         // remake: a boss's shadow clone: none of its hull's traffic devices (NpcDevices)
         public bool noFighterTurret;   // remake: no Level::createFighterTurrets turret on ship 45 / 51 (the Challenge's Rhinos)
         public int wantedEscortOf = -1;
+        public float hitCap;           // remake option (Settings.WantedRework): the most one hit takes of its hull (0 = no cap)
         public int gunItem = -1;       // Level::assignGuns: the wanted's own weapon ...
         public float gunFactor = 1f;   // ... at x4
         public int secondaryItem = -1;     // a second gun slot (the wanted flying ships 45-48: G'liissk rockets) ...
@@ -105,6 +106,8 @@ namespace GoF2Remake.Flight
         public int eventTier = 3;          // ... its threat tier 1-5 (PirateReports.TierName): its strength and bounty
         public int sightingId = -1;        // ... a Pirate activity report's (PirateReports): its bounty, its name
         public const int EventOutpost = 1, EventBoss = 2, EventTurret = 3, EventGuard = 4;   // EventGuard: an outpost's guard, a boss's escort
+        public int randomEvent;            // remake (Data.RandomEvents): its random event's id (1..), 0 = none ...
+        public int eventSide;              // ... and its side in it (RandomEvents.Hostile / Boss / Helper / Protect / Third / Trigger)
         // Remake (Settings.CapitalShips, World.CapitalShips): the capital ship enhancements.
         public int capital;                // the host: CapitalBattleship / CapitalCarrier / CapitalVossk, 0 = none
         public bool capitalPart;           // one of its turrets or escorts (its turrets go with it: Traffic.DestroyCapitalTurrets)
@@ -220,6 +223,7 @@ namespace GoF2Remake.Flight
                 return list;
             }
             if (system == null) return list;
+            if (Modding.ModWorld.NoTraffic(system.index)) return list;   // remake mods: "traffic": "none", nobody lives here
             // Remake mods: a mod race's system keeps its mod race (ModRaces); "traffic": "mod" flies mods' ships only.
             int owner = NpcFactionWar.OrbitOwner(system, station);
             int sysRace = Modding.ModRaces.Is(owner) ? owner : Mathf.Clamp(owner, 0, 3);
@@ -355,7 +359,7 @@ namespace GoF2Remake.Flight
             if (story && system.index == 27 && cm < 0x9e) { local = jumpers = freighters = raiders = 0; raidersOn = terran = vossk = false; }
             // Remake (CapitalShips): now and then a fleet battle (a Terran and a Vossk capital ship with their wings) instead of
             // the single capital ship special.
-            bool fleetBattle = !Modding.ModNpcFactionWar.Enabled && population > 0f && FleetBattleHere(station, system, sysRace, baseSystem, story);
+            bool fleetBattle = !Modding.ModNpcFactionWar.Enabled && population > 0f && FleetBattleHere(db, station, system, sysRace, baseSystem, story);
             if (fleetBattle) terran = vossk = false;
             // Remake mods (Modding.ModCapitalShips): a mod's capital ship of the system's race in the special's place (Terran /
             // Vossk at the "Mod ships in traffic" chance), or in a Nivelian / Midorian system, which has none, at the same 30 %.
@@ -389,7 +393,7 @@ namespace GoF2Remake.Flight
 
             // 1 local fighters around one point in front of the station
             var wpLocal = new Vector3(Random.Range(0, 20000) - 10000, Random.Range(0, 20000) - 10000, Random.Range(0, 30000) + 20000);
-            if (wanted != null) AddWanted(list, wanted, wpLocal);
+            if (wanted != null) AddWanted(db, list, wanted, wpLocal);
             for (int i = 0; i < local; i++)
             {
                 int localRace = localRaces != null ? localRaces[Random.Range(0, localRaces.Count)] : sysRace;   // remake mods: "locals"
@@ -518,7 +522,12 @@ namespace GoF2Remake.Flight
                 for (int i = 0; i < specters; i++)
                     list.Add(new SpawnSpec { group = NpcGroup.Special, race = Standing.Specter, ship = 44, alwaysEnemy = true, position = sp + Jitter() });
             }
-            AddPirateEvent(list, db, station, system, secEff, story, cm, baseSystem, raiders > 0, population > 0f);
+            // Remake (Data.RandomEvents, the Random events rule): now and then a rare large event out beyond the station, never
+            // on top of a fleet battle, a Most Wanted criminal, an Informer's spy, the Specters or a special orbit; no
+            // unannounced pirate event with it.
+            bool randomEvent = AddRandomEvent(list, db, station, system, sysRace,
+                                              population <= 0f || fleetBattle || wanted != null || informer || quietOrbit || baseSystem || specters > 0);
+            AddPirateEvent(list, db, station, system, secEff, story, cm, baseSystem, raiders > 0 || randomEvent, population > 0f);
             return list;
         }
 

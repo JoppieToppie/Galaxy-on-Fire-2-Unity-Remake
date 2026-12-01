@@ -148,13 +148,17 @@
                     <ui:Label name="remakeOptionsTitle" class="panel-title gof-semibold" />
                     <ui:VisualElement class="panel-accent" />
                     <ui:ScrollView name="remakeOptionsScroll" class="remake-options-scroll">
-                        <ui:Button name="pirateEventsToggle" class="choice-button choice-button--toggle">
-                            <ui:Label name="pirateEventsLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
-                            <ui:Label name="pirateEventsDesc" class="choice-desc" picking-mode="Ignore" />
+                        <ui:Button name="randomEventsToggle" class="choice-button choice-button--toggle">
+                            <ui:Label name="randomEventsLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
+                            <ui:Label name="randomEventsDesc" class="choice-desc" picking-mode="Ignore" />
                         </ui:Button>
                         <ui:Button name="capitalShipsToggle" class="choice-button choice-button--toggle">
                             <ui:Label name="capitalShipsLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
                             <ui:Label name="capitalShipsDesc" class="choice-desc" picking-mode="Ignore" />
+                        </ui:Button>
+                        <ui:Button name="conflictZonesToggle" class="choice-button choice-button--toggle">
+                            <ui:Label name="conflictZonesLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
+                            <ui:Label name="conflictZonesDesc" class="choice-desc" picking-mode="Ignore" />
                         </ui:Button>
                         <ui:Button name="derelictWrecksToggle" class="choice-button choice-button--toggle">
                             <ui:Label name="derelictWrecksLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
@@ -168,6 +172,14 @@
                             <ui:Label name="stasisCradleLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
                             <ui:Label name="stasisCradleDesc" class="choice-desc" picking-mode="Ignore" />
                         </ui:Button>
+                        <ui:Button name="gateTrafficToggle" class="choice-button choice-button--toggle">
+                            <ui:Label name="gateTrafficLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
+                            <ui:Label name="gateTrafficDesc" class="choice-desc" picking-mode="Ignore" />
+                        </ui:Button>
+                        <ui:Button name="cargoSpooferToggle" class="choice-button choice-button--toggle">
+                            <ui:Label name="cargoSpooferLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
+                            <ui:Label name="cargoSpooferDesc" class="choice-desc" picking-mode="Ignore" />
+                        </ui:Button>
                         <ui:Button name="crewToggle" class="choice-button choice-button--toggle">
                             <ui:Label name="crewLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
                             <ui:Label name="crewDesc" class="choice-desc" picking-mode="Ignore" />
@@ -175,6 +187,10 @@
                         <ui:Button name="facilitiesToggle" class="choice-button choice-button--toggle">
                             <ui:Label name="facilitiesLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
                             <ui:Label name="facilitiesDesc" class="choice-desc" picking-mode="Ignore" />
+                        </ui:Button>
+                        <ui:Button name="recaptureMissionsToggle" class="choice-button choice-button--toggle">
+                            <ui:Label name="recaptureMissionsLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
+                            <ui:Label name="recaptureMissionsDesc" class="choice-desc" picking-mode="Ignore" />
                         </ui:Button>
                     </ui:ScrollView>
                     <ui:Button name="remakeOptionsStart" class="choice-button choice-button--start">
@@ -362,6 +378,13 @@
                                 <ui:VisualElement class="choice-segments mp-debug-segments">
                                     <ui:Button name="mpCoopRewardsShared" class="choice-segment gof-semibold" />
                                     <ui:Button name="mpCoopRewardsFull" class="choice-segment choice-segment--last gof-semibold" />
+                                </ui:VisualElement>
+                            </ui:VisualElement>
+                            <ui:VisualElement name="mpCoopKaamoRow" class="mp-debug-row">
+                                <ui:Label name="mpCoopKaamoLabel" class="mp-label mp-debug-label gof-semibold" />
+                                <ui:VisualElement class="choice-segments mp-debug-segments">
+                                    <ui:Button name="mpCoopKaamoOwned" class="choice-segment gof-semibold" />
+                                    <ui:Button name="mpCoopKaamoBuy" class="choice-segment choice-segment--last gof-semibold" />
                                 </ui:VisualElement>
                             </ui:VisualElement>
                             <ui:VisualElement class="mp-debug-row">

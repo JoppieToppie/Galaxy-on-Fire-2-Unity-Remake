@@ -41,7 +41,7 @@ namespace GoF2Remake.Flight
         public int capitalLaunched;
         public bool capitalProvoked;
 
-        const byte Version = 2;
+        const byte Version = 3;
 
         public string Encode()
         {
@@ -193,6 +193,8 @@ namespace GoF2Remake.Flight
             w.VarInt(s.shieldRechargeMs);
             w.Float(s.energyResistance);
             w.Float(s.ballisticResistance);
+            w.VarInt(s.randomEvent);   // (version 3: Data.RandomEvents)
+            w.VarInt(s.eventSide);
             if (s.route != null)
             {
                 int n = Math.Min(s.route.points.Count, MaxRoutePoints);
@@ -257,6 +259,11 @@ namespace GoF2Remake.Flight
                 s.shieldRechargeMs = r.VarInt();
                 s.energyResistance = r.Float();
                 s.ballisticResistance = r.Float();
+            }
+            if (version >= 3)
+            {
+                s.randomEvent = r.VarInt();
+                s.eventSide = r.VarInt();
             }
             if (Bit(18))
             {

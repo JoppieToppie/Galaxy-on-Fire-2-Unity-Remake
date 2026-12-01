@@ -202,11 +202,14 @@ namespace GoF2Remake.UI
             else
                 foreach (var n in ModInteriors.BarMarkers) l.Add((n, n == "camera" || n == "camera_target"));
             var numbered = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
-            string prefix = r.IsBar ? "visitor_" : "parked_";
-            foreach (var n in r.MarkerNames) if (n.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) numbered.Add(n);
             var built = ModInteriors.Built(InteriorKey(r));
-            if (built != null) foreach (var n in built.markers.Keys) if (n.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) numbered.Add(n);
-            foreach (var n in numbered.OrderBy(n => int.TryParse(n.Substring(prefix.Length), out int k) ? k : 999)) l.Add((n, r.IsBar && n == "visitor_1"));
+            foreach (string prefix in r.IsBar ? new[] { "visitor_" } : new[] { "parked_", "route_" })
+            {
+                numbered.Clear();
+                foreach (var n in r.MarkerNames) if (n.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) numbered.Add(n);
+                if (built != null) foreach (var n in built.markers.Keys) if (n.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) numbered.Add(n);
+                foreach (var n in numbered.OrderBy(n => int.TryParse(n.Substring(prefix.Length), out int k) ? k : 999)) l.Add((n, r.IsBar && n == "visitor_1"));
+            }
             return l;
         }
 
@@ -270,6 +273,14 @@ namespace GoF2Remake.UI
             int next = 1;
             while (MarkerAt(r, prefix + next, out _) != null) next++;
             Act(interiorPage, r.IsBar ? T("mbAddVisitor", "+ Visitor spot") : T("mbAddParked", "+ Parked ship pad"), () => { placingMarker = prefix + next; BuildInteriorPage(); }, "mbv-add");
+            if (!r.IsBar)
+            {
+                // A Discord request (2026-12-01): waypoints the ships fly through between the gate and the pads (route_N).
+                int nextRoute = 1;
+                while (MarkerAt(r, "route_" + nextRoute, out _) != null) nextRoute++;
+                Act(interiorPage, T("mbAddRoute", "+ Flight waypoint"), () => { placingMarker = "route_" + nextRoute; BuildInteriorPage(); }, "mbv-add");
+                Note(interiorPage, T("mbRouteNote", "Ships flying in pass the waypoints in order after the gate, then go to their pad; taking off, the same way back. Place them round walls and pillars."));
+            }
             Note(interiorPage, T("mbMarkersUnits", "Room metres from the model's origin (Y up)."));
 
             // ---- model ----

@@ -757,7 +757,7 @@ namespace GoF2Remake.World
             // Remake (phones): at Low detail (the Low preset, Android's default) 6 sprites of 6000 units, not 15 of 10 000:
             // each is an additive layer over the whole screen from 50 m in (CLAUDE.md "Fog sprites at Low").
             bool low = Settings.DetailDistance == 0;
-            fog.Build(Visuals.OriginalBackdrop.Get(fogTex), low ? 6 : 15, low ? 6000f : 10000f, low ? 6000f : 10000f, layout.dustFogTint, 10000f, 5000f, 1000f);
+            fog.Build(Visuals.OriginalBackdrop.Get(fogTex), low ? 6 : 15, low ? 6000f : 10000f, low ? 6000f : 10000f, layout.dustFogTint, 10000f, 5000f, 1000f, 1000f);
             return fog;
         }
 

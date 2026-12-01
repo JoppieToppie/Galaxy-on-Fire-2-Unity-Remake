@@ -64,6 +64,9 @@ namespace GoF2Remake.Modding
         /// <summary>systems.json "traffic": "mod": only mods' ships fly in the system (no game fighters, freighters, capital
         /// ships or GoF2 pirate events).</summary>
         public static bool ModTrafficOnly(int system) => modTrafficSystems.Contains(system);
+        /// <summary>systems.json "traffic": "none": an uninhabited system, no traffic, launches, raids or encounters (it counts
+        /// as ModTrafficOnly too, which keeps the pirate events and cruise encounters out).</summary>
+        public static bool NoTraffic(int system) => noTrafficSystems.Contains(system);
         /// <summary>systems.json "locals": the races / mod races of the system's local fighters (null: its owner).</summary>
         public static List<int> Locals(int system) => systemLocals.TryGetValue(system, out var l) ? l : null;
         /// <summary>systems.json "raiders": the races / mod races that raid the system (null: the game's rule).</summary>
@@ -74,7 +77,7 @@ namespace GoF2Remake.Modding
         {
             Database.Load();   // (the orbits are read with the database, as the station models are: Models)
             var l = new List<(ModInfo, string, List<CustomShipMaterial>)>();
-            foreach (var o in orbits.Values)
+            foreach (var o in orbits.Values.Concat(systemAsteroids.Values))
             {
                 if (o?.owner == null) continue;
                 if (o.containerModel != null) l.Add((o.owner, o.containerModel, o.containerMaterials));

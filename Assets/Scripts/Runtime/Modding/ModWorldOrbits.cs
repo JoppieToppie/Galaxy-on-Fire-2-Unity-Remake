@@ -488,6 +488,12 @@ namespace GoF2Remake.Modding
                 s.ambient = new Color(Mathf.Clamp01((float)aa[0]), Mathf.Clamp01((float)aa[1]), Mathf.Clamp01((float)aa[2]), 1f);
             }
             if (ModJson.Get(o, "skybox") is JToken sb) s.skybox = ParseSkybox(mod, sb, $"{where}: orbit");
+            if (ModJson.Has(o, "dockRange"))
+            {
+                float range = ModJson.Float(o, "dockRange", 0f, where);
+                if (range < 500f) throw new ModJsonException($"{where}: orbit \"dockRange\" must be 500 or more (game units, 20 = 1 m)");
+                s.dockRange = range;
+            }
             if (ModJson.Get(o, "skyRotation") is JToken sr)
             {
                 if (!(sr is JArray ra) || ra.Count != 3 || ra.Any(v => v.Type != JTokenType.Integer && v.Type != JTokenType.Float))

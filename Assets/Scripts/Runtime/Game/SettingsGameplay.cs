@@ -36,6 +36,13 @@ namespace GoF2Remake.Data
         /// <summary>Remake mods: how often an NPC fighter flies one of the mods' ships of its race (Modding.ModTraffic): 0 off,
         /// 1 10 %, 2 25 % (default), 3 50 %.</summary>
         /// <summary>Remake (EventRunnerEncounters): how often random encounters come: 0 off, 1 rare, 2 normal, 3 often.</summary>
+        /// <summary>Remake (a player's suggestion, Discord 2026-11-14 "New wanted individuals"; WantedHunt): the Most Wanted
+        /// criminals get threat tiers, tougher fights, escapes and new faces once a board is cleared. Off = the original's.</summary>
+        public static bool WantedRework { get => GetBool("wantedRework", false); set => SetBool("wantedRework", value); }
+        /// <summary>Remake (Discord "Random NPCs using jumpgates"): ships and convoys come and go through the orbit's jumpgate
+        /// (World.TrafficGate). Per game, part of the remake extras (off in a vanilla game); in multiplayer the rules of the
+        /// game running the orbit's traffic count.</summary>
+        public static bool GateTraffic { get => HasSavedRule(SavedGameRules.GateTraffic); set => SetSavedRule(SavedGameRules.GateTraffic, value); }
         public static int RandomEncounters { get => Mathf.Clamp(Mathf.RoundToInt(Get("randomEncounters", 2)), 0, 3); set => Set("randomEncounters", Mathf.Clamp(value, 0, 3)); }
         public static int ModShipTraffic { get => Mathf.Clamp(Mathf.RoundToInt(Get("modShipTraffic", 2)), 0, 3); set => Set("modShipTraffic", Mathf.Clamp(value, 0, 3)); }
         public static float ModShipTrafficChance => ModShipTraffic switch { 1 => 0.1f, 2 => 0.25f, 3 => 0.5f, _ => 0f };
@@ -61,7 +68,7 @@ namespace GoF2Remake.Data
             foreach (var c in World.OrbitScale.Choices) if (Mathf.Abs(c - v) < Mathf.Abs(best - v)) best = c;
             return best;
         }
-        public static bool PirateEvents { get => GameHooks.SessionRule != null && GameHooks.SessionRule(R.PirateEvents, out bool on) ? on : HasSavedRule(SavedGameRules.PirateEvents); set => SetSavedRule(SavedGameRules.PirateEvents, value); }
+        public static bool RandomEvents { get => GameHooks.SessionRule != null && GameHooks.SessionRule(R.RandomEvents, out bool on) ? on : HasSavedRule(SavedGameRules.RandomEvents); set => SetSavedRule(SavedGameRules.RandomEvents, value); }
         /// <summary>Remake (players' suggestion): the Kaamo Club mechanics sell their upgrade again, the price doubling per
         /// level (LoungeChat.ModPrice); off = the original's one of each. Levels already fitted stay either way. A session
         /// rule.</summary>
@@ -100,6 +107,12 @@ namespace GoF2Remake.Data
         /// <summary>Remake (a players' request): the player's own bomb, mine and shock blasts hurt the player's ship on every
         /// difficulty (WeaponSystem.OnIgnited). Off = the original: only on Extreme (BombGun::update's hardcore check).</summary>
         public static bool OwnBlastDamage { get => GetBool("ownBlastDamage", false); set => SetBool("ownBlastDamage", value); }
+        /// <summary>Remake option (a Discord request, 2026-12-01: "mount on all hardpoints"): one kind of missile on several
+        /// secondary hardpoints, their rounds shared and fired in turn (PR #376's rule, Hangar.DuplicateSecondaryMountAllowed).
+        /// Single player only: in a session a mod's "multipleSecondaryMounts" decides, as for everyone.</summary>
+        public static bool SpreadSecondaries { get => !NetSession.Active && GetBool("spreadSecondaries", false); set => SetBool("spreadSecondaries", value); }
+        /// <summary>A missile may go on several secondary hardpoints: a mod says so, or the option above.</summary>
+        public static bool MultipleSecondaryMounts => Modding.ModContent.MultipleSecondaryMountsEnabled || SpreadSecondaries;
         /// <summary>Remake (players' request 2026-11-10, the scanner thread): a mark where the primaries' shots meet the locked
         /// ship (UI.CombatView, TurretTargeting.Intercept). Off = the original: aim by eye.</summary>
         public static bool TargetLead { get => GetBool("targetLead", false); set => SetBool("targetLead", value); }
@@ -125,6 +138,9 @@ namespace GoF2Remake.Data
         /// <summary>Remake (the multiplayer career): medals are awarded in sessions too, kept in the profile. Off = the
         /// remake's earlier rule, none in sessions. A session rule.</summary>
         public static bool SessionMedals { get => Rule(R.SessionMedals, "sessionMedals", true); set => SetRule(R.SessionMedals, "sessionMedals", value); }
+        /// <summary>Remake (multiplayer, Data.FactionBounties): a race posts bounties on pilots who destroyed many of its ships
+        /// at enemy standing, paid to the player who destroys them. A session rule.</summary>
+        public static bool FactionBounties { get => Rule(R.FactionBounties, "factionBounties", true); set => SetRule(R.FactionBounties, "factionBounties", value); }
         /// <summary>Remake (players' request 2026-11-13, lasers in PvP): the beams' auto-aim (WeaponSystem.BeamTarget) takes
         /// other players' ships too. On = as before (the original has no players); a session rule, set by the host.</summary>
         public static bool BeamAimPlayers { get => Rule(R.BeamAimPlayers, "beamAimPlayers", true); set => SetRule(R.BeamAimPlayers, "beamAimPlayers", value); }
@@ -208,19 +224,18 @@ namespace GoF2Remake.Data
         }
         /// <summary>The Gameplay options that change how the game plays are the session's in multiplayer (NetRules), else the
         /// player's own.</summary>
-        static bool Rule(int bit, string key, bool fallback) => GameHooks.SessionRule != null && GameHooks.SessionRule(bit, out bool on) ? on : GetBool(key, fallback);
-        static void SetRule(int bit, string key, bool value) { SetBool(key, value); GameHooks.RuleChangedByHost?.Invoke(bit, value); }
+        static bool Rule(string rule, string key, bool fallback) => GameHooks.SessionRule != null && GameHooks.SessionRule(rule, out bool on) ? on : GetBool(key, fallback);
+        static void SetRule(string rule, string key, bool value) { SetBool(key, value); GameHooks.RuleChangedByHost?.Invoke(rule, value); }
         /// <summary>The player's own values of the session rules (a player host's start, NetRules).</summary>
-        static bool HasSavedRule(SavedGameRules rule) => (Session.GameRules & rule) != 0;
-        static void SetSavedRule(SavedGameRules rule, bool on) =>
-            Session.GameRules = on ? Session.GameRules | rule : Session.GameRules & ~rule;
+        static bool HasSavedRule(RuleSet rule) => Session.GameRules.HasAny(rule);
+        static void SetSavedRule(RuleSet rule, bool on) => Session.GameRules = Session.GameRules.With(rule, on);
         internal static bool LegacyKaamoStacking => GetBool("kaamoStacking", false);
         internal static int LegacyKaamoLimit => R.ClampKaamoLevel(Mathf.RoundToInt(Get("kaamoMaxLevel", R.DefaultKaamoLevel)));
         internal static bool LegacyKaamoCardAvailable => Mathf.RoundToInt(Get("kaamoVip", KaamoVipOff)) != KaamoVipOff;
-        internal static SavedGameRules LegacySaveRules()
+        internal static RuleSet LegacySaveRules()
         {
             var rules = SavedGameRules.None;
-            if (GetBool("pirateEvents", false)) rules |= SavedGameRules.PirateEvents;
+            if (GetBool("pirateEvents", false)) rules |= SavedGameRules.RandomEvents;
             if (GetBool("capitalShips", false)) rules |= SavedGameRules.CapitalShips;
             if (GetBool("derelictWrecks", false)) rules |= SavedGameRules.DerelictWrecks;
             if (GetBool("cloakBay", false)) rules |= SavedGameRules.CloakBay;
@@ -229,11 +244,11 @@ namespace GoF2Remake.Data
             if (GetBool("tutorialHints", false)) rules |= SavedGameRules.Tutorials;
             return rules;
         }
-        public static int LocalRules()
+        public static RuleSet LocalRules()
         {
-            int m = 0;
+            var m = RuleSet.Empty;
             if (GetBool("cloakLosesPursuers", false)) m |= R.CloakLosesPursuers;
-            if (HasSavedRule(SavedGameRules.PirateEvents)) m |= R.PirateEvents;
+            if (HasSavedRule(SavedGameRules.RandomEvents)) m |= R.RandomEvents;
             if (HasSavedRule(SavedGameRules.CapitalShips)) m |= R.CapitalShips;
             if (GetBool("informerOriginalRule", true)) m |= R.InformerOriginalRule;
             if (Session.StackKaamoUpgrades) m |= R.KaamoStacking;
@@ -248,6 +263,7 @@ namespace GoF2Remake.Data
             if (GetBool("sessionMedals", true)) m |= R.SessionMedals;
             if (GetBool("sessionCrew", true)) m |= R.SessionCrew;
             if (GetBool("sessionFacilities", true)) m |= R.SessionFacilities;
+            if (GetBool("factionBounties", true)) m |= R.FactionBounties;
             if (GetBool("beamAimPlayers", true)) m |= R.BeamAimPlayers;
             if (GetBool("es2Aiming", false)) m |= R.Es2Aiming;
             if (GetBool("es2NpcFlight", false)) m |= R.Es2NpcFlight;
@@ -286,10 +302,20 @@ namespace GoF2Remake.Data
         /// <summary>Remake: the base game's Khador Slipstream (gof2:khador_slipstream, Shop.SlipstreamOff); off = the game without
         /// it: Khador doesn't offer its blueprint and a mounted one neither cruises nor leaves the system. Mod drives keep theirs.</summary>
         public static bool KhadorSlipstream { get => HasSavedRule(SavedGameRules.KhadorSlipstream); set => SetSavedRule(SavedGameRules.KhadorSlipstream, value); }
+        /// <summary>Remake (Data.Recapture): bar visitors offer Recapture missions (with CapitalShips too). Off: the original's freelance roll.</summary>
+        public static bool RecaptureMissions { get => HasSavedRule(SavedGameRules.Recapture); set => SetSavedRule(SavedGameRules.Recapture, value); }
         /// <summary>Remake (players' request 2026-10-28, the user's 2026-11-29): the base game's Ka'ruuk stasis cradle
         /// (gof2:karuuk, Shop.CradleOff), Vossk shops' equipment that slows the volatile goods' build-up; off = the game
         /// without it: no shop or loot has it and a mounted one does nothing. Chosen per game, like the Slipstream.</summary>
         public static bool StasisCradle { get => HasSavedRule(SavedGameRules.StasisCradle); set => SetSavedRule(SavedGameRules.StasisCradle, value); }
+        /// <summary>Remake (Discord "Conflict zones and invasions", 2026-12): the fleet battles (Capital ships rule) as known
+        /// conflict zones, most often on the Terran-Vossk front, marked on the star map (Data.ConflictZones); off = the 3 %
+        /// roll per orbit. Per game, part of the remake extras; single player only (a session keeps the roll).</summary>
+        public static bool ConflictZones { get => HasSavedRule(SavedGameRules.ConflictZones); set => SetSavedRule(SavedGameRules.ConflictZones, value); }
+        /// <summary>Remake (2026-12-01): the base game's Masquerade cargo spoofers (Data.CargoSpoof); off = the game without
+        /// them: no shop or loot has them (CargoSpoof.Off) and a mounted one fools no scan (CargoSpoof.ChanceOf). Per game; in a
+        /// session each pilot's own game's rule (it only changes what that pilot's hold shows).</summary>
+        public static bool CargoSpoofer { get => HasSavedRule(SavedGameRules.CargoSpoofer); set => SetSavedRule(SavedGameRules.CargoSpoofer, value); }
         /// <summary>Remake (the user's design 2026-11-29): the crew (Data.Crew): bar pilots kept, equipped and paid by flight
         /// time, who level up and die for good; off = the original's bar wingmen only. Per game; single player only.</summary>
         /// <summary>Remake (the user's request 2026-11-30, crew in multiplayer): in a session the session's rule "crew" (on by
@@ -325,6 +351,14 @@ namespace GoF2Remake.Data
             }
             return 2;
         }
+        /// <summary>How many gameplay rules differ from the Original experience (the New game page's "n changed").</summary>
+        public static int GameplayRulesChanged()
+        {
+            int n = 0;
+            foreach (var value in ExperiencePresets.ForScope(false))
+                if (!Mathf.Approximately(StoredScopedValue(value), value.Original)) n++;
+            return n;
+        }
         static float StoredScopedValue(ExperiencePresets.Value value) => value.Key switch
         {
             "shipCollision" => LocalCollision,
@@ -353,11 +387,11 @@ namespace GoF2Remake.Data
         }
         static void NotifyExperienceRules()
         {
-            int rules = LocalRules();
-            foreach (int bit in new[] { R.CloakLosesPursuers, R.InformerOriginalRule,
-                                        R.KaamoKeepsEquipment, R.EmpBreaksCloak, R.SmarterNpcTargeting, R.NpcMissiles, R.NpcShields, R.SystemScaling,
-                                        R.Es2Aiming, R.Es2NpcFlight, R.SmepFighterAi, R.DogfightOriginal, R.DogfightEvery, R.DogfightEs2 })
-                GameHooks.RuleChangedByHost?.Invoke(bit, (rules & bit) != 0);
+            var rules = LocalRules();
+            foreach (string rule in new[] { R.CloakLosesPursuers, R.InformerOriginalRule,
+                                            R.KaamoKeepsEquipment, R.EmpBreaksCloak, R.SmarterNpcTargeting, R.NpcMissiles, R.NpcShields, R.SystemScaling,
+                                            R.Es2Aiming, R.Es2NpcFlight, R.SmepFighterAi, R.DogfightOriginal, R.DogfightEvery, R.DogfightEs2 })
+                GameHooks.RuleChangedByHost?.Invoke(rule, rules.Has(rule));
             int collision = LocalCollision;
             GameHooks.RuleChangedByHost?.Invoke(R.PreciseShipCollision, collision == R.CollisionExact);
             GameHooks.RuleChangedByHost?.Invoke(R.OriginalCollision, collision == R.CollisionOriginal);

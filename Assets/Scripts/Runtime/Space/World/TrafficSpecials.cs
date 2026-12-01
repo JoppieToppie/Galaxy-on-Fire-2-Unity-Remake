@@ -122,6 +122,67 @@ namespace GoF2Remake.World
                 damageAfterSurrender = 0;
                 WantedBoard.OnSurrender(db, w.index, StationIndex);
             }
+            if (w != null && WantedHunt.On && !wantedSurrendered && wantedShip.alwaysEnemy) { UpdateWantedEscape(w); UpdateWantedChatter(w); }
+        }
+        /// <summary>Remake option "Reworked Most Wanted" (Data.WantedHunt): the criminal talks on the radio in the fight, by its
+        /// personality, paced like a person (WantedHunt.FightRadio: a few lines a fight, long uneven pauses, never over other
+        /// radio, never the same line twice). Traffic reports a big hit it took and an escort lost. Silent once it started its
+        /// jump; a mod's criminal says nothing here.</summary>
+        void UpdateWantedChatter(WantedData w)
+        {
+            if (WantedHunt.PersonalityOf(w) == WantedHunt.Personality.None) return;
+            float now = Time.time, hull = wantedShip.Hp.hull, max = wantedShip.Hp.maxHull;
+            if (wantedPrevHull >= 0f && wantedPrevHull - hull >= max * WantedHunt.BigHitShare) wantedRadio.BigHit(now);
+            wantedPrevHull = hull;
+            int escorts = 0;
+            foreach (var s in Ships) if (s.Spec.wantedEscortOf == wantedShip.Spec.wantedIndex && s.Target.Alive) escorts++;
+            if (wantedEscortsAlive >= 0 && escorts < wantedEscortsAlive) wantedRadio.EscortLost(now);
+            wantedEscortsAlive = escorts;
+            if (wantedEscapeTried) return;
+            bool playerHurt = Player != null && Player.Alive && Player.hitpoints != null && Player.hitpoints.HullFraction < 0.5f;
+            var line = wantedRadio.Next(now, chatter != null || chatterQueue.Count > 0, hull < max / 2f, playerHurt);
+            if (line != null && WantedHunt.Say(w, line.Value) is string text) chatterQueue.Enqueue(CriminalSays(w, text, null));
+        }
+        /// <summary>Remake option "Reworked Most Wanted" (Data.WantedHunt): once, below a quarter of its hull, a criminal who may
+        /// run (not the storyline pair, from tier 2) charges a jump drive; alive when it is charged, it jumps away (no bounty, no
+        /// crate) and the board counts the escape (WantedBoard.OnEscaped: tougher, a higher bounty, elsewhere).</summary>
+        void UpdateWantedEscape(WantedData w)
+        {
+            if (wantedEscapeAt < 0f)
+            {
+                if (wantedEscapeTried || wantedShip.Hp.hull > wantedShip.Hp.maxHull * WantedHunt.EscapeShare(w)
+                    || !WantedHunt.CanEscape(w, WantedHunt.Tier(db, w))) return;
+                wantedEscapeTried = true;
+                wantedEscapeAt = Time.time + WantedHunt.EscapeChargeSeconds;
+                WantedRadio();
+                chatterQueue.Enqueue(CriminalSays(w, WantedHunt.Say(w, WantedHunt.Line.Escape), null));
+                chatterQueue.Enqueue(new Chatter { text = WantedHunt.EscapeWarning, speakerId = 0, speaker = Localization.Get(1597) });
+                return;
+            }
+            // the jump as a retreating capital ship's (CapitalRetreat): the Khador Drive's charge sound in its last
+            // CapitalRetreat.ChargeMs, then the khador_jump flash ahead of its bow and the drive's sound as it pushes into it
+            var assets = GoF2Remake.UI.StarMapAssets.Load();
+            if (!wantedChargeHeard && Time.time >= wantedEscapeAt - CapitalRetreat.ChargeMs / 1000f)
+            {
+                wantedChargeHeard = true;
+                if (assets != null) Sfx.PlayAt(assets.jumpgateCharge, wantedShip.transform.position);
+            }
+            if (Time.time < wantedEscapeAt) return;
+            wantedEscapeAt = -1f;
+            var t = wantedShip.transform;
+            // sized to the ship: the fx suits a 70 m hull (CapitalRetreat), a fighter's flash at full size crossed the screen
+            float length = Mathf.Max(10f, Modding.ModTraffic.HullLength(wantedShip.Spec.ship) * wantedShip.Spec.HullScale);
+            var at = t.position + t.forward * length * 2f;
+            var fx = SystemJump.SpawnKhadorFx(assets, at, Quaternion.LookRotation(t.forward, t.up), out float fxMs);
+            if (fx != null)
+            {
+                fx.transform.localScale *= Mathf.Clamp(length / WantedJumpFxMeters, 0.25f, 1f);
+                Destroy(fx, fxMs / 1000f + 0.5f);
+            }
+            if (assets != null) Sfx.PlayAt(assets.khadorDrive, at);
+            wantedShip.JumpOut();   // (State 6: faster and faster along its bow into the flash, then gone)
+            WantedBoard.OnEscaped(db, w.index, StationIndex);
+            GameHooks.FlightMessage?.Invoke(WantedHunt.Escaped(w.name));
         }
         /// <summary>Level::uncoverWanted 0xd63ac: it and its escort turn on the player; the uncover line (or the storyline talk).</summary>
         void UncoverWanted()
@@ -134,7 +195,11 @@ namespace GoF2Remake.World
             if (w.index == 0) { WantedLine(3134, -1, w); WantedLine(3135, w.index, w); }
             else if (w.index == 1) { WantedLine(3139, -1, w); WantedLine(3140, w.index, w); }
             else WantedLine(3141 + UnityEngine.Random.Range(0, 5), -1, w);
-            if (!string.IsNullOrEmpty(w.taunt)) chatterQueue.Enqueue(CriminalSays(w, w.taunt, null));   // (a mod's "taunt")
+            var taunt = WantedBoard.Taunt(w);   // a mod's "taunt", or the remake's line for the game's own
+            int escapes = WantedHunt.On ? WantedBoard.State(db, w.index)?.escapes ?? 0 : 0;
+            if (escapes > 0) taunt = WantedHunt.Rematch(w, escapes);   // it got away from you before: its personality's greeting
+            if (taunt != null) chatterQueue.Enqueue(CriminalSays(w, taunt, null));
+            if (escapes > 0) chatterQueue.Enqueue(new Chatter { text = WantedHunt.KeithRematch(), speakerId = 0, speaker = Localization.Get(1597) });
         }
         /// <summary>Level::attackWanted 0xd642c: the player's first hit (instead of the friendly-fire rules).</summary>
         public void AttackWanted(NpcShip s, int dmg)
@@ -182,6 +247,9 @@ namespace GoF2Remake.World
             int reward = WantedBoard.OnKilled(db, w.index);
             if (reward > 0) BountyCollected?.Invoke(reward);
             WantedRadio();
+            // remake option "Reworked Most Wanted": its last words by its personality (not the storyline pair's)
+            if (WantedHunt.On && !WantedBoard.IsStoryline(w.index) && WantedHunt.Say(w, WantedHunt.Line.Last) is string last)
+                chatterQueue.Enqueue(CriminalSays(w, last, null));
             WantedLine(3151 + UnityEngine.Random.Range(0, 5), -1, w);   // Level::killWanted: "a job well done"
         }
         /// <summary>Level::createRadioMessage replaces the level's radio list: a wanted message cuts the lines still waiting or

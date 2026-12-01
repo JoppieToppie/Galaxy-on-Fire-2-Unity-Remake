@@ -117,6 +117,7 @@ What mods can do so far:
 **Image formats:** wherever this guide asks for a PNG (icons, portraits, textures and skins, planets, suns, skies, card art,
 the preview), JPG, TGA (uncompressed or RLE), BMP, DDS (DXT1, DXT3, DXT5, ATC or uncompressed; not BC7) and the game's own `.aei`
 files (from the PC, Android or iOS version) work too. PNG stays the safe choice. The Mod Builder's pickers take all of them and store the picture as a PNG.
+Wherever a mod names a texture file, it can also be an animation: a GIF, a video or a sprite sheet (see [Animated textures](#animated-textures)).
 
 ## Where mods go
 
@@ -209,6 +210,7 @@ Every mod needs a `mod.json` at its top level:
 | `tag` | A short tag shown smaller and half transparent after the names of everything the mod adds, so players tell content from different games or packs apart: `"GoF3"` shows "Veteran [GoF3]". Its new ships and items in the hangar, shop, cargo and Kaamo lists, their details, the item window and the status screen; its new systems and stations on the star map and in the docked station's title; its Most Wanted criminals on the board and in the pause menu. A string, or one text per language. One tag per mod: what it only changes (an `override`) keeps its name as it is. |
 | `preview` | The image shown in the Mods screen, PNG or JPG. Default `preview.png`. 16:9 looks best, for example 640 × 360. |
 | `dependencies` | Ids of mods that must be on too, optionally with the lowest version: `["ship_pack", "frontier_systems>=1.2"]`. They are loaded first, turning this mod on turns them on as well, and turning one of them off turns this mod off. See [Building on other mods](#building-on-other-mods). |
+| `animatedTextures` | Images of the mod that are sprite sheets, played as animations wherever the file is used: `{ "textures/glow.png": { "sheet": [4, 2], "fps": 12 } }`. See [Animated textures](#animated-textures). |
 | `multiplayerIgnore` | Files multiplayer doesn't compare: what only changes how the mod looks, or what the game never reads. `"folder/"` means everything in that folder, `*` any characters: `["parts/", "maps/*.png", "icons/", "preview.png", "tools/"]`. With it a lighter phone build of the mod (smaller models and textures under the same names) plays with the PC build. The data always counts, whatever the list says: `mod.json`'s `id`, `version`, `dependencies` and this list, the `.json` files at the mod's root, and everything in `events/`. See [Multiplayer](#multiplayer). |
 
 ## items.json
@@ -341,6 +343,8 @@ energy cells.
 | `miningBeamLook` | 103 | Mining beam: the beam laser whose beam and impact it shows (9, 10, 11 or 228; default 228) |
 | `phaseCloak` | 104 | 1 = a cloak that also phases the ship through objects, shots and explosions while cloaked (see [Phase cloaks](#phase-cloaks)) |
 | `missiles` | 105 | 1 = a gun or turret whose shots are homing missiles (see [Missile turrets and salvos](#missile-turrets-and-salvos)) |
+| `seekNearest` | 203 | 1 = a homing weapon's shots home on the ship nearest each one, friend or foe (your wingmen too), instead of your lock; a tractor beam's hum loops while one flies (the beta's bra launchers, the base game's Exploding Bra) |
+| `scatterShots` | 204 | 1 = a turret fires scatter shells like a scatter gun: they burst near a ship (the proximity fuse) and hurt everything within `blastRadius` (give it one; the turret items have none), with the scatter gun's burst and sound unless the item's fx has an `explosionSound` |
 | `salvoShots` | 106 | Shots fired side by side per trigger (default 1) |
 | `salvoCount` | 107 | Salvos per magazine: after the last one comes `reloadMs` (default 1) |
 | `salvoGapMs` | 108 | Time between the salvos of one magazine (ms) |
@@ -382,6 +386,9 @@ energy cells.
 | `missileDefenseCycleMs` | 187 | Optional delay in milliseconds after an auto turret's defense shot reaches the projectile before it is destroyed (0 = destroy on arrival). The largest mounted value applies. |
 | `missileDefenseCapacity` | 188 | Optional maximum number of incoming projectiles point defense can engage at once. Positive values from mounted defense items are added; omit it or set 0 on any mounted defense item for unlimited capacity. |
 | `volatileDamping` | 145 | Slows how fast volatile goods (Supernova's unstable cargo) build up toward exploding, in percent: 50 halves every source (steering, boosting, dodges, shots, hits, asteroids, your own bombs), 100 stops it. Any mounted item can carry it; the best one counts. |
+| `repairHullMs`, `repairArmorMs` | 146, 147 | Repair bots: the time to repair one hull point, and two armor points once the hull is full (ms). Unset, the bot repairs at its base's rate: Ketar Repair Bot 600 / 1000, Ketar Repair Bot II 420 / 700. `"repairHullMs": 200` = 5 hull a second |
+| `injectorRate` | 148 | Shield injectors: shield points refilled a second. Unset, the original's 150 a second (at least 1 a frame) |
+| `cargoSpoof` | 149 | A cargo spoofer (equipment; one per ship): the chance in percent that a customs scan of the hold is fooled (the missions' `spoofed`), and other players' cargo scanners read the whole hold's tonnage as Basic Food. Its own category ("Cargo spoofer"). |
 | `cruiseSpeed` | 133 | A cruise drive's speed factor in hundredths (400 = x4; > 0 makes an item based on the Khador Drive a cruise drive, see [Cruise drives](#cruise-drives)) |
 | `interstellar` | 135 | 1: the mounted cruise drive also flies the space between the systems ([Cruise drives](#cruise-drives)) |
 | `cruiseRange` | 134 | Cruise drive: the distance one leg of energy cells buys (game units, 20 per metre; default 60000 = 3 km) |
@@ -921,6 +928,21 @@ With a sprite or model:
 | `alongFlight` | Sprites: stretched along the direction it flies and turned about it to face the camera, like a laser bolt, instead of a round sprite. Use with `stretch`. |
 | `stretch` | Sprites: its length as a multiple of `size` (a 64 x 256 PNG wants `4`). Default 1. |
 | `rotate` | Models: `[x, y, z]` degrees, when the model doesn't point forward (+Z). |
+| `sprite` as a list | `"sprite": ["fx/flash_a.png", "fx/flash_b.png", "fx/flash_c.png"]`: one of them per shot, at random, or in turn with `"order": "cycle"`. They share the part's other fields. |
+| `sheet` | Sprites: the PNG is a sprite sheet, `[columns, rows]` of frames read row by row from the top left. Without `fps` they play once over the part's `lifetime`; with `"fps": 24` they loop at that pace from the shot (a projectile needs `fps`: it has no lifetime). `"randomFrame": true` shows one frame at random per shot (with `fps`: where it starts). Several sheets in a `sprite` list: a random animation per shot. |
+| `randomRoll` | Each shot turned about its facing axis by a random multiple of this many degrees: `90` gives the four turns of the game's muzzle flashes, `1` any angle. |
+| `colorOverLife` | Over the `lifetime`: `[r, g, b, r, g, b, ...]` colours spread evenly from start to end, times its `color`. |
+| `alphaOverLife` | Over the `lifetime`: opacities 0 to 1 spread evenly (`[0, 1, 1, 0]` fades in and out), in place of `fade`. |
+| `sizeOverLife` | Over the `lifetime`: sizes spread evenly, times its size (and `grow`). |
+| `emitters` | Particles with the part: a list of emitters, or a JSON file in the mod holding `{ "emitters": [ ... ] }`, exactly as a ship's [`deathFx`](#shipsjson) (`image`, `sheet` / `frames` / `randomFrame`, `bursts`, `rate`, `life`, `size`, `speed`, `spin`, `colorOverLife`, ...). They start again with every shot or hit; a fast gun's sparks overlap. They also work without a sprite or model (`{ "emitters": [...] }`: only particles) and on the original's part (`{ "scale": 1, "emitters": [...] }`). Light emitters are left out on weapons. |
+
+A muzzle flash with three sheets, turned in quarter turns, sparks flying off:
+
+```json
+"muzzle": { "sprite": ["fx/flash_a.png", "fx/flash_b.png", "fx/flash_c.png"], "sheet": [4, 1], "lifetime": 120,
+            "randomRoll": 90, "colorOverLife": [1, 1, 1, 1, 0.4, 0.1],
+            "emitters": [ { "image": "fx/spark.png", "bursts": [0, 8], "life": [0.2, 0.4], "size": [30, 60], "speed": [800, 1600] } ] }
+```
 
 **Beam lasers** (an item based on the M6 A3 "Wolverine" family's beams: 9, 10, 11 or 228): the projectile is the beam
 itself, drawn from the gun to the beam's reach. A `sprite` there runs the whole length of the beam, `size` units wide,
@@ -1006,7 +1028,7 @@ A list of entries, like items.json: `"id"` adds a ship, `"override"` changes one
 | `icon` | The shop icon, a PNG of 180 x 88 like the originals (the ship on the plate), or one of the game's (`"gof2:ship_028"`). None = the Phantom's (on a game model: that ship's). |
 | `mounts` | Where guns and exhausts sit, in game units from the ship's centre (x toward the pilot's left, y up, z forward): `slotType` 0 primary gun, 1 secondary, 2 turret (optional `"turretScale": 2.5` multiplies this mount's turret model size; 1 = default, 0.01–1000 supported; `"turretUp": [x, y, z]` is the way its base faces, in the same axes: `[0, 1, 0]` on top (the default), `[0, -1, 0]` under the hull (or `"upsideDown": true`), `[1, 0, 0]` / `[-1, 0, 0]` the left / right side, `[0, 0, 1]` the nose, or any slant; the Mod Builder sets it from the hull's surface where you place the turret), 3 engine exhaust (the flame and its particles; `turretAngles[0]` sizes the particles; `"glowColor": [r, g, b]` (0 to 1) colours that exhaust's flame and its exhaust particles; `"glowSize": [halfWidth, halfHeight, length]` (game units) makes the flame an ellipse of that size, its flared ring `length` behind the nozzle; `"glowShape"` gives it another outline in that box: `"round"` (the default), `"rounded"` (a rectangle with rounded corners), `"square"` (a square or, with a different half width and half height, a rectangle), `"hexagon"`, `"diamond"` or `"triangle"`). |
 | `hangarHeight` | How high its pivot sits above the hangar pad, in game units (the originals 140 to 400). A customizable ship's is measured from its build instead. |
-| `mounts` | Where guns and exhausts sit, in game units from the ship's centre (x right, y up, z forward): `slotType` 0 primary gun, 1 secondary, 2 turret (`"upsideDown": true` hangs it under the hull; `"builtIn": true`: the ship's own turret, no turret model of the game on it, the mounted turret item firing from this point; a customizable ship's primary / secondary mounts may also carry `"rotation"`, see [Customizable ships](#customizable-ships)), 3 engine exhaust (the flame and its particles; `turretAngles[0]` sizes the particles; `"glowColor": [r, g, b]` (0 to 1) colours that exhaust's flame and its exhaust particles; `"glowSize": [halfWidth, halfHeight, length]` (game units) makes the flame an ellipse of that size, its flared ring `length` behind the nozzle; `"glowShape"` gives it another outline in that box: `"round"` (the default), `"rounded"` (a rectangle with rounded corners), `"square"` (a square or, with a different half width and half height, a rectangle), `"hexagon"`, `"diamond"` or `"triangle"`; with `engineFx`, `"fxScale"` sizes that exhaust's effect and `"rotation"` turns the way it blows, as a weapon mount's below;
+| `mounts` | Where guns and exhausts sit, in game units from the ship's centre (x right, y up, z forward): `slotType` 0 primary gun, 1 secondary, 2 turret (`"upsideDown": true` hangs it under the hull; `"builtIn": true`: the ship's own turret, no turret model of the game on it, the mounted turret item firing from this point; a customizable ship's primary / secondary mounts may also carry `"rotation"`, see [Customizable ships](#customizable-ships)), 3 engine exhaust (the flame and its particles; `turretAngles[0]` sizes the particles; `"glowColor": [r, g, b]` (0 to 1) colours that exhaust's flame and its exhaust particles; `"glowSize": [halfWidth, halfHeight, length]` (game units) makes the flame an ellipse of that size, its flared ring `length` behind the nozzle; `"glowShape"` gives it another outline in that box: `"round"` (the default), `"rounded"` (a rectangle with rounded corners), `"square"` (a square or, with a different half width and half height, a rectangle), `"hexagon"`, `"diamond"` or `"triangle"`; `"rotation"` turns the nozzle (its glow, flame and particles, any exhaust style), as a weapon mount's below, for a nozzle that sits at an angle; with `engineFx`, `"fxScale"` sizes that exhaust's effect;
 `"outline": [x0, y0, x1, y1, ...]` the nozzle's shape seen from behind, game units around the mount, for the [exhaust
 styles](#exhaust-styles)), 4 manoeuvring jet (`"direction": [x, y, z]`, the way it blows in the same axes: a short jet fires whenever the ship strafes, rises, sinks or reverses against it, and with no input the jets blowing along the ship's drift fire to brake it, like EVERSPACE 2's lateral thrusters; only on the player's ship. Its colour is the hue of the `lateral thruster` colour slot, else of the flames' boost colour, at EVERSPACE 2's own brightness: a slot's `intensity` doesn't change it), 5 booster (a ship with engine flames: EVERSPACE 2's booster socket, its trail and light in `boostColor` while boosting; `"socketScale"` sizes them, as on an exhaust), 6 contrail point (EVERSPACE 2's wing-tip contrails: a white ribbon trailing from the point while boosting and flying nose first, `"socketScale"` its width and, below 1, its faintness; on every ship, `"es2Engine": { "contrails": false }` turns a ship's off), 7 headlight fixture (`"direction": [x, y, z]` the way it shines: a lens flare there while the player's headlights are on (the Headlights key, L), and materials named `Headlight` glow only then; the light itself is the player's one headlight at the nose, on any ship), 8 external docking hardpoint (`"rotation": [x, y, z]` in degrees; a ship needs this as well as an eligible large ship class and a station attachment). |
 | `engineGlowRadius` | Size of the engine flame at each exhaust mount (game units, default 24); a mount's `glowSize` replaces it. |
@@ -1018,6 +1040,7 @@ styles](#exhaust-styles)), 4 manoeuvring jet (`"direction": [x, y, z]`, the way 
 | `lounge` | Optional. A visitor in the Space Lounges sells it: in systems of `systemRace` (-1 = any), from story step `minCampaign` (in free play from rank `minRank`), `chance` % each time a bar fills with new visitors. |
 | `npcTurrets` | Optional, also in an `override`. Turret items (numbers or `"mod:id"`, e.g. `[ 48, "my_mod:flak" ]`) the **NPC** ships of this type carry on its turret mounts (`slotType` 2), the n-th item on the n-th mount: in space they aim and fire by themselves at whatever that ship is hostile to (your own turret model, missiles and salvos included), and parked in a hangar they show them. Items that are no turret, or more items than mounts, give a warning. The game's own NPC ships carry none; the Bloodstar (45) and the Rhino (51) swap their built-in turret for yours. |
 | `dealer` | Optional. The ordinary ship dealers may stock it: `{ "chance": 2, "systemRace": -1, "minTechLevel": 0 }`, `chance` % (decimals allowed) each time a station's dealer list is made, at stations of `systemRace` systems (-1 = any) with at least that tech level (above 10: the tech level 10 stations). Not the special yards (Kothar, Quineros...); Thynome's dealer is an ordinary one, the VoidX added to it once every gold medal is won. |
+| `kaamoDealer` | Optional. `true`: Umnar Zoboon, the Kaamo Club's ship dealer, may offer it beside his six (once the club is the player's; a bare hull into the club's storage at its `price`), while its `available` condition holds and the player neither flies nor stores it. |
 | `traffic` | Optional. How NPC fighters fly it: `{ "weight": 1, "races": [8] }`. With the Gameplay option "Mod ships in traffic" (Off / 10 / 25 % (default) / 50 %) that share of the game's NPC fighters (patrols, raiders, pirates, escorts, guards) fly one of the mods' ships of their race instead, picked by `weight` (0 = never); `races` are the races whose fighters fly it (0 Terran, 1 Vossk, 2 Nivelian, 3 Midorian, 8 pirates, 9 Void, or [races](#races); default its own `race`). A mod race's fighters always fly one of the mods' ships, whatever the option. Only ships up to 150 m long, available now (`available`), with their model loaded. Their hull and guns stay those of the fighter they replace. Freighters and capital ships aren't replaced, and a [campaign's](#campaigns) `trafficShips` win. A [customizable ship](#customizable-ships)'s NPCs each fly a random build of it (parts the type may fit, a tier, one of the kit's colour presets or random palette colours, now and then a skin); `"randomBuild": false` keeps them to its default build. The builds use the parts already loaded, and every docking loads a few more in the background, so the variety grows as you play. `"boss": true` makes it a boss hull instead: it never flies as an ordinary fighter, and the pirate bosses (Pirate outposts and bosses, the Pirate activity board) fly it at the same option's chance, up to 400 m long; give it `npcTurrets` to arm its turret mounts. Their hull, guns and escorts stay the pirate boss's. `"capital": "battleship"` or `"freighter"` makes it a capital ship instead, see [Capital ships and freighters](#capital-ships-and-freighters). `"role"` gives it a part in a fight, after EVERSPACE 2's drones: `"sniper"` fires from twice as far; `"detonator"` holds its fire, flies into its target and blows up within 72 m, hitting every ship within 360 m for 1.8 seconds of its gun's fire (EVERSPACE 2's); `"webber"`'s hits slow your ship to 40 % speed for 4 to 5 s; `"shieldCharger"` holds its fire and repairs about 5 % a second of the hull of its race's ships within 1.5 km; `"armorLink"` holds its fire and links its nearest such ship, which then takes three quarters of the damage and repairs about 1.6 % of its hull a second (EVERSPACE 2's armour buff over GoF2's hull-only NPCs); `"antiMissile"` holds its fire and shoots down one of your missiles every quarter second within 2.9 km; `"jumpSuppressor"` holds its fire and, while it flies hostile in the orbit, your Khador Drive won't charge (it does once the drone is gone); `"lootDrone"` holds its fire and carries 4 to 7 pieces of loot: once hit or once you come near, it flees from you, charges its jump drive 5 to 10 s later and is gone 6 s after that with what it still carries (an EMP makes the charge start over); each time its hull falls far enough (about a share for each piece, the first at its first hit) a piece pops out in a crate of its own, and the rest drop when it dies. `"pursuer"` (Chorus's Guilt) can't be harmed and never fires: it goes after you, slowing to half your speed within 290 m and stopping 70 m short, at 3x its speed within 2.2 km, 5x within 3.6 km and 7x within 10.8 km; within 580 m your hull withers (5 % of it a second, past the shield), and within 5.4 km the screen darkens and drains of colour as it nears. It never flies in the traffic: send it with npcships.json or a story's event graph; an event graph's order (move it, have it follow or flee) or hold stops its pursuit, wither and darkening while it lasts, and resuming it sets it on you again (Chorus parks Guilt that way in its missions). A loot drone never flies as an ordinary fighter: the cruise drive's `lootdrone` encounter flies it (see [Cruise drives](#cruise-drives)). `"loot": [ { "item": "155", "chance": 0.2, "min": 1, "max": 3 } ]` is what its NPCs drop besides their cargo, each entry by its chance (0-1), `min` to `max` of the item (a reference as text: `"155"` or `"mod:id"`), at most `"lootDrops"` of them (0 = any number), in a crate a kind; a Void ship's too, which carries no cargo. `"ai": "es2"` makes them fight EVERSPACE 2's way instead with the same option ("ES2 for all" for every fighter): runs past you to a point 45 to 85 m beside you (scaled 3.6x like the ES2 ships), then 6.5 seconds of gaining distance (a fifth of the time circling at 500 m first, else zig-zagging away to 400 m), evading when you sit on their tail (zig-zag, a barrel roll except on Easy, or turning to fight) and fleeing once for up to 20 seconds below a fifth of their hull. `"evade"` (0-1) is a GoF3 hull's base chance of its evasive roll (GoF3's evadeChanceBase: 0 for scouts and tier 1-2 hulls, 0.33 for fighters, the default, 1 for gunships), capped by the difficulty (none on Easy, 0.15 Normal, 0.25 Hard, 0.66 Extreme). `"ai": "chorus"` makes them fight Chorus's way (its fighters' behaviour tree): attack runs at twice the speed, firing from 2.2 km in, until 180 m off or 10 s, then 4 s on past you and 2 s before the next run; a 2 s break to the side when your nose is on them (every 3 s at most), a 5 s run away below half their hull (every 15 s), and when they have fallen 4.3 km behind out of your view for 2 s they jump back to 1.4 km behind you, materializing (their `warpIn`, else a 1 s one); of a crowd on you, the nearest three fire. `"ai": "chorusScout"` flies the same but breaks faster (x1.5) and also as soon as your nose comes within 25 degrees of it inside 500 m; `"ai": "chorusGunship"` flies in at twice the speed to 600 m, then holds there as a turret, turning to you and firing, until you are past 800 m. `"ai": "chorusDrone"` and `"chorusSwarm"` keep their distance instead (the Omen's): in to 200 m (a drone, fast) or 400 m (a swarm), then hanging off at about 400 m facing you and firing, darting away when you come within 100 or 150 m; drones jump back like the fighters, a swarm runs away below half its hull. `"ai": "gof3"` makes its NPC fighters fight Galaxy on Fire 3's way while the Gameplay option "NPC dogfighting" is "Mod hulls' own" (the default; "GoF3 for all" does it for every fighter, "Original" for none): attack runs of 8 to 13 seconds that end by veering off for 5 to 6 seconds (or holding back for 2) instead of circling you, now and then 8 seconds on your tail at 1.6 times the speed or 4 to 6 seconds just ahead of your nose holding fire (bait), shots led to where you will be with an aim that settles in half a second, and a barrel roll away from a hit (1.8 seconds, the first 1.5 invulnerable; on Normal 15 % of the hits, Hard 25 %, Extreme 33 %, Easy never, a boss 66 %); a system's local patrol flies in a V behind its first fighter until a fight breaks it up. `"devices": [ ... ]` gives its NPCs the devices a Most Wanted criminal can have, in the same format (see the boss devices under Most Wanted, below: mine layers, clouds, shields and the rest), used whenever they fight you, without the criminals' warnings on the HUD; a `mineLayer` with a `layBehind` below 0 throws its mine ahead of the nose (GoF3's kamikazes throw one at you and lay others behind them). Not on wingmen. `"secondaries": [ { "item": "mod:missiles", "minRank": 6, "maxRank": 17, "share": 25, "factor": 1 } ]` gives its NPCs a second weapon (missiles or another gun) as the Most Wanted criminals carry one: the first entry an NPC carries as it comes, while your rank is within `minRank` / `maxRank` and for `share` % of them (default 100), its damage x `factor`. `"primaries": [ { "item": "mod:gun", "factor": 0.6, "reloadMs": 200 } ]` (with the same `minRank` / `maxRank` / `share`) replaces their main gun's look and rate: fired every `reloadMs` (0 = the game's NPC rate), its damage a second `factor` times the game's NPC gun at the same level (so a faster gun hits softer per shot); a Most Wanted criminal's own weapon wins. In an `override` only `primaries` and `secondaries` are read, on any ship, the game's own too: `{ "override": 2, "traffic": { "primaries": [ { "item": "mod:laser" } ] } }` arms every NPC flying ship 2 with your laser (a later mod's list wins; `[]` takes them away). |
 | `available` | Optional. A [condition](#conditions) that must hold before it is sold anywhere (dealers and lounges), and before NPCs fly it. |
 | `sounds` | Optional. The ship's own engine and boost sounds, see [Ship sounds](#ship-sounds). |
@@ -1207,6 +1230,43 @@ taken in another of those formats of the same name (`audio/engine.ogg` from `aud
 encode Ogg Vorbis can keep its JSON the same. The volumes are the game's: its
 engine loops play at about 0.27, a booster's start at 0.8, its shots at 0.7. Any sound left out stays the game's.
 
+### Shield look
+
+`"shieldLook"` puts a shield bubble round a ship while it has shield, and flares the whole bubble every time a hit takes
+shield off (the way Halo's shields light up, not a spot where the shot landed). Put it on a ship (a new one, or an
+original through `override`) or on a shield item in items.json: a mounted shield's own look comes first, so different
+shields can look different on the same hull. The original game draws no bubble, so ships without one stay as they were.
+
+```json
+"shieldLook": {
+  "color": [0.3, 0.7, 1.0], "emptyColor": [1.0, 0.25, 0.1], "opacity": 0.15,
+  "texture": "textures/hex.png", "tiling": 4, "scroll": [0, 0.05], "rim": 2, "size": 1,
+  "flare": 1, "flareColor": [0.8, 0.95, 1.0], "flareMs": 400,
+  "breakColor": [1.0, 0.5, 0.2], "breakMs": 500, "breakSound": "shield_down",
+  "restoreMs": 600, "restoreSound": "shield_up"
+}
+```
+
+- `color`: its colour while the shield is full (RGB; values above 1 glow). `emptyColor`: the colour it turns to as the
+  shield drains (left out: it stays `color`). A block needs `color` or `texture`, or it is off.
+- `opacity`: how strongly it shows at rest. 0 hides it until something hits it.
+- `texture`: a PNG in the mod laid round the bubble. White shows, black doesn't, other colours tint it. `tiling`: how many
+  times it repeats from pole to pole (twice that round the middle, so the tiles stay square). `scroll`: how fast it moves,
+  in tiles a second (across, up).
+- `rim`: how much brighter the edges are than the middle (0 = even all over).
+- `size`: its size, 1 = fitted round the ship's model (a little bigger than the hull in every direction).
+- `"shape": "hull"`: instead of a bubble, a shell in the hull's own shape, a little out from it (3 % of the ship's length
+  x `size`), with the same colours, pattern, flares and break. The pattern follows the model's own texture layout. Sharp
+  edges of the model can show a thin seam.
+- `flare`: how bright a hit makes it, on top of `opacity`. `flareColor`: the hit's colour (left out: the bubble's own).
+  `flareMs`: how long the flare takes to fade.
+- `breakColor` / `breakMs`: when the shield runs out, the bubble flares in this colour (left out: the flare's) and swells
+  away over this time. `breakSound`: a sound of the mod's `sounds/` folder, by its name, played then.
+- `restoreMs` / `restoreSound`: when the shield comes back, the bubble fades in over this time, with this sound.
+
+The player, NPC ships of that type and other players' copies in multiplayer all show it. In the Mod Builder it is under
+"Shield look" on the Ship page, and on a shield item's page.
+
 ### materials
 
 To set materials up in the mod instead (paths inside the mod), each entry applies to the renderers whose name contains
@@ -1227,6 +1287,7 @@ To set materials up in the mod instead (paths inside the mod), each entry applie
 | `opacity` | Below 1: glass (see-through, reflections stay bright). |
 | `detailAlbedo`, `detailNormal`, `detailTiling`, `detailNormalScale` | A tiled detail pair (brushed metal ...). |
 | `doubleSided` | Draw both faces (models with one-sided panels). |
+| `gameShading` | `true`: lit like the game's own ships (their hull shader and reflections) instead of the PBR look; for a model on the game's textures (`diffuse`, `normal`, `metallicSmoothness`). Opaque materials only; the other settings above are left out. |
 | `engine` | `true`: its emission (glow) follows the engines: dim at idle, full at full throttle, dark on a ship parked in a hangar (an engine nozzle's glowing surface). |
 | `engineIdle` | With `engine`: its share of the glow at throttle 0, 0 to 1 (default 0). `1` = a steady glow like the game's own engines: lit whenever the engines run (the take-off from the hangar and all flight, whatever the throttle), dark while the ship is parked. |
 | `boost` | `true`: its emission shows only while boosting, fading in and out with the boost (a boost vent); dark otherwise. |
@@ -1992,7 +2053,8 @@ New star systems and their stations. Both are lists: `"id"` adds one, `"override
 |---|---|
 | `id`, `name` | As for items. |
 | `race` | Who owns it: 0 Terran, 1 Vossk, 2 Nivelian, 3 Midorian, or a [mod's race](#races) (`"guild"` or `"mod_id:guild"`). It sets the hangars, bars, music, traffic, shops and the jumpgate (a mod's race: those of its `look`). |
-| `traffic` | `"mod"`: only the mods' ships fly here. No game freighters (the mods' freighters of the system's race take their place, or none), no pirate outposts or bosses, and the raiders are the system's `raiders`. Default: the game's traffic. |
+| `traffic` | `"mod"`: only the mods' ships fly here. No game freighters (the mods' freighters of the system's race take their place, or none), no pirate outposts or bosses, and the raiders are the system's `raiders`. `"none"`: nobody lives here, no ships fly in its orbits at all (no patrols, freighters, raiders, pirate events or encounters; ships your event graphs send still come). Default: the game's traffic. |
+| `asteroids` | The asteroid field of every orbit in the system, written like an orbit's `asteroids` (below): `{ "models": ["rocks/a.glb"], "materials": [...], "type": "ice", "ores": [...] }`, so your rocks are used without listing them on each station. A station's own `orbit.asteroids` still wins, field by field. |
 | `locals` | The races (the game's or mods') whose patrols fly here, e.g. `["guild", "allies"]`. Default: the system's `race`. |
 | `raiders` | The races (the game's or mods') that raid it, e.g. `["gang"]`. Default: the game's pick (pirates, or the system race's enemy). |
 | `pirateHeld` | `true`: pirates hold every station of the system (a station's `orbit` can say otherwise), see the orbit's `pirateHeld`. |
@@ -2012,6 +2074,11 @@ New star systems and their stations. Both are lists: `"id"` adds one, `"override
 | `spaceMusic`, `stationMusic`, `battleMusic` | A mod's track (see [Music](#music)); `battleMusic` one or three. |
 
 Changing a system (`"override"`): `name`, `security`, `visible`, `available`, `sky`, `sunTexture`, `sunColor`, `skybox`, `jumpgate`, the music, and `gates` (added to its routes; links original systems too).
+
+Events and missions can rename a station or a system too: the command `rename [players] <station | system> <number |
+mod_id:id> [new name]` from a graph's **Command** node (or a script's `game.command`), e.g. `rename @a station kepler:port
+Free Port Kepler`, after a faction takes it over or a vendor is bought out. The new name shows everywhere (the star map,
+the station, the autopilot, the missions) and is saved with the game; without a name the place gets its own back.
 
 Events and missions can also show or hide a system themselves: the `system` step (Show / hide a system), the graph's **Show /
 Hide System** node, or the command `system [players] <system> <show | hide | reset>` (the system by number, name or
@@ -2089,6 +2156,7 @@ by hand it looks like this:
 | `collision` | What ships bump into: `"box"` (default, the model's bounds), `"sphere"`, or `"none"`. The player's ship collides with your model's real shape (its meshes, except additive / glow materials); the box or sphere is what NPC fighters steer around. `"none"` turns both off. |
 | `volumes` | Instead of `collision`, your own shapes in game units around the station's centre: `[{ "box": [x, y, z, half x, half y, half z] }, { "sphere": [x, y, z, radius] }]`. Boxes stay axis-aligned, like the originals'. |
 | `interior` | The hangar and bar you see when docked: `"terran"`, `"vossk"`, `"nivelian"`, `"midorian"` (or 0-3). Default: those of its system's race. |
+| `race` | The station's own race, for a system where several races live: its Space Lounge's visitors and sellers are that race's, its hangar and bar too (unless `interior` says otherwise), and the star map shows its emblem beside the planet's name. A race word, 0-3, or a [mod's race](#races). Default: the system's race. |
 | `hangar`, `bar` | Your own hangar / bar room from `interiors.json` (see [Hangars and bars](#hangars-and-bars)): its id, or `"mod_id:interior_id"` for another mod's. `interior` still picks the race whose ships park there. |
 | `planetTexture` | Its own planet: a PNG with transparency (the round planet on a transparent background, its lit side as you like it; 512 x 512 is plenty). Seen big from its own orbit and small from the system's other orbits. Default: the game's texture `planet`. |
 | `planetSphere` | Its planet drawn as a lit 3D sphere in place of the flat picture, with one of EVERSPACE 2's planet looks: `{ "look": "es2Desert" \| "es2GasSmooth" \| "es2Gas" \| "es2Cratered" \| "es2Volcanic" \| "es2Ice" \| "es2Water" \| "es2Earthlike", "maps": { "surface", "normal", "surface2", "normal2", "capNormal", "capColour", "noise", "noise2", "clouds", "cloudsNormal": PNGs in your mod }, "atmosphere": [r, g, b], "colors": [[r, g, b], [r, g, b]], "variation": 0-1 }`. The maps are the ones the look's EVERSPACE 2 material uses, as they are. For the gas giants, `colors` are the two colours its bands go between (for `es2Volcanic`: its rock's and its lava's; `es2Ice`: its ice's; `es2Water`: its water's and its floes'; their clouds drift slowly) (linear, like EVERSPACE 2's: the smooth giant's Color and Color2, the banded one's SecondaryColor and BaseColor) and `variation` turns their hue, so planets sharing maps look different. The sun of its orbit lights it; with `atmosphere` it gets a glowing shell like EVERSPACE 2's, thickest round its edge, its colour turning toward the opposite hue where day meets night. With `"look": "chorus"` it is one of Chorus's planets, drawn by its own shader (the Chorus importer writes these from your copy): `"chorus": { "kind": "surface" | "cheap", "water", "clouds", "macroNormal", "macroThreshold", "roughnessConstant", "shadedSpecular", "simple", "srgb": [maps], "values": { Chorus's parameter: number | [r, g, b] } }`, the maps by role (surface: `terrainNormal`, `macroNormal`, `macroHeight`, `terrainHeight`, `grunge`, `curves`, `clouds`, `cloudsFlow`, `flowNoise`; cheap: `normal`, `diffuse`, `night`, `clouds`), `curves` an image whose rows are the planet's colour curves (elevation, atmosphere, rim); `"chorusAtmosphere": { "values" }` (map `atmosphereCurves`) its atmosphere shell. |
@@ -2181,6 +2249,7 @@ ahead of it; pitch up from the horizon.
 | `station` | `true` a station to dock at (also in an orbit the game keeps empty), `false` no station at all (an empty orbit: nothing to dock at, no station in the autopilot menu), `"nodock"` its model without docking (like the game's wrecked Luur). |
 | `jumpgate` | `true` the jumpgate stands in this orbit, `false` none. Default: in the system's gate orbit only. A gate here takes ships out through the routes; ships coming in through them still arrive in the system's gate orbit (`gateStation`), so keep the gate there. |
 | `jumpgatePosition` | `[x, y, z]`: where the jumpgate stands (the game's: 70 000-120 000 units out). |
+| `dockRange` | How close to the station (game units from its centre, 20 = 1 m) you must be for docking to take you in. Default 16000, or for a station with its own model its size plus 6000. |
 | `arrival` | `[x, y, z]`: where every arrival by travel comes in (a planet jump, the jumpgate, the Khador Drive, a wormhole), facing the station. Default: from the direction of the planet left behind, or the gate. |
 | `asteroids` | `false` no field (the autopilot's "Asteroid field" entry goes too), or `{ "count": 1-300, "centre": [x, y, z], "spread": units across (default 100000; the big ones in 0.6 of it), "type": "rock" \| "void" \| "ice" \| "magma", "ores": [items] }`. `ores` are item numbers or `"mod_id:id"`, or `{ "item": 157, "chance": 3 }` for a weight (default 1); without them the system's ores by distance, like the game's. The game's ores (154-164, 217) give their cores from class A asteroids. `"models": ["rocks/a.glb", ...]` (glTF / GLB files in the mod) draws the asteroids, one at random each, as big as the game's asteroid of that size, with `"materials"` like ships.json's; mining, ores and hits stay the game's. |
 | `fog` | `false` no fog, or `{ "color": [r, g, b] (0..1), "end": units }`: the haze some systems have (the game's end 50 000-150 000). |
@@ -2703,8 +2772,11 @@ mobile station too (the dock rides along). Its markers, beside `pad` and `camera
 Fields: `rise` (metres the take-off climbs first; default 14), `dockZone` `[right, up, forward]` half sizes in metres in the
 dock's own axes (default 196, 84, 196), `dockSound` / `undockSound` (the mod's own sounds by name, from its `sounds/`
 folder, played as the docking / take-off starts), `dust` (an image in the mod: the landing dust's 6 x 6 flipbook, frames
-row by row from the top, its grey the opacity; none without it). The dock lights the docking ship with EVERSPACE 2's
-two spotlights by itself. Hangar flights don't apply (`flights` is ignored).
+row by row from the top, its grey the opacity; none without it), `dockAnimation` / `takeOffAnimation` (default true;
+false: docking puts the ship straight on its pad and opens the station, launching puts it straight at `takeoff` facing
+`takeoff_ahead` and hands control back), `cameraFollowsShip` (default true; false: the dock's camera keeps looking at
+`camera_target` instead of turning toward the ship, for a view whose pad is out of sight). The dock lights the docking
+ship with EVERSPACE 2's two spotlights by itself. Hangar flights don't apply (`flights` is ignored).
 
 **Markers** can also be listed in `interiors.json` (`"markers": { "pad": [x, y, z], "parked_1": [x, y, z] }`, room metres;
 they win over the model's nodes of that name): the Mod Builder's Hangars & bars kind places them by clicking into the room. A
@@ -2720,6 +2792,7 @@ counts, so their rotation and size don't matter. Names are matched without case;
 | `camera` | **Required.** Where the camera is. It drifts a few metres around it, like the originals'. |
 | `camera_target` | Where the camera looks. Default: the pad. |
 | `parked_1`, `parked_2`, ... | Pads for other ships, which land and take off now and then (with the hangar flights option on). |
+| `route_1`, `route_2`, ... | Waypoints for the flights in and out: after the gate the ships pass them in order, then go to their pad (taking off, the same way back). Put them round walls and pillars the straight way would hit. The Mod Builder's room page places them ("+ Flight waypoint"). |
 | `gate`, `gate_out` | The middle of the opening to space (the forcefield) and a point outside it. Ships fly in and out through there; without these two, no flights. |
 | `light` | Where the main light comes from (it shines toward the pad). |
 
@@ -2740,7 +2813,8 @@ outside them now and then.
 | Field | |
 |---|---|
 | `id`, `type` | **Required.** The room's id, and `"hangar"` or `"bar"`. |
-| `model` | **Required.** The glTF / GLB file. Its own cameras and lights are left out. |
+| `model` | **Required.** The glTF / GLB file. Its own cameras are left out, and its lights too unless `lights` says. |
+| `lights` | `true` keeps the lamps placed in the model (Blender's glTF export, "Punctual Lights": point, spot and sun lights with their colour, strength and range), so a lamp lights the floor and the ships under it. A number instead of `true` multiplies their strength (Blender's watts often come out too bright or dim). No shadows; their range grows with `scale`. Keep the ranges short: each object takes at most about 8 lights. Default: left out. |
 | `scale` | Multiplies the model's size. Default 1. |
 | `materials` | Replace the model's materials on parts it names, like [ships.json's materials](#materials). |
 | `fov` | The camera's vertical field of view in degrees. Default: the originals' (hangar 46, bar 69). |
@@ -2753,6 +2827,8 @@ outside them now and then.
 | `flights` | Hangar: `false` turns the fly-in and take-off off for this room. |
 | `cruise` | Hangar: how high above the pad (metres) ships cross the room on their flights. Default 40. |
 | `gateSpan` | Hangar: `[low, high]`, the heights (metres) ships may fly through the gate at. Default: the gate's height ± 30. |
+| `visitorGlow` | Bar: a PNG in the mod drawn as the glow round the visitors, in place of its race's. Default: the race's. |
+| `visitorGlowColor` | Bar: `[r, g, b]` tinting the visitors' glow (its own or the race's). |
 
 A room that can't be read, or misses a required marker, says so in the Mods screen; the station then uses its race's room.
 
@@ -2835,6 +2911,9 @@ or a chase, undone when the graph ends; see [Flight styles](#flight-styles)) and
 step, -1 without one), `credits`, `rank`, `station`, `system`, `ship`, `kills`, `freeflight` (1 in free flight), and the functions `cargo(item)`, `has(item)`
 (in the hold or mounted), `visited(station)` and `quest(name)` (0 not started, 1 under way, 2 done); items and stations by
 name or number. In single player `%player%` is Keith T. Maxwell.
+`rank` is the pilot level (0-20, from the experience points), so a reward can grow with the player like the game's own bar
+missions: a mission's reward, a **Reward** or **Mission Complete** amount may be an expression in braces,
+`{2000 + rank * 1500 + random(0, 2000)}`; it is worked out when it pays (a bar offer then shows no fixed amount).
 
 **Hacked wrecks.** The `wreck` step (the Spawn node with `wreck` as its ship; the command `spawn @a wreck vossk named Hulk
 at 0 0 30000`) puts a damaged freighter (Terran, Vossk, Nivelian or Midorian; left out, one at random) in the player's orbit,
@@ -2949,7 +3028,9 @@ different jobs: the pilot who took the mission is role 1, the others follow, and
 ((N - 1) mod pilots) + 1, so alone every role is yours (`"who": "@a[role=2]"`, `count(@alive[role=2]) > 0`,
 `distance(@a[role=1], x, y, z)`); `[role=!N]` is everyone else. `distance(<ship name>, player)` (or a selector instead of
 `player`) measures from the nearest of those ships to the nearest pilot in its orbit, and `scanned(<ship name>)` counts how
-often the team locked a ship of that name. A `spawntype` takes `hull` and `guns` (expressions like
+often the team locked a ship of that name. `spoofed` is a customs scan of the team's holds: 1 when every pilot's cargo
+spoofer (the Masquerade, `"cargoSpoof"` in items.json `stats`) fools it, each rolling its own chance, else 0 (rolled at each
+read: `"if", "condition": "spoofed == 0"` before a `take`). A `spawntype` takes `hull` and `guns` (expressions like
 `"1 + 0.5 * (players - 1)"`) for the ship itself, its escorts as they are. In a squad, every pilot's `points` and kills make the
 squad report at the end, whose top pilot gets 10 % more.
 
@@ -3662,6 +3743,9 @@ Put tracks in the mod's `music` folder (`.ogg`, `.wav` or `.mp3`):
   `Space_Battle_Medium`, `Space_Battle_Full`, `Space_Battle_Void` (fights), `Space_NoCombat_Void` (the main menu and the Void),
   `Space_NoCombat_Valkyrie`, `HomeBase_NoCombat`, `HomeBase_Station` (the Kaamo Club), `IntroAtmo_02`, `TimeShift_Start`,
   `Errkt_CutSeq_01`, `OutroSong_02b` (the ending), and the add-ons' tracks in `Assets/Audio/DLC_MUSIC` / `DLC2_MUSIC`.
+- **Several tracks for one**: put them in a folder named like the track (`music/Space_Terraner/calm1.ogg`,
+  `music/Space_Terraner/calm2.ogg`, ...). Each time the game starts that track it picks one of them at random, so one
+  song doesn't wear out. Works for replaced tracks and your own alike (`music/kepler_space/*.ogg`).
 - **Add a track**: any other name. The event graphs' **Play Music** node plays it (its **Mod track** field), so does
   `/music <name>`, and your systems and stations can use it as theirs:
 
@@ -3706,7 +3790,7 @@ yours. Only a weapon's own shot can be set on the item instead (`fx` → `shot`,
 
 ## Textures (skins)
 
-Put images in the mod's `textures` folder (`.png`, `.jpg`, `.tga`, `.bmp`, `.dds` or `.aei`), each named like one of the game's textures: it is used instead
+Put images in the mod's `textures` folder (`.png`, `.jpg`, `.tga`, `.bmp`, `.dds` or `.aei`; a `.gif`, `.webm` or `.mp4` plays, see [Animated textures](#animated-textures)), each named like one of the game's textures: it is used instead
 on every ship, station and object that uses it. The names are the file names in the game's `Assets/Textures` folders, for
 example `ship_028_terran_diffuse` (the Veteran's hull paint), `ship_028_terran_normal_specular` (its bumps and shine) or
 `ship_010_terran_diffuse` (the Phantom). A ship's hull texture is `ship_<number>_<race>_diffuse`; the race is the one in its
@@ -3806,6 +3890,38 @@ small_markers/
     ship_dot_neutral.png
 ```
 
+### Animated textures
+
+Any texture a mod names by file can play: a ship's or station's `materials`, a skin in `textures/`, a weapon's sprite, a
+particle `image`, a shield look's pattern, a planet. Three kinds work:
+
+- **A GIF** (`.gif`): plays with each frame's own delay. Simple to make, but only 256 colours and hard transparent edges,
+  and every frame is kept in memory (at most 256 frames; about 60 frames of 512 x 512 is fine).
+- **A video**: `.webm` (VP8, which can carry transparency) works on every platform; `.mp4` (H.264) doesn't play on Linux
+  and never has transparency. It streams, so a long one costs no more memory than a short one, but each video playing at
+  once takes a decoder: a handful is fine. No sound; it loops and stops with the pause.
+- **A sprite sheet**: a PNG / JPG of frames in a grid, read row by row from the top left, named in `mod.json`:
+
+```json
+"animatedTextures": { "textures/ship_028_terran_glow.png": { "sheet": [4, 2], "fps": 12, "frames": 7 } }
+```
+
+`sheet` is `[columns, rows]` (needed), `fps` the frames a second (default 12), `frames` how many when the last row isn't
+full. A file without an entry stays a still picture.
+
+**Blinking or colour-changing lights.** On your own ship: give the lights' material an `emission` texture that is a GIF,
+video or sprite sheet (or make it an `additive` layer), and only the lights blink. On one of the game's ships: its
+lights are a glow mesh drawn from the race's glow atlas (`glow_terran`, `glow_vossk`...), so put an animated copy of that
+atlas in `textures/<model>/` (e.g. `textures/ship_036_terran/glow_terran.png` with a sheet entry) where only the lights'
+patch changes per frame (recoloured, or black for off). Most game ships draw their engine glow from the same patch,
+which would then blink too; the Terran models `ship_017_terran`, `ship_027_terran`, `ship_033_terran`,
+`ship_034_terran` and `ship_036_terran` keep their lights on a patch of their own.
+
+Every use of the same file plays in step (two ships with one animated glow pulse together). Frame sides that are multiples of
+4 pixels keep the frames compressed like other textures. Not animated: images inside a `.glb` (give the material a texture
+file instead), and normal maps on Android are taken without the phone layout. The Mod Builder's texture pickers (weapon
+sprites, the shield look) take GIFs and videos as they are.
+
 ## The game's own models
 
 Anywhere a mod takes a 3D model, it can name one of the game's own models instead of a `.glb` file: `"gof2:<model name>"`,
@@ -3817,7 +3933,7 @@ model comes with everything it has: its textures, lights, engine glows, animatio
 | ships.json `model` | A new ship on a game ship's model: `"model": "gof2:ship_028_terran"`. It gets that ship's hardpoints (unless the entry has its own `mounts`), sits on the hangar pads like that ship (unless it gives `hangarHeight`) and uses its shop icon (unless it gives `icon`). Textures of its own go in `textures/ships/<ship id>/` (see [A new ship on a game model](#a-new-ship-on-a-game-model)). On an `override` it gives an original ship another ship's model. `modelLength`, `modelYaw` and the other model fields don't apply: the model is used as made. |
 | stations.json `model` | A station on any game model, at its own size unless `modelSize` is given: `"model": "gof2:station_078_midorian"`. |
 | items.json fx `turret` | A turret on any game model: `"turret": "gof2:turret_003_ship_mounted"` (a model without the turret's `pivot` / `*_gun` nodes turns as one piece), or `"turret": { "item": 48 }` for that game turret's model with its own muzzle and shot start. `scale` and `offset` work on both. |
-| items.json fx parts | A projectile, muzzle flash or impact on a game model: `{ "model": "gof2:rocket_002", "size": 300 }`; or another item's own part with `{ "item": 46 }` (see [Weapon effects](#weapon-effects)). Two props that aren't in the model list work here too: `"gof2:bra"` and `"gof2:beer"`, the bra and beer can that drift through the ending (see `Modding/Examples/exploding_bra`). |
+| items.json fx parts | A projectile, muzzle flash or impact on a game model: `{ "model": "gof2:rocket_002", "size": 300 }`; or another item's own part with `{ "item": 46 }` (see [Weapon effects](#weapon-effects)). Two props that aren't in the model list work here too: `"gof2:bra"` and `"gof2:beer"`, the bra and beer can that drift through the ending (the base game's Exploding Bra flies the bra). |
 | items.json / ships.json `icon` | One of the game's shop icons: `"icon": "gof2:item_046"`, `"icon": "gof2:ship_028"`. |
 
 The Mod Builder offers the same without typing names: **+ New ship on a game model** and **Game model…** on the Ship tab,
@@ -3938,7 +4054,6 @@ and read its files: every field carries a comment on what it does.
 | Example | What it shows |
 |---|---|
 | `plasma_arsenal` | [items.json](#itemsjson): a new weapon with its own bolts, flash, impact and shot sound, a new missile, a change to an original shield; texts per language (`text/de.json`); a preview image. |
-| `exploding_bra` | A weapon whose projectile is one of [the game's own models](#the-games-own-models) (`"gof2:bra"`): no 3D file. |
 | `courier_ships` | [ships.json](#shipsjson): two new ships on the game's models (sold by dealers and a lounge seller, a Default Economy price, kept out of NPC traffic) and a change to the Betty's hold. |
 | `warlord_fleet` | [npcships.json](#npc-ships-npcshipsjson): a pirate capital ship with turret hardpoints, escorts, loot and where it appears, and a pirate boss. |
 | `frontier_systems` | [systems.json and stations.json](#systemsjson-and-stationsjson): a system with its own sun and sky, a station with its own model, planet, hangar and bar ([interiors.json](#hangars-and-bars), GLBs with their markers), one built from the game's parts with a hand-laid orbit, and a [character](#characters). |

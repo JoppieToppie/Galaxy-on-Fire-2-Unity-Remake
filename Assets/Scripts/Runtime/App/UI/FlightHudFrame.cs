@@ -46,8 +46,14 @@ namespace GoF2Remake.UI
             if (mining != null) mining.mouseDrill = cursor && mining.State == Mining.Phase.Mining;
             var wantLock = cursor ? CursorLockMode.Locked : CursorLockMode.None;
             if (UnityEngine.Cursor.lockState != wantLock) UnityEngine.Cursor.lockState = wantLock;
-            bool cursorShown = !cursor && InputMode.CursorShown;   // a controller in use hides it too
-            if (UnityEngine.Cursor.visible != cursorShown) UnityEngine.Cursor.visible = cursorShown;
+            // Captured: hidden. Free: shown unless a controller is in use or a cutscene with nothing on screen to point at plays
+            // (InputMode.ApplyCutsceneCursor). Set once a frame: shown here and hidden there again, it flickered in cutscenes.
+            if (cursor) { if (UnityEngine.Cursor.visible) UnityEngine.Cursor.visible = false; }
+            else InputMode.ApplyCutsceneCursor(
+                (level.Cutscene || !level.LaunchCameraOver || (nav != null && nav.Jumping) || (jump != null && jump.Cinematic))
+                && !pauseMenu.IsOpen && !StarMap.IsOpen && !storyDialogue.IsOpen && !GoF2Remake.Events.EventScreen.QuestionOpen
+                && !(dockedMenu != null && dockedMenu.IsOpen) && !(carrierShop != null && carrierShop.IsOpen)
+                && !GoF2Remake.Multiplayer.NetChat.Typing && !MultiplayerWindow.IsOpenAny);
             if (mouseReticle != null && mouseReticle.parent == null) mouseReticle = null;   // a UI reload rebuilt the tree
             if (mouseReticle == null && safeArea != null)
             {

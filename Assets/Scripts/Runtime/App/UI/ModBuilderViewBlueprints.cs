@@ -268,13 +268,5 @@ namespace GoF2Remake.UI
             }, "mbv-add");
             Note(blueprintPage, T("mbDropsNote", "A destroyed ship may drop it in a data container; sources stop once it's known."));
         }
-
-        /// <summary>A condition field (the event graphs' expressions: Modding/README.md "Conditions"), checked as it is typed.</summary>
-        void ConditionField(VisualElement parent, string label, string value, Action<string> set)
-        {
-            var f = Text(parent, label, value, 300, v => set(string.IsNullOrWhiteSpace(v) ? null : v.Trim()));
-            f.textEdition.placeholder = T("mbAlways", "always");
-            Note(parent, T("mbConditionNote", "Empty = always. E.g. won(main), credits > 100000, quest(my_quest) == 2."));
-        }
     }
 }

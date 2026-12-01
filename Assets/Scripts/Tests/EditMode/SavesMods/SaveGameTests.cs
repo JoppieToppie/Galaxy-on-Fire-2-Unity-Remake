@@ -144,6 +144,34 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void TheLastAutoSavesAreKeptAndLoad()
+        {
+            for (int i = 1; i <= SaveGame.AutoSaveHistoryCount + 3; i++)
+            {
+                Session.PlaySeconds = 30f * i;
+                Session.Credits = i;
+                SaveGame.AutoSave();
+            }
+            var history = SaveGame.AutoSaveHistory();
+            Assert.AreEqual(SaveGame.AutoSaveHistoryCount, history.Length);
+            Assert.AreEqual(SaveGame.AutoSaveHistoryCount + 2, SaveGame.PreviewFile(history[0]).credits, "newest first: the one slot 0 replaced");
+            Assert.AreEqual(SaveGame.AutoSaveHistoryCount + 3, SaveGame.Preview(0).credits);
+            Assert.IsTrue(SaveGame.LoadFile(history[1]));
+            Assert.AreEqual(SaveGame.AutoSaveHistoryCount + 1, Session.Credits);
+        }
+
+        [Test]
+        public void AHardcoreAutoSaveKeepsNoHistory()
+        {
+            Session.Hardcore = true;
+            Session.PlaySeconds = 30f;
+            SaveGame.AutoSave();
+            Session.PlaySeconds = 60f;
+            SaveGame.AutoSave();
+            Assert.AreEqual(0, SaveGame.AutoSaveHistory().Length);
+        }
+
+        [Test]
         public void AutoSaveSkipsAGameWithoutPlayingTime()
         {
             // ModStation::autosave skips a game with no playing time.

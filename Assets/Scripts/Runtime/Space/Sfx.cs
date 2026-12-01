@@ -68,6 +68,15 @@ namespace GoF2Remake.Flight
             return volume * Mathf.Clamp01(1f - d / AudibleMeters) * Settings.SfxVolume;
         }
 
+        /// <summary>A looping source on a moving ship (a crew pilot's beam, injector or emergency system), heard as the
+        /// one-shots are: VolumeAt's fall-off and Pan's side. Call it each frame it plays.</summary>
+        public static void Place(AudioSource source, Vector3 position, float volume)
+        {
+            if (source == null) return;
+            source.volume = VolumeAt(position, volume);
+            source.panStereo = Pan(position);
+        }
+
         static AudioSource Play(AudioClip clip, Vector3 position, float volume)
         {
             if (clip == null) return null;

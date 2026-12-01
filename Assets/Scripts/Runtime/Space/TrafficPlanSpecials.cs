@@ -13,13 +13,16 @@ namespace GoF2Remake.Flight
         // ---- the Most Wanted criminal (Level::createMission 0xbda70, wingmen_wanted.md 2.6) ---------------------------
         /// <summary>[0] the criminal at the police's point (its race, pirates for races 4+), hull 15 * min(rank, 20) +
         /// its hitpoints + 4 * 45 (x2 Extreme), speed 4.5, its weapon x4, its loot and name; then its escort of the same race
-        /// at half that hull.</summary>
-        static void AddWanted(List<SpawnSpec> list, WantedData w, Vector3 wpLocal)
+        /// at half that hull. Remake option "Reworked Most Wanted" (Data.WantedHunt): by its threat tier a tougher hull, a
+        /// shield, a cap on any one hit, a stronger gun, more escorts and a richer crate.</summary>
+        static void AddWanted(Database db, List<SpawnSpec> list, WantedData w, Vector3 wpLocal)
         {
             int race = w.race < 4 || (w.IsMod && Modding.ModRaces.Is(w.race)) ? w.race : Standing.Pirate;   // (a mod's own race)
             int h = 15 * Mathf.Min(NpcTables.NpcRank, 20) + w.hitpoints + 4 * 45;   // (remake option: the system's level)
-            int hull = (int)(h * Session.DifficultyFactor);
-            list.Add(new SpawnSpec
+            int hull = (int)(h * Session.DifficultyFactor), escortHull = hull / 2;
+            bool rework = WantedHunt.On;
+            int tier = rework ? WantedHunt.Tier(db, w) : 0;
+            var spec = new SpawnSpec
             {
                 group = NpcGroup.Local, race = race, ship = w.ship, position = wpLocal + Jitter(), hitpoints = hull, name = w.name,
                 lootItem = w.loot, lootAmount = w.lootAmount, wantedIndex = w.index, speed = 4.5f, gunItem = w.weapon, gunFactor = 4f,
@@ -27,11 +30,30 @@ namespace GoF2Remake.Flight
                 secondaryItem = w.IsMod ? w.secondary : w.ship >= 45 && w.ship <= 48 ? 31 : -1, secondaryFactor = 4f,   // (a mod's: its "secondary")
                 turretItems = w.turrets != null ? new List<int>(w.turrets) : null,   // (a mod's "turrets", else its ship type's)
                 skin = w.skin,   // (a mod's "skin": its gang's paint)
-            });
-            for (int i = 0; i < w.numWingmen; i++)   // (a mod's "escorts": its ships in turn)
+            };
+            int escorts = w.numWingmen;
+            if (rework)
+            {
+                spec.hitpoints = Mathf.Max(1, (int)(hull * WantedHunt.Hull(tier)));
+                spec.shield = GoF2Remake.World.NpcShip.NpcShield(spec.hitpoints);
+                spec.shieldRechargeMs = GoF2Remake.World.NpcShip.NpcShieldRechargeMs;
+                spec.hitCap = WantedHunt.HitCap(tier);
+                spec.gunFactor = spec.secondaryFactor = WantedHunt.GunFactor(tier);
+                if (tier >= 3 && spec.secondaryItem < 0) spec.secondaryItem = 31;
+                escortHull = (int)(escortHull * (1f + 0.25f * (tier - 1)));
+                escorts += WantedHunt.ExtraEscorts(tier);
+                // the pirate bosses' crate rules: a stash from tier 3, munitions from tier 4
+                var extra = new List<ItemStack>();
+                if (tier >= 4) extra.Add(Munitions(tier, NpcTables.NpcRank));
+                AddStash(db, extra, BossStashRolls[tier - 1], w.loot);
+                if (extra.Count > 0) spec.extraLoot = extra;
+            }
+            list.Add(spec);
+            for (int i = 0; i < escorts; i++)   // (a mod's "escorts": its ships in turn)
                 list.Add(new SpawnSpec { group = NpcGroup.Escort, race = race, position = wpLocal + Jitter(),
-                                         ship = w.escorts != null ? w.escorts[i % w.escorts.Length] : NpcTables.RandomFighter(race),
-                                         hitpoints = hull / 2, wantedEscortOf = w.index });
+                                         ship = w.escorts != null ? w.escorts[i % w.escorts.Length]
+                                              : rework && tier >= 4 ? NpcTables.StrongFighter(db, race) : NpcTables.RandomFighter(race),
+                                         hitpoints = escortHull, wantedEscortOf = w.index });
         }
         /// <summary>[0] the freighter "Arms delivery" (1664) parked at C = (+-(80000..109999), -6000..-3001, 120000..169999),
         /// its crate one of items 0 / 1 / 2 / 36 / 22 / 23; [1-5] escorts looping on C; [6-7] battlestation turrets (1000 HP,
@@ -67,15 +89,25 @@ namespace GoF2Remake.Flight
         static void AddCapitalShip(Database db, List<SpawnSpec> list, bool terran, bool carrier, int station)
         {
             int kind = !terran ? SpawnSpec.CapitalVossk : carrier ? SpawnSpec.CapitalCarrier : SpawnSpec.CapitalBattleship;
+            // Remake option: escorts, stronger turrets, the killable carrier / Vossk battleship (World.CapitalShips).
+            AddCapitalShipAt(db, list, kind, CapitalSpot(station, kind), Settings.CapitalShips);
+        }
+        /// <summary>Where a capital ship of 'kind' parks in front of 'station' (game units), clear of it.</summary>
+        static Vector3 CapitalSpot(int station, int kind)
+        {
             // The original's boxes in createMission: the battleship's, and the Vossk battleship's. The carrier is first placed
             // around (+-40000, +-20000, 100000..180000) by setPosition(Vector&), then moved by the battleship's setPosition(x, y, z)
             // (vtable 0x48, which setPosition(Vector&) forwards to), so it ends in the battleship's box.
             System.Func<Vector3> roll = kind != SpawnSpec.CapitalVossk
                 ? () => new Vector3(Random.Range(0, 80000) - 40000, Random.Range(0, 10000) - 5000, Random.Range(0, 80000) + 40000)
                 : () => new Vector3(Random.Range(0, 80000) - 40000, Random.Range(0, 40000) - 20000, Random.Range(0, 80000) + 60000);
-            // Remake option: escorts, stronger turrets, the killable carrier / Vossk battleship (World.CapitalShips).
-            AddCapitalShipAt(db, list, kind, ClearOfStation(station, CapitalVolumes(kind), roll), Settings.CapitalShips);
+            return ClearOfStation(station, CapitalVolumes(kind), roll);
         }
+        /// <summary>Remake (Data.Recapture): the freelance Recapture's hijacked capital ship of 'kind' in front of 'station', its
+        /// enhancements on (turrets, escorts, killable hull): the hull, its turrets and escorts all pirates (one race, so none
+        /// fires at another) and hostile whatever the standing, the escorts pirate fighters. Returns the host's index.</summary>
+        public static int AddHijackedCapitalShip(Database db, List<SpawnSpec> list, int kind, int station) =>
+            AddPirateCapitalAt(db, list, kind, CapitalSpot(station, kind));   // (TrafficPlanRandomEvents)
         /// <summary>Remake mods: a mod's capital ship (Modding.ModCapitalShips) parked in the Terran battleship's box, clear of
         /// the station.</summary>
         static void AddModCapital(List<SpawnSpec> list, int ship, int race, int station)
@@ -165,7 +197,7 @@ namespace GoF2Remake.Flight
             }
             for (int i = first + 1; i < list.Count; i++) { list[i].capitalPart = true; list[i].capitalHost = list[first]; }
         }
-        static bool FleetBattleHere(int station, SystemData system, int sysRace, bool baseSystem, bool story)
+        static bool FleetBattleHere(Database db, int station, SystemData system, int sysRace, bool baseSystem, bool story)
         {
             if (!Settings.CapitalShips || (sysRace != 0 && sysRace != 1) || Session.CampaignMission <= 0x67) return false;
             if (system.securityLevel >= SecureSystem) return false;
@@ -173,6 +205,9 @@ namespace GoF2Remake.Flight
             if (baseSystem || KaamoClub.SiegeAt(station) || (story && InStoryline(station))) return false;
             if (station == 100 || station == 101 || station == 108 || station == 10 || (station >= 102 && station <= 104)) return false;
             if (system.index == 25 || system.index == 27 || system.index == 32 || system.index == 33 || Modding.ModWorld.PirateHideout(system.index)) return false;
+            // Single player with the Conflict zones rule: the known conflict zones (ConflictZones) in place of the roll; without
+            // it, and in a session, the 3 %.
+            if (ConflictZones.Enabled) { ConflictZones.Tick(db); return ConflictZones.At(system.index) != null; }
             return Random.Range(0, 100) < GoF2Remake.World.CapitalShips.FleetBattleChance;
         }
         /// <summary>A fleet battle (World.CapitalShips): a Terran carrier or battleship and the Vossk battleship side by side,

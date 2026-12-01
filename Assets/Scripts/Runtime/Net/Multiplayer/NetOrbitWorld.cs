@@ -7,6 +7,8 @@
 // - "fleet": a Terran and a Vossk capital ship with their wings (TrafficPlan.AddFleetBattle), the Vossk side the enemy and
 //   reinforced by fighters until its capital ship goes.
 // - "nemesis": no waves, only its boss (NetWorldNemesis); "heist": hunters kept flying where the hot cargo is (NetWorldHeist).
+// - "random": a random event's ships (Data.RandomEvents, TrafficPlan.AddRandomEventShips) at once, hostile from the start,
+//   then fighters of the event's race until its budget is destroyed; the ships it protects are its allied capital ships.
 // The battle's zone is 3 km in front of the station; reinforcements come in 2.5 to 4 km out from it.
 
 using System.Collections.Generic;
@@ -72,6 +74,14 @@ namespace GoF2Remake.Multiplayer
                 return;
             }
 
+            if (e.kind == "random")
+            {
+                if (!fleetSpawned && !e.bossSeen && !e.allyCapitalSeen && enemies == 0 && boss == 0) { fleetSpawned = true; SpawnScenario(e, station, pilots); return; }
+                int left = e.budget - e.killed - enemies;
+                if (left > 0 && enemies < want) SpawnFighters(e.race, Mathf.Min(3, Mathf.Min(want - enemies, left)), DebugSpawner.Behaviour.Hostile, e.EnemyTag, e.hull, e.guns, e.ships);
+                return;
+            }
+
             if (e.kind == "fleet")
             {
                 if (!fleetSpawned && !e.enemyCapitalSeen && boss == 0) { fleetSpawned = true; SpawnFleet(e, station); return; }
@@ -116,6 +126,30 @@ namespace GoF2Remake.Multiplayer
                 s.eventTag = i == first ? e.BossTag : e.EnemyTag;
                 if (i == first && !string.IsNullOrEmpty(e.bossName)) { s.name = e.bossName; s.nameText = -1; }
                 if (i == first) DebugSpawner.Scale(s, e.hull, e.guns);
+                level.Traffic.SpawnShip(s);
+            }
+            level.Traffic.ConnectPlayers();
+        }
+
+        /// <summary>A random event's ships (TrafficPlan.AddRandomEventShips) in the battle's zone, hostile at once (a world event
+        /// is joined by coming), tagged by their side: its boss, its enemies, its helpers as allies and the ships it protects
+        /// as allied capital ships; a fleet battle's in the brawl are nobody's (no tag, no random event: Traffic leaves them).</summary>
+        void SpawnScenario(WorldEventPublic e, int station, int pilots)
+        {
+            var kind = RandomEvents.Get(e.scenario);
+            if (kind == null) { Debug.LogWarning($"World event {e.key}: no random event \"{e.scenario}\"."); return; }
+            var list = new List<SpawnSpec>();
+            TrafficPlan.AddRandomEventShips(level.Database, list, kind.id, station, level.Traffic.SystemRace, OrbitScale.ToGame(Zone()), pilots);
+            foreach (var s in list)
+            {
+                int side = s.eventSide;
+                s.alwaysNeutral = false;
+                if (side == RandomEvents.Hostile || side == RandomEvents.Boss) { s.alwaysEnemy = true; s.alwaysFriend = false; }
+                else if (side == RandomEvents.Protect || side == RandomEvents.Helper) { s.alwaysFriend = true; s.alwaysEnemy = false; }
+                s.eventTag = side == RandomEvents.Boss ? e.BossTag : side == RandomEvents.Hostile ? e.EnemyTag
+                           : side == RandomEvents.Protect ? e.AllyCapitalTag : side == RandomEvents.Helper ? e.AllyTag : 0;
+                if (s.eventTag == 0) s.randomEvent = 0;
+                if (side == RandomEvents.Boss) DebugSpawner.Scale(s, e.hull, e.guns);
                 level.Traffic.SpawnShip(s);
             }
             level.Traffic.ConnectPlayers();

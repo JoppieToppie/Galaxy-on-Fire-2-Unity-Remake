@@ -105,6 +105,9 @@ namespace GoF2Remake.Data
         public static float Sharpening { get => Get("sharpening", 0f); set => Set("sharpening", Mathf.Clamp01(value)); }
         /// <summary>Remake (#386): the player's muzzle flashes light the hull and what is near (Flight.GunRig), off by default.</summary>
         public static bool MuzzleLights { get => GetBool("muzzleLights", false); set => SetBool("muzzleLights", value); }
+        /// <summary>Remake (a Discord request, 2026-12-01): shots, missiles and explosions light what is near them
+        /// (Flight.FxLights: the 8 nearest the camera at a time). Off by default.</summary>
+        public static bool FxLights { get => GetBool("fxLights", false); set => SetBool("fxLights", value); }
         /// <summary>Remake (2026-11-20): RTX Dynamic Vibrance (Streamline's sl.deepdvc: AI-driven colour vibrance on the
         /// finished picture), off by default, with NVIDIA's defaults for its two strengths.</summary>
         public static bool DynamicVibrance { get => GetBool("dynamicVibrance", false); set => SetBool("dynamicVibrance", value); }
@@ -128,6 +131,9 @@ namespace GoF2Remake.Data
         /// <summary>Remake: the fire and smoke effects (ShipSmoke, ShipBurn, WreckBurn): damaged ships' smoke, the death burn,
         /// burning wrecks. The original's Quality Low / Medium turned them off.</summary>
         public static bool FireSmoke { get => GetBool("fireSmoke", OldQuality("fireSmoke", 1f) > 0.5f); set => SetBool("fireSmoke", value); }
+        /// <summary>Remake (players' request, 2026-10-14): the player's own ship trails the NPCs' damage smoke and fire below a
+        /// third of its hull (PlayerHealth); off = the original, where only NPCs smoke. Needs FireSmoke too.</summary>
+        public static bool PlayerDamageSmoke { get => GetBool("playerDamageSmoke", false); set => SetBool("playerDamageSmoke", value); }
         /// <summary>Remake: the fog of the systems that have it (Bootstrap.SetSceneFog). Off in the original's Quality Low / Medium.</summary>
         public static bool Fog { get => GetBool("fog", OldQuality("fog", 1f) > 0.5f); set => SetBool("fog", value); }
         /// <summary>Remake: how far the levels of detail switch (QualitySettings.lodBias x 0.35 / 0.6 / 1 / 2 for 0 Low,
@@ -174,6 +180,15 @@ namespace GoF2Remake.Data
         /// <summary>Remake (a player's wish, 2026-10-18): the remake bloom's strength, a factor 0.25..2 on each scene
         /// volume's own intensity (Bootstrap.ApplyPostProcessing). The original's bloom is the original's: not scaled.</summary>
         public static float BloomStrength { get => Mathf.Clamp(Get("bloomStrength", 1f), 0.25f, 2f); set => Set("bloomStrength", Mathf.Clamp(value, 0.25f, 2f)); }
+        /// <summary>Remake (players' request 2026-11, Discord "Motion blur fx setting": "shutter angle and sample count"):
+        /// motion blur in play, URP's MotionBlur (camera and objects) on the scene volumes (Bootstrap.ApplyPostProcessing).
+        /// The shutter angle in degrees of a frame: 0 = off (the default) .. 720; 180 = a film camera's.</summary>
+        public static float ShutterAngle { get => Mathf.Clamp(Get("shutterAngle", 0f), 0f, 720f); set => Set("shutterAngle", Mathf.Clamp(value, 0f, 720f)); }
+        /// <summary>The motion blur's samples per pixel: 0 = 4, 1 = 6 (default), 2 = 8 (URP's MotionBlurQuality Low..High).</summary>
+        public static int MotionBlurSamples { get => Mathf.Clamp(Mathf.RoundToInt(Get("motionBlurSamples", 1f)), 0, 2); set => Set("motionBlurSamples", Mathf.Clamp(value, 0, 2)); }
+        /// <summary>URP's intensity for the shutter angle: its gather spans 2 x intensity x a frame's travel (CameraMotionBlur
+        /// .shader doubles the velocity and samples half of it each way), so 360 deg = 0.5 and its maximum 1 = 720 deg.</summary>
+        public static float MotionBlurIntensity => ShutterAngle / 720f;
         /// <summary>The sun's lens flare in flight (LensFlareView).</summary>
         public static bool LensFlare { get => GetBool("lensFlare", Default("lensFlare", 1f) > 0.5f); set => SetBool("lensFlare", value); }
         /// <summary>Remake: a mod sky's live shader where it has one (systems.json skybox "chorus": Chorus's sky drawn as its

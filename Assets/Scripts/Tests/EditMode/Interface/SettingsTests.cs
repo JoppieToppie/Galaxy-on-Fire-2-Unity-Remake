@@ -513,7 +513,7 @@ namespace GoF2Remake.Tests
             AllDefaults();
             Assert.IsFalse(Settings.CloakLosesPursuers, "off by default");
             // The Original experience by default (2026-11-04): every remake rule off.
-            Assert.IsFalse(Settings.PirateEvents, "off by default");
+            Assert.IsFalse(Settings.RandomEvents, "off by default");
             Assert.IsFalse(Settings.CapitalShips, "off by default");
             Assert.IsTrue(Settings.InformerOriginalRule, "the original's by default");
             Assert.IsFalse(Settings.KaamoStacking, "off by default");
@@ -524,24 +524,25 @@ namespace GoF2Remake.Tests
             Assert.IsFalse(Settings.SmarterNpcTargeting, "the original's targeting by default (#121)");
             Assert.AreEqual(SessionRules.CollisionOriginal, Settings.ShipCollision, "Original by default");
             Assert.AreEqual(SessionRules.DogfightModHulls, Settings.NpcDogfight, "GoF3's dogfighting on the hulls that ask for it");
-            Assert.AreEqual(SessionRules.WithCollision(SessionRules.InformerOriginalRule | SessionRules.BeamAimPlayers | SessionRules.CareerPerks | SessionRules.SessionMedals
-                                                       | SessionRules.SessionCrew | SessionRules.SessionFacilities,
+            Assert.AreEqual(SessionRules.WithCollision(RuleSet.Of(SessionRules.InformerOriginalRule, SessionRules.BeamAimPlayers, SessionRules.CareerPerks, SessionRules.SessionMedals,
+                                                                  SessionRules.SessionCrew, SessionRules.SessionFacilities, SessionRules.FactionBounties),
                                                        SessionRules.CollisionOriginal), Settings.LocalRules());
         }
 
         [Test]
-        public void TheDogfightingModeTravelsInThreeBits()
+        public void TheDogfightingModeTravelsInThreeRules()
         {
             AllDefaults();
+            var dogfight = RuleSet.Of(SessionRules.DogfightOriginal, SessionRules.DogfightEvery, SessionRules.DogfightEs2);
             Settings.NpcDogfight = SessionRules.DogfightOriginalMode;
-            Assert.AreEqual(SessionRules.DogfightOriginal, Settings.LocalRules() & (SessionRules.DogfightOriginal | SessionRules.DogfightEvery));
+            Assert.AreEqual(RuleSet.Of(SessionRules.DogfightOriginal), Settings.LocalRules() & dogfight);
             Settings.NpcDogfight = SessionRules.DogfightAll;
-            Assert.AreEqual(SessionRules.DogfightEvery, Settings.LocalRules() & (SessionRules.DogfightOriginal | SessionRules.DogfightEvery));
+            Assert.AreEqual(RuleSet.Of(SessionRules.DogfightEvery), Settings.LocalRules() & dogfight);
             Assert.AreEqual(SessionRules.DogfightAll, SessionRules.DogfightOf(Settings.LocalRules()));
-            Assert.AreEqual(SessionRules.DogfightModHulls, SessionRules.DogfightOf(0), "a session without the bits: the default");
-            Assert.AreEqual(SessionRules.DogfightOriginalMode, SessionRules.DogfightOf(SessionRules.WithDogfight(SessionRules.DogfightEvery, 0)));
+            Assert.AreEqual(SessionRules.DogfightModHulls, SessionRules.DogfightOf(RuleSet.Empty), "a session without them: the default");
+            Assert.AreEqual(SessionRules.DogfightOriginalMode, SessionRules.DogfightOf(SessionRules.WithDogfight(RuleSet.Of(SessionRules.DogfightEvery), 0)));
             Settings.NpcDogfight = SessionRules.DogfightEs2All;
-            Assert.AreEqual(SessionRules.DogfightEs2, Settings.LocalRules() & (SessionRules.DogfightOriginal | SessionRules.DogfightEvery | SessionRules.DogfightEs2));
+            Assert.AreEqual(RuleSet.Of(SessionRules.DogfightEs2), Settings.LocalRules() & dogfight);
             Assert.AreEqual(SessionRules.DogfightEs2All, SessionRules.DogfightOf(Settings.LocalRules()));
             Settings.NpcDogfight = 7;
             Assert.AreEqual(SessionRules.DogfightEs2All, Settings.NpcDogfight, "clamped");
@@ -554,10 +555,10 @@ namespace GoF2Remake.Tests
             Assert.IsFalse(Settings.SmepFighterAi);
             Settings.NpcDogfight = SessionRules.DogfightEs2All;
             Settings.SmepFighterAi = true;
-            Assert.AreEqual(SessionRules.SmepFighterAi, Settings.LocalRules() & SessionRules.SmepFighterAi);
+            Assert.IsTrue(Settings.LocalRules().Has(SessionRules.SmepFighterAi));
             Assert.AreEqual(SessionRules.DogfightEs2All, SessionRules.DogfightOf(Settings.LocalRules()));
             Settings.SmepFighterAi = false;
-            Assert.AreEqual(0, Settings.LocalRules() & SessionRules.SmepFighterAi);
+            Assert.IsFalse(Settings.LocalRules().Has(SessionRules.SmepFighterAi));
         }
 
         [Test]
@@ -566,13 +567,13 @@ namespace GoF2Remake.Tests
             AllDefaults();
             Assert.IsFalse(Settings.Es2Aiming, "GoF2's aim by default");
             Settings.Es2Aiming = true;
-            Assert.AreEqual(SessionRules.Es2Aiming, Settings.LocalRules() & SessionRules.Es2Aiming);
+            Assert.IsTrue(Settings.LocalRules().Has(SessionRules.Es2Aiming));
             Assert.AreEqual(SessionRules.DogfightModHulls, SessionRules.DogfightOf(Settings.LocalRules()), "the dogfighting untouched");
             Settings.Es2Aiming = false;
-            Assert.AreEqual(0, Settings.LocalRules() & SessionRules.Es2Aiming);
+            Assert.IsFalse(Settings.LocalRules().Has(SessionRules.Es2Aiming));
             Assert.IsFalse(Settings.Es2NpcFlight, "GoF2's NPC flight by default");
             Settings.Es2NpcFlight = true;
-            Assert.AreEqual(SessionRules.Es2NpcFlight, Settings.LocalRules() & (SessionRules.Es2NpcFlight | SessionRules.Es2Aiming), "a bit of its own");
+            Assert.AreEqual(RuleSet.Of(SessionRules.Es2NpcFlight), Settings.LocalRules() & RuleSet.Of(SessionRules.Es2NpcFlight, SessionRules.Es2Aiming), "a rule of its own");
             Settings.Es2NpcFlight = false;
         }
 
@@ -647,26 +648,26 @@ namespace GoF2Remake.Tests
         {
             AllDefaults();
             Settings.CapitalShips = true;
-            Settings.PirateEvents = false;
+            Settings.RandomEvents = false;
             Settings.CloakLosesPursuers = true;
             Settings.InformerOriginalRule = true;
             Settings.ShipCollision = SessionRules.CollisionOriginal;
-            int m = Settings.LocalRules();
+            var m = Settings.LocalRules();
             Assert.AreEqual(SessionRules.CollisionOriginal, SessionRules.CollisionOf(m), "Original ship collision");
             Settings.ShipCollision = SessionRules.CollisionExact;
             Assert.AreEqual(SessionRules.CollisionExact, SessionRules.CollisionOf(Settings.LocalRules()));
             Settings.ShipCollision = SessionRules.CollisionMixed;
-            Assert.AreEqual(0, Settings.LocalRules() & (SessionRules.PreciseShipCollision | SessionRules.OriginalCollision), "Mixed: neither bit");
-            Assert.AreNotEqual(0, m & SessionRules.CapitalShips);
-            Assert.AreEqual(0, m & SessionRules.PirateEvents);
-            Assert.AreNotEqual(0, m & SessionRules.CloakLosesPursuers);
-            Assert.AreNotEqual(0, m & SessionRules.InformerOriginalRule);
-            // the bits are distinct powers of two
-            int[] bits = { SessionRules.CloakLosesPursuers, SessionRules.PirateEvents, SessionRules.CapitalShips, SessionRules.InformerOriginalRule,
-                           SessionRules.KaamoStacking, SessionRules.KaamoKeepsEquipment, SessionRules.CloakBay, SessionRules.EmpBreaksCloak,
-                           SessionRules.SmarterNpcTargeting, SessionRules.PreciseShipCollision, SessionRules.OriginalCollision };
-            Assert.AreEqual(bits.Length, bits.Distinct().Count());
-            foreach (int b in bits) Assert.AreEqual(0, b & (b - 1), "a single bit");
+            Assert.IsTrue((Settings.LocalRules() & RuleSet.Of(SessionRules.PreciseShipCollision, SessionRules.OriginalCollision)).IsEmpty, "Mixed: neither rule");
+            Assert.IsTrue(m.Has(SessionRules.CapitalShips));
+            Assert.IsFalse(m.Has(SessionRules.RandomEvents));
+            Assert.IsTrue(m.Has(SessionRules.CloakLosesPursuers));
+            Assert.IsTrue(m.Has(SessionRules.InformerOriginalRule));
+            // the names are distinct, and a set survives its text (what NetState sends)
+            string[] names = { SessionRules.CloakLosesPursuers, SessionRules.RandomEvents, SessionRules.CapitalShips, SessionRules.InformerOriginalRule,
+                               SessionRules.KaamoStacking, SessionRules.KaamoKeepsEquipment, SessionRules.CloakBay, SessionRules.EmpBreaksCloak,
+                               SessionRules.SmarterNpcTargeting, SessionRules.PreciseShipCollision, SessionRules.OriginalCollision };
+            Assert.AreEqual(names.Length, names.Distinct().Count());
+            Assert.AreEqual(m, RuleSet.Parse(m.ToString()));
         }
 
         [Test]
@@ -861,6 +862,20 @@ namespace GoF2Remake.Tests
             Settings.BloomStyle = Settings.BloomOriginal; Assert.IsFalse(row.enabled());
             Settings.BloomStyle = Settings.BloomRemake; Assert.IsTrue(row.enabled());
             Settings.BloomStyle = Settings.BloomBoth; Assert.IsTrue(row.enabled());
+        }
+
+        // Motion blur: off by default, 0..720 deg, 360 deg = URP intensity 0.5 (a full frame's travel); samples greyed out while off.
+        [Test]
+        public void MotionBlurShutterAngleMapsToUrpIntensity()
+        {
+            Assert.AreEqual(0f, Settings.ShutterAngle);
+            Assert.AreEqual(1, Settings.MotionBlurSamples);
+            var samples = GoF2Remake.UI.OptionsCatalog.All().First(o => o.id == "motionBlurSamples");
+            Assert.IsFalse(samples.enabled());
+            Settings.ShutterAngle = 360f; Assert.AreEqual(0.5f, Settings.MotionBlurIntensity);
+            Assert.IsTrue(samples.enabled());
+            Settings.ShutterAngle = 9999f; Assert.AreEqual(1f, Settings.MotionBlurIntensity);
+            Settings.MotionBlurSamples = 7; Assert.AreEqual(2, Settings.MotionBlurSamples);
         }
 
         [Test]

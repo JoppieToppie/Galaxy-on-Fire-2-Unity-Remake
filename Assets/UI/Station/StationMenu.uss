@@ -418,8 +418,13 @@
     font-size: var(--text-label);
 }
 
-/* Menu buttons the story hasn't unlocked yet (ModStation::OnInitialize: half transparent). */
+/* Menu buttons the story hasn't unlocked yet (ModStation::OnInitialize: half transparent). The remake's rows an opaque
+   grey, not opacity: with HDR the UI blends in linear light, where a 35 % row read almost like an open one. */
 .station-button:disabled {
+    color: rgb(96, 106, 114);
+}
+
+.ui-style-original .station-button:disabled {
     opacity: 0.35;
 }
 

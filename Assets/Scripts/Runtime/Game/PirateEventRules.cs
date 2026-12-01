@@ -34,7 +34,7 @@ namespace GoF2Remake.Data
         {
             bool story = !Session.FreePlay;
             int cm = Session.CampaignMission;
-            if (system == null || !Settings.PirateEvents || (story && cm < 0x10) || (!anyRank && Session.Rank < 2)) return false;
+            if (system == null || !Settings.RandomEvents || (story && cm < 0x10) || (!anyRank && Session.Rank < 2)) return false;
             if (PirateBases.SystemHasBase(db, system.index) || KaamoClub.SiegeAt(station)) return false;
             if (system.index == 15 && !story) return false;   // Mido: only once Keith has left it (free play keeps it quiet)
             if (station == 100 || station == 101 || station == 108 || station == 10 || (station >= 102 && station <= 104)) return false;

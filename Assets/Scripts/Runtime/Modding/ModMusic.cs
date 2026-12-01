@@ -5,6 +5,8 @@
 //     wherever the game plays it (Replace, at every place that starts music);
 //   - any other name is a new track: the event graphs' Play Music / "/music <name>" play it, and a mod's systems.json /
 //     stations.json name it as a system's space or station music ("spaceMusic", "stationMusic") or a station's ("music").
+// Several tracks for one name (a Discord request, 2026-12-01): music/<name>/<anything>.* are that name's pool, beside or
+// instead of music/<name>.*; each start of the track picks one of them at random (Track).
 // A later mod in the load order wins. Every track loads in the background when the mods change (Preload, only the files
 // that changed: ModAudio keeps the rest; the main menu
 // waits for it before a game starts, MainMenu.Leave); Changed fires as tracks arrive (the menu swaps its theme then).
@@ -19,7 +21,7 @@ namespace GoF2Remake.Modding
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static class ModMusic
     {
-        static readonly Dictionary<string, AudioClip> tracks = new Dictionary<string, AudioClip>(StringComparer.OrdinalIgnoreCase);
+        static readonly Dictionary<string, List<AudioClip>> tracks = new Dictionary<string, List<AudioClip>>(StringComparer.OrdinalIgnoreCase);
         static readonly HashSet<string> names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         static int revision = -1, loading;
 
@@ -44,35 +46,52 @@ namespace GoF2Remake.Modding
             ModAudio.Sweep();   // the old revision's clips of changed files go
             tracks.Clear();
             names.Clear();
-            // The last mod in the load order with a name wins.
-            var files = new Dictionary<string, (ModInfo mod, string file)>(StringComparer.OrdinalIgnoreCase);
+            // The last mod in the load order with a name wins (its whole pool).
+            var files = new Dictionary<string, (ModInfo mod, List<string> files)>(StringComparer.OrdinalIgnoreCase);
             foreach (var mod in ModManager.Active)
-                foreach (string f in mod.Source.FilesIn("music", ModAudio.Extensions))
-                    files[Path.GetFileNameWithoutExtension(f)] = (mod, f);
+            {
+                var own = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+                foreach (string f in mod.Source.Files)
+                    if (PoolName(f) is string n && Array.Exists(ModAudio.Extensions, e => f.EndsWith(e, StringComparison.OrdinalIgnoreCase)))
+                        (own.TryGetValue(n, out var l) ? l : own[n] = new List<string>()).Add(f);
+                foreach (var kv in own) files[kv.Key] = (mod, kv.Value);
+            }
             int started = revision;
             foreach (var kv in files)
             {
                 string name = kv.Key;
                 names.Add(name);
-                loading++;
-                ModAudio.Load(kv.Value.mod, kv.Value.file, clip =>
+                foreach (string file in kv.Value.files)
                 {
-                    if (started != revision) return;   // the mods changed meanwhile (that load counts afresh)
-                    loading--;
-                    if (clip == null) return;
-                    tracks[name] = clip;
-                    Debug.Log($"Mods: {kv.Value.mod.Id}: music \"{name}\"");
-                    Changed?.Invoke();
-                });
+                    loading++;
+                    ModAudio.Load(kv.Value.mod, file, clip =>
+                    {
+                        if (started != revision) return;   // the mods changed meanwhile (that load counts afresh)
+                        loading--;
+                        if (clip == null) return;
+                        (tracks.TryGetValue(name, out var l) ? l : tracks[name] = new List<AudioClip>()).Add(clip);
+                        Debug.Log($"Mods: {kv.Value.mod.Id}: music \"{name}\" ({file})");
+                        Changed?.Invoke();
+                    });
+                }
             }
         }
 
-        /// <summary>A mod's track by name (null: none, or still loading).</summary>
+        /// <summary>The track a mod file belongs to: music/name.ogg and music/name/any.ogg are "name"; null: not music.</summary>
+        public static string PoolName(string file)
+        {
+            file = ModSource.Normalise(file);
+            if (!file.StartsWith("music/", StringComparison.OrdinalIgnoreCase)) return null;
+            string[] parts = file.Substring(6).Split('/');
+            return parts.Length == 1 ? Path.GetFileNameWithoutExtension(parts[0]) : parts.Length == 2 && parts[0].Length > 0 ? parts[0] : null;
+        }
+
+        /// <summary>A mod's track by name, one of its pool at random (null: none, or still loading).</summary>
         public static AudioClip Track(string name)
         {
             if (string.IsNullOrEmpty(name)) return null;
             Preload();
-            return tracks.TryGetValue(name, out var c) ? c : null;
+            return tracks.TryGetValue(name, out var c) && c.Count > 0 ? c[UnityEngine.Random.Range(0, c.Count)] : null;
         }
 
         /// <summary>A mod ships a track of that name (loaded or not).</summary>

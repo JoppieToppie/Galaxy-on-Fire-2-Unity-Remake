@@ -261,6 +261,10 @@ namespace GoF2Remake.UI
                 () => Settings.OwnBlastDamage, v => Settings.OwnBlastDamage = v);
             ownBlast.description = () => X("ownBlastDamageHelp", "Your bombs, mines and shock blasts damage your own ship when you are too close, on every difficulty. Off: only on Extreme, as in the original.");
             list.Add(ownBlast);
+            var spread = Toggle("spreadSecondaries", OptionPage.Gameplay, () => X("spreadSecondaries", "Missiles on several hardpoints"),
+                () => Settings.SpreadSecondaries, v => Settings.SpreadSecondaries = v);
+            spread.description = () => X("spreadSecondariesHelp", "One kind of missile can go on more than one secondary hardpoint; the rounds are shared and fired from each in turn. Off: one per ship, as in the original. Single player.");
+            list.Add(spread);
             var targetLead = Toggle("targetLead", OptionPage.Gameplay, () => X("targetLead", "Target lead mark"),
                 () => Settings.TargetLead, v => Settings.TargetLead = v);
             targetLead.description = () => X("targetLeadHelp", "A small mark shows where to aim so your primary weapons hit the locked ship as it moves. Off: aim by eye, as in the original.");
@@ -335,7 +339,8 @@ namespace GoF2Remake.UI
             smartLock.description = () => X("smartTargetLockHelp", "Hostile ships first, then the one nearest the crosshair. Off: the first ship in the box, as in the original.") + " "
                       + X("targetLockBeams", "Beam lasers then aim only at hostiles or your lock.") + " "
                       + X("targetLockAsteroids", "Asteroids: the one under the crosshair first.") + " "
-                      + X("targetLockUnlock", "Unlock target (U) drops the lock; on touch, tap the lock plate.");
+                      + X("targetLockUnlock", "Unlock target (U) drops the lock; on touch, tap the lock plate.") + " "
+                      + X("targetLockTractor", "Ships can be locked while the tractor beam pulls.");
             list.Add(smartLock);
             // Remake (players' suggestion): the Smart lock's hold on an enemy, its own option (CombatRadar, TargetLockRules).
             var keepEnemy = Toggle("keepEnemyLock", OptionPage.Gameplay, () => X("keepEnemyLock", "Keep enemy lock"),
@@ -352,6 +357,11 @@ namespace GoF2Remake.UI
                 () => new[] { X("modShipTrafficOff", "Off"), X("encountersRare", "Rare"), X("encountersNormal", "Normal"), X("encountersOften", "Often") },
                 () => Settings.RandomEncounters, i => Settings.RandomEncounters = i,
                 () => X("randomEncountersHelp", "Now and then, when you are on no mission, something happens to you: in space or in the station's hangar and bar. In multiplayer the host's setting counts.")));
+            // Remake (a player's suggestion, Discord 2026-11-14 "New wanted individuals"; Data.WantedHunt).
+            var wantedRework = Toggle("wantedRework", OptionPage.Gameplay, () => X("wantedRework", "Reworked Most Wanted"),
+                () => Settings.WantedRework, v => Settings.WantedRework = v);
+            wantedRework.description = () => X("wantedReworkHelp", "Most Wanted criminals get a threat level from Minor to Extremely dangerous: tougher hulls and shields, no single hit takes more than a share of their hull, more escorts and better loot. Badly hurt, they try to jump away and come back stronger with a higher bounty. Once a board's criminals are dealt with (in free play from the start), new ones take their place. Off: the original's Most Wanted.");
+            list.Add(wantedRework);
             list.Add(Toggle("autoAdvance", OptionPage.Gameplay, () => X("autoPlayDialogue", "Auto-play dialogue"),
                 () => Settings.AutoAdvanceDialogue, v => Settings.AutoAdvanceDialogue = v));
             list.Add(Toggle("animatedDialogue", OptionPage.Gameplay, () => X("animatedDialogue", "Animated dialogue"),

@@ -367,6 +367,8 @@ namespace GoF2Remake.UI
                 b.EnableInClassList("wanted-row--active", st != null && st.active);
                 b.EnableInClassList("wanted-row--dead", st != null && st.terminated);
                 b.EnableInClassList("wanted-row--story", index == story);
+                // remake option "Reworked Most Wanted": the extremely dangerous ones as on the Pirate activity board
+                b.EnableInClassList("wanted-row--tier5", WantedHunt.On && index != story && st != null && !st.terminated && WantedHunt.Tier(w, st) >= WantedHunt.MaxTier);
                 b.EnableInClassList("wanted-row--selected", playerWantedSelected == null && index == wantedSelected);
                 b.RegisterCallback<PointerDownEvent>(_ => menu.PlayPush(), TrickleDown.TrickleDown);
                 b.clicked += () => { menu.PlayRelease(); playerWantedSelected = null; wantedSelected = index; FillWanted(); };
@@ -466,7 +468,7 @@ namespace GoF2Remake.UI
             wantedName.text = ItemInfo.TaggedWantedName(w, true);
             bool dead = st != null && st.terminated;
             wantedStatus.text = $"{T(3226)} {(dead ? T(3227) : T(3228))}";
-            wantedBounty.text = $"{T(3225)} {ItemInfo.Credits(w.reward)}";
+            wantedBounty.text = $"{T(3225)} {ItemInfo.Credits(WantedHunt.Bounty(w, st))}";   // (remake option: raised by its escapes)
             string Place(int station)
             {
                 var s = db.Stations.Find(x => x.index == station);
@@ -474,7 +476,10 @@ namespace GoF2Remake.UI
             }
             string from = dead ? " --" : st != null && st.active ? Place(st.lastSeen) : T(3229);
             string to = dead ? " --" : st != null && st.active ? Place(st.travelsTo) : T(3229);
-            wantedText.text = $"{T(3223)}\n{from}\n\n{T(3224)}\n{to}\n\n{(w.IsMod ? w.description ?? "" : T(3174 + w.index))}";
+            // Remake option "Reworked Most Wanted" (WantedHunt): its threat, and how often it got away.
+            string threat = !WantedHunt.On ? "" : string.Format(Localization.Extra("pirateThreat", "Threat: {0}"), PirateReports.TierName(WantedHunt.Tier(w, st))) + "\n"
+                + (st != null && st.escapes > 0 ? string.Format(Localization.Extra("wantedEscapes", "Escaped from bounty hunters {0} times: the bounty has been raised."), st.escapes) + "\n" : "") + "\n";
+            wantedText.text = $"{T(3223)}\n{from}\n\n{T(3224)}\n{to}\n\n{threat}{(w.IsMod ? w.description ?? "" : T(3174 + w.index))}";
             wantedScroll.scrollOffset = Vector2.zero;
             Show(wantedMap, st != null && st.active && !dead && st.travelsTo >= 0);
         }

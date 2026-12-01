@@ -95,7 +95,7 @@ namespace GoF2Remake.UI
             bool ships = k == ModBuilder.Kind.Ships;
             placing = -1;
             if (gizmo.Selected >= 0) { gizmo.Selected = -1; gizmo.Refresh(); }
-            gizmo.gameObject.SetActive(ships || k == ModBuilder.Kind.Kits);
+            gizmo.gameObject.SetActive((ships && tab == 1) || k == ModBuilder.Kind.Kits);   // a ship's: on the Hardpoints tab (SelectTab)
             var place = ModBuilder.PlaceOf(k);
             bool bar = place == ModBuilder.Place.Lounge;
             if (place != ModBuilder.Place.Map && k != ModBuilder.Kind.AiTools) level.SetView(bar ? StationView.Lounge : StationView.Hangar);

@@ -39,7 +39,9 @@ namespace GoF2Remake.Multiplayer
                 NetRules.HostFlight = SessionRules.DefaultFlight;   // each player's own flight model; an admin's /flightmodel changes it
             }
             SetUpHostedWorld();
-            if (!Dedicated) NetServerSettings.ApplyHostChoices();   // the main menu's Session settings window wins
+            if (!Dedicated) { FreeRoamEconomy = Economy.Android; NetServerSettings.ApplyHostChoices(); }   // the main menu's Session settings window wins
+            // Free roam on the economy chosen (PrepareSession set Android); a co-op campaign keeps its save's (NetCoop.PrepareHost).
+            if (!CoopSession && Session.Economy != FreeRoamEconomy) { Session.Economy = NetSession.Economy = FreeRoamEconomy; ResetDb(); }
             NetMods.BeginHost();   // the host's mods when modded content is allowed, else none
             if (CoopSession && !NetCoop.LoadHostSave()) { Shutdown(); return false; }   // its items under the session's mods
             Seed = Environment.TickCount & 0x7fffffff;
@@ -91,6 +93,13 @@ namespace GoF2Remake.Multiplayer
         {
             get => PlayerPrefs.GetInt("mp_coop_split", 1) != 0;
             set => PlayerPrefs.SetInt("mp_coop_split", value ? 1 : 0);
+        }
+        /// <summary>The co-op crew owns the Kaamo Club from the start (PlayerPrefs "mp_coop_kaamo", on by default like single
+        /// player's new-game option; CoopCampaign.KaamoOwned).</summary>
+        public static bool CoopKaamo
+        {
+            get => PlayerPrefs.GetInt("mp_coop_kaamo", 1) != 0;
+            set => PlayerPrefs.SetInt("mp_coop_kaamo", value ? 1 : 0);
         }
         /// <summary>Where the co-op campaign keeps its guests' games (the host's own is in the save slots, SaveGame.HostSaves).</summary>
         public static string CoopFolder => System.IO.Path.Combine(GoF2Remake.GamePaths.Data, "CoopCampaign");

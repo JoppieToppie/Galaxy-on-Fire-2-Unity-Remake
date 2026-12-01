@@ -152,6 +152,8 @@ namespace GoF2Remake.Data
         /// <summary>Remake: Options > Accessibility "Reduce motion": no sliding / fading UI transitions (.ui-reduce-motion,
         /// the station menu's fly-out).</summary>
         public static bool ReduceMotion { get => GetBool("reduceMotion", false); set => SetBool("reduceMotion", value); }
+        /// <summary>Remake (accessibility): the mining minigame's drill holds itself in the centre (MiningGame.Steady).</summary>
+        public static bool SteadyMining { get => GetBool("steadyMining", false); set => SetBool("steadyMining", value); }
         /// <summary>Modified (a player's wish): Options > Accessibility "Dialogue highlights": the animated dialogue's names,
         /// places, ships, items and races in colour, with their icons (TextReveal). Off (default) = plain text.</summary>
         public static bool DialogueHighlights { get => GetBool("dialogueHighlights", false); set => SetBool("dialogueHighlights", value); }

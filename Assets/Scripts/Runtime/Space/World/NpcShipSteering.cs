@@ -356,7 +356,8 @@ namespace GoF2Remake.World
                     goal = Vector3.zero;   // the station sits at the orbit's origin
                     bool inside = false;
                     foreach (var ob in Obstacle.All)
-                        if (ob != null && ob.landmark && ob.Active && ob.Touches(pos, out _)) { inside = true; break; }
+                        // (the station's volumes only: a ship out of the jumpgate's ring, or passing a mobile station, isn't docked)
+                        if (ob != null && ob.isStation && ob.Active && ob.Touches(pos, out _)) { inside = true; break; }
                     float dockM = OrbitScale.RadiusMeters(o.radius * M);   // OrbitScale: a distance from the (grown) station
                     if (inside || pos.sqrMagnitude < dockM * dockM) { LeaveQuietly(); return true; }
                     break;

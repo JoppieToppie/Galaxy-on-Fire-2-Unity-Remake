@@ -94,11 +94,11 @@ namespace GoF2Remake.Data
         public static Func<int> PiracyKillThreshold = () => DefaultPiracyKillThreshold;
         public static Func<int> PiracyWindowSeconds = () => DefaultPiracyWindowSeconds;
 
-        public delegate bool RuleQuery(int bit, out bool on);
+        public delegate bool RuleQuery(string rule, out bool on);
         /// <summary>The session's value of a gameplay rule (NetRules.TryGet); false = no session, the player's own option.</summary>
         public static RuleQuery SessionRule;
         /// <summary>A player host changed a rule's option (NetRules.HostChanged).</summary>
-        public static Action<int, bool> RuleChangedByHost;
+        public static Action<string, bool> RuleChangedByHost;
         public delegate bool NumberQuery(out int value);
         /// <summary>The session's Kaamo upgrade limit (NetRules.TryGetKaamoLevel); false = no session, the player's own option.</summary>
         public static NumberQuery SessionKaamoLevel;

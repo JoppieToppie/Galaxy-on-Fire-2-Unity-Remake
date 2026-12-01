@@ -206,6 +206,8 @@ namespace GoF2Remake.World
 
         /// <summary>The ship it attacks (its rockets home on it), null = none.</summary>
         public Target CurrentTarget => target;
+        /// <summary>It is after a target (not just flying its route).</summary>
+        public bool Attacking => attacking;
         /// <summary>Its guns (the main gun, the second slot, the wingmen's EMP gun), for multiplayer's shot mirrors.</summary>
         public IEnumerable<Gun> Guns
         {
@@ -368,15 +370,20 @@ namespace GoF2Remake.World
         ItemStack crewLauncher;
         /// <summary>Remake (Data.Crew's further orders, NpcShipCrewOrders): who they cover or guard (null = the player / the
         /// spot), the guarded spot, the derelict they salvage, the haul (0 none, 1 flying in, 2 docked) and its clock, the order
-        /// to go back to after it; their equipment's state: the injector refilling, the repair's fraction and notice, the
-        /// emergency system's time out of harm.</summary>
+        /// to go back to after it; their equipment's state (as the player's, NpcShipCrewOrders): the injector refilling and its
+        /// loop, the emergency system's time out of harm, its length, bubble and loop, the cloak's rules (null = none), the
+        /// repair bot's ticks (0 = none). Their beams are RepairBeam components on the ship.</summary>
         Target crewCover;
         Vector3? crewGuardPos;
         NpcShip crewWreck;
         int crewHaul, crewResume;
         float crewHaulMs;
         bool crewInjecting;
-        float crewRepairAcc, crewRepairSaidMs, crewSavedMs;
+        AudioSource crewInjectorLoop, crewSavedLoop;
+        float crewSavedMs, crewSavedLength;
+        EmergencyBubble crewBubble;
+        Flight.Cloak crewCloak;
+        float crewBotHullMs, crewBotArmorMs;
         /// <summary>Remake mods (NpcDevices: a boss's mind control): ms left of attacking the player (a wingman turned on its
         /// leader), 0 = itself.</summary>
         float mindControlMs;
@@ -575,6 +582,9 @@ namespace GoF2Remake.World
                 if (spec.fixedObject == null && spec.turretAssembly == null && !spec.stationary && Time.timeSinceLevelLoad > 3f
                     && CustomShips.Get(spec.ship)?.warpIn is CustomWarpIn warp && warp.seconds > 0f)
                     HullWarpIn.Begin(gameObject, warp);
+                // remake mods: the ship's shield bubble ("shieldLook", Flight.ShieldLook)
+                if (spec.fixedObject == null && spec.turretAssembly == null)
+                    Flight.ShieldLook.Attach(model, Modding.ModShieldLook.For(spec.ship, -1), () => Hp.maxShield > 0 ? Hp.shield / Hp.maxShield : -1f);
                 if (playerEngines)
                 {
                     var glow = asm.playerVariantParts[0];
@@ -625,6 +635,14 @@ namespace GoF2Remake.World
             // remake mods (GoF3's kamikazes): a traffic hull's own devices ("traffic": { "devices" }), not on wingmen
             else if (spec.group != NpcGroup.Wingman && !spec.noDevices && (database.Ship(spec.ship) as CustomShipData)?.traffic?.devices is List<NpcDeviceSpec> devices)
                 NpcDevices.Attach(this, owner, devices);
+            // Remake option "Reworked Most Wanted" (Data.WantedHunt): no one hit takes more than its share of the hull (after
+            // its devices' own filter), so the late game's heaviest weapons can't end the fight in a shot.
+            if (spec.hitCap > 0f)
+            {
+                var inner = Target.HitFilter;
+                float cap = Target.hitpoints.maxHull * spec.hitCap;
+                Target.HitFilter = (amount, dir) => Mathf.Min(inner != null ? inner(amount, dir) : amount, cap);
+            }
             SetupRole(spec);   // remake mods: its traffic role (NpcShipRoles)
             SetupDogfight(spec, database);   // remake option: GoF3's way of fighting (NpcShipDogfight)
             Target.displayName = !string.IsNullOrEmpty(spec.name) ? spec.name : spec.nameText >= 0 ? Localization.Get(spec.nameText) : null;
@@ -875,6 +893,7 @@ namespace GoF2Remake.World
         {
             TeardownRole();
             cloak?.Dispose();
+            crewBubble?.Hide();
             EngineVoices.Unregister(engine);
         }
 
@@ -928,7 +947,7 @@ namespace GoF2Remake.World
             if (empGun != null) BulletBatch.Update(empGun, dtMs, HitTargets, null, empRig, cam, transform.forward);
             // Remake: turret items on its turret mounts (NpcMountedTurrets) aim and fire while it flies, awake and armed.
             mounted?.Update(dtMs, enemies, HitTargets, Current == State.Fly && !Asleep && !inactive && !Hidden && (!parked || Spec.modCapital) && !frozen
-                                                     && shootingEnabled && !Hp.empDisabled && Target.Alive);
+                                                     && shootingEnabled && !Hp.empDisabled && Target.Alive && !CrewHoldsFire);
             if (Current == State.Dead) { UpdateDead(dtMs); return; }
             if (Current == State.Dying) { UpdateSmoke(); UpdateDying(dtMs); return; }
             UpdateRelations();
@@ -936,7 +955,8 @@ namespace GoF2Remake.World
             Hp.RegenerateShield(dtMs, Spec.shieldRechargeMs);
             slow.Tick(dtMs);
             // PlayerFighter::handleCloaking: race 10 only (Harval's Scimitar cloaks as a Specter, at 158); scripted ships too.
-            if (Race == Standing.Specter) cloak?.Update(dtMs, !Asleep && !inactive, panic, Hp.empDisabled);
+            // Remake (Data.Crew): a crew pilot's cloak runs here too, started by their equipment (UpdateCrewCloak), never rolled.
+            if (Race == Standing.Specter || crewCloak != null) cloak?.Update(dtMs, crewCloak == null && !Asleep && !inactive, panic, Hp.empDisabled);
             // Remake: a cloaked ship can't be targeted, whoever flies it. The original's cloaked Specter only leaves the
             // radar (KIPlayer+0x70); turrets (PlayerTurret::handleTurret) and the fighters' fire block read Player+0x5e,
             // which only the player's cloak sets, so the Rhinos' turrets and the locals kept shooting at it. Target.cloaked

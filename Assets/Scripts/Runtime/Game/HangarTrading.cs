@@ -270,7 +270,7 @@ namespace GoF2Remake.Data
                 return swapWith >= 0 ? Result.Swap : Result.Ok;
             }
             bool duplicateSecondary = DuplicateSecondaryMountAllowed(db, item, Session.Equipment,
-                Modding.ModContent.MultipleSecondaryMountsEnabled);
+                Settings.MultipleSecondaryMounts);
             if (!Shop.CanInstallMultiple(Shop.KindOf(it)) && !duplicateSecondary)
             {
                 // Remake: turrets (8) and plasma collectors (35) are one per turret slot, not one per ship, so a ship with

@@ -140,7 +140,7 @@ namespace GoF2Remake.World
         /// yet (a jumper, one asleep or held by a script), what the arrival alone can decide (a Most Wanted criminal, an event), a
         /// turret or a part on a hull, a fleet battle's. What this leaves out, or whose model isn't ready, grows in instead
         /// (ArrivalScale.Add), and enemies wait for the warp's end.</summary>
-        public static bool Carried(SpawnSpec spec) => !Enemy(spec) && !spec.startsDead && !spec.inactive && !spec.asleep && spec.wantedIndex < 0 && spec.pirateEvent == 0
+        public static bool Carried(SpawnSpec spec) => !Enemy(spec) && !spec.startsDead && !spec.inactive && !spec.asleep && spec.wantedIndex < 0 && spec.pirateEvent == 0 && spec.randomEvent == 0
             && spec.turretAssembly == null && spec.capitalHost == null && spec.battleFoe == null;
 
         /// <summary>A ship that will be hostile as it comes in (NpcShip's targeting, by the race and flags it starts with).</summary>
@@ -344,7 +344,13 @@ namespace GoF2Remake.World
                     group = NpcGroup.Wingman, race = m != null ? m.race : race, ship = ship, alwaysFriend = true, noLoot = true, name = m != null ? m.name : names[i],
                     position = OrbitScale.ToGame(pos), hitpoints = m != null ? Crew.Hull(db, m) : Mathf.Max(600, NpcTables.Hull(0, ship)),
                 };
-                if (m != null) { var (cap, recharge) = Crew.Shield(db, m); spec.shield = cap; spec.shieldRechargeMs = (int)recharge; }
+                if (m != null)
+                {
+                    var (cap, recharge) = Crew.Shield(db, m);
+                    spec.shield = cap;
+                    spec.shieldRechargeMs = (int)recharge;
+                    spec.turretItems = unarmed ? new List<int>() : Crew.Turrets(db, m);   // their turret items, as the player's
+                }
                 var s = Create(spec);
                 s.transform.rotation = player.rotation;
                 s.MakeWingman(i, !unarmed);
@@ -416,7 +422,8 @@ namespace GoF2Remake.World
             {
                 s.enemies.Clear();
                 if (Player != null && s.Race != playerExemptRace) s.enemies.Add(Player);
-                if (freeFlight && s.Race == Standing.Specter) continue;
+                // (Remake: a random event's Specters hunt its freighters too, TrafficRandomEvents.)
+                if (freeFlight && s.Race == Standing.Specter && s.Spec.randomEvent == 0) continue;
                 // Remake (a player's report): a wreck held at its end (deadButSelectable: the Supernova's hidden-blueprint freighters, mods'
                 // derelicts) is nobody's target; the Terran one at Wah'norr drew the orbit's Vossk onto it (invulnerable decor).
                 // Level::connectPlayers 0xcc330: race != shooter's race, or the shooter is a wingman (every other ship is in a
@@ -538,12 +545,14 @@ namespace GoF2Remake.World
             Navigation.SyncMusic(music, ref musicHeld);   // on through conversations, paused by the pause menu
             UpdateOrbit(dtMs);
             UpdateFactionWar();
+            UpdateGate(dtMs);   // remake: ships through the jumpgate (TrafficGate)
             UpdateAlienAttackers(dtMs);
             UpdateChatter(dtMs);
             UpdateLomaToll();
             UpdateConvoy();
             UpdateWanted();
             UpdatePirateEvent(dtMs);
+            UpdateRandomEvent(dtMs);   // remake (Data.RandomEvents)
             int hostiles = 0;
             if (hasScanner)
                 foreach (var s in Ships)
@@ -734,6 +743,14 @@ namespace GoF2Remake.World
 
         NpcShip wantedShip;
         bool wantedUncovered, wantedAttacked, wantedSurrendered;
+        bool wantedEscapeTried;            // remake option "Reworked Most Wanted": its one try at jumping away (UpdateWantedEscape) ...
+        float wantedEscapeAt = -1f;        // ... and when the jump drive is charged (Time.time; -1 = not charging)
+        bool wantedChargeHeard;            // ... its charge sound played (the last CapitalRetreat.ChargeMs)
+        const float WantedJumpFxMeters = 70f;   // a fleeing criminal's jump flash at full size for a hull this long (CapitalRetreat's)
+        // remake option "Reworked Most Wanted": its radio in the fight (UpdateWantedChatter, Data.WantedHunt.FightRadio)
+        readonly WantedHunt.FightRadio wantedRadio = new WantedHunt.FightRadio();
+        float wantedPrevHull = -1f;
+        int wantedEscortsAlive = -1;
         int damageAfterSurrender;
         /// <summary>The player's radar ship lock (CombatRadar.Locked), set by the level: locking the criminal uncovers it.</summary>
         public Func<Target> LockedTarget;

@@ -25,8 +25,10 @@ ship trade); the UI is `HangarWindow` (tabs Ship / Shop in `UI/Station`, styles 
   Discord player's question: `NetSession.Economy`, the hosted save's or the new game's pick; NetState's spawn data
   carries it to every guest before its tables load, see docs/notes/multiplayer-coop.md "Economy"). Free roam, persistent
   worlds and dedicated servers stay Android: their balance (the Betty + 10 000 start, `Database.CronusSessionPrice`,
-  faction VAT and tolls, rewards) is tuned on the Android prices, a persistent world's profiles all grew under them, and
-  a server has no setting for it. The save slots show difficulty and economy.
+  faction VAT and tolls, rewards) is tuned on the Android prices and a persistent world's profiles all grew under them;
+  remake (2026-12-01, players' request): the server setting `economy` (`-economy default`, `/set economy`, the host's
+  Session settings window; `NetGame.FreeRoamEconomy`, read at hosting, `StartHost` reloads the tables) picks Default
+  for free roam; a co-op campaign keeps its save's. The save slots show difficulty and economy.
 - **Prices** are deterministic per station: min + distance factor * (max - min) +- 2 %. The original draws the +- 2 %
   from `java.util.Random(station)` reseeded per list (cargo, mounted, stock), so an item's price depended on its list
   place and a unit bought from the stock could sell for more from the hold (a multiplayer report: Garuda at Thynome
@@ -264,6 +266,21 @@ ship trade); the UI is `HangarWindow` (tabs Ship / Shop in `UI/Station`, styles 
   manual turrets precede automatic ones. `ItemData.IsBeamLook` is shared with `Gun.IsBeamLook`, so mod-derived beam
   looks follow the same rule as firing. Turrets use attr 16 == 1. The Kaamo Type sort uses these subgroups too;
   explicit Name/Price sorts retain their own meaning. Stock, cargo, prices and item definitions are not reordered.
+- **Cargo spoofer** (`CargoSpoof`, base content `gof2:cargo_spoofer` Masquerade Mk I / `gof2:cargo_spoofer_mk2` Mk II; a
+  Discord suggestion 2026-12-01, "Cargo protection"): a seatless cabin like the Ka'ruuk (base 91, `cabinSize` 0) with
+  `cargoSpoof` (attr 149), the chance in percent a customs scan of the hold is fooled: 85 / 95 (never certain), TL 4 / 8,
+  occurrence 20 / 10, 18 000 / 96 000 cr. Its own one-per-ship kind (`Shop.SpooferKind` 1051, the Mk II replaces the Mk I;
+  category "Cargo spoofer", Extra `catSpoofer`, stat row `statCargoSpoof`). Sold only at stations of Dangerous systems
+  (`CargoSpoof.SoldAt`, `Shop.GenerateItems`; loot and lounge sellers anywhere). What it fools: the events' `spoofed` word
+  (event-graphs.md "Random encounters": Random Inspection keeps the Drugs, The Smuggler's Run's papers always pass) and
+  other players' cargo scanners (npcs-and-combat.md "Scanner cargo readout"). No docking inspection: the original has no
+  rule against cargo (mining.md), and the user's call (2026-12-01) was not to add one. Its per-game rule (the user, the
+  same day: "the game must stay playable as vanilla") `SavedGameRules.CargoSpoofer` ("cargoSpoofer") (in `RemakeContent`; New Game's
+  Remake Options and the save's rules, `cargoSpoofer` / `cargoSpooferHelp`; `Settings.CargoSpoofer`): off, `CargoSpoof.Off`
+  keeps both from every shop, loot and agent (`ModUnlocks.ItemAvailable`) and a mounted one does nothing
+  (`CargoSpoof.ChanceOf` 0: `spoofed` never fools, others read the real first entry). In a session each pilot's own
+  game's rule: it only changes what that pilot's hold shows (no session rule). No icon of its own yet (the Small
+  Cabin's). Tests `CargoSpoofTests`.
 - **Station facilities** (`Facilities`, `FacilityScreen` + Facility.uss, `StationMenuFacility`; remake-only, 2026-11-30, a player's suggestion on Discord,
   "investments to the station's local facilities"; reworked into slots the same day, the user's design): the station menu's
   FACILITIES button (under Crew; FACILITY until the user asked for the plural; once the map is open; hidden where the station can't have one) opens the Facility screen.

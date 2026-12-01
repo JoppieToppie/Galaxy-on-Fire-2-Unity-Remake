@@ -14,7 +14,7 @@
 //   -empshield N     the percentage of an EMP hit a player's shield loses (0..100, default 50; NetGame.EmpShieldPercent)
 //   -banitems LIST   items no shop, loot or reward has and whose mounted weapons don't fire: "9,10,mod:id" (NetGame.BannedItems)
 //   -nobeamaimpvp    the beams' auto-aim leaves other players' ships alone (NetRules)
-//   -cloakhides -capitalships -informeroriginal -nopirateevents -nokaamostacking -nokaamoequipment -nocloakbay -noempcloak -smarttargeting -shipcollision exact|mixed|original
+//   -cloakhides -capitalships -informeroriginal -norandomevents -nokaamostacking -nokaamoequipment -nocloakbay -noempcloak -smarttargeting -shipcollision exact|mixed|original
 //                    the session's gameplay options (NetRules), each the other way from the game's default;
 //                    -npcmissiles -npcshields: enemy fighters fire missiles / have shields
 //                    -systemscaling: enemies as strong as their system is dangerous, better loot in Risky / Dangerous ones
@@ -183,7 +183,7 @@ namespace GoF2Remake.Multiplayer
             NetGame.EmpShieldPercent = int.TryParse(Value("-empshield"), out int empShield) ? Mathf.Clamp(empShield, 0, 100) : NetGame.DefaultEmpShieldPercent;
             NetGame.BannedItems = Value("-banitems") ?? "";
             NetRules.Host = NetRules.Defaults;   // the session's gameplay options: the defaults, a flag turns one the other way
-            foreach (var r in NetRules.All) if (HasFlag(r.flag)) NetRules.Host ^= r.bit;
+            foreach (var r in NetRules.All) if (HasFlag(r.flag)) NetRules.Host = NetRules.Host.With(r.key, !NetRules.Host.Has(r.key));
             int collision = SessionRules.ParseCollision(Value(NetRules.CollisionFlag));   // the old -precisecollision = exact
             if (collision < 0 && HasFlag(NetRules.LegacyCollisionFlag)) collision = SessionRules.CollisionExact;
             NetRules.Host = SessionRules.WithCollision(NetRules.Host, collision >= 0 ? collision : SessionRules.DefaultCollision);
@@ -199,6 +199,7 @@ namespace GoF2Remake.Multiplayer
                 int.TryParse(Value("-siegecost"), out int siegeCost) ? siegeCost : NetFactions.DefaultSiegeCost,
                 NetFactions.ParseToll(Value("-toll")) ?? NetFactions.DefaultToll);   // credits or "5%"
             ListName = Value("-name") ?? DefaultListName;
+            NetGame.FreeRoamEconomy = string.Equals(Value("-economy"), "default", StringComparison.OrdinalIgnoreCase) ? Economy.Default : Economy.Android;
             // The settings saved by the admins (server_settings.json) for whatever the command line didn't give.
             NetServerSettings.Load(HasFlag);
             relay = HasFlag("-relay") || Environment.GetEnvironmentVariable(EnvironmentSwitch) == "relay";

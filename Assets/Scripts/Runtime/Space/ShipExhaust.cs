@@ -154,7 +154,9 @@ namespace GoF2Remake.Flight
                 // particle is a camera-facing quad of 1.3 x its size centred on the anchor, so seen from the side or a rear
                 // corner the newest one lay over the engine housing (the Dark Angel's ~100-unit housings under a 325-unit
                 // quad). Half the size cleared them but uncovered the engine glow rings in the chase view.
-                go.transform.localPosition = WeaponSystem.MountToLocal(m) + Vector3.back * (PlumeSetback * size * M);
+                var turn = Modding.ModHardpoints.MountTurn(m);   // a mod mount's "rotation": the plume blows out of the turned nozzle
+                go.transform.localPosition = WeaponSystem.MountToLocal(m) + turn * Vector3.back * (PlumeSetback * size * M);
+                go.transform.localRotation = turn;
                 var ps = go.AddComponent<ParticleSystem>();
                 ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
                 var main = ps.main;

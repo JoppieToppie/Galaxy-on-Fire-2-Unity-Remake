@@ -168,6 +168,8 @@ namespace GoF2Remake.Multiplayer
         readonly NetworkVariable<long> missionRun = new NetworkVariable<long>(0, Read, Write);   // NetMissions: the mission its level runs
         readonly NetworkVariable<long> missionHeld = new NetworkVariable<long>(0, Read, Write);  // the mission this player holds (netId)
         readonly NetworkVariable<int> missionCargo = new NetworkVariable<int>(0, Read, Write);   // containers 116 | 117 << 10 | passengers << 20
+        readonly NetworkVariable<long> shownCargo = new NetworkVariable<long>(0, Read, Write);   // what others' scanners read (CargoSpoof.Pack)
+        readonly NetworkVariable<int> spoofChance = new NetworkVariable<int>(0, Read, Write);   // the mounted cargo spoofer's, for the events
         // The mission orbit's runner: its route ("x,y,z;..."), clock (ms) and Challenge score (player << 16 | others), for the
         // squadmates there (FreelanceOrbit's follower mode).
         readonly NetworkVariable<FixedString512Bytes> missionRoute = new NetworkVariable<FixedString512Bytes>(default, Read, Write);
@@ -754,6 +756,7 @@ namespace GoF2Remake.Multiplayer
                 return;
             }
             ship.OnValueChanged += (_, s) => { if (target != null) target.netShipIndex = s; BuildModel(s); };   // the class scanner reads it
+            shownCargo.OnValueChanged += (_, c) => { if (target != null) target.netCargo = ShownList(c); };   // the cargo scanner reads it
             // Docked = repaired (the pose stream stops there, so its last hull would linger until the next launch's first pose).
             place.OnValueChanged += (_, now) => { if (now != (byte)Place.Space) { look.hull = WireQuant.Fraction(1f); hasPose = false; } };
             turretItem.OnValueChanged += (_, _) => { if (!IsOwner) BuildModel(ship.Value); };
@@ -765,6 +768,7 @@ namespace GoF2Remake.Multiplayer
             target.netShipIndex = ship.Value;
             target.passiveStealthGenerator = fittedStealthGenerator.Value;
             fittedStealthGenerator.OnValueChanged += (_, value) => { if (target != null) target.passiveStealthGenerator = value; };
+            target.netCargo = ShownList(shownCargo.Value);
             target.netPilot = true;
             target.customDeath = true;
             target.maxHp = 100f;
@@ -890,6 +894,12 @@ namespace GoF2Remake.Multiplayer
         void OnSceneLoaded(Scene scene, LoadSceneMode mode) => FindLevel();
 
         void OnJumpFx(bool viaGate, Vector3 at, Quaternion facing) => JumpFxUpRpc(viaGate, at, facing);
+        /// <summary>An NPC went through this orbit's gate (Traffic.GateFlash, the orbit's runner): the others here see the
+        /// gate's jump as they see a player's (JumpFxRpc), under the same rate limit.</summary>
+        public static void AnnounceGateJump(Vector3 gate)
+        {
+            if (Local != null && Local.IsSpawned) Local.JumpFxUpRpc(true, gate, Quaternion.identity);
+        }
         void OnCharge() => ChargeUpRpc();
 
         /// <summary>The owner's jump effect, through the server (only the owner announces it; finite, a few a minute: a flood
@@ -1115,6 +1125,10 @@ namespace GoF2Remake.Multiplayer
             if (siegeRun.Value != siege) siegeRun.Value = siege;
             int carried = held != 0 ? NetMissions.PackCargo() : 0;
             if (missionCargo.Value != carried) missionCargo.Value = carried;
+            int spoof = CargoSpoof.ChanceOf(NetGame.Db, Session.Equipment);
+            if (spoofChance.Value != spoof) spoofChance.Value = spoof;
+            long holdShown = CargoSpoof.ShownPacked(Session.Cargo, spoof);
+            if (shownCargo.Value != holdShown) shownCargo.Value = holdShown;
             // Testing (development builds): -mpdock / -mpaccept (NetGame).
             if (NetGame.TestDock && !testDocked && level != null && level.LaunchCameraOver && Time.timeSinceLevelLoad > 8f) { testDocked = true; level.Dock(true); }
             if (NetGame.TestLaunch > 0f && !testLaunched && dock != null && now == Place.Hangar && Time.timeSinceLevelLoad > NetGame.TestLaunch) { testLaunched = true; dock.Launch(); }

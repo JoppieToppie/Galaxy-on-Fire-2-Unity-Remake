@@ -390,6 +390,7 @@ namespace GoF2Remake.World
             if (orbitDocked && hangarRoot != null) Destroy(hangarRoot.gameObject);   // it rode on the station in the orbit's scene
             Modding.ModShips.ModelsChanged -= OnModShipModels;
             if (dofProfile != null) Destroy(dofProfile);
+            if (customGlow != null) Destroy(customGlow);
             var copies = new HashSet<Material>();
             foreach (var (_, _, matte) in roomHighlights) foreach (var m in matte) copies.Add(m);
             foreach (var (_, lit, _) in roomHighlights) foreach (var m in lit) copies.Remove(m);

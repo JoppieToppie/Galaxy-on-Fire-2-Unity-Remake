@@ -41,6 +41,11 @@ namespace GoF2Remake.UI
             var fireSmoke = Toggle("fireSmoke", OptionPage.Graphics, () => X("fireSmoke", "Fire and smoke"), () => Settings.FireSmoke, v => Settings.FireSmoke = v);
             fireSmoke.description = () => X("fireSmokeHelp", "Damaged ships trail smoke and fire, and ships and wrecks burn as they are destroyed.");
             list.Add(fireSmoke);
+            var playerSmoke = Toggle("playerDamageSmoke", OptionPage.Graphics, () => X("playerDamageSmoke", "Smoke from your damaged ship"),
+                () => Settings.PlayerDamageSmoke, v => Settings.PlayerDamageSmoke = v);
+            playerSmoke.description = () => X("playerDamageSmokeHelp", "Below a third of its hull your ship trails smoke and fire like damaged enemies, until it is repaired. Off: only other ships smoke, as in the original.");
+            playerSmoke.enabled = () => Settings.FireSmoke;
+            list.Add(playerSmoke);
             var fog = Toggle("fog", OptionPage.Graphics, () => X("fog", "Fog"), () => Settings.Fog, v => Settings.Fog = v);
             fog.description = () => X("fogHelp", "The haze of the star systems that have it.");
             list.Add(fog);
@@ -48,6 +53,9 @@ namespace GoF2Remake.UI
             var muzzleLights = Toggle("muzzleLights", OptionPage.Graphics, () => X("muzzleLights", "Muzzle flash lights"), () => Settings.MuzzleLights, v => Settings.MuzzleLights = v);
             muzzleLights.description = () => X("muzzleLightsHelp", "Each shot of your guns briefly lights up your ship and what is close to it. Costs a little performance.");
             list.Add(muzzleLights);
+            var fxLights = Toggle("fxLights", OptionPage.Graphics, () => X("fxLights", "Shot and explosion lights"), () => Settings.FxLights, v => Settings.FxLights = v);
+            fxLights.description = () => X("fxLightsHelp", "Shots, missiles and explosions light up the ships and stations near them, the eight nearest at a time. Costs some performance.");
+            list.Add(fxLights);
             list.Add(Choice("detailDistance", OptionPage.Graphics, () => X("detailDistance", "Detail distance"), true,
                 () => new[] { Localization.Get(507), Localization.Get(508), Localization.Get(509), X("presetUltra", "Ultra") },
                 () => Settings.DetailDistance, i => Settings.DetailDistance = i,
@@ -260,6 +268,8 @@ namespace GoF2Remake.UI
             // had it, FXAA (cheaper, softer; the Low preset), TAA or none. On top of MSAA, and of a temporal upscaler as before.
             // URP's TAA needs MSAA off: picking TAA turns MSAA off, picking MSAA takes TAA back to SMAA; under a temporal
             // upscaler TAA draws as SMAA (the upscaler anti-aliases) and the help says so.
+            // (hidden while Visuals.ScreenAntialiasing.Disabled: post-process AA is out of the game for now)
+            if (!GoF2Remake.Visuals.ScreenAntialiasing.Disabled)
             list.Add(Choice("postAa", OptionPage.Graphics, () => X("postAntiAliasing", "Post-process AA"), true,
                 () => new[] { "SMAA", "FXAA", "TAA", X("off", "Off") },
                 () => Settings.PostAntialiasing,
@@ -296,7 +306,9 @@ namespace GoF2Remake.UI
             {
                 var hdr = Toggle("hdr", OptionPage.Graphics, () => "HDR", () => Settings.Hdr, v => Settings.Hdr = v);
                 hdr.description = () => Bootstrap.HdrAvailable
-                    ? X("hdrHelp", "HDR output: brighter highlights and deeper colours on an HDR display.")
+                    ? Bootstrap.HdrNeedsRestart
+                        ? X("hdrRestartHelp", "HDR output: brighter highlights and deeper colours on an HDR display. While frame generation runs, a change takes effect at the next start.")
+                        : X("hdrHelp", "HDR output: brighter highlights and deeper colours on an HDR display.")
                     : Application.isMobilePlatform ? X("hdrUnavailablePhone", "HDR output. This screen doesn't support HDR.")
                     : X("hdrUnavailable", "HDR output. Turn on HDR for this display in Windows' display settings first.");
                 hdr.enabled = () => Bootstrap.HdrAvailable && Bootstrap.HdrSwitchable;
@@ -367,6 +379,19 @@ namespace GoF2Remake.UI
             bloomStrength.description = () => X("bloomStrengthHelp", "How strong the Remake glow is. The Original glow stays as it is.");
             bloomStrength.enabled = () => Settings.Bloom;
             list.Add(bloomStrength);
+            // Remake (players' request 2026-11): motion blur by shutter angle and its samples (Settings.ShutterAngle,
+            // Bootstrap.ApplyPostProcessing). Steps of 15 deg.
+            var motionBlur = Slider("shutterAngle", OptionPage.Graphics, () => X("motionBlur", "Motion blur"), 0f, 720f,
+                () => Settings.ShutterAngle, v => Settings.ShutterAngle = Mathf.Round(v / 15f) * 15f,
+                v => v < 7.5f ? X("off", "Off") : $"{Mathf.RoundToInt(v)}°");
+            motionBlur.description = () => X("motionBlurHelp", "Blurs what moves fast across the screen, by shutter angle: how much of each frame's movement is smeared. 180° is a film camera's; your ship stays sharp.");
+            list.Add(motionBlur);
+            var motionBlurSamples = Choice("motionBlurSamples", OptionPage.Graphics, () => X("motionBlurSamples", "Motion blur samples"), true,
+                () => new[] { "4", "6", "8" },
+                () => Settings.MotionBlurSamples, i => Settings.MotionBlurSamples = i,
+                () => X("motionBlurSamplesHelp", "More samples make smoother streaks and cost more."));
+            motionBlurSamples.enabled = () => Settings.ShutterAngle > 0f;
+            list.Add(motionBlurSamples);
             // Remake: the hangar ships' contact shadows (HangarShipShadow); fewer for slower devices.
             list.Add(Choice("hangarShadows", OptionPage.Graphics, () => X("hangarShadows", "Hangar ship shadows"), true,
                 () => new[] { X("off", "Off"), X("hangarShadowsPlayer", "Player ship only"), X("hangarShadowsAll", "All ships") },
@@ -527,6 +552,10 @@ namespace GoF2Remake.UI
             dialogueHighlights.description = () => X("dialogueHighlightsHelp",
                 "In animated dialogue, names, places, ships, items and races in colour, with icons before them (credits, race emblems, item icons). Off: plain text.");
             list.Add(dialogueHighlights);
+            var steadyMining = Toggle("steadyMining", OptionPage.Accessibility, () => X("steadyMining", "Steady mining drill"),
+                () => Settings.SteadyMining, v => Settings.SteadyMining = v);
+            steadyMining.description = () => X("steadyMiningHelp", "In the mining minigame the drill holds itself in the centre: no steering needed.");
+            list.Add(steadyMining);
             // Remake: the game mouse cursor's size (GameCursor); desktop only, phones have none.
             if (!Application.isMobilePlatform)
             {

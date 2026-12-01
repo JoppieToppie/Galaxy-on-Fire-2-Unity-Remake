@@ -630,7 +630,7 @@ namespace GoF2Remake.Flight
             else defending = false;
 
             // Bullets from the gun + R * (0, 0, 300) (48: x +-80 alternating, 181: z -300), TurretCore.Fire.
-            if (fire && core.Fire() >= 0)
+            if (fire && core.Fire(gun.missiles ? MissileLock() : null) >= 0)
             {
                 if (defending) PointDefense.Claim(missile, missileFlightMs);   // this shot destroys it when it arrives
                 bool starting = loop != null && (!loop.isPlaying || !loop.loop);
@@ -676,10 +676,28 @@ namespace GoF2Remake.Flight
         {
             var t = picking.Update(dtMs, Target.All, transform.position);
             if (t == null) return false;
-            bool aligned = core.StepToward(Settings.TurretLeadAim && gun.isBeam ? TurretTargeting.CombatAimPoint(t, GunPosition) :
-                picking.LeadPoint(t, GunPosition, gun.speedUnitsPerMs, gun.lifetimeMs), dtMs);
+            var lead = Settings.TurretLeadAim && gun.isBeam ? TurretTargeting.CombatAimPoint(t, GunPosition) :
+                picking.LeadPoint(t, GunPosition, gun.speedUnitsPerMs, gun.lifetimeMs);
+            bool aligned = core.StepToward(lead, dtMs);
             if (aim.LimitHit || aligned && core.Blocked) { picking.LimitHit(dtMs); return false; }   // (its own hull in the way: another target)
-            return aligned;
+            return aligned && !FriendInLine(GunPosition, lead, t, self, Target.All);
+        }
+
+        /// <summary>Remake (Discord suggestions 2026-12-01): an auto turret holds its fire while a ship that isn't hostile (a
+        /// wingman, a neutral, a friend) is between its gun and the point it shoots at. handleAutoTurret fires whenever it is
+        /// aligned, so its shots hit whoever crossed the line, and the friendly fire turned those ships against the player.
+        /// Squadmates (playerProof) are skipped: the shots pass through them.</summary>
+        public static bool FriendInLine(Vector3 gun, Vector3 aim, Target target, Target self, IReadOnlyList<Target> all)
+        {
+            for (int i = 0; i < all.Count; i++)
+            {
+                var t = all[i];
+                if (t == null || t == target || t == self || !t.isShip || t.hostileToPlayer || t.playerProof
+                    || !t.Alive || !t.isActiveAndEnabled) continue;
+                // radius is the hit cube's half size: 1.5x reaches most of its corners
+                if (Gun.DistanceToSegment(t.transform.position, gun, aim) <= t.radius * 1.5f) return true;
+            }
+            return false;
         }
 
 

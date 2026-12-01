@@ -37,7 +37,7 @@ namespace GoF2Remake.Tests
             it.TurretShotStart = 32f;
             p.Save();
             ModManager.SetBuilderProject(p.Folder);
-            var d = ModWeapons.Defs().Single();
+            var d = ModDefs().Single();
             Assert.AreEqual(it.TurretModel, d.turretModel);
             Assert.AreEqual(2.5f, d.turretScale);
             Assert.AreEqual(28f, d.turretMuzzle);
@@ -73,7 +73,7 @@ namespace GoF2Remake.Tests
             it.TurretOffset = new UnityEngine.Vector3Int(0, 40, -10);
             p.Save();
             ModManager.SetBuilderProject(p.Folder);
-            var d = ModWeapons.Defs().Single();
+            var d = ModDefs().Single();
             Assert.IsNull(d.turretModel);
             Assert.AreEqual(1.5f, d.turretScale);
             Assert.AreEqual(new UnityEngine.Vector3(0f, 40f, -10f), d.turretOffset);

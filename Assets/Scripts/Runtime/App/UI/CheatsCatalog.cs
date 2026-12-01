@@ -60,7 +60,16 @@ namespace GoF2Remake.UI
             Button("cheatLevelUp", () => X("cheatLevelUp", "Player level +1"), () => notify?.Invoke(Level(Cheats.SetRank(Session.Rank + 1)))),
             Button("cheatLevelDown", () => X("cheatLevelDown", "Player level -1"), () => notify?.Invoke(Level(Cheats.SetRank(Session.Rank - 1)))),
             Button("cheatKaamo", () => X("cheatFillKaamo", "Fill the Kaamo Club (every item and ship)"), () => notify?.Invoke(Cheats.FillKaamoClub(db))),
+            // Remake (Data.Recapture): a Recapture mission in this station's orbit, each press the next ship (battleship,
+            // carrier, Vossk battleship). Its orbit needs the Capital ships rule's enhancements: it turns them and its own rule on.
+            Button("debugRecapture", () => X("debugRecapture", "Take a recapture mission here"), () =>
+            {
+                Settings.CapitalShips = Settings.RecaptureMissions = true;
+                recaptureKind = recaptureKind % 3 + 1;
+                notify?.Invoke(Recapture.DebugTake(Session.StationIndex, recaptureKind));
+            }),
         };
+        static int recaptureKind;
 
         // ---- destroy around the player (the pause menu, in flight) ----------------------------------------------------
 
@@ -450,7 +459,7 @@ namespace GoF2Remake.UI
 
         // ---- spawn any ship or object (the pause menu, in flight) ---------------------------------------------------
 
-        static int shipRace, shipPick, behaviourPick, objectCategory, objectPick, capitalPick, turretPick, npcTypePick;
+        static int shipRace, shipPick, behaviourPick, objectCategory, objectPick, capitalPick, turretPick, npcTypePick, randomEventPick;
         static readonly int[] Races = { 0, 1, 2, 3, Flight.Standing.Pirate, Flight.Standing.Void, Flight.Standing.Specter };
 
         static string RaceName(int race)
@@ -525,6 +534,11 @@ namespace GoF2Remake.UI
                     notify?.Invoke(World.DebugSpawner.SpawnCapital(level, capitalPick + 1, TurretItem()))),
                 Button("debugSpawnBattle", () => X("debugSpawnBattle", "Spawn fleet battle"), () =>
                     notify?.Invoke(World.DebugSpawner.SpawnFleetBattle(level))),
+                // Remake (Data.RandomEvents): any random event ahead, whatever the system, the story or the rules.
+                Choice("debugRandomEvent", () => X("debugRandomEventPick", "Random event"), false,
+                    () => Array.ConvertAll(RandomEvents.All, k => RandomEvents.Title(k)), () => randomEventPick, i => randomEventPick = i),
+                Button("debugSpawnRandomEvent", () => X("debugSpawnRandomEvent", "Spawn random event"), () =>
+                    notify?.Invoke(World.DebugSpawner.SpawnRandomEvent(level, randomEventPick + 1))),
                 // Remake mods: the mods' own NPC ship types (npcships.json), whatever their spawn rules.
                 Choice("debugNpcType", () => X("debugNpcType", "Mod NPC ship"), false,
                     () =>

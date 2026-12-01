@@ -418,6 +418,7 @@ namespace GoF2Remake.Flight
             Game = new MiningGame(Target.quality, Target.oreItem, Mathf.RoundToInt(drill.Attr(32) * Career.More(Perk.SteadyHands)),
                                   Mathf.RoundToInt(drill.Attr(33) * Career.More(Perk.Prospector)), Session.CampaignMission <= 4,
                                   db.Item(Target.oreItem)?.Attr(132, 100) ?? 100);   // the ore's mining time (items.json "miningTime")
+            Game.Steady = Settings.SteadyMining;   // remake: the accessibility option
             LostGame = false;
             mouseOffset = Vector2.zero;   // MGame::OnUpdate zeroes the mouse deltas while docking: the drill starts centred
             Game.InsideChanged += inside =>

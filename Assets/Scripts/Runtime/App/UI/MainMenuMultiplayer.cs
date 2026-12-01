@@ -532,6 +532,8 @@ namespace GoF2Remake.UI
             }
             Bind("mpCoopRewardsShared", () => { GoF2Remake.Multiplayer.NetGame.CoopSplitRewards = true; ApplyHostWorld(); });
             Bind("mpCoopRewardsFull", () => { GoF2Remake.Multiplayer.NetGame.CoopSplitRewards = false; ApplyHostWorld(); });
+            Bind("mpCoopKaamoOwned", () => { GoF2Remake.Multiplayer.NetGame.CoopKaamo = true; ApplyHostWorld(); });
+            Bind("mpCoopKaamoBuy", () => { GoF2Remake.Multiplayer.NetGame.CoopKaamo = false; ApplyHostWorld(); });
             ApplyHostWorld();
             // Modded content in the hosted session (PlayerPrefs "mp_allow_mods", off by default; NetMods.HostAllowsMods).
             GoF2Remake.Multiplayer.NetMods.HostAllowsMods = PlayerPrefs.GetInt("mp_allow_mods", 0) != 0;
@@ -592,6 +594,7 @@ namespace GoF2Remake.UI
             Help("mpCoopStrengthLabel", "mpTipCoopStrength", "Makes the enemies tougher for every player after the first: this much more hull, and half of it as extra gun damage.");
             Help("mpCoopSpawnsLabel", "mpTipCoopSpawns", "Adds this many more enemy ships to the story's fights for every player after the first.");
             Help("mpCoopRewardsLabel", "mpTipCoopRewards", "Shared: the story's rewards are divided between the players. Each in full: every player gets the whole reward.");
+            Help("mpCoopKaamoLabel", "kaamoDesc", "Own the Kaamo Club in Shima from the start.");
         }
 
         /// <summary>-mphost: hosts once the menu is up (the panel has listed the addresses).</summary>
@@ -705,7 +708,10 @@ namespace GoF2Remake.UI
             bool split = GoF2Remake.Multiplayer.NetGame.CoopSplitRewards;
             root.Q<Button>("mpCoopRewardsShared")?.EnableInClassList("choice-segment--active", split);
             root.Q<Button>("mpCoopRewardsFull")?.EnableInClassList("choice-segment--active", !split);
-            foreach (var row in new[] { "mpCoopStrengthRow", "mpCoopSpawnsRow", "mpCoopRewardsRow" })
+            bool kaamo = GoF2Remake.Multiplayer.NetGame.CoopKaamo;
+            root.Q<Button>("mpCoopKaamoOwned")?.EnableInClassList("choice-segment--active", kaamo);
+            root.Q<Button>("mpCoopKaamoBuy")?.EnableInClassList("choice-segment--active", !kaamo);
+            foreach (var row in new[] { "mpCoopStrengthRow", "mpCoopSpawnsRow", "mpCoopRewardsRow", "mpCoopKaamoRow" })
                 if (root.Q(row) is VisualElement r) r.style.display = coop ? DisplayStyle.Flex : DisplayStyle.None;
         }
 

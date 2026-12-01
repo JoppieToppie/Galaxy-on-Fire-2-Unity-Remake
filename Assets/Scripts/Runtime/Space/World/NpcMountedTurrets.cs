@@ -71,8 +71,11 @@ namespace GoF2Remake.World
                 {
                     accelerationLead = true,
                     Sensor = ship.Detects,
-                    Candidate = e => e != null && e.Targetable && !e.cloaked   // no aiming at a cloaked target
-                        && (e.isPlayer ? ship.Target.hostileToPlayer : e.isShip && e.race >= 0 && Standing.RacesHostile(e.race, ship.Race)),
+                    // no aiming at a cloaked target; a wingman's (a crew pilot's turrets, Data.Crew) at what is hostile to the
+                    // player, as the player's own turrets
+                    Candidate = e => e != null && e.Targetable && !e.cloaked
+                        && (ship.IsWingman ? !e.isPlayer && e.isShip && e.hostileToPlayer
+                            : e.isPlayer ? ship.Target.hostileToPlayer : e.isShip && e.race >= 0 && Standing.RacesHostile(e.race, ship.Race)),
                 };
             }
             return set;
@@ -95,7 +98,7 @@ namespace GoF2Remake.World
                         bool aligned = core.StepToward(Settings.TurretLeadAim && core.Gun.isBeam ? TurretTargeting.CombatAimPoint(target, core.GunPosition) :
                             t.picking.LeadPoint(target, core.GunPosition, core.Gun.speedUnitsPerMs, core.Gun.lifetimeMs), dtMs);
                         if (core.Aim.LimitHit) t.picking.LimitHit(dtMs);
-                        else if (aligned && core.Fire() >= 0) Sfx.PlayAt(t.shot, core.GunPosition, 0.6f);
+                        else if (aligned && core.Fire(target) >= 0) Sfx.PlayAt(t.shot, core.GunPosition, 0.6f);
                         else if (aligned && core.Blocked) t.picking.LimitHit(dtMs);   // its own hull in the way: another target
                     }
                 }

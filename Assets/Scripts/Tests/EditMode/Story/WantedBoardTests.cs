@@ -19,6 +19,10 @@ namespace GoF2Remake.Tests
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public class WantedBoardTests : StoryAreaTestBase
     {
+        SettingsScope<bool> rework;
+        [SetUp] public void OriginalWanted() { rework = new SettingsScope<bool>(() => Settings.WantedRework, v => Settings.WantedRework = v); Settings.WantedRework = false; }
+        [TearDown] public void OptionBack() => rework.Dispose();
+
         static readonly int[] Rewards =
         {
             50000, 60000, 75000, 85000, 100000, 120000, 140000, 60000, 75000, 85000, 100000, 120000, 140000,
@@ -44,6 +48,28 @@ namespace GoF2Remake.Tests
             }
             Assert.IsTrue(WantedBoard.IsStoryline(0) && WantedBoard.IsStoryline(1));
             Assert.IsFalse(WantedBoard.IsStoryline(2));
+        }
+
+        [Test]
+        public void CriminalsWithoutLinesOfTheirOwnTauntInEveryLanguage()
+        {
+            // Remake: after Keith's uncover line each generic criminal answers; the storyline pair (0 / 1) and the attack
+            // taunters (2 / 6) keep the original's lines only.
+            var silent = new HashSet<int> { 0, 1, 2, 6 };
+            var tables = System.IO.Directory.GetFiles(DataUiTestKit.FullPath("Assets/Resources/" + Localization.ExtraFolder), "extra_*.json")
+                .ToDictionary(System.IO.Path.GetFileName, f => (Dictionary<string, object>)DataUiTestKit.ParseJson(System.IO.File.ReadAllText(f)));
+            Assert.AreEqual(13, tables.Count);
+            for (int i = 0; i < 25; i++)
+            {
+                string taunt = WantedBoard.Taunt(Db.Wanted[i]);
+                if (silent.Contains(i)) { Assert.IsNull(taunt, "criminal " + i); continue; }
+                Assert.IsFalse(string.IsNullOrWhiteSpace(taunt), "criminal " + i);
+                foreach (var t in tables) Assert.IsTrue(t.Value.ContainsKey("wantedTaunt" + i), $"{t.Key}: wantedTaunt{i}");
+            }
+            Assert.AreEqual(25, WantedBoard.Taunts.Length);
+            // A mod's criminal says its own "taunt" only, never a game criminal's of the same index.
+            Assert.AreEqual("Hi", WantedBoard.Taunt(new WantedData { index = 3, key = "m:x", taunt = "Hi" }));
+            Assert.IsNull(WantedBoard.Taunt(new WantedData { index = 3, key = "m:x" }));
         }
 
         [Test]

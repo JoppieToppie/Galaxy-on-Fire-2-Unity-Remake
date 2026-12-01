@@ -129,6 +129,9 @@ namespace GoF2Remake.Flight
         [NonSerialized] public int netShipIndex = -1;
         /// <summary>Fitted cloak generator signature, independent of active cloaking (NetPlayer).</summary>
         [NonSerialized] public bool passiveStealthGenerator;
+        /// <summary>Multiplayer (NetPlayer): another player's hold as a cargo scanner reads it (Data.CargoSpoof.Shown: the first
+        /// entry, or a spoofer's cover load), null = empty.</summary>
+        [NonSerialized] public System.Collections.Generic.IReadOnlyList<GoF2Remake.Data.ItemStack> netCargo;
         [Tooltip("Player+0x5c / +0x5d: hostile to / friend of the player (recomputed every frame by the ship).")]
         public bool hostileToPlayer, friendToPlayer;
         [Tooltip("Player+0x5e: NPCs don't attack it.")]

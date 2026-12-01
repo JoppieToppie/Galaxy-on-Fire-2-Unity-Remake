@@ -42,7 +42,7 @@ namespace GoF2Remake.Modding
         static int revision = -1;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { textures.Clear(); solids.Clear(); made.Clear(); revision = -1; }
+        static void ResetStatics() { textures.Clear(); solids.Clear(); made.Clear(); revision = -1; gameHull = null; gameHullLooked = false; }
 
         /// <summary>The mods changed: what was made for the old ones goes (ships, stations and backdrops share this cache, so it
         /// isn't one loader's to clear).</summary>
@@ -58,6 +58,7 @@ namespace GoF2Remake.Modding
         {
             foreach (var o in made) if (o != null) Gone(o);
             made.Clear();
+            ModAnimatedTextures.Release();
             textures.Clear();
             solids.Clear();
             pending.Clear();   // what is still loading is dropped when it ends (Store: the revision changed)
@@ -198,6 +199,35 @@ namespace GoF2Remake.Modding
         static Shader riftShader;
 
         // ---- ships.json materials ----
+
+        static Material gameHull;
+        static bool gameHullLooked;
+
+        /// <summary>"gameShading": a copy of a game ship's hull material (every one is the same but for its maps: GoF2/Hull with
+        /// _NORMALMAP and _METALLICSPECGLOSSMAP, so the variant is in every build) with the entry's maps. Opaque only.
+        /// shortcut: null in a build without the originals (no game hull to copy; the PBR look then), a template in ModAssets
+        /// would cover it.</summary>
+        static Material GameShaded(ModInfo mod, CustomShipMaterial e, string name)
+        {
+            if (!gameHullLooked)
+            {
+                gameHullLooked = true;
+                var r = Resources.Load<GameObject>("Assembled/main/ships/ship_001_terran")?.GetComponentInChildren<Renderer>(true);
+                var hull = r != null ? r.sharedMaterial : null;
+                gameHull = hull != null && hull.shader.name == "GoF2/Hull" && !hull.IsKeywordEnabled("_GOF2_PBR") ? hull : null;
+            }
+            if (gameHull == null) return null;
+            var m = Copy(gameHull, name);
+            var diffuse = Texture(mod, e.diffuse, false);
+            m.SetTexture("_BaseMap", diffuse);
+            m.SetTexture("_MainTex", diffuse);
+            m.SetColor("_BaseColor", Rgb(e.color, Color.white));
+            var nrm = Texture(mod, e.normal, true, normal: true);
+            m.SetTexture("_BumpMap", nrm != null ? nrm : Texture2D.normalTexture);
+            var ms = Texture(mod, e.metallicSmoothness, true);
+            m.SetTexture("_MetallicGlossMap", ms != null ? ms : Solid(new Color(e.metallic >= 0f ? e.metallic : 0f, 0f, 0f, 1f)));
+            return m;
+        }
         public static Material FromSpec(ModInfo mod, CustomShipMaterial e, string name)
         {
             var a = ModAssets.Get();
@@ -210,6 +240,7 @@ namespace GoF2Remake.Modding
             if (e.shimmer) return Shimmer(mod, e, name, a);
             if (e.additive) return Glow(mod, e, name, a);
             bool clip = e.alphaClip > 0f, glass = e.opacity > 0f && e.opacity < 1f;
+            if (e.gameShading && !clip && !glass && GameShaded(mod, e, name) is Material game) return game;
             var dAlb = Texture(mod, e.detailAlbedo, true);
             var dNrm = Texture(mod, e.detailNormal, true, normal: true);
             // Battle damage charring takes the detail layer when the entry has no detail maps of its own.

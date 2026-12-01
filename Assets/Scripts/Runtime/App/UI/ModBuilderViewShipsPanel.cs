@@ -147,21 +147,24 @@ namespace GoF2Remake.UI
         {
             var db = Database.Shared;
             var choices = new List<(string, Texture2D, Action)>();
-            foreach (var (room, name, station) in HangarChoices(out int current))
+            void Choice(string label, int s)
             {
-                var st = db.Stations[station];
-                int race = db.Systems.ElementAtOrDefault(st.system)?.raceId ?? 0;
-                string label = $"{T("mbRoom" + room, name)}\n{st.name}" + (room == current ? " ✓" : "");
+                int race = db.Systems.ElementAtOrDefault(db.Stations[s].system)?.raceId ?? 0;
                 var emblem = GoF2Remake.Data.OriginalTextures.Image("GoF2Hud/race_" + (race >= 0 && race < 4 ? race : 0));
-                int r = room, s = station;
-                choices.Add((label, emblem, () =>
+                choices.Add((label + (s == Session.StationIndex ? " ✓" : ""), emblem, () =>
                 {
-                    if (r == current) return;
+                    if (s == Session.StationIndex) return;
                     SaveNow();
                     ModBuilder.SwitchStation(s);
                 }));
             }
-            ShowPicker(T("mbHangarTitle", "Build and test-fly at"), choices);
+            foreach (var (room, name, station) in HangarChoices(out _))
+                Choice($"{T("mbRoom" + room, name)}\n{db.Stations[station].name}", station);
+            // Then every station that can host (its system's sky and reflections, VulZen 2026-11-13: Talidor, Wah'norr),
+            // by system; the label carries the system so the search finds it.
+            foreach (int i in Enumerable.Range(0, db.Stations.Count).Where(i => ModBuilder.CanHost(i, db)).OrderBy(i => db.Stations[i].system))
+                Choice($"{db.Stations[i].name}\n{db.Systems.ElementAtOrDefault(db.Stations[i].system)?.name} · {HangarTypeName(i)}", i);
+            ShowPicker(T("mbHangarTitle", "Build and test-fly at"), choices, search: true);
         }
         void AskRemove()
         {

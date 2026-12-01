@@ -9,8 +9,9 @@
 // Reference/research/wingmen_wanted.md 2.6 (the Wanted: h = 15 * min(rank, 20) + hitpoints + 4 * 45, x difficulty,
 // escorts h / 2, speed 4.5, its weapon x4, ships 45-48 a G'liissk), Resources/GoF2Data/wanted.json (Qyrr Myfft: race 4,
 // ship 45, 10000, 4 wingmen), kaamo_club.md 3.2 (the outpost hull 5 * (4 cm + 15 rank + 20) x difficulty), CLAUDE.md
-// (fleet battles 3 %). Statistical checks use fixed UnityEngine.Random seeds.
+// (fleet battles: 3 %; with the Conflict zones rule in single player only in a conflict zone, ConflictZones). Statistical checks use fixed UnityEngine.Random seeds.
 
+using System.Collections.Generic;
 using System.Linq;
 using GoF2Remake.Data;
 using GoF2Remake.Flight;
@@ -21,6 +22,10 @@ namespace GoF2Remake.Tests
 {
     public class TrafficPlanSpecialsTests : NpcTestBase
     {
+        SettingsScope<bool> rework;
+        [SetUp] public void OriginalWanted() { rework = new SettingsScope<bool>(() => Settings.WantedRework, v => Settings.WantedRework = v); Settings.WantedRework = false; }
+        [TearDown] public void OptionBack() => rework.Dispose();
+
         // ---- the alien orbit ----------------------------------------------------------------------------------------
 
         [Test]
@@ -646,22 +651,60 @@ namespace GoF2Remake.Tests
         [Test]
         public void FleetBattlesInThreePercentOfTerranOrbits()
         {
+            // The Conflict zones rule off (NpcTestBase): the 3 % roll, as before the zones.
             InCompletedWorld(5);
             Settings.CapitalShips = true;
+            Assert.AreEqual(0.03, FleetBattleShare(32), 0.012);
+        }
+
+        [Test]
+        public void FleetBattlesInThreePercentOfTerranOrbitsInASession()
+        {
+            InCompletedWorld(5);
+            Settings.CapitalShips = true;
+            Settings.ConflictZones = true;
+            var active = NetSession.ActiveProvider;
+            NetSession.ActiveProvider = () => true;   // multiplayer keeps the roll (no conflict zones there)
+            try { Assert.AreEqual(0.03, FleetBattleShare(42), 0.012); }
+            finally { NetSession.ActiveProvider = active; }
+        }
+
+        /// <summary>The share of 4000 builds at Union (Average; Dis, 70, is in a Secure system) that hold a fleet battle.</summary>
+        static double FleetBattleShare(int seed)
+        {
             const int n = 4000;
             int battles = 0;
-            int union = Db.Systems.Find(s => s.index == 11).stations[0];   // Union, Average (Dis, 70, is in a Secure system)
-            Repeat(union, n, 32, list =>
+            int union = Db.Systems.Find(s => s.index == 11).stations[0];
+            Repeat(union, n, seed, list =>
             {
                 var hosts = list.Where(x => x.fleetBattle).ToList();
                 if (hosts.Count == 0) return;
                 battles++;
-                Assert.AreEqual(2, hosts.Count);
-                Assert.AreEqual(2, list.Count(x => x.capital != 0 && x.capitalHost == null), "no single capital ship besides");
-                Assert.AreSame(hosts[1], hosts[0].battleFoe);
-                Assert.AreSame(hosts[0], hosts[1].battleFoe);
+                AssertBattle(list, hosts);
             });
-            Assert.AreEqual(0.03, battles / (double)n, 0.012);
+            return battles / (double)n;
+        }
+
+        [Test]
+        public void SinglePlayerFleetBattlesOnlyInAConflictZone()
+        {
+            InCompletedWorld(5);
+            Settings.CapitalShips = true;
+            Settings.ConflictZones = true;
+            int union = Db.Systems.Find(s => s.index == 11).stations[0];
+            Repeat(union, 500, 38, list => Assert.That(list.All(x => !x.fleetBattle)), default);
+            Session.Conflicts.Add(new ConflictZone { system = 11, startedAt = 0f, endsAt = Session.PlaySeconds + 3600f });
+            Repeat(union, 200, 39, list => AssertBattle(list, list.Where(x => x.fleetBattle).ToList()));
+            ConflictZones.End(11);
+            Repeat(union, 200, 40, list => Assert.That(list.All(x => !x.fleetBattle)), default);
+        }
+
+        static void AssertBattle(List<SpawnSpec> list, List<SpawnSpec> hosts)
+        {
+            Assert.AreEqual(2, hosts.Count);
+            Assert.AreEqual(2, list.Count(x => x.capital != 0 && x.capitalHost == null), "no single capital ship besides");
+            Assert.AreSame(hosts[1], hosts[0].battleFoe);
+            Assert.AreSame(hosts[0], hosts[1].battleFoe);
         }
 
         [Test]

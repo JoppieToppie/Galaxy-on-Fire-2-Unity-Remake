@@ -19,6 +19,7 @@ This file holds only what every task needs. Everything about one area of the gam
 | [navigation.md](docs/notes/navigation.md) | Locks, autopilot, autopilot / quick menus, planet jump, fast-forward and cruise |
 | [star-map.md](docs/notes/star-map.md) | Star map, jumpgates, Khador Drive, arrivals, mission maps, Loma, interstellar space |
 | [npcs-and-combat.md](docs/notes/npcs-and-combat.md) | Traffic, NPC stats and AI, damage, radar and HUD markers, music, collisions, radio, fines, NPC guns and turrets, missile warning, cargo stealing |
+| [random-events.md](docs/notes/random-events.md) | The Random events rule: rare large-scale free-flight events in single and multiplayer, forcing them, the debug handoff |
 | [capital-ships-and-pirates.md](docs/notes/capital-ships-and-pirates.md) | Capital ships, their enhancements, fleet battles and missiles, pirate bases, pirate events, threat tiers, the pirate board |
 | [story.md](docs/notes/story.md) | Campaign rules, dialogue, radio, cutscenes, the main and Valkyrie levels, the ending |
 | [supernova.md](docs/notes/supernova.md) | Steps 84-162, object docking, hacking, gas clouds, Most Wanted, Specters, the Supernova Challenge |
@@ -247,6 +248,8 @@ The full list with what each item makes and writes: [docs/notes/editor-tools.md]
   - 18/19 shield capacity/regen, 20 armor, 22 cargo bonus
   - 25/26/27 boost speed/recharge/duration, 28 agility, 31 radar
   - 39/40 fire-rate/damage factor
+  - The remake's own attributes are 100 and up, one constant each: a new one takes the next free number
+    (`AttributeNumberTests.FreeNumber`, one past the highest in use); the test fails when two share a number.
 
 ## Working with Reference/
 

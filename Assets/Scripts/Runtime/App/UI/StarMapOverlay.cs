@@ -31,7 +31,7 @@ namespace GoF2Remake.UI
             it.name.AddToClassList("map-name");
             it.name.AddToClassList("gof-semibold");
             wrap.Add(it.name);
-            if (!planet) { it.raceIcon = Img(wrap, "map-race-icon", null); }
+            it.raceIcon = Img(wrap, "map-race-icon", null);   // (a planet's: its station's own race, stations.json "race")
             row.Add(wrap);
             it.root.Add(row);
             it.line1 = Line(it.root);
@@ -153,6 +153,7 @@ namespace GoF2Remake.UI
         }
         void BuildSystemItems()
         {
+            ConflictZones.Tick(db);   // remake: the fleet battles going on now (single player)
             foreach (var s in db.Systems)
             {
                 if (s.index >= suns.Length || suns[s.index] == null) continue;
@@ -162,6 +163,7 @@ namespace GoF2Remake.UI
                 string faction = GoF2Remake.Multiplayer.NetFactionsClient.SystemTag(db, s.index);
                 if (faction != null) it.name.text += $" [{faction}]";
                 it.name.text += SquadMark(s.index, -1) + WorldMark(s.index, -1);   // multiplayer: squadmates here, battles
+                if (ConflictZones.At(s.index) != null || RandomEvents.InSystem(s.index) != null) it.name.text += " <color=#ffc766>⚔</color>";   // remake: a fleet battle, a random event here
                 it.name.text += MobileMark(s.index, -1);  // remake mods: a mobile station in this system now
                 it.name.text += FacilityMark(s.index, -1);   // remake: the player's facilities here
                 it.baseName = it.name.text;
@@ -213,6 +215,11 @@ namespace GoF2Remake.UI
                 it.name.text += FacilityMark(-1, p.station);   // remake: the player's facilities here
                 it.baseName = it.name.text;
                 it.name.text += FriendMark(-1, p.station);
+                // Remake mods (a Discord request, 2026-12-01: systems of several races): a station of its own race shows its emblem.
+                int ownRace = Modding.ModWorld.StationRace(p.station);
+                var raceTex = ownRace < 0 ? null : Modding.ModRaces.Icon(ownRace) ?? StatusWindow.StandingIcon(ownRace) ?? Tex($"race_{ownRace}");
+                if (raceTex != null) it.raceIcon.style.backgroundImage = new StyleBackground(raceTex);
+                it.raceIcon.style.display = raceTex != null ? DisplayStyle.Flex : DisplayStyle.None;
                 it.visited.style.display = Session.VisitedStations.Contains(p.station) ? DisplayStyle.Flex : DisplayStyle.None;
                 it.gate.style.display = p.gate ? DisplayStyle.Flex : DisplayStyle.None;
                 it.pulse.style.display = p.station == currentStation ? DisplayStyle.Flex : DisplayStyle.None;
@@ -363,7 +370,7 @@ namespace GoF2Remake.UI
                         StatusWindow.StandingIcon(owner) ?? Tex($"race_{owner}"));
                 }
                 it.line2.style.display = sel ? DisplayStyle.Flex : DisplayStyle.None;
-                if (sel) SetSecurity(it.line2, GalaxyMap.SecurityOf(sys), y);
+                if (sel) SetSecurity(it.line2, GalaxyMap.SecurityOf(sys), y, i);
                 ShowWarStatus(it, i, -1, sel, y + 30f, pulse);
                 if (sel) it.root.BringToFront();
             }
@@ -465,14 +472,14 @@ namespace GoF2Remake.UI
             return null;
         }
 
-        static void SetSecurity(Label l, int level, float top)
+        static void SetSecurity(Label l, int level, float top, int system)
         {
             level = Mathf.Clamp(level, 0, 3);
             string text = T(402 + level);
             // Remake option (Settings.SystemScaling, players' request 2026-10-20): the enemies' level here beside it.
             if (Settings.SystemScaling)
                 text = string.Format(Localization.Extra("securityEnemyLevel", "{0} · enemies level ~{1}"), text, GalaxyMap.SystemLevel(level));
-            l.text = text;
+            l.text = text + ConflictZones.InfoLine(system) + RandomEvents.InfoLine(system);   // remake: a fleet battle, a random event (Data.RandomEvents) here
             l.style.color = (Color)GalaxyMap.SecurityColours[level];
             l.style.top = top;
         }
@@ -505,7 +512,7 @@ namespace GoF2Remake.UI
             string controller = WarControlLabel(sys, owner);
             race.text = controller ?? "";
             race.style.display = controller != null ? DisplayStyle.Flex : DisplayStyle.None;
-            SetSecurity(root.Q<Label>("systemSecurity"), GalaxyMap.SecurityOf(sys), 0f);
+            SetSecurity(root.Q<Label>("systemSecurity"), GalaxyMap.SecurityOf(sys), 0f, system);
             root.Q<Label>("systemSecurity").style.top = StyleKeyword.Auto;
         }
         /// <summary>StarMap::draw lines: the route network (white, alpha 34) and the pulse toward the gate neighbours.</summary>

@@ -42,6 +42,11 @@ namespace GoF2Remake.Multiplayer
         /// <summary>How often it is picked for the regular skirmishes (0 = only as an operation's climax or by /world start).</summary>
         public int weight = 10;
         public string graph = "", settings = "";
+        /// <summary>Kind "random" (remake, Data.RandomEvents): the random event it plays out (RandomEvents.Kind.key, one
+        /// with worldEvent set: armada, brawl, convoy, rift, specters, refugees, warband), its ships tagged like a battle's;
+        /// won once 'budget' of its enemies (its own and reinforcements) and its boss are down, lost when every ship to
+        /// protect is gone.</summary>
+        public string scenario = "";
         /// <summary>Where it always happens (-1: a station picked each time, or the one /world start names).</summary>
         public int station = -1;
         public string stationKey = "";
@@ -182,9 +187,13 @@ namespace GoF2Remake.Multiplayer
         {
             if (e == null || string.IsNullOrEmpty(e.key)) return "no key";
             e.kind = (e.kind ?? "waves").ToLowerInvariant();
-            if (e.kind != "waves" && e.kind != "fleet" && e.kind != "graph" && e.kind != "heist" && e.kind != "nemesis")
-                return $"kind \"{e.kind}\" (waves, fleet, graph, heist or nemesis)";
+            if (e.kind != "waves" && e.kind != "fleet" && e.kind != "graph" && e.kind != "heist" && e.kind != "nemesis" && e.kind != "random")
+                return $"kind \"{e.kind}\" (waves, fleet, graph, heist, nemesis or random)";
             if (e.kind == "graph" && string.IsNullOrEmpty(e.graph)) return "a graph event needs \"graph\"";
+            e.scenario ??= "";
+            var scenario = RandomEvents.Get(e.scenario);
+            if (e.kind == "random" && (scenario == null || !scenario.worldEvent))
+                return "a random event needs \"scenario\": one of " + string.Join(", ", Array.ConvertAll(Array.FindAll(RandomEvents.All, k => k.worldEvent), k => k.key));
             e.ships ??= new List<int>();
             if (!string.IsNullOrWhiteSpace(e.stationKey) && !Modding.ModWorld.TryResolveStation(e.stationKey, out e.station))
                 return "unknown station " + e.stationKey;

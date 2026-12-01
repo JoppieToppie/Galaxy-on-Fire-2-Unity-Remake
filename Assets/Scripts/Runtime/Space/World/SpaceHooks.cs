@@ -131,6 +131,9 @@ namespace GoF2Remake.World
         public static Action<int, bool, int> CollectPlayerWreckSalvage;
 
         public static Vector3 StationPosition(int orbit) => PlayerStationPosition?.Invoke(orbit) ?? Vector3.zero;
+        /// <summary>The orbit's traffic played the jumpgate's jump (a ship through it, Traffic.GateFlash; the gate's Unity
+        /// position): the other players here play it too (NetPlayer.AnnounceGateJump). Single player: nothing.</summary>
+        public static Action<Vector3> GateJumped;
 
         /// <summary>The players' games in the session (this one's included); none outside one.</summary>
         public static IEnumerable<IOrbitPeer> Peers => PeersProvider != null ? PeersProvider() : Array.Empty<IOrbitPeer>();
@@ -180,6 +183,12 @@ namespace GoF2Remake.World
         /// <summary>A pirate sighting's event is destroyed (id, killer's client id; NetState.PirateSightingDoneRpc).</summary>
         public static Action<int, ulong> PirateSightingDone;
         public static Action<int, int> PirateEscaped;
+        /// <summary>Remake (Data.RandomEvents): this game runs a random event in its orbit (station, event id): the server tells
+        /// everyone (NetState.RandomEventSpottedRpc).</summary>
+        public static Action<int, int> RandomEventSpotted;
+        /// <summary>... it was won (station, event id, the pay, the pilots who were in it): the server pays each
+        /// (NetState.RandomEventDoneRpc).</summary>
+        public static Action<int, int, int, ulong[]> RandomEventDone;
         /// <summary>The player hacked a wreck in this orbit (station, the wreck's name): an event's or quest's "on hacked"
         /// (EventRunner.OnWreckHacked; in a session through NetState.WreckHackedRpc).</summary>
         public static Action<int, string> WreckHacked;

@@ -74,7 +74,10 @@ namespace GoF2Remake.Multiplayer
         readonly NetworkVariable<FixedString4096Bytes> pirateBoard = new NetworkVariable<FixedString4096Bytes>();   // PirateReports' board (JSON)
         readonly NetworkVariable<int> toll = new NetworkVariable<int>();   // NetFactions.Toll
         readonly NetworkVariable<FixedString512Bytes> bannedItems = new NetworkVariable<FixedString512Bytes>();   // NetGame.BannedItems
-        readonly NetworkVariable<int> rules = new NetworkVariable<int>();   // NetRules: the session's gameplay options
+        // NetRules: the session's gameplay options by name (RuleSet.ToString; a bit mask until 2026-12-01)
+        readonly NetworkVariable<FixedString4096Bytes> rules = new NetworkVariable<FixedString4096Bytes>();
+        FixedString4096Bytes rulesParsedFrom;
+        RuleSet rulesParsed = RuleSet.Empty;
         readonly NetworkVariable<byte> kaamoLevel = new NetworkVariable<byte>();   // NetRules.HostKaamoLevel
         readonly NetworkVariable<byte> flightModel = new NetworkVariable<byte>();  // NetRules.HostFlight + 2 (0 = not arrived)
         readonly NetworkVariable<FixedString64Bytes> serverId = new NetworkVariable<FixedString64Bytes>();   // their key on the client
@@ -137,13 +140,25 @@ namespace GoF2Remake.Multiplayer
             if (coopStory.Value.ToString() != json) coopStory.Value = json;
         }
 
-        /// <summary>The session's gameplay rules (NetRules bits).</summary>
-        public int Rules => rules.Value;
+        /// <summary>The session's gameplay rules (NetRules; parsed again only when they changed).</summary>
+        public RuleSet Rules
+        {
+            get
+            {
+                var raw = rules.Value;
+                if (!raw.Equals(rulesParsedFrom)) { rulesParsedFrom = raw; rulesParsed = RuleSet.Parse(raw.ToString()); }
+                return rulesParsed;
+            }
+        }
 
         /// <summary>Server (NetServerSettings): the Debug menu / free PvP changed while running.</summary>
         internal void SetDebugAllowed(bool on) { if (IsServer && debugAllowed.Value != on) debugAllowed.Value = on; }
         internal void SetFreePvp(bool on) { if (IsServer && freePvp.Value != on) freePvp.Value = on; }
-        internal void SetRules(int mask) { if (IsServer && rules.Value != mask) rules.Value = mask; }
+        internal void SetRules(RuleSet set)
+        {
+            var text = new FixedString4096Bytes(set.ToString());
+            if (IsServer && !rules.Value.Equals(text)) rules.Value = text;
+        }
 
         /// <summary>The session's Kaamo upgrade limit (NetRules.HostKaamoLevel; 0 before it has arrived).</summary>
         public int KaamoLevel => kaamoLevel.Value;
@@ -316,7 +331,7 @@ namespace GoF2Remake.Multiplayer
                 profilesOn.Value = NetProfiles.Enabled;
                 serverId.Value = NetProfiles.ServerId;
                 freePvp.Value = NetGame.FreePvp;
-                rules.Value = NetRules.Host;
+                rules.Value = new FixedString4096Bytes(NetRules.Host.ToString());
                 bannedItems.Value = NetGame.BannedItems;
                 kaamoLevel.Value = (byte)NetRules.HostKaamoLevel;
                 flightModel.Value = (byte)(NetRules.HostFlight + 2);

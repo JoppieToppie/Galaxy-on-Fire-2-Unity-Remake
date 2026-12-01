@@ -139,8 +139,8 @@ namespace GoF2Remake.UI
             new Tool
             {
                 name = "switch_hangar", title = "Pick the builder's hangar",
-                description = "Moves the builder to another kind of hangar (terran, vossk, nivelian, midorian, deep science, battlestation, or a station number), whose orbit the test flights use.",
-                input = Input(("which", "string", "the hangar kind or a station number", true)), run = SwitchHangar, timeoutSeconds = 90f,
+                description = "Moves the builder to another kind of hangar (terran, vossk, nivelian, midorian, deep science, battlestation, or any station's number or name: its system's sky and reflections), whose orbit the test flights use.",
+                input = Input(("which", "string", "the hangar kind, or a station number or name", true)), run = SwitchHangar, timeoutSeconds = 90f,
                 ask = a => $"move the builder to the {Str(a, "which")} hangar",
             },
             new Tool

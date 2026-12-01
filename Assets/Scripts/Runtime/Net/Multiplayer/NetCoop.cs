@@ -129,6 +129,8 @@ namespace GoF2Remake.Multiplayer
             CoopCampaign.NewCampaign(NetGame.Db, (Campaign)Mathf.Clamp(save != null ? save.campaign : newCampaign, 0, 2));
             NetGame.ResetDb();   // the tables of the story's world (the finished world's Cronus price no more)
             CoopCampaign.SetSettings(NetGame.CoopStrength, NetGame.CoopSpawns, NetGame.CoopSplitRewards);   // the Host card's
+            CoopCampaign.KaamoOwned = NetGame.CoopKaamo;
+            CoopCampaign.GrantKaamo();   // a new game's; a continued save's in AfterProfile
             CoopCampaign.SetCrewLimit(NetGame.MaxPlayers);
             SaveGame.BeginHostSaves(save, economy);   // saved back under its own difficulty and economy
             return true;

@@ -60,7 +60,7 @@ namespace GoF2Remake.UI
         /// <summary>search_content's kinds, in RefKind's order (the index is the RefKind).</summary>
         static readonly string[] RefKinds = { "item", "ship", "system", "station", "character", "mission", "music", "interior", "race" };
         static readonly string[] FileFolders = { "models", "textures", "icons", "portraits", "fx", "sky", "cards", "music", "sounds", "voices", "text", "events", "templates", "scripts" };
-        static readonly string[] FileExtensions = { ".png", ".jpg", ".jpeg", ".tga", ".bmp", ".dds", ".aei", ".glb", ".aem", ".ogg", ".wav", ".mp3", ".json", ".gof2event", ".gof2mission", ".gof2quest", ".txt", ".md", ".lua" };
+        static readonly string[] FileExtensions = { ".png", ".jpg", ".jpeg", ".tga", ".bmp", ".dds", ".aei", ".gif", ".webm", ".mp4", ".glb", ".aem", ".ogg", ".wav", ".mp3", ".json", ".gof2event", ".gof2mission", ".gof2quest", ".txt", ".md", ".lua" };
         static readonly string[] TextExtensions = { ".json", ".gof2event", ".gof2mission", ".gof2quest", ".txt", ".md", ".lua" };
 
         static JObject Enum(params string[] values) => new JObject { ["type"] = "string", ["enum"] = new JArray(values) };

@@ -55,7 +55,7 @@ namespace GoF2Remake.Multiplayer
         {
             running = !NetGame.CoopSession;
             published = null;
-            downed.Clear(); pvpDowned.Clear(); marketPays.Clear(); latePays.Clear(); memoryRecords.Clear();   // a new session's client ids
+            downed.Clear(); pvpDowned.Clear(); marketPays.Clear(); latePays.Clear(); memoryRecords.Clear(); bounties.Clear();   // a new session's client ids
             if (!running) { save = null; return; }
             WorldDefs.Load();
             save = null;
@@ -125,6 +125,7 @@ namespace GoF2Remake.Multiplayer
             if (save.bonusUntil > 0 && now >= save.bonusUntil) { save.bonus = 0f; save.bonusUntil = 0; dirty = true; }
             TickEvents(now, step);
             TickNemeses(now);
+            TickBounties(now);
             TickOperation(now);
             TickSkirmish(now);
             if ((boardTimer -= step) <= 0f) { boardTimer = 10f; TickBoard(); }

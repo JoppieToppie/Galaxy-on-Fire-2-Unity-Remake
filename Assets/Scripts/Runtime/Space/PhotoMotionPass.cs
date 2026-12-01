@@ -30,7 +30,8 @@ namespace GoF2Remake.Visuals
             NeighbourTex = Shader.PropertyToID("_NeighbourTex"), Spheres = Shader.PropertyToID("_Spheres"),
             SphereVel = Shader.PropertyToID("_SphereVel"), SphereCount = Shader.PropertyToID("_SphereCount"),
             CamVel = Shader.PropertyToID("_CamVel"), ExposureId = Shader.PropertyToID("_Exposure"),
-            Size = Shader.PropertyToID("_Size"), Tile = Shader.PropertyToID("_Tile"), TileStride = Shader.PropertyToID("_TileStride");
+            Size = Shader.PropertyToID("_Size"), Tile = Shader.PropertyToID("_Tile"), TileStride = Shader.PropertyToID("_TileStride"),
+            SamplesId = Shader.PropertyToID("_Samples");
 
         sealed class Motion { public Vector3 position, velocity; public int frame; }
         sealed class Shape { public Vector3 localCentre; public float radius; }
@@ -46,6 +47,7 @@ namespace GoF2Remake.Visuals
         static PhotoMotionPass instance;
         static Camera target;
         static float exposure;
+        static int samples = 32;
         static Vector3 cameraVelocity;
 
         // Play mode runs without a domain reload: a photo mode open when it ended would keep blurring the next camera.
@@ -72,9 +74,11 @@ namespace GoF2Remake.Visuals
             return Vector3.zero;
         }
 
-        /// <summary>Blurs what 'cam' sees over an exposure of 'seconds', the camera moving at 'camVelocity' m/s.</summary>
-        public static void Set(Camera cam, float seconds, Vector3 camVelocity)
+        /// <summary>Blurs what 'cam' sees over an exposure of 'seconds', the camera moving at 'camVelocity' m/s, with
+        /// 'sampleCount' samples along each pixel's streak (the photo tools' Samples).</summary>
+        public static void Set(Camera cam, float seconds, Vector3 camVelocity, int sampleCount = 32)
         {
+            samples = Mathf.Clamp(sampleCount, 1, 256);
             Install();
             target = cam;
             exposure = Mathf.Max(0f, seconds);
@@ -200,6 +204,7 @@ namespace GoF2Remake.Visuals
             material.SetInt(SphereCount, sphereCount);
             material.SetVector(CamVel, cameraVelocity);
             material.SetFloat(ExposureId, exposure);
+            material.SetFloat(SamplesId, samples);
             material.SetVector(Size, new Vector4(w, h, tw, th));
             material.SetFloat(Tile, tile);
             material.SetFloat(TileStride, Mathf.Max(1, Mathf.CeilToInt(tile / 24f)));

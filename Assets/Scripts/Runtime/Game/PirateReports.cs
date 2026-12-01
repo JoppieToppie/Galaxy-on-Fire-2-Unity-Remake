@@ -1,6 +1,6 @@
 // PirateReports.cs
 // Remake (players' suggestion "Better Pirates", 2026-10; part of the option "Pirate outposts and bosses",
-// Settings.PirateEvents): the Missions window's "Pirate activity" board. Instead of only rolling a pirate event at random
+// Settings.RandomEvents): the Missions window's "Pirate activity" board. Instead of only rolling a pirate event at random
 // on entering an orbit (TrafficPlan.AddPirateEvent), the authorities report sightings: a pirate outpost or a named pirate
 // boss somewhere in a system (the board names the system, never the station: the player still has to search it), with a
 // bounty set when it is reported (the event's own, a quarter more: it is a contract), a threat tier (1 Minor .. 5
@@ -55,7 +55,7 @@ namespace GoF2Remake.Data
         const float ContractFactor = 1.25f;
 
         /// <summary>The board runs: the option on (in a session the session's rule).</summary>
-        public static bool Enabled => Settings.PirateEvents;
+        public static bool Enabled => Settings.RandomEvents;
 
         public static bool RecordDefenderLoss(PirateSighting s, int slot)
         {

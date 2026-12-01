@@ -855,6 +855,35 @@ namespace GoF2Remake.UI
                 finally { try { System.IO.File.Delete(png); } catch { } }
             });
 
+        /// <summary>PickImage that also takes an animated texture as it is (a GIF or a .webm / .mp4 video, by its first bytes;
+        /// Modding.ModAnimatedTextures): 'use' gets a temporary file with its type's extension (.png for a still image).</summary>
+        protected void PickTexture(string title, Action<string> use) =>
+            PickRaw(title, T("mbImageFilter", "Images"), ImageImport.Extensions.Concat(new[] { "gif", "webm", "mp4" }).ToArray(), picked =>
+            {
+                string ext = AnimatedExtension(picked.path), error = null;
+                string file = ext != null ? System.IO.Path.Combine(Application.temporaryCachePath, "anim_" + Guid.NewGuid().ToString("N") + ext)
+                    : ImageImport.ToPng(picked.path, picked.name, out error);
+                if (file == null) { Status(error, true); return; }
+                try
+                {
+                    if (ext != null) System.IO.File.Copy(picked.path, file, true);
+                    use(file);
+                }
+                finally { try { System.IO.File.Delete(file); } catch { } }
+            });
+
+        /// <summary>".gif", ".webm" or ".mp4" by the file's first bytes; null for anything else.</summary>
+        public static string AnimatedExtension(string path)
+        {
+            var h = new byte[12];
+            int n;
+            using (var f = System.IO.File.OpenRead(path)) n = f.Read(h, 0, h.Length);
+            if (n >= 4 && h[0] == 'G' && h[1] == 'I' && h[2] == 'F' && h[3] == '8') return ".gif";
+            if (n >= 4 && h[0] == 0x1A && h[1] == 0x45 && h[2] == 0xDF && h[3] == 0xA3) return ".webm";
+            if (n >= 8 && h[4] == 'f' && h[5] == 't' && h[6] == 'y' && h[7] == 'p') return ".mp4";
+            return null;
+        }
+
         /// <summary>A sound or music file (.ogg, .wav, .mp3): 'use' gets a temporary copy whose extension is its type (the
         /// pickers' copy is "picked.tmp", which ModProject.SetAudio turned into .ogg whatever the file was).</summary>
         protected void PickAudio(string title, Action<string> use) =>

@@ -37,6 +37,7 @@ namespace GoF2Remake.Data
         public List<CustomAddPart> addParts;   // remake mods: the original's additive layers (lights, engine glows) beside the hull
         public CustomLoungeSeller lounge;  // a lounge visitor who sells it (AgentGenerator.AddCustomShipSellers); null = none
         public CustomDealer dealer;        // remake mods: ship dealers may stock it (Modding.ModUnlocks.AddDealerShips); null = never
+        public bool kaamoDealer;           // remake mods (a modder's request, 2026-11-20): Umnar Zoboon at the Kaamo Club may offer it (KaamoClub.DealerCandidates)
         public CustomTraffic traffic;      // remake mods: how NPC fighters fly it (Modding.ModTraffic); null = its race's, weight 1
         public string kit, kitType;        // remake mods: a customizable ship (Modding.ModShipKits): its kit ("mod_id:kit_id") and type
         [System.NonSerialized] public string defaultBuild;   // its "build" as build text (ModShipKits.Build)
@@ -234,6 +235,27 @@ namespace GoF2Remake.Data
     /// ship's "materials": a "shield" block) shown 'delay' seconds after the overcharge starts for 'seconds', its tint 'color'
     /// (RGB, HDR) x 'colorOverLife' (brightness samples over its life, evenly spaced; none: 1) with 'alpha' x 'alphaOverLife'
     /// (likewise).</summary>
+    /// <summary>Remake mods (Discord suggestion 2026-10-28): a ship's or shield item's shield look (ships.json / items.json
+    /// "shieldLook", read from the JSON by Modding.ModShieldLook for new ships and overrides alike; Flight.ShieldLook): a bubble fitted
+    /// round the ship's model x 'size', in 'color' (RGB, HDR above 1) at 'opacity' while the shield is full, turning to
+    /// 'emptyColor' as it drains (none: 'color'), with 'texture' (a PNG in the mod: its brightness masks the bubble, its
+    /// colour tints it) tiled 'tiling' times round it and moving 'scroll' (tiles a second, u and v); 'rim' the edge glow's
+    /// sharpness (0: even all over). Each hit flares the whole bubble to 'flare' in 'flareColor' (none: its colour), fading
+    /// over 'flareMs'; the shield running out flares it in 'breakColor' (none: the flare's) and it pops out over 'breakMs'
+    /// with the mod sound 'breakSound'; the shield coming back fades it in over 'restoreMs' with 'restoreSound'. On only
+    /// with a "color" or a "texture" (JsonUtility fills an absent block with its defaults).</summary>
+    [System.Serializable] public class CustomShieldLook
+    {
+        public string texture, breakSound, restoreSound;
+        /// <summary>"bubble" (the default: an ellipsoid round the ship) or "hull" (a Discord request, 2026-12-01: a shell
+        /// the hull's own shape, its meshes pushed out along their normals by 'size' x 3 % of the ship's longest side).</summary>
+        public string shape;
+        public float[] color, emptyColor, flareColor, breakColor, scroll;
+        public float size = 1f, opacity = 0.15f, rim = 2f, tiling = 4f, flare = 1f, flareMs = 400f, breakMs = 500f, restoreMs = 600f;
+        public bool On => !string.IsNullOrEmpty(texture) || color != null && color.Length >= 3;
+        public bool Hull => string.Equals(shape, "hull", System.StringComparison.OrdinalIgnoreCase);
+    }
+
     [System.Serializable] public class CustomOvercharge
     {
         public string model;
@@ -444,6 +466,9 @@ namespace GoF2Remake.Data
         // corners' view-space offsets: sprites that face the camera).
         public float[] angleFade, pulse;
         public bool billboard;
+        // Remake mods (a modder's request, 2026-11-02: a reworked Phantom on the Phantom's own textures looked unlike it): lit
+        // like the game's own hulls (GoF2/Hull's game variant, a copy of a game ship's material) instead of the PBR templates.
+        public bool gameShading;
         public bool doubleSided;   // both faces drawn (models with one-sided panels the camera can see from behind)
         public bool engine;        // its emission shows only while the engines run (dark on a ship parked in a hangar)
         // With "engine": its share of the glow at throttle 0 (0..1); 1 = steady like the game's own engine glow, lit

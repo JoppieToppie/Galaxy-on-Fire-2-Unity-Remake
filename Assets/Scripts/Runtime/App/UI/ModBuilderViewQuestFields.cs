@@ -96,7 +96,7 @@ namespace GoF2Remake.UI
                     Text(card, label, Cur(), 200, v => Set(Num(v), false));
                     break;
                 case QuestFieldKind.Condition:
-                    ConditionField(card, label, Cur(), v => Set(v, false));
+                    ConditionField(card, label, Cur(), v => Set(v, false), false);
                     break;
                 case QuestFieldKind.Int:
                 case QuestFieldKind.Float:

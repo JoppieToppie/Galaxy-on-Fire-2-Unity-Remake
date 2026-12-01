@@ -33,13 +33,13 @@ namespace GoF2Remake.UI
                 "kaamoKeepsEquipment");
             // (how you fly and aim first, then what weapons and cloaks do, then collisions, then the NPCs)
             Add(OptionPage.Gameplay, OptionSection.GameRules, OptionGroup.Combat,
-                "flightStyle", "remakeFreeLook", "targetLock", "keepEnemyLock", "turretLeadAim", "targetLead", "bombArming", "ownBlastDamage",
+                "flightStyle", "remakeFreeLook", "targetLock", "keepEnemyLock", "turretLeadAim", "targetLead", "bombArming", "ownBlastDamage", "spreadSecondaries",
                 "cloakLosesPursuers", "empBreaksCloak", "collisionDamage", "shipCollision",
                 "smarterNpcTargeting", "npcMissiles", "npcShields", "systemScaling", "npcDogfight", "es2Aiming", "es2NpcFlight", "smepFighterAi", "crewCargoDrop");
             Add(OptionPage.Gameplay, OptionSection.GameRules, OptionGroup.Flight,
                 "fastForwardMode", "hostileAutopilotFastForward");
             Add(OptionPage.Gameplay, OptionSection.GameRules, OptionGroup.Missions,
-                "informerRule", "playOnInConversations", "modShipTraffic", "randomEncounters");
+                "informerRule", "playOnInConversations", "modShipTraffic", "randomEncounters", "wantedRework");
             return result;
         }
 
@@ -98,7 +98,7 @@ namespace GoF2Remake.UI
             // (what makes frames and what paces them: frame generation with Reflex / Anti-Lag beside it)
             (OptionSection.GraphicsFrames, new[] { "frameGeneration", "frameGenerationProvider", "frameGenerationTarget", "reflex", "antiLag" }),
             (OptionSection.GraphicsQuality, new[] { "msaa", "postAa", "nisSharpness", "sharpening", "textureQuality", "textureFiltering", "detailDistance", "lods" }),
-            (OptionSection.GraphicsEffects, new[] { "bloom", "bloomStrength", "lensFlare", "fireSmoke", "fog", "muzzleLights", "npcPlayerEngines",
+            (OptionSection.GraphicsEffects, new[] { "bloom", "bloomStrength", "shutterAngle", "motionBlurSamples", "lensFlare", "fireSmoke", "playerDamageSmoke", "fog", "muzzleLights", "fxLights", "npcPlayerEngines",
                                                     "dynamicVibrance", "dynamicVibranceIntensity", "dynamicVibranceSaturation",
                                                     "neuralRendering", "neuralRenderingIntensity", "neuralRenderingTone", "neuralRenderingStructure",
                                                     "neuralRenderingSkin", "neuralRenderingQuality", "remasteredEffects" }),
@@ -186,7 +186,7 @@ namespace GoF2Remake.UI
             (OptionPage.Accessibility, new string[0], new[]
             {
                 (OptionSection.AccessSize, new[] { "uiScale", "uiTextScale", "cursorSize", "uiFont", "uiFontImport", "uiFontRemove" }),
-                (OptionSection.AccessVisibility, new[] { "highContrast", "colorblindMarkers", "dialogueHighlights", "reduceMotion" }),
+                (OptionSection.AccessVisibility, new[] { "highContrast", "colorblindMarkers", "dialogueHighlights", "reduceMotion", "steadyMining" }),
                 (OptionSection.AccessPrivacy, new[] { "discordPresence" }),
             }),
             (OptionPage.Bindings, new[] { "resetBindings" }, new[]

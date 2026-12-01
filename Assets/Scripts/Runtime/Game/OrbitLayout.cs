@@ -264,6 +264,7 @@ namespace GoF2Remake.World
             o.BuildStarSystem(db, sys);
             o.BuildLights();
             o.BuildAsteroidField();
+            if (!alien && sys != null) o.ApplyMod(Modding.ModWorld.SystemAsteroidsOf(sys.index), st);   // the system's field, then the orbit's own
             if (!alien) o.ApplyMod(Modding.ModWorld.OrbitOf(stationIndex), st);
             if (GameHooks.IsPlayerStation?.Invoke(stationIndex) == true)
             {

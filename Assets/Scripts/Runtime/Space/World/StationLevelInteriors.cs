@@ -32,6 +32,7 @@ namespace GoF2Remake.World
                     gate = customHangar.gate, outward = outward.normalized,
                     gateSpan = customHangar.def.gateSpan ?? new Vector2(gy - 30f, gy + 30f),
                     cruise = customHangar.pad.y + (float.IsNaN(customHangar.def.cruise) ? 40f : customHangar.def.cruise),
+                    via = customHangar.route.Count > 0 ? customHangar.route.ToArray() : null,
                 };
                 return customLane;
             }
@@ -330,6 +331,23 @@ namespace GoF2Remake.World
                 : new Vector3(0f, StationTables.PadPivotY(HangarIndex, slot, ship, rotation, guestY), 0f)
                   + Vector3.Scale(OrbitLayout.ToUnity(StationTables.ParkedSlots[HangarIndex][slot]), new Vector3(1f, 0f, 1f));
         }
+        Material customGlow;
+        Modding.ModInteriors.Def customGlowDef;   // the bar it was made for (the Mod Builder swaps rooms in one scene)
+        /// <summary>Remake mods: a custom bar's own visitor glow (interiors.json "visitorGlow" / "visitorGlowColor"), made once
+        /// from the race's material; the race's when the bar sets neither.</summary>
+        Material CustomGlow(Material race)
+        {
+            var d = customBar?.def;
+            if (race == null || d == null || (d.visitorGlow == null && d.visitorGlowColor == null)) return race;
+            if (customGlow != null && customGlowDef == d) return customGlow;
+            if (customGlow != null) Destroy(customGlow);
+            customGlowDef = d;
+            customGlow = new Material(race) { name = race.name + " (" + d.key + ")" };
+            if (d.visitorGlow != null && Modding.ModMaterials.Texture(d.mod, d.visitorGlow, false) is Texture2D tex) customGlow.SetTexture("_MainTex", tex);
+            if (d.visitorGlowColor is Color c) customGlow.SetColor("_Color", c);
+            return customGlow;
+        }
+
         int RandomParkedShip()
         {
             // Remake mods: a system with mods' ships only ("traffic": "mod"): its local factions' ships (ModWorld.Locals, else its
@@ -483,7 +501,7 @@ namespace GoF2Remake.World
                 {
                     v.glow = Instantiate(visitorGlow, feet, Quaternion.identity, barRoot).transform;
                     v.glow.name = $"Visitor {i} glow";
-                    var mat = glowMaterials != null && BarRace < glowMaterials.Length ? glowMaterials[BarRace] : null;
+                    var mat = CustomGlow(glowMaterials != null && BarRace < glowMaterials.Length ? glowMaterials[BarRace] : null);
                     if (mat != null) foreach (var r in v.glow.GetComponentsInChildren<Renderer>(true)) r.sharedMaterial = mat;
                     v.glowCentre = VisitorMeshBounds(v.glow, v.glow.worldToLocalMatrix, out var gb) ? gb.center : Vector3.zero;
                 }

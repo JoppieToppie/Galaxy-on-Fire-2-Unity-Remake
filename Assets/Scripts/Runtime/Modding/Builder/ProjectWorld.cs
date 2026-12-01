@@ -68,6 +68,12 @@ namespace GoF2Remake.Modding
             get => S("traffic") == "mod";
             set { if (value) json["traffic"] = "mod"; else if (S("traffic") == "mod") json.Remove("traffic"); }
         }
+        /// <summary>"traffic": "none": no ships fly here at all (ModWorld.NoTraffic).</summary>
+        public bool NoTraffic
+        {
+            get => S("traffic") == "none";
+            set { if (value) json["traffic"] = "none"; else if (S("traffic") == "none") json.Remove("traffic"); }
+        }
         public int Security { get => N("security") ?? 2; set => json["security"] = Mathf.Clamp(value, 0, 3); }
         /// <summary>systems.json population: ambient NPC traffic multiplier; 1 is the vanilla default, 0 suppresses it.</summary>
         public float AmbientPopulation

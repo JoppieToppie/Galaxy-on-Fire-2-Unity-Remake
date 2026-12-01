@@ -165,7 +165,7 @@ Players on a different game version are turned away with a message saying which 
 | `-cloakhides` | NPC ships lose track of a cloaked player (they fly to where they last saw them, then back to their patrol). Off by default: as in the original, they keep chasing a cloaked player without firing. |
 | `-capitalships` | Capital ship enhancements (escorts, stronger turrets, a killable carrier and Vossk battleship, fleet battles). Off by default. |
 | `-informeroriginal` | Informer missions use the original's rule (any other ship destroyed before docking fails it). Off by default. |
-| `-nopirateevents` | No pirate outposts and bosses (on by default). |
+| `-norandomevents` | No random events: pirate outposts and bosses, the rare large events (on by default; was `-nopirateevents`). |
 | `-nokaamostacking` | The Kaamo Club's upgrades only once each, as in the original (stackable by default). |
 | `-kaamomaxlevel N` | With stacking: how many times each Kaamo Club upgrade can be fitted to one ship, 2 to 20 (default 5). Profiles above it are cut back when they sign in. |
 | `-nokaamoequipment` | Ships stored in the Kaamo Club hand their equipment over, as in the original (they keep it by default). |
@@ -176,6 +176,7 @@ Players on a different game version are turned away with a message saying which 
 | `-nomedals` | No medals in the sessions (they are awarded by default, kept in the profile). |
 | `-nocrew` | No crew pilots from the bars (players hire and keep them by default; they fly as wingmen). |
 | `-nofacilities` | No station facilities (players unlock slots and build them by default, each their own, kept in their profile). |
+| `-nofactionbounties` | No faction bounties: by default a race puts a bounty on a pilot who destroyed many of its ships at enemy standing, paid to the player who destroys them. |
 | `-shipcollision MODE` | Ship collision: `exact` (shots hit every ship and object on its real shape, and players' ships meet each other on it), `mixed` (the default: fighters and players' ships are hit on a box and meet as spheres, as in the original; freighters, capital ships, stations and objects keep their real shape) or `original` (the original's boxes and spheres for everything). The old `-precisecollision` still means `exact`. |
 | `-port N` | The port for local network play (default 7777, UDP). |
 | `-fps N` | The server's frame rate (default 60). |
@@ -212,7 +213,7 @@ window, **Admin** tab, **Server settings**. You can also type `/set <key> <value
 | `freepvp` | Players may fight anywhere (`on` / `off`) | At once. |
 | `flightmodel` | The flight model above (`gof2`, `es2` or `player`; also `/flightmodel`) | At once. |
 | `shipcollision` | The ship collision mode above (`exact`, `mixed` or `original`) | At once. Clients that report a different effective mode are warned; weapon damage from their game is refused until it matches. |
-| `cloakhides`, `pirateevents`, `capitalships`, `informeroriginal`, `kaamostacking`, `kaamoequipment`, `cloakbay`, `empcloak`, `smarttargeting` | The gameplay rules above (`on` / `off`; `on` = the option on) | At once (new orbits get the spawns that depend on them). |
+| `cloakhides`, `randomevents`, `capitalships`, `informeroriginal`, `kaamostacking`, `kaamoequipment`, `cloakbay`, `empcloak`, `smarttargeting` | The gameplay rules above (`on` / `off`; `on` = the option on) | At once (new orbits get the spawns that depend on them). |
 | `kaamomaxlevel` | The Kaamo Club upgrade limit above (2-20) | At once for new upgrades; profiles above a lowered limit are cut back at their next sign-in or upload. |
 | `maxearn` | Worth a profile may gain per minute | At once. |
 | `claimcost`, `maxclaims`, `claimdays`, `siegecost`, `toll` | The faction settings above | At once. |

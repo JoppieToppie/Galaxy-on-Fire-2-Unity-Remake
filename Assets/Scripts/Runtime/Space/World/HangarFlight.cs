@@ -10,7 +10,8 @@
 //   Departure: the same backwards: straight up without turning, a stop at the top to turn on the spot toward the way
 //              out, the corner into level flight (nose down a little), then accelerating out through the forcefield,
 //              shrinking away beyond it. While another ship flies ('Hold') it waits at the top after the turn.
-//              Landings and take-offs are always vertical.
+//              Landings and take-offs are always vertical. A mod hangar's "route_N" markers (lane 'via') are passed in
+//              order between the gate and the pad, both ways.
 // The whole flight is one sampled path (lane + corner + vertical); the speed runs along it, stopping for the turn.
 // Pillars (the lane's 'pillars', the Nivelian hangar's): the run from the forcefield to the pad goes round them, keeping
 // each pillar's radius + the ship's half width + PillarMargin clear (PillarRoute: a grid search, straightened). The
@@ -152,6 +153,7 @@ namespace GoF2Remake.World
                 controls.Add(At(outside, level));
                 controls.Add(At(lane.gate, level));
                 controls.Add(At(lane.gate - outward * InsideDistance, level));
+                if (lane.via != null) controls.AddRange(lane.via);   // a mod hangar's own waypoints, at their own heights
                 if (lane.pillars != null) AvoidPillars(controls, over, lane.pillars, HalfWidth(hull, ship.localScale) + PillarMargin);
             }
 

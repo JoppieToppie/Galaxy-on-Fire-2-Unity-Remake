@@ -323,6 +323,10 @@ namespace GoF2Remake.Multiplayer
                 // The career's assists for a kill its own game's player made (a remote killer's go with its kill credit).
                 status.OnValueChanged += (was, now) =>
                 {
+                    // A faction bounty's count (NetWorldBounties): the owner's own kill, or a player who hit it a moment ago.
+                    if (was.life == Flying && now.life != Flying && now.killer != ulong.MaxValue
+                        && (now.killer == OwnerClientId || NetState.Instance != null && NetState.Instance.HitRecently(NetworkObjectId, now.killer, 15f)))
+                        NetWorld.NoteRaceKill(now.killer, now.race);
                     if (assisted || was.life != Flying || now.life == Flying || now.killer == ulong.MaxValue) return;
                     assisted = true;
                     NetCareer.GiveAssists(NetworkObjectId, now.killer);
@@ -1091,7 +1095,8 @@ namespace GoF2Remake.Multiplayer
             // A cloaked ship isn't hidden here: the others draw its cloak and can still hit it (an EMP breaks it, a blind
             // shot lands), as in its own game; only a level's or a sleeper's hiding hides the copy.
             if (ship.Hidden || ship.ScriptRadarHidden) f |= NetProxyStatus.Hidden;
-            if (t.race == Standing.Pirate || t.race == Standing.Void || t.race == Standing.Specter) f |= NetProxyStatus.AlwaysHostile;
+            // (not a neutral one: a loot drone, a random event's before anyone joined it, Data.RandomEvents)
+            if ((t.race == Standing.Pirate || t.race == Standing.Void || t.race == Standing.Specter) && !ship.alwaysNeutral) f |= NetProxyStatus.AlwaysHostile;
             if (emp) f |= NetProxyStatus.EmpDisabled;
             if (ship.Asleep) f |= NetProxyStatus.Asleep;
             if (ship.Inactive) f |= NetProxyStatus.Inactive;
@@ -1165,6 +1170,9 @@ namespace GoF2Remake.Multiplayer
             playerEngines = asm != null && (GoF2Remake.Data.Settings.NpcPlayerEngines || !asm.HasNpcExhaust) && asm.playerVariantParts != null
                             && asm.playerVariantParts.Length > 0 && asm.playerVariantParts[0] != null;
             asm?.SetPlayerVariant(playerEngines);
+            // remake mods: the ship's shield bubble (Flight.ShieldLook), flaring as the owner's streamed shield share drops
+            if (wreck < 0 && p.spec != null && !path.StartsWith(NpcShip.TurretModelPrefix))
+                ShieldLook.Attach(visual.transform, Modding.ModShieldLook.For(p.spec.ship, -1), () => target != null ? target.netShield : -1f);
             enginesEmpOff = false;
             name = $"NetProxy {path}";
             // Its turret items, still on their mounts (the owner's game aims and fires them; the shots are mirrored).

@@ -776,9 +776,9 @@ namespace GoF2Remake.UI
             FlagButton(flags, T("mbNpcStoryOnly", "During the story only"), Flag(sp, "storyOnly", false), v => { if (v) { sp["storyOnly"] = true; sp.Remove("freePlayOnly"); } else sp.Remove("storyOnly"); }, () => NpcEdited());
             if (kind == ModNpcShips.Capital)
                 FlagButton(Row(npcPage), T("mbNpcReplaceGame", "Only in the game's capital ship's place"), Flag(sp, "replaceGame", false), v => { if (v) sp["replaceGame"] = true; else sp.Remove("replaceGame"); }, () => NpcEdited());
-            Text(npcPage, T("mbNpcCondition", "Condition (the missions' expressions, e.g. quest(my_quest) == done)"), (string)sp["condition"], 200, v =>
+            ConditionField(npcPage, T("mbNpcConditionOnly", "Appears only when"), (string)sp["condition"], v =>
             {
-                if (string.IsNullOrWhiteSpace(v)) sp.Remove("condition"); else sp["condition"] = v.Trim();
+                if (v == null) sp.Remove("condition"); else sp["condition"] = v;
                 NpcEdited(false);
             });
             RangeRow(npcPage, T("mbNpcDistance", "Distance from the station (km; 0 = its kind's place)"), sp, "distance", 0, 0, 500);

@@ -235,6 +235,7 @@ namespace GoF2Remake.UI
             // Top: from a little behind, so the orbit's turn puts the nose at the top of the screen (straight down left the
             // turn to whatever the overhead direction gave: the ship lay at an angle).
             if (angle == "top") from = new Vector3(0f, 1f, -0.1f);
+            if (angle == "bottom") from = new Vector3(0f, -1f, -0.1f);
             pendingTurn = fling = Vector2.zero;
             level.Inspect.ResetPan();
             level.Inspect.SetView(boundTransform.TransformDirection(from.normalized), 0f);
@@ -250,6 +251,7 @@ namespace GoF2Remake.UI
         {
             if (!InHangar || !ShipKind(kind)) return;
             if (!level.Inspect.Active && boundTransform != null && !level.PlayerFlying) level.BeginInspect(0.55f);
+            level.Inspect.Unbounded = true;   // under the hull and out past the walls (HangarInspect.Unbounded)
             // Touch: two fingers pinch to zoom and move the view (the middle button's pan; TwoFingerTouch).
             if (touch2.Read(out float zoom, out var pan))
             {
@@ -320,7 +322,8 @@ namespace GoF2Remake.UI
             fling = Vector2.zero;
             viewport.CapturePointer(e.pointerId);
             if (e.button == 2) { drag = Drag.Pan; return; }   // the middle button pans the view (a click centres it again)
-            if (!EditsMounts || EditedMounts == null || !shipReady) { drag = Drag.Camera; return; }   // the hardpoints: a ship's, a kit part's
+            if (!EditsMounts || EditedMounts == null || !shipReady || mountsLocked || (kind == ModBuilder.Kind.Ships && tab != 1))
+            { drag = Drag.Camera; return; }   // the hardpoints: a ship's (on its Hardpoints tab), a kit part's; unless locked
             if (e.button == 0 && placing >= 0)
             {
                 if (gizmo.RaycastHull(p, out var hit, out var normal)) { int type = placing; placing = -1; AddMount(type, hit, normal); }
@@ -333,7 +336,6 @@ namespace GoF2Remake.UI
                 drag = Drag.Gizmo;
                 gizmo.Refresh();
                 RefreshPoints();
-                if (kind == ModBuilder.Kind.Ships && tab != 1) SelectTab(1);
                 return;
             }
             drag = Drag.Camera;

@@ -1345,6 +1345,74 @@
     color: #FFFFFF;
 }
 
+/* Remake (a Discord request, 2026-12-01): the cargo hold's load bar split by type, the type headers with their colour,
+   each row's category under its name and a stripe of its type's colour (PauseMenu.BuildCargo). */
+.pause-cargo-bar {
+    flex-direction: row;
+    height: 12px;
+    flex-shrink: 0;
+    margin: 2px 0 10px 0;
+    background-color: rgba(255, 255, 255, 0.08);
+    border-width: 1px;
+    border-color: var(--gof-line);
+    overflow: hidden;
+}
+
+.pause-cargo-bar--over {
+    border-color: rgb(255, 80, 60);
+}
+
+.pause-cargo-bar-fill {
+    height: 100%;
+}
+
+.pause-cargo-kind-0 { background-color: rgb(255, 150, 40); }
+.pause-cargo-kind-1 { background-color: rgb(235, 70, 60); }
+.pause-cargo-kind-2 { background-color: rgb(170, 110, 255); }
+.pause-cargo-kind-3 { background-color: rgb(60, 200, 255); }
+.pause-cargo-kind-4 { background-color: rgb(110, 210, 110); }
+
+.pause-cargo-group {
+    flex-direction: row;
+    align-items: center;
+    margin: 10px 0 2px 0;
+    flex-shrink: 0;
+}
+
+.pause-cargo-swatch {
+    width: 10px;
+    height: 10px;
+    margin-right: 8px;
+}
+
+.pause-cargo-group-name {
+    flex-grow: 1;
+    font-size: var(--text-small);
+    color: var(--gof-text-dim);
+    letter-spacing: 1px;
+}
+
+.pause-cargo-group-tons {
+    font-size: var(--text-small);
+    color: var(--gof-text-dim);
+}
+
+.pause-cargo-info {
+    flex-grow: 1;
+    flex-shrink: 1;
+}
+
+.pause-cargo-kind {
+    font-size: var(--text-small);
+    color: var(--gof-text-dim);
+}
+
+.pause-cargo-row--kind-0 { border-left-width: 3px; border-left-color: rgb(255, 150, 40); padding-left: 6px; }
+.pause-cargo-row--kind-1 { border-left-width: 3px; border-left-color: rgb(235, 70, 60); padding-left: 6px; }
+.pause-cargo-row--kind-2 { border-left-width: 3px; border-left-color: rgb(170, 110, 255); padding-left: 6px; }
+.pause-cargo-row--kind-3 { border-left-width: 3px; border-left-color: rgb(60, 200, 255); padding-left: 6px; }
+.pause-cargo-row--kind-4 { border-left-width: 3px; border-left-color: rgb(110, 210, 110); padding-left: 6px; }
+
 /* Remake: an in-flight menu's sections (PauseMenu.BuildSection, the Mining Plant's): a line under the heading, the
    cargo-style rows with a note beside each (cyan: the menu's action does something with it; dimmed: what is missing),
    a line when there is nothing to list, a gap before the actions. */
@@ -1518,7 +1586,9 @@
 .ui-large .pause-option Label,
 .ui-large .pause-text,
 .ui-large .pause-cargo-name,
-.ui-large .pause-cargo-amount {
+.ui-large .pause-cargo-amount,
+.ui-large .pause-cargo-kind,
+.ui-large .pause-cargo-group-name {
     font-size: var(--text-heading);
 }
 

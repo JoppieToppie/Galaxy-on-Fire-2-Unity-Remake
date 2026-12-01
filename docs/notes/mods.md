@@ -558,6 +558,11 @@ how-to `Modding/ai/README.md`), the examples `Modding/Examples/plasma_arsenal` (
   direction, alpha 0 -> 0.1 -> 0 x Amount; drawn by `GoF2/ModEs2Trail` kind 11 (Landing dust); interiors.json `"dust"`
   names the flipbook (the ES2 importer writes `textures/es2_landing_dust.png`). Seen at Okrot: a faint haze over the
   pad, as ES2's own values give. Not done: multiplayer (other players' view of a docked ship, NetHangar).
+  **Animations off** (2026-12-01, Discord "An option to turn off the EVERSPACE 2 docking animation": a carrier docked from
+  its bridge): interiors.json `dockAnimation` false = `BeginDocking` does `HoldDocked` + the landing at once (a save's
+  path); `takeOffAnimation` false = the ship at `takeoff` facing `takeoff_ahead`, `End()` + `chase.Snap()` the same frame
+  (no undock sound, no boost); `cameraFollowsShip` false = `LookAt` is `camera_target` itself. All default true. The
+  player-wide "Skip docking animations" option they also asked for is not done (only ES2 docks would honour it).
   **Engine effects after ES2 launch** (2026-10-28): the hangar and lounge visual roots carry
   `Visuals.StationModelContext`. `EngineDrive.IsStationModel` checks a model's ancestors; EngineFlame, Es2EngineVfx,
   LateralThrusters, EngineFx and ThrottleGlow use it in OnEnable. Looking for any loaded StationLevel classified the
@@ -565,7 +570,8 @@ how-to `Modding/ai/README.md`), the examples `Modding/Examples/plasma_arsenal` (
   boost effects. Hangar models keep their context when carried under the orbit's station hull; other orbit ships retain
   flight effects. Tests `EngineStationContextTests` cover flight inputs, hangar previews and all five effect components.
 - **Base content** (`ModManager.BaseContent`, `BaseContentSource`, `Resources/GoF2Base`, 2026-11-01): what the remake adds to the
-  game itself, so far the Khador Slipstream, its blueprint and Khador at Thynome, the Ka'ruuk (2026-11-29, below) and 17 long
+  game itself, so far the Khador Slipstream, its blueprint and Khador at Thynome, the Ka'ruuk (2026-11-29, below), the two
+  Masquerade cargo spoofers (2026-12-01, shop.md "Cargo spoofer") and 17 long
   bar missions (`events/*.gof2mission`, multiplayer-progression.md "Squad missions"; a text file is kept as `.bytes`). Why not rows in `items.json`: the original
   tables are numbered 0..232 back to back with the text blocks (`GameNames`: 233 reads a medal's name), the mods' numbers start
   at 233 in every player's `mod_registry.json` and saves, so no number after the table is free, and there is no room to reserve

@@ -393,6 +393,34 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void ASeekNearestMissileHomesOnTheNearestShipNotTheLock()
+        {
+            // The beta's bra launchers (wiki "Glitches", Gun.seekNearest, the Exploding Bra): the ship nearest the shot, friend
+            // or foe, whatever is locked.
+            var goNear = new GameObject("near");
+            var goFar = new GameObject("far");
+            try
+            {
+                var near = goNear.AddComponent<Target>();
+                near.hp = near.maxHp = 100;
+                near.isShip = near.friendToPlayer = true;
+                var far = goFar.AddComponent<Target>();
+                far.hp = far.maxHp = 100;
+                far.isShip = true;
+                var g = new Gun(WithAttrs(37, (Gun.SeekNearestAttr, 1)), Vector3.zero, true);
+                Assert.IsTrue(g.seekNearest && g.Homing);
+                int b = g.TryFire(Vector3.zero, Quaternion.identity, false);
+                Assert.GreaterOrEqual(b, 0);
+                float speed = g.bullets[b].velocity.magnitude;
+                near.transform.position = new Vector3(speed * 100f, 0f, 0f);
+                far.transform.position = new Vector3(0f, speed * 150f, 0f);
+                g.Update(1f, new[] { far, near }, far);
+                Assert.Greater(Vector3.Dot(g.bullets[b].velocity.normalized, (near.transform.position - g.bullets[b].position).normalized), 0.999f);
+            }
+            finally { Object.DestroyImmediate(goNear); Object.DestroyImmediate(goFar); }
+        }
+
+        [Test]
         public void AMissileReachingItsGoalHitsItsTarget()
         {
             // A salvo's spot on a big hull (CapitalShips.SpreadAim) can be empty space in its hit boxes: reaching it is the hit

@@ -65,6 +65,7 @@ namespace GoF2Remake.UI
             : it.Attr(Flight.PointDefense.Attribute) > 0 ? Localization.Extra("catMissileDefense", "Missile defense")   // (a mod's, on a seatless cabin)
             : Shop.IsCruiseDrive(it) ? Localization.Extra("catCruiseDrive", "Cruise drive")   // (a mod's, made from the Khador Drive)
             : Shop.IsStabilizer(it) ? Localization.Extra("catStabilizer", "Cargo stabilizer")   // (the Ka'ruuk, a mod's: a seatless cabin)
+            : CargoSpoof.IsSpoofer(it) ? Localization.Extra("catSpoofer", "Cargo spoofer")   // (the Masquerade: a seatless cabin)
             : Shop.IsDevice(it) ? Localization.Extra("catDevice", "Device")   // (a mod's active device, Flight.Device)
             : Localization.Get(221 + it.categoryId);
 
@@ -156,10 +157,13 @@ namespace GoF2Remake.UI
                     case 32: if (it.Attr(100) != 1) rows.Add((T(164), $"{v} %")); break;   // a mining beam has no drill handling
                     case 101: if (it.Attr(100) == 1) rows.Add((T(151), $"{v / 20} m")); break;   // remake: the mining beam's reach
                     case 33: rows.Add((T(144), $"{v} %")); break;
-                    case 34: if (v > 0 || (it.Attr(Flight.PointDefense.Attribute) <= 0 && !Shop.IsDevice(it) && !Shop.IsStabilizer(it))) rows.Add((T(145), v.ToString())); break;   // (not a missile defense's, a device's or a stabilizer's seatless cabin)
+                    case 34: if (v > 0 || (it.Attr(Flight.PointDefense.Attribute) <= 0 && !Shop.IsDevice(it) && !Shop.IsStabilizer(it) && !CargoSpoof.IsSpoofer(it))) rows.Add((T(145), v.ToString())); break;   // (not a missile defense's, a device's, a stabilizer's or a spoofer's seatless cabin)
                     // Remake: a cargo stabilizer (the Ka'ruuk): how much slower the volatile goods build up.
                     case ItemData.VolatileDampingAttr:
                         rows.Add((Localization.Extra("statVolatileDamping", "Volatile goods build-up"), "-" + Mathf.Clamp(v, 0, 100) + " %"));
+                        break;
+                    case CargoSpoof.ChanceAttr:   // remake: a cargo spoofer, the chance a customs scan is fooled
+                        rows.Add((Localization.Extra("statCargoSpoof", "Customs scans fooled"), Mathf.Clamp(v, 0, 100) + " %"));
                         break;
                     case 48: rows.Add((T(145), $"{v} t")); break;
                     case 35: case 41: case 42: rows.Add((T(157), $"{v} ms")); break;

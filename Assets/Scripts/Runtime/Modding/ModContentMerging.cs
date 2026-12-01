@@ -106,6 +106,7 @@ namespace GoF2Remake.Modding
             ModPvpPiracy.Apply();
             ModNpcFactionWar.Apply(db);
             ModAdvancedEconomy.Apply(db);
+            WantedHunt.Append(db);   // remake option: the save's made-up criminals, after the mods' (Settings.WantedRework)
             ModWingmen.Apply(db);   // (its crews' ships too)
         }
         /// <summary>A ship on one of the game's ship models (GameModels) takes that ship's hardpoints (weapons, turrets, exhausts)

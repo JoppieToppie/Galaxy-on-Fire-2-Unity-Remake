@@ -38,7 +38,7 @@ namespace GoF2Remake.Flight
             if (IsBomb) { Ignite(targets); return; }
             b.timer = -1e9f;   // gone
             SceneryHit?.Invoke(wall);
-            if (kind == Kind.ScatterGun) { AreaDamage(wall, targets, false); ignited?.Invoke(wall); }
+            if (scatter) { AreaDamage(wall, targets, false); ignited?.Invoke(wall); }
             Struck(wall);
         }
         /// <summary>Modified: 'targets' holds an asteroid (the player's guns), looked up once a frame per list.</summary>
@@ -120,7 +120,6 @@ namespace GoF2Remake.Flight
             // this frame's path whose target this gun may hit. Scatter guns keep their proximity cube.
             // Scatter guns keep their proximity cube for fighters but burst on a big object's (hit boxes: the carrier, a
             // station's object) real hull: its boxes, grown by the fuse's x1.5-x3, filled the sky around the 102 carrier.
-            bool scatter = kind == Kind.ScatterGun;
             bool hulls = HullCollision.Any;
             // Remake (Settings.BombArming): an unarmed bomb meets no hull and no ship; it still kills asteroids (the loop).
             bool unarmed = IsBomb && !BombArmed(b.age, speedUnitsPerMs, Settings.BombArming);
@@ -195,7 +194,7 @@ namespace GoF2Remake.Flight
                 if (IsBomb) { Ignite(targets); return; }   // contact: area damage, no direct hit
                 b.timer = -1e9f;   // gone
                 if (!Strike(i, target, point)) return;
-                if (kind == Kind.ScatterGun) { AreaDamage(point, targets, false); ignited?.Invoke(point); }   // + the burst around
+                if (scatter) { AreaDamage(point, targets, false); ignited?.Invoke(point); }   // + the burst around
                 Struck(point);
                 return;
             }
@@ -316,6 +315,22 @@ namespace GoF2Remake.Flight
             if (t == owner || !t.Alive || t.phased || (Ignores != null && Ignores(t))) return false;
             for (int k = 0; k < targets.Count; k++) if ((object)targets[k] == t) return true;
             return false;
+        }
+        /// <summary>seekNearest: the ship nearest 'p' it may hit, friend or foe (not cloaked or untargetable), null = none.</summary>
+        Target NearestShip(Vector3 p, IReadOnlyList<Target> targets)
+        {
+            Target best = null;
+            float bestSq = float.MaxValue;
+            if (targets == null) return null;
+            for (int k = 0; k < targets.Count; k++)
+            {
+                var t = targets[k];
+                if (t == null || !t.isShip || t == owner || !t.Alive || t.cloaked || t.untargetable || t.phased
+                    || (Ignores != null && Ignores(t))) continue;
+                float d = (t.transform.position - p).sqrMagnitude;
+                if (d < bestSq) { bestSq = d; best = t; }
+            }
+            return best;
         }
         /// <summary>The first target without hit boxes whose cube holds 'p' (a turret on 'hull'), else 'hull'.</summary>
         Target SmallerInside(Target hull, Vector3 p, IReadOnlyList<Target> targets, int frame)

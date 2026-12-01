@@ -518,6 +518,7 @@ namespace GoF2Remake.Multiplayer
             NetArena.OnKill(victim.OwnerClientId, by.OwnerClientId);   // an arena match's score
             NetFactions.OnPilotKilled(victim, by);                     // a siege fight: the killer repaired
             NetWorld.NotePvpDeath(victim.OwnerClientId);               // no nemesis from a player's kill
+            NetWorld.OnPilotKilled(victim, by);                        // a faction bounty on them paid
             NoticeRpc(string.Format(Localization.Extra("mpDestroyedBy", "{0} was destroyed by {1}."), victim.DisplayName, by.DisplayName));
             EventRunner.OnPlayerKilled(by, victim);   // an event's "on pvpkill"
         }

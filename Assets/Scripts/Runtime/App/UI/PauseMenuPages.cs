@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using GoF2Remake.Data;
 using GoF2Remake.Flight;
 using GoF2Remake.World;
@@ -362,8 +363,8 @@ namespace GoF2Remake.UI
             foreach (var w in db.Wanted)
             {
                 var state = WantedBoard.State(db, w.index);
-                if (state == null || !state.active || state.terminated) continue;
-                Text($"{ItemInfo.TaggedWantedName(w)} · {T(3225)} {ItemInfo.Credits(w.reward)}", "pause-subheading");
+                if (state == null || !state.active || state.terminated || w.Hunted && !WantedHunt.On) continue;
+                Text($"{ItemInfo.TaggedWantedName(w)} · {T(3225)} {ItemInfo.Credits(WantedHunt.Bounty(w, state))}", "pause-subheading");
                 Text($"{T(3223)} {Place(state.lastSeen)}\n{T(3224)} {Place(state.travelsTo)}");
                 shown++;
             }
@@ -401,46 +402,110 @@ namespace GoF2Remake.UI
             Show(Shop.CargoOf(item) > 0 ? Page.Jettison : Page.Cargo);
         }
         /// <summary>The cargo hold: every cargo stack with its tonnage, and the load against the capacity. Remake (#176): a
-        /// stack that can be thrown out is an entry opening the Jettison page.</summary>
+        /// stack that can be thrown out is an entry opening the Jettison page. Remake (a Discord request, 2026-12-01): in the
+        /// station's order (by type under the hangar's headers 265-270, then Hangar.Ordered), the load as a bar split by type,
+        /// each item's category under its name.</summary>
         void BuildCargo()
         {
             var db = level != null ? level.Database : null;
             int load = Shop.CargoLoad(), max = db != null ? Shop.MaxLoad(db) : 0;
             Text($"{load} / {max} t", load > max ? "pause-heading--red" : "pause-heading");
-            Scroll();
-            if (Session.Cargo.Count == 0) { Text(Localization.Extra("cargoEmpty", "The cargo hold is empty.")); return; }
-            foreach (var s in Session.Cargo)
+            var stacks = Session.Cargo.Where(s => s.amount > 0).ToList();
+            if (Settings.OriginalUi)
             {
-                var row = new VisualElement { pickingMode = PickingMode.Ignore };
-                row.AddToClassList("pause-cargo-row");
-                var icon = new VisualElement { pickingMode = PickingMode.Ignore };
-                icon.AddToClassList("pause-cargo-icon");
-                var tex = ItemInfo.ItemIcon(s.item);
-                if (tex != null) icon.style.backgroundImage = new StyleBackground(tex);
-                row.Add(icon);
-                var name = new Label(GameNames.Item(s.item)) { pickingMode = PickingMode.Ignore };
-                name.AddToClassList("pause-cargo-name");
-                row.Add(name);
-                var amount = new Label($"{s.amount} t") { pickingMode = PickingMode.Ignore };
-                amount.AddToClassList("pause-cargo-amount");
-                row.Add(amount);
-                if (CanJettison(s.item))
-                {
-                    // An entry like Item's (the highlight, the keys, a click), laid out as the cargo row.
-                    int item = s.item;
-                    Action open = () => { jettisonItem = item; Show(Page.Jettison); };
-                    var b = new Button { focusable = false };
-                    b.AddToClassList("autopilot-menu-item");
-                    b.AddToClassList("pause-cargo-row");
-                    while (row.childCount > 0) b.Add(row[0]);
-                    b.clicked += open;
-                    scroll.Add(b);
-                    items.Add(b);
-                    actions.Add(open);
-                    continue;
-                }
-                scroll.Add(row);
+                // The Original interface style: the plain list in the hold's own order, as the original shows it.
+                Scroll();
+                if (stacks.Count == 0) { Text(Localization.Extra("cargoEmpty", "The cargo hold is empty.")); return; }
+                foreach (var s in stacks) AddCargoRow(s, -1);
+                return;
             }
+            int TypeOf(int item) => db?.Item(item)?.TypeId ?? 4;
+            // the bar: a segment per type, its share of the capacity (of the load when over it)
+            var bar = new VisualElement { pickingMode = PickingMode.Ignore };
+            bar.AddToClassList("pause-cargo-bar");
+            bar.EnableInClassList("pause-cargo-bar--over", load > max);
+            float whole = Mathf.Max(1, Mathf.Max(load, max));
+            for (int type = 0; type <= 4; type++)
+            {
+                int t = type, tons = stacks.Where(s => TypeOf(s.item) == t).Sum(s => s.amount);
+                if (tons <= 0) continue;
+                var seg = new VisualElement { pickingMode = PickingMode.Ignore };
+                seg.AddToClassList("pause-cargo-bar-fill");
+                seg.AddToClassList("pause-cargo-kind-" + type);
+                seg.style.width = Length.Percent(100f * tons / whole);
+                bar.Add(seg);
+            }
+            body.Add(bar);
+            Scroll();
+            if (stacks.Count == 0) { Text(Localization.Extra("cargoEmpty", "The cargo hold is empty.")); return; }
+            int[] typeHeaders = { 265, 266, 267, 269, 270 };
+            for (int type = 0; type <= 4; type++)
+            {
+                int t = type;
+                var ofType = stacks.Where(s => TypeOf(s.item) == t).ToList();
+                if (ofType.Count == 0) continue;
+                var header = new VisualElement { pickingMode = PickingMode.Ignore };
+                header.AddToClassList("pause-cargo-group");
+                var swatch = new VisualElement { pickingMode = PickingMode.Ignore };
+                swatch.AddToClassList("pause-cargo-swatch");
+                swatch.AddToClassList("pause-cargo-kind-" + type);
+                header.Add(swatch);
+                var title = new Label(Localization.Get(typeHeaders[type]).UiCaps()) { pickingMode = PickingMode.Ignore };
+                title.AddToClassList("pause-cargo-group-name");
+                header.Add(title);
+                var sum = new Label($"{ofType.Sum(s => s.amount)} t") { pickingMode = PickingMode.Ignore };
+                sum.AddToClassList("pause-cargo-group-tons");
+                header.Add(sum);
+                scroll.Add(header);
+                var order = db != null ? Hangar.Ordered(db, ofType.Select(s => s.item).Distinct()) : ofType.Select(s => s.item).Distinct().ToList();
+                foreach (int item in order)
+                    foreach (var s in ofType.Where(x => x.item == item)) AddCargoRow(s, type);
+            }
+        }
+
+        void AddCargoRow(ItemStack s, int type)
+        {
+            var row = new VisualElement { pickingMode = PickingMode.Ignore };
+            row.AddToClassList("pause-cargo-row");
+            if (type >= 0) row.AddToClassList("pause-cargo-row--kind-" + type);   // (-1: the Original style's plain row)
+            var icon = new VisualElement { pickingMode = PickingMode.Ignore };
+            icon.AddToClassList("pause-cargo-icon");
+            var tex = ItemInfo.ItemIcon(s.item);
+            if (tex != null) icon.style.backgroundImage = new StyleBackground(tex);
+            row.Add(icon);
+            var info = new VisualElement { pickingMode = PickingMode.Ignore };
+            info.AddToClassList("pause-cargo-info");
+            var name = new Label(GameNames.Item(s.item)) { pickingMode = PickingMode.Ignore };
+            name.AddToClassList("pause-cargo-name");
+            info.Add(name);
+            string kind = type < 0 ? null : ItemInfo.Category(level != null ? level.Database?.Item(s.item) : null);
+            if (!string.IsNullOrEmpty(kind))
+            {
+                var cat = new Label(kind) { pickingMode = PickingMode.Ignore };
+                cat.AddToClassList("pause-cargo-kind");
+                info.Add(cat);
+            }
+            row.Add(info);
+            var amount = new Label($"{s.amount} t") { pickingMode = PickingMode.Ignore };
+            amount.AddToClassList("pause-cargo-amount");
+            row.Add(amount);
+            if (CanJettison(s.item))
+            {
+                // An entry like Item's (the highlight, the keys, a click), laid out as the cargo row.
+                int item = s.item;
+                Action open = () => { jettisonItem = item; Show(Page.Jettison); };
+                var b = new Button { focusable = false };
+                b.AddToClassList("autopilot-menu-item");
+                b.AddToClassList("pause-cargo-row");
+                if (type >= 0) b.AddToClassList("pause-cargo-row--kind-" + type);
+                while (row.childCount > 0) b.Add(row[0]);
+                b.clicked += open;
+                scroll.Add(b);
+                items.Add(b);
+                actions.Add(open);
+                return;
+            }
+            scroll.Add(row);
         }
         /// <summary>The Options page: the main menu's Options panel (OptionsView) in place of the pause panel, starting on the
         /// first tab. Its rows don't take focus: Tick moves the highlight (TickOptions).</summary>

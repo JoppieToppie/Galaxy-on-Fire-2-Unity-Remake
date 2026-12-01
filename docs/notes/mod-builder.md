@@ -22,7 +22,9 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   replacing an installed mod of that id after asking, `ModImport.Delete`), Open folder, Delete. Opening one
   (`Modding.ModBuilder.Begin`): a throwaway free-play game (completed world) docked at the project's station (Dis, 70, until
   the top bar's Hangar button picks one station per hangar type: Terran Dis, Vossk, Nivelian, Midorian Var Hastra, deep
-  science; builder.json "station", `ModBuilder.SwitchStation` reloads the scene, `CanHost` leaves out empty orbits, the Kaamo
+  science, then every station that can host, by system, with a search (its system's sky and reflections: Talidor,
+  Wah'norr, VulZen 2026-11-13; the MCP `switch_hangar` takes any station's number or name too);
+  builder.json "station", `ModBuilder.SwitchStation` reloads the scene, `CanHost` leaves out empty orbits, the Kaamo
   Club, the pirate bases and Loma; the test flights fly from that orbit), the project the only active
   mod (`ModManager.SetBuilderProject`: Active = the project and its dependencies, the enabled mods aside), nothing saved
   (`SaveGame.Save` / `AutoSave` refuse while `ModBuilder.Active`). The Station scene then shows `ModBuilderView`
@@ -125,7 +127,8 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   camera in the hangar, space and room views, the middle button's pan (a phone could only turn them); under the Engines
   slider View buttons Front / Back / Left / Right / Top turn the hangar orbit to the ship's own sides (`ModBuilderView.ShowAngle`,
   `ModelViewer.Angles`, the pan centred, the distance kept; Top at the orbit's ~83 deg limit from a little behind, the
-  nose up on screen, no view from below the pad) and
+  nose up on screen; Bottom (2026-12-01) the same from under it: the builder's orbit is `HangarInspect.Unbounded`, below
+  the floor, through the walls and twice as far out, a modders' request for underside hardpoints) and
   Orbit puts the orbit back around the ship's centre after a pan (`CentreOrbit`, the middle click's `ResetPan`).
   **Its other kinds** (2026-10-15): the kinds are `ModBuilder.Kind` (12; 15 with Kits, Races and AiTools) and each is
   edited where it lives in the game (`ModBuilder.PlaceOf`: Ships / Items / Skins / Blueprints / Campaign in the hangar,
@@ -267,14 +270,43 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   conversation in the station, back to the builder), a system on the map with its route, a game hangar as the project's
   room with its markers, a project station in its own orbit, a laser recoloured and a project missile hitting the target
   ship. Not yet: a system dragged by hand, a marker clicked by hand, the campaign play test.
+- **An exhaust's nozzle turn** (2026-12-01, a Discord request): the Engine mount's "Nozzle turn" X / Y / Z (Euler degrees,
+  `WeaponMount.rotation`, which `ModHardpoints.MountTurn` reads); `ModShipBuilder`'s glow disc and its flare ring and
+  `ShipExhaust`'s plume (set back and emitted along the turned nozzle) now turn with it, as `EngineFx` / `ModExhausts`
+  already did.
+- **Hardpoints only on their tab, a lock, the file's scale** (2026-12-01, a Discord request: fat fingers on Android): a
+  ship's gizmo shows and drags only on the Hardpoints tab (`SelectTab`, `ShowKind`; `OnPointerDown` sends other tabs'
+  drags to the camera), and the tab's "Lock the hardpoints" (`mountsLocked`) makes every drag turn the view. The Ship
+  page's "N% of the model file's size" (`HullOf(boundTransform).localScale.x`, ModShipBuilder's fit factor: 100 % = 1 m
+  in the file is 1 m in game; refreshed every 500 ms) and "100% (the file's size)" (`ResizeModel` to modelLength / factor).
 - **Secondary hardpoints' launch direction and lock delay** (2026-11-29; PR #347's `launchRotation` / `lockDelayMs`, JSON
   only before): a selected secondary mount's Launch direction (pitch / yaw / roll, Euler degrees; straight ahead writes
   none; a quaternion written by hand is only noted) and Lock delay (ms), `ModBuilderViewPages`.
+- **Condition builder and named attributes** (Discord 2026-11-13, Spectre's "Mod Editor Interface Improvements"): every
+  condition field (`ModBuilderScreen.ConditionField`, ModBuilderScreenConditions.cs: items / ships / blueprints / systems
+  "available", a mission's Starts when and steps, an NPC ship's spawn condition, which was a bare text field) has "+ Add…"
+  ("+ And…" / "+ Or…" once filled): `ConditionWords`, tiles of the README's words, one taking a station / item / ship /
+  race / mission opening `PickRef` for it; under the field "✓ The game reads it." or "× <error>" from
+  `EventRunner.Condition` (what the game checks). Mission steps' conditions skip that line (`check: false`): they may name
+  the mission's variables, which exist only while it runs. "+ Attribute" lists `GameTables.AttributeNames` (number, name,
+  the base item's value; "Another number…" types one) and the rows show the name. `EventExpressionTests.BuilderConditionWordsRead`.
+  Not yet tried in Play mode.
 - **Launch spread and turret heading** (Discord 2026-11-14, the Halo Reach-style missile fan and sideways barrels): a
   secondary mount's `launchSpread` (0-180 deg, "Random spread": each shot tilted at random within that cone off
   `launchRotation`, `Gun.launchSpreadDeg`, every salvo / cluster shot its own; mirrors get it through the shot's velocity) and
   a turret mount's `turretHeading` (deg about the turret's own up after `TurretTurn`'s facing, "Barrels at rest"; only the
   rest pose and the turret view's start, aiming still turns all round; Mirror negates it). `ModContent.CheckMounts` checks both.
+- **Animated textures in the pickers** (2026-12-01; mods-models.md "Animated textures"): `ModBuilderScreen.PickTexture` is
+  PickImage that keeps a GIF / .webm / .mp4 as it is (`AnimatedExtension` by the first bytes: "GIF8", EBML 1A 45 DF A3,
+  "ftyp" at 4) and hands the rest over as a PNG; the weapon sprite pickers and the shield look's pattern use it and save
+  the file with its own extension. The weapon fx sprite part also has "More sprites…" (the `"sprite"` list, × back to the
+  first), "In turn", sheet columns / rows, fps, random frame and random turn (mods-weapons-audio.md "Several looks per
+  weapon"). Sprite sheets for other textures (mod.json `"animatedTextures"`) have no page: JSON only.
+- **Shield look** (2026-12-01; mods-models.md "Shield look"): `ModBuilderView.ShieldLookFields` (ModBuilderViewShield.cs)
+  under the Ship page's engine flame and on a shield item's page (category 9): on / off, the pattern (a PNG copied to
+  `textures/<id>_shield.png`), the colours (full; drained, flare and break each behind a switch), opacity, size, edge
+  glow, tiling, drift, flare strength / fade, break / return times and their mod sounds by name. Only seen in a test
+  flight (the hangar has no shield). Texts `mbShield*` in all 13 extra files.
 - **Races kind** (remake, 2026-10-28; the mods' own races, `ModRaces`, called factions until that day; `ModBuilder.Kind.Races`
   before AiTools, KindCount 15, on the star map beside Systems: `ModBuilderView.OnMap` keeps the map open between the two,
   only Systems drags suns, a tapped system picks the project's race that owns it and the status line names its owner).

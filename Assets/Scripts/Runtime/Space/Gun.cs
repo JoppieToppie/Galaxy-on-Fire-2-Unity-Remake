@@ -224,6 +224,17 @@ namespace GoF2Remake.Flight
 
         public const int ProjectileSpreadAttr = 98;
         public const int DamageTypeAttr = 190;   // (was 182: Core.Device.ElementalAttr's)
+        /// <summary>Remake (the beta bra launchers Pulseflect / Retropulse, gone in 1.5.1, wiki "Glitches"): 203 seekNearest 1
+        /// homes the shots on the ship nearest each one, friend or foe, instead of the lock (Exploding Bra, GoF2Base).</summary>
+        public const int SeekNearestAttr = 203;
+        public readonly bool seekNearest;
+        /// <summary>Remake mods (a modder's wish, 2026-12-01): 204 scatterShots 1 on a turret fires scatter shells.</summary>
+        public const int ScatterShotsAttr = 204;
+        /// <summary>Scatter guns, and turrets with scatterShots: the proximity fuse, the burst's area damage (attr 14) and
+        /// explosion (GunHits, GunRig.ShowBlast).</summary>
+        public readonly bool scatter;
+        public static bool Scatters(ItemData item) =>
+            item.categoryId == (int)Kind.ScatterGun || item.categoryId == (int)Kind.Turret && item.Attr(ScatterShotsAttr) == 1;
         /// <summary>Remake mods (GoF3's abilities): 161 shieldBypass (its hits go past the shield), 162 slowMs / 163 slowPercent
         /// (a hit slows the ship to that share of its speed for that long, turning still allowed: AbilitySlowdown).</summary>
         public const int ShieldBypassAttr = 161, SlowMsAttr = 162, SlowPercentAttr = 163;
@@ -288,6 +299,7 @@ namespace GoF2Remake.Flight
             lookIndex = item.Look;
             categoryId = item.categoryId;
             kind = (Kind)item.categoryId;
+            scatter = Scatters(item);
             isSecondary = secondary;
             int look = item.Look;   // a mod's item works like its base (Modding.ModContent)
             isBeam = IsBeamLook(look);
@@ -317,6 +329,7 @@ namespace GoF2Remake.Flight
             // Remake mods (players' request 2026-11-13): "missiles": 1 on a bomb homes it on the lock like a missile, and a
             // rocket or missile with a blastRadius also blasts round where it hits (no original one has attribute 14).
             homingBomb = IsBomb && item.Attr(105) == 1;
+            seekNearest = item.Attr(SeekNearestAttr) == 1;
             splash = (kind == Kind.Rocket || kind == Kind.Missile) && magnitude > 0f;
             if (FiresPlainShots(item))
             {
@@ -354,6 +367,7 @@ namespace GoF2Remake.Flight
             lookIndex = visualItem.Look;
             categoryId = visualItem.categoryId;
             kind = (Kind)visualItem.categoryId;
+            scatter = Scatters(visualItem);
             echo = GunEcho.From(visualItem);
             this.damage = damage;
             damageType = (DamageType)Mathf.Clamp(visualItem.Attr(DamageTypeAttr), 0, 2);
@@ -370,6 +384,14 @@ namespace GoF2Remake.Flight
         {
             if (pendingBatch) BulletBatch.Settle();
             return bullets[i].Active(FreeLimit);
+        }
+
+        /// <summary>A shot of this gun still flying (WeaponSystem's seekNearest loop).</summary>
+        public bool AnyActive()
+        {
+            SettleBatch();
+            for (int i = 0; i < bullets.Length; i++) if (bullets[i].Active(FreeLimit)) return true;
+            return false;
         }
 
         // ---- Bullet update ----
@@ -423,12 +445,12 @@ namespace GoF2Remake.Flight
                 ref var b = ref bullets[i];
                 if (b.timer <= limit) continue;
                 // A missile with its own target (SetTarget) homes on that one, the others on the gun's lock.
-                var homeOn = (object)b.target != null ? b.target : lockTarget;
+                var homeOn = (object)b.target != null ? b.target : seekNearest ? NearestShip(b.position, targets) : lockTarget;
                 float steer = homeOn != null && homeOn.Alive ? steerRate : 0f;
                 // Remake: a boost or a cloak shakes off every missile homing on that ship (players only: the local player's
                 // ship and, in multiplayer, the other players' copies, NetPlayer); they fly straight on. The original has no
                 // evasion.
-                if (dropShaken && !b.lockLost && (object)b.target == null) { b.lockLost = true; shaken = true; }
+                if (dropShaken && !b.lockLost && (object)b.target == null && !seekNearest) { b.lockLost = true; shaken = true; }
                 if (steer > 0f && !b.lockLost && homeOn.ShakesMissiles) { b.lockLost = true; shaken = true; }
                 if (homeOn != null && homeOn.Alive && !b.lockLost && homeOn.isPlayer &&
                     (steer > 0f || kind == Kind.Rocket || kind == Kind.Nuke))

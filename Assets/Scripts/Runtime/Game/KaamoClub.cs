@@ -147,7 +147,9 @@ namespace GoF2Remake.Data
 
         /// <summary>Agent 26 (offer 10): the dealer's ships the player neither flies nor stores.</summary>
         public static List<int> DealerCandidates() =>
-            DealerShips.Where(s => s != Session.ShipIndex && !HasShip(s)).ToList();
+            DealerShips.Concat(CustomShips.All.Where(c => c.kaamoDealer && CustomShips.Offered(c.index) && Modding.ModUnlocks.ShipAvailable(c.index))
+                                              .Select(c => c.index))
+                       .Where(s => s != Session.ShipIndex && !HasShip(s)).ToList();
 
         // ---- the siege ---------------------------------------------------------------------------------------
 

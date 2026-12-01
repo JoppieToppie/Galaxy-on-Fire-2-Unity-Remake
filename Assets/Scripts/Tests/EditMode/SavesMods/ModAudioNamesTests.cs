@@ -15,6 +15,16 @@ namespace GoF2Remake.Tests
     public class ModAudioNamesTests : SavesModsTest
     {
         [Test]
+        public void AMusicFolderIsOneTracksPool()
+        {
+            Assert.AreEqual("Space_Terraner", ModMusic.PoolName("music/Space_Terraner.ogg"));
+            Assert.AreEqual("Space_Terraner", ModMusic.PoolName("music/Space_Terraner/calm 2.mp3"));
+            Assert.AreEqual("Space_Terraner", ModMusic.PoolName(@"music\Space_Terraner\a.ogg"));
+            Assert.IsNull(ModMusic.PoolName("music/a/b/c.ogg"), "only one folder deep");
+            Assert.IsNull(ModMusic.PoolName("sounds/x.ogg"));
+        }
+
+        [Test]
         public void ANewSoundIsPlayedByNameAndAGameLineIsReplacedInAnyLanguage()
         {
             var assets = StoryAssets.Load();
