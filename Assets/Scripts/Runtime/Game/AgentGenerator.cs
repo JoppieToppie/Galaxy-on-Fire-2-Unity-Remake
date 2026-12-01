@@ -179,7 +179,9 @@ namespace GoF2Remake.Data
         static void AddCrewOffer(Database db, int station, List<Agent> agents)
         {
             if (!Crew.CanRecruit(station) || R(100) >= Crew.Rules.recruitmentChance) return;
-            int race = Standing.Look(Sys(db, SystemOf(db, station))?.raceId ?? 0);
+            int owner = NpcFactionWar.OrbitOwner(Sys(db, SystemOf(db, station)), station);
+            var faction = Modding.ModRaces.Get(owner);
+            int race = faction != null && faction.civilianSpecies >= 0 ? faction.civilianSpecies : Standing.Look(owner >= 0 ? owner : 0);
             if (System.Array.IndexOf(Crew.Rules.recruitmentSpecies, race) < 0) race = Crew.Rules.recruitmentSpecies[0];
             bool male = race != 0 || R(100) < 60;
             int level = Crew.OfferLevel(R);
