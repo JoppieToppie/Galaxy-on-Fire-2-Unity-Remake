@@ -4962,5 +4962,19 @@
   "mbCondUnlocked": "Zna plan przedmiotu",
   "mbCondProduced": "Zbudował plan przedmiotu",
   "mbCondGold": "Złote medale co najmniej",
-  "mbCondAllGold": "Każdy medal złoty"
+  "mbCondAllGold": "Każdy medal złoty",
+  "mbSystemNoTraffic": "Niezamieszkany: nie latają tu żadne statki",
+  "mbFileScale": "{0}% rozmiaru pliku modelu",
+  "mbFileScaleWait": "Rozmiar względem pliku: gdy statek zostanie zbudowany",
+  "mbFileScale100": "100% (rozmiar pliku)",
+  "mbLockPoints": "Zablokuj punkty montażowe (przeciąganie tylko obraca widok)",
+  "mbShieldHullShape": "W kształcie kadłuba (nie bańka)",
+  "spreadSecondaries": "Rakiety na kilku punktach montażowych",
+  "spreadSecondariesHelp": "Jeden rodzaj rakiety może trafić na więcej niż jeden dodatkowy punkt montażowy; amunicja jest wspólna i wystrzeliwana z każdego po kolei. Wył.: jedna na statek, jak w oryginale. Gra jednoosobowa.",
+  "fxLights": "Światło strzałów i eksplozji",
+  "fxLightsHelp": "Strzały, rakiety i eksplozje oświetlają pobliskie statki i stacje, osiem najbliższych naraz. Kosztuje trochę wydajności.",
+  "mpCmdRename": "admini: zmienia nazwę stacji lub systemu dla nich (bez nazwy: znów własna)",
+  "mbNozzleTurn": "Obrót dyszy (stopnie: pochylenie, odchylenie, przechylenie)",
+  "mbAddRoute": "+ Punkt trasy lotu",
+  "mbRouteNote": "Wlatujące statki mijają punkty po kolei za bramą, potem lecą na swoje lądowisko; przy starcie tą samą drogą z powrotem. Ustaw je wokół ścian i filarów."
 }

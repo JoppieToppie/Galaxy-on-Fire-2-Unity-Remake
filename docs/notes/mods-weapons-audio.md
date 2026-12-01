@@ -194,6 +194,10 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   The builder's station page has "Music in its orbit" (`ProjectStation.SpaceMusic`); battleMusic stays JSON only.
   Test `ModBattleMusicTests.AStationsOrbitMusicBeatsItsSystems`. Not heard in game. All tracks load
   (kept compressed) when the mods change; the menu's Leave waits for `ModMusic.Ready` too.
+- **A track's pool** (2026-12-01, a Discord request "replace a track with several, at random"): `music/<name>/*.*` are
+  that name's tracks beside `music/<name>.*` (`ModMusic.PoolName`); `ModMusic.Track` / `Replace` pick one at random at each
+  call, so every music start rolls again. A looping track loops the same pick until the music changes (no "next random"
+  at the loop's end). Test `ModAudioNamesTests.AMusicFolderIsOneTracksPool`.
 - **One clip per audio file** (`ModAudio.Load`'s cache, 2026-10-30): music, sounds, voices, ship and weapon sounds share it;
   a new mod revision reads only files whose date / size changed (a zip mod: the zip's), and `ModAudio.Sweep` destroys the
   clips of changed or gone files and of mods turned off; a load ending after its file changed is dropped. Nobody else

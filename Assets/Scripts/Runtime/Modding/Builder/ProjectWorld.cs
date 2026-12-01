@@ -68,6 +68,12 @@ namespace GoF2Remake.Modding
             get => S("traffic") == "mod";
             set { if (value) json["traffic"] = "mod"; else if (S("traffic") == "mod") json.Remove("traffic"); }
         }
+        /// <summary>"traffic": "none": no ships fly here at all (ModWorld.NoTraffic).</summary>
+        public bool NoTraffic
+        {
+            get => S("traffic") == "none";
+            set { if (value) json["traffic"] = "none"; else if (S("traffic") == "none") json.Remove("traffic"); }
+        }
         public int Security { get => N("security") ?? 2; set => json["security"] = Mathf.Clamp(value, 0, 3); }
         public bool Visible { get => B("visible", true); set => SetB("visible", value, true); }
         /// <summary>The star map position (the originals 15-94 / 2-96 / 10-90).</summary>

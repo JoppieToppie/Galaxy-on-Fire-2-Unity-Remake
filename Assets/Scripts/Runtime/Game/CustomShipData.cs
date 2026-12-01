@@ -246,9 +246,13 @@ namespace GoF2Remake.Data
     [System.Serializable] public class CustomShieldLook
     {
         public string texture, breakSound, restoreSound;
+        /// <summary>"bubble" (the default: an ellipsoid round the ship) or "hull" (a Discord request, 2026-12-01: a shell
+        /// the hull's own shape, its meshes pushed out along their normals by 'size' x 3 % of the ship's longest side).</summary>
+        public string shape;
         public float[] color, emptyColor, flareColor, breakColor, scroll;
         public float size = 1f, opacity = 0.15f, rim = 2f, tiling = 4f, flare = 1f, flareMs = 400f, breakMs = 500f, restoreMs = 600f;
         public bool On => !string.IsNullOrEmpty(texture) || color != null && color.Length >= 3;
+        public bool Hull => string.Equals(shape, "hull", System.StringComparison.OrdinalIgnoreCase);
     }
 
     [System.Serializable] public class CustomOvercharge

@@ -4962,5 +4962,19 @@
   "mbCondUnlocked": "已知某物品的蓝图",
   "mbCondProduced": "已建造某物品的蓝图",
   "mbCondGold": "金牌至少",
-  "mbCondAllGold": "所有奖章均为金牌"
+  "mbCondAllGold": "所有奖章均为金牌",
+  "mbSystemNoTraffic": "无人居住：这里没有飞船飞行",
+  "mbFileScale": "模型文件尺寸的 {0}%",
+  "mbFileScaleWait": "相对文件的尺寸：飞船生成后显示",
+  "mbFileScale100": "100%（文件尺寸）",
+  "mbLockPoints": "锁定挂点（拖动只旋转视角）",
+  "mbShieldHullShape": "贴合船体形状（不是气泡）",
+  "spreadSecondaries": "多个挂点装载导弹",
+  "spreadSecondariesHelp": "同一种导弹可以装在多个副武器挂点上；弹药共享，并从各挂点轮流发射。关闭：每艘船一个，与原版相同。仅限单人游戏。",
+  "fxLights": "射击与爆炸光照",
+  "fxLightsHelp": "射击、导弹和爆炸会照亮附近的飞船和空间站，同时最多最近的八个。会消耗一些性能。",
+  "mpCmdRename": "管理员：为他们重命名空间站或星系（不填名称则恢复原名）",
+  "mbNozzleTurn": "喷口旋转（度：俯仰、偏航、横滚）",
+  "mbAddRoute": "+ 飞行航点",
+  "mbRouteNote": "飞入的飞船在通过闸门后按顺序经过航点，然后前往各自的停机坪；起飞时沿同一路线返回。把它们放在墙壁和柱子周围。"
 }

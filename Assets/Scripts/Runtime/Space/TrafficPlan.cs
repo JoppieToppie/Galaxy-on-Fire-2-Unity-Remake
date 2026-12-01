@@ -209,6 +209,7 @@ namespace GoF2Remake.Flight
                 return list;
             }
             if (system == null) return list;
+            if (Modding.ModWorld.NoTraffic(system.index)) return list;   // remake mods: "traffic": "none", nobody lives here
             // Remake mods: a mod race's system keeps its mod race (ModRaces); "traffic": "mod" flies mods' ships only.
             int sysRace = Modding.ModRaces.Is(system.raceId) ? system.raceId : Mathf.Clamp(system.raceId, 0, 3);
             bool modOnly = Modding.ModWorld.ModTrafficOnly(system.index);

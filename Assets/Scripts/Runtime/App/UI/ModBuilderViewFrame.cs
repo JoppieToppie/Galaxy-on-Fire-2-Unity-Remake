@@ -320,7 +320,8 @@ namespace GoF2Remake.UI
             fling = Vector2.zero;
             viewport.CapturePointer(e.pointerId);
             if (e.button == 2) { drag = Drag.Pan; return; }   // the middle button pans the view (a click centres it again)
-            if (!EditsMounts || EditedMounts == null || !shipReady) { drag = Drag.Camera; return; }   // the hardpoints: a ship's, a kit part's
+            if (!EditsMounts || EditedMounts == null || !shipReady || mountsLocked || (kind == ModBuilder.Kind.Ships && tab != 1))
+            { drag = Drag.Camera; return; }   // the hardpoints: a ship's (on its Hardpoints tab), a kit part's; unless locked
             if (e.button == 0 && placing >= 0)
             {
                 if (gizmo.RaycastHull(p, out var hit, out var normal)) { int type = placing; placing = -1; AddMount(type, hit, normal); }
@@ -333,7 +334,6 @@ namespace GoF2Remake.UI
                 drag = Drag.Gizmo;
                 gizmo.Refresh();
                 RefreshPoints();
-                if (kind == ModBuilder.Kind.Ships && tab != 1) SelectTab(1);
                 return;
             }
             drag = Drag.Camera;

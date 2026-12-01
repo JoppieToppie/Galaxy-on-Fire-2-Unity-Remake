@@ -19,6 +19,11 @@ namespace GoF2Remake.Data
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static class AgentGenerator
     {
+        /// <summary>The race of a station's lounge: a mod station's own (stations.json "race", ModWorld.StationRace), else its
+        /// system's.</summary>
+        static int LoungeRace(Database db, int station, int fallback) =>
+            Modding.ModWorld.StationRace(station) is int r && r >= 0 ? r : Sys(db, SystemOf(db, station))?.raceId ?? fallback;
+
         /// <summary>DAT_00251e70: stations never used as mission targets.</summary>
         static readonly HashSet<int> ExcludedTargets = new HashSet<int>
         {
@@ -174,7 +179,7 @@ namespace GoF2Remake.Data
         {
             if (!Settings.CrewRule || station == 108 || (!Session.FreePlay && Session.CampaignMission < 16)) return;
             if (R(100) >= 25) return;
-            int race = Standing.Look(Sys(db, SystemOf(db, station))?.raceId ?? 0);
+            int race = Standing.Look(LoungeRace(db, station, 0));
             if (race < 0 || race > 3 || race == 1) race = 0;   // Vossk never fly for hire (Generator::createAgent's wingmen rule)
             bool male = race != 0 || R(100) < 60;
             int level = Crew.OfferLevel(R);
@@ -196,7 +201,7 @@ namespace GoF2Remake.Data
         static void AddStoryBlueprintSellers(Database db, int station, List<Agent> agents)
         {
             if (!Session.FreePlay || station == 108 || station == 101 || Shop.InSupernovaSystem(SystemOf(db, station), station)) return;
-            int systemRace = Sys(db, SystemOf(db, station))?.raceId ?? -1;
+            int systemRace = LoungeRace(db, station, -1);
             foreach (var (product, at) in StoryBlueprints)
             {
                 if (at != station || Blueprints.IsUnlocked(product) || db.Item(product) == null) continue;
@@ -224,7 +229,7 @@ namespace GoF2Remake.Data
         {
             if (!CustomShips.Available) return;   // (always: a mod ship is there whenever its mod is on)
             if (station == 108 || station == 101 || Shop.InSupernovaSystem(SystemOf(db, station), station)) return;
-            int systemRace = Sys(db, SystemOf(db, station))?.raceId ?? -1;
+            int systemRace = LoungeRace(db, station, -1);
             foreach (var c in CustomShips.All)
             {
                 var l = c.lounge;
@@ -254,7 +259,7 @@ namespace GoF2Remake.Data
         static void AddModBlueprintSellers(Database db, int station, List<Agent> agents)
         {
             if (station == 108 || station == 101 || Shop.InSupernovaSystem(SystemOf(db, station), station)) return;
-            int systemRace = Sys(db, SystemOf(db, station))?.raceId ?? -1;
+            int systemRace = LoungeRace(db, station, -1);
             foreach (var d in Modding.ModBlueprints.Offerable(b => b.loungeChance > 0f))
             {
                 if (!Modding.ModBlueprints.LoungeAllowedAt(d, station, systemRace)) continue;
@@ -268,7 +273,7 @@ namespace GoF2Remake.Data
         {
             if (station == 108 || station == 101 || Shop.InSupernovaSystem(SystemOf(db, station), station)) return;
             foreach (var d in Modding.ModBlueprints.Offerable(b => b.seller != null && b.loungeChance > 0f && b.loungeStations.Contains(station)))
-                PlaceModSeller(db, d, station, Sys(db, SystemOf(db, station))?.raceId ?? -1, agents);
+                PlaceModSeller(db, d, station, LoungeRace(db, station, -1), agents);
         }
 
         static void PlaceModSeller(Database db, Modding.ModBlueprints.Def d, int station, int systemRace, List<Agent> agents)
@@ -298,7 +303,7 @@ namespace GoF2Remake.Data
         /// to them restores the mod race's standing to neutral (LoungeChat). The visitor looks like the mod race's look race.</summary>
         static void AddModRaceDiplomats(Database db, int station, List<Agent> agents)
         {
-            var owner = Modding.ModRaces.Get(Sys(db, SystemOf(db, station))?.raceId ?? -1);
+            var owner = Modding.ModRaces.Get(LoungeRace(db, station, -1));
             if (owner == null || R(100) >= 35) return;
             foreach (var f in Modding.ModRaces.All)
             {
@@ -377,7 +382,7 @@ namespace GoF2Remake.Data
         public static Agent CreateAgent(Database db, int station)
         {
             int campaign = Session.CampaignMission;
-            int race = Standing.Look(Sys(db, SystemOf(db, station))?.raceId ?? 0);   // (a mod race's system: its look race's visitors)
+            int race = Standing.Look(LoungeRace(db, station, 0));   // (a mod race's system: its look race's visitors)
             if (R(100) < 20) race = R(8);
             int offer;
             do offer = R(7); while ((race == 1 && offer == AgentOffer.Wingmen) || offer == 3 || offer == 4);   // Vossk never offer wingmen

@@ -528,6 +528,11 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   (`ApplyEquipment`: the owner's `shieldItem` network variable, the streamed `Shield` share) and `NetProxy` (the NPC's
   `netShield`). Not done: a mod's own shell model, a hit's position, flares on an overcharged shield (it takes nothing
   off). Mod Builder: `ModBuilderView.ShieldLookFields` (Ship page, a shield item's page). Tests `ShieldLookTests`.
+  `"shape": "hull"` (2026-12-01, Spectre's "a slightly scaled up size of the hull instead of a bubble"): `BuildShell` puts
+  a "Shield look shell" child on each MeshRenderer under the model's "hull" (every mesh when there is none), the same
+  mesh with the shield material on every submesh; GoF2/ModShield's `_Inflate` pushes it out along the world normals by
+  3 % of the longest side x `size` (x up to 2 during the break's swell); the texture over the hull's UVs (tiling square).
+  Split normals open a seam at hard edges. Builder switch "In the hull's shape" (`mbShieldHullShape`).
 - **Drift energy field** (remake, 2026-11-19, the user's "did we get forsakens drifting energy field in?" then "yes, write
   the drift field"): ships.json `"driftFx"` (`CustomDriftFx` / `CustomDriftPart` / `CustomDriftField` / `CustomFxMesh` in
   Database.cs; `World.ModDriftFx`; Resources/GoF2Fx/ChorusDriftField.shader). Chorus: BP_Player_Ship_Phoenix's "FX Drift

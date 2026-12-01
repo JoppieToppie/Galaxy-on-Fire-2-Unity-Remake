@@ -377,6 +377,7 @@ namespace GoF2Remake.Modding
                 var tint = ColourOf(m) ?? Color.white;
                 var core = Color.Lerp(tint, Color.white, 0.55f);
                 var o = WeaponSystem.MountToLocal(m);
+                var turn = ModHardpoints.MountTurn(m);   // the mount's "rotation" (a Discord request, 2026-12-01: nozzles at an angle)
                 int centre = verts.Count;
                 verts.Add(o); uvs.Add(uvCentre); colours.Add(core);
                 // The outline's points in the unit box; the sprite is read along their direction only (its disc and ring
@@ -386,12 +387,12 @@ namespace GoF2Remake.Modding
                 int disc = verts.Count;
                 foreach (var d in outline)
                 {
-                    verts.Add(o + new Vector3(d.x * rx, d.y * ry, 0f)); uvs.Add(uvCentre + d.normalized * UvDisc); colours.Add(tint);
+                    verts.Add(o + turn * new Vector3(d.x * rx, d.y * ry, 0f)); uvs.Add(uvCentre + d.normalized * UvDisc); colours.Add(tint);
                 }
                 int ring = verts.Count;
                 foreach (var d in outline)
                 {
-                    verts.Add(o + new Vector3(d.x * rx * 1.31f, d.y * ry * 1.31f, -back)); uvs.Add(uvCentre + d.normalized * UvRing); colours.Add(tint);
+                    verts.Add(o + turn * new Vector3(d.x * rx * 1.31f, d.y * ry * 1.31f, -back)); uvs.Add(uvCentre + d.normalized * UvRing); colours.Add(tint);
                 }
                 for (int i = 0; i < segments; i++)
                 {

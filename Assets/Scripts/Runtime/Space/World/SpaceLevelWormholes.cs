@@ -235,6 +235,7 @@ namespace GoF2Remake.World
                 StationDockRange = Mathf.Max(DockRange, radius + 6000f);
                 UndockPoint = new Vector3(OrbitLayout.UndockPosition.x, OrbitLayout.UndockPosition.y, Mathf.Max(OrbitLayout.UndockPosition.z, radius + 3000f));
             }
+            if (Modding.ModWorld.OrbitOf(Layout.stationIndex)?.dockRange is float range) StationDockRange = range;   // the orbit's own
         }
         void SetupCamera()
         {

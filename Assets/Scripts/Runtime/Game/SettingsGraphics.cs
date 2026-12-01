@@ -105,6 +105,9 @@ namespace GoF2Remake.Data
         public static float Sharpening { get => Get("sharpening", 0f); set => Set("sharpening", Mathf.Clamp01(value)); }
         /// <summary>Remake (#386): the player's muzzle flashes light the hull and what is near (Flight.GunRig), off by default.</summary>
         public static bool MuzzleLights { get => GetBool("muzzleLights", false); set => SetBool("muzzleLights", value); }
+        /// <summary>Remake (a Discord request, 2026-12-01): shots, missiles and explosions light what is near them
+        /// (Flight.FxLights: the 8 nearest the camera at a time). Off by default.</summary>
+        public static bool FxLights { get => GetBool("fxLights", false); set => SetBool("fxLights", value); }
         /// <summary>Remake (2026-11-20): RTX Dynamic Vibrance (Streamline's sl.deepdvc: AI-driven colour vibrance on the
         /// finished picture), off by default, with NVIDIA's defaults for its two strengths.</summary>
         public static bool DynamicVibrance { get => GetBool("dynamicVibrance", false); set => SetBool("dynamicVibrance", value); }

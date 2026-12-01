@@ -220,6 +220,7 @@ namespace GoF2Remake.World
             o.BuildStarSystem(db, sys);
             o.BuildLights();
             o.BuildAsteroidField();
+            if (!alien && sys != null) o.ApplyMod(Modding.ModWorld.SystemAsteroidsOf(sys.index), st);   // the system's field, then the orbit's own
             if (!alien) o.ApplyMod(Modding.ModWorld.OrbitOf(stationIndex), st);
             o.stationScale = OrbitScale.Chosen;
             // Coromesk (103): the Mining Plant at the origin from campaign 0x55 (TrafficSpecials.AddCampaignStatics; 0x87's level

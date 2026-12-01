@@ -233,6 +233,16 @@ namespace GoF2Remake.UI
         /// not with a controller; a mouse move brings it back. Desktop only; a captured cursor (mouse steering) stays hidden.</summary>
         public static bool CursorShown => Application.isMobilePlatform || Current != InputKind.Gamepad;
 
+        /// <summary>Remake (a Discord request, 2026-12-01): while a cutscene plays (hangar flights, launch / arrival cameras,
+        /// jumps, mission cutscenes: nothing to point at, at most a skip, which any key or click does) the cursor hides; the
+        /// scenes call this each frame with their cutscene state. A captured cursor (mouse steering) is left alone.</summary>
+        public static void ApplyCutsceneCursor(bool cutscene)
+        {
+            if (Application.isMobilePlatform || Cursor.lockState == CursorLockMode.Locked) return;
+            bool shown = CursorShown && !cutscene;
+            if (Cursor.visible != shown) Cursor.visible = shown;
+        }
+
         static void ApplyCursor(InputKind kind)
         {
             if (Application.isMobilePlatform || Cursor.lockState == CursorLockMode.Locked) return;

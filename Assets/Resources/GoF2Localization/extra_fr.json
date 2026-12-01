@@ -4962,5 +4962,19 @@
   "mbCondUnlocked": "Connaît le plan d'un objet",
   "mbCondProduced": "A construit le plan d'un objet",
   "mbCondGold": "Médailles d'or au moins",
-  "mbCondAllGold": "Toutes les médailles en or"
+  "mbCondAllGold": "Toutes les médailles en or",
+  "mbSystemNoTraffic": "Inhabité : aucun vaisseau ne vole ici",
+  "mbFileScale": "{0} % de la taille du fichier du modèle",
+  "mbFileScaleWait": "Taille par rapport au fichier : une fois le vaisseau construit",
+  "mbFileScale100": "100 % (taille du fichier)",
+  "mbLockPoints": "Verrouiller les points d'ancrage (glisser tourne seulement la vue)",
+  "mbShieldHullShape": "Selon la forme de la coque (pas une bulle)",
+  "spreadSecondaries": "Missiles sur plusieurs points d'ancrage",
+  "spreadSecondariesHelp": "Un même type de missile peut aller sur plus d'un point d'ancrage secondaire ; les munitions sont partagées et tirées de chacun à tour de rôle. Désactivé : un par vaisseau, comme dans l'original. Solo.",
+  "fxLights": "Lumière des tirs et explosions",
+  "fxLightsHelp": "Les tirs, missiles et explosions éclairent les vaisseaux et stations proches, les huit plus proches à la fois. Coûte un peu de performances.",
+  "mpCmdRename": "admins : renomme une station ou un système pour eux (sans nom : le sien à nouveau)",
+  "mbNozzleTurn": "Rotation de la tuyère (degrés : tangage, lacet, roulis)",
+  "mbAddRoute": "+ Point de passage de vol",
+  "mbRouteNote": "Les vaisseaux qui entrent passent les points dans l'ordre après la porte, puis vont à leur plateforme ; au décollage, le même chemin en sens inverse. Placez-les autour des murs et des piliers."
 }

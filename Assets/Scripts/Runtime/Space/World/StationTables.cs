@@ -238,6 +238,9 @@ namespace GoF2Remake.World
             /// <summary>Bays: the radius (metres) of a column standing at 'hub' the run goes round (HangarFlight.AroundColumn)
             /// instead of through the centre, 0 = none.</summary>
             public float column;
+            /// <summary>Remake mods: a custom hangar's waypoints (its "route_N" markers, room metres), flown through in order
+            /// after the gate toward the pad, null = straight across.</summary>
+            public Vector3[] via;
         }
 
         /// <summary>The Nivelian hangar's roof pillars (x, z, radius), measured on hangar_nivelian's mesh (the original's six

@@ -553,6 +553,7 @@ namespace GoF2Remake.UI
             // remake (Data.Crew): the Crew screen frames its ship with Inspect ship's camera but is no Inspect ship
             bool inspecting = level.Inspect.Active && !(crewScreen != null && crewScreen.IsOpen);
             UpdateUiAnimation(flying || inspecting);   // Inspect ship: the menu flies out like for a flight
+            InputMode.ApplyCutsceneCursor((flying || level.IntroPlaying) && !GoF2Remake.Multiplayer.NetChat.Typing);   // nothing to point at
             // Modified: in the lounge before its bar shows (the camera intro), the hangar's menu is hidden at once, as the
             // hangar window hides it (Lounge.uss .lounge-intro); lounge-open takes over in the same frame it comes.
             root.EnableInClassList("lounge-intro", level.View == StationView.Lounge && !root.ClassListContains("lounge-open"));

@@ -2,6 +2,7 @@
 // _Color (HDR; ShieldLook sets it each frame: the shield's colour at its charge, a hit's flare, the opacity in a) x the
 // texture (_MainTex over the bubble's UVs, u round it, v pole to pole; tiled by _MainTex_ST, moving by _Scroll tiles a
 // second) x the edge glow (1 - N.V)^_Rim (0: even all over; a faint 15 % in the middle so a hit still shows there).
+// _Inflate: the "hull" shape's shell, the hull's meshes pushed out along their normals (0 on the bubble).
 Shader "GoF2/ModShield"
 {
     Properties
@@ -10,6 +11,7 @@ Shader "GoF2/ModShield"
         _MainTex ("Pattern", 2D) = "white" {}
         _Scroll ("Scroll (tiles/s)", Vector) = (0, 0, 0, 0)
         _Rim ("Edge sharpness (0: even)", Float) = 2
+        _Inflate ("Pushed out along the normals (world units)", Float) = 0
     }
     SubShader
     {
@@ -32,6 +34,7 @@ Shader "GoF2/ModShield"
                 float4 _MainTex_ST;
                 float4 _Scroll;
                 float _Rim;
+                float _Inflate;
             CBUFFER_END
 
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
@@ -42,9 +45,9 @@ Shader "GoF2/ModShield"
                 Varyings o;
                 UNITY_SETUP_INSTANCE_ID(i);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
-                float3 pos = TransformObjectToWorld(i.positionOS.xyz);
-                o.positionCS = TransformWorldToHClip(pos);
                 o.normalWS = TransformObjectToWorldNormal(i.normalOS);
+                float3 pos = TransformObjectToWorld(i.positionOS.xyz) + normalize(o.normalWS) * _Inflate;   // the hull shell
+                o.positionCS = TransformWorldToHClip(pos);
                 o.viewWS = GetWorldSpaceViewDir(pos);
                 o.uv = i.uv * _MainTex_ST.xy + _MainTex_ST.zw + _Scroll.xy * _Time.y;
                 return o;

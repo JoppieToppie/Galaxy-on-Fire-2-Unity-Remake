@@ -48,6 +48,9 @@ namespace GoF2Remake.UI
             var muzzleLights = Toggle("muzzleLights", OptionPage.Graphics, () => X("muzzleLights", "Muzzle flash lights"), () => Settings.MuzzleLights, v => Settings.MuzzleLights = v);
             muzzleLights.description = () => X("muzzleLightsHelp", "Each shot of your guns briefly lights up your ship and what is close to it. Costs a little performance.");
             list.Add(muzzleLights);
+            var fxLights = Toggle("fxLights", OptionPage.Graphics, () => X("fxLights", "Shot and explosion lights"), () => Settings.FxLights, v => Settings.FxLights = v);
+            fxLights.description = () => X("fxLightsHelp", "Shots, missiles and explosions light up the ships and stations near them, the eight nearest at a time. Costs some performance.");
+            list.Add(fxLights);
             list.Add(Choice("detailDistance", OptionPage.Graphics, () => X("detailDistance", "Detail distance"), true,
                 () => new[] { Localization.Get(507), Localization.Get(508), Localization.Get(509), X("presetUltra", "Ultra") },
                 () => Settings.DetailDistance, i => Settings.DetailDistance = i,

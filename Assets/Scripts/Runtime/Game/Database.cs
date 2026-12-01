@@ -584,6 +584,7 @@ namespace GoF2Remake.Data
                     Modding.ModScripts.Raise("database", db);   // the mod scripts' own changes to the tables, last
                 }
                 finally { applying = outer; }
+                PlaceNames.Apply(db);   // the places renamed during play (/rename)
             }
             return db;
         }

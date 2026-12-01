@@ -103,6 +103,12 @@ namespace GoF2Remake.Data
         /// <summary>Remake (a players' request): the player's own bomb, mine and shock blasts hurt the player's ship on every
         /// difficulty (WeaponSystem.OnIgnited). Off = the original: only on Extreme (BombGun::update's hardcore check).</summary>
         public static bool OwnBlastDamage { get => GetBool("ownBlastDamage", false); set => SetBool("ownBlastDamage", value); }
+        /// <summary>Remake option (a Discord request, 2026-12-01: "mount on all hardpoints"): one kind of missile on several
+        /// secondary hardpoints, their rounds shared and fired in turn (PR #376's rule, Hangar.DuplicateSecondaryMountAllowed).
+        /// Single player only: in a session a mod's "multipleSecondaryMounts" decides, as for everyone.</summary>
+        public static bool SpreadSecondaries { get => !NetSession.Active && GetBool("spreadSecondaries", false); set => SetBool("spreadSecondaries", value); }
+        /// <summary>A missile may go on several secondary hardpoints: a mod says so, or the option above.</summary>
+        public static bool MultipleSecondaryMounts => Modding.ModContent.MultipleSecondaryMountsEnabled || SpreadSecondaries;
         /// <summary>Remake (players' request 2026-11-10, the scanner thread): a mark where the primaries' shots meet the locked
         /// ship (UI.CombatView, TurretTargeting.Intercept). Off = the original: aim by eye.</summary>
         public static bool TargetLead { get => GetBool("targetLead", false); set => SetBool("targetLead", value); }

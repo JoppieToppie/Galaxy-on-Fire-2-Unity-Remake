@@ -80,7 +80,7 @@ namespace GoF2Remake.Multiplayer
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static partial class NetAdmin
     {
-        public enum Order : byte { Kill = 1, Heal = 2, Give = 3, Credits = 4, Spawn = 5, Ship = 6, Ammo = 7, Reveal = 8, Peace = 9, Cheat = 10, Object = 11, Title = 12, Timer = 13, Dialog = 14, Reward = 15, Scoreboard = 16, Sound = 17, Music = 18, Respawn = 19, Rules = 20, Ask = 21, Provoke = 22, Radio = 23, Waypoint = 24, Cutscene = 25, Camera = 26, Fade = 27, Letterbox = 28, Npc = 29, Flight = 30, Wreck = 31, System = 32, Wormhole = 33, Standing = 34, Take = 35, NpcType = 36, Lend = 37, Pickup = 38 }
+        public enum Order : byte { Kill = 1, Heal = 2, Give = 3, Credits = 4, Spawn = 5, Ship = 6, Ammo = 7, Reveal = 8, Peace = 9, Cheat = 10, Object = 11, Title = 12, Timer = 13, Dialog = 14, Reward = 15, Scoreboard = 16, Sound = 17, Music = 18, Respawn = 19, Rules = 20, Ask = 21, Provoke = 22, Radio = 23, Waypoint = 24, Cutscene = 25, Camera = 26, Fade = 27, Letterbox = 28, Npc = 29, Flight = 30, Wreck = 31, System = 32, Wormhole = 33, Standing = 34, Take = 35, NpcType = 36, Lend = 37, Pickup = 38, Rename = 39 }
 
         const int MaxGive = 1000, MaxSpawn = 10, MaxCredits = 999999999;
         /// <summary>A /spawn name's length, and its separator in the order's text (taken out of names).</summary>
@@ -220,6 +220,10 @@ namespace GoF2Remake.Multiplayer
                 case Order.Reveal:
                     Cheats.RevealAllSystems();
                     NetChat.Notice(string.Format(X("mpAdmRevealYou", "{0} revealed every system on your map."), by));
+                    break;
+                case Order.Rename:
+                    // a the place, b 1 a system / 0 a station, text the new name (empty: its own again); silent.
+                    PlaceNames.Rename(b == 1, a, text);
                     break;
                 case Order.System:
                     // b: 1 show, 0 hide, 2 reset (the map's own state again); silent, the event / quest says why.

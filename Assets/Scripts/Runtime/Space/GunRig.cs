@@ -433,6 +433,7 @@ namespace GoF2Remake.Flight
                     : Quaternion.LookRotation(b.velocity.sqrMagnitude > 1e-9f ? b.velocity : fallbackForward, b.up);
                 if (spin != null) rot = Quaternion.Euler(spin[i] * (b.age * 0.001f * Mathf.Rad2Deg));
                 t.SetPositionAndRotation(b.position, rot);
+                if (FxLights.On) FxLights.Add(b.position, tint ?? new Color(1f, 0.78f, 0.5f), gun.Guided ? 18f : 10f, gun.Guided ? 2f : 1.5f);   // (missiles a bigger glow)
                 float scale = gun.VisualScale(i) * (spin != null ? 0.7f : 1f);
                 if (scale != shownScale[i]) { t.localScale = Vector3.one * scale; shownScale[i] = scale; }
                 trails?[i].Tick(dtMs, true, b.position, cam);

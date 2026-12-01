@@ -4962,5 +4962,19 @@
   "mbCondUnlocked": "아이템 설계도를 앎",
   "mbCondProduced": "아이템 설계도를 제작함",
   "mbCondGold": "금메달 이상",
-  "mbCondAllGold": "모든 메달 금"
+  "mbCondAllGold": "모든 메달 금",
+  "mbSystemNoTraffic": "무인 지역: 이곳에는 함선이 날지 않음",
+  "mbFileScale": "모델 파일 크기의 {0}%",
+  "mbFileScaleWait": "파일 대비 크기: 함선이 만들어진 후 표시",
+  "mbFileScale100": "100% (파일 크기)",
+  "mbLockPoints": "하드포인트 잠금 (드래그는 시점만 회전)",
+  "mbShieldHullShape": "선체 모양으로 (구체가 아님)",
+  "spreadSecondaries": "여러 하드포인트에 미사일",
+  "spreadSecondariesHelp": "한 종류의 미사일을 여러 보조 하드포인트에 장착할 수 있습니다. 탄약은 공유되며 각 하드포인트에서 번갈아 발사됩니다. 끄기: 원작처럼 함선당 하나. 싱글 플레이 전용.",
+  "fxLights": "사격과 폭발의 빛",
+  "fxLightsHelp": "사격, 미사일, 폭발이 주변 함선과 정거장을 비춥니다(동시에 가장 가까운 8개). 성능을 약간 소모합니다.",
+  "mpCmdRename": "관리자: 정거장이나 성계의 이름을 바꿈 (이름 없이: 원래 이름으로)",
+  "mbNozzleTurn": "노즐 회전 (도: 피치, 요, 롤)",
+  "mbAddRoute": "+ 비행 경유지",
+  "mbRouteNote": "들어오는 함선은 게이트를 지나 경유지를 순서대로 거쳐 착륙장으로 갑니다. 이륙할 때는 같은 길을 거꾸로 갑니다. 벽과 기둥을 피해 배치하세요."
 }

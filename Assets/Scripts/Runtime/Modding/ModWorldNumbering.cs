@@ -105,6 +105,8 @@ namespace GoF2Remake.Modding
         public static IEnumerable<StationModel> Models() { Database.Load(); return stationModels.Values.Concat(gateModels.Values).ToList(); }
         /// <summary>The race whose hangar and bar a station uses (stations.json "interior"; -1: the system's).</summary>
         public static int InteriorRace(int station) => stationInterior.TryGetValue(station, out int r) ? r : -1;
+        /// <summary>The race of a station's lounge (stations.json "race"); -1: its system's.</summary>
+        public static int StationRace(int station) => stationRaces.TryGetValue(station, out int r) ? r : -1;
         /// <summary>A station's own planet texture (Backdrop's "mod:" name, ModBackdrop), null: the game's.</summary>
         public static string PlanetTexture(int station) => planetTextures.TryGetValue(station, out var t) ? t : null;
         /// <summary>The station's planet as a lit sphere (stations.json "planetSphere"), null: its planetTexture's disc.</summary>
@@ -116,6 +118,8 @@ namespace GoF2Remake.Modding
         public static bool MapRing(int station) => mapRings.Contains(station);
         /// <summary>The station's orbit layout from its mod, null: the game's.</summary>
         public static OrbitSpec OrbitOf(int station) => orbits.TryGetValue(station, out var o) ? o : null;
+        /// <summary>A system's own asteroid field (systems.json "asteroids", as an orbit spec), null: none.</summary>
+        public static OrbitSpec SystemAsteroidsOf(int system) => systemAsteroids.TryGetValue(system, out var o) ? o : null;
         /// <summary>A station's docking pads outside (stations.json "orbit.pads"), empty = none.</summary>
         public static List<SpacePoints.Point> StationPads(int station) => OrbitOf(station)?.pads ?? new List<SpacePoints.Point>();
         /// <summary>A station's manually placed large-ship external docking points from stations.json orbit.externalDocks.</summary>

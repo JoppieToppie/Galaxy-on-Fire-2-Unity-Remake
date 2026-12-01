@@ -46,7 +46,7 @@ namespace GoF2Remake.Modding
         {
             "id", "type", "model", "scale", "materials", "fov", "near", "far", "startYaw", "parkedMax", "flights", "cruise", "gateSpan",
             "ambient", "lightIntensity", "fog", "markers", "dock", "rise", "dockZone", "dockSound", "undockSound", "dust",
-            "dockAnimation", "takeOffAnimation", "cameraFollowsShip",
+            "dockAnimation", "takeOffAnimation", "cameraFollowsShip", "visitorGlow", "visitorGlowColor", "lights",
         };
 
         /// <summary>One interiors.json entry.</summary>
@@ -73,6 +73,14 @@ namespace GoF2Remake.Modding
             /// end. "cameraFollowsShip" (default true): false keeps the dock's camera on "camera_target".</summary>
             public bool dockAnimation = true, takeOffAnimation = true, cameraFollowsShip = true;
             public Vector2? gateSpan;
+            /// <summary>A bar's "visitorGlow" (a PNG of the mod: the visitors' glow in place of its race's) and "visitorGlowColor"
+            /// [r, g, b] (a tint over it; a Discord request, 2026-12-01); null = the race's.</summary>
+            public string visitorGlow;
+            public Color? visitorGlowColor;
+            /// <summary>"lights": true or an intensity factor (a Discord request, 2026-12-01): the glTF's own lamps
+            /// (KHR_lights_punctual, which glTFast imports) stay, without shadows, their range scaled with the room; 0 = removed,
+            /// as before.</summary>
+            public float lights;
             public Color? ambient, fogColor;
             public float fogEnd;
             public List<CustomShipMaterial> materials = new List<CustomShipMaterial>();
@@ -91,6 +99,9 @@ namespace GoF2Remake.Modding
             public Vector3 ship, shipAhead, takeoff, takeoffAhead, dockZone;
             public bool hasLight, hasGate, hasStart, es2Dock;
             public readonly List<Vector3> parked = new List<Vector3>(), visitors = new List<Vector3>();
+            /// <summary>A hangar's "route_1", "route_2"... (a Discord request, 2026-12-01: ships flew through walls): the points
+            /// the flights pass in order from inside the gate toward the pads (take-offs the same backwards).</summary>
+            public readonly List<Vector3> route = new List<Vector3>();
             /// <summary>Every marker found (the model's nodes and "markers"), for the Mod Builder.</summary>
             public readonly Dictionary<string, Vector3> markers = new Dictionary<string, Vector3>(StringComparer.OrdinalIgnoreCase);
         }
@@ -169,6 +180,18 @@ namespace GoF2Remake.Modding
                     if (type != "hangar") throw new ModJsonException($"{where}: \"dock\" is a hangar's");
                     d.es2Dock = true;
                 }
+                d.visitorGlow = ModJson.Str(o, "visitorGlow");
+                if (ModJson.Get(o, "visitorGlowColor") is JToken vg)
+                {
+                    if (!(vg is JArray va) || va.Count != 3) throw new ModJsonException($"{where}: \"visitorGlowColor\" must be [r, g, b] (0..1)");
+                    d.visitorGlowColor = new Color((float)va[0], (float)va[1], (float)va[2]);
+                }
+                if (ModJson.Get(o, "lights") is JToken lt)
+                {
+                    if (lt.Type == JTokenType.Boolean) d.lights = (bool)lt ? 1f : 0f;
+                    else if (lt.Type == JTokenType.Integer || lt.Type == JTokenType.Float) d.lights = Mathf.Max(0f, (float)lt);
+                    else throw new ModJsonException($"{where}: \"lights\" must be true / false or an intensity factor");
+                }
                 if (ModJson.Get(o, "dockZone") is JArray dz && dz.Count == 3) d.dockZone = new Vector3((float)dz[0], (float)dz[1], (float)dz[2]);
                 if (ModJson.Get(o, "gateSpan") is JArray gs && gs.Count == 2) d.gateSpan = new Vector2((float)gs[0], (float)gs[1]);
                 if (ModJson.Get(o, "ambient") is JArray am && am.Count == 3) d.ambient = new Color((float)am[0], (float)am[1], (float)am[2]);
@@ -223,7 +246,14 @@ namespace GoF2Remake.Modding
             model.transform.localRotation = Quaternion.identity;
             model.transform.localScale = Vector3.one * d.scale;
             foreach (var c in model.GetComponentsInChildren<Camera>(true)) UnityEngine.Object.DestroyImmediate(c);
-            foreach (var l in model.GetComponentsInChildren<Light>(true)) UnityEngine.Object.DestroyImmediate(l);
+            foreach (var l in model.GetComponentsInChildren<Light>(true))
+            {
+                if (d.lights <= 0f) { UnityEngine.Object.DestroyImmediate(l); continue; }
+                // shortcut: the range follows "scale" only, not a scaled parent of the room; fine while rooms sit unscaled.
+                l.shadows = LightShadows.None;
+                l.intensity *= d.lights;
+                l.range *= d.scale;
+            }
             var renderers = model.GetComponentsInChildren<Renderer>(true);
             if (d.materials.Count > 0)
             {
@@ -249,7 +279,7 @@ namespace GoF2Remake.Modding
                 string n = t.name.Trim();
                 var p = root.transform.InverseTransformPoint(t.position);
                 if (!marks.ContainsKey(n)) marks[n] = p;
-                foreach (string prefix in new[] { "parked", "visitor" })
+                foreach (string prefix in new[] { "parked", "visitor", "route" })
                     if (n.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
                     {
                         string rest = n.Substring(prefix.Length).TrimStart('_', ' ', '.', '-');
@@ -261,7 +291,7 @@ namespace GoF2Remake.Modding
             foreach (var kv in d.markers)
             {
                 marks[kv.Key] = kv.Value;
-                foreach (string prefix in new[] { "parked", "visitor" })
+                foreach (string prefix in new[] { "parked", "visitor", "route" })
                     if (kv.Key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
                     {
                         string rest = kv.Key.Substring(prefix.Length).TrimStart('_', ' ', '.', '-');
@@ -279,6 +309,7 @@ namespace GoF2Remake.Modding
                 room.cameraTarget = Has("camera_target", out var ct) ? ct : room.pad;
                 room.hasGate = Has("gate", out room.gate) && Has("gate_out", out room.gateOut);
                 foreach (var p in numbered.Where(x => x.name == "parked").OrderBy(x => x.n)) room.parked.Add(p.pos);
+                foreach (var p in numbered.Where(x => x.name == "route").OrderBy(x => x.n)) room.route.Add(p.pos);
                 if (d.es2Dock)
                 {
                     room.es2Dock = Has("ship", out room.ship) && Has("ship_ahead", out room.shipAhead)

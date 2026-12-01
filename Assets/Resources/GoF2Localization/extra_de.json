@@ -4962,5 +4962,19 @@
   "mbCondUnlocked": "Kennt die Blaupause eines Gegenstands",
   "mbCondProduced": "Hat die Blaupause eines Gegenstands gebaut",
   "mbCondGold": "Goldmedaillen mindestens",
-  "mbCondAllGold": "Jede Medaille in Gold"
+  "mbCondAllGold": "Jede Medaille in Gold",
+  "mbSystemNoTraffic": "Unbewohnt: hier fliegen keine Schiffe",
+  "mbFileScale": "{0}% der Größe der Modelldatei",
+  "mbFileScaleWait": "Größe gegenüber der Datei: sobald das Schiff gebaut ist",
+  "mbFileScale100": "100% (Größe der Datei)",
+  "mbLockPoints": "Hardpoints sperren (Ziehen dreht nur die Ansicht)",
+  "mbShieldHullShape": "In Form des Rumpfs (keine Blase)",
+  "spreadSecondaries": "Raketen auf mehreren Hardpoints",
+  "spreadSecondariesHelp": "Eine Raketenart kann auf mehr als einen Sekundär-Hardpoint; die Munition wird geteilt und abwechselnd von jedem abgefeuert. Aus: eine pro Schiff, wie im Original. Einzelspieler.",
+  "fxLights": "Licht von Schüssen und Explosionen",
+  "fxLightsHelp": "Schüsse, Raketen und Explosionen beleuchten Schiffe und Stationen in ihrer Nähe, jeweils die acht nächsten. Kostet etwas Leistung.",
+  "mpCmdRename": "Admins: benennt eine Station oder ein System für sie um (ohne Namen: wieder den eigenen)",
+  "mbNozzleTurn": "Düsendrehung (Grad: Neigung, Gier, Rollen)",
+  "mbAddRoute": "+ Flug-Wegpunkt",
+  "mbRouteNote": "Einfliegende Schiffe passieren die Wegpunkte nach dem Tor der Reihe nach und fliegen dann zu ihrem Landeplatz; beim Start denselben Weg zurück. Setze sie um Wände und Säulen herum."
 }

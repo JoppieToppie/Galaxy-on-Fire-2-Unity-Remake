@@ -52,6 +52,7 @@ namespace GoF2Remake.Flight
         readonly List<Transform> lookAt = new List<Transform>();
         readonly List<Part> parts = new List<Part>();
         float lengthMs = 4500f, ageMs;
+        float lightScale = 1f;   // the spawn's scale, for its light (FxLights)
         bool rumble = true;
         int serial;
 
@@ -79,6 +80,7 @@ namespace GoF2Remake.Flight
             e.transform.position = position;
             e.lengthMs = 0f;
             e.ageMs = 0f;
+            e.lightScale = scale;
             float speed = 1f;
             switch (type)
             {
@@ -229,6 +231,12 @@ namespace GoF2Remake.Flight
         void LateUpdate()
         {
             ageMs += Time.deltaTime * 1000f;
+            // Remake option (Settings.FxLights): the blast lights what is near it, fading over its first 1.5 s.
+            if (FxLights.On && ageMs < 1500f)
+            {
+                float k = 1f - ageMs / 1500f;
+                FxLights.Add(transform.position, new Color(1f, 0.6f, 0.3f), Mathf.Clamp(60f * lightScale, 20f, 400f), 6f * k * k);
+            }
             if (camFrame != Time.frameCount || cam == null)
             {
                 cam = Camera.main;

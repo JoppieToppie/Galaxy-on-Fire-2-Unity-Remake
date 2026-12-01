@@ -48,6 +48,12 @@ namespace GoF2Remake.UI
             if (UnityEngine.Cursor.lockState != wantLock) UnityEngine.Cursor.lockState = wantLock;
             bool cursorShown = !cursor && InputMode.CursorShown;   // a controller in use hides it too
             if (UnityEngine.Cursor.visible != cursorShown) UnityEngine.Cursor.visible = cursorShown;
+            // a cutscene with nothing on screen to point at hides it as well (InputMode.ApplyCutsceneCursor)
+            if (!cursor) InputMode.ApplyCutsceneCursor(
+                (level.Cutscene || !level.LaunchCameraOver || (nav != null && nav.Jumping) || (jump != null && jump.Cinematic))
+                && !pauseMenu.IsOpen && !StarMap.IsOpen && !storyDialogue.IsOpen && !GoF2Remake.Events.EventScreen.QuestionOpen
+                && !(dockedMenu != null && dockedMenu.IsOpen) && !(carrierShop != null && carrierShop.IsOpen)
+                && !GoF2Remake.Multiplayer.NetChat.Typing && !MultiplayerWindow.IsOpenAny);
             if (mouseReticle != null && mouseReticle.parent == null) mouseReticle = null;   // a UI reload rebuilt the tree
             if (mouseReticle == null && safeArea != null)
             {

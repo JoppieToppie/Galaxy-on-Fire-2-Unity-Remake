@@ -261,6 +261,10 @@ namespace GoF2Remake.UI
                 () => Settings.OwnBlastDamage, v => Settings.OwnBlastDamage = v);
             ownBlast.description = () => X("ownBlastDamageHelp", "Your bombs, mines and shock blasts damage your own ship when you are too close, on every difficulty. Off: only on Extreme, as in the original.");
             list.Add(ownBlast);
+            var spread = Toggle("spreadSecondaries", OptionPage.Gameplay, () => X("spreadSecondaries", "Missiles on several hardpoints"),
+                () => Settings.SpreadSecondaries, v => Settings.SpreadSecondaries = v);
+            spread.description = () => X("spreadSecondariesHelp", "One kind of missile can go on more than one secondary hardpoint; the rounds are shared and fired from each in turn. Off: one per ship, as in the original. Single player.");
+            list.Add(spread);
             var targetLead = Toggle("targetLead", OptionPage.Gameplay, () => X("targetLead", "Target lead mark"),
                 () => Settings.TargetLead, v => Settings.TargetLead = v);
             targetLead.description = () => X("targetLeadHelp", "A small mark shows where to aim so your primary weapons hit the locked ship as it moves. Off: aim by eye, as in the original.");

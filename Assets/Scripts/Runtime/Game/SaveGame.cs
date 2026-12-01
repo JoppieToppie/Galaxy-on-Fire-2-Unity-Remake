@@ -41,6 +41,8 @@ namespace GoF2Remake.Data
         public List<ItemStack> equipment, cargo;
         public List<StationStock> recentStations;
         public List<int> seenItems, visitedStations, attackedStations;
+        /// <summary>Remake: stations and systems renamed during play (PlaceNames, /rename).</summary>
+        public List<PlaceNames.Entry> placeNames;
         public List<KnownPrice> lowestPrices, highestPrices;
         public bool[] systemVisible;
         /// <summary>Session.SystemShown: "system|1" shown / "system|0" hidden; a mod's system by its key ("mod_id:id"), so it
@@ -582,6 +584,7 @@ namespace GoF2Remake.Data
                 recentStations = Session.RecentStations,
                 seenItems = new List<int>(Session.SeenItems),
                 visitedStations = new List<int>(Session.VisitedStations),
+                placeNames = PlaceNames.Save(),
                 attackedStations = new List<int>(Session.AttackedStations),
                 lowestPrices = Prices(Session.LowestKnownPrice),
                 highestPrices = Prices(Session.HighestKnownPrice),
@@ -805,6 +808,7 @@ namespace GoF2Remake.Data
             // JsonUtility reads a missing list as an empty one, not null: an old save without it counts its own station.
             Session.VisitedStations = new HashSet<int>(s.visitedStations != null && s.visitedStations.Count > 0 ? s.visitedStations : new List<int> { s.station });
             Session.AttackedStations = new HashSet<int>(s.attackedStations ?? new List<int>());
+            PlaceNames.Load(s.placeNames);
             Session.LowestKnownPrice = Prices(s.lowestPrices);
             Session.HighestKnownPrice = Prices(s.highestPrices);
             Session.SystemVisible = s.systemVisible != null && s.systemVisible.Length > 0 ? s.systemVisible : null;

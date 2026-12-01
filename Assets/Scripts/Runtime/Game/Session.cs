@@ -769,6 +769,7 @@ namespace GoF2Remake.Data
             SystemVisible = null;
             SystemShown = new Dictionary<int, bool>();
             VisitedStations = new HashSet<int> { 78 };
+            PlaceNames.Clear();
             ShipsBought = new HashSet<string>();
             ModMedals = new Dictionary<string, string>(System.StringComparer.Ordinal);
             StockSeen = new Dictionary<string, int>(System.StringComparer.Ordinal);

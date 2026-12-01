@@ -48,6 +48,9 @@ namespace GoF2Remake.UI
             ColourField(box, o, "color", T("mbShieldColour", "Colour (RGB; above 1 glows)"), true, Changed, rebuild);
             ColourField(box, o, "emptyColor", T("mbShieldEmpty", "Another colour when drained"), false, Changed, rebuild);
             Float(box, T("mbShieldOpacity", "Opacity at rest (0: only on hits)"), Num("opacity", 0.15f), 0f, 10f, v => SetNum("opacity", v, 0.15f));
+            FlagButton(Row(box), T("mbShieldHullShape", "In the hull's shape (not a bubble)"),
+                string.Equals((string)o["shape"], "hull", StringComparison.OrdinalIgnoreCase),
+                v => { if (v) o["shape"] = "hull"; else o.Remove("shape"); Changed(); }, rebuild);
             Float(box, T("mbShieldSize", "Size (1 = fitted round the ship)"), Num("size", 1f), 0.05f, 10f, v => SetNum("size", v, 1f));
             Float(box, T("mbShieldRim", "Edge glow (0: even all over)"), Num("rim", 2f), 0f, 16f, v => SetNum("rim", v, 2f));
             Float(box, T("mbShieldTiling", "Pattern repeats"), Num("tiling", 4f), 0.01f, 100f, v => SetNum("tiling", v, 4f));

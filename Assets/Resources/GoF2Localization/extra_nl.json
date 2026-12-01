@@ -4962,5 +4962,19 @@
   "mbCondUnlocked": "Kent de blauwdruk van een voorwerp",
   "mbCondProduced": "Heeft de blauwdruk van een voorwerp gebouwd",
   "mbCondGold": "Gouden medailles minstens",
-  "mbCondAllGold": "Elke medaille goud"
+  "mbCondAllGold": "Elke medaille goud",
+  "mbSystemNoTraffic": "Onbewoond: hier vliegen geen schepen",
+  "mbFileScale": "{0}% van de grootte van het modelbestand",
+  "mbFileScaleWait": "Grootte t.o.v. het bestand: zodra het schip gebouwd is",
+  "mbFileScale100": "100% (grootte van het bestand)",
+  "mbLockPoints": "Hardpoints vergrendelen (slepen draait alleen het beeld)",
+  "mbShieldHullShape": "In de vorm van de romp (geen bel)",
+  "spreadSecondaries": "Raketten op meerdere hardpoints",
+  "spreadSecondariesHelp": "Eén soort raket kan op meer dan één secundair hardpoint; de munitie wordt gedeeld en om de beurt vanaf elk afgevuurd. Uit: één per schip, zoals in het origineel. Singleplayer.",
+  "fxLights": "Licht van schoten en explosies",
+  "fxLightsHelp": "Schoten, raketten en explosies verlichten de schepen en stations in de buurt, de acht dichtstbijzijnde tegelijk. Kost wat prestaties.",
+  "mpCmdRename": "admins: hernoemt een station of stelsel voor hen (zonder naam: weer de eigen)",
+  "mbNozzleTurn": "Draaiing van de straalpijp (graden: stampen, gieren, rollen)",
+  "mbAddRoute": "+ Vluchtwaypoint",
+  "mbRouteNote": "Binnenvliegende schepen passeren de waypoints na de poort op volgorde en gaan dan naar hun platform; bij het opstijgen dezelfde weg terug. Zet ze rond muren en pilaren."
 }

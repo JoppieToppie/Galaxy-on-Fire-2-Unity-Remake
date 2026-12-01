@@ -93,11 +93,11 @@ namespace GoF2Remake.Modding
 
         static readonly HashSet<string> SystemFields = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             { "id", "override", "name", "race", "security", "visible", "position", "sky", "gates", "gateStation", "spaceMusic", "stationMusic",
-              "battleMusic", "sunTexture", "sunColor", "skybox", "available", "traffic", "locals", "raiders", "jumpgate", "pirateHeld", "pirateHideout", "noKhador" };
+              "battleMusic", "sunTexture", "sunColor", "skybox", "available", "traffic", "locals", "raiders", "jumpgate", "pirateHeld", "pirateHideout", "noKhador", "asteroids" };
         static readonly HashSet<string> StationFields = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             { "id", "override", "name", "system", "techLevel", "planet", "looksLike", "music", "model", "modelSize", "modelYaw", "modelCentre",
               "materials", "collision", "volumes", "interior", "planetTexture", "mapTexture", "mapRing", "mapPlace", "orbit", "hangar", "bar", "mobile",
-              "subtitle", "description", "life", "planetSphere", "spaceMusic", "battleMusic", "facility" };
+              "subtitle", "description", "life", "planetSphere", "spaceMusic", "battleMusic", "facility", "race" };
 
         /// <summary>ModContent.Parse: a mod's systems.json and stations.json into 'systems' / 'stations'.</summary>
         public static void Parse(ModInfo mod, List<Def> systems, List<Def> stations)
@@ -106,11 +106,12 @@ namespace GoF2Remake.Modding
             {
                 if (!(ModJson.Get(o, "race") is JToken rt) || rt.Type != JTokenType.String) ModJson.Int(o, "race", 0, d.file);   // (a mod race: resolved in Apply)
                 ModJson.Int(o, "security", 0, d.file); ModJson.Int(o, "sky", 0, d.file);
-                if (ModJson.Str(o, "traffic") is string tr && tr != "mod" && tr != "all")
-                    throw new ModJsonException($"{d.where}: \"traffic\" must be \"mod\" (only mods' ships) or \"all\"");
+                if (ModJson.Str(o, "traffic") is string tr && tr != "mod" && tr != "all" && tr != "none")
+                    throw new ModJsonException($"{d.where}: \"traffic\" must be \"mod\" (only mods' ships), \"all\" or \"none\" (no ships at all)");
                 if (ModJson.Has(o, "sunColor") && !(ModJson.Get(o, "sunColor") is JArray c && c.Count == 3))
                     throw new ModJsonException($"{d.where}: \"sunColor\" must be [r, g, b] (0..1)");
                 if (ModJson.Get(o, "skybox") is JToken sb) ParseSkybox(mod, sb, d.where);
+                if (ModJson.Get(o, "asteroids") is JToken sa) ParseOrbit(mod, new JObject { ["asteroids"] = sa.DeepClone() }, d.where, null);
                 if (ModJson.Get(o, "jumpgate") is JToken jg && !(jg is JObject jo && ModJson.Str(jo, "model") != null))
                     throw new ModJsonException($"{d.where}: \"jumpgate\" must be {{ \"model\": \"models/gate.glb\", \"size\": 15000 }}");
                 if (d.localId != null)
@@ -234,6 +235,9 @@ namespace GoF2Remake.Modding
 
         static readonly Dictionary<int, StationModel> stationModels = new Dictionary<int, StationModel>();
         static readonly Dictionary<int, int> stationInterior = new Dictionary<int, int>();
+        /// <summary>stations.json "race" (a Discord request, 2026-12-01: a system of several races, each station its own
+        /// lounge): the race of the station's lounge visitors and sellers, and its hangar / bar unless "interior" says.</summary>
+        static readonly Dictionary<int, int> stationRaces = new Dictionary<int, int>();
         static readonly Dictionary<int, string> stationHangar = new Dictionary<int, string>(), stationBar = new Dictionary<int, string>();
         static readonly Dictionary<int, string> stationFacility = new Dictionary<int, string>();   // stations.json "facility" (FacilityOf)
 
@@ -501,6 +505,9 @@ namespace GoF2Remake.Modding
             /// <summary>The sky's turn in this orbit ([x, y, z] Unity degrees, as the system's skybox "rotation"), over the
             /// system's "rotation" / "sunAligned" and the game's per-station turn; null: those.</summary>
             public Vector3? skyRotation;
+            /// <summary>orbit "dockRange" (a Discord request, 2026-12-01): how close to the station (game units from its
+            /// centre) docking takes the player in; null = the game's 16000, or a station model's own size + 6000.</summary>
+            public float? dockRange;
             /// <summary>The orbit's own sky (the system skybox's fields), in place of the system's; null: the system's.</summary>
             public Skybox skybox;
             /// <summary>The second light (GoF2's LIGHT1, the planet's): its colour (gamma, 0..2, black = none) and direction
@@ -519,10 +526,13 @@ namespace GoF2Remake.Modding
         }
 
         static readonly Dictionary<int, OrbitSpec> orbits = new Dictionary<int, OrbitSpec>();
+        /// <summary>systems.json "asteroids" (a Discord request, 2026-12-01): the system's orbits' asteroid field (an orbit's
+        /// "asteroids" block, models and all), under each station's own "orbit.asteroids".</summary>
+        static readonly Dictionary<int, OrbitSpec> systemAsteroids = new Dictionary<int, OrbitSpec>();
         static readonly Dictionary<int, MapPlace> mapPlaces = new Dictionary<int, MapPlace>();
 
         static readonly HashSet<string> OrbitFields = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-            { "station", "jumpgate", "jumpgatePosition", "arrival", "asteroids", "fog", "sun", "planet", "pads", "externalDocks", "pirateHeld", "skyRotation", "skybox", "light2", "ambient", "wrecks", "hazards", "containers", "lanes", "level", "ambience", "gasClouds", "locals", "raiders", "storm", "minefields", "acidSacks", "props", "propMaterials" };
+            { "station", "jumpgate", "jumpgatePosition", "arrival", "asteroids", "fog", "sun", "planet", "pads", "externalDocks", "pirateHeld", "skyRotation", "skybox", "light2", "ambient", "wrecks", "hazards", "containers", "lanes", "level", "ambience", "gasClouds", "locals", "raiders", "storm", "minefields", "acidSacks", "props", "propMaterials", "dockRange" };
         /// <summary>The roles of an orbit's containers "sounds" (World.PuzzleSounds).</summary>
         public static readonly string[] PuzzleSoundRoles = { "grab", "hold", "drop", "throw", "dispenser", "conductor", "unlock" };
         static readonly HashSet<string> MinefieldFields = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -620,6 +630,8 @@ namespace GoF2Remake.Modding
                                                       stationBattleMusic = new Dictionary<int, List<string>>();
         static readonly Dictionary<int, string> stationSubtitle = new Dictionary<int, string>(), stationLore = new Dictionary<int, string>();
         static readonly HashSet<int> modTrafficSystems = new HashSet<int>();
+        /// <summary>systems.json "traffic": "none" (a Discord request, 2026-12-01: uninhabited systems): no ships fly there.</summary>
+        static readonly HashSet<int> noTrafficSystems = new HashSet<int>();
         static readonly Dictionary<int, List<int>> systemLocals = new Dictionary<int, List<int>>(), systemRaiders = new Dictionary<int, List<int>>();
         /// <summary>systems.json "pirateHeld": pirates hold every station of the system (Data.PirateHold).</summary>
         static readonly HashSet<int> systemPirateHeld = new HashSet<int>();

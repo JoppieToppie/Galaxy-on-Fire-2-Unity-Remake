@@ -7,8 +7,11 @@
 // shields, the suggestion's wish, rather than a spot where the shot landed) and fades over "flareMs"; reaching 0 flares
 // it in "breakColor" and pops it out over "breakMs" ("breakSound"); coming back from 0 fades it in over "restoreMs"
 // ("restoreSound"). A hit on an overcharged shield takes nothing off, so it shows the overcharge's own look only.
+// "shape": "hull" (a Discord request, 2026-12-01) draws the same in the hull's own shape instead: a copy of each of the
+// hull's meshes with the shield material, pushed out along its normals (GoF2/ModShield _Inflate; hard edges open a seam).
 
 using System;
+using System.Collections.Generic;
 using GoF2Remake.Data;
 using GoF2Remake.Modding;
 using UnityEngine;
@@ -30,7 +33,8 @@ namespace GoF2Remake.Flight
 
         public enum Event { None, Hit, Broke, Restored }
 
-        static readonly int ColorId = Shader.PropertyToID("_Color"), ScrollId = Shader.PropertyToID("_Scroll"), RimId = Shader.PropertyToID("_Rim");
+        static readonly int ColorId = Shader.PropertyToID("_Color"), ScrollId = Shader.PropertyToID("_Scroll"), RimId = Shader.PropertyToID("_Rim"),
+                                 InflateId = Shader.PropertyToID("_Inflate");
         static Mesh sphere;
         static Shader shader;
 
@@ -40,6 +44,9 @@ namespace GoF2Remake.Flight
         Renderer bubbleRenderer;
         Material material;
         Vector3 fitted;
+        /// <summary>The "hull" shape's shell pieces (one per hull mesh) and how far out they sit (world units).</summary>
+        readonly List<Renderer> shell = new List<Renderer>();
+        float inflate;
         bool sized;
         State state = State.Fresh;
 
@@ -104,25 +111,26 @@ namespace GoF2Remake.Flight
         {
             shader ??= Resources.Load<Shader>("GoF2Fx/ModShield");
             if (shader == null) { Debug.LogWarning("ShieldLook: GoF2Fx/ModShield not found"); return; }
-            sphere ??= MakeSphere(32, 16);
             bubble = new GameObject("Shield look");
             bubble.transform.SetParent(transform, false);
+            material = new Material(shader);
+            var spec = look.spec;
+            sized = false;
+            state = State.Fresh;
+            if (look.texture != null) material.mainTexture = look.texture;
+            material.SetVector(ScrollId, spec.scroll != null && spec.scroll.Length >= 2 ? new Vector4(spec.scroll[0], spec.scroll[1], 0f, 0f) : Vector4.zero);
+            material.SetFloat(RimId, Mathf.Max(0f, spec.rim));
+            if (spec.Hull) { material.mainTextureScale = Vector2.one * Mathf.Max(0.01f, spec.tiling); return; }   // the shell: Fit
+            sphere ??= MakeSphere(32, 16);
             bubble.AddComponent<MeshFilter>().sharedMesh = sphere;
             var r = bubble.AddComponent<MeshRenderer>();
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             r.receiveShadows = false;
-            material = new Material(shader);
-            var spec = look.spec;
-            if (look.texture != null) material.mainTexture = look.texture;
             float tiles = Mathf.Max(0.01f, spec.tiling);
             material.mainTextureScale = new Vector2(tiles * 2f, tiles);   // the equator twice the pole-to-pole length: square tiles
-            material.SetVector(ScrollId, spec.scroll != null && spec.scroll.Length >= 2 ? new Vector4(spec.scroll[0], spec.scroll[1], 0f, 0f) : Vector4.zero);
-            material.SetFloat(RimId, Mathf.Max(0f, spec.rim));
             r.sharedMaterial = material;
             bubbleRenderer = r;
             r.enabled = false;
-            sized = false;
-            state = State.Fresh;
         }
 
         /// <summary>The model's meshes' box in its own frame (not this bubble's, the trails or the particles), the bubble
@@ -132,9 +140,11 @@ namespace GoF2Remake.Flight
             var b = new Bounds();
             bool any = false;
             var toModel = transform.worldToLocalMatrix;
+            var meshes = new List<MeshFilter>();
             foreach (var r in GetComponentsInChildren<Renderer>())
             {
-                if (r == bubbleRenderer || !(r is MeshRenderer || r is SkinnedMeshRenderer)) continue;
+                if (r == bubbleRenderer || shell.Contains(r) || !(r is MeshRenderer || r is SkinnedMeshRenderer)) continue;
+                if (r is MeshRenderer && r.TryGetComponent<MeshFilter>(out var mf) && mf.sharedMesh != null) meshes.Add(mf);
                 var lb = r.localBounds;
                 var m = toModel * r.localToWorldMatrix;
                 for (int i = 0; i < 8; i++)
@@ -144,11 +154,38 @@ namespace GoF2Remake.Flight
                 }
             }
             if (!any) return false;
+            if (look.spec.Hull) return BuildShell(meshes, b);
             var size = b.size * 1.3f;
             float floor = Mathf.Max(size.x, Mathf.Max(size.y, size.z)) * 0.25f;
             fitted = new Vector3(Mathf.Max(size.x, floor), Mathf.Max(size.y, floor), Mathf.Max(size.z, floor)) * Mathf.Max(0.05f, look.spec.size);
             bubble.transform.localPosition = b.center;
             return true;
+        }
+
+        /// <summary>The "hull" shape: a shell piece on each of the hull's meshes (the "hull" model's only when there is one: not
+        /// the engine glows), 3 % of the longest side x "size" out.</summary>
+        bool BuildShell(List<MeshFilter> meshes, Bounds b)
+        {
+            Transform hull = null;
+            foreach (var t in GetComponentsInChildren<Transform>()) if (t.name == "hull") { hull = t; break; }
+            foreach (var mf in meshes)
+            {
+                if (hull != null && !mf.transform.IsChildOf(hull)) continue;
+                var go = new GameObject("Shield look shell");
+                go.transform.SetParent(mf.transform, false);
+                go.AddComponent<MeshFilter>().sharedMesh = mf.sharedMesh;
+                var r = go.AddComponent<MeshRenderer>();
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                r.receiveShadows = false;
+                var mats = new Material[Mathf.Max(1, mf.sharedMesh.subMeshCount)];
+                for (int i = 0; i < mats.Length; i++) mats[i] = material;
+                r.sharedMaterials = mats;
+                r.enabled = false;
+                shell.Add(r);
+            }
+            float longest = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z)) * transform.lossyScale.x;
+            inflate = longest * 0.03f * Mathf.Max(0.05f, look.spec.size);
+            return shell.Count > 0;
         }
 
         void Update()
@@ -162,10 +199,12 @@ namespace GoF2Remake.Flight
             else if (e == Event.Restored) PlaySound(look.restoreSound);
             var c = ColorAt(state, spec, fraction, out float scale);
             bool on = sized && c.w > 0.001f;
-            if (bubbleRenderer.enabled != on) bubbleRenderer.enabled = on;
+            if (bubbleRenderer != null && bubbleRenderer.enabled != on) bubbleRenderer.enabled = on;
+            foreach (var r in shell) if (r != null && r.enabled != on) r.enabled = on;
             if (!on) return;
             material.SetColor(ColorId, new Color(c.x, c.y, c.z, c.w));
-            bubble.transform.localScale = fitted * scale;
+            if (bubbleRenderer != null) bubble.transform.localScale = fitted * scale;
+            else material.SetFloat(InflateId, inflate * (1f + (scale - 1f) * 5f));   // the break's swell, out to twice as far
         }
 
         void PlaySound(string name)
@@ -178,6 +217,8 @@ namespace GoF2Remake.Flight
         void Drop()
         {
             if (bubble != null) Destroy(bubble);
+            foreach (var r in shell) if (r != null) Destroy(r.gameObject);
+            shell.Clear();
             if (material != null) Destroy(material);
             bubble = null; material = null; bubbleRenderer = null;
         }

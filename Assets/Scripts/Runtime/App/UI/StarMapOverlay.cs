@@ -31,7 +31,7 @@ namespace GoF2Remake.UI
             it.name.AddToClassList("map-name");
             it.name.AddToClassList("gof-semibold");
             wrap.Add(it.name);
-            if (!planet) { it.raceIcon = Img(wrap, "map-race-icon", null); }
+            it.raceIcon = Img(wrap, "map-race-icon", null);   // (a planet's: its station's own race, stations.json "race")
             row.Add(wrap);
             it.root.Add(row);
             it.line1 = Line(it.root);
@@ -132,6 +132,11 @@ namespace GoF2Remake.UI
                 it.name.text += SquadMark(-1, p.station) + WorldMark(-1, p.station);   // multiplayer: squadmates at this station, battles
                 it.name.text += MobileMark(-1, p.station);  // remake mods: a mobile station in this orbit now
                 it.name.text += FacilityMark(-1, p.station);   // remake: the player's facilities here
+                // Remake mods (a Discord request, 2026-12-01: systems of several races): a station of its own race shows its emblem.
+                int ownRace = Modding.ModWorld.StationRace(p.station);
+                var raceTex = ownRace < 0 ? null : Modding.ModRaces.Icon(ownRace) ?? StatusWindow.StandingIcon(ownRace) ?? Tex($"race_{ownRace}");
+                if (raceTex != null) it.raceIcon.style.backgroundImage = new StyleBackground(raceTex);
+                it.raceIcon.style.display = raceTex != null ? DisplayStyle.Flex : DisplayStyle.None;
                 it.visited.style.display = Session.VisitedStations.Contains(p.station) ? DisplayStyle.Flex : DisplayStyle.None;
                 it.gate.style.display = p.gate ? DisplayStyle.Flex : DisplayStyle.None;
                 it.pulse.style.display = p.station == currentStation ? DisplayStyle.Flex : DisplayStyle.None;

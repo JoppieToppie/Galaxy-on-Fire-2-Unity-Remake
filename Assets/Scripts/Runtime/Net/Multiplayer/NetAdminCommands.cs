@@ -88,6 +88,31 @@ namespace GoF2Remake.Multiplayer
             Send(t, Order.System, system, action, 0, by, $"system {system} {word}");
             return "";
         });
+        /// <summary>/rename [players] &lt;station | system&gt; &lt;number | mod_id:id&gt; [name]: the place's name for them until renamed
+        /// again (no name: its own); saved with a single player game. An event graph runs it through its Command node.</summary>
+        public static string Rename(string args, IPilot by) => ForTargets(args, by, true, (t, rest) =>
+        {
+            var parts = rest.Trim().Split(new[] { ' ' }, 3, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length < 2) return Usage("rename");
+            bool system = string.Equals(parts[0], "system", StringComparison.OrdinalIgnoreCase);
+            if (!system && !string.Equals(parts[0], "station", StringComparison.OrdinalIgnoreCase)) return Usage("rename");
+            int index;
+            if (system) { if (!ParseSystem(parts[1], out index)) return Usage("rename"); }
+            else if (!ParseStationKey(parts[1], out index)) return Usage("rename");
+            string name = parts.Length > 2 ? parts[2].Trim() : "";
+            Send(t, Order.Rename, index, system ? 1 : 0, 0, by, $"rename {parts[0]} {index} {name}", name);
+            return "";
+        });
+        /// <summary>A station by its number or a mod's key ("mod_id:id").</summary>
+        static bool ParseStationKey(string text, out int station)
+        {
+            station = -1;
+            var db = NetGame.Db;
+            if (text.IndexOf(':') > 0 && Modding.ModWorld.TryResolveStation(text, out int mod) && db.Stations.Exists(s => s.index == mod)) { station = mod; return true; }
+            if (!int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) || !db.Stations.Exists(s => s.index == n)) return false;
+            station = n;
+            return true;
+        }
         /// <summary>A system by its number, a mod's key ("mod_id:id") or its name (any case, the whole name).</summary>
         public static bool ParseSystem(string text, out int system)
         {

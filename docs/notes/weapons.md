@@ -103,6 +103,14 @@ is generated from it by `Reference/tools/weapons/build_weapon_fx.py`; **GoF2 > B
   player's guns (`WeaponSystem.BuildRig` -> `GunRig.EnableMuzzleLights`) carry a point light (14 m, pixel, no shadows)
   in each muzzle flash, the weapon colour or a warm white, lit at each shot while the option is on and fading with
   the flash (`muzzleMs`). Not on NPCs, turrets or other players' guns.
+- **Shot and explosion lights** (remake, a Discord request 2026-12-01; Graphics, Effects "Shot and explosion lights"
+  `Settings.FxLights`, off): `Flight.FxLights` takes each frame's offers (every shown bullet / missile in
+  `GunRig.UpdateVisuals`, weapon colour or warm white, 10 m / missiles 18 m; each `Explosion` for its first 1.5 s, orange,
+  60 m x its scale, fading) and lights the `Max` (8) nearest the camera with a pool of point lights (`FxLightsRunner`,
+  execution order 10000, no shadows); beams don't offer. Test `FxLightsTests`.
+- **Missiles on several hardpoints** (a Discord request 2026-12-01; Gameplay "Missiles on several hardpoints"
+  `Settings.SpreadSecondaries`, off, single player only): `Settings.MultipleSecondaryMounts` = a mod's
+  `multipleSecondaryMounts` (PR #376) or the option, read by `Hangar` mounting and `WeaponSystem.Setup`.
 - **Turret view inversion** (#103): the flight's invert options apply to the manual turret view too (`PlayerTurret`), as they
   already did to the steered Liberator (`WeaponSystem`). 2026-11-29 (players' request): the turret view has its own pair
   (Options > Controls "Turret view: invert ...", `Settings.InvertTurretY` / `X`), which reads the flight's until the player

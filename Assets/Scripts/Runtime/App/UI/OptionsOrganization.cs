@@ -33,7 +33,7 @@ namespace GoF2Remake.UI
                 "kaamoKeepsEquipment");
             // (how you fly and aim first, then what weapons and cloaks do, then collisions, then the NPCs)
             Add(OptionPage.Gameplay, OptionSection.GameRules, OptionGroup.Combat,
-                "flightStyle", "remakeFreeLook", "targetLock", "keepEnemyLock", "turretLeadAim", "targetLead", "bombArming", "ownBlastDamage",
+                "flightStyle", "remakeFreeLook", "targetLock", "keepEnemyLock", "turretLeadAim", "targetLead", "bombArming", "ownBlastDamage", "spreadSecondaries",
                 "cloakLosesPursuers", "empBreaksCloak", "collisionDamage", "shipCollision",
                 "smarterNpcTargeting", "npcMissiles", "npcShields", "systemScaling", "npcDogfight", "es2Aiming", "es2NpcFlight", "crewCargoDrop");
             Add(OptionPage.Gameplay, OptionSection.GameRules, OptionGroup.Flight,
@@ -98,7 +98,7 @@ namespace GoF2Remake.UI
             // (what makes frames and what paces them: frame generation with Reflex / Anti-Lag beside it)
             (OptionSection.GraphicsFrames, new[] { "frameGeneration", "frameGenerationProvider", "frameGenerationTarget", "reflex", "antiLag" }),
             (OptionSection.GraphicsQuality, new[] { "msaa", "postAa", "nisSharpness", "sharpening", "textureQuality", "textureFiltering", "detailDistance", "lods" }),
-            (OptionSection.GraphicsEffects, new[] { "bloom", "bloomStrength", "shutterAngle", "motionBlurSamples", "lensFlare", "fireSmoke", "fog", "muzzleLights", "npcPlayerEngines",
+            (OptionSection.GraphicsEffects, new[] { "bloom", "bloomStrength", "shutterAngle", "motionBlurSamples", "lensFlare", "fireSmoke", "fog", "muzzleLights", "fxLights", "npcPlayerEngines",
                                                     "dynamicVibrance", "dynamicVibranceIntensity", "dynamicVibranceSaturation",
                                                     "neuralRendering", "neuralRenderingIntensity", "neuralRenderingTone", "neuralRenderingStructure",
                                                     "neuralRenderingSkin", "neuralRenderingQuality", "remasteredEffects" }),

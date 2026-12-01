@@ -63,6 +63,8 @@ namespace GoF2Remake.UI
 
         // placing a new hardpoint (Add): the next click on the hull
         int placing = -1;
+        /// <summary>The hardpoints locked against the pointer (the Hardpoints tab's switch): a drag turns the view.</summary>
+        bool mountsLocked;
         // the pointer over the 3D view
         enum Drag { None, Gizmo, Camera, Pan }
         Drag drag;

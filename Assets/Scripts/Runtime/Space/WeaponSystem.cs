@@ -363,7 +363,7 @@ namespace GoF2Remake.Flight
         public void Setup(Database db, int shipIndex, IList<ItemStack> equipment)
         {
             this.db = db;
-            multipleSecondaryMountsEnabled = GoF2Remake.Modding.ModContent.MultipleSecondaryMountsEnabled;
+            multipleSecondaryMountsEnabled = Settings.MultipleSecondaryMounts;
             fxRoot = new GameObject("Player weapon fx").transform;
             var primaryMounts = db.MountsOf(shipIndex, 0);
             var secondaryMounts = db.MountsOf(shipIndex, 1);

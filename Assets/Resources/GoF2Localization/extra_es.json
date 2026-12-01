@@ -4962,5 +4962,19 @@
   "mbCondUnlocked": "Conoce el plano de un objeto",
   "mbCondProduced": "Ha construido el plano de un objeto",
   "mbCondGold": "Medallas de oro al menos",
-  "mbCondAllGold": "Todas las medallas de oro"
+  "mbCondAllGold": "Todas las medallas de oro",
+  "mbSystemNoTraffic": "Deshabitado: aquí no vuela ninguna nave",
+  "mbFileScale": "{0}% del tamaño del archivo del modelo",
+  "mbFileScaleWait": "Tamaño respecto al archivo: cuando la nave esté construida",
+  "mbFileScale100": "100% (tamaño del archivo)",
+  "mbLockPoints": "Bloquear los puntos de anclaje (arrastrar solo gira la vista)",
+  "mbShieldHullShape": "Con la forma del casco (no una burbuja)",
+  "spreadSecondaries": "Misiles en varios puntos de anclaje",
+  "spreadSecondariesHelp": "Un mismo tipo de misil puede ir en más de un punto de anclaje secundario; la munición se comparte y se dispara desde cada uno por turnos. Desactivado: uno por nave, como en el original. Un jugador.",
+  "fxLights": "Luz de disparos y explosiones",
+  "fxLightsHelp": "Los disparos, misiles y explosiones iluminan las naves y estaciones cercanas, las ocho más próximas a la vez. Cuesta algo de rendimiento.",
+  "mpCmdRename": "admins: renombra una estación o un sistema para ellos (sin nombre: el suyo de nuevo)",
+  "mbNozzleTurn": "Giro de la tobera (grados: cabeceo, guiñada, alabeo)",
+  "mbAddRoute": "+ Punto de ruta de vuelo",
+  "mbRouteNote": "Las naves que entran pasan los puntos en orden tras la puerta y luego van a su plataforma; al despegar, el mismo camino de vuelta. Colócalos alrededor de paredes y pilares."
 }

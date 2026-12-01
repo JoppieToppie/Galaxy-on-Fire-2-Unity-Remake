@@ -177,6 +177,8 @@ namespace GoF2Remake.Multiplayer
                 run = (a, by) => NetAdmin.Simple(a, by, NetAdmin.Order.Reveal), description = () => X("mpCmdReveal", "admins: every system on the star map") },
             new Command { name = "system", usage = "[players] <system> <show | hide | reset>", arg = Arg.PlayerText, self = true, available = () => LocalIsAdmin, allowed = IsAdmin,
                 run = NetAdmin.SystemShow, description = () => X("mpCmdSystem", "admins: shows or hides a system on their star map until reset") },
+            new Command { name = "rename", usage = "[players] <station | system> <number | mod:id> [name]", arg = Arg.PlayerText, self = true, available = () => LocalIsAdmin, allowed = IsAdmin,
+                run = NetAdmin.Rename, description = () => X("mpCmdRename", "admins: renames a station or system for them (no name: its own again)") },
             new Command { name = "peace", usage = "[players]", arg = Arg.Player, optional = true, self = true, available = () => LocalIsAdmin, allowed = IsAdmin,
                 run = (a, by) => NetAdmin.Simple(a, by, NetAdmin.Order.Peace), description = () => X("mpCmdPeace", "admins: neutral standings, no station grudges") },
             new Command { name = "cheat", usage = "[players] <god | ammo | cooldown | primary | equipment | onehit | locks | shopping | jumps> [on | off]", arg = Arg.PlayerText,

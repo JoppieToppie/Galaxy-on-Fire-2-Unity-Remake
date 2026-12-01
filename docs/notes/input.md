@@ -64,6 +64,15 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
 - **Mouse cursor and controller** (remake, a player's request): on desktop the cursor hides while a controller is in use and
   comes back with the mouse (`InputMode.CursorShown`, applied in `InputMode.OnEvent`; `FlightHud.UpdateMouseSteering` keeps
   to it).
+- **The pause menu's cargo hold** (2026-12-01, a Discord request: "sorted differently from the station"):
+  `PauseMenu.BuildCargo` lists the hold by type under the hangar's headers (265-270) in the station lists' order
+  (`Hangar.Ordered`, shared with `ShopItems`: by category or by number, Settings.ShopByCategory), each row with its
+  category under the name and a stripe of its type's colour, and the load as a bar split by type (`.pause-cargo-*`).
+  With Options "Original interface" (`Settings.OriginalUi`) it stays the plain list in the hold's own order.
+- **No cursor in cutscenes** (2026-12-01, a Discord request): `InputMode.ApplyCutsceneCursor`, called each frame by
+  `FlightHud.UpdateMouseSteering` (`level.Cutscene`, the launch / arrival camera, planet jumps, `SystemJump.Cinematic`; not
+  with the pause menu, star map, a dialogue, an event question, the docked menu, chat or the multiplayer window open) and
+  `StationMenu.Update` (hangar flights in / out, the lounge's camera intro). Skipping still takes any key or click.
 - **Game mouse cursor size** (`GameCursor`, Options > Accessibility "Cursor size"): a hardware cursor is shown at the
   system's cursor size (Windows scales the texture to it): 100 % keeps the hardware cursor, the other sizes are a software
   cursor (`CursorMode.ForceSoftware`) of the system's cursor size (SM_CXCURSOR) x the option (`SoftwareSize`), so they

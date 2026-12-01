@@ -4962,5 +4962,19 @@
   "mbCondUnlocked": "Conosce il progetto di un oggetto",
   "mbCondProduced": "Ha costruito il progetto di un oggetto",
   "mbCondGold": "Medaglie d'oro almeno",
-  "mbCondAllGold": "Tutte le medaglie d'oro"
+  "mbCondAllGold": "Tutte le medaglie d'oro",
+  "mbSystemNoTraffic": "Disabitato: qui non vola nessuna nave",
+  "mbFileScale": "{0}% della dimensione del file del modello",
+  "mbFileScaleWait": "Dimensione rispetto al file: quando la nave è costruita",
+  "mbFileScale100": "100% (dimensione del file)",
+  "mbLockPoints": "Blocca gli hardpoint (trascinare ruota solo la vista)",
+  "mbShieldHullShape": "Con la forma dello scafo (non una bolla)",
+  "spreadSecondaries": "Missili su più hardpoint",
+  "spreadSecondariesHelp": "Un tipo di missile può andare su più di un hardpoint secondario; le munizioni sono condivise e sparate a turno da ciascuno. Disattivato: uno per nave, come nell'originale. Giocatore singolo.",
+  "fxLights": "Luce di colpi ed esplosioni",
+  "fxLightsHelp": "Colpi, missili ed esplosioni illuminano le navi e le stazioni vicine, le otto più vicine alla volta. Costa un po' di prestazioni.",
+  "mpCmdRename": "admin: rinomina una stazione o un sistema per loro (senza nome: di nuovo il suo)",
+  "mbNozzleTurn": "Rotazione dell'ugello (gradi: beccheggio, imbardata, rollio)",
+  "mbAddRoute": "+ Punto di passaggio di volo",
+  "mbRouteNote": "Le navi in arrivo passano i punti in ordine dopo il portale, poi vanno alla loro piattaforma; al decollo, la stessa strada a ritroso. Mettili attorno a muri e pilastri."
 }

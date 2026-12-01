@@ -4962,5 +4962,19 @@
   "mbCondUnlocked": "Conhece a planta de um item",
   "mbCondProduced": "Construiu a planta de um item",
   "mbCondGold": "Medalhas de ouro pelo menos",
-  "mbCondAllGold": "Todas as medalhas de ouro"
+  "mbCondAllGold": "Todas as medalhas de ouro",
+  "mbSystemNoTraffic": "Desabitado: nenhuma nave voa aqui",
+  "mbFileScale": "{0}% do tamanho do arquivo do modelo",
+  "mbFileScaleWait": "Tamanho em relação ao arquivo: quando a nave estiver construída",
+  "mbFileScale100": "100% (tamanho do arquivo)",
+  "mbLockPoints": "Travar os pontos de montagem (arrastar só gira a vista)",
+  "mbShieldHullShape": "No formato do casco (não uma bolha)",
+  "spreadSecondaries": "Mísseis em vários pontos de montagem",
+  "spreadSecondariesHelp": "Um tipo de míssil pode ir em mais de um ponto de montagem secundário; a munição é compartilhada e disparada de cada um por vez. Desligado: um por nave, como no original. Um jogador.",
+  "fxLights": "Luz de tiros e explosões",
+  "fxLightsHelp": "Tiros, mísseis e explosões iluminam as naves e estações próximas, as oito mais próximas de cada vez. Custa um pouco de desempenho.",
+  "mpCmdRename": "admins: renomeia uma estação ou um sistema para eles (sem nome: o próprio de novo)",
+  "mbNozzleTurn": "Giro do bocal (graus: arfagem, guinada, rolagem)",
+  "mbAddRoute": "+ Ponto de rota de voo",
+  "mbRouteNote": "As naves que entram passam pelos pontos em ordem após o portão e depois vão para sua plataforma; ao decolar, o mesmo caminho de volta. Coloque-os ao redor de paredes e pilares."
 }

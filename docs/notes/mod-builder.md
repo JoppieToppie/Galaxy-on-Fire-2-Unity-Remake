@@ -269,6 +269,15 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   conversation in the station, back to the builder), a system on the map with its route, a game hangar as the project's
   room with its markers, a project station in its own orbit, a laser recoloured and a project missile hitting the target
   ship. Not yet: a system dragged by hand, a marker clicked by hand, the campaign play test.
+- **An exhaust's nozzle turn** (2026-12-01, a Discord request): the Engine mount's "Nozzle turn" X / Y / Z (Euler degrees,
+  `WeaponMount.rotation`, which `ModHardpoints.MountTurn` reads); `ModShipBuilder`'s glow disc and its flare ring and
+  `ShipExhaust`'s plume (set back and emitted along the turned nozzle) now turn with it, as `EngineFx` / `ModExhausts`
+  already did.
+- **Hardpoints only on their tab, a lock, the file's scale** (2026-12-01, a Discord request: fat fingers on Android): a
+  ship's gizmo shows and drags only on the Hardpoints tab (`SelectTab`, `ShowKind`; `OnPointerDown` sends other tabs'
+  drags to the camera), and the tab's "Lock the hardpoints" (`mountsLocked`) makes every drag turn the view. The Ship
+  page's "N% of the model file's size" (`HullOf(boundTransform).localScale.x`, ModShipBuilder's fit factor: 100 % = 1 m
+  in the file is 1 m in game; refreshed every 500 ms) and "100% (the file's size)" (`ResizeModel` to modelLength / factor).
 - **Secondary hardpoints' launch direction and lock delay** (2026-11-29; PR #347's `launchRotation` / `lockDelayMs`, JSON
   only before): a selected secondary mount's Launch direction (pitch / yaw / roll, Euler degrees; straight ahead writes
   none; a quaternion written by hand is only noted) and Lock delay (ms), `ModBuilderViewPages`.
