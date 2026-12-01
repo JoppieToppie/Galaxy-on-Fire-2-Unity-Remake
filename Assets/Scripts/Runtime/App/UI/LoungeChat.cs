@@ -669,8 +669,9 @@ namespace GoF2Remake.Data
                     a.accepted = true;
                     break;
                 case AgentOffer.Crew:
-                    if (!Crew.CanHire(a) || a.costs < 0 || a.costs > Session.Credits || Crew.Hire(db, a) == null) break;
+                    if (!Crew.CanHire(a) || a.costs < 0 || a.costs > Session.Credits) break;
                     Session.Credits -= a.costs;
+                    if (Crew.Hire(db, a) == null) { Session.Credits += a.costs; break; }
                     a.accepted = true;
                     thanks += " " + Localization.Extra("crewHired", "You'll find me on your Crew page in the hangar.");
                     break;
