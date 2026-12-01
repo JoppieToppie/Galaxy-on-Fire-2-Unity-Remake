@@ -23,6 +23,8 @@ namespace GoF2Remake.Multiplayer
         public string kind = "waves";
         /// <summary>The enemy race (Standing: 0 Terran, 1 Vossk, 2 Nivelian, 3 Midorian, 8 pirates...).</summary>
         public int race = 8;
+        public string raceKey = "", allyRaceKey = "";
+        public List<string> shipKeys = new List<string>();
         /// <summary>The enemy hulls (ships.json indices), empty = the race's fighters.</summary>
         public List<int> ships = new List<int>();
         /// <summary>Enemies to destroy before the boss: budget + budgetPerPlayer x the most pilots there at once.</summary>
@@ -42,6 +44,7 @@ namespace GoF2Remake.Multiplayer
         public string graph = "", settings = "";
         /// <summary>Where it always happens (-1: a station picked each time, or the one /world start names).</summary>
         public int station = -1;
+        public string stationKey = "";
         /// <summary>Rewards per pilot: credits + creditsPerPoint x points (a kill 1, the boss 10), renown likewise, tokens;
         /// x1.5 when won. Pilots who were there 2 minutes without a kill get the base.</summary>
         public int credits = 20000, creditsPerPoint = 2000, renown = 100, renownPerPoint = 20, tokens = 5;
@@ -78,6 +81,7 @@ namespace GoF2Remake.Multiplayer
         /// <summary>Days each phase has before it closes anyway.</summary>
         public float phaseDays = 3f;
         public int station = -1;
+        public string stationKey = "";
         public float restHours = 6f, climaxDelayMinutes = 45f;
         public int climaxIntervalMinutes = 60;
         public int rewardTiers = 5, topCount = 3, minimumContribution = 1;
@@ -182,6 +186,17 @@ namespace GoF2Remake.Multiplayer
                 return $"kind \"{e.kind}\" (waves, fleet, graph, heist or nemesis)";
             if (e.kind == "graph" && string.IsNullOrEmpty(e.graph)) return "a graph event needs \"graph\"";
             e.ships ??= new List<int>();
+            if (!string.IsNullOrWhiteSpace(e.stationKey) && !Modding.ModWorld.TryResolveStation(e.stationKey, out e.station))
+                return "unknown station " + e.stationKey;
+            if (!string.IsNullOrWhiteSpace(e.raceKey) && !Modding.ModRaces.TryResolve(e.raceKey, null, out e.race))
+                return "unknown race " + e.raceKey;
+            if (!string.IsNullOrWhiteSpace(e.allyRaceKey) && !Modding.ModRaces.TryResolve(e.allyRaceKey, null, out e.allyRace))
+                return "unknown ally race " + e.allyRaceKey;
+            foreach (var reference in e.shipKeys ?? new List<string>())
+            {
+                if (!Modding.ModContent.TryResolveShip(reference, out int ship)) return "unknown ship " + reference;
+                if (!e.ships.Contains(ship)) e.ships.Add(ship);
+            }
             e.minutes = Mathf.Clamp(e.minutes, 3, 180);
             e.maxAlive = Mathf.Clamp(e.maxAlive, 1, 40);
             e.alive = Mathf.Clamp(e.alive, 1, e.maxAlive);
@@ -217,6 +232,8 @@ namespace GoF2Remake.Multiplayer
                 !Reward(o.renownPerShare) || !Reward(o.renownShareCap) || !Reward(o.tokensPerTier) ||
                 !Reward(o.tokensPerShare) || !Reward(o.tokensShareCap))
                 return "invalid operation timing, selection or reward settings";
+            if (!string.IsNullOrWhiteSpace(o.stationKey) && !Modding.ModWorld.TryResolveStation(o.stationKey, out o.station))
+                return "unknown operation station " + o.stationKey;
             foreach (var phase in o.phases)
             {
                 if (phase == null) return "null phase";
