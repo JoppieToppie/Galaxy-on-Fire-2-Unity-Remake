@@ -25,7 +25,10 @@ namespace GoF2Remake.Data
         Crew = 512,
         /// <summary>Remake (2026-11-30): station facilities (Data.Facilities); off = the original game, no Facility button.</summary>
         Facilities = 1024,
-        RemakeContent = PirateEvents | CapitalShips | DerelictWrecks | KhadorSlipstream | StasisCradle | Crew | Facilities,
+        /// <summary>Remake (2026-12-01): the Masquerade cargo spoofers (Data.CargoSpoof); off = the original game, no shop or
+        /// loot has them and a mounted one does nothing.</summary>
+        CargoSpoofer = 16384,
+        RemakeContent = PirateEvents | CapitalShips | DerelictWrecks | KhadorSlipstream | StasisCradle | Crew | Facilities | CargoSpoofer,
         All = RemakeContent | CloakBay | BlueprintAutocomplete | Tutorials,
     }
 

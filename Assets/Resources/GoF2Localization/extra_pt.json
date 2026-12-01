@@ -4064,6 +4064,8 @@
   "itemLastSeen": "Visto à venda pela última vez: {0} ({1})",
   "stasisCradle": "Berço de estase Ka'ruuk",
   "stasisCradleHelp": "As lojas vossk vendem o Ka'ruuk, que estabiliza as mercadorias instáveis no porão.",
+  "cargoSpoofer": "Camufladores de carga",
+  "cargoSpooferHelp": "As lojas dos sistemas perigosos vendem o Masquerade, que mostra às varreduras alfandegárias e aos outros pilotos uma carga inofensiva.",
   "catStabilizer": "Estabilizador de carga",
   "statVolatileDamping": "Instabilidade da carga",
   "catSpoofer": "Camuflador de carga",

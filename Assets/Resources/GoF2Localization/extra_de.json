@@ -4064,6 +4064,8 @@
   "itemLastSeen": "Zuletzt im Angebot: {0} ({1})",
   "stasisCradle": "Ka'ruuk-Stasiswiege",
   "stasisCradleHelp": "Vossk-Läden verkaufen die Ka'ruuk, die instabile Waren im Frachtraum ruhig hält.",
+  "cargoSpoofer": "Frachttarnungen",
+  "cargoSpooferHelp": "Läden in gefährlichen Systemen verkaufen die Masquerade, die Zollscans und anderen Piloten eine harmlose Fracht zeigt.",
   "catStabilizer": "Frachtstabilisator",
   "statVolatileDamping": "Aufbau instabiler Waren",
   "catSpoofer": "Frachttarnung",

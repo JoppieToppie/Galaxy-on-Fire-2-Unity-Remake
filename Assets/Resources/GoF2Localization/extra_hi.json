@@ -4064,6 +4064,8 @@
   "itemLastSeen": "आखिरी बार बिक्री पर देखा: {0} ({1})",
   "stasisCradle": "Ka'ruuk स्टेसिस पालना",
   "stasisCradleHelp": "Vossk दुकानें Ka'ruuk बेचती हैं, जो होल्ड में अस्थिर माल को स्थिर रखता है।",
+  "cargoSpoofer": "कार्गो छलावा यंत्र",
+  "cargoSpooferHelp": "खतरनाक सिस्टमों की दुकानें Masquerade बेचती हैं, जो सीमा-शुल्क स्कैन और दूसरे पायलटों को हानिरहित माल दिखाता है।",
   "catStabilizer": "कार्गो स्टेबलाइज़र",
   "statVolatileDamping": "अस्थिर माल का जमाव",
   "catSpoofer": "कार्गो छलावा यंत्र",

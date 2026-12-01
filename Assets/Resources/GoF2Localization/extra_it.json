@@ -4064,6 +4064,8 @@
   "itemLastSeen": "Visto in vendita l'ultima volta: {0} ({1})",
   "stasisCradle": "Culla di stasi Ka'ruuk",
   "stasisCradleHelp": "I negozi vossk vendono il Ka'ruuk, che tiene ferme le merci instabili nella stiva.",
+  "cargoSpoofer": "Mascheratori di carico",
+  "cargoSpooferHelp": "I negozi dei sistemi pericolosi vendono il Masquerade, che mostra alle scansioni doganali e agli altri piloti un carico innocuo.",
   "catStabilizer": "Stabilizzatore di carico",
   "statVolatileDamping": "Instabilità delle merci",
   "catSpoofer": "Mascheratore di carico",

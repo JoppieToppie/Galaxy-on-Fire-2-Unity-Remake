@@ -4,7 +4,8 @@
 // attribute 146 ("cargoSpoof") is the chance in percent that a customs scan is fooled (the events' `spoofed` word:
 // Random Inspection's confiscation, The Smuggler's Run's papers); other players' scanners always read the cover load
 // (NetPlayer's shown cargo, CombatRadar.ReadShip). Shops of Dangerous systems only (Shop.GenerateItems). The original has
-// no rule against cargo, so nothing of the original's balance changes. docs/notes/shop.md "Cargo spoofer".
+// no rule against cargo; the game rule SavedGameRules.CargoSpoofer (Settings.CargoSpoofer, part of the remake extras) turns
+// them off for a game that plays as the original. docs/notes/shop.md "Cargo spoofer".
 
 using System.Collections.Generic;
 
@@ -25,7 +26,7 @@ namespace GoF2Remake.Data
         public static int ChanceOf(Database db, IReadOnlyList<ItemStack> equipment)
         {
             int best = 0;
-            if (db != null && equipment != null)
+            if (db != null && equipment != null && Settings.CargoSpoofer)   // (the game rule off: a mounted one does nothing)
                 for (int i = 0; i < equipment.Count; i++)
                 {
                     var it = equipment[i] != null ? db.Item(equipment[i].item) : null;
@@ -33,6 +34,13 @@ namespace GoF2Remake.Data
                 }
             return best;
         }
+
+        public const string MkIKey = "gof2:cargo_spoofer", MkIIKey = "gof2:cargo_spoofer_mk2";
+
+        /// <summary>The item is a Masquerade and this game has the rule off (Settings.CargoSpoofer): no shop, loot or agent has
+        /// it (ModUnlocks.ItemAvailable).</summary>
+        public static bool Off(int item) => item >= 0 && !Settings.CargoSpoofer
+            && (item == Modding.ModContent.ItemIndexOf(MkIKey) || item == Modding.ModContent.ItemIndexOf(MkIIKey));
 
         /// <summary>A scan is fooled: 'roll' 0..99 below the chance.</summary>
         public static bool Fools(int chance, int roll) => roll < chance;

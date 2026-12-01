@@ -4068,6 +4068,8 @@
   "statVolatileDamping": "تراكم عدم استقرار البضائع",
   "catSpoofer": "مموّه الشحنة",
   "statCargoSpoof": "عمليات المسح الجمركي المخدوعة",
+  "cargoSpoofer": "مموّهات الشحنة",
+  "cargoSpooferHelp": "تبيع متاجر الأنظمة الخطرة جهاز ماسكريد، الذي يُظهر لعمليات المسح الجمركي وللطيارين الآخرين حمولة غير مؤذية.",
   "mbLaunchDirection": "اتجاه الإطلاق",
   "mbLaunchQuaternion": "مُعيَّن كرباعي في ships.json: عدّله هناك.",
   "mbLaunchRotX": "الانحدار (درجات)",

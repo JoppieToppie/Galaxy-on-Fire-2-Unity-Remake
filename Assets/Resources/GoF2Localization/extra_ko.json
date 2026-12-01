@@ -4064,6 +4064,8 @@
   "itemLastSeen": "마지막 판매 확인: {0} ({1})",
   "stasisCradle": "Ka'ruuk 정체 요람",
   "stasisCradleHelp": "Vossk 상점에서 Ka'ruuk을 판매합니다. 화물칸의 불안정한 화물을 안정시킵니다.",
+  "cargoSpoofer": "화물 위장 장치",
+  "cargoSpooferHelp": "위험한 성계의 상점에서 Masquerade를 판매합니다. 세관 스캔과 다른 조종사에게 무해한 화물을 보여 줍니다.",
   "catStabilizer": "화물 안정기",
   "statVolatileDamping": "불안정 화물 누적",
   "catSpoofer": "화물 위장 장치",

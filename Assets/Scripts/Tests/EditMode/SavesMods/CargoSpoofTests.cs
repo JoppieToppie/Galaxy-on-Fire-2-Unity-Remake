@@ -13,6 +13,42 @@ namespace GoF2Remake.Tests
     {
         const string MkI = "gof2:cargo_spoofer", MkII = "gof2:cargo_spoofer_mk2";
 
+        // (a game rule, SavedGameRules.CargoSpoofer: on for each test here, put back after)
+        bool ruleWas;
+        [SetUp] public void RuleOn() { ruleWas = Settings.CargoSpoofer; Settings.CargoSpoofer = true; }
+        [TearDown] public void RuleBack() { Settings.CargoSpoofer = ruleWas; }
+
+        [Test]
+        public void TheRemakeExtrasTurnTheSpoofersOn()
+        {
+            Assert.AreEqual(16384, (int)SavedGameRules.CargoSpoofer, "the flag the parallel branches agreed on");
+            Assert.AreEqual(SavedGameRules.CargoSpoofer, SavedGameRules.RemakeContent & SavedGameRules.CargoSpoofer);
+        }
+
+        [Test]
+        public void WithTheRuleOffTheGamePlaysAsTheOriginal()
+        {
+            var db = Database.Load();
+            int mk1 = ModContent.ItemIndexOf(MkI), mk2 = ModContent.ItemIndexOf(MkII);
+            var saved = Session.Equipment;
+            try
+            {
+                Session.Equipment = new List<ItemStack> { new ItemStack(mk2, 1) };
+                Assert.IsTrue(ModUnlocks.ItemAvailable(mk1));
+                Settings.CargoSpoofer = false;
+                Assert.IsFalse(ModUnlocks.ItemAvailable(mk1), "no shop, loot or agent has the Mk I");
+                Assert.IsFalse(ModUnlocks.ItemAvailable(mk2), "nor the Mk II");
+                Assert.IsTrue(ModUnlocks.ItemAvailable(91), "only the Masquerades");
+                Assert.AreEqual(0, CargoSpoof.ChanceOf(db, Session.Equipment), "a mounted one does nothing");
+                for (int i = 0; i < 100; i++) Assert.AreEqual(0, Spoofed(), "no customs scan is fooled");
+                var dangerous = db.Stations.Find(s => db.Systems.Find(x => x.index == s.system)?.securityLevel == 0 && s.techLevel >= 8);
+                Assert.IsNotNull(dangerous);
+                for (int i = 0; i < 40; i++)
+                    Assert.IsFalse(Shop.GenerateItems(db, dangerous.index).Exists(s => s.item == mk1 || s.item == mk2), "not stocked");
+            }
+            finally { Session.Equipment = saved; }
+        }
+
         [Test]
         public void TheMasqueradesAreSpoofersOfTheirOwnKind()
         {
