@@ -630,8 +630,10 @@ namespace GoF2Remake.UI
                 // The distress call: only its button or its own binding (unbound by default), never a menu key.
                 if (GameControls.DistressCall.WasPressedThisFrame()) MultiplayerWindow.ToggleDistressAny();
             }
-            if ((GoF2Remake.Multiplayer.NetChat.Keys != null && GoF2Remake.Multiplayer.NetChat.Keys.escapeKey.wasPressedThisFrame)
-                || (Gamepad.current != null && Gamepad.current.startButton.wasPressedThisFrame))
+            // (not while a modal reads the keys itself: the benchmark's Esc ends the run, and the pause menu flashed up first)
+            if (!GameControls.BlocksMenus
+                && ((GoF2Remake.Multiplayer.NetChat.Keys != null && GoF2Remake.Multiplayer.NetChat.Keys.escapeKey.wasPressedThisFrame)
+                    || (Gamepad.current != null && Gamepad.current.startButton.wasPressedThisFrame)))
             {
                 // MenuTouchWindow(1): the pause menu; after the player's death straight back to the main menu.
                 if (health != null && health.Dead) BackToMenu(); else OpenPause();

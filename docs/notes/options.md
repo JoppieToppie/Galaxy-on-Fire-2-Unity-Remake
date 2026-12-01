@@ -622,7 +622,8 @@ verified on a Mac or an iPhone.
     flight a ship without input stands still). The player's input is off four ways: `GameControls.Suspend` (the action
     map), `Navigation.InputHalted` while `Benchmark.Active` (steering, guns, the free-look camera's direct mouse / stick
     reads), `GameControls.ModalOpen` (the menus' keys) and the runner's full-screen panel taking the pointer. Only
-    Esc / B is read (from the devices): it ends the run, nothing kept. The flight HUD's key hints are left out
+    Esc / B is read (from the devices): it ends the run, nothing kept (the flight HUD's own Esc waits while
+    `GameControls.BlocksMenus`: the pause menu flashed up before the run ended, 2026-12-01). The flight HUD's key hints are left out
     meanwhile (`FlightHud.BuildHints`, the user's request).
   - **Nothing limits it:** `Benchmark.Active` makes `Bootstrap.ApplyFrameRate` act as Uncapped (no V-Sync) and
     `FrameGeneration.FrameLimitUs` 0 (Reflex's limiter); both come back when the run ends. In the Editor the Game view's
@@ -853,6 +854,14 @@ verified on a Mac or an iPhone.
   on load, 41 tracks streamed.
 - **Post-process AA** (remake, 2026-11-05, Graphics, below MSAA; `Settings.PostAntialiasing`, key `postAa`: 0 SMAA,
   1 FXAA, 2 TAA, 3 Off; `Visuals.ScreenAntialiasing`): the URP camera anti-aliasing of the cameras that draw to the screen.
+  **Out of the game for now** (2026-12-01, the owner: "lets just leave post process AA out of the game"):
+  `ScreenAntialiasing.Disabled` gives every camera none and hides the row; the setting stays. With SMAA, and FXAA too,
+  the owner's build (7000.0.0a22, D3D12, RTX 4080; HDR on or off, any upscaler, MSAA on or off) drew the whole 3D view
+  dark now and then, the interface untouched; with it off never, and many more frames a second. The Editor showed it as
+  well: per-frame mean brightness of the main menu (`ScreenCapture.CaptureScreenshotIntoRenderTexture` + readback),
+  SMAA: one frame at 17 against 30 in 600, then a run of ten at 24. Cause not found (URP's `SmaaPostProcessPass` is
+  stock; one SMAA camera per scene). Set `Disabled` false to bring it back after a Unity update, and measure again.
+  The station camera's TAA preference (below) is off with it, so its rooms' thin parts may shimmer again.
   They were all SMAA as built (Space / MainMenu / Station scenes, the star map) and stay so by default; FXAA is the Low
   preset's (Android's default). A camera is registered once (`Register`: `Bootstrap.OnSceneLoaded` takes each loaded
   scene's base cameras without a target texture that have anti-aliasing; `StarMapScene`; the VR eye `Follow`s its camera)

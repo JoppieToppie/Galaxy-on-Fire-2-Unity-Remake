@@ -268,6 +268,8 @@ namespace GoF2Remake.UI
             // had it, FXAA (cheaper, softer; the Low preset), TAA or none. On top of MSAA, and of a temporal upscaler as before.
             // URP's TAA needs MSAA off: picking TAA turns MSAA off, picking MSAA takes TAA back to SMAA; under a temporal
             // upscaler TAA draws as SMAA (the upscaler anti-aliases) and the help says so.
+            // (hidden while Visuals.ScreenAntialiasing.Disabled: post-process AA is out of the game for now)
+            if (!GoF2Remake.Visuals.ScreenAntialiasing.Disabled)
             list.Add(Choice("postAa", OptionPage.Graphics, () => X("postAntiAliasing", "Post-process AA"), true,
                 () => new[] { "SMAA", "FXAA", "TAA", X("off", "Off") },
                 () => Settings.PostAntialiasing,
