@@ -530,6 +530,8 @@ namespace GoF2Remake.World
                                              && CruiseEncounterRules.Allowed(db, station, Layout.systemIndex, Layout.alienOrbit);
             Navigation.SpawnEncounter = (entry, at, forward) => CruiseEncounterSpawner.Spawn(this, entry, at, forward);
             Traffic.LaunchCameraRunning = () => !LaunchCameraOver;
+            Traffic.Gate = Jumpgate;   // remake: ships through the gate (TrafficGate)
+            Traffic.GateBusy = () => Navigation.GoingToGate || (SystemJump != null && SystemJump.Cinematic);
             Traffic.PlayerSecondaryAmmo = () => Weapons != null ? Weapons.SecondaryAmmo : -1;   // remake mods: a wingman's Ammo Supply
             Traffic.RestockPlayer = n => Weapons != null ? Weapons.Restock(n) : 0;
             Traffic.RadarHidden = () => Cutscene;
