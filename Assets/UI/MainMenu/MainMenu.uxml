@@ -175,6 +175,10 @@
                             <ui:Label name="gateTrafficLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
                             <ui:Label name="gateTrafficDesc" class="choice-desc" picking-mode="Ignore" />
                         </ui:Button>
+                        <ui:Button name="cargoSpooferToggle" class="choice-button choice-button--toggle">
+                            <ui:Label name="cargoSpooferLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
+                            <ui:Label name="cargoSpooferDesc" class="choice-desc" picking-mode="Ignore" />
+                        </ui:Button>
                         <ui:Button name="crewToggle" class="choice-button choice-button--toggle">
                             <ui:Label name="crewLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
                             <ui:Label name="crewDesc" class="choice-desc" picking-mode="Ignore" />

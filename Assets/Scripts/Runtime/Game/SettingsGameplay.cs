@@ -304,6 +304,10 @@ namespace GoF2Remake.Data
         /// conflict zones, most often on the Terran-Vossk front, marked on the star map (Data.ConflictZones); off = the 3 %
         /// roll per orbit. Per game, part of the remake extras; single player only (a session keeps the roll).</summary>
         public static bool ConflictZones { get => HasSavedRule(SavedGameRules.ConflictZones); set => SetSavedRule(SavedGameRules.ConflictZones, value); }
+        /// <summary>Remake (2026-12-01): the base game's Masquerade cargo spoofers (Data.CargoSpoof); off = the game without
+        /// them: no shop or loot has them (CargoSpoof.Off) and a mounted one fools no scan (CargoSpoof.ChanceOf). Per game; in a
+        /// session each pilot's own game's rule (it only changes what that pilot's hold shows).</summary>
+        public static bool CargoSpoofer { get => HasSavedRule(SavedGameRules.CargoSpoofer); set => SetSavedRule(SavedGameRules.CargoSpoofer, value); }
         /// <summary>Remake (the user's design 2026-11-29): the crew (Data.Crew): bar pilots kept, equipped and paid by flight
         /// time, who level up and die for good; off = the original's bar wingmen only. Per game; single player only.</summary>
         /// <summary>Remake (the user's request 2026-11-30, crew in multiplayer): in a session the session's rule "crew" (on by

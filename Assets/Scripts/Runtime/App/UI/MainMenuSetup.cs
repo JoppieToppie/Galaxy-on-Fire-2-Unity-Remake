@@ -194,6 +194,7 @@ namespace GoF2Remake.UI
             BindRemakeRule("khadorSlipstream", SavedGameRules.KhadorSlipstream);
             BindRemakeRule("stasisCradle", SavedGameRules.StasisCradle);
             BindRemakeRule("gateTraffic", SavedGameRules.GateTraffic);
+            BindRemakeRule("cargoSpoofer", SavedGameRules.CargoSpoofer);
             BindRemakeRule("crew", SavedGameRules.Crew);
             BindRemakeRule("facilities", SavedGameRules.Facilities);
             BindRemakeRule("recaptureMissions", SavedGameRules.Recapture);

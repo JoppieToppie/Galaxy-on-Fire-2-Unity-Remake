@@ -281,6 +281,12 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   freelance job, not a story or special orbit, not the co-op campaign or an arena match) gets one that fits, with the
   free squadmates in the same place as its team (`StartMission`: a bar mission's run, unsaved). The base content's
   are `Resources/GoF2Base/events/enc_*.gof2mission.bytes` (BaseMissionTests compiles them).
+  `spoofed` (2026-12-01, shop.md "Cargo spoofer"): a customs scan of the run's pilots, 1 when every one in scope is fooled,
+  each rolling their own spoofer's chance (`IPilot.CargoSpoofChance`: LocalPilot from the equipment, NetPlayer's
+  owner-written `spoofChance`), rolled at each read. Random Inspection (`enc_deal_customs`) takes the Drugs only when
+  `spoofed == 0`; The Smuggler's Run's "Show the forged papers" passes when `spoofed == 1`, else its 2:1 roll. A squad is
+  scanned as one: one pilot without a spoofer and everyone's hold is searched (shortcut: per-pilot `take`s would need a
+  selector filter).
   **Repeatable** story missions: `.gof2mission` `"repeat"` minutes (`mission repeat`, `MissionInfo.repeatMinutes`; the
   Start node's RepeatMinutes, the builder's `ProjectQuest.Repeat`): `EventRunner.QuestDone` puts it in
   `Session.GraphQuestRepeats` (name -> `PlaySeconds` it may start again; saved as `graphQuestRepeats` "name|seconds", no

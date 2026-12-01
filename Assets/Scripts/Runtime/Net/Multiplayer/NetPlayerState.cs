@@ -49,6 +49,13 @@ namespace GoF2Remake.Multiplayer
         public long MissionHeld => missionHeld.Value;
         /// <summary>What this player carries for the mission (NetMissions.PackCargo), handed over if they disconnect.</summary>
         public int MissionCargo => missionCargo.Value;
+        /// <summary>Remake: the mounted cargo spoofer's chance (Data.CargoSpoof; owner-written, so the server's events trust it).</summary>
+        public int CargoSpoofChance => spoofChance.Value;
+        static System.Collections.Generic.IReadOnlyList<ItemStack> ShownList(long packed)
+        {
+            var s = CargoSpoof.Unpack(packed);
+            return s != null ? new[] { s } : null;
+        }
         public string MissionRoute => missionRoute.Value.ToString();
         public float MissionClock => missionClock.Value;
         public int MissionScore => missionScore.Value;

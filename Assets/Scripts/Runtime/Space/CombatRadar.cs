@@ -502,10 +502,12 @@ namespace GoF2Remake.Flight
             int index = locked.netShipIndex >= 0 ? locked.netShipIndex : locked.shipType;
             string classLabel = classScan && index >= 0 && db != null
                 ? GoF2Remake.Modding.ShipClassRules.ClassLabel(db.Ship(index)) : null;
-            int cargoMode = ship != null ? cargo : 0;
+            // another player's hold as their game shows it to the others (NetPlayer: its first entry, or a spoofer's cover load)
+            var hold = ship != null ? ship.CargoList : locked.netCargo;
+            int cargoMode = ship != null || locked.netPilot ? cargo : 0;
             Hitpoints hp = hitpointScan ? locked.hitpoints : null;
             IReadOnlyList<int> guns = weaponScan && ship != null ? new[] { ship.GunItem, ship.SecondGunItem } : null;
-            string text = ScanReadout(cargoMode, ship?.CargoList, hp, guns);
+            string text = ScanReadout(cargoMode, hold, hp, guns);
             if (!string.IsNullOrEmpty(classLabel))
             {
                 string cls = Localization.Extra("scanShipClass", "Class: #C").Replace("#C", classLabel);

@@ -128,6 +128,8 @@ namespace GoF2Remake.Modding
             // Flight.PlayerHealth.RepairRates / InjectorRefill; unset = the original's).
             ["repairHullMs"] = ItemData.RepairHullMsAttr, ["repairArmorMs"] = ItemData.RepairArmorMsAttr,
             ["injectorRate"] = ItemData.InjectorRateAttr,
+            // Remake (2026-12-01): a cargo spoofer's chance in percent that a customs scan reads its cover load (Data.CargoSpoof).
+            ["cargoSpoof"] = CargoSpoof.ChanceAttr,
             // items.json's statList names
             ["steerable"] = 15, ["handling"] = 17,
             ["loadingTimeMs"] = 11, ["range"] = 12, ["projectileSpeed"] = 13, ["magnitude"] = 14, ["shieldRegenTime"] = 19,

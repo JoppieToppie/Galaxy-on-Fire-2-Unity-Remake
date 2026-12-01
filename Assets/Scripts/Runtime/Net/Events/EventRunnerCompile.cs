@@ -353,6 +353,19 @@ namespace GoF2Remake.Events
                         foreach (var pts in points.Values) top = Math.Max(top, pts);
                         return top;
                     }
+                    case "spoofed":
+                    {
+                        // Remake (Data.CargoSpoof): a customs scan of the run's players, 1 when every one of them is fooled,
+                        // each rolling their own spoofer's chance (none: never fooled); rolled anew at each read.
+                        int scanned = 0;
+                        foreach (var p in EventHost.Pilots)
+                        {
+                            if (p == null || !p.IsSpawned || !InScope(p)) continue;
+                            scanned++;
+                            if (!CargoSpoof.Fools(p.CargoSpoofChance, UnityEngine.Random.Range(0, 100))) return 0;
+                        }
+                        return scanned > 0 ? 1 : 0;
+                    }
                     case "players": case "inspace": case "docked": case "dead":
                     {
                         int n = 0;

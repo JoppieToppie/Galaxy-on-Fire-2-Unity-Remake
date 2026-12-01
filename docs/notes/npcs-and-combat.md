@@ -573,6 +573,10 @@ battle spawns in 156 ms with its hulls.
   "scanShip" (140) puts the hull after the plate's name, "Pirate · Phantom 85%" (`Target.shipType`, -1 for fixed objects,
   turrets and other players; CombatView). Every completed ship lock fires "on scanned" (`SpaceHooks.ShipScanned`, the
   plate name as %victim%, `CombatRadar.PlateName`; in a session `NetState.ShipScannedRpc`).
+  Another player's ship (2026-12-01): the cargo readout reads what their game shows the others (`Target.netCargo`, NetPlayer's
+  owner-written `shownCargo`, `CargoSpoof.Shown`): the first entry held, or with a cargo spoofer mounted (shop.md "Cargo
+  spoofer") the whole hold's tonnage as Basic Food; one entry only, also for a whole-hold scanner. The real hold never
+  leaves the owner's game while a spoofer is on.
 - **Voices of generic speakers** (`GenericVoice`, `Globals::getDialogueSoundId`): the text -> voice table 0x255210
   (`Resources/GoF2Data/voice_table.json` from `Reference/tools/dialogue/build_voice_table.py`), else the agent's GENERIC
   set by race / gender / face (Terran male / female, Vossk, Nivelian (Midorians of body 2), Multipod, Bobolan, Grey,

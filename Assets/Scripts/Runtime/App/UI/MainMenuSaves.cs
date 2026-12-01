@@ -167,6 +167,7 @@ namespace GoF2Remake.UI
             Toggle(X("khadorSlipstream", "Khador Slipstream"), SavedGameRules.KhadorSlipstream);
             Toggle(X("stasisCradle", "Ka'ruuk stasis cradle"), SavedGameRules.StasisCradle);
             Toggle(X("gateTraffic", "Traffic through jumpgates"), SavedGameRules.GateTraffic);   // remake (World.TrafficGate)
+            Toggle(X("cargoSpoofer", "Cargo spoofers"), SavedGameRules.CargoSpoofer);   // remake (Data.CargoSpoof)
             Toggle(X("crew", "Crew"), SavedGameRules.Crew);   // remake (Data.Crew); turned off, the crew stays saved and waits
             Toggle(X("facilities", "Station facilities"), SavedGameRules.Facilities);   // remake (Data.Facilities); off, they stay saved and wait
             Toggle(X("recaptureMissions", "Recapture missions"), SavedGameRules.Recapture);   // remake (Data.Recapture)

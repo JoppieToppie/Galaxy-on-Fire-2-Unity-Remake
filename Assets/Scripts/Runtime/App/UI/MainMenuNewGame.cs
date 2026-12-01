@@ -132,6 +132,7 @@ namespace GoF2Remake.UI
                 anchor.parent.Insert(anchor.parent.IndexOf(anchor), body);
                 foreach (var name in new[] { "kaamoToggle", "kaamoVipToggle", "kaamoStackingToggle", "medalsToggle", "economyToggle", "blueprintAutocompleteToggle", "cloakBayToggle",
                                              "pirateEventsToggle", "capitalShipsToggle", "derelictWrecksToggle", "khadorSlipstreamToggle", "stasisCradleToggle", "gateTrafficToggle", "crewToggle", "conflictZonesToggle", "recaptureMissionsToggle" })
+                                             "pirateEventsToggle", "capitalShipsToggle", "derelictWrecksToggle", "khadorSlipstreamToggle", "stasisCradleToggle", "cargoSpooferToggle", "crewToggle" })
                     if (panel.Q(name) is VisualElement e) left.Add(e);
                 body.Add(left);
                 var right = new VisualElement();
@@ -452,6 +453,7 @@ namespace GoF2Remake.UI
             RefreshRemakeRule(SavedGameRules.KhadorSlipstream, "khadorSlipstream", "Khador Slipstream", "Khador offers the Slipstream blueprint on Thynome.");
             RefreshRemakeRule(SavedGameRules.StasisCradle, "stasisCradle", "Ka'ruuk stasis cradle", "Vossk shops sell the Ka'ruuk, which steadies volatile goods in the hold.");
             RefreshRemakeRule(SavedGameRules.GateTraffic, "gateTraffic", "Traffic through jumpgates", "Now and then ships come out of the orbit's jumpgate or leave through it, sometimes a freighter convoy with escorts. In multiplayer the setting of the player running the orbit counts.");
+            RefreshRemakeRule(SavedGameRules.CargoSpoofer, "cargoSpoofer", "Cargo spoofers", "Shops in dangerous systems sell the Masquerade, which shows customs scans and other pilots a harmless cargo.");
             RefreshRemakeRule(SavedGameRules.Facilities, "facilities", "Station facilities", "Unlock slots and build facilities at stations that make goods, gear or credits; they wear down and need repairs. Off: the original game.");
             RefreshRemakeRule(SavedGameRules.Recapture, "recaptureMissions", "Recapture missions", "Bar visitors ask you to free capital ships pirates have hijacked by shooting down their turrets. Needs the capital ship enhancements.");
             RefreshRemakeRule(SavedGameRules.Crew, "crew", "Crew", "Keep bar pilots as your crew (three at most, hired guns included): buy and equip their ships, pay them by flight time; they level up, learn skills and can die for good. Off: the original's bar wingmen only.");

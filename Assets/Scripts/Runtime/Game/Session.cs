@@ -33,7 +33,10 @@ namespace GoF2Remake.Data
         ConflictZones = 4096,
         /// <summary>Remake (2026-12-01): bar visitors offer Recapture missions (Data.Recapture); off = the original's freelance roll.</summary>
         Recapture = 8192,
-        RemakeContent = PirateEvents | CapitalShips | DerelictWrecks | KhadorSlipstream | StasisCradle | Crew | Facilities | GateTraffic | ConflictZones | Recapture,
+        /// <summary>Remake (2026-12-01): the Masquerade cargo spoofers (Data.CargoSpoof); off = the original game, no shop or
+        /// loot has them and a mounted one does nothing.</summary>
+        CargoSpoofer = 16384,
+        RemakeContent = PirateEvents | CapitalShips | DerelictWrecks | KhadorSlipstream | StasisCradle | Crew | Facilities | GateTraffic | ConflictZones | Recapture | CargoSpoofer,
         All = RemakeContent | CloakBay | BlueprintAutocomplete | Tutorials,
     }
 
