@@ -131,8 +131,7 @@ namespace GoF2Remake.UI
                 var anchor = panel.Q("gameOptionsStart");
                 anchor.parent.Insert(anchor.parent.IndexOf(anchor), body);
                 foreach (var name in new[] { "kaamoToggle", "kaamoVipToggle", "kaamoStackingToggle", "medalsToggle", "economyToggle", "blueprintAutocompleteToggle", "cloakBayToggle",
-                                             "pirateEventsToggle", "capitalShipsToggle", "derelictWrecksToggle", "khadorSlipstreamToggle", "stasisCradleToggle", "gateTrafficToggle", "crewToggle", "conflictZonesToggle", "recaptureMissionsToggle" })
-                                             "pirateEventsToggle", "capitalShipsToggle", "derelictWrecksToggle", "khadorSlipstreamToggle", "stasisCradleToggle", "cargoSpooferToggle", "crewToggle" })
+                                             "pirateEventsToggle", "capitalShipsToggle", "derelictWrecksToggle", "khadorSlipstreamToggle", "stasisCradleToggle", "gateTrafficToggle", "crewToggle", "conflictZonesToggle", "recaptureMissionsToggle", "cargoSpooferToggle" })
                     if (panel.Q(name) is VisualElement e) left.Add(e);
                 body.Add(left);
                 var right = new VisualElement();
