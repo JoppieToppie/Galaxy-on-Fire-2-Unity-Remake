@@ -552,6 +552,9 @@ namespace GoF2Remake.World
                 if (spec.fixedObject == null && spec.turretAssembly == null && !spec.stationary && Time.timeSinceLevelLoad > 3f
                     && CustomShips.Get(spec.ship)?.warpIn is CustomWarpIn warp && warp.seconds > 0f)
                     HullWarpIn.Begin(gameObject, warp);
+                // remake mods: the ship's shield bubble ("shieldLook", Flight.ShieldLook)
+                if (spec.fixedObject == null && spec.turretAssembly == null)
+                    Flight.ShieldLook.Attach(model, Modding.ModShieldLook.For(spec.ship, -1), () => Hp.maxShield > 0 ? Hp.shield / Hp.maxShield : -1f);
                 if (playerEngines)
                 {
                     var glow = asm.playerVariantParts[0];

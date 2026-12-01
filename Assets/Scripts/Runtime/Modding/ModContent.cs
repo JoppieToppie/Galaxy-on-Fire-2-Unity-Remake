@@ -179,6 +179,7 @@ namespace GoF2Remake.Modding
             "id", "override", "base", "name", "description", "techLevel", "occurrence", "stock", "minPrice", "maxPrice", "price",
             "lowestPriceSystem", "highestPriceSystem", "vosskOnly", "alwaysSoldAt", "stats", "attributes", "defaultEconomy", "fx", "icon",
             "available", "tractorColor", "jumpFx",   // Modified: "jumpFx", a jump drive's own effect (ModJumpFx)
+            "shieldLook",   // a shield item's own shield bubble (ModShieldLook, Flight.ShieldLook)
             "allowedClasses", "excludedClasses",   // the ship classes / tags that may / may not mount it (ShipClassRules)
         };
 
@@ -255,6 +256,7 @@ namespace GoF2Remake.Modding
             "subsystems", "shieldMaterial", "shieldedDamage", "shieldBlocks", "hullDamage", "engineStyle", "es2Engine", "hullFactor", "hullRegen", "retreat",   // a capital ship's subsystems (World.CapitalSubsystems)
             "crate", "crateSize", "wreck", "deathFx", "deathThroes", "warpIn",   // its loot container's and wreck's models (ModCrates, World.WreckBreakup)
             "wingmanDevice",   // a hired wingman's device in it (ModWingmen, Flight.WingmanDevice)
+            "shieldLook",      // its shield bubble and hit flare (Flight.ShieldLook)
             "animations",      // the model's clips by what the ship does: idle, Chorus flight's drift (ModShipAnimator)
             "driftFx",         // Chorus flight's drift look on its nodes: particles and energy-field shells (World.ModDriftFx)
             "dockingRole",   // whether a hull is eligible for internal or external docking (ExternalDockingRules)

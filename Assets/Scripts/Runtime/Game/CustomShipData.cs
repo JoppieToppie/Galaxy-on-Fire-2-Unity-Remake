@@ -234,6 +234,23 @@ namespace GoF2Remake.Data
     /// ship's "materials": a "shield" block) shown 'delay' seconds after the overcharge starts for 'seconds', its tint 'color'
     /// (RGB, HDR) x 'colorOverLife' (brightness samples over its life, evenly spaced; none: 1) with 'alpha' x 'alphaOverLife'
     /// (likewise).</summary>
+    /// <summary>Remake mods (Discord suggestion 2026-10-28): a ship's or shield item's shield look (ships.json / items.json
+    /// "shieldLook", read from the JSON by Modding.ModShieldLook for new ships and overrides alike; Flight.ShieldLook): a bubble fitted
+    /// round the ship's model x 'size', in 'color' (RGB, HDR above 1) at 'opacity' while the shield is full, turning to
+    /// 'emptyColor' as it drains (none: 'color'), with 'texture' (a PNG in the mod: its brightness masks the bubble, its
+    /// colour tints it) tiled 'tiling' times round it and moving 'scroll' (tiles a second, u and v); 'rim' the edge glow's
+    /// sharpness (0: even all over). Each hit flares the whole bubble to 'flare' in 'flareColor' (none: its colour), fading
+    /// over 'flareMs'; the shield running out flares it in 'breakColor' (none: the flare's) and it pops out over 'breakMs'
+    /// with the mod sound 'breakSound'; the shield coming back fades it in over 'restoreMs' with 'restoreSound'. On only
+    /// with a "color" or a "texture" (JsonUtility fills an absent block with its defaults).</summary>
+    [System.Serializable] public class CustomShieldLook
+    {
+        public string texture, breakSound, restoreSound;
+        public float[] color, emptyColor, flareColor, breakColor, scroll;
+        public float size = 1f, opacity = 0.15f, rim = 2f, tiling = 4f, flare = 1f, flareMs = 400f, breakMs = 500f, restoreMs = 600f;
+        public bool On => !string.IsNullOrEmpty(texture) || color != null && color.Length >= 3;
+    }
+
     [System.Serializable] public class CustomOvercharge
     {
         public string model;

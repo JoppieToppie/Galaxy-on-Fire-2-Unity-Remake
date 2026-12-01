@@ -5,6 +5,8 @@
 //     owner's clock: its end in server time and its length, so a player arriving meanwhile sees the rest of it) with the
 //     1115 loop at the ship (3D); meanwhile the copy takes no hits (Target.invulnerable: the owner's ship takes none either,
 //     so nothing is sent for nothing).
+//   Shield look (remake mods, Flight.ShieldLook): the mounted shield item goes out, so the copies show the shield item's
+//     "shieldLook" (else the ship's), flaring as the streamed shield share drops.
 //   Repair beams (207 / 208): a squadmate's beam heals this player's hull (Target.RemoteHeal -> HealUpRpc: the server
 //     checks the same orbit and squad, a sane amount and the rate -> HealRpc: hull only, up to the maximum). The max hull
 //     is shared (Target.netMaxHull) so the beams pick the most damaged ship as with the game's own. Transfusion beams
@@ -36,11 +38,14 @@ namespace GoF2Remake.Multiplayer
         readonly NetworkVariable<int> maxHull = new NetworkVariable<int>(-1, Read, Write);   // the ship's max hull (-1 unknown)
         readonly NetworkVariable<double> emergencyUntil = new NetworkVariable<double>(0d, Read, Write);   // server time the bubble ends
         readonly NetworkVariable<float> emergencyLength = new NetworkVariable<float>(0f, Read, Write);    // its whole length (ms), 0 = none
+        readonly NetworkVariable<int> shieldItem = new NetworkVariable<int>(-1, Read, Write);   // the mounted shield item (-1 none)
         readonly NetworkVariable<FixedString512Bytes> sentryList = new NetworkVariable<FixedString512Bytes>(default, Read, Write);
 
         // ---- the owner ----------------------------------------------------------------------------------------
 
         float sentrySendTimer;
+        GameObject shieldLookModel;
+        int shieldLookItem = -1;
         readonly StringBuilder sentryText = new StringBuilder();
 
         /// <summary>Owner, every frame: the max hull, the emergency clock and the sentry list.</summary>
@@ -50,6 +55,8 @@ namespace GoF2Remake.Multiplayer
             var own = health != null ? health.Target : null;
             int max = own != null && own.hitpoints != null ? own.hitpoints.maxHull : -1;
             if (max > 0 && maxHull.Value != max) maxHull.Value = max;
+            int shield = health != null ? health.ShieldItem : -1;
+            if (shieldItem.Value != shield) shieldItem.Value = shield;
             float left = health != null && !health.Dead ? health.EmergencyLeftMs : 0f;
             if (left > 0f)
             {
@@ -116,6 +123,13 @@ namespace GoF2Remake.Multiplayer
         void ApplyEquipment(bool show)
         {
             if (target != null) target.netMaxHull = maxHull.Value;
+            // the shield look, again for a new model or shield item
+            if (show && model != null && (shieldLookModel != model || shieldLookItem != shieldItem.Value))
+            {
+                shieldLookModel = model;
+                shieldLookItem = shieldItem.Value;
+                ShieldLook.Attach(model.transform, Modding.ModShieldLook.For(ShipIndex, shieldLookItem), () => Shield);
+            }
             float length = emergencyLength.Value;
             float left = length > 0f && IsSpawned ? (float)((emergencyUntil.Value - NetworkManager.ServerTime.Time) * 1000.0) : 0f;
             left = Mathf.Min(left, length);

@@ -843,6 +843,9 @@ namespace GoF2Remake.Multiplayer
             playerEngines = asm != null && (GoF2Remake.Data.Settings.NpcPlayerEngines || !asm.HasNpcExhaust) && asm.playerVariantParts != null
                             && asm.playerVariantParts.Length > 0 && asm.playerVariantParts[0] != null;
             asm?.SetPlayerVariant(playerEngines);
+            // remake mods: the ship's shield bubble (Flight.ShieldLook), flaring as the owner's streamed shield share drops
+            if (wreck < 0 && p.spec != null && !path.StartsWith(NpcShip.TurretModelPrefix))
+                ShieldLook.Attach(visual.transform, Modding.ModShieldLook.For(p.spec.ship, -1), () => target != null ? target.netShield : -1f);
             enginesEmpOff = false;
             name = $"NetProxy {path}";
             // Its turret items, still on their mounts (the owner's game aims and fires them; the shots are mirrored).

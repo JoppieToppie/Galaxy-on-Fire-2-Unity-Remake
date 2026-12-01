@@ -1176,6 +1176,40 @@ taken in another of those formats of the same name (`audio/engine.ogg` from `aud
 encode Ogg Vorbis can keep its JSON the same. The volumes are the game's: its
 engine loops play at about 0.27, a booster's start at 0.8, its shots at 0.7. Any sound left out stays the game's.
 
+### Shield look
+
+`"shieldLook"` puts a shield bubble round a ship while it has shield, and flares the whole bubble every time a hit takes
+shield off (the way Halo's shields light up, not a spot where the shot landed). Put it on a ship (a new one, or an
+original through `override`) or on a shield item in items.json: a mounted shield's own look comes first, so different
+shields can look different on the same hull. The original game draws no bubble, so ships without one stay as they were.
+
+```json
+"shieldLook": {
+  "color": [0.3, 0.7, 1.0], "emptyColor": [1.0, 0.25, 0.1], "opacity": 0.15,
+  "texture": "textures/hex.png", "tiling": 4, "scroll": [0, 0.05], "rim": 2, "size": 1,
+  "flare": 1, "flareColor": [0.8, 0.95, 1.0], "flareMs": 400,
+  "breakColor": [1.0, 0.5, 0.2], "breakMs": 500, "breakSound": "shield_down",
+  "restoreMs": 600, "restoreSound": "shield_up"
+}
+```
+
+- `color`: its colour while the shield is full (RGB; values above 1 glow). `emptyColor`: the colour it turns to as the
+  shield drains (left out: it stays `color`). A block needs `color` or `texture`, or it is off.
+- `opacity`: how strongly it shows at rest. 0 hides it until something hits it.
+- `texture`: a PNG in the mod laid round the bubble. White shows, black doesn't, other colours tint it. `tiling`: how many
+  times it repeats from pole to pole (twice that round the middle, so the tiles stay square). `scroll`: how fast it moves,
+  in tiles a second (across, up).
+- `rim`: how much brighter the edges are than the middle (0 = even all over).
+- `size`: its size, 1 = fitted round the ship's model (a little bigger than the hull in every direction).
+- `flare`: how bright a hit makes it, on top of `opacity`. `flareColor`: the hit's colour (left out: the bubble's own).
+  `flareMs`: how long the flare takes to fade.
+- `breakColor` / `breakMs`: when the shield runs out, the bubble flares in this colour (left out: the flare's) and swells
+  away over this time. `breakSound`: a sound of the mod's `sounds/` folder, by its name, played then.
+- `restoreMs` / `restoreSound`: when the shield comes back, the bubble fades in over this time, with this sound.
+
+The player, NPC ships of that type and other players' copies in multiplayer all show it. In the Mod Builder it is under
+"Shield look" on the Ship page, and on a shield item's page.
+
 ### materials
 
 To set materials up in the mod instead (paths inside the mod), each entry applies to the renderers whose name contains

@@ -487,6 +487,21 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   the delay, sets `_ShieldLife` / `_ShieldTint` per renderer (a property block), and is gone at its end;
   `PlayerDevices` shows it on overcharge (`model.Find("hull")`), else `EmergencyBubble` as before. Tests
   `ChorusShieldTests`.
+- **Shield look** (remake, 2026-12-01, Discord suggestion 2026-10-28, shton13275's "Custom Shield Textures and Impact
+  Effects in Mod Builder", with Camera-Guy's flare colour, fade time and full / empty colours; the user: "build it"):
+  ships.json / items.json `"shieldLook"` (`CustomShieldLook` in CustomShipData.cs, read from the JSON by
+  `Modding.ModShieldLook` through `ModContent.ShipField` / `ItemField`: CustomShips and ItemEntry miss plain overrides).
+  The mounted shield item's (category 9) look first, else the ship's; on only with `color` or `texture` (a builder
+  round trip through JsonUtility fills an absent block with defaults). `Flight.ShieldLook` (a component on the model, the
+  bubble a child): a generated UV sphere fitted to the model's mesh box x 1.3 (no axis under a quarter of the longest)
+  x `size`, drawn by Resources/GoF2Fx/ModShield.shader (additive, `_Color` x pattern x (1 - N.V)^rim, Cull Back: no fog
+  in the cockpit view). Driven only by the shield's share (`Step` / `ColorAt`, plain): a drop is a hit (whole-bubble
+  flare, `flareMs`), 0 a break (`breakColor`, swells to 1.2 over `breakMs`, `breakSound`), back from 0 a restore (fades
+  in over `restoreMs`, `restoreSound`; sounds are `ModSounds.Named`). Attached by `PlayerHealth.UpdateShieldLook` (model
+  or shield item changed), `NpcShip` with its model (the ship's look only: NPCs carry no shield items), `NetPlayer`
+  (`ApplyEquipment`: the owner's `shieldItem` network variable, the streamed `Shield` share) and `NetProxy` (the NPC's
+  `netShield`). Not done: a mod's own shell model, a hit's position, flares on an overcharged shield (it takes nothing
+  off). Mod Builder: `ModBuilderView.ShieldLookFields` (Ship page, a shield item's page). Tests `ShieldLookTests`.
 - **Drift energy field** (remake, 2026-11-19, the user's "did we get forsakens drifting energy field in?" then "yes, write
   the drift field"): ships.json `"driftFx"` (`CustomDriftFx` / `CustomDriftPart` / `CustomDriftField` / `CustomFxMesh` in
   Database.cs; `World.ModDriftFx`; Resources/GoF2Fx/ChorusDriftField.shader). Chorus: BP_Player_Ship_Phoenix's "FX Drift

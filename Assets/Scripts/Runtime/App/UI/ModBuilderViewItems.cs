@@ -209,6 +209,10 @@ namespace GoF2Remake.UI
             else Note(itemPage, T("mbStatsNote", "Times in ms, speeds in game units per ms (20 = 1 m); range = speed x lifetime."));
 
             BuildExtraStats(it, original);
+            if (original.categoryId == 9)
+                ShieldLookFields(itemPage, () => it.Json["shieldLook"] as Newtonsoft.Json.Linq.JObject, o => { if (o == null) it.Json.Remove("shieldLook"); else it.Json["shieldLook"] = o; },
+                                 it.LocalId ?? "item" + it.OverrideIndex, ItemEdited, BuildItemPage,
+                                 T("mbShieldLookItemNote", "Shown round any ship with this shield mounted, in place of the ship's own look."));
             if (original.categoryId == 8 && !it.TakesLook) BuildTurretModel(it);
             if (original.TypeId <= 2) BuildLook(it, original);
 

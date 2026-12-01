@@ -212,6 +212,8 @@ namespace GoF2Remake.UI
             }
             Note(ship, T("mbMoreJsonNote", "Per-mesh materials and glows: Edit as JSON (top)."));
 
+            ShieldLookFields(ship, () => s.Get("shieldLook") as JObject, o => s.Set("shieldLook", o), s.LocalId ?? "ship", MarkDirty, () => BuildShipPage(),
+                             T("mbShieldLookNote", "A bubble round the ship while it has shield; every hit flares it as a whole. A shield item's own look takes its place."));
             BuildShipView(s);
         }
 

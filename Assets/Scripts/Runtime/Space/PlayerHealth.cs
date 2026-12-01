@@ -75,6 +75,11 @@ namespace GoF2Remake.Flight
         EmergencyBubble bubble;
         // shield injector
         bool hasInjector, injecting;
+        // remake mods: the shield look (ShieldLook) for this shield item on this model
+        int shieldLookItem = -1;
+        /// <summary>The mounted shield item (-1: none): multiplayer shows its shield look on the other players' copies.</summary>
+        public int ShieldItem => shieldLookItem;
+        Transform shieldLookModel;
         int injectorCost = 30;
         AudioSource injectorLoop;
         // gamma
@@ -96,6 +101,7 @@ namespace GoF2Remake.Flight
             var armorItem = Shop.FirstMounted(db, 10);
             var repair = Shop.FirstMounted(db, 15);
             int shield = shieldItem != null ? Career.ShieldPoints(shieldItem.Attr(18)) : 0;   // remake: Shield Tuning, ship mastery
+            shieldLookItem = shieldItem != null ? shieldItem.index : -1; shieldLookModel = null;
             shieldRechargeMs = shieldItem != null ? Career.ShieldRechargeMs(shieldItem.Attr(19)) : 0;   // remake: Shield Recharge
             int armor = armorItem != null ? armorItem.Attr(20) : 0;
             HasShield = shield > 0;
@@ -155,6 +161,7 @@ namespace GoF2Remake.Flight
             var armorItem = Shop.FirstMounted(db, 10);
             var repair = Shop.FirstMounted(db, 15);
             int shield = shieldItem != null ? Career.ShieldPoints(shieldItem.Attr(18)) : 0;   // remake: Shield Tuning, ship mastery
+            shieldLookItem = shieldItem != null ? shieldItem.index : -1; shieldLookModel = null;
             shieldRechargeMs = shieldItem != null ? Career.ShieldRechargeMs(shieldItem.Attr(19)) : 0;   // remake: Shield Recharge
             int armor = armorItem != null ? armorItem.Attr(20) : 0;
             HasShield = shield > 0;
@@ -205,6 +212,16 @@ namespace GoF2Remake.Flight
             bubble = EmergencyBubble.Show(assets, ship.visualModel != null ? ship.visualModel : transform,
                                           ship.visualModel != null ? ship.visualModel.GetComponentInChildren<Renderer>() : null);
             return true;
+        }
+
+        /// <summary>Remake mods: the ship's or the shield item's shield bubble (ShieldLook) on the model, again when the model or
+        /// the shield item changes.</summary>
+        void UpdateShieldLook()
+        {
+            var model = ship != null && ship.visualModel != null ? ship.visualModel : null;
+            if (model == shieldLookModel) return;
+            shieldLookModel = model;
+            if (model != null) ShieldLook.Attach(model, Modding.ModShieldLook.For(Session.ShipIndex, shieldLookItem), () => Hp.maxShield > 0 ? Hp.shield / Hp.maxShield : -1f);
         }
 
         void UpdateEmergency(float dtMs)
@@ -523,6 +540,7 @@ namespace GoF2Remake.Flight
             for (int i = 0; i < 4; i++) ArcMs[i] = Mathf.Max(0f, ArcMs[i] - dtMs);
             if (Dead) { UpdateDeath(dtMs); return; }
 
+            UpdateShieldLook();
             Hp.vulnerable = !invulnerable;
             UpdateEmergency(dtMs);
             UpdateGamma(dtMs);

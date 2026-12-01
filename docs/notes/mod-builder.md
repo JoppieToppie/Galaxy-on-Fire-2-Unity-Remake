@@ -277,6 +277,11 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   `launchRotation`, `Gun.launchSpreadDeg`, every salvo / cluster shot its own; mirrors get it through the shot's velocity) and
   a turret mount's `turretHeading` (deg about the turret's own up after `TurretTurn`'s facing, "Barrels at rest"; only the
   rest pose and the turret view's start, aiming still turns all round; Mirror negates it). `ModContent.CheckMounts` checks both.
+- **Shield look** (2026-12-01; mods-models.md "Shield look"): `ModBuilderView.ShieldLookFields` (ModBuilderViewShield.cs)
+  under the Ship page's engine flame and on a shield item's page (category 9): on / off, the pattern (a PNG copied to
+  `textures/<id>_shield.png`), the colours (full; drained, flare and break each behind a switch), opacity, size, edge
+  glow, tiling, drift, flare strength / fade, break / return times and their mod sounds by name. Only seen in a test
+  flight (the hangar has no shield). Texts `mbShield*` in all 13 extra files.
 - **Races kind** (remake, 2026-10-28; the mods' own races, `ModRaces`, called factions until that day; `ModBuilder.Kind.Races`
   before AiTools, KindCount 15, on the star map beside Systems: `ModBuilderView.OnMap` keeps the map open between the two,
   only Systems drags suns, a tapped system picks the project's race that owns it and the status line names its owner).
