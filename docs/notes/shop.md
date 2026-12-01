@@ -264,6 +264,16 @@ ship trade); the UI is `HangarWindow` (tabs Ship / Shop in `UI/Station`, styles 
   manual turrets precede automatic ones. `ItemData.IsBeamLook` is shared with `Gun.IsBeamLook`, so mod-derived beam
   looks follow the same rule as firing. Turrets use attr 16 == 1. The Kaamo Type sort uses these subgroups too;
   explicit Name/Price sorts retain their own meaning. Stock, cargo, prices and item definitions are not reordered.
+- **Cargo spoofer** (`CargoSpoof`, base content `gof2:cargo_spoofer` Masquerade Mk I / `gof2:cargo_spoofer_mk2` Mk II; a
+  Discord suggestion 2026-12-01, "Cargo protection"): a seatless cabin like the Ka'ruuk (base 91, `cabinSize` 0) with
+  `cargoSpoof` (attr 146), the chance in percent a customs scan of the hold is fooled: 85 / 95 (never certain), TL 4 / 8,
+  occurrence 20 / 10, 18 000 / 96 000 cr. Its own one-per-ship kind (`Shop.SpooferKind` 1051, the Mk II replaces the Mk I;
+  category "Cargo spoofer", Extra `catSpoofer`, stat row `statCargoSpoof`). Sold only at stations of Dangerous systems
+  (`CargoSpoof.SoldAt`, `Shop.GenerateItems`; loot and lounge sellers anywhere). What it fools: the events' `spoofed` word
+  (event-graphs.md "Random encounters": Random Inspection keeps the Drugs, The Smuggler's Run's papers always pass) and
+  other players' cargo scanners (npcs-and-combat.md "Scanner cargo readout"). No docking inspection: the original has no
+  rule against cargo (mining.md), and the parent session's call (2026-12-01) was not to add one, so no game rule either:
+  nothing of the original's balance changes. No icon of its own yet (the Small Cabin's). Tests `CargoSpoofTests`.
 - **Station facilities** (`Facilities`, `FacilityScreen` + Facility.uss, `StationMenuFacility`; remake-only, 2026-11-30, a player's suggestion on Discord,
   "investments to the station's local facilities"; reworked into slots the same day, the user's design): the station menu's
   FACILITIES button (under Crew; FACILITY until the user asked for the plural; once the map is open; hidden where the station can't have one) opens the Facility screen.

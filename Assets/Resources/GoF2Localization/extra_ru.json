@@ -4066,6 +4066,8 @@
   "stasisCradleHelp": "Магазины Воссков продают Ka'ruuk, который успокаивает нестабильные грузы в трюме.",
   "catStabilizer": "Стабилизатор груза",
   "statVolatileDamping": "Нарастание нестабильности",
+  "catSpoofer": "Маскировщик груза",
+  "statCargoSpoof": "Обманутые таможенные сканы",
   "mbLaunchDirection": "Направление пуска",
   "mbLaunchQuaternion": "Задано кватернионом в ships.json: правьте там.",
   "mbLaunchRotX": "Тангаж (градусы)",

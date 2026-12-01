@@ -4066,6 +4066,8 @@
   "stasisCradleHelp": "Vosskie sklepy sprzedają Ka'ruuk, który uspokaja niestabilne towary w ładowni.",
   "catStabilizer": "Stabilizator ładunku",
   "statVolatileDamping": "Narastanie niestabilności",
+  "catSpoofer": "Maskownica ładunku",
+  "statCargoSpoof": "Oszukane skany celne",
   "mbLaunchDirection": "Kierunek startu",
   "mbLaunchQuaternion": "Ustawione jako kwaternion w ships.json: edytuj tam.",
   "mbLaunchRotX": "Pochylenie (stopnie)",

@@ -4066,6 +4066,8 @@
   "stasisCradleHelp": "Las tiendas vossk venden el Ka'ruuk, que estabiliza las mercancías inestables en la bodega.",
   "catStabilizer": "Estabilizador de carga",
   "statVolatileDamping": "Inestabilidad de la carga",
+  "catSpoofer": "Camuflador de carga",
+  "statCargoSpoof": "Escaneos de aduana engañados",
   "mbLaunchDirection": "Dirección de lanzamiento",
   "mbLaunchQuaternion": "Definida como cuaternión en ships.json: edítala allí.",
   "mbLaunchRotX": "Cabeceo (grados)",

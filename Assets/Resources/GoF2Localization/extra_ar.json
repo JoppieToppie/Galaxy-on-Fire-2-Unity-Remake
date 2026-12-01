@@ -4066,6 +4066,8 @@
   "stasisCradleHelp": "تبيع متاجر \"فوسك\" الكاروك الذي يثبّت البضائع غير المستقرة في العنبر.",
   "catStabilizer": "مثبّت الحمولة",
   "statVolatileDamping": "تراكم عدم استقرار البضائع",
+  "catSpoofer": "مموّه الشحنة",
+  "statCargoSpoof": "عمليات المسح الجمركي المخدوعة",
   "mbLaunchDirection": "اتجاه الإطلاق",
   "mbLaunchQuaternion": "مُعيَّن كرباعي في ships.json: عدّله هناك.",
   "mbLaunchRotX": "الانحدار (درجات)",

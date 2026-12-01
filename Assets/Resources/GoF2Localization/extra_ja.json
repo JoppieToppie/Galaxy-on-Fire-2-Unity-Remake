@@ -4066,6 +4066,8 @@
   "stasisCradleHelp": "ヴォスクの店がカルークを販売します。貨物室の不安定な積荷を落ち着かせる装置です。",
   "catStabilizer": "積荷安定装置",
   "statVolatileDamping": "不安定な積荷の蓄積",
+  "catSpoofer": "積荷偽装装置",
+  "statCargoSpoof": "欺いた税関スキャン",
   "mbLaunchDirection": "発射方向",
   "mbLaunchQuaternion": "ships.json でクォータニオンとして設定されています。そこで編集してください。",
   "mbLaunchRotX": "ピッチ（度）",

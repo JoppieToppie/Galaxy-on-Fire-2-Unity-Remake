@@ -577,7 +577,8 @@ how-to `Modding/ai/README.md`), the examples `Modding/Examples/plasma_arsenal` (
   Savannah); taken out 2026-11-28, the hangar shrinks them (`PlayerHull.FitHangar`). Not done: changing equipment while
   externally docked.
 - **Base content** (`ModManager.BaseContent`, `BaseContentSource`, `Resources/GoF2Base`, 2026-11-01): what the remake adds to the
-  game itself, so far the Khador Slipstream, its blueprint and Khador at Thynome, the Ka'ruuk (2026-11-29, below) and 17 long
+  game itself, so far the Khador Slipstream, its blueprint and Khador at Thynome, the Ka'ruuk (2026-11-29, below), the two
+  Masquerade cargo spoofers (2026-12-01, shop.md "Cargo spoofer") and 17 long
   bar missions (`events/*.gof2mission`, multiplayer-progression.md "Squad missions"; a text file is kept as `.bytes`). Why not rows in `items.json`: the original
   tables are numbered 0..232 back to back with the text blocks (`GameNames`: 233 reads a medal's name), the mods' numbers start
   at 233 in every player's `mod_registry.json` and saves, so no number after the table is free, and there is no room to reserve

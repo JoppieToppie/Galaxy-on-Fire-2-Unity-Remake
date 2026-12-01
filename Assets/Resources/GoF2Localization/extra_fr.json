@@ -4066,6 +4066,8 @@
   "stasisCradleHelp": "Les boutiques vossk vendent le Ka'ruuk, qui stabilise les marchandises instables dans la soute.",
   "catStabilizer": "Stabilisateur de cargaison",
   "statVolatileDamping": "Instabilité des marchandises",
+  "catSpoofer": "Leurre de cargaison",
+  "statCargoSpoof": "Scans douaniers trompés",
   "mbLaunchDirection": "Direction de lancement",
   "mbLaunchQuaternion": "Défini comme quaternion dans ships.json : modifiez-le là.",
   "mbLaunchRotX": "Tangage (degrés)",

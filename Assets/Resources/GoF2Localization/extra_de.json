@@ -4066,6 +4066,8 @@
   "stasisCradleHelp": "Vossk-Läden verkaufen die Ka'ruuk, die instabile Waren im Frachtraum ruhig hält.",
   "catStabilizer": "Frachtstabilisator",
   "statVolatileDamping": "Aufbau instabiler Waren",
+  "catSpoofer": "Frachttarnung",
+  "statCargoSpoof": "Getäuschte Zollscans",
   "mbLaunchDirection": "Startrichtung",
   "mbLaunchQuaternion": "Als Quaternion in ships.json gesetzt: dort bearbeiten.",
   "mbLaunchRotX": "Nicken (Grad)",

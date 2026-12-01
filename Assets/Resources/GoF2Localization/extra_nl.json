@@ -4066,6 +4066,8 @@
   "stasisCradleHelp": "Vossk-winkels verkopen de Ka'ruuk, die instabiele goederen in het ruim stilhoudt.",
   "catStabilizer": "Vrachtstabilisator",
   "statVolatileDamping": "Opbouw instabiele goederen",
+  "catSpoofer": "Vrachtvervalser",
+  "statCargoSpoof": "Misleide douanescans",
   "mbLaunchDirection": "Lanceerrichting",
   "mbLaunchQuaternion": "Als quaternion in ships.json ingesteld: bewerk het daar.",
   "mbLaunchRotX": "Stampen (graden)",

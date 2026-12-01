@@ -4066,6 +4066,8 @@
   "stasisCradleHelp": "Vossk 상점에서 Ka'ruuk을 판매합니다. 화물칸의 불안정한 화물을 안정시킵니다.",
   "catStabilizer": "화물 안정기",
   "statVolatileDamping": "불안정 화물 누적",
+  "catSpoofer": "화물 위장 장치",
+  "statCargoSpoof": "속인 세관 스캔",
   "mbLaunchDirection": "발사 방향",
   "mbLaunchQuaternion": "ships.json에서 쿼터니언으로 설정됨: 그곳에서 편집하세요.",
   "mbLaunchRotX": "피치 (도)",

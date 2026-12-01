@@ -359,6 +359,7 @@ energy cells.
 | `missileDefenseCycleMs` | 187 | Optional delay in milliseconds after an auto turret's defense shot reaches the projectile before it is destroyed (0 = destroy on arrival). The largest mounted value applies. |
 | `missileDefenseCapacity` | 188 | Optional maximum number of incoming projectiles point defense can engage at once. Positive values from mounted defense items are added; omit it or set 0 on any mounted defense item for unlimited capacity. |
 | `volatileDamping` | 145 | Slows how fast volatile goods (Supernova's unstable cargo) build up toward exploding, in percent: 50 halves every source (steering, boosting, dodges, shots, hits, asteroids, your own bombs), 100 stops it. Any mounted item can carry it; the best one counts. |
+| `cargoSpoof` | 146 | A cargo spoofer (equipment; one per ship): the chance in percent that a customs scan of the hold is fooled (the missions' `spoofed`), and other players' cargo scanners read the whole hold's tonnage as Basic Food. Its own category ("Cargo spoofer"). |
 | `cruiseSpeed` | 133 | A cruise drive's speed factor in hundredths (400 = x4; > 0 makes an item based on the Khador Drive a cruise drive, see [Cruise drives](#cruise-drives)) |
 | `interstellar` | 135 | 1: the mounted cruise drive also flies the space between the systems ([Cruise drives](#cruise-drives)) |
 | `cruiseRange` | 134 | Cruise drive: the distance one leg of energy cells buys (game units, 20 per metre; default 60000 = 3 km) |
@@ -2972,7 +2973,9 @@ different jobs: the pilot who took the mission is role 1, the others follow, and
 ((N - 1) mod pilots) + 1, so alone every role is yours (`"who": "@a[role=2]"`, `count(@alive[role=2]) > 0`,
 `distance(@a[role=1], x, y, z)`); `[role=!N]` is everyone else. `distance(<ship name>, player)` (or a selector instead of
 `player`) measures from the nearest of those ships to the nearest pilot in its orbit, and `scanned(<ship name>)` counts how
-often the team locked a ship of that name. A `spawntype` takes `hull` and `guns` (expressions like
+often the team locked a ship of that name. `spoofed` is a customs scan of the team's holds: 1 when every pilot's cargo
+spoofer (the Masquerade, `"cargoSpoof"` in items.json `stats`) fools it, each rolling its own chance, else 0 (rolled at each
+read: `"if", "condition": "spoofed == 0"` before a `take`). A `spawntype` takes `hull` and `guns` (expressions like
 `"1 + 0.5 * (players - 1)"`) for the ship itself, its escorts as they are. In a squad, every pilot's `points` and kills make the
 squad report at the end, whose top pilot gets 10 % more.
 

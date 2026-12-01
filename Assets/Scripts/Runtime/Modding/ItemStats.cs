@@ -124,6 +124,8 @@ namespace GoF2Remake.Modding
             // Remake (a players' request, 2026-10-28): the volatile goods' build-up slowed by this percentage while mounted
             // (Flight.VolatileCargo.DampingAttr; 100 = none at all).
             ["volatileDamping"] = ItemData.VolatileDampingAttr,
+            // Remake (2026-12-01): a cargo spoofer's chance in percent that a customs scan reads its cover load (Data.CargoSpoof).
+            ["cargoSpoof"] = CargoSpoof.ChanceAttr,
             // items.json's statList names
             ["steerable"] = 15, ["handling"] = 17,
             ["loadingTimeMs"] = 11, ["range"] = 12, ["projectileSpeed"] = 13, ["magnitude"] = 14, ["shieldRegenTime"] = 19,

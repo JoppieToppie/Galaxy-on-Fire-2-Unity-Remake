@@ -4066,6 +4066,8 @@
   "stasisCradleHelp": "Vossk 商店出售 Ka'ruuk，可稳住货舱中的不稳定货物。",
   "catStabilizer": "货物稳定器",
   "statVolatileDamping": "不稳定货物积累",
+  "catSpoofer": "货物伪装器",
+  "statCargoSpoof": "骗过海关扫描",
   "mbLaunchDirection": "发射方向",
   "mbLaunchQuaternion": "在 ships.json 中以四元数设定：请在那里编辑。",
   "mbLaunchRotX": "俯仰（度）",

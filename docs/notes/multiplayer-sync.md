@@ -106,7 +106,9 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   0.2 s: id, item, position, aim, hull, destroyed), attacked by the NPCs any game runs, their hits sent to the owner's
   sentry; the emergency system's bubble on the others' copy (invulnerable meanwhile); the max hull (`Target.netMaxHull`)
   and a squadmate's repair beam healing the ship (`HealUpRpc`; NPC copies: `NetProxy.HealUpRpc`). The repair and
-  transfusion beams pick the other games' ships too (`RepairBeam`).
+  transfusion beams pick the other games' ships too (`RepairBeam`). The hold as the others' cargo scanners read it
+  (2026-12-01, `shownCargo`: `CargoSpoof.Pack` of the first entry, or a cargo spoofer's Basic Food cover load; checked every
+  frame, sent on change) and the spoofer's chance for the server's events (`spoofChance`): shop.md "Cargo spoofer".
 - **Crates** (`NetCrate`): the authority's crates are real `Crate`s for the others in that orbit (`remote`: no drift or
   expiry of their own; the race's model, the same loot: one `data` value "race|look|flags|made at|loot"; the pose in the
   pose stream), so their radar, markers and tractor work; handed to the next runner like the ships (**Orbit authority**). One player gets it:

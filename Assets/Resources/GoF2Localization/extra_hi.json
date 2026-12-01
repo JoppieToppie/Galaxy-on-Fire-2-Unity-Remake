@@ -4066,6 +4066,8 @@
   "stasisCradleHelp": "Vossk दुकानें Ka'ruuk बेचती हैं, जो होल्ड में अस्थिर माल को स्थिर रखता है।",
   "catStabilizer": "कार्गो स्टेबलाइज़र",
   "statVolatileDamping": "अस्थिर माल का जमाव",
+  "catSpoofer": "कार्गो छलावा यंत्र",
+  "statCargoSpoof": "धोखा खाए सीमा-शुल्क स्कैन",
   "mbLaunchDirection": "लॉन्च दिशा",
   "mbLaunchQuaternion": "ships.json में क्वाटर्नियन के रूप में सेट: वहीं बदलें।",
   "mbLaunchRotX": "पिच (डिग्री)",
