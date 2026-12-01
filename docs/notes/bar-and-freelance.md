@@ -78,8 +78,12 @@ generator).
   squad), not only through its own dialogs (#48, `FreelanceOrbit.routeCleared`).
 - **Recapture missions** (remake, a Discord suggestion "Capture missions", 2026-12-01; `Data.Recapture`, type 16
   `MissionType.Recapture`): pirates hold a hijacked capital ship in the target orbit; shoot down every turret and its crew
-  takes it back. Offered only with the Capital ships rule (`Settings.CapitalShips`, its turrets and escorts), in single
-  player, from campaign 0x20 (the original's big battle step): `Recapture.OfferPercent` 10 % of the generated missions
+  takes it back. A per-game rule of its own, one of the remake extras (`SavedGameRules.Recapture` = 8192,
+  `Settings.RecaptureMissions`, "Recapture missions" on the new game's rules page and the Saves page; the user's rule
+  2026-12-01: off, the game plays as the original: no type 16 and not one draw more in the freelance roll,
+  `RecaptureTests.WithItsRuleOffTheFreelanceRollIsTheOriginals`), checked in `Recapture.Offered` from
+  `AgentGenerator.CreateMission`. Offered only with it and the Capital ships rule (`Settings.CapitalShips`, its turrets
+  and escorts), in single player, from campaign 0x20 (the original's big battle step): `Recapture.OfferPercent` 10 % of the generated missions
   (`AgentGenerator.CreateMission`, outside the used-types rotation). The ship (`FreelanceMission.good` = SpawnSpec's
   capital kind): the Terran battleship; the carrier past step 0x67 at level 6+, the Vossk battleship past 0x8c at level 12+,
   each allowed one equally likely (`Recapture.Kind`). Reward 60 000 (x1.25 carrier, x1.5 Vossk) + the usual 10 x level^3,
@@ -92,7 +96,7 @@ generator).
   dies, or when the orbit is left first: no travel block for this type (`Freelance.BlocksTravel`), the orbit's OnDestroy
   marks the mission `failed`, the next docking shows the failure (`Freelance.CheckDocked`) and a return builds nothing.
   Texts `missionRecapture`, `recaptureOffer` / `Briefing` / `Radio` and the three ship names. Debug page (Cheats):
-  "Take a recapture mission here" (each press the next ship; turns the Capital ships rule on), then launch. Not in
+  "Take a recapture mission here" (each press the next ship; turns both rules on), then launch. Not in
   multiplayer (the hijacked ship isn't a squad's mission ship). Tests `RecaptureTests`.
 - **Missions window** (`MissionsWindow`): Story and Freelance side by side, Show on map (`StarMapMode.Mission`: view
   only, centred on the target, story / freelance icons; like the original it doesn't program the autopilot: the
