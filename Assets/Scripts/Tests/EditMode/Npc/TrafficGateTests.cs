@@ -14,6 +14,10 @@ namespace GoF2Remake.Tests
 {
     public class TrafficGateTests : NpcTestBase
     {
+        SavedGameRules savedRules;
+        [SetUp] public void GateTrafficOn() { savedRules = Session.GameRules; Settings.GateTraffic = true; }   // (part of the remake extras)
+        [TearDown] public void RulesBack() => Session.GameRules = savedRules;
+
         static SystemData TerranSystem() => Db.Systems.First(s => s.raceId == 0 && s.index != 15 && s.index != 25 && s.index != 27 && s.index < 32);
 
         static List<SpawnSpec> Plain(NpcGroup group) => new List<SpawnSpec> { new SpawnSpec { group = group, race = 0, ship = 1 } };
@@ -41,6 +45,20 @@ namespace GoF2Remake.Tests
                 var p = Db.Systems.Find(s => s.index == pirate);
                 if (p != null) Assert.IsFalse(TrafficPlan.GateTrafficHere(station, p, false, Plain(NpcGroup.Local)), "system " + pirate);
             }
+        }
+
+        [Test]
+        public void NoGateTrafficWithTheRuleOff()
+        {
+            InFreePlay();
+            var sys = TerranSystem();
+            int station = Db.Stations.First(s => s.system == sys.index).index;
+            Assert.IsTrue(TrafficPlan.GateTrafficHere(station, sys, false, Plain(NpcGroup.Local)));
+            Session.GameRules &= ~SavedGameRules.GateTraffic;   // a vanilla game (the remake extras off)
+            Assert.IsFalse(Settings.GateTraffic);
+            Assert.IsFalse(TrafficPlan.GateTrafficHere(station, sys, false, Plain(NpcGroup.Local)), "no arrival, departure or convoy");
+            Session.GameRules = SavedGameRules.RemakeContent;
+            Assert.IsTrue(Settings.GateTraffic, "part of the remake extras");
         }
 
         [Test]

@@ -20,14 +20,16 @@ namespace GoF2Remake.Flight
 
         public enum GateEvent { None, Arrival, Departure, Convoy }
 
-        /// <summary>The orbit's gate carries traffic: where this game runs the orbit's own traffic ('storyOrbit' false: not a
+        /// <summary>The orbit's gate carries traffic: the game's rule on (Settings.GateTraffic, SavedGameRules.GateTraffic: part
+        /// of the remake extras, off in a vanilla game; every gate event, arrival, departure or convoy, asks here first), where
+        /// this game runs the orbit's own traffic ('storyOrbit' false: not a
         /// story, mission, quest or siege orbit, not a multiplayer orbit another player runs) and the orbit has some
         /// ('ships' holds a local, freighter or jumper of its plan: none in a "traffic": "none" system, the special empty
         /// orbits, the supernova system before step 0x9e). Never the Void's orbit, an Informer's, step 59's convoy orbits,
         /// Loma, the pirate loot orbits or hideouts, or a system flown by mods' ships only.</summary>
         public static bool GateTrafficHere(int station, SystemData system, bool storyOrbit, IEnumerable<SpawnSpec> ships)
         {
-            if (storyOrbit || system == null || station == Session.VoidOrbit || InformerOrbit(station)) return false;
+            if (!Settings.GateTraffic || storyOrbit || system == null || station == Session.VoidOrbit || InformerOrbit(station)) return false;
             int sys = system.index;
             if (sys == 25 || sys == 32 || sys == 33 || Modding.ModWorld.PirateHideout(sys) || Modding.ModWorld.ModTrafficOnly(sys)) return false;
             if (!Session.FreePlay && sys == 27 && Session.CampaignMission < 0x9e) return false;

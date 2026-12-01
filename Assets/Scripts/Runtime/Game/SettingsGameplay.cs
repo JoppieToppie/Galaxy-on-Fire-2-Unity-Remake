@@ -39,6 +39,10 @@ namespace GoF2Remake.Data
         /// <summary>Remake (a player's suggestion, Discord 2026-11-14 "New wanted individuals"; WantedHunt): the Most Wanted
         /// criminals get threat tiers, tougher fights, escapes and new faces once a board is cleared. Off = the original's.</summary>
         public static bool WantedRework { get => GetBool("wantedRework", false); set => SetBool("wantedRework", value); }
+        /// <summary>Remake (Discord "Random NPCs using jumpgates"): ships and convoys come and go through the orbit's jumpgate
+        /// (World.TrafficGate). Per game, part of the remake extras (off in a vanilla game); in multiplayer the rules of the
+        /// game running the orbit's traffic count.</summary>
+        public static bool GateTraffic { get => HasSavedRule(SavedGameRules.GateTraffic); set => SetSavedRule(SavedGameRules.GateTraffic, value); }
         public static int RandomEncounters { get => Mathf.Clamp(Mathf.RoundToInt(Get("randomEncounters", 2)), 0, 3); set => Set("randomEncounters", Mathf.Clamp(value, 0, 3)); }
         public static int ModShipTraffic { get => Mathf.Clamp(Mathf.RoundToInt(Get("modShipTraffic", 2)), 0, 3); set => Set("modShipTraffic", Mathf.Clamp(value, 0, 3)); }
         public static float ModShipTrafficChance => ModShipTraffic switch { 1 => 0.1f, 2 => 0.25f, 3 => 0.5f, _ => 0f };

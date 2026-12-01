@@ -4962,5 +4962,7 @@
   "mbCondUnlocked": "已知某物品的蓝图",
   "mbCondProduced": "已建造某物品的蓝图",
   "mbCondGold": "金牌至少",
-  "mbCondAllGold": "所有奖章均为金牌"
+  "mbCondAllGold": "所有奖章均为金牌",
+  "gateTraffic": "跳跃门交通",
+  "gateTrafficHelp": "不时会有舰船从轨道的跳跃门中飞出或经由它离开，有时是带护航的货船船队。多人游戏中以负责该轨道的玩家的设置为准。"
 }

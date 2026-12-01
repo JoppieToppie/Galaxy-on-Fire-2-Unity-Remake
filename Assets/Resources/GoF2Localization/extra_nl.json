@@ -4962,5 +4962,7 @@
   "mbCondUnlocked": "Kent de blauwdruk van een voorwerp",
   "mbCondProduced": "Heeft de blauwdruk van een voorwerp gebouwd",
   "mbCondGold": "Gouden medailles minstens",
-  "mbCondAllGold": "Elke medaille goud"
+  "mbCondAllGold": "Elke medaille goud",
+  "gateTraffic": "Verkeer door springpoorten",
+  "gateTrafficHelp": "Af en toe komen er schepen uit de springpoort van de baan of vertrekken ze erdoor, soms een vrachtkonvooi met escorte. In multiplayer telt de instelling van de speler die de baan draait."
 }

@@ -4962,5 +4962,7 @@
   "mbCondUnlocked": "Conoce el plano de un objeto",
   "mbCondProduced": "Ha construido el plano de un objeto",
   "mbCondGold": "Medallas de oro al menos",
-  "mbCondAllGold": "Todas las medallas de oro"
+  "mbCondAllGold": "Todas las medallas de oro",
+  "gateTraffic": "Tráfico por los portales de salto",
+  "gateTrafficHelp": "De vez en cuando salen naves del portal de salto de la órbita o se marchan por él, a veces un convoy de cargueros con escolta. En multijugador cuenta el ajuste del jugador que gestiona la órbita."
 }

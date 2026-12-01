@@ -192,6 +192,7 @@ namespace GoF2Remake.UI
             BindRemakeRule("derelictWrecks", SavedGameRules.DerelictWrecks);
             BindRemakeRule("khadorSlipstream", SavedGameRules.KhadorSlipstream);
             BindRemakeRule("stasisCradle", SavedGameRules.StasisCradle);
+            BindRemakeRule("gateTraffic", SavedGameRules.GateTraffic);
             BindRemakeRule("crew", SavedGameRules.Crew);
             BindRemakeRule("facilities", SavedGameRules.Facilities);
             Bind("blueprintAutocompleteToggle", () => { autocompleteNext = !autocompleteNext; RefreshSavedRuleToggles(); });

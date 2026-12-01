@@ -4962,5 +4962,7 @@
   "mbCondUnlocked": "Connaît le plan d'un objet",
   "mbCondProduced": "A construit le plan d'un objet",
   "mbCondGold": "Médailles d'or au moins",
-  "mbCondAllGold": "Toutes les médailles en or"
+  "mbCondAllGold": "Toutes les médailles en or",
+  "gateTraffic": "Trafic par les portails de saut",
+  "gateTrafficHelp": "De temps en temps, des vaisseaux sortent du portail de saut de l'orbite ou repartent par lui, parfois un convoi de cargos avec son escorte. En multijoueur, c'est le réglage du joueur qui gère l'orbite qui compte."
 }

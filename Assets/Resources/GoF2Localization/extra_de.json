@@ -4962,5 +4962,7 @@
   "mbCondUnlocked": "Kennt die Blaupause eines Gegenstands",
   "mbCondProduced": "Hat die Blaupause eines Gegenstands gebaut",
   "mbCondGold": "Goldmedaillen mindestens",
-  "mbCondAllGold": "Jede Medaille in Gold"
+  "mbCondAllGold": "Jede Medaille in Gold",
+  "gateTraffic": "Verkehr durch Sprungtore",
+  "gateTrafficHelp": "Ab und zu kommen Schiffe aus dem Sprungtor des Orbits oder fliegen hindurch davon, manchmal ein Frachterkonvoi mit Begleitschutz. Im Mehrspielermodus zählt die Einstellung des Spielers, der den Orbit betreibt."
 }

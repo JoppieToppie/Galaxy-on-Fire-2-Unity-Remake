@@ -4962,5 +4962,7 @@
   "mbCondUnlocked": "Zna plan przedmiotu",
   "mbCondProduced": "Zbudował plan przedmiotu",
   "mbCondGold": "Złote medale co najmniej",
-  "mbCondAllGold": "Każdy medal złoty"
+  "mbCondAllGold": "Każdy medal złoty",
+  "gateTraffic": "Ruch przez bramy skokowe",
+  "gateTrafficHelp": "Od czasu do czasu statki wylatują z bramy skokowej orbity lub odlatują przez nią, czasem konwój frachtowców z eskortą. W trybie wieloosobowym liczy się ustawienie gracza prowadzącego orbitę."
 }

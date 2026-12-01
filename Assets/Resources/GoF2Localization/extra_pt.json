@@ -4962,5 +4962,7 @@
   "mbCondUnlocked": "Conhece a planta de um item",
   "mbCondProduced": "Construiu a planta de um item",
   "mbCondGold": "Medalhas de ouro pelo menos",
-  "mbCondAllGold": "Todas as medalhas de ouro"
+  "mbCondAllGold": "Todas as medalhas de ouro",
+  "gateTraffic": "Tráfego pelos portais de salto",
+  "gateTrafficHelp": "De vez em quando, naves saem do portal de salto da órbita ou partem por ele, às vezes um comboio de cargueiros com escolta. No multijogador vale a configuração do jogador que gere a órbita."
 }

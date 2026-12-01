@@ -4962,5 +4962,7 @@
   "mbCondUnlocked": "Conosce il progetto di un oggetto",
   "mbCondProduced": "Ha costruito il progetto di un oggetto",
   "mbCondGold": "Medaglie d'oro almeno",
-  "mbCondAllGold": "Tutte le medaglie d'oro"
+  "mbCondAllGold": "Tutte le medaglie d'oro",
+  "gateTraffic": "Traffico attraverso i portali di salto",
+  "gateTrafficHelp": "Di tanto in tanto delle navi escono dal portale di salto dell'orbita o se ne vanno attraverso di esso, a volte un convoglio di cargo con la scorta. In multigiocatore conta l'impostazione del giocatore che gestisce l'orbita."
 }

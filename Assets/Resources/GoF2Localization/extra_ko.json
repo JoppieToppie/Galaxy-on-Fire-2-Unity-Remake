@@ -4962,5 +4962,7 @@
   "mbCondUnlocked": "아이템 설계도를 앎",
   "mbCondProduced": "아이템 설계도를 제작함",
   "mbCondGold": "금메달 이상",
-  "mbCondAllGold": "모든 메달 금"
+  "mbCondAllGold": "모든 메달 금",
+  "gateTraffic": "점프 게이트 통행",
+  "gateTrafficHelp": "가끔 궤도의 점프 게이트에서 함선이 나오거나 게이트를 통해 떠나며, 때로는 호위가 붙은 화물선 호송대가 옵니다. 멀티플레이에서는 궤도를 운영하는 플레이어의 설정이 적용됩니다."
 }

@@ -4962,5 +4962,7 @@
   "mbCondUnlocked": "アイテムの設計図を知っている",
   "mbCondProduced": "アイテムの設計図を製造した",
   "mbCondGold": "金メダルが以上",
-  "mbCondAllGold": "全メダルが金"
+  "mbCondAllGold": "全メダルが金",
+  "gateTraffic": "ジャンプゲートを通る交通",
+  "gateTrafficHelp": "時々、軌道のジャンプゲートから船が現れたり、ゲートを通って去ったりします。護衛付きの貨物船団が来ることもあります。マルチプレイでは軌道を管理するプレイヤーの設定が使われます。"
 }

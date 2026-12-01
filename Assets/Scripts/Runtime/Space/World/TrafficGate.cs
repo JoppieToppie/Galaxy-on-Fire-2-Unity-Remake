@@ -5,9 +5,12 @@
 // (NpcOrder Dock), a fighter docks as a trader or flies to a point in front of the station and patrols there; a convoy's
 // escorts follow their freighters (Traffic.Create's Follow order). Or a calm ship of the orbit's flies into the gate and
 // is gone with its flash (a local comes back from the station as dead locals do). A gate ship whose order is done stays
-// 60-150 s, then leaves the same way. Not while the gate's jump plays (the player's or another's), and only where the
-// traffic is this game's own (IsStoryOrbit: also a multiplayer orbit another player runs; its proxies show the ships, not
-// the flash).
+// 60-150 s, then leaves the same way. Not while the gate's jump plays (the player's or another's), only with the game's
+// rule on (Settings.GateTraffic, checked in TrafficPlan.GateTrafficHere before every event) and only where the traffic is
+// this game's own (IsStoryOrbit: also a multiplayer orbit another
+// player runs; its proxies show the ships, SpaceHooks.GateJumped the flash). A gone gate ship comes back for the next
+// arrival (a lone one for a lone arrival, a whole gone convoy for a convoy) instead of a new one: Traffic.Ships only grows
+// to the most gate ships out at once (multiplayer's proxies follow the list by index, so nothing is taken out of it).
 
 using System.Collections.Generic;
 using GoF2Remake.Data;
@@ -27,6 +30,8 @@ namespace GoF2Remake.World
         const float GateOutMs = 1000f;
         float gateEventMs = -1f, gateResetMs, gateOutMs;
         readonly List<SpawnSpec> gateIncoming = new List<SpawnSpec>();
+        readonly List<NpcShip> gateReturning = new List<NpcShip>();   // gone gate ships coming out again
+        readonly List<NpcShip[]> gateConvoys = new List<NpcShip[]>();   // each convoy's gate ships, kept together for reuse
         readonly List<NpcShip> gateLeaving = new List<NpcShip>();
         readonly Dictionary<NpcShip, float> gateStay = new Dictionary<NpcShip, float>();
         readonly List<SpawnSpec> gateSpecs = new List<SpawnSpec>();
@@ -35,13 +40,13 @@ namespace GoF2Remake.World
         {
             if (Gate == null || !Gate.activeInHierarchy) return;
             if (gateResetMs > 0f && (gateResetMs -= dtMs) <= 0f) SystemJump.ResetGate(Gate);
-            if (gateIncoming.Count > 0 && (gateOutMs -= dtMs) <= 0f) ComeOutOfGate();
+            if (gateIncoming.Count + gateReturning.Count > 0 && (gateOutMs -= dtMs) <= 0f) ComeOutOfGate();
             UpdateGateShips(dtMs);
             if (IsStoryOrbit) return;
             if (gateEventMs < 0f) gateEventMs = Random.Range(TrafficPlan.GateEventMinS, TrafficPlan.GateEventMaxS) * 1000f;
             if ((gateEventMs -= dtMs) > 0f) return;
             gateEventMs = -1f;
-            if (GateFlashing || gateIncoming.Count > 0) return;
+            if (GateFlashing || gateIncoming.Count + gateReturning.Count > 0) return;
             gateSpecs.Clear();
             int here = 0;
             bool convoyHere = false, capitalHere = false;
@@ -59,14 +64,22 @@ namespace GoF2Remake.World
             switch (TrafficPlan.GateRoll(Random.value, convoyHere))
             {
                 case TrafficPlan.GateEvent.Arrival:
-                    if (here < TrafficPlan.GateShipCap) OutOfGate(new List<SpawnSpec> { TrafficPlan.GateArrival(StationIndex, sys, at) });
+                    if (here >= TrafficPlan.GateShipCap) break;
+                    var spare = Ships.Find(x => x.Gone && x.Spec.group == NpcGroup.Gate && !InGateConvoy(x));
+                    if (spare != null) gateReturning.Add(spare);
+                    else gateIncoming.Add(TrafficPlan.GateArrival(StationIndex, sys, at));
+                    OutOfGate();
                     break;
                 case TrafficPlan.GateEvent.Convoy:
                     if (here + 6 <= TrafficPlan.GateShipCap)
                     {
                         var ahead = OrbitScale.ToGame(Gate.transform.position + GateOut) - at;
                         ahead = ahead.sqrMagnitude > 1f ? ahead.normalized : Vector3.forward;
-                        OutOfGate(TrafficPlan.GateConvoy(db, sys, at, ahead, Vector3.Cross(Vector3.up, ahead).normalized, !capitalHere));
+                        var convoy = TrafficPlan.GateConvoy(db, sys, at, ahead, Vector3.Cross(Vector3.up, ahead).normalized, !capitalHere);
+                        var gone = convoy.Exists(x => x.capital != 0) ? null : gateConvoys.Find(c => System.Array.TrueForAll(c, x => x == null || x.Gone));
+                        if (gone != null) foreach (var x in gone) { if (x != null) gateReturning.Add(x); }   // a gone convoy again
+                        else gateIncoming.AddRange(convoy);
+                        OutOfGate();
                     }
                     break;
                 case TrafficPlan.GateEvent.Departure:
@@ -107,14 +120,21 @@ namespace GoF2Remake.World
         {
             float len = SystemJump.PlayGateJump(Gate);
             gateResetMs = len > 0f ? len : 0f;
+            SpaceHooks.GateJumped?.Invoke(Gate.transform.position);   // multiplayer: the others here see it too
             var sm = GoF2Remake.UI.StarMapAssets.Load();
             if (sm != null && sm.jumpgate != null && sm.jumpgate.Length > 0)
                 Sfx.PlayAt(sm.jumpgate[Random.Range(0, sm.jumpgate.Length)], Gate.transform.position);
         }
 
-        void OutOfGate(List<SpawnSpec> specs)
+        bool InGateConvoy(NpcShip s)
         {
-            gateIncoming.AddRange(specs);
+            foreach (var c in gateConvoys) if (System.Array.IndexOf(c, s) >= 0) return true;
+            return false;
+        }
+
+        /// <summary>The flash; what waits in gateIncoming / gateReturning comes out a second later (ComeOutOfGate).</summary>
+        void OutOfGate()
+        {
             gateOutMs = GateOutMs;
             GateFlash();
         }
@@ -122,12 +142,29 @@ namespace GoF2Remake.World
         void ComeOutOfGate()
         {
             var face = Quaternion.LookRotation(GateOut, Vector3.up);
+            var came = new List<NpcShip>();
             foreach (var spec in gateIncoming)
             {
                 var ship = Create(spec);
-                if (spec.group != NpcGroup.Gate) continue;   // a capital ship and its wing: parked as the capital special is
+                if (spec.group == NpcGroup.Gate) came.Add(ship);   // (not a capital ship and its wing: parked as the capital special is)
+            }
+            if (came.Exists(x => x.Spec.escortLeader != null)) gateConvoys.Add(came.ToArray());
+            foreach (var ship in gateReturning)
+            {
+                ship.Revive(OrbitScale.ToUnity(ship.Spec.position));   // (the same gate it came out of before)
+                came.Add(ship);
+            }
+            foreach (var ship in came)
+            {
+                var spec = ship.Spec;
                 ship.transform.rotation = face;
-                if (spec.escortLeader != null) continue;      // follows its freighter (Create)
+                if (spec.escortLeader != null)
+                {
+                    // follows its freighter, fighting what it meets on the way (as Traffic.Create gives a new one)
+                    var leader = came.Find(x => x.Spec == spec.escortLeader);
+                    if (leader != null) ship.SetOrder(new NpcOrder { kind = NpcOrder.Kind.Follow, leader = leader.transform, offset = spec.escortOffset, fight = true });
+                    continue;
+                }
                 if (HasStation && (spec.freighter || Random.value < 0.5f))
                     ship.SetOrder(new NpcOrder { kind = NpcOrder.Kind.Dock });   // a trader: into the station
                 else
@@ -140,6 +177,7 @@ namespace GoF2Remake.World
                 }
             }
             gateIncoming.Clear();
+            gateReturning.Clear();
             ConnectPlayers();   // Level::connectPlayers: the new ships' enemy lists
         }
 
