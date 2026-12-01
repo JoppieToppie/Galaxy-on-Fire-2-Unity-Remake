@@ -4978,5 +4978,8 @@
   "mbAddRoute": "+ Punto di passaggio di volo",
   "mbRouteNote": "Le navi in arrivo passano i punti in ordine dopo il portale, poi vanno alla loro piattaforma; al decollo, la stessa strada a ritroso. Mettili attorno a muri e pilastri.",
   "gateTraffic": "Traffico attraverso i portali di salto",
-  "gateTrafficHelp": "Di tanto in tanto delle navi escono dal portale di salto dell'orbita o se ne vanno attraverso di esso, a volte un convoglio di cargo con la scorta. In multigiocatore conta l'impostazione del giocatore che gestisce l'orbita."
+  "gateTrafficHelp": "Di tanto in tanto delle navi escono dal portale di salto dell'orbita o se ne vanno attraverso di esso, a volte un convoglio di cargo con la scorta. In multigiocatore conta l'impostazione del giocatore che gestisce l'orbita.",
+  "conflictZone": "Zona di conflitto: flotte terrestri e vossk in battaglia",
+  "conflictZones": "Zone di conflitto",
+  "conflictZonesHelp": "Con i potenziamenti delle navi capitali: le flotte terrestri e vossk combattono in sistemi noti, soprattutto sul loro confine, segnati sulla mappa stellare. Disattivato: una battaglia ogni tanto in qualsiasi orbita."
 }

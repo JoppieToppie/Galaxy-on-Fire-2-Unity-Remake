@@ -298,6 +298,10 @@ namespace GoF2Remake.Data
         /// (gof2:karuuk, Shop.CradleOff), Vossk shops' equipment that slows the volatile goods' build-up; off = the game
         /// without it: no shop or loot has it and a mounted one does nothing. Chosen per game, like the Slipstream.</summary>
         public static bool StasisCradle { get => HasSavedRule(SavedGameRules.StasisCradle); set => SetSavedRule(SavedGameRules.StasisCradle, value); }
+        /// <summary>Remake (Discord "Conflict zones and invasions", 2026-12): the fleet battles (Capital ships rule) as known
+        /// conflict zones, most often on the Terran-Vossk front, marked on the star map (Data.ConflictZones); off = the 3 %
+        /// roll per orbit. Per game, part of the remake extras; single player only (a session keeps the roll).</summary>
+        public static bool ConflictZones { get => HasSavedRule(SavedGameRules.ConflictZones); set => SetSavedRule(SavedGameRules.ConflictZones, value); }
         /// <summary>Remake (the user's design 2026-11-29): the crew (Data.Crew): bar pilots kept, equipped and paid by flight
         /// time, who level up and die for good; off = the original's bar wingmen only. Per game; single player only.</summary>
         /// <summary>Remake (the user's request 2026-11-30, crew in multiplayer): in a session the session's rule "crew" (on by

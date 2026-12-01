@@ -4978,5 +4978,8 @@
   "mbAddRoute": "+ Ponto de rota de voo",
   "mbRouteNote": "As naves que entram passam pelos pontos em ordem após o portão e depois vão para sua plataforma; ao decolar, o mesmo caminho de volta. Coloque-os ao redor de paredes e pilares.",
   "gateTraffic": "Tráfego pelos portais de salto",
-  "gateTrafficHelp": "De vez em quando, naves saem do portal de salto da órbita ou partem por ele, às vezes um comboio de cargueiros com escolta. No multijogador vale a configuração do jogador que gere a órbita."
+  "gateTrafficHelp": "De vez em quando, naves saem do portal de salto da órbita ou partem por ele, às vezes um comboio de cargueiros com escolta. No multijogador vale a configuração do jogador que gere a órbita.",
+  "conflictZone": "Zona de conflito: frotas terranas e vossk em combate",
+  "conflictZones": "Zonas de conflito",
+  "conflictZonesHelp": "Com as melhorias das naves capitais: as frotas terranas e vossk lutam em sistemas conhecidos, sobretudo na fronteira entre elas, marcados no mapa estelar. Desligado: uma batalha de vez em quando em qualquer órbita."
 }

@@ -2,6 +2,7 @@
 // Shared set-up for the NPC / traffic tests: the sandbox (SandboxTest) plus the statics the NPC rules read that
 // Session.ResetNewGame doesn't reset (the difficulty, NpcTables' level flags, the menu camera), put back after each test,
 // the two Gameplay options TrafficPlan reads (pirate events, capital ship enhancements) set to a known value and put back,
+// no conflict zones (the Conflict zones rule off, none rolled) unless a test adds them,
 // and helpers to put the player at a rank and in a world. The rank thresholds are the original's
 // (Status::checkForLevelUp, DAT_00252b0c, quoted in Reference/research/npc_traffic_ai.md 2.2).
 
@@ -22,7 +23,7 @@ namespace GoF2Remake.Tests
 
         float savedDifficulty;
         int savedFreelanceType, savedFailCount, savedLastFailed;
-        bool savedInCampaign, savedPirateEvents, savedCapitalShips, savedDerelicts;
+        bool savedInCampaign, savedPirateEvents, savedCapitalShips, savedDerelicts, savedConflictZones;
         Vector3? savedMenuCamera;
 
         [SetUp]
@@ -44,8 +45,13 @@ namespace GoF2Remake.Tests
             TrafficPlan.MenuCamera = null;
             if (Settings.PirateEvents) Settings.PirateEvents = false;
             if (Settings.CapitalShips) Settings.CapitalShips = false;
+            savedConflictZones = Settings.ConflictZones;
+            if (savedConflictZones) Settings.ConflictZones = false;
             savedDerelicts = Settings.DerelictWrecks;
             if (savedDerelicts) Settings.DerelictWrecks = false;
+            // No conflict zone (ConflictZones) rolls while building traffic: only where a test puts one.
+            Session.Conflicts = new List<ConflictZone>();
+            Session.ConflictRollAt = float.MaxValue;
         }
 
         [TearDown]
@@ -59,7 +65,10 @@ namespace GoF2Remake.Tests
             TrafficPlan.MenuCamera = savedMenuCamera;
             if (Settings.PirateEvents != savedPirateEvents) Settings.PirateEvents = savedPirateEvents;
             if (Settings.CapitalShips != savedCapitalShips) Settings.CapitalShips = savedCapitalShips;
+            if (Settings.ConflictZones != savedConflictZones) Settings.ConflictZones = savedConflictZones;
             if (Settings.DerelictWrecks != savedDerelicts) Settings.DerelictWrecks = savedDerelicts;
+            Session.Conflicts = new List<ConflictZone>();
+            Session.ConflictRollAt = 0f;
         }
 
         /// <summary>The remake's free play (no story), campaign index 20 (the research tables' "campaign mission 20").</summary>

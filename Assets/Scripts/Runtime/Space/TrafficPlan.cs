@@ -322,7 +322,7 @@ namespace GoF2Remake.Flight
             if (story && system.index == 27 && cm < 0x9e) { local = jumpers = freighters = raiders = 0; raidersOn = terran = vossk = false; }
             // Remake (CapitalShips): now and then a fleet battle (a Terran and a Vossk capital ship with their wings) instead of
             // the single capital ship special.
-            bool fleetBattle = FleetBattleHere(station, system, sysRace, baseSystem, story);
+            bool fleetBattle = FleetBattleHere(db, station, system, sysRace, baseSystem, story);
             if (fleetBattle) terran = vossk = false;
             // Remake mods (Modding.ModCapitalShips): a mod's capital ship of the system's race in the special's place (Terran /
             // Vossk at the "Mod ships in traffic" chance), or in a Nivelian / Midorian system, which has none, at the same 30 %.

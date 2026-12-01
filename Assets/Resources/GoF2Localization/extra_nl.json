@@ -4978,5 +4978,8 @@
   "mbAddRoute": "+ Vluchtwaypoint",
   "mbRouteNote": "Binnenvliegende schepen passeren de waypoints na de poort op volgorde en gaan dan naar hun platform; bij het opstijgen dezelfde weg terug. Zet ze rond muren en pilaren.",
   "gateTraffic": "Verkeer door springpoorten",
-  "gateTrafficHelp": "Af en toe komen er schepen uit de springpoort van de baan of vertrekken ze erdoor, soms een vrachtkonvooi met escorte. In multiplayer telt de instelling van de speler die de baan draait."
+  "gateTrafficHelp": "Af en toe komen er schepen uit de springpoort van de baan of vertrekken ze erdoor, soms een vrachtkonvooi met escorte. In multiplayer telt de instelling van de speler die de baan draait.",
+  "conflictZone": "Conflictgebied: Terraanse en Vossk-vloten in gevecht",
+  "conflictZones": "Conflictgebieden",
+  "conflictZonesHelp": "Met de verbeteringen voor grote schepen: Terraanse en Vossk-vloten vechten in bekende systemen, meestal op hun grens, aangegeven op de sterrenkaart. Uit: af en toe een gevecht in een willekeurige baan."
 }

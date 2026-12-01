@@ -4978,5 +4978,8 @@
   "mbAddRoute": "+ Flug-Wegpunkt",
   "mbRouteNote": "Einfliegende Schiffe passieren die Wegpunkte nach dem Tor der Reihe nach und fliegen dann zu ihrem Landeplatz; beim Start denselben Weg zurück. Setze sie um Wände und Säulen herum.",
   "gateTraffic": "Verkehr durch Sprungtore",
-  "gateTrafficHelp": "Ab und zu kommen Schiffe aus dem Sprungtor des Orbits oder fliegen hindurch davon, manchmal ein Frachterkonvoi mit Begleitschutz. Im Mehrspielermodus zählt die Einstellung des Spielers, der den Orbit betreibt."
+  "gateTrafficHelp": "Ab und zu kommen Schiffe aus dem Sprungtor des Orbits oder fliegen hindurch davon, manchmal ein Frachterkonvoi mit Begleitschutz. Im Mehrspielermodus zählt die Einstellung des Spielers, der den Orbit betreibt.",
+  "conflictZone": "Konfliktzone: Terraner- und Vossk-Flotten im Gefecht",
+  "conflictZones": "Konfliktzonen",
+  "conflictZonesHelp": "Mit den Großkampfschiff-Erweiterungen: Terraner- und Vossk-Flotten kämpfen in bekannten Systemen, meist an ihrer Grenze, auf der Sternenkarte markiert. Aus: ab und zu eine Schlacht in irgendeinem Orbit."
 }

@@ -4978,5 +4978,8 @@
   "mbAddRoute": "+ Punkt trasy lotu",
   "mbRouteNote": "Wlatujące statki mijają punkty po kolei za bramą, potem lecą na swoje lądowisko; przy starcie tą samą drogą z powrotem. Ustaw je wokół ścian i filarów.",
   "gateTraffic": "Ruch przez bramy skokowe",
-  "gateTrafficHelp": "Od czasu do czasu statki wylatują z bramy skokowej orbity lub odlatują przez nią, czasem konwój frachtowców z eskortą. W trybie wieloosobowym liczy się ustawienie gracza prowadzącego orbitę."
+  "gateTrafficHelp": "Od czasu do czasu statki wylatują z bramy skokowej orbity lub odlatują przez nią, czasem konwój frachtowców z eskortą. W trybie wieloosobowym liczy się ustawienie gracza prowadzącego orbitę.",
+  "conflictZone": "Strefa konfliktu: floty Terran i Vossków w walce",
+  "conflictZones": "Strefy konfliktu",
+  "conflictZonesHelp": "Z ulepszeniami okrętów flagowych: floty Terran i Vossków walczą w znanych systemach, najczęściej na swojej granicy, oznaczonych na mapie gwiezdnej. Wyłączone: od czasu do czasu bitwa na dowolnej orbicie."
 }

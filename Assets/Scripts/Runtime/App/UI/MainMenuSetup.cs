@@ -189,6 +189,7 @@ namespace GoF2Remake.UI
                 Bind(id + "Toggle", () => { remakeRulesNext ^= rule; RefreshSavedRuleToggles(); });
             BindRemakeRule("pirateEvents", SavedGameRules.PirateEvents);
             BindRemakeRule("capitalShips", SavedGameRules.CapitalShips);
+            BindRemakeRule("conflictZones", SavedGameRules.ConflictZones);
             BindRemakeRule("derelictWrecks", SavedGameRules.DerelictWrecks);
             BindRemakeRule("khadorSlipstream", SavedGameRules.KhadorSlipstream);
             BindRemakeRule("stasisCradle", SavedGameRules.StasisCradle);

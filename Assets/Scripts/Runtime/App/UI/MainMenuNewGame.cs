@@ -131,7 +131,7 @@ namespace GoF2Remake.UI
                 var anchor = panel.Q("gameOptionsStart");
                 anchor.parent.Insert(anchor.parent.IndexOf(anchor), body);
                 foreach (var name in new[] { "kaamoToggle", "kaamoVipToggle", "kaamoStackingToggle", "medalsToggle", "economyToggle", "blueprintAutocompleteToggle", "cloakBayToggle",
-                                             "pirateEventsToggle", "capitalShipsToggle", "derelictWrecksToggle", "khadorSlipstreamToggle", "stasisCradleToggle", "gateTrafficToggle", "crewToggle" })
+                                             "pirateEventsToggle", "capitalShipsToggle", "derelictWrecksToggle", "khadorSlipstreamToggle", "stasisCradleToggle", "gateTrafficToggle", "crewToggle", "conflictZonesToggle" })
                     if (panel.Q(name) is VisualElement e) left.Add(e);
                 body.Add(left);
                 var right = new VisualElement();
@@ -447,6 +447,7 @@ namespace GoF2Remake.UI
             string ToggleValue(bool on) => on ? X("on", "On") : X("off", "Off");
             RefreshRemakeRule(SavedGameRules.PirateEvents, "pirateEvents", "Pirate outposts and bosses", "Some orbits hold a pirate outpost or a pirate boss with a bounty.");
             RefreshRemakeRule(SavedGameRules.CapitalShips, "capitalShips", "Capital ship enhancements", "Capital ships get escorts and stronger turrets. Carriers and Vossk battleships can be destroyed and docked at.");
+            RefreshRemakeRule(SavedGameRules.ConflictZones, "conflictZones", "Conflict zones", "With capital ship enhancements: Terran and Vossk fleets fight in known systems, most often on their border, marked on the star map. Off: a battle now and then in any orbit.");
             RefreshRemakeRule(SavedGameRules.DerelictWrecks, "derelictWrecks", "Derelict freighters", "Dock with derelict freighters and hack them for cargo.");
             RefreshRemakeRule(SavedGameRules.KhadorSlipstream, "khadorSlipstream", "Khador Slipstream", "Khador offers the Slipstream blueprint on Thynome.");
             RefreshRemakeRule(SavedGameRules.StasisCradle, "stasisCradle", "Ka'ruuk stasis cradle", "Vossk shops sell the Ka'ruuk, which steadies volatile goods in the hold.");

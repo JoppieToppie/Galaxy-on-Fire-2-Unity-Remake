@@ -147,6 +147,9 @@ namespace GoF2Remake.Data
         /// <summary>v17: the Pirate activity board (PirateReports).</summary>
         public List<PirateSighting> pirateSightings;
         public int nextPirateSightingId;
+        /// <summary>(remake) the systems with a fleet battle going on (ConflictZones) and the next roll's playing time.</summary>
+        public List<ConflictZone> conflicts;
+        public float conflictRollAt;
         // version 18: a game without medals (Session.NoMedals; older saves have medals, and a build that knew no version 18
         // would have awarded them)
         public bool noMedals;
@@ -564,6 +567,7 @@ namespace GoF2Remake.Data
                 modGameOptions = new List<string>(Session.ModGameOptions),
                 shipBuilds = Session.ShipBuilds.Select(kv => kv.Key + "|" + kv.Value).ToList(),
                 pirateSightings = new List<PirateSighting>(Session.PirateSightings), nextPirateSightingId = Session.NextPirateSightingId,
+                conflicts = new List<ConflictZone>(Session.Conflicts), conflictRollAt = Session.ConflictRollAt,
                 wasteTons = Session.WasteTons, wasteDry = Session.WasteDry, wasteSinceRare = Session.WasteSinceRare,
                 facilities = new List<Facility>(Session.Facilities), facilitySlots = Session.FacilitySlots,
                 valkyrieStage = Session.ValkyrieStage, valkyrieReadyAt = Session.ValkyrieReadyAt, valkyrieDelivered = (int[])Session.ValkyrieDelivered.Clone(),
@@ -858,6 +862,8 @@ namespace GoF2Remake.Data
             if (NetSession.Active) PirateReports.ApplyShared(GameHooks.SharedPirateBoard?.Invoke());
             else Session.PirateSightings = s.pirateSightings != null ? s.pirateSightings.FindAll(p => p != null) : new List<PirateSighting>();
             Session.NextPirateSightingId = s.nextPirateSightingId;
+            Session.Conflicts = s.conflicts != null ? s.conflicts.FindAll(z => z != null) : new List<ConflictZone>();
+            Session.ConflictRollAt = s.conflictRollAt;
             Session.WasteTons = s.wasteTons;
             Session.WasteDry = s.wasteDry;
             Session.WasteSinceRare = s.wasteSinceRare;

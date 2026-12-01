@@ -28,7 +28,10 @@ namespace GoF2Remake.Data
         /// <summary>Remake (Discord "Random NPCs using jumpgates", 2026-12-01): ships and convoys come and go through the orbit's
         /// jumpgate (World.TrafficGate); off = the original's traffic.</summary>
         GateTraffic = 2048,
-        RemakeContent = PirateEvents | CapitalShips | DerelictWrecks | KhadorSlipstream | StasisCradle | Crew | Facilities | GateTraffic,
+        /// <summary>Remake (Discord "Conflict zones and invasions", 2026-12): single-player fleet battles as known conflict zones
+        /// (Data.ConflictZones); off = the 3 % fleet battle roll per orbit (with the Capital ships rule).</summary>
+        ConflictZones = 4096,
+        RemakeContent = PirateEvents | CapitalShips | DerelictWrecks | KhadorSlipstream | StasisCradle | Crew | Facilities | GateTraffic | ConflictZones,
         All = RemakeContent | CloakBay | BlueprintAutocomplete | Tutorials,
     }
 
@@ -261,6 +264,9 @@ namespace GoF2Remake.Data
         /// <summary>Remake: the Pirate activity board's reports (PirateReports) and the next report's id.</summary>
         public static List<PirateSighting> PirateSightings = new List<PirateSighting>();
         public static int NextPirateSightingId;
+        /// <summary>Remake: the systems with a fleet battle going on (ConflictZones) and the playing time of the next roll.</summary>
+        public static List<ConflictZone> Conflicts = new List<ConflictZone>();
+        public static float ConflictRollAt;
         /// <summary>hints[0x2a] (601, the Terran board), hints 613 (the other boards) and 0x33-0x36 (3232, ships 45-48 at
         /// Quineros) shown, as bits 0 / 1 / 2-5.</summary>
         public static int WantedHints;
@@ -742,6 +748,8 @@ namespace GoF2Remake.Data
             HuntNext = 0;
             PirateSightings = new List<PirateSighting>();
             NextPirateSightingId = 0;
+            Conflicts = new List<ConflictZone>();
+            ConflictRollAt = 0f;
             WantedHints = 0;
             HiddenBlueprintsFound = 0;
             VoidInvasionSystem = VoidInvasionStation = -1;
