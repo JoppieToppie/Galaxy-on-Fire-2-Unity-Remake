@@ -19,20 +19,16 @@ namespace GoF2Remake.Multiplayer
     public partial class NetPlayer
     {
         // ---- Loadout: turrets, weapons, kit builds ---------------------------------------------------------------
-        /// <summary>The turret items in one int: -1 none, else the first in the low 16 bits and the second + 1 in the high 16
-        /// (0 = none), so a single turret is its item index, as before.</summary>
-        public static int PackTurrets(System.Collections.Generic.IList<int> items)
+        /// <summary>Turret items in hardpoint order, including -1 for an empty hardpoint.</summary>
+        public static FixedString512Bytes PackTurrets(IList<int> items)
         {
-            if (items != null && items.Contains(-1)) items = System.Linq.Enumerable.ToList(System.Linq.Enumerable.Where(items, i => i >= 0));   // empty slots (PlayerTurret.TurretItems)
-            if (items == null || items.Count == 0 || items[0] < 0) return -1;
-            int second = items.Count > 1 && items[1] >= 0 ? items[1] + 1 : 0;
-            return (items[0] & 0xffff) | ((second & 0x7fff) << 16);
+            return new FixedString512Bytes(items == null ? "" : string.Join(",", items.Take(44)));
         }
-        public static int[] UnpackTurrets(int packed)
+
+        public static int[] UnpackTurrets(FixedString512Bytes packed)
         {
-            if (packed < 0) return new int[0];
-            int first = packed & 0xffff, second = ((packed >> 16) & 0x7fff) - 1;
-            return second >= 0 ? new[] { first, second } : new[] { first };
+            if (packed.Length == 0) return System.Array.Empty<int>();
+            return packed.ToString().Split(',').Select(part => int.TryParse(part, out int item) && item >= 0 ? item : -1).ToArray();
         }
         /// <summary>The mounted primary and secondary weapons, "p,p|s,s" (PackWeapons): a kit ship shows them as models
         /// (Modding.ModHardpoints), on its model in space and in the hangar (NetHangar).</summary>
@@ -87,12 +83,12 @@ namespace GoF2Remake.Multiplayer
             return list;
         }
         /// <summary>The packed turret items as equipment stacks (PlayerTurret.BuildStatic).</summary>
-        public static ItemStack[] TurretStacks(int packed)
+        public static ItemStack[] TurretStacks(FixedString512Bytes packed)
         {
             var items = UnpackTurrets(packed);
-            var stacks = new ItemStack[items.Length];
-            for (int i = 0; i < items.Length; i++) stacks[i] = new ItemStack(items[i], 1);
-            return stacks;
+            var stacks = new List<ItemStack>(items.Length);
+            for (int i = 0; i < items.Length; i++) if (items[i] >= 0) stacks.Add(new ItemStack(items[i], 1) { slot = i + 1 });
+            return stacks.ToArray();
         }
     }
 }

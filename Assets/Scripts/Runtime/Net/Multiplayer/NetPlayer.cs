@@ -181,7 +181,7 @@ namespace GoF2Remake.Multiplayer
             level.Layout != null && level.Docking.Target?.DockingType == ObjectDocking.ConstructionSite
             ? NetPlayerStations.StationAt(level.Layout.stationIndex)?.id ?? -1 : IsOwner ? -1 : constructionDockProject.Value;
         readonly NetworkVariable<bool> atObject = new NetworkVariable<bool>(false, Read, Write);   // docked at an object (ObjectDocking)
-        readonly NetworkVariable<int> turretItem = new NetworkVariable<int>(-1, Read, Write);   // the mounted turrets (PackTurrets)
+        readonly NetworkVariable<FixedString512Bytes> turretItem = new NetworkVariable<FixedString512Bytes>(default, Read, Write);   // the mounted turrets (PackTurrets)
         readonly NetworkVariable<FixedString128Bytes> weapons = new NetworkVariable<FixedString128Bytes>(default, Read, Write);   // primaries | secondaries (PackWeapons)
         readonly NetworkVariable<FixedString512Bytes> build = new NetworkVariable<FixedString512Bytes>(default, Read, Write);   // a kit ship's build (BuildText)
         readonly NetworkVariable<bool> hangarRun = new NetworkVariable<bool>(false, Read, Write);   // runs its hangar's NPC ships (NetHangar)
@@ -756,7 +756,7 @@ namespace GoF2Remake.Multiplayer
             ship.OnValueChanged += (_, s) => { if (target != null) target.netShipIndex = s; BuildModel(s); };   // the class scanner reads it
             // Docked = repaired (the pose stream stops there, so its last hull would linger until the next launch's first pose).
             place.OnValueChanged += (_, now) => { if (now != (byte)Place.Space) { look.hull = WireQuant.Fraction(1f); hasPose = false; } };
-            turretItem.OnValueChanged += (_, _) => BuildTurret();
+            turretItem.OnValueChanged += (_, _) => { if (!IsOwner) BuildModel(ship.Value); };
             weapons.OnValueChanged += (_, _) => BuildTurret();
             build.OnValueChanged += (_, _) => BuildModel(ship.Value);
 
@@ -770,9 +770,9 @@ namespace GoF2Remake.Multiplayer
             target.maxHp = 100f;
             // This player's weapons hitting them count toward them being this player's enemy too (NetAggression, both ways); an NPC's shot
             // relayed by this orbit's authority isn't.
-            target.RemoteDamage = (amount, hitVector, byNpc, shieldFactor) => { if (!byNpc) NetAggression.Hit(OwnerClientId, amount); HitUpRpc(amount, hitVector, byNpc, shieldFactor, -1, 0, 0); };
+            target.RemoteDamage = (amount, hitVector, byNpc, shieldFactor) => { if (!byNpc) NetAggression.Hit(OwnerClientId, amount); HitUpRpc(amount, hitVector, byNpc, shieldFactor, -1, 0, 0, target.LocalImpact.HasValue, target.LocalImpact.GetValueOrDefault()); };
             target.RemoteHit = (amount, hitVector, byNpc, shieldFactor, weaponItem, sourceObjectId, shotId) =>
-            { if (!byNpc) NetAggression.Hit(OwnerClientId, amount); HitUpRpc(amount, hitVector, byNpc, shieldFactor, weaponItem, sourceObjectId, shotId); };
+            { if (!byNpc) NetAggression.Hit(OwnerClientId, amount); HitUpRpc(amount, hitVector, byNpc, shieldFactor, weaponItem, sourceObjectId, shotId, target.LocalImpact.HasValue, target.LocalImpact.GetValueOrDefault()); };
             target.RemoteEmp = emp => { NetAggression.Hit(OwnerClientId, emp); EmpUpRpc(emp); };
             target.RemoteHeal = points => HealUpRpc(points);   // a squadmate's repair beam (NetPlayerEquipment)
             ApplyName();
@@ -1088,7 +1088,7 @@ namespace GoF2Remake.Multiplayer
             if (missionHeld.Value != held) missionHeld.Value = held;
             if (loadoutWatch.Changed(NetGame.Db, Session.Equipment))   // everything TurretItems / PackWeapons read (Hangar.MountOrder)
             {
-                int turretNow = PackTurrets(PlayerTurret.TurretItems(NetGame.Db, Session.Equipment));   // also changed in the hangar
+                var turretNow = PackTurrets(PlayerTurret.TurretItems(NetGame.Db, Session.Equipment));   // also changed in the hangar
                 if (turretItem.Value != turretNow) turretItem.Value = turretNow;
                 string weaponsNow = PackWeapons(NetGame.Db, Session.Equipment);   // also changed in the hangar
                 if (weapons.Value.ToString() != weaponsNow) weapons.Value = weaponsNow;

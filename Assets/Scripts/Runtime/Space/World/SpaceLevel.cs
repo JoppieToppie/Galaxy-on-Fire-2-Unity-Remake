@@ -481,7 +481,7 @@ namespace GoF2Remake.World
             SystemJump.ApplyArrivalFailure(station, Health);
             if (Navigation != null) Health.Hit += Navigation.InterruptDrive;   // remake: a hit drops a cruise drive
             if (Player.visualModel != null)   // NPC shots hit its real shape (with Original ship collision its cube)
-                HullCollision.Attach(Player.visualModel.gameObject, Health.Target, null, HullCollision.FlyableShip(Session.ShipIndex));
+                HullCollision.AttachShip(Player.visualModel.gameObject, Health.Target, null, HullCollision.FlyableShip(Session.ShipIndex), Session.ShipIndex, PlayerTurret.TurretItems(db, Session.Equipment));
             Collision = Player.gameObject.AddComponent<PlayerCollision>();
             Collision.Setup(Health, chase, Mining);
             Collision.wormhole = Wormhole;

@@ -82,8 +82,9 @@ namespace GoF2Remake.Multiplayer
         /// other's line of fire), a finite damage up to NetGuard.MaxDamage, at its rate. (A direct RPC to the owner let a
         /// modified client destroy any player anywhere, or send NaN damage.)</summary>
         [Rpc(SendTo.Server)]
-        void HitUpRpc(float amount, Vector3 hitVector, bool byNpc, float shieldFactor, int weaponItem, ulong sourceObjectId, uint shotId, RpcParams rpc = default)
+        void HitUpRpc(float amount, Vector3 hitVector, bool byNpc, float shieldFactor, int weaponItem, ulong sourceObjectId, uint shotId, bool hasImpact, Vector3 impact, RpcParams rpc = default)
         {
+            if (hasImpact && !NetGuard.Finite(impact)) return;
             ulong shooter = rpc.Receive.SenderClientId;
             if (shooter == OwnerClientId || !NetRateLimit.Allow(shooter, NetRateLimit.Kind.Hit)) return;
             if (shotId != 0 && (sourceObjectId == 0 || NetShotRegistry.IsCanceled(sourceObjectId, shotId))) return;
@@ -119,11 +120,11 @@ namespace GoF2Remake.Multiplayer
                 NetState.Instance.NoteHit(NetworkObjectId, shooter);
                 NetState.Instance.NoteBountyCombatHit(this, by);
             }
-            HitRpc(amount, hitVector, byNpc, shooter, shieldFactor, weaponItem);
+            HitRpc(amount, hitVector, byNpc, shooter, shieldFactor, weaponItem, hasImpact, impact);
         }
         /// <summary>The checked hit (HitUpRpc): this player's own ship takes it; destroyed by a player = a notice for everyone.</summary>
         [Rpc(SendTo.Owner, InvokePermission = RpcInvokePermission.Server)]
-        void HitRpc(float amount, Vector3 hitVector, bool byNpc, ulong shooter, float shieldFactor, int weaponItem)
+        void HitRpc(float amount, Vector3 hitVector, bool byNpc, ulong shooter, float shieldFactor, int weaponItem, bool hasImpact, Vector3 impact)
         {
             var own = level != null && level.Health != null ? level.Health.Target : null;
             if (own == null) return;
@@ -139,7 +140,10 @@ namespace GoF2Remake.Multiplayer
             var item = weaponItem >= 0 ? GoF2Remake.Data.Database.Shared.Item(weaponItem) : null;
             var damageType = item != null ? (DamageType)Mathf.Clamp(item.Attr(Gun.DamageTypeAttr), 0, 2) : DamageType.None;
             own.lastPlayerWeapon = byNpc ? -1 : weaponItem;
-            own.Damage(amount, byNpc, hitVector, shieldFactor, damageType);
+            var previousImpact = own.LocalImpact;
+            own.LocalImpact = hasImpact ? impact : (Vector3?)null;
+            try { own.Damage(amount, byNpc, hitVector, shieldFactor, damageType); }
+            finally { own.LocalImpact = previousImpact; }
             if (alive && !own.Alive && !byNpc && NetState.Instance != null)
                 NetState.Instance.DestroyedByRpc(shooter);
         }

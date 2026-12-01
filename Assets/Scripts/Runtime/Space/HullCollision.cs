@@ -214,6 +214,28 @@ namespace GoF2Remake.Flight
             return body;
         }
 
+        public static HullBody AttachShip(GameObject model, Target target, Obstacle obstacle, bool flyable, int ship, IReadOnlyList<int> turretItems, GoF2Remake.Modding.ModShipKits.Build kit = null)
+        {
+            if (model == null || target == null || Suppressed) return null;
+            target.ConfigureMounts(model, ship, turretItems, kit);
+            var body = Attach(model, target, obstacle, flyable, target.Mounts != null);
+            if (body == null || target.Mounts == null) return body;
+            foreach (var m in target.Mounts)
+            {
+                if (m.collider != null) continue;
+                var go = new GameObject(m.Name) { layer = HullLayer };
+                go.transform.SetParent(model.transform, false);
+                go.transform.localPosition = m.localPosition;
+                var c = go.AddComponent<SphereCollider>();
+                c.radius = m.mount.HitRadiusUnits * 0.05f;
+                m.collider = c;
+                body.mountColliders.Add(c);
+                bodies[c] = body;
+            }
+            InvalidateGeometry();
+            return body;
+        }
+
         /// <summary>LOD 0's shape: not a lower LOD, not an additive / light / engine-glow layer, readable.</summary>
         static bool IsHullMesh(MeshFilter mf)
         {
@@ -293,6 +315,7 @@ namespace GoF2Remake.Flight
         public static bool Shown(Collider c)
         {
             if (c == null || !c.enabled) return false;
+            if (c is SphereCollider) return c.gameObject.activeInHierarchy;
             var t = c.transform.parent;
             var r = t != null ? t.GetComponent<Renderer>() : null;
             if (r == null || !r.enabled) return false;

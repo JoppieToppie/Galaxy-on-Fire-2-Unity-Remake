@@ -159,7 +159,7 @@ namespace GoF2Remake.Flight
                 rate = curve != null ? ChorusCurve(curve, fwd / top) : ChorusRecoveryAccel;                    // DRIFT RECOVERING
                 // The input's size scales the rate, not the target (1 with no input); LinearAccelX on every state.
                 rate *= perMs * accelScale * (thrust == 0f ? 1f : Mathf.Abs(thrust));
-                fwd = Mathf.MoveTowards(fwd, target, rate * dtMs);
+                fwd = LimitForwardAcceleration(fwd, Mathf.MoveTowards(fwd, target, rate * dtMs), ForwardThrustFraction);
                 // Sideways and up / down (a drift's slide, a hit) fade together, by the whole speed's curve.
                 var side = new Vector2(v.x, v.y);
                 float sm = side.magnitude;

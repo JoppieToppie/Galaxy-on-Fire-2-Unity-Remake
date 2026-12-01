@@ -87,7 +87,14 @@ namespace GoF2Remake.Multiplayer
         /// <summary>Docked at an object in space (ObjectDocking.PlayerDocked): NPC hits x0.75, like the local player's.</summary>
         public bool DockedAtObject => atObject.Value;
         /// <summary>The turret item on the ship (-1 = none): shown on its model in space and in the hangar (NetHangar).</summary>
-        public int TurretItem => turretItem.Value < 0 ? -1 : turretItem.Value & 0xffff;
+        public int TurretItem
+        {
+            get
+            {
+                foreach (int item in TurretItems) if (item >= 0) return item;
+                return -1;
+            }
+        }
         /// <summary>Every turret item on the ship, in mount order (remake: a custom ship can carry two).</summary>
         public int[] TurretItems => UnpackTurrets(turretItem.Value);
         // ---- Roles, squads, factions and the pilot card ----------------------------------------------------------

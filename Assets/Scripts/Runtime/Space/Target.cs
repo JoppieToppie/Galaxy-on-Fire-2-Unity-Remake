@@ -48,6 +48,84 @@ namespace GoF2Remake.Flight
         public bool isShip;
         /// <summary>Multiplayer (NetPlayer): the database ship another player flies, -1 = not a player's ship (an NPC's comes from
         /// its spawn spec). A class scanner reads the ship's class from it (Modding.ShipClassRules).</summary>
+        public sealed class MountHealth
+        {
+            public Data.WeaponMount mount;
+            public int slot, health;
+            public Vector3 localPosition;
+            public SphereCollider collider;
+            public string Name => string.Format(mount.slotType == 3 ? Data.Localization.Extra("hudEngineNumber", "Engine {0}") : Data.Localization.Extra("hudTurretNumber", "Turret {0}"), slot + 1);
+        }
+
+        public System.Collections.Generic.List<MountHealth> Mounts { get; private set; }
+        public Transform MountFrame { get; private set; }
+        public float ForwardThrustFraction { get; private set; } = 1f;
+        public Vector3? LocalImpact { get; set; }
+
+        public void ConfigureMounts(GameObject model, int ship, IReadOnlyList<int> turretItems, GoF2Remake.Modding.ModShipKits.Build kit)
+        {
+            if (MountFrame == model.transform && Mounts != null) return;
+            MountFrame = model.transform;
+            Mounts = null;
+            ForwardThrustFraction = 1f;
+            if (ship < 0 || Data.Database.Shared == null) return;
+            for (int type = 2; type <= 3; type++)
+            {
+                var mounts = kit == null ? Data.Database.Shared.MountsOf(ship, type) : GoF2Remake.Modding.ModShipKits.MountsShown(Data.Database.Shared, ship, type, kit);
+                for (int i = 0; i < mounts.Count && (type == 3 || i < (turretItems?.Count ?? 0)); i++)
+                {
+                    var m = mounts[i];
+                    if (m.subsystemHp <= 0 || (type == 2 && turretItems[i] < 0)) continue;
+                    Mounts ??= new System.Collections.Generic.List<MountHealth>();
+                    Mounts.Add(new MountHealth { mount = m, slot = i, health = m.subsystemHp, localPosition = WeaponSystem.MountToLocal(m) });
+                }
+            }
+        }
+
+        public MountHealth TurretMount(int slot) => Mounts?.Find(m => m.mount.slotType == 2 && m.slot == slot);
+
+        public void DamageAt(Vector3? localPoint, float amount, bool byNpc, Vector3 direction, float shieldFactor, DamageType type)
+        {
+            var previous = LocalImpact;
+            LocalImpact = localPoint;
+            try { Damage(amount, byNpc, direction, shieldFactor, type); }
+            finally { LocalImpact = previous; }
+        }
+
+        public void RepairMounts()
+        {
+            if (Mounts == null) return;
+            foreach (var m in Mounts) m.health = m.mount.subsystemHp;
+            ForwardThrustFraction = 1f;
+        }
+
+        void DamageMount(int damage)
+        {
+            if (damage <= 0 || !LocalImpact.HasValue || Mounts == null) return;
+            var point = LocalImpact.Value;
+            MountHealth nearest = null;
+            float best = float.PositiveInfinity;
+            foreach (var m in Mounts)
+            {
+                float radius = m.mount.HitRadiusUnits * 0.05f;
+                float distance = (point - m.localPosition).sqrMagnitude;
+                if (distance > radius * radius * 1.001f || distance >= best) continue;
+                nearest = m;
+                best = distance;
+            }
+            if (nearest == null || nearest.health <= 0) return;
+            nearest.health = Mathf.Max(0, nearest.health - damage);
+            if (nearest.health > 0 || nearest.mount.slotType != 3) return;
+            float live = 0f, total = 0f;
+            foreach (var m in Mounts)
+            {
+                if (m.mount.slotType != 3) continue;
+                total += m.mount.ForwardWeight;
+                if (m.health > 0) live += m.mount.ForwardWeight;
+            }
+            ForwardThrustFraction = total > 0f ? live / total : 1f;
+        }
+
         [NonSerialized] public int netShipIndex = -1;
         /// <summary>Fitted cloak generator signature, independent of active cloaking (NetPlayer).</summary>
         [NonSerialized] public bool passiveStealthGenerator;
@@ -295,6 +373,7 @@ namespace GoF2Remake.Flight
                 double lost = hullBefore - DamageHullFraction();
                 if (lost > 0d) HullDamageApplied(this, lost, byNpc);
             }
+            DamageMount(dmg);
             Damaged?.Invoke(this, dmg, byNpc);
             if (dead && SaveFromDeath != null && SaveFromDeath()) dead = false;   // the player's emergency system
             if (dead) { killedByNpc = byNpc; Die(true); }

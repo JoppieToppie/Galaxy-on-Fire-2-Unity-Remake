@@ -184,6 +184,12 @@ namespace GoF2Remake.Data
         public float[] glowColor, glowSize, turretUp;
         public string glowShape;
         /// <summary>Per-mount turret model scale; multiplies the weapon's own turret scale. 1 = unchanged, up to 1000.</summary>
+        // Opt-in destructible turret or exhaust mount. Distances use the mount's game units.
+        public int subsystemHp;
+        public float subsystemRadius;
+        public float thrustWeight;
+        public float HitRadiusUnits => subsystemRadius > 0f ? subsystemRadius : 100f;
+        public float ForwardWeight => thrustWeight > 0f ? thrustWeight : 1f;
         public float turretScale = 1f;
         public float TurretScale => turretScale <= 0f || float.IsNaN(turretScale) || float.IsInfinity(turretScale) ? 1f : Mathf.Clamp(turretScale, 0.01f, 1000f);
 

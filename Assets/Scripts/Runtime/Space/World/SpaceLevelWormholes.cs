@@ -368,7 +368,7 @@ namespace GoF2Remake.World
             // Remake mods: the exhaust style of the ship's build (ModExhausts; before the exhaust particles, which it replaces).
             if (PlayerHull.OwnEngines(db)) Modding.ModExhausts.Apply(db, shipIndex, model, Modding.ModShipKits.PlayerBuild(shipIndex));
             ctrl.visualModel = model.transform;
-            if (Health != null) HullCollision.Attach(model, Health.Target, null, HullCollision.FlyableShip(shipIndex));
+            if (Health != null) HullCollision.AttachShip(model, Health.Target, null, HullCollision.FlyableShip(shipIndex), shipIndex, PlayerTurret.TurretItems(Database.Shared, Session.Equipment));
 
             var ship = db.Ship(shipIndex);
             var equipment = new System.Collections.Generic.List<ItemData>();

@@ -168,6 +168,34 @@ namespace GoF2Remake.UI
             return t;
         }
 
+        readonly Button subsystemButton;
+        readonly Label subsystemMarker;
+        Target subsystemHost;
+        int selectedMount = -1;
+
+        Vector3 SelectedAim(Target target, Vector3 fallback)
+        {
+            if (target == null || target != subsystemHost || selectedMount < 0 || target.Mounts == null || selectedMount >= target.Mounts.Count) return fallback;
+            return target.MountFrame.TransformPoint(target.Mounts[selectedMount].localPosition);
+        }
+
+        void UpdateSubsystem(Target host, Camera cam, Vector2 origin, Vector2 centre)
+        {
+            if (host != subsystemHost) { subsystemHost = host; selectedMount = -1; }
+            bool available = host != null && host.Mounts != null && host.Mounts.Count > 0;
+            subsystemButton.style.display = available ? DisplayStyle.Flex : DisplayStyle.None;
+            if (available && selectedMount >= host.Mounts.Count) selectedMount = -1;
+            bool selected = available && selectedMount >= 0;
+            if (available) subsystemButton.text = selected ? host.Mounts[selectedMount].Name : Localization.Extra("hudSubsystem", "Select subsystem");
+            bool shown = false;
+            if (selected && Project(cam, SelectedAim(host, host.transform.position), origin, centre, out var p, out _))
+            {
+                Place(subsystemMarker, p.x - 6f, p.y - 10f);
+                shown = true;
+            }
+            subsystemMarker.style.display = shown ? DisplayStyle.Flex : DisplayStyle.None;
+        }
+
         VisualElement leadMark;
         WeaponSystem leadWeapons;
 
@@ -183,7 +211,7 @@ namespace GoF2Remake.UI
                 if (leadWeapons != null) foreach (var g in leadWeapons.Guns) if (!g.isSecondary && !g.isBeam && g.speedUnitsPerMs > 0f) { gun = g; break; }
                 if (gun != null)
                 {
-                    var at = TurretTargeting.Intercept(locked, locked.transform.position, health.transform.position, gun.speedUnitsPerMs, gun.lifetimeMs);
+                    var at = TurretTargeting.Intercept(locked, SelectedAim(locked, locked.transform.position), health.transform.position, gun.speedUnitsPerMs, gun.lifetimeMs);
                     if (Project(cam, at, origin, centre, out var p, out _))
                     {
                         Place(leadMark, p.x, p.y);
@@ -206,6 +234,20 @@ namespace GoF2Remake.UI
             lockRing.parent?.Add(leadMark);
             lockPlate = root.Q("lockPlate");
             lockClass = root.Q("lockClass");
+            subsystemButton = new Button(() =>
+            {
+                int count = subsystemHost?.Mounts?.Count ?? 0;
+                selectedMount = selectedMount + 1 < count ? selectedMount + 1 : -1;
+            });
+            subsystemButton.style.display = DisplayStyle.None;
+            subsystemButton.RegisterCallback<PointerDownEvent>(e => e.StopPropagation());
+            subsystemButton.RegisterCallback<ClickEvent>(e => e.StopPropagation());
+            lockPlate.Add(subsystemButton);
+            subsystemMarker = new Label("?") { pickingMode = PickingMode.Ignore };
+            subsystemMarker.style.position = Position.Absolute;
+            subsystemMarker.style.color = Color.cyan;
+            subsystemMarker.style.display = DisplayStyle.None;
+            lockRing.parent?.Add(subsystemMarker);
             lockOre = root.Q<Label>("lockOre");
             statusPanel = root.Q("statusPanel");
             shieldRow = root.Q("shieldRow");
@@ -385,6 +427,7 @@ namespace GoF2Remake.UI
                 var locked = radar.Locked;
                 // Damage can arrive after CombatRadar.Update but before the HUD paints this frame.
                 if (locked != null && (!locked.Targetable || locked.cloaked || !radar.Detects(locked))) locked = null;
+                UpdateSubsystem(drawLock && plateFree ? locked : null, cam, origin, centre);
                 bool scannerLead = radar?.ScanLead == true;
                 DrawLeadMarkers(drawLock && scannerLead ? radar : null, cam, origin, centre);
                 UpdateLead(drawLock && !scannerLead ? locked : null, health, cam, origin, centre);
@@ -397,7 +440,7 @@ namespace GoF2Remake.UI
                     // when the mining / navigation view wrote its own text on the shared plate meanwhile (an asteroid's ore or a
                     // planet's name stayed on the ship's plate).
                     int pct = Mathf.RoundToInt(locked.HullFraction * 100f);
-                    // Remake mods (a scanner's "scanShip"): its hull after the name, "Pirate · Phantom 85%".
+                    // Remake mods (a scanner's "scanShip"): its hull after the name, "Pirate � Phantom 85%".
                     int hull = radar.ShipScan ? locked.shipType : -1;
                     string status = locked.PlateStatus?.Invoke();   // remake (Data.Crew): what a crew pilot is doing
                     if (locked != plateTarget || pct != platePct || locked.displayName != plateName || locked.race != plateRace || hull != plateHull || lockOre.text != plateText
@@ -406,9 +449,9 @@ namespace GoF2Remake.UI
                         plateStatus = status;
                         plateTarget = locked; platePct = pct; plateName = locked.displayName; plateRace = locked.race; plateHull = hull;
                         string who = string.IsNullOrEmpty(locked.displayName) ? RaceName(locked.race) : locked.displayName;
-                        if (hull >= 0) who = $"{who} · {GameNames.Ship(hull)}";
+                        if (hull >= 0) who = $"{who} � {GameNames.Ship(hull)}";
                         lockOre.text = locked.plateNameOnly && !string.IsNullOrEmpty(locked.displayName) ? who : $"{who} {pct}%";
-                        if (!string.IsNullOrEmpty(status)) lockOre.text += $" · {status}";
+                        if (!string.IsNullOrEmpty(status)) lockOre.text += $" � {status}";
                         plateText = lockOre.text;
                         plateIcon = locked.plateNoIcon ? null
                             : Modding.ModRaces.Is(locked.race) ? Modding.ModRaces.Icon(locked.race) ?? RaceTex(Standing.Look(locked.race))   // remake mods: a faction's emblem
@@ -432,6 +475,7 @@ namespace GoF2Remake.UI
             }
             if (!show)
             {
+                UpdateSubsystem(null, cam, default, default);
                 HideLeadMarkers(0);
                 leadMark.EnableInClassList("lead-mark--shown", false);
                 leadMotion.Reset();
@@ -483,7 +527,7 @@ namespace GoF2Remake.UI
                 weapons.CollectLeadProfiles(leadProfiles);
                 if (leadProfiles.Count > 0)
                 {
-                    var aim = TurretTargeting.CombatAimPoint(target, weapons.transform.position);
+                    var aim = SelectedAim(target, TurretTargeting.CombatAimPoint(target, weapons.transform.position));
                     foreach (var profile in leadProfiles)
                     {
                         Vector3 point;

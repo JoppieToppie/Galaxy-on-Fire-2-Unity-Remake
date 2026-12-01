@@ -41,8 +41,11 @@ namespace GoF2Remake.Flight
         /// <summary>NPC navigation uses obstacle geometry regardless of the player's ship-collision preference.</summary>
         public bool NavigationActive => Active && obstacle != null;
 
+        internal readonly List<SphereCollider> mountColliders = new List<SphereCollider>();
+
         void OnDestroy()
         {
+            foreach (var c in mountColliders) if (c != null) HullCollision.Forget(c);
             HullCollision.ForgetBody(this);
             foreach (var c in colliders) if (c != null) HullCollision.Forget(c);
         }

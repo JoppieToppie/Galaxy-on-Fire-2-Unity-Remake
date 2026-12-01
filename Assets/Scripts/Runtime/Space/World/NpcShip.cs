@@ -676,7 +676,7 @@ namespace GoF2Remake.World
             // Remake: shots hit its real shape and the player slides along it (HullCollision); NPCs steer by that mesh when available.
             // A fighter (not a freighter, a fixed object such as the battleship or a capital ship, nor a turret) is a flyable
             // ship: Original ship collision hits it on its cube (HullBody.flyableShip).
-            if (modelGo != null) HullCollision.Attach(modelGo, Target, obstacle, !IsFreighter && !IsFixed && !IsTurret && HullCollision.FlyableShip(spec.ship));
+            if (modelGo != null) HullCollision.AttachShip(modelGo, Target, obstacle, !IsFreighter && !IsFixed && !IsTurret && HullCollision.FlyableShip(spec.ship), Target.shipType, spec.turretItems ?? db.NpcTurretsOf(spec.ship));
             // Native asteroid destruction for explicitly classified large ships; no player-style push-out.
             AsteroidVolumeCollision.Attach(gameObject, database, spec.ship, Target, obstacle, modelGo);
             if (spec.deadButSelectable) ShowWreckAtEnd();
@@ -836,6 +836,8 @@ namespace GoF2Remake.World
             if (modelGo != null) { modelGo.SetActive(true); model.localRotation = Quaternion.identity; }
             if (wreck != null) Destroy(wreck);
             if (obstacle != null) obstacle.volumes = CollisionVolume.ForFreighter(Spec.ship, Spec.race);
+            previousFlightVelocity = Vector3.zero;
+            Target.RepairMounts();
             Target.Revive();
             lastHull = Hp.hull;
             damageSinceBoost = 0;
@@ -884,7 +886,31 @@ namespace GoF2Remake.World
         float bountyEscapeCharge;
         bool bountyEscapeAnnounced;
 
+        internal float CapitalEngineFraction = 1f;
+        internal bool HasCapitalEngines;
+        Vector3 previousFlightVelocity;
+
         void Update()
+        {
+            if (Target == null || (Target.Mounts == null && !HasCapitalEngines)) { UpdateShip(); return; }
+            float dt = Time.deltaTime;
+            if (dt <= 0f) return;
+            var start = transform.position;
+            UpdateShip();
+            if (Current != State.Fly || !Target.Alive) { previousFlightVelocity = Vector3.zero; return; }
+            var velocity = (transform.position - start) / dt;
+            var axis = transform.forward;
+            float after = Vector3.Dot(velocity, axis);
+            float allowed = FlightModel.LimitForwardAcceleration(Vector3.Dot(previousFlightVelocity, axis), after, Target.ForwardThrustFraction * CapitalEngineFraction);
+            if (allowed < after)
+            {
+                velocity += axis * (allowed - after);
+                transform.position = start + velocity * dt;
+            }
+            previousFlightVelocity = velocity;
+        }
+
+        void UpdateShip()
         {
             EngineVoices.Tick();   // once a frame for all ships: the three loudest loops of each engine event
             float dtMs = Time.deltaTime * 1000f;

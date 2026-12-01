@@ -121,6 +121,7 @@ namespace GoF2Remake.Modding
         }
         static WeaponMount Copy(WeaponMount m) => new WeaponMount
         {
+            subsystemHp = m.subsystemHp, subsystemRadius = m.subsystemRadius, thrustWeight = m.thrustWeight,
             slotType = m.slotType, upsideDown = m.upsideDown, position_engine = (int[])m.position_engine?.Clone(),
             turretAngles = (float[])m.turretAngles?.Clone(), glowColor = (float[])m.glowColor?.Clone(),
             glowSize = (float[])m.glowSize?.Clone(), glowShape = m.glowShape, turretUp = (float[])m.turretUp?.Clone(),
@@ -331,7 +332,7 @@ namespace GoF2Remake.Modding
                 string at = ModJson.Where(e, file);
                 if (!(e is JObject o)) { Report(mod, $"{at}: each subsystem must be an object {{ \"kind\", \"position_engine\" }}"); continue; }
                 var p = new CapitalSubsystem { kind = (ModJson.Str(o, "kind") ?? defaultKind).ToLowerInvariant(), name = ModJson.Str(o, "name"), model = ModJson.Str(o, "model") };
-                if (p.kind != "turret" && p.kind != "object" && p.kind != "hangar") { Report(mod, $"{at}: \"kind\" must be \"turret\", \"object\" or \"hangar\""); continue; }
+                if (p.kind != "turret" && p.kind != "object" && p.kind != "hangar" && p.kind != "engine") { Report(mod, $"{at}: \"kind\" must be \"turret\", \"object\" or \"hangar\" or \"engine\""); continue; }
                 if (!((ModJson.Get(o, "position_engine") ?? ModJson.Get(o, "position")) is JArray pos) || pos.Count < 3) { Report(mod, $"{at}: a subsystem needs \"position_engine\": [x, y, z]"); continue; }
                 p.position = new Vector3((float)pos[0], (float)pos[1], (float)pos[2]);
                 if (ModJson.Get(o, "turretUp") is JArray up && up.Count >= 3) p.up = new Vector3((float)up[0], (float)up[1], (float)up[2]);
@@ -351,6 +352,12 @@ namespace GoF2Remake.Modding
                 p.shields = ModJson.Get(o, "shields") is JValue sh && sh.Type == JTokenType.Boolean && (bool)sh;
                 float F(string k, float def) => ModJson.Get(o, k) is JValue v && (v.Type == JTokenType.Float || v.Type == JTokenType.Integer) ? (float)v : def;
                 p.weakspot = F("weakspot", 0f); p.bonus = F("bonus", 0f); p.shield = Mathf.Max(0f, F("shield", 0f)); p.scale = F("scale", 1f); p.radius = F("radius", -1f);
+                if (p.kind == "engine")
+                {
+                    p.thrustWeight = F("thrustWeight", 1f);
+                    if (!(p.thrustWeight > 0f) || float.IsInfinity(p.thrustWeight) || string.Equals(p.model, "none", System.StringComparison.OrdinalIgnoreCase))
+                    { Report(mod, $"{at}: an engine needs a hittable model and a positive thrustWeight"); continue; }
+                }
                 p.everyMs = Mathf.Max(3f, F("every", 25f)) * 1000f;
                 p.perWave = Mathf.Max(1, ModJson.Int(o, "perWave", 2, file));
                 p.maxAlive = Mathf.Max(1, ModJson.Int(o, "maxAlive", 6, file));

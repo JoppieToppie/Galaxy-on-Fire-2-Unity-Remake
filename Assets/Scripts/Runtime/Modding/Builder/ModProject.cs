@@ -159,6 +159,7 @@ namespace GoF2Remake.Modding
 
         public static WeaponMount Copy(WeaponMount m) => new WeaponMount
         {
+            subsystemHp = m.subsystemHp, subsystemRadius = m.subsystemRadius, thrustWeight = m.thrustWeight,
             slotType = m.slotType, upsideDown = m.upsideDown, turretScale = m.turretScale,
             position_engine = m.position_engine != null ? (int[])m.position_engine.Clone() : new int[3],
             turretAngles = m.turretAngles != null ? (float[])m.turretAngles.Clone() : null,
@@ -434,6 +435,12 @@ namespace GoF2Remake.Modding
             if (m.slotType == 3 && EngineGlowShape.Normalize(m.glowShape) != "round") e["glowShape"] = EngineGlowShape.Normalize(m.glowShape);
             if (m.outline != null && m.outline.Length >= 6) e["outline"] = Floats(m.outline, 1);
             if (m.builtIn) e["builtIn"] = true;
+            if (m.slotType == 2 || m.slotType == 3)
+            {
+                if (m.subsystemHp > 0) e["subsystemHp"] = m.subsystemHp;
+                if (m.subsystemRadius > 0f) e["subsystemRadius"] = m.subsystemRadius;
+                if (m.slotType == 3 && m.thrustWeight > 0f) e["thrustWeight"] = m.thrustWeight;
+            }
             if (m.slotType == 2 && !Mathf.Approximately(m.TurretScale, 1f)) e["turretScale"] = (float)Math.Round(m.TurretScale, 4);
             if (m.direction != null && m.direction.Length >= 3) e["direction"] = Floats(m.direction, 3);
             if (m.rotation != null && m.rotation.Length >= 3) e["rotation"] = Floats(m.rotation, 3);
