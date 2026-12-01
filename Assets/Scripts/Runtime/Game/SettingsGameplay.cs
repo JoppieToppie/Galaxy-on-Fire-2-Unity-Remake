@@ -294,7 +294,7 @@ namespace GoF2Remake.Data
         /// time, who level up and die for good; off = the original's bar wingmen only. Per game; single player only.</summary>
         /// <summary>Remake (the user's request 2026-11-30, crew in multiplayer): in a session the session's rule "crew" (on by
         /// default; the crew fly as the player's wingmen, which every game already sees), else the game's own rule.</summary>
-        public static bool CrewRule { get => NetSession.Active ? Rule(R.SessionCrew, "sessionCrew", true) : HasSavedRule(SavedGameRules.Crew); set => SetSavedRule(SavedGameRules.Crew, value); }
+        public static bool CrewRule { get => Modding.ModContent.CrewRules.enabled && (NetSession.Active ? Rule(R.SessionCrew, "sessionCrew", true) : HasSavedRule(SavedGameRules.Crew)); set => SetSavedRule(SavedGameRules.Crew, value); }
         /// <summary>Remake (the user's request 2026-11-30: "behind a setting, so players who want the original still can"):
         /// station facilities (Data.Facilities). Per game, part of the remake extras; in a session the session's rule
         /// "facilities" (on by default). Off: no Facility button; facilities already built stay saved and wait.</summary>
