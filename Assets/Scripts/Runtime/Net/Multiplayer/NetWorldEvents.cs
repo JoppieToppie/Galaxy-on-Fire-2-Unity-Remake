@@ -38,7 +38,7 @@ namespace GoF2Remake.Multiplayer
             if (def == null) return;
             int station = PickStation();
             if (OpDef != null && save.op.station == station) return;
-            NewEvent(def, station, now + AnnounceSeconds, false);
+            NewEvent(def, station, now + Modding.ModContent.WorldRules.skirmishAnnouncementMinutes * 60.0, false);
         }
 
         static void TickEvents(double now, float dt)
