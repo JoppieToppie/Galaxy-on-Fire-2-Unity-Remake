@@ -137,9 +137,12 @@ namespace GoF2Remake.Multiplayer
                 }
             }
             // Cross-file references are checked after every mod has had a chance to load.
-            foreach (var o in Operations)
-                if (!string.IsNullOrEmpty(o.climax) && Event(o.climax) == null)
-                    Problems.Add($"{o.key}: unknown climax event {o.climax}");
+            Operations.RemoveAll(o =>
+            {
+                if (string.IsNullOrEmpty(o.climax) || Event(o.climax) != null) return false;
+                Problems.Add($"{o.key}: unknown climax event {o.climax}");
+                return true;
+            });
         }
 
         /// <summary>One file's entries; a key already known is replaced. False with a problem noted when it can't be read.</summary>
