@@ -538,6 +538,12 @@ namespace GoF2Remake.World
         bool wantedUncovered, wantedAttacked, wantedSurrendered;
         bool wantedEscapeTried;            // remake option "Reworked Most Wanted": its one try at jumping away (UpdateWantedEscape) ...
         float wantedEscapeAt = -1f;        // ... and when the jump drive is charged (Time.time; -1 = not charging)
+        bool wantedChargeHeard;            // ... its charge sound played (the last CapitalRetreat.ChargeMs)
+        const float WantedJumpFxMeters = 70f;   // a fleeing criminal's jump flash at full size for a hull this long (CapitalRetreat's)
+        // remake option "Reworked Most Wanted": its radio in the fight (UpdateWantedChatter, Data.WantedHunt.FightRadio)
+        readonly WantedHunt.FightRadio wantedRadio = new WantedHunt.FightRadio();
+        float wantedPrevHull = -1f;
+        int wantedEscortsAlive = -1;
         int damageAfterSurrender;
         /// <summary>The player's radar ship lock (CombatRadar.Locked), set by the level: locking the criminal uncovers it.</summary>
         public Func<Target> LockedTarget;

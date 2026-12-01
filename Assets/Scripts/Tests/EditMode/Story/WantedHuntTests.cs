@@ -112,6 +112,11 @@ namespace GoF2Remake.Tests
             }
             Assert.AreEqual(0, WantedHunt.Replenish(db, 0), "the board is full");
             Assert.AreEqual(0, WantedHunt.Replenish(db, 1), "the Vossk board isn't cleared");
+            Session.CampaignMission = 140;
+            Assert.IsTrue(WantedHunt.Open(db, 0), "the Terran board, open from 128, never stands empty");
+            ClearBoard(db, 1);
+            Assert.IsFalse(WantedHunt.Open(db, 1), "the others before 162");
+            Session.CampaignMission = 162;
             Assert.Greater(WantedBoard.ActivateNew(db, 55), 0, "they go on the move at docking");
 
             var moving = db.Wanted.Skip(originals).First(x => WantedBoard.State(db, x.index).active);
@@ -175,11 +180,97 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void EveryCriminalHasAPersonality()
+        {
+            for (int i = 0; i < 25; i++) Assert.AreNotEqual(WantedHunt.Personality.None, WantedHunt.PersonalityOf(Db.Wanted[i]), "criminal " + i);
+            Assert.AreEqual(WantedHunt.Personality.None, WantedHunt.PersonalityOf(new WantedData { index = 3, key = "m:x" }), "a mod's has none");
+            var made = new WantedData { index = 30, key = WantedHunt.KeyPrefix + "1", huntCrime = 7 };
+            Assert.AreEqual(WantedHunt.Personality.Tinkerer, WantedHunt.PersonalityOf(made), "a made-up one's by its crime");
+            // how they run: 13 Borsul (Fanatic) never, 10 Oluchi (Coward) early, 12 Urr (Brute) late
+            Assert.IsFalse(WantedHunt.CanEscape(Db.Wanted[13], 5));
+            Assert.AreEqual(0.4f, WantedHunt.EscapeShare(Db.Wanted[10]));
+            Assert.AreEqual(0.15f, WantedHunt.EscapeShare(Db.Wanted[12]));
+            Assert.AreEqual(WantedHunt.EscapeHullShare, WantedHunt.EscapeShare(Db.Wanted[11]));
+        }
+
+        [Test]
+        public void TheyGreetYouByTheirPersonality()
+        {
+            var showman = Db.Wanted[5];
+            var firstTime = new[] { WantedHunt.Line.Rematch0, WantedHunt.Line.Rematch1 }
+                .Select(l => WantedHunt.English(WantedHunt.Personality.Showman, l)).ToList();
+            for (int i = 0; i < 20; i++) CollectionAssert.Contains(firstTime, WantedHunt.Rematch(showman, 1));
+            Assert.AreEqual(WantedHunt.English(WantedHunt.Personality.Showman, WantedHunt.Line.Again), WantedHunt.Rematch(showman, 3));
+            var mod = new WantedData { index = 30, key = "m:x" };
+            Assert.AreEqual(WantedHunt.RematchLine, WantedHunt.Rematch(mod, 2), "a mod's: the generic line");
+            Assert.AreEqual(WantedHunt.EscapeLine, WantedHunt.Say(mod, WantedHunt.Line.Escape));
+            Assert.IsNull(WantedHunt.Say(mod, WantedHunt.Line.Last), "no last words of a mod's");
+            Assert.IsNotNull(WantedHunt.Say(Db.Wanted[13], WantedHunt.Line.Last), "a Fanatic's last words");
+            CollectionAssert.Contains(WantedHunt.KeithRematchLines, WantedHunt.KeithRematch());
+        }
+
+        [Test]
+        public void TheyTalkInTheFight()
+        {
+            foreach (WantedHunt.Personality p in Enum.GetValues(typeof(WantedHunt.Personality)))
+                if (p != WantedHunt.Personality.None)
+                    for (var l = WantedHunt.Line.Taunt0; l <= WantedHunt.Line.Gloat1; l++) Assert.IsNotNull(WantedHunt.English(p, l), $"{p} {l}");
+            Assert.AreEqual(WantedHunt.English(WantedHunt.Personality.Brute, WantedHunt.Line.Hurt), WantedHunt.Say(Db.Wanted[12], WantedHunt.Line.Hurt));
+            Assert.IsNull(WantedHunt.Say(new WantedData { index = 30, key = "m:x" }, WantedHunt.Line.Taunt0), "a mod's criminal stays quiet");
+        }
+
+        /// <summary>A fight of 'seconds' in 0.1 s steps, the radio busy for 4 s after each line, 'events' each step.</summary>
+        static System.Collections.Generic.List<(float at, WantedHunt.Line line)> RadioFight(float seconds, Action<WantedHunt.FightRadio, float> events = null,
+                                                                                            bool halfHullFrom60 = false, bool playerHurtFrom90 = false)
+        {
+            var radio = new WantedHunt.FightRadio();
+            var said = new System.Collections.Generic.List<(float, WantedHunt.Line)>();
+            float busyUntil = -1f;
+            for (int step = 0; step < seconds * 10; step++)
+            {
+                float t = step / 10f;
+                events?.Invoke(radio, t);
+                var l = radio.Next(t, t < busyUntil, halfHullFrom60 && t >= 60f, playerHurtFrom90 && t >= 90f);
+                if (l == null) continue;
+                said.Add((t, l.Value));
+                busyUntil = t + 4f;
+            }
+            return said;
+        }
+
+        [Test]
+        public void TheFightRadioIsNoSpam()
+        {
+            UnityEngine.Random.InitState(7);
+            // a long fight with a big hit every second and an escort lost every 40 s
+            var said = RadioFight(600f, (r, t) => { if (Math.Abs(t % 1f) < 0.05f) r.BigHit(t); if (Math.Abs(t % 40f) < 0.05f) r.EscortLost(t); }, true, true);
+            Assert.That(said.Count, Is.InRange(3, WantedHunt.FightRadio.MaxLines), "a handful of lines, however long the fight");
+            Assert.GreaterOrEqual(said[0].at, WantedHunt.FightRadio.FirstDelay, "not straight after the greeting");
+            for (int i = 1; i < said.Count; i++)
+                Assert.GreaterOrEqual(said[i].at - said[i - 1].at, WantedHunt.FightRadio.GapMin - 0.01f, "long pauses between lines");
+            Assert.AreEqual(said.Count, said.Select(s => s.line).Distinct().Count(), "never the same line twice");
+            Assert.LessOrEqual(said.Count(s => s.line == WantedHunt.Line.BigHit0 || s.line == WantedHunt.Line.BigHit1), WantedHunt.FightRadio.MaxBigHits);
+            // a quiet fight: only taunts, the first after 20 s at the earliest
+            var quiet = RadioFight(300f);
+            Assert.That(quiet.Count, Is.InRange(1, WantedHunt.FightRadio.MaxTaunts));
+            Assert.IsTrue(quiet.All(s => s.line >= WantedHunt.Line.Taunt0 && s.line <= WantedHunt.Line.Taunt2));
+            Assert.GreaterOrEqual(quiet[0].at, WantedHunt.FightRadio.FirstTauntMin - 0.01f);
+            // it never talks over other radio
+            var radio = new WantedHunt.FightRadio();
+            for (int step = 0; step < 3000; step++) Assert.IsNull(radio.Next(step / 10f, true, true, true));
+        }
+
+        [Test]
         public void TheNewTextsInEveryLanguage()
         {
             var keys = new[] { "wantedRework", "wantedReworkHelp", "wantedEscapes", "wantedRematch", "wantedEscapeTaunt", "wantedEscapeCharge", "wantedEscaped" }
                 .Concat(Enumerable.Range(0, WantedHunt.Crimes.Length).Select(i => "huntCrime" + i))
-                .Concat(Enumerable.Range(0, WantedHunt.Taunts.Length).Select(i => "huntTaunt" + i));
+                .Concat(Enumerable.Range(0, WantedHunt.Taunts.Length).Select(i => "huntTaunt" + i))
+                .Concat(Enumerable.Range(0, WantedHunt.KeithRematchLines.Length).Select(i => "wantedKeithRematch" + i))
+                .Concat(from WantedHunt.Personality p in Enum.GetValues(typeof(WantedHunt.Personality))
+                        from WantedHunt.Line l in Enum.GetValues(typeof(WantedHunt.Line))
+                        where p != WantedHunt.Personality.None && WantedHunt.English(p, l) != null
+                        select WantedHunt.Key(p, l)).ToList();
             var files = System.IO.Directory.GetFiles(DataUiTestKit.FullPath("Assets/Resources/" + Localization.ExtraFolder), "extra_*.json");
             Assert.AreEqual(13, files.Length);
             foreach (var f in files)
