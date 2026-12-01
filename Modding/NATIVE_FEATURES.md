@@ -386,3 +386,76 @@ World operations can be authored in `events/*.gof2world` or `text/world_operatio
 ```
 
 The original numeric fields remain supported. Qualified references are available as stationKey (operation or event), raceKey, allyRaceKey, shipKeys and delivery itemKey. Supported phase goals are kills, pirates, ore, missions, profit, fund and deliver. An empty climax means no final battle. Phase hours zero inherits phaseDays; climaxIntervalMinutes zero schedules at the delay without rounding to the next clock boundary. Weight zero excludes automatic picks but permits manual starts. Operation payouts use configurable progress tiers plus contribution share, multiplied by top-rank and phase factors; event payouts use individual points/presence and configured caps. Unknown goals, malformed timings, out-of-range rewards and missing climax definitions are reported and excluded. These rules are distinct from NPC faction wars and racial mission progression.
+
+
+## Persistent crew pilots
+
+The existing `wingmen.json` supports a new optional `crew` object, independently of the temporary wingman contract settings (multipleGroups, maxTotal, extendContracts, and so on). The existing crewChance, ships and radio fields continue to control custom starter hulls and dialogue. Omitted fields preserve vanilla behavior; the last active mod defining a crew object supplies the section. A mod's enabled=false prevents persistent crew recruitment and flight without disabling original hired guns. It does not erase saved pilots. The server/session Crew option can still turn the feature off.
+
+```json
+{
+  "multipleGroups": true,
+  "maxTotal": 12,
+  "crew": {
+    "enabled": true,
+    "sharedSlots": false,
+    "maxCrew": 6,
+    "maxCompanions": 12,
+    "recruitmentChance": 25,
+    "minimumRank": 0,
+    "campaignUnlock": 16,
+    "allowKaamoRecruitment": false,
+    "recruitmentSpecies": [0,2,3],
+    "offerRankBelow": 3,
+    "maximumLevel": 0,
+    "capAtPlayerRank": true,
+    "hireMinutes": 30,
+    "signingMinutes": 15,
+    "extendMinutes": 60,
+    "maxPaidMinutes": 300,
+    "graceMinutes": 120,
+    "lowPayMinutes": 5,
+    "baseWage": 81.6,
+    "wageLevelCubed": 0.128,
+    "wageMultiplier": 1,
+    "minimumWage": 10,
+    "difficultyPay": [0.8,1,1.25,1.6],
+    "loyaltyPerHour": 0.02,
+    "maximumLoyalty": 0.25,
+    "longBlockMinutes": 120,
+    "longBlockDiscount": 0.1,
+    "skillMaximum": 10,
+    "skillBase": 3,
+    "skillLevelsPerPoint": 2,
+    "startingSkillPoints": 2,
+    "startingSkillLevelsPerPoint": 4,
+    "skillPointsPerLevel": 2,
+    "xpMultiplier": 1,
+    "killXp": 1,
+    "assistXp": 0.5,
+    "flightXpPerMinute": 0.25,
+    "minimumStartingShipPrice": 10000,
+    "maximumStartingShipPrice": 60000,
+    "gunMinimum": 0.5,
+    "gunMaximum": 0.8,
+    "hullDamageReduction": 0.25,
+    "armorMultiplier": 2,
+    "shieldMultiplier": 2,
+    "retreatMinimumNerve": 3,
+    "retreatBase": 0.15,
+    "retreatPerNerve": 0.03,
+    "dismissalRefund": 1,
+    "liquidationFraction": 0.5,
+    "miningTimeMultiplier": 1,
+    "miningYieldMultiplier": 1,
+    "salvageTimeMultiplier": 1,
+    "haulDockSeconds": 15,
+    "radioChance": 0.35,
+    "radioCooldownSeconds": 45
+  }
+}
+```
+
+The example gives six persistent crew slots independent of twelve temporary wingmen. Vanilla defaults are sharedSlots=true, maxCrew=3 and maxCompanions=3. With sharedSlots=true both recruitment methods check the combined capacity; maxCrew and the original maxTotal remain separate upper bounds. With sharedSlots=false maxCompanions is ignored. Limits are 0–48 per setting; old saved pilots above a lowered limit are retained, but additional hiring is refused and deployment is limited. Existing temporary contracts remain intact. Higher limits require multiplayer performance testing.
+
+RecruitmentSpecies contains stock civilian portrait/species IDs (0–7), not custom political faction IDs. Local eligible species are preferred, otherwise the first permitted species is used. RecruitmentChance is the percent chance per lounge. maximumLevel=0 uses the ordinary player level ceiling (20); skillMaximum is 1–10, matching the existing skill scale. XP cannot be earned above the configured ceiling; existing XP is not removed. DifficultyPay is Easy/Normal/Hard/Extreme. Wages, signing fees, extensions and prepaid caps are enforced by native hiring/pay logic. Values are range-checked when reading the mod; malformed sections are reported as configuration errors. Gun and hull modifiers interpolate over the configured skill scale. Existing saved contracts, earned experience and equipment remain intact. The normal crew death rule and cargo-drop setting are unchanged. Multiplayer crew still uses the existing orbit-authority/client profile model; these rules do not make all crew simulation server-authoritative.
