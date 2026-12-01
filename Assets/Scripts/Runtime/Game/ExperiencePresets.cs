@@ -70,6 +70,7 @@ namespace GoF2Remake.Data
             new Value("playOnInConversations", 0f, 0f),
             new Value("modShipTraffic", 0f, 2f),
             new Value("randomEncounters", 0f, 2f),   // the original has no random encounters
+            new Value("wantedRework", 0f, 1f),
             new Value("crewCargoDrop", Settings.CrewCargoNone, Settings.CrewCargoHalf),   // (Data.Crew: a remake rule only)
         });
 

@@ -348,6 +348,11 @@ namespace GoF2Remake.UI
                 () => new[] { X("modShipTrafficOff", "Off"), X("encountersRare", "Rare"), X("encountersNormal", "Normal"), X("encountersOften", "Often") },
                 () => Settings.RandomEncounters, i => Settings.RandomEncounters = i,
                 () => X("randomEncountersHelp", "Now and then, when you are on no mission, something happens to you: in space or in the station's hangar and bar. In multiplayer the host's setting counts.")));
+            // Remake (a player's suggestion, Discord 2026-11-14 "New wanted individuals"; Data.WantedHunt).
+            var wantedRework = Toggle("wantedRework", OptionPage.Gameplay, () => X("wantedRework", "Reworked Most Wanted"),
+                () => Settings.WantedRework, v => Settings.WantedRework = v);
+            wantedRework.description = () => X("wantedReworkHelp", "Most Wanted criminals get a threat level from Minor to Extremely dangerous: tougher hulls and shields, no single hit takes more than a share of their hull, more escorts and better loot. Badly hurt, they try to jump away and come back stronger with a higher bounty. Once a board's criminals are dealt with (in free play from the start), new ones take their place. Off: the original's Most Wanted.");
+            list.Add(wantedRework);
             list.Add(Toggle("autoAdvance", OptionPage.Gameplay, () => X("autoPlayDialogue", "Auto-play dialogue"),
                 () => Settings.AutoAdvanceDialogue, v => Settings.AutoAdvanceDialogue = v));
             list.Add(Toggle("animatedDialogue", OptionPage.Gameplay, () => X("animatedDialogue", "Animated dialogue"),

@@ -250,6 +250,11 @@ namespace GoF2Remake.Data
         /// bounties collected on them per board, apart from the game's.</summary>
         public static Dictionary<string, WantedState> ModWanted = new Dictionary<string, WantedState>();
         public static int[] ModBounties = new int[4];
+        /// <summary>Remake option (Settings.WantedRework, WantedHunt): the criminals the boards made up after their own were
+        /// dealt with, the kills on them per board and the next one's number.</summary>
+        public static List<HuntedCriminal> HuntedCriminals = new List<HuntedCriminal>();
+        public static int[] HuntKills = new int[4];
+        public static int HuntNext;
         /// <summary>Remake: the Pirate activity board's reports (PirateReports) and the next report's id.</summary>
         public static List<PirateSighting> PirateSightings = new List<PirateSighting>();
         public static int NextPirateSightingId;
@@ -729,6 +734,9 @@ namespace GoF2Remake.Data
             CollectedBounties = new int[4];
             ModWanted = new Dictionary<string, WantedState>();
             ModBounties = new int[4];
+            HuntedCriminals = new List<HuntedCriminal>();
+            HuntKills = new int[4];
+            HuntNext = 0;
             PirateSightings = new List<PirateSighting>();
             NextPirateSightingId = 0;
             WantedHints = 0;

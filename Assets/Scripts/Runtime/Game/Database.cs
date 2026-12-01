@@ -341,7 +341,11 @@ namespace GoF2Remake.Data
         [System.NonSerialized] public int[] systems, escorts;
         [System.NonSerialized] public int routeMin = 2, routeMax = 4, secondary = -1;
         [System.NonSerialized] public Modding.ModInfo mod;
+        // Remake option (Settings.WantedRework): one the boards made up (WantedHunt), with its threat tier; it goes the mods'
+        // way (a key, its own texts, its state by key).
+        [System.NonSerialized] public int huntTier;
         public bool IsMod => key != null;
+        public bool Hunted => key != null && key.StartsWith(WantedHunt.KeyPrefix, System.StringComparison.Ordinal);
     }
 
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]

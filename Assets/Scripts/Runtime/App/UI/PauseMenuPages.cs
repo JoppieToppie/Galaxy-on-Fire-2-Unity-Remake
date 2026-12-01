@@ -312,8 +312,8 @@ namespace GoF2Remake.UI
             foreach (var w in db.Wanted)
             {
                 var state = WantedBoard.State(db, w.index);
-                if (state == null || !state.active || state.terminated) continue;
-                Text($"{ItemInfo.TaggedWantedName(w)} · {T(3225)} {ItemInfo.Credits(w.reward)}", "pause-subheading");
+                if (state == null || !state.active || state.terminated || w.Hunted && !WantedHunt.On) continue;
+                Text($"{ItemInfo.TaggedWantedName(w)} · {T(3225)} {ItemInfo.Credits(WantedHunt.Bounty(w, state))}", "pause-subheading");
                 Text($"{T(3223)} {Place(state.lastSeen)}\n{T(3224)} {Place(state.travelsTo)}");
                 shown++;
             }

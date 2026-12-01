@@ -94,6 +94,7 @@ namespace GoF2Remake.Flight
         public bool noDevices;         // remake: a boss's shadow clone: none of its hull's traffic devices (NpcDevices)
         public bool noFighterTurret;   // remake: no Level::createFighterTurrets turret on ship 45 / 51 (the Challenge's Rhinos)
         public int wantedEscortOf = -1;
+        public float hitCap;           // remake option (Settings.WantedRework): the most one hit takes of its hull (0 = no cap)
         public int gunItem = -1;       // Level::assignGuns: the wanted's own weapon ...
         public float gunFactor = 1f;   // ... at x4
         public int secondaryItem = -1;     // a second gun slot (the wanted flying ships 45-48: G'liissk rockets) ...
@@ -354,7 +355,7 @@ namespace GoF2Remake.Flight
 
             // 1 local fighters around one point in front of the station
             var wpLocal = new Vector3(Random.Range(0, 20000) - 10000, Random.Range(0, 20000) - 10000, Random.Range(0, 30000) + 20000);
-            if (wanted != null) AddWanted(list, wanted, wpLocal);
+            if (wanted != null) AddWanted(db, list, wanted, wpLocal);
             for (int i = 0; i < local; i++)
             {
                 int localRace = localRaces != null ? localRaces[Random.Range(0, localRaces.Count)] : sysRace;   // remake mods: "locals"

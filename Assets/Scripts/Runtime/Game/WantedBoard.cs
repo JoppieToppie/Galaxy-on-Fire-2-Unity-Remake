@@ -38,6 +38,7 @@ namespace GoF2Remake.Data
     {
         public bool active, terminated;
         public int current = -1, travelsTo = -1, lastSeen = -1;
+        public int escapes;   // remake option (Settings.WantedRework): how often it got away (WantedHunt: threat, bounty)
     }
 
     /// <summary>A mod criminal's state in a save (by its key: Session.ModWanted).</summary>
@@ -103,6 +104,7 @@ namespace GoF2Remake.Data
             if (w == null || !w.IsMod || Off(station)) return false;
             var sys = SystemOf(db, station);
             if (sys == null) return false;
+            if (w.Hunted) return sys.raceId == w.board && WantedHunt.Open(db, w.board);   // remake option: a made-up one (WantedHunt)
             bool here = w.systems != null ? Array.IndexOf(w.systems, sys.index) >= 0 : sys.raceId == w.board;
             return here && Modding.ModUnlocks.Holds(w.mod, w.available, w.availableWhere);
         }
@@ -230,6 +232,7 @@ namespace GoF2Remake.Data
             int campaign = Session.CampaignMission;
             var visible = GalaxyMap.Visibility(db);
             int count = 0;
+            if (race >= 0 && race <= 3) WantedHunt.Replenish(db, race);   // remake option: new faces on a cleared board
             for (int i = 0; i < db.Wanted.Count; i++)
             {
                 var w = db.Wanted[i];
@@ -277,7 +280,7 @@ namespace GoF2Remake.Data
             var visible = GalaxyMap.Visibility(db);
             for (int i = 0; i < db.Wanted.Count; i++)
             {
-                if (!db.Wanted[i].IsMod && !OriginalsOn) continue;
+                if (!db.Wanted[i].IsMod && !OriginalsOn || db.Wanted[i].Hunted && !WantedHunt.On) continue;
                 var st = State(db, i);
                 if (st == null) continue;
                 if (!st.active || st.terminated || st.current < 0) continue;
@@ -316,7 +319,7 @@ namespace GoF2Remake.Data
             WantedData best = null;
             for (int i = 0; i < db.Wanted.Count; i++)
             {
-                if (!db.Wanted[i].IsMod && !OriginalsOn) continue;
+                if (!db.Wanted[i].IsMod && !OriginalsOn || db.Wanted[i].Hunted && !WantedHunt.On) continue;
                 var st = State(db, i);
                 if (st == null || !st.active || st.terminated || st.current != station) continue;
                 if (best == null || db.Wanted[i].requiredBounties < best.requiredBounties) best = db.Wanted[i];
@@ -330,12 +333,41 @@ namespace GoF2Remake.Data
             var st = State(db, index);
             if (st == null || st.terminated || index >= db.Wanted.Count) return 0;
             var w = db.Wanted[index];
+            int reward = WantedHunt.Bounty(w, st);   // (remake option: raised by its escapes)
             st.terminated = true;
             st.active = false;
-            if (w.IsMod) Session.ModBounties[Mathf.Clamp(w.board, 0, 3)]++;   // remake mods: their own tally
+            if (w.Hunted) Session.HuntKills[Mathf.Clamp(w.board, 0, 3)]++;   // remake option: the made-up ones' tally (WantedHunt)
+            else if (w.IsMod) Session.ModBounties[Mathf.Clamp(w.board, 0, 3)]++;   // remake mods: their own tally
             else Session.CollectedBounties[Mathf.Clamp(w.board, 0, 3)]++;
-            Session.Credits += w.reward;
-            return w.reward;
+            Session.Credits += reward;
+            return reward;
+        }
+
+        /// <summary>Remake option (Settings.WantedRework, WantedHunt): it jumped away from 'station' hurt. It counts the escape
+        /// (its threat and bounty go up), starts a new trip from there and is already one system along it, so docking and
+        /// launching again doesn't find it waiting.</summary>
+        public static void OnEscaped(Database db, int index, int station)
+        {
+            var st = State(db, index);
+            if (st == null || st.terminated || index >= db.Wanted.Count) return;
+            st.escapes++;
+            st.active = true;
+            st.current = st.lastSeen = station;
+            var from = SystemOf(db, station);
+            if (from == null) return;
+            var visible = GalaxyMap.Visibility(db);
+            var (lo, hi) = PathBounds(db, index);
+            for (int guard = 0; guard < 500; guard++)
+            {
+                int s = RandomStation(db, visible, from.index, db.Wanted[index]);
+                if (s < 0) break;
+                var p = GalaxyMap.SystemPath(db, from.index, SystemOf(db, s).index);
+                if (p == null || p.Count < lo || p.Count > hi) continue;
+                st.travelsTo = s;
+                var next = p.Count > 1 ? db.Systems.Find(x => x.index == p[1]) : null;
+                if (next != null && next.jumpgateStation >= 0) st.current = next.jumpgateStation;
+                return;
+            }
         }
 
         /// <summary>Level::almostKillWanted for the storyline 0 / 1: inactive (not terminated, no bounty), and the campaign

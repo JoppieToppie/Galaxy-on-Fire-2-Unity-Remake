@@ -179,6 +179,31 @@ against the FEV's LGCY data, see "Sound").
   its board description 3174 + i, Extra `wantedTaunt<i>` in all 14 languages; 18 and 21 are the suggestion's own; a mod
   criminal says only its `taunt`). `WantedBoardTests`. A mod's criminals
   (`wanted.json`) follow the game's 25 in `db.Wanted`: see "Mod Most Wanted" in docs/notes/mods.md.
+- **Reworked Most Wanted** (remake option, a player's suggestion, Discord 2026-11-14 "New wanted individuals": too few
+  criminals, late weapons kill them in one hit; Options > Gameplay `wantedRework`, `Settings.WantedRework`, off in the
+  Original preset, on in the Remake one; a plain option, not a session rule; `WantedHunt` plain C#, ideas from Star Citizen's
+  bounty risk tiers, Starfield's fleeing targets and Shadow of Mordor's nemeses). Threat tier 1-5 (`PirateReports.TierName`):
+  the game's by `requiredBounties` 0..5 -> 1 2 2 3 4 5, the storyline pair 1, a mod's the same way, +1 per escape
+  (`WantedState.escapes`, saved with the state). `TrafficPlanSpecials.AddWanted`: hull x 1.5 / 2 / 3 / 4 / 6, a shield of a
+  third (`NpcShip.NpcShield`, 20 s), `SpawnSpec.hitCap` 25 / 20 / 15 / 12 / 10 % of the hull per hit (`NpcShip.Setup` wraps
+  `Target.HitFilter` after the devices'; not in `ProxySpec`, so a co-op client's hits aren't capped), gun and rockets x4 +15 %
+  a tier, the G'liissk rockets (31) from tier 3, escorts +0 / 0 / 1 / 1 / 2 (the dearer fighters from tier 4) at half hull
+  +25 % a tier, a stash (`BossStashRolls`) and from tier 4 munitions in its crate (`extraLoot`). Escapes
+  (`Traffic.UpdateWantedEscape`): from tier 2, not the storyline pair, once below a quarter of its hull it says
+  `wantedEscapeTaunt`, Keith `wantedEscapeCharge`, and 12 s later (Time.time) it `JumpOut`s unless dead: no bounty, no crate;
+  `WantedBoard.OnEscaped` counts it, starts a new trip from that station and moves it one gate along already. The bounty
+  paid and shown is +25 % per escape (`WantedHunt.Bounty`, to the thousand); a criminal that got away greets you with
+  `wantedRematch` instead of its taunt. The board's details show "Threat: X" and the escapes; tier 5 rows as the pirate
+  board's (`wanted-row--tier5`). New faces: a board whose own criminals (not 0 / 1) are dead, from campaign 162, or any board
+  in free play (where the game's never come; `StationMenu.CheckWanted` runs there with the option), keeps `BoardSize` 2
+  living made-up criminals (`WantedHunt.Replenish` from `WantedBoard.ActivateNew`): key `hunt:N` (so `IsMod`: own texts,
+  state by key in `Session.ModWanted`, `Hunted` set apart), the board's race, `AgentGenerator.RandomName` / `CreatePortrait`,
+  tier 2 + kills on that board / 2 +-1, gun / loot / escorts from a game criminal of that tier, a strong fighter from tier
+  3, hull 6000-10000, bounty 60k / 90k / 130k / 180k / 250k, a crime (`huntCrime0-7`, names them) and a taunt
+  (`huntTaunt0-7`). Kept in the save (`huntedCriminals`, `huntKills`, `huntNext`; the 3 newest dead per board), appended to
+  `db.Wanted` after the mods' at every `Database.Load` (`ModContentMerging` -> `WantedHunt.Append`). Their kills count in
+  `Session.HuntKills`, not the game's or the mods' tallies. Off: made-up criminals leave the boards and orbits but stay in the
+  save. `WantedHuntTests`. Not yet played through in the game.
 - **Specters** (race 10): `NpcCloak` (the player cloak's look, 2000 ms fades, off radar from 25 % and, remake, cloaked
   for everyone's targeting from there (`Target.cloaked`, the player's rule: turrets, auto turrets and sentry guns don't
   aim at it, fighters and wingmen chase it but hold fire, missiles lose their lock; the original only took it off the

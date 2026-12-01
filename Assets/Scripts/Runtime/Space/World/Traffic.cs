@@ -536,6 +536,8 @@ namespace GoF2Remake.World
 
         NpcShip wantedShip;
         bool wantedUncovered, wantedAttacked, wantedSurrendered;
+        bool wantedEscapeTried;            // remake option "Reworked Most Wanted": its one try at jumping away (UpdateWantedEscape) ...
+        float wantedEscapeAt = -1f;        // ... and when the jump drive is charged (Time.time; -1 = not charging)
         int damageAfterSurrender;
         /// <summary>The player's radar ship lock (CombatRadar.Locked), set by the level: locking the criminal uncovers it.</summary>
         public Func<Target> LockedTarget;

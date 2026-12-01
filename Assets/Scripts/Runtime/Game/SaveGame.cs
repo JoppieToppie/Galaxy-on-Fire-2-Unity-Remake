@@ -108,6 +108,10 @@ namespace GoF2Remake.Data
         // remake mods: the mods' Most Wanted criminals by key (Modding.ModWanted) and their bounties per board
         public List<ModWantedSave> modWanted;
         public int[] modBounties;
+        // remake option (Settings.WantedRework): the boards' made-up criminals, the kills on them per board, the next number
+        public List<HuntedCriminal> huntedCriminals;
+        public int[] huntKills;
+        public int huntNext;
         // version 9: the elite medals' flags and streaks (Status+0x120 .. +0x148)
         public List<int> eliteFlags;
         public int oreStreak, blindKills;
@@ -626,6 +630,7 @@ namespace GoF2Remake.Data
                 wanted = new List<WantedState>(Session.Wanted), collectedBounties = (int[])Session.CollectedBounties.Clone(),
                 wantedHints = Session.WantedHints, hiddenBlueprintsFound = Session.HiddenBlueprintsFound,
                 modWanted = ModWantedSave.From(Session.ModWanted), modBounties = (int[])Session.ModBounties.Clone(),
+                huntedCriminals = new List<HuntedCriminal>(Session.HuntedCriminals), huntKills = (int[])Session.HuntKills.Clone(), huntNext = Session.HuntNext,
                 eliteFlags = new List<int>(Session.EliteFlags), oreStreak = Session.OreStreak, blindKills = Session.BlindKills,
                 lomaTollPaid = Session.LomaTollPaid, lomaTollRefused = Session.LomaTollRefused,
             };
@@ -994,6 +999,9 @@ namespace GoF2Remake.Data
             else { Session.Wanted = new List<WantedState>(); Session.CollectedBounties = new int[4]; Session.WantedHints = 0; Session.HiddenBlueprintsFound = 0; }
             Session.ModWanted = ModWantedSave.To(s.modWanted);
             Session.ModBounties = s.modBounties != null && s.modBounties.Length == 4 ? s.modBounties : new int[4];
+            Session.HuntedCriminals = s.huntedCriminals ?? new List<HuntedCriminal>();
+            Session.HuntKills = s.huntKills != null && s.huntKills.Length == 4 ? s.huntKills : new int[4];
+            Session.HuntNext = s.huntNext;
             Session.EliteFlags = new HashSet<int>(s.eliteFlags ?? new List<int>());
             Session.OreStreak = s.oreStreak;
             Session.BlindKills = s.blindKills;

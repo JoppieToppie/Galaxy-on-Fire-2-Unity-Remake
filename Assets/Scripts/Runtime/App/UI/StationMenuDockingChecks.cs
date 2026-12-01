@@ -22,8 +22,9 @@ namespace GoF2Remake.UI
         /// and a board boss's ship on sale at Quineros (107, 3232).</summary>
         bool CheckWanted()
         {
-            // (remake mods' criminals are on their boards in free play too: WantedBoard keeps the game's off there)
-            if (wantedChecked || level == null || level.Station == null || (Session.FreePlay && !level.Database.Wanted.Exists(w => w.IsMod))) return false;
+            // (remake mods' criminals are on their boards in free play too: WantedBoard keeps the game's off there; so are the
+            // made-up ones of the remake option "Reworked Most Wanted", WantedHunt)
+            if (wantedChecked || level == null || level.Station == null || (Session.FreePlay && !WantedHunt.On && !level.Database.Wanted.Exists(w => w.IsMod))) return false;
             wantedChecked = true;
             var db = level.Database;
             int station = level.Station.index;

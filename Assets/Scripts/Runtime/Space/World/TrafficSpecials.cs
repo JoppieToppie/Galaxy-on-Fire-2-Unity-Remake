@@ -111,6 +111,29 @@ namespace GoF2Remake.World
                 damageAfterSurrender = 0;
                 WantedBoard.OnSurrender(db, w.index, StationIndex);
             }
+            if (w != null && WantedHunt.On && !wantedSurrendered && wantedShip.alwaysEnemy) UpdateWantedEscape(w);
+        }
+        /// <summary>Remake option "Reworked Most Wanted" (Data.WantedHunt): once, below a quarter of its hull, a criminal who may
+        /// run (not the storyline pair, from tier 2) charges a jump drive; alive when it is charged, it jumps away (no bounty, no
+        /// crate) and the board counts the escape (WantedBoard.OnEscaped: tougher, a higher bounty, elsewhere).</summary>
+        void UpdateWantedEscape(WantedData w)
+        {
+            if (wantedEscapeAt < 0f)
+            {
+                if (wantedEscapeTried || wantedShip.Hp.hull > wantedShip.Hp.maxHull * WantedHunt.EscapeHullShare
+                    || !WantedHunt.CanEscape(w, WantedHunt.Tier(db, w))) return;
+                wantedEscapeTried = true;
+                wantedEscapeAt = Time.time + WantedHunt.EscapeChargeSeconds;
+                WantedRadio();
+                chatterQueue.Enqueue(CriminalSays(w, WantedHunt.EscapeLine, null));
+                chatterQueue.Enqueue(new Chatter { text = WantedHunt.EscapeWarning, speakerId = 0, speaker = Localization.Get(1597) });
+                return;
+            }
+            if (Time.time < wantedEscapeAt) return;
+            wantedEscapeAt = -1f;
+            wantedShip.JumpOut();
+            WantedBoard.OnEscaped(db, w.index, StationIndex);
+            GameHooks.FlightMessage?.Invoke(WantedHunt.Escaped(w.name));
         }
         /// <summary>Level::uncoverWanted 0xd63ac: it and its escort turn on the player; the uncover line (or the storyline talk).</summary>
         void UncoverWanted()
@@ -124,6 +147,7 @@ namespace GoF2Remake.World
             else if (w.index == 1) { WantedLine(3139, -1, w); WantedLine(3140, w.index, w); }
             else WantedLine(3141 + UnityEngine.Random.Range(0, 5), -1, w);
             var taunt = WantedBoard.Taunt(w);   // a mod's "taunt", or the remake's line for the game's own
+            if (WantedHunt.On && WantedBoard.State(db, w.index)?.escapes > 0) taunt = WantedHunt.RematchLine;   // it got away from you before
             if (taunt != null) chatterQueue.Enqueue(CriminalSays(w, taunt, null));
         }
         /// <summary>Level::attackWanted 0xd642c: the player's first hit (instead of the friendly-fire rules).</summary>

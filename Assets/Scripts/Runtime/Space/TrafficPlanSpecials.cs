@@ -13,13 +13,16 @@ namespace GoF2Remake.Flight
         // ---- the Most Wanted criminal (Level::createMission 0xbda70, wingmen_wanted.md 2.6) ---------------------------
         /// <summary>[0] the criminal at the police's point (its race, pirates for races 4+), hull 15 * min(rank, 20) +
         /// its hitpoints + 4 * 45 (x2 Extreme), speed 4.5, its weapon x4, its loot and name; then its escort of the same race
-        /// at half that hull.</summary>
-        static void AddWanted(List<SpawnSpec> list, WantedData w, Vector3 wpLocal)
+        /// at half that hull. Remake option "Reworked Most Wanted" (Data.WantedHunt): by its threat tier a tougher hull, a
+        /// shield, a cap on any one hit, a stronger gun, more escorts and a richer crate.</summary>
+        static void AddWanted(Database db, List<SpawnSpec> list, WantedData w, Vector3 wpLocal)
         {
             int race = w.race < 4 || (w.IsMod && Modding.ModRaces.Is(w.race)) ? w.race : Standing.Pirate;   // (a mod's own race)
             int h = 15 * Mathf.Min(NpcTables.NpcRank, 20) + w.hitpoints + 4 * 45;   // (remake option: the system's level)
-            int hull = (int)(h * Session.DifficultyFactor);
-            list.Add(new SpawnSpec
+            int hull = (int)(h * Session.DifficultyFactor), escortHull = hull / 2;
+            bool rework = WantedHunt.On;
+            int tier = rework ? WantedHunt.Tier(db, w) : 0;
+            var spec = new SpawnSpec
             {
                 group = NpcGroup.Local, race = race, ship = w.ship, position = wpLocal + Jitter(), hitpoints = hull, name = w.name,
                 lootItem = w.loot, lootAmount = w.lootAmount, wantedIndex = w.index, speed = 4.5f, gunItem = w.weapon, gunFactor = 4f,
@@ -27,11 +30,30 @@ namespace GoF2Remake.Flight
                 secondaryItem = w.IsMod ? w.secondary : w.ship >= 45 && w.ship <= 48 ? 31 : -1, secondaryFactor = 4f,   // (a mod's: its "secondary")
                 turretItems = w.turrets != null ? new List<int>(w.turrets) : null,   // (a mod's "turrets", else its ship type's)
                 skin = w.skin,   // (a mod's "skin": its gang's paint)
-            });
-            for (int i = 0; i < w.numWingmen; i++)   // (a mod's "escorts": its ships in turn)
+            };
+            int escorts = w.numWingmen;
+            if (rework)
+            {
+                spec.hitpoints = Mathf.Max(1, (int)(hull * WantedHunt.Hull(tier)));
+                spec.shield = GoF2Remake.World.NpcShip.NpcShield(spec.hitpoints);
+                spec.shieldRechargeMs = GoF2Remake.World.NpcShip.NpcShieldRechargeMs;
+                spec.hitCap = WantedHunt.HitCap(tier);
+                spec.gunFactor = spec.secondaryFactor = WantedHunt.GunFactor(tier);
+                if (tier >= 3 && spec.secondaryItem < 0) spec.secondaryItem = 31;
+                escortHull = (int)(escortHull * (1f + 0.25f * (tier - 1)));
+                escorts += WantedHunt.ExtraEscorts(tier);
+                // the pirate bosses' crate rules: a stash from tier 3, munitions from tier 4
+                var extra = new List<ItemStack>();
+                if (tier >= 4) extra.Add(Munitions(tier, NpcTables.NpcRank));
+                AddStash(db, extra, BossStashRolls[tier - 1], w.loot);
+                if (extra.Count > 0) spec.extraLoot = extra;
+            }
+            list.Add(spec);
+            for (int i = 0; i < escorts; i++)   // (a mod's "escorts": its ships in turn)
                 list.Add(new SpawnSpec { group = NpcGroup.Escort, race = race, position = wpLocal + Jitter(),
-                                         ship = w.escorts != null ? w.escorts[i % w.escorts.Length] : NpcTables.RandomFighter(race),
-                                         hitpoints = hull / 2, wantedEscortOf = w.index });
+                                         ship = w.escorts != null ? w.escorts[i % w.escorts.Length]
+                                              : rework && tier >= 4 ? NpcTables.StrongFighter(db, race) : NpcTables.RandomFighter(race),
+                                         hitpoints = escortHull, wantedEscortOf = w.index });
         }
         /// <summary>[0] the freighter "Arms delivery" (1664) parked at C = (+-(80000..109999), -6000..-3001, 120000..169999),
         /// its crate one of items 0 / 1 / 2 / 36 / 22 / 23; [1-5] escorts looping on C; [6-7] battlestation turrets (1000 HP,

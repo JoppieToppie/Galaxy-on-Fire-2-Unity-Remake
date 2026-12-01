@@ -601,6 +601,14 @@ namespace GoF2Remake.World
             // remake mods (GoF3's kamikazes): a traffic hull's own devices ("traffic": { "devices" }), not on wingmen
             else if (spec.group != NpcGroup.Wingman && !spec.noDevices && (database.Ship(spec.ship) as CustomShipData)?.traffic?.devices is List<NpcDeviceSpec> devices)
                 NpcDevices.Attach(this, owner, devices);
+            // Remake option "Reworked Most Wanted" (Data.WantedHunt): no one hit takes more than its share of the hull (after
+            // its devices' own filter), so the late game's heaviest weapons can't end the fight in a shot.
+            if (spec.hitCap > 0f)
+            {
+                var inner = Target.HitFilter;
+                float cap = Target.hitpoints.maxHull * spec.hitCap;
+                Target.HitFilter = (amount, dir) => Mathf.Min(inner != null ? inner(amount, dir) : amount, cap);
+            }
             SetupRole(spec);   // remake mods: its traffic role (NpcShipRoles)
             SetupDogfight(spec, database);   // remake option: GoF3's way of fighting (NpcShipDogfight)
             Target.displayName = !string.IsNullOrEmpty(spec.name) ? spec.name : spec.nameText >= 0 ? Localization.Get(spec.nameText) : null;

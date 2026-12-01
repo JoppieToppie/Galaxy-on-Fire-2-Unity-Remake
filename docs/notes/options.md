@@ -935,5 +935,6 @@ setup is not a replacement for server configuration.
 | Game runs in conversations | Off | Off | `playOnInConversations` |
 | Mod ships in traffic | Off | 25% | `modShipTraffic` |
 | Random encounters | Off | Normal | `randomEncounters` (Off / Rare / Normal / Often; docs/notes/event-graphs.md "Random encounters") |
+| Reworked Most Wanted | Off | On | `wantedRework` (docs/notes/supernova.md "Reworked Most Wanted") |
 | Turrets lead moving targets | Off | On | `turretLeadAim` |
 | Remake free look | Off | On | `remakeFreeLook` |
