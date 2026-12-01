@@ -57,10 +57,10 @@ namespace GoF2Remake.Flight
 
         /// <summary>One ship out of the gate at 'at': half the time a freighter (the system's, NpcTables.RandomFreighter), else
         /// a fighter of the orbit's locals (its "locals", else the system race).</summary>
-        public static SpawnSpec GateArrival(int station, SystemData system, Vector3 at)
+        public static SpawnSpec GateArrival(int station, SystemData system, Vector3 at, bool allowFreighter = true)
         {
             int sysRace = GateRace(system);
-            if (Random.value < 0.5f)
+            if (allowFreighter && Random.value < 0.5f)
             {
                 var (ship, race) = NpcTables.RandomFreighter(sysRace);
                 return new SpawnSpec { group = NpcGroup.Gate, race = race, ship = ship, freighter = true, position = at };
@@ -75,7 +75,7 @@ namespace GoF2Remake.Flight
         /// order that fights on the way). With the Capital ships rule, in a Terran system or a Vossk one past step 0x8c, a
         /// quarter of the convoys are a capital ship with its wing instead (AddCapitalShipAt, enhanced), parked
         /// GateCapitalClearance along 'ahead'; not with one already in the orbit ('capitalAllowed' false).</summary>
-        public static List<SpawnSpec> GateConvoy(Database db, SystemData system, Vector3 at, Vector3 ahead, Vector3 right, bool capitalAllowed)
+        public static List<SpawnSpec> GateConvoy(Database db, SystemData system, Vector3 at, Vector3 ahead, Vector3 right, bool capitalAllowed, bool allowCivilian = true)
         {
             var list = new List<SpawnSpec>();
             int sysRace = GateRace(system);
@@ -85,6 +85,7 @@ namespace GoF2Remake.Flight
                 AddCapitalShipAt(db, list, sysRace == 0 ? SpawnSpec.CapitalBattleship : SpawnSpec.CapitalVossk, at + ahead * GateCapitalClearance, true);
                 return list;
             }
+            if (!allowCivilian) return list;
             int freighters = Random.Range(1, 3), escorts = Random.Range(2, 5);
             for (int i = 0; i < freighters; i++)
             {

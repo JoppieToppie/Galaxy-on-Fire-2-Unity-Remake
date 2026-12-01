@@ -776,6 +776,7 @@ namespace GoF2Remake.Multiplayer
                     name = label
                 });
                 npc.SetLoot(cargo);
+                if (toStation && !fromStation && level.Layout.hasJumpgate) traffic.FlashIncomingFreight();
                 if (localFreight) npc.Target.CollectFreight = room => AdvancedEconomyLedger.ClaimLocalFreight(Station, tag, room, false);
                 // Fly along the lane, not through the station; abstract gate travel remains server timed.
                 npc.transform.rotation = Quaternion.LookRotation(toStation ? -direction : direction);
