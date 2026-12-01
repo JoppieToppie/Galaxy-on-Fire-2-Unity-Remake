@@ -38,6 +38,17 @@ namespace GoF2Remake.Modding
         public static bool StationFacilitiesDisabled => HasStationFacilitiesDisabled(ModManager.Active);
         public static bool WorldOperationsDisabled => HasWorldOperationsDisabled(ModManager.Active);
         public static bool BuiltinWorldOperationsDisabled => ModManager.Active.Any(m => m != null && !m.IsBase && m.Manifest?.disableBuiltinWorldOperations == true);
+        public static WorldModRules WorldRules
+        {
+            get
+            {
+                WorldModRules result = WorldModRules.Default;
+                foreach (var mod in ModManager.Active)
+                    if (mod != null && !mod.IsBase && mod.Manifest?.worldRules != null) result = mod.Manifest.worldRules;
+                return result;
+            }
+        }
+
         public static FacilityModRules FacilityRules
         {
             get
