@@ -49,6 +49,17 @@ namespace GoF2Remake.Modding
             }
         }
 
+        public static CrewModRules CrewRules
+        {
+            get
+            {
+                CrewModRules result = CrewModRules.Default;
+                foreach (var mod in ModManager.Active)
+                    if (mod != null && !mod.IsBase && mod.Manifest?.crewRules != null) result = mod.Manifest.crewRules;
+                return result;
+            }
+        }
+
         public static FacilityModRules FacilityRules
         {
             get
