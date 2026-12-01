@@ -108,6 +108,39 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void RemakeFeatureRulesHaveVanillaDefaultsAndValidatedOverrides()
+        {
+            var dir = ModWith(Q("{ 'id': 'test_features', 'multiplayerIgnore': ['text/'] }"));
+            Directory.CreateDirectory(Path.Combine(dir, "text"));
+            File.WriteAllText(Path.Combine(dir, "text", "remake_features.json"), Q(@"{
+                'disableBuiltinWorldOperations': true,
+                'facilities': { 'slotLimit': 4, 'tierMinutes': [10,20,30],
+                    'slotPrices': [100,200,300,400,500,600], 'storageHours': 8,
+                    'breakdowns': false, 'stationProducts': { '78': ['credits',118], '79': [] } },
+                'world': { 'skirmishHours': 0, 'goalScale': 2 }
+            }"));
+            using var source = ModSource.Open(dir);
+            var m = ModManifest.Read(source);
+            Assert.IsTrue(m.disableBuiltinWorldOperations);
+            Assert.IsFalse(m.disableWorldOperations);
+            Assert.AreEqual(4, m.facilityRules.slotLimit);
+            Assert.AreEqual(20, m.facilityRules.tierMinutes[2]);
+            Assert.AreEqual(600L, m.facilityRules.slotPrices[6]);
+            Assert.AreEqual(8f, m.facilityRules.storageHours);
+            Assert.AreEqual(2800, m.facilityRules.valuePerTech);
+            Assert.IsFalse(m.facilityRules.breakdowns);
+            CollectionAssert.AreEqual(new[] { "credits", "118" }, m.facilityRules.stationProducts["78"]);
+            Assert.IsEmpty(m.facilityRules.stationProducts["79"]);
+            Assert.AreEqual(0f, m.worldRules.skirmishHours);
+            Assert.AreEqual(2f, m.worldRules.goalScale);
+            Assert.IsFalse(m.MultiplayerIgnores("text/remake_features.json"));
+            Assert.IsFalse(m.MultiplayerIgnores("text/world_operations.json"));
+            Assert.Throws<ModJsonException>(() => FacilityModRules.Read(Newtonsoft.Json.Linq.JObject.Parse("{\"slotLimit\":7}"), "test"));
+            Assert.Throws<ModJsonException>(() => FacilityModRules.Read(Newtonsoft.Json.Linq.JObject.Parse("{\"kindWeights\":[0,0,0,0,0]}"), "test"));
+            Assert.Throws<ModJsonException>(() => FacilityModRules.Read(Newtonsoft.Json.Linq.JObject.Parse("{\"tierMinutes\":[10,20]}"), "test"));
+        }
+
+        [Test]
         public void DefaultsForTheOptionalFields()
         {
             var m = Read(Q("{ 'id': 'bare' }"));
