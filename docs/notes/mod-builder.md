@@ -272,6 +272,15 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
 - **Secondary hardpoints' launch direction and lock delay** (2026-11-29; PR #347's `launchRotation` / `lockDelayMs`, JSON
   only before): a selected secondary mount's Launch direction (pitch / yaw / roll, Euler degrees; straight ahead writes
   none; a quaternion written by hand is only noted) and Lock delay (ms), `ModBuilderViewPages`.
+- **Condition builder and named attributes** (Discord 2026-11-13, Spectre's "Mod Editor Interface Improvements"): every
+  condition field (`ModBuilderScreen.ConditionField`, ModBuilderScreenConditions.cs: items / ships / blueprints / systems
+  "available", a mission's Starts when and steps, an NPC ship's spawn condition, which was a bare text field) has "+ Add…"
+  ("+ And…" / "+ Or…" once filled): `ConditionWords`, tiles of the README's words, one taking a station / item / ship /
+  race / mission opening `PickRef` for it; under the field "✓ The game reads it." or "× <error>" from
+  `EventRunner.Condition` (what the game checks). Mission steps' conditions skip that line (`check: false`): they may name
+  the mission's variables, which exist only while it runs. "+ Attribute" lists `GameTables.AttributeNames` (number, name,
+  the base item's value; "Another number…" types one) and the rows show the name. `EventExpressionTests.BuilderConditionWordsRead`.
+  Not yet tried in Play mode.
 - **Launch spread and turret heading** (Discord 2026-11-14, the Halo Reach-style missile fan and sideways barrels): a
   secondary mount's `launchSpread` (0-180 deg, "Random spread": each shot tilted at random within that cone off
   `launchRotation`, `Gun.launchSpreadDeg`, every salvo / cluster shot its own; mirrors get it through the shot's velocity) and

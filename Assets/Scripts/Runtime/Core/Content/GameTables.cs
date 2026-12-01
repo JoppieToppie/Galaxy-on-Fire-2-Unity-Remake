@@ -282,6 +282,9 @@ namespace GoF2Remake.Data
             { 59, "plasmaConsumption" }, { 60, "raceSpecific_guess" }, { 61, "iconIndex_guess" },
         };
 
+        /// <summary>The original's item attribute numbers by name (the Mod Builder's attribute picker).</summary>
+        public static IReadOnlyDictionary<int, string> AttributeNames => Attr;
+
         static string AttrName(int k) => Attr.TryGetValue(k, out var n) ? n : "attr_" + k.ToString(CultureInfo.InvariantCulture);
 
         // ---- reading: the original's two byte orders (ReadSwitched big-endian, plain Read little-endian) ----------

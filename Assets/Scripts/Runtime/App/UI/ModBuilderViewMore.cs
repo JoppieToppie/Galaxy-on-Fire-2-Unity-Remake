@@ -62,18 +62,36 @@ namespace GoF2Remake.UI
                 {
                     string key = p.Name;
                     var arow = Row(itemPage);
-                    Int(arow, string.Format(T("mbAttrN", "Attribute {0}"), key), JInt(p.Value) ?? 0, int.MinValue / 2, int.MaxValue / 2, v => { ((JObject)it.Get("attributes"))[key] = v; ItemEdited(); });
+                    string named = int.TryParse(key, out int kn) && GameTables.AttributeNames.TryGetValue(kn, out string an) ? $"{key} · {an}" : key;
+                    Int(arow, string.Format(T("mbAttrN", "Attribute {0}"), named), JInt(p.Value) ?? 0, int.MinValue / 2, int.MaxValue / 2, v => { ((JObject)it.Get("attributes"))[key] = v; ItemEdited(); });
                     Act(arow, "×", () => { var o = (JObject)it.Get("attributes"); o.Remove(key); it.Set("attributes", o.HasValues ? o : null); ItemEdited(); BuildItemPage(); }, "mbv-step");
                 }
-            Act(itemPage, T("mbAddAttribute", "+ Attribute"), () => AskText(T("mbAddAttribute", "+ Attribute"), T("mbAttrNumber", "The attribute's number (reference.md lists them)"), "", text =>
+            void AddAttr(int n)
             {
-                if (!int.TryParse(text.Trim(), out int n) || n < 0) { Status(T("mbAttrBad", "An attribute is a number."), true); return; }
                 var o = it.Get("attributes") as JObject ?? new JObject();
                 o[n.ToString(CultureInfo.InvariantCulture)] = original != null ? original.Attr(n) : 0;
                 it.Set("attributes", o);
                 ItemEdited();
                 BuildItemPage();
-            }, 6), "mbv-add");
+            }
+            // Discord 2026-11-13 (Spectre): every attribute listed by name, so none has to be looked up and typed.
+            Act(itemPage, T("mbAddAttribute", "+ Attribute"), () =>
+            {
+                var choices = new List<(string, Texture2D, Action)>();
+                foreach (var a in GameTables.AttributeNames.OrderBy(a => a.Key))
+                {
+                    if (attrs != null && attrs.ContainsKey(a.Key.ToString(CultureInfo.InvariantCulture))) continue;
+                    int n = a.Key;
+                    string now = original != null ? $"\n{original.Attr(n)}" : "";
+                    choices.Add(($"{n} · {a.Value}{now}", null, () => AddAttr(n)));
+                }
+                choices.Add((T("mbAttrOther", "Another number…"), null, () => AskText(T("mbAddAttribute", "+ Attribute"), T("mbAttrNumber", "The attribute's number (reference.md lists them)"), "", text =>
+                {
+                    if (!int.TryParse(text.Trim(), out int n) || n < 0) { Status(T("mbAttrBad", "An attribute is a number."), true); return; }
+                    AddAttr(n);
+                }, 6)));
+                ShowPicker(T("mbAddAttribute", "+ Attribute").TrimStart('+', ' '), choices, true);
+            }, "mbv-add");
             Note(itemPage, T("mbAttributesNote", "For numbers the stats above don't name (reference.md lists every attribute)."));
         }
 
