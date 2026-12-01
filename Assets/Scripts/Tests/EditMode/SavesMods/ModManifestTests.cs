@@ -94,6 +94,20 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void FacilitiesAndOperationsCanBeDisabledIndependently()
+        {
+            var defaults = Read(Q("{ 'id': 'bare' }"));
+            Assert.IsFalse(defaults.disableStationFacilities);
+            Assert.IsFalse(defaults.disableWorldOperations);
+            var facilities = Read(Q("{ 'id': 'bare', 'disableStationFacilities': true }"));
+            Assert.IsTrue(facilities.disableStationFacilities);
+            Assert.IsFalse(facilities.disableWorldOperations);
+            var operations = Read(Q("{ 'id': 'bare', 'disableWorldOperations': true }"));
+            Assert.IsFalse(operations.disableStationFacilities);
+            Assert.IsTrue(operations.disableWorldOperations);
+        }
+
+        [Test]
         public void DefaultsForTheOptionalFields()
         {
             var m = Read(Q("{ 'id': 'bare' }"));
