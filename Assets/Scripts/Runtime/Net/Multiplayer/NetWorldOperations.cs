@@ -11,7 +11,7 @@ namespace GoF2Remake.Multiplayer
 {
     public static partial class NetWorld
     {
-        static WorldOperationDef OpDef => save != null && save.hasOp ? WorldDefs.Operation(save.op.key) : null;
+        static WorldOperationDef OpDef => !Modding.ModContent.WorldOperationsDisabled && save != null && save.hasOp ? WorldDefs.Operation(save.op.key) : null;
 
         static WorldPhaseDef CurrentPhase()
         {
@@ -48,7 +48,7 @@ namespace GoF2Remake.Multiplayer
 
         static void TickOperation(double now)
         {
-            if (save.operationsOff || WorldDefs.Operations.Count == 0) return;
+            if (Modding.ModContent.WorldOperationsDisabled || save.operationsOff || WorldDefs.Operations.Count == 0) return;
             if (!save.hasOp)
             {
                 if (now >= save.nextOp) StartOperation(null, now);
@@ -74,6 +74,7 @@ namespace GoF2Remake.Multiplayer
         /// <summary>Starts 'key' (null = one by weight, not the last one again when there is a choice). The answer.</summary>
         static string StartOperation(string key, double now)
         {
+            if (Modding.ModContent.WorldOperationsDisabled) return X("worldOpsDisabledByMod", "Community operations are disabled by an active mod.");
             WorldOperationDef def;
             if (key != null) def = WorldDefs.Operation(key);
             else
