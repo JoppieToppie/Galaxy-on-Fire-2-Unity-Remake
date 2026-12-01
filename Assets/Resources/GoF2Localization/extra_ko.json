@@ -1967,6 +1967,7 @@
  "mbStatNoteSalvoCount": "탄창당 일제 사격 수(간격 있음), 그다음 재장전.",
  "mbStatNoteAuto": "자동 포탑은 스스로 적을 쏘며, 아니면 플레이어가 조준합니다.",
  "mbStatNoteRange": "자동 포탑이 목표를 찾는 거리(20 = 1 m).",
+ "mbStatNoteScatter": "산탄을 발사합니다: 함선 근처에서 터지며 폭발 반경 안의 모든 것에 피해를 줍니다.",
  "mbStatNoteBeam": "채굴 빔: 사격을 누르는 동안 고정한 소행성을 깎으며 미니게임이 없습니다.",
  "mbStatNoteTractorTargets": "2 이상: 그 수만큼의 컨테이너를 고정 없이 스스로 동시에 끌어옵니다.",
  "mbStatNoteTractorRange": "추가 빔이 컨테이너에 닿는 거리(20 = 1 m).",

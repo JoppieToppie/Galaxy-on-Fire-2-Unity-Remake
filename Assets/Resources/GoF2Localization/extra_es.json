@@ -1967,6 +1967,7 @@
  "mbStatNoteSalvoCount": "Ráfagas por cargador, con su intervalo; luego la recarga.",
  "mbStatNoteAuto": "Una torreta automática dispara sola a hostiles; si no, apunta el jugador.",
  "mbStatNoteRange": "Hasta dónde busca objetivos una torreta automática (20 = 1 m).",
+ "mbStatNoteScatter": "Dispara proyectiles de dispersión: estallan cerca de una nave y dañan todo lo que esté en el radio de explosión.",
  "mbStatNoteBeam": "Un rayo minero: corta un asteroide fijado mientras mantienes fuego, sin minijuego.",
  "mbStatNoteTractorTargets": "2 o más: atrae tantos contenedores a la vez por sí solo, sin fijar.",
  "mbStatNoteTractorRange": "Hasta dónde llegan los rayos extra a por contenedores (20 = 1 m).",

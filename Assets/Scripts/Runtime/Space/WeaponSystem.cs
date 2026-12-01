@@ -905,7 +905,7 @@ namespace GoF2Remake.Flight
         {
             var gun = r.gun;
             r.visuals.ShowBlast(point, transform.forward);
-            if (gun.kind == Gun.Kind.ScatterGun) return;
+            if (gun.scatter) return;
             if (gun.kind == Gun.Kind.Nuke) Session.BombsDetonated++;   // Status+200
             if (owner != null && (gun.IsBomb || gun.kind == Gun.Kind.ShockBlast))
             {

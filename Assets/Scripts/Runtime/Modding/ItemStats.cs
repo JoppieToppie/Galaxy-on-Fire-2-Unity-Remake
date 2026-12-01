@@ -54,6 +54,8 @@ namespace GoF2Remake.Modding
             // A homing weapon's shots home on the ship nearest them, friend or foe, not the lock (Flight.Gun.SeekNearestAttr:
             // the beta's bra launchers, the Exploding Bra)
             ["seekNearest"] = 203,
+            // A turret firing scatter shells: the proximity fuse, a blastRadius burst (Flight.Gun.ScatterShotsAttr)
+            ["scatterShots"] = 204,
             // per-axis flight bonuses in % (ModFlight, #350; were 170-181, taken by the Chorus stack's stats)
             ["pitchTurnRate"] = ModFlight.PitchTurnRate, ["yawTurnRate"] = ModFlight.YawTurnRate, ["rollTurnRate"] = ModFlight.RollTurnRate,
             ["pitchTurnAcceleration"] = ModFlight.PitchTurnAcceleration, ["yawTurnAcceleration"] = ModFlight.YawTurnAcceleration,

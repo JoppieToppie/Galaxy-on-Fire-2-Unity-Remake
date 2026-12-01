@@ -214,6 +214,13 @@ namespace GoF2Remake.Flight
         /// homes the shots on the ship nearest each one, friend or foe, instead of the lock (Exploding Bra, GoF2Base).</summary>
         public const int SeekNearestAttr = 203;
         public readonly bool seekNearest;
+        /// <summary>Remake mods (a modder's wish, 2026-12-01): 204 scatterShots 1 on a turret fires scatter shells.</summary>
+        public const int ScatterShotsAttr = 204;
+        /// <summary>Scatter guns, and turrets with scatterShots: the proximity fuse, the burst's area damage (attr 14) and
+        /// explosion (GunHits, GunRig.ShowBlast).</summary>
+        public readonly bool scatter;
+        public static bool Scatters(ItemData item) =>
+            item.categoryId == (int)Kind.ScatterGun || item.categoryId == (int)Kind.Turret && item.Attr(ScatterShotsAttr) == 1;
         /// <summary>Remake mods (GoF3's abilities): 161 shieldBypass (its hits go past the shield), 162 slowMs / 163 slowPercent
         /// (a hit slows the ship to that share of its speed for that long, turning still allowed: AbilitySlowdown).</summary>
         public const int ShieldBypassAttr = 161, SlowMsAttr = 162, SlowPercentAttr = 163;
@@ -276,6 +283,7 @@ namespace GoF2Remake.Flight
             lookIndex = item.Look;
             categoryId = item.categoryId;
             kind = (Kind)item.categoryId;
+            scatter = Scatters(item);
             isSecondary = secondary;
             int look = item.Look;   // a mod's item works like its base (Modding.ModContent)
             isBeam = IsBeamLook(look);
@@ -341,6 +349,7 @@ namespace GoF2Remake.Flight
             lookIndex = visualItem.Look;
             categoryId = visualItem.categoryId;
             kind = (Kind)visualItem.categoryId;
+            scatter = Scatters(visualItem);
             echo = GunEcho.From(visualItem);
             this.damage = damage;
             damageType = (DamageType)Mathf.Clamp(visualItem.Attr(DamageTypeAttr), 0, 2);

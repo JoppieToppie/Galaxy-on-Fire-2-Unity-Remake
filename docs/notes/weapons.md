@@ -54,7 +54,9 @@ is generated from it by `Reference/tools/weapons/build_weapon_fx.py`; **GoF2 > B
   (burst cube: a target's cube x1.5 / x2 / x3 by the shooter's distance; remake, `Gun.InScatterCube`, 2026-10-30: not a
   big object's, a hit radius past 2000 units, which keeps its plain cube: the pirate outpost's +-7500 grown x3 reached
   1.1 km out, so under Original collision every scatter shot near it burst at the ship's nose, a player's video; the
-  original grows it too, only stations, KIPlayer+0x6d, get x0.5), EMP bombs and nukes (a second
+  original grows it too, only stations, KIPlayer+0x6d, get x0.5; remake mods, 2026-12-01, a modder's wish: attr 204
+  `scatterShots` 1 on a turret, `Gun.scatter` / `Gun.Scatters`, does all of it with the turret's `blastRadius`, and
+  `GunRig.ShowBlast` borrows the Nirai .50AS's burst and sound (176) where the turret's fx has none), EMP bombs and nukes (a second
   press detonates, area damage with falloff, explosion types 7 / 11; see "Bomb arming" below), mines (drift, proximity), cluster missiles
   (salvo), the Shock Blast (226: damage + EMP + push, `NpcShip.InitPush`), ionizing missiles, plasma collectors, weapon
   mods (sort 28 factors on primaries). Several secondaries: G / D-pad right (or tapping the HUD label) cycles

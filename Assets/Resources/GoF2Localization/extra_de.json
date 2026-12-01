@@ -1967,6 +1967,7 @@
  "mbStatNoteSalvoCount": "Salven pro Magazin im Salvenabstand; dann Nachladen.",
  "mbStatNoteAuto": "Ein automatischer Turm feuert selbst auf Feinde; sonst zielt der Spieler.",
  "mbStatNoteRange": "Wie weit ein automatischer Turm nach Zielen sucht (20 = 1 m).",
+ "mbStatNoteScatter": "Feuert Splittergranaten: Sie zerplatzen nahe einem Schiff und treffen alles im Explosionsradius.",
  "mbStatNoteBeam": "Ein Bergbaustrahl: schneidet einen erfassten Asteroiden bei gehaltenem Feuer, ohne Minispiel.",
  "mbStatNoteTractorTargets": "2 oder mehr: zieht so viele Container gleichzeitig selbst heran, ohne Erfassung.",
  "mbStatNoteTractorRange": "Wie weit die zusätzlichen Strahlen nach Containern greifen (20 = 1 m).",

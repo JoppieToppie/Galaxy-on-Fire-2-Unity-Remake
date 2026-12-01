@@ -1967,6 +1967,7 @@
  "mbStatNoteSalvoCount": "Salve per caricatore, a intervallo; poi la ricarica.",
  "mbStatNoteAuto": "Una torretta automatica spara da sola ai nemici; altrimenti mira il giocatore.",
  "mbStatNoteRange": "Quanto lontano una torretta automatica cerca bersagli (20 = 1 m).",
+ "mbStatNoteScatter": "Spara proiettili a dispersione: esplodono vicino a una nave e colpiscono tutto nel raggio d'esplosione.",
  "mbStatNoteBeam": "Un raggio minerario: taglia un asteroide agganciato tenendo premuto il fuoco, senza minigioco.",
  "mbStatNoteTractorTargets": "2 o più: attira da solo tanti container insieme, senza aggancio.",
  "mbStatNoteTractorRange": "Fin dove arrivano i raggi extra per i container (20 = 1 m).",

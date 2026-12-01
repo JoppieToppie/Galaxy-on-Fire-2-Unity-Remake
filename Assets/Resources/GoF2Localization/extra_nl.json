@@ -1967,6 +1967,7 @@
  "mbStatNoteSalvoCount": "Salvo's per magazijn, met tussenpozen; dan herladen.",
  "mbStatNoteAuto": "Een automatische toren vuurt zelf op vijanden; anders richt de speler.",
  "mbStatNoteRange": "Hoe ver een automatische toren naar doelen zoekt (20 = 1 m).",
+ "mbStatNoteScatter": "Vuurt scattergranaten af: ze barsten vlak bij een schip en raken alles binnen de explosiestraal.",
  "mbStatNoteBeam": "Een mijnstraal: snijdt een vergrendelde asteroïde zolang je vuurt, zonder minispel.",
  "mbStatNoteTractorTargets": "2 of meer: trekt zelf zoveel containers tegelijk binnen, zonder vergrendeling.",
  "mbStatNoteTractorRange": "Hoe ver de extra stralen containers bereiken (20 = 1 m).",

@@ -24,6 +24,9 @@ namespace GoF2Remake.Flight
     {
         public readonly Gun gun;
         public readonly WeaponFx fx;
+        /// <summary>The scatter gun whose burst a scatter turret shows (the Nirai .50AS), loaded on its first blast.</summary>
+        const int ScatterLookItem = 176;
+        WeaponFx scatterFx;
         readonly Transform[] projectiles;
         readonly Transform ship;
         float beamMs, beamLength;
@@ -117,7 +120,7 @@ namespace GoF2Remake.Flight
                 beamParts = Parts(projectiles[0].gameObject);
                 if (gun.beamRadius > 0f) beamWidth = BeamWidthScale(projectiles[0].gameObject, gun.beamRadius * Gun.MetersPerUnit);
             }
-            if (fx != null && fx.impact != null && impactPool > 0 && gun.kind != Gun.Kind.ScatterGun)
+            if (fx != null && fx.impact != null && impactPool > 0 && !gun.scatter)
             {
                 impacts = new GameObject[impactPool];
                 impactMs = new float[impactPool];
@@ -355,7 +358,7 @@ namespace GoF2Remake.Flight
 
         /// <summary>Remake mods: the mod's own "impact" part stands in for a missile's burst and a bomb's explosion (not a
         /// scatter shell's: it has no impact pool).</summary>
-        bool OwnImpact => fx != null && fx.modImpact && gun.kind != Gun.Kind.ScatterGun;
+        bool OwnImpact => fx != null && fx.modImpact && !gun.scatter;
 
         /// <summary>A bomb, mine, scatter shell or shock blast went off at 'point': the weapon's explosion with its sound, or
         /// a mod's own impact part in its place (the sound stays).</summary>
@@ -369,6 +372,13 @@ namespace GoF2Remake.Flight
                 return;
             }
             int type = fx != null ? fx.explosionType : 0;
+            if (type < 0 && gun.scatter)
+            {
+                // A scatter turret (Gun.ScatterShotsAttr): the Nirai .50AS's burst and its sound unless the fx gives one.
+                scatterFx ??= WeaponFx.Load(ScatterLookItem);
+                type = scatterFx != null ? scatterFx.explosionType : 8;
+                sound ??= scatterFx != null ? scatterFx.ExplosionSound : null;
+            }
             if (type >= 0) Explosion.Spawn(type, point, forward, 1f, sound, false);
         }
 

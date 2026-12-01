@@ -1967,6 +1967,7 @@
  "mbStatNoteSalvoCount": "弾倉当たりの斉射数（斉射間隔あり）。その後リロード。",
  "mbStatNoteAuto": "自動砲台は敵を自動で撃つ。そうでなければプレイヤーが照準。",
  "mbStatNoteRange": "自動砲台が目標を探す距離（20 = 1 m）。",
+ "mbStatNoteScatter": "散弾を撃つ：船の近くで炸裂し、爆発半径内のすべてにダメージを与える。",
  "mbStatNoteBeam": "採掘ビーム：射撃を押す間ロックした小惑星を削る。ミニゲームなし。",
  "mbStatNoteTractorTargets": "2以上：その数のコンテナをロックなしで自動で同時に引き寄せ。",
  "mbStatNoteTractorRange": "追加ビームがコンテナに届く距離（20 = 1 m）。",

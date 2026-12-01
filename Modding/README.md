@@ -324,6 +324,7 @@ energy cells.
 | `phaseCloak` | 104 | 1 = a cloak that also phases the ship through objects, shots and explosions while cloaked (see [Phase cloaks](#phase-cloaks)) |
 | `missiles` | 105 | 1 = a gun or turret whose shots are homing missiles (see [Missile turrets and salvos](#missile-turrets-and-salvos)) |
 | `seekNearest` | 203 | 1 = a homing weapon's shots home on the ship nearest each one, friend or foe (your wingmen too), instead of your lock; a tractor beam's hum loops while one flies (the beta's bra launchers, the base game's Exploding Bra) |
+| `scatterShots` | 204 | 1 = a turret fires scatter shells like a scatter gun: they burst near a ship (the proximity fuse) and hurt everything within `blastRadius` (give it one; the turret items have none), with the scatter gun's burst and sound unless the item's fx has an `explosionSound` |
 | `salvoShots` | 106 | Shots fired side by side per trigger (default 1) |
 | `salvoCount` | 107 | Salvos per magazine: after the last one comes `reloadMs` (default 1) |
 | `salvoGapMs` | 108 | Time between the salvos of one magazine (ms) |

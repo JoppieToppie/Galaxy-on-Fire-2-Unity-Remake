@@ -271,6 +271,8 @@ namespace GoF2Remake.UI
                 Add(16, 0, 0, 1, T("mbStatNoteAuto", "An automatic turret fires at hostiles by itself; else the player aims it."), true);
                 Add(17, 100, 1, 1000, T("mbStatNoteTurn", "How fast it turns (100 = the game's standard turrets)."));
                 Add(109, (int)Flight.PlayerTurret.AutoRangeUnits, 1000, 1000000, T("mbStatNoteRange", "How far an automatic turret looks for targets (20 = 1 m)."));
+                Add(Flight.Gun.ScatterShotsAttr, 0, 0, 1, T("mbStatNoteScatter", "Fires scatter shells: they burst near a ship and hurt all in Blast radius."), true);
+                Add(14, 0, 0, 100000);   // the scatter shells' reach (the scatter guns 2800-6300)
             }
             if (item.categoryId == 19)
             {

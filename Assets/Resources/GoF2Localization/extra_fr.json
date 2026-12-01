@@ -1967,6 +1967,7 @@
  "mbStatNoteSalvoCount": "Salves par chargeur, espacées ; puis le rechargement.",
  "mbStatNoteAuto": "Une tourelle automatique tire seule sur les hostiles ; sinon le joueur vise.",
  "mbStatNoteRange": "Jusqu'où une tourelle automatique cherche des cibles (20 = 1 m).",
+ "mbStatNoteScatter": "Tire des obus à fragmentation : ils éclatent près d'un vaisseau et touchent tout dans le rayon d'explosion.",
  "mbStatNoteBeam": "Un rayon minier : découpe un astéroïde verrouillé tant que le tir est maintenu, sans mini-jeu.",
  "mbStatNoteTractorTargets": "2 ou plus : attire autant de conteneurs à la fois tout seul, sans verrouillage.",
  "mbStatNoteTractorRange": "Jusqu'où les rayons supplémentaires attrapent les conteneurs (20 = 1 m).",

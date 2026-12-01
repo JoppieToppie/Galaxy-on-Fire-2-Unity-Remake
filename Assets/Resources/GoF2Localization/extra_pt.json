@@ -1967,6 +1967,7 @@
  "mbStatNoteSalvoCount": "Salvas por pente, com intervalo; depois a recarga.",
  "mbStatNoteAuto": "Uma torre automática atira sozinha em hostis; senão o jogador mira.",
  "mbStatNoteRange": "Até onde uma torre automática procura alvos (20 = 1 m).",
+ "mbStatNoteScatter": "Dispara projéteis de dispersão: explodem perto de uma nave e atingem tudo no raio de explosão.",
  "mbStatNoteBeam": "Um feixe de mineração: corta um asteroide travado enquanto segura o tiro, sem minigame.",
  "mbStatNoteTractorTargets": "2 ou mais: puxa sozinho tantos contêineres de uma vez, sem trava.",
  "mbStatNoteTractorRange": "Até onde os feixes extras alcançam contêineres (20 = 1 m).",

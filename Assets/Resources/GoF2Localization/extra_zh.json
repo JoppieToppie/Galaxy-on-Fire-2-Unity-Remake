@@ -1957,6 +1957,7 @@
  "mbStatNoteSalvoCount": "每个弹匣的齐射次数，按间隔发射；随后装填。",
  "mbStatNoteAuto": "自动炮塔会自行攻击敌人；否则由玩家瞄准。",
  "mbStatNoteRange": "自动炮塔搜索目标的距离（20 = 1 米）。",
+ "mbStatNoteScatter": "发射散射弹：在舰船附近爆开，伤及爆炸半径内的一切。",
  "mbStatNoteBeam": "采矿光束：按住开火时切割锁定的小行星，无采矿小游戏。",
  "mbStatNoteTractorTargets": "2 个及以上：自动同时牵引相应数量的货箱，无需锁定。",
  "mbStatNoteTractorRange": "额外光束牵引货箱的距离（20 = 1 米）。",

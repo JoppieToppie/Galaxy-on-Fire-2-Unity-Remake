@@ -1967,6 +1967,7 @@
  "mbStatNoteSalvoCount": "Salwy na magazynek, w odstępach; potem przeładowanie.",
  "mbStatNoteAuto": "Automatyczna wieżyczka sama strzela do wrogów; inaczej celuje gracz.",
  "mbStatNoteRange": "Jak daleko automatyczna wieżyczka szuka celów (20 = 1 m).",
+ "mbStatNoteScatter": "Strzela pociskami odłamkowymi: wybuchają w pobliżu statku i ranią wszystko w promieniu wybuchu.",
  "mbStatNoteBeam": "Promień górniczy: tnie namierzoną asteroidę, gdy trzymasz ogień, bez minigry.",
  "mbStatNoteTractorTargets": "2 lub więcej: sam przyciąga tyle kontenerów naraz, bez namiaru.",
  "mbStatNoteTractorRange": "Jak daleko dodatkowe promienie sięgają po kontenery (20 = 1 m).",

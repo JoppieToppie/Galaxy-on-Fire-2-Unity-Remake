@@ -36,7 +36,7 @@ namespace GoF2Remake.Flight
             if (IsBomb) { Ignite(targets); return; }
             b.timer = -1e9f;   // gone
             SceneryHit?.Invoke(wall);
-            if (kind == Kind.ScatterGun) { AreaDamage(wall, targets, false); ignited?.Invoke(wall); }
+            if (scatter) { AreaDamage(wall, targets, false); ignited?.Invoke(wall); }
             Struck(wall);
         }
         /// <summary>Modified: 'targets' holds an asteroid (the player's guns), looked up once a frame per list.</summary>
@@ -118,7 +118,6 @@ namespace GoF2Remake.Flight
             // this frame's path whose target this gun may hit. Scatter guns keep their proximity cube.
             // Scatter guns keep their proximity cube for fighters but burst on a big object's (hit boxes: the carrier, a
             // station's object) real hull: its boxes, grown by the fuse's x1.5-x3, filled the sky around the 102 carrier.
-            bool scatter = kind == Kind.ScatterGun;
             bool hulls = HullCollision.Any;
             // Remake (Settings.BombArming): an unarmed bomb meets no hull and no ship; it still kills asteroids (the loop).
             bool unarmed = IsBomb && !BombArmed(b.age, speedUnitsPerMs, Settings.BombArming);
@@ -193,7 +192,7 @@ namespace GoF2Remake.Flight
                 if (IsBomb) { Ignite(targets); return; }   // contact: area damage, no direct hit
                 b.timer = -1e9f;   // gone
                 if (!Strike(i, target, point)) return;
-                if (kind == Kind.ScatterGun) { AreaDamage(point, targets, false); ignited?.Invoke(point); }   // + the burst around
+                if (scatter) { AreaDamage(point, targets, false); ignited?.Invoke(point); }   // + the burst around
                 Struck(point);
                 return;
             }
