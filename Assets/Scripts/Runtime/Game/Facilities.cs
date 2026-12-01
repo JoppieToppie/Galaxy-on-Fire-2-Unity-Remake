@@ -112,6 +112,7 @@ namespace GoF2Remake.Data
 
         public static bool BuySlot()
         {
+            if (!Enabled) return false;
             long price = NextSlotPrice;
             if (price < 0 || Session.Credits < price) return false;
             Session.Credits -= price;
@@ -272,6 +273,7 @@ namespace GoF2Remake.Data
         /// <summary>What stops the next tier: null when it can be bought now.</summary>
         public static string Refusal(Database db, int station, int bay = 0)
         {
+            if (!Enabled) return Localization.Extra("facilityDisabled", "Station facilities are disabled.");
             if (bay < 0 || bay >= Bays(station)) return Localization.Extra("facilityNoSlot", "All your facility slots are in use.");
             int tier = NextTier(station, bay);
             if (tier > MaxTier) return Localization.Extra("facilityMaxTier", "This facility is at its highest tier.");
@@ -348,6 +350,7 @@ namespace GoF2Remake.Data
         /// nothing to repair; 'remote' without the Valkyrie's crews).</summary>
         public static bool Repair(Database db, int station, bool remote = false, int bay = 0)
         {
+            if (!Enabled) return false;
             var f = At(station, bay);
             if (remote && !CrewsAvailable) return false;
             long cost = RepairCost(db, f, remote);
@@ -404,6 +407,7 @@ namespace GoF2Remake.Data
         /// account); returns the units moved.</summary>
         public static int Collect(Database db, int station, int bay = 0)
         {
+            if (!Enabled) return 0;
             var f = At(station, bay);
             if (f == null) return 0;
             Settle(db, f);
@@ -422,6 +426,7 @@ namespace GoF2Remake.Data
         /// <summary>Takes the station's facility down: its slot is free again, what it stored is lost, RefundOf paid back.</summary>
         public static long Demolish(int station, int bay = 0)
         {
+            if (!Enabled) return 0;
             var f = At(station, bay);
             if (f == null) return 0;
             long refund = RefundOf(f);
