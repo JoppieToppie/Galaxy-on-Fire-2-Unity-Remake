@@ -4962,5 +4962,14 @@
   "mbCondUnlocked": "Kennt die Blaupause eines Gegenstands",
   "mbCondProduced": "Hat die Blaupause eines Gegenstands gebaut",
   "mbCondGold": "Goldmedaillen mindestens",
-  "mbCondAllGold": "Jede Medaille in Gold"
+  "mbCondAllGold": "Jede Medaille in Gold",
+  "missionRecapture": "Rückeroberung",
+  "recaptureBattleship": "terranisches Schlachtschiff",
+  "recaptureCarrier": "terranischer Träger",
+  "recaptureVossk": "Vossk-Schlachtschiff",
+  "recaptureOffer": "Piraten haben einen {0} gekapert und halten ihn bei #S fest. Schieß jeden einzelnen seiner Geschütztürme ab, dann kann seine Besatzung das Schiff zurückholen. Zerstör es nicht: Ein Wrack ist niemandem etwas wert, und wer vor Ende des Auftrags abhaut, verliert den Vertrag.",
+  "recaptureBriefing": "Da ist er: der {0}, mit seiner Piraten-Eskorte. Schalte seine Geschütztürme aus, alle, und halte dein Feuer vom Rumpf fern.",
+  "recaptureRadio": "Hier spricht der {0}. Die Piraten haben aufgegeben, die Brücke gehört wieder uns. Danke für die Hilfe, Pilot!",
+  "debugRecapture": "Rückeroberungsauftrag hier annehmen",
+  "debugRecaptureTaken": "Rückeroberungsauftrag angenommen: der {0} in diesem Orbit. Starte, um ihn zu fliegen."
 }

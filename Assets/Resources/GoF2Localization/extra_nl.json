@@ -4962,5 +4962,14 @@
   "mbCondUnlocked": "Kent de blauwdruk van een voorwerp",
   "mbCondProduced": "Heeft de blauwdruk van een voorwerp gebouwd",
   "mbCondGold": "Gouden medailles minstens",
-  "mbCondAllGold": "Elke medaille goud"
+  "mbCondAllGold": "Elke medaille goud",
+  "missionRecapture": "Herovering",
+  "recaptureBattleship": "Terraans slagschip",
+  "recaptureCarrier": "Terraans vliegdekschip",
+  "recaptureVossk": "Vossk-slagschip",
+  "recaptureOffer": "Piraten hebben een {0} gekaapt en houden het vast bij #S. Schiet al zijn geschutskoepels uit en de bemanning kan het schip terugnemen. Vernietig het niet: een wrak is voor niemand iets waard, en wie vertrekt voordat de klus geklaard is, verliest het contract.",
+  "recaptureBriefing": "Daar is het: het {0}, met zijn piratenescorte. Schakel de geschutskoepels uit, allemaal, en spaar de romp.",
+  "recaptureRadio": "Hier het {0}. De piraten hebben zich overgegeven, de brug is weer van ons. Bedankt voor de hulp, piloot!",
+  "debugRecapture": "Hier een heroveringsmissie aannemen",
+  "debugRecaptureTaken": "Heroveringsmissie aangenomen: het {0} in deze baan. Vertrek om haar te vliegen."
 }

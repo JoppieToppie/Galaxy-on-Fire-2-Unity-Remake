@@ -4962,5 +4962,14 @@
   "mbCondUnlocked": "Conosce il progetto di un oggetto",
   "mbCondProduced": "Ha costruito il progetto di un oggetto",
   "mbCondGold": "Medaglie d'oro almeno",
-  "mbCondAllGold": "Tutte le medaglie d'oro"
+  "mbCondAllGold": "Tutte le medaglie d'oro",
+  "missionRecapture": "Riconquista",
+  "recaptureBattleship": "corazzata terrestre",
+  "recaptureCarrier": "portaerei terrestre",
+  "recaptureVossk": "corazzata vossk",
+  "recaptureOffer": "Dei pirati hanno dirottato una {0} e la tengono vicino a #S. Abbatti ogni singola torretta e l'equipaggio potrà riprendersi la nave. Non distruggerla: un relitto non vale niente per nessuno, e se te ne vai prima di aver finito perdi il contratto.",
+  "recaptureBriefing": "Eccola: la {0}, con la sua scorta pirata. Distruggi le sue torrette, tutte, e non colpire lo scafo.",
+  "recaptureRadio": "Qui la {0}. I pirati si sono arresi, il ponte è di nuovo nostro. Grazie dell'aiuto, pilota!",
+  "debugRecapture": "Prendi una missione di riconquista qui",
+  "debugRecaptureTaken": "Missione di riconquista accettata: la {0} in quest'orbita. Decolla per eseguirla."
 }

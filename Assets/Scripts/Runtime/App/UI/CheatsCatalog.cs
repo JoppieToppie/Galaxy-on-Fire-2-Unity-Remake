@@ -60,7 +60,16 @@ namespace GoF2Remake.UI
             Button("cheatLevelUp", () => X("cheatLevelUp", "Player level +1"), () => notify?.Invoke(Level(Cheats.SetRank(Session.Rank + 1)))),
             Button("cheatLevelDown", () => X("cheatLevelDown", "Player level -1"), () => notify?.Invoke(Level(Cheats.SetRank(Session.Rank - 1)))),
             Button("cheatKaamo", () => X("cheatFillKaamo", "Fill the Kaamo Club (every item and ship)"), () => notify?.Invoke(Cheats.FillKaamoClub(db))),
+            // Remake (Data.Recapture): a Recapture mission in this station's orbit, each press the next ship (battleship,
+            // carrier, Vossk battleship). Its orbit needs the Capital ships rule's enhancements, which it turns on.
+            Button("debugRecapture", () => X("debugRecapture", "Take a recapture mission here"), () =>
+            {
+                Settings.CapitalShips = true;
+                recaptureKind = recaptureKind % 3 + 1;
+                notify?.Invoke(Recapture.DebugTake(Session.StationIndex, recaptureKind));
+            }),
         };
+        static int recaptureKind;
 
         // ---- destroy around the player (the pause menu, in flight) ----------------------------------------------------
 

@@ -4962,5 +4962,14 @@
   "mbCondUnlocked": "アイテムの設計図を知っている",
   "mbCondProduced": "アイテムの設計図を製造した",
   "mbCondGold": "金メダルが以上",
-  "mbCondAllGold": "全メダルが金"
+  "mbCondAllGold": "全メダルが金",
+  "missionRecapture": "奪還",
+  "recaptureBattleship": "テラン戦艦",
+  "recaptureCarrier": "テラン空母",
+  "recaptureVossk": "ヴォスク戦艦",
+  "recaptureOffer": "海賊が{0}を乗っ取り、#Sの近くに留めている。砲塔をひとつ残らず撃ち落とせば、乗組員が艦を取り戻せる。艦そのものは破壊するな。残骸では誰の役にも立たないし、仕事を終える前に離脱すれば契約は失われる。",
+  "recaptureBriefing": "あれだ。海賊の護衛を連れた{0}だ。砲塔をすべて破壊しろ。船体には撃つな。",
+  "recaptureRadio": "こちら{0}。海賊は降伏し、ブリッジは再び我々のものだ。協力に感謝する、パイロット！",
+  "debugRecapture": "ここで奪還ミッションを受ける",
+  "debugRecaptureTaken": "奪還ミッションを受けた：この軌道の{0}。発進して遂行せよ。"
 }

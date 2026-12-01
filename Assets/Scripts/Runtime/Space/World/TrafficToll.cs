@@ -155,10 +155,11 @@ namespace GoF2Remake.World
             foreach (var s in Ships.ToArray()) s.DestroyAsTurret();
         }
         /// <summary>Remake (CapitalShips' fleet battles): a line of the race's radio (a generic face, like Radio) with a literal
-        /// text, queued after the waiting ones.</summary>
-        public void RaceRadio(string text, int race)
+        /// text, queued after the waiting ones. 'inMission': also in a mission orbit, whose radio is otherwise quiet
+        /// (Data.Recapture's crew).</summary>
+        public void RaceRadio(string text, int race, bool inMission = false)
         {
-            if (RadioBlocked || string.IsNullOrEmpty(text)) return;
+            if ((RadioBlocked && !inMission) || string.IsNullOrEmpty(text)) return;
             int image = race == 0 ? 64 : race == 2 ? 65 : race == 3 ? 21 : race == 8 ? 9 : 63;
             Say(new Chatter { text = text, speaker = Localization.Get(1597 + image),
                               portrait = AgentGenerator.CreatePortrait(true, race == 0 || race == 2 || race == 3 ? race : 1) });

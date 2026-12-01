@@ -4962,5 +4962,14 @@
   "mbCondUnlocked": "Connaît le plan d'un objet",
   "mbCondProduced": "A construit le plan d'un objet",
   "mbCondGold": "Médailles d'or au moins",
-  "mbCondAllGold": "Toutes les médailles en or"
+  "mbCondAllGold": "Toutes les médailles en or",
+  "missionRecapture": "Reconquête",
+  "recaptureBattleship": "cuirassé terrien",
+  "recaptureCarrier": "porte-vaisseaux terrien",
+  "recaptureVossk": "cuirassé vossk",
+  "recaptureOffer": "Des pirates ont détourné un {0} et le retiennent près de #S. Abattez chacune de ses tourelles et son équipage pourra reprendre le vaisseau. Ne le détruisez pas : une épave ne vaut rien à personne, et partir avant la fin du travail vous coûte le contrat.",
+  "recaptureBriefing": "Le voilà : le {0}, avec son escorte pirate. Détruisez ses tourelles, toutes, et épargnez la coque.",
+  "recaptureRadio": "Ici le {0}. Les pirates se sont rendus, nous avons repris la passerelle. Merci pour votre aide, pilote !",
+  "debugRecapture": "Prendre une mission de reconquête ici",
+  "debugRecaptureTaken": "Mission de reconquête acceptée : le {0} sur cette orbite. Décollez pour la mener."
 }

@@ -454,7 +454,7 @@ namespace GoF2Remake.Data
         {
             if (m.status == -1) return T(803).Replace("#S", StationName(m.target));
             if (m.type == MissionType.Challenge) return T(798).Replace("#C", C(m.reward));
-            string s = T(786 + m.type);
+            string s = m.type == MissionType.Recapture ? Recapture.OfferText(m.good) : T(786 + m.type);   // remake (Data.Recapture)
             if (m.type == MissionType.Recovery || m.type == MissionType.Salvage) s += " " + T(802);
             string good = m.type == MissionType.Courier ? T(813 + m.good)
                         : m.type == MissionType.Purchase || m.type == MissionType.OreMining ? ItemInfo.ItemName(m.good) : "";

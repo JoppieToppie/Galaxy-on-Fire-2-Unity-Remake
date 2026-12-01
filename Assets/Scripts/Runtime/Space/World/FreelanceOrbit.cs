@@ -34,6 +34,10 @@
 //   12 Challenge     the agent's ship (its race, 9 999 999 hull, speed 3.0, named, friend) flies a createRoute(3..4) past
 //                    an odd number of sleeping pirates (i = int(d/10*4): i+3 for an even i, i+4 for an odd one); win: all
 //                    dead with more kills than the rival (0x14) / fail: all dead, the rival as good or better (0x15)
+//   16 Recapture     (remake, Data.Recapture) a hijacked capital ship (TrafficPlan.AddHijackedCapitalShip: enhanced, its hull,
+//                    turrets and escorts pirates, always enemy) in its usual box in front of the station; win: every turret
+//                    dead with the hull standing (the hull turns neutral, its crew radios) / fail: the hull destroyed, or the
+//                    orbit left first (OnDestroy marks the mission failed; the next docking tells it). Single player only.
 // Briefing (after the launch / arrival camera, not for 0 / 8 / 11): Challenge 372, Junk 378, else 379-383; the game pauses.
 // Checks from 5000 ms of level time. Success: 3 / 5 turn into the return trip (389), the others pay (reward message +
 // sound 36, standing +5). Failure: 384-388 + 392 (Challenge 371 with the score). The remake marks the pirates' location
@@ -624,6 +628,7 @@ namespace GoF2Remake.World
                     PlayerRoute = SiteRoute();
                     break;
                 }
+                case MissionType.Recapture: BuildRecapture(); break;
                 case MissionType.Challenge:
                 {
                     var route = CreateRoute(Random.Range(3, 5));
@@ -647,6 +652,41 @@ namespace GoF2Remake.World
 
         int convoyCount;
         NpcShip plant;
+        NpcShip hijacked;                                        // Recapture: the capital ship
+        readonly List<NpcShip> hijackedTurrets = new List<NpcShip>();
+        int hijackedRace;                                        // ... and the race it is given back to
+
+        /// <summary>Recapture: the hijacked ship, its turrets and pirate escorts (TrafficPlan.AddHijackedCapitalShip).</summary>
+        void BuildRecapture()
+        {
+            var list = new List<SpawnSpec>();
+            int first = TrafficPlan.AddHijackedCapitalShip(level.Database, list, mission.good, level.Layout.stationIndex);
+            hijackedRace = mission.good == Recapture.Vossk ? 1 : 0;
+            for (int i = first; i < list.Count; i++)
+            {
+                var s = traffic.SpawnShip(list[i]);
+                if (s == null) continue;
+                s.MissionShip = true;
+                if (i == first) hijacked = s;
+                else if (s.IsTurret) hijackedTurrets.Add(s);
+                else enemies.Add(s);
+            }
+            MarkRoute(list[first].position);
+        }
+
+        int TurretsLeft => hijackedTurrets.FindAll(t => t != null && !t.Gone && t.Current != NpcShip.State.Dead && t.Target.Alive).Count;
+        bool HullStands => hijacked != null && !hijacked.Gone && hijacked.Target.Alive && hijacked.Current == NpcShip.State.Fly;
+
+        /// <summary>Recapture won: the crew has the ship again (neutral to the player whatever the standing) and says so.</summary>
+        void Recaptured()
+        {
+            hijacked.SetRace(hijackedRace);
+            hijacked.alwaysEnemy = hijacked.turnedEnemy = false;
+            hijacked.alwaysNeutral = true;
+            hijacked.Spec.alwaysEnemy = false;
+            hijacked.Spec.alwaysNeutral = true;
+            traffic.RaceRadio(Recapture.RadioLine(mission.good), hijackedRace, true);
+        }
 
         /// <summary>The orbit has an asteroid field: its centre is OrbitLayout.asteroidCentre (game units). The "Asteroids"
         /// root sits at the origin with the asteroids placed around the centre, so its own position is the station's.</summary>
@@ -727,6 +767,8 @@ namespace GoF2Remake.World
 
         void OnDestroy()
         {
+            // Recapture (Data.Recapture): leaving the orbit with turrets still up loses it (told at the next docking).
+            if (Running && !done && mission != null && mission.type == MissionType.Recapture && Freelance.Mission == mission) mission.failed = true;
             foreach (var j in junk) Target.RadarObjects.Remove(j);
             if (GoF2Remake.World.SpaceHooks.MissionResultView == (Func<int, int, string, bool>)ShowResult) GoF2Remake.World.SpaceHooks.MissionResultView = null;
         }
@@ -785,8 +827,8 @@ namespace GoF2Remake.World
             briefed = true;
             int t = mission.type;
             if (t == MissionType.Courier || t == MissionType.Purchase || t == MissionType.Passenger) return false;
-            int text = t == MissionType.Challenge ? 372 : t == MissionType.JunkRemoval ? 378 : 379 + Random.Range(0, 5);
-            string body = Localization.Get(text);
+            int text = t == MissionType.Challenge ? 372 : t == MissionType.JunkRemoval ? 378 : t == MissionType.Recapture ? -1 : 379 + Random.Range(0, 5);
+            string body = text < 0 ? Recapture.Briefing(mission.good) : Localization.Get(text);
             // Remake: Ore Mining's site is far out; the briefing gives its coordinates as the waypoint.
             if (site != null)
                 body += "\n\n" + Localization.Extra("miningSiteBriefing", "The mining plant is at a remote site in this orbit. I've sent you its coordinates: follow the \"Mining site\" waypoint, mine the ore in the asteroid field around the plant and unload it there.");
@@ -818,6 +860,7 @@ namespace GoF2Remake.World
                 case MissionType.Intercept: return AllDead(enemies.GetRange(0, Mathf.Min(convoyCount, enemies.Count)));
                 case MissionType.Challenge: return AllDead(enemies) && playerKills > otherKills;
                 case MissionType.OreMining: return mission.status >= mission.amount;   // Objective 0x1c: delivered ore
+                case MissionType.Recapture: return Recapture.Check(TurretsLeft, HullStands, false) == Recapture.State.Won;
             }
             return false;
         }
@@ -831,6 +874,7 @@ namespace GoF2Remake.World
                 case MissionType.Protection:
                 case MissionType.Escort: return (friends.Count > 0 || inheritedFriends) && AllDead(friends);
                 case MissionType.Challenge: return AllDead(enemies) && playerKills <= otherKills;
+                case MissionType.Recapture: return Recapture.Check(TurretsLeft, HullStands, false) == Recapture.State.Failed;
             }
             return false;
         }
@@ -849,6 +893,7 @@ namespace GoF2Remake.World
                 });
                 return;
             }
+            if (m.type == MissionType.Recapture) Recaptured();
             Open(Freelance.SuccessText(out int successText, playerKills, otherKills), successText, () =>
             {
                 if (Freelance.Mission != m) { level.Navigation?.SetRoute(null); return; }   // multiplayer: ended meanwhile

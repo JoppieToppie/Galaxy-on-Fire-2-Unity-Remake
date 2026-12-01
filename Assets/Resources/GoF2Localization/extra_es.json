@@ -4962,5 +4962,14 @@
   "mbCondUnlocked": "Conoce el plano de un objeto",
   "mbCondProduced": "Ha construido el plano de un objeto",
   "mbCondGold": "Medallas de oro al menos",
-  "mbCondAllGold": "Todas las medallas de oro"
+  "mbCondAllGold": "Todas las medallas de oro",
+  "missionRecapture": "Recuperación",
+  "recaptureBattleship": "acorazado terrano",
+  "recaptureCarrier": "portanaves terrano",
+  "recaptureVossk": "acorazado vossk",
+  "recaptureOffer": "Unos piratas han secuestrado un {0} y lo retienen cerca de #S. Derriba todas y cada una de sus torretas y su tripulación podrá recuperar la nave. No la destruyas: un pecio no le sirve a nadie, y si te marchas antes de terminar el trabajo pierdes el contrato.",
+  "recaptureBriefing": "Ahí está: el {0}, con su escolta pirata. Elimina sus torretas, todas, y no dispares al casco.",
+  "recaptureRadio": "Aquí el {0}. Los piratas se han rendido, volvemos a tener el puente. ¡Gracias por la ayuda, piloto!",
+  "debugRecapture": "Aceptar una misión de recuperación aquí",
+  "debugRecaptureTaken": "Misión de recuperación aceptada: el {0} en esta órbita. Despega para cumplirla."
 }

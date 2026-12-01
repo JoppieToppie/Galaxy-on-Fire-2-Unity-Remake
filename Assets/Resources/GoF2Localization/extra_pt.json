@@ -4962,5 +4962,14 @@
   "mbCondUnlocked": "Conhece a planta de um item",
   "mbCondProduced": "Construiu a planta de um item",
   "mbCondGold": "Medalhas de ouro pelo menos",
-  "mbCondAllGold": "Todas as medalhas de ouro"
+  "mbCondAllGold": "Todas as medalhas de ouro",
+  "missionRecapture": "Recaptura",
+  "recaptureBattleship": "couraçado terráqueo",
+  "recaptureCarrier": "porta-naves terráqueo",
+  "recaptureVossk": "couraçado vossk",
+  "recaptureOffer": "Piratas sequestraram um {0} e o mantêm perto de #S. Derrube todas as suas torres e a tripulação poderá retomar a nave. Não a destrua: um destroço não vale nada para ninguém, e partir antes de terminar o trabalho custa o contrato.",
+  "recaptureBriefing": "Lá está ele: o {0}, com a sua escolta pirata. Destrua as torres dele, todas, e poupe o casco.",
+  "recaptureRadio": "Aqui é o {0}. Os piratas se renderam, a ponte é nossa de novo. Obrigado pela ajuda, piloto!",
+  "debugRecapture": "Aceitar uma missão de recaptura aqui",
+  "debugRecaptureTaken": "Missão de recaptura aceita: o {0} nesta órbita. Decole para cumpri-la."
 }

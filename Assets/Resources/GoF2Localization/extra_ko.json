@@ -4962,5 +4962,14 @@
   "mbCondUnlocked": "아이템 설계도를 앎",
   "mbCondProduced": "아이템 설계도를 제작함",
   "mbCondGold": "금메달 이상",
-  "mbCondAllGold": "모든 메달 금"
+  "mbCondAllGold": "모든 메달 금",
+  "missionRecapture": "탈환",
+  "recaptureBattleship": "테란 전함",
+  "recaptureCarrier": "테란 항공모함",
+  "recaptureVossk": "보스크 전함",
+  "recaptureOffer": "해적들이 {0}을(를) 탈취해 #S 근처에 붙잡아 두고 있습니다. 포탑을 하나도 남김없이 격추하면 승무원들이 함선을 되찾을 수 있습니다. 함선을 파괴하지는 마십시오. 잔해는 누구에게도 쓸모가 없고, 일을 끝내기 전에 떠나면 계약을 잃습니다.",
+  "recaptureBriefing": "저기 있습니다. 해적 호위대를 거느린 {0}입니다. 포탑을 전부 파괴하고 선체에는 사격하지 마십시오.",
+  "recaptureRadio": "여기는 {0}. 해적들이 항복했고 함교를 되찾았습니다. 도와줘서 고맙습니다, 파일럿!",
+  "debugRecapture": "여기서 탈환 임무 받기",
+  "debugRecaptureTaken": "탈환 임무 수락: 이 궤도의 {0}. 출격하여 수행하십시오."
 }

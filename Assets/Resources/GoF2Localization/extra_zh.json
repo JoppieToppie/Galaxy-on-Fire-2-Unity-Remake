@@ -4962,5 +4962,14 @@
   "mbCondUnlocked": "已知某物品的蓝图",
   "mbCondProduced": "已建造某物品的蓝图",
   "mbCondGold": "金牌至少",
-  "mbCondAllGold": "所有奖章均为金牌"
+  "mbCondAllGold": "所有奖章均为金牌",
+  "missionRecapture": "夺回战舰",
+  "recaptureBattleship": "人族战列舰",
+  "recaptureCarrier": "人族航母",
+  "recaptureVossk": "沃斯克战列舰",
+  "recaptureOffer": "海盗劫持了一艘{0}，扣在#S附近。把它的炮塔一座不剩地击落，舰员就能夺回这艘船。别把它摧毁：残骸对谁都没用，活没干完就离开也会丢掉这份合同。",
+  "recaptureBriefing": "就是它：带着海盗护航的{0}。摧毁它的所有炮塔，别打船体。",
+  "recaptureRadio": "这里是{0}。海盗投降了，舰桥又回到我们手里。谢谢你的帮助，飞行员！",
+  "debugRecapture": "在此接取夺回任务",
+  "debugRecaptureTaken": "已接取夺回任务：此轨道上的{0}。起飞执行任务。"
 }
