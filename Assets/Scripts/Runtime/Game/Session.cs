@@ -222,7 +222,9 @@ namespace GoF2Remake.Data
         /// feedback 2026-10: uncapped, a Cronus reached 45 equipment slots), the session's in multiplayer, where a server with
         /// profiles cuts them back to it (NetProfiles.ClampMods). Levels fitted before a lower limit stay in single player.</summary>
         public static int MaxModLevel => Settings.KaamoMaxLevel;
-        public static bool KaamoUpgradesEnabled => KaamoUpgradeLimit != 0;
+        public static bool KaamoUpgradesEnabled => NetSession.SessionGame
+            ? GameHooks.SessionRule != null && GameHooks.SessionRule(SessionRules.KaamoUpgradesDisabled, out bool disabled) && !disabled
+            : KaamoUpgradeLimit != 0;
         public static bool HasMod(int mod) => ShipMods.Contains(mod);
         /// <summary>How many times the mod is fitted (its level; 0 = none).</summary>
         public static int ModLevel(int mod)

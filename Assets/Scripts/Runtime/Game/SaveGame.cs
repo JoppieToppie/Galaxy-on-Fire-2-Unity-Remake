@@ -847,7 +847,7 @@ namespace GoF2Remake.Data
             Session.GameRules = campaignRules.Rules & SavedGameRules.All;
             Session.StackKaamoUpgrades = campaignRules.StackUpgrades;
             Session.KaamoUpgradeLimit = campaignRules.UpgradeLimit;
-            Settings.KaamoVipMode = campaignRules.VipAvailable && Session.KaamoUpgradesEnabled ? Settings.KaamoVipCard : Settings.KaamoVipOff;
+            Settings.KaamoVipMode = campaignRules.VipAvailable && campaignRules.UpgradeLimit != 0 ? Settings.KaamoVipCard : Settings.KaamoVipOff;
             Session.Economy = SaveEconomy(s);
             Session.CampaignMission = s.campaignMission;
             Session.StationIndex = s.station;

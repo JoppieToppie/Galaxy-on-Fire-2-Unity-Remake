@@ -205,6 +205,7 @@ namespace GoF2Remake.Multiplayer
         /// parked one) cut back to it. Returns how many levels went.</summary>
         static int ClampMods(SaveData s)
         {
+            if (NetRules.Host.Has(NetRules.KaamoUpgradesDisabled)) return 0;
             int Clamp(List<int> mods)
             {
                 if (mods == null || mods.Count == 0) return 0;

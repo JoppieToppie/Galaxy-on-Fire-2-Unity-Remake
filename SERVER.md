@@ -173,6 +173,10 @@ Players on a different game version are turned away with a message saying which 
 | `-noempcloak` | EMP hits don't break cloaks, as in the original (by default an EMP hit drops a cloak at once). |
 | `-smarttargeting` | NPC fighters take the nearest hostile ship and spread out over their targets (by default they go for the player first, as in the original). |
 | `-nocareerperks` | The career's perks and ship mastery change nothing (renown, ranks, contracts and battles stay): for even PvP. On by default. |
+| `-khadorslipstream` | Enables Khador Slipstream for the session. Off by default. |
+| `-blueprintautocomplete` | Enables blueprint autocomplete for the session. Off by default. |
+| `-tutorials` | Enables tutorial popups for the session. Off by default. |
+| `-disablekaamoupgrades` | Disables Kaamo Club upgrade offers and effects while preserving purchased levels. Off by default. |
 | `-nomedals` | No medals in the sessions (they are awarded by default, kept in the profile). |
 | `-nocrew` | No crew pilots from the bars (players hire and keep them by default; they fly as wingmen). |
 | `-nofacilities` | No station facilities (players unlock slots and build them by default, each their own, kept in their profile). |
@@ -214,9 +218,12 @@ window, **Admin** tab, **Server settings**. You can also type `/set <key> <value
 | `flightmodel` | The flight model above (`gof2`, `es2` or `player`; also `/flightmodel`) | At once. |
 | `shipcollision` | The ship collision mode above (`exact`, `mixed` or `original`) | At once. Clients that report a different effective mode are warned; weapon damage from their game is refused until it matches. |
 | `cloakhides`, `randomevents`, `capitalships`, `informeroriginal`, `kaamostacking`, `kaamoequipment`, `cloakbay`, `empcloak`, `smarttargeting` | The gameplay rules above (`on` / `off`; `on` = the option on) | At once (new orbits get the spawns that depend on them). |
+| `khadorslipstream`, `blueprintautocomplete`, `tutorials`, `disablekaamoupgrades` | The campaign rules above (`on` / `off`) | Applies to all players in the session. |
 | `kaamomaxlevel` | The Kaamo Club upgrade limit above (2-20) | At once for new upgrades; profiles above a lowered limit are cut back at their next sign-in or upload. |
 | `maxearn` | Worth a profile may gain per minute | At once. |
 | `claimcost`, `maxclaims`, `claimdays`, `siegecost`, `toll` | The faction settings above | At once. |
+
+The three campaign feature flags and the Kaamo upgrade switch start at server defaults on dedicated servers. In a continued co-op campaign, the host save supplies their initial values. Explicit session settings override those initial values.
 
 A change is saved in `server_settings.json` and kept after a restart. **An option given on the command line wins at
 every start.** The launchers always pass `-name` and `-maxplayers`, so a change of those in the game only lasts until

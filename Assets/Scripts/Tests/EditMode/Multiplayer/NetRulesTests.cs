@@ -44,11 +44,15 @@ namespace GoF2Remake.Tests
             ("medals", "-nomedals", true),
             ("crew", "-nocrew", true),
             ("facilities", "-nofacilities", true),
+            ("khadorslipstream", "-khadorslipstream", false),
+            ("blueprintautocomplete", "-blueprintautocomplete", false),
+            ("tutorials", "-tutorials", false),
+            ("disablekaamoupgrades", "-disablekaamoupgrades", false),
             ("factionbounties", "-nofactionbounties", true),
         };
 
         [Test]
-        public void TwentyRulesWithTheirFlagsAndDefaults()
+        public void RulesHaveTheirDocumentedFlagsAndDefaults()
         {
             Assert.AreEqual(Documented.Length, NetRules.All.Count);
             foreach (var (key, flag, on) in Documented)
@@ -112,17 +116,91 @@ namespace GoF2Remake.Tests
         {
             var save = new SaveData
             {
-                savedGameRules = 1, gameRules = (SavedGameRules.CapitalShips | SavedGameRules.DerelictWrecks).ToString(),
+                savedGameRules = 1, gameRules = (SavedGameRules.CapitalShips | SavedGameRules.DerelictWrecks | SavedGameRules.KhadorSlipstream
+                    | SavedGameRules.BlueprintAutocomplete | SavedGameRules.Tutorials).ToString(),
                 stackKaamoUpgrades = true, kaamoUpgradeLimit = 8, kaamoVipRule = 2,
             };
             var m = NetRules.FromOptions(save, out int level);
-            Assert.AreEqual(RuleSet.Of(NetRules.CapitalShips, NetRules.DerelictWrecks, NetRules.KaamoStacking), m & NetRules.SaveRules);
+            Assert.AreEqual(RuleSet.Of(NetRules.CapitalShips, NetRules.DerelictWrecks, NetRules.KaamoStacking,
+                NetRules.KhadorSlipstream, NetRules.BlueprintAutocomplete, NetRules.Tutorials), m & NetRules.SaveRules);
             Assert.AreEqual(8, level);
             save.stackKaamoUpgrades = false; save.kaamoUpgradeLimit = 1;
             m = NetRules.FromOptions(save, out level);
             Assert.IsFalse(m.Has(NetRules.KaamoStacking));
             Assert.AreEqual(SessionRules.DefaultKaamoLevel, level);
         }
+
+        [Test]
+        public void CoopKaamoOffKeepsPurchasedLevels()
+        {
+            var save = new SaveData { kaamoUpgradeLimit = 0, kaamoVipRule = 2 };
+            var off = NetRules.FromOptions(save, out int level);
+            Assert.IsTrue(off.Has(NetRules.KaamoUpgradesDisabled));
+            Assert.IsFalse(off.Has(NetRules.KaamoStacking));
+            Assert.AreEqual(SessionRules.DefaultKaamoLevel, level);
+            save.kaamoUpgradeLimit = 1;
+            Assert.IsFalse(NetRules.FromOptions(save, out _).Has(NetRules.KaamoUpgradesDisabled));
+
+            var host = NetRules.Host;
+            var provider = NetSession.SessionGameProvider;
+            var hook = GameHooks.SessionRule;
+            try
+            {
+                NetRules.Host = off;
+                NetSession.SessionGameProvider = () => true;
+                GameHooks.SessionRule = (string rule, out bool on) => { on = off.Has(rule); return true; };
+                var mods = new System.Collections.Generic.List<int> { 0, 0, 0, 0, 0, 0 };
+                Assert.IsFalse(Session.KaamoUpgradesEnabled);
+                Assert.AreEqual(0, Session.ModLevel(mods, 0));
+                var clamp = typeof(NetProfiles).GetMethod("ClampMods", BindingFlags.Static | BindingFlags.NonPublic);
+                Assert.AreEqual(0, clamp.Invoke(null, new object[] { new SaveData { shipMods = mods } }));
+                Assert.AreEqual(6, mods.Count);
+            }
+            finally
+            {
+                NetRules.Host = host;
+                NetSession.SessionGameProvider = provider;
+                GameHooks.SessionRule = hook;
+            }
+        }
+
+
+        [TestCase(SessionRules.KhadorSlipstream, "khadorSlipstream")]
+        [TestCase(SessionRules.BlueprintAutocomplete, "blueprintAutocomplete")]
+        [TestCase(SessionRules.Tutorials, "tutorials")]
+        public void CampaignRulesUseTheServerValueDuringMultiplayer(string bit, string savedRule)
+        {
+            var provider = NetSession.SessionGameProvider;
+            var hook = GameHooks.SessionRule;
+            var localRules = Session.GameRules;
+            System.Func<bool> read = () => bit switch
+            {
+                SessionRules.KhadorSlipstream => Settings.KhadorSlipstream,
+                SessionRules.BlueprintAutocomplete => Settings.BlueprintAutocomplete,
+                _ => Settings.TutorialHints,
+            };
+            try
+            {
+                Session.GameRules = RuleSet.Of(savedRule);
+                NetSession.SessionGameProvider = () => false;
+                GameHooks.SessionRule = (string _, out bool on) => { on = false; return true; };
+                Assert.IsTrue(read(), "offline uses the save");
+                NetSession.SessionGameProvider = () => true;
+                Assert.IsFalse(read(), "server off overrides the save");
+                GameHooks.SessionRule = (string _, out bool on) => { on = false; return false; };
+                Assert.IsFalse(read(), "wait for the server rules");
+                Session.GameRules = SavedGameRules.None;
+                GameHooks.SessionRule = (string rule, out bool on) => { on = rule == bit; return true; };
+                Assert.IsTrue(read(), "server on overrides the save");
+            }
+            finally
+            {
+                NetSession.SessionGameProvider = provider;
+                GameHooks.SessionRule = hook;
+                Session.GameRules = localRules;
+            }
+        }
+
 
         [Test]
         public void OutsideASessionNoRuleIsTheSessions()
