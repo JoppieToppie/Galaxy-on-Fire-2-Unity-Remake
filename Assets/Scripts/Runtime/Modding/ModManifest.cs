@@ -369,7 +369,7 @@ namespace GoF2Remake.Modding
     {
         public static readonly CrewModRules Default = new CrewModRules();
         public bool enabled = true, sharedSlots = true, capAtPlayerRank = true, allowKaamoRecruitment;
-        public int maxCrew = 3, maxCompanions = 3, recruitmentChance = 25, minimumRank = 1, campaignUnlock = 16;
+        public int maxCrew = 3, maxCompanions = 3, recruitmentChance = 25, minimumRank = 0, campaignUnlock = 16;
         public int hireMinutes = 30, signingMinutes = 15, extendMinutes = 60, maxPaidMinutes = 300,
             graceMinutes = 120, lowPayMinutes = 5;
         public int offerRankBelow = 3, maximumLevel = 0, skillMaximum = 10, skillBase = 3, skillLevelsPerPoint = 2,
@@ -380,6 +380,8 @@ namespace GoF2Remake.Modding
         public int longBlockMinutes = 120;
         public float[] difficultyPay = { .8f, 1f, 1.25f, 1.6f };
         public int[] recruitmentSpecies = { 0, 2, 3 };
+        public int retreatMinimumNerve = 3;
+        public float retreatBase = .15f, retreatPerNerve = .03f;
         public float xpMultiplier = 1f, killXp = 1f, assistXp = .5f, flightXpPerMinute = .25f;
         public float gunMinimum = .5f, gunMaximum = .8f, hullDamageReduction = .25f,
             armorMultiplier = 2f, shieldMultiplier = 2f, dismissalRefund = 1f, liquidationFraction = .5f,
@@ -416,7 +418,7 @@ namespace GoF2Remake.Modding
             r.maxCrew = I("maxCrew", 3, 0, 48);
             r.maxCompanions = I("maxCompanions", 3, 0, 48);
             r.recruitmentChance = I("recruitmentChance", 25, 0, 100);
-            r.minimumRank = I("minimumRank", 1, 0, 1000);
+            r.minimumRank = I("minimumRank", 0, 0, 20);
             r.campaignUnlock = I("campaignUnlock", 16, 0, 1000);
             r.hireMinutes = I("hireMinutes", 30, 1, 1440);
             r.signingMinutes = I("signingMinutes", 15, 0, 1440);
@@ -449,6 +451,9 @@ namespace GoF2Remake.Modding
             r.gunMinimum = F("gunMinimum", .5f, 0, 20);
             r.gunMaximum = F("gunMaximum", .8f, r.gunMinimum, 20);
             r.hullDamageReduction = F("hullDamageReduction", .25f, 0, .95f);
+            r.retreatMinimumNerve = I("retreatMinimumNerve", 3, 1, 11);
+            r.retreatBase = F("retreatBase", .15f, 0, 1);
+            r.retreatPerNerve = F("retreatPerNerve", .03f, 0, 1);
             r.armorMultiplier = F("armorMultiplier", 2, 0, 20);
             r.shieldMultiplier = F("shieldMultiplier", 2, 0, 20);
             r.dismissalRefund = F("dismissalRefund", 1, 0, 1);
