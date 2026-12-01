@@ -734,6 +734,7 @@ namespace GoF2Remake.Data
                                 return "a broken bar visitor";
                 }
             if (s.kaamoShips != null && s.kaamoShips.Exists(k => k == null || !Ship(k.ship))) return "an unknown ship in the Kaamo Club";
+            if (s.crew != null && s.crew.Count > 48) return "too many crew pilots";
             if (s.crew != null)
                 foreach (var c in s.crew)
                 {
