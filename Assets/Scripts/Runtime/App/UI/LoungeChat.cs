@@ -564,14 +564,13 @@ namespace GoF2Remake.Data
                     return Outcome.Confirm;
                 }
                 case AgentOffer.Crew:
-                    if (Crew.FreeSlots < 1) return Refuse(Localization.Extra("crewFull", "Your crew is full. Three pilots at most fly with you, hired guns included."));
+                    if (!Crew.CanHire(a)) return Refuse(Localization.Extra("crewUnavailable", "This pilot cannot join your crew under the current rules."));
                     if (a.costs > Session.Credits) return Refuse(T(203).Replace("#C", C(a.costs - Session.Credits)));
                     ConfirmText = string.Format(Localization.Extra("crewConfirm", "Hire {0} for {1}?"), a.name, C(a.costs));
                     return Outcome.Confirm;
                 case AgentOffer.Wingmen:
                     if (!Wingmen.CanHire(a)) return Refuse(!Modding.ModWingmen.MultipleGroups && Wingmen.Hired ? T(785) : $"Wingman capacity: {Session.Wingmen.Count}/{Modding.ModWingmen.MaxTotal}. This group cannot be hired.");
-                    // remake (SavedGameRules.Crew): the hired guns share the crew's four places
-                    if (Crew.Enabled && Crew.FreeSlots < a.wingmen.Count + 1) return Refuse(Localization.Extra("crewFull", "Your crew is full. Three pilots at most fly with you, hired guns included."));
+
                     if (Achievements.WingmenPayPlayer) { ConfirmText = T(867).Replace("#C", C(a.costs)); return Outcome.Confirm; }
                     if (a.costs > Session.Credits) return Refuse(T(203).Replace("#C", C(a.costs - Session.Credits)));
                     ConfirmText = T(866).Replace("#Q", (a.wingmen.Count + 1).ToString()).Replace("#C", C(a.costs));
@@ -670,8 +669,8 @@ namespace GoF2Remake.Data
                     a.accepted = true;
                     break;
                 case AgentOffer.Crew:
+                    if (!Crew.CanHire(a) || a.costs < 0 || a.costs > Session.Credits || Crew.Hire(db, a) == null) break;
                     Session.Credits -= a.costs;
-                    Crew.Hire(db, a);
                     a.accepted = true;
                     thanks += " " + Localization.Extra("crewHired", "You'll find me on your Crew page in the hangar.");
                     break;
