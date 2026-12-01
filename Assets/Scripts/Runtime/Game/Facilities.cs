@@ -103,6 +103,7 @@ namespace GoF2Remake.Data
         {
             if (!Enabled || station < 0 || db.Stations.Find(s => s.index == station) == null) return false;
             if (Session.Facilities.Exists(f => f.station == station)) return true;
+            if (ConfiguredChoices(db, station) is List<int> configured) return configured.Count > 0;
             string mod = Modding.ModWorld.FacilityOf(station);
             if (mod == NoneKey) return false;
             if (ModProduct(db, mod) != NoProduct) return true;
@@ -138,6 +139,19 @@ namespace GoF2Remake.Data
             if (key == null || key == NoneKey) return NoProduct;
             if (key == CreditsKey) return CreditsItem;
             return Modding.ModContent.TryResolveItem(key, out int item) && db.Item(item) is ItemData it && it.minPrice > 0 ? item : NoProduct;
+        }
+
+        static List<int> ConfiguredChoices(Database db, int station)
+        {
+            string key = Modding.ModWorld.StationKey(station) ?? station.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (!Rules.stationProducts.TryGetValue(key, out var refs)) return null;
+            var products = new List<int>();
+            foreach (string reference in refs)
+            {
+                int item = ModProduct(db, reference);
+                if (item != NoProduct && !products.Contains(item)) products.Add(item);
+            }
+            return products;
         }
 
         public static float Value(Database db, int item)
@@ -196,6 +210,8 @@ namespace GoF2Remake.Data
         public static List<int> Choices(Database db, int station, int bay = 0)
         {
             if (At(station, bay) is Facility f) return new List<int> { f.item };
+            if (ConfiguredChoices(db, station) is List<int> configured) return configured;
+            if (Modding.ModWorld.FacilityOf(station) == NoneKey) return new List<int>();
             int modItem = ModProduct(db, Modding.ModWorld.FacilityOf(station));
             if (modItem != NoProduct) return new List<int> { modItem };
             int tech = TechOf(db, station);
@@ -288,6 +304,7 @@ namespace GoF2Remake.Data
             if (!Enabled) return Localization.Extra("facilityDisabled", "Station facilities are disabled.");
             if (bay < 0 || bay >= Bays(station)) return Localization.Extra("facilityNoSlot", "All your facility slots are in use.");
             int tier = NextTier(station, bay);
+            if (tier == 1 && !Offered(db, station)) return Localization.Extra("facilityUnavailable", "No facility is offered at this station.");
             if (tier > MaxTier) return Localization.Extra("facilityMaxTier", "This facility is at its highest tier.");
             if (Building(At(station, bay))) return Localization.Extra("facilityBusy", "The facility is still under construction.");
             bool home = Valkyrie.IsHome(station);
