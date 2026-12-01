@@ -150,6 +150,7 @@ namespace GoF2Remake.Multiplayer
                 }
                 case "op":
                 {
+                    if (Modding.ModContent.WorldOperationsDisabled) return X("worldOpsDisabledByMod", "Community operations are disabled by an active mod.");
                     string what = words.Length > 1 ? words[1].ToLowerInvariant() : "";
                     if (what == "off") { save.operationsOff = true; dirty = true; return X("worldOpsOff", "Operations off."); }
                     if (what == "on") { save.operationsOff = false; dirty = true; return X("worldOpsOn", "Operations on."); }
