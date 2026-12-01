@@ -183,7 +183,9 @@ namespace GoF2Remake.Flight
         {
             Gun = gun;
             Rig = rig;
+            if (gun != null) gun.Fired += (g, i) => { if ((object)pinTo != null) g.SetTarget(i, pinTo); };   // Fire's 'homing'
         }
+        Target pinTo;
 
         /// <summary>Remake: shots leave from these points in turn (ShotFrom.Muzzle): a twin-barrelled turret object fires from
         /// each barrel's tip (the Valkyrie battlestation's turrets, whose shots started inside the turret).</summary>
@@ -316,8 +318,10 @@ namespace GoF2Remake.Flight
         }
 
         /// <summary>Fires along the barrel when the gun is ready: the bullet's index, else -1. Starts the animations' clock.
-        /// Item 48 switches sides at every try (ObjectGun::update), shot or not.</summary>
-        public int Fire()
+        /// Item 48 switches sides at every try (ObjectGun::update), shot or not. Remake (mod turrets firing missiles, Discord
+        /// suggestions 2026-12-01): 'homing' is the target the shot's missiles keep (Gun.SetTarget, every shot of a salvo);
+        /// they followed the turret's current pick, so each re-pick swung the missiles in flight onto another ship.</summary>
+        public int Fire(Target homing = null)
         {
             if (Gun == null || GunNode == null) return -1;
             // Remake (LineOfFire): no shot into its own ship's hull (a turret on a capital ship's far side shot the player
@@ -325,7 +329,9 @@ namespace GoF2Remake.Flight
             if (Gun.Ready && Blocked) return -1;
             var off = shotOffsetUnits;
             if (alternateSides) { off.x = alternate ? -80f : 80f; alternate = !alternate; }
+            pinTo = Gun.missiles && homing != null && homing.Alive ? homing : null;
             int b = Gun.TryFire(ShotOrigin(off), Quaternion.LookRotation(BarrelForward, BarrelUp), false);
+            pinTo = null;
             if (b >= 0)
             {
                 Rig?.OnShot(shotMuzzles != null ? nextShotMuzzle : -1);   // remake: the flash at the barrel that fired

@@ -165,6 +165,13 @@ is generated from it by `Reference/tools/weapons/build_weapon_fx.py`; **GoF2 > B
   the capital turrets aiming and firing (9 of 13 at once), a battleship built from item 48's turrets firing at the Vossk
   side, a sentry picking a raider, the manual turret view (47) with the crosshair on the barrel, the hangar's turntable
   with the mod turret, a parked NPC Veteran and Rhino with theirs.
+- **Auto turrets and friendly fire** (remake, 2026-12-01, a Discord suggestion's complaints): the player's auto turret
+  holds its fire while a ship that isn't hostile (not `hostileToPlayer`, not a `playerProof` squadmate) is within 1.5x
+  its `radius` of the line from the gun to the lead point (`PlayerTurret.FriendInLine`); `handleAutoTurret` fires
+  whenever aligned, so its shots hit whoever crossed and turned neutrals hostile. Manual aiming is unchanged. A turret's
+  homing missiles (attr 105) keep the target they were fired at (`TurretCore.Fire(homing)` -> `Gun.SetTarget` on each
+  shot of a salvo, the player's and the NPCs' mounted turrets): they followed the turret's current pick, so each 3 s
+  re-pick swung every missile in flight onto another ship. Tests `TurretFriendlyFireTests`. Not tested in Play mode.
 - **Shield bypass and slowing weapons** (remake, for mods, 2026-11-02: GoF3's AbilityBypassShield / AbilitySlowdown, the GoF3
   Ships mod's Hunter-XT and Slowdeath): `shieldBypass` (161) makes `Gun.ShieldFactor` 0, which `Hitpoints.Damage` takes as past
   the shield (armor, then hull; the shield untouched; `NetPlayer.HitUpRpc` lets the 0 through); `slowMs` / `slowPercent`
