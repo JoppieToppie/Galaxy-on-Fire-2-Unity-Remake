@@ -4976,5 +4976,7 @@
   "mpCmdRename": "admins: renomeia uma estação ou um sistema para eles (sem nome: o próprio de novo)",
   "mbNozzleTurn": "Giro do bocal (graus: arfagem, guinada, rolagem)",
   "mbAddRoute": "+ Ponto de rota de voo",
-  "mbRouteNote": "As naves que entram passam pelos pontos em ordem após o portão e depois vão para sua plataforma; ao decolar, o mesmo caminho de volta. Coloque-os ao redor de paredes e pilares."
+  "mbRouteNote": "As naves que entram passam pelos pontos em ordem após o portão e depois vão para sua plataforma; ao decolar, o mesmo caminho de volta. Coloque-os ao redor de paredes e pilares.",
+  "gateTraffic": "Tráfego pelos portais de salto",
+  "gateTrafficHelp": "De vez em quando, naves saem do portal de salto da órbita ou partem por ele, às vezes um comboio de cargueiros com escolta. No multijogador vale a configuração do jogador que gere a órbita."
 }

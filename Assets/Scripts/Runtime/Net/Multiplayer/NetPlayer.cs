@@ -280,6 +280,12 @@ namespace GoF2Remake.Multiplayer
         void OnSceneLoaded(Scene scene, LoadSceneMode mode) => FindLevel();
 
         void OnJumpFx(bool viaGate, Vector3 at, Quaternion facing) => JumpFxUpRpc(viaGate, at, facing);
+        /// <summary>An NPC went through this orbit's gate (Traffic.GateFlash, the orbit's runner): the others here see the
+        /// gate's jump as they see a player's (JumpFxRpc), under the same rate limit.</summary>
+        public static void AnnounceGateJump(Vector3 gate)
+        {
+            if (Local != null && Local.IsSpawned) Local.JumpFxUpRpc(true, gate, Quaternion.identity);
+        }
         void OnCharge() => ChargeUpRpc();
 
         /// <summary>The owner's jump effect, through the server (only the owner announces it; finite, a few a minute: a flood

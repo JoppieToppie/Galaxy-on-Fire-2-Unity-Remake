@@ -4976,5 +4976,7 @@
   "mpCmdRename": "admins: renombra una estación o un sistema para ellos (sin nombre: el suyo de nuevo)",
   "mbNozzleTurn": "Giro de la tobera (grados: cabeceo, guiñada, alabeo)",
   "mbAddRoute": "+ Punto de ruta de vuelo",
-  "mbRouteNote": "Las naves que entran pasan los puntos en orden tras la puerta y luego van a su plataforma; al despegar, el mismo camino de vuelta. Colócalos alrededor de paredes y pilares."
+  "mbRouteNote": "Las naves que entran pasan los puntos en orden tras la puerta y luego van a su plataforma; al despegar, el mismo camino de vuelta. Colócalos alrededor de paredes y pilares.",
+  "gateTraffic": "Tráfico por los portales de salto",
+  "gateTrafficHelp": "De vez en cuando salen naves del portal de salto de la órbita o se marchan por él, a veces un convoy de cargueros con escolta. En multijugador cuenta el ajuste del jugador que gestiona la órbita."
 }

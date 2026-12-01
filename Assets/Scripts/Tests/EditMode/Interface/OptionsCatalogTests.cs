@@ -295,7 +295,7 @@ namespace GoF2Remake.Tests
         public void SaveRulesAreAbsentFromTheGeneralOptions()
         {
             var all = OptionsCatalog.All();
-            foreach (string id in new[] { "difficulty", "kaamoStacking", "kaamoVip", "pirateEvents", "capitalShips", "derelictWrecks", "khadorSlipstream", "cloakBay", "blueprintAutocomplete", "tutorialHints" })
+            foreach (string id in new[] { "difficulty", "kaamoStacking", "kaamoVip", "pirateEvents", "capitalShips", "derelictWrecks", "khadorSlipstream", "gateTraffic", "cloakBay", "blueprintAutocomplete", "tutorialHints" })
                 Assert.IsFalse(all.Any(o => o.id == id), id);
         }
         [Test]

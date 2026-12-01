@@ -506,6 +506,7 @@ namespace GoF2Remake.World
             float dtMs = Time.deltaTime * 1000f;
             Navigation.SyncMusic(music, ref musicHeld);   // on through conversations, paused by the pause menu
             UpdateOrbit(dtMs);
+            UpdateGate(dtMs);   // remake: ships through the jumpgate (TrafficGate)
             UpdateAlienAttackers(dtMs);
             UpdateChatter(dtMs);
             UpdateLomaToll();

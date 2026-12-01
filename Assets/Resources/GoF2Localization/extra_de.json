@@ -4976,5 +4976,7 @@
   "mpCmdRename": "Admins: benennt eine Station oder ein System für sie um (ohne Namen: wieder den eigenen)",
   "mbNozzleTurn": "Düsendrehung (Grad: Neigung, Gier, Rollen)",
   "mbAddRoute": "+ Flug-Wegpunkt",
-  "mbRouteNote": "Einfliegende Schiffe passieren die Wegpunkte nach dem Tor der Reihe nach und fliegen dann zu ihrem Landeplatz; beim Start denselben Weg zurück. Setze sie um Wände und Säulen herum."
+  "mbRouteNote": "Einfliegende Schiffe passieren die Wegpunkte nach dem Tor der Reihe nach und fliegen dann zu ihrem Landeplatz; beim Start denselben Weg zurück. Setze sie um Wände und Säulen herum.",
+  "gateTraffic": "Verkehr durch Sprungtore",
+  "gateTrafficHelp": "Ab und zu kommen Schiffe aus dem Sprungtor des Orbits oder fliegen hindurch davon, manchmal ein Frachterkonvoi mit Begleitschutz. Im Mehrspielermodus zählt die Einstellung des Spielers, der den Orbit betreibt."
 }

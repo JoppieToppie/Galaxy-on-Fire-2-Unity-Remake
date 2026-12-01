@@ -25,7 +25,10 @@ namespace GoF2Remake.Data
         Crew = 512,
         /// <summary>Remake (2026-11-30): station facilities (Data.Facilities); off = the original game, no Facility button.</summary>
         Facilities = 1024,
-        RemakeContent = PirateEvents | CapitalShips | DerelictWrecks | KhadorSlipstream | StasisCradle | Crew | Facilities,
+        /// <summary>Remake (Discord "Random NPCs using jumpgates", 2026-12-01): ships and convoys come and go through the orbit's
+        /// jumpgate (World.TrafficGate); off = the original's traffic.</summary>
+        GateTraffic = 2048,
+        RemakeContent = PirateEvents | CapitalShips | DerelictWrecks | KhadorSlipstream | StasisCradle | Crew | Facilities | GateTraffic,
         All = RemakeContent | CloakBay | BlueprintAutocomplete | Tutorials,
     }
 

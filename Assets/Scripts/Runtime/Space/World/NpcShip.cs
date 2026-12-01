@@ -206,6 +206,8 @@ namespace GoF2Remake.World
 
         /// <summary>The ship it attacks (its rockets home on it), null = none.</summary>
         public Target CurrentTarget => target;
+        /// <summary>It is after a target (not just flying its route).</summary>
+        public bool Attacking => attacking;
         /// <summary>Its guns (the main gun, the second slot, the wingmen's EMP gun), for multiplayer's shot mirrors.</summary>
         public IEnumerable<Gun> Guns
         {

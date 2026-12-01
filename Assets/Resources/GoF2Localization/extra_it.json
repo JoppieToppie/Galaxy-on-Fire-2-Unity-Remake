@@ -4976,5 +4976,7 @@
   "mpCmdRename": "admin: rinomina una stazione o un sistema per loro (senza nome: di nuovo il suo)",
   "mbNozzleTurn": "Rotazione dell'ugello (gradi: beccheggio, imbardata, rollio)",
   "mbAddRoute": "+ Punto di passaggio di volo",
-  "mbRouteNote": "Le navi in arrivo passano i punti in ordine dopo il portale, poi vanno alla loro piattaforma; al decollo, la stessa strada a ritroso. Mettili attorno a muri e pilastri."
+  "mbRouteNote": "Le navi in arrivo passano i punti in ordine dopo il portale, poi vanno alla loro piattaforma; al decollo, la stessa strada a ritroso. Mettili attorno a muri e pilastri.",
+  "gateTraffic": "Traffico attraverso i portali di salto",
+  "gateTrafficHelp": "Di tanto in tanto delle navi escono dal portale di salto dell'orbita o se ne vanno attraverso di esso, a volte un convoglio di cargo con la scorta. In multigiocatore conta l'impostazione del giocatore che gestisce l'orbita."
 }

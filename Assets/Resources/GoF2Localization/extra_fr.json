@@ -4976,5 +4976,7 @@
   "mpCmdRename": "admins : renomme une station ou un système pour eux (sans nom : le sien à nouveau)",
   "mbNozzleTurn": "Rotation de la tuyère (degrés : tangage, lacet, roulis)",
   "mbAddRoute": "+ Point de passage de vol",
-  "mbRouteNote": "Les vaisseaux qui entrent passent les points dans l'ordre après la porte, puis vont à leur plateforme ; au décollage, le même chemin en sens inverse. Placez-les autour des murs et des piliers."
+  "mbRouteNote": "Les vaisseaux qui entrent passent les points dans l'ordre après la porte, puis vont à leur plateforme ; au décollage, le même chemin en sens inverse. Placez-les autour des murs et des piliers.",
+  "gateTraffic": "Trafic par les portails de saut",
+  "gateTrafficHelp": "De temps en temps, des vaisseaux sortent du portail de saut de l'orbite ou repartent par lui, parfois un convoi de cargos avec son escorte. En multijoueur, c'est le réglage du joueur qui gère l'orbite qui compte."
 }

@@ -4976,5 +4976,7 @@
   "mpCmdRename": "admini: zmienia nazwę stacji lub systemu dla nich (bez nazwy: znów własna)",
   "mbNozzleTurn": "Obrót dyszy (stopnie: pochylenie, odchylenie, przechylenie)",
   "mbAddRoute": "+ Punkt trasy lotu",
-  "mbRouteNote": "Wlatujące statki mijają punkty po kolei za bramą, potem lecą na swoje lądowisko; przy starcie tą samą drogą z powrotem. Ustaw je wokół ścian i filarów."
+  "mbRouteNote": "Wlatujące statki mijają punkty po kolei za bramą, potem lecą na swoje lądowisko; przy starcie tą samą drogą z powrotem. Ustaw je wokół ścian i filarów.",
+  "gateTraffic": "Ruch przez bramy skokowe",
+  "gateTrafficHelp": "Od czasu do czasu statki wylatują z bramy skokowej orbity lub odlatują przez nią, czasem konwój frachtowców z eskortą. W trybie wieloosobowym liczy się ustawienie gracza prowadzącego orbitę."
 }

@@ -20,7 +20,7 @@ using UnityEngine;
 
 namespace GoF2Remake.Flight
 {
-    public enum NpcGroup { Local, Jumper, Freighter, Raider, Wingman, Escort, Special, Turret, Guard, Outpost }
+    public enum NpcGroup { Local, Jumper, Freighter, Raider, Wingman, Escort, Special, Turret, Guard, Outpost, Gate }   // Gate: came out of the jumpgate (remake, TrafficGate)
 
     public class SpawnSpec
     {
