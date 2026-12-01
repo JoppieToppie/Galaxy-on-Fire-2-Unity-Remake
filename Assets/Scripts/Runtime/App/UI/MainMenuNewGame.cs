@@ -300,7 +300,7 @@ namespace GoF2Remake.UI
             int changed = (remakeRulesNext - SavedGameRules.Tutorials).Count;
             if (autocompleteNext) changed++;
             if (cloakBayNext) changed++;
-            if (KaamoFromStart) changed++;
+            if (!KaamoFromStart) changed++;   // owned from the start is the original's (resetGame with the expansion bought)
             if (kaamoStackLimitNext != 1) changed++;
             if (kaamoVipNext) changed++;
             if (noMedalsNext) changed++;
