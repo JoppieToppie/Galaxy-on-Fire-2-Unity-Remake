@@ -115,11 +115,21 @@ namespace GoF2Remake.Multiplayer
         public static readonly List<string> Problems = new List<string>();
 
         public static WorldEventDef Event(string key) => Events.Find(e => string.Equals(e.key, key, StringComparison.OrdinalIgnoreCase));
+        public static bool CanRun(WorldEventDef e)
+        {
+            if (e == null) return false;
+            if (e.kind != "random") return true;
+            var scenario = RandomEvents.Get(e.scenario);
+            return NetRules.Host.Has(SessionRules.RandomEvents) && scenario != null && scenario.worldEvent
+                && (!scenario.capital || NetRules.Host.Has(SessionRules.CapitalShips));
+        }
+
         public static WorldOperationDef Operation(string key) => Operations.Find(o => string.Equals(o.key, key, StringComparison.OrdinalIgnoreCase));
 
         /// <summary>The built-ins, then the Events folders' files, then the mods'.</summary>
         public static void Load()
         {
+            _ = Database.Shared;   // load and resolve the active mods' scenarios before validating world events
             Events.Clear(); Operations.Clear(); Problems.Clear();
             var builtin = Resources.Load<TextAsset>(BuiltIn);
             if (builtin != null) Add(builtin.text, "builtin");
@@ -191,7 +201,7 @@ namespace GoF2Remake.Multiplayer
                 return $"kind \"{e.kind}\" (waves, fleet, graph, heist, nemesis or random)";
             if (e.kind == "graph" && string.IsNullOrEmpty(e.graph)) return "a graph event needs \"graph\"";
             e.scenario ??= "";
-            var scenario = RandomEvents.Get(e.scenario);
+            var scenario = RandomEvents.Definition(e.scenario);
             if (e.kind == "random" && (scenario == null || !scenario.worldEvent))
                 return "a random event needs \"scenario\": one of " + string.Join(", ", Array.ConvertAll(Array.FindAll(RandomEvents.All, k => k.worldEvent), k => k.key));
             e.ships ??= new List<int>();

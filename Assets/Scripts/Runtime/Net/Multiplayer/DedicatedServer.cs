@@ -184,6 +184,7 @@ namespace GoF2Remake.Multiplayer
             NetGame.BannedItems = Value("-banitems") ?? "";
             NetRules.Host = NetRules.Defaults;   // the session's gameplay options: the defaults, a flag turns one the other way
             foreach (var r in NetRules.All) if (HasFlag(r.flag)) NetRules.Host = NetRules.Host.With(r.key, !NetRules.Host.Has(r.key));
+            if (HasFlag(NetRules.LegacyRandomEventsFlag)) NetRules.Host = NetRules.Host.With(NetRules.RandomEvents, false);
             int collision = SessionRules.ParseCollision(Value(NetRules.CollisionFlag));   // the old -precisecollision = exact
             if (collision < 0 && HasFlag(NetRules.LegacyCollisionFlag)) collision = SessionRules.CollisionExact;
             NetRules.Host = SessionRules.WithCollision(NetRules.Host, collision >= 0 ? collision : SessionRules.DefaultCollision);

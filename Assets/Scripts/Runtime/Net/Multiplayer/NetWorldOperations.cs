@@ -148,7 +148,7 @@ namespace GoF2Remake.Multiplayer
             if (op.phase < def.phases.Count) { BeginPhase(now); dirty = true; return; }
             // The climax: the next full hour at least 45 minutes away (a time players can plan for).
             var climax = WorldDefs.Event(def.climax);
-            if (climax == null) { FinishOperation(now, done >= 1f); return; }
+            if (!WorldDefs.CanRun(climax)) { FinishOperation(now, done >= 1f); return; }
             double at = now + def.climaxDelayMinutes * 60.0;
             if (def.climaxIntervalMinutes > 0)
             {

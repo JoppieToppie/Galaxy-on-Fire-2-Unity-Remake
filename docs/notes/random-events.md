@@ -18,7 +18,7 @@ What the user asked for (Joppie, 2026-12-01), as decisions:
 - Under the pirate-events rule, renamed **"Random events"**, the id renamed too: save rule `randomEvents`, session
   rule `randomevents`, server flag `-norandomevents`. Default unchanged. An older save's `pirateEvents` loads as
   `randomEvents` (`SavedGameRules.Renamed`, called by `SaveGame.RulesOf`). An old server settings file's
-  `pirateevents` key is **not** migrated (falls back to the default, on).
+  `pirateevents` key is migrated when `randomevents` is absent.
 - About **1 in 50 orbit entries** (`RandomEvents.Chance`); the pirate outposts / bosses keep their own odds.
 - **Opt-in**: an event sits 110-150 km (game units 110 000-150 000, 5.5-7.5 km in Unity) beyond the station, is
   announced by radio, a HUD marker and the star map; nothing in it targets a player until someone joins it.
@@ -67,7 +67,10 @@ factor 1-3); the hold times (120 / 150 s); whether the station police fly out an
   `KnownMinutes` (25, real time, not saved) on the star map (orange ⚔ after the system name, "⚔ title" info line,
   `StarMapOverlay`) and is rebuilt on the next visit; won or lost removes it.
 
-## Event catalogue (`RandomEvents.All`, id = index + 1, append only: ProxySpec sends the id)
+## Stock catalogue
+
+Mods can add, override or disable scenarios with [`random-events.json`](../../Modding/README.md#random-orbit-encounters).
+Stock network IDs stay fixed. Custom IDs derive from their scenario keys.
 
 Sides (`SpawnSpec.eventSide`): Hostile, Boss, Helper (fights beside the player), Protect (all lost = event lost; the
 pay x0.5..1 by how many live), Third (nobody's: the brawl's fleets, the salvage wrecks), Trigger (the ghost wreck).

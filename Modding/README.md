@@ -3980,6 +3980,35 @@ server uses every mod in its Mods folder with `-allowmods` (`ALLOWMODS=1` in its
 A session's script mods run in every player's game, and each player must have allowed them: see
 [Scripts in multiplayer](#scripts-in-multiplayer).
 
+### Random orbit encounters
+
+Put `random-events.json` at the root of a mod. Entries apply in mod load order by `key`. An existing key keeps its ID and fields you omit. Use `enabled: false` to disable a scenario, `remove: true` to remove it from the active catalogue, or `enabled: true` in a later mod to restore it. Removing a scenario also prevents scheduled world events that reference it from running. Use `orbit: false` for a scenario reserved for scheduled world events.
+
+```json
+[
+  { "key": "salvage", "remove": true },
+  { "key": "rift", "enabled": false },
+  { "key": "outer_convoy", "template": "convoy", "title": "Outer convoy", "secure": true },
+  {
+    "key": "mining_patrol", "title": "Mining patrol under fire",
+    "call": "Mining patrol here. Pirates are closing in!",
+    "joined": "You joined the miners' defence.", "won": "The raiders are down.",
+    "lost": "The miners lost their ships.", "pay": 1.5, "worldEvent": true,
+    "ships": [
+      { "side": "protect", "race": -1, "freighter": true, "count": 2, "hull": 2 },
+      { "side": "helper", "race": -1, "count": 2 },
+      { "side": "hostile", "race": 8, "count": 6, "spread": 18000 }
+    ]
+  }
+]
+```
+
+- For a new scenario, use a shipped `template` or specify `ships` with at least one hostile or boss. Templates include the stock scenario's scripted behavior. Supplying `ships` replaces the template's formation and scripted special actions. Set `holdSeconds`, `escape` and `waves` explicitly when changing its objective.
+- A ship group has a `side` of `hostile`, `boss`, `helper`, `protect` or `third`. Set `ship` to a stock ship ID or a mod ship reference, or omit it for a random hull. `race: -1` uses the local faction. `freighter` selects a freighter that starts stationary, and `spread` uses game coordinates. `hull` and `guns` are multipliers. Hostile counts scale with pilot count.
+- The orbit roll also respects `races` (numeric faction IDs), `fromStep` (decimal campaign step), `secure`, and `capital` (requires Capital Ship Enhancements). With `holdSeconds`, defend for that duration. With `escape: true`, the bosses flee at the time limit. `waves` adds Void reinforcement waves after the initial group.
+- To schedule a scenario, set `worldEvent: true` and add an `events` entry in an `events/*.gof2world` file with `kind: "random"` and `scenario` set to its key. Scheduled variants use the world event's kill budget and boss objectives. Set `weight: 0` to exclude a world event from auto-scheduling or use `removeEvents` to remove it by key.
+- The saved-game or session **Random events** rule controls orbit encounters. On servers the session rule also covers scheduled, admin-started and operation-climax random events. Use `randomevents: off` in server settings or `-norandomevents` on the command line. The older `pirateevents` setting and `-nopirateevents` flag still work.
+
 ### World events
 
 A multiplayer server runs **world events** (battles at a station that every pilot may join, announced 10 minutes ahead)

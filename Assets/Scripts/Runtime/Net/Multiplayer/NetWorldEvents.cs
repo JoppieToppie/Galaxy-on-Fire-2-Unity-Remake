@@ -34,7 +34,7 @@ namespace GoF2Remake.Multiplayer
             save.nextSkirmish = now + save.skirmishHours * 3600.0;
             dirty = true;
             if (save.events.Any(e => e.state <= 1 && !e.climax && e.key != NemesisKey)) return;   // one skirmish at a time (a nemesis waits beside them)
-            var def = WorldDefs.Pick(WorldDefs.Events.Where(d => d.weight > 0).ToList(), d => d.weight, rng);
+            var def = WorldDefs.Pick(WorldDefs.Events.Where(d => d.weight > 0 && WorldDefs.CanRun(d)).ToList(), d => d.weight, rng);
             if (def == null) return;
             int station = PickStation();
             if (OpDef != null && save.op.station == station) return;
@@ -47,10 +47,19 @@ namespace GoF2Remake.Multiplayer
             {
                 var e = save.events[i];
                 var def = WorldDefs.Event(e.key);
-                if (def == null) { save.events.RemoveAt(i); dirty = true; continue; }
+                if (def == null)
+                {
+                    CancelEvent(i, e, now);
+                    continue;
+                }
                 if (e.state >= 2)
                 {
                     if (now > e.end + KeepEndedSeconds) { save.events.RemoveAt(i); dirty = true; }
+                    continue;
+                }
+                if (!WorldDefs.CanRun(def))
+                {
+                    CancelEvent(i, e, now);
                     continue;
                 }
                 if (e.state == 0)
@@ -62,6 +71,14 @@ namespace GoF2Remake.Multiplayer
                 }
                 RunEvent(e, def, now, dt);
             }
+        }
+
+        static void CancelEvent(int index, WorldEventState e, double now)
+        {
+            save.events.RemoveAt(index);
+            if (!Modding.ModContent.WorldOperationsDisabled && e.climax && save.hasOp && save.op.climaxEvent == e.id)
+                FinishOperation(now, false);
+            dirty = true;
         }
 
         static void RunEvent(WorldEventState e, WorldEventDef def, double now, float dt)

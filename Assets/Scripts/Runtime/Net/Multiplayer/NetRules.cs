@@ -36,6 +36,8 @@ namespace GoF2Remake.Multiplayer
             public bool fallback;
         }
 
+        public const string LegacyRandomEventsFlag = "-nopirateevents";
+
         public static readonly List<Rule> All = new List<Rule>
         {
             new Rule { key = CloakLosesPursuers, flag = "-cloakhides", label = "Cloaked players shake off NPC pursuers", fallback = false },

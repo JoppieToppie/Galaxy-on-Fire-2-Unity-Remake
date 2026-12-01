@@ -102,6 +102,7 @@ namespace GoF2Remake.Modding
             ApplyShips(db, dflt);
             ModBlueprints.Apply(db);   // the recipes, and the ship blueprints' prices (after the ships)
             ModWorld.Apply(db);
+            ModRandomEvents.Apply(db);
             ModWanted.Apply(db);   // (the criminals' ships, items and systems are numbered by now)
             ModPvpPiracy.Apply();
             ModNpcFactionWar.Apply(db);
