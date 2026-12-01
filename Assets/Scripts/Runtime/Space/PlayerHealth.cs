@@ -570,6 +570,7 @@ namespace GoF2Remake.Flight
             if (hasRepair) Hp.Repair(playerMs, repairHullMs, repairArmorMs);
             if (hullRegen > 0f) Hp.RegenerateHull(playerMs, hullRegen);   // remake mods: the ship's own (ships.json "hullRegen")
             Target.hp = Hp.hull;
+            UpdateDamageSmoke();
 
             float combined = Hp.Combined;
             if (combined < lastCombined) OnHit();
@@ -643,6 +644,20 @@ namespace GoF2Remake.Flight
         }
 
         ShipBurn burn;
+
+        ShipSmoke smoke;
+        /// <summary>Remake (Settings.PlayerDamageSmoke): NpcShip.UpdateSmoke's rule on the player's hull, smoke and fire below a
+        /// third; the living particles burn out once it is repaired past it (or the option goes off).</summary>
+        void UpdateDamageSmoke()
+        {
+            bool low = Settings.PlayerDamageSmoke && Hp.maxHull > 0 && Hp.hull < 0.33f * Hp.maxHull;
+            if (smoke == null)
+            {
+                if (!low) return;
+                smoke = new ShipSmoke(transform, Database.Shared.Ship(Session.ShipIndex)?.smokePoints);
+            }
+            smoke.SetEmitting(low);
+        }
 
         void UpdateDeath(float dtMs)
         {

@@ -360,9 +360,12 @@ namespace GoF2Remake.UI
                 if (t.normal) DecodeNormals(copy, (src as Texture2D)?.format ?? TextureFormat.RGBA32);
                 string dir = System.IO.Path.Combine(Project.Folder, ModProject.TemplatesFolder);
                 System.IO.Directory.CreateDirectory(dir);
-                string path = System.IO.Path.Combine(dir, t.name + ".png");
-                System.IO.File.WriteAllBytes(path, copy.EncodeToPNG());
-                if (!quiet) Status(string.Format(T("mbTemplateSaved", "Saved {0}.png in the project's templates folder."), t.name), false);
+                // A player's report (2026-11-27): templates/ is where people paint, and saving the original again wrote over
+                // their work. An existing file is never replaced: the original goes under the next free name.
+                string name = t.name;
+                for (int n = 2; System.IO.File.Exists(System.IO.Path.Combine(dir, name + ".png")); n++) name = $"{t.name} ({n})";
+                System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, name + ".png"), copy.EncodeToPNG());
+                if (!quiet) Status(string.Format(T("mbTemplateSaved", "Saved {0}.png in the project's templates folder."), name), false);
                 return true;
             }
             catch (Exception e) { Status(string.Format(T("mbTemplateFailed", "The original couldn't be saved: {0}"), e.Message), true); return false; }

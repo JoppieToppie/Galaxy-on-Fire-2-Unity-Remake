@@ -271,7 +271,9 @@ namespace GoF2Remake.Flight
 
             // Radar::draw 0x156900: the ship lock runs unless docking to an asteroid (the approach and mining); a locked
             // asteroid (+0xc) doesn't stop it: a ship in the box wins and the asteroid lock waits (Navigation.ShipLockActive).
-            bool blocked = nav.Autopilot || nav.Jumping || nav.LandmarkLocked || Salvaging != null
+            // Remake (a player's request, 2026-10-15: an AB-4 beam kept the lasers from ever locking): with the smart lock
+            // a pulling tractor beam no longer stops the ship lock; only crate, steal and cloud locks wait for it.
+            bool blocked = nav.Autopilot || nav.Jumping || nav.LandmarkLocked || (Salvaging != null && Settings.OriginalTargetLock)
                            || (mining != null && mining.State != Mining.Phase.Idle);
             Target best = null;
             Crate bestCrate = null;
@@ -375,13 +377,14 @@ namespace GoF2Remake.Flight
                         if (!smart) { if (best == null) best = o; continue; }   // the first in the list, after the traffic's
                         if (Better(o, pn)) best = o;
                     }
+                    if (Salvaging != null) bestSteal = null;   // the beam is busy (the smart lock locks ships meanwhile)
                     if (bestSteal != null) best = null;
                     // Remake, the smarter lock (#76): a crate in the box also beats the ship already locked (that lock stays,
                     // there is nothing to lock) and a non-hostile one; only a new hostile ship still comes first. Before, the
                     // locked enemy, usually in the box beside the container it dropped, kept the tractor beam off it.
                     bool crateFirst = smart && (best == null || best == Locked || !best.hostileToPlayer);
                     // tractorNoLock: crates are the beams' own business, never a lock (the ship lock stays free).
-                    if ((best == null || crateFirst) && bestSteal == null && !tractorNoLock)
+                    if ((best == null || crateFirst) && bestSteal == null && !tractorNoLock && Salvaging == null)
                     {
                         bestD = float.MaxValue;
                         for (int i = 0; i < crates.Count; i++)
@@ -393,7 +396,7 @@ namespace GoF2Remake.Flight
                     }
                     // Radar::draw 0x1570ec, a spectral filter with attr 57: a live gas cloud in the box is a lock candidate
                     // (Radar+0x3c) when nothing else is.
-                    if (CloudRadar && Clouds != null && best == null && bestCrate == null && bestSteal == null)
+                    if (CloudRadar && Clouds != null && best == null && bestCrate == null && bestSteal == null && Salvaging == null)
                     {
                         float cd = float.MaxValue;
                         for (int i = 0; i < Clouds.Count; i++)

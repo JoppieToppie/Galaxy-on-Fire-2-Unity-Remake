@@ -199,6 +199,7 @@ namespace GoF2Remake.Multiplayer
                 int.TryParse(Value("-siegecost"), out int siegeCost) ? siegeCost : NetFactions.DefaultSiegeCost,
                 NetFactions.ParseToll(Value("-toll")) ?? NetFactions.DefaultToll);   // credits or "5%"
             ListName = Value("-name") ?? DefaultListName;
+            NetGame.FreeRoamEconomy = string.Equals(Value("-economy"), "default", StringComparison.OrdinalIgnoreCase) ? Economy.Default : Economy.Android;
             // The settings saved by the admins (server_settings.json) for whatever the command line didn't give.
             NetServerSettings.Load(HasFlag);
             relay = HasFlag("-relay") || Environment.GetEnvironmentVariable(EnvironmentSwitch) == "relay";

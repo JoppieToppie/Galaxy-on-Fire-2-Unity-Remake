@@ -114,6 +114,11 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   reflection cubemap (`_GoF2ReflectionCube`, SkyReflection) at the gloss's blur tints that reflection by its hue, as much as
   the sky is bright there (a dark sky leaves GoF3's grey), and adds its light, so a sun or nebula shows on the hull.
   `ModHullLightingTests`.
+  **Game shading** (2026-12-01, a modder's request: a reworked Phantom on the Phantom's own textures looked unlike it):
+  a material entry's `"gameShading": true` (`ModMaterials.GameShaded`) copies a game ship's hull material (ship_001's;
+  every game hull material is the same but for its maps: GoF2/Hull with `_NORMALMAP` and `_METALLICSPECGLOSSMAP`, no
+  `_GOF2_PBR`, so the variant is in every build) and sets the entry's diffuse, normal and metallic map; opaque only, the
+  PBR extras left out. A build without the originals has no game ship to copy: the PBR look then. Not yet seen in Play mode.
 - **How a ship is seen** (`ModShipView`, 2026-10-24; GoF3's ship files): ships.json `"camera"` { distance, height,
   lookHeight, lookAhead } game units (`ShipData.chaseCamera`; `ModShipView.CameraOffsets` in `SpaceLevel`'s camera
   set-up and `PlayerHull.FitCamera`, the original's 1338 / 600 / 600 / -650 for a field left out; a hull over 150 m

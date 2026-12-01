@@ -37,6 +37,7 @@ namespace GoF2Remake.Data
         public List<CustomAddPart> addParts;   // remake mods: the original's additive layers (lights, engine glows) beside the hull
         public CustomLoungeSeller lounge;  // a lounge visitor who sells it (AgentGenerator.AddCustomShipSellers); null = none
         public CustomDealer dealer;        // remake mods: ship dealers may stock it (Modding.ModUnlocks.AddDealerShips); null = never
+        public bool kaamoDealer;           // remake mods (a modder's request, 2026-11-20): Umnar Zoboon at the Kaamo Club may offer it (KaamoClub.DealerCandidates)
         public CustomTraffic traffic;      // remake mods: how NPC fighters fly it (Modding.ModTraffic); null = its race's, weight 1
         public string kit, kitType;        // remake mods: a customizable ship (Modding.ModShipKits): its kit ("mod_id:kit_id") and type
         [System.NonSerialized] public string defaultBuild;   // its "build" as build text (ModShipKits.Build)
@@ -464,6 +465,9 @@ namespace GoF2Remake.Data
         // corners' view-space offsets: sprites that face the camera).
         public float[] angleFade, pulse;
         public bool billboard;
+        // Remake mods (a modder's request, 2026-11-02: a reworked Phantom on the Phantom's own textures looked unlike it): lit
+        // like the game's own hulls (GoF2/Hull's game variant, a copy of a game ship's material) instead of the PBR templates.
+        public bool gameShading;
         public bool doubleSided;   // both faces drawn (models with one-sided panels the camera can see from behind)
         public bool engine;        // its emission shows only while the engines run (dark on a ship parked in a hangar)
         // With "engine": its share of the glow at throttle 0 (0..1); 1 = steady like the game's own engine glow, lit

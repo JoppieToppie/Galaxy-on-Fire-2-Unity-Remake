@@ -5007,5 +5007,15 @@
   "fbEnemy": "没有势力悬赏：该种族也把你视为敌人。",
   "fbRow": "{0}：通缉（{1}），{2:N0} cr，剩余 {3}",
   "fbWanted": "通缉（{0}）：{1:N0} cr",
-  "mpSessionFactionBounties": "针对玩家的势力悬赏"
+  "mpSessionFactionBounties": "针对玩家的势力悬赏",
+  "olderAutoSave": "较早的自动存档",
+  "steadyMining": "稳定采矿钻头",
+  "steadyMiningHelp": "采矿小游戏中钻头会自动保持在中心：无需操控。",
+  "targetLockTractor": "牵引光束拉取时也可以锁定舰船。",
+  "mpSetEconomy": "economy 为 android 或 default。",
+  "mpSessionEconomy": "经济（自由漫游）",
+  "playerDamageSmoke": "受损自机冒烟",
+  "playerDamageSmokeHelp": "船体低于三分之一时，你的飞船会像受损的敌人一样拖着烟和火，直到修复。关闭：如原版，只有其他舰船冒烟。",
+  "mbViewBottom": "底部",
+  "mbKaamoDealer": "卡莫俱乐部的乌姆纳尔·佐布恩出售"
 }

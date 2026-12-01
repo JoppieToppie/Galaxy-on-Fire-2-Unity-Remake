@@ -5007,5 +5007,15 @@
   "fbEnemy": "Kein Fraktionskopfgeld: Diese Rasse sieht auch dich als Feind.",
   "fbRow": "{0}: gesucht ({1}), {2:N0} Cr, noch {3}",
   "fbWanted": "Gesucht ({0}): {1:N0} Cr",
-  "mpSessionFactionBounties": "Fraktionskopfgelder auf Spieler"
+  "mpSessionFactionBounties": "Fraktionskopfgelder auf Spieler",
+  "olderAutoSave": "Älterer Autospeicherstand",
+  "steadyMining": "Ruhiger Bergbaubohrer",
+  "steadyMiningHelp": "Im Bergbau-Minispiel hält sich der Bohrer selbst in der Mitte: Steuern ist nicht nötig.",
+  "targetLockTractor": "Schiffe können erfasst werden, während der Traktorstrahl zieht.",
+  "mpSetEconomy": "economy ist android oder default.",
+  "mpSessionEconomy": "Wirtschaft (freies Spiel)",
+  "playerDamageSmoke": "Rauch an deinem beschädigten Schiff",
+  "playerDamageSmokeHelp": "Unter einem Drittel der Hülle zieht dein Schiff wie beschädigte Gegner Rauch und Feuer hinter sich her, bis es repariert ist. Aus: Nur andere Schiffe rauchen, wie im Original.",
+  "mbViewBottom": "Unten",
+  "mbKaamoDealer": "Umnar Zoboon im Kaamo Club bietet es an"
 }

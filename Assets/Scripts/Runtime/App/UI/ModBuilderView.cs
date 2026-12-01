@@ -331,7 +331,7 @@ namespace GoF2Remake.UI
         static readonly (string angle, string key, string english)[] ViewButtons =
         {
             ("front", "mbViewFront", "Front"), ("back", "mbViewBack", "Back"), ("left", "mbViewLeft", "Left"),
-            ("right", "mbViewRight", "Right"), ("top", "mbViewTop", "Top"),
+            ("right", "mbViewRight", "Right"), ("top", "mbViewTop", "Top"), ("bottom", "mbViewBottom", "Bottom"),
         };
 
     }

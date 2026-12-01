@@ -151,6 +151,12 @@ namespace GoF2Remake.UI
             Int(ship, T("mbPriceDefault", "Price in the Default Economy (0 = the same)"), JInt(s.Get("priceDefault")) ?? 0, 0, 999999999,
                 v => { s.Set("priceDefault", v > 0 ? (JToken)v : null); MarkDirty(); });
 
+            // Umnar Zoboon, the Kaamo Club's dealer (KaamoClub.DealerCandidates).
+            FlagButton(Row(ship), T("mbKaamoDealer", "Umnar Zoboon at the Kaamo Club offers it"), s.Get("kaamoDealer")?.Type == JTokenType.Boolean && (bool)s.Get("kaamoDealer"), v =>
+            {
+                s.Set("kaamoDealer", v ? (JToken)true : null);
+                MarkDirty();
+            }, () => BuildShipPage());
             // The ordinary dealers.
             var dealer = s.Get("dealer") as JObject;
             FlagButton(Row(ship), T("mbDealerSells", "Ship dealers stock it"), dealer != null, v =>

@@ -41,6 +41,11 @@ namespace GoF2Remake.UI
             var fireSmoke = Toggle("fireSmoke", OptionPage.Graphics, () => X("fireSmoke", "Fire and smoke"), () => Settings.FireSmoke, v => Settings.FireSmoke = v);
             fireSmoke.description = () => X("fireSmokeHelp", "Damaged ships trail smoke and fire, and ships and wrecks burn as they are destroyed.");
             list.Add(fireSmoke);
+            var playerSmoke = Toggle("playerDamageSmoke", OptionPage.Graphics, () => X("playerDamageSmoke", "Smoke from your damaged ship"),
+                () => Settings.PlayerDamageSmoke, v => Settings.PlayerDamageSmoke = v);
+            playerSmoke.description = () => X("playerDamageSmokeHelp", "Below a third of its hull your ship trails smoke and fire like damaged enemies, until it is repaired. Off: only other ships smoke, as in the original.");
+            playerSmoke.enabled = () => Settings.FireSmoke;
+            list.Add(playerSmoke);
             var fog = Toggle("fog", OptionPage.Graphics, () => X("fog", "Fog"), () => Settings.Fog, v => Settings.Fog = v);
             fog.description = () => X("fogHelp", "The haze of the star systems that have it.");
             list.Add(fog);
@@ -543,6 +548,10 @@ namespace GoF2Remake.UI
             dialogueHighlights.description = () => X("dialogueHighlightsHelp",
                 "In animated dialogue, names, places, ships, items and races in colour, with icons before them (credits, race emblems, item icons). Off: plain text.");
             list.Add(dialogueHighlights);
+            var steadyMining = Toggle("steadyMining", OptionPage.Accessibility, () => X("steadyMining", "Steady mining drill"),
+                () => Settings.SteadyMining, v => Settings.SteadyMining = v);
+            steadyMining.description = () => X("steadyMiningHelp", "In the mining minigame the drill holds itself in the centre: no steering needed.");
+            list.Add(steadyMining);
             // Remake: the game mouse cursor's size (GameCursor); desktop only, phones have none.
             if (!Application.isMobilePlatform)
             {

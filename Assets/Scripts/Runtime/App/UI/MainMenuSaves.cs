@@ -23,16 +23,22 @@ namespace GoF2Remake.UI
         void LoadSlot(int slot)
         {
             if (slot < 0) return;
+            LoadSave(SaveGame.Preview(slot), () => SaveGame.Load(slot));
+        }
+
+        /// <summary>'load' (a slot, an older auto-save) after asking about the mods it was saved with that aren't on.</summary>
+        void LoadSave(SaveData preview, Func<bool> load)
+        {
             // A save made with mods that aren't on now: say what happens to their items first (Modding.ModSaves).
-            var missing = Modding.ModSaves.MissingMods(SaveGame.Preview(slot));
+            var missing = Modding.ModSaves.MissingMods(preview);
             if (missing.Count > 0)
             {
                 ShowDialog(Localization.Extra("modsMissingTitle", "Mods missing"), string.Format(Localization.Extra("modsMissingText",
                     "This game was saved with mods that aren't on: {0}.\nTheir items will be removed and refunded. Turn the mods on in Mods to keep them.\n\nLoad anyway?"),
-                    string.Join(", ", missing)), () => { if (SaveGame.Load(slot)) StartCoroutine(Leave("Station")); });
+                    string.Join(", ", missing)), () => { if (load()) StartCoroutine(Leave("Station")); });
                 return;
             }
-            if (!SaveGame.Load(slot)) return;
+            if (!load()) return;
             StartCoroutine(Leave("Station"));
         }
 
@@ -68,9 +74,36 @@ namespace GoF2Remake.UI
                 HookFocusSound(row);
                 list.Add(row);
             }
+            if (!coopSlotPick) AddAutoSaveHistory(list, db);
             var editHint = root.Q<Label>("campaignEditHint");
             editHint.text = X("editCampaignHint", "Right-click a save to edit its settings.");
             editHint.style.display = !coopSlotPick && InputMode.Current == InputKind.KeyboardMouse ? DisplayStyle.Flex : DisplayStyle.None;
+        }
+
+        /// <summary>Remake: the older auto-saves (SaveGame.AutoSaveHistory) as rows under the slots, newest first.</summary>
+        void AddAutoSaveHistory(ScrollView list, Database db)
+        {
+            foreach (var path in SaveGame.AutoSaveHistory())
+            {
+                var save = SaveGame.PreviewFile(path);
+                if (save == null) continue;
+                var row = SaveSlotRow.Build(db, SaveGame.AutoSaveSlot, save, null);
+                row.AddToClassList("slot-row--history");
+                var saved = System.IO.File.GetLastWriteTime(path);
+                row.Q<Label>(className: "slot-index").text = "";
+                row.Q<Label>(className: "slot-name").text = $"{X("olderAutoSave", "Older auto-save")}  ·  {saved:g}";
+                row.clicked += () =>
+                {
+                    if (slotChosen) return;
+                    Play(buttonRelease);
+                    slotChosen = true;
+                    row.AddToClassList("slot-row--chosen");
+                    row.schedule.Execute(() => row.RemoveFromClassList("slot-row--chosen")).ExecuteLater(SlotFlashMs);
+                    row.schedule.Execute(() => { slotChosen = false; LoadSave(save, () => SaveGame.LoadFile(path)); }).ExecuteLater(SlotFlashMs * 2);
+                };
+                HookFocusSound(row);
+                list.Add(row);
+            }
         }
 
         int editingCampaignSlot;

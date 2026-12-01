@@ -5007,5 +5007,15 @@
   "fbEnemy": "세력 현상금 없음: 그 종족은 당신도 적으로 여깁니다.",
   "fbRow": "{0}: 수배 중({1}), {2:N0} cr, {3} 남음",
   "fbWanted": "수배 중({0}): {1:N0} cr",
-  "mpSessionFactionBounties": "플레이어에 대한 세력 현상금"
+  "mpSessionFactionBounties": "플레이어에 대한 세력 현상금",
+  "olderAutoSave": "이전 자동 저장",
+  "steadyMining": "안정된 채굴 드릴",
+  "steadyMiningHelp": "채굴 미니게임에서 드릴이 스스로 중앙을 유지합니다: 조종할 필요가 없습니다.",
+  "targetLockTractor": "트랙터 빔이 끌어당기는 동안에도 함선을 조준 고정할 수 있습니다.",
+  "mpSetEconomy": "economy는 android 또는 default입니다.",
+  "mpSessionEconomy": "경제 (자유 탐험)",
+  "playerDamageSmoke": "손상된 내 함선의 연기",
+  "playerDamageSmokeHelp": "선체가 3분의 1 아래로 떨어지면 수리될 때까지 손상된 적처럼 연기와 불길을 내뿜습니다. 끄기: 원작처럼 다른 함선만 연기를 냅니다.",
+  "mbViewBottom": "아래",
+  "mbKaamoDealer": "카모 클럽의 움나르 조분이 판매"
 }

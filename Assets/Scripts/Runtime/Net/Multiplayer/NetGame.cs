@@ -232,6 +232,10 @@ namespace GoF2Remake.Multiplayer
         /// CoopCampaign.HostEconomy).</summary>
         public static Economy CoopEconomy { get; set; } = Economy.Default;
 
+        /// <summary>Remake (players' request, 2026-11-12): a free-roam session's economy, the server setting "economy"
+        /// (-economy, the Session settings window); Android unless chosen. Read at the start of hosting.</summary>
+        public static Economy FreeRoamEconomy { get; set; } = Economy.Android;
+
         /// <summary>The single-player save slot the host's co-op campaign continues (CoopNewCampaign -1).</summary>
         public static int CoopSlot { get; set; } = -1;
 

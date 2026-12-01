@@ -48,6 +48,9 @@ namespace GoF2Remake.Flight
         public bool GotCore { get; private set; }
         public bool Inside { get; private set; } = true;
         public bool HasCore => Quality == 7;
+        /// <summary>Remake (accessibility, players' request 2026-11-28): no random drift, the drill pulls itself back to the
+        /// centre; the player may still steer. A whole asteroid without touching the controls.</summary>
+        public bool Steady { get; set; }
         public int OreAmount => (int)Ore;
         public float Energy01 => 1f - OutsideMs / EnergyMs;
         public int LayerCount => Quality;
@@ -99,7 +102,7 @@ namespace GoF2Remake.Flight
                 drift.y = (Random.Range(0, 2) == 0 ? 1f : -1f) * (Random.Range(0, 7) + 5) / 10f / Steadiness;
                 if (HasCore && Layer == Quality - 1) drift *= 0.3f;   // the core layer is calmer
             }
-            if (tutorial && !IsInCurrentLayer()) drift = -Drill * 0.03f;   // campaign <= 4: spring back to the centre
+            if (Steady || (tutorial && !IsInCurrentLayer())) drift = -Drill * 0.03f;   // campaign <= 4: spring back to the centre
             Drill += dtMs * (input + drift) / PixelsPerUnit;
 
             Inside = IsInCurrentLayer();

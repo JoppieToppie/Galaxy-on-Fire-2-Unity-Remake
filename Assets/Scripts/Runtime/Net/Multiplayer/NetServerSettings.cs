@@ -63,6 +63,10 @@ namespace GoF2Remake.Multiplayer
                  v => { NetGame.FreePvp = v; NetState.Instance?.SetFreePvp(v); }),
             Num("empshield", "-empshield", "Shield an EMP hit drains from a player (%)", 0, 100, () => NetGame.EmpShieldPercent,
                 v => NetGame.EmpShieldPercent = v),
+            new Setting { key = "economy", option = "-economy", label = "Economy (free roam)", kind = Kind.Text,
+                          note = "android or default; from the next start (a co-op campaign plays its save's)",
+                          get = () => NetGame.FreeRoamEconomy == Economy.Default ? "default" : "android",
+                          apply = v => NetGame.FreeRoamEconomy = v == "default" ? Economy.Default : v == "android" ? Economy.Android : throw new FormatException() },
             new Setting { key = "banitems", option = "-banitems", label = "Banned items", kind = Kind.Text, note = "item numbers or mod:id, comma-separated; \"-\" = none",
                           get = () => NetGame.BannedItems.Length > 0 ? NetGame.BannedItems : "-",
                           apply = v => { NetGame.BannedItems = v == "-" ? "" : v; NetState.Instance?.SetBannedItems(NetGame.BannedItems); } },
@@ -177,6 +181,11 @@ namespace GoF2Remake.Multiplayer
                         int c = SessionRules.ParseCollision(value);
                         if (c < 0) return Localization.Extra("mpSetCollision", "shipcollision is exact, mixed or original.");
                         value = SessionRules.CollisionText(c);
+                    }
+                    if (s.key == "economy")
+                    {
+                        value = value.ToLowerInvariant();
+                        if (value != "android" && value != "default") return Localization.Extra("mpSetEconomy", "economy is android or default.");
                     }
                     if (s.key == NetRules.FlightKey)
                     {

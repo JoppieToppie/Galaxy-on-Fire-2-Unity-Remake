@@ -5007,5 +5007,15 @@
   "fbEnemy": "Brak nagrody frakcji: ta rasa również uważa cię za wroga.",
   "fbRow": "{0}: poszukiwany ({1}), {2:N0} kr, zostało {3}",
   "fbWanted": "Poszukiwany ({0}): {1:N0} kr",
-  "mpSessionFactionBounties": "Nagrody frakcji za graczy"
+  "mpSessionFactionBounties": "Nagrody frakcji za graczy",
+  "olderAutoSave": "Starszy zapis automatyczny",
+  "steadyMining": "Stabilne wiertło górnicze",
+  "steadyMiningHelp": "W minigrze wydobywczej wiertło samo trzyma się środka: nie trzeba nim sterować.",
+  "targetLockTractor": "Statki można namierzać, gdy promień ściągający ciągnie.",
+  "mpSetEconomy": "economy to android lub default.",
+  "mpSessionEconomy": "Ekonomia (swobodna gra)",
+  "playerDamageSmoke": "Dym z uszkodzonego statku",
+  "playerDamageSmokeHelp": "Poniżej jednej trzeciej kadłuba twój statek ciągnie za sobą dym i ogień jak uszkodzeni wrogowie, dopóki nie zostanie naprawiony. Wył.: dymią tylko inne statki, jak w oryginale.",
+  "mbViewBottom": "Dół",
+  "mbKaamoDealer": "Umnar Zoboon w Kaamo Club go oferuje"
 }

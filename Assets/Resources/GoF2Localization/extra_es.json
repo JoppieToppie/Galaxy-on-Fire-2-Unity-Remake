@@ -5007,5 +5007,15 @@
   "fbEnemy": "No hay recompensa de facción: esa raza también te considera su enemigo.",
   "fbRow": "{0}: buscado ({1}), {2:N0} cr, quedan {3}",
   "fbWanted": "Buscado ({0}): {1:N0} cr",
-  "mpSessionFactionBounties": "Recompensas de facción por jugadores"
+  "mpSessionFactionBounties": "Recompensas de facción por jugadores",
+  "olderAutoSave": "Autoguardado anterior",
+  "steadyMining": "Taladro de minería estable",
+  "steadyMiningHelp": "En el minijuego de minería el taladro se mantiene solo en el centro: no hace falta dirigirlo.",
+  "targetLockTractor": "Se pueden fijar naves mientras el rayo tractor tira.",
+  "mpSetEconomy": "economy es android o default.",
+  "mpSessionEconomy": "Economía (exploración libre)",
+  "playerDamageSmoke": "Humo de tu nave dañada",
+  "playerDamageSmokeHelp": "Por debajo de un tercio del casco tu nave deja humo y fuego como los enemigos dañados, hasta que se repara. Desactivado: solo humean las demás naves, como en el original.",
+  "mbViewBottom": "Abajo",
+  "mbKaamoDealer": "Umnar Zoboon la ofrece en el Kaamo Club"
 }

@@ -335,7 +335,8 @@ namespace GoF2Remake.UI
             smartLock.description = () => X("smartTargetLockHelp", "Hostile ships first, then the one nearest the crosshair. Off: the first ship in the box, as in the original.") + " "
                       + X("targetLockBeams", "Beam lasers then aim only at hostiles or your lock.") + " "
                       + X("targetLockAsteroids", "Asteroids: the one under the crosshair first.") + " "
-                      + X("targetLockUnlock", "Unlock target (U) drops the lock; on touch, tap the lock plate.");
+                      + X("targetLockUnlock", "Unlock target (U) drops the lock; on touch, tap the lock plate.") + " "
+                      + X("targetLockTractor", "Ships can be locked while the tractor beam pulls.");
             list.Add(smartLock);
             // Remake (players' suggestion): the Smart lock's hold on an enemy, its own option (CombatRadar, TargetLockRules).
             var keepEnemy = Toggle("keepEnemyLock", OptionPage.Gameplay, () => X("keepEnemyLock", "Keep enemy lock"),

@@ -60,10 +60,14 @@ namespace GoF2Remake.World
             Active = true;   // re-entered mid-blend, the blend goes on from where it is
         }
 
-        public void End() => Active = false;
+        public void End() { Active = false; Unbounded = false; }
+
+        /// <summary>Remake (modders' request, 2026-11-10: hardpoints under a hull couldn't be seen): the Mod Builder's orbit goes
+        /// under the floor and through the walls, and zooms out twice as far. Set every frame by the builder.</summary>
+        public bool Unbounded { get; set; }
 
         /// <summary>Gone at once (the view left the hangar): no blend back.</summary>
-        public void Reset() { Active = false; Blend = 0f; shownDistance = 0f; walled = false; ClearPhoto(); }
+        public void Reset() { Unbounded = false; Active = false; Blend = 0f; shownDistance = 0f; walled = false; ClearPhoto(); }
 
         /// <summary>The photo tools' free pose, roll and field of view gone (the blend back has ended).</summary>
         void ClearPhoto() { free = false; RollDeg = 0f; FovDeg = 0f; }
@@ -145,7 +149,7 @@ namespace GoF2Remake.World
         Vector3 Direction => new Vector3(Mathf.Sin(yaw) * Mathf.Cos(pitch), Mathf.Sin(pitch), Mathf.Cos(yaw) * Mathf.Cos(pitch));
 
         /// <summary>Zooms: the distance it eases to x 'factor' (&lt; 1 = closer).</summary>
-        public void Zoom(float factor) => targetDistance = Mathf.Clamp(targetDistance * factor, minDistance, maxDistance);
+        public void Zoom(float factor) => targetDistance = Mathf.Clamp(targetDistance * factor, minDistance, Unbounded ? maxDistance * 2f : maxDistance);
 
         /// <summary>Real time (the camera keeps moving when the game is slowed).</summary>
         public void Tick(float dtMs)
@@ -155,7 +159,7 @@ namespace GoF2Remake.World
             if (!Active && Blend <= 0f) ClearPhoto();   // kept through the blend back, so the view doesn't jump
             distance = Mathf.Lerp(distance, targetDistance, 1f - Mathf.Exp(-ZoomEase * dtMs));
             // Above the floor: sin(pitch) * distance >= floor + clearance - centre.
-            float minPitch = Mathf.Asin(Mathf.Clamp((floorY + FloorClearance - centre.y - pan.y) / Mathf.Max(distance, 1e-3f), -1f, 1f));
+            float minPitch = Unbounded ? -MaxPitch : Mathf.Asin(Mathf.Clamp((floorY + FloorClearance - centre.y - pan.y) / Mathf.Max(distance, 1e-3f), -1f, 1f));
             pitch = Mathf.Clamp(pitch, Mathf.Max(minPitch, -MaxPitch), MaxPitch);
         }
 
@@ -170,7 +174,7 @@ namespace GoF2Remake.World
             // In at once (never through the wall); out at once where nothing held it (the zoom eases by itself: a per-frame
             // ease here lagged every zoom-out, by the frame rate); out from a wall eased by the time passed.
             float want = distance;
-            if (!free && Blocked != null) want = Mathf.Min(distance, Mathf.Max(Blocked(centre + pan, dir, distance), radius * 1.05f));
+            if (!free && !Unbounded && Blocked != null) want = Mathf.Min(distance, Mathf.Max(Blocked(centre + pan, dir, distance), radius * 1.05f));
             if (shownDistance <= 0f || want <= shownDistance || !walled) shownDistance = want;
             else shownDistance = Mathf.Lerp(shownDistance, want, 1f - Mathf.Exp(-WallEase * tickMs));
             walled = shownDistance < distance - 0.01f;

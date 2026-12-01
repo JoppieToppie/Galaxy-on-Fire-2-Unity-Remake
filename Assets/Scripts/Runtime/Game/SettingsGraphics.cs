@@ -131,6 +131,9 @@ namespace GoF2Remake.Data
         /// <summary>Remake: the fire and smoke effects (ShipSmoke, ShipBurn, WreckBurn): damaged ships' smoke, the death burn,
         /// burning wrecks. The original's Quality Low / Medium turned them off.</summary>
         public static bool FireSmoke { get => GetBool("fireSmoke", OldQuality("fireSmoke", 1f) > 0.5f); set => SetBool("fireSmoke", value); }
+        /// <summary>Remake (players' request, 2026-10-14): the player's own ship trails the NPCs' damage smoke and fire below a
+        /// third of its hull (PlayerHealth); off = the original, where only NPCs smoke. Needs FireSmoke too.</summary>
+        public static bool PlayerDamageSmoke { get => GetBool("playerDamageSmoke", false); set => SetBool("playerDamageSmoke", value); }
         /// <summary>Remake: the fog of the systems that have it (Bootstrap.SetSceneFog). Off in the original's Quality Low / Medium.</summary>
         public static bool Fog { get => GetBool("fog", OldQuality("fog", 1f) > 0.5f); set => SetBool("fog", value); }
         /// <summary>Remake: how far the levels of detail switch (QualitySettings.lodBias x 0.35 / 0.6 / 1 / 2 for 0 Low,

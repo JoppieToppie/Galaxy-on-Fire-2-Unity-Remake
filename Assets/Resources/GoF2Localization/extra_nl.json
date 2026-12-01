@@ -5007,5 +5007,15 @@
   "fbEnemy": "Geen factiepremie: dat ras ziet jou ook als vijand.",
   "fbRow": "{0}: gezocht ({1}), {2:N0} cr, nog {3}",
   "fbWanted": "Gezocht ({0}): {1:N0} cr",
-  "mpSessionFactionBounties": "Factiepremies op spelers"
+  "mpSessionFactionBounties": "Factiepremies op spelers",
+  "olderAutoSave": "Oudere automatische opslag",
+  "steadyMining": "Stabiele mijnboor",
+  "steadyMiningHelp": "In het mijnspel houdt de boor zichzelf in het midden: sturen is niet nodig.",
+  "targetLockTractor": "Schepen kunnen worden vergrendeld terwijl de trekstraal trekt.",
+  "mpSetEconomy": "economy is android of default.",
+  "mpSessionEconomy": "Economie (vrij spel)",
+  "playerDamageSmoke": "Rook van je beschadigde schip",
+  "playerDamageSmokeHelp": "Onder een derde van de romp trekt je schip rook en vuur achter zich aan zoals beschadigde vijanden, tot het gerepareerd is. Uit: alleen andere schepen roken, zoals in het origineel.",
+  "mbViewBottom": "Onder",
+  "mbKaamoDealer": "Umnar Zoboon in de Kaamo Club biedt het aan"
 }

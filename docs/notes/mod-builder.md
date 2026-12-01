@@ -127,7 +127,8 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   camera in the hangar, space and room views, the middle button's pan (a phone could only turn them); under the Engines
   slider View buttons Front / Back / Left / Right / Top turn the hangar orbit to the ship's own sides (`ModBuilderView.ShowAngle`,
   `ModelViewer.Angles`, the pan centred, the distance kept; Top at the orbit's ~83 deg limit from a little behind, the
-  nose up on screen, no view from below the pad) and
+  nose up on screen; Bottom (2026-12-01) the same from under it: the builder's orbit is `HangarInspect.Unbounded`, below
+  the floor, through the walls and twice as far out, a modders' request for underside hardpoints) and
   Orbit puts the orbit back around the ship's centre after a pan (`CentreOrbit`, the middle click's `ResetPan`).
   **Its other kinds** (2026-10-15): the kinds are `ModBuilder.Kind` (12; 15 with Kits, Races and AiTools) and each is
   edited where it lives in the game (`ModBuilder.PlaceOf`: Ships / Items / Skins / Blueprints / Campaign in the hangar,

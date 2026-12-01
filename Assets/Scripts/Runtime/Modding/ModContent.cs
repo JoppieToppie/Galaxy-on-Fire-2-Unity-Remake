@@ -246,7 +246,7 @@ namespace GoF2Remake.Modding
         {
             "id", "override", "name", "description", "race", "armor", "cargo", "price", "priceDefault", "slots", "handling",
             "hangarHeight", "mounts", "model", "icon", "modelLength", "modelYaw", "modelPitch", "modelRoll", "modelOffset", "engineGlowRadius", "engineGlowColor", "materials", "throttleGlow",
-            "extraGlows", "lounge", "dealer", "traffic", "available", "npcTurrets", "flightStyle", "flight", "kit", "kitType", "build",
+            "extraGlows", "lounge", "dealer", "kaamoDealer", "traffic", "available", "npcTurrets", "flightStyle", "flight", "kit", "kitType", "build",
             "skins", "weaponColors",   // customizations of a ship without a kit (ModShipKits.CustomizationOf)
             "engineFx",   // Galaxy on Fire 3's engine effect (EngineFx)
             "addParts",   // the original's additive layers beside the hull: lights, engine glows (ModShipBuilder)

@@ -5007,5 +5007,15 @@
   "fbEnemy": "Nessuna taglia di fazione: quella razza considera nemico anche te.",
   "fbRow": "{0}: ricercato ({1}), {2:N0} cr, restano {3}",
   "fbWanted": "Ricercato ({0}): {1:N0} cr",
-  "mpSessionFactionBounties": "Taglie di fazione sui giocatori"
+  "mpSessionFactionBounties": "Taglie di fazione sui giocatori",
+  "olderAutoSave": "Salvataggio automatico precedente",
+  "steadyMining": "Trivella mineraria stabile",
+  "steadyMiningHelp": "Nel minigioco di estrazione la trivella resta da sola al centro: non serve guidarla.",
+  "targetLockTractor": "Si possono agganciare le navi mentre il raggio traente tira.",
+  "mpSetEconomy": "economy è android o default.",
+  "mpSessionEconomy": "Economia (esplorazione libera)",
+  "playerDamageSmoke": "Fumo dalla tua nave danneggiata",
+  "playerDamageSmokeHelp": "Sotto un terzo dello scafo la tua nave lascia una scia di fumo e fuoco come i nemici danneggiati, finché non viene riparata. Disattivato: fumano solo le altre navi, come nell'originale.",
+  "mbViewBottom": "Sotto",
+  "mbKaamoDealer": "Umnar Zoboon la offre al Kaamo Club"
 }

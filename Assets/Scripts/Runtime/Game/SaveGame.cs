@@ -349,7 +349,7 @@ namespace GoF2Remake.Data
             try
             {
                 Directory.CreateDirectory(Dir);
-                if (slot == AutoSaveSlot) KeepReplacedAutoSave(s);
+                if (slot == AutoSaveSlot) { KeepReplacedAutoSave(s); KeepAutoSaveHistory(); }
                 string tmp = PathOf(slot) + ".tmp";
                 File.WriteAllText(tmp, JsonUtility.ToJson(s, true));
                 if (File.Exists(PathOf(slot))) File.Delete(PathOf(slot));
@@ -378,6 +378,44 @@ namespace GoF2Remake.Data
                 Debug.Log($"SaveGame: the auto-save it replaces ({prev.playSeconds / 3600f:0.0} h played) kept as {to}");
             }
             catch (Exception e) { Debug.LogWarning($"SaveGame: couldn't keep the replaced auto-save: {e.Message}"); }
+        }
+
+        /// <summary>Remake (players' request, 2026-12-01: saves lost to a crash while writing): Saves/Autosaves keeps the last
+        /// AutoSaveHistoryCount auto-saves before slot 0 is written over; the Load list shows them under the slots. Not for a
+        /// Hardcore game (no going back after a death).</summary>
+        public const int AutoSaveHistoryCount = 5;
+        static string HistoryDir => Path.Combine(Dir, "Autosaves");
+
+        static void KeepAutoSaveHistory()
+        {
+            var prev = Preview(AutoSaveSlot);
+            if (prev == null || prev.hardcore) return;
+            try
+            {
+                Directory.CreateDirectory(HistoryDir);
+                string to = Path.Combine(HistoryDir, $"autosave_{DateTime.Now:yyyyMMdd-HHmmss-fff}.json");
+                File.Copy(PathOf(AutoSaveSlot), to, true);
+                File.SetLastWriteTime(to, DateTime.Now);   // the Load list's time
+                var all = AutoSaveHistory();
+                for (int i = AutoSaveHistoryCount; i < all.Length; i++) File.Delete(all[i]);
+            }
+            catch (Exception e) { Debug.LogWarning($"SaveGame: couldn't keep the auto-save history: {e.Message}"); }
+        }
+
+        /// <summary>The kept older auto-saves' files, newest first.</summary>
+        public static string[] AutoSaveHistory()
+        {
+            if (!Directory.Exists(HistoryDir)) return Array.Empty<string>();
+            var files = Directory.GetFiles(HistoryDir, "autosave_*.json");
+            Array.Sort(files, (a, b) => string.CompareOrdinal(b, a));   // the names' time stamps, newest first
+            return files;
+        }
+
+        /// <summary>A save file's contents (an older auto-save), null = unreadable.</summary>
+        public static SaveData PreviewFile(string path)
+        {
+            try { return JsonUtility.FromJson<SaveData>(File.ReadAllText(path)); }
+            catch (Exception e) { Debug.LogWarning($"SaveGame: {path} unreadable: {e.Message}"); return null; }
         }
 
         static string BinPath(int slot)
@@ -441,10 +479,14 @@ namespace GoF2Remake.Data
             Save(AutoSaveSlot);
         }
 
-        public static bool Load(int slot)
+        public static bool Load(int slot) => Load(Preview(slot));
+
+        /// <summary>An older auto-save (AutoSaveHistory); it is played on from slot 0 at the next docking.</summary>
+        public static bool LoadFile(string path) => Load(PreviewFile(path));
+
+        static bool Load(SaveData s)
         {
             if (NetSession.Active) return false;   // multiplayer: no single-player save into the session
-            var s = Preview(slot);
             if (s == null) return false;
             Modding.ModSaves.Fix(s);   // modded items moved to their numbers now, or removed and refunded (mods turned off)
             DropUnknownItems(s, Database.Shared);

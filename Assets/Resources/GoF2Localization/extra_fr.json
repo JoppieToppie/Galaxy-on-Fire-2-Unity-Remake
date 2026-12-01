@@ -5007,5 +5007,15 @@
   "fbEnemy": "Pas de prime de faction : cette race vous considère aussi comme un ennemi.",
   "fbRow": "{0} : recherché ({1}), {2:N0} cr, il reste {3}",
   "fbWanted": "Recherché ({0}) : {1:N0} cr",
-  "mpSessionFactionBounties": "Primes de faction sur les joueurs"
+  "mpSessionFactionBounties": "Primes de faction sur les joueurs",
+  "olderAutoSave": "Sauvegarde auto plus ancienne",
+  "steadyMining": "Foreuse de minage stable",
+  "steadyMiningHelp": "Dans le mini-jeu de minage, la foreuse reste d'elle-même au centre : inutile de la diriger.",
+  "targetLockTractor": "Les vaisseaux peuvent être verrouillés pendant que le rayon tracteur tire.",
+  "mpSetEconomy": "economy vaut android ou default.",
+  "mpSessionEconomy": "Économie (exploration libre)",
+  "playerDamageSmoke": "Fumée de ton vaisseau endommagé",
+  "playerDamageSmokeHelp": "Sous un tiers de sa coque, ton vaisseau laisse une traînée de fumée et de feu comme les ennemis endommagés, jusqu'à sa réparation. Désactivé : seuls les autres vaisseaux fument, comme dans l'original.",
+  "mbViewBottom": "Dessous",
+  "mbKaamoDealer": "Umnar Zoboon le propose au Kaamo Club"
 }

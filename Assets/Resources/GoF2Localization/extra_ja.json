@@ -5007,5 +5007,15 @@
   "fbEnemy": "勢力の賞金なし：その種族はあなたも敵とみなしている。",
   "fbRow": "{0}：手配中（{1}）、{2:N0} cr、残り{3}",
   "fbWanted": "手配中（{0}）：{1:N0} cr",
-  "mpSessionFactionBounties": "プレイヤーへの勢力の賞金"
+  "mpSessionFactionBounties": "プレイヤーへの勢力の賞金",
+  "olderAutoSave": "以前のオートセーブ",
+  "steadyMining": "採掘ドリルの自動安定",
+  "steadyMiningHelp": "採掘ミニゲームでドリルが自動で中央に留まります。操作は不要です。",
+  "targetLockTractor": "トラクタービームの牽引中も艦船をロックできます。",
+  "mpSetEconomy": "economy は android か default です。",
+  "mpSessionEconomy": "経済（フリーローム）",
+  "playerDamageSmoke": "損傷した自機の煙",
+  "playerDamageSmokeHelp": "船体が3分の1を下回ると、修理されるまで損傷した敵と同じように煙と炎を引きます。オフ：原作どおり、煙を出すのは他の艦船のみ。",
+  "mbViewBottom": "下",
+  "mbKaamoDealer": "カーモ・クラブのウムナー・ゾブーンが販売"
 }

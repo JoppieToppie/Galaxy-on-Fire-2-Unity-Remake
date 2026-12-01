@@ -25,8 +25,10 @@ ship trade); the UI is `HangarWindow` (tabs Ship / Shop in `UI/Station`, styles 
   Discord player's question: `NetSession.Economy`, the hosted save's or the new game's pick; NetState's spawn data
   carries it to every guest before its tables load, see docs/notes/multiplayer-coop.md "Economy"). Free roam, persistent
   worlds and dedicated servers stay Android: their balance (the Betty + 10 000 start, `Database.CronusSessionPrice`,
-  faction VAT and tolls, rewards) is tuned on the Android prices, a persistent world's profiles all grew under them, and
-  a server has no setting for it. The save slots show difficulty and economy.
+  faction VAT and tolls, rewards) is tuned on the Android prices and a persistent world's profiles all grew under them;
+  remake (2026-12-01, players' request): the server setting `economy` (`-economy default`, `/set economy`, the host's
+  Session settings window; `NetGame.FreeRoamEconomy`, read at hosting, `StartHost` reloads the tables) picks Default
+  for free roam; a co-op campaign keeps its save's. The save slots show difficulty and economy.
 - **Prices** are deterministic per station: min + distance factor * (max - min) +- 2 %. The original draws the +- 2 %
   from `java.util.Random(station)` reseeded per list (cargo, mounted, stock), so an item's price depended on its list
   place and a unit bought from the stock could sell for more from the hold (a multiplayer report: Garuda at Thynome

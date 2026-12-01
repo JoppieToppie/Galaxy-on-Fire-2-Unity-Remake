@@ -5007,5 +5007,15 @@
   "fbEnemy": "Sem recompensa de facção: essa raça também o considera inimigo.",
   "fbRow": "{0}: procurado ({1}), {2:N0} cr, restam {3}",
   "fbWanted": "Procurado ({0}): {1:N0} cr",
-  "mpSessionFactionBounties": "Recompensas de facção por jogadores"
+  "mpSessionFactionBounties": "Recompensas de facção por jogadores",
+  "olderAutoSave": "Gravação automática anterior",
+  "steadyMining": "Broca de mineração estável",
+  "steadyMiningHelp": "No minijogo de mineração a broca mantém-se sozinha no centro: não é preciso guiá-la.",
+  "targetLockTractor": "É possível travar naves enquanto o raio trator puxa.",
+  "mpSetEconomy": "economy é android ou default.",
+  "mpSessionEconomy": "Economia (exploração livre)",
+  "playerDamageSmoke": "Fumo da tua nave danificada",
+  "playerDamageSmokeHelp": "Abaixo de um terço do casco a tua nave deixa um rasto de fumo e fogo como os inimigos danificados, até ser reparada. Desligado: só as outras naves fumegam, como no original.",
+  "mbViewBottom": "Baixo",
+  "mbKaamoDealer": "Umnar Zoboon oferece-a no Kaamo Club"
 }

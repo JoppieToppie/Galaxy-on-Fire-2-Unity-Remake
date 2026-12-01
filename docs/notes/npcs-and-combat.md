@@ -202,7 +202,9 @@ simulates an orbit's traffic) and `ship_combat.md` (+ `Reference/tools/combat/co
   autosaves.
 - **Damage smoke** (`ShipSmoke`, `Reference/research/prologue_particles.md`): below 33 % of the hull an NPC fighter
   trails smoke (`sprite_smoke`, alpha) and fire (`sprite_fire`, additive), the prologue wreck's records 15 / 42; off
-  when repaired, burning through the death tumble, off at the explosion. The player has none. **Death burn**
+  when repaired, burning through the death tumble, off at the explosion. The player has none in the original; remake
+  (2026-12-01, players' request; Graphics "Smoke from your damaged ship", `Settings.PlayerDamageSmoke`, off, needs Fire and
+  smoke): `PlayerHealth.UpdateDamageSmoke`, the same rule on the player's hull (the ship's `smokePoints` for a mod ship). **Death burn**
   (`ShipBurn`, `PlayerEgo::explode` / `PlayerFighter`): record 9 SET_EXPLOSION (sprite_explosion, 8/s, 700 ms, 100..1100
   +500/s) from the first dying frame through the tumble, then record 11's one particle (2000..3000, 1500 ms;
   `emitManual` writes one) at the explosion; the player's tumble is the original's fixed +0.03 rad per 30-fps frame on
@@ -551,6 +553,9 @@ battle spawns in 156 ms with its hulls.
   Remake (players' request, 2026-11-29: stray ore filling the hold): the pause menu's Jettison page switches a cargo item
   to "leave it floating" (`Settings.TractorSkips` / `SetTractorSkip`, PlayerPrefs `tractorSkip`: `Session.ItemRef`s); the
   auto modes and the extra beams pass its crates by (`CombatRadar.Skipped`, the crate's first cargo entry); a lock takes them.
+  Remake (2026-12-01, a player's report: an AB-4 beam kept lasers from ever locking): with the Smart target lock a pulling
+  beam (`Salvaging`) no longer blocks the ship lock in `CombatRadar.Update`; crate, steal and cloud candidates still wait
+  for it. The Original lock keeps the original's block.
 - **Disruptor vs shields** (remake, a players' request 2026-10-16; its description says it destabilizes shields, which the
   original never made true): a player weapon's hit on a shield counts x `Gun.ShieldFactor` (items.json stat `shieldDamage`,
   attr 124, a percentage; the Disruptor Laser 183 and items based on it 200), the part the shield doesn't absorb going on
