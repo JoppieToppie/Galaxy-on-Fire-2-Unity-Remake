@@ -203,7 +203,7 @@ namespace GoF2Remake.Multiplayer
             else if (won) Announce(string.Format(X("worldEventWonPlain", "Victory at {0}: {1} is over!{2}"), Place(e.station), def.title, ace), e.station);
             else Announce(string.Format(X("worldEventLost", "{0} at {1} was lost.{2}"), def.title, Place(e.station), ace), e.station);
             History(string.Format(won ? X("worldHistoryWon", "{0} at {1}: won") : X("worldHistoryLost", "{0} at {1}: lost"), def.title, Place(e.station)));
-            if (e.climax && save.hasOp && save.op.climaxEvent == e.id) FinishOperation(now, won);
+            if (!Modding.ModContent.WorldOperationsDisabled && e.climax && save.hasOp && save.op.climaxEvent == e.id) FinishOperation(now, won);
             dirty = true;
         }
     }
