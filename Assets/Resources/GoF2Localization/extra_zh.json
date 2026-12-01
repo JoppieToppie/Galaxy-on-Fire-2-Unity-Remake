@@ -4981,5 +4981,16 @@
   "gateTrafficHelp": "不时会有舰船从轨道的跳跃门中飞出或经由它离开，有时是带护航的货船船队。多人游戏中以负责该轨道的玩家的设置为准。",
   "conflictZone": "冲突区域：人类与Vossk舰队正在交战",
   "conflictZones": "冲突区域",
-  "conflictZonesHelp": "配合主力舰增强：人类与Vossk舰队在已知星系交战，多在双方边境，并在星图上标出。关闭：任何轨道偶尔发生战斗。"
+  "conflictZonesHelp": "配合主力舰增强：人类与Vossk舰队在已知星系交战，多在双方边境，并在星图上标出。关闭：任何轨道偶尔发生战斗。",
+  "missionRecapture": "夺回战舰",
+  "recaptureBattleship": "人族战列舰",
+  "recaptureCarrier": "人族航母",
+  "recaptureVossk": "沃斯克战列舰",
+  "recaptureOffer": "海盗劫持了一艘{0}，扣在#S附近。把它的炮塔一座不剩地击落，舰员就能夺回这艘船。别把它摧毁：残骸对谁都没用，活没干完就离开也会丢掉这份合同。",
+  "recaptureBriefing": "就是它：带着海盗护航的{0}。摧毁它的所有炮塔，别打船体。",
+  "recaptureRadio": "这里是{0}。海盗投降了，舰桥又回到我们手里。谢谢你的帮助，飞行员！",
+  "debugRecapture": "在此接取夺回任务",
+  "debugRecaptureTaken": "已接取夺回任务：此轨道上的{0}。起飞执行任务。",
+  "recaptureMissions": "夺回战舰任务",
+  "recaptureMissionsHelp": "酒吧里有人请你击落被海盗劫持的主力舰上的炮塔，把船夺回来。需要开启主力舰增强。"
 }

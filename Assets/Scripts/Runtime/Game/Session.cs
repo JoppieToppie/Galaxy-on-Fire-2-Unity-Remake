@@ -31,7 +31,9 @@ namespace GoF2Remake.Data
         /// <summary>Remake (Discord "Conflict zones and invasions", 2026-12): single-player fleet battles as known conflict zones
         /// (Data.ConflictZones); off = the 3 % fleet battle roll per orbit (with the Capital ships rule).</summary>
         ConflictZones = 4096,
-        RemakeContent = PirateEvents | CapitalShips | DerelictWrecks | KhadorSlipstream | StasisCradle | Crew | Facilities | GateTraffic | ConflictZones,
+        /// <summary>Remake (2026-12-01): bar visitors offer Recapture missions (Data.Recapture); off = the original's freelance roll.</summary>
+        Recapture = 8192,
+        RemakeContent = PirateEvents | CapitalShips | DerelictWrecks | KhadorSlipstream | StasisCradle | Crew | Facilities | GateTraffic | ConflictZones | Recapture,
         All = RemakeContent | CloakBay | BlueprintAutocomplete | Tutorials,
     }
 

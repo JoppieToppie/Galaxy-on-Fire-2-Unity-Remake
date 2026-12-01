@@ -4981,5 +4981,16 @@
   "gateTrafficHelp": "Di tanto in tanto delle navi escono dal portale di salto dell'orbita o se ne vanno attraverso di esso, a volte un convoglio di cargo con la scorta. In multigiocatore conta l'impostazione del giocatore che gestisce l'orbita.",
   "conflictZone": "Zona di conflitto: flotte terrestri e vossk in battaglia",
   "conflictZones": "Zone di conflitto",
-  "conflictZonesHelp": "Con i potenziamenti delle navi capitali: le flotte terrestri e vossk combattono in sistemi noti, soprattutto sul loro confine, segnati sulla mappa stellare. Disattivato: una battaglia ogni tanto in qualsiasi orbita."
+  "conflictZonesHelp": "Con i potenziamenti delle navi capitali: le flotte terrestri e vossk combattono in sistemi noti, soprattutto sul loro confine, segnati sulla mappa stellare. Disattivato: una battaglia ogni tanto in qualsiasi orbita.",
+  "missionRecapture": "Riconquista",
+  "recaptureBattleship": "corazzata terrestre",
+  "recaptureCarrier": "portaerei terrestre",
+  "recaptureVossk": "corazzata vossk",
+  "recaptureOffer": "Dei pirati hanno dirottato una {0} e la tengono vicino a #S. Abbatti ogni singola torretta e l'equipaggio potrà riprendersi la nave. Non distruggerla: un relitto non vale niente per nessuno, e se te ne vai prima di aver finito perdi il contratto.",
+  "recaptureBriefing": "Eccola: la {0}, con la sua scorta pirata. Distruggi le sue torrette, tutte, e non colpire lo scafo.",
+  "recaptureRadio": "Qui la {0}. I pirati si sono arresi, il ponte è di nuovo nostro. Grazie dell'aiuto, pilota!",
+  "debugRecapture": "Prendi una missione di riconquista qui",
+  "debugRecaptureTaken": "Missione di riconquista accettata: la {0} in quest'orbita. Decolla per eseguirla.",
+  "recaptureMissions": "Missioni di riconquista",
+  "recaptureMissionsHelp": "Nei bar ti chiedono di liberare navi capitali dirottate dai pirati abbattendone le torrette. Richiede i potenziamenti delle navi capitali."
 }

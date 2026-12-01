@@ -474,6 +474,8 @@ namespace GoF2Remake.Data
             int target = GenerateStationIndex(db, agent.station, currentStation);
             if (SystemOf(db, currentStation) == 15) target = Sys(db, 15).stations[0] + R(4);
             int type = PickType(agent.race);
+            // Remake (Data.Recapture): now and then a hijacked capital ship instead, outside the used-types rotation.
+            if (!purchase && Recapture.Offered() && R(100) < Recapture.OfferPercent) type = MissionType.Recapture;
             if (type == MissionType.Challenge) target = agent.station;
             if (purchase) { type = MissionType.Purchase; target = agent.station; }
             else
@@ -519,6 +521,10 @@ namespace GoF2Remake.Data
                     case MissionType.Salvage: m.good = 117; m.amount = (int)(d * 8f) + 2; break;
                     case MissionType.Passenger: m.amount = (int)(d * 18f) + 2; break;
                     case MissionType.Wanted: m.targetName = RandomName(0, true); break;   // name args lost: Terran assumed
+                    case MissionType.Recapture:
+                        m.good = Recapture.Kind(Session.CampaignMission, Session.Rank, R);
+                        diff = Recapture.Difficulty(m.good);
+                        break;
                     case MissionType.OreMining:
                         // One of this station's 3 asteroid ores (Galaxy::getAsteroidProbabilities, nextInt(3)), nextInt(90)+30 t.
                         m.good = World.OrbitLayout.OreProbabilities(db, World.OrbitLayout.Build(db, currentStation))[R(3)].item;
@@ -539,6 +545,7 @@ namespace GoF2Remake.Data
                 case MissionType.Purchase: rew = m.amount * (db.Item(m.good)?.maxPrice ?? 0) * 1.7f; break;
                 case MissionType.Recovery: case MissionType.Salvage: rew += rew; break;
                 case MissionType.Passenger: rew = rew * 0.6f + m.amount * (rew * 0.6f / 5f); break;
+                case MissionType.Recapture: rew = Recapture.Reward(m.good); break;   // no distance factor: the ship's worth
             }
             int level = Math.Min(Session.Rank, 20);
             rew += 10 * level * level * level;

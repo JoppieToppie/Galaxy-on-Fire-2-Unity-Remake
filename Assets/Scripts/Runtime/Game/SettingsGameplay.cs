@@ -294,6 +294,8 @@ namespace GoF2Remake.Data
         /// <summary>Remake: the base game's Khador Slipstream (gof2:khador_slipstream, Shop.SlipstreamOff); off = the game without
         /// it: Khador doesn't offer its blueprint and a mounted one neither cruises nor leaves the system. Mod drives keep theirs.</summary>
         public static bool KhadorSlipstream { get => HasSavedRule(SavedGameRules.KhadorSlipstream); set => SetSavedRule(SavedGameRules.KhadorSlipstream, value); }
+        /// <summary>Remake (Data.Recapture): bar visitors offer Recapture missions (with CapitalShips too). Off: the original's freelance roll.</summary>
+        public static bool RecaptureMissions { get => HasSavedRule(SavedGameRules.Recapture); set => SetSavedRule(SavedGameRules.Recapture, value); }
         /// <summary>Remake (players' request 2026-10-28, the user's 2026-11-29): the base game's Ka'ruuk stasis cradle
         /// (gof2:karuuk, Shop.CradleOff), Vossk shops' equipment that slows the volatile goods' build-up; off = the game
         /// without it: no shop or loot has it and a mounted one does nothing. Chosen per game, like the Slipstream.</summary>

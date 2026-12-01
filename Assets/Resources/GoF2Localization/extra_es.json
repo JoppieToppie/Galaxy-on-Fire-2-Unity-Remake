@@ -4981,5 +4981,16 @@
   "gateTrafficHelp": "De vez en cuando salen naves del portal de salto de la órbita o se marchan por él, a veces un convoy de cargueros con escolta. En multijugador cuenta el ajuste del jugador que gestiona la órbita.",
   "conflictZone": "Zona de conflicto: flotas terranas y vossk en combate",
   "conflictZones": "Zonas de conflicto",
-  "conflictZonesHelp": "Con las mejoras de naves capitales: las flotas terranas y vossk luchan en sistemas conocidos, sobre todo en su frontera, marcados en el mapa estelar. Desactivado: una batalla de vez en cuando en cualquier órbita."
+  "conflictZonesHelp": "Con las mejoras de naves capitales: las flotas terranas y vossk luchan en sistemas conocidos, sobre todo en su frontera, marcados en el mapa estelar. Desactivado: una batalla de vez en cuando en cualquier órbita.",
+  "missionRecapture": "Recuperación",
+  "recaptureBattleship": "acorazado terrano",
+  "recaptureCarrier": "portanaves terrano",
+  "recaptureVossk": "acorazado vossk",
+  "recaptureOffer": "Unos piratas han secuestrado un {0} y lo retienen cerca de #S. Derriba todas y cada una de sus torretas y su tripulación podrá recuperar la nave. No la destruyas: un pecio no le sirve a nadie, y si te marchas antes de terminar el trabajo pierdes el contrato.",
+  "recaptureBriefing": "Ahí está: el {0}, con su escolta pirata. Elimina sus torretas, todas, y no dispares al casco.",
+  "recaptureRadio": "Aquí el {0}. Los piratas se han rendido, volvemos a tener el puente. ¡Gracias por la ayuda, piloto!",
+  "debugRecapture": "Aceptar una misión de recuperación aquí",
+  "debugRecaptureTaken": "Misión de recuperación aceptada: el {0} en esta órbita. Despega para cumplirla.",
+  "recaptureMissions": "Misiones de recuperación",
+  "recaptureMissionsHelp": "En los bares te piden liberar naves capitales secuestradas por piratas derribando sus torretas. Requiere las mejoras de naves capitales."
 }

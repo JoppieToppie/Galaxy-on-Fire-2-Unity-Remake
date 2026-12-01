@@ -131,7 +131,7 @@ namespace GoF2Remake.UI
                 var anchor = panel.Q("gameOptionsStart");
                 anchor.parent.Insert(anchor.parent.IndexOf(anchor), body);
                 foreach (var name in new[] { "kaamoToggle", "kaamoVipToggle", "kaamoStackingToggle", "medalsToggle", "economyToggle", "blueprintAutocompleteToggle", "cloakBayToggle",
-                                             "pirateEventsToggle", "capitalShipsToggle", "derelictWrecksToggle", "khadorSlipstreamToggle", "stasisCradleToggle", "gateTrafficToggle", "crewToggle", "conflictZonesToggle" })
+                                             "pirateEventsToggle", "capitalShipsToggle", "derelictWrecksToggle", "khadorSlipstreamToggle", "stasisCradleToggle", "gateTrafficToggle", "crewToggle", "conflictZonesToggle", "recaptureMissionsToggle" })
                     if (panel.Q(name) is VisualElement e) left.Add(e);
                 body.Add(left);
                 var right = new VisualElement();
@@ -453,6 +453,7 @@ namespace GoF2Remake.UI
             RefreshRemakeRule(SavedGameRules.StasisCradle, "stasisCradle", "Ka'ruuk stasis cradle", "Vossk shops sell the Ka'ruuk, which steadies volatile goods in the hold.");
             RefreshRemakeRule(SavedGameRules.GateTraffic, "gateTraffic", "Traffic through jumpgates", "Now and then ships come out of the orbit's jumpgate or leave through it, sometimes a freighter convoy with escorts. In multiplayer the setting of the player running the orbit counts.");
             RefreshRemakeRule(SavedGameRules.Facilities, "facilities", "Station facilities", "Unlock slots and build facilities at stations that make goods, gear or credits; they wear down and need repairs. Off: the original game.");
+            RefreshRemakeRule(SavedGameRules.Recapture, "recaptureMissions", "Recapture missions", "Bar visitors ask you to free capital ships pirates have hijacked by shooting down their turrets. Needs the capital ship enhancements.");
             RefreshRemakeRule(SavedGameRules.Crew, "crew", "Crew", "Keep bar pilots as your crew (three at most, hired guns included): buy and equip their ships, pay them by flight time; they level up, learn skills and can die for good. Off: the original's bar wingmen only.");
             Refresh("blueprintAutocomplete", X("blueprintAutocomplete", "Blueprint autocomplete"), ToggleValue(autocompleteNext),
                 X("blueprintAutocompleteHelp", "Pay credits to supply missing blueprint ingredients where autocomplete is allowed."), autocompleteNext);

@@ -4981,5 +4981,16 @@
   "gateTrafficHelp": "Af en toe komen er schepen uit de springpoort van de baan of vertrekken ze erdoor, soms een vrachtkonvooi met escorte. In multiplayer telt de instelling van de speler die de baan draait.",
   "conflictZone": "Conflictgebied: Terraanse en Vossk-vloten in gevecht",
   "conflictZones": "Conflictgebieden",
-  "conflictZonesHelp": "Met de verbeteringen voor grote schepen: Terraanse en Vossk-vloten vechten in bekende systemen, meestal op hun grens, aangegeven op de sterrenkaart. Uit: af en toe een gevecht in een willekeurige baan."
+  "conflictZonesHelp": "Met de verbeteringen voor grote schepen: Terraanse en Vossk-vloten vechten in bekende systemen, meestal op hun grens, aangegeven op de sterrenkaart. Uit: af en toe een gevecht in een willekeurige baan.",
+  "missionRecapture": "Herovering",
+  "recaptureBattleship": "Terraans slagschip",
+  "recaptureCarrier": "Terraans vliegdekschip",
+  "recaptureVossk": "Vossk-slagschip",
+  "recaptureOffer": "Piraten hebben een {0} gekaapt en houden het vast bij #S. Schiet al zijn geschutskoepels uit en de bemanning kan het schip terugnemen. Vernietig het niet: een wrak is voor niemand iets waard, en wie vertrekt voordat de klus geklaard is, verliest het contract.",
+  "recaptureBriefing": "Daar is het: het {0}, met zijn piratenescorte. Schakel de geschutskoepels uit, allemaal, en spaar de romp.",
+  "recaptureRadio": "Hier het {0}. De piraten hebben zich overgegeven, de brug is weer van ons. Bedankt voor de hulp, piloot!",
+  "debugRecapture": "Hier een heroveringsmissie aannemen",
+  "debugRecaptureTaken": "Heroveringsmissie aangenomen: het {0} in deze baan. Vertrek om haar te vliegen.",
+  "recaptureMissions": "Heroveringsmissies",
+  "recaptureMissionsHelp": "In de bars vraagt men je kapitaalschepen die piraten hebben gekaapt te bevrijden door hun geschutskoepels uit te schieten. Vereist de kapitaalschipverbeteringen."
 }
