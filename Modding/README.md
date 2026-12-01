@@ -4014,7 +4014,7 @@ Use `items.json` to rebalance or hide Exploding Bra (`gof2:exploding_bra`) and t
 
 ### Cargo scanner countermeasures
 
-Set `cargoSpoofScanners` in `text/remake_features.json` to a map of scanner item references and chances, for example `{"83": 25, "84": 50}`. Alternatively, set `stats.cargoSpoofPenetration` on the scanner in `items.json`. This gives a cargo-capable scanner a 0–100% chance to read through a player's spoofed manifest. The persistent session server checks the equipped scanner and returns the first real cargo entry privately on a successful in-range scan. Relocking does not reroll the same scanner against the same pilot in that orbit. The cover is selected from a pool of legal commodities and stays stable for that pilot at that orbit. Customs continues to use the fitted spoofer's separate `stats.cargoSpoof` value.
+Set `cargoSpoofScanners` in `text/remake_features.json` to a map of scanner item references and chances, for example `{"83": 25, "84": 50}`. Alternatively, set `stats.cargoSpoofPenetration` on the scanner in `items.json`. This gives a cargo-capable scanner a 0–100% chance to read through a player's spoofed manifest. The persistent session server checks the equipped scanner and privately returns the real cargo entry with the highest unit value on a successful in-range scan. Relocking does not reroll the same scanner against the same pilot in that orbit. The cover can show an empty hold or a legal commodity, and stays stable for that pilot at that orbit. Customs continues to use the fitted spoofer's separate `stats.cargoSpoof` value.
 
 ### Most Wanted combat radio
 

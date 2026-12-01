@@ -58,9 +58,8 @@ namespace GoF2Remake.Multiplayer
 
             var targetProfile = NetProfiles.CargoScanProfile(targetId);
             if (CargoSpoof.ChanceOf(db, targetProfile?.equipment) == 0) return;
-            long actual = CargoSpoof.ShownPacked(targetProfile.cargo, 0);
-            var first = CargoSpoof.Unpack(actual);
-            if (first == null || db?.Item(first.item) == null || actual == target.PublicCargoScan) return;
+            long actual = CargoSpoof.Pack(CargoSpoof.HighestValue(db, targetProfile.cargo));
+            if (actual == 0 || actual == target.PublicCargoScan) return;
             SpoofedCargoReadRpc(sequence, actual, RpcTarget.Single(client, RpcTargetUse.Temp));
         }
 

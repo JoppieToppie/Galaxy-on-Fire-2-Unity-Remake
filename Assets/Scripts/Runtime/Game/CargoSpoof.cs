@@ -15,7 +15,8 @@ namespace GoF2Remake.Data
     {
         /// <summary>ItemStats "cargoSpoof": the chance in percent that a customs scan reads the cover load.</summary>
         public const int PenetrationAttr = 205;
-        static readonly int[] CoverGoods = { 97, 98, 105, 118, 120, 125 };
+        // -1 is an empty manifest, encoded the same way as an empty hold.
+        static readonly int[] CoverGoods = { 97, 98, 105, 118, 120, 125, -1 };
         public const int ChanceAttr = 149;   // (146-148 are the repair bots and shield injectors)
 
         /// <summary>What a fooled scan reads: Basic Food, the whole hold's tonnage of it.</summary>
@@ -66,7 +67,27 @@ namespace GoF2Remake.Data
             }
             if (first == null) return 0;
             int cover = coverSeed.HasValue ? CoverGoods[(int)((uint)coverSeed.Value % CoverGoods.Length)] : CoverGood;
-            return chance > 0 ? Pack(cover, tons) : Pack(first.item, first.amount);
+            if (chance <= 0) return Pack(first.item, first.amount);
+            return cover < 0 ? 0 : Pack(cover, tons);
+        }
+
+        /// <summary>The highest unit-value cargo entry. Equal prices retain the hold's order.</summary>
+        public static ItemStack HighestValue(Database db, IReadOnlyList<ItemStack> hold)
+        {
+            if (db == null || hold == null) return null;
+            ItemStack best = null;
+            int bestPrice = -1;
+            foreach (var stack in hold)
+            {
+                if (stack == null || stack.amount <= 0) continue;
+                var item = db.Item(stack.item);
+                if (item == null) continue;
+                int price = AgentGenerator.SinglePrice(item);
+                if (price <= bestPrice) continue;
+                best = stack;
+                bestPrice = price;
+            }
+            return best;
         }
 
         public static int PenetrationOf(ItemData scanner)
