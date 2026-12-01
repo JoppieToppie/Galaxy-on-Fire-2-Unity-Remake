@@ -20,18 +20,31 @@ namespace GoF2Remake.Data
     public static class Crew
     {
         /// <summary>The original's most: a bar contract brings the agent and 0-2 friends (Level::createWingmen spawns 3 at most).</summary>
-        public const int MaxSlots = 3;
+        public static Modding.CrewModRules Rules => Modding.ModContent.CrewRules;
+        public static int MaxSlots => Rules.maxCrew;
+        public static int MaximumLevel => Rules.maximumLevel <= 0 ? Session.MaxRank : Mathf.Min(Session.MaxRank, Rules.maximumLevel);
+        public static int MaximumSkill => Rules.skillMaximum;
+        public static int SharedLimit => Rules.maxCompanions;
+        public static bool SharesWingmen => Rules.sharedSlots;
+        public static int WingmanRoom => !Enabled || !SharesWingmen ? int.MaxValue :
+            Mathf.Max(0, SharedLimit - Session.CrewMembers.Count - Session.Wingmen.Count);
+        public static int Capacity(int crew, int wingmen) => Mathf.Max(0, Mathf.Min(MaxSlots - crew,
+            SharesWingmen ? SharedLimit - crew - wingmen : int.MaxValue));
+        public static bool CanHire(Agent a) => Enabled && a != null && !a.accepted && a.offer == AgentOffer.Crew &&
+            FreeSlots > 0 && CanRecruit(a.station) && System.Array.IndexOf(Rules.recruitmentSpecies, a.race) >= 0;
+        public static bool CanRecruit(int station) => Enabled && (station != 108 || Rules.allowKaamoRecruitment) &&
+            Session.Rank >= Rules.minimumRank && (Session.FreePlay || Session.CampaignMission >= Rules.campaignUnlock);
         /// <summary>Unpaid crew wait this much flight time before they leave.</summary>
-        public const float GraceMs = 2f * 3600000f;
+        public static float GraceMs => Rules.graceMinutes * 60000f;
         /// <summary>The first paid block (bar hire) and the top-ups, minutes of flight.</summary>
         public static readonly int[] Blocks = { 30, 60, 120 };
-        public const int HireMinutes = 30;
+        public static int HireMinutes => Rules.hireMinutes;
         /// <summary>A notice at docking when less than this much paid time is left.</summary>
-        public const float LowPayMs = 5f * 60000f;
+        public static float LowPayMs => Rules.lowPayMinutes * 60000f;
 
         public static bool Enabled => Settings.CrewRule;
         /// <summary>Slots left for a hire (crew and hired guns share them).</summary>
-        public static int FreeSlots => MaxSlots - Session.CrewMembers.Count - Session.Wingmen.Count;
+        public static int FreeSlots => Capacity(Session.CrewMembers.Count, Session.Wingmen.Count);
 
         // ---- level, skills, titles ------------------------------------------------------------------------------
 
@@ -46,18 +59,19 @@ namespace GoF2Remake.Data
         public static float Progress(CrewMember m)
         {
             int l = m.Level;
-            if (l >= Session.MaxRank) return 1f;
+            if (l >= MaximumLevel) return 1f;
             float a = Session.RankStartXp(l), b = Session.RankStartXp(l + 1);
             return Mathf.Clamp01((m.xp - a) / Mathf.Max(1f, b - a));
         }
 
         /// <summary>A skill can't pass 3 + level / 2 (10 from level 14): a bar hire's skills stay low, a raised pilot's grow.</summary>
-        public static int SkillCap(int level) => Mathf.Min(10, 3 + level / 2);
+        public static int SkillCap(int level) => Mathf.Min(Rules.skillMaximum, Rules.skillBase + level / Rules.skillLevelsPerPoint);
 
         /// <summary>Their guns: 50 % of the item's damage at gunnery 1 .. 80 % at 10.</summary>
-        public static float GunFactor(int gunnery) => 0.5f + 0.3f * (Mathf.Clamp(gunnery, 1, 10) - 1) / 9f;
+        public static float GunFactor(int gunnery) => Rules.gunMinimum + (Rules.gunMaximum - Rules.gunMinimum) * SkillShare(gunnery);
+        static float SkillShare(int skill) => MaximumSkill <= 1 ? 0f : (Mathf.Clamp(skill, 1, MaximumSkill) - 1f) / (MaximumSkill - 1);
         /// <summary>Piloting: the hull takes up to 25 % fewer hits (as a bigger hull).</summary>
-        public static float HullFactor(int piloting) => 1f / (1f - 0.25f * (Mathf.Clamp(piloting, 1, 10) - 1) / 9f);
+        public static float HullFactor(int piloting) => 1f / (1f - Rules.hullDamageReduction * SkillShare(piloting));
         /// <summary>Nerve: below this share of the hull they break off to mend (0 = they fight on to the end).</summary>
         public static float RetreatShare(int nerve) => nerve < 3 ? 0f : 0.15f + 0.03f * Mathf.Min(10, nerve);
 
@@ -79,27 +93,27 @@ namespace GoF2Remake.Data
 
         /// <summary>The difficulty's pay factor: Easy 0.8, Normal 1, Hard 1.25, Extreme 1.6 (the shops' prices don't change with
         /// it, the danger does).</summary>
-        public static float DifficultyPay => Session.Difficulty < 0.25f ? 0.8f : Session.Difficulty < 0.75f ? 1f : Session.Difficulty < 1.25f ? 1.25f : 1.6f;
+        public static float DifficultyPay => Rules.difficultyPay[Session.Difficulty < 0.25f ? 0 : Session.Difficulty < 0.75f ? 1 : Session.Difficulty < 1.25f ? 2 : 3];
 
         /// <summary>Loyalty: 2 % off per hour flown together, at most 25 %.</summary>
-        public static float Loyalty(CrewMember m) => m == null ? 0f : Mathf.Min(0.25f, 0.02f * m.flownMs / 3600000f);
+        public static float Loyalty(CrewMember m) => m == null ? 0f : Mathf.Min(Rules.maximumLoyalty, Rules.loyaltyPerHour * m.flownMs / 3600000f);
 
         /// <summary>Credits per flight minute: ~8 % of what an hour of missions pays at that level (crewsim.py).</summary>
         public static int WagePerMinute(int level, CrewMember m = null)
         {
-            float w = (81.6f + 0.128f * level * level * level) * DifficultyPay * (1f - Loyalty(m));
-            return Mathf.Max(10, Mathf.RoundToInt(w / 10f) * 10);
+            double w = (Rules.baseWage + Rules.wageLevelCubed * (double)level * level * level) * DifficultyPay * Rules.wageMultiplier * (1f - Loyalty(m));
+            return (int)Math.Min(1000000, Math.Max(Rules.minimumWage, Math.Round(w / 10.0) * 10.0));
         }
 
         /// <summary>A block of paid flight time (a contract extension); 120 minutes at 10 % off.</summary>
         public static int BlockPrice(int level, int minutes, CrewMember m = null) =>
-            Mathf.RoundToInt(WagePerMinute(level, m) * minutes * (minutes >= 120 ? 0.9f : 1f) / 50f) * 50;
+            (int)Math.Min(1000000000, Math.Round(WagePerMinute(level, m) * (double)Math.Max(0, minutes) * (minutes >= Rules.longBlockMinutes ? 1.0 - Rules.longBlockDiscount : 1.0) / 50.0) * 50.0);
 
         /// <summary>The bar's price: a signing fee of 15 minutes' wage and the first HireMinutes.</summary>
-        public static int HirePrice(int level) => BlockPrice(level, 15) + BlockPrice(level, HireMinutes);
+        public static int HirePrice(int level) => BlockPrice(level, Rules.signingMinutes) + BlockPrice(level, HireMinutes);
 
         /// <summary>Paid flight time is capped (the user's choice 2026-11-29): no buying hours ahead at a low level's wage.</summary>
-        public const int MaxPaidMinutes = 300;
+        public static int MaxPaidMinutes => Rules.maxPaidMinutes;
 
         /// <summary>How many of 'minutes' fit under MaxPaidMinutes (whole minutes; 0 = fully paid).</summary>
         public static int ExtendableMinutes(CrewMember m, int minutes) =>
@@ -107,12 +121,13 @@ namespace GoF2Remake.Data
 
         /// <summary>Their unused paid time's worth, as paid (CrewMember.paidValue): given back on dismissal (Leave), not on
         /// death.</summary>
-        public static long Refund(CrewMember m) => m == null || m.paidMs <= 0f ? 0 : (long)Math.Round(m.paidValue);
+        public static long Refund(CrewMember m) => m == null || m.paidMs <= 0f ? 0 : (long)Math.Round(m.paidValue * (double)Rules.dismissalRefund);
 
         /// <summary>More paid flight time, up to MaxPaidMinutes (the price of the minutes that fit). False when fully paid or
         /// too dear.</summary>
         public static bool Extend(CrewMember m, int minutes)
         {
+            if (!Enabled) return false;
             minutes = ExtendableMinutes(m, minutes);
             if (minutes <= 0) return false;
             int price = BlockPrice(m.Level, minutes, m);
@@ -128,14 +143,14 @@ namespace GoF2Remake.Data
         // ---- hiring --------------------------------------------------------------------------------------------------
 
         /// <summary>A bar visitor's level: the player's, 0-3 lower (1.5 on average), at least 1.</summary>
-        public static int OfferLevel(Func<int, int> random) => Mathf.Max(1, Session.Rank - random(4));
+        public static int OfferLevel(Func<int, int> random) => Mathf.Clamp(Session.Rank - random(Rules.offerRankBelow + 1), 1, MaximumLevel);
 
         /// <summary>The pilot the agent is: name, face and race, the offered level, starting skills and a starting ship (a
         /// cheap hull and a gun or two of their tier), from a generator seeded by the agent so the bar shows what joins.</summary>
         public static CrewMember FromAgent(Database db, Agent a)
         {
             var rng = new System.Random(Seed(a));
-            int level = Mathf.Clamp(a.crewLevel, 1, Session.MaxRank);
+            int level = Mathf.Clamp(a.crewLevel, 1, MaximumLevel);
             var m = new CrewMember
             {
                 id = NextId(), name = a.name, race = a.race, male = a.male,
@@ -143,7 +158,7 @@ namespace GoF2Remake.Data
                 xp = Session.RankStartXp(level), voice = rng.Next(1 << 20), paidMs = HireMinutes * 60000f, paidValue = BlockPrice(level, HireMinutes),
             };
             // 2 + level / 4 points over the 1s, within the level's cap: an "unknown" whatever the level
-            for (int p = 2 + level / 4; p > 0; p--) AddSkill(m, rng.Next(3), level);
+            for (int p = Rules.startingSkillPoints + level / Rules.startingSkillLevelsPerPoint; p > 0; p--) AddSkill(m, rng.Next(3), level);
             m.ship = a.crewShip >= 0 && db.Ship(a.crewShip) != null ? a.crewShip : StartingShip(db, rng);   // (a mod crew's, "crewChance")
             m.equipment = StartingGear(db, m.ship, level, rng);
             return m;
@@ -156,7 +171,7 @@ namespace GoF2Remake.Data
         /// <summary>A hull from the cheapest of the dealers' (16 200 - 60 000 credits, a named one) with a primary slot.</summary>
         public static int StartingShip(Database db, System.Random rng)
         {
-            var pool = db.Ships.Where(s => s != null && s.price >= 10000 && s.price <= 60000 && s.slots != null && s.slots.primary > 0
+            var pool = db.Ships.Where(s => s != null && s.price >= Rules.minimumStartingShipPrice && s.price <= Rules.maximumStartingShipPrice && s.slots != null && s.slots.primary > 0
                                            && !string.IsNullOrEmpty(s.name) && s.name != "-").ToList();   // (13-15: NPC-only hulls)
             if (pool.Count == 0) pool = db.Ships.Where(s => s != null && s.price > 0).OrderBy(s => s.price).Take(5).ToList();
             return pool.Count > 0 ? pool[rng.Next(pool.Count)].index : 0;
@@ -177,6 +192,7 @@ namespace GoF2Remake.Data
 
         public static CrewMember Hire(Database db, Agent a)
         {
+            if (!CanHire(a)) return null;
             var m = FromAgent(db, a);
             Session.CrewMembers.Add(m);
             Session.WingmenHired++;
@@ -189,11 +205,12 @@ namespace GoF2Remake.Data
         /// <summary>Experience, at most up to the player's own level. True = a new level (a skill point or two).</summary>
         public static bool AddXp(CrewMember m, float amount)
         {
-            if (m == null || amount <= 0f) return false;
-            int cap = Mathf.Min(Session.MaxRank, Mathf.Max(1, Session.Rank));
+            if (m == null || amount <= 0f || !Enabled) return false;
+            amount *= Rules.xpMultiplier;
+            int cap = Rules.capAtPlayerRank ? Mathf.Min(MaximumLevel, Mathf.Max(1, Session.Rank)) : MaximumLevel;
             float max = cap >= Session.MaxRank ? Session.RankStartXp(Session.MaxRank) : Session.RankStartXp(cap + 1) - 0.01f;
             int before = m.Level;
-            m.xp = Mathf.Min(max, Mathf.Max(m.xp, m.xp + amount));
+            m.xp = Mathf.Max(m.xp, Mathf.Min(max, m.xp + amount));
             int after = m.Level;
             for (int l = before + 1; l <= after; l++) GainLevel(m, l);
             if (after > before) Modding.ModScripts.Raise("crewLevelUp", m, after);
@@ -201,16 +218,15 @@ namespace GoF2Remake.Data
         }
 
         /// <summary>A kill of their own (+1, as the player's), the player's kill while they fly (+0.5), a flight minute (+1/4).</summary>
-        public static bool OnKill(CrewMember m) { if (m == null) return false; m.kills++; m.gunneryUse++; return AddXp(m, 1f); }
-        public static bool OnAssist(CrewMember m) => AddXp(m, 0.5f);
-        public const float XpPerFlightMs = 1f / 240000f;
+        public static bool OnKill(CrewMember m) { if (m == null) return false; m.kills++; m.gunneryUse++; return AddXp(m, Rules.killXp); }
+        public static bool OnAssist(CrewMember m) => AddXp(m, Rules.assistXp);
+        public static float XpPerFlightMs => Rules.flightXpPerMinute / 60000f;
 
         /// <summary>A level: one point to the skill used most since the last, one to a random one (each within the cap).</summary>
         static void GainLevel(CrewMember m, int level)
         {
             int used = m.gunneryUse >= m.pilotingUse && m.gunneryUse >= m.nerveUse ? 0 : m.pilotingUse >= m.nerveUse ? 1 : 2;
-            AddSkill(m, used, level);
-            AddSkill(m, UnityEngine.Random.Range(0, 3), level);
+            for (int i = 0; i < Rules.skillPointsPerLevel; i++) AddSkill(m, i == 0 ? used : UnityEngine.Random.Range(0, 3), level);
             m.gunneryUse = m.pilotingUse = m.nerveUse = 0;
         }
 
@@ -229,7 +245,7 @@ namespace GoF2Remake.Data
         // ---- flight ---------------------------------------------------------------------------------------------------
 
         /// <summary>Who launches with the player: the paid ones, in list order, in the slots the hired guns leave.</summary>
-        public static List<CrewMember> Flying() => Enabled ? Session.CrewMembers.Where(c => c.Paid && c.ship >= 0).Take(Mathf.Max(0, MaxSlots - Session.Wingmen.Count)).ToList() : new List<CrewMember>();
+        public static List<CrewMember> Flying() => Enabled ? Session.CrewMembers.Where(c => c.Paid && c.ship >= 0).Take(Mathf.Max(0, SharesWingmen ? Mathf.Min(MaxSlots, SharedLimit - Session.Wingmen.Count) : MaxSlots)).ToList() : new List<CrewMember>();
 
         /// <summary>A frame of flight: the paid ones' clock, time together and experience; the unpaid ones' wait.</summary>
         public static List<CrewMember> Tick(float dtMs, IList<CrewMember> flying)
@@ -256,7 +272,7 @@ namespace GoF2Remake.Data
         public static int Hull(Database db, CrewMember m)
         {
             int level = m.Level, campaign = Mathf.Min(42, Session.CampaignMission);
-            float hp = 4 * campaign + 14 * level + 20 + 2 * ShipArmor(db, m);
+            float hp = 4 * campaign + 14 * level + 20 + Rules.armorMultiplier * ShipArmor(db, m);
             return Mathf.Max(300, Mathf.RoundToInt(hp * HullFactor(m.piloting)));
         }
 
@@ -272,7 +288,7 @@ namespace GoF2Remake.Data
         public static (int capacity, float rechargeMs) Shield(Database db, CrewMember m)
         {
             var s = m.equipment.Select(e => db.Item(e.item)).FirstOrDefault(i => i != null && i.categoryId == 9);
-            return s == null ? (0, 0f) : (2 * s.Attr(18), Mathf.Max(5000f, s.Attr(19)));
+            return s == null ? (0, 0f) : (Mathf.RoundToInt(Rules.shieldMultiplier * s.Attr(18)), Mathf.Max(5000f, s.Attr(19)));
         }
 
         /// <summary>The guns they fire: the mounted primaries as one gun (the best one's look and reload, the sum of their
@@ -334,10 +350,10 @@ namespace GoF2Remake.Data
 
         /// <summary>A crew pilot's salvage of a derelict (Settings.DerelictWrecks) takes this long at the wreck, less 2 s a
         /// piloting point (at least 12 s); the player's hacking game is quicker and also finds blueprints.</summary>
-        public static float SalvageMs(CrewMember m) => Mathf.Max(12000f, 40000f - 2000f * (m?.piloting ?? 0));
+        public static float SalvageMs(CrewMember m) => Rules.salvageTimeMultiplier * Mathf.Max(12000f, 40000f - 2000f * (m?.piloting ?? 0));
 
         /// <summary>Haul: docked this long at the station before they fly back.</summary>
-        public const float HaulDockedMs = 15000f;
+        public static float HaulDockedMs => Rules.haulDockSeconds * 1000f;
 
         /// <summary>Haul: their hold's goods sold at that station's prices (or stored at the owned Kaamo Club), as the hangar's
         /// SELL ALL CARGO does (commodities only: their missiles and gear stay). The credits are the player's.</summary>
@@ -374,11 +390,11 @@ namespace GoF2Remake.Data
 
         /// <summary>A crew pilot's mining: one tonne every this many ms at the rock, 4 s less 250 ms per drill tech level
         /// (at least 1.5 s), about a third of the player's minigame rate.</summary>
-        public static float MineTickMs(ItemData drill) => Mathf.Max(1500f, 4000f - 250f * (drill?.techLevel ?? 0));
+        public static float MineTickMs(ItemData drill) => Rules.miningTimeMultiplier * Mathf.Max(1500f, 4000f - 250f * (drill?.techLevel ?? 0));
 
         /// <summary>What one rock gives a crew pilot before it breaks up: class D (quality 4) 6 t .. A (7) 15 t, under half
         /// a perfect run of the player's (D 14 .. A 37).</summary>
-        public static int RockTonnes(int quality) => 6 + 3 * Mathf.Clamp(quality - 4, 0, 3);
+        public static int RockTonnes(int quality) => Mathf.RoundToInt(Rules.miningYieldMultiplier * (6 + 3 * Mathf.Clamp(quality - 4, 0, 3)));
 
         /// <summary>Killed in action: gone for good, with the ship and its gear; their hold as Settings.CrewCargoDrop says
         /// ('dropped': the crates' stacks). Returns the tonnes lost with it.</summary>
@@ -522,11 +538,11 @@ namespace GoF2Remake.Data
                 return string.Format(KaamoClub.HomeIsValkyrie ? Localization.Extra("crewLeftStoredValkyrie", "{0} left your crew. Their {1} is parked on the Valkyrie.")
                     : Localization.Extra("crewLeftStored", "{0} left your crew. Their {1} is parked in the Kaamo Club."), m.name, shipName);
             }
-            long value = (db.Ship(m.ship)?.price ?? 0) / 2;
+            long value = (long)((db.Ship(m.ship)?.price ?? 0) * (double)Rules.liquidationFraction);
             foreach (var e in m.equipment)
-                if (!e.builtIn && db.Item(e.item) is ItemData it) value += AgentGenerator.SinglePrice(it) / 2 * Math.Max(1, Hangar.UnitsOf(db, e));
+                if (!e.builtIn && db.Item(e.item) is ItemData it) value += (long)(AgentGenerator.SinglePrice(it) * (double)Rules.liquidationFraction) * Math.Max(1, Hangar.UnitsOf(db, e));
             foreach (var e in m.cargo)
-                if (db.Item(e.item) is ItemData it) value += AgentGenerator.SinglePrice(it) / 2 * Math.Max(0, e.amount);
+                if (db.Item(e.item) is ItemData it) value += (long)(AgentGenerator.SinglePrice(it) * (double)Rules.liquidationFraction) * Math.Max(0, e.amount);
             Session.Credits += value;
             return string.Format(Localization.Extra("crewLeftSold", "{0} left your crew. Their {1} and its gear were sold for {2}."), m.name, shipName, GameNames.Credits(value));
         }
@@ -661,7 +677,8 @@ namespace GoF2Remake.Data
         public const string Kill = "kill", Help = "help", Thanks = "thanks", Warn = "warn", LevelUp = "level", Mourn = "mourn",
                             Death = "death", Static = "static";
         /// <summary>A line now and then: one in three events, at most one crew line every QuietMs.</summary>
-        public const float Chance = 0.35f, QuietMs = 45000f;
+        public static float Chance => Rules.radioChance;
+        public static float QuietMs => Rules.radioCooldownSeconds * 1000f;
 
         static readonly Dictionary<string, string[]> Lines = new Dictionary<string, string[]>
         {
