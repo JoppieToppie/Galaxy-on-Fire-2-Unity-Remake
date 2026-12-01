@@ -367,6 +367,19 @@ namespace GoF2Remake.UI
             bloomStrength.description = () => X("bloomStrengthHelp", "How strong the Remake glow is. The Original glow stays as it is.");
             bloomStrength.enabled = () => Settings.Bloom;
             list.Add(bloomStrength);
+            // Remake (players' request 2026-11): motion blur by shutter angle and its samples (Settings.ShutterAngle,
+            // Bootstrap.ApplyPostProcessing). Steps of 15 deg.
+            var motionBlur = Slider("shutterAngle", OptionPage.Graphics, () => X("motionBlur", "Motion blur"), 0f, 720f,
+                () => Settings.ShutterAngle, v => Settings.ShutterAngle = Mathf.Round(v / 15f) * 15f,
+                v => v < 7.5f ? X("off", "Off") : $"{Mathf.RoundToInt(v)}°");
+            motionBlur.description = () => X("motionBlurHelp", "Blurs what moves fast across the screen, by shutter angle: how much of each frame's movement is smeared. 180° is a film camera's; your ship stays sharp.");
+            list.Add(motionBlur);
+            var motionBlurSamples = Choice("motionBlurSamples", OptionPage.Graphics, () => X("motionBlurSamples", "Motion blur samples"), true,
+                () => new[] { "4", "6", "8" },
+                () => Settings.MotionBlurSamples, i => Settings.MotionBlurSamples = i,
+                () => X("motionBlurSamplesHelp", "More samples make smoother streaks and cost more."));
+            motionBlurSamples.enabled = () => Settings.ShutterAngle > 0f;
+            list.Add(motionBlurSamples);
             // Remake: the hangar ships' contact shadows (HangarShipShadow); fewer for slower devices.
             list.Add(Choice("hangarShadows", OptionPage.Graphics, () => X("hangarShadows", "Hangar ship shadows"), true,
                 () => new[] { X("off", "Off"), X("hangarShadowsPlayer", "Player ship only"), X("hangarShadowsAll", "All ships") },

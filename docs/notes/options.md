@@ -770,6 +770,16 @@ verified on a Mac or an iPhone.
   post-processing on the camera with a `ChaseCamera` whose ship boosts (`BoostVisualPercent`). The PC version's
   BlurShader.fx is another, zoom-style blur (6 scaled samples, `u_radial_bright`) whose strength and brightness aren't
   known; the phone's is the one ported.
+- **Motion blur** (remake 2026-12-01, players' request on Discord "Motion blur fx setting" after the photo mode's
+  shutter: "shutter angle and sample count settings"; Graphics > Effects `shutterAngle` / `motionBlurSamples`): URP's
+  MotionBlur override, mode CameraAndObjects (the motion vector texture, so the chase camera's ship stays sharp),
+  added to each scene's global volume by `Bootstrap.ApplyPostProcessing`. Shutter angle 0 = Off (default) .. 720 in
+  steps of 15; URP's gather spans 2 x intensity x a frame's travel (CameraMotionBlur.shader doubles the velocity, then
+  samples half of it each way), so intensity = angle / 720 (`Settings.MotionBlurIntensity`). Samples 4 / 6 / 8 =
+  URP's quality Low / Medium / High (2 / 3 / 4 iterations each way), 6 by default. Off in VR; the photo mode's volume
+  sets it to 0 (its own shutter is `PhotoMotionPass`), but Action Freeze opens with its shutter at the same open time
+  while that is off (the user, 2026-12-01: "should also be in photo mode"; see "Photo tools" in input.md). Not in the
+  presets or experiences.
 - Frame rate option (`Settings.FrameRate`: 30 / 60 / 120 / Uncapped / V-Sync, default V-Sync; 60 on Android, the user's choice
   2026-10-22: a 120 Hz phone at 120 heats up and throttles; 60 on iOS too since 2026-11-14, `Settings.IosDefaults`) is
   applied by `Bootstrap.ApplyFrameRate`.

@@ -172,13 +172,18 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   only, a player's request 2026-11: motion blur, 0 = Off .. 360 deg, a film camera's at 24 fps, so 180 deg = 1/48 s;
   the slider goes on to 720 as a long exposure, the same player's request: at 1/24 s the orbit's world barely
   streaked, 4 m of travel at 100 m/s against asteroids hundreds of metres off; 1/24 s to 2 s evenly in stops, shown as
-  a time, a typed number is an angle, `PhotoSettings.ExposureSeconds`; the world is frozen and URP's motion blur
+  a time, a typed number is an angle, `PhotoSettings.ExposureSeconds`; Action Freeze opens with it at the Graphics
+  "Motion blur" option's open time while it is Off (2026-12-01: the option's angle x the last frame's time, capped at
+  1/20 s, back to a 24 fps angle by `PhotoSettings.ShutterFor`, so 180 deg at 60 fps opens at 72 deg), with
+  **Motion blur samples** under it while the shutter is open (the user, 2026-12-01: 8 / 16 / 32 / 64 / 128,
+  `PhotoSettings.Samples`, 32 by default as the gather's fixed count was: the shader's `_Samples`); the world is
+  frozen and URP's motion blur
   compares frames, so `Visuals.PhotoMotionPass` keeps every ship's velocity (Target.All's ships and the player,
   sampled once a rendered frame while Time.deltaTime > 0; a jump over 5 km/s keeps the old one) from `PhotoTools`'
   creation on and blurs the frozen frame itself: shader `GoF2PostFx/PhotoMotion`, a McGuire 2012 reconstruction filter
   (velocity from the depth and up to 32 spheres around the moving ships nearest the camera, from their renderers'
   bounds; tile max at a 24th of the picture's height up to 1/24 s, a 5th at 2 s (log of the exposure between), which
-  is also the longest half-streak; 3 x 3 neighbour max; a 32-sample gather that keeps a sharp foreground's edge; a
+  is also the longest half-streak; 3 x 3 neighbour max; a gather of the chosen samples that keeps a sharp foreground's edge; a
   long exposure that carries a near point behind the camera halves its travel until both ends are in front); the orbit
   camera moves with the player's ship, so the world streaks past a sharp ship, the free camera stands, so the ships
   streak; translation only, a turning ship blurs as if flying straight; the sky and far objects barely move, as in a

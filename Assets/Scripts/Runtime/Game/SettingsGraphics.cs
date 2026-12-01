@@ -174,6 +174,15 @@ namespace GoF2Remake.Data
         /// <summary>Remake (a player's wish, 2026-10-18): the remake bloom's strength, a factor 0.25..2 on each scene
         /// volume's own intensity (Bootstrap.ApplyPostProcessing). The original's bloom is the original's: not scaled.</summary>
         public static float BloomStrength { get => Mathf.Clamp(Get("bloomStrength", 1f), 0.25f, 2f); set => Set("bloomStrength", Mathf.Clamp(value, 0.25f, 2f)); }
+        /// <summary>Remake (players' request 2026-11, Discord "Motion blur fx setting": "shutter angle and sample count"):
+        /// motion blur in play, URP's MotionBlur (camera and objects) on the scene volumes (Bootstrap.ApplyPostProcessing).
+        /// The shutter angle in degrees of a frame: 0 = off (the default) .. 720; 180 = a film camera's.</summary>
+        public static float ShutterAngle { get => Mathf.Clamp(Get("shutterAngle", 0f), 0f, 720f); set => Set("shutterAngle", Mathf.Clamp(value, 0f, 720f)); }
+        /// <summary>The motion blur's samples per pixel: 0 = 4, 1 = 6 (default), 2 = 8 (URP's MotionBlurQuality Low..High).</summary>
+        public static int MotionBlurSamples { get => Mathf.Clamp(Mathf.RoundToInt(Get("motionBlurSamples", 1f)), 0, 2); set => Set("motionBlurSamples", Mathf.Clamp(value, 0, 2)); }
+        /// <summary>URP's intensity for the shutter angle: its gather spans 2 x intensity x a frame's travel (CameraMotionBlur
+        /// .shader doubles the velocity and samples half of it each way), so 360 deg = 0.5 and its maximum 1 = 720 deg.</summary>
+        public static float MotionBlurIntensity => ShutterAngle / 720f;
         /// <summary>The sun's lens flare in flight (LensFlareView).</summary>
         public static bool LensFlare { get => GetBool("lensFlare", Default("lensFlare", 1f) > 0.5f); set => SetBool("lensFlare", value); }
         /// <summary>Remake: a mod sky's live shader where it has one (systems.json skybox "chorus": Chorus's sky drawn as its

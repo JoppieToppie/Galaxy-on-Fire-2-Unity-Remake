@@ -198,6 +198,13 @@ namespace GoF2Remake.UI
                 fromShown = v => Mathf.Clamp(v, 0f, PhotoSettings.LongFrom),
                 format = v => PhotoSettings.ShutterText(v, T("photoOff", "Off")), defaultValue = () => 0f, visible = () => !hangar,
                 description = () => T("photoShutterHelp", "Motion blur: how long the shutter stays open, as a film camera's angle at 24 frames a second (180° is the film look, 1/48 s). What was moving when the game froze streaks: in the orbit the camera flies with your ship, so the world rushes past it; the free camera stands still and the ships streak by. Past 360° it becomes a long exposure, up to 2 s, for long light trails.") };
+            // Remake (the user's request 2026-12-01, beside the Graphics option's samples): the motion blur's samples.
+            yield return new OptionDef { kind = OptionKind.Choice, label = () => T("photoSamples", "Motion blur samples"),
+                choices = () => Array.ConvertAll(PhotoSettings.SampleCounts, n => n.ToString()),
+                getIndex = () => Math.Max(0, Array.IndexOf(PhotoSettings.SampleCounts, PhotoSettings.Samples)),
+                setIndex = i => PhotoSettings.Samples = PhotoSettings.SampleCounts[i], defaultValue = () => 2f,
+                visible = () => !hangar && PhotoSettings.Shutter > 0f,
+                description = () => T("photoSamplesHelp", "More samples make smoother streaks, without the steps a long exposure can show. The picture takes a little longer.") };
             // Remake (a player's request, 2026-11): the background streaks out from the ship (Visuals.PhotoZoomPass).
             yield return new OptionDef { kind = OptionKind.Slider, label = () => T("photoZoomBlur", "Zoom blur"), min = 0f, max = 1f,
                 get = () => PhotoSettings.Zoom, set = v => PhotoSettings.Zoom = v, format = Pct, defaultValue = () => 0f,
@@ -314,6 +321,10 @@ namespace GoF2Remake.UI
             savedNear = cam.nearClipPlane;
             flightCamera = !hangar;
             PhotoSettings.DefaultFov = PhotoSettings.Fov = Mathf.Clamp(savedFov, PhotoSettings.MinFov, PhotoSettings.MaxFov);
+            // The game's motion blur carries into the frozen frame (the user, 2026-12-01) while the photo's shutter is off: the
+            // same open time, its angle's share of the last frame (a hitch capped at 1/20 s), as the photo's 24 fps angle.
+            if (!hangar && PhotoSettings.Shutter <= 0f && Settings.ShutterAngle > 0f)
+                PhotoSettings.Shutter = Mathf.Round(PhotoSettings.ShutterFor(Settings.ShutterAngle / 360f * Mathf.Min(Time.unscaledDeltaTime, 0.05f)));
             if (PhotoSettings.Free) StartFree();
             SetupEffects();
             ShowPanel(false);
@@ -715,6 +726,8 @@ namespace GoF2Remake.UI
             lgg = profile.Add<LiftGammaGain>(false);
             aberration = profile.Add<ChromaticAberration>(false);
             distortion = profile.Add<LensDistortion>(false);
+            // The game's motion blur option off for the photo: the shutter angle here is PhotoMotionPass's.
+            profile.Add<MotionBlur>(false).intensity.Override(0f);
             vignette.color.Override(Color.black);
             vignette.smoothness.Override(0.45f);
             grain.type.Override(FilmGrainLookup.Medium3);
@@ -778,7 +791,7 @@ namespace GoF2Remake.UI
             else Visuals.PhotoBlurPass.Clear();
             // Motion blur: the orbit camera flies with the ship (its velocity), the free one stands.
             if (!hangar && PhotoSettings.Shutter > 0f)
-                Visuals.PhotoMotionPass.Set(cam, PhotoSettings.ExposureSeconds, Free ? Vector3.zero : Visuals.PhotoMotionPass.PlayerVelocity());
+                Visuals.PhotoMotionPass.Set(cam, PhotoSettings.ExposureSeconds, Free ? Vector3.zero : Visuals.PhotoMotionPass.PlayerVelocity(), PhotoSettings.Samples);
             else Visuals.PhotoMotionPass.Clear();
             // Zoom blur: out from the ship's middle on the screen (the screen's when it is behind the camera), sharp over the hull.
             if (PhotoSettings.Zoom > 0f && shipCentre != null)

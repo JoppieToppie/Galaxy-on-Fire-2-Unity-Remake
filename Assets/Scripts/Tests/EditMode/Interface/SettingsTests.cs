@@ -850,6 +850,20 @@ namespace GoF2Remake.Tests
             Settings.BloomStyle = Settings.BloomBoth; Assert.IsTrue(row.enabled());
         }
 
+        // Motion blur: off by default, 0..720 deg, 360 deg = URP intensity 0.5 (a full frame's travel); samples greyed out while off.
+        [Test]
+        public void MotionBlurShutterAngleMapsToUrpIntensity()
+        {
+            Assert.AreEqual(0f, Settings.ShutterAngle);
+            Assert.AreEqual(1, Settings.MotionBlurSamples);
+            var samples = GoF2Remake.UI.OptionsCatalog.All().First(o => o.id == "motionBlurSamples");
+            Assert.IsFalse(samples.enabled());
+            Settings.ShutterAngle = 360f; Assert.AreEqual(0.5f, Settings.MotionBlurIntensity);
+            Assert.IsTrue(samples.enabled());
+            Settings.ShutterAngle = 9999f; Assert.AreEqual(1f, Settings.MotionBlurIntensity);
+            Settings.MotionBlurSamples = 7; Assert.AreEqual(2, Settings.MotionBlurSamples);
+        }
+
         [Test]
         public void OldSavesBloomToggleBecomesTheStyle()
         {

@@ -624,6 +624,13 @@ namespace GoF2Remake
                         bloom.maxIterations.Override(4);
                     }
                 }
+                // Options > Graphics "Motion blur": camera and objects, so the chase camera's own ship stays sharp. Never in VR.
+                if (!p.TryGet(out MotionBlur blur)) blur = p.Add<MotionBlur>();
+                float blurIntensity = Vr.VrMode.Enabled ? 0f : Settings.MotionBlurIntensity;
+                blur.active = blurIntensity > 0f;
+                blur.intensity.Override(blurIntensity);
+                blur.mode.Override(MotionBlurMode.CameraAndObjects);
+                blur.quality.Override((MotionBlurQuality)Settings.MotionBlurSamples);
                 if (!p.TryGet(out ColorAdjustments color)) color = p.Add<ColorAdjustments>();
                 color.postExposure.overrideState = true;
                 color.postExposure.value = Settings.BrightnessExposure;

@@ -42,6 +42,9 @@ namespace GoF2Remake.UI
         /// ShutterFps; on to MaxShutter a long exposure (a player's request, 2026-11: the orbit's world barely streaked in
         /// a 24th of a second), 1/24 s to MaxLongSeconds evenly in photographic stops.</summary>
         public static float Shutter;
+        /// <summary>The motion blur's samples along each streak (Visuals.PhotoMotionPass): one of SampleCounts, 32 by default.</summary>
+        public static int Samples = 32;
+        public static readonly int[] SampleCounts = { 8, 16, 32, 64, 128 };
         public const float LongFrom = 360f, MaxShutter = 720f, ShutterFps = 24f, MaxLongSeconds = 2f;
         /// <summary>Zoom blur, 0..1: the background streaks out from the ship (Visuals.PhotoZoomPass).</summary>
         public static float Zoom;
@@ -80,6 +83,7 @@ namespace GoF2Remake.UI
             Focus = 0.5f;
             Blur = 0.5f;
             Shutter = Zoom = 0f;
+            Samples = 32;
             Exposure = Contrast = Saturation = Vignette = Grain = 0f;
             Bloom = BloomMode.Game;
             BloomAmount = 1f;
@@ -159,6 +163,15 @@ namespace GoF2Remake.UI
             if (shutter <= LongFrom) return shutter / 360f / ShutterFps;
             float t = (shutter - LongFrom) / (MaxShutter - LongFrom);
             return Mathf.Pow(MaxLongSeconds * ShutterFps, t) / ShutterFps;
+        }
+
+        /// <summary>ExposureOf's inverse: the shutter that stays open 'seconds' (0 = off).</summary>
+        public static float ShutterFor(float seconds)
+        {
+            if (seconds <= 0f) return 0f;
+            if (seconds <= 1f / ShutterFps) return seconds * 360f * ShutterFps;
+            float t = Mathf.Clamp01(Mathf.Log(seconds * ShutterFps) / Mathf.Log(MaxLongSeconds * ShutterFps));
+            return LongFrom + t * (MaxShutter - LongFrom);
         }
 
         /// <summary>The shutter as the panel shows it: an angle with its open time ("180° · 1/48 s"), a long exposure as a
