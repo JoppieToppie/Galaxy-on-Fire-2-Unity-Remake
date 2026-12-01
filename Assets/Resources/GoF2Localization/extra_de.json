@@ -4963,5 +4963,7 @@
   "mbCondProduced": "Hat die Blaupause eines Gegenstands gebaut",
   "mbCondGold": "Goldmedaillen mindestens",
   "mbCondAllGold": "Jede Medaille in Gold",
-  "conflictZone": "Konfliktzone: Terraner- und Vossk-Flotten im Gefecht"
+  "conflictZone": "Konfliktzone: Terraner- und Vossk-Flotten im Gefecht",
+  "conflictZones": "Konfliktzonen",
+  "conflictZonesHelp": "Mit den Großkampfschiff-Erweiterungen: Terraner- und Vossk-Flotten kämpfen in bekannten Systemen, meist an ihrer Grenze, auf der Sternenkarte markiert. Aus: ab und zu eine Schlacht in irgendeinem Orbit."
 }

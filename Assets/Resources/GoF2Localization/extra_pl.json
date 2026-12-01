@@ -4963,5 +4963,7 @@
   "mbCondProduced": "Zbudował plan przedmiotu",
   "mbCondGold": "Złote medale co najmniej",
   "mbCondAllGold": "Każdy medal złoty",
-  "conflictZone": "Strefa konfliktu: floty Terran i Vossków w walce"
+  "conflictZone": "Strefa konfliktu: floty Terran i Vossków w walce",
+  "conflictZones": "Strefy konfliktu",
+  "conflictZonesHelp": "Z ulepszeniami okrętów flagowych: floty Terran i Vossków walczą w znanych systemach, najczęściej na swojej granicy, oznaczonych na mapie gwiezdnej. Wyłączone: od czasu do czasu bitwa na dowolnej orbicie."
 }

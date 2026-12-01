@@ -155,6 +155,10 @@
                             <ui:Label name="capitalShipsLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
                             <ui:Label name="capitalShipsDesc" class="choice-desc" picking-mode="Ignore" />
                         </ui:Button>
+                        <ui:Button name="conflictZonesToggle" class="choice-button choice-button--toggle">
+                            <ui:Label name="conflictZonesLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
+                            <ui:Label name="conflictZonesDesc" class="choice-desc" picking-mode="Ignore" />
+                        </ui:Button>
                         <ui:Button name="derelictWrecksToggle" class="choice-button choice-button--toggle">
                             <ui:Label name="derelictWrecksLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
                             <ui:Label name="derelictWrecksDesc" class="choice-desc" picking-mode="Ignore" />

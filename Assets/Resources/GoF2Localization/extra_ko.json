@@ -4963,5 +4963,7 @@
   "mbCondProduced": "아이템 설계도를 제작함",
   "mbCondGold": "금메달 이상",
   "mbCondAllGold": "모든 메달 금",
-  "conflictZone": "분쟁 지역: 테란과 Vossk 함대가 교전 중"
+  "conflictZone": "분쟁 지역: 테란과 Vossk 함대가 교전 중",
+  "conflictZones": "분쟁 지역",
+  "conflictZonesHelp": "주력함 강화와 함께: 테란과 Vossk 함대가 알려진 성계에서, 주로 경계에서 싸우며 성도에 표시됩니다. 끄기: 어느 궤도에서든 가끔 전투가 벌어집니다."
 }

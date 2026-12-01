@@ -2,11 +2,13 @@
 // Feature: docs/notes/capital-ships-and-pirates.md "Conflict zones" (ConflictZones, remake-only, part of the option
 // "Capital ship enhancements"): the border systems (a jumpgate route between a Terran and a Vossk system), the chances
 // (border 20 %, inner 3 %, never Secure / Loma / the special systems), a roll every 15 min of playing time, zones lasting
-// 45-90 min or until their battle is decided, off without the rule / before step 103 / in a session, the save round trip.
+// 45-90 min or until their battle is decided, off without the rules (Conflict zones, Capital ships) / before step 103 /
+// in a session (nothing of it with the Conflict zones rule off: the 3 % roll), the save round trip.
 // Expected values: systems.json (V'ikka 3 and Oom'bak 12 Vossk, Buntta 8 and Vulpes 13 Terran on the front; Magnetar 14
 // and Augmenta 19 border it but are Secure; Union 11, Pan 1 and K'ontrr 20 inner), the notes' numbers.
 
 using System.Collections.Generic;
+using System.Linq;
 using GoF2Remake.Data;
 using NUnit.Framework;
 
@@ -20,6 +22,7 @@ namespace GoF2Remake.Tests
         {
             InCompletedWorld(5);
             Settings.CapitalShips = true;
+            Settings.ConflictZones = true;
             Session.Conflicts = new List<ConflictZone>();
             Session.ConflictRollAt = 0f;
         }
@@ -117,6 +120,30 @@ namespace GoF2Remake.Tests
             NetSession.ActiveProvider = () => true;
             try { Assert.IsFalse(ConflictZones.Enabled, "multiplayer keeps the 3 % roll"); }
             finally { NetSession.ActiveProvider = active; }
+        }
+
+        [Test]
+        public void NothingOfItWithTheRuleOff()
+        {
+            // The game must play as without the zones: no rolls, no marks, no zone's battle, End leaves saved zones alone.
+            ZonesOn();
+            Settings.ConflictZones = false;
+            Assert.IsFalse(ConflictZones.Enabled);
+            Assert.AreEqual(0, SavedGameRules.ConflictZones & ~SavedGameRules.RemakeContent, "one of the remake extras");
+            Assert.AreEqual(4096, (int)SavedGameRules.ConflictZones);
+            Session.Conflicts.Add(new ConflictZone { system = 12, startedAt = 0f, endsAt = 1e8f });
+            Assert.IsNull(ConflictZones.At(12, 10f));
+            Assert.AreEqual("", ConflictZones.InfoLine(12));
+            ConflictZones.Tick(Db, 10f);
+            Assert.AreEqual(0f, Session.ConflictRollAt, "no rolls");
+            Assert.AreEqual(1, Session.Conflicts.Count, "a zone saved while it was on waits");
+            ConflictZones.End(12);
+            Assert.AreEqual(1, Session.Conflicts.Count);
+            // Its orbits roll the 3 % like any other (TrafficPlanSpecialsTests.FleetBattlesInThreePercentOfTerranOrbits).
+            int oombak = Db.Systems.Find(s => s.index == 12).stations[0];
+            int battles = 0;
+            Repeat(oombak, 400, 43, list => { if (list.Any(x => x.fleetBattle)) battles++; });
+            Assert.Less(battles, 40, "the 3 % roll, not the zone's battle in every orbit");
         }
 
         [Test]

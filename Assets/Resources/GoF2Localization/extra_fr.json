@@ -4963,5 +4963,7 @@
   "mbCondProduced": "A construit le plan d'un objet",
   "mbCondGold": "Médailles d'or au moins",
   "mbCondAllGold": "Toutes les médailles en or",
-  "conflictZone": "Zone de conflit : flottes terriennes et vossk au combat"
+  "conflictZone": "Zone de conflit : flottes terriennes et vossk au combat",
+  "conflictZones": "Zones de conflit",
+  "conflictZonesHelp": "Avec les améliorations des vaisseaux capitaux : les flottes terriennes et vossk se battent dans des systèmes connus, surtout à leur frontière, signalés sur la carte stellaire. Désactivé : une bataille de temps en temps dans n'importe quelle orbite."
 }

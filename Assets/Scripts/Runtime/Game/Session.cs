@@ -25,7 +25,10 @@ namespace GoF2Remake.Data
         Crew = 512,
         /// <summary>Remake (2026-11-30): station facilities (Data.Facilities); off = the original game, no Facility button.</summary>
         Facilities = 1024,
-        RemakeContent = PirateEvents | CapitalShips | DerelictWrecks | KhadorSlipstream | StasisCradle | Crew | Facilities,
+        /// <summary>Remake (Discord "Conflict zones and invasions", 2026-12): single-player fleet battles as known conflict zones
+        /// (Data.ConflictZones); off = the 3 % fleet battle roll per orbit (with the Capital ships rule).</summary>
+        ConflictZones = 4096,
+        RemakeContent = PirateEvents | CapitalShips | DerelictWrecks | KhadorSlipstream | StasisCradle | Crew | Facilities | ConflictZones,
         All = RemakeContent | CloakBay | BlueprintAutocomplete | Tutorials,
     }
 

@@ -4963,5 +4963,7 @@
   "mbCondProduced": "アイテムの設計図を製造した",
   "mbCondGold": "金メダルが以上",
   "mbCondAllGold": "全メダルが金",
-  "conflictZone": "紛争地帯：テランとヴォスクの艦隊が交戦中"
+  "conflictZone": "紛争地帯：テランとヴォスクの艦隊が交戦中",
+  "conflictZones": "紛争地帯",
+  "conflictZonesHelp": "主力艦強化と併用：テランとヴォスクの艦隊が既知の星系で戦い、多くは両者の境界で起き、星図に表示されます。オフ：どの軌道でも時々戦闘が起きます。"
 }

@@ -1,6 +1,7 @@
 // ConflictZones.cs
-// Remake (Discord suggestion "Conflict zones and invasions", 2026-12; part of the option "Capital ship enhancements",
-// Settings.CapitalShips): single-player fleet battles (TrafficPlan.AddFleetBattle) are known conflict zones instead of a
+// Remake (Discord suggestion "Conflict zones and invasions", 2026-12; its own per-game rule "Conflict zones",
+// Settings.ConflictZones / SavedGameRules.ConflictZones, on top of "Capital ship enhancements", Settings.CapitalShips; with
+// the rule off the original 3 % roll stays): single-player fleet battles (TrafficPlan.AddFleetBattle) are known conflict zones instead of a
 // flat 3 % roll per orbit. Every RollSeconds of playing time each Terran or Vossk system below Secure may flare up:
 // BorderChance % for a system with a jumpgate route to the other race's (the front: V'ikka, Oom'bak, Buntta, Vulpes),
 // InnerChance % for the others, at most MaxZones at once. A zone lasts LifeMin-LifeMax of playing time, or until its
@@ -31,8 +32,9 @@ namespace GoF2Remake.Data
         const int SecureSystem = 3;   // TrafficPlan.SecureSystem
         const int StartStep = 0x67;   // TrafficPlan.FleetBattleHere: past step 103
 
-        /// <summary>Zones run: the Capital ships rule, single player, past step 103 (free play only in the finished world).</summary>
-        public static bool Enabled => Settings.CapitalShips && !NetSession.Active && Session.CampaignMission > StartStep
+        /// <summary>Zones run: the Conflict zones and Capital ships rules, single player, past step 103 (free play only in the
+        /// finished world).</summary>
+        public static bool Enabled => Settings.ConflictZones && Settings.CapitalShips && !NetSession.Active && Session.CampaignMission > StartStep
                                       && !(Session.FreePlay && !Session.CompletedWorld);
 
         /// <summary>A Terran or Vossk system with a jumpgate route (either way) to a system of the other of the two.</summary>
@@ -92,7 +94,7 @@ namespace GoF2Remake.Data
         }
 
         /// <summary>The battle in 'system' was decided (one capital ship destroyed): the zone is over.</summary>
-        public static void End(int system) => Session.Conflicts.RemoveAll(z => z.system == system);
+        public static void End(int system) { if (Enabled) Session.Conflicts.RemoveAll(z => z.system == system); }
 
         /// <summary>The star map's line for a system at war ("" = none).</summary>
         public static string InfoLine(int system) => At(system) == null ? ""

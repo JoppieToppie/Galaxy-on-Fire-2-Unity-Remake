@@ -27,7 +27,7 @@
 //               items of tech level 4+, RaceItem: not Vossk-made, home in a Terran system; 1-2 of each, 10-20 rounds of a
 //               secondary; into the hold) and energy cells (10-15 in
 //               store) at the station's prices x1.25; the store is the ship's for the visit (Store)
-//   fleet battle every orbit of a conflict zone (Data.ConflictZones; in a session 3 % of the free-flight orbits) in Terran
+//   fleet battle every orbit of a conflict zone (Data.ConflictZones, its own rule; else 3 % of the free-flight orbits) in Terran
 //               and Vossk systems past step 103 (TrafficPlan.AddFleetBattle): a
 //               Terran carrier or battleship and the Vossk battleship side by side 80 000 units apart, each with its turrets
 //               and escorts and a wing of 4 + rank / 5 fighters looping round the other; the two sail a shared, slowly

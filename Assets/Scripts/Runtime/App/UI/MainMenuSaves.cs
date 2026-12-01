@@ -162,6 +162,7 @@ namespace GoF2Remake.UI
             Toggle(X("cloakBay", "Cloak bay"), SavedGameRules.CloakBay);
             Toggle(X("pirateEvents", "Pirate outposts and bosses"), SavedGameRules.PirateEvents);
             Toggle(X("capitalShips", "Capital ship enhancements"), SavedGameRules.CapitalShips);
+            Toggle(X("conflictZones", "Conflict zones"), SavedGameRules.ConflictZones);   // remake (Data.ConflictZones); off, the 3 % roll
             Toggle(X("derelictWrecks", "Derelict freighters"), SavedGameRules.DerelictWrecks);
             Toggle(X("khadorSlipstream", "Khador Slipstream"), SavedGameRules.KhadorSlipstream);
             Toggle(X("stasisCradle", "Ka'ruuk stasis cradle"), SavedGameRules.StasisCradle);

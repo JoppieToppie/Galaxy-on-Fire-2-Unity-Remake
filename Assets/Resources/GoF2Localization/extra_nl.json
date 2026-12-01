@@ -4963,5 +4963,7 @@
   "mbCondProduced": "Heeft de blauwdruk van een voorwerp gebouwd",
   "mbCondGold": "Gouden medailles minstens",
   "mbCondAllGold": "Elke medaille goud",
-  "conflictZone": "Conflictgebied: Terraanse en Vossk-vloten in gevecht"
+  "conflictZone": "Conflictgebied: Terraanse en Vossk-vloten in gevecht",
+  "conflictZones": "Conflictgebieden",
+  "conflictZonesHelp": "Met de verbeteringen voor grote schepen: Terraanse en Vossk-vloten vechten in bekende systemen, meestal op hun grens, aangegeven op de sterrenkaart. Uit: af en toe een gevecht in een willekeurige baan."
 }

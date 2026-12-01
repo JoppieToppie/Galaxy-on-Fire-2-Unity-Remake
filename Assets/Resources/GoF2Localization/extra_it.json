@@ -4963,5 +4963,7 @@
   "mbCondProduced": "Ha costruito il progetto di un oggetto",
   "mbCondGold": "Medaglie d'oro almeno",
   "mbCondAllGold": "Tutte le medaglie d'oro",
-  "conflictZone": "Zona di conflitto: flotte terrestri e vossk in battaglia"
+  "conflictZone": "Zona di conflitto: flotte terrestri e vossk in battaglia",
+  "conflictZones": "Zone di conflitto",
+  "conflictZonesHelp": "Con i potenziamenti delle navi capitali: le flotte terrestri e vossk combattono in sistemi noti, soprattutto sul loro confine, segnati sulla mappa stellare. Disattivato: una battaglia ogni tanto in qualsiasi orbita."
 }

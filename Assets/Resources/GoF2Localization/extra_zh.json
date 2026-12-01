@@ -4963,5 +4963,7 @@
   "mbCondProduced": "已建造某物品的蓝图",
   "mbCondGold": "金牌至少",
   "mbCondAllGold": "所有奖章均为金牌",
-  "conflictZone": "冲突区域：人类与Vossk舰队正在交战"
+  "conflictZone": "冲突区域：人类与Vossk舰队正在交战",
+  "conflictZones": "冲突区域",
+  "conflictZonesHelp": "配合主力舰增强：人类与Vossk舰队在已知星系交战，多在双方边境，并在星图上标出。关闭：任何轨道偶尔发生战斗。"
 }

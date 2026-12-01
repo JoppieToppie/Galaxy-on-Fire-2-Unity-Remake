@@ -4963,5 +4963,7 @@
   "mbCondProduced": "Ha construido el plano de un objeto",
   "mbCondGold": "Medallas de oro al menos",
   "mbCondAllGold": "Todas las medallas de oro",
-  "conflictZone": "Zona de conflicto: flotas terranas y vossk en combate"
+  "conflictZone": "Zona de conflicto: flotas terranas y vossk en combate",
+  "conflictZones": "Zonas de conflicto",
+  "conflictZonesHelp": "Con las mejoras de naves capitales: las flotas terranas y vossk luchan en sistemas conocidos, sobre todo en su frontera, marcados en el mapa estelar. Desactivado: una batalla de vez en cuando en cualquier órbita."
 }
