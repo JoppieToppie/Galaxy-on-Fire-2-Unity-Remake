@@ -19,7 +19,7 @@ namespace GoF2Remake.UI
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public class CrewScreen
     {
-        public const int ExtendMinutes = 60;
+        public static int ExtendMinutes => Crew.Rules.extendMinutes;
 
         readonly StationMenu menu;
         readonly StationLevel level;
@@ -343,12 +343,12 @@ namespace GoF2Remake.UI
             int lvl = m.Level;
             levelLabel.style.display = DisplayStyle.Flex;
             levelFill.parent.style.display = DisplayStyle.Flex;
-            levelLabel.text = lvl >= Session.MaxRank ? $"{Localization.Get(321)} {lvl}"
+            levelLabel.text = lvl >= Crew.MaximumLevel ? $"{Localization.Get(321)} {lvl}"
                 : $"{Localization.Get(321)} {lvl}   ·   {Mathf.FloorToInt(Crew.Progress(m) * 100f)} %";
             levelFill.style.width = Length.Percent(Crew.Progress(m) * 100f);
-            Stat(X("crewGunnery", "Gunnery"), $"{m.gunnery} / 10");
-            Stat(X("crewPiloting", "Piloting"), $"{m.piloting} / 10");
-            Stat(X("crewNerve", "Nerve"), $"{m.nerve} / 10");
+            Stat(X("crewGunnery", "Gunnery"), $"{m.gunnery} / {Crew.MaximumSkill}");
+            Stat(X("crewPiloting", "Piloting"), $"{m.piloting} / {Crew.MaximumSkill}");
+            Stat(X("crewNerve", "Nerve"), $"{m.nerve} / {Crew.MaximumSkill}");
             Stat(Localization.Get(176), m.kills.ToString());
             Stat(X("crewTogether", "Flown together"), Crew.Duration(m.flownMs));
             Stat(X("crewContract", "Paid time"), m.Paid ? Crew.Duration(m.paidMs) : string.Format(X("crewLeavesIn", "Unpaid, leaves in {0}"), Crew.Duration(m.graceMs)));
