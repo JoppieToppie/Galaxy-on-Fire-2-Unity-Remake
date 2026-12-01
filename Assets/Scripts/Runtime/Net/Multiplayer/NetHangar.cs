@@ -16,6 +16,7 @@
 using System.Collections.Generic;
 using GoF2Remake.Data;
 using GoF2Remake.World;
+using Unity.Collections;
 using UnityEngine;
 
 namespace GoF2Remake.Multiplayer
@@ -184,18 +185,18 @@ namespace GoF2Remake.Multiplayer
         float snapshotAskMs;
 
         // The turret and (a kit ship's) weapon models each guest's ship shows (rebuilt with another ship, turret or weapons).
-        readonly Dictionary<ulong, (GameObject ship, int item, string weapons, GameObject turret, GameObject models)> turrets =
-            new Dictionary<ulong, (GameObject, int, string, GameObject, GameObject)>();
+        readonly Dictionary<ulong, (GameObject ship, FixedString512Bytes item, string weapons, GameObject turret, GameObject models)> turrets =
+            new Dictionary<ulong, (GameObject, FixedString512Bytes, string, GameObject, GameObject)>();
 
         void ShowTurret(ulong id, GameObject shipGo, NetPlayer p)
         {
             turrets.TryGetValue(id, out var t);
-            int want = shipGo != null ? NetPlayer.PackTurrets(p.TurretItems) : -1;   // both turrets in one key
+            var want = shipGo != null ? NetPlayer.PackTurrets(p.TurretItems) : default;
             string weapons = shipGo != null ? p.Weapons : "";
-            if (t.ship == shipGo && t.item == want && t.weapons == weapons && (want < 0 || t.turret != null)) return;
+            if (t.ship == shipGo && t.item == want && t.weapons == weapons && (want.Length == 0 || t.turret != null)) return;
             if (t.turret != null) Destroy(t.turret);
             if (t.models != null) Destroy(t.models);
-            var turret = shipGo != null && want >= 0
+            var turret = shipGo != null && want.Length > 0
                 ? GoF2Remake.Flight.PlayerTurret.BuildStatic(NetGame.Db, p.ShipIndex, NetPlayer.TurretStacks(want), shipGo.transform, p.ShownBuild) : null;
             var models = shipGo != null
                 ? Modding.ModHardpoints.AttachWeapons(NetGame.Db, p.ShipIndex, NetPlayer.WeaponStacks(NetGame.Db, weapons), shipGo.transform, p.ShownBuild) : null;

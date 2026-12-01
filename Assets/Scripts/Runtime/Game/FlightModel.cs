@@ -212,13 +212,22 @@ namespace GoF2Remake.Flight
         /// eased toward it for a heavy one (AccelMs).</summary>
         public float MoveSpeed { get; private set; } = BaseSpeed;
 
+        public float ForwardThrustFraction { get; set; } = 1f;
+
+        // Braking against reverse motion retains full authority. Only acceleration beyond zero uses the engines.
+        public static float LimitForwardAcceleration(float before, float after, float available)
+        {
+            float baseline = Mathf.Max(0f, before);
+            return after > baseline ? Mathf.Lerp(baseline, after, available) : after;
+        }
+
         float StepMoveSpeed(float dtMs)
         {
             float target = Braking ? 0f : Throttle * CurrentSpeed;
-            if (AccelMs <= 1f) return MoveSpeed = target;
+            if (AccelMs <= 1f) return MoveSpeed = LimitForwardAcceleration(MoveSpeed, target, ForwardThrustFraction);
             float rate = TopSpeed / AccelMs * HandlingAccelerationUpgradeScale;   // units/ms per ms
             if (target > TopSpeed || MoveSpeed > TopSpeed) rate *= 2.5f;   // the boost's surge and its run-down
-            return MoveSpeed = Mathf.MoveTowards(MoveSpeed, target, rate * dtMs);
+            return MoveSpeed = LimitForwardAcceleration(MoveSpeed, Mathf.MoveTowards(MoveSpeed, target, rate * dtMs), ForwardThrustFraction);
         }
 
         /// <summary>What one flight style flies with (Configure fills both; FreeFlight picks): the handling with the

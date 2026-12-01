@@ -65,6 +65,7 @@ namespace GoF2Remake.World
         {
             var c = host.gameObject.AddComponent<CapitalSubsystems>();
             c.host = host; c.traffic = traffic; c.db = db; c.specs = subsystems;
+            host.HasCapitalEngines = subsystems.Exists(part => part.kind == "engine");
             c.data = CustomShips.Get(host.Spec.ship);
             host.Target.Died += _ => c.OnHostDied();
             host.Target.Damaged += c.OnHostDamaged;
@@ -96,6 +97,17 @@ namespace GoF2Remake.World
                     if (p.data.shields) shields = true;
                     if (p.data.stage > 0) lowest = Mathf.Min(lowest, p.data.stage);
                 }
+            if (host.HasCapitalEngines)
+            {
+                float available = 0f, total = 0f;
+                foreach (var part in parts)
+                {
+                    if (part.data.kind != "engine") continue;
+                    total += part.data.thrustWeight;
+                    if (Standing(part)) available += part.data.thrustWeight;
+                }
+                host.CapitalEngineFraction = total > 0f ? available / total : 1f;
+            }
             SetShields(shields);
             foreach (var p in parts)
             {

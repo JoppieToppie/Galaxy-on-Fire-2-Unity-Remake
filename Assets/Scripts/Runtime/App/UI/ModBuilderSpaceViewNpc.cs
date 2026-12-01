@@ -7,7 +7,7 @@
 // its hardpoints (cyan turrets, amber objects and hangars) and docking pads (red) as the hangar's gizmo draws them
 // (World.ModBuilderGizmo): a ball drags over the hull or along its arrows; with "Click the hull to add" on, a click on the
 // hull adds one there. Positions are game units in the ship's frame like ships.json's mounts (at its own size: "scale"
-// grows the hull, its hardpoints and pads together). "Compare with…" parks another hull (a game NPC hull, another of the
+// grows the hull, its hardpoints and pads together). "Compare with." parks another hull (a game NPC hull, another of the
 // project's NPC ships, any ship) beside it, at its own size, to see the two side by side. Test fly takes off with the
 // entry's type in the orbit, flying as the game spawns it (ModBuilder.StartNpcTestFlight, World.ModBuilderRange).
 
@@ -128,9 +128,9 @@ namespace GoF2Remake.UI
                 (T("mbNpcFreighterHull", "Freighter: the race's freighter"), null, () => NameNew(ModNpcShips.Freighter, null, null)),
                 (T("mbNpcBossHull", "Boss: the pirate boss's ships"), null, () => NameNew(ModNpcShips.Boss, null, null)),
                 (T("mbNpcOnShip", "On a ship's hull (a ships.json ship: the project's, another mod's)"), null, null),
-                (T("mbNpcCapitalShip", "Capital ship on a ship…"), null, () => PickHull(ModNpcShips.Capital)),
-                (T("mbNpcFreighterShip", "Freighter on a ship…"), null, () => PickHull(ModNpcShips.Freighter)),
-                (T("mbNpcBossShip", "Boss on a ship…"), null, () => PickHull(ModNpcShips.Boss)),
+                (T("mbNpcCapitalShip", "Capital ship on a ship."), null, () => PickHull(ModNpcShips.Capital)),
+                (T("mbNpcFreighterShip", "Freighter on a ship."), null, () => PickHull(ModNpcShips.Freighter)),
+                (T("mbNpcBossShip", "Boss on a ship."), null, () => PickHull(ModNpcShips.Boss)),
             };
             ShowPicker(T("mbNewNpcShip", "+ New NPC ship"), choices);
         }
@@ -219,7 +219,7 @@ namespace GoF2Remake.UI
             Int(row, T("mbMost", "Most"), b, lo, hi, v => { b = v; Put(a, b); });
         }
 
-        /// <summary>A list of references ("races", "systems", "ships") as rows with × and an Add… button.</summary>
+        /// <summary>A list of references ("races", "systems", "ships") as rows with � and an Add. button.</summary>
         void RefList(VisualElement parent, string caption, RefKind k, JObject o, string key, string none)
         {
             Caption(parent, caption);
@@ -232,9 +232,9 @@ namespace GoF2Remake.UI
                     var row = Row(parent);
                     string v = ProjectEntry.RefText(arr[i]) ?? arr[i].ToString();
                     Add(row, new Label(RefLabel(k, v, v)), "mbv-inline-label");
-                    Act(row, "×", () => { arr.RemoveAt(at); if (arr.Count == 0) o.Remove(key); NpcEdited(); }, "mbv-step");
+                    Act(row, "�", () => { arr.RemoveAt(at); if (arr.Count == 0) o.Remove(key); NpcEdited(); }, "mbv-step");
                 }
-            Act(parent, T("mbAddRef", "+ Add…"), () => PickRef(k, caption, e =>
+            Act(parent, T("mbAddRef", "+ Add."), () => PickRef(k, caption, e =>
             {
                 if (e == null) return;
                 var a = o[key] as JArray ?? new JArray();
@@ -258,11 +258,11 @@ namespace GoF2Remake.UI
                     var row = Row(parent);
                     string item = ProjectEntry.RefText(e["item"]);
                     Add(row, new Label(RefLabel(RefKind.Item, item, "?")), "mbv-inline-label");
-                    Act(row, "×", () => { arr.RemoveAt(at); if (arr.Count == 0) o.Remove(key); NpcEdited(); }, "mbv-step");
+                    Act(row, "�", () => { arr.RemoveAt(at); if (arr.Count == 0) o.Remove(key); NpcEdited(); }, "mbv-step");
                     RangeRow(parent, T("mbAmount", "Amount"), e, "amount", 1, 1, 9999);
                     if (chance) Float(parent, T("mbChancePct", "Chance (%)"), Num(e, "chance", 100f), 0f, 100f, v => { SetNum(e, "chance", v >= 100f ? (float?)null : v); NpcEdited(false); });
                 }
-            Act(parent, T("mbAddItem", "+ Add an item…"), () => PickRef(RefKind.Item, caption, e =>
+            Act(parent, T("mbAddItem", "+ Add an item."), () => PickRef(RefKind.Item, caption, e =>
             {
                 if (e == null) return;
                 var a = o[key] as JArray ?? new JArray();
@@ -332,7 +332,7 @@ namespace GoF2Remake.UI
                         : isNew ? string.Format(T("mbNpcGameHull", "The {0}'s hull."), GameNpcName(s.BaseKey))
                         : T("mbNpcOwnHull", "Its own hull."));
             var row = Row(npcPage);
-            Act(row, T("mbNpcShipHullPick", "A ship's hull…"), () => PickRef(RefKind.Ship, T("mbNpcHull", "Its hull"), e =>
+            Act(row, T("mbNpcShipHullPick", "A ship's hull."), () => PickRef(RefKind.Ship, T("mbNpcHull", "Its hull"), e =>
             {
                 if (e == null) return;
                 s.Ship = e.value;
@@ -353,7 +353,7 @@ namespace GoF2Remake.UI
             Float(npcPage, T("mbNpcScale", "Size (x the hull's)"), s.Scale, ModNpcShips.MinScale, ModNpcShips.MaxScale, v => SetNpcScale(s, v));
             var srow = Row(npcPage);
             Add(srow, new Label(T("mbScale", "Scale")), "mbv-inline-label");
-            Act(srow, "−10%", () => SetNpcScale(s, s.Scale / 1.1f), "mbv-step");
+            Act(srow, "-10%", () => SetNpcScale(s, s.Scale / 1.1f), "mbv-step");
             Act(srow, "+10%", () => SetNpcScale(s, s.Scale * 1.1f), "mbv-step");
             if (!Mathf.Approximately(s.Scale, 1f)) Act(srow, T("mbNpcOwnSize", "Its own size"), () => SetNpcScale(s, 1f), "mbv-step");
             if (npcPreview != null)
@@ -364,7 +364,7 @@ namespace GoF2Remake.UI
             }
             var crow = Row(npcPage);
             Act(crow, T("mbNpcFrame", "Frame the hull"), () => FrameNpc(), "mbv-step");
-            Act(crow, T("mbNpcCompare", "Compare with…"), PickCompare, "mbv-step");
+            Act(crow, T("mbNpcCompare", "Compare with."), PickCompare, "mbv-step");
             if (cmpName != null)
             {
                 Act(crow, T("mbNpcCompareOff", "No comparison"), () => { SetCompare(null, null, null); BuildNpcPage(); }, "mbv-step");
@@ -385,7 +385,7 @@ namespace GoF2Remake.UI
 
         // ---- the hull to compare with -------------------------------------------------------------------------------
 
-        /// <summary>"Compare with…": a game NPC hull, another of the project's NPC ships or any ship (the game's, this mod's,
+        /// <summary>"Compare with.": a game NPC hull, another of the project's NPC ships or any ship (the game's, this mod's,
         /// an enabled mod's; picking one adds no dependency).</summary>
         void PickCompare()
         {
@@ -424,7 +424,7 @@ namespace GoF2Remake.UI
                 int n = ship;
                 choices.Add((string.IsNullOrEmpty(e.sub) ? e.name : $"{e.name}\n{e.sub}", RefIcon(RefKind.Ship, e), () => SetCompare(name, () => CompareShipSpec(n), () => 1f)));
             }
-            ShowPicker(T("mbNpcCompare", "Compare with…"), choices, true);
+            ShowPicker(T("mbNpcCompare", "Compare with."), choices, true);
         }
 
         /// <summary>A ship's hull as the orbits build it: the battleship and the freighters as their NPC hulls, any other ship
@@ -511,7 +511,7 @@ namespace GoF2Remake.UI
 
         // ---- hardpoints and pads (the gizmo) ----------------------------------------------------------------------
 
-        static readonly string[] HardpointKinds = { "turret", "object", "hangar" };
+        static readonly string[] HardpointKinds = { "turret", "object", "hangar", "engine" };
 
         void BuildNpcHardpoints(ProjectNpcShip s, NpcShipType t, bool capital)
         {
@@ -546,7 +546,7 @@ namespace GoF2Remake.UI
                 var line = Row(npcPage);
                 var pos = ProjectNpcShip.Xyz(p["position"] ?? p["position_engine"]) ?? Vector3.zero;
                 Act(line, $"{at + 1}. {KindLabel(k)}  ({pos.x:0}, {pos.y:0}, {pos.z:0})", () => { SelectNpcPoint(at); }, on ? "mbv-toggle--on" : "mbv-step");
-                Act(line, "×", () => { hp.RemoveAt(at); if (npcGizmo != null) npcGizmo.Selected = -1; NpcEdited(); ShowNpcPreview(false); }, "mbv-step");
+                Act(line, "�", () => { hp.RemoveAt(at); if (npcGizmo != null) npcGizmo.Selected = -1; NpcEdited(); ShowNpcPreview(false); }, "mbv-step");
                 if (!on) continue;
                 Segments(npcPage, null, HardpointKinds.Select(KindLabel).ToArray(), Array.IndexOf(HardpointKinds, k), n =>
                 {
@@ -587,6 +587,11 @@ namespace GoF2Remake.UI
                         NpcEdited(false);
                     });
                 }
+                Float(npcPage, T("mbNpcHitRadius", "Hit radius (game units, 0 = automatic)"), Num(p, "radius", 0f), 0f, 100000f,
+                    v => { SetNum(p, "radius", v > 0f ? v : (float?)null); NpcEdited(false); });
+                if (k == "engine")
+                    Float(npcPage, T("mbEngineWeight", "Share of forward thrust (relative weight)"), Num(p, "thrustWeight", 1f), 0.01f, 10000f,
+                        v => { SetNum(p, "thrustWeight", v); NpcEdited(false); });
                 Int(npcPage, T("mbNpcPartHull", "Hull points (0 = by rank)"), (int)Num(p, "hull", 0), 0, 10000000, v => { SetNum(p, "hull", v > 0 ? v : (float?)null); NpcEdited(false); });
                 Text(npcPage, T("mbName", "Name"), (string)p["name"], 40, v => { if (string.IsNullOrWhiteSpace(v)) p.Remove("name"); else p["name"] = v.Trim(); NpcEdited(false); });
                 if (k == "hangar")
@@ -599,7 +604,7 @@ namespace GoF2Remake.UI
             }
         }
 
-        static string KindLabel(string k) => k == "object" ? T("mbNpcObject", "Object") : k == "hangar" ? T("mbNpcHangar", "Hangar") : T("mbNpcTurret", "Turret");
+        static string KindLabel(string k) => k == "engine" ? T("mbNpcEngine", "Engine") : k == "object" ? T("mbNpcObject", "Object") : k == "hangar" ? T("mbNpcHangar", "Hangar") : T("mbNpcTurret", "Turret");
 
         void SelectNpcPoint(int index)
         {
@@ -992,7 +997,7 @@ namespace GoF2Remake.UI
             if (ModManager.BuilderProject == null || ModManager.BuilderProject.Broken) { ShowProblems(); return; }
             string key = NpcKey(s);
             if (ModNpcShips.Get(key) == null) { Status(T("mbNpcNotRead", "The game hasn't read it yet (or the messages above say what is wrong)."), true); return; }
-            Status(T("mbPreparing", "Preparing the test flight…"), false);
+            Status(T("mbPreparing", "Preparing the test flight."), false);
             ModBuilder.StartNpcTestFlight(key);
         }
 

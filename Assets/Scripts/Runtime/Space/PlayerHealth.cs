@@ -517,6 +517,7 @@ namespace GoF2Remake.Flight
 
         void Update()
         {
+            if (ship != null && Target != null) ship.Model.ForwardThrustFraction = Target.ForwardThrustFraction;
             if (Target == null) return;
             float dtMs = Time.deltaTime * 1000f;
             ShieldHitMs = Mathf.Max(0f, ShieldHitMs - dtMs);

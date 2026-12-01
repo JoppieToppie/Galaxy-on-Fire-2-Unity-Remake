@@ -118,6 +118,7 @@ namespace GoF2Remake.Flight
             // Boost amplifies the requested translation; it never supplies its own forward input.
             var fwd = rotation * Vector3.forward;
             var v = Quaternion.Inverse(rotation) * FreeVelocity;
+            float initialForward = v.z;
             var inp = new Vector3(strafe, hover, thrust);
             if (inp.sqrMagnitude > 1f) inp.Normalize();   // the input vector is clamped to length 1
             float inpMag = inp.magnitude;
@@ -176,6 +177,7 @@ namespace GoF2Remake.Flight
                 v += targetDir * (accel * ease * dtMs);
                 if (v.sqrMagnitude > cap * cap) v = v.normalized * cap;
             }
+            v.z = LimitForwardAcceleration(initialForward, v.z, ForwardThrustFraction);
             FreeVelocity = rotation * v;
 
             // What the rest of the game reads: the forward thrust held as the throttle (the gauge, the engine effects; 0 with

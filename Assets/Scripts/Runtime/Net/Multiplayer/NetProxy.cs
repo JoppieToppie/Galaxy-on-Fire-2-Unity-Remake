@@ -429,9 +429,9 @@ namespace GoF2Remake.Multiplayer
             target.isShip = true;
             target.customDeath = true;
             target.maxHp = 100f;
-            target.RemoteDamage = (amount, hitVector, byNpc, shieldFactor) => DamageUpRpc(amount, hitVector, byNpc, shieldFactor, -1, 0, 0);
+            target.RemoteDamage = (amount, hitVector, byNpc, shieldFactor) => DamageUpRpc(amount, hitVector, byNpc, shieldFactor, -1, 0, 0, target.LocalImpact.HasValue, target.LocalImpact.GetValueOrDefault());
             target.RemoteHit = (amount, hitVector, byNpc, shieldFactor, weaponItem, sourceObjectId, shotId) =>
-                DamageUpRpc(amount, hitVector, byNpc, shieldFactor, weaponItem, sourceObjectId, shotId);
+                DamageUpRpc(amount, hitVector, byNpc, shieldFactor, weaponItem, sourceObjectId, shotId, target.LocalImpact.HasValue, target.LocalImpact.GetValueOrDefault());
             target.RemoteEmp = emp => EmpUpRpc(emp);
             target.SlowBy = (ms, factor, noTurn) => SlowUpRpc(ms, factor, noTurn);   // remake: an EMP device (Flight.Device), a slowing weapon
             target.RemoteSteal = (item, amount) => StealUpRpc(item, amount);
@@ -809,8 +809,9 @@ namespace GoF2Remake.Multiplayer
         /// damage up to NetGuard.MaxDamage, at its rate. (A direct RPC to the owner let a modified client destroy every NPC
         /// of any orbit from anywhere.)</summary>
         [Rpc(SendTo.Server)]
-        void DamageUpRpc(float amount, Vector3 hitVector, bool byNpc, float shieldFactor, int weaponItem, ulong sourceObjectId, uint shotId, RpcParams rpc = default)
+        void DamageUpRpc(float amount, Vector3 hitVector, bool byNpc, float shieldFactor, int weaponItem, ulong sourceObjectId, uint shotId, bool hasImpact, Vector3 impact, RpcParams rpc = default)
         {
+            if (hasImpact && !NetGuard.Finite(impact)) return;
             ulong shooter = rpc.Receive.SenderClientId;
             if (shooter == OwnerClientId || !NetRateLimit.Allow(shooter, NetRateLimit.Kind.Hit)) return;
             if (shotId != 0 && (sourceObjectId == 0 || NetShotRegistry.IsCanceled(sourceObjectId, shotId))) return;
@@ -830,13 +831,13 @@ namespace GoF2Remake.Multiplayer
             if (by == null || !by.CollisionModeCompliant) { by?.CheckReportedCollisionMode(); return; }
             if (!byNpc) NetState.Instance?.NoteHit(NetworkObjectId, shooter);
             ulong warHit = byNpc ? 0 : ReserveWarHit(shooter);
-            DamageRpc(amount, hitVector, byNpc, shooter, shieldFactor, weaponItem, warHit);
+            DamageRpc(amount, hitVector, byNpc, shooter, shieldFactor, weaponItem, warHit, hasImpact, impact);
         }
 
         /// <summary>The checked hit (DamageUpRpc): the owner's ship takes it, and turns on that player's squad (not on its own
         /// player: taken as an NPC's hit, so no standing change or kill credit for the owner).</summary>
         [Rpc(SendTo.Owner, InvokePermission = RpcInvokePermission.Server)]
-        void DamageRpc(float amount, Vector3 hitVector, bool byNpc, ulong shooter, float shieldFactor, int weaponItem, ulong warHit)
+        void DamageRpc(float amount, Vector3 hitVector, bool byNpc, ulong shooter, float shieldFactor, int weaponItem, ulong warHit, bool hasImpact, Vector3 impact)
         {
             if (junk != null) { if (junk.Alive) junk.Damage(amount, true, hitVector); return; }   // counts for the mission (all junk)
             if (ship == null || ship.Target == null || !ship.Target.Alive) return;
@@ -845,7 +846,7 @@ namespace GoF2Remake.Multiplayer
             {
                 var npcItem = weaponItem >= 0 ? Database.Shared.Item(weaponItem) : null;
                 var npcDamageType = npcItem != null ? (DamageType)Mathf.Clamp(npcItem.Attr(Gun.DamageTypeAttr), 0, 2) : DamageType.None;
-                ship.Target.Damage(amount, true, hitVector, shieldFactor, npcDamageType);
+                ship.Target.DamageAt(hasImpact ? impact : (Vector3?)null, amount, true, hitVector, shieldFactor, npcDamageType);
                 return;
             }
             var by = NetSquad.Find(shooter);
@@ -858,7 +859,7 @@ namespace GoF2Remake.Multiplayer
             var item = weaponItem >= 0 ? GoF2Remake.Data.Database.Shared.Item(weaponItem) : null;
             var damageType = item != null ? (DamageType)Mathf.Clamp(item.Attr(Gun.DamageTypeAttr), 0, 2) : DamageType.None;
             applyingWarHitId = warHit;
-            try { ship.Target.Damage(amount, true, hitVector, shieldFactor, damageType); }
+            try { ship.Target.DamageAt(hasImpact ? impact : (Vector3?)null, amount, true, hitVector, shieldFactor, damageType); }
             finally { applyingWarHitId = 0; }
             if (ship.Target.Alive) { ship.Target.killedByRemote = false; ship.Target.remoteKiller = ulong.MaxValue; }
             if (!ship.Target.Alive) { var s = St; s.killer = shooter; status.Value = s; }
@@ -1173,7 +1174,7 @@ namespace GoF2Remake.Multiplayer
             // Shots hit its real shape; a fighter's (a ship's model that leaves no wreck: not a freighter or a fixed object,
             // not a turret or junk) only with Precise ship collision (HullBody.flyableShip).
             bool fighter = p.junkKind < 0 && wreck < 0 && !p.leavesWreck && path.Contains("/ships/");
-            if (target != null && !(St.radius <= 0f && !IsJunk)) HullCollision.Attach(visual, target, null, fighter);   // a fighter turret: none
+            if (target != null && !(St.radius <= 0f && !IsJunk)) HullCollision.AttachShip(visual, target, null, fighter, p.spec?.ship ?? -1, p.spec?.turretItems ?? NetGame.Db.NpcTurretsOf(p.spec?.ship ?? -1));   // a fighter turret: none
             turretHullDetached = false;
             if (prefab != null && p.junkKind < 0 && wreck < 0) { cloakLook?.Dispose(); cloakLook = new World.NpcCloak(visual.transform); }
         }

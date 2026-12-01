@@ -246,7 +246,14 @@ namespace GoF2Remake.Flight
         {
             lastStruck = target;
             if ((object)target.Deflects != null && target.Deflects(this, i)) return false;
-            hit?.Invoke(i, target, at);
+            if (target.Mounts == null) hit?.Invoke(i, target, at);
+            else
+            {
+                var previous = target.LocalImpact;
+                target.LocalImpact = target.MountFrame.InverseTransformPoint(at);
+                try { hit?.Invoke(i, target, at); }
+                finally { target.LocalImpact = previous; }
+            }
             return true;
         }
         /// <summary>The first target of 'targets' after index 'after' the shot at 'probe' strikes, and its index; null = none.</summary>

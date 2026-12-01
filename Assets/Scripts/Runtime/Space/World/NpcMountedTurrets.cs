@@ -25,6 +25,7 @@ namespace GoF2Remake.World
             public TurretCore core;
             public TurretTargeting picking;
             public AudioClip shot;
+            public int slot;
             public bool collector;
         }
 
@@ -56,7 +57,7 @@ namespace GoF2Remake.World
                 if (core == null) continue;
                 core.Host = ship.transform;   // no shots through its own ship (LineOfFire)
                 set ??= new NpcMountedTurrets(ship);
-                var t = new Mounted { core = core, collector = item.categoryId == 35, shot = fx != null && fx.shot != null ? fx.Shot : null };
+                var t = new Mounted { slot = m, core = core, collector = item.categoryId == 35, shot = fx != null && fx.shot != null ? fx.Shot : null };
                 set.turrets.Add(t);
                 set.Items.Add(item.index);
                 if (!core.Valid || core.Gun == null) continue;
@@ -86,7 +87,7 @@ namespace GoF2Remake.World
                 if (!core.Valid || t.collector || core.Gun == null) continue;
                 core.SinceShotMs += dtMs;
                 Target target = null;
-                if (armed)
+                if (armed && ship.Target.TurretMount(t.slot)?.health != 0)
                 {
                     target = t.picking.Update(dtMs, enemies, ship.transform.position);
                     if (target != null && !target.cloaked)

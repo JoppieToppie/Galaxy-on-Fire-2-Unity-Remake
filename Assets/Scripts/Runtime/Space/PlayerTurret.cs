@@ -109,6 +109,7 @@ namespace GoF2Remake.Flight
         /// have wrecked it (no aim, no fire until the next docking fits the ship again).</summary>
         public int TurretHitpoints { get; private set; }
         public bool Wrecked { get; private set; }
+        bool physicalMount;
         bool hpHooked;
 
         ShipController ship;
@@ -297,6 +298,7 @@ namespace GoF2Remake.Flight
             ship = GetComponent<ShipController>();
             weapons = GetComponent<WeaponSystem>();
             chase = chaseCamera;
+            physicalMount = mount.subsystemHp > 0;
             TurretHitpoints = Mathf.Max(0, Database.Shared.Ship(shipIndex)?.turretHitpoints ?? 0);
             Item = item.index;
             MountIndex = mountIndex;
@@ -566,12 +568,18 @@ namespace GoF2Remake.Flight
             if (core == null || !core.Valid) return;
             float dtMs = Time.deltaTime * 1000f;
             if (gun.owner == null) gun.owner = GetComponent<Target>();   // the player's Target comes after the turret
-            if (TurretHitpoints > 0 && !hpHooked && gun.owner != null) { gun.owner.Damaged += OnShipHit; hpHooked = true; }
+            if (physicalMount && gun.owner?.TurretMount(MountIndex) is Target.MountHealth part)
+            {
+                TurretHitpoints = part.health;
+                Wrecked = part.health <= 0;
+            }
+            if (!physicalMount && TurretHitpoints > 0 && !hpHooked && gun.owner != null) { gun.owner.Damaged += OnShipHit; hpHooked = true; }
             if (Wrecked)
             {
                 if (InTurretView) SetTurretView(false);
                 StopShooting();
                 core.SetAnimating(false);
+                core.Tick(dtMs, Target.All, null);
                 return;
             }
             bool halted = Time.timeScale <= 0f || GunsBlocked || Navigation.ConversationRuns;
