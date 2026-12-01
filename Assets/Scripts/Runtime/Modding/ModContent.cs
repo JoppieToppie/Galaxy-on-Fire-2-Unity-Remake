@@ -35,6 +35,14 @@ namespace GoF2Remake.Modding
 
         public static bool SquadFriendlyFireEnabled => HasSquadFriendlyFire(ModManager.Active);
 
+        public static bool StationFacilitiesDisabled => HasStationFacilitiesDisabled(ModManager.Active);
+        public static bool WorldOperationsDisabled => HasWorldOperationsDisabled(ModManager.Active);
+
+        public static bool HasStationFacilitiesDisabled(IEnumerable<ModInfo> mods) =>
+            mods != null && mods.Any(m => m != null && !m.IsBase && m.Manifest?.disableStationFacilities == true);
+        public static bool HasWorldOperationsDisabled(IEnumerable<ModInfo> mods) =>
+            mods != null && mods.Any(m => m != null && !m.IsBase && m.Manifest?.disableWorldOperations == true);
+
         /// <summary>Vanilla stays public. SMEP defaults to squad privacy; a manifest can explicitly override that default.</summary>
         public static string KaamoInstancePolicy
         {
