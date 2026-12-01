@@ -48,6 +48,8 @@ namespace GoF2Remake.Multiplayer
         /// <summary>A win's server-wide renown bonus for 'bonusHours' (0.25 = +25 %).</summary>
         public float winBonus = 0.2f;
         public int bonusHours = 6;
+        public float victoryMultiplier = 1.5f, defeatMultiplier = 1f, allianceBonus = .2f;
+        public int presenceSeconds = 120, creditCap = 400000, renownCap = 3000, tokenCap = 40, pointsPerToken = 3;
     }
 
     /// <summary>A phase of an operation: a community goal.</summary>
@@ -58,7 +60,10 @@ namespace GoF2Remake.Multiplayer
         /// "pirates", "ore" (tons), "missions", "profit" (thousands of credits).</summary>
         public string goal = "kills";
         public int item = -1;
+        public string itemKey = "";
         public int target = 300;
+        // Zero inherits the operation's phaseDays; otherwise real-time hours.
+        public float hours, rewardMultiplier = 1f;
         public string title = "", text = "";
     }
 
@@ -72,6 +77,14 @@ namespace GoF2Remake.Multiplayer
         public int weight = 10;
         /// <summary>Days each phase has before it closes anyway.</summary>
         public float phaseDays = 3f;
+        public int station = -1;
+        public float restHours = 6f, climaxDelayMinutes = 45f;
+        public int climaxIntervalMinutes = 60;
+        public int rewardTiers = 5, topCount = 3, minimumContribution = 1;
+        public float topMultiplier = 1.5f;
+        public int creditsPerTier = 12000, creditsPerShare = 60000;
+        public int renownPerTier = 80, renownPerShare = 1500, renownShareCap = 600;
+        public int tokensPerTier = 2, tokensPerShare = 30, tokensShareCap = 10;
     }
 
     [Serializable]
@@ -79,6 +92,7 @@ namespace GoF2Remake.Multiplayer
     {
         public List<WorldEventDef> events = new List<WorldEventDef>();
         public List<WorldOperationDef> operations = new List<WorldOperationDef>();
+        public List<string> removeEvents = new List<string>(), removeOperations = new List<string>();
     }
 
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
@@ -100,6 +114,7 @@ namespace GoF2Remake.Multiplayer
             Events.Clear(); Operations.Clear(); Problems.Clear();
             var builtin = Resources.Load<TextAsset>(BuiltIn);
             if (builtin != null) Add(builtin.text, "builtin");
+            if (Modding.ModContent.BuiltinWorldOperationsDisabled) Operations.Clear();
             foreach (var dir in GoF2Remake.Events.EventRunner.EventFolders())
             {
                 try
@@ -110,11 +125,21 @@ namespace GoF2Remake.Multiplayer
                 catch (Exception e) { Problems.Add($"{dir}: {e.Message}"); }
             }
             foreach (var mod in Modding.ModManager.Active)
+            {
+                if (mod == null || mod.IsBase) continue;
+                // JSON alternative for Mod Builders that cannot yet write .gof2world.
+                var config = mod.Source.ReadText("text/world_operations.json");
+                if (config != null) Add(config, mod.Id + "/text/world_operations.json");
                 foreach (string f in mod.Source.FilesIn("events", "." + Extension))
                 {
                     string text = mod.Source.ReadText(f);
                     if (text != null) Add(text, mod.Id + "/" + Path.GetFileName(f));
                 }
+            }
+            // Cross-file references are checked after every mod has had a chance to load.
+            foreach (var o in Operations)
+                if (!string.IsNullOrEmpty(o.climax) && Event(o.climax) == null)
+                    Problems.Add($"{o.key}: unknown climax event {o.climax}");
         }
 
         /// <summary>One file's entries; a key already known is replaced. False with a problem noted when it can't be read.</summary>
@@ -124,6 +149,10 @@ namespace GoF2Remake.Multiplayer
             try { file = JsonUtility.FromJson<WorldDefsFile>(json); }
             catch (Exception e) { Problems.Add($"{from}: {e.Message}"); return false; }
             if (file == null) { Problems.Add($"{from}: empty"); return false; }
+            foreach (string key in file.removeEvents ?? new List<string>())
+                Events.RemoveAll(e => string.Equals(e.key, key, StringComparison.OrdinalIgnoreCase));
+            foreach (string key in file.removeOperations ?? new List<string>())
+                Operations.RemoveAll(o => string.Equals(o.key, key, StringComparison.OrdinalIgnoreCase));
             foreach (var e in file.events ?? new List<WorldEventDef>())
             {
                 string why = Check(e);
@@ -133,8 +162,8 @@ namespace GoF2Remake.Multiplayer
             }
             foreach (var o in file.operations ?? new List<WorldOperationDef>())
             {
-                if (o == null || string.IsNullOrEmpty(o.key) || o.phases == null || o.phases.Count == 0) { Problems.Add($"{from}: an operation without a key or phases"); continue; }
-                o.phases.RemoveAll(p => p == null);
+                string why = CheckOperation(o);
+                if (why != null) { Problems.Add($"{from}: {o?.key}: {why}"); continue; }
                 Operations.RemoveAll(x => string.Equals(x.key, o.key, StringComparison.OrdinalIgnoreCase));
                 Operations.Add(o);
             }
@@ -157,8 +186,52 @@ namespace GoF2Remake.Multiplayer
             e.hull = Mathf.Clamp(e.hull, 0.1f, 50f);
             e.guns = Mathf.Clamp(e.guns, 0.1f, 50f);
             e.winBonus = Mathf.Clamp(e.winBonus, 0f, 1f);
+            e.bonusHours = Mathf.Clamp(e.bonusHours, 0, 168);
+            e.weight = Mathf.Clamp(e.weight, 0, 100000);
+            if (!Finite(e.victoryMultiplier, 0, 10) || !Finite(e.defeatMultiplier, 0, 10) ||
+                !Finite(e.allianceBonus, 0, 10) || e.presenceSeconds < 0 || e.presenceSeconds > 10800 ||
+                e.creditCap < 0 || e.creditCap > 100000000 || e.renownCap < 0 || e.renownCap > 1000000 ||
+                e.tokenCap < 0 || e.tokenCap > 1000000 || e.pointsPerToken < 0 ||
+                !Reward(e.credits) || !Reward(e.creditsPerPoint) || !Reward(e.renown) || !Reward(e.renownPerPoint) || !Reward(e.tokens))
+                return "invalid event reward settings";
             e.title ??= e.key; e.text ??= ""; e.boss ??= ""; e.bossName ??= ""; e.graph ??= ""; e.settings ??= "";
             if (e.title.Length == 0) e.title = e.key;
+            return null;
+        }
+
+        static bool Finite(float x, float min, float max) => !float.IsNaN(x) && !float.IsInfinity(x) && x >= min && x <= max;
+        static bool Reward(int x) => x >= 0 && x <= 10000000;
+
+        public static string CheckOperation(WorldOperationDef o)
+        {
+            if (o == null || string.IsNullOrWhiteSpace(o.key) || o.phases == null || o.phases.Count == 0 || o.phases.Count > 64)
+                return "an operation requires a key and 1–64 phases";
+            if (!Finite(o.phaseDays, .25f, 365) || !Finite(o.restHours, 0, 8760) ||
+                !Finite(o.climaxDelayMinutes, 0, 10080) || o.climaxIntervalMinutes < 0 || o.climaxIntervalMinutes > 1440 ||
+                o.station < -1 || o.weight < 0 || o.weight > 100000 || o.rewardTiers < 1 || o.rewardTiers > 100 ||
+                o.topCount < 0 || o.topCount > 150 || !Finite(o.topMultiplier, 0, 10) || o.minimumContribution < 1 ||
+                !Reward(o.creditsPerTier) || !Reward(o.creditsPerShare) || !Reward(o.renownPerTier) ||
+                !Reward(o.renownPerShare) || !Reward(o.renownShareCap) || !Reward(o.tokensPerTier) ||
+                !Reward(o.tokensPerShare) || !Reward(o.tokensShareCap))
+                return "invalid operation timing, selection or reward settings";
+            foreach (var phase in o.phases)
+            {
+                if (phase == null) return "null phase";
+                phase.goal = (phase.goal ?? "").Trim().ToLowerInvariant();
+                if (phase.goal != "deliver" && phase.goal != "kills" && phase.goal != "pirates" &&
+                    phase.goal != "ore" && phase.goal != "missions" && phase.goal != "profit" && phase.goal != "fund")
+                    return "unknown goal " + phase.goal;
+                if (phase.target <= 0 || phase.item < -1 || !Finite(phase.hours, 0, 8760) ||
+                    !Finite(phase.rewardMultiplier, 0, 10)) return "invalid phase target, item, duration or reward";
+                if (!string.IsNullOrWhiteSpace(phase.itemKey))
+                {
+                    if (phase.goal != "deliver" || !Modding.ModContent.TryResolveItem(phase.itemKey, out int item))
+                        return "unknown delivery item " + phase.itemKey;
+                    phase.item = item;
+                }
+            }
+            o.title = string.IsNullOrEmpty(o.title) ? o.key : o.title;
+            o.text ??= ""; o.climax ??= "";
             return null;
         }
 
