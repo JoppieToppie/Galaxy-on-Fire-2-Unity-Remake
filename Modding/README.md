@@ -4237,3 +4237,4 @@ Space Lounge supply jobs request ore, commodities, or equipment based on shortag
 In an occupied orbit, a nearby A-Life combat patrol can intercept a raid on a miner or hauler. The raider engages the responding patrol while the civilian can continue its job. Background simulation resolves the same kind of interception when no player is watching. The patrol can take damage or be defeated.
 
 A-Life mining pilots choose from the Privateer Hernstein and Velasco and the Midorian Nuyang II. A hull must still have at least 75 t of cargo capacity and cost no more than 750,000 credits in the active database. Escorts and patrols use their faction fighter pools.
+A-Life news is exact-station local. Market deliveries and lost cargo appear at the destination market. Combat reports appear at the station whose orbit was affected. Existing news categories keep their original distribution.

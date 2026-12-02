@@ -146,7 +146,7 @@ namespace GoF2Remake.Multiplayer
         }
 
         internal bool Step(Route route, Func<int, bool> liveInterception, Func<int, int> roll,
-            Func<int, Pilot, Pilot, bool> patrolIntervenes = null)
+            Func<int, Pilot, Pilot, bool> patrolIntervenes = null, Action<Route, int> cargoLost = null)
         {
             if (NextId > TagLimit - FirstTag - 3) return false;
             var group = Groups.Find(g => g.Home == route.Home && g.Mine == route.Mine &&
@@ -180,9 +180,15 @@ namespace GoF2Remake.Multiplayer
                     group.Job = Task.Returning;
                     break;
                 case Task.Returning:
+                    int cargoAtRisk = group.Ore;
                     if (group.Interception && !group.EncounteredLive && group.Raider.Hull > 0 && group.Miner.Hull > 0 &&
                         patrolIntervenes?.Invoke(route.MineOrbit, group.Raider, group.Miner) != true)
                         ResolveInterception(group, roll);
+                    if (group.Miner.Hull == 0 && cargoAtRisk > 0)
+                    {
+                        group.Ore = 0;
+                        cargoLost?.Invoke(route, cargoAtRisk);
+                    }
                     group.Interception = group.EncounteredLive = false;
                     group.TransitHop = route.Inbound.Length > 0 ? 1 : 0;
                     group.Job = group.TransitHop > 0 ? Task.Inbound : Task.Arriving;
@@ -193,7 +199,11 @@ namespace GoF2Remake.Multiplayer
                     group.Job = Task.Arriving;
                     break;
                 case Task.Arriving:
-                    if (group.Miner.Hull == 0) group.Ore = 0;
+                    if (group.Miner.Hull == 0 && group.Ore > 0)
+                    {
+                        cargoLost?.Invoke(route, group.Ore);
+                        group.Ore = 0;
+                    }
                     group.Delivered += Math.Min(group.Ore, long.MaxValue - group.Delivered);
                     group.Ore = 0;
                     group.Job = Task.Recovering;

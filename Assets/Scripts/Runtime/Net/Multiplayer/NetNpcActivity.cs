@@ -132,7 +132,7 @@ namespace GoF2Remake.Multiplayer
             npcActivityDirty |= npcAmbientWorld.Step(Database.Shared, npcActivity, WarOrbitOccupied);
             PublishNpcRaidPressure();
             foreach (var route in npcActivityRoutes)
-                npcActivityDirty |= npcActivity.Step(route, tag => npcActivityBindings.TryGetValue(tag, out var entry) && entry.Live, limit => UnityEngine.Random.Range(0, limit), npcAmbientWorld.TryCoverRaid);
+                npcActivityDirty |= npcActivity.Step(route, tag => npcActivityBindings.TryGetValue(tag, out var entry) && entry.Live, limit => UnityEngine.Random.Range(0, limit), npcAmbientWorld.TryCoverRaid, NetNews.NpcCargoLost);
             BuildNpcActivityRoster();
             FlushNpcActivity();
             // Durable activity must reach disk before the economy consumes its cumulative deliveries.
@@ -142,8 +142,12 @@ namespace GoF2Remake.Multiplayer
                 var route = FindNpcActivityRoute(group);
                 if (route == null || route.OreItem < 0) continue;
                 string key = JsonConvert.SerializeObject(new[] { group.Home, group.Mine, group.Faction, group.Raiders });
-                if (AdvancedEconomyLedger.ReceiveNpcOre(route.HomeOrbit, route.OreItem, key, group.Delivered))
+                int received = AdvancedEconomyLedger.ReceiveNpcOre(route.HomeOrbit, route.OreItem, key, group.Delivered);
+                if (received > 0)
+                {
                     dirtyStock.Add(route.HomeOrbit);
+                    NetNews.NpcDelivery(route.HomeOrbit, route.OreItem, received);
+                }
             }
         }
 
@@ -289,12 +293,23 @@ namespace GoF2Remake.Multiplayer
             int hull = destroyed ? 0 : Mathf.Clamp(Mathf.RoundToInt(status.HullFraction * 100f), 1, 100);
             if (hull >= binding.Pilot.Hull) return;
             binding.Pilot.Hull = hull;
+            if (destroyed) PublishNpcLoss(binding.Orbit, binding.Pilot, binding.View);
             if (destroyed && binding.View.Ambient == NpcActivity.AmbientJob.Raid)
             {
                 npcActivity.RecordRaidDefeat(binding.Pilot.Tag);
                 PublishNpcRaidPressure();
             }
             npcActivityDirty = true;
+        }
+
+        internal static void PublishNpcLoss(int orbit, NpcActivity.Pilot pilot, NpcActivityView view)
+        {
+            if (view.Ambient == NpcActivity.AmbientJob.Raid || view.Role == 2)
+                NetNews.NpcLoss(orbit, pilot.Name, "Raider defeated");
+            else if (view.Ambient == NpcActivity.AmbientJob.Haul)
+                NetNews.NpcLoss(orbit, pilot.Name, "Hauler lost");
+            else if (view.Role == 0 && !view.Patrol)
+                NetNews.NpcLoss(orbit, pilot.Name, "Miner lost");
         }
 
         void FlushNpcActivity()

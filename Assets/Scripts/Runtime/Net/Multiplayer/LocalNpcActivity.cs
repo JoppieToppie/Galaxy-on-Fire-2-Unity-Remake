@@ -56,7 +56,7 @@ namespace GoF2Remake.Multiplayer
             nextStep = Time.time + 60f;
             world.Step(db, activity, Occupied);
             foreach (var route in routes)
-                activity.Step(route, tag => ranLive.Contains(tag), max => Random.Range(0, max), world.TryCoverRaid);
+                activity.Step(route, tag => ranLive.Contains(tag), max => Random.Range(0, max), world.TryCoverRaid, NetNews.NpcCargoLost);
             ranLive.Clear();
             Refresh(db);
             foreach (var group in activity.Groups)
@@ -65,7 +65,8 @@ namespace GoF2Remake.Multiplayer
                     r.Faction == group.Faction && r.Raiders == group.Raiders && r.Patrol == group.Patrol);
                 if (route == null || route.OreItem < 0) continue;
                 string key = JsonConvert.SerializeObject(new[] { group.Home, group.Mine, group.Faction, group.Raiders });
-                AdvancedEconomyLedger.ReceiveNpcOre(route.HomeOrbit, route.OreItem, key, group.Delivered);
+                int received = AdvancedEconomyLedger.ReceiveNpcOre(route.HomeOrbit, route.OreItem, key, group.Delivered);
+                if (received > 0) NetNews.NpcDelivery(route.HomeOrbit, route.OreItem, received);
             }
             AdvancedEconomyLedger.Flush();
         }
@@ -109,6 +110,7 @@ namespace GoF2Remake.Multiplayer
             int hull = destroyed ? 0 : Mathf.Clamp(Mathf.RoundToInt(ship.Target.HullFraction * 100f), 1, 100);
             if (hull >= entry.Pilot.Hull) return;
             entry.Pilot.Hull = hull;
+            if (destroyed) NetState.PublishNpcLoss(orbit, entry.Pilot, entry.View);
             if (destroyed && entry.View.Ambient == NpcActivity.AmbientJob.Raid)
                 activity.RecordRaidDefeat(entry.Pilot.Tag);
             Save();

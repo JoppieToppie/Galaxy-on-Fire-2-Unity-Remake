@@ -182,6 +182,12 @@ namespace GoF2Remake.Multiplayer
             return patrol != null && NpcActivity.PatrolIntercepts(raider, patrol.Pilot, limit => Random.Range(0, limit));
         }
 
+        static void ReportRaiderLoss(NpcActivity activity, int orbit, NpcActivity.Pilot raider)
+        {
+            activity.RecordRaidDefeat(raider.Tag);
+            NetNews.NpcLoss(orbit, raider.Name, "Raider defeated");
+        }
+
         bool ResolveAmbientSkirmish(NpcActivity activity, AmbientActivityOrbit orbit)
         {
             var raider = orbit.Ships.Find(s => s.Job == NpcActivity.AmbientJob.Raid && s.Pilot.Hull > 0);
@@ -193,13 +199,15 @@ namespace GoF2Remake.Multiplayer
             if (target == null || Random.value >= 0.2f) return false;
             if (target.Job == NpcActivity.AmbientJob.Haul && CoverWithPatrol(orbit, raider.Pilot, target.Pilot))
             {
-                if (raider.Pilot.Hull == 0) activity.RecordRaidDefeat(raider.Pilot.Tag);
+                if (raider.Pilot.Hull == 0) ReportRaiderLoss(activity, orbit.Station, raider.Pilot);
                 return true;
             }
             target.Pilot.Hull = Math.Max(0, target.Pilot.Hull - Random.Range(10, 36));
+            if (target.Job == NpcActivity.AmbientJob.Haul && target.Pilot.Hull == 0)
+                NetNews.NpcLoss(orbit.Station, target.Pilot.Name, "Hauler lost");
             if (target.Job == NpcActivity.AmbientJob.Patrol)
                 raider.Pilot.Hull = Math.Max(0, raider.Pilot.Hull - Random.Range(10, 36));
-            if (raider.Pilot.Hull == 0) activity.RecordRaidDefeat(raider.Pilot.Tag);
+            if (raider.Pilot.Hull == 0) ReportRaiderLoss(activity, orbit.Station, raider.Pilot);
             return true;
         }
     }
