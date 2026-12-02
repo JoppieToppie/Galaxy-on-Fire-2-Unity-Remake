@@ -133,6 +133,11 @@ namespace GoF2Remake.Data
                 if (!a.known) Session.AgentsTalkedTo++;
                 a.accepted = a.known = true;
             }
+            if (!a.accepted && a.HasMission && !Freelance.DynamicOfferCurrent(db, a.mission))
+            {
+                a.mission = AgentGenerator.CreateMission(db, a, station, a.offer == AgentOffer.Purchase);
+                a.textIds = PickTextIds(a);
+            }
             if (!a.known)
             {
                 Session.AgentsTalkedTo++;

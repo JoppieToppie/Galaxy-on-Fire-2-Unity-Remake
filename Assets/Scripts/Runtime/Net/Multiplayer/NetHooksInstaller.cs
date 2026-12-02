@@ -211,6 +211,7 @@ namespace GoF2Remake.Multiplayer
             SpaceHooks.GateJumped = NetPlayer.AnnounceGateJump;   // an NPC through the gate (TrafficGate)
             SpaceHooks.ProxiesProvider = () => Object.FindObjectsByType<NetProxy>();
             SpaceHooks.CratesProvider = () => Object.FindObjectsByType<NetCrate>();
+            SpaceHooks.NpcActivityTargetPosition = tag => (NetOrbit.Current ?? NetOrbit.LocalFreightOrbit)?.NpcActivityTargetPosition(tag);
             SpaceHooks.SharedOrbitProvider = () => NetGame.Active ? NetOrbit.Current : null;
             SpaceHooks.LevelBuilt = level =>
             {

@@ -203,7 +203,24 @@ namespace GoF2Remake.Multiplayer
         internal static void OnRefused(long netId, string reason)
         {
             NetChat.Notice(reason);
-            if (Freelance.Active && Freelance.Mission.netId == netId) Freelance.Discard();
+            if (Freelance.Active && Freelance.Mission.netId == netId)
+            {
+                var refused = Freelance.Mission;
+                if (refused.dynamicPurchase || refused.activityPirate != 0)
+                {
+                    Session.Credits += Freelance.UpFrontCost(refused);
+                    var stock = Session.RecentStations.Find(s => s.station == refused.clientStation);
+                    var agent = stock?.agents.Find(a => a != null && a.accepted && a.name == refused.clientName &&
+                        (refused.dynamicPurchase ? a.mission?.dynamicPurchase == true :
+                         a.mission?.activityPirate == refused.activityPirate));
+                    if (agent != null)
+                    {
+                        agent.accepted = false;
+                        agent.mission = AgentGenerator.CreateMission(NetGame.Db, agent, refused.clientStation, refused.dynamicPurchase);
+                    }
+                }
+                Freelance.Discard();
+            }
         }
 
         /// <summary>The Missions window's Discard: in a squad it ends the mission for everyone.</summary>

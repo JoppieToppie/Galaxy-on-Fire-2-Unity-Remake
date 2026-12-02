@@ -797,6 +797,14 @@ namespace GoF2Remake.World
             if (dead && !GoF2Remake.Data.NetSession.Active) return;
             if (GoF2Remake.Data.NetSession.Active && levelMs < 15000f && LowerRunnerHere()) { Demote(); return; }
             if (!level.StartSequenceOver) return;
+            if (mission.activityPirate != 0 && PlayerRoute == null &&
+                SpaceHooks.NpcActivityTargetPosition?.Invoke(mission.activityPirate) is Vector3 raidPosition)
+            {
+                MarkRoute(level.Layout.Unplace(OrbitScale.ToGame(raidPosition)));
+                PlayerRoute.name = Localization.Extra("npcActivityRaidWaypoint", "Pirate patrol");
+                RouteText = EncodeRoute(PlayerRoute);
+                level.Navigation?.SetRoute(PlayerRoute, true);
+            }
             // MGame::OnUpdate: dialogueEvent only once the level clock (MGame+0x48) is past 5000 ms.
             if (!briefed && !dead && levelMs > 5000f && Brief()) return;
             if (Failed()) { if (dead) Resolve(false); else Fail(); return; }

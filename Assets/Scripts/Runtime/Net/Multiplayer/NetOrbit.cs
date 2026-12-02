@@ -913,6 +913,16 @@ namespace GoF2Remake.Multiplayer
             else if (!Authority && runner == me) level.TakeOverNetAuthority();
         }
 
+        internal Vector3? NpcActivityTargetPosition(int tag)
+        {
+            var local = level.Traffic?.Ships.Find(ship => ship != null && !ship.Gone &&
+                ship.Spec.eventTag == tag && ship.Target?.Alive == true);
+            if (local != null) return local.Model.position;
+            var remote = NetProxy.Live.Find(proxy => proxy != null && proxy.IsSpawned &&
+                proxy.Station == Station && proxy.EventTag == tag && proxy.ScanVisible);
+            return remote?.ShownPosition;
+        }
+
         float localNpcActivityAt;
 
         void UpdateLocalNpcActivity()

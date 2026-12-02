@@ -103,6 +103,7 @@ namespace GoF2Remake.World
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static class SpaceHooks
     {
+        public static System.Func<int, UnityEngine.Vector3?> NpcActivityTargetPosition;
         // ---- the shared orbit (NetOrbit, NetPlayer, NetProxy, NetCrate, NetState) ----------------------------------------
 
         public static Func<IEnumerable<IOrbitPeer>> PeersProvider;

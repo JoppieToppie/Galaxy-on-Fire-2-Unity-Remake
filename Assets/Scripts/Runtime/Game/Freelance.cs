@@ -48,8 +48,22 @@ namespace GoF2Remake.Data
         // ---- accepting --------------------------------------------------------------------------------------
 
         /// <summary>The checks before the confirmation: free cargo for Courier (337), cabins for Passenger (338); null = ok.</summary>
+        public static bool DynamicOfferCurrent(Database db, FreelanceMission mission)
+        {
+            if (!mission.dynamicPurchase && mission.activityPirate == 0) return true;
+            if (!Settings.NpcActivityEnabled) return false;
+            if (mission.activityPirate != 0)
+                return GameHooks.LocalPirateDefeated?.Invoke(mission.activityPirate) != true;
+            var stock = Session.RecentStations.Find(s => s.station == mission.target);
+            int available = stock?.items.Find(row => row.item == mission.good)?.amount ?? 0;
+            return mission.amount > 0 &&
+                AgentGenerator.RequestedSupply(db, mission.target, db.Item(mission.good), available) >= mission.amount;
+        }
+
         public static string AcceptRefusal(Database db, FreelanceMission m)
         {
+            if (!DynamicOfferCurrent(db, m))
+                return Localization.Extra("npcActivityStaleOffer", "Local conditions have changed. Ask again for current work.");
             string squad = GameHooks.SquadAcceptRefusal?.Invoke();   // multiplayer: the whole squad docked here
             if (squad != null) return squad;
             // Remake single player: an event graph's bar mission is the player's one mission too.

@@ -80,6 +80,25 @@ namespace GoF2Remake.Multiplayer
 
         string NpcActivityPath => Path.Combine(NetProfiles.Folder, "npc-activity.json");
 
+        NpcActivity ReadNpcActivitySnapshot()
+        {
+            if (!NetProfiles.Enabled) return new NpcActivity();
+            string path = NpcActivityPath;
+            if (!File.Exists(path) && !File.Exists(path + ".bak")) return new NpcActivity();
+            try
+            {
+                return NpcActivity.Read(File.ReadAllText(path));
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is JsonException)
+            {
+                if (!File.Exists(path + ".bak")) throw;
+                var restored = NpcActivity.Read(File.ReadAllText(path + ".bak"));
+                Debug.LogWarning($"A-Life recovered its previous snapshot: {e.Message}");
+                npcActivityDirty = true;
+                return restored;
+            }
+        }
+
         void TickNpcActivity()
         {
             if (!Settings.NpcActivityEnabled || Time.unscaledTime < nextNpcActivityAt) return;
@@ -92,9 +111,7 @@ namespace GoF2Remake.Multiplayer
                 if (npcActivityRoutes.Count == 0 && !TrafficPlan.ManagedAmbientTraffic) return;
                 try
                 {
-                    npcActivity = NetProfiles.Enabled && File.Exists(NpcActivityPath)
-                        ? NpcActivity.Read(File.ReadAllText(NpcActivityPath))
-                        : new NpcActivity();
+                    npcActivity = ReadNpcActivitySnapshot();
                     npcActivityDirty |= npcAmbientWorld.Step(Database.Shared, npcActivity, WarOrbitOccupied);
                     PublishNpcRaidPressure();
                     BuildNpcActivityRoster();
@@ -166,14 +183,14 @@ namespace GoF2Remake.Multiplayer
         internal static bool BuildNpcActivityViews(Database db, NpcActivity activity, List<NpcActivity.Route> routes,
             NpcAmbientWorld ambientWorld, Action<NpcActivity.Pilot, int, NpcActivityView> accept)
         {
-            int slot = 0;
+            var slotsByOrbit = new Dictionary<int, int>();
             bool changed = false;
             foreach (var group in activity.Groups)
             {
                 var route = routes.Find(r => r.Home == group.Home && r.Mine == group.Mine &&
                     r.Faction == group.Faction && r.Raiders == group.Raiders && r.Patrol == group.Patrol);
                 if (route == null || group.Job == NpcActivity.Task.Recovering) continue;
-                int orbit = group.Job == NpcActivity.Task.Mining || group.Job == NpcActivity.Task.Returning ? route.MineOrbit : route.HomeOrbit;
+                int orbit = NpcActivity.GroupOrbit(group, route);
                 bool raid = group.Job == NpcActivity.Task.Returning && group.Interception && group.Raider.Hull > 0;
                 Add(group.Miner, orbit, group.Job, 0, 0, group.Patrol);
                 Add(group.Escort, orbit, group.Job, 1, group.Miner.Hull > 0 ? group.Miner.Tag : 0, group.Patrol);
@@ -198,10 +215,12 @@ namespace GoF2Remake.Multiplayer
                     pilot.Ship = ModContent.FreightShipKey(hull);
                     changed = true;
                 }
+                slotsByOrbit.TryGetValue(orbit, out int slot);
+                slotsByOrbit[orbit] = slot + 1;
                 accept(pilot, orbit, new NpcActivityView
                 {
                     Tag = pilot.Tag, Race = race, Ship = hull, Name = pilot.Name, Hull = pilot.Hull,
-                    Role = role, Leader = leader, Job = job, Slot = slot++, Patrol = patrol, Ambient = ambient
+                    Role = role, Leader = leader, Job = job, Slot = slot, Patrol = patrol, Ambient = ambient
                 });
             }
         }
@@ -283,7 +302,9 @@ namespace GoF2Remake.Multiplayer
                         string raiders = ModJson.Get(row, "raiders") == null ? null : NpcActivityRace(row, "raiders", mod);
                         string home = NpcActivityStation(row, "home", mod, db, out int homeOrbit);
                         string mine = NpcActivityStation(row, "mine", mod, db, out int mineOrbit);
-                        if (homeOrbit == mineOrbit || faction == raiders || !NpcGateReachable(db, homeOrbit, mineOrbit) || !NpcGateReachable(db, mineOrbit, homeOrbit))
+                        var outbound = NpcGatePath(db, homeOrbit, mineOrbit);
+                        var inbound = NpcGatePath(db, mineOrbit, homeOrbit);
+                        if (homeOrbit == mineOrbit || faction == raiders || outbound == null || inbound == null)
                             throw new ModJsonException("A route needs two gate-connected orbits and any raider faction must differ from the miner faction.");
                         bool patrol = ModJson.Bool(row, "patrol", false, NpcActivityOptions);
                         int oreItem = NpcActivityOre(row, mod, db);
@@ -291,7 +312,7 @@ namespace GoF2Remake.Multiplayer
                         var route = new NpcActivity.Route
                         {
                             Home = home, Mine = mine, Faction = faction, Raiders = raiders,
-                            HomeOrbit = homeOrbit, MineOrbit = mineOrbit, OreItem = oreItem, Patrol = patrol
+                            HomeOrbit = homeOrbit, MineOrbit = mineOrbit, OreItem = oreItem, Patrol = patrol, Outbound = outbound, Inbound = inbound
                         };
                         if (!parsed.Exists(r => SameNpcActivityRoute(r, route))) parsed.Add(route);
                     }
@@ -307,28 +328,42 @@ namespace GoF2Remake.Multiplayer
             return routes;
         }
 
-        static bool NpcGateReachable(Database db, int homeOrbit, int destinationOrbit)
+        // Endpoints are represented by departure/arrival phases. Each intermediate gate gets a simulation step of its own.
+        internal static int[] NpcGatePath(Database db, int homeOrbit, int destinationOrbit)
         {
             int from = Shop.SystemOf(db, homeOrbit), destination = Shop.SystemOf(db, destinationOrbit);
-            var source = db.Systems.Find(system => system.index == from);
-            var target = db.Systems.Find(system => system.index == destination);
-            if (source?.jumpRoutesTo == null || source.jumpRoutesTo.Count == 0 ||
-                target?.jumpRoutesTo == null || target.jumpRoutesTo.Count == 0) return false;
+            var systems = new Dictionary<int, SystemData>();
+            foreach (var system in db.Systems) systems[system.index] = system;
+            if (!systems.TryGetValue(from, out var source) || !systems.TryGetValue(destination, out var target) ||
+                source.jumpRoutesTo == null || source.jumpRoutesTo.Count == 0 ||
+                target.jumpRoutesTo == null || target.jumpRoutesTo.Count == 0) return null;
             var pending = new Queue<int>();
-            var seen = new HashSet<int> { from };
+            var previous = new Dictionary<int, int> { [from] = from };
             pending.Enqueue(from);
             while (pending.Count > 0)
             {
                 int node = pending.Dequeue();
-                if (node == destination) return true;
-                var links = db.Systems.Find(s => s.index == node)?.jumpRoutesTo;
+                if (node == destination)
+                {
+                    var path = new List<int>();
+                    for (int hop = node == from ? from : previous[node]; hop != from; hop = previous[hop])
+                        path.Add(systems[hop].jumpgateStation);
+                    path.Reverse();
+                    return path.ToArray();
+                }
+                var links = systems[node].jumpRoutesTo;
                 if (links == null) continue;
                 foreach (int link in links)
-                    if (seen.Add(link)) pending.Enqueue(link);
+                {
+                    if (previous.ContainsKey(link) || !systems.TryGetValue(link, out var neighbour)) continue;
+                    if (link != destination && (neighbour.stations?.Contains(neighbour.jumpgateStation) != true ||
+                        ModWorld.NoTraffic(neighbour.index))) continue;
+                    previous.Add(link, node);
+                    pending.Enqueue(link);
+                }
             }
-            return false;
+            return null;
         }
-
         static bool SameNpcActivityRoute(NpcActivity.Route a, NpcActivity.Route b) =>
             a.Home == b.Home && a.Mine == b.Mine && a.Faction == b.Faction && a.Raiders == b.Raiders && a.Patrol == b.Patrol;
 

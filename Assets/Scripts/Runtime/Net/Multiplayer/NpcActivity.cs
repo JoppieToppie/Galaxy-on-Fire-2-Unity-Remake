@@ -11,7 +11,7 @@ namespace GoF2Remake.Multiplayer
         internal const int TagLimit = 500000000;
         internal static bool IsTag(int tag) => tag > FirstTag && tag < TagLimit;
 
-        internal enum Task { Departing, Mining, Returning, Recovering, Arriving }
+        internal enum Task { Departing, Mining, Returning, Recovering, Arriving, Inbound }
 
         internal sealed class Pilot
         {
@@ -48,6 +48,7 @@ namespace GoF2Remake.Multiplayer
             public Task Job;
             public bool Interception;
             public bool EncounteredLive;
+            public int TransitHop;
             public int Ore;
             public long Delivered;
         }
@@ -62,6 +63,7 @@ namespace GoF2Remake.Multiplayer
             public int HomeOrbit;
             public int MineOrbit;
             public int OreItem = -1;
+            public int[] Outbound = Array.Empty<int>(), Inbound = Array.Empty<int>();
         }
 
         internal enum AmbientJob { Patrol = 1, Haul, Raid }
@@ -106,7 +108,7 @@ namespace GoF2Remake.Multiplayer
             {
                 if (group == null || string.IsNullOrEmpty(group.Home) || string.IsNullOrEmpty(group.Mine) ||
                     string.IsNullOrEmpty(group.Faction) || (group.Interception && group.Raider == null) || !Enum.IsDefined(typeof(Task), group.Job) ||
-                    group.Miner == null || group.Escort == null || group.Ore < 0 || group.Ore > 15 || group.Delivered < 0)
+                    group.Miner == null || group.Escort == null || group.TransitHop < 0 || group.Ore < 0 || group.Ore > 15 || group.Delivered < 0)
                     throw new JsonSerializationException("Invalid NPC activity group.");
 
                 foreach (var pilot in new[] { group.Miner, group.Escort, group.Raider })
@@ -133,6 +135,16 @@ namespace GoF2Remake.Multiplayer
 
         internal string Snapshot() => JsonConvert.SerializeObject(this, Formatting.Indented);
 
+        internal static int GroupOrbit(Group group, Route route)
+        {
+            if (group.Job == Task.Departing)
+                return group.TransitHop > 0 && group.TransitHop <= route.Outbound.Length
+                    ? route.Outbound[group.TransitHop - 1] : route.HomeOrbit;
+            if (group.Job == Task.Inbound && group.TransitHop > 0 && group.TransitHop <= route.Inbound.Length)
+                return route.Inbound[group.TransitHop - 1];
+            return group.Job == Task.Mining || group.Job == Task.Returning ? route.MineOrbit : route.HomeOrbit;
+        }
+
         internal bool Step(Route route, Func<int, bool> liveInterception, Func<int, int> roll)
         {
             if (NextId > TagLimit - FirstTag - 3) return false;
@@ -152,6 +164,8 @@ namespace GoF2Remake.Multiplayer
             switch (group.Job)
             {
                 case Task.Departing:
+                    if (++group.TransitHop <= route.Outbound.Length) break;
+                    group.TransitHop = 0;
                     group.Job = Task.Mining;
                     break;
                 case Task.Mining:
@@ -167,6 +181,12 @@ namespace GoF2Remake.Multiplayer
                 case Task.Returning:
                     if (group.Interception && !group.EncounteredLive) ResolveInterception(group, roll);
                     group.Interception = group.EncounteredLive = false;
+                    group.TransitHop = route.Inbound.Length > 0 ? 1 : 0;
+                    group.Job = group.TransitHop > 0 ? Task.Inbound : Task.Arriving;
+                    break;
+                case Task.Inbound:
+                    if (++group.TransitHop <= route.Inbound.Length) break;
+                    group.TransitHop = 0;
                     group.Job = Task.Arriving;
                     break;
                 case Task.Arriving:
