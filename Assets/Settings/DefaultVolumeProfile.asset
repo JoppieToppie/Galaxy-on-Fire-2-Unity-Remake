@@ -194,7 +194,8 @@ MonoBehaviour:
     m_Value: 0
   fixedExposure:
     m_OverrideState: 1
-    m_Value: 0
+    m_Value: -1.6514962
+  m_Version: 1
 --- !u!114 &-7750755424749557576
 MonoBehaviour:
   m_ObjectHideFlags: 3

@@ -1,0 +1,53 @@
+{
+    "name": "Unity.XR.OpenXR.Editor",
+    "rootNamespace": "UnityEditor.XR.OpenXR",
+    "references": [
+        "Unity.XR.Management",
+        "Unity.XR.Management.Editor",
+        "Unity.XR.OpenXR",
+        "Unity.InputSystem",
+        "Unity.XR.CoreUtils.Editor"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [
+        {
+            "name": "com.unity.xr.management",
+            "expression": "3.2.0",
+            "define": "XR_MGMT_3_2_0_OR_NEWER"
+        },
+        {
+            "name": "com.unity.xr.management",
+            "expression": "[0.0.0,4.1.0]",
+            "define": "XR_MGMT_4_1_0_OR_OLDER"
+        },
+        {
+            "name": "com.unity.xr.management",
+            "expression": "4.4.0",
+            "define": "XR_MGMT_4_4_0_OR_NEWER"
+        },
+        {
+            "name": "com.unity.xr.compositionlayers",
+            "expression": "1.0.0",
+            "define": "XR_COMPOSITION_LAYERS"
+        },
+        {
+            "name": "Unity",
+            "expression": "6000.5.0a9",
+            "define": "LIFECYCLE_APIS_AVAILABLE"
+        },
+        {
+            "name": "com.unity.xr.management",
+            "expression": "4.7.0",
+            "define": "XRM_4_7_0_OR_NEWER"
+        }
+    ],
+    "noEngineReferences": false
+}

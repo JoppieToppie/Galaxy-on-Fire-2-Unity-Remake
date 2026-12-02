@@ -300,7 +300,7 @@ namespace GoF2Remake.UI
             ShowLive(s, true);
             float until = Time.realtimeSinceStartup + WarmupSeconds;
             while (Time.realtimeSinceStartup < until) yield return null;
-            SpaceLevel level = s.scene == "Space" ? FindFirstObjectByType<SpaceLevel>() : null;
+            SpaceLevel level = s.scene == "Space" ? FindAnyObjectByType<SpaceLevel>() : null;
             if (s.spawn != null && level != null)
             {
                 UnityEngine.Random.InitState(Seed);

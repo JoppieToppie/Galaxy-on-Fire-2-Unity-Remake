@@ -247,7 +247,7 @@ namespace GoF2Remake.Modding
         {
             byFullName = new Dictionary<string, Type>(StringComparer.Ordinal);
             byShortName = new Dictionary<string, List<Type>>(StringComparer.Ordinal);
-            foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+            foreach (var asm in UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies())
             {
                 string n = asm.GetName().Name;
                 if (!GameAssemblies.Contains(n) && !n.StartsWith("UnityEngine", StringComparison.Ordinal) && !n.StartsWith("Unity.", StringComparison.Ordinal)) continue;

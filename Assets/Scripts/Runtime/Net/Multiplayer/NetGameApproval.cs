@@ -34,10 +34,9 @@ namespace GoF2Remake.Multiplayer
         {
             string clean = CleanPassword(password);
             if (clean.Length == 0) return "";
-            using var kdf = new System.Security.Cryptography.Rfc2898DeriveBytes(System.Text.Encoding.UTF8.GetBytes(clean),
-                System.Text.Encoding.UTF8.GetBytes("GoF2Remake session password v1"), ProofIterations,
-                System.Security.Cryptography.HashAlgorithmName.SHA256);
-            return "p1:" + Convert.ToBase64String(kdf.GetBytes(32));
+            return "p1:" + Convert.ToBase64String(System.Security.Cryptography.Rfc2898DeriveBytes.Pbkdf2(
+                System.Text.Encoding.UTF8.GetBytes(clean), System.Text.Encoding.UTF8.GetBytes("GoF2Remake session password v1"),
+                ProofIterations, System.Security.Cryptography.HashAlgorithmName.SHA256, 32));
         }
         /// <summary>The host's password's proof, worked out once per password (a flood of joins costs the server no PBKDF2).</summary>
         static string ExpectedProof()

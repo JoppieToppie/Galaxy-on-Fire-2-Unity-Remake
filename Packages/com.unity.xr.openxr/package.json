@@ -1,0 +1,65 @@
+{
+  "name": "com.unity.xr.openxr",
+  "displayName": "OpenXR Plugin",
+  "version": "1.19.0",
+  "unity": "6000.0",
+  "description": "OpenXR is an open, royalty-free standard developed by Khronos that aims to simplify AR/VR development by allowing developers to target a wide range of AR/VR devices. Use this plug-in to enable OpenXR in XR Plug-in Management.",
+  "keywords": [
+    "openxr",
+    "xr",
+    "reality",
+    "xreditorsubsystem"
+  ],
+  "dependencies": {
+    "com.unity.xr.management": "4.4.0",
+    "com.unity.xr.legacyinputhelpers": "2.1.2",
+    "com.unity.inputsystem": "1.6.3",
+    "com.unity.xr.core-utils": "2.3.0",
+    "com.unity.modules.androidjni": "1.0.0",
+    "com.unity.modules.xr": "1.0.0"
+  },
+  "samples": [
+    {
+      "displayName": "Starter Assets",
+      "description": "Common assets required by OpenXR Samples, allowing for core interaction and navigation between samples.",
+      "path": "Samples~/StarterAssets"
+    },
+    {
+      "displayName": "Controller",
+      "description": "Basic sample showing how to create and reference OpenXR action maps with the new input system.\nRequires the OpenXR Starter Assets to be imported to function properly.",
+      "path": "Samples~/Controller"
+    },
+    {
+      "displayName": "Graphics",
+      "description": "Sample showcasing several XR-specific graphics options. \nRequires the OpenXR Starter Assets to be imported to function properly.",
+      "path": "Samples~/Graphics"
+    },
+    {
+      "displayName": "Tracking Origin",
+      "description": "Demonstrates how the different tracking origin modes function, as well as options available to each mode.\nRequires the OpenXR Starter Assets to be imported to function properly.",
+      "path": "Samples~/TrackingOrigin"
+    },
+    {
+      "displayName": "Meshing Subsystem Feature",
+      "description": "Shows a teapot mesh generated from native mesh subsystem with physics baked in the background.",
+      "path": "Samples~/MeshingFeature"
+    },
+    {
+      "displayName": "Custom Composition Layer Feature",
+      "description": "Demonstrates how to add support for a custom composition layer type.",
+      "path": "Samples~/CustomCompositionLayerFeature"
+    }
+  ],
+  "_upm": {
+    "changelog": "### Added\n\n### Changed\n\n* Changed static image layers that use a single texture for both eyes to stop acquiring a new swapchain image every frame once their images are written, removing per-frame swapchain work for layers whose content doesn't change.\n\n### Deprecated\n\n### Removed\n\n* Removed incorrect validation rules that used upscaling.\n\n### Fixed\n\n* Fixed a build asset version error that would sometimes appear for the openxrpackagesettings.asset when upgrading the OpenXR package.\n* Fixed issue in the Sample Starter Assets where the right hand would not be visible.\n* Fixed Symmetric Projection being silently disabled on runtimes that do not support the `XR_FB_foveation` and `XR_FB_foveation_configuration` extensions. This dependency was removed in 1.13.0 but was reintroduced when Symmetric Projection was moved into an extension. `XR_FB_foveation`, `XR_FB_foveation_configuration` and `XR_FB_swapchain_update_state` are no longer enabled by default, and are only enabled when a feature such as Foveated Rendering requests them.\n* Fixed a desync that could happen between depth imageRect size and color imageRect size.\n* Fixed static composition layers flickering between old frames when their texture content was updated with the Source Textures **Dynamic Texture** option turned off at runtime.\n* Fixed `CopyFromSource` mipmapped composition layers appearing upside down and mirrored on graphics APIs whose texture coordinates start at the top (such as Direct3D and Vulkan).\n* Fixed issue in the Sample Starter Assets to properly navigate scenes using the scene navigator.\n* Fixed an issue where OpenXR Plug-in would save changes to all assets in your project on domain reloads, when it should have only saved changes to its OpenXR Settings asset.\n* Fixed incorrect left and right eye poses reported by the HMD while the head was moving. Eye positions did not follow the head's rotation, and eye rotations were wrong on devices whose views are rotated relative to the head.\n\n### Security"
+  },
+  "upmCi": {
+    "footprint": "7c692959adb886008e12584c31be326d7b019427"
+  },
+  "documentationUrl": "https://docs.unity3d.com/Packages/com.unity.xr.openxr@1.19/manual/index.html",
+  "repository": {
+    "url": "https://github.cds.internal.unity3d.com/unity/xr.git",
+    "type": "git",
+    "revision": "21671009324b04a5cf766def6620556e1692d5c4"
+  }
+}
