@@ -21,6 +21,8 @@ namespace GoF2Remake.Multiplayer
             public string Station, Race, Ship;
             public int Role, Slot, Tag, Hull;
             public long ReplaceAt;
+            public int MiningPhase, MiningSeconds;
+            public readonly List<MiningCargo> MiningCargo = new List<MiningCargo>();
         }
 
         sealed class LifeRoster
@@ -59,6 +61,7 @@ namespace GoF2Remake.Multiplayer
             actor.Tag = life.NextTag++;
             actor.Hull = 65535;
             actor.ReplaceAt = 0;
+            ResetMiningActor(actor);
             actor.Race = ModRaces.Get(race)?.key ?? race.ToString(System.Globalization.CultureInfo.InvariantCulture);
             actor.Ship = ModContent.FreightShipKey(ship) ?? ship.ToString(System.Globalization.CultureInfo.InvariantCulture);
             dirty = true;
@@ -110,16 +113,6 @@ namespace GoF2Remake.Multiplayer
             TickPirateCrews(db, now);
         }
 
-        // Managed ore output is the mining assignment's delivery, not a second source of stock.
-        internal static bool LifeAllowsProduction(Database db, int station, int item)
-        {
-            if (!LifeActive || !ModAdvancedEconomy.LifeMining || !LifeOrbit(db, station)) return true;
-            var actor = life.Actors.Find(a => a.Station == PilotStation(station) && a.Role == MinerRole);
-            if (actor == null || actor.Hull > 0) return true;
-            var layout = OrbitLayout.Build(db, station);
-            return !OrbitLayout.OreProbabilities(db, layout).Any(o => o.item == item && o.p > 0);
-        }
-
         internal static string LifeManifest(int orbit)
         {
             if (!LifeActive || WritesBlocked) return null;
@@ -138,7 +131,7 @@ namespace GoF2Remake.Multiplayer
             {
                 if (!ModRaces.TryResolve(actor.Race, null, out int race) ||
                     !ModContent.TryResolveShip(actor.Ship, out int ship) || db.Ship(ship) == null) continue;
-                rows.Add($"{actor.Tag},{actor.Role},{actor.Slot},{race},{ship},{actor.Hull}");
+                rows.Add($"{actor.Tag},{actor.Role},{actor.Slot},{race},{ship},{actor.Hull},{actor.MiningPhase},{MiningAmount(actor)},{actor.MiningSeconds}");
             }
             Flush(true);
             return dirty ? null : string.Join(";", rows);
@@ -152,7 +145,11 @@ namespace GoF2Remake.Multiplayer
             if (actor == null || actor.Hull == 0 || actor.Hull == hull ||
                 !ModRaces.TryResolve(actor.Race, null, out int expectedRace) || expectedRace != race) return;
             actor.Hull = hull;
-            if (hull == 0) actor.ReplaceAt = DateTime.UtcNow.AddSeconds(ModAdvancedEconomy.LifeReplacementSeconds).Ticks;
+            if (hull == 0)
+            {
+                actor.ReplaceAt = DateTime.UtcNow.AddSeconds(ModAdvancedEconomy.LifeReplacementSeconds).Ticks;
+                ResetMiningActor(actor);
+            }
             dirty = true;
             if (hull == 0)
             {
@@ -186,8 +183,10 @@ namespace GoF2Remake.Multiplayer
                     !slots.Add((station, role, slot)) || hull < 0 || hull > 65535 || replaceAt < 0 ||
                     replaceAt > DateTime.MaxValue.Ticks || (hull == 0) != (replaceAt > 0))
                     throw new JsonException("Invalid or duplicate A-Life actor.");
-                roster.Actors.Add(new LifeActor { Station = station, Race = race, Ship = ship, Tag = tag, Role = role,
-                    Slot = slot, Hull = hull, ReplaceAt = replaceAt });
+                var actor = new LifeActor { Station = station, Race = race, Ship = ship, Tag = tag, Role = role,
+                    Slot = slot, Hull = hull, ReplaceAt = replaceAt };
+                ReadMiningState(row, actor);
+                roster.Actors.Add(actor);
             }
             ReadPirateCrews(root, roster, cargo);
             return roster;
@@ -196,8 +195,7 @@ namespace GoF2Remake.Multiplayer
         static void WriteLifeRoster(JObject root)
         {
             root["nextLifeTag"] = life.NextTag;
-            root["lifeActors"] = new JArray(life.Actors.Select(a => new JObject { ["station"] = a.Station, ["race"] = a.Race,
-                ["ship"] = a.Ship, ["tag"] = a.Tag, ["role"] = a.Role, ["slot"] = a.Slot, ["hull"] = a.Hull, ["replaceAt"] = a.ReplaceAt }));
+            root["lifeActors"] = new JArray(life.Actors.Select(LifeActorRow));
             WritePirateCrews(root);
         }
     }

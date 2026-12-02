@@ -26,6 +26,7 @@ namespace GoF2Remake.Modding
         public static int LifePatrolsPerOrbit { get; private set; } = 2;
         public static int LifeReplacementSeconds { get; private set; } = 300;
         public static bool LifeMining { get; private set; }
+        public static int LifeMiningTravelSeconds { get; private set; } = 60;
         public static int LifePirateCrewsPerBase { get; private set; } = 2;
         public static int LifeEscortReward { get; private set; } = 5000;
         public static int LifeEscortSeconds { get; private set; } = 20;
@@ -402,7 +403,7 @@ namespace GoF2Remake.Modding
             ScarcityMarkup = 100; SurplusDiscount = 30; WarMarkup = 50; TransportPerHop = 5; SellSpread = 0;
             AutoCapacity = 100; AutoWarLoss = 0; TicksPerHop = 1; MaxAutoHops = 8;
             PersistentNpcLife = LifeMining = false; LifePatrolsPerOrbit = 2; LifeReplacementSeconds = 300; LifePirateCrewsPerBase = 2;
-            LifeEscortReward = 5000; LifeEscortSeconds = 20; LifeEscortRangeKm = 3;
+            LifeEscortReward = 5000; LifeEscortSeconds = 20; LifeEscortRangeKm = 3; LifeMiningTravelSeconds = 60;
             PhysicalFreight = false; RhinoCapacity = 2500; CormorantCapacity = 400;
             FreightPerOrbit = 4; FreightSalvagePercent = 25; RhinoShip = 51; CormorantShip = 36;
             RhinoFreightSpeedPercent = 75; CormorantFreightSpeedPercent = 125;
@@ -460,6 +461,7 @@ namespace GoF2Remake.Modding
             bool physical = ModJson.Bool(o, "physicalFreight", false, File);
             bool life = ModJson.Bool(o, "persistentNpcLife", false, File);
             bool mining = ModJson.Bool(o, "lifeMining", true, File);
+            int miningTravel = Math.Clamp(ModJson.Int(o, "lifeMiningTravelSeconds", 60, File), 10, 600);
             int pirateCrews = Math.Clamp(ModJson.Int(o, "lifePirateCrewsPerBase", 2, File), 0, 8);
             int escortReward = Math.Clamp(ModJson.Int(o, "lifeEscortReward", 5000, File), 0, 1000000);
             int escortSeconds = Math.Clamp(ModJson.Int(o, "lifeEscortSeconds", 20, File), 5, 300);
@@ -699,7 +701,8 @@ namespace GoF2Remake.Modding
             if (physical && trade && save)
             {
                 if (life) { PersistentNpcLife = true; LifeMining = mining; LifePatrolsPerOrbit = patrols; LifeReplacementSeconds = replacement; LifePirateCrewsPerBase = pirateCrews;
-                    LifeEscortReward = escortReward; LifeEscortSeconds = escortSeconds; LifeEscortRangeKm = escortRange; }
+                    LifeEscortReward = escortReward; LifeEscortSeconds = escortSeconds; LifeEscortRangeKm = escortRange;
+                    LifeMiningTravelSeconds = miningTravel; }
                 PhysicalFreight = true; RhinoCapacity = largeFreight; CormorantCapacity = smallFreight;
                 FreightPerOrbit = freightLimit; FreightSalvagePercent = freightSalvage; RhinoShip = rhinoShip; CormorantShip = cormorantShip;
                 RhinoFreightSpeedPercent = rhinoSpeed; CormorantFreightSpeedPercent = cormorantSpeed;

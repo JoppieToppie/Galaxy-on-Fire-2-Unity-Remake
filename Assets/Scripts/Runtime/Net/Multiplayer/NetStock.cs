@@ -751,6 +751,8 @@ namespace GoF2Remake.Multiplayer
                 }
                 var changed = new HashSet<int>();
                 if (dispatchDue || economyDue) AdvancedEconomyLedger.TickLife(db);
+                if (freightDue) AdvancedEconomyLedger.TickMining(db, Participates, changed);
+                if (economyDue) AdvancedEconomyLedger.PrepareMiningBatches(db, Participates);
                 var diagnosticTimer = economyDue || dispatchDue ? System.Diagnostics.Stopwatch.StartNew() : null;
                 int diagnosticRows = 0, diagnosticShort = 0, diagnosticEmpty = 0;
                 long diagnosticNetFlow = 0;

@@ -259,7 +259,7 @@ namespace GoF2Remake.Multiplayer
         {
             balances.Clear();
             live.Clear();
-            shipments.Clear(); idlePilots.Clear(); life = new LifeRoster(); freightNews.Clear(); rescueRewards.Clear(); distressSent.Clear(); nextDistress.Clear(); nextRescueSettlement = 0;
+            shipments.Clear(); idlePilots.Clear(); life = new LifeRoster(); miningManaged.Clear(); freightNews.Clear(); rescueRewards.Clear(); distressSent.Clear(); nextDistress.Clear(); nextRescueSettlement = 0;
             wrecks.Clear(); pendingFreightLosses.Clear(); nextLossRetry = 0;
             loaded = dirty = readFailed = false;
             path = null;

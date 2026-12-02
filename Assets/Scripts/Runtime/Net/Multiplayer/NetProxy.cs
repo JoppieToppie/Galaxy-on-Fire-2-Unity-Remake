@@ -63,9 +63,11 @@ namespace GoF2Remake.Multiplayer
         // Server-only index; the owner's spec may arrive after the network spawn.
         static readonly HashSet<NetProxy> freightProxies = new HashSet<NetProxy>();
         internal static IEnumerable<NetProxy> FreightProxies => freightProxies;
+        static readonly HashSet<NetProxy> lifeProxies = new HashSet<NetProxy>();
+        internal static IEnumerable<NetProxy> LifeProxies => lifeProxies;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetFreightProxies() => freightProxies.Clear();
+        static void ResetFreightProxies() { freightProxies.Clear(); lifeProxies.Clear(); }
 
         void FreightSpecChanged(FixedString4096Bytes before, FixedString4096Bytes after)
         {
@@ -77,6 +79,8 @@ namespace GoF2Remake.Multiplayer
         {
             if (IsServer && Modding.ModAdvancedEconomy.IsFreightTag(EventTag)) freightProxies.Add(this);
             else freightProxies.Remove(this);
+            if (IsServer && AdvancedEconomyLedger.IsLifeTag(EventTag)) lifeProxies.Add(this);
+            else lifeProxies.Remove(this);
         }
         int boxesFor = -1;
 
@@ -568,6 +572,7 @@ namespace GoF2Remake.Multiplayer
             status.OnValueChanged -= ReportFactionWarCasualty;
             spec.OnValueChanged -= FreightSpecChanged;
             freightProxies.Remove(this);
+            lifeProxies.Remove(this);
             NetPoses.Unregister(this);
             Live.Remove(this);
             if (onSpecChanged != null) spec.OnValueChanged -= onSpecChanged;

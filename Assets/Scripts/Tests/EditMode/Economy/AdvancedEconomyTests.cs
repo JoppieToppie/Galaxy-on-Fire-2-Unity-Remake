@@ -8,6 +8,26 @@ namespace GoF2Remake.Tests
 {
     public class AdvancedEconomyTests
     {
+        [Test]
+        public void MiningSnapshotRequiresAnActiveHaulerAndUniqueCargo()
+        {
+            const string prefix = "{\"version\":1,\"rows\":[],\"nextLifeTag\":300000001,\"lifeActors\":[";
+            const string miner = "{\"station\":\"1\",\"race\":\"0\",\"ship\":\"15\",\"tag\":300000000,\"role\":2,\"slot\":0,\"hull\":65535,\"replaceAt\":0,\"miningPhase\":1,\"miningSeconds\":60,\"miningCargo\":[{\"item\":\"154\",\"amount\":20}]}";
+            Assert.IsTrue(AdvancedEconomyLedger.ValidateJournalSnapshot(prefix + miner + "]}"));
+            Assert.IsFalse(AdvancedEconomyLedger.ValidateJournalSnapshot(prefix + miner.Replace("\"role\":2", "\"role\":1") + "]}"));
+            Assert.IsFalse(AdvancedEconomyLedger.ValidateJournalSnapshot(prefix + miner.Replace("\"miningPhase\":1", "\"miningPhase\":2") + "]}"));
+            Assert.IsFalse(AdvancedEconomyLedger.ValidateJournalSnapshot(prefix + miner.Replace("\"amount\":20", "\"amount\":0") + "]}"));
+            Assert.IsFalse(AdvancedEconomyLedger.ValidateJournalSnapshot(prefix + miner.Replace("\"amount\":20}", "\"amount\":20},{\"item\":\"154\",\"amount\":1}") + "]}"));
+        }
+
+        [TestCase(60, false, false, 59)]
+        [TestCase(0, false, false, 0)]
+        [TestCase(45, true, false, 45)]
+        public void MiningAbstractCountdownPausesWhenOccupiedAndNotObserved(int previous, bool occupied, bool observed, int expected)
+        {
+            Assert.AreEqual(expected, AdvancedEconomyLedger.MiningTravelRemaining(previous, occupied, observed, 1f));
+        }
+
         [TestCase(0, true, 20, 1)]
         [TestCase(19, true, 20, 20)]
         [TestCase(20, true, 20, 20)]
