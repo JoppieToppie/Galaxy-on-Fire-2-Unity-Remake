@@ -1405,6 +1405,8 @@
  "patchReleasePage": "Releasepagina",
  "patchStaged": "De update is klaar. Het spel nu herstarten om hem af te ronden? Anders wordt hij geïnstalleerd wanneer je het spel afsluit.",
  "patchFailed": "De update is niet gelukt ({0}). Het volledige spel staat op de releasepagina.",
+ "patchUnreachable": "De downloadserver van GitHub was niet bereikbaar ({0}). Controleer je internetverbinding en probeer het opnieuw, of haal het volledige spel van de releasepagina.",
+ "patchBlocked": "Je internet werkt, maar de downloadserver van GitHub is vanaf dit netwerk niet bereikbaar ({0}). Sommige providers, school- of werknetwerken en DNS-filters blokkeren hem. Probeer een ander netwerk, een andere DNS-server of een VPN, of haal het volledige spel van de releasepagina.",
  "patchNoSpace": "Niet genoeg vrije schijfruimte: de update heeft {0} nodig.",
  "patchRestart": "Nu herstarten",
  "patchLater": "Later",

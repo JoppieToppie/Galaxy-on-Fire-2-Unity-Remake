@@ -20,7 +20,7 @@ namespace GoF2Remake.UI
     public static class UpdateCheck
     {
         public const string Repository = PatchManifest.Repository;
-        const string LatestApi = "https://api.github.com/repos/" + Repository + "/releases/latest";
+        internal const string LatestApi ="https://api.github.com/repos/" + Repository + "/releases/latest";
         /// <summary>Where the button goes when the release didn't name its own page.</summary>
         public const string ReleasesPage = "https://github.com/" + Repository + "/releases/latest";
         const int TimeoutSeconds = 10;

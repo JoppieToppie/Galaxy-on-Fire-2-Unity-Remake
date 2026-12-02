@@ -1406,6 +1406,8 @@
  "patchReleasePage": "Página de la versión",
  "patchStaged": "La actualización está lista. ¿Reiniciar el juego ahora para terminarla? Si no, se instalará al salir del juego.",
  "patchFailed": "La actualización no ha funcionado ({0}). El juego completo está en la página de la versión.",
+ "patchUnreachable": "No se pudo conectar con el servidor de descargas de GitHub ({0}). Comprueba tu conexión a internet y vuelve a intentarlo, o descarga el juego completo desde la página de la versión.",
+ "patchBlocked": "Tu conexión a internet funciona, pero el servidor de descargas de GitHub no es accesible desde esta red ({0}). Algunos proveedores de internet, redes escolares o de trabajo y filtros DNS lo bloquean. Prueba otra red, otro servidor DNS o una VPN, o descarga el juego completo desde la página de la versión.",
  "patchNoSpace": "No hay suficiente espacio libre en disco: la actualización necesita {0}.",
  "patchRestart": "Reiniciar ahora",
  "patchLater": "Más tarde",

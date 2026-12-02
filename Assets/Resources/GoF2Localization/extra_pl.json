@@ -1405,6 +1405,8 @@
  "patchReleasePage": "Strona wydania",
  "patchStaged": "Aktualizacja jest gotowa. Uruchomić grę ponownie teraz, aby ją dokończyć? W przeciwnym razie zostanie zainstalowana po wyjściu z gry.",
  "patchFailed": "Aktualizacja nie powiodła się ({0}). Pełna gra jest dostępna na stronie wydania.",
+ "patchUnreachable": "Nie udało się połączyć z serwerem pobierania GitHuba ({0}). Sprawdź połączenie z internetem i spróbuj ponownie albo pobierz pełną grę ze strony wydania.",
+ "patchBlocked": "Internet działa, ale serwer pobierania GitHuba jest niedostępny z tej sieci ({0}). Niektórzy dostawcy internetu, sieci szkolne lub firmowe i filtry DNS go blokują. Spróbuj innej sieci, innego serwera DNS lub VPN albo pobierz pełną grę ze strony wydania.",
  "patchNoSpace": "Za mało wolnego miejsca na dysku: aktualizacja potrzebuje {0}.",
  "patchRestart": "Uruchom ponownie teraz",
  "patchLater": "Później",

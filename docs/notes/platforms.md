@@ -193,6 +193,16 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
     (changed files + download + 64 MB). The dialog (the menu's own) shows a progress bar (`dialogProgress`, hidden by
     `CloseDialog`) while checking, downloading and preparing, and while downloading "<got> of <total>" with the speed over
     the last 4 s (real time) and the time left as a clock (`patchSpeed`, `GamePatcher.BytesPerSecond` / `SecondsLeft`).
+  - Retries (2026-12-02, a player's "manifest: 0 Cannot resolve destination host" on 11.15 -> 11.20): the manifest and each
+    range are tried 3 times; after a connection error (no network, a failed name lookup) it waits 2 s, then 4 s
+    (`GamePatcher.RetrySeconds`, real time); an HTTP error or a bad range is retried at once (ranges) or not (manifest).
+    Still failing on a connection error sets `GamePatcher.Unreachable`: the menu says GitHub's download server couldn't be
+    reached (`patchUnreachable`) instead of "the update didn't work". It then asks GitHub's API (`UpdateCheck.LatestApi`,
+    HEAD, any answer counts, a rate limit's 403 too): when that answers, the network blocks only the download server
+    (an internet provider, a school / work network, a DNS filter): `GamePatcher.Blocked`, and the menu says so with what to
+    try (another network, DNS server or VPN; `patchBlocked`). Test: `PlayMode/GamePatcherRetryTests` (a `.invalid` host:
+    Blocked while this machine is online). A fix to the updater only reaches players from the release after the one carrying it: the update is run by the
+    copy they have (the Android free-space fix of 2026-11-21 missed 11.20, so 11.15 / 11.20 phones still see it once).
   - Apply, Windows / Linux: running files are locked, so `<game>/_update/apply.cmd` / `apply.sh` waits for the game's PID to
     end, moves each file in (30 tries a second apart), deletes the manifest's `removed` files, removes `_update` (kept when
     a move failed) and with "restart" starts the player again (Linux through `setsid` when present, `chmod +x` on `exec`

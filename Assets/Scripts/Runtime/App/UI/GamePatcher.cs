@@ -43,6 +43,26 @@ namespace GoF2Remake.UI
         public static string Error { get; private set; }
         /// <summary>Failed for lack of disk space (Error is then the bytes needed).</summary>
         public static bool NoSpace { get; private set; }
+        /// <summary>Failed because GitHub couldn't be reached at all (no connection, a failed name lookup) after Tries.</summary>
+        public static bool Unreachable { get; private set; }
+        /// <summary>Unreachable while GitHub's API still answers: the network gets to GitHub but not to its download
+        /// server (an internet provider, a school / work network or a DNS filter blocking it).</summary>
+        public static bool Blocked { get; private set; }
+
+        /// <summary>Unreachable, and Blocked when GitHub's API answers (any answer, a rate limit's 403 too).</summary>
+        static IEnumerator NoteUnreachable()
+        {
+            Unreachable = true;
+            using (var probe = UnityWebRequest.Head(UpdateCheck.LatestApi))
+            {
+                probe.timeout = 15;
+                yield return probe.SendWebRequest();
+                Blocked = probe.result != UnityWebRequest.Result.ConnectionError;
+            }
+        }
+
+        /// <summary>Seconds to wait before try 'attempt' + 1 after a connection error: 2, 4, 8...</summary>
+        public static float RetrySeconds(int attempt) => 2f * (1 << Mathf.Clamp(attempt - 1, 0, 4));
         public static PatchInstall Install { get; private set; }
         /// <summary>0..1 of the current phase.</summary>
         public static float Progress { get; private set; }
@@ -74,7 +94,7 @@ namespace GoF2Remake.UI
         {
             State = Phase.Idle;
             Error = null;
-            NoSpace = false;
+            NoSpace = Unreachable = Blocked = false;
             Install = null;
             Progress = 0f;
             Downloaded = Transferred = 0;
@@ -253,16 +273,35 @@ namespace GoF2Remake.UI
             NoSpace = false;
             Progress = 0f;
             State = Phase.Fetching;
+            Unreachable = Blocked = false;
             string url = ManifestUrl;
             PatchManifest manifest = null;
-            using (var request = UnityWebRequest.Get(url))
+            for (int attempt = 1; ; attempt++)
             {
-                request.timeout = TimeoutSeconds;
-                yield return request.SendWebRequest();
+                using (var request = UnityWebRequest.Get(url))
+                {
+                    request.timeout = TimeoutSeconds;
+                    yield return request.SendWebRequest();
+                    if (Cancelled(Phase.Idle)) yield break;
+                    if (request.result == UnityWebRequest.Result.Success)
+                    {
+                        try { manifest = JsonUtility.FromJson<PatchManifest>(request.downloadHandler.text); }
+                        catch (Exception e) { Fail("manifest: " + e.Message); yield break; }
+                        break;
+                    }
+                    // A dropped connection or a failed name lookup (players' report 2026-11-21: "Cannot resolve destination
+                    // host") is often gone a moment later: try again before giving up. An HTTP error isn't.
+                    bool connection = request.result == UnityWebRequest.Result.ConnectionError;
+                    if (!connection || attempt >= Tries)
+                    {
+                        string error = $"manifest: {request.responseCode} {request.error}";
+                        if (connection) yield return NoteUnreachable();
+                        Fail(error);
+                        yield break;
+                    }
+                }
+                yield return new WaitForSecondsRealtime(RetrySeconds(attempt));
                 if (Cancelled(Phase.Idle)) yield break;
-                if (request.result != UnityWebRequest.Result.Success) { Fail($"manifest: {request.responseCode} {request.error}"); yield break; }
-                try { manifest = JsonUtility.FromJson<PatchManifest>(request.downloadHandler.text); }
-                catch (Exception e) { Fail("manifest: " + e.Message); yield break; }
             }
             string problem = manifest == null ? "empty" : manifest.Problem(PlatformName);
             if (problem != null) { Fail("manifest: " + problem); yield break; }
@@ -330,13 +369,18 @@ namespace GoF2Remake.UI
             var queue = new Queue<PatchRange>(install.Ranges);
             var tries = new Dictionary<PatchRange, int>();
             var running = new List<(UnityWebRequest request, PatchRange range)>();
+            var waiting = new List<(float at, PatchRange range)>();   // retries after a connection error, from 'at' (real time)
             string failure = null;
+            bool connectionFailure = false;
+            Unreachable = Blocked = false;
             long total = Math.Max(1, install.DownloadBytes);
             try
             {
-                while ((queue.Count > 0 || running.Count > 0) && failure == null)
+                while ((queue.Count > 0 || running.Count > 0 || waiting.Count > 0) && failure == null)
                 {
                     if (cancel.IsCancellationRequested) break;
+                    for (int w = waiting.Count - 1; w >= 0; w--)
+                        if (Time.realtimeSinceStartup >= waiting[w].at) { queue.Enqueue(waiting[w].range); waiting.RemoveAt(w); }
                     while (running.Count < Parallel && queue.Count > 0)
                     {
                         var range = queue.Dequeue();
@@ -357,8 +401,14 @@ namespace GoF2Remake.UI
                         else
                         {
                             tries.TryGetValue(range, out int n);
-                            if (n + 1 >= Tries) failure = $"{install.Manifest.packs[range.pack]} {range.start}: {problem}";
-                            else { tries[range] = n + 1; queue.Enqueue(range); }
+                            bool connection = request.result == UnityWebRequest.Result.ConnectionError;
+                            if (n + 1 >= Tries) { failure = $"{install.Manifest.packs[range.pack]} {range.start}: {problem}"; connectionFailure = connection; }
+                            else
+                            {
+                                tries[range] = n + 1;
+                                if (connection) waiting.Add((Time.realtimeSinceStartup + RetrySeconds(n + 1), range));
+                                else queue.Enqueue(range);
+                            }
                         }
                         request.Dispose();
                     }
@@ -373,7 +423,12 @@ namespace GoF2Remake.UI
                 foreach (var (request, _) in running) { request.Abort(); request.Dispose(); }
             }
             if (Cancelled(Phase.Ready)) yield break;
-            if (failure != null) { Fail(failure); yield break; }
+            if (failure != null)
+            {
+                if (connectionFailure) yield return NoteUnreachable();
+                Fail(failure);
+                yield break;
+            }
 
             State = Phase.Assembling;
             Progress = 0f;

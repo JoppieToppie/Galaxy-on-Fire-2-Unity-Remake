@@ -1315,6 +1315,8 @@
   "patchReleasePage": "发布页面",
   "patchStaged": "更新已就绪。现在重新启动游戏以完成更新吗？否则将在退出游戏时安装。",
   "patchFailed": "更新失败（{0}）。完整游戏可在发布页面下载。",
+  "patchUnreachable": "无法连接 GitHub 的下载服务器（{0}）。请检查网络连接后重试，或从发布页面下载完整游戏。",
+  "patchBlocked": "网络连接正常，但当前网络无法访问 GitHub 的下载服务器（{0}）。部分网络运营商、学校或公司网络以及 DNS 过滤会屏蔽它。请尝试其他网络、其他 DNS 服务器或 VPN，或从发布页面下载完整游戏。",
   "patchNoSpace": "磁盘可用空间不足：更新需要 {0}。",
   "patchRestart": "立即重启",
   "patchLater": "稍后",

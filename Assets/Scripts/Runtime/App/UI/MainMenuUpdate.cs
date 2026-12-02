@@ -164,6 +164,10 @@ namespace GoF2Remake.UI
         {
             string reason = GamePatcher.NoSpace && long.TryParse(GamePatcher.Error, out long needed)
                 ? string.Format(X("patchNoSpace", "Not enough free disk space: the update needs {0}."), SizeText(needed))
+                : GamePatcher.Blocked
+                ? string.Format(X("patchBlocked", "Your internet works, but GitHub's download server can't be reached from this network ({0}). Some internet providers, school or work networks and DNS filters block it. Try another network, a different DNS server or a VPN, or get the full game from the release page."), GamePatcher.Error)
+                : GamePatcher.Unreachable
+                ?string.Format(X("patchUnreachable", "Couldn't reach GitHub's download server ({0}). Check your internet connection and try again, or get the full game from the release page."), GamePatcher.Error)
                 : string.Format(X("patchFailed", "The update didn't work ({0}). The full game is on the release page."), GamePatcher.Error);
             ShowDialog(UpdateTitle, reason, () => Application.OpenURL(ReleasePageUrl));
             InputGlyph.SetText(root.Q<Button>("dialogYes"), X("patchReleasePage", "Release page").UiCaps());
