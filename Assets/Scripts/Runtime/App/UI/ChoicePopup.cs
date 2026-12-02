@@ -1,9 +1,10 @@
 // ChoicePopup.cs
 // Modified: the list a ChoiceRow drop-down opens (Options: the settings with many values). Laid over the whole UI document
 // (the options' scroll view would clip it), under its box, its right edge at the box's, at least 340 px wide (above it when there's no room below), kept
-// on screen; one row per value, the current one ticked; past 8 values it scrolls (the wheel, a drag) with the current
-// value in view. A pick sets the value and closes it; a press outside it, the box being hidden (another tab, the menu
-// closed) or Close close it. Styled by GoF2Common.uss (.choice-popup*), the options' own look.
+// on screen; one row per value, the current one ticked; past 8 values it scrolls (the wheel, a drag, its bar: "long
+// lists need a scroll", 2026-12-02) with the current value in view. A pick sets the value and closes it; a press outside it, the box being hidden (another tab, the menu
+// closed) or Close close it. Styled by GoF2Common.uss (.choice-popup*), the options' own look. A list of game items
+// (Movie mode's ship types and weapons, 2026-12-02: "more visual with the item icon") gives each row its shop icon.
 
 using System;
 using UnityEngine;
@@ -14,7 +15,7 @@ namespace GoF2Remake.UI
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]   // nothing outlives a panel: rebuilt on every Open
     public static class ChoicePopup
     {
-        const float ItemHeight = 40f, Gap = 4f, Margin = 12f, MinWidth = 340f;
+        const float ItemHeight = 40f, IconItemHeight = 56f, Gap = 4f, Margin = 12f, MinWidth = 340f;
         const int MaxVisible = 8;
 
         static VisualElement popup, owner, host;
@@ -26,9 +27,11 @@ namespace GoF2Remake.UI
         /// <summary>The list is open under this box.</summary>
         public static bool IsOpenFor(VisualElement box) => popup != null && owner == box;
 
-        /// <summary>Opens the list of 'values' under 'box', 'current' ticked; 'pick' gets the chosen index.</summary>
-        public static void Open(VisualElement box, string[] values, int current, Action<int> pick)
+        /// <summary>Opens the list of 'values' under 'box', 'current' ticked; 'pick' gets the chosen index. 'icon': a
+        /// picture per row (null for a row without one), in higher rows.</summary>
+        public static void Open(VisualElement box, string[] values, int current, Action<int> pick, Func<int, Texture2D> icon = null)
         {
+            float rowHeight = icon != null ? IconItemHeight : ItemHeight;
             Close();
             if (box?.panel == null || values == null || values.Length == 0) return;
             var root = box;
@@ -41,18 +44,25 @@ namespace GoF2Remake.UI
             var scroll = new ScrollView(ScrollViewMode.Vertical)
             {
                 horizontalScrollerVisibility = ScrollerVisibility.Hidden,
-                verticalScrollerVisibility = ScrollerVisibility.Hidden,
+                verticalScrollerVisibility = values.Length > MaxVisible ? ScrollerVisibility.AlwaysVisible : ScrollerVisibility.Hidden,
             };
             scroll.AddToClassList("choice-popup-scroll");
             // The theme's scroll content is absolutely placed (its own height): the view gets the rows' height itself.
-            scroll.style.height = shown * ItemHeight;
+            scroll.style.height = shown * rowHeight;
             popup.Add(scroll);
             for (int i = 0; i < values.Length; i++)
             {
                 int index = i;
                 var item = new Button { focusable = false };
                 item.AddToClassList("choice-popup-item");
-                item.style.height = ItemHeight;
+                item.style.height = rowHeight;
+                if (icon != null)
+                {
+                    var image = new VisualElement { pickingMode = PickingMode.Ignore };
+                    image.AddToClassList("choice-popup-icon");
+                    if (icon(i) is Texture2D picture) image.style.backgroundImage = new StyleBackground(picture);
+                    item.Add(image);
+                }
                 var text = new Label(values[i]) { pickingMode = PickingMode.Ignore };
                 text.AddToClassList("choice-popup-text");
                 text.AddToClassList("gof-semibold");
@@ -73,7 +83,7 @@ namespace GoF2Remake.UI
             host = root;
             host.RegisterCallback<PointerDownEvent>(OutsidePress, TrickleDown.TrickleDown);
             int first = Mathf.Clamp(current - MaxVisible / 2, 0, Mathf.Max(0, values.Length - shown));
-            scroll.schedule.Execute(() => scroll.scrollOffset = new Vector2(0f, first * ItemHeight));
+            scroll.schedule.Execute(() => scroll.scrollOffset = new Vector2(0f, first * rowHeight));
             popup.RegisterCallback<GeometryChangedEvent>(_ => Place());
             Place();
             follow = popup.schedule.Execute(Follow).Every(100);

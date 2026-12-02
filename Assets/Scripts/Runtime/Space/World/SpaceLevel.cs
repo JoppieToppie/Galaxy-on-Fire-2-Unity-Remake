@@ -496,7 +496,9 @@ namespace GoF2Remake.World
             bool freelanceOrbit = missionHere && GoF2Remake.World.SpaceHooks.RunsMission(station);
             bool missionFollower = missionHere && !freelanceOrbit;   // a squadmate here runs it: its briefing, route, timer, score
             // Level::createMission: the Kaamo Club under siege (kaamo_club.md 3).
-            bool siege = !storyOrbit && !missionHere && plainOrbit && KaamoClub.SiegeAt(station);
+            // Remake: the main menu's Movie mode orbit (Session.MovieStudio): only the ships the movie spawns, no siege either.
+            bool studio = Session.MovieStudio;
+            bool siege = !storyOrbit && !missionHere && !studio && plainOrbit && KaamoClub.SiegeAt(station);
             // Remake: an event graph quest's orbit (questorbit): no normal traffic, like a story orbit (single player).
             bool questOrbit = !storyOrbit && !missionHere && !siege && plainOrbit && !GoF2Remake.Data.NetSession.Active && GoF2Remake.World.SpaceHooks.IsQuietOrbit(station);
             // Remake: a Mod Builder test flight (Modding.ModBuilder): a quiet orbit with its own pirates (ModBuilderRange).
@@ -505,7 +507,7 @@ namespace GoF2Remake.World
             // Remake: a benchmark scene (UI.BenchmarkRunner): only the ships it spawns, the same in every run.
             bool benchmark = GoF2Remake.Data.Benchmark.Active;
             // Remake mods: a station its mod marks held by pirates (PirateHold): the Kaamo siege on every visit (KaamoSiege).
-            bool pirateHeld = !storyOrbit && !missionHere && !siege && !questOrbit && !builderTest && plainOrbit && !prologue && Layout.stationObject
+            bool pirateHeld = !storyOrbit && !missionHere && !siege && !questOrbit && !builderTest && !studio && plainOrbit && !prologue && Layout.stationObject
                               && PirateHold.Held(station, Layout.systemIndex);
             // The Supernova Challenge (mission type 0xb7, SupernovaChallenge): its own Specters and scenery, no traffic.
             bool challenge = SupernovaChallenge.Active && !storyOrbit && plainOrbit && !builderTest && !GoF2Remake.Data.NetSession.Active;
@@ -520,7 +522,7 @@ namespace GoF2Remake.World
             // ships (NetOrbit) and take them over if it leaves, never building new ones.
             // An arena: no NPCs, or with the Void fighters the alien orbit's own (run by the first player in the match's orbit).
             NetAuthority = GoF2Remake.Data.NetSession.Active && !interstellar && (arena == null || arena.voids) && GoF2Remake.World.SpaceHooks.IsOrbitEmpty(NetOrbitId);
-            ownPassive = storyOrbit || freelanceOrbit || siege || pirateHeld || questOrbit || builderTest || benchmark || challenge || interstellar || (arena != null && !arena.voids);
+            ownPassive = storyOrbit || freelanceOrbit || siege || pirateHeld || questOrbit || builderTest || benchmark || studio || challenge || interstellar || (arena != null && !arena.voids);
             Traffic.LevelMissionActive = () => (storyOrbit && Story.IsLevelMission(station)) || (missionHere && Freelance.IsMissionOrbit(station));
             Traffic.Setup(db, Layout, Health.Target, Station, ownPassive || (GoF2Remake.Data.NetSession.Active && !NetAuthority), Wormhole,
                           warpArrival && !missionHere && !GoF2Remake.Data.NetSession.Active);

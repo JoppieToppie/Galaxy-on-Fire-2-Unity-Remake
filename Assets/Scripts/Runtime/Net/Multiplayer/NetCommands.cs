@@ -238,7 +238,7 @@ namespace GoF2Remake.Multiplayer
             new Command { name = "camera", usage = "[players] <place [to place] [over s] [look place] [follow] [fov deg] [shake 0-1] | chase>", arg = Arg.PlayerText, self = true,
                 available = () => LocalIsAdmin, allowed = IsAdmin, run = NetAdmin.Camera,
                 description = () => X("mpCmdCamera", "admins: a camera shot; places as /npc (player, station, x y z, ship <name>); chase ends it") },
-            new Command { name = "npc", usage = "[players] <ship> <goto place | route place / place ... [loop] | follow | escort | attack <player | ship \"name\"> | flee | dock | hold | resume | jump | speed n> [speed n] [radius r] [fight] [then hold | resume | vanish | jump]",
+            new Command { name = "npc", usage = "[players] <ship> <goto place | route place / place ... [loop] | follow | escort | attack <player | ship \"name\"> | flee | dock | hold | resume | jump | speed n | fire [at ship] [for s] | missile [item] [at ship] | cloak [on | off] | boost> [speed n] [radius r] [fight] [then hold | resume | vanish | jump]",
                 arg = Arg.PlayerText, self = true, available = () => LocalIsAdmin, allowed = IsAdmin, run = NetAdmin.Npc,
                 description = () => X("mpCmdNpc", "admins: orders for spawned ships by name: fly somewhere, follow / escort, attack, flee, dock, hold, resume") },
             new Command { name = "fade", usage = "[players] <out | in> [seconds] [rrggbb colour] | clear", arg = Arg.PlayerText, self = true,

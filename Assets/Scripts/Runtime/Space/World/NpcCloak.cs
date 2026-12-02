@@ -129,6 +129,12 @@ namespace GoF2Remake.World
             Swap(false);
         }
 
+        /// <summary>Remake (a cue's "cloak off", NpcShip.CueCloak): shows again over the fade instead of at once.</summary>
+        public void FadeOut()
+        {
+            if (Cloaked) elapsedMs = Mathf.Max(elapsedMs, totalMs - FadeMs);
+        }
+
         /// <summary>Per frame (handleCloaking 0xf0b00: nothing moves while the ship is EMP-disabled); 'mayRoll' = it may cloak on
         /// its own (awake), 'panicking' = PlayerFighter+0x1d8.</summary>
         public void Update(float dtMs, bool mayRoll, bool panicking, bool empDisabled = false)

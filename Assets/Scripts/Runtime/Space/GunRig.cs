@@ -28,6 +28,8 @@ namespace GoF2Remake.Flight
         const int ScatterLookItem = 176;
         WeaponFx scatterFx;
         readonly Transform[] projectiles;
+        /// <summary>Slot i's model (pooled: a later shot uses it again), for MissileWatch.</summary>
+        public Transform Projectile(int i) => i >= 0 && i < projectiles.Length ? projectiles[i] : null;
         readonly Transform ship;
         float beamMs, beamLength;
         /// <summary>Remake mods (Gun.beamRadius): the beam mesh's width x this, so it is as wide as what it hits (1 = its own).</summary>
@@ -70,6 +72,7 @@ namespace GoF2Remake.Flight
             this.fx = fx;
             this.fxRoot = fxRoot;
             ship = muzzleParent;
+            if (gun.IsMissile) MissileWatch.Watch(this);   // remake (Movie mode): the newest missile in flight
             if (gun.echo != null) gun.Echoed += ShowEcho;
             gun.SceneryHit += ShowImpact;   // Modified: a shot ending on the station / jumpgate shows its impact there
             // ObjectGun::ObjectGun 0x18c020: +0x4c = (0x85 >> (sort - 1)) & 1, i.e. blasters (1), thermo guns (3) and turrets (8)
@@ -304,7 +307,9 @@ namespace GoF2Remake.Flight
                 l.type = LightType.Point;
                 l.range = MuzzleLightRange;
                 l.shadows = LightShadows.None;
+#pragma warning disable CS0618   // deprecated in 7000.0.0a23, but the mobile renderer (Forward, 2 lights an object) still prefers these
                 l.renderMode = LightRenderMode.ForcePixel;
+#pragma warning restore CS0618
             }
             l.enabled = false;
             muzzleLights.Add(l);

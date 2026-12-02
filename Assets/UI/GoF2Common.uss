@@ -470,6 +470,15 @@
     color: var(--gof-text);
 }
 
+/* A row's picture: a shop icon (180 x 88). */
+.choice-popup-icon {
+    width: 98px;
+    height: 48px;
+    margin-right: 12px;
+    flex-shrink: 0;
+    -unity-background-scale-mode: scale-to-fit;
+}
+
 .choice-popup-item--current {
     background-color: rgba(255, 166, 48, 0.12);
     border-left-color: var(--gof-amber);

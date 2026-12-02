@@ -102,6 +102,9 @@ namespace GoF2Remake.Flight
         /// <summary>The flight HUD's pause menu is open (MenuTouchWindow mode 1): the game is paused.</summary>
         public bool PauseMenuOpen { get => pauseMenuOpen; set { pauseMenuOpen = value; ApplyTimeScale(); } }
         bool pauseMenuOpen;
+        /// <summary>Remake: Movie mode's speed keys (UI.MovieMode: slow motion in a take), on top of the game's own scale.</summary>
+        public float MovieScale { get => movieScale; set { if (movieScale != value) { movieScale = value; ApplyTimeScale(); } } }
+        float movieScale = 1f;
         /// <summary>A story or freelance conversation is open (StorySpace, FreelanceOrbit): paused as in the original, unless
         /// Options > Gameplay "Game runs in conversations" (Settings.PlayOnInConversations) keeps the world going (ConversationRuns).</summary>
         public bool Conversation { get => conversation; set { conversation = value; ApplyTimeScale(); } }
@@ -944,6 +947,7 @@ namespace GoF2Remake.Flight
             halted = MenuOpen || paused || pauseMenuOpen || conversation;
             bool talkRuns = conversation && Settings.PlayOnInConversations;
             float scale = MenuOpen || paused || pauseMenuOpen || (conversation && !talkRuns) ? 0f : FastForward ? FastForwardScale : TimeExtender.Active ? TimeExtender.WorldScale : 1f;
+            scale *= movieScale;
             if (GoF2Remake.Data.NetSession.Active) scale = 1f;   // multiplayer: one player's pause doesn't stop the shared world
             ConversationRuns = talkRuns && !GoF2Remake.Data.NetSession.Active;   // multiplayer: the co-op hold instead
             if (Time.timeScale != scale) Time.timeScale = scale;

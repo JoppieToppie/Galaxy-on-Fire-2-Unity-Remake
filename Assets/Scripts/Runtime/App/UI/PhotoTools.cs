@@ -384,6 +384,9 @@ namespace GoF2Remake.UI
             if (open) { selected = Mathf.Clamp(selected, 0, rows.Count - 1); Highlight(); }
         }
 
+        /// <summary>The panel's rows after the settings were changed from outside (Movie mode's effect keys).</summary>
+        public void RefreshPanel() { if (PanelOpen) Refresh(); }
+
         void Refresh()
         {
             foreach (var r in rows) r.Refresh();
@@ -567,7 +570,8 @@ namespace GoF2Remake.UI
                     if (dragTravel < 8f) Tapped?.Invoke();   // a short click / tap: the host brings its hidden UI back
                 }
             }
-            if (Mouse.current != null && (Mouse.current.position.ReadValue() is var mp) && !OverPanel(mp))
+            // (not over the host's own controls: the wheel over Movie mode's lanes zooms the timeline, not the lens)
+            if (Mouse.current != null && (Mouse.current.position.ReadValue() is var mp) && !OverPanel(mp) && !(overControl != null && overControl(mp)))
             {
                 float steps = MouseWheel.Steps(Mouse.current);
                 if (Mathf.Abs(steps) > 0f) zoom -= steps * 0.08f;
@@ -875,6 +879,13 @@ namespace GoF2Remake.UI
         }
 
         // ---- the screenshot -----------------------------------------------------------------------------------
+
+        /// <summary>What the host's own panel takes at the screen's bottom (Movie mode's timeline, in panel units): the
+        /// settings panel and the saved notice end above it (0: where photo mode has them, GoF2Common.uss).</summary>
+        public float BottomTaken
+        {
+            set { notice.style.bottom = Mathf.Max(46f, value + 18f); panel.style.bottom = Mathf.Max(130f, value + 12f); }
+        }
 
         /// <summary>The picture without 'overlay' (hidden for it), cut to the frame, stored; 'done' gets whether it was.</summary>
         public IEnumerator Capture(VisualElement overlay, Action<bool> done)
