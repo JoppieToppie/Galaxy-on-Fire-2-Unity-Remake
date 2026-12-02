@@ -430,12 +430,15 @@ namespace GoF2Remake.Data
             {
                 int st;
                 if (R(100) < 20) st = agentStation;
-                else if (R(100) < 40) st = cur.stations[R(cur.stations.Count)];
+                else if (R(100) < 40 && cur.stations.Count > 0) st = cur.stations[R(cur.stations.Count)];
                 else st = Modding.ModCampaigns.ModGalaxy ? Modding.ModCampaigns.RandomStation(db) : R(135);   // remake mods: a campaign's own galaxy
                 if (curSys == 15) st = cur.stations[R(cur.stations.Count)];   // Mido: always a station of Mido
                 int sys = SystemOf(db, st);
                 var sd = Sys(db, sys);
                 if (sd == null || ExcludedTargets.Contains(st) || (st >= 109 && st <= 113)) continue;
+                // Remake mods: never an orbit without docking (orbit "station": false / "nodock", the GoF3 systems' planets)
+                // nor a mobile station, which moves on (Discord: a passenger mission from a roaming station's bar).
+                if ((Modding.ModWorld.OrbitOf(st)?.station ?? -1) is 0 or 2 || Modding.ModWorld.IsMobile(st)) continue;
                 // The player's own system counts as shown (StarMap does the same): in a system hidden on purpose (a mod's
                 // "available" condition, a mod campaign's galaxy) every pick failed all 10 000 tries, and the Courier /
                 // Passenger / Stolen goods retries on top froze the level's Awake (Discord report, Mod Builder freeze).
