@@ -62,6 +62,12 @@ namespace GoF2Remake.UI
         }
 
         static volatile int livePermission = (int)Permissions.AskRemovals;
+        /// <summary>Movie mode is open (Keep, every frame): the server offers its tools instead of the builder's.</summary>
+        static volatile bool liveMovie;
+        /// <summary>Tests: the tool list as Movie mode gets it.</summary>
+        internal static bool MovieToolsForTests { set => liveMovie = value; }
+        /// <summary>The line that adds the server to Claude Code (the builder's AI tools tab, Movie > AI tools).</summary>
+        public static string ClaudeCodeCommand => $"claude mcp add --transport http gof2-builder http://127.0.0.1:{Port}/mcp --header \"Authorization: Bearer {Token}\"";
 
         public static int Port
         {
@@ -162,6 +168,7 @@ namespace GoF2Remake.UI
         {
             Stop();
             Changed = null;
+            liveMovie = false;   // (Play mode left with Movie mode open: the next session listed the movie tools)
             lock (activity) activity.Clear();
             lock (log) log.Clear();
             ClientName = null;
@@ -172,7 +179,8 @@ namespace GoF2Remake.UI
         /// <summary>The pump (ModBuilderMcpPump) every frame: listening while the builder is open and it is switched on.</summary>
         internal static void Keep()
         {
-            bool want = Supported && Enabled && ModBuilder.Active;
+            liveMovie = MovieMode.Live != null;
+            bool want = Supported && Enabled && (ModBuilder.Active || liveMovie);   // (the builder, or Movie mode: ModBuilderMcpMovie.cs)
             if (want && !running && Problem == null) Start();
             else if (!want && running) Stop();
             if (!want) Problem = null;
@@ -418,7 +426,7 @@ namespace GoF2Remake.UI
                         ["protocolVersion"] = version,
                         ["capabilities"] = new JObject { ["tools"] = new JObject { ["listChanged"] = false }, ["resources"] = new JObject { ["listChanged"] = false } },
                         ["serverInfo"] = new JObject { ["name"] = "gof2-mod-builder", ["title"] = "Galaxy on Fire 2 Remake Mod Builder", ["version"] = liveVersion },
-                        ["instructions"] = Instructions + PermissionNote((Permissions)livePermission),
+                        ["instructions"] = (liveMovie ? MovieInstructions : Instructions) + PermissionNote((Permissions)livePermission),
                     });
                 }
                 case "ping":
@@ -434,7 +442,7 @@ namespace GoF2Remake.UI
                 case "resources/templates/list":
                     return Result(id, new JObject { ["resourceTemplates"] = new JArray() });
                 case "tools/list":
-                    return Result(id, new JObject { ["tools"] = new JArray(Tools.Select(t => t.Describe())) });
+                    return Result(id, new JObject { ["tools"] = new JArray(Tools.Where(t => t.where == InBoth || (t.where == InMovie) == liveMovie).Select(t => t.Describe())) });
                 case "tools/call":
                 {
                     string name = (string)m["params"]?["name"];
@@ -495,7 +503,7 @@ namespace GoF2Remake.UI
 
         /// <summary>A change of the AI's: done at once, asked first (Yes / No / Yes to everything), or refused, by the player's
         /// permission mode. 'removal' asks in Ask before removing too.</summary>
-        internal static void Permit(Call c, string what, bool removal, Action go)
+        internal static void Permit(Call c, string what, bool removal, Action go, string details = null)
         {
             var mode = Permission;
             if (mode == Permissions.ReadOnly)
@@ -505,21 +513,25 @@ namespace GoF2Remake.UI
             }
             if (mode == Permissions.AllowEverything || (mode == Permissions.AskRemovals && !removal)) { go(); return; }
             var screen = ModBuilderScreen.Open;
-            if (screen == null || !screen.Alive)
+            var film = MovieMode.Live;   // Movie mode asks over its own editor
+            if (film != null && film.Playing) film = null;   // (nothing of the editor shows during a take)
+            if (film == null && (screen == null || !screen.Alive))
             {
-                c.Fail("The game can't ask the player now (the builder isn't on screen) whether you may " + what + ". Try again from the builder.");
+                c.Fail("The game can't ask the player now (the builder isn't on screen, or a take is running) whether you may " + what + ". Try again from the builder or Movie mode's editor.");
                 return;
             }
             bool? answer = null;
             Note(c.ToolName, "asks: " + Short(what), false);
-            screen.ExternalAsk(Localization.Extra("mbAiAskTitle", "The AI asks"),
-                string.Format(Localization.Extra("mbAiAskWants", "The AI wants to {0}. Allow it?"), what), yes => answer = yes,
-                () => { Permission = Permissions.AllowEverything; answer = true; });
+            string title = Localization.Extra("mbAiAskTitle", "The AI asks"), text = string.Format(Localization.Extra("mbAiAskWants", "The AI wants to {0}. Allow it?"), what);
+            Action allowAll = () => { Permission = Permissions.AllowEverything; answer = true; };
+            // 'details': what exactly would change, line by line (Movie mode's edits: Tool.details)
+            if (film != null) film.ExternalAsk(title, text, yes => answer = yes, allowAll, details);
+            else screen.ExternalAsk(title, details != null ? text + "\n\n" + details : text, yes => answer = yes, allowAll);
             c.Wait(() => answer != null, () =>
             {
                 if (answer == true) go();
                 else c.Fail("The player said no (or didn't answer): don't " + what + ".");
-            }, AskSeconds, () => { if (screen.Alive) screen.ExternalCancelAsk(); });
+            }, AskSeconds, () => { if (film != null) film.ExternalCancelAsk(); else if (screen.Alive) screen.ExternalCancelAsk(); });
         }
 
         // ---- jobs on the main thread ------------------------------------------------------------------------------
@@ -555,8 +567,12 @@ namespace GoF2Remake.UI
             public void Json(JToken value, string summary = null)
             {
                 Note(job.tool.name, summary ?? job.tool.name, false);
-                job.Finish(Result(job.id, new JObject { ["content"] = new JArray(new JObject { ["type"] = "text", ["text"] = value.ToString(Formatting.Indented) }), ["isError"] = false }));
+                job.Finish(Result(job.id, new JObject { ["content"] = new JArray(new JObject { ["type"] = "text", ["text"] = Tidy(value) }), ["isError"] = false }));
             }
+
+            /// <summary>Indented JSON with each list of numbers on one line (a position took five).</summary>
+            static string Tidy(JToken value) => System.Text.RegularExpressions.Regex.Replace(value.ToString(Formatting.Indented),
+                @"\[\s*(-?[\d.eE+-]+(?:,\s*-?[\d.eE+-]+)*)\s*\]", m => "[" + System.Text.RegularExpressions.Regex.Replace(m.Groups[1].Value, @"\s+", " ") + "]");
 
             public void Image(byte[] png, string caption)
             {
@@ -567,6 +583,20 @@ namespace GoF2Remake.UI
                                              new JObject { ["type"] = "text", ["text"] = caption }),
                     ["isError"] = false,
                 }));
+            }
+
+            /// <summary>Several pictures, each with its caption, then 'text'.</summary>
+            public void Images(List<(byte[] png, string caption)> images, string text)
+            {
+                Note(job.tool.name, Short(text), false);
+                var content = new JArray();
+                foreach (var (png, caption) in images)
+                {
+                    content.Add(new JObject { ["type"] = "image", ["data"] = Convert.ToBase64String(png), ["mimeType"] = "image/png" });
+                    content.Add(new JObject { ["type"] = "text", ["text"] = caption });
+                }
+                content.Add(new JObject { ["type"] = "text", ["text"] = text });
+                job.Finish(Result(job.id, new JObject { ["content"] = content, ["isError"] = false }));
             }
 
             public void Fail(string text) => Text(text, true);
@@ -617,10 +647,23 @@ namespace GoF2Remake.UI
                 try
                 {
                     var tool = job.tool;
+                    // (a client that listed the tools in the other mode)
+                    bool film = MovieMode.Live != null;
+                    if (tool.where != InBoth && (tool.where == InMovie) != film)
+                    {
+                        call.Fail(film ? "Movie mode is open: that is a Mod Builder tool. Movie mode's are movie_status, movie_get, movie_put, movie_patch, movie_view, movie_play... (list the tools again)."
+                                       : "That tool works in Movie mode (the game's main menu > Extras > Movie mode, or the pause menu in flight), which isn't open.");
+                        continue;
+                    }
                     // 'ask' answering null: this use changes nothing (hardpoint's list)
                     string what = tool.readOnly || tool.noAsk || tool.permitsItself ? null : tool.ask != null ? tool.ask(job.args) : "use \"" + tool.title + "\"";
                     if (what == null) tool.run(job.args, call);
-                    else Permit(call, what, tool.destructive, () => tool.run(job.args, call));
+                    else
+                    {
+                        string details = null;
+                        try { details = tool.details?.Invoke(job.args); } catch (Exception) { }   // (the tool itself says what is wrong with its arguments)
+                        Permit(call, what, tool.destructive, () => tool.run(job.args, call), details);
+                    }
                 }
                 catch (ArgumentException e) { call.Fail(e.Message); }
                 catch (Exception e)
@@ -639,12 +682,16 @@ namespace GoF2Remake.UI
             public string name, title, description;
             public JObject input;
             public bool readOnly, destructive;
+            /// <summary>Where it is offered: the Mod Builder (the default), Movie mode, or both.</summary>
+            public int where;
             /// <summary>Never asked or refused (it changes no content: the kind shown, ending a play test).</summary>
             public bool noAsk;
             /// <summary>Calls Permit itself, after its own checks (delete_entry).</summary>
             public bool permitsItself;
             /// <summary>What the question says (else the title).</summary>
             public Func<JObject, string> ask;
+            /// <summary>The question's lines under it: each change in plain words (null: none).</summary>
+            public Func<JObject, string> details;
             public float timeoutSeconds = 30f;
             public Action<JObject, Call> run;
 
@@ -671,6 +718,8 @@ namespace GoF2Remake.UI
             if (req.Count > 0) schema["required"] = req;
             return schema;
         }
+
+        internal const int InBuilder = 0, InMovie = 1, InBoth = 2;
 
         static string Str(JObject a, string k) => a[k] is JValue v && v.Type != JTokenType.Null ? v.ToString() : null;
 

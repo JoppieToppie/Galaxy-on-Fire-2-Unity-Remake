@@ -32,6 +32,21 @@ should do. If the assistant can't read files, paste `SKILL.md` first and the par
 - Scripts: for what the files can't express, the assistant writes Lua files into `scripts/` (attach `scripting.md`). The game
   asks you before it runs a mod's scripts; errors show under the mod in the Mods screen, with the file and line to paste back.
 
+## Movies with an assistant (MCP, Windows)
+
+The same server works in **Movie mode**, the game's film editor (main menu > Extras > Movie mode, or the pause menu in
+flight): open it, then MOVIE > AI tools (MCP) and switch the **MCP server** on. The connection is the one below (the same
+address and token; the button **Copy: Claude Code** gives the line). Then ask, for example: "Make a 20 second film of a
+pirate attacking a freighter, with a title, slow motion on the missile hit, and record it."
+
+The assistant reads the format with `read_guide` (`movies.md`), looks around the orbit with a free camera
+(`movie_view`), writes the movie as JSON (`movie_put`, `movie_patch`: every change is an undo step in the editor),
+checks stills, plays takes and gets pictures of them at the times it asks for (`movie_play` with `shots`), records the
+final take as a clip (`record`) and saves the movie (`movie_save`). Also `movie_status`, `movie_get`, `movie_stop`,
+`movie_open`, `movie_new`, `movie_undo`, `movie_settings`, and `search_content`, `screenshot`, `get_log` as in the builder.
+With the permissions on *Ask always* the game shows each change in words (which key or cue, old value → new value)
+before you say Yes. You pick the orbit and open Movie mode; the assistant can't.
+
 ## Live in the Mod Builder (MCP, Windows)
 
 The game's Mod Builder can let your assistant work on the open project directly, with the game's own checks: main menu >

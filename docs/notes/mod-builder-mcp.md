@@ -126,3 +126,55 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   project's script errors once the game has read the project again and its scripts restarted); `read_guide` lists
   `scripting.md` (`ModdingGuide.Files`, eight files now) and the server's instructions name it. Not yet tried with a
   client.
+- **Movie mode** (2026-12-02, the user's request: "add full mcp support to it as well so user can make movies using llms
+  or llms can make full movies"; `ModBuilderMcpMovie`, `MovieModeMcp`, `MovieJson`): the same server also runs while
+  Movie mode is open (`Keep`: `ModBuilder.Active || MovieMode.Live != null`; `MovieMode.Enter` makes the pump), on the
+  same port, token and permission modes, so one setup in the AI app serves both. Which tools it offers goes by the mode
+  (`Tool.where`: `InBuilder` the default, `InMovie`, `InBoth` for `screenshot` / `get_log` / `read_guide` /
+  `search_content`; `liveMovie` is the HTTP thread's copy): `tools/list` and the `initialize` instructions
+  (`MovieInstructions`) are Movie mode's then, and a call to the other mode's tool is refused by name (a client that
+  listed the tools earlier). No `listChanged` notice is sent: the server stops with the builder and starts with Movie
+  mode, so a client lists again when it reconnects.
+  - **The movie as JSON** (`MovieJson`, plain C#): the file's own JSON is Unity's (quaternions, an effect key's look as
+    two lists by place), which an assistant can't write. `Friendly` gives positions and turns as `[x, y, z]`, rotations
+    as `[pitch, yaw, roll]`, an effect key's look by name (`MovieEffects.ValueNames` / `ModeNames` / `ModeChoices`, in
+    the keys' order: append only, like `Values`) and floats rounded to 4 places; `Read` takes that back, or the file's
+    own form, makes a key's rotation from `lookAt` (refused on an attached key: its place is in the ship's frame, `look`
+    aims it), gives a pose key without a rotation the identity (JsonUtility's would be all zero), fills an effect key's
+    missing numbers from the look now (its shake 0), and lists the keys the game doesn't know (`ignored`: JsonUtility
+    drops a misspelt key without a word).
+  - **Tools**: `movie_status` (the movie in short, the orbit, the scene's ships and landmarks with their game
+    coordinates, the camera's pose, `lookNow`, the saved movies, the clips' settings and folder), `movie_get` (all or a
+    `path`), `movie_put` / `movie_patch` (`EntryPatch` on the friendly JSON; `MovieMode.ExternalEdit`: one undo step,
+    the markers snapped to frames, "AI: ..." in the editor; the answer has `problem` when `EventRunner.Check` refuses
+    the cues and `ignored`), `movie_view` (the playhead at a time; the keys' view, or the free camera put at `position`
+    and aimed with `lookAt` / `rotation`: a picture with the camera's pose as its caption, the editor's panels off it by
+    default), `movie_play` (a take; `record`: as a clip, the answer gives `ScreenRecorder.CurrentPath`; `shots`: up to 8
+    clip times at which a picture of the take is taken, returned together through `Call.Images`; it waits `wait`
+    seconds, 45 by default and `PlayWaitMax` 110 at most, and says so when the take goes on; Record takes stays as the
+    player set it), `movie_stop`, `movie_save`, `movie_open` / `movie_new` (asked first as a removal when the movie has
+    unsaved changes), `movie_undo` (`redo`), `movie_settings` (the clips' frame rate / resolution / shape; without
+    arguments it only reads). `screenshot` in Movie mode goes through `MovieShot` (its `clean` hides the editor).
+    `Call.Json` now puts each list of numbers on one line (`Tidy`: a position took five lines), for the builder's tools too.
+  - **The question** (`Permit`'s `details`, `Tool.details`; asked for the same day: "can we show what it want to edit?
+    now its very unclear"): Movie mode asks over its own editor (`MovieMode.ExternalAsk`: Yes / No / Yes to everything;
+    not during a take, where nothing of the editor shows) and lists what would change, a line each: `movie_patch`'s
+    operations in words (`PatchLines` / `MovieWhere`: "camera key at 4 s: fov: 50 → 40", "remove cue at 12 s
+    ("fade @a out 1.5")", each read against the movie as the operations before it left it, 12 lines at most),
+    `movie_put` the movie now and the new one in short with its ships and first cues (`MoviePutDetails`). The builder's
+    own asks have no such lines yet (`patch_entry` could take `details` the same way).
+  - **In the game**: MOVIE > AI tools (MCP) opens a box over the editor (`MovieMode.ToggleAi` / `BuildAi`, the help
+    page's look; Esc or Close; first it was a row in the timeline's inspector: "put all mcp stuff under a popup, not all
+    in the timeline window"): what it is, the server's switch and state, the connected app, the permissions, Copy:
+    Claude Code (`ModBuilderMcp.ClaudeCodeCommand`, shared with the builder's tab) and Copy: URL + token (the port, a new
+    token and Claude Desktop's JSON stay in the builder's AI tools tab). The question takes the box's place. The guide: `Modding/ai/gof2-modding/movies.md` (`ModdingGuide.Files`, nine files now), which `read_guide`
+    serves: the format, coordinates (the station is big: 40,000 units and more from 0 0 0 is free space), every cue
+    command, the effect names with their ranges, a worked example.
+  - Tests: `MovieJsonTests` (there and back, lookAt, an effect key by name, an unknown key, a change in words, the tool
+    list by mode). Verified in Play mode with curl only (Eanya, Dekato): status, a free-camera scout, a whole movie put
+    (two track ships, 8 cues, 6 camera keys, slow motion, a look), a patch, stills at two times, a recorded take with
+    five pictures (the title, the chase, the missile hit) and its .mp4, save, undo / redo, settings, the question in Ask
+    always, a builder tool refused. Not done: opening Movie mode or changing the orbit from a tool (the player picks the
+    orbit), deleting saved movies or clips, a real AI client end to end, and `MovieMode.cs` was split first
+    (`MovieModeLanes.cs`: the timeline view). Seen while testing, not this change's: the sun's glare is drawn over the
+    letterbox bars and a fade.
