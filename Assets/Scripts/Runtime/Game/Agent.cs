@@ -39,7 +39,7 @@ namespace GoF2Remake.Data
         public static string Name(int type) => type == Recapture ? GoF2Remake.Data.Recapture.Name : type >= 0 && type <= 15 ? Localization.Get(354 + type) : "";
     }
 
-    public enum ActivityResponseKind { Patrol = 1, Recovery, Escort, Scout }
+    public enum ActivityResponseKind { Patrol = 1, Recovery, Escort, Scout, FreightInspection, LaneClearance }
 
     [Serializable]
     public sealed class ActivityResponseOffer
@@ -55,7 +55,20 @@ namespace GoF2Remake.Data
         }
         public string pilot;
 
-        [Newtonsoft.Json.JsonIgnore] public int Reward => kind == ActivityResponseKind.Patrol ? 6000 : kind == ActivityResponseKind.Recovery ? 8500 : kind == ActivityResponseKind.Scout ? 5000 : 10000;
+        [Newtonsoft.Json.JsonIgnore]
+        public int Reward => kind switch
+        {
+            ActivityResponseKind.Patrol => 6000,
+            ActivityResponseKind.Recovery => 8500,
+            ActivityResponseKind.Scout => 5000,
+            ActivityResponseKind.FreightInspection => 7000,
+            ActivityResponseKind.LaneClearance => 12000,
+            _ => 10000
+        };
+
+        [Newtonsoft.Json.JsonIgnore]
+        public bool TracksShip => kind == ActivityResponseKind.Escort || kind == ActivityResponseKind.FreightInspection ||
+            kind == ActivityResponseKind.LaneClearance;
 
         [Newtonsoft.Json.JsonIgnore]
         public string Title => kind switch
@@ -63,6 +76,8 @@ namespace GoF2Remake.Data
             ActivityResponseKind.Patrol => Localization.Extra("alifePatrolCover", "Patrol relief"),
             ActivityResponseKind.Recovery => Localization.Extra("alifeRecoverOre", "Recover lost shipment"),
             ActivityResponseKind.Scout => Localization.Extra("alifeScout", "Scout a replacement route"),
+            ActivityResponseKind.FreightInspection => Localization.Extra("alifeFreightInspection", "Inspect inbound freighter"),
+            ActivityResponseKind.LaneClearance => Localization.Extra("alifeLaneClearance", "Clear the shipping lane"),
             _ => Localization.Extra("alifeEscort", "Escort mining ship")
         };
 
@@ -75,6 +90,8 @@ namespace GoF2Remake.Data
                 ActivityResponseKind.Patrol => $"Our patrol was reassigned. Cover the marked area in {at} orbit for 45 seconds.",
                 ActivityResponseKind.Recovery => $"Recover {amount} t of {GameNames.Item(item)} from the marked debris in {at} orbit, then return to {home}.",
                 ActivityResponseKind.Scout => $"Survey the marked part of {at} orbit for 20 seconds, then report back to {home} so a replacement miner can depart.",
+                ActivityResponseKind.FreightInspection => $"An inbound freighter carrying {amount} t of {GameNames.Item(item)} needs a condition report. Stay within 1 km of the marked ship in {at} orbit for 15 seconds, then report to {home}.",
+                ActivityResponseKind.LaneClearance => $"{home} is short on {GameNames.Item(item)}. A raider named {pilot} is threatening the shipping lane in {at} orbit. Take down the marked raider and report to {home}.",
                 _ => $"Stay close to {pilot} in {at} orbit until the miner is ready to depart. Meet the shipment at {home} to confirm delivery."
             };
         }

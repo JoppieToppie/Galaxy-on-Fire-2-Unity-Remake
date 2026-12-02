@@ -498,7 +498,7 @@ namespace GoF2Remake.World
             // Multiplayer: not when a squadmate here already runs this mission (their ships are shown here, NetMissions).
             bool missionHere = !storyOrbit && plainOrbit && Freelance.IsMissionOrbit(station);
             freelanceMissionOrbit = missionHere;
-            bool freelanceOrbit = missionHere && GoF2Remake.World.SpaceHooks.RunsMission(station);
+            bool freelanceOrbit = missionHere && (Freelance.Mission.activityResponse != null || GoF2Remake.World.SpaceHooks.RunsMission(station));
             bool missionFollower = missionHere && !freelanceOrbit;   // a squadmate here runs it: its briefing, route, timer, score
             // Level::createMission: the Kaamo Club under siege (kaamo_club.md 3).
             bool siege = !storyOrbit && !missionHere && plainOrbit && KaamoClub.SiegeAt(station);

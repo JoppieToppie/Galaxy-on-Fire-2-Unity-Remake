@@ -1065,6 +1065,15 @@ namespace GoF2Remake.Multiplayer
                         victim = candidate;
                         best = gap;
                     }
+                    foreach (var candidate in level.Traffic.Ships)
+                    {
+                        if (candidate == null || candidate.Gone || candidate.Race == view.Race ||
+                            candidate.Target?.Alive != true || !Modding.ModAdvancedEconomy.IsFreightTag(candidate.Spec.eventTag)) continue;
+                        float gap = (candidate.transform.position - raider.transform.position).sqrMagnitude;
+                        if (gap >= best) continue;
+                        victim = candidate;
+                        best = gap;
+                    }
                 }
                 if (victim == null || victim.Race == raider.Race) continue;
 

@@ -10,7 +10,7 @@ namespace GoF2Remake.Multiplayer
     internal sealed class NpcResponseJob
     {
         public ActivityResponseOffer Offer;
-        public string Issuer, Site, Destination;
+        public string Issuer, Site, Destination, Item;
         public long Expires, HoldUntil, Baseline;
         public long Claim;
         public string Account;
@@ -39,6 +39,11 @@ namespace GoF2Remake.Multiplayer
             if (!ModWorld.TryResolveStation(job.Issuer, out int station) ||
                 !ModWorld.TryResolveStation(job.Site, out int site) ||
                 !ModWorld.TryResolveStation(job.Destination, out int destination)) return false;
+            if (!string.IsNullOrEmpty(job.Item))
+            {
+                if (!ModContent.TryResolveItem(job.Item, out int item)) return false;
+                job.Offer.item = item;
+            }
             job.Offer.station = station;
             job.Offer.site = site;
             job.Offer.destination = destination;
@@ -79,14 +84,24 @@ namespace GoF2Remake.Multiplayer
             if (job == null || job.Claim != claim || claim == 0 || !Resolve(job) ||
                 job.Finished || job.Expires <= Now || job.Progress != 0 || job.Offer.site != orbit) return false;
             var offer = job.Offer;
+            if (offer.kind == ActivityResponseKind.LaneClearance) return false;
             bool escort = offer.kind == ActivityResponseKind.Escort;
-            if (escort && !escortPosition.HasValue) return false;
-            var target = escort ? escortPosition.Value : offer.waypoint;
-            int radius = offer.kind == ActivityResponseKind.Patrol ? 8000 : escort ? 2000 : offer.kind == ActivityResponseKind.Scout ? 1200 : 225;
+            bool inspection = offer.kind == ActivityResponseKind.FreightInspection;
+            if ((escort || inspection) && !escortPosition.HasValue) return false;
+            var target = escort || inspection ? escortPosition.Value : offer.waypoint;
+            int radius = offer.kind switch
+            {
+                ActivityResponseKind.Patrol => 8000,
+                ActivityResponseKind.Escort => 2000,
+                ActivityResponseKind.Scout => 1200,
+                ActivityResponseKind.FreightInspection => 1000,
+                _ => 225
+            };
             if ((position - target).sqrMagnitude > radius * radius) return false;
             job.Seconds = Math.Min(60, job.Seconds + seconds);
             if (offer.kind == ActivityResponseKind.Recovery ||
-                (offer.kind == ActivityResponseKind.Patrol && job.Seconds >= 45) || (offer.kind == ActivityResponseKind.Scout && job.Seconds >= 20))
+                (offer.kind == ActivityResponseKind.Patrol && job.Seconds >= 45) || (offer.kind == ActivityResponseKind.Scout && job.Seconds >= 20) ||
+                (inspection && job.Seconds >= 15))
                 job.Progress = 2;
             else if (escort && job.Seconds >= 20) job.Progress = 1;
             return true;
@@ -97,6 +112,14 @@ namespace GoF2Remake.Multiplayer
             var job = Find(id);
             if (Progress(id, claim) != 2 || !Resolve(job) || job.Offer.destination != station) return false;
             job.Finished = true;
+            if (IsFreightResponse(job))
+            {
+                job.Expires = Now + 1800;
+                if (job.Offer.kind == ActivityResponseKind.FreightInspection)
+                    NetNews.Post(NetNews.Kind.NpcActivity,
+                        $"An inspection report was filed for an inbound shipment of {GameNames.Item(job.Offer.item)} from {NetNews.Place(job.Offer.site)} orbit.",
+                        station, $"alife-freight-report:{id}", 600f);
+            }
             return true;
         }
 
@@ -114,12 +137,12 @@ namespace GoF2Remake.Multiplayer
         NpcResponseJob Post(ActivityResponseKind kind, int issuer, int site, int destination, int item,
             int amount, int pilotTag = 0, string pilot = null, long baseline = 0)
         {
-            activity.Responses.RemoveAll(job => job.Finished || job.Expires <= Now);
+            activity.Responses.RemoveAll(job => job.Expires <= Now || (job.Finished && !IsFreightResponse(job)));
             if (activity.Responses.Count >= 128 || activity.NextResponseId >= int.MaxValue) return null;
             string siteKey = Key(site), issuerKey = Key(issuer);
             var existing = activity.Responses.Find(job => job.Offer.kind == kind && job.Issuer == issuerKey &&
                 (kind == ActivityResponseKind.Patrol || job.Offer.pilotTag == pilotTag && job.Site == siteKey && job.Offer.item == item && job.Offer.pilot == pilot));
-            if (existing != null) return existing;
+            if (existing != null) return existing.Finished ? null : existing;
             var layout = OrbitLayout.Build(Database.Shared, site);
             if (layout == null) return null;
             Vector3 point = kind == ActivityResponseKind.Patrol ? layout.Place(layout.hasJumpgate ? layout.jumpgate : layout.hiddenJumpgate) :
@@ -155,6 +178,65 @@ namespace GoF2Remake.Multiplayer
                 pilotTag: activity.NextResponseId);
             Post(ActivityResponseKind.Scout, route.HomeOrbit, orbit, route.HomeOrbit, route.OreItem, 0,
                 pilot: route.Faction);
+        }
+
+        static bool IsFreightResponse(NpcResponseJob job) => job.Offer.kind == ActivityResponseKind.FreightInspection ||
+            job.Offer.kind == ActivityResponseKind.LaneClearance;
+
+        internal bool RefreshFreight(Database db, NpcAmbientWorld world)
+        {
+            var targets = new List<(int orbit, int destination, int tag, int item, int amount, int shortage, bool inspect)>(
+                AdvancedEconomyLedger.FreightResponseTargets(db));
+            bool changed = false;
+            foreach (var job in activity.Responses)
+            {
+                if (!IsFreightResponse(job) || job.Finished || job.Expires <= Now || job.Progress == 2) continue;
+                var offer = job.Offer;
+                bool inspection = offer.kind == ActivityResponseKind.FreightInspection;
+                bool valid = Resolve(job) && (inspection
+                    ? targets.Exists(t => t.tag == offer.pilotTag && t.orbit == offer.site && t.destination == offer.destination && (job.Claim != 0 || t.inspect))
+                    : world.ShippingRaider(offer.site, offer.pilotTag) != null && (job.Claim != 0 ||
+                        targets.Exists(t => t.orbit == offer.site && t.destination == offer.destination && t.item == offer.item && t.shortage > 0)));
+                if (valid) continue;
+                job.Expires = Now;
+                changed = true;
+            }
+
+            if (targets.Count == 0) return changed;
+            var reachable = AdvancedEconomyRoutes.Cached(db);
+            foreach (var target in targets)
+            {
+                int from = Shop.SystemOf(db, target.destination), to = Shop.SystemOf(db, target.orbit);
+                if (from < 0 || to < 0 || reachable.Distance(from, to) < 0 || reachable.Distance(to, from) < 0) continue;
+                if (target.inspect)
+                    changed |= PostFreight(ActivityResponseKind.FreightInspection, target.orbit, target.destination,
+                        target.item, target.amount, target.tag);
+                if (target.shortage > 0 && world.ShippingRaider(target.orbit) is NpcActivity.Pilot raider)
+                    changed |= PostFreight(ActivityResponseKind.LaneClearance, target.orbit, target.destination,
+                        target.item, target.shortage, raider.Tag, raider.Name);
+            }
+            return changed;
+        }
+
+        bool PostFreight(ActivityResponseKind kind, int orbit, int destination, int item, int amount, int tag, string pilot = null)
+        {
+            string issuer = Key(destination);
+            if (activity.Responses.Exists(job => job.Offer.kind == kind && job.Expires > Now &&
+                (job.Offer.pilotTag == tag || (!job.Finished && job.Issuer == issuer)))) return false;
+            var job = Post(kind, destination, orbit, destination, item, amount, tag, pilot);
+            if (job == null) return false;
+            job.Item = Session.ItemRef(item);
+            return true;
+        }
+
+        internal bool RaiderDefeated(int id, int orbit, int tag, long claim)
+        {
+            if (claim == 0 || Progress(id, claim) != 0) return false;
+            var job = Find(id);
+            if (job.Offer.kind != ActivityResponseKind.LaneClearance || tag != job.Offer.pilotTag ||
+                !Resolve(job) || job.Offer.site != orbit) return false;
+            job.Progress = 2;
+            return true;
         }
 
         internal bool ReplacementHolding(NpcActivity.Route route, NpcActivity.Group group)

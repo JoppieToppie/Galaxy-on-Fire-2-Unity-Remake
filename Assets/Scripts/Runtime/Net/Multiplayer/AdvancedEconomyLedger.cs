@@ -808,6 +808,42 @@ namespace GoF2Remake.Multiplayer
             return false;
         }
 
+        internal static IEnumerable<(int orbit, int destination, int tag, int item, int amount, int shortage, bool inspect)>
+            FreightResponseTargets(Database db)
+        {
+            if (!Physical || WritesBlocked) yield break;
+            var manifestedAt = new Dictionary<int, int>();
+            foreach (var pair in shipments.OrderBy(p => p.Key, StringComparer.Ordinal))
+            {
+                var ship = pair.Value;
+                if (ship.Orbit < 0 || ship.FreightTag == 0 || ship.Hull <= 0 || ship.Amount <= 0) continue;
+                manifestedAt.TryGetValue(ship.Orbit, out int manifested);
+                if (manifested >= ModAdvancedEconomy.FreightPerOrbit) continue;
+                var keys = pair.Key.Split('|');
+                if (keys.Length != 3 || !ModWorld.TryResolveStation(keys[0], out _) ||
+                    !ModWorld.TryResolveStation(keys[1], out int destination)) continue;
+                var lines = CargoRows(pair.Key, ship);
+                if (lines.Count == 0 || lines.Exists(line => !ModContent.TryResolveItem(line.Item, out _))) continue;
+                manifestedAt[ship.Orbit] = manifested + 1;
+                var rules = ModAdvancedEconomy.At(destination);
+                if (rules == null) continue;
+                int item = -1, amount = 0, shortage = 0;
+                foreach (var cargo in lines)
+                {
+                    if (cargo.Amount <= 0 || !ModContent.TryResolveItem(cargo.Item, out int id) ||
+                        !ModAdvancedEconomy.Eligible(db, id) || !rules.TryGetValue(id, out var rule)) continue;
+                    int need = FreightLossShortfall(Get(destination, rule).Amount, rule.Target, cargo.Amount);
+                    if (need < shortage || (need == shortage && cargo.Amount <= amount)) continue;
+                    item = id;
+                    amount = cargo.Amount;
+                    shortage = need;
+                }
+                if (item < 0) continue;
+                bool inspect = ship.DelaySeconds >= 30 || ship.Hull <= 65535 * 3 / 4;
+                yield return (ship.Orbit, destination, ship.FreightTag, item, amount, shortage, inspect);
+            }
+        }
+
         // Only persisted, in-transit shipments are exposed; the amount is a manifest, not a grant.
         internal static string FreightManifest(int orbit)
         {

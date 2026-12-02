@@ -473,7 +473,7 @@ namespace GoF2Remake.World
         {
             if (mission.activityResponse is ActivityResponseOffer response)
             {
-                if (response.kind != ActivityResponseKind.Escort)
+                if (!response.TracksShip)
                 {
                     MarkRoute(level.Layout.Unplace(OrbitScale.ToGame(response.waypoint)));
                     PlayerRoute.name = response.Title;
@@ -804,7 +804,7 @@ namespace GoF2Remake.World
             // Multiplayer: the squad plays on while this runner is dead (a result then comes without its dialog).
             bool dead = level.Health != null && level.Health.Dead;
             if (dead && !GoF2Remake.Data.NetSession.Active) return;
-            if (GoF2Remake.Data.NetSession.Active && levelMs < 15000f && LowerRunnerHere()) { Demote(); return; }
+            if (mission.activityResponse == null && GoF2Remake.Data.NetSession.Active && levelMs < 15000f && LowerRunnerHere()) { Demote(); return; }
             if (!level.StartSequenceOver) return;
             if (mission.activityPirate != 0 && PlayerRoute == null &&
                 SpaceHooks.NpcActivityTargetPosition?.Invoke(mission.activityPirate) is Vector3 raidPosition)
@@ -830,13 +830,17 @@ namespace GoF2Remake.World
                     }
                     return;
                 }
-                if (PlayerRoute == null && response.kind == ActivityResponseKind.Escort &&
-                    SpaceHooks.NpcActivityTargetPosition?.Invoke(response.pilotTag) is Vector3 escortPosition)
+                if (response.TracksShip && SpaceHooks.NpcActivityTargetPosition?.Invoke(response.pilotTag) is Vector3 shipPosition)
                 {
-                    MarkRoute(level.Layout.Unplace(OrbitScale.ToGame(escortPosition)));
-                    PlayerRoute.name = response.Title;
-                    RouteText = EncodeRoute(PlayerRoute);
-                    level.Navigation?.SetRoute(PlayerRoute, true);
+                    Vector3 point = OrbitScale.ToGame(shipPosition);
+                    if (PlayerRoute?.Waypoint == null)
+                    {
+                        MarkRoute(point);
+                        PlayerRoute.name = response.Title;
+                        PlayerRoute.loop = true;
+                        level.Navigation?.SetRoute(PlayerRoute, true);
+                    }
+                    else PlayerRoute.points[0] = point;
                 }
                 return;
             }

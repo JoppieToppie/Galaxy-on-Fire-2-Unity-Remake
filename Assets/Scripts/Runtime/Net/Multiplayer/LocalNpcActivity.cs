@@ -16,6 +16,7 @@ namespace GoF2Remake.Multiplayer
         static NpcAmbientWorld world;
         static NpcResponseBoard responseBoard;
         static float nextResponse;
+        static float nextFreightResponse;
         static List<NpcActivity.Route> routes;
         static readonly Dictionary<int, (NpcActivity.Pilot Pilot, int Orbit, NpcActivityView View)> bindings =
             new Dictionary<int, (NpcActivity.Pilot, int, NpcActivityView)>();
@@ -40,6 +41,7 @@ namespace GoF2Remake.Multiplayer
                 ranLive.Clear();
                 routes = NetState.ReadNpcActivityRoutes(db);
                 nextStep = Time.time + 60f;
+                nextFreightResponse = 0f;
                 try
                 {
                     activity = save.TryGetValue(SaveKey, out var text) ? NpcActivity.Read(text) : new NpcActivity();
@@ -57,6 +59,11 @@ namespace GoF2Remake.Multiplayer
             }
             if (activity == null) return;
             ObserveResponses();
+            if (Time.time >= nextFreightResponse)
+            {
+                nextFreightResponse = Time.time + 5f;
+                if (responseBoard.RefreshFreight(db, world)) Save();
+            }
             if (Time.time < nextStep) return;
             nextStep = Time.time + 60f;
             world.Step(db, activity, Occupied, responseBoard.PatrolReassigned);
@@ -123,7 +130,9 @@ namespace GoF2Remake.Multiplayer
             var orbit = NetOrbit.LocalFreightOrbit;
             if (job == null || orbit == null || Time.time < nextResponse || !orbit.TryActivityPlayerPosition(out var position)) return;
             nextResponse = Time.time + 1f;
-            responseBoard.Observe(job.id, -1, orbit.Station, position, orbit.NpcActivityTargetPosition(job.pilotTag), 1);
+            Vector3? target = job.TracksShip ? orbit.NpcActivityTargetPosition(job.pilotTag) : null;
+            if (responseBoard.Observe(job.id, -1, orbit.Station, position, target, 1) && responseBoard.Progress(job.id, -1) > 0)
+                Save();
         }
 
         static bool Occupied(int station) => NetOrbit.LocalFreightOrbit?.Station == station;
@@ -167,7 +176,12 @@ namespace GoF2Remake.Multiplayer
             entry.Pilot.Hull = hull;
             if (destroyed) NetState.PublishNpcLoss(orbit, entry.Pilot, entry.View);
             if (destroyed && entry.View.Ambient == NpcActivity.AmbientJob.Raid)
+            {
                 activity.RecordRaidDefeat(entry.Pilot.Tag);
+                if (!ship.Target.killedByNpc && !ship.Target.killedByRemote &&
+                    Session.FreelanceMission?.activityResponse is ActivityResponseOffer offer)
+                    responseBoard.RaiderDefeated(offer.id, orbit, entry.Pilot.Tag, -1);
+            }
             Save();
         }
     }

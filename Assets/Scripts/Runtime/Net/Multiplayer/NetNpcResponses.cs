@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using GoF2Remake.Data;
+using GoF2Remake.Modding;
 using UnityEngine;
 using Unity.Netcode;
 using Newtonsoft.Json;
@@ -12,6 +13,7 @@ namespace GoF2Remake.Multiplayer
         List<ActivityResponseOffer> activityOffers = new List<ActivityResponseOffer>();
         readonly Dictionary<int, int> activityProgress = new Dictionary<int, int>();
         float nextResponseUpdate;
+        float nextFreightResponseUpdate;
 
         internal IReadOnlyList<ActivityResponseOffer> ActivityResponsesAt(int station)
         {
@@ -81,6 +83,15 @@ namespace GoF2Remake.Multiplayer
         {
             if (npcResponseBoard == null || Time.unscaledTime < nextResponseUpdate) return;
             nextResponseUpdate = Time.unscaledTime + 1f;
+            if (Settings.NpcActivityEnabled && Time.unscaledTime >= nextFreightResponseUpdate && Database.Shared is Database db)
+            {
+                nextFreightResponseUpdate = Time.unscaledTime + 5f;
+                if (npcResponseBoard.RefreshFreight(db, npcAmbientWorld))
+                {
+                    npcActivityDirty = true;
+                    RefreshNpcResponseOffers();
+                }
+            }
             var observed = new HashSet<long>();
             foreach (var pilot in NetPlayer.All)
             {
@@ -95,10 +106,14 @@ namespace GoF2Remake.Multiplayer
                     Vector3 position = pilot.Position;
                     bool positioned = !pilot.IsOwner || NetOrbit.Current?.TryActivityPlayerPosition(out position) == true;
                     Vector3? escortPosition = null;
-                    if (job.Offer.pilotTag > 0)
+                    if (job.Offer.kind == ActivityResponseKind.Escort || job.Offer.kind == ActivityResponseKind.FreightInspection)
                     {
+                        bool freight = job.Offer.kind == ActivityResponseKind.FreightInspection;
+                        ulong? authority = freight ? RunnerOf(pilot.Station)?.OwnerClientId : null;
                         var proxy = NetProxy.Live.Find(p => p != null && p.IsSpawned && p.IsFlying &&
-                            p.Station == pilot.Station && p.EventTag == job.Offer.pilotTag);
+                            p.Station == pilot.Station && p.EventTag == job.Offer.pilotTag &&
+                            (!freight || (p.OwnerClientId == authority && p.Spec?.spec?.freighter == true &&
+                                ModAdvancedEconomy.IsFreightTag(p.EventTag))));
                         if (proxy != null) escortPosition = proxy.WorldPosition;
                     }
                     if (positioned && npcResponseBoard.Observe(job.Offer.id, pilot.MissionHeld, pilot.Station, position, escortPosition, 1))
@@ -110,6 +125,19 @@ namespace GoF2Remake.Multiplayer
                 int progress = Settings.NpcActivityEnabled ? npcResponseBoard.Progress(record.activityResponse, pilot.MissionHeld) : -1;
                 NpcResponseProgressRpc(record.activityResponse, progress, RpcTarget.Single(pilot.OwnerClientId, RpcTargetUse.Temp));
             }
+        }
+
+        void ResolveShippingRaider(NetProxy raider, ulong killer)
+        {
+            if (!Settings.NpcActivityEnabled || npcResponseBoard == null || killer == ulong.MaxValue ||
+                !NetGuard.InOrbit(killer, raider.Station)) return;
+            if (killer != raider.OwnerClientId && !HitRecently(raider.NetworkObjectId, killer, 15f)) return;
+            var pilot = NetSquad.Find(killer);
+            if (pilot == null || pilot.MissionHeld == 0) return;
+            var record = RecordOf(pilot.MissionHeld, killer) ?? RestoreResponseRecord(pilot);
+            if (record == null || record.ended || record.activityResponse == 0) return;
+            if (npcResponseBoard.RaiderDefeated(record.activityResponse, raider.Station, raider.EventTag, pilot.MissionHeld))
+                npcActivityDirty = true;
         }
 
         MissionRecord RestoreResponseRecord(NetPlayer pilot)

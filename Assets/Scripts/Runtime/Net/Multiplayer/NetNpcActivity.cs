@@ -109,7 +109,6 @@ namespace GoF2Remake.Multiplayer
             {
                 if (Database.Shared == null) return;
                 npcActivityRoutes = ReadNpcActivityRoutes(Database.Shared);
-                if (npcActivityRoutes.Count == 0 && !TrafficPlan.ManagedAmbientTraffic) return;
                 try
                 {
                     npcActivity = ReadNpcActivitySnapshot();
@@ -315,6 +314,7 @@ namespace GoF2Remake.Multiplayer
             if (destroyed && binding.View.Ambient == NpcActivity.AmbientJob.Raid)
             {
                 npcActivity.RecordRaidDefeat(binding.Pilot.Tag);
+                ResolveShippingRaider(proxy, status.killer);
                 PublishNpcRaidPressure();
             }
             npcActivityDirty = true;

@@ -54,6 +54,15 @@ namespace GoF2Remake.Multiplayer
                 if (orbit.Station == station) return Threat(orbit);
             return default;
         }
+
+        internal NpcActivity.Pilot ShippingRaider(int station, int tag = 0)
+        {
+            foreach (var orbit in ambientActivityOrbits.Values)
+                if (orbit.Station == station)
+                    return orbit.Ships.Find(entry => entry.Job == NpcActivity.AmbientJob.Raid && entry.Pilot.Hull > 0 &&
+                        (tag == 0 || entry.Pilot.Tag == tag))?.Pilot;
+            return null;
+        }
         internal int OrbitOf(string key) =>
             ambientActivityOrbits.TryGetValue(key, out var orbit) ? orbit.Station : -1;
 
