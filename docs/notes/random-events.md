@@ -5,44 +5,19 @@ capital ship battle, can we add more rare large scale unscripted events?"). One 
 multiplayer, under the save / session rule **Random events** (was "Pirate outposts and bosses"; it still keeps the
 pirate outposts and bosses, capital-ships-and-pirates.md "Pirate events").
 
-## Handoff: debugging on the PC (read first)
+## Status
 
-**Status: written on homelappie without Unity (2026-12-01).** Nothing here has been compiled or run; every changed
-file passed a tree-sitter syntax check only (`/opt/data/work/cscheck.py` on homelappie; DedicatedServer.cs and
-NetRulesTests.cs show the same false positives on the untouched HEAD). Expect compile errors and tuning on the first
-Unity load. This section is for the Claude session on JoppieDesktop: fix, test in the editor, then delete this section
-and keep the rest as the area's notes.
+Written without Unity on 2026-12-01; compiled and tested on the PC 2026-12-02: it compiled as written, the edit-mode
+suite is green and `PlayMode/RandomEventsFlightTests` plays every kind through in a real orbit (debug spawn, marker,
+neutral until joined, hostile after, won and paid). Not yet tried by hand: multiplayer (the notices, a client joining,
+the pay split, `/world start re_<key> now`), the star map's ⚔ and an old save's "Pirate outposts and bosses" showing as
+"Random events: On".
 
-What the user asked for (Joppie, 2026-12-01), as decisions:
-- All the brainstormed events plus more ideas, in single player **and** multiplayer, with multiplayer extras.
-- Under the pirate-events rule, renamed **"Random events"**, the id renamed too: save rule `randomEvents`, session
-  rule `randomevents`, server flag `-norandomevents`. Default unchanged. An older save's `pirateEvents` loads as
-  `randomEvents` (`SavedGameRules.Renamed`, called by `SaveGame.RulesOf`). An old server settings file's
-  `pirateevents` key is **not** migrated (falls back to the default, on).
-- About **1 in 50 orbit entries** (`RandomEvents.Chance`); the pirate outposts / bosses keep their own odds.
-- **Opt-in**: an event sits 110-150 km (game units 110 000-150 000, 5.5-7.5 km in Unity) beyond the station, is
-  announced by radio, a HUD marker and the star map; nothing in it targets a player until someone joins it.
-- Multiplayer: the orbit roll (run by the orbit's authority) **and** server world events (kind `random`).
-- Straight to `main`; the user tests in Unity himself.
+Numbers are first guesses, to tune: ally hulls (x2 freighters, x3 survey ship) vs how fast the attackers kill them
+before the player arrives; enemy counts by rank; `RandomEvents.Pay` (4000 + 1500/rank x kind factor 1-3); the hold
+times (120 / 150 s); whether the station police fly out and finish an event first.
 
-First checks on the PC:
-1. Compile. Likeliest trouble spots: `TrafficPlanRandomEvents.cs` (local functions, the `switch`), `TrafficRandomEvents.cs`
-   (Traffic partial: uses `waiting`, `storyOrbit`, `systemIndex`, `db` of Traffic), `NetStateMissions.cs` (three new
-   RPCs; `ulong[]` param as in `DefenseReportRpc`), `NetOrbitWorld.SpawnScenario`, `CheatsCatalog` (the Choice/Button).
-2. EditMode tests: `Npc/RandomEventsTests` (new), `Npc/PirateEventTests`, `Interface/SettingsTests`,
-   `Interface/OptionsCatalogTests`, `Multiplayer/NetRulesTests`, `Story/PirateReportsTests`,
-   `Interface/LocalizationDataTests` (the renamed `randomEvents` / `randomEventsHelp` keys).
-   `NpcTestBase` sets `RandomEvents.Rolls = false` so traffic tests never roll one.
-3. Debug panel > spawn page: "Random event" choice + "Spawn random event" (`DebugSpawner.SpawnRandomEvent`, 7 km ahead).
-   Go through every kind in a free-play save: the call, the ⚔ marker, staying neutral until you fly within 2.5 km or
-   shoot, the end text and the pay / crate.
-4. Multiplayer (host + client in one orbit): the "⚔ ... out beyond ..." notice, the client joining (its position or
-   shot must flip the hostiles on the host), the pay split notice on both, `/world start re_convoy now` etc.
-5. An old save with "Pirate outposts and bosses" on must show "Random events: On" (Saves window, New Game toggles).
-
-Things that need tuning, not fixing (numbers are first guesses): ally hulls (x2 freighters, x3 survey ship) vs how fast
-the attackers kill them before the player arrives; enemy counts by rank; `RandomEvents.Pay` (4000 + 1500/rank x kind
-factor 1-3); the hold times (120 / 150 s); whether the station police fly out and finish an event first.
+An old server settings file's `pirateevents` key is not migrated (falls back to the default, on).
 
 ## The rule
 
@@ -140,7 +115,8 @@ More pilots in the orbit at the roll (multiplayer): hostile counts x (1 + 0.5 pe
 - `Net/Multiplayer/NetOrbitWorld.cs`, `NetWorldDefs.cs`, `NetWorldState.cs`, `NetWorldBoard.cs`, `NetWorldEvents.cs`:
   kind `random`.
 - `App/UI/StarMapOverlay.cs` (⚔), `App/UI/CheatsCatalog.cs` + `Space/World/DebugSpawner.SpawnRandomEvent` (debug).
-- Tests: `Tests/EditMode/Npc/RandomEventsTests.cs`; `NpcTestBase` turns the roll off.
+- Tests: `Tests/EditMode/Npc/RandomEventsTests.cs` (`NpcTestBase` turns the roll off);
+  `Tests/PlayMode/RandomEventsFlightTests.cs` (every kind to a win, ~80 s).
 
 ## Left out on purpose
 
