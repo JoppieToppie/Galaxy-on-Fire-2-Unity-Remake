@@ -115,6 +115,9 @@ namespace GoF2Remake.Multiplayer
                 if (watchedTraffic != null) watchedTraffic.ShipDied -= OnLocalFreightDeath;
                 return;
             }
+            foreach (var state in npcMiningEffects.Values)
+                if (state.effect != null) Destroy(state.effect.gameObject);
+            npcMiningEffects.Clear();
             if (Current == this) Current = null;
             ClearNpcHooks();
             if (watchedTraffic != null) watchedTraffic.ShipDied -= OnShipDied;
@@ -938,6 +941,7 @@ namespace GoF2Remake.Multiplayer
             var active = new HashSet<int>();
             var ships = new Dictionary<int, NpcShip>();
             foreach (var view in roster) active.Add(view.Tag);
+            npcMiningAssignments.Clear();
             foreach (int tag in new List<int>(npcActivityOrders.Keys))
                 if (!active.Contains(tag)) npcActivityOrders.Remove(tag);
             foreach (var ship in traffic.Ships)
@@ -990,6 +994,11 @@ namespace GoF2Remake.Multiplayer
                     ship.SetOrder(new NpcOrder { kind = NpcOrder.Kind.Follow, leader = leader.transform, fight = true });
                 if (view.Role == 2 && leader != null && ship.Order?.target != leader.Target)
                     ship.SetOrder(new NpcOrder { kind = NpcOrder.Kind.Attack, target = leader.Target });
+                if (view.Role == 0 && view.Job == NpcActivity.Task.Mining && !view.Patrol)
+                {
+                    AssignNpcMining(ship);
+                    continue;
+                }
                 if (view.Role != 0 || (npcActivityOrders.TryGetValue(view.Tag, out var current) && current.ship == ship && current.job == view.Job))
                     continue;
                 npcActivityOrders[view.Tag] = (ship, view.Job);
@@ -1000,6 +1009,110 @@ namespace GoF2Remake.Multiplayer
                     : station + direction * 1750f + lateral * 350f);
                 ship.SetOrder(travel);
             }
+        }
+
+        const float NpcMiningRangeMetres = 650f;
+        readonly Dictionary<NpcShip, int> npcMiningAssignments = new Dictionary<NpcShip, int>();
+        readonly Dictionary<Transform, (MiningBeamFx effect, float nextChunk)> npcMiningEffects =
+            new Dictionary<Transform, (MiningBeamFx, float)>();
+        readonly HashSet<Transform> visibleNpcMining = new HashSet<Transform>();
+        readonly List<Transform> staleNpcMining = new List<Transform>();
+
+        void AssignNpcMining(NpcShip ship)
+        {
+            int best = -1;
+            float distance = float.PositiveInfinity;
+            Vector3 from = ship.Model.position;
+            foreach (var pair in asteroids)
+            {
+                if (pair.Key < 0 || pair.Key >= ushort.MaxValue || !UsableMiningRock(pair.Value)) continue;
+                var rock = pair.Value;
+                float gap = Mathf.Max(0f, (from - rock.CombatCenter()).magnitude - MiningRockSurface(rock));
+                if (gap >= distance) continue;
+                best = pair.Key;
+                distance = gap;
+            }
+            if (best < 0) return;
+            npcMiningAssignments[ship] = best;
+            if (distance < NpcMiningRangeMetres)
+            {
+                if (ship.Order?.kind == NpcOrder.Kind.Move || ship.Order == null) ship.SetHold();
+                return;
+            }
+
+            var center = AsteroidAt(best).CombatCenter();
+            Vector3 away = (from - center).normalized;
+            var approach = new NpcOrder { kind = NpcOrder.Kind.Move, then = NpcOrder.Then.Hold, radius = 1600f, speed = 1f };
+            approach.points.Add(center + away * (MiningRockSurface(AsteroidAt(best)) + NpcMiningRangeMetres * 0.5f));
+            ship.SetOrder(approach);
+        }
+
+        static float MiningRockSurface(Target rock) => Mathf.Max(1f, rock.radius * (0.85f / 0.7f));
+
+        static bool UsableMiningRock(Target rock) => rock != null && rock.Alive && rock.isActiveAndEnabled;
+
+        internal ushort NpcMiningAsteroid(NpcShip ship)
+        {
+            if (!Authority || ship == null || ship.Gone || ship.Target == null || !ship.Target.Alive ||
+                ship.Hidden || ship.ScriptRadarHidden || ship.CloakPercent >= 25f || ship.Hp?.empDisabled == true ||
+                !npcMiningAssignments.TryGetValue(ship, out int index)) return 0;
+            var rock = AsteroidAt(index);
+            return UsableMiningRock(rock) && (ship.Model.position - rock.CombatCenter()).magnitude - MiningRockSurface(rock) <= NpcMiningRangeMetres
+                ? (ushort)(index + 1) : (ushort)0;
+        }
+
+        void LateUpdate()
+        {
+            if (level == null || localFreight) return;
+            visibleNpcMining.Clear();
+            foreach (var pair in npcMiningAssignments)
+            {
+                ushort index = NpcMiningAsteroid(pair.Key);
+                if (index != 0) DrawNpcMining(pair.Key.Model, pair.Key.Spec.ship, AsteroidAt(index - 1));
+            }
+            foreach (var proxy in NetProxy.Live)
+            {
+                if (proxy == null || proxy.IsOwner || !proxy.IsSpawned || proxy.Station != Station ||
+                    !NpcActivity.IsTag(proxy.EventTag) || !proxy.ScanVisible || proxy.Status.miningAsteroid == 0) continue;
+                var spec = proxy.Spec?.spec;
+                if (spec != null) DrawNpcMining(proxy.MiningModel, spec.ship, AsteroidAt(proxy.Status.miningAsteroid - 1));
+            }
+
+            staleNpcMining.Clear();
+            foreach (var pair in npcMiningEffects)
+                if (!visibleNpcMining.Contains(pair.Key)) staleNpcMining.Add(pair.Key);
+            foreach (var model in staleNpcMining)
+            {
+                var effect = npcMiningEffects[model].effect;
+                if (effect != null) Destroy(effect.gameObject);
+                npcMiningEffects.Remove(model);
+            }
+        }
+
+        void DrawNpcMining(Transform model, int hull, Target rock)
+        {
+            if (model == null || !UsableMiningRock(rock)) return;
+            Vector3 center = rock.CombatCenter();
+            Vector3 delta = model.position - center;
+            if (delta.sqrMagnitude < 0.001f || delta.magnitude - MiningRockSurface(rock) > NpcMiningRangeMetres + 100f) return;
+            Vector3 normal = delta.normalized;
+            Vector3 contact = center + normal * Mathf.Min(MiningRockSurface(rock), delta.magnitude * 0.9f);
+            visibleNpcMining.Add(model);
+            if (!npcMiningEffects.TryGetValue(model, out var fx) || fx.effect == null)
+            {
+                var anchor = new GameObject("NPC mining beam");
+                anchor.transform.SetParent(model, false);
+                var effect = anchor.AddComponent<MiningBeamFx>();
+                effect.SetupNpc(model, level.Database, hull);
+                fx = (effect, Time.time + 0.75f);
+            }
+            fx.effect.Aim(contact - normal * 2f, contact, normal, true);
+            if (Time.time >= fx.nextChunk)
+            {
+                fx.effect.Launch(rock, contact, normal, -1, false);
+                fx.nextChunk = Time.time + 2f;
+            }
+            npcMiningEffects[model] = fx;
         }
 
         float siegeRequestAt;

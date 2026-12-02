@@ -201,6 +201,7 @@ namespace GoF2Remake.Multiplayer
         public Vector3 WorldPosition => IsOwner && ship != null ? ship.Model.position : IsOwner && junk != null ? junk.transform.position : posePosition;
         public Quaternion WorldRotation => IsOwner && ship != null ? ship.Model.rotation : IsOwner && junk != null ? junk.transform.rotation : poseRotation;
         /// <summary>Where its copy is drawn here and how fast it moves (a rebuild starts there, NetOrbit.AdoptHandedOver).</summary>
+        internal Transform MiningModel => visual != null ? visual.transform : transform;
         public Vector3 ShownPosition => shown && hasPose ? transform.position : posePosition;
         public Quaternion ShownRotation => shown && hasPose ? transform.rotation : poseRotation;
         public Vector3 ShownVelocity => smoothing.Velocity;
@@ -1115,6 +1116,8 @@ namespace GoF2Remake.Multiplayer
             s.stealAmount = sa;
             s.routeIndex = (byte)Mathf.Clamp(ship.RouteIndex, 0, 255);
             s.empMs = (ushort)Mathf.Clamp(Mathf.RoundToInt((ship.Hp != null ? ship.Hp.EmpElapsedMs : 0f) / 100f), 0, 65535);   // (x 100 ms)
+            s.miningAsteroid = NpcActivity.IsTag(EventTag) && l == Flying && !emp
+                ? NetOrbit.Current?.NpcMiningAsteroid(ship) ?? (ushort)0 : (ushort)0;
             if (!s.Equals(St)) status.Value = s;
             if (ship.aggressors.Count != lastAggressors)
             {
