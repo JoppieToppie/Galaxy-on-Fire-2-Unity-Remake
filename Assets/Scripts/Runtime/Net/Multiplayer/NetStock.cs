@@ -769,6 +769,9 @@ namespace GoF2Remake.Multiplayer
                     return p;
                 }
                 var changed = new HashSet<int>();
+                if (dispatchDue || economyDue) AdvancedEconomyLedger.TickLife(db);
+                if (freightDue) AdvancedEconomyLedger.TickMining(db, Participates, changed);
+                if (economyDue) AdvancedEconomyLedger.PrepareMiningBatches(db, Participates);
                 var diagnosticTimer = economyDue || dispatchDue ? System.Diagnostics.Stopwatch.StartNew() : null;
                 int diagnosticRows = 0, diagnosticShort = 0, diagnosticEmpty = 0;
                 long diagnosticNetFlow = 0;
@@ -779,7 +782,7 @@ namespace GoF2Remake.Multiplayer
                     {
                         if (!ModAdvancedEconomy.Eligible(db, rule.Item)) continue;
                         var balance = AdvancedEconomyLedger.Get(station, rule);
-                        int next = rule.Advance(balance.Amount, ModAdvancedEconomy.Production, ModAdvancedEconomy.Consumption, Pressure(station));
+                        int next = rule.Advance(balance.Amount, ModAdvancedEconomy.Production && AdvancedEconomyLedger.LifeAllowsProduction(db, station, rule.Item), ModAdvancedEconomy.Consumption, Pressure(station));
                         diagnosticRows++;
                         if (next < rule.Target) diagnosticShort++;
                         if (next == 0) diagnosticEmpty++;

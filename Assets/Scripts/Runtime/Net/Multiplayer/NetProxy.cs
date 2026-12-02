@@ -63,9 +63,11 @@ namespace GoF2Remake.Multiplayer
         // Server-only index; the owner's spec may arrive after the network spawn.
         static readonly HashSet<NetProxy> freightProxies = new HashSet<NetProxy>();
         internal static IEnumerable<NetProxy> FreightProxies => freightProxies;
+        static readonly HashSet<NetProxy> lifeProxies = new HashSet<NetProxy>();
+        internal static IEnumerable<NetProxy> LifeProxies => lifeProxies;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetFreightProxies() => freightProxies.Clear();
+        static void ResetFreightProxies() { freightProxies.Clear(); lifeProxies.Clear(); }
 
         void FreightSpecChanged(FixedString4096Bytes before, FixedString4096Bytes after)
         {
@@ -77,6 +79,8 @@ namespace GoF2Remake.Multiplayer
         {
             if (IsServer && Modding.ModAdvancedEconomy.IsFreightTag(EventTag)) freightProxies.Add(this);
             else freightProxies.Remove(this);
+            if (IsServer && AdvancedEconomyLedger.IsLifeTag(EventTag)) lifeProxies.Add(this);
+            else lifeProxies.Remove(this);
         }
         int boxesFor = -1;
 
@@ -569,6 +573,7 @@ namespace GoF2Remake.Multiplayer
             status.OnValueChanged -= ReportFactionWarCasualty;
             spec.OnValueChanged -= FreightSpecChanged;
             freightProxies.Remove(this);
+            lifeProxies.Remove(this);
             NetPoses.Unregister(this);
             Live.Remove(this);
             if (onSpecChanged != null) spec.OnValueChanged -= onSpecChanged;
@@ -979,6 +984,13 @@ namespace GoF2Remake.Multiplayer
         {
             if (IsServer && NpcActivity.IsTag(EventTag))
                 NetState.Instance?.ObserveNpcActivity(this, after, before.life == Flying && after.life != Flying && after.hull == 0);
+            if (IsServer && AdvancedEconomyLedger.IsLifeTag(EventTag) && NetState.RunnerOf(Station)?.OwnerClientId == OwnerClientId)
+            {
+                if (before.life == Flying && after.life != Flying && after.hull == 0)
+                    AdvancedEconomyLedger.RecordLifeHull(Station, EventTag, Race, 0);
+                else if (after.life == Flying && after.hull > 0)
+                    AdvancedEconomyLedger.RecordLifeHull(Station, EventTag, Race, after.hull);
+            }
             if (IsServer && Modding.ModAdvancedEconomy.IsFreightTag(EventTag) &&
                 NetState.RunnerOf(Station)?.OwnerClientId == OwnerClientId && Spec?.spec?.freighter == true)
             {
@@ -987,10 +999,14 @@ namespace GoF2Remake.Multiplayer
                 else if (after.life == Flying && after.hull > 0)
                     AdvancedEconomyLedger.RecordFreightHull(Station, EventTag, after.hull);
             }
-            if (IsServer && before.life == Flying && after.life != Flying && after.hull == 0 &&
-                Modding.ModAdvancedEconomy.IsFreightRaidTag(EventTag) && Race == Standing.Pirate &&
+            if (IsServer && Modding.ModAdvancedEconomy.IsFreightRaidTag(EventTag) && Race == Standing.Pirate &&
                 NetState.RunnerOf(Station)?.OwnerClientId == OwnerClientId)
-                AdvancedEconomyLedger.RecordFreightRaidDeath(Station, EventTag, after.killer);
+            {
+                if (before.life == Flying && after.life != Flying && after.hull == 0)
+                    AdvancedEconomyLedger.RecordFreightRaidDeath(Station, EventTag, after.killer);
+                else if (after.life == Flying && after.hull > 0)
+                    AdvancedEconomyLedger.RecordFreightRaidHull(Station, EventTag, after.hull);
+            }
             if (before.life == Flying && after.life != Flying && after.hull == 0 && EventTag > 700000 && EventTag <= 700031 && Spec?.spec != null)
                 NetState.Instance?.RecordPirateDefender(this);
             if (before.life == Flying && after.life != Flying && after.hull == 0 && NpcFactionWar.IsWarTag(EventTag))

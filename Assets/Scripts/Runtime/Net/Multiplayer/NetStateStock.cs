@@ -20,6 +20,8 @@ namespace GoF2Remake.Multiplayer
                 !NetGuard.InOrbit(client, orbit) || NetArena.IsArenaOrbit(orbit)) return;
             if (ships && RunnerOf(orbit)?.OwnerClientId == client)
             {
+                var life = AdvancedEconomyLedger.LifeManifest(orbit);
+                if (life != null) LifeManifestRpc(orbit, epoch, life, RpcTarget.Single(client, RpcTargetUse.Temp));
                 var manifest = AdvancedEconomyLedger.FreightManifest(orbit);
                 if (manifest != null) FreightManifestRpc(orbit, epoch, initial, manifest, RpcTarget.Single(client, RpcTargetUse.Temp));
             }
@@ -29,6 +31,12 @@ namespace GoF2Remake.Multiplayer
                 var manifest = AdvancedEconomyLedger.FreightWreckManifest(orbit);
                 if (manifest != null) FreightWreckManifestRpc(orbit, epoch, manifest, RpcTarget.Single(client, RpcTargetUse.Temp));
             }
+        }
+
+        [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
+        void LifeManifestRpc(int orbit, uint epoch, string manifest, RpcParams rpc = default)
+        {
+            if (NetOrbit.Current?.Station == orbit) NetOrbit.Current.ReceiveLifeManifest(epoch, manifest);
         }
 
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]

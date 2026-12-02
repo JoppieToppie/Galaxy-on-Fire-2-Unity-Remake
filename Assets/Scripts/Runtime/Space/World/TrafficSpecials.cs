@@ -325,7 +325,7 @@ namespace GoF2Remake.World
             foreach (var s in Ships)
             {
                 if (!s.Gone || s.Spec.eventTag != 0) continue;   // an event's ships never come back by themselves (remake)
-                if (s.Spec.group == NpcGroup.Local && s.Spec.wantedIndex < 0) { s.Revive(StationPosition); continue; }   // not the criminal
+                if (s.Spec.group == NpcGroup.Local && s.Spec.wantedIndex < 0 && !LifeReplacedPatrols.Contains(s)) { s.Revive(StationPosition); continue; }   // not the criminal
                 if (s.Spec.group == NpcGroup.Raider && deadRaiders > 1 && raiderWaves < 2 && Player != null
                     && (s.Race == Standing.Void || Security == 0 || (Security == 1 && raidersRespawned <= 2)))
                 {
