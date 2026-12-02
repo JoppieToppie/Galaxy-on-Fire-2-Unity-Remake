@@ -65,17 +65,26 @@ namespace GoF2Remake.World
         {
             var c = host.gameObject.AddComponent<CapitalSubsystems>();
             c.host = host; c.traffic = traffic; c.db = db; c.specs = subsystems;
+            host.HasCapitalEngines = subsystems.Exists(part => part.kind == "engine");
             c.data = CustomShips.Get(host.Spec.ship);
             host.Target.Died += _ => c.OnHostDied();
             host.Target.Damaged += c.OnHostDamaged;
             return c;
         }
 
+        // A multiplayer handover must build parts before NetOrbit matches old proxies to them.
+        internal void BuildNow()
+        {
+            if (built || host == null || dead || halted) return;
+            built = true;
+            Build();
+        }
+
         void Update()
         {
             if (halted && !dead) { UpdateEscape(Time.deltaTime * 1000f); return; }
             if (host == null || dead || halted) return;
-            if (!built) { built = true; Build(); }
+            BuildNow();
             float dtMs = Time.deltaTime * 1000f;
             sinceWarnMs += dtMs;
             bool hostile = host.alwaysEnemy || host.turnedEnemy;
@@ -88,6 +97,17 @@ namespace GoF2Remake.World
                     if (p.data.shields) shields = true;
                     if (p.data.stage > 0) lowest = Mathf.Min(lowest, p.data.stage);
                 }
+            if (host.HasCapitalEngines)
+            {
+                float available = 0f, total = 0f;
+                foreach (var part in parts)
+                {
+                    if (part.data.kind != "engine") continue;
+                    total += part.data.thrustWeight;
+                    if (Standing(part)) available += part.data.thrustWeight;
+                }
+                host.CapitalEngineFraction = total > 0f ? available / total : 1f;
+            }
             SetShields(shields);
             foreach (var p in parts)
             {
@@ -136,7 +156,7 @@ namespace GoF2Remake.World
                     group = NpcGroup.Turret, race = host.Race, ship = -1, position = OrbitScale.ToGame(worldPos),   // OrbitScale: the original's coordinates
                     hitpoints = hull, noLoot = true, stationary = true, scale = d.scale * k,
                     alwaysEnemy = host.Spec.alwaysEnemy, alwaysFriend = host.Spec.alwaysFriend, alwaysNeutral = host.Spec.alwaysNeutral,
-                    capitalPart = true, capitalHost = host.Spec, eventTag = host.Spec.eventTag,
+                    capitalPart = true, capitalHost = host.Spec, eventTag = NpcFactionWar.AuxiliaryTag(host.Spec.eventTag),
                     name = string.IsNullOrEmpty(d.name) ? null : d.name, nameText = string.IsNullOrEmpty(d.name) ? (d.kind == "turret" ? 1666 : 1665) : -1,
                     hitRadius = d.radius * k,
                 };
@@ -229,7 +249,7 @@ namespace GoF2Remake.World
         void UpdateHangar(Part p, float dtMs, bool hostile)
         {
             p.flying.RemoveAll(s => s == null || s.Gone || !s.Target.Alive);
-            if (!Launching(p) || !hostile || !host.Target.Alive) return;
+            if (NpcFactionWar.IsWarTag(host.Spec.eventTag) || !Launching(p) || !hostile || !host.Target.Alive) return;
             if (p.data.total >= 0 && p.launched >= p.data.total) return;
             var player = traffic.Player;
             var at = p.ship != null ? p.ship.transform.position : host.transform.TransformPoint(p.localPos);

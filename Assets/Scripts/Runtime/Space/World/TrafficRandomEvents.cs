@@ -75,7 +75,7 @@ namespace GoF2Remake.World
             NotePilots();
             if (!rJoined && (PilotNear(RandomEvents.JoinM) || HitByPlayer())) JoinRandomEvent();
             // The ghost freighter: its wreck hacked (Traffic.OnHackWon cleared its docking): the ambush.
-            if (rEvent.key == "ghost" && !rTriggered && trigger != null && trigger.DockingType == 0)
+            if (rEvent.template == "ghost" && !rTriggered && trigger != null && trigger.DockingType == 0)
             {
                 rTriggered = true;
                 int race = Session.CompletedWorld || Session.CampaignMission > 0x64 ? Standing.Specter : Standing.Void;
@@ -95,7 +95,7 @@ namespace GoF2Remake.World
                 Warn(Localization.Extra("encounterWave", "More hostiles inbound"));
                 return;
             }
-            if (rEvent.key == "science" && rJoined && (rWaveMs += 500f) >= RandomEvents.WaveSeconds * 1000f) { rWaveMs = 0f; SpawnWave(2 + Mathf.Min(Session.Rank, 20) / 8); }
+            if (rEvent.template == "science" && rJoined && (rWaveMs += 500f) >= RandomEvents.WaveSeconds * 1000f) { rWaveMs = 0f; SpawnWave(2 + Mathf.Min(Session.Rank, 20) / 8); }
 
             float held = rJoined ? (rMs - rJoinMs) / 1000f : 0f;
             float saved = rProtectTotal > 0 ? 0.5f + 0.5f * protect / rProtectTotal : 1f;
@@ -110,12 +110,12 @@ namespace GoF2Remake.World
                     EndRandomEvent(bosses < rBossTotal, rBossTotal > 0 ? (rBossTotal - bosses) / (float)rBossTotal : 0f);
                     return;
                 }
-                if (rEvent.key == "crippled" && protectedShip != null) JumpAway(protectedShip);
+                if (rEvent.template == "crippled" && protectedShip != null) JumpAway(protectedShip);
                 EndRandomEvent(true, saved);
                 return;
             }
             bool killToWin = rEvent.holdSeconds <= 0f || rEvent.escape;
-            if (killToWin && hostiles == 0 && rWavesLeft == 0 && (rEvent.key != "ghost" || rTriggered)) EndRandomEvent(true, saved);
+            if (killToWin && hostiles == 0 && rWavesLeft == 0 && (rEvent.template != "ghost" || rTriggered)) EndRandomEvent(true, saved);
         }
 
         void StartRandomEvent()
@@ -137,7 +137,7 @@ namespace GoF2Remake.World
             rMs = 0f;
             Debug.Log($"Traffic: random event {rEvent.key} ({ships.Count} ships) at {rCentre}");
             // The salvage's loose crates, among the wrecks.
-            if (rEvent.key == "salvage")
+            if (rEvent.template == "salvage")
                 for (int i = 0, n = Random.Range(4, 8); i < n; i++)
                 {
                     var cargo = NpcTables.RollLoot(db, true);
@@ -235,7 +235,7 @@ namespace GoF2Remake.World
         /// <summary>Void fighters from beyond the event (the rift's middle, the survey ship's far side).</summary>
         void SpawnWave(int n)
         {
-            var from = rCentreGame + (rEvent.key == "science" ? new Vector3(0f, 0f, 30000f) : Vector3.zero);
+            var from = rCentreGame + (rEvent.template == "science" ? new Vector3(0f, 0f, 30000f) : Vector3.zero);
             for (int i = 0; i < n; i++)
                 EventSpawn(Standing.Void, NpcTables.RandomFighter(Standing.Void),
                            from + new Vector3(Random.Range(-10000f, 10000f), Random.Range(-5000f, 5000f), Random.Range(-10000f, 10000f)));
@@ -278,8 +278,8 @@ namespace GoF2Remake.World
                     var have = cargo.Find(x => x.item == s.item);
                     if (have != null) have.amount += s.amount; else cargo.Add(new ItemStack(s.item, s.amount));
                 }
-            if (rEvent.key == "science" || rEvent.key == "rift") cargo.Add(new ItemStack(164, Random.Range(3, 9)));   // Void Crystals
-            if (rEvent.key == "claim") cargo.Add(new ItemStack(Random.Range(154, 165), Random.Range(8, 21)));   // the miners' ore (154-164)
+            if (rEvent.template == "science" || rEvent.template == "rift") cargo.Add(new ItemStack(164, Random.Range(3, 9)));   // Void Crystals
+            if (rEvent.template == "claim") cargo.Add(new ItemStack(Random.Range(154, 165), Random.Range(8, 21)));   // the miners' ore (154-164)
             if (cargo.Count > 0) Crate.Spawn(rCentre, cargo, SystemRace, Crate.LookJunk);
             Warn(text);
             if (NetSession.Active && SpaceHooks.RandomEventDone != null)

@@ -162,6 +162,9 @@ namespace GoF2Remake.UI
                     case ItemData.VolatileDampingAttr:
                         rows.Add((Localization.Extra("statVolatileDamping", "Volatile goods build-up"), "-" + Mathf.Clamp(v, 0, 100) + " %"));
                         break;
+                    case CargoSpoof.PenetrationAttr:
+                        if (v > 0) rows.Add((Localization.Extra("statCargoSpoofPenetration", "Cargo spoofing detection"), Mathf.Clamp(v, 0, 100) + " %"));
+                        break;
                     case CargoSpoof.ChanceAttr:   // remake: a cargo spoofer, the chance a customs scan is fooled
                         rows.Add((Localization.Extra("statCargoSpoof", "Customs scans fooled"), Mathf.Clamp(v, 0, 100) + " %"));
                         break;

@@ -549,6 +549,19 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void SmepFighterAiIsAnIndependentSessionOptIn()
+        {
+            AllDefaults();
+            Assert.IsFalse(Settings.SmepFighterAi);
+            Settings.NpcDogfight = SessionRules.DogfightEs2All;
+            Settings.SmepFighterAi = true;
+            Assert.IsTrue(Settings.LocalRules().Has(SessionRules.SmepFighterAi));
+            Assert.AreEqual(SessionRules.DogfightEs2All, SessionRules.DogfightOf(Settings.LocalRules()));
+            Settings.SmepFighterAi = false;
+            Assert.IsFalse(Settings.LocalRules().Has(SessionRules.SmepFighterAi));
+        }
+
+        [Test]
         public void Es2AimingIsAnOptionOfItsOwn()
         {
             AllDefaults();

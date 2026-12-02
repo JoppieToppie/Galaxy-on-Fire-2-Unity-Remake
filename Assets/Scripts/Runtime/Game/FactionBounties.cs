@@ -76,8 +76,9 @@ namespace GoF2Remake.Data
                 changes.Add((b, expired ? Change.Expired : Change.Recovered));
             }
             List<(string, int)> post = null;
+            int minKills = Modding.ModContent.RemakeFeatureValue("factionBountyMinKills", MinKills);
             foreach (var kv in kills)
-                if (kv.Value >= MinKills && standingOf(kv.Key.target, kv.Key.race) is int s && s <= Threshold)
+                if (kv.Value >= minKills && standingOf(kv.Key.target, kv.Key.race) is int s && s <= Threshold)
                     (post ??= new List<(string, int)>()).Add(kv.Key);
             if (post != null)
                 foreach (var (target, race) in post)

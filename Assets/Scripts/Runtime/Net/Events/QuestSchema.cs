@@ -104,7 +104,7 @@ namespace GoF2Remake.Events
                             ["properties"] = new JObject
                             {
                                 ["speaker"] = Str("Keith, a story character, \"mod_id:character\", \"vossk K'ekki\", player"),
-                                ["text"] = Text("the page; %player% is the player's name, {variable} a variable"),
+                                ["text"] = Text("the page; %player% is the player's name, %player_race% their race, {variable} a variable"),
                                 ["voice"] = Str("a voice clip (voices.md or the mod's voices/)"),
                             },
                         },
@@ -205,8 +205,9 @@ namespace GoF2Remake.Events
                     ["title"] = Text("the title (story and bar missions need one)"),
                     ["kind"] = new JObject { ["type"] = "string", ["enum"] = new JArray("quest", "mission", "event"), ["default"] = "quest",
                                              ["description"] = "quest: a story mission, starts by itself when startsWhen holds; mission: a bar mission offered in the Space Lounges; event: started by /event or another's startevent step" },
-                    ["startsWhen"] = Str("a story mission's start: \"\" at once, \"never\" only by a startquest step, else a condition (visited(78), quest(other) == 2, campaign >= 20...); a bar mission (single player): no bar offers it until it holds"),
-                    ["once"] = new JObject { ["type"] = "boolean", ["description"] = "a bar mission (single player): once completed, no bar offers it again in this game (quest(name) then reads 2)" },
+                    ["startsWhen"] = Str("a story mission's start: \"\" at once, \"never\" only by a startquest step, else a condition (visited(78), quest(other) == 2, campaign >= 20...); a bar mission: no bar offers it until it holds; persistent multiplayer supports rank, standing(race), missionscompleted(race), quest(name) and arithmetic/boolean operators"),
+                    ["once"] = new JObject { ["type"] = "boolean", ["description"] = "a bar mission: once completed, no bar offers it again to that character (quest(name) then reads 2)" },
+                    ["races"] = new JObject { ["type"] = "array", ["items"] = Ref("a stock race word, numeric stock race ID or mod_id:race"), ["description"] = "allowed player races; omitted or empty: all. Every multiplayer participant must qualify." },
                     ["reward"] = new JObject { ["type"] = "integer", ["minimum"] = 0, ["description"] = "credits paid at complete" },
                     ["repeat"] = new JObject { ["type"] = "number", ["minimum"] = 0, ["description"] = "a story mission that comes again: this many minutes of playing time after it was done, as soon as its startsWhen holds then (add a chance to it, random(1, 300) == 1, for a random moment; 0 / left out: once)" },
                     ["offer"] = Text("a bar mission: what the visitor says"),

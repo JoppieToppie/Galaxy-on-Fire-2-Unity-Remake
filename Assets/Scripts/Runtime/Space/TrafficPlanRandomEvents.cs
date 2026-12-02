@@ -75,7 +75,36 @@ namespace GoF2Remake.Flight
             }
             Vector3 ahead = new Vector3(0f, 0f, 30000f);   // where the attackers come from (beyond the event, away from the station)
 
-            switch (kind.key)
+            if (kind.ships != null)
+            {
+                foreach (var group in kind.ships)
+                {
+                    int race = group.race < 0 ? (sysRace >= 0 ? sysRace : localRace) : group.race;
+                    bool fights = group.side == RandomEvents.Hostile || group.side == RandomEvents.Boss;
+                    int count = group.side == RandomEvents.Hostile ? N(group.count) : group.count;
+                    for (int i = 0; i < count; i++)
+                    {
+                        var at = centre + J(group.spread);
+                        var spec = group.freighter ? Freighter(race, at) : Fighter(race, at);
+                        if (!group.freighter) list.Add(spec);
+                        if (group.ship >= 0) spec.ship = group.ship;
+                        spec.race = race;
+                        spec.eventSide = group.side;
+                        spec.name = group.name;
+                        spec.hitpoints = Mathf.Max(1, Mathf.RoundToInt(NpcTables.Hull(group.freighter ? 1 : 0, spec.ship) * group.hull));
+                        spec.gunFactor = group.guns;
+                        if (kind.escape && group.side == RandomEvents.Boss)
+                        {
+                            spec.stationary = false;
+                            spec.route = new Route(false);
+                            spec.route.points.Add(at + new Vector3(Random.Range(-80000f, 80000f), 0f, 160000f));
+                        }
+                        if (fights) hostiles.Add(spec);
+                    }
+                }
+            }
+
+            switch (kind.template)
             {
                 case "armada":
                 {

@@ -53,6 +53,12 @@ namespace GoF2Remake.Flight
             }
             heat = Mathf.Max(0f, heat - dtMs * heatShots / heatCoolMs);
         }
+
+
+        /// <summary>Exact muzzle used by Shoot, including the game's forward offset.</summary>
+        public Vector3 ShotSpawn(Vector3 origin, Quaternion rotation, bool addForwardOffset = true) =>
+            origin + rotation * (mountLocal + (addForwardOffset && kind != Kind.ShockBlast
+                ? Vector3.forward * SpawnForwardUnits * MetersPerUnit : Vector3.zero));
         int Shoot(Vector3 origin, Quaternion rotation, bool addForwardOffset)
         {
             if (!Ready) return -1;
@@ -68,8 +74,7 @@ namespace GoF2Remake.Flight
                 ? Quaternion.AngleAxis(launchSpreadDeg * Mathf.Sqrt(UnityEngine.Random.value),
                     Quaternion.AngleAxis(UnityEngine.Random.value * 360f, Vector3.forward) * Vector3.right) * d
                 : d));
-            Vector3 Spawn() => origin + rotation * (mountLocal + (addForwardOffset && kind != Kind.ShockBlast
-                ? Vector3.forward * SpawnForwardUnits * MetersPerUnit : Vector3.zero));
+            Vector3 Spawn() => ShotSpawn(origin, rotation, addForwardOffset);
 
             if (isBeam)
             {
@@ -77,6 +82,10 @@ namespace GoF2Remake.Flight
                 var target = AutoAim?.Invoke();
                 ref var bb = ref bullets[0];
                 var from = Spawn();
+                // Enforce explicit reach at the actual muzzle, even for custom AutoAim providers.
+                if (target != null && hasCustomBeamReach &&
+                    (target.transform.position - from).sqrMagnitude > Mathf.Pow(beamReach * MetersPerUnit, 2f))
+                    target = null;
                 if (target != null)
                 {
                     var d = target.transform.position - from;
@@ -89,7 +98,7 @@ namespace GoF2Remake.Flight
                 else
                 {
                     BeamDir = fwd;
-                    BeamLengthUnits = beamReach;   // (BeamRangeUnits but for a wide beam's own reach)
+                    BeamLengthUnits = beamReach;
                     BeamTarget = null;
                     beamAim = null;
                     bb.position = from + fwd * beamReach * MetersPerUnit;

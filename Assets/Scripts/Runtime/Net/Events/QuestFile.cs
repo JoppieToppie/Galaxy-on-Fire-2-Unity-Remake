@@ -130,7 +130,7 @@ namespace GoF2Remake.Events
                 {
                     Line("mission kind mission");
                     Line("mission title " + title);
-                    // Single player: offered only while startsWhen holds; once: never again once completed.
+                    // Per-character mission eligibility in single player and persistent multiplayer.
                     string barStarts = Str(o, "startsWhen").Trim();
                     if (barStarts.Length > 0) Line("mission starts " + Expr(barStarts));
                     if (Bool(o, "once", false)) Line("mission once");
@@ -154,6 +154,23 @@ namespace GoF2Remake.Events
                     if (takers == "station" || takers == "any") Line("mission takers " + takers);
                     var stations = Refs(o["stations"]);
                     if (stations.Count > 0) Line("mission stations " + string.Join(", ", stations));
+                }
+                if (o["races"] != null)
+                {
+                    if (!(o["races"] is JArray raceArray)) problems.Add("races must be an array of race references.");
+                    else
+                    {
+                        var allowed = new List<string>();
+                        foreach (var entry in raceArray)
+                        {
+                            string reference = entry is JValue v && (v.Type == JTokenType.Integer || v.Type == JTokenType.String)
+                                ? v.ToString(CultureInfo.InvariantCulture).Trim() : "";
+                            if (!EventRunner.MissionInfo.ValidRaceReference(reference))
+                                problems.Add("Invalid race reference in races.");
+                            else allowed.Add(reference);
+                        }
+                        if (allowed.Count > 0) Line("mission races " + string.Join(", ", allowed));
+                    }
                 }
                 foreach (var v in (o["variables"] as JArray ?? new JArray()).OfType<JObject>())
                 {

@@ -43,7 +43,9 @@ namespace GoF2Remake.World
             if (gateIncoming.Count + gateReturning.Count > 0 && (gateOutMs -= dtMs) <= 0f) ComeOutOfGate();
             UpdateGateShips(dtMs);
             if (IsStoryOrbit) return;
-            if (gateEventMs < 0f) gateEventMs = Random.Range(TrafficPlan.GateEventMinS, TrafficPlan.GateEventMaxS) * 1000f;
+            if (gateEventMs < 0f)
+                gateEventMs = Random.Range(TrafficPlan.GateEventMinS, TrafficPlan.GateEventMaxS)
+                    * (Modding.ModContent.RemakeFeatureValue("gateTrafficIntervalPercent", 100) / 100f) * 1000f;
             if ((gateEventMs -= dtMs) > 0f) return;
             gateEventMs = -1f;
             if (GateFlashing || gateIncoming.Count + gateReturning.Count > 0) return;
@@ -61,21 +63,28 @@ namespace GoF2Remake.World
             var sys = db.Systems.Find(x => x.index == systemIndex);
             if (!TrafficPlan.GateTrafficHere(StationIndex, sys, IsStoryOrbit, gateSpecs)) return;
             var at = OrbitScale.ToGame(Gate.transform.position);
+            // The ledger supplies civilian freighters when physical freight is active.
+            bool useEconomyFreight = Modding.ModAdvancedEconomy.PhysicalFreight
+                && (NetSession.Active || Modding.ModAdvancedEconomy.SinglePlayerEnabled);
+            int shipCap = Modding.ModContent.RemakeFeatureValue("gateTrafficShipCap", TrafficPlan.GateShipCap);
             switch (TrafficPlan.GateRoll(Random.value, convoyHere))
             {
                 case TrafficPlan.GateEvent.Arrival:
-                    if (here >= TrafficPlan.GateShipCap) break;
-                    var spare = Ships.Find(x => x.Gone && x.Spec.group == NpcGroup.Gate && !InGateConvoy(x));
+                    if (here >= shipCap) break;
+                    var spare = Ships.Find(x => x.Gone && x.Spec.group == NpcGroup.Gate && !InGateConvoy(x)
+                        && (!useEconomyFreight || !x.Spec.freighter));
                     if (spare != null) gateReturning.Add(spare);
-                    else gateIncoming.Add(TrafficPlan.GateArrival(StationIndex, sys, at));
+                    else gateIncoming.Add(TrafficPlan.GateArrival(StationIndex, sys, at, allowFreighter: !useEconomyFreight));
                     OutOfGate();
                     break;
                 case TrafficPlan.GateEvent.Convoy:
-                    if (here + 6 <= TrafficPlan.GateShipCap)
+                    if (here + 6 <= shipCap)
                     {
                         var ahead = OrbitScale.ToGame(Gate.transform.position + GateOut) - at;
                         ahead = ahead.sqrMagnitude > 1f ? ahead.normalized : Vector3.forward;
-                        var convoy = TrafficPlan.GateConvoy(db, sys, at, ahead, Vector3.Cross(Vector3.up, ahead).normalized, !capitalHere);
+                        var convoy = TrafficPlan.GateConvoy(db, sys, at, ahead, Vector3.Cross(Vector3.up, ahead).normalized,
+                            !capitalHere, allowCivilian: !useEconomyFreight);
+                        if (convoy.Count == 0) break;
                         var gone = convoy.Exists(x => x.capital != 0) ? null : gateConvoys.Find(c => System.Array.TrueForAll(c, x => x == null || x.Gone));
                         if (gone != null) foreach (var x in gone) { if (x != null) gateReturning.Add(x); }   // a gone convoy again
                         else gateIncoming.AddRange(convoy);
@@ -115,6 +124,12 @@ namespace GoF2Remake.World
         /// <summary>Flying its own route, after nobody, nobody's enemy and nobody's job.</summary>
         static bool GateCalm(NpcShip s) => s.Current == NpcShip.State.Fly && !s.Inactive && !s.Asleep && !s.MissionShip && !s.IsWingman
                                            && s.Order == null && !s.Attacking && !s.Target.hostileToPlayer;
+
+        internal void FlashIncomingFreight()
+        {
+            if (Settings.GateTraffic && Gate != null && Gate.activeInHierarchy && !GateFlashing &&
+                gateIncoming.Count + gateReturning.Count == 0) GateFlash();
+        }
 
         void GateFlash()
         {

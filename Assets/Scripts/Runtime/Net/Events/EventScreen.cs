@@ -657,13 +657,13 @@ namespace GoF2Remake.Events
             questionName.text = Localization.Extra("mpAskTitle", "Question").UiCaps();
             if (!on) return;
             SpeakerSpec.TryParse(spec, '\u001e', out var who);
+            who = who.ResolveLocalReader();
             int id = who.id;
-            string name = f[1].Replace("%player%", me);
+            string name = EventHost.Personalize(who.name);
             if (id == SpeakerSpec.Generated) Portrait.Show(questionPortrait, who.face, false);
             else if (id == SpeakerSpec.Character) { Portrait.ShowCharacter(questionPortrait, who.CharacterDef, false); name = who.DisplayName(me); }
             else
             {
-                if (id == -2) { id = 0; name = me; }
                 if (id >= StoryTable.SpeakerCount) id = 0;
                 Portrait.ShowSpeaker(questionPortrait, id, id == 0);
                 if (name.Length == 0) name = StoryTable.SpeakerName(id);
@@ -741,15 +741,15 @@ namespace GoF2Remake.Events
             {
                 var f = pendingQuestion;
                 pendingQuestion = null;
-                string me = NetPlayer.Local != null ? NetPlayer.Local.DisplayName : "";
+                string me = EventHost.LocalName;
                 ShowSpeaker(f[2], me);
-                questionText.text = f[3].Replace("%player%", me);
+                questionText.text = EventHost.Personalize(f[3]);
                 answerRow.Clear();
                 answerButtons.Clear();
                 for (int k = 4; k < f.Length && k < 8; k++)
                 {
                     int choice = k - 3;
-                    var button = new Button(() => Answer(choice)) { text = $"{choice}.  {f[k]}" };
+                    var button = new Button(() => Answer(choice)) { text = $"{choice}.  {EventHost.Personalize(f[k])}" };
                     var bs = button.style;
                     bs.backgroundColor = Color.clear;
                     bs.borderTopWidth = bs.borderBottomWidth = bs.borderRightWidth = 0;

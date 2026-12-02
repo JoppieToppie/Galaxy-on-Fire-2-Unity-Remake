@@ -51,31 +51,34 @@ namespace GoF2Remake.Flight
             if (!Settings.TurretLeadAim) return StepOriginal(world, dtMs);
             LimitHit = false;
 
-            // Yaw belongs to the base pivot's frame, not the already-pitched gun frame.
-            // Apply yaw first, then measure pitch in the gun's updated frame; otherwise pitch
-            // contaminates yaw and the two axes fight each other on elevated/depressed targets.
-            // Measured from the barrel, not the base's forward: an item turret's gun faces backwards in its pivot (the
-            // assembly's (0, pi, 0)), and the base's frame turned it to the opposite side (2026-11-30, the gunner seat).
-            var direction = (world - gunNode.position).normalized;
-            float yawError = YawError(direction);
-            Yaw += Mathf.Clamp(yawError, -yawRatePerMs * dtMs, yawRatePerMs * dtMs);
+            // The pivot's forward can be opposite the barrel on imported models.
+            // Project the actual barrel onto the yaw plane, not the pivot's forward.
+            if (dtMs <= 0f) return false;
+            Vector3 direction = (world - gunNode.position).normalized;
+            if (direction.sqrMagnitude < 1e-8f) return false;
+            Vector3 up = yawNode.up;
+            Vector3 forward = Vector3.ProjectOnPlane(gunNode.forward, up);
+            if (forward.sqrMagnitude < 1e-8f)
+                forward = Vector3.Cross(gunNode.right, up);
+            forward.Normalize();
+            float side = Vector3.Dot(direction, Vector3.Cross(up, forward));
+            float ahead = Vector3.Dot(direction, forward);
+            float yawError = side * side + ahead * ahead > 1e-8f ? Mathf.Atan2(side, ahead) : 0f;
+            float yaw = Mathf.Clamp(yawError, -yawRatePerMs * dtMs, yawRatePerMs * dtMs);
+            Yaw = Mathf.Repeat(Yaw + yaw + Mathf.PI, 2f * Mathf.PI) - Mathf.PI;
             Apply();
+            // Do not discard a target for its apparent pitch while the base is turning around.
+            if (Mathf.Abs(yawError - yaw) > 0.02f) return false;
 
             direction = (world - gunNode.position).normalized;
-            var pitchLocal = gunNode.InverseTransformDirection(direction);
-            float pitchError = Mathf.Atan2(pitchLocal.y,
-                Mathf.Sqrt(pitchLocal.x * pitchLocal.x + pitchLocal.z * pitchLocal.z));
+            float pitchError = Mathf.Atan2(Vector3.Dot(direction, gunNode.up), Vector3.Dot(direction, gunNode.forward));
             Turn(0f, Mathf.Clamp(pitchError, -pitchRatePerMs * dtMs, pitchRatePerMs * dtMs));
             Apply();
 
-            // Verify each axis in the frame in which that axis is actually controlled.
             direction = (world - gunNode.position).normalized;
-            pitchLocal = gunNode.InverseTransformDirection(direction);
-            float remainingYaw = YawError(direction);
-            float remainingPitch = Mathf.Atan2(pitchLocal.y,
-                Mathf.Sqrt(pitchLocal.x * pitchLocal.x + pitchLocal.z * pitchLocal.z));
-            return pitchLocal.z > 0f && Mathf.Abs(remainingYaw) <= AlignmentToleranceRad &&
-                   Mathf.Abs(remainingPitch) <= AlignmentToleranceRad;
+            return !LimitHit && Vector3.Dot(direction, gunNode.forward) > 0f &&
+                   Mathf.Abs(Vector3.Dot(direction, gunNode.right)) <= AlignmentToleranceRad &&
+                   Mathf.Abs(Vector3.Dot(direction, gunNode.up)) <= AlignmentToleranceRad;
         }
 
         /// <summary>The yaw turn (radians, + = Yaw's way) from the barrel to 'direction', both seen along the base's yaw axis.</summary>

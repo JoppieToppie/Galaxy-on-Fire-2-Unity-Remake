@@ -248,6 +248,8 @@ namespace GoF2Remake.World
             // Remake (#251, players' report of the original): a secondary weapon fired empty frees its slot on docking.
             Session.Equipment.RemoveAll(e => e != null && e.amount <= 0 && db.Item(e.item)?.type == "secondary");
             Hangar.FitToSlots(db);   // remake: no more mounted than the ship has slots (a mod's lower slot count, a debug swap)
+            if (stationOverride < 0 && Session.DockedFromSpace && !GoF2Remake.Data.NetSession.Active)
+                NpcFactionWar.ClaimLocalVictoryRewards(db, station);
             shipIndex = shipOverride >= 0 ? shipOverride : Session.ShipIndex;
             Station = db.Stations.Find(s => s.index == station);
             Layout = OrbitLayout.Build(db, station);
@@ -279,7 +281,14 @@ namespace GoF2Remake.World
             // Modified: not when the station opens from a loaded save (Session.ArrivedByLoad): only a docking autosaves; loading
             // a manual slot wrote it straight over the autosave.
             if (!Session.ArrivedByLoad && Story.AutosaveAllowed(station)) Session.Autosave();
-            BarRace = StationTables.BarRace(interior >= 0 ? interior : Layout.raceId);
+            int preset = GameHooks.PlayerStationModel?.Invoke(station) ?? -1;
+            int barOrbit = preset >= 0 ? preset : station;
+            int barInterior = Modding.ModWorld.InteriorRace(barOrbit);
+            int barSystem = db.Stations.Find(entry => entry.index == barOrbit)?.system ?? Layout.systemIndex;
+            int barSystemRace = db.Systems.Find(entry => entry.index == barSystem)?.raceId ?? Layout.raceId;
+            BarRace = StationTables.BarRace(barInterior >= 0 ? barInterior : barSystemRace);
+            if (preset >= 0 && customBar == null && !Modding.ModBuilder.Active)
+                customBar = Modding.ModInteriors.BarOf(preset);
             if (mainCamera == null) mainCamera = Camera.main;
             if (orbitDocked)
             {
@@ -340,9 +349,11 @@ namespace GoF2Remake.World
 
             // Remake: docked from space = fly in through the forcefield (not after loading a save, a new game, a reload).
             // (a station docked EVERSPACE 2's way has its ship on the pad already: World.Es2Dock landed it in its orbit)
-            bool flyIn = Session.DockedFromSpace && Settings.HangarFlights && !Es2Docked;
+            bool arrivedFromSpace = Session.DockedFromSpace;
+            bool flyIn = arrivedFromSpace && Settings.HangarFlights && !Es2Docked;
             Session.DockedFromSpace = false;
-            ArrivedFlying = flyIn;
+            // Eligibility follows the actual arrival, not the user's optional docking animation.
+            ArrivedFlying = arrivedFromSpace;
             var lane = Lane;
             if (flyIn && lane != null && playerShip != null)
             {

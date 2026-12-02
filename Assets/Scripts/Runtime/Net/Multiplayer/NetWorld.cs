@@ -67,8 +67,11 @@ namespace GoF2Remake.Multiplayer
             save ??= new WorldSave();
             Fix(save);
             double now = Now;
-            if (save.nextSkirmish < now) save.nextSkirmish = now + 20 * 60;   // the first a while after the start
-            if (!save.hasOp && save.nextOp < now) save.nextOp = now + 60;
+            var rules = Modding.ModContent.WorldRules;
+            if (rules.skirmishHours >= 0) save.skirmishHours = rules.skirmishHours;
+            if (rules.goalScale >= 0) save.goalScale = rules.goalScale;
+            if (save.nextSkirmish < now) save.nextSkirmish = now + rules.initialSkirmishDelayMinutes * 60.0;
+            if (!save.hasOp && save.nextOp < now) save.nextOp = now + rules.initialOperationDelayMinutes * 60.0;
             foreach (var p in WorldDefs.Problems) Debug.LogWarning("Server: world events: " + p);
             Debug.Log($"Server: world director, {WorldDefs.Events.Count} events and {WorldDefs.Operations.Count} operations.");
             Publish();

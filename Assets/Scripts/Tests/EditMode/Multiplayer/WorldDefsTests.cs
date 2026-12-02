@@ -91,6 +91,28 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void OperationsCanBeRemovedReplacedAndRetuned()
+        {
+            WorldDefs.Load();
+            Assert.IsTrue(WorldDefs.Add("{\"removeOperations\":[\"black_sun\"],\"removeEvents\":[\"pirate_raid\"]," +
+                "\"operations\":[{\"key\":\"custom_service\",\"station\":78,\"restHours\":2,\"climaxIntervalMinutes\":0," +
+                "\"creditsPerTier\":4000,\"phases\":[{\"goal\":\"missions\",\"target\":5,\"hours\":12,\"rewardMultiplier\":2}]}]}", "test"));
+            Assert.IsNull(WorldDefs.Operation("black_sun"));
+            Assert.IsNull(WorldDefs.Event("pirate_raid"));
+            var op = WorldDefs.Operation("custom_service");
+            Assert.IsNotNull(op);
+            Assert.AreEqual(78, op.station);
+            Assert.AreEqual(2f, op.restHours);
+            Assert.AreEqual(4000, op.creditsPerTier);
+            Assert.AreEqual(12f, op.phases[0].hours);
+            Assert.AreEqual(2f, op.phases[0].rewardMultiplier);
+            Assert.AreEqual(5, op.rewardTiers);
+            Assert.IsTrue(WorldDefs.Add("{\"operations\":[{\"key\":\"custom_service\",\"phases\":[{\"goal\":\"invalid\"}]}]}", "test"));
+            Assert.AreSame(op, WorldDefs.Operation("custom_service"), "invalid replacement leaves the valid definition intact");
+            Assert.IsTrue(WorldDefs.Problems.Any(p => p.Contains("unknown goal")));
+        }
+
+        [Test]
         public void ValuesAreKeptInTheirRanges()
         {
             var e = new WorldEventDef { key = "x", minutes = 9999, maxAlive = 500, alive = 400, hull = 0f, winBonus = 5f };

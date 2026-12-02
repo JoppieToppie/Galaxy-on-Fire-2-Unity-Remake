@@ -15,11 +15,24 @@ namespace GoF2Remake.World
     {
         public const float GraceS = 20f, CalmS = 15f;
         static EncounterMusic current;
+        static Traffic factionTraffic;
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() => current = null;
+        static void ResetStatics() { current = null; factionTraffic = null; }
+
+        internal static void ObserveFactionTraffic(Traffic traffic) => factionTraffic = traffic;
 
         /// <summary>The track the fight plays now, null = the battle music.</summary>
-        public static string Current => current != null ? current.track : null;
+        public static string Current
+        {
+            get
+            {
+                string battleTrack = Modding.ModNpcFactionWar.BattleMusic;
+                if (Modding.ModNpcFactionWar.Enabled && !string.IsNullOrEmpty(battleTrack) &&
+                    factionTraffic != null && factionTraffic.isActiveAndEnabled && factionTraffic.Player != null &&
+                    factionTraffic.Player.Alive && factionTraffic.TryGetFactionBattleStatus(out _)) return battleTrack;
+                return current != null ? current.track : null;
+            }
+        }
 
         SpaceLevel level;
         string track;

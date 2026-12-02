@@ -68,6 +68,14 @@ namespace GoF2Remake.UI
         readonly VisualElement arcBox, safeBox;   // the arcs' 0 x 0 box at the screen centre, the HUD's safe area
         readonly Texture2D[] lockFrames = new Texture2D[24];
         readonly Dictionary<Object, Marker> markers = new Dictionary<Object, Marker>();
+
+        readonly List<WeaponSystem.LeadProfile> leadProfiles = new List<WeaponSystem.LeadProfile>();
+
+        readonly List<MarkerImage> leadMarkers = new List<MarkerImage>();
+
+        readonly TurretTargeting.HudLeadMotion leadMotion = new TurretTargeting.HudLeadMotion();
+
+        readonly TurretTargeting.HudLeadDisplay leadDisplay = new TurretTargeting.HudLeadDisplay();
         readonly Dictionary<string, Texture2D> textures = new Dictionary<string, Texture2D>();
         // 3: the player's wingmen (remake #216): the friend images, tinted (FactionTextures).
         static readonly string[] Faction = { "enemy", "friend", "neutral", "friend" };
@@ -160,6 +168,49 @@ namespace GoF2Remake.UI
             return t;
         }
 
+        readonly Button subsystemButton;
+        readonly Label subsystemMarker;
+        Target subsystemHost;
+        int selectedMount = -1;
+
+        Vector3 SelectedAim(Target target, Vector3 fallback)
+        {
+            if (target == null || target != subsystemHost || selectedMount < 0 || target.Mounts == null || selectedMount >= target.Mounts.Count) return fallback;
+            return target.MountFrame.TransformPoint(target.Mounts[selectedMount].localPosition);
+        }
+
+        public bool CanCycleSubsystem(CombatRadar radar)
+        {
+            var host = subsystemHost;
+            return radar != null && radar.HasScanner && !RadarJam.Active && !SupernovaChallenge.Active
+                && host != null && radar.Locked == host && host.Targetable && !host.cloaked && radar.Detects(host)
+                && (host.Mounts?.Count ?? 0) > 0;
+        }
+
+        public void CycleSubsystem()
+        {
+            int count = subsystemHost?.Mounts?.Count ?? 0;
+            selectedMount = selectedMount + 1 < count ? selectedMount + 1 : -1;
+        }
+
+        void UpdateSubsystem(Target host, Camera cam, Vector2 origin, Vector2 centre, bool cycle = false)
+        {
+            if (host != subsystemHost) { subsystemHost = host; selectedMount = -1; }
+            bool available = host != null && host.Mounts != null && host.Mounts.Count > 0;
+            subsystemButton.style.display = available ? DisplayStyle.Flex : DisplayStyle.None;
+            if (available && selectedMount >= host.Mounts.Count) selectedMount = -1;
+            if (available && cycle) CycleSubsystem();
+            bool selected = available && selectedMount >= 0;
+            if (available) subsystemButton.text = selected ? host.Mounts[selectedMount].Name : Localization.Extra("hudSubsystem", "Select subsystem");
+            bool shown = false;
+            if (selected && Project(cam, SelectedAim(host, host.transform.position), origin, centre, out var p, out _))
+            {
+                Place(subsystemMarker, p.x - 6f, p.y - 10f);
+                shown = true;
+            }
+            subsystemMarker.style.display = shown ? DisplayStyle.Flex : DisplayStyle.None;
+        }
+
         VisualElement leadMark;
         WeaponSystem leadWeapons;
 
@@ -175,7 +226,7 @@ namespace GoF2Remake.UI
                 if (leadWeapons != null) foreach (var g in leadWeapons.Guns) if (!g.isSecondary && !g.isBeam && g.speedUnitsPerMs > 0f) { gun = g; break; }
                 if (gun != null)
                 {
-                    var at = TurretTargeting.Intercept(locked, locked.transform.position, health.transform.position, gun.speedUnitsPerMs, gun.lifetimeMs);
+                    var at = TurretTargeting.Intercept(locked, SelectedAim(locked, locked.transform.position), health.transform.position, gun.speedUnitsPerMs, gun.lifetimeMs);
                     if (Project(cam, at, origin, centre, out var p, out _))
                     {
                         Place(leadMark, p.x, p.y);
@@ -198,6 +249,16 @@ namespace GoF2Remake.UI
             lockRing.parent?.Add(leadMark);
             lockPlate = root.Q("lockPlate");
             lockClass = root.Q("lockClass");
+            subsystemButton = new Button(CycleSubsystem);
+            subsystemButton.style.display = DisplayStyle.None;
+            subsystemButton.RegisterCallback<PointerDownEvent>(e => e.StopPropagation());
+            subsystemButton.RegisterCallback<ClickEvent>(e => e.StopPropagation());
+            lockPlate.Add(subsystemButton);
+            subsystemMarker = new Label("?") { pickingMode = PickingMode.Ignore };
+            subsystemMarker.style.position = Position.Absolute;
+            subsystemMarker.style.color = Color.cyan;
+            subsystemMarker.style.display = DisplayStyle.None;
+            lockRing.parent?.Add(subsystemMarker);
             lockOre = root.Q<Label>("lockOre");
             statusPanel = root.Q("statusPanel");
             shieldRow = root.Q("shieldRow");
@@ -304,7 +365,7 @@ namespace GoF2Remake.UI
 
         /// <param name="plateFree">No landmark / asteroid owns the top plate this frame.</param>
         /// <param name="markersOff">Hide the ship / crate markers only (the launch / arrival camera).</param>
-        public void Update(CombatRadar radar, Traffic traffic, PlayerHealth health, Camera cam, bool cinematic, bool plateFree, bool markersOff = false)
+        public void Update(CombatRadar radar, Traffic traffic, PlayerHealth health, Camera cam, bool cinematic, bool plateFree, bool markersOff = false, bool cycleSubsystem = false)
         {
             UpdateStatus(health, cinematic);
             farStyle = Settings.FarShipMarkers;
@@ -326,16 +387,22 @@ namespace GoF2Remake.UI
                         // Remake option (Settings.DyingCargoMarkers): none at all.
                         if (s.DyingWithCargo && !s.Gone && !s.Hidden && !s.RadarHidden)
                         {
-                            if (Settings.DyingCargoMarkers) DrawCrate(Get(s), s.transform.position, s.Race == Standing.Void, cam, origin, centre);
+                            if (Settings.DyingCargoMarkers && radar.Detects(s.Target)) DrawCrate(Get(s), s.transform.position, s.Race == Standing.Void, cam, origin, centre);
                             continue;
                         }
-                        if (s.Gone || !s.Target.Alive || s.Hidden || s.Asleep || s.RadarHidden || s.DockingOnly || s.Target.untargetable) continue;
+                        if (s.Gone || !s.Target.Alive || s.Hidden || s.Asleep || s.RadarHidden || s.DockingOnly || s.Target.untargetable || !radar.Detects(s.Target)) continue;
                         int f = s.Target.hostileToPlayer ? 0 : s.Target.friendToPlayer ? (s.Target.wingman ? 3 : 1) : 2;
-                        DrawShip(Get(s), s.transform.position, f, s.Target.HullFraction, radar.Locked == s.Target, cam, origin, centre);
-                        DrawEmp(Get(s), s.Hp != null ? s.Hp.EmpFraction : 1f);
+                        var m = Get(s);
+                        bool lockedShip = radar.Locked == s.Target;
+                        var hp = s.Hp;
+                        DrawShip(m, s.transform.position, f, s.Target.HullFraction, lockedShip, cam, origin, centre);
+                        // Locally simulated NPCs have real health pools, unlike network proxies' replicated fractions.
+                        DrawPools(m, hp != null && hp.maxShield > 0 ? hp.ShieldFraction : -1f,
+                            hp != null && hp.maxArmor > 0 ? hp.ArmorFraction : -1f, lockedShip);
+                        DrawEmp(m, hp != null ? hp.EmpFraction : 1f);
                     }
                 foreach (var o in Target.NetShips)   // multiplayer: the other players, the host's ships on a client
-                    if (o != null && o.Alive && !o.untargetable)
+                    if (o != null && o.Alive && !o.untargetable && radar.Detects(o))
                     {
                         var m = Get(o);
                         int f = o.hostileToPlayer ? 0 : o.friendToPlayer ? 1 : 2;
@@ -344,14 +411,14 @@ namespace GoF2Remake.UI
                         if (o.netPilot) DrawPilotName(m, o.displayName, f, radar.Locked == o);
                     }
                 foreach (var o in Target.RadarObjects)
-                    if (o != null && o.Alive && !o.untargetable)
+                    if (o != null && o.Alive && !o.untargetable && radar.Detects(o))
                         DrawShip(Get(o), o.transform.position, o.hostileToPlayer ? 0 : 2, 1f, radar.Locked == o, cam, origin, centre, true);
                 // Level::createSentryGuns: the player's sentries are in Level::getEnemies too, always-friend: green markers.
                 foreach (var sg in SentryGun.All)
-                    if (sg != null && sg.Target != null && sg.Target.Alive)
+                    if (sg != null && sg.Target != null && sg.Target.Alive && radar.Detects(sg.Target))
                         DrawShip(Get(sg), sg.transform.position, 1, sg.Target.HullFraction, radar.Locked == sg.Target, cam, origin, centre);
                 foreach (var c in Crate.All)   // the registry: a scene search every frame before
-                    DrawCrate(Get(c), c.transform.position, c.race == 9, cam, origin, centre);
+                    if (radar.DetectsPosition(c.transform.position)) DrawCrate(Get(c), c.transform.position, c.race == 9, cam, origin, centre);
                 // Radar::draw 0x1570ec: a spectral filter's gas clouds (attr 57), off screen too with attr 58 (Omega).
                 var clouds = radar.Clouds;
                 if (radar.CloudRadar && clouds != null)
@@ -369,7 +436,12 @@ namespace GoF2Remake.UI
                     Image(lockRing, lockFrames[Mathf.Clamp(radar.LockFrame, 0, 23)]);
                 }
                 var locked = radar.Locked;
-                UpdateLead(drawLock ? locked : null, health, cam, origin, centre);
+                // Damage can arrive after CombatRadar.Update but before the HUD paints this frame.
+                if (locked != null && (!locked.Targetable || locked.cloaked || !radar.Detects(locked))) locked = null;
+                UpdateSubsystem(drawLock && plateFree ? locked : null, cam, origin, centre, cycleSubsystem);
+                bool scannerLead = radar?.ScanLead == true;
+                DrawLeadMarkers(drawLock && scannerLead ? radar : null, cam, origin, centre);
+                UpdateLead(drawLock && !scannerLead ? locked : null, health, cam, origin, centre);
                 if (drawLock && plateFree && locked != null)
                 {
                     lockPlate.EnableInClassList("lock-plate--shown", true);
@@ -379,7 +451,7 @@ namespace GoF2Remake.UI
                     // when the mining / navigation view wrote its own text on the shared plate meanwhile (an asteroid's ore or a
                     // planet's name stayed on the ship's plate).
                     int pct = Mathf.RoundToInt(locked.HullFraction * 100f);
-                    // Remake mods (a scanner's "scanShip"): its hull after the name, "Pirate · Phantom 85%".
+                    // Remake mods (a scanner's "scanShip"): its hull after the name, "Pirate � Phantom 85%".
                     int hull = radar.ShipScan ? locked.shipType : -1;
                     string status = locked.PlateStatus?.Invoke();   // remake (Data.Crew): what a crew pilot is doing
                     if (locked != plateTarget || pct != platePct || locked.displayName != plateName || locked.race != plateRace || hull != plateHull || lockOre.text != plateText
@@ -388,9 +460,9 @@ namespace GoF2Remake.UI
                         plateStatus = status;
                         plateTarget = locked; platePct = pct; plateName = locked.displayName; plateRace = locked.race; plateHull = hull;
                         string who = string.IsNullOrEmpty(locked.displayName) ? RaceName(locked.race) : locked.displayName;
-                        if (hull >= 0) who = $"{who} · {GameNames.Ship(hull)}";
+                        if (hull >= 0) who = $"{who} � {GameNames.Ship(hull)}";
                         lockOre.text = locked.plateNameOnly && !string.IsNullOrEmpty(locked.displayName) ? who : $"{who} {pct}%";
-                        if (!string.IsNullOrEmpty(status)) lockOre.text += $" · {status}";
+                        if (!string.IsNullOrEmpty(status)) lockOre.text += $" � {status}";
                         plateText = lockOre.text;
                         plateIcon = locked.plateNoIcon ? null
                             : Modding.ModRaces.Is(locked.race) ? Modding.ModRaces.Icon(locked.race) ?? RaceTex(Standing.Look(locked.race))   // remake mods: a faction's emblem
@@ -412,6 +484,14 @@ namespace GoF2Remake.UI
                     lockClass.style.display = DisplayStyle.None;
                 }
             }
+            if (!show)
+            {
+                UpdateSubsystem(null, cam, default, default);
+                HideLeadMarkers(0);
+                leadMark.EnableInClassList("lead-mark--shown", false);
+                leadMotion.Reset();
+                leadDisplay.Reset();
+            }
             List<Object> gone = null;
             foreach (var kv in markers)
             {
@@ -432,6 +512,69 @@ namespace GoF2Remake.UI
                 if (m.pilot != null) Show(m.pilot, false);
             }
             if (gone != null) foreach (var k in gone) markers.Remove(k);
+        }
+
+
+        void HideLeadMarkers(int from)
+        {
+            for (int i = from; i < leadMarkers.Count; i++) Show(leadMarkers[i], false);
+        }
+
+
+        // A lightweight non-interactive ring per projectile profile, reused across frames.
+        void DrawLeadMarkers(CombatRadar radar, Camera cam, Vector2 origin, Vector2 centre)
+        {
+            var weapons = radar?.LeadWeapons;
+            var target = radar?.Locked;
+            int used = 0;
+            if (weapons != null && TurretTargeting.HudLeadEligible(target) && radar.Detects(target))
+            {
+                // Sample only the locked target once per render frame, regardless of weapon count.
+                if (!leadMotion.Sample(target)) leadDisplay.Reset();
+                leadDisplay.BeginFrame();
+                var targetPosition = target.transform.position;
+                bool remote = target.netShipIndex >= 0 || target.netPilot;
+                float dt = Time.unscaledDeltaTime;
+                weapons.CollectLeadProfiles(leadProfiles);
+                if (leadProfiles.Count > 0)
+                {
+                    var aim = SelectedAim(target, TurretTargeting.CombatAimPoint(target, weapons.transform.position));
+                    foreach (var profile in leadProfiles)
+                    {
+                        Vector3 point;
+                        if (profile.beam)
+                        {
+                            point = aim;
+                            if ((point - profile.muzzle).sqrMagnitude > profile.beamRange * profile.beamRange) continue;
+                        }
+                        else if (!leadMotion.TryLead(aim, profile.muzzle, profile.speed, profile.lifetime, out point)) continue;
+                        // Check the real prediction before smoothing: lost or off-screen solutions hide immediately.
+                        if (!Project(cam, point, origin, centre, out var p, out _)) continue;
+                        var smoothed = leadDisplay.Smooth(profile, targetPosition, point, dt, remote);
+                        if (Project(cam, smoothed, origin, centre, out var filtered, out _)) p = filtered;
+                        else leadDisplay.Forget(profile); // fall back to the visible raw point; do not carry stale history
+                        MarkerImage marker;
+                        if (used == leadMarkers.Count)
+                        {
+                            marker = NewImage();
+                            marker.style.width = marker.style.height = 20f;
+                            marker.style.borderTopWidth = marker.style.borderBottomWidth = marker.style.borderLeftWidth = marker.style.borderRightWidth = 2f;
+                            marker.style.borderTopLeftRadius = marker.style.borderTopRightRadius = marker.style.borderBottomLeftRadius = marker.style.borderBottomRightRadius = 10f;
+                            leadMarkers.Add(marker);
+                        }
+                        else marker = leadMarkers[used];
+                        Color tint = profile.beam ? new Color(0.98f, 0.82f, 0.35f) : new Color(0.35f, 0.95f, 0.86f);
+                        marker.style.borderTopColor = marker.style.borderBottomColor = marker.style.borderLeftColor = marker.style.borderRightColor = tint;
+                        Place(marker, p.x - 10f, p.y - 10f);
+                        Show(marker, true);
+                        marker.BringToFront();
+                        used++;
+                    }
+                }
+                leadDisplay.EndFrame();
+            }
+            else { leadMotion.Reset(); leadDisplay.Reset(); }
+            HideLeadMarkers(used);
         }
 
         Texture2D RaceTex(int race) => race >= 0 && race <= 3 || race == 8 || race == 9 ? Tex($"race_{race}") : null;
@@ -632,8 +775,8 @@ namespace GoF2Remake.UI
             }
             var at = m.bar.style.translate.value;
             float x = at.x.value, y = at.y.value;
-            // The hull fill (DrawShip's, at the faction colour) in the status bar's red, so the yellow armor reads over it.
-            m.fill.style.backgroundImage = new StyleBackground(Tex("status_hull_fill"));
+            // Preserve DrawShip's faction-coloured hull fill, even with shields or armor.
+            // The cyan shield and yellow armor remain independent overlays.
             m.fill.style.height = 6f;
             m.fill.tex = null;   // written past Image: DrawShip's faction fill goes back on next frame
             bool hasShield = shield >= 0f;
@@ -674,6 +817,9 @@ namespace GoF2Remake.UI
             bool onScreen = Project(cam, world, origin, centre, out var p, out bool near);
             Show(m.bar, false); Show(m.fill, false); Show(m.distance, false); Show(m.bracket, false);
             Show(m.emp, false); Show(m.empFill, false);
+            // The dying ship's marker is reused for cargo until the explosion. Hide every ship-only pool.
+            HidePools(m);
+            if (m.pilot != null) Show(m.pilot, false);
             Show(m.dot, onScreen || !Vr.VrMode.Enabled);   // VR: no off-screen boxes on the ellipse
             var tex = !onScreen ? Tex(voidCrate ? "crate_off_void" : "crate_off") : near ? Tex("bracket") : Tex("crate_dot");
             Image(m.dot, tex);
@@ -686,6 +832,8 @@ namespace GoF2Remake.UI
         {
             bool onScreen = Project(cam, world, origin, centre, out var p, out _);
             Show(m.bar, false); Show(m.fill, false); Show(m.bracket, false); Show(m.emp, false); Show(m.empFill, false);
+            HidePools(m);
+            if (m.pilot != null) Show(m.pilot, false);
             bool dot = onScreen || (offScreen && !Vr.VrMode.Enabled);
             Show(m.dot, dot);
             Show(m.distance, onScreen && locked);

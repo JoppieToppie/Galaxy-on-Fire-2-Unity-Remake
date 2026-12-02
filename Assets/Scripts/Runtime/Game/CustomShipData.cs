@@ -311,6 +311,7 @@ namespace GoF2Remake.Data
         public Vector3 forward;   // remake (2026-11-11, Chorus's warship devices): a part's facing with 'up' (game axes); zero = by 'up' alone
         public int item = -1, hull = -1, stage;
         public bool shields;
+        public float thrustWeight = 1f;
         public float weakspot, bonus, scale = 1f, radius = -1f;
         public float shield;   // remake (2026-11-11, Chorus's shielded turret mounts): shield points = its hull x this, taken first, not recharged
         public List<string> ships = new List<string>();

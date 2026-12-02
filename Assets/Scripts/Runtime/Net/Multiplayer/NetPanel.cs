@@ -21,12 +21,17 @@ namespace GoF2Remake.Multiplayer
             // Profile (NetProfiles).
             public bool profiles;            // the server keeps profiles (factions, the leaderboard and /link need them)
             public string profileId = "";
+            public bool playerIdentityEnabled;
+            public string playerRace, playerPortrait;
             public int devices;
+            public bool characterLinkRestricted;
+            public List<CharacterSlotRow> characterSlots = new List<CharacterSlotRow>();
             public bool controller = true, guest;
             // Faction (NetFactions).
             public bool inFaction;
             public string factionTag = "", factionName = "";
             public long bank;
+            public long factionBroadcastReadyUtc;
             public int home = -1, rank;      // rank: 0 member, 1 officer, 2 leader
             public List<Member> members = new List<Member>();
             public List<ClaimRow> claims = new List<ClaimRow>();
@@ -59,6 +64,13 @@ namespace GoF2Remake.Multiplayer
 
         /// <summary>A server setting (NetServerSettings): kind 0 number, 1 toggle, 2 text, 3 password (no value sent).</summary>
         [Serializable] public class SettingRow { public string key = "", label = "", value = "", note = ""; public int kind; public bool cli, passwordSet; }
+
+        [Serializable] public class CharacterSlotRow
+        {
+            public int slot;
+            public bool exists, playing, selected;
+            public string race, portrait, characterId, deletionBlock;
+        }
 
         [Serializable] public class StaffRow { public string name = ""; public int role; public bool online; }
         [Serializable] public class ProfileRow { public string id = "", name = "", lastSeen = ""; public int role, devices; public bool online, banned; }
@@ -113,7 +125,15 @@ namespace GoF2Remake.Multiplayer
                                              inMatch = NetArena.IsArenaOrbit(other.Station), self = other.OwnerClientId == client });
             NetProfiles.FillPanel(client, s);
             NetModeration.FillPanel(client, s);   // roles and the Admin tab (a fresh hosted session: the host's)
-            if (NetProfiles.Enabled) NetFactions.FillPanel(client, s);
+            if (NetProfiles.Enabled)
+            {
+                NetFactions.FillPanel(client, s);
+                if (s.rank >= 1)
+                {
+                    var faction = NetFactions.OfClient(client);
+                    if (faction != null) s.factionBroadcastReadyUtc = NetNews.OfficialReadyUtc("faction:" + faction.id);
+                }
+            }
             NetArena.FillPanel(client, s);
             var parts = NetProfiles.Pack(JsonUtility.ToJson(s));
             int seq = ++outSeq;

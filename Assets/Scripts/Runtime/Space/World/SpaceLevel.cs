@@ -119,7 +119,9 @@ namespace GoF2Remake.World
         public PlayerDevices Devices { get; private set; }
         /// <summary>MGame::dockEvent: 525 while a mission holds the player here (the story's blocks, the Kaamo siege).</summary>
         public bool DockingBlocked => Story.BlocksDocking(Layout.stationIndex, StoryLocked) || (Siege != null && Siege.Active) || FreelanceBlocks
-                                      || GoF2Remake.World.SpaceHooks.NoDocking;   // an event's Restrict Travel
+                                      || PirateReports.BlocksDocking(Layout.stationIndex)
+                                      || GoF2Remake.World.SpaceHooks.NoDocking
+                                      || GameHooks.StationClosedByCombat?.Invoke(Layout.stationIndex) == true;   // an event's Restrict Travel
         bool freelanceMissionOrbit;
         /// <summary>The orbit was built around the freelance mission (Status::departStation put it in Status+400) and it holds
         /// the player here until it is won or failed (Freelance.BlocksTravel).</summary>
@@ -201,7 +203,7 @@ namespace GoF2Remake.World
         /// <summary>The station is there (a level script may hide it: 78's Valkyrie jumping away); nothing docks at a hidden one.</summary>
         bool StationShown => Station == null || Station.activeInHierarchy;
         bool InDockRange => Es2 != null ? Es2.InZone(Player.transform.position)   // EVERSPACE 2: the dock's Interact box
-                                         : Player.transform.position.sqrMagnitude < DockMeters * DockMeters;
+                                         : (Player.transform.position - SpaceHooks.StationPosition(Layout.stationIndex)).sqrMagnitude < DockMeters * DockMeters;
         /// <summary>The dock range in metres in the scaled orbit (OrbitScale.Radius).</summary>
         float DockMeters => Layout.PlaceRadius(StationDockRange) * M;
         /// <summary>Remake mods: a mobile station whose dock range the player is in (having left it once since the level began).</summary>
@@ -470,13 +472,16 @@ namespace GoF2Remake.World
             Mining.navigation = Navigation;
             SystemJump = Player.gameObject.AddComponent<SystemJump>();
             SystemJump.Setup(db, Navigation, Player, Weapons, chase, Jumpgate);
+            if (GameHooks.HasPlayerJumpgateWreck?.Invoke(Layout.stationIndex) == true)
+                SetPlayerJumpgateWreck(false);
 
             // Ship combat: the player's Player object, the orbit's NPC traffic, the ship / salvage locks.
             Health = Player.gameObject.AddComponent<PlayerHealth>();
             Health.Setup(db, Player, chase, Weapons);
+            SystemJump.ApplyArrivalFailure(station, Health);
             if (Navigation != null) Health.Hit += Navigation.InterruptDrive;   // remake: a hit drops a cruise drive
             if (Player.visualModel != null)   // NPC shots hit its real shape (with Original ship collision its cube)
-                HullCollision.Attach(Player.visualModel.gameObject, Health.Target, null, HullCollision.FlyableShip(Session.ShipIndex));
+                HullCollision.AttachShip(Player.visualModel.gameObject, Health.Target, null, HullCollision.FlyableShip(Session.ShipIndex), Session.ShipIndex, PlayerTurret.TurretItems(db, Session.Equipment));
             Collision = Player.gameObject.AddComponent<PlayerCollision>();
             Collision.Setup(Health, chase, Mining);
             Collision.wormhole = Wormhole;
@@ -493,7 +498,7 @@ namespace GoF2Remake.World
             // Multiplayer: not when a squadmate here already runs this mission (their ships are shown here, NetMissions).
             bool missionHere = !storyOrbit && plainOrbit && Freelance.IsMissionOrbit(station);
             freelanceMissionOrbit = missionHere;
-            bool freelanceOrbit = missionHere && GoF2Remake.World.SpaceHooks.RunsMission(station);
+            bool freelanceOrbit = missionHere && (Freelance.Mission.activityResponse != null || GoF2Remake.World.SpaceHooks.RunsMission(station));
             bool missionFollower = missionHere && !freelanceOrbit;   // a squadmate here runs it: its briefing, route, timer, score
             // Level::createMission: the Kaamo Club under siege (kaamo_club.md 3).
             // Remake: the main menu's Movie mode orbit (Session.MovieStudio): only the ships the movie spawns, no siege either.
@@ -522,7 +527,7 @@ namespace GoF2Remake.World
             // ships (NetOrbit) and take them over if it leaves, never building new ones.
             // An arena: no NPCs, or with the Void fighters the alien orbit's own (run by the first player in the match's orbit).
             NetAuthority = GoF2Remake.Data.NetSession.Active && !interstellar && (arena == null || arena.voids) && GoF2Remake.World.SpaceHooks.IsOrbitEmpty(NetOrbitId);
-            ownPassive = storyOrbit || freelanceOrbit || siege || pirateHeld || questOrbit || builderTest || benchmark || studio || challenge || interstellar || (arena != null && !arena.voids);
+            ownPassive = storyOrbit || (freelanceOrbit && (Freelance.Mission?.activityPirate ?? 0) == 0 && Freelance.Mission?.activityResponse == null) || siege || pirateHeld || questOrbit || builderTest || benchmark || studio || challenge || interstellar || (arena != null && !arena.voids);
             Traffic.LevelMissionActive = () => (storyOrbit && Story.IsLevelMission(station)) || (missionHere && Freelance.IsMissionOrbit(station));
             Traffic.Setup(db, Layout, Health.Target, Station, ownPassive || (GoF2Remake.Data.NetSession.Active && !NetAuthority), Wormhole,
                           warpArrival && !missionHere && !GoF2Remake.Data.NetSession.Active);
@@ -567,12 +572,11 @@ namespace GoF2Remake.World
                 Docking.Docked += () => { if (DockedLook) FreeLook.EnterDockedLook(); };
             }
             // Remake mods: a station's docking pads outside (stations.json "orbit.pads"): every game builds its own port.
-            if (plainOrbit && !prologue && !interstellar && Station != null)
-            {
-                SpawnStationPads(station);
-                SpawnExternalDockPoints(station);
-            }
-            Docking.Refusal = t => t.DockingType == ObjectDocking.StationPad && (GoF2Remake.World.SpaceHooks.NoDocking || (Siege != null && Siege.Active))
+            if (plainOrbit && !prologue && !interstellar && Station != null &&
+                (Layout.hasStation || GameHooks.IsPlayerStation?.Invoke(station) != true))
+                SpawnPlayerStationDockPoints(station);
+            Docking.Refusal = t => (t.DockingType == ObjectDocking.StationPad || t.DockingType == ObjectDocking.ConstructionSite) && (GoF2Remake.World.SpaceHooks.NoDocking || (Siege != null && Siege.Active) ||
+                    GameHooks.StationClosedByCombat?.Invoke(Layout.stationIndex) == true)
                 ? Localization.Get(525) : null;
             Docking.Docked += () =>
             {
@@ -652,13 +656,13 @@ namespace GoF2Remake.World
             else if (siege)
             {
                 Siege = new GameObject("Kaamo siege").AddComponent<KaamoSiege>();
-                if (GoF2Remake.Data.NetSession.Active && KaamoSiege.OtherRunsHere(station)) Siege.SetupFollower(this, Traffic);   // one siege per orbit
+                if (GoF2Remake.Data.NetSession.Active) Siege.SetupFollower(this, Traffic);   // one siege per orbit
                 else Siege.Setup(this, Traffic);
             }
             else if (pirateHeld)
             {
                 Siege = new GameObject("Pirate hold").AddComponent<KaamoSiege>();
-                Siege.SetupHeld(this, Traffic, GoF2Remake.Data.NetSession.Active && KaamoSiege.OtherRunsHere(station));   // one siege per orbit
+                Siege.SetupHeld(this, Traffic, GoF2Remake.Data.NetSession.Active);   // one siege per orbit
             }
             else if (challenge)
             {
@@ -697,7 +701,9 @@ namespace GoF2Remake.World
             Navigation.PlanetJumpRefused = st => StorySpace != null && StorySpace.RefusePlanetJump(st);
             // MGame::dockEvent refuses the gate on the same mission check as docking: the story's level missions too.
             SystemJump.GateBlocked = () => builderTest || challenge || Story.BlocksJumps(Layout.stationIndex, StoryLocked) || FreelanceBlocks
-                                           || (Siege != null && Siege.Active) || GoF2Remake.World.SpaceHooks.NoJumps;
+                                           || (Siege != null && Siege.Active) || GoF2Remake.World.SpaceHooks.NoJumps
+                                           || PlayerJumpgateEmpDisabled
+                                           || SpaceHooks.PlayerJumpgateOffline?.Invoke(Layout.stationIndex) == true;
             Radar = Player.gameObject.AddComponent<CombatRadar>();
             Radar.Setup(db, Player, Navigation, Mining, Weapons, Health, Traffic);
             Radar.Clouds = GasClouds;
@@ -735,8 +741,19 @@ namespace GoF2Remake.World
 
         /// <summary>Multiplayer: the orbit as the other players see it: the station's index, or an arena match's own id
         /// (NetArena.OrbitBase + the match), so a match is a private copy of its template orbit.</summary>
-        public int NetOrbitId => GoF2Remake.World.SpaceHooks.Arena != null ? GoF2Remake.World.SpaceHooks.Arena.orbitId
-                               : Layout != null ? (Layout.interstellar ? InterstellarSpace.OrbitId : Layout.stationIndex) : -1;
+        int? networkOrbitInstance;
+        public int NetOrbitId
+        {
+            get
+            {
+                if (SpaceHooks.Arena != null) return SpaceHooks.Arena.orbitId;
+                if (Layout == null) return -1;
+                if (Layout.interstellar) return InterstellarSpace.OrbitId;
+                if (!networkOrbitInstance.HasValue)
+                    networkOrbitInstance = SpaceHooks.OrbitInstance?.Invoke(Layout.stationIndex) ?? Layout.stationIndex;
+                return networkOrbitInstance.Value;
+            }
+        }
 
         /// <summary>Multiplayer: this player runs the orbit's NPC traffic (the first one here), see NetOrbit.</summary>
         public bool NetAuthority { get; private set; }
@@ -759,6 +776,17 @@ namespace GoF2Remake.World
             foreach (var s in Traffic.Ships)
                 if (s != null && !s.Gone && !s.MissionShip && !s.StoryShip && !s.IsWingman && (Siege == null || !Siege.Owns(s))) s.Vanish();
             Traffic.SetPassive(true);
+        }
+
+        // A pilot may have already completed Kaamo personally but still become
+        // the runner of an active shared siege. Resume it without building new ships.
+        public KaamoSiege EnsureNetworkSiege()
+        {
+            if (Siege != null) return Siege;
+            Siege = new GameObject("Shared pirate siege").AddComponent<KaamoSiege>();
+            if (Layout.stationIndex == KaamoClub.Station) Siege.SetupFollower(this, Traffic);
+            else Siege.SetupHeld(this, Traffic, true);
+            return Siege;
         }
 
         bool ownPassive;
@@ -826,6 +854,8 @@ namespace GoF2Remake.World
             if (Session.Wingmen.Count > 0 && Session.WingmanContractMs > 0f) Session.WingmanContractMs = Mathf.Max(0f, Session.WingmanContractMs - Time.deltaTime * 1000f);
             Traffic?.TickCrew(Time.deltaTime * 1000f);   // remake (Data.Crew): their pay, time together and experience
             if (Health == null) return;
+            UpdatePlayerJumpgate();
+            UpdatePlayerStationLifecycle();
             bool warpHolds = WarpHolds;
             if (Weapons != null) Weapons.WarpHeld = warpHolds;
             Navigation.ArrivalHeld = warpSky != null && warpSky.Arriving;
@@ -955,7 +985,7 @@ namespace GoF2Remake.World
             {
                 // Modified: the arrival camera's clock starts once a mod drive's arrival fx is over (no skipping meanwhile).
                 var hc = mainCamera.transform;
-                hc.rotation = Quaternion.LookRotation(Player.transform.position - hc.position, Player.transform.up);
+                if (arrivalCinematic?.HasCamera != true) hc.rotation = Quaternion.LookRotation(Player.transform.position - hc.position, Player.transform.up);
                 return;
             }
             if (Time.timeScale > 0f && PlayerTriedToFly()) { EndLaunchCamera(false); return; }
@@ -983,6 +1013,7 @@ namespace GoF2Remake.World
 
         void OnDestroy()
         {
+            RemoveConstructionPort();
             if (DockedInOrbit) SpaceHooks.DockedInOrbit = false;   // (a scene loaded over both: a save, the menu)
         }
 

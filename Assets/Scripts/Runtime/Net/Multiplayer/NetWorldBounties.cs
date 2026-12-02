@@ -21,7 +21,9 @@ namespace GoF2Remake.Multiplayer
         static readonly FactionBounties bounties = new FactionBounties();
 
         /// <summary>The session rule, handed to the books each time they are used (off: they count, post and pay nothing).</summary>
-        static bool BountiesOn => bounties.On = running && save != null && NetRules.TryGet(NetRules.FactionBounties, out bool on) && on;
+        static bool BountiesOn => bounties.On = running && save != null
+            && !(Modding.ModPvpPiracy.Enabled && NetProfiles.Enabled)
+            && Modding.ModContent.RemakeFeatureEnabled("disableFactionBounties") && NetRules.TryGet(NetRules.FactionBounties, out bool on) && on;
 
         /// <summary>The standing of the pilot with that key toward a game race, null while they are offline.</summary>
         static int? StandingOf(string key, int race)

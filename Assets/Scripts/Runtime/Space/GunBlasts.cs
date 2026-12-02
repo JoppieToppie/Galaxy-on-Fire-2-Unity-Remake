@@ -77,6 +77,7 @@ namespace GoF2Remake.Flight
                 var at = b.position;
                 b.timer = -1e9f;
                 AreaDamage(at, targets, true);
+                blastDetonation?.Invoke(i, at);
                 ignited?.Invoke(at);
                 Detonated?.Invoke(this, at);
             }

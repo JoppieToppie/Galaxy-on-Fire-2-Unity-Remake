@@ -48,7 +48,12 @@ namespace GoF2Remake.Events
             if (InGameScene)
             {
                 if (EventRunner.RestorePending) EventRunner.RestoreLocal();
-                if (Time.timeScale > 0f) { EventRunner.CheckQuestStarts(); EventRunner.CheckEncounters(); }
+                if (Time.timeScale > 0f)
+                {
+                    LocalNpcActivity.Tick();
+                    EventRunner.CheckQuestStarts();
+                    EventRunner.CheckEncounters();
+                }
             }
             EventRunner.Tick();
         }

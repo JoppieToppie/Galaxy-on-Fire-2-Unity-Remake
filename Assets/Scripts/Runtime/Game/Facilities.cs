@@ -48,21 +48,30 @@ namespace GoF2Remake.Data
         /// <summary>Output a tier 1 facility is worth an hour: ValuePerTech x (TechBase + tech level). The base flattens
         /// the tech levels (with slots at any station, a plain x tech level sent every facility to tech level 10; now
         /// tech level 1 makes a third of tech level 10's, so a station on the player's own routes is worth it).</summary>
-        public const int ValuePerTech = 2800, TechBase = 4;
-        public const float PaybackHours = 10f, StorageHours = 4f, MinValue = 50f, DemolishRefund = 0.25f;
-        public const int MaxSlots = 6, ChoiceCount = 3;
+        static Modding.FacilityModRules Rules => Modding.ModContent.FacilityRules;
+        public static int ValuePerTech => Rules.valuePerTech;
+        public static int TechBase => Rules.techBase;
+        public static float PaybackHours => Rules.paybackHours;
+        public static float StorageHours => Rules.storageHours;
+        public static float MinValue => Rules.minimumProductValue;
+        public static float DemolishRefund => Rules.demolitionRefund;
+        public const int MaxSlots = 6; // save format safety ceiling
+        public static int SlotLimit => Rules.slotLimit;
+        public static int ChoiceCount => Rules.choiceCount;
         /// <summary>The price of slot n (index 1..MaxSlots): a building licence, doubling, from ~4 hours of a tech level 10
         /// facility's output to a late-game goal (the user: "the station owners don't just allow you to build for free").</summary>
-        static readonly long[] SlotPrices = { 0, 150000, 300000, 600000, 1200000, 2400000, 4800000 };
-        public const float GearRate = 0.5f, CreditsRate = 0.6f, MaxUnitsPerHour = 80f;
-        static readonly float[] TierRate = { 0f, 1f, 1.8f, 2.5f };
-        static readonly float[] TierCost = { 0f, 1f, 1.5f, 2.5f };
-        static readonly int[] TierMinutes = { 0, 45, 60, 90 };
+        static long[] SlotPrices => Rules.slotPrices;
+        public static float GearRate => Rules.gearRate;
+        public static float CreditsRate => Rules.creditsRate;
+        public static float MaxUnitsPerHour => Rules.maxUnitsPerHour;
+        static float[] TierRate => Rules.tierRate;
+        static float[] TierCost => Rules.tierCost;
+        static int[] TierMinutes => Rules.tierMinutes;
         public const int Electronics = 118, Nanotech = 121, MechanicalSupplies = 125, Hydraulics = 130;
         static readonly HashSet<int> NotMade = new HashSet<int> { 99, 109, 110, 115, 116, 117, 131, 201, 202, 203, 204, 205, 209, 210 };
 
         public enum Kind { Goods, Consumables, Gear, Parts, Credits }
-        static readonly int[] KindWeight = { 30, 25, 15, 20, 10 };   // of 100
+        static int[] KindWeight => Rules.kindWeights;
         /// <summary>Facility.item of a facility that makes credits; NoProduct: a station without one.</summary>
         public const int CreditsItem = -1, NoProduct = -2;
 
@@ -94,10 +103,11 @@ namespace GoF2Remake.Data
         {
             if (!Enabled || station < 0 || db.Stations.Find(s => s.index == station) == null) return false;
             if (Session.Facilities.Exists(f => f.station == station)) return true;
+            if (ConfiguredChoices(db, station) is List<int> configured) return configured.Count > 0;
             string mod = Modding.ModWorld.FacilityOf(station);
             if (mod == NoneKey) return false;
             if (ModProduct(db, mod) != NoProduct) return true;
-            return !Modding.ModWorld.IsMobile(station) && TechOf(db, station) >= 1 && Choices(db, station).Count > 0;
+            return (Rules.allowMobileStations || !Modding.ModWorld.IsMobile(station)) && TechOf(db, station) >= Rules.minimumTech && Choices(db, station).Count > 0;
         }
 
         // ---- slots (like the crew's) -----------------------------------------------------------------------------------
@@ -106,12 +116,13 @@ namespace GoF2Remake.Data
         public static int Slots => System.Math.Clamp(Session.FacilitySlots, 0, MaxSlots);
         /// <summary>The slots in use: every facility but the Valkyrie's own (Valkyrie.IsHome), which needs none.</summary>
         public static int SlotsUsed => Session.Facilities.FindAll(f => !Valkyrie.IsHome(f.station)).Count;
-        public static int FreeSlots => System.Math.Max(0, Slots - SlotsUsed);
+        public static int FreeSlots => System.Math.Max(0, System.Math.Min(Slots, SlotLimit) - SlotsUsed);
         /// <summary>The next slot's price; -1 = all bought.</summary>
-        public static long NextSlotPrice => Slots < MaxSlots ? SlotPrices[Slots + 1] : -1;
+        public static long NextSlotPrice => Slots < SlotLimit ? SlotPrices[Slots + 1] : -1;
 
         public static bool BuySlot()
         {
+            if (!Enabled) return false;
             long price = NextSlotPrice;
             if (price < 0 || Session.Credits < price) return false;
             Session.Credits -= price;
@@ -130,6 +141,19 @@ namespace GoF2Remake.Data
             return Modding.ModContent.TryResolveItem(key, out int item) && db.Item(item) is ItemData it && it.minPrice > 0 ? item : NoProduct;
         }
 
+        static List<int> ConfiguredChoices(Database db, int station)
+        {
+            string key = Modding.ModWorld.StationKey(station) ?? station.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (!Rules.stationProducts.TryGetValue(key, out var refs)) return null;
+            var products = new List<int>();
+            foreach (string reference in refs)
+            {
+                int item = ModProduct(db, reference);
+                if (item != NoProduct && !products.Contains(item)) products.Add(item);
+            }
+            return products;
+        }
+
         public static float Value(Database db, int item)
         {
             if (item == CreditsItem) return 1f;
@@ -138,7 +162,7 @@ namespace GoF2Remake.Data
         }
 
         static bool Goods(ItemData it) => it.categoryId >= 22 && it.categoryId <= 24;
-        static bool Stocked(ItemData it) => it != null && !it.modded && it.occurrence > 0 && it.minPrice > 0 && !NotMade.Contains(it.index)
+        static bool Stocked(ItemData it) => it != null && (Rules.allowModItems || !it.modded) && it.occurrence > 0 && it.minPrice > 0 && !NotMade.Contains(it.index)
                                             && !Session.IsBooze(it.index) && (it.blueprint == null || it.blueprint.Count == 0);
 
         static HashSet<int> parts;
@@ -186,13 +210,17 @@ namespace GoF2Remake.Data
         public static List<int> Choices(Database db, int station, int bay = 0)
         {
             if (At(station, bay) is Facility f) return new List<int> { f.item };
+            if (ConfiguredChoices(db, station) is List<int> configured) return configured;
+            if (Modding.ModWorld.FacilityOf(station) == NoneKey) return new List<int>();
             int modItem = ModProduct(db, Modding.ModWorld.FacilityOf(station));
             if (modItem != NoProduct) return new List<int> { modItem };
             int tech = TechOf(db, station);
             var rnd = new JavaRandom(station * 7919L + 104729L);
             if (Valkyrie.IsHome(station)) return HomeChoices(db, tech);
-            int roll = rnd.NextInt(100), k = 0;
-            while (k < KindWeight.Length - 1 && roll >= KindWeight[k]) roll -= KindWeight[k++];
+            var weights = KindWeight;
+            int total = 0; foreach (int weight in weights) total += weight;
+            int roll = rnd.NextInt(total), k = 0;
+            while (k < weights.Length - 1 && roll >= weights[k]) roll -= weights[k++];
             var kind = (Kind)k;
             if (kind == Kind.Credits) return new List<int> { CreditsItem };
             var pool = Products(db, kind, tech);
@@ -248,7 +276,7 @@ namespace GoF2Remake.Data
         }
 
         public static int Capacity(Database db, int station, int item, int tier) =>
-            System.Math.Max(1, (int)(UnitsPerHour(db, station, item, tier) * StorageHours));
+            System.Math.Max(1, (int)System.Math.Min(int.MaxValue - 1024.0, (double)UnitsPerHour(db, station, item, tier) * StorageHours));
 
         /// <summary>The price of the next tier (1 = building it).</summary>
         public static long Price(Database db, int station, int tier)
@@ -260,7 +288,8 @@ namespace GoF2Remake.Data
         /// <summary>The two construction goods and the tons of each the next tier takes from the hold.</summary>
         public static (int item, int tons)[] Materials(Database db, int station, int tier)
         {
-            int tech = TechOf(db, station), tons = (2 + tech / 2) * tier;
+            int tech = TechOf(db, station), tons = (int)System.Math.Ceiling((2 + tech / 2) * tier * Rules.materialMultiplier);
+            if (tons == 0) return System.Array.Empty<(int item, int tons)>();
             int a = tech >= 4 ? MechanicalSupplies : Hydraulics, b = tech >= 7 ? Nanotech : Electronics;
             return new[] { (a, tons), (b, tons) };
         }
@@ -272,8 +301,10 @@ namespace GoF2Remake.Data
         /// <summary>What stops the next tier: null when it can be bought now.</summary>
         public static string Refusal(Database db, int station, int bay = 0)
         {
+            if (!Enabled) return Localization.Extra("facilityDisabled", "Station facilities are disabled.");
             if (bay < 0 || bay >= Bays(station)) return Localization.Extra("facilityNoSlot", "All your facility slots are in use.");
             int tier = NextTier(station, bay);
+            if (tier == 1 && !Offered(db, station)) return Localization.Extra("facilityUnavailable", "No facility is offered at this station.");
             if (tier > MaxTier) return Localization.Extra("facilityMaxTier", "This facility is at its highest tier.");
             if (Building(At(station, bay))) return Localization.Extra("facilityBusy", "The facility is still under construction.");
             bool home = Valkyrie.IsHome(station);
@@ -297,8 +328,9 @@ namespace GoF2Remake.Data
         // wear (in step with its wear), a broken one BreakdownHours. Better with each tier ("better the higher tier it
         // is"): longer lives. Visited every 4 h and fixed up, a facility costs ~20 / 11 / 7.5 % of its output on average,
         // breakdowns included; left alone it breaks within half a day.
-        public const float MaintenanceHours = 2f, BreakdownHours = 3f;
-        static readonly float[] LifeHours = { 0f, 10f, 15f, 20f };
+        public static float MaintenanceHours => Rules.maintenanceHours;
+        public static float BreakdownHours => Rules.breakdownHours;
+        static float[] LifeHours => Rules.lifeHours;
 
         public static float LifeHoursOf(int tier) => LifeHours[System.Math.Clamp(tier, 1, MaxTier)];
         /// <summary>A facility's life: its tier's, Valkyrie.HomeLife times that at the Valkyrie (its own crew).</summary>
@@ -307,15 +339,15 @@ namespace GoF2Remake.Data
         static double WornFrom(Facility f) => System.Math.Max(f.wornSince, f.readyAt);
 
         /// <summary>Its wear now, 0..1.</summary>
-        public static float Wear(Facility f) => f == null ? 0f
+        public static float Wear(Facility f) => f == null || !Rules.breakdowns ? 0f
             : (float)System.Math.Clamp((Now - WornFrom(f)) / 3600.0 / (2.0 * LifeOf(f)), 0.0, 1.0);   // 100 % at twice the life (86 % broken by then)
 
-        public static bool Broken(Facility f) => f != null && Now >= f.breaksAt && Now >= f.readyAt;
+        public static bool Broken(Facility f) => Rules.breakdowns && f != null && Now >= f.breaksAt && Now >= f.readyAt;
 
         /// <summary>The chance it breaks in the next 'hours' of play if not repaired (0 when broken already).</summary>
         public static float BreakChance(Facility f, float hours)
         {
-            if (f == null || Broken(f)) return 0f;
+            if (f == null || !Rules.breakdowns || Broken(f)) return 0f;
             double s = LifeOf(f), t = System.Math.Max(0.0, (Now - WornFrom(f)) / 3600.0);
             return (float)(1.0 - System.Math.Exp(-((t + hours) * (t + hours) - t * t) / (2.0 * s * s)));
         }
@@ -348,6 +380,7 @@ namespace GoF2Remake.Data
         /// nothing to repair; 'remote' without the Valkyrie's crews).</summary>
         public static bool Repair(Database db, int station, bool remote = false, int bay = 0)
         {
+            if (!Enabled) return false;
             var f = At(station, bay);
             if (remote && !CrewsAvailable) return false;
             long cost = RepairCost(db, f, remote);
@@ -364,7 +397,7 @@ namespace GoF2Remake.Data
         public static float Stored(Database db, Facility f)
         {
             if (f == null) return 0f;
-            double start = System.Math.Max(f.since, f.readyAt), end = System.Math.Min(Now, f.breaksAt);
+            double start = System.Math.Max(f.since, f.readyAt), end = Rules.breakdowns ? System.Math.Min(Now, f.breaksAt) : Now;
             double made = System.Math.Max(0.0, end - start) / 3600.0 * UnitsPerHour(db, f.station, f.item, f.tier);
             return (float)System.Math.Min(Capacity(db, f.station, f.item, f.tier), f.stored + made);
         }
@@ -404,6 +437,7 @@ namespace GoF2Remake.Data
         /// account); returns the units moved.</summary>
         public static int Collect(Database db, int station, int bay = 0)
         {
+            if (!Enabled) return 0;
             var f = At(station, bay);
             if (f == null) return 0;
             Settle(db, f);
@@ -422,6 +456,7 @@ namespace GoF2Remake.Data
         /// <summary>Takes the station's facility down: its slot is free again, what it stored is lost, RefundOf paid back.</summary>
         public static long Demolish(int station, int bay = 0)
         {
+            if (!Enabled) return 0;
             var f = At(station, bay);
             if (f == null) return 0;
             long refund = RefundOf(f);

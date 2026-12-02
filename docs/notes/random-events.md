@@ -17,7 +17,7 @@ Numbers are first guesses, to tune: ally hulls (x2 freighters, x3 survey ship) v
 before the player arrives; enemy counts by rank; `RandomEvents.Pay` (4000 + 1500/rank x kind factor 1-3); the hold
 times (120 / 150 s); whether the station police fly out and finish an event first.
 
-An old server settings file's `pirateevents` key is not migrated (falls back to the default, on).
+An old server settings file's `pirateevents` key is migrated when `randomevents` is absent.
 
 ## The rule
 
@@ -42,7 +42,10 @@ An old server settings file's `pirateevents` key is not migrated (falls back to 
   `KnownMinutes` (25, real time, not saved) on the star map (orange ⚔ after the system name, "⚔ title" info line,
   `StarMapOverlay`) and is rebuilt on the next visit; won or lost removes it.
 
-## Event catalogue (`RandomEvents.All`, id = index + 1, append only: ProxySpec sends the id)
+## Stock catalogue
+
+Mods can add, override or disable scenarios with [`random-events.json`](../../Modding/README.md#random-orbit-encounters).
+Stock network IDs stay fixed. Custom IDs derive from their scenario keys.
 
 Sides (`SpawnSpec.eventSide`): Hostile, Boss, Helper (fights beside the player), Protect (all lost = event lost; the
 pay x0.5..1 by how many live), Third (nobody's: the brawl's fleets, the salvage wrecks), Trigger (the ghost wreck).

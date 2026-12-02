@@ -227,7 +227,10 @@ namespace GoF2Remake.Events
                         string key = (sp4 < 0 ? rest : rest.Substring(0, sp4)).ToLowerInvariant();
                         if (Array.IndexOf(MissionKeys, key) < 0)
                         { error = Err(string.Format(X("mpEventBadMission", "mission <key> <value>: {0}."), string.Join(", ", MissionKeys))); return null; }
-                        steps.Add(new Step { op = Op.Mission, a = key, b = sp4 < 0 ? "" : rest.Substring(sp4 + 1).Trim(), line = ln });
+                        string value = sp4 < 0 ? "" : rest.Substring(sp4 + 1).Trim();
+                        if (key == "races" && Array.Exists(value.Split(','), part => !MissionInfo.ValidRaceReference(part)))
+                        { error = Err("mission races requires stock race words, stock race IDs or qualified mod_id:race keys."); return null; }
+                        steps.Add(new Step { op = Op.Mission, a = key, b = value, line = ln });
                         break;
                     }
                     case "complete":

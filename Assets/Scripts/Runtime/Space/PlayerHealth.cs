@@ -116,7 +116,7 @@ namespace GoF2Remake.Flight
             Target.race = 0;   // the player's ship counts as Terran in NPC race checks
             Target.customDeath = true;
             Target.radius = HitRadiusUnits * M;
-            Target.hitpoints = new Hitpoints(hull, shield, armor);
+            Target.hitpoints = new Hitpoints(hull, shield, armor) { shieldRechargeDelayMs = Modding.ModContent.ShieldRechargeDelayMs };
             // Optional resistances on the mounted shield; unset values leave the original damage model unchanged.
             Hp.energyResistance = shieldItem != null ? Mathf.Clamp01(shieldItem.Attr(183) / 100f) : 0f;
             Hp.ballisticResistance = shieldItem != null ? Mathf.Clamp01(shieldItem.Attr(184) / 100f) : 0f;
@@ -553,6 +553,7 @@ namespace GoF2Remake.Flight
         /// <summary>One frame: 'dtMs' of world time (Time.deltaTime, 0.3 of real time while the time extender runs).</summary>
         internal void Tick(float dtMs)
         {
+            if (ship != null && Target != null) ship.Model.ForwardThrustFraction = Target.ForwardThrustFraction;
             if (Target == null) return;
             ShieldHitMs = Mathf.Max(0f, ShieldHitMs - dtMs);
             for (int i = 0; i < 4; i++) ArcMs[i] = Mathf.Max(0f, ArcMs[i] - dtMs);
@@ -565,7 +566,7 @@ namespace GoF2Remake.Flight
             float playerMs = dtMs * TimeExtender.PlayerFactor;
             UpdateEmergency(playerMs);
             UpdateGamma(dtMs);
-            Hp.RegenerateShield(playerMs * GoF2Remake.Flight.Overheat.Factor(GoF2Remake.Flight.Overheat.Slot.Shield), shieldRechargeMs);   // (remake: overheated, Overheat)
+            Hp.RegenerateShield(playerMs * GoF2Remake.Flight.Overheat.Factor(GoF2Remake.Flight.Overheat.Slot.Shield), shieldRechargeMs, dtMs);   // (remake: overheated, Overheat)
             UpdateInjector(playerMs);
             if (hasRepair) Hp.Repair(playerMs, repairHullMs, repairArmorMs);
             if (hullRegen > 0f) Hp.RegenerateHull(playerMs, hullRegen);   // remake mods: the ship's own (ships.json "hullRegen")

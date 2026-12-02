@@ -41,7 +41,31 @@ namespace GoF2Remake.Events
         }
 
         /// <summary>This game's own pilot name (a session's NetPlayer.Local, single player's pilot): %player% in texts.</summary>
-        public static string LocalName => Local ? LocalPilot.Instance.DisplayName : NetPlayer.Local != null ? NetPlayer.Local.DisplayName : "";
+        public static string LocalName
+        {
+            get
+            {
+                if (Local) return LocalPilot.Instance.DisplayName;
+                string name = NetPlayer.Local != null ? NetPlayer.Local.DisplayName : NetGame.Clean(NetGame.PlayerName);
+                return string.IsNullOrWhiteSpace(name) ? StoryTable.SpeakerName(0) : name;
+            }
+        }
+
+        // Server-approved identity keys take priority; the session also carries
+        // the selection in single-player saves and persistent multiplayer profiles.
+        public static string LocalRaceKey => !Local && !string.IsNullOrEmpty(NetProfileClient.SelectedRace)
+            ? NetProfileClient.SelectedRace : Session.PlayerIdentityRace;
+        public static string LocalPortraitKey => !Local && !string.IsNullOrEmpty(NetProfileClient.SelectedPortrait)
+            ? NetProfileClient.SelectedPortrait : Session.PlayerIdentityPortrait;
+
+        public static string Personalize(string text)
+        {
+            text = text ?? "";
+            if (text.Contains("%player_race%"))
+                text = text.Replace("%player_race%", GameNames.Race(PlayerIdentity.TryResolveRace(LocalRaceKey, out int id) ? id : 0));
+            if (text.Contains("%player%")) text = text.Replace("%player%", LocalName ?? "");
+            return text;
+        }
 
         /// <summary>The player with that id (null: none).</summary>
         public static IPilot Find(ulong id) => Local ? (id == 0 ? LocalPilot.Instance : null) : NetSquad.Find(id);

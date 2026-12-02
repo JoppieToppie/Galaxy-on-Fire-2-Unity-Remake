@@ -48,8 +48,30 @@ namespace GoF2Remake.Data
         // ---- accepting --------------------------------------------------------------------------------------
 
         /// <summary>The checks before the confirmation: free cargo for Courier (337), cabins for Passenger (338); null = ok.</summary>
+        public static bool DynamicOfferCurrent(Database db, FreelanceMission mission)
+        {
+            if (mission.activityResponse != null)
+            {
+                var offers = Settings.NpcActivityEnabled ? GameHooks.ActivityResponsesAt?.Invoke(mission.clientStation) : null;
+                if (offers != null)
+                    foreach (var offer in offers)
+                        if (offer.id == mission.activityResponse.id) return true;
+                return false;
+            }
+            if (!mission.dynamicPurchase && mission.activityPirate == 0) return true;
+            if (!Settings.NpcActivityEnabled) return false;
+            if (mission.activityPirate != 0)
+                return GameHooks.LocalPirateDefeated?.Invoke(mission.activityPirate) != true;
+            var stock = Session.RecentStations.Find(s => s.station == mission.target);
+            int available = stock?.items.Find(row => row.item == mission.good)?.amount ?? 0;
+            return mission.amount > 0 &&
+                AgentGenerator.RequestedSupply(db, mission.target, db.Item(mission.good), available) >= mission.amount;
+        }
+
         public static string AcceptRefusal(Database db, FreelanceMission m)
         {
+            if (!DynamicOfferCurrent(db, m))
+                return Localization.Extra("npcActivityStaleOffer", "Local conditions have changed. Ask again for current work.");
             string squad = GameHooks.SquadAcceptRefusal?.Invoke();   // multiplayer: the whole squad docked here
             if (squad != null) return squad;
             // Remake single player: an event graph's bar mission is the player's one mission too.
@@ -100,6 +122,8 @@ namespace GoF2Remake.Data
         /// <summary>A discarded or failed mission: containers out of the hold, passengers home, no mission.</summary>
         public static void Discard()
         {
+            if (Active && Mission.activityResponse != null && !NetSession.Active)
+                GameHooks.LocalActivityResponseEnded?.Invoke(Mission, false);
             ClearCargo();
             Session.Passengers = 0;
             Session.InformerKilled = Session.InformerFailed = false;
@@ -123,6 +147,7 @@ namespace GoF2Remake.Data
         public static bool IsMissionOrbit(int station)
         {
             if (!Active || Mission.target != station) return false;
+            if (Mission.activityResponse?.kind == ActivityResponseKind.EmergencySupply) return false;
             int t = Mission.type;
             if (t == MissionType.Recapture && Mission.failed) return false;   // left before the turrets were down: lost
             return t != MissionType.Purchase && t != MissionType.StolenGoods && t != MissionType.Passenger && t != MissionType.Informer;
@@ -134,7 +159,7 @@ namespace GoF2Remake.Data
         /// The original never fails a mission for leaving: coming back rebuilt it from scratch (#32).
         /// Remake: not a Recapture, which leaving fails instead (FreelanceOrbit.OnDestroy, Data.Recapture).</summary>
         public static bool BlocksTravel(int station) =>
-            IsMissionOrbit(station) && Mission.type != MissionType.Courier && Mission.type != MissionType.Recapture && !Mission.won && !Mission.failed;
+            IsMissionOrbit(station) && Mission.activityResponse == null && Mission.type != MissionType.Courier && Mission.type != MissionType.Recapture && !Mission.won && !Mission.failed;
 
         /// <summary>Recovery / Salvage won in space: the container is aboard (unsaleable), take it to the client.</summary>
         public static void ToReturnTrip()
@@ -156,6 +181,12 @@ namespace GoF2Remake.Data
         {
             if (!Active) return DockResult.None;
             var m = Mission;
+            if (m.activityResponse != null)
+            {
+                int progress = GameHooks.ActivityResponseProgress?.Invoke(m.activityResponse.id) ?? -1;
+                if (progress < 0) return DockResult.Failure;
+                return station == m.activityResponse.destination && progress == 2 ? DockResult.Success : DockResult.None;
+            }
             switch (m.type)
             {
                 case MissionType.Courier:
@@ -175,6 +206,18 @@ namespace GoF2Remake.Data
             return DockResult.None;
         }
 
+        public static void StockMissionDelivery(int station, int item, int amount)
+        {
+            var stock = Session.RecentStations.Find(s => s.station == station);
+            if (stock != null)
+            {
+                var row = stock.items.Find(i => i.item == item);
+                if (row == null) Shop.InsertStock(stock, new ItemStack(item, amount));
+                else row.amount += amount;
+            }
+            GameHooks.StockItemChanged?.Invoke(station, item, amount, 0);
+        }
+
         static int CargoCount(int item)
         {
             int n = 0;
@@ -188,7 +231,7 @@ namespace GoF2Remake.Data
         /// <summary>The station the mission's markers point at (the star map's and the HUD's icon), -1 = none. Stolen goods: the
         /// original marks the agent's station from the start; remake (a player's report): none while the documents are still
         /// to be found (the briefing names only the system), then the client's station.</summary>
-        public static int MarkedStation => !Active ? -1 : Mission.type != MissionType.StolenGoods ? Mission.target : HasDocuments ? Mission.clientStation : -1;
+        public static int MarkedStation => !Active ? -1 : Mission.activityResponse != null && GameHooks.ActivityResponseProgress?.Invoke(Mission.activityResponse.id) > 0 ? Mission.activityResponse.destination : Mission.type != MissionType.StolenGoods ? Mission.target : HasDocuments ? Mission.clientStation : -1;
 
         /// <summary>The station whose system the map marks and Show on map opens on: the marked one, else (Stolen goods before
         /// the documents are aboard) the documents' station, of which the map shows only the system.</summary>
@@ -241,16 +284,21 @@ namespace GoF2Remake.Data
             var m = Mission;
             switch (m.type)
             {
-                case MissionType.Purchase: Shop.RemoveFromCargo(m.good, m.amount); break;
+                case MissionType.Purchase:
+                    Shop.RemoveFromCargo(m.good, m.amount);
+                    if (m.dynamicPurchase && !NetSession.Active) StockMissionDelivery(m.target, m.good, m.amount);
+                    break;
                 case MissionType.Passenger: Session.PassengersDelivered += m.status == -1 ? 0 : Session.Passengers; break;
                 case MissionType.Courier: Session.ContainersDelivered += m.amount; break;
                 case MissionType.StolenGoods: Shop.RemoveFromCargo(Documents, 1); break;
             }
+            if (m.activityResponse != null && !NetSession.Active) GameHooks.LocalActivityResponseEnded?.Invoke(m, true);
             int pay = m.Total;
             if (docked && pay >= 1000001) pay = 6666;
             if (GameHooks.SplitReward != null) pay = GameHooks.SplitReward(m, pay);   // multiplayer: an equal share for everyone in the squad
             pay = Mathf.RoundToInt(pay * Career.More(Perk.Contractor));   // remake multiplayer career: the Contractor perk
-            Standing.ApplyDelict(m.clientRace, -5);
+            Standing.ApplyDelict(m.CommissioningRace, -5);
+            if (!NetSession.Active) RacialMissionCount.Add(Session.RacialFreelanceCompleted, m.CommissioningRace);
             Session.FreelanceCompleted++;
             CoopCampaign.FreelanceDone(m.netId);   // remake co-op: the crew's count for step 13 (a squad mission once)
             Session.Credits += pay;

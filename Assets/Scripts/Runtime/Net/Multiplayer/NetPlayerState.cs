@@ -18,13 +18,15 @@ namespace GoF2Remake.Multiplayer
 {
     public partial class NetPlayer
     {
-        public int Station => station.Value;
+        public int Station => NetKaamoInstances.Validate(this, station.Value, Where == Place.Space);
+
+        public int PhysicalStation => NetKaamoInstances.Physical(Station);
         /// <summary>The ship's pose in its orbit (Unity space; the owner's ship; elsewhere the pose stream's last, NetPoses),
         /// for NetTeleport, the events, the commands.</summary>
         public Vector3 Position => posePosition;
         public Quaternion Rotation => poseRotation;
         public Place Where => (Place)place.Value;
-        public bool InSpace => Where == Place.Space;
+        public bool InSpace => Where == Place.Space && Station != NetKaamoInstances.Invalid;
         /// <summary>Docked (taking off included).</summary>
         public bool InHangar => Where == Place.Hangar || Where == Place.Departing;
         /// <summary>This player's game says it runs its orbit's traffic (it built it, or was handed it): the server's pick
@@ -36,13 +38,41 @@ namespace GoF2Remake.Multiplayer
         public bool RunsOrbitActive => runsOrbitActive.Value;
         public int ShipIndex => ship.Value;
         public int SquadId => squad.Value;
+
+        /// <summary>This player's standing axes and signature (their Session): Standing.IsEnemyWith / IsFriendWith.</summary>
+        static bool HostileToFriendlyRace(NetPlayer other)
+        {
+            var local = Local;
+            if (local == null || other == null) return false;
+            bool Enemy(int race) => Standing.IsFriendWith(race, local.Standing0, local.Standing1, -1, local.ModRaceStandings) &&
+                Standing.IsEnemyWith(race, other.Standing0, other.Standing1, -1, other.ModRaceStandings);
+            for (int race = 0; race < 4; race++) if (Enemy(race)) return true;
+            foreach (var race in Modding.ModRaces.All) if (Enemy(race.race)) return true;
+            return false;
+        }
         /// <summary>This player's standing axes and signature (their Session): Standing.IsEnemyWith / IsFriendWith.</summary>
         public int Standing0 => standing0.Value;
         public int Standing1 => standing1.Value;
-        public int Signature => signature.Value;
+        public int Signature => Standing.Independent && IsPirate ? -1 : signature.Value;
+
         /// <summary>This player's standings toward mods'races (mod race key -> value): Standing.IsEnemyWith.</summary>
-        public IReadOnlyDictionary<string, int> ModRaceStandings => IsOwner ? Session.ModRaceStanding : modRaceStandings;
+        readonly Dictionary<string, int> lockedRaceStandings = new Dictionary<string, int>(System.StringComparer.Ordinal);
+        /// <summary>This player's standings toward mods'races (mod race key -> value): Standing.IsEnemyWith.</summary>
+        public IReadOnlyDictionary<string, int> ModRaceStandings
+        {
+            get
+            {
+                if (!Standing.Independent || !IsPirate)
+                    return IsOwner ? Session.ModRaceStanding : Standing.Independent && serverRaceStandings.Count != 0 ? serverRaceStandings : modRaceStandings;
+                lockedRaceStandings.Clear();
+                lockedRaceStandings[Standing.PiracyHistoryKey] = 1;
+                foreach (int race in Standing.ReputationRaces()) lockedRaceStandings[Standing.ReputationKey(race)] = -100;
+                return lockedRaceStandings;
+            }
+        }
         public float CloakPercent => look.cloak;
+
+        internal bool ScanVisible => visible.Value && Hull > 0f && CloakPercent < 25f && HasCurrentWreckClaimPose;
         /// <summary>The squad mission (FreelanceMission.netId) this player's level runs here, 0 = none.</summary>
         public long MissionRun => missionRun.Value;
         /// <summary>The squad mission (netId) this player holds, 0 = none (the reward split, NetMissions).</summary>
@@ -51,6 +81,7 @@ namespace GoF2Remake.Multiplayer
         public int MissionCargo => missionCargo.Value;
         /// <summary>Remake: the mounted cargo spoofer's chance (Data.CargoSpoof; owner-written, so the server's events trust it).</summary>
         public int CargoSpoofChance => spoofChance.Value;
+        internal long PublicCargoScan => shownCargo.Value;
         static System.Collections.Generic.IReadOnlyList<ItemStack> ShownList(long packed)
         {
             var s = CargoSpoof.Unpack(packed);
@@ -64,7 +95,14 @@ namespace GoF2Remake.Multiplayer
         /// <summary>Docked at an object in space (ObjectDocking.PlayerDocked): NPC hits x0.75, like the local player's.</summary>
         public bool DockedAtObject => atObject.Value;
         /// <summary>The turret item on the ship (-1 = none): shown on its model in space and in the hangar (NetHangar).</summary>
-        public int TurretItem => turretItem.Value < 0 ? -1 : turretItem.Value & 0xffff;
+        public int TurretItem
+        {
+            get
+            {
+                foreach (int item in TurretItems) if (item >= 0) return item;
+                return -1;
+            }
+        }
         /// <summary>Every turret item on the ship, in mount order (remake: a custom ship can carry two).</summary>
         public int[] TurretItems => UnpackTurrets(turretItem.Value);
         // ---- Roles, squads, factions and the pilot card ----------------------------------------------------------
@@ -105,10 +143,41 @@ namespace GoF2Remake.Multiplayer
         public bool Observer => observer.Value;
         /// <summary>Server: NetProfiles' role for this device.</summary>
         public void SetObserver(bool on) { if (IsServer && observer.Value != on) observer.Value = on; }
+
+        /// <summary>The player's faction tag (NetFactions), "" = no faction.</summary>
+        readonly NetworkVariable<bool> piratePilot = new NetworkVariable<bool>();
+
+        readonly NetworkVariable<bool> wantedPilot = new NetworkVariable<bool>();
+
+
+        public bool IsPirate => piratePilot.Value;
+
+        public bool IsWanted => wantedPilot.Value;
+
+
+        internal void SetPiracyFlags(bool pirate, bool wanted)
+        {
+            if (!IsServer) return;
+            if (piratePilot.Value != pirate) piratePilot.Value = pirate;
+            if (wantedPilot.Value != wanted) wantedPilot.Value = wanted;
+        }
         /// <summary>The player's faction tag (NetFactions), "" = no faction.</summary>
         public string FactionTag => factionTag.Value.ToString();
+
+        /// <summary>Profile identity visible only to this player and the server, for owner-bound station infrastructure.</summary>
+        public string ProfileAccount => profileAccount.Value.ToString();
+
+        /// <summary>Server-replicated faction identity used to enforce faction-owned infrastructure access.</summary>
+        public string FactionId => factionId.Value.ToString();
         /// <summary>Server: NetFactions' tag for this player.</summary>
-        public void SetFactionTag(string tag) { if (IsServer && factionTag.Value.ToString() != (tag ?? "")) factionTag.Value = tag ?? ""; }
+        public void SetFactionTag(string tag)
+        {
+            if (!IsServer) return;
+            if (factionTag.Value.ToString() != (tag ?? "")) factionTag.Value = tag ?? "";
+            string account = NetProfiles.AccountOf(OwnerClientId);
+            string id = NetFactions.Of(account)?.id ?? "";
+            if (factionId.Value.ToString() != id) factionId.Value = id;
+        }
         /// <summary>This pilot calls their squad for help (NetDistress).</summary>
         public bool Distress => distress.Value;
         /// <summary>The pilot's card (Data.Career.CardText; PilotCard.Parse reads it), "" before it arrived.</summary>
@@ -142,7 +211,8 @@ namespace GoF2Remake.Multiplayer
         /// <summary>Server: NetFactions' home for this player.</summary>
         public void SetFactionHome(int station) { if (IsServer && factionHome.Value != station) factionHome.Value = station; }
         /// <summary>The name with the faction's tag before it ("[TAG] Name"): the lock plate and the chat.</summary>
-        public string TaggedName => FactionTag.Length > 0 ? $"[{FactionTag}] {DisplayName}" : DisplayName;
+        public string TaggedName => (IsPirate ? "[Pirate] " : IsWanted ? "[Wanted] " : "") +
+            (FactionTag.Length > 0 ? $"[{FactionTag}] {DisplayName}" : DisplayName);
         public string DisplayName
         {
             get

@@ -42,6 +42,9 @@ namespace GoF2Remake.UI
         bool lastTurretView, lastTurretAuto, lastShipLocked;
         VisualElement lockPlate;
         VisualElement root, safeArea, hints;
+        VisualElement factionConflictPanel, factionDefenderBar, factionAttackerBar;
+        Label factionConflictTitle, factionConflictCounts, factionConflictState;
+        float nextFactionHudRefresh;
         VisualElement flashLayer;   // remake: a boss's flash grenade (Flight.ScreenFlash), white over everything
         bool hudFading;
         VisualElement crosshair, dockPrompt, dockGlyph;
@@ -112,6 +115,7 @@ namespace GoF2Remake.UI
         TouchControls touch;
         float quickMenuCheck;
         bool quickMenuEntries;
+        bool lastSubsystemAvailable;
         ShipController ship;
         bool carryBlocksFire;
         ChaseCamera chase;
@@ -269,7 +273,7 @@ namespace GoF2Remake.UI
                 SquadView.Attach(gameObject, safeArea ?? root);   // the squad window, invitations
                 ArenaView.Attach(gameObject, safeArea ?? root);   // an arena match: score, timer, respawn, result
                 TerritoryView.Attach(gameObject, safeArea ?? root);   // a faction station's toll, a siege's banner
-                MultiplayerWindow.Attach(gameObject, safeArea ?? root, true);   // the multiplayer window (N): chat, squad, distress, admin
+                MultiplayerWindow.Attach(gameObject, safeArea ?? root, true, level?.Navigation);   // the multiplayer window (N): chat, squad, distress, admin
             }
 
             InputGlyph.TrackHintsOption(hints);
@@ -477,6 +481,53 @@ namespace GoF2Remake.UI
         const float StickRingFadeInMs = 150f, StickRingFadeOutMs = 400f;
         const float StickRingFrom = 0.6f, StickRingFull = 0.9f;
 
+        void UpdateFactionConflictHud(bool hidden)
+        {
+            if (factionConflictPanel != null && factionConflictPanel.parent != safeArea) factionConflictPanel = null;
+            bool show = !hidden && level != null && level.LaunchCameraOver && !level.Cutscene && !level.DockedInOrbit &&
+                level.HudShown > 0f && (health == null || !health.Dead) && (storyDialogue == null || !storyDialogue.IsOpen) &&
+                (nav == null || !nav.Jumping) && (jump == null || !jump.Cinematic);
+            NpcFactionWar.BattleStatus status = default;
+            show = show && traffic != null && traffic.TryGetFactionBattleStatus(out status);
+            if (!show) { if (factionConflictPanel != null) factionConflictPanel.style.display = DisplayStyle.None; return; }
+            if (safeArea == null) return;
+            if (factionConflictPanel == null)
+            {
+                factionConflictPanel = new VisualElement { pickingMode = PickingMode.Ignore };
+                factionConflictPanel.style.position = Position.Absolute;
+                factionConflictPanel.style.top = 112f; factionConflictPanel.style.left = Length.Percent(50);
+                factionConflictPanel.style.marginLeft = -170f; factionConflictPanel.style.width = 340f;
+                factionConflictPanel.style.paddingTop = factionConflictPanel.style.paddingBottom = 5f;
+                factionConflictPanel.style.paddingLeft = factionConflictPanel.style.paddingRight = 10f;
+                factionConflictPanel.style.backgroundColor = new Color(0.025f, 0.07f, 0.10f, 0.86f);
+                factionConflictTitle = new Label { pickingMode = PickingMode.Ignore };
+                factionConflictCounts = new Label { pickingMode = PickingMode.Ignore };
+                factionConflictState = new Label { pickingMode = PickingMode.Ignore };
+                foreach (var label in new[] { factionConflictTitle, factionConflictCounts, factionConflictState })
+                { label.style.unityTextAlign = TextAnchor.MiddleCenter; label.style.color = Color.white; label.style.fontSize = 15f; }
+                factionConflictPanel.Add(factionConflictTitle); factionConflictPanel.Add(factionConflictCounts);
+                var bar = new VisualElement { pickingMode = PickingMode.Ignore };
+                bar.style.flexDirection = FlexDirection.Row; bar.style.height = 7f; bar.style.backgroundColor = new Color(0.15f, 0.18f, 0.21f);
+                factionDefenderBar = new VisualElement { pickingMode = PickingMode.Ignore };
+                factionAttackerBar = new VisualElement { pickingMode = PickingMode.Ignore };
+                factionDefenderBar.style.backgroundColor = new Color(0.25f, 0.65f, 0.95f);
+                factionAttackerBar.style.backgroundColor = new Color(0.95f, 0.43f, 0.24f);
+                bar.Add(factionDefenderBar); bar.Add(factionAttackerBar); factionConflictPanel.Add(bar);
+                factionConflictPanel.Add(factionConflictState); safeArea.Add(factionConflictPanel); nextFactionHudRefresh = 0f;
+            }
+            factionConflictPanel.style.display = DisplayStyle.Flex;
+            if (Time.unscaledTime < nextFactionHudRefresh) return;
+            nextFactionHudRefresh = Time.unscaledTime + 0.25f;
+            int d = Mathf.Max(0, status.DefendersAlive), a = Mathf.Max(0, status.AttackersAlive);
+            factionConflictTitle.text = Localization.Extra("hudFactionConflict", "ORBIT CONFLICT");
+            factionConflictCounts.text = $"{Standing.RaceName(status.defender)} {d}/{status.shipsPerSide}  |  {a}/{status.shipsPerSide} {Standing.RaceName(status.attacker)}";
+            factionDefenderBar.style.width = Length.Percent(50f * d / Mathf.Max(1, status.shipsPerSide));
+            factionAttackerBar.style.width = Length.Percent(50f * a / Mathf.Max(1, status.shipsPerSide));
+            long remaining = status.Remaining(NpcFactionWar.Now);
+            string lead = d == a ? "Even" : Standing.RaceName(d > a ? status.defender : status.attacker) + " leads";
+            factionConflictState.text = $"{lead}  |  {(status.Paused ? "Timer paused" : $"{remaining / 60}:{remaining % 60:00}")}";
+        }
+
         void Update()
         {
             if (root == null) return;
@@ -547,6 +598,7 @@ namespace GoF2Remake.UI
             // under it (#137: a mission's reward line was drawn over the counter).
             root.EnableInClassList("hud-fps", Settings.ShowFps && Settings.FpsPosition == Settings.FpsTop);
             ApplyHudLook();
+            UpdateFactionConflictHud(mapOpen || (pauseMenu != null && pauseMenu.IsOpen) || hudMode == Settings.HudOff || (movie != null && movie.Active));
             if (mapOpen) return;   // the map has its own input
             // The main menu's Movie mode entry: straight into the editor once the launch is over.
             if (MovieMode.EnterOnLoad && movie != null && level != null && level.LaunchCameraOver && MovieMode.Available(level))
@@ -625,6 +677,10 @@ namespace GoF2Remake.UI
             // (NetChat.SetTyping: the binding's key is a letter there).
             if (MultiplayerWindow.IsOpenAny)
             {
+                touch?.ReleaseAll();
+                ship?.SetSteer(Vector2.zero);
+                ship?.SetTouchFree(Vector2.zero, 0f, false);
+                weapons?.SetPrimaryHeld(false);
                 var k = GoF2Remake.Multiplayer.NetChat.Keys;
                 if ((k != null && k.escapeKey.wasPressedThisFrame) || (Gamepad.current != null && (Gamepad.current.buttonEast.wasPressedThisFrame || Gamepad.current.startButton.wasPressedThisFrame))
                     || (!MultiplayerWindow.TypingAny && GameControls.MultiplayerWindow.WasPressedThisFrame()))
@@ -692,7 +748,12 @@ namespace GoF2Remake.UI
                 ship = level != null ? level.Player : null;
                 if (ship == null) return;
                 weapons = level.Weapons;
-                if (weapons != null) weapons.mouseOverControls = MouseOverControls;
+                if (weapons != null)
+                {
+                    weapons.mouseOverControls = MouseOverControls;
+                    weapons.SubsystemShortcutTarget = SubsystemShortcutTarget;
+                    weapons.CycleLockedSubsystem = () => combatView.CycleSubsystem();
+                }
                 if (weapons != null) weapons.Message += OnMiningMessage;   // remake: a weapon overheated
                 if (level.FreeLook != null) level.FreeLook.pointerOverHud = PointerOverHud;   // Modified: the docked left drag
                 mining = level.Mining;
@@ -823,7 +884,6 @@ namespace GoF2Remake.UI
             // Remake: Unlock target (U / B, a tap on the lock plate), its hint while a ship is locked.
             if (radar != null && !Navigation.PressesBlocked && GameControls.UnlockTarget.WasPressedThisFrame()) UnlockTarget();
             bool shipLocked = radar != null && radar.Locked != null;
-            if (shipLocked != lastShipLocked) { lastShipLocked = shipLocked; BuildHints(InputMode.Current); }
             bool lockFf = nav != null && !autopilot && nav.CanFastForward;   // remake: fast-forward to a stationary lock (its hint)
             if (lockFf != lastLockFastForward) { lastLockFastForward = lockFf; BuildHints(InputMode.Current); }
             lockPlate.pickingMode = shipLocked && InputMode.Current == InputKind.Touch ? PickingMode.Position : PickingMode.Ignore;
@@ -916,7 +976,15 @@ namespace GoF2Remake.UI
             bool plateFree = mining == null || (mining.State == Mining.Phase.Idle && mining.Locked == null);
             // Radar::draw isn't called while the launch / arrival camera runs: no ship markers (their layer sets its display
             // inline, which the .hud-launch rule can't override).
-            combatView.Update(radar, traffic, health, Camera.main, cinematic, plateFree, !level.LaunchCameraOver);
+            bool cycleSubsystem = SubsystemFlightActive && !Navigation.PressesBlocked && GameControls.SelectSubsystem.WasPressedThisFrame();
+            combatView.Update(radar, traffic, health, Camera.main, cinematic, plateFree, !level.LaunchCameraOver, cycleSubsystem);
+            bool subsystemAvailable = CanSelectSubsystem;
+            if (shipLocked != lastShipLocked || subsystemAvailable != lastSubsystemAvailable)
+            {
+                lastShipLocked = shipLocked;
+                lastSubsystemAvailable = subsystemAvailable;
+                BuildHints(InputMode.Current);
+            }
             missileWarning?.Update(level.Player != null ? level.Player.transform : null, Camera.main,
                                    !cinematic && level.LaunchCameraOver && health != null && !health.Dead,
                                    level.Player != null && level.Player.Model != null && level.Player.Model.HasBooster, Time.deltaTime * 1000f);
@@ -930,6 +998,21 @@ namespace GoF2Remake.UI
             PlaceDockPrompt();
             UpdateFade();
         }
+
+        bool SubsystemFlightActive => level != null && level.isActiveAndEnabled && level.LaunchCameraOver && !level.Cutscene
+            && level.HudShown > 0f && Settings.HudMode != Settings.HudOff && (movie == null || !movie.Active)
+            && health != null && !health.Dead && (nav == null || !nav.Jumping) && (jump == null || !jump.Cinematic)
+            && (docking == null || !docking.Busy) && (mining == null || (mining.State == Mining.Phase.Idle && mining.Locked == null))
+            && !GoF2Remake.Multiplayer.NetChat.Typing;
+
+        bool CanSelectSubsystem => SubsystemFlightActive && combatView != null && combatView.CanCycleSubsystem(radar);
+
+        GoF2Remake.Flight.Target SubsystemShortcutTarget() =>
+            isActiveAndEnabled && !StarMap.IsOpen && !(pauseMenu?.IsOpen ?? false) && !(storyDialogue?.IsOpen ?? false)
+                && !MultiplayerWindow.IsOpenAny && CanSelectSubsystem ? radar.Locked : null;
+
+        bool HasActionsEntries => nav != null
+            && (CanSelectSubsystem || nav.MenuEntries(true).Count > 0 || MultiplayerWindow.CanOpenOrbitManagementAny);
 
         // ---- autopilot menu (Hud::initHudMenu(3)) --------------------------------------------------------------
 

@@ -329,7 +329,7 @@ namespace GoF2Remake.Flight
             if (Gun.Ready && Blocked) return -1;
             var off = shotOffsetUnits;
             if (alternateSides) { off.x = alternate ? -80f : 80f; alternate = !alternate; }
-            pinTo = Gun.missiles && homing != null && homing.Alive ? homing : null;
+            pinTo = Gun.missiles && homing != null && homing.Alive && Modding.ModContent.RemakeFeatureEnabled("disableTurretMissileTargetLock") ? homing : null;
             int b = Gun.TryFire(ShotOrigin(off), Quaternion.LookRotation(BarrelForward, BarrelUp), false);
             pinTo = null;
             if (b >= 0)

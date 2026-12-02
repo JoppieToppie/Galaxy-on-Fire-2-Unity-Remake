@@ -17,7 +17,8 @@ namespace GoF2Remake.Flight
         void TestHits(int i, ref Bullet b, IReadOnlyList<Target> targets, Vector3 from)
         {
             var wall = b.position;
-            bool onHull = HullCollision.Any && BulletBatch.CastScenery(from, b.position, HullShotRadius, out wall);
+            HullBody sceneryBody = null;
+            bool onHull = HullCollision.Any && BulletBatch.CastScenery(from, b.position, HullShotRadius, out wall, out sceneryBody);
             // Modified (a player's request): an NPC's shots (a gun whose targets hold no asteroid, so it can't hit one) stop on
             // asteroids, on the hit sphere the player's shots have (PlayerAsteroid: mesh radius x0.7); they flew through
             // the rocks. The player's own shots keep the original's rules (they hit asteroids as targets).
@@ -33,6 +34,7 @@ namespace GoF2Remake.Flight
             b.position = wall;   // the path ends at the hull / rock: only what lies before it can be hit
             TestTargets(i, ref b, targets, from);
             if (b.timer <= -1e8f) return;   // a target took it on the way
+            if (onHull && sceneryBody != null) sceneryImpact?.Invoke(i, sceneryBody, wall);
             if (IsBomb) { Ignite(targets); return; }
             b.timer = -1e9f;   // gone
             SceneryHit?.Invoke(wall);
@@ -243,7 +245,14 @@ namespace GoF2Remake.Flight
         {
             lastStruck = target;
             if ((object)target.Deflects != null && target.Deflects(this, i)) return false;
-            hit?.Invoke(i, target, at);
+            if (target.Mounts == null) hit?.Invoke(i, target, at);
+            else
+            {
+                var previous = target.LocalImpact;
+                target.LocalImpact = target.MountFrame.InverseTransformPoint(at);
+                try { hit?.Invoke(i, target, at); }
+                finally { target.LocalImpact = previous; }
+            }
             return true;
         }
         /// <summary>The first target of 'targets' after index 'after' the shot at 'probe' strikes, and its index; null = none.</summary>

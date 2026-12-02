@@ -523,6 +523,34 @@ namespace GoF2Remake.World
             : Spec.modCapital && db?.Ship(Spec.ship)?.explosionScale is float own && own != 1f ? own
             : Spec.modCapital && Spec.stationary ? 8f : 6f;
 
+        static Bounds? CapitalObstacleBounds(Transform root, Transform shipRoot)
+        {
+            bool any = false;
+            Bounds result = default;
+            foreach (var renderer in root.GetComponentsInChildren<Renderer>(true))
+            {
+                string n = renderer.name.ToLowerInvariant();
+                if (n.Contains("engine") || n.Contains("exhaust") || n.Contains("thruster") || n.Contains("glow") ||
+                    n.Contains("lights") || n.Contains("_add") || n.Contains("additive") || n.Contains("_lod_gen")) continue;
+                int lod = n.IndexOf("_lod_", System.StringComparison.Ordinal);
+                if (lod >= 0 && lod + 5 < n.Length && n[lod + 5] >= '1' && n[lod + 5] <= '9') continue;
+                var filter = renderer.GetComponent<MeshFilter>();
+                bool local = filter != null && filter.sharedMesh != null;
+                Bounds b = local ? filter.sharedMesh.bounds : renderer.bounds;
+                for (int x = -1; x <= 1; x += 2)
+                    for (int y = -1; y <= 1; y += 2)
+                        for (int z = -1; z <= 1; z += 2)
+                        {
+                            Vector3 p = b.center + Vector3.Scale(b.extents, new Vector3(x, y, z));
+                            if (local) p = renderer.transform.TransformPoint(p);
+                            p = shipRoot.InverseTransformPoint(p);
+                            if (!any) { result = new Bounds(p, Vector3.zero); any = true; }
+                            else result.Encapsulate(p);
+                        }
+            }
+            return any && result.size.x > 0.01f && result.size.y > 0.01f && result.size.z > 0.01f ? result : (Bounds?)null;
+        }
+
         public void Setup(Traffic owner, Database database, SpawnSpec spec, GameObject prefab, Transform fxRoot)
         {
             traffic = owner;
@@ -587,13 +615,14 @@ namespace GoF2Remake.World
             int npcHull = spec.hitpoints > 0 ? spec.hitpoints : NpcTables.Hull(kind, spec.ship);
             // Remake (players' request 2026-10-20, Options > Gameplay "Enemy shields", a session rule; the original's NPCs have
             // hull only): a fighter without a shield of its own gets one (NpcShield), kept in its spec for the proxies.
-            if (spec.shield <= 0 && Settings.NpcShields && !spec.freighter && spec.fixedObject == null && spec.turretAssembly == null
+            if (spec.shield <= 0 && Settings.NpcShields && !Modding.ModContent.FighterNpcShieldsEnabled && !spec.freighter && spec.fixedObject == null && spec.turretAssembly == null
                 && spec.group != NpcGroup.Wingman)
             {
                 spec.shield = NpcShield(npcHull);
                 spec.shieldRechargeMs = NpcShieldRechargeMs;
             }
-            Target.hitpoints = new Hitpoints(npcHull, Mathf.Max(0, spec.shield));
+            Target.hitpoints = new Hitpoints(npcHull, Mathf.Max(0, spec.shield))
+            { shieldRechargeDelayMs = Modding.ModContent.ShieldRechargeDelayMs };
             Target.hitpoints.energyResistance = Mathf.Clamp01(spec.energyResistance);
             Target.hitpoints.ballisticResistance = Mathf.Clamp01(spec.ballisticResistance);
             Target.hitpoints.SetEmp(spec.empPoints > 0 ? spec.empPoints : NpcTables.Emp(kind), NpcTables.EmpRecoveryMs(kind));   // also with a hull override
@@ -622,6 +651,10 @@ namespace GoF2Remake.World
             SetupRole(spec);   // remake mods: its traffic role (NpcShipRoles)
             SetupDogfight(spec, database);   // remake option: GoF3's way of fighting (NpcShipDogfight)
             Target.displayName = !string.IsNullOrEmpty(spec.name) ? spec.name : spec.nameText >= 0 ? Localization.Get(spec.nameText) : null;
+            // Authored names still take precedence for missions, encounters and special ships.
+            if (Target.displayName == null && TrafficPlan.ManagedAmbientTraffic &&
+                spec.group != NpcGroup.Wingman && !IsStructure(spec) && !spec.deadButSelectable && !spec.eventWreck && !spec.derelict)
+                Target.displayName = AgentGenerator.RandomName(spec.race, UnityEngine.Random.value < 0.5f);
             // Modified: a ship or story station one docks at (DockingShip) stays an ordinary ship on the radar, plated
             // "<race> NN%", its name the docking target's alone (a player's
             // comparison with the original: the Supernova freighters).
@@ -635,11 +668,13 @@ namespace GoF2Remake.World
             Asleep = spec.asleep || spec.inactive;
             inactive = spec.inactive;
             parked = spec.stationary;
-            if (spec.freighter)
+            bool economyHull = Modding.ModAdvancedEconomy.IsFreightTag(spec.eventTag) && spec.ship != 13 && spec.ship != 15;
+            if (spec.freighter && !economyHull)
             {
                 obstacle = gameObject.AddComponent<Obstacle>();
                 obstacle.projectFromVolume = false;
-                obstacle.volumes = CollisionVolume.Scaled(CollisionVolume.ForFreighter(spec.ship, spec.race), spec.HullScale);
+                obstacle.volumes = CollisionVolume.Scaled(CollisionVolume.ForFreighter(spec.ship,
+                    Modding.ModAdvancedEconomy.IsFreightTag(spec.eventTag) ? Modding.ModRaces.Look(spec.race) : spec.race), spec.HullScale);
                 Target.boxes = LocalBoxes(obstacle.volumes);
             }
             else if (spec.fixedObject != null && spec.collisionId >= 0)
@@ -650,12 +685,27 @@ namespace GoF2Remake.World
                 // Remake (CapitalShips): a killable capital ship is hit on its collision boxes, not the +-1000 cube at its centre.
                 if (spec.capitalEnhanced) Target.boxes = LocalBoxes(obstacle.volumes);
             }
-            // Remake: shots hit its real shape and the player slides along it (HullCollision); NPCs still steer by the volumes.
+            // Explicitly classified large hulls without a stock obstacle need a hull-aligned avoidance volume.
+            // Bounds are measured once at spawn, never while steering.
+            if (obstacle == null && modelGo != null && (economyHull || GoF2Remake.Modding.ShipClassRules.IsLargeShipClass(database.Ship(spec.ship))))
+            {
+                var bounds = CapitalObstacleBounds(model, transform);
+                if (bounds.HasValue)
+                {
+                    obstacle = gameObject.AddComponent<Obstacle>();
+                    obstacle.projectFromVolume = false;
+                    obstacle.rotates = true;
+                    // Bounds were measured in the hull's own local frame.
+                    obstacle.baseRotation = Quaternion.identity;
+                    obstacle.volumes.Add(CollisionVolume.Box(bounds.Value.center, bounds.Value.extents));
+                }
+            }
+            // Remake: shots hit its real shape and the player slides along it (HullCollision); NPCs steer by that mesh when available.
             // A fighter (not a freighter, a fixed object such as the battleship or a capital ship, nor a turret) is a flyable
             // ship: Original ship collision hits it on its cube (HullBody.flyableShip).
-            if (modelGo != null) HullCollision.Attach(modelGo, Target, obstacle, !IsFreighter && !IsFixed && !IsTurret && HullCollision.FlyableShip(spec.ship));
+            if (modelGo != null) HullCollision.AttachShip(modelGo, Target, obstacle, !IsFreighter && !IsFixed && !IsTurret && HullCollision.FlyableShip(spec.ship), Target.shipType, spec.turretItems ?? db.NpcTurretsOf(spec.ship));
             // Native asteroid destruction for explicitly classified large ships; no player-style push-out.
-            AsteroidVolumeCollision.Attach(gameObject, database, spec.ship, Target, obstacle);
+            AsteroidVolumeCollision.Attach(gameObject, database, spec.ship, Target, obstacle, modelGo);
             if (spec.deadButSelectable) ShowWreckAtEnd();
             Target.Damaged += OnDamaged;
             Target.Died += OnDied;
@@ -813,6 +863,8 @@ namespace GoF2Remake.World
             if (modelGo != null) { modelGo.SetActive(true); model.localRotation = Quaternion.identity; }
             if (wreck != null) Destroy(wreck);
             if (obstacle != null) obstacle.volumes = CollisionVolume.ForFreighter(Spec.ship, Spec.race);
+            previousFlightVelocity = Vector3.zero;
+            Target.RepairMounts();
             Target.Revive();
             lastHull = Hp.hull;
             damageSinceBoost = 0;
@@ -859,7 +911,34 @@ namespace GoF2Remake.World
         /// <summary>Level::createFighterTurrets: the turret on this ship (45 / 51), null = none.</summary>
         [System.NonSerialized] public NpcShip AttachedTurret;
 
+        float bountyEscapeCharge;
+        bool bountyEscapeAnnounced;
+
+        internal float CapitalEngineFraction = 1f;
+        internal bool HasCapitalEngines;
+        Vector3 previousFlightVelocity;
+
         void Update()
+        {
+            if (Target == null || (Target.Mounts == null && !HasCapitalEngines)) { UpdateShip(); return; }
+            float dt = Time.deltaTime;
+            if (dt <= 0f) return;
+            var start = transform.position;
+            UpdateShip();
+            if (Current != State.Fly || !Target.Alive) { previousFlightVelocity = Vector3.zero; return; }
+            var velocity = (transform.position - start) / dt;
+            var axis = transform.forward;
+            float after = Vector3.Dot(velocity, axis);
+            float allowed = FlightModel.LimitForwardAcceleration(Vector3.Dot(previousFlightVelocity, axis), after, Target.ForwardThrustFraction * CapitalEngineFraction);
+            if (allowed < after)
+            {
+                velocity += axis * (allowed - after);
+                transform.position = start + velocity * dt;
+            }
+            previousFlightVelocity = velocity;
+        }
+
+        void UpdateShip()
         {
             EngineVoices.Tick();   // once a frame for all ships: the three loudest loops of each engine event
             float dtMs = Time.deltaTime * 1000f;
@@ -916,17 +995,56 @@ namespace GoF2Remake.World
                 }
                 return;
             }
+            if (Spec.pirateEvent == SpawnSpec.EventBoss && Spec.sightingId >= 0 && Current == State.Fly && Target.Alive &&
+                Hp.hull <= Hp.maxHull * 0.25f)
+            {
+                if (!bountyEscapeAnnounced)
+                {
+                    bountyEscapeAnnounced = true;
+                    traffic.Warn("Wanted pirate is charging its jump drive!");
+                }
+                if (Hp.empDisabled) bountyEscapeCharge = 0f;
+                else bountyEscapeCharge += dtMs;
+                if (bountyEscapeCharge >= Modding.ModNpcFactionWar.PirateEscapeSeconds * 1000f)
+                {
+                    if (PirateReports.Find(Spec.sightingId) is PirateSighting report && !report.done)
+                    {
+                        JumpOut();
+                        return;
+                    }
+                    bountyEscapeCharge = 0f;
+                }
+            }
             if (Current == State.JumpingOut) { UpdateJumpOut(dtMs); return; }
             if (order != null && UpdateOrder(dtMs)) return;   // an event graph's order (NpcOrder)
             if (IsFreighter)
             {
-                if (!Hp.empDisabled) transform.position += transform.forward * (Spec.speed > 0f ? Spec.speed : NpcTables.FreighterSpeed) * slow.SpeedFactor * dtMs * M;   // remake mods: a type's "speed"
+                if (!Hp.empDisabled)
+                {
+                    float step = (Spec.speed > 0f ? Spec.speed : NpcTables.FreighterSpeed) * slow.SpeedFactor * dtMs * M;
+                    if (Modding.ModAdvancedEconomy.IsFreightTag(Spec.eventTag) && Spec.route?.points.Count > 0)
+                    {
+                        Vector3 end = ToUnity(Spec.route.points[0]);
+                        Vector3 delta = end - transform.position;
+                        if (delta.sqrMagnitude > 1f)
+                        {
+                            transform.rotation = Quaternion.LookRotation(delta.normalized, Vector3.up);
+                            transform.position = Vector3.MoveTowards(transform.position, end, step);
+                        }
+                    }
+                    else transform.position += transform.forward * step;
+                }
                 return;
             }
             reselectTimer += dtMs;
             boostTimer += dtMs;
             if (mindControlMs > 0f) UpdateMindControlled(dtMs);
             else if (IsWingman) { UpdateCrewPilot(dtMs); UpdateCrewTask(dtMs); UpdateWingman(); UpdateWingmanCrew(dtMs); } else UpdateTargeting();
+            if (attacking && target != null && !Detects(target))
+            {
+                target = null; attacking = false; followingWaypoint = true;
+                targetPos = transform.position + transform.forward * (20000f * M);
+            }
             UpdateDogfight(dtMs);   // remake option (NpcShipDogfight)
             if (IsJumper && followingWaypoint) { jumpMs += dtMs; if (jumpMs >= 20000f) { jumpMs = 0f; Current = State.JumpingOut; } }
             else jumpMs = 0f;

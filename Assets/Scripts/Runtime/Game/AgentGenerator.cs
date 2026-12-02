@@ -22,7 +22,7 @@ namespace GoF2Remake.Data
         /// <summary>The race of a station's lounge: a mod station's own (stations.json "race", ModWorld.StationRace), else its
         /// system's.</summary>
         static int LoungeRace(Database db, int station, int fallback) =>
-            Modding.ModWorld.StationRace(station) is int r && r >= 0 ? r : Sys(db, SystemOf(db, station))?.raceId ?? fallback;
+            Modding.ModWorld.StationRace(station) is int r && r >= 0 ? r : (NpcFactionWar.OrbitOwner(Sys(db, SystemOf(db, station)), station) is int owner && owner >= 0 ? owner : fallback);
 
         /// <summary>DAT_00251e70: stations never used as mission targets.</summary>
         static readonly HashSet<int> ExcludedTargets = new HashSet<int>
@@ -110,6 +110,9 @@ namespace GoF2Remake.Data
 
         // ---- agents -----------------------------------------------------------------------------------------
 
+        internal static bool IsMerchantOffer(int offer) =>
+            offer is AgentOffer.SellItem or AgentOffer.SellShip or AgentOffer.SellBlueprint or AgentOffer.Purchase;
+
         /// <summary>Generator::createAgents 0xa1fd0 for 'station' (not in supernova systems).</summary>
         public static List<Agent> CreateAgents(Database db, int station)
         {
@@ -152,7 +155,7 @@ namespace GoF2Remake.Data
             if (R(100) < 35)
                 foreach (int race in new[] { 2, 3, 0, 1 })
                 {
-                    if (!Standing.IsEnemy(race)) continue;
+                    if (!CanUseDiplomat(race)) continue;
                     int i = agents.FindIndex(x => !x.IsStory && x.offer != AgentOffer.Diplomat);
                     if (i < 0) continue;
                     agents[i] = new Agent { name = RandomName(race, true), race = race, station = station, offer = AgentOffer.Diplomat,
@@ -167,9 +170,12 @@ namespace GoF2Remake.Data
                 if (a != null) a.mission.reward = Math.Min(a.mission.reward * 10, 50000);
             }
             AddCrewOffer(db, station, agents);
-            AddCustomShipSellers(db, station, agents);
-            AddModBlueprintSellers(db, station, agents);
-            AddStoryBlueprintSellers(db, station, agents);
+            if (!Shop.UsesPlayerMarketplace(station))
+            {
+                AddCustomShipSellers(db, station, agents);
+                AddModBlueprintSellers(db, station, agents);
+                AddStoryBlueprintSellers(db, station, agents);
+            }
             return agents;
         }
 
@@ -177,14 +183,16 @@ namespace GoF2Remake.Data
         /// for a crew to join, in place of a small talker (or as one more visitor). Not at the Kaamo Club.</summary>
         static void AddCrewOffer(Database db, int station, List<Agent> agents)
         {
-            if (!Settings.CrewRule || station == 108 || (!Session.FreePlay && Session.CampaignMission < 16)) return;
-            if (R(100) >= 25) return;
-            int race = Standing.Look(LoungeRace(db, station, 0));
-            if (race < 0 || race > 3 || race == 1) race = 0;   // Vossk never fly for hire (Generator::createAgent's wingmen rule)
+            if (!Crew.CanRecruit(station) || R(100) >= Crew.Rules.recruitmentChance) return;
+            int owner = LoungeRace(db, station, 0);
+            var faction = Modding.ModRaces.Get(owner);
+            int race = faction != null && faction.civilianSpecies >= 0 ? faction.civilianSpecies : Standing.Look(owner >= 0 ? owner : 0);
+            if (System.Array.IndexOf(Crew.Rules.recruitmentSpecies, race) < 0) race = Crew.Rules.recruitmentSpecies[0];
             bool male = race != 0 || R(100) < 60;
             int level = Crew.OfferLevel(R);
             var a = new Agent { name = RandomName(race, male), race = race, male = male, station = station, offer = AgentOffer.Crew,
                                 portrait = CreatePortrait(male, race), crewLevel = level, costs = Crew.HirePrice(level) };
+            if (string.IsNullOrWhiteSpace(a.name)) a.name = race == 4 ? "Trot Lykkt" : race == 7 ? "Janfor" : "Civilian " + (1000 + R(9000));
             // remake mods (wingmen.json "crewChance"): now and then in a mod crew's ship
             var modCrew = Modding.ModWingmen.RollCrew(db, R);
             if (modCrew != null && modCrew.Pick(race, 1, R) is var picked && picked.Count > 0) a.crewShip = picked[0];
@@ -204,7 +212,8 @@ namespace GoF2Remake.Data
             int systemRace = LoungeRace(db, station, -1);
             foreach (var (product, at) in StoryBlueprints)
             {
-                if (at != station || Blueprints.IsUnlocked(product) || db.Item(product) == null) continue;
+                if (at != station || Blueprints.IsUnlocked(product) || db.Item(product) == null
+                    || !Modding.ModContent.ItemAvailableFor(product, "blueprints") || Modding.ModContent.IsBlueprintRestricted(product)) continue;
                 if (agents.Exists(a => a.offer == AgentOffer.SellBlueprint && a.sellBlueprint == product)) continue;
                 int race = systemRace >= 0 && systemRace <= 3 ? systemRace : 0;
                 bool male = race == 0 ? R(100) < 60 : true;
@@ -295,8 +304,13 @@ namespace GoF2Remake.Data
         }
 
         /// <summary>SpaceLounge::startChat, diplomat: int(|standing axis| / 100 * 16000) (a mod race: its own standing).</summary>
+        public static bool CanUseDiplomat(int race) => Standing.IsEnemy(race) || GameHooks.LocalPilotIsPirate?.Invoke() == true;
+
         public static int DiplomatCosts(int race) =>
-            (int)(Math.Abs(Modding.ModRaces.Is(race) ? Modding.ModRaces.Standing(race) : Session.Standing[race <= 1 ? 0 : 1]) / 100f * 16000f);
+            DiplomatCostsForStanding(Standing.RawToward(race), GameHooks.LocalPilotIsPirate?.Invoke() == true);
+
+        public static int DiplomatCostsForStanding(int standing, bool pirate) =>
+            pirate && standing > -71 ? 16000 : (int)(Math.Abs(standing) / 100f * 16000f);
 
         /// <summary>Remake mods: in the lounges of a mod race's system, like the game's diplomats (35 %, replacing the first
         /// generic visitor), one for each mod race of that mod the player is hostile with whose "diplomats" allow it: talking
@@ -307,7 +321,7 @@ namespace GoF2Remake.Data
             if (owner == null || R(100) >= 35) return;
             foreach (var f in Modding.ModRaces.All)
             {
-                if (f.mod != owner.mod || !f.diplomats || f.hostile || !Standing.IsEnemy(f.race)) continue;
+                if (f.mod != owner.mod || !f.diplomats || f.hostile || !CanUseDiplomat(f.race)) continue;
                 int i = agents.FindIndex(x => !x.IsStory && x.offer != AgentOffer.Diplomat);
                 if (i < 0) return;
                 agents[i] = new Agent { name = RandomName(f.look, true), race = f.look, modRace = f.race, station = station, offer = AgentOffer.Diplomat,
@@ -336,7 +350,9 @@ namespace GoF2Remake.Data
         static bool StorySellerAvailable(StoryAgentData s)
         {
             if (s.sellMod >= 0 && !Session.KaamoUpgradesEnabled) return false;
-            if (s.sellBlueprint < 0 || Session.UnlockedBlueprints.Contains(s.sellBlueprint)) return true;
+            if (s.sellBlueprint < 0) return true;
+            if (Modding.ModContent.IsBlueprintRestricted(s.sellBlueprint)) return false;
+            if (Session.UnlockedBlueprints.Contains(s.sellBlueprint)) return true;
             var mod = Modding.ModBlueprints.Of(s.sellBlueprint);
             return mod == null || Modding.ModBlueprints.Available(mod);
         }
@@ -382,20 +398,30 @@ namespace GoF2Remake.Data
         public static Agent CreateAgent(Database db, int station)
         {
             int campaign = Session.CampaignMission;
-            int race = Standing.Look(LoungeRace(db, station, 0));   // (a mod race's system: its look race's visitors)
-            if (R(100) < 20) race = R(8);
+            int owner = LoungeRace(db, station, 0);
+            int race = Standing.Look(owner >= 0 ? owner : 0);   // (a mod race's system: its look race's visitors)
+            bool foreign = R(100) < 20;
+            if (foreign) race = R(8);
+            int? weightedSpecies = Modding.ModInteractionRules.WeightedLoungeSpecies(db, station);
+            race = weightedSpecies ?? race;
+            if (race < 0 || race > 7) race = 0; // combat factions have no civilian name/portrait set
             int offer;
             do offer = R(7); while ((race == 1 && offer == AgentOffer.Wingmen) || offer == 3 || offer == 4);   // Vossk never offer wingmen
             if (R(100) < 33) offer = AgentOffer.Mission;
             else if ((offer == AgentOffer.Purchase || offer == AgentOffer.Wingmen) && campaign < 16) offer = AgentOffer.Mission;
+            if (Shop.UsesPlayerMarketplace(station) && IsMerchantOffer(offer)) offer = AgentOffer.SmallTalk;
             bool male = race == 0 && offer != AgentOffer.Wingmen ? R(100) < 60 : true;   // only Terrans can be female
 
             var a = new Agent { race = race, male = male, station = station, offer = offer };
+            var faction = Modding.ModRaces.Get(owner);
+            if (faction != null && (faction.civilianSpecies >= 0 ? faction.civilianSpecies == race : !foreign && !weightedSpecies.HasValue && faction.look == race))
+                a.commissioningFaction = faction.key;
             a.name = RandomName(race, male);
+            if (string.IsNullOrWhiteSpace(a.name)) a.name = race == 4 ? "Trot Lykkt" : race == 7 ? "Janfor" : "Civilian " + (1000 + R(9000));
             a.portrait = CreatePortrait(male, race);
             if (offer == AgentOffer.Wingmen)
             {
-                int friends = R(3);
+                int friends = Modding.ModWingmen.MinGroupSize - 1 + R(Modding.ModWingmen.MaxGroupSize - Modding.ModWingmen.MinGroupSize + 1);
                 for (int i = 0; i < friends; i++) a.wingmen.Add(RandomName(race, true));
                 a.costs = (R(1300) + 700) * (friends + 1) * (Session.IsExtreme ? 7 : 1);
                 // remake mods (wingmen.json): now and then a mod's crew, in its ships
@@ -409,7 +435,7 @@ namespace GoF2Remake.Data
                 do it = db.Items[R(db.Items.Count)];
                 while ((NotForSale.Contains(it.index) || it.blueprint.Count > 0 || SinglePrice(it) == 0 || it.occurrence == 0
                         || !Modding.ModCampaigns.ItemAllowed(db, it.index) || !Modding.ModUnlocks.ItemAvailable(it.index)
-                        || Shop.NotInSession(db, it.index)) && ++tries < 5000);
+                        || !Modding.ModContent.ItemAvailableFor(it.index, "shops") || Shop.NotInSession(db, it.index)) && ++tries < 5000);
                 // remake mods: a campaign's own items, and a mod item only once its "available" condition holds
                 a.sellItem = it.index;
                 a.sellQuantity = it.TypeId <= 3 && it.TypeId != 1 ? 1 : R(15) + 5;   // primary, turret, equipment: 1
@@ -471,14 +497,70 @@ namespace GoF2Remake.Data
             return t;
         }
 
+        public static int RequestedSupply(Database db, int station, ItemData item, int inStock)
+        {
+            var market = db.Stations.Find(s => s.index == station);
+            if (market == null || item == null || item.occurrence <= 0 || item.maxPrice <= 0 ||
+                NotForPurchase.Contains(item.index) || item.blueprint.Count > 0 ||
+                !Modding.ModUnlocks.ItemAvailable(item.index) || !Modding.ModContent.ItemAvailableFor(item.index, "shops") ||
+                Shop.NotInSession(db, item.index))
+                return 0;
+            if (item.TypeId != 4)
+                return item.techLevel <= market.techLevel && item.maxPrice <= 100000 && inStock == 0 ? 1 : 0;
+            int desired = Modding.ModAdvancedEconomy.At(station)?.TryGetValue(item.index, out var rule) == true
+                ? rule.Target : 10;
+            return inStock < desired / 2 ? Math.Min(20, desired - inStock) : 0;
+        }
+
+        static (ItemData item, int amount) FindRequestedSupply(Database db, int station)
+        {
+            var market = Session.RecentStations.Find(s => s.station == station);
+            if (market == null) return (null, 0);
+            var candidates = new List<(ItemData item, int amount)>();
+            foreach (var item in db.Items)
+            {
+                int inStock = market.items.Find(row => row.item == item.index)?.amount ?? 0;
+                int amount = RequestedSupply(db, station, item, inStock);
+                if (amount > 0) candidates.Add((item, amount));
+            }
+            return candidates.Count == 0 ? (null, 0) : candidates[R(candidates.Count)];
+        }
+
+        public static FreelanceMission ActivityResponseMission(Agent agent, int station, ActivityResponseKind? kind = null)
+        {
+            if (!Settings.NpcActivityEnabled || GameHooks.ActivityResponsesAt?.Invoke(station) is not { Count: > 0 } offers)
+                return null;
+            if (kind.HasValue)
+            {
+                var matching = new List<ActivityResponseOffer>();
+                foreach (var offer in offers)
+                    if (offer.kind == kind.Value) matching.Add(offer);
+                if (matching.Count == 0) return null;
+                offers = matching;
+            }
+            int choice = 0;
+            foreach (char letter in agent.name ?? "") choice = (choice * 31 + letter) % offers.Count;
+            var job = offers[choice];
+            return new FreelanceMission
+            {
+                activityResponse = job, type = MissionType.ActivityResponse, target = job.site,
+                clientName = agent.name, clientRace = agent.race, clientMale = agent.male,
+                clientPortrait = (int[])agent.portrait.Clone(), clientStation = station,
+                commissioningFaction = agent.commissioningFaction, good = job.item, amount = job.amount,
+                reward = job.Reward,
+                difficulty = job.kind == ActivityResponseKind.Patrol ? 2 : 4
+            };
+        }
+
         /// <summary>Generator::createMission 0xa2a7c. 'purchase' = offer 5 (created at the first chat).</summary>
         public static FreelanceMission CreateMission(Database db, Agent agent, int currentStation, bool purchase)
         {
+            if (!purchase && ActivityResponseMission(agent, currentStation) is FreelanceMission response) return response;
             int target = GenerateStationIndex(db, agent.station, currentStation);
             if (SystemOf(db, currentStation) == 15) target = Sys(db, 15).stations[0] + R(4);
             int type = PickType(agent.race);
             // Remake (Data.Recapture): now and then a hijacked capital ship instead, outside the used-types rotation.
-            if (!purchase && Recapture.Offered() && R(100) < Recapture.OfferPercent) type = MissionType.Recapture;
+            if (!purchase && Recapture.Offered() && R(100) < Modding.ModContent.RemakeFeatureValue("recaptureOfferPercent", Recapture.OfferPercent)) type = MissionType.Recapture;
             if (type == MissionType.Challenge) target = agent.station;
             if (purchase) { type = MissionType.Purchase; target = agent.station; }
             else
@@ -495,26 +577,54 @@ namespace GoF2Remake.Data
                 }
             }
 
+            var patrol = !purchase && Settings.NpcActivityEnabled ? GameHooks.LocalPirateThreat?.Invoke(currentStation) ?? default : default;
+            int threat = patrol.count;
+            if (threat > 0 && (type == MissionType.PirateHunting || R(3) == 0))
+            {
+                type = MissionType.PirateHunting;
+                target = currentStation;
+            }
+            else threat = 0;
+
+            // Modded orbits may define fewer than three ores, including an explicitly empty table.
+            // Keep the vanilla top-three roll where possible; never offer mining where no ore can spawn.
+            var miningOres = new List<int>();
+            if (type == MissionType.OreMining)
+            {
+                var layout = World.OrbitLayout.Build(db, currentStation);
+                if (layout != null)
+                {
+                    var ores = World.OrbitLayout.OreProbabilities(db, layout);
+                    for (int i = 0; i < Math.Min(3, ores.Count); i++)
+                        if (ores[i].p > 0 && db.Item(ores[i].item) != null) miningOres.Add(ores[i].item);
+                }
+                if (miningOres.Count == 0) type = MissionType.Defense;
+            }
+
             var m = new FreelanceMission
             {
-                type = type, target = target, clientName = agent.name, clientRace = agent.race, clientMale = agent.male,
-                clientPortrait = (int[])agent.portrait.Clone(), clientStation = agent.station,
+                type = type, target = target, activityPirate = threat > 0 ? patrol.target : 0, clientName = agent.name, clientRace = agent.race, clientMale = agent.male,
+                clientPortrait = (int[])agent.portrait.Clone(), clientStation = agent.station, commissioningFaction = agent.commissioningFaction,
             };
             int diff = Session.CampaignMission < 16 ? R(2) : R(9);
             if (type == MissionType.Purchase)
             {
+                var demand = Settings.NpcActivityEnabled ? FindRequestedSupply(db, currentStation) : (null, 0);
                 ItemData it;
-                do it = db.Items[97 + R(db.Items.Count - 97)];
+                if (demand.Item1 != null) it = demand.Item1; else do it = db.Items[97 + R(db.Items.Count - 97)];
                 while (it.occurrence == 0 || SinglePrice(it) == 0 || NotForPurchase.Contains(it.index) || it.blueprint.Count > 0
                        || !Modding.ModUnlocks.ItemAvailable(it.index)    // remake mods: not a mod item no shop may stock yet
+                       || !Modding.ModContent.ItemAvailableFor(it.index, "shops")
                        || Shop.NotInSession(db, it.index));             // remake: nor the time extender in multiplayer
                 m.good = it.index;
-                m.amount = R(15) + 5;
+                m.dynamicPurchase = demand.Item1 != null;
+                m.amount = m.dynamicPurchase ? demand.Item2 : R(15) + 5;
                 diff = it.techLevel;
             }
             else
             {
                 diff++;
+                if (threat > 0) diff = Math.Min(threat * 2, 10);
                 float d = diff / 10f;
                 switch (type)
                 {
@@ -530,7 +640,7 @@ namespace GoF2Remake.Data
                         break;
                     case MissionType.OreMining:
                         // One of this station's 3 asteroid ores (Galaxy::getAsteroidProbabilities, nextInt(3)), nextInt(90)+30 t.
-                        m.good = World.OrbitLayout.OreProbabilities(db, World.OrbitLayout.Build(db, currentStation))[R(3)].item;
+                        m.good = miningOres[R(miningOres.Count)];
                         m.amount = R(90) + 30;
                         break;
                 }

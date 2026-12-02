@@ -20,6 +20,81 @@ namespace GoF2Remake.Tests
 {
     public class QuestGraphTests : SavesModsTest
     {
+        [Test]
+        public void RacialProgressionRequiresAllFourConditions()
+        {
+            const string condition = "rank >= 15 and standing(example:grey) >= 60 and missionscompleted(example:grey) >= 30 and quest(grey_recovery) == 2";
+            int rank = 15, reputation = 60, count = 30, quest = 2;
+            double Read(string name, string arg) => name switch
+            {
+                "rank" => rank,
+                "standing" when arg == "example:grey" => reputation,
+                "missionscompleted" when arg == "example:grey" => count,
+                "quest" when arg == "grey_recovery" => quest,
+                _ => throw new System.Exception("Unexpected requirement")
+            };
+            Assert.IsTrue(EventRunner.ProgressionCondition(condition, Read, out var error), error);
+            rank = 14; Assert.IsFalse(EventRunner.ProgressionCondition(condition, Read, out _)); rank = 15;
+            reputation = 59; Assert.IsFalse(EventRunner.ProgressionCondition(condition, Read, out _)); reputation = 60;
+            count = 29; Assert.IsFalse(EventRunner.ProgressionCondition(condition, Read, out _)); count = 30;
+            quest = 1; Assert.IsFalse(EventRunner.ProgressionCondition(condition, Read, out _)); quest = 2;
+            Assert.IsTrue(EventRunner.ProgressionCondition(condition, Read, out _));
+            Assert.IsFalse(EventRunner.ProgressionCondition("rank >= 15 and credits > 0", Read, out error));
+            Assert.IsNotNull(error);
+            Assert.IsFalse(EventRunner.ProgressionCondition("rank >= 15 trailing", Read, out error));
+            Assert.IsNotNull(error);
+            Assert.IsFalse(EventRunner.ProgressionCondition("never", Read, out _));
+        }
+
+        [Test]
+        public void RacialServiceCountsOnlyTheCommissioningRace()
+        {
+            var counts = new List<GoF2Remake.Data.RacialMissionCount>();
+            GoF2Remake.Data.RacialMissionCount.Add(counts, 0);
+            GoF2Remake.Data.RacialMissionCount.Add(counts, 2);
+            GoF2Remake.Data.RacialMissionCount.Add(counts, 0);
+            Assert.AreEqual(2, GoF2Remake.Data.RacialMissionCount.Get(counts, 0));
+            Assert.AreEqual(1, GoF2Remake.Data.RacialMissionCount.Get(counts, 2));
+            Assert.AreEqual(0, GoF2Remake.Data.RacialMissionCount.Get(counts, 1));
+            var saved = new GoF2Remake.Data.SaveData { racialFreelanceCompleted = counts };
+            var restored = UnityEngine.JsonUtility.FromJson<GoF2Remake.Data.SaveData>(UnityEngine.JsonUtility.ToJson(saved));
+            Assert.AreEqual(2, GoF2Remake.Data.RacialMissionCount.Get(restored.racialFreelanceCompleted, 0));
+            Assert.AreEqual(1, GoF2Remake.Data.RacialMissionCount.Get(restored.racialFreelanceCompleted, 2));
+        }
+
+        [Test]
+        public void QuestRaceRestrictionsCompileAndRoundTrip()
+        {
+            var quest = new JObject { ["format"] = "gof2mission", ["kind"] = "mission", ["title"] = "Origins",
+                ["races"] = new JArray("vossk", 4, "example:grey"), ["steps"] = new JArray() };
+            var problems = new List<string>();
+            string script = QuestFile.Compile(quest, problems);
+            Assert.IsEmpty(problems);
+            StringAssert.Contains("mission races vossk, 4, example:grey", script);
+            Assert.IsNull(RunnerError(script));
+            var back = QuestFile.FromScript(script, "Origins", new List<string>());
+            CollectionAssert.AreEqual(new[] { "vossk", "4", "example:grey" }, ((JArray)back["races"]).Select(x => x.ToString()).ToArray());
+            quest["races"] = new JArray("not_a_race");
+            QuestFile.Compile(quest, problems);
+            Assert.IsNotEmpty(problems);
+        }
+
+        [Test]
+        public void QuestRaceEligibilityIsBasedOnSelectedRaceNotUnknownIdentity()
+        {
+            var mission = new EventRunner.MissionInfo();
+            Assert.IsTrue(mission.AllowsRace(null), "unrestricted missions remain available");
+            mission.races.Add("vossk");
+            mission.races.Add("octopod");
+            Assert.IsTrue(mission.AllowsRace("1"));
+            Assert.IsTrue(mission.AllowsRace("4"));
+            Assert.IsFalse(mission.AllowsRace("0"));
+            Assert.IsFalse(mission.AllowsRace(null));
+            mission.races.Clear();
+            mission.races.Add("missing_mod:race");
+            Assert.IsFalse(mission.AllowsRace("0"), "unknown references never broaden eligibility");
+        }
+
         static string RunnerError(string script)
         {
             var compile = typeof(EventRunner).GetMethod("Compile", BindingFlags.NonPublic | BindingFlags.Static, null, new[] { typeof(string), typeof(string).MakeByRefType() }, null);

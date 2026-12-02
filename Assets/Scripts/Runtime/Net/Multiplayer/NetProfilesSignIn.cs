@@ -20,6 +20,11 @@ namespace GoF2Remake.Multiplayer
         public static void OnLogin(ulong client, string token, string device, string name)
         {
             if (!Enabled || NetState.Instance == null || logins.ContainsKey(client)) return;
+            if (NetPlayerStations.ProfileWritesBlocked && !IsHostClient(client))
+            {
+                NetGame.Kick(client, "Station transaction recovery is pending. Reconnect once recovery completes.");
+                return;
+            }
             device = CleanDevice(device);
             name = NetGame.Clean(name);
             Account account = null;
@@ -52,11 +57,44 @@ namespace GoF2Remake.Multiplayer
                 if (name.Length > 0)
                     NetNews.Post(NetNews.Kind.Pilot, $"New pilot in the sector: {NetNews.Safe(NetGame.Clean(name))} registers at Dis", -1, "newpilot", 120f);
             }
+            // Credentials always authenticate the root; only the selected character is loaded.
+            var root = CharacterRoot(account);
+            if (root == null)
+            {
+                NetGame.Kick(client, "Character account is unavailable. Contact the administrator.");
+                return;
+            }
+            int selectedSlot = Math.Max(1, root.selectedCharacterSlot);
+            var selected = CharacterAt(root, selectedSlot);
+            if (selected == null)
+            {
+                NetGame.Kick(client, "Selected character is unavailable. Contact the administrator.");
+                return;
+            }
+            if (HasOtherCharacterOnline(root.id, selected.id))
+            {
+                NetGame.Kick(client, "Another character on your account is still connected. Disconnect it first.");
+                return;
+            }
+            account = selected;
+            if (!NetFactions.ReplayPendingReputation(account.id) || !ReplayPendingDeath(account.id))
+            {
+                NetGame.Kick(client, "Your reputation or death recovery transaction is pending. Reconnect after the server recovers it.");
+                return;
+            }
             // One connection per device: the older one goes (a reconnect while the dropped one still times out).
             if (account != null)
                 foreach (var other in new List<Login>(logins.Values))
                     if (other.account == account && other.device == device)
                     {
+                        var departing = NetSquad.Find(other.client);
+                        if (other.controller && departing != null &&
+                            (departing.HasRecordedDeath || departing.InSpace && departing.Hull == 0f) &&
+                            NetState.Instance?.EnsureDeathPenalty(departing, refresh: false) != true)
+                        {
+                            NetGame.Kick(client, "Your previous connection has an unresolved death. Reconnect after the server settles it.");
+                            return;
+                        }
                         logins.Remove(other.client);
                         if (other.controller) Debug.Log($"Server: profile {account.id} signed in again from the same device; the older connection goes.");
                         NetGame.Kick(other.client, Localization.Extra("mpSignedInElsewhere", "You signed in again from this device."));
@@ -67,15 +105,15 @@ namespace GoF2Remake.Multiplayer
             if (account != null)
             {
                 if (name.Length > 0) account.name = name;
-                account.lastSeen = Now();
-                if (IsHostClient(client) && account.role < NetModeration.Master)
+                account.lastSeen = root.lastSeen = Now();
+                if (IsHostClient(client) && root.role < NetModeration.Master)
                 {
-                    account.role = NetModeration.Master;   // the world's owner
+                    root.role = NetModeration.Master;   // the world's owner
                     Debug.Log($"Server: the host ({account.name}) is this world's master admin.");
                 }
                 SaveIndex();
             }
-            SetObserverFlag(client, !login.controller);
+            SetObserverFlag(client, !login.controller || NeedsIdentity(account));
             SendProfile(login, newToken);
             if (account != null && !login.controller)
                 NetState.Instance.Notify(client, Localization.Extra("mpObserverJoined",
@@ -107,6 +145,19 @@ namespace GoF2Remake.Multiplayer
         {
             if (!Enabled) return;
             float now = Time.realtimeSinceStartup;
+            if (!NetPlayerStations.ProfileWritesBlocked)
+                foreach (var login in logins.Values)
+                    if (login.economyRevisionDirty && NetState.Instance != null && NetState.Instance.IsSpawned)
+                    {
+                        login.economyRevisionDirty = false;
+                        NetState.Instance.SendEconomyRevision(login.client, login.economyRevision);
+                    }
+            // A disconnect during journal recovery may have deferred controller promotion.
+            if (!NetPlayerStations.ProfileWritesBlocked)
+                foreach (var login in new List<Login>(logins.Values))
+                    if (login.account != null && !login.controller && ControllerOf(login.account) == null &&
+                        !handovers.ContainsKey(login.account.id)) Promote(login);
+            TickDeathRecoveries();
             if (now >= nextPrune) Prune();   // hourly: profiles unused for PruneDays
             if (links.Count > 0)
                 foreach (var code in new List<string>(links.Keys))
@@ -119,6 +170,14 @@ namespace GoF2Remake.Multiplayer
                     if (logins.TryGetValue(pair.Value.to, out var to)) Promote(to);
                 }
         }
+        static bool HasOtherCharacterOnline(string root, string selected)
+        {
+            foreach (var login in logins.Values)
+                if (login.account != null && login.account.id != selected && CharacterRootId(login.account.id) == root)
+                    return true;
+            return false;
+        }
+
         static Login ControllerOf(Account account)
         {
             foreach (var l in logins.Values) if (l.account == account && l.controller) return l;
@@ -128,9 +187,12 @@ namespace GoF2Remake.Multiplayer
         static void Promote(Login login)
         {
             if (login.account != null && ControllerOf(login.account) != null) return;
+            if (NetPlayerStations.ProfileWritesBlocked || (login.account != null && (!NetFactions.ReplayPendingReputation(login.account.id) || !ReplayPendingDeath(login.account.id)))) return;
             login.controller = true;
+            login.acceptedUploadSequence = 0;
+            incoming.Remove(login.client);
             login.acceptedAt = Time.realtimeSinceStartup;
-            SetObserverFlag(login.client, false);
+            SetObserverFlag(login.client, NeedsIdentity(login.account));
             SendProfile(login, null);
             NetState.Instance?.Notify(login.client, Localization.Extra("mpNowController", "This device controls your profile now."));
             Debug.Log($"Server: client {login.client} controls profile {login.account?.id} now.");
@@ -157,7 +219,16 @@ namespace GoF2Remake.Multiplayer
                 catch (Exception e) { Debug.LogError($"NetProfiles: profile {login.account.id} unreadable: {e.Message}"); }
             // A profile saved before the upgrade cap: cut back here too, so the game gets (and next uploads) the capped hull.
             SaveData saved = null;
-            int cut = !coopHost && json.Length > 0 && SaveGame.TryParse(json, NetGame.Db, out saved, out _) ? ClampMods(saved) : 0;
+            bool parsed = !coopHost && json.Length > 0 && SaveGame.TryParse(json, NetGame.Db, out saved, out _);
+            // A missing or unreadable established profile must not be replaced by a fresh
+            // client snapshot. Preserve both disk copies for recovery on advanced economy servers.
+            if (!coopHost && login.account != null && (Modding.ModAdvancedEconomy.DynamicPricing || Flight.Standing.Independent) &&
+                !parsed && (File.Exists(ProfilePath(login.account.id)) || File.Exists(ProfilePath(login.account.id) + ".bak")))
+            {
+                NetGame.Kick(login.client, "Your saved profile could not be loaded. Contact the server administrator to recover it.");
+                return;
+            }
+            int cut = parsed ? ClampMods(saved) : 0;
             int misfits = saved != null ? ClampClasses(saved) : 0;   // remake mods: gear the ship's class can't mount
             if (cut > 0 || misfits > 0)
             {
@@ -168,8 +239,26 @@ namespace GoF2Remake.Multiplayer
                     if (misfits > 0) Debug.LogWarning($"Server: profile {login.account.id} ({login.account.name}): {misfits} item(s) the ship's class can't mount moved to the hold.");
                 }
             }
+            // Replacing a remote client's snapshot is itself an economy barrier. An upload
+            // assembled before a refresh or handover cannot be used for a later trade.
+            if (Modding.ModAdvancedEconomy.DynamicPricing && !IsHostClient(login.client))
+            {
+                login.economyRevision++;
+                login.economyRevisionDirty = true;
+                login.acceptedUploadSequence = 0;
+                incoming.Remove(login.client);
+            }
+            RefreshServerReputation(NetSquad.Find(login.client));
             int home = login.account != null ? NetFactions.HomeOf(login.account.id) : -1;   // a faction member starts at its home
-            NetState.Instance?.SendProfile(login.client, newToken, login.controller, login.account == null, json, home);
+            NetState.Instance?.SendProfile(login.client, newToken, login.controller, login.account == null, json, home,
+                NeedsIdentity(login.account),
+                NeedsIdentity(login.account) && !PlayerIdentity.TryResolveSelectableRace(login.account?.stationPolicyRace, out _) ? null : login.account?.stationPolicyRace,
+                Modding.ModPlayerInfrastructure.Current.PlayerIdentityEnabled ? login.account?.playerPortrait : null);
+            if (!NetPlayerStations.ProfileWritesBlocked && !IsHostClient(login.client))
+            {
+                login.economyRevisionDirty = false;
+                NetState.Instance?.SendEconomyRevision(login.client, login.economyRevision);
+            }
             NetModeration.SyncRole(login.client);   // the profile's role onto its NetPlayer (NetCommands' rights)
         }
         /// <summary>The log's note on a signed-in client: its profile and device label ("" when it has none).</summary>
@@ -228,6 +317,27 @@ namespace GoF2Remake.Multiplayer
         /// hangar (Hangar.CanMount), this is the server's say on what an upload claims. Original items and ships without a class
         /// never move; nor do weapons whose hardpoint takes them (ships.json mounts' "accepts"). A Kaamo Club hull's gear is
         /// checked when it is taken out (Hangar.SwitchTo). Returns how many stacks moved.</summary>
+        static bool LoanerSlotsValid(SaveData save)
+        {
+            var db = NetGame.Db;
+            var slots = Modding.KitRules.Slots(db.Ship(save.ship));
+            if (slots == null || save.equipment == null) return false;
+            var integrated = db.BuiltInItems(save.ship);
+            var used = new int[4];
+            foreach (var entry in save.equipment)
+            {
+                if (entry == null) continue;
+                var item = db.Item(entry.item);
+                if (item == null || item.TypeId < 0 || item.TypeId > 3) continue;
+                if (entry.builtIn && integrated.Exists(b => b.item == entry.item)) continue;
+                if (!entry.builtIn && Hangar.Replaceable(item) &&
+                    integrated.Exists(b => Shop.KindOf(db.Item(b.item)) == Shop.KindOf(item))) continue;
+                used[item.TypeId]++;
+            }
+            return used[0] <= slots.primary && used[1] <= slots.secondary && used[2] <= slots.turret &&
+                used[3] <= slots.equipment + Session.ModLevel(save.shipMods, 2) + Hangar.BaySlot(db, save.ship, save.equipment);
+        }
+
         static int ClampClasses(SaveData s)
         {
             var db = NetGame.Db;
@@ -269,66 +379,175 @@ namespace GoF2Remake.Multiplayer
         }
         // ---- uploads ----------------------------------------------------------------------------------------
         /// <summary>NetState.UploadChunkRpc: a piece of a client's profile; the last one checks and saves it.</summary>
-        public static void OnUploadChunk(ulong client, int seq, int part, int count, byte[] data)
+        public static void OnUploadChunk(ulong client, int seq, int part, int count, long economyRevision, byte[] data)
         {
-            if (!Enabled || data == null || data.Length > ChunkBytes || count < 1 || count > MaxChunks || part < 0 || part >= count) return;
+            if (!Enabled || seq <= 0 || data == null || data.Length > ChunkBytes || count < 1 || count > MaxChunks || part < 0 || part >= count) return;
+            if (!logins.TryGetValue(client, out var login) || login.account == null ||
+                seq <= login.lastAcceptedUploadSequence || economyRevision != login.economyRevision || login.economyRevisionDirty || NetPlayerStations.ProfileWritesBlocked) return;
+            if (incoming.TryGetValue(client, out var prior) && seq < prior.seq) return;
             if (!incoming.TryGetValue(client, out var inc) || inc.seq != seq)
-                incoming[client] = inc = new Incoming { seq = seq, count = count, parts = new byte[count][] };
-            if (inc.count != count || inc.parts[part] != null) return;
+                incoming[client] = inc = new Incoming { seq = seq, count = count, economyRevision = economyRevision, parts = new byte[count][] };
+            if (inc.count != count || inc.economyRevision != economyRevision || inc.parts[part] != null) return;
             inc.parts[part] = data;
             if (++inc.got < count) return;
             incoming.Remove(client);
             string json = Unpack(inc.parts);
-            if (json != null) Receive(client, json);
+            if (json != null) Receive(client, json, seq, inc.economyRevision);
         }
-        static void Receive(ulong client, string json)
+        static bool Receive(ulong client, string json, int acceptedSequence = 0, long uploadRevision = 0)
         {
-            if (!logins.TryGetValue(client, out var login) || login.account == null) return;
+            if (!logins.TryGetValue(client, out var login) || login.account == null) return false;
             var account = login.account;
             bool handing = handovers.TryGetValue(account.id, out var handover) && handover.from == client;
-            if (!login.controller && !handing) return;   // observers don't write
+            if (NeedsIdentity(account) || (!login.controller && !handing)) return false;   // incomplete profiles and observers don't write
+            if (NetPlayerStations.ProfileWritesBlocked)
+            {
+                Reject(login, "a station transaction is awaiting durable recovery; retry after recovery completes");
+                return false;
+            }
+            if (HasPendingDeath(account.id) || NetFactions.HasPendingReputation(account.id))
+            {
+                Reject(login, "a death or reputation transaction is pending");
+                return false;
+            }
+            if (acceptedSequence != 0 && acceptedSequence <= login.lastAcceptedUploadSequence) return false;
             float now = Time.realtimeSinceStartup;
             if (!SaveGame.TryParse(json, NetGame.Db, out var save, out string problem))
             {
                 Reject(login, problem);
-                return;
+                return false;
+            }
+            if (!IsHostClient(client) && Modding.ModAdvancedEconomy.DynamicPricing && save.cargo != null)
+            {
+                var seen = new HashSet<int>();
+                foreach (var stack in save.cargo)
+                    if (stack != null && (stack.builtIn || !seen.Add(stack.item)))
+                    {
+                        Reject(login, "your cargo contains duplicate or integrated item rows");
+                        return false;
+                    }
+            }
+            // Settle the server-observed death before reading the canonical profile.
+            // Settlement can replace the profile and invalidate the upload revision.
+            var pilot = NetSquad.Find(client);
+            if (pilot != null && pilot.HasRecordedDeath && pilot.RecordedDeathRequiresPenalty &&
+                NetState.Instance?.EnsureDeathPenalty(pilot, refresh: false) != true)
+            {
+                Reject(login, "your recorded death has not been settled");
+                return false;
+            }
+            if (acceptedSequence != 0 && (uploadRevision != login.economyRevision || login.economyRevisionDirty || NetPlayerStations.ProfileWritesBlocked))
+            {
+                Reject(login, "your profile changed while the upload was being validated");
+                return false;
+            }
+            // A stale upload must not resurrect the pre-death loadout, even if it was
+            // assembled after receipt of the new economy revision.
+            var prior = ReadSave(account.id);
+            if (!IsHostClient(client) && (Modding.ModAdvancedEconomy.DynamicPricing || Flight.Standing.Independent) && prior == null &&
+                (File.Exists(ProfilePath(account.id)) || File.Exists(ProfilePath(account.id) + ".bak")))
+            {
+                Reject(login, "your established server profile is unavailable; administrator recovery is required");
+                return false;
+            }
+            if (!string.IsNullOrEmpty(prior?.lastDeathPenaltyId) &&
+                !string.Equals(prior.lastDeathPenaltyId, save.lastDeathPenaltyId, StringComparison.Ordinal))
+            {
+                Reject(login, "your profile has not acknowledged the latest death recovery");
+                if (!IsHostClient(client)) RefreshProfile(client);
+                return false;
+            }
+            if (Flight.Standing.Independent)
+            {
+                // Reputation can change while an otherwise valid upload is in flight.
+                // PreserveServerReputation below replaces the client's standing and revision;
+                // the accepted upload publishes the canonical snapshot back to its owner.
+                // Do not refresh the entire profile or discard unrelated progress here.
+                if (!IsHostClient(client))
+                    PreserveServerReputation(save, prior, NetFactions.HasPiracyHistory(account.id), NetFactions.IsPirateAccount(account.id));
+                if (SavedReputation(prior).ContainsKey(Flight.Standing.PiracyHistoryKey) || NetFactions.HasPiracyHistory(account.id))
+                    SetSavedReputation(save, Flight.Standing.PiracyHistoryKey, 1);
+                if (NetFactions.IsPirateAccount(account.id))
+                {
+                    SetSavedReputation(save, Flight.Standing.PiracyHistoryKey, 1);
+                    foreach (int race in Flight.Standing.ReputationRaces())
+                        SetSavedReputation(save, Flight.Standing.ReputationKey(race), -100);
+                }
+                if (!IsHostClient(client)) save.reputationRevision = prior?.reputationRevision;
+            }
+            // Reward receipts are server-owned. Refuse an upload that predates a payout even if
+            // the client has already received the newer economy revision.
+            if (prior?.factionWarRewardReceipts != null &&
+                prior.factionWarRewardReceipts.Exists(id => save.factionWarRewardReceipts?.Contains(id) != true))
+            {
+                Reject(login, "your profile has not acknowledged the latest faction war reward");
+                if (!IsHostClient(client)) RefreshProfile(client);
+                return false;
+            }
+            save.factionWarRewardReceipts = prior?.factionWarRewardReceipts == null
+                ? new List<string>() : new List<string>(prior.factionWarRewardReceipts);
+            // The origin grant is a creation-only server intent, never accepted from an upload.
+            save.originStartAsPirate = false;
+            // Recovery records belong to the server, not to the uploading client.
+            save.deathRecoveries = prior?.deathRecoveries ?? new List<DeathRecovery>();
+            save.lastDeathPenaltyId = prior?.lastDeathPenaltyId;
+            if (prior?.deathLoaner == true && save.ship == prior.ship && !IsHostClient(client))
+            {
+                int before = prior.kaamoShips?.FindAll(x => x != null && x.ship == save.ship).Count ?? 0;
+                int after = save.kaamoShips?.FindAll(x => x != null && x.ship == save.ship).Count ?? 0;
+                if (after >= before) save.deathLoaner = true;
             }
             int cut = ClampMods(save);
+            if (Modding.ModPvpPiracy.RentalEquipmentOccupiesSlots && save.deathLoaner && !LoanerSlotsValid(save))
+            {
+                Reject(login, "emergency loaner fittings exceed its available slots");
+                return false;
+            }
             int misfits = ClampClasses(save);   // remake mods: gear the ship's class can't mount
+            json = JsonUtility.ToJson(save, false);
             if (cut > 0 || misfits > 0)
             {
-                json = JsonUtility.ToJson(save, false);
                 if (cut > 0) Debug.LogWarning($"Server: profile {account.id} ({account.name}): {cut} Kaamo upgrade level(s) past {Session.MaxModLevel} per mod removed.");
                 if (misfits > 0) Debug.LogWarning($"Server: profile {account.id} ({account.name}): {misfits} item(s) the ship's class can't mount moved to the hold.");
             }
             long worth = Worth(save);
             string why = !NetGame.HostAllowsDebug && !IsHostClient(client) ? Implausible(login, save, worth) : null;
-            // The money log (NetAudit): big growth since the last accepted upload, per part, and every refusal.
-            if (why != null || worth - account.worth >= 100_000) NetAudit.Upload(account.id, account.name, client, ReadSaved(account.id), save,
-                account.worth, Mathf.Max(0f, now - login.acceptedAt) / 60f, why);
+            // Audit every accepted upload for provenance, not merely large credit-value changes.
+            // Refused uploads must not consume receipts; failed disk writes are not accepted.
+            float minutes = Mathf.Max(0f, now - login.acceptedAt) / 60f;
             if (why != null)
             {
+                NetAudit.Upload(account.id, account.name, client, prior, save, account.worth, minutes, why);
                 Reject(login, why);
-                return;
+                return false;
             }
-            if (!Write(ProfilePath(account.id), json)) return;
+            if (!Write(ProfilePath(account.id), json)) return false;
+            NetAudit.Upload(account.id, account.name, client, prior, save, account.worth, minutes, null);
+            login.acceptedUploadSequence = acceptedSequence;
+            if (acceptedSequence != 0) login.lastAcceptedUploadSequence = acceptedSequence;
             account.worth = worth;
             account.playSeconds = save.playSeconds;
             account.lastSeen = Now();
             login.acceptedAt = now;
             SaveIndex();
+            if (Flight.Standing.Independent && !IsHostClient(client)) PublishReputation(pilot, save, true);
+            if (!handing) NetState.Instance?.ClaimVictoryReward(pilot, save);
             if (handing)
             {
                 handovers.Remove(account.id);
                 if (logins.TryGetValue(handover.to, out var to)) Promote(to);
             }
+            return true;
         }
         /// <summary>A persistent hosted world: the host's own game saved straight into its profile (NetGame.Shutdown, so the
         /// last minutes aren't lost when the host closes the session).</summary>
         internal static void SaveHost(string json)
         {
-            if (Enabled && !string.IsNullOrEmpty(json)) Receive(Unity.Netcode.NetworkManager.ServerClientId, json);
+            TrySaveHost(json);
         }
+        internal static bool TrySaveHost(string json) =>
+            Enabled && !string.IsNullOrEmpty(json) && Receive(Unity.Netcode.NetworkManager.ServerClientId, json);
+
         static void Reject(Login login, string why)
         {
             NetState.Instance?.Notify(login.client, string.Format(Localization.Extra("mpNotSaved", "The server didn't save your progress: {0}."), why));
@@ -343,7 +562,7 @@ namespace GoF2Remake.Multiplayer
             Debug.LogWarning($"Server: profile {id} ({login.account.name}, client {login.client}): upload not saved: {why}.{since}");
             string staff = $"[server] {login.account.name}'s upload was not saved: {why}.";
             foreach (var other in logins.Values)
-                if (other.account != null && other.account.role >= NetModeration.Op && other.client != login.client)
+                if (other.account != null && RoleOf(other.account.id) >= NetModeration.Op && other.client != login.client)
                     NetState.Instance?.Notify(other.client, staff);
         }
         /// <summary>Without the Debug menu: what can't have happened in the game (null = plausible).</summary>
@@ -353,8 +572,9 @@ namespace GoF2Remake.Multiplayer
             if (save.kaamoShips != null && save.kaamoShips.Exists(k => k.ship == 13 || k.ship == 14 || k.ship == 15)) return "a stored ship nobody can own";
             float minutes = Mathf.Max(0f, Time.realtimeSinceStartup - login.acceptedAt) / 60f;
             long allowed = EarnBurst + (long)(minutes * EarnPerMinute);
-            if (worth - login.account.worth > allowed)
-                return $"its worth grew by {worth - login.account.worth:N0} in {minutes:0.#} minutes (at most {allowed:N0})";
+            long growth = worth - Math.Max(0L, login.account.worth);
+            if (growth > allowed)
+                return $"its worth grew by {growth:N0} in {minutes:0.#} minutes (at most {allowed:N0})";
             return null;
         }
         /// <summary>What a profile owns: credits, the ships (their price) and every item at its lowest price.</summary>

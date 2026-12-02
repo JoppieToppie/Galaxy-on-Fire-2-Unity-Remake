@@ -28,7 +28,7 @@ namespace GoF2Remake.Flight
         [Tooltip("ships.json 'handling' (e.g. Betty = 120). The game divides it by 100.")]
         public float handling = 120f;
 
-        [Tooltip("Number of installed handling upgrades (bar-agent mods). Each adds +0.2 to base handling.")]
+        [Tooltip("Number of installed handling upgrades (bar-agent mods). Legacy adds base handling; classified ships scale configured flight rates.")]
         public int handlingUpgrades = 0;
 
         [Tooltip("Agility bonus from an installed Steering Nozzle (items.json stats.agility, attribute 28). 0 = none.")]
@@ -188,6 +188,16 @@ namespace GoF2Remake.Flight
         public float Mass;
         /// <summary>The top turn rate's share.</summary>
         public float TurnScale => Mathf.Lerp(1f, 0.15f, Mass);
+
+        // Apply upgrades after the hull's handling curve and class-specific tuning, without changing mass or speed.
+        float HandlingUpgradeFactor(float percent) => R.percentageHandlingUpgrades
+            ? 1f + Mathf.Max(0, stats?.handlingUpgrades ?? 0) * percent / 100f : 1f;
+
+        public float HandlingTurnUpgradeScale => HandlingUpgradeFactor(R.handlingUpgradeTurnPercent);
+
+        public float HandlingResponseUpgradeScale => HandlingUpgradeFactor(R.handlingUpgradeResponsePercent);
+
+        public float HandlingAccelerationUpgradeScale => HandlingUpgradeFactor(R.handlingUpgradeAccelerationPercent);
         /// <summary>The turn rates' ramp and decay share (their inertia): below TurnScale, so a heavy hull also takes longer to
         /// reach its (lower) top rate and to stop turning (~2 s at the carrier's 0.91, against 0.55 s for any ordinary ship).</summary>
         public float Inertia => TurnScale * Mathf.Lerp(1f, 0.18f, Mass);
@@ -202,13 +212,22 @@ namespace GoF2Remake.Flight
         /// eased toward it for a heavy one (AccelMs).</summary>
         public float MoveSpeed { get; private set; } = BaseSpeed;
 
+        public float ForwardThrustFraction { get; set; } = 1f;
+
+        // Braking against reverse motion retains full authority. Only acceleration beyond zero uses the engines.
+        public static float LimitForwardAcceleration(float before, float after, float available)
+        {
+            float baseline = Mathf.Max(0f, before);
+            return after > baseline ? Mathf.Lerp(baseline, after, available) : after;
+        }
+
         float StepMoveSpeed(float dtMs)
         {
             float target = Braking ? 0f : Throttle * CurrentSpeed;
-            if (AccelMs <= 1f) return MoveSpeed = target;
-            float rate = TopSpeed / AccelMs;   // units/ms per ms
+            if (AccelMs <= 1f) return MoveSpeed = LimitForwardAcceleration(MoveSpeed, target, ForwardThrustFraction);
+            float rate = TopSpeed / AccelMs * HandlingAccelerationUpgradeScale;   // units/ms per ms
             if (target > TopSpeed || MoveSpeed > TopSpeed) rate *= 2.5f;   // the boost's surge and its run-down
-            return MoveSpeed = Mathf.MoveTowards(MoveSpeed, target, rate * dtMs);
+            return MoveSpeed = LimitForwardAcceleration(MoveSpeed, Mathf.MoveTowards(MoveSpeed, target, rate * dtMs), ForwardThrustFraction);
         }
 
         /// <summary>What one flight style flies with (Configure fills both; FreeFlight picks): the handling with the

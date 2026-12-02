@@ -387,11 +387,15 @@ namespace GoF2Remake.UI
 
         // ---- freelance (ModStation::OnUpdate: Status::missionCompleted / missionFailed, docked) --------------
 
+        float emergencySupplyReplyAt;
+
         bool CheckFreelance()
         {
             if (level == null || level.Station == null) return false;
             var result = Freelance.CheckDocked(level.Station.index);
             if (result == Freelance.DockResult.None) return false;
+            if (Freelance.Mission.activityResponse?.kind == ActivityResponseKind.EmergencySupply &&
+                result == Freelance.DockResult.Success && Time.unscaledTime < emergencySupplyReplyAt) return false;
             CloseHangar();
             lounge?.CloseChat(false);
             if (missions != null && missions.IsOpen) missions.Close();
@@ -407,6 +411,17 @@ namespace GoF2Remake.UI
                 if (Freelance.Mission != m) { Select(launchButton); return; }
                 if (success)
                 {
+                    if (m.activityResponse?.kind == ActivityResponseKind.EmergencySupply)
+                    {
+                        if (Freelance.CheckDocked(level.Station.index) != Freelance.DockResult.Success) { Select(launchButton); return; }
+                        if (NetSession.Active)
+                        {
+                            emergencySupplyReplyAt = Time.unscaledTime + 3f;
+                            GoF2Remake.Multiplayer.NetMissions.CompleteEmergencySupply(m);
+                            Select(launchButton);
+                            return;
+                        }
+                    }
                     // Layout::showMissionRewardMessage + Mission_accomplished (36), changeCredits(reward + bonus).
                     int paid = Freelance.Succeed(true);
                     ShowToast($"{Localization.Get(216)} +{ItemInfo.Credits(paid)}");
@@ -456,21 +471,24 @@ namespace GoF2Remake.UI
             fineChecked = true;
             // ModStation::OnInitialize skips the whole block after a load (setGameLoaded sets +0xac): #131, a save made at a
             // station with a low reputation charged the fine at every load.
-            bool loaded = Session.ArrivedByLoad;
+            bool loaded = Session.ArrivedByLoad || Session.SkipRespawnDockingFine;
             Session.ArrivedByLoad = false;
+            Session.SkipRespawnDockingFine = false;
             if (loaded) return false;
             int st = level.Station.index;
             var sys = level.Database.Systems.Find(s => s.index == level.Station.system);
-            int race = sys != null ? sys.raceId : -1;
+            // NPC warfare can change the owner of this orbit without changing the system's original race.
+            int race = NpcFactionWar.OrbitOwner(sys, st);
             if (st == 100 || st == 101 || st == 108 || level.Station.system == 25 || race < 0 || race > 3 || PirateBases.StationHasBase(st)) return false;
             if (!Session.FreePlay && Session.CampaignMission == 0x30) return false;
             if (Story.SkipsDockingFine(st, level.Station.system)) return false;   // ModStation+0xd4: the Supernova story's dockings
-            // Remake, multiplayer (players' feedback 2026-10-22): a station the pilot's own faction holds never fines them;
-            // its fighters already count them as friends (NpcShip.TerritoryToLocal).
-            if (GoF2Remake.Multiplayer.NetFactionsClient.LocalHolds(st)) return false;
+            // The current friendly owner (or the pilot's own player faction) waives docking fines.
+            // Leave the attack record intact: a later neutral or hostile owner can still enforce it.
             bool enemy = GoF2Remake.Flight.Standing.IsEnemy(race);
             bool attacked = Session.AttackedStations.Contains(st);
-            if (!enemy && !attacked) return false;
+            if (!GoF2Remake.Flight.Standing.RequiresDockingFine(
+                GoF2Remake.Multiplayer.NetFactionsClient.LocalHolds(st),
+                GoF2Remake.Flight.Standing.IsFriend(race), enemy, attacked)) return false;
             int fine = enemy ? (int)(Mathf.Abs(GoF2Remake.Flight.Standing.Toward(race)) / 100f * 2800f) + Random.Range(0, 200) - 100
                              : Session.Rank * 150 + 1000;
             if (Session.IsExtreme) fine *= 10;
@@ -524,6 +542,17 @@ namespace GoF2Remake.UI
             wingmenChecked = true;
             Session.WingmanShowEmp = true;   // Status+0xf8 reset on the station visit
             if (!Wingmen.Expired) return false;
+            if (Modding.ModWingmen.ExtendContracts && Session.Credits >= Wingmen.ExtensionPrice)
+            {
+                long price = Wingmen.ExtensionPrice;
+                ShowChoice($"Your wingman contracts have expired. Retain all {Session.Wingmen.Count} surviving wingmen for another {Modding.ModWingmen.ExtensionSeconds / 60f:0.#} minutes of flight for {price:N0} credits?",
+                    "Extend contract", "Dismiss", () =>
+                    {
+                        if (!Wingmen.TryExtend()) Wingmen.Dismiss();
+                        RefreshCredits(); Session.Autosave();
+                    }, () => { Wingmen.Dismiss(); Session.Autosave(); });
+                return true;
+            }
             // The first wingman's voice (race + portrait; body 10 is the only female face, AgentGenerator.CreatePortrait).
             var face = Session.WingmanPortrait;
             string voiceLine = GenericVoice.For(313, Session.WingmanRace, face == null || face.Length == 0 || face[0] != 10, face);

@@ -26,7 +26,7 @@ namespace GoF2Remake.Multiplayer
                          NpcMissiles = SessionRules.NpcMissiles, NpcShields = SessionRules.NpcShields,
                          BeamAimPlayers = SessionRules.BeamAimPlayers, SystemScaling = SessionRules.SystemScaling,
                          CareerPerks = SessionRules.CareerPerks, SessionMedals = SessionRules.SessionMedals, SessionCrew = SessionRules.SessionCrew,
-                         SessionFacilities = SessionRules.SessionFacilities, FactionBounties = SessionRules.FactionBounties;
+                         SessionFacilities = SessionRules.SessionFacilities, FactionBounties = SessionRules.FactionBounties, SmepFighterAi = SessionRules.SmepFighterAi;
 
         /// <summary>One rule: its name (SessionRules; also the server setting's key), the command-line flag that sets it the
         /// other way from its default, the server window's label, and the option's default.</summary>
@@ -35,6 +35,8 @@ namespace GoF2Remake.Multiplayer
             public string key, flag, label;
             public bool fallback;
         }
+
+        public const string LegacyRandomEventsFlag = "-nopirateevents";
 
         public static readonly List<Rule> All = new List<Rule>
         {
@@ -59,6 +61,8 @@ namespace GoF2Remake.Multiplayer
             new Rule { key = SessionCrew, flag = "-nocrew", label = "Crew pilots from the bars", fallback = true },
             new Rule { key = SessionFacilities, flag = "-nofacilities", label = "Station facilities", fallback = true },
             new Rule { key = FactionBounties, flag = "-nofactionbounties", label = "Faction bounties on players", fallback = true },
+            new Rule { key = SessionRules.NpcActivity, flag = "-alife", label = "A-Life and dynamic lounge jobs", fallback = false },
+            new Rule { key = SmepFighterAi, flag = "-smepfighterai", label = "SMEP 6DOF fighter AI", fallback = false },
         };
 
         /// <summary>Every rule at its option's default (a dedicated server's start).</summary>

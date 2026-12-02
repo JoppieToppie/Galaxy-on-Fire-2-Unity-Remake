@@ -123,13 +123,36 @@ namespace GoF2Remake.Data
         public CrewMember TransferTo;
         public int PriceOf(int item)
         {
-            // An item that joined the list after this opening (multiplayer: another player's sale) gets its price now.
+            if (!Storage && GameHooks.AdvancedBuyQuote?.Invoke(Station, item) is int quote) return quote;
+            return ItemMarketPrice(item, true);
+        }
+
+
+        int ItemMarketPrice(int item, bool buy)
+        {
             if (!prices.ContainsKey(item)) { AddPrices(new List<int> { item }); PinPrices(); }
-            return Story.AdjustPrice(Station, item, prices.TryGetValue(item, out int p) ? p : 0);
+            int basis = prices.TryGetValue(item, out int p) ? p : 0;
+            int storyPrice = Story.AdjustPrice(Station, item, basis);
+            return !Storage && storyPrice == basis
+                ? GameHooks.NpcMarketPrice?.Invoke(Station, item, basis, buy) ?? basis : storyPrice;
         }
         /// <summary>What buying one unit costs: 0 while the station has free units of it (StationStock.freeUnits), else
         /// PriceOf. Selling stays at PriceOf.</summary>
-        public int BuyPriceOf(int item) => !Storage && Stock.FreeOf(item) > 0 ? 0 : PriceOf(item);
+        public int BuyPriceOf(int item)
+        {
+            if (!Storage && Stock.FreeOf(item) > 0) return 0;
+            if (!Storage && GameHooks.AdvancedBuyQuote?.Invoke(Station, item) is int quote) return quote;
+            int price = ItemMarketPrice(item, true);
+            return !Storage ? GameHooks.FactionBuyPrice?.Invoke(Station, price) ?? price : price;
+        }
+
+
+        public int SellPriceOf(int item)
+        {
+            if (!Storage && GameHooks.AdvancedSellQuote?.Invoke(Station, item) is int quote) return quote;
+            int price = ItemMarketPrice(item, false);
+            return !Storage ? GameHooks.FactionSellPrice?.Invoke(Station, price) ?? price : price;
+        }
 
         /// <summary>Item::isSaleable: story items (Gunant's Drill, the Alien Remains...) can't be sold or demounted (323).</summary>
         public static bool IsSaleable(int item) => !Session.Unsaleable.Contains(item);
@@ -203,13 +226,36 @@ namespace GoF2Remake.Data
 
         static bool IsCloak(Database db, int item) => db.Item(item)?.categoryId == 21;
 
-        /// <summary>The bay's extra equipment place: 1 while a cloak is mounted on a ship with a cloak bay.</summary>
-        public static int BaySlot(Database db, int ship, List<ItemStack> equipment) =>
-            HasCloakBay(ship) && equipment != null && equipment.Exists(e => IsCloak(db, e.item)) ? 1 : 0;
+        /// <summary>One dedicated place per equipment kind; an unoccupied bay never increases general capacity.</summary>
+        public static bool HasEquipmentBay(Database db, int ship, int item)
+        {
+            var data = db?.Item(item);
+            if (data?.TypeId != 3) return false;
+            if (data.categoryId == 21 && db.IntegratedCloak(ship) >= 0 && Settings.CloakBay) return true;
+            int kind = Shop.KindOf(data);
+            return db.EquipmentBays.TryGetValue(ship, out var kinds) && kinds.Contains(kind) &&
+                (kind != 18 || GalaxyMap.IsKhadorDrive(item));
+        }
 
-        /// <summary>'item' goes into the empty cloak bay of 'ship' (a cloak, the bay free).</summary>
+        // Count only occupied, slot-consuming bays. Factory integrations are already exempt.
+        public static int BaySlot(Database db, int ship, List<ItemStack> equipment)
+        {
+            if (equipment == null || db == null || equipment.Count == 0) return 0;
+            if (!db.EquipmentBays.ContainsKey(ship) && !(Settings.CloakBay && db.IntegratedCloak(ship) >= 0)) return 0;
+            var factory = db.BuiltInItems(ship);
+            var occupied = new HashSet<int>();
+            foreach (var e in equipment)
+                if (e != null && HasEquipmentBay(db, ship, e.item) &&
+                    (!e.builtIn || Modding.ModPvpPiracy.RentalEquipmentOccupiesSlots) &&
+                    IntegratedItemDefault(db, ship, e) == null &&
+                    !factory.Exists(b => b.item == e.item || (Replaceable(db.Item(e.item)) && Shop.KindOf(db.Item(b.item)) == Shop.KindOf(db.Item(e.item)))))
+                    occupied.Add(Shop.KindOf(db.Item(e.item)));
+            return occupied.Count;
+        }
+
         public static bool BayTakes(Database db, int ship, int item, List<ItemStack> equipment) =>
-            HasCloakBay(ship) && IsCloak(db, item) && BaySlot(db, ship, equipment) == 0;
+            HasEquipmentBay(db, ship, item) &&
+            (equipment == null || !equipment.Exists(e => e != null && Shop.KindOf(db.Item(e.item)) == Shop.KindOf(db.Item(item))));
 
         public int TypeOf(int item) => db.Item(item)?.TypeId ?? 4;
 
@@ -238,17 +284,19 @@ namespace GoF2Remake.Data
             int Slots(int type) => type switch { 0 => s.primary, 1 => s.secondary, 2 => s.turret, 3 => s.equipment + Session.ModLevel(2) + BaySlot(db, Session.ShipIndex, Session.Equipment), _ => int.MaxValue };
             int TypeOfItem(int item) => db.Item(item)?.TypeId ?? 4;
             PinSlots(db, Session.Equipment);
+            int forbiddenMoved = ReturnForbiddenFitted(db);
+            int reservedMoved = FitReservedSecondarySlots(db, s.secondary);
             var used = new int[5];
-            foreach (var e in Session.Equipment) if (TakesSlot(db, e) && !IsSaleable(e.item)) used[Mathf.Clamp(TypeOfItem(e.item), 0, 4)]++;
+            foreach (var e in Session.Equipment) if (TakesSlot(db, e) && (e.builtIn || !IsSaleable(e.item))) used[Mathf.Clamp(TypeOfItem(e.item), 0, 4)]++;
             // In slot order, so what goes is what sits in the last slots (an item past them first takes an empty one below).
-            var bySlot = Enumerable.Range(0, Session.Equipment.Count).OrderBy(i => Session.Equipment[i].slot).ToList();
+            var bySlot = Enumerable.Range(0, Session.Equipment.Count).OrderByDescending(i => HasEquipmentBay(db, Session.ShipIndex, Session.Equipment[i].item)).ThenBy(i => Session.Equipment[i].slot).ToList();
             var drop = new HashSet<ItemStack>();
             int moved = 0;
             foreach (int i in bySlot)
             {
                 var e = Session.Equipment[i];
                 int type = Mathf.Clamp(TypeOfItem(e.item), 0, 4);
-                if (!TakesSlot(db, e) || !IsSaleable(e.item)) continue;   // no slot (SyncBuiltIn), or the story's: it stays
+                if (!TakesSlot(db, e) || e.builtIn || !IsSaleable(e.item)) continue;   // no slot (SyncBuiltIn), or the story's: it stays
                 if (used[type] < Slots(type)) used[type]++;
                 else { drop.Add(e); int n = UnitsOf(db, e); if (n > 0) Shop.AddToCargo(e.item, n); moved++; }
             }
@@ -270,7 +318,9 @@ namespace GoF2Remake.Data
                     if (free <= Slots(type)) e.slot = free;
                 }
             }
-            return moved + FitToMounts(db);
+            moved += FitToMounts(db);
+            if (moved + reservedMoved + forbiddenMoved > 0) Session.SelectedSecondary = -1;
+            return moved + reservedMoved + forbiddenMoved;
         }
 
         /// <summary>Indices into Session.Equipment of the items mounted in slots of this type, in slot order.</summary>

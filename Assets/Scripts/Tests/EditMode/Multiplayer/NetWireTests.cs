@@ -239,6 +239,27 @@ namespace GoF2Remake.Tests
             Assert.AreEqual(NetShots.NoTarget, NetShotData.Read(new WireReader(w2.ToArray())).targetId);
         }
 
+        [Test]
+        public void PreviouslyTransferredObjectInheritedByHostStillNeedsHandover()
+        {
+            const ulong host = 0, firstRunner = 1, secondRunner = 2;
+            Assert.IsFalse(NetHandOverRule.InheritedOwner(firstRunner, firstRunner));
+            Assert.IsFalse(NetHandOverRule.InheritedOwner(secondRunner, secondRunner));
+            Assert.IsTrue(NetHandOverRule.InheritedOwner(secondRunner, host));
+            Assert.AreEqual(NetHandOverRule.Act.HandOver,
+                NetHandOverRule.Decide(true, false, NetHandOverRule.InheritedOwner(secondRunner, host), false, true, false, 0f));
+        }
+
+        [TestCase(false, false, true, true)]
+        [TestCase(false, true, false, true)]
+        [TestCase(false, false, false, false)]
+        [TestCase(true, true, true, false)]
+        [TestCase(true, false, true, false)]
+        public void SiegeStartsOnlyBeforeItsFirstMemberHasExisted(bool observed, bool granted, bool wantsStart, bool expected)
+        {
+            Assert.AreEqual(expected, NetHandOverRule.InitializeSiege(observed, granted, wantsStart));
+        }
+
         // ---- an orbit object's description (handover) ----
 
         /// <summary>A spec with every value field off its default.</summary>
@@ -252,7 +273,7 @@ namespace GoF2Remake.Tests
                 startsDead = true, asleep = true, inactive = true, alwaysEnemy = true, alwaysFriend = true, alwaysNeutral = true,
                 eventTag = 77, hitpoints = 4321, noLoot = true, nameText = 1663, name = "[ABC] Garrison", stationary = true, speed = 3f,
                 missionCrate = 116, fixedObject = "outpost_pirate", collisionId = 2005, hitRadius = 1500f, deadButSelectable = true,
-                eventWreck = true, derelict = true, explosionScale = 8f, turretAssembly = "turret_003_static", rotation = new Vector3(0.1f, 0.2f, 0.3f),
+                eventWreck = true, derelict = true, siegeMember = true, explosionScale = 8f, turretAssembly = "turret_003_static", rotation = new Vector3(0.1f, 0.2f, 0.3f),
                 scale = 6f, turretItem = 30, turretItems = new List<int> { 30, 31 }, guard = true, lootItem = 99, lootAmount = 7,
                 extraLoot = new List<ItemStack> { new ItemStack(5, 2) }, convoyRole = SpawnSpec.ConvoyEscort, dockingType = 3,
                 spacePoints = 4, radarHidden = true, wantedIndex = 6, wantedEscortOf = 6, gunItem = 12, gunFactor = 1.75f,

@@ -158,6 +158,20 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void EconomyFreightCanOwnCivilianGateArrivals()
+        {
+            InFreePlay();
+            var sys = TerranSystem();
+            int station = Db.Stations.First(s => s.system == sys.index).index;
+            for (int n = 0; n < 40; n++)
+                Assert.IsFalse(TrafficPlan.GateArrival(station, sys, Vector3.zero, allowFreighter: false).freighter);
+
+            var civilian = TrafficPlan.GateConvoy(Db, sys, Vector3.zero, Vector3.forward, Vector3.right,
+                capitalAllowed: false, allowCivilian: false);
+            Assert.IsEmpty(civilian);
+        }
+
+        [Test]
         public void LoneArrivalIsAGateFreighterOrFighter()
         {
             InFreePlay();

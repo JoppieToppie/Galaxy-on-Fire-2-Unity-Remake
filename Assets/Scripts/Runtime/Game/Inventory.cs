@@ -22,9 +22,13 @@ namespace GoF2Remake.Data
         /// <summary>A mounted stack's place among its type's slots, 1-based (Ship::getSlotPos + 1); 0 = none yet: it takes
         /// the first free one (old saves, starting gear). Hangar.SlotPositions reads it, Hangar.PinSlots writes it.</summary>
         public int slot;
+        // One-based index in the hull's integrated items, for dedicated weapon or equipment mounts (0 = ordinary fitting).
+        public int integratedMount;
+        // Remaining factory ammo or consumable charges while an owned item occupies the dedicated mount.
+        public int integratedAmmo;
 
         public ItemStack(int item, int amount) { this.item = item; this.amount = amount; }
-        public ItemStack Clone() => new ItemStack(item, amount) { builtIn = builtIn, slot = slot };
+        public ItemStack Clone() => new ItemStack(item, amount) { builtIn = builtIn, slot = slot, integratedMount = integratedMount, integratedAmmo = integratedAmmo };
     }
 
     [Serializable]
@@ -107,6 +111,20 @@ namespace GoF2Remake.Data
         public float shield = -1f;
         public string lentBy = "";   // remake mods: the event graph whose "lend" step lent the loaner ("": the story)
         public bool lentKeep;        // ... with "keep": the items aboard the loaner are the player's and go back with this ship
+    }
+
+    /// <summary>Assets held outside the usable fleet until the death recovery deadline. Server profiles own this queue.</summary>
+    [Serializable]
+    public class DeathRecovery
+    {
+        public string id;
+        public long dueUtc;
+        public int originStation;
+        public bool hasHull;
+        public StoredShip hull;
+        public List<ItemStack> cargo = new List<ItemStack>();
+        public List<ItemStack> equipment = new List<ItemStack>();
+        public long refundCredits;
     }
 
     [Serializable]
