@@ -36,8 +36,8 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   Systems on the star map (`Session.SystemVisible`). Numbers are slider rows: the value box takes a typed number (Enter);
   credits are a float there, exact up to 16 777 216 (range 0 - 1e9). Ship, items, Kaamo storage: the existing tabs. Not
   in it: the story step (`StartAtMission` makes a test game that never saves), the docked station, crew, facilities,
-  Wanted boards. Texts English only (`Localization.Extra` fallbacks). Tests `SaveEditorTests`. Written without Unity:
-  not yet compiled or run.
+  Wanted boards. Texts in all 13 extra_<lang>.json (`saveEd*`, `debugSaveEditor`). Tests `SaveEditorTests`, and in Play mode
+  `SaveEditorPlayTests` (the station tab: warning, accept, rows, save, load; 2026-12-02).
 - **Debug sizing** (remake): the main menu's Debug panel is 88 % of the screen high with the mission list and the cheats
   (a ScrollView following the focus) filling it; the pause menu's Debug page scrolls its rows (`.debug-scroll`, as tall
   as them, shrunk to the panel) with the selection kept in view; the station's Debug page is as tall as its 570 px list,
