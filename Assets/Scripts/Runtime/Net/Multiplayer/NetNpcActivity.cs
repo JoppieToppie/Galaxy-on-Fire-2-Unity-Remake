@@ -32,6 +32,7 @@ namespace GoF2Remake.Multiplayer
             new Dictionary<int, (int, int)>();
         string lastNpcRaidPressure;
         NpcActivity npcActivity;
+        NpcResponseBoard npcResponseBoard;
 
         void PublishNpcRaidPressure()
         {
@@ -112,7 +113,8 @@ namespace GoF2Remake.Multiplayer
                 try
                 {
                     npcActivity = ReadNpcActivitySnapshot();
-                    npcActivityDirty |= npcAmbientWorld.Step(Database.Shared, npcActivity, WarOrbitOccupied);
+                    npcResponseBoard = new NpcResponseBoard(npcActivity);
+                    npcActivityDirty |= npcAmbientWorld.Step(Database.Shared, npcActivity, WarOrbitOccupied, npcResponseBoard.PatrolReassigned);
                     PublishNpcRaidPressure();
                     BuildNpcActivityRoster();
                     FlushNpcActivity();
@@ -129,10 +131,26 @@ namespace GoF2Remake.Multiplayer
             if (npcActivity == null) return;
             foreach (var proxy in NetProxy.Live)
                 ObserveNpcActivity(proxy, proxy.Status, false);
-            npcActivityDirty |= npcAmbientWorld.Step(Database.Shared, npcActivity, WarOrbitOccupied);
+            npcActivityDirty |= npcAmbientWorld.Step(Database.Shared, npcActivity, WarOrbitOccupied, npcResponseBoard.PatrolReassigned);
             PublishNpcRaidPressure();
             foreach (var route in npcActivityRoutes)
-                npcActivityDirty |= npcActivity.Step(route, tag => npcActivityBindings.TryGetValue(tag, out var entry) && entry.Live, limit => UnityEngine.Random.Range(0, limit), npcAmbientWorld.TryCoverRaid, NetNews.NpcCargoLost);
+            {
+                var group = npcActivity.Groups.Find(g => FindNpcActivityRoute(g) == route);
+                if (group != null && (npcResponseBoard.EscortHolding(route, group) || npcResponseBoard.ReplacementHolding(route, group)))
+                {
+                    npcActivityDirty = true;
+                    continue;
+                }
+                npcActivityDirty |= npcActivity.Step(route,
+                    tag => npcActivityBindings.TryGetValue(tag, out var entry) && entry.Live,
+                    limit => UnityEngine.Random.Range(0, limit), npcAmbientWorld.TryCoverRaid, RecordNpcCargoLoss);
+                if (group != null)
+                {
+                    npcResponseBoard.EscortHolding(route, group);
+                    npcResponseBoard.UpdateEscort(group);
+                }
+            }
+            RefreshNpcResponseOffers();
             BuildNpcActivityRoster();
             FlushNpcActivity();
             // Durable activity must reach disk before the economy consumes its cumulative deliveries.
@@ -310,6 +328,13 @@ namespace GoF2Remake.Multiplayer
                 NetNews.NpcLoss(orbit, pilot.Name, "Hauler lost");
             else if (view.Role == 0 && !view.Patrol)
                 NetNews.NpcLoss(orbit, pilot.Name, "Miner lost");
+        }
+
+        void RecordNpcCargoLoss(NpcActivity.Route route, int orbit, int amount)
+        {
+            NetNews.NpcCargoLost(route, orbit, amount);
+            npcResponseBoard.CargoLost(route, orbit, amount);
+            npcActivityDirty = true;
         }
 
         void FlushNpcActivity()

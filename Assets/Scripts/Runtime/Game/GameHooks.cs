@@ -28,6 +28,9 @@ namespace GoF2Remake.Data
         public static Action<FreelanceMission> MissionAccepted;
         public static Func<int, (int count, int target)> LocalPirateThreat;
         public static Func<int, bool> LocalPirateDefeated;
+        public static Func<int, IReadOnlyList<ActivityResponseOffer>> ActivityResponsesAt;
+        public static Func<int, int> ActivityResponseProgress;
+        public static Action<FreelanceMission, bool> LocalActivityResponseEnded;
         /// <summary>The mission changed (Recovery's return trip): the squad's copies follow.</summary>
         public static Action<FreelanceMission, bool> MissionShared;
         /// <summary>Whether this player can deliver it (the containers / passengers aboard); unset: yes.</summary>

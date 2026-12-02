@@ -14,6 +14,8 @@ namespace GoF2Remake.Multiplayer
         static Dictionary<string, string> save;
         static NpcActivity activity;
         static NpcAmbientWorld world;
+        static NpcResponseBoard responseBoard;
+        static float nextResponse;
         static List<NpcActivity.Route> routes;
         static readonly Dictionary<int, (NpcActivity.Pilot Pilot, int Orbit, NpcActivityView View)> bindings =
             new Dictionary<int, (NpcActivity.Pilot, int, NpcActivityView)>();
@@ -48,15 +50,33 @@ namespace GoF2Remake.Multiplayer
                     Debug.LogError($"Local A-Life data could not be loaded: {ex.Message}");
                     return;
                 }
-                world.Step(db, activity, Occupied);
+                responseBoard = new NpcResponseBoard(activity);
+                world.Step(db, activity, Occupied, responseBoard.PatrolReassigned);
                 Refresh(db);
                 return;
             }
-            if (activity == null || Time.time < nextStep) return;
+            if (activity == null) return;
+            ObserveResponses();
+            if (Time.time < nextStep) return;
             nextStep = Time.time + 60f;
-            world.Step(db, activity, Occupied);
+            world.Step(db, activity, Occupied, responseBoard.PatrolReassigned);
             foreach (var route in routes)
-                activity.Step(route, tag => ranLive.Contains(tag), max => Random.Range(0, max), world.TryCoverRaid, NetNews.NpcCargoLost);
+            {
+                var group = activity.Groups.Find(g => g.Home == route.Home && g.Mine == route.Mine &&
+                    g.Faction == route.Faction && g.Raiders == route.Raiders && g.Patrol == route.Patrol);
+                if (group != null && (responseBoard.EscortHolding(route, group) || responseBoard.ReplacementHolding(route, group))) continue;
+                activity.Step(route, tag => ranLive.Contains(tag), max => Random.Range(0, max),
+                    world.TryCoverRaid, (r, orbit, amount) =>
+                    {
+                        NetNews.NpcCargoLost(r, orbit, amount);
+                        responseBoard.CargoLost(r, orbit, amount);
+                    });
+                if (group != null)
+                {
+                    responseBoard.EscortHolding(route, group);
+                    responseBoard.UpdateEscort(group);
+                }
+            }
             ranLive.Clear();
             Refresh(db);
             foreach (var group in activity.Groups)
@@ -69,6 +89,41 @@ namespace GoF2Remake.Multiplayer
                 if (received > 0) NetNews.NpcDelivery(route.HomeOrbit, route.OreItem, received);
             }
             AdvancedEconomyLedger.Flush();
+        }
+
+        internal static IReadOnlyList<ActivityResponseOffer> Offers(int station) =>
+            activity != null && ReferenceEquals(save, Session.ScriptData)
+                ? new List<ActivityResponseOffer>(responseBoard.Offers(station)) : null;
+        internal static int Progress(int id) => !Settings.NpcActivityEnabled || activity == null ||
+            !ReferenceEquals(save, Session.ScriptData) ? -1 : responseBoard.Progress(id, -1);
+
+        internal static void Claim(FreelanceMission mission)
+        {
+            if (mission.activityResponse != null && activity != null && ReferenceEquals(save, Session.ScriptData))
+                responseBoard.Claim(mission.activityResponse, Session.StationIndex, -1, null);
+        }
+
+        internal static void Finish(FreelanceMission mission, bool success)
+        {
+            if (mission.activityResponse == null || activity == null || !ReferenceEquals(save, Session.ScriptData)) return;
+            var offer = mission.activityResponse;
+            if (!success) { responseBoard.Release(offer.id, -1); return; }
+            if (!responseBoard.Finish(offer.id, -1, Session.StationIndex)) return;
+            if (offer.kind == ActivityResponseKind.Patrol)
+                world.SendRelief(Database.Shared, activity, offer.destination);
+            if (offer.kind == ActivityResponseKind.Recovery)
+                Freelance.StockMissionDelivery(offer.destination, offer.item, offer.amount);
+            Save();
+        }
+
+        static void ObserveResponses()
+        {
+            var m = Session.FreelanceMission;
+            var job = m?.activityResponse;
+            var orbit = NetOrbit.LocalFreightOrbit;
+            if (job == null || orbit == null || Time.time < nextResponse || !orbit.TryActivityPlayerPosition(out var position)) return;
+            nextResponse = Time.time + 1f;
+            responseBoard.Observe(job.id, -1, orbit.Station, position, orbit.NpcActivityTargetPosition(job.pilotTag), 1);
         }
 
         static bool Occupied(int station) => NetOrbit.LocalFreightOrbit?.Station == station;

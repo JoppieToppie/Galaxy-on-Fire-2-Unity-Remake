@@ -471,6 +471,15 @@ namespace GoF2Remake.World
 
         void Build()
         {
+            if (mission.activityResponse is ActivityResponseOffer response)
+            {
+                if (response.kind != ActivityResponseKind.Escort)
+                {
+                    MarkRoute(level.Layout.Unplace(OrbitScale.ToGame(response.waypoint)));
+                    PlayerRoute.name = response.Title;
+                }
+                return;
+            }
             float hc = 1f + (Session.Difficulty - 0.5f);
             int d = mission.difficulty;
             float df = d / 10f;
@@ -807,6 +816,30 @@ namespace GoF2Remake.World
             }
             // MGame::OnUpdate: dialogueEvent only once the level clock (MGame+0x48) is past 5000 ms.
             if (!briefed && !dead && levelMs > 5000f && Brief()) return;
+            if (mission.activityResponse is ActivityResponseOffer response)
+            {
+                int progress = GameHooks.ActivityResponseProgress?.Invoke(response.id) ?? -1;
+                if (progress < 0) { if (dead) Resolve(false); else Fail(); return; }
+                if (progress > 0)
+                {
+                    if (PlayerRoute != null)
+                    {
+                        SpaceHooks.Notice?.Invoke("Objective complete. Return to the destination market to finish the contract.");
+                        level.Navigation?.SetRoute(null);
+                        PlayerRoute = null;
+                    }
+                    return;
+                }
+                if (PlayerRoute == null && response.kind == ActivityResponseKind.Escort &&
+                    SpaceHooks.NpcActivityTargetPosition?.Invoke(response.pilotTag) is Vector3 escortPosition)
+                {
+                    MarkRoute(level.Layout.Unplace(OrbitScale.ToGame(escortPosition)));
+                    PlayerRoute.name = response.Title;
+                    RouteText = EncodeRoute(PlayerRoute);
+                    level.Navigation?.SetRoute(PlayerRoute, true);
+                }
+                return;
+            }
             if (Failed()) { if (dead) Resolve(false); else Fail(); return; }
             // Level+0x130: the time limit, checked every 5000 ms.
             if (mission.type == MissionType.JunkRemoval && (timeCheckMs += dt) >= 5000f)
@@ -838,7 +871,7 @@ namespace GoF2Remake.World
             int t = mission.type;
             if (t == MissionType.Courier || t == MissionType.Purchase || t == MissionType.Passenger) return false;
             int text = t == MissionType.Challenge ? 372 : t == MissionType.JunkRemoval ? 378 : t == MissionType.Recapture ? -1 : 379 + Random.Range(0, 5);
-            string body = text < 0 ? Recapture.Briefing(mission.good) : Localization.Get(text);
+            string body = mission.activityResponse?.Briefing(level.Database) ?? (text < 0 ? Recapture.Briefing(mission.good) : Localization.Get(text));
             // Remake: Ore Mining's site is far out; the briefing gives its coordinates as the waypoint.
             if (site != null)
                 body += "\n\n" + Localization.Extra("miningSiteBriefing", "The mining plant is at a remote site in this orbit. I've sent you its coordinates: follow the \"Mining site\" waypoint, mine the ore in the asteroid field around the plant and unload it there.");

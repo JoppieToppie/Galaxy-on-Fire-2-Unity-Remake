@@ -57,7 +57,7 @@ namespace GoF2Remake.Multiplayer
         internal int OrbitOf(string key) =>
             ambientActivityOrbits.TryGetValue(key, out var orbit) ? orbit.Station : -1;
 
-        internal bool Step(Database db, NpcActivity activity, Func<int, bool> occupied)
+        internal bool Step(Database db, NpcActivity activity, Func<int, bool> occupied, Action<int> patrolReassigned = null)
         {
             if (!TrafficPlan.ManagedAmbientTraffic) return false;
             bool changed = false;
@@ -110,7 +110,7 @@ namespace GoF2Remake.Multiplayer
             {
                 if (entry.Job == NpcActivity.AmbientJob.Raid || entry.Pilot.Hull == 0 || !ambientActivityOrbits.TryGetValue(entry.Orbit, out var orbit)) continue;
                 if (entry.Stay > 0) { entry.Stay--; changed = true; continue; }
-                if (orbit.PirateBase || orbit.Ships.Count <= orbit.Minimum || orbit.System.jumpRoutesTo == null || Random.value >= 0.25f) continue;
+                if (orbit.PirateBase || orbit.Ships.Count <= orbit.Minimum || orbit.System.jumpRoutesTo == null) continue;
                 var destinations = new List<AmbientActivityOrbit>();
                 foreach (int next in orbit.System.jumpRoutesTo)
                 {
@@ -121,9 +121,18 @@ namespace GoF2Remake.Multiplayer
                             destinations.Add(destination);
                 }
                 if (destinations.Count == 0) continue;
-                var target = destinations[Random.Range(0, destinations.Count)];
+                var pressured = entry.Job == NpcActivity.AmbientJob.Patrol
+                    ? destinations.FindAll(destination => Threat(destination).count > 0 &&
+                        !destination.Ships.Exists(ship => ship.Job == NpcActivity.AmbientJob.Patrol && ship.Pilot.Hull > 0))
+                    : null;
+                bool dispatched = pressured != null && pressured.Count > 0;
+                if (!dispatched && Random.value >= 0.25f) continue;
+                var choices = dispatched ? pressured : destinations;
+                var target = choices[Random.Range(0, choices.Count)];
                 orbit.Ships.Remove(entry);
                 target.Ships.Add(entry);
+                if (entry.Job == NpcActivity.AmbientJob.Patrol && (dispatched || orbit.Ships.Count <= orbit.Minimum))
+                    patrolReassigned?.Invoke(orbit.Station);
                 entry.Orbit = target.Key;
                 entry.Stay = 3;
                 changed = true;
@@ -131,7 +140,15 @@ namespace GoF2Remake.Multiplayer
             return changed;
         }
 
-        bool RecruitAmbientPilot(Database db, NpcActivity activity, AmbientActivityOrbit orbit)
+        internal bool SendRelief(Database db, NpcActivity activity, int station)
+        {
+            foreach (var orbit in ambientActivityOrbits.Values)
+                if (orbit.Station == station && !orbit.PirateBase && orbit.Ships.Count < orbit.Capacity)
+                    return RecruitAmbientPilot(db, activity, orbit, true);
+            return false;
+        }
+
+        bool RecruitAmbientPilot(Database db, NpcActivity activity, AmbientActivityOrbit orbit, bool relief = false)
         {
             var job = NpcActivity.AmbientJob.Patrol;
             int race = orbit.Owner;
@@ -140,12 +157,12 @@ namespace GoF2Remake.Multiplayer
             bool hasHauler = orbit.Ships.Exists(x => x.Job == NpcActivity.AmbientJob.Haul);
             bool hasRaider = orbit.Ships.Exists(x => x.Job == NpcActivity.AmbientJob.Raid);
             bool modOnly = ModWorld.ModTrafficOnly(orbit.System.index);
-            if (orbit.PirateBase || (!hasRaider && orbit.System.securityLevel < 3 && Random.value < 0.2f))
+            if (!relief && (orbit.PirateBase || (!hasRaider && orbit.System.securityLevel < 3 && Random.value < 0.2f)))
             {
                 job = NpcActivity.AmbientJob.Raid;
                 race = !orbit.Isolated && raiders != null && raiders.Count > 0 ? raiders[Random.Range(0, raiders.Count)] : Standing.Pirate;
             }
-            else if (!hasHauler && !modOnly && !ModAdvancedEconomy.EconomyOnlyFreighters && Random.value < 0.25f)
+            else if (!relief && !hasHauler && !modOnly && !ModAdvancedEconomy.EconomyOnlyFreighters && Random.value < 0.25f)
             {
                 job = NpcActivity.AmbientJob.Haul;
             }

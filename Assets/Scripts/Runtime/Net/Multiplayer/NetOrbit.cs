@@ -913,6 +913,12 @@ namespace GoF2Remake.Multiplayer
             else if (!Authority && runner == me) level.TakeOverNetAuthority();
         }
 
+        internal bool TryActivityPlayerPosition(out Vector3 position)
+        {
+            position = level.Player != null ? level.Player.transform.position : default;
+            return level.Player != null && level.StartSequenceOver && level.Health?.Dead != true;
+        }
+
         internal Vector3? NpcActivityTargetPosition(int tag)
         {
             var local = level.Traffic?.Ships.Find(ship => ship != null && !ship.Gone &&

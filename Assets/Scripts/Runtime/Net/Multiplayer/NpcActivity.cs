@@ -78,6 +78,8 @@ namespace GoF2Remake.Multiplayer
         }
 
         public List<AmbientPilot> Ambient = new List<AmbientPilot>();
+        public int NextResponseId = 1;
+        public List<NpcResponseJob> Responses = new List<NpcResponseJob>();
         public List<int> DefeatedRaiders = new List<int>();
 
         internal void RecordRaidDefeat(int tag)
@@ -98,7 +100,8 @@ namespace GoF2Remake.Multiplayer
         internal static NpcActivity Read(string text)
         {
             var activity = JsonConvert.DeserializeObject<NpcActivity>(text);
-            if (activity == null || activity.NextId < 1 || activity.NextId > TagLimit - FirstTag || activity.Groups == null || activity.Ambient == null || activity.DefeatedRaiders == null)
+            if (activity == null || activity.NextId < 1 || activity.NextId > TagLimit - FirstTag || activity.Groups == null || activity.Ambient == null || activity.DefeatedRaiders == null || activity.Responses == null || activity.NextResponseId < 1 ||
+                activity.Responses.Count > 128 || activity.Responses.Exists(job => job?.Offer == null || job.Offer.id < 1))
                 throw new JsonSerializationException("Invalid NPC activity snapshot.");
 
             if (activity.DefeatedRaiders.Count > 256 || activity.DefeatedRaiders.Exists(tag => !IsTag(tag)))
@@ -146,7 +149,7 @@ namespace GoF2Remake.Multiplayer
         }
 
         internal bool Step(Route route, Func<int, bool> liveInterception, Func<int, int> roll,
-            Func<int, Pilot, Pilot, bool> patrolIntervenes = null, Action<Route, int> cargoLost = null)
+            Func<int, Pilot, Pilot, bool> patrolIntervenes = null, Action<Route, int, int> cargoLost = null)
         {
             if (NextId > TagLimit - FirstTag - 3) return false;
             var group = Groups.Find(g => g.Home == route.Home && g.Mine == route.Mine &&
@@ -187,13 +190,18 @@ namespace GoF2Remake.Multiplayer
                     if (group.Miner.Hull == 0 && cargoAtRisk > 0)
                     {
                         group.Ore = 0;
-                        cargoLost?.Invoke(route, cargoAtRisk);
+                        cargoLost?.Invoke(route, route.MineOrbit, cargoAtRisk);
                     }
                     group.Interception = group.EncounteredLive = false;
                     group.TransitHop = route.Inbound.Length > 0 ? 1 : 0;
                     group.Job = group.TransitHop > 0 ? Task.Inbound : Task.Arriving;
                     break;
                 case Task.Inbound:
+                    if (group.Miner.Hull == 0 && group.Ore > 0)
+                    {
+                        cargoLost?.Invoke(route, GroupOrbit(group, route), group.Ore);
+                        group.Ore = 0;
+                    }
                     if (++group.TransitHop <= route.Inbound.Length) break;
                     group.TransitHop = 0;
                     group.Job = Task.Arriving;
@@ -201,7 +209,7 @@ namespace GoF2Remake.Multiplayer
                 case Task.Arriving:
                     if (group.Miner.Hull == 0 && group.Ore > 0)
                     {
-                        cargoLost?.Invoke(route, group.Ore);
+                        cargoLost?.Invoke(route, route.HomeOrbit, group.Ore);
                         group.Ore = 0;
                     }
                     group.Delivered += Math.Min(group.Ore, long.MaxValue - group.Delivered);

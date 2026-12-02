@@ -156,7 +156,7 @@ namespace GoF2Remake.Multiplayer
                     station, $"alife-delivery:{station}:{item}", 600f);
         }
 
-        internal static void NpcCargoLost(NpcActivity.Route route, int amount)
+        internal static void NpcCargoLost(NpcActivity.Route route, int incidentOrbit, int amount)
         {
             if (route.OreItem >= 0 && amount > 0)
                 Post(Kind.NpcActivity, $"An inbound delivery of {amount} t of {GameNames.Item(route.OreItem)} was lost.",

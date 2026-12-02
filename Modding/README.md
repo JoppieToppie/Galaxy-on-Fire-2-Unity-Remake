@@ -4238,3 +4238,11 @@ In an occupied orbit, a nearby A-Life combat patrol can intercept a raid on a mi
 
 A-Life mining pilots choose from the Privateer Hernstein and Velasco and the Midorian Nuyang II. A hull must still have at least 75 t of cargo capacity and cost no more than 750,000 credits in the active database. Escorts and patrols use their faction fighter pools.
 A-Life news is exact-station local. Market deliveries and lost cargo appear at the destination market. Combat reports appear at the station whose orbit was affected. Existing news categories keep their original distribution.
+
+
+Space Lounge response jobs are published at their issuing stations when A-Life is enabled. The host owns the job board and observes progress in multiplayer. Each job can be reserved by one pilot or squad.
+
+- **Patrol relief** opens when a patrol is shifted and leaves a gap. Cover the marked area for 45 seconds, then dock to finish. The station can recruit a replacement patrol.
+- **Recover lost shipment** tracks the amount of ore lost and the incident orbit. Approach the marked debris to secure the load, then dock at its destination to put it back into station stock.
+- **Scout a replacement route** holds a replacement miner for a limited time following a loss. Survey the marked area for 20 seconds and report to the station to release the replacement.
+- **Escort mining ship** tracks the actual threatened miner. Spend 20 seconds within 2 km of it and meet the shipment at its home station. The job pays after that shipment arrives.

@@ -34,9 +34,50 @@ namespace GoF2Remake.Data
         public const int Empty = -1, Courier = 0, Defense = 1, Protection = 2, Recovery = 3, PirateHunting = 4, Salvage = 5,
                          Wanted = 6, JunkRemoval = 7, Purchase = 8, Escort = 9, Intercept = 10, Passenger = 11, Challenge = 12,
                          Informer = 13, StolenGoods = 14, OreMining = 15,
-                         Recapture = 16;   // remake (Data.Recapture): free a hijacked capital ship by shooting its turrets
+                         ActivityResponse = 17, Recapture = 16;   // remake (Data.Recapture): free a hijacked capital ship by shooting its turrets
 
         public static string Name(int type) => type == Recapture ? GoF2Remake.Data.Recapture.Name : type >= 0 && type <= 15 ? Localization.Get(354 + type) : "";
+    }
+
+    public enum ActivityResponseKind { Patrol = 1, Recovery, Escort, Scout }
+
+    [Serializable]
+    public sealed class ActivityResponseOffer
+    {
+        public int id, station, site, destination, item, amount, pilotTag;
+        public ActivityResponseKind kind;
+        public float x, y, z;
+        [Newtonsoft.Json.JsonIgnore]
+        public UnityEngine.Vector3 waypoint
+        {
+            get => new UnityEngine.Vector3(x, y, z);
+            set { x = value.x; y = value.y; z = value.z; }
+        }
+        public string pilot;
+
+        [Newtonsoft.Json.JsonIgnore] public int Reward => kind == ActivityResponseKind.Patrol ? 6000 : kind == ActivityResponseKind.Recovery ? 8500 : kind == ActivityResponseKind.Scout ? 5000 : 10000;
+
+        [Newtonsoft.Json.JsonIgnore]
+        public string Title => kind switch
+        {
+            ActivityResponseKind.Patrol => Localization.Extra("alifePatrolCover", "Patrol relief"),
+            ActivityResponseKind.Recovery => Localization.Extra("alifeRecoverOre", "Recover lost shipment"),
+            ActivityResponseKind.Scout => Localization.Extra("alifeScout", "Scout a replacement route"),
+            _ => Localization.Extra("alifeEscort", "Escort mining ship")
+        };
+
+        public string Briefing(Database db)
+        {
+            string at = db.Stations.Find(s => s.index == site)?.name ?? "?";
+            string home = db.Stations.Find(s => s.index == destination)?.name ?? "?";
+            return kind switch
+            {
+                ActivityResponseKind.Patrol => $"Our patrol was reassigned. Cover the marked area in {at} orbit for 45 seconds.",
+                ActivityResponseKind.Recovery => $"Recover {amount} t of {GameNames.Item(item)} from the marked debris in {at} orbit, then return to {home}.",
+                ActivityResponseKind.Scout => $"Survey the marked part of {at} orbit for 20 seconds, then report back to {home} so a replacement miner can depart.",
+                _ => $"Stay close to {pilot} in {at} orbit until the miner is ready to depart. Meet the shipment at {home} to confirm delivery."
+            };
+        }
     }
 
     [Serializable]
@@ -60,6 +101,7 @@ namespace GoF2Remake.Data
         public int good, amount;
         public bool dynamicPurchase;
         public int activityPirate;
+        public ActivityResponseOffer activityResponse;
         public int reward, bonus, costs;
         /// <summary>Mission+0x14: the Wanted type's target name.</summary>
         public string targetName = "";
@@ -72,7 +114,7 @@ namespace GoF2Remake.Data
         public long netId;
 
         public bool IsEmpty => type < 0;
-        public string Name => MissionType.Name(type);
+        public string Name => activityResponse?.Title ?? MissionType.Name(type);
         public FreelanceMission Clone() => (FreelanceMission)MemberwiseClone();
 
         /// <summary>Mission::getReward + the standing bonus, recomputed with the current standing like SpaceLounge::startChat

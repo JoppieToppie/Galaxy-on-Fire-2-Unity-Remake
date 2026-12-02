@@ -133,6 +133,12 @@ namespace GoF2Remake.Data
                 if (!a.known) Session.AgentsTalkedTo++;
                 a.accepted = a.known = true;
             }
+            if (!a.accepted && a.offer == AgentOffer.Mission && a.mission?.activityResponse == null &&
+                AgentGenerator.ActivityResponseMission(a, station) is FreelanceMission response)
+            {
+                a.mission = response;
+                a.textIds = PickTextIds(a);
+            }
             if (!a.accepted && a.HasMission && !Freelance.DynamicOfferCurrent(db, a.mission))
             {
                 a.mission = AgentGenerator.CreateMission(db, a, station, a.offer == AgentOffer.Purchase);
@@ -317,7 +323,7 @@ namespace GoF2Remake.Data
             switch (a.offer)
             {
                 case AgentOffer.Mission:
-                    return a.HasMission ? MissionText(a.mission, Id(4)) : "";
+                    return a.HasMission ? (a.mission.activityResponse?.Briefing(db) ?? MissionText(a.mission, Id(4))) : "";
                 case AgentOffer.SmallTalk:
                 {
                     int line = Id(3) >= 0 ? Id(3) : 824;

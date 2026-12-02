@@ -449,6 +449,7 @@ namespace GoF2Remake.Multiplayer
         /// own and reaches nobody of that squad.</summary>
         sealed class MissionRecord
         {
+            public int activityResponse;
             public int supplyStation = -1, supplyItem = -1, activityPirate, pirateOrbit = -1;
             public readonly HashSet<ulong> members = new HashSet<ulong>();
             public int reward, wager, amount, clientRace;
@@ -529,6 +530,7 @@ namespace GoF2Remake.Multiplayer
             sweepTimer = SweepSeconds;
             TickFactionWar();
             TickNpcActivity();
+            TickNpcResponses();
             FlushFactionWar();
             NetFactions.RefreshPiracyFlags();
             TickPiracyDeaths();

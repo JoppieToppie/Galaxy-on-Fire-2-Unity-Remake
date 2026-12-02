@@ -371,7 +371,17 @@ namespace GoF2Remake.Multiplayer
             }
             if (!missions.TryGetValue(m.netId, out var list)) missions[m.netId] = list = new List<MissionRecord>();
             if (list.Count >= 8) return null;   // ids are random: more teams on one id is a client making them up
-            int reward = Mathf.Clamp(m.reward, 0, MaxMissionPay);
+            if (m.activityResponse != null &&
+                (m.type != MissionType.ActivityResponse || m.target != m.activityResponse.site ||
+                 npcResponseBoard?.Claim(m.activityResponse, from.Station, m.netId,
+                     NetProfiles.AccountOf(from.OwnerClientId) ?? from.OwnerClientId.ToString()) != true))
+                return null;
+            if (m.activityResponse != null)
+            {
+                npcActivityDirty = true;
+                RefreshNpcResponseOffers();
+            }
+            int reward = Mathf.Clamp(m.activityResponse?.Reward ?? m.reward, 0, MaxMissionPay);
             record = new MissionRecord
             {
                 reward = reward, wager = m.type == MissionType.Challenge ? reward : 0, amount = Mathf.Clamp(m.amount, 0, 1023), clientRace = CommissioningRace(m, from),
@@ -381,6 +391,7 @@ namespace GoF2Remake.Multiplayer
                 record.supplyStation = m.target;
                 record.supplyItem = m.good;
             }
+            record.activityResponse = m.activityResponse?.id ?? 0;
             record.activityPirate = m.activityPirate;
             record.pirateOrbit = m.target;
             record.members.Add(from.OwnerClientId);
@@ -406,10 +417,10 @@ namespace GoF2Remake.Multiplayer
             if (!ParseMission(json, out var m)) { NetRateLimit.Reject(client, "a malformed mission"); return; }
             if (from.SquadId == 0)
             {
-                if (isNew && (NetProfiles.Controls(client) || m.dynamicPurchase || m.activityPirate != 0))
+                if (isNew && (NetProfiles.Controls(client) || m.dynamicPurchase || m.activityPirate != 0 || m.activityResponse != null))
                 {
                     var record = Register(m, from);
-                    if ((m.dynamicPurchase || m.activityPirate != 0) && record == null)
+                    if ((m.dynamicPurchase || m.activityPirate != 0 || m.activityResponse != null) && record == null)
                         MissionRefusedRpc(m.netId, "Local conditions have changed.", RpcTarget.Single(client, RpcTargetUse.Temp));
                 }
                 return;
@@ -488,6 +499,7 @@ namespace GoF2Remake.Multiplayer
                     NetStock.AddSystemMarketRefreshes(dirtyStock);
                 }
             }
+            if (!FinishNpcResponse(record, from, netId, result)) return;
             record.ended = true;
             record.endedAt = Time.unscaledTime;
             if (result == NetMissions.Success)

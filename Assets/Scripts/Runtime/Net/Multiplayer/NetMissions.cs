@@ -206,12 +206,13 @@ namespace GoF2Remake.Multiplayer
             if (Freelance.Active && Freelance.Mission.netId == netId)
             {
                 var refused = Freelance.Mission;
-                if (refused.dynamicPurchase || refused.activityPirate != 0)
+                if (refused.dynamicPurchase || refused.activityPirate != 0 || refused.activityResponse != null)
                 {
                     Session.Credits += Freelance.UpFrontCost(refused);
                     var stock = Session.RecentStations.Find(s => s.station == refused.clientStation);
                     var agent = stock?.agents.Find(a => a != null && a.accepted && a.name == refused.clientName &&
-                        (refused.dynamicPurchase ? a.mission?.dynamicPurchase == true :
+                        (refused.activityResponse != null ? a.mission?.activityResponse?.id == refused.activityResponse.id :
+                         refused.dynamicPurchase ? a.mission?.dynamicPurchase == true :
                          a.mission?.activityPirate == refused.activityPirate));
                     if (agent != null)
                     {

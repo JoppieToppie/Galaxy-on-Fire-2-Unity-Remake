@@ -523,9 +523,28 @@ namespace GoF2Remake.Data
             return candidates.Count == 0 ? (null, 0) : candidates[R(candidates.Count)];
         }
 
+        public static FreelanceMission ActivityResponseMission(Agent agent, int station)
+        {
+            if (!Settings.NpcActivityEnabled || GameHooks.ActivityResponsesAt?.Invoke(station) is not { Count: > 0 } offers)
+                return null;
+            int choice = 0;
+            foreach (char letter in agent.name ?? "") choice = (choice * 31 + letter) % offers.Count;
+            var job = offers[choice];
+            return new FreelanceMission
+            {
+                activityResponse = job, type = MissionType.ActivityResponse, target = job.site,
+                clientName = agent.name, clientRace = agent.race, clientMale = agent.male,
+                clientPortrait = (int[])agent.portrait.Clone(), clientStation = station,
+                commissioningFaction = agent.commissioningFaction, good = job.item, amount = job.amount,
+                reward = job.Reward,
+                difficulty = job.kind == ActivityResponseKind.Patrol ? 2 : 4
+            };
+        }
+
         /// <summary>Generator::createMission 0xa2a7c. 'purchase' = offer 5 (created at the first chat).</summary>
         public static FreelanceMission CreateMission(Database db, Agent agent, int currentStation, bool purchase)
         {
+            if (!purchase && ActivityResponseMission(agent, currentStation) is FreelanceMission response) return response;
             int target = GenerateStationIndex(db, agent.station, currentStation);
             if (SystemOf(db, currentStation) == 15) target = Sys(db, 15).stations[0] + R(4);
             int type = PickType(agent.race);

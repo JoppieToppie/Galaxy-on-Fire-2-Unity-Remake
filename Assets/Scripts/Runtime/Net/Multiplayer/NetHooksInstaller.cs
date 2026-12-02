@@ -54,7 +54,16 @@ namespace GoF2Remake.Multiplayer
             GameHooks.RenownBonus = () => NetWorldClient.RenownBonus;
 
             GameHooks.SquadAcceptRefusal = NetMissions.AcceptRefusal;
-            GameHooks.MissionAccepted = NetMissions.OnAccepted;
+            GameHooks.MissionAccepted = mission =>
+            {
+                if (NetGame.Active) NetMissions.OnAccepted(mission);
+                else LocalNpcActivity.Claim(mission);
+            };
+            GameHooks.ActivityResponsesAt = station => NetGame.Active
+                ? NetState.Instance?.ActivityResponsesAt(station) : LocalNpcActivity.Offers(station);
+            GameHooks.ActivityResponseProgress = id => NetGame.Active
+                ? NetState.Instance?.ActivityProgress(id) ?? 0 : LocalNpcActivity.Progress(id);
+            GameHooks.LocalActivityResponseEnded = LocalNpcActivity.Finish;
             GameHooks.LocalPirateThreat = station => NetGame.Active
                 ? NetState.Instance?.NpcRaidPressure(station) ?? default
                 : LocalNpcActivity.RaidThreat(station);
