@@ -4,8 +4,12 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
 
 ## Mods (remake-only)
 
-- **Mod Builder** (remake, experimental; every kind of content, see "Its other kinds" below): the main menu's Mods button opens a hub
-  (`MainMenu.BuildModsHub`, `modsHubPanel`: Mod Browser / Mod Builder; Back from either returns to it). The projects page
+- **Mod Builder** (remake, experimental; every kind of content, see "Its other kinds" below): the main menu's Extras > Mods opens a hub
+  (`MainMenu.BuildHub`, `modsHubPanel`: Mod Browser / Mod Builder; Back from either returns to it). Extras
+  (`extrasButton`, `extrasPanel`, 2026-12-02, the user: "move the mods, movie mode and about main menu option under 1
+  extras button") is such a hub too: Mods, Movie mode, About, each a heading and a line; Back from any of the three
+  returns to it with that choice focused (`MainMenu.Back`, `extrasChoices`), and both hubs are built again when the
+  language changes (`BuildModPanels`). The projects page
   (`ModBuilderProjects`, `modBuilderPanel`, styles `.mb-*` in MainMenu.uss): `persistentDataPath/ModProjects/<id>` (Android: also synced with a picked folder, "Mods folder (Android)" in mods.md)
   (`Modding.ModProject`: a mod folder in the normal format, mod.json / ships.json / models / textures, plus builder.json
   (never exported): each ship's test loadout, the test cheats, the last ship), the field above the list both searches it

@@ -37,7 +37,7 @@ namespace GoF2Remake.UI
                           + "\n• " + string.Format(X("welcomeWhereExperience", "{0} > {1}: the game experience, and every new feature on its own"), OptionsName, GameplayName)
                           + "\n• " + string.Format(X("welcomeWhereControls", "{0} > {1} and {2}: keyboard, mouse, controller and touch"), OptionsName,
                                                    OptionsCatalog.PageTitle(OptionPage.Controls), OptionsCatalog.PageTitle(OptionPage.Bindings))
-                          + "\n• " + string.Format(X("welcomeWhereMods", "{0}: add mods and switch them off"), X("modsButton", "Mods"))
+                          + "\n• " + string.Format(X("welcomeWhereMods", "{0}: add mods and switch them off"), X("extrasButton", "Extras") + " > " + X("modsButton", "Mods"))
                           + "\n• " + string.Format(X("welcomeWhereMultiplayer", "{0} and {1}: play with others"), X("multiplayer", "Multiplayer"), CoopTitle);
             if (!Settings.FreshInstall)
             {
