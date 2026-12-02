@@ -58,6 +58,8 @@ namespace GoF2Remake.Data
         /// <summary>Mission+0x54 / +0x58: the "production good" (Courier cargo description 813 + good, Purchase item,
         /// Recovery / Salvage container item) and its amount (containers, ships, passengers, items).</summary>
         public int good, amount;
+        public bool dynamicPurchase;
+        public int activityPirate;
         public int reward, bonus, costs;
         /// <summary>Mission+0x14: the Wanted type's target name.</summary>
         public string targetName = "";

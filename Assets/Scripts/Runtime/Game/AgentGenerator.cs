@@ -494,6 +494,35 @@ namespace GoF2Remake.Data
             return t;
         }
 
+        public static int RequestedSupply(Database db, int station, ItemData item, int inStock)
+        {
+            var market = db.Stations.Find(s => s.index == station);
+            if (market == null || item == null || item.occurrence <= 0 || item.maxPrice <= 0 ||
+                NotForPurchase.Contains(item.index) || item.blueprint.Count > 0 ||
+                !Modding.ModUnlocks.ItemAvailable(item.index) || !Modding.ModContent.ItemAvailableFor(item.index, "shops") ||
+                Shop.NotInSession(db, item.index))
+                return 0;
+            if (item.TypeId != 4)
+                return item.techLevel <= market.techLevel && item.maxPrice <= 100000 && inStock == 0 ? 1 : 0;
+            int desired = Modding.ModAdvancedEconomy.At(station)?.TryGetValue(item.index, out var rule) == true
+                ? rule.Target : 10;
+            return inStock < desired / 2 ? Math.Min(20, desired - inStock) : 0;
+        }
+
+        static (ItemData item, int amount) FindRequestedSupply(Database db, int station)
+        {
+            var market = Session.RecentStations.Find(s => s.station == station);
+            if (market == null) return (null, 0);
+            var candidates = new List<(ItemData item, int amount)>();
+            foreach (var item in db.Items)
+            {
+                int inStock = market.items.Find(row => row.item == item.index)?.amount ?? 0;
+                int amount = RequestedSupply(db, station, item, inStock);
+                if (amount > 0) candidates.Add((item, amount));
+            }
+            return candidates.Count == 0 ? (null, 0) : candidates[R(candidates.Count)];
+        }
+
         /// <summary>Generator::createMission 0xa2a7c. 'purchase' = offer 5 (created at the first chat).</summary>
         public static FreelanceMission CreateMission(Database db, Agent agent, int currentStation, bool purchase)
         {
@@ -518,6 +547,15 @@ namespace GoF2Remake.Data
                 }
             }
 
+            var patrol = !purchase && Settings.NpcActivityEnabled ? GameHooks.LocalPirateThreat?.Invoke(currentStation) ?? default : default;
+            int threat = patrol.count;
+            if (threat > 0 && (type == MissionType.PirateHunting || R(3) == 0))
+            {
+                type = MissionType.PirateHunting;
+                target = currentStation;
+            }
+            else threat = 0;
+
             // Modded orbits may define fewer than three ores, including an explicitly empty table.
             // Keep the vanilla top-three roll where possible; never offer mining where no ore can spawn.
             var miningOres = new List<int>();
@@ -535,25 +573,28 @@ namespace GoF2Remake.Data
 
             var m = new FreelanceMission
             {
-                type = type, target = target, clientName = agent.name, clientRace = agent.race, clientMale = agent.male,
+                type = type, target = target, activityPirate = threat > 0 ? patrol.target : 0, clientName = agent.name, clientRace = agent.race, clientMale = agent.male,
                 clientPortrait = (int[])agent.portrait.Clone(), clientStation = agent.station, commissioningFaction = agent.commissioningFaction,
             };
             int diff = Session.CampaignMission < 16 ? R(2) : R(9);
             if (type == MissionType.Purchase)
             {
+                var demand = Settings.NpcActivityEnabled ? FindRequestedSupply(db, currentStation) : (null, 0);
                 ItemData it;
-                do it = db.Items[97 + R(db.Items.Count - 97)];
+                if (demand.Item1 != null) it = demand.Item1; else do it = db.Items[97 + R(db.Items.Count - 97)];
                 while (it.occurrence == 0 || SinglePrice(it) == 0 || NotForPurchase.Contains(it.index) || it.blueprint.Count > 0
                        || !Modding.ModUnlocks.ItemAvailable(it.index)    // remake mods: not a mod item no shop may stock yet
                        || !Modding.ModContent.ItemAvailableFor(it.index, "shops")
                        || Shop.NotInSession(db, it.index));             // remake: nor the time extender in multiplayer
                 m.good = it.index;
-                m.amount = R(15) + 5;
+                m.dynamicPurchase = demand.Item1 != null;
+                m.amount = m.dynamicPurchase ? demand.Item2 : R(15) + 5;
                 diff = it.techLevel;
             }
             else
             {
                 diff++;
+                if (threat > 0) diff = Math.Min(threat * 2, 10);
                 float d = diff / 10f;
                 switch (type)
                 {

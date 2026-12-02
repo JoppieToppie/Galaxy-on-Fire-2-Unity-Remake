@@ -302,6 +302,10 @@ namespace GoF2Remake.UI
                 () => Settings.SmepFighterAi, v => Settings.SmepFighterAi = v);
             smepFighterAi.description = () => X("smepFighterAiHelp", "Eligible NPC fighters use native six-axis combat and their hull's flight tuning. Mobile players in smaller ships keep the fallback combat behavior. Applies to newly spawned fighters.");
             list.Add(SessionRule(smepFighterAi));
+            var npcActivity = Toggle("npcActivityEnabled", OptionPage.Gameplay, () => X("npcActivityEnabled", "A-Life simulation"),
+                () => Settings.NpcActivityEnabled, v => Settings.NpcActivityEnabled = v);
+            npcActivity.description = () => X("npcActivityHelp", "Persistent NPC traffic and lounge jobs based on local conditions. Traffic changes when you next enter an orbit. In multiplayer, the host decides.");
+            list.Add(SessionRule(npcActivity));
             // Remake (2026-11-06): EVERSPACE 2's aim (Settings.Es2Aiming, Flight.Es2Aim / Es2Director), apart from the dogfighting.
             var es2Aiming = Toggle("es2Aiming", OptionPage.Gameplay, () => X("es2Aiming", "EVERSPACE 2 NPC aiming"),
                 () => Settings.Es2Aiming, v => Settings.Es2Aiming = v);

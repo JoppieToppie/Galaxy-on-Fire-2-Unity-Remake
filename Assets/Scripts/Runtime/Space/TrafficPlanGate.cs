@@ -29,7 +29,7 @@ namespace GoF2Remake.Flight
         /// Loma, the pirate loot orbits or hideouts, or a system flown by mods' ships only.</summary>
         public static bool GateTrafficHere(int station, SystemData system, bool storyOrbit, IEnumerable<SpawnSpec> ships)
         {
-            if (NetSession.Active && ManagedAmbientOrbit(station, system)) return false;
+            if (ManagedAmbientOrbit(station, system)) return false;
             if (!Settings.GateTraffic || storyOrbit || system == null || station == Session.VoidOrbit || InformerOrbit(station)) return false;
             int sys = system.index;
             if (sys == 25 || sys == 32 || sys == 33 || Modding.ModWorld.PirateHideout(sys) || Modding.ModWorld.ModTrafficOnly(sys)) return false;

@@ -1081,6 +1081,9 @@ namespace GoF2Remake.Multiplayer
         /// Buy all / Sell all, Hangar.EndBatch). Returns the units done: a purchase gets only what the row still has (another
         /// pilot may have bought some first); the caller refuses the rest.</summary>
         /// 'vatUnits' = the bought units that carry a faction station's VAT: not those players sold into the row (resale).
+        internal static int HostStockAmount(int station, int item) =>
+            Get(station).items.Find(row => row.item == item)?.amount ?? 0;
+
         internal static int HostItem(int station, int item, int delta, out int vatUnits)
         {
             vatUnits = 0;

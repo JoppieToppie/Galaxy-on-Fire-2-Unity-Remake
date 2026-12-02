@@ -525,7 +525,7 @@ namespace GoF2Remake.World
             // ships (NetOrbit) and take them over if it leaves, never building new ones.
             // An arena: no NPCs, or with the Void fighters the alien orbit's own (run by the first player in the match's orbit).
             NetAuthority = GoF2Remake.Data.NetSession.Active && !interstellar && (arena == null || arena.voids) && GoF2Remake.World.SpaceHooks.IsOrbitEmpty(NetOrbitId);
-            ownPassive = storyOrbit || freelanceOrbit || siege || pirateHeld || questOrbit || builderTest || benchmark || challenge || interstellar || (arena != null && !arena.voids);
+            ownPassive = storyOrbit || (freelanceOrbit && (Freelance.Mission?.activityPirate ?? 0) == 0) || siege || pirateHeld || questOrbit || builderTest || benchmark || challenge || interstellar || (arena != null && !arena.voids);
             Traffic.LevelMissionActive = () => (storyOrbit && Story.IsLevelMission(station)) || (missionHere && Freelance.IsMissionOrbit(station));
             Traffic.Setup(db, Layout, Health.Target, Station, ownPassive || (GoF2Remake.Data.NetSession.Active && !NetAuthority), Wormhole,
                           warpArrival && !missionHere && !GoF2Remake.Data.NetSession.Active);

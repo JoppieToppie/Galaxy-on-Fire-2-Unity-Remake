@@ -76,6 +76,14 @@ namespace GoF2Remake.Multiplayer
         }
 
         public List<AmbientPilot> Ambient = new List<AmbientPilot>();
+        public List<int> DefeatedRaiders = new List<int>();
+
+        internal void RecordRaidDefeat(int tag)
+        {
+            if (!IsTag(tag) || DefeatedRaiders.Contains(tag)) return;
+            DefeatedRaiders.Add(tag);
+            if (DefeatedRaiders.Count > 256) DefeatedRaiders.RemoveAt(0);
+        }
 
         internal Pilot RecruitAmbient(string faction)
         {
@@ -88,9 +96,11 @@ namespace GoF2Remake.Multiplayer
         internal static NpcActivity Read(string text)
         {
             var activity = JsonConvert.DeserializeObject<NpcActivity>(text);
-            if (activity == null || activity.NextId < 1 || activity.NextId > TagLimit - FirstTag || activity.Groups == null || activity.Ambient == null)
+            if (activity == null || activity.NextId < 1 || activity.NextId > TagLimit - FirstTag || activity.Groups == null || activity.Ambient == null || activity.DefeatedRaiders == null)
                 throw new JsonSerializationException("Invalid NPC activity snapshot.");
 
+            if (activity.DefeatedRaiders.Count > 256 || activity.DefeatedRaiders.Exists(tag => !IsTag(tag)))
+                throw new JsonSerializationException("Invalid defeated raider list.");
             var ids = new HashSet<long>();
             foreach (var group in activity.Groups)
             {

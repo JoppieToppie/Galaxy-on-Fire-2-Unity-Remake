@@ -5,6 +5,7 @@ using GoF2Remake.Data;
 using GoF2Remake.Modding;
 using GoF2Remake.Flight;
 using Unity.Netcode;
+using Unity.Collections;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
@@ -24,7 +25,55 @@ namespace GoF2Remake.Multiplayer
     {
         internal const string NpcActivityOptions = "text/npc-activity.json";
         const int NpcActivityMaxRoutes = 64;
+        readonly NpcAmbientWorld npcAmbientWorld = new NpcAmbientWorld();
+        readonly NetworkVariable<FixedString4096Bytes> npcRaidPressure = new NetworkVariable<FixedString4096Bytes>();
+        readonly NetworkVariable<FixedString4096Bytes> npcRaidDefeats = new NetworkVariable<FixedString4096Bytes>();
+        readonly Dictionary<int, (int count, int target)> npcRaidPressureCache =
+            new Dictionary<int, (int, int)>();
+        string lastNpcRaidPressure;
         NpcActivity npcActivity;
+
+        void PublishNpcRaidPressure()
+        {
+            var text = new System.Text.StringBuilder();
+            foreach (var entry in npcAmbientWorld.RaidCounts())
+            {
+                if (entry.count == 0) continue;
+                string pair = FormattableString.Invariant($"{entry.station}:{entry.count}:{entry.target};");
+                if (text.Length + pair.Length > 4090) break;
+                text.Append(pair);
+            }
+            var next = new FixedString4096Bytes(text.ToString());
+            if (!npcRaidPressure.Value.Equals(next)) npcRaidPressure.Value = next;
+            var defeats = new FixedString4096Bytes(";" + string.Join(";", npcActivity.DefeatedRaiders) + ";");
+            if (!npcRaidDefeats.Value.Equals(defeats)) npcRaidDefeats.Value = defeats;
+        }
+
+        internal (int count, int target) NpcRaidPressure(int station)
+        {
+            if (!Settings.NpcActivityEnabled || !IsSpawned) return default;
+            if (IsServer) return npcAmbientWorld.RaidThreat(station);
+            string text = npcRaidPressure.Value.ToString();
+            if (text != lastNpcRaidPressure)
+            {
+                lastNpcRaidPressure = text;
+                npcRaidPressureCache.Clear();
+                foreach (var pair in text.Split(';'))
+                {
+                    var fields = pair.Split(':');
+                    if (fields.Length == 3 && int.TryParse(fields[0], out int orbit) &&
+                        int.TryParse(fields[1], out int raids) && int.TryParse(fields[2], out int target))
+                        npcRaidPressureCache[orbit] = (raids, target);
+                }
+            }
+            return npcRaidPressureCache.TryGetValue(station, out var pressure) ? pressure : default;
+        }
+        internal bool NpcPirateDefeated(int tag) => IsServer ? npcActivity?.DefeatedRaiders.Contains(tag) == true :
+            npcRaidDefeats.Value.ToString().Contains(FormattableString.Invariant($";{tag};"));
+
+        bool ActiveNpcPirate(int tag, int orbit) => npcActivityBindings.TryGetValue(tag, out var binding) &&
+            binding.Orbit == orbit && binding.View.Ambient == NpcActivity.AmbientJob.Raid && binding.Pilot.Hull > 0;
+
         List<NpcActivity.Route> npcActivityRoutes;
         float nextNpcActivityAt;
         bool npcActivityDirty;
@@ -33,7 +82,7 @@ namespace GoF2Remake.Multiplayer
 
         void TickNpcActivity()
         {
-            if (Time.unscaledTime < nextNpcActivityAt) return;
+            if (!Settings.NpcActivityEnabled || Time.unscaledTime < nextNpcActivityAt) return;
             nextNpcActivityAt = Time.unscaledTime + 60f;
 
             if (npcActivityRoutes == null)
@@ -46,7 +95,8 @@ namespace GoF2Remake.Multiplayer
                     npcActivity = NetProfiles.Enabled && File.Exists(NpcActivityPath)
                         ? NpcActivity.Read(File.ReadAllText(NpcActivityPath))
                         : new NpcActivity();
-                    TickAmbientNpcActivity(Database.Shared);
+                    npcActivityDirty |= npcAmbientWorld.Step(Database.Shared, npcActivity, WarOrbitOccupied);
+                    PublishNpcRaidPressure();
                     BuildNpcActivityRoster();
                     FlushNpcActivity();
                     return;
@@ -62,7 +112,8 @@ namespace GoF2Remake.Multiplayer
             if (npcActivity == null) return;
             foreach (var proxy in NetProxy.Live)
                 ObserveNpcActivity(proxy, proxy.Status, false);
-            TickAmbientNpcActivity(Database.Shared);
+            npcActivityDirty |= npcAmbientWorld.Step(Database.Shared, npcActivity, WarOrbitOccupied);
+            PublishNpcRaidPressure();
             foreach (var route in npcActivityRoutes)
                 npcActivityDirty |= npcActivity.Step(route, tag => npcActivityBindings.TryGetValue(tag, out var entry) && entry.Live, limit => UnityEngine.Random.Range(0, limit));
             BuildNpcActivityRoster();
@@ -99,51 +150,59 @@ namespace GoF2Remake.Multiplayer
         {
             var old = new Dictionary<int, NpcActivityBinding>(npcActivityBindings);
             npcActivityBindings.Clear();
-            foreach (var group in npcActivity.Groups)
+            npcActivityDirty |= BuildNpcActivityViews(Database.Shared, npcActivity, npcActivityRoutes, npcAmbientWorld,
+                (pilot, orbit, view) =>
+                {
+                    var binding = new NpcActivityBinding { Pilot = pilot, Orbit = orbit, View = view };
+                    if (old.TryGetValue(pilot.Tag, out var prior) && prior.Orbit == orbit)
+                    {
+                        binding.ProxyId = prior.ProxyId;
+                        binding.Live = view.Job == prior.View.Job && prior.Live;
+                    }
+                    npcActivityBindings.Add(pilot.Tag, binding);
+                });
+        }
+
+        internal static bool BuildNpcActivityViews(Database db, NpcActivity activity, List<NpcActivity.Route> routes,
+            NpcAmbientWorld ambientWorld, Action<NpcActivity.Pilot, int, NpcActivityView> accept)
+        {
+            int slot = 0;
+            bool changed = false;
+            foreach (var group in activity.Groups)
             {
-                var route = FindNpcActivityRoute(group);
+                var route = routes.Find(r => r.Home == group.Home && r.Mine == group.Mine &&
+                    r.Faction == group.Faction && r.Raiders == group.Raiders && r.Patrol == group.Patrol);
                 if (route == null || group.Job == NpcActivity.Task.Recovering) continue;
                 int orbit = group.Job == NpcActivity.Task.Mining || group.Job == NpcActivity.Task.Returning ? route.MineOrbit : route.HomeOrbit;
                 bool raid = group.Job == NpcActivity.Task.Returning && group.Interception && group.Raider.Hull > 0;
                 Add(group.Miner, orbit, group.Job, 0, 0, group.Patrol);
                 Add(group.Escort, orbit, group.Job, 1, group.Miner.Hull > 0 ? group.Miner.Tag : 0, group.Patrol);
                 if (raid) Add(group.Raider, orbit, group.Job, 2, group.Miner.Hull > 0 ? group.Miner.Tag : group.Escort.Tag, group.Patrol);
-
             }
-
-            foreach (var entry in npcActivity.Ambient)
-                if (TrafficPlan.ManagedAmbientTraffic && ambientActivityOrbits.TryGetValue(entry.Orbit, out var orbit))
-                    Add(entry.Pilot, orbit.Station, NpcActivity.Task.Mining, -1, 0, false, entry.Job);
+            foreach (var entry in activity.Ambient)
+            {
+                int orbit = ambientWorld.OrbitOf(entry.Orbit);
+                if (orbit >= 0) Add(entry.Pilot, orbit, NpcActivity.Task.Mining, -1, 0, false, entry.Job);
+            }
+            return changed;
 
             void Add(NpcActivity.Pilot pilot, int orbit, NpcActivity.Task job, int role, int leader,
                 bool patrol, NpcActivity.AmbientJob ambient = 0)
             {
                 if (pilot.Hull == 0 || !ModRaces.TryResolve(pilot.Faction, null, out int race)) return;
-                if (!ModContent.TryResolveShip(pilot.Ship, out int hull) || Database.Shared.Ship(hull) == null)
+                if (!ModContent.TryResolveShip(pilot.Ship, out int hull) || db.Ship(hull) == null)
                 {
-                    hull = NpcTables.RandomFighter(race);
-                    if (ambient == NpcActivity.AmbientJob.Haul) (hull, _) = NpcTables.RandomFreighter(race);
-                    if (Database.Shared.Ship(hull) == null) return;
+                    hull = ambient == NpcActivity.AmbientJob.Haul ? (ModRaces.Look(race) == 1 ? 13 : 15)
+                        : NpcTables.RandomFighter(race);
+                    if (db.Ship(hull) == null) return;
                     pilot.Ship = ModContent.FreightShipKey(hull);
-                    npcActivityDirty = true;
+                    changed = true;
                 }
-                var binding = new NpcActivityBinding
+                accept(pilot, orbit, new NpcActivityView
                 {
-                    Pilot = pilot,
-                    Orbit = orbit,
-                    View = new NpcActivityView
-                    {
-                        Tag = pilot.Tag, Race = race, Ship = hull, Name = pilot.Name, Hull = pilot.Hull,
-                        Role = role, Leader = leader, Job = job, Slot = npcActivityBindings.Count,
-                        Patrol = patrol, Ambient = ambient
-                    }
-                };
-                if (old.TryGetValue(pilot.Tag, out var prior) && prior.Orbit == orbit)
-                {
-                    binding.ProxyId = prior.ProxyId;
-                    binding.Live = job == prior.View.Job && prior.Live;
-                }
-                npcActivityBindings.Add(pilot.Tag, binding);
+                    Tag = pilot.Tag, Race = race, Ship = hull, Name = pilot.Name, Hull = pilot.Hull,
+                    Role = role, Leader = leader, Job = job, Slot = slot++, Patrol = patrol, Ambient = ambient
+                });
             }
         }
         [Rpc(SendTo.Server)]
@@ -158,7 +217,7 @@ namespace GoF2Remake.Multiplayer
             var roster = new List<NpcActivityView>();
             foreach (var binding in npcActivityBindings.Values)
             {
-                if (binding.Orbit != orbit || binding.Pilot.Hull == 0) continue;
+                if (!Settings.NpcActivityEnabled || binding.Orbit != orbit || binding.Pilot.Hull == 0) continue;
                 binding.View.Hull = binding.Pilot.Hull;
                 roster.Add(binding.View);
             }
@@ -188,6 +247,11 @@ namespace GoF2Remake.Multiplayer
             int hull = destroyed ? 0 : Mathf.Clamp(Mathf.RoundToInt(status.HullFraction * 100f), 1, 100);
             if (hull >= binding.Pilot.Hull) return;
             binding.Pilot.Hull = hull;
+            if (destroyed && binding.View.Ambient == NpcActivity.AmbientJob.Raid)
+            {
+                npcActivity.RecordRaidDefeat(binding.Pilot.Tag);
+                PublishNpcRaidPressure();
+            }
             npcActivityDirty = true;
         }
 
@@ -197,7 +261,7 @@ namespace GoF2Remake.Multiplayer
                 npcActivityDirty = false;
         }
 
-        static List<NpcActivity.Route> ReadNpcActivityRoutes(Database db)
+        internal static List<NpcActivity.Route> ReadNpcActivityRoutes(Database db)
         {
             var routes = new List<NpcActivity.Route>();
             foreach (var mod in ModManager.Active)
@@ -219,8 +283,8 @@ namespace GoF2Remake.Multiplayer
                         string raiders = ModJson.Get(row, "raiders") == null ? null : NpcActivityRace(row, "raiders", mod);
                         string home = NpcActivityStation(row, "home", mod, db, out int homeOrbit);
                         string mine = NpcActivityStation(row, "mine", mod, db, out int mineOrbit);
-                        if (homeOrbit == mineOrbit || faction == raiders)
-                            throw new ModJsonException("A route needs two orbits and any raider faction must differ from the miner faction.");
+                        if (homeOrbit == mineOrbit || faction == raiders || !NpcGateReachable(db, homeOrbit, mineOrbit) || !NpcGateReachable(db, mineOrbit, homeOrbit))
+                            throw new ModJsonException("A route needs two gate-connected orbits and any raider faction must differ from the miner faction.");
                         bool patrol = ModJson.Bool(row, "patrol", false, NpcActivityOptions);
                         int oreItem = NpcActivityOre(row, mod, db);
                         if (patrol && oreItem >= 0) throw new ModJsonException("Patrols cannot deliver ore.");
@@ -241,6 +305,28 @@ namespace GoF2Remake.Multiplayer
                 }
             }
             return routes;
+        }
+
+        static bool NpcGateReachable(Database db, int homeOrbit, int destinationOrbit)
+        {
+            int from = Shop.SystemOf(db, homeOrbit), destination = Shop.SystemOf(db, destinationOrbit);
+            var source = db.Systems.Find(system => system.index == from);
+            var target = db.Systems.Find(system => system.index == destination);
+            if (source?.jumpRoutesTo == null || source.jumpRoutesTo.Count == 0 ||
+                target?.jumpRoutesTo == null || target.jumpRoutesTo.Count == 0) return false;
+            var pending = new Queue<int>();
+            var seen = new HashSet<int> { from };
+            pending.Enqueue(from);
+            while (pending.Count > 0)
+            {
+                int node = pending.Dequeue();
+                if (node == destination) return true;
+                var links = db.Systems.Find(s => s.index == node)?.jumpRoutesTo;
+                if (links == null) continue;
+                foreach (int link in links)
+                    if (seen.Add(link)) pending.Enqueue(link);
+            }
+            return false;
         }
 
         static bool SameNpcActivityRoute(NpcActivity.Route a, NpcActivity.Route b) =>

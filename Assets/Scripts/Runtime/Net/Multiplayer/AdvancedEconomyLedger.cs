@@ -1439,7 +1439,7 @@ namespace GoF2Remake.Multiplayer
 
         internal static bool ReceiveNpcOre(int station, int item, string route, long delivered)
         {
-            if (!Active || LocalActive || WritesBlocked || delivered <= 0 ||
+            if (!Active || WritesBlocked || delivered <= 0 ||
                 ModAdvancedEconomy.At(station)?.TryGetValue(item, out var rule) != true) return false;
             Load();
             if (readFailed) return false;

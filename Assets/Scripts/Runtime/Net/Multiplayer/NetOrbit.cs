@@ -42,6 +42,7 @@ namespace GoF2Remake.Multiplayer
 
         SpaceLevel level;
         bool localFreight;
+        bool npcActivityAtEntry;
         internal static NetOrbit LocalFreightOrbit { get; private set; }
         readonly Dictionary<int, Target> asteroids = new Dictionary<int, Target>();
         readonly Dictionary<Target, int> asteroidIndex = new Dictionary<Target, int>();
@@ -61,7 +62,7 @@ namespace GoF2Remake.Multiplayer
         public int Station => level != null && level.Layout != null ? level.NetOrbitId : -1;   // an arena: the match's own id
         /// <summary>The orbit's system race (a remote kill's standing, Standing.ApplyKill).</summary>
         public int SystemRace => level != null && level.Traffic != null ? level.Traffic.SystemRace : -1;
-        bool Authority => level != null && level.NetAuthority;
+        bool Authority => level != null && (localFreight || level.NetAuthority);
 
         /// <summary>NetProxy: a mission ship's role in this player's freelance mission (FreelanceOrbit.RoleFlags).</summary>
         public int MissionRole(NpcShip ship) => level != null && level.FreelanceOrbit != null ? level.FreelanceOrbit.RoleFlags(ship) : 0;
@@ -76,13 +77,16 @@ namespace GoF2Remake.Multiplayer
         internal void SetupLocalFreight(SpaceLevel spaceLevel)
         {
             level = spaceLevel;
+            npcActivityAtEntry = Settings.NpcActivityEnabled;
             localFreight = true;
             LocalFreightOrbit = this;
+            if (Settings.NpcActivityEnabled) AddField(level.Asteroids, 0);
         }
 
         public void Setup(SpaceLevel spaceLevel)
         {
             level = spaceLevel;
+            npcActivityAtEntry = Settings.NpcActivityEnabled;
             Current = this;
             AddField(level.Asteroids, 0);
             var mission = level.FreelanceOrbit;
@@ -515,7 +519,12 @@ namespace GoF2Remake.Multiplayer
         bool changingInstance;
         void Update()
         {
-            if (localFreight) { UpdateLocalFreight(); return; }
+            if (localFreight)
+            {
+                if (AdvancedEconomyLedger.LocalActive) UpdateLocalFreight();
+                UpdateLocalNpcActivity();
+                return;
+            }
             var state = NetState.Instance;
             if (state == null || !state.IsSpawned) return;
             // A squad membership change invalidates this scene's orbit identity. Rebuild the local simulation;
@@ -904,33 +913,27 @@ namespace GoF2Remake.Multiplayer
             else if (!Authority && runner == me) level.TakeOverNetAuthority();
         }
 
+        float localNpcActivityAt;
+
+        void UpdateLocalNpcActivity()
+        {
+            if (!npcActivityAtEntry || level.Traffic == null || level.Traffic.IsStoryOrbit || Time.time < localNpcActivityAt) return;
+            localNpcActivityAt = Time.time + 2f;
+            foreach (var ship in level.Traffic.Ships)
+                if (ship != null && NpcActivity.IsTag(ship.Spec.eventTag))
+                    LocalNpcActivity.Observe(ship, Station);
+            ApplyNpcActivityRoster(Station, LocalNpcActivity.Roster(Station));
+        }
+
         float npcActivityRequestAt;
-        bool? hasNpcActivityConfig;
         readonly Dictionary<int, (NpcShip ship, NpcActivity.Task job)> npcActivityOrders = new Dictionary<int, (NpcShip, NpcActivity.Task)>();
 
         void RequestNpcActivity(NetState state)
         {
-            if (!Authority || level.Traffic == null || level.Traffic.IsStoryOrbit ||
+            if (!npcActivityAtEntry || !Authority || level.Traffic == null || level.Traffic.IsStoryOrbit ||
                 NetState.RunnerOf(Station) != NetPlayer.Local || Time.unscaledTime < npcActivityRequestAt) return;
             npcActivityRequestAt = Time.unscaledTime + 5f;
-            if (!hasNpcActivityConfig.HasValue)
-            {
-                hasNpcActivityConfig = false;
-                foreach (var mod in Modding.ModManager.Active)
-                {
-                    try
-                    {
-                        if (!mod.Source.Exists(NetState.NpcActivityOptions)) continue;
-                        hasNpcActivityConfig = true;
-                        break;
-                    }
-                    catch (System.Exception e) when (Modding.ModFileException.IsFileError(e) || e is System.UnauthorizedAccessException)
-                    {
-                        Debug.LogWarning($"{mod.Id}: {NetState.NpcActivityOptions}: {e.Message}");
-                    }
-                }
-            }
-            if (hasNpcActivityConfig == true || TrafficPlan.ManagedAmbientTraffic) state.RequestNpcActivityRpc(Station);
+            state.RequestNpcActivityRpc(Station);
         }
 
         internal void ApplyNpcActivityRoster(int orbit, List<NpcActivityView> roster)
@@ -987,7 +990,12 @@ namespace GoF2Remake.Multiplayer
                     race = view.Race, ship = view.Ship, eventTag = view.Tag,
                     name = view.Name, position = level.Layout.Unplace(GamePosition(at)), route = route, noLoot = true
                 }, Quaternion.LookRotation(direction), view.Hull / 100f);
-                if (npc != null) { ships[view.Tag] = npc; spawned = true; }
+                if (npc != null)
+                {
+                    ships[view.Tag] = npc;
+                    spawned = true;
+                    if (localFreight) npc.Target.Died += _ => LocalNpcActivity.Observe(npc, Station, true);
+                }
             }
 
             foreach (var view in roster)
@@ -1082,7 +1090,7 @@ namespace GoF2Remake.Multiplayer
 
         void LateUpdate()
         {
-            if (level == null || localFreight) return;
+            if (level == null) return;
             visibleNpcMining.Clear();
             foreach (var pair in npcMiningAssignments)
             {

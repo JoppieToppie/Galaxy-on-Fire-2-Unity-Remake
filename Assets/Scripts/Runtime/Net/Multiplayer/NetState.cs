@@ -449,6 +449,7 @@ namespace GoF2Remake.Multiplayer
         /// own and reaches nobody of that squad.</summary>
         sealed class MissionRecord
         {
+            public int supplyStation = -1, supplyItem = -1, activityPirate, pirateOrbit = -1;
             public readonly HashSet<ulong> members = new HashSet<ulong>();
             public int reward, wager, amount, clientRace;
             public bool ended;   // its result went out (two members delivering at once: the second is dropped)

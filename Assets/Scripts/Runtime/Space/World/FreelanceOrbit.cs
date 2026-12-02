@@ -535,6 +535,7 @@ namespace GoF2Remake.World
                 case MissionType.PirateHunting:
                 {
                     var at = HasField ? level.Layout.asteroidCentre : CreateRoute(Random.Range(2, 4)).points[0];
+                    if (mission.activityPirate != 0) break;
                     int n = (int)(((int)(df * 5f) + 2) * hc);
                     for (int i = 0; i < n; i++) Spawn(Standing.Pirate, at + Jitter(), s => s.asleep = true);
                     MarkRoute(at);
@@ -843,6 +844,7 @@ namespace GoF2Remake.World
 
         bool Won()
         {
+            if (mission.activityPirate != 0) return GameHooks.LocalPirateDefeated?.Invoke(mission.activityPirate) == true;
             switch (mission.type)
             {
                 case MissionType.Recovery:
@@ -868,6 +870,7 @@ namespace GoF2Remake.World
 
         bool Failed()
         {
+            if (mission.activityPirate != 0 && !Settings.NpcActivityEnabled) return true;
             switch (mission.type)
             {
                 case MissionType.Recovery:

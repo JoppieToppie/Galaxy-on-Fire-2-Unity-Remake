@@ -241,7 +241,20 @@ namespace GoF2Remake.Data
             var m = Mission;
             switch (m.type)
             {
-                case MissionType.Purchase: Shop.RemoveFromCargo(m.good, m.amount); break;
+                case MissionType.Purchase:
+                    Shop.RemoveFromCargo(m.good, m.amount);
+                    if (m.dynamicPurchase && !NetSession.Active)
+                    {
+                        var stock = Session.RecentStations.Find(s => s.station == m.target);
+                        if (stock != null)
+                        {
+                            var row = stock.items.Find(i => i.item == m.good);
+                            if (row == null) Shop.InsertStock(stock, new ItemStack(m.good, m.amount));
+                            else row.amount += m.amount;
+                        }
+                        GameHooks.StockItemChanged?.Invoke(m.target, m.good, m.amount, 0);
+                    }
+                    break;
                 case MissionType.Passenger: Session.PassengersDelivered += m.status == -1 ? 0 : Session.Passengers; break;
                 case MissionType.Courier: Session.ContainersDelivered += m.amount; break;
                 case MissionType.StolenGoods: Shop.RemoveFromCargo(Documents, 1); break;
