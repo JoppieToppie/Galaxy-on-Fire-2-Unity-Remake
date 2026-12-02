@@ -43,6 +43,12 @@ namespace GoF2Remake.Data
         /// (World.TrafficGate). Per game, part of the remake extras (off in a vanilla game); in multiplayer the rules of the
         /// game running the orbit's traffic count.</summary>
         public static bool GateTraffic { get => Modding.ModContent.RemakeFeatureEnabled("disableGateTraffic") && HasSavedRule(SavedGameRules.GateTraffic); set => SetSavedRule(SavedGameRules.GateTraffic, value); }
+        static bool NpcActivityDefault => Modding.ModContent.RemakeFeatureValue("npcActivityAmbientTraffic", 0) == 1;
+        public static bool NpcActivityEnabled
+        {
+            get => GameHooks.SessionRule != null && GameHooks.SessionRule(R.NpcActivity, out bool on) ? on : !NetSession.Active && GetBool("npcActivityEnabled", NpcActivityDefault);
+            set => SetRule(R.NpcActivity, "npcActivityEnabled", value);
+        }
         public static int RandomEncounters { get => Mathf.Clamp(Mathf.RoundToInt(Get("randomEncounters", 2)), 0, 3); set => Set("randomEncounters", Mathf.Clamp(value, 0, 3)); }
         public static int ModShipTraffic { get => Mathf.Clamp(Mathf.RoundToInt(Get("modShipTraffic", 2)), 0, 3); set => Set("modShipTraffic", Mathf.Clamp(value, 0, 3)); }
         public static float ModShipTrafficChance => ModShipTraffic switch { 1 => 0.1f, 2 => 0.25f, 3 => 0.5f, _ => 0f };
@@ -268,6 +274,7 @@ namespace GoF2Remake.Data
             if (GetBool("es2Aiming", false)) m |= R.Es2Aiming;
             if (GetBool("es2NpcFlight", false)) m |= R.Es2NpcFlight;
             if (GetBool("smepFighterAi", false)) m |= R.SmepFighterAi;
+            if (GetBool("npcActivityEnabled", NpcActivityDefault)) m |= R.NpcActivity;
             if (HasSavedRule(SavedGameRules.DerelictWrecks)) m |= R.DerelictWrecks;
             return R.WithDogfight(R.WithCollision(m, LocalCollision), LocalDogfight);
         }

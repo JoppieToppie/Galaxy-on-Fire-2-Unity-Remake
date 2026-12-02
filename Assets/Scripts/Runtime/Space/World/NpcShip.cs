@@ -646,6 +646,10 @@ namespace GoF2Remake.World
             SetupRole(spec);   // remake mods: its traffic role (NpcShipRoles)
             SetupDogfight(spec, database);   // remake option: GoF3's way of fighting (NpcShipDogfight)
             Target.displayName = !string.IsNullOrEmpty(spec.name) ? spec.name : spec.nameText >= 0 ? Localization.Get(spec.nameText) : null;
+            // Authored names still take precedence for missions, encounters and special ships.
+            if (Target.displayName == null && TrafficPlan.ManagedAmbientTraffic &&
+                spec.group != NpcGroup.Wingman && !IsStructure(spec) && !spec.deadButSelectable && !spec.eventWreck && !spec.derelict)
+                Target.displayName = AgentGenerator.RandomName(spec.race, UnityEngine.Random.value < 0.5f);
             // Modified: a ship or story station one docks at (DockingShip) stays an ordinary ship on the radar, plated
             // "<race> NN%", its name the docking target's alone (a player's
             // comparison with the original: the Supernova freighters).

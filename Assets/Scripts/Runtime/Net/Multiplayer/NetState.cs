@@ -383,6 +383,7 @@ namespace GoF2Remake.Multiplayer
             if (Instance == this) { Instance = null; NetProfileClient.ClearIdentitySetup(); }
             retryWarSaveAt = 0f;
             FlushFactionWar();
+            FlushNpcActivity();
             AdvancedEconomyLedger.Flush(force: true);
             NpcFactionWar.SetNetworkCampaign(null);
             playerStationJson = "";
@@ -448,6 +449,8 @@ namespace GoF2Remake.Multiplayer
         /// own and reaches nobody of that squad.</summary>
         sealed class MissionRecord
         {
+            public int activityResponse;
+            public int supplyStation = -1, supplyItem = -1, activityPirate, pirateOrbit = -1;
             public readonly HashSet<ulong> members = new HashSet<ulong>();
             public int reward, wager, amount, clientRace;
             public bool ended;   // its result went out (two members delivering at once: the second is dropped)
@@ -526,6 +529,8 @@ namespace GoF2Remake.Multiplayer
             if ((sweepTimer -= Time.unscaledDeltaTime) > 0f) return;
             sweepTimer = SweepSeconds;
             TickFactionWar();
+            TickNpcActivity();
+            TickNpcResponses();
             FlushFactionWar();
             NetFactions.RefreshPiracyFlags();
             TickPiracyDeaths();

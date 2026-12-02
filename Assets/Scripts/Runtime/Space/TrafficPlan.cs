@@ -203,6 +203,15 @@ namespace GoF2Remake.Flight
             return fm != null && fm.type == MissionType.Informer && fm.target == station && !Session.InformerFailed;
         }
 
+        public static bool ManagedAmbientTraffic => Settings.NpcActivityEnabled;
+
+        public static bool NpcPirateException(int station) => station == Valkyrie.Station;
+
+        public static bool ManagedAmbientOrbit(int station, SystemData system) =>
+            ManagedAmbientTraffic && system != null && station != Session.VoidOrbit &&
+            station != 10 && (station < 100 || station > 104 || NpcPirateException(station)) && station != 108 &&
+            (NpcPirateException(station) || (system.jumpRoutesTo?.Count > 0 && !Modding.ModWorld.NoTraffic(system.index)));
+
         public static List<SpawnSpec> Build(Database db, int station, SystemData system, Vector3 playerGame = default, Vector3? wormholeGame = null)
         {
             var list = new List<SpawnSpec>();
@@ -389,6 +398,14 @@ namespace GoF2Remake.Flight
             {
                 AddConvoy(list, sysRace, local);
                 return list;
+            }
+
+            if (ManagedAmbientOrbit(station, system) && !informer)
+            {
+                local = jumpers = baseEscorts = 0;
+                if (!voidRaid) raiders = freighters = 0;
+                terran = vossk = carrier = false;
+                modCapital = -1;
             }
 
             // 1 local fighters around one point in front of the station

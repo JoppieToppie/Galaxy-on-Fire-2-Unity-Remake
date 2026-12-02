@@ -30,7 +30,7 @@ namespace GoF2Remake.Multiplayer
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static class NetNews
     {
-        public enum Kind { Breaking, Territory, War, Arena, Defense, Faction, Galnet, Pilot, StationAnnouncement, StationBroadcast, FactionBroadcast, Commerce, Freight }
+        public enum Kind { Breaking, Territory, War, Arena, Defense, Faction, Galnet, Pilot, StationAnnouncement, StationBroadcast, FactionBroadcast, Commerce, Freight, NpcActivity }
 
         public sealed class Item
         {
@@ -53,7 +53,7 @@ namespace GoF2Remake.Multiplayer
         internal const string FreightDistressPrefix = "Distress call received from ";
         public const int OfficialCooldownSeconds = 300;
 
-        [Serializable] class SavedItem { public long id, time; public int kind, station; public string text = "", actor, authority; }
+        [Serializable] class SavedItem { public long id, time; public int kind, station; public string text = "", actor, authority, stationKey; }
         [Serializable] class SavedCooldown { public string authority; public long until; }
         [Serializable] class SavedList
         {
@@ -104,7 +104,15 @@ namespace GoF2Remake.Multiplayer
                     var saved = JsonUtility.FromJson<SavedList>(File.ReadAllText(path));
                     if (saved?.items != null)
                         foreach (var s in saved.items)
-                            serverItems.Add(new Item { id = s.id, time = s.time, kind = (Kind)Mathf.Clamp(s.kind, 0, (int)Kind.Freight), station = s.station, text = s.text ?? "", actor = s.actor, authority = s.authority });
+                        {
+                            if (s == null) continue;
+                            var kind = (Kind)Mathf.Clamp(s.kind, 0, (int)Kind.NpcActivity);
+                            int station = s.station;
+                            if (kind == Kind.NpcActivity && !string.IsNullOrEmpty(s.stationKey) &&
+                                !GoF2Remake.Modding.ModWorld.TryResolveStation(s.stationKey, out station)) continue;
+                            serverItems.Add(new Item { id = s.id, time = s.time, kind = kind, station = station,
+                                text = s.text ?? "", actor = s.actor, authority = s.authority });
+                        }
                     if (saved?.officialCooldowns != null)
                         foreach (var c in saved.officialCooldowns)
                             if (c != null && !string.IsNullOrEmpty(c.authority) && c.until > UnixNow) officialCooldowns[c.authority] = c.until;
@@ -134,8 +142,30 @@ namespace GoF2Remake.Multiplayer
         internal static bool NeedsDestinationCopy(int incidentSystem, int destinationSystem) =>
             destinationSystem >= 0 && destinationSystem != incidentSystem;
 
-        static bool VisibleAt(Item item, int station) =>
+        internal static bool VisibleAt(Item item, int station) =>
+            item.kind == Kind.NpcActivity ? SameStation(item.station, station) :
             item.kind != Kind.Freight || VisibleInSystem(item.kind, FreightSystem(item.station), FreightSystem(station));
+
+        internal static bool SameStation(int eventStation, int viewerStation) =>
+            eventStation >= 0 && eventStation == viewerStation;
+
+        internal static void NpcDelivery(int station, int item, int amount)
+        {
+            if (amount > 0)
+                Post(Kind.NpcActivity, $"{amount} t of {GameNames.Item(item)} delivered to the station market.",
+                    station, $"alife-delivery:{station}:{item}", 600f);
+        }
+
+        internal static void NpcCargoLost(NpcActivity.Route route, int incidentOrbit, int amount)
+        {
+            if (route.OreItem >= 0 && amount > 0)
+                Post(Kind.NpcActivity, $"An inbound delivery of {amount} t of {GameNames.Item(route.OreItem)} was lost.",
+                    route.HomeOrbit, $"alife-cargo-loss:{route.HomeOrbit}:{route.OreItem}", 300f);
+        }
+
+        internal static void NpcLoss(int station, string pilot, string outcome) =>
+            Post(Kind.NpcActivity, $"{outcome} in local orbit: {pilot}.",
+                station, $"alife-loss:{station}:{outcome}", 300f);
 
         // The incident and destination market are affected; no transit-only systems.
         internal static void PostFreight(string text, int incident, int destination)
@@ -166,10 +196,18 @@ namespace GoF2Remake.Multiplayer
             serverItems.RemoveAll(i => now - i.time > MaxAgeSeconds);
             serverItems.Sort((a, b) => a.time.CompareTo(b.time));
             var freightCounts = new Dictionary<int, int>();
+            var activityCounts = new Dictionary<int, int>();
             int globalCount = 0;
             for (int i = serverItems.Count - 1; i >= 0; i--)
             {
                 var item = serverItems[i];
+                if (item.kind == Kind.NpcActivity)
+                {
+                    activityCounts.TryGetValue(item.station, out int activityCount);
+                    if (item.station < 0 || activityCount >= SendOnJoin) serverItems.RemoveAt(i);
+                    else activityCounts[item.station] = activityCount + 1;
+                    continue;
+                }
                 if (item.kind != Kind.Freight)
                 {
                     if (++globalCount > Keep) serverItems.RemoveAt(i);
@@ -194,7 +232,7 @@ namespace GoF2Remake.Multiplayer
             return NetProfiles.Write(path, JsonUtility.ToJson(saved, true));
         }
 
-        static SavedItem ToSaved(Item i) => new SavedItem { id = i.id, time = i.time, kind = (int)i.kind, station = i.station, text = i.text, actor = i.actor, authority = i.authority };
+        static SavedItem ToSaved(Item i) => new SavedItem { id = i.id, time = i.time, kind = (int)i.kind, station = i.station, text = i.text, actor = i.actor, authority = i.authority, stationKey = i.kind == Kind.NpcActivity ? DestinationKey(i.station) : null };
 
         internal static long OfficialReadyUtc(string authority) => authority != null && officialCooldowns.TryGetValue(authority, out long until) ? until : 0;
 
@@ -232,9 +270,11 @@ namespace GoF2Remake.Multiplayer
         /// item per raid, per station...). False = not posted (no session, or throttled).</summary>
         public static bool Post(Kind kind, string text, int station = -1, string throttleKey = null, float throttleSeconds = 0f)
         {
-            if ((int)kind < 0 || (int)kind > (int)Kind.Freight) return false;
+            if ((int)kind < 0 || (int)kind > (int)Kind.NpcActivity) return false;
             if (!IsServer) return LocalPublishingAllowed && PostLocal(kind, text, station, throttleKey, throttleSeconds);
             if (kind == Kind.Freight && FreightSystem(station) < 0) return false;
+            if (kind == Kind.NpcActivity && (station < 0 || NetGame.Db?.Stations.Exists(s => s.index == station) != true))
+                return false;
             text = Clean(kind, Safe(text));
             if (text.Length == 0) return false;
             long now = UnixNow;
@@ -247,7 +287,7 @@ namespace GoF2Remake.Multiplayer
             serverItems.Add(item);
             Prune();
             Save();
-            if (kind == Kind.Freight)
+            if (kind == Kind.Freight || kind == Kind.NpcActivity)
             {
                 string packed = Pack(item);
                 foreach (var pilot in NetPlayer.All)
@@ -268,18 +308,28 @@ namespace GoF2Remake.Multiplayer
             foreach (var pilot in NetPlayer.All)
                 if (pilot != null && pilot.IsSpawned && pilot.OwnerClientId == client) { station = pilot.Station; break; }
             var selected = new List<Item>();
-            int global = 0, local = 0;
+            int global = 0, local = 0, activity = 0;
             for (int i = serverItems.Count - 1; i >= 0; i--)
             {
                 var item = serverItems[i];
                 if (!VisibleAt(item, station)) continue;
-                if (item.kind == Kind.Freight) { if (local++ >= SendOnJoin) continue; }
+                if (item.kind == Kind.NpcActivity) { if (activity++ >= SendOnJoin) continue; }
+                else if (item.kind == Kind.Freight) { if (local++ >= SendOnJoin) continue; }
                 else if (global++ >= SendOnJoin) continue;
                 selected.Add(item);
             }
             NetState.Instance.SendNews(client, "", true);
             for (int i = selected.Count - 1; i >= 0; i--)
                 NetState.Instance.SendNews(client, Pack(selected[i]), false);
+        }
+
+        internal static void SendStationActivity(ulong client, int station)
+        {
+            if (!IsServer || station < 0) return;
+            Prune();
+            foreach (var item in serverItems)
+                if (item.kind == Kind.NpcActivity && VisibleAt(item, station))
+                    NetState.Instance.SendNews(client, Pack(item), false);
         }
 
         /// <summary>/news clear: the list emptied, for everyone.</summary>
@@ -367,7 +417,7 @@ namespace GoF2Remake.Multiplayer
             var p = (packed ?? "").Split(new[] { '|' }, 5);
             if (p.Length < 5 || !long.TryParse(p[0], out long id) || !int.TryParse(p[1], out int kind) || !int.TryParse(p[2], out int station)
                 || !long.TryParse(p[3], out long time)) return null;
-            var newsKind = (Kind)Mathf.Clamp(kind, 0, (int)Kind.Freight);
+            var newsKind = (Kind)Mathf.Clamp(kind, 0, (int)Kind.NpcActivity);
             return new Item { id = id, kind = newsKind, station = station, time = time, text = Clean(newsKind, p[4]) };
         }
 
@@ -377,11 +427,22 @@ namespace GoF2Remake.Multiplayer
             if (reset) items.Clear();
             var item = string.IsNullOrEmpty(packed) ? null : Unpack(packed);
             if (item != null && !items.Exists(i => i.id == item.id)) items.Add(item);
+            long now = UnixNow;
+            items.RemoveAll(i => i.kind == Kind.NpcActivity && now - i.time > MaxAgeSeconds);
             items.Sort((a, b) => b.time.CompareTo(a.time));
             int global = 0, local = 0;
+            var activityCounts = new Dictionary<int, int>();
             for (int i = 0; i < items.Count;)
             {
-                bool overflow = items[i].kind == Kind.Freight ? ++local > SendOnJoin : ++global > Keep;
+                var current = items[i];
+                bool overflow;
+                if (current.kind == Kind.NpcActivity)
+                {
+                    activityCounts.TryGetValue(current.station, out int count);
+                    overflow = count >= SendOnJoin;
+                    activityCounts[current.station] = count + 1;
+                }
+                else overflow = current.kind == Kind.Freight ? ++local > SendOnJoin : ++global > Keep;
                 if (overflow) items.RemoveAt(i); else i++;
             }
             Changed?.Invoke();
@@ -392,7 +453,7 @@ namespace GoF2Remake.Multiplayer
         static readonly (string label, string color)[] Kickers =
         {
             ("BREAKING", "#ff5a4f"), ("TERRITORY", "#f5a524"), ("WAR", "#ff7a1a"), ("ARENA", "#38bdf8"),
-            ("DEFENCE", "#4ade80"), ("FACTIONS", "#c084fc"), ("GALNET", "#e2e8f0"), ("PILOTS", "#94a3b8"), ("STATION ANNOUNCEMENT", "#67e8f9"), ("STATION BROADCAST", "#e4ba78"), ("FACTION BROADCAST", "#c084fc"), ("COMMERCE", "#f5a524"), ("LOCAL FREIGHT", "#f5a524"),
+            ("DEFENCE", "#4ade80"), ("FACTIONS", "#c084fc"), ("GALNET", "#e2e8f0"), ("PILOTS", "#94a3b8"), ("STATION ANNOUNCEMENT", "#67e8f9"), ("STATION BROADCAST", "#e4ba78"), ("FACTION BROADCAST", "#c084fc"), ("COMMERCE", "#f5a524"), ("LOCAL FREIGHT", "#f5a524"), ("LOCAL ACTIVITY", "#67e8f9"),
         };
 
         /// <summary>The session's news for the ticker (rich text, each item followed by NewsTicker.Separator), "" = none:
@@ -448,14 +509,14 @@ namespace GoF2Remake.Multiplayer
         static string DestinationKey(int station) => GoF2Remake.Modding.ModWorld.StationKey(station) ??
             station.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
-        static bool StationScoped(Kind kind) => kind == Kind.Freight || kind == Kind.StationAnnouncement;
+        static bool StationScoped(Kind kind) => kind == Kind.Freight || kind == Kind.StationAnnouncement || kind == Kind.NpcActivity;
 
         static bool LocalVisible(LocalNewsItem item, string station) =>
             !StationScoped((Kind)item.kind) || item.station == station;
 
         static void PruneLocal(LocalNewsList list, long now)
         {
-            list.items.RemoveAll(i => i == null || i.kind < 0 || i.kind > (int)Kind.Freight ||
+            list.items.RemoveAll(i => i == null || i.kind < 0 || i.kind > (int)Kind.NpcActivity ||
                 string.IsNullOrEmpty(i.text) || now - i.time > MaxAgeSeconds ||
                 StationScoped((Kind)i.kind) && string.IsNullOrEmpty(i.station));
             // Items are inserted newest-first; preserve order for same-second headlines.
@@ -514,7 +575,7 @@ namespace GoF2Remake.Multiplayer
             int count = 0;
             foreach (var item in ReadLocalNews().items)
             {
-                if (item == null || item.kind < 0 || item.kind > (int)Kind.Freight ||
+                if (item == null || item.kind < 0 || item.kind > (int)Kind.NpcActivity ||
                     !LocalVisible(item, key) || now - item.time > TickerHours * 3600f) continue;
                 if (count++ >= TickerItems) break;
                 var kind = (Kind)item.kind;

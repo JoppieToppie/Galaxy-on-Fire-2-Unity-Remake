@@ -422,7 +422,9 @@ namespace GoF2Remake.Multiplayer
                 if (LocalParticipates(station) && ModAdvancedEconomy.At(station)?.TryGetValue(item, out var rule) == true && ModAdvancedEconomy.Eligible(db, item))
                 {
                     var balance = AdvancedEconomyLedger.Get(station, rule);
+                    int before = balance.Amount;
                     AdvancedEconomyLedger.Set(station, rule, balance.Amount + delta, balance.Resale + delta);
+                    if (price > 0) LocalNpcActivity.RecordSupplyTrade(station, item, balance.Amount - before);
                 }
                 return;
             }
@@ -670,6 +672,23 @@ namespace GoF2Remake.Multiplayer
         static bool LocalParticipates(int station) => !Shop.UsesPlayerMarketplace(station) && !KaamoClub.StorageAt(station) &&
             (ModAdvancedEconomy.SimulateUnvisitedStations || Session.VisitedStations.Contains(station) || station == Session.StationIndex);
 
+        internal static bool RefreshEmergencySupply(NpcResponseBoard board, Database database, Func<int, bool> docked)
+        {
+            const int deliveryWindow = 120;
+            bool local = AdvancedEconomyLedger.LocalActive;
+            bool enabled = ModAdvancedEconomy.RegionalTrade && AdvancedEconomyLedger.Active &&
+                (local || (NetProfiles.Enabled && ModAdvancedEconomy.DynamicPricing && AdvancedEconomyLedger.CanJournal &&
+                    !NetPlayerStations.ProfileWritesBlocked));
+            float now = local ? Time.time : Time.unscaledTime;
+            bool Market(int station) => enabled && !Shop.UsesPlayerMarketplace(station) && !KaamoClub.StorageAt(station) &&
+                (local ? LocalParticipates(station) : ModAdvancedEconomy.SimulateUnvisitedStations || stocks.ContainsKey(station));
+            int secondsToEconomy = nextEconomyTick <= 0 ? ModAdvancedEconomy.TickSeconds : Mathf.CeilToInt(Mathf.Max(0, nextEconomyTick - now));
+            var soon = enabled ? AdvancedEconomyLedger.IncomingForSupply(database, Market, deliveryWindow, secondsToEconomy) :
+                new Dictionary<(int, int), int>();
+            int dispatch = AdvancedEconomyLedger.IndependentFreightClock ? ModAdvancedEconomy.FreightDispatchSeconds : ModAdvancedEconomy.TickSeconds;
+            return board.RefreshSupply(database, now, Math.Max(deliveryWindow, dispatch), Market, docked, soon);
+        }
+
         static void ApplyLocalStock(StationStock stock)
         {
             if (stock == null || !LocalParticipates(stock.station)) return;
@@ -750,6 +769,9 @@ namespace GoF2Remake.Multiplayer
                     return p;
                 }
                 var changed = new HashSet<int>();
+                if (dispatchDue || economyDue) AdvancedEconomyLedger.TickLife(db);
+                if (freightDue) AdvancedEconomyLedger.TickMining(db, Participates, changed);
+                if (economyDue) AdvancedEconomyLedger.PrepareMiningBatches(db, Participates);
                 var diagnosticTimer = economyDue || dispatchDue ? System.Diagnostics.Stopwatch.StartNew() : null;
                 int diagnosticRows = 0, diagnosticShort = 0, diagnosticEmpty = 0;
                 long diagnosticNetFlow = 0;
@@ -760,7 +782,7 @@ namespace GoF2Remake.Multiplayer
                     {
                         if (!ModAdvancedEconomy.Eligible(db, rule.Item)) continue;
                         var balance = AdvancedEconomyLedger.Get(station, rule);
-                        int next = rule.Advance(balance.Amount, ModAdvancedEconomy.Production, ModAdvancedEconomy.Consumption, Pressure(station));
+                        int next = rule.Advance(balance.Amount, ModAdvancedEconomy.Production && AdvancedEconomyLedger.LifeAllowsProduction(db, station, rule.Item), ModAdvancedEconomy.Consumption, Pressure(station));
                         diagnosticRows++;
                         if (next < rule.Target) diagnosticShort++;
                         if (next == 0) diagnosticEmpty++;
@@ -1081,6 +1103,9 @@ namespace GoF2Remake.Multiplayer
         /// Buy all / Sell all, Hangar.EndBatch). Returns the units done: a purchase gets only what the row still has (another
         /// pilot may have bought some first); the caller refuses the rest.</summary>
         /// 'vatUnits' = the bought units that carry a faction station's VAT: not those players sold into the row (resale).
+        internal static int HostStockAmount(int station, int item) =>
+            Get(station).items.Find(row => row.item == item)?.amount ?? 0;
+
         internal static int HostItem(int station, int item, int delta, out int vatUnits)
         {
             vatUnits = 0;

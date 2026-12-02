@@ -61,6 +61,7 @@ namespace GoF2Remake.Multiplayer
             new Rule { key = SessionCrew, flag = "-nocrew", label = "Crew pilots from the bars", fallback = true },
             new Rule { key = SessionFacilities, flag = "-nofacilities", label = "Station facilities", fallback = true },
             new Rule { key = FactionBounties, flag = "-nofactionbounties", label = "Faction bounties on players", fallback = true },
+            new Rule { key = SessionRules.NpcActivity, flag = "-alife", label = "A-Life and dynamic lounge jobs", fallback = false },
             new Rule { key = SmepFighterAi, flag = "-smepfighterai", label = "SMEP 6DOF fighter AI", fallback = false },
         };
 

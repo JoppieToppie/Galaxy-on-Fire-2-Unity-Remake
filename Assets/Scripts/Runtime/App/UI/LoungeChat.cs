@@ -133,6 +133,19 @@ namespace GoF2Remake.Data
                 if (!a.known) Session.AgentsTalkedTo++;
                 a.accepted = a.known = true;
             }
+            if (!a.accepted && a.mission?.activityResponse == null &&
+                (a.offer == AgentOffer.Mission || a.offer == AgentOffer.Purchase) &&
+                AgentGenerator.ActivityResponseMission(a, station,
+                    a.offer == AgentOffer.Purchase ? ActivityResponseKind.EmergencySupply : (ActivityResponseKind?)null) is FreelanceMission response)
+            {
+                a.mission = response;
+                a.textIds = PickTextIds(a);
+            }
+            if (!a.accepted && a.HasMission && !Freelance.DynamicOfferCurrent(db, a.mission))
+            {
+                a.mission = AgentGenerator.CreateMission(db, a, station, a.offer == AgentOffer.Purchase);
+                a.textIds = PickTextIds(a);
+            }
             if (!a.known)
             {
                 Session.AgentsTalkedTo++;
@@ -312,7 +325,7 @@ namespace GoF2Remake.Data
             switch (a.offer)
             {
                 case AgentOffer.Mission:
-                    return a.HasMission ? MissionText(a.mission, Id(4)) : "";
+                    return a.HasMission ? (a.mission.activityResponse?.Briefing(db) ?? MissionText(a.mission, Id(4))) : "";
                 case AgentOffer.SmallTalk:
                 {
                     int line = Id(3) >= 0 ? Id(3) : 824;
@@ -332,7 +345,7 @@ namespace GoF2Remake.Data
                 case AgentOffer.Purchase:
                 {
                     var m = a.mission;
-                    return T(Id(3) >= 0 ? Id(3) : 777).Replace("#Q", m.amount.ToString()).Replace("#P", ItemInfo.ItemName(m.good)).Replace("#C", C(m.reward));
+                    return m.activityResponse?.Briefing(db) ?? T(Id(3) >= 0 ? Id(3) : 777).Replace("#Q", m.amount.ToString()).Replace("#P", ItemInfo.ItemName(m.good)).Replace("#C", C(m.reward));
                 }
                 case AgentOffer.Crew:
                 {

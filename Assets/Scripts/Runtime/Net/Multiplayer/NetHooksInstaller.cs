@@ -54,7 +54,22 @@ namespace GoF2Remake.Multiplayer
             GameHooks.RenownBonus = () => NetWorldClient.RenownBonus;
 
             GameHooks.SquadAcceptRefusal = NetMissions.AcceptRefusal;
-            GameHooks.MissionAccepted = NetMissions.OnAccepted;
+            GameHooks.MissionAccepted = mission =>
+            {
+                if (NetGame.Active) NetMissions.OnAccepted(mission);
+                else LocalNpcActivity.Claim(mission);
+            };
+            GameHooks.ActivityResponsesAt = station => NetGame.Active
+                ? NetState.Instance?.ActivityResponsesAt(station) : LocalNpcActivity.Offers(station);
+            GameHooks.ActivityResponseProgress = id => NetGame.Active
+                ? NetState.Instance?.ActivityProgress(id) ?? 0 : LocalNpcActivity.Progress(id);
+            GameHooks.LocalActivityResponseEnded = LocalNpcActivity.Finish;
+            GameHooks.LocalPirateThreat = station => NetGame.Active
+                ? NetState.Instance?.NpcRaidPressure(station) ?? default
+                : LocalNpcActivity.RaidThreat(station);
+            GameHooks.LocalPirateDefeated = tag => NetGame.Active
+                ? NetState.Instance?.NpcPirateDefeated(tag) == true
+                : LocalNpcActivity.PirateDefeated(tag);
             GameHooks.MissionShared = NetMissions.Share;
             GameHooks.CanDeliver = NetMissions.CanDeliver;
             GameHooks.SplitReward = NetMissions.SplitReward;
@@ -88,7 +103,11 @@ namespace GoF2Remake.Multiplayer
 
             GameHooks.StockShared = NetStock.Shared;
             GameHooks.StockEntered = NetStock.OnEnterStation;
-            GameHooks.BeforeSave = NetStock.SaveLocal;
+            GameHooks.BeforeSave = () =>
+            {
+                LocalNpcActivity.Save();
+                NetStock.SaveLocal();
+            };
             GameHooks.AdvancedPricedItem = NetStock.ManagedPricing;
             GameHooks.AdvancedEconomyActive = () => AdvancedEconomyLedger.Active;
             GameHooks.AdvancedEconomyStockAmount = (station, rule) => AdvancedEconomyLedger.Get(station, rule).Amount;
@@ -201,11 +220,12 @@ namespace GoF2Remake.Multiplayer
             SpaceHooks.GateJumped = NetPlayer.AnnounceGateJump;   // an NPC through the gate (TrafficGate)
             SpaceHooks.ProxiesProvider = () => Object.FindObjectsByType<NetProxy>();
             SpaceHooks.CratesProvider = () => Object.FindObjectsByType<NetCrate>();
+            SpaceHooks.NpcActivityTargetPosition = tag => (NetOrbit.Current ?? NetOrbit.LocalFreightOrbit)?.NpcActivityTargetPosition(tag);
             SpaceHooks.SharedOrbitProvider = () => NetGame.Active ? NetOrbit.Current : null;
             SpaceHooks.LevelBuilt = level =>
             {
                 if (NetGame.Active) level.gameObject.AddComponent<NetOrbit>().Setup(level);
-                else if (AdvancedEconomyLedger.LocalActive && !Modding.ModBuilder.Active)
+                else if ((AdvancedEconomyLedger.LocalActive || Settings.NpcActivityEnabled) && !Modding.ModBuilder.Active)
                     level.gameObject.AddComponent<NetOrbit>().SetupLocalFreight(level);
             };
             SpaceHooks.StationBuilt = level => { if (NetGame.Active) level.gameObject.AddComponent<NetHangar>().Setup(level); };

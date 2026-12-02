@@ -80,6 +80,8 @@ namespace GoF2Remake.Multiplayer
                 !NetGuard.InOrbit(client, orbit) || NetArena.IsArenaOrbit(orbit)) return;
             if (ships && RunnerOf(orbit)?.OwnerClientId == client)
             {
+                var life = AdvancedEconomyLedger.LifeManifest(orbit);
+                if (life != null) LifeManifestRpc(orbit, epoch, life, RpcTarget.Single(client, RpcTargetUse.Temp));
                 var manifest = AdvancedEconomyLedger.FreightManifest(orbit);
                 if (manifest != null) FreightManifestRpc(orbit, epoch, initial, manifest, RpcTarget.Single(client, RpcTargetUse.Temp));
             }
@@ -89,6 +91,12 @@ namespace GoF2Remake.Multiplayer
                 var manifest = AdvancedEconomyLedger.FreightWreckManifest(orbit);
                 if (manifest != null) FreightWreckManifestRpc(orbit, epoch, manifest, RpcTarget.Single(client, RpcTargetUse.Temp));
             }
+        }
+
+        [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
+        void LifeManifestRpc(int orbit, uint epoch, string manifest, RpcParams rpc = default)
+        {
+            if (NetOrbit.Current?.Station == orbit) NetOrbit.Current.ReceiveLifeManifest(epoch, manifest);
         }
 
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
@@ -138,6 +146,7 @@ namespace GoF2Remake.Multiplayer
             ulong client = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Request) || !NetGuard.Station(station)) return;   // no lists for made-up stations
             StockRpc(station, NetStock.HostGet(station), RpcTarget.Single(client, RpcTargetUse.Temp));
+            SendNpcResponseOffers(client, station);
         }
         /// <summary>A player bought (-1, for 'price') or sold (+1) one unit of an item at 'station', docked there; a unit no
         /// longer there goes back.</summary>
@@ -198,7 +207,11 @@ namespace GoF2Remake.Multiplayer
                     result = NetStock.HostPricedTrade(client, station, item, units, buy, quote, sequence, out delta, out credits,
                         compactValidated: compact);
                     dirtyStock.Add(station);
-                    if (delta != 0) NetStock.AddSystemMarketRefreshes(dirtyStock);
+                    if (delta != 0)
+                    {
+                        RecordSupplyTrade(client, station, item, -delta);
+                        NetStock.AddSystemMarketRefreshes(dirtyStock);
+                    }
                 }
                 else
                 {

@@ -30,6 +30,29 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void ActivityNewsIsVisibleOnlyAtTheAffectedStation()
+        {
+            var item = new NetNews.Item { kind = NetNews.Kind.NpcActivity, station = 78 };
+            Assert.IsTrue(NetNews.VisibleAt(item, 78));
+            Assert.IsFalse(NetNews.VisibleAt(item, 79));
+            Assert.IsFalse(NetNews.VisibleAt(item, -1));
+            item.station = -1;
+            Assert.IsFalse(NetNews.VisibleAt(item, -1));
+            Assert.AreEqual(NetNews.Kind.NpcActivity, NetNews.Unpack($"1|{(int)NetNews.Kind.NpcActivity}|78|1|Local activity").kind);
+        }
+
+        [Test]
+        public void LocalActivityNewsDoesNotLeakThroughTheTicker()
+        {
+            Assert.IsTrue(NetNews.Post(NetNews.Kind.NpcActivity, "Local A-Life report", 78));
+            Assert.IsFalse(NetNews.Post(NetNews.Kind.NpcActivity, "Unscoped A-Life report"));
+            Assert.IsTrue(NetNews.Post(NetNews.Kind.War, "Existing fleet news", 78));
+            StringAssert.Contains("Local A-Life report", NetNews.Ticker(78));
+            StringAssert.DoesNotContain("Local A-Life report", NetNews.Ticker(70));
+            StringAssert.Contains("Existing fleet news", NetNews.Ticker(70));
+        }
+
+        [Test]
         public void SafeTextHasNoTags()
         {
             Assert.AreEqual("‹b›Bob‹/b›", NetNews.Safe("<b>Bob</b>"));

@@ -188,6 +188,11 @@ namespace GoF2Remake.Multiplayer
             return share;
         }
 
+        public static void CompleteEmergencySupply(FreelanceMission mission)
+        {
+            if (InSession && Held(mission)) NetState.Instance.MissionResultRpc(mission.netId, Success, 0);
+        }
+
         /// <summary>Freelance.Fail: failed for the squad; a lost Challenge's wager is shared like the reward. Returns this
         /// player's part of 'wager' (all of it solo).</summary>
         public static int Failed(FreelanceMission m, int wager)
@@ -203,7 +208,25 @@ namespace GoF2Remake.Multiplayer
         internal static void OnRefused(long netId, string reason)
         {
             NetChat.Notice(reason);
-            if (Freelance.Active && Freelance.Mission.netId == netId) Freelance.Discard();
+            if (Freelance.Active && Freelance.Mission.netId == netId)
+            {
+                var refused = Freelance.Mission;
+                if (refused.dynamicPurchase || refused.activityPirate != 0 || refused.activityResponse != null)
+                {
+                    Session.Credits += Freelance.UpFrontCost(refused);
+                    var stock = Session.RecentStations.Find(s => s.station == refused.clientStation);
+                    var agent = stock?.agents.Find(a => a != null && a.accepted && a.name == refused.clientName &&
+                        (refused.activityResponse != null ? a.mission?.activityResponse?.id == refused.activityResponse.id :
+                         refused.dynamicPurchase ? a.mission?.dynamicPurchase == true :
+                         a.mission?.activityPirate == refused.activityPirate));
+                    if (agent != null)
+                    {
+                        agent.accepted = false;
+                        agent.mission = AgentGenerator.CreateMission(NetGame.Db, agent, refused.clientStation, agent.offer == AgentOffer.Purchase);
+                    }
+                }
+                Freelance.Discard();
+            }
         }
 
         /// <summary>The Missions window's Discard: in a squad it ends the mission for everyone.</summary>

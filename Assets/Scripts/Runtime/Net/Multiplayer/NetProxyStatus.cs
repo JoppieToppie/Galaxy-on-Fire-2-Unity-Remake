@@ -29,6 +29,7 @@ namespace GoF2Remake.Multiplayer
         public int roleFlags;
         public ulong killer;
         public byte routeIndex;
+        public ushort miningAsteroid; // seeded asteroid index + 1, or zero when the beam is off
         public ushort empMs;       // the EMP recovery left (x 10 ms)
 
         public bool Has(byte flag) => (flags & flag) != 0;
@@ -54,11 +55,12 @@ namespace GoF2Remake.Multiplayer
             s.SerializeValue(ref killer);
             s.SerializeValue(ref routeIndex);
             s.SerializeValue(ref empMs);
+            s.SerializeValue(ref miningAsteroid);
         }
 
         public bool Equals(NetProxyStatus o) => race == o.race && relation == o.relation && hull == o.hull && shield == o.shield && shieldCooldown == o.shieldCooldown && radius == o.radius
             && flags == o.flags && life == o.life && cloak == o.cloak && stealItem == o.stealItem && stealAmount == o.stealAmount
-            && roleFlags == o.roleFlags && killer == o.killer && routeIndex == o.routeIndex && empMs == o.empMs;
+            && roleFlags == o.roleFlags && killer == o.killer && routeIndex == o.routeIndex && empMs == o.empMs && miningAsteroid == o.miningAsteroid;
 
         public override bool Equals(object obj) => obj is NetProxyStatus o && Equals(o);
         public override int GetHashCode() => race ^ hull << 8 ^ flags << 24 ^ life << 28;

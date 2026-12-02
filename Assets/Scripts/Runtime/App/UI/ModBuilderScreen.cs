@@ -1071,7 +1071,7 @@ namespace GoF2Remake.UI
             var box = rightGroups[(int)ModBuilder.Kind.AdvancedEconomy];
             box.Clear();
             Heading(box, T("mbAdvancedEconomy", "Advanced economy"));
-            Segments(box, null, new[] { "General", "Production", "Freight", "Pricing", "Routes" }, economyTab,
+            Segments(box, null, new[] { "General", "Production", "Freight", "Pricing", "Routes", "A-Life" }, economyTab,
                 v => { economyTab = v; ShowAdvancedEconomyRules(); });
             var scroll = Add(box, new ScrollView(ScrollViewMode.Vertical), "mbv-picker-scroll");
             var rules = Project.AdvancedEconomyRules;
@@ -1087,6 +1087,19 @@ namespace GoF2Remake.UI
                 Flag("saveInventory", "Save stock across persistent server restarts");
                 Flag("simulateUnvisitedStations", "Simulate unvisited configured stations");
                 Note(scroll, "Only explicitly configured commodities are managed. Unconfigured shops retain vanilla behavior.");
+            }
+            if (economyTab == 5)
+            {
+                Flag("persistentNpcLife", "Persistent NPC life (requires physical freight and saved inventory)");
+                Option("lifePatrolsPerOrbit", "Patrols per orbit before population scaling", 2, 0, 8);
+                Option("lifeReplacementSeconds", "NPC replacement delay (seconds)", 300, 60, 86400);
+                Flag("lifeMining", "Persistent miners supply local ore production", true);
+                Option("lifeMiningTravelSeconds", "Abstract mining haul/return time (seconds)", 60, 10, 600);
+                Option("lifePirateCrewsPerBase", "Persistent pirate crews per base", 2, 0, 8);
+                Option("lifeEscortReward", "Dynamic freight escort reward (credits; 0 disables)", 5000, 0, 1000000);
+                Option("lifeEscortSeconds", "Consecutive escort duration (seconds)", 20, 5, 300);
+                Option("lifeEscortRangeKm", "Escort range (km)", 3, 1, 15);
+                Note(scroll, "Existing physical freight registrations are retained. Persistent patrols replace ordinary local traffic, miners haul actual managed ore, and finite pirate crews pursue real freight shipments. Military fleet reinforcement is unchanged.");
             }
             if (economyTab == 2)
             {

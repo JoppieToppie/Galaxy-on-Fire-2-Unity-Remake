@@ -4216,3 +4216,44 @@ The 16 classes describe ship roles and broad handling expectations; they are **n
 The additional classes were deliberate additions to the original fourteen: **Stealth Fighter** (Scimitar) and **Scout** (Betty, Wasp). Other accepted corrections include VoidX remaining Heavy Fighter, Gryphon remaining Heavy Fighter, Nuyang II and Hernstein as Privateers, Dark Angel as Heavy Privateer, and Cronus as Light Privateer. Stealth Bomber remains unassigned. The Frigate class remains available even where no hull is assigned in the reviewed roster. The Corvette is a Cruiser, not a Frigate or Privateer.
 
 These assignments are mod data decisions, not automatic base-game classifications. A mod that wants these classifications must explicitly set `shipClass` on its ship entries.
+
+## Persistent NPC activity
+
+With matching custom multiplayer builds, an active mod can provide `text/npc-activity.json`:
+
+```json
+{
+  "enabled": true,
+  "routes": [
+    { "home": 37, "mine": 38, "faction": "terran", "raiders": "pirates" }
+  ]
+}
+```
+
+An eligible route occasionally recruits a named miner and escort. The group mines, returns with its ore, and repairs at home. If a raider faction is configured, it can intercept the group on the return leg. Set `patrol` to true for faction patrols, which follow their route and can fight but generate no ore. Lost pilots are replaced with new identities. Station and faction references can use original IDs or mod keys. Restart the server after editing routes. Profile-enabled servers keep the simulation in `npc-activity.json` in their profile directory.
+
+Each route advances one step per minute, even with nobody in the system. In occupied orbits, the orbit runner flies the named ships and the server records their hull loss and deaths. An interception resolved in live flight replaces the background combat roll. Miners approach an asteroid and show the same mining beams, impact sparks, and ore-chunk effects as the player. Every player in the orbit sees the same asteroid being worked. These effects do not deplete the asteroid or award cargo to players. The server still computes the NPC's ore yield.
+
+Set a route's optional `oreItem` to an item ID or mod key to supply the home station's Advanced Economy inventory. The station must have an inventory rule for the item. The station takes as much as it has room for and pending ore rolls forward. Leave the field out to track ore only in the NPC activity ledger. Keep route identities and ore mappings stable on a running world.
+
+Use **Options > Gameplay > A-Life simulation** in single-player or when hosting. The host rule applies to all players. Dedicated servers use `-alife` or the `alife` server option. A-Life defaults to off unless a mod sets `npcActivityAmbientTraffic` to 1 in `text/remake_features.json` for local play and player-hosted sessions. Traffic changes on the next orbit visit. The server recruits named patrols, raiders, and, when the economy does not exclusively supply them, haulers. System population, no-traffic rules, local and raider factions, and orbit ownership influence recruitment. With gate traffic enabled, pilots can relocate through configured system links. Their current orbit and hull are restored on profile-enabled servers.
+
+Scripted missions, faction-war fleets, and economy shipments retain their own spawn and progression rules. Unnamed scripted ships receive a pilot name while the setting is active. In single-player, the roster persists in the save.
+Eligible inhabited orbits in gate-connected systems start with at least two living pilots and replace losses. Set `npcActivityMinimumPopulation` in `text/remake_features.json` to change the floor (1–8). A-Life respects zero population and no-traffic settings. Herjaza is the isolated pirate exception. Ambient transfers follow existing system gate links and cannot drain an orbit below its minimum. Configured mining and patrol routes require a round-trip gate path. A group visits each intermediate gate and saves its progress between hops.
+
+Space Lounge supply jobs request ore, commodities, or equipment based on shortages at the station. Completed orders add the goods to the station stock. Local A-Life raiders can also generate pirate hunts that track a specific persistent pilot and finish when that pilot is defeated. When you enter the orbit, the hunt marks the last reported position of the target. Lounge offers are checked against current conditions before acceptance.
+In an occupied orbit, a nearby A-Life combat patrol can intercept a raid on a miner or hauler. The raider engages the responding patrol while the civilian can continue its job. Background simulation resolves the same kind of interception when no player is watching. The patrol can take damage or be defeated.
+
+A-Life mining pilots choose from the Privateer Hernstein and Velasco and the Midorian Nuyang II. A hull must still have at least 75 t of cargo capacity and cost no more than 750,000 credits in the active database. Escorts and patrols use their faction fighter pools.
+A-Life news is exact-station local. Market deliveries and lost cargo appear at the destination market. Combat reports appear at the station whose orbit was affected. Existing news categories keep their original distribution.
+
+
+Space Lounge response jobs are published at their issuing stations when A-Life is enabled. The host owns the job board and observes progress in multiplayer. Each job can be reserved by one pilot or squad.
+
+- **Patrol relief** opens when a patrol is shifted and leaves a gap. Cover the marked area for 45 seconds, then dock to finish. The station can recruit a replacement patrol.
+- **Recover lost shipment** tracks the amount of ore lost and the incident orbit. Approach the marked debris to secure the load, then dock at its destination to put it back into station stock.
+- **Scout a replacement route** holds a replacement miner for a limited time following a loss. Survey the marked area for 20 seconds and report to the station to release the replacement.
+- **Escort mining ship** tracks the actual threatened miner. Spend 20 seconds within 2 km of it and meet the shipment at its home station. The job pays after that shipment arrives.
+- **Inspect inbound freighter** is offered at the destination of a physical Advanced Economy shipment that has been delayed for at least 30 seconds or is at 75% hull or below. Spend 15 seconds within 1 km of the actual ship and file a report at the destination. The report appears in that station's news.
+- **Clear the shipping lane** opens when an active A-Life raider is in the path of a physical shipment carrying goods its destination needs. The pilot or squad that accepts the job must destroy the identified raider and report to the destination station.
+- **Emergency supply request** opens when a station has remained below half its commodity stock target for at least two minutes and through a normal dispatch interval, after counting shipments expected within the next two minutes. The station withdraws an unclaimed request when enough supply is due. Accept in the Space Lounge and sell the requested amount at the issuing market. Partial sales count, and purchases at that market during the contract offset those sales. The station receives the goods, and the pilot or squad earns a bonus on top of the normal sale price. In multiplayer, the host verifies sales through persistent Advanced Economy pricing.

@@ -14,7 +14,7 @@ namespace GoF2Remake.Data
                             DogfightOriginal = "dogfightoriginal", DogfightEvery = "dogfightevery", Es2Aiming = "es2aiming",
                             DogfightEs2 = "dogfightes2", Es2NpcFlight = "es2flight", DerelictWrecks = "derelicts", NpcMissiles = "npcmissiles",
                             NpcShields = "npcshields", BeamAimPlayers = "beamaimpvp", SystemScaling = "systemscaling", CareerPerks = "careerperks",
-                            SessionMedals = "medals", SessionCrew = "crew", SessionFacilities = "facilities", FactionBounties = "factionbounties", SmepFighterAi = "smepfighterai";
+                            SessionMedals = "medals", SessionCrew = "crew", SessionFacilities = "facilities", FactionBounties = "factionbounties", SmepFighterAi = "smepfighterai", NpcActivity = "alife";
 
         /// <summary>Remake (the GoF3 roadmap's G6; ES2's added 2026-11-06): how NPC fighters fight (Settings.NpcDogfight,
         /// Flight.Gof3Dogfight / Es2Dogfight), three rules: DogfightOriginal = GoF2's everywhere, DogfightEvery = GoF3's for every

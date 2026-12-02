@@ -266,3 +266,47 @@ Titles are literal plain text, single-line, 1–64 characters after trimming. Th
 ### Local shipment broadcasts
 
 Distress radio popups and station news reports remain confined to the incident system. Delay and resumed-travel news reaches the incident and destination market systems; raid outcomes reach the incident system and also the destination if cargo was lost. Systems merely along the route and the already-debited origin receive no extra notice. If both affected locations share a system, publish only once. Freight reports use a separate history of up to 15 entries per system (subject to ordinary expiry), and system changes refresh the ticker with local history and sector news. Old global freight reports are removed on load because their recorded station was the destination rather than the incident. Other news categories retain existing scope.
+
+
+## A-Life: persistent freight registrations
+
+Physical freight now assigns each pilot/ship a persistent registration, separate from the
+per-shipment event tag. The registration is displayed on the freighter's lock plate and
+stored with its active assignment, including the number of completed trips. On complete
+successful delivery, the pilot docks at the destination and becomes available for a
+subsequent shipment from that station after a 30-second turnaround. The configured fleet
+selection still determines the required race and hull; a matching idle registration is
+reused before creating a new one. A new assignment starts with a repaired hull and a new
+job tag. No cargo, stock, raid or reward state carries over to the next job.
+
+Idle registrations are stored in the existing economy snapshot and station transaction
+journal, using stable station, race and hull keys. Old snapshots without registrations are
+migrated as active ships are resolved. Duplicate active/idle identities are rejected before
+journal application. Destroyed ships are never returned to the pool. Completely stolen or
+abstractly lost cargo terminates that assignment without parking the pilot. The idle roster
+is capped at 4096 entries; if full, a completed registration retires instead of adding an
+unbounded record. This is a freight-specific A-Life foundation, not a general NPC population
+simulator or an empty repositioning system. All of this is gated by existing physical freight
+and persistence settings; it does not alter vanilla traffic or scripted NPCs.
+
+
+### Persistent ambient patrols and mining assignments
+
+Opt in with `"persistentNpcLife": true` in `advanced-economy.json` alongside physical freight, regional trade and saved persistent inventory. `lifePatrolsPerOrbit` (default 2, 0–8 before the system population multiplier, maximum 16), `lifeReplacementSeconds` (default 300, 60–86400), and `lifeMining` (default true) control the assignments. Patrol registrations, hull damage and casualty cooldowns are server-owned and saved in the existing journal. Replacements are commissioned only after the cooldown and while the orbit is empty. Ordinary local patrols are replaced up to the roster quota after a manifest arrives; named, wanted and scripted traffic is retained. Miners are assigned to real asteroid fields with configured production of local ores. Destroying the miner pauses managed production of those ores until replacement. This models mining delivery at economy ticks rather than physically depleting asteroid cargo; it does not generate extra stock. The roster is capped at 8192 records. Matching client and server builds are required. Military fleet reinforcement is unchanged.
+
+
+### Persistent pirate crews
+
+`lifePirateCrewsPerBase` (default 2, 0–8) enables finite crews at pirate bases when persistent NPC life and freight raids are enabled. A crew's stable registration, three individual pilots, ship models, hull damage, casualties, location and home are journaled. Crews move one gate-connected leg at a time toward eligible actual shipments in systems with pirate activity. A crew can attack only one shipment at a time. Existing freight raid combat, loss, rescue and salvage systems handle the assignment. Surviving pirates return to base for repairs and replacement of lost crew members; a completely destroyed crew receives a new group identity after the replacement cooldown. Travelling and refitting between raids are abstract; crew members materialize during real freight raids. Setting the crew count to 0 retains the legacy raid generator. Military reinforcement behavior is not changed.
+
+
+### Dynamic escort contracts and mission hooks
+
+`lifeEscortReward` (default 5000 credits, 0 disables), `lifeEscortSeconds` (default 20), and `lifeEscortRangeKm` (default 3) configure automatic, per-leg escort contracts for actual physical freight. Eligible nearby pilots receive an offer over radio. Remain within range for the configured consecutive server pulses and until a safe completed leg; rewards are split among qualified escorts and journaled exactly once per leg through the existing freight reward settlement. Pirates, hostile pilots, and pilots who steal that shipment's cargo are disqualified. Leaving range resets the observation streak; unfinished observation streaks are not saved. Existing rescue payments remain independent. Dynamic intercept/salvage gameplay uses the actual shipment and raid state rather than a duplicate spawned target. This initial contract is accepted by proximity, not a separate lounge mission entry.
+
+Host/local Lua listeners may use `aLifeFreightDispatched(tag, source, destination, amount)`, `aLifeFreightDeparted(tag, orbit, nextOrbit)`, `aLifeFreightDelivered(tag, source, destination)`, `aLifeFreightDestroyed(tag, orbit, amount)`, `aLifeFreightRaidStarted(tag, orbit, raidTag)`, `aLifeFreightRaidResolved(tag, orbit, outcome, lostAmount)`, `aLifeFreightEscorted(tag, orbit, participantCount)`, and `aLifeActorDestroyed(tag, orbit, role, race)` (role 1 patrol, 2 miner). These are live lifecycle notifications, not an additional durable reward API; scripts must not pay the native contract a second time.
+
+
+### Mining cargo lifecycle (A-Life refinement)
+
+Managed local ore output now passes through a persisted extraction → loaded haul → unloading → return cycle. At an economy tick an idle miner fills a manifest from the configured local ore production quantities and actual stock room; the corresponding legacy production rows do not generate that ore directly. A loaded miner must reach the station before the ledger deposits its cargo, and a full shop retains the remaining cargo aboard. An empty orbit progresses on `lifeMiningTravelSeconds` (default 60, 10–600); an occupied orbit uses the runner's actual miner pose and pauses if its proxy is missing or EMP-disabled. Returning ships become available for their next extraction tick only after reaching the field. Destroying the miner loses its undelivered ore and starts its normal replacement cooldown. Asteroid depletion, mining-beam visuals and miner salvage are not simulated by this initial implementation. The Mod Builder Advanced economy > A-Life page exposes all life configuration controls. Additional live mission hooks: `aLifeMiningHaulStarted(tag, station, amount)` and `aLifeMiningDelivered(tag, station, amount)`.

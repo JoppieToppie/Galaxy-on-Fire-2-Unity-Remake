@@ -9,6 +9,120 @@ namespace GoF2Remake.Tests
     public class AdvancedEconomyTests
     {
         [Test]
+        public void MiningSnapshotRequiresAnActiveHaulerAndUniqueCargo()
+        {
+            const string prefix = "{\"version\":1,\"rows\":[],\"nextLifeTag\":300000001,\"lifeActors\":[";
+            const string miner = "{\"station\":\"1\",\"race\":\"0\",\"ship\":\"15\",\"tag\":300000000,\"role\":2,\"slot\":0,\"hull\":65535,\"replaceAt\":0,\"miningPhase\":1,\"miningSeconds\":60,\"miningCargo\":[{\"item\":\"154\",\"amount\":20}]}";
+            Assert.IsTrue(AdvancedEconomyLedger.ValidateJournalSnapshot(prefix + miner + "]}"));
+            Assert.IsFalse(AdvancedEconomyLedger.ValidateJournalSnapshot(prefix + miner.Replace("\"role\":2", "\"role\":1") + "]}"));
+            Assert.IsFalse(AdvancedEconomyLedger.ValidateJournalSnapshot(prefix + miner.Replace("\"miningPhase\":1", "\"miningPhase\":2") + "]}"));
+            Assert.IsFalse(AdvancedEconomyLedger.ValidateJournalSnapshot(prefix + miner.Replace("\"amount\":20", "\"amount\":0") + "]}"));
+            Assert.IsFalse(AdvancedEconomyLedger.ValidateJournalSnapshot(prefix + miner.Replace("\"amount\":20}", "\"amount\":20},{\"item\":\"154\",\"amount\":1}") + "]}"));
+        }
+
+        [TestCase(60, false, false, 59)]
+        [TestCase(0, false, false, 0)]
+        [TestCase(45, true, false, 45)]
+        public void MiningAbstractCountdownPausesWhenOccupiedAndNotObserved(int previous, bool occupied, bool observed, int expected)
+        {
+            Assert.AreEqual(expected, AdvancedEconomyLedger.MiningTravelRemaining(previous, occupied, observed, 1f));
+        }
+
+        [TestCase(0, true, 20, 1)]
+        [TestCase(19, true, 20, 20)]
+        [TestCase(20, true, 20, 20)]
+        [TestCase(19, false, 20, 0)]
+        public void EscortProgressRequiresConsecutiveServerPulses(int prior, bool present, int required, int expected)
+        {
+            Assert.AreEqual(expected, AdvancedEconomyLedger.EscortSecondsAfterPulse(prior, present, required));
+        }
+
+        [Test]
+        public void EscortJournalRejectsDuplicateDisqualifications()
+        {
+            const string start = "{\"version\":1,\"rows\":[],\"shipments\":[{\"key\":\"s|d|i\",\"amount\":100,\"resale\":0,\"ticks\":1";
+            Assert.IsTrue(AdvancedEconomyLedger.ValidateJournalSnapshot(start + ",\"escortPaid\":true,\"escortExcluded\":[\"a\"]}]}"));
+            Assert.IsFalse(AdvancedEconomyLedger.ValidateJournalSnapshot(start + ",\"escortPaid\":1}]}"));
+            Assert.IsFalse(AdvancedEconomyLedger.ValidateJournalSnapshot(start + ",\"escortExcluded\":[\"a\",\"a\"]}]}"));
+        }
+
+        [Test]
+        public void PirateCrewSnapshotRejectsUnownedRaidAssignments()
+        {
+            const string id = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+            const string member1 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+            const string member2 = "cccccccccccccccccccccccccccccccc";
+            const string member3 = "dddddddddddddddddddddddddddddddd";
+            string crew = "{\"id\":\"" + id + "\",\"home\":\"1\",\"station\":\"2\",\"slot\":0,\"dead\":0,\"returning\":true,\"readyAt\":0,\"members\":[" +
+                "{\"id\":\"" + member1 + "\",\"ship\":\"2\",\"hull\":65535}," +
+                "{\"id\":\"" + member2 + "\",\"ship\":\"2\",\"hull\":65535}," +
+                "{\"id\":\"" + member3 + "\",\"ship\":\"2\",\"hull\":65535}]}";
+            const string start = "{\"version\":1,\"rows\":[],\"shipments\":[";
+            string freight = "{\"key\":\"s|d|i\",\"amount\":100,\"resale\":0,\"ticks\":1,\"freightTag\":100000123,\"orbit\":2,\"raidOrbit\":2,\"raidBase\":200000000,\"raidCrewId\":\"" + id + "\"}";
+            Assert.IsTrue(AdvancedEconomyLedger.ValidateJournalSnapshot(start + "],\"lifePirateCrews\":[" + crew + "]}"));
+            Assert.IsTrue(AdvancedEconomyLedger.ValidateJournalSnapshot(start + freight + "],\"lifePirateCrews\":[" + crew + "]}"));
+            Assert.IsFalse(AdvancedEconomyLedger.ValidateJournalSnapshot(start + freight + "]}"));
+            Assert.IsFalse(AdvancedEconomyLedger.ValidateJournalSnapshot(start + freight + "],\"lifePirateCrews\":[" + crew.Replace(member3, member2) + "]}"));
+            Assert.IsFalse(AdvancedEconomyLedger.ValidateJournalSnapshot(start + freight + "],\"lifePirateCrews\":[" + crew.Replace("\"returning\":true", "\"returning\":false") + "]}"));
+        }
+
+        [TestCase(0f, 2, 0)]
+        [TestCase(0.5f, 2, 1)]
+        [TestCase(1f, 2, 2)]
+        [TestCase(4f, 8, 16)]
+        public void LifePatrolCountRespectsPopulationAndCap(float population, int configured, int expected)
+        {
+            Assert.AreEqual(expected, AdvancedEconomyLedger.LifePatrolCount(population, configured));
+        }
+
+        [Test]
+        public void LifeSnapshotRejectsDuplicateSlotsAndReusedTags()
+        {
+            const string prefix = "{\"version\":1,\"rows\":[],\"nextLifeTag\":300000002,\"lifeActors\":[";
+            const string actor = "{\"station\":\"1\",\"race\":\"0\",\"ship\":\"2\",\"tag\":300000000,\"role\":1,\"slot\":0,\"hull\":65535,\"replaceAt\":0}";
+            Assert.IsTrue(AdvancedEconomyLedger.ValidateJournalSnapshot(prefix + actor + "]}"));
+            Assert.IsFalse(AdvancedEconomyLedger.ValidateJournalSnapshot(prefix + actor + "," + actor + "]}"));
+            Assert.IsFalse(AdvancedEconomyLedger.ValidateJournalSnapshot(prefix + actor + "," + actor.Replace("300000000", "300000001") + "]}"));
+            Assert.IsFalse(AdvancedEconomyLedger.ValidateJournalSnapshot(prefix + actor.Replace("300000000", "300000002") + "]}"));
+            Assert.IsFalse(AdvancedEconomyLedger.ValidateJournalSnapshot(prefix + actor.Replace("65535", "0") + "]}"));
+            Assert.IsTrue(AdvancedEconomyLedger.ValidateJournalSnapshot(prefix + actor.Replace("65535", "0").Replace("\"replaceAt\":0", "\"replaceAt\":1") + "]}"));
+        }
+
+        [Test]
+        public void FreightPilotRosterReusesOnlyAvailableMatchingRegistrationOnce()
+        {
+            var a = new AdvancedEconomyLedger.FreightPilot { Id = "a", Station = "s", Race = "r", Hull = "h", ReadyAt = 10, Trips = 2 };
+            var b = new AdvancedEconomyLedger.FreightPilot { Id = "b", Station = "s", Race = "r", Hull = "h", ReadyAt = 20, Trips = 1 };
+            var c = new AdvancedEconomyLedger.FreightPilot { Id = "c", Station = "other", Race = "r", Hull = "h", ReadyAt = 0, Trips = 1 };
+            var pool = new List<AdvancedEconomyLedger.FreightPilot> { b, c, a };
+            Assert.IsNull(AdvancedEconomyLedger.TakeIdlePilot(pool, "s", "r", "h", 9));
+            Assert.IsNull(AdvancedEconomyLedger.TakeIdlePilot(pool, "s", "wrong", "h", 100));
+            Assert.IsNull(AdvancedEconomyLedger.TakeIdlePilot(pool, "s", "r", "wrong", 100));
+            Assert.AreSame(a, AdvancedEconomyLedger.TakeIdlePilot(pool, "s", "r", "h", 20));
+            Assert.AreEqual(2, a.Trips);
+            Assert.AreSame(b, AdvancedEconomyLedger.TakeIdlePilot(pool, "s", "r", "h", 20));
+            Assert.IsNull(AdvancedEconomyLedger.TakeIdlePilot(pool, "s", "r", "h", 100));
+            Assert.AreSame(c, AdvancedEconomyLedger.TakeIdlePilot(pool, "other", "r", "h", 100));
+        }
+
+        [Test]
+        public void FreightPilotSnapshotRejectsDoubleAssignmentAndInvalidRegistration()
+        {
+            const string id = "1234567890abcdef1234567890abcdef";
+            const string legacy = "{\"version\":1,\"rows\":[],\"shipments\":[]";
+            string parked = "{\"id\":\"" + id + "\",\"station\":\"s\",\"race\":\"0\",\"hull\":\"native\",\"trips\":2,\"readyAt\":0}";
+            string active = "{\"key\":\"s|d|i\",\"amount\":100,\"resale\":0,\"ticks\":1,\"freightTag\":100000123,\"orbit\":1,\"fleetRace\":\"0\",\"fleetHull\":\"native\",\"pilotId\":\"" + id + "\",\"completedTrips\":2}";
+            Assert.IsTrue(AdvancedEconomyLedger.ValidateJournalSnapshot(legacy + "}"));
+            Assert.IsTrue(AdvancedEconomyLedger.ValidateJournalSnapshot(legacy + ",\"idleFreightPilots\":[" + parked + "]}"));
+            Assert.IsFalse(AdvancedEconomyLedger.ValidateJournalSnapshot(legacy + ",\"idleFreightPilots\":[" + parked + "," + parked + "]}"));
+            string busy = "{\"version\":1,\"rows\":[],\"shipments\":[" + active + "]";
+            Assert.IsTrue(AdvancedEconomyLedger.ValidateJournalSnapshot(busy + "}"));
+            Assert.IsFalse(AdvancedEconomyLedger.ValidateJournalSnapshot(busy + ",\"idleFreightPilots\":[" + parked + "]}"));
+            Assert.IsFalse(AdvancedEconomyLedger.ValidateJournalSnapshot(busy.Replace(id, "bad-id") + "}"));
+            Assert.IsFalse(AdvancedEconomyLedger.ValidateJournalSnapshot(busy.Replace("\"completedTrips\":2", "\"completedTrips\":-1") + "}"));
+        }
+
+        [Test]
         public void CompactFleetDigestIsStableAcrossSaveRoundTripAndDetectsChanges()
         {
             var first = new StoredShip(2, 1, new List<int> { 1 });

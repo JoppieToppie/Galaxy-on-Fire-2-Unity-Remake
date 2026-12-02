@@ -710,6 +710,8 @@ namespace GoF2Remake.Multiplayer
         {
             if (IsServer && NetNews.FreightSystem(previous) != NetNews.FreightSystem(current))
                 NetNews.SendAll(OwnerClientId);
+            else if (IsServer && previous != current)
+                NetNews.SendStationActivity(OwnerClientId, current);
         }
 
         public override void OnNetworkSpawn()

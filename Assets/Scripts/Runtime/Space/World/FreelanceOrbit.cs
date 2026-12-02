@@ -471,6 +471,15 @@ namespace GoF2Remake.World
 
         void Build()
         {
+            if (mission.activityResponse is ActivityResponseOffer response)
+            {
+                if (!response.TracksShip)
+                {
+                    MarkRoute(level.Layout.Unplace(OrbitScale.ToGame(response.waypoint)));
+                    PlayerRoute.name = response.Title;
+                }
+                return;
+            }
             float hc = 1f + (Session.Difficulty - 0.5f);
             int d = mission.difficulty;
             float df = d / 10f;
@@ -535,6 +544,7 @@ namespace GoF2Remake.World
                 case MissionType.PirateHunting:
                 {
                     var at = HasField ? level.Layout.asteroidCentre : CreateRoute(Random.Range(2, 4)).points[0];
+                    if (mission.activityPirate != 0) break;
                     int n = (int)(((int)(df * 5f) + 2) * hc);
                     for (int i = 0; i < n; i++) Spawn(Standing.Pirate, at + Jitter(), s => s.asleep = true);
                     MarkRoute(at);
@@ -794,10 +804,46 @@ namespace GoF2Remake.World
             // Multiplayer: the squad plays on while this runner is dead (a result then comes without its dialog).
             bool dead = level.Health != null && level.Health.Dead;
             if (dead && !GoF2Remake.Data.NetSession.Active) return;
-            if (GoF2Remake.Data.NetSession.Active && levelMs < 15000f && LowerRunnerHere()) { Demote(); return; }
+            if (mission.activityResponse == null && GoF2Remake.Data.NetSession.Active && levelMs < 15000f && LowerRunnerHere()) { Demote(); return; }
             if (!level.StartSequenceOver) return;
+            if (mission.activityPirate != 0 && PlayerRoute == null &&
+                SpaceHooks.NpcActivityTargetPosition?.Invoke(mission.activityPirate) is Vector3 raidPosition)
+            {
+                MarkRoute(level.Layout.Unplace(OrbitScale.ToGame(raidPosition)));
+                PlayerRoute.name = Localization.Extra("npcActivityRaidWaypoint", "Pirate patrol");
+                RouteText = EncodeRoute(PlayerRoute);
+                level.Navigation?.SetRoute(PlayerRoute, true);
+            }
             // MGame::OnUpdate: dialogueEvent only once the level clock (MGame+0x48) is past 5000 ms.
             if (!briefed && !dead && levelMs > 5000f && Brief()) return;
+            if (mission.activityResponse is ActivityResponseOffer response)
+            {
+                int progress = GameHooks.ActivityResponseProgress?.Invoke(response.id) ?? -1;
+                if (progress < 0) { if (dead) Resolve(false); else Fail(); return; }
+                if (progress > 0)
+                {
+                    if (PlayerRoute != null)
+                    {
+                        SpaceHooks.Notice?.Invoke("Objective complete. Return to the destination market to finish the contract.");
+                        level.Navigation?.SetRoute(null);
+                        PlayerRoute = null;
+                    }
+                    return;
+                }
+                if (response.TracksShip && SpaceHooks.NpcActivityTargetPosition?.Invoke(response.pilotTag) is Vector3 shipPosition)
+                {
+                    Vector3 point = OrbitScale.ToGame(shipPosition);
+                    if (PlayerRoute?.Waypoint == null)
+                    {
+                        MarkRoute(point);
+                        PlayerRoute.name = response.Title;
+                        PlayerRoute.loop = true;
+                        level.Navigation?.SetRoute(PlayerRoute, true);
+                    }
+                    else PlayerRoute.points[0] = point;
+                }
+                return;
+            }
             if (Failed()) { if (dead) Resolve(false); else Fail(); return; }
             // Level+0x130: the time limit, checked every 5000 ms.
             if (mission.type == MissionType.JunkRemoval && (timeCheckMs += dt) >= 5000f)
@@ -829,7 +875,7 @@ namespace GoF2Remake.World
             int t = mission.type;
             if (t == MissionType.Courier || t == MissionType.Purchase || t == MissionType.Passenger) return false;
             int text = t == MissionType.Challenge ? 372 : t == MissionType.JunkRemoval ? 378 : t == MissionType.Recapture ? -1 : 379 + Random.Range(0, 5);
-            string body = text < 0 ? Recapture.Briefing(mission.good) : Localization.Get(text);
+            string body = mission.activityResponse?.Briefing(level.Database) ?? (text < 0 ? Recapture.Briefing(mission.good) : Localization.Get(text));
             // Remake: Ore Mining's site is far out; the briefing gives its coordinates as the waypoint.
             if (site != null)
                 body += "\n\n" + Localization.Extra("miningSiteBriefing", "The mining plant is at a remote site in this orbit. I've sent you its coordinates: follow the \"Mining site\" waypoint, mine the ore in the asteroid field around the plant and unload it there.");
@@ -843,6 +889,7 @@ namespace GoF2Remake.World
 
         bool Won()
         {
+            if (mission.activityPirate != 0) return GameHooks.LocalPirateDefeated?.Invoke(mission.activityPirate) == true;
             switch (mission.type)
             {
                 case MissionType.Recovery:
@@ -868,6 +915,7 @@ namespace GoF2Remake.World
 
         bool Failed()
         {
+            if (mission.activityPirate != 0 && !Settings.NpcActivityEnabled) return true;
             switch (mission.type)
             {
                 case MissionType.Recovery:

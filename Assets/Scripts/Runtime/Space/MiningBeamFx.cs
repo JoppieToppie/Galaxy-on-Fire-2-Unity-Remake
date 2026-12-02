@@ -54,6 +54,10 @@ namespace GoF2Remake.Flight
         public bool On { get; private set; }
 
         ShipController ship;
+        Transform npcModel;
+        int npcHull;
+        Transform Source => ship != null ? ship.transform : npcModel;
+        Transform MountModel => ship != null && ship.visualModel != null ? ship.visualModel : Source;
         Database db;
         WeaponFx fx;
         Transform root;
@@ -74,6 +78,18 @@ namespace GoF2Remake.Flight
         public void Setup(ShipController controller, Database database, int lookItem)
         {
             ship = controller;
+            SetupLook(database, lookItem, false);
+        }
+
+        public void SetupNpc(Transform model, Database database, int hull)
+        {
+            npcModel = model;
+            npcHull = hull;
+            SetupLook(database, 228, true);
+        }
+
+        void SetupLook(Database database, int lookItem, bool spatial)
+        {
             db = database;
             fx = WeaponFx.Load(lookItem);
             if (fx == null || fx.projectile == null) fx = WeaponFx.Load(228);
@@ -83,7 +99,7 @@ namespace GoF2Remake.Flight
             BuildContact();
             sfx = gameObject.AddComponent<AudioSource>();
             sfx.playOnAwake = false;
-            sfx.spatialBlend = 0f;
+            sfx.spatialBlend = spatial ? 1f : 0f;
             var humClip = assets != null ? assets.repairLoop1 : null;
             if (humClip != null)
             {
@@ -91,7 +107,7 @@ namespace GoF2Remake.Flight
                 hum.clip = Modding.ModSounds.Get(humClip);
                 hum.loop = true;
                 hum.playOnAwake = false;
-                hum.spatialBlend = 0f;
+                hum.spatialBlend = spatial ? 1f : 0f;
             }
         }
 
@@ -108,15 +124,16 @@ namespace GoF2Remake.Flight
         /// <summary>The beams from the outer primary mounts (rebuilt when the hull changes).</summary>
         void BuildBeams()
         {
-            if (beamsFor == Session.ShipIndex && beams.Count > 0) return;
+            int hull = ship != null ? Session.ShipIndex : npcHull;
+            if (beamsFor == hull && beams.Count > 0) return;
             foreach (var b in beams)
             {
                 if (b.core != null) Destroy(b.core.gameObject);
                 foreach (var p in b.pulses) if (p != null) Destroy(p.gameObject);
             }
             beams.Clear();
-            beamsFor = Session.ShipIndex;
-            var mounts = db != null ? db.MountsOf(Session.ShipIndex, 0) : new List<WeaponMount>();
+            beamsFor = hull;
+            var mounts = db != null ? db.MountsOf(hull, 0) : new List<WeaponMount>();
             var points = new List<Vector3>();
             if (mounts.Count > 0)
             {
@@ -235,6 +252,7 @@ namespace GoF2Remake.Flight
         /// sparks at 'contact' (its surface). 'reaching' false = out of range: the beams end in empty space.</summary>
         public void Aim(Vector3 beamEnd, Vector3 contact, Vector3 surfaceNormal, bool reaching)
         {
+            if (Source == null) { Off(); return; }
             BuildBeams();
             if (!On)
             {
@@ -245,7 +263,7 @@ namespace GoF2Remake.Flight
                 if (clip != null) sfx.PlayOneShot(Modding.ModSounds.Get(clip), 0.6f * Settings.SfxVolume);
                 if (hum != null) { hum.volume = 0.55f * Settings.SfxVolume; hum.Play(); }
             }
-            var model = ship.visualModel != null ? ship.visualModel : ship.transform;
+            var model = MountModel;
             float dt = Time.deltaTime * 1000f * TimeExtender.PlayerFactor;
             pulseTimer -= dt;
             bool pulse = pulseTimer <= 0f;
@@ -337,7 +355,7 @@ namespace GoF2Remake.Flight
             // Thrown off the surface first, then pulled in.
             c.lift = (normal + UnityEngine.Random.insideUnitSphere * 0.6f).normalized * UnityEngine.Random.Range(40f, 110f);
             c.t = 0f;
-            c.duration = 0.7f + (ship.transform.position - contact).magnitude / 900f;
+            c.duration = 0.7f + (Source.position - contact).magnitude / 900f;
             c.phase = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
             c.spinAxis = UnityEngine.Random.onUnitSphere;
             c.spinSpeed = UnityEngine.Random.Range(180f, 540f);
@@ -408,7 +426,8 @@ namespace GoF2Remake.Flight
             }
             if (flying.Count == 0 || dt <= 0f) return;
             var camera = Camera.main;
-            var target = ship.transform.position;
+            if (Source == null) return;
+            var target = Source.position;
             for (int i = flying.Count - 1; i >= 0; i--)
             {
                 var c = flying[i];
