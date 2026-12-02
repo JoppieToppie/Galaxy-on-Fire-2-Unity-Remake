@@ -45,7 +45,7 @@ namespace GoF2Remake.EditorTools
             camGo.AddComponent<AudioListener>();
             var camData = camGo.AddComponent<UniversalAdditionalCameraData>();
             camData.renderPostProcessing = true;
-            camData.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+            camData.antialiasing = GoF2Remake.Visuals.ScreenAntialiasing.Disabled ? AntialiasingMode.None : AntialiasingMode.SubpixelMorphologicalAntiAliasing;
             cam.clearFlags = CameraClearFlags.Skybox;
 
             var light = new GameObject("Key light (LIGHT0)").AddComponent<Light>();

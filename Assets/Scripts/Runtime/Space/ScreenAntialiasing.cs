@@ -28,6 +28,8 @@ namespace GoF2Remake.Visuals
         /// at about half brightness in 600, the interface untouched), never with it off. Every camera gets none and the
         /// option's row is hidden; the setting is kept.</summary>
         // shortcut: off for every camera whatever the option says; set false (the row comes back) once a Unity update fixes it.
+        // The scenes' cameras are saved with none too (the Editor flickered in edit mode): rebuild the three scenes then,
+        // their builders put SMAA back (RegisterScene skips cameras saved with none).
         public static readonly bool Disabled = true;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
