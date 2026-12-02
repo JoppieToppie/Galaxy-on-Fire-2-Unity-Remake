@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using GoF2Remake.Data;
+using GoF2Remake.Flight;
 using GoF2Remake.Modding;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
