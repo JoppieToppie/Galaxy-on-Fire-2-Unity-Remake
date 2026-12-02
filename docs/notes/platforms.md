@@ -281,8 +281,20 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   (`GameControls.RecordVideo`, rebindable, any scene, not while typing), the pause menu's Recording page (Start / Stop
   recording, Movie mode, Recorded clips; Start: the menu closes and the game is recorded) or Movie mode's "Record
   takes" (each take a clip named after the movie, no
-  mark) record the game with its sound to an MP4. Windows (player and Editor), Android and Linux; elsewhere
-  `Supported` is false and none of it shows. **One pipeline**: at the end of each frame due (Settings.RecordFrameRates
+  mark; **locked**, 2026-12-02, `Begin(prefix, mark, lockFrames)`: `Time.captureFramerate` and the frame limiter at the
+  clip's rate, V-Sync off, `Bootstrap.ApplyFrameRate` after; every frame of the game is a frame of the clip, its slot
+  `Time.frameCount` from the start, none skipped: the readbacks are waited for when all are in flight; the sound
+  follows the picture's clock: a block over 0.1 s ahead of the frames taken is left out, silence fills when behind,
+  and the saved toast says so when a quarter second was cut, `recBehind`. One take's stop never returned in the
+  Editor (the encoder's worker): most likely no frame had been taken, the Game view not being drawn; a clip without a
+  frame now takes one before stopping. Not reproduced, so not proven)
+  record the game with its sound to an MP4. Windows (player and Editor), Android and Linux; elsewhere
+  `Supported` is false and none of it shows. **Aspect ratio** (2026-12-02, "add aspect ratio settings to the
+  recording"; `Settings.RecordAspect` / `RecordAspects`: Screen, 16:9, 21:9, 4:3, 1:1, 9:16; Options > Graphics and the
+  clips manager): another shape than the screen's records the middle of the screen in that shape
+  (`ClipLibrary.Crop`: the fractions of the screen, the shader's `_Crop`; `Size` and the thumbnail follow), the height
+  setting never above the recorded part's; with the interface recorded the HUD's edges fall outside a narrower shape.
+  **One pipeline**: at the end of each frame due (Settings.RecordFrameRates
   24 / 30 / 60 on a fixed clock of real time; a late frame skips its slot) the picture is the back buffer
   (`ScreenCapture.CaptureScreenshotIntoRenderTexture`: HUD and menus in it) or, with "Record the interface" off, the
   cameras' colour after the post-processing and before the screen-space UI (`RecorderScenePass`, enqueued on every game

@@ -618,6 +618,10 @@ namespace GoF2Remake.UI
                     () => System.Array.ConvertAll(Settings.RecordHeights, h => h == 0 ? X("recordScreen", "Screen") : h + "p"),
                     () => Settings.RecordResolution, i => Settings.RecordResolution = i,
                     () => X("recordResolutionHelp", "The clips' height; never more than the screen's. Higher is sharper and makes bigger files.")));
+                list.Add(Choice("recordAspect", OptionPage.Graphics, () => X("recordAspect", "Recording aspect ratio"), false,
+                    () => System.Array.ConvertAll(Settings.RecordAspectNames, n => n.Length == 0 ? X("recordScreen", "Screen") : n),
+                    () => Settings.RecordAspect, i => Settings.RecordAspect = i,
+                    () => X("recordAspectHelp", "The clips' shape. Screen records all of it; another shape records the middle of the screen in that shape, such as 21:9 for a film look or 9:16 for a phone held upright.")));
                 list.Add(Choice("recordFrameRate", OptionPage.Graphics, () => X("recordFrameRate", "Recording frame rate"), true,
                     () => System.Array.ConvertAll(Settings.RecordFrameRates, f => f + " fps"),
                     () => Settings.RecordFrameRate, i => Settings.RecordFrameRate = i,

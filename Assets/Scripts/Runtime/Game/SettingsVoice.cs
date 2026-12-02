@@ -110,6 +110,11 @@ namespace GoF2Remake.Data
             get => Mathf.Clamp(Mathf.RoundToInt(Get("recordResolution", Application.isMobilePlatform ? 4 : 3)), 0, RecordHeights.Length - 1);
             set => Set("recordResolution", Mathf.Clamp(value, 0, RecordHeights.Length - 1));
         }
+        public static int RecordAspect
+        {
+            get => Mathf.Clamp(Mathf.RoundToInt(Get("recordAspect", 0)), 0, RecordAspects.Length - 1);
+            set => Set("recordAspect", Mathf.Clamp(value, 0, RecordAspects.Length - 1));
+        }
         public static int RecordFrameRate
         {
             get => Mathf.Clamp(Mathf.RoundToInt(Get("recordFrameRate", Application.isMobilePlatform ? 1 : 2)), 0, RecordFrameRates.Length - 1);

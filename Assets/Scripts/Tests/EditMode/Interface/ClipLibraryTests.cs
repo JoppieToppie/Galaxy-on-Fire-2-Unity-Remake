@@ -23,6 +23,24 @@ namespace GoF2Remake.Tests
             Assert.AreEqual(new Vector2Int(1360, 768), ClipLibrary.Size(1366, 768, 0), "rounded down to multiples of 8");
         }
 
+        /// <summary>Settings.RecordAspects: another shape than the screen's is the middle of the screen in that shape.</summary>
+        [Test]
+        public void AnAspectRatioRecordsTheMiddleOfTheScreen()
+        {
+            Assert.AreEqual(Vector2.one, ClipLibrary.Crop(2560, 1440, 0), "Screen: all of it");
+            Assert.AreEqual(Vector2.one, ClipLibrary.Crop(2560, 1440, 1), "16:9 of a 16:9 screen");
+            var wide = ClipLibrary.Crop(2560, 1440, 2);
+            Assert.AreEqual(1f, wide.x, "21:9: the full width");
+            Assert.AreEqual(16f / 21f, wide.y, 1e-4f, "less high");
+            var upright = ClipLibrary.Crop(2560, 1440, 5);
+            Assert.AreEqual(1f, upright.y, "9:16: the full height");
+            Assert.AreEqual(81f / 256f, upright.x, 1e-4f);
+            Assert.AreEqual(new Vector2Int(2520, 1080), ClipLibrary.Size(2560, 1440, 3, 2), "21:9 at 1080p");
+            Assert.AreEqual(new Vector2Int(808, 1440), ClipLibrary.Size(2560, 1440, 0, 5), "9:16 of the screen");
+            Assert.AreEqual(new Vector2Int(1080, 1080), ClipLibrary.Size(2560, 1440, 3, 4), "1:1 at 1080p");
+            Assert.AreEqual(Data.Settings.RecordAspects.Length, Data.Settings.RecordAspectNames.Length);
+        }
+
         [Test]
         public void TheBitrateFollowsTheQuality()
         {

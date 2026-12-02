@@ -23,6 +23,7 @@ Shader "Hidden/GoF2/RecorderYuv"
 
             TEXTURE2D(_MainTex);   // (sampler_LinearClamp: Core.hlsl's)
             float2 _Size;          // the picture's width and height (multiples of 4)
+            float2 _Crop;          // the part of the source recorded, around its middle (an aspect ratio; unset: all of it)
             float _Flip;
             float _Linear;         // 1: the source holds linear colour (the cameras' target, RecorderScenePass)
             float _Hdr;            // 0 SDR, 1 HDR10, 2 SDR from an HDR screen
@@ -63,6 +64,7 @@ Shader "Hidden/GoF2/RecorderYuv"
 
             float3 Sample(float2 imageUv)   // imageUv: x right, y down from the image's top
             {
+                if (_Crop.x > 0.0) imageUv = (imageUv - 0.5) * _Crop + 0.5;
                 float2 uv = float2(imageUv.x, _Flip > 0.5 ? imageUv.y : 1.0 - imageUv.y);
                 return SAMPLE_TEXTURE2D_LOD(_MainTex, sampler_LinearClamp, uv, 0).rgb;
             }

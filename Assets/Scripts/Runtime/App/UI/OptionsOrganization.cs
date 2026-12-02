@@ -109,7 +109,7 @@ namespace GoF2Remake.UI
             // (the main menu's: the HD resources and add-on packs)
             (OptionSection.GraphicsPacks, new[] { "addPack", "hdResourcesWindow", "hdResources" }),
             // (the built-in screen recorder's: last, as its section was added last)
-            (OptionSection.GraphicsRecording, new[] { "recordResolution", "recordFrameRate", "recordQuality", "recordSound", "recordInterface",
+            (OptionSection.GraphicsRecording, new[] { "recordResolution", "recordAspect", "recordFrameRate", "recordQuality", "recordSound", "recordInterface",
                                                       "recordIndicator", "recordedClips" }),
         };
 
