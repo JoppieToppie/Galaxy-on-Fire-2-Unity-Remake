@@ -14,13 +14,14 @@ namespace GoF2Remake.Multiplayer
         public long Expires, HoldUntil, Baseline;
         public long Claim;
         public string Account;
-        public int Progress, Seconds;
+        public int Progress, Seconds, SupplySold;
         public bool Finished;
     }
 
     internal sealed class NpcResponseBoard
     {
         readonly NpcActivity activity;
+        Dictionary<(int station, int item), float> supplyShortSince = new Dictionary<(int, int), float>();
         internal NpcResponseBoard(NpcActivity activity) => this.activity = activity;
         static long Now => DateTimeOffset.UtcNow.ToUnixTimeSeconds();
 
@@ -84,7 +85,7 @@ namespace GoF2Remake.Multiplayer
             if (job == null || job.Claim != claim || claim == 0 || !Resolve(job) ||
                 job.Finished || job.Expires <= Now || job.Progress != 0 || job.Offer.site != orbit) return false;
             var offer = job.Offer;
-            if (offer.kind == ActivityResponseKind.LaneClearance) return false;
+            if (offer.kind == ActivityResponseKind.LaneClearance || offer.kind == ActivityResponseKind.EmergencySupply) return false;
             bool escort = offer.kind == ActivityResponseKind.Escort;
             bool inspection = offer.kind == ActivityResponseKind.FreightInspection;
             if ((escort || inspection) && !escortPosition.HasValue) return false;
@@ -112,6 +113,7 @@ namespace GoF2Remake.Multiplayer
             var job = Find(id);
             if (Progress(id, claim) != 2 || !Resolve(job) || job.Offer.destination != station) return false;
             job.Finished = true;
+            if (job.Offer.kind == ActivityResponseKind.EmergencySupply) job.Expires = Now + 600;
             if (IsFreightResponse(job))
             {
                 job.Expires = Now + 1800;
@@ -132,12 +134,14 @@ namespace GoF2Remake.Multiplayer
             job.Account = null;
             job.Seconds = 0;
             job.Progress = 0;
+            job.SupplySold = 0;
         }
 
         NpcResponseJob Post(ActivityResponseKind kind, int issuer, int site, int destination, int item,
             int amount, int pilotTag = 0, string pilot = null, long baseline = 0)
         {
-            activity.Responses.RemoveAll(job => job.Expires <= Now || (job.Finished && !IsFreightResponse(job)));
+            activity.Responses.RemoveAll(job => job.Expires <= Now || (job.Finished && !IsFreightResponse(job) &&
+                job.Offer.kind != ActivityResponseKind.EmergencySupply));
             if (activity.Responses.Count >= 128 || activity.NextResponseId >= int.MaxValue) return null;
             string siteKey = Key(site), issuerKey = Key(issuer);
             var existing = activity.Responses.Find(job => job.Offer.kind == kind && job.Issuer == issuerKey &&
@@ -182,6 +186,73 @@ namespace GoF2Remake.Multiplayer
 
         static bool IsFreightResponse(NpcResponseJob job) => job.Offer.kind == ActivityResponseKind.FreightInspection ||
             job.Offer.kind == ActivityResponseKind.LaneClearance;
+
+        internal bool RefreshSupply(Database db, float now, int waitSeconds, Func<int, bool> market, Func<int, bool> docked,
+            Dictionary<(int station, int item), int> timelyIncoming)
+        {
+            var previous = supplyShortSince;
+            supplyShortSince = new Dictionary<(int, int), float>();
+            var ready = new Dictionary<(int station, int item), int>();
+            foreach (int station in ModAdvancedEconomy.Stations)
+            {
+                if (!market(station)) continue;
+                foreach (var rule in ModAdvancedEconomy.At(station).Values)
+                {
+                    if (!ModAdvancedEconomy.Eligible(db, rule.Item)) continue;
+                    var key = (station, rule.Item);
+                    int stock = AdvancedEconomyLedger.Get(station, rule).Amount;
+                    timelyIncoming.TryGetValue(key, out int soon);
+                    long projected = (long)stock + soon;
+                    if (projected * 2 >= rule.Target) continue;
+                    if (!previous.TryGetValue(key, out float since)) since = now;
+                    supplyShortSince[key] = since;
+                    if (now - since >= waitSeconds) ready[key] = (int)(rule.Target - projected);
+                }
+            }
+
+            bool changed = false;
+            var posted = new HashSet<int>();
+            var completed = new HashSet<(int, int)>();
+            foreach (var job in activity.Responses)
+            {
+                if (job.Offer.kind != ActivityResponseKind.EmergencySupply || job.Expires <= Now || !Resolve(job)) continue;
+                var key = (job.Offer.station, job.Offer.item);
+                if (job.Finished) { completed.Add(key); continue; }
+                if (job.Claim != 0 || (ready.TryGetValue(key, out int needed) && needed >= job.Offer.amount))
+                    posted.Add(key.station);
+                else { job.Expires = Now; changed = true; }
+            }
+
+            var best = new Dictionary<int, (int item, int needed)>();
+            foreach (var pair in ready)
+            {
+                int station = pair.Key.station, item = pair.Key.item;
+                if (posted.Contains(station) || completed.Contains(pair.Key) || !docked(station)) continue;
+                if (!best.TryGetValue(station, out var last) || pair.Value > last.needed || (pair.Value == last.needed && item < last.item))
+                    best[station] = (item, pair.Value);
+            }
+            foreach (var pair in best)
+            {
+                int station = pair.Key, item = pair.Value.item;
+                var job = Post(ActivityResponseKind.EmergencySupply, station, station, station, item, Math.Min(30, pair.Value.needed));
+                if (job == null) continue;
+                job.Item = Session.ItemRef(item);
+                changed = true;
+            }
+            return changed;
+        }
+
+        // Count only committed trades. Purchases at the issuing market offset sales by the same mission team.
+        internal bool RecordSupplyTrade(int id, long claim, int station, int item, int sold)
+        {
+            if (!Settings.NpcActivityEnabled || claim == 0 || sold == 0 || Progress(id, claim) < 0) return false;
+            var job = Find(id);
+            if (job.Offer.kind != ActivityResponseKind.EmergencySupply || !Resolve(job) ||
+                job.Offer.station != station || job.Offer.item != item) return false;
+            job.SupplySold = (int)Math.Clamp((long)job.SupplySold + sold, -int.MaxValue, int.MaxValue);
+            job.Progress = job.SupplySold >= job.Offer.amount ? 2 : 0;
+            return true;
+        }
 
         internal bool RefreshFreight(Database db, NpcAmbientWorld world)
         {

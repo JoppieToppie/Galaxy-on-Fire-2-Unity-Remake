@@ -139,7 +139,11 @@ namespace GoF2Remake.Multiplayer
                     result = NetStock.HostPricedTrade(client, station, item, units, buy, quote, sequence, out delta, out credits,
                         compactValidated: compact);
                     dirtyStock.Add(station);
-                    if (delta != 0) NetStock.AddSystemMarketRefreshes(dirtyStock);
+                    if (delta != 0)
+                    {
+                        RecordSupplyTrade(client, station, item, -delta);
+                        NetStock.AddSystemMarketRefreshes(dirtyStock);
+                    }
                 }
                 else
                 {

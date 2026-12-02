@@ -188,6 +188,11 @@ namespace GoF2Remake.Multiplayer
             return share;
         }
 
+        public static void CompleteEmergencySupply(FreelanceMission mission)
+        {
+            if (InSession && Held(mission)) NetState.Instance.MissionResultRpc(mission.netId, Success, 0);
+        }
+
         /// <summary>Freelance.Fail: failed for the squad; a lost Challenge's wager is shared like the reward. Returns this
         /// player's part of 'wager' (all of it solo).</summary>
         public static int Failed(FreelanceMission m, int wager)
@@ -217,7 +222,7 @@ namespace GoF2Remake.Multiplayer
                     if (agent != null)
                     {
                         agent.accepted = false;
-                        agent.mission = AgentGenerator.CreateMission(NetGame.Db, agent, refused.clientStation, refused.dynamicPurchase);
+                        agent.mission = AgentGenerator.CreateMission(NetGame.Db, agent, refused.clientStation, agent.offer == AgentOffer.Purchase);
                     }
                 }
                 Freelance.Discard();

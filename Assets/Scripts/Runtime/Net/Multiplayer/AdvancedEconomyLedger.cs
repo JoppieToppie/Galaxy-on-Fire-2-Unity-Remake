@@ -844,6 +844,40 @@ namespace GoF2Remake.Multiplayer
             }
         }
 
+        internal static Dictionary<(int station, int item), int> IncomingForSupply(Database db, Func<int, bool> market,
+            int withinSeconds, int nextEconomySeconds)
+        {
+            Load();
+            var incoming = new Dictionary<(int, int), int>();
+            var graph = AdvancedEconomyRoutes.Cached(db);
+            bool physical = Physical;
+            foreach (var pair in shipments)
+            {
+                var ship = pair.Value;
+                var endpoints = pair.Key.Split('|');
+                if (endpoints.Length != 3 || !ModWorld.TryResolveStation(endpoints[0], out int origin) ||
+                    !ModWorld.TryResolveStation(endpoints[1], out int destination) || !market(origin) || !market(destination)) continue;
+                bool flying = physical && ship.RemainingSeconds >= 0;
+                int start = flying ? ship.Orbit : origin;
+                if (start < 0) continue;
+                int hops = graph.Distance(Shop.SystemOf(db, start), Shop.SystemOf(db, destination));
+                if (hops < 0 || ship.Amount <= 0 || ship.DelayReason != 0 ||
+                    (flying && pendingFreightLosses.ContainsKey((ship.Orbit, ship.FreightTag)))) continue;
+                long eta = flying ? ship.RemainingSeconds + (start == destination ? 0 :
+                    (long)Math.Max(0, hops - 1) * ModAdvancedEconomy.FreightTravelMaxSeconds + ModAdvancedEconomy.FreightUnloadMaxSeconds) :
+                    nextEconomySeconds + (long)Math.Max(0, ship.Ticks - 1) * ModAdvancedEconomy.TickSeconds;
+                if (eta > withinSeconds) continue;
+                var sourceRules = ModAdvancedEconomy.At(origin);
+                var destinationRules = ModAdvancedEconomy.At(destination);
+                if (sourceRules == null || destinationRules == null) continue;
+                foreach (var line in CargoRows(pair.Key, ship))
+                    if (ModContent.TryResolveItem(line.Item, out int item) && sourceRules.ContainsKey(item) &&
+                        destinationRules.ContainsKey(item) && ModAdvancedEconomy.Eligible(db, item))
+                        AdjustIncoming(incoming, destination, item, line.Amount);
+            }
+            return incoming;
+        }
+
         // Only persisted, in-transit shipments are exposed; the amount is a manifest, not a grant.
         internal static string FreightManifest(int orbit)
         {

@@ -523,10 +523,18 @@ namespace GoF2Remake.Data
             return candidates.Count == 0 ? (null, 0) : candidates[R(candidates.Count)];
         }
 
-        public static FreelanceMission ActivityResponseMission(Agent agent, int station)
+        public static FreelanceMission ActivityResponseMission(Agent agent, int station, ActivityResponseKind? kind = null)
         {
             if (!Settings.NpcActivityEnabled || GameHooks.ActivityResponsesAt?.Invoke(station) is not { Count: > 0 } offers)
                 return null;
+            if (kind.HasValue)
+            {
+                var matching = new List<ActivityResponseOffer>();
+                foreach (var offer in offers)
+                    if (offer.kind == kind.Value) matching.Add(offer);
+                if (matching.Count == 0) return null;
+                offers = matching;
+            }
             int choice = 0;
             foreach (char letter in agent.name ?? "") choice = (choice * 31 + letter) % offers.Count;
             var job = offers[choice];

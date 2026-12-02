@@ -62,7 +62,10 @@ namespace GoF2Remake.Multiplayer
             if (Time.time >= nextFreightResponse)
             {
                 nextFreightResponse = Time.time + 5f;
-                if (responseBoard.RefreshFreight(db, world)) Save();
+                bool changed = responseBoard.RefreshFreight(db, world);
+                changed |= NetStock.RefreshEmergencySupply(responseBoard, db,
+                    station => station == Session.StationIndex && NetOrbit.LocalFreightOrbit == null);
+                if (changed) Save();
             }
             if (Time.time < nextStep) return;
             nextStep = Time.time + 60f;
@@ -108,6 +111,13 @@ namespace GoF2Remake.Multiplayer
         {
             if (mission.activityResponse != null && activity != null && ReferenceEquals(save, Session.ScriptData))
                 responseBoard.Claim(mission.activityResponse, Session.StationIndex, -1, null);
+        }
+
+        internal static void RecordSupplyTrade(int station, int item, int sold)
+        {
+            if (responseBoard == null || !ReferenceEquals(save, Session.ScriptData) ||
+                Session.FreelanceMission?.activityResponse is not ActivityResponseOffer offer) return;
+            if (responseBoard.RecordSupplyTrade(offer.id, -1, station, item, sold)) Save();
         }
 
         internal static void Finish(FreelanceMission mission, bool success)

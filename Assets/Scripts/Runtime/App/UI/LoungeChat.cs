@@ -133,8 +133,10 @@ namespace GoF2Remake.Data
                 if (!a.known) Session.AgentsTalkedTo++;
                 a.accepted = a.known = true;
             }
-            if (!a.accepted && a.offer == AgentOffer.Mission && a.mission?.activityResponse == null &&
-                AgentGenerator.ActivityResponseMission(a, station) is FreelanceMission response)
+            if (!a.accepted && a.mission?.activityResponse == null &&
+                (a.offer == AgentOffer.Mission || a.offer == AgentOffer.Purchase) &&
+                AgentGenerator.ActivityResponseMission(a, station,
+                    a.offer == AgentOffer.Purchase ? ActivityResponseKind.EmergencySupply : (ActivityResponseKind?)null) is FreelanceMission response)
             {
                 a.mission = response;
                 a.textIds = PickTextIds(a);
@@ -343,7 +345,7 @@ namespace GoF2Remake.Data
                 case AgentOffer.Purchase:
                 {
                     var m = a.mission;
-                    return T(Id(3) >= 0 ? Id(3) : 777).Replace("#Q", m.amount.ToString()).Replace("#P", ItemInfo.ItemName(m.good)).Replace("#C", C(m.reward));
+                    return m.activityResponse?.Briefing(db) ?? T(Id(3) >= 0 ? Id(3) : 777).Replace("#Q", m.amount.ToString()).Replace("#P", ItemInfo.ItemName(m.good)).Replace("#C", C(m.reward));
                 }
                 case AgentOffer.Crew:
                 {

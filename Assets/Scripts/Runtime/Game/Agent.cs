@@ -39,7 +39,7 @@ namespace GoF2Remake.Data
         public static string Name(int type) => type == Recapture ? GoF2Remake.Data.Recapture.Name : type >= 0 && type <= 15 ? Localization.Get(354 + type) : "";
     }
 
-    public enum ActivityResponseKind { Patrol = 1, Recovery, Escort, Scout, FreightInspection, LaneClearance }
+    public enum ActivityResponseKind { Patrol = 1, Recovery, Escort, Scout, FreightInspection, LaneClearance, EmergencySupply }
 
     [Serializable]
     public sealed class ActivityResponseOffer
@@ -63,6 +63,7 @@ namespace GoF2Remake.Data
             ActivityResponseKind.Scout => 5000,
             ActivityResponseKind.FreightInspection => 7000,
             ActivityResponseKind.LaneClearance => 12000,
+            ActivityResponseKind.EmergencySupply => 1250 + 40 * Math.Clamp(amount, 0, 30),
             _ => 10000
         };
 
@@ -78,6 +79,7 @@ namespace GoF2Remake.Data
             ActivityResponseKind.Scout => Localization.Extra("alifeScout", "Scout a replacement route"),
             ActivityResponseKind.FreightInspection => Localization.Extra("alifeFreightInspection", "Inspect inbound freighter"),
             ActivityResponseKind.LaneClearance => Localization.Extra("alifeLaneClearance", "Clear the shipping lane"),
+            ActivityResponseKind.EmergencySupply => Localization.Extra("alifeEmergencySupply", "Emergency supply request"),
             _ => Localization.Extra("alifeEscort", "Escort mining ship")
         };
 
@@ -92,6 +94,7 @@ namespace GoF2Remake.Data
                 ActivityResponseKind.Scout => $"Survey the marked part of {at} orbit for 20 seconds, then report back to {home} so a replacement miner can depart.",
                 ActivityResponseKind.FreightInspection => $"An inbound freighter carrying {amount} t of {GameNames.Item(item)} needs a condition report. Stay within 1 km of the marked ship in {at} orbit for 15 seconds, then report to {home}.",
                 ActivityResponseKind.LaneClearance => $"{home} is short on {GameNames.Item(item)}. A raider named {pilot} is threatening the shipping lane in {at} orbit. Take down the marked raider and report to {home}.",
+                ActivityResponseKind.EmergencySupply => $"Our suppliers can't get {GameNames.Item(item)} to {home} in time. Sell {amount} t to our station market after accepting this request. You'll receive the market price plus the contract bonus.",
                 _ => $"Stay close to {pilot} in {at} orbit until the miner is ready to depart. Meet the shipment at {home} to confirm delivery."
             };
         }

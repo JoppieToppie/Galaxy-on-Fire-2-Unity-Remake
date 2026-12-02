@@ -86,7 +86,13 @@ namespace GoF2Remake.Multiplayer
             if (Settings.NpcActivityEnabled && Time.unscaledTime >= nextFreightResponseUpdate && Database.Shared is Database db)
             {
                 nextFreightResponseUpdate = Time.unscaledTime + 5f;
-                if (npcResponseBoard.RefreshFreight(db, npcAmbientWorld))
+                bool changed = npcResponseBoard.RefreshFreight(db, npcAmbientWorld);
+                var docked = new HashSet<int>();
+                foreach (var pilot in NetPlayer.All)
+                    if (pilot != null && pilot.IsSpawned && pilot.InHangar && NetProfiles.Controls(pilot.OwnerClientId))
+                        docked.Add(pilot.Station);
+                changed |= NetStock.RefreshEmergencySupply(npcResponseBoard, db, docked.Contains);
+                if (changed)
                 {
                     npcActivityDirty = true;
                     RefreshNpcResponseOffers();
@@ -138,6 +144,20 @@ namespace GoF2Remake.Multiplayer
             if (record == null || record.ended || record.activityResponse == 0) return;
             if (npcResponseBoard.RaiderDefeated(record.activityResponse, raider.Station, raider.EventTag, pilot.MissionHeld))
                 npcActivityDirty = true;
+        }
+
+        void RecordSupplyTrade(ulong client, int station, int item, int sold)
+        {
+            if (npcResponseBoard == null || !Settings.NpcActivityEnabled) return;
+            var pilot = NetSquad.Find(client);
+            if (pilot == null || pilot.MissionHeld == 0) return;
+            var record = RecordOf(pilot.MissionHeld, client) ?? RestoreResponseRecord(pilot);
+            if (record == null || record.ended || record.activityResponse == 0) return;
+            if (npcResponseBoard.RecordSupplyTrade(record.activityResponse, pilot.MissionHeld, station, item, sold))
+            {
+                npcActivityDirty = true;
+                FlushNpcActivity();
+            }
         }
 
         MissionRecord RestoreResponseRecord(NetPlayer pilot)

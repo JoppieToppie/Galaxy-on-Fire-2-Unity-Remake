@@ -502,6 +502,15 @@ namespace GoF2Remake.Multiplayer
             if (!FinishNpcResponse(record, from, netId, result)) return;
             record.ended = true;
             record.endedAt = Time.unscaledTime;
+            var team = MissionTeam(from, netId, record);
+            bool supply = result == NetMissions.Success && record.activityResponse != 0 &&
+                npcResponseBoard.Find(record.activityResponse)?.Offer.kind == ActivityResponseKind.EmergencySupply;
+            if (supply)
+            {
+                team.RemoveAll(p => !record.members.Contains(p.OwnerClientId) || p.MissionHeld != netId);
+                share = record.reward / (team.Count + 1);
+                MissionResultToRpc(netId, result, share, from.DisplayName, RpcTarget.Single(client, RpcTargetUse.Temp));
+            }
             if (result == NetMissions.Success)
             {
                 void Award(NetPlayer p)
@@ -514,9 +523,9 @@ namespace GoF2Remake.Multiplayer
                         5 * NetProfiles.ReputationDifficultyMultiplier(NetProfiles.AccountOf(p.OwnerClientId)));
                 }
                 Award(from);
-                foreach (var p in MissionTeam(from, netId, record)) Award(p);
+                foreach (var p in team) Award(p);
             }
-            foreach (var p in MissionTeam(from, netId, record))
+            foreach (var p in team)
                 MissionResultToRpc(netId, result, share, from.DisplayName, RpcTarget.Single(p.OwnerClientId, RpcTargetUse.Temp));
         }
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]

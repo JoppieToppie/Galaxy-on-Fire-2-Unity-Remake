@@ -422,7 +422,9 @@ namespace GoF2Remake.Multiplayer
                 if (LocalParticipates(station) && ModAdvancedEconomy.At(station)?.TryGetValue(item, out var rule) == true && ModAdvancedEconomy.Eligible(db, item))
                 {
                     var balance = AdvancedEconomyLedger.Get(station, rule);
+                    int before = balance.Amount;
                     AdvancedEconomyLedger.Set(station, rule, balance.Amount + delta, balance.Resale + delta);
+                    if (price > 0) LocalNpcActivity.RecordSupplyTrade(station, item, balance.Amount - before);
                 }
                 return;
             }
@@ -669,6 +671,23 @@ namespace GoF2Remake.Multiplayer
 
         static bool LocalParticipates(int station) => !Shop.UsesPlayerMarketplace(station) && !KaamoClub.StorageAt(station) &&
             (ModAdvancedEconomy.SimulateUnvisitedStations || Session.VisitedStations.Contains(station) || station == Session.StationIndex);
+
+        internal static bool RefreshEmergencySupply(NpcResponseBoard board, Database database, Func<int, bool> docked)
+        {
+            const int deliveryWindow = 120;
+            bool local = AdvancedEconomyLedger.LocalActive;
+            bool enabled = ModAdvancedEconomy.RegionalTrade && AdvancedEconomyLedger.Active &&
+                (local || (NetProfiles.Enabled && ModAdvancedEconomy.DynamicPricing && AdvancedEconomyLedger.CanJournal &&
+                    !NetPlayerStations.ProfileWritesBlocked));
+            float now = local ? Time.time : Time.unscaledTime;
+            bool Market(int station) => enabled && !Shop.UsesPlayerMarketplace(station) && !KaamoClub.StorageAt(station) &&
+                (local ? LocalParticipates(station) : ModAdvancedEconomy.SimulateUnvisitedStations || stocks.ContainsKey(station));
+            int secondsToEconomy = nextEconomyTick <= 0 ? ModAdvancedEconomy.TickSeconds : Mathf.CeilToInt(Mathf.Max(0, nextEconomyTick - now));
+            var soon = enabled ? AdvancedEconomyLedger.IncomingForSupply(database, Market, deliveryWindow, secondsToEconomy) :
+                new Dictionary<(int, int), int>();
+            int dispatch = AdvancedEconomyLedger.IndependentFreightClock ? ModAdvancedEconomy.FreightDispatchSeconds : ModAdvancedEconomy.TickSeconds;
+            return board.RefreshSupply(database, now, Math.Max(deliveryWindow, dispatch), Market, docked, soon);
+        }
 
         static void ApplyLocalStock(StationStock stock)
         {

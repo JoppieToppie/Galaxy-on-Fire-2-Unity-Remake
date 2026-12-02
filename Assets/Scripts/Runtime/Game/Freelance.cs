@@ -147,6 +147,7 @@ namespace GoF2Remake.Data
         public static bool IsMissionOrbit(int station)
         {
             if (!Active || Mission.target != station) return false;
+            if (Mission.activityResponse?.kind == ActivityResponseKind.EmergencySupply) return false;
             int t = Mission.type;
             if (t == MissionType.Recapture && Mission.failed) return false;   // left before the turrets were down: lost
             return t != MissionType.Purchase && t != MissionType.StolenGoods && t != MissionType.Passenger && t != MissionType.Informer;

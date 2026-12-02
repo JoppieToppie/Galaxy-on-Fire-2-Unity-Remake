@@ -387,11 +387,15 @@ namespace GoF2Remake.UI
 
         // ---- freelance (ModStation::OnUpdate: Status::missionCompleted / missionFailed, docked) --------------
 
+        float emergencySupplyReplyAt;
+
         bool CheckFreelance()
         {
             if (level == null || level.Station == null) return false;
             var result = Freelance.CheckDocked(level.Station.index);
             if (result == Freelance.DockResult.None) return false;
+            if (Freelance.Mission.activityResponse?.kind == ActivityResponseKind.EmergencySupply &&
+                result == Freelance.DockResult.Success && Time.unscaledTime < emergencySupplyReplyAt) return false;
             CloseHangar();
             lounge?.CloseChat(false);
             if (missions != null && missions.IsOpen) missions.Close();
@@ -407,6 +411,17 @@ namespace GoF2Remake.UI
                 if (Freelance.Mission != m) { Select(launchButton); return; }
                 if (success)
                 {
+                    if (m.activityResponse?.kind == ActivityResponseKind.EmergencySupply)
+                    {
+                        if (Freelance.CheckDocked(level.Station.index) != Freelance.DockResult.Success) { Select(launchButton); return; }
+                        if (NetSession.Active)
+                        {
+                            emergencySupplyReplyAt = Time.unscaledTime + 3f;
+                            GoF2Remake.Multiplayer.NetMissions.CompleteEmergencySupply(m);
+                            Select(launchButton);
+                            return;
+                        }
+                    }
                     // Layout::showMissionRewardMessage + Mission_accomplished (36), changeCredits(reward + bonus).
                     int paid = Freelance.Succeed(true);
                     ShowToast($"{Localization.Get(216)} +{ItemInfo.Credits(paid)}");
