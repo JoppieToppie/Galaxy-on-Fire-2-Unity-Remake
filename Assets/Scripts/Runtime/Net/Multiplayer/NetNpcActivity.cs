@@ -16,6 +16,7 @@ namespace GoF2Remake.Multiplayer
         public int Tag, Race, Ship, Hull, Role, Leader, Slot;
         public string Name;
         public bool Patrol;
+        public NpcActivity.AmbientJob Ambient;
         public NpcActivity.Task Job;
     }
 
@@ -39,12 +40,13 @@ namespace GoF2Remake.Multiplayer
             {
                 if (Database.Shared == null) return;
                 npcActivityRoutes = ReadNpcActivityRoutes(Database.Shared);
-                if (npcActivityRoutes.Count == 0) return;
+                if (npcActivityRoutes.Count == 0 && !TrafficPlan.ManagedAmbientTraffic) return;
                 try
                 {
                     npcActivity = NetProfiles.Enabled && File.Exists(NpcActivityPath)
                         ? NpcActivity.Read(File.ReadAllText(NpcActivityPath))
                         : new NpcActivity();
+                    TickAmbientNpcActivity(Database.Shared);
                     BuildNpcActivityRoster();
                     FlushNpcActivity();
                     return;
@@ -60,6 +62,7 @@ namespace GoF2Remake.Multiplayer
             if (npcActivity == null) return;
             foreach (var proxy in NetProxy.Live)
                 ObserveNpcActivity(proxy, proxy.Status, false);
+            TickAmbientNpcActivity(Database.Shared);
             foreach (var route in npcActivityRoutes)
                 npcActivityDirty |= npcActivity.Step(route, tag => npcActivityBindings.TryGetValue(tag, out var entry) && entry.Live, limit => UnityEngine.Random.Range(0, limit));
             BuildNpcActivityRoster();
@@ -102,40 +105,47 @@ namespace GoF2Remake.Multiplayer
                 if (route == null || group.Job == NpcActivity.Task.Recovering) continue;
                 int orbit = group.Job == NpcActivity.Task.Mining || group.Job == NpcActivity.Task.Returning ? route.MineOrbit : route.HomeOrbit;
                 bool raid = group.Job == NpcActivity.Task.Returning && group.Interception && group.Raider.Hull > 0;
-                Add(group.Miner, 0, 0);
-                Add(group.Escort, 1, group.Miner.Hull > 0 ? group.Miner.Tag : 0);
-                if (raid) Add(group.Raider, 2, group.Miner.Hull > 0 ? group.Miner.Tag : group.Escort.Tag);
+                Add(group.Miner, orbit, group.Job, 0, 0, group.Patrol);
+                Add(group.Escort, orbit, group.Job, 1, group.Miner.Hull > 0 ? group.Miner.Tag : 0, group.Patrol);
+                if (raid) Add(group.Raider, orbit, group.Job, 2, group.Miner.Hull > 0 ? group.Miner.Tag : group.Escort.Tag, group.Patrol);
 
-                void Add(NpcActivity.Pilot pilot, int role, int leader)
+            }
+
+            foreach (var entry in npcActivity.Ambient)
+                if (TrafficPlan.ManagedAmbientTraffic && ambientActivityOrbits.TryGetValue(entry.Orbit, out var orbit))
+                    Add(entry.Pilot, orbit.Station, NpcActivity.Task.Mining, -1, 0, false, entry.Job);
+
+            void Add(NpcActivity.Pilot pilot, int orbit, NpcActivity.Task job, int role, int leader,
+                bool patrol, NpcActivity.AmbientJob ambient = 0)
+            {
+                if (pilot.Hull == 0 || !ModRaces.TryResolve(pilot.Faction, null, out int race)) return;
+                if (!ModContent.TryResolveShip(pilot.Ship, out int hull) || Database.Shared.Ship(hull) == null)
                 {
-                    if (pilot.Hull == 0 || !ModRaces.TryResolve(pilot.Faction, null, out int race)) return;
-                    if (!ModContent.TryResolveShip(pilot.Ship, out int hull) || Database.Shared.Ship(hull) == null)
-                    {
-                        hull = NpcTables.RandomFighter(race);
-                        if (Database.Shared.Ship(hull) == null) return;
-                        pilot.Ship = ModContent.FreightShipKey(hull);
-                        npcActivityDirty = true;
-                    }
-                    var binding = new NpcActivityBinding
-                    {
-                        Pilot = pilot,
-                        Orbit = orbit,
-                        View = new NpcActivityView
-                        {
-                            Tag = pilot.Tag, Race = race, Ship = hull, Name = pilot.Name, Hull = pilot.Hull,
-                            Role = role, Leader = leader, Job = group.Job, Slot = npcActivityBindings.Count, Patrol = group.Patrol
-                        }
-                    };
-                    if (old.TryGetValue(pilot.Tag, out var prior) && prior.Orbit == orbit)
-                    {
-                        binding.ProxyId = prior.ProxyId;
-                        binding.Live = group.Job == prior.View.Job && prior.Live;
-                    }
-                    npcActivityBindings.Add(pilot.Tag, binding);
+                    hull = NpcTables.RandomFighter(race);
+                    if (ambient == NpcActivity.AmbientJob.Haul) (hull, _) = NpcTables.RandomFreighter(race);
+                    if (Database.Shared.Ship(hull) == null) return;
+                    pilot.Ship = ModContent.FreightShipKey(hull);
+                    npcActivityDirty = true;
                 }
+                var binding = new NpcActivityBinding
+                {
+                    Pilot = pilot,
+                    Orbit = orbit,
+                    View = new NpcActivityView
+                    {
+                        Tag = pilot.Tag, Race = race, Ship = hull, Name = pilot.Name, Hull = pilot.Hull,
+                        Role = role, Leader = leader, Job = job, Slot = npcActivityBindings.Count,
+                        Patrol = patrol, Ambient = ambient
+                    }
+                };
+                if (old.TryGetValue(pilot.Tag, out var prior) && prior.Orbit == orbit)
+                {
+                    binding.ProxyId = prior.ProxyId;
+                    binding.Live = job == prior.View.Job && prior.Live;
+                }
+                npcActivityBindings.Add(pilot.Tag, binding);
             }
         }
-
         [Rpc(SendTo.Server)]
         internal void RequestNpcActivityRpc(int orbit, RpcParams rpc = default)
         {

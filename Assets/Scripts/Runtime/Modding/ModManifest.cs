@@ -403,6 +403,7 @@ namespace GoF2Remake.Modding
             ReadInt("autosaveHistoryCount", 0, 20);
             ReadInt("gateTrafficIntervalPercent", 10, 1000);
             ReadInt("gateTrafficShipCap", 0, 32);
+            ReadInt("npcActivityAmbientTraffic", 0, 1);
             ReadInt("conflictBorderChance", 0, 100);
             ReadInt("conflictInnerChance", 0, 100);
             ReadInt("conflictMaxZones", 0, 32);

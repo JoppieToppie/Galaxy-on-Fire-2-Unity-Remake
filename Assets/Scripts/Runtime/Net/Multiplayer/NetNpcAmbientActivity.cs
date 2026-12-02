@@ -1,0 +1,145 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using GoF2Remake.Data;
+using GoF2Remake.Flight;
+using GoF2Remake.Modding;
+using UnityEngine;
+using Random = UnityEngine.Random;
+
+namespace GoF2Remake.Multiplayer
+{
+    public partial class NetState
+    {
+        sealed class AmbientActivityOrbit
+        {
+            public string Key;
+            public int Station;
+            public SystemData System;
+            public int Owner;
+            public int Capacity;
+            public bool PirateBase;
+            public readonly List<NpcActivity.AmbientPilot> Ships = new List<NpcActivity.AmbientPilot>();
+        }
+
+        readonly Dictionary<string, AmbientActivityOrbit> ambientActivityOrbits =
+            new Dictionary<string, AmbientActivityOrbit>(StringComparer.Ordinal);
+
+        void TickAmbientNpcActivity(Database db)
+        {
+            if (!TrafficPlan.ManagedAmbientTraffic) return;
+            ambientActivityOrbits.Clear();
+            var bySystem = new Dictionary<int, List<AmbientActivityOrbit>>();
+            foreach (var system in db.Systems)
+            {
+                if (system.stations == null) continue;
+                foreach (int station in system.stations)
+                {
+                    if (!TrafficPlan.ManagedAmbientOrbit(station, system)) continue;
+                    bool? traffic = GameHooks.PlayerStationTraffic?.Invoke(station);
+                    float population = traffic == false ? 0f :
+                        Mathf.Clamp(traffic == true && system.ambientPopulation <= 0f ? 1f : system.ambientPopulation, 0f, 4f);
+                    if (population <= 0f) continue;
+                    bool hideout = system.index == 25 || system.index == 32 || system.index == 33 ||
+                        ModWorld.PirateHideout(system.index);
+                    var orbit = new AmbientActivityOrbit
+                    {
+                        Key = ModWorld.StationKey(station) ?? station.ToString(CultureInfo.InvariantCulture),
+                        Station = station, System = system, Owner = NpcFactionWar.OrbitOwner(system, station),
+                        Capacity = Mathf.Clamp(Mathf.CeilToInt(population * (hideout ? 6 : 2 + system.securityLevel)), 1, 16),
+                        PirateBase = hideout
+                    };
+                    if (ambientActivityOrbits.ContainsKey(orbit.Key)) continue;
+                    ambientActivityOrbits.Add(orbit.Key, orbit);
+                    if (!bySystem.TryGetValue(system.index, out var orbits)) bySystem[system.index] = orbits = new List<AmbientActivityOrbit>();
+                    orbits.Add(orbit);
+                }
+            }
+
+            if (npcActivity.Ambient.RemoveAll(s => s.Pilot.Hull == 0) > 0) npcActivityDirty = true;
+            foreach (var entry in npcActivity.Ambient)
+                if (ambientActivityOrbits.TryGetValue(entry.Orbit, out var orbit)) orbit.Ships.Add(entry);
+
+            foreach (var orbit in ambientActivityOrbits.Values)
+            {
+                if (!WarOrbitOccupied(orbit.Station)) ResolveAmbientSkirmish(orbit);
+                if (orbit.Ships.Count >= orbit.Capacity || (orbit.Ships.Count > 0 && Random.value >= 0.45f)) continue;
+                RecruitAmbientPilot(db, orbit);
+            }
+
+            if (!Settings.GateTraffic) return;
+            foreach (var entry in npcActivity.Ambient)
+            {
+                if (entry.Pilot.Hull == 0 || !ambientActivityOrbits.TryGetValue(entry.Orbit, out var orbit)) continue;
+                if (entry.Stay > 0) { entry.Stay--; npcActivityDirty = true; continue; }
+                if (orbit.PirateBase || orbit.System.jumpRoutesTo == null || Random.value >= 0.25f) continue;
+                var destinations = new List<AmbientActivityOrbit>();
+                foreach (int next in orbit.System.jumpRoutesTo)
+                {
+                    if (!bySystem.TryGetValue(next, out var neighbours)) continue;
+                    foreach (var destination in neighbours)
+                        if (!destination.PirateBase && destination.Ships.Count < destination.Capacity &&
+                            (entry.Job == NpcActivity.AmbientJob.Raid ? destination.System.securityLevel < 3 :
+                             entry.Job == NpcActivity.AmbientJob.Haul || destination.Owner == orbit.Owner))
+                            destinations.Add(destination);
+                }
+                if (destinations.Count == 0) continue;
+                var target = destinations[Random.Range(0, destinations.Count)];
+                orbit.Ships.Remove(entry);
+                target.Ships.Add(entry);
+                entry.Orbit = target.Key;
+                entry.Stay = 3;
+                npcActivityDirty = true;
+            }
+        }
+
+        void RecruitAmbientPilot(Database db, AmbientActivityOrbit orbit)
+        {
+            var job = NpcActivity.AmbientJob.Patrol;
+            int race = orbit.Owner;
+            var raiders = ModWorld.Raiders(orbit.System.index, orbit.Station);
+            var locals = ModWorld.Locals(orbit.System.index, orbit.Station);
+            bool hasHauler = orbit.Ships.Exists(x => x.Job == NpcActivity.AmbientJob.Haul);
+            bool hasRaider = orbit.Ships.Exists(x => x.Job == NpcActivity.AmbientJob.Raid);
+            bool modOnly = ModWorld.ModTrafficOnly(orbit.System.index);
+            if (orbit.PirateBase || (!hasRaider && orbit.System.securityLevel < 3 && Random.value < 0.2f))
+            {
+                job = NpcActivity.AmbientJob.Raid;
+                race = raiders != null && raiders.Count > 0 ? raiders[Random.Range(0, raiders.Count)] : Standing.Pirate;
+            }
+            else if (!hasHauler && !modOnly && !ModAdvancedEconomy.EconomyOnlyFreighters && Random.value < 0.25f)
+            {
+                job = NpcActivity.AmbientJob.Haul;
+            }
+            else if (locals != null && locals.Count > 0 && !NpcFactionWar.HasCapturedOrbit(orbit.System, orbit.Station))
+                race = locals[Random.Range(0, locals.Count)];
+
+            if (!ModNpcFactionWar.ValidRace(race)) return;
+            int hull = job == NpcActivity.AmbientJob.Haul ? (ModRaces.Look(race) == 1 ? 13 : 15) :
+                modOnly ? ModTraffic.Pick(race, -1) : NpcTables.RandomFighter(race);
+            if (db.Ship(hull) == null) return;
+            var pilot = npcActivity.RecruitAmbient(ModRaces.Get(race)?.key ?? race.ToString(CultureInfo.InvariantCulture));
+            if (pilot == null) return;
+            string name = AgentGenerator.RandomName(race, Random.value < 0.5f);
+            if (!string.IsNullOrWhiteSpace(name)) pilot.Name = name;
+            pilot.Ship = ModContent.FreightShipKey(hull);
+            var entry = new NpcActivity.AmbientPilot { Pilot = pilot, Home = orbit.Key, Orbit = orbit.Key, Stay = 3, Job = job };
+            npcActivity.Ambient.Add(entry);
+            orbit.Ships.Add(entry);
+            npcActivityDirty = true;
+        }
+
+        void ResolveAmbientSkirmish(AmbientActivityOrbit orbit)
+        {
+            var raider = orbit.Ships.Find(s => s.Job == NpcActivity.AmbientJob.Raid && s.Pilot.Hull > 0);
+            if (raider == null) return;
+            var target = orbit.Ships.Find(s => s.Job != NpcActivity.AmbientJob.Raid && s.Pilot.Hull > 0 &&
+                s.Pilot.Faction != raider.Pilot.Faction);
+            if (target == null || Random.value >= 0.2f) return;
+            target.Pilot.Hull = Math.Max(0, target.Pilot.Hull - Random.Range(10, 36));
+            if (target.Job == NpcActivity.AmbientJob.Patrol)
+                raider.Pilot.Hull = Math.Max(0, raider.Pilot.Hull - Random.Range(10, 36));
+            npcActivityDirty = true;
+        }
+    }
+}

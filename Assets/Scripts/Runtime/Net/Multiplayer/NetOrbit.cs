@@ -930,7 +930,7 @@ namespace GoF2Remake.Multiplayer
                     }
                 }
             }
-            if (hasNpcActivityConfig == true) state.RequestNpcActivityRpc(Station);
+            if (hasNpcActivityConfig == true || TrafficPlan.ManagedAmbientTraffic) state.RequestNpcActivityRpc(Station);
         }
 
         internal void ApplyNpcActivityRoster(int orbit, List<NpcActivityView> roster)
@@ -963,13 +963,14 @@ namespace GoF2Remake.Multiplayer
             Vector3 lateral = Vector3.Cross(Vector3.up, direction).normalized;
             if (lateral.sqrMagnitude < 0.5f) lateral = Vector3.right;
 
+            bool spawned = false;
             foreach (var view in roster)
             {
                 if (ships.ContainsKey(view.Tag) || NetProxy.Live.Exists(x => x != null && x.IsSpawned &&
                     x.Station == Station && x.EventTag == view.Tag)) continue;
                 var lane = lateral * ((view.Slot % 16 - 8) * 260f) + Vector3.up * (350f + view.Slot / 16 * 170f);
                 Vector3 anchor = view.Job == NpcActivity.Task.Arriving ? gate : station + direction * 2400f;
-                if (!view.Patrol && (view.Job == NpcActivity.Task.Mining || view.Job == NpcActivity.Task.Returning) &&
+                if (view.Ambient == 0 && !view.Patrol && (view.Job == NpcActivity.Task.Mining || view.Job == NpcActivity.Task.Returning) &&
                     level.Layout.asteroidCount > 0)
                     anchor = OrbitLayout.ToUnity(level.Layout.Place(level.Layout.asteroidCentre));
                 Vector3 at = anchor + direction * (view.Role * 450f) + lane;
@@ -980,15 +981,32 @@ namespace GoF2Remake.Multiplayer
 
                 var npc = traffic.Adopt(new SpawnSpec
                 {
-                    group = NpcGroup.Special, race = view.Race, ship = view.Ship, eventTag = view.Tag,
+                    group = view.Ambient == NpcActivity.AmbientJob.Haul ? NpcGroup.Freighter :
+                        view.Ambient == NpcActivity.AmbientJob.Raid ? NpcGroup.Raider : NpcGroup.Special,
+                    freighter = view.Ambient == NpcActivity.AmbientJob.Haul,
+                    race = view.Race, ship = view.Ship, eventTag = view.Tag,
                     name = view.Name, position = level.Layout.Unplace(GamePosition(at)), route = route, noLoot = true
                 }, Quaternion.LookRotation(direction), view.Hull / 100f);
-                if (npc != null) ships[view.Tag] = npc;
+                if (npc != null) { ships[view.Tag] = npc; spawned = true; }
             }
 
             foreach (var view in roster)
             {
                 if (!ships.TryGetValue(view.Tag, out var ship)) continue;
+                if (view.Ambient != 0)
+                {
+                    if (view.Ambient == NpcActivity.AmbientJob.Raid && ship.Order == null)
+                    {
+                        foreach (var other in roster)
+                        {
+                            if (other.Ambient == 0 || other.Ambient == NpcActivity.AmbientJob.Raid ||
+                                other.Race == view.Race || !ships.TryGetValue(other.Tag, out var victim)) continue;
+                            ship.SetOrder(new NpcOrder { kind = NpcOrder.Kind.Attack, target = victim.Target });
+                            break;
+                        }
+                    }
+                    continue;
+                }
                 ships.TryGetValue(view.Leader, out var leader);
                 if (view.Role == 1 && leader != null && ship.Order?.leader != leader.transform)
                     ship.SetOrder(new NpcOrder { kind = NpcOrder.Kind.Follow, leader = leader.transform, fight = true });
@@ -1009,6 +1027,7 @@ namespace GoF2Remake.Multiplayer
                     : station + direction * 1750f + lateral * 350f);
                 ship.SetOrder(travel);
             }
+            if (spawned) traffic.ConnectPlayers();
         }
 
         const float NpcMiningRangeMetres = 650f;

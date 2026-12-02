@@ -64,13 +64,31 @@ namespace GoF2Remake.Multiplayer
             public int OreItem = -1;
         }
 
+        internal enum AmbientJob { Patrol = 1, Haul, Raid }
+
+        internal sealed class AmbientPilot
+        {
+            public Pilot Pilot;
+            public string Home;
+            public string Orbit;
+            public AmbientJob Job;
+            public int Stay;
+        }
+
+        public List<AmbientPilot> Ambient = new List<AmbientPilot>();
+
+        internal Pilot RecruitAmbient(string faction)
+        {
+            return NextId >= TagLimit - FirstTag ? null : new Pilot(NextId++, faction);
+        }
+
         public long NextId = 1;
         public List<Group> Groups = new List<Group>();
 
         internal static NpcActivity Read(string text)
         {
             var activity = JsonConvert.DeserializeObject<NpcActivity>(text);
-            if (activity == null || activity.NextId < 1 || activity.NextId > TagLimit - FirstTag || activity.Groups == null)
+            if (activity == null || activity.NextId < 1 || activity.NextId > TagLimit - FirstTag || activity.Groups == null || activity.Ambient == null)
                 throw new JsonSerializationException("Invalid NPC activity snapshot.");
 
             var ids = new HashSet<long>();
@@ -89,6 +107,16 @@ namespace GoF2Remake.Multiplayer
                         pilot.Hull < 0 || pilot.Hull > 100)
                         throw new JsonSerializationException("Invalid NPC activity pilot.");
                 }
+            }
+            foreach (var entry in activity.Ambient)
+            {
+                var pilot = entry?.Pilot;
+                if (pilot == null || pilot.Id < 1 || pilot.Id >= activity.NextId || !ids.Add(pilot.Id) ||
+                    string.IsNullOrEmpty(pilot.Name) || string.IsNullOrEmpty(pilot.Faction) ||
+                    string.IsNullOrEmpty(entry.Home) || string.IsNullOrEmpty(entry.Orbit) ||
+                    !Enum.IsDefined(typeof(AmbientJob), entry.Job) || pilot.Hull < 0 || pilot.Hull > 100 ||
+                    entry.Stay < 0)
+                    throw new JsonSerializationException("Invalid ambient NPC activity pilot.");
             }
             return activity;
         }
