@@ -167,13 +167,35 @@ namespace GoF2Remake.Multiplayer
             return true;
         }
 
+        internal bool TryCoverRaid(int station, NpcActivity.Pilot raider, NpcActivity.Pilot victim)
+        {
+            foreach (var orbit in ambientActivityOrbits.Values)
+                if (orbit.Station == station)
+                    return CoverWithPatrol(orbit, raider, victim);
+            return false;
+        }
+
+        static bool CoverWithPatrol(AmbientActivityOrbit orbit, NpcActivity.Pilot raider, NpcActivity.Pilot victim)
+        {
+            var patrol = orbit.Ships.Find(s => s.Job == NpcActivity.AmbientJob.Patrol &&
+                s.Pilot.Hull > 0 && s.Pilot.Faction != raider.Faction && s.Pilot != victim);
+            return patrol != null && NpcActivity.PatrolIntercepts(raider, patrol.Pilot, limit => Random.Range(0, limit));
+        }
+
         bool ResolveAmbientSkirmish(NpcActivity activity, AmbientActivityOrbit orbit)
         {
             var raider = orbit.Ships.Find(s => s.Job == NpcActivity.AmbientJob.Raid && s.Pilot.Hull > 0);
             if (raider == null) return false;
-            var target = orbit.Ships.Find(s => s.Job != NpcActivity.AmbientJob.Raid && s.Pilot.Hull > 0 &&
+            var target = orbit.Ships.Find(s => s.Job == NpcActivity.AmbientJob.Haul && s.Pilot.Hull > 0 &&
+                s.Pilot.Faction != raider.Pilot.Faction) ??
+                orbit.Ships.Find(s => s.Job == NpcActivity.AmbientJob.Patrol && s.Pilot.Hull > 0 &&
                 s.Pilot.Faction != raider.Pilot.Faction);
             if (target == null || Random.value >= 0.2f) return false;
+            if (target.Job == NpcActivity.AmbientJob.Haul && CoverWithPatrol(orbit, raider.Pilot, target.Pilot))
+            {
+                if (raider.Pilot.Hull == 0) activity.RecordRaidDefeat(raider.Pilot.Tag);
+                return true;
+            }
             target.Pilot.Hull = Math.Max(0, target.Pilot.Hull - Random.Range(10, 36));
             if (target.Job == NpcActivity.AmbientJob.Patrol)
                 raider.Pilot.Hull = Math.Max(0, raider.Pilot.Hull - Random.Range(10, 36));

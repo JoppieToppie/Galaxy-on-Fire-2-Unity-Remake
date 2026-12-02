@@ -145,7 +145,8 @@ namespace GoF2Remake.Multiplayer
             return group.Job == Task.Mining || group.Job == Task.Returning ? route.MineOrbit : route.HomeOrbit;
         }
 
-        internal bool Step(Route route, Func<int, bool> liveInterception, Func<int, int> roll)
+        internal bool Step(Route route, Func<int, bool> liveInterception, Func<int, int> roll,
+            Func<int, Pilot, Pilot, bool> patrolIntervenes = null)
         {
             if (NextId > TagLimit - FirstTag - 3) return false;
             var group = Groups.Find(g => g.Home == route.Home && g.Mine == route.Mine &&
@@ -179,7 +180,9 @@ namespace GoF2Remake.Multiplayer
                     group.Job = Task.Returning;
                     break;
                 case Task.Returning:
-                    if (group.Interception && !group.EncounteredLive) ResolveInterception(group, roll);
+                    if (group.Interception && !group.EncounteredLive && group.Raider.Hull > 0 && group.Miner.Hull > 0 &&
+                        patrolIntervenes?.Invoke(route.MineOrbit, group.Raider, group.Miner) != true)
+                        ResolveInterception(group, roll);
                     group.Interception = group.EncounteredLive = false;
                     group.TransitHop = route.Inbound.Length > 0 ? 1 : 0;
                     group.Job = group.TransitHop > 0 ? Task.Inbound : Task.Arriving;
@@ -211,6 +214,15 @@ namespace GoF2Remake.Multiplayer
             if (group.Escort == null || group.Escort.Hull == 0) group.Escort = new Pilot(NextId++, group.Faction);
             group.Miner.Hull = Math.Min(100, group.Miner.Hull + 25);
             group.Escort.Hull = Math.Min(100, group.Escort.Hull + 25);
+        }
+
+        internal static bool PatrolIntercepts(Pilot raider, Pilot patrol, Func<int, int> roll)
+        {
+            if (raider == null || patrol == null || raider.Hull == 0 || patrol.Hull == 0 ||
+                raider.Faction == patrol.Faction) return false;
+            raider.Hull = Math.Max(0, raider.Hull - 20 - roll(26));
+            patrol.Hull = Math.Max(0, patrol.Hull - 15 - roll(21));
+            return raider.Hull == 0 || (patrol.Hull > 0 && roll(100) < 75);
         }
 
         void ResolveInterception(Group group, Func<int, int> roll)

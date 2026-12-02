@@ -1008,28 +1008,14 @@ namespace GoF2Remake.Multiplayer
                 }
             }
 
+            var interceptedPatrols = ApplyNpcRaidInterventions(roster, ships);
             foreach (var view in roster)
             {
                 if (!ships.TryGetValue(view.Tag, out var ship)) continue;
-                if (view.Ambient != 0)
-                {
-                    if (view.Ambient == NpcActivity.AmbientJob.Raid && ship.Order == null)
-                    {
-                        foreach (var other in roster)
-                        {
-                            if (other.Ambient == 0 || other.Ambient == NpcActivity.AmbientJob.Raid ||
-                                other.Race == view.Race || !ships.TryGetValue(other.Tag, out var victim)) continue;
-                            ship.SetOrder(new NpcOrder { kind = NpcOrder.Kind.Attack, target = victim.Target });
-                            break;
-                        }
-                    }
-                    continue;
-                }
+                if (view.Ambient != 0 || view.Role == 2 || interceptedPatrols.Contains(view.Tag)) continue;
                 ships.TryGetValue(view.Leader, out var leader);
                 if (view.Role == 1 && leader != null && ship.Order?.leader != leader.transform)
                     ship.SetOrder(new NpcOrder { kind = NpcOrder.Kind.Follow, leader = leader.transform, fight = true });
-                if (view.Role == 2 && leader != null && ship.Order?.target != leader.Target)
-                    ship.SetOrder(new NpcOrder { kind = NpcOrder.Kind.Attack, target = leader.Target });
                 if (view.Role == 0 && view.Job == NpcActivity.Task.Mining && !view.Patrol)
                 {
                     AssignNpcMining(ship);
@@ -1046,6 +1032,68 @@ namespace GoF2Remake.Multiplayer
                 ship.SetOrder(travel);
             }
             if (spawned) traffic.ConnectPlayers();
+        }
+
+        const float PatrolResponseRangeMetres = 6500f;
+
+        HashSet<int> ApplyNpcRaidInterventions(List<NpcActivityView> roster, Dictionary<int, NpcShip> ships)
+        {
+            var responding = new HashSet<int>();
+            foreach (var view in roster)
+            {
+                if ((view.Ambient != NpcActivity.AmbientJob.Raid && view.Role != 2) ||
+                    !ships.TryGetValue(view.Tag, out var raider) || raider.Hp?.empDisabled == true) continue;
+
+                NpcShip victim = null;
+                if (view.Role == 2) ships.TryGetValue(view.Leader, out victim);
+                else
+                {
+                    float best = float.PositiveInfinity;
+                    foreach (var other in roster)
+                    {
+                        bool civilian = other.Ambient == NpcActivity.AmbientJob.Haul || (other.Role == 0 && !other.Patrol);
+                        if (!civilian || other.Race == view.Race || !ships.TryGetValue(other.Tag, out var candidate))
+                            continue;
+                        float gap = (candidate.transform.position - raider.transform.position).sqrMagnitude;
+                        if (gap >= best) continue;
+                        victim = candidate;
+                        best = gap;
+                    }
+                }
+                if (victim == null || victim.Race == raider.Race) continue;
+
+                NpcShip patrol = null;
+                int patrolTag = 0;
+                float distance = PatrolResponseRangeMetres * PatrolResponseRangeMetres;
+                foreach (var other in roster)
+                {
+                    bool combatPatrol = other.Ambient == NpcActivity.AmbientJob.Patrol ||
+                        (other.Patrol && (other.Role == 0 || other.Role == 1));
+                    if (!combatPatrol || other.Race == view.Race || responding.Contains(other.Tag) ||
+                        !ships.TryGetValue(other.Tag, out var candidate) || candidate == victim ||
+                        candidate.Hp?.empDisabled == true) continue;
+                    float gap = (candidate.transform.position - raider.transform.position).sqrMagnitude;
+                    if (gap >= distance) continue;
+                    patrol = candidate;
+                    patrolTag = other.Tag;
+                    distance = gap;
+                }
+
+                if (patrol != null)
+                {
+                    responding.Add(patrolTag);
+                    npcActivityOrders.Remove(patrolTag);
+                    EngageNpc(patrol, raider);
+                }
+                EngageNpc(raider, patrol ?? victim);
+            }
+            return responding;
+        }
+
+        static void EngageNpc(NpcShip attacker, NpcShip target)
+        {
+            if (attacker.Order?.kind != NpcOrder.Kind.Attack || attacker.Order.target != target.Target)
+                attacker.SetOrder(new NpcOrder { kind = NpcOrder.Kind.Attack, target = target.Target });
         }
 
         const float NpcMiningRangeMetres = 650f;

@@ -132,7 +132,7 @@ namespace GoF2Remake.Multiplayer
             npcActivityDirty |= npcAmbientWorld.Step(Database.Shared, npcActivity, WarOrbitOccupied);
             PublishNpcRaidPressure();
             foreach (var route in npcActivityRoutes)
-                npcActivityDirty |= npcActivity.Step(route, tag => npcActivityBindings.TryGetValue(tag, out var entry) && entry.Live, limit => UnityEngine.Random.Range(0, limit));
+                npcActivityDirty |= npcActivity.Step(route, tag => npcActivityBindings.TryGetValue(tag, out var entry) && entry.Live, limit => UnityEngine.Random.Range(0, limit), npcAmbientWorld.TryCoverRaid);
             BuildNpcActivityRoster();
             FlushNpcActivity();
             // Durable activity must reach disk before the economy consumes its cumulative deliveries.
@@ -180,6 +180,27 @@ namespace GoF2Remake.Multiplayer
                 });
         }
 
+        // Lower-cost cargo hulls from the Privateer and Midorian catalogues.
+        static readonly int[] MinerHulls = { 11, 24, 19 }; // Hernstein, Velasco, Nuyang II
+        const int MinerMinimumCargo = 75;
+        const int MinerMaximumPrice = 750000;
+
+        static bool ValidMinerHull(Database db, int hull)
+        {
+            var ship = db.Ship(hull);
+            int maker = Shop.ShipMakerRace(hull);
+            return ship != null && (maker == Standing.Pirate || maker == 3) &&
+                ship.cargo >= MinerMinimumCargo && ship.price > 0 && ship.price <= MinerMaximumPrice;
+        }
+
+        static int PickMinerHull(Database db)
+        {
+            var eligible = new List<int>();
+            foreach (int hull in MinerHulls)
+                if (ValidMinerHull(db, hull)) eligible.Add(hull);
+            return eligible.Count == 0 ? -1 : eligible[UnityEngine.Random.Range(0, eligible.Count)];
+        }
+
         internal static bool BuildNpcActivityViews(Database db, NpcActivity activity, List<NpcActivity.Route> routes,
             NpcAmbientWorld ambientWorld, Action<NpcActivity.Pilot, int, NpcActivityView> accept)
         {
@@ -207,9 +228,11 @@ namespace GoF2Remake.Multiplayer
                 bool patrol, NpcActivity.AmbientJob ambient = 0)
             {
                 if (pilot.Hull == 0 || !ModRaces.TryResolve(pilot.Faction, null, out int race)) return;
-                if (!ModContent.TryResolveShip(pilot.Ship, out int hull) || db.Ship(hull) == null)
+                bool miner = role == 0 && !patrol;
+                if (!ModContent.TryResolveShip(pilot.Ship, out int hull) || db.Ship(hull) == null ||
+                    (miner && !ValidMinerHull(db, hull)))
                 {
-                    hull = ambient == NpcActivity.AmbientJob.Haul ? (ModRaces.Look(race) == 1 ? 13 : 15)
+                    hull = miner ? PickMinerHull(db) : ambient == NpcActivity.AmbientJob.Haul ? (ModRaces.Look(race) == 1 ? 13 : 15)
                         : NpcTables.RandomFighter(race);
                     if (db.Ship(hull) == null) return;
                     pilot.Ship = ModContent.FreightShipKey(hull);

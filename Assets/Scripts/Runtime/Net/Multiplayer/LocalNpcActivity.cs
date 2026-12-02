@@ -56,7 +56,7 @@ namespace GoF2Remake.Multiplayer
             nextStep = Time.time + 60f;
             world.Step(db, activity, Occupied);
             foreach (var route in routes)
-                activity.Step(route, tag => ranLive.Contains(tag), max => Random.Range(0, max));
+                activity.Step(route, tag => ranLive.Contains(tag), max => Random.Range(0, max), world.TryCoverRaid);
             ranLive.Clear();
             Refresh(db);
             foreach (var group in activity.Groups)
