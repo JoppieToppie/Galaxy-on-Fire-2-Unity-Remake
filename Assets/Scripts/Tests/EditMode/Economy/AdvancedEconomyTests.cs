@@ -8,6 +8,26 @@ namespace GoF2Remake.Tests
 {
     public class AdvancedEconomyTests
     {
+        [Test]
+        public void PirateCrewSnapshotRejectsUnownedRaidAssignments()
+        {
+            const string id = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+            const string member1 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+            const string member2 = "cccccccccccccccccccccccccccccccc";
+            const string member3 = "dddddddddddddddddddddddddddddddd";
+            string crew = "{\"id\":\"" + id + "\",\"home\":\"1\",\"station\":\"2\",\"slot\":0,\"dead\":0,\"returning\":true,\"readyAt\":0,\"members\":[" +
+                "{\"id\":\"" + member1 + "\",\"ship\":\"2\",\"hull\":65535}," +
+                "{\"id\":\"" + member2 + "\",\"ship\":\"2\",\"hull\":65535}," +
+                "{\"id\":\"" + member3 + "\",\"ship\":\"2\",\"hull\":65535}]}";
+            const string start = "{\"version\":1,\"rows\":[],\"shipments\":[";
+            string freight = "{\"key\":\"s|d|i\",\"amount\":100,\"resale\":0,\"ticks\":1,\"freightTag\":100000123,\"orbit\":2,\"raidOrbit\":2,\"raidBase\":200000000,\"raidCrewId\":\"" + id + "\"}";
+            Assert.IsTrue(AdvancedEconomyLedger.ValidateJournalSnapshot(start + "],\"lifePirateCrews\":[" + crew + "]}"));
+            Assert.IsTrue(AdvancedEconomyLedger.ValidateJournalSnapshot(start + freight + "],\"lifePirateCrews\":[" + crew + "]}"));
+            Assert.IsFalse(AdvancedEconomyLedger.ValidateJournalSnapshot(start + freight + "]}"));
+            Assert.IsFalse(AdvancedEconomyLedger.ValidateJournalSnapshot(start + freight + "],\"lifePirateCrews\":[" + crew.Replace(member3, member2) + "]}"));
+            Assert.IsFalse(AdvancedEconomyLedger.ValidateJournalSnapshot(start + freight + "],\"lifePirateCrews\":[" + crew.Replace("\"returning\":true", "\"returning\":false") + "]}"));
+        }
+
         [TestCase(0f, 2, 0)]
         [TestCase(0.5f, 2, 1)]
         [TestCase(1f, 2, 2)]

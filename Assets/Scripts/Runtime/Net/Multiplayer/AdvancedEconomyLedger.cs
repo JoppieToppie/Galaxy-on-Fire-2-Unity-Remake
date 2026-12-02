@@ -67,6 +67,7 @@ namespace GoF2Remake.Multiplayer
             // Per-orbit raid state. No outcome is rolled until the cargo departs or unloads.
             public int RaidOrbit = -1, RaidBase, RaidDead, RaidPlayerKills, RaidObservationSeconds;
             public bool RaidDistressPosted;
+            public string RaidCrewId;
             // Persistent delay notification state; ordinary travel time is not a delay.
             public int DelayReason, DelaySeconds;
             public readonly List<string> RaidContributors = new List<string>();
@@ -278,7 +279,7 @@ namespace GoF2Remake.Multiplayer
                     var parsed = ReadRows(root);
                     var cargo = ReadShipments(root);
                     var parked = ReadIdlePilots(root, cargo);
-                    var roster = ReadLifeRoster(root);
+                    var roster = ReadLifeRoster(root, cargo);
                     var debris = ReadWrecks(root);
                     var rewards = ReadRescueRewards(root);
                     ValidateFreightIdentities(cargo, debris);
@@ -309,7 +310,7 @@ namespace GoF2Remake.Multiplayer
                     var parsed = ReadRows(root);
                     var cargo = ReadShipments(root);
                     var parked = ReadIdlePilots(root, cargo);
-                    var roster = ReadLifeRoster(root);
+                    var roster = ReadLifeRoster(root, cargo);
                     var debris = ReadWrecks(root);
                     var rewards = ReadRescueRewards(root);
                     ValidateFreightIdentities(cargo, debris);
@@ -407,6 +408,8 @@ namespace GoF2Remake.Multiplayer
                 int legacyRaidSystem = (int?)row["raidSystem"] ?? -1;
                 int raidOrbit = (int?)row["raidOrbit"] ?? (legacyRaidSystem >= 0 ? orbit : -1);
                 int raidBase = (int?)row["raidBase"] ?? 0;
+                string crewId = (string)row["raidCrewId"];
+                if (crewId != null && (raidBase == 0 || !ValidFreightPilotId(crewId))) throw new JsonException("Invalid pirate crew assignment.");
                 int raidDead = (int?)row["raidDead"] ?? 0, raidKills = (int?)row["raidPlayerKills"] ?? 0;
                 int raidObserved = (int?)row["raidObservationSeconds"] ?? 0;
                 bool raidDistressPosted = (bool?)row["raidDistressPosted"] ?? false;
@@ -433,7 +436,7 @@ namespace GoF2Remake.Multiplayer
                     FreightTag = tag, Orbit = orbit, TotalTicks = totalTicks,
                     Bulk = row["bulk"] == null ? amount > ModAdvancedEconomy.CormorantCapacity : (bool)row["bulk"],
                     Hull = hull, RemainingSeconds = remainingSeconds, FleetRace = fleetRace, FleetHull = fleetHull, FleetSpeed = fleetSpeed, PilotId = pilotId, CompletedTrips = (int)completedTrips,
-                    RaidOrbit = raidOrbit, RaidBase = raidBase, RaidDead = raidDead, RaidPlayerKills = raidKills, RaidObservationSeconds = raidObserved, RaidDistressPosted = raidDistressPosted,
+                    RaidOrbit = raidOrbit, RaidBase = raidBase, RaidDead = raidDead, RaidPlayerKills = raidKills, RaidObservationSeconds = raidObserved, RaidDistressPosted = raidDistressPosted, RaidCrewId = crewId,
                     DelayReason = delayReason, DelaySeconds = delaySeconds });
                 if (row["cargo"] != null)
                 {
@@ -633,11 +636,14 @@ namespace GoF2Remake.Multiplayer
             if (!Physical) return;
             if (!ModAdvancedEconomy.FreightPirateRaids)
             {
-                if (ship.RaidBase != 0) { distressSent.Remove(ship.RaidBase); ship.RaidContributors.Clear(); ship.RaidThieves.Clear(); ship.RaidBase = ship.RaidDead = ship.RaidPlayerKills = ship.RaidObservationSeconds = 0; ship.RaidDistressPosted = false; dirty = true; }
+                if (ship.RaidBase != 0) { distressSent.Remove(ship.RaidBase); ship.RaidContributors.Clear(); ship.RaidThieves.Clear(); ship.RaidBase = ship.RaidDead = ship.RaidPlayerKills = ship.RaidObservationSeconds = 0; ship.RaidDistressPosted = false; ship.RaidCrewId = null; dirty = true; }
                 return;
             }
             int system = db.Stations.Find(s => s.index == ship.Orbit)?.system ?? -1;
             if (system < 0 || ship.RaidOrbit == ship.Orbit || !(LocalActive ? PirateReports.HasFreightRaidPresence(system, ship.Orbit) : PirateReports.ServerHasFreightRaidPresence(system, ship.Orbit))) return;
+            var crew = PirateCrewEnabled ? AvailablePirateCrew(db, ship) : null;
+            if (PirateCrewEnabled && crew == null) return;
+            ship.RaidCrewId = null;
             ship.RaidOrbit = ship.Orbit; ship.RaidContributors.Clear(); ship.RaidThieves.Clear(); ship.RaidBase = ship.RaidDead = ship.RaidPlayerKills = ship.RaidObservationSeconds = 0; ship.RaidDistressPosted = false;
             if (UnityEngine.Random.Range(0, 100) < ModAdvancedEconomy.FreightPirateAttemptPercent)
             {
@@ -645,6 +651,7 @@ namespace GoF2Remake.Multiplayer
                 do { tag = UnityEngine.Random.Range(ModAdvancedEconomy.FreightRaidTagStart / 4, ModAdvancedEconomy.FreightRaidTagEnd / 4) * 4; }
                 while (shipments.Values.Any(s => s.RaidBase == tag));
                 ship.RaidBase = tag;
+                AssignPirateCrew(ship, crew);
                 Debug.Log($"[AdvancedEconomy] pirate raid begun: freight={ship.FreightTag}, system={system}, orbit={ship.Orbit}, raid={tag}");
             }
             dirty = true;
@@ -658,6 +665,7 @@ namespace GoF2Remake.Multiplayer
             var ship = shipments.Values.FirstOrDefault(s => s.Orbit == orbit && s.RaidBase == root);
             if (ship == null || (ship.RaidDead & bit) != 0) return;
             ship.RaidDead |= bit;
+            RecordCrewDeath(ship, tag - root);
             if (killer != ulong.MaxValue && (LocalActive || NetGuard.InOrbit(killer, orbit)))
             {
                 ship.RaidPlayerKills++;
@@ -835,6 +843,7 @@ namespace GoF2Remake.Multiplayer
             freightNews.Add((orbit, ship.Amount < original ? route.Destination : -1, $"Freight bound for {NetNews.Place(route.Destination)} {outcome} near {NetNews.Place(orbit)}. Player pirate kills: {ship.RaidPlayerKills}."));
             Debug.Log($"[AdvancedEconomy] pirate raid resolved: freight={ship.FreightTag}, orbit={ship.RaidOrbit}, live={materialized}, outcome={result}, lost={original - ship.Amount}, playerKills={ship.RaidPlayerKills}");
             ship.RaidBase = ship.RaidDead = ship.RaidPlayerKills = ship.RaidObservationSeconds = 0; ship.RaidDistressPosted = false;
+            ship.RaidCrewId = null;
             dirty = true;
         }
 
@@ -928,7 +937,7 @@ namespace GoF2Remake.Multiplayer
                 EnsureFreightRaid(db, ship);
                 // Keep the cargo field reserved even for single-commodity rows, then append the pilot registration.
                 string row = $"{ship.FreightTag},{item},{ship.Amount},{source},{destination},{(ship.Bulk ? 1 : 0)},{ship.Hull},{race},{hull},{ship.FleetSpeed},{ship.RaidBase},{ship.RaidDead}";
-                rows.Add(row + "," + (manifest.Count > 1 ? string.Join("/", manifest) : "") + "," + ship.PilotId);
+                rows.Add(row + "," + (manifest.Count > 1 ? string.Join("/", manifest) : "") + "," + ship.PilotId + PirateCrewManifest(db, ship));
                 if (rows.Count >= ModAdvancedEconomy.FreightPerOrbit) break;
             }
             Flush(true);
@@ -1562,7 +1571,7 @@ namespace GoF2Remake.Multiplayer
                     ["remainingSeconds"] = pair.Value.RemainingSeconds, ["fleetRace"] = pair.Value.FleetRace,
                     ["fleetHull"] = pair.Value.FleetHull, ["fleetSpeed"] = pair.Value.FleetSpeed,
                     ["pilotId"] = pair.Value.PilotId, ["completedTrips"] = pair.Value.CompletedTrips,
-                    ["raidOrbit"] = pair.Value.RaidOrbit, ["raidBase"] = pair.Value.RaidBase, ["raidDistressPosted"] = pair.Value.RaidDistressPosted,
+                    ["raidOrbit"] = pair.Value.RaidOrbit, ["raidBase"] = pair.Value.RaidBase, ["raidCrewId"] = pair.Value.RaidCrewId, ["raidDistressPosted"] = pair.Value.RaidDistressPosted,
                     ["raidDead"] = pair.Value.RaidDead, ["raidPlayerKills"] = pair.Value.RaidPlayerKills,
                     ["raidContributors"] = new JArray(pair.Value.RaidContributors), ["raidThieves"] = new JArray(pair.Value.RaidThieves),
                     ["raidObservationSeconds"] = pair.Value.RaidObservationSeconds, ["delayReason"] = pair.Value.DelayReason, ["delaySeconds"] = pair.Value.DelaySeconds });
@@ -1596,7 +1605,7 @@ namespace GoF2Remake.Multiplayer
                 var parsed = ReadRows(root);
                 var cargo = ReadShipments(root);
                 var parked = ReadIdlePilots(root, cargo);
-                var roster = ReadLifeRoster(root);
+                var roster = ReadLifeRoster(root, cargo);
                 var debris = ReadWrecks(root);
                 var rewards = ReadRescueRewards(root);
                 ValidateFreightIdentities(cargo, debris);

@@ -27,6 +27,7 @@ namespace GoF2Remake.Multiplayer
         {
             public int NextTag = LifeTagStart;
             public readonly List<LifeActor> Actors = new List<LifeActor>();
+            public readonly List<PirateCrew> Crews = new List<PirateCrew>();
         }
 
         static LifeRoster life = new LifeRoster();
@@ -106,6 +107,7 @@ namespace GoF2Remake.Multiplayer
             Load();
             long now = DateTime.UtcNow.Ticks;
             foreach (var st in db.Stations) EnsureLifeOrbit(db, st.index, now);
+            TickPirateCrews(db, now);
         }
 
         // Managed ore output is the mining assignment's delivery, not a second source of stock.
@@ -155,14 +157,15 @@ namespace GoF2Remake.Multiplayer
             if (hull == 0) Flush(true);
         }
 
-        static LifeRoster ReadLifeRoster(JObject root)
+        static LifeRoster ReadLifeRoster(JObject root, Dictionary<string, Shipment> cargo)
         {
             var roster = new LifeRoster { NextTag = (int?)root["nextLifeTag"] ?? LifeTagStart };
             if (roster.NextTag < LifeTagStart || roster.NextTag > LifeTagEnd) throw new JsonException("Invalid A-Life sequence.");
             var tags = new HashSet<int>();
             var slots = new HashSet<(string, int, int)>();
-            if (root["lifeActors"] == null) return roster;
-            if (!(root["lifeActors"] is JArray rows) || rows.Count > MaxLifeActors) throw new JsonException("Invalid A-Life roster.");
+            if (root["lifeActors"] != null && !(root["lifeActors"] is JArray)) throw new JsonException("Invalid A-Life roster.");
+            var rows = root["lifeActors"] as JArray ?? new JArray();
+            if (rows.Count > MaxLifeActors) throw new JsonException("Invalid A-Life roster.");
             foreach (var token in rows)
             {
                 if (!(token is JObject row) || row["station"]?.Type != JTokenType.String ||
@@ -182,6 +185,7 @@ namespace GoF2Remake.Multiplayer
                 roster.Actors.Add(new LifeActor { Station = station, Race = race, Ship = ship, Tag = tag, Role = role,
                     Slot = slot, Hull = hull, ReplaceAt = replaceAt });
             }
+            ReadPirateCrews(root, roster, cargo);
             return roster;
         }
 
@@ -190,6 +194,7 @@ namespace GoF2Remake.Multiplayer
             root["nextLifeTag"] = life.NextTag;
             root["lifeActors"] = new JArray(life.Actors.Select(a => new JObject { ["station"] = a.Station, ["race"] = a.Race,
                 ["ship"] = a.Ship, ["tag"] = a.Tag, ["role"] = a.Role, ["slot"] = a.Slot, ["hull"] = a.Hull, ["replaceAt"] = a.ReplaceAt }));
+            WritePirateCrews(root);
         }
     }
 }
