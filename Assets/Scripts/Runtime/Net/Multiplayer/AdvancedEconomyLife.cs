@@ -154,7 +154,11 @@ namespace GoF2Remake.Multiplayer
             actor.Hull = hull;
             if (hull == 0) actor.ReplaceAt = DateTime.UtcNow.AddSeconds(ModAdvancedEconomy.LifeReplacementSeconds).Ticks;
             dirty = true;
-            if (hull == 0) Flush(true);
+            if (hull == 0)
+            {
+                Flush(true);
+                ModScripts.Raise("aLifeActorDestroyed", tag, orbit, actor.Role, race);
+            }
         }
 
         static LifeRoster ReadLifeRoster(JObject root, Dictionary<string, Shipment> cargo)

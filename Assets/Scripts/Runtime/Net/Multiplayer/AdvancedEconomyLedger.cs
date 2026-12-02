@@ -68,6 +68,10 @@ namespace GoF2Remake.Multiplayer
             public int RaidOrbit = -1, RaidBase, RaidDead, RaidPlayerKills, RaidObservationSeconds;
             public bool RaidDistressPosted;
             public string RaidCrewId;
+            public bool EscortPaid;
+            public readonly HashSet<string> EscortExcluded = new HashSet<string>(StringComparer.Ordinal);
+            public readonly HashSet<string> EscortInvited = new HashSet<string>(StringComparer.Ordinal);
+            public readonly Dictionary<string, int> EscortSeconds = new Dictionary<string, int>(StringComparer.Ordinal);
             // Persistent delay notification state; ordinary travel time is not a delay.
             public int DelayReason, DelaySeconds;
             public readonly List<string> RaidContributors = new List<string>();
@@ -438,6 +442,7 @@ namespace GoF2Remake.Multiplayer
                     Hull = hull, RemainingSeconds = remainingSeconds, FleetRace = fleetRace, FleetHull = fleetHull, FleetSpeed = fleetSpeed, PilotId = pilotId, CompletedTrips = (int)completedTrips,
                     RaidOrbit = raidOrbit, RaidBase = raidBase, RaidDead = raidDead, RaidPlayerKills = raidKills, RaidObservationSeconds = raidObserved, RaidDistressPosted = raidDistressPosted, RaidCrewId = crewId,
                     DelayReason = delayReason, DelaySeconds = delaySeconds });
+                ReadEscortState(row, result[key]);
                 if (row["cargo"] != null)
                 {
                     if (!(row["cargo"] is JArray cargoRows) || cargoRows.Count < 1 ||
@@ -653,6 +658,7 @@ namespace GoF2Remake.Multiplayer
                 ship.RaidBase = tag;
                 AssignPirateCrew(ship, crew);
                 Debug.Log($"[AdvancedEconomy] pirate raid begun: freight={ship.FreightTag}, system={system}, orbit={ship.Orbit}, raid={tag}");
+                if (LifeActive) ModScripts.Raise("aLifeFreightRaidStarted", ship.FreightTag, ship.Orbit, tag);
             }
             dirty = true;
         }
@@ -794,7 +800,7 @@ namespace GoF2Remake.Multiplayer
                     Debug.LogWarning("[AdvancedEconomy] freight rescue reward pending; profile settlement unavailable.");
                     continue;
                 }
-                NetPlayerStations.NotifyProfileCreditChange(entry.Key, entry.Value, "Freight rescue reward");
+                NetPlayerStations.NotifyProfileCreditChange(entry.Key, entry.Value, "Freight operation reward");
                 Debug.Log($"[AdvancedEconomy] freight rescue reward committed: credits={entry.Value}");
             }
         }
@@ -845,6 +851,7 @@ namespace GoF2Remake.Multiplayer
             ship.RaidBase = ship.RaidDead = ship.RaidPlayerKills = ship.RaidObservationSeconds = 0; ship.RaidDistressPosted = false;
             ship.RaidCrewId = null;
             dirty = true;
+            if (LifeActive) ModScripts.Raise("aLifeFreightRaidResolved", ship.FreightTag, orbit, result, original - ship.Amount);
         }
 
         static bool AdvanceFreight(Database db, ModAdvancedEconomy.Route route, Shipment ship,
@@ -866,6 +873,7 @@ namespace GoF2Remake.Multiplayer
             bool ready = !materialized || FreightLegReady(db, ship, proxies);
             if (LocalActive && NetOrbit.LocalFreightOrbit != null)
                 NetOrbit.LocalFreightOrbit.LocalFreightLeg(ship.Orbit, ship.FreightTag, out materialized, out ready);
+            ObserveFreightEscorts(ship, materialized, proxies);
             // The caller resolves the route from the current saved orbit, rather than the supplier.
             var remainingPath = systems;
             if (!unloading && (remainingPath == null || remainingPath.Count == 0)) return false;
@@ -882,7 +890,11 @@ namespace GoF2Remake.Multiplayer
             if (next > 0 || !ready) return false;
             if (unloading)
             {
-                if (unloadRoom) ResolveFreightRaid(route, ship, incoming, materialized);
+                if (unloadRoom)
+                {
+                    ResolveFreightRaid(route, ship, incoming, materialized);
+                    CompleteFreightEscorts(ship, materialized);
+                }
                 return true;
             }
 
@@ -900,6 +912,9 @@ namespace GoF2Remake.Multiplayer
             {
                 ResolveFreightRaid(route, ship, incoming, materialized);
                 if (ship.Amount == 0) return true;
+                CompleteFreightEscorts(ship, materialized);
+                if (LifeActive) ModScripts.Raise("aLifeFreightDeparted", ship.FreightTag, ship.Orbit, orbit);
+                ResetEscortLeg(ship);
                 ship.RaidOrbit = -1;
             }
             ship.Orbit = orbit;
@@ -1012,6 +1027,7 @@ namespace GoF2Remake.Multiplayer
                     if (LocalActive) NetNews.Post(NetNews.Kind.Freight, report, destination);
                     else NetNews.Post(NetNews.Kind.Commerce, report, destination);
                 }
+                if (LifeActive) ModScripts.Raise("aLifeFreightDestroyed", tag, orbit, pair.Value.Amount);
                 return true;
             }
             foreach (int wreckTag in created) wrecks.Remove(wreckTag);
@@ -1062,7 +1078,8 @@ namespace GoF2Remake.Multiplayer
                 if (row == null || !ModContent.TryResolveItem(row.Item, out int item)) return;
                 int take = Math.Min(room, row.Amount);
                 row.Amount -= take; row.Resale = Math.Min(row.Resale, row.Amount);
-                ship.RaidThieves.Add("local");
+                if (ship.RaidBase != 0) ship.RaidThieves.Add("local");
+                ExcludeFreightEscort(ship, "local");
                 SyncCargo(ship);
                 if (ship.Amount == 0) shipments.Remove(pair.Key);
                 Shop.AddToCargo(item, take);
@@ -1102,6 +1119,8 @@ namespace GoF2Remake.Multiplayer
                 if (amount <= 0) return 0;
                 var oldCargo = lines.Select(row => row.Copy()).ToList();
                 bool newThief = ship.RaidBase != 0 && ship.RaidThieves.Add(account);
+                bool oldEscortPaid = ship.EscortPaid;
+                bool newEscortExcluded = ExcludeFreightEscort(ship, account);
                 line.Amount -= amount; line.Resale = Math.Min(line.Resale, line.Amount);
                 SyncCargo(ship);
                 if (ship.Amount == 0) shipments.Remove(pair.Key);
@@ -1110,6 +1129,8 @@ namespace GoF2Remake.Multiplayer
                 {
                     ship.Cargo = oldCargo; SyncCargo(ship); shipments[pair.Key] = ship;
                     if (newThief) ship.RaidThieves.Remove(account);
+                    if (newEscortExcluded) ship.EscortExcluded.Remove(account);
+                    ship.EscortPaid = oldEscortPaid;
                     return 0;
                 }
                 if (amount > 0 && ModWorld.TryResolveStation(keys[1], out int destination))
@@ -1373,7 +1394,11 @@ namespace GoF2Remake.Multiplayer
                     SyncCargo(shipment);
                     if (shipment.Amount == 0)
                     {
-                        if (physical) ParkPilot(shipment, route.Destination);
+                        if (physical)
+                        {
+                            ParkPilot(shipment, route.Destination);
+                            if (LifeActive) ModScripts.Raise("aLifeFreightDelivered", shipment.FreightTag, route.Source, route.Destination);
+                        }
                         shipments.Remove(key); dirty = true;
                     }
                     // A full market holds only its undelivered commodity aboard.
@@ -1427,6 +1452,7 @@ namespace GoF2Remake.Multiplayer
                         SendDistress(db, route, dispatched);
                     }
                     shipments[key] = dispatched;
+                    if (physical && LifeActive) ModScripts.Raise("aLifeFreightDispatched", dispatched.FreightTag, route.Source, route.Destination, dispatched.Amount);
                     incoming[incomingKey] = reserved + survive;
                     dirty = true;
                 }
@@ -1523,6 +1549,7 @@ namespace GoF2Remake.Multiplayer
                 AssignFleet(dispatched, race, hull);
                 AssignPilot(dispatched, source, true);
                 shipments.Add(RouteKey(anchor), dispatched);
+                if (LifeActive) ModScripts.Raise("aLifeFreightDispatched", dispatched.FreightTag, source, destination, dispatched.Amount);
                 EnsureFreightRaid(db, dispatched);
                 SendDistress(db, anchor, dispatched);
                 dirty = true;
@@ -1571,6 +1598,7 @@ namespace GoF2Remake.Multiplayer
                     ["remainingSeconds"] = pair.Value.RemainingSeconds, ["fleetRace"] = pair.Value.FleetRace,
                     ["fleetHull"] = pair.Value.FleetHull, ["fleetSpeed"] = pair.Value.FleetSpeed,
                     ["pilotId"] = pair.Value.PilotId, ["completedTrips"] = pair.Value.CompletedTrips,
+                    ["escortPaid"] = pair.Value.EscortPaid, ["escortExcluded"] = new JArray(pair.Value.EscortExcluded),
                     ["raidOrbit"] = pair.Value.RaidOrbit, ["raidBase"] = pair.Value.RaidBase, ["raidCrewId"] = pair.Value.RaidCrewId, ["raidDistressPosted"] = pair.Value.RaidDistressPosted,
                     ["raidDead"] = pair.Value.RaidDead, ["raidPlayerKills"] = pair.Value.RaidPlayerKills,
                     ["raidContributors"] = new JArray(pair.Value.RaidContributors), ["raidThieves"] = new JArray(pair.Value.RaidThieves),

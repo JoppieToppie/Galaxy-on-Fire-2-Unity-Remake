@@ -8,6 +8,24 @@ namespace GoF2Remake.Tests
 {
     public class AdvancedEconomyTests
     {
+        [TestCase(0, true, 20, 1)]
+        [TestCase(19, true, 20, 20)]
+        [TestCase(20, true, 20, 20)]
+        [TestCase(19, false, 20, 0)]
+        public void EscortProgressRequiresConsecutiveServerPulses(int prior, bool present, int required, int expected)
+        {
+            Assert.AreEqual(expected, AdvancedEconomyLedger.EscortSecondsAfterPulse(prior, present, required));
+        }
+
+        [Test]
+        public void EscortJournalRejectsDuplicateDisqualifications()
+        {
+            const string start = "{\"version\":1,\"rows\":[],\"shipments\":[{\"key\":\"s|d|i\",\"amount\":100,\"resale\":0,\"ticks\":1";
+            Assert.IsTrue(AdvancedEconomyLedger.ValidateJournalSnapshot(start + ",\"escortPaid\":true,\"escortExcluded\":[\"a\"]}]}"));
+            Assert.IsFalse(AdvancedEconomyLedger.ValidateJournalSnapshot(start + ",\"escortPaid\":1}]}"));
+            Assert.IsFalse(AdvancedEconomyLedger.ValidateJournalSnapshot(start + ",\"escortExcluded\":[\"a\",\"a\"]}]}"));
+        }
+
         [Test]
         public void PirateCrewSnapshotRejectsUnownedRaidAssignments()
         {

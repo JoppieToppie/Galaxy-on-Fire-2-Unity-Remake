@@ -614,6 +614,15 @@ namespace GoF2Remake.Multiplayer
             ready = (ship.transform.position - end).sqrMagnitude < 500f * 500f;
         }
 
+        internal bool LocalFreightEscort(int orbit, int tag, float range)
+        {
+            var traffic = level?.Traffic;
+            if (Station != orbit || traffic?.Player == null || !traffic.Player.Alive) return false;
+            var ship = traffic.Ships.Find(s => s != null && !s.Gone && s.Target != null &&
+                s.Target.Alive && s.Spec.eventTag == tag && s.Current != NpcShip.State.JumpingOut);
+            return ship != null && (traffic.Player.transform.position - ship.transform.position).sqrMagnitude <= range * range;
+        }
+
         const float FreightInitialRequestSeconds = 0.25f, FreightRefreshSeconds = 5f;
         static uint nextFreightEpoch;
         uint freightEpoch;
