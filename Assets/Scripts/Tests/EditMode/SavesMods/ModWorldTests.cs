@@ -408,6 +408,21 @@ namespace GoF2Remake.Tests
             }
         }
 
+        // Discord: a passenger mission sent the player to a GoF3 system's planet, an orbit without a station.
+        [Test]
+        public void NoMissionTargetsAnOrbitWithoutDocking()
+        {
+            WriteMod("w", "t_world", "1.0", "", ("stations.json", "[ { 'override': 78, 'orbit': { 'station': false } }, { 'override': 79, 'orbit': { 'station': 'nodock' } } ]"));
+            ScanAndEnable("t_world");
+            var db = Database.Load();
+            for (int seed = 0; seed < 300; seed++)
+            {
+                AgentGenerator.Rng = new System.Random(seed);
+                int st = AgentGenerator.GenerateStationIndex(db, 78, 78);
+                Assert.IsTrue(st != 78 && st != 79, "seed " + seed + ": " + st);
+            }
+        }
+
         // stations.json "orbit" over the seeded layout (OrbitLayout.ApplyMod) and "mapPlace" (GalaxyMap.SystemLayout).
         [Test]
         public void AnOrbitLaidOutByItsMod()

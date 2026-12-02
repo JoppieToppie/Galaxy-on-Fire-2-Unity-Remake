@@ -1,0 +1,28 @@
+{
+    "name": "Unity.XR.OpenXR.Features.MetaHandMeshData",
+    "rootNamespace": "UnityEngine.XR.OpenXR.Features.Meta",
+    "references": [
+        "GUID:4847341ff46394e83bb78fbd0652937e",
+        "GUID:ce522b6ed64c8be4c989a1d26d0e3275"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": true,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [
+        {
+            "name": "com.unity.xr.hands",
+            "expression": "1.9.0-pre.1",
+            "define": "XR_HANDS_1_9_OR_NEWER"
+        },
+        {
+            "name": "Unity",
+            "expression": "6000.5.0a9",
+            "define": "LIFECYCLE_APIS_AVAILABLE"
+        }
+    ],
+    "noEngineReferences": false
+}

@@ -8,6 +8,14 @@
 //   <ship name> flee [seconds s]          away from the player, then it jumps out
 //   <ship name> dock                       into the station, gone
 //   <ship name> hold | resume | jump | speed <u/ms>
+// On cue (Movie mode, 2026-12-02: "make any ship use any weapon/equipment etc on cue"; NpcShipCues.cs), beside the
+// ship's order, which stays:
+//   <ship name> fire [<item>] [at <player | ship "name">] [for <seconds>]   its gun (or that gun item, mounted from
+//                                                                   then on), 2 s by itself, straight ahead without "at"
+//   <ship name> missile [<item>] [at <player | ship "name">]       its rocket / missile (or that item) now
+//   <ship name> cloak [on | off]                                    any ship; on until off
+//   <ship name> boost
+// and those four for the player's own ship, named "player" (its mounted weapons, its cloak and its boost).
 // Places as the camera shots' (EventCutscene): "x y z" / "station x y z" (game coordinates of the orbit), "player [right up
 // forward]", "ship <name> [x y z]". Every living ship of that name gets the order ("Name 1", "Name 2"... of a numbered
 // spawn too); following ships of a group spread out to the sides. The order's places are read when it arrives (a route of
@@ -31,13 +39,20 @@ namespace GoF2Remake.Events
             public readonly List<EventCutscene.Place> points = new List<EventCutscene.Place>();
             public EventCutscene.Place other;   // follow / attack: the leader / target
             public bool loop, fight, hasOffset;
+            public bool at, on = true;          // fire / missile: "at" named 'other'; cloak: on / off
+            public int item = -1;               // fire / missile: the item, -1 = the ship's own
             public Vector3 offset;
             public float speed = -1f, radius = -1f, seconds = 6f;
             public NpcOrder.Then then = NpcOrder.Then.Resume;
         }
 
-        static readonly HashSet<string> Verbs = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-            { "goto", "route", "follow", "escort", "attack", "flee", "dock", "hold", "resume", "jump", "speed" };
+        /// <summary>The orders' words (Movie mode's pick lists show them).</summary>
+        public static readonly string[] Orders =
+            { "goto", "route", "follow", "escort", "attack", "flee", "dock", "hold", "resume", "jump", "speed", "fire", "missile", "cloak", "boost" };
+
+        static readonly HashSet<string> Verbs = new HashSet<string>(Orders, StringComparer.OrdinalIgnoreCase);
+
+        public static bool IsOrder(string word) => Verbs.Contains(word);
 
         public static bool TryParse(string text, out Parsed p, out string error)
         {
@@ -46,10 +61,10 @@ namespace GoF2Remake.Events
             var w = EventCutscene.Words(text);
             int i = 0;
             var name = new List<string>();
-            while (i < w.Count && !Verbs.Contains(w[i])) name.Add(w[i++]);
+            while (i < w.Count && (i == 0 || !Verbs.Contains(w[i]))) name.Add(w[i++]);   // (a name's first word is never the order: "Fire", "Escort")
             p.ship = string.Join(" ", name).Trim();
             if (p.ship.Length == 0) { error = "which ship (the name Spawn gave it)?"; return false; }
-            if (i >= w.Count) { error = "what should it do (goto, route, follow, escort, attack, flee, dock, hold, resume, jump, speed)?"; return false; }
+            if (i >= w.Count) { error = "what should it do (goto, route, follow, escort, attack, flee, dock, hold, resume, jump, speed, fire, missile, cloak, boost)?"; return false; }
             p.verb = w[i++].ToLowerInvariant();
             switch (p.verb)
             {
@@ -80,6 +95,15 @@ namespace GoF2Remake.Events
                 case "speed":
                     if (!EventCutscene.Number(w, i++, out p.speed) || p.speed <= 0f || p.speed > 50f) { error = "speed needs units per ms (2 is a fighter's)"; return false; }
                     break;
+                case "fire":
+                case "missile":
+                    if (p.verb == "fire") p.seconds = 2f;
+                    if (EventCutscene.Number(w, i, out float item)) { p.item = Mathf.RoundToInt(item); i++; }
+                    break;
+                case "cloak":
+                    if (i < w.Count && (w[i].Equals("on", StringComparison.OrdinalIgnoreCase) || w[i].Equals("off", StringComparison.OrdinalIgnoreCase)))
+                        p.on = w[i++].Equals("on", StringComparison.OrdinalIgnoreCase);
+                    break;
             }
             while (i < w.Count)
             {
@@ -93,7 +117,14 @@ namespace GoF2Remake.Events
                         if (!EventCutscene.Number(w, i++, out p.radius) || p.radius <= 0f) { error = "radius needs game units"; return false; }
                         break;
                     case "seconds":
-                        if (!EventCutscene.Number(w, i++, out p.seconds) || p.seconds < 0f) { error = "seconds needs a number"; return false; }
+                    case "for":
+                        if (!EventCutscene.Number(w, i++, out p.seconds) || p.seconds < 0f) { error = k + " needs a number"; return false; }
+                        break;
+                    case "at":
+                        if (!EventCutscene.ParsePlace(w, ref i, out p.other, out error)) return false;
+                        if (p.other.kind != EventCutscene.PlaceKind.Player && p.other.kind != EventCutscene.PlaceKind.Ship)
+                        { error = "at needs player or ship \"name\""; return false; }
+                        p.at = true;
                         break;
                     case "offset":
                     {
@@ -130,6 +161,7 @@ namespace GoF2Remake.Events
             if (!TryParse(text, out var p, out string error)) { Debug.LogWarning($"EventShipOrders: {error} ({text})"); return 0; }
             var level = UnityEngine.Object.FindAnyObjectByType<SpaceLevel>();
             if (level == null || level.Traffic == null) return 0;
+            if (string.Equals(p.ship, "player", StringComparison.OrdinalIgnoreCase)) return GivePlayer(level, p) ? 1 : 0;
             var ships = new List<NpcShip>();
             foreach (var s in level.Traffic.Ships)
             {
@@ -149,6 +181,10 @@ namespace GoF2Remake.Events
                 case "resume": ship.Resume(); return;
                 case "jump": ship.JumpOut(); return;
                 case "speed": ship.SetSpeed(p.speed); return;
+                case "fire": ship.CueFire(p.seconds, p.at ? Other(level, p.other, ship.Target) : null, p.item); return;
+                case "missile": ship.CueMissile(p.item, p.at ? Other(level, p.other, ship.Target) : null); return;
+                case "cloak": ship.CueCloak(p.on); return;
+                case "boost": ship.CueBoost(); return;
             }
             var o = new NpcOrder { then = p.then, loop = p.loop, fight = p.fight, speed = p.speed, seconds = p.seconds };
             if (p.radius > 0f) o.radius = p.radius;
@@ -193,6 +229,41 @@ namespace GoF2Remake.Events
                     return;
             }
             ship.SetOrder(o);
+        }
+
+        /// <summary>The player's own ship on cue: its guns held for the seconds (they fire ahead, where it flies), its
+        /// selected (or the named) secondary at the named ship, its cloak, its boost; what it has mounted and as its own
+        /// buttons would (ammunition, energy cells, a blocked gun). Other orders aren't the player's.</summary>
+        static bool GivePlayer(SpaceLevel level, Parsed p)
+        {
+            switch (p.verb)
+            {
+                case "fire":
+                    if (level.Weapons == null) return false;
+                    level.StartCoroutine(HoldFire(level.Weapons, p.seconds));
+                    return true;
+                case "missile":
+                    if (level.Weapons == null) return false;
+                    if (p.item >= 0) level.Weapons.SelectSecondary(p.item);
+                    if (p.at && Other(level, p.other, level.Traffic.Player) is Target lockOn) level.Weapons.LockTarget = lockOn;
+                    return level.Weapons.FireSecondary();
+                case "cloak":
+                    if (level.Cloak == null || level.Cloak.Rules == null) return false;
+                    if (level.Cloak.Rules.Cloaked != p.on) level.Cloak.Use();
+                    return true;
+                case "boost":
+                    if (level.Player == null) return false;
+                    level.Player.Boost();
+                    return true;
+            }
+            return false;
+        }
+
+        static System.Collections.IEnumerator HoldFire(WeaponSystem weapons, float seconds)
+        {
+            weapons.SetPrimaryHeld(true);
+            yield return new WaitForSeconds(seconds);
+            if (weapons != null) weapons.SetPrimaryHeld(false);
         }
 
         /// <summary>Formation offsets of a group's k-th ship (game units): 0, right, left, further right...</summary>

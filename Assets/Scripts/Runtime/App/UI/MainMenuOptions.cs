@@ -189,9 +189,8 @@ namespace GoF2Remake.UI
             Set("newGameButton", T(28));
             Set("loadButton", T(29));
             Set("optionsButton", T(31));
-            Set("modsButton", Localization.Extra("modsButton", "Mods").UiCaps());
+            Set("extrasButton", Localization.Extra("extrasButton", "Extras").UiCaps());
             if (modBrowser != null && modPanelsLanguage != Settings.Language) BuildModPanels();   // Modified: the mod panels in the new language
-            Set("aboutButton", T(43));
             Set("exitButton", T(33));
             Set("debugButton", Localization.Extra("debugButton", "Debug").UiCaps());
             foreach (var n in new[] { "campaignBack", "difficultyBack", "gameOptionsBack", "remakeOptionsBack", "loadBack", "optionsBack", "aboutBack", "multiplayerBack", "mpSettingsBack" }) Set(n, (Settings.OriginalUi ? "" : "‹  ") + T(170));   // Original: the arrow is the button's own pointed end

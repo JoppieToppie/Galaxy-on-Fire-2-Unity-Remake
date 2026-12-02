@@ -290,7 +290,7 @@ namespace GoF2Remake.Events
         }
 
         /// <summary>A living ship by its name (Spawn's "named"; "Name 1" numbering: the first of them), null = none.</summary>
-        internal static Target FindShip(string name, Target except = null)
+        public static Target FindShip(string name, Target except = null)
         {
             Target first = null;
             foreach (var t in FindObjectsByType<Target>())

@@ -19,6 +19,8 @@ This file is the format reference with the rules; next to it:
   command with its syntax and the player selectors (for mission / bar mission / cutscene recipes).
 - `scripting.md`: the mod scripts' reference (Lua): the `game` table, the events, the hook classes with what each is
   for, the members of the main game classes and the name of every class a script can use.
+- `movies.md`: Movie mode for assistants (not modding: the game's film editor, through the `movie_*` MCP tools): the
+  movie's JSON, coordinates, cue commands, a worked example.
 - `guide.md`: the full modders' guide, every field of every file with more detail and examples than this file. When a
   field or behaviour isn't covered here, look it up there.
 

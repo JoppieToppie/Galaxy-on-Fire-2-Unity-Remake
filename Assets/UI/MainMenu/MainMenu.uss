@@ -2876,3 +2876,160 @@
     background-color: var(--gof-amber);
     border-radius: 2px;
 }
+
+/* ---- Movie mode (MainMenuMovie.cs): the orbit and the ship picked from grids of tiles, the Mod Builder's picker look ---- */
+
+.movie-menu {
+    max-width: 1500px;
+    height: 84%;
+    max-height: 84%;
+    padding: 28px 36px 20px 36px;
+    margin-bottom: 70px;   /* clear of the footer's key hints */
+}
+
+.movie-menu-desc {
+    white-space: normal;
+    margin-bottom: var(--space-s);
+}
+
+.movie-menu-body {
+    flex-direction: row;
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-height: 0;
+}
+
+.movie-menu-column {
+    flex-grow: 1;
+    flex-basis: 0;
+    min-width: 0;
+    min-height: 0;
+}
+
+.movie-menu-column--orbit {
+    flex-grow: 0.8;
+    margin-right: 24px;
+}
+
+.movie-pick-heading {
+    margin: 8px 0 8px 0;
+    font-size: var(--text-caption);
+    letter-spacing: 3px;
+    color: var(--gof-amber);
+}
+
+/* (the stations: two rows of tiles, the rest scrolls) */
+.movie-pick-scroll {
+    flex-shrink: 0;
+    height: 132px;
+}
+
+/* (a set basis, or the scroll view sizes to its content and the panel overflows) */
+.movie-pick-scroll--grows {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    height: auto;
+    min-height: 0;
+}
+
+.movie-pick-grid {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.movie-pick-tile {
+    width: 196px;
+    margin: 0 8px 8px 0;
+    padding: var(--space-s);
+    align-items: center;
+    background-color: rgba(0, 0, 0, 0.25);
+    border-width: 1px;
+    border-color: rgba(216, 236, 247, 0.12);
+    border-radius: 2px;
+}
+
+.can-hover .movie-pick-tile:hover,
+.movie-pick-tile:focus {
+    border-color: var(--gof-cyan);
+    background-color: var(--gof-cyan-faint);
+}
+
+.movie-pick-tile--picked,
+.can-hover .movie-pick-tile--picked:hover,
+.movie-pick-tile--picked:focus {
+    border-color: var(--gof-amber);
+    background-color: rgba(255, 166, 48, 0.14);
+}
+
+.movie-pick-tile--system {
+    width: 172px;
+}
+
+.movie-pick-icon {
+    width: 180px;
+    height: 88px;
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.movie-pick-logo {
+    width: 44px;
+    height: 44px;
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.movie-pick-name {
+    margin-top: var(--space-xs);
+    font-size: var(--text-small);
+    color: var(--gof-text);
+    white-space: normal;
+    -unity-text-align: middle-center;
+}
+
+.movie-pick-sub {
+    font-size: var(--text-caption);
+    color: var(--gof-text-dim);
+    -unity-text-align: middle-center;
+}
+
+.movie-menu-summary {
+    margin-top: var(--space-s);
+    font-size: var(--text-body);
+    color: var(--gof-cyan);
+}
+
+.movie-menu-actions {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.movie-menu-action {
+    margin: 8px 12px 0 0;
+    padding: 12px 28px;
+    font-size: var(--text-body);
+    color: var(--gof-text);
+}
+
+/* The clips' settings before the start: frame rate, resolution, shape (each a list). */
+.movie-menu-setting {
+    margin: 8px 12px 0 0;
+    padding: 8px 18px;
+    font-size: var(--text-small);
+    color: var(--gof-text);
+}
+
+.movie-menu-action--start {
+    min-width: 320px;
+    border-left-color: var(--gof-amber);
+    color: var(--gof-amber);
+}
+
+/* (no orbit picked yet) */
+.movie-menu-action:disabled {
+    opacity: 0.35;
+}
+
+.movie-menu-back {
+    margin: 8px 0 0 auto;
+}

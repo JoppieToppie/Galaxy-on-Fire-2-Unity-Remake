@@ -12,7 +12,8 @@ namespace GoF2Remake.Multiplayer
     {
         public override bool Initialize(string defaultWorldName)
         {
-            Unity.Entities.World.DefaultGameObjectInjectionWorld = new Unity.Entities.World(defaultWorldName, Unity.Entities.WorldFlags.Game);
+            // (PushWorldStack: the setter of DefaultGameObjectInjectionWorld is deprecated from 7000.0.0a23)
+            Unity.Entities.World.PushWorldStack(new Unity.Entities.World(defaultWorldName, Unity.Entities.WorldFlags.Game));
             return true;
         }
     }

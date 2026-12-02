@@ -218,7 +218,7 @@ namespace GoF2Remake.UI
                 for (int r = 0; r < 4; r++)
                     ship.Add(new VisualElement { pickingMode = PickingMode.Ignore, style = { width = 90, height = 44,
                         backgroundImage = new StyleBackground(ItemInfo.ShipIcon(StartKits.ShipOf(r))),
-                        unityBackgroundScaleMode = ScaleMode.ScaleToFit } });
+                        backgroundSize = new BackgroundSize(BackgroundSizeType.Contain) } });
             }
             else ship.style.backgroundImage = new StyleBackground(ItemInfo.ShipIcon(StartKits.ShipOf(race)));
             Add(ship, "start-card__ship");

@@ -458,7 +458,7 @@ namespace GoF2Remake.UI
         Button activeDebugTab;
         VisualElement debugPrompts, debugAccent;
 
-        const int StationDebugTabs = 5;   // Cheats, Actions, Give items, Ships, Presets
+        const int StationDebugTabs = 6;   // Cheats, Actions, Give items, Ships, Presets, Save editor
 
         VisualElement focusBeforeSystemMenu;
 

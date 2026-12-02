@@ -52,11 +52,12 @@ namespace GoF2Remake.UI
         VisualElement stopHit;   // the stop button's tap area (transparent: nothing of it is drawn into the frame)
         ClipsView clips;
 
-        bool recording, markAllowed = true, thumbTaken, withInterface;
-        int session, fps, inFlight, hdrMode;   // hdrMode: the shader's _Hdr (0 SDR, 1 HDR10, 2 SDR from an HDR screen)
+        bool recording, markAllowed = true, thumbTaken, withInterface, locked;
+        int session, fps, inFlight, hdrMode, startFrame;   // hdrMode: the shader's _Hdr (0 SDR, 1 HDR10, 2 SDR from an HDR screen)
         bool hdrScreen;
         Vector2Int size;
-        string path, name;
+        string path;
+        new string name;   // the clip's, not the component's
         double startTime;
         long lastSlot = -1;
         float toastUntil;
@@ -70,6 +71,10 @@ namespace GoF2Remake.UI
         static readonly float[] previous = new float[2];
         static float[] resampled = new float[0];
         static long samplesWritten;
+        // A locked clip (Movie mode's takes): its clock is its frames, so the sound follows the picture: the samples the
+        // frames taken so far stand for, and what was cut from the mix to stay with them (the device drew too slowly).
+        static volatile bool lockedSound;
+        static long pictureSamples, audioCut;
         static double dspStart;
         static float[] silence = new float[4096 * 2];
 
@@ -318,11 +323,14 @@ namespace GoF2Remake.UI
         }
 
         /// <summary>Starts a clip named after 'prefix' ("GoF2" by default); 'mark' false keeps the red dot off (Movie mode's
-        /// takes). False when it couldn't start (the reason shown).</summary>
-        public static bool Begin(string prefix = null, bool mark = true)
+        /// takes). 'lockFrames' (Movie mode's takes): the game runs at the clip's frame rate while it records and every
+        /// frame drawn is a frame of the clip, none skipped or doubled (Time.captureFramerate: a frame is 1 / fps of game
+        /// time however long it took; the frame limiter holds it to real time, so the sound stays with it unless the
+        /// device can't draw that fast). False when it couldn't start (the reason shown).</summary>
+        public static bool Begin(string prefix = null, bool mark = true, bool lockFrames = false)
         {
             if (instance == null || instance.recording) return false;
-            return instance.StartClip(prefix, mark);
+            return instance.StartClip(prefix, mark, lockFrames);
         }
 
         public static void Stop() => instance?.StopNow();
@@ -330,7 +338,7 @@ namespace GoF2Remake.UI
         public static void ShowClips() => instance?.clips?.Open();
         public static bool ClipsOpen => instance != null && instance.clips != null && instance.clips.IsOpen;
 
-        bool StartClip(string prefix, bool showMark)
+        bool StartClip(string prefix, bool showMark, bool lockFrames)
         {
             if (packer == null)
             {
@@ -339,7 +347,8 @@ namespace GoF2Remake.UI
                 packer = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
             }
             fps = Settings.RecordFrameRates[Settings.RecordFrameRate];
-            size = ClipLibrary.Size(Screen.width, Screen.height, Settings.RecordResolution);
+            size = ClipLibrary.Size(Screen.width, Screen.height, Settings.RecordResolution, Settings.RecordAspect);
+            packer.SetVector("_Crop", ClipLibrary.Crop(Screen.width, Screen.height, Settings.RecordAspect));
             int kbps = ClipLibrary.BitrateKbps(size, fps, Settings.RecordQuality);
             path = ClipLibrary.NewPath(prefix);
             name = System.IO.Path.GetFileNameWithoutExtension(path);
@@ -382,6 +391,16 @@ namespace GoF2Remake.UI
             }
             session++;
             recording = true;
+            locked = lockFrames;
+            startFrame = Time.frameCount;
+            pictureSamples = audioCut = 0;
+            lockedSound = locked;
+            if (locked)
+            {
+                Time.captureFramerate = fps;
+                QualitySettings.vSyncCount = 0;   // (the limiter is ignored under V-Sync; Bootstrap.ApplyFrameRate puts both back)
+                Application.targetFrameRate = fps;
+            }
             markAllowed = showMark;
             lastSlot = -1;
             inFlight = 0;
@@ -407,7 +426,19 @@ namespace GoF2Remake.UI
             if (!recording) return;
             recording = false;
             float seconds = (lastSlot + 1) / (float)Mathf.Max(1, fps);
+            // No frame was taken (the Editor's Game view wasn't drawn, so no end of frame came): one now. A file without a
+            // picture is the likely cause of the encoder's stop never returning (the Editor hung after a take, 2026-12-02;
+            // not reproduced since).
+            if (lastSlot < 0) Frame(session);
             AsyncGPUReadback.WaitAllRequests();   // the frames in flight go in first
+            // A locked clip whose picture fell behind its sound (the device drew slower than the clip's rate): sound was cut.
+            bool behind = locked && hearing && System.Threading.Interlocked.Read(ref audioCut) > Mathf.Max(1, rate) / 4;
+            if (locked)
+            {
+                locked = false;
+                Time.captureFramerate = 0;
+                Bootstrap.ApplyFrameRate();
+            }
             hearing = false;
             string error = RecorderEncoder.Stop();
             int dropped = RecorderEncoder.Dropped;
@@ -425,7 +456,8 @@ namespace GoF2Remake.UI
             {
                 try { ClipLibrary.SaveInfo(name, seconds, null); } catch (Exception e) { Debug.LogWarning("ScreenRecorder: " + e.Message); }
                 Debug.Log($"ScreenRecorder: saved {path} ({seconds:0.0} s, {dropped} frames dropped)");
-                Say(string.Format(T("recSaved", "Clip saved: {0} ({1})"), name, ClipLibrary.Duration(seconds)));
+                Say(string.Format(T("recSaved", "Clip saved: {0} ({1})"), name, ClipLibrary.Duration(seconds))
+                    + (behind ? "\n" + T("recBehind", "The game couldn't keep up with the clip's frame rate: some of its sound was left out. Lower the recording resolution or frame rate.") : ""));
             }
             Changed?.Invoke();
             clips?.Refresh();
@@ -474,10 +506,17 @@ namespace GoF2Remake.UI
         void Frame(int id)
         {
             double t = Time.realtimeSinceStartupAsDouble - startTime;
-            long slot = (long)(t * fps);
+            // Locked: every frame of the game is a frame of the clip (a frame the Editor didn't draw leaves its slot out,
+            // the clip's time stays the game's).
+            long slot = locked ? Time.frameCount - startFrame : (long)(t * fps);
             if (slot <= lastSlot) return;
-            if (inFlight >= MaxInFlight) return;   // the GPU is behind: this frame is skipped
+            if (inFlight >= MaxInFlight)
+            {
+                if (!locked) return;                   // the GPU is behind: this frame is skipped
+                AsyncGPUReadback.WaitAllRequests();    // locked: none is skipped, the game waits
+            }
             lastSlot = slot;
+            System.Threading.Interlocked.Exchange(ref pictureSamples, (slot + 1) * rate / Mathf.Max(1, fps));
             // The picture: the cameras' colour before the UI (linear, rows the Unity way), or the screen as it is shown
             // (gamma-encoded; its rows start at the top on a graphicsUVStartsAtTop API).
             bool scene = !withInterface && sceneRt != null && RecorderScenePass.CopiedFrame == Time.frameCount;
@@ -523,7 +562,7 @@ namespace GoF2Remake.UI
         /// packer's thumbnail pass (SDR colour, an HDR picture tone-mapped) with this frame's settings.</summary>
         void Thumbnail(string clip, RenderTexture source)
         {
-            int tw = 320, th = Mathf.Max(8, Mathf.RoundToInt(320f * Screen.height / Mathf.Max(1, Screen.width)));
+            int tw = 320, th = Mathf.Max(8, Mathf.RoundToInt(320f * size.y / Mathf.Max(1, size.x)));   // (the clip's shape)
             var rt = RenderTexture.GetTemporary(tw, th, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
             var active = RenderTexture.active;
             Graphics.Blit(source, rt, packer, 1);
@@ -562,8 +601,20 @@ namespace GoF2Remake.UI
         {
             if (!hearing || channels <= 0 || rate <= 0) return;
             int frames = data.Length / channels;
-            long due = (long)((AudioSettings.dspTime - dspStart) * rate) - (long)(frames * (double)rate / Math.Max(1, inputRate));
-            while (due - samplesWritten > rate / 5)
+            long block = (long)(frames * (double)rate / Math.Max(1, inputRate));
+            long due = (long)((AudioSettings.dspTime - dspStart) * rate) - block;
+            int slack = rate / 5;
+            if (lockedSound)
+            {
+                // The sound follows the picture's clock: over a tenth of a second ahead of the frames taken (a stall, a
+                // device that can't draw the clip's rate), this block is left out; behind them (the frames the limiter
+                // let through at once after the start's hitch), silence up to them.
+                long want = System.Threading.Interlocked.Read(ref pictureSamples);
+                if (samplesWritten + block - want > rate / 10) { System.Threading.Interlocked.Add(ref audioCut, block); return; }
+                due = want - block - samplesWritten > rate / 10 ? want - block : samplesWritten;
+                slack = 0;
+            }
+            while (due - samplesWritten > slack)
             {
                 int n = (int)Math.Min(silence.Length / 2, due - samplesWritten);
                 RecorderEncoder.Audio(silence, n, 2, samplesWritten * 10_000_000L / rate);

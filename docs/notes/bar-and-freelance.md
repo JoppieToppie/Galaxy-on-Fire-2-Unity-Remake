@@ -21,7 +21,10 @@ generator).
   flybys either. At index 24, launching from Thynome (10) leaves index 23's AB-1 Retractor seller with nothing to sell
   (`ModStation::OnTouchEnd`: setEvent(1) + setOfferAccepted, 858; `StationLevel.Launch`). Missions: `createMission`
   (target rules, every type once before repeats, difficulty, reward `(int(d/10*5500)+1500)*(dist/1200+1)` per type +
-  `10*level^3`, standing bonus recomputed at every chat; the taken mission pays the bonus its chat promised, whatever
+  `10*level^3`; remake mods, a Discord report 2026-12-01: `GenerateStationIndex` never picks an orbit without docking,
+  stations.json orbit `"station": false` / `"nodock"` like the GoF3 systems' planets, nor a mobile station; a passenger
+  mission from a roaming station's bar in such a system sent the player to a planet with nothing to dock at; standing
+  bonus recomputed at every chat; the taken mission pays the bonus its chat promised, whatever
   the standing is by then, like the original's stored Mission bonus: `FreelanceMission.promisedBonus`, set by
   `Freelance.Accept`, a player's report; older saves recompute).
 - **Lounge** (`LoungePanel`, `UI/Station/Lounge.uss`): one visitor billboard per agent; plates over them (race until

@@ -377,6 +377,10 @@ namespace GoF2Remake.Data
         /// <summary>Remake (#308): a game the Debug panel's mission select started (Story.StartAtMission): a throwaway test
         /// that never saves, so the player's own auto-save and Resume stay theirs.</summary>
         public static bool MissionSelectGame;
+        /// <summary>Remake: the main menu's Movie mode game (MainMenuMovie): its orbit has no traffic, sieges or events of
+        /// its own, only the ships the movie spawns (SpaceLevel; the user 2026-12-02: "make sure traffic is off with movie
+        /// mode as i saw some other ships before").</summary>
+        public static bool MovieStudio;
         /// <summary>Remake (a player's request 2026-11-04): a game started without medals, the new game's choice (MainMenu):
         /// none are awarded or shown (Achievements.Enabled), and what they unlock comes from the story instead
         /// (Achievements.VoidXUnlocked / SupernovaUnlocked). Saved; older saves have medals.</summary>
@@ -761,6 +765,7 @@ namespace GoF2Remake.Data
             ModCampaign = "";
             Hardcore = false;
             MissionSelectGame = false;
+            MovieStudio = false;
             NoMedals = false;
             RunId = System.Guid.NewGuid().ToString("N");
             WasteTons = WasteDry = WasteSinceRare = 0;

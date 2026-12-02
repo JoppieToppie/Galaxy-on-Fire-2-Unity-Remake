@@ -52,7 +52,7 @@ namespace GoF2Remake.Tests
 
         static string Out() => string.Join("|", ModScripts.Lines.Where(l => !l.error).Select(l => l.text));
         static string Errors() => string.Join("|", ModScripts.Lines.Where(l => l.error).Select(l => l.text));
-        static Assembly Game(string name) => AppDomain.CurrentDomain.GetAssemblies().First(a => a.GetName().Name == name);
+        static Assembly Game(string name) => UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies().First(a => a.GetName().Name == name);
         static MethodInfo Method(Type type, string name) => type.GetMethods(Any).Single(m => m.Name == name);
 
         // ---- the weaving ------------------------------------------------------------------------------------------------

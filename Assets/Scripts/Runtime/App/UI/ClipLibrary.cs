@@ -137,12 +137,24 @@ namespace GoF2Remake.UI
 
         // ---- the clip's size from the settings ------------------------------------------------------------------
 
-        /// <summary>The clip's picture for a screen of 'screenW' x 'screenH': Settings.RecordHeights' height (never above the
-        /// screen's), the screen's shape, both multiples of 8 (the encoders' and the shader's packing).</summary>
-        public static Vector2Int Size(int screenW, int screenH, int resolution)
+        /// <summary>The part of the screen a clip of Settings.RecordAspects' shape shows: its width and height as fractions
+        /// of the screen's, around the middle (all of it for the screen's own shape).</summary>
+        public static Vector2 Crop(int screenW, int screenH, int aspect)
         {
-            screenW = Mathf.Max(8, screenW);
-            screenH = Mathf.Max(8, screenH);
+            float a = Data.Settings.RecordAspects[Mathf.Clamp(aspect, 0, Data.Settings.RecordAspects.Length - 1)];
+            if (a <= 0f) return Vector2.one;
+            float screen = Mathf.Max(8, screenW) / (float)Mathf.Max(8, screenH);
+            return a > screen ? new Vector2(1f, screen / a) : new Vector2(a / screen, 1f);
+        }
+
+        /// <summary>The clip's picture for a screen of 'screenW' x 'screenH': Settings.RecordHeights' height (never above the
+        /// recorded part's), the screen's shape or the aspect ratio's (Crop), both multiples of 8 (the encoders' and the
+        /// shader's packing).</summary>
+        public static Vector2Int Size(int screenW, int screenH, int resolution, int aspect = 0)
+        {
+            var crop = Crop(screenW, screenH, aspect);
+            screenW = Mathf.Max(8, Mathf.RoundToInt(screenW * crop.x));
+            screenH = Mathf.Max(8, Mathf.RoundToInt(screenH * crop.y));
             int h = Data.Settings.RecordHeights[Mathf.Clamp(resolution, 0, Data.Settings.RecordHeights.Length - 1)];
             if (h <= 0 || h > screenH) h = screenH;
             int w = Mathf.RoundToInt(h * (float)screenW / screenH);

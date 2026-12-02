@@ -292,5 +292,32 @@ namespace GoF2Remake.Tests
             NoOrder("Drone flee seconds -1");
             NoOrder("Drone follow player offset 1 2");
         }
+
+        // ---- on cue (Movie mode): fire, missile, cloak, boost; "player" is the player's own ship ----
+
+        [Test]
+        public void CueOrdersParse()
+        {
+            var fire = Order("Ship1 fire at ship Ship2 for 3");
+            Assert.AreEqual("fire", fire.verb);
+            Assert.IsTrue(fire.at);
+            Assert.AreEqual(Kind.Ship, fire.other.kind);
+            Assert.AreEqual("Ship2", fire.other.name);
+            Assert.AreEqual(3f, fire.seconds);
+            Assert.AreEqual(2f, Order("Ship1 fire").seconds, "two seconds by itself");
+            Assert.IsFalse(Order("Ship1 fire").at, "straight ahead");
+            var missile = Order("\"Red Leader\" missile 53 at player");
+            Assert.AreEqual("Red Leader", missile.ship);
+            Assert.AreEqual(53, missile.item);
+            Assert.AreEqual(Kind.Player, missile.other.kind);
+            Assert.AreEqual(-1, Order("Ship1 missile").item, "its own");
+            Assert.IsTrue(Order("Ship1 cloak").on);
+            Assert.IsFalse(Order("Ship1 cloak off").on);
+            Assert.AreEqual("boost", Order("player boost").verb);
+            Assert.AreEqual("player", Order("player fire for 1.5").ship);
+            Assert.AreEqual("Fire", Order("Fire goto 1 2 3").ship, "a name's first word is never the order");
+            NoOrder("Ship1 fire at 1 2 3");
+            NoOrder("Ship1 fire for");
+        }
     }
 }

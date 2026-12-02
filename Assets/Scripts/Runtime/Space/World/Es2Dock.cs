@@ -496,7 +496,9 @@ namespace GoF2Remake.World
             l.innerSpotAngle = 0f;
             l.color = colour;
             l.shadows = LightShadows.None;   // (no URP shadows in space)
+#pragma warning disable CS0618   // deprecated in 7000.0.0a23, but the mobile renderer (Forward, 2 lights an object) still prefers these
             l.renderMode = LightRenderMode.ForcePixel;
+#pragma warning restore CS0618
             return l;
         }
 

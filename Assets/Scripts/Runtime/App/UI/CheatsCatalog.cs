@@ -12,7 +12,7 @@ using UIE = UnityEngine.UIElements;
 namespace GoF2Remake.UI
 {
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
-    public static class CheatsCatalog
+    public static partial class CheatsCatalog
     {
         static string X(string key, string english) => Localization.Extra(key, english);
 

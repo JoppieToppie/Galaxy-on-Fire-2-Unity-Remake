@@ -23,6 +23,21 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   Enabling Debug uses its own confirmation. Opening an already-enabled Debug page in the main menu, station or
   flight never asks to expand Game Rules, grants rule-editing consent or changes the experience profile.
 
+- **Save editor** (remake, 2026-12-02, the user: "a full savegame editor in the game", "add a warning before editing with
+  the dangers"; `CheatsCatalog.SaveEditor` in `CheatsCatalogSave.cs`, the station's Debug page's sixth tab): docked only
+  (saves are only made docked), not in a multiplayer session (a note instead). First a card with the dangers (the story /
+  missions / mods' quests can break, statistics move the level and medals, upgrades change the hangar's capacity, kept by
+  the next save in Hardcore too, no undo; export the saves first) and "I understand, edit this game"
+  (`SaveEditorAccepted`, once per run). Then cards of rows on `Session` itself, so the next Save game / docking auto-save
+  writes them through `SaveGame.Capture` like any save (no JSON patching): Pilot (credits, level through `Cheats.SetRank`,
+  playing time), Statistics (kills, pirates, battleships, missions, jumpgates, wingmen, asteroids, ore, cores, crates,
+  junk, goods), Standing (the two axes, -100..100), Medals (all 45: none / gold / silver / bronze), Kaamo Club state, VIP
+  Card, Valkyrie stage and the flown hull's four upgrades (their level = count in `Session.ShipMods`), Blueprints owned,
+  Systems on the star map (`Session.SystemVisible`). Numbers are slider rows: the value box takes a typed number (Enter);
+  credits are a float there, exact up to 16 777 216 (range 0 - 1e9). Ship, items, Kaamo storage: the existing tabs. Not
+  in it: the story step (`StartAtMission` makes a test game that never saves), the docked station, crew, facilities,
+  Wanted boards. Texts English only (`Localization.Extra` fallbacks). Tests `SaveEditorTests`. Written without Unity:
+  not yet compiled or run.
 - **Debug sizing** (remake): the main menu's Debug panel is 88 % of the screen high with the mission list and the cheats
   (a ScrollView following the focus) filling it; the pause menu's Debug page scrolls its rows (`.debug-scroll`, as tall
   as them, shrunk to the panel) with the selection kept in view; the station's Debug page is as tall as its 570 px list,

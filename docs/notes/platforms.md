@@ -193,6 +193,16 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
     (changed files + download + 64 MB). The dialog (the menu's own) shows a progress bar (`dialogProgress`, hidden by
     `CloseDialog`) while checking, downloading and preparing, and while downloading "<got> of <total>" with the speed over
     the last 4 s (real time) and the time left as a clock (`patchSpeed`, `GamePatcher.BytesPerSecond` / `SecondsLeft`).
+  - Retries (2026-12-02, a player's "manifest: 0 Cannot resolve destination host" on 11.15 -> 11.20): the manifest and each
+    range are tried 3 times; after a connection error (no network, a failed name lookup) it waits 2 s, then 4 s
+    (`GamePatcher.RetrySeconds`, real time); an HTTP error or a bad range is retried at once (ranges) or not (manifest).
+    Still failing on a connection error sets `GamePatcher.Unreachable`: the menu says GitHub's download server couldn't be
+    reached (`patchUnreachable`) instead of "the update didn't work". It then asks GitHub's API (`UpdateCheck.LatestApi`,
+    HEAD, any answer counts, a rate limit's 403 too): when that answers, the network blocks only the download server
+    (an internet provider, a school / work network, a DNS filter): `GamePatcher.Blocked`, and the menu says so with what to
+    try (another network, DNS server or VPN; `patchBlocked`). Test: `PlayMode/GamePatcherRetryTests` (a `.invalid` host:
+    Blocked while this machine is online). A fix to the updater only reaches players from the release after the one carrying it: the update is run by the
+    copy they have (the Android free-space fix of 2026-11-21 missed 11.20, so 11.15 / 11.20 phones still see it once).
   - Apply, Windows / Linux: running files are locked, so `<game>/_update/apply.cmd` / `apply.sh` waits for the game's PID to
     end, moves each file in (30 tries a second apart), deletes the manifest's `removed` files, removes `_update` (kept when
     a move failed) and with "restart" starts the player again (Linux through `setsid` when present, `chmod +x` on `exec`
@@ -271,8 +281,20 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   (`GameControls.RecordVideo`, rebindable, any scene, not while typing), the pause menu's Recording page (Start / Stop
   recording, Movie mode, Recorded clips; Start: the menu closes and the game is recorded) or Movie mode's "Record
   takes" (each take a clip named after the movie, no
-  mark) record the game with its sound to an MP4. Windows (player and Editor), Android and Linux; elsewhere
-  `Supported` is false and none of it shows. **One pipeline**: at the end of each frame due (Settings.RecordFrameRates
+  mark; **locked**, 2026-12-02, `Begin(prefix, mark, lockFrames)`: `Time.captureFramerate` and the frame limiter at the
+  clip's rate, V-Sync off, `Bootstrap.ApplyFrameRate` after; every frame of the game is a frame of the clip, its slot
+  `Time.frameCount` from the start, none skipped: the readbacks are waited for when all are in flight; the sound
+  follows the picture's clock: a block over 0.1 s ahead of the frames taken is left out, silence fills when behind,
+  and the saved toast says so when a quarter second was cut, `recBehind`. One take's stop never returned in the
+  Editor (the encoder's worker): most likely no frame had been taken, the Game view not being drawn; a clip without a
+  frame now takes one before stopping. Not reproduced, so not proven)
+  record the game with its sound to an MP4. Windows (player and Editor), Android and Linux; elsewhere
+  `Supported` is false and none of it shows. **Aspect ratio** (2026-12-02, "add aspect ratio settings to the
+  recording"; `Settings.RecordAspect` / `RecordAspects`: Screen, 16:9, 21:9, 4:3, 1:1, 9:16; Options > Graphics and the
+  clips manager): another shape than the screen's records the middle of the screen in that shape
+  (`ClipLibrary.Crop`: the fractions of the screen, the shader's `_Crop`; `Size` and the thumbnail follow), the height
+  setting never above the recorded part's; with the interface recorded the HUD's edges fall outside a narrower shape.
+  **One pipeline**: at the end of each frame due (Settings.RecordFrameRates
   24 / 30 / 60 on a fixed clock of real time; a late frame skips its slot) the picture is the back buffer
   (`ScreenCapture.CaptureScreenshotIntoRenderTexture`: HUD and menus in it) or, with "Record the interface" off, the
   cameras' colour after the post-processing and before the screen-space UI (`RecorderScenePass`, enqueued on every game

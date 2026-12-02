@@ -101,9 +101,9 @@ namespace GoF2Remake.UI
                 OpenPanel("optionsPanel");
                 SelectTab(OptionPages[0].page);
             });
-            // Remake: Mods opens a small hub, the Mod Browser (ModBrowser) and the Mod Builder (ModBuilderProjects).
-            modsButton = Bind("modsButton", () => OpenPanel(panels.ContainsKey("modsHubPanel") ? "modsHubPanel" : "modsPanel"));
-            aboutButton = Bind("aboutButton", () => OpenPanel("aboutPanel"));
+            // Remake: Extras holds Mods (a small hub: the Mod Browser and the Mod Builder), Movie mode (MainMenuMovie.cs)
+            // and About, so the menu's list stays short (BuildModPanels).
+            extrasButton = Bind("extrasButton", () => OpenPanel("extrasPanel"));
             debugButton = Bind("debugButton", OpenDebug);
             UpdateDebugButton();
             exitButton = Bind("exitButton", () => ShowDialog(Localization.Get(390), Localization.Get(53), Quit));
@@ -306,6 +306,7 @@ namespace GoF2Remake.UI
             modBrowser?.Panel.RemoveFromHierarchy();
             modProjects?.Panel.RemoveFromHierarchy();
             if (panels.TryGetValue("modsHubPanel", out var oldHub)) oldHub.RemoveFromHierarchy();
+            if (panels.TryGetValue("extrasPanel", out var oldExtras)) oldExtras.RemoveFromHierarchy();
             modPanelsLanguage = Settings.Language;
             modBrowser = new ModBrowser(modHost, Back, HookFocusSound, () => Play(buttonRelease), () => StartCoroutine(RebuildModCache()),
                                         ShowDialog, ShowNotice);
@@ -319,17 +320,36 @@ namespace GoF2Remake.UI
                 OpenPanel(Modding.ModBuilder.ProjectsPanel);
                 modProjects.ImportInstalled(mod);
             };
-            panels["modsHubPanel"] = BuildModsHub(modHost);
+            panels["modsHubPanel"] = BuildHub(modHost, "modsHubPanel", Localization.Extra("modsButton", "Mods"), out var mods,
+                (Localization.Extra("modBrowser", "Mod Browser"),
+                 Localization.Extra("modBrowserDesc", "Turn installed mods on and off, set their order, import new ones."),
+                 () => OpenPanel("modsPanel")),
+                (Localization.Extra("mbTitle", "Mod Builder"),
+                 Localization.Extra("modBuilderDesc", "Make ships, items, characters and more in the game, test them, then export them."),
+                 () => OpenPanel(Modding.ModBuilder.ProjectsPanel)));
+            modsHubBrowser = mods[0];
+            modsHubBuilder = mods[1];
+            panels["extrasPanel"] = BuildHub(modHost, "extrasPanel", Localization.Extra("extrasButton", "Extras"), out extrasChoices,
+                (Localization.Extra("modsButton", "Mods"),
+                 Localization.Extra("extrasModsDesc", "Add mods, switch them on and off, or make your own."),
+                 () => OpenPanel("modsHubPanel")),
+                (Localization.Extra("movieMenu", "Movie mode"),
+                 Localization.Extra("extrasMovieDesc", "Film the game: shots, ships and cues on a timeline."),
+                 OpenMoviePanel),
+                (Localization.Get(43), Localization.Extra("extrasAboutDesc", "The remake, its version and the credits."),
+                 () => OpenPanel("aboutPanel")));
         }
         string modPanelsLanguage;
 
-        /// <summary>The Mods button's panel: the Mod Browser (installed mods) and the Mod Builder (your own projects).</summary>
-        VisualElement BuildModsHub(VisualElement host)
+        /// <summary>A panel of a few choices (a heading and a line each) and Back: the Extras button's (Mods, Movie mode,
+        /// About) and its Mods entry's (the Mod Browser: installed mods; the Mod Builder: your own projects).</summary>
+        VisualElement BuildHub(VisualElement host, string name, string heading, out Button[] buttons,
+                               params (string heading, string desc, Action onClick)[] choices)
         {
-            var p = new VisualElement { name = "modsHubPanel" };
+            var p = new VisualElement { name = name };
             p.AddToClassList("panel");
             p.usageHints = UsageHints.DynamicTransform;
-            var title = new Label(Localization.Extra("modsButton", "Mods").UiCaps());
+            var title = new Label(heading.UiCaps());
             title.AddToClassList("panel-title");
             title.AddToClassList("gof-semibold");
             p.Add(title);
@@ -352,12 +372,8 @@ namespace GoF2Remake.UI
                 p.Add(b);
                 return b;
             }
-            modsHubBrowser = Choice(Localization.Extra("modBrowser", "Mod Browser"),
-                Localization.Extra("modBrowserDesc", "Turn installed mods on and off, set their order, import new ones."),
-                () => OpenPanel("modsPanel"));
-            modsHubBuilder = Choice(Localization.Extra("mbTitle", "Mod Builder"),
-                Localization.Extra("modBuilderDesc", "Make ships, items, characters and more in the game, test them, then export them."),
-                () => OpenPanel(Modding.ModBuilder.ProjectsPanel));
+            buttons = new Button[choices.Length];
+            for (int i = 0; i < choices.Length; i++) buttons[i] = Choice(choices[i].heading, choices[i].desc, choices[i].onClick);
             var back = new Button(Back) { text = "‹  " + Localization.Get(170).UiCaps() };
             back.AddToClassList("menu-button");
             back.AddToClassList("back-button");

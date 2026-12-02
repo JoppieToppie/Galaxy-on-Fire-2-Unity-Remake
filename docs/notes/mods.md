@@ -906,7 +906,7 @@ how-to `Modding/ai/README.md`), the examples `Modding/Examples/plasma_arsenal` (
   `skinned` / `overcharge` are documented but warned as unknown, the guide's two `mounts` rows disagree on x. Left out
   against the prototype:
   its own save slots and menu tab (campaigns share the slots, #313's answer), localized texts.
-- **Mod browser** (`ModBrowser`, the main menu's Mods button and `modsPanel`; styles `.mods-*` in MainMenu.uss; its Online
+- **Mod browser** (`ModBrowser`, the main menu's Extras > Mods and `modsPanel`; styles `.mods-*` in MainMenu.uss; its Online
   tab: "Mod catalog" below): the Installed tab's list in
   load order (thumbnail, name, version · author, On / Off / Error / Can't load), a click or keyboard / controller focus
   selecting a row (the mouse's hover focus doesn't: passing over the rows on the way to Turn on changed the mod it acted

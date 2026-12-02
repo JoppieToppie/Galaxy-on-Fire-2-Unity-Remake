@@ -30,10 +30,11 @@ def unity(*args, timeout=None):
 
 
 def result_json(text):
-    """The first JSON object in the CLI's output (newer versions print it as a table column, with the parameters after it)."""
-    start = text.find("{")
-    if start < 0:
+    """The first JSON value in the CLI's output (an object; pipeline 1.0's `test run` prints the list of results)."""
+    starts = [i for i in (text.find("{"), text.find("[")) if i >= 0]
+    if not starts:
         return None
+    start = min(starts)
     try:
         return json.JSONDecoder().raw_decode(text[start:])[0]
     except ValueError:
@@ -41,7 +42,7 @@ def result_json(text):
 
 
 def editor_ready():
-    code, out = unity("command", "editor_status", "--result-only", timeout=60)
+    code, out = unity("command", "editor", "status", "--result-only", timeout=60)
     status = result_json(out) or {}
     return (code == 0 and status.get("status") == "ready" and not status.get("compiling")
             and not status.get("domainReloadInProgress") and status.get("playMode") == "stopped")
@@ -98,43 +99,48 @@ def main():
         print("The Editor isn't ready (not running, compiling, or in Play mode). Check `unity status`.")
         return 1
     if a.reload:
-        unity("command", "eval", "--", "UnityEditor.Compilation.CompilationPipeline.RequestScriptCompilation("
+        unity("command", "script", "eval", "--code", "UnityEditor.Compilation.CompilationPipeline.RequestScriptCompilation("
               "UnityEditor.Compilation.RequestScriptCompilationOptions.CleanBuildCache); return 0;", timeout=60)
         time.sleep(3)
         if not wait_ready(600):
             print("The Editor didn't finish recompiling.")
             return 1
 
-    args = ["--mode", a.mode]
+    # com.unity.pipeline 1.0 (Unity 7000.0.0a23): `test run` / `test status`, modes editor / playmode.
+    args = ["--mode", "playmode" if a.mode == "PlayMode" else "editor"]
     if a.filter:
         args += ["--filter", a.filter]
-    if a.mode == "PlayMode":
-        args += ["--async_tests", "true"]
+    # Always asynchronous: a run with a failed test otherwise ends in the CLI's error, the names without the records.
+    args += ["--async-tests", "true"]
     started = time.time()
-    code, out = unity("command", "run_tests", "--result-only", "--timeout", str(a.timeout), "--", *args,
+    code, out = unity("command", "test", "run", "--result-only", "--timeout", str(a.timeout), *args,
                       timeout=a.timeout + 60)
     data = result_json(out)
-    if a.mode == "PlayMode":
-        deadline = started + a.timeout
-        while time.time() < deadline:
-            time.sleep(5)
-            _, out = unity("command", "test_status", "--result-only", timeout=60)
-            data = result_json(out) or {}
-            state = str(find(data, "status") or "").lower()
-            if find(data, "Summary") is not None or state in ("completed", "error", "cancelled", "no_tests"):
-                break
+    deadline = started + a.timeout
+    while time.time() < deadline:
+        time.sleep(2 if a.mode == "EditMode" else 5)
+        _, out = unity("command", "test", "status", "--result-only", timeout=60)
+        data = result_json(out) or {}
+        state = str(find(data, "status") or "").lower() if isinstance(data, dict) else ""
+        if (isinstance(data, dict) and find(data, "Summary") is not None) or state in ("completed", "error", "cancelled", "no_tests"):
+            break
 
     with open(os.path.join(ROOT, "Temp", "test_results.json"), "w", encoding="utf-8") as fh:
         fh.write(out)
-    summary = find(data, "Summary") if data else None
+    # A record's keys are capitalized or not as the summary's are (field() reads either).
+    field = lambda r, key: next((v for k, v in r.items() if k.lower() == key.lower()), None)
+    results = data if isinstance(data, list) else (find(data, "Results") or []) if data else []
+    summary = find(data, "Summary") if isinstance(data, dict) else None
+    if summary is None and results:   # (the edit-mode run prints the records alone: count them)
+        states = [str(field(r, "Status")).lower() for r in results]
+        summary = {"Total": len(states), "Passed": states.count("passed"), "Skipped": states.count("skipped"),
+                   "Inconclusive": states.count("inconclusive"),
+                   "Failed": sum(1 for x in states if x not in ("passed", "skipped", "inconclusive"))}
     if summary is None:
         print("No test result. The CLI said:")
         print(out.strip()[:2000])
         return 1
 
-    results = find(data, "Results") or []
-    # A record's keys are capitalized or not as the summary's are (field() reads either).
-    field = lambda r, key: next((v for k, v in r.items() if k.lower() == key.lower()), None)
     failed = [r for r in results if str(field(r, "Status")).lower() not in ("passed", "skipped")]
     count = lambda key: summary.get(key, summary.get(key.lower(), 0))
     print("{mode}: {p}/{t} passed, {f} failed, {s} skipped{i} ({sec:.0f} s){flt}".format(

@@ -91,7 +91,7 @@ namespace GoF2Remake.UI
             return rows;
         }
 
-        Button resumeButton, newGameButton, coopButton, multiplayerButton, loadButton, optionsButton, modsButton, aboutButton, debugButton, exitButton;
+        Button resumeButton, newGameButton, coopButton, multiplayerButton, loadButton, optionsButton, extrasButton, debugButton, exitButton;
         ModBrowser modBrowser;
         VisualElement updateRow;
         Button updateButton;
@@ -694,6 +694,16 @@ namespace GoF2Remake.UI
                 openPanel.schedule.Execute(() => Select(from)).ExecuteLater(60);
                 return;
             }
+            // Mods, Movie mode and About go back to Extras (asked for 2026-12-02: the three under one button).
+            string[] extras = { "modsHubPanel", "moviePanel", "aboutPanel" };
+            for (int i = 0; i < extras.Length && panels.ContainsKey("extrasPanel"); i++)
+                if (panels.TryGetValue(extras[i], out var ep) && openPanel == ep)
+                {
+                    var from = extrasChoices[i];
+                    OpenPanel("extrasPanel");
+                    openPanel.schedule.Execute(() => Select(from)).ExecuteLater(60);
+                    return;
+                }
             var closing = openPanel;
             HidePanel(closing);
             if (closing == panels["optionsPanel"]) Settings.EndStaging();
@@ -708,7 +718,7 @@ namespace GoF2Remake.UI
                 : closing == panels["loadPanel"] ? loadButton
                 : closing == panels["optionsPanel"] ? optionsButton
                 : closing == panels["multiplayerPanel"] ? (coopPanelMode ? coopButton : multiplayerButton)
-                : panels.TryGetValue("modsPanel", out var mp) && closing == mp || panels.TryGetValue("modsHubPanel", out var mh) && closing == mh ? modsButton : aboutButton;
+                : extrasButton;
             Select(target);
         }
 
@@ -740,6 +750,8 @@ namespace GoF2Remake.UI
 
         ModBuilderProjects modProjects;
         Button modsHubBrowser, modsHubBuilder;
+        /// <summary>The Extras panel's choices: Mods, Movie mode, About (Back goes to the one it came from).</summary>
+        Button[] extrasChoices;
 
         // ---- multiplayer (remake-only MVP, NetGame: host or join by address, one shared orbit) ----
 

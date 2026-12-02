@@ -600,6 +600,13 @@ namespace GoF2Remake.UI
             ApplyHudLook();
             UpdateFactionConflictHud(mapOpen || (pauseMenu != null && pauseMenu.IsOpen) || hudMode == Settings.HudOff || (movie != null && movie.Active));
             if (mapOpen) return;   // the map has its own input
+            // The main menu's Movie mode entry: straight into the editor once the launch is over.
+            if (MovieMode.EnterOnLoad && movie != null && level != null && level.LaunchCameraOver && MovieMode.Available(level))
+            {
+                MovieMode.EnterOnLoad = false;
+                movie.Enter(level, MovieMode.WithoutShip, BackToMenu);
+                MovieMode.WithoutShip = false;
+            }
             // Movie mode: setting up a scene has the frame; during a take the game goes on (the player flies, no HUD).
             if (movie != null && movie.Active && movie.Tick()) return;
 

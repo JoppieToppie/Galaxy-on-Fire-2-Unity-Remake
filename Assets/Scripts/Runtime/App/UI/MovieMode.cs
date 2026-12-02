@@ -5,14 +5,22 @@
 //   cues         any event command at a time (spawn, npc orders, camera shots, cutscene, fade, letterbox, title, dialog,
 //                radio, sound, music, kill, tp...): typed, or started from the Insert buttons (placed where the camera
 //                looks); Test runs one at once
-//   camera keys  the camera's pose (K): the take flies a path through them; "cut" jumps instead
+//   camera keys  the camera's pose (K): the take flies a path through them; "cut" jumps instead, "ease" stops there,
+//                "look at" keeps a ship in the picture, a key made with the depth of field on Manual pulls the focus
+//   object tracks a lane per ship ("player", a spawn's name): its keys move it along a path (MovieModeObjects.cs)
+//   speed keys   slow motion from a time on, reached over a ramp (Navigation.MovieScale)
 //   start        the player's ship is put back there before each take (Set start)
+// Editing (MovieModeEditing.cs): undo / redo (Ctrl+Z / Ctrl+Y), duplicate to the playhead (Ctrl+D), the lanes zoomed by
+// the wheel, Preview (P: the camera path played with the world held), the paths drawn in the world and their keys
+// dragged there, the timeline folded away for that (T), Help (F1).
 // Play (F5, the controller's Start) runs a take: the scene's last take cleared (its ships and objects), the ship placed,
 // the world running, the cues as one event run (EventRunner.StartText), the camera on the keys (or the chase camera and
 // any camera cues when there are none), the HUD hidden (FlightHud's hud-cinematic: radio and fades show), the player
-// free to fly. Esc / Start or the end stops it and the world stands again where it was. Record it with any screen
-// recorder (OBS, the Xbox Game Bar, ShadowPlay...): nothing of the editor shows during a take. The timeline is kept for
-// the run (static) and saved to <data>/Movies (Save / Open). Plain class driven by FlightHud.
+// free to fly. Esc / Start or the end stops it and the world stands again where it was. "Record takes" saves each take
+// as a clip (ScreenRecorder, the game locked to the clip's frame rate so no frame is skipped); any other screen recorder
+// works too: nothing of the editor shows during a take. The timeline's clock is the clip's (real time: the cues' waits
+// and the camera keys alike), whatever the world's speed. The timeline is kept for the run (static) and saved to
+// <data>/Movies (Save / Open). Plain class driven by FlightHud.
 
 using System;
 using System.Collections.Generic;
@@ -28,24 +36,78 @@ using UnityEngine.UIElements;
 namespace GoF2Remake.UI
 {
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
-    public sealed class MovieMode
+    public sealed partial class MovieMode
     {
         const string RunName = "movie";
-        const float Snap = 0.05f;                 // s: the markers' and playhead's step
+        /// <summary>The markers' and the playhead's step: a frame of the clips' frame rate (asked for 2026-12-02: "make the
+        /// keys snap to a frame based on set framerate"; the recording's setting, which the movie menu and the editor show).</summary>
+        static float Snap => 1f / Settings.RecordFrameRates[Settings.RecordFrameRate];
         const float AheadMetres = 250f;           // the Insert buttons' place: this far where the camera looks
         const float FreeRangeMetres = 50000f;
 
         // Kept for the run, like the photo settings: leaving Movie mode (or a death) doesn't lose the scene.
         static MovieTimeline movie = new MovieTimeline();
         static bool dirty;
+        /// <summary>The main menu's Movie mode entry started this game: FlightHud opens the editor when the launch is over.</summary>
+        public static bool EnterOnLoad;
+        /// <summary>...and without a ship of the player's (the menu's "No ship": a film of other ships, the camera alone).</summary>
+        public static bool WithoutShip;
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { movie = new MovieTimeline(); dirty = false; recordTakes = false; }
+        static void ResetStatics() { movie = new MovieTimeline(); dirty = false; recordTakes = false; followShip = true; collapsed = false; EnterOnLoad = WithoutShip = false; undo.Clear(); redo.Clear(); }
+
+        // Editing (MovieModeEditing.cs): the movie before each change, as JSON; the lanes' window in seconds (span 0: the
+        // whole movie); the camera path's preview; the focus a key pulled away from the Camera settings' own.
+        static readonly List<string> undo = new List<string>(), redo = new List<string>();
+        float viewStart, viewSpan;
+        bool previewing, focusHeld, dragChanged;
+        float userFocus;
+        readonly VisualElement pathView;
+        readonly Dictionary<string, Transform> lookTargets = new Dictionary<string, Transform>(StringComparer.OrdinalIgnoreCase);
+        // The object tracks' lanes (MovieModeObjects.cs), made again with the tracks; the one new object keys go to.
+        readonly VisualElement trackNames;
+        readonly List<VisualElement> objectRows = new List<VisualElement>(), objectNames = new List<VisualElement>();
+        int activeTrack = -1;
+        // The timeline folded away (T): the transport and the key buttons stay, the world has the screen for the paths.
+        static bool collapsed;
+        readonly Button collapseButton, cueButton;
+        // The Add cue list's entries (MovieModePicks.cs: a ChoicePopup, it scrolls and stays on screen), and the list a
+        // name is being typed for instead ("Other...").
+        readonly List<(string text, Func<string> command)> cueTemplates = new List<(string, Func<string>)>();
+        object typedFor;
+        string typedWhich;
+        // The open object tracks' sub-track lanes and their names (made again with the tracks).
+        readonly List<VisualElement> subLanes = new List<VisualElement>(), subNames = new List<VisualElement>();
+        MovieCameraKey spaceDrag;                 // the key whose dot is being dragged in the world
+        bool spaceDragChanged;
 
         readonly VisualElement root, overlay, hints, panel, lanes, ruler, playheadLine, inspector, files;
         readonly VisualElement[] laneRows = new VisualElement[Enum.GetValues(typeof(MovieTrack)).Length];
-        readonly Label message, timeLabel, help;
-        readonly TextField nameField, lengthField;
-        readonly Button playButton, viewButton, recordButton;
+        readonly Label message, timeLabel;
+        readonly TextField nameField;
+        // The movie's end on the lanes (dragged; its inspector: a time, or following the last marker) and the shade
+        // past it; the lanes' names (an empty cue lane is hidden); the view slid with the right / middle button.
+        static readonly object EndItem = new object();
+        readonly VisualElement endMark, endShade;
+        readonly Label[] laneLabels = new Label[Enum.GetValues(typeof(MovieTrack)).Length];
+        // Many tracks ("should not take too much of the screen space, scroll through the tracks"): the list is at the most
+        // MaxLanesShown lanes high and scrolls; the ruler and the names' top stay in view.
+        const float RulerHeight = 20f, LaneHeight = 24f;   // (.movie-ruler / .movie-lane)
+        const int MaxLanesShown = 6;
+        readonly ScrollView trackScroll;
+        readonly VisualElement namesHead;
+        int scrolledTrack = -1;
+        bool panning;
+        float panAnchor;
+        // The ships the spawning tracks made (by name), and when a spawn was last tried.
+        readonly HashSet<string> trackSpawned = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        readonly Dictionary<string, int> spawnTried = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        readonly Button playButton, viewButton, recordButton, previewButton;
+        // The camera's own track: its row sums up its sub-tracks, the path (the camera keys) and the time scale (the
+        // world's speed keys; "move slow motion (timescale) to a sub track of the camera", 2026-12-02). The frames' lines.
+        readonly VisualElement cameraPath, frameGrid;
+        readonly Label cameraPathName, cameraFold;
+        readonly VisualElement helpPage;
+        static bool followShip = true;            // new camera keys move with the player's ship (what is framed stays framed)
         static bool recordTakes;
         bool takeRecorded;
         readonly PhotoTools tools;
@@ -53,6 +115,14 @@ namespace GoF2Remake.UI
 
         SpaceLevel level;
         Camera cam;
+        // A movie without a player ship (HideShip, MovieModeObjects.cs): leaving it goes back to the menu.
+        bool noShip;
+        /// <summary>Movie > Clip settings: the clips' frame rate, resolution and shape in the inspector, until something is selected.</summary>
+        bool clipSettings;
+        /// <summary>Movie > AI tools (MovieModeMcp.cs): the MCP server's box over the editor, and the question a change of the AI's waits on.</summary>
+        VisualElement aiPage, askBox;
+        float bottomTaken = -1f;
+        Action toMenu;
         ChaseCamera chase;
         bool chaseWasEnabled, savedFree, uiHidden, shotLatched, shotView, capturing;
         float playhead, clock, messageMs;
@@ -87,101 +157,197 @@ namespace GoF2Remake.UI
             overlay.Add(message);
             hints = OrbitViewUi.Hints();
             overlay.Add(hints);
+            // The camera path in the world, under the panel.
+            pathView = new VisualElement { pickingMode = PickingMode.Ignore };
+            pathView.AddToClassList("movie-path");
+            pathView.generateVisualContent += DrawPath;
+            overlay.Add(pathView);
 
             panel = new VisualElement();
             panel.AddToClassList("movie-panel");
             panel.AddToClassList(SafeArea.EdgeClass);
 
-            // The transport and the file.
+            // The transport, the editing, the recorder and the file: groups that wrap as one (a label never parts from
+            // its field).
             var bar = Row();
-            playButton = Btn(bar, T("moviePlay", "PLAY (F5)"), Play, true);
+            bar.style.marginRight = 48f;   // (the fold arrow's corner)
+            var transport = Group(bar);
+            playButton = Btn(transport, T("moviePlay", "PLAY (F5)"), Play, true);
+            previewButton = Btn(transport, T("moviePreview", "PREVIEW (P)"), TogglePreview);
+            // The built-in screen recorder: each take its own clip, named after the movie (ScreenRecorder).
+            if (ScreenRecorder.Supported) recordButton = Btn(transport, "", () => { recordTakes = !recordTakes; Rebuild(); });
+            // A photo of the scene as it stands, nothing of the editor in it (Enter / A too; the hint alone read as a
+            // leftover of photo mode's, the user 2026-12-02).
+            Btn(transport, T("inspectScreenshot", "SCREENSHOT"), () => { if (!capturing) host.StartCoroutine(Capture()); });
             timeLabel = new Label { pickingMode = PickingMode.Ignore };
             timeLabel.AddToClassList("movie-time");
             timeLabel.AddToClassList("gof-semibold");
-            bar.Add(timeLabel);
-            Btn(bar, T("movieKey", "CAMERA KEY (K)"), AddKey);
-            viewButton = Btn(bar, "", ToggleShotView);
-            Btn(bar, T("movieSetStart", "SET START"), SetStart);
-            Btn(bar, T("movieDelete", "DELETE"), DeleteSelected);
-            // The built-in screen recorder: each take its own clip, named after the movie (ScreenRecorder).
-            if (ScreenRecorder.Supported)
-            {
-                recordButton = Btn(bar, "", () => { recordTakes = !recordTakes; Rebuild(); });
-                Btn(bar, T("recordedClips", "Recorded clips").UiCaps(), ScreenRecorder.ShowClips);
-            }
-            Label(bar, T("movieName", "Name"));
-            nameField = Field(bar, "movie-field--name", v => { movie.name = v; dirty = true; });
-            Label(bar, T("movieLength", "Length (s)"));
-            lengthField = Field(bar, "movie-field--short", v =>
-            {
-                if (float.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out float s)) { movie.length = Mathf.Clamp(s, MovieTimeline.MinLength, MovieTimeline.MaxLength); dirty = true; }
-                Rebuild();
-            });
-            Btn(bar, T("movieNew", "NEW"), () => Discarding(() => { movie = new MovieTimeline { station = Session.StationIndex }; dirty = false; playhead = 0f; selected = null; Rebuild(); }));
-            Btn(bar, T("movieOpen", "OPEN"), ShowFiles);
-            Btn(bar, T("movieSave", "SAVE"), Save);
-            Btn(bar, T("hudBack", "BACK").OgCase(), Exit);
+            transport.Add(timeLabel);
+            Btn(transport, "−", () => Zoom(1.6f, playhead)).AddToClassList("movie-button--small");
+            Btn(transport, "+", () => Zoom(1f / 1.6f, playhead)).AddToClassList("movie-button--small");
+            Btn(transport, T("movieFit", "FIT"), () => { viewStart = viewSpan = 0f; Rebuild(); });
+            viewButton = Btn(transport, "", ToggleShotView);
+            // What is added and changed, in three lists instead of a row of buttons each (asked for 2026-12-02: "clean
+            // up the ui/buttons ... now its just a whole list of buttons"; MovieModePicks.cs, Menu): keys (the camera's
+            // from this view, the time scale, the look, an object's track and key), cues, and the marker's editing.
+            var add = Group(bar);
+            Button keys = null, edit = null, more = null;
+            keys = Btn(add, T("movieAddKey", "ADD KEY ▲"), () => Menu(keys,
+                (T("movieKey", "CAMERA KEY (K)"), () => AddKey()),
+                (T("movieKeyCut", "CUT (SHIFT+K)"), () => AddKey(true)),
+                (T("movieCueSpeed", "SLOW MOTION"), AddSpeed),
+                (T("movieEffectKey", "EFFECTS KEY"), AddEffect),
+                (T("movieTrackAdd", "OBJECT TRACK"), AddTrack),
+                (T("movieObjectKey", "OBJECT KEY (O)"), () => AddObjectKey()),
+                // (not in a movie without a player ship: where it starts, whether new camera keys move with it)
+                (noShip ? null : T("movieSetStart", "SET START"), SetStart),
+                (noShip ? null : followShip ? T("movieFollowOn", "FOLLOW MY SHIP: ON") : T("movieFollowOff", "FOLLOW MY SHIP: OFF"), () => { followShip = !followShip; Rebuild(); })));
+            cueButton = Btn(add, T("movieCueAdd", "ADD CUE ▲"), ToggleCueMenu);
+            edit = Btn(add, T("movieEdit", "EDIT ▲"), () => Menu(edit,
+                (T("movieUndo", "UNDO") + "  (Ctrl+Z)", Undo),
+                (T("movieRedo", "REDO") + "  (Ctrl+Y)", Redo),
+                (T("movieDuplicate", "DUPLICATE") + "  (Ctrl+D)", Duplicate),
+                (T("movieDelete", "DELETE") + "  (Del)", DeleteSelected)));
+            // The movie's file, and the rest in a list: a new one, opening one, the clips, the help, leaving.
+            var file = Group(bar);
+            file.AddToClassList("movie-collapsible");
+            Label(file, T("movieName", "Name"));
+            nameField = Field(file, "movie-field--name", v => { Change(); movie.name = v; });
+            Btn(file, T("movieSave", "SAVE"), Save);
+            more = Btn(file, T("movieMore", "MOVIE ▲"), () => Menu(more,
+                (T("movieNew", "NEW"), () => Discarding(() => Opened(new MovieTimeline { station = Session.StationIndex }))),
+                (T("movieOpen", "OPEN"), ShowFiles),
+                (ScreenRecorder.Supported ? T("recordedClips", "Recorded clips").UiCaps() : null, ScreenRecorder.ShowClips),
+                (ScreenRecorder.Supported ? T("movieClipSettings", "CLIP SETTINGS") : null, () => { selected = null; activeTrack = -1; clipSettings = !clipSettings; Rebuild(); }),
+                (ModBuilderMcp.Supported ? T("mbAiTitle", "AI tools (MCP)").UiCaps() : null, ToggleAi),
+                (T("movieHelpButton", "HELP (F1)"), ToggleHelp),
+                (T("hudBack", "BACK").OgCase(), Leave)));
             panel.Add(bar);
+            // The arrow at the panel's top right folds the timeline away (T).
+            collapseButton = Btn(panel, "", () => SetCollapsed(!collapsed));
+            collapseButton.AddToClassList("movie-collapse");
+            collapseButton.tooltip = T("movieCollapse", "Fold the timeline away (T)");
 
-            // Cues started from a template, placed where the camera looks.
-            var insert = Row();
-            Label(insert, T("movieInsert", "Add cue:"));
-            Btn(insert, T("movieCueBlank", "COMMAND"), () => AddCue(""));
-            Btn(insert, T("movieCueSpawn", "SPAWN SHIP"), () => AddCue($"spawn @a {Session.ShipIndex} enemy named {NewShipName()} at {Ahead()}"));
-            Btn(insert, T("movieCueFly", "FLY HERE"), () => AddCue($"npc @a {LastShipName()} goto {Ahead()}"));
-            Btn(insert, T("movieCueAttack", "ATTACK ME"), () => AddCue($"npc @a {LastShipName()} attack player"));
-            Btn(insert, T("movieCueShot", "CAMERA SHOT"), () => AddCue($"camera @a {Here()} look ship {LastShipName()} follow"));
-            Btn(insert, T("movieCueFadeOut", "FADE OUT"), () => AddCue("fade @a out 1"));
-            Btn(insert, T("movieCueFadeIn", "FADE IN"), () => AddCue("fade @a in 1"));
-            Btn(insert, T("movieCueBars", "LETTERBOX"), () => AddCue("letterbox @a on"));
-            Btn(insert, T("movieCueTitle", "TITLE"), () => AddCue("title @a GALAXY ON FIRE 2 | " + T("movieCueSubtitle", "a film") + " for 4"));
-            Btn(insert, T("movieCueRadio", "RADIO"), () => AddCue("radio @a player : " + T("movieCueRadioText", "Here they come!")));
-            Btn(insert, T("movieCueMusic", "MUSIC"), () => AddCue("music @a battle"));
-            Btn(insert, T("movieCueSound", "SOUND"), () => AddCue("sound @a alarm"));
-            panel.Add(insert);
+            // Add cue: a list of cues started from a template (placed where the camera looks), at the button.
+            void Cue(string text, Func<string> command) => cueTemplates.Add((text, command));
+            Cue(T("movieCueBlank", "COMMAND"), () => "");
+            Cue(T("movieCueSpawn", "SPAWN SHIP"), () => $"spawn @a {Session.ShipIndex} enemy named {NewShipName()} at {Ahead()}");
+            Cue(T("movieCueFly", "FLY HERE"), () => $"npc @a {LastShipName()} goto {Ahead()}");
+            Cue(T("movieCueAttack", "ATTACK ME"), () => $"npc @a {LastShipName()} attack player");
+            Cue(T("movieCueFire", "FIRE GUNS"), () => $"npc @a {LastShipName()} fire for 3");
+            Cue(T("movieCueMissile", "LAUNCH MISSILE"), () => $"npc @a {LastShipName()} missile{(noShip ? "" : " at player")}");
+            Cue(T("movieCueCloak", "CLOAK"), () => $"npc @a {LastShipName()} cloak on");
+            Cue(T("movieCueBoost", "BOOST"), () => $"npc @a {LastShipName()} boost");
+            Cue(T("movieCueShot", "CAMERA SHOT"), () => $"camera @a {Here()} look ship {LastShipName()} follow");
+            Cue(T("movieCueFadeOut", "FADE OUT"), () => "fade @a out 1");
+            Cue(T("movieCueFadeIn", "FADE IN"), () => "fade @a in 1");
+            Cue(T("movieCueBars", "LETTERBOX"), () => "letterbox @a on");
+            Cue(T("movieCueTitle", "TITLE"), () => "title @a GALAXY ON FIRE 2 | " + T("movieCueSubtitle", "a film") + " for 4");
+            Cue(T("movieCueRadio", "RADIO"), () => "radio @a player : " + T("movieCueRadioText", "Here they come!"));
+            Cue(T("movieCueMusic", "MUSIC"), () => "music @a battle");
+            Cue(T("movieCueSound", "SOUND"), () => "sound @a alarm");
 
             // The lanes: names at the left, the ruler and the markers at the right, the playhead over them all.
+            // The list scrolls when it is higher than MaxLanesShown lanes: the bar, or the wheel over the names (over the
+            // lanes the wheel zooms). The ruler and the names' top follow the scrolling.
+            trackScroll = new ScrollView(ScrollViewMode.Vertical);
+            trackScroll.AddToClassList("movie-track-scroll");
+            trackScroll.AddToClassList("movie-collapsible");
+            trackScroll.verticalScroller.valueChanged += v => ruler.style.top = namesHead.style.top = v;
             var tracks = new VisualElement();
             tracks.AddToClassList("movie-tracks");
-            var names = new VisualElement { pickingMode = PickingMode.Ignore };
+            var names = trackNames = new VisualElement();
             names.AddToClassList("movie-track-names");
-            string[] laneNames = { T("movieTrackCamera", "Camera keys"), T("movieTrackScene", "Shots & screen"), T("movieTrackShips", "Ships"),
+            namesHead = new VisualElement { pickingMode = PickingMode.Ignore };
+            namesHead.AddToClassList("movie-names-head");
+            names.Add(namesHead);
+            string[] laneNames = { T("movieTrackCam", "Camera"), T("movieSubTime", "Time scale"), T("movieTrackEffects", "Effects"), T("movieTrackScene", "Shots & screen"), T("movieTrackShips", "Ships"),
                                    T("movieTrackText", "Text & radio"), T("movieTrackSound", "Sound & music"), T("movieTrackOther", "Other") };
             lanes = new VisualElement();
             lanes.AddToClassList("movie-lanes");
             ruler = new VisualElement { pickingMode = PickingMode.Ignore };
             ruler.AddToClassList("movie-ruler");
-            lanes.Add(ruler);
             for (int i = 0; i < laneRows.Length; i++)
             {
                 var n = new Label(laneNames[i]) { pickingMode = PickingMode.Ignore };
                 n.AddToClassList("movie-track-name");
                 names.Add(n);
+                laneLabels[i] = n;
                 laneRows[i] = new VisualElement { pickingMode = PickingMode.Ignore };
                 laneRows[i].AddToClassList("movie-lane");
                 lanes.Add(laneRows[i]);
+                if (i == (int)MovieTrack.Camera)
+                {
+                    // The camera's row folds like an object's; its path's lane is the one under it, the speed lane after
+                    // that is its time scale.
+                    n.pickingMode = PickingMode.Position;
+                    // (its name: nothing selected, so the panel shows the movie's own settings, the clips' frame rate...)
+                    n.RegisterCallback<PointerDownEvent>(_ => { Unfocus(); activeTrack = -1; selected = null; Rebuild(); });
+                    n.AddToClassList("movie-track-name--object");
+                    cameraFold = new Label { name = "movieFold" };
+                    cameraFold.AddToClassList("movie-track-fold");
+                    cameraFold.RegisterCallback<PointerDownEvent>(e => { e.StopPropagation(); Unfocus(); movie.cameraOpen = !movie.cameraOpen; Rebuild(); });
+                    n.Add(cameraFold);
+                    laneRows[i].AddToClassList("movie-lane--object");
+                    cameraPathName = new Label(T("movieSubPath", "Path")) { pickingMode = PickingMode.Ignore };
+                    cameraPathName.AddToClassList("movie-track-name");
+                    cameraPathName.AddToClassList("movie-track-name--sub");
+                    names.Add(cameraPathName);
+                    cameraPath = new VisualElement { pickingMode = PickingMode.Ignore };
+                    cameraPath.AddToClassList("movie-lane");
+                    cameraPath.AddToClassList("movie-lane--sub");
+                    lanes.Add(cameraPath);
+                }
+                else if (i == (int)MovieTrack.Speed)
+                {
+                    n.AddToClassList("movie-track-name--sub");
+                    laneRows[i].AddToClassList("movie-lane--sub");
+                }
             }
+            endShade = new VisualElement { pickingMode = PickingMode.Ignore };
+            endShade.AddToClassList("movie-end-shade");
+            lanes.Insert(0, endShade);
+            // A dim line per frame behind the lanes ("show dim lines for each frame on the timeline").
+            frameGrid = new VisualElement { pickingMode = PickingMode.Ignore };
+            frameGrid.AddToClassList("movie-frames");
+            frameGrid.generateVisualContent += DrawFrames;
+            lanes.Insert(0, frameGrid);
+            endMark = new VisualElement { tooltip = T("movieEnd", "End of the movie (s)") };
+            endMark.AddToClassList("movie-end");
+            var endLine = new VisualElement { pickingMode = PickingMode.Ignore };
+            endLine.AddToClassList("movie-end-line");
+            endMark.Add(endLine);
+            lanes.Add(ruler);   // (after the lanes: over them when the list is scrolled)
+            lanes.Add(endMark);
             playheadLine = new VisualElement { pickingMode = PickingMode.Ignore };
             playheadLine.AddToClassList("movie-playhead");
             lanes.Add(playheadLine);
             lanes.RegisterCallback<PointerDownEvent>(OnLanesDown);
             lanes.RegisterCallback<PointerMoveEvent>(OnLanesMove);
             lanes.RegisterCallback<PointerUpEvent>(OnLanesUp);
+            lanes.RegisterCallback<WheelEvent>(OnLanesWheel);
             lanes.RegisterCallback<GeometryChangedEvent>(_ => Rebuild());
             tracks.Add(names);
             tracks.Add(lanes);
-            panel.Add(tracks);
+            trackScroll.Add(tracks);
+            panel.Add(trackScroll);
 
             inspector = Row();
+            inspector.AddToClassList("movie-collapsible");
             panel.Add(inspector);
             files = Row();
+            files.AddToClassList("movie-collapsible");
             files.style.display = DisplayStyle.None;
             panel.Add(files);
-            help = new Label(T("movieHelp", "Click the lanes to move the playhead (, and . step it), drag a marker to retime it. A cue is any event command, @a is you; places are this orbit's coordinates. Record the takes with any screen recorder."))
-                { pickingMode = PickingMode.Ignore };
-            help.AddToClassList("movie-help");
-            panel.Add(help);
+            // The message and the drawn camera path stay above the panel, however tall its rows wrap.
+            panel.RegisterCallback<GeometryChangedEvent>(e =>
+            {
+                message.style.bottom = e.newRect.height + 40f;
+                pathView.style.bottom = e.newRect.height + 16f;
+            });
             overlay.Add(panel);
+            helpPage = BuildHelp();
+            overlay.Add(helpPage);
             root.Add(overlay);
             SafeArea.KeepClear(overlay);
             tools = new PhotoTools(overlay, s => ButtonSound?.Invoke(s));
@@ -198,6 +364,15 @@ namespace GoF2Remake.UI
             return r;
         }
 
+        /// <summary>Controls that stay on one line together inside a wrapping row.</summary>
+        static VisualElement Group(VisualElement row)
+        {
+            var g = new VisualElement();
+            g.AddToClassList("movie-group");
+            row.Add(g);
+            return g;
+        }
+
         static void Label(VisualElement parent, string text)
         {
             var l = new Label(text) { pickingMode = PickingMode.Ignore };
@@ -207,7 +382,8 @@ namespace GoF2Remake.UI
 
         Button Btn(VisualElement parent, string text, Action click, bool primary = false)
         {
-            var b = new Button(() => { ButtonSound?.Invoke(false); click(); }) { text = text, focusable = false };
+            // (a field being typed in commits first: the inspector kept showing the marker before, its field still focused)
+            var b = new Button(() => { ButtonSound?.Invoke(false); Unfocus(); click(); }) { text = text, focusable = false };
             b.AddToClassList("movie-button");
             b.AddToClassList("gof-semibold");
             if (primary) b.AddToClassList("movie-button--primary");
@@ -234,13 +410,16 @@ namespace GoF2Remake.UI
         public static bool Available(SpaceLevel level) =>
             level != null && level.Player != null && !level.Cutscene && !GoF2Remake.Multiplayer.NetGame.Active;
 
-        public void Enter(SpaceLevel spaceLevel)
+        public void Enter(SpaceLevel spaceLevel, bool withoutShip = false, Action leaveToMenu = null)
         {
             if (Active || !Available(spaceLevel)) return;
             cam = Camera.main;
             if (cam == null) return;
             level = spaceLevel;
             Active = true;
+            AiEnter();
+            if (withoutShip) { noShip = true; toMenu = leaveToMenu; }
+            if (noShip) HideShip();
             shotLatched = true;   // the Enter / A that chose it in the menu
             chase = cam.GetComponent<ChaseCamera>();
             chaseWasEnabled = chase != null && chase.enabled;
@@ -271,6 +450,10 @@ namespace GoF2Remake.UI
             if (!Active) return;
             if (Playing) StopTake();
             Active = false;
+            AiExit();
+            previewing = false;
+            RemoveTrackSpawns();   // the tracks' own ships are the movie's, not the game's
+            ReleaseFocus();
             tools.End();
             PhotoSettings.Free = savedFree;
             SetUiHidden(false);
@@ -281,6 +464,13 @@ namespace GoF2Remake.UI
             ObjectDocking.CameraHeld = false;
             Hold(false);
             Unfocus();
+        }
+
+        /// <summary>Back / Esc. A movie without a ship has no flight to return to: the main menu.</summary>
+        void Leave()
+        {
+            Exit();
+            if (noShip) toMenu?.Invoke();
         }
 
         /// <summary>One of the panel's text fields has the focus (read from the panel: a field removed while focused sends no
@@ -308,9 +498,20 @@ namespace GoF2Remake.UI
             var pad = Gamepad.current;
             if (Playing)
             {
-                clock += Time.deltaTime;
+                // The clip's clock, as the cues' waits are (EventHost: real time, held while the game is paused), so the
+                // camera keys and the cues stay together whatever the world's speed.
+                clock += EventHost.DeltaTime;
+                level.Navigation.MovieScale = movie.SpeedAt(clock);
+                DriveObjects(clock);
                 EventRunner.BatchTagsOf(RunName, takeTags);
-                tools.LateTick(false);   // the grade and effects stay on the take
+                // Without a ship and without camera keys the take is filmed by hand: the free camera stays the player's.
+                MovieEffects.Apply(movie, clock);   // (no effect keys: the look as it was set stays on the take)
+                if (noShip && movie.keys.Count == 0)
+                {
+                    tools.TickFree(kb, pad, Time.unscaledDeltaTime, _ => false, out _);
+                    if (tools.Free) { var (fp, fr) = tools.FreePose; cam.transform.SetPositionAndRotation(fp, PhotoTools.Rolled(fr)); ShakeCamera(clock); }
+                }
+                tools.LateTick(false);
                 if ((kb != null && kb.escapeKey.wasPressedThisFrame) || (pad != null && pad.startButton.wasPressedThisFrame)
                     || clock >= movie.length) { StopTake(); return true; }
                 return false;
@@ -327,27 +528,45 @@ namespace GoF2Remake.UI
             if (!PhotoSettings.Free) { PhotoSettings.Free = true; tools.RestartFree(); }
             if (!panelKeys && !backTaken)
             {
-                if ((kb != null && kb.escapeKey.wasPressedThisFrame) || (pad != null && pad.buttonEast.wasPressedThisFrame)) { Exit(); return true; }
+                bool back = (kb != null && kb.escapeKey.wasPressedThisFrame) || (pad != null && pad.buttonEast.wasPressedThisFrame);
+                if (back && ChoicePopup.IsOpen) { ChoicePopup.Close(); return true; }
+                if (back && aiPage != null) { ToggleAi(); return true; }
+                if (back && HelpOpen) { ToggleHelp(); return true; }
+                if (back && previewing) { TogglePreview(); return true; }
+                if (back) { Leave(); return true; }
                 if ((kb != null && kb.f5Key.wasPressedThisFrame) || (pad != null && pad.startButton.wasPressedThisFrame)) { Play(); return true; }
                 if (kb != null) Keys(kb);
-                if (OrbitViewUi.ShotPressed(kb, pad, ref shotLatched) && !capturing) host.StartCoroutine(Capture());
+                // (P is the preview here, not the photo tools' second shutter key)
+                if (OrbitViewUi.ShotPressed(kb, pad, ref shotLatched) && !capturing && !(kb != null && kb.pKey.wasPressedThisFrame)) host.StartCoroutine(Capture());
                 if ((kb != null && kb.hKey.wasPressedThisFrame) || (pad != null && pad.buttonNorth.wasPressedThisFrame)) SetUiHidden(!uiHidden);
             }
             if (InputMode.Current != hintsKind) BuildHints();
+            // Camera settings and the saved notice end above the timeline, whatever its height (the settings lay over
+            // its first buttons at every size: the size check of 2026-12-02).
+            float taken = uiHidden ? 0f : overlay.worldBound.yMax - panel.worldBound.yMin;
+            if (float.IsNaN(taken) || taken < 0f) taken = 0f;
+            if (Mathf.Abs(taken - bottomTaken) > 0.5f) tools.BottomTaken = bottomTaken = taken;
             if (messageMs > 0f && (messageMs -= Time.unscaledDeltaTime * 1000f) <= 0f) message.text = "";
-            if (shotView && movie.CameraAt(playhead, out var p, out var r, out float fov))
+            if (previewing) TickPreview();
+            TickKeyDrag();
+            DriveObjects(playhead);   // the tracks' objects where the playhead has them (the world stands)
+            if (shotView && movie.CameraAt(playhead, out var p, out var r, out float fov, out float focus, Where))
             {
-                cam.transform.SetPositionAndRotation(OrbitScale.ToUnity(p), r);
-                cam.fieldOfView = fov;
+                View(p, r, fov, focus);
+                ShakeCamera(playhead);
                 tools.LateTick(false);
             }
             else
             {
-                tools.TickFree(kb, pad, Time.unscaledDeltaTime, OverControl, out bool looking);
+                ReleaseFocus();
+                // (Ctrl + Z / Y / D / S are the editor's: the free camera's Ctrl, S and D don't move it then)
+                bool ctrl = kb != null && (kb.leftCtrlKey.isPressed || kb.rightCtrlKey.isPressed);
+                tools.TickFree(ctrl ? null : kb, pad, Time.unscaledDeltaTime, OverControl, out bool looking);
                 if (tools.Free) { var (fp, fr) = tools.FreePose; cam.transform.SetPositionAndRotation(fp, PhotoTools.Rolled(fr)); }
                 overlay.EnableInClassList("photo-overlay--turning", looking && !tools.PanelOpen);
                 tools.LateTick();
             }
+            pathView.MarkDirtyRepaint();   // the camera moved: the path's place on the screen with it
             UpdatePlayhead();
             return true;
         }
@@ -356,35 +575,49 @@ namespace GoF2Remake.UI
         /// then; a camera cue's shot, later in the frame, wins while it runs).</summary>
         public void LateTick()
         {
-            if (!Playing || cam == null || movie.keys.Count == 0) return;
+            if (!Playing || cam == null) return;
+            DriveObjects(clock);   // after the ships' own flying this frame, before the camera reads where they are
+            if (movie.keys.Count == 0) return;
             if (chase != null && chase.enabled && !chase.scriptCamera) chase.enabled = false;   // a cue's "cutscene end" gave it back
-            if (!movie.CameraAt(clock, out var p, out var r, out float fov)) return;
-            cam.transform.SetPositionAndRotation(OrbitScale.ToUnity(p), r);
-            cam.fieldOfView = fov;
+            if (!movie.CameraAt(clock, out var p, out var r, out float fov, out float focus, Where)) return;
+            View(p, r, fov, focus);
+            ShakeCamera(clock);
         }
 
         void Keys(Keyboard kb)
         {
             bool shift = kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed;
             bool ctrl = kb.leftCtrlKey.isPressed || kb.rightCtrlKey.isPressed;
-            if (kb.kKey.wasPressedThisFrame) AddKey();
+            if (kb.kKey.wasPressedThisFrame) AddKey(shift);
+            if (kb.oKey.wasPressedThisFrame) AddObjectKey(shift);
+            if (kb.f1Key.wasPressedThisFrame) ToggleHelp();
             if (kb.vKey.wasPressedThisFrame) ToggleShotView();
+            if (kb.tKey.wasPressedThisFrame) SetCollapsed(!collapsed);
+            if (kb.pKey.wasPressedThisFrame) TogglePreview();
             if (kb.deleteKey.wasPressedThisFrame) DeleteSelected();
             if (ctrl && kb.sKey.wasPressedThisFrame) Save();
-            float step = shift ? 1f : 0.1f;
+            if (ctrl && kb.zKey.wasPressedThisFrame) { if (shift) Redo(); else Undo(); }
+            if (ctrl && kb.yKey.wasPressedThisFrame) Redo();
+            if (ctrl && kb.dKey.wasPressedThisFrame) Duplicate();
+            float step = shift ? 1f : Snap;   // (a frame, or a second)
             if (kb.commaKey.wasPressedThisFrame) SetPlayhead(playhead - step);
             if (kb.periodKey.wasPressedThisFrame) SetPlayhead(playhead + step);
             if (kb.homeKey.wasPressedThisFrame) SetPlayhead(0f);
             if (kb.endKey.wasPressedThisFrame) SetPlayhead(movie.length);
         }
 
-        bool OverControl(Vector2 screen)
+        /// <summary>The pointer isn't the camera's: over the panel, or on a key's dot in the world (it is dragged).</summary>
+        bool OverControl(Vector2 screen) => OverUi(screen) || spaceDrag != null || KeyAt(screen) != null;
+
+        bool OverUi(Vector2 screen)
         {
             if (uiHidden) return false;
+            if (ChoicePopup.IsOpen) return true;   // (a list is over anything: a press outside it closes it)
             if (OrbitViewUi.OverControl(root, null, hints, screen)) return true;
             if (panel.panel == null) return false;
             var p = RuntimePanelUtils.ScreenToPanel(panel.panel, new Vector2(screen.x, Screen.height - screen.y));
-            return panel.worldBound.Contains(p);
+            return panel.worldBound.Contains(p) || (HelpOpen && helpPage.worldBound.Contains(p))
+                   || (aiPage != null && aiPage.worldBound.Contains(p)) || (askBox != null && askBox.worldBound.Contains(p));
         }
 
         void SetUiHidden(bool hidden)
@@ -400,7 +633,7 @@ namespace GoF2Remake.UI
             OrbitViewUi.BuildHints(hints, hintsKind, new[] { "↑", "←", "↓", "→" },
                 () => { ButtonSound?.Invoke(false); SetUiHidden(true); },
                 () => { ButtonSound?.Invoke(false); if (!capturing) host.StartCoroutine(Capture()); },
-                () => { ButtonSound?.Invoke(false); Exit(); },
+                () => { ButtonSound?.Invoke(false); Leave(); },
                 () => ButtonSound?.Invoke(true),
                 null, tools.ToggleSettings, true);   // no orbit / free switch: always free
         }
@@ -408,7 +641,9 @@ namespace GoF2Remake.UI
         System.Collections.IEnumerator Capture()
         {
             capturing = true;
-            yield return tools.Capture(overlay, ok => Say(Localization.Get(ok ? 55 : 56)));
+            pathView.MarkDirtyRepaint();   // the path isn't part of a screenshot
+            // (saved: the photo tools' notice says where, above the timeline; "Screenshot saved." lay under it)
+            yield return tools.Capture(overlay, ok => { if (!ok) Say(Localization.Get(56)); });
             capturing = false;
         }
 
@@ -430,6 +665,11 @@ namespace GoF2Remake.UI
             if (error != null) { Say(error); return; }
             ClearLastTake();
             Unfocus();
+            previewing = false;
+            lookTargets.Clear();
+            lookLast.Clear();
+            RemoveTrackSpawns();   // each take makes its ships anew (one shot down in the last take is back)
+            if (HelpOpen) ToggleHelp();
             if (movie.hasStart && level.Player != null)
                 level.Player.transform.SetPositionAndRotation(OrbitScale.ToUnity(movie.startPosition), movie.startRotation);
             objectsBefore = SpawnedObjects();
@@ -438,10 +678,12 @@ namespace GoF2Remake.UI
             files.style.display = DisplayStyle.None;
             overlay.RemoveFromClassList("photo-overlay--shown");
             root.RemoveFromClassList("hud-photo");
-            if (chase != null) { chase.enabled = movie.keys.Count == 0; if (chase.enabled) chase.Snap(); }
+            if (chase != null) { chase.enabled = movie.keys.Count == 0 && !noShip; if (chase.enabled) chase.Snap(); }
+            if (noShip) HideShip();
             Hold(false);
-            // Recorded from this frame on: the editor is already off the screen (no REC mark in a take).
-            takeRecorded = recordTakes && !ScreenRecorder.Recording && ScreenRecorder.Begin(movie.name, false);
+            // Recorded from this frame on: the editor is already off the screen (no REC mark in a take). Locked: the game
+            // runs at the clip's frame rate, each frame drawn is a frame of the clip (no skipped or doubled frame in a pan).
+            takeRecorded = recordTakes && !ScreenRecorder.Recording && ScreenRecorder.Begin(movie.name, false, true);
             if (takeRecorded) ScreenRecorder.StopTapped += StopTake;   // the touch stop button ends the take
             string answer = EventRunner.StartText(RunName, script);
             if (!EventRunner.IsRunning(RunName)) { StopTake(); Say(answer); }
@@ -454,6 +696,8 @@ namespace GoF2Remake.UI
             EventRunner.StopText(RunName);   // its cutscene, fade, music... end with it
             Playing = false;
             if (takeRecorded) { takeRecorded = false; ScreenRecorder.StopTapped -= StopTake; ScreenRecorder.Stop(); }
+            if (level != null && level.Navigation != null) level.Navigation.MovieScale = 1f;
+            ReleaseFocus();
             Hold(true);
             if (objectsBefore != null)
                 foreach (var o in SpawnedObjects()) if (!objectsBefore.Contains(o)) takeObjects.Add(o);
@@ -495,58 +739,86 @@ namespace GoF2Remake.UI
 
         void SetPlayhead(float t)
         {
-            playhead = Mathf.Clamp(Mathf.Round(t / Snap) * Snap, 0f, movie.length);
-            UpdatePlayhead();
+            playhead = Mathf.Clamp(Mathf.Round(t / Snap) * Snap, 0f, MovieTimeline.MaxLength);
+            ShowEffects();
+            if (KeepInView(playhead)) Rebuild(); else UpdatePlayhead();
         }
 
         void UpdatePlayhead()
         {
-            playheadLine.style.left = Length.Percent(playhead / movie.length * 100f);
-            timeLabel.text = $"{Num(playhead, "0.00")} / {Num(movie.length, "0.0")} s";
+            bool shown = playhead >= viewStart - 1e-3f && playhead <= viewStart + ViewSpan + 1e-3f;
+            playheadLine.style.display = shown ? DisplayStyle.Flex : DisplayStyle.None;
+            playheadLine.style.left = Length.Percent(Percent(playhead));
+            previewButton.EnableInClassList("movie-button--on", previewing);
+            timeLabel.text = $"{Num(playhead, "0.00")} / {Num(movie.length, "0.0")} s   ·   {string.Format(T("movieFrame", "frame {0}"), Mathf.RoundToInt(playhead / Snap))}";
         }
 
-        /// <summary>The camera's pose at the playhead: a key there is updated, else a new one.</summary>
-        void AddKey()
+        /// <summary>The camera's pose at the playhead: a key there is updated, else a new one ('cut': the take jumps to it
+        /// instead of flying there). With "Keys follow my ship" on a new key moves with the player's ship; an updated
+        /// one keeps what it was attached to. With the depth of field on Manual the key takes the focus too (a focus
+        /// pull between two such keys).</summary>
+        void AddKey(bool cut = false)
         {
+            Change();
             var key = movie.keys.Find(k => Mathf.Abs(k.time - playhead) < Snap * 0.5f);
-            if (key == null) { key = new MovieCameraKey { time = playhead }; movie.keys.Add(key); }
+            string attach = key != null ? key.attach : followShip && !noShip ? "player" : "";
+            if (key == null) { key = new MovieCameraKey { time = playhead, cut = cut }; movie.keys.Add(key); }
+            movie.cameraOpen = true;
+            key.attach = "";
             key.position = OrbitScale.ToGame(cam.transform.position);
             key.rotation = cam.transform.rotation;
+            if (attach.Length > 0) MovieTimeline.Attach(key, attach, Where(attach), Where);
             key.fov = cam.fieldOfView;
+            key.hasFocus = PhotoSettings.Dof == PhotoSettings.DofMode.Manual;
+            key.focus = PhotoSettings.Focus;
             movie.Sort();
             selected = key;
-            dirty = true;
             Rebuild();
         }
 
         void AddCue(string command)
         {
+            Change();
             var cue = new MovieCue { time = playhead, command = command };
             movie.cues.Add(cue);
             movie.Sort();
             selected = cue;
-            dirty = true;
             Rebuild();
             inspector.Q<TextField>("movieCommand")?.Focus();
         }
 
+        /// <summary>A speed key at the playhead: slow motion from normal speed, back to normal from anything else.</summary>
+        void AddSpeed()
+        {
+            Change();
+            var key = movie.speeds.Find(k => Mathf.Abs(k.time - playhead) < Snap * 0.5f);
+            if (key == null) { key = new MovieSpeedKey { time = playhead, speed = Mathf.Abs(movie.SpeedAt(playhead) - 1f) < 0.01f ? 0.25f : 1f }; movie.speeds.Add(key); }
+            movie.cameraOpen = true;
+            movie.Sort();
+            selected = key;
+            Rebuild();
+        }
+
         void DeleteSelected()
         {
+            if (selected == null) return;
+            Change();
             if (selected is MovieCue c) movie.cues.Remove(c);
-            else if (selected is MovieCameraKey k) movie.keys.Remove(k);
-            else return;
+            else if (selected is MovieCameraKey k) (TrackOf(k)?.keys ?? movie.keys).Remove(k);
+            else if (selected is MovieSpeedKey s) SpeedsOf(s).Remove(s);
+            else if (selected is MovieEffectKey e) movie.effects.Remove(e);
+            else if (selected is MovieTurnKey r) foreach (var t in movie.tracks) t.turns.Remove(r);
             selected = null;
-            dirty = true;
             Rebuild();
         }
 
         void SetStart()
         {
+            Change();
             var t = level.Player.transform;
             movie.hasStart = true;
             movie.startPosition = OrbitScale.ToGame(t.position);
             movie.startRotation = t.rotation;
-            dirty = true;
             Say(T("movieStartSet", "Each take starts with your ship here."));
         }
 
@@ -554,7 +826,7 @@ namespace GoF2Remake.UI
         {
             if (movie.keys.Count == 0 && !shotView) { Say(T("movieNoKeys", "No camera keys yet: K adds one from this view.")); return; }
             shotView = !shotView;
-            if (!shotView) tools.RestartFree();
+            if (!shotView) { previewing = false; tools.RestartFree(); }
             Rebuild();
         }
 
@@ -570,13 +842,16 @@ namespace GoF2Remake.UI
         string NewShipName()
         {
             int n = 1;
-            while (movie.cues.Exists(c => c.command.Contains("named Ship" + n + " ") || c.command.EndsWith("named Ship" + n))) n++;
+            while (movie.cues.Exists(c => c.command.Contains("named Ship" + n + " ") || c.command.EndsWith("named Ship" + n))
+                   || movie.tracks.Exists(t => t.target == "Ship" + n)) n++;
             return "Ship" + n;
         }
 
         /// <summary>The name of the last ship a cue spawns ("named X"), Ship1 when none.</summary>
         string LastShipName()
         {
+            // The active track's ship first: its orders are what is being added.
+            if (activeTrack >= 0 && activeTrack < movie.tracks.Count && movie.tracks[activeTrack].spawn.Length > 0) return movie.tracks[activeTrack].target;
             for (int i = movie.cues.Count - 1; i >= 0; i--)
             {
                 var w = MovieTimeline.Clean(movie.cues[i].command).Split(' ');
@@ -611,13 +886,9 @@ namespace GoF2Remake.UI
                 {
                     var m = MovieTimeline.Load(name);
                     if (m == null) { Say(string.Format(T("movieUnreadable", "{0} couldn't be read."), name)); return; }
-                    movie = m;
-                    dirty = false;
-                    selected = null;
-                    playhead = 0f;
                     files.style.display = DisplayStyle.None;
+                    Opened(m);
                     if (movie.station >= 0 && movie.station != Session.StationIndex) Say(T("movieOtherOrbit", "This movie was made in another orbit: its places are that orbit's."));
-                    Rebuild();
                 }));
             }
             Btn(files, T("movieClose", "CLOSE"), () => files.style.display = DisplayStyle.None);
@@ -631,164 +902,5 @@ namespace GoF2Remake.UI
             go();
         }
 
-        // ---- the timeline view -------------------------------------------------------------------------------
-
-        void Rebuild()
-        {
-            discardArmed = discardArmed && dirty;
-            nameField.SetValueWithoutNotify(movie.name);
-            lengthField.SetValueWithoutNotify(Num(movie.length, "0.##"));
-            viewButton.text = shotView ? T("movieViewShot", "VIEW: KEYS (V)") : T("movieViewFree", "VIEW: FREE (V)");
-            viewButton.EnableInClassList("movie-button--on", shotView);
-            if (recordButton != null)
-            {
-                recordButton.text = recordTakes ? T("movieRecordOn", "RECORD TAKES: ON") : T("movieRecordOff", "RECORD TAKES: OFF");
-                recordButton.EnableInClassList("movie-button--on", recordTakes);
-            }
-            // The ruler: about ten labels whatever the length.
-            ruler.Clear();
-            float[] steps = { 1f, 2f, 5f, 10f, 15f, 30f, 60f, 120f, 300f };
-            float step = steps[steps.Length - 1];
-            foreach (var s in steps) if (movie.length / s <= 12f) { step = s; break; }
-            for (float t = 0f; t < movie.length - 1e-3f; t += step)
-            {
-                var tick = new Label(Num(t, "0") + " s") { pickingMode = PickingMode.Ignore };
-                tick.AddToClassList("movie-tick");
-                tick.style.left = Length.Percent(t / movie.length * 100f);
-                ruler.Add(tick);
-            }
-            foreach (var row in laneRows) row.Clear();
-            foreach (var k in movie.keys) Marker(laneRows[(int)MovieTrack.Camera], k, k.time, k.cut ? "movie-marker--cut" : "movie-marker--key");
-            foreach (var c in movie.cues) Marker(laneRows[(int)MovieTimeline.TrackOf(c.command)], c, c.time, null);
-            if (playhead > movie.length) playhead = movie.length;
-            UpdatePlayhead();
-            BuildInspector();
-        }
-
-        void Marker(VisualElement lane, object item, float time, string kind)
-        {
-            var m = new VisualElement { userData = item };
-            m.AddToClassList("movie-marker");
-            if (kind != null) m.AddToClassList(kind);
-            if (item == selected) m.AddToClassList("movie-marker--selected");
-            m.style.left = Length.Percent(Mathf.Clamp(time, 0f, movie.length) / movie.length * 100f);
-            if (item is MovieCue c) m.tooltip = MovieTimeline.Clean(c.command);
-            lane.Add(m);
-        }
-
-        float TimeAt(Vector2 panelPosition)
-        {
-            var local = lanes.WorldToLocal(panelPosition);
-            float w = Mathf.Max(1f, lanes.layout.width);
-            return Mathf.Clamp(Mathf.Round(local.x / w * movie.length / Snap) * Snap, 0f, movie.length);
-        }
-
-        void OnLanesDown(PointerDownEvent e)
-        {
-            if (e.button != 0) return;
-            Unfocus();   // a field being typed in commits first (and the inspector may rebuild)
-            var target = e.target as VisualElement;
-            if (target != null && target.ClassListContains("movie-marker"))
-            {
-                selected = target.userData;
-                dragging = selected;
-                if (selected is MovieCue c) SetPlayhead(c.time);
-                else if (selected is MovieCameraKey k) SetPlayhead(k.time);
-                Rebuild();
-            }
-            else
-            {
-                dragging = this;
-                SetPlayhead(TimeAt(e.position));
-            }
-            lanes.CapturePointer(e.pointerId);
-            e.StopPropagation();
-        }
-
-        void OnLanesMove(PointerMoveEvent e)
-        {
-            if (dragging == null || !lanes.HasPointerCapture(e.pointerId)) return;
-            float t = TimeAt(e.position);
-            if (dragging == (object)this) { SetPlayhead(t); return; }
-            if (dragging is MovieCue c && c.time != t) { c.time = t; dirty = true; }
-            else if (dragging is MovieCameraKey k && k.time != t) { k.time = t; dirty = true; }
-            else return;
-            SetPlayhead(t);
-            Rebuild();
-        }
-
-        void OnLanesUp(PointerUpEvent e)
-        {
-            if (!lanes.HasPointerCapture(e.pointerId)) return;
-            lanes.ReleasePointer(e.pointerId);
-            if (dragging != null && dragging != (object)this) { movie.Sort(); Rebuild(); }
-            dragging = null;
-        }
-
-        /// <summary>The selected marker's fields: a cue's time, command and Test; a key's time, field of view, cut, and
-        /// Update / Go to.</summary>
-        void BuildInspector()
-        {
-            // The focused field would lose what is being typed: not while one of these has the focus.
-            if (Typing && panel.focusController.focusedElement is VisualElement fe && inspector.Contains(fe)) return;
-            inspector.Clear();
-            if (selected == null)
-            {
-                Label(inspector, T("movieNothingSelected", "Select a marker, or add a cue or a camera key at the playhead."));
-                return;
-            }
-            Label(inspector, T("movieTime", "Time (s)"));
-            float time = selected is MovieCue sc ? sc.time : ((MovieCameraKey)selected).time;
-            var timeField = Field(inspector, "movie-field--short", v =>
-            {
-                if (!float.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out float t)) return;
-                t = Mathf.Clamp(t, 0f, movie.length);
-                if (selected is MovieCue c) c.time = t; else if (selected is MovieCameraKey k) k.time = t;
-                dirty = true;
-                movie.Sort();
-                SetPlayhead(t);
-                Rebuild();
-            });
-            timeField.SetValueWithoutNotify(Num(time, "0.00"));
-            if (selected is MovieCue cue)
-            {
-                var command = Field(inspector, "movie-field--command", v => { cue.command = MovieTimeline.Clean(v); dirty = true; Rebuild(); });
-                command.name = "movieCommand";
-                command.SetValueWithoutNotify(cue.command);
-                var answer = new Label { pickingMode = PickingMode.Ignore };
-                answer.AddToClassList("movie-label");
-                Btn(inspector, T("movieTest", "TEST"), () =>
-                {
-                    // Runs the command now, as the take would (its ships stay: they aren't the take's).
-                    string line = MovieTimeline.Clean(command.value);
-                    int sp = line.IndexOf(' ');
-                    string said = GoF2Remake.Multiplayer.NetCommands.RunOnServer(sp < 0 ? line : line.Substring(0, sp), sp < 0 ? "" : line.Substring(sp + 1), null);
-                    answer.text = said == null ? string.Format(T("movieUnknownCommand", "No command \"{0}\"."), sp < 0 ? line : line.Substring(0, sp))
-                                 : said.Length == 0 ? T("movieTestDone", "Done.") : said;
-                });
-                inspector.Add(answer);
-            }
-            else if (selected is MovieCameraKey key)
-            {
-                Label(inspector, T("movieFov", "Field of view"));
-                var fov = Field(inspector, "movie-field--short", v =>
-                {
-                    if (float.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out float f)) { key.fov = Mathf.Clamp(f, PhotoSettings.MinFov, PhotoSettings.MaxFov); dirty = true; }
-                    Rebuild();
-                });
-                fov.SetValueWithoutNotify(Num(key.fov, "0.#"));
-                var cut = new Toggle(T("movieCut", "Cut to it")) { value = key.cut, focusable = false };
-                cut.AddToClassList("movie-toggle");
-                cut.RegisterValueChangedCallback(e => { key.cut = e.newValue; dirty = true; Rebuild(); });
-                inspector.Add(cut);
-                Btn(inspector, T("movieKeyUpdate", "TO THIS VIEW"), () => { SetPlayhead(key.time); AddKey(); });
-                Btn(inspector, T("movieKeyGo", "GO TO IT"), () =>
-                {
-                    cam.transform.SetPositionAndRotation(OrbitScale.ToUnity(key.position), key.rotation);
-                    PhotoSettings.Fov = key.fov;
-                    tools.RestartFree();
-                });
-            }
-        }
     }
 }

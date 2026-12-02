@@ -21,7 +21,7 @@ namespace GoF2Remake.Tests
         static List<(string name, int value)> Constants()
         {
             var l = new List<(string, int)>();
-            foreach (var asm in AppDomain.CurrentDomain.GetAssemblies().Where(a => a.GetName().Name.StartsWith("GoF2.") && !a.GetName().Name.Contains("Test")))
+            foreach (var asm in UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies().Where(a => a.GetName().Name.StartsWith("GoF2.") && !a.GetName().Name.Contains("Test")))
             {
                 Type[] types;
                 try { types = asm.GetTypes(); } catch (ReflectionTypeLoadException e) { types = e.Types.Where(t => t != null).ToArray(); }

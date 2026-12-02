@@ -189,7 +189,7 @@ namespace GoF2Remake.Tests
         public void EveryDeniedGameClassStillExists()
         {
             var names = new HashSet<string>(new[] { "GoF2.Core", "GoF2.Game", "GoF2.Space", "GoF2.Net", "GoF2.App" }
-                .SelectMany(a => System.AppDomain.CurrentDomain.GetAssemblies().First(x => x.GetName().Name == a).GetTypes()).Select(t => t.Name));
+                .SelectMany(a => UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies().First(x => x.GetName().Name == a).GetTypes()).Select(t => t.Name));
             var gone = ScriptAccess.DeniedGameNames.Where(n => !names.Contains(n)).ToList();
             Assert.IsEmpty(gone, "ScriptAccess.GameDenied names classes the game no longer has (renamed?): " + string.Join(", ", gone));
         }

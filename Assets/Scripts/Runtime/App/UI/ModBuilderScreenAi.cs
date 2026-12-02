@@ -132,7 +132,7 @@ namespace GoF2Remake.UI
             Heading(aiPage, T("mbAiConnect", "Connect an AI app"));
             string url = $"http://127.0.0.1:{ModBuilderMcp.Port}/mcp", token = ModBuilderMcp.Token;
             CopyBlock(T("mbAiClaudeCode", "Claude Code (a terminal in the folder you work in)"),
-                $"claude mcp add --transport http gof2-builder {url} --header \"Authorization: Bearer {token}\"");
+                ModBuilderMcp.ClaudeCodeCommand);
             var desktop = new JObject
             {
                 ["mcpServers"] = new JObject

@@ -70,7 +70,7 @@ namespace GoF2Remake.Tests
             var victim = enemies.First(e => e != null && e.Target.Alive);
             victim.Target.Damage(victim.Target.maxHp * 100f);
             yield return Run(0.5f);
-            int mines = Object.FindObjectsByType<RiftMine>(FindObjectsSortMode.None).Length;
+            int mines = Object.FindObjectsByType<RiftMine>().Length;
             Assert.That(mines, Is.InRange(RiftRun.MinesMin, RiftRun.MinesMax), "the mines dropped");
             Assert.AreEqual(1, Object.FindObjectsByType<RiftField>().Length, "the corrosion field");
 
@@ -84,7 +84,7 @@ namespace GoF2Remake.Tests
             Object.Destroy(rift.gameObject);
             yield return Run(0.2f);
             Assert.IsFalse(Overheat.AnyHot);
-            Assert.AreEqual(0, Object.FindObjectsByType<RiftMine>(FindObjectsSortMode.None).Length);
+            Assert.AreEqual(0, Object.FindObjectsByType<RiftMine>().Length);
         }
 
         [UnityTest]

@@ -203,6 +203,10 @@ namespace GoF2Remake.Data
         /// <summary>The clip's height: RecordHeights[i] lines, 0 = the screen's own (never above the screen's).</summary>
         public static readonly int[] RecordHeights = { 0, 2160, 1440, 1080, 720, 480 };
         public static readonly int[] RecordFrameRates = { 24, 30, 60 };
+        /// <summary>The clip's shape (2026-12-02, "add aspect ratio settings to the recording"): RecordAspects[i] width over
+        /// height, 0 = the screen's own; another shape records the middle of the screen (UI.ClipLibrary.Crop).</summary>
+        public static readonly float[] RecordAspects = { 0f, 16f / 9f, 21f / 9f, 4f / 3f, 1f, 9f / 16f };
+        public static readonly string[] RecordAspectNames = { "", "16:9", "21:9", "4:3", "1:1", "9:16" };
         /// <summary>Low / Medium / High / Very high: the bits per pixel per frame of RecordBitsPerPixel.</summary>
         public static readonly float[] RecordBitsPerPixel = { 0.05f, 0.09f, 0.14f, 0.22f };
         public const int RecordIndicatorOff = 0, RecordIndicatorStart = 1, RecordIndicatorAlways = 2;
@@ -240,7 +244,7 @@ namespace GoF2Remake.Data
             "hdr", "hdrPaperWhite", "hdrDetectLimits", "hdrPeak", "hdrBlack", "hdrTonemapping", "hdrAcesPreset", "hdrRangeReduction", "hdrHueShift",
             "msaa", "postAa", "textureQuality", "brightness", "bloom", "bloomStyle", "bloomStrength", "shutterAngle", "motionBlurSamples", "hangarShadows", "lods", "hangarDof", "hangarRobots", "barRobots", "lensFlare", "liveSkies", "skyStyle", "nebulaClouds", "npcPlayerEngines", "rebuiltPlanets", "hdResources", "remasteredEffects", "fov",
             "cameraShake", "originalChaseCamera", "es2FreeFlightCamera", "uiWidth", "uiMargin", "screenCutout", "showFps", "fpsPosition", "gameCursor",
-            "recordResolution", "recordFrameRate", "recordQuality", "recordSound", "recordInterface", "recordIndicator",
+            "recordResolution", "recordAspect", "recordFrameRate", "recordQuality", "recordSound", "recordInterface", "recordIndicator",
         };
         public static readonly string[] ControlsKeys =
         {

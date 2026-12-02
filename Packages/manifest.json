@@ -6,7 +6,7 @@
     "com.unity.inputsystem": "7.0.0",
     "com.unity.netcode.gameobjects": "3.2.1",
     "com.unity.nuget.newtonsoft-json": "3.2.2",
-    "com.unity.pipeline": "0.8.0-exp.1",
+    "com.unity.pipeline": "1.0.1",
     "com.unity.render-pipelines.universal": "17.7.0",
     "com.unity.sdk.linux-arm64": "1.1.1",
     "com.unity.sdk.linux-x86_64": "1.1.1",

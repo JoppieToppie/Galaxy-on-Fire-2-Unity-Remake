@@ -83,7 +83,7 @@ namespace GoF2Remake.UI
         // ---- the table ------------------------------------------------------------------------------------------
 
         static List<Tool> tools;
-        static List<Tool> Tools => tools ??= MakeTools().Concat(VisionTools()).Concat(ContentTools()).Concat(RaceTools()).Concat(GuideTools()).ToList();
+        static List<Tool> Tools => tools ??= MakeTools().Concat(VisionTools()).Concat(ContentTools()).Concat(RaceTools()).Concat(GuideTools()).Concat(MovieTools()).ToList();
 
         static List<Tool> MakeTools() => new List<Tool>
         {
@@ -95,7 +95,7 @@ namespace GoF2Remake.UI
             },
             new Tool
             {
-                name = "search_content", title = "Search the game's and the mods' content", readOnly = true,
+                name = "search_content", title = "Search the game's and the mods' content", readOnly = true, where = InBoth,
                 description = "Finds content to refer to: the game's, this project's own and every other installed mod's (using another mod's makes it a dependency when the project is validated). 'value' is what the mod files and missions use (a game number, or a key \"mod_id:id\"). Kinds: item, ship, system, station, character (speakers too), mission, music (the game's tracks a music/<name> replaces, and new ones), interior, race (the game's races by word and the mods' own by key), sound (the game's sound effects a sounds/<name> replaces, and the project's new ones a mission's Sound step plays) and voice (the game's voice lines with their speaker and English line: voices/<clip> or voices/<language>/<clip> named like one replaces it, the story's included; and the project's own lines).",
                 input = Input(("kind", Enum(RefKinds.Concat(AudioRefKinds).ToArray()), "what to search", true), ("query", "string", "words that must all appear (empty: all)", false),
                               ("limit", "integer", "at most this many (default 40)", false)),
@@ -203,7 +203,7 @@ namespace GoF2Remake.UI
             },
             new Tool
             {
-                name = "get_log", title = "Read the game's log", readOnly = true,
+                name = "get_log", title = "Read the game's log", readOnly = true, where = InBoth,
                 description = "The game's log since the server started (newest last): mod loading problems, mission errors, what the game did.",
                 input = Input(("lines", "integer", "how many (default 80)", false), ("level", Enum("all", "warning", "error"), "the least level (default all)", false),
                               ("contains", "string", "only lines with this text", false)),
@@ -211,7 +211,7 @@ namespace GoF2Remake.UI
             },
             new Tool
             {
-                name = "screenshot", title = "Screenshot", readOnly = true,
+                name = "screenshot", title = "Screenshot", readOnly = true, where = InBoth,
                 description = "What the game shows now (the builder, a test flight or a play test), as an image; 'clean' hides the builder's panels for it (the model or room alone). To see a model from any side use view_model, to aim the builder's camera view.",
                 input = Input(("maxWidth", "integer", "at most this wide (default 1280)", false), ("clean", "boolean", "without the builder's panels", false)),
                 run = Screenshot, timeoutSeconds = 15f,
@@ -902,6 +902,7 @@ namespace GoF2Remake.UI
         {
             var pump = ModBuilderMcpPump.Instance;
             if (pump == null) { c.Fail("Not ready."); return; }
+            if (MovieMode.Live != null) { MovieShot(c, Flag(a, "clean", false), Mathf.Clamp(Int(a, "maxWidth", 1280), 320, 3840), () => MovieNow().ToString(Newtonsoft.Json.Formatting.None)); return; }
             if (a["clean"] is JValue cl && cl.Type == JTokenType.Boolean && (bool)cl && ModBuilderScreen.Open != null && ModBuilderScreen.Open.Alive)
             {
                 Answer(c, true, true, $"{SceneManager.GetActiveScene().name}, the builder's panels hidden");

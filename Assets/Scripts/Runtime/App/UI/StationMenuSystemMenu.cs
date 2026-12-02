@@ -99,7 +99,8 @@ namespace GoF2Remake.UI
         void BuildStationDebug()
         {
             string X(string key, string english) => Localization.Extra(key, english);
-            var names = new[] { X("debugCheats", "Cheats"), X("debugActions", "Actions"), X("debugItems", "Give items"), X("debugShips", "Ships"), X("debugPresets", "Presets") };
+            var names = new[] { X("debugCheats", "Cheats"), X("debugActions", "Actions"), X("debugItems", "Give items"), X("debugShips", "Ships"), X("debugPresets", "Presets"),
+                            X("debugSaveEditor", "Save editor") };
             stationDebugTab = Mathf.Clamp(stationDebugTab, 0, names.Length - 1);
             var tabs = new VisualElement();
             tabs.AddToClassList("debug-tabs");
@@ -185,6 +186,40 @@ namespace GoF2Remake.UI
                     foreach (var def in defs) if (def.kind != OptionKind.Button) Row(def, card);
                     var buttons = Box(card, "debug-buttons");
                     foreach (var def in defs) if (def.kind == OptionKind.Button) Row(def, buttons, "debug-action");
+                    break;
+                }
+                case 5:
+                {
+                    // The Save editor (CheatsCatalog.SaveEditor, docs/notes/debug-tools.md): its warning first, once per run;
+                    // not in a multiplayer session (the host's or the server's game).
+                    bool multiplayer = NetSession.Active;
+                    if (multiplayer || !CheatsCatalog.SaveEditorAccepted)
+                    {
+                        var card = Box(optionsScroll.contentContainer, "debug-card");
+                        var title = new Label(names[5].UiCaps()) { pickingMode = PickingMode.Ignore };
+                        title.AddToClassList("debug-card-title");
+                        title.AddToClassList("gof-semibold");
+                        card.Add(title);
+                        var text = new Label(multiplayer ? CheatsCatalog.SaveEditorMultiplayer : CheatsCatalog.SaveEditorWarning) { pickingMode = PickingMode.Ignore };
+                        text.AddToClassList("debug-grid-hint-text");
+                        text.style.whiteSpace = WhiteSpace.Normal;
+                        text.style.marginLeft = 12;
+                        text.style.marginBottom = 8;
+                        card.Add(text);
+                        if (!multiplayer) Row(CheatsCatalog.SaveEditorAccept(() => ShowSystemPage(SysPage.Debug)), Box(card, "debug-buttons"), "debug-action");
+                        break;
+                    }
+                    foreach (var (cardTitle, rows) in CheatsCatalog.SaveEditor(db))
+                    {
+                        var card = Box(optionsScroll.contentContainer, "debug-card");
+                        card.AddToClassList("debug-card--below");
+                        var title = new Label(cardTitle.UiCaps()) { pickingMode = PickingMode.Ignore };
+                        title.AddToClassList("debug-card-title");
+                        title.AddToClassList("gof-semibold");
+                        card.Add(title);
+                        foreach (var def in rows) Row(def, card);
+                    }
+                    foreach (var o in stationOptions) o.Changed += RefreshCredits;   // the credits in the hints follow
                     break;
                 }
                 default:

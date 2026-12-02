@@ -183,13 +183,14 @@ namespace GoF2Remake.World
             {
                 var remote = RemotePlayers;
                 bool others = IsWingman && GoF2Remake.Data.NetSession.Active && Target.NetShips.Count > 0;
-                if ((remote == null || remote.Count == 0 || HostileToRemote == null) && !others) return enemies;
+                if ((remote == null || remote.Count == 0 || HostileToRemote == null) && !others && cueHit == null) return enemies;
                 // Remake (performance): built once a frame; its guns, the mounted turrets and a capital ship's missiles all ask.
                 int frame = Time.frameCount;
                 if (hitListFrame == frame) return hitList;
                 hitListFrame = frame;
                 hitList.Clear();
                 hitList.AddRange(enemies);
+                if (cueHit != null && cueHit.Alive && !hitList.Contains(cueHit)) hitList.Add(cueHit);   // remake: what a cue aimed its shots at (NpcShipCues)
                 if (remote != null) foreach (var r in remote) if (r != null) hitList.Add(r);   // in the line of fire like the local player
                 // Multiplayer: a wingman's shots also hit the other players' hostile ships here (their game applies it).
                 if (others) foreach (var t in Target.NetShips) if (HostileOther(t)) hitList.Add(t);
@@ -449,6 +450,10 @@ namespace GoF2Remake.World
         [System.NonSerialized] public float scriptedSpeed = -1f;
         /// <summary>LevelScript's Player::shoot on a scripted ship: the primary fires straight ahead whenever it is loaded.</summary>
         [System.NonSerialized] public bool scriptedFire;
+        // Remake (NpcShipCues.cs): firing on cue for this long at this ship (null: ahead); its cloak was a cue's.
+        float cueFireMs;
+        Target cueFireAt, cueHit;
+        bool cueCloak;
         int wingSlot, wingCommand = 1, scoutStart;
         Target wingTarget;
         Route scout;
@@ -960,7 +965,7 @@ namespace GoF2Remake.World
             slow.Tick(dtMs);
             // PlayerFighter::handleCloaking: race 10 only (Harval's Scimitar cloaks as a Specter, at 158); scripted ships too.
             // Remake (Data.Crew): a crew pilot's cloak runs here too, started by their equipment (UpdateCrewCloak), never rolled.
-            if (Race == Standing.Specter || crewCloak != null) cloak?.Update(dtMs, crewCloak == null && !Asleep && !inactive, panic, Hp.empDisabled);
+            if (Race == Standing.Specter || crewCloak != null || cueCloak) cloak?.Update(dtMs, crewCloak == null && !Asleep && !inactive, panic, Hp.empDisabled);
             // Remake: a cloaked ship can't be targeted, whoever flies it. The original's cloaked Specter only leaves the
             // radar (KIPlayer+0x70); turrets (PlayerTurret::handleTurret) and the fighters' fire block read Player+0x5e,
             // which only the player's cloak sets, so the Rhinos' turrets and the locals kept shooting at it. Target.cloaked
@@ -971,6 +976,7 @@ namespace GoF2Remake.World
             UpdateSparks();
             UpdateEmpEngines();
             UpdateMissionCrate();
+            UpdateCueFire(dtMs);   // remake: a cue's burst, whatever the ship is doing (NpcShipCues)
             if (Asleep) { UpdateSleep(); return; }
             if (IsTurret) { UpdateTurret(dtMs); return; }
             if (parked || frozen) return;   // parked: a target that neither flies nor shoots

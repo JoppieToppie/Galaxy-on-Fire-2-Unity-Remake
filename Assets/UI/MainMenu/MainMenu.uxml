@@ -17,10 +17,9 @@
                     <ui:VisualElement class="list-divider" picking-mode="Ignore" />
                     <ui:Button name="loadButton" class="menu-button list-secondary gof-semibold delay-5" />
                     <ui:Button name="optionsButton" class="menu-button list-secondary gof-semibold delay-6" />
-                    <ui:Button name="modsButton" class="menu-button list-secondary gof-semibold delay-7" />
-                    <ui:Button name="aboutButton" class="menu-button list-secondary gof-semibold delay-8" />
-                    <ui:Button name="debugButton" class="menu-button list-secondary gof-semibold delay-9" />
-                    <ui:Button name="exitButton" class="menu-button list-secondary gof-semibold delay-10" />
+                    <ui:Button name="extrasButton" class="menu-button list-secondary gof-semibold delay-7" />
+                    <ui:Button name="debugButton" class="menu-button list-secondary gof-semibold delay-8" />
+                    <ui:Button name="exitButton" class="menu-button list-secondary gof-semibold delay-9" />
                 </ui:VisualElement>
             </ui:VisualElement>
 
