@@ -562,6 +562,7 @@ namespace GoF2Remake.Multiplayer
                 AdvancedEconomyLedger.ReportFreightLoss(Station, tag, ship.Race, ship.transform.position);
             else if (Modding.ModAdvancedEconomy.IsFreightRaidTag(tag))
                 AdvancedEconomyLedger.RecordFreightRaidDeath(Station, tag, byPlayer ? 0UL : ulong.MaxValue);
+            else if (AdvancedEconomyLedger.IsLifeTag(tag)) AdvancedEconomyLedger.RecordLifeHull(Station, tag, ship.Race, 0);
         }
 
         void UpdateLocalFreight()
@@ -583,6 +584,12 @@ namespace GoF2Remake.Multiplayer
                     Modding.ModAdvancedEconomy.IsFreightTag(ship.Spec.eventTag))
                     AdvancedEconomyLedger.RecordFreightHull(Station, ship.Spec.eventTag,
                         Mathf.Clamp(Mathf.RoundToInt(65535f * ship.Hp.hull / Mathf.Max(1, ship.Hp.maxHull)), 1, 65535));
+            foreach (var ship in traffic.Ships)
+                if (ship != null && !ship.Gone && ship.Target != null && ship.Target.Alive && AdvancedEconomyLedger.IsLifeTag(ship.Spec.eventTag))
+                    AdvancedEconomyLedger.RecordLifeHull(Station, ship.Spec.eventTag, ship.Race,
+                        Mathf.Clamp(Mathf.RoundToInt(65535f * ship.Hp.hull / Mathf.Max(1, ship.Hp.maxHull)), 1, 65535));
+            var life = AdvancedEconomyLedger.LifeManifest(Station);
+            if (life != null) ApplyLifeManifest(life);
             string manifest = AdvancedEconomyLedger.FreightManifest(Station);
             if (manifest != null) ApplyFreightManifest(manifest);
             string wrecks = AdvancedEconomyLedger.FreightWreckManifest(Station);
@@ -676,6 +683,63 @@ namespace GoF2Remake.Multiplayer
         {
             if (CurrentFreightEpoch(epoch) && level.Layout != null && manifest != null)
                 ApplyFreightWreckManifest(manifest);
+        }
+
+        internal void ReceiveLifeManifest(uint epoch, string manifest)
+        {
+            if (CurrentFreightEpoch(epoch) && freightAuthority && Authority &&
+                NetState.RunnerOf(Station) == NetPlayer.Local && manifest != null) ApplyLifeManifest(manifest);
+        }
+
+        internal void ApplyLifeManifest(string manifest)
+        {
+            var traffic = level?.Traffic;
+            if ((!Authority && !localFreight) || traffic?.CanHostLife != true || level.Layout == null ||
+                level.IsStoryOrbit || level.Layout.interstellar || string.IsNullOrEmpty(manifest)) return;
+            var rows = manifest.Split(';');
+            if (!int.TryParse(rows[0], out int replace) || replace < 0 || replace > 16) return;
+            var active = new HashSet<int>();
+            for (int i = 1; i < rows.Length; i++)
+            {
+                var f = rows[i].Split(',');
+                if (f.Length != 6 || !int.TryParse(f[0], out int tag) || !AdvancedEconomyLedger.IsLifeTag(tag) ||
+                    !int.TryParse(f[1], out int role) || (role != AdvancedEconomyLedger.PatrolRole && role != AdvancedEconomyLedger.MinerRole) ||
+                    !int.TryParse(f[2], out int slot) || slot < 0 || slot >= 16 ||
+                    !int.TryParse(f[3], out int race) || (race < 0 || race > 10 && Modding.ModRaces.Get(race) == null) ||
+                    !int.TryParse(f[4], out int hullType) || level.Database.Ship(hullType) == null ||
+                    !int.TryParse(f[5], out int hull) || hull < 1 || hull > 65535 || !active.Add(tag)) continue;
+                if (traffic.Ships.Exists(x => x != null && !x.Gone && x.Spec.eventTag == tag) ||
+                    (!localFreight && System.Array.Exists(FindObjectsByType<NetProxy>(), x => x != null && x.IsSpawned &&
+                        x.Station == Station && x.EventTag == tag))) continue;
+                bool miner = role == AdvancedEconomyLedger.MinerRole;
+                if (miner && level.Layout.asteroidCount <= 0) continue;
+                float angle = slot * 2.399963f;
+                Vector3 centre = miner ? level.Layout.asteroidCentre : new Vector3(0, 8000, 90000);
+                Vector3 offset = new Vector3(Mathf.Cos(angle), 0.15f, Mathf.Sin(angle)) * (miner ? level.Layout.asteroidSpread * 0.65f : 40000f);
+                var route = new Route(true);
+                route.points.Add(centre + offset);
+                route.points.Add(centre + new Vector3(-offset.z, offset.y, offset.x));
+                route.points.Add(centre - offset);
+                route.points.Add(centre + new Vector3(offset.z, offset.y, -offset.x));
+                if (miner) route.points.Add(new Vector3(0, 12000, 40000)); // return toward the station before the next extraction loop
+                var npc = traffic.SpawnShip(new SpawnSpec { group = NpcGroup.Special, race = race, ship = hullType,
+                    freighter = miner, eventTag = tag, noLoot = true, position = route.points[0], route = route,
+                    name = (miner ? "Miner " : "Patrol ") + "#" + (tag - AdvancedEconomyLedger.LifeTagStart).ToString("D6") });
+                if (npc != null && npc.Hp != null) npc.Target.hp = npc.Hp.hull =
+                    Mathf.Clamp(Mathf.RoundToInt(npc.Hp.maxHull * (hull / 65535f)), 1, npc.Hp.maxHull);
+            }
+            foreach (var npc in traffic.Ships)
+            {
+                if (npc == null || npc.Gone || npc.Target == null || !npc.Target.Alive) continue;
+                if (AdvancedEconomyLedger.IsLifeTag(npc.Spec.eventTag) && !active.Contains(npc.Spec.eventTag) &&
+                    npc.Current != NpcShip.State.JumpingOut) npc.JumpOut();
+                if (traffic.LifeReplacedPatrols.Count >= replace || npc.Spec.group != NpcGroup.Local ||
+                    npc.Spec.eventTag != 0 || npc.Spec.wantedIndex >= 0 || npc.Spec.name != null || npc.Spec.nameText >= 0 ||
+                    npc.Spec.npcType != null || npc.Spec.convoyRole != 0 || npc.Current != NpcShip.State.Fly) continue;
+                traffic.LifeReplacedPatrols.Add(npc);
+                npc.JumpOut();
+            }
+            traffic.ConnectPlayers();
         }
 
         internal void ApplyFreightManifest(string manifest)

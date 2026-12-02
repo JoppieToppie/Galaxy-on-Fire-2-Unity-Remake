@@ -576,9 +576,11 @@ namespace GoF2Remake.World
         public bool TryGetFactionBattleStatus(out NpcFactionWar.BattleStatus status) =>
             NpcFactionWar.TryGetBattleStatus(systemIndex, StationIndex, out status);
 
-        public bool CanHostFactionBattle => Modding.ModNpcFactionWar.Enabled && !MenuBackdrop && !IsStoryOrbit &&
-            !VoidAttack && !holdEnemies && waiting.Count == 0 && Player != null && Player.Alive &&
-            !TrafficPlan.InformerOrbit(StationIndex);
+        public bool CanHostLife => !MenuBackdrop && !IsStoryOrbit && !VoidAttack && !holdEnemies && waiting.Count == 0 &&
+            Player != null && Player.Alive && !TrafficPlan.InformerOrbit(StationIndex);
+
+        public bool CanHostFactionBattle => Modding.ModNpcFactionWar.Enabled && CanHostLife;
+        internal readonly HashSet<NpcShip> LifeReplacedPatrols = new HashSet<NpcShip>();
 
         public void BeginFactionBattle(NpcFactionWar.Battle battle, int[] casualties = null)
         {

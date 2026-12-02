@@ -12,7 +12,7 @@ using UnityEngine;
 namespace GoF2Remake.Multiplayer
 {
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
-    public static class AdvancedEconomyLedger
+    public static partial class AdvancedEconomyLedger
     {
         public sealed class Balance
         {
@@ -254,7 +254,7 @@ namespace GoF2Remake.Multiplayer
         {
             balances.Clear();
             live.Clear();
-            shipments.Clear(); idlePilots.Clear(); freightNews.Clear(); rescueRewards.Clear(); distressSent.Clear(); nextDistress.Clear(); nextRescueSettlement = 0;
+            shipments.Clear(); idlePilots.Clear(); life = new LifeRoster(); freightNews.Clear(); rescueRewards.Clear(); distressSent.Clear(); nextDistress.Clear(); nextRescueSettlement = 0;
             wrecks.Clear(); pendingFreightLosses.Clear(); nextLossRetry = 0;
             loaded = dirty = readFailed = false;
             path = null;
@@ -278,12 +278,14 @@ namespace GoF2Remake.Multiplayer
                     var parsed = ReadRows(root);
                     var cargo = ReadShipments(root);
                     var parked = ReadIdlePilots(root, cargo);
+                    var roster = ReadLifeRoster(root);
                     var debris = ReadWrecks(root);
                     var rewards = ReadRescueRewards(root);
                     ValidateFreightIdentities(cargo, debris);
                     foreach (var pair in parsed) balances.Add(pair.Key, pair.Value);
                     foreach (var pair in cargo) shipments.Add(pair.Key, pair.Value);
                     idlePilots.AddRange(parked);
+                    life = roster;
                     foreach (var pair in debris) wrecks.Add(pair.Key, pair.Value);
                     foreach (var pair in rewards) rescueRewards.Add(pair.Key, pair.Value);
                 }
@@ -307,12 +309,14 @@ namespace GoF2Remake.Multiplayer
                     var parsed = ReadRows(root);
                     var cargo = ReadShipments(root);
                     var parked = ReadIdlePilots(root, cargo);
+                    var roster = ReadLifeRoster(root);
                     var debris = ReadWrecks(root);
                     var rewards = ReadRescueRewards(root);
                     ValidateFreightIdentities(cargo, debris);
                     foreach (var pair in parsed) balances.Add(pair.Key, pair.Value);
                     foreach (var pair in cargo) shipments.Add(pair.Key, pair.Value);
                     idlePilots.AddRange(parked);
+                    life = roster;
                     foreach (var pair in debris) wrecks.Add(pair.Key, pair.Value);
                     foreach (var pair in rewards) rescueRewards.Add(pair.Key, pair.Value);
                     if (candidate != path)
@@ -1574,6 +1578,7 @@ namespace GoF2Remake.Multiplayer
                 ["race"] = p.Race, ["hull"] = p.Hull, ["trips"] = p.Trips, ["readyAt"] = p.ReadyAt }));
             var root = new JObject { ["version"] = 2, ["rows"] = rows, ["shipments"] = cargo, ["freightWrecks"] = debris,
                 ["rescueRewards"] = rewards, ["idleFreightPilots"] = parked };
+            WriteLifeRoster(root);
             return root.ToString(Formatting.None);
         }
 
@@ -1591,6 +1596,7 @@ namespace GoF2Remake.Multiplayer
                 var parsed = ReadRows(root);
                 var cargo = ReadShipments(root);
                 var parked = ReadIdlePilots(root, cargo);
+                var roster = ReadLifeRoster(root);
                 var debris = ReadWrecks(root);
                 var rewards = ReadRescueRewards(root);
                 ValidateFreightIdentities(cargo, debris);
@@ -1605,6 +1611,7 @@ namespace GoF2Remake.Multiplayer
                         foreach (var pair in parsed) balances.Add(pair.Key, pair.Value);
                         foreach (var pair in cargo) shipments.Add(pair.Key, pair.Value);
                         idlePilots.AddRange(parked);
+                        life = roster;
                         foreach (var pair in debris) wrecks.Add(pair.Key, pair.Value);
                         foreach (var pair in rewards) rescueRewards.Add(pair.Key, pair.Value);
                     }

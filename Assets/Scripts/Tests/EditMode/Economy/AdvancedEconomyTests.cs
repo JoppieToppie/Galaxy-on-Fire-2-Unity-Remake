@@ -8,6 +8,28 @@ namespace GoF2Remake.Tests
 {
     public class AdvancedEconomyTests
     {
+        [TestCase(0f, 2, 0)]
+        [TestCase(0.5f, 2, 1)]
+        [TestCase(1f, 2, 2)]
+        [TestCase(4f, 8, 16)]
+        public void LifePatrolCountRespectsPopulationAndCap(float population, int configured, int expected)
+        {
+            Assert.AreEqual(expected, AdvancedEconomyLedger.LifePatrolCount(population, configured));
+        }
+
+        [Test]
+        public void LifeSnapshotRejectsDuplicateSlotsAndReusedTags()
+        {
+            const string prefix = "{\"version\":1,\"rows\":[],\"nextLifeTag\":300000002,\"lifeActors\":[";
+            const string actor = "{\"station\":\"1\",\"race\":\"0\",\"ship\":\"2\",\"tag\":300000000,\"role\":1,\"slot\":0,\"hull\":65535,\"replaceAt\":0}";
+            Assert.IsTrue(AdvancedEconomyLedger.ValidateJournalSnapshot(prefix + actor + "]}"));
+            Assert.IsFalse(AdvancedEconomyLedger.ValidateJournalSnapshot(prefix + actor + "," + actor + "]}"));
+            Assert.IsFalse(AdvancedEconomyLedger.ValidateJournalSnapshot(prefix + actor + "," + actor.Replace("300000000", "300000001") + "]}"));
+            Assert.IsFalse(AdvancedEconomyLedger.ValidateJournalSnapshot(prefix + actor.Replace("300000000", "300000002") + "]}"));
+            Assert.IsFalse(AdvancedEconomyLedger.ValidateJournalSnapshot(prefix + actor.Replace("65535", "0") + "]}"));
+            Assert.IsTrue(AdvancedEconomyLedger.ValidateJournalSnapshot(prefix + actor.Replace("65535", "0").Replace("\"replaceAt\":0", "\"replaceAt\":1") + "]}"));
+        }
+
         [Test]
         public void FreightPilotRosterReusesOnlyAvailableMatchingRegistrationOnce()
         {

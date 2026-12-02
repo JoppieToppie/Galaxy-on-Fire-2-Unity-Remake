@@ -288,3 +288,8 @@ is capped at 4096 entries; if full, a completed registration retires instead of 
 unbounded record. This is a freight-specific A-Life foundation, not a general NPC population
 simulator or an empty repositioning system. All of this is gated by existing physical freight
 and persistence settings; it does not alter vanilla traffic or scripted NPCs.
+
+
+### Persistent ambient patrols and mining assignments
+
+Opt in with `"persistentNpcLife": true` in `advanced-economy.json` alongside physical freight, regional trade and saved persistent inventory. `lifePatrolsPerOrbit` (default 2, 0–8 before the system population multiplier, maximum 16), `lifeReplacementSeconds` (default 300, 60–86400), and `lifeMining` (default true) control the assignments. Patrol registrations, hull damage and casualty cooldowns are server-owned and saved in the existing journal. Replacements are commissioned only after the cooldown and while the orbit is empty. Ordinary local patrols are replaced up to the roster quota after a manifest arrives; named, wanted and scripted traffic is retained. Miners are assigned to real asteroid fields with configured production of local ores. Destroying the miner pauses managed production of those ores until replacement. This models mining delivery at economy ticks rather than physically depleting asteroid cargo; it does not generate extra stock. The roster is capped at 8192 records. Matching client and server builds are required. Military fleet reinforcement is unchanged.
