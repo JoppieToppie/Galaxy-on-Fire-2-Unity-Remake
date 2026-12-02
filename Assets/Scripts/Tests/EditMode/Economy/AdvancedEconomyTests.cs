@@ -9,6 +9,40 @@ namespace GoF2Remake.Tests
     public class AdvancedEconomyTests
     {
         [Test]
+        public void FreightPilotRosterReusesOnlyAvailableMatchingRegistrationOnce()
+        {
+            var a = new AdvancedEconomyLedger.FreightPilot { Id = "a", Station = "s", Race = "r", Hull = "h", ReadyAt = 10, Trips = 2 };
+            var b = new AdvancedEconomyLedger.FreightPilot { Id = "b", Station = "s", Race = "r", Hull = "h", ReadyAt = 20, Trips = 1 };
+            var c = new AdvancedEconomyLedger.FreightPilot { Id = "c", Station = "other", Race = "r", Hull = "h", ReadyAt = 0, Trips = 1 };
+            var pool = new List<AdvancedEconomyLedger.FreightPilot> { b, c, a };
+            Assert.IsNull(AdvancedEconomyLedger.TakeIdlePilot(pool, "s", "r", "h", 9));
+            Assert.IsNull(AdvancedEconomyLedger.TakeIdlePilot(pool, "s", "wrong", "h", 100));
+            Assert.IsNull(AdvancedEconomyLedger.TakeIdlePilot(pool, "s", "r", "wrong", 100));
+            Assert.AreSame(a, AdvancedEconomyLedger.TakeIdlePilot(pool, "s", "r", "h", 20));
+            Assert.AreEqual(2, a.Trips);
+            Assert.AreSame(b, AdvancedEconomyLedger.TakeIdlePilot(pool, "s", "r", "h", 20));
+            Assert.IsNull(AdvancedEconomyLedger.TakeIdlePilot(pool, "s", "r", "h", 100));
+            Assert.AreSame(c, AdvancedEconomyLedger.TakeIdlePilot(pool, "other", "r", "h", 100));
+        }
+
+        [Test]
+        public void FreightPilotSnapshotRejectsDoubleAssignmentAndInvalidRegistration()
+        {
+            const string id = "1234567890abcdef1234567890abcdef";
+            const string legacy = "{\"version\":1,\"rows\":[],\"shipments\":[]";
+            string parked = "{\"id\":\"" + id + "\",\"station\":\"s\",\"race\":\"0\",\"hull\":\"native\",\"trips\":2,\"readyAt\":0}";
+            string active = "{\"key\":\"s|d|i\",\"amount\":100,\"resale\":0,\"ticks\":1,\"freightTag\":100000123,\"orbit\":1,\"fleetRace\":\"0\",\"fleetHull\":\"native\",\"pilotId\":\"" + id + "\",\"completedTrips\":2}";
+            Assert.IsTrue(AdvancedEconomyLedger.ValidateJournalSnapshot(legacy + "}"));
+            Assert.IsTrue(AdvancedEconomyLedger.ValidateJournalSnapshot(legacy + ",\"idleFreightPilots\":[" + parked + "]}"));
+            Assert.IsFalse(AdvancedEconomyLedger.ValidateJournalSnapshot(legacy + ",\"idleFreightPilots\":[" + parked + "," + parked + "]}"));
+            string busy = "{\"version\":1,\"rows\":[],\"shipments\":[" + active + "]";
+            Assert.IsTrue(AdvancedEconomyLedger.ValidateJournalSnapshot(busy + "}"));
+            Assert.IsFalse(AdvancedEconomyLedger.ValidateJournalSnapshot(busy + ",\"idleFreightPilots\":[" + parked + "]}"));
+            Assert.IsFalse(AdvancedEconomyLedger.ValidateJournalSnapshot(busy.Replace(id, "bad-id") + "}"));
+            Assert.IsFalse(AdvancedEconomyLedger.ValidateJournalSnapshot(busy.Replace("\"completedTrips\":2", "\"completedTrips\":-1") + "}"));
+        }
+
+        [Test]
         public void CompactFleetDigestIsStableAcrossSaveRoundTripAndDetectsChanges()
         {
             var first = new StoredShip(2, 1, new List<int> { 1 });

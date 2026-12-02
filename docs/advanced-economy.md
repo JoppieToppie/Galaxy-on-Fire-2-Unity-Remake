@@ -266,3 +266,25 @@ Titles are literal plain text, single-line, 1–64 characters after trimming. Th
 ### Local shipment broadcasts
 
 Distress radio popups and station news reports remain confined to the incident system. Delay and resumed-travel news reaches the incident and destination market systems; raid outcomes reach the incident system and also the destination if cargo was lost. Systems merely along the route and the already-debited origin receive no extra notice. If both affected locations share a system, publish only once. Freight reports use a separate history of up to 15 entries per system (subject to ordinary expiry), and system changes refresh the ticker with local history and sector news. Old global freight reports are removed on load because their recorded station was the destination rather than the incident. Other news categories retain existing scope.
+
+
+## A-Life: persistent freight registrations
+
+Physical freight now assigns each pilot/ship a persistent registration, separate from the
+per-shipment event tag. The registration is displayed on the freighter's lock plate and
+stored with its active assignment, including the number of completed trips. On complete
+successful delivery, the pilot docks at the destination and becomes available for a
+subsequent shipment from that station after a 30-second turnaround. The configured fleet
+selection still determines the required race and hull; a matching idle registration is
+reused before creating a new one. A new assignment starts with a repaired hull and a new
+job tag. No cargo, stock, raid or reward state carries over to the next job.
+
+Idle registrations are stored in the existing economy snapshot and station transaction
+journal, using stable station, race and hull keys. Old snapshots without registrations are
+migrated as active ships are resolved. Duplicate active/idle identities are rejected before
+journal application. Destroyed ships are never returned to the pool. Completely stolen or
+abstractly lost cargo terminates that assignment without parking the pilot. The idle roster
+is capped at 4096 entries; if full, a completed registration retires instead of adding an
+unbounded record. This is a freight-specific A-Life foundation, not a general NPC population
+simulator or an empty repositioning system. All of this is gated by existing physical freight
+and persistence settings; it does not alter vanilla traffic or scripted NPCs.

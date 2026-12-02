@@ -688,7 +688,7 @@ namespace GoF2Remake.Multiplayer
             foreach (string row in (manifest ?? "").Split(';'))
             {
                 string[] fields = row.Split(',');
-                if ((fields.Length != 10 && fields.Length != 12 && fields.Length != 13) || !int.TryParse(fields[0], out int tag) ||
+                if ((fields.Length != 10 && fields.Length != 12 && fields.Length != 13 && fields.Length != 14) || !int.TryParse(fields[0], out int tag) ||
                     !int.TryParse(fields[1], out int item) || !int.TryParse(fields[2], out int amount) ||
                     !int.TryParse(fields[3], out int source) || !int.TryParse(fields[4], out int destination) ||
                     !int.TryParse(fields[7], out int race) || !int.TryParse(fields[8], out int ship) ||
@@ -698,7 +698,8 @@ namespace GoF2Remake.Multiplayer
                     !Modding.ModAdvancedEconomy.IsFreightTag(tag) || amount <= 0 ||
                     amount > Modding.ModAdvancedEconomy.MaxStock || level.Database.Item(item) == null) continue;
                 var cargo = new List<ItemStack>();
-                if (fields.Length == 13)
+                if (fields.Length == 14 && !AdvancedEconomyLedger.ValidFreightPilotId(fields[13])) continue;
+                if (fields.Length >= 13 && !string.IsNullOrEmpty(fields[12]))
                 {
                     var kinds = new HashSet<int>();
                     var entries = fields[12].Split('/');
@@ -726,7 +727,8 @@ namespace GoF2Remake.Multiplayer
                         if ((raidDead & (1 << i)) == 0) activeRaiders.Add(raidBase + i);
                 // Handed-over proxies are adopted by the normal orbit takeover; never spawn a second hull.
                 string hullName = ship == 13 || ship == 15 ? "Freighter" : GameNames.Ship(ship);
-                string label = hullName + (cargo.Count > 1 ? " Mixed Freight (" : " Freight (") + amount + " t)";
+                string registration = fields.Length == 14 ? " #" + fields[13].Substring(0, 8).ToUpperInvariant() : "";
+                string label = hullName + registration + (cargo.Count > 1 ? " Mixed Freight (" : " Freight (") + amount + " t)";
                 var existing = traffic.Ships.Find(x => x != null && x.Spec.eventTag == tag && !x.Gone);
                 if (existing != null)
                 {

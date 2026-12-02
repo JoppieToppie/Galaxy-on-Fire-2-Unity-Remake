@@ -61,6 +61,8 @@ namespace GoF2Remake.Multiplayer
             // -1 is a legacy tick-based shipment. Nonnegative values are active server seconds.
             public int RemainingSeconds = -1;
             public string FleetRace, FleetHull;
+            public string PilotId;
+            public int CompletedTrips;
             public int FleetSpeed = 100;
             // Per-orbit raid state. No outcome is rolled until the cargo departs or unloads.
             public int RaidOrbit = -1, RaidBase, RaidDead, RaidPlayerKills, RaidObservationSeconds;
@@ -71,6 +73,88 @@ namespace GoF2Remake.Multiplayer
             public readonly HashSet<string> RaidThieves = new HashSet<string>(StringComparer.Ordinal);
         }
         static readonly Dictionary<string, Shipment> shipments = new Dictionary<string, Shipment>();
+
+        // A pilot registration outlives a freight job. Event tags remain job-scoped so
+        // stale death, theft or hull reports can never target the next assignment.
+        internal const int MaxIdleFreightPilots = 4096;
+        internal sealed class FreightPilot
+        {
+            public string Id, Station, Race, Hull;
+            public int Trips;
+            public long ReadyAt;
+        }
+        static readonly List<FreightPilot> idlePilots = new List<FreightPilot>();
+
+        internal static bool ValidFreightPilotId(string id) =>
+            Guid.TryParseExact(id, "N", out var value) && value != Guid.Empty && id == value.ToString("N");
+
+        internal static FreightPilot TakeIdlePilot(List<FreightPilot> pool, string station, string race, string hull, long now)
+        {
+            // Oldest available matching registration first; stable tie-breaking.
+            int best = -1;
+            for (int i = 0; i < pool.Count; i++)
+            {
+                var p = pool[i];
+                if (p.Station != station || p.Race != race || p.Hull != hull || p.ReadyAt > now) continue;
+                if (best < 0 || p.ReadyAt < pool[best].ReadyAt ||
+                    (p.ReadyAt == pool[best].ReadyAt && string.CompareOrdinal(p.Id, pool[best].Id) < 0)) best = i;
+            }
+            if (best < 0) return null;
+            var pilot = pool[best];
+            pool.RemoveAt(best);
+            return pilot;
+        }
+
+        static string PilotStation(int station) =>
+            ModWorld.StationKey(station) ?? station.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+        static void AssignPilot(Shipment ship, int source, bool reuse)
+        {
+            if (ship.PilotId != null) return;
+            var pilot = reuse ? TakeIdlePilot(idlePilots, PilotStation(source), ship.FleetRace, ship.FleetHull, DateTime.UtcNow.Ticks) : null;
+            ship.PilotId = pilot?.Id ?? Guid.NewGuid().ToString("N");
+            ship.CompletedTrips = pilot?.Trips ?? 0;
+            dirty = true;
+        }
+
+        static void ParkPilot(Shipment ship, int destination)
+        {
+            if (ship.PilotId == null || idlePilots.Count >= MaxIdleFreightPilots) return;
+            // Docking completes the assignment. A short turnaround prevents a freshly
+            // unloaded hull being immediately respawned beside its departing proxy.
+            idlePilots.Add(new FreightPilot { Id = ship.PilotId, Station = PilotStation(destination),
+                Race = ship.FleetRace, Hull = ship.FleetHull, Trips = ship.CompletedTrips == int.MaxValue ? int.MaxValue : ship.CompletedTrips + 1,
+                ReadyAt = DateTime.UtcNow.AddSeconds(30).Ticks });
+            dirty = true;
+        }
+
+        static List<FreightPilot> ReadIdlePilots(JObject root, Dictionary<string, Shipment> cargo)
+        {
+            var result = new List<FreightPilot>();
+            var identities = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var ship in cargo.Values)
+                if (ship.PilotId != null && !identities.Add(ship.PilotId))
+                    throw new JsonException("Duplicate active freight pilot.");
+            if (root["idleFreightPilots"] == null) return result;
+            if (!(root["idleFreightPilots"] is JArray rows) || rows.Count > MaxIdleFreightPilots)
+                throw new JsonException("Invalid idle freight roster.");
+            foreach (var token in rows)
+            {
+                if (!(token is JObject row) || row["id"]?.Type != JTokenType.String ||
+                    row["station"]?.Type != JTokenType.String || row["race"]?.Type != JTokenType.String ||
+                    row["hull"]?.Type != JTokenType.String || row["trips"]?.Type != JTokenType.Integer ||
+                    row["readyAt"]?.Type != JTokenType.Integer)
+                    throw new JsonException("Invalid idle freight pilot.");
+                string id = (string)row["id"], station = (string)row["station"], race = (string)row["race"], hull = (string)row["hull"];
+                long trips = (long)row["trips"], readyAt = (long)row["readyAt"];
+                if (!ValidFreightPilotId(id) || !identities.Add(id) || string.IsNullOrEmpty(station) || station.Length > 256 ||
+                    string.IsNullOrEmpty(race) || race.Length > 256 || string.IsNullOrEmpty(hull) || hull.Length > 256 ||
+                    trips < 1 || trips > int.MaxValue || readyAt < 0 || readyAt > DateTime.MaxValue.Ticks)
+                    throw new JsonException("Invalid or duplicate freight pilot identity.");
+                result.Add(new FreightPilot { Id = id, Station = station, Race = race, Hull = hull, Trips = (int)trips, ReadyAt = readyAt });
+            }
+            return result;
+        }
 
         // The shipment key retains its initial route identity even when that commodity
         // is stolen or unloaded first. Every line has a stable item reference.
@@ -170,7 +254,7 @@ namespace GoF2Remake.Multiplayer
         {
             balances.Clear();
             live.Clear();
-            shipments.Clear(); freightNews.Clear(); rescueRewards.Clear(); distressSent.Clear(); nextDistress.Clear(); nextRescueSettlement = 0;
+            shipments.Clear(); idlePilots.Clear(); freightNews.Clear(); rescueRewards.Clear(); distressSent.Clear(); nextDistress.Clear(); nextRescueSettlement = 0;
             wrecks.Clear(); pendingFreightLosses.Clear(); nextLossRetry = 0;
             loaded = dirty = readFailed = false;
             path = null;
@@ -193,11 +277,13 @@ namespace GoF2Remake.Multiplayer
                     var root = JObject.Parse(json);
                     var parsed = ReadRows(root);
                     var cargo = ReadShipments(root);
+                    var parked = ReadIdlePilots(root, cargo);
                     var debris = ReadWrecks(root);
                     var rewards = ReadRescueRewards(root);
                     ValidateFreightIdentities(cargo, debris);
                     foreach (var pair in parsed) balances.Add(pair.Key, pair.Value);
                     foreach (var pair in cargo) shipments.Add(pair.Key, pair.Value);
+                    idlePilots.AddRange(parked);
                     foreach (var pair in debris) wrecks.Add(pair.Key, pair.Value);
                     foreach (var pair in rewards) rescueRewards.Add(pair.Key, pair.Value);
                 }
@@ -220,11 +306,13 @@ namespace GoF2Remake.Multiplayer
                     var root = JObject.Parse(json);
                     var parsed = ReadRows(root);
                     var cargo = ReadShipments(root);
+                    var parked = ReadIdlePilots(root, cargo);
                     var debris = ReadWrecks(root);
                     var rewards = ReadRescueRewards(root);
                     ValidateFreightIdentities(cargo, debris);
                     foreach (var pair in parsed) balances.Add(pair.Key, pair.Value);
                     foreach (var pair in cargo) shipments.Add(pair.Key, pair.Value);
+                    idlePilots.AddRange(parked);
                     foreach (var pair in debris) wrecks.Add(pair.Key, pair.Value);
                     foreach (var pair in rewards) rescueRewards.Add(pair.Key, pair.Value);
                     if (candidate != path)
@@ -304,6 +392,11 @@ namespace GoF2Remake.Multiplayer
                 if ((string.IsNullOrEmpty(fleetRace) != string.IsNullOrEmpty(fleetHull)) ||
                     fleetSpeed < 10 || fleetSpeed > 500 || (fleetRace?.Length ?? 0) > 256 || (fleetHull?.Length ?? 0) > 256)
                     throw new JsonException("Invalid freight fleet identity.");
+                string pilotId = (string)row["pilotId"];
+                long completedTrips = (long?)row["completedTrips"] ?? 0;
+                if ((pilotId != null && (!ValidFreightPilotId(pilotId) || tag == 0 || string.IsNullOrEmpty(fleetRace))) ||
+                    completedTrips < 0 || completedTrips > int.MaxValue || (pilotId == null && completedTrips != 0))
+                    throw new JsonException("Invalid freight pilot registration.");
                 int hull = row["hull"] == null ? 65535 : (int)row["hull"];
                 if (hull < 1 || hull > 65535) throw new JsonException("Invalid freight hull fraction.");
                 // Legacy saves tracked the system; an in-progress attempt belongs to the saved freight orbit.
@@ -335,7 +428,7 @@ namespace GoF2Remake.Multiplayer
                 result.Add(key, new Shipment { Amount = (int)amount, Resale = (int)resale, Ticks = (int)ticks, Hops = hops,
                     FreightTag = tag, Orbit = orbit, TotalTicks = totalTicks,
                     Bulk = row["bulk"] == null ? amount > ModAdvancedEconomy.CormorantCapacity : (bool)row["bulk"],
-                    Hull = hull, RemainingSeconds = remainingSeconds, FleetRace = fleetRace, FleetHull = fleetHull, FleetSpeed = fleetSpeed,
+                    Hull = hull, RemainingSeconds = remainingSeconds, FleetRace = fleetRace, FleetHull = fleetHull, FleetSpeed = fleetSpeed, PilotId = pilotId, CompletedTrips = (int)completedTrips,
                     RaidOrbit = raidOrbit, RaidBase = raidBase, RaidDead = raidDead, RaidPlayerKills = raidKills, RaidObservationSeconds = raidObserved, RaidDistressPosted = raidDistressPosted,
                     DelayReason = delayReason, DelaySeconds = delaySeconds });
                 if (row["cargo"] != null)
@@ -495,7 +588,9 @@ namespace GoF2Remake.Multiplayer
             if (!ModRaces.TryResolve(ship.FleetRace, null, out race)) return false;
             if (ship.FleetHull == "native") hull = ModAdvancedEconomy.NativeFreighter(race);
             else if (!ModContent.TryResolveShip(ship.FleetHull, out hull)) return false;
-            return db.Ship(hull) != null;
+            if (db.Ship(hull) == null) return false;
+            AssignPilot(ship, source, false); // migrate an in-flight legacy assignment, never take a parked pilot
+            return true;
         }
 
         static int RandomSeconds(int min, int max) => UnityEngine.Random.Range(min, max + 1);
@@ -827,9 +922,9 @@ namespace GoF2Remake.Multiplayer
                 if (manifest.Count == 0) continue;
                 if (!ResolveFleet(db, ship, source, out int race, out int hull)) continue;
                 EnsureFreightRaid(db, ship);
-                // Retain the original wire format for single-commodity cargo.
+                // Keep the cargo field reserved even for single-commodity rows, then append the pilot registration.
                 string row = $"{ship.FreightTag},{item},{ship.Amount},{source},{destination},{(ship.Bulk ? 1 : 0)},{ship.Hull},{race},{hull},{ship.FleetSpeed},{ship.RaidBase},{ship.RaidDead}";
-                rows.Add(manifest.Count > 1 ? row + "," + string.Join("/", manifest) : row);
+                rows.Add(row + "," + (manifest.Count > 1 ? string.Join("/", manifest) : "") + "," + ship.PilotId);
                 if (rows.Count >= ModAdvancedEconomy.FreightPerOrbit) break;
             }
             Flush(true);
@@ -1263,7 +1358,11 @@ namespace GoF2Remake.Multiplayer
                         dirty = true;
                     }
                     SyncCargo(shipment);
-                    if (shipment.Amount == 0) { shipments.Remove(key); dirty = true; }
+                    if (shipment.Amount == 0)
+                    {
+                        if (physical) ParkPilot(shipment, route.Destination);
+                        shipments.Remove(key); dirty = true;
+                    }
                     // A full market holds only its undelivered commodity aboard.
                     continue;
                 }
@@ -1310,6 +1409,7 @@ namespace GoF2Remake.Multiplayer
                         dispatched.Orbit = route.Source;
                         dispatched.RemainingSeconds = TravelSeconds();
                         AssignFleet(dispatched, fleetRace, fleetHull);
+                        AssignPilot(dispatched, route.Source, true);
                         EnsureFreightRaid(db, dispatched);
                         SendDistress(db, route, dispatched);
                     }
@@ -1408,6 +1508,7 @@ namespace GoF2Remake.Multiplayer
                 dispatched.Orbit = source;
                 dispatched.RemainingSeconds = TravelSeconds();
                 AssignFleet(dispatched, race, hull);
+                AssignPilot(dispatched, source, true);
                 shipments.Add(RouteKey(anchor), dispatched);
                 EnsureFreightRaid(db, dispatched);
                 SendDistress(db, anchor, dispatched);
@@ -1456,6 +1557,7 @@ namespace GoF2Remake.Multiplayer
                     ["orbit"] = pair.Value.Orbit, ["totalTicks"] = pair.Value.TotalTicks, ["bulk"] = pair.Value.Bulk, ["hull"] = pair.Value.Hull,
                     ["remainingSeconds"] = pair.Value.RemainingSeconds, ["fleetRace"] = pair.Value.FleetRace,
                     ["fleetHull"] = pair.Value.FleetHull, ["fleetSpeed"] = pair.Value.FleetSpeed,
+                    ["pilotId"] = pair.Value.PilotId, ["completedTrips"] = pair.Value.CompletedTrips,
                     ["raidOrbit"] = pair.Value.RaidOrbit, ["raidBase"] = pair.Value.RaidBase, ["raidDistressPosted"] = pair.Value.RaidDistressPosted,
                     ["raidDead"] = pair.Value.RaidDead, ["raidPlayerKills"] = pair.Value.RaidPlayerKills,
                     ["raidContributors"] = new JArray(pair.Value.RaidContributors), ["raidThieves"] = new JArray(pair.Value.RaidThieves),
@@ -1468,7 +1570,10 @@ namespace GoF2Remake.Multiplayer
                     ["race"] = w.Race, ["expires"] = w.Expires, ["x"] = w.Position.x, ["y"] = w.Position.y, ["z"] = w.Position.z });
             }
             var rewards = new JArray(rescueRewards.Select(pair => new JObject { ["account"] = pair.Key, ["credits"] = pair.Value }));
-            var root = new JObject { ["version"] = 2, ["rows"] = rows, ["shipments"] = cargo, ["freightWrecks"] = debris, ["rescueRewards"] = rewards };
+            var parked = new JArray(idlePilots.Select(p => new JObject { ["id"] = p.Id, ["station"] = p.Station,
+                ["race"] = p.Race, ["hull"] = p.Hull, ["trips"] = p.Trips, ["readyAt"] = p.ReadyAt }));
+            var root = new JObject { ["version"] = 2, ["rows"] = rows, ["shipments"] = cargo, ["freightWrecks"] = debris,
+                ["rescueRewards"] = rewards, ["idleFreightPilots"] = parked };
             return root.ToString(Formatting.None);
         }
 
@@ -1485,6 +1590,7 @@ namespace GoF2Remake.Multiplayer
                 var root = JObject.Parse(json);
                 var parsed = ReadRows(root);
                 var cargo = ReadShipments(root);
+                var parked = ReadIdlePilots(root, cargo);
                 var debris = ReadWrecks(root);
                 var rewards = ReadRescueRewards(root);
                 ValidateFreightIdentities(cargo, debris);
@@ -1495,9 +1601,10 @@ namespace GoF2Remake.Multiplayer
                     if (!NetProfiles.Write(target, json)) return false;
                     if (recover && loaded)
                     {
-                        balances.Clear(); live.Clear(); shipments.Clear(); wrecks.Clear(); rescueRewards.Clear();
+                        balances.Clear(); live.Clear(); shipments.Clear(); idlePilots.Clear(); wrecks.Clear(); rescueRewards.Clear();
                         foreach (var pair in parsed) balances.Add(pair.Key, pair.Value);
                         foreach (var pair in cargo) shipments.Add(pair.Key, pair.Value);
+                        idlePilots.AddRange(parked);
                         foreach (var pair in debris) wrecks.Add(pair.Key, pair.Value);
                         foreach (var pair in rewards) rescueRewards.Add(pair.Key, pair.Value);
                     }
