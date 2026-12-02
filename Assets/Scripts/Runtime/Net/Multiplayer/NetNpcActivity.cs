@@ -3,15 +3,25 @@ using System.Collections.Generic;
 using System.IO;
 using GoF2Remake.Data;
 using GoF2Remake.Modding;
+using GoF2Remake.Flight;
+using Unity.Netcode;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
 
 namespace GoF2Remake.Multiplayer
 {
+    internal sealed class NpcActivityView
+    {
+        public int Tag, Race, Ship, Hull, Role, Leader, Slot;
+        public string Name;
+        public bool Patrol;
+        public NpcActivity.Task Job;
+    }
+
     public partial class NetState
     {
-        const string NpcActivityOptions = "text/npc-activity.json";
+        internal const string NpcActivityOptions = "text/npc-activity.json";
         const int NpcActivityMaxRoutes = 64;
         NpcActivity npcActivity;
         List<NpcActivity.Route> npcActivityRoutes;
@@ -35,6 +45,9 @@ namespace GoF2Remake.Multiplayer
                     npcActivity = NetProfiles.Enabled && File.Exists(NpcActivityPath)
                         ? NpcActivity.Read(File.ReadAllText(NpcActivityPath))
                         : new NpcActivity();
+                    BuildNpcActivityRoster();
+                    FlushNpcActivity();
+                    return;
                 }
                 catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is JsonException)
                 {
@@ -45,14 +58,132 @@ namespace GoF2Remake.Multiplayer
             }
 
             if (npcActivity == null) return;
+            foreach (var proxy in NetProxy.Live)
+                ObserveNpcActivity(proxy, proxy.Status, false);
             foreach (var route in npcActivityRoutes)
-                npcActivityDirty |= npcActivity.Step(route, WarOrbitOccupied, limit => UnityEngine.Random.Range(0, limit));
+                npcActivityDirty |= npcActivity.Step(route, tag => npcActivityBindings.TryGetValue(tag, out var entry) && entry.Live, limit => UnityEngine.Random.Range(0, limit));
+            BuildNpcActivityRoster();
             FlushNpcActivity();
+            // Durable activity must reach disk before the economy consumes its cumulative deliveries.
+            if (NetProfiles.Enabled && npcActivityDirty) return;
+            foreach (var group in npcActivity.Groups)
+            {
+                var route = FindNpcActivityRoute(group);
+                if (route == null || route.OreItem < 0) continue;
+                string key = JsonConvert.SerializeObject(new[] { group.Home, group.Mine, group.Faction, group.Raiders });
+                if (AdvancedEconomyLedger.ReceiveNpcOre(route.HomeOrbit, route.OreItem, key, group.Delivered))
+                    dirtyStock.Add(route.HomeOrbit);
+            }
+        }
+
+        // Only a server-issued identity in the expected orbit can write back status.
+        sealed class NpcActivityBinding
+        {
+            public NpcActivity.Pilot Pilot;
+            public NpcActivityView View;
+            public int Orbit;
+            public ulong? ProxyId;
+            public bool Live;
+        }
+
+        readonly Dictionary<int, NpcActivityBinding> npcActivityBindings = new Dictionary<int, NpcActivityBinding>();
+
+        NpcActivity.Route FindNpcActivityRoute(NpcActivity.Group group) =>
+            npcActivityRoutes.Find(r => r.Home == group.Home && r.Mine == group.Mine &&
+                r.Faction == group.Faction && r.Raiders == group.Raiders && r.Patrol == group.Patrol);
+
+        void BuildNpcActivityRoster()
+        {
+            var old = new Dictionary<int, NpcActivityBinding>(npcActivityBindings);
+            npcActivityBindings.Clear();
+            foreach (var group in npcActivity.Groups)
+            {
+                var route = FindNpcActivityRoute(group);
+                if (route == null || group.Job == NpcActivity.Task.Recovering) continue;
+                int orbit = group.Job == NpcActivity.Task.Mining || group.Job == NpcActivity.Task.Returning ? route.MineOrbit : route.HomeOrbit;
+                bool raid = group.Job == NpcActivity.Task.Returning && group.Interception && group.Raider.Hull > 0;
+                Add(group.Miner, 0, 0);
+                Add(group.Escort, 1, group.Miner.Hull > 0 ? group.Miner.Tag : 0);
+                if (raid) Add(group.Raider, 2, group.Miner.Hull > 0 ? group.Miner.Tag : group.Escort.Tag);
+
+                void Add(NpcActivity.Pilot pilot, int role, int leader)
+                {
+                    if (pilot.Hull == 0 || !ModRaces.TryResolve(pilot.Faction, null, out int race)) return;
+                    if (!ModContent.TryResolveShip(pilot.Ship, out int hull) || Database.Shared.Ship(hull) == null)
+                    {
+                        hull = NpcTables.RandomFighter(race);
+                        if (Database.Shared.Ship(hull) == null) return;
+                        pilot.Ship = ModContent.FreightShipKey(hull);
+                        npcActivityDirty = true;
+                    }
+                    var binding = new NpcActivityBinding
+                    {
+                        Pilot = pilot,
+                        Orbit = orbit,
+                        View = new NpcActivityView
+                        {
+                            Tag = pilot.Tag, Race = race, Ship = hull, Name = pilot.Name, Hull = pilot.Hull,
+                            Role = role, Leader = leader, Job = group.Job, Slot = npcActivityBindings.Count, Patrol = group.Patrol
+                        }
+                    };
+                    if (old.TryGetValue(pilot.Tag, out var prior) && prior.Orbit == orbit)
+                    {
+                        binding.ProxyId = prior.ProxyId;
+                        binding.Live = group.Job == prior.View.Job && prior.Live;
+                    }
+                    npcActivityBindings.Add(pilot.Tag, binding);
+                }
+            }
+        }
+
+        [Rpc(SendTo.Server)]
+        internal void RequestNpcActivityRpc(int orbit, RpcParams rpc = default)
+        {
+            ulong client = rpc.Receive.SenderClientId;
+            if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Request) || !NetGuard.InOrbit(client, orbit) ||
+                RunnerOf(orbit)?.OwnerClientId != client || NetArena.IsArenaOrbit(orbit)) return;
+            if (npcActivity == null) return;
+
+            // A stale local ship is retired by the runner when it sees the current roster.
+            var roster = new List<NpcActivityView>();
+            foreach (var binding in npcActivityBindings.Values)
+            {
+                if (binding.Orbit != orbit || binding.Pilot.Hull == 0) continue;
+                binding.View.Hull = binding.Pilot.Hull;
+                roster.Add(binding.View);
+            }
+            NpcActivityRosterRpc(orbit, JsonConvert.SerializeObject(roster), RpcTarget.Single(client, RpcTargetUse.Temp));
+        }
+
+        [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
+        void NpcActivityRosterRpc(int orbit, string roster, RpcParams rpc = default) =>
+            NetOrbit.Current?.ApplyNpcActivityRoster(orbit, JsonConvert.DeserializeObject<List<NpcActivityView>>(roster));
+
+        internal void ObserveNpcActivity(NetProxy proxy, NetProxyStatus status, bool destroyed)
+        {
+            if (proxy == null || !proxy.IsSpawned || !NpcActivity.IsTag(proxy.EventTag) ||
+                !npcActivityBindings.TryGetValue(proxy.EventTag, out var binding) || binding.Orbit != proxy.Station ||
+                proxy.IsJunk || proxy.IsWingman || proxy.Spec?.spec?.ship != binding.View.Ship || status.race != binding.View.Race ||
+                RunnerOf(proxy.Station)?.OwnerClientId != proxy.OwnerClientId || binding.Pilot.Hull == 0)
+                return;
+
+            if (binding.ProxyId.HasValue && binding.ProxyId.Value != proxy.NetworkObjectId)
+            {
+                if (NetworkManager.SpawnManager.SpawnedObjects.ContainsKey(binding.ProxyId.Value)) return;
+                binding.ProxyId = null;
+            }
+            if (!destroyed && status.life != NetProxy.Flying) return;
+            binding.ProxyId = proxy.NetworkObjectId;
+            binding.Live = true;
+            int hull = destroyed ? 0 : Mathf.Clamp(Mathf.RoundToInt(status.HullFraction * 100f), 1, 100);
+            if (hull >= binding.Pilot.Hull) return;
+            binding.Pilot.Hull = hull;
+            npcActivityDirty = true;
         }
 
         void FlushNpcActivity()
         {
-            if (npcActivityDirty && NetProfiles.Enabled && NetProfiles.Write(NpcActivityPath, npcActivity.Snapshot()))
+            if (npcActivityDirty && (!NetProfiles.Enabled || NetProfiles.Write(NpcActivityPath, npcActivity.Snapshot())))
                 npcActivityDirty = false;
         }
 
@@ -80,10 +211,13 @@ namespace GoF2Remake.Multiplayer
                         string mine = NpcActivityStation(row, "mine", mod, db, out int mineOrbit);
                         if (homeOrbit == mineOrbit || faction == raiders)
                             throw new ModJsonException("A route needs two orbits and any raider faction must differ from the miner faction.");
+                        bool patrol = ModJson.Bool(row, "patrol", false, NpcActivityOptions);
+                        int oreItem = NpcActivityOre(row, mod, db);
+                        if (patrol && oreItem >= 0) throw new ModJsonException("Patrols cannot deliver ore.");
                         var route = new NpcActivity.Route
                         {
                             Home = home, Mine = mine, Faction = faction, Raiders = raiders,
-                            HomeOrbit = homeOrbit, MineOrbit = mineOrbit
+                            HomeOrbit = homeOrbit, MineOrbit = mineOrbit, OreItem = oreItem, Patrol = patrol
                         };
                         if (!parsed.Exists(r => SameNpcActivityRoute(r, route))) parsed.Add(route);
                     }
@@ -100,7 +234,7 @@ namespace GoF2Remake.Multiplayer
         }
 
         static bool SameNpcActivityRoute(NpcActivity.Route a, NpcActivity.Route b) =>
-            a.Home == b.Home && a.Mine == b.Mine && a.Faction == b.Faction && a.Raiders == b.Raiders;
+            a.Home == b.Home && a.Mine == b.Mine && a.Faction == b.Faction && a.Raiders == b.Raiders && a.Patrol == b.Patrol;
 
         static string NpcActivityStation(JObject row, string field, ModInfo mod, Database db, out int index)
         {
@@ -112,6 +246,17 @@ namespace GoF2Remake.Multiplayer
             if (!db.Stations.Exists(s => s.index == station))
                 throw new ModJsonException($"Unknown route orbit '{reference}'.");
             return ModWorld.StationKey(index) ?? index.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        static int NpcActivityOre(JObject row, ModInfo mod, Database db)
+        {
+            string reference = ModJson.Get(row, "oreItem")?.ToString();
+            if (reference == null) return -1;
+            if ((!ModContent.TryResolveItem(reference, out int item) &&
+                !ModContent.TryResolveItem(mod.Id + ":" + reference, out item)) ||
+                !ModAdvancedEconomy.Eligible(db, item))
+                throw new ModJsonException($"Unknown or ineligible ore '{reference}'.");
+            return item;
         }
 
         static string NpcActivityRace(JObject row, string field, ModInfo mod)

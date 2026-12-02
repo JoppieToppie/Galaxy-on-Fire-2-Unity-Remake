@@ -976,6 +976,8 @@ namespace GoF2Remake.Multiplayer
 
         void ReportFactionWarCasualty(NetProxyStatus before, NetProxyStatus after)
         {
+            if (IsServer && NpcActivity.IsTag(EventTag))
+                NetState.Instance?.ObserveNpcActivity(this, after, before.life == Flying && after.life != Flying && after.hull == 0);
             if (IsServer && Modding.ModAdvancedEconomy.IsFreightTag(EventTag) &&
                 NetState.RunnerOf(Station)?.OwnerClientId == OwnerClientId && Spec?.spec?.freighter == true)
             {

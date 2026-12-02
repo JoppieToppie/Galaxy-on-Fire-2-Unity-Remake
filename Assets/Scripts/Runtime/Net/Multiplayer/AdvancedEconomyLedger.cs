@@ -156,6 +156,8 @@ namespace GoF2Remake.Multiplayer
         static readonly Dictionary<(int orbit, int tag), (int race, Vector3 position)> pendingFreightLosses =
             new Dictionary<(int, int), (int, Vector3)>();
         static float nextLossRetry;
+        // Cumulative receipts live in the same atomic snapshot as the material credit.
+        static readonly Dictionary<string, long> npcOreReceipts = new Dictionary<string, long>(StringComparer.Ordinal);
         static bool loaded, dirty, readFailed;
         static float nextSave;
         static string path;
@@ -172,6 +174,7 @@ namespace GoF2Remake.Multiplayer
             live.Clear();
             shipments.Clear(); freightNews.Clear(); rescueRewards.Clear(); distressSent.Clear(); nextDistress.Clear(); nextRescueSettlement = 0;
             wrecks.Clear(); pendingFreightLosses.Clear(); nextLossRetry = 0;
+            npcOreReceipts.Clear();
             loaded = dirty = readFailed = false;
             path = null;
             nextSave = 0;
@@ -195,11 +198,13 @@ namespace GoF2Remake.Multiplayer
                     var cargo = ReadShipments(root);
                     var debris = ReadWrecks(root);
                     var rewards = ReadRescueRewards(root);
+                    var oreReceipts = ReadNpcOreReceipts(root);
                     ValidateFreightIdentities(cargo, debris);
                     foreach (var pair in parsed) balances.Add(pair.Key, pair.Value);
                     foreach (var pair in cargo) shipments.Add(pair.Key, pair.Value);
                     foreach (var pair in debris) wrecks.Add(pair.Key, pair.Value);
                     foreach (var pair in rewards) rescueRewards.Add(pair.Key, pair.Value);
+                    foreach (var pair in oreReceipts) npcOreReceipts.Add(pair.Key, pair.Value);
                 }
                 catch (Exception ex)
                 {
@@ -222,11 +227,13 @@ namespace GoF2Remake.Multiplayer
                     var cargo = ReadShipments(root);
                     var debris = ReadWrecks(root);
                     var rewards = ReadRescueRewards(root);
+                    var oreReceipts = ReadNpcOreReceipts(root);
                     ValidateFreightIdentities(cargo, debris);
                     foreach (var pair in parsed) balances.Add(pair.Key, pair.Value);
                     foreach (var pair in cargo) shipments.Add(pair.Key, pair.Value);
                     foreach (var pair in debris) wrecks.Add(pair.Key, pair.Value);
                     foreach (var pair in rewards) rescueRewards.Add(pair.Key, pair.Value);
+                    foreach (var pair in oreReceipts) npcOreReceipts.Add(pair.Key, pair.Value);
                     if (candidate != path)
                     {
                         Debug.LogWarning("Advanced economy: recovered the backup snapshot.");
@@ -1415,6 +1422,39 @@ namespace GoF2Remake.Multiplayer
             }
         }
 
+        static Dictionary<string, long> ReadNpcOreReceipts(JObject root)
+        {
+            var receipts = new Dictionary<string, long>(StringComparer.Ordinal);
+            var token = root["npcOreReceipts"];
+            if (token == null) return receipts;
+            if (!(token is JObject rows)) throw new JsonException("Invalid NPC ore receipts.");
+            foreach (var row in rows.Properties())
+            {
+                if (row.Value.Type != JTokenType.Integer || (long)row.Value < 0)
+                    throw new JsonException("Invalid NPC ore receipt.");
+                receipts.Add(row.Name, (long)row.Value);
+            }
+            return receipts;
+        }
+
+        internal static bool ReceiveNpcOre(int station, int item, string route, long delivered)
+        {
+            if (!Active || LocalActive || WritesBlocked || delivered <= 0 ||
+                ModAdvancedEconomy.At(station)?.TryGetValue(item, out var rule) != true) return false;
+            Load();
+            if (readFailed) return false;
+            npcOreReceipts.TryGetValue(route, out long credited);
+            if (credited >= delivered) return false;
+
+            var balance = Get(station, rule);
+            int amount = (int)Math.Min(delivered - credited, rule.Maximum - balance.Amount);
+            if (amount <= 0) return false;
+            Set(station, rule, balance.Amount + amount, balance.Resale);
+            npcOreReceipts[route] = credited + amount;
+            dirty = true;
+            return true;
+        }
+
         internal static Balance Get(int station, ModAdvancedEconomy.Rule rule)
         {
             Load();
@@ -1468,7 +1508,7 @@ namespace GoF2Remake.Multiplayer
                     ["race"] = w.Race, ["expires"] = w.Expires, ["x"] = w.Position.x, ["y"] = w.Position.y, ["z"] = w.Position.z });
             }
             var rewards = new JArray(rescueRewards.Select(pair => new JObject { ["account"] = pair.Key, ["credits"] = pair.Value }));
-            var root = new JObject { ["version"] = 2, ["rows"] = rows, ["shipments"] = cargo, ["freightWrecks"] = debris, ["rescueRewards"] = rewards };
+            var root = new JObject { ["version"] = 2, ["rows"] = rows, ["shipments"] = cargo, ["freightWrecks"] = debris, ["rescueRewards"] = rewards, ["npcOreReceipts"] = JObject.FromObject(npcOreReceipts) };
             return root.ToString(Formatting.None);
         }
 
@@ -1487,6 +1527,7 @@ namespace GoF2Remake.Multiplayer
                 var cargo = ReadShipments(root);
                 var debris = ReadWrecks(root);
                 var rewards = ReadRescueRewards(root);
+                var oreReceipts = ReadNpcOreReceipts(root);
                 ValidateFreightIdentities(cargo, debris);
                 persist = recover =>
                 {
@@ -1495,11 +1536,12 @@ namespace GoF2Remake.Multiplayer
                     if (!NetProfiles.Write(target, json)) return false;
                     if (recover && loaded)
                     {
-                        balances.Clear(); live.Clear(); shipments.Clear(); wrecks.Clear(); rescueRewards.Clear();
+                        balances.Clear(); live.Clear(); shipments.Clear(); wrecks.Clear(); rescueRewards.Clear(); npcOreReceipts.Clear();
                         foreach (var pair in parsed) balances.Add(pair.Key, pair.Value);
                         foreach (var pair in cargo) shipments.Add(pair.Key, pair.Value);
                         foreach (var pair in debris) wrecks.Add(pair.Key, pair.Value);
                         foreach (var pair in rewards) rescueRewards.Add(pair.Key, pair.Value);
+                        foreach (var pair in oreReceipts) npcOreReceipts.Add(pair.Key, pair.Value);
                     }
                     dirty = false;
                     return true;

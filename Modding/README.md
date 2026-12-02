@@ -4209,9 +4209,9 @@ The additional classes were deliberate additions to the original fourteen: **Ste
 
 These assignments are mod data decisions, not automatic base-game classifications. A mod that wants these classifications must explicitly set `shipClass` on its ship entries.
 
-## NPC activity prototype
+## Persistent NPC activity
 
-On a custom server build, an active mod can provide `text/npc-activity.json`:
+With matching custom multiplayer builds, an active mod can provide `text/npc-activity.json`:
 
 ```json
 {
@@ -4222,6 +4222,8 @@ On a custom server build, an active mod can provide `text/npc-activity.json`:
 }
 ```
 
-An eligible route occasionally recruits a named miner and escort. The group mines, returns with its ore, and repairs at home. If a raider faction is configured, it can intercept the group on the return leg. Lost pilots are replaced with new identities. Station and faction references can use original IDs or mod keys. Restart the server after editing routes. Profile-enabled servers keep the simulation in `npc-activity.json` in their profile directory.
+An eligible route occasionally recruits a named miner and escort. The group mines, returns with its ore, and repairs at home. If a raider faction is configured, it can intercept the group on the return leg. Set `patrol` to true for faction patrols, which follow their route and can fight but generate no ore. Lost pilots are replaced with new identities. Station and faction references can use original IDs or mod keys. Restart the server after editing routes. Profile-enabled servers keep the simulation in `npc-activity.json` in their profile directory.
 
-This prototype advances one step per minute. Occupied orbits pause the relevant steps. Ore delivery is tracked in the simulation ledger. Live ship spawning, economy transactions, and player-facing displays are outside this prototype.
+Each route advances one step per minute, even with nobody in the system. In occupied orbits, the orbit runner flies the named ships and the server records their hull loss and deaths. An interception resolved in live flight replaces the background combat roll. Miners use the configured orbit's asteroid field when it has one. Mining yields are simulated; they do not remove player-mineable asteroids.
+
+Set a route's optional `oreItem` to an item ID or mod key to supply the home station's Advanced Economy inventory. The station must have an inventory rule for the item. The station takes as much as it has room for and pending ore rolls forward. Leave the field out to track ore only in the NPC activity ledger. Keep route identities and ore mappings stable on a running world.

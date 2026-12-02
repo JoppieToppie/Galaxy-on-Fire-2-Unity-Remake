@@ -7,7 +7,11 @@ namespace GoF2Remake.Multiplayer
     // Server-owned identities and jobs. Orbit references are stable mod keys or original station IDs.
     internal sealed class NpcActivity
     {
-        internal enum Task { Departing, Mining, Returning, Recovering }
+        internal const int FirstTag = 300000000;
+        internal const int TagLimit = 500000000;
+        internal static bool IsTag(int tag) => tag > FirstTag && tag < TagLimit;
+
+        internal enum Task { Departing, Mining, Returning, Recovering, Arriving }
 
         internal sealed class Pilot
         {
@@ -18,6 +22,8 @@ namespace GoF2Remake.Multiplayer
             public string Name;
             public string Faction;
             public int Hull = 100;
+            public string Ship;
+            [JsonIgnore] public int Tag => FirstTag + (int)Id;
 
             public Pilot() { }
 
@@ -35,10 +41,13 @@ namespace GoF2Remake.Multiplayer
             public string Mine;
             public string Faction;
             public string Raiders;
+            public bool Patrol;
             public Pilot Miner;
             public Pilot Escort;
             public Pilot Raider;
             public Task Job;
+            public bool Interception;
+            public bool EncounteredLive;
             public int Ore;
             public long Delivered;
         }
@@ -49,8 +58,10 @@ namespace GoF2Remake.Multiplayer
             public string Mine;
             public string Faction;
             public string Raiders;
+            public bool Patrol;
             public int HomeOrbit;
             public int MineOrbit;
+            public int OreItem = -1;
         }
 
         public long NextId = 1;
@@ -59,14 +70,14 @@ namespace GoF2Remake.Multiplayer
         internal static NpcActivity Read(string text)
         {
             var activity = JsonConvert.DeserializeObject<NpcActivity>(text);
-            if (activity == null || activity.NextId < 1 || activity.NextId > long.MaxValue - 3 || activity.Groups == null)
+            if (activity == null || activity.NextId < 1 || activity.NextId > TagLimit - FirstTag || activity.Groups == null)
                 throw new JsonSerializationException("Invalid NPC activity snapshot.");
 
             var ids = new HashSet<long>();
             foreach (var group in activity.Groups)
             {
                 if (group == null || string.IsNullOrEmpty(group.Home) || string.IsNullOrEmpty(group.Mine) ||
-                    string.IsNullOrEmpty(group.Faction) || !Enum.IsDefined(typeof(Task), group.Job) ||
+                    string.IsNullOrEmpty(group.Faction) || (group.Interception && group.Raider == null) || !Enum.IsDefined(typeof(Task), group.Job) ||
                     group.Miner == null || group.Escort == null || group.Ore < 0 || group.Ore > 15 || group.Delivered < 0)
                     throw new JsonSerializationException("Invalid NPC activity group.");
 
@@ -84,35 +95,44 @@ namespace GoF2Remake.Multiplayer
 
         internal string Snapshot() => JsonConvert.SerializeObject(this, Formatting.Indented);
 
-        internal bool Step(Route route, Func<int, bool> occupied, Func<int, int> roll)
+        internal bool Step(Route route, Func<int, bool> liveInterception, Func<int, int> roll)
         {
-            if (NextId > long.MaxValue - 3) return false;
+            if (NextId > TagLimit - FirstTag - 3) return false;
             var group = Groups.Find(g => g.Home == route.Home && g.Mine == route.Mine &&
-                g.Faction == route.Faction && g.Raiders == route.Raiders);
+                g.Faction == route.Faction && g.Raiders == route.Raiders && g.Patrol == route.Patrol);
             if (group == null)
             {
-                if (occupied(route.HomeOrbit) || roll(100) >= 25) return false;
-                group = new Group { Home = route.Home, Mine = route.Mine, Faction = route.Faction, Raiders = route.Raiders };
+                if (roll(100) >= 25) return false;
+                group = new Group { Home = route.Home, Mine = route.Mine, Faction = route.Faction, Raiders = route.Raiders, Patrol = route.Patrol };
                 Recruit(group);
                 Groups.Add(group);
                 return true;
             }
 
-            int orbit = group.Job == Task.Mining || group.Job == Task.Returning ? route.MineOrbit : route.HomeOrbit;
-            if (occupied(orbit)) return false;
+
+            if (group.Job == Task.Returning && group.Interception && liveInterception(group.Raider.Tag)) group.EncounteredLive = true;
             switch (group.Job)
             {
                 case Task.Departing:
-                    if (occupied(route.MineOrbit)) return false;
                     group.Job = Task.Mining;
                     break;
                 case Task.Mining:
-                    group.Ore += 5 + roll(11);
+                    if (group.Miner.Hull > 0)
+                    {
+                        group.Ore = group.Patrol ? 0 : 5 + roll(11);
+                        group.Interception = !string.IsNullOrEmpty(group.Raiders) && roll(100) < 30;
+                        if (group.Interception && (group.Raider == null || group.Raider.Hull == 0))
+                            group.Raider = new Pilot(NextId++, group.Raiders);
+                    }
                     group.Job = Task.Returning;
                     break;
                 case Task.Returning:
-                    if (occupied(route.HomeOrbit)) return false;
-                    ResolveInterception(group, roll);
+                    if (group.Interception && !group.EncounteredLive) ResolveInterception(group, roll);
+                    group.Interception = group.EncounteredLive = false;
+                    group.Job = Task.Arriving;
+                    break;
+                case Task.Arriving:
+                    if (group.Miner.Hull == 0) group.Ore = 0;
                     group.Delivered += Math.Min(group.Ore, long.MaxValue - group.Delivered);
                     group.Ore = 0;
                     group.Job = Task.Recovering;
@@ -137,9 +157,7 @@ namespace GoF2Remake.Multiplayer
 
         void ResolveInterception(Group group, Func<int, int> roll)
         {
-            if (string.IsNullOrEmpty(group.Raiders) || roll(100) >= 30) return;
-            if (group.Raider == null || group.Raider.Hull == 0)
-                group.Raider = new Pilot(NextId++, group.Raiders);
+            if (group.Raider == null || group.Raider.Hull == 0 || group.Miner.Hull == 0) return;
 
             group.Raider.Hull = Math.Max(0, group.Raider.Hull - 20 - roll(61));
             if (group.Raider.Hull == 0) return;

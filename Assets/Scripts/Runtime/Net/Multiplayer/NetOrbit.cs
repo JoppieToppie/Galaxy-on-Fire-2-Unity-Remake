@@ -537,6 +537,7 @@ namespace GoF2Remake.Multiplayer
             FollowRunner();
             FollowSiege(state);
             RequestFactionBattle(state);
+            RequestNpcActivity(state);
             RequestFreight(state);
             UpdateDerelictStandIns();
             (world ??= new NetOrbitWorld(level)).Tick(Authority, Station);   // a world event's battle in this orbit
@@ -898,6 +899,107 @@ namespace GoF2Remake.Multiplayer
             if (runner == null) return;   // the server hasn't seen this player here yet
             if (Authority && runner != me) level.DropNetAuthority();
             else if (!Authority && runner == me) level.TakeOverNetAuthority();
+        }
+
+        float npcActivityRequestAt;
+        bool? hasNpcActivityConfig;
+        readonly Dictionary<int, (NpcShip ship, NpcActivity.Task job)> npcActivityOrders = new Dictionary<int, (NpcShip, NpcActivity.Task)>();
+
+        void RequestNpcActivity(NetState state)
+        {
+            if (!Authority || level.Traffic == null || level.Traffic.IsStoryOrbit ||
+                NetState.RunnerOf(Station) != NetPlayer.Local || Time.unscaledTime < npcActivityRequestAt) return;
+            npcActivityRequestAt = Time.unscaledTime + 5f;
+            if (!hasNpcActivityConfig.HasValue)
+            {
+                hasNpcActivityConfig = false;
+                foreach (var mod in Modding.ModManager.Active)
+                {
+                    try
+                    {
+                        if (!mod.Source.Exists(NetState.NpcActivityOptions)) continue;
+                        hasNpcActivityConfig = true;
+                        break;
+                    }
+                    catch (System.Exception e) when (Modding.ModFileException.IsFileError(e) || e is System.UnauthorizedAccessException)
+                    {
+                        Debug.LogWarning($"{mod.Id}: {NetState.NpcActivityOptions}: {e.Message}");
+                    }
+                }
+            }
+            if (hasNpcActivityConfig == true) state.RequestNpcActivityRpc(Station);
+        }
+
+        internal void ApplyNpcActivityRoster(int orbit, List<NpcActivityView> roster)
+        {
+            var traffic = level.Traffic;
+            if (!Authority || orbit != Station || roster == null || traffic == null || traffic.IsStoryOrbit) return;
+
+            var active = new HashSet<int>();
+            var ships = new Dictionary<int, NpcShip>();
+            foreach (var view in roster) active.Add(view.Tag);
+            foreach (int tag in new List<int>(npcActivityOrders.Keys))
+                if (!active.Contains(tag)) npcActivityOrders.Remove(tag);
+            foreach (var ship in traffic.Ships)
+            {
+                if (ship == null || ship.Gone || !NpcActivity.IsTag(ship.Spec.eventTag)) continue;
+                if (!active.Contains(ship.Spec.eventTag))
+                {
+                    npcActivityOrders.Remove(ship.Spec.eventTag);
+                    ship.Vanish();
+                }
+                else if (ship.Target != null && ship.Target.Alive) ships[ship.Spec.eventTag] = ship;
+            }
+
+            Vector3 station = traffic.StationPosition;
+            Vector3 gate = level.Layout.hasJumpgate ? OrbitLayout.ToUnity(level.Layout.Place(level.Layout.jumpgate)) :
+                station + Vector3.forward * 6000f;
+            Vector3 direction = (gate - station).normalized;
+            if (direction.sqrMagnitude < 0.5f) direction = Vector3.forward;
+            Vector3 lateral = Vector3.Cross(Vector3.up, direction).normalized;
+            if (lateral.sqrMagnitude < 0.5f) lateral = Vector3.right;
+
+            foreach (var view in roster)
+            {
+                if (ships.ContainsKey(view.Tag) || NetProxy.Live.Exists(x => x != null && x.IsSpawned &&
+                    x.Station == Station && x.EventTag == view.Tag)) continue;
+                var lane = lateral * ((view.Slot % 16 - 8) * 260f) + Vector3.up * (350f + view.Slot / 16 * 170f);
+                Vector3 anchor = view.Job == NpcActivity.Task.Arriving ? gate : station + direction * 2400f;
+                if (!view.Patrol && (view.Job == NpcActivity.Task.Mining || view.Job == NpcActivity.Task.Returning) &&
+                    level.Layout.asteroidCount > 0)
+                    anchor = OrbitLayout.ToUnity(level.Layout.Place(level.Layout.asteroidCentre));
+                Vector3 at = anchor + direction * (view.Role * 450f) + lane;
+                var route = new Route(true);
+                route.points.Add(level.Layout.Unplace(GamePosition(at)));
+                route.points.Add(level.Layout.Unplace(GamePosition(at + direction * 950f + lateral * 650f)));
+                route.points.Add(level.Layout.Unplace(GamePosition(at + direction * 450f - lateral * 650f)));
+
+                var npc = traffic.Adopt(new SpawnSpec
+                {
+                    group = NpcGroup.Special, race = view.Race, ship = view.Ship, eventTag = view.Tag,
+                    name = view.Name, position = level.Layout.Unplace(GamePosition(at)), route = route, noLoot = true
+                }, Quaternion.LookRotation(direction), view.Hull / 100f);
+                if (npc != null) ships[view.Tag] = npc;
+            }
+
+            foreach (var view in roster)
+            {
+                if (!ships.TryGetValue(view.Tag, out var ship)) continue;
+                ships.TryGetValue(view.Leader, out var leader);
+                if (view.Role == 1 && leader != null && ship.Order?.leader != leader.transform)
+                    ship.SetOrder(new NpcOrder { kind = NpcOrder.Kind.Follow, leader = leader.transform, fight = true });
+                if (view.Role == 2 && leader != null && ship.Order?.target != leader.Target)
+                    ship.SetOrder(new NpcOrder { kind = NpcOrder.Kind.Attack, target = leader.Target });
+                if (view.Role != 0 || (npcActivityOrders.TryGetValue(view.Tag, out var current) && current.ship == ship && current.job == view.Job))
+                    continue;
+                npcActivityOrders[view.Tag] = (ship, view.Job);
+                if (view.Job == NpcActivity.Task.Mining) continue;
+                var travel = new NpcOrder { kind = NpcOrder.Kind.Move, then = NpcOrder.Then.Hold, speed = 1f };
+                travel.points.Add(view.Job != NpcActivity.Task.Arriving
+                    ? gate + lateral * 350f
+                    : station + direction * 1750f + lateral * 350f);
+                ship.SetOrder(travel);
+            }
         }
 
         float siegeRequestAt;
