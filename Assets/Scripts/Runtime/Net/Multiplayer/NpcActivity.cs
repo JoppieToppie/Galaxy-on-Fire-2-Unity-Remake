@@ -1,0 +1,152 @@
+using System;
+using System.Collections.Generic;
+using Newtonsoft.Json;
+
+namespace GoF2Remake.Multiplayer
+{
+    // Server-owned identities and jobs. Orbit references are stable mod keys or original station IDs.
+    internal sealed class NpcActivity
+    {
+        internal enum Task { Departing, Mining, Returning, Recovering }
+
+        internal sealed class Pilot
+        {
+            static readonly string[] Given = { "Arin", "Dara", "Iven", "Jori", "Kessa", "Maro", "Neri", "Tavin" };
+            static readonly string[] Family = { "Ash", "Cairn", "Doran", "Kest", "Renn", "Sere", "Venn", "Yarrow" };
+
+            public long Id;
+            public string Name;
+            public string Faction;
+            public int Hull = 100;
+
+            public Pilot() { }
+
+            public Pilot(long id, string faction)
+            {
+                Id = id;
+                Faction = faction;
+                Name = $"{Given[(int)(id % Given.Length)]} {Family[(int)(id / Given.Length % Family.Length)]}";
+            }
+        }
+
+        internal sealed class Group
+        {
+            public string Home;
+            public string Mine;
+            public string Faction;
+            public string Raiders;
+            public Pilot Miner;
+            public Pilot Escort;
+            public Pilot Raider;
+            public Task Job;
+            public int Ore;
+            public long Delivered;
+        }
+
+        internal sealed class Route
+        {
+            public string Home;
+            public string Mine;
+            public string Faction;
+            public string Raiders;
+            public int HomeOrbit;
+            public int MineOrbit;
+        }
+
+        public long NextId = 1;
+        public List<Group> Groups = new List<Group>();
+
+        internal static NpcActivity Read(string text)
+        {
+            var activity = JsonConvert.DeserializeObject<NpcActivity>(text);
+            if (activity == null || activity.NextId < 1 || activity.NextId > long.MaxValue - 3 || activity.Groups == null)
+                throw new JsonSerializationException("Invalid NPC activity snapshot.");
+
+            var ids = new HashSet<long>();
+            foreach (var group in activity.Groups)
+            {
+                if (group == null || string.IsNullOrEmpty(group.Home) || string.IsNullOrEmpty(group.Mine) ||
+                    string.IsNullOrEmpty(group.Faction) || !Enum.IsDefined(typeof(Task), group.Job) ||
+                    group.Miner == null || group.Escort == null || group.Ore < 0 || group.Ore > 15 || group.Delivered < 0)
+                    throw new JsonSerializationException("Invalid NPC activity group.");
+
+                foreach (var pilot in new[] { group.Miner, group.Escort, group.Raider })
+                {
+                    if (pilot == null) continue;
+                    if (pilot.Id < 1 || pilot.Id >= activity.NextId || !ids.Add(pilot.Id) ||
+                        string.IsNullOrEmpty(pilot.Name) || string.IsNullOrEmpty(pilot.Faction) ||
+                        pilot.Hull < 0 || pilot.Hull > 100)
+                        throw new JsonSerializationException("Invalid NPC activity pilot.");
+                }
+            }
+            return activity;
+        }
+
+        internal string Snapshot() => JsonConvert.SerializeObject(this, Formatting.Indented);
+
+        internal bool Step(Route route, Func<int, bool> occupied, Func<int, int> roll)
+        {
+            if (NextId > long.MaxValue - 3) return false;
+            var group = Groups.Find(g => g.Home == route.Home && g.Mine == route.Mine &&
+                g.Faction == route.Faction && g.Raiders == route.Raiders);
+            if (group == null)
+            {
+                if (occupied(route.HomeOrbit) || roll(100) >= 25) return false;
+                group = new Group { Home = route.Home, Mine = route.Mine, Faction = route.Faction, Raiders = route.Raiders };
+                Recruit(group);
+                Groups.Add(group);
+                return true;
+            }
+
+            int orbit = group.Job == Task.Mining || group.Job == Task.Returning ? route.MineOrbit : route.HomeOrbit;
+            if (occupied(orbit)) return false;
+            switch (group.Job)
+            {
+                case Task.Departing:
+                    if (occupied(route.MineOrbit)) return false;
+                    group.Job = Task.Mining;
+                    break;
+                case Task.Mining:
+                    group.Ore += 5 + roll(11);
+                    group.Job = Task.Returning;
+                    break;
+                case Task.Returning:
+                    if (occupied(route.HomeOrbit)) return false;
+                    ResolveInterception(group, roll);
+                    group.Delivered += Math.Min(group.Ore, long.MaxValue - group.Delivered);
+                    group.Ore = 0;
+                    group.Job = Task.Recovering;
+                    break;
+                case Task.Recovering:
+                    if ((group.Miner.Hull == 0 || group.Escort.Hull == 0) && roll(100) >= 25)
+                        return false;
+                    Recruit(group);
+                    group.Job = Task.Departing;
+                    break;
+            }
+            return true;
+        }
+
+        void Recruit(Group group)
+        {
+            if (group.Miner == null || group.Miner.Hull == 0) group.Miner = new Pilot(NextId++, group.Faction);
+            if (group.Escort == null || group.Escort.Hull == 0) group.Escort = new Pilot(NextId++, group.Faction);
+            group.Miner.Hull = Math.Min(100, group.Miner.Hull + 25);
+            group.Escort.Hull = Math.Min(100, group.Escort.Hull + 25);
+        }
+
+        void ResolveInterception(Group group, Func<int, int> roll)
+        {
+            if (string.IsNullOrEmpty(group.Raiders) || roll(100) >= 30) return;
+            if (group.Raider == null || group.Raider.Hull == 0)
+                group.Raider = new Pilot(NextId++, group.Raiders);
+
+            group.Raider.Hull = Math.Max(0, group.Raider.Hull - 20 - roll(61));
+            if (group.Raider.Hull == 0) return;
+            group.Escort.Hull = Math.Max(0, group.Escort.Hull - 15 - roll(36));
+            if (group.Escort.Hull > 0) return;
+            group.Miner.Hull = Math.Max(0, group.Miner.Hull - 25 - roll(51));
+            if (group.Miner.Hull == 0) group.Ore = 0;
+        }
+    }
+}

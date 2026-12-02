@@ -383,6 +383,7 @@ namespace GoF2Remake.Multiplayer
             if (Instance == this) { Instance = null; NetProfileClient.ClearIdentitySetup(); }
             retryWarSaveAt = 0f;
             FlushFactionWar();
+            FlushNpcActivity();
             AdvancedEconomyLedger.Flush(force: true);
             NpcFactionWar.SetNetworkCampaign(null);
             playerStationJson = "";
@@ -526,6 +527,7 @@ namespace GoF2Remake.Multiplayer
             if ((sweepTimer -= Time.unscaledDeltaTime) > 0f) return;
             sweepTimer = SweepSeconds;
             TickFactionWar();
+            TickNpcActivity();
             FlushFactionWar();
             NetFactions.RefreshPiracyFlags();
             TickPiracyDeaths();

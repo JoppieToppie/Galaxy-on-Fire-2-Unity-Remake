@@ -4208,3 +4208,20 @@ The 16 classes describe ship roles and broad handling expectations; they are **n
 The additional classes were deliberate additions to the original fourteen: **Stealth Fighter** (Scimitar) and **Scout** (Betty, Wasp). Other accepted corrections include VoidX remaining Heavy Fighter, Gryphon remaining Heavy Fighter, Nuyang II and Hernstein as Privateers, Dark Angel as Heavy Privateer, and Cronus as Light Privateer. Stealth Bomber remains unassigned. The Frigate class remains available even where no hull is assigned in the reviewed roster. The Corvette is a Cruiser, not a Frigate or Privateer.
 
 These assignments are mod data decisions, not automatic base-game classifications. A mod that wants these classifications must explicitly set `shipClass` on its ship entries.
+
+## NPC activity prototype
+
+On a custom server build, an active mod can provide `text/npc-activity.json`:
+
+```json
+{
+  "enabled": true,
+  "routes": [
+    { "home": 37, "mine": 38, "faction": "terran", "raiders": "pirates" }
+  ]
+}
+```
+
+An eligible route occasionally recruits a named miner and escort. The group mines, returns with its ore, and repairs at home. If a raider faction is configured, it can intercept the group on the return leg. Lost pilots are replaced with new identities. Station and faction references can use original IDs or mod keys. Restart the server after editing routes. Profile-enabled servers keep the simulation in `npc-activity.json` in their profile directory.
+
+This prototype advances one step per minute. Occupied orbits pause the relevant steps. Ore delivery is tracked in the simulation ledger. Live ship spawning, economy transactions, and player-facing displays are outside this prototype.
