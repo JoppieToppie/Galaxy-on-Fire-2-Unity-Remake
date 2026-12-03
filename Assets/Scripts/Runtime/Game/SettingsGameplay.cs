@@ -21,7 +21,7 @@ namespace GoF2Remake.Data
         /// <summary>Remake: the tutorial popups (the flight hints, the stations' first-visit help, the map and hangar hints;
         /// FlightHints, StationMenu, HangarWindow). Off by default; a new game asks (MainMenu.StartGame). While off, a hint is
         /// not marked as shown, so turning it on later still shows it once.</summary>
-        public static bool TutorialHints { get => HasSavedRule(SavedGameRules.Tutorials); set => SetSavedRule(SavedGameRules.Tutorials, value); }
+        public static bool TutorialHints { get => CampaignRule(R.Tutorials, SavedGameRules.Tutorials); set => SetSavedRule(SavedGameRules.Tutorials, value); }
         /// <summary>Informer missions (#28): false = the remake's rule (once the spy is dead, other deaths in its orbit no
         /// longer spoil the mission); true = the original's (PlayerFighter::update 0xf1c8c: any other ship dying before the
         /// docking fails it, even after the spy). A session rule (NetRules).</summary>
@@ -223,6 +223,12 @@ namespace GoF2Remake.Data
         static bool Rule(string rule, string key, bool fallback) => GameHooks.SessionRule != null && GameHooks.SessionRule(rule, out bool on) ? on : GetBool(key, fallback);
         static void SetRule(string rule, string key, bool value) { SetBool(key, value); GameHooks.RuleChangedByHost?.Invoke(rule, value); }
         /// <summary>The player's own values of the session rules (a player host's start, NetRules).</summary>
+        static bool CampaignRule(string rule, RuleSet savedRule)
+        {
+            if (!NetSession.SessionGame) return HasSavedRule(savedRule);
+            return GameHooks.SessionRule != null && GameHooks.SessionRule(rule, out bool on) && on;
+        }
+
         static bool HasSavedRule(RuleSet rule) => Session.GameRules.HasAny(rule);
         static void SetSavedRule(RuleSet rule, bool on) => Session.GameRules = Session.GameRules.With(rule, on);
         internal static bool LegacyKaamoStacking => GetBool("kaamoStacking", false);
@@ -269,7 +275,7 @@ namespace GoF2Remake.Data
         /// <summary>DialogueWindow::update: with voice, turn the page once the line has ended.</summary>
         public static bool AutoAdvanceDialogue { get => GetBool("autoAdvanceDialogue", true); set => SetBool("autoAdvanceDialogue", value); }
         /// <summary>CLAUDE.md "Blueprints": paid ingredient completion is an explicit opt-in.</summary>
-        public static bool BlueprintAutocomplete { get => HasSavedRule(SavedGameRules.BlueprintAutocomplete); set => SetSavedRule(SavedGameRules.BlueprintAutocomplete, value); }
+        public static bool BlueprintAutocomplete { get => CampaignRule(R.BlueprintAutocomplete, SavedGameRules.BlueprintAutocomplete); set => SetSavedRule(SavedGameRules.BlueprintAutocomplete, value); }
         /// <summary>Remake: a conversation in flight leaves the game running (Navigation.ConversationRuns: the controls stop,
         /// nothing fires, the story level holds); off = the original's pause (MGame::OnUpdate halts for the dialogue window).</summary>
         public static bool PlayOnInConversations { get => GetBool("playOnInConversations", false); set => SetBool("playOnInConversations", value); }
@@ -296,7 +302,7 @@ namespace GoF2Remake.Data
         public static bool AutoJumpgate { get => GetBool("autoJumpgate", true); set => SetBool("autoJumpgate", value); }
         /// <summary>Remake: the base game's Khador Slipstream (gof2:khador_slipstream, Shop.SlipstreamOff); off = the game without
         /// it: Khador doesn't offer its blueprint and a mounted one neither cruises nor leaves the system. Mod drives keep theirs.</summary>
-        public static bool KhadorSlipstream { get => HasSavedRule(SavedGameRules.KhadorSlipstream); set => SetSavedRule(SavedGameRules.KhadorSlipstream, value); }
+        public static bool KhadorSlipstream { get => CampaignRule(R.KhadorSlipstream, SavedGameRules.KhadorSlipstream); set => SetSavedRule(SavedGameRules.KhadorSlipstream, value); }
         /// <summary>Remake (Data.Recapture): bar visitors offer Recapture missions (with CapitalShips too). Off: the original's freelance roll.</summary>
         public static bool RecaptureMissions { get => HasSavedRule(SavedGameRules.Recapture); set => SetSavedRule(SavedGameRules.Recapture, value); }
         /// <summary>Remake (players' request 2026-10-28, the user's 2026-11-29): the base game's Ka'ruuk stasis cradle
