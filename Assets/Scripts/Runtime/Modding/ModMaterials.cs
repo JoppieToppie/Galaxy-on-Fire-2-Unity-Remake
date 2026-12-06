@@ -299,7 +299,7 @@ namespace GoF2Remake.Modding
             {
                 // Battle damage embers: dark until DamageEmbers lights them with the hull damage.
                 var dmg = Texture(mod, e.damageEmission, false);
-                if (dmg != null) { m.SetTexture("_EmissionMap", dmg); m.EnableKeyword("_EMISSION"); m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None; m.SetOverrideTag(DamageEmbersTag, "1"); }
+                if (dmg != null) { m.SetTexture("_EmissionMap", dmg); Glowing(m); m.SetOverrideTag(DamageEmbersTag, "1"); }
             }
             if (clip && !glass) m.SetFloat("_Cutoff", e.alphaClip);
             m.SetFloat("_Cull", e.doubleSided ? (float)CullMode.Off : (float)CullMode.Back);
@@ -436,9 +436,18 @@ namespace GoF2Remake.Modding
         // ---- Plain and default ----
         static Material mrBlit;
 
+        /// <summary>The Resources folder of the URP Lit materials that keep the mod rooms' variants in a player build (PlainLit):
+        /// each ModLit_ / ModSpec_ template on URP Lit without _GOF2_PBR, its textures and emission flag kept.</summary>
+        public const string RoomVariants = "GoF2Mods/RoomVariants";
+
         /// <summary>A mod's hangar or bar: its materials (copies of the GoF2/Hull templates) back on URP Lit, like the game's
         /// rooms, which don't have the original's hull reflection. The keywords are enabled again on the new shader: a shader
-        /// switch keeps only those both declare alike, and URP Lit's _EMISSION was dropped, so every mod room lost its glow.</summary>
+        /// switch keeps only those both declare alike, and URP Lit's _EMISSION was dropped, so every mod room lost its glow.
+        /// A player build keeps only the variants some material in it uses, and none of the game's own uses URP Lit with
+        /// emission outside a transparent one: Resources/GoF2Mods/RoomVariants (RoomVariants) holds each template as it comes
+        /// out of here, so the rooms keep their glow outside the Editor too (the GoF3 Manticore's hangar, its lighting baked
+        /// into its emission, was a flat grey in every release until 2026-11-21; the Editor compiles a missing variant on
+        /// demand and never showed it).</summary>
         public static void PlainLit(GameObject room)
         {
             var lit = Shader.Find("Universal Render Pipeline/Lit");

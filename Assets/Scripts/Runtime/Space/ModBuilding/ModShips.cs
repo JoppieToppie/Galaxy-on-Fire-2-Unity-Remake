@@ -6,7 +6,7 @@
 // like a prefab. glTF loading is asynchronous: Preload starts it (the main menu and Bootstrap, again whenever the
 // active mods change) and the menu waits for Ready before a game scene loads. A ship whose model isn't there (still
 // loading, or broken) shows the Phantom's. Also each ship's shop icon (the entry's "icon" PNG, 180 x 88 like the
-// originals; none = the Phantom's).
+// originals; none = one drawn from the model on the loading screen, ModShipIcons; until then the Phantom's).
 // The ships load side by side (at most ShipSlots at once: each holds its whole GLB file until glTFast has read it, and the
 // GoF3 Ships mod's 79 came to 430 MB): its files are read on worker threads, its textures decoded in the background
 // (ModMaterials.PreloadTexture; a GLB's embedded images the same way, ModGltf), its glTF parsed by glTFast's jobs, and the
@@ -656,12 +656,12 @@ namespace GoF2Remake.Modding
                         copy.SetTexture("_EmissionMap", e);
                         var ec = spec.emissionColor != null ? new Color(spec.emissionColor[0], spec.emissionColor[1], spec.emissionColor[2]) : Color.white;
                         copy.SetColor("_EmissionColor", ec * spec.emissionIntensity);
-                        copy.EnableKeyword("_EMISSION");
+                        ModMaterials.Glowing(copy);
                     }
                     else if (spec.emissionColor != null)
                     {
                         copy.SetColor("_EmissionColor", new Color(spec.emissionColor[0], spec.emissionColor[1], spec.emissionColor[2]) * spec.emissionIntensity);
-                        copy.EnableKeyword("_EMISSION");
+                        ModMaterials.Glowing(copy);
                     }
                     if (Tex(spec.metallicSmoothness, true) is Texture2D ms)
                     {
@@ -712,7 +712,7 @@ namespace GoF2Remake.Modding
                             if (t.property == "emission")
                             {
                                 copy.SetColor("_EmissionColor", col.linear * (t.intensity * strength));
-                                copy.EnableKeyword("_EMISSION");
+                                ModMaterials.Glowing(copy);
                             }
                             else if (t.property == "decal1" || t.property == "decal2" || t.property == "decal3")
                             {

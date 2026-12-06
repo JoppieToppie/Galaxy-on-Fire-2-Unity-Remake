@@ -31,12 +31,19 @@ namespace GoF2Remake.Modding
         /// <summary>A material with an emission map or colour draws it: _EMISSION on its copy, whatever the template holds. The
         /// templates' keyword is lost whenever the Editor re-saves them (a shader reimport did, 2026-11-02: every mod room and
         /// glow went dark, the Manticore's hangar a flat grey with GoF3's baked lighting in its emission); ModAssetsGuard
-        /// only restores it before a build.</summary>
-        static void Glowing(Material m)
+        /// only restores it before a build. The flag is RealtimeDirectEmission, the templates' own since Unity 7000.0.0a20
+        /// (ModAssetsBuilder): URP's Lit check keeps _EMISSION only with it, and with None every mod object but the kit ships
+        /// came out without its glow in the 2026.11.20 release (the GoF3 Manticore's hangar flat grey again, the stations,
+        /// gates and capital ships without their baked lights, all of which live in the emission).</summary>
+        public static void Glowing(Material m)
         {
             m.EnableKeyword("_EMISSION");
-            m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+            m.globalIlluminationFlags = EmissionFlags;
         }
+
+        /// <summary>The emission flag a glowing mod material carries (Glowing): the one URP's Lit check keeps _EMISSION by.</summary>
+        public const MaterialGlobalIlluminationFlags EmissionFlags = MaterialGlobalIlluminationFlags.RealtimeDirectEmission;
+
         /// <summary>EVERSPACE 2's structure layers (CustomShipMaterial "wear" / "grunge", GoF2/Hull's Es2StructureLayers): on
         /// with either map; off (_Es2Wear2.z 0) otherwise, as the templates have it.</summary>
         static void Es2Layers(ModInfo mod, CustomShipMaterial e, Material m)
@@ -196,6 +203,100 @@ namespace GoF2Remake.Modding
             GlowTerms(m, glow);
             return m;
         }
+        static Shader unlitShader;
+
+        /// <summary>A glTF material with an "unlit" look in its extras (ModGlbImages.Unlit) as a GoF2/ModUnlit material: the
+        /// base colour texture, GoF3's colour terms, its blend factors, depth write, cull and draw order (Transparent +
+        /// layer for the blended ones, Geometry for an opaque one).</summary>
+        public static Material UnlitFromGltf(GLTFast.Schema.MaterialBase g, GLTFast.IGltfReadable gltf,
+            System.Func<int, ModGlbImages.Role, float, float, Texture2D> images, ModGlbImages.Unlit u)
+        {
+            if (unlitShader == null) unlitShader = Resources.Load<Shader>("GoF2Mods/ModUnlit");
+            if (unlitShader == null) { Debug.LogWarning("Mods: no GoF2/ModUnlit shader"); return null; }
+            var m = new Material(unlitShader) { name = string.IsNullOrEmpty(g.name) ? "glTF unlit" : g.name };
+            var info = g.PbrMetallicRoughness?.BaseColorTexture;
+            if (info != null && info.index >= 0)
+            {
+                var t = images?.Invoke(info.index, ModGlbImages.Role.Color, 0f, 1f) ?? gltf.GetTexture(info.index);
+                if (t != null)
+                {
+                    m.SetTexture("_MainTex", t);
+                    if (gltf.IsTextureYFlipped(info.index)) { m.SetTextureScale("_MainTex", new Vector2(1f, -1f)); m.SetTextureOffset("_MainTex", new Vector2(0f, 1f)); }
+                }
+            }
+            m.SetColor("_Color", new Color(u.color[0], u.color[1], u.color[2], u.color[3]));
+            m.SetFloat("_UseVertexColor", u.vertexColors ? 1f : 0f);
+            m.SetFloat("_Colorize", u.colorize ? 1f : 0f);
+            m.SetFloat("_ColorizeVertex", u.colorizeVertex ? 1f : 0f);
+            m.SetFloat("_ColorizeMode", u.colorizeMultiply ? 1f : 0f);
+            m.SetColor("_Color1", new Color(u.color1[0], u.color1[1], u.color1[2], u.color1[3]));
+            m.SetColor("_Color2", new Color(u.color2[0], u.color2[1], u.color2[2], u.color2[3]));
+            m.SetFloat("_ColorizeMul", u.multiplier);
+            m.SetFloat("_Alpha", u.alpha);
+            if (u.rimColor != null)
+            {
+                m.SetColor("_RimColor", new Color(u.rimColor[0], u.rimColor[1], u.rimColor[2], 0f));
+                m.SetVector("_Rim", new Vector4(u.rimMin, u.rimMax, 0f, 0f));
+            }
+            m.SetVector("_Scroll", new Vector4(u.scroll.x, u.scroll.y, 0f, 0f));
+            if (u.flowTexture >= 0 && u.flowStrength > 0f)
+            {
+                var ft = images?.Invoke(u.flowTexture, ModGlbImages.Role.Color, 0f, 1f) ?? gltf.GetTexture(u.flowTexture);
+                if (ft != null)
+                {
+                    ft.wrapMode = TextureWrapMode.Repeat;
+                    m.SetTexture("_FlowMap", ft);
+                    m.SetVector("_Flow", new Vector4(u.flowTiling, u.flowStrength, 0f, 0f));
+                    m.SetVector("_FlowSpeed", new Vector4(u.flowSpeed.x, u.flowSpeed.y, 0f, 0f));
+                }
+            }
+            if (u.angleBlend) m.SetVector("_AngleBlend", new Vector4(1f, u.angleMin, u.angleMax, u.angleAbsolute ? 1f : 0f));
+            var (src, dst, op) = UnlitBlend(u.blend);
+            m.SetFloat("_SrcBlend", (float)src); m.SetFloat("_DstBlend", (float)dst); m.SetFloat("_BlendOp", (float)op);
+            m.SetFloat("_ZWrite", u.depthWrite ? 1f : 0f);
+            m.SetFloat("_Cull", (float)(u.cull == "none" ? UnityEngine.Rendering.CullMode.Off : u.cull == "front" ? UnityEngine.Rendering.CullMode.Front : UnityEngine.Rendering.CullMode.Back));
+            m.renderQueue = u.blend == "opaque" ? 2000 : 3000 + Mathf.Clamp(u.layer, -200, 200);
+            return m;
+        }
+
+        /// <summary>A Fork particle emitter's material (ForkParticles, a room's "particles"): GoF2/ModUnlit, its PNG (gamma) x
+        /// the particles' vertex colours (the Fork colour keys), added by its alpha (SrcAlpha, One) as GoF3's particles are;
+        /// no depth write, both sides. Null without the texture or the shader.</summary>
+        public static Material ForkParticles(ModInfo mod, string texture, string label)
+        {
+            if (unlitShader == null) unlitShader = Resources.Load<Shader>("GoF2Mods/ModUnlit");
+            var tex = string.IsNullOrEmpty(texture) ? null : Texture(mod, texture, false);
+            if (unlitShader == null || tex == null) return null;
+            tex.wrapMode = TextureWrapMode.Clamp;
+            var m = new Material(unlitShader) { name = label };
+            m.SetTexture("_MainTex", tex);
+            m.SetFloat("_UseVertexColor", 1f);
+            var (src, dst, op) = UnlitBlend("addAlpha");
+            m.SetFloat("_SrcBlend", (float)src); m.SetFloat("_DstBlend", (float)dst); m.SetFloat("_BlendOp", (float)op);
+            m.SetFloat("_ZWrite", 0f);
+            m.SetFloat("_Cull", (float)UnityEngine.Rendering.CullMode.Off);
+            m.renderQueue = 3010;
+            return m;
+        }
+
+        /// <summary>An unlit look's blend (GoF3's BlendStateDescriptor kSolid .. kForkAddAlpha).</summary>
+        public static (UnityEngine.Rendering.BlendMode src, UnityEngine.Rendering.BlendMode dst, UnityEngine.Rendering.BlendOp op) UnlitBlend(string blend)
+        {
+            const UnityEngine.Rendering.BlendOp Add = UnityEngine.Rendering.BlendOp.Add;
+            switch (blend)
+            {
+                case "alpha": return (UnityEngine.Rendering.BlendMode.SrcAlpha, UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha, Add);
+                case "addAlpha": return (UnityEngine.Rendering.BlendMode.SrcAlpha, UnityEngine.Rendering.BlendMode.One, Add);
+                case "subtract": return (UnityEngine.Rendering.BlendMode.SrcAlpha, UnityEngine.Rendering.BlendMode.One, UnityEngine.Rendering.BlendOp.ReverseSubtract);
+                case "multiply": return (UnityEngine.Rendering.BlendMode.Zero, UnityEngine.Rendering.BlendMode.SrcColor, Add);
+                case "multiplyAlpha": return (UnityEngine.Rendering.BlendMode.Zero, UnityEngine.Rendering.BlendMode.SrcAlpha, Add);
+                case "add": return (UnityEngine.Rendering.BlendMode.One, UnityEngine.Rendering.BlendMode.One, Add);
+                case "screen": return (UnityEngine.Rendering.BlendMode.One, UnityEngine.Rendering.BlendMode.OneMinusSrcColor, Add);
+                case "premultiplied": return (UnityEngine.Rendering.BlendMode.One, UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha, Add);
+                default: return (UnityEngine.Rendering.BlendMode.One, UnityEngine.Rendering.BlendMode.Zero, Add);
+            }
+        }
+
         /// <summary>A "shimmer" entry: a copy of GoF2/ModNozzleShimmer in the entry's colour (emissionColor x emissionIntensity,
         /// the kit colour slots' emission target too), its glow pattern (emission) and noise (flameNoise).</summary>
         static Material Shimmer(ModInfo mod, CustomShipMaterial e, string name, ModAssets a)
