@@ -1,0 +1,19 @@
+{
+  "id": "vance",
+  "speaker": "terran female Commander Rhea Vance",
+  "lang": "nl",
+  "name": "Commandant Rhea Vance",
+  "bio": "Commandant van de grenswachtlinie van de Terraanse marine in Mido, opgegroeid in de mijnen van Kernstal, ooit eerste officier van het verloren slagschip Resolute. Ze houdt een papieren register bij van elke piloot die ze heeft verloren, en ze voegt er niet graag namen aan toe.",
+  "greetings": [
+    "Jij bent de freelancer. Ga zitten. Niet aan de koffie komen, die is koud en van mij. Ik heb werk, en ik betaal op tijd.",
+    "Zwerver. Goed, je bent teruggekomen. De meeste huurlingen doen dat de tweede keer niet.",
+    "Zwerver. Pak een stoel. Ik heb iets wat ik niet op het officiële bord wil hebben.",
+    "Daar ben je. Ik vertrouw mijn eigen staf niet meer, Zwerver. Jou vertrouw ik nog wel. Genoteerd voor het verslag.",
+    "Zwerver. De vloot vraagt nu bij naam naar je. Ik zeg dat je van mij bent. Ga zitten, we hebben een oorlog te winnen.",
+    "Zwerver. Wat er daarbuiten ook gebeurt, je naam gaat in mijn register. In de andere kolom. Die met de levenden."
+  ],
+  "listIntro": "Dit is het bord. Korte zinnen, duidelijke bevelen, eerlijk loon. Kies er een.",
+  "noJobs": "Op dit moment niets voor je. De wachtlinie is stil. Ik vertrouw stilte niet, maar ik neem hem aan. Kom later terug.",
+  "busy": "Je hebt mijn bevelen al. Voer ze uit, dan praten we. Vance, einde.",
+  "farewell": "Let op je rug, Zwerver. Ik tel iedereen die deze bar verlaat. Ik zou jou graag terug zien komen."
+}

@@ -76,7 +76,9 @@ namespace GoF2Remake.Modding
         public static void LateTick(float dt)
         {
             if (vms.Count == 0) return;
-            for (int i = 0; i < vms.Count; i++) vms[i].Raise("lateUpdate", new object[] { (double)dt });
+            object[] args = null;   // built only when a script handles it
+            for (int i = 0; i < vms.Count; i++)
+                if (vms[i].Handles("lateUpdate")) vms[i].Raise("lateUpdate", args ??= new object[] { (double)dt });
         }
 
         // ---- a message's values as text: numbers, texts, booleans and nil, one a line, each with its kind ----

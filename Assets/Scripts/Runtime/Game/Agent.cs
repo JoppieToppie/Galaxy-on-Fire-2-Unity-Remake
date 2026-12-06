@@ -33,9 +33,10 @@ namespace GoF2Remake.Data
     {
         public const int Empty = -1, Courier = 0, Defense = 1, Protection = 2, Recovery = 3, PirateHunting = 4, Salvage = 5,
                          Wanted = 6, JunkRemoval = 7, Purchase = 8, Escort = 9, Intercept = 10, Passenger = 11, Challenge = 12,
-                         Informer = 13, StolenGoods = 14, OreMining = 15;
+                         Informer = 13, StolenGoods = 14, OreMining = 15,
+                         Recapture = 16;   // remake (Data.Recapture): free a hijacked capital ship by shooting its turrets
 
-        public static string Name(int type) => type >= 0 && type <= 15 ? Localization.Get(354 + type) : "";
+        public static string Name(int type) => type == Recapture ? GoF2Remake.Data.Recapture.Name : type >= 0 && type <= 15 ? Localization.Get(354 + type) : "";
     }
 
     [Serializable]
@@ -95,6 +96,8 @@ namespace GoF2Remake.Data
         public bool male = true;
         /// <summary>Agent+0x38: agents.json index of a story agent, -1 = generic.</summary>
         public int storyIndex = -1;
+        /// <summary>Remake: Cornelius Tenner in the rebuilt Valkyrie's lounge (Valkyrie.SeatCorny): he speaks only Void.</summary>
+        public bool corny;
         public int offer;
         /// <summary>Agent+0x4c &gt; 0: talked to before (isKnown).</summary>
         public bool known;

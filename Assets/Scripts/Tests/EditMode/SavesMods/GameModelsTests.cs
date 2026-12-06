@@ -115,7 +115,7 @@ namespace GoF2Remake.Tests
             ScanAndEnable("t_gfx");
             var mod = Installed("t_gfx");
             Assert.IsEmpty(mod.Errors, AllMessages(mod));
-            var defs = ModWeapons.Defs();
+            var defs = ModDefs();
             var a = defs.Single(d => d.turretModel != null);
             Assert.AreEqual("gof2:turret_002_ship_mounted", a.turretModel);
             Assert.AreEqual("gof2:rocket_001", a.projectile.model);
@@ -131,7 +131,7 @@ namespace GoF2Remake.Tests
             WriteMod("fx", "t_gfx", "1.0", "", ("items.json",
                 "[ { 'id': 'a', 'base': 182, 'name': 'A', 'fx': { 'turret': { 'model': 'gof2:x', 'item': 48 } } } ]"));
             ScanAndEnable("t_gfx");
-            Assert.IsEmpty(ModWeapons.Defs());
+            Assert.IsEmpty(ModDefs());
             StringAssert.Contains("both \"model\" and \"item\"", AllMessages(Installed("t_gfx")));
         }
 
@@ -151,22 +151,18 @@ namespace GoF2Remake.Tests
         public void TheEndingsPropsAreGameModelsToo()
         {
             // "gof2:bra" / "gof2:beer": single meshes with no assembly (Level::createScene's 0x37d1 / 0x37d0), from
-            // StoryAssets.menuStatics; the community's exploding bra (Modding/Examples/exploding_bra) flies the bra.
+            // StoryAssets.menuStatics; the base game's Exploding Bra (GoF2Base items.json, the beta's bra launchers) flies the bra.
             Assert.IsNotNull(GameModels.Prop("bra"));
             Assert.IsNotNull(GameModels.Prop("Beer"));
             Assert.IsNull(GameModels.Prop("ship_028_terran"), "assemblies go through Find, not Prop");
             Assert.IsNull(GameModels.Prop(""));
 
-            CopyExample("exploding_bra");
-            ScanAndEnable("exploding_bra");
-            var m = Installed("exploding_bra");
-            Assert.IsFalse(m.Broken, AllMessages(m));
-            Assert.IsEmpty(m.Warnings, AllMessages(m));
-            var bra = Database.Load().Item(ModContent.ItemIndexOf("exploding_bra:exploding_bra"));
-            Assert.AreEqual(232, bra.Look, "the Fireworks: its trail, burst and second-press detonation");
-            Assert.AreEqual(160, bra.Attr(9));
-            Assert.AreEqual(20000, bra.Attr(14));
-            Assert.AreEqual(78, bra.Attr(61));
+            var bra = Database.Load().Item(ModContent.ItemIndexOf("gof2:exploding_bra"));
+            Assert.IsEmpty(ModManager.BaseContent.Warnings, AllMessages(ModManager.BaseContent));
+            Assert.AreEqual(36, bra.Look, "a homing missile (the Edo)");
+            Assert.AreEqual(235, bra.Attr(9), "the Pulseflect's damage");
+            Assert.AreEqual(15000, bra.Attr(14));
+            Assert.AreEqual(1, bra.Attr(203), "seekNearest");
         }
 
         [Test]
@@ -253,7 +249,7 @@ namespace GoF2Remake.Tests
             p.Save();
             ModManager.SetBuilderProject(p.Folder);
             Assert.IsEmpty(ModManager.BuilderProject.Errors, AllMessages(ModManager.BuilderProject));
-            var d = ModWeapons.Defs().Single();
+            var d = ModDefs().Single();
             Assert.AreEqual(46, d.shotItem);
             Assert.AreEqual("gof2:turret_001_ship_mounted", d.turretModel);
         }

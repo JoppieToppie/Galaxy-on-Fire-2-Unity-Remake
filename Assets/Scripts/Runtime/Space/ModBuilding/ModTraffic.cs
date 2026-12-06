@@ -55,7 +55,7 @@ namespace GoF2Remake.Modding
             if (pool.Count == 0) return fallback;
             if (strong && pool.Count > 1)
             {
-                var db = Database.Load();
+                var db = Database.Shared;
                 pool = pool.OrderByDescending(p => db.Ship(p.ship)?.price ?? 0).Take((pool.Count + 1) / 2).ToList();
             }
             float total = pool.Sum(p => p.weight), at = Random.value * total;
@@ -81,7 +81,7 @@ namespace GoF2Remake.Modding
         /// <summary>One of the mods' loot drones (on, available, built, no longer than MaxLength) by its traffic weight; -1 = none.</summary>
         public static int PickLootDrone()
         {
-            var db = Database.Load();
+            var db = Database.Shared;
             var pool = new List<(int ship, float weight)>();
             foreach (var c in CustomShips.All)
             {

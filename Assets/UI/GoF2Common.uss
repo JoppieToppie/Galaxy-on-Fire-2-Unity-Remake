@@ -470,6 +470,15 @@
     color: var(--gof-text);
 }
 
+/* A row's picture: a shop icon (180 x 88). */
+.choice-popup-icon {
+    width: 98px;
+    height: 48px;
+    margin-right: 12px;
+    flex-shrink: 0;
+    -unity-background-scale-mode: scale-to-fit;
+}
+
 .choice-popup-item--current {
     background-color: rgba(255, 166, 48, 0.12);
     border-left-color: var(--gof-amber);
@@ -1381,6 +1390,51 @@
 
 .menu-button:disabled {
     color: var(--gof-text-disabled);
+}
+
+/* ---- ranked menu lists (2026-11-30): the main menu's entries and the station's bottom-left list share one look ------
+   Primary rows (what a player comes for) large and bright, a hairline, then secondary rows small and dim; the hero row
+   (Resume, or Start New Game without a save) keeps a cyan edge and a faint fill at rest. Only the vertical padding
+   changes: the left padding stays the base rule's, which hover / focus slide. The station's rows are in StationMenu.uss:
+   a sheet a UXML adds outranks the theme's whatever the specificity, so its .station-button would win here. */
+.menu-button.list-primary {
+    font-size: var(--text-heading);
+    letter-spacing: 5px;
+    color: var(--gof-text);
+}
+
+.menu-button.list-hero {
+    color: #FFFFFF;
+    border-left-color: var(--gof-cyan);
+    background-color: rgba(4, 10, 18, 0.55);
+}
+
+.menu-button.list-secondary {
+    font-size: var(--text-subhead);
+    letter-spacing: 4px;
+    margin-top: 2px;
+    margin-bottom: 2px;
+    padding-top: var(--space-s);
+    padding-bottom: var(--space-s);
+}
+
+/* Hover / focus as the base rows' (the rules above tie with .menu-button:focus and would win on order). */
+.can-hover .menu-button.list-primary:hover,
+.menu-button.list-primary:focus {
+    color: #FFFFFF;
+}
+
+.can-hover .menu-button.list-hero:hover,
+.menu-button.list-hero:focus {
+    border-left-color: var(--gof-amber);
+    background-color: var(--gof-cyan-faint);
+}
+
+.list-divider {
+    height: 1px;
+    width: 240px;
+    margin: var(--space-m) 0 var(--space-m) 20px;
+    background-color: var(--gof-line);
 }
 
 .panel-title {

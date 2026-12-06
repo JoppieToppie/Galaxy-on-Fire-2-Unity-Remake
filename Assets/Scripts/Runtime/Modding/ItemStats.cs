@@ -51,6 +51,11 @@ namespace GoF2Remake.Modding
             ["shieldDamage"] = 124,
             // Explicit damage channel: 0 = legacy/none, 1 = energy, 2 = ballistic.
             ["damageType"] = 190,   // (Flight.Gun.DamageTypeAttr; was 182, the Chorus devices' deviceElementalProof)
+            // A homing weapon's shots home on the ship nearest them, friend or foe, not the lock (Flight.Gun.SeekNearestAttr:
+            // the beta's bra launchers, the Exploding Bra)
+            ["seekNearest"] = 203,
+            // A turret firing scatter shells: the proximity fuse, a blastRadius burst (Flight.Gun.ScatterShotsAttr)
+            ["scatterShots"] = 204,
             // per-axis flight bonuses in % (ModFlight, #350; were 170-181, taken by the Chorus stack's stats)
             ["pitchTurnRate"] = ModFlight.PitchTurnRate, ["yawTurnRate"] = ModFlight.YawTurnRate, ["rollTurnRate"] = ModFlight.RollTurnRate,
             ["pitchTurnAcceleration"] = ModFlight.PitchTurnAcceleration, ["yawTurnAcceleration"] = ModFlight.YawTurnAcceleration,
@@ -121,6 +126,12 @@ namespace GoF2Remake.Modding
             // Remake (a players' request, 2026-10-28): the volatile goods' build-up slowed by this percentage while mounted
             // (Flight.VolatileCargo.DampingAttr; 100 = none at all).
             ["volatileDamping"] = ItemData.VolatileDampingAttr,
+            // A repair bot's ms per hull point and per 2 armor points, a shield injector's shield points a second (2026-12-01;
+            // Flight.PlayerHealth.RepairRates / InjectorRefill; unset = the original's).
+            ["repairHullMs"] = ItemData.RepairHullMsAttr, ["repairArmorMs"] = ItemData.RepairArmorMsAttr,
+            ["injectorRate"] = ItemData.InjectorRateAttr,
+            // Remake (2026-12-01): a cargo spoofer's chance in percent that a customs scan reads its cover load (Data.CargoSpoof).
+            ["cargoSpoof"] = CargoSpoof.ChanceAttr,
             // items.json's statList names
             ["steerable"] = 15, ["handling"] = 17,
             ["loadingTimeMs"] = 11, ["range"] = 12, ["projectileSpeed"] = 13, ["magnitude"] = 14, ["shieldRegenTime"] = 19,

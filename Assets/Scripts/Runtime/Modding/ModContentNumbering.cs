@@ -233,6 +233,20 @@ namespace GoF2Remake.Modding
         }
         public static bool IsMissingShip(int index) { EnsureMapping(); return placeholderShips.ContainsKey(index); }
         public static bool IsModShip(int index) { EnsureMapping(); return shipDefAt.ContainsKey(index); }
+        /// <summary>Ship 'index''s ships.json field 'key' from the mod that adds it or, the later in the load order winning, one
+        /// that changes it ("override"); null = none (ModShieldLook's "shieldLook": CustomShips sees new ships only).</summary>
+        public static JToken ShipField(int index, string key, out ModInfo mod, out string where)
+        {
+            EnsureMapping();
+            JToken found = null;
+            mod = null; where = null;
+            if (shipDefAt.TryGetValue(index, out var d) && d.json?[key] != null) { found = d.json[key]; mod = d.mod; where = d.where; }
+            foreach (var m in ModManager.Active)
+                foreach (var s in Parse(m).ships)
+                    if (s.overrideRef != null && s.json?[key] != null && TryResolveShip(s.overrideRef, out int t) && t == index)
+                    { found = s.json[key]; mod = m; where = s.where; }
+            return found;
+        }
         public static int ShipIndexOf(string key) { EnsureMapping(); return shipIndex.TryGetValue(key, out int i) ? i : -1; }
         public static IEnumerable<KeyValuePair<int, string>> ActiveShipKeys()
         {
@@ -288,6 +302,21 @@ namespace GoF2Remake.Modding
             ItemDef d = itemDefAt.TryGetValue(index, out var nd) ? nd : itemRenames.TryGetValue(index, out var rd) ? rd : null;
             mod = d?.mod; json = d?.json; where = d?.where;
             return d != null && d.json != null;
+        }
+
+        /// <summary>Item 'index''s items.json field 'key' from the mod that adds it or, the later in the load order winning, one
+        /// that changes it ("override"; ItemEntry sees only those that rename it); null = none (ModShieldLook's "shieldLook").</summary>
+        public static JToken ItemField(int index, string key, out ModInfo mod, out string where)
+        {
+            EnsureMapping();
+            JToken found = null;
+            mod = null; where = null;
+            if (itemDefAt.TryGetValue(index, out var d) && d.json?[key] != null) { found = d.json[key]; mod = d.mod; where = d.where; }
+            foreach (var m in ModManager.Active)
+                foreach (var i in Parse(m).items)
+                    if (i.overrideRef != null && i.json?[key] != null && TryResolveItem(i.overrideRef, out int t) && t == index)
+                    { found = i.json[key]; mod = m; where = i.where; }
+            return found;
         }
 
         /// <summary>An item reference ("12" or "mod:id") to its number in the current numbering.</summary>

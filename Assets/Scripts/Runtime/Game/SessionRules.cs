@@ -1,50 +1,53 @@
 // SessionRules.cs
-// The gameplay rules a multiplayer session decides for everyone (NetRules, GoF2.Net): their bits, here so the options
-// (Settings) can ask for the session's value through GameHooks.SessionRule.
+// The gameplay rules a multiplayer session decides for everyone (NetRules, GoF2.Net): their names (a session's rules are a
+// RuleSet of them, sent as text; they were bits of one int until 2026-12-01), here so the options (Settings) can ask for
+// the session's value through GameHooks.SessionRule. Each name is also the rule's server setting key (NetRules.All).
 
 namespace GoF2Remake.Data
 {
     public static class SessionRules
     {
-        public const int CloakLosesPursuers = 1, PirateEvents = 2, CapitalShips = 4, InformerOriginalRule = 8,
-                         KaamoStacking = 16, KaamoKeepsEquipment = 32, CloakBay = 64, EmpBreaksCloak = 128,
-                         SmarterNpcTargeting = 256, PreciseShipCollision = 512, OriginalCollision = 1024,
-                         DogfightOriginal = 2048, DogfightEvery = 4096, Es2Aiming = 8192, DogfightEs2 = 16384, Es2NpcFlight = 32768,
-                         DerelictWrecks = 65536, NpcMissiles = 131072, NpcShields = 262144, BeamAimPlayers = 524288,
-                         SystemScaling = 1048576;
+        public const string CloakLosesPursuers = "cloakhides", RandomEvents = "randomevents", CapitalShips = "capitalships",
+                            InformerOriginalRule = "informeroriginal", KaamoStacking = "kaamostacking", KaamoKeepsEquipment = "kaamoequipment",
+                            CloakBay = "cloakbay", EmpBreaksCloak = "empcloak", SmarterNpcTargeting = "smarttargeting",
+                            PreciseShipCollision = "precisecollision", OriginalCollision = "originalcollision",
+                            DogfightOriginal = "dogfightoriginal", DogfightEvery = "dogfightevery", Es2Aiming = "es2aiming",
+                            DogfightEs2 = "dogfightes2", Es2NpcFlight = "es2flight", DerelictWrecks = "derelicts", NpcMissiles = "npcmissiles",
+                            NpcShields = "npcshields", BeamAimPlayers = "beamaimpvp", SystemScaling = "systemscaling", CareerPerks = "careerperks",
+                            SessionMedals = "medals", SessionCrew = "crew", SessionFacilities = "facilities", FactionBounties = "factionbounties";
 
         /// <summary>Remake (the GoF3 roadmap's G6; ES2's added 2026-11-06): how NPC fighters fight (Settings.NpcDogfight,
-        /// Flight.Gof3Dogfight / Es2Dogfight), three bits: DogfightOriginal = GoF2's everywhere, DogfightEvery = GoF3's for every
+        /// Flight.Gof3Dogfight / Es2Dogfight), three rules: DogfightOriginal = GoF2's everywhere, DogfightEvery = GoF3's for every
         /// fighter, DogfightEs2 = EVERSPACE 2's for every fighter, none = the hulls' own (ships.json "traffic": { "ai": "gof3" /
         /// "es2" }; the default, so a session without the bits has it).</summary>
         public const int DogfightOriginalMode = 0, DogfightModHulls = 1, DogfightAll = 2, DogfightEs2All = 3, DefaultDogfight = DogfightModHulls;
 
-        public static int DogfightOf(int rules) =>
-            (rules & DogfightOriginal) != 0 ? DogfightOriginalMode : (rules & DogfightEs2) != 0 ? DogfightEs2All
-            : (rules & DogfightEvery) != 0 ? DogfightAll : DogfightModHulls;
+        public static int DogfightOf(RuleSet rules) =>
+            rules.Has(DogfightOriginal) ? DogfightOriginalMode : rules.Has(DogfightEs2) ? DogfightEs2All
+            : rules.Has(DogfightEvery) ? DogfightAll : DogfightModHulls;
 
-        public static int WithDogfight(int rules, int mode)
+        public static RuleSet WithDogfight(RuleSet rules, int mode)
         {
-            rules &= ~(DogfightOriginal | DogfightEvery | DogfightEs2);
+            rules = rules.Without(DogfightOriginal).Without(DogfightEvery).Without(DogfightEs2);
             if (mode == DogfightOriginalMode) rules |= DogfightOriginal;
             else if (mode == DogfightAll) rules |= DogfightEvery;
             else if (mode == DogfightEs2All) rules |= DogfightEs2;
             return rules;
         }
 
-        /// <summary>Remake: the ship collision mode (Settings.ShipCollision), carried in sessions by two bits:
+        /// <summary>Remake: the ship collision mode (Settings.ShipCollision), carried in sessions by two rules:
         /// PreciseShipCollision = Exact, OriginalCollision = Original (it wins), neither = Mixed.
         /// Exact: every hull on its real shape (Flight.HullCollision). Mixed (default since 2026-10-17): the ships a player
         /// can fly on the original's hit cube and sphere, everything else on its real shape. Original: no mesh collision,
         /// every object on the original's boxes, spheres and cubes.</summary>
         public const int CollisionExact = 0, CollisionMixed = 1, CollisionOriginal = 2, DefaultCollision = CollisionMixed;
 
-        public static int CollisionOf(int rules) =>
-            (rules & OriginalCollision) != 0 ? CollisionOriginal : (rules & PreciseShipCollision) != 0 ? CollisionExact : CollisionMixed;
+        public static int CollisionOf(RuleSet rules) =>
+            rules.Has(OriginalCollision) ? CollisionOriginal : rules.Has(PreciseShipCollision) ? CollisionExact : CollisionMixed;
 
-        public static int WithCollision(int rules, int mode)
+        public static RuleSet WithCollision(RuleSet rules, int mode)
         {
-            rules &= ~(PreciseShipCollision | OriginalCollision);
+            rules = rules.Without(PreciseShipCollision).Without(OriginalCollision);
             if (mode == CollisionExact) rules |= PreciseShipCollision;
             else if (mode == CollisionOriginal) rules |= OriginalCollision;
             return rules;

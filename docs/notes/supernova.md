@@ -9,11 +9,17 @@ Sounds / music / the 89 sky in `Resources/GoF2Story/SupernovaAssets` (**GoF2 > B
 against the FEV's LGCY data, see "Sound").
 
 - **Story rules** (`Story`): step side effects 89-144 (items given / taken, systems 27-31 revealed, counters reset); empty
-  missions at 45 / 84 / 128 / 130 / 162; a pending blueprint product completes 143's purchase; `RequirementRefusal` (the planet
+  missions at 45 / 84 / 128 / 130 / 162; a pending blueprint product completes 143's purchase in space only (docked,
+  `CheckPendingProducts` moves it to the hold first: `missionCompleted`'s 0x8f branch skips it docked, else the product
+  stayed waiting for a free second one); `RequirementRefusal` (the planet
   jump's, the launch's and, since #186, the star map's checks, `StarMap.Confirm` as `StarMap::OnTouchEnd`: cabins 3214, 91
   seats for all ten survivors and 94 any cabin, 105 gamma shield II 3217, 135 3213, 139 the Vol Noor (0x2a passes as it is)
   or another Vossk ship with the signature 190 3215, 142 3216 / 3218). The star map also has `OnTouchEnd`'s step 24 check
   (scanner and tractor beam, else 532; the planet jump's is `StorySpace.RefusePlanetJump`).
+  No docking fine (`Story.SkipsDockingFine`, ModStation+0xd4 in `ModStation::OnInitialize`): Katashun (120) at 98 / 100,
+  B'akrram (58) at 138, Bak S'ondorr (126) at 120, Var Hastra (78) at 141, system 27 before 158 and Thynome (10) at 110
+  (the original's `enterSpaceLounge`; the remake docks at 110 into the hangar, not the lounge). The add-on starts
+  (`StartCampaign`) end with 0 credits like `startValkyrie` / `startSupernova` (`setCredits(0)` after 45's 40 000).
   `StorySpace`: the after-success teleports (95, 96 / 127, 100, 110, 120, 126, 134, 144, 155, 161, 162), Carla's chapter calls,
   125's decoy scan. `StationMenu`: the 116 bars (90 / 91 / 92 / 94) and the 148 brokers (55 / 66 / 9).
 - **Levels** (`SupernovaLevels`, run by `CampaignLevel` after the main / Valkyrie levels; the header lists every level and the
@@ -36,8 +42,11 @@ against the FEV's LGCY data, see "Sound").
   there, so the DOCK prompt showed and the action did nothing, a player's report). From state 9 the Valkyrie is race 8,
   always enemy and on the radar, still in `Level+0xf8`, so the auto turret shoots it as in the original
   (`handleAutoTurret` takes any active, enemy, not radar-hidden KIPlayer within 60 000; the state makes Hans vulnerable,
-  not the Valkyrie). Remake pick: in 105's opening shot the player and the
-  escorts fly 2.5 u/ms, just ahead of the camera's dolly (at the launch speed they slid back at it tail first).
+  not the Valkyrie). Hans has his own hull, `Target.invulnerable` until state 9 (`createCampaignMission` 0x9a:
+  setVulnerable(false); the remake had given him the 9 999 999 hit points of 0x91's object, so every third Void
+  fighter shot at him for ever); nothing in 0x9a checks him, so shot down the mission goes on (2026-11-30). Remake
+  pick: in 105's opening shot the player and the escorts fly 2.5 u/ms, just ahead of the camera's dolly (at the
+  launch speed they slid back at it tail first).
 - **89, Luur's supernova** (`StarSystem::switchSunForSupernovaIntro` and LevelScript states 1-4): the look-at helper
   starts 100 000 units sunward of Luur and 200 000 to its own right, drifting back so the view reaches the sun as it
   explodes; the sun is sn_sun_011 before the blast (system 27's sun is 0.99182, 1.37329 from 0x6a, its streak
@@ -72,6 +81,10 @@ against the FEV's LGCY data, see "Sound").
   patrol, which brings him near; in the duel he fires guns and Shesha missiles (seen in Play mode) and drops back
   to the patrol whenever a re-roll finds the player outside the box. `LevelScript::process` calls setAlwaysEnemy at
   six more places (0x1627fc, 0x165634, 0x16742e, 0x167466, 0x16d3a6, 0x16dd74): not checked against the remake.
+- **158, dying**: `MGame::OnTouchBegin` after game over at campaign 0x9e sets module 2 (space) and loads no record:
+  the duel starts again. `SpaceLevel.LoadLastSave` (the game-over tap, `FlightHud.LoadLastSave`, goes through it at 158)
+  calls `Reload`: the Space scene again, Status as the level found it (the dead ship's `PlayerHealth.OnDestroy` stores
+  no hull). Until 2026-11-30 it loaded the autosave, docked at Damarque in 156 / 157, so each retry replayed 157.
 - **Object docking** (`ObjectDocking` on the player, `SpacePoints` = `docks_hd.json` sets: type 1 approach, 2 docking point):
   NPC static objects with a `DockingType` (1 drop-off, 2 pickup, 3 hackable) are lockable "DOCK" targets (`Navigation`); the
   autopilot to the approach point, a 2000 ms ease in, a look-at camera, then transfers 1 unit / 1500 ms (ore 1000; "Loading"
@@ -160,8 +173,59 @@ against the FEV's LGCY data, see "Sound").
   129 / 130: lines repeated): each wanted message (uncover 0x12, attack 0x10, kill) replaces the lines waiting or showing,
   as `Level::createRadioMessage` does (`Traffic.WantedRadio`; the remake had queued them all), and for the storyline 0 / 1
   a first hit after the lock's uncover says nothing (remake: `uncoverWanted` never sets Level+0x29c, so the original
-  greeted twice, "Damn it. Someone found me!" both times; wanted 2 / 6 keep their taunt). A mod's criminals
+  greeted twice, "Damn it. Someone found me!" both times; wanted 2 / 6 keep their taunt). Criminals' answers (remake, a
+  player's suggestion, Discord 2026-11-21): the original's generic criminals stay silent after Keith's uncover line; the
+  21 without lines of their own (not 0 / 1 / 2 / 6) answer in text, no voice (`WantedBoard.Taunt` / `Taunts`, each from
+  its board description 3174 + i, Extra `wantedTaunt<i>` in all 14 languages; 18 and 21 are the suggestion's own; a mod
+  criminal says only its `taunt`). `WantedBoardTests`. A mod's criminals
   (`wanted.json`) follow the game's 25 in `db.Wanted`: see "Mod Most Wanted" in docs/notes/mods.md.
+- **Reworked Most Wanted** (remake option, a player's suggestion, Discord 2026-11-14 "New wanted individuals": too few
+  criminals, late weapons kill them in one hit; Options > Gameplay `wantedRework`, `Settings.WantedRework`, off in the
+  Original preset, on in the Remake one; a plain option, not a session rule; `WantedHunt` plain C#, ideas from Star Citizen's
+  bounty risk tiers, Starfield's fleeing targets and Shadow of Mordor's nemeses). Threat tier 1-5 (`PirateReports.TierName`):
+  the game's by `requiredBounties` 0..5 -> 1 2 2 3 4 5, the storyline pair 1, a mod's the same way, +1 per escape
+  (`WantedState.escapes`, saved with the state). `TrafficPlanSpecials.AddWanted`: hull x 1.5 / 2 / 3 / 4 / 6, a shield of a
+  third (`NpcShip.NpcShield`, 20 s), `SpawnSpec.hitCap` 25 / 20 / 15 / 12 / 10 % of the hull per hit (`NpcShip.Setup` wraps
+  `Target.HitFilter` after the devices'; not in `ProxySpec`, so a co-op client's hits aren't capped), gun and rockets x4 +15 %
+  a tier, the G'liissk rockets (31) from tier 3, escorts +0 / 0 / 1 / 1 / 2 (the dearer fighters from tier 4) at half hull
+  +25 % a tier, a stash (`BossStashRolls`) and from tier 4 munitions in its crate (`extraLoot`). Escapes
+  (`Traffic.UpdateWantedEscape`): from tier 2, not the storyline pair, once below a quarter of its hull it says
+  `wantedEscapeTaunt`, Keith `wantedEscapeCharge`, and 12 s later (Time.time) it `JumpOut`s unless dead, with a retreating
+  capital ship's jump (`CapitalRetreat`): the Khador Drive's charge sound for its last 3 s, then the khador_jump flash two
+  hull lengths ahead of its bow, scaled to the hull (length / 70 m, 0.25-1: at full size a fighter's crossed the screen),
+  and the drive's sound as it speeds into it (no fx on a co-op client's copy); no bounty, no crate;
+  `WantedBoard.OnEscaped` counts it, starts a new trip from that station and moves it one gate along already. The bounty
+  paid and shown is +25 % per escape (`WantedHunt.Bounty`, to the thousand); a criminal that got away greets you with
+  `wantedRematch` instead of its taunt. The board's details show "Threat: X" and the escapes; tier 5 rows as the pirate
+  board's (`wanted-row--tier5`). New faces: a board whose own criminals (not 0 / 1) are dead, once it is open (the Terran
+  one from 128, the others from 162; 2026-12-01, the user's report: a Terran board cleared before 162 stood empty), or any board
+  in free play (where the game's never come; `StationMenu.CheckWanted` runs there with the option), keeps `BoardSize` 2
+  living made-up criminals (`WantedHunt.Replenish` from `WantedBoard.ActivateNew`): key `hunt:N` (so `IsMod`: own texts,
+  state by key in `Session.ModWanted`, `Hunted` set apart), the board's race, `AgentGenerator.RandomName` / `CreatePortrait`,
+  tier 2 + kills on that board / 2 +-1, gun / loot / escorts from a game criminal of that tier, a strong fighter from tier
+  3, hull 6000-10000, bounty 60k / 90k / 130k / 180k / 250k, a crime (`huntCrime0-7`, names them) and a taunt
+  (`huntTaunt0-7`). Kept in the save (`huntedCriminals`, `huntKills`, `huntNext`; the 3 newest dead per board), appended to
+  `db.Wanted` after the mods' at every `Database.Load` (`ModContentMerging` -> `WantedHunt.Append`). Their kills count in
+  `Session.HuntKills`, not the game's or the mods' tallies. Off: made-up criminals leave the boards and orbits but stay in the
+  save. Personalities (the user's request, 2026-12-01; `WantedHunt.Personality`): Showman, Brute, Fanatic, Coward,
+  Professional, Tinkerer, the game's 25 by their board descriptions (`OriginalPersonality`), a made-up one by its crime
+  (`CrimePersonality`, so the endless new faces have one too), a mod's none. A criminal that escaped before greets you with
+  its personality's `Rematch0` / `Rematch1` (at random), from the second escape `Again`, then Keith `wantedKeithRematch0-2`;
+  it runs with its `Escape` line and dies with its `Last` words (not the storyline pair; Extra `wanted<Personality><Line>`,
+  the Fanatic has no Escape). A Coward runs from 40 % of its hull, a Brute only at 15 %, a Fanatic never (`EscapeShare`,
+  `CanEscape`). A mod's criminal keeps `wantedRematch` / `wantedEscapeTaunt` and no last words. Fight radio (the user's
+  request, 2026-12-01; `Traffic.UpdateWantedChatter` reports, `WantedHunt.FightRadio` paces, plain C#; the user: "not
+  spammed, like a real person talking over the radio"): nothing in the first 12 s, only after the radio was quiet 3 s,
+  15-25 s between its lines, at most 6 a fight, no line twice. By priority a big hit it took (8 % of its hull in a frame,
+  answered half the time within 3 s, at most 2: `BigHit0/1`), half its hull gone (`Hurt`), an escort lost (`EscortLost`,
+  within 6 s), the player's hull below half (`Gloat0/1`, once), else a taunt (`Taunt0-2`, the first after 20-35 s, then
+  45-75 s apart, at most 3); silent once its jump started; a mod's criminal says none. Keith's new lines
+  (`wantedEscapeCharge`, `wantedKeithRematch0-2`) are him talking to himself, first person: he is the player (the user,
+  2026-12-01: "Finish them before they get away!" read as an order to someone else). `WantedHuntFlightTests` (Play mode):
+  a returning Brute's greeting, the hit cap, the fight radio's pauses, the escape lines and the jump; logs the radio
+  ("[radio t] speaker: text") and saves Temp/wanted_uncovered.png / wanted_jump.png. Played 2026-12-01: greeting at 7 s,
+  Hurt at 29 s, a taunt at 46 s, the escape at 79 s.
+  `WantedHuntTests`; the fight in Play mode: see below.
 - **Specters** (race 10): `NpcCloak` (the player cloak's look, 2000 ms fades, off radar from 25 % and, remake, cloaked
   for everyone's targeting from there (`Target.cloaked`, the player's rule: turrets, auto turrets and sentry guns don't
   aim at it, fighters and wingmen chase it but hold fire, missiles lose their lock; the original only took it off the

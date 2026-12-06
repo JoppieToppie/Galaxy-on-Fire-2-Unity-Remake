@@ -189,6 +189,9 @@ namespace GoF2Remake.Tests
 
         protected static string AllMessages(ModInfo m) => string.Join(" | ", m.Errors) + " || " + string.Join(" | ", m.Warnings);
 
+        /// <summary>The weapon effects of the mods a test installed: the base game's own (the Exploding Bra) left out.</summary>
+        protected static List<ModWeapons.Def> ModDefs() => ModWeapons.Defs().FindAll(d => d.mod != ModManager.BaseContent);
+
         /// <summary>A folder of the repository (Modding/Examples/...), null when it isn't there.</summary>
         protected static string RepoPath(params string[] parts)
         {

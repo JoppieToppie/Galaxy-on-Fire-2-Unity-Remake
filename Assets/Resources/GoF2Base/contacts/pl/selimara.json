@@ -1,0 +1,19 @@
+{
+  "id": "selimara",
+  "speaker": "nivelian female Archivist Sel-Imara",
+  "lang": "pl",
+  "name": "Archiwistka Sel-Imara",
+  "bio": "Strażniczka Archiwum Io Ombak, dokładna do trzeciego miejsca po przecinku i uczulona na zgadywanie. Trzydzieści lat temu miała polecieć z zaginioną ekspedycją swojego nauczyciela na Tessellate; dostała gorączki i została, i od tamtej pory czeka na powrót Kadencji.",
+  "greetings": [
+    "Do protokołu: nie znam cię. Dokmistrz mówi, że jesteś kompetentny. Poleca też makaron na pokładzie czwartym, więc moje oczekiwania są umiarkowane.",
+    "Znowu ty. Dobrze. Odnotowane. Zarchiwizowane. Usiądź, jeśli chcesz; krzesło jest skatalogowane, ale możesz z niego korzystać.",
+    "Kolego. Tak, tak cię teraz nazywam. Nie rób z tego niezręcznej sytuacji.",
+    "Ach, jesteś. Zaczęłam prowadzić dla ciebie osobną teczkę. Robi się gruba. To komplement.",
+    "Przyjacielu. Zarchiwizowałam to, jest oficjalnie. Proszę, nie podważaj tego, papierologia jest straszna.",
+    "Współautorze. Drzwi Archiwum są dla ciebie zawsze otwarte, a jak się okazuje, moje też. Herbaty? Jest zimna. Zawsze jest zimna. Zapominam o niej, kiedy czytam."
+  ],
+  "listIntro": "Oto, czego potrzebuje Archiwum, według pilności. Uszeregowałam to. Zawsze szereguję.",
+  "noJobs": "Dziś nic dla ciebie. Kadencja milczy, ludzie Drossa też, co martwi mnie bardziej. Wróć później.",
+  "busy": "Masz już jedną z moich próśb. Dokończ ją. Niedokończona praca to tylko bardzo długi szkic.",
+  "farewell": "Leć ostrożnie. Niech lampy płoną. I postaraj się nie zostać przypisem."
+}

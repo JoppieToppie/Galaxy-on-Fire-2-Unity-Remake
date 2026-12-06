@@ -1,0 +1,19 @@
+{
+  "id": "vance",
+  "lang": "fr",
+  "speaker": "terran female Commander Rhea Vance",
+  "name": "Commandante Rhea Vance",
+  "bio": "Commandante du piquet frontalier de Mido de la marine terrienne, élevée dans les mines de Kernstal, ancienne commandante en second du cuirassé perdu Resolute. Elle tient un registre papier de chaque pilote qu'elle a perdu, et elle n'aime pas y ajouter des noms.",
+  "greetings": [
+    "Tu es le mercenaire indépendant. Assieds-toi. Ne touche pas au café, il est froid et c'est le mien. J'ai du travail, et je paie à l'heure.",
+    "Errant. Bien, tu es revenu. La plupart des mercenaires ne reviennent pas, la deuxième fois.",
+    "Errant. Prends une chaise. J'ai quelque chose que je ne veux pas voir sur le tableau officiel.",
+    "Te voilà. J'ai cessé de faire confiance à mon propre état-major, Errant. Pas à toi. Consigné au rapport.",
+    "Errant. La flotte te demande par ton nom maintenant. Je leur dis que tu es à moi. Assieds-toi, on a une guerre à gagner.",
+    "Errant. Quoi qu'il arrive là-dehors, ton nom va dans mon registre. L'autre colonne. Celle des vivants."
+  ],
+  "listIntro": "Voici le tableau. Phrases courtes, ordres clairs, solde honnête. Choisis.",
+  "noJobs": "Rien pour toi pour l'instant. Le piquet est calme. Je me méfie du calme, mais je le prends. Reviens plus tard.",
+  "busy": "Tu as déjà mes ordres. Exécute-les, ensuite on parle. Vance, terminé.",
+  "farewell": "Surveille tes arrières, Errant. Je compte tous ceux qui quittent ce bar. J'aimerais te compter au retour."
+}

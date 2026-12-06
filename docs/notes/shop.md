@@ -25,8 +25,10 @@ ship trade); the UI is `HangarWindow` (tabs Ship / Shop in `UI/Station`, styles 
   Discord player's question: `NetSession.Economy`, the hosted save's or the new game's pick; NetState's spawn data
   carries it to every guest before its tables load, see docs/notes/multiplayer-coop.md "Economy"). Free roam, persistent
   worlds and dedicated servers stay Android: their balance (the Betty + 10 000 start, `Database.CronusSessionPrice`,
-  faction VAT and tolls, rewards) is tuned on the Android prices, a persistent world's profiles all grew under them, and
-  a server has no setting for it. The save slots show difficulty and economy.
+  faction VAT and tolls, rewards) is tuned on the Android prices and a persistent world's profiles all grew under them;
+  remake (2026-12-01, players' request): the server setting `economy` (`-economy default`, `/set economy`, the host's
+  Session settings window; `NetGame.FreeRoamEconomy`, read at hosting, `StartHost` reloads the tables) picks Default
+  for free roam; a co-op campaign keeps its save's. The save slots show difficulty and economy.
 - **Prices** are deterministic per station: min + distance factor * (max - min) +- 2 %. The original draws the +- 2 %
   from `java.util.Random(station)` reseeded per list (cargo, mounted, stock), so an item's price depended on its list
   place and a unit bought from the stock could sell for more from the hold (a multiplayer report: Garuda at Thynome
@@ -264,3 +266,139 @@ ship trade); the UI is `HangarWindow` (tabs Ship / Shop in `UI/Station`, styles 
   manual turrets precede automatic ones. `ItemData.IsBeamLook` is shared with `Gun.IsBeamLook`, so mod-derived beam
   looks follow the same rule as firing. Turrets use attr 16 == 1. The Kaamo Type sort uses these subgroups too;
   explicit Name/Price sorts retain their own meaning. Stock, cargo, prices and item definitions are not reordered.
+- **Cargo spoofer** (`CargoSpoof`, base content `gof2:cargo_spoofer` Masquerade Mk I / `gof2:cargo_spoofer_mk2` Mk II; a
+  Discord suggestion 2026-12-01, "Cargo protection"): a seatless cabin like the Ka'ruuk (base 91, `cabinSize` 0) with
+  `cargoSpoof` (attr 149), the chance in percent a customs scan of the hold is fooled: 85 / 95 (never certain), TL 4 / 8,
+  occurrence 20 / 10, 18 000 / 96 000 cr. Its own one-per-ship kind (`Shop.SpooferKind` 1051, the Mk II replaces the Mk I;
+  category "Cargo spoofer", Extra `catSpoofer`, stat row `statCargoSpoof`). Sold only at stations of Dangerous systems
+  (`CargoSpoof.SoldAt`, `Shop.GenerateItems`; loot and lounge sellers anywhere). What it fools: the events' `spoofed` word
+  (event-graphs.md "Random encounters": Random Inspection keeps the Drugs, The Smuggler's Run's papers always pass) and
+  other players' cargo scanners (npcs-and-combat.md "Scanner cargo readout"). No docking inspection: the original has no
+  rule against cargo (mining.md), and the user's call (2026-12-01) was not to add one. Its per-game rule (the user, the
+  same day: "the game must stay playable as vanilla") `SavedGameRules.CargoSpoofer` ("cargoSpoofer") (in `RemakeContent`; New Game's
+  Remake Options and the save's rules, `cargoSpoofer` / `cargoSpooferHelp`; `Settings.CargoSpoofer`): off, `CargoSpoof.Off`
+  keeps both from every shop, loot and agent (`ModUnlocks.ItemAvailable`) and a mounted one does nothing
+  (`CargoSpoof.ChanceOf` 0: `spoofed` never fools, others read the real first entry). In a session each pilot's own
+  game's rule: it only changes what that pilot's hold shows (no session rule). No icon of its own yet (the Small
+  Cabin's). Tests `CargoSpoofTests`.
+- **Station facilities** (`Facilities`, `FacilityScreen` + Facility.uss, `StationMenuFacility`; remake-only, 2026-11-30, a player's suggestion on Discord,
+  "investments to the station's local facilities"; reworked into slots the same day, the user's design): the station menu's
+  FACILITIES button (under Crew; FACILITY until the user asked for the plural; once the map is open; hidden where the station can't have one) opens the Facility screen.
+  - The rule: `SavedGameRules.Facilities` (`Settings.FacilitiesRule`, `Facilities.Enabled`), one of the remake extras
+    (New game page, All rules, the save's campaign settings); off = the original game, no button anywhere, what was built
+    stays saved and waits. In a session the session rule "facilities" (on by default, `-nofacilities`, SERVER.md).
+  - Slots, like the crew's: none free, each a building licence the stations' owners sell (`SlotPrices` 150 000 / 300 000 /
+    600 000 / 1.2 M / 2.4 M / 4.8 M, `Session.FacilitySlots`, saved as `facilitySlots`), at most 6, one facility each, at any
+    station of tech level 1+ that isn't mobile. Demolish frees the slot and pays 25 % of what its tiers cost back
+    (`Facility.invested`); what it stored is lost (asked first).
+  - Products: `JavaRandom(station)` picks the station's kind (goods 30 %, consumables 25 %, gear 15 %, blueprint parts 20 %,
+    credits 10 %), then up to three items of it (`Choices`, a seeded partial shuffle; credits alone), the player picks one
+    when building. Items the shops stock (occurrence > 0, a price) up to one tech level above the station's (so a tech
+    level 1 station has goods worth enough): goods = commodities / ores / cores, parts = the goods in the original's
+    blueprint recipes, consumables = secondaries, all three worth at least 50$ and enough that tier 1 makes at most
+    `MaxUnitsPerHour` 80 units an hour; gear = weapons / turrets / equipment down to 3 tech levels below, cheap enough for a
+    piece every 4 h. A kind with nothing falls back to goods. Never booze, waste, Buskat (the Kaamo Club's price), plasma,
+    anything a blueprint makes, the Collectible Figure, documents, secure containers, alien remains, Toad Mutagen, Chromo
+    Plasma. Mods: stations.json `"facility"` (`"none"`, `"credits"` or an item reference: `ModWorld.FacilityOf`, any
+    station, tech level 0 counting as 1), see mods.md.
+  - Output: worth 2 800 x (4 + tech level) credits an hour of playing time (`Session.PlaySeconds`) at tier 1 (the 4 flattens
+    the tech levels: with slots at any station a plain x tech level sent everything to tech level 10; tech level 1 makes
+    14 000, tech level 10 39 200), x1.8 / x2.5 at tiers 2 / 3, in units of the product (gear x0.5, credits x0.6: no hauling
+    or selling); storage 4 h of output, then it stops; credits are collected into the account, never the hold. Price 10 h
+    of tier 1's output, upgrades x1.5 / x2.5: each tier pays back slower (10 h, ~19 h, ~36 h). Construction goods from the
+    hold, (2 + TL / 2) x tier tons each: Hydraulics / Mechanical Supplies (TL4+) and Electronics / Nanotech (TL7+). Building
+    takes 45 / 60 / 90 minutes of play, making nothing.
+  - Wear and breakdowns (the user: "it gets wear over time, the more wear it has, the higher chance it breaks, so you need
+    to fix it up from time to time or fix it when broken"; no shutdown, "you build it yourself"; better with each tier):
+    wear grows with the hours of play since it was built, upgraded or repaired; the moment it breaks is a Rayleigh draw
+    (risk rising in step with the hours, `LifeHours` 10 / 15 / 20 per tier) rolled then and kept (`Facility.breaksAt`,
+    seeded by station, tier and time: a reloaded save repaired at the same moment gets the same life); broken it makes
+    nothing until fixed. Repair (at its station): a working one `MaintenanceHours` 2 h of its output's worth at full wear
+    (in step with its wear), a broken one `BreakdownHours` 3 h. Wear reads 100 % at twice the life; the screen shows the
+    chance it breaks in the next 4 h.
+  - Nothing enters the hold by itself: the screen shows what is stored, Collect moves what fits, the rest stays. Saved in
+    `SaveData.facilities` / `facilitySlots`.
+  - The Facility screen (the user: "more of a feature" than a popup; no camera move, the user's call, although all six
+    hangars were checked and have machinery in the camera's view): two panels in the middle (the credits / cargo plates stay
+    at the right; the side menu, Launch and the ticker give way, root class `facility-open`). Left, the slots like the Crew
+    screen's list: each facility (icon, "Titanium Facility", station, tier, HERE, how full or Building / Broken, a bar),
+    the free slots ("Build here: <station>" when this one can have one), the locked ones, UNLOCK SLOT with its price, BACK.
+    Right, the selected one: the title with the product's hold icon, kind, station and tier, three tier markers (amber
+    built, cyan building); Storage (a bar, stored / capacity, output, "Full in"); Condition (a wear bar, wear, the chance
+    it breaks in the next 4 h, or "Broken down"); Construction (a bar and the time left; the next tier waits); Upgrade to
+    tier N (output and storage now -> next, the cost, each construction good have / need in red when short, the
+    construction time); COLLECT with what fits, REPAIR / FIX with its cost, UPGRADE (greyed with `Facilities.Refusal`
+    above), DEMOLISH. One at another station shows its state and "Dock at <station> to collect, repair, upgrade or
+    demolish". A free slot here shows the station's products as cards to pick (icon, name, output an hour) and BUILD.
+    The live refresh (0.25 s, `StationMenu.Update` -> `Tick`) moves only the bars and the selected one's numbers, so the
+    keyboard / controller focus stays.
+  - Multiplayer (the user's request): each player's own facilities and slots, kept in their game like their credits and
+    hold, so a dedicated server's profile carries them. Not run by the server: the economy is the client's in multiplayer
+    (docs/notes/multiplayer-server.md "Player profiles"), so facilities follow its model: `SaveGame.TryParse`, which checks
+    every upload, refuses a slot count outside 0-6, more facilities than slots, an unknown or doubled station, an unknown
+    item, a tier outside 1-3 or broken numbers; `Facilities.Stored` caps the output at the storage whatever the file says;
+    the profiles' worth limit and money log cover what is collected.
+  - Balance sim (2026-11-30, the user's request; Editor evals over every station in both tables and a Monte Carlo of the
+    lives): 129 stations, 65-68 products, tier 1 0.26-80 units an hour, at most 800 t of storage at tier 3. Kept share of
+    the output after repairs and breakdowns, visited and repaired every 2 / 4 / 8 / 12 / 24 h: tier 1 87 / 82 / 31 / 15 / 4 %,
+    tier 2 92 / 90 / 39 / 21 / 6 %, tier 3 94 / 93 / 42 / 25 / 8 % (the storage alone caps 8 h at 50 %): a facility the
+    player doesn't visit is nearly worthless, so owning more than they can tend costs. Building up at tech level 10, tier 3,
+    every 4 h: 1 facility 2.1 M for 91 000 an hour net (23 h), 3 6.9 M for 273 000 (25 h), 6 21.2 M for 546 000 (39 h), the
+    sixth alone 74 h. An earlier pass found a TL10 station's ~60$ good making ~970 t an hour (hence the 80-unit band) and a
+    500 000$ gun one piece in 6 h (hence the gear cap).
+  - Mod scripts: events `facilityBuilt(facility)` (tier 1 built, 2 / 3 upgraded), `facilityCollected(facility, units)`,
+    `facilityRepaired(facility, cost)`, `facilityDemolished(facility, refund)`, `facilitySlotBought(slots)`; `Facilities`
+    and `Session.Facilities` are public (and every method patchable) for the rest.
+  - Tests: `FacilitiesTests` (the rule, every station's choices and bands, slots, the pick, payback, storage and Collect,
+    breakdowns and repairs, tiers, demolishing, credits, multiplayer stations, the JSON), `FacilitiesModTests`,
+    `SaveParseTests.StationFacilitiesAreCheckedLikeTheRest`, play mode `MultiplayerSessionTests.HostedFacilityWorks`.
+  - Getting there (the user, for the wear and breakdowns): SET COURSE on a facility elsewhere (and on the Valkyrie row away
+    from the yard) opens the travel map on its station like the Missions window's (`StarMap.Open` Mission mode, a
+    confirmed station launches with it programmed); the star map lists the player's facilities under their station's
+    name (red broken, amber full, else green) and marks their system with a diamond, red when one there needs a visit
+    (`StarMapOverlay.FacilityMark`). The station menu's button reads FACILITIES (the user asked for the plural).
+  - Not done: one shared facility per station in multiplayer (claimable like the factions').
+- **Valkyrie** (`Valkyrie`, the Facilities screen's Valkyrie row; remake-only, 2026-11-30, a player's suggestion on Discord,
+  "rebuild Valkyrie ... second home but it is used for facilities", made "like a second Kaamo Club" with its own storage,
+  the VIP Card and two facility spots at the user's request): the player rebuilds the battlestation at Herjaza (101).
+  - When: part of the Station facilities rule; a GoF2 campaign once the Supernova campaign is finished (`Story.LastIndex`,
+    the user's call: by then the Valkyrie is lost for good; orbit 101 is empty from 0x54, `OrbitLayout.IsEmptyOrbit`);
+    single player only (the orbit is everyone's in a session), not free play (the battlestation stands there at index
+    20) nor a mod's campaign.
+  - The work, at Kothar's yard (`Valkyrie.Yard` 100, the deep science station next door; Herjaza has no other dockable
+    station): three stages, Hull frame (Titanium, Mechanical Supplies, Hydraulics, 40 t each, 5 M, 60 min), Systems
+    (Electronics, Nanotech, Energy Cells, 50 t, 10 M, 90 min), Dock and hangar (Optics, Plastics, Microchips, 60 t, 15 M,
+    120 min): 30 M in all, the Kaamo Club's price. Goods delivered from the hold over any number of trips (Deliver takes
+    only what the stage still needs), then Start the work pays and starts the timer (playing time). Saved:
+    `valkyrieStage` (stages started), `valkyrieReadyAt`, `valkyrieDelivered` (checked by `SaveGame.TryParse`).
+  - Rebuilt: orbit 101 has its station again (the battlestation, arms unfolded), dockable, the battlestation hangar.
+    Like the owned club (`KaamoClub.HasStorage`: keeping old hulls, delivering bought ships, a dismissed pilot's ship;
+    `KaamoClub.StorageAt`: the Store tab, the stored hulls parked on the hangar's five pads) with a storage of its own
+    (`Session.ValkyrieItems` / `ValkyrieShips`, saved `valkyrieItems` / `valkyrieShips`, checked and mod-mapped like the
+    club's). `KaamoClub.Home` picks the storage in use: the home docked at, else the one last docked at
+    (`Session.LastHome`, saved `lastHome`, set on docking), else the club, else the Valkyrie; `KaamoClub.Items` /
+    `Ships` are its lists (`Session.KaamoItems` / `KaamoShips` stay the club's own: medal 37 counts the club's). Texts
+    name it: the `...Valkyrie` keys (`shipDeliveryChoiceValkyrie`, `shipDeliveredValkyrie`, `crewLeftStoredValkyrie`,
+    `bpShipStoredValkyrie`, `loungeShipAtValkyrie`, `crewDismissValkyrie`, `crewHaulStoredValkyrie`) when
+    `KaamoClub.HomeIsValkyrie`. The storage tools work there (`KaamoClub.VipFeatures` takes `HasStorage`). The map's
+    orange house on Herjaza. Not the club's mechanics, dealer or VIP Card.
+  - Its own VIP Card (the user: "a facility discount at the Valkyrie, should be its own item and nothing to do with
+    kaamo"): the first row of its Store tab while not bought (`Valkyrie.VipForSale`, `HangarWindowKaamoVip.ValkyrieCard`),
+    1 M, `VipDiscountPercent` 20 % off building, upgrading and repairing the Valkyrie's own facilities (crews sent from
+    there to them too; `Valkyrie.WithVip` in `Facilities.Price` / `RepairCost`); none of the Kaamo rules (upgrade limit,
+    VIP mode) apply. Saved `valkyrieVip`.
+  - Two home facilities (`Valkyrie.HomeBays`; `Facility.bay` 0 / 1, every other station one spot, `Facilities.Bays` /
+    `FreeBay`, the rules take the bay with the station, the screen keys rows by station and bay, the breakdown roll adds
+    the bay): no slot (`Facilities.SlotsUsed` skips them), the station counts as tech level 10 (the top output rate) and
+    offers the most valuable product of every kind plus credits (`HomeChoices`; the user: "should be good as well"),
+    `HomeLife` x2 as long (slower wear and breakdowns, `Facilities.LifeOf`). From any other station SEND A CREW
+    repairs a facility for `CrewCost` x2 the price (`Facilities.Repair(db, station, remote, bay)`); collecting still
+    means flying there.
+  - Mod scripts: `valkyrieStageStarted(stage)`. Tests `ValkyrieTests`, `SaveParseTests.StationFacilitiesAreCheckedLikeTheRest`.
+  - Corny (a player's suggestion on Discord, 2026-11-30, "putting corny in the Valkyrie space lounge"): its lounge is
+    Herjaza's Terran bar (`StationTables.BarRace`, no room of its own: the user said to build one only if there was none).
+    `Valkyrie.SeatCorny` (from `Shop.EnterStation`, so a kept bar gets him too) seats Cornelius Tenner (speaker 56, name
+    1653, `Agent.corny`) as a Terran visitor, in the last generic small talker's place in a full bar of 5. Known on sight
+    (plate "Void speaker", `cornyRole`), his story portrait (`Portrait.ShowSpeaker`, a mod's replacement too), no Terran
+    voice; each chat a new `Valkyrie.VoidLine` (2-4 words of 3-6 capitals, like step 81's) in the alien font
+    (`LoungeChat.Alien` -> `AlienText.Set` / `TextReveal`), a single Okay. Verified in Play mode at 101.

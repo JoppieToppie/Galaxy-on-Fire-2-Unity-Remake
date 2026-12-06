@@ -38,6 +38,24 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   its explosion, the blast sound kept (`GunRig.ShowBlast`: the player's `WeaponSystem.OnIgnited`, other players'
   `NetShotMirror.Blast`, the builder's range); `false` = nothing. Not scatter shells (no impact pool). Test
   `ModWeaponsTests.AModsImpactShowsWhereAMissileHits`.
+- **Several looks per weapon** (2026-12-01, Discord suggestion 2026-11-14, G628479's "A weapon has multiple visual
+  effects", with Camera-Guy's animated sprite sheets, random sheets, muzzle flashes turned in steps of 90 degrees and
+  colour over lifetime): a part's `"sprite"` may be a list (`Part.sprites`; the others built as extra quads on the
+  first's, `ModFxPart.variants`, one renderer enabled per `Restart`, at random or `"order": "cycle"` in turn, shared per
+  part name in a static table), `"sheet": [c, r]` (each copy's quads get their own mesh whose UVs show the frame: any
+  shader; `"fps"` loops from the shot, else once over `lifetime`, `"randomFrame"` a random frame / start; `FrameAt`),
+  `"randomRoll"` (a random multiple of it about the facing axis, added to `spin`), `"colorOverLife"` / `"alphaOverLife"`
+  (in place of `fade`) / `"sizeOverLife"` (samples spread over 0..1, `Sample` / `SampleRgb`, as the emitters'), and
+  `"emitters"` (a list, or a JSON file of `{ "emitters": [...] }`; `ModDeathFx.Build` once per part under an "emitters"
+  node of the part's root (the base's part wrapped in a new root, `WithEmitters`), whose ModFxPart restarts them per shot
+  with `Stop(StopEmitting)` + `Play` so a fast gun's sparks overlap, and holds the part for their life (`holdMs`, in
+  `MaxLength` / `RestartAll`); only emitters: a root of particles alone (`Part.EmittersOnly`); light emitters left out with
+  a warning). Unity serializes null arrays as empty ones through `Instantiate`: the part's checks go by length. Builder:
+  the sprite part's "More sprites…", "In turn", sheet columns / rows, fps, random frame, random turn (no curves or emitters).
+  Tests `ModWeaponsTests` (parse, refusals, emitters alone / on the original's part, turns / roll / frames). Checked in Play
+  mode on a mod gun in a sandbox data folder: the muzzle's two sprites alternated, rolls were multiples of 90, the sheet's
+  first frame UVs (0, 0)-(0.5, 1), 12 particles per shot (24 after a second within their life), the impact a particles-only
+  root, its light emitter warned. Not seen fired in flight.
 - **Weapon effects** (2026-11-01, the user's request: the Weapon fx kind adds whole effects and changes a game weapon's):
   `weaponfx.json` (`ModContent.WeaponEffectsFile`, `ModWeapons.Effects`): { "id", "name", "base", the fx fields }, keyed
   "mod id:id"; an item takes one with items.json `"fx": "<id>"` / `"<mod id>:<id>"` (`ParseEffect`: `File` is weaponfx.json
@@ -92,8 +110,8 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   item's `*_ship_mounted` model and its `TurretCore.MuzzleUnits` / `ShotOffsetUnits`); `scale` / `offset` on both. Fx parts:
   `"model": "gof2:<name>"` (`GameModel`; with `texture` the meshes get copies for the white vertex colours, the game's
   own mesh assets untouched); also `"gof2:bra"` / `"gof2:beer"`, the ending's single-mesh props without an assembly, from
-  `StoryAssets.menuStatics`, `GameModels.Prop`: the community's exploding bra, `Modding/Examples/exploding_bra`, a
-  Fireworks-based bomb with the bra as its projectile). Mod Builder: **+ New ship on a game model** and the Ship tab's **Game model…**
+  `StoryAssets.menuStatics`, `GameModels.Prop`: the base game's Exploding Bra flies the bra, see "Exploding Bra" in
+  docs/notes/weapons.md). Mod Builder: **+ New ship on a game model** and the Ship tab's **Game model…**
   (`PickGameShip`, `NewShipOnGameModel` / `UseGameShipModel`, `ProjectShip.UseGameModel`: the model ship's stats, slots,
   race and hardpoints copied, the file-model fields dropped, no box-guessed first hardpoints (`NeedsLayout` false; the
   builder had put two guns, a secondary and an engine over the copied set), no auto hangar height or rendered icon; the
@@ -176,6 +194,10 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   The builder's station page has "Music in its orbit" (`ProjectStation.SpaceMusic`); battleMusic stays JSON only.
   Test `ModBattleMusicTests.AStationsOrbitMusicBeatsItsSystems`. Not heard in game. All tracks load
   (kept compressed) when the mods change; the menu's Leave waits for `ModMusic.Ready` too.
+- **A track's pool** (2026-12-01, a Discord request "replace a track with several, at random"): `music/<name>/*.*` are
+  that name's tracks beside `music/<name>.*` (`ModMusic.PoolName`); `ModMusic.Track` / `Replace` pick one at random at each
+  call, so every music start rolls again. A looping track loops the same pick until the music changes (no "next random"
+  at the loop's end). Test `ModAudioNamesTests.AMusicFolderIsOneTracksPool`.
 - **One clip per audio file** (`ModAudio.Load`'s cache, 2026-10-30): music, sounds, voices, ship and weapon sounds share it;
   a new mod revision reads only files whose date / size changed (a zip mod: the zip's), and `ModAudio.Sweep` destroys the
   clips of changed or gone files and of mods turned off; a load ending after its file changed is dropped. Nobody else

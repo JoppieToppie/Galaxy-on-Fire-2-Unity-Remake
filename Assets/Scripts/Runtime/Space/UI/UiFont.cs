@@ -49,6 +49,7 @@ namespace GoF2Remake.UI
         static string automaticFamily;
         static readonly Dictionary<string, FontAsset> assets = new Dictionary<string, FontAsset>();
         static string[] systemNames;
+        static readonly Dictionary<string, string> systemFiles = new Dictionary<string, string>();
         static bool pendingDone;
 
         public struct Choice { public string key, name; }
@@ -64,6 +65,7 @@ namespace GoF2Remake.UI
             automaticFont = null;
             automaticFamily = null;
             systemNames = null;
+            systemFiles.Clear();
             assets.Clear();
             choices = null;
             Problem = null;
@@ -331,8 +333,37 @@ namespace GoF2Remake.UI
             return FontAsset.CreateFontAsset(font, PointSize, Padding, GlyphRenderMode.SDFAA, Atlas, Atlas, AtlasPopulationMode.Dynamic, true);
         });
 
-        static FontAsset FromSystem(string family, string style) => Cached("system:" + family + " - " + style, () =>
-            FontAsset.CreateFontAsset(family, style, PointSize));
+        /// <summary>An installed face, from its file when one is found: the asset made by name (DynamicOS) of some faces
+        /// draws nothing (Calibri Bold, 7000.0a22: every bold text blank while Calibri Regular and Arial Bold drew), the
+        /// same face from its file draws.</summary>
+        static FontAsset FromSystem(string family, string style)
+        {
+            string path = SystemFile(family, style);
+            return path != null ? FromFile(path) : Cached("system:" + family + " - " + style, () => FontAsset.CreateFontAsset(family, style, PointSize));
+        }
+
+        /// <summary>The installed file of a face: the files named like the family (its first four letters, "calibrib.ttf"),
+        /// each read for its family and style; null when none is it (a .ttc's later faces, a file named otherwise).</summary>
+        static string SystemFile(string family, string style)
+        {
+            string key = family + " - " + style;
+            if (systemFiles.TryGetValue(key, out var found)) return found;
+            string stem = family.Replace(" ", "");
+            stem = stem.Substring(0, Math.Min(4, stem.Length));
+            string[] paths;
+            try { paths = Font.GetPathsToOSFonts() ?? Array.Empty<string>(); }
+            catch (Exception) { paths = Array.Empty<string>(); }
+            foreach (var path in paths)
+            {
+                if (!Path.GetFileName(path).StartsWith(stem, StringComparison.OrdinalIgnoreCase)) continue;
+                if (FontEngine.LoadFontFace(path) != FontEngineError.Success) continue;
+                var face = FontEngine.GetFaceInfo();
+                if (string.Equals(face.familyName, family, StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(face.styleName, style, StringComparison.OrdinalIgnoreCase)) { found = path; break; }
+            }
+            systemFiles[key] = found;
+            return found;
+        }
 
         static FontAsset Cached(string key, Func<FontAsset> make)
         {

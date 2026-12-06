@@ -75,6 +75,7 @@ namespace GoF2Remake.UI
             box = new VisualElement { name = "squad", pickingMode = PickingMode.Ignore };
             box.AddToClassList("squad");
             box.EnableInClassList("squad--flight", !hangar);   // under the flight HUD's Multiplayer / Distress call column
+            box.EnableInClassList("squad--station", hangar);   // under the credits, the cargo and the level (.station-funds)
             if (sheet != null) box.styleSheets.Add(sheet);
             squadPanel = Panel(out squadHeader, out squadBody, () => { squadCollapsed = !squadCollapsed; squadKey = ""; });
             box.Add(squadPanel);
@@ -267,7 +268,10 @@ namespace GoF2Remake.UI
             if (members.Count <= 1) { squadKey = ""; return; }
             var sb = new StringBuilder(squadCollapsed ? "c" : "o");
             foreach (var m in members) sb.Append('|').Append(m.OwnerClientId).Append(m.DisplayName).Append(Where(m)).Append(m.Distress);
-            sb.Append('|').Append(NetDistress.Active).Append(NetPlayer.Local != null && NetPlayer.Local.InSpace).Append('|').Append(NetFollow.Following);
+            sb.Append('|').Append(NetDistress.Active).Append(NetPlayer.Local != null && NetPlayer.Local.InSpace).Append('|').Append(NetFollow.Following)
+              .Append('|').Append(NetPlayer.Local != null ? NetPlayer.Local.GunnerOf : 0);
+            foreach (var p in NetPlayer.All) if (p != null && p.GunnerOf != NetGunner.None) sb.Append('|').Append(p.GunnerOf).Append(':').Append(p.GunnerTurret);
+            foreach (var m in members) sb.Append('|').Append(m.TurretItem).Append(m.InHangar);
             string key = sb.ToString();
             if (key != squadKey)
             {
@@ -284,16 +288,37 @@ namespace GoF2Remake.UI
                     name.AddToClassList("squad-name");
                     if (m.Distress) name.style.color = new Color(1f, 0.4f, 0.35f);
                     row.Add(name);
+                    // The member's buttons in one row under the bars (they stacked full width between the name and the place).
+                    var actions = new VisualElement();
+                    actions.AddToClassList("squad-actions");
                     // A call for help: the others' Help (the fastest way there), the local player's own call / end.
                     var caller = m;
                     if (!m.IsOwner && m.Distress)
-                        row.Add(MakeButton(Localization.Extra("mpHelpButton", "Help"), () => { string msg = NetDistress.Help(caller); if (!string.IsNullOrEmpty(msg)) NetChat.Notice(msg); squadKey = ""; }, "squad-button--accept"));
+                        actions.Add(MakeButton(Localization.Extra("mpHelpButton", "Help"), () => { string msg = NetDistress.Help(caller); if (!string.IsNullOrEmpty(msg)) NetChat.Notice(msg); squadKey = ""; }, "squad-button--accept"));
                     // Follow them from orbit to orbit (NetFollow), or stop.
-                    if (!m.IsOwner)
-                        row.Add(MakeButton(NetFollow.IsFollowing(m) ? Localization.Extra("mpUnfollowButton", "Stop following") : Localization.Extra("mpFollowButton", "Follow"),
+                    if (!m.IsOwner && !NetGunner.Aboard)
+                        actions.Add(MakeButton(NetFollow.IsFollowing(m) ? Localization.Extra("mpUnfollowButton", "Stop following") : Localization.Extra("mpFollowButton", "Follow"),
                                            () => { string msg = NetFollow.Toggle(caller); if (!string.IsNullOrEmpty(msg)) NetChat.Notice(msg); squadKey = ""; }, NetFollow.IsFollowing(m) ? null : "squad-button--accept"));
-                    if (m.IsOwner && (m.InSpace || NetDistress.Active))
-                        row.Add(MakeButton(NetDistress.Active ? Localization.Extra("mpDistressEnd", "End the call") : Localization.Extra("mpDistressCall", "Distress call"),
+                    // Their gunner seats (NetGunner): one button a free gun turret ("Turret N" with several), both docked at one
+                    // station; or leave the seat (anywhere).
+                    bool seated = NetPlayer.Local != null && NetPlayer.Local.GunnerOf == m.OwnerClientId;
+                    if (!m.IsOwner && seated && NetPlayer.Local.InHangar)   // left only in a hangar
+                        actions.Add(MakeButton(Localization.Extra("mpGunnerLeaveButton", "Leave turret"),
+                                           () => { NetGunner.Toggle(null); squadKey = ""; }, null));
+                    else if (!m.IsOwner && m.InHangar && NetPlayer.Local != null && NetPlayer.Local.InHangar && m.Station == NetPlayer.Local.Station
+                             && NetPlayer.Local.GunnerOf == NetGunner.None)
+                    {
+                        var seats = NetGunner.GunTurretMounts(m);
+                        for (int i = 0; i < seats.Count; i++)
+                        {
+                            if (NetGunner.Manned(m, seats[i])) continue;
+                            int number = i + 1;
+                            actions.Add(MakeButton(seats.Count == 1 ? Localization.Extra("mpGunnerButton", "Gunner") : string.Format(Localization.Extra("mpGunnerTurretButton", "Turret {0}"), number),
+                                               () => { string msg = NetGunner.Toggle(caller, number); if (!string.IsNullOrEmpty(msg)) NetChat.Notice(msg); squadKey = ""; }, "squad-button--accept"));
+                        }
+                    }
+                    if (m.IsOwner && !NetGunner.Aboard && (m.InSpace || NetDistress.Active))
+                        actions.Add(MakeButton(NetDistress.Active ? Localization.Extra("mpDistressEnd", "End the call") : Localization.Extra("mpDistressCall", "Distress call"),
                                            () => { NetChat.Notice(NetDistress.Toggle()); squadKey = ""; }, NetDistress.Active ? null : "squad-button--leave"));
                     var where = new Label(Where(m));
                     where.AddToClassList("squad-where");
@@ -305,9 +330,10 @@ namespace GoF2Remake.UI
                     armorFill.AddToClassList("squad-bar-armor");
                     hullFill.parent.Add(armorFill);
                     bars[m.OwnerClientId] = (shieldFill, armorFill, hullFill);
+                    if (actions.childCount > 0) row.Add(actions);
                     squadBody.Add(row);
                 }
-                squadBody.Add(MakeButton(Localization.Extra("mpLeaveSquad", "Leave squad"), NetSquad.Leave, "squad-button--leave"));
+                if (!NetGunner.Aboard) squadBody.Add(MakeButton(Localization.Extra("mpLeaveSquad", "Leave squad"), NetSquad.Leave, "squad-button--leave"));
             }
             foreach (var m in members)
                 if (bars.TryGetValue(m.OwnerClientId, out var b))

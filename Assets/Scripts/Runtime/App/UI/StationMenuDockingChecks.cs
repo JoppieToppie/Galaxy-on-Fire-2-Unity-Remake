@@ -22,8 +22,9 @@ namespace GoF2Remake.UI
         /// and a board boss's ship on sale at Quineros (107, 3232).</summary>
         bool CheckWanted()
         {
-            // (remake mods' criminals are on their boards in free play too: WantedBoard keeps the game's off there)
-            if (wantedChecked || level == null || level.Station == null || (Session.FreePlay && !level.Database.Wanted.Exists(w => w.IsMod))) return false;
+            // (remake mods' criminals are on their boards in free play too: WantedBoard keeps the game's off there; so are the
+            // made-up ones of the remake option "Reworked Most Wanted", WantedHunt)
+            if (wantedChecked || level == null || level.Station == null || (Session.FreePlay && !WantedHunt.On && !level.Database.Wanted.Exists(w => w.IsMod))) return false;
             wantedChecked = true;
             var db = level.Database;
             int station = level.Station.index;
@@ -463,6 +464,7 @@ namespace GoF2Remake.UI
             int race = sys != null ? sys.raceId : -1;
             if (st == 100 || st == 101 || st == 108 || level.Station.system == 25 || race < 0 || race > 3 || PirateBases.StationHasBase(st)) return false;
             if (!Session.FreePlay && Session.CampaignMission == 0x30) return false;
+            if (Story.SkipsDockingFine(st, level.Station.system)) return false;   // ModStation+0xd4: the Supernova story's dockings
             // Remake, multiplayer (players' feedback 2026-10-22): a station the pilot's own faction holds never fines them;
             // its fighters already count them as friends (NpcShip.TerritoryToLocal).
             if (GoF2Remake.Multiplayer.NetFactionsClient.LocalHolds(st)) return false;

@@ -1,0 +1,19 @@
+{
+  "id": "vargo",
+  "speaker": "pirate male Vargo Ruz",
+  "lang": "nl",
+  "name": "Vargo Ruz",
+  "bio": "Runde de halve onderwereld van Weymire tot zijn partner Dace Morrow hem acht jaar geleden aan de Terraanse marine verkocht. Weer terug aan zijn hoektafel op Himo, met een schaal pistaches en een kasboek waarin elke schuld staat.",
+  "greetings": [
+    "Ga zitten, piloot. Niet die stoel, die daar. Ik zie graag de deur. Goed, wie heeft je gestuurd, en wat ben je ze schuldig?",
+    "Ah, mijn vriend van de race. Pistache? Ga je gang, ze zijn betaald. Alles aan deze tafel wordt betaald, uiteindelijk.",
+    "Daar is de piloot die mijn lading niet kwijtraakt. Ga zitten. Het huis is vanavond in een gulle bui.",
+    "Partner. Pas op de doppen, ik tel ze. Tamsin zegt dat jij de enige van ons bent die 's nachts slaapt. Dat vind ik verdacht.",
+    "Je liep binnen en de hele bar viel stil. Acht jaar heb ik op die stilte gewacht, en nu is ze voor jou. Ga zitten, partner, de goede stoel.",
+    "Familie. Er is een plek aan deze tafel met jouw naam erin gekrast. Dat heb ik zelf gedaan, met het oude mes van Dace. Alles is een schuld, en ik zal jou nooit helemaal afbetalen."
+  ],
+  "listIntro": "Dit staat er in het kasboek. Kies een pagina. Elke betaalt, en elke kost iemand iets. Bij voorkeur Dace.",
+  "noJobs": "Het kasboek is stil vanavond. Neem een pistache, drink iets, kom terug als het huis een hand te delen heeft.",
+  "busy": "Je hebt al een kaart van mij in handen. Speel die eerst uit. Ik hou niet van losse eindjes; die worden stroppen.",
+  "farewell": "Ga voorzichtig. Alles is een schuld, en ik zou de jouwe niet graag uit een wrak innen."
+}

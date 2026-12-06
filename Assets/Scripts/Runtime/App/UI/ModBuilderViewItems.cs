@@ -209,6 +209,10 @@ namespace GoF2Remake.UI
             else Note(itemPage, T("mbStatsNote", "Times in ms, speeds in game units per ms (20 = 1 m); range = speed x lifetime."));
 
             BuildExtraStats(it, original);
+            if (original.categoryId == 9)
+                ShieldLookFields(itemPage, () => it.Json["shieldLook"] as Newtonsoft.Json.Linq.JObject, o => { if (o == null) it.Json.Remove("shieldLook"); else it.Json["shieldLook"] = o; },
+                                 it.LocalId ?? "item" + it.OverrideIndex, ItemEdited, BuildItemPage,
+                                 T("mbShieldLookItemNote", "Shown round any ship with this shield mounted, in place of the ship's own look."));
             if (original.categoryId == 8 && !it.TakesLook) BuildTurretModel(it);
             if (original.TypeId <= 2) BuildLook(it, original);
 
@@ -267,6 +271,8 @@ namespace GoF2Remake.UI
                 Add(16, 0, 0, 1, T("mbStatNoteAuto", "An automatic turret fires at hostiles by itself; else the player aims it."), true);
                 Add(17, 100, 1, 1000, T("mbStatNoteTurn", "How fast it turns (100 = the game's standard turrets)."));
                 Add(109, (int)Flight.PlayerTurret.AutoRangeUnits, 1000, 1000000, T("mbStatNoteRange", "How far an automatic turret looks for targets (20 = 1 m)."));
+                Add(Flight.Gun.ScatterShotsAttr, 0, 0, 1, T("mbStatNoteScatter", "Fires scatter shells: they burst near a ship and hurt all in Blast radius."), true);
+                Add(14, 0, 0, 100000);   // the scatter shells' reach (the scatter guns 2800-6300)
             }
             if (item.categoryId == 19)
             {

@@ -38,6 +38,7 @@ namespace GoF2Remake.Multiplayer
             if (delta < 0 && done < -delta)
                 ItemRefusedRpc(station, item, price, -delta - done, RpcTarget.Single(client, RpcTargetUse.Temp));
             if (delta < 0 && vatUnits > 0 && NetProfiles.Enabled) NetFactions.OnPurchase(client, station, item, price, vatUnits);   // a faction station's VAT
+            if (delta > 0) NetWorld.OnSold(client, station, item, delta);   // an operation's delivery goal
             dirtyStock.Add(station);
         }
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]

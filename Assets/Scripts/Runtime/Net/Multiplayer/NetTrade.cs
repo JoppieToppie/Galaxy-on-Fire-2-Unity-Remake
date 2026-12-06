@@ -248,6 +248,7 @@ namespace GoF2Remake.Multiplayer
         /// <summary>'client''s game paid its offer (or couldn't).</summary>
         internal static void Paid(ulong client, int id, bool ok)
         {
+            if (id >= NetWorld.MarketIdBase) { NetWorld.MarketPaid(client, id, ok); return; }   // a market order's payment
             if (failed.TryGetValue(id, out var gone) && gone.Has(client))
             {
                 // Paid after the trade had already failed: it goes back.

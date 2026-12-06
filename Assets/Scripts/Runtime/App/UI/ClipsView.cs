@@ -20,7 +20,7 @@ namespace GoF2Remake.UI
     public sealed class ClipsView
     {
         const float ArmSeconds = 4f;
-        static readonly string[] SettingIds = { "recordResolution", "recordFrameRate", "recordQuality", "recordSound", "recordInterface", "recordIndicator" };
+        static readonly string[] SettingIds = { "recordResolution", "recordAspect", "recordFrameRate", "recordQuality", "recordSound", "recordInterface", "recordIndicator" };
 
         readonly VisualElement root, backdrop, list, actions, settings;
         readonly Label where, status;
@@ -51,7 +51,7 @@ namespace GoF2Remake.UI
             var w = window.style;
             w.width = Length.Percent(92); w.maxWidth = 1500;
             w.height = Length.Percent(90);
-            w.backgroundColor = new Color(0.016f, 0.04f, 0.07f, 0.97f);
+            w.backgroundColor = new Color(0.016f, 0.04f, 0.07f, 1f);   // (opaque: at 0.97 a menu behind it stayed readable)
             w.borderTopWidth = w.borderBottomWidth = w.borderLeftWidth = w.borderRightWidth = 1;
             w.borderTopColor = w.borderBottomColor = w.borderLeftColor = w.borderRightColor = new Color(0.24f, 0.78f, 1f, 0.35f);
             w.paddingLeft = w.paddingRight = 24; w.paddingTop = 18; w.paddingBottom = 16;

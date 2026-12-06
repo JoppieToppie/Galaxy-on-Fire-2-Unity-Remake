@@ -41,13 +41,18 @@ namespace GoF2Remake.Flight
         static readonly Dictionary<(GameObject, Material, bool), Stack<Part>> freeParts = new Dictionary<(GameObject, Material, bool), Stack<Part>>();
         static readonly Stack<Explosion> freeRoots = new Stack<Explosion>();
         static Transform pool;   // inactive holder in the active scene; null again once its scene is gone
+        // Camera.main and its ChaseCamera, looked up once a frame for all the explosions.
+        static Camera cam;
+        static ChaseCamera chase;
+        static int camFrame = -1;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { freeParts.Clear(); freeRoots.Clear(); pool = null; }
+        static void ResetStatics() { freeParts.Clear(); freeRoots.Clear(); pool = null; cam = null; chase = null; camFrame = -1; }
 
         readonly List<Transform> lookAt = new List<Transform>();
         readonly List<Part> parts = new List<Part>();
         float lengthMs = 4500f, ageMs;
+        float lightScale = 1f;   // the spawn's scale, for its light (FxLights)
         bool rumble = true;
         int serial;
 
@@ -75,6 +80,7 @@ namespace GoF2Remake.Flight
             e.transform.position = position;
             e.lengthMs = 0f;
             e.ageMs = 0f;
+            e.lightScale = scale;
             float speed = 1f;
             switch (type)
             {
@@ -225,13 +231,23 @@ namespace GoF2Remake.Flight
         void LateUpdate()
         {
             ageMs += Time.deltaTime * 1000f;
-            var cam = Camera.main;
+            // Remake option (Settings.FxLights): the blast lights what is near it, fading over its first 1.5 s.
+            if (FxLights.On && ageMs < 1500f)
+            {
+                float k = 1f - ageMs / 1500f;
+                FxLights.Add(transform.position, new Color(1f, 0.6f, 0.3f), Mathf.Clamp(60f * lightScale, 20f, 400f), 6f * k * k);
+            }
+            if (camFrame != Time.frameCount || cam == null)
+            {
+                cam = Camera.main;
+                chase = cam != null ? cam.GetComponent<ChaseCamera>() : null;
+                camFrame = Time.frameCount;
+            }
             if (cam != null) foreach (var t in lookAt) if (t != null) t.rotation = cam.transform.rotation;   // "_lookat" meshes
             if (rumble && cam != null && ageMs < RumbleMs)
             {
                 float d = (cam.transform.position - transform.position).magnitude / M;
                 float p = (1f - Mathf.Min(d, RumbleRange) / RumbleRange) * (1f - ageMs / RumbleMs);
-                var chase = cam.GetComponent<ChaseCamera>();
                 if (chase != null) chase.Rumble(p);
             }
             if (ageMs >= lengthMs + 200f) Release();

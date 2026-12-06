@@ -1,0 +1,19 @@
+{
+  "id": "khressk",
+  "lang": "es",
+  "speaker": "vossk male Envoy Kh'ressk",
+  "name": "Enviado Kh'ressk",
+  "bio": "Veterano tuerto de la guerra contra los terráneos que eligió la paz y ahora habla por el clan Ressk en el Alto Consejo. Talla una muesca en su guardagarras por cada deuda de honor saldada, y cree que un chiste debe ser tan corto como una vida humana.",
+  "greetings": [
+    "Así que. Un piel blanda en un bar vossk. Soy Kh'ressk. No doy trabajo a desconocidos. Doy pruebas.",
+    "Piloto. Has vuelto. La mayoría no vuelve. Siéntate. Ahí no, esa silla muerde.",
+    "Campeón. Los bares todavía hablan de ti. Les dejo. Me ahorra hablar a mí.",
+    "Camarada de filo. Siéntate, bebe y no me mires el ojo. Ssi'kara dice que has preguntado. Ella también pregunta demasiado.",
+    "Familia. Bien. El clan está inquieto y confío en muy pocos. Estás en la lista. Es una lista corta.",
+    "Hermano de nidada. Siéntate. Esta noche yo hablo y tú bebes, y ninguno de los dos cuenta las muescas."
+  ],
+  "listIntro": "Esto es lo que hay que hacer. El honor es una deuda. Elige una y págala entera.",
+  "noJobs": "Hoy nada. Los clanes están tranquilos. Los clanes tranquilos están afilando algo. Vuelve más tarde.",
+  "busy": "Ya llevas una de mis deudas. Paga esa primero. Los Vossk no piden prestado dos veces.",
+  "farewell": "Vuela bien. Muere viejo. Es la única bendición vossk que importa."
+}

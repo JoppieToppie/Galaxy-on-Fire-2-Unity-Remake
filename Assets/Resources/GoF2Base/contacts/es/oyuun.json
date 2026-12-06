@@ -1,0 +1,19 @@
+{
+  "id": "oyuun",
+  "lang": "es",
+  "speaker": "midorian female Mother Oyuun",
+  "name": "Madre Oyuun",
+  "bio": "Cirujana de campaña midoriana de la vieja guerra que ahora dirige el Hogar, una red de ayuda de hospitales, orfanatos y ténderes para las colonias exteriores. Sirve té a todo el mundo, llama «criatura» a todo el mundo y guarda un collar con una cuenta por cada nave que no pudo traer a casa.",
+  "greetings": [
+    "Siéntate, criatura. Primero el té, luego el trabajo. Esa es la norma de esta casa. Hm. Tus ojos están contando mis créditos. Ya veremos.",
+    "Ah, has vuelto. Bien. Esta mañana serví dos tazas, y odio desperdiciar el té.",
+    "Ahí estás. Siéntate en la silla buena, no en esa, que cojea. Mi collar de cuentas no ha crecido desde que empezaste a volar para mí.",
+    "Mis manos. Sí, así te llamo ahora. A mí me tiemblan demasiado para este trabajo; a ti no. Siéntate y cuéntamelo todo.",
+    "Socio. He dejado de contar las tazas que te sirvo, y en Mido así es como sabemos que alguien es de la familia.",
+    "Familia del Hogar. Esa silla es tuya, para siempre. No cojea. Lo he comprobado. Siéntate, y deja que una anciana se sienta orgullosa de ti."
+  ],
+  "listIntro": "Las colonias siempre están enfermas de algo. Esto es lo que arde, se rompe o tose hoy. Elige con delicadeza.",
+  "noJobs": "Hoy nada, criatura. Los días tranquilos son raros, así que bébete el té despacio y no tientes al universo.",
+  "busy": "Ya llevas a uno de mis enfermos, criatura. Termina eso primero. Un paciente cada vez, así es como los mantenemos vivos.",
+  "farewell": "Ve con cuidado. Los créditos se cuentan. Las vidas se recuerdan."
+}

@@ -272,6 +272,15 @@ namespace GoF2Remake.UI
             e.style.top = topLeft.y;
         }
 
+        /// <summary>Place for what moves every frame (the knob, the throttle gauge): by its translate on left / top 0, which
+        /// changes only its transform; left / top ran the panel's layout every frame. Equal left / top writes are skipped.</summary>
+        static void Move(VisualElement e, Vector2 topLeft)
+        {
+            e.style.left = 0f;
+            e.style.top = 0f;
+            e.style.translate = new Translate(topLeft.x, topLeft.y);
+        }
+
         static void Show(VisualElement e, bool on)
         {
             var d = on ? DisplayStyle.Flex : DisplayStyle.None;
@@ -382,7 +391,7 @@ namespace GoF2Remake.UI
             var p = layer.WorldToLocal(panelPosition);
             var d = Vector2.ClampMagnitude((Vector2)p - stickCentre, StickTravel);
             Stick = new Vector2(d.x, -d.y) / StickTravel;
-            Place(knob, stickCentre + d - new Vector2(90.5f, 90.5f));
+            Move(knob, stickCentre + d - new Vector2(90.5f, 90.5f));
         }
 
         void ReleaseStick()
@@ -397,7 +406,7 @@ namespace GoF2Remake.UI
         {
             stickCentre = centre;
             Place(stickBase, centre - new Vector2(145f, 145f));
-            Place(knob, centre - new Vector2(90.5f, 90.5f));
+            Move(knob, centre - new Vector2(90.5f, 90.5f));
         }
 
         /// <summary>Touches on no control (MGame::OnTouchBegin with no HUD element, camera 0 / 1): the throttle drag and the
@@ -766,7 +775,7 @@ namespace GoF2Remake.UI
 
             Place(stickArea, stickHome - new Vector2(StickHitX, StickHitY));
             Place(stickBase, stickCentre - new Vector2(145f, 145f));
-            if (stickPointer < 0) Place(knob, stickCentre - new Vector2(90.5f, 90.5f));
+            if (stickPointer < 0) Move(knob, stickCentre - new Vector2(90.5f, 90.5f));
             Place(cluster, bg);
             Place(fire, firePos - new Vector2(99f, 99f));
             Place(arrow, firePos - new Vector2(67f, 64f));
@@ -889,14 +898,15 @@ namespace GoF2Remake.UI
             float a = Mathf.Min(1f, Mathf.Min(gaugeMs, 2000f - gaugeMs) / 500f);
             float thrust = Mathf.Clamp01(GetThrust());
             float fh = Mathf.Round(83f * thrust);
-            Place(gauge, new Vector2(f.crosshair.x - 81f, f.crosshair.y + 83f - fh));
+            Move(gauge, new Vector2(f.crosshair.x - 81f, f.crosshair.y + 83f - fh));
+            // A clipping window over the fill, not scalable: its height (and the fill's top) change only with the throttle.
             gauge.style.height = fh;
             gaugeFill.style.top = fh - 83f;
             gauge.style.opacity = a;
             // Whole percent, cut like the original, past float error: the wheel's 0.1 steps leave 0.7 - 0.1 = 0.5999999,
             // which read 59 (a player's report: scrolling down went 69, 59, ...).
             gaugeText.text = Mathf.FloorToInt(thrust * 100f + 0.001f).ToString();
-            Place(gaugeText, new Vector2(f.crosshair.x - 61f, f.crosshair.y + 83f / 1.6f));
+            Move(gaugeText, new Vector2(f.crosshair.x - 61f, f.crosshair.y + 83f / 1.6f));
             gaugeText.style.opacity = a;
         }
     }

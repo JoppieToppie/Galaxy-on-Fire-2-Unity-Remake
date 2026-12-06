@@ -42,6 +42,8 @@
 // stand-in gun at the mount, aimed and shown in the turret view like the model's). A kit with a turret model (ModHardpoints)
 // shows that instead of the stand-in: its pivot turns, its gun tilts, the shots and the stream leave from its muzzle
 // (TurretCore.ForItemModel on it).
+// Remake, multiplayer (NetGunner): a squadmate in the gunner seat aims and fires it (Gunner, fed every frame while they sit):
+// the turret turns to their camera's direction and fires while they hold fire; no auto aim and no turret view meanwhile.
 // Remake, for mods: with missile defense mounted (equipment with "missileDefense", PointDefense) an auto turret turns to a
 // homing missile flying at the ship within that reach before its ship target, and its shots destroy it.
 
@@ -53,6 +55,7 @@ using UnityEngine.InputSystem;
 
 namespace GoF2Remake.Flight
 {
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]   // 'groupVersion' only counts up: nothing to reset
     public class PlayerTurret : MonoBehaviour
     {
         const float IdleStopMs = 500f;
@@ -82,6 +85,13 @@ namespace GoF2Remake.Flight
         IncomingMissiles.Missile missile;   // ... this one
         float missileFlightMs;      // ... its shot's flight time
         public bool InTurretView { get; private set; }
+        Vector3 gunnerAim;          // multiplayer's gunner seat: the aim (world direction) ...
+        bool gunnerFire;            // ... and the fire button, while gunnerFrame is this frame or the last
+        int gunnerFrame = -10;
+        /// <summary>Multiplayer (NetGunner): a squadmate's aim this frame; the turret is theirs while this comes every frame.</summary>
+        public void Gunner(Vector3 aimWorld, bool fire) { gunnerAim = aimWorld; gunnerFire = fire; gunnerFrame = Time.frameCount; }
+        /// <summary>A squadmate mans this turret now (Gunner came this frame or the last).</summary>
+        public bool Gunnered => Time.frameCount - gunnerFrame <= 1;
         public int Item { get; private set; } = -1;
         /// <summary>Remake: which slot-2 mount it sits on (0 = the first) and whether its base faces below the ship's horizon
         /// (WeaponMount.TurretHangs: the turret view's camera hangs under it, upright).</summary>
@@ -139,6 +149,7 @@ namespace GoF2Remake.Flight
                 t.Setup(it, fx, mounts[m], m, chase, shipIndex);
                 list.Add(t);
             }
+            groupVersion++;
             return list;
         }
 
@@ -153,14 +164,38 @@ namespace GoF2Remake.Flight
                     t.removed = true;
                     Destroy(t);
                 }
+            groupVersion++;
         }
 
         /// <summary>The turrets on this player's ship, in mount order.</summary>
         public static List<PlayerTurret> On(GameObject player)
         {
             var list = new List<PlayerTurret>();
-            if (player != null) foreach (var t in player.GetComponents<PlayerTurret>()) if (t != null && !t.removed) list.Add(t);
+            On(player, list);
             return list;
+        }
+
+        /// <summary>On without the allocations: 'into' is cleared and filled.</summary>
+        public static void On(GameObject player, List<PlayerTurret> into)
+        {
+            into.Clear();
+            if (player == null) return;
+            player.GetComponents(into);
+            into.RemoveAll(t => t == null || t.removed);
+        }
+
+        /// <summary>Bumped by AttachAll / RemoveAll: the turrets on a player changed (Group).</summary>
+        static int groupVersion;
+        readonly List<PlayerTurret> groupCache = new List<PlayerTurret>();
+        int groupSeen = -1;
+
+        /// <summary>On(gameObject) for Update, kept until turrets are attached or removed (or one is destroyed otherwise).</summary>
+        List<PlayerTurret> Group()
+        {
+            bool valid = groupSeen == groupVersion;
+            if (valid) foreach (var t in groupCache) if (t == null || t.removed) { valid = false; break; }
+            if (!valid) { On(gameObject, groupCache); groupSeen = groupVersion; }
+            return groupCache;
         }
 
         /// <summary>The turret the HUD and the camera talk about: the one in the turret view, else the first.</summary>
@@ -418,7 +453,8 @@ namespace GoF2Remake.Flight
             var group = On(gameObject);
             var firstAuto = group.Find(t => t.IsAuto);
             if (firstAuto != null && (!manualFirst || !group.Exists(t => !t.IsAuto))) { firstAuto.SetAuto(!firstAuto.AutoEnabled); return; }
-            var manual = group.FindAll(t => !t.IsAuto);
+            var manual = group.FindAll(t => !t.IsAuto && !t.Gunnered);   // a squadmate's turret (NetGunner) is skipped
+            if (manual.Count == 0 && group.Exists(t => t.Gunnered)) { group[0].Message?.Invoke(Localization.Extra("turretManned", "Another player is controlling this turret.")); return; }
             int at = manual.FindIndex(t => t.InTurretView);
             if (at < 0) { if (manual.Count > 0) manual[0].SetTurretView(true); }
             else if (at + 1 < manual.Count) manual[at + 1].SetTurretView(true);
@@ -445,6 +481,7 @@ namespace GoF2Remake.Flight
         }
 
         ObjectDocking docking;
+        Target self;   // GetComponent<Target>, fetched again while missing
 
         /// <summary>The guns are blocked, except by docking at an object: PlayerEgo::setTurretMode 0xa6a48 refuses only while
         /// mining (+0x1e4), steering the Liberator (+0x194) or for an auto turret (+0x180), so docked (the evacuations, the
@@ -467,6 +504,12 @@ namespace GoF2Remake.Flight
         /// one turret view at a time (entering this one leaves another's).</summary>
         public void SetTurretView(bool on)
         {
+            if (on && Gunnered)
+            {
+                var herald = On(gameObject);
+                (herald.Count > 0 ? herald[0] : this).Message?.Invoke(Localization.Extra("turretManned", "Another player is controlling this turret."));
+                return;
+            }
             if (on && (IsAuto || weapons == null || GunsBlocked || Time.timeScale <= 0f || Navigation.ConversationRuns)) return;
             if (InTurretView == on) return;
             if (on) foreach (var other in On(gameObject)) if (other != this && other.InTurretView) other.SetTurretView(false);
@@ -522,7 +565,7 @@ namespace GoF2Remake.Flight
             {
                 // The view key (V / D-pad up) is the camera button now: FreeLookCamera cycles standard / turret / free look.
                 // With several turrets the first manual / auto one answers the keys for all of them (Toggle / SetAuto).
-                var group = On(gameObject);
+                var group = Group();
                 if (viewAction.WasPressedThisFrame() && GetComponent<FreeLookCamera>() == null && group[0] == this)
                 {
                     Toggle(true);
@@ -530,12 +573,23 @@ namespace GoF2Remake.Flight
                 if (autoAction.WasPressedThisFrame() && IsAuto && group.Exists(t => !t.IsAuto)
                     && group.Find(t => t.IsAuto) == this) SetAuto(!AutoEnabled);
             }
-            bool dead = GetComponent<Target>() is Target me && !me.Alive;
+            if (self == null) self = GetComponent<Target>();
+            bool dead = self != null && !self.Alive;
             if (InTurretView && (GunsBlocked || dead)) SetTurretView(false);
             if (dead) { StopShooting(); core.SetAnimating(false); core.Tick(dtMs, Target.All, null); return; }
 
             bool fire = false;
-            if (!halted && InTurretView)
+            if (Gunnered && InTurretView) SetTurretView(false);
+            if (Gunnered)
+            {
+                defending = false;
+                if (!halted && gunnerAim.sqrMagnitude > 0.5f)
+                {
+                    core.StepToward(GunPosition + gunnerAim.normalized * 2000f, dtMs);   // the far point along their view
+                    fire = gunnerFire && !IsCollector;
+                }
+            }
+            else if (!halted && InTurretView)
             {
                 // A hanging turret's own axes point the other way round than its upright view's: mirror the stick.
                 var stick = ship != null ? ship.SteerInput : Vector2.zero;
@@ -549,12 +603,12 @@ namespace GoF2Remake.Flight
                 fire = weapons != null && weapons.FireHeld && !IsCollector;   // a collector collects by aiming (GasCloudField)
                 if (IsCollector) core.SetAnimating(true);
             }
-            else if (!halted && IsAuto && AutoEnabled && GetComponent<Target>() is Target self && self.Alive)
+            else if (!halted && IsAuto && AutoEnabled && self != null && self.Alive)
                 fire = DefenseAim(dtMs) ?? AutoAim(dtMs);
             else defending = false;
 
             // Bullets from the gun + R * (0, 0, 300) (48: x +-80 alternating, 181: z -300), TurretCore.Fire.
-            if (fire && core.Fire() >= 0)
+            if (fire && core.Fire(gun.missiles ? MissileLock() : null) >= 0)
             {
                 if (defending) PointDefense.Claim(missile, missileFlightMs);   // this shot destroys it when it arrives
                 bool starting = loop != null && (!loop.isPlaying || !loop.loop);
@@ -600,9 +654,27 @@ namespace GoF2Remake.Flight
         {
             var t = picking.Update(dtMs, Target.All, transform.position);
             if (t == null) return false;
-            bool aligned = core.StepToward(picking.LeadPoint(t, GunPosition, gun.speedUnitsPerMs, gun.lifetimeMs), dtMs);
+            var lead = picking.LeadPoint(t, GunPosition, gun.speedUnitsPerMs, gun.lifetimeMs);
+            bool aligned = core.StepToward(lead, dtMs);
             if (aim.LimitHit || aligned && core.Blocked) { picking.LimitHit(dtMs); return false; }   // (its own hull in the way: another target)
-            return aligned;
+            return aligned && !FriendInLine(GunPosition, lead, t, self, Target.All);
+        }
+
+        /// <summary>Remake (Discord suggestions 2026-12-01): an auto turret holds its fire while a ship that isn't hostile (a
+        /// wingman, a neutral, a friend) is between its gun and the point it shoots at. handleAutoTurret fires whenever it is
+        /// aligned, so its shots hit whoever crossed the line, and the friendly fire turned those ships against the player.
+        /// Squadmates (playerProof) are skipped: the shots pass through them.</summary>
+        public static bool FriendInLine(Vector3 gun, Vector3 aim, Target target, Target self, IReadOnlyList<Target> all)
+        {
+            for (int i = 0; i < all.Count; i++)
+            {
+                var t = all[i];
+                if (t == null || t == target || t == self || !t.isShip || t.hostileToPlayer || t.playerProof
+                    || !t.Alive || !t.isActiveAndEnabled) continue;
+                // radius is the hit cube's half size: 1.5x reaches most of its corners
+                if (Gun.DistanceToSegment(t.transform.position, gun, aim) <= t.radius * 1.5f) return true;
+            }
+            return false;
         }
 
 

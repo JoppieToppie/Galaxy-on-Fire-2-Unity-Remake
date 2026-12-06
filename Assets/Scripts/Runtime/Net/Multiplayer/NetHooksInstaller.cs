@@ -33,6 +33,12 @@ namespace GoF2Remake.Multiplayer
                 return nm != null && nm.IsListening ? nm.ServerTime.Time : -1;
             };
 
+            // The multiplayer career (Data.Career, NetCareer) and the world director (NetWorld).
+            NetSession.UtcProvider = () => NetState.Instance != null ? NetState.Instance.UtcNow : -1;
+            GameHooks.WingmatesNearby = NetCareer.MatesInOrbit;
+            GameHooks.CareerDeed = NetCareer.OnDeed;
+            GameHooks.RenownBonus = () => NetWorldClient.RenownBonus;
+
             GameHooks.SquadAcceptRefusal = NetMissions.AcceptRefusal;
             GameHooks.MissionAccepted = NetMissions.OnAccepted;
             GameHooks.MissionShared = NetMissions.Share;
@@ -104,6 +110,7 @@ namespace GoF2Remake.Multiplayer
             SpaceHooks.PeersProvider = () => NetPlayer.All;
             SpaceHooks.LocalPeerProvider = () => NetPlayer.Local;
             SpaceHooks.InterceptMirrorShot = NetPlayer.InterceptMirrorShot;   // point defense (PointDefense)
+            SpaceHooks.GateJumped = NetPlayer.AnnounceGateJump;   // an NPC through the gate (TrafficGate)
             SpaceHooks.ProxiesProvider = () => Object.FindObjectsByType<NetProxy>();
             SpaceHooks.CratesProvider = () => Object.FindObjectsByType<NetCrate>();
             SpaceHooks.SharedOrbitProvider = () => NetGame.Active ? NetOrbit.Current : null;
@@ -118,6 +125,8 @@ namespace GoF2Remake.Multiplayer
                 if (s != null && s.IsSpawned) s.SiegeWonRpc(station);
             };
             SpaceHooks.PirateSightingDone = (id, killer) => NetState.Instance?.PirateSightingDoneRpc(id, killer);
+            SpaceHooks.RandomEventSpotted = (station, id) => NetState.Instance?.RandomEventSpottedRpc(station, id);
+            SpaceHooks.RandomEventDone = (station, id, pay, pilots) => NetState.Instance?.RandomEventDoneRpc(station, id, pay, pilots);
             SpaceHooks.WreckHacked = (station, name) =>
             {
                 if (EventHost.Local) EventRunner.OnWreckHacked(LocalPilot.Instance, station, name);
@@ -147,14 +156,16 @@ namespace GoF2Remake.Multiplayer
             SpaceHooks.DistressArrival = NetDistress.ArrivalNear;
             SpaceHooks.FollowSquadmate = client => NetFollow.Toggle(NetSquad.Find(client));
             SpaceHooks.FollowedSquadmate = () => NetFollow.Following;
+            SpaceHooks.GunnerSeated = () => NetPlayer.Local != null && NetPlayer.Local.GunnerOf != NetGunner.None;
+            SpaceHooks.GunnerHoldsLaunch = NetGunner.HoldsLaunch;
             SpaceHooks.TeleportPose = NetTeleport.TakePose;
             SpaceHooks.ArenaProvider = () => NetArenaClient.Current;
             SpaceHooks.InArenaMatch = () => NetArenaClient.InMatch;
             SpaceHooks.ArenaSpawnPose = NetArenaClient.SpawnPose;
             SpaceHooks.ArenaLevelReady = NetArenaClient.OnLevelReady;
 
-            SpaceHooks.EventNoDocking = () => EventRules.NoDocking;
-            SpaceHooks.EventNoJumps = () => EventRules.NoJumps;
+            SpaceHooks.EventNoDocking = () => EventRules.NoDocking || NetGunner.Aboard;   // a gunner docks with their pilot
+            SpaceHooks.EventNoJumps = () => EventRules.NoJumps || NetGunner.Aboard;
             SpaceHooks.EventNoKhador = () => EventRules.NoKhador;
             SpaceHooks.EventCinematic = () => EventCutscene.Cinematic;
             SpaceHooks.EventInvulnerable = () => EventCutscene.Invulnerable;

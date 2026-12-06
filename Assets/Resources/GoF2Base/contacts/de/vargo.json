@@ -1,0 +1,19 @@
+{
+  "id": "vargo",
+  "lang": "de",
+  "speaker": "pirate male Vargo Ruz",
+  "name": "Vargo Ruz",
+  "bio": "Beherrschte die halbe Unterwelt von Weymire, bis ihn sein Partner Dace Morrow vor acht Jahren an die terranische Navy verkaufte. Jetzt sitzt er wieder an seinem Ecktisch in Himo, mit einer Schale Pistazien und einem Hauptbuch, in dem jede Schuld steht.",
+  "greetings": [
+    "Setz dich, Pilot. Nicht auf den Stuhl, auf den da. Ich sehe gern die Tür. So, wer hat dich geschickt, und was schuldest du ihnen?",
+    "Ah, mein Freund vom Rennen. Pistazie? Nur zu, die sind bezahlt. Alles an diesem Tisch wird bezahlt, früher oder später.",
+    "Da ist der Pilot, der meine Fracht nicht verliert. Setz dich. Das Haus ist heute Abend großzügig gestimmt.",
+    "Partner. Pass auf die Schalen auf, ich zähle sie. Tamsin sagt, du bist der Einzige von uns, der nachts schläft. Das finde ich verdächtig.",
+    "Du bist hereingekommen, und die ganze Bar wurde still. Acht Jahre habe ich auf diese Stille gewartet, und jetzt gilt sie dir. Setz dich, Partner, auf den guten Stuhl.",
+    "Familie. An diesem Tisch gibt es einen Platz, in den dein Name geritzt ist. Ich habe es selbst gemacht, mit Daces altem Messer. Alles ist eine Schuld, und deine werde ich nie fertig bezahlen."
+  ],
+  "listIntro": "Das steht im Hauptbuch. Such dir eine Seite aus. Jede zahlt, und jede kostet jemanden etwas. Am liebsten Dace.",
+  "noJobs": "Das Hauptbuch ist heute Abend still. Nimm eine Pistazie, trink was, komm wieder, wenn das Haus Karten zu verteilen hat.",
+  "busy": "Du hältst schon eine meiner Karten. Spiel sie erst aus. Ich mag keine losen Enden; aus denen werden Schlingen.",
+  "farewell": "Geh vorsichtig. Alles ist eine Schuld, und ich würde deine nur ungern aus einem Wrack eintreiben."
+}

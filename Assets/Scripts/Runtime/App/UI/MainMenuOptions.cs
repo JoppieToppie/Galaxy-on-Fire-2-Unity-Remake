@@ -189,9 +189,8 @@ namespace GoF2Remake.UI
             Set("newGameButton", T(28));
             Set("loadButton", T(29));
             Set("optionsButton", T(31));
-            Set("modsButton", Localization.Extra("modsButton", "Mods").UiCaps());
+            Set("extrasButton", Localization.Extra("extrasButton", "Extras").UiCaps());
             if (modBrowser != null && modPanelsLanguage != Settings.Language) BuildModPanels();   // Modified: the mod panels in the new language
-            Set("aboutButton", T(43));
             Set("exitButton", T(33));
             Set("debugButton", Localization.Extra("debugButton", "Debug").UiCaps());
             foreach (var n in new[] { "campaignBack", "difficultyBack", "gameOptionsBack", "remakeOptionsBack", "loadBack", "optionsBack", "aboutBack", "multiplayerBack", "mpSettingsBack" }) Set(n, (Settings.OriginalUi ? "" : "‹  ") + T(170));   // Original: the arrow is the button's own pointed end
@@ -231,6 +230,9 @@ namespace GoF2Remake.UI
             Set("mpCoopRewardsLabel", Localization.Extra("mpCoopRewards", "Story credits").UiCaps());
             Set("mpCoopRewardsShared", Localization.Extra("mpCoopRewardsShared", "Shared").UiCaps());
             Set("mpCoopRewardsFull", Localization.Extra("mpCoopRewardsFull", "Each in full").UiCaps());
+            Set("mpCoopKaamoLabel", Localization.Get(78).UiCaps());   // the new game's Kaamo Club texts, already in every language
+            Set("mpCoopKaamoOwned", Localization.Extra("kaamoOwned", "Owned from the start").UiCaps());
+            Set("mpCoopKaamoBuy", Localization.Extra("kaamoNotOwned", "Buy it in-game").UiCaps());
             Set("mpModsOff", Localization.Extra("mpDebugOff", "Off").UiCaps());
             Set("mpModsOn", Localization.Extra("mpDebugAllowed", "Allowed").UiCaps());
             ApplyHostMods();

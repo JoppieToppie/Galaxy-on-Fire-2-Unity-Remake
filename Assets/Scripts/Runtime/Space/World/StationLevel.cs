@@ -262,7 +262,8 @@ namespace GoF2Remake.World
             {
                 if (preview.def.hangar) customHangar = preview; else customBar = preview;
             }
-            Session.VisitedStations.Add(station);   // Galaxy::setVisited: the star map's "Already visited"
+            bool firstVisit = Session.VisitedStations.Add(station);   // Galaxy::setVisited: the star map's "Already visited"
+            Career.Docked(station, firstVisit);   // remake multiplayer career: a new station, a different one
             // Docking repairs the ship (the original launches with Status hull / shield / armor = -1, "full", StarMap::
             // depart; assumed for every launch) and autosaves (ModStation::autosave).
             // Survivor medal: the hull % this ship arrived with (before the repair).
@@ -367,6 +368,7 @@ namespace GoF2Remake.World
 
         GameObject turret, hardpoints;
         string turretItems = "";
+        readonly Hangar.EquipmentWatch turretWatch = new Hangar.EquipmentWatch();   // RefreshTurret's inputs
 
         readonly List<HangarTraffic.Parked> parkedShips = new List<HangarTraffic.Parked>();
 
@@ -377,6 +379,7 @@ namespace GoF2Remake.World
             if (orbitDocked && hangarRoot != null) Destroy(hangarRoot.gameObject);   // it rode on the station in the orbit's scene
             Modding.ModShips.ModelsChanged -= OnModShipModels;
             if (dofProfile != null) Destroy(dofProfile);
+            if (customGlow != null) Destroy(customGlow);
             var copies = new HashSet<Material>();
             foreach (var (_, _, matte) in roomHighlights) foreach (var m in matte) copies.Add(m);
             foreach (var (_, lit, _) in roomHighlights) foreach (var m in lit) copies.Remove(m);

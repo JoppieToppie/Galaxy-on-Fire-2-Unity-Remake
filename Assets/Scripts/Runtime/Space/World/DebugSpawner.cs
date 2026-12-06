@@ -133,7 +133,7 @@ namespace GoF2Remake.World
         /// plate's name, 'eventTag' the event's batch (its escorts too); the result text. 'spawned' (Mod Builder's NPC ship test
         /// flight, ModBuilderRange): the ships made, the type's own (its host) first.</summary>
         public static string SpawnNpcType(SpaceLevel level, Modding.NpcShipType type, Vector3? at = null, string name = null, int eventTag = 0,
-                                          System.Collections.Generic.List<NpcShip> spawned = null)
+                                          System.Collections.Generic.List<NpcShip> spawned = null, float hullFactor = 1f, float gunFactor = 1f)
         {
             if (level == null || level.Traffic == null || level.Player == null) return Localization.Extra("debugNoFlight", "Only in flight.");
             if (type == null) return Localization.Extra("debugNoNpcTypes", "No mod NPC ships are on.");
@@ -149,6 +149,7 @@ namespace GoF2Remake.World
             {
                 var s = list[i];
                 if (eventTag != 0) s.eventTag = eventTag;
+                if (i == first) Scale(s, hullFactor, gunFactor);   // the type's own ship (a mission's boss), not its escorts
                 var ship = level.Traffic.SpawnShip(s);
                 if (spawned != null && ship != null && (i == first || spawned.Count > 0)) spawned.Add(ship);
             }
@@ -171,6 +172,24 @@ namespace GoF2Remake.World
             foreach (var s in list) level.Traffic.SpawnShip(s);
             level.Traffic.ConnectPlayers();
             return Localization.Extra("debugFleetBattle", "Fleet battle spawned ahead.");
+        }
+
+        /// <summary>Remake (Data.RandomEvents): random event 'id' centred about 7 km ahead of the player, built as an orbit's roll
+        /// builds it (its hostiles neutral until the player joins: fly within RandomEvents.JoinM or shoot one), called at once;
+        /// the result text.</summary>
+        public static string SpawnRandomEvent(SpaceLevel level, int id)
+        {
+            if (level == null || level.Traffic == null || level.Player == null) return Localization.Extra("debugNoFlight", "Only in flight.");
+            var kind = RandomEvents.Get(id);
+            if (kind == null) return "?";
+            var p = level.Player.transform;
+            var list = new System.Collections.Generic.List<SpawnSpec>();
+            TrafficPlan.AddRandomEventShips(level.Database, list, id, Session.StationIndex, level.Traffic.SystemRace, ToGame(p.position + p.forward * 7000f));
+            foreach (var s in list) level.Traffic.SpawnShip(s);
+            level.Traffic.ConnectPlayers();
+            level.Traffic.RestartRandomEvent();
+            return string.Format(Localization.Extra("debugRandomEvent", "{0} spawned ahead. Fly within {1} of it or shoot one of its ships to join."),
+                                 RandomEvents.Title(kind), RangeText(RandomEvents.JoinM));
         }
 
         /// <summary>An assembled object ahead of the player, far enough out for its size, facing the player, or centred on 'at'

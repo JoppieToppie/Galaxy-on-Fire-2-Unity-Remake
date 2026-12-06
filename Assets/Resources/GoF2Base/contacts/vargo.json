@@ -1,0 +1,18 @@
+{
+  "id": "vargo",
+  "speaker": "pirate male Vargo Ruz",
+  "name": "Vargo Ruz",
+  "bio": "Ran half of Weymire's underworld until his partner Dace Morrow sold him to the Terran navy eight years ago. Back at his corner table in Himo with a bowl of pistachios and a ledger, and every debt written down.",
+  "greetings": [
+    "Sit, pilot. Not that chair, that one. I like to see the door. Now, who sent you, and what do you owe them?",
+    "Ah, my friend from the race. Pistachio? Go on, they're paid for. Everything at this table is paid for, eventually.",
+    "There's the pilot who doesn't lose my cargo. Sit. The house is in a generous mood tonight.",
+    "Partner. Mind the shells, I count them. Tamsin says you're the only one of us who sleeps at night. I find that suspicious.",
+    "You walked in and the whole bar went quiet. Eight years I waited for that silence, and now it's for you. Sit down, partner, the good chair.",
+    "Family. There's a seat at this table with your name scratched in it. I did it myself, with Dace's old knife. Everything is a debt, and I'll never finish paying you."
+  ],
+  "listIntro": "Here's what's on the ledger. Pick a page. Each one pays, and each one costs somebody something. Preferably Dace.",
+  "noJobs": "The ledger's quiet tonight. Have a pistachio, drink something, come back when the house has a hand to deal.",
+  "busy": "You're holding one of my cards already. Play it out first. I don't like loose ends; they turn into nooses.",
+  "farewell": "Go carefully. Everything is a debt, and I'd hate to collect yours from a wreck."
+}

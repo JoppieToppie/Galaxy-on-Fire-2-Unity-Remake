@@ -65,6 +65,7 @@ namespace GoF2Remake.UI
         SpaceLevel level;
         Mining mining;
         MiningView miningView;
+        WorldBanner worldBanner;   // multiplayer: the next / running battle (WorldBanner)
         ObjectDocking docking;
         HackingView hackingView;
         Label transferCounter;
@@ -292,6 +293,8 @@ namespace GoF2Remake.UI
 
             HookPress(dockPrompt, null, Interact);
             miningView = new MiningView(root);
+            worldBanner?.Remove();
+            worldBanner = new WorldBanner(safeArea ?? root, false);
             readout = new HudReadout(safeArea);
             challengeView = new ChallengeView(safeArea);   // the Supernova Challenge's score and combo
             hackingView = new HackingView(root);
@@ -486,6 +489,9 @@ namespace GoF2Remake.UI
             }
             // Remake (the user's request 2026-11-29): a level gained in flight (a kill, ore) on the message plate.
             if (Time.frameCount % 30 == 0 && PlayerLevel.LevelUp() is string up && Settings.ShowPlayerLevel) miningView?.ShowMessage(up, 2);
+            // Remake multiplayer: the career's rank-up on the message plate, the world's battle banner.
+            if (Time.frameCount % 30 == 15 && Career.RankUp() is string rankUp) miningView?.ShowMessage(rankUp, 2);
+            worldBanner?.Tick();
             // The layout first: the Mod Builder's space screen below shares this panel and its scale.
             if (lastScreen != ScreenSize() || lastSafeArea != Screen.safeArea || lastLayout != UiLayout.Revision) UpdateLayout();
             // Remake: the Mod Builder's work in space (Stations, Weapon fx): its own screen instead of the HUD.
@@ -542,6 +548,13 @@ namespace GoF2Remake.UI
             root.EnableInClassList("hud-fps", Settings.ShowFps && Settings.FpsPosition == Settings.FpsTop);
             ApplyHudLook();
             if (mapOpen) return;   // the map has its own input
+            // The main menu's Movie mode entry: straight into the editor once the launch is over.
+            if (MovieMode.EnterOnLoad && movie != null && level != null && level.LaunchCameraOver && MovieMode.Available(level))
+            {
+                MovieMode.EnterOnLoad = false;
+                movie.Enter(level, MovieMode.WithoutShip, BackToMenu);
+                MovieMode.WithoutShip = false;
+            }
             // Movie mode: setting up a scene has the frame; during a take the game goes on (the player flies, no HUD).
             if (movie != null && movie.Active && movie.Tick()) return;
 
@@ -624,8 +637,10 @@ namespace GoF2Remake.UI
                 // The distress call: only its button or its own binding (unbound by default), never a menu key.
                 if (GameControls.DistressCall.WasPressedThisFrame()) MultiplayerWindow.ToggleDistressAny();
             }
-            if ((GoF2Remake.Multiplayer.NetChat.Keys != null && GoF2Remake.Multiplayer.NetChat.Keys.escapeKey.wasPressedThisFrame)
-                || (Gamepad.current != null && Gamepad.current.startButton.wasPressedThisFrame))
+            // (not while a modal reads the keys itself: the benchmark's Esc ends the run, and the pause menu flashed up first)
+            if (!GameControls.BlocksMenus
+                && ((GoF2Remake.Multiplayer.NetChat.Keys != null && GoF2Remake.Multiplayer.NetChat.Keys.escapeKey.wasPressedThisFrame)
+                    || (Gamepad.current != null && Gamepad.current.startButton.wasPressedThisFrame)))
             {
                 // MenuTouchWindow(1): the pause menu; after the player's death straight back to the main menu.
                 if (health != null && health.Dead) BackToMenu(); else OpenPause();

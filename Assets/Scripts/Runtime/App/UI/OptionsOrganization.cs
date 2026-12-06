@@ -19,7 +19,7 @@ namespace GoF2Remake.UI
             Add(OptionPage.Cosmetics, OptionSection.SpecialFeatures, OptionGroup.None,
                 "presentationPreset", "launchCamera", "hangarFlights", "animatedDialogue", "autoAdvance", "systemMapAnimationSpeed");
             Add(OptionPage.Cosmetics, OptionSection.Interface, OptionGroup.None,
-                "originalUi", "inputHints", "hintScale", "shopByCategory", "kaamoSpecialUiFeatures", "autoJumpgate", "showPlayerLevel");
+                "originalUi", "inputHints", "hintScale", "shopByCategory", "kaamoSpecialUiFeatures", "autoJumpgate", "showPlayerLevel", "chatOnRadio");
             Add(OptionPage.Cosmetics, OptionSection.Hud, OptionGroup.None,
                 "hudMode", "hudScale", "hudOpacity", "farShipMarkers", "markerDistance", "dyingCargoMarkers", "interstellarDistance");
             Add(OptionPage.Gameplay, OptionSection.Tools, OptionGroup.None,
@@ -33,13 +33,13 @@ namespace GoF2Remake.UI
                 "kaamoKeepsEquipment");
             // (how you fly and aim first, then what weapons and cloaks do, then collisions, then the NPCs)
             Add(OptionPage.Gameplay, OptionSection.GameRules, OptionGroup.Combat,
-                "flightStyle", "remakeFreeLook", "targetLock", "keepEnemyLock", "turretLeadAim", "targetLead", "bombArming", "ownBlastDamage",
+                "flightStyle", "remakeFreeLook", "targetLock", "keepEnemyLock", "turretLeadAim", "targetLead", "bombArming", "ownBlastDamage", "spreadSecondaries",
                 "cloakLosesPursuers", "empBreaksCloak", "collisionDamage", "shipCollision",
                 "smarterNpcTargeting", "npcMissiles", "npcShields", "systemScaling", "npcDogfight", "es2Aiming", "es2NpcFlight", "crewCargoDrop");
             Add(OptionPage.Gameplay, OptionSection.GameRules, OptionGroup.Flight,
                 "fastForwardMode", "hostileAutopilotFastForward");
             Add(OptionPage.Gameplay, OptionSection.GameRules, OptionGroup.Missions,
-                "informerRule", "playOnInConversations", "modShipTraffic");
+                "informerRule", "playOnInConversations", "modShipTraffic", "randomEncounters", "wantedRework");
             return result;
         }
 
@@ -98,7 +98,7 @@ namespace GoF2Remake.UI
             // (what makes frames and what paces them: frame generation with Reflex / Anti-Lag beside it)
             (OptionSection.GraphicsFrames, new[] { "frameGeneration", "frameGenerationProvider", "frameGenerationTarget", "reflex", "antiLag" }),
             (OptionSection.GraphicsQuality, new[] { "msaa", "postAa", "nisSharpness", "sharpening", "textureQuality", "textureFiltering", "detailDistance", "lods" }),
-            (OptionSection.GraphicsEffects, new[] { "bloom", "bloomStrength", "lensFlare", "fireSmoke", "fog", "muzzleLights", "npcPlayerEngines",
+            (OptionSection.GraphicsEffects, new[] { "bloom", "bloomStrength", "shutterAngle", "motionBlurSamples", "lensFlare", "fireSmoke", "playerDamageSmoke", "fog", "muzzleLights", "fxLights", "npcPlayerEngines",
                                                     "dynamicVibrance", "dynamicVibranceIntensity", "dynamicVibranceSaturation",
                                                     "neuralRendering", "neuralRenderingIntensity", "neuralRenderingTone", "neuralRenderingStructure",
                                                     "neuralRenderingSkin", "neuralRenderingQuality", "remasteredEffects" }),
@@ -109,7 +109,7 @@ namespace GoF2Remake.UI
             // (the main menu's: the HD resources and add-on packs)
             (OptionSection.GraphicsPacks, new[] { "addPack", "hdResourcesWindow", "hdResources" }),
             // (the built-in screen recorder's: last, as its section was added last)
-            (OptionSection.GraphicsRecording, new[] { "recordResolution", "recordFrameRate", "recordQuality", "recordSound", "recordInterface",
+            (OptionSection.GraphicsRecording, new[] { "recordResolution", "recordAspect", "recordFrameRate", "recordQuality", "recordSound", "recordInterface",
                                                       "recordIndicator", "recordedClips" }),
         };
 
@@ -166,6 +166,8 @@ namespace GoF2Remake.UI
                 (OptionSection.SoundVolume, new[] { "master", "music", "sfx", "voice", "muteInBackground" }),
                 (OptionSection.SoundEffects, new[] { "eachWeaponSound", "challengeComboSounds", "medalSound" }),
                 (OptionSection.SoundMusic, MusicTrackRows.Select(row => "musicTrack_" + row.track).ToArray()),
+                (OptionSection.SoundVoice, new[] { "voiceChat", "voiceMode", "voiceChatVolume", "voiceMicVolume", "voiceSensitivity", "voiceMic",
+                                                   "voiceEffects", "voiceKeySounds", "voiceTalkingLabel" }),
             }),
             (OptionPage.Controls, new string[0], new[]
             {
@@ -184,7 +186,7 @@ namespace GoF2Remake.UI
             (OptionPage.Accessibility, new string[0], new[]
             {
                 (OptionSection.AccessSize, new[] { "uiScale", "uiTextScale", "cursorSize", "uiFont", "uiFontImport", "uiFontRemove" }),
-                (OptionSection.AccessVisibility, new[] { "highContrast", "colorblindMarkers", "dialogueHighlights", "reduceMotion" }),
+                (OptionSection.AccessVisibility, new[] { "highContrast", "colorblindMarkers", "dialogueHighlights", "reduceMotion", "steadyMining" }),
                 (OptionSection.AccessPrivacy, new[] { "discordPresence" }),
             }),
             (OptionPage.Bindings, new[] { "resetBindings" }, new[]
@@ -199,7 +201,8 @@ namespace GoF2Remake.UI
                 (OptionSection.BindEquipment, new[] { "bind_wingmen", "bind_cloak", "bind_timeExtender", "bind_device1", "bind_device2", "bind_device3",
                                                       "bind_headlights" }),
                 (OptionSection.BindCamera, new[] { "bind_camera", "bind_cockpitView", "bind_freeLookHold", "bind_hudToggle", "bind_screenshot", "bind_recordVideo" }),
-                (OptionSection.BindMultiplayer, new[] { "bind_chat", "bind_chatSend", "bind_chatChannel", "bind_multiplayerWindow", "bind_distressCall" }),
+                (OptionSection.BindMultiplayer, new[] { "bind_chat", "bind_chatSend", "bind_chatChannel", "bind_multiplayerWindow", "bind_distressCall",
+                                                         "bind_voiceTalk", "bind_voiceSquad" }),
             }),
         };
 

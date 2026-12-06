@@ -202,6 +202,9 @@ namespace GoF2Remake.World
 
         void Update()
         {
+            // Asked: this round is done. "Play again" resets the next round (Over = false) a frame before this scene goes;
+            // a dead player here would End() that new round.
+            if (asked) return;
             float dtMs = Time.deltaTime * 1000f;
             bool dead = level.Health != null && level.Health.Dead;
             if (SupernovaChallenge.Over)

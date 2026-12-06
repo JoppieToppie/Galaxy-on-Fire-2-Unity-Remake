@@ -4,6 +4,12 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
 
 ## Mods (remake-only)
 
+- **Renaming places** (2026-12-01, a Discord request: names set by quests): `Data.PlaceNames` (a station's / system's
+  name given in play, saved as `SaveGame.placeNames`, cleared by a new game) is written into every database at the end of
+  `Database.Load` and into the loaded ones (tracked weakly) at each rename; each Load notes the tables' own name, which
+  a rename without a name restores. `/rename [players] <station | system> <number | mod:id> [name]` (admin; Order.Rename
+  39, applied on each target's game: in a session only the players online then get it, a joiner sees the own names).
+  Graphs use it through their Command node. Test `PlaceNamesTests`.
 - **Systems that come and go** (remake mods, 2026-10-18; a user's request: a system shown only while a mission runs):
   systems.json `"available"` (new systems and overrides; `ModUnlocks.SystemAvailable`, each condition read once a frame)
   shows the system while it holds and hides it while it doesn't, whatever was revealed; the command `/system [players]
@@ -47,6 +53,25 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   planet behind it, the sun, a ship placed inside pushed out to the box face, Dock offered there, the Nivelian hangar docked.
   A sun PNG with a bright glow out to its edge blows up when the sun swells near the screen centre: the originals fade to black
   well inside the edge (the guide says so).
+  **Uninhabited systems, a station's own race, dock range, a system's asteroids** (2026-12-01, Discord requests):
+  systems.json `"traffic": "none"` (`ModWorld.NoTraffic`, counted as `ModTrafficOnly` too): `TrafficPlan.Build` returns
+  nothing past the Void's orbit, so no patrols, freighters, raids, pirate events or cruise encounters; event graphs'
+  spawns still come; the builder's system page "Uninhabited" (`ProjectSystem.NoTraffic`). stations.json `"race"`
+  (`ModWorld.StationRace`, `RaceOf`: a word, 0-3 or a mod race): the lounge's visitors and sellers
+  (`AgentGenerator.LoungeRace`, every place that read the system's race), the hangar / bar when `"interior"` is absent
+  (its look race), and the star map's planet row shows its emblem (`StarMapOverlay`, planets now have a raceIcon). Orbit
+  `"dockRange"` (game units, >= 500; `OrbitSpec.dockRange`, `SpaceLevelWormholes`: over the model's size + 6000).
+  systems.json `"asteroids"` (`ModWorld.SystemAsteroidsOf`, an orbit spec parsed from `{ "asteroids": ... }`): applied by
+  `OrbitLayout` before the station's own orbit, so the orbit's fields win one by one; `ContainerModels` preloads its
+  models. Not done: a mod's own asteroid fragments (the game's of its `type` still fly).
+  **Flight waypoints in mod hangars** (2026-12-01, Torch's GOF3D hangars: ships clipped through walls): a hangar's
+  numbered `route_N` markers (`Room.route`, read like parked_N, also from the builder's "+ Flight waypoint") become
+  `HangarLane.via` (`StationLevel.CustomLane`); `HangarFlight` adds them as control points after the point inside the
+  gate, at their own heights, before the pillar avoidance and the corner down to the pad; departures run the same path.
+  **Interiors' lamps and visitor glow** (2026-12-01, Discord requests): interiors.json `"lights"` (true or a factor;
+  `Def.lights`) keeps glTFast's KHR_lights_punctual lights in `ModInteriors.Build` (shadows off, intensity x the factor,
+  range x `scale`; they were all destroyed); a bar's `"visitorGlow"` (PNG) / `"visitorGlowColor"` make
+  `StationLevel.CustomGlow`, a copy of the race's glow material (`_MainTex`, `_Color`), made once per bar def.
   **System jumpgates** (remake, 2026-10-25, for GoF3's systems; systems.json `"jumpgate"`: model, size (default 15000),
   yaw, radius (default size / 2), materials; `ModWorld.GateModelOf` / `GateKey`): a `StationModel` with `gateSystem`,
   loaded by `ModStations` with the station models as "modgate_NNN" (category level; `Template`, `IsStationAssembly`);

@@ -1,0 +1,19 @@
+{
+  "id": "petrak",
+  "speaker": "terran female Chief Engineer Iva Petrak",
+  "lang": "pl",
+  "name": "Główna inżynier Iva Petrak",
+  "bio": "Główna inżynier stoczni Lopat, była marynarka, bezpośrednia jak płyta kadłuba. Dwanaście lat temu komisja marynarki obwiniła jej reaktor o utratę prototypowego lotniskowca, a ona nigdy nie przestała szukać w tym orzeczeniu wad.",
+  "greetings": [
+    "Latasz? Dobrze. Siadaj, nie salutuj. Mierzę ludzi jak części: tolerancjami.",
+    "Wróciłeś. Ludzie, którzy wracają, są rzadsi niż dobre cewki.",
+    "Iskra. Tak, tak się teraz nazywasz. Stocznia zdecydowała. Nie powstrzymywałam ich.",
+    "Jesteś. Nastawiłam czajnik. Zwykle nie nastawiam czajnika.",
+    "Wspólniku. Przysuń skrzynię. Mam problem z twoim nazwiskiem na nim.",
+    "Iskra. Wiesz, że stocznia teraz staje dla ciebie? Ja też. Siadaj, herbata jest gorąca."
+  ],
+  "listIntro": "Zlecenia robocze. Przeczytaj dwa razy, wybierz raz. Dwa razy mierz, raz tnij.",
+  "noJobs": "Nic na tablicy. Wszystko się trzyma. To nigdy długo nie trwa, więc się ciesz.",
+  "busy": "Robisz już jedno z moich. Skończ je. Przez robotę zrobioną do połowy statki się rozpadają.",
+  "farewell": "Leć w granicach tolerancji. I przywieź moje części w jednym kawałku. Siebie też."
+}

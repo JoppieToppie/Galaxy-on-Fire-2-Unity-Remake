@@ -1,0 +1,19 @@
+{
+  "id": "ombratal",
+  "speaker": "nivelian male Seer Ombra-Tal",
+  "lang": "nl",
+  "name": "Ziener Ombra-Tal",
+  "bio": "Veertig jaar astronoom bij de Niveliaanse Deep Survey, nu een oude man met heel goede ontvangers in een stil hoekje van de lounge van Gome C. De handelaars noemen hem een ziener; hij noemt spoken machinerie met slechte manieren.",
+  "greetings": [
+   "Ga zitten, piloot. Stil, als het kan. Ik luister naar iets.",
+   "Ah. De piloot met de vaste handen. De thee is bitter, en het nieuws ook.",
+   "Luisteraar. Ga zitten. Ik heb een kopje voor je ingeschonken voordat je binnenkwam; ik hoorde je motoren in het dok.",
+   "Je bent gekomen. Goed. Ik vertrouw de meeste van mijn instrumenten niet meer, maar jou vertrouw ik nog wel.",
+   "Mijn vriend. Kom bij me zitten. De hemel is vannacht heel luid, en ik hoor het liever niet alleen.",
+   "Daar ben je. De oude man en zijn laatste luisteraar. Wat er nu ook uit het donker komt, we gaan het samen tegemoet."
+  ],
+  "listIntro": "Eerst luisteren, dan schieten. Dit is wat het donker de laatste tijd zegt.",
+  "noJobs": "Vannacht niets. De hemel is stil, en dat baart me meer zorgen dan lawaai. Drink je thee en kom later terug.",
+  "busy": "Je zit al achter een van mijn spoken aan. Maak het af. Spoken laten zich niet graag wachten, en ik ook niet.",
+  "farewell": "Vlieg stil. En onthoud: elk spook is door iemand gebouwd."
+}

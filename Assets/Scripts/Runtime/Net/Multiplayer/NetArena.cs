@@ -322,6 +322,7 @@ namespace GoF2Remake.Multiplayer
             {
                 NetProfiles.AddArenaStats(p, m.kills.TryGetValue(p, out int k) ? k : 0, m.deaths.TryGetValue(p, out int d) ? d : 0, winner == p);
                 NetState.Instance?.ArenaEnd(p, m.id, sb.ToString());
+                NetState.Instance?.GrantDeed(p, winner == p ? Deed.ArenaWin : Deed.ArenaMatch);   // the career
             }
             Debug.Log($"Server: {(m.kind == Kind.Duel ? "duel" : "free-for-all")} #{m.id} over: {result.Replace('\n', ' ')}");
             if (winner.HasValue && !forfeit) PostResult(m, winner.Value);

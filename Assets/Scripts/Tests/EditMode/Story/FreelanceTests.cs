@@ -405,7 +405,8 @@ namespace GoF2Remake.Tests
         {
             for (int t = 0; t <= 15; t++) Assert.AreEqual(Localization.Get(354 + t), MissionType.Name(t));
             Assert.AreEqual("", MissionType.Name(-1));
-            Assert.AreEqual("", MissionType.Name(16));
+            Assert.AreEqual(Recapture.Name, MissionType.Name(16), "remake: Recapture (Data.Recapture)");
+            Assert.AreEqual("", MissionType.Name(17));
         }
 
         [Test]

@@ -58,8 +58,24 @@ namespace GoF2Remake.Tests
             Assert.IsFalse(Done(false, 112, 20000f));
             Session.PendingProducts.Add(new PendingProduct { item = 210, quantity = 1, station = 112 });
             Assert.IsTrue(Done(false, 112, 20000f), "in the target's orbit");
-            Assert.IsTrue(Done(true, 112));
+            Assert.IsFalse(Done(true, 112), "docked: checkPendingProducts moves it to the hold first, the hold's one counts");
+            Session.Cargo.Add(new ItemStack(210, 1));
+            Session.PendingProducts.Clear();
+            Assert.IsTrue(Done(true, 112), "moved to the hold");
             Assert.IsFalse(Done(true, 10), "not at another station");
+        }
+
+        [Test]
+        public void SupernovaStoryDockingsSkipTheFine()
+        {
+            AtStep(98); Assert.IsTrue(Story.SkipsDockingFine(120, 0), "Katashun on 98");
+            AtStep(99); Assert.IsFalse(Story.SkipsDockingFine(120, 0), "Katashun on 99");
+            AtStep(141); Assert.IsTrue(Story.SkipsDockingFine(78, 0), "Var Hastra on 141");
+            AtStep(157); Assert.IsTrue(Story.SkipsDockingFine(5, 27), "the supernova system before 158");
+            AtStep(158); Assert.IsFalse(Story.SkipsDockingFine(5, 27), "from 158 on");
+            Session.FreePlay = true;
+            AtStep(98); Assert.IsFalse(Story.SkipsDockingFine(120, 0), "free play has no story");
+            Session.FreePlay = false;
         }
 
         [Test]

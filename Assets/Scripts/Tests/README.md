@@ -56,12 +56,12 @@ Any error or exception the game logs fails a play mode test.
 ## Running from the command line
 
 ```
-unity command run_tests -- --mode EditMode
-unity command run_tests -- --mode PlayMode --async_tests true --filter GoF2Remake.Tests.SceneSmokeTests
-unity command test_status
+unity command test run --mode editor
+unity command test run --mode playmode --async-tests true --filter GoF2Remake.Tests.SceneSmokeTests
+unity command test status
 ```
 
-Play mode runs are asynchronous: poll `test_status` until it says completed.
+Play mode runs are asynchronous: poll `test status` until it says completed.
 
 `python -I Reference/tools/tests/run_tests.py` does the same in one call and prints only the totals and each failed test
 (its message and the stack lines from `Assets/`), for both modes (`--mode PlayMode` polls for you); `--filter` takes a

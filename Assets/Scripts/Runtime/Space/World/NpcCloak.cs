@@ -44,6 +44,7 @@ namespace GoF2Remake.World
         readonly List<(Renderer r, Material[] original, Material[] cloak)> hull = new List<(Renderer, Material[], Material[])>();
         readonly CloakGlow glow = new CloakGlow();
         readonly object owner = new object();
+        Renderer[] shownBy;   // the hull's renderers, CloakPass's on-screen check
         float totalMs, elapsedMs, rollMs, brokenMs;
         const float BrokenMs = 6000f;
 
@@ -128,6 +129,12 @@ namespace GoF2Remake.World
             Swap(false);
         }
 
+        /// <summary>Remake (a cue's "cloak off", NpcShip.CueCloak): shows again over the fade instead of at once.</summary>
+        public void FadeOut()
+        {
+            if (Cloaked) elapsedMs = Mathf.Max(elapsedMs, totalMs - FadeMs);
+        }
+
         /// <summary>Per frame (handleCloaking 0xf0b00: nothing moves while the ship is EMP-disabled); 'mayRoll' = it may cloak on
         /// its own (awake), 'panicking' = PlayerFighter+0x1d8.</summary>
         public void Update(float dtMs, bool mayRoll, bool panicking, bool empDisabled = false)
@@ -173,7 +180,8 @@ namespace GoF2Remake.World
             foreach (var h in hull) if (h.r != null) h.r.sharedMaterials = on ? h.cloak : h.original;
             if (!on) glow.Restore();
             glow.Defer(owner, on);   // Modified: its lights drawn after the hull, so its depth hides those behind it
-            GoF2Remake.Visuals.CloakPass.Request(owner, on);
+            if (on && shownBy == null && hull.Count > 0) shownBy = hull.ConvertAll(h => h.r).ToArray();   // (none: always)
+            GoF2Remake.Visuals.CloakPass.Request(owner, on, shownBy);   // remake: no copy of the frame while it is off screen
         }
 
         public void Dispose()

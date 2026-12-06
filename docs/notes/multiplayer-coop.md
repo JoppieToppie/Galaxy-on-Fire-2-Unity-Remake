@@ -57,6 +57,13 @@ The story for a crew of players, 4 by default (remake-only, 2026-11-01). Code: `
   `/coop rewards shared|full` (no argument shows them; announced to everyone, kept for the next session). The player
   count is the session's at the moment: hull and extra ships when a level spawns its ships, guns when a ship gets them,
   a reward when it is paid. A catch-up pays no step rewards.
+- **Kaamo Club** (2026-11-30, a Discord request: "enable the Kaamo DLC for co-op"): the Host card's "Kaamo Club" row
+  (Owned from the start / Buy it in-game, `NetGame.CoopKaamo`, PlayerPrefs `mp_coop_kaamo`, on by default like single
+  player's new-game option; the new game's texts 78 / `kaamoOwned` / `kaamoNotOwned` / `kaamoDesc`). On: every crew
+  member's game owns the club (`CoopCampaign.KaamoOwned`, the State's `kaamo`, `GrantKaamo`: state 3, its storage kept):
+  the host's new game (`PrepareHost`), its continued save and a returning guest's profile (`AfterProfile`), a new guest
+  (`PrepareGuest`, `ApplyLeader`). Off: each breaks the siege and buys it (until then always so: `NewCampaign` left state 0).
+  Each player's club and storage stay their own (`NetStock.Shared`). Tested by `CoopCampaignTests`; not with two games.
 - **Persistence** (2026-11-01: the host's game in the save slots; until then the host's profile in CoopFolder and a
   coop.json summary for a Continue): the host's game is its single-player game. `NetCoop.PrepareHost` reads the slot
   (its campaign for `CoopCampaign.NewCampaign`), `LoadHostSave` (after `NetMods.BeginHost`) puts its modded items right
@@ -90,8 +97,11 @@ The story for a crew of players, 4 by default (remake-only, 2026-11-01). Code: `
   Free roam stays Android (docs/notes/shop.md "Economy" says why). Tested by `CoopCampaignTests` (the pick, the byte,
   a guest's tables, a profile across economies); not with two games yet.
 - **Lobby** (a new campaign): the session opens with `NetState.CoopStarted` false (`NetCoop.LobbyWanted`), so
-  `NetGame.EnterWorld` waits (`NetGame.InLobby`) and every game stays in the main menu, whose dialog lists the crew
-  (`NetCoop.CrewNames`, the host first, the join code for the host), kept current every 0.5 s (`MainMenu.CoopLobby`). The
+  `NetGame.EnterWorld` waits (`NetGame.InLobby`) and every game stays in the main menu, whose dialog lists the crew in
+  slots (2026-11-30, `MainMenu.UpdateLobbySlots`: one row per place up to `CrewLimit`, `NetCoop.Crew` the host first,
+  HOST / YOU tags, the rest "Open slot"; two columns past 8 places, open rows only up to 16, a plain element since a
+  ScrollView here doesn't grow with its rows), the economy and the host's join code under it, kept current every 0.5 s
+  (`MainMenu.CoopLobby`; rows rebuilt only when the crew changes). The
   host's Start (`NetCoop.StartCampaign`) sets the flag and everyone enters the world at once (`OnStarted`); Leave ends the
   session for that player (the host's: for all). A player joining after the Start enters at once; Continue has no lobby.
 - **Starting**: the host's game is `CoopCampaign.NewCampaign`: resetGame's Phantom and no credits (`Session.ResetStartShip`,

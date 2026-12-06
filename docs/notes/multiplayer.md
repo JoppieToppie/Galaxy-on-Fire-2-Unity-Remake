@@ -16,7 +16,21 @@ Single player is untouched: every multiplayer path runs only while `NetGame.Acti
   game in the finished game's world (below) docked at Dis (70) and plays it like single player, their own scenes, economy, map,
   jumps and docking. A new pilot starts in Betty with 10 000 credits and a simple loadout (Nirai Impulse EX 1, Targe Shield,
   Telta Quickscan, IMT Extract 1.3; `NetGame.StartShip` / `StartCredits` / `StartEquipment` in `PrepareSession`), not
-  resetGame's Phantom, so they work up to better ships; a server profile replaces it once it loads. The network objects
+  resetGame's Phantom, so they work up to better ships; a server profile replaces it once it loads. **Start picker**
+  (remake, the user's request 2026-11-30 from the Discord suggestion "Multiplayer: New Server Gamemode Idea";
+  `Data.StartKits`): a new pilot who came through the main menu (`NetGame.StartChoiceOffered`; no profile, or a session
+  without profiles; not co-op or a dedicated server) waits in the menu's dialog (`NetGame.ChoosingStart`,
+  `MainMenuMultiplayer.StartPicker`: five cards in the menu's dialog, each with the race logo, ship picture, home and
+  favour; Back brings them up again) before the world loads: a race (its bottom ship, the pilot builds up from there:
+  Terran Inflict, Nivelian Night Owl, Midorian Betty; the Vossk's cheapest, the H'Soc at 120 000, is four times the
+  others, so the Vossk start flies a Hector, the user's pick; the community says the Vol Noor isn't a Vossk ship whatever
+  `Shop.ShipRace` says; one gun of the race, a secondary with rounds, Targe Shield, Telta Quickscan and IMT Extract 1.3,
+  what the Betty has room for) docked at a random station of its safest systems (the highest
+  security among them, not Loma or Shima: Terran 3, Vossk / Nivelian 2, Midorian 0), standing reset to neutral and +25
+  toward it (its rival on the axis -25), or **Freelancer** (Back; a random mix of the four kits' parts, a station of a
+  Secure system, neutral). Every start is worth `StartKits.Worth` 60 000 (ship price + items at minPrice + credits,
+  NetAudit's measure), the credits making up the difference. Scripted sessions (tests, `-mpname` clients) keep the
+  Betty at Dis. Tests `StartKitsTests`. The network objects
   live in DontDestroyOnLoad and each player shows only what is where they are.
   The host spawns NetState and its own NetPlayer and loads `Station`; a client connects (10 x 1 s) and loads `Station` when
   NetState reaches it (`NetGame.EnterWorld`); each connecting player gets a NetPlayer. Nothing is saved in a session
@@ -39,10 +53,13 @@ Single player is untouched: every multiplayer path runs only while `NetGame.Acti
   NPC hulls / reloads and the Kaamo outposts use the won game's capped 45 / 180. Naneroh keeps the original's
   gamma rays after the story, 1/s (and the gamma blaze with a gamma shield), like single player (#80; first the remake had none).
 - **Menu**: the main menu's Multiplayer button (between New game and Load) opens the Multiplayer panel (a fixed 84 %
-  high panel: the title with the "Experimental" badge and the pilot name `mp_name`, a one-line intro, then the server
-  browser and the host column). **Pilot name required**: without one (`NetGame.PlayerName` empty, no `-mpname`) opening
-  the panel asks for it in the menu's dialog (`MainMenu.NeedsName`: its `dialogField`, OK refuses an empty name, Back
-  closes), and so do Host, Join and a server browser row before they start (`WithName`). **Server browser**
+  high panel: the title with the "Experimental" badge, the pilot's face `mp_face` and name `mp_name`, a one-line intro,
+  then the server browser and the host column). **Pilot name and face required** (2026-11-30): without both
+  (`NetGame.PlayerName` empty, no `-mpname`; no `Career.ChosenFace`, not needed with `-mpname`) opening the panel asks
+  for them in the menu's dialog (`MainMenu.NeedsName` -> `AskPilot`: its `dialogField` and `dialogFace`, the race
+  segments / Another face / Male-Female of `BuildFacePicker`; OK refuses an empty name, Back closes and keeps nothing), and
+  so do Host, Join and a server browser row before they start (`WithName`). The face button beside the name opens the
+  same prompt. Both are per machine (PlayerPrefs), not per save or server. **Server browser**
   (`NetLobby.Query` every 5 s while the panel is open; rows rebuilt
   only when the list changed, so a controller's focus stays): every listed game of every version, this version's first
   and the fullest first; two lines per game: its name with SERVER (dedicated) / PASSWORD / MODDED tags and PVP / PVE
@@ -206,9 +223,11 @@ Single player is untouched: every multiplayer path runs only while `NetGame.Acti
   own session (`KillCreditRpc`: `Standing.ApplyKill`, the kill counted when it was after them, pirate kills).
 - **Joining**: the menu stays up while connecting ("Connecting to ..."), it fades only once connected; `-mpjoin`
   clients open the Multiplayer panel and keep retrying quietly.
-- **Gameplay rules** (`NetRules`, NetState's `rules` bit mask): the Gameplay options that change how the game plays are
+- **Gameplay rules** (`NetRules`, NetState's `rules`: a `RuleSet` of the rules' names as text, `FixedString4096Bytes`,
+  parsed again only when it changes; one int's bits until 2026-12-01, which ran out at 32 and let side-by-side features
+  pick the same bit; each name is the rule's server setting key, `SessionRules`): the Gameplay options that change how the game plays are
   one rule for the whole session, since every orbit's NPCs, loot and missions run in one player's game: cloak shakes off
-  pursuers, pirate outposts and bosses, capital ship enhancements, the informer missions' rule, stackable Kaamo Club
+  pursuers, random events (pirate outposts and bosses, random-events.md), capital ship enhancements, the informer missions' rule, stackable Kaamo Club
   upgrades, stored ships keep their equipment, the cloak bay, EMP breaks cloaks, smarter NPC targeting, the ship
   collision mode. `Settings`' getters return the session's value while a session runs (the
   host's `NetRules.Host`, a client NetState's); a player host takes its own options at hosting and changing one while
@@ -216,7 +235,7 @@ Single player is untouched: every multiplayer path runs only while `NetGame.Acti
   (`NetRules.SaveRules`: pirate events, capital ships, derelicts, cloak bay, Kaamo stacking and its level) come from the
   co-op campaign's save, else the server defaults (`NetRules.FromOptions`; `/set` changes them): the session start resets
   the game, so `Session`'s would all be off. A dedicated server starts at the defaults, each flag
-  (`-cloakhides`, `-capitalships`, `-informeroriginal`, `-nopirateevents`, `-nokaamostacking`, `-nokaamoequipment`,
+  (`-cloakhides`, `-capitalships`, `-informeroriginal`, `-norandomevents`, `-nokaamostacking`, `-nokaamoequipment`,
   `-nocloakbay`, `-noempcloak`, `-smarttargeting`, `-es2aiming`, `-es2flight`, `-derelicts`, `-npcmissiles`, `-systemscaling`,
   `-npcshields`) turns
   one the other way (the ship collision mode is `-shipcollision exact|mixed|original`, two bits set as one setting,
@@ -224,7 +243,7 @@ Single player is untouched: every multiplayer path runs only while `NetGame.Acti
   effective ship collision mode to the server; a mismatch is reported privately and weapon damage from that game is
   refused until it matches (`NetPlayer.ReportCollisionModeRpc`, `CollisionModeCompliant`). The Kaamo Club upgrade
   limit
-  is a number beside the bits (`NetRules.HostKaamoLevel`, `NetState.KaamoLevel`, `GameHooks.SessionKaamoLevel`;
+  is a number beside the rules (`NetRules.HostKaamoLevel`, `NetState.KaamoLevel`, `GameHooks.SessionKaamoLevel`;
   `-kaamomaxlevel N`, `/set kaamomaxlevel`, 2..20, default 5). So is the flight model (2026-10-16; players flying free
   flight beside the original in PvP had other turn rates, strafing and drift): `NetRules.HostFlight` (`SessionRules`:
   FlightStyles.Original "gof2", Free "es2", or `PlayerFlight` -1 "player" / "any" / "unrestricted" = each player's own
@@ -237,7 +256,8 @@ Single player is untouched: every multiplayer path runs only while `NetGame.Acti
   wins), before a mod ship's or campaign's; the Options row then says "Now set by the multiplayer session". The other players' rows are
   hidden (`OptionsCatalog.SessionRule`, `NetRules.ClientLocked`). Options that only change what one player sees or how
   they steer (target lock, salvage markers, cameras, dialogue, hints) stay each player's own.
-- **Medals** are off in sessions (`Achievements.Check` / `Elite` award nothing, the Status window hides the medal column).
+- **Medals** in sessions follow the session rule "medals" (on by default since 2026-11-29, multiplayer-progression.md;
+  off: `Achievements.Check` / `Elite` award nothing, the Status window hides the medal column).
 - **Off while a session runs**: the game pausing (the pause menu and dialogs keep `Time.timeScale` at 1; fast-forward is a cruise mode, see "Navigation";
   the flight controls stop instead while a menu, conversation or map is open, `Navigation.InputHalted`; the pause menu
   doesn't mute the sound), the Time Extender (the world can't slow for one player; nothing sells or drops it in a

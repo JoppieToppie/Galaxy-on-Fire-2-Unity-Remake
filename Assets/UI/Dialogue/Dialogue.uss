@@ -30,6 +30,27 @@
     border-top-color: var(--gof-cyan);
 }
 
+/* Remake: a one-page note (ShowMessage) as tall as its text, the portrait's height at least, up to max-height (then it
+   scrolls): the ScrollView's content is absolute by default, so it never measured the text. */
+.dialogue-box--message {
+    height: auto;
+}
+
+.dialogue-box--message .dialogue-header,
+.dialogue-box--message .dialogue-footer {
+    flex-shrink: 0;
+}
+
+.dialogue-box--message .dialogue-text-scroll,
+.dialogue-box--message .unity-scroll-view__content-and-vertical-scroll-container,
+.dialogue-box--message .unity-scroll-view__content-viewport {
+    flex-basis: auto;
+}
+
+.dialogue-box--message .unity-scroll-view__content-container {
+    position: relative;
+}
+
 .dialogue-header {
     height: 60px;
     flex-direction: row;

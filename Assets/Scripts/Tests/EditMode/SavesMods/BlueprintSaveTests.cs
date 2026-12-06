@@ -16,7 +16,7 @@ namespace GoF2Remake.Tests
         [Test]
         public void NewGameRulesRoundTripAndStayIndependentOfPresets()
         {
-            const SavedGameRules rules = SavedGameRules.CapitalShips |
+            var rules = SavedGameRules.CapitalShips |
                 SavedGameRules.CloakBay | SavedGameRules.BlueprintAutocomplete | SavedGameRules.Tutorials;
             Session.GameRules = rules;
             Session.Difficulty = Session.DifficultyExtreme;

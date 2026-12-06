@@ -5,7 +5,8 @@
 // A camera is taken in once (Register: each loaded scene's screen cameras that have anti-aliasing of their own, the star
 // map's, the VR eye) and follows every options change (Bootstrap.ApplyUpscaling -> ApplyAll, after the MSAA it decides
 // on). The station camera prefers URP's TAA (StationLevel.ApplyAntialiasing: the rooms' thin glossy parts shimmered under
-// SMAA as the camera swayed) while SMAA is picked and neither a temporal upscaler nor MSAA rules TAA out.
+// SMAA as the camera swayed) while SMAA is picked and neither a temporal upscaler nor MSAA rules TAA out; not on phones,
+// which also take SMAA at Low quality.
 
 using System.Collections.Generic;
 using GoF2Remake.Data;
@@ -21,6 +22,15 @@ namespace GoF2Remake.Visuals
     {
         // The cameras that follow the option; true = it prefers TAA where SMAA is picked.
         static readonly Dictionary<Camera, bool> cameras = new();
+
+        /// <summary>Post-process AA is out of the game for now (2026-12-01, the owner's call): with SMAA or FXAA on, now
+        /// and then the whole 3D view drew dark for a frame or several (Unity 7000.0.0a22, D3D12; the Editor too: a frame
+        /// at about half brightness in 600, the interface untouched), never with it off. Every camera gets none and the
+        /// option's row is hidden; the setting is kept.</summary>
+        // shortcut: off for every camera whatever the option says; set false (the row comes back) once a Unity update fixes it.
+        // The scenes' cameras are saved with none too (the Editor flickered in edit mode): rebuild the three scenes then,
+        // their builders put SMAA back (RegisterScene skips cameras saved with none).
+        public static readonly bool Disabled = true;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() => cameras.Clear();
@@ -85,8 +95,13 @@ namespace GoF2Remake.Visuals
             if (!cam.TryGetComponent(out UniversalAdditionalCameraData data)) return;
             var urp = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
             bool temporalUpscaler = World.SpaceHooks.TemporalUpscaler != null && World.SpaceHooks.TemporalUpscaler();
-            var mode = Mode(Settings.PostAntialiasing, prefersTemporal, temporalUpscaler, urp != null && urp.msaaSampleCount > 1);
+            // Phones: no TAA preference (its history copies cost a tile-based GPU a full-screen load and store each frame;
+            // TAA picked in the option stays) and SMAA's cheapest quality.
+            bool mobile = Application.isMobilePlatform;
+            var mode = Disabled ? AntialiasingMode.None
+                : Mode(Settings.PostAntialiasing, prefersTemporal && !mobile, temporalUpscaler, urp != null && urp.msaaSampleCount > 1);
             if (data.antialiasing != mode) data.antialiasing = mode;
+            if (mobile && mode == AntialiasingMode.SubpixelMorphologicalAntiAliasing) data.antialiasingQuality = AntialiasingQuality.Low;
         }
     }
 }

@@ -1,0 +1,19 @@
+{
+  "id": "hask",
+  "speaker": "terran male Bounty Master Hask",
+  "lang": "nl",
+  "name": "Premiemeester Hask",
+  "bio": "Al eenendertig jaar meester van de jagersloge van Kappa, met een slechte knie, de gewoonte om op alles een klein bedrag te wedden, en een pot bouten achter de bar, één van elk schip dat hij ooit binnenbracht. Over zijn oude partner praat hij niet.",
+  "greetings": [
+    "Nieuw gezicht. Namen leer ik pas bij de tweede klus, jong, dus houd de jouwe maar voor je. Ga zitten als je trakteert. Blijf staan als je iets vraagt.",
+    "Je bent teruggekomen. De meesten doen dat niet. Goed, ik weet je naam nu. Laat me geen spijt krijgen van de moeite.",
+    "Jager. Pak een kruk. Vijf credits dat ik iets heb wat je leuk vindt. Tien dat je over het loon gaat klagen.",
+    "Daar ben je. Ik houd een stoel vrij voor mensen die ik vertrouw. Hij is lang leeg geweest. Ga erop zitten.",
+    "Partner. De marshals vragen nu naar je. Ik zeg dat je bij de loge hoort, en dat je van mij bent. Eerst drinken, dan zaken.",
+    "De stoel van de logemeester is van jou wanneer je maar wilt. Tot die tijd is het nog steeds mijn bar, en je eerste drankje is nog steeds van mij."
+  ],
+  "listIntro": "Premiebord. Namen, gezichten, prijzen. Levend betaalt beter, dood betaalt sneller. Kies er een.",
+  "noJobs": "Het bord is leeg. Elke rat in de Union zit in een hol verstopt. Ze komen er wel uit. Dat doen ze altijd. Kom later terug.",
+  "busy": "Je hebt al een premie van mij. Breng die eerst binnen. Ik betaal niet twee keer, en ik betaal niet vooruit.",
+  "farewell": "Let op je rug. En breng een bout voor me mee."
+}

@@ -79,6 +79,7 @@ Shader "GoF2/KhadorRift"
         #pragma multi_compile_local _ _NEBULA_PANORAMA _NEBULA_STRIP
         #pragma multi_compile_local _ _STARS_PANORAMA _STARS_STRIP
         #pragma multi_compile_local _ _CHORUS_SKY
+        #pragma multi_compile_local _ _SKY_STARPOINTS   // Enhanced skies' stars, copied from the sky (KhadorFx.OpenRift)
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
         #include "Assets/Shaders/SpaceSkyCore.hlsl"
         #include "Assets/Shaders/WarpWebCore.hlsl"

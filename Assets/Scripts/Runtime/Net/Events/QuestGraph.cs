@@ -318,7 +318,7 @@ namespace GoF2Remake.Events
         }
 
         static readonly string[] States = { "players", "inspace", "docked", "dead", "enemies", "ships", "time", "kills", "credits", "rank", "station", "system",
-                                            "ship", "campaign", "systemsvisited", "missionstation", "toppoints" };
+                                            "ship", "campaign", "systemsvisited", "missionstation", "toppoints", "spoofed" };
 
         static (string, ValueKind, string, string) In(string key, string label, string def = "0", ValueKind kind = ValueKind.Number) => (key, kind, label, def);
 

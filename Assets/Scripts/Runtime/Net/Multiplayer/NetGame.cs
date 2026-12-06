@@ -40,7 +40,7 @@ using UnityEngine.SceneManagement;
 namespace GoF2Remake.Multiplayer
 {
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
-    public static class NetGame
+    public static partial class NetGame
     {
         public const ushort DefaultPort = 7777;
 
@@ -140,9 +140,9 @@ namespace GoF2Remake.Multiplayer
         /// -mpaccept accepts squad invitations while docked (NetPlayer), so the real squad flow runs without a hand on it;
         /// -mphost hosts from the main menu (a phone: adb shell am start ... -e unity "-mphost");
         /// -mptrade answers trades (NetTradeClient): accepts a request while docked, offers 500 credits, accepts once the other
-        /// side has.</summary>
+        /// side has; -mpgunner takes the first squadmate's gunner seat once, both docked at one station (NetGunner).</summary>
         public static readonly bool TestDock = TestFlag("-mpdock"), TestAccept = TestFlag("-mpaccept"), TestHost = TestFlag("-mphost"),
-                                    TestTrade = TestFlag("-mptrade");
+                                    TestTrade = TestFlag("-mptrade"), TestGunner = TestFlag("-mpgunner");
 
         /// <summary>Testing, development builds only: -mplaunch N launches from the hangar once, N seconds after docking (the
         /// bandwidth measurement's client, docs/notes/multiplayer-sync.md "Bandwidth"); 0 = off.</summary>
@@ -194,29 +194,7 @@ namespace GoF2Remake.Multiplayer
         /// <summary>The default and the largest session (players, a host's own included; Relay takes at most 100).</summary>
         public const int DefaultMaxPlayers = 16, MaxPlayersLimit = 100;
 
-        /// <summary>The session's size, a host's own player included (the Host card, -maxplayers): Relay's connections, the
-        /// server browser's "x / max", and the connection approval turns away a player past it (a local session too).</summary>
-        public static int MaxPlayers
-        {
-            get => HostWantsCoop && !Dedicated ? CoopMaxPlayers : maxPlayers;   // a co-op campaign: its own (4 by default)
-            set => maxPlayers = Mathf.Clamp(value, 2, MaxPlayersLimit);
-        }
         static int maxPlayers = DefaultMaxPlayers;
-
-        /// <summary>A co-op campaign's size, the host included (the Co-op campaign screen's Max players, PlayerPrefs
-        /// "mp_coop_max_players"): 4 by default, up to the session limit; MaxPlayers while co-op is hosted.</summary>
-        public static int CoopMaxPlayers
-        {
-            get => Mathf.Clamp(PlayerPrefs.GetInt("mp_coop_max_players", CoopCampaign.DefaultCrew), 2, MaxPlayersLimit);
-            set => PlayerPrefs.SetInt("mp_coop_max_players", Mathf.Clamp(value, 2, MaxPlayersLimit));
-        }
-
-        /// <summary>The game's version as shown (the build's date and time, BuildVersion); "editor" in the Editor.</summary>
-        public static string Version => Application.isEditor ? "editor" : Application.version;
-
-        /// <summary>What the sessions compare (the connection approval, the server browser): the code's fingerprint, the same
-        /// for every build of the same code whenever it was built (BuildVersion.Fingerprint); "editor" in the Editor.</summary>
-        public static string Protocol => GoF2Remake.UI.BuildVersion.Fingerprint;
 
         // The listing PrepareOnlineHost asked for (StartHost / StartServer publish it once running).
         static bool listPending;
@@ -232,213 +210,7 @@ namespace GoF2Remake.Multiplayer
         /// to it (NetPing).</summary>
         public static string HostRegion { get; private set; } = "";
 
-        /// <summary>"ABC123": a Relay join code (6 letters / digits, no dots or colons), not an address.</summary>
-        public static bool IsJoinCode(string text)
-        {
-            text = (text ?? "").Trim();
-            if (text.Length != 6) return false;
-            foreach (char c in text) if (!char.IsLetterOrDigit(c) || c > 'z') return false;
-            return true;
-        }
-
-        /// <summary>Unity Services up, no sign-in (what an issue report's upload needs, UI.IssueReportUpload); with the profile
-        /// of -mpname, since whoever starts them first decides it.</summary>
-        public static async Task StartServices()
-        {
-            if (UnityServices.State == ServicesInitializationState.Uninitialized)
-            {
-                var options = new InitializationOptions();
-                string profile = Profile();
-                if (profile != null) options.SetProfile(profile);
-                await UnityServices.InitializeAsync(options);
-            }
-            while (UnityServices.State == ServicesInitializationState.Initializing) await Task.Yield();
-        }
-
-        /// <summary>Unity Services up and this player signed in anonymously (a profile per -mpname, so two games on one
-        /// machine are two players).</summary>
-        public static async Task SignInForOnline()
-        {
-            await StartServices();
-            // A sign-in that expired while offline (its refresh failed): signed out first, the cached session token kept,
-            // so the same anonymous player signs in again (a dedicated server starting again after a lost connection).
-            if (AuthenticationService.Instance.IsExpired) AuthenticationService.Instance.SignOut(false);
-            if (!AuthenticationService.Instance.IsSignedIn) await AuthenticationService.Instance.SignInAnonymouslyAsync();
-        }
-
-        static string Profile()
-        {
-            string name = DedicatedServer.Enabled ? "server" : NameOverride;
-            if (string.IsNullOrEmpty(name)) return null;
-            var sb = new System.Text.StringBuilder();
-            foreach (char c in name) if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_') sb.Append(c);
-            return sb.Length == 0 ? null : sb.ToString(0, Math.Min(sb.Length, 30));
-        }
-
-        /// <summary>Before hosting online: signs in, reserves a Relay allocation and its join code (StartHost / StartServer
-        /// then use it) for MaxPlayers; 'listName' non-null = listed in the server browser under that name. False = Status
-        /// says why.</summary>
-        public static async Task<bool> PrepareOnlineHost(string listName = null)
-        {
-            Status = "";
-            hostAllocation = null;
-            JoinCode = null;
-            HostRegion = "";
-            listPending = listName != null;
-            NetGame.listName = listName;
-            try
-            {
-                await SignInForOnline();
-                // Relay's connections are the others: a player host is one of the session's players.
-                int connections = DedicatedServer.Enabled ? MaxPlayers : MaxPlayers - 1;
-                var allocation = await RelayService.Instance.CreateAllocationAsync(Mathf.Clamp(connections, 1, MaxPlayersLimit));
-                JoinCode = await RelayService.Instance.GetJoinCodeAsync(allocation.AllocationId);
-                hostAllocation = allocation;
-                HostRegion = allocation.Region ?? "";
-                return true;
-            }
-            catch (Exception e)
-            {
-                Status = OnlineError(e, null);
-                Debug.LogWarning("NetGame: Relay allocation failed: " + e);
-                JoinCode = null;
-                return false;
-            }
-        }
-
-        /// <summary>Joins an online session by its join code: signs in, joins its Relay allocation, connects. False = Status
-        /// says why; true = connecting (as StartClient).</summary>
-        public static async Task<bool> StartClientOnline(string code)
-        {
-            code = (code ?? "").Trim().ToUpperInvariant();
-            PrepareSession();
-            hostEndReason = null;
-            JoinAllocation join;
-            try
-            {
-                await SignInForOnline();
-                join = await RelayService.Instance.JoinAllocationAsync(code);
-            }
-            catch (Exception e)
-            {
-                Status = OnlineError(e, code);
-                Debug.LogWarning("NetGame: Relay join failed: " + e);
-                sessionGame = false;   // no session started
-                return false;
-            }
-            var m = EnsureManager();
-            Transport.SetRelayServerData(join.ToRelayServerData(RelayConnection));
-            m.NetworkConfig.ConnectionData = Payload();
-            if (!m.StartClient())
-            {
-                Status = Localization.Extra("mpJoinFailed", "Could not connect.");
-                Shutdown();
-                return false;
-            }
-            JoinCode = code;
-            return true;
-        }
-
-        /// <summary>NetLobby: a failed request's reason for the menu.</summary>
-        internal static void SetOnlineError(Exception e) => Status = OnlineError(e, null);
-
-        /// <summary>The name an online host lists its session under: the pilot's.</summary>
-        public static string DefaultSessionName()
-        {
-            string n = Clean(PlayerName);
-            return string.Format(Localization.Extra("mpSessionName", "{0}'s universe"), n.Length > 0 ? n : Localization.Extra("mpAPilot", "A pilot"));
-        }
-
-        /// <summary>Running online and asked to be listed: into the server browser.</summary>
-        static void PublishIfListed(bool dedicated)
-        {
-            bool list = listPending && JoinCode != null;
-            listPending = false;
-            if (!list) return;
-            string host = dedicated ? Localization.Extra("mpDedicated", "Dedicated server") : (Clean(PlayerName).Length > 0 ? Clean(PlayerName) : "Player 1");
-            // The lobby's size counts every player, a host's own too (like the browser's player count).
-            NetLobby.Publish(listName ?? DefaultSessionName(), host, JoinCode, MaxPlayers, dedicated);
-        }
-
-        static string OnlineError(Exception e, string code)
-        {
-            if (e is RelayServiceException r && code != null
-                && (r.Reason == RelayExceptionReason.JoinCodeNotFound || r.Reason == RelayExceptionReason.EntityNotFound || r.Reason == RelayExceptionReason.AllocationNotFound))
-                return string.Format(Localization.Extra("mpNoCode", "No game found with join code {0}."), code);
-            if (e is RequestFailedException f && (f.ErrorCode == CommonErrorCodes.TransportError || f.ErrorCode == CommonErrorCodes.Timeout || f.ErrorCode == CommonErrorCodes.ServiceUnavailable))
-                return Localization.Extra("mpOffline", "Can't reach Unity's servers: online play needs an internet connection.");
-            return string.Format(Localization.Extra("mpOnlineFailed", "Online play failed: {0}"), Describe(e));
-        }
-
-        /// <summary>An exception's message with its inner ones (Unity Services' "Some services couldn't be initialized. Look
-        /// at inner exceptions" says nothing on its own).</summary>
-        static string Describe(Exception e)
-        {
-            var parts = new List<string>();
-            void Add(Exception x, int depth)
-            {
-                if (x == null || depth > 4) return;
-                string m = (x.Message ?? "").Trim();
-                if (m.Length > 0 && !parts.Contains(m)) parts.Add(m);
-                if (x is AggregateException agg) foreach (var inner in agg.InnerExceptions) Add(inner, depth + 1);
-                else Add(x.InnerException, depth + 1);
-            }
-            Add(e, 0);
-            string text = string.Join(" → ", parts);
-            return text.Length > 400 ? text.Substring(0, 400) + "…" : text;
-        }
-
-        /// <summary>Hosts: online when PrepareOnlineHost reserved an allocation just before, else on this device's port.</summary>
-        public static bool StartHost()
-        {
-            var relay = hostAllocation;
-            hostAllocation = null;
-            PrepareSession();
-            CoopSession = HostWantsCoop;
-            // The co-op campaign's game: a new one, or the host's save slot (refused: Status says why).
-            if (CoopSession && !NetCoop.PrepareHost(CoopNewCampaign, CoopSlot)) { Shutdown(); return false; }
-            if (!Dedicated)
-            {
-                // A player host's own Gameplay options, the co-op save's game rules (a server: Boot); before the hosted world's
-                // saved settings, which used to be overwritten by them.
-                NetRules.Host = NetRules.FromOptions(CoopSession ? NetCoop.HostSlotSave : null, out int kaamoLevel);
-                NetRules.HostKaamoLevel = kaamoLevel;
-                NetRules.HostFlight = SessionRules.DefaultFlight;   // each player's own flight model; an admin's /flightmodel changes it
-            }
-            SetUpHostedWorld();
-            if (!Dedicated) NetServerSettings.ApplyHostChoices();   // the main menu's Session settings window wins
-            NetMods.BeginHost();   // the host's mods when modded content is allowed, else none
-            if (CoopSession && !NetCoop.LoadHostSave()) { Shutdown(); return false; }   // its items under the session's mods
-            Seed = Environment.TickCount & 0x7fffffff;
-            ushort port = HostPort;
-            var m = EnsureManager();
-            // Online through the Relay allocation; locally listening on every adapter (LAN, Wi-Fi, a VPN like Hamachi): any
-            // address of this device reaches it.
-            if (relay != null) Transport.SetRelayServerData(relay.ToRelayServerData(RelayConnection));
-            else
-            {
-                JoinCode = null;
-                Debug.LogWarning("NetGame: direct-IP hosting does not configure transport encryption. Use only on a trusted LAN/VPN; use Unity Relay for the encrypted DTLS path.");
-                Transport.SetConnectionData("127.0.0.1", port, "0.0.0.0");
-            }
-            if ((relay == null && !CanHost()) || !m.StartHost())
-            {
-                if (Status.Length == 0) Status = string.Format(Localization.Extra("mpHostFailed", "Could not start hosting on port {0}."), port);
-                Shutdown();
-                return false;
-            }
-            var state = UnityEngine.Object.Instantiate(Resources.Load<GameObject>($"{PrefabFolder}/NetState"));
-            state.GetComponent<NetState>().SetSeed(Seed);
-            state.GetComponent<NetworkObject>().Spawn(false);
-            SpawnPlayer(NetworkManager.ServerClientId);
-            if (JoinCode != null) GUIUtility.systemCopyBuffer = JoinCode;   // ready to paste to friends
-            PublishIfListed(false);
-            // A persistent world: the host signs in to its own profile like any player (NetProfileClient: the world is
-            // entered once the profile has arrived), else a fresh game at once.
-            if (PersistentHost) NetProfileClient.Begin(NetProfiles.ServerId, Seed);
-            else EnterWorld();
-            return true;
-        }
+        // ---- Hosting and the dedicated server --------------------------------------------------------------------
 
         /// <summary>The Host card's World choice (PlayerPrefs "mp_persistent"): the hosted session keeps every player's profile,
         /// the factions, bans, staff, news and server settings on this device (HostedWorldFolder), like a dedicated
@@ -460,110 +232,20 @@ namespace GoF2Remake.Multiplayer
         /// CoopCampaign.HostEconomy).</summary>
         public static Economy CoopEconomy { get; set; } = Economy.Default;
 
+        /// <summary>Remake (players' request, 2026-11-12): a free-roam session's economy, the server setting "economy"
+        /// (-economy, the Session settings window); Android unless chosen. Read at the start of hosting.</summary>
+        public static Economy FreeRoamEconomy { get; set; } = Economy.Android;
+
         /// <summary>The single-player save slot the host's co-op campaign continues (CoopNewCampaign -1).</summary>
         public static int CoopSlot { get; set; } = -1;
-
-        /// <summary>The co-op campaign's enemy strength, % per player past the first (the Host card, PlayerPrefs
-        /// "mp_coop_strength"; CoopCampaign.Strength; /coop changes it while hosting).</summary>
-        public static int CoopStrength
-        {
-            get => PlayerPrefs.GetInt("mp_coop_strength", CoopCampaign.DefaultStrength);
-            set => PlayerPrefs.SetInt("mp_coop_strength", Mathf.Clamp(value, 0, 200));
-        }
-
-        /// <summary>The co-op campaign's enemy spawning, % more hostile ships per player past the first (the Host card,
-        /// PlayerPrefs "mp_coop_spawns", Off by default; CoopCampaign.Spawns; /coop changes it while hosting).</summary>
-        public static int CoopSpawns
-        {
-            get => PlayerPrefs.GetInt("mp_coop_spawns", CoopCampaign.DefaultSpawns);
-            set => PlayerPrefs.SetInt("mp_coop_spawns", Mathf.Clamp(value, 0, 200));
-        }
-
-        /// <summary>The co-op campaign's story credits are shared out across the crew (PlayerPrefs "mp_coop_split", on by default).</summary>
-        public static bool CoopSplitRewards
-        {
-            get => PlayerPrefs.GetInt("mp_coop_split", 1) != 0;
-            set => PlayerPrefs.SetInt("mp_coop_split", value ? 1 : 0);
-        }
 
         /// <summary>The session this game hosts is a co-op campaign (StartHost with HostWantsCoop).</summary>
         public static bool CoopSession { get; private set; }
 
-        /// <summary>Where the co-op campaign keeps its guests' games (the host's own is in the save slots, SaveGame.HostSaves).</summary>
-        public static string CoopFolder => System.IO.Path.Combine(GoF2Remake.GamePaths.Data, "CoopCampaign");
-
-        /// <summary>Where a persistent hosted world keeps its files (the dedicated server's ServerProfiles layout).</summary>
-        public static string HostedWorldFolder => System.IO.Path.Combine(GoF2Remake.GamePaths.Data, "HostedWorld");
-
-        /// <summary>StartHost, before the NetState spawns: the persistent world's profiles and settings, or none.</summary>
-        static void SetUpHostedWorld()
-        {
-            PersistentHost = HostWantsPersistent || CoopSession;
-            NetProfiles.Configure(PersistentHost, NetProfiles.DefaultEarnPerMinute, CoopSession ? CoopFolder : PersistentHost ? HostedWorldFolder : null);
-            if (!PersistentHost) return;
-            // The Host card's choices win over the saved settings (they are its "command line").
-            NetServerSettings.Load(option => option == "-password" || option == "-maxplayers" || option == "-allowdebug" || option == "-name");
-            NetProfiles.Start();   // the profiles, factions, bans and news (before NetState: it carries the world's id)
-            Debug.Log($"NetGame: hosting a {(CoopSession ? "co-op campaign" : "persistent world")} in {NetProfiles.Folder}.");
-        }
-
-        /// <summary>A dedicated server (DedicatedServer, the -server command line): the session's world without a player of
-        /// its own: no NetPlayer, no scene, listening on every adapter. The host's bookkeeping (NetState, the shared stock,
-        /// squads, missions, crate claims, the chat relay) runs as with a host; the orbits are run by the players in them.</summary>
-        public static bool StartServer(ushort port, bool keepSeed = false)
-        {
-            var relay = hostAllocation;
-            hostAllocation = null;
-            PrepareSession();
-            NetMods.BeginHost();
-            Dedicated = true;
-            NetProfiles.Start();   // the player profiles (before NetState: it carries the server's id)
-            if (!keepSeed || Seed == 0) Seed = Environment.TickCount & 0x7fffffff;   // a restart keeps the world's asteroid fields
-            var m = EnsureManager();
-            if (relay != null) Transport.SetRelayServerData(relay.ToRelayServerData(RelayConnection));
-            else
-            {
-                JoinCode = null;
-                Debug.LogWarning("NetGame: direct-IP hosting does not configure transport encryption. Use only on a trusted LAN/VPN; use Unity Relay for the encrypted DTLS path.");
-                Transport.SetConnectionData("0.0.0.0", port, "0.0.0.0");
-            }
-            if ((relay == null && !CanHost(port)) || !m.StartServer())
-            {
-                if (Status.Length == 0) Status = string.Format(Localization.Extra("mpHostFailed", "Could not start hosting on port {0}."), port);
-                Shutdown();
-                return false;
-            }
-            var state = UnityEngine.Object.Instantiate(Resources.Load<GameObject>($"{PrefabFolder}/NetState"));
-            state.GetComponent<NetState>().SetSeed(Seed, true);
-            state.GetComponent<NetworkObject>().Spawn(false);
-            PublishIfListed(true);
-            return true;
-        }
-
         /// <summary>This process is a dedicated server (StartServer): no player, no scenes, no visuals of the others.</summary>
         public static bool Dedicated { get; private set; }
 
-        /// <summary>The players connected to this server, not counting a host's own.</summary>
-        static int OthersConnected => manager == null ? 0 : manager.ConnectedClientsIds.Count - (manager.IsHost ? 1 : 0);
-
-        /// <summary>The dedicated server: players connected (the host's own isn't one).</summary>
-        public static IReadOnlyList<ulong> ClientIds => manager != null && manager.IsServer ? manager.ConnectedClientsIds : Array.Empty<ulong>();
-
-        /// <summary>Server: drops a player with a reason (their game shows it, like the host ending the session).</summary>
-        public static bool Kick(ulong clientId, string reason)
-        {
-            if (manager == null || !manager.IsServer || clientId == NetworkManager.ServerClientId || !manager.ConnectedClients.ContainsKey(clientId)) return false;
-            manager.DisconnectClient(clientId, reason);
-            return true;
-        }
-
-        /// <summary>The dedicated server stops: the players hear why first (Shutdown), then the process quits.</summary>
-        public static void StopServer()
-        {
-            quitAfter = true;
-            Shutdown();
-            if (!closing) Application.Quit();
-        }
+        // ---- Joining and entering the world ----------------------------------------------------------------------
 
         public static bool StartClient(string address)
         {
@@ -590,13 +272,15 @@ namespace GoF2Remake.Multiplayer
 
         /// <summary>The world's state is here (the host at once, a client when NetState spawns): the seed, then the game
         /// starts docked at Dis (no fly-in: the others see the ship appear on a pad), a new free-play game.</summary>
-        internal static void EnterWorld(int seed = -1)
+        internal static void EnterWorld(int seed = -1, bool newPilot = false)
         {
             if (worldEntered) return;
             if (seed >= 0) Seed = seed;
             // A new co-op campaign: the crew gathers in its lobby (the menu) until the host's Start (NetCoop.OnStarted).
             if (NetCoop.WaitsInLobby) { InLobby = true; return; }
             InLobby = false;
+            // A new pilot who came through the menu picks how they start first (ChooseStart); scripted games keep Dis' Betty.
+            if (newPilot && StartChoiceOffered && !CoopSession && !NetCoop.Active && !Dedicated) { ChoosingStart = true; return; }
             worldEntered = true;
             Session.DockedFromSpace = false;
             NetMotd.RequestOnEnter();   // the server's message of the day (shown unless already seen)
@@ -610,6 +294,22 @@ namespace GoF2Remake.Multiplayer
 
         /// <summary>This game waits in a new co-op campaign's lobby (the main menu shows it, MainMenuMultiplayer).</summary>
         public static bool InLobby { get; private set; }
+
+        /// <summary>The main menu started this session and shows the start picker (a new pilot's ChoosingStart); off for
+        /// scripted sessions (tests, -mpname clients), which start in Dis' Betty.</summary>
+        public static bool StartChoiceOffered;
+
+        /// <summary>A new pilot waits in the menu's start picker until ChooseStart.</summary>
+        public static bool ChoosingStart { get; private set; }
+
+        /// <summary>The start picker's answer: a race's start (0..3) or StartKits.Freelancer, then into the world.</summary>
+        public static void ChooseStart(int race)
+        {
+            if (!ChoosingStart) return;
+            ChoosingStart = false;
+            StartKits.Apply(Db, race, new System.Random());
+            EnterWorld();
+        }
 
         static bool closing, quitAfter, lostHandled;
         static string hostEndReason;
@@ -634,6 +334,8 @@ namespace GoF2Remake.Multiplayer
             Status = reason;
         }
 
+        // ---- Ending the session ----------------------------------------------------------------------------------
+
         /// <summary>Ends the session (leaving to the main menu, a failed connection). The host with players connected tells
         /// them why first and closes a moment later (NetDelayedShutdown), so the reason reaches them.</summary>
         public static void Shutdown()
@@ -647,8 +349,11 @@ namespace GoF2Remake.Multiplayer
             NetChat.Clear();
             NetSquad.Clear();
             NetFollow.Clear();
+            NetGunner.Clear();
+            NetLead.Clear();
             NetTradeClient.Clear();
             worldEntered = false;
+            ChoosingStart = StartChoiceOffered = false;
             if (manager == null || closing) return;
             if (manager.IsServer && manager.IsListening && OthersConnected > 0 && NetState.Instance != null && NetState.Instance.IsSpawned)
             {
@@ -698,175 +403,12 @@ namespace GoF2Remake.Multiplayer
                 if (n != null) UnityEngine.Object.Destroy(n.gameObject, 0.3f);
         }
 
-        /// <summary>The host port is free (the menu asks before its fade); else Status says so and SuggestedPort is the next
-        /// free one.</summary>
-        public static bool CanHost() => CanHost(HostPort);
-
-        static bool CanHost(ushort port)
-        {
-            SuggestedPort = 0;
-            if (PortFree(port)) return true;
-            int free = FreePortFrom(port + 1);
-            Status = free > 0
-                ? string.Format(Localization.Extra("mpPortInUse", "Port {0} is in use (another program, or the game hosting already). Try port {1}."), port, free)
-                : string.Format(Localization.Extra("mpPortInUseNone", "Port {0} is in use (another program, or the game hosting already)."), port);
-            SuggestedPort = free;
-            return false;
-        }
+        // ---- Ports and local addresses ---------------------------------------------------------------------------
 
         /// <summary>A port the last host attempt found free after the one in use (the menu fills it in), 0 = none.</summary>
         public static int SuggestedPort { get; private set; }
 
-        /// <summary>No other program holds 'port' (UDP, what Unity Transport uses).</summary>
-        public static bool PortFree(int port)
-        {
-            try { using (new UdpClient(port)) return true; }
-            catch (Exception) { return false; }
-        }
-
-        /// <summary>The first free port from 'port' on (20 tried), 0 = none.</summary>
-        public static int FreePortFrom(int port)
-        {
-            for (int p = port; p < port + 20 && p <= 65535; p++) if (PortFree(p)) return p;
-            return 0;
-        }
-
-        /// <summary>"host", "host:port" (a name is looked up; an IPv6 address has no port part here) -> the IPv4 address and
-        /// port to connect to (DefaultPort without one).</summary>
-        public static bool ParseAddress(string text, out string ip, out ushort port)
-        {
-            ip = null;
-            port = DefaultPort;
-            text = (text ?? "").Trim();
-            if (text.Length == 0) return false;
-            int colon = text.LastIndexOf(':');
-            if (colon > 0 && text.IndexOf(':') == colon)
-            {
-                if (!ushort.TryParse(text.Substring(colon + 1), out port) || port == 0) return false;
-                text = text.Substring(0, colon).Trim();
-            }
-            if (IPAddress.TryParse(text, out var parsed)) { ip = parsed.ToString(); return true; }
-            try
-            {
-                foreach (var a in Dns.GetHostAddresses(text))
-                    if (a.AddressFamily == AddressFamily.InterNetwork) { ip = a.ToString(); return true; }
-            }
-            catch (Exception) { }
-            return false;
-        }
-
-        /// <summary>Every address of this device the others could join on, named by its adapter: the network cards (Ethernet,
-        /// Wi-Fi, a hotspot this device runs, USB tethering) first, then VPNs meant for playing together (Hamachi, ZeroTier,
-        /// Radmin, Tailscale...). Left out: adapters that are down, loopback, link-local (169.254), the virtual ones of
-        /// virtual machines (Hyper-V, WSL, VirtualBox, VMware) and a phone's mobile data (the carrier's shared addresses
-        /// can't be reached). Android names its adapters the Linux way (wlan0, swlan0 / ap0, rndis0, tun0, rmnet*): named
-        /// here like the desktop ones. Empty = no network (never 127.0.0.1: nobody else could join on it).</summary>
-        public static List<(string name, string address)> LocalAddresses()
-        {
-            var cards = new List<(string, string)>();
-            var vpns = new List<(string, string)>();
-            try
-            {
-                foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
-                {
-                    // Android often reports Unknown for a working adapter: only the ones known to be down are left out.
-                    var status = nic.OperationalStatus;
-                    if (status == OperationalStatus.Down || status == OperationalStatus.NotPresent || status == OperationalStatus.LowerLayerDown
-                        || nic.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
-                    string desc = (nic.Description ?? "") + " " + (nic.Name ?? "");
-                    string vpn = VpnName(desc);
-                    string name = vpn ?? AdapterName(nic);
-                    if (name == null || (vpn == null && IsVirtual(desc))) continue;
-                    foreach (var a in nic.GetIPProperties().UnicastAddresses)
-                    {
-                        var ip = a.Address;
-                        if (ip.AddressFamily != AddressFamily.InterNetwork || IPAddress.IsLoopback(ip)) continue;
-                        var b = ip.GetAddressBytes();
-                        if (b[0] == 169 && b[1] == 254) continue;   // no network behind it
-                        (vpn != null || name == "VPN" ? vpns : cards).Add((name, ip.ToString()));
-                    }
-                }
-            }
-            catch (Exception) { }
-            cards.AddRange(vpns);
-            return cards;
-        }
-
-        static string VpnName(string desc)
-        {
-            foreach (var n in new[] { "Hamachi", "ZeroTier", "Radmin", "Tailscale", "WireGuard", "OpenVPN", "NordLynx" })
-                if (desc.IndexOf(n, StringComparison.OrdinalIgnoreCase) >= 0) return n;
-            return null;
-        }
-
-        static bool IsVirtual(string desc)
-        {
-            // (Windows' own mobile hotspot runs on a "Wi-Fi Direct Virtual Adapter": that one is named Hotspot, not left out.)
-            if (desc.IndexOf("Wi-Fi Direct", StringComparison.OrdinalIgnoreCase) >= 0) return false;
-            foreach (var n in new[] { "Hyper-V", "vEthernet", "WSL", "VirtualBox", "VMware", "Virtual Adapter", "Loopback", "Bluetooth", "Npcap", "TAP-Windows" })
-                if (desc.IndexOf(n, StringComparison.OrdinalIgnoreCase) >= 0) return true;
-            return false;
-        }
-
-        /// <summary>An adapter's name for the list; null = one nobody can join on (mobile data, Android's internal ones).</summary>
-        static string AdapterName(NetworkInterface nic)
-        {
-            string n = (nic.Name ?? "").ToLowerInvariant();
-            string d = nic.Description ?? "";
-            var platform = Application.platform;
-            if (platform == RuntimePlatform.Android || platform == RuntimePlatform.LinuxPlayer || platform == RuntimePlatform.LinuxEditor)
-            {
-                // Android / Linux names.
-                if (n == "lo") return null;
-                foreach (var skip in new[] { "rmnet", "ccmni", "clat", "v4-", "pdp", "seth", "wwan", "dummy", "p2p", "ifb", "sit", "ip6" })
-                    if (n.StartsWith(skip)) return null;
-                if (n.StartsWith("swlan") || n.StartsWith("ap") || n.StartsWith("softap") || n == "wlan1") return "Hotspot";
-                if (n.StartsWith("wlan")) return "Wi-Fi";
-                if (n.StartsWith("rndis") || n.StartsWith("usb") || n.StartsWith("ncm")) return "USB";
-                if (n.StartsWith("tun") || n.StartsWith("ppp") || n.StartsWith("ipsec")) return "VPN";
-                if (n.StartsWith("eth") || n.StartsWith("en")) return "Ethernet";
-            }
-            if (platform == RuntimePlatform.IPhonePlayer)
-            {
-                // iOS / iPadOS names: en0 Wi-Fi, bridge100 the Personal Hotspot, en1+ an Ethernet / USB adapter (iPad);
-                // mobile data (pdp_ip), AirDrop's and the low-latency WLAN's (awdl, llw), the system's tunnels nobody can
-                // join on.
-                if (n.StartsWith("lo")) return null;
-                foreach (var skip in new[] { "pdp_ip", "awdl", "llw", "anpi", "ipsec", "gif", "stf", "xhc", "ap" })
-                    if (n.StartsWith(skip)) return null;
-                if (n == "en0") return "Wi-Fi";
-                if (n.StartsWith("bridge")) return "Hotspot";
-                if (n.StartsWith("utun")) return "VPN";
-                if (n.StartsWith("en")) return "Ethernet";
-            }
-            // Windows / macOS.
-            if (d.IndexOf("Wi-Fi Direct", StringComparison.OrdinalIgnoreCase) >= 0) return "Hotspot";
-            if (nic.NetworkInterfaceType == NetworkInterfaceType.Wireless80211) return "Wi-Fi";
-            if (nic.NetworkInterfaceType == NetworkInterfaceType.Ethernet || nic.NetworkInterfaceType == NetworkInterfaceType.GigabitEthernet) return "Ethernet";
-            return string.IsNullOrEmpty(nic.Name) ? "Network" : nic.Name;
-        }
-
-        /// <summary>This device's LAN address, for the host to tell the others.</summary>
-        public static string LocalAddress()
-        {
-            try
-            {
-                foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
-                {
-                    if (nic.OperationalStatus != OperationalStatus.Up || nic.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
-                    foreach (var a in nic.GetIPProperties().UnicastAddresses)
-                        if (a.Address.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(a.Address)) return a.Address.ToString();
-                }
-            }
-            catch (Exception) { }
-            try
-            {
-                foreach (var a in Dns.GetHostEntry(Dns.GetHostName()).AddressList)
-                    if (a.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(a)) return a.ToString();
-            }
-            catch (Exception) { }
-            return "127.0.0.1";
-        }
+        // ---- Session setup (the NetworkManager) ------------------------------------------------------------------
 
         static UnityTransport Transport => (UnityTransport)manager.NetworkConfig.NetworkTransport;
 
@@ -877,6 +419,7 @@ namespace GoF2Remake.Multiplayer
             playersSpawned.Clear();   // statics outlive a session (and, with domain reload off, Play mode)
             worldEntered = transportConnected = lostHandled = false;
             closing = quitAfter = false;
+            ChoosingStart = false;
             sessionGame = true;
             InLobby = false;
             Dedicated = false;
@@ -927,6 +470,7 @@ namespace GoF2Remake.Multiplayer
             transport.MaxConnectAttempts = 10;   // a wrong address gives up after about 10 s
             transport.DisconnectTimeoutMS = 5000;   // a player whose game closed without leaving is gone after 5 s (default 30)
             manager = go.AddComponent<NetworkManager>();
+            go.AddComponent<NetVoice>();   // voice chat, gone with the session (a dedicated server's turns itself off)
             // No scene management: every player loads their own scenes (the shared world, see the header).
             // Connection approval: every connecting game sends its version (ConnectionData) and only the exact same one gets
             // in (Approve). Builds from before the check don't use approval, which is part of Netcode's config hash: they
@@ -957,6 +501,8 @@ namespace GoF2Remake.Multiplayer
             return manager;
         }
 
+        // ---- Passwords and connection approval -------------------------------------------------------------------
+
         public const int MaxPasswordLength = 32;
 
         /// <summary>The session's password, empty = none: set before hosting (the Host card, -password); the connection
@@ -966,111 +512,11 @@ namespace GoF2Remake.Multiplayer
         /// <summary>The password this game joins with (the Join card), empty = none.</summary>
         public static string JoinPassword { get; set; } = CommandLineValue("-mppassword") ?? "";   // -mppassword: testing with -mpjoin
 
-        /// <summary>The connection data: the fingerprint, the password's proof (PasswordProof), the shown version (for the
-        /// refusal's text). Builds from before the fingerprint send their version first and their password: refused, their
-        /// version is the first line.</summary>
-        static byte[] Payload() => System.Text.Encoding.UTF8.GetBytes(Protocol + "\n" + PasswordProof(JoinPassword) + "\n" + Version + "\n" + NetMods.InstalledList);
-
-        /// <summary>What the connection data carries for a password (empty = none): a salted PBKDF2-SHA256 digest of it, never
-        /// the password itself. Remake security (Spectre's review, 2026-11-16): a direct-IP session has no DTLS (only the
-        /// Relay's is encrypted), so the typed password crossed the network readable, and players reuse passwords. The digest
-        /// still lets whoever captures it join that session (replay; use Relay or a trusted LAN / VPN against that), but
-        /// the password itself isn't exposed, and the iterations slow guessing it from a capture.</summary>
-        public static string PasswordProof(string password)
-        {
-            string clean = CleanPassword(password);
-            if (clean.Length == 0) return "";
-            using var kdf = new System.Security.Cryptography.Rfc2898DeriveBytes(System.Text.Encoding.UTF8.GetBytes(clean),
-                System.Text.Encoding.UTF8.GetBytes("GoF2Remake session password v1"), ProofIterations,
-                System.Security.Cryptography.HashAlgorithmName.SHA256);
-            return "p1:" + Convert.ToBase64String(kdf.GetBytes(32));
-        }
         const int ProofIterations = 20000;
 
-        /// <summary>The host's password's proof, worked out once per password (a flood of joins costs the server no PBKDF2).</summary>
-        static string ExpectedProof()
-        {
-            string clean = CleanPassword(HostPassword);
-            if (clean != provenPassword) { provenPassword = clean; provenProof = PasswordProof(clean); }
-            return provenProof;
-        }
         static string provenPassword, provenProof = "";
 
-        /// <summary>Two proofs alike, in a time that doesn't tell how much of a guess was right.</summary>
-        internal static bool SameProof(string a, string b)
-        {
-            a ??= ""; b ??= "";
-            int diff = a.Length ^ b.Length;
-            for (int i = 0; i < a.Length && i < b.Length; i++) diff |= a[i] ^ b[i];
-            return diff == 0;
-        }
-
-        public static string CleanPassword(string text)
-        {
-            text = (text ?? "").Trim();
-            return text.Length > MaxPasswordLength ? text.Substring(0, MaxPasswordLength) : text;
-        }
-
-        /// <summary>Server: a game connecting gets in only with this game's exact version (testing: the Editor takes any, and
-        /// every build takes the Editor) and the session's password, if it has one. Turned away = the reason is
-        /// their popup. The host's own client always gets in.</summary>
-        static void Approve(NetworkManager.ConnectionApprovalRequest request, NetworkManager.ConnectionApprovalResponse response)
-        {
-            string payload = request.Payload != null && request.Payload.Length > 0 && request.Payload.Length <= 512 + NetMods.MaxListLength
-                ? System.Text.Encoding.UTF8.GetString(request.Payload) : "";
-            var lines = payload.Split('\n');
-            string theirs = lines[0];
-            string password = lines.Length > 1 ? lines[1] : "";
-            string theirVersion = lines.Length > 2 && lines[2].Length > 0 ? lines[2] : theirs;
-            response.CreatePlayerObject = false;   // NetGame spawns the NetPlayer itself
-            response.Pending = false;
-            response.Approved = true;
-            if (request.ClientNetworkId == NetworkManager.ServerClientId) return;   // a host's own client
-            if (closing)
-            {
-                response.Approved = false;
-                response.Reason = Localization.Extra("mpHostLeft", "The host ended the session.");
-                return;
-            }
-            bool same = theirs == Protocol || Application.isEditor || theirs == "editor";   // the Editor always joins (testing)
-            if (!same)
-            {
-                response.Approved = false;
-                response.Reason = theirVersion == Version
-                    ? string.Format(Localization.Extra("mpWrongBuild",
-                        "This game runs another build of {0}: both need the same game files."), Version)
-                    : string.Format(Localization.Extra("mpWrongVersion",
-                        "This game runs version {0}, yours is {1}: both need the same version."),
-                        Version, theirVersion.Length > 0 ? theirVersion : Localization.Extra("mpOlderVersion", "an older one"));
-                Debug.Log($"NetGame: turned away client {request.ClientNetworkId}, version '{theirVersion}' / '{theirs}' (this one {Version} / {Protocol})");
-                return;
-            }
-            string expected = ExpectedProof();
-            if (expected.Length > 0 && !SameProof(password, expected))
-            {
-                response.Approved = false;
-                response.Reason = password.Length == 0
-                    ? Localization.Extra("mpNeedsPassword", "This game has a password: enter it under Join, then join again.")
-                    : Localization.Extra("mpWrongPassword", "Wrong password.");
-                Debug.Log($"NetGame: turned away client {request.ClientNetworkId}: {(password.Length == 0 ? "no password" : "wrong password")}");
-                return;
-            }
-            // Mods (NetMods): the session's mods, the same files; the 4th line lists what the joining game has.
-            if (NetMods.Refusal(lines.Length > 3 ? lines[3] : "") is string modsMissing)
-            {
-                response.Approved = false;
-                response.Reason = modsMissing;
-                Debug.Log($"NetGame: turned away client {request.ClientNetworkId}: missing mods");
-                return;
-            }
-            // Full: the players in the session (a host's own included) at MaxPlayers.
-            if (manager != null && manager.ConnectedClientsIds.Count >= MaxPlayers)
-            {
-                response.Approved = false;
-                response.Reason = string.Format(Localization.Extra("mpServerFull", "The game is full ({0} players)."), MaxPlayers);
-                Debug.Log($"NetGame: turned away client {request.ClientNetworkId}: full ({MaxPlayers})");
-            }
-        }
+        // ---- Session rules (Debug menu, PvP, EMP, banned items) --------------------------------------------------
 
         /// <summary>The Debug menu (cheats, items, spawns, other hulls) is allowed in the session this game hosts: set before
         /// hosting (the Host card's Debug menu switch, PlayerPrefs "mp_allow_debug"; a dedicated server's -allowdebug). Off by
@@ -1130,6 +576,8 @@ namespace GoF2Remake.Multiplayer
 
         /// <summary>The session has a password (the server browser's tag).</summary>
         internal static bool HasPassword => CleanPassword(HostPassword).Length > 0;
+
+        // ---- Connection callbacks --------------------------------------------------------------------------------
 
         static void OnClientConnected(ulong clientId)
         {

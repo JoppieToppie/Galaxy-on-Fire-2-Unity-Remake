@@ -1345,6 +1345,74 @@
     color: #FFFFFF;
 }
 
+/* Remake (a Discord request, 2026-12-01): the cargo hold's load bar split by type, the type headers with their colour,
+   each row's category under its name and a stripe of its type's colour (PauseMenu.BuildCargo). */
+.pause-cargo-bar {
+    flex-direction: row;
+    height: 12px;
+    flex-shrink: 0;
+    margin: 2px 0 10px 0;
+    background-color: rgba(255, 255, 255, 0.08);
+    border-width: 1px;
+    border-color: var(--gof-line);
+    overflow: hidden;
+}
+
+.pause-cargo-bar--over {
+    border-color: rgb(255, 80, 60);
+}
+
+.pause-cargo-bar-fill {
+    height: 100%;
+}
+
+.pause-cargo-kind-0 { background-color: rgb(255, 150, 40); }
+.pause-cargo-kind-1 { background-color: rgb(235, 70, 60); }
+.pause-cargo-kind-2 { background-color: rgb(170, 110, 255); }
+.pause-cargo-kind-3 { background-color: rgb(60, 200, 255); }
+.pause-cargo-kind-4 { background-color: rgb(110, 210, 110); }
+
+.pause-cargo-group {
+    flex-direction: row;
+    align-items: center;
+    margin: 10px 0 2px 0;
+    flex-shrink: 0;
+}
+
+.pause-cargo-swatch {
+    width: 10px;
+    height: 10px;
+    margin-right: 8px;
+}
+
+.pause-cargo-group-name {
+    flex-grow: 1;
+    font-size: var(--text-small);
+    color: var(--gof-text-dim);
+    letter-spacing: 1px;
+}
+
+.pause-cargo-group-tons {
+    font-size: var(--text-small);
+    color: var(--gof-text-dim);
+}
+
+.pause-cargo-info {
+    flex-grow: 1;
+    flex-shrink: 1;
+}
+
+.pause-cargo-kind {
+    font-size: var(--text-small);
+    color: var(--gof-text-dim);
+}
+
+.pause-cargo-row--kind-0 { border-left-width: 3px; border-left-color: rgb(255, 150, 40); padding-left: 6px; }
+.pause-cargo-row--kind-1 { border-left-width: 3px; border-left-color: rgb(235, 70, 60); padding-left: 6px; }
+.pause-cargo-row--kind-2 { border-left-width: 3px; border-left-color: rgb(170, 110, 255); padding-left: 6px; }
+.pause-cargo-row--kind-3 { border-left-width: 3px; border-left-color: rgb(60, 200, 255); padding-left: 6px; }
+.pause-cargo-row--kind-4 { border-left-width: 3px; border-left-color: rgb(110, 210, 110); padding-left: 6px; }
+
 /* Remake: an in-flight menu's sections (PauseMenu.BuildSection, the Mining Plant's): a line under the heading, the
    cargo-style rows with a note beside each (cyan: the menu's action does something with it; dimmed: what is missing),
    a line when there is nothing to list, a gap before the actions. */
@@ -1518,7 +1586,9 @@
 .ui-large .pause-option Label,
 .ui-large .pause-text,
 .ui-large .pause-cargo-name,
-.ui-large .pause-cargo-amount {
+.ui-large .pause-cargo-amount,
+.ui-large .pause-cargo-kind,
+.ui-large .pause-cargo-group-name {
     font-size: var(--text-heading);
 }
 
@@ -1889,12 +1959,20 @@
 
 /* Movie mode (MovieMode): the photo overlay with the timeline panel along the bottom. Hide UI (orbit-view--clean) takes it
    away too; the message sits above the panel. */
-.orbit-view--clean .movie-panel {
+.orbit-view--clean .movie-panel,
+.orbit-view--clean .movie-path {
     display: none;
 }
 
-.movie-overlay .movie-message {
-    bottom: 330px;
+
+/* The camera path drawn in the world (MovieMode.DrawPath), under the panel. */
+.movie-path {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    overflow: hidden;
 }
 
 .movie-panel {
@@ -1915,10 +1993,25 @@
     margin-bottom: 4px;
 }
 
+/* Controls that wrap as one inside a row (a label with its field, the transport's buttons). */
+.movie-group {
+    flex-direction: row;
+    flex-shrink: 0;
+    align-items: center;
+    margin-right: 14px;
+}
+
+.movie-button--small {
+    min-width: 34px;
+    padding: 0;
+}
+
 .movie-button {
-    height: 32px;
+    height: 34px;
     margin: 2px 3px;
     padding: 0 10px;
+    -unity-text-align: middle-center;
+    white-space: nowrap;
     font-size: var(--text-small);
     color: var(--gof-text);
     background-color: var(--gof-cyan-faint);
@@ -1952,7 +2045,7 @@
 }
 
 .movie-time {
-    min-width: 150px;
+    min-width: 230px;
     margin: 0 8px;
     font-size: var(--text-small);
     color: #FFFFFF;
@@ -1981,9 +2074,28 @@
     color: var(--gof-text);
 }
 
+.movie-toggle .unity-toggle__text {
+    margin-left: 6px;
+}
+
 .movie-tracks {
     flex-direction: row;
+}
+
+/* The track list: its height is set from the lanes shown (MovieMode.Rebuild), the rest scrolls. */
+.movie-track-scroll {
+    flex-shrink: 0;
     margin: 4px 0;
+}
+
+/* Over the names' top while the list is scrolled, beside the ruler. */
+.movie-names-head {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 20px;
+    background-color: rgb(5, 10, 17);
 }
 
 .movie-track-names {
@@ -2000,11 +2112,18 @@
 
 .movie-lanes {
     flex-grow: 1;
+    padding-top: 20px;
     background-color: rgba(0, 0, 0, 0.35);
 }
 
+/* (stays at the top of the scrolled list: its top is the scroll offset) */
 .movie-ruler {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
     height: 20px;
+    background-color: rgb(3, 7, 12);
     border-bottom-width: 1px;
     border-color: var(--gof-line);
 }
@@ -2049,9 +2168,190 @@
     border-color: #FFFFFF;
 }
 
+.movie-marker--speed {
+    background-color: rgb(120, 230, 140);
+}
+
+.movie-marker--effect {
+    background-color: rgb(200, 140, 255);
+}
+
 .movie-marker--selected {
     background-color: #FFFFFF;
     scale: 1.35 1.35;
+}
+
+/* An object track: its name is picked (the track new object keys go to), its keys are blue like its path. */
+.movie-track-name--object {
+    color: rgb(62, 200, 255);
+}
+
+.movie-track-name--active {
+    color: #FFFFFF;
+    -unity-font-style: bold;
+}
+
+.movie-lane--object {
+    background-color: rgba(62, 200, 255, 0.06);
+}
+
+/* An object's row sums up its sub-tracks (their markers dimmed, not picked); the arrow at its name unfolds them. */
+.movie-track-name--object {
+    padding-left: 18px;
+}
+
+.movie-track-fold {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 18px;
+    height: 24px;
+    padding: 0;
+    font-size: 10px;
+    -unity-text-align: middle-center;
+    color: var(--gof-text-dim);
+}
+
+.movie-track-fold:hover {
+    color: var(--gof-amber);
+}
+
+.movie-track-name--sub {
+    padding-left: 30px;
+    font-size: 12px;
+}
+
+.movie-lane--sub {
+    background-color: rgba(62, 200, 255, 0.02);
+}
+
+/* A dim line per frame, behind the lanes (drawn: MovieModePicks.cs, DrawFrames). */
+.movie-frames {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 20px;
+    bottom: 0;
+}
+
+.movie-marker--summary {
+    opacity: 0.4;
+    scale: 0.7 0.7;
+}
+
+.movie-marker--turn {
+    background-color: rgb(255, 190, 90);
+}
+
+.movie-marker--object {
+    background-color: rgb(62, 200, 255);
+}
+
+.movie-marker--object-cut {
+    background-color: rgb(62, 200, 255);
+    border-width: 2px;
+    border-color: #FFFFFF;
+}
+
+/* The movie's end: a line to drag, the lanes shaded past it. */
+.movie-end {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 12px;
+    margin-left: -6px;
+}
+
+.movie-end-line {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 5px;
+    width: 2px;
+    background-color: rgba(255, 255, 255, 0.55);
+}
+
+.movie-end--selected .movie-end-line {
+    background-color: #FFFFFF;
+    width: 3px;
+}
+
+.movie-end-shade {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 0;
+    background-color: rgba(0, 0, 0, 0.45);
+}
+
+/* F1: the steps of making a movie, over the middle of the screen. */
+.movie-help {
+    position: absolute;
+    left: 12%;
+    right: 12%;
+    top: 90px;
+    padding: 14px 18px;
+    background-color: rgb(6, 12, 20);   /* over the panel: opaque */
+    border-width: 1px;
+    border-color: var(--gof-amber);
+}
+
+.movie-help-title {
+    flex-grow: 1;
+    font-size: var(--text-subhead);
+    color: var(--gof-amber);
+}
+
+.movie-help-steps {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.movie-help-step {
+    width: 49.5%;   /* (two of 50 % passed the row by a rounded pixel at 1280 x 720: one column, off the screen) */
+    padding: 6px 12px 6px 0;
+}
+
+.movie-help-name {
+    color: var(--gof-text);
+    font-size: var(--text-body);
+}
+
+.movie-help-text {
+    color: var(--gof-text-dim);
+    font-size: var(--text-small);
+    white-space: normal;
+}
+
+/* Movie mode's lists open over the timeline and the scene, not over a menu panel: a solid ground to read them on. */
+.choice-popup {
+    background-color: rgb(5, 12, 20);
+}
+
+/* A list in place of a typed field (MovieModePicks.cs): the value as it is written, not in capitals. */
+.movie-pick {
+    min-width: 120px;
+    -unity-text-align: middle-left;
+    border-color: var(--gof-cyan);
+}
+
+.movie-collapse {
+    position: absolute;
+    top: 6px;
+    right: 8px;
+    width: 40px;
+    margin: 0;
+    padding: 0;
+}
+
+/* A movie without a player ship: nothing of "my ship" on the bar. */
+.movie-panel--no-ship .movie-ship-only {
+    display: none;
+}
+
+/* T: the timeline folded away, the transport and the key buttons stay. */
+.movie-panel--collapsed .movie-collapsible {
+    display: none;
 }
 
 .movie-playhead {

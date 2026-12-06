@@ -23,6 +23,8 @@ namespace GoF2Remake.Events
         NetPlayer.Place Where { get; }
         Quaternion Rotation { get; }
         int ShipIndex { get; }
+        /// <summary>Remake: the mounted cargo spoofer's chance in percent (Data.CargoSpoof), 0 = none.</summary>
+        int CargoSpoofChance { get; }
         /// <summary>This game's own player.</summary>
         bool IsOwner { get; }
     }

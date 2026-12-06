@@ -37,7 +37,10 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   a squad: each member, where they are, a shield bar and a hull bar with the armor over it like the HUD's), the station's
   collapsible pilot list (at most `SquadView.MaxPilotRows` 6 rows, then "+N more": a busy hangar filled the screen), the
   invitation popup. On a small screen (`UiScale.Large`) both panels start folded and the panel is narrower
-  (`.squad--large.squad` 26 % / 360 px): open, they took most of the right side, over the lounge's own lists. The
+  (`.squad--large.squad` 26 % / 360 px): open, they took most of the right side, over the lounge's own lists. Docked the
+  panel starts at 284 px (`.squad--station`, under the credits / cargo / level column, like the lounge's lists: at 26 % the
+  level line ran over the pilot list), and each squad member is a card (a line between them) with its buttons in one
+  wrapping row under the bars (`.squad-actions`; 2026-11-30, the user's report: compact, bad margins). The
   invitation and trade popups (only while docked) are the interface rework's panel shape (docs/UI-DESIGN.md "Shapes":
   the panel fill with its cyan left edge, a `.panel-title` with the `.panel-accent` under it, the message as running
   text at `--text-body`, and the two answers as the shared button kinds, Accept primary, each with the controller's A /
@@ -140,3 +143,79 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   or the game, this pilot leaving the squad, the session (`NetGame` -> `NetFollow.Clear`). Squadmates only (a stranger
   can't be trailed across the galaxy in PvP), never into an arena match, not in the co-op campaign. The rule:
   `NetFollow.Decide` (`NetFollowTests`). Not tested with two games yet.
+- **Gunner seat** (`NetGunner`, `NetPlayerGunner.cs`; 2026-11-30, the multi-crew gunner of Elite / Star Citizen): a
+  squadmate mans another pilot's turret, one gunner a gun turret (a ship may carry several). **Taken in the hangar** (the user's wish: switching to another ship's turret mid
+  space makes no sense): `/gunner <pilot> [n]` (turret n, else the first free one) or Gunner on the pilot's row of the
+  squad window (Turret 1, Turret 2 ... for each free gun turret of a ship with several) while both are docked at the
+  same station (Leave turret / `/gunner` again / `/gunner` alone leaves it, only in a hangar: the server ignores a leave
+  from space). The gunner then travels with the pilot: no launch of their own (`StationLevel.Launch` asks
+  `SpaceHooks.GunnerHoldsLaunch`, `NetGunner.HoldsLaunch`: "you launch when they do", also NetLead's / a distress call's
+  launches), launched when the pilot launches from there, docked with them when the pilot docks in that orbit; the seat
+  sits once both are in space. The pilot's ship destroyed destroys the gunner's (`PlayerHealth.Kill(true)` in the
+  gunner's game, also when the server ended the seat for it first).
+  Aboard (seated, out of the hangar: `NetGunner.Aboard`) the gunner's own squad things wait until they dock with the
+  pilot ("You're aboard X's ship", `AboardRefusal`): Leave squad (`NetSquad.Leave`, and the server's `LeaveSquad`
+  ignores it), a distress call and Help, Follow, Lead, their buttons hidden in the squad window; docking and jumps of
+  their own are off (`SpaceHooks.EventNoDocking` / `EventNoJumps`; the docking with the pilot passes, `autoTravel`). The server holds the seat (`NetPlayer.GunnerOf` and
+  `GunnerTurret`, the pilot's slot-2 mount, server-written) and checks it at the request (both docked at one station) and every frame after (`NetGunner.Check` /
+  `Refusal`: squadmates, both at that station docked or in its orbit, no arena match, the pilot alive with a gun turret
+  (category 8, not a plasma collector) on that mount, nobody else on it, neither side in another seat or manned): failing,
+  the seat ends (the pilot jumping elsewhere, destroyed, leaving the squad or the game). The asking game runs the same
+  check for its message; a seat someone holds says who ("X is already controlling Y's turret"), and the pilot's own turret
+  view skips a manned turret, and with all of them manned says "Another player is controlling this turret"
+  (`PlayerTurret.Toggle` / `SetTurretView`).
+  The gunner's game in space: the own ship is parked inside the pilot's every frame, hidden for everyone (its model off,
+  so NetPlayer's `visible`), invulnerable, untargetable, phased and without collisions (`SpaceHooks.Gunner` in
+  `SpaceLevel`), its guns silent (`WeaponSystem.TurretView`, which still reads the fire button and shows the turret view's
+  HUD), its turrets and free look off. It gets **the turret view on the pilot's ship**: a copy of the pilot's turret
+  (`TurretCore.ForItem` on the pilot's model, `NetPlayer.SeatModel`; the model's still turret on that mount hidden,
+  `StillTurretAt`) that the stick turns at the turret's own rates (`TurretAim.Drive`, the turret view's inversion options,
+  mirrored on a hanging mount), the camera on its gun as `PlayerTurret.SetTurretView`'s (6 up, 14 back, half the pitch).
+  A kit's built-in turret gets an orbit camera around the ship instead (the stick turns it, 90 deg/s, pitch +-80). The
+  barrel's direction and the fire button go up ~15 a second and at each press / release (`GunnerAimUpRpc`, unreliable,
+  `NetRateLimit.Kind.Gunner`; the server drops a gunner without a seat and rejects an aim that isn't a finite direction,
+  `NetGunner.ValidAim`) and on to the pilot's game (`GunnerAimRpc`, with the mount): its real turret on that mount turns to that direction and fires
+  while the gunner holds fire (`PlayerTurret.Gunner`, fed every frame while the seat is held; a fire flag older than
+  0.5 s counts as released); no auto aim and no turret view on it meanwhile, the pilot's other turrets as before. The shots, hits and kills are the pilot's. Other
+  players see neither turret turn (turret aim isn't synced). Leaving in space, the gunner's ship comes out 3 radii behind
+  the pilot. Both get a notice when the seat starts and ends. Tests `NetGunnerTests` (the rule, the aim check). Tested
+  with two games (2026-11-30: the Editor hosting as the pilot, a development build joining; `-mpgunner`, a dev-only flag,
+  takes the seat by itself in the hangar): the seat set, the gunner's ship hidden, the aim arriving fresh, the turret taken
+  over, the seat ended by the pilot docking (before the hangar rule). It showed that the lead aim (Options > Gameplay
+  "Turrets lead moving targets", `TurretAim.Step`) measured the yaw in the base's frame, so an item turret (its gun
+  backwards in the pivot) turned to the opposite side; it measures from the barrel now
+  (`TurretCoreTests.LeadAimTurnsABackwardsGunToThePoint`). Not done: a quick-menu entry, a gunner riding along through
+  the pilot's jumps (the seat ends there), the pilot's secondary weapons.
+- **Voice chat** (`NetVoice` on the NetworkManager's GameObject, `NetVoiceSpeaker`, `VoiceRadio` in Core; the user's
+  request 2026-11-30: proximity voice with radio effects, free, none of it through Relay). Unity Vivox
+  (`com.unity.services.vivox` 16.13, its own voice servers, free up to its concurrent-user cap) signed in with the same
+  anonymous player as online sessions (`NetGame.SignInForOnline`): no token server, no Relay bytes. A dedicated server
+  never joins; a LAN game without internet has no voice. Vivox's display name is `p<client id>`: the voice's NetPlayer.
+  - Channels from the session's random `NetState.VoiceKey`: `gof2-<key>-s<station>` (everyone in that orbit or docked
+    there) and `gof2-<key>-q<squad>` (the squad; a co-op crew is one squad, `NetCoop.KeepCrewSquad`), joined / left once
+    a second as the player jumps, docks or changes squad. The mic transmits to one channel at a time
+    (`SetChannelTransmissionModeAsync(Single)`), muted (`MuteInputDevice`) when not talking.
+  - Vivox's own mix is silenced: each other voice is a participant audio tap (`CreateVivoxParticipantTap`, made at once
+    in ParticipantAdded) with `NetVoiceSpeaker` after it (filters run in component order). How it sounds
+    (`VoiceRadio.Mode`): both docked at one station = in person (clean, Unity's Room reverb); both in the orbit = ship
+    comms panned from the speaker's ship (spatialBlend 0.55), clear to 12000 game units, weaker to 60000, silent past
+    it; hangar <-> orbit = the station's relay (quality 0.75); the squad channel = long-range radio (0.95 same orbit,
+    0.8 same system, 0.6 elsewhere), but in person when both are docked in the same hangar. Interference: own EMP x0.25,
+    a hull under 30 % (either side) down to x0.55, a cloaked speaker down to x0.6. Quality drives the band (low / high
+    pass), tanh drive, sample-and-hold crunch, drop-outs, static and crackle; a click when the link keys, a squelch
+    tail 0.5 s after it goes quiet. Options "Comms effects" Light = quality 1, Off = in person without the reverb.
+  - Hangar rule: the talk key in a hangar reaches everyone docked there in person and the orbit through the relay; the
+    squad key reaches squadmates (in person beside you, by radio elsewhere), and other pilots in the hangar hear none of it.
+  - Talking (`Settings.VoiceMode`): push to talk held / toggled, or an open mic (Vivox's voice detection, its
+    sensitivity an option; the squad key still talks to the squad). Keys `GameControls.VoiceTalk` P and `VoiceSquad`
+    O, read from the devices (`HeldNow`, works in the station), never while a chat line is typed; no controller
+    default (every button is taken): a controller slot to bind. Touch screens: hold-to-talk buttons above the chat
+    (`ChatViewVoice`, `NetVoice.TouchHeld`). Local key-up / release clicks are generated clips (`KeyClip`).
+  - Who is talking: `NetVoice.Talkers` (a voice above speech level, `VoiceRadio.Speaking`, or one's own open mic), shown
+    above the chat with the channel's colour, fading 1 s after silence (`ChatViewVoice`). Pilot card: Mute voice (this
+    session, `NetVoice.SetMuted`). Options > Sound: voice chat on / off, mode, volume, mic volume, open mic sensitivity,
+    microphone (Vivox's device list, filled after the first connection), comms effects, click sounds, the talking names.
+  - Platforms: Vivox ships Windows, Linux (x86_64), macOS, Android, iOS, UWP plugins. Android: the package's AAR adds
+    RECORD_AUDIO (and Bluetooth); the permission is asked on the first talk. iOS: `microphoneUsageDescription` set; UWP:
+    the Microphone capability. Tests: `VoiceRadioTests` (the DSP). Not verified yet: two real clients talking (it needs
+    Vivox switched on for the project in the Unity Cloud dashboard), the taps on Android / iOS / Linux builds.

@@ -22,7 +22,7 @@ namespace GoF2Remake.Tests
         {
             WriteMod("fxlib", Mod, "1.0", "", ("weaponfx.json", effects), ("items.json", items));
             ScanAndEnable(Mod);
-            return ModWeapons.Defs().ToArray();
+            return ModDefs().ToArray();
         }
 
         [Test]
@@ -108,7 +108,7 @@ namespace GoF2Remake.Tests
             var e = p.AddWeaponEffect(5, "Unused look");
             p.Save();
             ModManager.SetBuilderProject(p.Folder);
-            var d = ModWeapons.Defs().Single();
+            var d = ModDefs().Single();
             Assert.AreEqual(p.Key(e.Id), d.effect);
             Assert.AreEqual(5, d.item, "fired on its base weapon");
             Assert.AreEqual(5, d.look);

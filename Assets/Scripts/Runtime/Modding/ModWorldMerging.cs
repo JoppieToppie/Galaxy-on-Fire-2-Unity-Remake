@@ -19,10 +19,10 @@ namespace GoF2Remake.Modding
             NoteOriginalCounts(db);
             EnsureMapping();
             systemSpaceMusic.Clear(); systemStationMusic.Clear(); systemBattleMusic.Clear(); stationMusic.Clear(); stationSpaceMusic.Clear(); stationBattleMusic.Clear(); stationSubtitle.Clear(); stationLore.Clear();
-            stationModels.Clear(); gateModels.Clear(); stationInterior.Clear(); planetTextures.Clear(); planetSpheres.Clear(); sunTextures.Clear(); sunColors.Clear(); skyboxes.Clear();
+            stationModels.Clear(); gateModels.Clear(); stationInterior.Clear(); stationRaces.Clear(); planetTextures.Clear(); planetSpheres.Clear(); sunTextures.Clear(); sunColors.Clear(); skyboxes.Clear();
             mapTextures.Clear(); mapRings.Clear(); orbits.Clear(); mapPlaces.Clear(); mapScenes.Clear(); mapAreas.Clear(); mapMarkers.Clear();
-            stationHangar.Clear(); stationBar.Clear(); mobiles.Clear();
-            modTrafficSystems.Clear(); systemLocals.Clear(); systemRaiders.Clear(); systemPirateHeld.Clear(); systemPirateHideout.Clear(); systemNoKhador.Clear();
+            stationHangar.Clear(); stationBar.Clear(); stationFacility.Clear(); mobiles.Clear();
+            modTrafficSystems.Clear(); noTrafficSystems.Clear(); systemAsteroids.Clear(); systemLocals.Clear(); systemRaiders.Clear(); systemPirateHeld.Clear(); systemPirateHideout.Clear(); systemNoKhador.Clear();
             if (systemAt.Count == 0 && stationAt.Count == 0 && missingSystems.Count == 0 && missingStations.Count == 0
                 && !ModManager.Active.Any(m => ModContent.Parse(m).systems.Count + ModContent.Parse(m).stations.Count > 0)) return;
             var gates = new List<(int a, int b)>();
@@ -61,8 +61,14 @@ namespace GoF2Remake.Modding
                         }
                         if (d.name != null) s.name = Text(d, "systems");
                         if (d.overrideRef != null && ModJson.Has(o, "race")) s.raceId = RaceOf(o, d, mod);
-                        if (ModJson.Str(o, "traffic") == "mod") modTrafficSystems.Add(s.index);
-                        else if (ModJson.Str(o, "traffic") == "all") modTrafficSystems.Remove(s.index);
+                        if (ModJson.Get(o, "asteroids") is JToken sa)
+                            systemAsteroids[s.index] = ParseOrbit(mod, new JObject { ["asteroids"] = sa.DeepClone() }, d.where,
+                                r => ModContent.TryResolveItem(r, out int item) && db.Item(item) != null ? item : -1);
+                        string traffic = ModJson.Str(o, "traffic");
+                        if (traffic == "mod" || traffic == "none") modTrafficSystems.Add(s.index);
+                        else if (traffic == "all") modTrafficSystems.Remove(s.index);
+                        if (traffic == "none") noTrafficSystems.Add(s.index);
+                        else if (traffic != null) noTrafficSystems.Remove(s.index);
                         if (ModJson.Has(o, "pirateHeld"))
                         {
                             if (ModJson.Bool(o, "pirateHeld", false, d.file)) systemPirateHeld.Add(s.index); else systemPirateHeld.Remove(s.index);
@@ -167,6 +173,12 @@ namespace GoF2Remake.Modding
                         if (ModJson.Str(o, "spaceMusic") is string ssm) stationSpaceMusic[st.index] = ssm;
                         ReadBattleMusic(mod, o, d.where, stationBattleMusic, st.index);
                         int interior = InteriorOf(o);
+                        if (ModJson.Has(o, "race"))
+                        {
+                            int race = RaceOf(o, d, mod);
+                            stationRaces[st.index] = race;
+                            if (interior < 0) interior = Mathf.Clamp(GoF2Remake.Flight.Standing.Look(race), 0, 3);
+                        }
                         if (interior >= 0) stationInterior[st.index] = interior;
                         if (ModJson.Str(o, "planetTexture") is string pt) planetTextures[st.index] = BackdropName(mod, pt);
                         if (ModJson.Get(o, "planetSphere") is JToken sphere && ParsePlanetSphere(mod, sphere, d.where, check: false) is PlanetSphereSpec ps) planetSpheres[st.index] = ps;
@@ -180,6 +192,9 @@ namespace GoF2Remake.Modding
                         if (ModJson.Str(o, "hangar") is string hk) stationHangar[st.index] = hk.Contains(":") ? hk : mod.Id + ":" + hk;
                         // ("bar": "none": the station has no Space Lounge, NoBar)
                         if (ModJson.Str(o, "bar") is string bk) stationBar[st.index] = bk.Contains(":") || bk == NoBarKey ? bk : mod.Id + ":" + bk;
+                        // ("facility": "none" / "credits" / an item: whether and what the station's facility makes, Data.Facilities)
+                        if (ModJson.Str(o, "facility") is string fk)
+                            stationFacility[st.index] = fk == NoBarKey || fk == "credits" || fk.Contains(":") || int.TryParse(fk, out _) ? fk : mod.Id + ":" + fk;
                         if (ModJson.Str(o, "model") is string model)
                         {
                             var sm = new StationModel

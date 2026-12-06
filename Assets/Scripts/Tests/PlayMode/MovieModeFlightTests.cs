@@ -76,5 +76,80 @@ namespace GoF2Remake.Tests
             Assert.IsFalse(EventRunner.IsRunning("movie"), "leaving ends the take");
             Assert.AreEqual(1f, Time.timeScale);
         }
+
+        /// <summary>The menu's "No ship": the level's ship is out of the picture (unseen, held, not a target), a take without
+        /// camera keys keeps the free camera instead of chasing it, and leaving goes back to the menu.</summary>
+        [UnityTest]
+        public IEnumerator AMovieWithoutAShipKeepsThePlayersShipOutOfThePicture()
+        {
+            FreePlayAt(QuietStation);
+            Session.LaunchedFromStation = true;
+            Session.MovieStudio = true;   // (as the main menu's Start sets it)
+            yield return Load("Space");
+            yield return WaitFor(() => Find<SpaceLevel>() != null && Find<SpaceLevel>().LaunchCameraOver && Find<SpaceLevel>().Navigation != null, 60f, "the orbit");
+            var level = Find<SpaceLevel>();
+            for (int i = 0; i < 30; i++) yield return null;
+            Assert.IsEmpty(level.Traffic.Ships, "the menu's Movie mode orbit has no traffic: only the movie's own ships");
+            var movie = Get<MovieMode>(Find<FlightHud>(), "movie");
+            bool left = false;
+            movie.Enter(level, true, () => left = true);
+            Assert.IsTrue(movie.Active);
+            var ship = level.Player;
+            Assert.IsFalse(ship.visualModel.gameObject.activeSelf, "unseen");
+            Assert.IsTrue(ship.externalControl, "held where it is");
+            Assert.IsFalse(level.Health.Target.Targetable, "nothing targets it");
+
+            typeof(MovieMode).GetField("movie", BindingFlags.NonPublic | BindingFlags.Static).SetValue(null, new MovieTimeline { name = "test", length = 3f });
+            var at = ship.transform.position;
+            Invoke(movie, "Play");
+            Assert.IsTrue(movie.Playing);
+            for (int i = 0; i < 10; i++) yield return null;
+            var chase = Camera.main.GetComponent<GoF2Remake.Flight.ChaseCamera>();
+            Assert.IsFalse(chase != null && chase.enabled, "no chase camera on a ship that isn't in the film");
+            Assert.Less(Vector3.Distance(at, ship.transform.position), 0.01f, "the ship stays");
+            Assert.IsFalse(ship.visualModel.gameObject.activeSelf, "still unseen in the take");
+
+            Invoke(movie, "StopTake");
+            Invoke(movie, "Leave");
+            Assert.IsFalse(movie.Active);
+            Assert.IsTrue(left, "back to the menu: there is no flight to return to");
+        }
+
+        /// <summary>The /npc orders a cue gives on the spot (EventShipOrders, NpcShipCues): a ship fires its gun, launches a
+        /// missile that is the newest in flight (what a camera key's "missile of <ship>" rides), cloaks and shows again;
+        /// "player" is the player's own ship.</summary>
+        [UnityTest]
+        public IEnumerator OnCueAShipFiresLaunchesAMissileAndCloaks()
+        {
+            FreePlayAt(QuietStation);
+            Session.LaunchedFromStation = false;   // (as the menu's Movie mode starts: no fly-in)
+            yield return Load("Space");
+            yield return WaitFor(() => Find<SpaceLevel>() != null && Find<SpaceLevel>().Navigation != null && Find<Traffic>() != null, 60f, "the orbit");
+            var level = Find<SpaceLevel>();
+            Assert.IsTrue(level.LaunchCameraOver, "no launch camera");
+            var ship = level.Player.transform;
+            GoF2Remake.Multiplayer.NetCommands.RunOnServer("spawn", $"@a {Session.ShipIndex} neutral named Cue1 at {Coords(OrbitScale.ToGame(ship.position + ship.forward * 400f))}", null);
+            NpcShip npc = null;
+            yield return WaitFor(() => (npc = Find<Traffic>().Ships.Find(s => s != null && !s.Gone && s.Target != null && s.Target.displayName == "Cue1")) != null, 10f, "the ship");
+
+            Assert.AreEqual(1, EventShipOrders.Apply("Cue1 fire for 2"));
+            yield return WaitFor(() => npc.Guns.Any(g => Enumerable.Range(0, g.bullets.Length).Any(g.IsActive)), 5f, "its shots");
+
+            Assert.IsNull(GoF2Remake.Flight.MissileWatch.Newest(npc.Target));
+            Assert.AreEqual(1, EventShipOrders.Apply("Cue1 missile at player"));
+            yield return WaitFor(() => GoF2Remake.Flight.MissileWatch.Newest(npc.Target) != null, 5f, "its missile");
+            Assert.AreSame(GoF2Remake.Flight.MissileWatch.Newest(npc.Target), GoF2Remake.Flight.MissileWatch.Newest(), "the newest of all");
+
+            Assert.IsFalse(npc.Cloaked);
+            EventShipOrders.Apply("Cue1 cloak on");
+            Assert.IsTrue(npc.Cloaked, "any ship cloaks on cue");
+            yield return new WaitForSeconds(3f);
+            Assert.IsTrue(npc.Target.cloaked, "faded out");
+            EventShipOrders.Apply("Cue1 cloak off");
+            yield return WaitFor(() => !npc.Cloaked, 6f, "shown again");
+
+            Assert.AreEqual(1, EventShipOrders.Apply("player boost"), "the player's own ship");
+            Assert.AreEqual(0, EventShipOrders.Apply("Nobody fire"));
+        }
     }
 }

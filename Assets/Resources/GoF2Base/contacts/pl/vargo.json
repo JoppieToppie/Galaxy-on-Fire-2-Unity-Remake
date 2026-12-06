@@ -1,0 +1,19 @@
+{
+  "id": "vargo",
+  "speaker": "pirate male Vargo Ruz",
+  "lang": "pl",
+  "name": "Vargo Ruz",
+  "bio": "Trząsł połową półświatka Weymire, dopóki osiem lat temu jego wspólnik Dace Morrow nie sprzedał go marynarce Terran. Wrócił do swojego stolika w kącie w Himo, z miską pistacji i księgą, w której zapisany jest każdy dług.",
+  "greetings": [
+    "Siadaj, pilocie. Nie na tamtym krześle, na tym. Lubię widzieć drzwi. No więc, kto cię przysłał i ile jesteś mu winien?",
+    "Ach, mój przyjaciel z wyścigu. Pistacja? Śmiało, są zapłacone. Wszystko przy tym stole jest zapłacone, prędzej czy później.",
+    "Oto pilot, który nie gubi mojego ładunku. Siadaj. Firma jest dziś w hojnym nastroju.",
+    "Wspólniku. Uważaj na łupiny, liczę je. Tamsin mówi, że jesteś jedynym z nas, który śpi w nocy. Uważam to za podejrzane.",
+    "Wszedłeś, a cały bar ucichł. Osiem lat czekałem na tę ciszę, a teraz jest dla ciebie. Siadaj, wspólniku, na dobrym krześle.",
+    "Rodzino. Przy tym stole jest miejsce z twoim imieniem wyrytym w blacie. Sam je wyryłem, starym nożem Dace'a. Wszystko jest długiem, a ciebie nigdy nie skończę spłacać."
+  ],
+  "listIntro": "Oto, co jest w księdze. Wybierz stronę. Każda płaci i każda kogoś coś kosztuje. Najlepiej Dace'a.",
+  "noJobs": "Księga dziś milczy. Weź pistację, napij się czegoś, wróć, kiedy firma będzie miała rękę do rozdania.",
+  "busy": "Trzymasz już jedną z moich kart. Najpierw ją rozegraj. Nie lubię luźnych końców; zamieniają się w stryczki.",
+  "farewell": "Uważaj na siebie. Wszystko jest długiem, a nie chciałbym ściągać twojego z wraku."
+}

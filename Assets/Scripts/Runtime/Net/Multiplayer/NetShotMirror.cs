@@ -104,7 +104,7 @@ namespace GoF2Remake.Multiplayer
                 if (item != soundItem) return;
             }
             // Remake mods: the shooter's kit hardpoint sound (ModShipSounds; a looping one keeps the weapon's own here).
-            var ownSound = ship != null ? Modding.ModShipSounds.Weapon(ship(), Database.Load().Item(item)) : null;
+            var ownSound = ship != null ? Modding.ModShipSounds.Weapon(ship(), Database.Shared.Item(item)) : null;
             if (ownSound?.shot is Modding.ModShipSounds.Sound own && ownSound.loop == null)
             {
                 if (own.Clip is AudioClip ownClip) ShotVoices.PlayAt(ownClip, position, own.vol0 * 0.8f / 0.7f);
@@ -140,8 +140,7 @@ namespace GoF2Remake.Multiplayer
             foreach (var m in mirrors.Values)
             {
                 m.gun.owner = owner?.Invoke();
-                m.gun.Update(dtMs, Target.All, m.target != null && m.target.Alive ? m.target : null);
-                m.rig.UpdateVisuals(dtMs, cam, forward);
+                BulletBatch.Update(m.gun, dtMs, Target.All, m.target != null && m.target.Alive ? m.target : null, m.rig, cam, forward);
             }
         }
 

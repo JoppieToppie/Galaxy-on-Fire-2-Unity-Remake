@@ -43,6 +43,32 @@ namespace GoF2Remake.Tests
             Assert.IsTrue(EventRunner.Condition(null, out _));
         }
 
+        /// <summary>The Mod Builder's condition picker (ModBuilderScreen.ConditionWords) only writes what the game reads, with a
+        /// game pick for each reference.</summary>
+        [Test]
+        public void BuilderConditionWordsRead()
+        {
+            foreach (var w in UI.ModBuilderScreen.ConditionWords)
+            {
+                string pick = w.kind == Modding.RefKind.Race ? "terran" : w.kind == Modding.RefKind.Quest ? "my_quest" : "1";
+                string text = string.Format(w.text, pick);
+                EventRunner.Condition(text, out string error);
+                Assert.IsNull(error, text + ": " + error);
+                EventRunner.Condition($"({text}) or {text} and {text}", out error);
+                Assert.IsNull(error, "joined: " + error);
+            }
+        }
+
+        [Test]
+        public void BuilderJoinReadsAsBuilt()
+        {
+            // "1", "+ Or…" "1", "+ And…" "0" means (1 or 1) and 0; unwrapped the game read 1 or (1 and 0)
+            string join(string cur, string op, string word) => UI.ModBuilderScreen.JoinCondition(cur, op, word);
+            Fails(join(join(join("", null, "1"), "or", "1"), "and", "0"));
+            Holds(join(join(join("", null, "0"), "and", "0"), "or", "1"));
+            Fails(join(join("", null, "1"), "and", "0"));
+        }
+
         [Test]
         public void NonzeroIsTrue()
         {

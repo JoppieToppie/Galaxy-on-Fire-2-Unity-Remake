@@ -495,7 +495,7 @@ namespace GoF2Remake.EditorTools
             cam.allowHDR = true;
             var camData = cam.GetUniversalAdditionalCameraData();
             camData.renderPostProcessing = true;
-            camData.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+            camData.antialiasing = GoF2Remake.Visuals.ScreenAntialiasing.Disabled ? AntialiasingMode.None : AntialiasingMode.SubpixelMorphologicalAntiAliasing;
             camGo.AddComponent<AudioListener>();
             var menuCam = camGo.AddComponent<MenuCamera>();   // CutScene(2)'s fixed camera and yaw pan (MenuBackground places it)
 

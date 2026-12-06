@@ -288,6 +288,28 @@ namespace GoF2Remake.Tests
             Assert.AreEqual(180f, typed, "the box edits the angle");
         }
 
+        // ShutterFor (the game's motion blur carried into Action Freeze) undoes ExposureOf over the whole slider.
+        [Test]
+        public void ShutterForIsTheExposuresInverse()
+        {
+            Assert.AreEqual(0f, PhotoSettings.ShutterFor(0f));
+            for (float s = 5f; s <= PhotoSettings.MaxShutter; s += 5f)
+                Assert.AreEqual(s, PhotoSettings.ShutterFor(PhotoSettings.ExposureOf(s)), 0.01f, $"{s} deg");
+            Assert.AreEqual(PhotoSettings.MaxShutter, PhotoSettings.ShutterFor(100f), "never past the longest");
+            // 180 deg in play at 60 fps = 1/120 s = 72 deg of a 24 fps film frame
+            Assert.AreEqual(72f, PhotoSettings.ShutterFor(180f / 360f / 60f), 0.01f);
+        }
+
+        // The motion blur's samples: 32 (the gather's count before it was a choice) after a reset, the choice's third entry.
+        [Test]
+        public void MotionBlurSamplesResetTo32()
+        {
+            PhotoSettings.Samples = 128;
+            PhotoSettings.Reset();
+            Assert.AreEqual(32, PhotoSettings.Samples);
+            Assert.AreEqual(2, System.Array.IndexOf(PhotoSettings.SampleCounts, 32), "the row's defaultValue is index 2");
+        }
+
         [Test]
         public void PastAFullTurnTheShutterIsALongExposureUpToTwoSeconds()
         {

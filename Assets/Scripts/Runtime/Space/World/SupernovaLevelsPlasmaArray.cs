@@ -298,6 +298,8 @@ namespace GoF2Remake.World
                     if (array != null) array.SetVisible(false);
                     if (explosionAnim != null)
                     {
+                        // LevelScript 0x91: AEGeometry::setMatrix(enemies[13].geom, getMatrix(enemies[14].geom)), the array's turn.
+                        if (array != null) explosionAnim.transform.rotation = array.transform.rotation;
                         explosionAnim.SetActive(true);
                         foreach (var a in explosionAnim.GetComponentsInChildren<PartAnimation>(true)) { a.speed = 0.3f; a.loop = false; a.Restart(); }
                     }

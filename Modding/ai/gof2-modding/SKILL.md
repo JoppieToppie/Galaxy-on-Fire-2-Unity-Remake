@@ -19,6 +19,8 @@ This file is the format reference with the rules; next to it:
   command with its syntax and the player selectors (for mission / bar mission / cutscene recipes).
 - `scripting.md`: the mod scripts' reference (Lua): the `game` table, the events, the hook classes with what each is
   for, the members of the main game classes and the name of every class a script can use.
+- `movies.md`: Movie mode for assistants (not modding: the game's film editor, through the `movie_*` MCP tools): the
+  movie's JSON, coordinates, cue commands, a worked example.
 - `guide.md`: the full modders' guide, every field of every file with more detail and examples than this file. When a
   field or behaviour isn't covered here, look it up there.
 
@@ -505,7 +507,8 @@ race of hangar and bar, or own rooms `hangar` / `bar` from interiors.json (GLB r
 required; `"bar": "none"` = no Space Lounge). A hangar with `"dock": "es2"` is the station's own model (same file and scale)
 docked EVERSPACE 2's way in the orbit: markers `ship`, `ship_ahead`, `takeoff`, `takeoff_ahead`, `dock_zone`, fields
 `rise`, `dockZone` [right, up, forward half metres], `dockSound` / `undockSound` (sounds/ names), `dust` (a 6 x 6
-flipbook image, grey = opacity). `override` changes
+flipbook image, grey = opacity), `dockAnimation` / `takeOffAnimation` / `cameraFollowsShip` (default true; false = no
+docking flight / no take-off flight / camera stays on `camera_target`). `override` changes
 originals (name, techLevel, looks, music...).
 
 ## characters.json, voices, music, sounds, textures

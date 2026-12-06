@@ -170,7 +170,7 @@ namespace GoF2Remake.UI
                 f.mining = phase != Mining.Phase.Idle || dockBusy;
                 f.steeringMissile = weapons != null && weapons.SteeringMissile;
                 f.crosshairVisible = crosshair != null && !crosshair.ClassListContains("crosshair--hidden");
-                if (f.crosshairVisible) f.crosshair = new Vector2(crosshair.style.left.value.value, crosshair.style.top.value.value);
+                if (f.crosshairVisible) f.crosshair = CrosshairPos;
                 // Remake: free flight's touch layout (TouchControlsFreeFlight); not in the cursor mode (keys and mouse).
                 f.freeFlight = touchMode && ship.TouchFree;
                 f.dampeners = ShipController.Dampeners;
@@ -183,7 +183,7 @@ namespace GoF2Remake.UI
                 // at the bottom centre (Hud::draw redraws it opaque while the mouse steers).
                 f.gauge = true;
                 f.crosshairVisible = crosshair != null && !crosshair.ClassListContains("crosshair--hidden");
-                if (f.crosshairVisible) f.crosshair = new Vector2(crosshair.style.left.value.value, crosshair.style.top.value.value);
+                if (f.crosshairVisible) f.crosshair = CrosshairPos;
                 int ammo = weapons != null ? weapons.SecondaryAmmo : -1;
                 bool turretView = level.Turret != null && level.Turret.InTurretView;
                 f.secondary = weapons != null && weapons.SelectedSecondary >= 0 && ammo > 0 && !turretView;

@@ -26,7 +26,11 @@ namespace GoF2Remake.Modding
         /// <summary>ModManager.BaseContent: the game's own, no mod to the player.</summary>
         public bool IsBase => Source is BaseContentSource;
 
-        public ModInfo(ModManifest manifest, ModSource source) { Manifest = manifest; Source = source; }
+        public ModInfo(ModManifest manifest, ModSource source)
+        {
+            Manifest = manifest; Source = source;
+            if (manifest != null) Warnings.AddRange(manifest.warnings);
+        }
 
         string hash;
 

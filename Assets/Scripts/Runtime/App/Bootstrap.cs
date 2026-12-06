@@ -192,9 +192,10 @@ namespace GoF2Remake
 
         public const float AndroidFullScale = 0.94f;
 
-        /// <summary>The MSAA samples URP gets for the ones picked (after the temporal upscalers' 1): as picked. (Android's
-        /// 100 % with MSAA off got 2x from 2026.10.24 until AppliedRenderScale took over, #163.)</summary>
-        public static int AppliedMsaa(int picked, float pickedScale, bool android, bool temporal) => picked;
+        /// <summary>The MSAA samples URP gets for the ones picked (after the temporal upscalers' 1): as picked, at most 4x on
+        /// phones ('mobile': 8x is a tile-based GPU's worst case, and many don't support it). (Android's 100 % with MSAA off
+        /// got 2x from 2026.10.24 until AppliedRenderScale took over, #163.)</summary>
+        public static int AppliedMsaa(int picked, float pickedScale, bool mobile, bool temporal) => mobile ? Mathf.Min(picked, 4) : picked;
 
         // ---- upscaler ----------------------------------------------------------------------------------------
 
@@ -217,7 +218,7 @@ namespace GoF2Remake
             // STP, DLSS and FSR 2+ are temporal: URP's temporal anti-aliasing path, which needs MSAA off
             // (UniversalCameraData.IsTemporalAAEnabled). Only set when it changes (a change can rebuild render targets).
             bool temporal = IsTemporal(upscaler);
-            int msaa = AppliedMsaa(temporal ? 1 : Settings.Msaa > 0 ? Settings.Msaa : defaultMsaa, PickedRenderScale, Android, temporal);
+            int msaa = AppliedMsaa(temporal ? 1 : Settings.Msaa > 0 ? Settings.Msaa : defaultMsaa, PickedRenderScale, Application.isMobilePlatform, temporal);
             if (urp.msaaSampleCount != msaa) urp.msaaSampleCount = msaa;
             // The Post-process AA option (SMAA / FXAA / off) on the screen cameras; after the MSAA and the upscaler, which
             // decide whether the station camera can take TAA.
@@ -539,6 +540,12 @@ namespace GoF2Remake
         /// <summary>The HDR volume again (UI.HdrCalibration opened or closed: it wants the picture untouched meanwhile).</summary>
         public static void RefreshHdr() => ApplyHdr();
 
+        static bool hdrStarted;      // the start's own switch is behind us (Unity starts in HDR, the option may want it off)
+        static int hdrRequested = -1;   // the mode last asked of Unity (it switches a frame or more later), -1 none
+
+        /// <summary>An HDR change waits for the next start: a frame generation hook holds the swap chain.</summary>
+        public static bool HdrNeedsRestart => hdrStarted && (FrameGeneration.Bound || FrameGeneration.FsrRunning);
+
         static void ApplyHdr()
         {
             if (!Application.isPlaying || Application.isEditor) return;
@@ -546,21 +553,32 @@ namespace GoF2Remake
             bool available;
             try { available = HDROutputSettings.main != null && HDROutputSettings.main.available; }
             catch (System.Exception) { return; }
+            bool active = available && (hdrRequested >= 0 ? hdrRequested == 1 : HDROutputSettings.main.active);
             // A display Unity can't switch at runtime (an older phone: the 2026.11.21 build stayed in HDR on a OnePlus 7T,
             // untonemapped and very dark) keeps the HDR it started in, so it gets the tonemapping too.
-            bool stuck = available && HDROutputSettings.main.active && !HdrSwitchable;
+            bool stuck = active && !HdrSwitchable;
             bool want = available && (HdrOption || stuck);
+            // After the start, a format change under frame generation's swap chain proxy can leave the screen black for good
+            // (DLSS-G, exclusive fullscreen, HDR on from the options, 2026-12-01: no more frame signals, the game running on
+            // unseen): the change waits for the next start, and the picture keeps matching the output it has.
+            if (want != active && HdrNeedsRestart)
+            {
+                Debug.Log("HDR output " + (want ? "on" : "off") + " at the next start (frame generation holds the swap chain)");
+                want = active;
+            }
             // HDR output needs the 64-bit colour buffer: R11G11B10's 5 / 6-bit mantissas banded every dark gradient (the
             // nebulae: hard steps with green edges, S24 Ultra 2026-11-28) once the 10-bit PQ output could show them.
             if (urp != null) urp.hdrColorBufferPrecision = want ? HDRColorBufferPrecision._64Bits : HDRColorBufferPrecision._32Bits;
             // The sky, fog and planet textures' RGB565 steps, which HDR lifts out of near-black: dithered (GoF2Deband.hlsl).
             Shader.SetGlobalFloat(DebandId, want ? 1f : 0f);
-            if (available && HDROutputSettings.main.active != want)
+            if (available && active != want)
             {
                 FrameGeneration.Pause(90);   // the swap chain changes its format: no generated frames across it
                 HDROutputSettings.main.RequestHDRModeChange(want);
+                hdrRequested = want ? 1 : 0;
                 Debug.Log("HDR output " + (want ? "on" : "off"));
             }
+            if (available) hdrStarted = true;
             if (!want)
             {
                 if (hdrVolume != null) hdrVolume.gameObject.SetActive(false);
@@ -615,7 +633,21 @@ namespace GoF2Remake
                     bloom.active = Settings.Bloom;
                     // The strength option scales the profile asset's own intensity ('p' is this volume's runtime copy).
                     if (v.sharedProfile.TryGet(out Bloom own)) bloom.intensity.value = own.intensity.value * Settings.BloomStrength;
+                    // Phones (tile-based GPUs): each bloom mip is a pass with a store and a load; fewer, smaller, cheaper ones.
+                    if (Application.isMobilePlatform)
+                    {
+                        bloom.highQualityFiltering.Override(false);
+                        bloom.downscale.Override(BloomDownscaleMode.Quarter);
+                        bloom.maxIterations.Override(4);
+                    }
                 }
+                // Options > Graphics "Motion blur": camera and objects, so the chase camera's own ship stays sharp. Never in VR.
+                if (!p.TryGet(out MotionBlur blur)) blur = p.Add<MotionBlur>();
+                float blurIntensity = Vr.VrMode.Enabled ? 0f : Settings.MotionBlurIntensity;
+                blur.active = blurIntensity > 0f;
+                blur.intensity.Override(blurIntensity);
+                blur.mode.Override(MotionBlurMode.CameraAndObjects);
+                blur.quality.Override((MotionBlurQuality)Settings.MotionBlurSamples);
                 if (!p.TryGet(out ColorAdjustments color)) color = p.Add<ColorAdjustments>();
                 color.postExposure.overrideState = true;
                 color.postExposure.value = Settings.BrightnessExposure;

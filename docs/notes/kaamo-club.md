@@ -40,11 +40,17 @@ Research: `Reference/research/kaamo_club.md` (states, the siege, docking convers
 - **Lounge**: agents 21-26 once campaign > 16 (mechanics = ship mods, 25 special items, 26 a ship of [55..60] the player
   neither flies nor stores, bare hull into the storage, greeting only until owned). Medal 37 counts the stored hulls;
   the map shows Shima as "Secure" after the siege and the orange house when owned.
+- **Mod ships at Umnar Zoboon** (remake, 2026-12-01, a modder's request): ships.json `"kaamoDealer": true` adds a mod ship
+  to agent 26's candidates (`KaamoClub.DealerCandidates`) while its `available` holds; the Mod Builder's Ships page "Where
+  it sells" has the switch. `ModUnlocksTests.UmnarZoboonOffersKaamoDealerShipsWhileAvailable`.
 - **Expansion at the start** (remake, GitHub #8): the original's Kaamo Club in-app purchase (texts 78 / 88 / 93;
   `Status::resetGame` sets state 3 while it is bought) is the new game's toggle in the Game options panel after the
   economy (with Hardcore and Start game) (`MainMenu.KaamoFromStart`, PlayerPrefs `newgame_kaamo`): the club owned from
   the start, no siege, no purchase.
 - **VIP Card** (design proposal #295): 1,000,000 credits buys 20% off ship upgrades by mechanics at the owned Kaamo Club. Ships and equipment retain normal prices; non-members incur no inflated dealer prices. Existing purchased cards and New Game+ retain the same save flag. Off and Buy at the club are selected before starting a save. The card is unavailable when Kaamo Club Upgrades is Off.
+- **A second home** (remake): the rebuilt Valkyrie (shop.md "Valkyrie") is a home with its own storage at Herjaza
+  (`KaamoClub.HasStorage` / `StorageAt` / `Home`: the club's lists stay `Session.KaamoItems` / `KaamoShips`); its own
+  VIP Card (a facility discount there) is another item; the club's card stays the club's.
 - **Kaamo special UI features** is free in Cosmetics > UI, defaults on, and is independent of membership.
 
 - Not wired in the original and left out: advert 189, the 478 hint (no shop to jump to), radio 3162 / 3163 (voiced, never sent).

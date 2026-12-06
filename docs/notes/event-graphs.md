@@ -38,7 +38,8 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   | answers` with `answer <k>` / `end` blocks (each answer runs its block as a thread for that player; the flow waits for all
   answers or the time), `vote ...` with `choice <k>` / `end` blocks (the most picked answer's block, a tie at random, `choice 0`
   when nobody voted), `startevent <name> [setting=value ...]` (ends this event, starts that one with the same starter; 5 a
-  second at most), `points <players> <n>`,
+  second at most), `points <players> <n>`, `record <players> <board> <value> [high]` (a records board's time or score,
+  multiplayer-progression.md "Records"),
   `scoreboard on [title] / off` (every player's screen, `NetAdmin.Order.Scoreboard` -> `EventScreen`, the top 10 by the score
   mode, sent when it changes and every 5 s), `stop`, `score <kills | time | points>`, `winner [kills | time | points]` ("The
   winner is X with N kills" on screen and in the chat). Each line may end in `#@<node id>` (the live view). Expressions:
@@ -128,7 +129,9 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   the text with `EventShipOrders.TryParse`, each target's game applies it to its own traffic ships of that name (Target.
   displayName, "Name N" of a numbered spawn too; proxies just mirror)): goto / route (places "/"-separated, loop), follow /
   escort (leader player | ship, offset right up forward in the leader's frame), attack (player | ship, regardless of
-  standing), flee (from the player, then jump out), dock (into the station, vanish), hold (parked), resume, jump, speed;
+  standing), flee (from the player, then jump out), dock (into the station, vanish), hold (parked), resume, jump, speed,
+  and on cue (2026-12-02, they leave the standing order alone; "player" as the ship name is the player's own): fire [item] [at
+  ...] [for s], missile [item] [at ...], cloak [on | off], boost (the list: `EventShipOrders.Orders`);
   options speed / radius / fight / then hold | resume | vanish | jump / seconds; places through `EventCutscene.ParsePlace` /
   `ResolvePlace` (read when the order arrives; follow / attack keep their Transform / Target). `NpcShip.SetOrder` /
   `UpdateOrder` (before the freighter and targeting branches, after the story's scriptedSpeed): steering through the AI's own
@@ -218,7 +221,13 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   (same orbit by distance, else the same station), @r a random other player, and by state @alive (in space, not
   destroyed), @space, @docked, @dead, @survivors (an event's players never destroyed since its fight began,
   `EventRunner.Survived`: "reward @survivors {wave * 1000}"), each narrowed to one orbit by `[orbit=<station>]` (in its
-  space or docked at its station: `@alive[orbit=78]`, `@r[orbit=Var Hastra]`); a command on several players runs for
+  space or docked at its station: `@alive[orbit=78]`, `@r[orbit=Var Hastra]`), and by **role** `[role=N]` (2026-11-30,
+  missions' jobs: the running event's roster, `EventRunner.Roster`, the pilot who took it first, then by client id; role N
+  is pilot ((N - 1) mod pilots) + 1, so alone every role is yours) or `[role=!N]` (everyone else), combinable
+  (`@alive[orbit=78,role=2]`); `distance(<selector>, x, y, z)` the nearest pilot it finds; `distance(<ship>, player |
+  <selector>)` ship to the nearest pilot in its orbit (`EventRun.ShipToPilots`); `scanned(<ship>)` the team's locks of that
+  named ship (`scannedShips`, from `OnShipScanned`); `spawntype` `hull` / `guns` (the NPC-type order's b / c in hundredths,
+  `DebugSpawner.SpawnNpcType` scales the type's own ship only); a command on several players runs for
   each
   ("/tp @a Player1", "/kick @r"); a destination is one player. Tab offers the selectors too. Typing "/" lists the
   matching commands over the line, after a command that
@@ -264,6 +273,22 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   a save at its checkpoint restored without repeating the dialogue, docking at the target completing it (+5000, done); a mod
   bar mission offered, accepted, saved, restored and discarded; a mod's replacement station theme and a new track by
   /music; hosting and /event waves after the refactor.
+  **Random encounters** (2026-11-30, the user's request "a whole bunch of random encounters that just happen when doing
+  no other mission, in space or in the hangar / bar"; `EventRunnerEncounters.cs`): a `.gof2mission` of kind `encounter`
+  (`mission kind encounter`, `MissionInfo.IsEncounter`, kind 3) with `where` space / docked / any, `weight` (the pick),
+  `repeat` (minutes before the same pilot gets it again, default 45), `startsWhen` (single player), `players`. Every 2 s
+  (single player: `LocalEvents` in a game scene; a session: the server in `EventRunner.Tick`) a pilot settled 30 s in one
+  place (an orbit, or docked) whose timer is due (Options > Gameplay "Random encounters": Rare 25-40 min, Normal 12-20,
+  Often 6-10, Off; in a session the host's) and who is free (`FreeForEncounter`: no mission run, not the original's
+  freelance job, not a story or special orbit, not the co-op campaign or an arena match) gets one that fits, with the
+  free squadmates in the same place as its team (`StartMission`: a bar mission's run, unsaved). The base content's
+  are `Resources/GoF2Base/events/enc_*.gof2mission.bytes` (BaseMissionTests compiles them).
+  `spoofed` (2026-12-01, shop.md "Cargo spoofer"): a customs scan of the run's pilots, 1 when every one in scope is fooled,
+  each rolling their own spoofer's chance (`IPilot.CargoSpoofChance`: LocalPilot from the equipment, NetPlayer's
+  owner-written `spoofChance`), rolled at each read. Random Inspection (`enc_deal_customs`) takes the Drugs only when
+  `spoofed == 0`; The Smuggler's Run's "Show the forged papers" passes when `spoofed == 1`, else its 2:1 roll. A squad is
+  scanned as one: one pilot without a spoofer and everyone's hold is searched (shortcut: per-pilot `take`s would need a
+  selector filter).
   **Repeatable** story missions: `.gof2mission` `"repeat"` minutes (`mission repeat`, `MissionInfo.repeatMinutes`; the
   Start node's RepeatMinutes, the builder's `ProjectQuest.Repeat`): `EventRunner.QuestDone` puts it in
   `Session.GraphQuestRepeats` (name -> `PlaySeconds` it may start again; saved as `graphQuestRepeats` "name|seconds", no
@@ -305,7 +330,8 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   (`EventRunner.StartMission`, the run's `team`: while it ticks `NetCommands.Scope` limits every selector to the team, @team names
   them; its counts, triggers, scoreboard and notices cover only them); every member holds it (`EventMissions.Active`: the
   Missions window's left panel shows it in a session), the others get the mission card. Mission Complete (`complete [reward] [|
-  title]`: the reward (else the mission's) split evenly across the team in the reward box) and Mission Failed (`fail [title]`)
+  title]`: the reward (else the mission's) for every pilot of the team, +10 % per squadmate since 2026-11-30
+  (multiplayer-progression.md "Squad missions"; a global /event still splits it evenly), in the reward box) and Mission Failed (`fail [title]`)
   end it; so do the team leaving its ships' orbits for 3 s (failed) or the session. One mission per player at a time.
   Verified in Play mode (hosted, solo): the offer at Var Hastra, the chat, accepting, the hideout's pirates, the reward.
   Stolen goods: the documents are only in the team's shop (not the shared stock); one member buying them takes them for
@@ -364,5 +390,183 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   saved / opened as JSON `<data>/Movies/<name>.gof2movie` (`MovieTimeline.Save` / `Load` / `List`; NEW / OPEN with
   unsaved changes ask a second press; a movie made in another orbit warns: its places are that orbit's). Not done:
   multiplayer takes (no world hold; `@a` would film everyone), the controller can't reach the panel's buttons,
-  hackable wrecks a take spawns aren't cleared, slow motion. Verified in Play mode (`MovieModeFlightTests`, and by hand
-  through eval: the panel, a take with letterbox and title and no HUD or editor on screen).
+  hackable wrecks a take spawns aren't cleared. Verified in Play mode (`MovieModeFlightTests`, and by hand
+  through eval: the panel, a take with letterbox and title and no HUD or editor on screen). What the next bullet
+  changed since: the path's curve, the length, the Add cue buttons, the recording.
+- **Movie mode's polish pass** (2026-12-02, the user: "it should be able to make full (short) movies using these
+  tools", "easy to use and powerful", and during it: object tracks "like the timeline in unity / unreal", ships that
+  "spawn / leave", "not a set length", a collapsible timeline, a cue list, a main menu entry; partials
+  `MovieModeEditing.cs` and `MovieModeObjects.cs`, `MainMenuMovie.cs`). Looked up first, what other games' movie tools
+  are relied on for and complained about (Rockstar Editor, Minecraft Replay Mod, TrackMania's MediaTracker, HLAE,
+  Fortnite and Halo's theatre): speed keys with ramps, look-at / attached cameras, a path preview, a fixed-step
+  render, undo; complaints: splines that stall or overshoot with unevenly timed keys, speed that steps.
+  - **The path** (`MovieTimeline.PathAt`): a cubic Hermite through the keys with tangents from the keys' times (a
+    Catmull-Rom by time: unevenly timed keys keep their speed through a key), the rotation's four numbers and the
+    field of view on the same curve; an "ease" key is a stop, a "cut" key a jump; "Looks at" (`look`: "player", a
+    ship's name) aims the camera at that ship from the path; "Moves with" (`attach`) keeps the key's place and view in
+    that ship's frame (`KeyPose` / `Attach`; "Follow my ship" makes new keys such, on by default: in the first test
+    movie the ship had flown out of every world-space shot); a key made with the depth of field on Manual pulls the
+    focus. A key whose ship isn't there gives no pose (the camera stays), never the ship frame's numbers.
+  - **Object tracks** (`MovieObjectTrack`: `target`, `spawn`, `leaves`, keys of the camera's type): a lane per object
+    under the cue lanes. From its first key to its last the object is on the path (`ObjectAt`; set in Tick and again
+    in LateTick, after the ships' own flying and before the camera reads them: ships move by their transforms);
+    outside them it flies itself; one key parks it. A track with a `spawn` (the /spawn command's words, by default
+    the player's hull, neutral) makes its ship at its first key (`NetCommands.RunOnServer("spawn", "... named <target>
+    at ...")`) and with `leaves` takes it away after the last (`NpcShip.Vanish`); `MovieTimeline.Wanted`. The same
+    while editing: `DriveObjects(playhead)` every frame, so scrubbing shows who is in the scene and where. A take
+    removes the tracks' ships first and spawns each once (one shot down stays down); leaving Movie mode removes
+    them. Unticked, the name is an object already there: "player", a cue's spawn, or any scene object by name
+    (`EventCutscene.FindShip`, else `GameObject.Find`). O puts a key's object a few lengths ahead of the camera
+    facing the way it looks (`PlaceDistance`), Shift+O where the object is now. A cue naming a track's ship shows on
+    that ship's lane. The inspector of a track: its object, "The track spawns it", the ship stepped with arrows (the
+    scene shows it at once), "Leaves after its last key", Remove track.
+  - **Speed keys** (`MovieSpeedKey`, `SpeedAt`): the world's speed from a time on, reached over a ramp
+    (`Navigation.MovieScale`, multiplied into the time scale); the timeline's clock is the clip's (`EventHost.DeltaTime`,
+    as the cues' waits), so keys and cues stay where they were put.
+  - **The end** (`length`, `endSet`, `FitLength`, file version 2): two seconds after the last marker, until its mark on
+    the lanes is dragged or typed (the inspector's "Right after the last marker" gives it back); a version 1 movie
+    keeps its typed length. The lanes aren't bound to it: the wheel zooms, Shift + wheel or a right / middle drag
+    slides, Fit; the playhead goes anywhere and a marker placed past the end moves the end.
+  - **Editing**: undo / redo (the whole movie as JSON, 100 steps), Duplicate, Preview (P: the camera path with the
+    world held), the camera's path (orange) and the tracks' (blue) drawn in the world (`DrawPath`, Painter2D) with a
+    dot per key that is picked and dragged across the view (`TickKeyDrag`), the arrow at the panel's top right or T
+    folds the timeline away to the transport and key buttons, cue lanes without a cue aren't shown, Add cue opens a
+    list instead of a row of twelve buttons, Help (F1) replaced the footer line. Buttons blur a focused field first
+    (the inspector showed a stale marker). In Movie mode P is the preview only (it was also the photo tools' second
+    shutter key) and Ctrl keeps the free camera still (Ctrl+Z moved it down).
+  - **Main menu > Extras > Movie mode** (`MainMenuMovie.cs`, styles `.movie-menu*` / `.movie-pick-*` in MainMenu.uss;
+    under Extras since 2026-12-02, "Mod Builder" in mod-builder.md): a wide
+    panel with the systems (the owner's emblem and name) and the picked system's stations (tech level) as grids of
+    tiles (first also the ships, their shop icons: taken out the same day, the editor's Ship type lists pick ships),
+    the picked one framed (the user: "a grid select, not arrows, like the mod
+    builder"; the Mod Builder's picker look, `.mbv-tile`); a line with what is picked, then Start, Recorded clips
+    (`ScreenRecorder.ShowClips`: the clips manager, "a button to show and manage recordings") and Back. It opens with
+    nothing picked (2026-12-02, the user: "no stations should be shown when no system is selected"; it opened on the
+    loaded game's station before): no stations, no summary line, Start disabled and the first system's tile focused;
+    a system's tile shows its stations and picks the first; what was picked earlier in this run stays picked. Start: a
+    throwaway free-play game (`Session.MissionSelectGame`: no saves) straight into the editor on the level's first
+    frame (`MovieMode.EnterOnLoad`, FlightHud), without the launch fly-in (`Session.LaunchedFromStation` off; the
+    user: "dont show the fly in animation, just jump straight into space with the movie ui"). The orbit is empty
+    (`Session.MovieStudio`, 2026-12-02, the user: "make sure traffic is off with movie mode as i saw some other ships
+    before"): SpaceLevel counts it among the quiet orbits (`ownPassive`, like the benchmark's: no planned traffic, gate
+    traffic, relaunches, raider waves, random events or cruise encounters) and builds no Kaamo siege or pirate hold
+    there, so only the movie's tracks and spawn cues put ships in it. The pause menu's entry stays for a movie in the
+    player's own game, with the ships that fly there. The
+    lists are `Database.Shared`'s, so the active mods' systems, stations and ships are in them (the user: "mod
+    systems/stations/ships should also be shown"); the placeholders of mods that are off are not
+    (`ModWorld.IsMissingSystem`, `ModContent.IsMissingShip`), nor the ship rows without a model. A mod that is
+    installed but off shows nothing: switch it on in Mods first. Not done: a search line, opening a saved movie from
+    here (a movie doesn't store its orbit).
+  - **A movie without a player ship** (the user: "you might not even need a player ship ... someone just wants to
+    film a large battle of npcs"; the only way from the menu since the ship grid went, see the second pass below):
+    the ship grid's first tile, "No ship", was the default (`MovieMode.WithoutShip`,
+    handed to `Enter(level, withoutShip, leaveToMenu)` and cleared). The level still has its ship (`MovieMode.Available`
+    and the free camera's range need one), so `HideShip` puts it out of the picture at Enter and at each take: its
+    model off, `externalControl` with speed 0, guns blocked, invulnerable and `untargetable`. The bar has no Follow
+    my ship / Set start (`.movie-ship-only`), new camera keys aren't attached to "player", a take without camera
+    keys is filmed by hand (the free camera stays live in the take instead of the chase camera), and Back / Esc
+    (`Leave`) go to the main menu: there is no flight to return to. The movie's ships come from its object tracks
+    and cues. Test: `MovieModeFlightTests.AMovieWithoutAShipKeepsThePlayersShipOutOfThePicture`. Not checked: the
+    ship's engine sound, NPCs flying into the unseen hull.
+  - **Record takes** locks the game to the clip's frame rate ("Screen recorder" in platforms.md).
+  - Tests: `MovieTimelineTests` (the curve, ease, look, attach, focus, speed, object tracks, the end, old files).
+    By hand in Play mode (2026-12-02): two test movies built through the editor's own methods and recorded; the
+    second (a spawned ship on a track that leaves, the player's ship on a track, keys attached to both, a cut, slow
+    motion, cues) gave a 1080p clip with picture and sound within 0.1 s; the menu entry; the panel in screenshots.
+    Not verified: dragging a key's dot, the cue list, the fold arrow and the help page with a real mouse (their code
+    ran, nobody clicked them), a controller.
+  - Not done: keyed properties other than the pose (the cues do those), a gizmo for the third direction and for
+    turning a key, trimming or joining clips, moved objects put back when Movie mode is left, the controller on the
+    panel, multiplayer takes.
+- **Movie mode's second pass** (2026-12-02, each asked for by the user while watching test movies; partial
+  `MovieModePicks.cs`, `MovieEffects.cs`, `MovieCueWords.cs`, `MissileWatch.cs`):
+  - **Effect keys** (`MovieEffectKey`, the Effects lane, `MovieEffects`: "effects over time on the timeline"): a key
+    holds the photo tools' numbers and modes by their place in `MovieEffects.Values` (append only: a key with fewer
+    leaves the rest alone); between two keys the numbers blend (`EffectAt`, the later key's `tween`), a key with
+    `blend` off switches at its time. **Camera shake** is value 15 (`ShakeIndex`, 0..1: `ShakeTurn`, 3 degrees at
+    full, noise by the clip's time, put on the pose just set so it never adds up). It doesn't follow
+    `Settings.CameraShake` (a film's shake is the film's), and isn't applied to takes filmed by the chase camera or to
+    a camera cue's shot (that has its own `shake`).
+  - **Many tracks**: the lane list is `MaxLanesShown` (6) lanes high and scrolls (`trackScroll`); the ruler stays.
+  - **Missiles as subjects** ("following/looking at items like missiles"): "Moves with" / "Looks at" take `missile`
+    (the newest one flying) and `missile of <ship>` (`MissileWatch.Newest`, a shot known by its pooled slot's
+    `shotGeneration`); before it is fired an attached key sits at `MissileSeat` behind the shooter; a subject that is
+    gone keeps its last pose (`Where`, `lookLast`), so the camera doesn't swing away.
+  - **Weapons and equipment on cue** ("make any ship use any weapon/equipment etc on cue"): the ship orders fire /
+    missile / cloak / boost ("Ship orders" above; `NpcShip.CueFire` / `CueMissile` / `CueCloak` / `CueBoost`), for the
+    player's ship too (`npc @a player ...`: what it has mounted). A cue shot hits its `at` target; a cue missile does
+    its item's damage. Boost does nothing for a ship on a goto / follow order or on a track (they set its speed).
+    **Which gun, which missile** (the user: "different missiles as different equipment can look different"): the
+    number after the order's word, `fire 229 ...` / `missile 214 ...` (`Parsed.item`; `CueFire` mounts the gun item
+    with `SetGun`: its look and sound, the ship's own damage; it stays mounted). In the editor a cue's "Weapon" list
+    (`MovieModePicks.Weapons`: categories 0-3 for fire, 4 / 5 / 40 for missile, "Its own" first; `MovieCueWords.NpcItem`
+    / `WithNpcItem`); not for the player's ship, which fires what it has mounted. Left out of the list: scatter guns,
+    EMP bombs, nukes, mines, turrets (an NPC's launcher only flies rockets and missiles, `NpcShip.MakeGun`). A mod
+    item's number is this player's (`ModRegistry`), so such a movie file isn't portable.
+  - **Lists of game items show their shop icons** (the user: "more visual with the item icon ... just like ships and
+    other in game items"): `ChoicePopup.Open(..., icon)` gives each row a picture in a higher row
+    (`.choice-popup-icon`, GoF2Common.uss); Movie mode's Weapon list (`ItemInfo.ItemIcon`) and Ship type lists
+    (`ItemInfo.ShipIcon`) use it.
+  - **No ship grid in the menu's panel** (the user: "remove the ship select at the start, users can select a ship in
+    the movie editor already"): the panel is the systems and the stations side by side, the clip settings, Start; a
+    movie from the menu is always without a player ship (`MovieMode.WithoutShip`), its ships are its object tracks'
+    (their Ship type list). A movie with the player's own ship: the pause menu's entry, in their game.
+  - **Lists instead of typing** (`Pick`, `PickName`, `ChoicePopup`): Moves with / Looks at / a track's object list the
+    ships there are (`ShipNames`: the player, the tracks' targets, the cues' `named X`; `TargetNames` adds the
+    missiles), with "Other (type a name)..." for a scene object; a spawn's ship type and side (`SpawnPicks`,
+    `ShipTypes`: the menu's filter), an npc cue's ship / order / target and its cloak tick (`CuePicks`, built on
+    `MovieCueWords`: one part of the command line changed, the rest kept; the line itself stays editable under them).
+    Lists longer than 8 rows show a scroll bar (`ChoicePopup`); Add cue is such a list, opening above its button.
+  - **Tweens** (`MovieTimeline.Ease`: Smooth, Linear, Ease in, Ease out; `tween` on speed, effect and rotation keys,
+    "Transition" in the inspector): how the key's number is reached from the one before.
+  - **Object sub-tracks** ("like unity/unreal timeline"): an object's row is a read-only summary (dim markers,
+    `movie-marker--summary`, not pickable) and folds (`open`, the fold arrow `movieFold`); under it Path (its keys),
+    Speed (`MovieObjectTrack.speeds`: its pace along the path, `PathTime` sums it in 20 ms steps from the first key,
+    0 stops it; so with pace keys it reaches its last key later than that marker shows), Rotation (`turns`,
+    `MovieTurnKey`: degrees nose up / to the right / roll, on top of the path's heading, `TurnAt`) and Events (the
+    cues naming it, `TrackNaming`; Add event lists the orders). Speed / Rotation / Events lanes show once they have a
+    marker. The **Camera** row is the same: Path (camera keys) and Time scale (the world's speed keys; "move slow
+    motion (timescale) to a sub track of the camera"), `cameraOpen`. Effects stayed a lane of its own.
+  - **Frames**: markers and the playhead snap to the frames of the clips' frame rate (`Snap` = 1 /
+    `Settings.RecordFrameRates[RecordFrameRate]`; `,` / `.` step one), dim lines per frame once they are 4 px apart,
+    else every 2 / 5 / 10 / second (`DrawFrames`); the time label shows the frame. Frame rate, resolution and shape are
+    three lists in the menu's movie panel (`movieFrameRate` / `movieResolution` / `movieAspect`) and in the editor
+    under MOVIE > Clip settings (`ClipPicks`, `clipSettings`: in the inspector until something is selected; first
+    shown whenever nothing was selected, then the user: "settings you normally just set once, so they dont have to
+    be there"); another frame rate moves every marker to its frames (`SnapTimes`). An older movie's markers stay off the frames until then or until they are moved.
+  - **The bar**: transport (Play, Preview, Record takes, time, zoom, Fit, View), then three lists, ADD KEY (camera
+    key, cut, slow motion, effects key, object track, object key, set start, follow my ship), ADD CUE, EDIT (undo,
+    redo, duplicate, delete), then the name, Save and MOVIE (new, open, recorded clips, clip settings, help, back)
+    (`Menu`).
+  - Tests: `MovieTimelineTests` (tweens, pace and turn, the cue words, `SnapTimes`), `MovieModeFlightTests`. Not
+    done: Effects as a camera sub-track, a search line in the ship list, translated order / side words in the lists
+    (they are the commands' own words).
+  - **A photo of the scene** (2026-12-02, the user: "i see the screenshot button is still there for the photo mode.
+    lets make it usefull in movie mode as well so someone can set up a scene and then make a photo with no ui in the
+    image"): Enter / A (the hint at the top right) already took one in the editor through the photo tools
+    (`MovieMode.Capture` > `PhotoTools.Capture`: the overlay, the path and the question off, the Screenshot size and
+    frame of Camera settings, saved to Pictures/Galaxy on Fire 2); the editor's first row now has a SCREENSHOT button
+    for it and the saved notice sits above the timeline (`PhotoTools.BottomTaken`; it lay over the lanes, and the
+    editor's own "Screenshot saved." under it is gone: only a failure is said). A scene with action in it: run a take,
+    Esc at the moment (the world stops as the take left it, its ships stay until the next take), fly the camera,
+    Enter. Not during a take (the editor's keys are off there).
+  - **Sizes and shapes** (2026-12-02, the user: "check if the movie ui works with all resolutions and aspect
+    ratios"): checked in the Editor at 16 sizes (16:9 at 720p / 768p / 1080p / 4K, 16:10, 21:9, 32:9, 4:3, 5:4, 1:1; the
+    handheld, phone and TV classes through PlayerPrefs `debug_ui_device`; Interface size 80 % and 150 %), the editor in
+    five states (the AI tools box; a cue + the help page; a camera key + the Open list; an effect key + Camera
+    settings; a ship track's key) and the main menu's Movie panel: every button, label and field's `worldBound`
+    against the panel's root, and a picture of each. The timeline (its rows wrap), the boxes and the menu's panel (its
+    lists scroll) fit everywhere. Two things didn't, both fixed: Camera settings (the photo tools' panel, `bottom:
+    130px`) lay over the timeline's first buttons at every size, so `MovieMode.Tick` now tells the photo tools what the
+    timeline takes (`PhotoTools.BottomTaken`: the settings and the saved notice end above it, the settings scroll);
+    and the help page ran off the screen's bottom on a handheld, a TV and at Interface size 150 % (its steps are in a
+    ScrollView now, given its steps' height as a ScrollView takes none from its content, the page at most 84 % high)
+    and at 1280 x 720, where two steps of `width: 50%` passed the row by a rounded pixel and the page became one long
+    column (`.movie-help-step` 49.5 %). Left as it is: the AI tools box, the
+    question and the help page lie over the key hints at the top right while open (they are opaque and on top), and
+    on narrow screens the hints take three rows. How the Game view was sized from `unity command script eval`:
+    `UnityEditor.PlayModeWindow.SetCustomRenderingResolution(w, h, name)` with a new name each call (a name used
+    before didn't always select its size again), then the "mvchk" sizes removed from the Game view's list.
+  - **AI assistants** (MCP, 2026-12-02): the Mod Builder's MCP server also runs in Movie mode and offers `movie_*`
+    tools (the movie as JSON, stills, takes with pictures, recording); MOVIE > AI tools switches it on. See "Movie mode"
+    in mod-builder-mcp.md; `MovieModeMcp.cs` holds what the tools call, `MovieModeLanes.cs` the timeline view.

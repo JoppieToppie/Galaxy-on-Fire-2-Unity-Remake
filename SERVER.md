@@ -17,6 +17,7 @@ arenas, distress calls and their chat commands), see [Playing together](docs/MUL
 - [Online or local network](#online-or-local-network)
 - [Command-line options](#command-line-options)
 - [Settings you can change while the server runs](#settings-you-can-change-while-the-server-runs)
+- [Operations and world events](#operations-and-world-events)
 - [Message of the day](#message-of-the-day)
 - [Becoming the server's admin](#becoming-the-servers-admin)
 - [The server console](#the-server-console)
@@ -164,13 +165,18 @@ Players on a different game version are turned away with a message saying which 
 | `-cloakhides` | NPC ships lose track of a cloaked player (they fly to where they last saw them, then back to their patrol). Off by default: as in the original, they keep chasing a cloaked player without firing. |
 | `-capitalships` | Capital ship enhancements (escorts, stronger turrets, a killable carrier and Vossk battleship, fleet battles). Off by default. |
 | `-informeroriginal` | Informer missions use the original's rule (any other ship destroyed before docking fails it). Off by default. |
-| `-nopirateevents` | No pirate outposts and bosses (on by default). |
+| `-norandomevents` | No random events: pirate outposts and bosses, the rare large events (on by default; was `-nopirateevents`). |
 | `-nokaamostacking` | The Kaamo Club's upgrades only once each, as in the original (stackable by default). |
 | `-kaamomaxlevel N` | With stacking: how many times each Kaamo Club upgrade can be fitted to one ship, 2 to 20 (default 5). Profiles above it are cut back when they sign in. |
 | `-nokaamoequipment` | Ships stored in the Kaamo Club hand their equipment over, as in the original (they keep it by default). |
 | `-nocloakbay` | A cloak mounted on the Specter or the Scimitar takes an equipment slot, as in the original (by default it goes into their integrated cloak's bay). |
 | `-noempcloak` | EMP hits don't break cloaks, as in the original (by default an EMP hit drops a cloak at once). |
 | `-smarttargeting` | NPC fighters take the nearest hostile ship and spread out over their targets (by default they go for the player first, as in the original). |
+| `-nocareerperks` | The career's perks and ship mastery change nothing (renown, ranks, contracts and battles stay): for even PvP. On by default. |
+| `-nomedals` | No medals in the sessions (they are awarded by default, kept in the profile). |
+| `-nocrew` | No crew pilots from the bars (players hire and keep them by default; they fly as wingmen). |
+| `-nofacilities` | No station facilities (players unlock slots and build them by default, each their own, kept in their profile). |
+| `-nofactionbounties` | No faction bounties: by default a race puts a bounty on a pilot who destroyed many of its ships at enemy standing, paid to the player who destroys them. |
 | `-shipcollision MODE` | Ship collision: `exact` (shots hit every ship and object on its real shape, and players' ships meet each other on it), `mixed` (the default: fighters and players' ships are hit on a box and meet as spheres, as in the original; freighters, capital ships, stations and objects keep their real shape) or `original` (the original's boxes and spheres for everything). The old `-precisecollision` still means `exact`. |
 | `-port N` | The port for local network play (default 7777, UDP). |
 | `-fps N` | The server's frame rate (default 60). |
@@ -207,7 +213,7 @@ window, **Admin** tab, **Server settings**. You can also type `/set <key> <value
 | `freepvp` | Players may fight anywhere (`on` / `off`) | At once. |
 | `flightmodel` | The flight model above (`gof2`, `es2` or `player`; also `/flightmodel`) | At once. |
 | `shipcollision` | The ship collision mode above (`exact`, `mixed` or `original`) | At once. Clients that report a different effective mode are warned; weapon damage from their game is refused until it matches. |
-| `cloakhides`, `pirateevents`, `capitalships`, `informeroriginal`, `kaamostacking`, `kaamoequipment`, `cloakbay`, `empcloak`, `smarttargeting` | The gameplay rules above (`on` / `off`; `on` = the option on) | At once (new orbits get the spawns that depend on them). |
+| `cloakhides`, `randomevents`, `capitalships`, `informeroriginal`, `kaamostacking`, `kaamoequipment`, `cloakbay`, `empcloak`, `smarttargeting` | The gameplay rules above (`on` / `off`; `on` = the option on) | At once (new orbits get the spawns that depend on them). |
 | `kaamomaxlevel` | The Kaamo Club upgrade limit above (2-20) | At once for new upgrades; profiles above a lowered limit are cut back at their next sign-in or upload. |
 | `maxearn` | Worth a profile may gain per minute | At once. |
 | `claimcost`, `maxclaims`, `claimdays`, `siegecost`, `toll` | The faction settings above | At once. |
@@ -215,6 +221,38 @@ window, **Admin** tab, **Server settings**. You can also type `/set <key> <value
 A change is saved in `server_settings.json` and kept after a restart. **An option given on the command line wins at
 every start.** The launchers always pass `-name` and `-maxplayers`, so a change of those in the game only lasts until
 the next restart, unless you also change the launcher. The Admin tab marks these settings "set by the launcher".
+
+## Operations and world events
+
+The server runs a world for its pilots: **operations** (a few days each: community goals such as delivering goods to a
+station, destroying pirates or mining ore, paid to everyone who helped, ending in a battle announced for a full hour)
+and **world events** (battles at a station every 2 hours, announced 10 minutes ahead: pirate armadas, Vossk strikes,
+fleet battles). A won battle gives every pilot a renown bonus for some hours. Players see it all in the station's
+**Multiplayer** window, **World** tab, and on the star map.
+
+- `/world` (anyone): what's on now.
+- `/world list`: the events and operations the server knows.
+- `/world start <event> [station] [now]` (admins): a battle at a station (yours by default) in a minute, or "now".
+- `/world stop`: ends the battle that's on (lost).
+- `/world op [<operation> | next | on | off]`: start an operation, move on to its next phase, or turn operations off.
+- `/world skirmish <hours>`: hours between the battles (0 = none). `/world scale <x>`: the operations' goal sizes (x1
+  by default; less for a small server).
+- `/world reload`: reads the files below again.
+- `/world donate <credits>` (pilots): credits into the server's war chest, for renown and merits; every 5 000 000 in the
+  chest gives every pilot +10 % renown for 2 hours, in the donor's name.
+- `/bounty` (pilots): the nemeses at large, pirates who destroyed a pilot and now wait a day where they did it, each with
+  a bounty; `/bounty <number> <credits>` adds to one. Whoever destroys it shares the bounty; escaped, it goes to the
+  war chest.
+- `/market` (pilots, docked): the station's sell orders; `/market sell <item> <amount> <price each>` puts goods from the
+  hold on sale, `/market buy <number> [amount]`, `/market cancel <number>`, `/market all` (the cheapest anywhere). The
+  seller is paid when someone buys, even offline (at the next sign-in), less a 5 % fee. Kept in `world.json`.
+- `/records [board]`: the ten best times of the Void rifts and time trials (bar missions), kept in `world.json`.
+
+**Your own events.** A `.gof2world` file in the server's `Events` folder (where the `.gof2event` graphs go: `Events` in
+the game's data folder, or next to the server's executable), or in a mod's `events/` folder, adds battles and
+operations, or replaces the game's own of the same key. The game's own are the example: `Assets/Resources/GoF2World/
+builtin.json` in the source, and the modders' guide (`Modding/README.md`, "World events") lists the fields. A battle can
+also start one of your event graphs (`"kind": "graph", "graph": "<name>"`).
 
 ## Message of the day
 
@@ -341,6 +379,7 @@ The server's data folder is `ServerProfiles` in the game's data folder, or the f
 | `news.json` | The sector news on the stations' tickers (the last 40 items, at most 3 days old). |
 | `admin_token.txt` | The token for `/claimadmin`. |
 | `motd.txt` | The message of the day (you write it; see [Message of the day](#message-of-the-day)). |
+| `world.json` | The world events: the running operation and its contributors, the battles, the rewards waiting for pilots who were offline, the weekly renown board. |
 
 Every file is written through a temporary file, and the previous version is kept as `.bak`. To back the server up,
 copy the whole folder while the server is stopped.

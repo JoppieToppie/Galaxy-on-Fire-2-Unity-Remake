@@ -63,7 +63,10 @@ namespace GoF2Remake.Multiplayer
         readonly NetworkVariable<FixedString4096Bytes> pirateBoard = new NetworkVariable<FixedString4096Bytes>();   // PirateReports' board (JSON)
         readonly NetworkVariable<int> toll = new NetworkVariable<int>();   // NetFactions.Toll
         readonly NetworkVariable<FixedString512Bytes> bannedItems = new NetworkVariable<FixedString512Bytes>();   // NetGame.BannedItems
-        readonly NetworkVariable<int> rules = new NetworkVariable<int>();   // NetRules: the session's gameplay options
+        // NetRules: the session's gameplay options by name (RuleSet.ToString; a bit mask until 2026-12-01)
+        readonly NetworkVariable<FixedString4096Bytes> rules = new NetworkVariable<FixedString4096Bytes>();
+        FixedString4096Bytes rulesParsedFrom;
+        RuleSet rulesParsed = RuleSet.Empty;
         readonly NetworkVariable<byte> kaamoLevel = new NetworkVariable<byte>();   // NetRules.HostKaamoLevel
         readonly NetworkVariable<byte> flightModel = new NetworkVariable<byte>();  // NetRules.HostFlight + 2 (0 = not arrived)
         readonly NetworkVariable<FixedString64Bytes> serverId = new NetworkVariable<FixedString64Bytes>();   // their key on the client
@@ -73,6 +76,9 @@ namespace GoF2Remake.Multiplayer
         readonly NetworkVariable<FixedString4096Bytes> coopStory = new NetworkVariable<FixedString4096Bytes>();   // the leader's story (CoopCampaign.State)
         readonly NetworkVariable<bool> coopStarted = new NetworkVariable<bool>(true);   // a new co-op campaign: false while the crew gathers (NetCoop's lobby)
         readonly NetworkVariable<byte> economy = new NetworkVariable<byte>();   // NetSession.Economy (EconomyCode): Android but in a co-op campaign
+        readonly NetworkVariable<double> utcBase = new NetworkVariable<double>();   // the server's UTC seconds minus its ServerTime (NetSession.UtcSeconds)
+        readonly NetworkVariable<FixedString4096Bytes> world = new NetworkVariable<FixedString4096Bytes>();   // NetWorld's published state (JSON)
+        readonly NetworkVariable<FixedString32Bytes> voiceKey = new NetworkVariable<FixedString32Bytes>();   // NetVoice's channel names: this session's own
         /// <summary>Server, co-op: the players whose story conversation is open (the leader's level holds in their orbit).</summary>
         readonly Dictionary<ulong, float> coopDialogs = new Dictionary<ulong, float>();
         readonly Dictionary<int, HashSet<int>> destroyed = new Dictionary<int, HashSet<int>>();
@@ -123,13 +129,25 @@ namespace GoF2Remake.Multiplayer
             if (coopStory.Value.ToString() != json) coopStory.Value = json;
         }
 
-        /// <summary>The session's gameplay rules (NetRules bits).</summary>
-        public int Rules => rules.Value;
+        /// <summary>The session's gameplay rules (NetRules; parsed again only when they changed).</summary>
+        public RuleSet Rules
+        {
+            get
+            {
+                var raw = rules.Value;
+                if (!raw.Equals(rulesParsedFrom)) { rulesParsedFrom = raw; rulesParsed = RuleSet.Parse(raw.ToString()); }
+                return rulesParsed;
+            }
+        }
 
         /// <summary>Server (NetServerSettings): the Debug menu / free PvP changed while running.</summary>
         internal void SetDebugAllowed(bool on) { if (IsServer && debugAllowed.Value != on) debugAllowed.Value = on; }
         internal void SetFreePvp(bool on) { if (IsServer && freePvp.Value != on) freePvp.Value = on; }
-        internal void SetRules(int mask) { if (IsServer && rules.Value != mask) rules.Value = mask; }
+        internal void SetRules(RuleSet set)
+        {
+            var text = new FixedString4096Bytes(set.ToString());
+            if (IsServer && !rules.Value.Equals(text)) rules.Value = text;
+        }
 
         /// <summary>The session's Kaamo upgrade limit (NetRules.HostKaamoLevel; 0 before it has arrived).</summary>
         public int KaamoLevel => kaamoLevel.Value;
@@ -184,6 +202,8 @@ namespace GoF2Remake.Multiplayer
         }
 
         /// <summary>Free for all (/pvp, an event): every other player is an enemy (NetAggression.IsHostile), squadmates excepted.</summary>
+        /// <summary>A random key for this session's voice channels (NetVoice); "" until the state arrives.</summary>
+        public static string VoiceKey => Instance != null && Instance.IsSpawned ? Instance.voiceKey.Value.ToString() : "";
         public static bool FreeForAll => Instance != null && Instance.IsSpawned && Instance.freeForAll.Value;
 
         /// <summary>Server: free for all on / off.</summary>
@@ -203,12 +223,13 @@ namespace GoF2Remake.Multiplayer
                 NetNews.ServerStart();   // the saved news (a dedicated server with profiles)
                 NetMotd.Load();          // motd.txt
                 seed.Value = pendingSeed;
+                voiceKey.Value = System.Guid.NewGuid().ToString("N").Substring(0, 16);
                 dedicated.Value = pendingDedicated;
                 debugAllowed.Value = NetGame.HostAllowsDebug;
                 profilesOn.Value = NetProfiles.Enabled;
                 serverId.Value = NetProfiles.ServerId;
                 freePvp.Value = NetGame.FreePvp;
-                rules.Value = NetRules.Host;
+                rules.Value = new FixedString4096Bytes(NetRules.Host.ToString());
                 bannedItems.Value = NetGame.BannedItems;
                 kaamoLevel.Value = (byte)NetRules.HostKaamoLevel;
                 flightModel.Value = (byte)(NetRules.HostFlight + 2);
@@ -223,6 +244,8 @@ namespace GoF2Remake.Multiplayer
                 cratePrefab = Resources.Load<GameObject>($"{NetGame.PrefabFolder}/NetCrate");
                 NetRateLimit.Reset();
                 NetTrade.Reset();
+                utcBase.Value = System.DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0 - NetworkManager.ServerTime.Time;
+                NetWorld.ServerStart();   // operations, world events, the weekly board
             }
             // The session's Pirate activity board on every game (the host's too), now and whenever the server changes it.
             pirateBoard.OnValueChanged += (_, now) => PirateReports.ApplyShared(now.ToString());
@@ -241,7 +264,7 @@ namespace GoF2Remake.Multiplayer
                 if (coop.Value) NetCoop.OnJoined(coopStory.Value.ToString());   // a co-op guest: the crew's story before the profile
                 // A server with profiles: the world waits for this player's profile (NetProfileClient.Begin -> EnterWorld).
                 if (profilesOn.Value) NetProfileClient.Begin(serverId.Value.ToString(), seed.Value);
-                else NetGame.EnterWorld(seed.Value);
+                else NetGame.EnterWorld(seed.Value, true);
             }
         }
 
@@ -357,6 +380,7 @@ namespace GoF2Remake.Multiplayer
             NetStock.Flush();   // the shared stock that arrived, applied between frames (every player)
             NetTradeClient.Tick();   // this player's trade offer goes out, kept within the hold
             NetCoop.Tick(this);   // a co-op campaign: the leader's story out, a guest's catch-up and progress
+            NetCareer.Tick(this);   // the career: the card, a minute beside squadmates, deeds for the server
             if (!IsServer || !IsSpawned) return;
             NetTrade.Tick();      // trade requests and trades that ran out, sides that left the hangar
             NetAudit.Tick();      // the shop runs that stopped, into the money log
@@ -372,6 +396,7 @@ namespace GoF2Remake.Multiplayer
             UpdatePendingSpawns();   // their senders' places arrived
             UpdateOrbitRunners();    // who runs each orbit, the ships of one who left handed on
             EventRunner.Tick();   // a running event
+            NetWorld.Tick();      // operations, world events, the weekly board
             if ((sweepTimer -= Time.unscaledDeltaTime) > 0f) return;
             sweepTimer = SweepSeconds;
             NetRateLimit.Tick();   // the clients that kept flooding go

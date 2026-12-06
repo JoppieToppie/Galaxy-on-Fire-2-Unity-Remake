@@ -215,7 +215,8 @@ Shader "GoF2/Hull"
             #pragma shader_feature_local_fragment _ENVIRONMENTREFLECTIONS_OFF
             #pragma shader_feature_local_fragment _SCREENSPACEREFLECTIONS_OFF
             #pragma shader_feature_local_fragment _SPECULAR_SETUP
-            #pragma shader_feature_local_fragment _GOF2_PBR   // GoF2: a mod's PBR material, no GoF2 terms (HullForwardPass.hlsl)
+            #pragma shader_feature_local _GOF2_PBR   // GoF2: a mod's PBR material, no GoF2 terms (HullForwardPass.hlsl); both stages: the shell's push (HullInput.hlsl ChorusIsShell)
+            #pragma multi_compile_local_fragment _ _GOF2_WRECK   // GoF2: a wreck piece / warp-in (HullWreck.hlsl): set on runtime copies (WreckBreakup.WreckVariant), so multi_compile
 
             // -------------------------------------
             // Universal Pipeline keywords
@@ -309,6 +310,7 @@ Shader "GoF2/Hull"
             // Material Keywords
             #pragma shader_feature_local _ALPHATEST_ON
             #pragma shader_feature_local_fragment _SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A
+            #pragma shader_feature_local _GOF2_PBR   // GoF2: the shell's push and dissolve only in the mods' variant (ChorusIsShell)
 
             //--------------------------------------
             // GPU Instancing
@@ -464,6 +466,8 @@ Shader "GoF2/Hull"
             #pragma shader_feature_local _ALPHATEST_ON
             #pragma shader_feature_local _PARALLAXMAP
             #pragma shader_feature_local_fragment _SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A
+            #pragma shader_feature_local _GOF2_PBR   // GoF2: the shell's push and dissolve only in the mods' variant (ChorusIsShell)
+            #pragma multi_compile_local_fragment _ _GOF2_WRECK   // GoF2: the wreck cut only in the wreck variant (HullWreck.hlsl)
 
             // -------------------------------------
             // Unity defined keywords
@@ -543,6 +547,8 @@ Shader "GoF2/Hull"
             #pragma shader_feature_local_fragment _SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A
             #pragma shader_feature_local_fragment _METALLICSPECGLOSSMAP
             #pragma shader_feature_local_fragment _SCREENSPACEREFLECTIONS_OFF
+            #pragma shader_feature_local _GOF2_PBR   // GoF2: the shell's push and dissolve only in the mods' variant (ChorusIsShell)
+            #pragma multi_compile_local_fragment _ _GOF2_WRECK   // GoF2: the wreck cut only in the wreck variant (HullWreck.hlsl)
 
             // -------------------------------------
             // Unity defined keywords

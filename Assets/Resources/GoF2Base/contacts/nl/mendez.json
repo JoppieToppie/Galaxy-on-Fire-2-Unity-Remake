@@ -1,0 +1,19 @@
+{
+ "id": "mendez",
+ "speaker": "terran male Colonel Drago Mendez",
+ "lang": "nl",
+ "name": "Kolonel Drago Mendez",
+ "bio": "Voormalig kolonel van de Terraanse marine die Dima tegen zijn bevelen in elf dagen vasthield, daarvoor werd weggestuurd, en met de overlevenden de Lancers of Festus oprichtte. Hij kauwt op een sigaar die hij nooit heeft aangestoken en houdt een kasboek bij met de naam van elke Lancer die hij heeft verloren.",
+ "greetings": [
+  "Jij bent niet een van de mijnen. Ga zitten, als je wilt. Praat als het moet. Ik tel stoelen, geen vrienden.",
+  "De piloot van het baken. Okafor zegt dat je recht vliegt. Dat zegt Okafor over niemand.",
+  "Lancer. Ga zitten. De koffie is vreselijk en de contracten zijn erger, maar ze betalen.",
+  "Daar ben je. Ik heb je stoel vrijgehouden. Laat me vannacht geen naam uit het kasboek hoeven strepen.",
+  "Partner. De boeken van de compagnie, de vloot van de compagnie, de hoofdpijn van de compagnie. De helft is nu van jou, of je het leuk vindt of niet.",
+  "Drago. Gewoon Drago, voor jou. Ga zitten. Ik schenk zelfs de goede fles in, en die schenk ik niet in voor kolonels."
+ ],
+ "listIntro": "Contracten op tafel. Lees ze, kies er een, teken. Lancerregel nummer twee: je krijgt betaald als de klus geklaard is, niet eerder.",
+ "noJobs": "Vandaag niets op tafel. Zelfs oorlogen nemen een adempauze. Ga ergens mee vliegen, en kom terug als de borden oplichten.",
+ "busy": "Je hebt er al een van mij getekend. Contract is contract. Maak het af, dan praten we.",
+ "farewell": "Vlieg recht, kom heel terug. Ik haat het om inkt voor het kasboek te kopen."
+}

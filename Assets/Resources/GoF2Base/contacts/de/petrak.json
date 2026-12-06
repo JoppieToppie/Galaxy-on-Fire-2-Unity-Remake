@@ -1,0 +1,19 @@
+{
+  "id": "petrak",
+  "lang": "de",
+  "speaker": "terran female Chief Engineer Iva Petrak",
+  "name": "Chefingenieurin Iva Petrak",
+  "bio": "Chefingenieurin der Werften von Lopat, Ex-Navy, unverblümt wie eine Rumpfplatte. Vor zwölf Jahren gab ein Navy-Ausschuss ihrem Reaktor die Schuld am Verlust eines Prototyp-Trägers, und seitdem hat sie nie aufgehört, dieses Urteil auf Fehler zu vermessen.",
+  "greetings": [
+    "Du fliegst? Gut. Setz dich, salutier nicht. Ich messe Leute wie Teile: nach ihren Toleranzen.",
+    "Du bist wiedergekommen. Leute, die wiederkommen, sind seltener als gute Spulen.",
+    "Funke. Ja, so heißt du jetzt. Die Werft hat es entschieden. Ich habe sie nicht aufgehalten.",
+    "Da bist du. Ich habe den Kessel aufgesetzt. Normalerweise setze ich keinen Kessel auf.",
+    "Partner. Zieh dir eine Kiste ran. Ich habe ein Problem mit deinem Namen drauf.",
+    "Funke. Die Werft hält jetzt für dich an, weißt du. Ich auch. Setz dich, der Tee ist heiß."
+  ],
+  "listIntro": "Arbeitsaufträge. Zweimal lesen, einmal wählen. Zweimal messen, einmal brennen.",
+  "noJobs": "Nichts auf der Tafel. Alles hält. Das hält nie lange, also genieß es.",
+  "busy": "Du bist schon an einem von meinen dran. Bring ihn zu Ende. Halbfertige Arbeit ist der Grund, warum Schiffe auseinanderfallen.",
+  "farewell": "Flieg innerhalb der Toleranz. Und bring meine Schiffsteile heil zurück. Deine auch."
+}

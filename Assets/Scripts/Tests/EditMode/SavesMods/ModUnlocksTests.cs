@@ -38,7 +38,7 @@ namespace GoF2Remake.Tests
                     { 'override': 12, 'available': 'visited(70)' }
                 ]"),
                 ("ships.json", @"[
-                    { 'id': 'yacht', 'model': 'y.glb', 'name': 'Yacht', 'available': 'visited(70)', 'dealer': { 'chance': 100, 'systemRace': -1, 'minTechLevel': 0 } },
+                    { 'id': 'yacht', 'model': 'y.glb', 'name': 'Yacht', 'available': 'visited(70)', 'kaamoDealer': true, 'dealer': { 'chance': 100, 'systemRace': -1, 'minTechLevel': 0 } },
                     { 'id': 'never', 'model': 'y.glb', 'name': 'Never', 'dealer': { 'chance': 0 } },
                     { 'id': 'hightech', 'model': 'y.glb', 'name': 'High tech', 'dealer': { 'chance': 100, 'minTechLevel': 11 } },
                     { 'id': 'vossk', 'model': 'y.glb', 'name': 'Vossk only', 'dealer': { 'chance': 100, 'systemRace': 1 } }
@@ -173,6 +173,19 @@ namespace GoF2Remake.Tests
             var ships = new List<int>();
             ModUnlocks.AddDealerShips(db, 70, 0, ships);
             CollectionAssert.DoesNotContain(ships, Ship("yacht"));
+        }
+
+        [Test]
+        public void UmnarZoboonOffersKaamoDealerShipsWhileAvailable()
+        {
+            ModOn();
+            Session.VisitedStations = new HashSet<int> { 78 };
+            CollectionAssert.DoesNotContain(KaamoClub.DealerCandidates(), Ship("yacht"), "its condition doesn't hold yet");
+            Session.VisitedStations.Add(70);
+            var ships = KaamoClub.DealerCandidates();
+            CollectionAssert.Contains(ships, Ship("yacht"));
+            CollectionAssert.DoesNotContain(ships, Ship("never"), "no kaamoDealer");
+            CollectionAssert.IsSubsetOf(KaamoClub.DealerShips.Where(s => s != Session.ShipIndex), ships, "his six stay");
         }
 
         [Test]

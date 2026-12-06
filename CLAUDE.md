@@ -19,6 +19,7 @@ This file holds only what every task needs. Everything about one area of the gam
 | [navigation.md](docs/notes/navigation.md) | Locks, autopilot, autopilot / quick menus, planet jump, fast-forward and cruise |
 | [star-map.md](docs/notes/star-map.md) | Star map, jumpgates, Khador Drive, arrivals, mission maps, Loma, interstellar space |
 | [npcs-and-combat.md](docs/notes/npcs-and-combat.md) | Traffic, NPC stats and AI, damage, radar and HUD markers, music, collisions, radio, fines, NPC guns and turrets, missile warning, cargo stealing |
+| [random-events.md](docs/notes/random-events.md) | The Random events rule: rare large-scale free-flight events in single and multiplayer, forcing them, the debug handoff |
 | [capital-ships-and-pirates.md](docs/notes/capital-ships-and-pirates.md) | Capital ships, their enhancements, fleet battles and missiles, pirate bases, pirate events, threat tiers, the pirate board |
 | [story.md](docs/notes/story.md) | Campaign rules, dialogue, radio, cutscenes, the main and Valkyrie levels, the ending |
 | [supernova.md](docs/notes/supernova.md) | Steps 84-162, object docking, hacking, gas clouds, Most Wanted, Specters, the Supernova Challenge |
@@ -42,7 +43,8 @@ This file holds only what every task needs. Everything about one area of the gam
 | [multiplayer-sync.md](docs/notes/multiplayer-sync.md) | Orbit authority, NPCs and players, proxies, shots, crates, mining, hangars, shared stock |
 | [multiplayer-server.md](docs/notes/multiplayer-server.md) | Dedicated server, settings, moderation, profiles, persistent host, MOTD, news, web admin, server checks |
 | [multiplayer-factions.md](docs/notes/multiplayer-factions.md) | Factions, bank, claims, sieges, garrisons, tolls, VAT |
-| [multiplayer-social.md](docs/notes/multiplayer-social.md) | Squads, squad bar missions, arena matches, trades, distress calls |
+| [multiplayer-social.md](docs/notes/multiplayer-social.md) | Squads, squad bar missions, arena matches, trades, distress calls, voice chat |
+| [multiplayer-progression.md](docs/notes/multiplayer-progression.md) | The career (renown, ranks, perks, mastery, contracts, merits), the world director (operations, world events, .gof2world), pilot cards, chat on the radio, open squads, travelling together |
 | [multiplayer-coop.md](docs/notes/multiplayer-coop.md) | The co-op campaign: hosting, the leader's story, catch-up, crew wins, story orbit followers, holds, failures |
 | [chat-and-commands.md](docs/notes/chat-and-commands.md) | Chat, chat commands, admin tools, selectors |
 | [event-graphs.md](docs/notes/event-graphs.md) | Events, event graph files and nodes, quests, bar missions, cutscenes, ship orders, wormholes, Movie mode (the timeline) |
@@ -52,7 +54,7 @@ This file holds only what every task needs. Everything about one area of the gam
 | [mods-world.md](docs/notes/mods-world.md) | Systems, stations, station models, planets, suns, skies, interiors, characters, mod races |
 | [mods-weapons-audio.md](docs/notes/mods-weapons-audio.md) | Weapon fx, missile turrets, game models, sounds, voices, music |
 | [mod-builder.md](docs/notes/mod-builder.md) | The in-game mod editor, its kinds, quest graph, optimizer, imports |
-| [mod-builder-mcp.md](docs/notes/mod-builder-mcp.md) | The builder's MCP server for AI assistants |
+| [mod-builder-mcp.md](docs/notes/mod-builder-mcp.md) | The MCP server for AI assistants: the builder's tools, Movie mode's tools |
 | [vr.md](docs/notes/vr.md) | OpenXR VR mode, rig, panels, cockpit, controls |
 | [flight-model.md](docs/notes/flight-model.md) | Recovered flight constants, chase camera, bank, dodge, field offsets |
 | [player-assets.md](docs/notes/player-assets.md) | Shipping without the original's assets: the inventory, the player's copy, the in-game conversion |
@@ -60,11 +62,17 @@ This file holds only what every task needs. Everything about one area of the gam
 
 ## Environment
 
-- Unity **7000.0** (alpha 7000.0.0a22, from 6000.7.0b3 on 2026-10-06, a8 on 2026-10-10, a9 on 2026-10-14, a10 on 2026-10-16, a12 on 2026-10-23, a16 on 2026-11-06, a20 on 2026-11-20, a22 on 2026-11-28; .NET CoreCLR instead of Mono), **URP 17.7**, Windows.
+- Unity **7000.0** (alpha 7000.0.0a23, from 6000.7.0b3 on 2026-10-06, a8 on 2026-10-10, a9 on 2026-10-14, a10 on 2026-10-16, a12 on 2026-10-23, a16 on 2026-11-06, a20 on 2026-11-20, a22 on 2026-11-28, a23 on 2026-12-02; .NET CoreCLR instead of Mono), **URP 17.7**, Windows.
 - **Embedded `Packages/com.unity.netcode`** (Netcode for Entities 7.1.0, which Netcode for GameObjects 3.1 pulls in; copied
   without its docs and tests): a9's built-in Entities 6.7 dropped the DOTS Hierarchy window, so the registry package's
   `Editor/Authoring/HierarchyDrawers.cs` didn't compile; its `DotsHierarchyItemDecorator` is removed there. Delete the folder
   once a newer Netcode for Entities compiles on the Editor in use.
+- **Embedded `Packages/com.unity.xr.openxr`** (OpenXR 1.19.0, unpacked from the Editor's own
+  `Data/Resources/PackageManager/Editor/com.unity.xr.openxr-1.19.0.tgz` without its docs, samples and tests,
+  2026-12-02): a23's built-in XR Management 7.0 made `XRManagerSettings.loaders` an error, and OpenXR's
+  `Runtime/TestTooling/MockOpenXREnvironmentSettings.cs` still uses it (1.19.0 and the registry's 7.0.0-pre.1 alike), so
+  nothing in the project compiled. The copy's only change is those two lines (`TryRemoveLoader` / `TryAddLoader`, marked
+  `GoF2`). Delete the folder once an OpenXR package compiles on the Editor in use.
 - **After a Unity update** (a20, 2026-11-20): URP comes with the Editor, and `GoF2/Hull` is a marked-up copy of URP's
   Lit shader (`Assets/Shaders/Hull.shader`, `HullLitForwardPass.hlsl`, `HullInput.hlsl`): when URP changes under it the
   hulls stop compiling (a20: `UniversalFragmentPBR` lost its last argument, the geometric normal moved into
@@ -81,7 +89,11 @@ This file holds only what every task needs. Everything about one area of the gam
   build folder made with Mono needs clearing before an IL2CPP build. Never ship the `*_BackUpThisFolder_ButDontShipItWithYourGame`
   folder (IL2CPP's debug data) in a release.
 - **Input System package only.** Active Input Handling is set to the new system. Never use `UnityEngine.Input` or the legacy Input Manager.
-- Packages include `com.unity.pipeline` (Unity CLI bridge; 0.8.0-exp.1 or later: 0.7 listened on `http://+:<port>/`, which
+- Packages include `com.unity.pipeline` (Unity CLI bridge; 1.0.1 with a23. Its commands are grouped from 1.0 on,
+  `unity command` lists the groups: `editor status`, `editor.playmode start` / `stop`, `script eval --code "..."` /
+  `--file <path>`, `script recompile`, `console get --level error --tail N`, `test run --mode editor|playmode` /
+  `test status`, `capture game_view --output-path <path outside Assets>`; the old `editor_play`, `eval_file`,
+  `run_tests`, `capture_game_view` are gone. Before: 0.8.0-exp.1 or later, 0.7 listened on `http://+:<port>/`, which
   CoreCLR's HttpListener on Windows refuses without admin rights, "No available ports in range 7800-7849"). The package
   doesn't stop its server before a code reload, and the old listener's http.sys registration outlives the reload, so each
   recompile used to keep one port of that range until the Editor quit; `PipelineReloadGuard` (Editor) stops it first. `com.unity.ai.assistant` was removed (its AI Generators logged
@@ -99,11 +111,17 @@ This file holds only what every task needs. Everything about one area of the gam
   doesn't reload: change a file's content): Unity already drops the renderer's root and gives every PanelSettings a new
   panel at each reload, so detaching roots / disposing panels before it changes nothing, and building the root from
   `afterAssemblyReload` crashed in Unity's own rebuild (`InitRootVisualElement`). No project-side fix: report it to Unity
-  with the dump (`%TEMP%/Unity/Editor/Crashes`), and reopen the Editor with `unity open .`.
+  with the dump (`%TEMP%/Unity/Editor/Crashes`), and reopen the Editor with `unity open .`. The same family while
+  playing (a22, 2026-12-02): `PanelRenderer.RefreshAssets` > `InitRootVisualElement` > `SetupRootClassList`, an access
+  violation in `StyleClassList.Add`, after Play mode was entered right behind `unity recompile` (the menu sat on its
+  splash screen first); a .uss reimported during Play mode takes the same path and dropped the HUD's open screens. Wait
+  for `unity status` to say ready before `editor.playmode start`, and stop Play mode before editing a .uss / .uxml.
 - `Assets/Plugins/MoonSharp/MoonSharp.Interpreter.dll` (MoonSharp 3.0.0-beta.1 from NuGet, netstandard2.0, BSD): the Lua
   interpreter of the mods' scripts (`ModScripts`, "Mod scripts" in docs/notes/mods.md). A plain precompiled DLL every
   assembly sees; only GoF2.Game's `ModScripts*` files use it. `Assets/link.xml` keeps it and the game's assemblies from
   the code stripper (scripts reach the game by reflection).
+- `com.unity.services.vivox` 16.13.0 (Unity Vivox: the multiplayer voice chat, `NetVoice`; "Voice chat" in
+  docs/notes/multiplayer-social.md). Needs Vivox switched on for the Unity Cloud project, like Relay and Lobby.
 - `com.unity.services.user-reporting` 2.0.15 (Unity's User Reporting: the pause menu's "Report an issue", see
   "Issue reports" in docs/notes/platforms.md); `GoF2.App.asmdef` sets `GOF2_USER_REPORTING` while it is installed.
 - Driving the Editor: if the `unity` CLI is available, use it to read the Console, run menu items, enter Play mode and inspect the scene. Check with `unity status` first. When an Editor is connected, don't hand-edit `.unity` / `.prefab` / `.asset` YAML.
@@ -245,6 +263,8 @@ The full list with what each item makes and writes: [docs/notes/editor-tools.md]
   - 18/19 shield capacity/regen, 20 armor, 22 cargo bonus
   - 25/26/27 boost speed/recharge/duration, 28 agility, 31 radar
   - 39/40 fire-rate/damage factor
+  - The remake's own attributes are 100 and up, one constant each: a new one takes the next free number
+    (`AttributeNumberTests.FreeNumber`, one past the highest in use); the test fails when two share a number.
 
 ## Working with Reference/
 

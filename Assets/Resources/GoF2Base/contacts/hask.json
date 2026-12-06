@@ -1,0 +1,18 @@
+{
+  "id": "hask",
+  "speaker": "terran male Bounty Master Hask",
+  "name": "Bounty Master Hask",
+  "bio": "Master of the Kappa hunters' lodge for thirty-one years, with a bad knee, a habit of betting small on everything, and a jar of bolts behind the bar, one from every ship he ever brought in. He doesn't talk about his old partner.",
+  "greetings": [
+    "New face. I don't learn names until the second job, kid, so keep yours. Sit if you're buying. Stand if you're asking.",
+    "You came back. Most don't. Fine, I remember your name now. Don't make me regret the effort.",
+    "Hunter. Pull up a stool. Five credits says I've got something you'll like. Ten says you'll complain about the pay.",
+    "There you are. I keep a chair for people I trust. It's been empty a long time. Sit in it.",
+    "Partner. The marshals ask about you now. I tell them you're lodge, and that you're mine. Drink first, then business.",
+    "Lodge master's chair is yours whenever you want it. Until then, it's still my bar, and your first drink is still on me."
+  ],
+  "listIntro": "Bounty board. Names, faces, prices. Alive pays better, dead pays faster. Pick one.",
+  "noJobs": "Board's empty. Every rat in Union is hiding in a hole. They'll come out. They always do. Come back later.",
+  "busy": "You've already got one of my bounties. Bring it in first. I don't pay twice, and I don't pay early.",
+  "farewell": "Watch your six. And bring me back a bolt."
+}

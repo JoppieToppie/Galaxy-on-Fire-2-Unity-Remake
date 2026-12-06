@@ -3,8 +3,9 @@
 // battleship, the carrier, the Vossk battleship) built with the option on (SpawnSpec.capitalEnhanced). Added by Traffic next
 // to its NpcShip. The rules are CapitalShips' (see there):
 //   provoked    the player's first hit on a friendly or neutral one says "Hold your fire!" (Traffic.FriendTurnedEnemy); 3
-//               hits or 0.5 % of its hull turn the race hostile (Traffic.AlarmAllFriends: its turrets, escorts and the local
-//               fighters, the station remembers); a hostile one is provoked by the first hit
+//               hits or 0.5 % of its hull with it locked, or 5 % from strays too, turn the race hostile (CapitalShips.Provoked;
+//               Traffic.AlarmAllFriends: its turrets, escorts and the local fighters, the station remembers); a hostile one is
+//               provoked by the first hit
 //   launches    the carrier (Inflicts, docking set 5's deck pads) and the Vossk battleship (H'Socs, set 8's wing pads),
 //               attacked by NPCs or by a provoking player in the last 20 s, launch 5 fighters from the pads' approach points
 //               every 20 s, 15 in all, hostile to the player once provoked (and to the other players who shot it, its
@@ -143,10 +144,18 @@ namespace GoF2Remake.World
             playerDamageTotal += dmg;
             if (provoked) { sinceAttackMs = 0f; return; }
             if (ship.Target.hostileToPlayer) { Provoke(); return; }
-            playerHits++;
-            playerDamage += dmg;
+            if (LockedByPlayer()) { playerHits++; playerDamage += dmg; }
             if (!warned) { warned = true; traffic.FriendTurnedEnemy(ship.Race); }   // "Hold your fire!"
-            if (playerHits >= 3 || playerDamage >= Mathf.Max(50, ship.Hp.maxHull / 200)) Provoke();
+            if (CapitalShips.Provoked(playerHits, playerDamage, playerDamageTotal, ship.Hp.maxHull)) Provoke();
+        }
+
+        bool LockedByPlayer()
+        {
+            var locked = traffic.LockedTarget?.Invoke();
+            if (locked == null) return false;
+            if (locked == ship.Target) return true;
+            var part = locked.GetComponent<NpcShip>();
+            return part != null && part.Spec.capitalHost == ship.Spec;
         }
 
         void Provoke()
@@ -167,7 +176,9 @@ namespace GoF2Remake.World
             if (sinceAttackMs < float.MaxValue) sinceAttackMs += dtMs;
             if (ship.Spec.fleetBattle) UpdateBattle(dtMs);
             if (ship.Spec.npcType == null || ship.Spec.npcType.Missiles) UpdateMissiles(dtMs);   // remake mods: "missiles": false
-            if (!CapitalShips.HasDeck(ship.Spec) || launched >= CapitalShips.LaunchTotal(ship.Spec) || pads.Count == 0) return;
+            if (!CapitalShips.HasDeck(ship.Spec) || pads.Count == 0) return;
+            if (waveLeft > 0) { LaunchNext(); return; }
+            if (launched >= CapitalShips.LaunchTotal(ship.Spec)) return;
             if (sinceAttackMs >= CapitalShips.UnderAttackMs) return;
             waveMs -= dtMs;
             if (waveMs > 0f) return;
@@ -175,38 +186,50 @@ namespace GoF2Remake.World
             Launch();
         }
 
+        // Remake (performance, 2026-11-30): a wave leaves one ship a frame; all at once was a 25-40 ms frame in the
+        // benchmark's fleet battles (five ships' Instantiate, collider and LOD setup).
+        int waveLeft, waveIndex;
+
         /// <summary>One wave of Inflicts (the carrier) / H'Socs (the Vossk battleship) off the pads, climbing out along its heading.</summary>
         void Launch()
         {
-            int n = Mathf.Min(CapitalShips.PerWave(ship.Spec), CapitalShips.LaunchTotal(ship.Spec) - launched);
+            waveLeft = Mathf.Min(CapitalShips.PerWave(ship.Spec), CapitalShips.LaunchTotal(ship.Spec) - launched);
+            waveIndex = 0;
             bool hostile = ship.alwaysEnemy || ship.turnedEnemy;
-            var up = ship.transform.up;
-            var dir = (ship.transform.forward + up * 0.35f).normalized;
-            for (int i = 0; i < n; i++)
-            {
-                var at = ship.transform.TransformPoint(pads[(launched + i) % pads.Count]) + up * (i / pads.Count) * 1000f * M;
-                var spec = new SpawnSpec
-                {
-                    // OrbitScale: the original's coordinates (NpcShip maps spawns and route points; Place below puts it on the pad)
-                    group = NpcGroup.Escort, race = ship.Race, ship = CapitalShips.LaunchShip(ship.Spec), position = OrbitScale.ToGame(at),
-                    alwaysEnemy = hostile, noLoot = true, capitalPart = true, capitalHost = ship.Spec, capitalEnhanced = true,
-                    // With nothing to fight they loop round their ship like its escorts (the default patrol box was in front
-                    // of the station, out of the battle).
-                    route = CapitalShips.LoopAround(ship.Spec, OrbitScale.ToGame(ship.transform.position), launched + i),
-                    routeAround = ship.Spec,
-                };
-                var s = traffic.SpawnShip(spec);
-                s.Place(at, dir);
-                foreach (var a in ship.aggressors) s.aggressors.Add(a);
-            }
-            launched += n;
-            traffic.ConnectPlayers();
+            LaunchNext();
             if (hostile && ship.Spec.npcType?.launches != null)
                 traffic.Warn(string.Format(Localization.Extra("npcLaunch", "{0} is launching fighters!"), CapitalShips.HostName(ship)));
             else if (hostile)
                 traffic.Warn(ship.Spec.capital == SpawnSpec.CapitalVossk
                     ? Localization.Extra("vosskLaunch", "The Vossk battleship is launching its H'Socs!")
                     : Localization.Extra("carrierLaunch", "The carrier is launching its Inflicts!"));
+        }
+
+        /// <summary>The wave's next ship off its pad (the wave's i-th: a second row of pads 1000 units up); the enemy lists
+        /// are made again once the wave is out.</summary>
+        void LaunchNext()
+        {
+            if (waveLeft <= 0) return;
+            int i = waveIndex;
+            var up = ship.transform.up;
+            var dir = (ship.transform.forward + up * 0.35f).normalized;
+            var at = ship.transform.TransformPoint(pads[launched % pads.Count]) + up * (i / pads.Count) * 1000f * M;
+            var spec = new SpawnSpec
+            {
+                // OrbitScale: the original's coordinates (NpcShip maps spawns and route points; Place below puts it on the pad)
+                group = NpcGroup.Escort, race = ship.Race, ship = CapitalShips.LaunchShip(ship.Spec), position = OrbitScale.ToGame(at),
+                alwaysEnemy = ship.alwaysEnemy || ship.turnedEnemy, noLoot = true, capitalPart = true, capitalHost = ship.Spec, capitalEnhanced = true,
+                // With nothing to fight they loop round their ship like its escorts (the default patrol box was in front
+                // of the station, out of the battle).
+                route = CapitalShips.LoopAround(ship.Spec, OrbitScale.ToGame(ship.transform.position), launched),
+                routeAround = ship.Spec,
+            };
+            var s = traffic.SpawnShip(spec);
+            s.Place(at, dir);
+            foreach (var a in ship.aggressors) s.aggressors.Add(a);
+            launched++;
+            waveIndex++;
+            if (--waveLeft == 0) traffic.ConnectPlayers();
         }
 
         /// <summary>The fleet battle: its turrets ride along, it sails beside the enemy capital ship, the opening call.</summary>
@@ -393,8 +416,7 @@ namespace GoF2Remake.World
             if (!missilesTried) SetupMissiles();
             if (missiles == null) return;
             var lockTarget = missileTarget != null && missileTarget.Alive && !missileTarget.cloaked ? missileTarget : null;
-            missiles.Update(dtMs, ship.HitTargets, lockTarget);   // a boost shakes off the missiles in flight (Gun, Target.boosting)
-            missileRig.UpdateVisuals(dtMs, Camera.main, ship.transform.up);
+            BulletBatch.Update(missiles, dtMs, ship.HitTargets, lockTarget, missileRig, Camera.main, ship.transform.up);   // a boost shakes off the missiles in flight (Gun, Target.boosting)
             // ...and calls off the rest of the salvo at that ship.
             if (lockTarget != null && lockTarget.boosting) { missileTarget = lockTarget = null; salvoLeft = 0; }
             if (salvoLeft > 0)
@@ -495,7 +517,13 @@ namespace GoF2Remake.World
             blastMs = 0f;
             missileRig?.HideAll();
             missiles?.RemoveAll();
-            if (ship.Spec.fleetBattle) BattleOver(t);
+            if (ship.Spec.fleetBattle)
+            {
+                BattleOver(t);
+                // The battle is decided: this system's conflict zone is over (ConflictZones).
+                int system = Database.Shared.Stations.Find(x => x.index == Session.StationIndex)?.system ?? -1;
+                if (system >= 0) ConflictZones.End(system);
+            }
             if (CapitalShips.Killable(ship.Spec)) traffic.DestroyCapitalTurrets(ship.Spec);
             if (t.killedByNpc) return;
             if (CapitalShips.Killable(ship.Spec))

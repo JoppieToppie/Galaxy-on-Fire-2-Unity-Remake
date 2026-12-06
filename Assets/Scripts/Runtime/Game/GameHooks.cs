@@ -76,11 +76,11 @@ namespace GoF2Remake.Data
         /// <summary>The session's pirate board as JSON (NetState.PirateBoardJson), null = none.</summary>
         public static Func<string> SharedPirateBoard;
 
-        public delegate bool RuleQuery(int bit, out bool on);
+        public delegate bool RuleQuery(string rule, out bool on);
         /// <summary>The session's value of a gameplay rule (NetRules.TryGet); false = no session, the player's own option.</summary>
         public static RuleQuery SessionRule;
         /// <summary>A player host changed a rule's option (NetRules.HostChanged).</summary>
-        public static Action<int, bool> RuleChangedByHost;
+        public static Action<string, bool> RuleChangedByHost;
         public delegate bool NumberQuery(out int value);
         /// <summary>The session's Kaamo upgrade limit (NetRules.TryGetKaamoLevel); false = no session, the player's own option.</summary>
         public static NumberQuery SessionKaamoLevel;
@@ -132,6 +132,13 @@ namespace GoF2Remake.Data
         public static Action<IEnumerable<string>> ModsScanned;
         /// <summary>A line on the flight HUD's message plate (Achievements.Progress, Hud::hudEventMedal); unset: not in flight.</summary>
         public static Action<string> FlightMessage;
+        /// <summary>Remake multiplayer career (Data.Career.Note): a deed this game noted, for the session (the squad's share of
+        /// a kill, the community goal).</summary>
+        public static Action<Deed, long> CareerDeed;
+        /// <summary>Remake multiplayer: squadmates flying in the player's orbit (the career's wing bonus); unset = none.</summary>
+        public static Func<int> WingmatesNearby;
+        /// <summary>Remake multiplayer: the server-wide renown bonus now (0.2 = +20 %, a world event won); unset = none.</summary>
+        public static Func<float> RenownBonus;
 
         // ---- mod scripts (Modding.ModScripts) ------------------------------------------------------------------------
 

@@ -47,6 +47,16 @@ namespace GoF2Remake.Tests
         // ---- selectors ----
 
         [Test]
+        public void RolesWrapAroundSoAlonePilotHoldsThemAll()
+        {
+            Finds("@a[role=1]", null, 1);
+            Finds("@a[role=3] go", null, 1, "go");
+            StringAssert.Contains("No player", Refused("@a[role=!1]", null), "everyone but role 1: nobody else here");
+            Refused("@a[role=0]", null);
+            Refused("@a[role=x]", null);
+        }
+
+        [Test]
         public void EveryoneIsTheOnePilot()
         {
             var list = NetCommands.FindTargets("@a hello there", null, out string rest, out string error);

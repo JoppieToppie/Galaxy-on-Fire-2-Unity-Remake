@@ -41,7 +41,7 @@ namespace GoF2Remake.Flight
 
         /// <summary>Remake (a players' request, 2026-10-28): item attribute 145, ItemStats "volatileDamping": a mounted item
         /// slows the build-up by that percentage (the best one counts, 100 = none). No original item has it.</summary>
-        public const int DampingAttr = ItemData.VolatileDampingAttr;
+        public static int DampingAttr => ItemData.VolatileDampingAttr;   // (a property: the number is ItemData's, one constant per attribute)
 
         public static float DampingOf(Database db)
         {

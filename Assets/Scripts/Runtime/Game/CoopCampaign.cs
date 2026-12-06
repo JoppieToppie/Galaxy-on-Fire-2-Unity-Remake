@@ -58,6 +58,15 @@ namespace GoF2Remake.Data
         public static int Spawns { get; private set; } = DefaultSpawns;
         /// <summary>The session's story rewards are shared out across the crew (else each player gets them in full).</summary>
         public static bool SplitRewards { get; private set; } = true;
+        /// <summary>The session gives every crew member the Kaamo Club from the start (the Host card's "Kaamo Club", the
+        /// expansion as single player's new-game option; a Discord request 2026-11-30). Off: each breaks the siege and buys it.</summary>
+        public static bool KaamoOwned { get; set; }
+
+        /// <summary>KaamoOwned on: this game owns the club (MainMenu.BeginGame's state 3, the storage as it is).</summary>
+        public static void GrantKaamo()
+        {
+            if (KaamoOwned && Session.KaamoState < 3) Session.KaamoState = 3;
+        }
 
         /// <summary>The leader (the Host card at the start, /coop later): the session's settings.</summary>
         public static void SetSettings(int strength, int spawns, bool splitRewards)
@@ -88,6 +97,8 @@ namespace GoF2Remake.Data
             public int spawns = DefaultSpawns;
             public bool splitRewards = true;
             public int crewLimit = DefaultCrew;
+            /// <summary>KaamoOwned (false in a State from before it).</summary>
+            public bool kaamo;
             /// <summary>Where the leader last docked: a new guest's start.</summary>
             public int station = -1;
             /// <summary>The leader's own ship and loadout: a new guest's start.</summary>
@@ -144,6 +155,7 @@ namespace GoF2Remake.Data
             Strength = DefaultStrength;
             Spawns = DefaultSpawns;
             SplitRewards = true;
+            KaamoOwned = false;
             CrewLimit = DefaultCrew;
         }
 
@@ -311,6 +323,7 @@ namespace GoF2Remake.Data
                 spawns = Spawns,
                 splitRewards = SplitRewards,
                 crewLimit = CrewLimit,
+                kaamo = KaamoOwned,
                 station = Session.LastDockedStation >= 0 ? Session.LastDockedStation : Session.StationIndex,
             };
             // The kit: the leader's own ship (the parked one while a loaner is flown).
@@ -402,6 +415,8 @@ namespace GoF2Remake.Data
             if (!Guest) return;
             SetSettings(s.strength, s.spawns, s.splitRewards);   // the leader's settings
             SetCrewLimit(s.crewLimit);
+            KaamoOwned = s.kaamo;
+            GrantKaamo();
             if (appliedFailSerial < 0) appliedFailSerial = s.failSerial;
             if (s.failSerial != appliedFailSerial)
             {
@@ -592,6 +607,8 @@ namespace GoF2Remake.Data
             Session.LaunchedFromStation = Session.ArrivedByTravel = false;   // (the prologue: in the belt like the leader)
             SetSettings(s.strength, s.spawns, s.splitRewards);
             SetCrewLimit(s.crewLimit);
+            KaamoOwned = s.kaamo;
+            GrantKaamo();
             leaderState = s;
             appliedFailSerial = s.failSerial;
             CatchUp(s, db);
@@ -613,6 +630,7 @@ namespace GoF2Remake.Data
         {
             Session.FreePlay = false;
             Session.CompletedWorld = false;
+            GrantKaamo();   // a profile (the host's save, a returning guest's) without the club gets it too
             if (Guest && leaderState != null)
             {
                 Session.Campaign = (Campaign)Mathf.Clamp(leaderState.campaign, 0, 2);   // the crew's (a profile from another one)

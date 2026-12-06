@@ -56,6 +56,21 @@ namespace GoF2Remake.Modding
             public bool additive = true, fade = true, alongFlight;
             public float stretch = 1f;
             public Vector3 rotate;
+            /// <summary>"sprite" as a list: one shown per shot ('cycle': in turn, else at random); 'sprite' is the first.</summary>
+            public List<string> sprites;
+            public bool cycle;
+            /// <summary>"sheet" [columns, rows]: the sprite a sprite sheet; "fps" its frames a second (0: once over the
+            /// lifetime), "randomFrame" a random one per shot.</summary>
+            public int columns = 1, rows = 1;
+            public float fps;
+            public bool randomFrame;
+            /// <summary>"randomRoll": each shot turned by a random multiple of it (degrees, 0 = none).</summary>
+            public float roll;
+            public float[] colorOverLife, alphaOverLife, sizeOverLife;
+            /// <summary>"emitters": particle emitters on the part (inline or a JSON file, as a death effect's), null = none.</summary>
+            public CustomFx emitters;
+            /// <summary>Only particles: no sprite, model or original's part.</summary>
+            public bool EmittersOnly => sprite == null && model == null && !copy && emitters != null;
         }
 
         public class Def
@@ -250,8 +265,8 @@ namespace GoF2Remake.Modding
         static readonly HashSet<string> EffectFields = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase) { "id", "name", "base" };
         static readonly HashSet<string> PartFields = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase)
             { "sprite", "model", "texture", "size", "color", "glow", "additive", "lifetime", "grow", "fade", "spin", "alongFlight", "stretch", "rotate",
-              "item", "scale" };
-        static readonly HashSet<string> CopyFields = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase) { "item", "scale", "color", "glow" };
+              "item", "scale", "order", "sheet", "fps", "randomFrame", "randomRoll", "colorOverLife", "alphaOverLife", "sizeOverLife", "emitters" };
+        static readonly HashSet<string> CopyFields = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase) { "item", "scale", "color", "glow", "emitters" };
         static readonly HashSet<string> TurretFields = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase) { "model", "item", "muzzle", "shotStart", "scale", "offset", "materials" };
 
         static Def Parse(ModInfo mod, JToken token, int item, string label, bool effect = false)
@@ -410,7 +425,7 @@ namespace GoF2Remake.Modding
                 if (!PartFields.Contains(p.Name)) mod.Warnings.Add($"{ModJson.Where(p, File)}: unknown field \"{p.Name}\" in \"{name}\" (ignored)");
             var part = new Part
             {
-                sprite = ModJson.Str(o, "sprite"), model = ModJson.Str(o, "model"), texture = ModJson.Str(o, "texture"),
+                sprite = ModJson.Get(o, "sprite") is JArray ? null : ModJson.Str(o, "sprite"), model = ModJson.Str(o, "model"), texture = ModJson.Str(o, "texture"),
                 size = ModJson.Float(o, "size", 200f, File),
                 glow = ModJson.Float(o, "glow", -1f, File),
                 lifetimeMs = ModJson.Float(o, "lifetime", name == "projectile" ? 0f : name == "muzzle" ? 100f : 300f, File),
@@ -420,7 +435,31 @@ namespace GoF2Remake.Modding
                 fade = ModJson.Bool(o, "fade", name != "projectile", File),
                 alongFlight = ModJson.Bool(o, "alongFlight", false, File),
                 stretch = ModJson.Float(o, "stretch", 1f, File),
+                fps = ModJson.Float(o, "fps", 0f, File),
+                randomFrame = ModJson.Bool(o, "randomFrame", false, File),
+                roll = ModJson.Float(o, "randomRoll", 0f, File),
             };
+            if (ModJson.Get(o, "sprite") is JArray)
+            {
+                part.sprites = ModJson.Strings(o, "sprite");
+                if (part.sprites.Count == 0) throw new ModJsonException($"{where}: \"{name}\": \"sprite\" is a PNG or a list of them (one per shot)");
+                part.sprite = part.sprites[0];
+            }
+            string order = ModJson.Str(o, "order");
+            if (order != null && !order.Equals("random", System.StringComparison.OrdinalIgnoreCase) && !order.Equals("cycle", System.StringComparison.OrdinalIgnoreCase))
+                mod.Warnings.Add($"{where}: \"{name}\": \"order\" is \"random\" or \"cycle\" (random used)");
+            part.cycle = order != null && order.Equals("cycle", System.StringComparison.OrdinalIgnoreCase);
+            if (ModJson.Get(o, "sheet") is JToken sheet)
+            {
+                if (!(sheet is JArray sa) || sa.Count != 2 || sa[0].Type != JTokenType.Integer || sa[1].Type != JTokenType.Integer || (int)sa[0] < 1 || (int)sa[1] < 1)
+                    throw new ModJsonException($"{ModJson.Where(sheet, File)}: \"{name}\": \"sheet\" is [columns, rows], whole numbers from 1");
+                part.columns = (int)sa[0]; part.rows = (int)sa[1];
+            }
+            if (part.fps < 0f || part.roll < 0f) throw new ModJsonException($"{where}: \"{name}\": \"fps\" and \"randomRoll\" can't be below 0");
+            part.colorOverLife = Floats(o, "colorOverLife", 3, name);
+            part.alphaOverLife = Floats(o, "alphaOverLife", 1, name);
+            part.sizeOverLife = Floats(o, "sizeOverLife", 1, name);
+            if (ModJson.Get(o, "emitters") is JToken em) part.emitters = ParseEmitters(mod, em, name);
             if (part.sprite != null && part.model != null)
                 throw new ModJsonException($"{where}: \"{name}\" has both \"sprite\" and \"model\"; give one of them");
             if (part.sprite == null && part.model == null)
@@ -428,9 +467,11 @@ namespace GoF2Remake.Modding
                 // Neither: the base item's own part (or another item's, "item"), recoloured ("color" / "glow") and / or
                 // resized ("scale"). Only those four mean something then.
                 part.recolor = ModJson.Has(o, "color") || ModJson.Has(o, "glow");
-                if (!part.recolor && !ModJson.Has(o, "item") && !ModJson.Has(o, "scale"))
-                    throw new ModJsonException($"{where}: \"{name}\" needs \"sprite\" (a PNG) or \"model\" (a glTF / GLB), or \"color\" / \"item\" / \"scale\" to change the original's");
-                part.copy = true;
+                bool original = part.recolor || ModJson.Has(o, "item") || ModJson.Has(o, "scale");
+                if (!original && part.emitters == null)
+                    throw new ModJsonException($"{where}: \"{name}\" needs \"sprite\" (a PNG) or \"model\" (a glTF / GLB), \"color\" / \"item\" / \"scale\" to change the original's, or \"emitters\"");
+                // Only "emitters": just the particles (EmittersOnly); with the four above the original's part too.
+                part.copy = original;
                 if (ModJson.Get(o, "item") is JToken it && (it.Type != JTokenType.Integer || !ModContent.TryResolveItem(it.ToString(), out part.fromItem)))
                     throw new ModJsonException($"{ModJson.Where(it, File)}: \"{name}\": \"item\" is an item's number (there is no item {it})");
                 part.scale = ModJson.Float(o, "scale", 1f, File);
@@ -446,9 +487,38 @@ namespace GoF2Remake.Modding
             if (part.size <= 0f) throw new ModJsonException($"{where}: \"{name}\": \"size\" must be above 0");
             if (ModJson.Get(o, "color") is JToken c) part.color = ParseColor(c);
             if (ModJson.Get(o, "rotate") is JArray r && r.Count == 3) part.rotate = new Vector3((float)r[0], (float)r[1], (float)r[2]);
-            foreach (var f in new[] { part.sprite, part.model, part.texture })
+            foreach (var f in (part.sprites ?? new List<string>()).Concat(new[] { part.sprite, part.model, part.texture }))
                 if (f != null && !GameModels.Is(f) && !mod.Source.Exists(f)) throw new ModJsonException($"{where}: \"{name}\": {f} isn't in the mod");
             return part;
+        }
+
+        /// <summary>A list of numbers in groups of 'group' (null: none).</summary>
+        static float[] Floats(JObject o, string key, int group, string name)
+        {
+            var t = ModJson.Get(o, key);
+            if (t == null) return null;
+            if (!(t is JArray a) || a.Count == 0 || a.Count % group != 0 || a.Any(v => v.Type != JTokenType.Integer && v.Type != JTokenType.Float))
+                throw new ModJsonException($"{ModJson.Where(t, File)}: \"{name}\": \"{key}\" is a list of numbers{(group == 3 ? " [r, g, b, r, g, b, ...]" : "")}");
+            return a.Select(v => (float)v).ToArray();
+        }
+
+        /// <summary>"emitters": a list of particle emitters, or a JSON file of the mod holding { "emitters": [...] } (a
+        /// death effect's, Data.CustomFxEmitter).</summary>
+        static CustomFx ParseEmitters(ModInfo mod, JToken t, string name)
+        {
+            string where = ModJson.Where(t, File), json;
+            if (t.Type == JTokenType.String)
+            {
+                json = mod.Source.Exists((string)t) ? mod.Source.ReadText((string)t) : null;
+                if (string.IsNullOrEmpty(json)) throw new ModJsonException($"{where}: \"{name}\": the emitters file {t} isn't in the mod");
+            }
+            else if (t is JArray a) json = "{\"emitters\":" + a.ToString(Newtonsoft.Json.Formatting.None) + "}";
+            else throw new ModJsonException($"{where}: \"{name}\": \"emitters\" is a list of particle emitters or a JSON file of them");
+            CustomFx fx;
+            try { fx = JsonUtility.FromJson<CustomFx>(json); }
+            catch (System.Exception e) { throw new ModJsonException($"{where}: \"{name}\": emitters: {e.Message}"); }
+            if (fx?.emitters == null || fx.emitters.Length == 0) throw new ModJsonException($"{where}: \"{name}\": \"emitters\" has none");
+            return fx;
         }
 
         /// <summary>[r, g, b] / [r, g, b, a] from 0 to 1, or from 0 to 255 when any value is above 1 (what colour pickers
@@ -522,7 +592,7 @@ namespace GoF2Remake.Modding
                 // Everything of the item at once: textures, models and sounds.
                 var parts = new[] { d.projectile, d.muzzle, d.impact };
                 var built = new Task<GameObject>[3];
-                for (int i = 0; i < 3; i++) built[i] = parts[i] == null || parts[i].remove || parts[i].copy ? Task.FromResult<GameObject>(null) : BuildPart(rev, d, parts[i], i);
+                for (int i = 0; i < 3; i++) built[i] = parts[i] == null || parts[i].remove || parts[i].copy || parts[i].EmittersOnly ? Task.FromResult<GameObject>(null) : BuildPart(rev, d, parts[i], i);
                 var shots = LoadClips(d.mod, d.shots);
                 var booms = LoadClips(d.mod, d.explosionSounds);
                 var riteVanish = LoadClips(d.mod, Files(d.rite?.vanishSound));
@@ -549,9 +619,9 @@ namespace GoF2Remake.Modding
                     fx.shot = look.shot; fx.shots = look.shots; fx.shotLoops = look.shotLoops;
                     fx.explosionSound = look.explosionSound; fx.explosionSounds = look.explosionSounds;
                 }
-                if (d.projectile != null) fx.projectile = d.projectile.copy ? Copy(d, d.projectile, fx.projectile, 0) : built[0].Result;
-                if (d.muzzle != null) fx.muzzleFlash = d.muzzle.copy ? Copy(d, d.muzzle, fx.muzzleFlash, 1) : built[1].Result;
-                if (d.impact != null) fx.impact = d.impact.copy ? Copy(d, d.impact, fx.impact, 2) : built[2].Result;
+                if (d.projectile != null) fx.projectile = WithEmitters(d, d.projectile, d.projectile.copy ? Copy(d, d.projectile, fx.projectile, 0) : built[0].Result, 0);
+                if (d.muzzle != null) fx.muzzleFlash = WithEmitters(d, d.muzzle, d.muzzle.copy ? Copy(d, d.muzzle, fx.muzzleFlash, 1) : built[1].Result, 1);
+                if (d.impact != null) fx.impact = WithEmitters(d, d.impact, d.impact.copy ? Copy(d, d.impact, fx.impact, 2) : built[2].Result, 2);
                 fx.modImpact = d.impact != null && (fx.impact != null || d.impact.remove);   // (a copy of nothing: the game's blast stays)
                 if (d.shotItem >= 0 && BaseFx(d.shotItem) is WeaponFx shotFx)
                 {
@@ -752,7 +822,8 @@ namespace GoF2Remake.Modding
             // camera-facing sprite under that scale was smeared across the screen (a modder's report).
             bool beam = kind == 0 && Flight.Gun.IsBeamLook(ModContent.ItemLook(d.item));
             string tex = p.sprite ?? p.texture;
-            if (tex != null) await ModMaterials.PreloadTexture(d.mod, tex, false);
+            if (p.sprites != null) await Task.WhenAll(p.sprites.Select(s => ModMaterials.PreloadTexture(d.mod, s, false)));
+            else if (tex != null) await ModMaterials.PreloadTexture(d.mod, tex, false);
             GameObject visual = null;
             bool gameModel = GameModels.Is(p.model, out string partGame);
             if (gameModel)
@@ -779,34 +850,35 @@ namespace GoF2Remake.Modding
             var root = new GameObject($"{d.mod.Id}:{d.label} {PartNames[kind]}");
             root.transform.SetParent(holder.transform, false);
             owned.Add(root);
-            Material mat = null;
-            if (tex != null)
-            {
-                var texture = ModMaterials.Texture(d.mod, tex, false);
-                var assets = ModAssets.Get();
-                var template = assets != null ? (p.additive ? assets.fxAdditive : assets.fxAlpha) : null;
-                if (texture != null && template != null)
-                {
-                    if (p.sprite != null) texture.wrapMode = TextureWrapMode.Clamp;
-                    mat = new Material(template) { name = root.name };
-                    mat.SetTexture("_MainTex", texture);
-                    mat.SetTextureScale("_MainTex", Vector2.one);
-                    mat.SetTextureOffset("_MainTex", Vector2.zero);
-                    mat.SetColor("_Color", p.color);
-                    if (p.glow >= 0f && mat.HasProperty("_Glow")) mat.SetFloat("_Glow", p.glow);
-                    owned.Add(mat);
-                }
-                else if (texture == null) Warn(d.mod, $"{d.where}: {tex} isn't a PNG / JPG the game can read");
-            }
+            Material mat = tex != null ? FxMaterial(d, p, tex, root.name) : null;
+            List<Renderer> variants = null;
             if (p.sprite != null)
             {
                 if (mat == null) { Object.Destroy(root); return null; }
                 visual = new GameObject("sprite");
                 visual.AddComponent<MeshFilter>().sharedMesh = Quad();
-                visual.AddComponent<MeshRenderer>().sharedMaterial = mat;
+                var first = visual.AddComponent<MeshRenderer>();
+                first.sharedMaterial = mat;
                 visual.transform.localScale = new Vector3(p.size, p.size * Mathf.Max(0.01f, p.stretch), p.size) * M;
                 visual.transform.SetParent(root.transform, false);
                 if (beam) FitBeamSprite(visual.transform, p.size);
+                if (p.sprites != null && p.sprites.Count > 1)
+                {
+                    // A sprite list: the others as quads on the first's, one shown per shot (ModFxPart.variants).
+                    variants = new List<Renderer> { first };
+                    for (int i = 1; i < p.sprites.Count; i++)
+                    {
+                        var m = FxMaterial(d, p, p.sprites[i], $"{root.name} {i + 1}");
+                        if (m == null) continue;
+                        var v = new GameObject($"sprite {i + 1}");
+                        v.AddComponent<MeshFilter>().sharedMesh = Quad();
+                        var r = v.AddComponent<MeshRenderer>();
+                        r.sharedMaterial = m;
+                        r.enabled = false;
+                        v.transform.SetParent(visual.transform, false);
+                        variants.Add(r);
+                    }
+                }
             }
             else
             {
@@ -870,6 +942,61 @@ namespace GoF2Remake.Modding
             fxPart.beam = beam && p.sprite != null;
             fxPart.faceCamera = p.sprite != null && !p.alongFlight && !beam;
             fxPart.alongFlight = p.sprite != null && p.alongFlight && !beam;
+            fxPart.variants = variants?.ToArray();
+            fxPart.cycle = p.cycle;
+            fxPart.cycleKey = root.name;
+            if (p.sprite != null) { fxPart.columns = p.columns; fxPart.rows = p.rows; fxPart.fps = p.fps; fxPart.randomFrame = p.randomFrame; }
+            fxPart.roll = p.roll;
+            fxPart.colorOverLife = p.colorOverLife;
+            fxPart.alphaOverLife = p.alphaOverLife;
+            fxPart.sizeOverLife = p.sizeOverLife;
+            return root;
+        }
+
+        /// <summary>A sprite's / textured model's material: the fx template (added or blended) with the mod's image, the
+        /// part's colour and glow; null when the image can't be read (warned).</summary>
+        static Material FxMaterial(Def d, Part p, string tex, string name)
+        {
+            var texture = ModMaterials.Texture(d.mod, tex, false);
+            var assets = ModAssets.Get();
+            var template = assets != null ? (p.additive ? assets.fxAdditive : assets.fxAlpha) : null;
+            if (texture == null) { Warn(d.mod, $"{d.where}: {tex} isn't an image the game can read"); return null; }
+            if (template == null) return null;
+            if (p.sprite != null) texture.wrapMode = TextureWrapMode.Clamp;
+            var mat = new Material(template) { name = name };
+            mat.SetTexture("_MainTex", texture);
+            mat.SetTextureScale("_MainTex", Vector2.one);
+            mat.SetTextureOffset("_MainTex", Vector2.zero);
+            mat.SetColor("_Color", p.color);
+            if (p.glow >= 0f && mat.HasProperty("_Glow")) mat.SetFloat("_Glow", p.glow);
+            owned.Add(mat);
+            return mat;
+        }
+
+        /// <summary>A part with its "emitters": their particle systems on a node of the part's own root (the base's part,
+        /// not ours, is wrapped in a new one; none: a root for the particles alone), restarted with each shot / hit and
+        /// holding the part until the last particle is gone (ModFxPart.holdMs). Light emitters are left out.</summary>
+        static GameObject WithEmitters(Def d, Part p, GameObject part, int kind)
+        {
+            if (p.emitters?.emitters == null || p.emitters.emitters.Length == 0) return part;
+            var root = part;
+            if (root == null || !owned.Contains(root))
+            {
+                root = new GameObject($"{d.mod.Id}:{d.label} {PartNames[kind]} (particles)");
+                root.transform.SetParent(holder.transform, false);
+                owned.Add(root);
+                if (part != null) Object.Instantiate(part, root.transform, false).name = part.name;
+            }
+            var node = new GameObject("emitters");
+            node.transform.SetParent(root.transform, false);
+            float longest = 0f;
+            foreach (var e in p.emitters.emitters)
+            {
+                if (e == null) continue;
+                if (e.light > 0f) { Warn(d.mod, $"{d.where}: \"{PartNames[kind]}\": light emitters aren't shown on a weapon (left out)"); continue; }
+                if (World.ModDeathFx.Build(d.mod, e, node.transform, Vector3.zero, 1f, out float lasts) != null) longest = Mathf.Max(longest, lasts);
+            }
+            node.AddComponent<ModFxPart>().holdMs = longest * 1000f;
             return root;
         }
 

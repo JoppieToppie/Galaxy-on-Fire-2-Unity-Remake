@@ -9,7 +9,8 @@
 // the event for that team (EventRunner.StartMission: its selectors, counts, triggers and scoreboard cover only the team).
 // Every team member then holds it (Active: the Missions window shows it, the pause menu's too); the others than the one who
 // took it get the mission card (EventScreen.ShowMissionCard: the mission, who took it, the client, the reward). The event's
-// Mission Complete / Mission Failed nodes end it (the reward split across the team), so does the team leaving the session.
+// Mission Complete / Mission Failed nodes end it (every pilot the reward, +10 % per squadmate: EventRun.SquadFactor), so does the
+// team leaving the session.
 // Not every bar offers one: its "mission chance" (the Start node's Offer chance, default 35 %) decides per station, for 30
 // minutes (Offered: the same answer for everyone docking there and for a player docking again, so re-docking doesn't roll it
 // anew); a station whose mission was taken doesn't offer it again until 30 minutes after that (Taken), so a team can't take
@@ -73,7 +74,7 @@ namespace GoF2Remake.Events
         static bool PlayTested(string name) => PlayTestOffer != null && PlayTestOffer == name && Modding.ModBuilder.PlayTesting;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { offersStation = -1; addVisitor = null; byAgent.Clear(); Active = null; rolls.Clear(); talked.Clear(); PlayTestOffer = null; }
+        static void ResetStatics() { offersStation = -1; addVisitor = null; byAgent.Clear(); jobsByAgent.Clear(); pendingJobs.Clear(); Active = null; rolls.Clear(); talked.Clear(); PlayTestOffer = null; }
 
         /// <summary>EventRunner.Reset (a new session, the server going): every station rolls its offers anew.</summary>
         internal static void ResetOffers() => rolls.Clear();
@@ -133,6 +134,7 @@ namespace GoF2Remake.Events
         public static void RequestOffers(int station, Func<Agent, bool> add)
         {
             byAgent.Clear();
+            jobsByAgent.Clear();
             offersStation = station;
             addVisitor = add;
             if (InSession) NetState.Instance.RequestEventOffers(station);
@@ -143,10 +145,11 @@ namespace GoF2Remake.Events
         internal static void ReceiveOffers(int station, string payload)
         {
             if (station != offersStation || addVisitor == null || string.IsNullOrEmpty(payload)) return;
-            foreach (string entry in payload.Split(GS))
+            var parsed = new List<(Offer o, string entry)>();
+            foreach (string entry in payload.Split(GS)) { var o = Parse(entry); if (o != null) parsed.Add((o, entry)); }
+            parsed = ContactPicks(parsed, station);
+            foreach (var (o, entry) in parsed)
             {
-                var o = Parse(entry);
-                if (o == null) continue;
                 o.station = station;
                 o.entry = entry;
                 var agent = new Agent
@@ -156,9 +159,96 @@ namespace GoF2Remake.Events
                 };
                 if (Active != null && Active.name == o.name) agent.accepted = true;
                 agent.known = talked.Contains((o.name, station));
-                if (addVisitor(agent)) byAgent[agent] = o;
+                if (addVisitor(agent))
+                {
+                    byAgent[agent] = o;
+                    if (pendingJobs.TryGetValue(o, out var jobs)) jobsByAgent[agent] = (jobs, 0);   // a contact: their job list
+                }
             }
         }
+
+        /// <summary>Remake (Data.Contacts): a contact's missions are one visitor, the contact, with the jobs this pilot's
+        /// reputation unlocks as a list to pick from (LoungeChat's Next job; the highest level first). Missions without a
+        /// contact pass as they are.</summary>
+        static List<(Offer o, string entry)> ContactPicks(List<(Offer o, string entry)> offers, int station)
+        {
+            var graphs = EventRunner.MissionGraphs();
+            var result = new List<(Offer, string)>();
+            pendingJobs.Clear();
+            var byContact = new Dictionary<string, List<(Offer o, string entry, int level)>>();
+            foreach (var x in offers)
+            {
+                var info = graphs.Find(m => m.name == x.o.name);
+                if (info == null || string.IsNullOrEmpty(info.contact)) { result.Add(x); continue; }
+                if (info.repLevel > Contacts.Level(info.contact) && !(Active != null && Active.name == x.o.name)) continue;   // not yet
+                if (!byContact.TryGetValue(info.contact, out var list)) byContact[info.contact] = list = new List<(Offer, string, int)>();
+                list.Add((x.o, x.entry, info.repLevel));
+            }
+            foreach (var kv in byContact)
+            {
+                var list = kv.Value;
+                // A contact on a breather still sits in their bar, with nothing new until it's over (LoungeChat says so).
+                if (Contacts.BusyFor(kv.Key) > 0 && !(Active != null && list.Exists(e => e.o.name == Active.name))) { result.Add((list[0].o, list[0].entry)); pendingJobs[list[0].o] = new List<Offer>(); continue; }
+                // The job board: a few of the unlocked jobs at a time, each for a while (Data.Contacts.Board).
+                var pool = list.ConvertAll(e => new KeyValuePair<string, int>(e.o.name, e.level));
+                var onBoard = Contacts.Board(kv.Key, pool);
+                if (Active != null && list.Exists(e => e.o.name == Active.name) && !onBoard.Contains(Active.name)) onBoard.Insert(0, Active.name);
+                var shown = list.FindAll(e => onBoard.Contains(e.o.name));
+                if (shown.Count == 0) continue;
+                shown.Sort((a, b) => b.level != a.level ? b.level.CompareTo(a.level) : string.CompareOrdinal(a.o.name, b.o.name));
+                result.Add((shown[0].o, shown[0].entry));
+                pendingJobs[shown[0].o] = shown.ConvertAll(e => e.o);
+            }
+            return result;
+        }
+
+        /// <summary>The visitor's job list while the visitors are made (its representative offer -> every unlocked job).</summary>
+        static readonly Dictionary<Offer, List<Offer>> pendingJobs = new Dictionary<Offer, List<Offer>>();
+        /// <summary>A contact visitor's jobs and the one picked (LoungeChat).</summary>
+        static readonly Dictionary<Agent, (List<Offer> jobs, int pick)> jobsByAgent = new Dictionary<Agent, (List<Offer>, int)>();
+
+        /// <summary>The contact visitor's jobs (null: not a contact).</summary>
+        public static List<Offer> JobsOf(Agent a) => a != null && jobsByAgent.TryGetValue(a, out var j) ? j.jobs : null;
+        public static int PickOf(Agent a) => a != null && jobsByAgent.TryGetValue(a, out var j) ? j.pick : 0;
+
+        /// <summary>The next job of the contact's list (LoungeChat's Next job).</summary>
+        public static void NextJob(Agent a)
+        {
+            if (a == null || !jobsByAgent.TryGetValue(a, out var j) || j.jobs.Count == 0) return;
+            jobsByAgent[a] = (j.jobs, (j.pick + 1) % j.jobs.Count);
+            byAgent[a] = j.jobs[(j.pick + 1) % j.jobs.Count];
+        }
+
+        /// <summary>What a contact says in the bar: their greeting for the pilot's reputation, the jobs (difficulty, pay) with
+        /// the picked one marked, then its offer.</summary>
+        public static string ContactText(Agent a)
+        {
+            var jobs = JobsOf(a);
+            if (jobs == null || jobs.Count == 0) return "";
+            int pick = PickOf(a);
+            string contact = ContactOf(jobs[0]);
+            var info = Contacts.InfoOf(contact);
+            int pilots = InSession ? Math.Max(1, NetSquad.Members().Count) : 1;
+            var graphs = EventRunner.MissionGraphs();
+            var sb = new System.Text.StringBuilder();
+            if (info != null && info.Greeting(Contacts.Level(contact)).Length > 0) sb.Append(info.Greeting(Contacts.Level(contact))).Append("\n\n");
+            sb.Append(info != null && info.listIntro.Length > 0 ? info.listIntro : X("contactJobsIntro", "Here's what I have for you:")).Append('\n');
+            for (int i = 0; i < jobs.Count; i++)
+            {
+                var m = graphs.Find(g => g.name == jobs[i].name);
+                sb.Append(i == pick ? "▶ " : "   ").Append(jobs[i].title).Append("  ·  ")
+                  .Append(Contacts.DifficultyText(m?.Difficulty ?? 1, pilots));
+                if (jobs[i].reward > 0) sb.Append("  ·  ").Append(ItemInfo.Credits(jobs[i].reward));
+                double left = Contacts.ExpiresIn(contact, jobs[i].name);
+                if (left > 0) sb.Append("  ·  ").Append(string.Format(X("contactJobLeft", "{0} left"), Career.Duration(left)));
+                sb.Append('\n');
+            }
+            sb.Append('\n').Append(ChatText(jobs[pick]));
+            return sb.ToString();
+        }
+
+        /// <summary>The mission's contact (Data.Contacts), "" for none.</summary>
+        public static string ContactOf(Offer o) => o == null ? "" : EventRunner.MissionGraphs().Find(m => m.name == o.name)?.contact ?? "";
 
         /// <summary>The offer a bar visitor makes (null: not an event mission's visitor).</summary>
         public static Offer OfferOf(Agent a) => a != null && byAgent.TryGetValue(a, out var o) ? o : null;
@@ -168,13 +258,22 @@ namespace GoF2Remake.Events
         {
             var parts = new List<string>();
             if (o.text.Length > 0) parts.Add(o.text);
+            string contact = ContactOf(o);
+            if (contact.Length > 0)
+            {
+                var info = EventRunner.MissionGraphs().Find(m => m.name == o.name);
+                parts.Add(string.Format(X("repChatLine", "Your reputation with {0}: {1}. This job adds {2}."), Contacts.NameOf(contact), Contacts.Line(contact), info?.RepGain ?? 0));
+                if (Contacts.Level(contact) < Contacts.MaxLevel && Contacts.Level(contact) > 0)
+                    parts.Add(string.Format(X("repChatBonus", "Your reputation adds {0} % to the pay."), (int)Math.Round(Contacts.BonusFactor(contact) * 100)));
+            }
             if (EventHost.Local)
             {
                 // Single player: one pilot, no squad.
                 if (o.reward > 0) parts.Add(string.Format(X("spEventMissionReward", "The reward is {0}."), ItemInfo.Credits(o.reward)));
                 return string.Join("\n", parts);
             }
-            if (o.reward > 0) parts.Add(string.Format(X("mpEventMissionReward", "The reward is {0}, shared by the squad."), ItemInfo.Credits(o.reward)));
+            if (o.reward > 0) parts.Add(string.Format(X("mpEventMissionRewardEach", "The reward is {0} for every pilot, and {1} % more for each squadmate who flies it with you."),
+                                                      ItemInfo.Credits(o.reward), (int)Math.Round(EventRunner.SquadBonus * 100)));
             if (o.minPlayers > 1 || o.maxPlayers < 16)
                 parts.Add(o.minPlayers == o.maxPlayers ? string.Format(X("mpEventMissionPilotsExact", "It takes {0} pilots."), o.minPlayers)
                     : o.minPlayers > 1 ? string.Format(X("mpEventMissionPilots", "It takes {0} to {1} pilots."), o.minPlayers, o.maxPlayers)
@@ -238,6 +337,7 @@ namespace GoF2Remake.Events
             o.by = payload.Substring(cut + 1);
             int.TryParse(payload.Substring(cut2 + 1, cut - cut2 - 1), out o.station);
             Active = o;
+            Contacts.Take(ContactOf(o), o.name);   // remake: off the contact's board once it runs; a new job fills its place
             foreach (var kv in byAgent) if (kv.Value.name == o.name) kv.Key.accepted = true;
             string me = EventHost.LocalName;
             if (EventHost.Local) EventHost.NoticeTo(LocalPilot.Instance, string.Format(X("mpEventMissionTaken", "Mission accepted: {0}."), o.title));
@@ -249,7 +349,7 @@ namespace GoF2Remake.Events
                 if (o.clientName.Length > 0) lines.Add(string.Format(X("mpMissionCardClient", "Client: {0}"), o.clientName));
                 var st = NetGame.Db?.Stations.Find(s => s.index == o.station);
                 if (st != null) lines.Add(string.Format(X("mpMissionCardFrom", "Taken at: {0}"), st.name));
-                if (o.reward > 0) lines.Add(string.Format(X("mpMissionCardReward", "Reward: {0}, shared by the squad"), ItemInfo.Credits(o.reward)));
+                if (o.reward > 0) lines.Add(string.Format(X("mpMissionCardRewardEach", "Reward: {0} for every pilot, +10 % per squadmate"), ItemInfo.Credits(o.reward)));
                 EventScreen.ShowMissionCard(null, o.title, string.Format(X("mpMissionCardBy", "Accepted by {0}"), o.by), string.Join("\n", lines), o.face, o.face == null ? o.speakerId : -1, o.character);
             }
         }
@@ -270,7 +370,19 @@ namespace GoF2Remake.Events
             {
                 // Like a freelance mission's (Freelance.Succeed): missions completed +1, standing +5 toward the client's race.
                 Session.FreelanceCompleted++;
+                Career.Note(Deed.Mission);
                 Flight.Standing.ApplyDelict(Active.race, -5);
+                // Remake (Data.Contacts): reputation with the contact, and its bonus on the pay (a level's 5 %).
+                var info = EventRunner.MissionGraphs().Find(m => m.name == name);
+                if (info != null && !string.IsNullOrEmpty(info.contact))
+                {
+                    long bonus = (long)Math.Round(Math.Max(0, Active.reward) * Contacts.BonusFactor(info.contact));
+                    if (bonus > 0) { Session.AddCredits(bonus); UiHooks.RefreshStationCredits?.Invoke(); }
+                    Contacts.Add(info.contact, info.RepGain);
+                    Contacts.StartBreather(info.contact);
+                    EventHost.NoticeTo(LocalPilot.Instance, string.Format(X("repGained", "Reputation with {0}: +{1} ({2}){3}"), Contacts.NameOf(info.contact), info.RepGain,
+                        Contacts.Line(info.contact), bonus > 0 ? string.Format(X("repBonusPaid", ", reputation bonus +{0} cr."), bonus.ToString("N0")) : "."));
+                }
             }
             Active = null;
             foreach (var a in byAgent.Keys) a.accepted = false;

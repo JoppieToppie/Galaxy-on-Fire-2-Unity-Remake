@@ -271,6 +271,16 @@ namespace GoF2Remake.Multiplayer
                 : $"{NetNews.FactionName(defender?.tag, defender?.name)} holds {NetNews.Place(s.station)}: the [{NetNews.Safe(attacker?.tag)}] siege is broken", s.station);
             Save();
             PublishSieges();
+            // The career: every pilot of the two factions in the orbit at the end, the winning side paid more.
+            if (s.last != null)
+                foreach (var kv in s.last)
+                {
+                    if (!kv.Value.inOrbit && !kv.Value.docked) continue;
+                    bool won = kv.Value.attacker == taken;
+                    NetState.Instance?.GrantDeed(kv.Key, Deed.Siege);
+                    NetCareer.Reward(kv.Key, 0, won ? 300 : 100, won ? 10 : 4,
+                        won ? Localization.Extra("mpSiegeCareerWon", "Siege won: +300 renown, +10 merits.") : Localization.Extra("mpSiegeCareerLost", "Siege fought: +100 renown, +4 merits."));
+                }
         }
         /// <summary>The sieges to the players (NetState.Sieges): "station|attacker TAG|defender TAG|phase (0 announced, 1 armed
         /// and waiting for both sides, 2 fighting)|seconds left (to the arming, the call-off or the end)|stake|garrison

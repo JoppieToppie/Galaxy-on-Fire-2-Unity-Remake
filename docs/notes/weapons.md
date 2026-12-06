@@ -54,7 +54,9 @@ is generated from it by `Reference/tools/weapons/build_weapon_fx.py`; **GoF2 > B
   (burst cube: a target's cube x1.5 / x2 / x3 by the shooter's distance; remake, `Gun.InScatterCube`, 2026-10-30: not a
   big object's, a hit radius past 2000 units, which keeps its plain cube: the pirate outpost's +-7500 grown x3 reached
   1.1 km out, so under Original collision every scatter shot near it burst at the ship's nose, a player's video; the
-  original grows it too, only stations, KIPlayer+0x6d, get x0.5), EMP bombs and nukes (a second
+  original grows it too, only stations, KIPlayer+0x6d, get x0.5; remake mods, 2026-12-01, a modder's wish: attr 204
+  `scatterShots` 1 on a turret, `Gun.scatter` / `Gun.Scatters`, does all of it with the turret's `blastRadius`, and
+  `GunRig.ShowBlast` borrows the Nirai .50AS's burst and sound (176) where the turret's fx has none), EMP bombs and nukes (a second
   press detonates, area damage with falloff, explosion types 7 / 11; see "Bomb arming" below), mines (drift, proximity), cluster missiles
   (salvo), the Shock Blast (226: damage + EMP + push, `NpcShip.InitPush`), ionizing missiles, plasma collectors, weapon
   mods (sort 28 factors on primaries). Several secondaries: G / D-pad right (or tapping the HUD label) cycles
@@ -103,6 +105,14 @@ is generated from it by `Reference/tools/weapons/build_weapon_fx.py`; **GoF2 > B
   player's guns (`WeaponSystem.BuildRig` -> `GunRig.EnableMuzzleLights`) carry a point light (14 m, pixel, no shadows)
   in each muzzle flash, the weapon colour or a warm white, lit at each shot while the option is on and fading with
   the flash (`muzzleMs`). Not on NPCs, turrets or other players' guns.
+- **Shot and explosion lights** (remake, a Discord request 2026-12-01; Graphics, Effects "Shot and explosion lights"
+  `Settings.FxLights`, off): `Flight.FxLights` takes each frame's offers (every shown bullet / missile in
+  `GunRig.UpdateVisuals`, weapon colour or warm white, 10 m / missiles 18 m; each `Explosion` for its first 1.5 s, orange,
+  60 m x its scale, fading) and lights the `Max` (8) nearest the camera with a pool of point lights (`FxLightsRunner`,
+  execution order 10000, no shadows); beams don't offer. Test `FxLightsTests`.
+- **Missiles on several hardpoints** (a Discord request 2026-12-01; Gameplay "Missiles on several hardpoints"
+  `Settings.SpreadSecondaries`, off, single player only): `Settings.MultipleSecondaryMounts` = a mod's
+  `multipleSecondaryMounts` (PR #376) or the option, read by `Hangar` mounting and `WeaponSystem.Setup`.
 - **Turret view inversion** (#103): the flight's invert options apply to the manual turret view too (`PlayerTurret`), as they
   already did to the steered Liberator (`WeaponSystem`). 2026-11-29 (players' request): the turret view has its own pair
   (Options > Controls "Turret view: invert ...", `Settings.InvertTurretY` / `X`), which reads the flight's until the player
@@ -118,6 +128,17 @@ is generated from it by `Reference/tools/weapons/build_weapon_fx.py`; **GoF2 > B
   (`Gun.splash`, `AreaDamage` leaving out the one hit; no original has attr 14; cluster missiles' attr 14 is their own),
   a bomb with attr 105 homes (`homingBomb`, `Homing`), and stats keep their fractions (`ItemData.exactAttrs` / `AttrF`:
   damage, EMP, reload, range, speed, blast radius). `guided` (attr 15) already steered any secondary.
+- **Exploding Bra** (2026-11-30, Discord suggestion "Add the exploding bra as a meme"; the user: "add that to the main
+  game, we can remove the mod"): `gof2:exploding_bra` in `GoF2Base/items.json` replaces the Fireworks-based example mod.
+  It is the beta's bra launchers (Pulseflect / Retropulse, offered by lounge visitors before patch 1.5.1, wiki "Glitches";
+  2.0.16's code and tables keep none of it): a pink bra from the nose that homes on the nearest ship, friend or foe, with
+  the tractor beam's repeating sound, exploding on contact. Built on the Edo (36) with the Pulseflect's wiki numbers (tech 3,
+  235 damage, 1200 ms, magnitude 15000 as `blastRadius`, 517 Cr; the beta's speed / range 0 replaced by the Edo's).
+  Remake attr 203 `seekNearest` (`Gun.seekNearest`, `NearestShip`: ships only, not its owner, cloaked, untargetable or
+  phased), re-picked every frame; `WeaponSystem.UpdateSeekLoop` loops `CombatAssets.tractorLoop` while a shot flies.
+  Occurrence 1: lounge sellers pick any item with an occurrence (rare among ~250), shops about 1 % a visit, not never.
+  Not done: the Shureblock (wanders, then homes). Multiplayer mirrors have no hit list, so they fly straight there.
+  Test `NpcGunTests.ASeekNearestMissileHomesOnTheNearestShipNotTheLock`.
 - **Turret hitpoints** (remake mods, ships.json `turretHitpoints`): `PlayerTurret.OnShipHit` on the ship's `Damaged`: a hit
   whose incoming direction is within 60 degrees of the turret's place on the hull (`TurretHitWears`) wears it down; at 0
   `Wrecked` (no aim, no fire, the turret view closes, a HUD line) until the next docking. The side, not the hit point.
@@ -154,6 +175,13 @@ is generated from it by `Reference/tools/weapons/build_weapon_fx.py`; **GoF2 > B
   the capital turrets aiming and firing (9 of 13 at once), a battleship built from item 48's turrets firing at the Vossk
   side, a sentry picking a raider, the manual turret view (47) with the crosshair on the barrel, the hangar's turntable
   with the mod turret, a parked NPC Veteran and Rhino with theirs.
+- **Auto turrets and friendly fire** (remake, 2026-12-01, a Discord suggestion's complaints): the player's auto turret
+  holds its fire while a ship that isn't hostile (not `hostileToPlayer`, not a `playerProof` squadmate) is within 1.5x
+  its `radius` of the line from the gun to the lead point (`PlayerTurret.FriendInLine`); `handleAutoTurret` fires
+  whenever aligned, so its shots hit whoever crossed and turned neutrals hostile. Manual aiming is unchanged. A turret's
+  homing missiles (attr 105) keep the target they were fired at (`TurretCore.Fire(homing)` -> `Gun.SetTarget` on each
+  shot of a salvo, the player's and the NPCs' mounted turrets): they followed the turret's current pick, so each 3 s
+  re-pick swung every missile in flight onto another ship. Tests `TurretFriendlyFireTests`. Not tested in Play mode.
 - **Shield bypass and slowing weapons** (remake, for mods, 2026-11-02: GoF3's AbilityBypassShield / AbilitySlowdown, the GoF3
   Ships mod's Hunter-XT and Slowdeath): `shieldBypass` (161) makes `Gun.ShieldFactor` 0, which `Hitpoints.Damage` takes as past
   the shield (armor, then hull; the shield untouched; `NetPlayer.HitUpRpc` lets the 0 through); `slowMs` / `slowPercent`
@@ -195,3 +223,18 @@ is generated from it by `Reference/tools/weapons/build_weapon_fx.py`; **GoF2 > B
   ship explosion). Measured (Editor, 50 explosions/s for 20 s): garbage 193 KB/frame -> none after warm-up, the worst
   spawning frame 36 ms -> 4 ms, p95 frame 21.3 -> 17.8 ms. Projectiles, impacts, rocket trails (`GunRig`) and shot
   sounds (`ShotVoices`) were pooled already.
+- **Batched bullets** (remake, performance, 2026-11-30; `BulletBatch`, tests `BulletBatchTests`): after a frame with 64 live
+  shots or more (`BulletBatch.From`, Play mode only) the next frame's gun updates wait in one batch: the callers (`NpcShip`,
+  `WeaponSystem`, `TurretCore`, `CapitalShip`, `NetShotMirror`) call `BulletBatch.Update(gun, ..., rig, cam, forward)` for
+  gun.Update + rig.UpdateVisuals; the reload and heat tick at once (`Gun.Tick`), a plain gun's bullets fly at once
+  (`Gun.Batchable`: no homing, rocket, bomb, mine, beam; `Gun.Step` with defer) and queue their segments, other guns wait
+  whole. A player loop step right after the scripts' Update runs the queue in the callers' order with the per-gun path's
+  own code (`Gun.TestShot`), first answering every segment's hull sweep (`SpherecastCommand.ScheduleBatch`, 8 hits a shot)
+  and asteroid picks (`RockJob`, Burst) on the worker threads; a path cut short, a full or tied sweep and an overfull pick
+  list ask the managed way. Whatever reads a gun's bullets settles the batch first (`IsActive`, `TryFire` when ready,
+  `Inject`, `ShootDown`, `RemoveAll`, `BombInFlight`, `SteerBullet`, a beam's `Ready`, `Hit` / `AreaHit` / `Ignited`
+  handlers coming or going, a direct `Gun.Update`); a bullet cleared from outside before the run (`GunRig.HideAll`) is still
+  tested and cleared again. Not kept: the tests see the ships where they are at the run, and what reads the targets in
+  between (an AI's `Alive`) sees those hits later in the frame. The players' devices (`PlayerDevicesStorm`), the player's
+  capital missiles and the Mod Builder still call `Gun.Update` (it settles first). The NPC guns' 4-bullet pools are often
+  full when ready, so their `TryFire` settles the batch mid-frame (smaller batches): measure before tuning `From`.

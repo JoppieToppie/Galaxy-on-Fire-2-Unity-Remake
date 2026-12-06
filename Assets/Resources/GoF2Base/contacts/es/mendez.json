@@ -1,0 +1,19 @@
+{
+ "id": "mendez",
+ "lang": "es",
+ "speaker": "terran male Colonel Drago Mendez",
+ "name": "Coronel Drago Mendez",
+ "bio": "Antiguo coronel de la armada terránea que defendió Dima durante once días contra las órdenes recibidas, fue expulsado por ello y fundó los Lancers of Festus con los supervivientes. Mastica un puro que nunca ha encendido y lleva un libro con el nombre de cada Lancer que ha perdido.",
+ "greetings": [
+  "No eres de los míos. Siéntate, si quieres. Habla, si no hay más remedio. Estoy contando sillas, no amigos.",
+  "El piloto de la baliza. Okafor dice que vuelas derecho. Okafor no dice eso de nadie.",
+  "Lancer. Siéntate. El café es horrible y los contratos son peores, pero pagan.",
+  "Ahí estás. Te he guardado la silla. No me hagas tachar un nombre del libro esta noche.",
+  "Socio. Las cuentas de la compañía, la flota de la compañía, los quebraderos de cabeza de la compañía. La mitad son tuyos ahora, te guste o no.",
+  "Drago. Para ti, solo Drago. Siéntate. Hasta te serviré de la botella buena, y esa no se la sirvo ni a los coroneles."
+ ],
+ "listIntro": "Contratos sobre la mesa. Léelos, elige uno, firma. Norma Lancer número dos: se cobra cuando el trabajo está hecho, no antes.",
+ "noJobs": "Hoy no hay nada sobre la mesa. Hasta las guerras se toman un respiro. Ve a volar algo, y vuelve cuando se iluminen los tablones.",
+ "busy": "Ya has firmado uno de los míos. Un contrato es un contrato. Termínalo y luego hablamos.",
+ "farewell": "Vuela derecho, vuelve entero. Odio comprar tinta para el libro."
+}

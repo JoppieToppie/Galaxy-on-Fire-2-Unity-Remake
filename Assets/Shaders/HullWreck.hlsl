@@ -2,7 +2,7 @@
 // GoF2 remake (2026-11-11, after Chorus's wreck materials: MF_WreckBurn's Burn_Amount / Burn_Temperature / Burn_Tiling and
 // the masters' Dissolve / DissolveWidth / DissolveBoost, which its wrecks' anim blueprints drive over the wreck's life):
 // a wreck piece's burn and disintegration (World.WreckBreakup sets _WreckFx / _WreckBurnColor per piece with a property
-// block). The pattern is value noise in the piece's object space (it sticks to the piece as it turns), _WreckFx.z cells a
+// block, on a material copy with _GOF2_WRECK: the effects are compiled into that variant alone). The pattern is value noise in the piece's object space (it sticks to the piece as it turns), _WreckFx.z cells a
 // unit. Burn: _WreckFx.x of the piece glows where the noise is high (more of it as the amount rises), in _WreckBurnColor.
 // Disintegration: what the noise leaves under _WreckFx.y is cut away (every depth pass alike), its edge glowing over
 // _WreckFx.w of the noise at twice the burn colour (DissolveBoost 2). The hot spots, the noise's highs, go last.
@@ -40,10 +40,15 @@ float HullWreckPattern(float3 positionWS)
     return HullWreckNoise(p) * 0.65 + HullWreckNoise(p * 2.7 + 17.0) * 0.35;
 }
 
-// the disintegrated part cut away
+// the disintegrated part cut away: only in the wreck variant (_GOF2_WRECK, multi_compile_local_fragment in ForwardLit,
+// DepthOnly and DepthNormals; WreckBreakup.WreckVariant turns it on for the pieces and the warp-in), so the other hulls
+// compile without a discard (2026-11-30: a discard anywhere in a shader costs tile GPUs their early depth test, Apple's
+// HSR, Mali's FPK, Adreno's LRZ)
 void HullWreckClip(float3 positionWS)
 {
+#if defined(_GOF2_WRECK)
     if (_WreckFx.y > 0.0) clip(HullWreckPattern(positionWS) - _WreckFx.y);
+#endif
 }
 
 // Chorus's blackbody (MF_WreckBurn's: the Planckian locus's uv at 'k' kelvin, to xy, to linear sRGB at luminance 1)

@@ -32,6 +32,7 @@ namespace GoF2Remake.World
                     gate = customHangar.gate, outward = outward.normalized,
                     gateSpan = customHangar.def.gateSpan ?? new Vector2(gy - 30f, gy + 30f),
                     cruise = customHangar.pad.y + (float.IsNaN(customHangar.def.cruise) ? 40f : customHangar.def.cruise),
+                    via = customHangar.route.Count > 0 ? customHangar.route.ToArray() : null,
                 };
                 return customLane;
             }
@@ -63,22 +64,6 @@ namespace GoF2Remake.World
                 c.SetShaderPassEnabled("DepthOnly", true);
                 c.renderQueue = (int)RenderQueue.GeometryLast;   // after the pit under them, before the shadows (Transparent-10)
                 r.sharedMaterial = c;
-            }
-        }
-        /// <summary>Remake: the Valkyrie battlestation hangar's v_hangar_battlestation_add_part32 / 33 sat off their place (their
-        /// X keys are the absolute place while the import baked it into their vertices too): held at a local x placed by eye
-        /// in the remake (their other keys still play).</summary>
-        static void PlaceValkyrieHangarParts(GameObject room)
-        {
-            if (room == null) return;
-            foreach (var t in room.GetComponentsInChildren<Transform>(true))
-            {
-                float x;
-                if (t.name == "v_hangar_battlestation_add_part32") x = -57.2f;
-                else if (t.name == "v_hangar_battlestation_add_part33") x = -57.1f;
-                else continue;
-                var anim = t.GetComponentInParent<PartAnimation>(true);
-                if (anim == null || !anim.PinLocalX(t, x)) t.localPosition = new Vector3(x, t.localPosition.y, t.localPosition.z);
             }
         }
         void BuildHangar()
@@ -126,7 +111,6 @@ namespace GoF2Remake.World
                     if (a.gameObject.name.StartsWith("hangar_terran_bot_")) a.headingFirst = true;
                 }
             SetupTerranBots(roomGo);
-            if (customHangar == null) PlaceValkyrieHangarParts(roomGo);
             DrawPadsWithDepth(roomGo);
             CollectRoomHighlights(roomGo);
 
@@ -260,6 +244,8 @@ namespace GoF2Remake.World
         /// kit ship's weapon models (ModHardpoints), rebuilt when the weapons change too.</summary>
         void RefreshTurret(bool force)
         {
+            // Remake (CPU): none of what the items string reads changed, so it would be the same (it ran every frame).
+            if (!turretWatch.Changed(db, Session.Equipment) && !force) return;
             string items = string.Join(",", GoF2Remake.Flight.PlayerTurret.TurretItems(db, Session.Equipment)) + "|"
                          + string.Join(",", Modding.ModHardpoints.WeaponItems(db, Session.Equipment, false).Select(i => i?.index ?? -1)) + "|"
                          + string.Join(",", Modding.ModHardpoints.WeaponItems(db, Session.Equipment, true).Select(i => i?.index ?? -1));
@@ -287,12 +273,12 @@ namespace GoF2Remake.World
             int max = ParkedMaxCount;
             if (slotCount <= 0 || max <= 0 || Evacuated) return;   // remake: an evacuated station's hangar is empty
             bool club = KaamoClub.StorageAt(Layout.stationIndex);
-            int count = Mathf.Min(club ? Mathf.Min(Session.KaamoShips.Count, max) : Random.Range(0, max + 1), slotCount);
+            int count = Mathf.Min(club ? Mathf.Min(KaamoClub.Ships.Count, max) : Random.Range(0, max + 1), slotCount);
             if (GoF2Remake.Data.NetSession.Active && !club) count = Mathf.Min(count, slotCount - 1);   // a pad for another player
             var taken = new bool[slotCount];
             for (int n = 0; n < count; n++)
             {
-                int ship = club ? Session.KaamoShips[n].ship : NewParkedShip();
+                int ship = club ? KaamoClub.Ships[n].ship : NewParkedShip();
                 int slot = Random.Range(0, slotCount), tries = 0;
                 while (taken[slot] && ++tries < 100) slot = Random.Range(0, slotCount);
                 if (taken[slot]) break;
@@ -301,7 +287,7 @@ namespace GoF2Remake.World
                 var rot = OrbitLayout.RotationToUnity(new Vector3(0f, yaw, 0f));
                 var parked = SpawnShip(ship, ParkedPosition(slot, ship, rot), rot, hangarRoot, $"Parked ship {n}");
                 // Remake: its turrets (a stored hull its own mounted ones, Settings.KaamoKeepsEquipment; an NPC's its type's).
-                AddNpcTurrets(parked, ship, club ? GoF2Remake.Flight.PlayerTurret.TurretItems(db, Session.KaamoShips[n].equipment) : null);
+                AddNpcTurrets(parked, ship, club ? GoF2Remake.Flight.PlayerTurret.TurretItems(db, KaamoClub.Ships[n].equipment) : null);
                 if (parked != null) parkedShips.Add(new HangarTraffic.Parked { go = parked, slot = slot, ship = ship, yaw = yaw });
             }
         }
@@ -345,6 +331,23 @@ namespace GoF2Remake.World
                 : new Vector3(0f, StationTables.PadPivotY(HangarIndex, slot, ship, rotation, guestY), 0f)
                   + Vector3.Scale(OrbitLayout.ToUnity(StationTables.ParkedSlots[HangarIndex][slot]), new Vector3(1f, 0f, 1f));
         }
+        Material customGlow;
+        Modding.ModInteriors.Def customGlowDef;   // the bar it was made for (the Mod Builder swaps rooms in one scene)
+        /// <summary>Remake mods: a custom bar's own visitor glow (interiors.json "visitorGlow" / "visitorGlowColor"), made once
+        /// from the race's material; the race's when the bar sets neither.</summary>
+        Material CustomGlow(Material race)
+        {
+            var d = customBar?.def;
+            if (race == null || d == null || (d.visitorGlow == null && d.visitorGlowColor == null)) return race;
+            if (customGlow != null && customGlowDef == d) return customGlow;
+            if (customGlow != null) Destroy(customGlow);
+            customGlowDef = d;
+            customGlow = new Material(race) { name = race.name + " (" + d.key + ")" };
+            if (d.visitorGlow != null && Modding.ModMaterials.Texture(d.mod, d.visitorGlow, false) is Texture2D tex) customGlow.SetTexture("_MainTex", tex);
+            if (d.visitorGlowColor is Color c) customGlow.SetColor("_Color", c);
+            return customGlow;
+        }
+
         int RandomParkedShip()
         {
             // Remake mods: a system with mods' ships only ("traffic": "mod"): its local factions' ships (ModWorld.Locals, else its
@@ -497,7 +500,7 @@ namespace GoF2Remake.World
                 {
                     v.glow = Instantiate(visitorGlow, feet, Quaternion.identity, barRoot).transform;
                     v.glow.name = $"Visitor {i} glow";
-                    var mat = glowMaterials != null && BarRace < glowMaterials.Length ? glowMaterials[BarRace] : null;
+                    var mat = CustomGlow(glowMaterials != null && BarRace < glowMaterials.Length ? glowMaterials[BarRace] : null);
                     if (mat != null) foreach (var r in v.glow.GetComponentsInChildren<Renderer>(true)) r.sharedMaterial = mat;
                     v.glowCentre = VisitorMeshBounds(v.glow, v.glow.worldToLocalMatrix, out var gb) ? gb.center : Vector3.zero;
                 }

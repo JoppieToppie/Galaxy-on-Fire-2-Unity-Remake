@@ -93,7 +93,9 @@ namespace GoF2Remake.UI
         void AddChatLine(NetChat.Message m)
         {
             if (chatScroll == null || m == null) return;
-            var l = new Label(ChatView.Format(m)) { pickingMode = PickingMode.Ignore };
+            bool pick = m.channel != NetChat.Channel.Notice && !m.own;   // remake: a name opens the pilot's card
+            var l = new Label(ChatView.Format(m)) { pickingMode = pick ? PickingMode.Position : PickingMode.Ignore, userData = m };
+            if (pick) ChatView.LinkNames(l, window);
             l.style.fontSize = Mathf.Round(UiLayout.Type(18) * scale);   // running text: the small step, not the caption
             l.style.whiteSpace = WhiteSpace.Normal;
             l.style.marginBottom = 2;

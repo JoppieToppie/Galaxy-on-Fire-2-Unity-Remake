@@ -124,15 +124,17 @@ namespace GoF2Remake.Data
         {
             if (!Active || Mission.target != station) return false;
             int t = Mission.type;
+            if (t == MissionType.Recapture && Mission.failed) return false;   // left before the turrets were down: lost
             return t != MissionType.Purchase && t != MissionType.StolenGoods && t != MissionType.Passenger && t != MissionType.Informer;
         }
 
         /// <summary>MGame::dockEvent / Radar::draw / MGame::UseKhadorDrive: the level mission (Status+400, set by
         /// Status::departStation on arrival) refuses docking, the jumpgate, planet jumps and the Khador Drive (525) unless its
         /// type is 0 (Courier: delivered by docking) or 11 (a return trip). Lifts once the mission is won, failed or gone.
-        /// The original never fails a mission for leaving: coming back rebuilt it from scratch (#32).</summary>
+        /// The original never fails a mission for leaving: coming back rebuilt it from scratch (#32).
+        /// Remake: not a Recapture, which leaving fails instead (FreelanceOrbit.OnDestroy, Data.Recapture).</summary>
         public static bool BlocksTravel(int station) =>
-            IsMissionOrbit(station) && Mission.type != MissionType.Courier && !Mission.won && !Mission.failed;
+            IsMissionOrbit(station) && Mission.type != MissionType.Courier && Mission.type != MissionType.Recapture && !Mission.won && !Mission.failed;
 
         /// <summary>Recovery / Salvage won in space: the container is aboard (unsaleable), take it to the client.</summary>
         public static void ToReturnTrip()
@@ -167,6 +169,8 @@ namespace GoF2Remake.Data
                     return Session.InformerKilled ? DockResult.Success : DockResult.None;
                 case MissionType.StolenGoods:
                     return station == m.clientStation && CargoCount(Documents) > 0 ? DockResult.Success : DockResult.None;
+                case MissionType.Recapture:
+                    return m.failed ? DockResult.Failure : DockResult.None;   // the orbit left with turrets still firing
             }
             return DockResult.None;
         }
@@ -245,10 +249,13 @@ namespace GoF2Remake.Data
             int pay = m.Total;
             if (docked && pay >= 1000001) pay = 6666;
             if (GameHooks.SplitReward != null) pay = GameHooks.SplitReward(m, pay);   // multiplayer: an equal share for everyone in the squad
+            pay = Mathf.RoundToInt(pay * Career.More(Perk.Contractor));   // remake multiplayer career: the Contractor perk
             Standing.ApplyDelict(m.clientRace, -5);
             Session.FreelanceCompleted++;
             CoopCampaign.FreelanceDone(m.netId);   // remake co-op: the crew's count for step 13 (a squad mission once)
             Session.Credits += pay;
+            Career.Note(Deed.Mission);
+            Contacts.WordGetsAround();   // remake (Data.Contacts): the bar's ordinary jobs feed the contacts' reputation too
             RecordChallenge(true);
             Modding.ModScripts.Raise("missionSucceeded", m, pay);
             Discard();

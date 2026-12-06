@@ -106,8 +106,14 @@ Shader "GoF2/Cloak"
                 // emission (HDR, so they bloom).
                 if (max(_GoF2SunGamma.r, max(_GoF2SunGamma.g, _GoF2SunGamma.b)) > 0.0)
                 {
+                    // Phones: URP Core's approximations instead of the exact sRGB curve's pow per channel, as GoF2/Hull.
+                    #if defined(SHADER_API_MOBILE)
+                    half3 texG = FastLinearToSRGB(albedo);
+                    lit = FastSRGBToLinear(saturate(texG * main.color * ndl * _GoF2SunGamma + texG * _GoF2SunAmbient)) + albedo * SampleSH(nWS);
+                    #else
                     half3 texG = LinearToSRGB(albedo);
                     lit = SRGBToLinear(saturate(texG * main.color * ndl * _GoF2SunGamma + texG * _GoF2SunAmbient)) + albedo * SampleSH(nWS);
+                    #endif
                 }
                 {
                     half spec = SAMPLE_TEXTURE2D(_MetallicGlossMap, sampler_MetallicGlossMap, i.uv).a;

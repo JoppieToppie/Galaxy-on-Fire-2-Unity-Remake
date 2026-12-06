@@ -9,6 +9,9 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
 with no fades, like `ModStation`. Research: `Reference/research/station_interior.md`. All tables (camera positions,
 slots, ship heights, fighters per race, music) are in `StationTables`.
 
+- **Menu list** (2026-12-01): Hangar / Space Lounge / Map `list-primary`, then every other row `list-secondary` (Crew,
+  Facility and Customize built in code too). Locked rows an opaque grey, not opacity (`.station-button:disabled`): with
+  HDR the UI blends in linear light and a 35 % row looked open. Crew and Facility are hidden, not greyed, until unlocked.
 - **Hangar index:** station 101 uses the battlestation hangar, 100 the deep science one, every other station its system's race.
   - Rooms: the assembled `hangar_*` prefabs sit at identity; the `bar_*` prefabs at Unity yaw 180 (game identity).
     Verified in Unity: ships sit on the pads and visitors stand on the floor.
@@ -19,6 +22,11 @@ slots, ship heights, fighters per race, music) are in `StationTables`.
   - 0..N parked ships: 70 % of the hangar's race, 30 % a random race or pirates.
   - Camera: the phone table, relative to the ship; FOV 0.8 rad vertical; slow random position drift.
   - Lighting: one fixed light from the camera side, a flat per-race ambient, and fog in Vossk hangars.
+  - The details panel's and item window's turning ship (`ShipPreview`, see shop.md) has its camera off and draws it on
+    demand (`RenderNow`, remake 2026-11-30, phone GPU cost: a second URP camera with 2x MSAA every frame, the PC's mip
+    chain rebuilt each frame): on a new ship (and its next two frames, while its Start runs), a new texture size, a
+    turn by drag or fling, the details panel's slow spin at most 30 times a second (unscaled time), or a lost texture.
+    A ship's own part animations stand still between turns.
   - Depth of field (remake option, Graphics "Hangar depth of field", `Settings.HangarDepthOfField`, off by default (it
     was on except on phones until 2026-10); `StationLevel.SetupDepthOfField` / `UpdateDepthOfField`): URP's DoF on a
     volume of its own (layer 26, only in the station camera's volume mask, so the star map and the item window stay
@@ -58,7 +66,11 @@ slots, ship heights, fighters per race, music) are in `StationTables`.
     spanned the screen from the side panel's edge and covered the visitors. A visitor standing in the right half of the
     view at the click keeps to the right: the window goes to the bottom left (`.chat-window--left`,
     `LoungePanel.chatOnLeft`) and `ChatFrameX` frames the visitor in the middle of the room right of it (the user's
-    request, 2026-10-18; it was always the window on the right).
+    request, 2026-10-18; it was always the window on the right). Which half: in the room's resting view (camera B,
+    `StationLevel.RightOfRestView`, 2026-11-30), not the camera of the moment: mid-intro or still turned to the last
+    visitor, a visitor right of the middle got the window on the right and the turn swung 40-45 degrees right, into the
+    quarter of the Terran bar the original never modelled (it sits behind camera B; the room is three quarters of a
+    ring). Now the turns stay within about 25 degrees of B, either way.
   - Visitor list (#175, remake; review 2026-10-28): a drawer at the right edge (`LoungePanel.SetDrawer`, Lounge.uss
     `.lounge-list--closed`), closed until its arrow tab is clicked: open, it covered the bar's right side. A row taking
     the focus by keys or a controller opens it (any focus while not `InputMode.MousePointing` or touch: the station's
@@ -66,7 +78,10 @@ slots, ship heights, fighters per race, music) are in `StationTables`.
     (`StationMenu.OnNavigate`, trickle-down on the root, stops every one), so keyboard players walked hidden rows and
     Enter opened chats they couldn't see. Closed, the rows' first 40 units stay beside the tab at opacity 0: their
     picking is off then, and a row keeping the focus (closed with the mouse) gives it up.
-  - Lighting: the system's sun, with skybox ambient.
+  - Lighting: the system's sun, with skybox ambient. Its realtime shadows (`ApplyLoungeLighting`, remake, 2026-11-30, phone
+    GPU cost: a static room's shadow map drawn every frame) follow the detail distance: soft from High on, hard at
+    Medium, none at Low (the Low preset, Android's default; the rooms keep the original's baked `_shadow_alpha` layers).
+    The room's `_add` / `_alpha` parts and any transparent-queue renderer (a mod bar's) cast none.
   - Anti-aliasing (remake, `StationLevel.ApplyAntialiasing`, both rooms): URP's TAA on the station camera, SMAA when a temporal
     upscaler (DLSS / FSR 2+ / STP) is active or MSAA is on (with the Post-process AA option at SMAA, its default; FXAA, TAA
     and Off as picked, `ScreenAntialiasing` registers the camera as preferring TAA); the thin glossy parts (the Nivelian bar stools, the Midorian
@@ -217,7 +232,7 @@ slots, ship heights, fighters per race, music) are in `StationTables`.
   as it is, so a fly-in starts with the menu away and a ship simply on its pad shows it at once); its conversations,
   fines, medals and hints wait until the ship has landed; any key / tap / button skips the flight. `HangarTraffic`: the
   parked ships (the original's 0..max) come and go every 12-35 s (landings likelier the emptier the hangar, at a random
-  parking yaw like the parked ones; not in the owned Kaamo Club, none at the battlestation, max 0); one flight in the
+  parking yaw like the parked ones; not in the owned Kaamo Club; the battlestation's max 5 since its full room, 2026-11-30); one flight in the
   air at a time, the player's included, so nothing collides: the traffic waits for the player, and a departing player
   holds over its pad while an NPC flight finishes.
 - **Parking heights** (remake, `StationTables.PadPivotY`, `Resources/GoF2Data/hangar_heights.json` from **GoF2 > Build >
@@ -372,3 +387,18 @@ slots, ship heights, fighters per race, music) are in `StationTables`.
   layers as solid (it skipped every `_add` as light, and the hulls fell into the pit): every pad lifts the original's
   four ships as the original pads did. Tests `HangarPillarTests` (every pad, 12 pillars). Checked in Play mode at
   Nehébru (station 0): the room, the pads, the player ship's shadow on the turntable.
+- **Battlestation hangar, remodel** (remake, 2026-11-30, the user's `v_hangar_battlestation(_add/_alpha/_emissive).aem`,
+  converted with `convert_remodel.py`): the room made whole (it was open past the camera's view; game x up to ~9170,
+  y up to ~6760). Parts 2 / 35 / 10 / 5 -> 2 / 14 / 5 / 2, replaced in place (same .meta GUIDs; every new part name
+  was in the old file, so the per-mesh prefabs' materials still apply). `_add_part0` is an animated quad at scale 0.01.
+  The old `_add_part32 / 33` fix (`PlaceValkyrieHangarParts`, `PartAnimation.PinLocalX`) went with them. The forcefield
+  moved: the lane's gate z 12 -> 54 m (its centre, `_alpha_part1`; height unchanged), then -30 m (2026-11-30, a player's
+  report: ships shrank mid-hangar): the field runs z -55..163 but only z < -15 is in the hangar camera's view, so from
+  its centre a departing ship left the view, and shrank, 190-325 m inside the room; through the strip in view the shrink
+  starts 41 m before the field from every pad (measured with `HangarFlight.Departure` in Play mode). Hangar heights rebuilt (only
+  hangar 8's entries changed). Checked in Play mode at station 101: the room, its textures, the turntable ship.
+  Pads: a 3 x 2 grid of 86 m pads (centres from `_emissive_part1`'s rims, glass tops `_alpha_part4` at 0.7 m), the
+  turntable and five more: parked slots 0-4 game (2298, 0, 7), (4588, 0, 7), (8, 0, -2177), (2298, 0, -2177),
+  (4588, 0, -2177) (`ParkedMax` 0 -> 5, so the NPC traffic lands there too; the original's one slot (4096, 0, 0) was in
+  the partial room). Hangar heights rebuilt (lifts on the new pads match the turntable's). Checked: five parked ships,
+  each centred on its pad.

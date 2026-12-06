@@ -145,15 +145,19 @@ namespace GoF2Remake.Tests
             Assert.AreEqual(600, swarm.maxPrice);
         }
 
+        /// <summary>The base content's items (gof2:...), which grow as the remake adds its own.</summary>
+        static int BaseItems(Database db) => db.Items.Count(i => i.modded && i.modKey != null && i.modKey.StartsWith("gof2:"));
+
         [Test]
         public void TheItemTableStaysNumberedInOrder()
         {
             ItemsModOn();
             var db = Database.Load();
-            Assert.AreEqual(238, db.Items.Count, "the mod's three and the base content's two (the Slipstream, the Ka'ruuk)");
+            int baseItems = BaseItems(db);
+            Assert.AreEqual(233 + 3 + baseItems, db.Items.Count, "the mod's three and the base content's");
             for (int i = 0; i < db.Items.Count; i++) Assert.AreEqual(i, db.Items[i].index);
             Assert.AreEqual(233, ModContent.OriginalItemCount);
-            CollectionAssert.AreEquivalent(new[] { 233, 234, 235, 236, 237 }, ModContent.ActiveItemKeys().Select(k => k.Key).ToArray());
+            CollectionAssert.AreEquivalent(Enumerable.Range(233, 3 + baseItems).ToArray(), ModContent.ActiveItemKeys().Select(k => k.Key).ToArray());
         }
 
         [Test]
@@ -165,7 +169,8 @@ namespace GoF2Remake.Tests
             Assert.AreEqual(OriginalShips, db.Ships.Count);
             Assert.AreEqual(OriginalSystems, db.Systems.Count);
             Assert.AreEqual(OriginalStations, db.Stations.Count);
-            Assert.AreEqual(2, db.Items.Count(i => i.modded), "only the base content (the Slipstream, the Ka'ruuk)");
+            Assert.AreEqual(BaseItems(db), db.Items.Count(i => i.modded), "only the base content");
+            Assert.GreaterOrEqual(BaseItems(db), 3, "the Slipstream, the Ka'ruuk, the Exploding Bra and later ones");
         }
 
         [Test]
@@ -175,7 +180,7 @@ namespace GoF2Remake.Tests
             Database.Load();
             ModManager.SetEnabled(ItemsMod, false);
             var db = Database.Load();
-            Assert.AreEqual(238, db.Items.Count, "the numbers stay taken");
+            Assert.AreEqual(233 + 3 + BaseItems(db), db.Items.Count, "the numbers stay taken");
             var p = db.Item(233);
             Assert.IsTrue(p.modded);
             Assert.AreEqual("t_items:lance", p.modKey);
@@ -199,7 +204,7 @@ namespace GoF2Remake.Tests
             ModManager.SetEnabled(ItemsMod, true);
             var db = Database.Load();
             Assert.AreEqual("Test Lance", db.Item(233).name);
-            Assert.AreEqual(238, db.Items.Count);
+            Assert.AreEqual(233 + 3 + BaseItems(db), db.Items.Count);
         }
 
         [Test]

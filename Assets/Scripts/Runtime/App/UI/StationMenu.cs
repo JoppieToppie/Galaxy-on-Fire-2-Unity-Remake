@@ -67,7 +67,9 @@ namespace GoF2Remake.UI
         Button hangarButton, loungeButton, mapButton, missionsButton, statusButton, inspectButton, launchButton, dialogYes, dialogNo;
         Button customizeButton;   // remake mods: a customizable ship's Customize screen (ShipCustomizePanel)
         Button crewButton;        // remake (Data.Crew): the Crew screen (CrewScreen), with the rule on
+        Button facilityButton;    // remake (Data.Facilities): the station's facility, built / upgraded / collected
         CrewScreen crewScreen;
+        FacilityScreen facilityScreen;   // remake (Data.Facilities)
         StatusWindow status;
         LoungePanel lounge;
         bool safeAreaHidden;
@@ -164,6 +166,8 @@ namespace GoF2Remake.UI
                 ChatView.Attach(gameObject, safeArea ?? root);   // multiplayer chat
                 SquadView.Attach(gameObject, safeArea ?? root, level != null && level.Layout != null ? level.Layout.stationIndex : -1);   // squad, pilots here
                 MultiplayerWindow.Attach(gameObject, safeArea ?? root);   // the Faction / Arena / Profile window
+                worldBanner?.Remove();
+                worldBanner = new WorldBanner(safeArea ?? root, true);   // the battles, the operation's goal
             }
 
             InputGlyph.TrackHintsOption(hints, new Vector2(100f, 100f));   // the row's bottom right (.station-hints)
@@ -178,14 +182,24 @@ namespace GoF2Remake.UI
             // Remake (Data.Crew): Crew, under Status, with the per-game rule on (ApplyStoryLocks).
             crewButton = new Button { name = "crewButton" };
             crewButton.AddToClassList("station-button");
+            crewButton.AddToClassList("list-secondary");   // the ranked list: below the hairline, like Missions / Status
             crewButton.AddToClassList("gof-semibold");
             statusButton.parent.Insert(statusButton.parent.IndexOf(statusButton) + 1, crewButton);
             crewButton.RegisterCallback<PointerDownEvent>(_ => Play(buttonPush), TrickleDown.TrickleDown);
             crewButton.clicked += () => { Play(buttonRelease); OpenCrew(); };
+            // Remake (Data.Facilities): Facility, under Crew, at a station that can have one.
+            facilityButton = new Button { name = "facilityButton" };
+            facilityButton.AddToClassList("station-button");
+            facilityButton.AddToClassList("list-secondary");   // the ranked list: below the hairline, like Missions / Status
+            facilityButton.AddToClassList("gof-semibold");
+            crewButton.parent.Insert(crewButton.parent.IndexOf(crewButton) + 1, facilityButton);
+            facilityButton.RegisterCallback<PointerDownEvent>(_ => Play(buttonPush), TrickleDown.TrickleDown);
+            facilityButton.clicked += () => { Play(buttonRelease); OpenFacility(); };
             inspectButton = Bind("inspectButton", BeginInspect);
             // Remake mods: Customize, under Inspect ship, only for a customizable ship (Modding.ModShipKits).
             customizeButton = new Button { name = "customizeButton" };
             customizeButton.AddToClassList("station-button");
+            customizeButton.AddToClassList("list-secondary");   // the ranked list: below the hairline, like Missions / Status
             customizeButton.AddToClassList("gof-semibold");
             inspectButton.parent.Insert(inspectButton.parent.IndexOf(inspectButton) + 1, customizeButton);
             customizeButton.RegisterCallback<PointerDownEvent>(_ => Play(buttonPush), TrickleDown.TrickleDown);
@@ -211,6 +225,7 @@ namespace GoF2Remake.UI
             missions = new MissionsWindow(this, level, root);
             status = new StatusWindow(this, level, root);
             crewScreen = new CrewScreen(this, level, root);
+            facilityScreen = new FacilityScreen(this, level, root);
             root.Q("storyDialogue").pickingMode = PickingMode.Ignore;
             if (voiceSource == null)
             {
@@ -434,7 +449,7 @@ namespace GoF2Remake.UI
         Button activeDebugTab;
         VisualElement debugPrompts, debugAccent;
 
-        const int StationDebugTabs = 5;   // Cheats, Actions, Give items, Ships, Presets
+        const int StationDebugTabs = 6;   // Cheats, Actions, Give items, Ships, Presets, Save editor
 
         VisualElement focusBeforeSystemMenu;
 
@@ -512,6 +527,7 @@ namespace GoF2Remake.UI
         // Read every frame and written only when a value changed. Hidden under the hangar, Missions and Status windows
         // (StationMenu.uss) and with the rest of the menu under the star map and while it is flown away.
         Label fundsCargo, fundsCredits, fundsLevel;
+        WorldBanner worldBanner;   // multiplayer: the battles, the operation's goal (WorldBanner)
         string shownLevel;
         long shownCredits = long.MinValue;   // remake: 64-bit credits
         int shownLoad = int.MinValue, shownMaxLoad = int.MinValue;
@@ -533,12 +549,14 @@ namespace GoF2Remake.UI
             }
             UpdateTicker();   // scrolls on under dialogs and windows (it used to wait, then fly in again)
             UpdateFunds();
+            facilityScreen?.Tick(Time.unscaledDeltaTime);
             // Remake hangar flights: the menu hides while the ship flies in or out; the conversations, windows and hints
             // wait until it has landed. Any key / tap / button skips the flight.
             bool flying = level.PlayerFlying;
             // remake (Data.Crew): the Crew screen frames its ship with Inspect ship's camera but is no Inspect ship
             bool inspecting = level.Inspect.Active && !(crewScreen != null && crewScreen.IsOpen);
             UpdateUiAnimation(flying || inspecting);   // Inspect ship: the menu flies out like for a flight
+            InputMode.ApplyCutsceneCursor((flying || level.IntroPlaying) && !GoF2Remake.Multiplayer.NetChat.Typing);   // nothing to point at
             // Modified: in the lounge before its bar shows (the camera intro), the hangar's menu is hidden at once, as the
             // hangar window hides it (Lounge.uss .lounge-intro); lounge-open takes over in the same frame it comes.
             root.EnableInClassList("lounge-intro", level.View == StationView.Lounge && !root.ClassListContains("lounge-open"));
@@ -675,6 +693,7 @@ namespace GoF2Remake.UI
                 var target = missions != null && missions.IsOpen ? MenuFocus.First(missions.NavItems())
                            : status != null && status.IsOpen ? MenuFocus.First(status.NavItems())
                            : crewScreen != null && crewScreen.IsOpen ? MenuFocus.First(crewScreen.NavItems())
+                           : facilityScreen != null && facilityScreen.IsOpen ? MenuFocus.First(facilityScreen.NavItems())
                            : lounge != null && lounge.ChatOpen ? MenuFocus.First(lounge.NavItems())
                            : DefaultFocus();
                 target?.Focus();
@@ -683,6 +702,7 @@ namespace GoF2Remake.UI
             if (missions != null && missions.IsOpen) return;
             if (status != null && status.IsOpen) return;
             if (crewScreen != null && crewScreen.IsOpen) return;
+            if (facilityScreen != null && facilityScreen.IsOpen) return;
             if (lounge != null && lounge.NumberKey(kb)) return;   // #75: in the lounge the number keys pick its visitors
             // The PC version's "Menu button 1 - 9" (3356) tap Globals::sub_menu_buttons: the main view's Hangar / Lounge / Map /
             // Missions / Status, the hangar window's three tabs (HangarWindow::initialize): 4 / 5 do nothing there.

@@ -88,6 +88,31 @@ namespace GoF2Remake.Multiplayer
             Send(t, Order.System, system, action, 0, by, $"system {system} {word}");
             return "";
         });
+        /// <summary>/rename [players] &lt;station | system&gt; &lt;number | mod_id:id&gt; [name]: the place's name for them until renamed
+        /// again (no name: its own); saved with a single player game. An event graph runs it through its Command node.</summary>
+        public static string Rename(string args, IPilot by) => ForTargets(args, by, true, (t, rest) =>
+        {
+            var parts = rest.Trim().Split(new[] { ' ' }, 3, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length < 2) return Usage("rename");
+            bool system = string.Equals(parts[0], "system", StringComparison.OrdinalIgnoreCase);
+            if (!system && !string.Equals(parts[0], "station", StringComparison.OrdinalIgnoreCase)) return Usage("rename");
+            int index;
+            if (system) { if (!ParseSystem(parts[1], out index)) return Usage("rename"); }
+            else if (!ParseStationKey(parts[1], out index)) return Usage("rename");
+            string name = parts.Length > 2 ? parts[2].Trim() : "";
+            Send(t, Order.Rename, index, system ? 1 : 0, 0, by, $"rename {parts[0]} {index} {name}", name);
+            return "";
+        });
+        /// <summary>A station by its number or a mod's key ("mod_id:id").</summary>
+        static bool ParseStationKey(string text, out int station)
+        {
+            station = -1;
+            var db = NetGame.Db;
+            if (text.IndexOf(':') > 0 && Modding.ModWorld.TryResolveStation(text, out int mod) && db.Stations.Exists(s => s.index == mod)) { station = mod; return true; }
+            if (!int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) || !db.Stations.Exists(s => s.index == n)) return false;
+            station = n;
+            return true;
+        }
         /// <summary>A system by its number, a mod's key ("mod_id:id") or its name (any case, the whole name).</summary>
         public static bool ParseSystem(string text, out int system)
         {
@@ -159,7 +184,9 @@ namespace GoF2Remake.Multiplayer
                 if (type == null)
                     return string.Format(X("mpAdmNoNpcType", "No NPC ship type \"{0}\" (battleship, carrier, vossk_battleship, freighter, pirate_boss or a mod's mod:id)."), typeWords[1]);
                 int typeTag = EventRunner.NewBatch(1, true);
-                Send(t, Order.NpcType, typeTag, 0, 0, by, $"spawned NPC type {type.key}{(at != null ? " at " + at : "")}{(name != null ? " named " + name : "")}",
+                // b / c: the ship's hull and gun factors in hundredths (0: as usual).
+                Send(t, Order.NpcType, typeTag, Mathf.RoundToInt(hullFactor * 100f), Mathf.RoundToInt(gunFactor * 100f), by,
+                    $"spawned NPC type {type.key}{(at != null ? " at " + at : "")}{(name != null ? " named " + name : "")}",
                     type.key + (at != null ? "@" + at : "") + (name != null ? NameSeparator + name : ""));
                 return string.Format(X("mpAdmSpawnedType", "Spawning {0} at {1}."), name ?? type.name ?? type.key, t.DisplayName);
             }
@@ -419,7 +446,8 @@ namespace GoF2Remake.Multiplayer
             }
             string name = NetChat.Clean(string.Join(" ", words)).Replace("\u001f", " ");
             if (name.Length == 0) name = Localization.Get(406 + race);
-            string spec = "-1\u001f" + name + "\u001f" + string.Join(",", AgentGenerator.CreatePortrait(male, race));
+            // Remake (contacts, 2026-11-30): a named speaker has one face everywhere (seeded by the words that name them).
+            string spec = "-1\u001f" + name + "\u001f" + string.Join(",", Career.MakeFace(new System.Random(Contacts.StableHash(who)), race, male));
             faces[who.ToLowerInvariant()] = spec;
             return spec;
         }
@@ -602,6 +630,15 @@ namespace GoF2Remake.Multiplayer
         /// <summary>/pickup [players] &lt;station x y z [unmarked] [named name] | remove name | clear&gt;: a glowing orb at those
         /// game coordinates in that orbit, a named one marked on the HUD unless unmarked (EventPickups); only shown: a mission collects it with an
         /// "on near" at the same point whose steps remove it.</summary>
+        /// <summary>/record [players] &lt;board&gt; &lt;value&gt; [high]: each pilot's run on a records board (NetWorld.Record), the
+        /// answer on their screen.</summary>
+        public static string Record(string args, IPilot by) => ForTargets(args, by, false, (t, rest) =>
+        {
+            var w = rest.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            if (w.Length < 2 || !double.TryParse(w[1], NumberStyles.Float, CultureInfo.InvariantCulture, out double v)) return Usage("record");
+            EventHost.NoticeTo(t, NetWorld.Record(t, w[0], v, w.Length > 2 && w[2].Equals("high", StringComparison.OrdinalIgnoreCase)));
+            return "";
+        });
         public static string Pickup(string args, IPilot by) => ForTargets(args, by, true, (t, rest) =>
         {
             rest = rest.Trim();

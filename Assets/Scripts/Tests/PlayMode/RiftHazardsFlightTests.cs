@@ -70,9 +70,9 @@ namespace GoF2Remake.Tests
             var victim = enemies.First(e => e != null && e.Target.Alive);
             victim.Target.Damage(victim.Target.maxHp * 100f);
             yield return Run(0.5f);
-            int mines = Object.FindObjectsByType<RiftMine>(FindObjectsSortMode.None).Length;
+            int mines = Object.FindObjectsByType<RiftMine>().Length;
             Assert.That(mines, Is.InRange(RiftRun.MinesMin, RiftRun.MinesMax), "the mines dropped");
-            Assert.AreEqual(1, Object.FindObjectsByType<RiftField>(FindObjectsSortMode.None).Length, "the corrosion field");
+            Assert.AreEqual(1, Object.FindObjectsByType<RiftField>().Length, "the corrosion field");
 
             // the bulb shot down: gone from the radar
             bulb.Target.Damage(bulb.Target.maxHp * 100f);
@@ -84,7 +84,7 @@ namespace GoF2Remake.Tests
             Object.Destroy(rift.gameObject);
             yield return Run(0.2f);
             Assert.IsFalse(Overheat.AnyHot);
-            Assert.AreEqual(0, Object.FindObjectsByType<RiftMine>(FindObjectsSortMode.None).Length);
+            Assert.AreEqual(0, Object.FindObjectsByType<RiftMine>().Length);
         }
 
         [UnityTest]
@@ -111,12 +111,12 @@ namespace GoF2Remake.Tests
             Assert.AreEqual(!inside, boss.Target.playerProof);
 
             // the snares around the pilot
-            var fields = Object.FindObjectsByType<RiftField>(FindObjectsSortMode.None);
+            var fields = Object.FindObjectsByType<RiftField>();
             Assert.AreEqual(RiftRun.SnaresMax, fields.Count(f => f.name == "Rift Web"), "the web bubbles");
 
             // the safe fields form, then the countdown runs
             yield return WaitFor(() => Get<float>(rift, "countdownS") > 0f, 10f, "the Apocalypse countdown");
-            int safe = Object.FindObjectsByType<RiftField>(FindObjectsSortMode.None).Count(f => f.name == "Rift Safe");
+            int safe = Object.FindObjectsByType<RiftField>().Count(f => f.name == "Rift Safe");
             Assert.That(safe, Is.InRange(RiftRun.SafeFieldsMin, RiftRun.SafeFieldsMax), "the safe fields");
 
             Object.Destroy(rift.gameObject);

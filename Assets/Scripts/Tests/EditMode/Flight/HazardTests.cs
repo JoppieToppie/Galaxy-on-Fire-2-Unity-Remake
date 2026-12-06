@@ -61,6 +61,34 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void TheInsideViewDrawsOnlyWithTheCameraInIt()
+        {
+            var sphere = UnityEngine.GameObject.CreatePrimitive(UnityEngine.PrimitiveType.Sphere);
+            var cam = new UnityEngine.GameObject("Camera").AddComponent<UnityEngine.Camera>();
+            var m = new UnityEngine.Material(UnityEngine.Resources.Load<UnityEngine.Shader>("GoF2Combat/HazardVolume"));
+            try
+            {
+                sphere.transform.localScale = UnityEngine.Vector3.one * 100f;   // radius 50 m
+                var view = sphere.GetComponent<UnityEngine.Renderer>();
+                cam.transform.position = new UnityEngine.Vector3(49f, 0f, 0f);
+                GoF2Remake.World.HazardLooks.SetOverlay(m, view, 0.5f, cam);
+                Assert.IsTrue(view.enabled, "inside");
+                Assert.AreEqual(0.5f, m.GetFloat("_Amount"));
+                GoF2Remake.World.HazardLooks.SetOverlay(m, view, 0f, cam);
+                Assert.IsFalse(view.enabled, "nothing to show");
+                cam.transform.position = new UnityEngine.Vector3(51f, 0f, 0f);
+                GoF2Remake.World.HazardLooks.SetOverlay(m, view, 1f, cam);
+                Assert.IsFalse(view.enabled, "outside: the shader's own test");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(sphere);
+                UnityEngine.Object.DestroyImmediate(cam.gameObject);
+                UnityEngine.Object.DestroyImmediate(m);
+            }
+        }
+
+        [Test]
         public void StormFlashesLieOnTheCylinder()
         {
             var o = GoF2Remake.World.OrbitStorm.FlashOffset(4000f, 4000f, 0.25f, 1f);

@@ -39,6 +39,7 @@ namespace GoF2Remake.Multiplayer
         public static string Toggle()
         {
             if (Active) { Cancel(true); return Localization.Extra("mpDistressCancelled", "Distress call ended."); }
+            if (NetGunner.AboardRefusal() is string aboard) return aboard;
             var me = NetPlayer.Local;
             if (me == null || NetSquad.LocalSquad == 0) return Localization.Extra("mpDistressNoSquad", "A distress call goes to your squad: join one first.");
             if (!me.InSpace || NetArena.IsArenaOrbit(me.Station)) return Localization.Extra("mpDistressNotHere", "Distress calls are for pilots in space.");
@@ -67,6 +68,7 @@ namespace GoF2Remake.Multiplayer
         {
             var me = NetPlayer.Local;
             if (caller == null || me == null || caller == me) return null;
+            if (NetGunner.AboardRefusal() is string aboard) return aboard;
             if (!caller.InSpace || NetArena.IsArenaOrbit(caller.Station))
                 return string.Format(Localization.Extra("mpHelpNotInSpace", "{0} isn't in space."), caller.DisplayName);
             if (me.InSpace && me.Station == caller.Station) return string.Format(Localization.Extra("mpHelpHere", "{0} is in this orbit."), caller.DisplayName);
@@ -116,6 +118,7 @@ namespace GoF2Remake.Multiplayer
             helping = ulong.MaxValue;
             helpStation = int.MinValue;
             if (caller == null || !caller.InSpace || caller.Station != station) return false;
+            if (caller.Distress) Career.Note(Deed.Distress);   // the career: a call for help answered
             var at = caller.Position;
             var dir = Random.onUnitSphere;
             dir.y *= 0.3f;

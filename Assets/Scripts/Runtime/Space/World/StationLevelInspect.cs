@@ -164,6 +164,7 @@ namespace GoF2Remake.World
         /// remake's take-off).</summary>
         public void Launch()
         {
+            if (SpaceHooks.GunnerHoldsLaunch != null && SpaceHooks.GunnerHoldsLaunch()) return;   // multiplayer: launches with the pilot
             // ModStation::OnTouchEnd, leaving at campaign 0x18 from Thynome (10): the AB-1 Retractor seller of index 23 has
             // moved on (Agent::setEvent(1) + setOfferAccepted: 858 "I don't have anything left, sorry."), as step 23's Info
             // page 192 warns.

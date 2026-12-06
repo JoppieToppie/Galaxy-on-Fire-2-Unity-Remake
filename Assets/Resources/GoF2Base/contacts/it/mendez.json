@@ -1,0 +1,19 @@
+{
+ "id": "mendez",
+ "speaker": "terran male Colonel Drago Mendez",
+ "lang": "it",
+ "name": "Colonnello Drago Mendez",
+ "bio": "Ex colonnello della Marina Terran che tenne Dima per undici giorni contro gli ordini, fu cacciato per questo e fondò i Lancers di Festus con i sopravvissuti. Mastica un sigaro che non ha mai acceso e tiene un registro con il nome di ogni Lancer che ha perso.",
+ "greetings": [
+  "Non sei uno dei miei. Siediti, se vuoi. Parla, se devi. Conto le sedie, non gli amici.",
+  "Il pilota del faro. Okafor dice che voli dritto. Okafor non lo dice di nessuno.",
+  "Lancer. Siediti. Il caffè è terribile e i contratti sono peggio, ma pagano.",
+  "Eccoti. Ti ho tenuto la sedia. Non farmi cancellare un nome dal registro stanotte.",
+  "Socio. I libri della compagnia, la flotta della compagnia, i grattacapi della compagnia. Metà sono tuoi adesso, che ti piaccia o no.",
+  "Drago. Solo Drago, per te. Siediti. Ti verso perfino la bottiglia buona, e quella non la verso ai colonnelli."
+ ],
+ "listIntro": "Contratti sul tavolo. Leggili, scegline uno, firma. Regola numero due dei Lancers: vieni pagato quando il lavoro è fatto, non prima.",
+ "noJobs": "Niente sul tavolo oggi. Anche le guerre prendono fiato. Vai a pilotare qualcosa, e torna quando le bacheche si accendono.",
+ "busy": "Ne hai già firmato uno dei miei. Un contratto è un contratto. Finiscilo, poi parliamo.",
+ "farewell": "Vola dritto, torna intero. Odio comprare inchiostro per il registro."
+}

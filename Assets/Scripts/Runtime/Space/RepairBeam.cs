@@ -11,6 +11,9 @@
 // Remake, multiplayer: the other games' ships here (Target.NetShips) are picked too, after this game's: a hostile one is
 // drained through its owner (Target.RemoteDamage, this player's hit), a friendly one (a squadmate, a friendly NPC another
 // player's game runs) healed through its owner (Target.RemoteHeal), whole points batched every 250 ms.
+// Remake (Data.Crew, the user's request 2026-11-30 "as if the player is using them"): a crew pilot's mounted beams on their
+// ship (AttachCrew), by the same rules from it: the repair beam also takes the player and the other crew ships (never its
+// own), the transfusion fills their shield and its kills are theirs; the loop is heard from the ship (Sfx's distance rule).
 
 using System.Collections.Generic;
 using GoF2Remake.Data;
@@ -34,8 +37,9 @@ namespace GoF2Remake.Flight
         Transform[] beams;
         float[] acc, sendMs;
         float retargetMs;
-        Target player;
-        Hitpoints playerHp;
+        Target player;      // the beam's owner: the player's ship, or the crew ship carrying it
+        Hitpoints playerHp; // the owner's pools (the transfusion fills its shield)
+        NpcShip crew;       // remake (Data.Crew): the crew ship carrying it, null = the player's
         Traffic traffic;
         AudioSource loop;
 
@@ -48,6 +52,19 @@ namespace GoF2Remake.Flight
                 if (item == null) continue;
                 var b = player.AddComponent<RepairBeam>();
                 b.Setup(item, sort == 41, target, traffic);
+            }
+        }
+
+        /// <summary>Remake (Data.Crew, NpcShip.MakeCrew): a crew pilot's mounted repair / transfusion beam on their ship.</summary>
+        public static void AttachCrew(NpcShip ship, Database db, CrewMember m, Traffic traffic)
+        {
+            foreach (int sort in new[] { 37, 41 })
+            {
+                var item = Crew.Mounted(db, m, sort);
+                if (item == null) continue;
+                var b = ship.gameObject.AddComponent<RepairBeam>();
+                b.crew = ship;
+                b.Setup(item, sort == 41, ship.Target, traffic);
             }
         }
 
@@ -94,9 +111,15 @@ namespace GoF2Remake.Flight
             if (beams != null) foreach (var b in beams) if (b != null) Destroy(b.gameObject);
         }
 
+        /// <summary>The owner may use it now: alive, and a crew pilot flying with their equipment on (NpcShip.CrewGearOn).</summary>
+        bool Working => player.Alive && (crew == null || crew.CrewGearOn);
+
+        /// <summary>The local player's ship in a slot (a crew beam's): healed here, not through the network.</summary>
+        static bool Local(Target t, NpcShip s) => s == null && t != null && t.isPlayer;
+
         bool Candidate(NpcShip s)
         {
-            if (s == null || s.Gone || s.Current != NpcShip.State.Fly || s.Asleep || !s.Target.Alive) return false;
+            if (s == null || s == crew || s.Gone || s.Current != NpcShip.State.Fly || s.Asleep || !s.Target.Alive) return false;
             if ((s.transform.position - transform.position).magnitude / M >= rangeUnits) return false;
             if (transfusion)
                 return s.Target.hostileToPlayer && !s.Target.untargetable && playerHp != null && playerHp.maxShield > 0
@@ -141,11 +164,15 @@ namespace GoF2Remake.Flight
             for (int i = 0; i < slots.Length; i++)
             {
                 // points still owed to another game's ship that leaves the slot go now
-                if (slots[i] != null && ships[i] == null) Send(i, true);
+                if (slots[i] != null && ships[i] == null && !Local(slots[i], null)) Send(i, true);
                 slots[i] = null;
                 ships[i] = null;
             }
-            if (traffic == null || !player.Alive) return;
+            if (traffic == null || !Working) return;
+            // a crew pilot's repair beam: the player's ship is a friendly ship to mend too
+            var p = traffic.Player;
+            if (crew != null && !transfusion && p != null && p.Alive && p.hitpoints != null && p.hitpoints.hull < p.hitpoints.maxHull
+                && (p.transform.position - transform.position).magnitude / M < rangeUnits) Offer(p, null);
             foreach (var s in traffic.Ships) if (Candidate(s)) Offer(s.Target, s);
             foreach (var t in Target.NetShips) if (RemoteCandidate(t)) Offer(t, null);   // empty in single player
         }
@@ -160,13 +187,13 @@ namespace GoF2Remake.Flight
             acc[i] -= whole;
             sendMs[i] = RemoteSendMs;
             if (!t.Alive) return;
-            if (transfusion) t.Damage(whole, false);   // Target.RemoteDamage: the owner takes it as this player's hit
+            if (transfusion) t.Damage(whole, crew != null);   // Target.RemoteDamage: the owner takes it as this player's (crew's) hit
             else t.RemoteHeal?.Invoke(whole);
         }
 
         void Update()
         {
-            float dtMs = Time.deltaTime * 1000f * TimeExtender.PlayerFactor;
+            float dtMs = Time.deltaTime * 1000f * (crew == null ? TimeExtender.PlayerFactor : 1f);
             if (dtMs <= 0f) return;
             retargetMs -= dtMs;
             if (retargetMs < 0f) { retargetMs = RetargetMs; Retarget(); }
@@ -175,7 +202,7 @@ namespace GoF2Remake.Flight
             {
                 var t = slots[i];
                 var s = ships[i];
-                if (t != null && (!player.Alive || !t.Alive || (s != null ? s.Gone || s.Current != NpcShip.State.Fly : !t.isActiveAndEnabled)))
+                if (t != null && (!Working || !t.Alive || (s != null ? s.Gone || s.Current != NpcShip.State.Fly : !t.isActiveAndEnabled)))
                 {
                     slots[i] = t = null;
                     ships[i] = s = null;
@@ -184,7 +211,8 @@ namespace GoF2Remake.Flight
                 if (t == null) { if (beam != null && beam.gameObject.activeSelf) beam.gameObject.SetActive(false); continue; }
                 any = true;
                 float amount = dtMs * (transfusion ? 0.01f : 0.03f) * rate;
-                if (s == null) sendMs[i] -= dtMs;
+                bool local = Local(t, s);
+                if (s == null && !local) sendMs[i] -= dtMs;
                 if (transfusion)
                 {
                     // RepairBeam::update 0xb41c4: it drains and refills only while the shield isn't full (getShieldDamageRate
@@ -194,18 +222,24 @@ namespace GoF2Remake.Flight
                     {
                         acc[i] += amount;
                         if (s == null) Send(i, false);
-                        else while (acc[i] >= 1f && s.Target.Alive) { acc[i] -= 1f; s.Target.Damage(1f, false); }
+                        else while (acc[i] >= 1f && s.Target.Alive)
+                        {
+                            acc[i] -= 1f;
+                            s.Target.Damage(1f, crew != null);
+                            if (crew != null && !s.Target.Alive) crew.CrewBeamKill();   // their kill, as a gun's
+                        }
                         playerHp.shield = Mathf.Min(playerHp.maxShield, playerHp.shield + amount);
                     }
                 }
                 else
                 {
                     acc[i] += amount;   // Player::heal: a fractional accumulator, hull only
-                    if (s == null) Send(i, false);
+                    var hp = s != null ? s.Hp : local ? t.hitpoints : null;
+                    if (hp == null) Send(i, false);
                     else
                     {
                         int whole = (int)acc[i];
-                        if (whole > 0) { acc[i] -= whole; s.Hp.hull = Mathf.Min(s.Hp.maxHull, s.Hp.hull + whole); s.Target.hp = s.Hp.hull; }
+                        if (whole > 0) { acc[i] -= whole; hp.hull = Mathf.Min(hp.maxHull, hp.hull + whole); t.hp = hp.hull; }
                     }
                 }
                 if (beam == null || slots[i] == null) continue;
@@ -216,7 +250,8 @@ namespace GoF2Remake.Flight
                 beam.localScale = new Vector3(1f, 1f, d.magnitude / M);
             }
             if (loop == null) return;
-            if (any && !loop.isPlaying) { loop.volume = 0.7f * Settings.SfxVolume; loop.Play(); }
+            if (any && crew != null) Sfx.Place(loop, transform.position, 0.7f);   // a crew ship's: heard from where it flies
+            if (any && !loop.isPlaying) { if (crew == null) loop.volume = 0.7f * Settings.SfxVolume; loop.Play(); }
             else if (!any && loop.isPlaying) loop.Stop();
         }
     }

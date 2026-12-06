@@ -1,0 +1,18 @@
+{
+  "id": "kroll",
+  "speaker": "terran male Barnaby Kroll",
+  "name": "Barnaby Kroll",
+  "bio": "Started out hauling crates on the Euclades docks and now owns half the freight that moves through Eanya. Keeps every account in an old brass-bound ledger and has never once forgotten a debt.",
+  "greetings": [
+    "Barnaby Kroll, Kroll Freight and Exchange. Sit if you like. I don't extend credit to strangers, but I do hire them.",
+    "Ah, the pilot who came back with my numbers. Debits and credits, pilot. You're starting to show up in the right column.",
+    "There's my best freight. Sit down, the tea's Midorian and it's the only thing they ever paid me for on time.",
+    "Pilot. Good. I've stopped counting how many of my ships you've brought home, and I count everything.",
+    "Partner. Don't look at me like that, I've had the word written in pencil next to your name for weeks.",
+    "My friend. Whatever you're drinking is on the house, and I don't say that. The ledger will be furious."
+  ],
+  "listIntro": "Here's what's on the books. Every job has a price, and most of them have a discount. These don't.",
+  "noJobs": "Nothing on the ledger for you today. Markets are quiet, which in my experience means somebody is planning something.",
+  "busy": "You're already carrying one of my jobs. One entry at a time, pilot. Close it out, then we talk.",
+  "farewell": "Fly safe. Cargo can be replaced. Good pilots are a terrible investment to lose."
+}

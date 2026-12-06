@@ -103,13 +103,13 @@ namespace GoF2Remake.UI
                 if (hangar.Storage && hangar.TransferTo == null)
                 {
                     // Remake: the Kaamo Club VIP Card, for sale at the top of the Store (HangarWindowKaamoVip).
-                    if (KaamoClub.VipForSale) AddRow(new Row { kind = RowKind.VipCard });
+                    if (ValkyrieCard ? Valkyrie.VipForSale : KaamoClub.VipForSale) AddRow(new Row { kind = RowKind.VipCard });
                     // Station::getShips(108): the parked hulls (remake: in the Ships tab with the free UI tools).
                     if (!VipTools)
                     {
-                        if (Session.KaamoShips.Count > 0) AddHeader(T(173));
-                        for (int i = 0; i < Session.KaamoShips.Count; i++)
-                            AddRow(new Row { kind = RowKind.StoredShip, ship = Session.KaamoShips[i].ship, equipment = i });
+                        if (KaamoClub.Ships.Count > 0) AddHeader(T(173));
+                        for (int i = 0; i < KaamoClub.Ships.Count; i++)
+                            AddRow(new Row { kind = RowKind.StoredShip, ship = KaamoClub.Ships[i].ship, equipment = i });
                     }
                 }
                 else if (hangar.Stock.ships.Count > 0)
@@ -386,7 +386,7 @@ namespace GoF2Remake.UI
                 }
                 case RowKind.StoredShip:
                 {
-                    var stored = Session.KaamoShips[row.equipment];
+                    var stored = KaamoClub.Ships[row.equipment];
                     tex = ItemInfo.ShipIcon(row.ship);
                     name.text = ItemInfo.TaggedShipName(row.ship);
                     subText.text = ItemInfo.ShipRaceText(row.ship) + (stored.mods.Count > 0 ? "  (+)" : "");

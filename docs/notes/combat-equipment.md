@@ -72,7 +72,8 @@ Research: `Reference/research/combat_equipment.md`. All equipment is looked up b
   end in server time and its length), and their copy takes no hits meanwhile (`Target.invulnerable`).
 - **Time extender** (184): the fast-forward slot shows its clock outside the autopilot (touch), or X / left stick press:
   15 s (attr 42) of world ×0.3 (`Time.timeScale`, `Navigation.ApplyTimeScale`) with the player's own updates (flight,
-  chase camera, guns, cloak, beams) at ×0.7 (`TimeExtender.PlayerFactor`), sounds pitched down, sound 1120
+  chase camera, guns, cloak, beams, and passive recovery: shield regen, repair bot, emergency bubble, injector, #377;
+  `PlayerHealth.Tick`, gamma stays on the world's ×0.3) at ×0.7 (`TimeExtender.PlayerFactor`), sounds pitched down, sound 1120
   TimeShift_Start, 1119 TimeShift_01b at the end; tap again ends it; 30 s cooldown (attr 43), then the icon flashes.
   Cinematics, jumps and death cancel it. Not in multiplayer (`TimeExtender.Attach`: the shared world can't slow for one
   player), where it isn't obtainable either (`Shop.NotInSession`: no shop, loot, crate, armory, bar seller or Purchase
@@ -87,7 +88,8 @@ Research: `Reference/research/combat_equipment.md`. All equipment is looked up b
   hit), a friendly one (a squadmate, a friendly NPC another game runs) healed through its owner (`Target.RemoteHeal`:
   `NetProxy.HealUpRpc` / `NetPlayer.HealUpRpc`, the server checks the orbit, a squadmate for a player, the amount and the
   rate), whole points every 250 ms; their real max hull (`Target.netMaxHull`) keeps the most-damaged pick right. The beam
-  is drawn only in the beam owner's game.
+  is drawn only in the beam owner's game. A crew pilot's beams are the same component on their ship (`RepairBeam.AttachCrew`,
+  "Their equipment" in bar-and-freelance.md).
 - **Missile defense** (remake, for mods: EVERSPACE 2's Missile Defense System, the user's idea; `Flight.PointDefense`,
   items.json stat `missileDefense`, attr 131, a reach in game units, on any mounted item, `PointDefense.ReachUnits`):
   the ship's auto turrets (`PlayerTurret.DefenseAim`, before `AutoAim`) turn to the nearest homing missile flying at the
@@ -363,4 +365,7 @@ from a fresh timer, at normal shield speed.
 Ketar repairs one hull point every 600 ms and two armor points every 1000 ms. Ketar II uses 420 and
 700 ms. Both clocks run while the ship is alive, including when the pools are full. An armor tick
 is spent if the hull is still damaged. If both ticks fall at the same instant, hull repair happens first.
+Remake (2026-12-01, a player's request): an item's `repairHullMs` / `repairArmorMs` (attrs 146 / 147) replace those
+intervals, and a shield injector's `injectorRate` (148, shield points a second) its 0.15 a ms (`PlayerHealth.RepairRates` /
+`InjectorRefill`, the crew's gear too); unset = the original's. The item details' repair rows follow them.
 The EditMode fixture `HitpointsTests` covers frame partitions, long frames and simultaneous ticks.

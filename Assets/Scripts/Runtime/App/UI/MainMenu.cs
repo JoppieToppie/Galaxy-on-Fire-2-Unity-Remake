@@ -91,7 +91,7 @@ namespace GoF2Remake.UI
             return rows;
         }
 
-        Button resumeButton, newGameButton, coopButton, multiplayerButton, loadButton, optionsButton, modsButton, aboutButton, debugButton, exitButton;
+        Button resumeButton, newGameButton, coopButton, multiplayerButton, loadButton, optionsButton, extrasButton, debugButton, exitButton;
         ModBrowser modBrowser;
         VisualElement updateRow;
         Button updateButton;
@@ -693,6 +693,16 @@ namespace GoF2Remake.UI
                 openPanel.schedule.Execute(() => Select(from)).ExecuteLater(60);
                 return;
             }
+            // Mods, Movie mode and About go back to Extras (asked for 2026-12-02: the three under one button).
+            string[] extras = { "modsHubPanel", "moviePanel", "aboutPanel" };
+            for (int i = 0; i < extras.Length && panels.ContainsKey("extrasPanel"); i++)
+                if (panels.TryGetValue(extras[i], out var ep) && openPanel == ep)
+                {
+                    var from = extrasChoices[i];
+                    OpenPanel("extrasPanel");
+                    openPanel.schedule.Execute(() => Select(from)).ExecuteLater(60);
+                    return;
+                }
             var closing = openPanel;
             HidePanel(closing);
             if (closing == panels["optionsPanel"]) Settings.EndStaging();
@@ -707,7 +717,7 @@ namespace GoF2Remake.UI
                 : closing == panels["loadPanel"] ? loadButton
                 : closing == panels["optionsPanel"] ? optionsButton
                 : closing == panels["multiplayerPanel"] ? (coopPanelMode ? coopButton : multiplayerButton)
-                : panels.TryGetValue("modsPanel", out var mp) && closing == mp || panels.TryGetValue("modsHubPanel", out var mh) && closing == mh ? modsButton : aboutButton;
+                : extrasButton;
             Select(target);
         }
 
@@ -739,6 +749,8 @@ namespace GoF2Remake.UI
 
         ModBuilderProjects modProjects;
         Button modsHubBrowser, modsHubBuilder;
+        /// <summary>The Extras panel's choices: Mods, Movie mode, About (Back goes to the one it came from).</summary>
+        Button[] extrasChoices;
 
         // ---- multiplayer (remake-only MVP, NetGame: host or join by address, one shared orbit) ----
 
@@ -782,15 +794,13 @@ namespace GoF2Remake.UI
         /// left, the cheat toggles on the right.</summary>
         VisualElement debugMissionFocus, debugCheatFocus;   // where the focus was in each Debug column (OnNavigate)
 
-        /// <summary>Resume and Debug both shown (every row, eight): the column moves up so Exit stays clear of the version
-        /// text and its tap zone at the bottom left (.main-column--full).</summary>
+        /// <summary>Resume or Debug shown or hidden: the numbers again, and the hero row (GoF2Common "ranked menu lists") is
+        /// Resume with a save, Start New Game without one.</summary>
         void UpdateColumnFit()
         {
             RefreshMenuNumbers();
-            if (mainColumn == null) return;
             bool resume = resumeButton != null && !resumeButton.ClassListContains("menu-button--gone");
-            bool debug = debugButton != null && !debugButton.ClassListContains("menu-button--gone");
-            mainColumn.EnableInClassList("main-column--full", resume && debug);
+            newGameButton?.EnableInClassList("list-hero", !resume);
         }
 
         string menuNumbersKey;
@@ -950,6 +960,8 @@ namespace GoF2Remake.UI
                 InputGlyph.SetText(root.Q<Button>("dialogYes"), Localization.Get(134).UiCaps());
             }
             if (dialogField != null) dialogField.style.display = StyleKeyword.Null;
+            var dialogFace = root.Q("dialogFace");   // the pilot prompt's (MainMenuMultiplayer.AskPilot)
+            if (dialogFace != null) dialogFace.style.display = StyleKeyword.Null;
             root.Q("dialogProgress")?.RemoveFromClassList("dialog-progress--shown");   // the updater's (MainMenuUpdate)
             dialog.RemoveFromClassList("dialog-backdrop--shown");
             dialogYes = dialogNo = null;

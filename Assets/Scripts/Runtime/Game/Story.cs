@@ -126,6 +126,20 @@ namespace GoF2Remake.Data
         /// <summary>Status::dlc1Won: index &gt; 83.</summary>
         public static bool Dlc1Won => Index >= Dlc1WonIndex;
 
+        /// <summary>ModStation::OnInitialize 0xe8080 sets ModStation+0xd4, which skips the docking fine, for the Supernova
+        /// story: Katashun (0x78) on 0x62 / 100, B'akrram (0x3a) on 0x8a, Bak S'ondorr (0x7e) on 0x78, Var Hastra (0x4e) on
+        /// 0x8d, anywhere in the supernova system (Status::inSupernovaSystem: system 0x1b before 0x9e) and on
+        /// Globals::enterSpaceLounge (only MGame::OnTouchEnd 0x6e sets it: step 110 docks at Thynome, 10).</summary>
+        public static bool SkipsDockingFine(int station, int system)
+        {
+            if (Session.FreePlay) return false;
+            int i = Index;
+            return (station == 120 && (i == 98 || i == 100)) || (station == 58 && i == 138) || (station == 126 && i == 120)
+                || (station == 78 && i == 141) || (system == 27 && i < 158)
+                // shortcut: the remake has no enterSpaceLounge flag, so any docking at Thynome during step 110 counts.
+                || (station == 10 && i == 110);
+        }
+
         /// <summary>Status::resetGame: index 0, the prologue mission (Mission(4, 0, 78)).</summary>
         public static void StartNewGame(int index = 0)
         {
@@ -170,6 +184,8 @@ namespace GoF2Remake.Data
                     Session.LaunchedFromStation = Session.ArrivedByTravel = false;
                     return "Space";   // module 2: the prologue
             }
+            // startValkyrie / startSupernova: Status::setCredits(0) after the advance (step 45's 40 000 is not kept).
+            Session.Credits = 0;
             return "Station";
         }
 
@@ -260,9 +276,10 @@ namespace GoF2Remake.Data
                 case StoryType.DockedAny:
                 case StoryType.Dock: return c.docked && atTarget;
                 // Index 143: the Chromo Plasma also counts while it waits at the target as a finished blueprint product
-                // (Status+0x1c), docked or in the target's orbit.
+                // (Status+0x1c), in the target's orbit only (missionCompleted's 0x8f branch: not docked). Docked,
+                // checkPendingProducts moves it to the hold first (CheckPendingProducts) and the hold's one completes it.
                 case StoryType.Purchase:
-                    if (Index == 143 && atTarget && Session.PendingProducts.Exists(p => p.item == m.goodsItem && p.station == m.station)) return true;
+                    if (Index == 143 && !c.docked && atTarget && Session.PendingProducts.Exists(p => p.item == m.goodsItem && p.station == m.station)) return true;
                     return c.docked && atTarget && CargoOf(m.goodsItem) >= m.goodsAmount;
                 // Remake co-op (CoopCampaign): the crew's missions since the step began (its value is the count to reach).
                 case StoryType.FreelanceCount: return CoopCampaign.Active ? CoopCampaign.CrewMissions >= m.value : Session.FreelanceCompleted >= m.value;
@@ -450,7 +467,12 @@ namespace GoF2Remake.Data
                 case 24: Session.VoidInvasionSystem = 9; Session.VoidInvasionStation = 48; break;
                 case 25: Session.Unsaleable.Add(131); break;                            // Alien Remains
                 case 26: Session.VoidInvasionSystem = Session.VoidInvasionStation = -1; break;
-                case 28: Session.VoidInvasionSystem = 18; Session.VoidInvasionStation = 91; break;
+                case 28:
+                    Session.VoidInvasionSystem = 18; Session.VoidInvasionStation = 91;
+                    // Remake fix: step 27's hand-over (OnDocked) frees the Alien Remains only when docking there; a co-op
+                    // catch-up advances past 27 without docking, which left every Alien Remains unsaleable for good.
+                    Session.Unsaleable.Remove(131);
+                    break;
                 case 34: Shop.RemoveFromCargo(164, 50); Blueprints.UnlockFromStory(db, n); break;   // the Void Crystals -> the Khador blueprint
                 case 58: Blueprints.UnlockFromStory(db, n); RestoreOwnShip(); break;              // Liberator; the own ship back
                 case 72:   // case 0x47: the Disruptor blueprint (0xb7) unlocked and a Void Essence (175) in the hold (Ship::addCargo),

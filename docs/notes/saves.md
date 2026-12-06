@@ -19,6 +19,12 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   Resume loads the newest slot, Load lists the slots with the original's preview fields; game over reloads slot 0.
   Manual saves: the station's system menu (Menu 172 via the Menu button, Esc on the main view or the controller's Menu:
   Save game 30 with the slot list, slot 0 refused with 487, overwrite asks 49, then 50; Back to Main Menu 522 / 523).
+- **Auto-save history** (remake, 2026-12-01, Discord: saves lost to crashes while writing): before slot 0 is written over,
+  its file is copied to `Saves/Autosaves/autosave_<time>.json`, the newest `SaveGame.AutoSaveHistoryCount` (5) kept
+  (`KeepAutoSaveHistory`, `AutoSaveHistory`, `PreviewFile`, `LoadFile`); not for a Hardcore save. The main menu's Load list
+  shows them under the slots as "Older auto-save · <time>" rows (`MainMenu.AddAutoSaveHistory`; not in the co-op picker);
+  loading one plays on and the next docking writes slot 0. Local only: the save folder sync and save export leave them
+  out. `SaveGameTests.TheLastAutoSavesAreKeptAndLoad`.
 - **The co-op campaign's host** (2026-11-01, `SaveGame.HostSaves`; docs/notes/multiplayer-coop.md "Persistence"): the one
   session game that saves into the slots. The host continues a slot or starts a new game; while the session runs it
   auto-saves on docking, the station's Save game is there, and leaving docked saves slot 0, each save under the slot's own
@@ -109,8 +115,11 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   Hardcore flag and run ID. Hardcore allows only the docking auto-save, and death deletes that run's saves
   unless a respawn rule applies. Medals are selected in Game Options and default on. A save without medals
   shows “No medals” after the economy, separated by a comma.
-- **Campaign rules**: each new save records its Kaamo upgrade limit and VIP rule, plus a bit mask for
-  Tutorials, Blueprint Autocomplete, Cloak Bay and the four independent Remake Options. An older save
+- **Campaign rules**: each new save records its Kaamo upgrade limit and VIP rule, plus the game's rules by name
+  (`SaveData.gameRules`, "capitalShips,crew": `Data.RuleSet`, `SavedGameRules`' names; since 2026-12-01, the user's
+  "dont use a number, use tags"; `savedGameRules` 1). A save from before kept them as a bit mask in `savedGameRules`
+  (one plus the mask), read by `SavedGameRules.FromLegacyMask` (its frozen bit table, never extended; test
+  `RuleSetTests`). Never rename a rule's name: saves know it by that. An older save
   without that mask imports the former local preferences when loaded and records them on its next save.
   Old slots without Kaamo rule fields also import the former stacking limit and VIP purchase availability.
   The retired Always on setting becomes Buy at the club. Purchased cards and fitted upgrades remain saved.

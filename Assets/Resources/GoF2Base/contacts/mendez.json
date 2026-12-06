@@ -1,0 +1,18 @@
+{
+ "id": "mendez",
+ "speaker": "terran male Colonel Drago Mendez",
+ "name": "Colonel Drago Mendez",
+ "bio": "Former Terran navy colonel who held Dima for eleven days against orders, was thrown out for it, and founded the Lancers of Festus with the survivors. He chews a cigar he has never lit and keeps a ledger with the name of every Lancer he has lost.",
+ "greetings": [
+  "You're not one of mine. Sit, if you want. Talk if you have to. I'm counting chairs, not friends.",
+  "The pilot from the beacon. Okafor says you fly straight. Okafor doesn't say that about anybody.",
+  "Lancer. Sit down. The coffee's terrible and the contracts are worse, but they pay.",
+  "There you are. I kept your chair. Don't make me cross a name out of the ledger tonight.",
+  "Partner. The company's books, the company's fleet, the company's headaches. Half of them are yours now, whether you like it or not.",
+  "Drago. Just Drago, from you. Sit. I'll even pour the good bottle, and I don't pour that for colonels."
+ ],
+ "listIntro": "Contracts on the table. Read them, pick one, sign. Lancer rule number two: you get paid when the job's done, not before.",
+ "noJobs": "Nothing on the table today. Even wars take a breather. Go fly something, and come back when the boards light up.",
+ "busy": "You already signed one of mine. A contract's a contract. Finish it, then we talk.",
+ "farewell": "Fly straight, come back whole. I hate buying ink for the ledger."
+}

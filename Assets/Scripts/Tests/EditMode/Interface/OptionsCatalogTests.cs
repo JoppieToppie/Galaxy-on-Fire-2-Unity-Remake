@@ -295,7 +295,7 @@ namespace GoF2Remake.Tests
         public void SaveRulesAreAbsentFromTheGeneralOptions()
         {
             var all = OptionsCatalog.All();
-            foreach (string id in new[] { "difficulty", "kaamoStacking", "kaamoVip", "pirateEvents", "capitalShips", "derelictWrecks", "khadorSlipstream", "cloakBay", "blueprintAutocomplete", "tutorialHints" })
+            foreach (string id in new[] { "difficulty", "kaamoStacking", "kaamoVip", "randomEvents", "capitalShips", "derelictWrecks", "khadorSlipstream", "gateTraffic", "cloakBay", "blueprintAutocomplete", "tutorialHints" })
                 Assert.IsFalse(all.Any(o => o.id == id), id);
         }
         [Test]
@@ -334,7 +334,7 @@ namespace GoF2Remake.Tests
         {
             // OptionDef.volume, not the page: a row built by hand (the photo panel) leaves the page at Sound, its default.
             var volumes = OptionsCatalog.All().Where(o => o.volume).Select(o => o.id).OrderBy(x => x).ToList();
-            CollectionAssert.AreEqual(new[] { "master", "music", "sfx", "voice" }, volumes);
+            CollectionAssert.AreEqual(new[] { "master", "music", "sfx", "voice", "voiceChatVolume", "voiceMicVolume" }, volumes);
             Assert.IsFalse(new OptionDef { kind = OptionKind.Slider }.volume, "a slider built by hand has none");
         }
 

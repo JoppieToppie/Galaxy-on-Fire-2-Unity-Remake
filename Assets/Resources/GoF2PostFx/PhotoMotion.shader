@@ -7,8 +7,8 @@
 //   velocity    full size: the screen half-motion in pixels (xy), the eye depth (z)
 //   tile max    a tile's longest half-motion (_Tile pixels a side)
 //   neighbour   the longest of the 3 x 3 tiles around
-//   gather      32 samples along the neighbourhood's motion, weighted so a sharp foreground (the ship in the orbit) keeps
-//               its edge while what streaks behind it doesn't smear it, and a streaking ship smears over what lies behind
+//   gather      _Samples (8-128, the photo tools' Samples) along the neighbourhood's motion, weighted so a sharp
+//               foreground (the ship in the orbit) keeps its edge while what streaks behind it doesn't smear it, and a streaking ship smears over what lies behind
 Shader "Hidden/GoF2/PhotoMotion"
 {
     SubShader
@@ -22,7 +22,6 @@ Shader "Hidden/GoF2/PhotoMotion"
         #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Random.hlsl"
 
         #define MAX_SPHERES 32
-        #define SAMPLES 32
 
         TEXTURE2D_X_FLOAT(_DepthTex);
         TEXTURE2D_X_FLOAT(_VelocityTex);
@@ -35,6 +34,7 @@ Shader "Hidden/GoF2/PhotoMotion"
         float4 _Size;                     // the scene's width, height, the tiles' columns, rows
         float _Tile;                      // pixels a tile side, also the longest half-motion
         float _TileStride;                // the tile max reads every n-th pixel
+        float _Samples;                   // the gather's samples along the streak
 
         // ---- velocity -----------------------------------------------------------------------------------------------
 
@@ -130,9 +130,10 @@ Shader "Hidden/GoF2/PhotoMotion"
             float weight = 1.0 / lenX;
             float3 sum = scene.rgb * weight;
             float jitter = InterleavedGradientNoise(px, 0) - 0.5;
-            [loop] for (int i = 0; i < SAMPLES; i++)
+            int count = max(1, (int)_Samples);
+            [loop] for (int i = 0; i < count; i++)
             {
-                float t = lerp(-1.0, 1.0, (i + 0.5 + jitter) / SAMPLES);
+                float t = lerp(-1.0, 1.0, (i + 0.5 + jitter) / count);
                 float2 at = px + vn * t;
                 if (any(at < 0.0) || any(at >= _Size.xy)) continue;
                 float4 vy = LOAD_TEXTURE2D_X(_VelocityTex, (int2)at);

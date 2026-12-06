@@ -81,5 +81,158 @@
             "volatileDamping": 60
         },
         "icon": "icons/karuuk.png"
+    },
+    {
+        // The cargo spoofer (a Discord suggestion, 2026-12-01 "Cargo protection"; Data.CargoSpoof): a seatless cabin like the
+        // Ka'ruuk with cargoSpoof, the chance a customs scan is fooled; other players' scanners read Basic Food. Sold only in
+        // Dangerous systems (Shop.GenerateItems).
+        "id": "cargo_spoofer",
+        "base": 91,
+        "name": {
+            "en": "Masquerade Mk I",
+            "de": "Masquerade Mk I",
+            "fr": "Masquerade Mk I",
+            "es": "Masquerade Mk I",
+            "it": "Masquerade Mk I",
+            "pt": "Masquerade Mk I",
+            "pl": "Masquerade Mk I",
+            "ru": "Masquerade Mk I",
+            "nl": "Masquerade Mk I",
+            "ko": "Masquerade Mk I",
+            "zh": "Masquerade Mk I",
+            "hi": "Masquerade Mk I",
+            "ar": "ماسكريد Mk I",
+            "ja": "マスカレード Mk I"
+        },
+        "description": {
+            "en": "A transponder mask wired into the cargo bay's sensor plates: any scan of the hold reads back a dull, perfectly legal manifest of Basic Food, tonne for tonne. Other pilots' scanners never see through it; a customs officer with a sharp eye now and then does. Sold under the counter where the patrols seldom come.",
+            "de": "Eine Transpondermaske, verdrahtet mit den Sensorplatten des Frachtraums: Jeder Scan des Laderaums liefert eine langweilige, völlig legale Ladeliste mit Einfache Nahrung, Tonne für Tonne. Die Scanner anderer Piloten durchschauen sie nie; ein Zollbeamter mit scharfem Blick hin und wieder schon. Verkauft unter der Ladentheke, wo selten eine Patrouille vorbeikommt.",
+            "fr": "Un masque de transpondeur relié aux plaques de capteurs de la soute : tout scan de la cale renvoie un manifeste terne et parfaitement légal d'Aliment ordinaire, tonne pour tonne. Les scanners des autres pilotes n'y voient jamais clair ; un douanier à l'œil aiguisé, de temps en temps. Vendu sous le comptoir, là où les patrouilles passent rarement.",
+            "es": "Una máscara de transpondedor conectada a las placas de sensores de la bodega: cualquier escaneo de la carga devuelve un manifiesto aburrido y perfectamente legal de Alimento básico, tonelada por tonelada. Los escáneres de otros pilotos nunca ven a través de ella; un agente de aduanas con buen ojo, de vez en cuando. Se vende bajo el mostrador, donde las patrullas rara vez llegan.",
+            "it": "Una maschera per transponder collegata alle piastre dei sensori della stiva: qualsiasi scansione del carico restituisce un noioso manifesto, perfettamente legale, di Cibi ordinari, tonnellata per tonnellata. Gli scanner degli altri piloti non ci vedono mai attraverso; un doganiere dall'occhio attento, ogni tanto sì. Venduta sottobanco, dove le pattuglie passano di rado.",
+            "pt": "Uma máscara de transponder ligada às placas de sensores do compartimento de carga: qualquer varredura do porão devolve um manifesto monótono e perfeitamente legal de Comida básica, tonelada por tonelada. Os scanners dos outros pilotos nunca a atravessam; um fiscal da alfândega de olho atento, de vez em quando, sim. Vendida por baixo do balcão, onde as patrulhas raramente aparecem.",
+            "pl": "Maska transpondera podłączona do płyt czujników ładowni: każdy skan ładowni zwraca nudny, całkowicie legalny manifest z Jedzeniem, tona w tonę. Skanery innych pilotów nigdy jej nie przejrzą; celnik o bystrym oku od czasu do czasu tak. Sprzedawana spod lady tam, gdzie patrole rzadko zaglądają.",
+            "ru": "Маска транспондера, подключённая к сенсорным пластинам грузового отсека: любое сканирование трюма возвращает скучную и совершенно законную декларацию на Продукты питания, тонна в тонну. Сканеры других пилотов никогда её не раскусят; таможенник с острым глазом иногда раскусит. Продаётся из-под прилавка там, где патрули бывают редко.",
+            "nl": "Een transpondermasker dat aan de sensorplaten van het vrachtruim is gekoppeld: elke scan van het ruim geeft een saai, volkomen legaal manifest van Basisvoedsel terug, ton voor ton. De scanners van andere piloten zien er nooit doorheen; een douanier met een scherp oog af en toe wel. Verkocht onder de toonbank, waar de patrouilles zelden komen.",
+            "ko": "화물칸의 센서 판에 연결된 트랜스폰더 위장 장치. 화물칸을 스캔하면 톤 단위까지 똑같은, 지루하고 완벽하게 합법적인 기초식품 적하 목록이 나온다. 다른 조종사의 스캐너는 결코 속임수를 꿰뚫지 못하지만, 눈썰미 좋은 세관원은 가끔 알아챈다. 순찰대가 좀처럼 오지 않는 곳에서 몰래 팔린다.",
+            "zh": "一种接入货舱传感器板的应答器伪装装置：对货舱的任何扫描都会返回一份乏味且完全合法的普通食品货单，吨数分毫不差。其他飞行员的扫描仪永远看不穿它；眼尖的海关官员偶尔能识破。在巡逻队很少光顾的地方私下出售。",
+            "hi": "कार्गो बे की सेंसर प्लेटों से जुड़ा एक ट्रांसपोंडर मुखौटा: होल्ड का कोई भी स्कैन टन-दर-टन Basic Food की एक नीरस, पूरी तरह कानूनी सूची लौटाता है। दूसरे पायलटों के स्कैनर इसे कभी नहीं भेद पाते; तेज़ नज़र वाला कोई सीमा-शुल्क अधिकारी कभी-कभार भेद लेता है। वहाँ चोरी-छिपे बिकता है जहाँ गश्ती दल कम ही आते हैं।",
+            "ar": "قناع لجهاز الإرسال موصول بألواح المستشعرات في عنبر الشحن: أي مسح للعنبر يعيد بيان شحن مملًّا وقانونيًا تمامًا من تغذية بسيطة، طنًّا بطن. لا تكشفه ماسحات الطيارين الآخرين أبدًا؛ أما موظف الجمارك ذو العين الحادة فيكشفه بين حين وآخر. يُباع من تحت الطاولة حيث نادرًا ما تمر الدوريات.",
+            "ja": "貨物室のセンサープレートに配線されたトランスポンダー偽装装置。貨物室をスキャンすると、トン数まで一致した、退屈で完全に合法な基本の食べ物の積荷目録が返ってくる。他のパイロットのスキャナーには決して見破られないが、目の鋭い税関職員にはときどき見抜かれる。巡回がめったに来ない場所で、こっそり売られている。"
+        },
+        "techLevel": 4,
+        "occurrence": 20,
+        "price": [
+            18000,
+            19800
+        ],
+        "stats": {
+            "cabinSize": 0,
+            "cargoSpoof": 85
+        }
+    },
+    {
+        "id": "cargo_spoofer_mk2",
+        "base": 91,
+        "name": {
+            "en": "Masquerade Mk II",
+            "de": "Masquerade Mk II",
+            "fr": "Masquerade Mk II",
+            "es": "Masquerade Mk II",
+            "it": "Masquerade Mk II",
+            "pt": "Masquerade Mk II",
+            "pl": "Masquerade Mk II",
+            "ru": "Masquerade Mk II",
+            "nl": "Masquerade Mk II",
+            "ko": "Masquerade Mk II",
+            "zh": "Masquerade Mk II",
+            "hi": "Masquerade Mk II",
+            "ar": "ماسكريد Mk II",
+            "ja": "マスカレード Mk II"
+        },
+        "description": {
+            "en": "The Masquerade as the smugglers of Loma rebuilt it: the forged manifest now comes with seals, stamps and a believable history, so even a seasoned customs officer rarely looks twice. Other pilots' scanners read only Basic Food. Sold under the counter where the patrols seldom come.",
+            "de": "Die Masquerade, wie die Schmuggler von Loma sie umgebaut haben: Die gefälschte Ladeliste kommt jetzt mit Siegeln, Stempeln und einer glaubwürdigen Vorgeschichte, sodass selbst ein erfahrener Zollbeamter kaum je zweimal hinsieht. Die Scanner anderer Piloten lesen nur Einfache Nahrung. Verkauft unter der Ladentheke, wo selten eine Patrouille vorbeikommt.",
+            "fr": "Le Masquerade tel que les contrebandiers de Loma l'ont refait : le faux manifeste s'accompagne désormais de sceaux, de tampons et d'un historique crédible, si bien que même un douanier chevronné y regarde rarement à deux fois. Les scanners des autres pilotes ne lisent qu'Aliment ordinaire. Vendu sous le comptoir, là où les patrouilles passent rarement.",
+            "es": "El Masquerade tal como lo rehicieron los contrabandistas de Loma: el manifiesto falsificado viene ahora con sellos, timbres y un historial creíble, así que incluso un agente de aduanas veterano rara vez mira dos veces. Los escáneres de otros pilotos solo leen Alimento básico. Se vende bajo el mostrador, donde las patrullas rara vez llegan.",
+            "it": "Il Masquerade come lo hanno rifatto i contrabbandieri di Loma: il manifesto falso ora ha sigilli, timbri e una storia credibile, così perfino un doganiere esperto raramente guarda due volte. Gli scanner degli altri piloti leggono solo Cibi ordinari. Venduto sottobanco, dove le pattuglie passano di rado.",
+            "pt": "O Masquerade como os contrabandistas de Loma o refizeram: o manifesto falsificado agora vem com selos, carimbos e um histórico convincente, de modo que até um fiscal experiente raramente olha duas vezes. Os scanners dos outros pilotos leem apenas Comida básica. Vendido por baixo do balcão, onde as patrulhas raramente aparecem.",
+            "pl": "Masquerade przerobiony przez przemytników z Lomy: sfałszowany manifest ma teraz pieczęcie, stemple i wiarygodną historię, więc nawet doświadczony celnik rzadko przygląda mu się drugi raz. Skanery innych pilotów widzą tylko Jedzenie. Sprzedawany spod lady tam, gdzie patrole rzadko zaglądają.",
+            "ru": "Masquerade в переделке контрабандистов из Loma: поддельная декларация теперь снабжена печатями, штампами и правдоподобной историей, так что даже опытный таможенник редко присматривается дважды. Сканеры других пилотов видят только Продукты питания. Продаётся из-под прилавка там, где патрули бывают редко.",
+            "nl": "De Masquerade zoals de smokkelaars van Loma hem ombouwden: het vervalste manifest heeft nu zegels, stempels en een geloofwaardige voorgeschiedenis, zodat zelfs een doorgewinterde douanier zelden twee keer kijkt. De scanners van andere piloten lezen alleen Basisvoedsel. Verkocht onder de toonbank, waar de patrouilles zelden komen.",
+            "ko": "Loma의 밀수꾼들이 다시 만든 Masquerade. 위조 적하 목록에 이제 봉인과 도장, 그럴듯한 이력까지 붙어 있어 노련한 세관원조차 다시 들여다보는 일이 드물다. 다른 조종사의 스캐너에는 기초식품만 보인다. 순찰대가 좀처럼 오지 않는 곳에서 몰래 팔린다.",
+            "zh": "经 Loma 走私者改造的 Masquerade：伪造的货单如今附有封签、印章和一段可信的来历，就连老练的海关官员也很少多看一眼。其他飞行员的扫描仪只能读到普通食品。在巡逻队很少光顾的地方私下出售。",
+            "hi": "Loma के तस्करों द्वारा दोबारा बनाया गया Masquerade: जाली सूची अब मुहरों, ठप्पों और एक भरोसेमंद इतिहास के साथ आती है, इसलिए अनुभवी सीमा-शुल्क अधिकारी भी शायद ही दोबारा देखता है। दूसरे पायलटों के स्कैनर केवल Basic Food पढ़ते हैं। वहाँ चोरी-छिपे बिकता है जहाँ गश्ती दल कम ही आते हैं।",
+            "ar": "ماسكريد كما أعاد مهرّبو \"Loma\" صنعه: بيان الشحن المزوّر يأتي الآن بأختام وطوابع وتاريخ مقنع، فحتى موظف الجمارك المتمرّس نادرًا ما ينظر مرتين. ماسحات الطيارين الآخرين لا تقرأ سوى تغذية بسيطة. يُباع من تحت الطاولة حيث نادرًا ما تمر الدوريات.",
+            "ja": "Lomaの密輸業者が作り直したマスカレード。偽造された積荷目録には封印と印章、もっともらしい来歴まで付いており、熟練の税関職員でさえ二度見することはまずない。他のパイロットのスキャナーには基本の食べ物しか映らない。巡回がめったに来ない場所で、こっそり売られている。"
+        },
+        "techLevel": 8,
+        "occurrence": 10,
+        "price": [
+            96000,
+            105600
+        ],
+        "stats": {
+            "cabinSize": 0,
+            "cargoSpoof": 95
+        }
+    },
+    {
+        // The beta's bra launchers (Pulseflect / Retropulse, offered by lounge visitors before patch 1.5.1, wiki "Glitches";
+        // the Discord's "Add the exploding bra" suggestion): a pink bra out of the nose that homes on the nearest ship,
+        // friend or foe (seekNearest), the tractor beam's loop sounding while it flies, going off on contact. The
+        // Pulseflect's numbers (tech level 3, damage 235, loading 1200 ms, magnitude 15000, 517 Cr); speed and range the
+        // Edo's (the beta's were 0). Occurrence 1: a lounge seller's rare find, almost never in a shop.
+        "id": "exploding_bra",
+        "base": 36,
+        "name": {
+            "en": "Exploding Bra",
+            "de": "Explodierender BH",
+            "fr": "Soutien-gorge explosif",
+            "es": "Sujetador explosivo",
+            "it": "Reggiseno esplosivo",
+            "pt": "Sutiã Explosivo",
+            "pl": "Wybuchowy biustonosz",
+            "ru": "Взрывной бюстгальтер",
+            "nl": "Exploderende beha",
+            "ko": "폭발하는 브래지어",
+            "zh": "爆炸胸罩",
+            "hi": "विस्फोटक ब्रा",
+            "ar": "حمالة صدر متفجرة",
+            "ja": "爆発ブラ"
+        },
+        "description": {
+            "en": "A prototype that slipped out of a weapons lab before anyone could stop it. Launched from the nose, the bra goes for whichever ship is nearest, friend or foe, humming like a tractor beam, and explodes on contact. Choose your moment well, and your distance from your wingmen. Not machine washable. One size fits all.",
+            "de": "Ein Prototyp, der aus einem Waffenlabor entwischt ist, bevor ihn jemand aufhalten konnte. Aus dem Bug gestartet, steuert der BH auf das nächste Schiff zu, ob Freund oder Feind, summend wie ein Traktorstrahl, und explodiert bei Berührung. Wähle deinen Moment gut, und deinen Abstand zu deinen Flügelmännern. Nicht maschinenwaschbar. Einheitsgröße.",
+            "fr": "Un prototype échappé d'un laboratoire d'armement avant que quiconque puisse l'arrêter. Lancé depuis le nez, le soutien-gorge fonce vers le vaisseau le plus proche, ami ou ennemi, en bourdonnant comme un rayon tracteur, et explose au contact. Choisissez bien votre moment, et votre distance avec vos ailiers. Ne passe pas en machine. Taille unique.",
+            "es": "Un prototipo que se escapó de un laboratorio de armas antes de que nadie pudiera detenerlo. Lanzado desde el morro, el sujetador va a por la nave más cercana, amiga o enemiga, zumbando como un rayo tractor, y explota al contacto. Elige bien el momento, y la distancia a tus escoltas. No lavar a máquina. Talla única.",
+            "it": "Un prototipo sfuggito a un laboratorio di armi prima che qualcuno potesse fermarlo. Lanciato dal muso, il reggiseno punta sulla nave più vicina, amica o nemica, ronzando come un raggio traente, ed esplode al contatto. Scegli bene il momento, e la distanza dai tuoi gregari. Non lavabile in lavatrice. Taglia unica.",
+            "pt": "Um protótipo que escapou de um laboratório de armas antes que alguém pudesse detê-lo. Lançado pela proa, o sutiã vai atrás da nave mais próxima, amiga ou inimiga, zumbindo como um raio trator, e explode ao contato. Escolha bem o momento, e a distância dos seus alas. Não lavar na máquina. Tamanho único.",
+            "pl": "Prototyp, który uciekł z laboratorium broni, zanim ktokolwiek zdążył go powstrzymać. Wystrzelony z dziobu biustonosz leci do najbliższego statku, przyjaciela czy wroga, buczy jak promień ściągający i wybucha przy zetknięciu. Dobrze wybierz moment i odległość od swoich skrzydłowych. Nie prać w pralce. Rozmiar uniwersalny.",
+            "ru": "Прототип, сбежавший из оружейной лаборатории прежде, чем его успели остановить. Выпущенный из носа корабля, бюстгальтер летит к ближайшему кораблю, другу или врагу, гудя как тяговый луч, и взрывается при касании. Выбирай момент и держись подальше от своих ведомых. Не стирать в машине. Один размер подходит всем.",
+            "nl": "Een prototype dat uit een wapenlab ontsnapte voordat iemand het kon tegenhouden. Vanuit de neus gelanceerd koerst de beha af op het dichtstbijzijnde schip, vriend of vijand, zoemend als een trekstraal, en ontploft bij aanraking. Kies je moment goed, en je afstand tot je wingmen. Niet in de wasmachine. Eén maat voor iedereen.",
+            "ko": "누군가 막기도 전에 무기 연구소를 빠져나간 시제품. 기수에서 발사된 브래지어는 아군이든 적이든 가장 가까운 함선을 향해 트랙터 빔처럼 웅웅거리며 날아가 닿는 순간 폭발합니다. 타이밍과 윙맨과의 거리를 잘 고르십시오. 세탁기 사용 금지. 프리 사이즈.",
+            "zh": "一件在任何人阻止之前就从武器实验室溜走的原型。从舰首发射后，胸罩会像牵引光束一样嗡嗡作响，飞向最近的飞船（无论敌友），并在接触时爆炸。请选好时机，也和你的僚机保持距离。不可机洗。均码。",
+            "hi": "एक प्रोटोटाइप जो किसी के रोकने से पहले ही हथियार प्रयोगशाला से निकल भागा। नाक से छोड़े जाने पर ब्रा ट्रैक्टर बीम की तरह गुनगुनाती हुई सबसे नज़दीकी जहाज़ की ओर बढ़ती है, चाहे दोस्त हो या दुश्मन, और छूते ही फट जाती है। अपना समय सोच-समझकर चुनें, और अपने विंगमैन से दूरी भी। मशीन में न धोएँ। एक ही साइज़ सबके लिए।",
+            "ar": "نموذج أولي أفلت من مختبر أسلحة قبل أن يتمكن أحد من إيقافه. تنطلق حمالة الصدر من مقدمة السفينة نحو أقرب سفينة، صديقة كانت أم عدوة، وهي تطن كشعاع الجر، وتنفجر عند الملامسة. اختر لحظتك بعناية، وابتعد عن مرافقيك. لا تُغسل في الغسالة. مقاس واحد يناسب الجميع.",
+            "ja": "誰にも止められないうちに兵器研究所から抜け出した試作品。機首から発射されたブラはトラクタービームのような音を立てながら、敵味方を問わず最も近い船へ向かい、触れた瞬間に爆発する。タイミングと僚機との距離はよく考えること。洗濯機不可。フリーサイズ。"
+        },
+        "techLevel": 3,
+        "occurrence": 1,
+        "price": [
+            517,
+            569
+        ],
+        "stats": {
+            "damage": 235,
+            "reloadMs": 1200,
+            "blastRadius": 15000,
+            "seekNearest": 1
+        },
+        "fx": {
+            // The ending's bra (Level::createScene's 0x37d1), spinning about its flight; no smoke trail.
+            "projectile": { "model": "gof2:bra", "size": 800, "spin": 540 },
+            "trail": false
+        }
     }
 ]

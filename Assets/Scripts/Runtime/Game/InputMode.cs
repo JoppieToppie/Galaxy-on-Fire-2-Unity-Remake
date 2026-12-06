@@ -79,6 +79,7 @@ namespace GoF2Remake.UI
             DualShock4 = IsDualShock4(lastPad);
             lastPadNintendo = IsNintendo(lastPad);
             nintendoCheckedId = -1;
+            cutsceneFrame = -10;
             shownStyle = Style;
             shownDs4 = DualShock4;
             shownSwap = NintendoSwap;
@@ -233,10 +234,27 @@ namespace GoF2Remake.UI
         /// not with a controller; a mouse move brings it back. Desktop only; a captured cursor (mouse steering) stays hidden.</summary>
         public static bool CursorShown => Application.isMobilePlatform || Current != InputKind.Gamepad;
 
+        /// <summary>Remake (a Discord request, 2026-12-01): while a cutscene plays (hangar flights, launch / arrival cameras,
+        /// jumps, mission cutscenes: nothing to point at, at most a skip, which any key or click does) the cursor hides; the
+        /// scenes call this each frame with their cutscene state. A captured cursor (mouse steering) is left alone.</summary>
+        public static void ApplyCutsceneCursor(bool cutscene)
+        {
+            if (cutscene) cutsceneFrame = Time.frameCount;
+            if (Application.isMobilePlatform || Cursor.lockState == CursorLockMode.Locked) return;
+            bool shown = CursorShown && !cutscene;
+            if (Cursor.visible != shown) Cursor.visible = shown;
+        }
+
+        // The frame a scene last reported a cutscene: input events (before Update) see last frame's. Expires by itself when
+        // no scene reports one any more (the main menu after quitting mid-cutscene).
+        static int cutsceneFrame = -10;
+        static bool InCutscene => Time.frameCount - cutsceneFrame <= 1;
+
         static void ApplyCursor(InputKind kind)
         {
             if (Application.isMobilePlatform || Cursor.lockState == CursorLockMode.Locked) return;
-            bool shown = kind != InputKind.Gamepad;
+            // a mouse move during a cutscene showed the cursor until the scene hid it again next frame: it flickered
+            bool shown = kind != InputKind.Gamepad && !InCutscene;
             if (Cursor.visible != shown) Cursor.visible = shown;
         }
 

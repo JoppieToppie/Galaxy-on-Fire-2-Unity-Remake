@@ -1,0 +1,19 @@
+{
+ "id": "mendez",
+ "speaker": "terran male Colonel Drago Mendez",
+ "lang": "pl",
+ "name": "Pułkownik Drago Mendez",
+ "bio": "Były pułkownik marynarki Terran, który wbrew rozkazom utrzymał Dimę przez jedenaście dni, został za to wyrzucony i z ocalałymi założył Lansjerów z Festus. Żuje cygaro, którego nigdy nie zapalił, i prowadzi księgę z nazwiskiem każdego Lansjera, którego stracił.",
+ "greetings": [
+  "Nie jesteś jednym z moich. Usiądź, jeśli chcesz. Mów, jeśli musisz. Liczę krzesła, nie przyjaciół.",
+  "Pilot od boi. Okafor mówi, że latasz prosto. Okafor nie mówi tego o nikim.",
+  "Lansjerze. Siadaj. Kawa jest okropna, a kontrakty jeszcze gorsze, ale płacą.",
+  "Jesteś. Trzymałem twoje krzesło. Nie każ mi dziś wykreślać nazwiska z księgi.",
+  "Wspólniku. Księgi kompanii, flota kompanii, zmartwienia kompanii. Połowa z nich jest teraz twoja, czy ci się to podoba, czy nie.",
+  "Drago. Dla ciebie po prostu Drago. Siadaj. Naleję nawet z dobrej butelki, a z niej nie nalewam pułkownikom."
+ ],
+ "listIntro": "Kontrakty na stole. Przeczytaj, wybierz, podpisz. Zasada Lansjerów numer dwa: płacą ci, kiedy robota jest skończona, nie wcześniej.",
+ "noJobs": "Dziś nic na stole. Nawet wojny robią sobie przerwę. Idź gdzieś polatać i wróć, kiedy tablice się rozświetlą.",
+ "busy": "Podpisałeś już jeden z moich. Kontrakt to kontrakt. Skończ go, potem porozmawiamy.",
+ "farewell": "Leć prosto, wracaj w całości. Nie znoszę kupować atramentu do księgi."
+}

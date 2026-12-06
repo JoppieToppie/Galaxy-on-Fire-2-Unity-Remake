@@ -22,7 +22,7 @@ namespace GoF2Remake.UI
         {
             new Tool
             {
-                name = "read_guide", title = "Read the modding guide", readOnly = true,
+                name = "read_guide", title = "Read the modding guide", readOnly = true, where = InBoth,
                 description = "The game's modding guide for AI assistants: the mod file formats, rules, balancing numbers and every original number and name a mod refers to. Without arguments: its files (start with SKILL.md). With 'file': that file's outline of headings with their line numbers (a short file whole); add 'section' for the text under one heading, or 'line' (and 'lines') for a range. 'search' finds the lines holding every word, in 'file' or in every file, with the line and heading of each. Answers are cut at about 40,000 characters, saying where the text goes on.",
                 input = Input(("file", Enum(ModdingGuide.Files.Select(f => f.file).ToArray()), "the guide file", false),
                               ("section", "string", "a heading of the file (its words; the first heading containing them)", false),

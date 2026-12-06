@@ -65,6 +65,14 @@ namespace GoF2Remake.Flight
             if (pickAtOnce) pickMs = intervalMs;
         }
 
+        /// <summary>Remake (performance): a Timed pick's first one comes up to a quarter interval early, so the turrets made in
+        /// one frame (a capital ship's) don't all pick in the same frame every 3 s. UnityEngine.Random: not the seeded game
+        /// RNG, so layouts are unaffected.</summary>
+        public void StaggerFirstPick()
+        {
+            if (rule == Rule.Timed) pickMs = UnityEngine.Random.Range(0f, intervalMs * 0.25f);
+        }
+
         /// <summary>The player's lead point: where the target will be (its position + heading * 1500 units).</summary>
         public static Vector3 LeadPoint(Target t) => t.transform.position + t.transform.forward * LeadUnits * M;
 

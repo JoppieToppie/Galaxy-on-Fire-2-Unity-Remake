@@ -126,10 +126,15 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   PanelTextSettings asset exists.
 - **GoF2 > Build > Sky Layers**: `Resources/GoF2Backdrop/SkyLayerAssets` + the `sky_*` materials (see "Space scene"). Also run by Create Space Scene.
 - **GoF2 > Build > Space Skies**: stars (3) and nebula (19, incl. Valkyrie/Supernova) layers as separate cubemaps for
-  the flight levels (2048 px faces, Android 1365: at 1024 the 2048 px sky textures were magnified on a 1080p screen and
-  the stars blurred).
+  the flight levels (2048 px faces: at 1024 the 2048 px sky textures were magnified on a 1080p screen and the stars
+  blurred). Phones: nebula faces 1024, stars 2048 (`ImportPostprocessor`, below; the old Android 8192 cap was on the
+  face, not the strip, so it never shrank them).
 - **GoF2 > Build > Materials And Prefabs**: one material per game material and one prefab per game mesh, from `resources.json`.
 - **GoF2 > Build > Assembled Prefabs**: one prefab per game object, from `assemblies.json` (see "Assembled prefabs").
+- **GoF2 > Build > Assembled Prefabs: Share LOD 0 Meshes** (`AssemblyBuilder.ShareLod0Meshes`, 2026-11-30): in place, so
+  the hand edits a full rebuild undoes stay; the same step the full build ends with (`PointCopiesAtHull`). Each of the
+  original's LOD renderers that copies LOD 0 (`AutoLods.CopiedLevels`) gets the LOD 0 mesh, its part unpacked: the
+  copied `*_lod_N` models (~600k vertices) are no longer loaded or shipped; only the deep science station's real LODs stay.
 - **GoF2 > Build > Missing Prefabs Only** (`PrefabBuilder.BuildMissing` + `AssemblyBuilder.BuildMissing`): the per-mesh
   and assembled prefabs that don't exist yet, every existing one left alone (a model added by hand, e.g. the Terran
   hangar's bot e: remake mesh ids 99004 / 99005 in `resources.json`, assembly `hangar_terran_bot_e`, spawned on the room
@@ -144,7 +149,19 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   1 elsewhere (skyboxes never bloom; lit alpha-test layers neither, whatever the mesh is called: the wrecked station's
   `*_alpha_emissive` girders bloomed the red of their cut-away texels). Constants in `PostProcessing.cs`.
 - **GoF2 > Import > Reimport Models Only**
-- **GoF2 > Import > Reapply Import Settings**
+- **GoF2 > Import > Reapply Import Settings**: reimports Models, Textures, Audio, UI and the Resources image folders the
+  rules below cover (long: every texture and model).
+- **Import rules** (`ImportPostprocessor` in `AssetImport.cs`, 2026-11-30, phones' memory): phone caps (`PhoneCap`:
+  Android and iOS alike, normal quality, format Automatic = ASTC 6x6; a cubemap's Max Size is its face): space skies
+  (`GoF2Sky`, `GoF2SkyHd`) nebulae 1024, stars 2048; `GoF2SkyLayers` patches 1024, `star_mask` 2048; `GoF2Planets3D`
+  albedo 2048, the rest 1024 (not `ring_profile`); `_metallic_smoothness` 1024; replacement textures over 2048 px 2048;
+  reflections 128. UI images (`GoF2Hud`, `GoF2Races`, `UI/` but `UI/AppIcon`): over 64 px CompressedHQ (BC7, ASTC 4x4),
+  up to 64 px uncompressed (UI Toolkit's dynamic atlas takes only those), no mipmaps; the builders' own "Uncompressed"
+  is overridden at their reimport. Mipmap streaming (`Stream`): `Textures/` `_diffuse` / `_normal_specular` (priority 1),
+  `_metallic_smoothness` and `planets/` (0), `GoF2Planets3D` (0); not skies, cubemaps, UI. Models: no tangents on `_add`
+  and `fx/` meshes (`IsUnlitModel`; not `_emissive`: EmissiveCube reads tangents). `IsHullModel` keeps the wrecks and
+  `*_explosion_anim` readable: wrecked stations, the Supernova wreck (`NpcShip`) and multiplayer wreck proxies
+  (`NetProxy`) get MeshColliders, and `GameLods` builds generated levels from readable hulls.
 - **GoF2 > Setup > Install Asset Pack**: one-time setup, already done.
 - **GoF2 > Legacy > Flight Test Scene**: saves `Assets/Scenes/FlightTest.unity` (assembled Betty + chase camera), an old
   test scene: not kept in the repo or the build.

@@ -39,6 +39,13 @@ namespace GoF2Remake.UI
                 mpName.value = GoF2Remake.Multiplayer.NetGame.PlayerName;
                 mpName.RegisterValueChangedCallback(e => { GoF2Remake.Multiplayer.NetGame.PlayerName = e.newValue; ApplyHostMode(); });
             }
+            var mpFace = root.Q<Button>("mpFace");
+            if (mpFace != null)
+            {
+                mpFace.tooltip = Localization.Extra("mpPilotTitle", "Your pilot");
+                mpFace.clicked += () => { if (dialogField != null) AskPilot(null); };
+                ShowMpFace();
+            }
             mpAddressList = root.Q("mpAddressList");
             mpPort = root.Q<TextField>("mpPort");
             if (mpPort != null)
@@ -125,6 +132,8 @@ namespace GoF2Remake.UI
             }
             Bind("mpCoopRewardsShared", () => { GoF2Remake.Multiplayer.NetGame.CoopSplitRewards = true; ApplyHostWorld(); });
             Bind("mpCoopRewardsFull", () => { GoF2Remake.Multiplayer.NetGame.CoopSplitRewards = false; ApplyHostWorld(); });
+            Bind("mpCoopKaamoOwned", () => { GoF2Remake.Multiplayer.NetGame.CoopKaamo = true; ApplyHostWorld(); });
+            Bind("mpCoopKaamoBuy", () => { GoF2Remake.Multiplayer.NetGame.CoopKaamo = false; ApplyHostWorld(); });
             ApplyHostWorld();
             // Modded content in the hosted session (PlayerPrefs "mp_allow_mods", off by default; NetMods.HostAllowsMods).
             GoF2Remake.Multiplayer.NetMods.HostAllowsMods = PlayerPrefs.GetInt("mp_allow_mods", 0) != 0;
@@ -160,6 +169,7 @@ namespace GoF2Remake.UI
             });
         }
 
+        // ---- Host help and host settings ----
         /// <summary>Players' wish (2026-11-13): a "?" at the top right of each host setting's row with what its choices do
         /// (OptionInfo, as in Options: hover or tap). A controller hides those icons (.input-gamepad .option-info), so a
         /// focused setting's text goes to the status line under the cards instead.</summary>
@@ -184,6 +194,7 @@ namespace GoF2Remake.UI
             Help("mpCoopStrengthLabel", "mpTipCoopStrength", "Makes the enemies tougher for every player after the first: this much more hull, and half of it as extra gun damage.");
             Help("mpCoopSpawnsLabel", "mpTipCoopSpawns", "Adds this many more enemy ships to the story's fights for every player after the first.");
             Help("mpCoopRewardsLabel", "mpTipCoopRewards", "Shared: the story's rewards are divided between the players. Each in full: every player gets the whole reward.");
+            Help("mpCoopKaamoLabel", "kaamoDesc", "Own the Kaamo Club in Shima from the start.");
         }
 
         /// <summary>-mphost: hosts once the menu is up (the panel has listed the addresses).</summary>
@@ -297,162 +308,18 @@ namespace GoF2Remake.UI
             bool split = GoF2Remake.Multiplayer.NetGame.CoopSplitRewards;
             root.Q<Button>("mpCoopRewardsShared")?.EnableInClassList("choice-segment--active", split);
             root.Q<Button>("mpCoopRewardsFull")?.EnableInClassList("choice-segment--active", !split);
-            foreach (var row in new[] { "mpCoopStrengthRow", "mpCoopSpawnsRow", "mpCoopRewardsRow" })
+            bool kaamo = GoF2Remake.Multiplayer.NetGame.CoopKaamo;
+            root.Q<Button>("mpCoopKaamoOwned")?.EnableInClassList("choice-segment--active", kaamo);
+            root.Q<Button>("mpCoopKaamoBuy")?.EnableInClassList("choice-segment--active", !kaamo);
+            foreach (var row in new[] { "mpCoopStrengthRow", "mpCoopSpawnsRow", "mpCoopRewardsRow", "mpCoopKaamoRow" })
                 if (root.Q(row) is VisualElement r) r.style.display = coop ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
-        static string CoopTitle => Localization.Extra("coopTitle", "Co-op campaign");
+        // ---- Co-op campaign and lobby ----
 
-        static string CampaignName(int campaign) => campaign switch { 1 => "Valkyrie", 2 => "Supernova", _ => "Galaxy on Fire 2" };
+        string lobbySlotsKey;
 
-        /// <summary>Hosting a co-op campaign: one of the player's own saves (picked from the save slots, OpenCoopSlots) or a
-        /// new game. The host's game saves into the slots as in single player (SaveGame.HostSaves).</summary>
-        void AskCoopCampaign()
-        {
-            bool any = false;
-            for (int i = 0; i < SaveGame.SlotCount && !any; i++) any = CoopCampaign.CanHost(SaveGame.Preview(i));
-            if (!any) { AskNewCoopCampaign(); return; }
-            ShowChoice(CoopTitle, Localization.Extra("coopHostText", "Play one of your saves with the crew, or start a new game?"),
-                Localization.Extra("coopFromSave", "Continue a save"), OpenCoopSlots,
-                Localization.Extra("coopNewGame", "New game"), AskNewCoopCampaign);
-        }
-
-        void AskNewCoopCampaign()
-        {
-            string text = Localization.Extra("coopNewText", "Which campaign does the crew play? Your new game saves over the auto-save when you dock, as in single player.");
-            ShowChoice(CoopTitle, text, CampaignName(0), () => AskCoopEconomy(0), Localization.Extra("coopAddons", "Add-ons"),
-                () => ShowChoice(CoopTitle, text, CampaignName(1), () => AskCoopEconomy(1), CampaignName(2), () => AskCoopEconomy(2)));
-        }
-
-        /// <summary>A new co-op campaign's economy, as single player's new game asks it (a continued save keeps its own): every
-        /// crew member's game loads the same tables (NetSession.Economy, sent with NetState).</summary>
-        void AskCoopEconomy(int campaign)
-        {
-            string text = Localization.Extra("coopEconomyText", "Which economy does the crew play? Every crew member's game uses its prices.")
-                + "\n\n" + Session.EconomyName(Economy.Default) + ": " + Localization.Extra("economyDefaultDesc", "PC / Mac / iPhone prices: cheaper goods and blueprints, dearer ships.")
-                + "\n" + Session.EconomyName(Economy.Android) + ": " + Localization.Extra("economyAndroidDesc", "Android prices: dearer goods and gear, bigger blueprints, cheaper ships.");
-            void Host(Economy economy)
-            {
-                GoF2Remake.Multiplayer.NetGame.CoopEconomy = economy;
-                HostCoop(campaign);
-            }
-            ShowChoice(CoopTitle, text, Session.EconomyName(Economy.Default), () => Host(Economy.Default),
-                       Session.EconomyName(Economy.Android), () => Host(Economy.Android));
-        }
-
-        /// <summary>The Load panel as the co-op host's save picker (coopSlotPick): a slot hosts the campaign from it.</summary>
-        void OpenCoopSlots()
-        {
-            coopSlotPick = true;
-            SyncSaveFolder(true);
-            BuildSlots();
-            ApplyLoadPanelMode();
-            OpenPanel("loadPanel");
-        }
-
-        /// <summary>A slot picked for the co-op campaign: refused when it can't be one (hardcore, a mod's campaign), else the
-        /// co-op screen again (its status line shows a failed start) and hosting, after the Load's warning on missing mods.</summary>
-        void PickCoopSlot(int slot)
-        {
-            var save = SaveGame.Preview(slot);
-            if (save == null) return;
-            if (!CoopCampaign.CanHost(save))
-            {
-                ShowNotice(CoopTitle, save.hardcore ? Localization.Extra("coopNoHardcore", "A hardcore game can't be played as a co-op campaign.")
-                                                    : Localization.Extra("coopNoModCampaign", "A mod's campaign can't be played as a co-op campaign."));
-                return;
-            }
-            void Host()
-            {
-                CloseCoopSlots();
-                GoF2Remake.Multiplayer.NetGame.CoopSlot = slot;
-                HostCoop(-1);
-            }
-            var missing = Modding.ModSaves.MissingMods(save);
-            if (!GoF2Remake.Multiplayer.NetMods.HostAllowsMods && save.mods != null)
-                foreach (var m in save.mods) if (!missing.Contains(m.name) && !missing.Contains(m.id)) missing.Add(string.IsNullOrEmpty(m.name) ? m.id : m.name);
-            if (missing.Count > 0)
-            {
-                ShowDialog(Localization.Extra("modsMissingTitle", "Mods missing"), string.Format(Localization.Extra("coopModsMissingText",
-                    "This game was saved with mods the session won't run: {0}.\nTheir items will be removed and refunded. Turn the mods on (and the Host card's Mods) to keep them.\n\nHost anyway?"),
-                    string.Join(", ", missing)), Host);
-                return;
-            }
-            Host();
-        }
-
-        /// <summary>From the co-op save picker back to the co-op screen.</summary>
-        void CloseCoopSlots()
-        {
-            coopSlotPick = false;
-            ApplyLoadPanelMode();
-            OpenPanel("multiplayerPanel");
-        }
-
-        /// <summary>A new co-op campaign's lobby (NetGame.InLobby): the menu's dialog lists the crew; the host's Start takes
-        /// everyone into the campaign at once (the main game's prologue in flight), Leave ends the session for this player
-        /// (the host's: for everyone).</summary>
-        IEnumerator CoopLobby()
-        {
-            fade.RemoveFromClassList("fade--on");
-            screen = MenuState.Menu;
-            StartCoroutine(FadeMusic(Settings.MusicVolume, 1f));
-            bool host = GoF2Remake.Multiplayer.NetGame.IsServer;
-            ShowDialog(CoopTitle, LobbyText(host), host ? () => StartCoopFromLobby() : (System.Action)null);
-            dialogNo = LeaveLobby;
-            var yes = root.Q<Button>("dialogYes");
-            var no = root.Q<Button>("dialogNo");
-            if (host) InputGlyph.SetText(yes, Localization.Extra("coopStart", "Start").UiCaps());
-            else yes.style.display = DisplayStyle.None;
-            InputGlyph.SetText(no, Localization.Extra("coopLeave", "Leave").UiCaps());
-            Select(host ? yes : no);
-            // Kept up to date while the crew comes and goes, until the host starts or the session ends.
-            while (GoF2Remake.Multiplayer.NetGame.Active && GoF2Remake.Multiplayer.NetGame.InLobby)
-            {
-                if (dialog.ClassListContains("dialog-backdrop--shown")) root.Q<Label>("dialogText").text = LobbyText(host);
-                yield return new WaitForSecondsRealtime(0.5f);
-            }
-            yes.style.display = StyleKeyword.Null;
-            if (dialog.ClassListContains("dialog-backdrop--shown")) CloseDialog();
-            if (GoF2Remake.Multiplayer.NetGame.Active)
-            {
-                // Into the world: the fade as for any start.
-                screen = MenuState.Leaving;
-                fade.AddToClassList("fade--on");
-                StartCoroutine(FadeMusic(0f, 1.2f));
-            }
-        }
-
-        static string LobbyText(bool host)
-        {
-            var crew = GoF2Remake.Multiplayer.NetCoop.CrewNames();
-            string list = string.Format(Localization.Extra("coopLobbyCrew", "Crew ({0}/{1}): {2}"), crew.Count,
-                                        GoF2Remake.Data.CoopCampaign.CrewLimit, string.Join(", ", crew))
-                + "\n" + Session.EconomyName(NetSession.Economy);   // the session's prices (the host's pick)
-            string code = GoF2Remake.Multiplayer.NetGame.JoinCode;
-            if (host && !string.IsNullOrEmpty(code)) list += "\n" + string.Format(Localization.Extra("coopLobbyCode", "Join code: {0}"), code);
-            string wait = host ? Localization.Extra("coopLobbyHost", "Start once the crew is here: everyone begins the campaign together.")
-                               : string.Format(Localization.Extra("coopLobbyWait", "Waiting for {0} to start the campaign."), crew.Count > 0 ? crew[0] : "");
-            return list + "\n\n" + wait;
-        }
-
-        void StartCoopFromLobby()
-        {
-            if (GoF2Remake.Multiplayer.NetGame.Active && GoF2Remake.Multiplayer.NetGame.InLobby) GoF2Remake.Multiplayer.NetCoop.StartCampaign();
-        }
-
-        void LeaveLobby()
-        {
-            root.Q<Button>("dialogYes").style.display = StyleKeyword.Null;
-            GoF2Remake.Multiplayer.NetGame.Shutdown();
-        }
-
-        void HostCoop(int newCampaign)
-        {
-            GoF2Remake.Multiplayer.NetGame.CoopNewCampaign = newCampaign;
-            StartCoroutine(LeaveForMultiplayer(null));
-        }
-
+        // ---- Host mods and host mode ----
         void SetHostMods(bool allowed)
         {
             GoF2Remake.Multiplayer.NetMods.HostAllowsMods = allowed;
@@ -530,230 +397,7 @@ namespace GoF2Remake.UI
                         : Localization.Extra("mpHostText", "Players on your network join with an address (tap to copy):");
         }
 
-        /// <summary>While the Multiplayer panel is open: the server list, again every 5 s.</summary>
-        IEnumerator BrowseServers()
-        {
-            float next = 0f;
-            while (openPanel != null && panels.TryGetValue("multiplayerPanel", out var mp) && openPanel == mp)
-            {
-                if (Time.unscaledTime >= next && !serverQueryRunning && screen == MenuState.Menu)
-                {
-                    next = Time.unscaledTime + ServerRefreshSeconds;
-                    yield return QueryServers();
-                }
-                if (serverPingRevision != GoF2Remake.Multiplayer.NetPing.Revision)
-                {
-                    serverPingRevision = GoF2Remake.Multiplayer.NetPing.Revision;
-                    foreach (var fill in serverPingRows) fill();
-                }
-                yield return null;
-            }
-            serverBrowse = null;
-        }
-
-        IEnumerator QueryServers()
-        {
-            if (mpServerList == null) yield break;
-            serverQueryRunning = true;
-            if (mpServerList.childCount == 0) ServerListNote(Localization.Extra("mpSearching", "Looking for games..."), true);
-            var query = GoF2Remake.Multiplayer.NetLobby.Query();
-            while (!query.IsCompleted) yield return null;
-            serverQueryRunning = false;
-            var list = query.IsFaulted ? null : query.Result;
-            if (list != null && coopPanelMode) list = list.FindAll(x => x.coop);   // the Co-op campaign screen: open campaigns only
-            var count = root.Q<Label>("mpServerCount");
-            if (count != null)
-                count.text = list == null ? "" : list.Count == 1 ? Localization.Extra("mpOneGame", "1 game")
-                    : string.Format(Localization.Extra("mpGames", "{0} games"), list.Count);
-            if (list == null) { ServerListNote(GoF2Remake.Multiplayer.NetGame.Status); yield break; }
-            if (list.Count == 0) { ServerListNote(NoGamesText); yield break; }
-            // The round trip to each listed game's Relay region (NetPing: one QoS measurement per region, at most
-            // once a minute); the rows fill their ping in when it lands.
-            GoF2Remake.Multiplayer.NetPing.Measure(list.ConvertAll(x => x.region));
-            // Unchanged since the last refresh: the rows stay (a controller's focus on one too).
-            var key = new System.Text.StringBuilder();
-            foreach (var e in list) key.Append(e.code).Append(e.name).Append(e.players).Append('/').Append(e.maxPlayers).Append(e.password).Append(e.mods).Append(e.pvp).Append('|');
-            if (key.ToString() == serverListKey) yield break;
-            serverListKey = key.ToString();
-            mpServerList.Clear();
-            serverPingRows.Clear();
-            foreach (var e in list)
-            {
-                var entry = e;
-                // Two lines: the name and its tags, then the host, the players and the version.
-                var row = new Button { focusable = true };
-                row.AddToClassList("mp-address-row");
-                row.AddToClassList("mp-server-row");
-                var missingMods = entry.MissingMods;   // a modded game: the mods this game lacks (NetMods)
-                // Its script mods (as far as this game has them) and those whose scripts this player hasn't allowed yet.
-                var scriptMods = entry.Modded ? GoF2Remake.Multiplayer.NetMods.ScriptMods(entry.mods) : new System.Collections.Generic.List<string>();
-                var unallowed = scriptMods.Count > 0 && missingMods.Count == 0 ? GoF2Remake.Multiplayer.NetMods.UnallowedScripts(entry.mods) : new System.Collections.Generic.List<string>();
-                bool joinable = !entry.Full && entry.SameVersion && missingMods.Count == 0 && unallowed.Count == 0;
-                row.EnableInClassList("mp-server-row--full", !joinable);
-                var top = new VisualElement { pickingMode = PickingMode.Ignore };
-                top.AddToClassList("mp-server-line");
-                var name = new Label(entry.name) { pickingMode = PickingMode.Ignore };
-                name.AddToClassList("mp-server-name");
-                name.AddToClassList("gof-semibold");
-                top.Add(name);
-                void Tag(string text, string extra)
-                {
-                    var tag = new Label(text.UiCaps()) { pickingMode = PickingMode.Ignore };
-                    tag.AddToClassList("mp-server-tag");
-                    if (extra != null) tag.AddToClassList(extra);
-                    top.Add(tag);
-                }
-                if (entry.dedicated) Tag(Localization.Extra("mpServerTag", "Server"), null);
-                if (entry.coop) Tag(Localization.Extra("mpCoopTag", "Co-op"), "mp-server-tag--mods");   // a co-op campaign (NetCoop)
-                if (entry.coop && entry.economy.HasValue) Tag(Session.EconomyName(entry.economy.Value), null);   // its prices (NetSession.Economy)
-                if (entry.password) Tag(Localization.Extra("mpPasswordTag", "Password"), "mp-server-tag--password");
-                if (entry.Modded) Tag(Localization.Extra("mpModdedTag", "Modded"), "mp-server-tag--mods");
-                if (scriptMods.Count > 0) Tag(Localization.Extra("modsScripts", "Scripts"), "mp-server-tag--password");
-                if (entry.pvp.HasValue)   // players fight anywhere / only in arenas and sieges (NetGame.FreePvp)
-                    Tag(entry.pvp.Value ? Localization.Extra("mpPvp", "PvP") : Localization.Extra("mpPve", "PvE"),
-                        entry.pvp.Value ? "mp-server-tag--pvp" : "mp-server-tag--pve");
-                // Where the game is and how far away: the short name of its Relay region and the round trip to it,
-                // with a green / amber / red dot (NetPing). A game listed by a build from before the region key has
-                // none; a ping not measured yet reads "..." and fills in by itself.
-                if (!string.IsNullOrEmpty(entry.region))
-                {
-                    var ping = new VisualElement { pickingMode = PickingMode.Ignore };
-                    ping.AddToClassList("mp-server-ping");
-                    var regionLabel = new Label(GoF2Remake.Multiplayer.NetPing.RegionName(entry.region)) { pickingMode = PickingMode.Ignore };
-                    regionLabel.AddToClassList("mp-server-region");
-                    ping.Add(regionLabel);
-                    var dot = new VisualElement { pickingMode = PickingMode.Ignore };
-                    dot.AddToClassList("mp-server-ping-dot");
-                    ping.Add(dot);
-                    var msLabel = new Label { pickingMode = PickingMode.Ignore };
-                    msLabel.AddToClassList("mp-server-ping-ms");
-                    ping.Add(msLabel);
-                    top.Add(ping);
-                    void FillPing()
-                    {
-                        int ms = GoF2Remake.Multiplayer.NetPing.Of(entry.region);
-                        int quality = GoF2Remake.Multiplayer.NetPing.Quality(ms);
-                        msLabel.text = ms < 0 ? "..." : string.Format(Localization.Extra("mpPingMs", "{0} ms"), ms);
-                        dot.EnableInClassList("mp-server-ping-dot--good", quality == 0);
-                        dot.EnableInClassList("mp-server-ping-dot--fair", quality == 1);
-                        dot.EnableInClassList("mp-server-ping-dot--poor", quality == 2);
-                    }
-                    FillPing();
-                    serverPingRows.Add(FillPing);
-                }
-                row.Add(top);
-                var bottom = new VisualElement { pickingMode = PickingMode.Ignore };
-                bottom.AddToClassList("mp-server-line");
-                string info = (entry.dedicated ? "" : entry.host + "  ·  ") + $"{entry.players} / {entry.maxPlayers}"
-                              + (entry.Full ? "  ·  " + Localization.Extra("mpFull", "full") : "")
-                              + (missingMods.Count > 0 ? "  ·  " + string.Format(Localization.Extra("mpNeedsModsShort", "needs mods: {0}"), string.Join(", ", missingMods))
-                                 : unallowed.Count > 0 ? "  ·  " + string.Format(Localization.Extra("mpScriptsShort", "allow its scripts first: {0}"), string.Join(", ", unallowed))
-                                 : entry.Modded ? "  ·  " + entry.modNames : "");
-                var infoLabel = new Label(info) { pickingMode = PickingMode.Ignore };
-                infoLabel.AddToClassList("mp-server-info");
-                bottom.Add(infoLabel);
-                // The version: every row; another version's says it can't be joined from here.
-                var version = new Label(entry.SameVersion ? entry.version
-                    : entry.version == GoF2Remake.Multiplayer.NetGame.Version ? Localization.Extra("mpOtherBuild", "another build")
-                    : string.Format(Localization.Extra("mpNeedsVersion", "needs {0}"), entry.version)) { pickingMode = PickingMode.Ignore };
-                version.AddToClassList("mp-server-version");
-                version.EnableInClassList("mp-server-version--other", !entry.SameVersion);
-                bottom.Add(version);
-                row.Add(bottom);
-                row.clicked += () =>
-                {
-                    if (joinable && entry.password && GoF2Remake.Multiplayer.NetGame.CleanPassword(GoF2Remake.Multiplayer.NetGame.JoinPassword).Length == 0)
-                    {
-                        // A password game: the field first (the server checks it).
-                        SetMpStatus(Localization.Extra("mpEnterPassword", "This game needs a password: enter it under Join."));
-                        mpJoinPassword?.Focus();
-                    }
-                    else if (joinable) WithName(() => StartCoroutine(LeaveForMultiplayer(entry.code)));
-                    else if (mpStatus != null)
-                        mpStatus.text = entry.Full ? Localization.Extra("mpGameFull", "That game is full.")
-                            : entry.SameVersion && missingMods.Count > 0 ? string.Format(Localization.Extra("mpNeedsMods",
-                                "Needs mods you don't have (or another version): {0}."), string.Join(", ", missingMods))
-                            : entry.SameVersion && unallowed.Count > 0 ? GoF2Remake.Multiplayer.NetMods.ScriptRefusal(entry.mods)
-                            : entry.version == GoF2Remake.Multiplayer.NetGame.Version
-                            ? string.Format(Localization.Extra("mpOtherBuildText", "That game runs another build of {0}: only the same build can join."), entry.version)
-                            : string.Format(Localization.Extra("mpOtherVersion", "That game runs version {0}, yours is {1}."), entry.version, GoF2Remake.Multiplayer.NetGame.Version);
-                };
-                mpServerList.Add(row);
-            }
-        }
-
-        void ServerListNote(string text, bool busy = false)
-        {
-            serverListKey = "";
-            mpServerList.Clear();
-            serverPingRows.Clear();
-            var note = new Label(text);
-            note.AddToClassList("mp-server-empty");
-            UiBusy.Mark(note, busy);
-            mpServerList.Add(note);
-        }
-
-        /// <summary>The Multiplayer panel's status line; 'busy' puts the waiting arc before it (docs/UI-DESIGN.md "Waiting").</summary>
-        void SetMpStatus(string text, bool busy = false)
-        {
-            if (mpStatus == null) return;
-            mpStatus.text = text;
-            UiBusy.Mark(mpStatus, busy && !string.IsNullOrEmpty(text));
-        }
-
-        string NoGamesText => coopPanelMode
-            ? Localization.Extra("coopNoGames", "No open co-op campaigns right now. Host one, or join with a code.")
-            : Localization.Extra("mpNoGames", "No public games right now. Host one, or join with a code.");
-
-        void OpenMultiplayer()
-        {
-            SetPanelMode(false);
-            OpenMultiplayerPanel();
-        }
-
-        void OpenMultiplayerPanel()
-        {
-            SetMpStatus(GoF2Remake.Multiplayer.NetGame.Status);   // why the last session ended
-            OpenPanel("multiplayerPanel");
-            // The first visit: the name first; Back there leaves the panel (#20: with a controller it came back to the
-            // prompt on every move).
-            if (NeedsName(null)) dialogNo = () => { if (openPanel == panels["multiplayerPanel"]) Back(); };
-        }
-
-        /// <summary>Multiplayer needs a pilot name (the others see it on the lock plate, in the chat and the pilot lists):
-        /// without one (NetGame.PlayerName empty) a prompt asks for it, then runs 'then'. False = a name is set already.</summary>
-        bool NeedsName(Action then)
-        {
-            if (GoF2Remake.Multiplayer.NetGame.Clean(GoF2Remake.Multiplayer.NetGame.PlayerName).Length > 0 || dialogField == null) return false;
-            ShowDialog(Localization.Extra("mpNameTitle", "Pilot name"),
-                       Localization.Extra("mpNameText", "The name other pilots see. Change it later at the top of the Multiplayer panel."), then);
-            dialogField.value = "";
-            dialogField.textEdition.placeholder = Localization.Extra("mpNamePlaceholder", "Your pilot name");
-            dialogField.style.display = DisplayStyle.Flex;
-            InputGlyph.SetText(root.Q<Button>("dialogYes"), "OK");
-            InputGlyph.SetText(root.Q<Button>("dialogNo"), Localization.Get(170).UiCaps());   // Back
-            dialogCheck = () =>
-            {
-                string name = GoF2Remake.Multiplayer.NetGame.Clean(dialogField.value);
-                if (name.Length == 0) { dialogField.Focus(); return false; }
-                GoF2Remake.Multiplayer.NetGame.PlayerName = name;
-                if (mpName != null) mpName.SetValueWithoutNotify(GoF2Remake.Multiplayer.NetGame.PlayerName);
-                ApplyHostMode();   // the default game name is the pilot's
-                return true;
-            };
-            // With a controller the prompt opens on OK (A on it with no name, or Up, goes to the field): a field focused
-            // at once brought the Xbox's keyboard up before the prompt had settled, and what it typed got lost (#20).
-            if (InputMode.Current == InputKind.Gamepad) Select(root.Q<Button>("dialogYes"));
-            else dialogField.Focus();
-            return true;
-        }
-
-        /// <summary>Hosting and joining: 'action' once there is a pilot name (asked first when there is none).</summary>
-        void WithName(Action action)
-        {
-            if (!NeedsName(action)) action();
-        }
-
+        // ---- Addresses and leaving for a session ----
         /// <summary>The host card's addresses: one row per adapter (NetGame.LocalAddresses) with the port when it isn't the
         /// default; a tap copies it (what a friend types into Join).</summary>
         void RefreshAddresses()
@@ -801,6 +445,7 @@ namespace GoF2Remake.UI
         {
             if (screen != MenuState.Menu) yield break;
             screen = MenuState.Leaving;
+            GoF2Remake.Multiplayer.NetGame.StartChoiceOffered = true;   // a new pilot picks a start (StartPicker)
             bool started;
             if (address == null && Mode != HostMode.Local)
             {
@@ -858,7 +503,10 @@ namespace GoF2Remake.UI
                 }
             }
             // A new co-op campaign's lobby: the crew gathers here until the host starts (the scene change ends this).
-            while (started && GoF2Remake.Multiplayer.NetGame.Active && !GoF2Remake.Multiplayer.NetGame.InLobby) yield return null;
+            // A new pilot: the start picker first (NetGame.ChoosingStart).
+            while (started && GoF2Remake.Multiplayer.NetGame.Active && !GoF2Remake.Multiplayer.NetGame.InLobby
+                   && !GoF2Remake.Multiplayer.NetGame.ChoosingStart) yield return null;
+            if (started && GoF2Remake.Multiplayer.NetGame.Active && GoF2Remake.Multiplayer.NetGame.ChoosingStart) yield return StartPicker();
             if (started && GoF2Remake.Multiplayer.NetGame.Active && GoF2Remake.Multiplayer.NetGame.InLobby) yield return CoopLobby();
             while (started && GoF2Remake.Multiplayer.NetGame.Active) yield return null;   // the scene change ends this
             SetMpStatus(GoF2Remake.Multiplayer.NetGame.Status);

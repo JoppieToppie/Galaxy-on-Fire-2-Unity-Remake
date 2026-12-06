@@ -203,7 +203,7 @@ namespace GoF2Remake.UI
                 detailSub.text = ItemInfo.ShipRaceText(selected.ship);
                 var hullMods = selected.kind == RowKind.OwnShip ? Session.ShipMods
                     : selected.kind == RowKind.ShopShip ? hangar.Stock.ModsOf(selected.ship)
-                    : selected.kind == RowKind.StoredShip ? Session.KaamoShips[selected.equipment].mods : null;
+                    : selected.kind == RowKind.StoredShip ? KaamoClub.Ships[selected.equipment].mods : null;
                 // Remake (#62): a dealer or stored hull compared with the ship flown (the original's arrows, its item window only).
                 var current = selected.kind == RowKind.OwnShip ? null : db.Ship(Session.ShipIndex);
                 if (s != null)
@@ -230,8 +230,8 @@ namespace GoF2Remake.UI
                         SetActionText(actionButton2, $"{T(330).UiCaps()}   {ItemInfo.Credits(hangar.StoredPrice(selected.equipment))}");
                         actionButton2.RemoveFromClassList("detail-action--hidden");
                     }
-                    ItemInfo.FillModLines(detailMods, Session.KaamoShips[selected.equipment].mods);
-                    ItemInfo.AddEquipmentLines(detailMods, Session.KaamoShips[selected.equipment].equipment);
+                    ItemInfo.FillModLines(detailMods, KaamoClub.Ships[selected.equipment].mods);
+                    ItemInfo.AddEquipmentLines(detailMods, KaamoClub.Ships[selected.equipment].equipment);
                 }
             }
             else

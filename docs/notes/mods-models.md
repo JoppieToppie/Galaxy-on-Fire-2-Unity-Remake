@@ -120,6 +120,11 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   reflection cubemap (`_GoF2ReflectionCube`, SkyReflection) at the gloss's blur tints that reflection by its hue, as much as
   the sky is bright there (a dark sky leaves GoF3's grey), and adds its light, so a sun or nebula shows on the hull.
   `ModHullLightingTests`.
+  **Game shading** (2026-12-01, a modder's request: a reworked Phantom on the Phantom's own textures looked unlike it):
+  a material entry's `"gameShading": true` (`ModMaterials.GameShaded`) copies a game ship's hull material (ship_001's;
+  every game hull material is the same but for its maps: GoF2/Hull with `_NORMALMAP` and `_METALLICSPECGLOSSMAP`, no
+  `_GOF2_PBR`, so the variant is in every build) and sets the entry's diffuse, normal and metallic map; opaque only, the
+  PBR extras left out. A build without the originals has no game ship to copy: the PBR look then. Not yet seen in Play mode.
 - **How a ship is seen** (`ModShipView`, 2026-10-24; GoF3's ship files): ships.json `"camera"` { distance, height,
   lookHeight, lookAhead } game units (`ShipData.chaseCamera`; `ModShipView.CameraOffsets` in `SpaceLevel`'s camera
   set-up and `PlayerHull.FitCamera`, the original's 1338 / 600 / 600 / -650 for a field left out; a hull over 150 m
@@ -387,7 +392,8 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   LitPassVertex and, since 2026-11-11, in the ShadowCaster, DepthOnly and DepthNormals passes too (Hull.shader's
   `HullShadowPassVertex` / `HullDepthOnlyVertex` (its own Attributes with the normal) / `HullDepthNormalsVertex` and their
   fragments; those passes at target 3.0 for the vertex texture read; the material turns `_ALPHATEST_ON` on with a
-  `_Cutoff` of 0 so URP's passes carry the UVs, its own test never clipping). `ChorusIsShell()` (x 3 only) gates the push:
+  `_Cutoff` of 0 so URP's passes carry the UVs, its own test never clipping).
+  `ChorusIsShell()` (x 3 only, and only under `_GOF2_PBR`, 2026-11-30) gates the push:
   before, `x > 2.5` pushed the crystal and the tissue too, by their unrelated `_ChorusEmitG`. Its normal (the base pass's)
   is the noise map's red and green at the two flowed UVs as a tangent normal, blended as the noise, Unreal's green
   flipped (`_NORMALMAP` on). Slots: _BaseMap the mask (T_Guilt_A), _OcclusionMap the noise (and its normal),
@@ -434,6 +440,32 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   loader; PVRTC 4bpp on that iOS file (the Midorian ships' atlas, identical to an independent Python decode); PVRTC 2bpp
   and ATC only against hand-built blocks (`ImageImportTests`), no real file.
 
+- **Animated textures** (remake, 2026-12-01, the user's wish after the Discord suggestion "A weapon has multiple visual
+  effects": animated textures "not just for weapons but also ships and anything else"; `ModAnimatedTextures`,
+  `GifDecoder`, `ModAnimatedTextureDriver`): `ModMaterials.Texture` (and `PreloadTexture`) hands a GIF, a .webm / .mp4 or a
+  PNG / JPG that mod.json `"animatedTextures"` names (`{ "<file>": { "sheet": [c, r], "fps": 12, "frames": n } }`,
+  `ModManifest.Sheet`; a bad entry is a warning and a still, `ModManifest.warnings` -> `ModInfo.Warnings`) to
+  ModAnimatedTextures: one texture the size of a frame, into which the frame due is copied on the GPU
+  (`Graphics.CopyTexture`, whole frame with its mips) by a hidden DontDestroyOnLoad object's Update (`Tick(Time.time)`), so
+  every material taking the file animates unchanged (materials, skins / ModTextures, weapon sprites, particle images, the
+  shield look). Frames are made once: GIF decoded in the background (`Preload`; global / local tables, LZW,
+  interlacing, delay (< 2 cs plays at 10, as browsers), transparency, disposal 2 / 3; at most 256 frames), a sheet split on
+  the CPU (rows from the top left); each frame RGBA32 with mips, compressed when its sides are multiples of 4. A video:
+  Unity's VideoPlayer (APIOnly, URL from `ModInfo.LocalFile`, looping, no audio, GameTime) blitted into a render texture
+  with mips made, then copied; the texture starts 4 x 4 black and is `Reinitialize`d to the video's size at its first frame
+  (kept readable for that). Not covered: `readable` textures, Android's normal-map layout, images inside a GLB.
+  `ModMaterials.Release` releases them. ModTextures' file list and the builder's skin lookups take .gif / .webm / .mp4;
+  the builder's `PickTexture` keeps them as they are (by their first bytes). Tests `AnimatedTexturesTests` (a Pillow-made
+  GIF, interlaced rows, the frame clock, a sheet and a GIF as frame-sized textures, a bad entry); checked in the Editor:
+  the GIF's and the sheet's frames read back from the GPU after `Tick` (red, then the second frame's blue), and in Play
+  mode a 2 s red / blue .webm read back blue, red, blue a second apart at 64 x 64 with 7 mips.
+  Blinking lights on game ships (2026-12-01, the user's question): a game ship's lights are its `*_lights_add` mesh on the
+  race's glow atlas (GoF2/Additive), so a per-model `textures/<model>/glow_<race>` sheet recolouring the lights' UV patch
+  per frame makes them blink. Most ships' `*_engine_add` meshes sample the same patch (the Veteran's lights sit at UV
+  0.10-0.12 x 0.34-0.36 inside its engine strips 0.094-0.119 x 0.31-0.39); a scan of every main-pack ship (UV boxes of
+  the lights against each other renderer's triangles on the same texture) found only ship_017 / 027 / 033 / 034 / 036
+  terran (and cargo_003_terran, battleship_terran) with lights on a patch of their own. Seen live on the title screen
+  (ship_036 under the menu camera, red / green / blue under the bloom).
 - **Chorus portals** (remake, 2026-11-11, for Chorus's jumpgate): a material's `"portal"` block (`ChorusPortalSpec` in
   Database.cs, `ModMaterials.Portal`, GoF2/ChorusPortal in Resources/GoF2Fx) after Chorus's FTL portal's compiled shaders:
   M_FTL_Portal's base pass (a bump offset by HeightRatioInput x the spherical gradient along the view, the UVs to polar
@@ -492,6 +524,26 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   the delay, sets `_ShieldLife` / `_ShieldTint` per renderer (a property block), and is gone at its end;
   `PlayerDevices` shows it on overcharge (`model.Find("hull")`), else `EmergencyBubble` as before. Tests
   `ChorusShieldTests`.
+- **Shield look** (remake, 2026-12-01, Discord suggestion 2026-10-28, shton13275's "Custom Shield Textures and Impact
+  Effects in Mod Builder", with Camera-Guy's flare colour, fade time and full / empty colours; the user: "build it"):
+  ships.json / items.json `"shieldLook"` (`CustomShieldLook` in CustomShipData.cs, read from the JSON by
+  `Modding.ModShieldLook` through `ModContent.ShipField` / `ItemField`: CustomShips and ItemEntry miss plain overrides).
+  The mounted shield item's (category 9) look first, else the ship's; on only with `color` or `texture` (a builder
+  round trip through JsonUtility fills an absent block with defaults). `Flight.ShieldLook` (a component on the model, the
+  bubble a child): a generated UV sphere fitted to the model's mesh box x 1.3 (no axis under a quarter of the longest)
+  x `size`, drawn by Resources/GoF2Fx/ModShield.shader (additive, `_Color` x pattern x (1 - N.V)^rim, Cull Back: no fog
+  in the cockpit view). Driven only by the shield's share (`Step` / `ColorAt`, plain): a drop is a hit (whole-bubble
+  flare, `flareMs`), 0 a break (`breakColor`, swells to 1.2 over `breakMs`, `breakSound`), back from 0 a restore (fades
+  in over `restoreMs`, `restoreSound`; sounds are `ModSounds.Named`). Attached by `PlayerHealth.UpdateShieldLook` (model
+  or shield item changed), `NpcShip` with its model (the ship's look only: NPCs carry no shield items), `NetPlayer`
+  (`ApplyEquipment`: the owner's `shieldItem` network variable, the streamed `Shield` share) and `NetProxy` (the NPC's
+  `netShield`). Not done: a mod's own shell model, a hit's position, flares on an overcharged shield (it takes nothing
+  off). Mod Builder: `ModBuilderView.ShieldLookFields` (Ship page, a shield item's page). Tests `ShieldLookTests`.
+  `"shape": "hull"` (2026-12-01, Spectre's "a slightly scaled up size of the hull instead of a bubble"): `BuildShell` puts
+  a "Shield look shell" child on each MeshRenderer under the model's "hull" (every mesh when there is none), the same
+  mesh with the shield material on every submesh; GoF2/ModShield's `_Inflate` pushes it out along the world normals by
+  3 % of the longest side x `size` (x up to 2 during the break's swell); the texture over the hull's UVs (tiling square).
+  Split normals open a seam at hard edges. Builder switch "In the hull's shape" (`mbShieldHullShape`).
 - **Drift energy field** (remake, 2026-11-19, the user's "did we get forsakens drifting energy field in?" then "yes, write
   the drift field"): ships.json `"driftFx"` (`CustomDriftFx` / `CustomDriftPart` / `CustomDriftField` / `CustomFxMesh` in
   Database.cs; `World.ModDriftFx`; Resources/GoF2Fx/ChorusDriftField.shader). Chorus: BP_Player_Ship_Phoenix's "FX Drift
@@ -557,7 +609,10 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   through `HullDepthOnlyFragment` / `HullDepthNormalsFragment` (the world position rebuilt from the pixel), the depth
   passes; its edge glows at 2x. `WreckBreakup.Paint` sets them per piece with a property block (pieces whose materials
   are all GoF2/Hull; BurnAt: cold by halfway, DissolveAt: from 0.6 of the life), shadows off once cutting (the shadow pass
-  doesn't clip); others still shrink. Tests: WreckBreakupTests (the passes compiled with ShaderUtil.CompilePass).
+  doesn't clip); others still shrink. Since 2026-11-30 on `WreckVariant` copies of their materials (`_GOF2_WRECK`: the
+  effects are compiled into that variant alone, so the other hulls carry no discard; "No discard in the game's hulls" in
+  space-scene.md); the warp-in wears them too and puts the ship's own back once whole. Tests: WreckBreakupTests (the
+  passes compiled with ShaderUtil.CompilePass), HullWarpInTests.
 - **Death effects** (remake, 2026-11-11, after Chorus's death effect configs and their Cascade explosions): ships.json
   `"deathFx"` (`CustomShipData.deathFx`, a JSON file: `CustomFxFile` / `CustomFx` / `CustomFxEmitter` in Database.cs).
   `World.ModDeathFx`: the files read once per mod revision (by ship); `SpawnMain` in place of `Explosion.Spawn` at the

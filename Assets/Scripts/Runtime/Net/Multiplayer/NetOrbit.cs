@@ -54,6 +54,7 @@ namespace GoF2Remake.Multiplayer
         int nextCrateId;
         bool applyingRemote, requestedList;
         float scanTimer;
+        NetOrbitWorld world;   // a world event's battle here (NetWorld)
 
         public int Station => level != null && level.Layout != null ? level.NetOrbitId : -1;   // an arena: the match's own id
         /// <summary>The orbit's system race (a remote kill's standing, Standing.ApplyKill).</summary>
@@ -160,19 +161,26 @@ namespace GoF2Remake.Multiplayer
             foreach (var p in NetPlayer.All)
                 if (p != null && p.SharesOrbit && p.LocalTarget != null && p.LocalTarget.Alive) remotePlayers.Add(p.LocalTarget);
             // The other players' wingmen here: in the line of fire and attacked like their players.
-            foreach (var w in FindObjectsByType<NetProxy>())
-                if (w.IsSpawned && w.IsWingman && w.Station == Station && w.LocalTarget != null && w.LocalTarget.Alive && w.LocalTarget.enabled && !w.IsOwner)
+            foreach (var w in NetProxy.Live)
+                if (w != null && w.IsSpawned && w.IsWingman && w.Station == Station && w.LocalTarget != null && w.LocalTarget.Alive && w.LocalTarget.enabled && !w.IsOwner
+                    && w.gameObject.activeInHierarchy)   // (as FindObjectsByType, which skipped inactive objects)
                     remotePlayers.Add(w.LocalTarget);
             // Their deployed sentries (copies here, NetPlayerEquipment): attacked like their players (a KIPlayer of the level,
             // Level::createSentryGuns), in the line of fire too; the hits go to the owner's sentry.
             foreach (var p in NetPlayer.All)
                 if (p != null && p.SharesOrbit) p.SentriesTo(remotePlayers);
             NpcShip.RemotePlayers = remotePlayers;
-            NpcShip.HostileToRemote = HostileToRemote;
-            NpcShip.HostileToLocalBySquad = HostileToLocalBySquad;
-            NpcShip.TerritoryToLocal = TerritoryToLocal;
-            NpcShip.RemoteDockedAtObject = t => t != null && t.GetComponent<NetPlayer>() is NetPlayer p && p.DockedAtObject;
+            NpcShip.HostileToRemote = HostileToRemoteHook;
+            NpcShip.HostileToLocalBySquad = HostileToLocalBySquadHook;
+            NpcShip.TerritoryToLocal = TerritoryToLocalHook;
+            NpcShip.RemoteDockedAtObject = RemoteDockedAtObjectHook;
         }
+
+        // The hooks made once (a method group makes a new delegate at each assignment, every frame).
+        static readonly System.Func<NpcShip, Target, bool> HostileToRemoteHook = HostileToRemote;
+        static readonly System.Func<NpcShip, bool> HostileToLocalBySquadHook = HostileToLocalBySquad;
+        static readonly System.Func<NpcShip, int> TerritoryToLocalHook = TerritoryToLocal;
+        static readonly System.Func<Target, bool> RemoteDockedAtObjectHook = t => t != null && t.GetComponent<NetPlayer>() is NetPlayer p && p.DockedAtObject;
 
         static void ClearNpcHooks()
         {
@@ -490,6 +498,7 @@ namespace GoF2Remake.Multiplayer
             UpdateGarrison();
             FollowRunner();
             UpdateDerelictStandIns();
+            (world ??= new NetOrbitWorld(level)).Tick(Authority, Station);   // a world event's battle in this orbit
             // This player's own NPCs: the orbit's traffic (the authority) or a freelance mission's (anyone).
             bool ownNpcs = Authority || (level.Traffic != null && level.Traffic.Ships.Count > 0) || level.FreelanceOrbit != null
                            || takenJunk.Count > 0 || crateIds.Count > 0;

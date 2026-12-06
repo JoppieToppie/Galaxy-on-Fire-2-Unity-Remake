@@ -28,6 +28,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using UnityEngine;
 
 namespace GoF2Remake.Flight
@@ -108,6 +109,7 @@ namespace GoF2Remake.Flight
 
         /// <summary>A hull takes part under the current mode: Exact every one, Mixed all but the flyable ships', Original
         /// none.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool Takes(bool flyableShip)
         {
             int m = Mode;
@@ -147,7 +149,10 @@ namespace GoF2Remake.Flight
                         foreach (var r in lods[i].renderers) if (r != null && !first.Contains(r)) lowLods.Add(r);
                 }
                 var meshes = new List<MeshFilter>();
-                foreach (var mf in model.GetComponentsInChildren<MeshFilter>(true)) if (IsHullMesh(mf)) meshes.Add(mf);
+                // The same mesh in the same place once: the assembled prefabs' copied LOD renderers carry their LOD 0 mesh
+                // (AssemblyBuilder.PointCopiesAtHull), and AutoLods' "off" cuts them from the LODGroup that marks them low.
+                foreach (var mf in model.GetComponentsInChildren<MeshFilter>(true))
+                    if (IsHullMesh(mf) && !meshes.Exists(o => o.sharedMesh == mf.sharedMesh && o.transform.localToWorldMatrix == mf.transform.localToWorldMatrix)) meshes.Add(mf);
                 if (meshes.Count == 0) return null;
                 body = model.AddComponent<HullBody>();
                 var rb = model.GetComponent<Rigidbody>();

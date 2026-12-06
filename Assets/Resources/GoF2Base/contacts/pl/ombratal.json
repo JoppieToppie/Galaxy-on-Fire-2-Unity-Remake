@@ -1,0 +1,19 @@
+{
+  "id": "ombratal",
+  "speaker": "nivelian male Seer Ombra-Tal",
+  "lang": "pl",
+  "name": "Widzący Ombra-Tal",
+  "bio": "Przez czterdzieści lat astronom niveliańskiego Deep Survey, dziś starzec z bardzo dobrymi odbiornikami w cichym kącie salonu Gome C. Kupcy nazywają go widzącym; on nazywa duchy maszynerią o złych manierach.",
+  "greetings": [
+   "Siadaj, pilocie. Cicho, jeśli potrafisz. Czegoś słucham.",
+   "Ach. Pilot o pewnych dłoniach. Herbata jest gorzka, wieści też.",
+   "Słuchaczu. Siadaj. Nalałem ci filiżankę, zanim wszedłeś; słyszałem twoje silniki w doku.",
+   "Przyszedłeś. Dobrze. Przestałem ufać większości moich instrumentów, ale tobie wciąż ufam.",
+   "Przyjacielu. Usiądź przy mnie. Niebo jest dziś bardzo głośne, a wolałbym nie słuchać go sam.",
+   "Jesteś. Stary człowiek i jego ostatni słuchacz. Cokolwiek teraz wyjdzie z ciemności, spotkamy to razem."
+  ],
+  "listIntro": "Najpierw słuchaj, potem strzelaj. Oto, co ostatnio mówi ciemność.",
+  "noJobs": "Dziś nic. Niebo milczy, co martwi mnie bardziej niż hałas. Wypij herbatę i wróć później.",
+  "busy": "Gonisz już jednego z moich duchów. Dokończ to. Duchy nie lubią czekać, ja też nie.",
+  "farewell": "Leć cicho. I pamiętaj: każdego ducha ktoś zbudował."
+}

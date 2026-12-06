@@ -4,14 +4,39 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace GoF2Remake.Modding
 {
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]   // the folder's list, read once
     public sealed class BaseContentSource : ModSource
     {
         const string Root = "GoF2Base/";
-        static readonly string[] All = { ModManifest.FileName, "items.json", "blueprints.json", "icons/khador_slipstream.png", "icons/karuuk.png" };
+        /// <summary>The remake's own bar missions (events/&lt;name&gt;.gof2mission, kept as ".gof2mission.bytes": docs/notes/
+        /// multiplayer-progression.md "Squad missions"), for one pilot or a squad: every file in that folder (Resources lists a
+        /// folder's assets, so a new mission needs no line here).</summary>
+        public static IReadOnlyList<string> Missions
+        {
+            get
+            {
+                if (missions == null)
+                {
+                    var names = new List<string>();
+                    foreach (var a in Resources.LoadAll<TextAsset>(Root + "events"))
+                        if (a != null && a.name.EndsWith(".gof2mission", StringComparison.OrdinalIgnoreCase)) names.Add(a.name.Substring(0, a.name.Length - ".gof2mission".Length));
+                    names.Sort(StringComparer.Ordinal);
+                    missions = names;
+                }
+                return missions;
+            }
+        }
+        static List<string> missions;
+
+        static readonly string[] Core = { ModManifest.FileName, "items.json", "blueprints.json", "icons/khador_slipstream.png", "icons/karuuk.png" };
+
+        static string[] all;
+        static string[] All => all ??= Core.Concat(Missions.Select(m => "events/" + m + ".gof2mission")).ToArray();
 
         public BaseContentSource() { Location = "GoF2Base"; }
 

@@ -1,0 +1,19 @@
+{
+  "id": "ombratal",
+  "lang": "fr",
+  "speaker": "nivelian male Seer Ombra-Tal",
+  "name": "Voyant Ombra-Tal",
+  "bio": "Quarante ans astronome de la Grande Prospection nivelienne, aujourd'hui un vieil homme équipé de très bons récepteurs dans un coin tranquille du salon de Gome C. Les marchands l'appellent le voyant ; lui dit que les fantômes ne sont que des machines mal élevées.",
+  "greetings": [
+   "Assieds-toi, pilote. En silence, si tu peux. J'écoute quelque chose.",
+   "Ah. Le pilote aux mains sûres. Le thé est amer, et les nouvelles aussi.",
+   "Auditeur. Assieds-toi. Je t'ai servi une tasse avant que tu entres ; j'ai entendu tes moteurs dans le dock.",
+   "Tu es venu. Bien. J'ai cessé de faire confiance à la plupart de mes instruments, mais je te fais encore confiance.",
+   "Mon ami. Assieds-toi près de moi. Le ciel est très bruyant ce soir, et je préfère ne pas l'entendre seul.",
+   "Te voilà. Le vieil homme et son dernier auditeur. Quoi qui sorte des ténèbres maintenant, nous l'affronterons ensemble."
+  ],
+  "listIntro": "Écoute d'abord, tire ensuite. Voici ce que les ténèbres racontent ces temps-ci.",
+  "noJobs": "Rien ce soir. Le ciel est silencieux, et ça m'inquiète plus que le bruit. Bois ton thé et reviens plus tard.",
+  "busy": "Tu poursuis déjà un de mes fantômes. Termine. Les fantômes n'aiment pas attendre, et moi non plus.",
+  "farewell": "Vole en silence. Et souviens-toi : chaque fantôme a été construit par quelqu'un."
+}

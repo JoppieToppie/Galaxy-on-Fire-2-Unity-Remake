@@ -50,6 +50,7 @@ namespace GoF2Remake.Flight
 
         /// <summary>'world' may touch the volumes (or the contact cube): within their bounding sphere and the obstacle active.
         /// Measured once per 'frame'.</summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public bool MayTouch(Vector3 world, int frame)
         {
             if (broadFrame != frame)

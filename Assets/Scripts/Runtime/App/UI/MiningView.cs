@@ -211,17 +211,13 @@ namespace GoF2Remake.UI
             for (int i = used; i < markers.Count; i++) markers[i].style.display = DisplayStyle.None;
         }
 
+        // crosshairLeft / Top unused: FlightHud.UpdateCrosshair keeps the shared lock ring on the crosshair (by its translate).
         public void UpdateLock(Mining mining, StyleLength crosshairLeft, StyleLength crosshairTop, bool crosshairVisible)
         {
             bool idle = mining == null || mining.State == Mining.Phase.Idle;
             int frame = mining != null && idle && crosshairVisible ? mining.LockFrame : -1;
             lockRing.EnableInClassList("lock-ring--shown", frame >= 0);
-            if (frame >= 0)
-            {
-                lockRing.style.left = crosshairLeft;
-                lockRing.style.top = crosshairTop;
-                SetImage(lockRing, lockFrames[Mathf.Clamp(frame, 0, 23)]);
-            }
+            if (frame >= 0) SetImage(lockRing, lockFrames[Mathf.Clamp(frame, 0, 23)]);
 
             // Radar::drawCurrentLock: the plate while an asteroid is locked, kept during the approach (hidden in the minigame).
             var target = mining == null ? null : idle ? mining.Locked : mining.Target;

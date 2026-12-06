@@ -245,13 +245,9 @@ namespace GoF2Remake.UI
             if (index < 0 || index >= level.VisitorAgentCount) return;
             selected = index;
             // Remake (the user's request): a visitor standing in the right half of the view keeps to the right, the chat
-            // window on the left; one in the left half the other way round (it was always the window on the right).
-            var cam = level.MainCamera;
-            if (cam != null)
-            {
-                var vp = cam.WorldToViewportPoint(level.VisitorHead(index));
-                chatOnLeft = vp.z > 0f && vp.x > 0.5f;
-            }
+            // window on the left; one in the left half the other way round (it was always the window on the right). The room's
+            // resting view decides, not the camera of the moment (StationLevel.RightOfRestView).
+            chatOnLeft = level.RightOfRestView(index);
             chatWindow.EnableInClassList("chat-window--left", chatOnLeft);
             level.FocusVisitor(index);   // remake: the camera turns to them and zooms in a little
             var a = level.VisitorAgent(index);
@@ -267,6 +263,7 @@ namespace GoF2Remake.UI
                 Portrait.ShowCharacter(portrait, Modding.ModCharacters.Find(eventOffer.character), false);   // a mod's character as the client
             else if (eventOffer != null && eventOffer.face == null && eventOffer.speakerId >= 0)
                 Portrait.ShowSpeaker(portrait, eventOffer.speakerId, eventOffer.speakerId == 0);   // a story character as the client
+            else if (a.corny) Portrait.ShowSpeaker(portrait, Valkyrie.CornySpeaker, false);   // his story portrait (a mod's replacement too)
             else Portrait.Show(portrait, a.portrait, false);
             if (root.focusController?.focusedElement is VisualElement f) f.Blur();
             ShowChat();
@@ -285,9 +282,9 @@ namespace GoF2Remake.UI
 
         void ShowChat()
         {
-            chatText.text = chat.Text;
+            AlienText.Set(chatText, chat.Text, chat.Alien);
             chatScroll.scrollOffset = Vector2.zero;
-            chatReveal.Begin(chat.Text, false, speaker: chat.Agent?.name);
+            chatReveal.Begin(chat.Text, chat.Alien, speaker: chat.Agent?.name);
             choices.Clear();
             choiceButtons.Clear();
             foreach (var c in chat.Choices)
@@ -337,17 +334,19 @@ namespace GoF2Remake.UI
                         if (!toKaamo) level.ReplacePlayerShip(Session.ShipIndex);
                         if (keep || toKaamo) level.RefreshParkedShips();
                         menu.ShowToast(toKaamo
-                            ? string.Format(Localization.Extra("shipDeliveredKaamo", "Your {0} was delivered to Kaamo."), ItemInfo.ShipName(current.Agent.sellShip))
+                            ? string.Format(KaamoClub.HomeIsValkyrie ? Localization.Extra("shipDeliveredValkyrie", "Your {0} was delivered to the Valkyrie.")
+                                : Localization.Extra("shipDeliveredKaamo", "Your {0} was delivered to Kaamo."), ItemInfo.ShipName(current.Agent.sellShip))
                             : Localization.Get(303).Replace("#N", ItemInfo.ShipName(Session.ShipIndex)));
                         AfterDeal(current);
                     }
-                    if (KaamoClub.Owned)
+                    if (KaamoClub.HasStorage)
                     {
                         void Fly() => menu.ShowChoice(Localization.Get(327), Localization.Get(330), Localization.Get(331), () => Trade(false),
                             () => menu.AskMoveEquipment(move => Trade(true, move)), true);
                         if (!NetSession.Active)
-                            menu.ShowChoice(string.Format(Localization.Extra("shipDeliveryChoice", "Fly the new ship, or deliver it to Kaamo for {0} without trading your current ship?"), ItemInfo.Credits(current.Agent.sellPrice)),
-                                Localization.Extra("shipDeliveryFly", "Fly new ship"), Localization.Extra("shipDeliveryKaamo", "Buy to Kaamo"),
+                            menu.ShowChoice(string.Format(KaamoClub.HomeIsValkyrie ? Localization.Extra("shipDeliveryChoiceValkyrie", "Fly the new ship, or deliver it to the Valkyrie for {0} without trading your current ship?")
+                                    : Localization.Extra("shipDeliveryChoice", "Fly the new ship, or deliver it to Kaamo for {0} without trading your current ship?"), ItemInfo.Credits(current.Agent.sellPrice)),
+                                Localization.Extra("shipDeliveryFly", "Fly new ship"), KaamoClub.HomeIsValkyrie ? Localization.Extra("shipDeliveryValkyrie", "Buy to Valkyrie") : Localization.Extra("shipDeliveryKaamo", "Buy to Kaamo"),
                                 Fly, () => Trade(false, false, true), true);
                         else Fly();
                     }

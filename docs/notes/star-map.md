@@ -36,6 +36,9 @@ runtime by `Open()`), the flight side in `SystemJump` (on the player ship).
     MGame::OnInitialize's Station::visit for 109, 110, 132-134, 102-104 and 111 from step 0x5e; #188), gate icon, "you
     are here" pulse, system block with the race logo,
     "Energy cells needed: N / M" (578), Key legend (400).
+  - Conflict zones (remake, single player, the per-game rule; capital-ships-and-pirates.md "Conflict zones"): a system
+    with a fleet battle going on carries the world events' orange ⚔ after its name and the line "Conflict zone: ..."
+    under its security level (selected, and in the system header; `ConflictZones.InfoLine`).
   - Header (#175, remake): as tall as the station's top bar through an invisible copy of its Menu button
     (`StarMap.uss .map-header-spacer`, added by `StarMap`), so the title sits at the station name's height whatever the
     interface font; shown where the station shows Menu (touch, keys and mouse; with a controller neither shows), and

@@ -26,7 +26,10 @@ namespace GoF2Remake.Data
         public float playSeconds;
         public int campaign;
         public float difficulty;
-        public int savedGameRules;   // 0 = older save, otherwise one plus the rule mask
+        public int savedGameRules;   // 0 = a save from before the rules were kept; otherwise one plus an older save's rule mask (1 since the names)
+        /// <summary>The game's rules by name ("capitalShips,crew", RuleSet), since 2026-12-01; empty in an older save, whose
+        /// savedGameRules has them as a number.</summary>
+        public string gameRules;
         public bool stackKaamoUpgrades;
         public int kaamoUpgradeLimit;
         public int kaamoVipRule;   // 0 = legacy save, 1 = purchasable, 2 = off
@@ -41,6 +44,8 @@ namespace GoF2Remake.Data
         public List<ItemStack> equipment, cargo;
         public List<StationStock> recentStations;
         public List<int> seenItems, visitedStations, attackedStations;
+        /// <summary>Remake: stations and systems renamed during play (PlaceNames, /rename).</summary>
+        public List<PlaceNames.Entry> placeNames;
         public List<KnownPrice> lowestPrices, highestPrices;
         public bool[] systemVisible;
         /// <summary>Session.SystemShown: "system|1" shown / "system|0" hidden; a mod's system by its key ("mod_id:id"), so it
@@ -108,6 +113,10 @@ namespace GoF2Remake.Data
         // remake mods: the mods' Most Wanted criminals by key (Modding.ModWanted) and their bounties per board
         public List<ModWantedSave> modWanted;
         public int[] modBounties;
+        // remake option (Settings.WantedRework): the boards' made-up criminals, the kills on them per board, the next number
+        public List<HuntedCriminal> huntedCriminals;
+        public int[] huntKills;
+        public int huntNext;
         // version 9: the elite medals' flags and streaks (Status+0x120 .. +0x148)
         public List<int> eliteFlags;
         public int oreStreak, blindKills;
@@ -141,12 +150,26 @@ namespace GoF2Remake.Data
         /// <summary>v17: the Pirate activity board (PirateReports).</summary>
         public List<PirateSighting> pirateSightings;
         public int nextPirateSightingId;
+        /// <summary>(remake) the systems with a fleet battle going on (ConflictZones) and the next roll's playing time.</summary>
+        public List<ConflictZone> conflicts;
+        public float conflictRollAt;
         // version 18: a game without medals (Session.NoMedals; older saves have medals, and a build that knew no version 18
         // would have awarded them)
         public bool noMedals;
         // (remake, no version of its own: older saves have none) the Space Waste tons sorted and the bad-luck counters
         // (Session.WasteTons / WasteDry / WasteSinceRare)
         public int wasteTons, wasteDry, wasteSinceRare;
+        // (remake, no version of its own: older saves have none) the station facilities (Session.Facilities, Data.Facilities)
+        public List<Facility> facilities;
+        public int facilitySlots;   // (remake) the facility slots bought (Session.FacilitySlots; 0 = the starting ones)
+        // (remake) the Valkyrie rebuild (Session.ValkyrieStage / ValkyrieReadyAt / ValkyrieDelivered, Data.Valkyrie)
+        public int valkyrieStage;
+        public float valkyrieReadyAt;
+        public int[] valkyrieDelivered;
+        public List<ItemStack> valkyrieItems;     // (remake) its own storage (Session.ValkyrieItems / ValkyrieShips)
+        public List<StoredShip> valkyrieShips;
+        public int lastHome = -1;                 // (remake) Session.LastHome
+        public bool valkyrieVip;                  // (remake) the Valkyrie's VIP Card (Session.ValkyrieVip)
         // (remake, no version of its own) the ships bought or built, by reference (Session.ShipsBought: "12", "mod:id")
         public List<string> shipsBought;
         // (remake, no version of its own) the mods' medals earned (Session.ModMedals: "mod_id:id|tier") and the kills by
@@ -154,6 +177,10 @@ namespace GoF2Remake.Data
         public List<string> modMedals, killTally;
         // (remake, no version of its own) where each item was last for sale (Session.StockSeen: "12|34", "mod:id|7")
         public List<string> stockSeen;
+        // (remake, no version of its own) the multiplayer career (Career, docs/notes/multiplayer-progression.md)
+        public CareerSave career;
+        // (remake, no version of its own) reputation with the bar missions' contacts (Data.Contacts: "id|points")
+        public List<string> contactRep;
 
         [Serializable]
         public class KnownPrice { public int item, price, system; }
@@ -168,7 +195,8 @@ namespace GoF2Remake.Data
         // Remake (co-op campaign, NetCoop.PrepareHost): the hosting player's session game is its single-player game.
         static bool hostSaves;
         static float hostDifficulty;
-        static int hostEconomy, hostSavedGameRules;
+        static int hostEconomy;
+        static RuleSet hostRules = RuleSet.Empty;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() => hostSaves = false;
@@ -185,7 +213,7 @@ namespace GoF2Remake.Data
             hostSaves = true;
             hostDifficulty = from != null ? from.difficulty : Session.DifficultyNormal;
             hostEconomy = (int)CoopCampaign.HostEconomy(from, newGame);
-            hostSavedGameRules = from?.savedGameRules ?? 1;
+            hostRules = from != null ? ReadCampaignRules(from).Rules : RuleSet.Empty;
         }
 
         public static void EndHostSaves() => hostSaves = false;
@@ -209,7 +237,7 @@ namespace GoF2Remake.Data
         public struct CampaignRules
         {
             public float Difficulty;
-            public SavedGameRules Rules;
+            public RuleSet Rules;
             public int UpgradeLimit;
             public bool StackUpgrades;
             public bool VipAvailable;
@@ -223,12 +251,20 @@ namespace GoF2Remake.Data
             return new CampaignRules
             {
                 Difficulty = save.difficulty,
-                Rules = save.savedGameRules == 0 ? Settings.LegacySaveRules() : (SavedGameRules)(save.savedGameRules - 1),
+                Rules = RulesOf(save),
                 StackUpgrades = stackUpgrades,
                 UpgradeLimit = legacyKaamo ? (stackUpgrades ? Settings.LegacyKaamoLimit : 1)
                     : Mathf.Clamp(save.kaamoUpgradeLimit, 0, SessionRules.MaxKaamoLevel),
                 VipAvailable = legacyKaamo ? save.kaamoVip || Settings.LegacyKaamoCardAvailable : save.kaamoVipRule == 1,
             };
+        }
+
+        /// <summary>A save's rules: by name, else an older save's number (savedGameRules - 1), else (savedGameRules 0, from before
+        /// saves kept them) the player's old options.</summary>
+        static RuleSet RulesOf(SaveData save)
+        {
+            if (save.savedGameRules == 0) return Settings.LegacySaveRules();
+            return !string.IsNullOrEmpty(save.gameRules) ? SavedGameRules.Renamed(RuleSet.Parse(save.gameRules)) : SavedGameRules.FromLegacyMask(save.savedGameRules - 1);
         }
 
         public static bool TryReadCampaignRules(int slot, out string snapshot, out CampaignRules rules)
@@ -254,7 +290,7 @@ namespace GoF2Remake.Data
                     && rules.Difficulty != Session.DifficultyHard && rules.Difficulty != Session.DifficultyExtreme)
                 || rules.UpgradeLimit < 0 || rules.UpgradeLimit > SessionRules.MaxKaamoLevel) return false;
 
-            const SavedGameRules editable = SavedGameRules.RemakeContent | SavedGameRules.BlueprintAutocomplete | SavedGameRules.CloakBay;
+            var editable = SavedGameRules.RemakeContent | SavedGameRules.BlueprintAutocomplete | SavedGameRules.CloakBay;
             string path = PathOf(slot);
             string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try
@@ -263,7 +299,8 @@ namespace GoF2Remake.Data
                 var json = JObject.Load(reader);
                 json["savedAtUtc"] = DateTime.UtcNow.ToString("o");
                 json["difficulty"] = rules.Difficulty;
-                json["savedGameRules"] = 1 + (int)((before.Rules & ~editable) | (rules.Rules & editable));
+                json["savedGameRules"] = 1;
+                json["gameRules"] = ((before.Rules - editable) | (rules.Rules & editable)).ToString();
                 json["kaamoUpgradeLimit"] = rules.UpgradeLimit;
                 json["stackKaamoUpgrades"] = rules.UpgradeLimit == before.UpgradeLimit ? before.StackUpgrades : rules.UpgradeLimit > 1;
                 json["kaamoVipRule"] = rules.UpgradeLimit > 0 && rules.VipAvailable ? 1 : 2;
@@ -307,12 +344,12 @@ namespace GoF2Remake.Data
             // Hardcore: only the auto-save (no slot to go back to after a death).
             if (Session.Hardcore && slot != AutoSaveSlot) return false;
             var s = Capture();
-            if (HostSaves) { s.difficulty = hostDifficulty; s.economy = hostEconomy; s.savedGameRules = hostSavedGameRules; }   // the game's own, not the session's
-            Modding.ModSaves.Record(s, Database.Load());
+            if (HostSaves) { s.difficulty = hostDifficulty; s.economy = hostEconomy; s.savedGameRules = 1; s.gameRules = hostRules.ToString(); }   // the game's own, not the session's
+            Modding.ModSaves.Record(s, Database.Shared);   // Record only reads prices
             try
             {
                 Directory.CreateDirectory(Dir);
-                if (slot == AutoSaveSlot) KeepReplacedAutoSave(s);
+                if (slot == AutoSaveSlot) { KeepReplacedAutoSave(s); KeepAutoSaveHistory(); }
                 string tmp = PathOf(slot) + ".tmp";
                 File.WriteAllText(tmp, JsonUtility.ToJson(s, true));
                 if (File.Exists(PathOf(slot))) File.Delete(PathOf(slot));
@@ -341,6 +378,44 @@ namespace GoF2Remake.Data
                 Debug.Log($"SaveGame: the auto-save it replaces ({prev.playSeconds / 3600f:0.0} h played) kept as {to}");
             }
             catch (Exception e) { Debug.LogWarning($"SaveGame: couldn't keep the replaced auto-save: {e.Message}"); }
+        }
+
+        /// <summary>Remake (players' request, 2026-12-01: saves lost to a crash while writing): Saves/Autosaves keeps the last
+        /// AutoSaveHistoryCount auto-saves before slot 0 is written over; the Load list shows them under the slots. Not for a
+        /// Hardcore game (no going back after a death).</summary>
+        public const int AutoSaveHistoryCount = 5;
+        static string HistoryDir => Path.Combine(Dir, "Autosaves");
+
+        static void KeepAutoSaveHistory()
+        {
+            var prev = Preview(AutoSaveSlot);
+            if (prev == null || prev.hardcore) return;
+            try
+            {
+                Directory.CreateDirectory(HistoryDir);
+                string to = Path.Combine(HistoryDir, $"autosave_{DateTime.Now:yyyyMMdd-HHmmss-fff}.json");
+                File.Copy(PathOf(AutoSaveSlot), to, true);
+                File.SetLastWriteTime(to, DateTime.Now);   // the Load list's time
+                var all = AutoSaveHistory();
+                for (int i = AutoSaveHistoryCount; i < all.Length; i++) File.Delete(all[i]);
+            }
+            catch (Exception e) { Debug.LogWarning($"SaveGame: couldn't keep the auto-save history: {e.Message}"); }
+        }
+
+        /// <summary>The kept older auto-saves' files, newest first.</summary>
+        public static string[] AutoSaveHistory()
+        {
+            if (!Directory.Exists(HistoryDir)) return Array.Empty<string>();
+            var files = Directory.GetFiles(HistoryDir, "autosave_*.json");
+            Array.Sort(files, (a, b) => string.CompareOrdinal(b, a));   // the names' time stamps, newest first
+            return files;
+        }
+
+        /// <summary>A save file's contents (an older auto-save), null = unreadable.</summary>
+        public static SaveData PreviewFile(string path)
+        {
+            try { return JsonUtility.FromJson<SaveData>(File.ReadAllText(path)); }
+            catch (Exception e) { Debug.LogWarning($"SaveGame: {path} unreadable: {e.Message}"); return null; }
         }
 
         static string BinPath(int slot)
@@ -404,10 +479,14 @@ namespace GoF2Remake.Data
             Save(AutoSaveSlot);
         }
 
-        public static bool Load(int slot)
+        public static bool Load(int slot) => Load(Preview(slot));
+
+        /// <summary>An older auto-save (AutoSaveHistory); it is played on from slot 0 at the next docking.</summary>
+        public static bool LoadFile(string path) => Load(PreviewFile(path));
+
+        static bool Load(SaveData s)
         {
             if (NetSession.Active) return false;   // multiplayer: no single-player save into the session
-            var s = Preview(slot);
             if (s == null) return false;
             Modding.ModSaves.Fix(s);   // modded items moved to their numbers now, or removed and refunded (mods turned off)
             DropUnknownItems(s, Database.Shared);
@@ -439,6 +518,8 @@ namespace GoF2Remake.Data
             Drop(s.cargo, "hold");
             Drop(s.kaamoItems, "Kaamo Club storage");
             if (s.kaamoShips != null) foreach (var k in s.kaamoShips) if (k != null) Drop(k.equipment, "Kaamo Club ship's equipment");
+            Drop(s.valkyrieItems, "Valkyrie storage");
+            if (s.valkyrieShips != null) foreach (var k in s.valkyrieShips) if (k != null) Drop(k.equipment, "Valkyrie ship's equipment");
             if (s.crew != null) foreach (var c in s.crew) if (c != null) { Drop(c.equipment, "crew ship's equipment"); Drop(c.cargo, "crew ship's hold"); }
             if (s.parkedShip != null) { Drop(s.parkedShip.equipment, "parked ship's equipment"); Drop(s.parkedShip.cargo, "parked ship's hold"); }
             if (s.recentStations != null)
@@ -523,7 +604,8 @@ namespace GoF2Remake.Data
                 playSeconds = Session.PlaySeconds,
                 campaign = (int)Session.Campaign,
                 difficulty = Session.Difficulty,
-                savedGameRules = 1 + (int)Session.GameRules,
+                savedGameRules = 1,
+                gameRules = Session.GameRules.ToString(),
                 stackKaamoUpgrades = Session.StackKaamoUpgrades,
                 kaamoUpgradeLimit = Session.KaamoUpgradeLimit,
                 kaamoVipRule = Settings.KaamoVipMode == Settings.KaamoVipCard ? 1 : 2,
@@ -541,7 +623,11 @@ namespace GoF2Remake.Data
                 modGameOptions = new List<string>(Session.ModGameOptions),
                 shipBuilds = Session.ShipBuilds.Select(kv => kv.Key + "|" + kv.Value).ToList(),
                 pirateSightings = new List<PirateSighting>(Session.PirateSightings), nextPirateSightingId = Session.NextPirateSightingId,
+                conflicts = new List<ConflictZone>(Session.Conflicts), conflictRollAt = Session.ConflictRollAt,
                 wasteTons = Session.WasteTons, wasteDry = Session.WasteDry, wasteSinceRare = Session.WasteSinceRare,
+                facilities = new List<Facility>(Session.Facilities), facilitySlots = Session.FacilitySlots,
+                valkyrieStage = Session.ValkyrieStage, valkyrieReadyAt = Session.ValkyrieReadyAt, valkyrieDelivered = (int[])Session.ValkyrieDelivered.Clone(),
+                valkyrieItems = Session.ValkyrieItems, valkyrieShips = Session.ValkyrieShips, lastHome = Session.LastHome, valkyrieVip = Session.ValkyrieVip,
                 shipsBought = new List<string>(Session.ShipsBought),
                 modMedals = Session.ModMedals.Select(kv => kv.Key + "|" + kv.Value).ToList(),
                 stockSeen = Session.StockSeen.Select(kv => kv.Key + "|" + kv.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToList(),
@@ -558,6 +644,7 @@ namespace GoF2Remake.Data
                 recentStations = Session.RecentStations,
                 seenItems = new List<int>(Session.SeenItems),
                 visitedStations = new List<int>(Session.VisitedStations),
+                placeNames = PlaceNames.Save(),
                 attackedStations = new List<int>(Session.AttackedStations),
                 lowestPrices = Prices(Session.LowestKnownPrice),
                 highestPrices = Prices(Session.HighestKnownPrice),
@@ -586,7 +673,7 @@ namespace GoF2Remake.Data
                 informerKilled = Session.InformerKilled,
                 wingmen = Session.Wingmen, wingmanShips = Session.WingmanShips, wingmanRace = Session.WingmanRace, wingmanContractMs = Session.WingmanContractMs,
                 wingmanPortrait = Session.WingmanPortrait, wingmenHired = Session.WingmenHired,
-                crew = Session.CrewMembers, crewLost = Session.CrewLost,
+                crew = Session.CrewMembers, crewLost = Session.CrewLost, career = Career.State, contactRep = Contacts.Save(),
                 unlockedBlueprints = new List<int>(Session.UnlockedBlueprints), shipMods = Session.ShipMods,
                 blueprints = Session.Blueprints, pendingProducts = Session.PendingProducts, goodsProduced = Session.GoodsProduced,
                 medals = Session.Medals, asteroidsDestroyed = Session.AsteroidsDestroyed, oreMined = Session.OreMined, coresMined = Session.CoresMined,
@@ -606,6 +693,7 @@ namespace GoF2Remake.Data
                 wanted = new List<WantedState>(Session.Wanted), collectedBounties = (int[])Session.CollectedBounties.Clone(),
                 wantedHints = Session.WantedHints, hiddenBlueprintsFound = Session.HiddenBlueprintsFound,
                 modWanted = ModWantedSave.From(Session.ModWanted), modBounties = (int[])Session.ModBounties.Clone(),
+                huntedCriminals = new List<HuntedCriminal>(Session.HuntedCriminals), huntKills = (int[])Session.HuntKills.Clone(), huntNext = Session.HuntNext,
                 eliteFlags = new List<int>(Session.EliteFlags), oreStreak = Session.OreStreak, blindKills = Session.BlindKills,
                 lomaTollPaid = Session.LomaTollPaid, lomaTollRefused = Session.LomaTollRefused,
             };
@@ -664,6 +752,10 @@ namespace GoF2Remake.Data
             if (Stacks(s.equipment, "equipment") is string e1) return e1;
             if (Stacks(s.cargo, "cargo") is string e2) return e2;
             if (Stacks(s.kaamoItems, "Kaamo Club storage") is string e3) return e3;
+            if (Stacks(s.valkyrieItems, "Valkyrie storage") is string ev) return ev;
+            if (s.valkyrieShips != null && s.valkyrieShips.Exists(k => k == null || !Ship(k.ship) || Stacks(k.equipment, "Valkyrie ships' equipment") != null))
+                return "an unknown ship in the Valkyrie";
+            if (s.lastHome != -1 && s.lastHome != KaamoClub.Station && s.lastHome != Valkyrie.Station) return "an unknown home station";
             if (s.recentStations != null)
                 foreach (var rs in s.recentStations)
                 {
@@ -706,6 +798,28 @@ namespace GoF2Remake.Data
             if (s.blueprints != null && s.blueprints.Exists(b => b == null || !Item(b.item))) return "an unknown blueprint";
             if (s.pendingProducts != null && s.pendingProducts.Exists(p => p == null || !Item(p.item) || !StationOrNone(p.station) || p.quantity < 0))
                 return "an unknown item or station in the production queue";
+            // Station facilities (Data.Facilities): a multiplayer profile's upload comes through here too, so nothing the rules
+            // can't take (Facilities.Stored caps what is stored at the storage, whatever the file says).
+            if (s.facilitySlots < 0 || s.facilitySlots > Facilities.MaxSlots) return "an unknown number of facility slots";
+            if (s.facilities != null)
+            {
+                // (the Valkyrie's own needs no slot)
+                if (s.facilities.Count(f => f != null && f.station != Valkyrie.Station) > Facilities.MaxSlots) return "more station facilities than slots";
+                var seen = new HashSet<int>();
+                foreach (var f in s.facilities)
+                {
+                    if (f == null) continue;
+                    if (!Station(f.station) || f.bay < 0 || f.bay >= (f.station == Valkyrie.Station ? Valkyrie.HomeBays : 1)
+                        || !seen.Add(f.station * 8 + f.bay)) return "an unknown or doubled station facility";
+                    if (f.item != Facilities.CreditsItem && !Item(f.item)) return "an unknown item in a station facility";
+                    if (f.tier < 1 || f.tier > Facilities.MaxTier) return "an unknown station facility tier";
+                    if (!Finite(f.readyAt) || !Finite(f.since) || !Finite(f.stored) || !Finite(f.wornSince) || !Finite(f.breaksAt)
+                        || f.stored < 0f || f.invested < 0) return "a broken station facility";
+                }
+            }
+            if (s.valkyrieStage < 0 || s.valkyrieStage > Valkyrie.Stages || !Finite(s.valkyrieReadyAt)) return "a broken Valkyrie rebuild";
+            if (s.valkyrieDelivered != null && (s.valkyrieDelivered.Length > 3 || System.Array.Exists(s.valkyrieDelivered, n => n < 0 || n > 1000)))
+                return "a broken Valkyrie delivery";
             return null;
         }
 
@@ -754,6 +868,7 @@ namespace GoF2Remake.Data
             // JsonUtility reads a missing list as an empty one, not null: an old save without it counts its own station.
             Session.VisitedStations = new HashSet<int>(s.visitedStations != null && s.visitedStations.Count > 0 ? s.visitedStations : new List<int> { s.station });
             Session.AttackedStations = new HashSet<int>(s.attackedStations ?? new List<int>());
+            PlaceNames.Load(s.placeNames);
             Session.LowestKnownPrice = Prices(s.lowestPrices);
             Session.HighestKnownPrice = Prices(s.highestPrices);
             Session.SystemVisible = s.systemVisible != null && s.systemVisible.Length > 0 ? s.systemVisible : null;
@@ -803,9 +918,20 @@ namespace GoF2Remake.Data
             if (NetSession.Active) PirateReports.ApplyShared(GameHooks.SharedPirateBoard?.Invoke());
             else Session.PirateSightings = s.pirateSightings != null ? s.pirateSightings.FindAll(p => p != null) : new List<PirateSighting>();
             Session.NextPirateSightingId = s.nextPirateSightingId;
+            Session.Conflicts = s.conflicts != null ? s.conflicts.FindAll(z => z != null) : new List<ConflictZone>();
+            Session.ConflictRollAt = s.conflictRollAt;
             Session.WasteTons = s.wasteTons;
             Session.WasteDry = s.wasteDry;
             Session.WasteSinceRare = s.wasteSinceRare;
+            Session.Facilities = s.facilities != null ? s.facilities.FindAll(f => f != null && f.tier >= 1) : new List<Facility>();
+            Session.FacilitySlots = s.facilitySlots;
+            Session.ValkyrieStage = s.valkyrieStage;
+            Session.ValkyrieReadyAt = s.valkyrieReadyAt;
+            Session.ValkyrieDelivered = s.valkyrieDelivered ?? new int[0];
+            Session.ValkyrieItems = s.valkyrieItems ?? new List<ItemStack>();
+            Session.ValkyrieShips = s.valkyrieShips ?? new List<StoredShip>();
+            Session.LastHome = s.lastHome;
+            Session.ValkyrieVip = s.valkyrieVip;
             Session.ShipsBought = new HashSet<string>(s.shipsBought ?? new List<string>());
             Session.ModMedals = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (var e in s.modMedals ?? new List<string>())
@@ -840,6 +966,9 @@ namespace GoF2Remake.Data
             // 2026-10-10 kept that lock past the Valkyrie campaign, as the item number, on every Khador Drive bought or built
             // later; StoryMissionSelect drops it the same way.
             if (Session.CampaignMission != 77) Session.Unsaleable.Remove(GalaxyMap.KhadorDriveItem);
+            // Remake fix (Discord bug report 2026-11-28): the Alien Remains are locked from step 25 to the hand-over at 27 only;
+            // saves stuck with the lock past it get it off (GameRecord::load does the same once the game is won).
+            if (Session.CampaignMission < 24 || Session.CampaignMission > 27) Session.Unsaleable.Remove(131);
             if (s.version >= 3)
             {
                 Session.FreelanceMission = s.freelanceMission ?? new FreelanceMission();
@@ -856,6 +985,8 @@ namespace GoF2Remake.Data
                 foreach (var c in Session.CrewMembers) { c.equipment ??= new List<ItemStack>(); c.cargo ??= new List<ItemStack>(); c.mods ??= new List<int>(); if (c.portrait == null || c.portrait.Length != 5) c.portrait = new int[5]; }
                 Session.CrewLost = s.crewLost;
                 Crew.Reset();
+                Career.Load(s.career);
+                Contacts.Load(s.contactRep);
                 Session.UnlockedBlueprints = new HashSet<int>(s.unlockedBlueprints ?? new List<int>());
                 // Saves made while step 59 locked the Liberator blueprint again (the original's lock is a no-op): back,
                 // for every game past 58 (a Supernova campaign advances through 58 too: startSupernova's 0x54 steps).
@@ -934,6 +1065,9 @@ namespace GoF2Remake.Data
             else { Session.Wanted = new List<WantedState>(); Session.CollectedBounties = new int[4]; Session.WantedHints = 0; Session.HiddenBlueprintsFound = 0; }
             Session.ModWanted = ModWantedSave.To(s.modWanted);
             Session.ModBounties = s.modBounties != null && s.modBounties.Length == 4 ? s.modBounties : new int[4];
+            Session.HuntedCriminals = s.huntedCriminals ?? new List<HuntedCriminal>();
+            Session.HuntKills = s.huntKills != null && s.huntKills.Length == 4 ? s.huntKills : new int[4];
+            Session.HuntNext = s.huntNext;
             Session.EliteFlags = new HashSet<int>(s.eliteFlags ?? new List<int>());
             Session.OreStreak = s.oreStreak;
             Session.BlindKills = s.blindKills;

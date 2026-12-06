@@ -57,6 +57,8 @@ namespace GoF2Remake.Events
 
         public int Station => Session.StationIndex;
 
+        public int CargoSpoofChance => CargoSpoof.ChanceOf(NetGame.Db, Session.Equipment);
+
         public Vector3 Position { get { Find(); return space != null && space.Player != null ? space.Player.transform.position : Vector3.zero; } }
 
         public NetPlayer.Place Where => InSpace ? NetPlayer.Place.Space : InHangar ? NetPlayer.Place.Hangar

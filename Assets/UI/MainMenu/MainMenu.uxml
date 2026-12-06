@@ -9,16 +9,16 @@
         <ui:VisualElement name="menuScreen" class="menu-screen">
             <ui:VisualElement name="mainColumn" class="main-column">
                 <ui:VisualElement name="mainButtons" class="main-buttons">
-                    <ui:Button name="resumeButton" class="menu-button gof-semibold delay-1" />
-                    <ui:Button name="newGameButton" class="menu-button gof-semibold delay-2" />
-                    <ui:Button name="coopButton" class="menu-button gof-semibold delay-3" />
-                    <ui:Button name="multiplayerButton" class="menu-button gof-semibold delay-4" />
-                    <ui:Button name="loadButton" class="menu-button gof-semibold delay-5" />
-                    <ui:Button name="optionsButton" class="menu-button gof-semibold delay-6" />
-                    <ui:Button name="modsButton" class="menu-button gof-semibold delay-7" />
-                    <ui:Button name="aboutButton" class="menu-button gof-semibold delay-8" />
-                    <ui:Button name="debugButton" class="menu-button gof-semibold delay-9" />
-                    <ui:Button name="exitButton" class="menu-button gof-semibold delay-10" />
+                    <ui:Button name="resumeButton" class="menu-button list-primary list-hero gof-semibold delay-1" />
+                    <ui:Button name="newGameButton" class="menu-button list-primary gof-semibold delay-2" />
+                    <ui:Button name="coopButton" class="menu-button list-primary gof-semibold delay-3" />
+                    <ui:Button name="multiplayerButton" class="menu-button list-primary gof-semibold delay-4" />
+                    <ui:VisualElement class="list-divider" picking-mode="Ignore" />
+                    <ui:Button name="loadButton" class="menu-button list-secondary gof-semibold delay-5" />
+                    <ui:Button name="optionsButton" class="menu-button list-secondary gof-semibold delay-6" />
+                    <ui:Button name="extrasButton" class="menu-button list-secondary gof-semibold delay-7" />
+                    <ui:Button name="debugButton" class="menu-button list-secondary gof-semibold delay-8" />
+                    <ui:Button name="exitButton" class="menu-button list-secondary gof-semibold delay-9" />
                 </ui:VisualElement>
             </ui:VisualElement>
 
@@ -146,13 +146,17 @@
                     <ui:Label name="remakeOptionsTitle" class="panel-title gof-semibold" />
                     <ui:VisualElement class="panel-accent" />
                     <ui:ScrollView name="remakeOptionsScroll" class="remake-options-scroll">
-                        <ui:Button name="pirateEventsToggle" class="choice-button choice-button--toggle">
-                            <ui:Label name="pirateEventsLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
-                            <ui:Label name="pirateEventsDesc" class="choice-desc" picking-mode="Ignore" />
+                        <ui:Button name="randomEventsToggle" class="choice-button choice-button--toggle">
+                            <ui:Label name="randomEventsLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
+                            <ui:Label name="randomEventsDesc" class="choice-desc" picking-mode="Ignore" />
                         </ui:Button>
                         <ui:Button name="capitalShipsToggle" class="choice-button choice-button--toggle">
                             <ui:Label name="capitalShipsLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
                             <ui:Label name="capitalShipsDesc" class="choice-desc" picking-mode="Ignore" />
+                        </ui:Button>
+                        <ui:Button name="conflictZonesToggle" class="choice-button choice-button--toggle">
+                            <ui:Label name="conflictZonesLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
+                            <ui:Label name="conflictZonesDesc" class="choice-desc" picking-mode="Ignore" />
                         </ui:Button>
                         <ui:Button name="derelictWrecksToggle" class="choice-button choice-button--toggle">
                             <ui:Label name="derelictWrecksLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
@@ -166,9 +170,25 @@
                             <ui:Label name="stasisCradleLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
                             <ui:Label name="stasisCradleDesc" class="choice-desc" picking-mode="Ignore" />
                         </ui:Button>
+                        <ui:Button name="gateTrafficToggle" class="choice-button choice-button--toggle">
+                            <ui:Label name="gateTrafficLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
+                            <ui:Label name="gateTrafficDesc" class="choice-desc" picking-mode="Ignore" />
+                        </ui:Button>
+                        <ui:Button name="cargoSpooferToggle" class="choice-button choice-button--toggle">
+                            <ui:Label name="cargoSpooferLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
+                            <ui:Label name="cargoSpooferDesc" class="choice-desc" picking-mode="Ignore" />
+                        </ui:Button>
                         <ui:Button name="crewToggle" class="choice-button choice-button--toggle">
                             <ui:Label name="crewLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
                             <ui:Label name="crewDesc" class="choice-desc" picking-mode="Ignore" />
+                        </ui:Button>
+                        <ui:Button name="facilitiesToggle" class="choice-button choice-button--toggle">
+                            <ui:Label name="facilitiesLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
+                            <ui:Label name="facilitiesDesc" class="choice-desc" picking-mode="Ignore" />
+                        </ui:Button>
+                        <ui:Button name="recaptureMissionsToggle" class="choice-button choice-button--toggle">
+                            <ui:Label name="recaptureMissionsLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
+                            <ui:Label name="recaptureMissionsDesc" class="choice-desc" picking-mode="Ignore" />
                         </ui:Button>
                     </ui:ScrollView>
                     <ui:Button name="remakeOptionsStart" class="choice-button choice-button--start">
@@ -254,6 +274,7 @@
                         <ui:Label name="mpBadge" class="mp-badge gof-semibold" />
                         <ui:VisualElement class="mp-title-spacer" />
                         <ui:Label name="mpNameLabel" class="mp-label mp-name-label gof-semibold" />
+                        <ui:Button name="mpFace" class="mp-face" />
                         <ui:TextField name="mpName" class="debug-filter mp-name" />
                     </ui:VisualElement>
                     <ui:VisualElement class="panel-accent" />
@@ -357,6 +378,13 @@
                                     <ui:Button name="mpCoopRewardsFull" class="choice-segment choice-segment--last gof-semibold" />
                                 </ui:VisualElement>
                             </ui:VisualElement>
+                            <ui:VisualElement name="mpCoopKaamoRow" class="mp-debug-row">
+                                <ui:Label name="mpCoopKaamoLabel" class="mp-label mp-debug-label gof-semibold" />
+                                <ui:VisualElement class="choice-segments mp-debug-segments">
+                                    <ui:Button name="mpCoopKaamoOwned" class="choice-segment gof-semibold" />
+                                    <ui:Button name="mpCoopKaamoBuy" class="choice-segment choice-segment--last gof-semibold" />
+                                </ui:VisualElement>
+                            </ui:VisualElement>
                             <ui:VisualElement class="mp-debug-row">
                                 <ui:Label name="mpDebugLabel" class="mp-label mp-debug-label gof-semibold" />
                                 <ui:VisualElement class="choice-segments mp-debug-segments">
@@ -403,6 +431,7 @@
                     <ui:VisualElement name="dialogProgressFill" class="dialog-progress-fill" picking-mode="Ignore" />
                 </ui:VisualElement>
                 <ui:TextField name="dialogField" class="debug-filter dialog-field" />
+                <ui:VisualElement name="dialogFace" class="dialog-face" />
                 <ui:VisualElement class="dialog-buttons">
                     <ui:Button name="dialogYes" class="menu-button dialog-button gof-semibold" />
                     <ui:Button name="dialogAlt" class="menu-button dialog-button gof-semibold" style="display: none;" />

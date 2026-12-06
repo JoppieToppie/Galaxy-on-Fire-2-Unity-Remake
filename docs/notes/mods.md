@@ -559,6 +559,11 @@ how-to `Modding/ai/README.md`), the examples `Modding/Examples/plasma_arsenal` (
   direction, alpha 0 -> 0.1 -> 0 x Amount; drawn by `GoF2/ModEs2Trail` kind 11 (Landing dust); interiors.json `"dust"`
   names the flipbook (the ES2 importer writes `textures/es2_landing_dust.png`). Seen at Okrot: a faint haze over the
   pad, as ES2's own values give. Not done: multiplayer (other players' view of a docked ship, NetHangar).
+  **Animations off** (2026-12-01, Discord "An option to turn off the EVERSPACE 2 docking animation": a carrier docked from
+  its bridge): interiors.json `dockAnimation` false = `BeginDocking` does `HoldDocked` + the landing at once (a save's
+  path); `takeOffAnimation` false = the ship at `takeoff` facing `takeoff_ahead`, `End()` + `chase.Snap()` the same frame
+  (no undock sound, no boost); `cameraFollowsShip` false = `LookAt` is `camera_target` itself. All default true. The
+  player-wide "Skip docking animations" option they also asked for is not done (only ES2 docks would honour it).
   **Engine effects after ES2 launch** (2026-10-28): the hangar and lounge visual roots carry
   `Visuals.StationModelContext`. `EngineDrive.IsStationModel` checks a model's ancestors; EngineFlame, Es2EngineVfx,
   LateralThrusters, EngineFx and ThrottleGlow use it in OnEnable. Looking for any loaded StationLevel classified the
@@ -572,7 +577,9 @@ how-to `Modding/ai/README.md`), the examples `Modding/Examples/plasma_arsenal` (
   Savannah); taken out 2026-11-28, the hangar shrinks them (`PlayerHull.FitHangar`). Not done: changing equipment while
   externally docked.
 - **Base content** (`ModManager.BaseContent`, `BaseContentSource`, `Resources/GoF2Base`, 2026-11-01): what the remake adds to the
-  game itself, so far the Khador Slipstream, its blueprint and Khador at Thynome, and the Ka'ruuk (2026-11-29, below). Why not rows in `items.json`: the original
+  game itself, so far the Khador Slipstream, its blueprint and Khador at Thynome, the Ka'ruuk (2026-11-29, below), the two
+  Masquerade cargo spoofers (2026-12-01, shop.md "Cargo spoofer") and 17 long
+  bar missions (`events/*.gof2mission`, multiplayer-progression.md "Squad missions"; a text file is kept as `.bytes`). Why not rows in `items.json`: the original
   tables are numbered 0..232 back to back with the text blocks (`GameNames`: 233 reads a medal's name), the mods' numbers start
   at 233 in every player's `mod_registry.json` and saves, so no number after the table is free, and there is no room to reserve
   a block (`db.Items` stays 0..N-1, so a block far up means thousands of placeholders, and moving the mods up means rewriting
@@ -612,6 +619,12 @@ how-to `Modding/ai/README.md`), the examples `Modding/Examples/plasma_arsenal` (
   (`icons/karuuk.png`, listed in `BaseContentSource.All`): the ZMI Optistore's clamp (item_063) with its lime strips
   turned red and Red Plasma's orb (item_204) set glowing into the block, made by
   `Reference/tools/icons/make_karuuk_icon.py`. Tests `BaseContentTests`.
+- **Station facilities** (2026-11-30, `Facilities`, docs/notes/shop.md "Station facilities"): stations.json `"facility"`
+  (original stations through `"override"` too; `ModWorld.FacilityOf`): `"none"` never one, `"credits"`, or an item
+  reference with a price ("mod:id", the mod's own id, a number; unknown or priceless: the game's own pick); scripts get
+  `facilityBuilt(facility)` / `facilityCollected(facility, units)` / `facilityRepaired(facility, cost)` /
+  `facilityDemolished(facility, refund)` / `facilitySlotBought(slots)` / `valkyrieStageStarted(stage)` (shop.md "Valkyrie").
+  Test `FacilitiesModTests`.
 - **Mod Most Wanted** (`ModWanted`, a mod's `wanted.json`, applied in `ModContent.Apply` after `ModWorld`; 2026-11-02, the
   user's request): each entry is a `WantedData` appended after the game's 25 with `key` "mod_id:id" (`IsMod`), its index
   numbered afresh each load, so `WantedBoard.State` keeps its state by key (`Session.ModWanted`, saved as `modWanted`) and
@@ -836,9 +849,13 @@ how-to `Modding/ai/README.md`), the examples `Modding/Examples/plasma_arsenal` (
   rewrite a method at run time (Harmony's way), so the build does the preparing: `PatchWeaver` is an ILPostProcessor
   (assembly `Unity.GoF2.Patching.CodeGen`: Unity hands the ILPostProcessing API only to assemblies named
   `Unity.*.CodeGen`; Unity.Pipeline's CodeReload weaver was the model) run on GoF2.Core / Game / Space / Net / App after
-  every compile, the Editor's too. Each method gets `[PatchSite(id)]` and a prologue `h = PatchTable.Table[id]; if (h !=
-  null && !PatchRuntime.Skip(h)) return (T)h(this, args)` (arguments boxed into an object[], ref / out values copied
-  back; `PatchTable` is made per assembly: a readonly array, the `Skipped` count). 13,573 methods woven on 2026-11-20
+  every compile, the Editor's too. Each method gets `[PatchSite(id)]` and a prologue `if (PatchTable.Table != null) { h =
+  PatchTable.Table[id]; if (h != null && !PatchRuntime.Skip(h)) return (T)h(this, args) }` (arguments boxed into an
+  object[], ref / out values copied back; `PatchTable` is made per assembly: the array, the `Count` and `Skipped`
+  constants). **No static constructor** (2026-11-30): `Table` stays null until `PatchRuntime` installs the assembly's
+  first patch (`SiteOf` allocates `Count` slots), because a `.cctor` (or any initialiser) made IL2CPP put a class-init
+  check, a null check and a bounds-checked load in front of every call of every game method, mods or not; a static
+  constructor must never come back (`TheTableNeedsNoClassInit`). 13,573 methods woven on 2026-11-20
   (Core 583, Game 3477, Space 4340, Net 1905, App 3268; the DLLs +15 %), left out: constructors (4160), compiler-made
   code (lambdas, iterator / async state machines, local functions: 8670), auto-property accessors (1429), RPCs (160)
   and Netcode's generated `__` members (its ILPP runs first), struct instance methods (36), generics (26), ref-struct /
@@ -854,7 +871,8 @@ how-to `Modding/ai/README.md`), the examples `Modding/Examples/plasma_arsenal` (
   elsewhere); a value of a type scripts can't hold is nil in Lua and passes through; off the main thread / stopped /
   game.off: the method as it was; a Lua error: the method's own behaviour without running it twice, 5 in a row take
   the patch out. The classes are named `Patch*` so the sandbox's prefix rule denies them to scripts. Cost with no
-  patch: a static array load and a branch per call (edit-mode suite 94 -> 100 s). Tests `ModScriptPatchTests` (16).
+  patch at all: a static load and a branch per call (edit-mode suite 94 -> 100 s before that was cut from the array
+  element load); once any patch is in, that assembly's methods also load their slot. Tests `ModScriptPatchTests` (17).
   Checked in a Windows IL2CPP development build (2026-11-20; run headless as `-server -allowmods -noprofiles` with
   `$GOF2_DATA` naming a scratch data folder holding the Scavenger example and a self-test script mod, results read
   from the log): static, instance and private methods, out values, two stacked patches, removal, the method's own
@@ -895,7 +913,7 @@ how-to `Modding/ai/README.md`), the examples `Modding/Examples/plasma_arsenal` (
   `skinned` / `overcharge` are documented but warned as unknown, the guide's two `mounts` rows disagree on x. Left out
   against the prototype:
   its own save slots and menu tab (campaigns share the slots, #313's answer), localized texts.
-- **Mod browser** (`ModBrowser`, the main menu's Mods button and `modsPanel`; styles `.mods-*` in MainMenu.uss; its Online
+- **Mod browser** (`ModBrowser`, the main menu's Extras > Mods and `modsPanel`; styles `.mods-*` in MainMenu.uss; its Online
   tab: "Mod catalog" below): the Installed tab's list in
   load order (thumbnail, name, version · author, On / Off / Error / Can't load), a click or keyboard / controller focus
   selecting a row (the mouse's hover focus doesn't: passing over the rows on the way to Turn on changed the mod it acted

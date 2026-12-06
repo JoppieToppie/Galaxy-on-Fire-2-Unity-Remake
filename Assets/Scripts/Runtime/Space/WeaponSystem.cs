@@ -363,7 +363,7 @@ namespace GoF2Remake.Flight
         public void Setup(Database db, int shipIndex, IList<ItemStack> equipment)
         {
             this.db = db;
-            multipleSecondaryMountsEnabled = GoF2Remake.Modding.ModContent.MultipleSecondaryMountsEnabled;
+            multipleSecondaryMountsEnabled = Settings.MultipleSecondaryMounts;
             fxRoot = new GameObject("Player weapon fx").transform;
             var primaryMounts = db.MountsOf(shipIndex, 0);
             var secondaryMounts = db.MountsOf(shipIndex, 1);
@@ -416,13 +416,14 @@ namespace GoF2Remake.Flight
                     var mount = mounts[slot % mounts.Count];
                     gun.launchTurn = mount.LaunchTurn;
                     gun.homingDelayMs = Mathf.Max(0, mount.lockDelayMs);
+                    gun.launchSpreadDeg = mount.LaunchSpread;
                 }
                 gun.Ignores = t => t.playerProof;   // multiplayer: through squadmates
                 if (!secondary)
                 {
                     // Level::createPlayer: damage = int(attr9 * damageFactor), reload = int(attr11 * fireRate), type-0 items only.
-                    gun.damage = (int)(gun.damage * damageFactor);
-                    gun.reloadMs = Mathf.Max(1f, (int)(gun.reloadMs * fireRate));
+                    gun.damage = (int)(gun.damage * damageFactor * Career.More(Perk.Gunnery));   // remake: the career's Gunnery
+                    gun.reloadMs = Mathf.Max(1f, (int)(gun.reloadMs * fireRate * Career.Less(Perk.RapidLoader)));   // ... and Rapid Loader
                 }
                 if (gun.isBeam) gun.AutoAim = BeamTarget;
                 if (gun.beamRadius > 0f) gun.BeamSweeps = t => t.isShip ? t.hostileToPlayer || t == LockTarget : !t.friendToPlayer;   // remake mods: a wide beam
@@ -657,11 +658,10 @@ namespace GoF2Remake.Flight
                     int b = Fire(gun);
                     if (b >= 0) OnShot(r, Sounds(r));
                 }
-                gun.Update(dtMs, Target.All, homing);
+                BulletBatch.Update(gun, dtMs, Target.All, homing, r.visuals, cam, transform.forward);   // (+ the visuals; the rig reads no reload)
                 // remake (2026-11-04): overheated guns reload at Overheat.DamagedFactor (a rift's Overheated Systems)
                 if (!gun.isSecondary && GoF2Remake.Flight.Overheat.Hot(GoF2Remake.Flight.Overheat.Slot.Primary))
                     gun.reloadAcc -= dtMs * (1f - GoF2Remake.Flight.Overheat.DamagedFactor);
-                r.visuals.UpdateVisuals(dtMs, cam, transform.forward);
                 if (r.loop != null)
                 {
                     bool firing = primaryHeld && !gun.isSecondary && InGroup(PrimaryGroup, gun) && Sounds(r);
@@ -680,6 +680,7 @@ namespace GoF2Remake.Flight
                     else if (r.loop.isPlaying || r.releasing) UpdateLoopRelease(r, Time.unscaledDeltaTime * 1000f);
                 }
             }
+            UpdateSeekLoop();
         }
 
         /// <summary>Player::resetGunDelay(0) (PlayerEgo::dockToAsteroid / approachDockingPoint / dockToDockingPoint /
@@ -696,6 +697,26 @@ namespace GoF2Remake.Flight
         {
             var t = LockTarget;
             return t != null && t.Alive && !t.cloaked ? t : null;
+        }
+
+        /// <summary>The beta bra launchers (Gun.seekNearest, wiki "Glitches"): the tractor beam's loop repeats while one of
+        /// their shots flies.</summary>
+        AudioSource seekLoop;
+        void UpdateSeekLoop()
+        {
+            bool flying = false;
+            foreach (var r in rigs) if (r.gun.seekNearest && r.gun.AnyActive()) { flying = true; break; }
+            if (!flying) { if (seekLoop != null && seekLoop.isPlaying) seekLoop.Stop(); return; }
+            if (seekLoop == null)
+            {
+                seekLoop = gameObject.AddComponent<AudioSource>();
+                seekLoop.playOnAwake = false;
+                seekLoop.loop = true;
+                seekLoop.spatialBlend = 0f;
+                seekLoop.clip = GoF2Remake.Modding.ModSounds.Get(CombatAssets.Load()?.tractorLoop);
+            }
+            seekLoop.volume = Settings.SfxVolume;
+            if (seekLoop.clip != null && !seekLoop.isPlaying) seekLoop.Play();
         }
         ShipController shipController;
         /// <summary>Where the shots leave: the banked, tilted model (ShipController.visualModel) when the ship has one, so
@@ -884,7 +905,7 @@ namespace GoF2Remake.Flight
         {
             var gun = r.gun;
             r.visuals.ShowBlast(point, transform.forward);
-            if (gun.kind == Gun.Kind.ScatterGun) return;
+            if (gun.scatter) return;
             if (gun.kind == Gun.Kind.Nuke) Session.BombsDetonated++;   // Status+200
             if (owner != null && (gun.IsBomb || gun.kind == Gun.Kind.ShockBlast))
             {

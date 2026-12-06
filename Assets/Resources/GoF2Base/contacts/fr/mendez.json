@@ -1,0 +1,19 @@
+{
+ "id": "mendez",
+ "lang": "fr",
+ "speaker": "terran male Colonel Drago Mendez",
+ "name": "Colonel Drago Mendez",
+ "bio": "Ancien colonel de la marine terrienne qui a tenu Dima onze jours contre les ordres, s'est fait renvoyer pour ça et a fondé les Lancers of Festus avec les survivants. Il mâchonne un cigare qu'il n'a jamais allumé et tient un registre avec le nom de chaque Lancer qu'il a perdu.",
+ "greetings": [
+  "Tu n'es pas des miens. Assieds-toi, si tu veux. Parle, si tu dois. Je compte les chaises, pas les amis.",
+  "Le pilote de la balise. Okafor dit que tu voles droit. Okafor ne dit ça de personne.",
+  "Lancer. Assieds-toi. Le café est infect et les contrats sont pires, mais ils paient.",
+  "Te voilà. J'ai gardé ta chaise. Ne m'oblige pas à rayer un nom du registre ce soir.",
+  "Associé. Les comptes de la compagnie, la flotte de la compagnie, les migraines de la compagnie. La moitié est à toi maintenant, que ça te plaise ou non.",
+  "Drago. Juste Drago, pour toi. Assieds-toi. Je vais même servir la bonne bouteille, et je ne la sers pas aux colonels."
+ ],
+ "listIntro": "Les contrats sont sur la table. Lis-les, choisis-en un, signe. Règle numéro deux des Lancers : on est payé quand le boulot est fait, pas avant.",
+ "noJobs": "Rien sur la table aujourd'hui. Même les guerres font une pause. Va voler un peu, et reviens quand les tableaux s'allumeront.",
+ "busy": "Tu as déjà signé un de mes contrats. Un contrat, c'est un contrat. Termine-le, ensuite on parle.",
+ "farewell": "Vole droit, reviens entier. Je déteste acheter de l'encre pour le registre."
+}

@@ -496,14 +496,18 @@ namespace GoF2Remake.World
             bool freelanceOrbit = missionHere && GoF2Remake.World.SpaceHooks.RunsMission(station);
             bool missionFollower = missionHere && !freelanceOrbit;   // a squadmate here runs it: its briefing, route, timer, score
             // Level::createMission: the Kaamo Club under siege (kaamo_club.md 3).
-            bool siege = !storyOrbit && !missionHere && plainOrbit && KaamoClub.SiegeAt(station);
+            // Remake: the main menu's Movie mode orbit (Session.MovieStudio): only the ships the movie spawns, no siege either.
+            bool studio = Session.MovieStudio;
+            bool siege = !storyOrbit && !missionHere && !studio && plainOrbit && KaamoClub.SiegeAt(station);
             // Remake: an event graph quest's orbit (questorbit): no normal traffic, like a story orbit (single player).
             bool questOrbit = !storyOrbit && !missionHere && !siege && plainOrbit && !GoF2Remake.Data.NetSession.Active && GoF2Remake.World.SpaceHooks.IsQuietOrbit(station);
             // Remake: a Mod Builder test flight (Modding.ModBuilder): a quiet orbit with its own pirates (ModBuilderRange).
             // The builder's own work in space (Stations, Weapon fx: ModBuilder.InSpace) too, with nothing flying at all.
             bool builderTest = Modding.ModBuilder.TestFlying || Modding.ModBuilder.InSpace;
+            // Remake: a benchmark scene (UI.BenchmarkRunner): only the ships it spawns, the same in every run.
+            bool benchmark = GoF2Remake.Data.Benchmark.Active;
             // Remake mods: a station its mod marks held by pirates (PirateHold): the Kaamo siege on every visit (KaamoSiege).
-            bool pirateHeld = !storyOrbit && !missionHere && !siege && !questOrbit && !builderTest && plainOrbit && !prologue && Layout.stationObject
+            bool pirateHeld = !storyOrbit && !missionHere && !siege && !questOrbit && !builderTest && !studio && plainOrbit && !prologue && Layout.stationObject
                               && PirateHold.Held(station, Layout.systemIndex);
             // The Supernova Challenge (mission type 0xb7, SupernovaChallenge): its own Specters and scenery, no traffic.
             bool challenge = SupernovaChallenge.Active && !storyOrbit && plainOrbit && !builderTest && !GoF2Remake.Data.NetSession.Active;
@@ -518,7 +522,7 @@ namespace GoF2Remake.World
             // ships (NetOrbit) and take them over if it leaves, never building new ones.
             // An arena: no NPCs, or with the Void fighters the alien orbit's own (run by the first player in the match's orbit).
             NetAuthority = GoF2Remake.Data.NetSession.Active && !interstellar && (arena == null || arena.voids) && GoF2Remake.World.SpaceHooks.IsOrbitEmpty(NetOrbitId);
-            ownPassive = storyOrbit || freelanceOrbit || siege || pirateHeld || questOrbit || builderTest || challenge || interstellar || (arena != null && !arena.voids);
+            ownPassive = storyOrbit || freelanceOrbit || siege || pirateHeld || questOrbit || builderTest || benchmark || studio || challenge || interstellar || (arena != null && !arena.voids);
             Traffic.LevelMissionActive = () => (storyOrbit && Story.IsLevelMission(station)) || (missionHere && Freelance.IsMissionOrbit(station));
             Traffic.Setup(db, Layout, Health.Target, Station, ownPassive || (GoF2Remake.Data.NetSession.Active && !NetAuthority), Wormhole,
                           warpArrival && !missionHere && !GoF2Remake.Data.NetSession.Active);
@@ -530,6 +534,8 @@ namespace GoF2Remake.World
                                              && CruiseEncounterRules.Allowed(db, station, Layout.systemIndex, Layout.alienOrbit);
             Navigation.SpawnEncounter = (entry, at, forward) => CruiseEncounterSpawner.Spawn(this, entry, at, forward);
             Traffic.LaunchCameraRunning = () => !LaunchCameraOver;
+            Traffic.Gate = Jumpgate;   // remake: ships through the gate (TrafficGate)
+            Traffic.GateBusy = () => Navigation.GoingToGate || (SystemJump != null && SystemJump.Cinematic);
             Traffic.PlayerSecondaryAmmo = () => Weapons != null ? Weapons.SecondaryAmmo : -1;   // remake mods: a wingman's Ammo Supply
             Traffic.RestockPlayer = n => Weapons != null ? Weapons.Restock(n) : 0;
             Traffic.RadarHidden = () => Cutscene;
@@ -671,7 +677,7 @@ namespace GoF2Remake.World
                 Traffic.ConvoyDone += () => { Navigation.SetAutopilot(null); Navigation.SetRoute(null); };
             }
             // Level::createWingmen: after the mission's ships (Challenge: unarmed).
-            if (plainOrbit && !builderTest && !challenge) Traffic.SpawnWingmen(Player.transform, FreelanceOrbit != null && FreelanceOrbit.Type == MissionType.Challenge);
+            if (plainOrbit && !builderTest && !benchmark && !challenge) Traffic.SpawnWingmen(Player.transform, FreelanceOrbit != null && FreelanceOrbit.Type == MissionType.Challenge);
             Navigation.HasWingmen = () => Traffic != null && Traffic.LivingWingmen.Count > 0;
             StorySpace = gameObject.AddComponent<StorySpace>();
             StorySpace.Setup(this, Campaign);
@@ -826,13 +832,14 @@ namespace GoF2Remake.World
             if (Traffic != null) Traffic.HoldFire = warpHolds || Navigation.ConversationRuns;   // remake: a conversation the game runs on through
             Health.invulnerable = warpHolds || launchCameraMs > 0f || DriveArriving || Navigation.Jumping || (SystemJump != null && SystemJump.Cinematic) || Es2Busy || DockedInOrbit
                                   || (Campaign != null && (Campaign.PlayerInvulnerable || Campaign.Held)) || (StorySpace != null && StorySpace.SuccessPending)
-                                  || GoF2Remake.World.SpaceHooks.Invulnerable || Navigation.ConversationRuns;
+                                  || GoF2Remake.World.SpaceHooks.Invulnerable || Navigation.ConversationRuns || SpaceHooks.Gunner;
             // Modified: while a mod drive's jump has hidden the ship (vanished into its effect, or not yet out of the arrival fx),
             // enemy shots fly through it (Target.phased) and nothing targets it (untargetable: NPC fighters, turrets and
             // sentries drop it). The gate's and the Khador Drive's scenes are left as they are.
-            SetSceneHidden((SystemJump != null && SystemJump.ModDriveHidden) || DriveArrivalHidden);
+            // Multiplayer's gunner seat (NetGunner): the own ship is parked inside the pilot's, out of every fight.
+            SetSceneHidden((SystemJump != null && SystemJump.ModDriveHidden) || DriveArrivalHidden || SpaceHooks.Gunner);
             Collision.off = warpHolds || launchCameraMs > 0f || DriveArriving || Navigation.Jumping || (SystemJump != null && SystemJump.Cinematic) || Es2Busy || DockedInOrbit
-                            || (Campaign != null && Campaign.CollisionOff);   // PlayerEgo+0x144
+                            || (Campaign != null && Campaign.CollisionOff) || SpaceHooks.Gunner;   // PlayerEgo+0x144
             Collision.ignoreGate = Navigation.GoingToGate;
             // Hostiles, or a radio line on screen, block fast-forward (MGame::OnUpdate).
             Navigation.FastForwardRadioBlocked = (Traffic != null && Traffic.ChatterVisible != null)

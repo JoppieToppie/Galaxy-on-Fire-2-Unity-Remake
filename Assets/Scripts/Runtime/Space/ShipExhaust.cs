@@ -150,11 +150,13 @@ namespace GoF2Remake.Flight
                 var go = new GameObject("Exhaust");
                 go.transform.SetParent(parent, false);
                 float life = 0.08f * k, size = 250f * s;
-                // Remake (players' reports, #85): the plume starts a quarter of a particle's size behind the anchor. Each
+                // Remake (players' reports, #85): the plume starts a tenth of a particle's size behind the anchor. Each
                 // particle is a camera-facing quad of 1.3 x its size centred on the anchor, so seen from the side or a rear
                 // corner the newest one lay over the engine housing (the Dark Angel's ~100-unit housings under a 325-unit
                 // quad). Half the size cleared them but uncovered the engine glow rings in the chase view.
-                go.transform.localPosition = WeaponSystem.MountToLocal(m) + Vector3.back * (PlumeSetback * size * M);
+                var turn = Modding.ModHardpoints.MountTurn(m);   // a mod mount's "rotation": the plume blows out of the turned nozzle
+                go.transform.localPosition = WeaponSystem.MountToLocal(m) + turn * Vector3.back * (PlumeSetback * size * M);
+                go.transform.localRotation = turn;
                 var ps = go.AddComponent<ParticleSystem>();
                 ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
                 var main = ps.main;
@@ -257,7 +259,9 @@ namespace GoF2Remake.Flight
         // exhaust gets its own copy of the particles material at _Glow 7 (the shared one is 2.5). So bright, the plume also
         // covers the engine glow's dashed ring the way the original's does.
         const float QuadScale = 1.3f;
-        const float PlumeSetback = 0.25f;   // x the particle size, along the ship's -Z (see Setup)
+        // x the particle size, along the ship's -Z (see Setup). 0.25 left a gap behind the nozzles from the side (Discord
+        // "Thruster fire gap", 2026-11-28); 0.10 still keeps the newest quad off most of the housing.
+        const float PlumeSetback = 0.1f;
         const float ExhaustGlow = 7f;
         static Material exhaustMaterial;
 

@@ -84,6 +84,10 @@ namespace GoF2Remake.Tests
             Assert.AreEqual("mission", (string)play["mode"]);
         }
 
+        /// <summary>The builder's tools: which the server lists goes by a static (Movie mode open or not).</summary>
+        [SetUp]
+        public void TheBuildersTools() => ModBuilderMcp.MovieToolsForTests = false;
+
         [Test]
         public void ToolsListHasEveryToolWithItsAnnotations()
         {

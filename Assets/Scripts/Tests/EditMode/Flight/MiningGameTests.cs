@@ -41,6 +41,21 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void ASteadyDrillWinsAClassAAsteroidWithoutInput()
+        {
+            var saved = Random.state;
+            Random.InitState(3);
+            try
+            {
+                var g = new MiningGame(7, Gold, 0, 60) { Steady = true };   // the worst handling
+                for (int guard = 0; guard < 100000 && g.Update(16f); guard++) { }
+                Assert.IsTrue(g.Won);
+                Assert.IsTrue(g.GotCore);
+            }
+            finally { Random.state = saved; }
+        }
+
+        [Test]
         public void AnOresMiningTimeStretchesTheLayersForTheSameOre()
         {
             // items.json "miningTime" 200 (EVERSPACE 2's crystals, DT_Mining_Yield's 10 s against 5): every layer twice as long,

@@ -189,7 +189,7 @@ namespace GoF2Remake.Tests
             Assert.AreEqual(5, Session.ShipIndex, "5 Inflict");
             Assert.AreEqual(91, Session.StationIndex, "91 Dima");
             Assert.AreEqual(197, Session.Kills);
-            Assert.AreEqual(40000, Session.Credits, "only 44 -> 45 credits anything");
+            Assert.AreEqual(0, Session.Credits, "startValkyrie: setCredits(0) after the advance, not 45's 40 000");
             Assert.IsTrue(Visible(6) && Visible(25), "systems 6 and 25 visible");
             foreach (int item in new[] { 2, 5, 36, 81, 51, 86, 85 })
                 Assert.IsTrue(Session.Equipment.Exists(e => e.item == item), "mounted " + item);
@@ -209,6 +209,7 @@ namespace GoF2Remake.Tests
             Assert.AreEqual(30, Session.ShipIndex, "30 Berger CrossXT");
             Assert.AreEqual(70, Session.StationIndex, "70 Dis");
             Assert.AreEqual(386, Session.Kills);
+            Assert.AreEqual(0, Session.Credits, "startSupernova: setCredits(0) after the advance");
             Assert.AreEqual(8, Shop.CargoOf(GalaxyMap.EnergyCellItem), "8 Energy Cells");
             Assert.AreEqual(1, Session.Cargo.Count, "nothing else in the hold");
             foreach (int item in new[] { 176, 20, 36, 44, 81, 51, 68, 86, 85, 56 })
@@ -249,6 +250,16 @@ namespace GoF2Remake.Tests
             Assert.AreEqual(0, Shop.CargoOf(90), "#58: the drill in the hold too");
             Assert.AreEqual(1, Shop.CargoOf(86));
             Assert.IsFalse(Session.Unsaleable.Contains(90));
+        }
+
+        [Test]
+        public void Step28FreesTheAlienRemainsWithoutTheHandOver()
+        {
+            // Co-op catch-up advances 25 -> 28 without docking at step 27's station (Discord bug report 2026-11-28).
+            EnterStep(25);
+            Assert.IsTrue(Session.Unsaleable.Contains(131));
+            EnterStep(28);
+            Assert.IsFalse(Session.Unsaleable.Contains(131));
         }
 
         [Test]

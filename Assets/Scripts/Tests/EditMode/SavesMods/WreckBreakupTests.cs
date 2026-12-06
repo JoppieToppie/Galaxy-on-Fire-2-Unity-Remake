@@ -58,6 +58,7 @@ namespace GoF2Remake.Tests
             {
                 m.SetVector("_WreckFx", new Vector4(1f, 0.5f, 4f, 0.08f));
                 m.SetVector("_WreckBurn", new Vector4(1f, 0f, 3f, 3f));   // (and Chorus's mapped burn)
+                m.EnableKeyword(GoF2Remake.World.WreckBreakup.WreckKeyword);   // (the wreck variant: the effects are compiled into it alone)
                 foreach (var name in new[] { "ForwardLit", "DepthOnly", "DepthNormals" })
                 {
                     int pass = m.FindPass(name);
@@ -99,6 +100,8 @@ namespace GoF2Remake.Tests
                 Assert.GreaterOrEqual(h, 0, "the hull-shader piece takes the burn");
                 Assert.AreEqual(1f, w.FxOf(h).x, "burning at once");
                 Assert.AreEqual(4f, w.FxOf(h).z, 1e-4f, "4 cells across the 1-unit cube");
+                Assert.IsTrue(hull.GetComponent<Renderer>().sharedMaterial.IsKeywordEnabled(GoF2Remake.World.WreckBreakup.WreckKeyword), "on the wreck variant");
+                Assert.IsFalse(mat.IsKeywordEnabled(GoF2Remake.World.WreckBreakup.WreckKeyword), "a copy: the ship's own material left alone");
                 w.Step(8f);
                 Assert.AreEqual(0f, w.FxOf(h).x);
                 Assert.AreEqual(0.5f, w.FxOf(h).y, 1e-4f, "half cut away at 0.8 of its life");

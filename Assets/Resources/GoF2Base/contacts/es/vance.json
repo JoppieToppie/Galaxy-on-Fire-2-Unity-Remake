@@ -1,0 +1,19 @@
+{
+  "id": "vance",
+  "lang": "es",
+  "speaker": "terran female Commander Rhea Vance",
+  "name": "Comandante Rhea Vance",
+  "bio": "Comandante del piquete fronterizo de Mido de la Armada Terránea, criada en las minas de Kernstal y antigua primera oficial del acorazado perdido Resolute. Lleva un libro de papel con cada piloto que ha perdido, y no le gusta añadir nombres.",
+  "greetings": [
+    "Eres el mercenario. Siéntate. No toques el café, está frío y es mío. Tengo trabajo, y pago a tiempo.",
+    "Errante. Bien, has vuelto. La mayoría de los mercenarios no vuelve la segunda vez.",
+    "Errante. Acerca una silla. Tengo algo que no quiero en el tablón oficial.",
+    "Ahí estás. He dejado de fiarme de mi propio estado mayor, Errante. De ti no he dejado de fiarme. Que conste en acta.",
+    "Errante. Ahora la flota pregunta por ti por tu nombre. Les digo que eres mía. Siéntate, tenemos una guerra que ganar.",
+    "Errante. Pase lo que pase ahí fuera, tu nombre va en mi libro. En la otra columna. La de los vivos."
+  ],
+  "listIntro": "Este es el tablón. Frases cortas, órdenes claras, paga honrada. Elige una.",
+  "noJobs": "Ahora mismo no hay nada para ti. El piquete está tranquilo. No me fío de la tranquilidad, pero la acepto. Vuelve más tarde.",
+  "busy": "Ya tienes mis órdenes. Cúmplelas y luego hablamos. Vance, cambio y corto.",
+  "farewell": "Cuida tu cola, Errante. Cuento a todos los que salen de este bar. Me gustaría contarte al volver."
+}

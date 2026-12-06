@@ -65,10 +65,21 @@ namespace GoF2Remake.Tests
             return new Gun(item, Vector3.zero, false);
         }
 
-        /// <summary>One scatter shot from 'from' along 'dir', flown up to 3 s: the target it struck, null = none.</summary>
-        Target Shoot(Vector3 from, Vector3 dir, List<Target> targets)
+        /// <summary>A turret item (Hammerhead, 47) of a fresh table, with scatterShots (Gun.ScatterShotsAttr) on or off and
+        /// blastRadius 3000.</summary>
+        static Gun Turret(bool scatterShots)
         {
-            var gun = Scatter();
+            var item = Database.Load().Item(47);
+            item.attrKeys = item.attrKeys.Concat(new[] { Gun.ScatterShotsAttr, 14 }).ToArray();
+            item.attrValues = item.attrValues.Concat(new[] { scatterShots ? 1 : 0, 3000 }).ToArray();
+            return new Gun(item, Vector3.zero, false);
+        }
+
+        /// <summary>One scatter shot from 'from' along 'dir', flown up to 3 s: the target it struck, null = none.</summary>
+        Target Shoot(Vector3 from, Vector3 dir, List<Target> targets, Gun gun = null, List<Target> blasted = null)
+        {
+            gun ??= Scatter();
+            if (blasted != null) gun.AreaHit += (t, _, __, ___) => blasted.Add(t);
             gun.owner = Make("player", from, 1000f);
             Target hit = null;
             gun.Hit += (_, t, __) => hit ??= t;
@@ -111,6 +122,24 @@ namespace GoF2Remake.Tests
             // A fighter's +-1000 cube, the shot passing 1200 units beside it from 2500 out: inside the fuse's x1.5.
             var fighter = Make("fighter", Vector3.zero, 1000f);
             Assert.AreSame(fighter, Shoot(new Vector3(-2500f * M, 1200f * M, 0f), Vector3.right, new List<Target> { fighter }));
+        }
+
+        [Test]
+        public void AScatterTurretBurstsNearAFighterAndHitsWhatIsInItsBlast()
+        {
+            // A modder's wish (Discord, 2026-12-01): a turret with scatterShots fires scatter shells, the fuse and the burst.
+            Settings.ShipCollision = SessionRules.CollisionOriginal;
+            var fighter = Make("fighter", Vector3.zero, 1000f);
+            var wingman = Make("wingman", new Vector3(-1200f * M, 2400f * M, 0f), 300f);   // off the path, ~1200 from the burst
+            var targets = new List<Target> { fighter, wingman };
+            var from = new Vector3(-2500f * M, 1200f * M, 0f);
+            var blasted = new List<Target>();
+            Assert.AreSame(fighter, Shoot(from, Vector3.right, targets, Turret(true), blasted));
+            CollectionAssert.Contains(blasted, wingman);
+
+            blasted.Clear();
+            Assert.IsNull(Shoot(from, Vector3.right, targets, Turret(false), blasted), "a plain turret's shot flies past");
+            CollectionAssert.IsEmpty(blasted);
         }
     }
 }

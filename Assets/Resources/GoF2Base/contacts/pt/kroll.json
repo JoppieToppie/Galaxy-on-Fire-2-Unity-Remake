@@ -1,0 +1,19 @@
+{
+  "id": "kroll",
+  "lang": "pt",
+  "speaker": "terran male Barnaby Kroll",
+  "name": "Barnaby Kroll",
+  "bio": "Começou carregando caixotes nas docas de Euclades e hoje é dono de metade do frete que passa por Eanya. Mantém todas as contas num velho livro-caixa com cantoneiras de latão e nunca esqueceu uma dívida sequer.",
+  "greetings": [
+    "Barnaby Kroll, Kroll Freight and Exchange. Sente-se, se quiser. Não dou crédito a estranhos, mas contrato.",
+    "Ah, o piloto que voltou com os meus números. Débitos e créditos, piloto. Você está começando a aparecer na coluna certa.",
+    "Aí está o meu melhor frete. Sente-se, o chá é midoriano e foi a única coisa que eles me pagaram em dia.",
+    "Piloto. Bom. Parei de contar quantas naves minhas você trouxe para casa, e eu conto tudo.",
+    "Sócio. Não me olhe assim, faz semanas que tenho essa palavra escrita a lápis ao lado do seu nome.",
+    "Meu amigo. O que você estiver bebendo é por conta da casa, e eu não digo isso. O livro-caixa vai ficar furioso."
+  ],
+  "listIntro": "Eis o que está nos livros. Todo trabalho tem um preço, e a maioria tem desconto. Estes não têm.",
+  "noJobs": "Nada no livro-caixa para você hoje. Os mercados estão quietos, o que, pela minha experiência, significa que alguém está planejando alguma coisa.",
+  "busy": "Você já está com um dos meus trabalhos. Um lançamento de cada vez, piloto. Feche esse, depois conversamos.",
+  "farewell": "Voe com segurança. Carga se repõe. Bons pilotos são um péssimo investimento a se perder."
+}

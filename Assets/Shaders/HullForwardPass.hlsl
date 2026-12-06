@@ -30,6 +30,15 @@ half3 _GoF2HullRimColor;
 // light's linear colour, so a tinted sun keeps the original's tint (0 = URP's linear diffuse as it is).
 // OrbitBuilder.SetSunGamma.
 half3 _GoF2SunGamma;
+// The sun gamma path's conversions (inputs 0..1): exact on PC; on phones URP Core's approximations (the polynomial
+// sRGB -> linear, no pow; off by a few thousandths), 9 pow a pixel down to 3 (2026-11-30).
+#if defined(SHADER_API_MOBILE)
+    #define GoF2ToGamma FastLinearToSRGB
+    #define GoF2ToLinear FastSRGBToLinear
+#else
+    #define GoF2ToGamma LinearToSRGB
+    #define GoF2ToLinear SRGBToLinear
+#endif
 // Modified: the sunlit side's glow: the part of texture x LIGHT0 above _GoF2SunGlowFrom (gamma) goes on x _GoF2SunGlow as
 // HDR light, so the bloom picks it up like the original's bright pass (about half brightness) did; 0 = none.
 // OrbitBuilder.SetSunGamma.
@@ -698,8 +707,9 @@ void HullPassFragment(
     // The mods' own surface features, compiled only into the mods' variant (_GOF2_PBR: every mod material is a copy of a
     // ModAssets template, all of which carry it; the game's hulls never do), so the game's ships, stations and asteroids
     // don't carry their code: a mobile GPU sizes a shader's registers for its heaviest path, branch taken or not (2026-11-14,
-    // the user's "what can we do to improve performance for ios"). Wreck effects, decals, liveries and the sun's tint stay
-    // in every variant: they reach the game's hulls too.
+    // the user's "what can we do to improve performance for ios"). Decals and liveries too (2026-11-30: only kits have them,
+    // and kit parts are mod materials); wreck effects in the wreck variant alone (_GOF2_WRECK); the sun's tint in the
+    // game's hulls'.
 #if defined(_GOF2_PBR)
     if (_Es2Wear2.z > 0.0) Es2StructureLayers(input, surfaceData);   // GoF2: EVERSPACE 2's structure layers
     if (_ChorusParams.x > 4.5) ChorusTissue(input, surfaceData);     // GoF2: Chorus's Omen tissue (the Faceless)
@@ -710,6 +720,7 @@ void HullPassFragment(
     if (_LavaE.w > 0.0) surfaceData.emission += LavaFlow(input.uv);   // GoF2: Chorus's flowing lava (M_BrokenPlanet_Core)
     if (_HitFx.w > 0.0 && _HitFx.x < 1.0) surfaceData.emission += HitFlash(input.uv, input.positionWS, input.normalWS);   // GoF2: a hit (Chorus's M_Phoenix)
 #endif
+#if defined(_GOF2_WRECK)   // (the wreck variant alone: WreckBreakup.WreckVariant, the pieces and the warp-in)
     if (_WreckFx.x > 0.0 || _WreckFx.y > 0.0)   // GoF2: a wreck piece's burn and disintegration (HullWreck.hlsl)
     {
         HullWreckClip(input.positionWS);
@@ -721,6 +732,7 @@ void HullPassFragment(
         }
         else surfaceData.emission += HullWreckEmission(input.positionWS);
     }
+#endif
 
     LODFadeCrossFade(input.positionCS);
 
@@ -744,11 +756,12 @@ void HullPassFragment(
 
     InitializeBakedGIData(input, inputData);
 
+#if defined(_GOF2_PBR)   // (kits' alone: their parts are mod materials)
     if (_DecalParams.x > 0.0)
     {
         // A kit's decal (EVERSPACE 2's M_ShipModules_Decals_Parent, its compiled pixel shader): the mask's R x colour 1 +
         // G x colour 2 + B x the border colour, saturated; its A is the base alpha (cut by the material's alpha clip).
-        if (_DecalParams.y > 0.0) clip(-1.0);
+        // No decal: ApplyDecals turns the material's passes off (a clip here put a discard into every variant).
         half4 dm = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv);
         surfaceData.albedo = saturate(dm.r * _DecalColor1.rgb + dm.g * _DecalColor2.rgb + dm.b * _DecalColor3.rgb);
     }
@@ -762,6 +775,7 @@ void HullPassFragment(
         surfaceData.metallic = lerp(surfaceData.metallic, _LiveryColor.a, m);
         surfaceData.smoothness = lerp(surfaceData.smoothness, (half)_LiveryParams2.w, m);
     }
+#endif
 
 #if defined(_GOF2_PBR)
     // A mod's PBR hull has no occlusion map (the GoF3 and ES2 hulls), and in a hangar the flat room ambient and the
@@ -803,7 +817,7 @@ void HullPassFragment(
         BRDFData brdf = InitializeBRDFData(surfaceData, IsSpecularSetup(), UseAlphaPremultiply());
         Light key = GetMainLight();
         half3 radiance = key.color * (key.distanceAttenuation * key.shadowAttenuation * saturate(dot(inputData.normalWS, key.direction)));
-        half3 texG = LinearToSRGB(brdf.diffuse);
+        half3 texG = GoF2ToGamma(brdf.diffuse);
         half3 lit = texG * radiance * _GoF2SunGamma;
         half ndp = saturate(dot(inputData.normalWS, (half3)_GoF2PlanetLight.xyz));
         half3 planet = texG * _GoF2PlanetColor * ndp;
@@ -811,7 +825,7 @@ void HullPassFragment(
         // original's bright pass goes by luminance): each channel's own excess over-weighted the strongest ones, and a
         // warm sun on Dis' beige panels (system 5's LIGHT0 2 / 1.95 / 1.65) glowed a saturated yellow.
         half lum = dot(lit, half3(0.299h, 0.587h, 0.114h));
-        half3 gammaLit = SRGBToLinear(saturate(lit + planet + texG * _GoF2SunAmbient)) + SRGBToLinear(saturate(lit)) * (max(lum - _GoF2SunGlowFrom, 0.0h) * _GoF2SunGlow);
+        half3 gammaLit = GoF2ToLinear(saturate(lit + planet + texG * _GoF2SunAmbient)) + GoF2ToLinear(saturate(lit)) * (max(lum - _GoF2SunGlowFrom, 0.0h) * _GoF2SunGlow);
         color.rgb += max(gammaLit - brdf.diffuse * (radiance + _GoF2PlanetLinear * ndp), 0.0h);
     }
 #endif

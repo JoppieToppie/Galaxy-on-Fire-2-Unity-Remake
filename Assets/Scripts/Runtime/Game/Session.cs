@@ -5,26 +5,69 @@
 // "Var Hastra" (system 15 Mido) with the starting equipment, empty cargo. Saving and loading: SaveGame.
 
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace GoF2Remake.Data
 {
-    [System.Flags]
-    public enum SavedGameRules
+    /// <summary>The game's own rules, kept in each save (Session.GameRules): each one a named rule (RuleSet; a name, not a
+    /// number, since 2026-12-01). Saves keep the names ("randomEvents,crew"); a save from before keeps a number, read by
+    /// FromLegacyMask. Never rename a rule's name: saves know it by that.</summary>
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+    public static class SavedGameRules
     {
-        None = 0,
-        PirateEvents = 1,
-        CapitalShips = 2,
-        DerelictWrecks = 4,
-        CloakBay = 8,
-        BlueprintAutocomplete = 32,
-        KhadorSlipstream = 64,
-        Tutorials = 128,
-        StasisCradle = 256,
+        public static readonly RuleSet None = RuleSet.Empty;
+        /// <summary>Random events (was "Pirate outposts and bosses", "pirateEvents"; renamed 2026-12-01, the user's call):
+        /// the pirate outposts and bosses and the rare large events (Data.RandomEvents). Older saves' name: Renamed.</summary>
+        public static readonly RuleSet RandomEvents = RuleSet.Of("randomEvents");
+        public static readonly RuleSet CapitalShips = RuleSet.Of("capitalShips");
+        public static readonly RuleSet DerelictWrecks = RuleSet.Of("derelictWrecks");
+        public static readonly RuleSet CloakBay = RuleSet.Of("cloakBay");
+        public static readonly RuleSet BlueprintAutocomplete = RuleSet.Of("blueprintAutocomplete");
+        public static readonly RuleSet KhadorSlipstream = RuleSet.Of("khadorSlipstream");
+        public static readonly RuleSet Tutorials = RuleSet.Of("tutorials");
+        public static readonly RuleSet StasisCradle = RuleSet.Of("stasisCradle");
         /// <summary>Remake (the user's design 2026-11-29): the crew (Data.Crew), pilots kept, equipped and paid by flight time.</summary>
-        Crew = 512,
-        RemakeContent = PirateEvents | CapitalShips | DerelictWrecks | KhadorSlipstream | StasisCradle | Crew,
-        All = RemakeContent | CloakBay | BlueprintAutocomplete | Tutorials,
+        public static readonly RuleSet Crew = RuleSet.Of("crew");
+        /// <summary>Remake (2026-11-30): station facilities (Data.Facilities); off = the original game, no Facility button.</summary>
+        public static readonly RuleSet Facilities = RuleSet.Of("facilities");
+        /// <summary>Remake (Discord "Random NPCs using jumpgates", 2026-12-01): ships and convoys come and go through the orbit's
+        /// jumpgate (World.TrafficGate); off = the original's traffic.</summary>
+        public static readonly RuleSet GateTraffic = RuleSet.Of("gateTraffic");
+        /// <summary>Remake (Discord "Conflict zones and invasions", 2026-12): single-player fleet battles as known conflict zones
+        /// (Data.ConflictZones); off = the 3 % fleet battle roll per orbit (with the Capital ships rule).</summary>
+        public static readonly RuleSet ConflictZones = RuleSet.Of("conflictZones");
+        /// <summary>Remake (2026-12-01): bar visitors offer Recapture missions (Data.Recapture); off = the original's freelance roll.</summary>
+        public static readonly RuleSet Recapture = RuleSet.Of("recapture");
+        /// <summary>Remake (2026-12-01): the Masquerade cargo spoofers (Data.CargoSpoof); off = the original game, no shop or
+        /// loot has them and a mounted one does nothing.</summary>
+        public static readonly RuleSet CargoSpoofer = RuleSet.Of("cargoSpoofer");
+        /// <summary>The remake's extras (the new game's "Remake extras" switch turns them on together).</summary>
+        public static readonly RuleSet RemakeContent = RandomEvents | CapitalShips | DerelictWrecks | KhadorSlipstream | StasisCradle | Crew
+                                                       | Facilities | GateTraffic | ConflictZones | Recapture | CargoSpoofer;
+        public static readonly RuleSet All = RemakeContent | CloakBay | BlueprintAutocomplete | Tutorials;
+
+        /// <summary>The bit each rule had while a save kept them as one number (before 2026-12-01; frozen, never extended).</summary>
+        static readonly (int bit, RuleSet rule)[] LegacyBits =
+        {
+            (1, RandomEvents), (2, CapitalShips), (4, DerelictWrecks), (8, CloakBay), (32, BlueprintAutocomplete),
+            (64, KhadorSlipstream), (128, Tutorials), (256, StasisCradle), (512, Crew), (1024, Facilities),
+            (2048, GateTraffic), (4096, ConflictZones), (8192, Recapture), (16384, CargoSpoofer),
+        };
+
+        /// <summary>A save's rules with the renamed ones under their new names ("pirateEvents" is RandomEvents now).</summary>
+        public static RuleSet Renamed(RuleSet rules) => rules != null && rules.Has("pirateEvents") ? rules.Without("pirateEvents") | RandomEvents : rules;
+
+        /// <summary>The rules of an older save's number.</summary>
+        public static RuleSet FromLegacyMask(int mask)
+        {
+            var r = None;
+            foreach (var (bit, rule) in LegacyBits) if ((mask & bit) != 0) r |= rule;
+            return r;
+        }
+
+        /// <summary>A rule's name (the single name of a one-rule set).</summary>
+        public static string NameOf(RuleSet rule) => rule != null && rule.Count == 1 ? rule.First() : rule?.ToString();
     }
 
     public enum Campaign { GalaxyOnFire2, Valkyrie, Supernova }
@@ -105,6 +148,13 @@ namespace GoF2Remake.Data
         public static bool WingmanShowEmp = true;
         /// <summary>Remake (SavedGameRules.Crew, Data.Crew): the player's crew, and how many died (statistic).</summary>
         public static List<CrewMember> CrewMembers = new List<CrewMember>();
+        /// <summary>Remake (Data.Contacts): reputation points with the bar missions' contacts, by contact id.</summary>
+        public static Dictionary<string, int> ContactRep = new Dictionary<string, int>(System.StringComparer.OrdinalIgnoreCase);
+        /// <summary>Remake (Data.Contacts): when each contact has a new job again (UTC seconds since 1970).</summary>
+        public static Dictionary<string, double> ContactBusyUntil = new Dictionary<string, double>(System.StringComparer.OrdinalIgnoreCase);
+        /// <summary>Remake (Data.Contacts): each contact's job board: the missions on it and when each expires (UTC seconds).</summary>
+        public static Dictionary<string, string> ContactLastDone = new Dictionary<string, string>(System.StringComparer.OrdinalIgnoreCase);
+        public static Dictionary<string, List<KeyValuePair<string, double>>> ContactBoards = new Dictionary<string, List<KeyValuePair<string, double>>>(System.StringComparer.OrdinalIgnoreCase);
         public static int CrewLost;
         /// <summary>Blueprints the player owns (BluePrint::unlock), by product item index.</summary>
         public static HashSet<int> UnlockedBlueprints = new HashSet<int>();
@@ -195,7 +245,7 @@ namespace GoF2Remake.Data
         public static int KaamoState;
         /// <summary>Remake: the Kaamo Club VIP Card was bought (KaamoClub.VipDiscount; saved, carried into New Game+).</summary>
         public static bool KaamoVip;
-        public static SavedGameRules GameRules;
+        public static RuleSet GameRules = RuleSet.Empty;
         public static bool StackKaamoUpgrades;
         public static int KaamoUpgradeLimit = SessionRules.DefaultKaamoLevel;
         public static int KaamoVipRule = Settings.KaamoVipOff;
@@ -241,9 +291,17 @@ namespace GoF2Remake.Data
         /// bounties collected on them per board, apart from the game's.</summary>
         public static Dictionary<string, WantedState> ModWanted = new Dictionary<string, WantedState>();
         public static int[] ModBounties = new int[4];
+        /// <summary>Remake option (Settings.WantedRework, WantedHunt): the criminals the boards made up after their own were
+        /// dealt with, the kills on them per board and the next one's number.</summary>
+        public static List<HuntedCriminal> HuntedCriminals = new List<HuntedCriminal>();
+        public static int[] HuntKills = new int[4];
+        public static int HuntNext;
         /// <summary>Remake: the Pirate activity board's reports (PirateReports) and the next report's id.</summary>
         public static List<PirateSighting> PirateSightings = new List<PirateSighting>();
         public static int NextPirateSightingId;
+        /// <summary>Remake: the systems with a fleet battle going on (ConflictZones) and the playing time of the next roll.</summary>
+        public static List<ConflictZone> Conflicts = new List<ConflictZone>();
+        public static float ConflictRollAt;
         /// <summary>hints[0x2a] (601, the Terran board), hints 613 (the other boards) and 0x33-0x36 (3232, ships 45-48 at
         /// Quineros) shown, as bits 0 / 1 / 2-5.</summary>
         public static int WantedHints;
@@ -292,6 +350,10 @@ namespace GoF2Remake.Data
         /// <summary>Remake (#308): a game the Debug panel's mission select started (Story.StartAtMission): a throwaway test
         /// that never saves, so the player's own auto-save and Resume stay theirs.</summary>
         public static bool MissionSelectGame;
+        /// <summary>Remake: the main menu's Movie mode game (MainMenuMovie): its orbit has no traffic, sieges or events of
+        /// its own, only the ships the movie spawns (SpaceLevel; the user 2026-12-02: "make sure traffic is off with movie
+        /// mode as i saw some other ships before").</summary>
+        public static bool MovieStudio;
         /// <summary>Remake (a player's request 2026-11-04): a game started without medals, the new game's choice (MainMenu):
         /// none are awarded or shown (Achievements.Enabled), and what they unlock comes from the story instead
         /// (Achievements.VoidXUnlocked / SupernovaUnlocked). Saved; older saves have medals.</summary>
@@ -300,6 +362,22 @@ namespace GoF2Remake.Data
         /// roll), the empty ones in a row since the last find and the tons since the last rare find (its bad-luck caps;
         /// all saved).</summary>
         public static int WasteTons, WasteDry, WasteSinceRare;
+        /// <summary>Remake: the station facilities the player built (Facilities; saved).</summary>
+        public static List<Facility> Facilities = new List<Facility>();
+        /// <summary>Remake: the facility slots bought (Facilities.Slots: at least Facilities.StartSlots; saved).</summary>
+        public static int FacilitySlots;
+        /// <summary>Remake: the Valkyrie rebuild (Valkyrie; saved): stages started, when the last one is done (playing
+        /// time) and the tons of each good delivered to the open stage.</summary>
+        public static int ValkyrieStage;
+        public static float ValkyrieReadyAt;
+        public static int[] ValkyrieDelivered = new int[0];
+        /// <summary>Remake: the rebuilt Valkyrie's own storage (KaamoClub.Items / Ships while it is the home in use; saved)
+        /// and the home the player last docked at (KaamoClub.Home: where hulls and items go from elsewhere; -1 none yet).</summary>
+        public static List<ItemStack> ValkyrieItems = new List<ItemStack>();
+        public static List<StoredShip> ValkyrieShips = new List<StoredShip>();
+        public static int LastHome = -1;
+        /// <summary>Remake: the Valkyrie's own VIP Card bought (Valkyrie.WithVip; saved).</summary>
+        public static bool ValkyrieVip;
         /// <summary>Remake mods: the mods' new-game options switched on for this game ("mod_id:option_id",
         /// Modding.ModGameOptions; saved).</summary>
         public static HashSet<string> ModGameOptions = new HashSet<string>();
@@ -630,6 +708,11 @@ namespace GoF2Remake.Data
             WingmanShowEmp = true;
             CrewMembers = new List<CrewMember>();
             CrewLost = 0;
+            Career.Reset();
+            ContactRep = new Dictionary<string, int>(System.StringComparer.OrdinalIgnoreCase);
+            ContactBusyUntil = new Dictionary<string, double>(System.StringComparer.OrdinalIgnoreCase);
+            ContactBoards = new Dictionary<string, List<KeyValuePair<string, double>>>(System.StringComparer.OrdinalIgnoreCase);
+            ContactLastDone = new Dictionary<string, string>(System.StringComparer.OrdinalIgnoreCase);
             Crew.Reset();
             UnlockedBlueprints = new HashSet<int>();
             StoryAgentsAccepted = new HashSet<int>();
@@ -637,9 +720,19 @@ namespace GoF2Remake.Data
             ModCampaign = "";
             Hardcore = false;
             MissionSelectGame = false;
+            MovieStudio = false;
             NoMedals = false;
             RunId = System.Guid.NewGuid().ToString("N");
             WasteTons = WasteDry = WasteSinceRare = 0;
+            Facilities = new List<Facility>();
+            FacilitySlots = 0;
+            ValkyrieStage = 0;
+            ValkyrieReadyAt = 0f;
+            ValkyrieDelivered = new int[0];
+            ValkyrieItems = new List<ItemStack>();
+            ValkyrieShips = new List<StoredShip>();
+            LastHome = -1;
+            ValkyrieVip = false;
             ModGameOptions = new HashSet<string>();
             ShipBuilds = new Dictionary<string, string>();
             GraphQuestsDone = new HashSet<string>();
@@ -690,8 +783,13 @@ namespace GoF2Remake.Data
             CollectedBounties = new int[4];
             ModWanted = new Dictionary<string, WantedState>();
             ModBounties = new int[4];
+            HuntedCriminals = new List<HuntedCriminal>();
+            HuntKills = new int[4];
+            HuntNext = 0;
             PirateSightings = new List<PirateSighting>();
             NextPirateSightingId = 0;
+            Conflicts = new List<ConflictZone>();
+            ConflictRollAt = 0f;
             WantedHints = 0;
             HiddenBlueprintsFound = 0;
             VoidInvasionSystem = VoidInvasionStation = -1;
@@ -722,6 +820,7 @@ namespace GoF2Remake.Data
             SystemVisible = null;
             SystemShown = new Dictionary<int, bool>();
             VisitedStations = new HashSet<int> { 78 };
+            PlaceNames.Clear();
             ShipsBought = new HashSet<string>();
             ModMedals = new Dictionary<string, string>(System.StringComparer.Ordinal);
             StockSeen = new Dictionary<string, int>(System.StringComparer.Ordinal);

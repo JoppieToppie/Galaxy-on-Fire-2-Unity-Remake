@@ -273,18 +273,18 @@ namespace GoF2Remake.UI
             }
         }
 
-        /// <summary>The stored hulls (indices into Session.KaamoShips) the search finds, in the chosen order.</summary>
+        /// <summary>The stored hulls (indices into KaamoClub.Ships) the search finds, in the chosen order.</summary>
         List<int> StoredShips()
         {
             var names = NameOrder;
-            var found = Enumerable.Range(0, Session.KaamoShips.Count).Where(i => ShipMatches(Session.KaamoShips[i].ship));
-            string Name(int i) => ItemInfo.ShipName(Session.KaamoShips[i].ship);
+            var found = Enumerable.Range(0, KaamoClub.Ships.Count).Where(i => ShipMatches(KaamoClub.Ships[i].ship));
+            string Name(int i) => ItemInfo.ShipName(KaamoClub.Ships[i].ship);
             switch ((Sort)sortMode)
             {
                 case Sort.Name: return found.OrderBy(Name, names).ToList();
                 case Sort.Price: return found.OrderByDescending(i => hangar.StoredPrice(i)).ThenBy(Name, names).ToList();
                 case Sort.Race:
-                    return found.OrderBy(i => { int r = Shop.ShipMakerRace(Session.KaamoShips[i].ship); return r < 0 ? int.MaxValue : r; })
+                    return found.OrderBy(i => { int r = Shop.ShipMakerRace(KaamoClub.Ships[i].ship); return r < 0 ? int.MaxValue : r; })
                                 .ThenBy(Name, names).ToList();
                 default: return found.ToList();
             }
@@ -295,9 +295,9 @@ namespace GoF2Remake.UI
         {
             AddHeader(Localization.Get(173).UiCaps());
             var order = StoredShips();
-            foreach (int i in order) AddRow(new Row { kind = RowKind.StoredShip, ship = Session.KaamoShips[i].ship, equipment = i });
+            foreach (int i in order) AddRow(new Row { kind = RowKind.StoredShip, ship = KaamoClub.Ships[i].ship, equipment = i });
             if (order.Count > 0) return;
-            AddNote(Session.KaamoShips.Count == 0
+            AddNote(KaamoClub.Ships.Count == 0
                 ? Localization.Extra("kaamoNoShips", "No ships stored yet. Keep your old ship when you buy a new one and it is parked here.")
                 : NoMatchText());
         }
@@ -314,9 +314,27 @@ namespace GoF2Remake.UI
             "VIP membership gives 20% off ship upgrades by Kaamo mechanics. Ships and equipment are excluded. "
             + "Search, sorting, the Ships tab and stored-ship markers are free for club owners through Kaamo special UI features.");
 
+        /// <summary>Remake: at the Valkyrie the card on sale is its own (Valkyrie.VipForSale: a facility discount there).</summary>
+        bool ValkyrieCard => hangar != null && hangar.Station == Valkyrie.Station;
+
+        static string ValkyrieName() => Localization.Extra("valkyrieVip", "Valkyrie VIP Card");
+        static string ValkyriePerks() => string.Format(Localization.Extra("valkyrieVipText",
+            "VIP membership gives {0}% off building, upgrading and repairing the Valkyrie's own facilities, crews sent from here included."),
+            Valkyrie.VipDiscountPercent);
+
         /// <summary>The card's row: the club's icon, its name (80), the perks in a line, the price at the right edge.</summary>
         void FillVipRow(VisualElement e, Label name, Label subText, Label price, out Texture2D tex)
         {
+            if (ValkyrieCard)
+            {
+                tex = HomeIcon;
+                e.AddToClassList("list-row--vip");
+                name.text = ValkyrieName();
+                subText.text = string.Format(Localization.Extra("valkyrieVipRow", "{0}% off the Valkyrie's facilities"), Valkyrie.VipDiscountPercent);
+                price.text = ItemInfo.Credits(Valkyrie.VipPrice);
+                price.EnableInClassList("row-price--expensive", Valkyrie.VipPrice > Session.Credits);
+                return;
+            }
             tex = VipIcon;
             e.AddToClassList("list-row--vip");
             name.text = Localization.Get(80);
@@ -327,6 +345,16 @@ namespace GoF2Remake.UI
 
         void ShowVipDetails()
         {
+            if (ValkyrieCard)
+            {
+                detailIcon.style.backgroundImage = new StyleBackground(HomeIcon);
+                detailName.text = ValkyrieName();
+                detailSub.text = Localization.Extra("valkyrieRowName", "Valkyrie");
+                detailText.text = ValkyriePerks();
+                ShowAction($"{Localization.Extra("shopBuy", "BUY").UiCaps()}   {ItemInfo.Credits(Valkyrie.VipPrice)}", true);
+                detailScroll.scrollOffset = Vector2.zero;
+                return;
+            }
             detailIcon.style.backgroundImage = new StyleBackground(VipIcon);
             detailName.text = Localization.Get(80);
             detailSub.text = Localization.Get(78);   // "Kaamo Club"
@@ -338,6 +366,7 @@ namespace GoF2Remake.UI
         /// <summary>BUY on the card: 203 when the credits don't reach, else a Yes / No, then the card and a welcome.</summary>
         void AskBuyVip()
         {
+            if (ValkyrieCard) { AskBuyValkyrieVip(); return; }
             if (!KaamoClub.VipForSale) return;
             if (Session.Credits < KaamoClub.VipPrice)
             {
@@ -353,6 +382,26 @@ namespace GoF2Remake.UI
                 Rebuild();
                 menu.ShowDialog(Localization.Extra("kaamoVipBought",
                     "Welcome to the club, VIP! You now receive 20% off ship upgrades by Kaamo mechanics. Ships and equipment are excluded."), null, true);
+            });
+        }
+
+        void AskBuyValkyrieVip()
+        {
+            if (!Valkyrie.VipForSale) return;
+            if (Session.Credits < Valkyrie.VipPrice)
+            {
+                menu.ShowToast(Localization.Get(203).Replace("#C", ItemInfo.Credits(Valkyrie.VipPrice - Session.Credits)));
+                return;
+            }
+            menu.PlayRelease();
+            menu.ShowDialog(string.Format(Localization.Extra("valkyrieVipConfirm", "Buy the Valkyrie VIP Card for {0}?"), ItemInfo.Credits(Valkyrie.VipPrice)), () =>
+            {
+                if (!Valkyrie.BuyVip()) return;
+                menu.PlayClip(menu.shopBuy);
+                selected = null;
+                Rebuild();
+                menu.ShowDialog(string.Format(Localization.Extra("valkyrieVipBought",
+                    "Welcome aboard, VIP! You now receive {0}% off building, upgrading and repairing the Valkyrie's facilities."), Valkyrie.VipDiscountPercent), null, true);
             });
         }
 

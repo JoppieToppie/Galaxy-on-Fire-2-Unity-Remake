@@ -7,7 +7,8 @@
 //     not in VR, where the ellipse would reach onto the cockpit's displays);
 //   - an alarm beep (made here: two short tones), faster as the nearest missile closes in: a quarter of its time to impact,
 //     110..650 ms.
-// Driven by FlightHud.Update: Hide at the top of the frame, Update where the combat markers update.
+// Driven by FlightHud.Update: Hide at the top of the frame, Update where the combat markers update; the hide itself is
+// applied after the frame's scripts (Apply), so a warning shown every frame isn't hidden and shown again each frame.
 
 using System.Collections.Generic;
 using GoF2Remake.Data;
@@ -33,7 +34,13 @@ namespace GoF2Remake.UI
         readonly AudioClip beep;
         InputKind hintKind = (InputKind)(-1);
         float sinceBeepMs = 1e9f;
-        bool shown;
+        // shown: this frame's decision (Hide clears it, Update sets it); applied: what the elements show. A show is applied
+        // at once, a hide once the frame's scripts are done (Apply, on the panel's update): Hide-then-show every frame was a
+        // style pass and a layout a frame for as long as missiles flew.
+        bool shown, applied;
+        int titleCount = -1;
+        string titleSource;
+        bool titleOg;
 
         public MissileWarningView(VisualElement root, GameObject host)
         {
@@ -57,6 +64,7 @@ namespace GoF2Remake.UI
             source.playOnAwake = false;
             source.spatialBlend = 0f;
             beep = MakeBeep();
+            layer.schedule.Execute(Apply).Every(0);
         }
 
         /// <summary>Two short tones (1320 Hz then 1760 Hz, 45 ms each with soft edges): the alarm's beep.</summary>
@@ -79,10 +87,13 @@ namespace GoF2Remake.UI
         }
 
         /// <summary>The top of FlightHud.Update: nothing shows unless Update runs later this frame.</summary>
-        public void Hide()
+        public void Hide() => shown = false;
+
+        /// <summary>Every panel update, after the frame's scripts: hides the warning when Update didn't show it this frame.</summary>
+        void Apply()
         {
-            if (!shown) return;
-            shown = false;
+            if (shown || !applied) return;
+            applied = false;
             banner.AddToClassList("missile-warning--hidden");
             foreach (var d in diamonds) d.style.display = DisplayStyle.None;
         }
@@ -94,9 +105,17 @@ namespace GoF2Remake.UI
             sinceBeepMs += dtMs;
             if (!allowed || player == null || cam == null || missiles.Count == 0 || layer.panel == null) { Hide(); return; }
             shown = true;
-            banner.RemoveFromClassList("missile-warning--hidden");
-            title.text = missiles.Count == 1 ? Localization.Extra("missileIncoming", "INCOMING MISSILE").OgCase()
-                       : string.Format(Localization.Extra("missileIncomingCount", "INCOMING MISSILES ×{0}"), missiles.Count);
+            if (!applied) { applied = true; banner.RemoveFromClassList("missile-warning--hidden"); }
+            // The title only built again when the count, the language's text or the original UI's case changes.
+            int n = missiles.Count;
+            string text = n == 1 ? Localization.Extra("missileIncoming", "INCOMING MISSILE")
+                          : Localization.Extra("missileIncomingCount", "INCOMING MISSILES ×{0}");
+            bool og = Settings.OriginalUi;
+            if (n != titleCount || !ReferenceEquals(text, titleSource) || og != titleOg)
+            {
+                titleCount = n; titleSource = text; titleOg = og;
+                title.text = n == 1 ? text.OgCase() : string.Format(text, n);
+            }
             if (InputMode.Current != hintKind) BuildHint();
             hintRow.style.display = hasBooster ? DisplayStyle.Flex : DisplayStyle.None;   // no booster, no way to shake them off
             // The pulse: a 0.5 s cycle on the real clock.
@@ -130,8 +149,7 @@ namespace GoF2Remake.UI
                         p = centre + dir / k;
                     }
                     d.style.display = DisplayStyle.Flex;
-                    d.style.left = p.x - 13f;
-                    d.style.top = p.y - 13f;
+                    d.style.translate = new Translate(p.x - 13f, p.y - 13f);   // a transform, no layout pass (left / top 0)
                 }
                 // Time to impact: the distance over the closing speed (at least the missile's own speed's tenth).
                 var to = player.position - m.position;
@@ -155,6 +173,8 @@ namespace GoF2Remake.UI
             {
                 var d = new VisualElement { pickingMode = PickingMode.Ignore };
                 d.AddToClassList("missile-marker");
+                d.style.left = 0f;
+                d.style.top = 0f;
                 d.style.display = DisplayStyle.None;
                 layer.Add(d);
                 diamonds.Add(d);

@@ -235,6 +235,7 @@ namespace GoF2Remake.World
                 StationDockRange = Mathf.Max(DockRange, radius + 6000f);
                 UndockPoint = new Vector3(OrbitLayout.UndockPosition.x, OrbitLayout.UndockPosition.y, Mathf.Max(OrbitLayout.UndockPosition.z, radius + 3000f));
             }
+            if (Modding.ModWorld.OrbitOf(Layout.stationIndex)?.dockRange is float range) StationDockRange = range;   // the orbit's own
         }
         void SetupCamera()
         {
@@ -281,6 +282,7 @@ namespace GoF2Remake.World
             var equipment = new System.Collections.Generic.List<ItemData>();
             foreach (var e in Session.Equipment) { var it = db.Item(e.item); if (it != null) equipment.Add(it); }
             if (ship != null) ctrl.stats = Database.BuildFlightStats(ship, equipment, Session.ModLevel(3));
+            Career.ApplyFlight(ctrl.stats);   // remake: the career's flight perks
             ctrl.stats.cargoAffectsHandling = Session.IsExtreme;
             ctrl.stats.cargoCapacity = Mathf.Max(1, Shop.MaxLoad(db));
             ctrl.stats.cargoLoad = Shop.CargoLoad();
@@ -379,6 +381,7 @@ namespace GoF2Remake.World
             var equipment = new System.Collections.Generic.List<ItemData>();
             foreach (var e in Session.Equipment) { var it = db.Item(e.item); if (it != null) equipment.Add(it); }
             if (ship != null) ctrl.stats = Database.BuildFlightStats(ship, equipment, Session.ModLevel(3));   // mod 3: handling +0.2 per level
+            Career.ApplyFlight(ctrl.stats);   // remake: the career's flight perks
             // PlayerEgo ctor: +0x235 = Status::hardCoreMode(), the cargo load then weighs on the handling.
             ctrl.stats.cargoAffectsHandling = Session.IsExtreme;
             ctrl.stats.cargoCapacity = Mathf.Max(1, Shop.MaxLoad(db));
@@ -735,6 +738,9 @@ namespace GoF2Remake.World
         public void LoadLastSave()
         {
             if (Modding.ModBuilder.PlayTesting) { Modding.ModBuilder.EndPlayTest(); return; }   // a Mod Builder play test: back to the builder
+            // MGame::OnTouchBegin: game over at campaign 0x9e reloads space (module 2) and loads no record: the duel again
+            // with Status as the level found it (the dead ship stored nothing, PlayerHealth.OnDestroy), not 157 from Damarque.
+            if (Story.Index == 158 && Campaign != null && Campaign.BuiltIndex == 158) { Reload(); return; }
             if (Session.LoadAutosave() && Application.CanStreamedLevelBeLoaded(stationScene)) SceneManager.LoadScene(stationScene);
             else SceneManager.LoadScene("MainMenu");   // (build index 0 is the Splash scene)
         }

@@ -22,6 +22,10 @@ crashlytics-build.properties
 *.csproj
 *.sln
 *.slnx
+# (a23: written beside each .asmdef and in the root, with this machine's Editor path)
+*.gen.props
+/NuGet.config
+/global.json
 *.suo
 *.user
 *.userprefs

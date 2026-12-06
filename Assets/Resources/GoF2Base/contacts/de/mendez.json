@@ -1,0 +1,19 @@
+{
+ "id": "mendez",
+ "lang": "de",
+ "speaker": "terran male Colonel Drago Mendez",
+ "name": "Colonel Drago Mendez",
+ "bio": "Ehemaliger Colonel der terranischen Navy, der Dima elf Tage lang gegen den Befehl hielt, dafür rausgeworfen wurde und mit den Überlebenden die Lancers of Festus gründete. Er kaut eine Zigarre, die er nie angezündet hat, und führt ein Hauptbuch mit dem Namen jedes Lancers, den er verloren hat.",
+ "greetings": [
+  "Du gehörst nicht zu meinen Leuten. Setz dich, wenn du willst. Rede, wenn du musst. Ich zähle Stühle, keine Freunde.",
+  "Der Pilot von der Bake. Okafor sagt, du fliegst gerade. Das sagt Okafor über niemanden.",
+  "Lancer. Setz dich. Der Kaffee ist furchtbar und die Verträge sind schlimmer, aber sie zahlen.",
+  "Da bist du ja. Ich habe deinen Stuhl freigehalten. Lass mich heute Nacht keinen Namen im Hauptbuch durchstreichen.",
+  "Partner. Die Bücher der Kompanie, die Flotte der Kompanie, die Kopfschmerzen der Kompanie. Die Hälfte davon gehört jetzt dir, ob du willst oder nicht.",
+  "Drago. Für dich einfach Drago. Setz dich. Ich schenke sogar die gute Flasche ein, und die schenke ich keinem Colonel ein."
+ ],
+ "listIntro": "Verträge auf dem Tisch. Lies sie, wähl einen, unterschreib. Lancer-Regel Nummer zwei: Bezahlt wird, wenn der Auftrag erledigt ist, nicht vorher.",
+ "noJobs": "Heute liegt nichts auf dem Tisch. Selbst Kriege machen mal Pause. Flieg irgendwas und komm wieder, wenn die Tafeln aufleuchten.",
+ "busy": "Du hast schon einen von meinen unterschrieben. Vertrag ist Vertrag. Bring ihn zu Ende, dann reden wir.",
+ "farewell": "Flieg gerade, komm heil zurück. Ich hasse es, Tinte fürs Hauptbuch zu kaufen."
+}

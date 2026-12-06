@@ -46,13 +46,21 @@ namespace GoF2Remake.UI
             if (mining != null) mining.mouseDrill = cursor && mining.State == Mining.Phase.Mining;
             var wantLock = cursor ? CursorLockMode.Locked : CursorLockMode.None;
             if (UnityEngine.Cursor.lockState != wantLock) UnityEngine.Cursor.lockState = wantLock;
-            bool cursorShown = !cursor && InputMode.CursorShown;   // a controller in use hides it too
-            if (UnityEngine.Cursor.visible != cursorShown) UnityEngine.Cursor.visible = cursorShown;
+            // Captured: hidden. Free: shown unless a controller is in use or a cutscene with nothing on screen to point at plays
+            // (InputMode.ApplyCutsceneCursor). Set once a frame: shown here and hidden there again, it flickered in cutscenes.
+            if (cursor) { if (UnityEngine.Cursor.visible) UnityEngine.Cursor.visible = false; }
+            else InputMode.ApplyCutsceneCursor(
+                (level.Cutscene || !level.LaunchCameraOver || (nav != null && nav.Jumping) || (jump != null && jump.Cinematic))
+                && !pauseMenu.IsOpen && !StarMap.IsOpen && !storyDialogue.IsOpen && !GoF2Remake.Events.EventScreen.QuestionOpen
+                && !(dockedMenu != null && dockedMenu.IsOpen) && !(carrierShop != null && carrierShop.IsOpen)
+                && !GoF2Remake.Multiplayer.NetChat.Typing && !MultiplayerWindow.IsOpenAny);
             if (mouseReticle != null && mouseReticle.parent == null) mouseReticle = null;   // a UI reload rebuilt the tree
             if (mouseReticle == null && safeArea != null)
             {
-                mouseReticle = new VisualElement { pickingMode = PickingMode.Ignore };
+                mouseReticle = new VisualElement { pickingMode = PickingMode.Ignore, usageHints = UsageHints.DynamicTransform };
                 mouseReticle.AddToClassList("mouse-reticle");
+                mouseReticle.style.left = 0f;   // moved by its translate: left / top ran the layout every frame
+                mouseReticle.style.top = 0f;
                 safeArea.Add(mouseReticle);
             }
             if (mouseReticle == null) return;
@@ -64,8 +72,7 @@ namespace GoF2Remake.UI
             var centre = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f) + ship.MouseOffset;
             var p = RuntimePanelUtils.ScreenToPanel(root.panel, new Vector2(centre.x, Screen.height - centre.y));
             var parent = mouseReticle.parent.worldBound;
-            mouseReticle.style.left = p.x - parent.x;
-            mouseReticle.style.top = p.y - parent.y;
+            mouseReticle.style.translate = new Translate(p.x - parent.x, p.y - parent.y);
         }
         /// <summary>Free flight's mouse: a faint circle round the centre, the virtual joystick's reach
         /// (ShipController.StickRadius); it fades in as the aim dot nears it ('reach': the dot's offset of the radius, from
@@ -107,6 +114,8 @@ namespace GoF2Remake.UI
             var c = level != null ? level.Campaign : null;
             float a = c != null ? c.FadeAlpha : 0f;
             screenFade.style.opacity = a;
+            // Remake (phone GPU cost): out of the tree's drawing while clear; a full-screen quad at opacity 0 still cost fill.
+            screenFade.style.display = a > 0f ? DisplayStyle.Flex : DisplayStyle.None;
             if (c != null && a > 0f) screenFade.style.backgroundColor = c.FadeColor;
         }
         /// <summary>Radio::draw: the campaign level's current radio line (portrait, name, text; its voice once).</summary>

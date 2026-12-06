@@ -276,19 +276,31 @@ namespace GoF2Remake.Data
         }
 
         /// <summary>The guns they fire: the mounted primaries as one gun (the best one's look and reload, the sum of their
-        /// damage a second), and the first secondary; the damage at their gunnery's share.</summary>
+        /// damage a second), and the first secondary; the damage at their gunnery's share. A weapon mod (sort 28, the Nirai
+        /// Overdrive / Overcharge) works as the player's (WeaponSystem, Ship::refreshValue: the last mounted one): the reload x
+        /// (1 - attr 39 / 100), the damage x (1 + attr 40 / 100).</summary>
         public static (int item, float damage, float reloadMs) Primary(Database db, CrewMember m)
         {
-            int best = -1; float dps = 0f, bestDps = 0f, reload = 0f;
+            int best = -1; float dps = 0f, bestDps = 0f, reload = 0f, reloadF = 1f, damageF = 1f;
             foreach (var e in m.equipment)
             {
                 var it = db.Item(e.item);
+                if (it != null && it.categoryId == 28) { reloadF = 1f - it.Attr(39) / 100f; damageF = 1f + it.Attr(40) / 100f; }
                 if (it == null || it.TypeId != 0) continue;
                 float r = Mathf.Max(50f, it.Attr(11)), d = it.Attr(9) * 1000f / r;
                 dps += d;
                 if (best < 0 || d > bestDps) { best = it.index; bestDps = d; reload = r; }
             }
-            return best < 0 ? (-1, 0f, 0f) : (best, dps * reload / 1000f * GunFactor(m.gunnery), reload);
+            return best < 0 ? (-1, 0f, 0f) : (best, dps * reload / 1000f * GunFactor(m.gunnery) * damageF, Mathf.Max(50f, reload * reloadF));
+        }
+
+        /// <summary>Their mounted turret items (category 8), in mount order: on their ship's turret mounts in flight
+        /// (SpawnSpec.turretItems, NpcMountedTurrets), as the player's ship carries them.</summary>
+        public static List<int> Turrets(Database db, CrewMember m)
+        {
+            var list = new List<int>();
+            if (m?.equipment != null) foreach (var e in m.equipment) if (db.Item(e.item)?.categoryId == 8) list.Add(e.item);
+            return list;
         }
 
         public static (int item, float damage) Secondary(Database db, CrewMember m)
@@ -516,10 +528,11 @@ namespace GoF2Remake.Data
             Modding.ModScripts.Raise("crewLeft", m);
             if (m.ship < 0 || db.Ship(m.ship) == null) return string.Format(Localization.Extra("crewLeft", "{0} left your crew."), m.name);
             string shipName = GameNames.Ship(m.ship);
-            if (KaamoClub.Owned && KaamoClub.Store(m.ship, 0, m.mods, m.equipment.Where(e => !e.builtIn).ToList()))
+            if (KaamoClub.HasStorage && KaamoClub.Store(m.ship, 0, m.mods, m.equipment.Where(e => !e.builtIn).ToList()))
             {
                 KaamoClub.AddToStorage(m.cargo);   // their hold's goods into the club's storage with the ship
-                return string.Format(Localization.Extra("crewLeftStored", "{0} left your crew. Their {1} is parked in the Kaamo Club."), m.name, shipName);
+                return string.Format(KaamoClub.HomeIsValkyrie ? Localization.Extra("crewLeftStoredValkyrie", "{0} left your crew. Their {1} is parked on the Valkyrie.")
+                    : Localization.Extra("crewLeftStored", "{0} left your crew. Their {1} is parked in the Kaamo Club."), m.name, shipName);
             }
             long value = (db.Ship(m.ship)?.price ?? 0) / 2;
             foreach (var e in m.equipment)

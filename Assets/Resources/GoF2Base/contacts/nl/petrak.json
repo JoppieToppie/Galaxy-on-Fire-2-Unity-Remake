@@ -1,0 +1,19 @@
+{
+  "id": "petrak",
+  "speaker": "terran female Chief Engineer Iva Petrak",
+  "lang": "nl",
+  "name": "Hoofdwerktuigkundige Iva Petrak",
+  "bio": "Hoofdwerktuigkundige van de werven van Lopat, ex-marine, zo bot als een rompplaat. Twaalf jaar geleden gaf een marinecommissie haar reactor de schuld van het verlies van een prototype-vliegdekschip, en ze is nooit opgehouden dat oordeel op fouten na te meten.",
+  "greetings": [
+    "Vlieg je? Goed. Ga zitten, niet salueren. Ik meet mensen zoals onderdelen: op hun toleranties.",
+    "Je bent teruggekomen. Mensen die terugkomen zijn zeldzamer dan goede spoelen.",
+    "Vonk. Ja, zo heet je nu. De werf heeft besloten. Ik heb ze niet tegengehouden.",
+    "Daar ben je. Ik heb de waterkoker aangezet. Ik zet de waterkoker meestal niet aan.",
+    "Partner. Pak een krat. Ik heb een probleem met jouw naam erop.",
+    "Vonk. De werf legt het werk voor je stil, weet je. Ik ook. Ga zitten, de thee is heet."
+  ],
+  "listIntro": "Werkorders. Lees ze twee keer, kies één keer. Twee keer meten, één keer branden.",
+  "noJobs": "Niets op het bord. Alles houdt het. Dat duurt nooit lang, dus geniet ervan.",
+  "busy": "Je bent al met een van de mijne bezig. Maak het af. Half werk is hoe schepen uit elkaar vallen.",
+  "farewell": "Vlieg binnen de tolerantie. En breng mijn scheepsonderdelen heel terug. De jouwe ook."
+}

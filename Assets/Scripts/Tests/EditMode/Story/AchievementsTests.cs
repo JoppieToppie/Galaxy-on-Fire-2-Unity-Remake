@@ -297,16 +297,38 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
-        public void NoMedalsInMultiplayer()
+        public void NoMedalsInASessionWhoseMedalsRuleIsOff()
         {
-            NetSession.ActiveProvider = () => true;
-            SetCounter(4, 300);
-            var improved = Achievements.Check(Db);
-            Achievements.Elite(38, 50);
-            NetSession.ActiveProvider = null;
-            Assert.AreEqual(0, improved.Count);
-            Assert.AreEqual(0, Session.Medals[4]);
-            Assert.IsFalse(Session.EliteFlags.Contains(38));
+            using (new DataUiTestKit.PrefsSnapshot())
+            {
+                Settings.SessionMedals = false;
+                NetSession.ActiveProvider = () => true;
+                SetCounter(4, 300);
+                var improved = Achievements.Check(Db);
+                Achievements.Elite(38, 50);
+                NetSession.ActiveProvider = null;
+                Assert.AreEqual(0, improved.Count);
+                Assert.AreEqual(0, Session.Medals[4]);
+                Assert.IsFalse(Session.EliteFlags.Contains(38));
+            }
+        }
+
+        [Test]
+        public void MedalsInASessionByDefault()
+        {
+            // Remake (the multiplayer progression rework): the "medals" rule, on by default, awards them in sessions too.
+            using (new DataUiTestKit.PrefsSnapshot())
+            {
+                Settings.SessionMedals = true;
+                NetSession.ActiveProvider = () => true;
+                try
+                {
+                    Assert.IsTrue(Achievements.Enabled);
+                    SetCounter(4, 300);
+                    Assert.Contains(4, Achievements.Check(Db));
+                }
+                finally { NetSession.ActiveProvider = null; }
+            }
         }
 
         [Test]
@@ -344,8 +366,10 @@ namespace GoF2Remake.Tests
                 Achievements.Progress(44, 9);
                 Assert.AreEqual(0, shown.Count, "nothing once the medal is earned");
                 NetSession.ActiveProvider = () => true;
+                Settings.SessionMedals = false;
                 Achievements.Progress(43, 5);
-                Assert.AreEqual(0, shown.Count, "nor in multiplayer");
+                Settings.SessionMedals = true;
+                Assert.AreEqual(0, shown.Count, "nor in a session without medals");
             }
             finally
             {

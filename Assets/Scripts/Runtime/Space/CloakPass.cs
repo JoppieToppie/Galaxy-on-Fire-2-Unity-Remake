@@ -5,7 +5,8 @@
 // cloak's material type 0xe (BumpShaderCloak). So the original's cloaked hull refracts the ship's own lights, engine glow,
 // shots and the sun's glare, displaced by up to 100 px by the normal map and moving with the wobble: the red patches that
 // crawl over a cloaked ship (#47). The remake refracted URP's opaque texture, taken before the transparents, so the hull
-// showed only the background. Only while something is cloaked (Request); enqueued from beginCameraRendering like BackdropPass.
+// showed only the background. Only while something is cloaked (Request) and on screen (an NPC's cloak passes its hull
+// renderers); enqueued from beginCameraRendering like BackdropPass. Phones copy the frame at half size (HalfCopy).
 
 using System.Collections.Generic;
 using UnityEngine;
@@ -22,16 +23,33 @@ namespace GoF2Remake.Visuals
         static readonly ShaderTagId Tag = new ShaderTagId("GoF2Cloak");
         static readonly ShaderTagId DepthAllTag = new ShaderTagId("GoF2CloakDepthAll");   // Modified
         static readonly int SceneId = Shader.PropertyToID("_GoF2CloakScene");
-        static readonly HashSet<object> owners = new HashSet<object>();
+        // owner -> the renderers it draws through the pass (null: counted as always on screen)
+        static readonly Dictionary<object, Renderer[]> owners = new Dictionary<object, Renderer[]>();
         static CloakPass instance;
         static bool installed;
 
-        /// <summary>A cloak in use ('on') or done: the pass runs while any is.</summary>
-        public static void Request(object owner, bool on)
+        /// <summary>A cloak in use ('on') or done: the pass runs while any is. 'shownBy' (remake, phones' fill rate): the
+        /// pass runs for this one only while one of these renderers is on screen (Renderer.isVisible); null = always.</summary>
+        public static void Request(object owner, bool on, Renderer[] shownBy = null)
         {
             if (owner == null) return;
-            if (on) owners.Add(owner); else owners.Remove(owner);
+            if (on) owners[owner] = shownBy; else owners.Remove(owner);
         }
+
+        /// <summary>Any requested cloak or bubble on screen: an NPC's cloak out of view skips the copy of the frame.</summary>
+        static bool AnyShown()
+        {
+            foreach (var rs in owners.Values)
+            {
+                if (rs == null) return true;
+                foreach (var r in rs) if (r != null && r.isVisible) return true;
+            }
+            return false;
+        }
+
+        /// <summary>The frame's copy at half size on phones: the refraction bends it by up to 100 px and the shaders read it
+        /// by normalized screen UV, so the smaller copy doesn't show; a full-size copy every frame is phones' fill rate.</summary>
+        static bool HalfCopy => Application.isMobilePlatform;
 
         /// <summary>Modified (2026-11-17): the cloaked ships whose lights and glow are drawn against their hull's whole
         /// depth before the copy (CloakGlow.Defer), so the ones on its far side stay hidden and the near ones refract.</summary>
@@ -57,7 +75,7 @@ namespace GoF2Remake.Visuals
 
         static void OnBeginCamera(ScriptableRenderContext context, Camera cam)
         {
-            if (owners.Count == 0) return;
+            if (owners.Count == 0 || !AnyShown()) return;
             if (cam.cameraType != CameraType.Game && cam.cameraType != CameraType.SceneView) return;
             var data = cam.GetUniversalAdditionalCameraData();
             if (data == null || data.scriptableRenderer == null) return;
@@ -165,12 +183,19 @@ namespace GoF2Remake.Visuals
                 });
             }
 
-            // Engine::CopyFBO: the frame so far, full size.
+            // Engine::CopyFBO: the frame so far, full size (half on phones, HalfCopy; the blit scales it, bilinear).
             var desc = renderGraph.GetTextureDesc(resources.activeColorTexture);
             desc.name = "GoF2 Cloak Scene";
             desc.msaaSamples = MSAASamples.None;
             desc.depthBufferBits = DepthBits.None;
             desc.clearBuffer = false;
+            if (HalfCopy)
+            {
+                desc.sizeMode = TextureSizeMode.Explicit;
+                desc.width = Mathf.Max(1, desc.width / 2);
+                desc.height = Mathf.Max(1, desc.height / 2);
+                desc.filterMode = FilterMode.Bilinear;
+            }
             var scene = renderGraph.CreateTexture(desc);
             renderGraph.AddBlitPass(resources.activeColorTexture, scene, Vector2.one, Vector2.zero, passName: "GoF2 Cloak Copy");
 

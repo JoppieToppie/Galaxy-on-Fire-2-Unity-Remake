@@ -91,6 +91,7 @@ namespace GoF2Remake.Multiplayer
 
         public static void Leave()
         {
+            if (NetGunner.AboardRefusal() is string aboard) { NetChat.Notice(aboard); return; }   // in a squadmate's gunner seat
             if (NetState.Instance != null && NetState.Instance.IsSpawned) NetState.Instance.LeaveSquadRpc();
         }
 

@@ -1,0 +1,19 @@
+{
+  "id": "petrak",
+  "lang": "fr",
+  "speaker": "terran female Chief Engineer Iva Petrak",
+  "name": "Ingénieure en chef Iva Petrak",
+  "bio": "Ingénieure en chef des chantiers de Lopat, ancienne de la marine, franche comme une plaque de coque. Il y a douze ans, une commission de la marine a accusé son réacteur d'avoir causé la perte d'un porte-vaisseaux prototype, et elle n'a jamais cessé de chercher les failles de ce verdict.",
+  "greetings": [
+    "Tu pilotes ? Bien. Assieds-toi, pas de salut. Je mesure les gens comme des pièces : à leurs tolérances.",
+    "Tu es revenu. Les gens qui reviennent sont plus rares que les bonnes bobines.",
+    "Étincelle. Oui, c'est ton nom maintenant. Le chantier a décidé. Je ne les en ai pas empêchés.",
+    "Te voilà. J'ai mis la bouilloire à chauffer. D'habitude, je ne mets pas la bouilloire à chauffer.",
+    "Associé. Prends une caisse. J'ai un problème avec ton nom dessus.",
+    "Étincelle. Le chantier s'arrête pour toi maintenant, tu sais. Moi aussi. Assieds-toi, le thé est chaud."
+  ],
+  "listIntro": "Ordres de travail. Lis-les deux fois, choisis une fois. Mesurer deux fois, couper une fois.",
+  "noJobs": "Rien au tableau. Tout tient. Ça ne dure jamais, alors profites-en.",
+  "busy": "Tu as déjà un de mes chantiers en cours. Termine-le. Le travail à moitié fait, c'est comme ça que les vaisseaux tombent en morceaux.",
+  "farewell": "Vole dans les tolérances. Et ramène mes pièces en un seul morceau. Toi aussi."
+}

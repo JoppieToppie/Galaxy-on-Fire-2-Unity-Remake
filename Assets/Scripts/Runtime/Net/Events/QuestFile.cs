@@ -46,9 +46,9 @@ namespace GoF2Remake.Events
         {
             "enemies", "ships", "time", "missionstation", "toppoints", "players", "inspace", "docked", "dead", "campaign", "credits",
             "rank", "station", "system", "ship", "kills", "systemsvisited", "random", "min", "max", "floor", "count", "alive", "distance",
-            "cargo", "has", "visited", "quest", "option", "won", "inorbit", "and", "or", "not", "main", "valkyrie", "supernova",
+            "cargo", "has", "visited", "quest", "option", "won", "inorbit", "rep", "and", "or", "not", "main", "valkyrie", "supernova",
             "randomstation", "stationname", "systemname", "standing", "medals", "bought", "gold", "silver", "bronze", "any",
-            "allgold", "allsupernova", "produced", "unlocked",
+            "allgold", "allsupernova", "produced", "unlocked", "scanned", "spoofed",
         };
 
         public static bool IsName(string s) => !string.IsNullOrEmpty(s) && Regex.IsMatch(s, "^[A-Za-z_][A-Za-z0-9_]*$");
@@ -89,9 +89,9 @@ namespace GoF2Remake.Events
 
             public string Run()
             {
-                string title = Clean(Str(o, "title"));
+                string title = Clean(Text(o, "title"));   // one per language too, like the steps' texts
                 string kind = Str(o, "kind").ToLowerInvariant();
-                if (kind != "mission" && kind != "event") kind = "quest";
+                if (kind != "mission" && kind != "event" && kind != "encounter") kind = "quest";
                 int reward = Int(o, "reward", 0);
                 foreach (var v in (o["variables"] as JArray ?? new JArray()).OfType<JObject>())
                     if (IsName(Str(v, "name"))) names.Add(Str(v, "name").ToLowerInvariant());
@@ -107,6 +107,25 @@ namespace GoF2Remake.Events
                     if (o["repeat"] is JValue rp && (rp.Type == JTokenType.Integer || rp.Type == JTokenType.Float) && (double)rp > 0)
                         Line("mission repeat " + ((double)rp).ToString(CultureInfo.InvariantCulture));
                 }
+                else if (kind == "encounter")
+                {
+                    // Remake (EventRunnerEncounters): started by itself now and then for a pilot (and the squadmates beside
+                    // them) on no other mission, in space or docked ("where"), picked by "weight", not again for "repeat"
+                    // minutes; "startsWhen" (single player) must hold.
+                    Line("mission kind encounter");
+                    Line("mission title " + title);
+                    string where = Str(o, "where").ToLowerInvariant();
+                    Line("mission where " + (where == "docked" || where == "any" ? where : "space"));
+                    if (o["weight"] is JValue wt && (wt.Type == JTokenType.Integer || wt.Type == JTokenType.Float)) Line("mission weight " + Math.Max(0, (int)Math.Round((double)wt)));
+                    string encStarts = Str(o, "startsWhen").Trim();
+                    if (encStarts.Length > 0) Line("mission starts " + Expr(encStarts));
+                    if (o["repeat"] is JValue erp && (erp.Type == JTokenType.Integer || erp.Type == JTokenType.Float) && (double)erp > 0)
+                        Line("mission repeat " + ((double)erp).ToString(CultureInfo.InvariantCulture));
+                    if (reward > 0) Line("mission reward " + reward);
+                    int emin = 1, emax = 6;
+                    if (o["players"] is JArray epl && epl.Count >= 2) { emin = Math.Max(1, (int)epl[0]); emax = Math.Max(emin, (int)epl[1]); }
+                    Line($"mission players {emin} {emax}");
+                }
                 else if (kind == "mission")
                 {
                     Line("mission kind mission");
@@ -119,6 +138,12 @@ namespace GoF2Remake.Events
                     if (offer.Length > 0) Line("mission offer " + offer);
                     string client = Clean(Str(o, "client"));
                     if (client.Length > 0) Line("mission client " + client);
+                    // Remake (Data.Contacts): a contact's mission, the reputation it needs and adds.
+                    string contact = Clean(Str(o, "contact"));
+                    if (contact.Length > 0) Line("mission contact " + contact);
+                    if (o["repLevel"] is JValue rl && rl.Type == JTokenType.Integer) Line("mission replevel " + Math.Max(0, Math.Min(Data.Contacts.MaxLevel, (int)rl)));
+                    if (o["repGain"] is JValue rg && rg.Type == JTokenType.Integer) Line("mission repgain " + Math.Max(0, (int)rg));
+                    if (o["difficulty"] is JValue df && df.Type == JTokenType.Integer) Line("mission difficulty " + Math.Max(1, Math.Min(5, (int)df)));
                     if (reward > 0) Line("mission reward " + reward);
                     int min = 1, max = 4;
                     if (o["players"] is JArray pl && pl.Count >= 2) { min = Math.Max(1, (int)pl[0]); max = Math.Max(min, (int)pl[1]); }

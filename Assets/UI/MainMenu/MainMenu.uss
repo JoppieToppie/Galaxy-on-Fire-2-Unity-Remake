@@ -113,27 +113,14 @@
     display: flex;
 }
 
+/* The list stands on the bottom edge, 120 units up: the version text at the bottom left and its tap zone
+   (.footer-version, 40 units round the text) stay clear however many rows show. It was centred under a top padding
+   that was a share of the width, so Exit ran over the version line on a tall window (2026-11-30). */
 .main-column {
     width: 30%;
     padding-left: 3%;
-    padding-top: 13%;
-    justify-content: center;
-}
-
-.main-buttons {
-    margin-top: 48px;
-}
-
-/* Every row shown (Resume with a save and Debug with the debug tools on: eight rows): centred like the shorter list,
-   Exit ended up over the version text at the bottom left (and its tap zone, .footer-version) and couldn't be pressed.
-   The column starts higher and keeps the bottom 110 units free, the logo still clear above it. */
-.main-column--full {
-    padding-top: 10%;
-    padding-bottom: 110px;
-}
-
-.main-column--full .main-buttons {
-    margin-top: var(--space-l);
+    padding-bottom: 120px;
+    justify-content: flex-end;
 }
 
 /* the menu root prefix keeps the pressed state above the (can-hover) hover state */
@@ -2223,6 +2210,64 @@
     margin: -8px 0 24px 0;
 }
 
+/* The pilot prompt's face (MainMenu.BuildFacePicker): the face, the race segments and Another face / Male-Female. */
+.dialog-face {
+    display: none;
+    flex-direction: row;
+    align-items: center;
+    margin: 0 0 24px 0;
+}
+
+.dialog-face-buttons {
+    flex-grow: 1;
+    flex-shrink: 1;
+    margin-left: 20px;
+}
+
+.dialog-face-buttons .choice-segments {
+    margin-bottom: 8px;
+}
+
+/* The Multiplayer panel's face beside the pilot name: opens the pilot prompt. */
+.mp-face {
+    width: 48px;
+    height: 60px;
+    padding: 0;
+    margin: 0 12px 0 0;
+    border-width: 1px;
+    border-color: var(--gof-line);
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.mp-face:hover,
+.mp-face:focus {
+    border-color: var(--gof-amber);
+}
+
+/* Dialogue.uss's .portrait rules, which the main menu doesn't load (MultiplayerWindow.SmallFace). */
+.portrait {
+    width: 160px;
+    height: 200px;
+    overflow: hidden;
+    -unity-background-scale-mode: stretch-to-fill;
+}
+
+.portrait-layers,
+.portrait-frame {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 160px;
+    height: 200px;
+}
+
+.portrait-part,
+.portrait-frame {
+    position: absolute;
+    left: 0;
+    -unity-background-scale-mode: stretch-to-fill;
+}
+
 .dialog-buttons {
     flex-direction: row;
     flex-wrap: wrap;   /* remake: the welcome screen's four answers on a phone */
@@ -2316,8 +2361,7 @@
    fifth of the height down (the nine rows ran past the version line) and left the gap under the logo uneven. The
    column stays in the flow (the panel host sits beside it); an absolute child ignores its padding, so 'left' takes it
    over: 10 % of the column's 30 % is the logo's 3 %. The rows touch, each still 64 units high, so nine fit. */
-.layout-phone .main-buttons,
-.layout-phone .main-column--full .main-buttons {
+.layout-phone .main-buttons {
     position: absolute;
     top: 22%;
     bottom: 11%;
@@ -2329,6 +2373,12 @@
 
 .layout-phone .main-buttons .menu-button {
     margin: 0;
+    min-height: 64px;   /* the touch minimum for the smaller secondary rows too */
+}
+
+.layout-phone .main-buttons .list-divider {
+    margin-top: var(--space-xs);
+    margin-bottom: var(--space-xs);
 }
 
 .layout-phone .panel-host {
@@ -2675,4 +2725,311 @@
     color: rgb(20, 12, 0);
     background-color: var(--gof-amber);
     border-color: var(--gof-amber);
+}
+
+/* ---- multiplayer start picker (MainMenu.StartPicker, in the dialog) -------------------- */
+
+.dialog--start {
+    max-width: 1180px;
+    width: 94%;
+}
+
+.start-cards {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin-top: var(--space-l);
+}
+
+.start-card {
+    width: 200px;
+    margin: var(--space-s);
+    padding: var(--space-m) var(--space-s);
+    align-items: center;
+    background-color: rgba(255, 255, 255, 0.03);
+    border-width: 2px;
+    border-color: var(--gof-line);
+    border-radius: 6px;
+    scale: 1 1;
+    transition-duration: 0.2s;
+    transition-timing-function: ease-out-cubic;
+}
+
+.can-hover .start-card:hover,
+.start-card:focus,
+.start-card:active {
+    scale: 1.05 1.05;
+    border-color: var(--gof-amber);
+}
+
+.start-card__logo {
+    width: 64px;
+    height: 64px;
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.start-card__mark {
+    height: 64px;
+    font-size: 44px;
+    color: var(--gof-cyan);
+    -unity-text-align: middle-center;
+}
+
+.start-card__name {
+    margin-top: var(--space-xs);
+    font-size: var(--text-subhead);
+    color: var(--gof-cyan);
+}
+
+.start-card__ship {
+    width: 180px;
+    height: 88px;
+    margin-top: var(--space-s);
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.start-card__ship-name {
+    margin-top: var(--space-xs);
+    font-size: var(--text-body);
+    color: var(--gof-text);
+}
+
+.start-card__line {
+    margin-top: var(--space-xs);
+    font-size: var(--text-small);
+    color: var(--gof-text-dim);
+    white-space: normal;
+    -unity-text-align: upper-center;
+}
+
+.start-note {
+    margin-top: var(--space-m);
+    font-size: var(--text-small);
+    color: var(--gof-text-dim);
+    -unity-text-align: middle-center;
+}
+
+/* ---- co-op lobby slots (MainMenu.UpdateLobbySlots, in the dialog above its text) -------------------- */
+
+.coop-slots__head {
+    font-size: var(--text-caption);
+    letter-spacing: 2px;
+    color: var(--gof-text-dim);
+    margin-bottom: var(--space-s);
+}
+
+.coop-slots {
+    flex-shrink: 0;
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin-bottom: var(--space-l);
+}
+
+.coop-slot {
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+    height: 48px;
+    padding: 0 var(--space-m);
+    margin-bottom: var(--space-xs);
+    background-color: rgba(255, 255, 255, 0.05);
+    border-left-width: 3px;
+    border-left-color: var(--gof-cyan);
+}
+
+.coop-slots--wide .coop-slot {
+    width: 49%;
+    margin-right: 1%;
+}
+
+.coop-slot--open {
+    background-color: rgba(255, 255, 255, 0.015);
+    border-left-color: var(--gof-line);
+}
+
+.coop-slot__number {
+    width: 36px;
+    font-size: var(--text-small);
+    color: var(--gof-text-dim);
+}
+
+.coop-slot__name {
+    flex-grow: 1;
+    flex-shrink: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: var(--text-body);
+    color: var(--gof-text);
+}
+
+.coop-slot--open > .coop-slot__name {
+    color: var(--gof-text-dim);
+    -unity-font-style: italic;
+}
+
+.coop-slot__tag {
+    margin-left: var(--space-s);
+    padding: 2px 8px;
+    font-size: var(--text-caption);
+    letter-spacing: 2px;
+    color: rgb(20, 12, 0);
+    background-color: var(--gof-amber);
+    border-radius: 2px;
+}
+
+/* ---- Movie mode (MainMenuMovie.cs): the orbit and the ship picked from grids of tiles, the Mod Builder's picker look ---- */
+
+.movie-menu {
+    max-width: 1500px;
+    height: 84%;
+    max-height: 84%;
+    padding: 28px 36px 20px 36px;
+    margin-bottom: 70px;   /* clear of the footer's key hints */
+}
+
+.movie-menu-desc {
+    white-space: normal;
+    margin-bottom: var(--space-s);
+}
+
+.movie-menu-body {
+    flex-direction: row;
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-height: 0;
+}
+
+.movie-menu-column {
+    flex-grow: 1;
+    flex-basis: 0;
+    min-width: 0;
+    min-height: 0;
+}
+
+.movie-menu-column--orbit {
+    flex-grow: 0.8;
+    margin-right: 24px;
+}
+
+.movie-pick-heading {
+    margin: 8px 0 8px 0;
+    font-size: var(--text-caption);
+    letter-spacing: 3px;
+    color: var(--gof-amber);
+}
+
+/* (the stations: two rows of tiles, the rest scrolls) */
+.movie-pick-scroll {
+    flex-shrink: 0;
+    height: 132px;
+}
+
+/* (a set basis, or the scroll view sizes to its content and the panel overflows) */
+.movie-pick-scroll--grows {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    height: auto;
+    min-height: 0;
+}
+
+.movie-pick-grid {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.movie-pick-tile {
+    width: 196px;
+    margin: 0 8px 8px 0;
+    padding: var(--space-s);
+    align-items: center;
+    background-color: rgba(0, 0, 0, 0.25);
+    border-width: 1px;
+    border-color: rgba(216, 236, 247, 0.12);
+    border-radius: 2px;
+}
+
+.can-hover .movie-pick-tile:hover,
+.movie-pick-tile:focus {
+    border-color: var(--gof-cyan);
+    background-color: var(--gof-cyan-faint);
+}
+
+.movie-pick-tile--picked,
+.can-hover .movie-pick-tile--picked:hover,
+.movie-pick-tile--picked:focus {
+    border-color: var(--gof-amber);
+    background-color: rgba(255, 166, 48, 0.14);
+}
+
+.movie-pick-tile--system {
+    width: 172px;
+}
+
+.movie-pick-icon {
+    width: 180px;
+    height: 88px;
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.movie-pick-logo {
+    width: 44px;
+    height: 44px;
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.movie-pick-name {
+    margin-top: var(--space-xs);
+    font-size: var(--text-small);
+    color: var(--gof-text);
+    white-space: normal;
+    -unity-text-align: middle-center;
+}
+
+.movie-pick-sub {
+    font-size: var(--text-caption);
+    color: var(--gof-text-dim);
+    -unity-text-align: middle-center;
+}
+
+.movie-menu-summary {
+    margin-top: var(--space-s);
+    font-size: var(--text-body);
+    color: var(--gof-cyan);
+}
+
+.movie-menu-actions {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.movie-menu-action {
+    margin: 8px 12px 0 0;
+    padding: 12px 28px;
+    font-size: var(--text-body);
+    color: var(--gof-text);
+}
+
+/* The clips' settings before the start: frame rate, resolution, shape (each a list). */
+.movie-menu-setting {
+    margin: 8px 12px 0 0;
+    padding: 8px 18px;
+    font-size: var(--text-small);
+    color: var(--gof-text);
+}
+
+.movie-menu-action--start {
+    min-width: 320px;
+    border-left-color: var(--gof-amber);
+    color: var(--gof-amber);
+}
+
+/* (no orbit picked yet) */
+.movie-menu-action:disabled {
+    opacity: 0.35;
+}
+
+.movie-menu-back {
+    margin: 8px 0 0 auto;
 }

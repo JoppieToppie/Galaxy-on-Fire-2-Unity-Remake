@@ -188,7 +188,8 @@ namespace GoF2Remake.Events
 
 
         static readonly string[] Triggers = { "died", "docked", "launched", "joined", "left", "entered", "kill", "cleared", "pvpkill", "respawned", "near", "hacked", "pad", "scanned" };
-        static readonly string[] MissionKeys = { "title", "offer", "client", "reward", "players", "stations", "kind", "starts", "chance", "takers", "repeat", "once" };
+        static readonly string[] MissionKeys = { "title", "offer", "client", "reward", "players", "stations", "kind", "starts", "chance", "takers", "repeat", "once",
+                                                 "contact", "replevel", "repgain", "difficulty", "where", "weight" };
 
         /// <summary>A bar mission's details: the Start node's Mission settings (the "mission &lt;key&gt; &lt;value&gt;" lines).</summary>
         public sealed class MissionInfo
@@ -204,12 +205,22 @@ namespace GoF2Remake.Events
             // "mission takers universe | station | any": one team at a time anywhere (EventMissions offers it nowhere while a team
             // is on it, StartMission refuses a second), one per station (taken out of that bar only), or any number of teams.
             public EventMissionTakers takers;
-            public int kind = -1;   // "mission kind": 0 event, 1 bar mission, 2 quest (-1: not given, a bar mission when titled)
+            public int kind = -1;   // "mission kind": 0 event, 1 bar mission, 2 quest, 3 encounter (-1: not given, a bar mission when titled)
+            // Remake (EventRunnerEncounters): an encounter's place ("space", "docked" or "any") and its weight in the pick.
+            public string where = "space";
+            public int weight = 10;
+            public bool IsEncounter => kind == 3;
             public float repeatMinutes;   // "mission repeat": a quest that comes again this many minutes of playing time after it was done (0: once)
             // Remake (a modder's request, 2026-11-02), single player: a bar mission's "mission starts" is the condition before
             // any bar offers it; "mission once": done with success, no bar offers it again in this game (Session.GraphQuestsDone).
             public bool once;
             public bool builtIn;    // one of the game's own examples (Resources/GoF2Events): multiplayer only
+            // Remake (Data.Contacts): the client's contact id, the reputation level the mission needs, what completing it adds.
+            public string contact = "";
+            public int repLevel, repGain = -1;
+            public int difficulty;   // the writer's estimate 1..5 (0: from the reputation level)
+            public int Difficulty => difficulty > 0 ? difficulty : Math.Min(5, repLevel + 1);
+            public int RepGain => repGain >= 0 ? repGain : Contacts.DefaultGain(repLevel);
             public bool IsMission => kind == 1 || (kind < 0 && title.Length > 0);
             public bool IsQuest => kind == 2;
             public string DisplayTitle => title.Length > 0 ? title : name;
@@ -234,6 +245,7 @@ namespace GoF2Remake.Events
             runs.Clear();
             ticking = executing = null;
             NetCommands.Scope = null;
+            ResetEncounters();
             EventMissions.ResetOffers();
         }
 
@@ -247,13 +259,39 @@ namespace GoF2Remake.Events
             runs.Clear();
             ticking = executing = null;
             NetCommands.Scope = null;
+            ResetEncounters();
             EventMissions.ResetLocal();
         }
 
         static string X(string key, string english) => Localization.Extra(key, english);
 
+        /// <summary>The roles' order (NetCommands' [role=N]): the running event's players, the one who took it first, then by
+        /// client id; outside an event every pilot by client id.</summary>
+        internal static List<IPilot> Roster()
+        {
+            var r = executing ?? ticking;
+            if (r != null) return r.Roster();
+            var list = new List<IPilot>();
+            foreach (var p in EventHost.Pilots) if (p != null && p.IsSpawned) list.Add(p);
+            list.Sort((a, b) => a.OwnerClientId.CompareTo(b.OwnerClientId));
+            return list;
+        }
+
         /// <summary>The global event (null: none).</summary>
         static EventRun Global => runs.Find(r => r.team == null);
+
+        /// <summary>The global event spawned the batch 'tag' (a world event's graph: its kills, NetWorld.RunGraph).</summary>
+        public static bool GlobalHasBatch(int tag) => Global is EventRun g && g.HasBatch(tag);
+
+        /// <summary>The orbits the global event's ships fly in now.</summary>
+        public static HashSet<int> GlobalShipStations()
+        {
+            var set = new HashSet<int>();
+            var g = Global;
+            if (g == null) return set;
+            foreach (var s in EventHost.EventShips()) if (s.flying && g.HasBatch(s.tag)) set.Add(s.station);
+            return set;
+        }
 
         /// <summary>A global event runs (/event).</summary>
         public static bool Running => Global != null;
@@ -312,17 +350,27 @@ namespace GoF2Remake.Events
         /// <summary>Server, NetState.Update: every run, its selectors limited to its players while it runs.</summary>
         internal static void Tick()
         {
+            if (!EventHost.Local && EventHost.ServerReady) CheckEncounters();   // a session's server (single player: LocalEvents)
             if (runs.Count == 0) return;
             if (!EventHost.ServerReady) { Reset(); return; }
-            foreach (var r in runs.ToArray())
+            // A copy (runs change while they tick), taken from a reused list; a nested Tick gets its own.
+            var list = tickList ?? new List<EventRun>();
+            tickList = null;
+            list.AddRange(runs);
+            try
             {
-                if (r.ended) continue;
-                ticking = r;
-                NetCommands.Scope = r.team != null ? r.InScope : (Func<IPilot, bool>)null;
-                try { r.Tick(); }
-                finally { ticking = null; NetCommands.Scope = null; }
+                foreach (var r in list)
+                {
+                    if (r.ended) continue;
+                    ticking = r;
+                    NetCommands.Scope = r.team != null ? r.InScope : (Func<IPilot, bool>)null;
+                    try { r.Tick(); }
+                    finally { ticking = null; NetCommands.Scope = null; }
+                }
             }
+            finally { list.Clear(); tickList = list; }
         }
+        static List<EventRun> tickList = new List<EventRun>();
 
         /// <summary>NetState.AnswerRpc (server): a player's answer (0 = skipped) to the run that asked.</summary>
         internal static void OnAnswer(ulong client, int id, int choice)
@@ -395,6 +443,11 @@ namespace GoF2Remake.Events
         /// <summary>The built-in events' Resources folder.</summary>
         const string BuiltIn = "GoF2Events";
 
+        /// <summary>A bar mission's reward per pilot grows this much for each squadmate (EventRun.SquadFactor).</summary>
+        public const double SquadBonus = 0.10;
+        /// <summary>The squad report's top pilot gets this much of their share more (EventRun.SquadReport).</summary>
+        public const double TopPilotBonus = 0.10;
+
         // ---- one run: an event, or a bar mission's ------------------------------------------------------------
 
         /// <summary>A running event: its program, flows, handlers, questions, the players' results and what it turned on for
@@ -436,10 +489,52 @@ namespace GoF2Remake.Events
             readonly Dictionary<string, double> vars = new Dictionary<string, double>();
             readonly Dictionary<int, Batch> batches = new Dictionary<int, Batch>();
             public IEnumerable<int> BatchTags => batches.Keys;
+            public bool HasBatch(int tag) => batches.ContainsKey(tag);
             // The players' results: event ships destroyed, seconds alive in space since the fight began, out (destroyed once).
             readonly Dictionary<ulong, int> kills = new Dictionary<ulong, int>();
             readonly Dictionary<ulong, float> alive = new Dictionary<ulong, float>();
             readonly HashSet<ulong> outOfFight = new HashSet<ulong>();
+            // The named ships the team locked (scanned(<name>)): how often each.
+            readonly Dictionary<string, int> scannedShips = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+
+            /// <summary>scanned(<name>): how often the team locked a ship of that name (or "name 2"...) in this run.</summary>
+            public int ScannedCount(string ship)
+            {
+                int n = 0;
+                foreach (var kv in scannedShips)
+                    if (string.Equals(kv.Key, ship, StringComparison.OrdinalIgnoreCase) || kv.Key.StartsWith(ship + " ", StringComparison.OrdinalIgnoreCase)) n += kv.Value;
+                return n;
+            }
+
+            /// <summary>distance(<ship name>, player | <selector>): game units from the nearest of those ships to the nearest of
+            /// those pilots alive in its orbit (-1: none).</summary>
+            public double ShipToPilots(string ship, string who)
+            {
+                List<IPilot> pilots;
+                if (string.Equals(who, "player", StringComparison.OrdinalIgnoreCase)) pilots = Players();
+                else
+                {
+                    pilots = NetCommands.FindTargets(who, null, out _, out string error);
+                    if (pilots.Count == 0 && error != null && error != NetCommands.NobodyMatches) throw new Exception(error);
+                }
+                double best = -1;
+                foreach (var sh in EventHost.EventShips())
+                {
+                    if (!sh.flying || string.IsNullOrEmpty(sh.name)) continue;
+                    if (!string.Equals(sh.name, ship, StringComparison.OrdinalIgnoreCase) && !sh.name.StartsWith(ship + " ", StringComparison.OrdinalIgnoreCase)) continue;
+                    foreach (var p in pilots)
+                    {
+                        if (p == null || !p.InSpace || p.Hull <= 0f || p.Station != sh.station) continue;
+                        double d = (World.OrbitScale.ToGame(p.Position) - sh.position).magnitude;
+                        if (best < 0 || d < best) best = d;
+                    }
+                }
+                return best;
+            }
+
+            // Times each pilot was destroyed in the fight (the squad report), and who is down now.
+            readonly Dictionary<ulong, int> downs = new Dictionary<ulong, int>();
+            readonly HashSet<ulong> downNow = new HashSet<ulong>();
             readonly HashSet<long> countedKills = new HashSet<long>();
             ScoreMode scoreMode;
             float statsTimer;
@@ -570,7 +665,7 @@ namespace GoF2Remake.Events
                         string name = s.Substring(start, i - start).ToLowerInvariant();
                         if ((name == "cargo" || name == "has" || name == "visited" || name == "quest" || name == "option" || name == "won" || name == "standing"
                              || name == "medals" || name == "bought" || name == "produced" || name == "unlocked"
-                             || name == "medal" || name == "killswith" || name == "killed" || name == "stat") && Peek('('))
+                             || name == "medal" || name == "killswith" || name == "killed" || name == "stat" || name == "rep") && Peek('('))
                         {
                             // An item / station / quest by number or name: the text up to its ")" ({expression} parts filled in).
                             Sym("(");
@@ -593,7 +688,7 @@ namespace GoF2Remake.Events
                             i++;
                             return run.PilotsAt(arg, name == "docked");
                         }
-                        if ((name == "alive" || name == "distance") && Peek('('))
+                        if ((name == "alive" || name == "distance" || name == "scanned") && Peek('('))
                         {
                             // alive(<ship name>): how many of the event's ships of that name fly; distance(<ship name>, x, y, z):
                             // game units from the nearest of them to that point of its orbit (-1: none); distance(player, x, y, z)
@@ -637,14 +732,22 @@ namespace GoF2Remake.Events
                 /// <summary>alive / distance of the event's named ships (EventHost.EventShips: names and positions), distance of its players.</summary>
                 static double ShipState(string name, string arg, EventRun run)
                 {
-                    var parts = arg.Split(',');
-                    string ship = parts[0].Trim().Trim('"');
+                    // A selector's filter may hold commas (@a[orbit=78,role=2]): the parts start after its "]".
+                    int close = arg.TrimStart().StartsWith("@") ? arg.IndexOf(']') : -1;
+                    string head = close > 0 ? arg.Substring(0, close + 1) : null;
+                    var parts = (close > 0 ? "x" + arg.Substring(close + 1) : arg).Split(',');
+                    string ship = head ?? parts[0].Trim().Trim('"');
                     var point = Vector3.zero;
+                    if (name == "scanned") return run.ScannedCount(parts[0].Trim().Trim('"'));
+                    if (name == "distance" && head == null && parts.Length >= 2
+                        && (parts[1].Trim().Equals("player", StringComparison.OrdinalIgnoreCase) || parts[1].Trim().StartsWith("@")))
+                        return run.ShipToPilots(ship, arg.Substring(arg.IndexOf(',') + 1).Trim());   // distance(<ship>, player | <selector>)
                     if (name == "distance")
                     {
                         if (parts.Length != 4) throw new Exception("distance(ship name, x, y, z)");
                         point = new Vector3(Coord(parts[1]), Coord(parts[2]), Coord(parts[3]));
                         if (string.Equals(ship, "player", StringComparison.OrdinalIgnoreCase)) return run.NearestPilot(point);
+                        if (ship.TrimStart().StartsWith("@")) return run.NearestPilot(ship.Trim(), point);   // distance(@a[role=2], x, y, z)
                     }
                     int alive = 0;
                     double best = -1;
@@ -739,6 +842,8 @@ namespace GoF2Remake.Events
                         return Session.KillTally.TryGetValue("ship:" + Session.ShipRef(killedShip), out int k) ? k : 0;
                     }
                     if (name == "stat") return Stat(arg);
+                    // Remake (Data.Contacts): rep(<contact id>): the player's reputation level with that contact, 0..5.
+                    if (name == "rep") return Contacts.Level(arg.Trim().Trim('"'));
                     // bought(<ship>): 1 once the player has bought (or built) that ship in this game (Session.ShipsBought).
                     if (name == "bought")
                     {

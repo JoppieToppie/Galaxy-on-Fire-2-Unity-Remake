@@ -30,6 +30,8 @@ namespace GoF2Remake.Tests
                 var plain = GameObject.CreatePrimitive(PrimitiveType.Sphere); plain.transform.SetParent(ship.transform);
                 var w = HullWarpIn.Begin(ship, c.warpIn);
                 Assert.AreEqual(1, w.Parts, "the hull-shader renderer only");
+                Assert.IsTrue(hull.GetComponent<Renderer>().sharedMaterial.IsKeywordEnabled(WreckBreakup.WreckKeyword), "the wreck variant meanwhile");
+                Assert.IsFalse(mat.IsKeywordEnabled(WreckBreakup.WreckKeyword), "on a copy: the ship's own material left alone");
                 var block = new MaterialPropertyBlock();
                 hull.GetComponent<Renderer>().GetPropertyBlock(block);
                 Assert.AreEqual(1f, block.GetVector("_WreckFx").y, "all cut away at first");
@@ -45,8 +47,10 @@ namespace GoF2Remake.Tests
                 w.Step(3.5f);
                 hull.GetComponent<Renderer>().GetPropertyBlock(block);
                 Assert.AreEqual(0f, block.GetVector("_WreckFx").y, "whole");
+                Assert.IsFalse(hull.GetComponent<Renderer>().HasPropertyBlock(), "its block gone (the SRP Batcher takes it again)");
                 Assert.AreEqual(UnityEngine.Rendering.ShadowCastingMode.On, hull.GetComponent<Renderer>().shadowCastingMode, "its shadows back");
                 Assert.IsFalse(ship.TryGetComponent<HullWarpIn>(out _), "done");
+                Assert.AreSame(mat, hull.GetComponent<Renderer>().sharedMaterial, "its own material back (no discard in its shader)");
                 plain.GetComponent<Renderer>().GetPropertyBlock(block);
                 Assert.IsTrue(block.isEmpty);
             }

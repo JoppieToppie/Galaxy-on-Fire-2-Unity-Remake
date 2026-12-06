@@ -205,6 +205,9 @@ namespace GoF2Remake.UI
                 if (t == Tab.Chat) name = Localization.Extra("mpChat", "Chat");
                 if (t == Tab.Squad) name = Localization.Extra("mpTabSquad", "Squad");
                 if (t == Tab.Trade) name = Localization.Extra("mpTabTrade", "Trade");
+                if (t == Tab.Career) name = Localization.Extra("mpTabCareer", "Career");
+                if (t == Tab.World) name = Localization.Extra("mpTabWorld", "World");
+                if (t == Tab.Pilots) name = Localization.Extra("mpTabPilots", "Pilots");
                 // Rework (docs/UI-DESIGN.md "Tabs"): the shared tab look (it was a row of small boxed buttons).
                 var b = new Button(() => SelectTab(t)) { text = name.UiCaps() };
                 b.AddToClassList("tab-button");

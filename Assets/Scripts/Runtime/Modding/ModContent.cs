@@ -58,7 +58,7 @@ namespace GoF2Remake.Modding
             string prefix = ShipTexturesFolder + "/" + localId + "/";
             foreach (string f in mod.Source.Files)
                 if (f.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && f.IndexOf('/', prefix.Length) < 0
-                    && Array.Exists(ImageImport.FileExtensions, e => f.EndsWith(e, StringComparison.OrdinalIgnoreCase)))
+                    && (Array.Exists(ImageImport.FileExtensions, e => f.EndsWith(e, StringComparison.OrdinalIgnoreCase)) || Array.Exists(ModAnimatedTextures.FileExtensions, e => f.EndsWith(e, StringComparison.OrdinalIgnoreCase))))
                     return true;
             return false;
         }
@@ -179,6 +179,7 @@ namespace GoF2Remake.Modding
             "id", "override", "base", "name", "description", "techLevel", "occurrence", "stock", "minPrice", "maxPrice", "price",
             "lowestPriceSystem", "highestPriceSystem", "vosskOnly", "alwaysSoldAt", "stats", "attributes", "defaultEconomy", "fx", "icon",
             "available", "tractorColor", "jumpFx",   // Modified: "jumpFx", a jump drive's own effect (ModJumpFx)
+            "shieldLook",   // a shield item's own shield bubble (ModShieldLook, Flight.ShieldLook)
             "allowedClasses", "excludedClasses",   // the ship classes / tags that may / may not mount it (ShipClassRules)
         };
 
@@ -245,7 +246,7 @@ namespace GoF2Remake.Modding
         {
             "id", "override", "name", "description", "race", "armor", "cargo", "price", "priceDefault", "slots", "handling",
             "hangarHeight", "mounts", "model", "icon", "modelLength", "modelYaw", "modelPitch", "modelRoll", "modelOffset", "engineGlowRadius", "engineGlowColor", "materials", "throttleGlow",
-            "extraGlows", "lounge", "dealer", "traffic", "available", "npcTurrets", "flightStyle", "flight", "kit", "kitType", "build",
+            "extraGlows", "lounge", "dealer", "kaamoDealer", "traffic", "available", "npcTurrets", "flightStyle", "flight", "kit", "kitType", "build",
             "skins", "weaponColors",   // customizations of a ship without a kit (ModShipKits.CustomizationOf)
             "engineFx",   // Galaxy on Fire 3's engine effect (EngineFx)
             "addParts",   // the original's additive layers beside the hull: lights, engine glows (ModShipBuilder)
@@ -255,6 +256,7 @@ namespace GoF2Remake.Modding
             "subsystems", "shieldMaterial", "shieldedDamage", "shieldBlocks", "hullDamage", "engineStyle", "es2Engine", "hullFactor", "hullRegen", "retreat",   // a capital ship's subsystems (World.CapitalSubsystems)
             "crate", "crateSize", "wreck", "deathFx", "deathThroes", "warpIn",   // its loot container's and wreck's models (ModCrates, World.WreckBreakup)
             "wingmanDevice",   // a hired wingman's device in it (ModWingmen, Flight.WingmanDevice)
+            "shieldLook",      // its shield bubble and hit flare (Flight.ShieldLook)
             "animations",      // the model's clips by what the ship does: idle, Chorus flight's drift (ModShipAnimator)
             "driftFx",         // Chorus flight's drift look on its nodes: particles and energy-field shells (World.ModDriftFx)
             "dockingRole",   // whether a hull is eligible for internal or external docking (ExternalDockingRules)
@@ -411,6 +413,15 @@ namespace GoF2Remake.Modding
                 }
                 if (slot != 1 && (hasLaunch || hasDelay))
                     mod.Warnings.Add($"{at}: \"launchRotation\" and \"lockDelayMs\" are only used on secondary mounts (ignored here)");
+                if (ModJson.Has(mount, "launchSpread"))
+                {
+                    float spread = ModJson.Float(mount, "launchSpread", 0f, ShipsFile);
+                    if (spread < 0f || spread > 180f || float.IsNaN(spread))
+                        throw new ModJsonException($"{ModJson.Where(ModJson.Get(mount, "launchSpread"), ShipsFile)}: \"launchSpread\" must be 0 to 180 degrees");
+                    if (slot != 1) mod.Warnings.Add($"{at}: \"launchSpread\" is only used on secondary mounts (ignored here)");
+                }
+                if (ModJson.Has(mount, "turretHeading") && slot != 2)
+                    mod.Warnings.Add($"{at}: \"turretHeading\" is only used on turret mounts (ignored here)");
             }
         }
 

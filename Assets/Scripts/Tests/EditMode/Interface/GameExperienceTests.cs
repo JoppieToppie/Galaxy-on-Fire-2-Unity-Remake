@@ -48,7 +48,7 @@ namespace GoF2Remake.Tests
             Settings.ApplyExperience(Settings.ExperienceCosmetic);
             Assert.AreEqual(Settings.ExperienceCosmetic, Settings.CurrentExperience());
             Assert.IsTrue(Settings.HangarFlights && Settings.AnimatedDialogue, "the presentation");
-            Assert.IsFalse(Settings.PirateEvents || Settings.KhadorSlipstream, "no new gameplay");
+            Assert.IsFalse(Settings.RandomEvents || Settings.KhadorSlipstream, "no new gameplay");
             Settings.ApplyExperience(Settings.ExperienceRemake);
             Assert.AreEqual(Settings.ExperienceRemake, Settings.CurrentExperience());
             Assert.AreEqual(SavedGameRules.None, Session.GameRules);
@@ -169,7 +169,7 @@ namespace GoF2Remake.Tests
             Assert.AreEqual(SavedGameRules.None, Session.GameRules);
             Assert.IsFalse(Settings.OriginalTargetLock, "the smart lock it had");
             Assert.AreEqual(SessionRules.CollisionMixed, Settings.ShipCollision);
-            Assert.IsFalse(Settings.PirateEvents, "the player's own choice stays");
+            Assert.IsFalse(Settings.RandomEvents, "the player's own choice stays");
             Settings.HangarFlights = false;
             Settings.MigrateExperienceDefaults();
             Assert.IsFalse(Settings.HangarFlights, "once only");

@@ -14,8 +14,8 @@
 //               the hull, then an x14 blast; their turrets go with them; a crate of two pieces of tech level 5+ equipment,
 //               rare goods and energy cells, at most once an hour of play (Session.CapitalLootReadyAt); destroying one by
 //               the player is a delict of 20 with the race
-//   provoked    the player's first hit on a friendly or neutral one: "Hold your fire!" (426-428); 3 hits or 0.5 % of its hull:
-//               the race turns hostile (Traffic.AlarmAllFriends, the station remembers it); a hostile one at once
+//   provoked    the player's first hit on a friendly or neutral one: "Hold your fire!" (426-428); 3 hits or 0.5 % of its hull
+//               with it locked, 5 % from unlocked strays (Provoked): the race turns hostile (Traffic.AlarmAllFriends, the station remembers it); a hostile one at once
 //   launches    the carrier launches 5 Inflicts (ship 5) from its deck pads (docking set 5), the Vossk battleship 5 H'Socs
 //               (ship 9) from its wing pads (set 8), every 20 s, 15 in all, while it was attacked (by NPCs, or by the player
 //               once provoked) in the last 20 s; they share its hostility
@@ -27,7 +27,8 @@
 //               items of tech level 4+, RaceItem: not Vossk-made, home in a Terran system; 1-2 of each, 10-20 rounds of a
 //               secondary; into the hold) and energy cells (10-15 in
 //               store) at the station's prices x1.25; the store is the ship's for the visit (Store)
-//   fleet battle 3 % of the free-flight orbits in Terran and Vossk systems past step 103 (TrafficPlan.AddFleetBattle): a
+//   fleet battle every orbit of a conflict zone (Data.ConflictZones, its own rule; else 3 % of the free-flight orbits) in Terran
+//               and Vossk systems past step 103 (TrafficPlan.AddFleetBattle): a
 //               Terran carrier or battleship and the Vossk battleship side by side 80 000 units apart, each with its turrets
 //               and escorts and a wing of 4 + rank / 5 fighters looping round the other; the two sail a shared, slowly
 //               curving course (BattleCourse) in lanes 21 000 units either side of it, weaving in and out and up and down,
@@ -91,6 +92,12 @@ namespace GoF2Remake.World
         const int RepairPerPoint = 10;
 
         static int Rank => Mathf.Min(NpcTables.NpcRank, 20);
+
+        /// <summary>A friendly or neutral capital ship turns on the player: 3 hits or 0.5 % of its hull while the player has it
+        /// (or one of its parts) locked; unlocked hits are strays (an auto turret's in a fight nearby: players' report
+        /// 2026-10-29, the missiles came after a scratch) and only 5 % of its hull from all hits together provokes it.</summary>
+        public static bool Provoked(int lockedHits, int lockedDamage, int totalDamage, int maxHull) =>
+            lockedHits >= 3 || lockedDamage >= Mathf.Max(50, maxHull / 200) || totalDamage >= Mathf.Max(500, maxHull / 20);
 
         /// <summary>A killable host (the carrier or the Vossk battleship; the Terran battleship was always killable).</summary>
         public static bool Killable(SpawnSpec s) => s != null && s.capitalEnhanced && (s.capital == SpawnSpec.CapitalCarrier || s.capital == SpawnSpec.CapitalVossk

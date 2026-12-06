@@ -2,6 +2,7 @@
 // One of the particle sets the original keeps around the camera (Level::initParticleSystems 0xcc990):
 //   SET_STARS: 500 white space_particle sprites, 20 + rand(40) units, R 10000, full between 2000 and 5000.
 //   SET_FOG:   15 fog.png sprites of 10000 units, tinted per system (x0.6, alpha 0xbb), R 10000, fade in to 1000.
+//              Remake: 6 of 6000 units at Low detail (OrbitBuilder.SpawnDust; fill rate on phones).
 // The GoF2/SpaceDust shader wraps every sprite around the camera and applies the distance fades, so this only
 // builds the mesh once (centres in a cube of 2R, corner offsets per vertex).
 
@@ -24,7 +25,7 @@ namespace GoF2Remake.World
         }
 
         public void Build(Material material, int count, float minSizeUnits, float maxSizeUnits, Color color,
-                          float radiusUnits, float fadeOutStartUnits, float fadeInEndUnits)
+                          float radiusUnits, float fadeOutStartUnits, float fadeInEndUnits, float nearFadeUnits = 0f)
         {
             float r = radiusUnits * M;
             var verts = new Vector3[count * 4];
@@ -64,6 +65,7 @@ namespace GoF2Remake.World
             mat.SetFloat("_FadeOutStart", fadeOutStartUnits * M);
             mat.SetFloat("_FadeInEnd", fadeInEndUnits * M);
             mat.SetFloat("_Inner", 0f);
+            mat.SetFloat("_NearFade", nearFadeUnits * M);
         }
     }
 }

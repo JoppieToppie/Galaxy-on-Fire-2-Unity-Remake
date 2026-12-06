@@ -48,6 +48,7 @@
 // Directions: "right" is Unity's transform.right (the original's mirrored model space may circle the other way).
 
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using GoF2Remake.Data;
 using GoF2Remake.Flight;
 using GoF2Remake.Visuals;
@@ -62,12 +63,12 @@ namespace GoF2Remake.World
         public enum State { Fly = 1, Dying = 3, Dead = 4, JumpingOut = 6 }
 
         public SpawnSpec Spec { get; private set; }
-        public int Race => Spec.race;
-        public bool IsFreighter => Spec.freighter;
+        public int Race { [MethodImpl(MethodImplOptions.AggressiveInlining)] get => Spec.race; }
+        public bool IsFreighter { [MethodImpl(MethodImplOptions.AggressiveInlining)] get => Spec.freighter; }
         /// <summary>Level::createStaticObject: a Pirate Outpost (never moves, never shoots).</summary>
         public bool IsFixed => Spec.fixedObject != null;
         /// <summary>A capital ship's turret (PlayerTurret).</summary>
-        public bool IsTurret => Spec.turretAssembly != null;
+        public bool IsTurret { [MethodImpl(MethodImplOptions.AggressiveInlining)] get => Spec.turretAssembly != null; }
         /// <summary>Remake: the turret items on its turret mounts (SpawnSpec.turretItems, Database.NpcTurrets), null = none.</summary>
         NpcMountedTurrets mounted;
         public NpcMountedTurrets MountedTurrets => mounted;
@@ -78,10 +79,10 @@ namespace GoF2Remake.World
         AudioClip turretShot;     // a turret item's own shot sound (SpawnSpec.turretItem), null = the race's
         const float TurretRangeUnits = 50000f, TurretDeathMs = 4500f;
         public Target Target { get; private set; }
-        public Hitpoints Hp => Target.hitpoints;
+        public Hitpoints Hp { [MethodImpl(MethodImplOptions.AggressiveInlining)] get => Target.hitpoints; }
         public State Current { get; private set; } = State.Fly;
         /// <summary>Dead and cleaned up (inactive): the level may relaunch it.</summary>
-        public bool Gone => !gameObject.activeSelf;
+        public bool Gone { [MethodImpl(MethodImplOptions.AggressiveInlining)] get => !gameObject.activeSelf; }
         public bool IsJumper => Spec.group == NpcGroup.Jumper;
 
         [System.NonSerialized] public bool alwaysEnemy, turnedEnemy, alwaysFriend;
@@ -165,6 +166,7 @@ namespace GoF2Remake.World
         public static System.Func<NpcShip, int> TerritoryToLocal;
         Target remoteTarget;
         readonly List<Target> hitList = new List<Target>();
+        int hitListFrame = -1;   // HitTargets: hitList built this frame (Time.frameCount)
         readonly Dictionary<ulong, int> remoteHullDamage = new Dictionary<ulong, int>(), remoteEmp = new Dictionary<ulong, int>();
 
         /// <summary>Multiplayer: another game's ship shown here (NetProxy), hostile to the local player: a wingman's target.</summary>
@@ -181,9 +183,14 @@ namespace GoF2Remake.World
             {
                 var remote = RemotePlayers;
                 bool others = IsWingman && GoF2Remake.Data.NetSession.Active && Target.NetShips.Count > 0;
-                if ((remote == null || remote.Count == 0 || HostileToRemote == null) && !others) return enemies;
+                if ((remote == null || remote.Count == 0 || HostileToRemote == null) && !others && cueHit == null) return enemies;
+                // Remake (performance): built once a frame; its guns, the mounted turrets and a capital ship's missiles all ask.
+                int frame = Time.frameCount;
+                if (hitListFrame == frame) return hitList;
+                hitListFrame = frame;
                 hitList.Clear();
                 hitList.AddRange(enemies);
+                if (cueHit != null && cueHit.Alive && !hitList.Contains(cueHit)) hitList.Add(cueHit);   // remake: what a cue aimed its shots at (NpcShipCues)
                 if (remote != null) foreach (var r in remote) if (r != null) hitList.Add(r);   // in the line of fire like the local player
                 // Multiplayer: a wingman's shots also hit the other players' hostile ships here (their game applies it).
                 if (others) foreach (var t in Target.NetShips) if (HostileOther(t)) hitList.Add(t);
@@ -200,6 +207,8 @@ namespace GoF2Remake.World
 
         /// <summary>The ship it attacks (its rockets home on it), null = none.</summary>
         public Target CurrentTarget => target;
+        /// <summary>It is after a target (not just flying its route).</summary>
+        public bool Attacking => attacking;
         /// <summary>Its guns (the main gun, the second slot, the wingmen's EMP gun), for multiplayer's shot mirrors.</summary>
         public IEnumerable<Gun> Guns
         {
@@ -362,15 +371,20 @@ namespace GoF2Remake.World
         ItemStack crewLauncher;
         /// <summary>Remake (Data.Crew's further orders, NpcShipCrewOrders): who they cover or guard (null = the player / the
         /// spot), the guarded spot, the derelict they salvage, the haul (0 none, 1 flying in, 2 docked) and its clock, the order
-        /// to go back to after it; their equipment's state: the injector refilling, the repair's fraction and notice, the
-        /// emergency system's time out of harm.</summary>
+        /// to go back to after it; their equipment's state (as the player's, NpcShipCrewOrders): the injector refilling and its
+        /// loop, the emergency system's time out of harm, its length, bubble and loop, the cloak's rules (null = none), the
+        /// repair bot's ticks (0 = none). Their beams are RepairBeam components on the ship.</summary>
         Target crewCover;
         Vector3? crewGuardPos;
         NpcShip crewWreck;
         int crewHaul, crewResume;
         float crewHaulMs;
         bool crewInjecting;
-        float crewRepairAcc, crewRepairSaidMs, crewSavedMs;
+        AudioSource crewInjectorLoop, crewSavedLoop;
+        float crewSavedMs, crewSavedLength;
+        EmergencyBubble crewBubble;
+        Flight.Cloak crewCloak;
+        float crewBotHullMs, crewBotArmorMs;
         /// <summary>Remake mods (NpcDevices: a boss's mind control): ms left of attacking the player (a wingman turned on its
         /// leader), 0 = itself.</summary>
         float mindControlMs;
@@ -436,6 +450,10 @@ namespace GoF2Remake.World
         [System.NonSerialized] public float scriptedSpeed = -1f;
         /// <summary>LevelScript's Player::shoot on a scripted ship: the primary fires straight ahead whenever it is loaded.</summary>
         [System.NonSerialized] public bool scriptedFire;
+        // Remake (NpcShipCues.cs): firing on cue for this long at this ship (null: ahead); its cloak was a cue's.
+        float cueFireMs;
+        Target cueFireAt, cueHit;
+        bool cueCloak;
         int wingSlot, wingCommand = 1, scoutStart;
         Target wingTarget;
         Route scout;
@@ -511,6 +529,9 @@ namespace GoF2Remake.World
             db = database;
             Spec = spec;
             fxRootRef = fxRoot;
+            // Remake (performance, 2026-11-30): the 5 s target re-roll starts up to ~0.5 s early by the ship's place in the
+            // list, so a wave spawned in one frame doesn't re-roll in one frame (the benchmark's 100 ships: ~9 ms every 5 s).
+            reselectTimer = (owner != null ? owner.Ships.Count % 16 : 0) * 31f;
             assets = CombatAssets.Load();
             StructureScale = IsStructure(spec) ? OrbitScale.Factor : 1f;   // OrbitScale: a structure grows like the stations
             transform.SetPositionAndRotation(SpawnPoint(spec),
@@ -538,6 +559,9 @@ namespace GoF2Remake.World
                 if (spec.fixedObject == null && spec.turretAssembly == null && !spec.stationary && Time.timeSinceLevelLoad > 3f
                     && CustomShips.Get(spec.ship)?.warpIn is CustomWarpIn warp && warp.seconds > 0f)
                     HullWarpIn.Begin(gameObject, warp);
+                // remake mods: the ship's shield bubble ("shieldLook", Flight.ShieldLook)
+                if (spec.fixedObject == null && spec.turretAssembly == null)
+                    Flight.ShieldLook.Attach(model, Modding.ModShieldLook.For(spec.ship, -1), () => Hp.maxShield > 0 ? Hp.shield / Hp.maxShield : -1f);
                 if (playerEngines)
                 {
                     var glow = asm.playerVariantParts[0];
@@ -587,6 +611,14 @@ namespace GoF2Remake.World
             // remake mods (GoF3's kamikazes): a traffic hull's own devices ("traffic": { "devices" }), not on wingmen
             else if (spec.group != NpcGroup.Wingman && !spec.noDevices && (database.Ship(spec.ship) as CustomShipData)?.traffic?.devices is List<NpcDeviceSpec> devices)
                 NpcDevices.Attach(this, owner, devices);
+            // Remake option "Reworked Most Wanted" (Data.WantedHunt): no one hit takes more than its share of the hull (after
+            // its devices' own filter), so the late game's heaviest weapons can't end the fight in a shot.
+            if (spec.hitCap > 0f)
+            {
+                var inner = Target.HitFilter;
+                float cap = Target.hitpoints.maxHull * spec.hitCap;
+                Target.HitFilter = (amount, dir) => Mathf.Min(inner != null ? inner(amount, dir) : amount, cap);
+            }
             SetupRole(spec);   // remake mods: its traffic role (NpcShipRoles)
             SetupDogfight(spec, database);   // remake option: GoF3's way of fighting (NpcShipDogfight)
             Target.displayName = !string.IsNullOrEmpty(spec.name) ? spec.name : spec.nameText >= 0 ? Localization.Get(spec.nameText) : null;
@@ -630,7 +662,7 @@ namespace GoF2Remake.World
             lastHull = Hp.hull;
             if (!spec.freighter && spec.fixedObject == null && spec.turretAssembly == null) smoke = new ShipSmoke(transform, db?.Ship(spec.ship)?.smokePoints);
 
-            if (spec.turretAssembly != null) SetupTurret();
+            if (spec.turretAssembly != null) { SetupTurret(); turretPicking?.StaggerFirstPick(); }
             else if (!spec.freighter && spec.fixedObject == null && spec.ship != 51)
             {
                 gunBase = NpcTables.GunDamage(spec, false, false, out gunSpeed);
@@ -818,6 +850,7 @@ namespace GoF2Remake.World
         {
             TeardownRole();
             cloak?.Dispose();
+            crewBubble?.Hide();
             EngineVoices.Unregister(engine);
         }
 
@@ -832,26 +865,19 @@ namespace GoF2Remake.World
             float dtMs = Time.deltaTime * 1000f;
             if (dtMs <= 0f) return;
             SyncTurret();
-            if (gun != null)
-            {
-                gun.Update(dtMs, HitTargets, IsTurret ? TurretHoming : HomingTarget);
-                rig.UpdateVisuals(dtMs, Camera.main, transform.forward);
-            }
+            var cam = gun != null || secondGun != null || empGun != null ? Camera.main : null;   // one lookup for the three rigs
+            // (BulletBatch: in a busy frame the hit tests wait for the frame's batch, in this order)
+            if (gun != null) BulletBatch.Update(gun, dtMs, HitTargets, IsTurret ? TurretHoming : HomingTarget, rig, cam, transform.forward);
             if (secondGun != null)
             {
-                secondGun.Update(dtMs, HitTargets, HomingTarget);
-                secondRig.UpdateVisuals(dtMs, Camera.main, transform.forward);
+                BulletBatch.Update(secondGun, dtMs, HitTargets, HomingTarget, secondRig, cam, transform.forward);
                 slotMs += dtMs;
                 if (slotMs >= SlotToggleMs) { slotMs = 0f; useSecond = !useSecond; }
             }
-            if (empGun != null)
-            {
-                empGun.Update(dtMs, HitTargets, null);
-                empRig.UpdateVisuals(dtMs, Camera.main, transform.forward);
-            }
+            if (empGun != null) BulletBatch.Update(empGun, dtMs, HitTargets, null, empRig, cam, transform.forward);
             // Remake: turret items on its turret mounts (NpcMountedTurrets) aim and fire while it flies, awake and armed.
             mounted?.Update(dtMs, enemies, HitTargets, Current == State.Fly && !Asleep && !inactive && !Hidden && (!parked || Spec.modCapital) && !frozen
-                                                     && shootingEnabled && !Hp.empDisabled && Target.Alive);
+                                                     && shootingEnabled && !Hp.empDisabled && Target.Alive && !CrewHoldsFire);
             if (Current == State.Dead) { UpdateDead(dtMs); return; }
             if (Current == State.Dying) { UpdateSmoke(); UpdateDying(dtMs); return; }
             UpdateRelations();
@@ -859,7 +885,8 @@ namespace GoF2Remake.World
             Hp.RegenerateShield(dtMs, Spec.shieldRechargeMs);
             slow.Tick(dtMs);
             // PlayerFighter::handleCloaking: race 10 only (Harval's Scimitar cloaks as a Specter, at 158); scripted ships too.
-            if (Race == Standing.Specter) cloak?.Update(dtMs, !Asleep && !inactive, panic, Hp.empDisabled);
+            // Remake (Data.Crew): a crew pilot's cloak runs here too, started by their equipment (UpdateCrewCloak), never rolled.
+            if (Race == Standing.Specter || crewCloak != null || cueCloak) cloak?.Update(dtMs, crewCloak == null && !Asleep && !inactive, panic, Hp.empDisabled);
             // Remake: a cloaked ship can't be targeted, whoever flies it. The original's cloaked Specter only leaves the
             // radar (KIPlayer+0x70); turrets (PlayerTurret::handleTurret) and the fighters' fire block read Player+0x5e,
             // which only the player's cloak sets, so the Rhinos' turrets and the locals kept shooting at it. Target.cloaked
@@ -870,6 +897,7 @@ namespace GoF2Remake.World
             UpdateSparks();
             UpdateEmpEngines();
             UpdateMissionCrate();
+            UpdateCueFire(dtMs);   // remake: a cue's burst, whatever the ship is doing (NpcShipCues)
             if (Asleep) { UpdateSleep(); return; }
             if (IsTurret) { UpdateTurret(dtMs); return; }
             if (parked || frozen) return;   // parked: a target that neither flies nor shoots

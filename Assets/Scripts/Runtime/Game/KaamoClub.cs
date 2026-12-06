@@ -27,8 +27,25 @@ namespace GoF2Remake.Data
         public static readonly int[] DealerShips = { 55, 56, 57, 58, 59, 60 };
 
         public static bool Owned => Session.KaamoState >= 3;
-        /// <summary>HangarWindow+0x11d: docked at the club while owning it (the Store tab, free transfers).</summary>
-        public static bool StorageAt(int station) => station == Station && Owned;
+        /// <summary>Remake: the player has a storage (the owned club, or the rebuilt Valkyrie with its own, Valkyrie.Rebuilt):
+        /// hulls can be kept, delivered and stored.</summary>
+        public static bool HasStorage => Owned || Valkyrie.Rebuilt;
+
+        static bool IsHome(int station) => (station == Station && Owned) || (station == Valkyrie.Station && Valkyrie.Rebuilt);
+
+        /// <summary>Remake: the home whose storage is in use: the one docked at, else the one last docked at
+        /// (Session.LastHome), else the club, else the Valkyrie; -1 = none. Hulls kept or bought elsewhere go there.</summary>
+        public static int Home => IsHome(Session.StationIndex) ? Session.StationIndex
+                                : IsHome(Session.LastHome) ? Session.LastHome
+                                : Owned ? Station : Valkyrie.Rebuilt ? Valkyrie.Station : -1;
+        /// <summary>That home's storage: the club's (Session.KaamoItems / KaamoShips) or the Valkyrie's own.</summary>
+        public static List<ItemStack> Items => Home == Valkyrie.Station ? Session.ValkyrieItems : Session.KaamoItems;
+        public static List<StoredShip> Ships => Home == Valkyrie.Station ? Session.ValkyrieShips : Session.KaamoShips;
+        /// <summary>The home in use is the Valkyrie (its own texts: "parked on the Valkyrie").</summary>
+        public static bool HomeIsValkyrie => Home == Valkyrie.Station;
+        /// <summary>HangarWindow+0x11d: docked at the club while owning it (the Store tab, free transfers); remake: or at the
+        /// rebuilt Valkyrie (its stored hulls on the battlestation hangar's pads).</summary>
+        public static bool StorageAt(int station) => (station == Station && Owned) || (station == Valkyrie.Station && Valkyrie.Rebuilt);
 
         /// <summary>ModStation::OnInitialize state 2: enough credits (the original's off-by-one) and 50 t Buskat in the hold.</summary>
         public static bool CanBuy => Session.Credits > Price && Shop.CargoOf(BuskatItem) >= BuskatNeeded;
@@ -74,13 +91,13 @@ namespace GoF2Remake.Data
 
         // ---- stored ships -------------------------------------------------------------------------------------
 
-        public static bool HasShip(int ship) => Session.KaamoShips.Any(s => s.ship == ship);
+        public static bool HasShip(int ship) => Ships.Any(s => s.ship == ship);
 
         /// <summary>Station::addShip on the storage: ignored when that type is already parked. Returns whether it was added.</summary>
         public static bool Store(int ship, int race, List<int> mods, List<ItemStack> equipment = null)
         {
             if (HasShip(ship)) return false;
-            Session.KaamoShips.Add(new StoredShip(ship, race, mods, equipment));
+            Ships.Add(new StoredShip(ship, race, mods, equipment));
             return true;
         }
 
@@ -93,10 +110,11 @@ namespace GoF2Remake.Data
                 if (e == null) continue;
                 int n = Hangar.UnitsOf(Database.Shared, e);   // an empty secondary is nothing
                 if (n <= 0) continue;
-                var row = Session.KaamoItems.Find(s => s.item == e.item);
+                var stock = Items;
+                var row = stock.Find(s => s.item == e.item);
                 if (row != null) { row.amount += n; continue; }
-                int at = Session.KaamoItems.FindIndex(s => s.item > e.item);
-                Session.KaamoItems.Insert(at < 0 ? Session.KaamoItems.Count : at, new ItemStack(e.item, n));
+                int at = stock.FindIndex(s => s.item > e.item);
+                stock.Insert(at < 0 ? stock.Count : at, new ItemStack(e.item, n));
             }
         }
 
@@ -106,7 +124,7 @@ namespace GoF2Remake.Data
         public const int VipPrice = 1000000;
         public const int VipUpgradeDiscountPercent = 20;
 
-        public static bool VipFeatures => Settings.KaamoSpecialUiFeatures && Owned;
+        public static bool VipFeatures => Settings.KaamoSpecialUiFeatures && HasStorage;   // (remake: the Valkyrie's storage too)
 
         /// <summary>Membership benefits retain the existing Off / Buy / Always setting and purchased save flag.</summary>
         public static bool VipDiscount => Owned && Session.KaamoUpgradesEnabled && Settings.KaamoVipMode == Settings.KaamoVipCard && Session.KaamoVip;
@@ -129,7 +147,9 @@ namespace GoF2Remake.Data
 
         /// <summary>Agent 26 (offer 10): the dealer's ships the player neither flies nor stores.</summary>
         public static List<int> DealerCandidates() =>
-            DealerShips.Where(s => s != Session.ShipIndex && !HasShip(s)).ToList();
+            DealerShips.Concat(CustomShips.All.Where(c => c.kaamoDealer && CustomShips.Offered(c.index) && Modding.ModUnlocks.ShipAvailable(c.index))
+                                              .Select(c => c.index))
+                       .Where(s => s != Session.ShipIndex && !HasShip(s)).ToList();
 
         // ---- the siege ---------------------------------------------------------------------------------------
 

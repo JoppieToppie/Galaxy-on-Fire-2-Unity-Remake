@@ -12,7 +12,7 @@ Research: `Reference/research/space_level_setup.md`, `space_backdrop.md` (+ `spa
   jumpgate only in the system's `jumpgateStation` orbit.
 - **Empty orbits** (`OrbitLayout.IsEmptyOrbit`, `Status::inEmptyOrbit` 0xb8ee8; no docking, no station target): 102-104,
   109, 110, 132-134 always, 111 (Luur) above index 0x5d, 101 (Herjaza, the Valkyrie's orbit) from 0x54 (the
-  battlestation is in the Void then), 78 at index 0 / 1 (the prologue, the rescue, a menu backdrop rolled there); the
+  battlestation is in the Void then; remake: back once the player rebuilt it, shop.md "Valkyrie"), 78 at index 0 / 1 (the prologue, the rescue, a menu backdrop rolled there); the
   station's model stays in 27 / 110 / 111 (`Level::createSpace` 0xbc0f6, `OrbitLayout.stationObject`). Free play and
   sessions read index 20.
 - **Stable layout:** the original's RNG is `java.util.Random` (`JavaRandom`), seeded per station: jumpgates and sky
@@ -120,6 +120,39 @@ Research: `Reference/research/space_level_setup.md`, `space_backdrop.md` (+ `spa
   `UnityPerMaterial`). A renderer with a MaterialPropertyBlock falls out of it: `PartAnimation.ownMaterials` (GunRig: the
   projectiles, muzzle flashes, impacts) writes their fades into a copy of the part's material made once instead (a fleet
   battle: SetPass calls 244 -> 114); the rest (stations, rooms, sky layers, explosions, pooled by material) keep the block.
+  `HullWarpIn` and `HullHitFlash` drop theirs (`SetPropertyBlock(null)`) when the effect ends, where the renderer had none
+  before (they note `HasPropertyBlock()` on finding it); one that had a block keeps it, values and all (Unity can't take
+  single values out of a block).
+- **Fog near-plane fade** (2026-12-01, Discord "Space particle upgrades"): the dust sprites face the view plane, as the
+  original's (`SpriteSystemDraw` spreads the corners along the camera's right / up), so the near plane cuts one whole.
+  The original fades by distance only, so a 500 m fog sprite passing beside the camera was still near full strength and
+  popped out. The remake also fades SET_FOG by depth ahead of the camera over 50 m (`_NearFade`, `SpawnDust`); the
+  stars keep none (2 m sprites, already gone within 100 m). Camera-facing sprites were asked for and not done: not the
+  original's look.
+- **Phones' fill rate and lights** (2026-11-30): the flight scene's costs a phone feels, cut on the low settings only.
+  - **Fog sprites at Low**: SET_FOG's 15 additive sprites of 10 000 units (500 m, `OrbitBuilder.SpawnDust`, `SpaceDust`)
+    wrap round the camera at full strength from 50 m in, so 2-5 of them cover the whole screen at any time. At detail
+    distance Low (`Settings.DetailDistance` 0: the Low preset, Android's default; the same test as `Settings.LiveSkies`)
+    the orbit gets 6 of 6000 units: thinner haze, about a third of the overdraw. From the next orbit; the Fog option (the
+    scene's linear fog, off from Medium down) doesn't touch them, so Medium keeps the original's 15.
+  - **Cloak copy** (`CloakPass`): the frame's copy runs only while a requested cloak is on screen: `Request(owner, on,
+    shownBy)` takes the renderers to ask (`Renderer.isVisible`, last frame's culling); `NpcCloak` passes its hull's, the
+    player's cloak, shield bubble and blaze haze pass none (always). A cloaked NPC's lights (CloakGlow, drawn only by the
+    pass) go with its hull off screen. On phones (`Application.isMobilePlatform`) the copy is half size, bilinear: the
+    shaders read it by normalized screen UV and bend it by up to 100 px, so it doesn't show.
+  - **Headlights' bounce light** only from detail distance High (EVERSPACE 2: VFX quality 3 and up); Low / Medium keep
+    the spot alone, one per-pixel light and no ray a frame fewer.
+  - **Shader costs**: `GoF2/Cloak`'s gamma-space sun uses URP Core's `FastLinearToSRGB` / `FastSRGBToLinear` on
+    `SHADER_API_MOBILE` (the exact curve's pow per channel elsewhere). `GoF2/ShieldBubble`'s two energy bands (six noise
+    reads) sit in a uniform branch on `_GoF2RemasteredFx`, no longer computed and multiplied by 0 with it off. The Enhanced
+    skies' `StarPoints` compiles in only with the local keyword `_SKY_STARPOINTS` (`SkyStars.Keyword`: `SkyStars.Apply`
+    sets / clears it, `KhadorFx` copies the sky's keywords to the rift, `InterstellarField.LoadBlendSky` sets it on the
+    sky that blends another's stars in), and reads its data as `& 1023` / `>> 10` (`SkyStars.DataWidth` 1024, asserted in
+    `SkyStarsTests`); `GoF2/SpaceSky` has no `multi_compile_instancing` (a skybox is never instanced; VR's stereo needs
+    no pragma, as URP's `CoreBlit`). The hazard volumes' inside view (`GoF2/HazardVolume`, Cull Front / ZTest Always) ran
+    its whole procedural shader over the sphere's screen area from outside, x 0: `HazardLooks.SetOverlay` enables its
+    renderer only with `_Amount` >= 0.001 and `Camera.main` inside (the shader's own test, object radius 0.5, on the CPU).
+    `GoF2/HazardCloud`'s per-pixel noise is left: baking it needs a new texture asset.
 - **Fog in builds**: Graphics > Fog Modes is Custom (Linear / Exp / Exp2 kept, `m_FogStripping: 1`, PR #106): on Automatic
   the fog variants were stripped, since no scene has fog on (the game turns it on from code).
 - **Hull reflection** (`GoF2/Hull` = `Assets/Shaders/Hull.shader`, a copy of URP 17.7's Lit.shader with one change:
@@ -160,10 +193,21 @@ Research: `Reference/research/space_level_setup.md`, `space_backdrop.md` (+ `spa
   calls in `HullPassFragment`): every mod material is a `ModMaterials` copy of a ModAssets template, all of which carry
   it, and the game's hulls never do, so the game's ships, stations and asteroids draw without that code (a mobile GPU
   sizes a shader's registers for its heaviest path, its branches taken or not). No new keyword and no new variant (a
-  `shader_feature` set only on runtime materials would be stripped from builds). Wreck effects, the warp-in, decals,
-  liveries and the sun's gamma tint stay in both: they reach the game's hulls. Tests `ModHullLightingTests.
+  `shader_feature` set only on runtime materials would be stripped from builds). Tests `ModHullLightingTests.
   TheGameHullsVariantLeavesTheModFeaturesOut` (both variants compile), `ChorusLayersTests` (the Chorus, wave and lava
   materials carry `_GOF2_PBR`). Its gain is unmeasured: that needs a device.
+  **No discard in the game's hulls** (2026-11-30, phones: a `clip` anywhere in a shader costs tile GPUs their early depth
+  test, Apple's HSR, Mali's FPK, Adreno's LRZ, branch taken or not): the wreck burn and cut (`HullWreck.hlsl`) are in the
+  new `_GOF2_WRECK` variant alone (`multi_compile_local_fragment` in ForwardLit, DepthOnly and DepthNormals: it is only
+  set on runtime copies, `WreckBreakup.WreckVariant`, one per material, shared, used by the wreck pieces and the warp-in,
+  which puts the ship's own materials back once whole); decals and liveries under `_GOF2_PBR` (only kits have them, kit
+  parts are mod materials), a missing decal no longer `clip(-1)` but the copy's passes off (`ModShips.ApplyDecals`,
+  `SetShaderPassEnabled`); Chorus's shell push and dissolve (`ChorusIsShell`) compiled out without `_GOF2_PBR`, which
+  ForwardLit now declares for both stages and the ShadowCaster / DepthOnly / DepthNormals passes declare too (the game's
+  hulls' vertex shaders read no noise). `_GOF2_WRECK` doubles the forward and depth variants a build compiles (Hull ~290,
+  "Build times" in platforms.md). The sun's gamma path converts with URP Core's `FastLinearToSRGB` / `FastSRGBToLinear` under
+  `SHADER_API_MOBILE` (9 pow a pixel to 3; exact on PC). Environment reflections stay on (turning them off changes the
+  look). Unmeasured on a device.
 - **Sun/planets:** quads 1000 m from the camera, drawn at the far plane (`GoF2/Backdrop`; with the sky layers drawn by
   `BackdropPass` right after the skybox, LightMode `GoF2Backdrop`, so they are in the opaque texture the cloak and the shield
   bubble refract: in URP's transparent pass the cloak showed black over a planet); the sun at the texture's own
@@ -197,7 +241,7 @@ Research: `Reference/research/space_level_setup.md`, `space_backdrop.md` (+ `spa
   (`OrbitBuilder.AddObstacles`) the fighters turn away from; the player exists but inactive at the origin (an
   untargetable dead `Target`). Camera (`MenuCamera`, CutScene::process mode 2): fixed at (rnd(20000) − 20000, 0,
   rnd(60000) + 40000), yaw from −π/4 by dt·5e-5 (a turn every ~126 s), fov 0.92, near 200, far 200000; the station is
-  only in view for part of each turn. Remake: full-detail station; the stations are 1-5 km across (Tornard 57 reaches
+  only in view for part of each turn. Remake: LODs kept (full detail before 2026-11-30); the stations are 1-5 km across (Tornard 57 reaches
   3.4 km out in front), so a camera spot inside or against the hull backs straight out (along game +z) until it is clear
   by a third of the station's size, at least 800 m (for the nearest spots about half the stations; at most ~5 km out);
   no asteroid within 150 m of the camera, measured from its surface (the biggest reach 390 m from their centre, Void

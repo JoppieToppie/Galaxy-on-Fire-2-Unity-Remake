@@ -21,6 +21,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using UnityEngine;
 
 namespace GoF2Remake.Visuals
@@ -109,7 +110,11 @@ namespace GoF2Remake.Visuals
             return m;
         }
 
-        class Track { public Transform tr; public AnimationKey[][] pos = new AnimationKey[3][]; public AnimationKey[][] rot = new AnimationKey[3][]; public AnimationKey[][] scl = new AnimationKey[3][]; public float[] rotTimes; public Vector3 basePos; public Quaternion baseRot; public Vector3 baseScale; public AnimationKey[] extra, uv, uvY; public bool signedExtra, offsetExtra; public Renderer renderer; public MaterialPropertyBlock block; public int fadeMode; public int fadeProperty = ColorId; public Color baseColor; public int uvMode; public Vector4 baseST; public bool initialised; public Material own, from; }
+        class Track { public Transform tr; public AnimationKey[][] pos = new AnimationKey[3][]; public AnimationKey[][] rot = new AnimationKey[3][]; public AnimationKey[][] scl = new AnimationKey[3][]; public float[] rotTimes; public Vector3 basePos; public Quaternion baseRot; public Vector3 baseScale; public AnimationKey[] extra, uv, uvY; public bool signedExtra, offsetExtra; public Renderer renderer; public MaterialPropertyBlock block; public int fadeMode; public int fadeProperty = ColorId; public Color baseColor; public int uvMode; public Vector4 baseST; public bool initialised; public Material own, from;
+            // Where each channel's key search found its segment last frame (Eval's hint: pos 0-2, scl 3-5, extra 6, uv 7, uvY 8;
+            // -1 = keys out of order, searched from the start), the rotation times' (rotAt) and the per-key quaternions
+            // (KeyRotation at each rotTimes entry, made for headingFirst = rotKeysHeading).
+            public readonly int[] at = new int[9]; public int rotAt; public Quaternion[] rotKeys; public bool rotKeysHeading; }
         readonly List<Track> tracks = new List<Track>();
         float timeMs, lengthMs, extraMs;
 
@@ -134,6 +139,7 @@ namespace GoF2Remake.Visuals
                 {
                     if (c.keys == null || c.keys.Length == 0 || string.IsNullOrEmpty(c.target) || c.target.Length < 4) continue;
                     foreach (var key in c.keys) if (key.t > 0f) loadPoseMs = Mathf.Min(loadPoseMs, key.t);
+                    for (int i = 1; i < c.keys.Length; i++) if (c.keys[i].t < c.keys[i - 1].t) { Array.Fill(tk.at, -1); break; }   // (none of the game's files)
                     if (c.target == "extra") { tk.extra = c.keys; extraMs = Mathf.Max(extraMs, c.keys[c.keys.Length - 1].t); tk.signedExtra = IsSignedExtra(c.keys); tk.offsetExtra = IsOffsetExtra(c.keys); continue; }   // not in the length: the transform channels set it
                     // The UV scrolls set the length too: the burning stations' fire and smoke have no other keys.
                     if (c.target == "v5_0" || c.target == "v5_1")
@@ -299,18 +305,6 @@ namespace GoF2Remake.Visuals
             return false;
         }
 
-        /// <summary>Remake: 'part' stays at local x 'x' (its X keys dropped, its other channels still played): a part whose
-        /// keyed place is wrong in the remake (StationLevel: the Valkyrie hangar's v_hangar_battlestation_add_part32 / 33). False
-        /// when no track of this animation moves it (it is then only placed).</summary>
-        public bool PinLocalX(Transform part, float x)
-        {
-            if (part == null) return false;
-            part.localPosition = new Vector3(x, part.localPosition.y, part.localPosition.z);
-            foreach (var tk in tracks)
-                if (tk.tr == part) { tk.pos[0] = null; tk.basePos.x = x; return true; }
-            return false;
-        }
-
         /// <summary>Remake: 'part's keyed turn becomes a steady spin (Spin) at the same average rate: the keys' blend
         /// (a normalized lerp) isn't even, and a turn that isn't a whole step of the part's symmetry snaps back a little
         /// when the loop wraps (the Terran gate's light ring: 44 deg per loop on a 45 deg pattern). False when no track of
@@ -391,19 +385,21 @@ namespace GoF2Remake.Visuals
             return Mathf.Max(longest, Modding.ModFxPart.RestartAll(modParts));   // a mod weapon's sprites / models
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         static bool Finite(float f) => !float.IsNaN(f) && !float.IsInfinity(f) && Mathf.Abs(f) < 1e18f;
 
         /// <summary>Modified: Eval for a UV scroll channel, where a sawtooth's reset is one original frame long (the wreck's
         /// glow, sn_cargo_001_midorian_wrecked_glow_anim_add part0: 12.5 -> 0 over ~830 ms, then back to 12.5 in 33 ms). At the
         /// original's 30 fps that reset is a jump; interpolated at the remake's frame rate it showed as a quick scroll back, the
         /// loop visible (a player's report). A segment of at most a frame turning against the next one is taken as a jump.</summary>
-        static float EvalScroll(AnimationKey[] k, float t, float fallback)
+        static float EvalScroll(AnimationKey[] k, float t, float fallback, ref int hint)
         {
             if (k == null || k.Length == 0) return fallback;
             if (t <= k[0].t) return k[0].v;
-            for (int i = 1; i < k.Length; i++)
+            for (int i = SearchFrom(k, t, hint); i < k.Length; i++)
                 if (t <= k[i].t)
                 {
+                    if (hint >= 0) hint = i;
                     float span = k[i].t - k[i - 1].t;
                     if (span <= 0f) return k[i].v;
                     if (span <= 40f && i + 1 < k.Length)   // a key frame of the files' 30 fps (33.3 ms)
@@ -418,16 +414,31 @@ namespace GoF2Remake.Visuals
 
         static float Eval(AnimationKey[] k, float t, float fallback)
         {
+            int none = -1;
+            return Eval(k, t, fallback, ref none);
+        }
+
+        /// <summary>The key after 't' (the first with t &lt;= its time), searched from the last frame's ('hint', kept up to
+        /// date; -1 = from the start every time): the same key as a search from 1, the times being in order. Per channel
+        /// per animated part per frame, where the search from 1 walked the whole track.</summary>
+        static float Eval(AnimationKey[] k, float t, float fallback, ref int hint)
+        {
             if (k == null || k.Length == 0) return fallback;
             if (t <= k[0].t) return k[0].v;
-            for (int i = 1; i < k.Length; i++)
+            for (int i = SearchFrom(k, t, hint); i < k.Length; i++)
                 if (t <= k[i].t)
                 {
+                    if (hint >= 0) hint = i;
                     float span = k[i].t - k[i - 1].t;
                     return span <= 0f ? k[i].v : Mathf.Lerp(k[i - 1].v, k[i].v, (t - k[i - 1].t) / span);
                 }
             return k[k.Length - 1].v;
         }
+
+        /// <summary>Where Eval's search starts: the hint while every key before it is behind 't' (time went on), else 1
+        /// (time went back: a loop, a restart).</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        static int SearchFrom(AnimationKey[] k, float t, int hint) => hint > 1 && hint < k.Length && t > k[hint - 1].t ? hint : 1;
 
         Quaternion KeyRotation(Track tk, float t)
         {
@@ -446,13 +457,23 @@ namespace GoF2Remake.Visuals
         Quaternion RotationAt(Track tk, float t)
         {
             var times = tk.rotTimes;
-            if (times.Length == 1 || t <= times[0]) return KeyRotation(tk, times[0]);
-            if (t >= times[times.Length - 1]) return KeyRotation(tk, times[times.Length - 1]);
-            int i = 1;
+            // Each key's quaternion, worked out once (six Evals and three AngleAxis each, twice per frame before).
+            if (tk.rotKeys == null || tk.rotKeys.Length != times.Length || tk.rotKeysHeading != headingFirst)
+            {
+                tk.rotKeys = new Quaternion[times.Length];
+                for (int k = 0; k < times.Length; k++) tk.rotKeys[k] = KeyRotation(tk, times[k]);
+                tk.rotKeysHeading = headingFirst;
+            }
+            var keys = tk.rotKeys;
+            if (times.Length == 1 || t <= times[0]) return keys[0];
+            if (t >= times[times.Length - 1]) return keys[times.Length - 1];
+            // (searched on from last frame's key while the time goes on, as Eval; the times are in order, a SortedSet's)
+            int i = tk.rotAt > 1 && tk.rotAt < times.Length && t > times[tk.rotAt - 1] ? tk.rotAt : 1;
             while (t > times[i]) i++;
+            tk.rotAt = i;
             float t0 = times[i - 1], t1 = times[i];
-            var q0 = KeyRotation(tk, t0);
-            var q1 = KeyRotation(tk, t1);
+            var q0 = keys[i - 1];
+            var q1 = keys[i];
             float f = t1 > t0 ? (t - t0) / (t1 - t0) : 1f;
             var q = new Vector4(q0.x + (q1.x - q0.x) * f, q0.y + (q1.y - q0.y) * f, q0.z + (q1.z - q0.z) * f, q0.w + (q1.w - q0.w) * f);
             float len = q.magnitude;
@@ -476,9 +497,11 @@ namespace GoF2Remake.Visuals
         }
 
         /// <summary>ModelOrientationPostprocessor turned the vertices (-x, y, -z): offsets in the part's frame turn with them.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         static Vector3 ImportFlip(Vector3 v) => new Vector3(-v.x, v.y, -v.z);
 
         // A Vector3, not a float[]: this runs per animated part per frame (an array each was most of the flight's garbage).
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         static Vector3 Map(Vector3 src, AxisMap[] map) =>
             new Vector3(src[map[0].source] * map[0].sign, src[map[1].source] * map[1].sign, src[map[2].source] * map[2].sign);
 
@@ -520,29 +543,44 @@ namespace GoF2Remake.Visuals
         {
             foreach (var tk in tracks)
             {
-                if (tk.pos[0] != null || tk.pos[1] != null || tk.pos[2] != null)
+                bool hasPos = tk.pos[0] != null || tk.pos[1] != null || tk.pos[2] != null;
+                bool hasRot = tk.rot[0] != null || tk.rot[1] != null || tk.rot[2] != null;
+                if (hasPos || hasRot)
                 {
-                    var p = new Vector3(Eval(tk.pos[0], timeMs, 0), Eval(tk.pos[1], timeMs, 0), Eval(tk.pos[2], timeMs, 0));
-                    tk.tr.localPosition = tk.basePos + ImportFlip(Map(p, positionMap)) * metersPerUnit;
-                }
-                if (tk.rot[0] != null || tk.rot[1] != null || tk.rot[2] != null)
-                {
-                    // Modified: not a rotation that ends where its loop starts (a full turn, the remodelled Kothar hangar's
-                    // v_hangar_deep_science_anim_add rings): swung back it turned the other way on every other loop.
-                    float rt = pingPongRotation && loop && (Loops & 1) == 1 && !RotationLoopsWhole()
-                        ? Mathf.Clamp(loopStartMs, 0f, lengthMs - 1f) + lengthMs - timeMs : timeMs;
-                    tk.tr.localRotation = tk.baseRot * RotationAt(tk, rt);
+                    // Written only where it differs (a constant or held channel: no transform change every frame), both in
+                    // one call where both do.
+                    tk.tr.GetLocalPositionAndRotation(out var curPos, out var curRot);
+                    var pos = curPos;
+                    var rot = curRot;
+                    if (hasPos)
+                    {
+                        var p = new Vector3(Eval(tk.pos[0], timeMs, 0, ref tk.at[0]), Eval(tk.pos[1], timeMs, 0, ref tk.at[1]), Eval(tk.pos[2], timeMs, 0, ref tk.at[2]));
+                        pos = tk.basePos + ImportFlip(Map(p, positionMap)) * metersPerUnit;
+                    }
+                    if (hasRot)
+                    {
+                        // Modified: not a rotation that ends where its loop starts (a full turn, the remodelled Kothar hangar's
+                        // v_hangar_deep_science_anim_add rings): swung back it turned the other way on every other loop.
+                        float rt = pingPongRotation && loop && (Loops & 1) == 1 && !RotationLoopsWhole()
+                            ? Mathf.Clamp(loopStartMs, 0f, lengthMs - 1f) + lengthMs - timeMs : timeMs;
+                        rot = tk.baseRot * RotationAt(tk, rt);
+                    }
+                    bool posChanged = !pos.Equals(curPos), rotChanged = !rot.Equals(curRot);   // (exact, not the == tolerance)
+                    if (posChanged && rotChanged) tk.tr.SetLocalPositionAndRotation(pos, rot);
+                    else if (posChanged) tk.tr.localPosition = pos;
+                    else if (rotChanged) tk.tr.localRotation = rot;
                 }
                 if (tk.scl[0] != null || tk.scl[1] != null || tk.scl[2] != null)
                 {
                     // Scale keys are in the mesh's own (engine) axis order, not the Z-up layout of the position keys: the ship
                     // explosion's debris streak (explosion_debris_anim_add) stretches sclZ 45x along its length (engine Z) while it
                     // flies about as far; swapped, the 45x went across its width and every streak became a 2.9 km line.
-                    var v = new Vector3(Eval(tk.scl[0], timeMs, 1), Eval(tk.scl[1], timeMs, 1), Eval(tk.scl[2], timeMs, 1));
+                    var v = new Vector3(Eval(tk.scl[0], timeMs, 1, ref tk.at[3]), Eval(tk.scl[1], timeMs, 1, ref tk.at[4]), Eval(tk.scl[2], timeMs, 1, ref tk.at[5]));
                     // Modified: a part keyed with NaN / infinite scale (sn_cargo_001_midorian_wrecked part11) is shown at none:
                     // Unity refused the assignment with an error every frame (thousands in the Console at 91).
                     if (!Finite(v.x) || !Finite(v.y) || !Finite(v.z)) v = Vector3.zero;
-                    tk.tr.localScale = Vector3.Scale(tk.baseScale, v);
+                    var scale = Vector3.Scale(tk.baseScale, v);
+                    if (!scale.Equals(tk.tr.localScale)) tk.tr.localScale = scale;
                 }
                 // The UV scroll channels (v5_0 u, v5_1 v; 100 = one texture) run on every mesh, as the engine animates them
                 // (the burning stations' fire and smoke, plasma beams and streams, projectiles, gas clouds), the clamped
@@ -558,7 +596,7 @@ namespace GoF2Remake.Visuals
                     if (own == null) tk.renderer.GetPropertyBlock(tk.block);
                     if (tk.extra != null && applyMaterialChannels)
                     {
-                        float e = Eval(tk.extra, timeMs, 100f);
+                        float e = Eval(tk.extra, timeMs, 100f, ref tk.at[6]);
                         // A signed channel (IsSignedExtra) as the iOS build shows it: the colour byte wraps, so -100 is
                         // almost dark, it brightens toward 0 and is dark again at 0 exactly; an offset one (IsOffsetExtra)
                         // wraps past 100.
@@ -573,7 +611,7 @@ namespace GoF2Remake.Visuals
                     }
                     if (uvAnimated && tk.uvMode != 0)
                     {
-                        float u = tk.uv != null ? EvalScroll(tk.uv, timeMs, 0f) / 100f : 0f, v = tk.uvY != null ? EvalScroll(tk.uvY, timeMs, 0f) / 100f : 0f;
+                        float u = tk.uv != null ? EvalScroll(tk.uv, timeMs, 0f, ref tk.at[7]) / 100f : 0f, v = tk.uvY != null ? EvalScroll(tk.uvY, timeMs, 0f, ref tk.at[8]) / 100f : 0f;
                         // GoF2/SkyLayer subtracts _UVOffset; the Shader Graphs take _MainTex_ST the same way round.
                         var uvValue = tk.uvMode == 1 ? new Vector4(u, v, 0f, 0f) : new Vector4(tk.baseST.x, tk.baseST.y, tk.baseST.z - u, tk.baseST.w - v);
                         int uvId = tk.uvMode == 1 ? UVOffsetId : MainTexStId;

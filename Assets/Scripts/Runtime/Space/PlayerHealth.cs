@@ -75,7 +75,13 @@ namespace GoF2Remake.Flight
         EmergencyBubble bubble;
         // shield injector
         bool hasInjector, injecting;
+        // remake mods: the shield look (ShieldLook) for this shield item on this model
+        int shieldLookItem = -1;
+        /// <summary>The mounted shield item (-1: none): multiplayer shows its shield look on the other players' copies.</summary>
+        public int ShieldItem => shieldLookItem;
+        Transform shieldLookModel;
         int injectorCost = 30;
+        ItemData injectorItem;
         AudioSource injectorLoop;
         // gamma
         float gammaRate;
@@ -91,12 +97,13 @@ namespace GoF2Remake.Flight
             sfx.playOnAwake = false;
             sfx.spatialBlend = 0f;
 
-            int hull = Modding.ModShipKits.Armor(db.Ship(Session.ShipIndex), 100) + 40 * Session.ModLevel(0);   // Ship::getMaxHP: +40 per mod 0
+            int hull = Career.HullPoints(Modding.ModShipKits.Armor(db.Ship(Session.ShipIndex), 100) + 40 * Session.ModLevel(0));   // Ship::getMaxHP: +40 per mod 0 (remake: the career's Reinforced Hull, ship mastery)
             var shieldItem = Shop.FirstMounted(db, 9);
             var armorItem = Shop.FirstMounted(db, 10);
             var repair = Shop.FirstMounted(db, 15);
-            int shield = shieldItem != null ? shieldItem.Attr(18) : 0;
-            shieldRechargeMs = shieldItem != null ? shieldItem.Attr(19) : 0;
+            int shield = shieldItem != null ? Career.ShieldPoints(shieldItem.Attr(18)) : 0;   // remake: Shield Tuning, ship mastery
+            shieldLookItem = shieldItem != null ? shieldItem.index : -1; shieldLookModel = null;
+            shieldRechargeMs = shieldItem != null ? Career.ShieldRechargeMs(shieldItem.Attr(19)) : 0;   // remake: Shield Recharge
             int armor = armorItem != null ? armorItem.Attr(20) : 0;
             HasShield = shield > 0;
             HasArmor = armor > 0;
@@ -126,18 +133,32 @@ namespace GoF2Remake.Flight
             Target.SaveFromDeath = TryEmergency;
             EmergencyActive = false;
             var injector = Shop.FirstMounted(db, 43);
+            injectorItem = injector;
             if (injector != null) { hasInjector = true; injectorCost = injector.Attr(59, 30); }
             SetupGamma(db);
             SetupBlaze(db);
         }
 
         /// <summary>PlayerEgo::update's repair bot: hull +1 per 'hullMs', then armor +2 per 'armorMs' (the Mk II's 420 / 700 ms,
-        /// else 600 / 1000); the item details' per-second rows read it too (ItemInfo).</summary>
+        /// else 600 / 1000; remake: an item's repairHullMs / repairArmorMs in their place); the item details' per-second rows
+        /// read it too (ItemInfo).</summary>
         public static void RepairRates(ItemData repair, out float hullMs, out float armorMs)
         {
             bool mk2 = repair != null && repair.Look != 75;
             hullMs = mk2 ? 420f : 600f;
             armorMs = mk2 ? 700f : 1000f;
+            if (repair == null) return;
+            if (repair.Attr(ItemData.RepairHullMsAttr) > 0) hullMs = repair.Attr(ItemData.RepairHullMsAttr);
+            if (repair.Attr(ItemData.RepairArmorMsAttr) > 0) armorMs = repair.Attr(ItemData.RepairArmorMsAttr);
+        }
+
+        /// <summary>PlayerEgo::update's shield injector: + 0.15 a ms, at least 1 a frame, whole points; remake: an item's
+        /// injectorRate (shield points a second) adds exactly that instead. The crew's injector too (NpcShip).</summary>
+        public static float InjectorRefill(ItemData injector, float shield, float maxShield, float dtMs)
+        {
+            int rate = injector != null ? injector.Attr(ItemData.InjectorRateAttr) : 0;
+            if (rate <= 0) return Mathf.Min(maxShield, (int)(shield + Mathf.Max(dtMs * 0.15f, 1f)));
+            return Mathf.Min(maxShield, shield + dtMs * rate / 1000f);
         }
 
         /// <summary>Remake debug: the hull, shield and armor maxima, the shield recharge, the repair bots, the emergency system
@@ -150,12 +171,13 @@ namespace GoF2Remake.Flight
             float hullShare = Hp.maxHull > 0 ? (float)Hp.hull / Hp.maxHull : 1f;
             float shieldShare = Hp.maxShield > 0 ? Hp.shield / Hp.maxShield : 1f;
             float armorShare = Hp.maxArmor > 0 ? (float)Hp.armor / Hp.maxArmor : 1f;
-            int hull = Modding.ModShipKits.Armor(db.Ship(Session.ShipIndex), 100) + 40 * Session.ModLevel(0);
+            int hull = Career.HullPoints(Modding.ModShipKits.Armor(db.Ship(Session.ShipIndex), 100) + 40 * Session.ModLevel(0));
             var shieldItem = Shop.FirstMounted(db, 9);
             var armorItem = Shop.FirstMounted(db, 10);
             var repair = Shop.FirstMounted(db, 15);
-            int shield = shieldItem != null ? shieldItem.Attr(18) : 0;
-            shieldRechargeMs = shieldItem != null ? shieldItem.Attr(19) : 0;
+            int shield = shieldItem != null ? Career.ShieldPoints(shieldItem.Attr(18)) : 0;   // remake: Shield Tuning, ship mastery
+            shieldLookItem = shieldItem != null ? shieldItem.index : -1; shieldLookModel = null;
+            shieldRechargeMs = shieldItem != null ? Career.ShieldRechargeMs(shieldItem.Attr(19)) : 0;   // remake: Shield Recharge
             int armor = armorItem != null ? armorItem.Attr(20) : 0;
             HasShield = shield > 0;
             HasArmor = armor > 0;
@@ -173,6 +195,7 @@ namespace GoF2Remake.Flight
             if (emergency != null) { emergencyItem = emergency.index; emergencyLength = emergency.Attr(41, 10000); }
             var injector = Shop.FirstMounted(db, 43);
             hasInjector = injector != null;
+            injectorItem = injector;
             if (injector != null) injectorCost = injector.Attr(59, 30);
         }
 
@@ -205,6 +228,16 @@ namespace GoF2Remake.Flight
             bubble = EmergencyBubble.Show(assets, ship.visualModel != null ? ship.visualModel : transform,
                                           ship.visualModel != null ? ship.visualModel.GetComponentInChildren<Renderer>() : null);
             return true;
+        }
+
+        /// <summary>Remake mods: the ship's or the shield item's shield bubble (ShieldLook) on the model, again when the model or
+        /// the shield item changes.</summary>
+        void UpdateShieldLook()
+        {
+            var model = ship != null && ship.visualModel != null ? ship.visualModel : null;
+            if (model == shieldLookModel) return;
+            shieldLookModel = model;
+            if (model != null) ShieldLook.Attach(model, Modding.ModShieldLook.For(Session.ShipIndex, shieldLookItem), () => Hp.maxShield > 0 ? Hp.shield / Hp.maxShield : -1f);
         }
 
         void UpdateEmergency(float dtMs)
@@ -248,7 +281,7 @@ namespace GoF2Remake.Flight
             }
             if (Hp.shield < Hp.maxShield)
             {
-                Hp.shield = Mathf.Min(Hp.maxShield, (int)(Hp.shield + Mathf.Max(dtMs * 0.15f, 1f)));
+                Hp.shield = InjectorRefill(injectorItem, Hp.shield, Hp.maxShield, dtMs);
                 if (injectorLoop != null) injectorLoop.pitch = 0.8f + 0.4f * Hp.ShieldFraction;   // FMOD parameter 0 = the shield fraction
                 return;
             }
@@ -515,22 +548,29 @@ namespace GoF2Remake.Flight
             }
         }
 
-        void Update()
+        void Update() => Tick(Time.deltaTime * 1000f);
+
+        /// <summary>One frame: 'dtMs' of world time (Time.deltaTime, 0.3 of real time while the time extender runs).</summary>
+        internal void Tick(float dtMs)
         {
             if (Target == null) return;
-            float dtMs = Time.deltaTime * 1000f;
             ShieldHitMs = Mathf.Max(0f, ShieldHitMs - dtMs);
             for (int i = 0; i < 4; i++) ArcMs[i] = Mathf.Max(0f, ArcMs[i] - dtMs);
             if (Dead) { UpdateDeath(dtMs); return; }
 
+            UpdateShieldLook();
             Hp.vulnerable = !invulnerable;
-            UpdateEmergency(dtMs);
+            // MGame::OnUpdate 0x1acb60 gives PlayerEgo::update the player's dt (MGame+0x44, 0.7 dt under the time extender): the
+            // bubble (+0x30c), shield regen (+0x118), repair bot (+0x120 / +0x128) and injector run on it; gamma is Level::update's.
+            float playerMs = dtMs * TimeExtender.PlayerFactor;
+            UpdateEmergency(playerMs);
             UpdateGamma(dtMs);
-            Hp.RegenerateShield(dtMs * GoF2Remake.Flight.Overheat.Factor(GoF2Remake.Flight.Overheat.Slot.Shield), shieldRechargeMs);   // (remake: overheated, Overheat)
-            UpdateInjector(dtMs);
-            if (hasRepair) Hp.Repair(dtMs, repairHullMs, repairArmorMs);
-            if (hullRegen > 0f) Hp.RegenerateHull(dtMs, hullRegen);   // remake mods: the ship's own (ships.json "hullRegen")
+            Hp.RegenerateShield(playerMs * GoF2Remake.Flight.Overheat.Factor(GoF2Remake.Flight.Overheat.Slot.Shield), shieldRechargeMs);   // (remake: overheated, Overheat)
+            UpdateInjector(playerMs);
+            if (hasRepair) Hp.Repair(playerMs, repairHullMs, repairArmorMs);
+            if (hullRegen > 0f) Hp.RegenerateHull(playerMs, hullRegen);   // remake mods: the ship's own (ships.json "hullRegen")
             Target.hp = Hp.hull;
+            UpdateDamageSmoke();
 
             float combined = Hp.Combined;
             if (combined < lastCombined) OnHit();
@@ -604,6 +644,20 @@ namespace GoF2Remake.Flight
         }
 
         ShipBurn burn;
+
+        ShipSmoke smoke;
+        /// <summary>Remake (Settings.PlayerDamageSmoke): NpcShip.UpdateSmoke's rule on the player's hull, smoke and fire below a
+        /// third; the living particles burn out once it is repaired past it (or the option goes off).</summary>
+        void UpdateDamageSmoke()
+        {
+            bool low = Settings.PlayerDamageSmoke && Hp.maxHull > 0 && Hp.hull < 0.33f * Hp.maxHull;
+            if (smoke == null)
+            {
+                if (!low) return;
+                smoke = new ShipSmoke(transform, Database.Shared.Ship(Session.ShipIndex)?.smokePoints);
+            }
+            smoke.SetEmitting(low);
+        }
 
         void UpdateDeath(float dtMs)
         {

@@ -276,7 +276,9 @@ namespace GoF2Remake.UI
             var baseColour = label.resolvedStyle.color;
             if (baseColour.a <= 0f || baseColour.r + baseColour.g + baseColour.b <= 0f) baseColour = lastBase;
             else lastBase = baseColour;
-            var sb = new StringBuilder(letters.Count * 6);
+            var sb = textBuilder.Clear();
+            var tag = tagBuilder;
+            var end = endBuilder;
             string open = null, close = null;
             for (int i = 0; i < letters.Count; i++)
             {
@@ -289,7 +291,7 @@ namespace GoF2Remake.UI
                     if (close != null) sb.Append(close);
                     open = close = null;
                     var white = new Color(1f, 1f, 1f, Quantize(Mathf.Clamp01(age / FadeMs)));
-                    sb.Append("<color=#").Append(ColorUtility.ToHtmlStringRGBA(white)).Append("><sprite=\"").Append(IconAsset)
+                    sb.Append("<color=#").Append(Hex(white)).Append("><sprite=\"").Append(IconAsset)
                       .Append("\" name=\"").Append(l.sprite).Append("\" tint=1></color>");
                     continue;
                 }
@@ -308,9 +310,9 @@ namespace GoF2Remake.UI
                     if (l.shout && age > 0f && age < ShakeMs)
                         shake = Mathf.Round(ShakeEm * (1f - age / ShakeMs) * Mathf.Sin(age * 0.09f + i * 2.1f) * 100f) / 100f;
                 }
-                var tag = new StringBuilder();
-                var end = new StringBuilder();
-                if (!plain) tag.Append("<color=#").Append(ColorUtility.ToHtmlStringRGBA(colour)).Append('>');
+                tag.Clear();
+                end.Clear();
+                if (!plain) tag.Append("<color=#").Append(Hex(colour)).Append('>');
                 if (l.shout) { tag.Append("<size=").Append(ShoutSize.ToString("0")).Append("%><b>"); end.Insert(0, "</b></size>"); }
                 if (l.action) { tag.Append("<i>"); end.Insert(0, "</i>"); }
                 if (shake != 0f)
@@ -319,9 +321,9 @@ namespace GoF2Remake.UI
                     end.Insert(0, "</voffset>");
                 }
                 if (!plain) end.Append("</color>");
-                string t = tag.ToString();
-                if (t != open)
+                if (!Same(tag, open))
                 {
+                    string t = tag.ToString();
                     if (close != null) sb.Append(close);
                     sb.Append(t);
                     open = t;
@@ -335,6 +337,31 @@ namespace GoF2Remake.UI
         }
 
         static float Quantize(float v) => Mathf.Round(v * 16f) / 16f;
+
+        // Animate's builders and colour tags, reused (it runs every frame for every letter of an animated dialogue).
+        static readonly StringBuilder textBuilder = new StringBuilder(), tagBuilder = new StringBuilder(), endBuilder = new StringBuilder();
+        static readonly Dictionary<uint, string> hexCache = new Dictionary<uint, string>();
+
+        /// <summary>ColorUtility.ToHtmlStringRGBA, kept per colour as it rounds it to bytes (the letters' colours are
+        /// quantised, so a few hundred at most).</summary>
+        static string Hex(Color c)
+        {
+            static uint B(float v) => (uint)Mathf.Clamp(Mathf.RoundToInt(v * 255f), 0, 255);
+            uint key = B(c.r) << 24 | B(c.g) << 16 | B(c.b) << 8 | B(c.a);
+            if (hexCache.TryGetValue(key, out var hex)) return hex;
+            if (hexCache.Count > 4096) hexCache.Clear();
+            hex = ColorUtility.ToHtmlStringRGBA(c);
+            hexCache[key] = hex;
+            return hex;
+        }
+
+        /// <summary>The builder holds the same text as 's' (no string made to compare).</summary>
+        static bool Same(StringBuilder b, string s)
+        {
+            if (s == null || b.Length != s.Length) return false;
+            for (int i = 0; i < s.Length; i++) if (b[i] != s[i]) return false;
+            return true;
+        }
 
         // ---- icons ---------------------------------------------------------------------------------------------
 

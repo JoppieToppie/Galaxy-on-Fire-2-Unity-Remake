@@ -63,7 +63,7 @@ namespace GoF2Remake.Flight
         public static readonly InputAction Steer, Throttle, Brake, Boost, LevelOut, Roll, StrafeLeft, StrafeRight, DodgeLeft, DodgeRight, Drill,
             FirePrimary, FireSecondary, SwitchSecondary, UnlockTarget, Action, AutopilotMenu, ActionsMenu, Wingmen, KhadorDrive, FastForward,
             Camera, CockpitView, TurretView, AutoTurret, Cloak, TimeExtender, MouseSteering, Chat, ChatSend, ChatChannel, Screenshot,
-            HudToggle, MultiplayerWindow, DistressCall,
+            HudToggle, MultiplayerWindow, DistressCall, VoiceTalk, VoiceSquad,
             Thrust, StrafeAxis, Hover, Dampeners, FreeLookHold, Drift, TravelBoost,
             Device1, Device2, Device3,
             Headlights, RecordVideo, PrimaryGroup, ThrottleLever;
@@ -143,6 +143,12 @@ namespace GoF2Remake.Flight
             // Added last: the saved overrides are by action and binding index.
             MultiplayerWindow = Button("multiplayerWindow", () => X("ctlMultiplayerWindow", "Multiplayer window"), "<Keyboard>/n", null, null);
             DistressCall = Button("distressCall", () => X("ctlDistressCall", "Distress call (multiplayer)"), null, null, null);
+            // Remake multiplayer voice chat (NetVoice, Settings.VoiceMode): talk to the pilots nearby / to the squad, held (or
+            // pressed, in its toggle mode). P and O are free in every layout; no controller default (every button is taken):
+            // Options > Controls binds one, phones have the chat's mic buttons. Read from the devices (HeldNow): the station
+            // has no flight map.
+            VoiceTalk = Button("voiceTalk", () => X("ctlVoiceTalk", "Voice: talk (multiplayer)"), "<Keyboard>/p", null, null);
+            VoiceSquad = Button("voiceSquad", () => X("ctlVoiceSquad", "Voice: squad radio (multiplayer)"), "<Keyboard>/o", null, null);
             // Remake: the free flight's own rows (Settings.FlightStyle, FreeFlight; unbound in the original layout, which doesn't
             // read them), and free look while held (both styles).
             Thrust = Composite("thrust", () => X("ctlThrust", "Thrust"), InputActionType.Value, "Axis", "1DAxis",
@@ -587,6 +593,21 @@ namespace GoF2Remake.Flight
                 using (var controls = InputSystem.FindControls(b.effectivePath))
                     foreach (var c in controls)
                         if (c is ButtonControl button && button.wasPressedThisFrame) return true;
+            }
+            return false;
+        }
+
+        /// <summary>A control bound to 'action' is held down now, read from the devices themselves (works while the map is off,
+        /// in the station too: NetVoice's talk keys).</summary>
+        public static bool HeldNow(InputAction action)
+        {
+            if (action == null) return false;
+            foreach (var b in action.bindings)
+            {
+                if (b.isComposite || b.isPartOfComposite || string.IsNullOrEmpty(b.effectivePath)) continue;
+                using (var controls = InputSystem.FindControls(b.effectivePath))
+                    foreach (var c in controls)
+                        if (c is ButtonControl button && button.isPressed) return true;
             }
             return false;
         }

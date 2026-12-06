@@ -132,12 +132,13 @@ namespace GoF2Remake.World
         /// the orbit has no station to dock at (Level::collideStation, MGame::dockEvent), none in the autopilot menu
         /// (AutoPilotList / Hud::initHudMenu). Always 102-104, 109, 110, 132-134; Var Hastra (78) at index 0 / 1 (the prologue
         /// and the rescue); Luur (111) from 0x5e (after the evacuation, a wreck); Valkyrie (101) from 0x54 (gone with Alice
-        /// after the add-on). The alien orbit's rule (Status+0x78, the Void station gone at 43-83 and from 154) is Build's.</summary>
+        /// after the add-on; remake: back once the player rebuilt it, Data.Valkyrie). The alien orbit's rule (Status+0x78, the Void station gone at 43-83 and from 154) is Build's.</summary>
         public static bool IsEmptyOrbit(int station, int mission)
         {
             if (Session.CompletedWorld && IsRebuiltGinoya(station)) return false;   // remake multiplayer: intact and open
             if (System.Array.IndexOf(EmptyOrbits, station) >= 0) return true;
-            return (station == 78 && mission <= 1) || (station == 111 && mission > 0x5d) || (station == 101 && mission >= 0x54);
+            // Remake: the player's rebuilt Valkyrie stands again (Data.Valkyrie).
+            return (station == 78 && mission <= 1) || (station == 111 && mission > 0x5d) || (station == 101 && mission >= 0x54 && !Valkyrie.Rebuilt);
         }
 
         static readonly string[] SunTextures =
@@ -219,6 +220,7 @@ namespace GoF2Remake.World
             o.BuildStarSystem(db, sys);
             o.BuildLights();
             o.BuildAsteroidField();
+            if (!alien && sys != null) o.ApplyMod(Modding.ModWorld.SystemAsteroidsOf(sys.index), st);   // the system's field, then the orbit's own
             if (!alien) o.ApplyMod(Modding.ModWorld.OrbitOf(stationIndex), st);
             o.stationScale = OrbitScale.Chosen;
             // Coromesk (103): the Mining Plant at the origin from campaign 0x55 (TrafficSpecials.AddCampaignStatics; 0x87's level

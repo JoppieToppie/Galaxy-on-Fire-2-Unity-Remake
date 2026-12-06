@@ -321,6 +321,7 @@ energy cells.
 | `miningBeamLook` | 103 | Mining beam: the beam laser whose beam and impact it shows (9, 10, 11 or 228; default 228) |
 | `phaseCloak` | 104 | 1 = a cloak that also phases the ship through objects, shots and explosions while cloaked (see [Phase cloaks](#phase-cloaks)) |
 | `missiles` | 105 | 1 = a gun or turret whose shots are homing missiles (see [Missile turrets and salvos](#missile-turrets-and-salvos)) |
+| `seekNearest` | 203 | 1 = a homing weapon's shots home on the ship nearest each one, friend or foe (your wingmen too), instead of your lock; a tractor beam's hum loops while one flies (the beta's bra launchers, the base game's Exploding Bra) |
 | `salvoShots` | 106 | Shots fired side by side per trigger (default 1) |
 | `salvoCount` | 107 | Salvos per magazine: after the last one comes `reloadMs` (default 1) |
 | `salvoGapMs` | 108 | Time between the salvos of one magazine (ms) |
@@ -976,7 +977,7 @@ A list of entries, like items.json: `"id"` adds a ship, `"override"` changes one
 | `icon` | The shop icon, a PNG of 180 x 88 like the originals (the ship on the plate), or one of the game's (`"gof2:ship_028"`). None = the Phantom's (on a game model: that ship's). |
 | `mounts` | Where guns and exhausts sit, in game units from the ship's centre (x toward the pilot's left, y up, z forward): `slotType` 0 primary gun, 1 secondary, 2 turret (optional `"turretScale": 2.5` multiplies this mount's turret model size; 1 = default, 0.01–1000 supported; `"turretUp": [x, y, z]` is the way its base faces, in the same axes: `[0, 1, 0]` on top (the default), `[0, -1, 0]` under the hull (or `"upsideDown": true`), `[1, 0, 0]` / `[-1, 0, 0]` the left / right side, `[0, 0, 1]` the nose, or any slant; the Mod Builder sets it from the hull's surface where you place the turret), 3 engine exhaust (the flame and its particles; `turretAngles[0]` sizes the particles; `"glowColor": [r, g, b]` (0 to 1) colours that exhaust's flame and its exhaust particles; `"glowSize": [halfWidth, halfHeight, length]` (game units) makes the flame an ellipse of that size, its flared ring `length` behind the nozzle; `"glowShape"` gives it another outline in that box: `"round"` (the default), `"rounded"` (a rectangle with rounded corners), `"square"` (a square or, with a different half width and half height, a rectangle), `"hexagon"`, `"diamond"` or `"triangle"`). |
 | `hangarHeight` | How high its pivot sits above the hangar pad, in game units (the originals 140 to 400). A customizable ship's is measured from its build instead. |
-| `mounts` | Where guns and exhausts sit, in game units from the ship's centre (x right, y up, z forward): `slotType` 0 primary gun, 1 secondary, 2 turret (`"upsideDown": true` hangs it under the hull; `"builtIn": true`: the ship's own turret, no turret model of the game on it, the mounted turret item firing from this point; a customizable ship's primary / secondary mounts may also carry `"rotation"`, see [Customizable ships](#customizable-ships)), 3 engine exhaust (the flame and its particles; `turretAngles[0]` sizes the particles; `"glowColor": [r, g, b]` (0 to 1) colours that exhaust's flame and its exhaust particles; `"glowSize": [halfWidth, halfHeight, length]` (game units) makes the flame an ellipse of that size, its flared ring `length` behind the nozzle; `"glowShape"` gives it another outline in that box: `"round"` (the default), `"rounded"` (a rectangle with rounded corners), `"square"` (a square or, with a different half width and half height, a rectangle), `"hexagon"`, `"diamond"` or `"triangle"`; with `engineFx`, `"fxScale"` sizes that exhaust's effect and `"rotation"` turns the way it blows, as a weapon mount's below;
+| `mounts` | Where guns and exhausts sit, in game units from the ship's centre (x right, y up, z forward): `slotType` 0 primary gun, 1 secondary, 2 turret (`"upsideDown": true` hangs it under the hull; `"builtIn": true`: the ship's own turret, no turret model of the game on it, the mounted turret item firing from this point; a customizable ship's primary / secondary mounts may also carry `"rotation"`, see [Customizable ships](#customizable-ships)), 3 engine exhaust (the flame and its particles; `turretAngles[0]` sizes the particles; `"glowColor": [r, g, b]` (0 to 1) colours that exhaust's flame and its exhaust particles; `"glowSize": [halfWidth, halfHeight, length]` (game units) makes the flame an ellipse of that size, its flared ring `length` behind the nozzle; `"glowShape"` gives it another outline in that box: `"round"` (the default), `"rounded"` (a rectangle with rounded corners), `"square"` (a square or, with a different half width and half height, a rectangle), `"hexagon"`, `"diamond"` or `"triangle"`; `"rotation"` turns the nozzle (its glow, flame and particles, any exhaust style), as a weapon mount's below, for a nozzle that sits at an angle; with `engineFx`, `"fxScale"` sizes that exhaust's effect;
 `"outline": [x0, y0, x1, y1, ...]` the nozzle's shape seen from behind, game units around the mount, for the [exhaust
 styles](#exhaust-styles)), 4 manoeuvring jet (`"direction": [x, y, z]`, the way it blows in the same axes: a short jet fires whenever the ship strafes, rises, sinks or reverses against it, and with no input the jets blowing along the ship's drift fire to brake it, like EVERSPACE 2's lateral thrusters; only on the player's ship. Its colour is the hue of the `lateral thruster` colour slot, else of the flames' boost colour, at EVERSPACE 2's own brightness: a slot's `intensity` doesn't change it), 5 booster (a ship with engine flames: EVERSPACE 2's booster socket, its trail and light in `boostColor` while boosting; `"socketScale"` sizes them, as on an exhaust), 6 contrail point (EVERSPACE 2's wing-tip contrails: a white ribbon trailing from the point while boosting and flying nose first, `"socketScale"` its width and, below 1, its faintness; on every ship, `"es2Engine": { "contrails": false }` turns a ship's off), 7 headlight fixture (`"direction": [x, y, z]` the way it shines: a lens flare there while the player's headlights are on (the Headlights key, L), and materials named `Headlight` glow only then; the light itself is the player's one headlight at the nose, on any ship), 8 external docking hardpoint (`"rotation": [x, y, z]` in degrees; a ship needs this as well as an external role and a station attachment). |
 | `engineGlowRadius` | Size of the engine flame at each exhaust mount (game units, default 24); a mount's `glowSize` replaces it. |
@@ -1937,7 +1938,8 @@ New star systems and their stations. Both are lists: `"id"` adds one, `"override
 |---|---|
 | `id`, `name` | As for items. |
 | `race` | Who owns it: 0 Terran, 1 Vossk, 2 Nivelian, 3 Midorian, or a [mod's race](#races) (`"guild"` or `"mod_id:guild"`). It sets the hangars, bars, music, traffic, shops and the jumpgate (a mod's race: those of its `look`). |
-| `traffic` | `"mod"`: only the mods' ships fly here. No game freighters (the mods' freighters of the system's race take their place, or none), no pirate outposts or bosses, and the raiders are the system's `raiders`. Default: the game's traffic. |
+| `traffic` | `"mod"`: only the mods' ships fly here. No game freighters (the mods' freighters of the system's race take their place, or none), no pirate outposts or bosses, and the raiders are the system's `raiders`. `"none"`: nobody lives here, no ships fly in its orbits at all (no patrols, freighters, raiders, pirate events or encounters; ships your event graphs send still come). Default: the game's traffic. |
+| `asteroids` | The asteroid field of every orbit in the system, written like an orbit's `asteroids` (below): `{ "models": ["rocks/a.glb"], "materials": [...], "type": "ice", "ores": [...] }`, so your rocks are used without listing them on each station. A station's own `orbit.asteroids` still wins, field by field. |
 | `locals` | The races (the game's or mods') whose patrols fly here, e.g. `["guild", "allies"]`. Default: the system's `race`. |
 | `raiders` | The races (the game's or mods') that raid it, e.g. `["gang"]`. Default: the game's pick (pirates, or the system race's enemy). |
 | `pirateHeld` | `true`: pirates hold every station of the system (a station's `orbit` can say otherwise), see the orbit's `pirateHeld`. |
@@ -1956,6 +1958,11 @@ New star systems and their stations. Both are lists: `"id"` adds one, `"override
 | `spaceMusic`, `stationMusic`, `battleMusic` | A mod's track (see [Music](#music)); `battleMusic` one or three. |
 
 Changing a system (`"override"`): `name`, `security`, `visible`, `available`, `sky`, `sunTexture`, `sunColor`, `skybox`, `jumpgate`, the music, and `gates` (added to its routes; links original systems too).
+
+Events and missions can rename a station or a system too: the command `rename [players] <station | system> <number |
+mod_id:id> [new name]` from a graph's **Command** node (or a script's `game.command`), e.g. `rename @a station kepler:port
+Free Port Kepler`, after a faction takes it over or a vendor is bought out. The new name shows everywhere (the star map,
+the station, the autopilot, the missions) and is saved with the game; without a name the place gets its own back.
 
 Events and missions can also show or hide a system themselves: the `system` step (Show / hide a system), the graph's **Show /
 Hide System** node, or the command `system [players] <system> <show | hide | reset>` (the system by number, name or
@@ -2033,6 +2040,7 @@ by hand it looks like this:
 | `collision` | What ships bump into: `"box"` (default, the model's bounds), `"sphere"`, or `"none"`. The player's ship collides with your model's real shape (its meshes, except additive / glow materials); the box or sphere is what NPC fighters steer around. `"none"` turns both off. |
 | `volumes` | Instead of `collision`, your own shapes in game units around the station's centre: `[{ "box": [x, y, z, half x, half y, half z] }, { "sphere": [x, y, z, radius] }]`. Boxes stay axis-aligned, like the originals'. |
 | `interior` | The hangar and bar you see when docked: `"terran"`, `"vossk"`, `"nivelian"`, `"midorian"` (or 0-3). Default: those of its system's race. |
+| `race` | The station's own race, for a system where several races live: its Space Lounge's visitors and sellers are that race's, its hangar and bar too (unless `interior` says otherwise), and the star map shows its emblem beside the planet's name. A race word, 0-3, or a [mod's race](#races). Default: the system's race. |
 | `hangar`, `bar` | Your own hangar / bar room from `interiors.json` (see [Hangars and bars](#hangars-and-bars)): its id, or `"mod_id:interior_id"` for another mod's. `interior` still picks the race whose ships park there. |
 | `planetTexture` | Its own planet: a PNG with transparency (the round planet on a transparent background, its lit side as you like it; 512 x 512 is plenty). Seen big from its own orbit and small from the system's other orbits. Default: the game's texture `planet`. |
 | `planetSphere` | Its planet drawn as a lit 3D sphere in place of the flat picture, with one of EVERSPACE 2's planet looks: `{ "look": "es2Desert" \| "es2GasSmooth" \| "es2Gas" \| "es2Cratered" \| "es2Volcanic" \| "es2Ice" \| "es2Water" \| "es2Earthlike", "maps": { "surface", "normal", "surface2", "normal2", "capNormal", "capColour", "noise", "noise2", "clouds", "cloudsNormal": PNGs in your mod }, "atmosphere": [r, g, b], "colors": [[r, g, b], [r, g, b]], "variation": 0-1 }`. The maps are the ones the look's EVERSPACE 2 material uses, as they are. For the gas giants, `colors` are the two colours its bands go between (for `es2Volcanic`: its rock's and its lava's; `es2Ice`: its ice's; `es2Water`: its water's and its floes'; their clouds drift slowly) (linear, like EVERSPACE 2's: the smooth giant's Color and Color2, the banded one's SecondaryColor and BaseColor) and `variation` turns their hue, so planets sharing maps look different. The sun of its orbit lights it; with `atmosphere` it gets a glowing shell like EVERSPACE 2's, thickest round its edge, its colour turning toward the opposite hue where day meets night. With `"look": "chorus"` it is one of Chorus's planets, drawn by its own shader (the Chorus importer writes these from your copy): `"chorus": { "kind": "surface" | "cheap", "water", "clouds", "macroNormal", "macroThreshold", "roughnessConstant", "shadedSpecular", "simple", "srgb": [maps], "values": { Chorus's parameter: number | [r, g, b] } }`, the maps by role (surface: `terrainNormal`, `macroNormal`, `macroHeight`, `terrainHeight`, `grunge`, `curves`, `clouds`, `cloudsFlow`, `flowNoise`; cheap: `normal`, `diffuse`, `night`, `clouds`), `curves` an image whose rows are the planet's colour curves (elevation, atmosphere, rim); `"chorusAtmosphere": { "values" }` (map `atmosphereCurves`) its atmosphere shell. |
@@ -2124,6 +2132,7 @@ ahead of it; pitch up from the horizon.
 | `station` | `true` a station to dock at (also in an orbit the game keeps empty), `false` no station at all (an empty orbit: nothing to dock at, no station in the autopilot menu), `"nodock"` its model without docking (like the game's wrecked Luur). |
 | `jumpgate` | `true` the jumpgate stands in this orbit, `false` none. Default: in the system's gate orbit only. A gate here takes ships out through the routes; ships coming in through them still arrive in the system's gate orbit (`gateStation`), so keep the gate there. |
 | `jumpgatePosition` | `[x, y, z]`: where the jumpgate stands (the game's: 70 000-120 000 units out). |
+| `dockRange` | How close to the station (game units from its centre, 20 = 1 m) you must be for docking to take you in. Default 16000, or for a station with its own model its size plus 6000. |
 | `arrival` | `[x, y, z]`: where every arrival by travel comes in (a planet jump, the jumpgate, the Khador Drive, a wormhole), facing the station. Default: from the direction of the planet left behind, or the gate. |
 | `asteroids` | `false` no field (the autopilot's "Asteroid field" entry goes too), or `{ "count": 1-300, "centre": [x, y, z], "spread": units across (default 100000; the big ones in 0.6 of it), "type": "rock" \| "void" \| "ice" \| "magma", "ores": [items] }`. `ores` are item numbers or `"mod_id:id"`, or `{ "item": 157, "chance": 3 }` for a weight (default 1); without them the system's ores by distance, like the game's. The game's ores (154-164, 217) give their cores from class A asteroids. `"models": ["rocks/a.glb", ...]` (glTF / GLB files in the mod) draws the asteroids, one at random each, as big as the game's asteroid of that size, with `"materials"` like ships.json's; mining, ores and hits stay the game's. |
 | `fog` | `false` no fog, or `{ "color": [r, g, b] (0..1), "end": units }`: the haze some systems have (the game's end 50 000-150 000). |
@@ -2632,8 +2641,11 @@ mobile station too (the dock rides along). Its markers, beside `pad` and `camera
 Fields: `rise` (metres the take-off climbs first; default 14), `dockZone` `[right, up, forward]` half sizes in metres in the
 dock's own axes (default 196, 84, 196), `dockSound` / `undockSound` (the mod's own sounds by name, from its `sounds/`
 folder, played as the docking / take-off starts), `dust` (an image in the mod: the landing dust's 6 x 6 flipbook, frames
-row by row from the top, its grey the opacity; none without it). The dock lights the docking ship with EVERSPACE 2's
-two spotlights by itself. Hangar flights don't apply (`flights` is ignored).
+row by row from the top, its grey the opacity; none without it), `dockAnimation` / `takeOffAnimation` (default true;
+false: docking puts the ship straight on its pad and opens the station, launching puts it straight at `takeoff` facing
+`takeoff_ahead` and hands control back), `cameraFollowsShip` (default true; false: the dock's camera keeps looking at
+`camera_target` instead of turning toward the ship, for a view whose pad is out of sight). The dock lights the docking
+ship with EVERSPACE 2's two spotlights by itself. Hangar flights don't apply (`flights` is ignored).
 
 **Markers** can also be listed in `interiors.json` (`"markers": { "pad": [x, y, z], "parked_1": [x, y, z] }`, room metres;
 they win over the model's nodes of that name): the Mod Builder's Hangars & bars kind places them by clicking into the room. A
@@ -2649,6 +2661,7 @@ counts, so their rotation and size don't matter. Names are matched without case;
 | `camera` | **Required.** Where the camera is. It drifts a few metres around it, like the originals'. |
 | `camera_target` | Where the camera looks. Default: the pad. |
 | `parked_1`, `parked_2`, ... | Pads for other ships, which land and take off now and then (with the hangar flights option on). |
+| `route_1`, `route_2`, ... | Waypoints for the flights in and out: after the gate the ships pass them in order, then go to their pad (taking off, the same way back). Put them round walls and pillars the straight way would hit. The Mod Builder's room page places them ("+ Flight waypoint"). |
 | `gate`, `gate_out` | The middle of the opening to space (the forcefield) and a point outside it. Ships fly in and out through there; without these two, no flights. |
 | `light` | Where the main light comes from (it shines toward the pad). |
 
@@ -2669,7 +2682,8 @@ outside them now and then.
 | Field | |
 |---|---|
 | `id`, `type` | **Required.** The room's id, and `"hangar"` or `"bar"`. |
-| `model` | **Required.** The glTF / GLB file. Its own cameras and lights are left out. |
+| `model` | **Required.** The glTF / GLB file. Its own cameras are left out, and its lights too unless `lights` says. |
+| `lights` | `true` keeps the lamps placed in the model (Blender's glTF export, "Punctual Lights": point, spot and sun lights with their colour, strength and range), so a lamp lights the floor and the ships under it. A number instead of `true` multiplies their strength (Blender's watts often come out too bright or dim). No shadows; their range grows with `scale`. Keep the ranges short: each object takes at most about 8 lights. Default: left out. |
 | `scale` | Multiplies the model's size. Default 1. |
 | `materials` | Replace the model's materials on parts it names, like [ships.json's materials](#materials). |
 | `fov` | The camera's vertical field of view in degrees. Default: the originals' (hangar 46, bar 69). |
@@ -2682,6 +2696,8 @@ outside them now and then.
 | `flights` | Hangar: `false` turns the fly-in and take-off off for this room. |
 | `cruise` | Hangar: how high above the pad (metres) ships cross the room on their flights. Default 40. |
 | `gateSpan` | Hangar: `[low, high]`, the heights (metres) ships may fly through the gate at. Default: the gate's height ± 30. |
+| `visitorGlow` | Bar: a PNG in the mod drawn as the glow round the visitors, in place of its race's. Default: the race's. |
+| `visitorGlowColor` | Bar: `[r, g, b]` tinting the visitors' glow (its own or the race's). |
 
 A room that can't be read, or misses a required marker, says so in the Mods screen; the station then uses its race's room.
 
@@ -3472,6 +3488,9 @@ Put tracks in the mod's `music` folder (`.ogg`, `.wav` or `.mp3`):
   `Space_Battle_Medium`, `Space_Battle_Full`, `Space_Battle_Void` (fights), `Space_NoCombat_Void` (the main menu and the Void),
   `Space_NoCombat_Valkyrie`, `HomeBase_NoCombat`, `HomeBase_Station` (the Kaamo Club), `IntroAtmo_02`, `TimeShift_Start`,
   `Errkt_CutSeq_01`, `OutroSong_02b` (the ending), and the add-ons' tracks in `Assets/Audio/DLC_MUSIC` / `DLC2_MUSIC`.
+- **Several tracks for one**: put them in a folder named like the track (`music/Space_Terraner/calm1.ogg`,
+  `music/Space_Terraner/calm2.ogg`, ...). Each time the game starts that track it picks one of them at random, so one
+  song doesn't wear out. Works for replaced tracks and your own alike (`music/kepler_space/*.ogg`).
 - **Add a track**: any other name. The event graphs' **Play Music** node plays it (its **Mod track** field), so does
   `/music <name>`, and your systems and stations can use it as theirs:
 
@@ -3627,7 +3646,7 @@ model comes with everything it has: its textures, lights, engine glows, animatio
 | ships.json `model` | A new ship on a game ship's model: `"model": "gof2:ship_028_terran"`. It gets that ship's hardpoints (unless the entry has its own `mounts`), sits on the hangar pads like that ship (unless it gives `hangarHeight`) and uses its shop icon (unless it gives `icon`). Textures of its own go in `textures/ships/<ship id>/` (see [A new ship on a game model](#a-new-ship-on-a-game-model)). On an `override` it gives an original ship another ship's model. `modelLength`, `modelYaw` and the other model fields don't apply: the model is used as made. |
 | stations.json `model` | A station on any game model, at its own size unless `modelSize` is given: `"model": "gof2:station_078_midorian"`. |
 | items.json fx `turret` | A turret on any game model: `"turret": "gof2:turret_003_ship_mounted"` (a model without the turret's `pivot` / `*_gun` nodes turns as one piece), or `"turret": { "item": 48 }` for that game turret's model with its own muzzle and shot start. `scale` and `offset` work on both. |
-| items.json fx parts | A projectile, muzzle flash or impact on a game model: `{ "model": "gof2:rocket_002", "size": 300 }`; or another item's own part with `{ "item": 46 }` (see [Weapon effects](#weapon-effects)). Two props that aren't in the model list work here too: `"gof2:bra"` and `"gof2:beer"`, the bra and beer can that drift through the ending (see `Modding/Examples/exploding_bra`). |
+| items.json fx parts | A projectile, muzzle flash or impact on a game model: `{ "model": "gof2:rocket_002", "size": 300 }`; or another item's own part with `{ "item": 46 }` (see [Weapon effects](#weapon-effects)). Two props that aren't in the model list work here too: `"gof2:bra"` and `"gof2:beer"`, the bra and beer can that drift through the ending (the base game's Exploding Bra flies the bra). |
 | items.json / ships.json `icon` | One of the game's shop icons: `"icon": "gof2:item_046"`, `"icon": "gof2:ship_028"`. |
 
 The Mod Builder offers the same without typing names: **+ New ship on a game model** and **Game model…** on the Ship tab,
@@ -3690,7 +3709,6 @@ and read its files: every field carries a comment on what it does.
 | Example | What it shows |
 |---|---|
 | `plasma_arsenal` | [items.json](#itemsjson): a new weapon with its own bolts, flash, impact and shot sound, a new missile, a change to an original shield; texts per language (`text/de.json`); a preview image. |
-| `exploding_bra` | A weapon whose projectile is one of [the game's own models](#the-games-own-models) (`"gof2:bra"`): no 3D file. |
 | `courier_ships` | [ships.json](#shipsjson): two new ships on the game's models (sold by dealers and a lounge seller, a Default Economy price, kept out of NPC traffic) and a change to the Betty's hold. |
 | `warlord_fleet` | [npcships.json](#npc-ships-npcshipsjson): a pirate capital ship with turret hardpoints, escorts, loot and where it appears, and a pirate boss. |
 | `frontier_systems` | [systems.json and stations.json](#systemsjson-and-stationsjson): a system with its own sun and sky, a station with its own model, planet, hangar and bar ([interiors.json](#hangars-and-bars), GLBs with their markers), one built from the game's parts with a hand-laid orbit, and a [character](#characters). |

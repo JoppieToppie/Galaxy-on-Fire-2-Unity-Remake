@@ -27,7 +27,7 @@ namespace GoF2Remake.World
             get
             {
                 if (Player == null || db == null || !PlayerHull.PlayerShip || !ExternalDockClass) return false;
-                var mounts = db.MountsOf(Session.ShipIndex, 8);   // (a new list: asked last, the HUD's dock check runs every frame)
+                var mounts = db.MountsOf(Session.ShipIndex, 8);   // (cached per ship by Database.MountsOf: the HUD's dock check runs every frame)
                 return mounts != null && mounts.Count > 0;
             }
         }

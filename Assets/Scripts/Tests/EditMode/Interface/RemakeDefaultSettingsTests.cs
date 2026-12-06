@@ -132,7 +132,7 @@ namespace GoF2Remake.Tests
                 else OptionsCatalog.ResetPage(OptionPage.Gameplay);
                 Assert.AreEqual(Session.DifficultyExtreme, Session.Difficulty);
                 Assert.AreEqual(1, Settings.CurrentScopedExperience(false));
-                Assert.IsFalse(Settings.PirateEvents);
+                Assert.IsFalse(Settings.RandomEvents);
                 Assert.IsFalse(Settings.ShowStoryStep);
                 Assert.IsFalse(Settings.SpeedrunTimer);
                 Assert.IsFalse(Settings.SpeedrunLiveSplit);
