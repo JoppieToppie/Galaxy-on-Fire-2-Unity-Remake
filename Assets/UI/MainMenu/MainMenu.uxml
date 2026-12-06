@@ -10,11 +10,11 @@
             <ui:VisualElement name="mainColumn" class="main-column">
                 <ui:VisualElement name="mainButtons" class="main-buttons">
                     <ui:Button name="resumeButton" class="menu-button list-primary list-hero gof-semibold delay-1" />
-                    <ui:Button name="newGameButton" class="menu-button list-primary gof-semibold delay-2" />
+                    <ui:Button name="loadButton" class="menu-button list-primary gof-semibold delay-2" />
                     <ui:Button name="coopButton" class="menu-button list-primary gof-semibold delay-3" />
                     <ui:Button name="multiplayerButton" class="menu-button list-primary gof-semibold delay-4" />
                     <ui:VisualElement class="list-divider" picking-mode="Ignore" />
-                    <ui:Button name="loadButton" class="menu-button list-secondary gof-semibold delay-5" />
+                    <ui:Button name="newGameButton" class="menu-button list-secondary gof-semibold delay-5" />
                     <ui:Button name="optionsButton" class="menu-button list-secondary gof-semibold delay-6" />
                     <ui:Button name="extrasButton" class="menu-button list-secondary gof-semibold delay-7" />
                     <ui:Button name="debugButton" class="menu-button list-secondary gof-semibold delay-8" />
