@@ -283,7 +283,7 @@ namespace GoF2Remake.UI
         bool overview;
         float overviewT;
         Vector2 overviewMin, overviewMax;
-        float overviewZ;
+        float overviewNearZ, overviewFarZ;
         // Full Map and system zoom share the original base duration and selected animation multiplier.
         // Zoom clips retain their original 2.68 / 2.32 s duration and play only at 1x.
         const float OverviewMs = ZoomMs;
@@ -357,6 +357,7 @@ namespace GoF2Remake.UI
             RestoreScene();
             if (world != null) Destroy(world);
             if (runtimePanel != null) Destroy(runtimePanel);
+            if (containedSun != null) Destroy(containedSun);
             foreach (var o in gammaMade) if (o != null) Destroy(o);   // Modified: the map glow copies (GammaSun)
             if (Current == this) Current = null;
         }
@@ -453,9 +454,16 @@ namespace GoF2Remake.UI
                 if (autoCentre && selected >= 0 && suns[selected] != null && Project(suns[selected].position, out var sp))
                 {
                     // 1/30 of the offset per 60 Hz frame, applied frame-rate independently.
-                    var v = -(sp - PanelSize / 2f) / 30f;
-                    if (Mathf.Abs(v.x) <= 2f && Mathf.Abs(v.y) <= 2f) { autoCentre = false; centred = selected; }
-                    else pan += v * 30f * (1f - Mathf.Pow(29f / 30f, f));
+                    var v = sp - PanelSize / 2f;
+                    if (Mathf.Abs(v.x) <= 60f && Mathf.Abs(v.y) <= 60f) { autoCentre = false; centred = selected; }
+                    else
+                    {
+                        // A pixel is not a pan unit: the old gain grew as a mod sun approached the camera and
+                        // overshot at slow frame rates (#325). Ease the actual map-space offset instead.
+                        var at = suns[selected].localPosition;
+                        var to = new Vector2(at.x, at.y) / (20f * M) - start - pan;
+                        pan += to * (1f - Mathf.Pow(29f / 30f, f));
+                    }
                 }
                 else if (pointer < 0 && vel.sqrMagnitude > 0.25f)
                 {

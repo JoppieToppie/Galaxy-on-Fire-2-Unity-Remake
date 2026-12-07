@@ -16,6 +16,18 @@ namespace GoF2Remake.World
         const float M = OrbitLayout.MetersPerUnit;
 
         Color full;
+        Mesh ownedMesh;
+        Material ownedMaterial;
+
+        void OnDestroy() => ReleaseOwned();
+
+        void ReleaseOwned()
+        {
+            if (ownedMesh != null) Destroy(ownedMesh);
+            if (ownedMaterial != null) Destroy(ownedMaterial);
+            ownedMesh = null;
+            ownedMaterial = null;
+        }
 
         /// <summary>The sprites' strength, 0..1: an arrival from between the systems eases its fog in (Visuals.WarpSky).</summary>
         public void Fade(float amount)
@@ -27,6 +39,7 @@ namespace GoF2Remake.World
         public void Build(Material material, int count, float minSizeUnits, float maxSizeUnits, Color color,
                           float radiusUnits, float fadeOutStartUnits, float fadeInEndUnits, float nearFadeUnits = 0f)
         {
+            ReleaseOwned();   // a rebuilt field replaces its private GPU objects too
             float r = radiusUnits * M;
             var verts = new Vector3[count * 4];
             var uv = new Vector2[count * 4];
@@ -51,10 +64,12 @@ namespace GoF2Remake.World
             var mesh = new Mesh { name = name, vertices = verts, uv = uv, triangles = tris };
             mesh.SetUVs(1, corners);
             mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 1e7f);   // positions are rewritten in the shader
+            ownedMesh = mesh;
             GetComponent<MeshFilter>().sharedMesh = mesh;
 
             var mr = GetComponent<MeshRenderer>();
-            mr.sharedMaterial = material != null ? new Material(material) : null;
+            ownedMaterial = material != null ? new Material(material) : null;
+            mr.sharedMaterial = ownedMaterial;
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             mr.receiveShadows = false;
             if (mr.sharedMaterial == null) return;

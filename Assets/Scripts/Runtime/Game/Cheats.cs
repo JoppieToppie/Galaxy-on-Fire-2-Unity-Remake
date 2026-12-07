@@ -100,7 +100,7 @@ namespace GoF2Remake.Data
         /// <summary>Every system visible on the star map (Session.SystemVisible).</summary>
         public static void RevealAllSystems()
         {
-            if (Session.SystemVisible == null) return;
+            GalaxyMap.Visibility(Database.Shared); // also works before the map has been opened
             for (int i = 0; i < Session.SystemVisible.Length; i++) Session.SystemVisible[i] = true;
         }
 

@@ -63,5 +63,36 @@ namespace GoF2Remake.Tests
         void ForceScan() =>
             typeof(VrPanels).GetField("scanTimer", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
                 .SetValue(panels, 0f);
+
+        [Test]
+        public void DestroyedPanelSettingsReleaseTheirTextureMaterialAndQuad()
+        {
+            panels.Update();
+            var texture = panels.TextureOf(settings);
+            var material = screen.transform.GetChild(0).GetComponent<MeshRenderer>().sharedMaterial;
+            panels.Crop(settings, new Rect(0f, 0f, 0.5f, 1f));
+            Object.DestroyImmediate(map);
+            Object.DestroyImmediate(settings);
+            ForceScan();
+            panels.Update();
+            Assert.IsTrue(texture == null, "a destroyed panel must not keep a full-screen render texture allocated");
+            Assert.IsTrue(material == null, "its per-panel material is owned here too");
+            Assert.AreEqual(0, screen.transform.childCount, "no orphaned screen quad");
+        }
+
+        [Test]
+        public void ReleasingPanelsRestoresTheTargetAndRemovesAllOwnedObjects()
+        {
+            panels.Update();
+            var texture = panels.TextureOf(settings);
+            var material = screen.transform.GetChild(0).GetComponent<MeshRenderer>().sharedMaterial;
+            panels.Release();
+            Assert.IsNull(settings.targetTexture);
+            Assert.IsTrue(texture == null);
+            Assert.IsTrue(material == null);
+            Assert.AreEqual(0, screen.transform.childCount, "Release must be safe even while the screen itself stays alive");
+            Assert.DoesNotThrow(() => panels.Release(), "idempotent cleanup");
+        }
+
     }
 }

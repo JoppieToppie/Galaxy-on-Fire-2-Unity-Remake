@@ -77,6 +77,19 @@ namespace GoF2Remake.Tests
             var freighter = traffic.SpawnShip(new SpawnSpec { group = NpcGroup.Freighter, race = 0, ship = 12, freighter = true, position = at + new Vector3(0f, 5000f, 20000f) });
             var doomed = traffic.SpawnShip(new SpawnSpec { group = NpcGroup.Local, race = 0, ship = 2, position = at + new Vector3(0f, -5000f, 10000f) });
             var stunned = traffic.SpawnShip(new SpawnSpec { group = NpcGroup.Local, race = 1, ship = 6, position = at + new Vector3(5000f, 0f, 10000f) });
+            // A jumper is authored dead, then relaunched by Traffic.UpdateOrbit. Its original spawn flag must not
+            // kill the living copy when another runner reconstructs it.
+            var revived = traffic.SpawnShip(new SpawnSpec { group = NpcGroup.Jumper, race = 0, ship = 33,
+                position = at + new Vector3(0f, 10000f, 10000f), startsDead = true });
+            Assert.IsTrue(revived.Gone, "the authored jumper waits for its launch");
+            revived.Revive(revived.transform.position);
+            Assert.IsFalse(revived.Gone, "the jumper is now flying");
+            // This check isolates migration from a random battle or a jumper leaving between snapshot and adoption.
+            foreach (var npc in traffic.Ships)
+            {
+                npc.shootingEnabled = false;
+                if (npc.Spec.group == NpcGroup.Jumper) npc.frozen = true;
+            }
             traffic.ConnectPlayers();
             var crate = Crate.Spawn(level.Player.transform.position + level.Player.transform.forward * 200f, new[] { new ItemStack(1, 5) }, 0, 0);
             yield return Run(3f);   // their proxies spawned (NetOrbit's scan) and their first status written
@@ -97,6 +110,7 @@ namespace GoF2Remake.Tests
             float crateAge = crate.AgeMs;
             int livingBefore = traffic.Ships.Count(s => s != null && !s.Gone && s.Current == NpcShip.State.Fly && !string.IsNullOrEmpty(s.ModelPath));
             var stunnedProxy = proxies.First(p => p.BoundShip == stunned);
+            var revivedProxy = proxies.First(p => p.BoundShip == revived);
             var netCrate = Object.FindObjectsByType<NetCrate>().FirstOrDefault(c => c.IsSpawned);
             Assert.IsNotNull(netCrate, "the crate is shared");
             Assert.IsTrue(before.Values.Any(b => b.life == NetProxy.Dying || b.life == NetProxy.Dead), "a ship being destroyed");
@@ -124,6 +138,9 @@ namespace GoF2Remake.Tests
             int livingAfter = traffic.Ships.Count(s => s != null && !s.Gone && s.Current == NpcShip.State.Fly && !string.IsNullOrEmpty(s.ModelPath));
             Assert.AreEqual(livingBefore, livingAfter, "no ship more or less (the parts made again took the old proxies)");
             Assert.IsTrue(stunnedProxy.BoundShip != null && stunnedProxy.BoundShip.Hp.empDisabled, "still EMP-disabled");
+            Assert.IsTrue(revivedProxy.IsSpawned && revivedProxy.BoundShip != null && !revivedProxy.BoundShip.Gone,
+                "a relaunched jumper remains alive after adoption");
+            Assert.IsTrue(revived.Spec.startsDead, "adoption does not rewrite the original spawn plan");
             yield return Run(1f);   // the crate's takeover (NetCrate's update)
             Assert.IsTrue(netCrate.IsSpawned, "the crate is still there");
             Assert.IsTrue(crate != null && !crate.remote, "and is this game's own again");

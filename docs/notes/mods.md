@@ -183,6 +183,13 @@ how-to `Modding/ai/README.md`), the examples `Modding/Examples/plasma_arsenal` (
   from another device; `ModRegistry.Adopt` takes the save's number when free) and removes a missing mod's items (equipment,
   cargo, Kaamo storage, the parked ship refunded at the saved price; shop rows, bar sellers, records, blueprints, a Purchase
   mission dropped). Imports accept a modded number the save names (`ModSaves.Names`).
+  Hidden ship blueprint items carry their stable `mod:blueprint:id` key too: unlocks, invested materials and waiting ships
+  survive a reload. Crew hulls, mounted equipment and cargo follow the same remapping/refund rules. If a crew hull's mod
+  is disabled, its price is refunded, the pilot keeps their identity, skills and pay, and receives a bare Phantom; surviving
+  mounted gear moves into that pilot's hold and upgrades belonging to the missing hull are cleared.
+  Refund multiplication and totals use 64-bit credits with saturation at the credit limit; the legacy public `Fix`
+  return value remains an int capped at its maximum. Recorded mean prices widen before addition, so expensive mod
+  items cannot overflow into a negative saved price. An older already-invalid negative price remains a zero refund.
 - **Mod campaigns** (`ModCampaigns`, a mod's `campaign.json`: name, description, image, imageHover, showTitle, startStation,
   startShip, credits, equipment, cargo, standing, raceStanding (mods' races, mods-world.md "Mod races"), quest, galaxy
   mod | all, items mod | all, ships mod | all, trafficShips per race): a card after the three campaign cards, picked the same way (`MainMenu.RefreshModCampaigns` / `ModCard` /

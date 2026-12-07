@@ -5150,5 +5150,10 @@
   "saveEdValkyrie": "Fase di ricostruzione della Valkyrie",
   "saveEdKaamo": "Kaamo Club, Valkyrie e potenziamenti della nave",
   "saveEdBlueprints": "Progetti posseduti",
-  "saveEdSystems": "Sistemi sulla mappa stellare"
+  "saveEdSystems": "Sistemi sulla mappa stellare",
+  "mbNpcShips": "Navi PNG",
+  "mbNoNpcShips": "Nessuna nave PNG. Crea una nave capitale, un mercantile o un boss con uno scafo tuo o del gioco, oppure modifica una nave PNG esistente.",
+  "mbNewNpcShip": "+ Nuova nave PNG",
+  "mbChangeNpcShip": "Modifica una nave PNG del gioco",
+  "mbPickNpcShip": "Aggiungi una nave PNG a sinistra per iniziare a modificarla."
 }

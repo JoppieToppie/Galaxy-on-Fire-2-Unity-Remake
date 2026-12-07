@@ -104,8 +104,7 @@ namespace GoF2Remake.Data
                 Directory.CreateDirectory(Path.GetDirectoryName(path));
                 string tmp = path + ".tmp";
                 File.WriteAllText(tmp, JsonUtility.ToJson(bundle, true));
-                if (File.Exists(path)) File.Delete(path);
-                File.Move(tmp, path);
+                File.Move(tmp, path, true);
             }
             catch (Exception e) { return Fail("writing the file failed: " + e.Message, path); }
             Debug.Log($"SaveTransfer: {bundle.slots.Count} saves exported to {path}");

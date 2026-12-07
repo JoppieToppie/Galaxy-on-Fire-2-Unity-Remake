@@ -9,10 +9,12 @@ using System.Collections.Generic;
 using System.Linq;
 using GoF2Remake.Data;
 using GoF2Remake.Flight;
+using GoF2Remake.Flight;
 using GoF2Remake.World;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
+using UnityEngine.SceneManagement;
 
 namespace GoF2Remake.Tests
 {
@@ -38,48 +40,83 @@ namespace GoF2Remake.Tests
         public IEnumerator FreePlayOrbitAtFourTimes([ValueSource(nameof(FreePlayStations))] int station)
         {
             float before = Settings.StationScale;
+            float beforeTimeScale = Time.timeScale;
             try
             {
                 Settings.StationScale = Scale;
                 FreePlayAt(station);
                 Session.LaunchedFromStation = true;
-                yield return Load("Space");
+                yield return LoadBeforeFlight("Space");
                 yield return WaitFor(() => Find<SpaceLevel>() != null && Find<SpaceLevel>().Player != null, 60f, "the orbit");
                 var level = Find<SpaceLevel>();
                 Assert.IsTrue(level.Layout.Scaled, "the orbit is scaled");
                 Assert.AreEqual(Scale, OrbitScale.Factor);
                 if (level.Station != null) Assert.AreEqual(Scale, level.Station.transform.localScale.x, 0.01f, "the station drawn 4x");
-                yield return Run(4f);
                 AssertClear(level);
+                ResumeFlight(beforeTimeScale);
+                yield return Run(4f);
+                AssertPlayerClear(level);
             }
-            finally { Settings.StationScale = before; }
+            finally { Settings.StationScale = before; ResumeFlight(beforeTimeScale); }
         }
 
         [UnityTest, Category("Smoke")]
         public IEnumerator StoryStepAtFourTimes([ValueSource(nameof(Steps))] int step)
         {
             float before = Settings.StationScale;
+            float beforeTimeScale = Time.timeScale;
             try
             {
                 Settings.StationScale = Scale;
                 Session.ResetNewGame();
                 string scene = Story.StartAtMission(Database.Load(), step);
                 Assert.IsFalse(string.IsNullOrEmpty(scene), "a scene to load");
-                yield return Load(scene);
+                yield return LoadBeforeFlight(scene);
                 if (scene == "Space")
                 {
                     yield return WaitFor(() => Find<SpaceLevel>() != null && Find<SpaceLevel>().Player != null, 60f, "the story orbit");
-                    yield return Run(4f);
                     AssertClear(Find<SpaceLevel>());
+                    ResumeFlight(beforeTimeScale);
+                    yield return Run(4f);
+                    AssertPlayerClear(Find<SpaceLevel>());
                 }
                 else
                 {
                     yield return WaitFor(() => Find<StationLevel>() != null, 60f, "the station");
+                    ResumeFlight(beforeTimeScale);
                     yield return Run(4f);
                 }
                 Assert.GreaterOrEqual(Story.Index, Story.MissionSelectStart(step), "the story didn't fall back");
             }
-            finally { Settings.StationScale = before; }
+            finally { Settings.StationScale = before; ResumeFlight(beforeTimeScale); }
+        }
+
+        Navigation heldNavigation;
+        bool priorPauseMenuOpen;
+
+        IEnumerator LoadBeforeFlight(string scene)
+        {
+            // Navigation owns Time.timeScale and reapplies it each frame. Hold its pause control as soon as
+            // the new scene has completed Awake, before the first Update can move any of its ships.
+            void Hold(Scene loaded, LoadSceneMode mode)
+            {
+                var level = Find<SpaceLevel>();
+                if (level == null || level.Navigation == null) return;
+                heldNavigation = level.Navigation;
+                priorPauseMenuOpen = heldNavigation.PauseMenuOpen;
+                heldNavigation.PauseMenuOpen = true;
+                Time.timeScale = 0f;
+            }
+            SceneManager.sceneLoaded += Hold;
+            try { yield return Load(scene); }
+            finally { SceneManager.sceneLoaded -= Hold; }
+        }
+
+        void ResumeFlight(float timeScale)
+        {
+            if (heldNavigation != null) heldNavigation.PauseMenuOpen = priorPauseMenuOpen;
+            heldNavigation = null;
+            Time.timeScale = timeScale;
         }
 
         /// <summary>The station's volumes at its original size (they are scaled about the station at the origin).</summary>
@@ -89,17 +126,24 @@ namespace GoF2Remake.Tests
             return o != null ? CollisionVolume.Scaled(o.volumes, 1f / level.Layout.StationScale) : new List<CollisionVolume>();
         }
 
-        /// <summary>Neither the player nor a flying NPC inside the station's or a structure's volumes (docked ships, fixed
+        static void AssertPlayerClear(SpaceLevel level)
+        {
+            if (level == null || level.Player == null || (level.Docking != null && level.Docking.Busy)) return;
+            foreach (var o in Obstacle.All.Where(o => o != null && o.isActiveAndEnabled && (o.isStation || o.landmark)))
+                Assert.IsFalse(o.Touches(level.Player.transform.position, out _) && !o.cubeIsContact,
+                               $"the player is inside {o.name} (station {Session.StationIndex}, step {Story.Index})");
+        }
+
+        /// <summary>Neither the player nor a flying NPC starts inside the station's or a structure's volumes (docked ships, fixed
         /// objects and turrets aside).</summary>
         static void AssertClear(SpaceLevel level)
         {
             if (level == null || level.Player == null) return;
             var structures = Obstacle.All.Where(o => o != null && o.isActiveAndEnabled && (o.isStation || o.landmark)).ToList();
-            bool docked = level.Docking != null && level.Docking.Busy;
-            if (!docked)
-                foreach (var o in structures)
-                    Assert.IsFalse(o.Touches(level.Player.transform.position, out _) && !o.cubeIsContact,
-                                   $"the player starts inside {o.name} (station {Session.StationIndex}, step {Story.Index})");
+            AssertPlayerClear(level);
+            // Check live Setup transforms while simulation is paused. After four seconds the original AI can
+            // steer a clear spawn into a collision volume even at 1x; that is not a spawn-map regression.
+            Assert.AreEqual(0f, Time.timeScale, "spawn positions must be inspected before flight");
             var inside = new List<string>();
             foreach (var npc in Object.FindObjectsByType<NpcShip>())
             {

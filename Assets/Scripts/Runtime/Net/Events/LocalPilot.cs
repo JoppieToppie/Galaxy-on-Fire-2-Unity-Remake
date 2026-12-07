@@ -26,6 +26,28 @@ namespace GoF2Remake.Events
             if (station == null) station = Object.FindAnyObjectByType<World.StationLevel>();
         }
 
+        /// <summary>Incidental encounters wait until this pilot can safely receive their opening dialogue.</summary>
+        internal bool ReadyForEncounter
+        {
+            get
+            {
+                Find();
+                if (Flight.Navigation.InputHalted) return false;
+                if (space == null) return station != null && !station.PlayerDeparting;
+                if (space.Player == null || !space.LaunchCameraOver || space.Cutscene || space.WarpHolds
+                    || (space.Navigation != null && space.Navigation.Jumping)
+                    || (space.Docking != null && space.Docking.Busy)
+                    || (space.Mining != null && space.Mining.State != Flight.Mining.Phase.Idle)) return false;
+                if (space.Traffic == null) return false;
+                // HostileCount is a scanner/UI counter. Safety also matters without a scanner and before its next tick.
+                foreach (var ship in space.Traffic.Ships)
+                    if (ship != null && !ship.Gone && !ship.Inactive && !ship.Asleep
+                        && ship.Current != World.NpcShip.State.Dying && ship.Current != World.NpcShip.State.Dead
+                        && ship.Target != null && ship.Target.Alive && ship.Target.hostileToPlayer) return false;
+                return true;
+            }
+        }
+
         public ulong OwnerClientId => 0;
 
         /// <summary>The story's hero (speaker 0, Keith T. Maxwell): single player's %player%.</summary>

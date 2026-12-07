@@ -317,7 +317,7 @@ namespace GoF2Remake.Multiplayer
             if (index != null) Write(IndexPath, JsonUtility.ToJson(index, true));
         }
 
-        /// <summary>Through a temporary file, the previous version kept as .bak (a crash mid-write loses nothing).</summary>
+        /// <summary>Write a complete same-directory temporary file, retain the previous .bak, then replace the active path in one move.</summary>
         internal static bool Write(string path, string text)
         {
             try
@@ -325,8 +325,7 @@ namespace GoF2Remake.Multiplayer
                 string tmp = path + ".tmp";
                 File.WriteAllText(tmp, text);
                 if (File.Exists(path)) File.Copy(path, path + ".bak", true);
-                if (File.Exists(path)) File.Delete(path);
-                File.Move(tmp, path);
+                File.Move(tmp, path, true);
                 return true;
             }
             catch (Exception e) { Debug.LogError($"NetProfiles: writing {path} failed: {e.Message}"); return false; }

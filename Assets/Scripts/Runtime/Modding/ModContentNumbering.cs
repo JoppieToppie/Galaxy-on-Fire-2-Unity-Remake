@@ -353,6 +353,7 @@ namespace GoF2Remake.Modding
         public static string ItemKey(int index)
         {
             EnsureMapping();
+            if (deedAt.TryGetValue(index, out var blueprint)) return blueprint.DeedKey;
             return itemDefAt.TryGetValue(index, out var d) ? d.key : placeholderItems.TryGetValue(index, out var k) ? k : null;
         }
         /// <summary>A modded item whose mod isn't on (a placeholder: never sold, worth nothing).</summary>
@@ -364,6 +365,7 @@ namespace GoF2Remake.Modding
         {
             EnsureMapping();
             foreach (var kv in itemDefAt) yield return new KeyValuePair<int, string>(kv.Key, kv.Value.key);
+            foreach (var kv in deedAt) yield return new KeyValuePair<int, string>(kv.Key, kv.Value.DeedKey);
         }
     }
 }

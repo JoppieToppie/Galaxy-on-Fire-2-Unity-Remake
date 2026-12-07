@@ -192,12 +192,12 @@ namespace GoF2Remake.Data
         /// <summary>The sun's lens flare in flight (LensFlareView).</summary>
         public static bool LensFlare { get => GetBool("lensFlare", Default("lensFlare", 1f) > 0.5f); set => SetBool("lensFlare", value); }
         /// <summary>Remake: a mod sky's live shader where it has one (systems.json skybox "chorus": Chorus's sky drawn as its
-        /// game draws it, OrbitBuilder.SetChorusSky), else its baked panorama ("nebula"); from the next orbit. On from Medium up.
+        /// game draws it, OrbitBuilder.SetChorusSky), else its baked panorama ("nebula"); from the next orbit. On from Medium up except on Android (#404).
         /// Unset, it follows the detail distance (off at Low's), so a desktop player on Low still matches the Low preset.</summary>
         public static bool LiveSkies
         {
             // (unset: worked out on each read, not cached, as the detail distance can change after it)
-            get => defaultReads < 0 && PlayerPrefs.HasKey(Prefix + "liveSkies") ? GetBool("liveSkies", true) : Default("liveSkies", DetailDistance > 0 ? 1f : 0f) > 0.5f;
+            get => defaultReads < 0 && (PlayerPrefs.HasKey(Prefix + "liveSkies") || StagedNow && staged.ContainsKey("liveSkies")) ? GetBool("liveSkies", true) : Default("liveSkies", DetailDistance > 0 ? 1f : 0f) > 0.5f;
             set => SetBool("liveSkies", value);
         }
         /// <summary>Remake (2026-11-14, the user: "4 options. chorus enhanced on its own which is only a slight improvement whereas
@@ -253,6 +253,9 @@ namespace GoF2Remake.Data
             // iOS's Medium (its default): FXAA, one pass, for SMAA's three; MetalFX takes the edges on again as it upscales,
             // and the phones' screens are 430 - 460 ppi (2026-11-14, the user's "what can we do to improve performance for ios")
             if (key == "postAa" && preset == PresetMedium && IosDefaults) return PostAaFxaa;
+            // #404: the live sky costs ~677 ms on older Adreno 740 drivers, even on High. Use the baked sky on
+            // Android in every preset; the separate Live mod skies option remains available as an explicit choice.
+            if (key == "liveSkies" && AndroidDefaults) return 0f;
             return v;
         }
         /// <summary>The presets take MetalFX in FSR 1's place: iOS (IosDefaults, its tests' override too) and macOS players.</summary>

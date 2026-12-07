@@ -5150,5 +5150,10 @@
   "saveEdValkyrie": "Etap odbudowy Valkyrie",
   "saveEdKaamo": "Kaamo Club, Valkyrie i ulepszenia statku",
   "saveEdBlueprints": "Posiadane plany",
-  "saveEdSystems": "Systemy na mapie gwiezdnej"
+  "saveEdSystems": "Systemy na mapie gwiezdnej",
+  "mbNpcShips": "Statki NPC",
+  "mbNoNpcShips": "Nie ma jeszcze statków NPC. Stwórz okręt flagowy, frachtowiec lub bossa z własnym kadłubem albo kadłubem z gry, lub zmień istniejący statek NPC.",
+  "mbNewNpcShip": "+ Nowy statek NPC",
+  "mbChangeNpcShip": "Zmień statek NPC z gry",
+  "mbPickNpcShip": "Dodaj statek NPC po lewej, aby rozpocząć edycję."
 }

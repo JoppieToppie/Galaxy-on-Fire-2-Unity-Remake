@@ -5150,5 +5150,10 @@
   "saveEdValkyrie": "Étape de reconstruction de la Valkyrie",
   "saveEdKaamo": "Kaamo Club, Valkyrie et améliorations du vaisseau",
   "saveEdBlueprints": "Plans possédés",
-  "saveEdSystems": "Systèmes sur la carte stellaire"
+  "saveEdSystems": "Systèmes sur la carte stellaire",
+  "mbNpcShips": "Vaisseaux PNJ",
+  "mbNoNpcShips": "Aucun vaisseau PNJ. Créez un vaisseau capital, un cargo ou un boss avec votre propre coque ou une coque du jeu, ou modifiez un vaisseau PNJ existant.",
+  "mbNewNpcShip": "+ Nouveau vaisseau PNJ",
+  "mbChangeNpcShip": "Modifier un vaisseau PNJ du jeu",
+  "mbPickNpcShip": "Ajoutez un vaisseau PNJ à gauche pour commencer."
 }

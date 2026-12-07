@@ -98,10 +98,13 @@ namespace GoF2Remake.Tests
             bool god = Cheats.GodMode;
             try
             {
-                // 167 missions and encounters take over an hour (the user, 2026-11-30: "too long"): 15 a run, a
-                // different set each day (the day's number and the name's hash).
+                // Daily coverage samples 15 of the 131 bar missions. Audit batches can explicitly select the whole
+                // catalog below; encounter graphs have their own scene-appropriate fixture.
                 int day = (int)(System.DateTime.UtcNow - new System.DateTime(2026, 1, 1)).TotalDays;
-                var sample = Modding.BaseContentSource.Missions.OrderBy(n => Data.Contacts.StableHash(n + day)).Take(15).ToList();
+                var graphs = EventRunner.MissionGraphs();
+                // The base inventory also contains encounter/quest graphs; they are not docked bar missions.
+                var sample = graphs.Where(m => !m.builtIn && Modding.BaseContentSource.Missions.Contains(m.name))
+                    .Select(m => m.name).OrderBy(n => Data.Contacts.StableHash(n + day)).Take(15).ToList();
                 // GOF2_MISSION_SAMPLE="a,b": those missions instead (new ones checked at once, set in the Editor's process)
                 string only = System.Environment.GetEnvironmentVariable("GOF2_MISSION_SAMPLE");
                 if (!string.IsNullOrWhiteSpace(only)) sample = only.Split(',').Select(n => n.Trim()).Where(n => n.Length > 0).ToList();

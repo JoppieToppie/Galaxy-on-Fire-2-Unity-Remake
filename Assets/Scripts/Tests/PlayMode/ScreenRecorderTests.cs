@@ -32,9 +32,31 @@ namespace GoF2Remake.Tests
             ScreenRecorder.Install();
         }
 
+        static void CaptureInBatch()
+        {
+            // Batch test runners do not dispatch WaitForEndOfFrame. Exercise the recorder's real GPU/readback/encoder
+            // path at that boundary explicitly; an interactive player still uses its ordinary end-of-frame coroutine.
+            if (!Application.isBatchMode || !ScreenRecorder.Recording) return;
+            var recorder = Find<ScreenRecorder>();
+            Invoke(recorder, "Frame", Get<int>(recorder, "session"));
+        }
+
+        static IEnumerator RecordFor(float seconds)
+        {
+            float end = Time.realtimeSinceStartup + seconds;
+            while (Time.realtimeSinceStartup < end) { CaptureInBatch(); yield return null; }
+        }
+
         static void AssertMp4(string path)
         {
             Assert.IsTrue(File.Exists(path), path);
+            string evidence = System.Environment.GetEnvironmentVariable("GOF2_AUDIT_CAPTURE");
+            if (!string.IsNullOrEmpty(evidence))
+            {
+                string folder = Path.Combine(evidence, "recordings");
+                Directory.CreateDirectory(folder);
+                File.Copy(path, Path.Combine(folder, Path.GetFileName(path)), true);
+            }
             var head = new byte[8];
             using (var f = File.OpenRead(path)) f.Read(head, 0, 8);
             Assert.AreEqual("ftyp", Encoding.ASCII.GetString(head, 4, 4), "an MP4");
@@ -49,7 +71,7 @@ namespace GoF2Remake.Tests
             Assert.IsTrue(ScreenRecorder.Begin("test"));
             Assert.IsTrue(ScreenRecorder.Recording);
             string path = ScreenRecorder.CurrentPath;
-            yield return Run(2.5f);
+            yield return RecordFor(2.5f);
             ScreenRecorder.Stop();
             Assert.IsFalse(ScreenRecorder.Recording);
             AssertMp4(path);
@@ -71,7 +93,7 @@ namespace GoF2Remake.Tests
             {
                 Assert.IsTrue(ScreenRecorder.Begin("ffmpeg"));
                 string path = ScreenRecorder.CurrentPath;
-                yield return Run(2.5f);
+                yield return RecordFor(2.5f);
                 ScreenRecorder.Stop();
                 AssertMp4(path);
                 string text = Encoding.ASCII.GetString(File.ReadAllBytes(path));
@@ -96,7 +118,7 @@ namespace GoF2Remake.Tests
             {
                 Invoke(movie, "Play");
                 Assert.IsTrue(ScreenRecorder.Recording, "the take records");
-                yield return WaitFor(() => !movie.Playing, 10f, "the take's end");
+                yield return WaitFor(() => { CaptureInBatch(); return !movie.Playing; }, 10f, "the take's end");
                 Assert.IsFalse(ScreenRecorder.Recording, "the take's end stops it");
                 var clip = ClipLibrary.List().Single();
                 StringAssert.StartsWith("ambush_", clip.name);

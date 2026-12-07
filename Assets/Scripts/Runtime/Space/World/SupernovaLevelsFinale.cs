@@ -174,6 +174,9 @@ namespace GoF2Remake.World
             var hans = S(0);
             var valkyrie = S(1);
             var dock = level.Docking;
+            // These pauses start when the radio finishes, not when its shot begins (LevelScript::process 0x9a).
+            int waitLine = Step >= 1 && Step <= 6 ? Step : Step == 9 ? 7 : -1;
+            if (waitLine >= 0 && !Over(waitLine)) stepMs = 0f;
             switch (Step)
             {
                 case 0:
@@ -442,7 +445,9 @@ namespace GoF2Remake.World
                         cam.Rumble = 100f;
                         cam.RumbleAmplitude = 30;
                     }
-                    if (!Over(15) || stepMs <= 3000f) break;
+                    // The dialogue pause has its own clock; the explosion's timer keeps running while Keith speaks.
+                    if (!Over(15)) { stepMs = 0f; break; }
+                    if (stepMs <= 3000f || timerMs < 9000f) break;
                     beamOn = false;
                     // The beam (0x4a75 + 0x4a76 / 0x4a77) at the Valkyrie facing (0, 0, -1), up (0, 1, 0); never re-aimed.
                     beam = Scenery("sn_plasma_gun_fx_valkyrie_beam_anim_add", OrbitScale.Place(valkyrieAt), Quaternion.LookRotation(Dir(new Vector3(0, 0, -1)), Vector3.up), "Plasma beam");

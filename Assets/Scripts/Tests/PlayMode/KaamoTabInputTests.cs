@@ -113,10 +113,10 @@ namespace GoF2Remake.Tests
         [UnityTest]
         public IEnumerator KaamoNumericTabsFollowVisibleOrder()
         {
-            using (new SettingsScope<int>(() => Settings.KaamoVipMode, v => Settings.KaamoVipMode = v))
+            using (new SettingsScope<bool>(() => Settings.KaamoSpecialUiFeatures, v => Settings.KaamoSpecialUiFeatures = v))
             {
-                Settings.KaamoVipMode = Settings.KaamoVipCard;
                 FreePlayAt(KaamoClub.Station);
+                Settings.KaamoSpecialUiFeatures = true; // free storage UI tools are independent of the membership rule
                 Session.KaamoState = 3;
                 yield return Load("Station");
                 var menu = Find<StationMenu>();

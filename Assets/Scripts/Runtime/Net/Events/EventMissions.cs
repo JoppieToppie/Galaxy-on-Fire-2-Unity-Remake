@@ -535,6 +535,9 @@ namespace GoF2Remake.Events
         internal static void Ended(HashSet<ulong> team, string name, Outcome outcome)
         {
             if (team == null || !EventHost.ServerReady) return;
+            // The server finishes a graph once for the whole team, including a job the host did not take.
+            // Step 13 reads the crew count rather than each pilot's personal mission total.
+            if (outcome == Outcome.Success && CoopCampaign.Leader) CoopCampaign.CountCrewMission(0);
             string payload = name + US + ((int)outcome).ToString(CultureInfo.InvariantCulture);
             foreach (ulong id in team)
                 if (EventHost.Find(id) != null) EventHost.EventMission(id, false, payload);

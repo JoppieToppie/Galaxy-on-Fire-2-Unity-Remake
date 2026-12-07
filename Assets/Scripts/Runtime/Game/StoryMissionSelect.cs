@@ -205,7 +205,7 @@ namespace GoF2Remake.Data
             if (n == 135) Ensure(19, 86);                               // IMT Extract 1.3
             if (n == 139)
             {
-                bool vossk = Session.ShipIndex == 42 || (Session.ShipIndex < Shop.ShipRace.Length && Shop.ShipRace[Session.ShipIndex] == 1);
+                bool vossk = Session.ShipIndex == 42 || Shop.RaceOfShip(Session.ShipIndex) == 1;
                 if (!vossk) Session.ShipIndex = 42;
                 Ensure(29, 190);                                        // Signature: Vossk
             }

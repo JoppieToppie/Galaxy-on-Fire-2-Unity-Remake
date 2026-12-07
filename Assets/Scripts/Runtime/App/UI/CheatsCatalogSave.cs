@@ -113,6 +113,9 @@ namespace GoF2Remake.UI
             }
             cards.Add((X("saveEdBlueprints", "Blueprints owned"), blueprints));
 
+            // The map is lazy: Debug can be opened before the first star-map visit.
+            // Build the saved visibility state before reading or editing its rows.
+            GalaxyMap.Visibility(db);
             var systems = new List<OptionDef>();
             foreach (var sys in db.Systems)
             {

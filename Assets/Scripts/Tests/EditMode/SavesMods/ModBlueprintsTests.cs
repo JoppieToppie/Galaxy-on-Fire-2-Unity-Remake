@@ -111,6 +111,50 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void AShipBlueprintHasAStableSaveKey()
+        {
+            ModOn();
+            var db = Database.Load();
+            const string key = "t_bp:blueprint:yacht_bp";
+            int deed = ModContent.ItemIndexOf(key);
+            Assert.AreEqual(key, ModContent.ItemKey(deed));
+            var saved = new SaveData();
+            ModSaves.Record(saved, db);
+            Assert.AreEqual(key, saved.modKeys.Single(k => k.kind == "item" && k.index == deed).key);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ShipBlueprintProgressSurvivesSaveAndReload(bool produced)
+        {
+            ModOn();
+            var db = Database.Load();
+            int deed = ModContent.ItemIndexOf("t_bp:blueprint:yacht_bp");
+            Blueprints.Unlock(deed);
+            Blueprints.Invest(db, deed, 155, 1, 78, byPlayer: true);
+            if (produced) Blueprints.Produce(db, deed, 78);
+            var before = Blueprints.State(db, deed);
+            int spent = before.moneySpent, remaining = before.remaining[0];
+            Assert.IsTrue(SaveGame.Save(1));
+            Session.ResetNewGame();
+            ReloadRegistry();
+            Assert.IsTrue(SaveGame.Load(1));
+            Assert.IsTrue(Blueprints.IsUnlocked(deed), "loading must keep an active mod ship blueprint unlocked");
+            var after = Session.Blueprints.Single(b => b.item == deed);
+            Assert.AreEqual(spent, after.moneySpent);
+            Assert.AreEqual(remaining, after.remaining[0]);
+            Assert.AreEqual(produced ? 1 : 0, after.timesProduced);
+            if (produced)
+            {
+                var queued = Session.PendingProducts.Single(p => p.item == deed);
+                Assert.AreEqual(78, queued.station);
+                Assert.AreEqual(1, queued.quantity);
+                Assert.AreEqual(64, ModBlueprints.ShipOf(queued.item));
+            }
+            else Assert.AreEqual(1, after.playerUnits[0], "invested materials must remain withdrawable");
+        }
+
+        [Test]
         public void ASkinIsBuiltOnlyWhileFlyingItsShip()
         {
             ModOn();

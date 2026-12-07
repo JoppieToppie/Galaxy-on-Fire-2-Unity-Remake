@@ -168,7 +168,16 @@ namespace GoF2Remake.World
             foreach (var sh in All)
             {
                 var s = sh.ship;
-                if (s == null || !s.Target.Alive || s.Gone || sh.finished) continue;
+                if (s == null || s.Target == null || !s.Target.Alive || s.Gone)
+                {
+                    // A destroyed/despawned shuttle no longer reaches Undock. Its pad must not stay reserved forever.
+                    var port = sh.dockAt != null && sh.leg < sh.dockAt.Length ? sh.dockAt[sh.leg] : null;
+                    if (port != null && sh.taken >= 0) SpacePoints.Free(port, sh.taken);
+                    sh.taken = -1;
+                    sh.dockPhase = 0;
+                    continue;
+                }
+                if (sh.finished) continue;
                 var target = sh.points[sh.leg];
                 if (sh.waiting)
                 {

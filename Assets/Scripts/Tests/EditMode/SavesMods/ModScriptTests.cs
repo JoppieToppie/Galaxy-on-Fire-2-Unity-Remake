@@ -140,6 +140,10 @@ namespace GoF2Remake.Tests
         {
             var names = new HashSet<string>(new[] { "GoF2.Core", "GoF2.Game", "GoF2.Space", "GoF2.Net", "GoF2.App" }
                 .SelectMany(a => UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies().First(x => x.GetName().Name == a).GetTypes()).Select(t => t.Name));
+#if !UNITY_EDITOR_WIN && !UNITY_STANDALONE_WIN
+            // WinConsole is compiled only for Windows, but must stay denied on every platform.
+            names.Add("WinConsole");
+#endif
             var gone = ScriptAccess.DeniedGameNames.Where(n => !names.Contains(n)).ToList();
             Assert.IsEmpty(gone, "ScriptAccess.GameDenied names classes the game no longer has (renamed?): " + string.Join(", ", gone));
         }

@@ -186,8 +186,7 @@ namespace GoF2Remake.Data
                 Directory.CreateDirectory(Folder);
                 string path = PathOf(Route), temp = path + ".tmp";
                 File.WriteAllText(temp, run.Write(), new System.Text.UTF8Encoding(false));
-                if (File.Exists(path)) File.Delete(path);
-                File.Move(temp, path);
+                File.Move(temp, path, true);
             }
             catch (Exception e) { Debug.LogWarning("Speedrun: can't save the run: " + e.Message); }
             return pb;

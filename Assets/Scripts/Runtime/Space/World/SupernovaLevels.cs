@@ -420,7 +420,6 @@ namespace GoF2Remake.World
 
         float specterWake;
 
-        float bombMs;
 
         bool turned;
 

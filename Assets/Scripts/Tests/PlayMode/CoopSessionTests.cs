@@ -128,6 +128,32 @@ namespace GoF2Remake.Tests
         }
 
         [UnityTest]
+        public IEnumerator AQuickRehostWhilePausedOwnsTheNewNetworkObjects()
+        {
+            yield return Load("MainMenu");
+            NetGame.HostWantsCoop = false;
+            Assert.IsTrue(NetGame.StartHost(), NetGame.Status);
+            yield return WaitFor(() => NetPlayer.Local != null, 10f, "first host player");
+            var previous = Unity.Netcode.NetworkManager.Singleton;
+            Time.timeScale = 0f; // delayed destruction of the retired manager cannot finish in this paused menu
+            try
+            {
+                NetGame.ShutdownNow();
+                for (int i = 0; i < 2; i++) { Time.timeScale = 0f; yield return null; }
+                Assert.IsTrue(previous != null, "the previous manager still awaits delayed destruction");
+                Assert.IsTrue(NetGame.StartHost(), NetGame.Status);
+                Assert.AreNotSame(previous, Unity.Netcode.NetworkManager.Singleton);
+                Time.timeScale = 1f;
+                yield return Run(0.5f);
+                Assert.IsNotNull(NetPlayer.Local);
+                Assert.IsTrue(NetPlayer.Local.IsSpawned);
+                Assert.AreSame(Unity.Netcode.NetworkManager.Singleton, NetPlayer.Local.NetworkManager);
+                Assert.IsTrue(Unity.Netcode.NetworkManager.Singleton.IsListening);
+            }
+            finally { Time.timeScale = 1f; NetGame.ShutdownNow(); }
+        }
+
+        [UnityTest]
         public IEnumerator HostContinuesASaveSlot()
         {
             yield return Load("MainMenu");
@@ -141,6 +167,8 @@ namespace GoF2Remake.Tests
             Session.Economy = Economy.Default;
             Session.Credits = 123456;
             Session.PlaySeconds = 600f;
+            // Settle medals before saving: hosting changes Extreme to Normal and would otherwise pay a new bronze toast.
+            Achievements.Check(db);
             Assert.IsTrue(SaveGame.Save(3));
             Session.ResetNewGame();
 

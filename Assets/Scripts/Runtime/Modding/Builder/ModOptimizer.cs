@@ -335,8 +335,7 @@ namespace GoF2Remake.Modding
             if (output == null || output.Length >= w.bytes.Length) return;   // nothing smaller: the file stays
             string tmp = w.path + ".optimizing";
             File.WriteAllBytes(tmp, output);
-            File.Delete(w.path);
-            File.Move(tmp, w.path);
+            File.Move(tmp, w.path, true);
             w.after = output.LongLength;
         }
 

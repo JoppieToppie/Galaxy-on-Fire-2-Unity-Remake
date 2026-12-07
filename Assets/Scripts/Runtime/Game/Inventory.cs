@@ -34,6 +34,9 @@ namespace GoF2Remake.Data
         public List<ItemStack> items = new List<ItemStack>();   // Generator::getItemBuyList, in item index order
         public List<int> ships = new List<int>();               // Generator::getShipBuyList
         public List<Agent> agents = new List<Agent>();  // Generator::createAgents (the bar's visitors)
+        /// <summary>The bar has had its crew-offer roll. Old saves have false: they get one roll when eligible,
+        /// preserving the visitors already saved instead of waiting for this station to leave the recent stack.</summary>
+        public bool crewOfferChecked;
         /// <summary>Units of a row that cost nothing (Item::makeItem(amount, 0): step 67's mines from Cornelius; calcCargoPrices
         /// leaves a 0 price alone). Only the gifted units: a sold unit is priced as usual (in the original it joined the free
         /// row, an endless free-money loop). Bought first (Hangar.BuyPriceOf).</summary>

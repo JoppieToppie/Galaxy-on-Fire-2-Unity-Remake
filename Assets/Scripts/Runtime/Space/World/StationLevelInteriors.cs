@@ -60,6 +60,7 @@ namespace GoF2Remake.World
                 var m = r.sharedMaterial;
                 if (m == null || !r.name.StartsWith("hangar_nivelian_alt_alpha_add")) continue;
                 var c = new Material(m) { name = m.name + " (depth)" };
+                StationRoomMaterials.Own(room, c);
                 c.SetFloat("_ZWrite", 1f);
                 c.SetShaderPassEnabled("DepthOnly", true);
                 c.renderQueue = (int)RenderQueue.GeometryLast;   // after the pit under them, before the shadows (Transparent-10)
@@ -397,6 +398,7 @@ namespace GoF2Remake.World
                         foreach (var r in a.GetComponentsInChildren<Renderer>(true))
                         {
                             var m = r.material;   // its own copy: the room's other parts share the bar's material
+                            StationRoomMaterials.Own(room, m);
                             if (m.HasProperty("_Glow")) m.SetFloat("_Glow", MidorianPropGlow);
                         }
                         a.Hold(a.LengthMs);

@@ -75,7 +75,7 @@ namespace GoF2Remake.Data
             var ships = new List<StoredShip>();
             if (old.kaamoShips != null) foreach (var k in old.kaamoShips) if (k != null && !ships.Exists(x => x.ship == k.ship)) ships.Add(k);
             if (old.ship >= 0 && !ships.Exists(x => x.ship == old.ship))
-                ships.Add(new StoredShip(old.ship, old.ship < Shop.ShipRace.Length ? Shop.ShipRace[old.ship] : 0, new List<int>(old.shipMods ?? new List<int>())));
+                ships.Add(new StoredShip(old.ship, Math.Max(0, Shop.RaceOfShip(old.ship)), new List<int>(old.shipMods ?? new List<int>())));
             Session.KaamoState = 3;
             Session.KaamoVip = old.kaamoVip;   // remake: the VIP Card stays with the club
             Session.KaamoItems = items;

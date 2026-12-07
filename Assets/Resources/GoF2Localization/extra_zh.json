@@ -5150,5 +5150,10 @@
   "saveEdValkyrie": "Valkyrie 重建阶段",
   "saveEdKaamo": "卡莫俱乐部、Valkyrie 与飞船升级",
   "saveEdBlueprints": "拥有的蓝图",
-  "saveEdSystems": "星图上的星系"
+  "saveEdSystems": "星图上的星系",
+  "mbNpcShips": "NPC 舰船",
+  "mbNoNpcShips": "暂无 NPC 舰船。你可以新建主力舰、货船或 Boss 舰船，使用自制船体或原版船体；也可以修改游戏自带的 NPC 舰船。",
+  "mbNewNpcShip": "+ 新建 NPC 舰船",
+  "mbChangeNpcShip": "修改原版 NPC 舰船",
+  "mbPickNpcShip": "在左侧添加一艘 NPC 舰船以开始编辑。"
 }
