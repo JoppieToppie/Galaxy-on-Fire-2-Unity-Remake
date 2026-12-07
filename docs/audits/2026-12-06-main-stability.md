@@ -2,7 +2,7 @@
 
 The release comparison, upstream report review, complete automated suites and bounded desktop-player review are complete. The validated source fingerprint is `607881e9e69d83db8fcfe160cb917d2c8bef5caeeff5d6a1a5cd654075ac99bb`.
 
-All planned source comparisons, report triage, complete automated suites and bounded Linux player checks finished successfully. Temporary instrumentation and generated import changes were removed with the audited source fingerprint preserved. Device-specific reports remain open where the necessary hardware, save or configuration was unavailable. Nothing was pushed.
+All planned source comparisons, report triage, complete automated suites and bounded Linux player checks finished successfully. Temporary instrumentation and generated import changes were removed with the audited source fingerprint preserved. Device-specific reports remain open where the necessary hardware, save or configuration was unavailable. The validated implementation is commit 73b9f7bd5; publication to the origin fork was requested on 7 December. See the [full fix report](2026-12-07-main-stability-fix-report.md) for the source/test index, compatibility details and remaining limits.
 
 ## Scope and preservation
 
