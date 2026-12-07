@@ -1,5 +1,7 @@
 # Full fix report — main stability cleanup
 
+**Upstream port:** This branch applies the cleanup directly to upstream main 7f99dad68, excluding the fork’s 90 unrelated pre-existing changed paths. The implementation-round validation below belongs to the recorded fork source fingerprint; fresh upstream-port checks are recorded separately in [the port validation](2026-12-07-upstream-port-validation.md).
+
 Implementation: [73b9f7bd5](https://github.com/DuIslingr/Galaxy-on-Fire-2-Unity-Remake/commit/73b9f7bd5b5897c4b88e879a2acc4210d26bf7fd)
 
 Reviewed base: cd6bc7af2f259512cb0c3783ea5db3b20e3ca333
