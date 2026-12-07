@@ -789,7 +789,9 @@ namespace GoF2Remake.Tests
             // build keeps GLES3 to fall back to (the filter fields are ECMAScript regexes, matched as the Editor does).
             var apis = UnityEditor.PlayerSettings.GetGraphicsAPIs(UnityEditor.BuildTarget.Android);
             CollectionAssert.Contains(apis, UnityEngine.Rendering.GraphicsDeviceType.OpenGLES3);
-            var lists = UnityEditor.PlayerSettings.Android.androidVulkanDeviceFilterListAsset;
+            // PlayerSettings' getter reads the active build profile's snapshot (a Linux profile can predate
+            // this Android setting). Check the shipped filter asset independently of the current build target.
+            var lists = UnityEditor.AssetDatabase.LoadAssetAtPath<VulkanDeviceFilterLists>("Assets/Settings/VulkanDeviceFilters.asset");
             Assert.IsNotNull(lists);
             var deny = lists.vulkanDeviceDenyFilters.Single();
             bool Matches(string pattern, string value) => System.Text.RegularExpressions.Regex.IsMatch(value, pattern,
@@ -1037,6 +1039,47 @@ namespace GoF2Remake.Tests
             Assert.IsFalse(Settings.RebuiltPlanets || Settings.RemasteredEffects, "Cosmetic Experience Original: the graphics page's looks too");
             Assert.AreEqual(0, Settings.CurrentScopedExperience(true));
             Assert.AreEqual(0, Settings.CurrentScopedExperience(false));
+        }
+
+
+        [TestCase(Settings.PresetLow)]
+        [TestCase(Settings.PresetMedium)]
+        [TestCase(Settings.PresetHigh)]
+        [TestCase(Settings.PresetUltra)]
+        public void AndroidPresetsUseBakedSkiesWithoutRemovingTheManualChoice(int preset)
+        {
+            Settings.OverrideAndroidDefaults(true);
+            try
+            {
+                Settings.ApplyPreset(preset);
+                Assert.IsFalse(Settings.LiveSkies, "#404: even Medium/High can cost 677 ms per frame on older Adreno drivers");
+                Settings.LiveSkies = true;
+                Assert.IsTrue(Settings.LiveSkies, "the player may still choose the live shader");
+            }
+            finally { Settings.OverrideAndroidDefaults(null); }
+        }
+
+        [Test]
+        public void FirstLiveSkyChangeIsVisibleBeforeGraphicsApply()
+        {
+            Settings.OverrideAndroidDefaults(false);
+            Settings.OverrideIosDefaults(false);
+            try
+            {
+                Settings.Reset(new[] { "liveSkies" });
+                Settings.DetailDistance = 2;
+                Assert.IsTrue(Settings.LiveSkies);
+                Settings.BeginStaging();
+                using (Settings.ViewStaged())
+                {
+                    Settings.LiveSkies = false;
+                    Assert.IsFalse(Settings.LiveSkies, "the first change must show in the row before it has a PlayerPrefs key");
+                    using (Settings.ViewApplied()) Assert.IsTrue(Settings.LiveSkies, "still pending Apply");
+                }
+                Settings.ApplyStaged();
+                Assert.IsFalse(Settings.LiveSkies);
+            }
+            finally { Settings.EndStaging(); Settings.OverrideAndroidDefaults(null); Settings.OverrideIosDefaults(null); }
         }
 
     }

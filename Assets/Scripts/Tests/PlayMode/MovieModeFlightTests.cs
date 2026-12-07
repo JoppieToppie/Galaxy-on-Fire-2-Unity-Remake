@@ -58,7 +58,9 @@ namespace GoF2Remake.Tests
             var first = TakeShips()[0];
             Assert.AreEqual("Extra1", first.Target.displayName);
 
-            yield return new WaitForEndOfFrame();   // after FlightHud's LateUpdate placed the camera for this frame's clock
+            // The batch runner rejects WaitForEndOfFrame. Advance a frame, then run the actual late-camera hook.
+            yield return null;
+            movie.LateTick();
             timeline.CameraAt(Get<float>(movie, "clock"), out var p, out _, out float fov);
             Assert.Less(Vector3.Distance(cam.transform.position, OrbitScale.ToUnity(p)), 0.5f, "the camera on its keys");
             Assert.AreEqual(fov, cam.fieldOfView, 0.01f);
@@ -75,6 +77,31 @@ namespace GoF2Remake.Tests
             Assert.IsFalse(movie.Active);
             Assert.IsFalse(EventRunner.IsRunning("movie"), "leaving ends the take");
             Assert.AreEqual(1f, Time.timeScale);
+        }
+
+        [UnityTest]
+        public IEnumerator APlayingTakeClosesEvenIfItsCameraWasDestroyedFirst()
+        {
+            FreePlayAt(QuietStation);
+            Session.LaunchedFromStation = true;
+            yield return Load("Space");
+            yield return WaitFor(() => Find<SpaceLevel>() != null && Find<SpaceLevel>().LaunchCameraOver,
+                60f, "the movie orbit");
+            var hud = Find<FlightHud>();
+            var movie = Get<MovieMode>(hud, "movie");
+            typeof(MovieMode).GetField("movie", BindingFlags.NonPublic | BindingFlags.Static).SetValue(null,
+                new MovieTimeline { name = "teardown", length = 60f });
+            movie.Enter(Find<SpaceLevel>());
+            Invoke(movie, "Play");
+            Assert.IsTrue(movie.Playing);
+            Object.DestroyImmediate(Camera.main.gameObject); // force the teardown order that the full-suite scene unload exposed
+            Assert.DoesNotThrow(() => hud.enabled = false);
+            Assert.IsFalse(movie.Active);
+            Assert.IsFalse(movie.Playing);
+            Assert.IsFalse(FpsCounter.Suppressed);
+            yield return Load("MainMenu");
+            Assert.IsNotNull(Find<MainMenu>());
+            Assert.DoesNotThrow(() => Invoke(Find<MainMenu>(), "LoadLanguage", Settings.Language));
         }
 
         /// <summary>The menu's "No ship": the level's ship is out of the picture (unseen, held, not a target), a take without

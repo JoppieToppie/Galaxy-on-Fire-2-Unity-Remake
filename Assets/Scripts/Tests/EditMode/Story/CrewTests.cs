@@ -440,5 +440,52 @@ namespace GoF2Remake.Tests
                 for (int i = 0; i < 10; i++) Assert.IsFalse(string.IsNullOrEmpty(Crew.Line(m, kind, n => i % n)), kind);
             Assert.That(Crew.LineCount(Crew.Death), Is.GreaterThanOrEqualTo(8), "a bunch of last words");
         }
+
+        sealed class CrewRoll : System.Random
+        {
+            readonly bool offer;
+            public int Calls;
+            public CrewRoll(bool offer) { this.offer = offer; }
+            public override int Next(int maxValue) { Calls++; return offer ? 0 : maxValue - 1; }
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void CachedPreCrewLoungeGetsOneRecruitmentRollThatSurvivesSaveLoad(bool offer)
+        {
+            // A pre-update save already has its bar visitors. Keep its real offers and add the missing roll only once.
+            var mission = new Agent { station = 3, offer = AgentOffer.Mission, name = "Existing mission" };
+            var stock = new StationStock { station = 3 };
+            stock.agents.Add(mission);
+            stock.agents.Add(new Agent { station = 3, offer = AgentOffer.SmallTalk });
+            Session.RecentStations.Clear();
+            Session.RecentStations.Add(stock);
+            var rng = new CrewRoll(offer);
+            AgentGenerator.Rng = rng;
+            Shop.EnterStation(db, 3);
+            Assert.AreSame(mission, stock.agents[0], "never reroll the old mission or seller");
+            Assert.AreEqual(offer ? 1 : 0, stock.agents.Count(a => a.offer == AgentOffer.Crew));
+            int calls = rng.Calls;
+            Session.RecentStations[0] = UnityEngine.JsonUtility.FromJson<StationStock>(UnityEngine.JsonUtility.ToJson(stock));
+            Shop.EnterStation(db, 3);
+            Assert.AreEqual(calls, rng.Calls, "neither docking again nor saving/loading rolls again");
+        }
+
+        [Test]
+        public void CachedLoungeStillGetsItsCrewRollWhenTheRuleIsEnabledLater()
+        {
+            Settings.CrewRule = false;
+            var stock = new StationStock { station = 3 };
+            stock.agents.Add(new Agent { station = 3, offer = AgentOffer.SmallTalk });
+            Session.RecentStations.Clear();
+            Session.RecentStations.Add(stock);
+            AgentGenerator.Rng = new CrewRoll(true);
+            Shop.EnterStation(db, 3);
+            Assert.IsFalse(stock.agents.Any(a => a.offer == AgentOffer.Crew));
+            Settings.CrewRule = true;
+            Shop.EnterStation(db, 3);
+            Assert.AreEqual(1, stock.agents.Count(a => a.offer == AgentOffer.Crew));
+        }
+
     }
 }

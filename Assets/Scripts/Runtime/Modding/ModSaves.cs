@@ -29,7 +29,7 @@ namespace GoF2Remake.Modding
             foreach (var kv in ModContent.ActiveItemKeys())
             {
                 var it = db.Item(kv.Key);
-                s.modKeys.Add(new SaveModKey { kind = "item", key = kv.Value, index = kv.Key, price = it != null ? (it.minPrice + it.maxPrice) / 2 : 0 });
+                s.modKeys.Add(new SaveModKey { kind = "item", key = kv.Value, index = kv.Key, price = it != null ? (int)(((long)it.minPrice + it.maxPrice) / 2) : 0 });
             }
             foreach (var kv in ModContent.ActiveShipKeys())
                 s.modKeys.Add(new SaveModKey { kind = "ship", key = kv.Value, index = kv.Key, price = db.Ship(kv.Key)?.price ?? 0 });
@@ -48,7 +48,7 @@ namespace GoF2Remake.Modding
             return l;
         }
 
-        /// <summary>The save's item numbers put right for the mods on now (see the file comment). Returns the credits refunded.</summary>
+        /// <summary>The save's item numbers put right for the mods on now (see the file comment). Returns the refund capped to 32 bits for existing callers; the save receives the full 64-bit amount.</summary>
         public static int Fix(SaveData s)
         {
             int original = ModContent.OriginalItemCount;
@@ -67,7 +67,7 @@ namespace GoF2Remake.Modding
             bool Changed(int i) => i >= original && (!map.TryGetValue(i, out int n) ? ModContent.IsMissingItem(i) || ModContent.ItemKey(i) == null : n != i);
             int Map(int i) => i < original ? i : map.TryGetValue(i, out int n) ? n : ModContent.IsMissingItem(i) || ModContent.ItemKey(i) == null ? -1 : i;
 
-            int refund = 0;
+            long refund = 0;
             void Stacks(List<ItemStack> l, bool pay)
             {
                 if (l == null) return;
@@ -77,7 +77,7 @@ namespace GoF2Remake.Modding
                     if (st == null || !Changed(st.item)) continue;
                     int n = Map(st.item);
                     if (n >= 0) { st.item = n; continue; }
-                    if (pay && price.TryGetValue(st.item, out int p)) refund += p * Math.Max(1, st.amount);
+                    if (pay && price.TryGetValue(st.item, out int p)) refund = Session.SaturatingAdd(refund, (long)p * Math.Max(1, st.amount));
                     l.RemoveAt(i);
                 }
             }
@@ -105,6 +105,11 @@ namespace GoF2Remake.Modding
             Stacks(s.equipment, true);
             Stacks(s.cargo, true);
             Stacks(s.kaamoItems, true);
+            if (s.crew != null) foreach (var c in s.crew) if (c != null)
+            {
+                Stacks(c.equipment, true);
+                Stacks(c.cargo, true);
+            }
             if (s.kaamoShips != null) foreach (var k in s.kaamoShips) if (k != null) Stacks(k.equipment, true);
             Stacks(s.valkyrieItems, true);
             if (s.valkyrieShips != null) foreach (var k in s.valkyrieShips) if (k != null) Stacks(k.equipment, true);
@@ -129,11 +134,11 @@ namespace GoF2Remake.Modding
                 int n = Map(s.freelanceMission.good);
                 if (n >= 0) s.freelanceMission.good = n; else s.freelanceMission = new FreelanceMission();   // the goods are gone
             }
-            refund += FixShips(s);
+            refund = Session.SaturatingAdd(refund, FixShips(s));
             FixWorld(s);
-            s.credits += refund;
+            s.credits = Session.SaturatingAdd(s.credits, refund);
             if (refund > 0) UnityEngine.Debug.Log($"Mods: the save's items from mods that aren't on were removed, {refund} credits refunded");
-            return refund;
+            return (int)Math.Min(int.MaxValue, refund);
         }
 
         public const int FallbackShip = 10;   // the Phantom, a new game's ship
@@ -141,7 +146,7 @@ namespace GoF2Remake.Modding
         /// <summary>Ships: moved to their numbers now, or (their mod off) gone: the flown one becomes a Phantom (refunded, its
         /// equipment into the hold, mountable again at the station the save docks at), stored / parked ones are refunded,
         /// dealer rows and bar sellers dropped.</summary>
-        static int FixShips(SaveData s)
+        static long FixShips(SaveData s)
         {
             int original = ModContent.OriginalShipCount;
             var map = new Dictionary<int, int>();
@@ -157,7 +162,7 @@ namespace GoF2Remake.Modding
             bool Changed(int i) => i >= original && (!map.TryGetValue(i, out int n) ? !ModContent.IsModShip(i) : n != i);
             int Map(int i) => i < original ? i : map.TryGetValue(i, out int n) ? n : ModContent.IsModShip(i) ? i : -1;
             int Price(int i) => price.TryGetValue(i, out int p) ? p : 0;
-            int refund = 0;
+            long refund = 0;
             if (Changed(s.ship))
             {
                 int n = Map(s.ship);
@@ -173,6 +178,22 @@ namespace GoF2Remake.Modding
                     s.shipMods = new List<int>();
                 }
             }
+            if (s.crew != null)
+                foreach (var c in s.crew)
+                {
+                    if (c == null || !Changed(c.ship)) continue;
+                    int n = Map(c.ship);
+                    if (n >= 0) c.ship = n;
+                    else
+                    {
+                        refund += Price(c.ship);
+                        c.ship = FallbackShip;
+                        c.mods = new List<int>();
+                        c.cargo ??= new List<ItemStack>();
+                        if (c.equipment != null) c.cargo.AddRange(c.equipment);
+                        c.equipment = new List<ItemStack>();
+                    }
+                }
             foreach (var stored in new[] { s.kaamoShips, s.valkyrieShips })   // (remake: the Valkyrie's own too)
                 if (stored != null)
                     for (int i = stored.Count - 1; i >= 0; i--)

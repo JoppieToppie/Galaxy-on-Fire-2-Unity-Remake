@@ -380,10 +380,6 @@ namespace GoF2Remake.World
             Modding.ModShips.ModelsChanged -= OnModShipModels;
             if (dofProfile != null) Destroy(dofProfile);
             if (customGlow != null) Destroy(customGlow);
-            var copies = new HashSet<Material>();
-            foreach (var (_, _, matte) in roomHighlights) foreach (var m in matte) copies.Add(m);
-            foreach (var (_, lit, _) in roomHighlights) foreach (var m in lit) copies.Remove(m);
-            foreach (var m in copies) if (m != null) Destroy(m);
         }
 
         // ---- depth of field (remake option "Hangar depth of field", Settings.HangarDepthOfField) ---------------------------

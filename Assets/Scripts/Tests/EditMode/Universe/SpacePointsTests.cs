@@ -114,5 +114,37 @@ namespace GoF2Remake.Tests
                 Object.DestroyImmediate(b);
             }
         }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void AShuttleThatDisappearsReleasesItsReservedPad(bool destroyed)
+        {
+            var port = new GameObject("reserved shuttle pad");
+            var ship = new GameObject("shuttle");
+            ship.SetActive(false);
+            try
+            {
+                var npc = ship.AddComponent<GoF2Remake.World.NpcShip>();
+                var route = new GoF2Remake.World.ShuttleRoutes();
+                var shuttle = new GoF2Remake.World.ShuttleRoutes.Shuttle
+                {
+                    ship = npc, dockAt = new[] { port.transform }, taken = 0,
+                };
+                route.Add(shuttle);
+                SpacePoints.Take(port.transform, 0);
+                Assert.IsTrue(SpacePoints.IsTaken(port.transform, 0));
+                if (destroyed) Object.DestroyImmediate(ship);
+                route.Update(16f);
+                Assert.IsFalse(SpacePoints.IsTaken(port.transform, 0), "another ship must be able to dock after this one is gone");
+                Assert.AreEqual(-1, shuttle.taken);
+            }
+            finally
+            {
+                SpacePoints.Free(port.transform, 0);
+                Object.DestroyImmediate(port);
+                if (ship != null) Object.DestroyImmediate(ship);
+            }
+        }
+
     }
 }

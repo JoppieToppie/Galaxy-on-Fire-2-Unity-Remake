@@ -25,6 +25,7 @@ namespace GoF2Remake.World
             public TurretCore core;
             public TurretTargeting picking;
             public AudioClip shot;
+            public AudioSource loop;
             public bool collector;
         }
 
@@ -57,6 +58,15 @@ namespace GoF2Remake.World
                 core.Host = ship.transform;   // no shots through its own ship (LineOfFire)
                 set ??= new NpcMountedTurrets(ship);
                 var t = new Mounted { core = core, collector = item.categoryId == 35, shot = fx != null && fx.shot != null ? fx.Shot : null };
+                if (!t.collector && fx != null && fx.shotLoops && t.shot != null)
+                {
+                    // Turret clips marked as loops must not be layered once per projectile (crew pilots use this path).
+                    t.loop = core.Root.gameObject.AddComponent<AudioSource>();
+                    t.loop.playOnAwake = false;
+                    t.loop.loop = true;
+                    t.loop.spatialBlend = 0f;
+                    t.loop.clip = Modding.ModSounds.Get(t.shot);
+                }
                 set.turrets.Add(t);
                 set.Items.Add(item.index);
                 if (!core.Valid || core.Gun == null) continue;
@@ -84,6 +94,7 @@ namespace GoF2Remake.World
             foreach (var t in turrets)
             {
                 var core = t.core;
+                if (t.loop != null && (!armed || !core.Valid || core.Gun == null)) t.loop.Stop();
                 if (!core.Valid || t.collector || core.Gun == null) continue;
                 core.SinceShotMs += dtMs;
                 Target target = null;
@@ -94,9 +105,18 @@ namespace GoF2Remake.World
                     {
                         bool aligned = core.StepToward(t.picking.LeadPoint(target, core.GunPosition, core.Gun.speedUnitsPerMs, core.Gun.lifetimeMs), dtMs);
                         if (core.Aim.LimitHit) t.picking.LimitHit(dtMs);
-                        else if (aligned && core.Fire(target) >= 0) Sfx.PlayAt(t.shot, core.GunPosition, 0.6f);
+                        else if (aligned && core.Fire(target) >= 0)
+                        {
+                            if (t.loop != null) { if (!t.loop.isPlaying) t.loop.Play(); }
+                            else ShotVoices.PlayAt(t.shot, core.GunPosition, 0.6f);
+                        }
                         else if (aligned && core.Blocked) t.picking.LimitHit(dtMs);   // its own hull in the way: another target
                     }
+                }
+                if (t.loop != null && t.loop.isPlaying)
+                {
+                    if (core.SinceShotMs > 500f) t.loop.Stop(); // same release tail as the player's turret
+                    else Sfx.Place(t.loop, core.GunPosition, 0.6f);
                 }
                 core.SetAnimating(core.RecentlyFired);
                 var homing = core.Gun.missiles && target != null && target.Alive && !target.cloaked ? target : null;
@@ -107,7 +127,11 @@ namespace GoF2Remake.World
         /// <summary>Its shots and effects go (the ship died or was put away).</summary>
         public void HideAll()
         {
-            foreach (var t in turrets) t.core.Rig?.HideAll();
+            foreach (var t in turrets)
+            {
+                t.core.Rig?.HideAll();
+                if (t.loop != null) t.loop.Stop();
+            }
         }
 
         /// <summary>A multiplayer copy (NetProxy) shows the turret items: "ship:item,item" (empty = none).</summary>

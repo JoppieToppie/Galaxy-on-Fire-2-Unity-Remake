@@ -31,6 +31,82 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void RecordingAnExpensiveItemDoesNotOverflowItsAveragePrice()
+        {
+            ModOn();
+            var db = Database.Load();
+            db.Item(233).minPrice = db.Item(233).maxPrice = int.MaxValue;
+            var save = new SaveData();
+            ModSaves.Record(save, db);
+            Assert.AreEqual(int.MaxValue, save.modKeys.Single(k => k.kind == "item" && k.index == 233).price);
+        }
+
+        [Test]
+        public void MissingModCargoRefundsTheFull64BitValue()
+        {
+            ModOn();
+            var save = new SaveData { station = 78, ship = 10, credits = 100, cargo = Stacks((233, 3)) };
+            ModSaves.Record(save, Database.Load());
+            save.modKeys.Single(k => k.kind == "item" && k.index == 233).price = 1000000000;
+            ModManager.SetEnabled(Mod, false);
+            Assert.AreEqual(int.MaxValue, ModSaves.Fix(save), "the legacy32-bit return saturates; the saved balance keeps the full refund");
+            Assert.AreEqual(3000000100L, save.credits);
+            Assert.IsEmpty(save.cargo);
+            Assert.AreEqual(0, ModSaves.Fix(save));
+            Assert.AreEqual(3000000100L, save.credits);
+        }
+
+        [Test]
+        public void MissingCrewHullsRefundWithoutWrappingTheirCombinedPrice()
+        {
+            var save = CrewSave();
+            save.crew = new List<CrewMember>
+            {
+                new CrewMember { id = 1, ship = 64 }, new CrewMember { id = 2, ship = 64 }, new CrewMember { id = 3, ship = 64 }
+            };
+            save.modKeys.Single(k => k.kind == "ship" && k.index == 64).price = 1500000000;
+            ModManager.SetEnabled(Mod, false);
+            Assert.AreEqual(int.MaxValue, ModSaves.Fix(save));
+            Assert.AreEqual(4500000100L, save.credits);
+            Assert.IsTrue(save.crew.All(c => c.ship == ModSaves.FallbackShip));
+            CollectionAssert.AreEqual(new[] { 1, 2, 3 }, save.crew.Select(c => c.id));
+        }
+
+        [Test]
+        public void MissingModRefundsSaturateAtThe64BitCreditLimit()
+        {
+            ModOn();
+            // Three stacks, not billions of objects: exercise both multiplication and accumulation boundaries.
+            var save = new SaveData { station = 78, ship = 10, credits = long.MaxValue - 10,
+                cargo = Stacks((233, int.MaxValue), (233, int.MaxValue), (233, int.MaxValue)) };
+            ModSaves.Record(save, Database.Load());
+            save.modKeys.Single(k => k.kind == "item" && k.index == 233).price = int.MaxValue;
+            ModManager.SetEnabled(Mod, false);
+            Assert.AreEqual(int.MaxValue, ModSaves.Fix(save));
+            Assert.AreEqual(long.MaxValue, save.credits);
+            Assert.IsEmpty(save.cargo);
+            Assert.AreEqual(0, ModSaves.Fix(save));
+            Assert.AreEqual(long.MaxValue, save.credits);
+        }
+
+        [Test]
+        public void ReloadingWithoutAnExpensiveModKeepsTheFullRefund()
+        {
+            const string costly = "costly_refund";
+            WriteMod("costly", costly, "1.0", "", ("items.json",
+                "[ { 'id': 'gun', 'base': 2, 'name': 'Costly gun', 'price': 1500000000 } ]"));
+            ScanAndEnable(costly);
+            int item = ModContent.ItemIndexOf(costly + ":gun");
+            Session.Credits = 100;
+            Session.Cargo = Stacks((item, 3));
+            Assert.IsTrue(SaveGame.Save(2));
+            ModManager.SetEnabled(costly, false);
+            Assert.IsTrue(SaveGame.Load(2));
+            Assert.AreEqual(4500000100L, Session.Credits);
+            Assert.IsFalse(Session.Cargo.Any(s => s.item == item));
+        }
+
+        [Test]
         public void RecordWritesTheModsAndTheirKeys()
         {
             ModOn();
@@ -246,6 +322,72 @@ namespace GoF2Remake.Tests
             Assert.AreEqual(0, ModSaves.Fix(s));
             Assert.AreEqual("155x1", Describe(s.cargo));
             Assert.AreEqual(5, s.credits);
+        }
+
+        SaveData CrewSave()
+        {
+            ModOn();
+            var s = new SaveData { station = 78, ship = 10, credits = 100,
+                crew = new List<CrewMember> { new CrewMember { id = 7, name = "Saved pilot", ship = 64, race = 2,
+                    xp = 2500, paidMs = 60000, paidValue = 1000, mods = new List<int> { 1 },
+                    equipment = Stacks((233, 1), (2, 1)), cargo = Stacks((234, 3), (155, 1)) } } };
+            ModSaves.Record(s, Database.Load());
+            return s;
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void CrewModContentMovesToThisDevicesNumbers(bool ship)
+        {
+            var s = CrewSave();
+            var m = s.crew.Single();
+            int saved = ship ? 400 : 300, original = ship ? 64 : 233;
+            s.modKeys.Single(k => k.kind == (ship ? "ship" : "item") && k.index == original).index = saved;
+            if (ship) m.ship = saved; else { m.equipment[0].item = saved; m.cargo[0].item = saved; }
+            Assert.AreEqual(0, ModSaves.Fix(s));
+            if (ship) Assert.AreEqual(64, m.ship, "a crew hull follows its stable mod key across devices");
+            else
+            {
+                Assert.AreEqual(233, m.equipment[0].item, "mounted crew gear follows its stable mod key");
+                Assert.AreEqual(233, m.cargo[0].item, "crew cargo follows its stable mod key");
+            }
+            Assert.AreEqual(7, m.id);
+            Assert.AreEqual(2500, m.xp);
+            Assert.AreEqual(60000, m.paidMs);
+            Assert.AreEqual(100, s.credits);
+        }
+
+        [Test]
+        public void DisablingAModRefundsCrewInventory()
+        {
+            var s = CrewSave();
+            s.crew[0].ship = 5;
+            ModManager.SetEnabled(Mod, false);
+            Assert.AreEqual(2000 + 3 * 50, ModSaves.Fix(s));
+            Assert.AreEqual(100 + 2000 + 3 * 50, s.credits);
+            var m = s.crew.Single();
+            Assert.AreEqual(5, m.ship);
+            Assert.AreEqual("2x1", Describe(m.equipment));
+            Assert.AreEqual("155x1", Describe(m.cargo));
+        }
+
+        [Test]
+        public void DisablingACrewHullModKeepsThePilotAndSurvivingGear()
+        {
+            var s = CrewSave();
+            ModManager.SetEnabled(Mod, false);
+            Assert.AreEqual(80000 + 2000 + 3 * 50, ModSaves.Fix(s));
+            var m = s.crew.Single();
+            Assert.AreEqual(ModSaves.FallbackShip, m.ship);
+            Assert.AreEqual("Saved pilot", m.name);
+            Assert.AreEqual(7, m.id);
+            Assert.AreEqual(2, m.race);
+            Assert.AreEqual(2500, m.xp);
+            Assert.AreEqual(60000, m.paidMs);
+            Assert.AreEqual(0, m.mods.Count, "upgrades belong to the missing hull");
+            Assert.AreEqual(0, m.equipment.Count, "the replacement hull must not inherit incompatible mounts");
+            Assert.AreEqual("155x1 2x1", Describe(m.cargo), "surviving mounted gear is kept in the crew hold");
+            Assert.AreEqual(0, ModSaves.Fix(s), "fixing the same save twice must not refund twice");
         }
 
         [Test]

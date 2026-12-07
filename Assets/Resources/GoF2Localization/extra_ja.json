@@ -5150,5 +5150,10 @@
   "saveEdValkyrie": "Valkyrie 再建段階",
   "saveEdKaamo": "カーモ・クラブ、Valkyrie、船のアップグレード",
   "saveEdBlueprints": "所有している設計図",
-  "saveEdSystems": "スターマップ上の星系"
+  "saveEdSystems": "スターマップ上の星系",
+  "mbNpcShips": "NPC艦船",
+  "mbNoNpcShips": "NPC艦船はまだありません。自作またはゲーム内の船体で主力艦・貨物船・ボスを作成するか、既存のNPC艦船を変更できます。",
+  "mbNewNpcShip": "+ NPC艦船を新規作成",
+  "mbChangeNpcShip": "ゲーム内のNPC艦船を変更",
+  "mbPickNpcShip": "左側でNPC艦船を追加すると編集を開始できます。"
 }

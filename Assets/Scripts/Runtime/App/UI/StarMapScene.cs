@@ -101,17 +101,20 @@ namespace GoF2Remake.UI
             // The overview's frame: every visible system's sun (game units).
             overviewMin = new Vector2(float.MaxValue, float.MaxValue);
             overviewMax = new Vector2(float.MinValue, float.MinValue);
-            float zSum = 0f; int zCount = 0;
+            overviewNearZ = float.MaxValue;
+            overviewFarZ = float.MinValue;
+            int zCount = 0;
             foreach (var s in db.Systems)
             {
                 if (s.index >= suns.Length || suns[s.index] == null) continue;
                 var g = GalaxyMap.SunPosition(s);
                 overviewMin = Vector2.Min(overviewMin, new Vector2(g.x, g.y));
                 overviewMax = Vector2.Max(overviewMax, new Vector2(g.x, g.y));
-                zSum += g.z; zCount++;
+                overviewNearZ = Mathf.Min(overviewNearZ, g.z);
+                overviewFarZ = Mathf.Max(overviewFarZ, g.z);
+                zCount++;
             }
-            if (zCount == 0) overviewMin = overviewMax = Vector2.zero;
-            overviewZ = zCount > 0 ? zSum / zCount : 3000f;
+            if (zCount == 0) { overviewMin = overviewMax = Vector2.zero; overviewNearZ = overviewFarZ = 3000f; }
             start = current != null ? new Vector2(GalaxyMap.SunPosition(current).x, GalaxyMap.SunPosition(current).y) / 20f : Vector2.zero;
             pan = Vector2.zero;
             UpdateCamera();
@@ -155,7 +158,7 @@ namespace GoF2Remake.UI
         /// visible sun (remake, see Update).</summary>
         Vector2 PanMin => Vector2.Min(new Vector2(-500f, -400f), overviewMin / 20f);
         Vector2 PanMax => Vector2.Max(new Vector2(120f, 140f), overviewMax / 20f);
-        Vector3 GalaxyCameraGame => new Vector3((start.x + pan.x) * 20f, (start.y + pan.y) * 20f, 0f);
+        Vector3 GalaxyCameraGame => new Vector3((start.x + pan.x) * 20f, (start.y + pan.y) * 20f, Mathf.Min(0f, overviewNearZ - 1000f));
         Vector3 SystemCameraGame(int system) => SunGame(system) - new Vector3(0f, 0f, 500f);
         float ZoomEase => 0.5f - 0.5f * Mathf.Cos(Mathf.PI * Mathf.Clamp01(zoomMs / ZoomMs));
         /// <summary>Remake: the overview camera, back along game -Z until every visible sun (plus a margin for the labels) fits.</summary>
@@ -166,7 +169,7 @@ namespace GoF2Remake.UI
             float tanV = Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad), tanH = tanV * Mathf.Max(0.1f, cam.aspect);
             // The header and the footer take about a fifth of the height.
             float d = Mathf.Max(half.y / (tanV * 0.8f), half.x / tanH);
-            return new Vector3(centre.x, centre.y, Mathf.Min(0f, overviewZ - d));
+            return new Vector3(centre.x, centre.y, Mathf.Min(GalaxyCameraGame.z, overviewNearZ - d));
         }
         Vector3 GalaxyViewGame => overviewT > 0f ? Vector3.Lerp(GalaxyCameraGame, OverviewCameraGame(), OverviewEase) : GalaxyCameraGame;
         void UpdateCamera()
@@ -177,7 +180,7 @@ namespace GoF2Remake.UI
             if (zoomDir != 0 || systemView) pos = Vector3.Lerp(GalaxyViewGame, SystemCameraGame(zoomSystem), systemView && zoomDir == 0 ? 1f : ZoomEase);
             else pos = GalaxyViewGame;
             cam.transform.localPosition = U(pos);
-            cam.farClipPlane = Mathf.Max(64000f, overviewZ - pos.z + 12000f) * M;
+            cam.farClipPlane = Mathf.Max(64000f, overviewFarZ - pos.z + 12000f) * M;
         }
         /// <summary>Remake: in or out of the full-map overview (only in the galaxy view).</summary>
         void SetOverview(bool on)

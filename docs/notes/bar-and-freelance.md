@@ -165,6 +165,8 @@ generator).
     the same pilot from the agent each time (seeded by name, station, level): skills 1 each + 2 + level / 4 points, a hull
     of 10 000-60 000 credits (or a mod crew's, wingmen.json `crewChance`), one gun of tech 2 + level / 6 (two from level 6,
     E2 Exoclad from 10).
+    Cached bars from older saves or before enabling Crew receive their one eligible roll too (#403), without replacing
+    their other visitors. `StationStock.crewOfferChecked` persists a losing roll as well, so loading cannot farm recruits.
   - **Pay** by flight time only (`Crew.Tick` from `Traffic.TickCrew` in `SpaceLevel.Update`): `WagePerMinute` =
     (81.6 + 0.128 L^3) x difficulty (0.8 / 1 / 1.25 / 1.6) x (1 - loyalty: 2 % an hour flown together, at most 25 %),
     ~8 % of an hour of missions at that level (`Reference/tools/crew/crewsim.py`); contract extensions of 60 / 120 minutes (10 % off).

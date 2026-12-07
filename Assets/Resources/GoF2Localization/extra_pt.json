@@ -5150,5 +5150,10 @@
   "saveEdValkyrie": "Etapa de reconstrução da Valkyrie",
   "saveEdKaamo": "Kaamo Club, Valkyrie e melhorias da nave",
   "saveEdBlueprints": "Projetos que você tem",
-  "saveEdSystems": "Sistemas no mapa estelar"
+  "saveEdSystems": "Sistemas no mapa estelar",
+  "mbNpcShips": "Naves de NPC",
+  "mbNoNpcShips": "Ainda não há naves de NPC. Crie uma nave capital, um cargueiro ou um chefe com um casco próprio ou do jogo, ou altere uma nave de NPC existente.",
+  "mbNewNpcShip": "+ Nova nave de NPC",
+  "mbChangeNpcShip": "Alterar uma nave de NPC do jogo",
+  "mbPickNpcShip": "Adicione uma nave de NPC à esquerda para começar a editar."
 }

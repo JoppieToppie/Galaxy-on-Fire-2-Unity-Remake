@@ -5150,5 +5150,10 @@
   "saveEdValkyrie": "Valkyrie 재건 단계",
   "saveEdKaamo": "카모 클럽, Valkyrie, 함선 업그레이드",
   "saveEdBlueprints": "보유한 설계도",
-  "saveEdSystems": "성도의 성계"
+  "saveEdSystems": "성도의 성계",
+  "mbNpcShips": "NPC 함선",
+  "mbNoNpcShips": "아직 NPC 함선이 없습니다. 직접 만든 선체나 게임의 선체로 주력함, 화물선, 보스를 만들거나 기존 NPC 함선을 변경할 수 있습니다.",
+  "mbNewNpcShip": "+ 새 NPC 함선",
+  "mbChangeNpcShip": "게임의 NPC 함선 변경",
+  "mbPickNpcShip": "편집을 시작하려면 왼쪽에서 NPC 함선을 추가하세요."
 }

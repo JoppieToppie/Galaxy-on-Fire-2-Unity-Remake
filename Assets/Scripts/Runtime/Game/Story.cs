@@ -789,7 +789,7 @@ namespace GoF2Remake.Data
                     // signature (0xbe is asked only of the other Vossk ships, DAT_0025454c = race 1); it was asked of it too.
                     int ship = Session.ShipIndex;
                     if (ship == 42) return -1;
-                    bool vossk = ship >= 0 && ship < Shop.ShipRace.Length && Shop.ShipRace[ship] == 1;
+                    bool vossk = Shop.RaceOfShip(ship) == 1;
                     return vossk && Session.Equipment.Exists(e => e.item == 190) ? -1 : 3215;
                 }
                 case 142:   // a spectral filter, a plasma collector and 15 ionizing missiles; 1 t free cargo

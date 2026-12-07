@@ -153,6 +153,9 @@ namespace GoF2Remake.Multiplayer
             if (s == null) return new SpawnSpec { ship = -1, position = gamePosition };
             var copy = ProxySpecCopy(s);
             copy.position = gamePosition;
+            // Traffic's jumpers begin dead, then Revive launches them without rewriting their spawn plan.
+            // A flying proxy is already alive: rebuilding it must not reapply that initial-only flag.
+            if (St.life == Flying) copy.startsDead = false;
             if (Spec.maxHull > 0) copy.hitpoints = Spec.maxHull;
             copy.capitalHost = copy.battleFoe = copy.routeAround = null;
             return copy;

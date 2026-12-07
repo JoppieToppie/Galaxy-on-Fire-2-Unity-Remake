@@ -89,8 +89,7 @@ namespace GoF2Remake.Modding
         {
             string path = Path.Combine(Folder, file), tmp = path + ".tmp";
             File.WriteAllText(tmp, text);
-            if (File.Exists(path)) File.Delete(path);
-            File.Move(tmp, path);
+            File.Move(tmp, path, true);
         }
         /// <summary>Why 'id' can't be this project's new mod id (null = it can): the mod.json rules, and no other project
         /// or installed mod (but this project's own export) may have it.</summary>

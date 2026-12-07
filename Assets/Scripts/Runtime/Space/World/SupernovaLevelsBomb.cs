@@ -158,8 +158,9 @@ namespace GoF2Remake.World
                     ShowUnity(S(2), lead2, Dir(-light));
                     ShowUnity(S(3), lead2 + ToUnity(right * 2200f - up * 200f - dir * 2200f), Dir(-light));
                     ShowUnity(S(4), lead2 + ToUnity(-right * 2200f + up * 200f - dir * 2200f), Dir(-light));
-                    for (int i = 2; i <= 4; i++) { S(i).Cloak(1000f); S(i).scriptedSpeed = 2.5f - 0.1f * (i - 2); }
-                    EnterCutscene(true);
+                    for (int i = 2; i <= 4; i++) { S(i).Cloak(1000f, true); S(i).scriptedSpeed = 2.5f - 0.1f * (i - 2); }
+                    EnterCutscene(false);
+                    SetPlayerVisible(false);
                     LookFrom(S(2).transform, GameDir(S(2).transform) * 6800f + GameRight(S(2).transform) * 1200f + GameUp(S(2).transform) * 400f);
                     Step = 7;
                     break;
@@ -184,7 +185,9 @@ namespace GoF2Remake.World
                         {
                             var s = S(i);
                             if (s == null || (s.Target.Alive && !s.Gone)) continue;
-                            var at = Near(Player, light * 100000f + new Vector3(10000 + 5000 * i + R(1000), R(1000), R(1000)));   // OrbitScale: an offset, not mapped
+                            var offset = new Vector3(light.x * 100000f + 10000 + 5000 * (i - 2) + R(1000),
+                                R(1000) - Player.position.y / M, light.z * 100000f + R(1000));
+                            var at = Near(Player, offset);   // OrbitScale: an offset, not mapped
                             s.Revive(at);
                             ShowUnity(s, at, Dir(-light));
                         }
@@ -208,14 +211,11 @@ namespace GoF2Remake.World
                         bomb = Scenery("rocket_explosive", ToGame(Player.position), Player.rotation, "Reverse-matter bomb");
                         if (bomb != null) cam.SetTarget(bomb.transform);
                         Sfx.PlayAt(StoryAssets.Load()?.probeLaunch, Player.position);   // 14 Explosion_Bomb_AMR_Tormentor
-                        bombMs = 0f;
                     }
                     if (bomb == null) break;
-                    bombMs += dtMs;
-                    bomb.transform.position += bomb.transform.forward * 13f * dtMs * M;
-                    if (bombMs >= 9000f && bombMs - dtMs < 9000f && sn != null) Sfx.PlayAt(sn.explosion, Player.position);
-                    if (bombMs >= 9000f && level.Backdrop != null) level.Backdrop.sunScaleFactor *= Mathf.Pow(0.95f, dtMs / OriginalFrame.Ms);
-                    if (bombMs >= 10000f) { c.Fade(false, Color.white, 500f); Step = 12; }
+                    if (stepMs >= 9000f && stepMs - dtMs < 9000f && sn != null) Sfx.PlayAt(sn.explosion, Player.position);
+                    if (stepMs >= 9000f && level.Backdrop != null) level.Backdrop.sunScaleFactor *= Mathf.Pow(0.95f, dtMs / OriginalFrame.Ms);
+                    if (stepMs >= 10000f) { c.Fade(false, Color.white, 500f); Step = 12; }
                     break;
                 case 12:
                     if (level.Backdrop != null && level.Backdrop.sunScaleFactor < 10f) level.Backdrop.sunScaleFactor *= Mathf.Pow(4f, dtMs / OriginalFrame.Ms);
@@ -238,6 +238,8 @@ namespace GoF2Remake.World
                     if (stepMs >= 6000f) AdvanceAndTravel(1, 111);
                     break;
             }
+            // LevelScript::process moves the bomb throughout states 11 and 12, until it is deleted.
+            if (bomb != null) bomb.transform.position += bomb.transform.forward * 13f * dtMs * M;
         }
 
         // 106 (process ~2317-2470).
@@ -308,8 +310,7 @@ namespace GoF2Remake.World
                     if (!Over(2)) break;
                     for (int k = 0; k < 4; k++)
                     {
-                        float s = k % 2 == 0 ? 1f : -1f;
-                        var at = Near(Player, new Vector3(s * (2000 * k + 2000), 2000 + R(1000), -57000 - s * R(2000)));   // OrbitScale: an offset, not mapped
+                        var at = Near(Player, new Vector3(2000 + Sign() * 2000 * k, 2000 + R(1000), -57000 - Sign() * R(2000)));   // OrbitScale: an offset, not mapped
                         ShowUnity(S(2 + k), at, Player.position - at);
                         S(2 + k).scriptedSpeed = 0f;
                         S(2 + k).SetOnlyEnemy(level.Health.Target);
@@ -325,6 +326,9 @@ namespace GoF2Remake.World
                     for (int k = 2; k <= 5; k++) if (S(k) != null) S(k).scriptedSpeed = 2f;
                     if (stepMs < 7000f) break;
                     for (int k = 2; k <= 5; k++) if (S(k) != null) S(k).scriptedSpeed = -1f;
+                    level.Navigation?.SetAutopilot(null);   // the original clears autopilot and radar locks at the hand-over
+                    if (S(4) != null && (S(4).transform.position - Player.position).sqrMagnitude > 1e-6f)
+                        Player.rotation = Quaternion.LookRotation(S(4).transform.position - Player.position, Vector3.up);
                     LeaveCutscene();
                     Step = 4;
                     break;
@@ -335,7 +339,7 @@ namespace GoF2Remake.World
                     dock.Target.DockingType = 0;
                     dock.Target.Target.displayName = "";
                     dock.Target.RadarHidden = true;
-                    dock.Undock();
+                    // Only the hacking game ends here; the player chooses when to undock (LevelScript::process 0x7d).
                     if (Step == 5)
                     {
                         for (int k = 0; k < 2; k++)

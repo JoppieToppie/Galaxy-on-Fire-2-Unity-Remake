@@ -56,6 +56,7 @@ MonoBehaviour:
     MaxIterateChunks: 0
     MaxSendChunks: 0
     MaxSendEntities: 0
+    m_ImportanceScalingMultiplier: 1000
     m_ForceSingleBaseline: 0
     m_ForcePreSerialize: 0
     m_KeepSnapshotHistoryOnStructuralChange: 1
@@ -70,6 +71,7 @@ MonoBehaviour:
   DisconnectTimeoutMS: 30000
   HeartbeatTimeoutMS: 500
   ReconnectionTimeoutMS: 2000
+  GhostPrefabLoadingTimeout: 0
   ClientSendQueueCapacity: 64
   ClientReceiveQueueCapacity: 64
   ServerSendQueueCapacity: 512

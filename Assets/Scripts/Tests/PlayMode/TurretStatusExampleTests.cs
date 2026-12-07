@@ -71,7 +71,7 @@ namespace GoF2Remake.Tests
             Assert.AreEqual(Position.Absolute, Line().resolvedStyle.position);
 
             string shot = Directory.Exists(Path.Combine(Path.GetTempPath(), "gof2_test_shots")) ? Path.Combine(Path.GetTempPath(), "gof2_test_shots", "turret_status.png") : null;   // (a look at it, when asked for)
-            if (!string.IsNullOrEmpty(shot))
+            if (!Application.isBatchMode && !string.IsNullOrEmpty(shot))
             {
                 yield return new WaitForEndOfFrame();
                 ScreenCapture.CaptureScreenshot(shot);

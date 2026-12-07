@@ -775,5 +775,47 @@ namespace GoF2Remake.Tests
             Assert.AreEqual(4, Session.PirateBaseDestroyed.Length);
             CollectionAssert.AreEqual(new int[4], Session.CollectedBounties);
         }
+
+        [Test]
+        public void AutoSaveHistoryUsesTheSameCalendarAsItsParser()
+        {
+            var culture = System.Globalization.CultureInfo.CurrentCulture;
+            try
+            {
+                System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("th-TH");
+                for (int i = 0; i < 4; i++)
+                {
+                    Session.Credits = i;
+                    Assert.IsTrue(SaveGame.Save(SaveGame.AutoSaveSlot));
+                }
+                var files = SaveGame.AutoSaveHistory();
+                Assert.AreEqual(3, files.Length);
+                foreach (var file in files)
+                    StringAssert.StartsWith("autosave_" + DateTime.Now.Year.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                        Path.GetFileName(file), "the filename and monotonic-clock parser both use the Gregorian calendar");
+                Assert.AreEqual(2, SaveGame.PreviewFile(files[0]).credits);
+            }
+            finally { System.Globalization.CultureInfo.CurrentCulture = culture; }
+        }
+
+        [Test]
+        public void AutoSaveHistoryKeepsEveryBackupInOrderWhenTheClockMovesBackwards()
+        {
+            Session.PlaySeconds = 30f;
+            Session.Credits = 11;
+            Assert.IsTrue(SaveGame.Save(0));
+            string history = Path.Combine(SaveGame.Folder, "Autosaves");
+            Directory.CreateDirectory(history);
+            string future = Path.Combine(history, "autosave_20991231-235959-000.json");
+            File.Copy(SlotFile(0), future);
+            Session.Credits = 22;
+            Assert.IsTrue(SaveGame.Save(0));
+            var files = SaveGame.AutoSaveHistory();
+            Assert.AreEqual(2, files.Length);
+            Assert.AreNotEqual(future, files[0], "the backup just kept must sort newest even after a backwards clock adjustment");
+            Assert.AreEqual(11, SaveGame.PreviewFile(files[0]).credits);
+            Assert.AreEqual(22, SaveGame.Preview(0).credits);
+        }
+
     }
 }

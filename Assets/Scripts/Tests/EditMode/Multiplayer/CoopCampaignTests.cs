@@ -554,6 +554,25 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void NewBarMissionsCountOnceForTheCrewsConvoyWait()
+        {
+            LeaderAt(13);
+            leader = true;
+            CoopCampaign.LeaderTick();
+            var context = new StoryContext { docked = true, station = 79 };
+            var team = new HashSet<ulong> { 1, 2 }; // host need not be a taker; one server completion for both guests
+            GoF2Remake.Events.EventMissions.Ended(team, "audit_graph", GoF2Remake.Events.EventMissions.Outcome.Failure);
+            GoF2Remake.Events.EventMissions.Ended(team, "audit_graph", GoF2Remake.Events.EventMissions.Outcome.Stopped);
+            Assert.AreEqual(0, CoopCampaign.CrewMissions, "failed and discarded jobs do not count");
+            for (int job = 1; job <= 3; job++)
+            {
+                GoF2Remake.Events.EventMissions.Ended(team, "audit_graph", GoF2Remake.Events.EventMissions.Outcome.Success);
+                Assert.AreEqual(job, CoopCampaign.CrewMissions, "one job, not one per squad member");
+                Assert.AreEqual(job == 3, Story.IsComplete(db, context), "the convoy unlocks after the three jobs");
+            }
+        }
+
+        [Test]
         public void StepThirteenCountsTheCrewsMissionsOnce()
         {
             LeaderAt(13);

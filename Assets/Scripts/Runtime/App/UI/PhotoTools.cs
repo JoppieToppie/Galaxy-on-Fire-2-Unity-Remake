@@ -333,6 +333,7 @@ namespace GoF2Remake.UI
 
         public void End()
         {
+            EndCapture();
             if (!active) return;
             active = false;
             ShowPanel(false);
@@ -351,6 +352,8 @@ namespace GoF2Remake.UI
 
         void StartFree()
         {
+            // Scene teardown can destroy the camera before MovieMode stops its take and asks to restart free look.
+            if (cam == null) return;
             var (pos, rot) = orbitPose != null ? orbitPose() : (cam.transform.position, cam.transform.rotation);
             free.Collide = Collide;
             free.Begin(pos, rot, shipCentre != null ? shipCentre() : pos, freeRange, floorY);
@@ -887,47 +890,77 @@ namespace GoF2Remake.UI
             set { notice.style.bottom = Mathf.Max(46f, value + 18f); panel.style.bottom = Mathf.Max(130f, value + 12f); }
         }
 
+        Action captureRestore;
+        int captureVersion;
+
+        void EndCapture()
+        {
+            captureVersion++;
+            var restore = captureRestore;
+            captureRestore = null;
+            restore?.Invoke();
+        }
+
         /// <summary>The picture without 'overlay' (hidden for it), cut to the frame, stored; 'done' gets whether it was.</summary>
         public IEnumerator Capture(VisualElement overlay, Action<bool> done)
         {
-            overlay.style.visibility = Visibility.Hidden;
-            // The settings panel and the last shot's notice transition their visibility (.photo-panel's 0.45 s, .gof-toast's
-            // 0.25 s on every property), so a hidden one still showed a frame later and landed in the picture (the notice
-            // in shots taken in quick succession): take them out with display, which no transition delays.
-            panel.style.display = DisplayStyle.None;
+            EndCapture();
+            int version = captureVersion;
+            var visibility = overlay.style.visibility;
+            var panelDisplay = panel.style.display;
             var noticeDisplay = notice.style.display;
-            notice.style.display = DisplayStyle.None;
             bool fps = FpsCounter.Suppressed;
-            FpsCounter.Suppressed = true;
-            yield return null;   // a frame drawn without the overlay
-            yield return new WaitForEndOfFrame();
+            Action restore = () =>
+            {
+                overlay.style.visibility = visibility;
+                panel.style.display = panelDisplay;
+                notice.style.display = noticeDisplay;
+                FpsCounter.Suppressed = fps;
+            };
+            captureRestore = restore;
+            Texture2D shot = null;
             bool ok = false;
             string saved = null;
-            Texture2D shot = null;
             try
             {
-                // Twice the size: Unity renders the frame again at 2x (the post-processing, the bloom and the lens flare
-                // with it; a URP single camera request lost them).
-                shot = ScreenCapture.CaptureScreenshotAsTexture(PhotoSettings.SuperSize(Screen.width, Screen.height));
-                var rect = PhotoSettings.FrameRect(shot.width, shot.height, PhotoSettings.FrameAspect);
-                if (rect.width != shot.width || rect.height != shot.height)
+                overlay.style.visibility = Visibility.Hidden;
+                // Display has no transition: a fading settings panel / notice must not appear in the screenshot.
+                panel.style.display = DisplayStyle.None;
+                notice.style.display = DisplayStyle.None;
+                FpsCounter.Suppressed = true;
+                yield return null;
+                if (version != captureVersion) yield break;
+                yield return new WaitForEndOfFrame();
+                if (version != captureVersion) yield break;
+                try
                 {
-                    var cut = new Texture2D(rect.width, rect.height, TextureFormat.RGB24, false);
-                    cut.SetPixels(shot.GetPixels(rect.x, rect.y, rect.width, rect.height));
-                    cut.Apply();
-                    UnityEngine.Object.Destroy(shot);
-                    shot = cut;
+                    shot = ScreenCapture.CaptureScreenshotAsTexture(PhotoSettings.SuperSize(Screen.width, Screen.height));
+                    var rect = PhotoSettings.FrameRect(shot.width, shot.height, PhotoSettings.FrameAspect);
+                    if (rect.width != shot.width || rect.height != shot.height)
+                    {
+                        var cut = new Texture2D(rect.width, rect.height, TextureFormat.RGB24, false);
+                        try
+                        {
+                            cut.SetPixels(shot.GetPixels(rect.x, rect.y, rect.width, rect.height));
+                            cut.Apply();
+                        }
+                        catch { UnityEngine.Object.Destroy(cut); throw; }
+                        UnityEngine.Object.Destroy(shot);
+                        shot = cut;
+                    }
+                    saved = PhotoMode.StoreAt(shot.EncodeToPNG(), $"GoF2_{DateTime.Now:yyyyMMdd_HHmmss}.png");
+                    ok = saved != null;
                 }
-                saved = PhotoMode.StoreAt(shot.EncodeToPNG(), $"GoF2_{DateTime.Now:yyyyMMdd_HHmmss}.png");
-                ok = saved != null;
+                catch (Exception e) { Debug.LogWarning("Photo mode screenshot: " + e.Message); }
             }
-            catch (Exception e) { Debug.LogWarning("Photo mode screenshot: " + e.Message); }
-            if (shot != null) UnityEngine.Object.Destroy(shot);
-            overlay.style.visibility = StyleKeyword.Null;
-            panel.style.display = StyleKeyword.Null;
+            finally
+            {
+                if (shot != null) UnityEngine.Object.Destroy(shot);
+                // End may have already restored the UI while the coroutine was suspended. Never restore an old FPS
+                // suppression after Photo/Movie mode has exited, or take a screenshot for a scene that has gone.
+                if (captureRestore == restore) EndCapture();
+            }
             if (ok) ShowNotice(saved);
-            else notice.style.display = noticeDisplay;
-            FpsCounter.Suppressed = fps;
             done?.Invoke(ok);
         }
     }

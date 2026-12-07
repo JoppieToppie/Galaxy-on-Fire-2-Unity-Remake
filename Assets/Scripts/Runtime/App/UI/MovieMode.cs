@@ -450,6 +450,7 @@ namespace GoF2Remake.UI
             if (!Active) return;
             if (Playing) StopTake();
             Active = false;
+            capturing = false;
             AiExit();
             previewing = false;
             RemoveTrackSpawns();   // the tracks' own ships are the movie's, not the game's

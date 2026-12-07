@@ -5150,5 +5150,10 @@
   "saveEdValkyrie": "Herbouwfase van de Valkyrie",
   "saveEdKaamo": "Kaamo Club, Valkyrie en scheepsupgrades",
   "saveEdBlueprints": "Blauwdrukken in bezit",
-  "saveEdSystems": "Systemen op de sterrenkaart"
+  "saveEdSystems": "Systemen op de sterrenkaart",
+  "mbNpcShips": "NPC-schepen",
+  "mbNoNpcShips": "Nog geen NPC-schepen. Maak een kapitaalschip, vrachtschip of baas met een eigen romp of een romp uit het spel, of wijzig een bestaand NPC-schip.",
+  "mbNewNpcShip": "+ Nieuw NPC-schip",
+  "mbChangeNpcShip": "Een NPC-schip uit het spel wijzigen",
+  "mbPickNpcShip": "Voeg links een NPC-schip toe om te beginnen met bewerken."
 }

@@ -70,30 +70,31 @@ namespace GoF2Remake.Tests
                 var menu = Find<MainMenu>();
                 Invoke(menu, "EnterMenu");
                 yield return Run(0.3f);
+                Invoke(menu, "OpenDifficultyForNewGame");
                 Invoke(menu, "PickDifficulty", Session.DifficultyNormal);
-                Invoke(menu, "PickEconomy", Economy.Default);
                 yield return null;
                 var root = Get<VisualElement>(menu, "root");
                 var tutorials = root.Q<Button>("tutorialToggle");
-                var capital = root.Q<Button>("capitalToggle");
+                var capital = root.Q<Button>("capitalShipsToggle");
+                Assert.IsNotNull(tutorials);
+                Assert.IsNotNull(capital);
                 Assert.IsFalse(tutorials.ClassListContains("choice-button--on"));
-                Assert.IsTrue(capital.ClassListContains("choice-button--on"));
+                Assert.IsFalse(capital.ClassListContains("choice-button--on"), "new saves start with original rules");
+                var before = ExperiencePresets.Cosmetics.Concat(ExperiencePresets.Gameplay)
+                    .ToDictionary(v => v.Key, v => PlayerPrefs.GetFloat("gof2." + v.Key));
                 tutorials.Focus();
                 using (var submit = NavigationSubmitEvent.GetPooled()) tutorials.SendEvent(submit);
                 capital.Focus();
                 using (var submit = NavigationSubmitEvent.GetPooled()) capital.SendEvent(submit);
-                Assert.IsTrue(Settings.TutorialHints, "the actual new-game tutorial button uses Cosmetics' setting");
-                Assert.IsFalse(Settings.CapitalShips, "the actual new-game capital button uses Gameplay's setting");
-                Assert.AreEqual(2, Settings.CurrentScopedExperience(true));
-                Assert.AreEqual(2, Settings.CurrentScopedExperience(false));
-                var before = ExperiencePresets.Cosmetics.Concat(ExperiencePresets.Gameplay)
-                    .ToDictionary(v => v.Key, v => PlayerPrefs.GetFloat("gof2." + v.Key));
+                Assert.IsTrue(tutorials.ClassListContains("choice-button--on"));
+                Assert.IsTrue(capital.ClassListContains("choice-button--on"));
+                foreach (var pair in before) Assert.AreEqual(pair.Value, PlayerPrefs.GetFloat("gof2." + pair.Key), pair.Key);
                 Invoke(menu, "BeginGame", Economy.Default);
                 yield return WaitFor(() => SceneManager.GetActiveScene().name == "Space", 30f, "the new-game prologue");
                 yield return Run(1f);
                 Assert.AreEqual(Session.DifficultyNormal, Session.Difficulty);
-                Assert.IsTrue(Settings.TutorialHints);
-                Assert.IsFalse(Settings.CapitalShips);
+                Assert.IsTrue(Settings.TutorialHints, "chosen for this save");
+                Assert.IsTrue(Settings.CapitalShips, "chosen for this save");
                 foreach (var pair in before) Assert.AreEqual(pair.Value, PlayerPrefs.GetFloat("gof2." + pair.Key), pair.Key);
             }
         }

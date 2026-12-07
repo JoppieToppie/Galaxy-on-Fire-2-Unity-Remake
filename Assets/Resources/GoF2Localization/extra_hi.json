@@ -5150,5 +5150,10 @@
   "saveEdValkyrie": "Valkyrie पुनर्निर्माण चरण",
   "saveEdKaamo": "कामो क्लब, Valkyrie और जहाज़ अपग्रेड",
   "saveEdBlueprints": "आपके ब्लूप्रिंट",
-  "saveEdSystems": "स्टार मैप पर सिस्टम"
+  "saveEdSystems": "स्टार मैप पर सिस्टम",
+  "mbNpcShips": "NPC जहाज़",
+  "mbNoNpcShips": "अभी कोई NPC जहाज़ नहीं है। अपने या खेल के ढाँचे पर एक बड़ा युद्धपोत, मालवाहक या बॉस बनाएँ, या खेल के किसी मौजूदा NPC जहाज़ को बदलें।",
+  "mbNewNpcShip": "+ नया NPC जहाज़",
+  "mbChangeNpcShip": "खेल का NPC जहाज़ बदलें",
+  "mbPickNpcShip": "संपादन शुरू करने के लिए बाईं ओर एक NPC जहाज़ जोड़ें।"
 }

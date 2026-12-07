@@ -371,7 +371,8 @@ namespace GoF2Remake.Data
         {
             var recent = Session.RecentStations;
             var stock = new StationStock { station = station, items = GenerateItems(db, station), ships = GenerateShips(db, station),
-                                           agents = AgentGenerator.CreateAgents(db, station) };
+                                           agents = AgentGenerator.CreateAgents(db, station),
+                                           crewOfferChecked = AgentGenerator.CrewOffersAvailable(station) };
             recent.Add(stock);
             while (recent.Count > RecentStationCount) recent.RemoveAt(0);
             return stock;
@@ -394,7 +395,12 @@ namespace GoF2Remake.Data
                     if (r < row.amount) row.amount -= r;
                 }
             }
-            if (stock.agents == null || stock.agents.Count == 0) stock.agents = AgentGenerator.CreateAgents(db, station);
+            if (stock.agents == null || stock.agents.Count == 0)
+            {
+                stock.agents = AgentGenerator.CreateAgents(db, station);
+                stock.crewOfferChecked = AgentGenerator.CrewOffersAvailable(station);
+            }
+            if (!InSupernovaSystem(SystemOf(db, station), station)) AgentGenerator.RefreshCrewOffer(db, station, stock);
             // An evacuated supernova station's lounge is empty (AgentGenerator.CreateAgents): visitors a save kept from before go.
             if (InSupernovaSystem(SystemOf(db, station), station)) stock.agents.Clear();
             AgentGenerator.RefreshKaamoMechanics(db, station, stock.agents);

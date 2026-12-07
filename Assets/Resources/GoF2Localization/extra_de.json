@@ -5150,5 +5150,10 @@
   "saveEdValkyrie": "Valkyrie-Wiederaufbaustufe",
   "saveEdKaamo": "Kaamo Club, Valkyrie und Schiffs-Upgrades",
   "saveEdBlueprints": "Baupläne im Besitz",
-  "saveEdSystems": "Systeme auf der Sternenkarte"
+  "saveEdSystems": "Systeme auf der Sternenkarte",
+  "mbNpcShips": "NPC-Schiffe",
+  "mbNoNpcShips": "Noch keine NPC-Schiffe. Erstelle ein Großkampfschiff, einen Frachter oder einen Boss mit einem eigenen oder vorhandenen Rumpf, oder ändere ein vorhandenes NPC-Schiff.",
+  "mbNewNpcShip": "+ Neues NPC-Schiff",
+  "mbChangeNpcShip": "Ein NPC-Schiff des Spiels ändern",
+  "mbPickNpcShip": "Füge links ein NPC-Schiff hinzu, um mit der Bearbeitung zu beginnen."
 }

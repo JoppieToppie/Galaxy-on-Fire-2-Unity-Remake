@@ -209,6 +209,13 @@ namespace GoF2Remake.UI
 
         void OnDisable()
         {
+            // Stop global callbacks before releasing scene-owned tools, even if one of those releases fails.
+            panelRenderer?.UnregisterUIReloadCallback(OnUIReload);
+            InputMode.Changed -= ApplyInputMode;
+            Localization.Changed -= RefreshTexts;
+            GameControls.Changed -= ApplyInputMode;
+            Gun.LockShaken -= OnLockShaken;
+            ShipController.DampenersChanged -= OnDampeners;
             builderSpace?.Dispose();
             builderSpace = null;
             movie?.Exit();
@@ -225,12 +232,6 @@ namespace GoF2Remake.UI
             if (traffic != null) traffic.MenuRequested -= OnMenuRequested;
             if (radar != null) radar.Message -= OnRadarMessage;
             if (health != null) health.GameOverStarted -= OnGameOver;
-            panelRenderer?.UnregisterUIReloadCallback(OnUIReload);
-            InputMode.Changed -= ApplyInputMode;
-            Localization.Changed -= RefreshTexts;
-            GameControls.Changed -= ApplyInputMode;
-            Gun.LockShaken -= OnLockShaken;
-            ShipController.DampenersChanged -= OnDampeners;
         }
 
         /// <summary>Remake: a boost shook off missiles homing on the player (any shooter, Gun): "Missiles evaded!" in green, at

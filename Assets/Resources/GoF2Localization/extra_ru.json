@@ -5150,5 +5150,10 @@
   "saveEdValkyrie": "Этап восстановления Valkyrie",
   "saveEdKaamo": "Kaamo Club, Valkyrie и улучшения корабля",
   "saveEdBlueprints": "Имеющиеся чертежи",
-  "saveEdSystems": "Системы на звёздной карте"
+  "saveEdSystems": "Системы на звёздной карте",
+  "mbNpcShips": "Корабли NPC",
+  "mbNoNpcShips": "Кораблей NPC пока нет. Создайте крупный боевой корабль, грузовик или босса на своём корпусе или корпусе из игры либо измените существующий корабль NPC.",
+  "mbNewNpcShip": "+ Новый корабль NPC",
+  "mbChangeNpcShip": "Изменить корабль NPC из игры",
+  "mbPickNpcShip": "Добавьте корабль NPC слева, чтобы начать редактирование."
 }

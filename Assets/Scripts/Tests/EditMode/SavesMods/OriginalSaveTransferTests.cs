@@ -99,6 +99,54 @@ namespace GoF2Remake.Tests
             Assert.IsNotNull(r.problem);
         }
 
+        // Expected station bits from ModStation::OnUpdate and Status::getFreighterMissionStationBit, not a self-roundtrip.
+        [TestCase(116, 90, 0, 0)]
+        [TestCase(116, 91, 1, 1)]
+        [TestCase(116, 92, 2, 2)]
+        [TestCase(116, 94, 4, 3)]
+        [TestCase(125, 15, 4, 0)]
+        [TestCase(125, 30, 2, 1)]
+        [TestCase(125, 40, 3, 2)]
+        [TestCase(125, 45, 9, 3)]
+        [TestCase(125, 60, 5, 4)]
+        [TestCase(125, 70, 7, 5)]
+        [TestCase(125, 80, 8, 6)]
+        [TestCase(125, 85, 1, 7)]
+        [TestCase(125, 95, 6, 8)]
+        public void OriginalSearchProgressKeepsTheSameStation(int index, int station, int originalBit, int remakeBit)
+        {
+            var db = Database.Load();
+            var step = StoryMission.From(StoryTable.Step(index));
+            var original = new OriginalRecord { campaignMission = index,
+                storyMission = new OriginalMission { type = step.type, status = 1 << originalBit } };
+            var save = OriginalSaveConvert.ToSave(original, db, Economy.Android, new List<string>());
+            Assert.AreEqual(1 << remakeBit, save.storyMission.value, "imported station " + station);
+            var back = OriginalSaveConvert.ToRecord(save, db, new List<string>());
+            Assert.AreEqual(1 << originalBit, back.storyMission.status, "exported station " + station);
+            // Independently export a fresh remake mission, so the assertion cannot pass by preserving the input bytes.
+            save.storyMission = step;
+            step.value = 1 << remakeBit;
+            back = OriginalSaveConvert.ToRecord(save, db, new List<string>());
+            Assert.AreEqual(1 << originalBit, back.storyMission.status);
+        }
+
+        [TestCase(116, 0)]
+        [TestCase(116, 31)]
+        [TestCase(116, 1048596)]
+        [TestCase(125, 0)]
+        [TestCase(125, 1023)]
+        [TestCase(125, 1049139)]
+        [TestCase(135, 140)]
+        public void OriginalProgressRetainsCombinedAndUnknownFlags(int index, int flags)
+        {
+            var db = Database.Load();
+            var step = StoryMission.From(StoryTable.Step(index));
+            var original = new OriginalRecord { campaignMission = index,
+                storyMission = new OriginalMission { type = step.type, status = flags } };
+            var save = OriginalSaveConvert.ToSave(original, db, Economy.Android, new List<string>());
+            Assert.AreEqual(flags, OriginalSaveConvert.ToRecord(save, db, new List<string>()).storyMission.status);
+        }
+
         [Test]
         public void EquipmentPastTheShipsSlotsGoesToTheHold()
         {

@@ -66,7 +66,18 @@ namespace GoF2Remake.Vr
                 if (known == null) { Add(r.panelSettings); known = entries[entries.Count - 1]; }
                 if (known.renderer == null || (!Runs(known.renderer) && Runs(r))) known.renderer = r;
             }
-            entries.RemoveAll(e => e.settings == null);
+            for (int i = entries.Count - 1; i >= 0; i--)
+            {
+                var e = entries[i];
+                if (e.settings != null) continue;
+                // The panel owned a full-screen texture and a material. Removing just its entry leaked both on
+                // every scene change that destroyed a cloned PanelSettings (FPS, story step, events).
+                if (e.texture != null) { e.texture.Release(); Gone(e.texture); }
+                if (e.material != null) Gone(e.material);
+                if (e.quad != null) Gone(e.quad);
+                crops.Remove(e.settings);   // a destroyed Unity object still has its managed dictionary key
+                entries.RemoveAt(i);
+            }
             foreach (var e in entries)
                 if (e.quad != null) e.quad.transform.localPosition = new Vector3(e.crop.center.x - 0.5f, e.crop.center.y - 0.5f, -0.001f * Order(e));
         }
@@ -229,8 +240,10 @@ namespace GoF2Remake.Vr
                 }
                 if (e.texture != null) { e.texture.Release(); Gone(e.texture); }
                 if (e.material != null) Gone(e.material);
+                if (e.quad != null) Gone(e.quad);
             }
             entries.Clear();
+            crops.Clear();
         }
     }
 }

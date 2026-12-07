@@ -352,8 +352,9 @@ namespace GoF2Remake.Data
                 if (slot == AutoSaveSlot) { KeepReplacedAutoSave(s); KeepAutoSaveHistory(); }
                 string tmp = PathOf(slot) + ".tmp";
                 File.WriteAllText(tmp, JsonUtility.ToJson(s, true));
-                if (File.Exists(PathOf(slot))) File.Delete(PathOf(slot));
-                File.Move(tmp, PathOf(slot));
+                // Replace in one filesystem operation: deleting first left the slot absent if the game stopped
+                // between the delete and rename. The temporary file is in the same directory/volume.
+                File.Move(tmp, PathOf(slot), true);
                 SaveFolder.AfterLocalChange();   // remake: the chosen save folder catches up (a no-op without one)
                 return true;
             }
@@ -393,8 +394,18 @@ namespace GoF2Remake.Data
             try
             {
                 Directory.CreateDirectory(HistoryDir);
-                string to = Path.Combine(HistoryDir, $"autosave_{DateTime.Now:yyyyMMdd-HHmmss-fff}.json");
-                File.Copy(PathOf(AutoSaveSlot), to, true);
+                var stamp = DateTime.Now;
+                stamp = stamp.AddTicks(-(stamp.Ticks % TimeSpan.TicksPerMillisecond));   // filename precision
+                var history = AutoSaveHistory();
+                // Several saves can land in one millisecond (or the wall clock can go backwards). Keep both the
+                // existing filename format and strictly increasing order, without overwriting an older backup.
+                if (history.Length > 0 && DateTime.TryParseExact(Path.GetFileNameWithoutExtension(history[0]).Substring("autosave_".Length),
+                    "yyyyMMdd-HHmmss-fff", System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.None, out var latest) && latest >= stamp)
+                    stamp = latest.AddMilliseconds(1);
+                string to = Path.Combine(HistoryDir, "autosave_" + stamp.ToString("yyyyMMdd-HHmmss-fff",
+                    System.Globalization.CultureInfo.InvariantCulture) + ".json");
+                File.Copy(PathOf(AutoSaveSlot), to, false);
                 File.SetLastWriteTime(to, DateTime.Now);   // the Load list's time
                 var all = AutoSaveHistory();
                 for (int i = AutoSaveHistoryCount; i < all.Length; i++) File.Delete(all[i]);
