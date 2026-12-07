@@ -1,6 +1,6 @@
 # Full fix report — main stability cleanup
 
-**Upstream port:** This branch applies the cleanup directly to upstream main 7f99dad68, excluding the fork’s 90 unrelated pre-existing changed paths. The implementation-round validation below belongs to the recorded fork source fingerprint; fresh upstream-port checks are recorded separately in [the port validation](2026-12-07-upstream-port-validation.md).
+**Upstream port:** This branch applies the cleanup directly to upstream main 7f99dad68 and excludes earlier unrelated fork feature changes. Fresh full upstream checks passed: 5,604 EditMode and 558 PlayMode tests, with eleven reviewed optional ignores and all 135 native orbit cases passed. See [PR #408 port validation](2026-12-07-upstream-port-validation.md). The implementation-round results below retain their original fork source fingerprint.
 
 Implementation: [73b9f7bd5](https://github.com/DuIslingr/Galaxy-on-Fire-2-Unity-Remake/commit/73b9f7bd5b5897c4b88e879a2acc4210d26bf7fd)
 
