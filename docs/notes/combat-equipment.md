@@ -366,6 +366,7 @@ Ketar repairs one hull point every 600 ms and two armor points every 1000 ms. Ke
 700 ms. Both clocks run while the ship is alive, including when the pools are full. An armor tick
 is spent if the hull is still damaged. If both ticks fall at the same instant, hull repair happens first.
 Remake (2026-12-01, a player's request): an item's `repairHullMs` / `repairArmorMs` (attrs 146 / 147) replace those
-intervals, and a shield injector's `injectorRate` (148, shield points a second) its 0.15 a ms (`PlayerHealth.RepairRates` /
-`InjectorRefill`, the crew's gear too); unset = the original's. The item details' repair rows follow them.
+intervals, and a shield injector's `injectorRate` (148) sets its shield points per second. The default is 150 shield points
+per second. Player and crew injectors accumulate fractional shield points over elapsed time. The item details
+display the effective rate as **Shield injection per second**, with two decimal places.
 The EditMode fixture `HitpointsTests` covers frame partitions, long frames and simultaneous ticks.

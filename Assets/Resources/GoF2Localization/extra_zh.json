@@ -1492,6 +1492,7 @@
   "statShieldDamage": "对护盾伤害",
   "statFullRecharge": "完全充能",
   "statShieldPerSecond": "每秒护盾",
+  "statShieldInjectionPerSecond": "每秒护盾注入量",
   "statHullRepair": "每秒船体修复",
   "statArmorRepair": "每秒装甲修复",
   "catMissileDefense": "导弹防御",

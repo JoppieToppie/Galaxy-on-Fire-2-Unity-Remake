@@ -1595,6 +1595,7 @@
  "statShieldDamage": "Урон по щитам",
  "statFullRecharge": "Полная зарядка",
  "statShieldPerSecond": "Щит в секунду",
+ "statShieldInjectionPerSecond": "Заряд щита инжектором в секунду",
  "statHullRepair": "Ремонт корпуса в секунду",
  "statArmorRepair": "Ремонт брони в секунду",
  "catMissileDefense": "Противоракетная оборона",

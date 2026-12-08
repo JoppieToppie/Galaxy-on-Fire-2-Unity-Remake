@@ -1595,6 +1595,7 @@
  "statShieldDamage": "Schade aan schilden",
  "statFullRecharge": "Volledig opladen",
  "statShieldPerSecond": "Schild per seconde",
+ "statShieldInjectionPerSecond": "Schildinjectie per seconde",
  "statHullRepair": "Rompreparatie per seconde",
  "statArmorRepair": "Pantserreparatie per seconde",
  "catMissileDefense": "Raketafweer",
