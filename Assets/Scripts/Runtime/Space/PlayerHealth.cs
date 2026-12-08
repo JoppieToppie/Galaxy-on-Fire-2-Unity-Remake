@@ -261,12 +261,17 @@ namespace GoF2Remake.Flight
 
         // ---- shield injector (PlayerEgo::update 0xa8f4e) ------------------------------------------------------
 
+        internal static bool ShouldStartInjection(float shield, float maxShield, bool automatic, bool manual) =>
+            shield < maxShield && (manual || (automatic && shield < 1f));
+
         void UpdateInjector(float dtMs)
         {
             if (!hasInjector || Hp.maxShield <= 0) return;
             if (!injecting)
             {
-                if (Hp.shield >= 1f || Shop.CargoOf(202) < injectorCost) return;
+                bool manual = !Navigation.PressesBlocked && GameControls.ShieldInjector.WasPressedThisFrame();
+                if (!ShouldStartInjection(Hp.shield, Hp.maxShield, Settings.AutoShieldInjection, manual)
+                    || Shop.CargoOf(202) < injectorCost) return;
                 Shop.RemoveFromCargo(202, injectorCost);
                 injecting = true;
                 Message?.Invoke($"-{injectorCost}t {Localization.Get(1476)}");

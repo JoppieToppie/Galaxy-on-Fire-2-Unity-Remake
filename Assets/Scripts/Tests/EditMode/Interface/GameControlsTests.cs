@@ -60,12 +60,13 @@ namespace GoF2Remake.Tests
             "recordVideo",   // the built-in screen recorder (UI.ScreenRecorder)
             "primaryGroup",   // which primaries fire (WeaponSystem.CyclePrimaryGroup)
             "throttleLever",   // HOTAS: an analog lever (ShipController)
+            "shieldInjector",
         };
 
         [Test]
-        public void ThereAreFiftyOneFlightRows()
+        public void ThereAreFiftyTwoFlightRows()
         {
-            Assert.AreEqual(51, GameControls.Rows.Count);
+            Assert.AreEqual(52, GameControls.Rows.Count);
             CollectionAssert.AreEqual(RowIds, GameControls.Rows.Select(r => r.id).ToArray(), "in the options' order (the overrides are kept by action name)");
             foreach (var r in GameControls.Rows)
             {
@@ -153,6 +154,8 @@ namespace GoF2Remake.Tests
             yield return D("cloak", BindSlot.Pad, "<Gamepad>/rightStickPress");
             yield return D("timeExtender", BindSlot.Key1, "<Keyboard>/x");
             yield return D("timeExtender", BindSlot.Pad, "<Gamepad>/leftStickPress");
+            yield return D("shieldInjector", BindSlot.Key1, "<Keyboard>/i");
+            yield return D("shieldInjector", BindSlot.Pad, "");
             yield return D("mouseSteering", BindSlot.Key1, "<Keyboard>/m");
             yield return D("mouseSteering", BindSlot.Key2, "<Mouse>/middleButton");
             yield return D("chat", BindSlot.Key1, "<Keyboard>/b");

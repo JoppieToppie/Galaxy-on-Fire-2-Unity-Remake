@@ -34,7 +34,7 @@ namespace GoF2Remake.UI
             // (how you fly and aim first, then what weapons and cloaks do, then collisions, then the NPCs)
             Add(OptionPage.Gameplay, OptionSection.GameRules, OptionGroup.Combat,
                 "flightStyle", "remakeFreeLook", "targetLock", "keepEnemyLock", "turretLeadAim", "targetLead", "bombArming", "ownBlastDamage", "spreadSecondaries",
-                "cloakLosesPursuers", "empBreaksCloak", "collisionDamage", "shipCollision",
+                "cloakLosesPursuers", "empBreaksCloak", "autoShieldInjection", "collisionDamage", "shipCollision",
                 "smarterNpcTargeting", "npcMissiles", "npcShields", "systemScaling", "npcDogfight", "es2Aiming", "es2NpcFlight", "crewCargoDrop");
             Add(OptionPage.Gameplay, OptionSection.GameRules, OptionGroup.Flight,
                 "fastForwardMode", "hostileAutopilotFastForward");
@@ -198,7 +198,7 @@ namespace GoF2Remake.UI
                                                     "bind_unlockTarget" }),
                 (OptionSection.BindNavigation, new[] { "bind_action", "bind_autopilotMenu", "bind_actionsMenu", "bind_fastForward", "bind_khadorDrive",
                                                        "bind_drill" }),
-                (OptionSection.BindEquipment, new[] { "bind_wingmen", "bind_cloak", "bind_timeExtender", "bind_device1", "bind_device2", "bind_device3",
+                (OptionSection.BindEquipment, new[] { "bind_wingmen", "bind_cloak", "bind_timeExtender", "bind_shieldInjector", "bind_device1", "bind_device2", "bind_device3",
                                                       "bind_headlights" }),
                 (OptionSection.BindCamera, new[] { "bind_camera", "bind_cockpitView", "bind_freeLookHold", "bind_hudToggle", "bind_screenshot", "bind_recordVideo" }),
                 (OptionSection.BindMultiplayer, new[] { "bind_chat", "bind_chatSend", "bind_chatChannel", "bind_multiplayerWindow", "bind_distressCall",

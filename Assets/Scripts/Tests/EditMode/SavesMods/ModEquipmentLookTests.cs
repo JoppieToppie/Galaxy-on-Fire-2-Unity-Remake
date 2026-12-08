@@ -106,6 +106,17 @@ namespace GoF2Remake.Tests
             Assert.AreEqual(1f, new Gun(db.Item(183), 10f, 500f, 4, 3000f, 16f).shieldFactor);
         }
 
+        [TestCase(0f, true, false, true)]
+        [TestCase(0f, false, false, false)]
+        [TestCase(50f, true, false, false)]
+        [TestCase(50f, false, true, true)]
+        [TestCase(50f, true, true, true)]
+        [TestCase(100f, false, true, false)]
+        public void ShieldInjectorStartsOnlyWhenRequested(float shield, bool automatic, bool manual, bool expected)
+        {
+            Assert.AreEqual(expected, PlayerHealth.ShouldStartInjection(shield, 100f, automatic, manual));
+        }
+
         [Test]
         public void RepairAndInjectorRates()
         {

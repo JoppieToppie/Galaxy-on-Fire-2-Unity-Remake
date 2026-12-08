@@ -47,6 +47,7 @@ namespace GoF2Remake.Data
             new Value("kaamoKeepsEquipment", 0f, 1f),
             new Value("cloakLosesPursuers", 0f, 1f),
             new Value("empBreaksCloak", 0f, 1f),
+            new Value("autoShieldInjection", 1f, 0f),
             new Value("bombArming", 0f, 1f),
             new Value("ownBlastDamage", 0f, 0f),
             new Value("spreadSecondaries", 0f, 0f),

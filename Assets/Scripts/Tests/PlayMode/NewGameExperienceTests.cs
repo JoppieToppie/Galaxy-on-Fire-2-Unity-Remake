@@ -54,6 +54,7 @@ namespace GoF2Remake.Tests
                     Assert.AreEqual(choice == Settings.ExperienceRemake ? 1 : 0, Settings.CurrentScopedExperience(false));
                     Assert.IsFalse(Settings.OriginalUi);
                     Assert.AreEqual(choice != Settings.ExperienceOriginal, Settings.KaamoSpecialUiFeatures);
+                    Assert.AreEqual(choice != Settings.ExperienceRemake, Settings.AutoShieldInjection);
                     Assert.IsTrue(Settings.WelcomeShown);
                     yield return null;
                 }

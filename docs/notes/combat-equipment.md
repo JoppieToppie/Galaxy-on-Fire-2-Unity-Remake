@@ -354,6 +354,14 @@ Research: `Reference/research/combat_equipment.md`. All equipment is looked up b
   `ItemInfo`: SPP-C1 1500 m, SPP-M50 6000 m, Crimson Drain 2000 m, Pandora Leech 1000 m, the plasma collectors (51)
   5000 / 6000 m and the PE Proton's 2750 (Android) or 4000 m (Default Economy). Only the label: RepairBeam and PlayerTurret still use the raw game units.
 
+## Phoenix SIS controls
+
+**Automatically activate Phoenix SIS** is a local gameplay option. The Original preset enables it and the
+Remake preset disables it. The rebindable **Activate Phoenix SIS** control defaults to I on keyboard. It
+can start a charge at any shield level below full in either mode and is blocked while flight input is blocked.
+Each activation still costs 30 t of Blue Plasma, and a charge already in progress runs to completion.
+Crew pilots retain their existing equipment behavior.
+
 ## Player shield recharge and repair bots
 
 The remake advances both timers in elapsed game time and carries unused milliseconds into the next frame.
