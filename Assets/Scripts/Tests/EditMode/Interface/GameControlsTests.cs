@@ -154,7 +154,7 @@ namespace GoF2Remake.Tests
             yield return D("cloak", BindSlot.Pad, "<Gamepad>/rightStickPress");
             yield return D("timeExtender", BindSlot.Key1, "<Keyboard>/x");
             yield return D("timeExtender", BindSlot.Pad, "<Gamepad>/leftStickPress");
-            yield return D("shieldInjector", BindSlot.Key1, "<Keyboard>/i");
+            yield return D("shieldInjector", BindSlot.Key1, "<Keyboard>/z");
             yield return D("shieldInjector", BindSlot.Pad, "");
             yield return D("mouseSteering", BindSlot.Key1, "<Keyboard>/m");
             yield return D("mouseSteering", BindSlot.Key2, "<Mouse>/middleButton");
