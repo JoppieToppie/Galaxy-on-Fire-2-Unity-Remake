@@ -121,9 +121,9 @@ namespace GoF2Remake.Tests
             var custom = db.Item(ModContent.ItemIndexOf("t_eq:pump"));
             Assert.AreEqual(150, PlayerHealth.InjectorRate(phoenix));
             Assert.AreEqual(40, PlayerHealth.InjectorRate(custom));
-            string speed = Localization.Extra("statShieldInjectionSpeed", "Shield injection speed");
-            Assert.That(UI.ItemInfo.ItemStats(phoenix), Does.Contain((speed, "150 / s")));
-            Assert.That(UI.ItemInfo.ItemStats(custom), Does.Contain((speed, "40 / s")));
+            string speed = Localization.Extra("statShieldInjectionPerSecond", "Shield injection per second");
+            Assert.That(UI.ItemInfo.ItemStats(phoenix), Does.Contain((speed, "150.00")));
+            Assert.That(UI.ItemInfo.ItemStats(custom), Does.Contain((speed, "40.00")));
             Assert.AreEqual(12.4f, PlayerHealth.InjectorRefill(phoenix, 10f, 100f, 16f), 1e-4f);
             Assert.AreEqual(10.15f, PlayerHealth.InjectorRefill(phoenix, 10f, 100f, 1f), 1e-4f);
             Assert.AreEqual(10.64f, PlayerHealth.InjectorRefill(custom, 10f, 100f, 16f), 1e-4f);

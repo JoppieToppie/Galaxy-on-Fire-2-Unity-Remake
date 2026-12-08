@@ -1584,7 +1584,7 @@
  "statShieldDamage": "الضرر على الدروع",
  "statFullRecharge": "إعادة الشحن الكاملة",
  "statShieldPerSecond": "الدرع في الثانية",
- "statShieldInjectionSpeed": "سرعة حقن الدرع",
+ "statShieldInjectionPerSecond": "حقن الدرع في الثانية",
  "statHullRepair": "إصلاح الهيكل في الثانية",
  "statArmorRepair": "إصلاح الدروع في الثانية",
  "catMissileDefense": "دفاع صاروخي",

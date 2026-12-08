@@ -234,7 +234,7 @@ namespace GoF2Remake.UI
                 rows.Add((Localization.Extra("statArmorRepair", "Armor repair per second"), (2000f / armorMs).ToString("0.00", inv)));
             }
             if (it.categoryId == 43)
-                rows.Add((Localization.Extra("statShieldInjectionSpeed", "Shield injection speed"), $"{Flight.PlayerHealth.InjectorRate(it)} / s"));
+                rows.Add((Localization.Extra("statShieldInjectionPerSecond", "Shield injection per second"), Flight.PlayerHealth.InjectorRate(it).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)));
             int defense = it.Attr(Flight.PointDefense.Attribute);
             if (defense > 0)
                 rows.Add((Localization.Extra("statMissileDefense", "Shoots down missiles within"), $"{Mathf.RoundToInt(defense * Flight.Gun.MetersPerUnit)} m"));

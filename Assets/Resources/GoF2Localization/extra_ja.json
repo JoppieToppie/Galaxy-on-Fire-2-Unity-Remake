@@ -1584,7 +1584,7 @@
  "statShieldDamage": "シールドへのダメージ",
  "statFullRecharge": "完全充電",
  "statShieldPerSecond": "毎秒のシールド",
- "statShieldInjectionSpeed": "シールド注入速度",
+ "statShieldInjectionPerSecond": "毎秒のシールド注入量",
  "statHullRepair": "毎秒の船体修理",
  "statArmorRepair": "毎秒の装甲修理",
  "catMissileDefense": "ミサイル防御",

@@ -368,5 +368,5 @@ is spent if the hull is still damaged. If both ticks fall at the same instant, h
 Remake (2026-12-01, a player's request): an item's `repairHullMs` / `repairArmorMs` (attrs 146 / 147) replace those
 intervals, and a shield injector's `injectorRate` (148) sets its shield points per second. The default is 150 shield points
 per second. Player and crew injectors accumulate fractional shield points over elapsed time. The item details
-display the effective rate as **Shield injection speed**.
+display the effective rate as **Shield injection per second**, with two decimal places.
 The EditMode fixture `HitpointsTests` covers frame partitions, long frames and simultaneous ticks.
