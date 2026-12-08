@@ -37,6 +37,7 @@ namespace GoF2Remake.Multiplayer
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
         void ReportCollisionModeRpc(byte mode, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             if (!IsServer || rpc.Receive.SenderClientId != OwnerClientId) return;
             if (!NetRateLimit.Allow(OwnerClientId, NetRateLimit.Kind.Request)) return;
             if (mode > SessionRules.CollisionOriginal)
@@ -81,9 +82,10 @@ namespace GoF2Remake.Multiplayer
         /// the server: only a game flying in this player's orbit, never a squadmate's weapon (squadmates are out of each
         /// other's line of fire), a finite damage up to NetGuard.MaxDamage, at its rate. (A direct RPC to the owner let a
         /// modified client destroy any player anywhere, or send NaN damage.)</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         void HitUpRpc(float amount, Vector3 hitVector, bool byNpc, float shieldFactor, int weaponItem, ulong sourceObjectId, uint shotId, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong shooter = rpc.Receive.SenderClientId;
             if (shooter == OwnerClientId || !NetRateLimit.Allow(shooter, NetRateLimit.Kind.Hit)) return;
             if (shotId != 0 && (sourceObjectId == 0 || NetShotRegistry.IsCanceled(sourceObjectId, shotId))) return;
@@ -145,8 +147,9 @@ namespace GoF2Remake.Multiplayer
         /// any client could put shots on any player's ship for everyone, or flood them.) Sent once, when fired (NetShotData):
         /// every game flies its own copy.</summary>
         [Rpc(SendTo.Server, Delivery = RpcDelivery.Unreliable, InvokePermission = RpcInvokePermission.Owner)]
-        void ShotUpRpc(NetShotData shot)
+        void ShotUpRpc(NetShotData shot, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             if (!NetRateLimit.Allow(OwnerClientId, NetRateLimit.Kind.Shot)) return;
             if (!NetGuard.Shot(shot.item, shot.position, shot.velocity, shot.up, shot.lifetimeMs, shot.homingDelayMs)) { NetRateLimit.Reject(OwnerClientId, $"a shot of item {shot.item}"); return; }
             NetShotRegistry.Register(NetworkObjectId, shot.shotId, shot.item, shot.targetId, Mathf.Max(0f, shot.lifetimeMs + 2000f));
@@ -161,6 +164,7 @@ namespace GoF2Remake.Multiplayer
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
         void InterceptUpRpc(ulong sourceObjectId, uint shotId, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong requester = rpc.Receive.SenderClientId;
             if (requester != OwnerClientId || !NetRateLimit.Allow(requester, NetRateLimit.Kind.Shot)) return;
             if (NetworkManager.Singleton == null || !NetworkManager.Singleton.SpawnManager.SpawnedObjects.TryGetValue(sourceObjectId, out var sourceObject)) return;
@@ -174,8 +178,9 @@ namespace GoF2Remake.Multiplayer
         void CancelShotRpc(uint shotId) => sender?.CancelShot(shotId);
         /// <summary>The owner's blast (a bomb's ignition), through the server like a shot.</summary>
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
-        void BlastUpRpc(int item, Vector3 point)
+        void BlastUpRpc(int item, Vector3 point, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             if (!NetRateLimit.Allow(OwnerClientId, NetRateLimit.Kind.Shot)) return;
             if (!NetGuard.Item(item) || !NetGuard.Position(point)) { NetRateLimit.Reject(OwnerClientId, $"a blast of item {item}"); return; }
             if (InSpace && NetInterest.OrbitGroup(this, Station, OwnerClientId, out var to)) BlastRpc(item, point, to);
@@ -188,9 +193,10 @@ namespace GoF2Remake.Multiplayer
         // ---- EMP through the server ------------------------------------------------------------------------------
         /// <summary>Another game's EMP on this player's ship, through the server like a hit (the same orbit, no squadmate, a
         /// sane amount, its rate).</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         void EmpUpRpc(int emp, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong shooter = rpc.Receive.SenderClientId;
             if (shooter == OwnerClientId || !NetRateLimit.Allow(shooter, NetRateLimit.Kind.Hit)) return;
             if (emp <= 0 || emp > NetGuard.MaxDamage) { NetRateLimit.Reject(shooter, $"an EMP of {emp}"); return; }

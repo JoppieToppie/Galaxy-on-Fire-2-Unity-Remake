@@ -70,7 +70,7 @@ namespace GoF2Remake.Flight
         /// <summary>null = not one of these (another version, damaged).</summary>
         public static ProxySpec Decode(string text)
         {
-            if (string.IsNullOrEmpty(text)) return null;
+            if (string.IsNullOrEmpty(text) || text.Length > 4096) return null;
             byte[] bytes;
             try { bytes = Convert.FromBase64String(text); }
             catch (FormatException) { return null; }
@@ -100,7 +100,7 @@ namespace GoF2Remake.Flight
             p.capitalProvoked = r.Bool();
             if ((flags & 16) != 0) p.cargo = ReadStacks(r);
             if ((flags & 8) != 0) p.spec = ReadSpec(r, version);
-            return r.Ok ? p : null;
+            return r.Ok && r.AtEnd ? p : null;
         }
 
         static void Stacks(WireWriter w, List<ItemStack> list)
@@ -111,7 +111,7 @@ namespace GoF2Remake.Flight
 
         static List<ItemStack> ReadStacks(WireReader r)
         {
-            int n = (int)Math.Min(r.VarULong(), 256);
+            int n = r.Count(256);
             var list = new List<ItemStack>(n);
             for (int i = 0; i < n && r.Ok; i++) list.Add(new ItemStack(r.VarInt(), r.VarInt()));
             return list;
@@ -125,7 +125,7 @@ namespace GoF2Remake.Flight
 
         static List<int> ReadInts(WireReader r)
         {
-            int n = (int)Math.Min(r.VarULong(), 256);
+            int n = r.Count(256);
             var list = new List<int>(n);
             for (int i = 0; i < n && r.Ok; i++) list.Add(r.VarInt());
             return list;
@@ -267,7 +267,7 @@ namespace GoF2Remake.Flight
             }
             if (Bit(18))
             {
-                int n = (int)Math.Min(r.VarULong(), MaxRoutePoints);
+                int n = r.Count(MaxRoutePoints);
                 var route = new Route(false);
                 for (int i = 0; i < n && r.Ok; i++) route.points.Add(V3(r));
                 route.loop = r.Bool();

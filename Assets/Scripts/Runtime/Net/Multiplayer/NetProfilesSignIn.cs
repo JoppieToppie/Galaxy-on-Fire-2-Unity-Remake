@@ -19,7 +19,7 @@ namespace GoF2Remake.Multiplayer
         /// token if it got one, and its role.</summary>
         public static void OnLogin(ulong client, string token, string device, string name)
         {
-            if (!Enabled || NetState.Instance == null || logins.ContainsKey(client)) return;
+            if (!Enabled || NetState.Instance == null || logins.ContainsKey(client) || token?.Length > 128 || device?.Length > 128 || name?.Length > 128) return;
             device = CleanDevice(device);
             name = NetGame.Clean(name);
             Account account = null;
@@ -271,13 +271,17 @@ namespace GoF2Remake.Multiplayer
         /// <summary>NetState.UploadChunkRpc: a piece of a client's profile; the last one checks and saves it.</summary>
         public static void OnUploadChunk(ulong client, int seq, int part, int count, byte[] data)
         {
-            if (!Enabled || data == null || data.Length > ChunkBytes || count < 1 || count > MaxChunks || part < 0 || part >= count) return;
+            if (!Enabled || !logins.TryGetValue(client, out var writer) || writer.account == null ||
+                (!writer.controller && !(handovers.TryGetValue(writer.account.id, out var handover) && handover.from == client)) ||
+                data == null || data.Length > ChunkBytes || count < 1 || count > MaxChunks || part < 0 || part >= count ||
+                !NetRateLimit.Allow(client, NetRateLimit.Kind.ProfileChunk)) return;
             if (!incoming.TryGetValue(client, out var inc) || inc.seq != seq)
                 incoming[client] = inc = new Incoming { seq = seq, count = count, parts = new byte[count][] };
             if (inc.count != count || inc.parts[part] != null) return;
             inc.parts[part] = data;
             if (++inc.got < count) return;
             incoming.Remove(client);
+            if (!NetRateLimit.Allow(client, NetRateLimit.Kind.ProfileUpload)) return;
             string json = Unpack(inc.parts);
             if (json != null) Receive(client, json);
         }

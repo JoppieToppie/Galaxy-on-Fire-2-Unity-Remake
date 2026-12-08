@@ -109,8 +109,10 @@ namespace GoF2Remake.Data
         public WireReader(byte[] data, int offset = 0, int count = -1)
         {
             buffer = data ?? new byte[0];
+            if (offset < 0 || offset > buffer.Length || count < -1 || (count >= 0 && count > buffer.Length - offset))
+            { pos = end = 0; Ok = false; return; }
             pos = offset;
-            end = count < 0 ? buffer.Length : Math.Min(buffer.Length, offset + count);
+            end = count == -1 ? buffer.Length : offset + count;
         }
 
         public bool Ok { get; private set; } = true;
@@ -123,7 +125,12 @@ namespace GoF2Remake.Data
             return buffer[pos++];
         }
 
-        public bool Bool() => Byte() != 0;
+        public bool Bool()
+        {
+            byte value = Byte();
+            if (value > 1) Ok = false;
+            return value == 1;
+        }
         public int UShort() => Byte() | Byte() << 8;
 
         public int Int24()
@@ -142,6 +149,8 @@ namespace GoF2Remake.Data
             for (int shift = 0; shift < 64; shift += 7)
             {
                 byte b = Byte();
+                if (shift == 63 && b > 1) { Ok = false; return 0; }
+                if (shift > 0 && b == 0) { Ok = false; return 0; } // non-canonical overlong encoding
                 v |= (ulong)(b & 0x7f) << shift;
                 if ((b & 0x80) == 0 || !Ok) return v;
             }
@@ -149,17 +158,30 @@ namespace GoF2Remake.Data
             return v;
         }
 
+        public int Count(int maximum)
+        {
+            ulong value = VarULong();
+            if (!Ok || value > (ulong)maximum) { Ok = false; return 0; }
+            return (int)value;
+        }
+
         public int VarInt()
         {
-            uint z = (uint)VarULong();
+            ulong raw = VarULong();
+            if (!Ok || raw > uint.MaxValue) { Ok = false; return 0; }
+            uint z = (uint)raw;
             return (int)(z >> 1) ^ -(int)(z & 1);
         }
+
+        static readonly System.Text.UTF8Encoding StrictUtf8 = new System.Text.UTF8Encoding(false, true);
 
         public string Text()
         {
             ulong n = VarULong();
             if (!Ok || n > (ulong)(end - pos)) { Ok = false; return ""; }
-            string s = System.Text.Encoding.UTF8.GetString(buffer, pos, (int)n);
+            string s;
+            try { s = StrictUtf8.GetString(buffer, pos, (int)n); }
+            catch (System.Text.DecoderFallbackException) { Ok = false; return ""; }
             pos += (int)n;
             return s;
         }
@@ -370,6 +392,8 @@ namespace GoF2Remake.Data
         /// <summary>False = damaged (the entries read so far are kept in 'into').</summary>
         public static bool Decode(byte[] data, out int sequence, out int clockMs, List<PoseEntry> into)
         {
+            sequence = clockMs = 0;
+            if (data == null || data.Length < 4 || data.Length > MaxBytes || into == null) return false;
             var r = new WireReader(data);
             sequence = r.UShort();
             clockMs = r.UShort();
@@ -377,19 +401,22 @@ namespace GoF2Remake.Data
             {
                 var e = new PoseEntry { id = r.VarULong() };
                 byte flags = r.Byte();
+                if ((flags & ~3) != 0) return false;
                 e.position = WireQuant.ReadPosition(r, (flags & 2) != 0);
                 e.rotation = WireQuant.ReadRotation(r);
                 if ((flags & 1) != 0)
                 {
                     e.hasLook = true;
                     byte f = r.Byte();
+                    if ((f & ~7) != 0) return false;
                     e.look = new PoseLook
                     {
                         engine = (f & 1) != 0, phase = (f & 2) != 0, empShock = (f & 4) != 0,
                         boost = r.Byte(), cloak = r.Byte(), hull = r.Byte(), shield = r.Byte(), armor = r.Byte(),
                     };
                 }
-                if (!r.Ok) return false;
+                if (!r.Ok || (e.hasLook && e.look.cloak > 100) || !float.IsFinite(e.position.x) ||
+                    !float.IsFinite(e.position.y) || !float.IsFinite(e.position.z)) return false;
                 into.Add(e);
             }
             return r.Ok;

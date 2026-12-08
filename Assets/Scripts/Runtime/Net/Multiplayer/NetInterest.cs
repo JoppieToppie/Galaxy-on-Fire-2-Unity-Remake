@@ -19,6 +19,7 @@ namespace GoF2Remake.Multiplayer
         /// flying there.</summary>
         public static bool Sees(ulong client, ulong owner, int station)
         {
+            if (!NetAdmission.Allowed(client)) return false;
             if (client == owner) return true;
             var p = NetSquad.Find(client);
             return p != null && p.InSpace && p.Station == station;

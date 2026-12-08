@@ -277,3 +277,83 @@
     background-color: var(--button-focus-fill);
     color: #FFFFFF;
 }
+
+/* Host approval controls. Keep each action readable and easy to reach in the scaled Pilots and co-op panels. */
+.join-approval-heading,
+.join-approval-name {
+    -unity-font-style: bold;
+    color: #f3f8fb;
+}
+
+.join-approval-heading {
+    margin-bottom: 8px;
+}
+
+.join-approval-card {
+    flex-shrink: 0;
+    padding: 12px 16px;
+    margin-bottom: 12px;
+    background-color: #11252f;
+    border-width: 2px;
+    border-color: #3a6171;
+    border-radius: 6px;
+}
+
+.join-approval-identity {
+    color: #b7cdd8;
+    margin-bottom: 8px;
+}
+
+.join-approval-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: stretch;
+}
+
+.join-approval-button {
+    flex-shrink: 0;
+    min-height: 64px;
+    min-width: 110px;
+    margin: 4px;
+    padding: 8px 16px;
+    font-size: 24px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    white-space: normal;
+    color: #ffffff;
+    background-color: #2e465a;
+    border-width: 2px;
+    border-color: #9cb5c4;
+    border-radius: 6px;
+}
+
+.join-approval-actions .join-approval-button {
+    flex-grow: 1;
+    flex-basis: 0;
+    min-height: 88px;
+    min-width: 150px;
+    font-size: 26px;
+}
+
+.join-approval-allow {
+    background-color: #206346;
+    border-color: #90d4ac;
+}
+
+.join-approval-block {
+    background-color: #782e3a;
+    border-color: #f0a6ae;
+}
+
+.join-approval-button:hover {
+    border-color: #ffffff;
+}
+
+.join-approval-button:focus {
+    border-color: #ffca65;
+    background-color: #324660;
+}
+
+.join-approval-button:disabled {
+    opacity: 0.55;
+}

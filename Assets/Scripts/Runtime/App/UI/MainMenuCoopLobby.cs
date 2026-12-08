@@ -264,11 +264,18 @@ namespace GoF2Remake.UI
             var local = GoF2Remake.Multiplayer.NetPlayer.Local;
             int limit = CoopCampaign.CrewLimit;
             string key = $"{limit}|{crew.IndexOf(leader)}|{crew.IndexOf(local)}|" + string.Join("|", crew.ConvertAll(p => p.DisplayName));
+            key += "|" + GoF2Remake.Multiplayer.NetAdmission.Revision;
             if (key == lobbySlotsKey) return;
             lobbySlotsKey = key;
             box.Q<Label>("coopSlotsHead").text = string.Format(Localization.Extra("coopLobbySlots", "Crew ({0}/{1})"), crew.Count, limit).UiCaps();
             // Two columns past 8 places; open places only up to 16 rows (the head has the count). shortcut: a crew past 16
             // grows the dialog past the screen; page or scroll it if such crews get common.
+            box.Q("coopJoinRequests")?.RemoveFromHierarchy();
+            if (GoF2Remake.Multiplayer.NetGame.IsServer && GoF2Remake.Multiplayer.NetAdmission.Waiting > 0)
+            {
+                var approvals = new VisualElement { name = "coopJoinRequests" };
+                JoinApprovalView.Build(approvals, false); box.Insert(box.IndexOf(text), approvals);
+            }
             list.EnableInClassList("coop-slots--wide", limit > 8);
             list.Clear();
             Label Add(VisualElement row, string s, string cls) { var l = new Label(s); l.AddToClassList(cls); row.Add(l); return l; }
@@ -288,6 +295,7 @@ namespace GoF2Remake.UI
         /// <summary>The dialog back to a plain one (EndStartPicker's counterpart).</summary>
         void EndLobbySlots()
         {
+            root.Q("coopJoinRequests")?.RemoveFromHierarchy();
             root.Q("coopSlotsHead")?.RemoveFromHierarchy();
             root.Q("coopSlots")?.RemoveFromHierarchy();
             root.Q<Label>("dialogText").parent.RemoveFromClassList("dialog--lobby");

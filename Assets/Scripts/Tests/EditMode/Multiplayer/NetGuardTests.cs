@@ -56,6 +56,8 @@ namespace GoF2Remake.Tests
         public void Rotations()
         {
             Assert.IsTrue(NetGuard.Rotation(Quaternion.identity));
+            Assert.IsFalse(NetGuard.Rotation(default));
+            Assert.IsFalse(NetGuard.Rotation(new Quaternion(float.MaxValue, 0, 0, 1)));
             Assert.IsFalse(NetGuard.Rotation(new Quaternion(float.NaN, 0, 0, 1)));
         }
 
@@ -114,6 +116,7 @@ namespace GoF2Remake.Tests
             Assert.IsFalse(NetGuard.Shot(0, Vector3.zero, v, up, NetGuard.MaxLifetimeMs + 1f, 0f));
             Assert.IsFalse(NetGuard.Shot(0, Vector3.zero, v, up, 3000f, -1f), "a homing delay below 0");
             Assert.IsFalse(NetGuard.Shot(-1, Vector3.zero, v, up, 3000f, 0f), "no such item");
+            Assert.IsFalse(NetGuard.Shot(155, Vector3.zero, v, up, 3000f, 0f), "cargo isn't a weapon");
             Assert.IsFalse(NetGuard.Shot(0, new Vector3(2e6f, 0, 0), v, up, 3000f, 0f));
             Assert.IsFalse(NetGuard.Shot(0, Vector3.zero, new Vector3(1e7f, 0, 0), up, 3000f, 0f), "too fast");
             Assert.IsFalse(NetGuard.Shot(0, Vector3.zero, v, new Vector3(float.NaN, 0, 0), 3000f, 0f));

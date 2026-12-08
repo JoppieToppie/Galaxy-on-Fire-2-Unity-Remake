@@ -91,15 +91,14 @@
       }
     },
     "com.unity.netcode.gameobjects": {
-      "version": "3.2.1",
+      "version": "file:com.unity.netcode.gameobjects",
       "depth": 0,
-      "source": "registry",
+      "source": "embedded",
       "dependencies": {
         "com.unity.netcode": "7.2.0",
         "com.unity.transport": "6.7.0",
         "com.unity.nuget.mono-cecil": "1.11.4"
-      },
-      "url": "https://packages.unity.com"
+      }
     },
     "com.unity.nuget.mono-cecil": {
       "version": "1.11.6",

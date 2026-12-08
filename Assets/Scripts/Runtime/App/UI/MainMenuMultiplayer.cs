@@ -27,6 +27,8 @@ namespace GoF2Remake.UI
             return n.Length > 0 ? n : GoF2Remake.Multiplayer.NetGame.DefaultSessionName();
         }
 
+        bool legacyTrustPrompt;
+
         void SetupMultiplayerPanel()
         {
             mpAddress = root.Q<TextField>("mpAddress");
@@ -73,12 +75,25 @@ namespace GoF2Remake.UI
             {
                 hostPassword.maxLength = GoF2Remake.Multiplayer.NetGame.MaxPasswordLength;
                 hostPassword.isPasswordField = true;
-                hostPassword.value = PlayerPrefs.GetString("mp_host_password", "");
+                hostPassword.value = GoF2Remake.Multiplayer.NetHostPassword.ForMenu(GoF2Remake.Multiplayer.NetGame.HostPassword);
+                if (GoF2Remake.Multiplayer.NetHostPassword.Unavailable)
+                {
+                    SetMpStatus(Localization.Extra("mpPasswordLoadFailed", "The remembered password could not be read. Enter a password or clear the field before hosting."));
+                    var clearPassword = new Button(() =>
+                    {
+                        GoF2Remake.Multiplayer.NetGame.HostPassword = "";
+                        bool saved = GoF2Remake.Multiplayer.NetHostPassword.Remember("");
+                        hostPassword.SetValueWithoutNotify("");
+                        SetMpStatus(saved ? "" : Localization.Extra("mpPasswordSaveFailed", "Password changed for this session, but could not be saved."));
+                    }) { text = Localization.Extra("mpClearHostPassword", "Clear remembered password") };
+                    hostPassword.parent.Add(clearPassword);
+                }
                 GoF2Remake.Multiplayer.NetGame.HostPassword = hostPassword.value;
                 hostPassword.RegisterValueChangedCallback(e =>
                 {
                     GoF2Remake.Multiplayer.NetGame.HostPassword = e.newValue;
-                    PlayerPrefs.SetString("mp_host_password", GoF2Remake.Multiplayer.NetGame.CleanPassword(e.newValue));
+                    if (!GoF2Remake.Multiplayer.NetHostPassword.Remember(e.newValue))
+                        SetMpStatus(Localization.Extra("mpPasswordSaveFailed", "Password changed for this session, but could not be saved."));
                 });
             }
             var maxPlayers = root.Q<TextField>("mpMaxPlayers");
@@ -429,7 +444,7 @@ namespace GoF2Remake.UI
                 row.Add(n); row.Add(v); row.Add(c);
                 row.clicked += () =>
                 {
-                    GUIUtility.systemCopyBuffer = join;
+                    GUIUtility.systemCopyBuffer = GoF2Remake.Multiplayer.NetDirectSecurity.Address(join);
                     foreach (var other in mpAddressList.Children()) other.RemoveFromClassList("mp-address-row--copied");
                     foreach (var other in mpAddressList.Query<Label>(className: "mp-address-copy").ToList()) other.text = Localization.Extra("mpCopy", "copy");
                     row.AddToClassList("mp-address-row--copied");
@@ -443,6 +458,7 @@ namespace GoF2Remake.UI
         /// once connected). A failed start or connection fades the menu back in with the reason.</summary>
         IEnumerator LeaveForMultiplayer(string address)
         {
+            legacyTrustPrompt = false;
             if (screen != MenuState.Menu) yield break;
             screen = MenuState.Leaving;
             GoF2Remake.Multiplayer.NetGame.StartChoiceOffered = true;   // a new pilot picks a start (StartPicker)
@@ -495,7 +511,20 @@ namespace GoF2Remake.UI
                     started = !join.IsFaulted && join.Result;
                 }
                 else started = TryStart(() => GoF2Remake.Multiplayer.NetGame.StartClient(address));
-                while (started && GoF2Remake.Multiplayer.NetGame.Active && !GoF2Remake.Multiplayer.NetGame.Connected) yield return null;
+                while (started && GoF2Remake.Multiplayer.NetGame.Active && (!GoF2Remake.Multiplayer.NetGame.Connected || GoF2Remake.Multiplayer.NetProfileClient.NeedsLegacyTrust))
+                {
+                    if (GoF2Remake.Multiplayer.NetProfileClient.NeedsLegacyTrust && !legacyTrustPrompt)
+                    {
+                        legacyTrustPrompt = true;
+                        ShowChoice("Existing multiplayer profile",
+                            "This host claims a world you used before. Share its old sign-in token only if you recognise the host. Host identity: " +
+                            GoF2Remake.Multiplayer.NetAdmission.HostIdentity.Substring(0, 16),
+                            "Join as a new player", () => { GoF2Remake.Multiplayer.NetProfileClient.ResolveLegacyTrust(false); legacyTrustPrompt = false; },
+                            "Use previous profile", () => { GoF2Remake.Multiplayer.NetProfileClient.ResolveLegacyTrust(true); legacyTrustPrompt = false; });
+                    }
+                    if (GoF2Remake.Multiplayer.NetAdmission.ClientStatus.Length > 0) SetMpStatus(GoF2Remake.Multiplayer.NetAdmission.ClientStatus, true);
+                    yield return null;
+                }
                 if (started && GoF2Remake.Multiplayer.NetGame.Active)
                 {
                     fade.AddToClassList("fade--on");

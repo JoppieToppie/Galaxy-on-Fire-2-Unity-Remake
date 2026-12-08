@@ -54,7 +54,7 @@ namespace GoF2Remake.Multiplayer
         public const int DefaultEarnPerMinute = 1_000_000;
         const long EarnBurst = 2_000_000;
         public const int ChunkBytes = 4000;
-        const int MaxChunks = 64;                    // 256 KB gzipped: far more than a profile needs
+        public const int MaxChunks = 64;                    // 256 KB gzipped: far more than a profile needs
         const int MaxJsonBytes = 4 * 1024 * 1024;
         const float LinkCodeSeconds = 300f, HandoverSeconds = 5f;
         const string LinkAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";   // no 0 / O, 1 / I
@@ -421,7 +421,8 @@ namespace GoF2Remake.Multiplayer
             {
                 using (var packed = new MemoryStream())
                 {
-                    foreach (var p in parts) { if (p == null) return null; packed.Write(p, 0, p.Length); }
+                    if (parts == null || parts.Length == 0 || parts.Length > MaxChunks) return null;
+                    foreach (var p in parts) { if (p == null || p.Length > ChunkBytes) return null; packed.Write(p, 0, p.Length); }
                     packed.Position = 0;
                     using (var gz = new GZipStream(packed, CompressionMode.Decompress))
                     using (var output = new MemoryStream())
@@ -433,7 +434,7 @@ namespace GoF2Remake.Multiplayer
                             output.Write(buffer, 0, n);
                             if (output.Length > MaxJsonBytes) return null;
                         }
-                        return Encoding.UTF8.GetString(output.ToArray());
+                        return new UTF8Encoding(false, true).GetString(output.ToArray());
                     }
                 }
             }

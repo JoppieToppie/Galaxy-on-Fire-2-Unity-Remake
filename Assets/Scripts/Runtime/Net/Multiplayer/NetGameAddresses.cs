@@ -27,7 +27,7 @@ namespace GoF2Remake.Multiplayer
         static bool CanHost(ushort port)
         {
             SuggestedPort = 0;
-            if (PortFree(port)) return true;
+            if (port < ushort.MaxValue && PortFree(port) && PortFree(port + 1)) return true;
             int free = FreePortFrom(port + 1);
             Status = free > 0
                 ? string.Format(Localization.Extra("mpPortInUse", "Port {0} is in use (another program, or the game hosting already). Try port {1}."), port, free)

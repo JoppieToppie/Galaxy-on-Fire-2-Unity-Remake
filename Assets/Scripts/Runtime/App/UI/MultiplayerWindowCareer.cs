@@ -34,7 +34,7 @@ namespace GoF2Remake.UI
             if (tab == Tab.Pilots)
                 foreach (var p in NetPlayer.All)
                     if (p != null && p.IsSpawned) sb.Append('|').Append(p.OwnerClientId).Append(p.Station).Append(p.InSpace).Append(p.SquadId).Append(p.LookingForWing).Append(p.CareerRank).Append(p.Leading);
-            if (tab == Tab.Pilots) sb.Append('|').Append(NetLead.InFormation).Append(NetFollow.Following);
+            if (tab == Tab.Pilots) sb.Append('|').Append(NetLead.InFormation).Append(NetFollow.Following).Append(NetAdmission.Revision);
             if (tab == Tab.Career) sb.Append('|').Append(Career.Day).Append(NetPlayer.Local != null && NetPlayer.Local.InHangar);
             sb.Append('|').Append((int)(NetWorldClient.Now / 30));   // the clocks
             return sb.ToString();
@@ -388,6 +388,7 @@ namespace GoF2Remake.UI
 
         void BuildPilots()
         {
+            if (NetGame.IsServer) JoinApprovalView.Build(body, true);
             var me = NetPlayer.Local;
             if (me != null)
             {

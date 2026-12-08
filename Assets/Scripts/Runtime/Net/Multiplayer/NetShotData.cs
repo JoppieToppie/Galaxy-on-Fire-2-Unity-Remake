@@ -81,7 +81,9 @@ namespace GoF2Remake.Multiplayer
             reader.ReadValueSafe(out byte length);
             if (buffer.Length < length) buffer = new byte[length];
             reader.ReadBytesSafe(ref buffer, length);
-            this = Read(new WireReader(buffer, 0, length));
+            var input = new WireReader(buffer, 0, length);
+            this = Read(input);
+            if (!input.Ok || !input.AtEnd) item = -1;
         }
     }
 }

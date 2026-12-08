@@ -202,6 +202,7 @@ namespace GoF2Remake.UI
             var s = NetPanel.Latest;
             bool waiting = (s != null && (s.factionInvites.Count > 0 || s.duelFrom.Length > 0))
                            || NetTradeClient.Requests.Count > 0 || (NetTradeClient.Current != null && !(isOpen && tab == Tab.Trade));
+            waiting |= NetGame.IsServer && NetAdmission.Waiting > 0;
             bool unread = unreadChat && !(isOpen && tab == Tab.Chat);
             string label = plate == plateButton ? Localization.Extra("mpMultiplayer", "Multiplayer") : Localization.Extra("mpFactionArena", "Faction · Arena");
             plateButton.text = (label + (waiting || unread ? "  •" : "")).UiCaps();
