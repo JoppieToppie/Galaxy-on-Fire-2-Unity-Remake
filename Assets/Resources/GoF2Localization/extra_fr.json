@@ -1595,6 +1595,7 @@
  "statShieldDamage": "Dégâts aux boucliers",
  "statFullRecharge": "Recharge complète",
  "statShieldPerSecond": "Bouclier par seconde",
+ "statShieldInjectionSpeed": "Vitesse d’injection du bouclier",
  "statHullRepair": "Réparation de coque par seconde",
  "statArmorRepair": "Réparation de blindage par seconde",
  "catMissileDefense": "Défense antimissile",

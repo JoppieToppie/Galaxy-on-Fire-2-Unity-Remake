@@ -1584,6 +1584,7 @@
  "statShieldDamage": "실드 피해",
  "statFullRecharge": "완전 충전",
  "statShieldPerSecond": "초당 실드",
+ "statShieldInjectionSpeed": "실드 주입 속도",
  "statHullRepair": "초당 선체 수리",
  "statArmorRepair": "초당 장갑 수리",
  "catMissileDefense": "미사일 방어",

@@ -1492,6 +1492,7 @@
   "statShieldDamage": "शील्ड पर क्षति",
   "statFullRecharge": "पूरा रिचार्ज",
   "statShieldPerSecond": "शील्ड प्रति सेकंड",
+  "statShieldInjectionSpeed": "शील्ड इंजेक्शन की गति",
   "statHullRepair": "हल मरम्मत प्रति सेकंड",
   "statArmorRepair": "कवच मरम्मत प्रति सेकंड",
   "catMissileDefense": "मिसाइल रक्षा",

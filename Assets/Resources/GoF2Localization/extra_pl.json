@@ -1595,6 +1595,7 @@
  "statShieldDamage": "Obrażenia tarcz",
  "statFullRecharge": "Pełne ładowanie",
  "statShieldPerSecond": "Tarcza na sekundę",
+ "statShieldInjectionSpeed": "Szybkość wtrysku osłony",
  "statHullRepair": "Naprawa kadłuba na sekundę",
  "statArmorRepair": "Naprawa pancerza na sekundę",
  "catMissileDefense": "Obrona przeciwrakietowa",

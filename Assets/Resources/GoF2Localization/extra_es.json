@@ -1595,6 +1595,7 @@
  "statShieldDamage": "Daño a los escudos",
  "statFullRecharge": "Recarga completa",
  "statShieldPerSecond": "Escudo por segundo",
+ "statShieldInjectionSpeed": "Velocidad de inyección del escudo",
  "statHullRepair": "Reparación de casco por segundo",
  "statArmorRepair": "Reparación de blindaje por segundo",
  "catMissileDefense": "Defensa antimisiles",

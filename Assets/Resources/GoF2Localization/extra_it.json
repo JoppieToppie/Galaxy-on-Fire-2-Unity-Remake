@@ -1595,6 +1595,7 @@
  "statShieldDamage": "Danni agli scudi",
  "statFullRecharge": "Ricarica completa",
  "statShieldPerSecond": "Scudo al secondo",
+ "statShieldInjectionSpeed": "Velocità di iniezione dello scudo",
  "statHullRepair": "Riparazione scafo al secondo",
  "statArmorRepair": "Riparazione corazza al secondo",
  "catMissileDefense": "Difesa antimissile",

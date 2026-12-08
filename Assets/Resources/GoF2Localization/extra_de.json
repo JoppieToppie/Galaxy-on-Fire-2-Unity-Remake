@@ -1595,6 +1595,7 @@
  "statShieldDamage": "Schaden an Schilden",
  "statFullRecharge": "Volle Aufladung",
  "statShieldPerSecond": "Schild pro Sekunde",
+ "statShieldInjectionSpeed": "Schildinjektionsgeschwindigkeit",
  "statHullRepair": "Hüllenreparatur pro Sekunde",
  "statArmorRepair": "Panzerungsreparatur pro Sekunde",
  "catMissileDefense": "Raketenabwehr",
