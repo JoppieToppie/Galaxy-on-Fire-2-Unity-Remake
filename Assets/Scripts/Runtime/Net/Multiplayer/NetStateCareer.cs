@@ -26,9 +26,10 @@ namespace GoF2Remake.Multiplayer
         }
 
         /// <summary>A game's batch of career deeds (NetCareer: kills, ore, trade profit, missions).</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void CareerDeedRpc(byte deed, long amount, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Career)) return;
             if (deed > (byte)Deed.Goal) { NetRateLimit.Reject(client, $"an unknown career deed {deed}"); return; }
@@ -69,9 +70,10 @@ namespace GoF2Remake.Multiplayer
 
         /// <summary>Joins the squad of 'target', who is looking for wingmen (NetPlayer.LookingForWing): no invitation, from
         /// anywhere (the station's pilot list and the Pilots tab's Join).</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void JoinOpenSquadRpc(ulong target, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Squad)) return;
             var joiner = NetSquad.Find(client);

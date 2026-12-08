@@ -310,7 +310,7 @@ namespace GoF2Remake.Multiplayer
             else
             {
                 Log($"Listening on port {port} (UDP, every network adapter). Players join on this machine's address{(port != NetGame.DefaultPort ? ":" + port : "")}.");
-                foreach (var (name, address) in NetGame.LocalAddresses()) Log($"  {name}: {address}");
+                foreach (var (name, address) in NetGame.LocalAddresses()) Log($"  {name}: {NetDirectSecurity.Address(address + ":" + port)}");
             }
             return true;
         }
@@ -532,6 +532,8 @@ namespace GoF2Remake.Multiplayer
             string rest = space < 0 ? "" : line.Substring(space + 1).Trim();
             switch (cmd)
             {
+                case "joins": case "allow": case "deny": case "blockjoin": case "forgetplayer":
+                    return NetAdmission.ConsoleCommand(cmd, rest);
                 case "help": case "?":
                     return "Commands:\n" +
                            "  status              join code / port, uptime, players\n" +

@@ -51,8 +51,9 @@ namespace GoF2Remake.Multiplayer
         internal void SendPoses(byte[] batch) => PoseUpRpc(batch);
 
         [Rpc(SendTo.Server, Delivery = RpcDelivery.Unreliable, InvokePermission = RpcInvokePermission.Owner)]
-        void PoseUpRpc(byte[] batch)
+        void PoseUpRpc(byte[] batch, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             if (!NetRateLimit.Allow(OwnerClientId, NetRateLimit.Kind.Pose)) return;
             if (!InSpace || !NetPoses.ServerReceive(OwnerClientId, Station, batch, poseRecipients))
             {

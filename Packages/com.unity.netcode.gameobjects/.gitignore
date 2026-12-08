@@ -1,0 +1,4 @@
+*.gen.csproj
+*.gen.csproj.meta
+*.gen.props
+*.gen.props.meta

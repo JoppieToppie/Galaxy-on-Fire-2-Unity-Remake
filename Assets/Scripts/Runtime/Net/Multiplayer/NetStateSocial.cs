@@ -14,9 +14,10 @@ namespace GoF2Remake.Multiplayer
     {
         // ---- the message of the day (NetMotd) -----------------------------------------------------------------
         /// <summary>A player entered the world: the server's MOTD to them.</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void MotdRequestRpc(RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (NetRateLimit.Allow(client, NetRateLimit.Kind.Request)) NetMotd.Send(client, false);
         }
@@ -30,9 +31,10 @@ namespace GoF2Remake.Multiplayer
 
         /// <summary>A script's message from a player: checked (length, the chat's rate limit) and handed to everyone with
         /// the sender's id. What it means is the scripts' own business: a script must not trust another player's values.</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void ScriptMessageRpc(string name, string payload, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Chat)) return;
             if (name == null || payload == null || name.Length == 0 || name.Length > 64 || payload.Length > Modding.ModScripts.MaxMessageLength)
@@ -48,9 +50,10 @@ namespace GoF2Remake.Multiplayer
 
         // ---- chat (NetChat) ---------------------------------------------------------------------------------
         /// <summary>A player's chat line: the host adds who and where, then everyone gets it (NetChat keeps what is theirs).</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void SendChatRpc(string text, bool global, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Chat)) return;
             if (text == null || text.Length > NetChat.MaxLength * 4) { NetRateLimit.Reject(client, "an overlong chat line"); return; }
@@ -122,9 +125,10 @@ namespace GoF2Remake.Multiplayer
         /// <summary>A server command typed in the chat (/kick, /tp, /tphere, /admin, /unadmin): run on the server by the same
         /// code as the dedicated server's console (NetCommands.RunOnServer), which checks the sender's rights; the answer goes
         /// back to the sender.</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void ServerCommandRpc(string name, string args, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Command)) return;
             if (name == null || name.Length > NetGuard.MaxCommandName || (args != null && args.Length > NetGuard.MaxCommandArgs))
@@ -165,9 +169,10 @@ namespace GoF2Remake.Multiplayer
             p.SetAdmin(on);
             Debug.Log($"Server: {p.DisplayName} ({p.OwnerClientId}) is {(on ? "now an admin" : "no longer an admin")}.");
         }
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void InviteRpc(ulong target, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Invite)) return;
             Invite(NetSquad.Find(client), NetSquad.Find(target));
@@ -184,9 +189,10 @@ namespace GoF2Remake.Multiplayer
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
         void InvitedRpc(ulong from, string name, RpcParams rpc = default) => NetSquad.OnInvited(from, name);
         /// <summary>The invited player said yes: into the inviter's squad (a new one if the inviter had none).</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void AcceptInviteRpc(ulong inviter, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Squad)) return;
             var leader = NetSquad.Find(inviter);
@@ -231,9 +237,10 @@ namespace GoF2Remake.Multiplayer
             if (!IsServer || mate == null || joiner == null || mate == joiner || NetSquad.Same(mate, joiner)) return;
             JoinSquad(mate, joiner);
         }
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void LeaveSquadRpc(RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (NetRateLimit.Allow(client, NetRateLimit.Kind.Squad)) LeaveSquad(NetSquad.Find(client));
         }
@@ -266,9 +273,10 @@ namespace GoF2Remake.Multiplayer
         }
         // ---- trades between players (NetTrade on the server, NetTradeClient on each game) ---------------------------
         /// <summary>A player asks another docked at the same station to trade (the pilot list's Trade, /trade).</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void TradeRequestRpc(ulong target, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Invite)) return;
             Notify(client, NetTrade.Request(NetSquad.Find(client), NetSquad.Find(target)));
@@ -279,41 +287,47 @@ namespace GoF2Remake.Multiplayer
         }
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
         void TradeRequestedRpc(ulong from, string name, RpcParams rpc = default) => NetTradeClient.OnRequested(from, name);
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void TradeAcceptRpc(ulong from, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (NetRateLimit.Allow(client, NetRateLimit.Kind.PlayerTrade)) NetTrade.Accept(client, from);
         }
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void TradeDeclineRpc(ulong from, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (NetRateLimit.Allow(client, NetRateLimit.Kind.PlayerTrade)) NetTrade.Decline(client, from);
         }
         /// <summary>A side's whole offer: credits, then item / amount pairs (NetTrade checks it).</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void TradeOfferRpc(int id, int[] offer, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (NetRateLimit.Allow(client, NetRateLimit.Kind.PlayerTrade)) NetTrade.SetOffer(client, id, offer);
         }
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void TradeConfirmRpc(int id, int version, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (NetRateLimit.Allow(client, NetRateLimit.Kind.PlayerTrade)) NetTrade.Confirm(client, id, version);
         }
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void TradeCancelRpc(int id, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (NetRateLimit.Allow(client, NetRateLimit.Kind.PlayerTrade)) NetTrade.Cancel(client, id);
         }
         /// <summary>The game paid its offer (or couldn't).</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void TradePaidRpc(int id, bool ok, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (NetRateLimit.Allow(client, NetRateLimit.Kind.PlayerTrade)) NetTrade.Paid(client, id, ok);
         }
@@ -347,9 +361,10 @@ namespace GoF2Remake.Multiplayer
         void TradeEndedRpc(int id, string reason, RpcParams rpc = default) => NetTradeClient.OnEnded(id, reason);
         /// <summary>A player's ship was destroyed by another player: everyone hears of it (only of a player who hit them a
         /// moment ago: no notices blaming anyone at will).</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void DestroyedByRpc(ulong killer, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Kill)) return;
             var victim = NetSquad.Find(client);
@@ -366,9 +381,10 @@ namespace GoF2Remake.Multiplayer
         void NoticeRpc(string text) => NetChat.Notice(text);
         /// <summary>A player's answer to an event's question (EventScreen): checked and run by the server (EventRunner.OnAnswer).</summary>
         internal void SendAnswer(int ask, int choice) => AnswerRpc(ask, choice);
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         void AnswerRpc(int ask, int choice, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Command) || choice < 0 || choice > 4) return;
             EventRunner.OnAnswer(client, ask, choice);
@@ -388,9 +404,10 @@ namespace GoF2Remake.Multiplayer
             if (IsServer && !string.IsNullOrEmpty(text)) NoticeToRpc(text, RpcTarget.Single(client, RpcTargetUse.Temp));
         }
         /// <summary>A joining game on a server with profiles: its token for this server ("" = none) and device label.</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void LoginRpc(string token, string device, string name, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             if (NetRateLimit.Allow(rpc.Receive.SenderClientId, NetRateLimit.Kind.Request)) NetProfiles.OnLogin(rpc.Receive.SenderClientId, token, device, name);
         }
         /// <summary>Server: a profile to one player: the header (its new token, if any; its role), then the gzipped chunks
@@ -409,9 +426,12 @@ namespace GoF2Remake.Multiplayer
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
         void ProfileChunkRpc(int seq, int part, byte[] data, RpcParams rpc = default) => NetProfileClient.OnProfileChunk(seq, part, data);
         /// <summary>A player's profile, a chunk at a time (NetProfileClient.Upload).</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void UploadChunkRpc(int seq, int part, int count, byte[] data, RpcParams rpc = default)
-            => NetProfiles.OnUploadChunk(rpc.Receive.SenderClientId, seq, part, count, data);
+        {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
+            NetProfiles.OnUploadChunk(rpc.Receive.SenderClientId, seq, part, count, data);
+        }
         /// <summary>Server: this player's device controls its profile now, or watches.</summary>
         internal void SendRole(ulong client, bool controller)
         {
@@ -437,18 +457,20 @@ namespace GoF2Remake.Multiplayer
         /// <summary>The player's game paid the deposit 'token' (or had too few credits). Its own bucket (Mission), not the
         /// panel's Request one: the window's snapshots share that, and a dropped answer lost credits the game had already
         /// taken. Only a token the server made does anything.</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void ChargedRpc(int token, bool paid, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             if (!NetRateLimit.Allow(rpc.Receive.SenderClientId, NetRateLimit.Kind.Mission)) return;
             if (token >= NetWorld.TokenBase) NetWorld.OnCharged(rpc.Receive.SenderClientId, token, paid);   // a war chest donation
             else NetFactions.OnCharged(rpc.Receive.SenderClientId, token, paid);
         }
         // ---- the station's Faction / Arena / Profile window (NetPanel) ----------------------------------------
         /// <summary>The window asks for its snapshot.</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void PanelRequestRpc(RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             if (NetRateLimit.Allow(rpc.Receive.SenderClientId, NetRateLimit.Kind.Request)) NetPanel.Send(rpc.Receive.SenderClientId);
         }
         /// <summary>Server: a chunk of the snapshot to one player.</summary>
@@ -468,9 +490,10 @@ namespace GoF2Remake.Multiplayer
         void ArenaStartRpc(int id, byte kind, int orbitId, int template, bool voids, int slot, int killLimit, float seconds, RpcParams rpc = default)
             => NetArenaClient.OnStart(id, kind, orbitId, template, voids, slot, killLimit, seconds);
         /// <summary>A player's game has the arena loaded.</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void ArenaReadyRpc(int id, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             if (NetRateLimit.Allow(rpc.Receive.SenderClientId, NetRateLimit.Kind.Request)) NetArena.OnReady(rpc.Receive.SenderClientId, id);
         }
         /// <summary>Server: the match's phase, seconds left, scores and a kill-feed line ("" = none) to one player.</summary>

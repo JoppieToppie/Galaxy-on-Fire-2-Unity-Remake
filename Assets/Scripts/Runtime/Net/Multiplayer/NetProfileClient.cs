@@ -23,6 +23,7 @@ namespace GoF2Remake.Multiplayer
         const float UploadSeconds = 60f;
         const string StationScene = "Station";
 
+        static float profileDeadline;
         static bool waiting;      // signed in, the profile not here yet (the world not entered)
         static int seed;
         static float uploadTimer = UploadSeconds;
@@ -36,7 +37,7 @@ namespace GoF2Remake.Multiplayer
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
-            waiting = false;
+            waiting = false; NeedsLegacyTrust = false;
             uploadTimer = UploadSeconds;
             outSeq = 0;
             inSeq = -1; inGot = 0; inParts = null;
@@ -67,13 +68,31 @@ namespace GoF2Remake.Multiplayer
             serverId = server ?? "";
             seed = worldSeed;
             waiting = true;
+            profileDeadline = Time.realtimeSinceStartup + 20f;
             Controller = true;
             Guest = false;
-            inSeq = -1;
-            NetState.Instance.LoginRpc(PlayerPrefs.GetString(TokenKey, ""), DeviceId(), NetGame.Clean(NetGame.PlayerName));
+            inSeq = -1; inGot = 0; inParts = null;
+            string token = PlayerPrefs.GetString(TokenKey, "");
+            string legacy = PlayerPrefs.GetString(LegacyTokenKey, "");
+            NeedsLegacyTrust = token.Length == 0 && legacy.Length > 0 && !NetGame.IsServer;
+            if (NeedsLegacyTrust) return;
+            if (token.Length == 0 && legacy.Length > 0 && NetGame.IsServer) { token = legacy; PlayerPrefs.SetString(TokenKey, token); }
+            Login(token);
         }
 
-        static string TokenKey
+        public static bool NeedsLegacyTrust { get; private set; }
+        public static void ResolveLegacyTrust(bool usePreviousProfile)
+        {
+            if (!NeedsLegacyTrust || !Active || NetState.Instance == null) return;
+            NeedsLegacyTrust = false;
+            string token = usePreviousProfile ? PlayerPrefs.GetString(LegacyTokenKey, "") : "";
+            if (token.Length > 0) { PlayerPrefs.SetString(TokenKey, token); PlayerPrefs.Save(); }
+            profileDeadline = Time.realtimeSinceStartup + 20f;
+            Login(token);
+        }
+        static void Login(string token) => NetState.Instance.LoginRpc(token, DeviceId(), NetGame.Clean(NetGame.PlayerName));
+
+        static string LegacyTokenKey
         {
             get
             {
@@ -83,11 +102,21 @@ namespace GoF2Remake.Multiplayer
             }
         }
 
+        static string TokenKey
+        {
+            get
+            {
+                string key = "mp_token_v2_" + NetAdmission.HostIdentity + "_" + serverId;
+                string name = NetGame.NameOverride;
+                return string.IsNullOrEmpty(name) ? key : key + "_" + NetProfiles.Hash(name).Substring(0, 8);
+            }
+        }
+
         /// <summary>A label for this device: a hash of its id (the hardware id itself never leaves the device), the -mpname
         /// suffix for two games on one machine. Platforms without an id get a random one, kept.</summary>
         static string DeviceId()
         {
-            string id = SystemInfo.deviceUniqueIdentifier;
+            string id = PlayerPrefs.GetString("mp_device", "");
             if (string.IsNullOrEmpty(id) || id == SystemInfo.unsupportedIdentifier)
             {
                 id = PlayerPrefs.GetString("mp_device", "");
@@ -102,9 +131,11 @@ namespace GoF2Remake.Multiplayer
 
         internal static void OnProfileHeader(int seq, int count, string token, bool controller, bool guest, int home)
         {
+            if (count < 0 || count > NetProfiles.MaxChunks || token == null || token.Length > 128 || seq <= inSeq) return;
+            profileDeadline = Time.realtimeSinceStartup + 20f;
             inSeq = seq;
             inGot = 0;
-            inParts = new byte[Mathf.Max(0, count)][];
+            inParts = new byte[count][];
             inToken = token;
             inController = controller;
             inGuest = guest;
@@ -113,9 +144,12 @@ namespace GoF2Remake.Multiplayer
 
         internal static void OnProfileChunk(int seq, int part, byte[] data)
         {
-            if (seq != inSeq || inParts == null || part < 0 || part >= inParts.Length || inParts[part] != null) return;
+            if (seq != inSeq || inParts == null || part < 0 || part >= inParts.Length || inParts[part] != null || data == null || data.Length > NetProfiles.ChunkBytes) return;
             inParts[part] = data;
-            if (++inGot == inParts.Length) Complete(NetProfiles.Unpack(inParts));
+            if (++inGot != inParts.Length) return;
+            string json = NetProfiles.Unpack(inParts);
+            if (json == null) { inParts = null; NetGame.RefuseJoin("The server sent an invalid player profile."); return; }
+            Complete(json);
         }
 
         static void Complete(string json)
@@ -182,6 +216,8 @@ namespace GoF2Remake.Multiplayer
         /// <summary>NetPlayer (the owner, every frame): the periodic upload.</summary>
         public static void Tick()
         {
+            if (waiting && !NeedsLegacyTrust && Time.realtimeSinceStartup >= profileDeadline)
+            { waiting = false; inParts = null; NetGame.RefuseJoin("The server did not finish sending your player profile."); return; }
             if (!Active || waiting || !Controller) return;
             if ((uploadTimer -= Time.unscaledDeltaTime) <= 0f) Upload();
         }

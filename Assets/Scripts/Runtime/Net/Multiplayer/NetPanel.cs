@@ -124,7 +124,7 @@ namespace GoF2Remake.Multiplayer
 
         internal static void OnChunk(int seq, int part, int count, byte[] data)
         {
-            if (count <= 0 || count > 64 || part < 0 || part >= count || data == null) return;
+            if (count <= 0 || count > 64 || part < 0 || part >= count || data == null || data.Length > NetProfiles.ChunkBytes) return;
             if (seq != inSeq || inParts == null || inParts.Length != count) { inSeq = seq; inParts = new byte[count][]; inGot = 0; }
             if (inParts[part] != null) return;
             inParts[part] = data;

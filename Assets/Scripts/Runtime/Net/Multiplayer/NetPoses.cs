@@ -51,6 +51,8 @@ namespace GoF2Remake.Multiplayer
         static readonly HashSet<ulong> othersHere = new HashSet<ulong>(), othersBefore = new HashSet<ulong>();
         static readonly List<Vector3> otherPositions = new List<Vector3>();
         static readonly Dictionary<ulong, int> lastSequence = new Dictionary<ulong, int>();
+        sealed class Received { public int sequence; public float at; public readonly HashSet<ulong> ids = new(); }
+        static readonly Dictionary<ulong, Received> received = new();
         static int sequence;
         static float nextSend;
         /// <summary>The send clock: everything due goes in one batch at most this often (each packet costs ~40 bytes of
@@ -63,7 +65,7 @@ namespace GoF2Remake.Multiplayer
         static void ResetStatics()
         {
             objects.Clear();
-            lastSequence.Clear();
+            lastSequence.Clear(); received.Clear();
             othersBefore.Clear();
             sequence = 0;
             nextSend = 0f;
@@ -151,15 +153,24 @@ namespace GoF2Remake.Multiplayer
             var manager = NetworkManager.Singleton;
             if (manager == null || data == null || data.Length > PoseBatch.MaxBytes + 64) return false;
             decoded.Clear();
-            if (!PoseBatch.Decode(data, out _, out int clock, decoded) || decoded.Count == 0) return false;
+            if (!PoseBatch.Decode(data, out int seq, out int clock, decoded) || decoded.Count == 0) return false;
+            bool fresh = !received.TryGetValue(sender, out var previous) || Time.unscaledTime - previous.at > 30f;
+            if (!fresh && PoseBatch.Newer(previous.sequence, seq)) return true; // expected reordering: harmless drop
+            var seen = new HashSet<ulong>();
+            foreach (var e in decoded)
+                if (!seen.Add(e.id) || (!fresh && seq == previous.sequence && previous.ids.Contains(e.id))) return true;
             foreach (var e in decoded)
             {
                 if (!manager.SpawnManager.SpawnedObjects.TryGetValue(e.id, out var obj) || obj == null || obj.OwnerClientId != sender) return false;
                 var o = obj.GetComponent<INetPosed>();
                 if (o == null || o.PoseStation != station || !NetGuard.Position(e.position)) return false;
             }
+            if (fresh) received[sender] = previous = new Received();
+            if (fresh || seq != previous.sequence) previous.ids.Clear();
+            previous.sequence = seq; previous.at = Time.unscaledTime;
             foreach (var e in decoded)
             {
+                previous.ids.Add(e.id);
                 var o = manager.SpawnManager.SpawnedObjects[e.id].GetComponent<INetPosed>();
                 o.ReceivePose(e, 0f, false);
             }
@@ -183,7 +194,7 @@ namespace GoF2Remake.Multiplayer
             lastSequence[sender] = seq;
             foreach (var e in decoded)
             {
-                if (!manager.SpawnManager.SpawnedObjects.TryGetValue(e.id, out var obj) || obj == null || obj.IsOwner) continue;
+                if (!manager.SpawnManager.SpawnedObjects.TryGetValue(e.id, out var obj) || obj == null || obj.IsOwner || obj.OwnerClientId != sender || !NetGuard.Position(e.position)) continue;
                 var o = obj.GetComponent<INetPosed>();
                 if (o == null) continue;
                 var s = o.PoseSend;
@@ -194,6 +205,6 @@ namespace GoF2Remake.Multiplayer
         }
 
         /// <summary>A sender left the session: its sequence starts over if it comes back.</summary>
-        public static void Forget(ulong sender) => lastSequence.Remove(sender);
+        public static void Forget(ulong sender) { lastSequence.Remove(sender); received.Remove(sender); }
     }
 }

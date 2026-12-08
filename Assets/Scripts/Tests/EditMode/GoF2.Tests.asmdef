@@ -12,7 +12,10 @@
         "UnityEditor.TestRunner",
         "Unity.InputSystem",
         "Unity.RenderPipelines.Universal.Runtime",
-        "glTFast"
+        "glTFast",
+        "Unity.Netcode.Runtime",
+        "Unity.Networking.Transport",
+        "Unity.Collections"
     ],
     "includePlatforms": [
         "Editor"

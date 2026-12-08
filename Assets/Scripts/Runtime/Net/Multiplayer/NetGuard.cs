@@ -39,7 +39,12 @@ namespace GoF2Remake.Multiplayer
         public static bool Position(Vector3 v) =>
             Finite(v) && Mathf.Abs(v.x) <= MaxCoordinate && Mathf.Abs(v.y) <= MaxCoordinate && Mathf.Abs(v.z) <= MaxCoordinate;
 
-        public static bool Rotation(Quaternion q) => Finite(q.x) && Finite(q.y) && Finite(q.z) && Finite(q.w);
+        public static bool Rotation(Quaternion q)
+        {
+            if (!Finite(q.x) || !Finite(q.y) || !Finite(q.z) || !Finite(q.w)) return false;
+            float norm = q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w;
+            return norm >= 0.5f && norm <= 1.5f;
+        }
 
         /// <summary>A hit's damage: finite, positive, at most MaxDamage.</summary>
         public static bool Damage(float amount) => Finite(amount) && amount > 0f && amount <= MaxDamage;
@@ -96,7 +101,7 @@ namespace GoF2Remake.Multiplayer
 
         /// <summary>A shot as NetShotSender sends it: a weapon item, finite values in range.</summary>
         public static bool Shot(int item, Vector3 position, Vector3 velocity, Vector3 up, float lifetimeMs, float homingDelayMs) =>
-            Item(item) && Position(position) && Finite(velocity) && velocity.sqrMagnitude < 1e12f && Finite(up)
+            Item(item) && NetGame.Db.Item(item).TypeId <= 2 && Position(position) && Finite(velocity) && velocity.sqrMagnitude < 1e12f && Finite(up)
             && Finite(lifetimeMs) && lifetimeMs >= -5000f && lifetimeMs <= MaxLifetimeMs   // a coasting rocket's timer runs below 0
             && Finite(homingDelayMs) && homingDelayMs >= 0f && homingDelayMs <= MaxLifetimeMs;
     }

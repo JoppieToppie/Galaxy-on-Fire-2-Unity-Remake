@@ -211,9 +211,10 @@ namespace GoF2Remake.Multiplayer
         }
 
         /// <summary>A beam started pulling it: the claim, if nobody has it yet.</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         void ClaimRpc(RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong who = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(who, NetRateLimit.Kind.Claim)) return;
             // Only a player flying in the crate's orbit (a claim from elsewhere would hold every crate of the session back).
@@ -225,17 +226,19 @@ namespace GoF2Remake.Multiplayer
         }
 
         /// <summary>The claimant's beam let go (or they left the orbit): anyone may take it again.</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         void ReleaseRpc(RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong who = rpc.Receive.SenderClientId;
             if (NetRateLimit.Allow(who, NetRateLimit.Kind.Claim) && claimant.Value == who) claimant.Value = NoClaim;
         }
 
         /// <summary>The claimant's capture: the owner's crate is gone (and with it everyone's).</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         void CapturedRpc(RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong who = rpc.Receive.SenderClientId;
             if (NetRateLimit.Allow(who, NetRateLimit.Kind.Claim) && claimant.Value == who) RemoveRpc();
         }

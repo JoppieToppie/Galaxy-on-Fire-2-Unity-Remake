@@ -26,9 +26,10 @@ namespace GoF2Remake.Multiplayer
         /// for its own kill or an NPC's). Checked against the server's board and the sender's orbit. The bounty is paid here,
         /// never by the sender's game: to the killer, or split evenly across the killer's squad (every member online,
         /// wherever they are; players' suggestion).</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void WreckHackedRpc(int station, string name, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             // A player's game hacked a wreck in its orbit: the events' "on hacked" (checked: the sender is in that orbit).
             ulong client = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Kill) || !NetGuard.InOrbit(client, station)) return;
@@ -37,9 +38,10 @@ namespace GoF2Remake.Multiplayer
             var pilot = GoF2Remake.Events.EventHost.Find(client);
             if (pilot != null) GoF2Remake.Events.EventRunner.OnWreckHacked(pilot, station, name);
         }
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void ShipScannedRpc(int station, string name, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             // A player's scanner locked a ship in its orbit: the events' "on scanned" (checked: the sender is in that orbit).
             ulong client = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Kill) || !NetGuard.InOrbit(client, station)) return;
@@ -48,18 +50,20 @@ namespace GoF2Remake.Multiplayer
             var pilot = GoF2Remake.Events.EventHost.Find(client);
             if (pilot != null) GoF2Remake.Events.EventRunner.OnShipScanned(pilot, station, name);
         }
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void PadDockedRpc(int station, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             // A player's game docked at a station's pad outside: the events' "on pad" (checked: the sender is in that orbit).
             ulong client = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Kill) || !NetGuard.InOrbit(client, station)) return;
             var pilot = GoF2Remake.Events.EventHost.Find(client);
             if (pilot != null) GoF2Remake.Events.EventRunner.OnPadDocked(pilot, station);
         }
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void PirateSightingDoneRpc(int id, ulong killer, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Kill)) return;
             int bounty = PirateReports.ServerDone(id, station => NetGuard.InOrbit(client, station), SetPirateBoard);
@@ -91,9 +95,10 @@ namespace GoF2Remake.Multiplayer
             NetProfileClient.Upload();
         }
         /// <summary>Remake (Data.RandomEvents): the game running an orbit runs a random event there: everyone hears of it.</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void RandomEventSpottedRpc(int station, int id, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             var kind = RandomEvents.Get(id);
             if (kind == null || !NetRateLimit.Allow(client, NetRateLimit.Kind.Request)) return;
@@ -103,9 +108,10 @@ namespace GoF2Remake.Multiplayer
         }
         /// <summary>... it was won: each of its pilots still in that orbit is paid the pay, +10 % a pilot more (at most +50 %),
         /// and everyone hears who did it. Checked: the sender runs that orbit, the pay is at most the event's at rank 20.</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void RandomEventDoneRpc(int station, int id, int pay, ulong[] pilots, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             var kind = RandomEvents.Get(id);
             if (kind == null || !NetRateLimit.Allow(client, NetRateLimit.Kind.Kill)) return;
@@ -160,9 +166,10 @@ namespace GoF2Remake.Multiplayer
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
         void TollRefusedRpc(int station, int amount, RpcParams rpc = default) => NetFactionsClient.OnTollRefused(station, amount);
         /// <summary>A pilot calls their squad for help ('on') or is safe again: a notice to the squadmates with where (NetDistress).</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void DistressRpc(bool on, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             if (!NetRateLimit.Allow(rpc.Receive.SenderClientId, NetRateLimit.Kind.Request)) return;
             var from = NetSquad.Find(rpc.Receive.SenderClientId);
             if (from == null || from.SquadId == 0) return;
@@ -176,15 +183,17 @@ namespace GoF2Remake.Multiplayer
             Debug.Log($"Server: {from.DisplayName} {(on ? "calls for help" : "is safe again")} at {st?.name}.");
         }
         /// <summary>A pilot of another faction paid the toll at 'station' (their game took the credits).</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void TollPaidRpc(int station, int amount, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             if (NetRateLimit.Allow(rpc.Receive.SenderClientId, NetRateLimit.Kind.Request)) NetFactions.OnTollPaid(rpc.Receive.SenderClientId, station, amount);
         }
         /// <summary>An orbit's authority: one of the besieged station's garrison fighters died there (NetOrbit.UpdateGarrison).</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void GarrisonKillRpc(int station, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             if (NetRateLimit.Allow(rpc.Receive.SenderClientId, NetRateLimit.Kind.Kill)) NetFactions.OnGarrisonKill(rpc.Receive.SenderClientId, station);
         }
         /// <summary>Server: a notice for everyone (a claim).</summary>
@@ -195,9 +204,10 @@ namespace GoF2Remake.Multiplayer
         // ---- the event graphs' bar missions (EventMissions) ----
         /// <summary>This player docked at 'station': the event missions offered there.</summary>
         internal void RequestEventOffers(int station) => EventOffersUpRpc(station);
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         void EventOffersUpRpc(int station, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Command) || !NetGuard.Station(station)) return;
             string offers = EventMissions.Offers(station);
@@ -207,9 +217,10 @@ namespace GoF2Remake.Multiplayer
         void EventOffersRpc(int station, string offers, RpcParams rpc = default) => EventMissions.ReceiveOffers(station, offers);
         /// <summary>The lounge's Okay on an event mission: the server starts it for the squad.</summary>
         internal void AcceptEventMission(string name, int station) => AcceptEventMissionRpc(name ?? "", station);
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         void AcceptEventMissionRpc(string name, int station, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Command) || name.Length == 0 || name.Length > 64 || !NetGuard.Station(station)) return;
             EventMissions.OnAccept(client, name, station);
@@ -230,9 +241,10 @@ namespace GoF2Remake.Multiplayer
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
         void SendMissionToRpc(ulong client, RpcParams rpc = default) => NetMissions.SendTo(client);
         /// <summary>A squad member's mission for one player (the squad's new member): that member joins the mission's team.</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void ShareMissionToRpc(string json, ulong client, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong sender = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(sender, NetRateLimit.Kind.Mission)) return;
             var from = NetSquad.Find(sender);
@@ -279,9 +291,10 @@ namespace GoF2Remake.Multiplayer
             return m != null && !m.IsEmpty && m.netId != 0;
         }
         /// <summary>A player's mission for their squadmates (a new one or an update).</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void ShareMissionRpc(string json, bool isNew, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Mission)) return;
             var from = NetSquad.Find(client);
@@ -335,9 +348,10 @@ namespace GoF2Remake.Multiplayer
         /// <summary>A squad mission's end (NetMissions.Result: success with each member's share, failure, abandoned) for the
         /// rest of the squad: only from its team, once, the share bounded by the mission (a success's by its reward, a
         /// failure's by its Challenge wager, an abandon's none), so nobody can pay or charge other players at will.</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void MissionResultRpc(long netId, int result, int share, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Mission)) return;
             var from = NetSquad.Find(client);
@@ -360,9 +374,10 @@ namespace GoF2Remake.Multiplayer
             => NetMissions.OnResult(netId, result, share, from);
         /// <summary>The squad mission's shared progress ('status' + delta: delivered ore, the captured container, the Informer's
         /// 1 / 1000): only from its team, in the steps a game sends.</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void MissionStatusRpc(long netId, int delta, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Mission)) return;
             var from = NetSquad.Find(client);
