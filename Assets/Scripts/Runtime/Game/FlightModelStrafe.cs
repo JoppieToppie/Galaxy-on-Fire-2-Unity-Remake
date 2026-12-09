@@ -279,6 +279,27 @@ namespace GoF2Remake.Flight
             }
             return Mathf.MoveTowards(rate, target, step);
         }
+        /// <summary>View aim (FlightStyles.ViewAim): the top turn rate at full stick, in degrees per ms (RampToward's target at
+        /// input 1, through RateToRadiansPerMs).</summary>
+        public float TopTurnDegPerMs(bool pitch)
+        {
+            int raw = (int)(R.turnRateScale * EffectiveHandling);
+            float target = (int)(raw / R.turnRateDivisor) * TurnScale * Style.turnScale * (pitch ? Style.pitchTurnScale : Style.yawTurnScale);
+            return target * RateToRadiansPerMs * Mathf.Rad2Deg;
+        }
+
+        /// <summary>View aim: how fast the turn rate ramps (RampToward's step), in degrees per ms per ms.</summary>
+        public float TurnRampDegPerMs2(bool pitch)
+        {
+            float denom = (R.turnRampBase - Sensitivity) * R.turnRampScale;
+            if (denom < 1f) denom = 1f;
+            float step = EffectiveHandling / denom * Inertia * Style.turnScale * (pitch ? Style.pitchAccelScale : Style.yawAccelScale);
+            return step * RateToRadiansPerMs * Mathf.Rad2Deg;
+        }
+
+        /// <summary>A turn rate (YawRate / PitchRate units) in degrees per ms.</summary>
+        public static float RateDegPerMs(float rate) => rate * RateToRadiansPerMs * Mathf.Rad2Deg;
+
         float AutoLevelRoll(float dtMs, Vector3 up, Vector3 right)
         {
             // "up.x" in the original = how much the ship's up vector leans sideways relative to the horizon; here: how far

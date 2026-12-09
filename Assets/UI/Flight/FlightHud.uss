@@ -1864,6 +1864,31 @@
     border-color: rgba(120, 220, 255, 0.18);
 }
 
+/* Remake, view aim (FlightStyles.ViewAim): where the mouse points, in the HUD frames' steel blue (the hull bar's round
+   icon frame: ~rgb(83, 137, 161) at its rim), see-through, with a fainter inner ring, fixed in the middle of the screen
+   (the camera looks along the aim); the ship's or the turret's crosshair comes into it (FlightHud.UpdateViewAim). */
+.view-aim {
+    display: none;
+    position: absolute;
+    width: 96px;
+    height: 96px;
+    margin-left: -48px;
+    margin-top: -48px;
+    border-width: 2px;
+    border-radius: 48px;
+    border-color: rgba(110, 170, 196, 0.45);
+    align-items: center;
+    justify-content: center;
+}
+
+.view-aim__inner {
+    width: 84px;
+    height: 84px;
+    border-width: 1px;
+    border-radius: 42px;
+    border-color: rgba(83, 137, 161, 0.2);
+}
+
 /* ---- remake: incoming missiles (MissileWarningView): the pulsing banner with the boost hint, a red diamond on each
    missile (off screen on the radar ellipse) -------------------------------------------------------------------------- */
 
@@ -1948,6 +1973,7 @@
 .hud-off .jump-charge,
 .hud-off .mouse-reticle,
 .hud-off .mouse-stick,
+.hud-off .view-aim,
 .hud-off .orbit-info {
     visibility: hidden;
 }

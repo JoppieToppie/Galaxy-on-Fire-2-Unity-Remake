@@ -267,6 +267,9 @@ namespace GoF2Remake.Flight
             {
                 var fp = follow.TransformPoint(followOffset);
                 var fr = Quaternion.LookRotation(follow.TransformPoint(followLookOffset) - fp, followUsesUp ? follow.up : Vector3.up);
+                // View aim in the turret view (PlayerTurret turns its anchor to the aim): straight along the aim, so the
+                // circle in the middle of the screen is where the turret is to point.
+                if (target.ViewAimActive) fr = Quaternion.LookRotation(target.ViewAimDirection, fr * Vector3.up);
                 float k = followRigid ? 1f : 1f - Mathf.Exp(-0.01f * dtMs);
                 transform.position = Vector3.Lerp(transform.position, fp, k);
                 transform.rotation = Quaternion.Slerp(transform.rotation, fr, k);
@@ -298,9 +301,17 @@ namespace GoF2Remake.Flight
                 return;
             }
 
-            if (firstPerson) { es2Valid = false; PlaceFirstPerson(ship, dtMs, boosting, boostRumble, mass); return; }
+            if (firstPerson)
+            {
+                es2Valid = false;
+                PlaceFirstPerson(ship, dtMs, boosting, boostRumble, mass);
+                // View aim: the pilot looks along the aim from the seat (the circle in the middle is where the nose goes).
+                if (target.ViewAimActive) transform.rotation = Quaternion.LookRotation(target.ViewAimDirection, ship.up);
+                return;
+            }
             EndFirstPerson();
             es2Valid = false;
+            if (target.ViewAimActive) { PlaceViewAim(ship, model, dtMs, boosting, boostRumble, mass); return; }
 
             Coefficients(out float posK, out float rotK);
             float speedup = model.FreeTurnSpeedup;
@@ -396,6 +407,39 @@ namespace GoF2Remake.Flight
             if (cam != null)   // a heavy hull's boost pushes the view out less (it gathers speed slowly anyway)
                 cam.fieldOfView = GoF2Remake.Visuals.Aspect.VerticalFov(baseFov + boostFovAdd * model.BoostVisualPercent * Mathf.Lerp(1f, 0.5f, mass), cam.aspect);
         }
+
+        /// <summary>Remake, view aim (FlightStyles.ViewAim, the user's choice 2026-12-10: the circle fixed in the middle):
+        /// the camera looks along the mouse's direction (ShipController.ViewAimDirection) from
+        /// behind the ship at the chase offset, so the aim circle stays in the middle of the screen with no limit to it and the
+        /// ship turns after it, its crosshair crossing the screen to the circle. The camera's up follows the ship's slowly (a
+        /// roll), never flipping over the aim.</summary>
+        void PlaceViewAim(Transform ship, FlightModel model, float dtMs, bool boosting, float boostRumble, float mass)
+        {
+            lookValid = false;
+            var aim = target.ViewAimDirection;
+            var up = Vector3.Slerp(transform.up, ship.up, 1f - Mathf.Exp(-ViewAimUpFollow * dtMs));
+            if (Mathf.Abs(Vector3.Dot(up.normalized, aim)) > 0.98f) up = transform.up;   // looking straight along it
+            var rot = Quaternion.LookRotation(aim, up);
+            transform.SetPositionAndRotation(ship.position + rot * offset, rot);
+            BeginJitter();
+            if (shakeMs > 0f)
+            {
+                shakeMs -= dtMs;
+                transform.position += shakeDir * (shakeUnits * target.metersPerUnit * GoF2Remake.Data.Settings.CameraShake);
+            }
+            if (boosting) rumble = Mathf.Max(rumble, boostRumble * GoF2Remake.Data.Settings.CameraShake);
+            if (rumble > 0f)
+            {
+                TurnBy(transform.position + aim * 35f, rumbleDir * (rumble * 50f * target.metersPerUnit));
+                rumble = 0f;
+            }
+            EndJitter();
+            if (cam != null)
+                cam.fieldOfView = GoF2Remake.Visuals.Aspect.VerticalFov(baseFov + boostFovAdd * model.BoostVisualPercent * Mathf.Lerp(1f, 0.5f, mass), cam.aspect);
+        }
+
+        /// <summary>View aim's view: how fast its up follows the ship's (per ms).</summary>
+        const float ViewAimUpFollow = 0.004f;
 
         /// <summary>The follow's position / look coefficients this frame (per ms; LateUpdate).</summary>
         void Coefficients(out float posK, out float rotK)

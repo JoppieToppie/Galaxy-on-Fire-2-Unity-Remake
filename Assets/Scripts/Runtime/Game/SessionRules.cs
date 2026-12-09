@@ -90,12 +90,14 @@ namespace GoF2Remake.Data
                 case "gof2": case "original": case "0": return FlightStyles.Original;
                 case "free": case "es2": case "everspace": case "1": return FlightStyles.Free;
                 case "chorus": case "2": return FlightStyles.Chorus;   // remake, 2026-11-11
+                case "viewaim": case "view": case "3": return FlightStyles.ViewAim;   // remake, view aim
                 case "player": case "any": case "choice": case "unrestricted": case "-1": return PlayerFlight;
                 default: return -2;
             }
         }
 
         public static string FlightText(int style) => style == FlightStyles.Free ? "es2" : style == FlightStyles.Chorus ? "chorus"
+                                                    : style == FlightStyles.ViewAim ? "viewaim"
                                                     : style == PlayerFlight ? "player" : "gof2";
     }
 }

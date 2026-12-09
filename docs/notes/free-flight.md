@@ -257,3 +257,28 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   default found in the blueprint or the constructor dump, the remake refills at once). The "momentum on boost stop" of the
   candidate list is a legendary thruster's buildup condition (`BP_Condition_Buildup_Momentum`), an item perk, not flight.
   Landing gear: ES2's ships have none (no gear assets or animations; the landing dust is `Es2Dock`'s already).
+
+## View aim
+
+- **View aim** (remake, 2026-12-09, the user's request; `FlightStyles.ViewAim` = 3, the "Flight style" option's fourth
+  choice, `"viewaim"` in mods / session rules): the original's flight (`FlightModel.Step`, not `IsFree`) with the mouse
+  moving a direction in the world, `ShipController.ViewAimDirection`, drawn as a light blue circle (`.view-aim`,
+  `FlightHud.UpdateViewAim`); the ship turns its nose onto it.
+  A pixel of mouse moves the circle about a pixel (the camera's vertical FOV / screen height, x `MouseSensitivity`), about
+  the camera's up / right. No limit (the user's request 2026-12-09; a frame's move at most `MaxFlickDeg`
+  90, else it wraps). The circle is fixed in the middle of the screen (the user's choice 2026-12-10, after trying a
+  projected circle with the camera on the ship): the camera looks along the aim (`ChaseCamera.PlaceViewAim`: from behind
+  the ship at the chase offset, its up following the ship's slowly; the cockpit view turns the seat's view to it), and the
+  crosshair crosses the screen to the circle. The turret view too: the mouse moves the same aim (`ShipController` reads it
+  while steering is locked, docked at an object as well, the ship flying straight), `PlayerTurret` turns the turret onto it
+  at its own rate (`TurretCore.StepToward`, as a co-op gunner) and its camera anchor looks along it (the follow's look
+  replaced by the aim); keys or a stick turn the turret as before and bring the aim along. Steering
+  (`Flight.ViewAim.Axis`, plain C#, `ViewAimTests`): per axis the rate that still stops on the aim, sqrt(2 a e x 0.6)
+  (a = the model's ramp, `FlightModel.TurnRampDegPerMs2`), held to the top rate (`TopTurnDegPerMs`) and close in to
+  e / 140 ms, over the top rate is the stick; the invert options don't apply to it (they would turn it away), the mouse's
+  own move takes them. Only while the mouse steers (`FlightHud.UpdateMouseSteering`'s cursor capture, M frees it); keys or a
+  stick steer over it and bring the aim along with the nose; centred on the nose on the autopilot, in menus and free look;
+  the Liberator and other computer control keep the original's mouse. Key layout (`GameControls.ViewAimDefaults`,
+  overrides in `controls_bindings_viewaim`): the original's with W / S on the throttle (0..100 % at
+  `throttleChangePerSecond` 0.8 / s x `ViewAimThrottleFactor` 2 = 1.6 / s; no brake key) and the boost on L-Shift. The
+  circle: 2 px at rgba(110, 170, 196, 0.45), the HUD frames' steel blue, see-through.
