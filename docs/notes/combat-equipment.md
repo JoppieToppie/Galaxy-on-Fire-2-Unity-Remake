@@ -354,6 +354,18 @@ Research: `Reference/research/combat_equipment.md`. All equipment is looked up b
   `ItemInfo`: SPP-C1 1500 m, SPP-M50 6000 m, Crimson Drain 2000 m, Pandora Leech 1000 m, the plasma collectors (51)
   5000 / 6000 m and the PE Proton's 2750 (Android) or 4000 m (Default Economy). Only the label: RepairBeam and PlayerTurret still use the raw game units.
 
+## Phoenix SIS controls
+
+**Automatically activate Phoenix SIS** is a local gameplay option. The Original preset enables it and the
+Remake preset disables it. The rebindable **Activate Phoenix SIS** control defaults to Z on keyboard. In the EVERSPACE 2 flight layout, inertial dampeners default to I. The injector
+can start a charge at any shield level below full in either mode and is blocked while flight input is blocked.
+By default, each activation costs 30 t of Blue Plasma. A non-negative item stat `energyConsumption`
+replaces that cost with Energy Cells. The HUD icon fills with the shield while the injector runs, then
+brightens as the cooldown expires. A charge already in progress runs to completion. The item stat
+`deviceCooldownMs` sets the cooldown after a successful refill. The stock injector has no timer (0 ms).
+The HUD shows the selected secondary weapon, auto turret, shield injector, time extender, cloak and booster in that order. Other device icons follow.
+Crew pilots retain their existing equipment behavior.
+
 ## Player shield recharge and repair bots
 
 The remake advances both timers in elapsed game time and carries unused milliseconds into the next frame.

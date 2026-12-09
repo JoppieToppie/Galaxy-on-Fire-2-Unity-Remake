@@ -66,7 +66,7 @@ namespace GoF2Remake.Flight
             HudToggle, MultiplayerWindow, DistressCall, VoiceTalk, VoiceSquad,
             Thrust, StrafeAxis, Hover, Dampeners, FreeLookHold, Drift, TravelBoost,
             Device1, Device2, Device3,
-            Headlights, RecordVideo, PrimaryGroup, ThrottleLever;
+            Headlights, RecordVideo, PrimaryGroup, ThrottleLever, ShieldInjector;
 
         static string X(string key, string english) => Localization.Extra(key, english);
 
@@ -195,6 +195,7 @@ namespace GoF2Remake.Flight
             // "Stick deadzone", applies). Not in a slot, so not rebindable; the controller column takes joystick controls too.
             Steer.AddBinding("<Joystick>/stick", groups: PadGroup);
             FirePrimary.AddBinding("<Joystick>/trigger", groups: PadGroup);
+            ShieldInjector = Button("shieldInjector", () => X("ctlShieldInjector", "Activate Phoenix SIS"), "<Keyboard>/z", null, null);
 
             bool Free() => FlightStyles.IsFree(loadedStyle);
             bool Es2() => loadedStyle == FlightStyles.Free;
@@ -235,7 +236,7 @@ namespace GoF2Remake.Flight
                 [BindSlot.Pad] = new[] { "<Gamepad>/leftShoulder", "<Gamepad>/rightShoulder" },
             },
             ["boost"] = new Dictionary<BindSlot, string[]> { [BindSlot.Key1] = new[] { "<Keyboard>/leftShift" } },
-            ["dampeners"] = new Dictionary<BindSlot, string[]> { [BindSlot.Key1] = new[] { "<Keyboard>/z" } },
+            ["dampeners"] = new Dictionary<BindSlot, string[]> { [BindSlot.Key1] = new[] { "<Keyboard>/i" } },
             ["freeLookHold"] = new Dictionary<BindSlot, string[]> { [BindSlot.Key1] = new[] { "<Keyboard>/leftAlt" } },
             // Not read in free flight: unbound so their keys don't double up.
             ["throttle"] = new Dictionary<BindSlot, string[]> { [BindSlot.Key1] = new[] { "", "" }, [BindSlot.Pad] = new[] { "", "" } },

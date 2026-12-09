@@ -380,6 +380,7 @@ namespace GoF2Remake.World
         int crewHaul, crewResume;
         float crewHaulMs;
         bool crewInjecting;
+        float crewInjectorCooldownLeftMs;
         AudioSource crewInjectorLoop, crewSavedLoop;
         float crewSavedMs, crewSavedLength;
         EmergencyBubble crewBubble;

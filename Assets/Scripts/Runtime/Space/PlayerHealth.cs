@@ -80,9 +80,30 @@ namespace GoF2Remake.Flight
         /// <summary>The mounted shield item (-1: none): multiplayer shows its shield look on the other players' copies.</summary>
         public int ShieldItem => shieldLookItem;
         Transform shieldLookModel;
-        int injectorCost = 30;
+        float injectorCooldownLeftMs;
         ItemData injectorItem;
         AudioSource injectorLoop;
+        public int ShieldInjectorItem => Hp.maxShield > 0f && injectorItem != null ? injectorItem.index : -1;
+        public bool ShieldInjecting => injecting;
+        public bool ShieldInjectorReady => !injecting && injectorCooldownLeftMs <= 0f;
+        public float ShieldInjectionProgress => Hp.ShieldFraction;
+        public float ShieldInjectorCooldownRemaining => InjectorCooldownRemaining(injectorItem, injectorCooldownLeftMs);
+
+        public static int InjectorCooldownMs(ItemData item) => Mathf.Max(0, item?.Attr(Device.CooldownAttr) ?? 0);
+
+        static float InjectorCooldownRemaining(ItemData item, float remainingMs)
+        {
+            int duration = InjectorCooldownMs(item);
+            return duration > 0 ? Mathf.Clamp01(remainingMs / duration) : 0f;
+        }
+
+        public static int InjectorFuelItem(ItemData item) => item.HasAttr(38) && item.Attr(38) >= 0 ? 122 : 202;
+
+        public static int InjectorFuelCost(ItemData item) =>
+            InjectorFuelItem(item) == 122 ? item.Attr(38) : Mathf.Max(0, item.Attr(59, 30));
+
+        internal static float TickInjectorCooldown(float remainingMs, float dtMs) =>
+            Cheats.NoEquipmentCooldown ? 0f : Mathf.Max(0f, remainingMs - dtMs);
         // gamma
         float gammaRate;
         bool gammaWarned;
@@ -134,7 +155,7 @@ namespace GoF2Remake.Flight
             EmergencyActive = false;
             var injector = Shop.FirstMounted(db, 43);
             injectorItem = injector;
-            if (injector != null) { hasInjector = true; injectorCost = injector.Attr(59, 30); }
+            hasInjector = injector != null;
             SetupGamma(db);
             SetupBlaze(db);
         }
@@ -194,9 +215,14 @@ namespace GoF2Remake.Flight
             hasEmergency = emergency != null;
             if (emergency != null) { emergencyItem = emergency.index; emergencyLength = emergency.Attr(41, 10000); }
             var injector = Shop.FirstMounted(db, 43);
+            if (injectorItem?.index != injector?.index)
+            {
+                injecting = false;
+                injectorCooldownLeftMs = 0f;
+                if (injectorLoop != null) injectorLoop.Stop();
+            }
             hasInjector = injector != null;
             injectorItem = injector;
-            if (injector != null) injectorCost = injector.Attr(59, 30);
         }
 
         // ---- emergency system (PlayerEgo::tryToStartEmergencySystem 0xad6f0) ------------------------------------
@@ -261,15 +287,25 @@ namespace GoF2Remake.Flight
 
         // ---- shield injector (PlayerEgo::update 0xa8f4e) ------------------------------------------------------
 
+        internal static bool ShouldStartInjection(float shield, float maxShield, bool automatic, bool manual) =>
+            shield < maxShield && (manual || (automatic && shield < 1f));
+
         void UpdateInjector(float dtMs)
         {
-            if (!hasInjector || Hp.maxShield <= 0) return;
+            injectorCooldownLeftMs = TickInjectorCooldown(injectorCooldownLeftMs, dtMs);
+            if (!hasInjector || Hp.maxShield <= 0 || dtMs <= 0f) return;
             if (!injecting)
             {
-                if (Hp.shield >= 1f || Shop.CargoOf(202) < injectorCost) return;
-                Shop.RemoveFromCargo(202, injectorCost);
+                bool manual = !Navigation.PressesBlocked && GameControls.ShieldInjector.WasPressedThisFrame();
+                if (injectorCooldownLeftMs > 0f || !ShouldStartInjection(Hp.shield, Hp.maxShield, Settings.AutoShieldInjection, manual)) return;
+                int fuel = InjectorFuelItem(injectorItem), cost = InjectorFuelCost(injectorItem);
+                if (Shop.CargoOf(fuel) < cost) return;
+                if (cost > 0)
+                {
+                    Shop.RemoveFromCargo(fuel, cost);
+                    Message?.Invoke($"-{cost} {GameNames.Item(fuel)}");
+                }
                 injecting = true;
-                Message?.Invoke($"-{injectorCost}t {Localization.Get(1476)}");
                 if (assets != null && assets.injectorInit != null) sfx.PlayOneShot(GoF2Remake.Modding.ModSounds.Get(assets.injectorInit), Settings.SfxVolume);
                 if (assets != null && assets.injectorLoop != null)
                 {
@@ -283,9 +319,10 @@ namespace GoF2Remake.Flight
             {
                 Hp.shield = InjectorRefill(injectorItem, Hp.shield, Hp.maxShield, dtMs);
                 if (injectorLoop != null) injectorLoop.pitch = 0.8f + 0.4f * Hp.ShieldFraction;   // FMOD parameter 0 = the shield fraction
-                return;
+                if (Hp.shield < Hp.maxShield) return;
             }
             injecting = false;
+            injectorCooldownLeftMs = InjectorCooldownMs(injectorItem);
             if (injectorLoop != null) injectorLoop.Stop();
             if (assets != null && assets.injectorEnd != null) sfx.PlayOneShot(GoF2Remake.Modding.ModSounds.Get(assets.injectorEnd), Settings.SfxVolume);
         }

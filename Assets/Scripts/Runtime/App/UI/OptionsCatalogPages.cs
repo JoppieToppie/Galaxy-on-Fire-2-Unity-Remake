@@ -253,6 +253,10 @@ namespace GoF2Remake.UI
                 () => Settings.EmpBreaksCloak, v => Settings.EmpBreaksCloak = v);
             empCloak.description = () => X("empBreaksCloakHelp", "An EMP hit drops a cloak at once, also one still charging.");
             list.Add(SessionRule(empCloak));
+            var autoInjector = Toggle("autoShieldInjection", OptionPage.Gameplay, () => X("autoShieldInjection", "Automatically activate Phoenix SIS"),
+                () => Settings.AutoShieldInjection, v => Settings.AutoShieldInjection = v);
+            autoInjector.description = () => X("autoShieldInjectionHelp", "Automatically uses Phoenix SIS when the shield is empty. The manual control works in either mode.");
+            list.Add(autoInjector);
             var bombArming = Toggle("bombArming", OptionPage.Gameplay, () => X("bombArming", "Bomb arming distance"),
                 () => Settings.BombArming, v => Settings.BombArming = v);
             bombArming.description = () => X("bombArmingHelp", "Bombs only go off on contact after flying 100 m, so a ship near your nose can't set one off at launch. Off: as in the original.");
