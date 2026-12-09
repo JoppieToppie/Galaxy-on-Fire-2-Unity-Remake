@@ -38,7 +38,7 @@ namespace GoF2Remake.UI
         }
 
         readonly VisualElement row;
-        readonly Slot secondary, boost, cloak, extender, injector, turret;
+        readonly Slot secondary, turret, injector, extender, cloak, boost;
         readonly List<Slot> devices = new List<Slot>();
         VisualElement rite;
         Label fuel;
@@ -50,11 +50,11 @@ namespace GoF2Remake.UI
             row.AddToClassList("cooldowns");
             parent.Add(row);
             secondary = Make();
-            boost = Make();
-            cloak = Make();
-            extender = Make();
-            injector = Make();
             turret = Make();   // remake (#314): the auto turret on / off
+            injector = Make();
+            extender = Make();
+            cloak = Make();
+            boost = Make();
         }
 
         Slot Make()
