@@ -361,7 +361,7 @@ Remake preset disables it. The rebindable **Activate Phoenix SIS** control defau
 can start a charge at any shield level below full in either mode and is blocked while flight input is blocked.
 By default, each activation costs 30 t of Blue Plasma. A non-negative item stat `energyConsumption`
 replaces that cost with Energy Cells. The HUD icon fills with the shield while the injector runs, then
-drains as the cooldown expires. A charge already in progress runs to completion. The item stat
+brightens as the cooldown expires. A charge already in progress runs to completion. The item stat
 `deviceCooldownMs` sets the cooldown after a successful refill. The stock injector has no timer (0 ms).
 Crew pilots retain their existing equipment behavior.
 

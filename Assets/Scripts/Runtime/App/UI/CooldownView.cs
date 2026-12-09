@@ -89,7 +89,7 @@ namespace GoF2Remake.UI
                 timeExtender == null ? 1f : timeExtender.Running ? 0f : timeExtender.RechargeRate, timeExtender != null && timeExtender.Ready,
                 timeExtender != null && timeExtender.Running ? timeExtender.RunLeft : -1f);
             int injectorItem = shown && health != null ? health.ShieldInjectorItem : -1;
-            Set(injector, injectorItem, health?.ShieldInjectorCooldownRemaining ?? 0f,
+            Set(injector, injectorItem, health != null ? 1f - health.ShieldInjectorCooldownRemaining : 0f,
                 health != null && health.ShieldInjectorReady,
                 health != null && health.ShieldInjecting ? health.ShieldInjectionProgress : -1f);
             // Remake (#314): the auto turret's icon, lit while it fires on its own, shaded while switched off.
