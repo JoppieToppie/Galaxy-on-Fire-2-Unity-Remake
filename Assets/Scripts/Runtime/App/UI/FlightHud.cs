@@ -472,6 +472,8 @@ namespace GoF2Remake.UI
         VisualElement mouseReticle;
 
         VisualElement stickRing;
+        /// <summary>View aim's blue circle (FlightStyles.ViewAim, UpdateViewAim).</summary>
+        VisualElement viewAimRing;
         /// <summary>The reach circle's fade (0 hidden .. 1 shown).</summary>
         float stickRingShown;
         const float StickRingFadeInMs = 150f, StickRingFadeOutMs = 400f;

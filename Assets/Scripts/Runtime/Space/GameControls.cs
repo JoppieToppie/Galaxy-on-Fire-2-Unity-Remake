@@ -279,12 +279,27 @@ namespace GoF2Remake.Flight
             ["dodgeRight"] = new Dictionary<BindSlot, string[]> { [BindSlot.Key1] = new[] { "<Keyboard>/d" } },
         };
 
+        // ---- view aim's key layout (FlightStyles.ViewAim): the original's, changed where it differs ------------------
+
+        /// <summary>Per row id and slot, over the original's defaults: W / S move the throttle (0..100 %, ShipController's
+        /// throttleChangePerSecond) instead of boost / brake, the boost on L-Shift; the mouse aims (ShipController.ViewAimActive)
+        /// and fires (left / right button), A / D strafe as in the original.</summary>
+        static readonly Dictionary<string, Dictionary<BindSlot, string[]>> ViewAimDefaults = new Dictionary<string, Dictionary<BindSlot, string[]>>
+        {
+            ["throttle"] = new Dictionary<BindSlot, string[]> { [BindSlot.Key1] = new[] { "<Keyboard>/w", "<Keyboard>/s" } },
+            ["brake"] = new Dictionary<BindSlot, string[]> { [BindSlot.Key1] = new[] { "" } },
+            ["boost"] = new Dictionary<BindSlot, string[]> { [BindSlot.Key1] = new[] { "<Keyboard>/leftShift" } },
+            // The mouse always aims in this style: its middle button doesn't switch mouse steering off (M still frees the cursor).
+            ["mouseSteering"] = new Dictionary<BindSlot, string[]> { [BindSlot.Key2] = new[] { "" } },
+        };
+
         /// <summary>The style whose layout is loaded (FlightStyles.Current when it was last applied).</summary>
         static int loadedStyle = -1;
         /// <summary>The flight style whose key layout is loaded (FlightStyles).</summary>
         public static int LoadedStyle => loadedStyle;
         static string StylePrefsKey => loadedStyle == FlightStyles.Free ? PrefsKey + "_free"
-                                     : loadedStyle == FlightStyles.Chorus ? PrefsKey + "_chorus" : PrefsKey;
+                                     : loadedStyle == FlightStyles.Chorus ? PrefsKey + "_chorus"
+                                     : loadedStyle == FlightStyles.ViewAim ? PrefsKey + "_viewaim" : PrefsKey;
 
         /// <summary>The layout of the flight style now in use (FlightStyles.Current: the option, or a mod's / an event's):
         /// its defaults and its own overrides. Called when the option changes and every frame by the flight (ShipController)
@@ -300,9 +315,10 @@ namespace GoF2Remake.Flight
         /// <summary>A binding's default in the loaded style (null = the action's own path).</summary>
         static string StyleDefault(InputAction action, int index)
         {
-            if (!FlightStyles.IsFree(loadedStyle)) return null;
             var row = RowOf(action);
             if (row == null) return null;
+            if (loadedStyle == FlightStyles.ViewAim) return SlotDefault(ViewAimDefaults, row, index);
+            if (!FlightStyles.IsFree(loadedStyle)) return null;
             if (loadedStyle == FlightStyles.Chorus && SlotDefault(ChorusDefaults, row, index) is string c) return c;
             return SlotDefault(FreeFlightDefaults, row, index);
         }

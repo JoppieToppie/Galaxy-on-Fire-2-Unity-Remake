@@ -165,8 +165,12 @@ namespace GoF2Remake.Tests
         {
             using var prefs = new DataUiTestKit.PrefsSnapshot();
             var flight = OptionsCatalog.All().Single(d => d.id == "flightStyle");
-            Assert.AreEqual(3, flight.choices().Length);
+            Assert.AreEqual(FlightStyles.Count, flight.choices().Length);   // original, free, Chorus, view aim
             Assert.IsNull(flight.setBool);
+            Settings.ApplyScopedExperience(false, 1);
+            flight.setIndex(FlightStyles.ViewAim);
+            Assert.AreEqual(FlightStyles.ViewAim, Settings.FlightStyle);
+            Assert.AreEqual(2, Settings.CurrentScopedExperience(false));
             Settings.ApplyScopedExperience(false, 1);
             flight.setIndex(FlightStyles.Chorus);
             Assert.AreEqual(FlightStyles.Chorus, Settings.FlightStyle);

@@ -3521,6 +3521,8 @@
  "flightStyleTouchHelp": "Touch: Der Stick gibt Schub und fliegt seitlich, Ziehen auf dem Bildschirm (oder am gehaltenen Feuerknopf) zielt, die Knöpfe neben dem Stick steigen, sinken und schalten die Dämpfer; das Schiff rollt sich selbst waagerecht.",
  "flightStyle": "Flugstil",
  "flightStyleChorus": "Chorus-Stil",
+ "flightStyleViewAim": "Blickzielen",
+ "flightStyleViewAimHelp": "Blickzielen: Die Maus dreht die Ansicht, das Schiff dreht sein Fadenkreuz in den blauen Kreis in der Bildschirmmitte; W / S heben und senken den Schub (0-100 %), Shift boostet, A / D weicht seitlich aus. Eigene Tastenaufteilung.",
  "flightStyleChorusHelp": "Chorus: W fliegt mit voller Geschwindigkeit, S bremst, Shift boostet, Leertaste halten zum Driften, A / D weicht aus. Eigene Tastenaufteilung.",
  "ctlDrift": "Driften (halten)",
  "hudDrift": "DRIFTEN",

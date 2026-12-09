@@ -191,10 +191,11 @@ namespace GoF2Remake.UI
             // (FlightModel.StepChorus); each switches the key layout too. Original = the original's flight and key layout,
             // untouched (FlightStyles' order: Original, Free, Chorus).
             var freeFlight = Choice("flightStyle", OptionPage.Gameplay, () => X("flightStyle", "Flight style"), true,
-                () => new[] { StyleName(FlightStyles.Original), StyleName(FlightStyles.Free), StyleName(FlightStyles.Chorus) },
+                () => new[] { StyleName(FlightStyles.Original), StyleName(FlightStyles.Free), StyleName(FlightStyles.Chorus), StyleName(FlightStyles.ViewAim) },
                 () => Settings.FlightStyle, i => Settings.FlightStyle = i);
             freeFlight.description = () => (FlightStyles.Forced ? FlightStyleForcedNote() + " " : "") + X("flightStyleHelp", "Free flight: W / S thrust, A / D strafe, Space / Ctrl up and down, Q / E roll, Shift boost, Z dampeners. Own key layout.")
                 + " " + X("flightStyleChorusHelp", "Chorus: W flies on at full speed, S brakes, Shift boosts, hold Space to drift, A / D dodge. Own key layout.")
+                + " " + X("flightStyleViewAimHelp", "View aim: the mouse turns the view, and the ship turns its crosshair into the blue circle in the middle of the screen; W / S raise and lower the throttle (0-100 %), Shift boosts, A / D strafe. Own key layout.")
                 // Remake: free flight's touch layout (TouchControlsFreeFlight), on a touch device.
                 + (Application.isMobilePlatform || InputMode.Current == InputKind.Touch
                     ? " " + X("flightStyleTouchHelp", "Touch: the stick thrusts and strafes, drag the screen (or the held fire button) to aim, the buttons beside the stick go up, down and switch the dampeners; the ship rolls itself level.")

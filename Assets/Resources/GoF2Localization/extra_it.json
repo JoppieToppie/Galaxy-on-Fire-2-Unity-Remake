@@ -3521,6 +3521,8 @@
  "flightStyleTouchHelp": "Touch: lo stick dà spinta e sposta di lato, trascinare sullo schermo (o sul pulsante di fuoco tenuto premuto) mira, i pulsanti accanto allo stick salgono, scendono e attivano gli smorzatori; la nave si raddrizza da sola.",
  "flightStyle": "Stile di volo",
  "flightStyleChorus": "Stile Chorus",
+ "flightStyleViewAim": "Mira con la visuale",
+ "flightStyleViewAimHelp": "Mira con la visuale: il mouse ruota la visuale e la nave porta il mirino nel cerchio blu al centro dello schermo; W / S alzano e abbassano la manetta (0-100 %), Shift attiva il boost, A / D si spostano lateralmente. Disposizione dei tasti propria.",
  "flightStyleChorusHelp": "Chorus: W vola a piena velocità, S frena, Maiusc attiva il boost, tieni premuto Spazio per derapare, A / D schivano. Disposizione dei tasti propria.",
  "ctlDrift": "Derapata (tieni premuto)",
  "hudDrift": "DERAPATA",

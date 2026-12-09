@@ -3521,6 +3521,8 @@
  "flightStyleTouchHelp": "タッチ：スティックで推進と横移動、画面（または押したままの発射ボタン）をドラッグして照準、スティック横のボタンで上昇・下降とダンパー切替。機体は自動で水平に戻ります。",
  "flightStyle": "飛行スタイル",
  "flightStyleChorus": "Chorus風",
+ "flightStyleViewAim": "視点エイム",
+ "flightStyleViewAimHelp": "視点エイム：マウスで視点を回すと、機体が照準を画面中央の青い円に合わせます。W / S でスロットルを上げ下げ（0-100 %）、Shift でブースト、A / D で横移動。専用のキー配置。",
  "flightStyleChorusHelp": "Chorus：Wで全速前進、Sでブレーキ、Shiftでブースト、Spaceを押し続けてドリフト、A / Dで回避。専用のキー配置。",
  "ctlDrift": "ドリフト（長押し）",
  "hudDrift": "ドリフト",

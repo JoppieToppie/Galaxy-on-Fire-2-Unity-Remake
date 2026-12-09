@@ -27,8 +27,13 @@ namespace GoF2Remake.Data
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static class FlightStyles
     {
-        public const int Original = 0, Free = 1, Chorus = 2;
-        public const int Count = 3;
+        /// <summary>ViewAim (remake): the original's flight with a view-aim circle (ShipController.ViewAimActive): the mouse
+        /// moves a world direction, the ship turns its nose onto it; W / S move the throttle (0..100 %).</summary>
+        public const int Original = 0, Free = 1, Chorus = 2, ViewAim = 3;
+        public const int Count = 4;
+
+        /// <summary>A style flown through the original's FlightModel.Step (Original, ViewAim).</summary>
+        public static bool IsOriginal(int style) => !IsFree(style);
 
         /// <summary>A free-flight style: no throttle, the keys held (Free after EVERSPACE 2, Chorus after Chorus; both fly
         /// through FlightModel.StepFree and share free flight's tuning, mods' "free" bonuses included).</summary>

@@ -3521,6 +3521,8 @@
  "flightStyleTouchHelp": "Tactile : le stick pousse et se déplace latéralement, glisser sur l'écran (ou sur le bouton de tir maintenu) vise, les boutons à côté du stick montent, descendent et basculent les amortisseurs ; le vaisseau se remet à l'horizontale tout seul.",
  "flightStyle": "Style de vol",
  "flightStyleChorus": "Style Chorus",
+ "flightStyleViewAim": "Visée par la vue",
+ "flightStyleViewAimHelp": "Visée par la vue : la souris tourne la vue et le vaisseau amène son réticule dans le cercle bleu au centre de l'écran ; W / S montent et baissent les gaz (0-100 %), Shift active le boost, A / D se déplacent latéralement. Disposition des touches propre.",
  "flightStyleChorusHelp": "Chorus : W vole à pleine vitesse, S freine, Maj active le boost, maintenez Espace pour déraper, A / D esquivent. Disposition des touches propre.",
  "ctlDrift": "Dérapage (maintenir)",
  "hudDrift": "DÉRAPAGE",

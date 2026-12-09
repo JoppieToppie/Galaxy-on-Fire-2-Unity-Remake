@@ -1825,7 +1825,9 @@ meanwhile).
 The remake has two ways to fly the player's ship: the **original** (a throttle, the ship always flying forward) and **free
 flight** (the EVERSPACE 2-style option under Options > Controls: held thrust, strafe and up / down, a held boost, inertial
 dampeners). A mod decides for itself whether its content touches one, the other or both, and can change every number
-either style flies by (see [Flight rules](#flight-rules)).
+either style flies by (see [Flight rules](#flight-rules)). **View aim** (`"viewaim"`, the option's fourth choice) is the
+original's flight with the mouse turning the view and the ship turning its crosshair to the middle of the screen: it
+counts as the original wherever a mod tells the two apart.
 
 **Items** (their `stats`, see [Stats](#stats)): a booster's and a Steering Nozzle's own stats (`boostSpeed`,
 `boostRechargeMs`, `boostDurationMs`, `agility`) count in both styles unless `flightScope` keeps them to one. On top of that,
@@ -1858,7 +1860,7 @@ bonuses instead.
 
 | Field | |
 |---|---|
-| `flightStyle` | `"free"`, `"chorus"` or `"original"`: this ship always flies so, whatever the player's option (`"player"` or no field: the player's). Chorus flight is a free-flight style: the `free` bonuses and `flightScope` 2 count in it too. |
+| `flightStyle` | `"free"`, `"chorus"`, `"viewaim"` or `"original"`: this ship always flies so, whatever the player's option (`"player"` or no field: the player's). Chorus flight is a free-flight style: the `free` bonuses and `flightScope` 2 count in it too. |
 | `flight` | Bonuses in %: `topSpeed`, `turnRate`, `strafeSpeed`, `pitchTurnRate`, `yawTurnRate`, `rollTurnRate`, `pitchTurnAcceleration`, `yawTurnAcceleration`, `rollTurnAcceleration`, `strafeAcceleration`, `hoverSpeed`, `hoverAcceleration`, `reverseSpeed`, `reverseAcceleration`, `forwardAcceleration`, `acceleration`, `boostFactor` (free flight's boost in hundredths of the top speed), `fullStopDamage` and `lowSpeedResistance` (EVERSPACE 2's ship passives, see the [stats](#stats) 138 / 139: the guns hit harder while the ship stands still, it takes less once it has flown slower than 30 m/s for a second). The acceleration fields count in free flight only (the original has none); the axis turn rates and their response in both styles. `original` / `free` inside it: the same, for one style only. `rules`: the ship's own [flight rules](#flight-rules). |
 
 **Who decides the style**, first match: an event or mission (the **Set Flight Model** node, `/flightstyle`), the ship flown,
@@ -2348,7 +2350,7 @@ story off.
 | `items` | `"mod"`: shops and bar sellers offer only mods' items (sell the player anything they find; mining still brings the game's ores). Default `"all"`. Give the campaign its own goods and energy cells if it needs them. |
 | `ships` | `"mod"`: dealers sell only mods' ships. Default `"all"`. |
 | `trafficShips` | The ships NPC fighters fly, per race (`terran`, `vossk`, `nivelian`, `midorian`, `pirate`). Default: the game's. |
-| `flightStyle` | `"free"`, `"chorus"` or `"original"`: the campaign's games always fly so (see [Flight styles](#flight-styles)). Default: the player's option. |
+| `flightStyle` | `"free"`, `"chorus"`, `"viewaim"` or `"original"`: the campaign's games always fly so (see [Flight styles](#flight-styles)). Default: the player's option. |
 | `economy` | `"original"` (the original game's prices and stock) or `"default"` (the remake's Default Economy): the campaign's own, and the menu doesn't ask. Default: the player picks. |
 | `medals` | The only [medals](#medals) the campaign's games award and show: the game's by number (0-44, as in the Status window from 0), mods' by key (`"mod_id:medal"`; a bare id is this mod's). `[]`: none at all. Default: every medal. |
 
@@ -2415,7 +2417,7 @@ game remembers it in its saves, and your content asks for it with `option(...)` 
 | `imageHover` | Optional. The art while the card is selected. |
 | `showTitle` | `true` (default): the name and the mod on a plate at the card's foot; `false` when the art has its own title. |
 | `default` | The switch's position the first time (afterwards the player's last choice). Also what a multiplayer session plays with. |
-| `flightStyle` | `"free"`, `"chorus"` or `"original"`: while the option is on, the game flies so (see [Flight styles](#flight-styles)). |
+| `flightStyle` | `"free"`, `"chorus"`, `"viewaim"` or `"original"`: while the option is on, the game flies so (see [Flight styles](#flight-styles)). |
 | `setting` | `true`: no card, a switch in **Options > Gameplay** instead, shown only while your mod is on and the player's own for every game (it starts at `default`; Default settings puts it back). `option(...)` reads it the same way. For what a player may want to turn off at any time (the ES2 Ships mod's Dreadnought raids). |
 
 Two cards show at a time; more scroll sideways (drag, wheel, or the arrow keys / D-pad). A game started before your mod was

@@ -230,6 +230,7 @@ namespace GoF2Remake.UI
         /// <summary>A flight style's name (FlightStyles) for the options.</summary>
         static string StyleName(int style) => style == FlightStyles.Free ? X("flightStyleFree", "Free flight (EVERSPACE 2 style)")
                                             : style == FlightStyles.Chorus ? X("flightStyleChorus", "Chorus style")
+                                            : style == FlightStyles.ViewAim ? X("flightStyleViewAim", "View aim")
                                             : X("flightStyleOriginal", "Original");
 
         public static string PageTitle(OptionPage page) => page switch
