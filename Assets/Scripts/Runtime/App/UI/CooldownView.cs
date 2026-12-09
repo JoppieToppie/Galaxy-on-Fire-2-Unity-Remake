@@ -38,7 +38,7 @@ namespace GoF2Remake.UI
         }
 
         readonly VisualElement row;
-        readonly Slot secondary, boost, cloak, extender, turret;
+        readonly Slot secondary, boost, cloak, extender, injector, turret;
         readonly List<Slot> devices = new List<Slot>();
         VisualElement rite;
         Label fuel;
@@ -53,6 +53,7 @@ namespace GoF2Remake.UI
             boost = Make();
             cloak = Make();
             extender = Make();
+            injector = Make();
             turret = Make();   // remake (#314): the auto turret on / off
         }
 
@@ -69,7 +70,7 @@ namespace GoF2Remake.UI
 
         /// <summary>Each frame. 'shown' = keyboard / controller flight with the HUD up.</summary>
         public void Update(Database db, ShipController ship, PlayerCloak playerCloak, TimeExtender timeExtender, PlayerDevices playerDevices,
-                           WeaponSystem weapons, bool shown, PlayerTurret autoTurret = null)
+                           WeaponSystem weapons, bool shown, PlayerTurret autoTurret = null, PlayerHealth health = null)
         {
             bool armed = shown && weapons != null && weapons.SelectedSecondary >= 0 && weapons.SecondaryAmmo > 0 && !weapons.TurretView;
             float reload = armed ? weapons.SecondaryReload : 1f;
@@ -87,6 +88,10 @@ namespace GoF2Remake.UI
             Set(extender, slowItem != null ? slowItem.index : -1,
                 timeExtender == null ? 1f : timeExtender.Running ? 0f : timeExtender.RechargeRate, timeExtender != null && timeExtender.Ready,
                 timeExtender != null && timeExtender.Running ? timeExtender.RunLeft : -1f);
+            int injectorItem = shown && health != null ? health.ShieldInjectorItem : -1;
+            Set(injector, injectorItem, health?.ShieldInjectorCooldownRemaining ?? 0f,
+                health != null && health.ShieldInjectorReady,
+                health != null && health.ShieldInjecting ? health.ShieldInjectionProgress : -1f);
             // Remake (#314): the auto turret's icon, lit while it fires on its own, shaded while switched off.
             var auto = shown ? autoTurret : null;
             Set(turret, auto != null ? auto.Item : -1, auto != null && auto.AutoEnabled ? 1f : 0f, auto != null && auto.AutoEnabled, -1f);
@@ -100,7 +105,7 @@ namespace GoF2Remake.UI
                 Set(devices[i], d.item, playerDevices.Charge(list[i]), playerDevices.Ready(list[i]), d.Active ? d.ActiveLeft : -1f);
             }
             ShowVoid(n > 0 ? playerDevices.VoidPool : null);
-            row.style.display = armed || booster != null || rules != null || slowItem != null || auto != null || n > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            row.style.display = armed || booster != null || rules != null || slowItem != null || injectorItem >= 0 || auto != null || n > 0 ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
         /// <summary>The Void energy as pips after the slots (none without a Rite).</summary>

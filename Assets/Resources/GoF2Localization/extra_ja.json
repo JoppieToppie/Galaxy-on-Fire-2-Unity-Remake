@@ -211,6 +211,7 @@
  "ctlSteer": "操縦",
  "ctlSwitchSecondary": "サブウエポン切替",
  "ctlThrottle": "スロットル",
+ "statInjectorCooldownTime": "クールダウン時間",
  "autoShieldInjection": "Phoenix SIS を自動で作動させる",
  "autoShieldInjectionHelp": "シールドが空になると Phoenix SIS が自動で作動します。手動操作はどちらのモードでも使用できます。",
  "ctlShieldInjector": "Phoenix SIS を作動させる",

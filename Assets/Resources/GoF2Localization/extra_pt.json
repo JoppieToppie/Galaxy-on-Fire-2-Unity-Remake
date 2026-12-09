@@ -227,6 +227,7 @@
  "ctlSteer": "Pilotar",
  "ctlSwitchSecondary": "Trocar secundária",
  "ctlThrottle": "Acelerador",
+ "statInjectorCooldownTime": "Tempo de recarga",
  "autoShieldInjection": "Ativar Phoenix SIS automaticamente",
  "autoShieldInjectionHelp": "Ativa automaticamente o Phoenix SIS quando o escudo se esgota. O comando manual funciona nos dois modos.",
  "ctlShieldInjector": "Ativar Phoenix SIS",

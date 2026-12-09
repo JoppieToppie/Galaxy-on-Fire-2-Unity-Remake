@@ -30,7 +30,7 @@ namespace GoF2Remake.Tests
                 { 'id': 'soft', 'base': 0, 'name': 'Soft', 'stats': { 'shieldDamage': 50 } },
                 { 'id': 'hard', 'base': 183, 'name': 'Hard', 'stats': { 'shieldDamage': 300 } },
                 { 'id': 'fixer', 'base': 188, 'name': 'Fixer', 'stats': { 'repairHullMs': 200, 'repairArmorMs': 250 } },
-                { 'id': 'pump', 'base': 227, 'name': 'Pump', 'stats': { 'injectorRate': 40 } }
+                { 'id': 'pump', 'base': 227, 'name': 'Pump', 'stats': { 'injectorRate': 40, 'deviceCooldownMs': 30000, 'energyConsumption': 3 } }
             ]"));
             ScanAndEnable("t_eq");
             Assert.IsFalse(Installed("t_eq").Broken, AllMessages(Installed("t_eq")));
@@ -115,6 +115,24 @@ namespace GoF2Remake.Tests
         public void ShieldInjectorStartsOnlyWhenRequested(float shield, bool automatic, bool manual, bool expected)
         {
             Assert.AreEqual(expected, PlayerHealth.ShouldStartInjection(shield, 100f, automatic, manual));
+        }
+
+        [Test]
+        public void InjectorCooldownAndFuelCanBeOverridden()
+        {
+            var db = ModOn();
+            var phoenix = db.Item(227);
+            var custom = db.Item(ModContent.ItemIndexOf("t_eq:pump"));
+            Assert.AreEqual(0, PlayerHealth.InjectorCooldownMs(phoenix));
+            Assert.AreEqual(30000, PlayerHealth.InjectorCooldownMs(custom));
+            Assert.AreEqual((202, 30), (PlayerHealth.InjectorFuelItem(phoenix), PlayerHealth.InjectorFuelCost(phoenix)));
+            Assert.AreEqual((122, 3), (PlayerHealth.InjectorFuelItem(custom), PlayerHealth.InjectorFuelCost(custom)));
+            string cooldown = Localization.Extra("statInjectorCooldownTime", "Cooldown time");
+            Assert.That(UI.ItemInfo.ItemStats(phoenix), Does.Contain((cooldown, "0 ms")));
+            var rows = UI.ItemInfo.ItemStats(custom);
+            Assert.That(rows, Does.Contain((cooldown, "30000 ms")));
+            Assert.That(rows, Does.Contain((Localization.Get(150), "3")));
+            Assert.IsFalse(rows.Exists(row => row.label == Localization.Get(163)));
         }
 
         [Test]

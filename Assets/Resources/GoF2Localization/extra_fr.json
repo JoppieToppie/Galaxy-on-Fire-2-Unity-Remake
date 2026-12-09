@@ -227,6 +227,7 @@
  "ctlSteer": "Piloter",
  "ctlSwitchSecondary": "Changer d'arme secondaire",
  "ctlThrottle": "Poussée",
+ "statInjectorCooldownTime": "Temps de recharge",
  "autoShieldInjection": "Activer automatiquement le Phoenix SIS",
  "autoShieldInjectionHelp": "Active automatiquement le Phoenix SIS quand le bouclier est vide. La commande manuelle fonctionne dans les deux modes.",
  "ctlShieldInjector": "Activer le Phoenix SIS",

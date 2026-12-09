@@ -211,6 +211,7 @@
  "ctlSteer": "التوجيه",
  "ctlSwitchSecondary": "تبديل السلاح الثانوي",
  "ctlThrottle": "الدفع",
+ "statInjectorCooldownTime": "وقت التهدئة",
  "autoShieldInjection": "تفعيل Phoenix SIS تلقائيًا",
  "autoShieldInjectionHelp": "يستخدم Phoenix SIS تلقائيًا عند نفاد الدرع. يعمل التحكم اليدوي في كلا الوضعين.",
  "ctlShieldInjector": "تفعيل Phoenix SIS",

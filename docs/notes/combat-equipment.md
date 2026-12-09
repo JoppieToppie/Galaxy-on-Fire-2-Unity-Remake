@@ -359,7 +359,10 @@ Research: `Reference/research/combat_equipment.md`. All equipment is looked up b
 **Automatically activate Phoenix SIS** is a local gameplay option. The Original preset enables it and the
 Remake preset disables it. The rebindable **Activate Phoenix SIS** control defaults to Z on keyboard. In the EVERSPACE 2 flight layout, inertial dampeners default to I. The injector
 can start a charge at any shield level below full in either mode and is blocked while flight input is blocked.
-Each activation still costs 30 t of Blue Plasma, and a charge already in progress runs to completion.
+By default, each activation costs 30 t of Blue Plasma. A non-negative item stat `energyConsumption`
+replaces that cost with Energy Cells. The HUD icon fills with the shield while the injector runs, then
+drains as the cooldown expires. A charge already in progress runs to completion. The item stat
+`deviceCooldownMs` sets the cooldown after a successful refill. The stock injector has no timer (0 ms).
 Crew pilots retain their existing equipment behavior.
 
 ## Player shield recharge and repair bots

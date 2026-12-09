@@ -167,7 +167,7 @@ namespace GoF2Remake.UI
                         break;
                     case 48: rows.Add((T(145), $"{v} t")); break;
                     case 35: case 41: case 42: rows.Add((T(157), $"{v} ms")); break;
-                    case 38: rows.Add((T(150), v.ToString())); break;
+                    case 38: if (it.categoryId != 43 || Flight.PlayerHealth.InjectorFuelItem(it) == 122) rows.Add((T(150), v.ToString())); break;
                     case 39: rows.Add((T(147), Signed(v) + " %")); break;   // #105: a negative factor read "+-10 %"
                     case 40: rows.Add((T(146), Signed(v) + " %")); break;
                     case 44: case 47: rows.Add((T(151), $"{v} m")); break;
@@ -178,7 +178,7 @@ namespace GoF2Remake.UI
                     case 50: rows.Add((T(139), $"{v} %")); break;
                     case 52: rows.Add((T(160), $"{v} %")); break;
                     case 55: rows.Add((T(161), v.ToString())); break;
-                    case 59: rows.Add((T(163), $"{v} t")); break;
+                    case 59: if (it.categoryId != 43 || Flight.PlayerHealth.InjectorFuelItem(it) == 202) rows.Add((T(163), $"{v} t")); break;
                     // Remake: a cruise drive (Flight.CruiseDrive): the speed factor and the distance a leg of energy cells buys.
                     case Flight.CruiseDrive.SpeedAttr:
                         rows.Add((Localization.Extra("statCruiseSpeed", "Cruise speed"), "x " + (v / 100f).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)));
@@ -189,7 +189,7 @@ namespace GoF2Remake.UI
                     // Remake: an active device (Flight.Device) and a cloak's own cooldown.
                     case Flight.Device.TypeAttr: rows.Add((Localization.Extra("statDevice", "Effect"), DeviceEffect(Shop.DeviceType(it)))); break;
                     case Flight.Device.CooldownAttr: case Flight.Cloak.CooldownAttr:
-                        rows.Add((Localization.Extra("statDeviceCooldown", "Cooldown"), Seconds(v))); break;
+                        if (it.categoryId != 43) rows.Add((Localization.Extra("statDeviceCooldown", "Cooldown"), Seconds(v))); break;
                     case Flight.Device.DurationAttr: if (v > 0) rows.Add((Localization.Extra("statDeviceDuration", "Duration"), Seconds(v))); break;
                     case Flight.Device.RadiusAttr: rows.Add((T(151), $"{Mathf.RoundToInt(v * Flight.Gun.MetersPerUnit)} m")); break;
                     case Flight.Device.SlowAttr: rows.Add((Localization.Extra("statDeviceSlow", "Enemy speed"), $"{v} %")); break;
@@ -203,6 +203,8 @@ namespace GoF2Remake.UI
                         break;
                 }
             }
+            if (it.categoryId == 43)
+                rows.Add((Localization.Extra("statInjectorCooldownTime", "Cooldown time"), $"{Flight.PlayerHealth.InjectorCooldownMs(it)} ms"));
             if (it.categoryId == 19)
                 rows.Add((Localization.Extra("statCoreYield", "Core yield"), it.CoreYield.ToString()));
             // Remake: a weapon's damage to shields (Flight.Gun.ShieldFactor: the Disruptor's 200 %, a mod's shieldDamage), or

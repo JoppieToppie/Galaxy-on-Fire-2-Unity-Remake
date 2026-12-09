@@ -223,6 +223,7 @@
  "ctlSteer": "Управление",
  "ctlSwitchSecondary": "Сменить вспомогательное оружие",
  "ctlThrottle": "Тяга",
+ "statInjectorCooldownTime": "Время перезарядки",
  "autoShieldInjection": "Автоматически активировать Phoenix SIS",
  "autoShieldInjectionHelp": "Автоматически включает Phoenix SIS при разряде щита. Ручная активация доступна в обоих режимах.",
  "ctlShieldInjector": "Активировать Phoenix SIS",

@@ -227,6 +227,7 @@
  "ctlSteer": "Steuern",
  "ctlSwitchSecondary": "Sekundärwaffe wechseln",
  "ctlThrottle": "Schub",
+ "statInjectorCooldownTime": "Abklingzeit",
  "autoShieldInjection": "Phoenix SIS automatisch aktivieren",
  "autoShieldInjectionHelp": "Aktiviert Phoenix SIS automatisch, wenn der Schild leer ist. Die manuelle Steuerung funktioniert in beiden Modi.",
  "ctlShieldInjector": "Phoenix SIS aktivieren",

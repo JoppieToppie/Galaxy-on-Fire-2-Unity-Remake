@@ -203,6 +203,7 @@
   "ctlSteer": "स्टीयर",
   "ctlSwitchSecondary": "द्वितीयक बदलें",
   "ctlThrottle": "थ्रॉटल",
+  "statInjectorCooldownTime": "कूलडाउन समय",
   "autoShieldInjection": "Phoenix SIS अपने आप सक्रिय करें",
   "autoShieldInjectionHelp": "शील्ड खाली होने पर Phoenix SIS अपने आप सक्रिय होता है। मैनुअल नियंत्रण दोनों मोड में काम करता है।",
   "ctlShieldInjector": "Phoenix SIS सक्रिय करें",
