@@ -306,7 +306,7 @@ namespace GoF2Remake.Tests
             {
                 var o = OptionsCatalog.All().FirstOrDefault(x => x.id == id);
                 Assert.IsNotNull(o, id);
-                Assert.AreEqual(OptionPage.Gameplay, o.page, id);
+                Assert.AreEqual(id == "kaamoKeepsEquipment" ? OptionPage.Cosmetics : OptionPage.Gameplay, o.page, id);
                 Assert.IsNotNull(o.visible, id + " hides for a session's client");
                 Assert.IsTrue(o.visible(), id + " shows without a session");
             }

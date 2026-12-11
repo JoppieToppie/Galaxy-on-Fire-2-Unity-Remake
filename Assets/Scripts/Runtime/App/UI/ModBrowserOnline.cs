@@ -302,29 +302,32 @@ namespace GoF2Remake.UI
 
         void NextInstall()
         {
-            if (installQueue.Count == 0) return;
-            var e = installQueue.Dequeue();
-            if (installingPack)
+            while (installQueue.Count > 0)
             {
-                var dependencies = ModCatalog.Needed(e, out var missing);
-                if (dependencies.Count > 0 || missing.Count > 0)
+                var entry = installQueue.Dequeue();
+                if (installingPack)
                 {
-                    failures[e.id] = T("modsPackDependencyFailed", "A dependency could not be installed. Retry the pack to install missing members.");
-                    if (installQueue.Count > 0) NextInstall(); else Refresh();
-                    return;
+                    var dependencies = ModCatalog.Needed(entry, out var missing);
+                    if (dependencies.Count > 0 || missing.Count > 0)
+                    {
+                        failures[entry.id] = T("modsPackDependencyFailed", "A dependency could not be installed. Retry the pack to install missing members.");
+                        continue;
+                    }
                 }
+                failures.Remove(entry.id);
+                var download = ModCatalog.Start(entry);
+                if (download == null) { installQueue.Clear(); Refresh(); return; }
+                Refresh();
+                bool finished = false;
+                Panel.schedule.Execute(() =>
+                {
+                    if (!download.done) { RefreshProgress(); if (online) RefreshBadges(); return; }
+                    finished = true;
+                    Downloaded(download);
+                }).Every(150).Until(() => finished);
+                return;
             }
-            failures.Remove(e.id);
-            var d = ModCatalog.Start(e);
-            if (d == null) { installQueue.Clear(); Refresh(); return; }
             Refresh();
-            bool finished = false;
-            Panel.schedule.Execute(() =>
-            {
-                if (!d.done) { RefreshProgress(); if (online) RefreshBadges(); return; }
-                finished = true;
-                Downloaded(d);
-            }).Every(150).Until(() => finished);
         }
 
         /// <summary>Only the downloading row's percentage (a full Refresh every 150 ms would redo the details).</summary>

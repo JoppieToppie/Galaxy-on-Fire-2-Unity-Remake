@@ -57,6 +57,16 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void NewerInstalledDependencySatisfiesThePackWithoutADowngrade()
+        {
+            var member = Entry("a"); member.dependencies.Add("core"); member.dependencyVersions["core"] = "2.0";
+            var plan = ModCatalog.PlanPack(Pack("a"), new[] { member, Entry("core") },
+                id => id == "core" ? "2.0" : null, "1.0", out var errors);
+            Assert.IsEmpty(errors);
+            CollectionAssert.AreEqual(new[] { "a" }, plan.Select(entry => entry.id));
+        }
+
+        [Test]
         public void UnknownDependencyIsRefusedAndInstalledDependencyIsAccepted()
         {
             var a = Entry("a"); a.dependencies.Add("missing"); a.dependencyVersions["missing"] = "2.0";

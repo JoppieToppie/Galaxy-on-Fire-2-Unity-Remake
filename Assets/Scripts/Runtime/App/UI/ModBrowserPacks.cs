@@ -121,9 +121,17 @@ namespace GoF2Remake.UI
                 T("modsPackEnable", "New mods are installed turned off. Review each mod and its script permission, then enable them in the recommended load order."), () =>
             {
                 // The catalog or installed versions may have changed while confirmation was open.
-                var current = ModCatalog.PlanPack(pack, ModCatalog.Mods, id => ModManager.Find(id)?.Version,
+                var approved = ModCatalog.Packs.FirstOrDefault(item => item.id == pack.id);
+                if (approved == null || ModCatalog.Busy) { RefreshPack(); return; }
+                var current = ModCatalog.PlanPack(approved, ModCatalog.Mods, id => ModManager.Find(id)?.Version,
                     Application.version, out var changed);
-                if (ModCatalog.Busy || changed.Count > 0) { RefreshPack(); return; }
+                if (changed.Count > 0 || !current.Select(entry => entry.id + "@" + entry.version)
+                    .SequenceEqual(plan.Select(entry => entry.id + "@" + entry.version)))
+                {
+                    notice(T("modsInstallPack", "Install Pack"), T("modsPackChanged", "The pack or installed versions changed. Review the installation summary again."));
+                    RefreshPack();
+                    return;
+                }
                 installingPack = true;
                 installQueue.Clear();
                 foreach (var entry in current) installQueue.Enqueue(entry);

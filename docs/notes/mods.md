@@ -1017,3 +1017,12 @@ how-to `Modding/ai/README.md`), the examples `Modding/Examples/plasma_arsenal` (
   with their texts / stats / icon, bought, mounted and fired with the N'saan's fx, a save with the mod turned off (the warning,
   removal, refund, placeholder), hosting with mods allowed (the session list, NetState, the join check both ways) and off (the
   original tables), the Host card row. Not yet: the server browser's Modded tag against a real listed game, a client build.
+
+
+## Curated mod packs
+
+The community catalog can publish an optional `packs` array alongside the existing `mods` array in format 1. Explore Mods has Mods and Mod Packs views. A pack carries its author, description, supported game versions, ordered member list, load-order guidance, and evidence from testing the full configuration. Each member opens its normal mod detail page.
+
+Install Pack summarizes missing mods and updates before confirmation. It uses the existing verified download and mod installer, resolves dependencies first, and skips members that are current or newer. Game and member version bounds are checked before installation. Successful members remain installed if another member fails. Independent remaining members can finish, and a retry plans only the work still missing. A failed dependency prevents its dependents from installing. Individual enable choices and existing load order are retained. Newly installed members follow the normal disabled-by-default and script-permission flow.
+
+Authors submit `packs/<id>.json` to the companion catalog repository. The owner must also own every published member mod. The catalog checker validates ownership, references, version ranges, unique membership, and the required rationale and test evidence. Maintainers review mechanics, balance, progression, override conflicts, and narrative continuity before merging. Material membership and compatibility changes require renewed review. Older game clients continue to read the individual mods catalog.

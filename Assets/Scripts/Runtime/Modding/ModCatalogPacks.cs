@@ -91,8 +91,9 @@ namespace GoF2Remake.Modding
                 limits.TryGetValue(id, out var limit);
                 string minimum = limit?.minVersion;
                 string maximum = limit?.maxVersion;
-                if (!PackSupports(entry.version, minimum, maximum) || !PackSupports(entry.version, required, null)
-                    || (installed != null && !PackSupports(installed, null, maximum)))
+                var state = Compare(entry.version, installed);
+                string resolved = state == Installed.Same || state == Installed.Newer ? installed : entry.version;
+                if (!PackSupports(resolved, minimum, maximum) || !PackSupports(resolved, required, null))
                 {
                     problems.Add("Unsupported version for " + id + ". The pack needs a compatibility review.");
                     return;
@@ -105,7 +106,6 @@ namespace GoF2Remake.Modding
                     Visit(dependency, needed, depth + 1);
                 }
                 visiting.Remove(id);
-                var state = Compare(entry.version, installed);
                 if (state == Installed.No || state == Installed.Older) planned.Add(entry);
             }
             foreach (var member in pack.members) Visit(member.id, member.minVersion, 0);
