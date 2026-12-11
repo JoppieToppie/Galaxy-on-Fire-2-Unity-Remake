@@ -4,6 +4,12 @@ Flight style, NPC flight and aiming, and presentation are supported built-in fea
 
 The Gameplay page presents the Original / Remake / Custom experience selector and gameplay rules. Flight style and Remake free look are under Controls. Stored Ships Keep Their Equipment is a profile convenience under Cosmetics. Story-step display, speedrun controls, save-folder selection, and debug access are under Tools. The main menu, pause menu, and station menu use the same catalog placement. Resetting an individual tab affects that tab’s settings. Gameplay presets preserve the selected flight model and free-look preference. The welcome screen’s combined experience choice applies its corresponding control defaults. Existing saved rules survive preference and preset resets.
 
+## Built-in feature review
+
+ES2 and Chorus remain supported built-in variants, including their input layouts, flight preferences, NPC settings, and host overrides. The settings cleanup moves their personal controls to the Controls page and keeps simulation rules discoverable in Gameplay.
+
+Station Scale also remains built in. It changes the orbit's radial coordinate map, its inverse, structure sizes, collision volumes, docking distances, and gate radii. `OrbitScale.Chosen` forces the identity scale for multiplayer, and new orbits sample the solo preference. The declarative station and gate model overrides describe model sizes and gate radii; they do not configure this radial map. A declarative mod replacement would need a reviewed orbit-mapping hook covering those consumers and the existing multiplayer restriction. Extraction therefore needs a separate API and migration decision.
+
 ## Choosing the owner
 
 | Owner | Store and resolve | Examples |
