@@ -56,21 +56,21 @@ namespace GoF2Remake.Tests
         public void CosmeticRowsUseTheFourPresentationSections(string id, OptionSection section)
         {
             var row = OptionsCatalog.All().Single(o => o.id == id);
-            Assert.AreEqual(section == OptionSection.Tools ? OptionPage.Gameplay : OptionPage.Cosmetics, row.page);
+            Assert.AreEqual(section == OptionSection.Tools ? OptionPage.Tools : OptionPage.Cosmetics, row.page);
             Assert.AreEqual(section, row.section);
         }
 
         [Test]
-        public void FlightModelBelongsToGameplayAndCombatOptionsHaveTheirOwnGroup()
+        public void FlightControlsAndCombatRulesHaveTheirOwnGroups()
         {
             var all = OptionsCatalog.All();
             var flight = all.Single(o => o.id == "flightStyle");
-            Assert.AreEqual(OptionPage.Gameplay, flight.page);
-            Assert.AreEqual(OptionSection.GameRules, flight.section);
-            Assert.AreEqual(OptionGroup.Combat, flight.group);
+            Assert.AreEqual(OptionPage.Controls, flight.page);
+            Assert.AreEqual(OptionSection.ControlsFlight, flight.section);
+            Assert.AreEqual(OptionGroup.None, flight.group);
             foreach (var id in new[] { "npcDogfight", "es2Aiming", "es2NpcFlight", "shipCollision", "collisionDamage" })
                 Assert.AreEqual(OptionGroup.Combat, all.Single(o => o.id == id).group, id);
-            Assert.AreEqual(OptionGroup.Progression, all.Single(o => o.id == "kaamoKeepsEquipment").group);
+            Assert.AreEqual(OptionGroup.None, all.Single(o => o.id == "kaamoKeepsEquipment").group);
             foreach (var row in all.Where(o => o.id == "blueprintAutocomplete"))
                 Assert.AreEqual(OptionGroup.Progression, row.group, row.id);
             foreach (var row in all.Where(o => o.id == "hostileAutopilotFastForward"))

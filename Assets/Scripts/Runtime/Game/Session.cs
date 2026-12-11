@@ -42,9 +42,11 @@ namespace GoF2Remake.Data
         /// <summary>Remake (2026-12-01): the Masquerade cargo spoofers (Data.CargoSpoof); off = the original game, no shop or
         /// loot has them and a mounted one does nothing.</summary>
         public static readonly RuleSet CargoSpoofer = RuleSet.Of("cargoSpoofer");
+        public static readonly RuleSet MountedAmmoCargo = RuleSet.Of("mountedAmmoCargo");
+        public static readonly RuleSet HullEmpResistance = RuleSet.Of("hullEmpResistance");
         /// <summary>The remake's extras (the new game's "Remake extras" switch turns them on together).</summary>
         public static readonly RuleSet RemakeContent = RandomEvents | CapitalShips | DerelictWrecks | KhadorSlipstream | StasisCradle | Crew
-                                                       | Facilities | GateTraffic | ConflictZones | Recapture | CargoSpoofer;
+                                                       | Facilities | GateTraffic | ConflictZones | Recapture | CargoSpoofer | MountedAmmoCargo | HullEmpResistance;
         public static readonly RuleSet All = RemakeContent | CloakBay | BlueprintAutocomplete | Tutorials;
 
         /// <summary>The bit each rule had while a save kept them as one number (before 2026-12-01; frozen, never extended).</summary>

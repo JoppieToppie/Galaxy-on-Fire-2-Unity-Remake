@@ -992,11 +992,12 @@ namespace GoF2Remake.UI
         static readonly (string tab, string page)[] OptionPages =
         {
             ("tabSound", "soundPage"), ("tabGraphics", "graphicsPage"), ("tabControls", "controlsPage"), ("tabBindings", "bindingsPage"), ("tabCosmetics", "cosmeticsPage"), ("tabGameplay", "gameplayPage"),
-            ("tabAccessibility", "accessibilityPage"), ("tabLanguage", "languagePage"),
+            ("tabTools", "toolsPage"), ("tabAccessibility", "accessibilityPage"), ("tabLanguage", "languagePage"),
         };
 
         static string PageName(OptionPage p) => p switch
         {
+            OptionPage.Tools => "toolsPage",
             OptionPage.Sound => "soundPage",
             OptionPage.Graphics => "graphicsPage",
             OptionPage.Controls => "controlsPage",

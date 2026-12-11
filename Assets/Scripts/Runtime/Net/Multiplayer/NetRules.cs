@@ -16,6 +16,8 @@ namespace GoF2Remake.Multiplayer
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static class NetRules
     {
+        public const string MountedAmmoCargo = SessionRules.MountedAmmoCargo, HullEmpResistance = SessionRules.HullEmpResistance;
+
         public const string CloakLosesPursuers = SessionRules.CloakLosesPursuers, RandomEvents = SessionRules.RandomEvents,
                          CapitalShips = SessionRules.CapitalShips, InformerOriginalRule = SessionRules.InformerOriginalRule,
                          KaamoStacking = SessionRules.KaamoStacking, KaamoKeepsEquipment = SessionRules.KaamoKeepsEquipment,
@@ -38,6 +40,8 @@ namespace GoF2Remake.Multiplayer
 
         public static readonly List<Rule> All = new List<Rule>
         {
+            new Rule { key = MountedAmmoCargo, flag = "-ammocargo", label = "Mounted ammunition reserves cargo space", fallback = false },
+            new Rule { key = HullEmpResistance, flag = "-hullemp", label = "Hull-based EMP resistance", fallback = false },
             new Rule { key = CloakLosesPursuers, flag = "-cloakhides", label = "Cloaked players shake off NPC pursuers", fallback = false },
             new Rule { key = RandomEvents, flag = "-norandomevents", label = "Random events", fallback = true },
             new Rule { key = CapitalShips, flag = "-capitalships", label = "Capital ship enhancements", fallback = false },
@@ -199,7 +203,7 @@ namespace GoF2Remake.Multiplayer
         public static bool ClientLocked => NetGame.Active && !NetGame.IsServer;
 
         /// <summary>The rules a game keeps in its save since #383 (SavedGameRules, Session.StackKaamoUpgrades), not in Options.</summary>
-        public static readonly RuleSet SaveRules = RuleSet.Of(RandomEvents, CapitalShips, DerelictWrecks, CloakBay, KaamoStacking);
+        public static readonly RuleSet SaveRules = RuleSet.Of(RandomEvents, CapitalShips, DerelictWrecks, CloakBay, KaamoStacking, MountedAmmoCargo, HullEmpResistance);
 
         /// <summary>A player host's start: its own options, but the save's rules from the co-op campaign's save
         /// ('coopSave'), else (free roam, a new campaign) the dedicated server's defaults; /set changes them in the session.
@@ -210,6 +214,8 @@ namespace GoF2Remake.Multiplayer
             kaamoLevel = SessionRules.DefaultKaamoLevel;
             if (coopSave == null) return rules | (Defaults & SaveRules);
             var c = SaveGame.ReadCampaignRules(coopSave);
+            if (c.Rules.HasAny(SavedGameRules.MountedAmmoCargo)) rules |= MountedAmmoCargo;
+            if (c.Rules.HasAny(SavedGameRules.HullEmpResistance)) rules |= HullEmpResistance;
             if (c.Rules.HasAny(SavedGameRules.RandomEvents)) rules |= RandomEvents;
             if (c.Rules.HasAny(SavedGameRules.CapitalShips)) rules |= CapitalShips;
             if (c.Rules.HasAny(SavedGameRules.DerelictWrecks)) rules |= DerelictWrecks;

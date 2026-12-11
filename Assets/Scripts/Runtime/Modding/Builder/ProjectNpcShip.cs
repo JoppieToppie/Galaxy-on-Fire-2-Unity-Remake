@@ -36,6 +36,7 @@ namespace GoF2Remake.Modding
         /// <summary>null = its kind's (a boss hostile, the others by the standing).</summary>
         public bool? Hostile { get => json["hostile"] is JValue v && v.Type == JTokenType.Boolean ? (bool)v : (bool?)null; set { if (value == null) json.Remove("hostile"); else json["hostile"] = value.Value; } }
         public int? Hull { get => N("hull"); set => SetN("hull", value); }
+        public float EmpResistance { get => F("empResistance") ?? 0f; set => SetF("empResistance", Mathf.Clamp(value, 0f, 95f)); }
         public float HullFactor { get => F("hullFactor") ?? 1f; set => SetF("hullFactor", Mathf.Approximately(value, 1f) ? (float?)null : value); }
         public float GunFactor { get => F("gunFactor") ?? 1f; set => SetF("gunFactor", Mathf.Approximately(value, 1f) ? (float?)null : value); }
         public float? Speed { get => F("speed"); set => SetF("speed", value); }

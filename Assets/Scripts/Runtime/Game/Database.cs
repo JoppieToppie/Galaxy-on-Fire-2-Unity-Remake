@@ -19,6 +19,7 @@ namespace GoF2Remake.Data
         public int index;
         public string name, description;
         public int armor, cargo, price;
+        public float empResistance; // percentage, 0..95; used when this hull flies as an NPC
         public ShipSlots slots;
         public float handling;            // UI value, e.g. 120
         public float handlingMultiplier;  // handling / 100

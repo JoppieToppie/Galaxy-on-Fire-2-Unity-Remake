@@ -7,6 +7,8 @@ namespace GoF2Remake.Data
 {
     public static class SessionRules
     {
+        public const string MountedAmmoCargo = "ammocargo", HullEmpResistance = "hullemp";
+
         public const string CloakLosesPursuers = "cloakhides", RandomEvents = "randomevents", CapitalShips = "capitalships",
                             InformerOriginalRule = "informeroriginal", KaamoStacking = "kaamostacking", KaamoKeepsEquipment = "kaamoequipment",
                             CloakBay = "cloakbay", EmpBreaksCloak = "empcloak", SmarterNpcTargeting = "smarttargeting",

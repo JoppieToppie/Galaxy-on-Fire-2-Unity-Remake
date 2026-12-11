@@ -38,8 +38,10 @@ namespace GoF2Remake.UI
                         ReleaseArrow();
                         break;
                     }
-                    if (r == Hangar.Result.HoldFull && !(all && changed))   // remake (Data.Crew): the other crew hold's room
-                        menu.ShowToast(string.Format(Localization.Extra("crewHoldFull", "{0}'s hold is full."), Crew.CargoPartner?.name));
+                    if (r == Hangar.Result.HoldFull && !(all && changed))
+                        menu.ShowToast(Crew.CargoPartner != null
+                            ? string.Format(Localization.Extra("crewHoldFull", "{0}'s hold is full."), Crew.CargoPartner.name)
+                            : Localization.Extra("shopHoldFull", "No room in the hold."));
                     if (r != Hangar.Result.Ok) { ReleaseArrow(); break; }
                 }
                 else

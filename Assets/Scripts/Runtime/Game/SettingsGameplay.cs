@@ -223,6 +223,18 @@ namespace GoF2Remake.Data
         static bool Rule(string rule, string key, bool fallback) => GameHooks.SessionRule != null && GameHooks.SessionRule(rule, out bool on) ? on : GetBool(key, fallback);
         static void SetRule(string rule, string key, bool value) { SetBool(key, value); GameHooks.RuleChangedByHost?.Invoke(rule, value); }
         /// <summary>The player's own values of the session rules (a player host's start, NetRules).</summary>
+        public static bool MountedAmmoCargo
+        {
+            get => GameHooks.SessionRule != null && GameHooks.SessionRule(R.MountedAmmoCargo, out bool on) ? on : HasSavedRule(SavedGameRules.MountedAmmoCargo);
+            set { SetSavedRule(SavedGameRules.MountedAmmoCargo, value); GameHooks.RuleChangedByHost?.Invoke(R.MountedAmmoCargo, value); }
+        }
+
+        public static bool HullEmpResistance
+        {
+            get => GameHooks.SessionRule != null && GameHooks.SessionRule(R.HullEmpResistance, out bool on) ? on : HasSavedRule(SavedGameRules.HullEmpResistance);
+            set { SetSavedRule(SavedGameRules.HullEmpResistance, value); GameHooks.RuleChangedByHost?.Invoke(R.HullEmpResistance, value); }
+        }
+
         static bool HasSavedRule(RuleSet rule) => Session.GameRules.HasAny(rule);
         static void SetSavedRule(RuleSet rule, bool on) => Session.GameRules = Session.GameRules.With(rule, on);
         internal static bool LegacyKaamoStacking => GetBool("kaamoStacking", false);
@@ -243,6 +255,8 @@ namespace GoF2Remake.Data
         public static RuleSet LocalRules()
         {
             var m = RuleSet.Empty;
+            if (HasSavedRule(SavedGameRules.MountedAmmoCargo)) m |= R.MountedAmmoCargo;
+            if (HasSavedRule(SavedGameRules.HullEmpResistance)) m |= R.HullEmpResistance;
             if (GetBool("cloakLosesPursuers", false)) m |= R.CloakLosesPursuers;
             if (HasSavedRule(SavedGameRules.RandomEvents)) m |= R.RandomEvents;
             if (HasSavedRule(SavedGameRules.CapitalShips)) m |= R.CapitalShips;
@@ -379,6 +393,20 @@ namespace GoF2Remake.Data
             if (experience < 0 || experience >= Experiences.Length) return;
             ApplyScopedExperience(true, experience == ExperienceOriginal ? 0 : 1);
             ApplyScopedExperience(false, experience == ExperienceRemake ? 1 : 0);
+            ApplyControlExperience(experience == ExperienceRemake ? 1 : 0);
+        }
+
+        static void ApplyControlExperience(int choice)
+        {
+            foreach (var value in ExperiencePresets.Controls) SetQuiet(value.Key, value.ForChoice(choice));
+            PlayerPrefs.Save();
+            RaiseChanged();
+        }
+
+        public static void ResetControlPreferences()
+        {
+            Reset(ControlsKeys);
+            ApplyControlExperience(1);
         }
         static void NotifyExperienceRules()
         {

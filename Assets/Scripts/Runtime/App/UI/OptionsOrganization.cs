@@ -22,19 +22,19 @@ namespace GoF2Remake.UI
                 "originalUi", "inputHints", "hintScale", "shopByCategory", "kaamoSpecialUiFeatures", "autoJumpgate", "showPlayerLevel", "chatOnRadio");
             Add(OptionPage.Cosmetics, OptionSection.Hud, OptionGroup.None,
                 "hudMode", "hudScale", "hudOpacity", "farShipMarkers", "markerDistance", "dyingCargoMarkers", "interstellarDistance");
-            Add(OptionPage.Gameplay, OptionSection.Tools, OptionGroup.None,
+            Add(OptionPage.Tools, OptionSection.Tools, OptionGroup.None,
                 "showStoryStep", "speedrunTimer", "speedrunSplits", "speedrunLength", "speedrunTiming", "speedrunCompare",
                 "speedrunPosition", "speedrunLiveSplit", "speedrunReset", "speedrunFolder", "saveFolder", "debugTools");
             // Storage commands are outside the gameplay profile and the rule-editing consent gate.
             Add(OptionPage.Gameplay, OptionSection.None, OptionGroup.None, "gameplayExperience");
             Add(OptionPage.Gameplay, OptionSection.GameRules, OptionGroup.World,
                 "stationScale");
-            Add(OptionPage.Gameplay, OptionSection.GameRules, OptionGroup.Progression,
-                "kaamoKeepsEquipment");
+            Add(OptionPage.Cosmetics, OptionSection.Convenience, OptionGroup.None, "kaamoKeepsEquipment");
+            Add(OptionPage.Controls, OptionSection.ControlsFlight, OptionGroup.None, "flightStyle", "remakeFreeLook");
             // (how you fly and aim first, then what weapons and cloaks do, then collisions, then the NPCs)
             Add(OptionPage.Gameplay, OptionSection.GameRules, OptionGroup.Combat,
-                "flightStyle", "remakeFreeLook", "targetLock", "keepEnemyLock", "turretLeadAim", "targetLead", "bombArming", "ownBlastDamage", "spreadSecondaries",
-                "cloakLosesPursuers", "empBreaksCloak", "collisionDamage", "shipCollision",
+                "targetLock", "keepEnemyLock", "turretLeadAim", "targetLead", "bombArming", "ownBlastDamage", "spreadSecondaries",
+                "cloakLosesPursuers", "empBreaksCloak", "mountedAmmoCargo", "hullEmpResistance", "collisionDamage", "shipCollision",
                 "smarterNpcTargeting", "npcMissiles", "npcShields", "systemScaling", "npcDogfight", "es2Aiming", "es2NpcFlight", "crewCargoDrop");
             Add(OptionPage.Gameplay, OptionSection.GameRules, OptionGroup.Flight,
                 "fastForwardMode", "hostileAutopilotFastForward");
@@ -171,7 +171,7 @@ namespace GoF2Remake.UI
             }),
             (OptionPage.Controls, new string[0], new[]
             {
-                (OptionSection.ControlsFlight, new[] { "sensitivity", "keyAutofire", "levelPitch", "autoRoll", "boostToggle", "cockpitInCycle" }),
+                (OptionSection.ControlsFlight, new[] { "flightStyle", "remakeFreeLook", "sensitivity", "keyAutofire", "levelPitch", "autoRoll", "boostToggle", "cockpitInCycle" }),
                 (OptionSection.ControlsInvert, new[] { "invert", "invertYaw", "invertDrillY", "invertDrillX", "invertTurretY", "invertTurretX", "invertOrbitY", "invertOrbitX" }),
                 (OptionSection.ControlsMouse, new[] { "mouseSteering", "mouseSensitivity", "mouseDeadzone" }),
                 // (the vibration with what vibrates: the controller, on a phone or tablet the device itself)

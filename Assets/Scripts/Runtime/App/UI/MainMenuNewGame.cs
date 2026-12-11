@@ -474,6 +474,8 @@ namespace GoF2Remake.UI
                 root.Q<Label>(id + "Desc").text = description;
             }
             string ToggleValue(bool on) => on ? X("on", "On") : X("off", "Off");
+            RefreshRemakeRule(SavedGameRules.MountedAmmoCargo, "mountedAmmoCargo", "Mounted ammunition reserves cargo space", "Every 100 mounted secondary rounds reserve one tonne, rounded up. This choice belongs to this save.");
+            RefreshRemakeRule(SavedGameRules.HullEmpResistance, "hullEmpResistance", "Hull-based EMP resistance", "NPC EMP capacity scales with hull and armor. Stronger ships recover faster. This choice belongs to this save.");
             RefreshRemakeRule(SavedGameRules.RandomEvents, "randomEvents", "Random events", "Now and then an orbit holds a pirate outpost or boss with a bounty, or a rare large event out beyond the station: fleet battles, raids, convoys, Void rifts. Join one by flying into it.");
             RefreshRemakeRule(SavedGameRules.CapitalShips, "capitalShips", "Capital ship enhancements", "Capital ships get escorts and stronger turrets. Carriers and Vossk battleships can be destroyed and docked at.");
             RefreshRemakeRule(SavedGameRules.ConflictZones, "conflictZones", "Conflict zones", "With capital ship enhancements: Terran and Vossk fleets fight in known systems, most often on their border, marked on the star map. Off: a battle now and then in any orbit.");

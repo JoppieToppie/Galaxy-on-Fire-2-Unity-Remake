@@ -187,6 +187,16 @@ namespace GoF2Remake.UI
 
         static void AddGameplay(List<OptionDef> list)
         {
+            var ammoCargo = Toggle("mountedAmmoCargo", OptionPage.Gameplay,
+                () => X("mountedAmmoCargo", "Mounted ammunition reserves cargo space"),
+                () => Settings.MountedAmmoCargo, value => Settings.MountedAmmoCargo = value);
+            ammoCargo.description = () => X("mountedAmmoCargoHelp", "Save rule. Every 100 mounted secondary rounds reserve one tonne, rounded up. Existing ammunition is kept. Shared games use the host’s rule.");
+            list.Add(SessionRule(ammoCargo));
+            var hullEmp = Toggle("hullEmpResistance", OptionPage.Gameplay,
+                () => X("hullEmpResistance", "Hull-based EMP resistance"),
+                () => Settings.HullEmpResistance, value => Settings.HullEmpResistance = value);
+            hullEmp.description = () => X("hullEmpResistanceHelp", "Save rule. NPC EMP capacity is at least 30% of hull and armor strength. Stronger pools recover faster. Shared games use the host’s rule. Mod-authored EMP resistance also applies.");
+            list.Add(SessionRule(hullEmp));
             // Remake: free flight after EVERSPACE 2 (Settings.FlightStyle, FlightModel.StepFree) and (2026-11-11) Chorus's
             // (FlightModel.StepChorus); each switches the key layout too. Original = the original's flight and key layout,
             // untouched (FlightStyles' order: Original, Free, Chorus).

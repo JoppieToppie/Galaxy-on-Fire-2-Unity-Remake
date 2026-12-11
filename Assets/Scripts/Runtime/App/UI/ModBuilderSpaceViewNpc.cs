@@ -496,6 +496,7 @@ namespace GoF2Remake.UI
                      h == true || (h == null && kind == ModNpcShips.Boss) ? 1 : 0,
                      n => { s.Hostile = n == 1 ? (kind == ModNpcShips.Boss ? (bool?)null : true) : (kind == ModNpcShips.Boss ? false : (bool?)null); NpcEdited(); });
             Int(npcPage, T("mbNpcHull", "Hull points (0 = its default; x the difficulty)"), s.Hull ?? 0, 0, 100000000, v => { s.Hull = v > 0 ? v : (int?)null; NpcEdited(false); });
+            Float(npcPage, T("mbEmpResistance", "EMP resistance (%)"), s.EmpResistance, 0f, 95f, v => { s.EmpResistance = v; NpcEdited(false); });
             Float(npcPage, T("mbNpcHullFactor", "Hull x (on its default)"), s.HullFactor, 0.01f, 1000f, v => { s.HullFactor = v; NpcEdited(false); });
             Float(npcPage, T("mbNpcGunFactor", "Guns and turrets: damage x"), s.GunFactor, 0f, 100f, v => { s.GunFactor = v; NpcEdited(false); });
             if (kind != ModNpcShips.Capital)

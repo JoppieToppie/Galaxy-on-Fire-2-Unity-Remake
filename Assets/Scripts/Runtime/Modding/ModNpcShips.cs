@@ -52,6 +52,7 @@ namespace GoF2Remake.Modding
         public int shield;              // optional NPC shield capacity; 0 = none
         public int shieldRechargeMs;    // full recharge time; 0 = no regeneration
         public float energyResistance, ballisticResistance; // percentages, 0..100
+        public float empResistance; // percentage, 0..95
         public float hullFactor = 1f;
         public float gunFactor = 1f;
         public float speed = -1f;
@@ -150,7 +151,7 @@ namespace GoF2Remake.Modding
         {
             "id", "override", "kind", "ship", "looksLike", "name", "race", "hostile", "hull", "hullFactor", "gunFactor", "speed",
             "explosionScale", "scale", "missiles", "retreat", "hardpoints", "escorts", "loot", "spawn", "docking", "launches",
-            "shield", "shieldRechargeMs", "energyResistance", "ballisticResistance",
+            "shield", "shieldRechargeMs", "energyResistance", "ballisticResistance", "empResistance",
         };
         static readonly string[] SpawnFields = { "chance", "count", "races", "systems", "stations", "security", "minRank", "maxRank",
                                                  "minStep", "maxStep", "freePlayOnly", "storyOnly", "condition", "position", "distance", "replaceGame" };
@@ -193,7 +194,7 @@ namespace GoF2Remake.Modding
                 if (ModJson.Str(o, "looksLike") is string look && Array.IndexOf(Looks, look.ToLowerInvariant()) < 0)
                     throw new ModJsonException($"{where}: \"looksLike\" must be one of {string.Join(", ", Looks)}");
                 foreach (var f in new[] { "hull", "shield", "shieldRechargeMs" }) ModJson.Int(o, f, 0, File);
-                foreach (var f in new[] { "energyResistance", "ballisticResistance" }) ModJson.Float(o, f, 0f, File);
+                foreach (var f in new[] { "energyResistance", "ballisticResistance", "empResistance" }) ModJson.Float(o, f, 0f, File);
                 foreach (var f in new[] { "hullFactor", "gunFactor", "speed", "explosionScale", "scale" }) ModJson.Float(o, f, 0f, File);
                 foreach (var f in new[] { "hostile", "missiles", "retreat" }) ModJson.Bool(o, f, false, File);
                 foreach (var f in new[] { "hardpoints" })
@@ -319,6 +320,7 @@ namespace GoF2Remake.Modding
             t.shieldRechargeMs = Mathf.Max(0, ModJson.Int(o, "shieldRechargeMs", t.shieldRechargeMs, File));
             t.energyResistance = Mathf.Clamp(ModJson.Float(o, "energyResistance", t.energyResistance, File), 0f, 100f);
             t.ballisticResistance = Mathf.Clamp(ModJson.Float(o, "ballisticResistance", t.ballisticResistance, File), 0f, 100f);
+            t.empResistance = Mathf.Clamp(ModJson.Float(o, "empResistance", t.empResistance, File), 0f, 95f);
             t.hullFactor = Mathf.Max(0.01f, ModJson.Float(o, "hullFactor", t.hullFactor, File));
             t.gunFactor = Mathf.Max(0f, ModJson.Float(o, "gunFactor", t.gunFactor, File));
             t.speed = ModJson.Float(o, "speed", t.speed, File);

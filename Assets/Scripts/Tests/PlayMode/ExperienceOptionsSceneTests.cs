@@ -21,7 +21,7 @@ namespace GoF2Remake.Tests
                 var sections = view.NavItems().Select(e => view.RowOf(e)?.def)
                     .Where(d => d != null).Select(d => d.section).Distinct().ToArray();
                 CollectionAssert.AreEqual(new[] {
-                    OptionSection.SpecialFeatures, OptionSection.Interface, OptionSection.Hud
+                    OptionSection.SpecialFeatures, OptionSection.Interface, OptionSection.Convenience, OptionSection.Hud
                 }, sections, scene);
             }
         }

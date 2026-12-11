@@ -63,7 +63,7 @@ namespace GoF2Remake.Tests
                 Settings.FlightStyle = FlightStyles.Free;
                 Settings.ApplyScopedExperience(false, choice);
                 Assert.IsFalse(Settings.Es2Aiming || Settings.Es2NpcFlight || Settings.CollisionDamage || Settings.FastForwardCruise);
-                Assert.AreEqual(FlightStyles.Original, Settings.FlightStyle);
+                Assert.AreEqual(FlightStyles.Free, Settings.FlightStyle, "the profile flight choice survives rule presets");
                 Settings.Es2NpcFlight = true;
                 Assert.AreEqual(2, Settings.CurrentScopedExperience(false));
                 Settings.ApplyScopedExperience(false, 2);
@@ -129,7 +129,7 @@ namespace GoF2Remake.Tests
                 Settings.SpeedrunLiveSplit = true;
                 Cheats.Unlocked = true;
                 if (allTabs) Settings.ResetToDefaults();
-                else OptionsCatalog.ResetPage(OptionPage.Gameplay);
+                else { OptionsCatalog.ResetPage(OptionPage.Gameplay); OptionsCatalog.ResetPage(OptionPage.Tools); }
                 Assert.AreEqual(Session.DifficultyExtreme, Session.Difficulty);
                 Assert.AreEqual(1, Settings.CurrentScopedExperience(false));
                 Assert.IsFalse(Settings.RandomEvents);
@@ -144,7 +144,6 @@ namespace GoF2Remake.Tests
         [TestCase("cameraShake", true, 1f, 0.3f)]
         [TestCase("remasteredEffects", true, 0f, 1f)]
         [TestCase("turretLeadAim", false, 0f, 1f)]
-        [TestCase("remakeFreeLook", false, 0f, 1f)]
         public void UpstreamOptionsRemainInTheirPresetScope(string key, bool cosmetics, float original, float remake)
         {
             using var prefs = new DataUiTestKit.PrefsSnapshot();
@@ -161,7 +160,7 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
-        public void ChorusRemainsSelectableAsCustomWithoutChangingNamedFlightPolicies()
+        public void ChorusRemainsAProfileControlAcrossGameplayPresets()
         {
             using var prefs = new DataUiTestKit.PrefsSnapshot();
             var flight = OptionsCatalog.All().Single(d => d.id == "flightStyle");
@@ -170,10 +169,12 @@ namespace GoF2Remake.Tests
             Settings.ApplyScopedExperience(false, 1);
             flight.setIndex(FlightStyles.Chorus);
             Assert.AreEqual(FlightStyles.Chorus, Settings.FlightStyle);
-            Assert.AreEqual(2, Settings.CurrentScopedExperience(false));
+            Assert.AreEqual(1, Settings.CurrentScopedExperience(false));
             Settings.ApplyScopedExperience(false, 2);
             Assert.AreEqual(FlightStyles.Chorus, Settings.FlightStyle);
             Settings.ApplyScopedExperience(false, 0);
+            Assert.AreEqual(FlightStyles.Chorus, Settings.FlightStyle);
+            OptionsCatalog.ResetPage(OptionPage.Controls);
             Assert.AreEqual(FlightStyles.Original, Settings.FlightStyle);
         }
 

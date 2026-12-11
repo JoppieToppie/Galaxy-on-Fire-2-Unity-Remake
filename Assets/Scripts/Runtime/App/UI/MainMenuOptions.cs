@@ -290,6 +290,7 @@ namespace GoF2Remake.UI
             Set("tabGraphics", OptionsCatalog.PageTitle(OptionPage.Graphics).UiCaps());
             Set("tabControls", OptionsCatalog.PageTitle(OptionPage.Controls).UiCaps());
             Set("tabBindings", OptionsCatalog.PageTitle(OptionPage.Bindings).UiCaps());
+            Set("tabTools", OptionsCatalog.PageTitle(OptionPage.Tools).UiCaps());
             Set("tabGameplay", OptionsCatalog.PageTitle(OptionPage.Gameplay).UiCaps());
             Set("tabCosmetics", OptionsCatalog.PageTitle(OptionPage.Cosmetics).UiCaps());
             Set("tabAccessibility", OptionsCatalog.PageTitle(OptionPage.Accessibility).UiCaps());

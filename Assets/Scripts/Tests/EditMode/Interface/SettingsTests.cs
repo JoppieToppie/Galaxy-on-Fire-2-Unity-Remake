@@ -273,7 +273,7 @@ namespace GoF2Remake.Tests
             Assert.AreEqual("hudMode", hud[0]);
             Assert.Less(hud.IndexOf("hudOpacity"), hud.IndexOf("farShipMarkers"));
             var combat = all.Where(o => o.group == GoF2Remake.UI.OptionGroup.Combat).Select(o => o.id).ToList();
-            Assert.AreEqual("flightStyle", combat[0]);
+            Assert.AreEqual("targetLock", combat[0]);
             Assert.Less(combat.IndexOf("targetLock"), combat.IndexOf("smarterNpcTargeting"), "your own aiming before the NPCs'");
             var progression = all.Where(o => o.group == GoF2Remake.UI.OptionGroup.Progression).Select(o => o.id).ToList();
             CollectionAssert.DoesNotContain(progression, "kaamoMaxLevel");
@@ -1030,8 +1030,9 @@ namespace GoF2Remake.Tests
             Assert.IsFalse(Settings.BlueprintAutocomplete || Settings.HostileAutopilotFastForward,
                            "the complete policy explicitly disables these options");
             Settings.ApplyScopedExperience(false, 0);
-            Assert.IsFalse(Settings.TurretLeadAim || Settings.RemakeFreeLook || Settings.BlueprintAutocomplete || Settings.HostileAutopilotFastForward,
+            Assert.IsFalse(Settings.TurretLeadAim || Settings.BlueprintAutocomplete || Settings.HostileAutopilotFastForward,
                            "Gameplay Experience Original");
+            Assert.IsTrue(Settings.RemakeFreeLook, "the profile control preference survives the gameplay preset");
             Assert.IsTrue(Settings.RebuiltPlanets && Settings.RemasteredEffects, "the gameplay preset leaves the looks");
             Settings.ApplyScopedExperience(true, 0);
             Assert.IsFalse(Settings.RebuiltPlanets || Settings.RemasteredEffects, "Cosmetic Experience Original: the graphics page's looks too");

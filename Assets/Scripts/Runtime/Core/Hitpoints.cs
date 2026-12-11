@@ -60,6 +60,17 @@ namespace GoF2Remake.Flight
             empRecoveryMs = recoveryMs;
         }
 
+        /// <summary>Configure authored resistance and the optional hull-based EMP rule before a ship starts fighting.</summary>
+        public void ConfigureEmp(int points, float recoveryMs, float resistance, bool scaleWithHull)
+        {
+            double pool = Math.Max(0, points);
+            if (scaleWithHull && points > 0) pool = Math.Max(pool, ((double)maxHull + maxArmor) * 0.3);
+            float fraction = float.IsNaN(resistance) ? 0f : Math.Max(0f, Math.Min(0.95f, resistance));
+            int effective = (int)Math.Min(int.MaxValue, Math.Ceiling(pool / (1f - fraction)));
+            float recovery = effective > 0 && points > 0 ? recoveryMs * Math.Max(0.1f, (float)points / effective) : recoveryMs;
+            SetEmp(effective, recovery);
+        }
+
         /// <summary>Player::damage: returns true when this hit killed it. Remake: 'shieldFactor' scales what the hit does to
         /// the shield (a weapon's shieldDamage, the Disruptor's x2: Flight.Gun.ShieldFactor); the part the shield doesn't
         /// absorb goes on to the armor and hull at its plain value. A factor of 0 bypasses the shield (a weapon's shieldBypass,

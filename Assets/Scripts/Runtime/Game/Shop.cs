@@ -245,7 +245,17 @@ namespace GoF2Remake.Data
         {
             int b = Modding.KitRules.Cargo(db.Ship(ship), 0) + 30 * cargoMods, pct = 0;   // a kit ship's build too
             foreach (var e in equipment) { var it = db.Item(e.item); if (it != null && it.categoryId == 12) pct += it.Attr(22); }
-            return b + (int)(b * pct / 100f);
+            int capacity = b + (int)(b * pct / 100f);
+            return Settings.MountedAmmoCargo ? Mathf.Max(0, capacity - MountedAmmoLoad(db, equipment)) : capacity;
+        }
+
+        /// <summary>Reserve one tonne per hundred mounted secondary rounds, rounded up across all stacks.</summary>
+        public static int MountedAmmoLoad(Database db, List<ItemStack> equipment)
+        {
+            long rounds = 0;
+            foreach (var stack in equipment)
+                if (!stack.builtIn && stack.amount > 0 && db.Item(stack.item)?.TypeId == 1) rounds += stack.amount;
+            return (int)System.Math.Min(int.MaxValue, (rounds + 99) / 100);
         }
 
         public static int FreeCargo(Database db) => MaxLoad(db) - CargoLoad();
