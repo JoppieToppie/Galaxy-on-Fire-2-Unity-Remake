@@ -74,8 +74,27 @@ namespace GoF2Remake.Tests
                 if (!string.IsNullOrEmpty(folder))
                 {
                     Directory.CreateDirectory(folder);
-                    ScreenCapture.CaptureScreenshot(Path.Combine(folder, "question-" + size.x + "x" + size.y + ".png"));
-                    yield return Run(0.2f);
+                    var settings = events.GetComponent<UIDocument>().panelSettings;
+                    var previousTarget = settings.targetTexture;
+                    var target = RenderTexture.GetTemporary(size.x, size.y, 0, RenderTextureFormat.ARGB32);
+                    var previousActive = RenderTexture.active;
+                    var image = new Texture2D(size.x, size.y, TextureFormat.RGBA32, false);
+                    try
+                    {
+                        settings.targetTexture = target;
+                        yield return Run(0.3f);
+                        RenderTexture.active = target;
+                        image.ReadPixels(new Rect(0, 0, size.x, size.y), 0, 0);
+                        image.Apply();
+                        File.WriteAllBytes(Path.Combine(folder, "question-" + size.x + "x" + size.y + ".png"), image.EncodeToPNG());
+                    }
+                    finally
+                    {
+                        settings.targetTexture = previousTarget;
+                        RenderTexture.active = previousActive;
+                        UnityEngine.Object.Destroy(image);
+                        RenderTexture.ReleaseTemporary(target);
+                    }
                 }
             }
             EventScreen.CloseQuestion(9001);

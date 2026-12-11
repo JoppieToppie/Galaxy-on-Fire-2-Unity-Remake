@@ -1,0 +1,51 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using GoF2Remake.Modding;
+using GoF2Remake.UI;
+using NUnit.Framework;
+using UnityEngine.UIElements;
+
+namespace GoF2Remake.Tests
+{
+    public class ModPackBrowserTests : SandboxTest
+    {
+        [Test]
+        public void ExploreModsOpensPackDetailsAndReturnsToIndividualMods()
+        {
+            var mods = ModCatalog.Mods; var packs = ModCatalog.Packs; var status = ModCatalog.Status;
+            var changed = typeof(ModCatalog).GetField("Changed", BindingFlags.Static | BindingFlags.NonPublic);
+            var listeners = changed.GetValue(null);
+            void Set(string property, object value) => typeof(ModCatalog).GetProperty(property).SetValue(null, value);
+            try
+            {
+                var member = new ModCatalog.Entry { id = "hulls", owner = "Author", version = "1.0", name = new Dictionary<string, string> { ["en"] = "Patrol hulls" } };
+                var pack = new ModCatalog.Pack
+                {
+                    id = "patrol", owner = "Author", gameVersions = "All", loadOrder = "Hulls first", tested = "Tested together",
+                    name = new Dictionary<string, string> { ["en"] = "Reviewed patrol pack" },
+                    members = new List<ModCatalog.PackMember> { new ModCatalog.PackMember { id = "hulls", minVersion = "1.0" } }
+                };
+                Set("Mods", new[] { member }); Set("Packs", new[] { pack }); Set("Status", ModCatalog.State.Ready);
+                bool asked = false;
+                var browser = new ModBrowser(new VisualElement(), () => { }, _ => { }, () => { }, null,
+                    (_, summary, __) => { asked = true; StringAssert.Contains("Patrol hulls", summary); }, (_, __) => { });
+                var privateInstance = BindingFlags.Instance | BindingFlags.NonPublic;
+                typeof(ModBrowser).GetMethod("ShowOnline", privateInstance).Invoke(browser, new object[] { true });
+                var showingPacks = typeof(ModBrowser).GetField("showPacks", privateInstance);
+                showingPacks.SetValue(browser, true);
+                browser.Rebuild();
+                Assert.AreEqual("Reviewed patrol pack", browser.Panel.Q<Label>(className: "mods-name").text);
+                typeof(ModBrowser).GetMethod("InstallPack", privateInstance).Invoke(browser, null);
+                Assert.IsTrue(asked, "pack installation requires the reviewed member summary");
+                showingPacks.SetValue(browser, false);
+                browser.Rebuild();
+                Assert.AreEqual("Patrol hulls", browser.Panel.Q<Label>(className: "mods-name").text);
+            }
+            finally
+            {
+                Set("Mods", mods); Set("Packs", packs); Set("Status", status); changed.SetValue(null, listeners);
+            }
+        }
+    }
+}
