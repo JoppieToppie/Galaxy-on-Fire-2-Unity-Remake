@@ -501,7 +501,17 @@ namespace GoF2Remake.Events
             questionRow.style.justifyContent = Justify.FlexEnd;
             questionRow.style.alignItems = Align.Center;
             root.Add(questionRow);
-            questionBox = new ScrollView(ScrollViewMode.Vertical) { pickingMode = PickingMode.Position };
+            var questionScroll = new ScrollView(ScrollViewMode.Vertical) { pickingMode = PickingMode.Position };
+            questionBox = questionScroll;
+            questionScroll.contentContainer.style.flexShrink = 0;
+            // An auto-height ScrollView collapses its viewport. Size it from the natural content, capped by the screen.
+            void SizeQuestion()
+            {
+                float content = questionScroll.contentContainer.layout.height, available = questionRow.contentRect.height;
+                if (content > 0 && available > 0) questionScroll.style.height = Mathf.Min(content + 4, available);
+            }
+            questionScroll.contentContainer.RegisterCallback<GeometryChangedEvent>(_ => SizeQuestion());
+            questionRow.RegisterCallback<GeometryChangedEvent>(_ => SizeQuestion());
             questionBox.style.maxHeight = Length.Percent(100);
             var q = questionBox.style;
             q.width = 1100;
@@ -515,6 +525,7 @@ namespace GoF2Remake.Events
             var header = new VisualElement { pickingMode = PickingMode.Ignore };
             var h = header.style;
             h.flexDirection = FlexDirection.Row;
+            h.flexShrink = 0;
             h.alignItems = Align.Center;
             h.paddingTop = 12; h.paddingRight = 18; h.paddingBottom = 10; h.paddingLeft = 20;
             h.backgroundColor = new Color(62f / 255f, 200f / 255f, 1f, 0.08f);
@@ -530,6 +541,7 @@ namespace GoF2Remake.Events
             questionSpeaker = new VisualElement { pickingMode = PickingMode.Ignore };
             var body = questionSpeaker.style;
             body.flexDirection = FlexDirection.Row;
+            body.flexShrink = 0;
             body.paddingTop = 16; body.paddingRight = 20; body.paddingLeft = 16;
             questionBox.Add(questionSpeaker);
             questionPortrait = new VisualElement { pickingMode = PickingMode.Ignore };
@@ -546,6 +558,7 @@ namespace GoF2Remake.Events
             questionText.style.flexGrow = 1;
             answerRow = new VisualElement { pickingMode = PickingMode.Position };
             var c = answerRow.style;
+            c.flexShrink = 0;
             c.paddingTop = 12; c.paddingRight = 20; c.paddingBottom = 16; c.paddingLeft = 196;
             questionBox.Add(answerRow);
             questionBox.style.display = DisplayStyle.None;

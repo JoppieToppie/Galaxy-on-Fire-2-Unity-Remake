@@ -29,7 +29,13 @@ namespace GoF2Remake.UI
             modsView.EnableInClassList("tab-button--active", !showPacks);
             packsView.EnableInClassList("tab-button--active", showPacks);
             if (packMembers != null) return;
-            packMembers = new ScrollView(ScrollViewMode.Vertical);
+            var members = new ScrollView(ScrollViewMode.Vertical);
+            packMembers = members;
+            members.style.flexShrink = 0;
+            members.contentContainer.style.flexShrink = 0;
+            // Match the docked menu's explicit viewport sizing; maxHeight alone collapses an auto-height ScrollView.
+            members.contentContainer.RegisterCallback<GeometryChangedEvent>(_ =>
+                members.style.height = Mathf.Min(members.contentContainer.layout.height, 180));
             packMembers.style.maxHeight = 180;
             packMembers.AddToClassList("mods-pack-members");
             detail.Insert(detail.IndexOf(progress), packMembers);
