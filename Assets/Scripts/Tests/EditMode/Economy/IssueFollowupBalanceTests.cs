@@ -24,6 +24,21 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void RepeatedAmmunitionCapacityReadsDoNotAllocate()
+        {
+            var db = Db;
+            var missile = db.Items.First(item => item.TypeId == 1);
+            var gear = new List<ItemStack> { new ItemStack(missile.index, 200) };
+            Shop.MountedAmmoLoad(db, gear);
+            long before = System.GC.GetAllocatedBytesForCurrentThread();
+            int total = 0;
+            for (int i = 0; i < 1000; i++) total += Shop.MountedAmmoLoad(db, gear);
+            long allocated = System.GC.GetAllocatedBytesForCurrentThread() - before;
+            Assert.AreEqual(2000, total);
+            Assert.AreEqual(0, allocated, "the HUD can read capacity without boxing a collection enumerator");
+        }
+
+        [Test]
         public void FullHoldRefusesFurtherPurchasesWithAmmunitionRule()
         {
             Settings.MountedAmmoCargo = true;

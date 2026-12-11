@@ -250,7 +250,7 @@ namespace GoF2Remake.Data
         }
 
         /// <summary>Reserve one tonne per hundred mounted secondary rounds, rounded up across all stacks.</summary>
-        public static int MountedAmmoLoad(Database db, IEnumerable<ItemStack> equipment)
+        public static int MountedAmmoLoad(Database db, List<ItemStack> equipment)
         {
             long rounds = 0;
             foreach (var stack in equipment)

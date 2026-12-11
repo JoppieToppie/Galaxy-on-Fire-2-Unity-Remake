@@ -37,6 +37,12 @@ namespace GoF2Remake.Tests
             NetCommands.Scope = _ => { Assert.AreSame(snapshot, EventHost.Pilots); return true; };
             CollectionAssert.AreEqual(new[] { NetPlayer.Local }, NetCommands.FindTargets("@a", null, out _, out _));
             Assert.AreSame(snapshot, EventHost.Pilots, "unchanged membership reuses the snapshot");
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            int count = 0;
+            for (int i = 0; i < 1000; i++) count += EventHost.Pilots.Count;
+            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            Assert.AreEqual(1000, count);
+            Assert.AreEqual(0, allocated, "unchanged roster reads do not allocate");
         }
 
         [UnityTest]
