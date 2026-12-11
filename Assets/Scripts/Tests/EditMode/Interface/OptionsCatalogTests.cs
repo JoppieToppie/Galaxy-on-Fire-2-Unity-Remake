@@ -26,7 +26,7 @@ namespace GoF2Remake.Tests
         /// (Session), the Debug tools (Cheats), the tilt steering choice (calibrates the device when turned on), buttons,
         /// and the text language (Settings.ResetToDefaults keeps it: a Defaults button should not put a player back into a
         /// language they can't read).</summary>
-        static readonly HashSet<string> NotSettings = new HashSet<string> { "difficulty", "debugTools", "steering", "language", "presentationPreset", "gameplayExperience" };
+        static readonly HashSet<string> NotSettings = new HashSet<string> { "difficulty", "debugTools", "steering", "language", "presentationPreset", "gameplayExperience", "mountedAmmoCargo", "hullEmpResistance" };
 
         DataUiTestKit.PrefsSnapshot prefs;
         DataUiTestKit.TextLanguage english;
@@ -64,8 +64,8 @@ namespace GoF2Remake.Tests
             foreach (var id in new[] { "kaamoKeepsEquipment" })
             {
                 var row = all.First(o => o.id == id);
-                Assert.AreEqual(OptionPage.Gameplay, row.page, id);
-                Assert.AreEqual(OptionSection.GameRules, row.section, id);
+                Assert.AreEqual(OptionPage.Cosmetics, row.page, id);
+                Assert.AreEqual(OptionSection.Convenience, row.section, id);
             }
             // These options are supplied by separate PRs; validate placement when integrated, without requiring them.
             foreach (var row in all.Where(o => o.id == "systemMapAnimationSpeed" || o.id == "hostileAutopilotFastForward"))
@@ -229,7 +229,7 @@ namespace GoF2Remake.Tests
         }
 
         static IEnumerable<OptionPage> SettingsPages() =>
-            new[] { OptionPage.Sound, OptionPage.Graphics, OptionPage.Controls, OptionPage.Gameplay, OptionPage.Cosmetics, OptionPage.Accessibility, OptionPage.Language };
+            new[] { OptionPage.Sound, OptionPage.Graphics, OptionPage.Controls, OptionPage.Gameplay, OptionPage.Cosmetics, OptionPage.Tools, OptionPage.Accessibility, OptionPage.Language };
 
         [TestCaseSource(nameof(SettingsPages))]
         public void DefaultSettingsForATabResetsEveryOptionOnIt(OptionPage page)

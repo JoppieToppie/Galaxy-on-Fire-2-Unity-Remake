@@ -34,6 +34,7 @@ namespace GoF2Remake.Data
             need = 0;
             var row = Stock.items.Find(s => s.item == item && s.amount > 0);
             if (row == null) return Result.NoStock;
+            if (Settings.MountedAmmoCargo && Shop.FreeCargo(db) <= 0) return Result.HoldFull;
             if (Crew.CargoPartner != null && Crew.HoldFree(db, Crew.CargoPartner) <= 0) return Result.HoldFull;   // remake: another crew hold's room
             bool free = !Storage && Stock.FreeOf(item) > 0;   // step 67's gifted mines (StationStock.freeUnits)
             int price = Storage || Cheats.FreeShopping || free ? 0 : PriceOf(item);

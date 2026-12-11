@@ -65,6 +65,7 @@ namespace GoF2Remake.Events
         readonly List<Button> answerButtons = new List<Button>();
         int questionId;
         float questionEnd = -1f, questionGone = -1f;
+        float questionVisibleAt = -1f;
         string[] pendingQuestion;
         VisualElement cardBox, cardPortrait;
         Label cardHeader, cardTitle, cardBy, cardDetails;
@@ -102,7 +103,9 @@ namespace GoF2Remake.Events
         }
 
         /// <summary>An event's question is waiting for this player's answer: their other input rests meanwhile.</summary>
-        public static bool QuestionOpen => instance != null && ((instance.questionId != 0 && EventHost.ScreensActive) || instance.motdOpen);
+        bool DialogueInFront => dialogs.Count > 0 || (UiHooks.LatestDialogue != null && UiHooks.LatestDialogue.IsOpen);
+
+        public static bool QuestionOpen => instance != null && ((instance.questionId != 0 && EventHost.ScreensActive && !instance.DialogueInFront) || instance.motdOpen);
 
         /// <summary>The server's message of the day is showing (QuestionOpen includes it: the other input rests).</summary>
         public static bool MotdOpen => instance != null && instance.motdOpen;
@@ -246,6 +249,7 @@ namespace GoF2Remake.Events
             if (f.Length < 6 || !int.TryParse(f[0], out int id)) return;
             s.pendingQuestion = f;
             s.questionId = id;
+            s.questionVisibleAt = -1f;
             float.TryParse(f[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float seconds);
             s.questionEnd = seconds > 0f ? EventHost.Now + seconds : float.PositiveInfinity;   // the server's deadline's clock
             s.questionGone = -1f;
@@ -262,7 +266,7 @@ namespace GoF2Remake.Events
 
         void Answer(int choice)
         {
-            if (questionId == 0) return;
+            if (questionId == 0 || questionVisibleAt < 0f || Time.unscaledTime - questionVisibleAt < 0.25f) return;
             EventHost.Answer(questionId, choice);
             questionId = 0;
             questionGone = Time.unscaledTime + (choice > 0 ? 1f : 0f);   // the picked answer shows for a second
@@ -493,9 +497,12 @@ namespace GoF2Remake.Events
             questionRow.style.position = Position.Absolute;
             questionRow.style.left = questionRow.style.right = 0;
             questionRow.style.bottom = 110;
+            questionRow.style.top = 0;
+            questionRow.style.justifyContent = Justify.FlexEnd;
             questionRow.style.alignItems = Align.Center;
             root.Add(questionRow);
-            questionBox = new VisualElement { pickingMode = PickingMode.Position };
+            questionBox = new ScrollView(ScrollViewMode.Vertical) { pickingMode = PickingMode.Position };
+            questionBox.style.maxHeight = Length.Percent(100);
             var q = questionBox.style;
             q.width = 1100;
             q.maxWidth = Length.Percent(92);
@@ -783,14 +790,24 @@ namespace GoF2Remake.Events
                     answerButtons.Add(button);
                 }
             }
+            // A script can send dialogue and an ask in the same frame. Let the dialogue
+            // finish before the higher-sorted question takes the screen and its input.
+            if (DialogueInFront)
+            {
+                questionBox.style.display = DisplayStyle.None;
+                questionVisibleAt = -1f;
+                return;
+            }
             bool open = questionId != 0 && EventHost.ScreensActive;
             bool lingering = !open && questionGone >= 0f && now < questionGone;
             questionBox.style.display = open || lingering ? DisplayStyle.Flex : DisplayStyle.None;
-            if (!open) { if (!lingering) questionGone = -1f; return; }
+            if (!open) { questionVisibleAt = -1f; if (!lingering) questionGone = -1f; return; }
+            if (questionVisibleAt < 0f) questionVisibleAt = now;
             float eventNow = EventHost.Now;
             if (eventNow >= questionEnd) { questionId = 0; return; }   // the server closes it too
             questionTimer.text = float.IsPositiveInfinity(questionEnd) ? Localization.Extra("mpAskSkip", "Esc: skip")
                 : $"{Mathf.CeilToInt(questionEnd - eventNow)} s  ·  " + Localization.Extra("mpAskSkip", "Esc: skip");
+            if (now - questionVisibleAt < 0.25f) return;
             var kb = Keyboard.current;
             var pad = Gamepad.current;
             for (int k = 1; k <= answerButtons.Count; k++)

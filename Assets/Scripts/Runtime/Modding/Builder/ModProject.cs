@@ -234,6 +234,7 @@ namespace GoF2Remake.Modding
         }
         public int Armor { get => I("armor", 100); set => json["armor"] = value; }
         public int Cargo { get => I("cargo", 0); set => json["cargo"] = value; }
+        public float EmpResistance { get => F("empResistance", 0f); set => json["empResistance"] = Mathf.Clamp(value, 0f, 95f); }
         public int Handling { get => I("handling", 100); set => json["handling"] = value; }
         public int Price { get => I("price", 0); set => json["price"] = value; }
         public int HangarHeight { get => I("hangarHeight", 250); set => json["hangarHeight"] = value; }
@@ -383,6 +384,7 @@ namespace GoF2Remake.Modding
             NeedsLayout = false;   // the model's own hardpoints, not the builder's first guess from its box
             if (from == null) return;
             Armor = from.armor;
+            EmpResistance = from.empResistance;
             Cargo = from.cargo;
             Handling = Mathf.RoundToInt(from.handling);
             Price = from.price;

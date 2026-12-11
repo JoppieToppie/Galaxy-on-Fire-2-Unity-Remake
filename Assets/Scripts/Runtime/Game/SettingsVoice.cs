@@ -268,10 +268,15 @@ namespace GoF2Remake.Data
         public static void ResetExperienceToRemake(bool cosmetics)
         {
             Reset(cosmetics ? CosmeticsKeys : GameplayKeys);
-            if (!cosmetics) DisableDefaultTools();
-            ApplyScopedExperience(cosmetics, 1);
+            ApplyScopedExperience(cosmetics, 1, cosmetics ? CosmeticsKeys : GameplayKeys);
             if (cosmetics) ApplyPresentationPreset(1);
         }
+        public static void ResetTools()
+        {
+            Reset(ToolsKeys);
+            DisableDefaultTools();
+        }
+
         static void DisableDefaultTools()
         {
             SetQuiet("showStoryStep", 0f);
@@ -284,7 +289,7 @@ namespace GoF2Remake.Data
         {
             GameHooks.ResetControls?.Invoke();
             var all = new List<string>();
-            foreach (var group in new[] { SoundKeys, GraphicsKeys, ControlsKeys, GameplayKeys, CosmeticsKeys, AccessibilityKeys, LanguageKeys }) all.AddRange(group);
+            foreach (var group in new[] { SoundKeys, GraphicsKeys, ControlsKeys, GameplayKeys, CosmeticsKeys, ToolsKeys, AccessibilityKeys, LanguageKeys }) all.AddRange(group);
             Reset(all);
             DisableDefaultTools();
             ApplyScopedExperience(true, 1);

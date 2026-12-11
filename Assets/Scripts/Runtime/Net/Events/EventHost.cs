@@ -26,7 +26,7 @@ namespace GoF2Remake.Events
         public static bool ScreensActive => NetGame.Active || LocalEvents.Running;
 
         static readonly List<IPilot> local = new List<IPilot> { LocalPilot.Instance };
-        static readonly List<IPilot> net = new List<IPilot>();
+        static IPilot[] net = System.Array.Empty<IPilot>();
 
         /// <summary>Every player.</summary>
         public static IReadOnlyList<IPilot> Pilots
@@ -34,8 +34,18 @@ namespace GoF2Remake.Events
             get
             {
                 if (Local) return local;
-                net.Clear();
-                foreach (var p in NetPlayer.All) net.Add(p);
+                // Nested selectors can read Pilots while another reader is enumerating it.
+                // Replace the snapshot only when membership changes, keeping old readers stable.
+                var players = NetPlayer.All;
+                bool changed = net.Length != players.Count;
+                for (int i = 0; !changed && i < players.Count; i++)
+                    changed = !ReferenceEquals(net[i], players[i]);
+                if (changed)
+                {
+                    var snapshot = new IPilot[players.Count];
+                    for (int i = 0; i < players.Count; i++) snapshot[i] = players[i];
+                    net = snapshot;
+                }
                 return net;
             }
         }

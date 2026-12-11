@@ -186,6 +186,8 @@ namespace GoF2Remake.UI
             Bind("kaamoVipToggle", () => { kaamoVipNext = !kaamoVipNext; RefreshKaamoRules(); });
             void BindRemakeRule(string id, RuleSet rule) =>
                 Bind(id + "Toggle", () => { remakeRulesNext ^= rule; RefreshSavedRuleToggles(); });
+            BindRemakeRule("mountedAmmoCargo", SavedGameRules.MountedAmmoCargo);
+            BindRemakeRule("hullEmpResistance", SavedGameRules.HullEmpResistance);
             BindRemakeRule("randomEvents", SavedGameRules.RandomEvents);
             BindRemakeRule("capitalShips", SavedGameRules.CapitalShips);
             BindRemakeRule("conflictZones", SavedGameRules.ConflictZones);

@@ -90,6 +90,7 @@ namespace GoF2Remake.UI
             if (!s.IsOverride) ShipRaceField(s);   // a game race or a mod's own (ModBuilderViewRaces)
             Heading(ship, T("mbStats", "Stats"));
             Int(ship, T("mbArmor", "Hull points"), s.Armor, 1, 100000, v => { s.Armor = v; MarkDirty(); });
+            Float(ship, T("mbEmpResistance", "EMP resistance (%)"), s.EmpResistance, 0f, 95f, v => { s.EmpResistance = v; MarkDirty(); });
             Int(ship, T("mbCargo", "Cargo (t)"), s.Cargo, 0, 100000, v => { s.Cargo = v; MarkDirty(); });
             Int(ship, T("mbHandling", "Handling"), s.Handling, 1, 400, v => { s.Handling = v; MarkDirty(); });
             Int(ship, T("mbPrice", "Price"), s.Price, 0, 999999999, v => { s.Price = v; MarkDirty(); });

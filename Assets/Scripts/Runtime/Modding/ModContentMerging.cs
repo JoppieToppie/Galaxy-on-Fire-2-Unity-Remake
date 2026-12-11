@@ -143,6 +143,7 @@ namespace GoF2Remake.Modding
                             var o = d.json;
                             s.armor = ModJson.Int(o, "armor", s.armor, ShipsFile);
                             s.cargo = ModJson.Int(o, "cargo", s.cargo, ShipsFile);
+                            s.empResistance = Mathf.Clamp(ModJson.Float(o, "empResistance", s.empResistance, ShipsFile), 0f, 95f);
                             s.price = ModJson.Int(o, dflt && ModJson.Has(o, "priceDefault") ? "priceDefault" : "price", s.price, ShipsFile);
                             if (ModJson.Has(o, "handling")) { s.handling = ModJson.Int(o, "handling", 0, ShipsFile); s.handlingMultiplier = s.handling / 100f; }
                             if (ModJson.Get(o, "slots") is JObject sl)

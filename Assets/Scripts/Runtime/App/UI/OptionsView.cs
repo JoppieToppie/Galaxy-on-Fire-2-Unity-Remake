@@ -20,7 +20,7 @@ namespace GoF2Remake.UI
 {
     public sealed class OptionsView
     {
-        static readonly OptionPage[] PageOrder = { OptionPage.Sound, OptionPage.Graphics, OptionPage.Controls, OptionPage.Bindings, OptionPage.Cosmetics, OptionPage.Gameplay, OptionPage.Accessibility, OptionPage.Language };
+        static readonly OptionPage[] PageOrder = { OptionPage.Sound, OptionPage.Graphics, OptionPage.Controls, OptionPage.Bindings, OptionPage.Cosmetics, OptionPage.Gameplay, OptionPage.Tools, OptionPage.Accessibility, OptionPage.Language };
 
         sealed class Tab
         {
