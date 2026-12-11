@@ -63,7 +63,7 @@ namespace GoF2Remake.Tests
                 Settings.FlightStyle = FlightStyles.Free;
                 Settings.ApplyScopedExperience(false, choice);
                 Assert.IsFalse(Settings.Es2Aiming || Settings.Es2NpcFlight || Settings.CollisionDamage || Settings.FastForwardCruise);
-                Assert.AreEqual(FlightStyles.Original, Settings.FlightStyle);
+                Assert.AreEqual(FlightStyles.Free, Settings.FlightStyle, "the profile flight choice survives rule presets");
                 Settings.Es2NpcFlight = true;
                 Assert.AreEqual(2, Settings.CurrentScopedExperience(false));
                 Settings.ApplyScopedExperience(false, 2);

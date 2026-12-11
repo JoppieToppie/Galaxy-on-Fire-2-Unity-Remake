@@ -1030,8 +1030,9 @@ namespace GoF2Remake.Tests
             Assert.IsFalse(Settings.BlueprintAutocomplete || Settings.HostileAutopilotFastForward,
                            "the complete policy explicitly disables these options");
             Settings.ApplyScopedExperience(false, 0);
-            Assert.IsFalse(Settings.TurretLeadAim || Settings.RemakeFreeLook || Settings.BlueprintAutocomplete || Settings.HostileAutopilotFastForward,
+            Assert.IsFalse(Settings.TurretLeadAim || Settings.BlueprintAutocomplete || Settings.HostileAutopilotFastForward,
                            "Gameplay Experience Original");
+            Assert.IsTrue(Settings.RemakeFreeLook, "the profile control preference survives the gameplay preset");
             Assert.IsTrue(Settings.RebuiltPlanets && Settings.RemasteredEffects, "the gameplay preset leaves the looks");
             Settings.ApplyScopedExperience(true, 0);
             Assert.IsFalse(Settings.RebuiltPlanets || Settings.RemasteredEffects, "Cosmetic Experience Original: the graphics page's looks too");

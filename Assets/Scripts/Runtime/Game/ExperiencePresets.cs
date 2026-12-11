@@ -1,4 +1,4 @@
-// Complete named policies for the two experience scopes. UI placement must not leave hidden inherited values.
+// Named experience policies and independent control defaults.
 using System;
 using System.Collections.Generic;
 

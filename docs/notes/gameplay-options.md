@@ -2,7 +2,7 @@
 
 Flight style, NPC flight and aiming, and presentation are supported built-in features. The ES2 and Chorus flight models stay available with their controls and key layouts. Station Scale remains an experimental built-in world preference while its compatibility is reviewed.
 
-The Gameplay page presents the Original / Remake / Custom experience selector and gameplay rules. Flight style and Remake free look are under Controls. Stored Ships Keep Their Equipment is a profile convenience under Cosmetics. Story-step display, speedrun controls, save-folder selection, and debug access are under Tools. The main menu, pause menu, and station menu use the same catalog placement. Resetting an individual tab affects that tab’s settings. Existing saved rules survive preference and preset resets.
+The Gameplay page presents the Original / Remake / Custom experience selector and gameplay rules. Flight style and Remake free look are under Controls. Stored Ships Keep Their Equipment is a profile convenience under Cosmetics. Story-step display, speedrun controls, save-folder selection, and debug access are under Tools. The main menu, pause menu, and station menu use the same catalog placement. Resetting an individual tab affects that tab’s settings. Gameplay presets preserve the selected flight model and free-look preference. The welcome screen’s combined experience choice applies its corresponding control defaults. Existing saved rules survive preference and preset resets.
 
 ## Choosing the owner
 

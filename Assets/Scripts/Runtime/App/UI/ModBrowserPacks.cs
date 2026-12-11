@@ -16,8 +16,11 @@ namespace GoF2Remake.UI
 
         void BuildPackViews(VisualElement parent)
         {
-            modsView = ActionButton(parent, T("modsViewMods", "Mods"), () => { showPacks = false; Rebuild(); });
-            packsView = ActionButton(parent, T("modsViewPacks", "Mod Packs"), () => { showPacks = true; Rebuild(); });
+            parent.style.flexWrap = Wrap.Wrap;
+            var views = new VisualElement { style = { flexDirection = FlexDirection.Row, width = Length.Percent(100), flexShrink = 0 } };
+            parent.Add(views);
+            modsView = ActionButton(views, T("modsViewMods", "Mods"), () => { showPacks = false; Rebuild(); }, "tab-button");
+            packsView = ActionButton(views, T("modsViewPacks", "Mod Packs"), () => { showPacks = true; Rebuild(); }, "tab-button");
             // The detail container is built later in the constructor.
         }
 
