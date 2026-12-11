@@ -17,6 +17,7 @@ namespace GoF2Remake.Data
 
         public static IReadOnlyList<Value> Cosmetics { get; } = Array.AsReadOnly(new[]
         {
+            new Value("kaamoKeepsEquipment", 0f, 1f),
             new Value("launchCamera", 1f, 1f),
             new Value("hangarFlights", 0f, 1f),
             new Value("animatedDialogue", 0f, 1f),
@@ -44,7 +45,6 @@ namespace GoF2Remake.Data
         public static IReadOnlyList<Value> Gameplay { get; } = Array.AsReadOnly(new[]
         {
             new Value("stationScale", 1f, 1f),
-            new Value("kaamoKeepsEquipment", 0f, 1f),
             new Value("cloakLosesPursuers", 0f, 1f),
             new Value("empBreaksCloak", 0f, 1f),
             new Value("bombArming", 0f, 1f),
@@ -59,12 +59,10 @@ namespace GoF2Remake.Data
             new Value("es2Aiming", 0f, 0f),
             new Value("es2NpcFlight", 0f, 0f),
             new Value("turretLeadAim", 0f, 1f),
-            new Value("remakeFreeLook", 0f, 1f),
             new Value("shipCollision", SessionRules.CollisionOriginal, SessionRules.CollisionMixed),
             new Value("originalTargetLock", 1f, 0f),
             new Value("keepEnemyLock", 0f, 0f),
             new Value("collisionDamage", 0f, 0f),
-            new Value("flightStyle", FlightStyles.Original, FlightStyles.Original),
             new Value("fastForwardCruise", 0f, 0f),
             new Value("hostileAutopilotFastForward", 0f, 0f),
             new Value("informerOriginalRule", 1f, 0f),
@@ -73,6 +71,12 @@ namespace GoF2Remake.Data
             new Value("randomEncounters", 0f, 2f),   // the original has no random encounters
             new Value("wantedRework", 0f, 1f),
             new Value("crewCargoDrop", Settings.CrewCargoNone, Settings.CrewCargoHalf),   // (Data.Crew: a remake rule only)
+        });
+
+        public static IReadOnlyList<Value> Controls { get; } = Array.AsReadOnly(new[]
+        {
+            new Value("flightStyle", FlightStyles.Original, FlightStyles.Original),
+            new Value("remakeFreeLook", 0f, 1f),
         });
 
         public static IReadOnlyList<Value> ForScope(bool cosmetics) => cosmetics ? Cosmetics : Gameplay;

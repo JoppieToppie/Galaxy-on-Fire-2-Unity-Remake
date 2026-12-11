@@ -375,13 +375,12 @@ namespace GoF2Remake.Data
             "kaamoMaxLevel" => LocalKaamoLevel(),
             _ => Get(value.Key, value.Original),
         };
-        public static void ApplyScopedExperience(bool cosmetics, int choice, string[] resetKeys = null)
+        public static void ApplyScopedExperience(bool cosmetics, int choice)
         {
             if (choice == 2) { SelectCustomExperience(cosmetics); return; }
             if (choice < 0 || choice > 1) return;
             SetQuiet(cosmetics ? "cosmeticExperienceCustom" : "gameplayExperienceCustom", 0f);
-            foreach (var value in ExperiencePresets.ForScope(cosmetics))
-                if (resetKeys == null || Array.IndexOf(resetKeys, value.Key) >= 0) SetQuiet(value.Key, value.ForChoice(choice));
+            foreach (var value in ExperiencePresets.ForScope(cosmetics)) SetQuiet(value.Key, value.ForChoice(choice));
             if (!cosmetics) Modding.ModGameOptions.ResetSettings();
             PlayerPrefs.Save();
             if (!cosmetics) NotifyExperienceRules();
@@ -394,6 +393,20 @@ namespace GoF2Remake.Data
             if (experience < 0 || experience >= Experiences.Length) return;
             ApplyScopedExperience(true, experience == ExperienceOriginal ? 0 : 1);
             ApplyScopedExperience(false, experience == ExperienceRemake ? 1 : 0);
+            ApplyControlExperience(experience == ExperienceRemake ? 1 : 0);
+        }
+
+        static void ApplyControlExperience(int choice)
+        {
+            foreach (var value in ExperiencePresets.Controls) SetQuiet(value.Key, value.ForChoice(choice));
+            PlayerPrefs.Save();
+            RaiseChanged();
+        }
+
+        public static void ResetControlPreferences()
+        {
+            Reset(ControlsKeys);
+            ApplyControlExperience(1);
         }
         static void NotifyExperienceRules()
         {

@@ -273,7 +273,7 @@ namespace GoF2Remake.Tests
             Assert.AreEqual("hudMode", hud[0]);
             Assert.Less(hud.IndexOf("hudOpacity"), hud.IndexOf("farShipMarkers"));
             var combat = all.Where(o => o.group == GoF2Remake.UI.OptionGroup.Combat).Select(o => o.id).ToList();
-            Assert.AreEqual("flightStyle", combat[0]);
+            Assert.AreEqual("targetLock", combat[0]);
             Assert.Less(combat.IndexOf("targetLock"), combat.IndexOf("smarterNpcTargeting"), "your own aiming before the NPCs'");
             var progression = all.Where(o => o.group == GoF2Remake.UI.OptionGroup.Progression).Select(o => o.id).ToList();
             CollectionAssert.DoesNotContain(progression, "kaamoMaxLevel");

@@ -310,7 +310,7 @@ namespace GoF2Remake.UI
                 case OptionPage.Tools: Settings.ResetTools(); break;
                 case OptionPage.Sound: Settings.Reset(Settings.SoundKeys); break;
                 case OptionPage.Graphics: Settings.Reset(Settings.GraphicsKeys); break;
-                case OptionPage.Controls: Settings.Reset(Settings.ControlsKeys); break;
+                case OptionPage.Controls: Settings.ResetControlPreferences(); break;
                 case OptionPage.Gameplay: Settings.ResetExperienceToRemake(false); Modding.ModGameOptions.ResetSettings(); break;
                 case OptionPage.Cosmetics: Settings.ResetExperienceToRemake(true); break;
                 case OptionPage.Language: Settings.Reset(Settings.LanguageKeys); break;

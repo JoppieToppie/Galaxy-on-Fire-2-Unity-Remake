@@ -268,7 +268,7 @@ namespace GoF2Remake.Data
         public static void ResetExperienceToRemake(bool cosmetics)
         {
             Reset(cosmetics ? CosmeticsKeys : GameplayKeys);
-            ApplyScopedExperience(cosmetics, 1, cosmetics ? CosmeticsKeys : GameplayKeys);
+            ApplyScopedExperience(cosmetics, 1);
             if (cosmetics) ApplyPresentationPreset(1);
         }
         public static void ResetTools()
@@ -294,6 +294,7 @@ namespace GoF2Remake.Data
             DisableDefaultTools();
             ApplyScopedExperience(true, 1);
             ApplyPresentationPreset(1);
+            ApplyControlExperience(1);
             ApplyScopedExperience(false, 1);
             Modding.ModGameOptions.ResetSettings();   // the mods' gameplay settings (gameoptions.json "setting")
         }
