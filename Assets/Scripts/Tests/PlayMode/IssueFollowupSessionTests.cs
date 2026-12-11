@@ -74,7 +74,7 @@ namespace GoF2Remake.Tests
                 if (!string.IsNullOrEmpty(folder))
                 {
                     Directory.CreateDirectory(folder);
-                    var settings = events.GetComponent<UIDocument>().panelSettings;
+                    var settings = (PanelSettings)typeof(EventScreen).GetField("runtimePanel", Private).GetValue(events);
                     var previousTarget = settings.targetTexture;
                     var target = RenderTexture.GetTemporary(size.x, size.y, 0, RenderTextureFormat.ARGB32);
                     var previousActive = RenderTexture.active;

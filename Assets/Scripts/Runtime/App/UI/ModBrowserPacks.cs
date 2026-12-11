@@ -42,7 +42,8 @@ namespace GoF2Remake.UI
             list.Clear();
             onlineRows.Clear();
             string query = search.value?.Trim() ?? "";
-            var packs = ModCatalog.Packs.Where(pack => query.Length == 0 || Has(pack.Name, query)
+            var available = ModCatalog.Status == ModCatalog.State.Ready ? ModCatalog.Packs : Array.Empty<ModCatalog.Pack>();
+            var packs = available.Where(pack => query.Length == 0 || Has(pack.Name, query)
                 || Has(pack.Description, query) || Has(pack.owner, query) || Has(pack.author, query))
                 .OrderBy(pack => pack.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
             if (!packs.Any(pack => pack.id == selectedPack)) selectedPack = packs.FirstOrDefault()?.id;
@@ -103,7 +104,7 @@ namespace GoF2Remake.UI
             problems.text = string.Join("\n", messages);
             problems.style.display = messages.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             installButton.text = T("modsInstallPack", "Install Pack").UiCaps();
-            installButton.SetEnabled(!ModCatalog.Busy && plan.Count > 0 && errors.Count == 0);
+            installButton.SetEnabled(ModCatalog.Status == ModCatalog.State.Ready && !ModCatalog.Busy && plan.Count > 0 && errors.Count == 0);
             onlineToggle.style.display = DisplayStyle.None;
             cancelButton.style.display = ModCatalog.Busy ? DisplayStyle.Flex : DisplayStyle.None;
             foreach (var row in onlineRows) row.Value.EnableInClassList("mods-row--selected", row.Key == pack.id);
@@ -113,7 +114,7 @@ namespace GoF2Remake.UI
         void InstallPack()
         {
             var pack = SelectedPack;
-            if (pack == null || ModCatalog.Busy) return;
+            if (pack == null || ModCatalog.Status != ModCatalog.State.Ready || ModCatalog.Busy) return;
             var plan = ModCatalog.PlanPack(pack, ModCatalog.Mods, id => ModManager.Find(id)?.Version,
                 Application.version, out var errors);
             if (errors.Count > 0) { notice(T("modsInstallPack", "Install Pack"), string.Join("\n", errors)); return; }
@@ -125,7 +126,7 @@ namespace GoF2Remake.UI
             {
                 // The catalog or installed versions may have changed while confirmation was open.
                 var approved = ModCatalog.Packs.FirstOrDefault(item => item.id == pack.id);
-                if (approved == null || ModCatalog.Busy) { RefreshPack(); return; }
+                if (approved == null || ModCatalog.Status != ModCatalog.State.Ready || ModCatalog.Busy) { RefreshPack(); return; }
                 var current = ModCatalog.PlanPack(approved, ModCatalog.Mods, id => ModManager.Find(id)?.Version,
                     Application.version, out var changed);
                 if (changed.Count > 0 || !current.Select(entry => entry.id + "@" + entry.version)

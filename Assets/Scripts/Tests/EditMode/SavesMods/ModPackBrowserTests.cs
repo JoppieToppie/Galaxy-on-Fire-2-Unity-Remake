@@ -38,6 +38,12 @@ namespace GoF2Remake.Tests
                 Assert.AreEqual("Reviewed patrol pack", browser.Panel.Q<Label>(className: "mods-name").text);
                 typeof(ModBrowser).GetMethod("InstallPack", privateInstance).Invoke(browser, null);
                 Assert.IsTrue(asked, "pack installation requires the reviewed member summary");
+                asked = false;
+                Set("Status", ModCatalog.State.Loading);
+                browser.Refresh();
+                browser.ToggleSelected();
+                Assert.IsFalse(asked, "a catalog refresh cannot start an installation from stale pack metadata");
+                Set("Status", ModCatalog.State.Ready);
                 showingPacks.SetValue(browser, false);
                 browser.Rebuild();
                 Assert.AreEqual("Patrol hulls", browser.Panel.Q<Label>(className: "mods-name").text);
