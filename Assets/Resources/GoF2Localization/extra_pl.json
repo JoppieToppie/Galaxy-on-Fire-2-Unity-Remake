@@ -3521,6 +3521,8 @@
  "flightStyleTouchHelp": "Dotyk: drążek daje ciąg i przesuwa w bok, przeciąganie po ekranie (lub po przytrzymanym przycisku ognia) celuje, przyciski obok drążka wznoszą, opuszczają i przełączają tłumiki; statek sam wyrównuje przechył.",
  "flightStyle": "Styl lotu",
  "flightStyleChorus": "Styl Chorus",
+ "flightStyleViewAim": "Celowanie widokiem",
+ "flightStyleViewAimHelp": "Celowanie widokiem: mysz obraca widok, a statek obraca celownik do niebieskiego kółka na środku ekranu; W / S zwiększają i zmniejszają ciąg (0-100 %), Shift włącza dopalacz, A / D przesuwają na boki. Własny układ klawiszy.",
  "flightStyleChorusHelp": "Chorus: W leci z pełną prędkością, S hamuje, Shift włącza dopalacz, przytrzymaj Spację, aby driftować, A / D robią unik. Własny układ klawiszy.",
  "ctlDrift": "Drift (przytrzymaj)",
  "hudDrift": "DRIFT",

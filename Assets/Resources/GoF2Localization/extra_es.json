@@ -3521,6 +3521,8 @@
  "flightStyleTouchHelp": "Táctil: el stick impulsa y desplaza lateralmente, arrastrar por la pantalla (o sobre el botón de disparo pulsado) apunta, los botones junto al stick suben, bajan y conmutan los amortiguadores; la nave se nivela sola.",
  "flightStyle": "Estilo de vuelo",
  "flightStyleChorus": "Estilo Chorus",
+ "flightStyleViewAim": "Apuntado con la vista",
+ "flightStyleViewAimHelp": "Apuntado con la vista: el ratón gira la vista y la nave lleva su retícula al círculo azul del centro de la pantalla; W / S suben y bajan el acelerador (0-100 %), Shift activa el turbo, A / D se desplazan lateralmente. Distribución de teclas propia.",
  "flightStyleChorusHelp": "Chorus: W vuela a toda velocidad, S frena, Mayús acelera, mantén Espacio para derrapar, A / D esquivan. Distribución de teclas propia.",
  "ctlDrift": "Derrape (mantener)",
  "hudDrift": "DERRAPE",

@@ -3521,6 +3521,8 @@
  "flightStyleTouchHelp": "터치: 스틱으로 추진과 측면 이동, 화면(또는 누르고 있는 발사 버튼)을 드래그해 조준, 스틱 옆 버튼으로 상승·하강과 댐퍼 전환. 함선은 스스로 수평을 맞춥니다.",
  "flightStyle": "비행 방식",
  "flightStyleChorus": "Chorus 방식",
+ "flightStyleViewAim": "시점 조준",
+ "flightStyleViewAimHelp": "시점 조준: 마우스로 시점을 돌리면 함선이 조준점을 화면 중앙의 파란 원 안으로 돌립니다. W / S로 스로틀을 올리고 내림(0-100 %), Shift로 부스트, A / D로 측면 이동. 전용 키 배치.",
  "flightStyleChorusHelp": "Chorus: W로 최고 속도로 비행, S로 제동, Shift로 부스트, Space를 누르고 있으면 드리프트, A / D로 회피. 전용 키 배치.",
  "ctlDrift": "드리프트 (누르기)",
  "hudDrift": "드리프트",

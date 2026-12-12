@@ -122,6 +122,7 @@ namespace GoF2Remake.Modding
                 case "free": case "freeflight": case "free flight": case "everspace": case "es2": style = FlightStyles.Free; return true;
                 case "original": case "classic": case "gof2": style = FlightStyles.Original; return true;
                 case "chorus": style = FlightStyles.Chorus; return true;   // remake, 2026-11-11 (FlightModel.StepChorus)
+                case "viewaim": case "view aim": case "view": style = FlightStyles.ViewAim; return true;   // remake, view aim
             }
             return false;
         }

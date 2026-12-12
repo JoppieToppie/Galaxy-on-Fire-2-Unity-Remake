@@ -3521,6 +3521,8 @@
  "flightStyleTouchHelp": "触屏：摇杆控制推进和横移，在屏幕上拖动（或按住开火按钮拖动）瞄准，摇杆旁的按钮用于上升、下降和切换阻尼器；飞船会自动回正。",
  "flightStyle": "飞行方式",
  "flightStyleChorus": "Chorus风格",
+ "flightStyleViewAim": "视角瞄准",
+ "flightStyleViewAimHelp": "视角瞄准：鼠标转动视角，飞船会把准星转进屏幕中央的蓝色圆圈；W / S 升降油门（0-100%），Shift 加速，A / D 平移。独立的按键布局。",
  "flightStyleChorusHelp": "Chorus：W全速飞行，S刹车，Shift加速，按住空格漂移，A / D躲闪。独立的按键布局。",
  "ctlDrift": "漂移（按住）",
  "hudDrift": "漂移",

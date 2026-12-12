@@ -3521,6 +3521,8 @@
  "flightStyleTouchHelp": "Touch: de stick geeft stuwkracht en schuift zijwaarts, slepen over het scherm (of over de ingedrukte vuurknop) richt, de knoppen naast de stick gaan omhoog, omlaag en schakelen de dempers; het schip rolt zichzelf recht.",
  "flightStyle": "Vliegstijl",
  "flightStyleChorus": "Chorus-stijl",
+ "flightStyleViewAim": "Kijkrichten",
+ "flightStyleViewAimHelp": "Kijkrichten: de muis draait het beeld en het schip draait zijn vizier in de blauwe cirkel midden in het scherm; W / S zetten de stuwkracht hoger en lager (0-100 %), Shift boost, A / D gaan zijwaarts. Eigen toetsindeling.",
  "flightStyleChorusHelp": "Chorus: W vliegt op volle snelheid, S remt, Shift boost, houd Spatie ingedrukt om te driften, A / D ontwijken. Eigen toetsindeling.",
  "ctlDrift": "Driften (vasthouden)",
  "hudDrift": "DRIFTEN",

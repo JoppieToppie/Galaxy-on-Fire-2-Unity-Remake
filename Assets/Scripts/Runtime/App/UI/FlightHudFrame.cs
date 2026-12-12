@@ -108,6 +108,31 @@ namespace GoF2Remake.UI
             stickRing.style.borderTopLeftRadius = stickRing.style.borderTopRightRadius =
                 stickRing.style.borderBottomLeftRadius = stickRing.style.borderBottomRightRadius = r;
         }
+        /// <summary>View aim (FlightStyles.ViewAim, ShipController.ViewAimActive): a light blue circle fixed in the middle of
+        /// the screen (the user's choice): the camera looks along the aim (ChaseCamera.PlaceViewAim, the
+        /// turret view's follow, the cockpit), so the middle is where the mouse points; the ship's (or the turret's) crosshair
+        /// comes to it.</summary>
+        void UpdateViewAim()
+        {
+            if (viewAimRing != null && viewAimRing.parent == null) viewAimRing = null;   // a UI reload rebuilt the tree
+            if (viewAimRing == null && crosshair != null && crosshair.parent != null)
+            {
+                viewAimRing = new VisualElement { pickingMode = PickingMode.Ignore };
+                viewAimRing.AddToClassList("view-aim");
+                var inner = new VisualElement { pickingMode = PickingMode.Ignore };
+                inner.AddToClassList("view-aim__inner");
+                viewAimRing.Add(inner);
+                crosshair.parent.Insert(crosshair.parent.IndexOf(crosshair), viewAimRing);
+            }
+            if (viewAimRing == null) return;
+            bool on = ship != null && ship.ViewAimActive && (nav == null || !nav.Autopilot) && viewAimRing.panel != null;
+            viewAimRing.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!on) return;
+            var p = RuntimePanelUtils.ScreenToPanel(viewAimRing.panel, new Vector2(Screen.width * 0.5f, Screen.height * 0.5f));
+            var parent = viewAimRing.parent.worldBound;
+            viewAimRing.style.left = p.x - parent.x;   // unchanged values cost no layout
+            viewAimRing.style.top = p.y - parent.y;
+        }
         /// <summary>Layout::drawFade: the campaign level's full-screen fade.</summary>
         void UpdateFade()
         {
