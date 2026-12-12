@@ -103,7 +103,7 @@ namespace GoF2Remake.Tests
             // reset the game, so Session's would all be off).
             var m = NetRules.FromOptions(null, out int level);
             Assert.AreEqual(Settings.CloakLosesPursuers, m.Has(NetRules.CloakLosesPursuers));
-            Assert.AreEqual(NetRules.Defaults & NetRules.SaveRules, m & NetRules.SaveRules.Without(NetRules.CloakLosesPursuers));
+            Assert.AreEqual(NetRules.Defaults & NetRules.SaveRules, m & NetRules.SaveRules);
             Assert.AreEqual(SessionRules.DefaultKaamoLevel, level);
         }
 

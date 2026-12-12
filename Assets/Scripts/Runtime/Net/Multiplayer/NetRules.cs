@@ -201,7 +201,7 @@ namespace GoF2Remake.Multiplayer
         /// <summary>The rules a game keeps in its save since #383 (SavedGameRules, Session.StackKaamoUpgrades), not in Options.</summary>
         static readonly RuleSet CampaignCombatRules = RuleSet.Of(CloakLosesPursuers, EmpBreaksCloak, NpcMissiles, NpcShields, SystemScaling);
 
-        public static readonly RuleSet SaveRules = RuleSet.Of(RandomEvents, CapitalShips, DerelictWrecks, CloakBay, KaamoStacking) | CampaignCombatRules;
+        public static readonly RuleSet SaveRules = RuleSet.Of(RandomEvents, CapitalShips, DerelictWrecks, CloakBay, KaamoStacking);
 
         /// <summary>A player host's start: its own options, but the save's rules from the co-op campaign's save
         /// ('coopSave'), else (free roam, a new campaign) the dedicated server's defaults; /set changes them in the session.
@@ -209,9 +209,9 @@ namespace GoF2Remake.Multiplayer
         public static RuleSet FromOptions(SaveData coopSave, out int kaamoLevel)
         {
             var localRules = Settings.LocalRules();
-            var rules = localRules - SaveRules;
+            var rules = localRules - SaveRules - CampaignCombatRules;
             kaamoLevel = SessionRules.DefaultKaamoLevel;
-            if (coopSave == null) return rules | (Defaults & (SaveRules - CampaignCombatRules)) | (localRules & CampaignCombatRules);
+            if (coopSave == null) return rules | (Defaults & SaveRules) | (localRules & CampaignCombatRules);
             var c = SaveGame.ReadCampaignRules(coopSave);
             rules = rules.With(CloakLosesPursuers, Settings.CampaignOption(c.Rules, "cloakLosesPursuers") == 1)
                          .With(EmpBreaksCloak, Settings.CampaignOption(c.Rules, "empBreaksCloak") == 1)
