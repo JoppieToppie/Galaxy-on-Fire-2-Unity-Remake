@@ -83,7 +83,10 @@ the player ship) and `NavigationView` (flight HUD).
     planet keeps its own png mirroring and the orbit its sun, so the png shows upside down against the one left (its
     features, a ring's tilt) from the hand-over on; the user, 2026-12-13, screenshots: the lit side had flipped at the swap,
     a cross-fade to its own and carrying the look left over were tried and dropped), tinted as here, its own tint by the
-    swap; a ring planet's
+    swap; the png upside down against the one left there, so the planet as the orbit left drew it is drawn over it
+    (`Backdrop.AddOrbitPlanetStandIn`: a copy of the body, its companions and ring, turned half round and mirrored as
+    there, one sorting order up) and fades out 0.7-0.15 s before the swap under the warp's peak (the user, 2026-12-13: it
+    turned upside down at once at the hand-over; a fade the user's pick over keeping the look left); a ring planet's
     ring comes along as the same
     billboard (`AddOrbitPlanetRing`: the orbit itself shows the ring sky), handing over to the ring sky (`SkyLayers.SpawnRing`
     / `ShowRing`, turned the same way) under the warp's peak; a ring orbit left fades its ring sky with its planets. The

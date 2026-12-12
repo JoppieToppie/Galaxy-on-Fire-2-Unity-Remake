@@ -126,6 +126,10 @@ namespace GoF2Remake.World
         Material blendSky;
         Matrix4x4 blendSkyRotation = Matrix4x4.identity;
         Backdrop nextBackdrop;
+        /// <summary>The planet flown at drawn over the next orbit's (Backdrop.AddOrbitPlanetStandIn) until it fades under the warp.</summary>
+        bool standIn;
+        /// <summary>The stand-in fades out between these (the warp near its peak, the lights turned; done before the swap).</summary>
+        const float StandInFadeFromMs = HyperJumpTimeline.SwapMs - 700f, StandInFadeToMs = HyperJumpTimeline.SwapMs - 150f;
         Vector3 sunFrom;
         Lights leftLights, reachedLights;
         bool lightsRead;
@@ -305,12 +309,14 @@ namespace GoF2Remake.World
 
         /// <summary>The turn laying the next orbit onto this one ('back': its directions onto this one's) so its own planet ('ownDir',
         /// its quad's turn 'ownRot', its png mirrored 'ownMirror') stands where this orbit draws the planet flown at ('targetRot',
-        /// 'targetMirror'), its lit side on the same side. The pngs have their lit rim on the right, and the two orbits' layouts
+        /// 'targetMirror'), its lit side on the same side (its look until the warp peaks: Backdrop.AddOrbitPlanetStandIn). The pngs
+        /// have their lit rim on the right, and the two orbits' layouts
         /// mirror some planets the other way (their suns on the other side): then the next orbit turns half round the way to
         /// the planet as well, which brings its rim round to this one's (the user, 2026-12-13: keep the lit side, let the ship
         /// arrive rolled to suit, its sun where it is, the planet its own). The png shows upside down against this one's then
         /// (its features and a ring's tilt; the lit side as it was): the next orbit's own look, all of it consistent with its
-        /// sun, as is the ship rolled half round in it.</summary>
+        /// sun, as is the ship rolled half round in it. It turned over at once at the hand-over (the user, 2026-12-13), so this
+        /// orbit's look of it is drawn over it from there and fades under the warp's peak (StandInFadeFromMs..ToMs).</summary>
         public static Quaternion HandOverTurn(Quaternion targetRot, bool targetMirror, Vector3 ownDir, Quaternion ownRot, bool ownMirror)
         {
             var turn = targetRot * Quaternion.Inverse(ownRot);
@@ -343,6 +349,9 @@ namespace GoF2Remake.World
                 float full = nextBackdrop.OrbitPlanetBase();
                 growth = HyperJumpTimeline.GrowthUnits(full > 0f ? drawnNow / full : InterstellarSpace.PlanetFarSize, total);
                 nextBackdrop.OrbitPlanetLook(null, targetTint);
+                // (mirrored the other way there: its look here drawn over it, so nothing turns over at the hand-over; it fades
+                //  under the warp, the lit side the same on both)
+                standIn = ownMirror != targetMirror && nextBackdrop.AddOrbitPlanetStandIn(targetMirror, targetTint);
                 Hand();
             }
             else growth = HyperJumpTimeline.GrowthUnits(InterstellarSpace.PlanetFarSize, total);
@@ -382,6 +391,12 @@ namespace GoF2Remake.World
                 {
                     Hand(1f - ringSky);
                     nextBackdrop.OrbitPlanetLook(null, targetTint, turn);   // (a fogged orbit's tint to the next one's: no direction in it)
+                    if (standIn)
+                    {
+                        float shown = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(StandInFadeFromMs, StandInFadeToMs, ms));
+                        nextBackdrop.FadeOrbitPlanetStandIn(shown, shown * (1f - ringSky));
+                        if (shown <= 0f) { nextBackdrop.DropOrbitPlanetStandIn(); standIn = false; }
+                    }
                 }
                 else nextBackdrop.planetSize = HyperJumpTimeline.PlanetSize(HyperJumpTimeline.WayLeft(ms, departed, cruise, cruise), growth);
             }

@@ -317,6 +317,85 @@ namespace GoF2Remake.World
         }
         (bool mirror, Color tint)? builtLook;
 
+        // ---- the orbit planet's stand-in (HyperJump) -------------------------------------------------------------------
+
+        /// <summary>The orbit planet as another orbit draws it, drawn over it (AddOrbitPlanetStandIn), null without one.</summary>
+        Body standIn;
+
+        /// <summary>Remake (HyperJump; the user, 2026-12-13: the planet flown at turned upside down at once where the two orbits
+        /// mirror it the other way): a copy of the orbit planet (its companions, its ring) drawn over it, turned half round the
+        /// way to it and mirrored 'mirror', tinted 'tint': the other orbit's look of it, where this one is laid on half round
+        /// (HyperJump.HandOverTurn), until it fades (FadeOrbitPlanetStandIn) under the warp. Not for a mod's star or lit sphere.
+        /// False when there is nothing to copy.</summary>
+        public bool AddOrbitPlanetStandIn(bool mirror, Color tint)
+        {
+            var b = planets.Find(p => p.orbitPlanet);
+            if (b == null || standIn != null || b.sphere || b.star) return false;
+            var roll = Quaternion.AngleAxis(180f, b.dir0);
+            standIn = CopyBody(b, roll, mirror, tint);
+            if (b.ring != null)
+            {
+                standIn.ring = CopyBody(b.ring, roll, mirror, Color.clear);
+                rings.Add(standIn.ring);
+            }
+            placedValid = false;
+            return true;
+        }
+
+        /// <summary>The stand-in's opacity and its ring's.</summary>
+        public void FadeOrbitPlanetStandIn(float shown, float ringShown)
+        {
+            if (standIn == null) return;
+            FadeBody(standIn, shown);
+            if (standIn.ring != null) FadeBody(standIn.ring, ringShown);
+        }
+
+        /// <summary>The stand-in gone (faded out).</summary>
+        public void DropOrbitPlanetStandIn()
+        {
+            if (standIn == null) return;
+            foreach (var x in new[] { standIn.ring, standIn })
+            {
+                if (x == null) continue;
+                bodies.Remove(x);
+                rings.Remove(x);
+                Destroy(x.t.gameObject);
+            }
+            standIn = null;
+        }
+
+        /// <summary>The stand-in's transform as LateUpdate placed it (tests), null without one.</summary>
+        public Transform OrbitPlanetStandIn => standIn?.t;
+
+        /// <summary>A copy of 'b' turned 'roll' (about its own way) with its png mirrored 'mirror' and tinted 'tint', drawn after it
+        /// (one sorting order up, its queue kept: a lower one went under the sky's layers), turning with the bodies (Turn).</summary>
+        Body CopyBody(Body b, Quaternion roll, bool mirror, Color tint)
+        {
+            var go = Instantiate(b.t.gameObject, transform);
+            go.name = b.t.name + " (stand-in)";
+            var turn = b.rot * Quaternion.Inverse(b.rot0);
+            var c = new Body
+            {
+                t = go.transform, r = go.GetComponent<MeshRenderer>(), dir = b.dir, dir0 = b.dir0,
+                rot0 = roll * b.rot0, scale = b.scale, rebuilt = b.rebuilt, mirror = mirror,
+                discCentre = b.discCentre, discRadius = b.discRadius,
+            };
+            c.rot = turn * c.rot0;
+            for (int i = 0; i < b.extra.Count; i++)
+            {
+                var e = go.transform.GetChild(b.extra[i].transform.GetSiblingIndex()).GetComponent<MeshRenderer>();
+                c.extra.Add(e);
+                var (at, radius) = b.extraAt[i];
+                // (the companions' places mirror with it, RebuiltPlanets.Companions)
+                c.extraAt.Add((mirror != b.mirror && b.rebuilt != null ? new Vector3(-at.x, at.y, at.z) : at, radius));
+                SetLook(e, mirror, tint);
+            }
+            foreach (var r in go.GetComponentsInChildren<Renderer>()) r.sortingOrder += 1;
+            SetLook(c.r, mirror, tint);
+            bodies.Add(c);
+            return c;
+        }
+
         /// <summary>Remake (HyperJump): a ring billboard for the orbit planet of a planet ring orbit (the orbit itself draws the ring
         /// sky instead; the planet seen from afar, flown at, has its ring as the other orbits show it).</summary>
         public void AddOrbitPlanetRing()
@@ -689,6 +768,13 @@ namespace GoF2Remake.World
                     Place(p.starStreak, c, starRot, new Vector3(size * (1f + ef * StarStreakLength), size * StarStreakHeight, 1f));
                     Show(p.starStreak.t.gameObject, ef > 0f);
                 }
+            }
+            if (standIn != null)
+            {
+                // (as big as the orbit planet it stands over)
+                float k = (standIn.scale + (!layout.ringOrbit && !layout.alienOrbit ? zoom : 0f)) * planetSize;
+                if (standIn.rebuilt != null) PlaceRebuilt(standIn, c, k);
+                else Place(standIn, c, standIn.rot, Vector3.one * k);
             }
             foreach (var r in rings) Place(r, c, r.rot, Vector3.one * (r.scale * planetSize));
             placedFor = PlacementKey();
