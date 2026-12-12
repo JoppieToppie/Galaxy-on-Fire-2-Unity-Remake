@@ -57,6 +57,13 @@ namespace GoF2Remake.Data
         /// <summary>Remake, experimental (OrbitScale, the user's request 2026-11-15): the stations, gates and other structures
         /// of an orbit at 1x..6x their size, the orbit grown around them (1 = the original; single player only). Read when
         /// an orbit is built: a change shows in the next one.</summary>
+        /// <summary>Remake, experimental (the user's request, 2026-12-12; World.HyperJump, Data.HyperJumpTimeline): a planet jump
+        /// is one flight into the next orbit, at most 8 s, with no load to wait for: "Activating hyperdrive.", the warp, the
+        /// next orbit coming out of it. Off = the original's jump. Single player only; never into an orbit a script opens
+        /// (Navigation.ScriptedArrival).</summary>
+        public static bool SeamlessPlanetJump { get => GetBool("seamlessPlanetJump", false); set => SetBool("seamlessPlanetJump", value); }
+        /// <summary>... and the ship computer's "Activating hyperdrive." (RADIO_0_12, text 1686) as it starts (the user, 2026-12-12).</summary>
+        public static bool SeamlessJumpVoice { get => GetBool("seamlessJumpVoice", false); set => SetBool("seamlessJumpVoice", value); }
         public static float StationScale
         {
             get => Snap(Get("stationScale", 1f));

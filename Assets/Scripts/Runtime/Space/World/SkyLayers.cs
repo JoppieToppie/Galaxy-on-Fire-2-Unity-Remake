@@ -57,6 +57,8 @@ namespace GoF2Remake.World
 
         Camera cam;
         Transform stormRoot;
+        /// <summary>The planet ring sky, if this orbit has one (Remake, HyperJump: turned and faded by ShowRing).</summary>
+        Transform ringRoot;
         PartAnimation stormAnim;
         int stormLoops;
 
@@ -69,6 +71,38 @@ namespace GoF2Remake.World
             var layers = go.AddComponent<SkyLayers>();
             layers.Build(layout, camera);
             return layers;
+        }
+
+        /// <summary>Remake (HyperJump, the seamless planet jump): only the planet ring sky of 'layout' (null when it has none),
+        /// to stand in the orbit left as the ship flies into a ring orbit.</summary>
+        public static SkyLayers SpawnRing(OrbitLayout layout, Camera camera, Transform parent = null)
+        {
+            if (!InPlanetRingOrbit(layout.stationIndex)) return null;
+            var a = SkyLayerAssets.Load();
+            if (a == null) return null;
+            var go = new GameObject("Sky ring ahead");
+            go.transform.SetParent(parent, false);
+            var layers = go.AddComponent<SkyLayers>();
+            layers.cam = camera;
+            layers.AddRing(a);
+            return layers;
+        }
+
+        /// <summary>Remake (HyperJump): the ring sky turned by 'turn' (this space's directions from the orbit's), 'shown' of it
+        /// (its material's alpha: the ring layer blends by it). Nothing without a ring.</summary>
+        public void ShowRing(float shown, Quaternion turn)
+        {
+            if (ringRoot == null) return;
+            ringRoot.rotation = turn * OrbitLayout.RotationToUnity(Vector3.zero);
+            bool on = shown > 0.001f;
+            if (ringRoot.gameObject.activeSelf != on) ringRoot.gameObject.SetActive(on);
+            foreach (var r in ringRoot.GetComponentsInChildren<Renderer>(true))
+                if (r.sharedMaterial != null && r.sharedMaterial.HasProperty("_Color"))
+                {
+                    var c = r.sharedMaterial.GetColor("_Color");
+                    c.a = shown;
+                    r.sharedMaterial.SetColor("_Color", c);
+                }
         }
 
         void Build(OrbitLayout layout, Camera camera)
@@ -116,6 +150,7 @@ namespace GoF2Remake.World
             // order (top first in some of the 64 segments, bottom first in others), short bright dashes along the
             // rings at the segments' edges. Only the face toward the camera is drawn now.
             var ring = Add(a.ringSky, a.ringSkyMaterial, RingQueue, 1f);
+            ringRoot = ring;
             if (ring != null)
                 foreach (var r in ring.GetComponentsInChildren<Renderer>(true))
                     if (r.sharedMaterial != null) r.sharedMaterial.SetFloat("_Cull", (float)CullMode.Back);

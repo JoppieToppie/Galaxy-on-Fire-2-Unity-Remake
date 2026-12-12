@@ -315,7 +315,16 @@ namespace GoF2Remake.World
             var root = new GameObject($"Player ({ship?.name})");
             if (Session.ArrivedByTravel)
             {
-                Layout.ArrivalPose(Session.PreviousStationIndex, out var arrival, out var facing);
+                // Remake, experimental (HyperJump): the seamless planet jump flies straight at the planet and stops before the
+                // station facing it, as a cruise to it does (the user: the planet ahead the whole way, not beside at the end).
+                Vector3 arrival;
+                Quaternion facing;
+                if (hyperArrival)
+                {
+                    Layout.PlanetArrivalPose(Session.PreviousStationIndex, out arrival, out facing);
+                    if (HyperJump.ArrivalFacing is Quaternion turned) facing = turned;   // (the planet ahead as the jump left it)
+                }
+                else Layout.ArrivalPose(Session.PreviousStationIndex, out arrival, out facing);
                 root.transform.SetPositionAndRotation(arrival, facing);
             }
             else if (launchFromMobile >= 0 && Mobiles.Find(m => m.Station == launchFromMobile) is MobileStation from)
@@ -471,7 +480,7 @@ namespace GoF2Remake.World
             // ChallengeOrbit's MovePlayer places it again around the round's start.
             challengeFlyIn = SupernovaChallenge.Active && !GoF2Remake.Data.NetSession.Active && GoF2Remake.World.SpaceHooks.Arena == null;
             if (challengeFlyIn) Session.ArrivedByTravel = true;
-            if (warpArrival) { launchTravel = true; Session.LaunchedFromStation = Session.ArrivedByTravel = false; }
+            if (warpArrival || hyperArrival) { launchTravel = true; Session.LaunchedFromStation = Session.ArrivedByTravel = false; }
             else if (Session.LaunchedFromStation || Session.ArrivedByTravel) StartLaunchCamera();
             if (driveArrival) BeginDriveArrival(driveFailed);
         }

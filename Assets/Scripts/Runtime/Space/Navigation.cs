@@ -487,7 +487,7 @@ namespace GoF2Remake.Flight
         /// <summary>MGame::OnTouchEnd, autopilot button: only while nothing else flies the ship; pauses the game.</summary>
         /// <summary>MGame::OnTouchEnd's autopilot button: not in the Supernova Challenge (mission type 0xb7: Hud::initHudMenu(3)
         /// isn't opened and Hud::draw leaves the button out).</summary>
-        public bool CanOpenMenu => !Autopilot && !Jumping && !paused && (mining == null || mining.State == Mining.Phase.Idle) && (Docking == null || !Docking.Busy)
+        public bool CanOpenMenu => !Autopilot && !Jumping && !HyperArriving && HyperSettling == null && !paused && (mining == null || mining.State == Mining.Phase.Idle) && (Docking == null || !Docking.Busy)
                                    && !SupernovaChallenge.Active && !MenuEmpty;
         /// <summary>Modified: the autopilot menu would have no entry: in the alien orbit (Hud::initHudMenu(3) offers nothing
         /// there but the named docking targets, and the Void has none), so its button is dimmed and does nothing.</summary>
@@ -496,7 +496,7 @@ namespace GoF2Remake.Flight
         /// <summary>MGame::OnTouchEnd, quick menu button (key 4): refused only while mining (PlayerEgo::isMining), so it opens
         /// on the autopilot and docked at an object too (remake: not while jumping, easing in or out of a docking or hacking;
         /// docked it was refused until a player's report at 135's mining plant).</summary>
-        public bool CanOpenActions => !Jumping && !paused && (mining == null || mining.State == Mining.Phase.Idle)
+        public bool CanOpenActions => !Jumping && !HyperArriving && HyperSettling == null && !paused && (mining == null || mining.State == Mining.Phase.Idle)
                                       && (Docking == null || ((Docking.State == ObjectDocking.Phase.Idle || Docking.State == ObjectDocking.Phase.Approach
                                                                || Docking.State == ObjectDocking.Phase.Docked) && Docking.Hacking == null));
 
@@ -655,7 +655,9 @@ namespace GoF2Remake.Flight
                 eventRoute?.Update(at);
             }
             TravelBoostAllowed = false;   // set again at the end, when nothing below returned early
-            if (Jumping) { UpdateJump(dtMs); return; }
+            if (UpdateHyperSettle(dtMs)) return;   // remake: the ship settles before the seamless planet jump
+            if (Jumping) { if (!hyperDriven) UpdateJump(dtMs); return; }
+            if (HyperArriving) return;   // remake: the seamless planet jump slows into the orbit (World.HyperJump)
             if (paused || pauseMenuOpen) return;
             if (Autopilot) AboutToReach = RunPlanet == null && ReachUnits(AutopilotTarget, (AutopilotTarget.Position - ship.transform.position).magnitude / M) < AboutToReachUnits;
             if (MenuOpen) return;   // paused
@@ -671,7 +673,7 @@ namespace GoF2Remake.Flight
         {
             if (InputHalted) lastHaltedFrame = Time.frameCount;
             // dockToPlanet: TargetFollowCamera look-at mode, the camera stays put and keeps looking at the ship.
-            if (!Jumping) return;
+            if (!Jumping || hyperDriven) return;   // (the seamless jump's camera rides with the ship, World.HyperJump)
             var cam = Camera.main;
             if (cam != null) cam.transform.rotation = Quaternion.LookRotation(ship.transform.position - cam.transform.position, ship.transform.up);
         }
@@ -850,6 +852,8 @@ namespace GoF2Remake.Flight
 
         void StartJump(Target planet)
         {
+            // Remake, experimental: the seamless planet jump (NavigationHyperJump) when its option is on and it can run here.
+            if (HyperJumpPossible(planet)) { BeginHyperJump(planet); return; }
             if (!StartPlanetRun(planet)) JumpToPlanet(planet);
         }
 

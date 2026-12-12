@@ -333,6 +333,16 @@ namespace GoF2Remake.World
 
         // ---- objects -----------------------------------------------------------------------------------------
 
+        /// <summary>Remake (World.HyperJump, the seamless planet jump): the orbit's station and jumpgate models read ahead (Resources
+        /// keeps them), so the swap into the orbit only places them.</summary>
+        public static void WarmOrbitModels(Database db, OrbitLayout layout)
+        {
+            if (layout.stationObject && StationAssembly(db, layout) is string station) AssembledObject.LoadPrefab(db.AssemblyByName(station));
+            if (!layout.hasJumpgate) return;
+            if (layout.ModJumpgateAssembly is string modGate) AssembledObject.LoadPrefab(db.AssemblyByName(modGate));
+            else if (layout.JumpgateAssembly != null) AssembledObject.LoadPrefab(db.AssemblyByName(layout.JumpgateAssembly));
+        }
+
         public static GameObject Spawn(Database db, string assembly, Vector3 gamePos, Quaternion rot, string label, Transform parent)
         {
             var prefab = AssembledObject.LoadPrefab(db.AssemblyByName(assembly));
