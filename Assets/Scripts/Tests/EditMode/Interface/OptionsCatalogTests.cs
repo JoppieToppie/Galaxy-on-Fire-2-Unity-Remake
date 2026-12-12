@@ -94,7 +94,7 @@ namespace GoF2Remake.Tests
                 for (int i = 0; i < 5; i++) view.StepTab(1);
                 Assert.IsFalse(view.RulesPromptOpen);
                 Assert.IsTrue(view.NavItems().Any(v => view.RowOf(v)?.def.id == "gameplayExperience"));
-                Assert.IsTrue(view.NavItems().Any(v => view.RowOf(v)?.def.id == "empBreaksCloak"), "a rule row, without opening anything");
+                Assert.IsTrue(view.NavItems().Any(v => view.RowOf(v)?.def.id == "smarterNpcTargeting"), "a rule row, without opening anything");
                 Assert.IsFalse(view.NavItems().OfType<UnityEngine.UIElements.Button>().Any(b => b.ClassListContains("options-section-gate")));
                 Assert.IsFalse(GameRulesAccess.Confirmed, "the Debug pages' own consent is not given by looking");
                 Assert.AreEqual(debug, Cheats.Unlocked);
@@ -295,13 +295,13 @@ namespace GoF2Remake.Tests
         public void SaveRulesAreAbsentFromTheGeneralOptions()
         {
             var all = OptionsCatalog.All();
-            foreach (string id in new[] { "difficulty", "kaamoStacking", "kaamoVip", "randomEvents", "capitalShips", "derelictWrecks", "khadorSlipstream", "gateTraffic", "cloakBay", "blueprintAutocomplete", "tutorialHints" })
+            foreach (string id in new[] { "difficulty", "kaamoStacking", "kaamoVip", "randomEvents", "capitalShips", "derelictWrecks", "khadorSlipstream", "gateTraffic", "cloakBay", "blueprintAutocomplete", "tutorialHints", "wantedRework", "randomEncounters", "crewCargoDrop", "npcShields", "npcMissiles", "systemScaling", "empBreaksCloak", "cloakLosesPursuers" })
                 Assert.IsFalse(all.Any(o => o.id == id), id);
         }
         [Test]
         public void SessionRuleRowsShowInSinglePlayer()
         {
-            foreach (var id in new[] { "cloakLosesPursuers", "empBreaksCloak",
+            foreach (var id in new[] { "smarterNpcTargeting",
                                        "kaamoKeepsEquipment" })
             {
                 var o = OptionsCatalog.All().FirstOrDefault(x => x.id == id);
@@ -537,12 +537,12 @@ namespace GoF2Remake.Tests
                 for (int i = 0; i < 5; i++) view.StepTab(1);
                 var field = view.NavItems().Single(e => view.RowOf(e)?.def.id == "gameplayExperience");
                 var choice = (ChoiceRow)field;
-                Assert.IsTrue(view.NavItems().Any(e => view.RowOf(e)?.def.id == "empBreaksCloak"), "the rules show before Custom is picked");
+                Assert.IsTrue(view.NavItems().Any(e => view.RowOf(e)?.def.id == "smarterNpcTargeting"), "the rules show before Custom is picked");
                 choice.Step(1);
                 Assert.IsFalse(view.RulesPromptOpen, "no consent prompt any more");
                 Assert.AreEqual(2, view.RowOf(field).def.getIndex(), "Custom is explicitly Custom");
                 Assert.AreEqual(2, ((ChoiceRow)field).Index, "the visible selection is Custom");
-                Assert.IsTrue(view.NavItems().Any(e => view.RowOf(e)?.def.id == "empBreaksCloak"));
+                Assert.IsTrue(view.NavItems().Any(e => view.RowOf(e)?.def.id == "smarterNpcTargeting"));
                 Assert.AreEqual(vip, Settings.KaamoVipMode);
                 Assert.AreEqual(pirates, Settings.EmpBreaksCloak);
             }

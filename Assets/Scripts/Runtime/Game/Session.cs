@@ -45,7 +45,7 @@ namespace GoF2Remake.Data
         /// <summary>The remake's extras (the new game's "Remake extras" switch turns them on together).</summary>
         public static readonly RuleSet RemakeContent = RandomEvents | CapitalShips | DerelictWrecks | KhadorSlipstream | StasisCradle | Crew
                                                        | Facilities | GateTraffic | ConflictZones | Recapture | CargoSpoofer;
-        public static readonly RuleSet All = RemakeContent | CloakBay | BlueprintAutocomplete | Tutorials;
+        public static RuleSet All => RemakeContent | CloakBay | BlueprintAutocomplete | Tutorials | Settings.CampaignOptionTags;
 
         /// <summary>The bit each rule had while a save kept them as one number (before 2026-12-01; frozen, never extended).</summary>
         static readonly (int bit, RuleSet rule)[] LegacyBits =

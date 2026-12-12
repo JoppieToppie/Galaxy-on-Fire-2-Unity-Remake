@@ -263,8 +263,10 @@ namespace GoF2Remake.Data
         /// saves kept them) the player's old options.</summary>
         static RuleSet RulesOf(SaveData save)
         {
-            if (save.savedGameRules == 0) return Settings.LegacySaveRules();
-            return !string.IsNullOrEmpty(save.gameRules) ? SavedGameRules.Renamed(RuleSet.Parse(save.gameRules)) : SavedGameRules.FromLegacyMask(save.savedGameRules - 1);
+            var rules = save.savedGameRules == 0 ? Settings.LegacySaveRules()
+                : !string.IsNullOrEmpty(save.gameRules) ? SavedGameRules.Renamed(RuleSet.Parse(save.gameRules))
+                : SavedGameRules.FromLegacyMask(save.savedGameRules - 1);
+            return Settings.CaptureCampaignOptions(rules);
         }
 
         public static bool TryReadCampaignRules(int slot, out string snapshot, out CampaignRules rules)
@@ -290,7 +292,7 @@ namespace GoF2Remake.Data
                     && rules.Difficulty != Session.DifficultyHard && rules.Difficulty != Session.DifficultyExtreme)
                 || rules.UpgradeLimit < 0 || rules.UpgradeLimit > SessionRules.MaxKaamoLevel) return false;
 
-            var editable = SavedGameRules.RemakeContent | SavedGameRules.BlueprintAutocomplete | SavedGameRules.CloakBay;
+            var editable = SavedGameRules.RemakeContent | SavedGameRules.BlueprintAutocomplete | SavedGameRules.CloakBay | Settings.CampaignOptionTags;
             string path = PathOf(slot);
             string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try
@@ -605,7 +607,7 @@ namespace GoF2Remake.Data
                 campaign = (int)Session.Campaign,
                 difficulty = Session.Difficulty,
                 savedGameRules = 1,
-                gameRules = Session.GameRules.ToString(),
+                gameRules = Settings.CaptureCampaignOptions(Session.GameRules).ToString(),
                 stackKaamoUpgrades = Session.StackKaamoUpgrades,
                 kaamoUpgradeLimit = Session.KaamoUpgradeLimit,
                 kaamoVipRule = Settings.KaamoVipMode == Settings.KaamoVipCard ? 1 : 2,

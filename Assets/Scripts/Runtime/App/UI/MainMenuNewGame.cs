@@ -127,6 +127,7 @@ namespace GoF2Remake.UI
                 left.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
                 new DragScroll(left);
                 left.RegisterCallback<FocusInEvent>(ev => { if (ev.target is VisualElement row) left.ScrollTo(row); });
+                left.name = "campaignOptionsScroll";
                 left.AddToClassList("game-options-left");
                 var anchor = panel.Q("gameOptionsStart");
                 anchor.parent.Insert(anchor.parent.IndexOf(anchor), body);
@@ -156,7 +157,12 @@ namespace GoF2Remake.UI
                         // (rules depend on each other, and the Options tab shows the same settings)
                         foreach (var o in gameplayRuleControls) if (o != c) o.Refresh();
                         foreach (var o in optionControls) o.Refresh();
-                        RefreshNewGamePage();
+                        if (def.id == "gameplayExperience" && !Settings.CustomGameplayExperience)
+                        {
+                            remakeRulesNext = Settings.CaptureCampaignOptions(remakeRulesNext - Settings.CampaignOptionTags);
+                            RefreshSavedRuleToggles();
+                        }
+                        else RefreshNewGamePage();
                     };
                     left.Add(c.Root);
                     gameplayRuleControls.Add(c);
@@ -176,6 +182,7 @@ namespace GoF2Remake.UI
                 body.Add(right);
                 new DragScroll(modOptionCards);   // a drag (mouse or finger) scrolls the cards sideways
             }
+            RefreshSavedRuleToggles();
             gameplayRulesHeading.text = OptionsCatalog.PageTitle(OptionPage.Gameplay).UiCaps();
             foreach (var c in gameplayRuleControls) c.Refresh();   // (changed in Options since, or a new language)
             modOptionCards.Clear();
@@ -289,7 +296,7 @@ namespace GoF2Remake.UI
 
         void ResetGameRules()
         {
-            remakeRulesNext = SavedGameRules.None;
+            remakeRulesNext = Settings.CaptureCampaignOptions(SavedGameRules.None);
             autocompleteNext = cloakBayNext = false;
             kaamoStackLimitNext = 1;
             kaamoVipNext = false;
@@ -329,7 +336,7 @@ namespace GoF2Remake.UI
             page.Q<Button>("crewQuickToggle")?.EnableInClassList("choice-button--on", crew);
             if (page.Q<Label>("crewQuickLabel") is Label cl) cl.text = (X("crew", "Crew") + ": " + (crew ? X("on", "On") : X("off", "Off"))).UiCaps();
             if (page.Q<Label>("crewQuickDesc") is Label cd) cd.text = X("crewShortHelp", "Pilots who stay, grow and can die.");
-            int changed = (remakeRulesNext - SavedGameRules.Tutorials).Count;
+            int changed = (remakeRulesNext - SavedGameRules.Tutorials - Settings.CampaignOptionTags).Count + Settings.CampaignOptionsChanged(remakeRulesNext);
             if (autocompleteNext) changed++;
             if (cloakBayNext) changed++;
             if (!KaamoFromStart) changed++;   // owned from the start is the original's (resetGame with the expansion bought)
@@ -489,6 +496,22 @@ namespace GoF2Remake.UI
                 X("blueprintAutocompleteHelp", "Pay credits to supply missing blueprint ingredients where autocomplete is allowed."), autocompleteNext);
             Refresh("cloakBay", X("cloakBay", "Cloak bay"), ToggleValue(cloakBayNext),
                 X("cloakBayHelp", "On the Specter and Scimitar a mounted cloak takes no equipment slot."), cloakBayNext);
+            var scroll = root.Q<ScrollView>("campaignOptionsScroll");
+            var gameplay = scroll?.Q("campaignGameplayChoices");
+            if (scroll != null && gameplay == null)
+            {
+                gameplay = new VisualElement { name = "campaignGameplayChoices" };
+                scroll.Add(gameplay);
+            }
+            if (gameplay != null)
+            {
+                gameplay.Clear();
+                AddCampaignGameplayChoices(gameplay, () => remakeRulesNext, rules =>
+                {
+                    remakeRulesNext = rules;
+                    RefreshNewGamePage();
+                });
+            }
             RefreshNewGamePage();
         }
 

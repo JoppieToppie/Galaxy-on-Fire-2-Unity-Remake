@@ -10,6 +10,58 @@ namespace GoF2Remake.Data
 {
     public static partial class Settings
     {
+        // Save tags keep explicit Off values distinct from a rule missing in an older save.
+        static readonly Dictionary<string, (int fallback, string[] values)> CampaignOptions =
+            new Dictionary<string, (int, string[])>
+            {
+                ["wantedRework"] = (0, new[] { "off", "on" }),
+                ["randomEncounters"] = (2, new[] { "off", "rare", "normal", "often" }),
+                ["crewCargoDrop"] = (CrewCargoHalf, new[] { "all", "half", "none" }),
+                ["npcShields"] = (0, new[] { "off", "on" }),
+                ["npcMissiles"] = (0, new[] { "off", "on" }),
+                ["systemScaling"] = (0, new[] { "off", "on" }),
+                ["empBreaksCloak"] = (0, new[] { "off", "on" }),
+                ["cloakLosesPursuers"] = (0, new[] { "off", "on" }),
+            };
+
+        public static bool IsCampaignOption(string id) => id != null && CampaignOptions.ContainsKey(id);
+
+        public static readonly RuleSet CampaignOptionTags = BuildCampaignOptionTags();
+
+        static RuleSet BuildCampaignOptionTags()
+        {
+            var tags = RuleSet.Empty;
+            foreach (var option in CampaignOptions)
+                foreach (string value in option.Value.values) tags = tags.With(option.Key + ":" + value);
+            return tags;
+        }
+
+        public static int CampaignOption(RuleSet rules, string id)
+        {
+            var (fallback, values) = CampaignOptions[id];
+            for (int i = 0; i < values.Length; i++)
+                if (rules.Has(id + ":" + values[i])) return i;
+            return Mathf.Clamp(Mathf.RoundToInt(Get(id, fallback)), 0, values.Length - 1);
+        }
+
+        public static RuleSet WithCampaignOption(RuleSet rules, string id, int index)
+        {
+            var values = CampaignOptions[id].values;
+            foreach (string value in values) rules = rules.Without(id + ":" + value);
+            return rules.With(id + ":" + values[index]);
+        }
+
+        public static RuleSet CaptureCampaignOptions(RuleSet rules)
+        {
+            foreach (string id in CampaignOptions.Keys)
+                rules = WithCampaignOption(rules, id, CampaignOption(rules, id));
+            return rules;
+        }
+
+        static bool CampaignCombatRule(string rule, string id) =>
+            GameHooks.SessionRule != null && GameHooks.SessionRule(rule, out bool on)
+                ? on : CampaignOption(Session.GameRules, id) == 1;
+
         // ---- gameplay ----------------------------------------------------------------------------------------
         /// <summary>The launch / arrival camera (LevelScript's start sequence); off = straight to the chase camera.</summary>
         /// <summary>VR flight: the cockpit's grabbable stick and throttle (Vr.VrControls) instead of only the controllers as a gamepad.</summary>
@@ -38,12 +90,12 @@ namespace GoF2Remake.Data
         /// <summary>Remake (EventRunnerEncounters): how often random encounters come: 0 off, 1 rare, 2 normal, 3 often.</summary>
         /// <summary>Remake (a player's suggestion, Discord 2026-11-14 "New wanted individuals"; WantedHunt): the Most Wanted
         /// criminals get threat tiers, tougher fights, escapes and new faces once a board is cleared. Off = the original's.</summary>
-        public static bool WantedRework { get => GetBool("wantedRework", false); set => SetBool("wantedRework", value); }
+        public static bool WantedRework { get => CampaignOption(Session.GameRules, "wantedRework") == 1; set => SetBool("wantedRework", value); }
         /// <summary>Remake (Discord "Random NPCs using jumpgates"): ships and convoys come and go through the orbit's jumpgate
         /// (World.TrafficGate). Per game, part of the remake extras (off in a vanilla game); in multiplayer the rules of the
         /// game running the orbit's traffic count.</summary>
         public static bool GateTraffic { get => HasSavedRule(SavedGameRules.GateTraffic); set => SetSavedRule(SavedGameRules.GateTraffic, value); }
-        public static int RandomEncounters { get => Mathf.Clamp(Mathf.RoundToInt(Get("randomEncounters", 2)), 0, 3); set => Set("randomEncounters", Mathf.Clamp(value, 0, 3)); }
+        public static int RandomEncounters { get => CampaignOption(Session.GameRules, "randomEncounters"); set => Set("randomEncounters", Mathf.Clamp(value, 0, 3)); }
         public static int ModShipTraffic { get => Mathf.Clamp(Mathf.RoundToInt(Get("modShipTraffic", 2)), 0, 3); set => Set("modShipTraffic", Mathf.Clamp(value, 0, 3)); }
         public static float ModShipTrafficChance => ModShipTraffic switch { 1 => 0.1f, 2 => 0.25f, 3 => 0.5f, _ => 0f };
         /// <summary>The crate markers on a ship dying with cargo (Radar::draw, the original's; NpcShip.DyingWithCargo). Off
@@ -51,7 +103,7 @@ namespace GoF2Remake.Data
         public static bool DyingCargoMarkers { get => GetBool("dyingCargoMarkers", true); set => SetBool("dyingCargoMarkers", value); }
         /// <summary>Remake (players' suggestion): NPC ships lose a cloaked target, fly to where they last saw it and go back to
         /// their routes (NpcShip.Pursuable). Off = the original: chased and aimed at, only not fired at. A session rule.</summary>
-        public static bool CloakLosesPursuers { get => Rule(R.CloakLosesPursuers, "cloakLosesPursuers", false); set => SetRule(R.CloakLosesPursuers, "cloakLosesPursuers", value); }
+        public static bool CloakLosesPursuers { get => CampaignCombatRule(R.CloakLosesPursuers, "cloakLosesPursuers"); set => SetRule(R.CloakLosesPursuers, "cloakLosesPursuers", value); }
         /// <summary>Remake (GitHub #6): now and then a free-flight orbit holds a pirate outpost or a pirate boss with escorts
         /// (TrafficPlan.AddPirateEvent), each with a bounty. A session rule.</summary>
         /// <summary>Remake, experimental (OrbitScale, the user's request 2026-11-15): the stations, gates and other structures
@@ -98,7 +150,7 @@ namespace GoF2Remake.Data
         /// <summary>Remake (players' suggestion): an EMP hit on a cloaked or charging cloak ends it at once (PlayerCloak.Break,
         /// NpcCloak.Break): the player's, a Specter's, another player's. Off = the original: nothing ends a cloak early. A
         /// session rule.</summary>
-        public static bool EmpBreaksCloak { get => Rule(R.EmpBreaksCloak, "empBreaksCloak", false); set => SetRule(R.EmpBreaksCloak, "empBreaksCloak", value); }
+        public static bool EmpBreaksCloak { get => CampaignCombatRule(R.EmpBreaksCloak, "empBreaksCloak"); set => SetRule(R.EmpBreaksCloak, "empBreaksCloak", value); }
         /// <summary>Remake (players' report, 2026-11-04: bombs going off at launch): a bomb's contact fuse arms only once it
         /// has flown Gun.BombArmingUnits (Gun.BombArmed); a second press still sets it off at once. Off = the original: any
         /// ship's hit cube (a fighter's +-1000 units) ignites it from the launch, so an enemy near the nose blew it up in
@@ -124,14 +176,14 @@ namespace GoF2Remake.Data
         /// <summary>Remake (players' request 2026-10-24): fighters without a secondary of their own carry rockets or missiles
         /// at the difficulty's share (World.NpcShip.NpcMissileShare / NpcMissileItem). Off = the original: only the Wanted
         /// ships and Harval. A session rule.</summary>
-        public static bool NpcMissiles { get => Rule(R.NpcMissiles, "npcMissiles", false); set => SetRule(R.NpcMissiles, "npcMissiles", value); }
+        public static bool NpcMissiles { get => CampaignCombatRule(R.NpcMissiles, "npcMissiles"); set => SetRule(R.NpcMissiles, "npcMissiles", value); }
         /// <summary>Remake (players' request 2026-10-20): fighters without a shield of their own get one of a third of their
         /// hull, recharging in 20 s (World.NpcShip.NpcShield). Off = the original: NPCs have hull only. A session rule.</summary>
-        public static bool NpcShields { get => Rule(R.NpcShields, "npcShields", false); set => SetRule(R.NpcShields, "npcShields", value); }
+        public static bool NpcShields { get => CampaignCombatRule(R.NpcShields, "npcShields"); set => SetRule(R.NpcShields, "npcShields", value); }
         /// <summary>Remake (players' request 2026-10-20, "Static NPC ship & Loot scaling"): NPCs in ordinary orbits are as strong
         /// as their system is dangerous, not as the player's level, and Risky / Dangerous systems drop better loot (Flight.NpcTables
         /// .NpcRank / RollLoot). Off = the original: NPCs follow the player's level. A session rule.</summary>
-        public static bool SystemScaling { get => Rule(R.SystemScaling, "systemScaling", false); set => SetRule(R.SystemScaling, "systemScaling", value); }
+        public static bool SystemScaling { get => CampaignCombatRule(R.SystemScaling, "systemScaling"); set => SetRule(R.SystemScaling, "systemScaling", value); }
         /// <summary>Remake (the multiplayer career, Data.Career): the career's perks and ship mastery change the ships' stats.
         /// Off = renown, ranks and contracts only (even PvP). A session rule.</summary>
         public static bool CareerPerks { get => Rule(R.CareerPerks, "careerPerks", true); set => SetRule(R.CareerPerks, "careerPerks", value); }
@@ -351,9 +403,18 @@ namespace GoF2Remake.Data
         {
             int n = 0;
             foreach (var value in ExperiencePresets.ForScope(false))
-                if (!Mathf.Approximately(StoredScopedValue(value), value.Original)) n++;
+                if (!IsCampaignOption(value.Key) && !Mathf.Approximately(StoredScopedValue(value), value.Original)) n++;
             return n;
         }
+        public static int CampaignOptionsChanged(RuleSet rules)
+        {
+            int n = 0;
+            foreach (var value in ExperiencePresets.ForScope(false))
+                if (IsCampaignOption(value.Key) && (value.Key != "crewCargoDrop" || rules.HasAny(SavedGameRules.Crew))
+                    && !Mathf.Approximately(CampaignOption(rules, value.Key), value.Original)) n++;
+            return n;
+        }
+
         static float StoredScopedValue(ExperiencePresets.Value value) => value.Key switch
         {
             "shipCollision" => LocalCollision,
@@ -383,8 +444,8 @@ namespace GoF2Remake.Data
         static void NotifyExperienceRules()
         {
             var rules = LocalRules();
-            foreach (string rule in new[] { R.CloakLosesPursuers, R.InformerOriginalRule,
-                                            R.KaamoKeepsEquipment, R.EmpBreaksCloak, R.SmarterNpcTargeting, R.NpcMissiles, R.NpcShields, R.SystemScaling,
+            foreach (string rule in new[] { R.InformerOriginalRule,
+                                            R.KaamoKeepsEquipment, R.SmarterNpcTargeting,
                                             R.Es2Aiming, R.Es2NpcFlight, R.DogfightOriginal, R.DogfightEvery, R.DogfightEs2 })
                 GameHooks.RuleChangedByHost?.Invoke(rule, rules.Has(rule));
             int collision = LocalCollision;
