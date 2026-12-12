@@ -335,8 +335,8 @@ energy cells.
 | `freeTopSpeed`, `freeTurnRate`, `freeStrafeSpeed`, `freeAcceleration` | 117 to 120 | The same, in free flight only (acceleration: how fast the ship reaches its speed) |
 | `freeBoostFactor` | 121 | Free flight's boost top speed in hundredths of the top speed (350 = x3.5) instead of the booster's own |
 | `tractorTargets` | 122 | Tractor beams: how many containers it pulls at once, 1 to 8 (default 1; see [Multi-grab tractor beams](#multi-grab-tractor-beams)) |
-| `tractorRange` | 123 | Acquisition range for every tractor beam (20 game units per metre, 0 = unlimited). Stock AB-1 and AB-2 default to 5 km. Stock AB-3 and AB-4 default to 10 km. Other beams default to unlimited, or 30000 (1.5 km) when multi-grab or no-lock is enabled. |
-| `tractorPullSpeed` | 205 | Cargo pull speed in m/s for the main and automatic beams (default 1000 for stock AB-3 and AB-4, 500 otherwise, minimum 1). |
+| `tractorRange` | 123 | Acquisition range for every tractor beam (20 game units per metre, 0 = unlimited). Stock AB-1 through AB-4 default to unlimited range. With no explicit range, multi-grab and no-lock configurations use 30000 (1.5 km). |
+| `tractorPullSpeed` | 205 | Cargo pull speed in m/s for the main and automatic beams (default 500, minimum 1). |
 | `scanShip` | 140 | Scanners: 1 = the lock plate names the locked ship's hull, "Pirate · Phantom 85%" (see [Scanner readouts](#scanner-readouts)) |
 | `scanHitpoints` | 141 | Scanners: 1 = a new lock shows the ship's shield, armor and hull |
 | `scanWeapons` | 142 | Scanners: 1 = a new lock shows the ship's weapons |

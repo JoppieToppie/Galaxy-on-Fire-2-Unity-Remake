@@ -222,19 +222,12 @@ namespace GoF2Remake.Flight
         public static int TractorTargets(ItemData tractor) =>
             tractor == null ? 0 : Mathf.Clamp(tractor.Attr(TractorTargetsAttr, 1), 1, MaxTractorTargets);
 
-        static bool IsStockAutomaticTractor(ItemData tractor) => tractor.index == 70 || tractor.index == 194; // AB-3 / AB-4
-
         /// <summary>Cargo pull speed in metres per second, shared by the main beam and all automatic beams.</summary>
         public static int TractorPullSpeed(ItemData tractor) =>
-            Mathf.Max(1, tractor.Attr(TractorPullSpeedAttr, IsStockAutomaticTractor(tractor) ? 1000 : DefaultTractorPullSpeed));
+            Mathf.Max(1, tractor.Attr(TractorPullSpeedAttr, DefaultTractorPullSpeed));
 
-        public static int TractorRangeUnits(ItemData tractor)
-        {
-            if (tractor.HasAttr(TractorRangeAttr)) return Mathf.Max(0, tractor.Attr(TractorRangeAttr));
-            if (IsStockAutomaticTractor(tractor)) return 200000; // 10 km
-            if (tractor.index == 68 || tractor.index == 69) return 100000; // AB-1 / AB-2, 5 km
-            return TractorTargets(tractor) > 1 || tractor.Attr(TractorNoLockAttr) == 1 ? (int)DefaultTractorRangeUnits : 0;
-        }
+        public static int TractorRangeUnits(ItemData tractor) => Mathf.Max(0, tractor.Attr(TractorRangeAttr,
+            TractorTargets(tractor) > 1 || tractor.Attr(TractorNoLockAttr) == 1 ? (int)DefaultTractorRangeUnits : 0));
 
         public static float TractorRangeMeters(ItemData tractor) => TractorRangeUnits(tractor) * M;
 

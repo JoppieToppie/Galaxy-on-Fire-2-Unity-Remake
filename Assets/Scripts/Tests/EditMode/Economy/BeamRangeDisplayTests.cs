@@ -18,11 +18,11 @@ namespace GoF2Remake.Tests
             Assert.AreEqual(targetingRange, Db.Item(item).Attr(53));
         }
 
-        [TestCase(68, 5000, 500)]
-        [TestCase(69, 5000, 500)]
-        [TestCase(70, 10000, 1000)]
-        [TestCase(194, 10000, 1000)]
-        public void StockTractorsUseTheirOwnRangeAndSpeedInBothEconomies(int item, int range, int speed)
+        [TestCase(68, 0, 500)]
+        [TestCase(69, 0, 500)]
+        [TestCase(70, 0, 500)]
+        [TestCase(194, 0, 500)]
+        public void StockTractorsKeepUnlimitedRangeAndOriginalPullSpeedInBothEconomies(int item, int range, int speed)
         {
             var previous = Session.Economy;
             try
@@ -35,7 +35,7 @@ namespace GoF2Remake.Tests
                     Assert.AreEqual(range, Flight.CombatRadar.TractorRangeMeters(tractor));
                     Assert.AreEqual(speed, Flight.CombatRadar.TractorPullSpeed(tractor));
                     Assert.Contains((Localization.Extra("statTractorCount", "Beam count"), "1"), rows);
-                    Assert.Contains((Localization.Get(151), $"{range} m"), rows);
+                    Assert.Contains((Localization.Get(151), Localization.Extra("statTractorUnlimited", "Unlimited")), rows);
                     Assert.Contains((Localization.Extra("statTractorPullSpeed", "Pull speed"), $"{speed} m/s"), rows);
                 }
             }
@@ -49,10 +49,10 @@ namespace GoF2Remake.Tests
             {
                 index = 194, categoryId = 13,
                 attrKeys = new[] { 123, Flight.CombatRadar.TractorPullSpeedAttr },
-                attrValues = new[] { 0, 650 },
+                attrValues = new[] { 200000, 1000 },
             };
-            Assert.AreEqual(0, Flight.CombatRadar.TractorRangeMeters(octopus));
-            Assert.AreEqual(650, Flight.CombatRadar.TractorPullSpeed(octopus));
+            Assert.AreEqual(10000, Flight.CombatRadar.TractorRangeMeters(octopus));
+            Assert.AreEqual(1000, Flight.CombatRadar.TractorPullSpeed(octopus));
         }
 
         [TestCase(8, 0, -1, "8", "1500 m")]
