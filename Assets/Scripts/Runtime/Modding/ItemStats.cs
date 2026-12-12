@@ -12,6 +12,8 @@ namespace GoF2Remake.Modding
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static class ItemStats
     {
+        public const int TractorPullSpeedAttr = 205;
+
         /// <summary>The names a mod may use (the readable ones first; items.json's statList names work too).</summary>
         static readonly Dictionary<string, int> Ids = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
         {
@@ -43,6 +45,7 @@ namespace GoF2Remake.Modding
             // A tractor beam (sort 13) with tractorTargets 2+ pulls that many crates at once, by itself, within tractorRange
             // game units, without the salvage lock (Flight.CombatRadar's extra beams; like the transfusion beams' attr 55).
             ["tractorTargets"] = 122, ["tractorRange"] = 123,
+            ["tractorPullSpeed"] = TractorPullSpeedAttr,   // metres per second for every beam
             // tractorNoLock 1: the scanner never locks a crate, every beam picks crates by itself (an EMP'd ship is still
             // locked for a steal). Attribute 136 is items.json's "tractorColor" (0x1000000 | rgb), set as a colour, not here.
             ["tractorNoLock"] = 137,

@@ -335,7 +335,8 @@ energy cells.
 | `freeTopSpeed`, `freeTurnRate`, `freeStrafeSpeed`, `freeAcceleration` | 117 to 120 | The same, in free flight only (acceleration: how fast the ship reaches its speed) |
 | `freeBoostFactor` | 121 | Free flight's boost top speed in hundredths of the top speed (350 = x3.5) instead of the booster's own |
 | `tractorTargets` | 122 | Tractor beams: how many containers it pulls at once, 1 to 8 (default 1; see [Multi-grab tractor beams](#multi-grab-tractor-beams)) |
-| `tractorRange` | 123 | Multi-grab tractor beams: how far the extra beams reach for containers (game units, 20 per metre; default 30000 = 1.5 km) |
+| `tractorRange` | 123 | Acquisition range for every tractor beam (20 game units per metre, 0 = unlimited). Stock AB-1 through AB-4 default to unlimited range. With no explicit range, multi-grab and no-lock configurations use 30000 (1.5 km). |
+| `tractorPullSpeed` | 205 | Cargo pull speed in m/s for the main and automatic beams (default 500, minimum 1). |
 | `scanShip` | 140 | Scanners: 1 = the lock plate names the locked ship's hull, "Pirate · Phantom 85%" (see [Scanner readouts](#scanner-readouts)) |
 | `scanHitpoints` | 141 | Scanners: 1 = a new lock shows the ship's shield, armor and hull |
 | `scanWeapons` | 142 | Scanners: 1 = a new lock shows the ship's weapons |
@@ -715,6 +716,8 @@ through it and nothing targets it. The `stats` show the drive's values in the sh
 costs twice the Khador Drive's cells (the Khador Drive shows 1).
 
 ### Multi-grab tractor beams
+
+Item details show **Beam count** and **Range**. Range applies when any beam acquires cargo through manual salvage, automatic collection, or salvage from a disabled ship. A range of **Unlimited** removes the acquisition distance cap. A manual-only beam reports **Cargo is too far.** once when its scan cannot acquire a crate beyond its range. AB-3 and AB-4 silently skip distant crates, as do additional beams. Existing targeting rules still apply. An acquired container can finish its pull outside the radius. **Pull speed** is the speed of a container after capture by the beam, in m/s.
 
 A tractor beam (an item based on one of the tractor beams, 68 to 70 or 194) with `"tractorTargets": 2` or more pulls that
 many containers at once. The first beam works as always: the scanner's salvage lock on a container in the crosshair (or a

@@ -43,7 +43,7 @@
 //   auto modes  Radar::Radar from the beam's attr 23: 1 (AB-3 Kingfisher) the first crate on screen is salvaged at once, 2
 //               (AB-4 Octopus) any crate, even off screen and on the autopilot; only dead cargo (crates), never ships
 //   remake      (for mods) a tractor beam with attr 122 "tractorTargets" N >= 2 also pulls up to N - 1 more crates by itself,
-//               the nearest within attr 123 "tractorRange" (default 30000 units, 1.5 km), on screen or not, each on a beam
+//               the nearest within the shared attr 123 "tractorRange" (default 30000 units for multi-grab), on screen or not, each on a beam
 //               of its own (like the transfusion beams' attr 55 slots): no salvage lock, no scanner needed, and the lock stays
 //               free for ships (the manual salvage, a steal or an auto mode still has the first beam; with none running the
 //               extra beams take all N). Not in the turret view; a crate only while the hold has room. The
@@ -72,10 +72,11 @@ namespace GoF2Remake.Flight
     public class CombatRadar : MonoBehaviour
     {
         static float CrosshairDistanceMeters => Modding.ModShipView.CrosshairMeters;   // 22000 units; a mod ship's own
-        const float M = 0.05f, PullSpeed = 10f, CaptureUnits = 400f, SalvageRingDelay = 500f;
+        const float M = 0.05f, CaptureUnits = 400f, SalvageRingDelay = 500f;
         /// <summary>Remake-only tractor beam attributes (Modding.ItemStats "tractorTargets" / "tractorRange").</summary>
         public const int TractorTargetsAttr = 122, TractorRangeAttr = 123, MaxTractorTargets = 8, TractorColorAttr = 136, TractorNoLockAttr = 137;
         public const float DefaultTractorRangeUnits = 30000f;
+        public const int TractorPullSpeedAttr = Modding.ItemStats.TractorPullSpeedAttr, DefaultTractorPullSpeed = 500;
 
         public bool HasScanner { get; private set; }
         /// <summary>Remake mods: the scanner names a locked ship's hull on the plate (attr 140 "scanShip").</summary>
@@ -132,7 +133,7 @@ namespace GoF2Remake.Flight
         bool noTractorShown;
         // Remake (#45, like Mining's "No drill installed."): salvage refused for want of a tractor beam; ignored until it leaves
         // the crosshair box.
-        Crate refusedCrate;
+        Crate refusedCrate, warnedDistantCrate;
         Target refusedSteal;
         Transform beam;
         GameObject beamPrefab;
@@ -141,7 +142,8 @@ namespace GoF2Remake.Flight
         sealed class Pull { public Crate crate; public Transform beam; }
         readonly System.Collections.Generic.List<Pull> extra = new System.Collections.Generic.List<Pull>();
         int tractorTargets = 1;
-        float tractorRangeUnits = DefaultTractorRangeUnits;
+        float tractorRangeSquared = float.PositiveInfinity;
+        int tractorPullSpeed = DefaultTractorPullSpeed;
         bool tractorNoLock;
         Color? beamColor;
         /// <summary>The crates the extra beams pull now (tractorTargets).</summary>
@@ -193,7 +195,9 @@ namespace GoF2Remake.Flight
                 tractorLockMs = tractor.Attr(24);
                 tractorMode = tractor.Attr(23);
                 tractorTargets = TractorTargets(tractor);
-                tractorRangeUnits = tractor.Attr(TractorRangeAttr, (int)DefaultTractorRangeUnits);
+                float range = TractorRangeMeters(tractor);
+                tractorRangeSquared = range > 0f ? range * range : float.PositiveInfinity;
+                tractorPullSpeed = TractorPullSpeed(tractor);
                 tractorNoLock = tractor.Attr(TractorNoLockAttr) == 1;
                 beamColor = BeamColor(tractor);
             }
@@ -217,6 +221,15 @@ namespace GoF2Remake.Flight
         /// <summary>The tractor beam's crate count (attr 122, 1..MaxTractorTargets; 1 = the original's one beam).</summary>
         public static int TractorTargets(ItemData tractor) =>
             tractor == null ? 0 : Mathf.Clamp(tractor.Attr(TractorTargetsAttr, 1), 1, MaxTractorTargets);
+
+        /// <summary>Cargo pull speed in metres per second, shared by the main beam and all automatic beams.</summary>
+        public static int TractorPullSpeed(ItemData tractor) =>
+            Mathf.Max(1, tractor.Attr(TractorPullSpeedAttr, DefaultTractorPullSpeed));
+
+        public static int TractorRangeUnits(ItemData tractor) => Mathf.Max(0, tractor.Attr(TractorRangeAttr,
+            TractorTargets(tractor) > 1 || tractor.Attr(TractorNoLockAttr) == 1 ? (int)DefaultTractorRangeUnits : 0));
+
+        public static float TractorRangeMeters(ItemData tractor) => TractorRangeUnits(tractor) * M;
 
         /// <summary>The beam's colour (attr 136, items.json "tractorColor"), null = its texture's own.</summary>
         public static Color? BeamColor(ItemData tractor)
@@ -245,9 +258,10 @@ namespace GoF2Remake.Flight
             projection.Dispose();
         }
 
-        void Update()
+        void Update() => UpdateRadar(Time.deltaTime * 1000f);
+
+        void UpdateRadar(float dtMs)
         {
-            float dtMs = Time.deltaTime * 1000f;
             // KIPlayer::isDying / isDead clear the ship lock (+4); a jumper flying off (KIPlayer::setDead) counts too: the
             // remake only switches it off, hull intact, and its "<race> 100%" plate stayed with no ship (#28).
             // Remake: a ship gone off the lock (another player cloaking, a hidden proxy) loses a lock already held too; the
@@ -265,7 +279,7 @@ namespace GoF2Remake.Flight
             UpdateExtraBeams(dtMs, !turretView && health != null && !health.Dead && nav != null && !nav.Jumping,
                              nav != null && !nav.Paused && !nav.Conversation && !nav.MenuOpen && !nav.RadarOff);
             // MGame::OnRender2D: no Radar::draw in a cutscene or the fly-in, so no ship / crate / cloud lock (nor its sound).
-            if (!HasScanner || health == null || health.Dead || nav == null || nav.Paused || nav.Conversation || nav.MenuOpen || turretView || nav.RadarOff) { Candidate = null; CrateCandidate = null; StealCandidate = null; LockFrame = -1; UpdateCloudLock(-1, 0f); Publish(); return; }
+            if (!HasScanner || health == null || health.Dead || nav == null || nav.Paused || nav.Conversation || nav.MenuOpen || turretView || nav.RadarOff) { Candidate = null; CrateCandidate = null; StealCandidate = null; warnedDistantCrate = null; LockFrame = -1; UpdateCloudLock(-1, 0f); Publish(); return; }
             // Radar+0x1ab (AB-4): any crate, wherever it is, even on the autopilot.
             if (tractorMode == 2 && Salvaging == null && !nav.Jumping) AutoSalvage(Camera.main, false);
 
@@ -276,7 +290,7 @@ namespace GoF2Remake.Flight
             bool blocked = nav.Autopilot || nav.Jumping || nav.LandmarkLocked || (Salvaging != null && Settings.OriginalTargetLock)
                            || (mining != null && mining.State != Mining.Phase.Idle);
             Target best = null;
-            Crate bestCrate = null;
+            Crate bestCrate = null, distantCrate = null;
             Target bestSteal = null;
             int bestCloud = -1;
             var cam = Camera.main;
@@ -351,7 +365,7 @@ namespace GoF2Remake.Flight
                             // Radar::draw: a fighter dying with cargo (KIPlayer+0x48) is salvage until it explodes.
                             if (s.DyingWithCargo && !s.Gone && !s.Hidden && !s.RadarHidden)
                             {
-                                if (Box(trafficAt + i, out var pd) && pd.z < stealD) { stealD = pd.z; bestSteal = s.Target; }
+                                if (WithinTractorRange(s.transform.position) && Box(trafficAt + i, out var pd) && pd.z < stealD) { stealD = pd.z; bestSteal = s.Target; }
                                 continue;
                             }
                             // KIPlayer untargetable (a Rhino's / Myfft's turret, Level::createFighterTurrets): no lock; it was
@@ -360,7 +374,7 @@ namespace GoF2Remake.Flight
                             if (!Box(trafficAt + i, out var ps)) continue;
                             float d = ps.z;
                             // KIPlayer+0x20: a disabled ship with cargo is salvage (it wins over the ship locks).
-                            if (s.Hp.empDisabled && s.HasCargo) { if (d < stealD && !StealingFrom(s.Target)) { stealD = d; bestSteal = s.Target; } }
+                            if (s.Hp.empDisabled && s.HasCargo) { if (d < stealD && WithinTractorRange(s.transform.position) && !StealingFrom(s.Target)) { stealD = d; bestSteal = s.Target; } }
                             else if (smart) { if (Better(s.Target, ps)) best = s.Target; }
                             else if (best == null && s.Target != Released) best = s.Target;   // Radar::draw: the first ship of the list in the box
                         }
@@ -372,7 +386,7 @@ namespace GoF2Remake.Flight
                         var o = netShips[i];
                         if (o == null || !o.Alive || o.untargetable || !Box(netAt + i, out var pn)) continue;
                         float dn = pn.z;
-                        if (o.NetStealable) { if (dn < stealD && !StealingFrom(o)) { stealD = dn; bestSteal = o; } continue; }
+                        if (o.NetStealable) { if (dn < stealD && WithinTractorRange(o.transform.position) && !StealingFrom(o)) { stealD = dn; bestSteal = o; } continue; }
                         if (bestSteal != null || o == Released) continue;
                         if (!smart) { if (best == null) best = o; continue; }   // the first in the list, after the traffic's
                         if (Better(o, pn)) best = o;
@@ -387,10 +401,20 @@ namespace GoF2Remake.Flight
                     if ((best == null || crateFirst) && bestSteal == null && !tractorNoLock && Salvaging == null)
                     {
                         bestD = float.MaxValue;
+                        float distantDepth = float.MaxValue;
                         for (int i = 0; i < crates.Count; i++)
                         {
                             var cr = crates[i];
-                            if (cr != Salvaging && !cr.pulled && !cr.claimedByOther && Box(crateAt + i, out var pc) && pc.z < bestD) { bestD = pc.z; bestCrate = cr; }
+                            if (cr == Salvaging || cr.pulled || cr.claimedByOther || !Box(crateAt + i, out var pc)) continue;
+                            if (WithinTractorRange(cr.transform.position))
+                            {
+                                if (pc.z < bestD) { bestD = pc.z; bestCrate = cr; }
+                            }
+                            else if (tractorMode == 0 && pc.z < distantDepth)
+                            {
+                                distantDepth = pc.z;
+                                distantCrate = cr;
+                            }
                         }
                         if (bestCrate != null) best = null;
                     }
@@ -404,6 +428,12 @@ namespace GoF2Remake.Flight
                     }
                 }
             }
+            // An out-of-range manual scan loses its lock immediately, without taking priority over a reachable target.
+            if (bestCrate != null || best != null || bestSteal != null || bestCloud >= 0) distantCrate = null;
+            if (distantCrate != null && distantCrate != warnedDistantCrate)
+                Say(Localization.Extra("tractorCargoTooFar", "Cargo is too far."));
+            warnedDistantCrate = distantCrate;
+
             if (bestCrate != null && bestCrate == refusedCrate) bestCrate = null; else refusedCrate = null;
             if (bestSteal != null && bestSteal == refusedSteal) bestSteal = null; else refusedSteal = null;
             if (best != Candidate || bestCrate != CrateCandidate || bestSteal != StealCandidate)
@@ -579,6 +609,8 @@ namespace GoF2Remake.Flight
             return c;
         }
 
+        bool WithinTractorRange(Vector3 position) => (position - transform.position).sqrMagnitude < tractorRangeSquared;
+
         void StartSalvage(Crate crate)
         {
             crate.PullStarted?.Invoke();   // multiplayer: the claim
@@ -608,11 +640,10 @@ namespace GoF2Remake.Flight
             {
                 int free = tractorTargets - (Salvaging != null ? 1 : 0) - extra.Count;
                 bool room = Shop.FreeCargo(db) > 0;
-                float reach2 = tractorRangeUnits * M * tractorRangeUnits * M;
                 while (free-- > 0)
                 {
                     Crate pickCrate = null;
-                    float best = reach2;
+                    float best = tractorRangeSquared;
                     foreach (var cr in Crate.All)
                     {
                         if (cr == null || cr.pulled || cr == Salvaging || cr.Stolen || cr.jettisoned || cr.claimedByOther || !cr.HasLoot) continue;
@@ -645,14 +676,14 @@ namespace GoF2Remake.Flight
             else if (!on && beamLoop.isPlaying) beamLoop.Stop();
         }
 
-        /// <summary>TractorBeam::update's pull: the crate toward the ship at 10 u/ms, the beam from the ship to it; true once it
+        /// <summary>TractorBeam::update's pull: the crate toward the ship at the beam's pull speed; true once it
         /// is within the capture distance (400 units).</summary>
         bool PullIn(Crate crate, Transform beamTransform, float dtMs)
         {
             var to = transform.position - crate.transform.position;
             float dist = to.magnitude;
             if (dist / M < CaptureUnits) return true;
-            crate.transform.position += to / dist * Mathf.Min(dist, PullSpeed * dtMs * M);
+            crate.transform.position += to / dist * Mathf.Min(dist, tractorPullSpeed * (dtMs / 1000f));
             if (beamTransform != null)
             {
                 beamTransform.gameObject.SetActive(true);
@@ -668,7 +699,7 @@ namespace GoF2Remake.Flight
         void AutoSalvage(Camera cam, bool onScreenOnly)
         {
             Crate pick = null;
-            float best = float.MaxValue;
+            float best = tractorRangeSquared;
             bool room = Shop.FreeCargo(db) > 0;
             var self = transform.position;
             autoCrates.Clear();

@@ -1,4 +1,8 @@
 {
+  "tractorCargoTooFar": "화물이 너무 멀리 있습니다.",
+  "statTractorUnlimited": "무제한",
+  "statTractorPullSpeed": "견인 속도",
+  "statTractorCount": "빔 개수",
   "sectionSoundVoice": "음성 채팅",
   "voiceChatVolumeHelp": "다른 파일럿 목소리의 크기입니다.",
   "voiceMicVolumeHelp": "내 목소리가 다른 파일럿에게 들리는 크기입니다.",

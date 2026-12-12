@@ -285,8 +285,10 @@ namespace GoF2Remake.UI
             {
                 Add(Flight.CombatRadar.TractorTargetsAttr, 1, 1, Flight.CombatRadar.MaxTractorTargets,
                     T("mbStatNoteTractorTargets", "2 or more: pulls that many containers at once by itself, without the lock."));
-                Add(Flight.CombatRadar.TractorRangeAttr, (int)Flight.CombatRadar.DefaultTractorRangeUnits, 1000, 200000,
-                    T("mbStatNoteTractorRange", "How far the extra beams reach for containers (20 = 1 m)."));
+                Add(Flight.CombatRadar.TractorRangeAttr, Flight.CombatRadar.TractorRangeUnits(item), 0, int.MaxValue,
+                    Localization.Get(151) + " (20 = 1 m, 0 = " + Localization.Extra("statTractorUnlimited", "Unlimited") + ")");
+                Add(Flight.CombatRadar.TractorPullSpeedAttr, Flight.CombatRadar.TractorPullSpeed(item), 1, int.MaxValue,
+                    Localization.Extra("statTractorPullSpeed", "Pull speed") + " (m/s)");
             }
             if (item.categoryId == 21)
             {

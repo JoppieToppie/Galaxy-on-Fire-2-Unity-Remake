@@ -1,4 +1,8 @@
 {
+  "tractorCargoTooFar": "货物距离太远。",
+  "statTractorUnlimited": "无限",
+  "statTractorPullSpeed": "牵引速度",
+  "statTractorCount": "光束数量",
   "sectionSoundVoice": "语音聊天",
   "voiceChatVolumeHelp": "其他飞行员声音的大小。",
   "voiceMicVolumeHelp": "你自己的声音传到其他飞行员那里的音量。",

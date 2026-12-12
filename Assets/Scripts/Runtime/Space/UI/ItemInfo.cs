@@ -203,6 +203,14 @@ namespace GoF2Remake.UI
                         break;
                 }
             }
+            if (it.categoryId == 13)
+            {
+                int count = Flight.CombatRadar.TractorTargets(it);
+                rows.Add((Localization.Extra("statTractorCount", "Beam count"), count.ToString()));
+                float range = Flight.CombatRadar.TractorRangeMeters(it);
+                rows.Add((T(151), range > 0f ? $"{range:0.##} m" : Localization.Extra("statTractorUnlimited", "Unlimited")));
+                rows.Add((Localization.Extra("statTractorPullSpeed", "Pull speed"), $"{Flight.CombatRadar.TractorPullSpeed(it)} m/s"));
+            }
             if (it.categoryId == 19)
                 rows.Add((Localization.Extra("statCoreYield", "Core yield"), it.CoreYield.ToString()));
             // Remake: a weapon's damage to shields (Flight.Gun.ShieldFactor: the Disruptor's 200 %, a mod's shieldDamage), or
