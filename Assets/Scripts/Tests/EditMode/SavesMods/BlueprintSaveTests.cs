@@ -16,8 +16,8 @@ namespace GoF2Remake.Tests
         [Test]
         public void NewGameRulesRoundTripAndStayIndependentOfPresets()
         {
-            var rules = SavedGameRules.CapitalShips |
-                SavedGameRules.CloakBay | SavedGameRules.BlueprintAutocomplete | SavedGameRules.Tutorials;
+            var rules = Settings.CaptureCampaignOptions(SavedGameRules.CapitalShips |
+                SavedGameRules.CloakBay | SavedGameRules.BlueprintAutocomplete | SavedGameRules.Tutorials);
             Session.GameRules = rules;
             Session.Difficulty = Session.DifficultyExtreme;
             Session.StackKaamoUpgrades = true;
@@ -56,6 +56,7 @@ namespace GoF2Remake.Tests
 
             Assert.IsTrue(SaveGame.TryReadCampaignRules(5, out var snapshot, out var rules));
             rules.Difficulty = Session.DifficultyHard;
+            var originalChoices = rules.Rules & Settings.CampaignOptionTags;
             rules.Rules = SavedGameRules.CloakBay | SavedGameRules.BlueprintAutocomplete;
             rules.UpgradeLimit = 1;
             rules.VipAvailable = false;
@@ -66,7 +67,7 @@ namespace GoF2Remake.Tests
 
             Assert.IsTrue(SaveGame.Load(5));
             Assert.AreEqual(Session.DifficultyHard, Session.Difficulty);
-            Assert.AreEqual(SavedGameRules.Tutorials | SavedGameRules.CloakBay | SavedGameRules.BlueprintAutocomplete, Session.GameRules);
+            Assert.AreEqual(SavedGameRules.Tutorials | SavedGameRules.CloakBay | SavedGameRules.BlueprintAutocomplete | originalChoices, Session.GameRules);
             Assert.AreEqual(1, Session.ModLevel(0));
             Assert.AreEqual(1, Session.ModLevel(Session.ShipMods, 0));
             Assert.AreEqual(3, Session.ShipMods.Count);

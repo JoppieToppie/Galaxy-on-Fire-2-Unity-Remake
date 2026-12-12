@@ -302,7 +302,8 @@ namespace GoF2Remake.Data
                 json["savedAtUtc"] = DateTime.UtcNow.ToString("o");
                 json["difficulty"] = rules.Difficulty;
                 json["savedGameRules"] = 1;
-                json["gameRules"] = ((before.Rules - editable) | (rules.Rules & editable)).ToString();
+                var edited = Settings.CaptureCampaignOptions(rules.Rules, before.Rules);
+                json["gameRules"] = ((before.Rules - editable) | (edited & editable)).ToString();
                 json["kaamoUpgradeLimit"] = rules.UpgradeLimit;
                 json["stackKaamoUpgrades"] = rules.UpgradeLimit == before.UpgradeLimit ? before.StackUpgrades : rules.UpgradeLimit > 1;
                 json["kaamoVipRule"] = rules.UpgradeLimit > 0 && rules.VipAvailable ? 1 : 2;

@@ -36,12 +36,12 @@ namespace GoF2Remake.Data
             return tags;
         }
 
-        public static int CampaignOption(RuleSet rules, string id)
+        public static int CampaignOption(RuleSet rules, string id, RuleSet previous = null)
         {
             var (fallback, values) = CampaignOptions[id];
             for (int i = 0; i < values.Length; i++)
                 if (rules.Has(id + ":" + values[i])) return i;
-            return Mathf.Clamp(Mathf.RoundToInt(Get(id, fallback)), 0, values.Length - 1);
+            return previous != null ? CampaignOption(previous, id) : Mathf.Clamp(Mathf.RoundToInt(Get(id, fallback)), 0, values.Length - 1);
         }
 
         public static RuleSet WithCampaignOption(RuleSet rules, string id, int index)
@@ -51,10 +51,10 @@ namespace GoF2Remake.Data
             return rules.With(id + ":" + values[index]);
         }
 
-        public static RuleSet CaptureCampaignOptions(RuleSet rules)
+        public static RuleSet CaptureCampaignOptions(RuleSet rules, RuleSet previous = null)
         {
             foreach (string id in CampaignOptions.Keys)
-                rules = WithCampaignOption(rules, id, CampaignOption(rules, id));
+                rules = WithCampaignOption(rules, id, CampaignOption(rules, id, previous));
             return rules;
         }
 
