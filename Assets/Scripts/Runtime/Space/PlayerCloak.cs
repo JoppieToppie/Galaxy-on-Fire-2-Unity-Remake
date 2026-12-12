@@ -141,6 +141,22 @@ namespace GoF2Remake.Flight
             Message?.Invoke(Localization.Extra("cloakDisrupted", "Cloak disrupted!"));
         }
 
+        /// <summary>Remake (the seamless planet jump, HyperJump): the cloak comes off as the drive engages, through its own
+        /// closing fade (Cloak.WindDown: the hull dissolving back in, then its cooldown, as when its time runs out; Update
+        /// plays it), well over before the next orbit takes over; a charge just ends. Its sound plays as the fade starts
+        /// (the user, 2026-12-13: at its end it came only after the drive's "Activating hyperdrive.", as if held back), not
+        /// again at the end.</summary>
+        public void Disengage()
+        {
+            if (Rules == null) return;
+            bool cloaked = Rules.Cloaked;
+            if (!Rules.WindDown() || !cloaked) return;
+            Play();
+            quietEnd = true;
+        }
+        /// <summary>The cloak's end makes no sound: Disengage played it as the fade began.</summary>
+        bool quietEnd;
+
         /// <summary>The ship's cloak, if it has one (the player's ship root).</summary>
         public static PlayerCloak Of(Component c) => c != null ? c.GetComponentInParent<PlayerCloak>() : null;
 
@@ -148,6 +164,7 @@ namespace GoF2Remake.Flight
         public void Use()
         {
             if (Rules == null || !Rules.Available || !target.Alive) return;
+            if (FindAnyObjectByType<GoF2Remake.World.HyperJump>() != null) return;   // remake: not in the seamless planet jump
             bool free = Cheats.FreeJumps;   // remake: the Debug panel's free jumps cover the cloak's cells too
             if (!Rules.TryStart(free ? int.MaxValue : Shop.CargoOf(Cloak.EnergyCellItem)))
             {
@@ -168,6 +185,7 @@ namespace GoF2Remake.Flight
             switch (Rules.Update(dtMs, Cheats.NoEquipmentCooldown))   // remake debug: no cooldown
             {
                 case Cloak.Event.Engaged:
+                    quietEnd = false;
                     target.cloaked = true;
                     target.phased = Phases;
                     Play();
@@ -176,7 +194,8 @@ namespace GoF2Remake.Flight
                 case Cloak.Event.Ended:
                     target.cloaked = false;
                     target.phased = false;
-                    Play();
+                    if (!quietEnd) Play();
+                    quietEnd = false;
                     Swap(false);
                     break;
                 case Cloak.Event.Ready:

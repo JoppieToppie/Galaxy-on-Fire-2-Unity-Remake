@@ -273,7 +273,7 @@ namespace GoF2Remake.Flight
             // asteroid (+0xc) doesn't stop it: a ship in the box wins and the asteroid lock waits (Navigation.ShipLockActive).
             // Remake (a player's request, 2026-10-15: an AB-4 beam kept the lasers from ever locking): with the smart lock
             // a pulling tractor beam no longer stops the ship lock; only crate, steal and cloud locks wait for it.
-            bool blocked = nav.Autopilot || nav.Jumping || nav.LandmarkLocked || (Salvaging != null && Settings.OriginalTargetLock)
+            bool blocked = nav.Autopilot || nav.Jumping || nav.HyperArriving || nav.LandmarkLocked || (Salvaging != null && Settings.OriginalTargetLock)
                            || (mining != null && mining.State != Mining.Phase.Idle);
             Target best = null;
             Crate bestCrate = null;
@@ -310,7 +310,7 @@ namespace GoF2Remake.Flight
                     int netAt = projection.Count;
                     var netShips = Target.NetShips;
                     foreach (var o in netShips)
-                        if (o != null && o.Alive && !o.untargetable) projection.Add(o.transform.position); else projection.Skip();
+                        if (o != null && o.Alive && !o.untargetable && !World.HyperJump.HiddenOnArrival(o.transform.position)) projection.Add(o.transform.position); else projection.Skip();
                     int crateAt = projection.Count;
                     var crates = Crate.All;
                     if (!tractorNoLock)

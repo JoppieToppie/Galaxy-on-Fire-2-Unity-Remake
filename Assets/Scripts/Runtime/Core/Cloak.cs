@@ -85,6 +85,17 @@ namespace GoF2Remake.Flight
             return true;
         }
 
+        /// <summary>Remake (the seamless planet jump): the cloak winds down now, from what it shows into its closing fade (the
+        /// one its time running out plays), ending through Update as ever; a charge ends at once (the cooldown). false =
+        /// nothing to end.</summary>
+        public bool WindDown()
+        {
+            if (State == Phase.Charging) return Break();
+            if (State != Phase.Cloaked) return false;
+            Timer = Mathf.Max(Timer, durationMs - FadeMs * Percentage / 100f);
+            return true;
+        }
+
         public enum Event { None, Engaged, Ended, Ready }
 
         /// <summary>'skipCooldown' (remake debug, Cheats.NoEquipmentCooldown): a cooldown ends at once.</summary>

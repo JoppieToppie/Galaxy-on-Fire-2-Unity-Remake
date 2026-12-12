@@ -44,6 +44,8 @@ namespace GoF2Remake.Data
         public static IReadOnlyList<Value> Gameplay { get; } = Array.AsReadOnly(new[]
         {
             new Value("stationScale", 1f, 1f),
+            new Value("seamlessPlanetJump", 0f, 0f),   // experimental: off in both until it has been flown more
+            new Value("seamlessJumpVoice", 0f, 0f),   // (off unless switched on, the user, 2026-12-13)
             new Value("kaamoKeepsEquipment", 0f, 1f),
             new Value("cloakLosesPursuers", 0f, 1f),
             new Value("empBreaksCloak", 0f, 1f),

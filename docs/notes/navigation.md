@@ -41,6 +41,113 @@ the player ship) and `NavigationView` (flight HUD).
   on at 8 u/ms for 3 s, HUD hidden, then `Space` reloads in that station's orbit (`Session.StationIndex`,
   `PreviousStationIndex`, `ArrivedByTravel`): arrival at 4x the previous station's planet billboard (~4 km), or the
   hidden gate in the gate orbit, facing the station, with the travel fly-in camera.
+- **Seamless planet travel** (remake, experimental, 2026-12-12, the user's; Options > Gameplay "Seamless planet travel",
+  `Settings.SeamlessPlanetJump`, off by default): the planet jump as one flight into the next orbit, no load and no
+  arrival camera, at most 8 s (`Data.HyperJumpTimeline`, its clock; `HyperJumpTimelineTests`). `Navigation.StartJump`
+  takes it before the planet run when `HyperJumpPossible`: not in an arena, not between the systems, not from the alien
+  orbit, not into a `ScriptedArrival` orbit (story level, freelance mission, event quest), not in VR, the warp shader
+  supported. `NavigationHyperJump` holds the ship (`Jumping` while leaving: the HUD's cinematic look, invulnerable, no
+  collisions; `HyperArriving` while arriving: the same hold with the HUD and radar back); `World.HyperJump` flies it:
+  - Settling first (the user, 2026-12-13: a jump started while boosting dropped to the ship's own speed at once with the
+    drive's boost look on): when the ship isn't at its own steady speed (`ShipUnsettled`: a boost or its look, Chorus
+    flight's travel boost, the fast-forward cruise or the cruise drive, a heavy hull running down) `BeginHyperJump` holds
+    the jump (`HyperSettling`, the menus closed, the guns off, the player's input locked): the boost winds down through its
+    own closing sixth (`FlightModel.WindDownBoost`: the look eases out from what it shows, then the speed and the recharge
+    as when it runs out; free flight's held boost lets go with the input), the cruise drive stops (`DriveBlock`), the
+    autopilot brings the nose onto the planet (a point 14 km along the way to it), and once it flies steady and within
+    1.5 deg for 0.3 s (5 s at most) the jump starts. The jump's speed is the one the ship really flies at
+    (`ShipController.SpeedMetersPerSecond`, free flight's too), not the model's.
+  - 0-1.6 s spool: the ship computer's "Activating hyperdrive." (`RADIO_0_12`, text 1686; a sound object that outlives
+    the swap; off with the row below it, `Settings.SeamlessJumpVoice`), a cloak coming off through its own closing fade
+    (`PlayerCloak.Disengage` -> `Cloak.WindDown`: from what it shows into the last 2 s of its time, the hull dissolving back
+    in, then its cooldown as ever; its sound as the fade starts, not after the voice at its end; the user, 2026-12-13: it
+    had popped off at once, then its sound came only after "Activating hyperdrive."; a charge just ends; no cloaking
+    during the jump; over long before the swap), a boost's sound still playing fading out
+    (`PlayerEngine.FadeOutBoostSound`, 0.6 s, also as the settling starts: the original's one-shot ran on into the jump),
+    the ship turns onto the
+    planet as this orbit draws it; the next orbit read a piece a frame while the ship is still slow (`Prepare`, 60-560 ms:
+    `SpaceLevel.PrepareArrival` / `Prepared`, `OrbitLayout.Build` and the arrival, `OrbitBuilder.MakeSky` into the sky's
+    blend layers, its own `Backdrop`, the lights, `OrbitBuilder.WarmOrbitModels`); its ships planned then, at the arrival
+    point as an arrival by travel (`TrafficPlan.Build`, as `SystemApproach.PlanShips`), their models loaded one a frame on
+    the way (`WarmShip`) and the plan handed to that orbit's traffic (`Traffic.CarryPlan`).
+  - The hand-over of the planet (the user, 2026-12-12: the next orbit's planet came in much smaller than the one flown at,
+    rings unlike): the next orbit's own planet takes the place of the planet flown at in one frame, nothing changing on the
+    screen (`PreparePlanets`, `HyperJumpHandOverTests`). The next orbit is turned so its planet stands exactly where this
+    orbit draws the other, with its quad's turn (`back` = the target's quad rotation x the inverse of the own planet's;
+    the arrival heading turned with it, `HyperJump.ArrivalFacing` into `SpaceLevel.SpawnPlayer`); its size is the drawn
+    one (`Backdrop.PlanetLook`: scale x planetSize; the orbit planet's zoom, getPlanetScaleFactor's +-0.2 by the camera's
+    z, held at the stop's for the whole way, `Backdrop.orbitZ`, so only the growth changes it; the size had come out up to
+    three times too small from the zoom of the far start); lit on the side it was seen lit (`HyperJump.HandOverTurn`: the
+    pngs have their lit rim on the right, and the two orbits' layouts mirror some planets the other way, their suns on the
+    other side; the next orbit is laid on half round the way to the planet then, the ship arriving rolled to suit; the
+    planet keeps its own png mirroring and the orbit its sun, so the png shows upside down against the one left (its
+    features, a ring's tilt) from the hand-over on; the user, 2026-12-13, screenshots: the lit side had flipped at the swap,
+    a cross-fade to its own and carrying the look left over were tried and dropped), tinted as here, its own tint by the
+    swap; the png upside down against the one left there, so the planet as the orbit left drew it is drawn over it
+    (`Backdrop.AddOrbitPlanetStandIn`: a copy of the body, its companions and ring, turned half round and mirrored as
+    there, one sorting order up) and cross-fades to it 0.7-0.15 s before the swap under the warp's peak (the planet
+    under it hidden till then, its ring and companions with it: they reach past the stand-in's disc, and the two rings
+    showed crossed, the user's screenshot; under it 1 - a^2 of the stand-in's a) (the user, 2026-12-13: it
+    turned upside down at once at the hand-over; a fade the user's pick over keeping the look left); a ring planet's
+    ring comes along as the same
+    billboard (`AddOrbitPlanetRing`: the orbit itself shows the ring sky), handing over to the ring sky (`SkyLayers.SpawnRing`
+    / `ShowRing`, turned the same way) under the warp's peak; a ring orbit left fades its ring sky with its planets. The
+    texture of the next orbit (`planet_XXX_big` for `_small`) has its disc at the same share and centre (measured: radius
+    0.42-0.45 of the png, centre within 1 %).
+  - 1.6-3.8 s acceleration: the speed climbs as the cube of the time to 1200 u/ms, sound 5 as the rush. The rest of the next
+    orbit's planets and its sun fade in (`HyperJumpTimeline.HandOver`); the planet flown at grows as a real one would, its
+    size against the way left to the stop (`PlanetSize` = 1 / (1 + left / `GrowthUnits`), calibrated so it starts at the
+    size drawn at the hand-over, to its own at the stop); this orbit's planets shrink behind (`LeaveSize`); its lights,
+    sun and sky turn to the next one's (`_SkyBlend` / `_BlendRotation`, as `PlanetApproach`, which is switched off
+    meanwhile). From the end of the spool this orbit's scenery the camera can't see (behind it, or under ~1.5 mrad across)
+    is switched off a few a frame (2 ms at most); past 480 000 units from the start (30 km on the HUD) its NPC ships too,
+    `Traffic` stopped. At 3.8 s `Navigation.LeaveForHyperArrival` (departStation as `UpdateJump`) and
+    `SpaceLevel.SwapScene`, the additive swap of the warp arrivals (`HyperJump.Carrying` carries the clock, the warp's
+    phase, the growth and the camera's pose to the ship). No flash: the screen goes on unchanged (the user, 2026-12-12).
+  - The music plays on (the user, 2026-12-12: it restarted, and with pirates in both orbits too, and hitched at the swap):
+    `Traffic.CarryMusic` takes the playing `AudioSource` itself out of the orbit (its own "Music" child, kept through the
+    load) with its category, and the next orbit's traffic takes that source over in `Setup` (`AdoptCarriedMusic`): no copy,
+    no seek. While the ship arrives the category holds (`HyperJump.HoldsMusic` in `UpdateMusic`: the orbit's ships still
+    out of the radar's count would have switched a battle track to the calm one and back, from its start); after the stop
+    the music's own rule goes on from the carried category.
+  - The swap's frame (measured in the Editor, 2026-12-12: ~140 ms and a ~100 ms frame after it, now ~95 ms and frames of
+    ~20 ms): the scene build is one frame (the old orbit's tear-down ~45 ms, spread over its components, the player's
+    and the EventSystem's most; the rest of Awake); the arrival's ships come one a frame from the next on (`Traffic.Setup`
+    `spread`, from the carried plan, their models loaded). The jump's own clock takes a frame's time but at most twice the
+    recent frames' (34 ms at least, `HyperJump.Step`), so the long frame freezes the picture but doesn't throw the ship
+    ahead after it.
+  - 3.8-7.8 s deceleration: `SpaceLevel` (`hyperArrival`: no launch camera; the arrival point is
+    `OrbitLayout.PlanetArrivalPose`, before the station facing the planet flown at, not `ArrivalPose`, which had the
+    planet beside the ship at the end) adds the arrival half at the end of Awake, after `TrafficPlan` placed the orbit's
+    ships about the arrival point; the ship starts `HyperJumpTimeline.Remaining` short of it (~75 km on the HUD) on the
+    line to the planet and slows as the cube of the time left, the station coming up ahead and the planet growing on to
+    its own size (`Backdrop.planetSize`). NPC ships farther than 30 km stay off the radar (`NpcShip.RadarHidden` ->
+    `HyperJump.HiddenOnArrival`); the HUD comes back from 0.7 s after the swap (`SpaceLevel.HudShown`). At the stop the
+    controls and the chase camera (`CarryView` from the ridden pose).
+  - Multiplayer (the user, 2026-12-13: "the point is that it works in multiplayer"; single player only before): the orbit
+    left goes as with a plain jump's load (`SpaceLevel.SwapScene`'s additive swap; the session's objects live in
+    DontDestroyOnLoad, `NetPlayer.FindLevel` takes the new level on `sceneLoaded`, its orbit id from it). 30 km out its
+    ships fly on (`ClearOrbit` stops only single player's): the orbit's runner shows them to the others there (NetProxy)
+    until the swap, then the server hands them on (`NetState.HandOver`); this game's radar and HUD drop every ship of it
+    (`HyperJump.HiddenOnArrival` while `leftBehind`, NPCs and `Target.NetShips`, the proxies and players), and on arrival
+    shows only those within 30 km. The next orbit's traffic is built only by its first player (`NetAuthority`; the
+    carried `TrafficPlan` only then, a follower's traffic is passive), its asteroids the session's seeded field
+    (`SpawnNetworkAsteroids`). Players jumping to the planet together stop 80 m apart by client id, as the launch's
+    slots; answering a distress call stops beside the caller (`NetDistress.ArrivalNear`) still facing the planet (the
+    arrival's rotation carried, nothing on the screen turns). The others see the ship speed off (up to 1200 u/ms, 60 km
+    from the start at most, within `NetGuard.MaxCoordinate`) and, in the next orbit, come in from ~75 km and stop. Tested
+    in a hosted session (`SeamlessPlanetJumpTests.AJumpInASession...`); not with two games yet.
+  The camera rides with the ship (its pose at the start, chase camera off), pushed back while accelerating and thrown
+  forward while braking, field of view up to +32 deg, a shake with the warp. The look crests at the swap (the user,
+  2026-12-13: the stretched picture snapped back to normal there, the push jumping from 7 m back to 5.5 m ahead and the
+  warp and the view's width turning from rising to falling at once): each curve levels off into the swap and leaves it
+  slowly (`HyperJumpTimeline.Rise` / `Release`), the push eases out of the press and into the throw through the braking,
+  its eased value carried over the swap (`TheLookCrestsAtTheSwapWithoutAJolt`). The warp is its own look, not the Khador
+  Slipstream's (`Visuals.HyperWarpPass`, `Resources/GoF2PostFx/HyperWarp.shader`, a render-graph pass after the
+  post-processing like the boost blur, queued only while a jump runs): a lens stretching the edges, rings of distortion
+  running outward, a twist, streaks and a colour split along the rays, lines of light, a dark blue tunnel edge; the
+  middle, where the planet flown at grows, bent least. A running time extender is cancelled at the start (its slow-down would
+  stretch the 8 s).
 - **Planet run** (remake, `NavigationPlanetRun`, `World.PlanetApproach`, 2026-11-01, the user's): a cruise to another station's
   planet loads that orbit in ahead of the ship as a flight into a system does (`SystemApproach`). By hand: the cruise button
   held with the nose within 8 deg of a planet (a locked one only when it is that close too), any cruise drive (35 deg off the

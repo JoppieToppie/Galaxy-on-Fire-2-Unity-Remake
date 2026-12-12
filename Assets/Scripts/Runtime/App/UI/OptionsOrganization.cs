@@ -37,7 +37,7 @@ namespace GoF2Remake.UI
                 "cloakLosesPursuers", "empBreaksCloak", "collisionDamage", "shipCollision",
                 "smarterNpcTargeting", "npcMissiles", "npcShields", "systemScaling", "npcDogfight", "es2Aiming", "es2NpcFlight", "crewCargoDrop");
             Add(OptionPage.Gameplay, OptionSection.GameRules, OptionGroup.Flight,
-                "fastForwardMode", "hostileAutopilotFastForward");
+                "fastForwardMode", "hostileAutopilotFastForward", "seamlessPlanetJump", "seamlessJumpVoice");
             Add(OptionPage.Gameplay, OptionSection.GameRules, OptionGroup.Missions,
                 "informerRule", "playOnInConversations", "modShipTraffic", "randomEncounters", "wantedRework");
             return result;

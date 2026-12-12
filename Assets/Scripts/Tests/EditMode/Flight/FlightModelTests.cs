@@ -344,6 +344,35 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void WindDownBoostEasesOutFromWhatItShows()
+        {
+            using (NoBoostCheat())
+            {
+                var m = Model(120f, boostSpeed: 100, boostMs: 6000, rechargeMs: 20000);
+                m.Boost();
+                m.TickBoost(2000f);
+                m.WindDownBoost();
+                Assert.IsTrue(m.IsBoosting, "it winds down, not off");
+                Assert.AreEqual(1f, m.BoostVisualPercent, 1e-4f);
+                m.TickBoost(500f);
+                Assert.AreEqual(0.5f, m.BoostVisualPercent, 1e-4f);
+                m.TickBoost(501f);
+                Assert.IsFalse(m.IsBoosting);
+                Assert.AreEqual(m.TopSpeed, m.CurrentSpeed, 1e-4f);
+                Assert.IsFalse(m.BoostReady, "the recharge runs as after any boost");
+
+                var starting = Model(120f, boostSpeed: 100, boostMs: 6000, rechargeMs: 20000);
+                starting.Boost();
+                starting.TickBoost(300f);
+                float shown = starting.BoostVisualPercent;
+                starting.WindDownBoost();
+                Assert.AreEqual(shown, starting.BoostVisualPercent, 1e-4f, "no jump in the look");
+                starting.TickBoost(1000f * shown + 1f);
+                Assert.IsFalse(starting.IsBoosting);
+            }
+        }
+
+        [Test]
         public void BoostVisualRampsOverASixth()
         {
             var m = Model(120f, boostSpeed: 100, boostMs: 6000, rechargeMs: 20000);

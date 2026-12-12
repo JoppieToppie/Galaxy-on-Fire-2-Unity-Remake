@@ -46,6 +46,24 @@ namespace GoF2Remake.Flight
         AudioSource heldBoost;
         float heldBoostVolume;
         const float HeldBoostFadeSeconds = 0.15f;
+        /// <summary>Remake (the seamless planet jump: Navigation as it settles the ship and as the drive engages; the user,
+        /// 2026-12-13): the boost's sound still playing fades out over BoostCutSeconds and stops, where the original's one-shot
+        /// would run its few seconds on into the jump.</summary>
+        public void FadeOutBoostSound() { if (boostCut <= 0f) boostCut = BoostCutSeconds; }
+        float boostCut;
+        const float BoostCutSeconds = 0.6f;
+
+        void UpdateBoostCut()
+        {
+            if (boostCut <= 0f) return;
+            boostCut = Mathf.Max(0f, boostCut - Time.deltaTime);
+            float shown = boostCut / BoostCutSeconds;
+            if (boostSource != null) boostSource.volume = shown;
+            if (heldBoost != null && heldBoost.isPlaying) heldBoost.volume = Mathf.Min(heldBoost.volume, heldBoostVolume * shown);
+            if (boostCut > 0f) return;
+            if (boostSource != null) { boostSource.Stop(); boostSource.volume = 1f; }
+            if (heldBoost != null) heldBoost.Stop();
+        }
         /// <summary>MGame::OnInitialize starts the engine loop only above campaign index 1: the prologue's and the rescue's
         /// Phantom is silent (index 0 swaps it for the broken engine 156, IntroCutscenes).</summary>
         bool storySilent;
@@ -163,6 +181,7 @@ namespace GoF2Remake.Flight
         void Update()
         {
             if (ship == null) return;
+            UpdateBoostCut();
             if (health == null) health = GetComponent<PlayerHealth>();
             if (mining == null) mining = GetComponent<Mining>();
             bool visible = ship.visualModel == null || ship.visualModel.gameObject.activeInHierarchy;
