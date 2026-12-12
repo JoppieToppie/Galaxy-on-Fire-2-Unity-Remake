@@ -391,10 +391,57 @@ namespace GoF2Remake.World
             if (StationIndex == 10 || StationIndex == 100) return assets.deepScienceMusic;
             return RaceSpaceMusic();   // a mod system's own "spaceMusic", else the race's
         }
+        /// <summary>Remake (HyperJump): the seamless planet jump's swap is no new start for the music. The playing source
+        /// itself leaves this orbit (out of its scene, kept through the load) and the next orbit's traffic takes it over as it
+        /// plays (AdoptCarriedMusic): the same track at the same sample, with nothing copied or sought.</summary>
+        public static void CarryMusic(Traffic from)
+        {
+            DropCarriedMusic();
+            if (from == null || from.music == null || from.music.clip == null || !from.music.isPlaying) return;
+            var source = from.music;
+            from.music = null;   // (this orbit's traffic lets go of it: UpdateMusic has nothing left to do)
+            source.transform.SetParent(null, false);
+            DontDestroyOnLoad(source.gameObject);
+            carriedMusic = source;
+            carriedCategory = from.musicCategory;
+        }
+
+        /// <summary>A carried track nobody takes over (the jump ended in another kind of level): it stops.</summary>
+        public static void DropCarriedMusic()
+        {
+            if (carriedMusic != null) Destroy(carriedMusic.gameObject);
+            carriedMusic = null;
+            carriedCategory = -1;
+        }
+
+        /// <summary>The track carried over the seamless planet jump becomes this orbit's (Setup): its source moved in, its
+        /// category this orbit's until the music's own rule picks another (held while the ship arrives, UpdateMusic).</summary>
+        void AdoptCarriedMusic()
+        {
+            if (carriedMusic == null) return;
+            var own = music;
+            music = carriedMusic;
+            carriedMusic = null;
+            music.transform.SetParent(transform, false);   // (into this orbit's scene)
+            if (own != null && own != music) Destroy(own.gameObject);
+            musicCategory = carriedCategory;
+            pendingCategory = -1;
+            carriedCategory = -1;
+            fade = 1f;
+        }
+
         void UpdateMusic(float dt)
         {
             if (assets == null || music == null) return;
             if (MusicMuted) { if (music.isPlaying) music.Stop(); musicCategory = pendingCategory = -1; return; }
+            // Remake: while the seamless planet jump slows into this orbit (HyperJump) the carried track plays on, whatever the
+            // radar counts meanwhile (the orbit's ships still out of its reach): no switch, no restart.
+            if (HyperJump.HoldsMusic && musicCategory >= 0)
+            {
+                fade = Mathf.Min(1f, fade + dt / 1.5f);
+                music.volume = fade * Settings.MusicVolume * GoF2Remake.World.SpaceHooks.SceneMusic;
+                return;
+            }
             // MGame::OnRender2D skips Radar::draw while LevelScript's cutscene flag is set, so nothing switches the music
             // during a story cutscene (index 14's arrest: the pirates vanish, the battle track plays on).
             // The track's fade-in goes on: a level in its cutscene from the start (the Supernova's "Meanwhile..." orbits,

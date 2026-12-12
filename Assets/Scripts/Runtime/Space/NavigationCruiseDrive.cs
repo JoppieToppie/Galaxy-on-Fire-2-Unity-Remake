@@ -89,7 +89,7 @@ namespace GoF2Remake.Flight
         CruiseDrive.Stop DriveBlock =>
             Drive == null || ship == null ? CruiseDrive.Stop.Blocked
             : HostilesPresent ? CruiseDrive.Stop.Hostiles
-            : ArrivalHeld || Jumping || LeavingInterstellar || pullOutMs > 0f || halted || (Autopilot && !Interstellar && RunPlanet == null) || TimeExtender.Active || InputHalted
+            : ArrivalHeld || Jumping || HyperSettling != null || LeavingInterstellar || pullOutMs > 0f || halted || (Autopilot && !Interstellar && RunPlanet == null) || TimeExtender.Active || InputHalted
               || (mining != null && mining.State != Mining.Phase.Idle) || (Docking != null && Docking.Busy) ? CruiseDrive.Stop.Blocked
             : CruiseDrive.Stop.None;
 

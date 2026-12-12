@@ -43,6 +43,16 @@ namespace GoF2Remake.Flight
                 CurrentSpeed = Mathf.Max(TopSpeed, CurrentSpeed * GoF2Remake.Flight.Overheat.DamagedFactor);
             IsBoosting = true;
         }
+        /// <summary>Remake (the seamless planet jump: Navigation settles the ship first): a running boost winds down now through
+        /// its own closing sixth, the look easing out from what it shows, then the speed back and the recharge as when it runs
+        /// out (UpdateBoost); Chorus flight's travel boost ends. Free flight's held boost ends with its key (the caller holds
+        /// the input).</summary>
+        public void WindDownBoost()
+        {
+            EndTravelBoost();
+            if (FreeFlight || !IsBoosting || boostDurationMs <= 0) return;
+            boostTimerMs = Mathf.Max(boostTimerMs, (6f - OwnBoostVisual) * (boostDurationMs / 6f));
+        }
         /// <summary>
         /// Boost strength for visuals (engine flame, FOV, camera): ramps 0->1 over the first sixth of the
         /// boost, holds at 1, ramps back to 0 over the last sixth. Original flame scale = 1 + 0.5*this.

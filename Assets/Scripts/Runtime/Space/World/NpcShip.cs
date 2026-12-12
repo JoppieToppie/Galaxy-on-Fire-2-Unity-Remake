@@ -429,7 +429,8 @@ namespace GoF2Remake.World
         /// <summary>Level::getDockingTarget's index (the hacking game's dock index).</summary>
         public int DockIndex { get; set; } = -1;
         /// <summary>KIPlayer+0x70: skipped by the radar and the HUD markers (Radar::draw); also while cloaked.</summary>
-        public bool RadarHidden { get => radarHidden || (cloak != null && cloak.Hidden); set => radarHidden = value; }
+        // Remake, experimental (HyperJump.HiddenOnArrival): the seamless planet jump's arrival shows only the ships within 30 km.
+        public bool RadarHidden { get => radarHidden || (cloak != null && cloak.Hidden) || HyperJump.HiddenOnArrival(transform.position); set => radarHidden = value; }
         bool radarHidden;
         NpcCloak cloak;
 

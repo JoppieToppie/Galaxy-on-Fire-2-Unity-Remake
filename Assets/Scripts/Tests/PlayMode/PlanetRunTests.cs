@@ -17,9 +17,14 @@ namespace GoF2Remake.Tests
     {
         // (the base game's Khador Slipstream these tests fly is an option, off by default since "Original is now every option's default"
         //  (9e1b06c68): on for each test here, put back after)
-        bool slipstreamWas;
-        [SetUp] public void SlipstreamOn() { slipstreamWas = Settings.KhadorSlipstream; Settings.KhadorSlipstream = true; }
-        [TearDown] public void SlipstreamBack() { Settings.KhadorSlipstream = slipstreamWas; }
+        // (and the seamless planet jump, on by default since it is a presentation option, off: the plain jump's scene is checked)
+        bool slipstreamWas, seamlessWas;
+        [SetUp] public void SlipstreamOn()
+        {
+            slipstreamWas = Settings.KhadorSlipstream; Settings.KhadorSlipstream = true;
+            seamlessWas = Settings.SeamlessPlanetJump; Settings.SeamlessPlanetJump = false;
+        }
+        [TearDown] public void SlipstreamBack() { Settings.KhadorSlipstream = slipstreamWas; Settings.SeamlessPlanetJump = seamlessWas; }
 
         /// <summary>Gome C, of a secure system of five stations (Augmenta, security 3): no raiders to call hostiles while it flies.</summary>
         const int Station = 95;
@@ -32,6 +37,7 @@ namespace GoF2Remake.Tests
             for (int rolls = 0; ; rolls++)
             {
                 FreePlayAt(Station);
+                Settings.KhadorSlipstream = true;   // (a save rule now: the new game above cleared SetUp's)
                 Session.Difficulty = Session.DifficultyNormal;
                 drive = FitSlipstream();
                 if (cells > 0) Session.Cargo.Add(new ItemStack(GalaxyMap.EnergyCellItem, cells));

@@ -24,9 +24,25 @@ using UnityEngine;
 
 namespace GoF2Remake.World
 {
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public partial class Traffic : MonoBehaviour
     {
         const float M = 0.05f;
+
+        /// <summary>Remake (HyperJump, the seamless planet jump): the orbit left's music source itself, playing on across the
+        /// swap (no copy, no seek: not a sample lost) until the next orbit's traffic takes it over (CarryMusic /
+        /// AdoptCarriedMusic), with the category it was playing.</summary>
+        static AudioSource carriedMusic;
+        static int carriedCategory = -1;
+        /// <summary>Remake (HyperJump): the next orbit's ships as the seamless planet jump planned them while its drive spooled
+        /// (their models loaded on the way), taken by that orbit's traffic in place of a plan of its own (CarryPlan).</summary>
+        static List<SpawnSpec> carriedPlan;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetCarriedMusic() { carriedMusic = null; carriedCategory = -1; carriedPlan = null; }
+
+        /// <summary>Remake (HyperJump): the next orbit's ships, planned ahead (null drops a plan carried).</summary>
+        public static void CarryPlan(List<SpawnSpec> plan) => carriedPlan = plan;
 
         public readonly List<NpcShip> Ships = new List<NpcShip>();
         public Target Player { get; private set; }
@@ -54,7 +70,10 @@ namespace GoF2Remake.World
         /// instead of createMission), so no normal traffic; the campaign level spawns its ships with SpawnShip. 'oneAFrame':
         /// remake, the ships come in over the next frames (Update) instead of in this one, the enemies only once the warp has
         /// ended (ReleaseEnemies: an arrival at speed, SystemApproach).</summary>
-        public void Setup(Database database, OrbitLayout layout, Target player, GameObject station, bool storyOrbit = false, Wormhole wormhole = null, bool oneAFrame = false)
+        /// <param name="spread">Remake (the seamless planet jump, HyperJump): the planned ships come one a frame from the next on,
+        /// as they are (nothing held back or grown in): the scene's build doesn't hitch the flight in for them.</param>
+        public void Setup(Database database, OrbitLayout layout, Target player, GameObject station, bool storyOrbit = false, Wormhole wormhole = null, bool oneAFrame = false,
+                          bool spread = false)
         {
             db = database;
             Wormhole = wormhole;
@@ -82,6 +101,8 @@ namespace GoF2Remake.World
             fxRoot.SetParent(transform, false);
             IsStoryOrbit = storyOrbit;
             var flownPast = SystemApproach.TakeShips();
+            var planned = carriedPlan;   // (the seamless planet jump's, only for its arrival: spread)
+            carriedPlan = null;
             bool wormholeHere = wormhole != null && wormhole.Visible;
             // The approach planned without the orbit's wormhole, where a Void raid comes from (TrafficPlan): planned again here.
             if (!storyOrbit && flownPast != null && oneAFrame && !wormholeHere)
@@ -92,17 +113,23 @@ namespace GoF2Remake.World
             }
             else if (!storyOrbit)
             {
-                var plan = TrafficPlan.Build(db, StationIndex, sys, player != null ? OrbitScale.ToGame(player.transform.position) : Vector3.zero,   // (OrbitScale: the original's coordinates)
+                var plan = spread && planned != null && !wormholeHere ? planned
+                         : TrafficPlan.Build(db, StationIndex, sys, player != null ? OrbitScale.ToGame(player.transform.position) : Vector3.zero,   // (OrbitScale: the original's coordinates)
                                              wormholeHere ? wormhole.GamePosition : (Vector3?)null);
                 foreach (var spec in plan) waiting.Enqueue(spec);
             }
             if (!oneAFrame || waiting.Count == 0) SystemApproach.DropShips();
-            music = gameObject.AddComponent<AudioSource>();
+            // (on a child of its own: the seamless planet jump hands the playing source on to the next orbit, CarryMusic)
+            var musicHolder = new GameObject("Music");
+            musicHolder.transform.SetParent(transform, false);
+            music = musicHolder.AddComponent<AudioSource>();
             music.loop = true;
             music.playOnAwake = false;
             music.spatialBlend = 0f;
+            AdoptCarriedMusic();
             orbit = layout;
             if (oneAFrame && waiting.Count > 0) { holdEnemies = true; return; }
+            if (spread && waiting.Count > 0) return;   // (Update: one a frame, then ShipsPlaced)
             while (waiting.Count > 0) Create(waiting.Dequeue());
             ShipsPlaced();
         }
