@@ -3316,7 +3316,7 @@
  "stationScaleOriginal": "Original",
  "stationScaleHelp": "Les stations, portails et autres structures sont plus grands, et l'orbite autour d'eux s'agrandit avec eux. Visible dès l'orbite suivante. Solo uniquement.",
   "seamlessPlanetJump": "Voyage planétaire sans chargement (expérimental)",
-  "seamlessPlanetJumpHelp": "Un saut vers une autre planète devient un vol continu sans écran de chargement : l'hyperpropulseur s'active, l'espace se déforme pendant l'accélération et le vaisseau ralentit dans l'orbite suivante en moins de 8 secondes. Solo uniquement ; les orbites d'histoire et de mission gardent le saut d'origine.",
+  "seamlessPlanetJumpHelp": "Un saut vers une autre planète devient un vol continu sans écran de chargement : l'hyperpropulseur s'active, l'espace se déforme pendant l'accélération et le vaisseau ralentit dans l'orbite suivante en moins de 8 secondes. Aussi en multijoueur ; les orbites d'histoire et de mission gardent le saut d'origine.",
   "seamlessJumpVoice": "Voyage sans chargement : voix de l'hyperpropulseur",
   "seamlessJumpVoiceHelp": "L'ordinateur de bord dit « Activating hyperdrive » au début d'un saut planétaire sans chargement.",
  "hideSalvageMarkers": "Masquer les marqueurs de récupération des vaisseaux mourants",

@@ -323,6 +323,8 @@ namespace GoF2Remake.World
                 {
                     Layout.PlanetArrivalPose(Session.PreviousStationIndex, out arrival, out facing);
                     if (HyperJump.ArrivalFacing is Quaternion turned) facing = turned;   // (the planet ahead as the jump left it)
+                    // Multiplayer: players jumping to the planet together stop side by side, 80 m apart by client id (the launch's slots)
+                    if (NetSession.Active) arrival += facing * Vector3.right * (((int)(NetSession.LocalId % 8) - 3) * 80f);
                 }
                 else Layout.ArrivalPose(Session.PreviousStationIndex, out arrival, out facing);
                 root.transform.SetPositionAndRotation(arrival, facing);
@@ -347,7 +349,11 @@ namespace GoF2Remake.World
             else if (NetSession.Active) root.transform.position += root.transform.right * (((int)(NetSession.LocalId % 8) - 3) * 80f);
             // Multiplayer: answering a squadmate's distress call, next to them (NetDistress).
             if (GoF2Remake.Data.NetSession.Active && Session.ArrivedByTravel && SpaceHooks.DistressArrival != null && SpaceHooks.DistressArrival(Layout.stationIndex, out var near, out var nearFacing))
-                root.transform.SetPositionAndRotation(near, nearFacing);
+            {
+                // (the seamless planet jump stops there, still facing the planet it flew at: nothing on the screen turns)
+                if (hyperArrival) root.transform.position = near;
+                else root.transform.SetPositionAndRotation(near, nearFacing);
+            }
             // LevelScript::LevelScript 0x160380: at Coromesk (103) from campaign 0x55 on (or at 0x87), outside the Void, every
             // start is at (70000, 0, 100000) facing the station (the mining plant stands at the origin from then on).
             int cm = Session.CampaignMission;

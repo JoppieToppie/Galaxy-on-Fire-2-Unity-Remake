@@ -44,7 +44,7 @@ the player ship) and `NavigationView` (flight HUD).
 - **Seamless planet travel** (remake, experimental, 2026-12-12, the user's; Options > Gameplay "Seamless planet travel",
   `Settings.SeamlessPlanetJump`, off by default): the planet jump as one flight into the next orbit, no load and no
   arrival camera, at most 8 s (`Data.HyperJumpTimeline`, its clock; `HyperJumpTimelineTests`). `Navigation.StartJump`
-  takes it before the planet run when `HyperJumpPossible`: single player, not between the systems, not from the alien
+  takes it before the planet run when `HyperJumpPossible`: not in an arena, not between the systems, not from the alien
   orbit, not into a `ScriptedArrival` orbit (story level, freelance mission, event quest), not in VR, the warp shader
   supported. `NavigationHyperJump` holds the ship (`Jumping` while leaving: the HUD's cinematic look, invulnerable, no
   collisions; `HyperArriving` while arriving: the same hold with the HUD and radar back); `World.HyperJump` flies it:
@@ -119,6 +119,19 @@ the player ship) and `NavigationView` (flight HUD).
     its own size (`Backdrop.planetSize`). NPC ships farther than 30 km stay off the radar (`NpcShip.RadarHidden` ->
     `HyperJump.HiddenOnArrival`); the HUD comes back from 0.7 s after the swap (`SpaceLevel.HudShown`). At the stop the
     controls and the chase camera (`CarryView` from the ridden pose).
+  - Multiplayer (the user, 2026-12-13: "the point is that it works in multiplayer"; single player only before): the orbit
+    left goes as with a plain jump's load (`SpaceLevel.SwapScene`'s additive swap; the session's objects live in
+    DontDestroyOnLoad, `NetPlayer.FindLevel` takes the new level on `sceneLoaded`, its orbit id from it). 30 km out its
+    ships fly on (`ClearOrbit` stops only single player's): the orbit's runner shows them to the others there (NetProxy)
+    until the swap, then the server hands them on (`NetState.HandOver`); this game's radar and HUD drop every ship of it
+    (`HyperJump.HiddenOnArrival` while `leftBehind`, NPCs and `Target.NetShips`, the proxies and players), and on arrival
+    shows only those within 30 km. The next orbit's traffic is built only by its first player (`NetAuthority`; the
+    carried `TrafficPlan` only then, a follower's traffic is passive), its asteroids the session's seeded field
+    (`SpawnNetworkAsteroids`). Players jumping to the planet together stop 80 m apart by client id, as the launch's
+    slots; answering a distress call stops beside the caller (`NetDistress.ArrivalNear`) still facing the planet (the
+    arrival's rotation carried, nothing on the screen turns). The others see the ship speed off (up to 1200 u/ms, 60 km
+    from the start at most, within `NetGuard.MaxCoordinate`) and, in the next orbit, come in from ~75 km and stop. Tested
+    in a hosted session (`SeamlessPlanetJumpTests.AJumpInASession...`); not with two games yet.
   The camera rides with the ship (its pose at the start, chase camera off), pushed back while accelerating and thrown
   forward while braking, field of view up to +32 deg, a shake with the warp. The look crests at the swap (the user,
   2026-12-13: the stretched picture snapped back to normal there, the push jumping from 7 m back to 5.5 m ahead and the

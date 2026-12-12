@@ -310,7 +310,7 @@ namespace GoF2Remake.Flight
                     int netAt = projection.Count;
                     var netShips = Target.NetShips;
                     foreach (var o in netShips)
-                        if (o != null && o.Alive && !o.untargetable) projection.Add(o.transform.position); else projection.Skip();
+                        if (o != null && o.Alive && !o.untargetable && !World.HyperJump.HiddenOnArrival(o.transform.position)) projection.Add(o.transform.position); else projection.Skip();
                     int crateAt = projection.Count;
                     var crates = Crate.All;
                     if (!tractorNoLock)

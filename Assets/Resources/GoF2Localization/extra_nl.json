@@ -3316,7 +3316,7 @@
  "stationScaleOriginal": "Origineel",
  "stationScaleHelp": "Stations, sprongpoorten en andere bouwwerken zijn groter, en de baan eromheen groeit mee. Zichtbaar vanaf de volgende baan. Alleen singleplayer.",
   "seamlessPlanetJump": "Naadloze planeetreis (experimenteel)",
-  "seamlessPlanetJumpHelp": "Een sprong naar een andere planeet wordt één doorlopende vlucht zonder laadscherm: de hyperdrive start op, de ruimte vervormt terwijl het schip versnelt en het remt binnen 8 seconden af in de volgende baan. Alleen singleplayer; verhaal- en missiebanen houden de originele sprong.",
+  "seamlessPlanetJumpHelp": "Een sprong naar een andere planeet wordt één doorlopende vlucht zonder laadscherm: de hyperdrive start op, de ruimte vervormt terwijl het schip versnelt en het remt binnen 8 seconden af in de volgende baan. Ook in multiplayer; verhaal- en missiebanen houden de originele sprong.",
   "seamlessJumpVoice": "Naadloze reis: hyperdrive-stem",
   "seamlessJumpVoiceHelp": "De scheepscomputer zegt \"Activating hyperdrive\" wanneer een naadloze planeetsprong begint.",
  "hideSalvageMarkers": "Bergingsmarkeringen op stervende schepen verbergen",

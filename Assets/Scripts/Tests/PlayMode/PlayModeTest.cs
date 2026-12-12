@@ -36,6 +36,9 @@ namespace GoF2Remake.Tests
         public IEnumerator LeaveSandbox()
         {
             if (Multiplayer.NetGame.Active) Multiplayer.NetGame.ShutdownNow();
+            // (as the main menu does: the ended session's game left behind, else the next test's Space / Station load went to
+            // the menu, NetSession.SessionLost, and timed out)
+            Multiplayer.NetGame.OnMainMenu();
             AudioListener.pause = false;
             Time.timeScale = 1f;
             // An empty scene, so the next test starts without the last one's level running.

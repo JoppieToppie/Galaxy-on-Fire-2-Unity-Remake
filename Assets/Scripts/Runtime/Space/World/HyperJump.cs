@@ -52,14 +52,14 @@ namespace GoF2Remake.World
         static Vector3 carriedCamPushed;
         /// <summary>The arrival's heading, turned about the planet so the next orbit stands as it stood ahead (null: the layout's).</summary>
         static Quaternion? carriedFacing;
-        // ---- the arrival's radar (NpcShip.RadarHidden) ------------------------------------------------------------------
-        static bool arriving;
+        // ---- the radar on the way (NpcShip.RadarHidden; a session's ships and players, Target.NetShips) ----------------
+        static bool arriving, leftBehind;
         static Vector3 radarCentre;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
-            Carrying = arriving = false;
+            Carrying = arriving = leftBehind = false;
             carriedMs = carriedFlow = carriedGrowth = carriedArrival = 0f;
             carriedStep = 16.7f;
             carriedCamLocal = radarCentre = Vector3.zero;
@@ -85,9 +85,11 @@ namespace GoF2Remake.World
             Traffic.CarryPlan(null);
         }
 
-        /// <summary>An NPC ship at 'position' stays off the radar while the ship arrives and it is farther than 30 km.</summary>
+        /// <summary>A ship at 'position' (an NPC, a session's proxy or player) stays off the radar: every one of the orbit left
+        /// once the ship is 30 km out of it (ClearOrbit), and in the next one while the ship arrives, those farther than 30 km.</summary>
         public static bool HiddenOnArrival(Vector3 position)
         {
+            if (leftBehind) return true;
             if (!arriving) return false;
             float r = HyperJumpTimeline.RevealUnits * M;
             return (position - radarCentre).sqrMagnitude > r * r;
@@ -424,11 +426,16 @@ namespace GoF2Remake.World
             Shader.SetGlobalVector("_GoF2PlanetLight", Vector3.Slerp(a.planetWay, back * b.planetWay, t));
         }
 
-        /// <summary>30 km out: this orbit's ships stop and go, and the rest of it far behind (the station, the gate, the asteroids,
-        /// the mobile stations, the wormhole) is switched off a few a frame, so the swap's tear-down of the orbit is short.</summary>
+        /// <summary>30 km out: this orbit's ships leave the radar, and stop and go, and the rest of it far behind (the station,
+        /// the gate, the asteroids, the mobile stations, the wormhole) is switched off a few a frame, so the swap's tear-down of
+        /// the orbit is short. In a session the ships fly on (the user, 2026-12-13: the jump in multiplayer too): the orbit's
+        /// runner shows them to the others there (NetProxy) until it leaves at the swap, as a plain jump's load, and the server
+        /// hands them on then (NetState.HandOver); only this game's radar drops them.</summary>
         void ClearOrbit()
         {
             cleared = true;
+            leftBehind = true;
+            if (NetSession.Active) return;
             if (level.Traffic != null) level.Traffic.enabled = false;
             foreach (var npc in FindObjectsByType<NpcShip>(FindObjectsInactive.Exclude)) retire.Enqueue(npc.gameObject);
         }
@@ -493,6 +500,7 @@ namespace GoF2Remake.World
         void Swap()
         {
             swapped = true;
+            leftBehind = false;
             Carrying = true;
             carriedMs = ms;
             carriedFlow = flow;
@@ -686,6 +694,7 @@ namespace GoF2Remake.World
         void OnDestroy()
         {
             if (blendSky != null) Destroy(blendSky);
+            if (!swapped) leftBehind = false;   // (a jump that never got there: the orbit's ships back on the radar)
             // (the orbit left goes with its jump half-way: the warp carries on in the arrival's hands)
             if (departing && swapped) return;
             if (!done) { arriving = false; HyperWarpPass.Strength = 0f; }

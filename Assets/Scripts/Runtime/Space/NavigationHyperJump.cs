@@ -23,7 +23,7 @@ namespace GoF2Remake.Flight
         /// (no story level, mission or event orbit: their openings are written for the original's arrival), not in VR (a warp
         /// over the whole view), and its warp can be drawn here.</summary>
         bool HyperJumpPossible(Target planet) =>
-            Settings.SeamlessPlanetJump && planet != null && planet.station >= 0 && !NetSession.Active && !Interstellar
+            Settings.SeamlessPlanetJump && planet != null && planet.station >= 0 && !World.SpaceHooks.InArena && !Interstellar
             && layout != null && !layout.alienOrbit && !ScriptedArrival(planet.station) && !VrFlags.Enabled
             && !(TravelBusy != null && TravelBusy()) && Application.CanStreamedLevelBeLoaded(spaceScene) && HyperWarpPass.Available
             && FindAnyObjectByType<SpaceLevel>() != null;
