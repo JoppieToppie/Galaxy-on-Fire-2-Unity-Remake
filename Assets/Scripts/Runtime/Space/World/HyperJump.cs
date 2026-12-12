@@ -393,7 +393,12 @@ namespace GoF2Remake.World
                     nextBackdrop.OrbitPlanetLook(null, targetTint, turn);   // (a fogged orbit's tint to the next one's: no direction in it)
                     if (standIn)
                     {
+                        // (a cross-fade: the planet under it hidden while it shows, its ring and companions too, which reach past the
+                        //  stand-in's disc: the two rings crossed there, the user's screenshot 2026-12-13; 1 - a^2 under a keeps the
+                        //  disc at least ~85 % covered on the way)
                         float shown = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(StandInFadeFromMs, StandInFadeToMs, ms));
+                        float under = 1f - shown * shown;
+                        nextBackdrop.FadeOrbitPlanet(under, under * (1f - ringSky));
                         nextBackdrop.FadeOrbitPlanetStandIn(shown, shown * (1f - ringSky));
                         if (shown <= 0f) { nextBackdrop.DropOrbitPlanetStandIn(); standIn = false; }
                     }

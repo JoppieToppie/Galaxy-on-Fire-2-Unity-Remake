@@ -85,7 +85,9 @@ the player ship) and `NavigationView` (flight HUD).
     a cross-fade to its own and carrying the look left over were tried and dropped), tinted as here, its own tint by the
     swap; the png upside down against the one left there, so the planet as the orbit left drew it is drawn over it
     (`Backdrop.AddOrbitPlanetStandIn`: a copy of the body, its companions and ring, turned half round and mirrored as
-    there, one sorting order up) and fades out 0.7-0.15 s before the swap under the warp's peak (the user, 2026-12-13: it
+    there, one sorting order up) and cross-fades to it 0.7-0.15 s before the swap under the warp's peak (the planet
+    under it hidden till then, its ring and companions with it: they reach past the stand-in's disc, and the two rings
+    showed crossed, the user's screenshot; under it 1 - a^2 of the stand-in's a) (the user, 2026-12-13: it
     turned upside down at once at the hand-over; a fade the user's pick over keeping the look left); a ring planet's
     ring comes along as the same
     billboard (`AddOrbitPlanetRing`: the orbit itself shows the ring sky), handing over to the ring sky (`SkyLayers.SpawnRing`
