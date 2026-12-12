@@ -852,9 +852,11 @@ namespace GoF2Remake.Flight
 
         void StartJump(Target planet)
         {
-            // Remake, experimental: the seamless planet jump (NavigationHyperJump) when its option is on and it can run here.
+            // The Khador Slipstream's run first (a rule of the save's), then, remake, experimental, the seamless planet jump
+            // (NavigationHyperJump; a presentation option, so it never takes a run's place) when its option is on and it can run here.
+            if (StartPlanetRun(planet)) return;
             if (HyperJumpPossible(planet)) { BeginHyperJump(planet); return; }
-            if (!StartPlanetRun(planet)) JumpToPlanet(planet);
+            JumpToPlanet(planet);
         }
 
         void JumpToPlanet(Target planet)

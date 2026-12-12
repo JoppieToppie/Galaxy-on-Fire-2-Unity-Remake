@@ -1,5 +1,5 @@
 // HyperJump.cs
-// Remake, experimental (the user's request, 2026-12-12; Options > Gameplay "Seamless planet travel", Settings.SeamlessPlanetJump):
+// Remake, experimental (the user's request, 2026-12-12; Options > Cosmetics "Seamless planet travel", Settings.SeamlessPlanetJump):
 // the planet jump flown as one unbroken flight into the next orbit, no loading screen and no arrival camera, at most 8 s from the
 // start to the stop (Data.HyperJumpTimeline holds the clock). One component, two halves:
 //   Depart (the orbit left; Navigation.StartHyperJump adds it): the ship computer's "Activating hyperdrive." (RADIO_0_12, unless

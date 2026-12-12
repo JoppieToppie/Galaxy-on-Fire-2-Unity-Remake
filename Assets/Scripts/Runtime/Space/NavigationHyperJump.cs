@@ -1,5 +1,5 @@
 // NavigationHyperJump.cs
-// Remake, experimental (the user's request, 2026-12-12; Options > Gameplay "Seamless planet travel", Settings.SeamlessPlanetJump):
+// Remake, experimental (the user's request, 2026-12-12; Options > Cosmetics "Seamless planet travel", Settings.SeamlessPlanetJump):
 // the planet jump as one seamless flight into the next orbit (World.HyperJump flies it, Data.HyperJumpTimeline is its clock).
 // Navigation's side: when it takes the original's jump's place, the hold while the ship leaves (Jumping: the HUD's cinematic
 // look, no guns, invulnerable, no collisions, as in the original's jump) and while it arrives (HyperArriving: the same hold, but
@@ -19,7 +19,7 @@ namespace GoF2Remake.Flight
         /// <summary>World.HyperJump moves the ship in this jump, not UpdateJump.</summary>
         bool hyperDriven;
 
-        /// <summary>The seamless jump takes the original's place: the option on, single player, a plain orbit to a plain orbit
+        /// <summary>The seamless jump takes the original's place: the option on, not in an arena, a plain orbit to a plain orbit
         /// (no story level, mission or event orbit: their openings are written for the original's arrival), not in VR (a warp
         /// over the whole view), and its warp can be drawn here.</summary>
         bool HyperJumpPossible(Target planet) =>

@@ -1,5 +1,5 @@
 // HyperJumpTimeline.cs
-// Remake, experimental (the user's request, 2026-12-12; Options > Gameplay "Seamless planet travel", Settings.SeamlessPlanetJump):
+// Remake, experimental (the user's request, 2026-12-12; Options > Cosmetics "Seamless planet travel", Settings.SeamlessPlanetJump):
 // the planet jump (PlayerEgo::dockToPlanet: sound 5, straight on at 8 u/ms for 3 s, then the next orbit loads) as one
 // unbroken flight into the next orbit, at most 8 s from the start to the stop. This is its clock, plain C# (World.HyperJump
 // flies it, Visuals.HyperWarpPass draws its warp):

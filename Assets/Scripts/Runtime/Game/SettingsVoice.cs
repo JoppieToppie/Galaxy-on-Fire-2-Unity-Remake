@@ -251,7 +251,7 @@ namespace GoF2Remake.Data
             get
             {
                 bool launch = GetBool("launchCamera", true);
-                if (!AutoAdvanceDialogue) return -1;
+                if (!AutoAdvanceDialogue || !SeamlessPlanetJump) return -1;   // (on in both)
                 if (!launch && !AnimatedDialogue && !HangarFlights && SystemMapAnimationSpeed == 4) return 0;
                 if (launch && AnimatedDialogue && HangarFlights && SystemMapAnimationSpeed == 1) return 1;
                 return -1;
@@ -263,6 +263,7 @@ namespace GoF2Remake.Data
             bool fancy = choice == 1;
             LaunchCamera = AnimatedDialogue = HangarFlights = fancy;
             AutoAdvanceDialogue = true;
+            SeamlessPlanetJump = true;   // (Fast and Fancy both: no loading screen between planets)
             SystemMapAnimationSpeed = fancy ? 1 : 4;
         }
         public static void ResetExperienceToRemake(bool cosmetics)

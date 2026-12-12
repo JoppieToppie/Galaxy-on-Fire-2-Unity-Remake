@@ -17,7 +17,7 @@ namespace GoF2Remake.UI
                 foreach (var id in ids) result.Add(id, (page, section, group));
             }
             Add(OptionPage.Cosmetics, OptionSection.SpecialFeatures, OptionGroup.None,
-                "presentationPreset", "launchCamera", "hangarFlights", "animatedDialogue", "autoAdvance", "systemMapAnimationSpeed");
+                "presentationPreset", "launchCamera", "hangarFlights", "animatedDialogue", "autoAdvance", "systemMapAnimationSpeed", "seamlessPlanetJump");
             Add(OptionPage.Cosmetics, OptionSection.Interface, OptionGroup.None,
                 "originalUi", "inputHints", "hintScale", "shopByCategory", "kaamoSpecialUiFeatures", "autoJumpgate", "showPlayerLevel", "chatOnRadio");
             Add(OptionPage.Cosmetics, OptionSection.Hud, OptionGroup.None,
@@ -37,7 +37,7 @@ namespace GoF2Remake.UI
                 "cloakLosesPursuers", "empBreaksCloak", "collisionDamage", "shipCollision",
                 "smarterNpcTargeting", "npcMissiles", "npcShields", "systemScaling", "npcDogfight", "es2Aiming", "es2NpcFlight", "crewCargoDrop");
             Add(OptionPage.Gameplay, OptionSection.GameRules, OptionGroup.Flight,
-                "fastForwardMode", "hostileAutopilotFastForward", "seamlessPlanetJump", "seamlessJumpVoice");
+                "fastForwardMode", "hostileAutopilotFastForward");
             Add(OptionPage.Gameplay, OptionSection.GameRules, OptionGroup.Missions,
                 "informerRule", "playOnInConversations", "modShipTraffic", "randomEncounters", "wantedRework");
             return result;
@@ -164,7 +164,7 @@ namespace GoF2Remake.UI
             (OptionPage.Sound, new string[0], new[]
             {
                 (OptionSection.SoundVolume, new[] { "master", "music", "sfx", "voice", "muteInBackground" }),
-                (OptionSection.SoundEffects, new[] { "eachWeaponSound", "challengeComboSounds", "medalSound" }),
+                (OptionSection.SoundEffects, new[] { "eachWeaponSound", "challengeComboSounds", "medalSound", "seamlessJumpVoice" }),
                 (OptionSection.SoundMusic, MusicTrackRows.Select(row => "musicTrack_" + row.track).ToArray()),
                 (OptionSection.SoundVoice, new[] { "voiceChat", "voiceMode", "voiceChatVolume", "voiceMicVolume", "voiceSensitivity", "voiceMic",
                                                    "voiceEffects", "voiceKeySounds", "voiceTalkingLabel" }),

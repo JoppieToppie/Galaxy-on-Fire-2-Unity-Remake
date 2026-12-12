@@ -41,10 +41,12 @@ the player ship) and `NavigationView` (flight HUD).
   on at 8 u/ms for 3 s, HUD hidden, then `Space` reloads in that station's orbit (`Session.StationIndex`,
   `PreviousStationIndex`, `ArrivedByTravel`): arrival at 4x the previous station's planet billboard (~4 km), or the
   hidden gate in the gate orbit, facing the station, with the travel fly-in camera.
-- **Seamless planet travel** (remake, experimental, 2026-12-12, the user's; Options > Gameplay "Seamless planet travel",
-  `Settings.SeamlessPlanetJump`, off by default): the planet jump as one flight into the next orbit, no load and no
+- **Seamless planet travel** (remake, experimental, 2026-12-12, the user's; Options > Cosmetics > Presentation "Seamless planet
+  travel", `Settings.SeamlessPlanetJump`, on in both Fast and Fancy and so by default, a presentation option each player
+  sets for themselves; there since a contributor's review of PR #423): the planet jump as one flight into the next orbit, no load and no
   arrival camera, at most 8 s (`Data.HyperJumpTimeline`, its clock; `HyperJumpTimelineTests`). `Navigation.StartJump`
-  takes it before the planet run when `HyperJumpPossible`: not in an arena, not between the systems, not from the alien
+  takes it after the Khador Slipstream's planet run (a rule of the save's, which a presentation option doesn't override)
+  when `HyperJumpPossible`: not in an arena, not between the systems, not from the alien
   orbit, not into a `ScriptedArrival` orbit (story level, freelance mission, event quest), not in VR, the warp shader
   supported. `NavigationHyperJump` holds the ship (`Jumping` while leaving: the HUD's cinematic look, invulnerable, no
   collisions; `HyperArriving` while arriving: the same hold with the HUD and radar back); `World.HyperJump` flies it:
@@ -58,7 +60,7 @@ the player ship) and `NavigationView` (flight HUD).
     1.5 deg for 0.3 s (5 s at most) the jump starts. The jump's speed is the one the ship really flies at
     (`ShipController.SpeedMetersPerSecond`, free flight's too), not the model's.
   - 0-1.6 s spool: the ship computer's "Activating hyperdrive." (`RADIO_0_12`, text 1686; a sound object that outlives
-    the swap; off with the row below it, `Settings.SeamlessJumpVoice`), a cloak coming off through its own closing fade
+    the swap; off by default, Options > Sound > Effects "Seamless travel: hyperdrive voice", `Settings.SeamlessJumpVoice`), a cloak coming off through its own closing fade
     (`PlayerCloak.Disengage` -> `Cloak.WindDown`: from what it shows into the last 2 s of its time, the hull dissolving back
     in, then its cooldown as ever; its sound as the fade starts, not after the voice at its end; the user, 2026-12-13: it
     had popped off at once, then its sound came only after "Activating hyperdrive."; a charge just ends; no cloaking

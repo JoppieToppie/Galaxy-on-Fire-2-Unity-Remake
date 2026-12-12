@@ -6,7 +6,8 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
 
 - **Cosmetics** has Presentation, UI, and HUD and map. Presentation offers Fast and Fancy above its individual
   settings. Fast skips launch and arrival cameras, disables animated dialogue and hangar flights, and sets
-  Map animation speed to 4×. Fancy enables those effects and uses 1×. Both turn on Autoplay dialogue.
+  Map animation speed to 4×. Fancy enables those effects and uses 1×. Both turn on Autoplay dialogue and
+  Seamless planet travel.
   Resetting Cosmetics or all tabs applies Fancy. The system map uses the same Map animation speed label.
   Autopilot takes jumpgates is in UI and defaults on. Button hints default off. Gameplay Experience does
   not change these presentation or UI preferences.
@@ -825,10 +826,12 @@ verified on a Mac or an iPhone.
 - **Station scale** (remake, experimental, 2026-11-15, Gameplay, below "Skip launch and arrival camera";
   `Settings.StationScale`, Original / 1.5x .. 6x): the orbit's stations, gates and other structures grown, the orbit
   around them with them, single player only, from the next orbit on; see "Station scale" in space-scene.md.
-- **Seamless planet travel** (remake, experimental, 2026-12-12, Gameplay > Game rules > Flight; `Settings.SeamlessPlanetJump`,
-  off in both experience presets): the planet jump as one flight of at most 8 s with no load; see "Seamless planet travel"
-  in navigation.md. Below it "Seamless travel: hyperdrive voice" (`Settings.SeamlessJumpVoice`, off by default, the user, 2026-12-13; greyed out while the
-  jump is off): the ship computer's "Activating hyperdrive." as it starts.
+- **Seamless planet travel** (remake, experimental, 2026-12-12, Cosmetics > Presentation; `Settings.SeamlessPlanetJump`,
+  on in both Fast and Fancy, so on by default; first in Gameplay > Game rules > Flight, moved on a contributor's review of
+  PR #423: it changes how a jump looks, not the rules): the planet jump as one flight of at most 8 s with no load; see
+  "Seamless planet travel" in navigation.md. "Seamless travel: hyperdrive voice" is on Sound > Effects
+  (`Settings.SeamlessJumpVoice`, in `SoundKeys`, off by default, the user, 2026-12-13; greyed out while the jump is off):
+  the ship computer's "Activating hyperdrive." as it starts.
 - **Graphics preset** (remake, 2026-10-22, the Graphics tab's first row; `Settings.PresetKeys` / `ApplyPreset`,
   `OptionsCatalog.CurrentPreset`): Low / Medium / High (the original's texts 507-509) and Ultra (2026-10-23) set render
   scale, upscaler, MSAA, post-process AA, bloom, hangar shadows, hangar depth of field, lens flare, live mod skies (off on
@@ -935,8 +938,6 @@ setup is not a replacement for server configuration.
 | Setting | Original | Remake | Stored key |
 | --- | --- | --- | --- |
 | Station scale | 1× | 1× | `stationScale` |
-| Seamless planet travel (experimental) | Off | Off | `seamlessPlanetJump` |
-| Seamless travel: hyperdrive voice | Off | Off | `seamlessJumpVoice` |
 | Stored ships keep equipment | Off | On | `kaamoKeepsEquipment` |
 | cloak loses pursuers | Off | On | `cloakLosesPursuers` |
 | EMP breaks cloak | Off | On | `empBreaksCloak` |
