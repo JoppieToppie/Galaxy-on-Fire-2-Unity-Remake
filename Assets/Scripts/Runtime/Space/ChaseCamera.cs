@@ -420,7 +420,22 @@ namespace GoF2Remake.Flight
             var up = Vector3.Slerp(transform.up, ship.up, 1f - Mathf.Exp(-ViewAimUpFollow * dtMs));
             if (Mathf.Abs(Vector3.Dot(up.normalized, aim)) > 0.98f) up = transform.up;   // looking straight along it
             var rot = Quaternion.LookRotation(aim, up);
-            transform.SetPositionAndRotation(ship.position + rot * offset, rot);
+            // The chase offset turned to the aim, from a point that follows the ship by the follow's own easing
+            // (Coefficients, the cruise's extra speed carried): the camera trails the ship at speed as the standard view
+            // does, so the whole hull shows (the user's report 2026-12-13: placed rigidly at the offset, a big hull filled
+            // the bottom of the screen); the swing round the ship stays immediate, never through the hull on a flick. The
+            // view stays along the aim (the circle in the middle; the nose aims from the camera, ShipController.ViewAimPoint).
+            var arm = Quaternion.Inverse(ship.rotation) * (ship.TransformPoint(offset) - ship.position);
+            if (viewAimFrame != Time.frameCount - 1) { viewAimTrail = ship.position; cruiseTracked = false; }   // after another view
+            viewAimFrame = Time.frameCount;
+            Coefficients(out float posK, out _);
+            float posEase = GoF2Remake.Data.Settings.OriginalChaseCamera ? Ease(posK, dtMs) : Follow(posK, dtMs);
+            float cruise = Navigation.CruiseFactor;
+            if (cruiseTracked && cruise > 1f) viewAimTrail += (ship.position - lastShipPosition) * (1f - 1f / cruise);
+            lastShipPosition = ship.position;
+            cruiseTracked = true;
+            viewAimTrail = Vector3.Lerp(viewAimTrail, ship.position, posEase);
+            transform.SetPositionAndRotation(viewAimTrail + rot * arm, rot);
             BeginJitter();
             if (shakeMs > 0f)
             {
@@ -437,6 +452,11 @@ namespace GoF2Remake.Flight
             if (cam != null)
                 cam.fieldOfView = GoF2Remake.Visuals.Aspect.VerticalFov(baseFov + boostFovAdd * model.BoostVisualPercent * Mathf.Lerp(1f, 0.5f, mass), cam.aspect);
         }
+
+        /// <summary>View aim's view: the point it swings round, trailing the ship, and the frame it was last placed (PlaceViewAim;
+        /// set again on the ship after any other view).</summary>
+        Vector3 viewAimTrail;
+        int viewAimFrame = -10;
 
         /// <summary>View aim's view: how fast its up follows the ship's (per ms).</summary>
         const float ViewAimUpFollow = 0.004f;

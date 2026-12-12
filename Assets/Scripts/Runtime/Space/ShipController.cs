@@ -277,8 +277,11 @@ namespace GoF2Remake.Flight
             if (!mouseSteering || mouse == null) { MouseOffset = Vector2.zero; MouseInDeadzone = true; viewAimValid = false; return Vector2.zero; }
             if (Model.FreeFlight) return ReadVirtualStick(mouse);
             // View aim: the ship's flight, and the turret view (steering locked: the mouse moves the aim, PlayerTurret turns
-            // the turret onto it), also docked at an object; not other computer control.
-            if (ViewAimStyle && (!externalControl || steeringLocked)) return ReadViewAim(mouse);
+            // the turret onto it), also docked at an object; not other computer control, nor the other locks (the Liberator,
+            // a co-op gunner's seat, a story's hold), whose steering reads the original's mouse below (the user's report
+            // 2026-12-13: the Liberator didn't steer).
+            bool locked = steeringLocked && !PlayerTurret.ViewActive(gameObject);
+            if (ViewAimStyle && !locked && (!externalControl || steeringLocked)) return ReadViewAim(mouse);
             viewAimValid = false;
             // Centred while the autopilot steers, as free flight's stick (#132: the offset kept adding up on the autopilot, the
             // HUD drew a steering dot that steered nothing, and the ship lurched when it handed back). Not while steering is

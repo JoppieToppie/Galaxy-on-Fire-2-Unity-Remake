@@ -278,7 +278,11 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   e / 140 ms, over the top rate is the stick; the invert options don't apply to it (they would turn it away), the mouse's
   own move takes them. Only while the mouse steers (`FlightHud.UpdateMouseSteering`'s cursor capture, M frees it); keys or a
   stick steer over it and bring the aim along with the nose; centred on the nose on the autopilot, in menus and free look;
-  the Liberator and other computer control keep the original's mouse. Key layout (`GameControls.ViewAimDefaults`,
+  the Liberator, a co-op gunner's seat, a story's hold (steering locked outside the turret view) and other computer
+  control keep the original's mouse (the Liberator didn't steer before, the user's report 2026-12-13). The view-aim
+  camera swings round a point that trails the ship with the follow's own easing (`ChaseCamera.PlaceViewAim`,
+  `viewAimTrail`): at speed it falls behind as the standard view does, so a big hull shows whole (placed rigidly at the
+  offset it filled the bottom of the screen, the same report); the swing round the ship stays immediate. Key layout (`GameControls.ViewAimDefaults`,
   overrides in `controls_bindings_viewaim`): the original's with W / S on the throttle (0..100 % at
   `throttleChangePerSecond` 0.8 / s x `ViewAimThrottleFactor` 2 = 1.6 / s; no brake key) and the boost on L-Shift. The
   circle: 2 px at rgba(110, 170, 196, 0.45), the HUD frames' steel blue, see-through.
