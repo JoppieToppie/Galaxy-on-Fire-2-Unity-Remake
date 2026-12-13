@@ -27,9 +27,10 @@ namespace GoF2Remake.Multiplayer
             }
         }
 
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         void InspectSpoofedCargoRpc(ulong targetId, int sequence, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (client == targetId || !NetRateLimit.Allow(client, NetRateLimit.Kind.CargoInspection)) return;
             var scanner = NetSquad.Find(client);
@@ -72,9 +73,10 @@ namespace GoF2Remake.Multiplayer
             reply?.Invoke(CargoSpoof.Unpack(packed));
         }
 
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         internal void RequestFreightRpc(int orbit, uint epoch, bool ships, bool wrecks, bool initial, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (!Modding.ModAdvancedEconomy.PhysicalFreight || !NetRateLimit.Allow(client, NetRateLimit.Kind.FreightRequest) ||
                 !NetGuard.InOrbit(client, orbit) || NetArena.IsArenaOrbit(orbit)) return;
@@ -111,9 +113,10 @@ namespace GoF2Remake.Multiplayer
             if (NetOrbit.Current?.Station == orbit) NetOrbit.Current.ReceiveFreightWreckManifest(epoch, manifest);
         }
 
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         internal void RequestFreightClaimRpc(int tag, ulong proxyId, int room, int sequence, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             int amount = 0, item = -1;
             var pilot = NetSquad.Find(client);
@@ -140,9 +143,10 @@ namespace GoF2Remake.Multiplayer
             NetProfileClient.ApplyFreightClaim(sequence, item, amount);
 
         /// <summary>A player docked at 'station': the host's stock there (made now if it has none).</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void StockRequestRpc(int station, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Request) || !NetGuard.Station(station)) return;   // no lists for made-up stations
             StockRpc(station, NetStock.HostGet(station), RpcTarget.Single(client, RpcTargetUse.Temp));
@@ -150,9 +154,10 @@ namespace GoF2Remake.Multiplayer
         }
         /// <summary>A player bought (-1, for 'price') or sold (+1) one unit of an item at 'station', docked there; a unit no
         /// longer there goes back.</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void StockItemRpc(int station, int item, int delta, int price, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Trade)) return;
             // One unit a message, or several at once (a shop's Buy all / Sell all: Hangar.EndBatch); 'price' is one unit's.
@@ -176,16 +181,18 @@ namespace GoF2Remake.Multiplayer
             if (done > 0 && Modding.ModAdvancedEconomy.At(station)?.ContainsKey(item) == true)
                 NetStock.AddSystemMarketRefreshes(dirtyStock);
         }
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void EconomyTradeRpc(int station, int item, int units, bool buy, long quote, int sequence, long request, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ExecuteCommodityTrade(rpc.Receive.SenderClientId, station, item, units, buy, quote, sequence, request);
         }
 
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void EconomyTradeCompactRpc(int station, int item, int units, bool buy, long quote, long request,
             long revision, int ship, long balance, int cargo, int room, bool saleable, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ExecuteCommodityTrade(rpc.Receive.SenderClientId, station, item, units, buy, quote, 0, request,
                 true, revision, ship, balance, cargo, room, saleable);
         }
@@ -229,9 +236,10 @@ namespace GoF2Remake.Multiplayer
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
         void ItemRefusedRpc(int station, int item, int price, int count, RpcParams rpc = default) => NetStock.ItemRefused(station, item, price, count);
         /// <summary>A player docked at 'station' wants the dealer's ship 'ship': theirs if it is still there (then off the list).</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void ReserveShipRpc(int station, int ship, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Reserve)) return;
             if (!NetGuard.Station(station) || !NetGuard.Ship(ship) || !NetGuard.DockedAt(client, station))
@@ -253,9 +261,10 @@ namespace GoF2Remake.Multiplayer
         /// <summary>A player's ship trade at 'station': the dealer's row 'removed' became 'added' (-1 = none). Only a row this
         /// player reserved goes (it is off the list already), and only that row (not bought after all) or the player's own old
         /// hull (a trade-in) comes: no dealer ships made up or wiped for everyone.</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void StockShipRpc(int station, int removed, int added, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Reserve)) return;
             var from = NetSquad.Find(client);
@@ -303,9 +312,10 @@ namespace GoF2Remake.Multiplayer
         void NewsToRpc(string packed, bool reset, RpcParams rpc = default) => NetNews.OnReceive(packed, reset);
         /// <summary>An orbit's authority: its raiders are all down, 'killers' downed them (NetOrbit). Checked: the sender runs
         /// that orbit, the pilots exist and are there, the numbers are sane; one item per orbit and raid (NetNews).</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void DefenseReportRpc(int station, int race, int kills, ulong[] killers, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Kill)) return;
             var from = NetSquad.Find(client);
@@ -325,9 +335,10 @@ namespace GoF2Remake.Multiplayer
         }
         /// <summary>Its owner is done with a NetProxy / NetCrate (the ship left or died for good, the crate was taken). Only
         /// those: a client's own player object (or anything else) isn't its to remove.</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void DespawnRpc(ulong objectId, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Despawn)) return;
             if (!NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(objectId, out var obj) || obj == null || !obj.IsSpawned

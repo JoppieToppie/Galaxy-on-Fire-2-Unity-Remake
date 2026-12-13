@@ -19,7 +19,7 @@ namespace GoF2Remake.Multiplayer
         /// token if it got one, and its role.</summary>
         public static void OnLogin(ulong client, string token, string device, string name)
         {
-            if (!Enabled || NetState.Instance == null || logins.ContainsKey(client)) return;
+            if (!Enabled || NetState.Instance == null || logins.ContainsKey(client) || token?.Length > 128 || device?.Length > 128 || name?.Length > 128) return;
             if (NetPlayerStations.ProfileWritesBlocked && !IsHostClient(client))
             {
                 NetGame.Kick(client, "Station transaction recovery is pending. Reconnect once recovery completes.");
@@ -384,7 +384,9 @@ namespace GoF2Remake.Multiplayer
         {
             if (!Enabled || seq <= 0 || data == null || data.Length > ChunkBytes || count < 1 || count > MaxChunks || part < 0 || part >= count) return;
             if (!logins.TryGetValue(client, out var login) || login.account == null ||
-                seq <= login.lastAcceptedUploadSequence || economyRevision != login.economyRevision || login.economyRevisionDirty || NetPlayerStations.ProfileWritesBlocked) return;
+                (!login.controller && !(handovers.TryGetValue(login.account.id, out var handover) && handover.from == client)) ||
+                seq <= login.lastAcceptedUploadSequence || economyRevision != login.economyRevision || login.economyRevisionDirty || NetPlayerStations.ProfileWritesBlocked ||
+                !NetRateLimit.Allow(client, NetRateLimit.Kind.ProfileChunk)) return;
             if (incoming.TryGetValue(client, out var prior) && seq < prior.seq) return;
             if (!incoming.TryGetValue(client, out var inc) || inc.seq != seq)
                 incoming[client] = inc = new Incoming { seq = seq, count = count, economyRevision = economyRevision, parts = new byte[count][] };
@@ -392,6 +394,7 @@ namespace GoF2Remake.Multiplayer
             inc.parts[part] = data;
             if (++inc.got < count) return;
             incoming.Remove(client);
+            if (!NetRateLimit.Allow(client, NetRateLimit.Kind.ProfileUpload)) return;
             string json = Unpack(inc.parts);
             if (json != null) Receive(client, json, seq, inc.economyRevision);
         }

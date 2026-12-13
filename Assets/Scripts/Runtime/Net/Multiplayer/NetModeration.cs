@@ -96,10 +96,11 @@ namespace GoF2Remake.Multiplayer
                 try { if (File.Exists(file)) token = File.ReadAllText(file).Trim(); } catch (Exception) { }
                 if (string.IsNullOrWhiteSpace(token))
                 {
-                    var b = new byte[9];
+                    var b = new byte[32];
                     using (var r = System.Security.Cryptography.RandomNumberGenerator.Create()) r.GetBytes(b);
-                    token = Convert.ToBase64String(b).Replace('+', 'X').Replace('/', 'Y');
-                    NetProfiles.Write(file, token);
+                    token = Convert.ToBase64String(b).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+                    if (NetProfiles.Write(file, token) && !OperatingSystem.IsWindows())
+                        File.SetUnixFileMode(file, UnixFileMode.UserRead | UnixFileMode.UserWrite);
                 }
             }
             token = token.Trim();

@@ -65,9 +65,10 @@ namespace GoF2Remake.Multiplayer
             activityProgress[id] = progress;
         }
 
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         void RequestNpcResponseProgressRpc(int id, long claim, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Request)) return;
             var pilot = NetSquad.Find(client);

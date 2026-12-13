@@ -358,7 +358,7 @@ namespace GoF2Remake.Multiplayer
                 WriteSpec();
                 SendState();
                 HookWarDamage();
-                sender = new NetShotSender(SendShot, BlastUpRpc, () => ship != null ? ship.CurrentTarget : null, () => NetworkObjectId);
+                sender = new NetShotSender(SendShot, (item, at) => BlastUpRpc(item, at), () => ship != null ? ship.CurrentTarget : null, () => NetworkObjectId);
                 sender.Hook(ship.Guns);
                 HookGateImpacts(ship.Guns);
                 return;
@@ -517,7 +517,7 @@ namespace GoF2Remake.Multiplayer
             NetOrbit.Current?.Register(this, rebuilt);
             HookWarDamage();
             lastAggressors = -1;   // written again from the new ship
-            sender ??= new NetShotSender(SendShot, BlastUpRpc, () => ship != null ? ship.CurrentTarget : null, () => NetworkObjectId);
+            sender ??= new NetShotSender(SendShot, (item, at) => BlastUpRpc(item, at), () => ship != null ? ship.CurrentTarget : null, () => NetworkObjectId);
             sender.Hook(rebuilt.Guns);
             HookGateImpacts(rebuilt.Guns);
         }
@@ -784,8 +784,9 @@ namespace GoF2Remake.Multiplayer
         /// <summary>The owner's NPC shot, through the server (only the ship's game sends its shots): checked and limited like
         /// a player's (NetPlayer.ShotUpRpc), then to the players in its orbit.</summary>
         [Rpc(SendTo.Server, Delivery = RpcDelivery.Unreliable, InvokePermission = RpcInvokePermission.Owner)]
-        void ShotUpRpc(NetShotData shot)
+        void ShotUpRpc(NetShotData shot, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             if (NetKaamoInstances.Reserved(Station) && !NetGuard.InOrbit(OwnerClientId, Station)) return;
             if (!NetRateLimit.Allow(OwnerClientId, NetRateLimit.Kind.Shot)) return;
             if (!NetGuard.Shot(shot.item, shot.position, shot.velocity, shot.up, shot.lifetimeMs, shot.homingDelayMs)) { NetRateLimit.Reject(OwnerClientId, $"an NPC shot of item {shot.item}"); return; }
@@ -804,8 +805,9 @@ namespace GoF2Remake.Multiplayer
         void CancelShotRpc(uint shotId) => sender?.CancelShot(shotId);
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
-        void BlastUpRpc(int item, Vector3 point)
+        void BlastUpRpc(int item, Vector3 point, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             if (NetKaamoInstances.Reserved(Station) && !NetGuard.InOrbit(OwnerClientId, Station)) return;
             if (!NetRateLimit.Allow(OwnerClientId, NetRateLimit.Kind.Shot)) return;
             if (!NetGuard.Item(item) || !NetGuard.Position(point)) { NetRateLimit.Reject(OwnerClientId, $"an NPC blast of item {item}"); return; }
@@ -821,9 +823,10 @@ namespace GoF2Remake.Multiplayer
         /// <summary>Another game's hit on this ship, through the server: only from a game flying in this ship's orbit, a finite
         /// damage up to NetGuard.MaxDamage, at its rate. (A direct RPC to the owner let a modified client destroy every NPC
         /// of any orbit from anywhere.)</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         void DamageUpRpc(float amount, Vector3 hitVector, bool byNpc, float shieldFactor, int weaponItem, ulong sourceObjectId, uint shotId, bool hasImpact, Vector3 impact, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             if (hasImpact && !NetGuard.Finite(impact)) return;
             ulong shooter = rpc.Receive.SenderClientId;
             if (shooter == OwnerClientId || !NetRateLimit.Allow(shooter, NetRateLimit.Kind.Hit)) return;
@@ -880,9 +883,10 @@ namespace GoF2Remake.Multiplayer
         }
 
         /// <summary>Another game's EMP on this ship, through the server like a hit.</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         void EmpUpRpc(int emp, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong shooter = rpc.Receive.SenderClientId;
             if (shooter == OwnerClientId || !NetRateLimit.Allow(shooter, NetRateLimit.Kind.Hit)) return;
             if (emp <= 0 || emp > NetGuard.MaxDamage) { NetRateLimit.Reject(shooter, $"an EMP of {emp}"); return; }
@@ -900,9 +904,10 @@ namespace GoF2Remake.Multiplayer
         }
 
         /// <summary>Remake (Flight.Device): another game's EMP device slows this ship, through the server like an EMP.</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         void SlowUpRpc(float ms, float factor, bool noTurn, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong shooter = rpc.Receive.SenderClientId;
             if (shooter == OwnerClientId || !NetRateLimit.Allow(shooter, NetRateLimit.Kind.Hit)) return;
             if (!(ms > 0f && ms <= MaxSlowMs) || !(factor >= 0f && factor <= 1f)) { NetRateLimit.Reject(shooter, $"a slow of {ms} ms"); return; }
@@ -921,9 +926,10 @@ namespace GoF2Remake.Multiplayer
 
         /// <summary>Another player's tractor beam stole 'amount' of 'item' from this ship (CombatRadar.Capture: rnd(amount) of
         /// the first entry), through the server: only from that orbit, only while it is disabled and holds that much.</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         void StealUpRpc(int item, int amount, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong thief = rpc.Receive.SenderClientId;
             if (Modding.ModAdvancedEconomy.IsFreightTag(EventTag)) return; // economic cargo is not a client-granted crate
             if (thief == OwnerClientId || !NetRateLimit.Allow(thief, NetRateLimit.Kind.Claim)) return;
@@ -945,9 +951,10 @@ namespace GoF2Remake.Multiplayer
 
         /// <summary>Remake: another player's repair beam healed this ship 'points' of hull (RepairBeam: a ship friendly to
         /// them), through the server like a hit: only from that orbit, a sane amount, at its rate.</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         void HealUpRpc(int points, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong healer = rpc.Receive.SenderClientId;
             if (healer == OwnerClientId || !NetRateLimit.Allow(healer, NetRateLimit.Kind.Hit)) return;
             if (!NetGuard.Damage(points)) { NetRateLimit.Reject(healer, $"a repair of {points}"); return; }
@@ -965,9 +972,10 @@ namespace GoF2Remake.Multiplayer
 
         /// <summary>Remake (Settings.DerelictWrecks): another player hacked this derelict freighter at their stand-in, through
         /// the server: only from that orbit, only while it is open.</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         void HackedUpRpc(RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong who = rpc.Receive.SenderClientId;
             if (who == OwnerClientId || !NetRateLimit.Allow(who, NetRateLimit.Kind.Claim) || !St.Has(NetProxyStatus.Hackable)) return;
             if (NetGuard.InOrbit(who, station.Value)) HackedRpc();
@@ -1049,8 +1057,9 @@ namespace GoF2Remake.Multiplayer
         /// <summary>The ship's game says 'shooter' destroyed it: the server passes the credit on once, and only to a player who
         /// hit this ship a moment ago (a modified owner can't hand out kills, or standing changes, to anyone at will).</summary>
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
-        void KillCreditUpRpc(ulong shooter, int race, int systemRace, bool wasHostile)
+        void KillCreditUpRpc(ulong shooter, int race, int systemRace, bool wasHostile, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             if (!NetRateLimit.Allow(OwnerClientId, NetRateLimit.Kind.Kill) || credited) return;
             var state = NetState.Instance;
             if (state == null || !state.HitRecently(NetworkObjectId, shooter, 15f) || NetSquad.Find(shooter) == null)

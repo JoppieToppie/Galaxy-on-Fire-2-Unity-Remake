@@ -72,8 +72,9 @@ multiplayer code works is in **[MULTIPLAYER-DEV.md](MULTIPLAYER-DEV.md)**.
    it.
 4. A **MODDED** game: you need the same mods (same files) installed in your Mods folder, on or off doesn't matter. The
    browser says "needs mods: ..." when some are missing.
-5. A game that isn't listed: type its **join code** in the field under the list and press **Join**. On a local
-   network type the host's address instead (`192.168.1.20`, or `192.168.1.20:7778` for another port).
+5. Enter the **join code** for an unlisted game, or paste the host’s full invite address for a direct connection.
+   The direct invite includes the port and the host’s fingerprint (`host:port#fingerprint`). Press **Join**.
+6. On your first visit, wait for the host to approve your request. The host remembers your player identity for future visits.
 
 The menu stays up while connecting ("Connecting to ...") and fades once you are in. If the server has a message of the
 day, it opens in a window the first time you join, and again whenever it changes; `/motd` shows it any time.
@@ -101,6 +102,13 @@ Then the settings:
 
 Press **Host**. If the port is in use, the card tells you and puts the next free port in the field.
 
+- Review new players under **Join requests** in the co-op lobby or the multiplayer window’s **Pilots** tab.
+  **Allow** remembers the player. **Deny** rejects the current request. **Block** also rejects future requests from that identity.
+- A dedicated server can use `joins` to list requests and `allow`, `deny`, `blockjoin`, or `forgetplayer` with at least
+  eight characters of the player identity. The **Public joining** setting (`-publicjoins` for dedicated hosts) accepts new
+  players without manual approval. Passwords still apply.
+- For direct hosting that requires port forwarding, forward the game’s UDP port and the next UDP port. The default pair
+  is 7777 and 7778. Send players the full invite address copied from the game.
 - Online, the join code is copied to your clipboard and shown under the station's system information with a **Copy**
   button.
 - Online play goes through Unity Relay: no port forwarding, but it needs an internet connection.

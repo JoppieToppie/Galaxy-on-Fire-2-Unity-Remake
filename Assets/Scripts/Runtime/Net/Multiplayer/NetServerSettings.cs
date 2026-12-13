@@ -57,6 +57,7 @@ namespace GoF2Remake.Multiplayer
                           get = () => NetGame.HasPassword ? "set" : "none", apply = v => NetGame.HostPassword = v == "-" ? "" : NetGame.CleanPassword(v) },
             Num("maxplayers", "-maxplayers", "Player limit", 2, NetGame.MaxPlayersLimit, () => NetGame.MaxPlayers, v => NetGame.MaxPlayers = v,
                 "online: a higher limit needs a restart"),
+            Flag("publicjoins", "-publicjoins", "Public joining (skip approval for new players)", () => NetAdmission.PublicJoins, v => NetAdmission.PublicJoins = v, "Passwords and identity checks still apply"),
             Flag("allowdebug", "-allowdebug", "Players may use the Debug menu", () => NetGame.HostAllowsDebug,
                  v => { NetGame.HostAllowsDebug = v; NetState.Instance?.SetDebugAllowed(v); }),
             Flag("freepvp", "-freepvp", "Players may fight anywhere", () => NetGame.FreePvp,

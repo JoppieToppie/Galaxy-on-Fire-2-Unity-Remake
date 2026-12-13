@@ -269,9 +269,10 @@ namespace GoF2Remake.Multiplayer
 
         /// <summary>A squadmate's repair beam (RepairBeam, Target.RemoteHeal) on this player's ship, through the server: the
         /// same orbit and squad, a sane amount, at the hits' rate.</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         void HealUpRpc(int points, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong healer = rpc.Receive.SenderClientId;
             if (healer == OwnerClientId || !NetRateLimit.Allow(healer, NetRateLimit.Kind.Hit)) return;
             if (!NetGuard.Damage(points)) { NetRateLimit.Reject(healer, $"a repair of {points}"); return; }
@@ -294,9 +295,10 @@ namespace GoF2Remake.Multiplayer
 
         /// <summary>Another game's hit on one of this player's sentries (its copy there), through the server like a hit on
         /// the ship: the same orbit, never a squadmate's weapon, a finite damage up to NetGuard.MaxDamage, at its rate.</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         void SentryHitUpRpc(int sentry, float amount, Vector3 hitVector, bool byNpc, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong shooter = rpc.Receive.SenderClientId;
             if (shooter == OwnerClientId || !NetRateLimit.Allow(shooter, NetRateLimit.Kind.Hit)) return;
             if (!NetGuard.Damage(amount) || !NetGuard.Finite(hitVector)) { NetRateLimit.Reject(shooter, $"a sentry hit of {amount}"); return; }

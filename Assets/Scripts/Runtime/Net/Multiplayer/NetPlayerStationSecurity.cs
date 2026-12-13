@@ -89,9 +89,10 @@ namespace GoF2Remake.Multiplayer
             NetPlayerStations.ValidateDockedStationAccess(this);
         }
 
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         internal void RequestDeathRespawnRpc(RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             if (rpc.Receive.SenderClientId != OwnerClientId || !IsSpawned || !InSpace || (!deathRecorded && Hull != 0f) || NetArena.InMatch(OwnerClientId)) return;
             RecordDeathRespawn(Station);
             if (!deathRecorded || NetState.Instance?.EnsureDeathPenalty(this) != true) return;

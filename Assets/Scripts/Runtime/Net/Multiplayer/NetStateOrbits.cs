@@ -214,9 +214,10 @@ namespace GoF2Remake.Multiplayer
         // ---- asteroids --------------------------------------------------------------------------------------
         /// <summary>A player destroyed asteroid 'index' of 'station' (shot, mined, rammed): only a player flying there (else
         /// one client could empty every field of the session).</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void AsteroidDestroyedRpc(int station, int index, bool mined, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Asteroid)) return;
             if (index < 0 || index >= MaxAsteroids || !NetGuard.InOrbit(client, station)) { NetRateLimit.Reject(client, $"asteroid {index} of orbit {station}"); return; }
@@ -239,9 +240,10 @@ namespace GoF2Remake.Multiplayer
         void AsteroidGonePrivateRpc(int station, int index, string by, bool mined, RpcParams rpc = default) =>
             NetOrbit.Current?.OnAsteroidGone(station, index, by, mined);
         /// <summary>A player arrived in 'station': the asteroids already gone there.</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void RequestDestroyedRpc(int station, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Request) || !NetGuard.Orbit(station) || !NetKaamoInstances.MayRequest(client, station)) return;
             var list = destroyed.TryGetValue(station, out var set) ? new List<int>(set).ToArray() : new int[0];
@@ -250,11 +252,19 @@ namespace GoF2Remake.Multiplayer
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
         void DestroyedListRpc(int station, int[] indices, RpcParams rpc = default) => NetOrbit.Current?.OnDestroyedList(station, indices);
         /// <summary>An orbit authority shows its ship 'localId' (NetOrbit's list) of 'station' to the others.</summary>
-        [Rpc(SendTo.Server)]
-        public void SpawnProxyRpc(int station, int localId, RpcParams rpc = default) => RequestSpawn(rpc.Receive.SenderClientId, station, localId, false);
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+        public void SpawnProxyRpc(int station, int localId, RpcParams rpc = default)
+        {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
+            RequestSpawn(rpc.Receive.SenderClientId, station, localId, false);
+        }
         /// <summary>An orbit authority shows its crate 'localId' of 'station' to the others.</summary>
-        [Rpc(SendTo.Server)]
-        public void SpawnCrateRpc(int station, int localId, RpcParams rpc = default) => RequestSpawn(rpc.Receive.SenderClientId, station, localId, true);
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+        public void SpawnCrateRpc(int station, int localId, RpcParams rpc = default)
+        {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
+            RequestSpawn(rpc.Receive.SenderClientId, station, localId, true);
+        }
         /// <summary>A spawn request: limited per client (a flood of objects for everyone), only for the orbit the sender flies
         /// in (no objects planted in other orbits), at most MaxProxies / MaxCrates owned at once.</summary>
         void RequestSpawn(ulong client, int station, int localId, bool crate)
@@ -313,9 +323,10 @@ namespace GoF2Remake.Multiplayer
         /// goes for everyone, and when its creator is still in that orbit their own ship goes too (TakenOverRpc). Only a
         /// player flying in that orbit takes its objects over, and from a creator still there only a squadmate the creator's
         /// mission objects (a mission orbit's takeover): no wiping other players' ships from anywhere.</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void AdoptedRpc(ulong objectId, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Adopt)) return;
             if (!NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(objectId, out var obj) || obj == null || !obj.IsSpawned) return;
@@ -347,9 +358,10 @@ namespace GoF2Remake.Multiplayer
         // ---- a hangar's NPC ships (NetHangar) -------------------------------------------------------------------
         /// <summary>The game running 'station's hangar (docked there): an NPC ship lands (key, ship, yaw) or takes off (key):
         /// the others docked there do the same.</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void HangarNpcRpc(int station, bool landing, int key, int ship, float yaw, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Hangar)) return;
             if (!NetGuard.Station(station) || !NetGuard.DockedAt(client, station) || (landing && (!NetGuard.Ship(ship) || !NetGuard.Finite(yaw))))
@@ -364,9 +376,10 @@ namespace GoF2Remake.Multiplayer
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
         void HangarNpcToRpc(bool landing, int key, int ship, float yaw, RpcParams rpc = default) => NetHangar.Current?.OnRemoteNpc(landing, key, ship, yaw);
         /// <summary>A player docked at 'station' wants its NPC ships as they are: the running game sends them.</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void HangarSnapshotRequestRpc(int station, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Request) || !NetGuard.Station(station) || !NetGuard.DockedAt(client, station)) return;
             NetPlayer runner = null;
@@ -378,9 +391,10 @@ namespace GoF2Remake.Multiplayer
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
         void HangarSnapshotAskRpc(ulong requester, RpcParams rpc = default) => NetHangar.Current?.SendSnapshot(requester);
         /// <summary>The running game's answer: only for a player docked where the sender is, bounded in length.</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void HangarSnapshotRpc(ulong requester, string data, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Hangar)) return;
             var to = NetSquad.Find(requester);
@@ -406,9 +420,10 @@ namespace GoF2Remake.Multiplayer
         }
         readonly HashSet<int> siegeWins = new HashSet<int>();
 
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void RequestSiegeStateRpc(int station, bool wantsStart, int fighterCount, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Request) || !NetGuard.InOrbit(client, station) ||
                 !orbitRunners.TryGetValue(station, out ulong runner) || runner != client) return;
@@ -454,9 +469,10 @@ namespace GoF2Remake.Multiplayer
 
         /// <summary>The Kaamo siege won in a player's game (flying in the Kaamo Club's orbit): the others there (their siege
         /// view) win it too.</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void SiegeWonRpc(int station, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Siege)) return;
             int system = NetGame.Db.Stations.Find(s => s.index == NetKaamoInstances.Physical(station))?.system ?? -1;

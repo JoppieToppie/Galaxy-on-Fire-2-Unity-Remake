@@ -749,7 +749,7 @@ namespace GoF2Remake.Multiplayer
                 NetModRaceStandings.Resend();
                 piratePilot.OnValueChanged += (_, v) => { if (v) Standing.EnforcePiracyLock(); };
                 if (IsPirate) Standing.EnforcePiracyLock();
-                sender = new NetShotSender(SendShot, BlastUpRpc, () => level != null && level.Weapons != null ? level.Weapons.LockTarget : null, () => NetworkObjectId);
+                sender = new NetShotSender(SendShot, (item, at) => BlastUpRpc(item, at), () => level != null && level.Weapons != null ? level.Weapons.LockTarget : null, () => NetworkObjectId);
                 SceneManager.sceneLoaded += OnSceneLoaded;
                 admin.OnValueChanged += (_, on) => NetChat.Notice(on
                     ? Localization.Extra("mpYouAdmin", "You are now an admin: /kick is available (/help).")
@@ -907,16 +907,18 @@ namespace GoF2Remake.Multiplayer
         /// <summary>The owner's jump effect, through the server (only the owner announces it; finite, a few a minute: a flood
         /// of khador_jump effects would bog the others' games down).</summary>
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
-        void JumpFxUpRpc(bool viaGate, Vector3 at, Quaternion facing)
+        void JumpFxUpRpc(bool viaGate, Vector3 at, Quaternion facing, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             if (!NetRateLimit.Allow(OwnerClientId, NetRateLimit.Kind.Fx)) return;
             if (!NetGuard.Position(at) || !NetGuard.Rotation(facing)) { NetRateLimit.Reject(OwnerClientId, "a jump effect"); return; }
             JumpFxRpc(viaGate, at, facing);
         }
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
-        void ChargeUpRpc()
+        void ChargeUpRpc(RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             if (NetRateLimit.Allow(OwnerClientId, NetRateLimit.Kind.Fx)) ChargeRpc();
         }
 
