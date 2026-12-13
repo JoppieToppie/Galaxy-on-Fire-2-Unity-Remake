@@ -53,7 +53,8 @@ namespace GoF2Remake.Tests
             var named = new SaveData { savedGameRules = 1, gameRules = "facilities,gateTraffic" };
             Assert.AreEqual(SavedGameRules.Facilities | SavedGameRules.GateTraffic, SaveGame.ReadCampaignRules(named).Rules - Settings.CampaignOptionTags);
             Assert.AreEqual(RuleSet.Empty, SaveGame.ReadCampaignRules(new SaveData { savedGameRules = 1, gameRules = "" }).Rules - Settings.CampaignOptionTags, "no legacy rules on");
-            Assert.AreEqual(SavedGameRules.All - Settings.CampaignOptionTags, SavedGameRules.FromLegacyMask(-1) & SavedGameRules.All, "every old bit has its name");
+            Assert.AreEqual(SavedGameRules.All - Settings.CampaignOptionTags - SavedGameRules.MountedAmmoCargo - SavedGameRules.HullEmpResistance,
+                SavedGameRules.FromLegacyMask(-1) & SavedGameRules.All, "every old bit has its name");
         }
     }
 }

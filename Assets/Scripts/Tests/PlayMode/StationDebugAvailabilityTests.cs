@@ -31,7 +31,7 @@ namespace GoF2Remake.Tests
             var pageType = typeof(StationMenu).GetNestedType("SysPage", BindingFlags.NonPublic);
             Invoke(menu, "ShowSystemPage", Enum.Parse(pageType, "Options"));
             var view = Get<OptionsView>(menu, "optionsView");
-            view.SelectTab(5);
+            view.SelectTab(6);   // Tools owns Debug access.
             var toggle = view.NavItems().Select(view.RowOf).First(c => c?.def.id == "debugTools");
             toggle.Step(1);
             Assert.IsTrue(view.RulesPromptOpen, "enabling still requires confirmation");
@@ -48,7 +48,7 @@ namespace GoF2Remake.Tests
             Assert.AreEqual(profile, Settings.CurrentScopedExperience(false));
             Invoke(menu, "ShowSystemPage", Enum.Parse(pageType, "Options"));
             view = Get<OptionsView>(menu, "optionsView");
-            view.SelectTab(5);
+            view.SelectTab(6);   // Tools owns Debug access.
             toggle = view.NavItems().Select(view.RowOf).First(c => c?.def.id == "debugTools");
             toggle.Step(-1);
             Assert.IsFalse(Cheats.Unlocked);

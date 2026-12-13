@@ -11,6 +11,8 @@ namespace GoF2Remake.Data
         public const string BlueprintAutocomplete = "blueprintautocomplete";
         public const string Tutorials = "tutorials";
         public const string KaamoUpgradesDisabled = "disablekaamoupgrades";
+        public const string MountedAmmoCargo = "ammocargo", HullEmpResistance = "hullemp";
+
         public const string CloakLosesPursuers = "cloakhides", RandomEvents = "randomevents", CapitalShips = "capitalships",
                             InformerOriginalRule = "informeroriginal", KaamoStacking = "kaamostacking", KaamoKeepsEquipment = "kaamoequipment",
                             CloakBay = "cloakbay", EmpBreaksCloak = "empcloak", SmarterNpcTargeting = "smarttargeting",

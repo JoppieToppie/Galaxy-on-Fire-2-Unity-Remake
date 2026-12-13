@@ -20,7 +20,7 @@ namespace GoF2Remake.Tests
             readonly Dictionary<string, (bool had, float value)> saved = new Dictionary<string, (bool, float)>();
             public Preferences()
             {
-                var keys = ExperiencePresets.Cosmetics.Concat(ExperiencePresets.Gameplay).Select(v => v.Key)
+                var keys = ExperiencePresets.Cosmetics.Concat(ExperiencePresets.Gameplay).Concat(ExperiencePresets.Controls).Select(v => v.Key)
                     .Concat(new[] { "cosmeticExperienceCustom", "gameplayExperienceCustom", "welcomeShown" });
                 foreach (var key in keys)
                     saved[key] = (PlayerPrefs.HasKey("gof2." + key), PlayerPrefs.GetFloat("gof2." + key));
@@ -81,7 +81,7 @@ namespace GoF2Remake.Tests
                 Assert.IsNotNull(capital);
                 Assert.IsFalse(tutorials.ClassListContains("choice-button--on"));
                 Assert.IsFalse(capital.ClassListContains("choice-button--on"), "new saves start with original rules");
-                var before = ExperiencePresets.Cosmetics.Concat(ExperiencePresets.Gameplay)
+                var before = ExperiencePresets.Cosmetics.Concat(ExperiencePresets.Gameplay).Concat(ExperiencePresets.Controls)
                     .ToDictionary(v => v.Key, v => PlayerPrefs.GetFloat("gof2." + v.Key));
                 tutorials.Focus();
                 using (var submit = NavigationSubmitEvent.GetPooled()) tutorials.SendEvent(submit);

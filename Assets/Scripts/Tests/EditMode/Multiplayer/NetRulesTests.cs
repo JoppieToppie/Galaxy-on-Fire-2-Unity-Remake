@@ -24,6 +24,8 @@ namespace GoF2Remake.Tests
     {
         static readonly (string key, string flag, bool on)[] Documented =
         {
+            ("ammocargo", "-ammocargo", false),
+            ("hullemp", "-hullemp", false),
             ("cloakhides", "-cloakhides", false),
             ("randomevents", "-norandomevents", true),
             ("capitalships", "-capitalships", false),

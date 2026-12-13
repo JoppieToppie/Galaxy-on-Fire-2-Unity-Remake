@@ -261,7 +261,18 @@ namespace GoF2Remake.Data
                 }
 
             double capacity = basis + System.Math.Truncate(basis * (double)compression / 100);
-            return (int)System.Math.Clamp(capacity, 0, int.MaxValue);
+            int result = (int)System.Math.Clamp(capacity, 0, int.MaxValue);
+            return Settings.MountedAmmoCargo ? Mathf.Max(0, result - MountedAmmoLoad(db, equipment)) : result;
+        }
+
+        /// <summary>Reserve one tonne per hundred mounted secondary rounds, rounded up across all stacks.</summary>
+        public static int MountedAmmoLoad(Database db, IReadOnlyList<ItemStack> equipment)
+        {
+            long rounds = 0;
+            if (equipment == null) return 0;
+            foreach (var stack in equipment)
+                if (stack != null && !stack.builtIn && stack.amount > 0 && db.Item(stack.item)?.TypeId == 1) rounds += stack.amount;
+            return (int)System.Math.Min(int.MaxValue, (rounds + 99) / 100);
         }
 
         public static int FreeCargo(Database db) => MaxLoad(db) - CargoLoad();

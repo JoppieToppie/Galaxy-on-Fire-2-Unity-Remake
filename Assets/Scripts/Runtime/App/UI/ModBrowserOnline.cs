@@ -51,6 +51,7 @@ namespace GoF2Remake.UI
             onlineActions.style.display = Show(online);
             foreach (var b in installedFooter) b.style.display = Show(!online);
             submitButton.style.display = Show(online);
+            if (packMembers != null) packMembers.style.display = Show(online && showPacks);
         }
 
         void CatalogChanged()
@@ -90,6 +91,9 @@ namespace GoF2Remake.UI
 
         void RebuildOnline()
         {
+            RefreshPackViews();
+            sortButton.SetEnabled(!showPacks);
+            if (showPacks) { RebuildPacks(); return; }
             list.Clear();
             onlineRows.Clear();
             sortButton.text = string.Format(T("modsSort", "Sort: {0}"), T(SortKeys[sortMode], SortNames[sortMode])).UiCaps();
@@ -153,6 +157,9 @@ namespace GoF2Remake.UI
 
         void RefreshOnline()
         {
+            if (showPacks) { RefreshPack(); return; }
+            packMembers.style.display = DisplayStyle.None;
+            preview.style.display = DisplayStyle.Flex;
             count.text = ModCatalog.Status == ModCatalog.State.Ready
                 ? string.Format(T("modsOnlineCount", "{0} mods in the catalog"), ModCatalog.Mods.Count) : "";
             note.text = T("modsOnlineNote", "Mods shared by players at github.com/JoppieToppie/gof2r-mods.");   // one line: it sits under the list
@@ -259,6 +266,7 @@ namespace GoF2Remake.UI
 
         void InstallSelected()
         {
+            if (showPacks) { InstallPack(); return; }
             var e = onlineSelected != null ? ModCatalog.Find(onlineSelected) : null;
             if (e != null) Install(e);
         }
@@ -275,6 +283,7 @@ namespace GoF2Remake.UI
         void Install(ModCatalog.Entry e)
         {
             if (ModCatalog.Busy) return;
+            installingPack = false;
             var state = ModCatalog.StateOf(e);
             if (state == ModCatalog.Installed.Same || state == ModCatalog.Installed.Newer) return;
             var needs = ModCatalog.Needed(e, out _);
@@ -293,19 +302,32 @@ namespace GoF2Remake.UI
 
         void NextInstall()
         {
-            if (installQueue.Count == 0) return;
-            var e = installQueue.Dequeue();
-            failures.Remove(e.id);
-            var d = ModCatalog.Start(e);
-            if (d == null) { installQueue.Clear(); Refresh(); return; }
-            Refresh();
-            bool finished = false;
-            Panel.schedule.Execute(() =>
+            while (installQueue.Count > 0)
             {
-                if (!d.done) { RefreshProgress(); if (online) RefreshBadges(); return; }
-                finished = true;
-                Downloaded(d);
-            }).Every(150).Until(() => finished);
+                var entry = installQueue.Dequeue();
+                if (installingPack)
+                {
+                    var dependencies = ModCatalog.Needed(entry, out var missing);
+                    if (dependencies.Count > 0 || missing.Count > 0)
+                    {
+                        failures[entry.id] = T("modsPackDependencyFailed", "A dependency could not be installed. Retry the pack to install missing members.");
+                        continue;
+                    }
+                }
+                failures.Remove(entry.id);
+                var download = ModCatalog.Start(entry);
+                if (download == null) { installQueue.Clear(); Refresh(); return; }
+                Refresh();
+                bool finished = false;
+                Panel.schedule.Execute(() =>
+                {
+                    if (!download.done) { RefreshProgress(); if (online) RefreshBadges(); return; }
+                    finished = true;
+                    Downloaded(download);
+                }).Every(150).Until(() => finished);
+                return;
+            }
+            Refresh();
         }
 
         /// <summary>Only the downloading row's percentage (a full Refresh every 150 ms would redo the details).</summary>
@@ -358,7 +380,7 @@ namespace GoF2Remake.UI
             if (error != null)
             {
                 failures[e.id] = error;
-                installQueue.Clear();
+                if (!installingPack) installQueue.Clear();
                 Debug.LogWarning($"Mods: \"{e.id}\" from the catalog: {error}");
             }
             if (installQueue.Count > 0) NextInstall();

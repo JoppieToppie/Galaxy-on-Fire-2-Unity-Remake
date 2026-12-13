@@ -627,7 +627,9 @@ namespace GoF2Remake.World
             { shieldRechargeDelayMs = Modding.ModContent.ShieldRechargeDelayMs };
             Target.hitpoints.energyResistance = Mathf.Clamp01(spec.energyResistance);
             Target.hitpoints.ballisticResistance = Mathf.Clamp01(spec.ballisticResistance);
-            Target.hitpoints.SetEmp(spec.empPoints > 0 ? spec.empPoints : NpcTables.Emp(kind), NpcTables.EmpRecoveryMs(kind));   // also with a hull override
+            float empResistance = spec.npcType != null ? spec.npcType.empResistance : database.Ship(spec.ship)?.empResistance ?? 0f;
+            Target.hitpoints.ConfigureEmp(spec.empPoints > 0 ? spec.empPoints : NpcTables.Emp(kind),
+                NpcTables.EmpRecoveryMs(kind), empResistance / 100f, Settings.HullEmpResistance);
             Target.hp = Target.maxHp = Target.hitpoints.maxHull;
             Target.SlowBy = (ms, factor, noTurn) => { if (Target.Alive && !Target.phased) slow.Apply(ms, factor, noTurn); };
             Target.ClearSlow = () => slow.Clear();

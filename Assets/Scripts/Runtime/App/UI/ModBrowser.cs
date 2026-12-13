@@ -101,6 +101,7 @@ namespace GoF2Remake.UI
             var body = Add(Panel, new VisualElement(), "mods-body");
             var left = Add(body, new VisualElement(), "mods-left");
             onlineBar = Add(left, new VisualElement(), "mods-online-bar");
+            BuildPackViews(onlineBar);
             search = Add(onlineBar, new TextField { label = "" }, "mods-search", "gof-field");
             search.textEdition.placeholder = T("modsSearch", "Search mods, authors…");
             search.RegisterValueChangedCallback(_ => { if (online) Rebuild(); });
