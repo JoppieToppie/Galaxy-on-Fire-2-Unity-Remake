@@ -70,7 +70,7 @@ namespace GoF2Remake.Tests
             var outpost = traffic.SpawnShip(new SpawnSpec
             {
                 group = NpcGroup.Outpost, race = Standing.Pirate, ship = -1, position = at + new Vector3(30000f, 0f, 0f),
-                fixedObject = "station_pirates", collisionId = 1002, hitRadius = 7500f, hitpoints = 5000,
+                fixedObject = "station_pirates", collisionId = 1002, hitRadius = 7500f, hitpoints = 5000, siegeMember = true,
                 wreckPrefab = assets != null ? assets.outpostWreck : null, explosionScale = 8f, stationary = true, nameText = 441,
             });
             var myfft = traffic.SpawnShip(new SpawnSpec { group = NpcGroup.Local, race = Standing.Pirate, ship = 45, position = at + new Vector3(-20000f, 0f, 0f) });
@@ -96,6 +96,7 @@ namespace GoF2Remake.Tests
                 before[p] = new Before { model = p.BoundShip.ModelPath, position = p.BoundShip.Model.position, hull = p.HullFraction, life = p.Life };
             float crateAge = crate.AgeMs;
             int livingBefore = traffic.Ships.Count(s => s != null && !s.Gone && s.Current == NpcShip.State.Fly && !string.IsNullOrEmpty(s.ModelPath));
+            var outpostProxy = proxies.First(p => p.BoundShip == outpost);
             var stunnedProxy = proxies.First(p => p.BoundShip == stunned);
             var netCrate = Object.FindObjectsByType<NetCrate>().FirstOrDefault(c => c.IsSpawned);
             Assert.IsNotNull(netCrate, "the crate is shared");
@@ -123,6 +124,8 @@ namespace GoF2Remake.Tests
                 Assert.IsTrue(pair.Key == null || !pair.Key.IsSpawned || pair.Key.Kept, $"{pair.Value.model} kept as it was");
             int livingAfter = traffic.Ships.Count(s => s != null && !s.Gone && s.Current == NpcShip.State.Fly && !string.IsNullOrEmpty(s.ModelPath));
             Assert.AreEqual(livingBefore, livingAfter, "no ship more or less (the parts made again took the old proxies)");
+            Assert.IsTrue(outpostProxy.BoundShip.Spec.siegeMember, "the rebuilt outpost retains siege identity");
+            Assert.AreEqual(1, traffic.Ships.Count(s => s != null && !s.Gone && s.Spec.siegeMember), "only the original siege outpost survives");
             Assert.IsTrue(stunnedProxy.BoundShip != null && stunnedProxy.BoundShip.Hp.empDisabled, "still EMP-disabled");
             yield return Run(1f);   // the crate's takeover (NetCrate's update)
             Assert.IsTrue(netCrate.IsSpawned, "the crate is still there");

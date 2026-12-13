@@ -59,6 +59,7 @@ namespace GoF2Remake.Modding
         {
             NoteOriginalCounts(db);
             EnsureMapping();
+            ModContent.ClearBlueprintRestrictions();
             bool dflt = db.Economy == Economy.Default;
             foreach (var mod in ModManager.Active)
                 foreach (var d in Parse(mod).items)
@@ -70,6 +71,7 @@ namespace GoF2Remake.Modding
                             if (!TryResolveItem(d.overrideRef, out int t) || db.Item(t) == null)
                             { Report(mod, $"{d.where}: \"override\": {d.overrideRef} is no item (a modded one must come from an earlier mod)"); continue; }
                             ApplyFields(db.Item(t), d.json, dflt);
+                            ApplyBlueprintRestriction(t, d.json);
                             continue;
                         }
                         int index = itemIndex[d.key];
@@ -84,6 +86,7 @@ namespace GoF2Remake.Modding
                         if (ItemText(index, false, out var n)) item.name = n;
                         if (ItemText(index, true, out var ds)) item.description = ds;
                         ApplyFields(item, d.json, dflt);
+                        ApplyBlueprintRestriction(index, d.json);
                         db.Items.Add(item);
                     }
                     catch (ModJsonException e) { Report(mod, e.Message); }
@@ -99,7 +102,11 @@ namespace GoF2Remake.Modding
             ApplyShips(db, dflt);
             ModBlueprints.Apply(db);   // the recipes, and the ship blueprints' prices (after the ships)
             ModWorld.Apply(db);
+            ModRandomEvents.Apply(db);
             ModWanted.Apply(db);   // (the criminals' ships, items and systems are numbered by now)
+            ModPvpPiracy.Apply();
+            ModNpcFactionWar.Apply(db);
+            ModAdvancedEconomy.Apply(db);
             WantedHunt.Append(db);   // remake option: the save's made-up criminals, after the mods' (Settings.WantedRework)
             ModWingmen.Apply(db);   // (its crews' ships too)
         }
@@ -116,6 +123,7 @@ namespace GoF2Remake.Modding
         }
         static WeaponMount Copy(WeaponMount m) => new WeaponMount
         {
+            subsystemHp = m.subsystemHp, subsystemRadius = m.subsystemRadius, thrustWeight = m.thrustWeight,
             slotType = m.slotType, upsideDown = m.upsideDown, position_engine = (int[])m.position_engine?.Clone(),
             turretAngles = (float[])m.turretAngles?.Clone(), glowColor = (float[])m.glowColor?.Clone(),
             glowSize = (float[])m.glowSize?.Clone(), glowShape = m.glowShape, turretUp = (float[])m.turretUp?.Clone(),
@@ -128,6 +136,8 @@ namespace GoF2Remake.Modding
             db.ShipModels.Clear();
             db.ShipOwnTextures.Clear();
             db.IntegratedDrives = new HashSet<int>(Database.DefaultIntegratedDrives);
+            db.EquipmentBays = new Dictionary<int, HashSet<int>>();
+            db.OriginalFighterTraffic.Clear();
             db.IntegratedCloaks = new Dictionary<int, int>(Database.DefaultIntegratedCloaks);
             db.IntegratedItems = new Dictionary<int, List<ItemStack>>();
             foreach (var mod in ModManager.Active)
@@ -157,6 +167,7 @@ namespace GoF2Remake.Modding
                             ExternalDockingRules.ApplyLimits(s, o, ShipsFile);
                             ShipClassRules.ApplyShip(s, o, d.mod);
                             ApplyNpcWeapons(s, d);
+                            if (t < originalShips) ApplyOriginalFighterTraffic(db, d, t);
                             if (s is CustomShipData cs)
                             {
                                 cs.race = d.raceRef != null ? (ModRaces.TryResolve(d.raceRef, d.mod, out int ofr) ? ofr : cs.race) : ModJson.Int(o, "race", cs.race, ShipsFile);
@@ -237,6 +248,40 @@ namespace GoF2Remake.Modding
         }
         /// <summary>Remake mods (players' request 2026-10-21): an override's "traffic": { "primaries", "secondaries" } arm the
         /// hull's NPCs, the game's own ships too (ShipData.npcPrimaries / npcSecondaries); a later mod's list wins, [] = none.</summary>
+        static void ApplyOriginalFighterTraffic(Database db, ShipDef d, int ship)
+        {
+            if (!(ModJson.Get(d.json, "traffic") is JObject traffic)) return;
+            bool had = db.OriginalFighterTraffic.TryGetValue(ship, out var previous);
+            var token = ModJson.Get(traffic, "races");
+            if (token == null && !had) return; // stock traffic is opt-in, not an implicit assignment
+            int[] races = had ? previous.races : System.Array.Empty<int>();
+            if (token != null)
+            {
+                if (!(token is JArray list))
+                { Report(d.mod, $"{d.where}: traffic.races must be an array"); return; }
+                var resolved = new HashSet<int>();
+                foreach (var entry in list)
+                {
+                    if ((entry.Type != JTokenType.String && entry.Type != JTokenType.Integer) ||
+                        !ModRaces.TryResolve(entry.ToString(), d.mod, out int race))
+                    { Report(d.mod, $"{d.where}: traffic.races: {entry} is no race"); return; }
+                    resolved.Add(race);
+                }
+                races = resolved.ToArray();
+            }
+            float weight = had ? previous.weight : 1f;
+            if (ModJson.Get(traffic, "weight") is JToken w)
+            {
+                if (w.Type != JTokenType.Integer && w.Type != JTokenType.Float)
+                { Report(d.mod, $"{d.where}: traffic.weight must be a nonnegative number"); return; }
+                weight = (float)w;
+                if (float.IsNaN(weight) || float.IsInfinity(weight) || weight < 0f)
+                { Report(d.mod, $"{d.where}: traffic.weight must be a finite nonnegative number"); return; }
+            }
+            if (races.Length == 0) db.OriginalFighterTraffic.Remove(ship);
+            else db.OriginalFighterTraffic[ship] = (races, weight);
+        }
+
         static void ApplyNpcWeapons(ShipData s, ShipDef d)
         {
             if (!(ModJson.Get(d.json, "traffic") is JObject traffic)) return;
@@ -289,7 +334,7 @@ namespace GoF2Remake.Modding
                 string at = ModJson.Where(e, file);
                 if (!(e is JObject o)) { Report(mod, $"{at}: each subsystem must be an object {{ \"kind\", \"position_engine\" }}"); continue; }
                 var p = new CapitalSubsystem { kind = (ModJson.Str(o, "kind") ?? defaultKind).ToLowerInvariant(), name = ModJson.Str(o, "name"), model = ModJson.Str(o, "model") };
-                if (p.kind != "turret" && p.kind != "object" && p.kind != "hangar") { Report(mod, $"{at}: \"kind\" must be \"turret\", \"object\" or \"hangar\""); continue; }
+                if (p.kind != "turret" && p.kind != "object" && p.kind != "hangar" && p.kind != "engine") { Report(mod, $"{at}: \"kind\" must be \"turret\", \"object\" or \"hangar\" or \"engine\""); continue; }
                 if (!((ModJson.Get(o, "position_engine") ?? ModJson.Get(o, "position")) is JArray pos) || pos.Count < 3) { Report(mod, $"{at}: a subsystem needs \"position_engine\": [x, y, z]"); continue; }
                 p.position = new Vector3((float)pos[0], (float)pos[1], (float)pos[2]);
                 if (ModJson.Get(o, "turretUp") is JArray up && up.Count >= 3) p.up = new Vector3((float)up[0], (float)up[1], (float)up[2]);
@@ -309,6 +354,12 @@ namespace GoF2Remake.Modding
                 p.shields = ModJson.Get(o, "shields") is JValue sh && sh.Type == JTokenType.Boolean && (bool)sh;
                 float F(string k, float def) => ModJson.Get(o, k) is JValue v && (v.Type == JTokenType.Float || v.Type == JTokenType.Integer) ? (float)v : def;
                 p.weakspot = F("weakspot", 0f); p.bonus = F("bonus", 0f); p.shield = Mathf.Max(0f, F("shield", 0f)); p.scale = F("scale", 1f); p.radius = F("radius", -1f);
+                if (p.kind == "engine")
+                {
+                    p.thrustWeight = F("thrustWeight", 1f);
+                    if (!(p.thrustWeight > 0f) || float.IsInfinity(p.thrustWeight) || string.Equals(p.model, "none", System.StringComparison.OrdinalIgnoreCase))
+                    { Report(mod, $"{at}: an engine needs a hittable model and a positive thrustWeight"); continue; }
+                }
                 p.everyMs = Mathf.Max(3f, F("every", 25f)) * 1000f;
                 p.perWave = Mathf.Max(1, ModJson.Int(o, "perWave", 2, file));
                 p.maxAlive = Mathf.Max(1, ModJson.Int(o, "maxAlive", 6, file));
@@ -337,6 +388,20 @@ namespace GoF2Remake.Modding
                 {
                     if (v.Type != JTokenType.Boolean) { Report(mod, $"{d.where}: \"integrated\": \"khadorDrive\" must be true or false"); continue; }
                     if ((bool)v) db.IntegratedDrives.Add(ship); else db.IntegratedDrives.Remove(ship);
+                }
+                else if (string.Equals(prop.Name, "equipmentBays", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (!(v is JArray bays)) { Report(mod, $"{d.where}: integrated.equipmentBays must be an array of equipment item references"); continue; }
+                    var kinds = new HashSet<int>();
+                    bool valid = true;
+                    foreach (var entry in bays)
+                    {
+                        string reference = entry.Type == JTokenType.Integer ? ((int)entry).ToString() : entry.Type == JTokenType.String ? (string)entry : null;
+                        if (reference == null || !TryResolveItem(reference, out int item) || db.Item(item)?.TypeId != 3)
+                        { Report(mod, $"{d.where}: integrated.equipmentBays: {entry} is not an equipment item"); valid = false; continue; }
+                        kinds.Add(Shop.KindOf(db.Item(item)));
+                    }
+                    if (valid) db.EquipmentBays[ship] = kinds;
                 }
                 else if (string.Equals(prop.Name, "cloak", StringComparison.OrdinalIgnoreCase))
                 {
@@ -373,7 +438,7 @@ namespace GoF2Remake.Modding
                     }
                     if (items.Count > 0) db.IntegratedItems[ship] = items; else db.IntegratedItems.Remove(ship);
                 }
-                else mod.Warnings.Add($"{d.where}: \"integrated\": unknown field \"{prop.Name}\" (ignored; \"khadorDrive\", \"cloak\", \"items\")");
+                else mod.Warnings.Add($"{d.where}: \"integrated\": unknown field \"{prop.Name}\" (ignored; \"khadorDrive\", \"cloak\", \"items\", \"equipmentBays\")");
             }
         }
         /// <summary>A mod ship whose mod isn't on: never sold, can't be flown (ModSaves moves the player out of it).</summary>
@@ -419,6 +484,12 @@ namespace GoF2Remake.Modding
             ItemText(index, true, out p.description);
             return p;
         }
+        static void ApplyBlueprintRestriction(int item, JObject o)
+        {
+            if (ModJson.Has(o, "multiplayerBlueprintRestricted"))
+                ModContent.SetBlueprintRestricted(item, ModJson.Bool(o, "multiplayerBlueprintRestricted", false, ItemsFile));
+        }
+
         static void ApplyFields(ItemData it, JObject o, bool defaultEconomy)
         {
             const string F = ItemsFile;
@@ -443,6 +514,8 @@ namespace GoF2Remake.Modding
                 SetAttr(it, Shop.StockMinAttr, stockMin); SetAttr(it, Shop.StockMaxAttr, stockMax);
             }
             if (ModJson.Has(o, "vosskOnly")) SetAttr(it, 60, ModJson.Bool(o, "vosskOnly", false, F) ? 1 : 0);
+            if (ModJson.Has(o, "multiplayerBlueprintRestricted"))
+                ModJson.Bool(o, "multiplayerBlueprintRestricted", false, ItemsFile);
             if (ModJson.Has(o, "alwaysSoldAt")) SetAttr(it, 61, ModJson.Int(o, "alwaysSoldAt", -1, F));
             if (ModJson.Get(o, "tractorColor") is JToken tc && TractorColorValue(tc) is int rgb && rgb >= 0) SetAttr(it, 136, rgb);   // Flight.CombatRadar
             ShipClassRules.ApplyItem(it, o);   // "allowedClasses", "excludedClasses"

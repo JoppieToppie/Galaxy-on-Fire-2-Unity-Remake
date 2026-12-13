@@ -3,6 +3,8 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using GoF2Remake.Modding;
 using GoF2Remake.Data;
 using GoF2Remake.Multiplayer;
 using UnityEngine;
@@ -30,7 +32,9 @@ namespace GoF2Remake.UI
             if (focusText != null) body.schedule.Execute(() => RestoreFocus(focusText, focusNth)).ExecuteLater(1);
             if (tab == Tab.Chat) return;   // the chat pane is built once (its line keeps the focus and the draft)
             if (tab == Tab.Squad) { BuildSquad(); scroll.scrollOffset = new Vector2(0f, y); return; }   // no snapshot needed
+            if (tab == Tab.Friends) { BuildFriends(); scroll.scrollOffset = new Vector2(0f, y); return; }
             if (tab == Tab.Trade) { BuildTrade(); scroll.scrollOffset = new Vector2(0f, y); return; }
+            if (tab == Tab.OrbitProjects) { BuildOrbitProjects(); scroll.scrollOffset = new Vector2(0f, y); return; }
             if (LiveTab(tab)) { BuildLive(); scroll.scrollOffset = new Vector2(0f, y); return; }   // the career, the world, the pilots
             var s = NetPanel.Latest;
             if (s == null) { var wait = Text(Localization.Extra("mpPanelLoading", "Asking the server..."), 16, Dim); UiBusy.Mark(wait, true); body.Add(wait); return; }
@@ -55,6 +59,9 @@ namespace GoF2Remake.UI
             }
             (last ?? body.Query<Button>().First())?.Focus();
         }
+        string factionBroadcastDraft = "";
+        string factionBroadcastDraftOwner = "";
+
         void BuildFaction(NetPanel.State s)
         {
             if (!s.profiles) { body.Add(Text(Localization.Extra("mpPanelNoProfiles", "Factions need a dedicated server with player profiles."), 16, Dim)); return; }
@@ -85,6 +92,47 @@ namespace GoF2Remake.UI
             body.Add(title);
             body.Add(Text(s.rank == 2 ? Localization.Extra("mpRankLeader", "You lead this faction.") : s.rank == 1 ? Localization.Extra("mpRankOfficer", "You are an officer.")
                                                                                                                    : Localization.Extra("mpRankMember", "You are a member."), 14, Dim));
+
+            if (officer && s.controller)
+            {
+                if (factionBroadcastDraftOwner != s.factionTag)
+                {
+                    factionBroadcastDraftOwner = s.factionTag;
+                    factionBroadcastDraft = "";
+                }
+                Section("Galactic news broadcast");
+                body.Add(Text("Official faction announcements appear in GalNet. The faction has its own five-minute cooldown, separate from every station.", 14, Dim));
+                var field = new TextField { multiline = true, maxLength = NetNews.OfficialMessageLimit, value = factionBroadcastDraft };
+                field.style.minHeight = 72;
+                body.Add(field);
+                var counter = Text("", 14, Dim);
+                body.Add(counter);
+                var preview = Text("", 15, Color.white);
+                preview.enableRichText = false;
+                preview.style.whiteSpace = WhiteSpace.Normal;
+                body.Add(preview);
+                var cooldown = Text("", 14, Good);
+                body.Add(cooldown);
+                var publish = Btn("Publish faction broadcast", () =>
+                {
+                    string message = System.Text.RegularExpressions.Regex.Replace(factionBroadcastDraft.Trim(), @"\s+", " ");
+                    if (message.Length > 0) Send("/faction broadcast " + message);
+                }, "squad-button--accept");
+                body.Add(publish);
+                void UpdateComposer()
+                {
+                    var live = NetPanel.Latest;
+                    bool authorized = live != null && live.inFaction && live.rank >= 1 && live.controller && live.factionTag == s.factionTag;
+                    long remaining = Math.Max(0L, (live?.factionBroadcastReadyUtc ?? s.factionBroadcastReadyUtc) - DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+                    counter.text = $"{factionBroadcastDraft.Length} / {NetNews.OfficialMessageLimit} characters";
+                    preview.text = "[" + s.factionTag + "] " + s.factionName + ": " + factionBroadcastDraft;
+                    cooldown.text = remaining > 0 ? $"Faction cooldown: {remaining / 60:00}:{remaining % 60:00}" : "Faction broadcast available";
+                    publish.SetEnabled(authorized && remaining == 0 && !string.IsNullOrWhiteSpace(factionBroadcastDraft));
+                }
+                field.RegisterValueChangedCallback(change => { factionBroadcastDraft = change.newValue; UpdateComposer(); });
+                UpdateComposer();
+                cooldown.schedule.Execute(UpdateComposer).Every(1000);
+            }
 
             Section(Localization.Extra("mpPanelBank", "Bank"));
             var bank = Row();
@@ -283,10 +331,17 @@ namespace GoF2Remake.UI
                 body.Add(Text(s.controller ? Localization.Extra("mpPanelControls", "This device plays the profile; it saves on docking, every minute and when leaving.")
                                            : Localization.Extra("mpPanelWatches", "Another of your devices plays the profile; this one only watches."), 15, s.controller ? Dim : Bad));
                 if (!s.controller) body.Add(Btn(Localization.Extra("mpPanelTakeControl", "Take control (the other device must be docked)"), () => Send("/control"), "squad-button--accept"));
+                if (s.playerIdentityEnabled) BuildPlayerIdentity(s);
+                BuildCharacterSlots(s);
+                if (!s.characterLinkRestricted)
+                {
                 Section(Localization.Extra("mpPanelOtherDevice", "Use this profile on another device"));
                 body.Add(Text(Localization.Extra("mpPanelLinkHint", "Get a code here, then enter it on your other device within 5 minutes."), 14, Dim));
                 if (s.controller) body.Add(Btn(Localization.Extra("mpPanelGetCode", "Get a link code"), () => Send("/link"), "squad-button--accept"));
+                }
             }
+            if (!s.characterLinkRestricted)
+            {
             Section(Localization.Extra("mpPanelLinkHere", "Use another device's profile here"));
             var row = Row();
             row.Add(Field(Localization.Extra("mpPanelCode", "Code"), linkText, 6, 140, v => linkText = v.UiCaps()));
@@ -295,6 +350,8 @@ namespace GoF2Remake.UI
             row.Add(f);
             row.Add(Btn(Localization.Extra("mpPanelLink", "Link"), () => Send($"/link {linkText.Trim()}{(force ? " force" : "")}"), "squad-button--accept"));
             body.Add(row);
+            }
+            else body.Add(Text("Device linking is currently unavailable for accounts with additional characters.", 14, Dim));
             if (!s.guest && s.role < NetModeration.Master)
             {
                 Section(Localization.Extra("mpPanelClaimServer", "Claim this server"));
@@ -305,6 +362,96 @@ namespace GoF2Remake.UI
                 body.Add(claim);
             }
         }
+
+
+
+
+
+        public static bool NativeCharacterDeletion => true;
+        string deletingCharacterId;
+        void BuildCharacterSlots(NetPanel.State profile)
+        {
+            if (profile.characterSlots == null || profile.characterSlots.Count == 0) return;
+            Section("Characters");
+            body.Add(Text(NetGame.PersistentHost && NetGame.IsServer
+                ? "Select a character while docked, then end hosting normally and host the same persistent world again. Empty slots create a new pilot with a new race and portrait."
+                : "Select a character while docked, then disconnect normally and rejoin. Empty slots create a new pilot with a new race and portrait.", 14, Dim));
+            foreach (var slot in profile.characterSlots)
+            {
+                var row = Row();
+                string raceName = slot.exists ? "Race not selected" : "Empty slot";
+                if (!string.IsNullOrEmpty(slot.race))
+                    raceName = PlayerIdentity.TryResolveRace(slot.race, out int race)
+                        ? (ModRefs.RaceWords.FirstOrDefault(entry => entry.race == race).name ?? ModRaces.Name(race))
+                        : slot.race;
+                string status = (slot.playing ? " · Playing" : "") + (slot.selected ? " · Next login" : "");
+                row.Add(Text($"Slot {slot.slot}: {raceName}{status}", 16, Color.white));
+                int number = slot.slot;
+                var select = Btn(slot.exists ? "Select" : "Create", () => Send($"/character {number}"), "squad-button--accept");
+                select.SetEnabled(profile.controller && !slot.selected);
+                row.Add(select);
+                string deletionBlock = !profile.controller ? "Take control of your profile before deleting a character."
+                    : slot.playing ? "Switch to another character and reconnect before deleting this one."
+                    : slot.deletionBlock;
+                bool canDelete = string.IsNullOrEmpty(deletionBlock);
+                if (slot.exists && !string.IsNullOrEmpty(slot.characterId))
+                {
+                    string id = slot.characterId;
+                    var delete = Btn("Delete", () => { deletingCharacterId = id; Rebuild(); }, "squad-button--leave");
+                    delete.SetEnabled(canDelete);
+                    delete.tooltip = canDelete ? "Permanently delete this character." : deletionBlock;
+                    row.Add(delete);
+                }
+                body.Add(row);
+                if (slot.exists && !canDelete)
+                    body.Add(Text($"Slot {number} cannot be deleted: {deletionBlock}", 14, Bad));
+                if (slot.exists && deletingCharacterId == slot.characterId && !string.IsNullOrEmpty(deletingCharacterId))
+                {
+                    body.Add(Text($"Delete slot {number}? All character progression, ships, cargo and credits will be lost. This cannot be undone.", 16, Bad));
+                    var confirm = Row();
+                    var no = Btn("No", () => { deletingCharacterId = null; Rebuild(); }, "squad-button--accept");
+                    confirm.Add(no);
+                    var yes = Btn("Yes", () =>
+                    {
+                        deletingCharacterId = null;
+                        Send($"/character delete {number} {slot.characterId}");
+                        Rebuild();
+                    }, "squad-button--leave");
+                    yes.SetEnabled(canDelete);
+                    confirm.Add(yes);
+                    body.Add(confirm);
+                    no.schedule.Execute(() => no.Focus()).ExecuteLater(2);
+                }
+            }
+        }
+
+        void BuildPlayerIdentity(NetPanel.State profile)
+        {
+            Section("Pilot identity (permanent)");
+            if (!PlayerIdentity.IsComplete(profile.playerRace, profile.playerPortrait))
+            {
+                body.Add(Text("Identity setup must be completed when joining the server.", 15, Bad));
+                return;
+            }
+            if (!PlayerIdentity.TryResolveRace(profile.playerRace, out int race))
+            {
+                body.Add(Text("Saved race: " + profile.playerRace + " (currently unavailable)", 15, Dim));
+                return;
+            }
+            string name = ModRefs.RaceWords.FirstOrDefault(entry => entry.race == race).name ?? ModRaces.Name(race);
+            body.Add(Text(name, 16, Color.white));
+            if (PlayerIdentity.TryResolvePortrait(race, profile.playerPortrait, out var parts, out var character))
+            {
+                var preview = new VisualElement();
+                preview.AddToClassList("profile-portrait");
+                if (character == null) Portrait.Show(preview, parts, false);
+                else Portrait.ShowCharacter(preview, character, false);
+                body.Add(preview);
+            }
+            else body.Add(Text("Saved portrait unavailable with the current mods.", 15, Dim));
+            body.Add(Text("Race and portrait cannot be changed.", 14, Dim));
+        }
+
         /// <summary>Admins: the server's settings, each with its field (or switch) and Save; saved on the server and kept
         /// after a restart (the command line's own options win at a start: said beside them).</summary>
         void BuildSettings(NetPanel.State s)

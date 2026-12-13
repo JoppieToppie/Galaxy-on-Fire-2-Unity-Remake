@@ -61,7 +61,7 @@ namespace GoF2Remake.Multiplayer
         /// <summary>Sends 'm' to the squadmates: new (their mission becomes it) or an update of theirs.</summary>
         public static void Share(FreelanceMission m, bool isNew)
         {
-            if (!Squad || !Held(m)) return;
+            if (!InSession || !Held(m)) return;
             NetState.Instance.ShareMissionRpc(JsonUtility.ToJson(m), isNew);
         }
 
@@ -182,10 +182,15 @@ namespace GoF2Remake.Multiplayer
         /// <summary>Freelance.Succeed: this player's share of 'pay' (all of it solo); the squadmates get theirs.</summary>
         public static int SplitReward(FreelanceMission m, int pay)
         {
-            if (!Squad || !Held(m)) return pay;
-            int share = pay / Mathf.Max(1, NetSquad.Members().Count);   // an equal share for every member
+            if (!InSession || !Held(m)) return pay;
+            int share = Squad ? pay / Mathf.Max(1, NetSquad.Members().Count) : pay;   // an equal share for every member
             NetState.Instance.MissionResultRpc(m.netId, Success, share);
             return share;
+        }
+
+        public static void CompleteEmergencySupply(FreelanceMission mission)
+        {
+            if (InSession && Held(mission)) NetState.Instance.MissionResultRpc(mission.netId, Success, 0);
         }
 
         /// <summary>Freelance.Fail: failed for the squad; a lost Challenge's wager is shared like the reward. Returns this
@@ -203,7 +208,25 @@ namespace GoF2Remake.Multiplayer
         internal static void OnRefused(long netId, string reason)
         {
             NetChat.Notice(reason);
-            if (Freelance.Active && Freelance.Mission.netId == netId) Freelance.Discard();
+            if (Freelance.Active && Freelance.Mission.netId == netId)
+            {
+                var refused = Freelance.Mission;
+                if (refused.dynamicPurchase || refused.activityPirate != 0 || refused.activityResponse != null)
+                {
+                    Session.Credits += Freelance.UpFrontCost(refused);
+                    var stock = Session.RecentStations.Find(s => s.station == refused.clientStation);
+                    var agent = stock?.agents.Find(a => a != null && a.accepted && a.name == refused.clientName &&
+                        (refused.activityResponse != null ? a.mission?.activityResponse?.id == refused.activityResponse.id :
+                         refused.dynamicPurchase ? a.mission?.dynamicPurchase == true :
+                         a.mission?.activityPirate == refused.activityPirate));
+                    if (agent != null)
+                    {
+                        agent.accepted = false;
+                        agent.mission = AgentGenerator.CreateMission(NetGame.Db, agent, refused.clientStation, agent.offer == AgentOffer.Purchase);
+                    }
+                }
+                Freelance.Discard();
+            }
         }
 
         /// <summary>The Missions window's Discard: in a squad it ends the mission for everyone.</summary>
@@ -239,7 +262,7 @@ namespace GoF2Remake.Multiplayer
             bool shown = ResultView != null && ResultView(result, share, from);   // the dialog, before the mission goes
             if (result == Success)
             {
-                Standing.ApplyDelict(m.clientRace, -5);   // Standing::applyMissionCompleted
+                Standing.ApplyDelict(m.CommissioningRace, -5);   // Standing::applyMissionCompleted
                 Session.FreelanceCompleted++;
                 Session.Credits += share;
                 Career.Note(Deed.SquadMission);

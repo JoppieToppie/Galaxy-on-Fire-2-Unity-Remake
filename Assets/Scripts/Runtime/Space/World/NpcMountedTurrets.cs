@@ -25,6 +25,7 @@ namespace GoF2Remake.World
             public TurretCore core;
             public TurretTargeting picking;
             public AudioClip shot;
+            public int slot;
             public bool collector;
         }
 
@@ -56,7 +57,7 @@ namespace GoF2Remake.World
                 if (core == null) continue;
                 core.Host = ship.transform;   // no shots through its own ship (LineOfFire)
                 set ??= new NpcMountedTurrets(ship);
-                var t = new Mounted { core = core, collector = item.categoryId == 35, shot = fx != null && fx.shot != null ? fx.Shot : null };
+                var t = new Mounted { slot = m, core = core, collector = item.categoryId == 35, shot = fx != null && fx.shot != null ? fx.Shot : null };
                 set.turrets.Add(t);
                 set.Items.Add(item.index);
                 if (!core.Valid || core.Gun == null) continue;
@@ -68,6 +69,8 @@ namespace GoF2Remake.World
                 ship.ExtraGuns.Add(gun);   // multiplayer: the other players see its shots
                 t.picking = new TurretTargeting(TurretTargeting.Rule.Timed, item.Attr(109) > 0 ? item.Attr(109) : RangeUnits)
                 {
+                    accelerationLead = true,
+                    Sensor = ship.Detects,
                     // no aiming at a cloaked target; a wingman's (a crew pilot's turrets, Data.Crew) at what is hostile to the
                     // player, as the player's own turrets
                     Candidate = e => e != null && e.Targetable && !e.cloaked
@@ -87,12 +90,13 @@ namespace GoF2Remake.World
                 if (!core.Valid || t.collector || core.Gun == null) continue;
                 core.SinceShotMs += dtMs;
                 Target target = null;
-                if (armed)
+                if (armed && ship.Target.TurretMount(t.slot)?.health != 0)
                 {
                     target = t.picking.Update(dtMs, enemies, ship.transform.position);
                     if (target != null && !target.cloaked)
                     {
-                        bool aligned = core.StepToward(t.picking.LeadPoint(target, core.GunPosition, core.Gun.speedUnitsPerMs, core.Gun.lifetimeMs), dtMs);
+                        bool aligned = core.StepToward(Settings.TurretLeadAim && core.Gun.isBeam ? TurretTargeting.CombatAimPoint(target, core.GunPosition) :
+                            t.picking.LeadPoint(target, core.GunPosition, core.Gun.speedUnitsPerMs, core.Gun.lifetimeMs), dtMs);
                         if (core.Aim.LimitHit) t.picking.LimitHit(dtMs);
                         else if (aligned && core.Fire(target) >= 0) Sfx.PlayAt(t.shot, core.GunPosition, 0.6f);
                         else if (aligned && core.Blocked) t.picking.LimitHit(dtMs);   // its own hull in the way: another target

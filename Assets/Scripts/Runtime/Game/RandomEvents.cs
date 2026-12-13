@@ -9,6 +9,8 @@
 // the player joins it (flies within JoinM of it or shoots one of its ships).
 
 using System.Collections.Generic;
+using System.Linq;
+using Newtonsoft.Json;
 using UnityEngine;
 
 namespace GoF2Remake.Data
@@ -31,8 +33,13 @@ namespace GoF2Remake.Data
 
         public sealed class Kind
         {
-            public int id;
+            [JsonIgnore] public int id;
             public string key, title, call, joined, won, lost;
+            public bool enabled = true;
+            public bool orbit = true;
+            internal string template;
+            internal ShipGroup[] ships;
+            internal Kind Copy() => (Kind)MemberwiseClone();
             /// <summary>Needs the Capital ship enhancements rule.</summary>
             public bool capital;
             /// <summary>The systems' races it happens in (null = any).</summary>
@@ -55,13 +62,21 @@ namespace GoF2Remake.Data
             public bool escape;
         }
 
+        internal sealed class ShipGroup
+        {
+            public int race, ship, count, side;
+            public string name;
+            public float spread, hull, guns;
+            public bool freighter;
+        }
+
         public const float WaveSeconds = 30f;
 
         static Kind K(string key, string title, string call, string joined, string won, string lost) =>
             new Kind { key = key, title = title, call = call, joined = joined, won = won, lost = lost };
 
-        /// <summary>The catalogue; an event's id is its place + 1 (saved nowhere, sent in ProxySpec: append only).</summary>
-        public static readonly Kind[] All =
+        /// <summary>Stock scenarios keep their original position-based IDs for network compatibility.</summary>
+        internal static readonly Kind[] BuiltIn =
         {
             Set(K("armada", "Pirate armada", "Mayday! A pirate-crewed carrier is hammering our battleship out past the station!",
                   "You joined the battle against the pirate armada.", "The pirate carrier is down. The armada is broken!",
@@ -121,11 +136,28 @@ namespace GoF2Remake.Data
 
         static RandomEvents()
         {
-            for (int i = 0; i < All.Length; i++) All[i].id = i + 1;
+            for (int i = 0; i < BuiltIn.Length; i++)
+            {
+                BuiltIn[i].id = i + 1;
+                BuiltIn[i].template = BuiltIn[i].key;
+            }
+            All = BuiltIn;
         }
 
-        public static Kind Get(int id) => id >= 1 && id <= All.Length ? All[id - 1] : null;
+        public static Kind[] All { get; private set; }
+        static Kind[] catalog = BuiltIn;
+
+        internal static void ReplaceCatalog(IEnumerable<Kind> kinds)
+        {
+            catalog = kinds.OrderBy(k => k.id).ToArray();
+            All = catalog.Where(k => k.enabled).ToArray();
+            Clear();
+        }
+
+        public static Kind Get(int id) => System.Array.Find(All, k => k.id == id);
+        internal static Kind Definition(string key) => System.Array.Find(catalog, k => k.key == key);
         public static Kind Get(string key) => System.Array.Find(All, k => k.key == key);
+        public static int DebugId(int index) => index >= 0 && index < All.Length ? All[index].id : 0;
 
         public static string Title(Kind k) => k == null ? "" : Localization.Extra("re_" + k.key, k.title);
         public static string Text(Kind k, string part, string english) => k == null || string.IsNullOrEmpty(english) ? "" : Localization.Extra("re_" + k.key + part, english);
@@ -151,7 +183,7 @@ namespace GoF2Remake.Data
         /// <summary>The kind fits the system (race, security, the story so far, the capital ship rule).</summary>
         public static bool Fits(Kind k, SystemData system, int sysRace)
         {
-            if (k == null || system == null) return false;
+            if (k == null || !k.orbit || system == null) return false;
             if (k.capital && !Settings.CapitalShips) return false;
             if (k.races != null && System.Array.IndexOf(k.races, sysRace) < 0) return false;
             if (!k.secure && system.securityLevel >= 3) return false;
@@ -165,7 +197,7 @@ namespace GoF2Remake.Data
         {
             if (!Rolls || !Allowed(station, system)) return null;
             var known = KnownAt(station);
-            if (known != null) return Get(known.kind);
+            if (known != null && Get(known.kind) is Kind seen && Fits(seen, system, sysRace)) return seen;
             if (rng.Next(Chance) != 0) return null;
             var fit = new List<Kind>();
             foreach (var k in All) if (Fits(k, system, sysRace)) fit.Add(k);

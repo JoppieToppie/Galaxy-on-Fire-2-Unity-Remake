@@ -34,6 +34,14 @@
       "type": "boolean",
       "description": "a bar mission (single player): once completed, no bar offers it again in this game (quest(name) then reads 2)"
     },
+    "races": {
+      "type": "array",
+      "items": {
+        "type": ["integer", "string"],
+        "description": "a stock race word, numeric stock race ID or mod_id:race"
+      },
+      "description": "allowed player races; omitted or empty: all. Every multiplayer participant must qualify."
+    },
     "reward": {
       "type": "integer",
       "minimum": 0,

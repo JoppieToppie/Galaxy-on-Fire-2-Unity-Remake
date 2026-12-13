@@ -12,6 +12,133 @@ namespace GoF2Remake.Multiplayer
 {
     public partial class NetState
     {
+        int cargoInspectionSequence;
+        System.Action<ItemStack> cargoInspectionReply;
+
+        internal void InspectSpoofedCargo(Flight.Target target, System.Action<ItemStack> reply)
+        {
+            if (!ProfilesOn || target == null) return;
+            foreach (var pilot in NetPlayer.All)
+            {
+                if (pilot == null || pilot.IsOwner || pilot.LocalTarget != target) continue;
+                cargoInspectionReply = reply;
+                InspectSpoofedCargoRpc(pilot.OwnerClientId, ++cargoInspectionSequence);
+                return;
+            }
+        }
+
+        [Rpc(SendTo.Server)]
+        void InspectSpoofedCargoRpc(ulong targetId, int sequence, RpcParams rpc = default)
+        {
+            ulong client = rpc.Receive.SenderClientId;
+            if (client == targetId || !NetRateLimit.Allow(client, NetRateLimit.Kind.CargoInspection)) return;
+            var scanner = NetSquad.Find(client);
+            var target = NetSquad.Find(targetId);
+            if (scanner == null || target == null || scanner.Observer || target.Observer || !scanner.InSpace || !target.InSpace ||
+                scanner.Hull <= 0f || target.Hull <= 0f || scanner.Station != target.Station ||
+                NetArena.IsArenaOrbit(scanner.Station) || target.CargoSpoofChance <= 0) return;
+
+            var scanProfile = NetProfiles.CargoScanProfile(client);
+            var db = NetGame.Db;
+            int best = 0, scannerId = -1;
+            foreach (var mount in scanProfile?.equipment ?? System.Linq.Enumerable.Empty<ItemStack>())
+            {
+                var item = mount != null ? db?.Item(mount.item) : null;
+                int chance = CargoSpoof.PenetrationOf(item);
+                if (chance <= best) continue;
+                float range = Mathf.Max(24000, item.Attr(Modding.ItemStats.ScannerRangeAttr)) * 0.05f;
+                if ((scanner.Position - target.Position).sqrMagnitude > range * range) continue;
+                best = chance;
+                scannerId = mount.item;
+            }
+            if (best == 0) return;
+            // A lock retry with the same scanner and target in this orbit does not grant another roll.
+            int roll = (int)((uint)System.HashCode.Combine(client, targetId, scanner.Station, scannerId) % 100u);
+            if (!CargoSpoof.Fools(best, roll)) return;
+
+            var targetProfile = NetProfiles.CargoScanProfile(targetId);
+            if (CargoSpoof.ChanceOf(db, targetProfile?.equipment) == 0) return;
+            long actual = CargoSpoof.Pack(CargoSpoof.HighestValue(db, targetProfile.cargo));
+            if (actual == 0 || actual == target.PublicCargoScan) return;
+            SpoofedCargoReadRpc(sequence, actual, RpcTarget.Single(client, RpcTargetUse.Temp));
+        }
+
+        [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
+        void SpoofedCargoReadRpc(int sequence, long packed, RpcParams rpc = default)
+        {
+            if (sequence != cargoInspectionSequence) return;
+            var reply = cargoInspectionReply;
+            cargoInspectionReply = null;
+            reply?.Invoke(CargoSpoof.Unpack(packed));
+        }
+
+        [Rpc(SendTo.Server)]
+        internal void RequestFreightRpc(int orbit, uint epoch, bool ships, bool wrecks, bool initial, RpcParams rpc = default)
+        {
+            ulong client = rpc.Receive.SenderClientId;
+            if (!Modding.ModAdvancedEconomy.PhysicalFreight || !NetRateLimit.Allow(client, NetRateLimit.Kind.FreightRequest) ||
+                !NetGuard.InOrbit(client, orbit) || NetArena.IsArenaOrbit(orbit)) return;
+            if (ships && RunnerOf(orbit)?.OwnerClientId == client)
+            {
+                var life = AdvancedEconomyLedger.LifeManifest(orbit);
+                if (life != null) LifeManifestRpc(orbit, epoch, life, RpcTarget.Single(client, RpcTargetUse.Temp));
+                var manifest = AdvancedEconomyLedger.FreightManifest(orbit);
+                if (manifest != null) FreightManifestRpc(orbit, epoch, initial, manifest, RpcTarget.Single(client, RpcTargetUse.Temp));
+            }
+            // Salvage remains visible to every player; do not rebuild it for every initial ship retry.
+            if (wrecks)
+            {
+                var manifest = AdvancedEconomyLedger.FreightWreckManifest(orbit);
+                if (manifest != null) FreightWreckManifestRpc(orbit, epoch, manifest, RpcTarget.Single(client, RpcTargetUse.Temp));
+            }
+        }
+
+        [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
+        void LifeManifestRpc(int orbit, uint epoch, string manifest, RpcParams rpc = default)
+        {
+            if (NetOrbit.Current?.Station == orbit) NetOrbit.Current.ReceiveLifeManifest(epoch, manifest);
+        }
+
+        [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
+        void FreightManifestRpc(int orbit, uint epoch, bool initial, string manifest, RpcParams rpc = default)
+        {
+            if (NetOrbit.Current?.Station == orbit) NetOrbit.Current.ReceiveFreightManifest(epoch, initial, manifest);
+        }
+
+        [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
+        void FreightWreckManifestRpc(int orbit, uint epoch, string manifest, RpcParams rpc = default)
+        {
+            if (NetOrbit.Current?.Station == orbit) NetOrbit.Current.ReceiveFreightWreckManifest(epoch, manifest);
+        }
+
+        [Rpc(SendTo.Server)]
+        internal void RequestFreightClaimRpc(int tag, ulong proxyId, int room, int sequence, RpcParams rpc = default)
+        {
+            ulong client = rpc.Receive.SenderClientId;
+            int amount = 0, item = -1;
+            var pilot = NetSquad.Find(client);
+            if (sequence > 0 && NetRateLimit.Allow(client, NetRateLimit.Kind.Claim) &&
+                NetProfiles.Controls(client) && pilot != null && pilot.InSpace && pilot.Hull > 0f &&
+                pilot.HasCurrentWreckClaimPose && !NetArena.IsArenaOrbit(pilot.Station) &&
+                (NetGame.PersistentHost && client == NetGame.LocalId || NetProfiles.ConsumeActionUpload(client, sequence)))
+            {
+                NetProxy proxy = null;
+                bool valid = proxyId == ulong.MaxValue;
+                if (!valid && NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(proxyId, out var obj))
+                {
+                    proxy = obj.GetComponent<NetProxy>();
+                    valid = proxy != null;
+                }
+                if (valid)
+                    amount = AdvancedEconomyLedger.ClaimFreight(pilot, NetProfiles.AccountOf(client), tag, proxy, room, out item);
+            }
+            FreightClaimResultRpc(sequence, item, amount, RpcTarget.Single(client, RpcTargetUse.Temp));
+        }
+
+        [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
+        void FreightClaimResultRpc(int sequence, int item, int amount, RpcParams rpc = default) =>
+            NetProfileClient.ApplyFreightClaim(sequence, item, amount);
+
         /// <summary>A player docked at 'station': the host's stock there (made now if it has none).</summary>
         [Rpc(SendTo.Server)]
         public void StockRequestRpc(int station, RpcParams rpc = default)
@@ -19,6 +146,7 @@ namespace GoF2Remake.Multiplayer
             ulong client = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Request) || !NetGuard.Station(station)) return;   // no lists for made-up stations
             StockRpc(station, NetStock.HostGet(station), RpcTarget.Single(client, RpcTargetUse.Temp));
+            SendNpcResponseOffers(client, station);
         }
         /// <summary>A player bought (-1, for 'price') or sold (+1) one unit of an item at 'station', docked there; a unit no
         /// longer there goes back.</summary>
@@ -33,6 +161,11 @@ namespace GoF2Remake.Multiplayer
                 NetRateLimit.Reject(client, $"a trade of {delta} x item {item} at {station}");
                 return;
             }
+            if (NetStock.HostManagedPricing(station, item))
+            {
+                NetRateLimit.Reject(client, "legacy stock RPC for a server-priced commodity");
+                return;
+            }
             int done = NetStock.HostItem(station, item, delta, out int vatUnits);
             NetAudit.Trade(client, station, item, delta < 0 ? -done : done, price);   // the money log: what was granted
             if (delta < 0 && done < -delta)
@@ -40,7 +173,59 @@ namespace GoF2Remake.Multiplayer
             if (delta < 0 && vatUnits > 0 && NetProfiles.Enabled) NetFactions.OnPurchase(client, station, item, price, vatUnits);   // a faction station's VAT
             if (delta > 0) NetWorld.OnSold(client, station, item, delta);   // an operation's delivery goal
             dirtyStock.Add(station);
+            if (done > 0 && Modding.ModAdvancedEconomy.At(station)?.ContainsKey(item) == true)
+                NetStock.AddSystemMarketRefreshes(dirtyStock);
         }
+        [Rpc(SendTo.Server)]
+        public void EconomyTradeRpc(int station, int item, int units, bool buy, long quote, int sequence, long request, RpcParams rpc = default)
+        {
+            ExecuteCommodityTrade(rpc.Receive.SenderClientId, station, item, units, buy, quote, sequence, request);
+        }
+
+        [Rpc(SendTo.Server)]
+        public void EconomyTradeCompactRpc(int station, int item, int units, bool buy, long quote, long request,
+            long revision, int ship, long balance, int cargo, int room, bool saleable, RpcParams rpc = default)
+        {
+            ExecuteCommodityTrade(rpc.Receive.SenderClientId, station, item, units, buy, quote, 0, request,
+                true, revision, ship, balance, cargo, room, saleable);
+        }
+
+        void ExecuteCommodityTrade(ulong client, int station, int item, int units, bool buy, long quote, int sequence, long request,
+            bool compact = false, long revision = 0, int ship = -1, long balance = 0, int cargo = 0, int room = 0, bool saleable = false)
+        {
+            int delta = 0; long credits = 0;
+            bool needsUpload = false;
+            string result = "Invalid or rate-limited commodity trade.";
+            if (NetRateLimit.Allow(client, NetRateLimit.Kind.Trade) && NetGuard.Station(station) &&
+                NetGuard.Item(item) && NetGuard.DockedAt(client, station) && units >= 1 && units <= 500 &&
+                NetStock.HostManagedPricing(station, item) && NetProfiles.BeginCommodityRequest(client, request))
+            {
+                var baseline = compact ? NetProfiles.CheckTradeBaseline(client, item, revision, ship, balance, cargo, room, saleable)
+                    : NetProfiles.TradeBaseline.Match;
+                if (baseline == NetProfiles.TradeBaseline.Match)
+                {
+                    result = NetStock.HostPricedTrade(client, station, item, units, buy, quote, sequence, out delta, out credits,
+                        compactValidated: compact);
+                    dirtyStock.Add(station);
+                    if (delta != 0)
+                    {
+                        RecordSupplyTrade(client, station, item, -delta);
+                        NetStock.AddSystemMarketRefreshes(dirtyStock);
+                    }
+                }
+                else
+                {
+                    needsUpload = baseline == NetProfiles.TradeBaseline.NeedsUpload;
+                    result = needsUpload ? "Profile changes need synchronization before this trade." : "Profile update pending. Try the trade again shortly.";
+                }
+            }
+            EconomyTradeResultRpc(station, item, delta, credits, result, request, needsUpload, RpcTarget.Single(client, RpcTargetUse.Temp));
+        }
+
+        [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
+        void EconomyTradeResultRpc(int station, int item, int delta, long credits, string result, long request, bool needsUpload, RpcParams rpc = default) =>
+            NetStock.PriceTradeResult(station, item, delta, credits, result, request, needsUpload);
+
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
         void ItemRefusedRpc(int station, int item, int price, int count, RpcParams rpc = default) => NetStock.ItemRefused(station, item, price, count);
         /// <summary>A player docked at 'station' wants the dealer's ship 'ship': theirs if it is still there (then off the list).</summary>
@@ -91,10 +276,14 @@ namespace GoF2Remake.Multiplayer
         /// <summary>Host: the stock of 'station' for every player docked there.</summary>
         internal void BroadcastStock(int station)
         {
-            string text = NetStock.HostGet(station);
+            string text = null;
             foreach (var p in NetPlayer.All)
                 if (p != null && p.IsSpawned && p.InHangar && p.Station == station)
+                {
+                    // Build the shared payload only if a player is actually docked here.
+                    text ??= NetStock.HostGet(station);
                     StockRpc(station, text, RpcTarget.Single(p.OwnerClientId, RpcTargetUse.Temp));
+                }
         }
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
         void StockRpc(int station, string text, RpcParams rpc = default) => NetStock.Apply(station, text);
@@ -172,6 +361,7 @@ namespace GoF2Remake.Multiplayer
             var oldHits = new List<(ulong, ulong)>();
             foreach (var kv in hits) if (now - kv.Value > 60f) oldHits.Add(kv.Key);
             foreach (var k in oldHits) hits.Remove(k);
+            PruneBountyCombat(now);
             var oldInvites = new List<(ulong, ulong)>();
             foreach (var kv in invites) if (now - kv.Value > NetSquad.InviteSeconds + InviteGraceSeconds) oldInvites.Add(kv.Key);
             foreach (var k in oldInvites) invites.Remove(k);

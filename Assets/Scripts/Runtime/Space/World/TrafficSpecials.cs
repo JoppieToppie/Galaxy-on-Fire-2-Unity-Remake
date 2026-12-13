@@ -51,6 +51,12 @@ namespace GoF2Remake.World
         {
             if (ship != null && ship.Spec.modBlueprint >= 0)
             {
+                if (Blueprints.IsRestricted(ship.Spec.modBlueprint))
+                {
+                    ship.DockingType = 0;
+                    GameHooks.FlightMessage?.Invoke(Localization.Extra("bpRestricted", "This blueprint is unavailable in this multiplayer session."));
+                    return;
+                }
                 // Remake mods: a derelict's blueprint is learnt at once, like the hidden blueprints' (players' feedback,
                 // 2026-11-13: it was a data crate to pull in, which needs a tractor beam; #242: players didn't know to).
                 ship.DockingType = 0;
@@ -78,6 +84,11 @@ namespace GoF2Remake.World
             int k = ship != null ? ship.Spec.hiddenBlueprint : -1;
             if (k < 0 || k >= TrafficPlan.HiddenBlueprints.Length || (Session.HiddenBlueprintsFound & (1 << k)) != 0) return;
             Session.HiddenBlueprintsFound |= 1 << k;
+            if (Blueprints.IsRestricted(TrafficPlan.HiddenBlueprints[k].blueprint))
+            {
+                ship.DockingType = 0;
+                return;
+            }
             Blueprints.Unlock(TrafficPlan.HiddenBlueprints[k].blueprint);
             ship.DockingType = 0;
             QueueLine(3156 + k, 0, $"BLUEPRINT_RECOVERED_{k}");
@@ -111,7 +122,11 @@ namespace GoF2Remake.World
                 damageAfterSurrender = 0;
                 WantedBoard.OnSurrender(db, w.index, StationIndex);
             }
-            if (w != null && WantedHunt.On && !wantedSurrendered && wantedShip.alwaysEnemy) { UpdateWantedEscape(w); UpdateWantedChatter(w); }
+            if (w != null && !wantedSurrendered && wantedShip.alwaysEnemy)
+            {
+                if (WantedHunt.On) UpdateWantedEscape(w);
+                if (WantedHunt.CombatRadioOn) UpdateWantedChatter(w);
+            }
         }
         /// <summary>Remake option "Reworked Most Wanted" (Data.WantedHunt): the criminal talks on the radio in the fight, by its
         /// personality, paced like a person (WantedHunt.FightRadio: a few lines a fight, long uneven pauses, never over other
@@ -237,7 +252,7 @@ namespace GoF2Remake.World
             if (reward > 0) BountyCollected?.Invoke(reward);
             WantedRadio();
             // remake option "Reworked Most Wanted": its last words by its personality (not the storyline pair's)
-            if (WantedHunt.On && !WantedBoard.IsStoryline(w.index) && WantedHunt.Say(w, WantedHunt.Line.Last) is string last)
+            if (WantedHunt.CombatRadioOn && !WantedBoard.IsStoryline(w.index) && WantedHunt.Say(w, WantedHunt.Line.Last) is string last)
                 chatterQueue.Enqueue(CriminalSays(w, last, null));
             WantedLine(3151 + UnityEngine.Random.Range(0, 5), -1, w);   // Level::killWanted: "a job well done"
         }
@@ -314,7 +329,7 @@ namespace GoF2Remake.World
             foreach (var s in Ships)
             {
                 if (!s.Gone || s.Spec.eventTag != 0) continue;   // an event's ships never come back by themselves (remake)
-                if (s.Spec.group == NpcGroup.Local && s.Spec.wantedIndex < 0) { s.Revive(StationPosition); continue; }   // not the criminal
+                if (s.Spec.group == NpcGroup.Local && s.Spec.wantedIndex < 0 && !LifeReplacedPatrols.Contains(s)) { s.Revive(StationPosition); continue; }   // not the criminal
                 if (s.Spec.group == NpcGroup.Raider && deadRaiders > 1 && raiderWaves < 2 && Player != null
                     && (s.Race == Standing.Void || Security == 0 || (Security == 1 && raidersRespawned <= 2)))
                 {

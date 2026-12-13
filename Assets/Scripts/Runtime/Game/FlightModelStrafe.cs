@@ -13,7 +13,7 @@ namespace GoF2Remake.Flight
         public void Strafe(int dir, float dtMs)
         {
             StrafeVelocity = strafeRamp * dir * Mathf.Min(EffectiveHandling * R.strafeHandlingFactor, R.strafeMaxSpeed) * SideScale * Style.strafeScale;
-            strafeRamp = Mathf.Min(strafeRamp * Mathf.Pow(R.strafeRampGrowth, dtMs / StrafeFrameMs * Inertia), 1f);
+            strafeRamp = Mathf.Min(strafeRamp * Mathf.Pow(R.strafeRampGrowth, dtMs / StrafeFrameMs * Inertia * HandlingAccelerationUpgradeScale), 1f);
         }
         /// <summary>handleShip: while |v| &gt; 0.01 the ship moves v * dt sideways and v drops x0.7 an original frame;
         /// below it the ramp resets to 0.1. Returns this frame's sideways move in units.</summary>
@@ -186,8 +186,8 @@ namespace GoF2Remake.Flight
             }
 
             // ---- no input: rates drain linearly back to zero (uses base H, not the cargo-reduced one)
-            if (!yawInput) YawRate = Mathf.MoveTowards(YawRate, 0f, dtMs * Handling / R.turnDecayDivisor * Inertia * Style.turnScale * Style.yawAccelScale);
-            if (!pitchInput) PitchRate = Mathf.MoveTowards(PitchRate, 0f, dtMs * Handling / R.turnDecayDivisor * Inertia * Style.turnScale * Style.pitchAccelScale);
+            if (!yawInput) YawRate = Mathf.MoveTowards(YawRate, 0f, dtMs * Handling / R.turnDecayDivisor * Inertia * Style.turnScale * Style.yawAccelScale * HandlingResponseUpgradeScale);
+            if (!pitchInput) PitchRate = Mathf.MoveTowards(PitchRate, 0f, dtMs * Handling / R.turnDecayDivisor * Inertia * Style.turnScale * Style.pitchAccelScale * HandlingResponseUpgradeScale);
 
             // ---- movement -------------------------------------------------------------------------
             float forward = dtMs * StepMoveSpeed(dtMs);
@@ -265,7 +265,7 @@ namespace GoF2Remake.Flight
             float target = (int)(raw / R.turnRateDivisor) * TurnScale * Style.turnScale * axisRateScale;   // remake debug: a heavy hull's lower top rate (Mass); a mod's turn bonus
             float denom = (R.turnRampBase - Sensitivity * sensitivityScale) * R.turnRampScale;
             if (denom < 1f) denom = 1f; // guard against extreme sensitivity values
-            float step = dtMs * he / denom * Inertia * Style.turnScale * axisAccelScale;   // the same time to the (scaled) top rate
+            float step = dtMs * he / denom * Inertia * Style.turnScale * axisAccelScale * HandlingResponseUpgradeScale;   // the same time to the (scaled) top rate
 
             // The original only accelerates toward the target in the input's direction and never slows an
             // over-target rate while the direction is held. That was fine for its digital input (the target is
@@ -310,7 +310,7 @@ namespace GoF2Remake.Flight
             levelSide = side;
 
             float dir = lean > 0f ? 1f : -1f; // roll so that the lean shrinks
-            return dir * rate * Style.rollTurnScale * Mathf.Min(dtMs, LevelMaxDtMs);
+            return dir * rate * Style.rollTurnScale * HandlingTurnUpgradeScale * Mathf.Min(dtMs, LevelMaxDtMs);
         }
         /// <summary>The boost timer alone, for frames another component moves the ship (ShipController.externalControl).</summary>
         public void TickBoost(float dtMs) => UpdateBoost(dtMs);

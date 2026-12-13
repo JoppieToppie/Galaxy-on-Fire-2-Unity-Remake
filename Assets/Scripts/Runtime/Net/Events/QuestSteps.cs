@@ -266,8 +266,8 @@ namespace GoF2Remake.Events
         public static readonly List<QuestStepType> Types = new List<QuestStepType>
         {
             // ---- story ----
-            Custom("dialog", "story", "Conversation", "Pages with portraits, like the story's", Who()),
-            Custom("radio", "story", "Radio call", "A call in the flight HUD", Who()),
+            Custom("dialog", "story", "Conversation", "Pages with portraits; player uses each reader's selected portrait and pilot name. Text: %player%, %player_race%.", Who()),
+            Custom("radio", "story", "Radio call", "A call in the flight HUD; player uses the reader\u0027s selected portrait and pilot name.", Who()),
             Custom("objective", "story", "Objective", "The Missions window's line and the target on the map"),
             Plain("title", "story", "Title", "Big text on the screen", r =>
             {

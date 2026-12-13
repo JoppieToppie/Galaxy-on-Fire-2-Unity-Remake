@@ -137,6 +137,7 @@ namespace GoF2Remake.Events
             var compiled = Compile(text, out string compileError);
             if (compiled == null) return string.Format(X("mpEventError", "{0}: {1}"), name, compileError);
             var info = Info(compiled);
+            if (!info.AllowsPilot(0)) return "This quest is not available to your selected race.";
             var record = new GraphQuestState { name = name, kind = GraphQuestState.KindQuest, title = info.title };
             Session.GraphQuests.Add(record);
             string answer = Start(name, text, from, LocalPilot.Instance, new Dictionary<string, double>(), new HashSet<ulong> { 0 }, -1, record);
@@ -184,6 +185,7 @@ namespace GoF2Remake.Events
             if (!EventHost.Local || RestorePending) return;
             foreach (var info in QuestGraphs())
             {
+                if (!info.AllowsPilot(0)) continue;
                 if (Session.GraphQuestsDone.Contains(info.name) || UnderWay(info.name)) continue;
                 bool again = Session.GraphQuestRepeats.TryGetValue(info.name, out float readyAt);
                 if (again && Session.PlaySeconds < readyAt) continue;
@@ -214,6 +216,16 @@ namespace GoF2Remake.Events
         /// <summary>Remake (mods: Modding.ModUnlocks): a condition in the events' expression language outside any event, for
         /// this game (the quests' "Starts when" words: campaign, credits, rank, visited(...), quest(...), option(...), won(...),
         /// systemsvisited...). Empty = true; nonzero = true; a bad expression is false with 'error'.</summary>
+        public static bool ProgressionCondition(string expression, Func<string, string, double> read, out string error)
+        {
+            error = null;
+            if (string.IsNullOrWhiteSpace(expression)) return true;
+            if (expression.Trim().Equals("never", StringComparison.OrdinalIgnoreCase)) return false;
+            if (expression.Length > 512) { error = "Mission requirement too long."; return false; }
+            try { return EventRun.ProgressionProbe(expression, read); }
+            catch (Exception e) { error = e.Message; return false; }
+        }
+
         public static bool Condition(string expression, out string error)
         {
             error = null;

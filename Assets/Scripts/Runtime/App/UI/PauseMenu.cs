@@ -23,7 +23,7 @@ namespace GoF2Remake.UI
 {
     public partial class PauseMenu
     {
-        enum Page { Main, Missions, Cargo, Jettison, Options, Quit, Photo, Choice, Debug, Report, ReportBusy, ReportDone, Recording }
+        enum Page { Main, Missions, Cargo, Jettison, Options, Quit, Photo, Choice, Debug, Report, ReportBusy, ReportDone, Handbook, Recording }
 
         bool MovieAvailable => OpenMovie != null && MovieMode.Available(level);
 

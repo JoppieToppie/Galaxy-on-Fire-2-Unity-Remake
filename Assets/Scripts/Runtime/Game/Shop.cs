@@ -108,7 +108,9 @@ namespace GoF2Remake.Data
 
         /// <summary>Remake: the item is the base game's Khador Slipstream and Options > Gameplay "Khador Slipstream" is off
         /// (Settings.KhadorSlipstream): it stays in the hold and on the ship, but does nothing.</summary>
-        public static bool SlipstreamOff(int item) => item >= 0 && !Settings.KhadorSlipstream && item == Modding.ModContent.ItemIndexOf(SlipstreamKey);
+        public static bool SlipstreamOff(int item) =>
+            item >= 0 && item == Modding.ModContent.ItemIndexOf(SlipstreamKey) &&
+            (!Settings.KhadorSlipstream || !Modding.ModContent.ItemAvailableFor(item, "equipment"));
 
         /// <summary>Remake: the base game's Ka'ruuk stasis cradle (Modding "Base content").</summary>
         public const string CradleKey = "gof2:karuuk";
@@ -243,9 +245,23 @@ namespace GoF2Remake.Data
         /// <summary>One ship's hold: its cargo with 'cargoMods' hold upgrades and the compression mounted in 'equipment'.</summary>
         public static int ShipCargo(Database db, int ship, int cargoMods, List<ItemStack> equipment)
         {
-            int b = Modding.KitRules.Cargo(db.Ship(ship), 0) + 30 * cargoMods, pct = 0;   // a kit ship's build too
-            foreach (var e in equipment) { var it = db.Item(e.item); if (it != null && it.categoryId == 12) pct += it.Attr(22); }
-            return b + (int)(b * pct / 100f);
+            return CargoCapacity(db, Modding.KitRules.Cargo(db.Ship(ship), 0), cargoMods, equipment);
+        }
+
+        public static int CargoCapacity(Database db, int hullCargo, int upgradeLevel, IReadOnlyList<ItemStack> equipment)
+        {
+            long basis = System.Math.Max(0, hullCargo) + 30L * System.Math.Max(0, upgradeLevel);
+            long compression = 0;
+            if (equipment != null)
+                foreach (var stack in equipment)
+                {
+                    if (stack == null) continue;
+                    var item = db.Item(stack.item);
+                    if (item != null && item.categoryId == 12) compression += item.Attr(22);
+                }
+
+            double capacity = basis + System.Math.Truncate(basis * (double)compression / 100);
+            return (int)System.Math.Clamp(capacity, 0, int.MaxValue);
         }
 
         public static int FreeCargo(Database db) => MaxLoad(db) - CargoLoad();
@@ -318,10 +334,18 @@ namespace GoF2Remake.Data
         /// +- 2 % comes from java.util.Random(station x 10007 + item), the same for an item at a station whatever list it is
         /// in. Single player keeps the original's prices (Reference/tools/shop/prices.py; a docking's prices are pinned
         /// there, Hangar.PinPrices).</summary>
-        public static int[] PriceList(Database db, int station, IList<int> items)
+        public static int[] PriceList(Database db, int station, IList<int> items) =>
+            PriceList(db, station, items, false);
+
+        // Advanced economy: the same deterministic underlying item price at every orbit in a system,
+        // including single-player. Vanilla price lists keep their original station-dependent behavior.
+        public static int SystemItemPrice(Database db, int station, int item) =>
+            PriceList(db, station, new[] { item }, true)[0];
+
+        static int[] PriceList(Database db, int station, IList<int> items, bool systemMarket)
         {
             int system = SystemOf(db, station);
-            var rnd = NetSession.Active ? null : new JavaRandom(station);
+            var rnd = NetSession.Active || systemMarket ? null : new JavaRandom(station);
             var prices = new int[items.Count];
             for (int n = 0; n < items.Count; n++)
             {
@@ -338,7 +362,7 @@ namespace GoF2Remake.Data
                 if (!(f < 1f)) f = 1f;
                 int b = it.minPrice + (int)(f * (it.maxPrice - it.minPrice));
                 int d = Mathf.Max(1, (int)(b * 0.02f));
-                prices[n] = b - d + (rnd ?? new JavaRandom(station * 10007L + items[n])).NextInt(2 * d + 1);
+                prices[n] = b - d + (rnd ?? new JavaRandom((systemMarket ? system : station) * 10007L + items[n])).NextInt(2 * d + 1);
             }
             return prices;
         }
@@ -397,6 +421,15 @@ namespace GoF2Remake.Data
             if (stock.agents == null || stock.agents.Count == 0) stock.agents = AgentGenerator.CreateAgents(db, station);
             // An evacuated supernova station's lounge is empty (AgentGenerator.CreateAgents): visitors a save kept from before go.
             if (InSupernovaSystem(SystemOf(db, station), station)) stock.agents.Clear();
+            if (UsesPlayerMarketplace(station))
+            {
+                stock.items = new List<ItemStack>();
+                stock.ships = new List<int>();
+                stock.PruneShipMods();
+                stock.agents.RemoveAll(agent => AgentGenerator.IsMerchantOffer(agent.offer));
+                Freelance.OnEnterStation(stock);   // private mission documents, outside the marketplace catalogue
+                return stock;
+            }
             AgentGenerator.RefreshKaamoMechanics(db, station, stock.agents);
             AgentGenerator.AddNamedSellers(db, station, stock.agents);
             Valkyrie.SeatCorny(station, stock.agents);
@@ -410,17 +443,23 @@ namespace GoF2Remake.Data
             }
             Freelance.OnEnterStation(stock);
             GameHooks.StockEntered?.Invoke(stock);   // multiplayer: the stock everyone shares replaces it
+            // Filter after shared stock substitution too, not only locally generated stock.
+            if (!KaamoClub.StorageAt(station))  // the club's inventory is the player's own storage, not shop stock
+                stock.items?.RemoveAll(row => !Modding.ModContent.ItemAvailableFor(row.item, "shops"));
             return stock;
         }
+
+        public static bool UsesPlayerMarketplace(int station) => GameHooks.IsPlayerStation?.Invoke(station) == true;
 
         /// <summary>Generator::getItemBuyList 0xa05c4 (see shop.md 4.3).</summary>
         /// <summary>The station's stock (getItemBuyList); remake mods: a campaign with only mods' items drops the rest.</summary>
         public static List<ItemStack> GenerateItems(Database db, int station)
         {
+            if (UsesPlayerMarketplace(station)) return new List<ItemStack>();
             var list = GenerateItemsOriginal(db, station);
             int security = GalaxyMap.SecurityOf(db.Systems.Find(x => x.index == SystemOf(db, station)));
             list.RemoveAll(s => !Modding.ModCampaigns.ItemAllowed(db, s.item) || !Modding.ModUnlocks.ItemAvailable(s.item)
-                                || NotInSession(db, s.item)
+                                || !Modding.ModContent.ItemAvailableFor(s.item, "shops") || NotInSession(db, s.item)
                                 || (!CargoSpoof.SoldAt(security) && CargoSpoof.IsSpoofer(db.Item(s.item))));   // remake: spoofers only in Dangerous systems
             return list;
         }
@@ -549,6 +588,7 @@ namespace GoF2Remake.Data
         /// <summary>The station's dealer ships (getShipBuyList); remake mods: a campaign with only mods' ships drops the rest.</summary>
         public static List<int> GenerateShips(Database db, int station)
         {
+            if (UsesPlayerMarketplace(station)) return new List<int>();
             var ships = GenerateShipsOriginal(db, station);
             Modding.ModMedals.AddShips(station, ships);   // remake mods: ships the mods' medals put on sale
             ships.RemoveAll(s => !Modding.ModCampaigns.ShipAllowed(s) || !Modding.ModUnlocks.ShipAvailable(s));

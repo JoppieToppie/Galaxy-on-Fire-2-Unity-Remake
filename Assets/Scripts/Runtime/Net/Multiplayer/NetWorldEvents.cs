@@ -34,11 +34,11 @@ namespace GoF2Remake.Multiplayer
             save.nextSkirmish = now + save.skirmishHours * 3600.0;
             dirty = true;
             if (save.events.Any(e => e.state <= 1 && !e.climax && e.key != NemesisKey)) return;   // one skirmish at a time (a nemesis waits beside them)
-            var def = WorldDefs.Pick(WorldDefs.Events.Where(d => d.weight > 0).ToList(), d => d.weight, rng);
+            var def = WorldDefs.Pick(WorldDefs.Events.Where(d => d.weight > 0 && WorldDefs.CanRun(d)).ToList(), d => d.weight, rng);
             if (def == null) return;
             int station = PickStation();
-            if (save.hasOp && save.op.station == station) return;
-            NewEvent(def, station, now + AnnounceSeconds, false);
+            if (OpDef != null && save.op.station == station) return;
+            NewEvent(def, station, now + Modding.ModContent.WorldRules.skirmishAnnouncementMinutes * 60.0, false);
         }
 
         static void TickEvents(double now, float dt)
@@ -47,10 +47,19 @@ namespace GoF2Remake.Multiplayer
             {
                 var e = save.events[i];
                 var def = WorldDefs.Event(e.key);
-                if (def == null) { save.events.RemoveAt(i); dirty = true; continue; }
+                if (def == null)
+                {
+                    CancelEvent(i, e, now);
+                    continue;
+                }
                 if (e.state >= 2)
                 {
                     if (now > e.end + KeepEndedSeconds) { save.events.RemoveAt(i); dirty = true; }
+                    continue;
+                }
+                if (!WorldDefs.CanRun(def))
+                {
+                    CancelEvent(i, e, now);
                     continue;
                 }
                 if (e.state == 0)
@@ -62,6 +71,14 @@ namespace GoF2Remake.Multiplayer
                 }
                 RunEvent(e, def, now, dt);
             }
+        }
+
+        static void CancelEvent(int index, WorldEventState e, double now)
+        {
+            save.events.RemoveAt(index);
+            if (!Modding.ModContent.WorldOperationsDisabled && e.climax && save.hasOp && save.op.climaxEvent == e.id)
+                FinishOperation(now, false);
+            dirty = true;
         }
 
         static void RunEvent(WorldEventState e, WorldEventDef def, double now, float dt)
@@ -171,7 +188,7 @@ namespace GoF2Remake.Multiplayer
             e.state = won ? 2 : 3;
             e.end = Math.Min(e.end, now);
             if (won) save.eventsWon++; else save.eventsLost++;
-            float factor = won ? 1.5f : 1f;
+            float factor = won ? def.victoryMultiplier : def.defeatMultiplier;
             bool nemesis = e.key == NemesisKey;
             string title = e.title.Length > 0 ? e.title : def.title;
             // The alliance bonus (Sea of Thieves' lesson: reward the crews who meet and don't fight): two or more crews (a
@@ -180,17 +197,17 @@ namespace GoF2Remake.Multiplayer
             var seen = new HashSet<string>();
             for (int i = 0; i < e.keys.Count; i++)
                 if (e.points[i] > 0 && seen.Add(i < e.squads.Count && e.squads[i] > 0 ? "s" + e.squads[i] : e.keys[i])) crews++;
-            if (crews >= 2) factor *= 1f + AllianceBonus;
+            if (crews >= 2) factor *= 1f + def.allianceBonus;
             int totalPoints = Math.Max(1, e.points.Sum());
             var paid = new List<string>();
             for (int i = 0; i < e.keys.Count; i++)
             {
                 int pts = e.points[i];
-                if (pts <= 0 && (nemesis || e.presence[i] < PresenceForReward)) continue;   // a nemesis pays its hunters only
+                if (pts <= 0 && (nemesis || e.presence[i] < def.presenceSeconds)) continue;   // a nemesis pays its hunters only
                 long bounty = won ? e.bounty * pts / totalPoints : 0;
-                long credits = Math.Min(400000, (long)((def.credits + (long)def.creditsPerPoint * pts) * factor)) + bounty;
-                int renown = Math.Min(3000, (int)((def.renown + def.renownPerPoint * pts) * factor));
-                int tokens = Math.Min(40, (int)((def.tokens + pts / 3) * factor));
+                long credits = (long)Math.Min(def.creditCap, (def.credits + (double)def.creditsPerPoint * pts) * factor) + bounty;
+                int renown = (int)Math.Min(def.renownCap, (def.renown + (double)def.renownPerPoint * pts) * factor);
+                int tokens = (int)Math.Min(def.tokenCap, (def.tokens + (double)(def.pointsPerToken > 0 ? pts / def.pointsPerToken : 0)) * factor);
                 Pay(e.keys[i], credits, renown, tokens, string.Format(X("worldEventPaid", "{0} {1}: {2} points. +{3} cr, +{4} renown, +{5} merits."),
                     title, won ? X("worldWon", "won") : X("worldLost", "lost"), pts, credits.ToString("N0"), renown, tokens));
                 paid.Add(e.names[i]);
@@ -198,7 +215,7 @@ namespace GoF2Remake.Multiplayer
             int best = -1;
             for (int i = 0; i < e.keys.Count; i++) if (e.points[i] > 0 && (best < 0 || e.points[i] > e.points[best])) best = i;
             string ace = best >= 0 ? string.Format(X("worldEventAce", " Top pilot: {0} ({1} points)."), NetNews.Safe(e.names[best]), e.points[best]) : "";
-            if (crews >= 2) ace += string.Format(X("worldEventAlliance", " {0} crews fought side by side: +{1} % for all of them."), crews, Mathf.RoundToInt(AllianceBonus * 100));
+            if (crews >= 2) ace += string.Format(X("worldEventAlliance", " {0} crews fought side by side: +{1} % for all of them."), crews, Mathf.RoundToInt(def.allianceBonus * 100));
             if (nemesis) { EndNemesis(e, won, ace); return; }
             if (won && def.winBonus > 0f)
             {
@@ -210,7 +227,7 @@ namespace GoF2Remake.Multiplayer
             else if (won) Announce(string.Format(X("worldEventWonPlain", "Victory at {0}: {1} is over!{2}"), Place(e.station), def.title, ace), e.station);
             else Announce(string.Format(X("worldEventLost", "{0} at {1} was lost.{2}"), def.title, Place(e.station), ace), e.station);
             History(string.Format(won ? X("worldHistoryWon", "{0} at {1}: won") : X("worldHistoryLost", "{0} at {1}: lost"), def.title, Place(e.station)));
-            if (e.climax && save.hasOp && save.op.climaxEvent == e.id) FinishOperation(now, won);
+            if (!Modding.ModContent.WorldOperationsDisabled && e.climax && save.hasOp && save.op.climaxEvent == e.id) FinishOperation(now, won);
             dirty = true;
         }
     }

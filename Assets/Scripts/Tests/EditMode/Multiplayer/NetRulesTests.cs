@@ -7,7 +7,7 @@
 // capital ship enhancements off, the informer missions' original rule off, stackable Kaamo upgrades on, stored ships keep
 // their equipment on, the cloak bay on, EMP breaks cloaks on, smarter NPC targeting on; the ship collision mode, mixed by default, a setting of its own) and flags (-cloakhides,
 // -norandomevents, -capitalships, -informeroriginal, -nokaamostacking, -nokaamoequipment, -nocloakbay, -noempcloak,
-// -smarttargeting, -shipcollision exact|mixed|original, the old -precisecollision = exact); the setting ranges (2..100 players,
+// -smarttargeting, -shipcollision exact|mixed|original, the old -precisecollision = exact); the setting ranges (2..150 players,
 // 0..100 claims per faction, 1..3650 lapse days).
 
 using System.IO;
@@ -45,10 +45,11 @@ namespace GoF2Remake.Tests
             ("crew", "-nocrew", true),
             ("facilities", "-nofacilities", true),
             ("factionbounties", "-nofactionbounties", true),
+            ("smepfighterai", "-smepfighterai", false),
         };
 
         [Test]
-        public void TwentyRulesWithTheirFlagsAndDefaults()
+        public void SessionRulesHaveTheirDocumentedFlagsAndDefaults()
         {
             Assert.AreEqual(Documented.Length, NetRules.All.Count);
             foreach (var (key, flag, on) in Documented)
@@ -238,7 +239,7 @@ namespace GoF2Remake.Tests
             try
             {
                 NetServerSettings.Set("maxplayers", "500", "test");
-                Assert.AreEqual(100, NetGame.MaxPlayers);
+                Assert.AreEqual(150, NetGame.MaxPlayers);
                 NetServerSettings.Set("MAXPLAYERS", "1", "test");
                 Assert.AreEqual(2, NetGame.MaxPlayers, "keys in any case");
                 NetServerSettings.Set("maxclaims", "-5", "test");
@@ -246,7 +247,7 @@ namespace GoF2Remake.Tests
                 NetServerSettings.Set("claimdays", "0", "test");
                 Assert.AreEqual(1, NetFactions.LapseDays);
                 NetServerSettings.Set("maxplayers", "1,000", "test");
-                Assert.AreEqual(100, NetGame.MaxPlayers, "thousands separators are fine");
+                Assert.AreEqual(150, NetGame.MaxPlayers, "thousands separators are fine");
             }
             finally { EndSettings(); }
         }

@@ -25,19 +25,262 @@ namespace GoF2Remake.Multiplayer
             {
                 case "/link":
                     return words.Length == 1 ? NewLinkCode(login) : UseLinkCode(login, words[1], words.Length > 2 && words[2].ToLowerInvariant() == "force");
+                case "/appearance": return SetOwnAppearance(login, words);
+                case "/character": return SelectCharacter(login, words);
                 case "/control":
                     return TakeControl(login);
                 case "/profile": case "/whoami":
                     if (login.account == null) return Localization.Extra("mpGuestShort", "You play as a guest: nothing is saved.");
                     return string.Format(Localization.Extra("mpProfileInfo", "Profile {0}, {1} device(s); this one {2}."), login.account.id,
-                        login.account.devices.Count, login.controller ? Localization.Extra("mpControls", "controls it") : Localization.Extra("mpWatches", "watches"));
+                        CharacterRoot(login.account)?.devices.Count ?? 0, login.controller ? Localization.Extra("mpControls", "controls it") : Localization.Extra("mpWatches", "watches"));
                 default:
                     return Localization.Extra("mpCommands", "Commands: /duel <name>, /accept, /decline, /ffa, /leave, /arena, /top; /faction (help: /faction help), /f <text>; /link (a code for another device), /link CODE, /control, /profile; /staff (ops: /kick, /tempban, /unban, /bans; admins: /ban, /op, /deop).");
             }
         }
+        static string SelectCharacter(Login login, string[] words)
+        {
+            var root = CharacterRoot(login.account);
+            var rules = Modding.ModPlayerInfrastructure.Current;
+            if (root == null || !rules.PlayerIdentityEnabled || NetGame.CoopSession)
+                return "Character slots are available on persistent multiplayer servers with race selection enabled.";
+            int maximum = rules.MaxCharacterSlots;
+            if (maximum <= 1 && !HasCharacterSlots(root)) return "Additional character slots are disabled on this server.";
+            if (words.Length == 1)
+            {
+                var summary = new StringBuilder("Character slots (select with /character <slot>, then disconnect and rejoin):");
+                int count = Math.Max(maximum, 1);
+                foreach (var a in index.accounts)
+                    if (a.characterRoot == root.id) count = Math.Max(count, a.characterSlot);
+                for (int i = 1; i <= count; i++)
+                {
+                    var a = CharacterAt(root, i);
+                    summary.Append($" | {i}: {(a == null ? "Empty" : a.stationPolicyRace ?? "Race not selected")}");
+                    if (a == login.account) summary.Append(" (playing)");
+                    if (i == Math.Max(1, root.selectedCharacterSlot)) summary.Append(" (next login)");
+                }
+                return summary.ToString();
+            }
+            if (words.Length == 4 && words[1].Equals("delete", StringComparison.OrdinalIgnoreCase) && int.TryParse(words[2], out int deleting))
+                return DeleteCharacter(login, root, deleting, words[3]);
+            if (words.Length != 2 || !int.TryParse(words[1], out int slot) || slot < 1 || slot > 10)
+                return "Usage: /character [slot] or /character delete <slot> <character-id>";
+            if (!login.controller || NeedsIdentity(login.account) || NetPlayerStations.ProfileWritesBlocked)
+                return "Finish profile setup and take control before selecting another character.";
+            var pilot = NetSquad.Find(login.client);
+            if (pilot == null || pilot.Where != NetPlayer.Place.Hangar || pilot.HasRecordedDeath)
+                return "Dock safely before selecting a character.";
+            foreach (ulong c in CharacterAccountClients(root.id))
+                if (c != login.client) return "Disconnect your other devices before selecting another character.";
+            if (slot == Math.Max(1, root.selectedCharacterSlot)) return $"Slot {slot} is already selected.";
+            long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            if (now < root.lastCharacterSelectionUtc + rules.CharacterSwitchCooldownSeconds)
+                return "Character selection is cooling down.";
+            var target = CharacterAt(root, slot);
+            if (target == null && slot > maximum) return "That slot is not enabled.";
+            // A local host stops the entire world when switching. Save the current character
+            // synchronously before persisting the next-login selection; do not change the active login.
+            if (IsHostClient(login.client) && !TrySaveHost(SaveGame.ProfileJson()))
+                return "Your current character could not be saved. Character selection was not changed.";
+            if (target == null)
+            {
+                target = new Account { id = NewAccountId(), characterRoot = root.id, characterSlot = slot,
+                    created = Now(), name = root.name };
+                index.accounts.Add(target);
+            }
+            else target = null; // only a newly created record needs rollback
+            int previous = root.selectedCharacterSlot;
+            long previousTime = root.lastCharacterSelectionUtc;
+            root.selectedCharacterSlot = slot;
+            root.lastCharacterSelectionUtc = now;
+            if (!Write(IndexPath, JsonUtility.ToJson(index, true)))
+            {
+                root.selectedCharacterSlot = previous;
+                root.lastCharacterSelectionUtc = previousTime;
+                if (target != null) index.accounts.Remove(target);
+                return "Character selection could not be saved.";
+            }
+            return IsHostClient(login.client)
+                ? $"Slot {slot} selected. End hosting normally, then host the same persistent world again."
+                : $"Slot {slot} selected. Disconnect normally to save this character, then rejoin the server.";
+        }
+
+        internal static bool IsLiveCharacter(string id) => !string.IsNullOrEmpty(id) &&
+            index?.accounts.Exists(a => a.id == id && !a.characterDeleted) == true;
+
+        static string CharacterDeletionBlock(Account target)
+        {
+            if (target == null || target.characterDeleted) return "That character slot is empty.";
+            if (IsOnline(target.id)) return "Switch to another character and reconnect before deleting this one.";
+            if (HasPendingDeath(target.id) || NetFactions.HasPendingReputation(target.id))
+                return "This character has an unresolved server transaction.";
+            var faction = NetFactions.Of(target.id);
+            bool dissolving = faction != null && faction.members.Count == 1;
+            bool ValidSuccessor(string id) => IsLiveCharacter(id) && id != target.id;
+            bool StationHasSuccession(PlayerStationRecord station)
+            {
+                if (station == null || station.retired || station.offeredForClaimUtc > 0) return true;
+                if (station.ownershipType == PlayerStationOwnershipType.Individual)
+                    return station.ownerProfile != target.id || ValidSuccessor(station.individualSuccessorProfile);
+                if (!dissolving || station.ownerFactionId != faction.id) return true;
+                return (station.factionSuccessorType == PlayerStationOwnershipType.Faction &&
+                        station.factionSuccessorFactionId != faction.id &&
+                        NetFactions.FindById(station.factionSuccessorFactionId) != null) ||
+                    (station.factionSuccessorType == PlayerStationOwnershipType.Individual &&
+                        ValidSuccessor(station.factionSuccessorProfile)) ||
+                    ValidSuccessor(station.originalBuilderProfile);
+            }
+            if (NetPlayerStations.Stations != null)
+                foreach (var station in NetPlayerStations.Stations)
+                    if (!StationHasSuccession(station))
+                        return $"Station {station.name} has no valid successor. Nominate one before deleting this character.";
+            if (NetPlayerStations.Jumpgates != null)
+                foreach (var gate in NetPlayerStations.Jumpgates)
+                {
+                    if (gate == null || gate.permanentlyDestroyed) continue;
+                    bool affected = gate.ownershipType == PlayerStationOwnershipType.Individual
+                        ? gate.ownerProfile == target.id
+                        : dissolving && gate.ownerFactionId == faction.id;
+                    if (!affected) continue;
+                    PlayerStationRecord sponsor = null;
+                    if (NetPlayerStations.Stations != null)
+                        foreach (var station in NetPlayerStations.Stations)
+                            if (station != null && station.id == gate.sponsorStationId) { sponsor = station; break; }
+                    if (sponsor == null || sponsor.retired || !StationHasSuccession(sponsor))
+                        return "A jumpgate has no valid sponsoring station succession. Resolve its ownership before deletion.";
+                }
+            return null;
+        }
+
+        static string DeleteCharacter(Login login, Account root, int slot, string expectedId)
+        {
+            if (!NetGame.IsServer || !login.controller || NeedsIdentity(login.account) || NetPlayerStations.ProfileWritesBlocked)
+                return "Finish profile setup and take control before deleting a character.";
+            var pilot = NetSquad.Find(login.client);
+            if (pilot == null || pilot.Where != NetPlayer.Place.Hangar || pilot.HasRecordedDeath)
+                return "Dock safely before deleting a character.";
+            foreach (ulong client in CharacterAccountClients(root.id))
+                if (client != login.client) return "Disconnect your other devices first.";
+            if (slot < 1 || slot > 10) return "Invalid character slot.";
+            var target = CharacterAt(root, slot);
+            if (target == null || target.id != expectedId) return "The slot has changed. Refresh and try again.";
+            if (target == login.account) return "Switch to another character and reconnect before deleting this one.";
+            string refusal = CharacterDeletionBlock(target);
+            if (refusal != null) return refusal;
+            // Commit the tombstone first. A crash can leave an unreachable old file, but cannot resurrect a character
+            // or allow a new pilot to inherit old claims, rewards or credentials. Slot one is recreated with a fresh child ID.
+            int oldSelection = root.selectedCharacterSlot;
+            target.characterDeleted = true;
+            if (Math.Max(1, oldSelection) == slot) root.selectedCharacterSlot = CharacterSlot(login.account);
+            if (!Write(IndexPath, JsonUtility.ToJson(index, true)))
+            {
+                target.characterDeleted = false;
+                root.selectedCharacterSlot = oldSelection;
+                return "Character deletion could not be saved.";
+            }
+            if (!NetFactions.TryRemoveDeletedCharacter(target.id))
+            {
+                target.characterDeleted = false;
+                root.selectedCharacterSlot = oldSelection;
+                if (!Write(IndexPath, JsonUtility.ToJson(index, true)))
+                    Debug.LogError("Server: character deletion rollback could not be saved.");
+                return "Faction departure could not be saved safely. Try again after resolving pending station transactions.";
+            }
+            recoveryDue.Remove(target.id);
+            BackUp(ProfilePath(target.id));
+            Debug.Log($"Server: character slot {slot} ({target.id}) deleted by its account controller.");
+            return $"Character slot {slot} deleted. The slot is now empty.";
+        }
+
+        static string SetOwnAppearance(Login login, string[] words)
+        {
+            if (!NetGame.IsServer || !Modding.ModPlayerInfrastructure.Current.PlayerIdentityEnabled)
+                return "Player race and portrait selection is disabled.";
+            if (login.account == null || !login.controller) return "Take control of a persistent profile first.";
+            if (NetPlayerStations.ProfileWritesBlocked) return "Profile changes are paused during station transaction recovery.";
+            if (words.Length != 3 || !PlayerIdentity.TryResolveSelectableRace(words[1], out int race) ||
+                !PlayerIdentity.TryResolveSelectionPortrait(race, words[2], out _, out _))
+                return "Choose a playable race and a matching portrait. Void and Specters are not playable.";
+            string raceKey = PlayerIdentity.RaceKey(race);
+            string savedRace = login.account.stationPolicyRace;
+            if (!PlayerIdentity.IsComplete(savedRace, login.account.playerPortrait) &&
+                !PlayerIdentity.TryResolveSelectableRace(savedRace, out _)) savedRace = null;
+            if (!PlayerIdentity.CanChoose(savedRace, login.account.playerPortrait, raceKey))
+                return "Your pilot identity is permanent and cannot be changed.";
+            // Only a genuinely new profile gets origin benefits. Persist before completing identity,
+            // so a disconnect cannot reroll the origin or receive it again.
+            if (!NetGame.CoopSession)
+            {
+                try
+                {
+                    string path = ProfilePath(login.account.id);
+                    if (!File.Exists(path) && !File.Exists(path + ".bak") && login.account.playSeconds <= 0f)
+                    {
+                        var initial = PlayerIdentity.CreateOriginProfile(NetGame.Db, race, words[2]);
+                        if (initial != null)
+                        {
+                            string json = JsonUtility.ToJson(initial, false);
+                            if (!SaveGame.TryParse(json, NetGame.Db, out _, out string problem))
+                                return "Race origin profile is invalid: " + problem;
+                            if (!Write(path, json)) return "Could not persist your starting profile. Try again.";
+                            if (initial.originStartAsPirate && !NetFactions.GrantStartingPiracy(login.account.id))
+                                return "Starting pirate status could not be saved. Try again.";
+                            login.account.worth = Worth(initial);
+                            login.account.originCompletedMissions = initial.graphQuestsDone ?? new List<string>();
+                        }
+                    }
+                    else if (File.Exists(path))
+                    {
+                        var prior = ReadSave(login.account.id);
+                        if (prior != null && prior.playSeconds <= 0f &&
+                            !string.IsNullOrEmpty(prior.playerIdentityRace) &&
+                            !string.Equals(prior.playerIdentityRace, raceKey, StringComparison.Ordinal))
+                            return "Your starting profile has already been assigned a different race.";
+                        if (prior != null && prior.playSeconds <= 0f && prior.playerIdentityRace == raceKey)
+                        {
+                            if (prior.originStartAsPirate && !NetFactions.GrantStartingPiracy(login.account.id))
+                                return "Starting pirate status could not be saved. Try again.";
+                            login.account.originCompletedMissions = prior.graphQuestsDone ?? new List<string>();
+                        }
+                    }
+                }
+                catch (Exception error)
+                {
+                    Debug.LogWarning("Race origin: " + error.Message);
+                    return "Race origin configuration could not be applied: " + error.Message;
+                }
+            }
+            if (!SavePlayerIdentity(login.account, raceKey, words[2])) return "Pilot appearance could not be saved. Try again.";
+            foreach (var device in logins.Values)
+                if (device.account == login.account)
+                {
+                    SetObserverFlag(device.client, !device.controller);
+                    SendProfile(device, null);
+                }
+            NetFactions.RefreshPiracyFlags();
+            return "Pilot identity saved permanently.";
+        }
+
+        // These requests are authenticated by the connection and do not require a spawned pilot.
+        internal static string CompleteIdentity(ulong client, string race, string portrait)
+        {
+            if (!logins.TryGetValue(client, out var login)) return "Not signed in yet.";
+            if (string.IsNullOrEmpty(race) || string.IsNullOrEmpty(portrait) || race.Length > 128 || portrait.Length > 256)
+                return "Choose a valid race and portrait.";
+            return SetOwnAppearance(login, new[] { "/appearance", race, portrait });
+        }
+
+        internal static string LinkDuringIdentity(ulong client, string code)
+        {
+            if (!logins.TryGetValue(client, out var login) || !NeedsIdentity(login.account)) return "No pending profile setup.";
+            if (NetPlayerStations.ProfileWritesBlocked) return "Profile recovery is pending.";
+            if (string.IsNullOrWhiteSpace(code) || code.Length > 16) return "Enter a valid link code.";
+            return UseLinkCode(login, code, false);
+        }
+
         static string NewLinkCode(Login login)
         {
             if (login.account == null) return Localization.Extra("mpGuestNoLink", "A guest has no profile to link.");
+            if (HasCharacterSlots(login.account)) return "Device linking is unavailable for accounts with additional characters.";
             if (!login.controller) return Localization.Extra("mpLinkFromController", "Ask for a link code on the device that controls the profile.");
             string code;
             do
@@ -59,7 +302,10 @@ namespace GoF2Remake.Multiplayer
                 return Localization.Extra("mpLinkUnknown", "That link code is unknown or ran out.");
             var target = index.accounts.Find(a => a.id == link.account);
             if (target == null) { links.Remove(code); return Localization.Extra("mpLinkUnknown", "That link code is unknown or ran out."); }
+            if (HasCharacterSlots(target) || HasCharacterSlots(login.account)) return "Device linking is unavailable for accounts with additional characters.";
             if (target == login.account) return Localization.Extra("mpLinkSame", "This device already uses that profile.");
+            if (NeedsIdentity(target) && !NeedsIdentity(login.account))
+                return "Complete the target profile's identity on its original device before linking it.";
             var own = login.account;
             if (own != null)
             {
@@ -78,7 +324,7 @@ namespace GoF2Remake.Multiplayer
             login.acceptedAt = Time.realtimeSinceStartup;
             target.lastSeen = Now();
             SaveIndex();
-            SetObserverFlag(login.client, !login.controller);
+            SetObserverFlag(login.client, !login.controller || NeedsIdentity(login.account));
             SendProfile(login, token);
             Debug.Log($"Server: client {login.client} linked to profile {target.id} ({target.devices.Count} devices).");
             if (login.controller) RestoreSquad(login);
@@ -143,7 +389,31 @@ namespace GoF2Remake.Multiplayer
             {
                 s.guest = l.account == null;
                 s.controller = l.controller;
-                if (l.account != null) { s.profileId = l.account.id; s.devices = l.account.devices.Count; }
+                if (l.account != null)
+                {
+                    s.profileId = l.account.id;
+                    var root = CharacterRoot(l.account);
+                    s.devices = root?.devices.Count ?? 0;
+                    s.characterLinkRestricted = HasCharacterSlots(l.account);
+                    s.playerIdentityEnabled = Modding.ModPlayerInfrastructure.Current.PlayerIdentityEnabled;
+                    s.playerRace = l.account.stationPolicyRace;
+                    s.playerPortrait = l.account.playerPortrait;
+                    if (root != null && s.playerIdentityEnabled && !NetGame.CoopSession)
+                    {
+                        int count = Modding.ModPlayerInfrastructure.Current.MaxCharacterSlots;
+                        foreach (var a in index.accounts)
+                            if (a.characterRoot == root.id) count = Math.Max(count, a.characterSlot);
+                        if (count > 1)
+                            for (int i = 1; i <= count; i++)
+                            {
+                                var a = CharacterAt(root, i);
+                                s.characterSlots.Add(new NetPanel.CharacterSlotRow { slot = i, exists = a != null,
+                                    playing = a == l.account, selected = i == Math.Max(1, root.selectedCharacterSlot),
+                                    race = a?.stationPolicyRace, portrait = a?.playerPortrait, characterId = a?.id,
+                                    deletionBlock = a == null ? null : CharacterDeletionBlock(a) });
+                            }
+                    }
+                }
             }
             s.top = Leaderboard();
         }
@@ -161,7 +431,7 @@ namespace GoF2Remake.Multiplayer
         public static string Leaderboard()
         {
             if (!Enabled) return Localization.Extra("mpTopNone", "This server keeps no profiles, so no leaderboard.");
-            var list = index.accounts.FindAll(a => a.arenaKills + a.arenaDeaths > 0);
+            var list = index.accounts.FindAll(a => !a.characterDeleted && a.arenaKills + a.arenaDeaths > 0);
             if (list.Count == 0) return Localization.Extra("mpTopEmpty", "No arena matches fought yet.");
             list.Sort((a, b) => a.arenaWins != b.arenaWins ? b.arenaWins.CompareTo(a.arenaWins) : b.arenaKills.CompareTo(a.arenaKills));
             var sb = new StringBuilder(Localization.Extra("mpTopTitle", "Arena leaderboard (wins, kills / deaths):"));
@@ -192,6 +462,7 @@ namespace GoF2Remake.Multiplayer
             string id = FindAccount((who ?? "").Trim());
             var a = id != null ? index.accounts.Find(x => x.id == id) : null;
             if (a == null) return $"No profile \"{who}\" (see \"profiles\").";
+            if (HasCharacterSlots(a)) return "Character group deletion is not supported; retain the root and all its slots.";
             var online = new List<ulong>();
             foreach (var l in logins.Values) if (l.account == a) online.Add(l.client);
             if (online.Count > 0 && !force)
@@ -231,7 +502,7 @@ namespace GoF2Remake.Multiplayer
             var gone = new List<Account>();
             foreach (var a in index.accounts)
             {
-                if (a.role > 0 || IsOnline(a.id)) continue;
+                if (a.role > 0 || IsOnline(a.id) || HasCharacterSlots(a)) continue;
                 string when = string.IsNullOrEmpty(a.lastSeen) ? a.created : a.lastSeen;
                 if (!DateTime.TryParse(when, null, System.Globalization.DateTimeStyles.RoundtripKind, out var seen)) continue;   // unknown: kept
                 if (seen.ToUniversalTime() < cutoff) gone.Add(a);

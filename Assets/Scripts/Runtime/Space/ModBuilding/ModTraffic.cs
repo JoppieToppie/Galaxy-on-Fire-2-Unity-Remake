@@ -50,7 +50,7 @@ namespace GoF2Remake.Modding
             // A mod race (ModRaces) flies its mods' ships whenever it has any, whatever the chance: the game has none of its own.
             bool faction = ModRaces.Is(race);
             float chance = faction ? 1f : Settings.ModShipTrafficChance;
-            if (chance <= 0f || (!faction && ModCampaigns.HasTrafficShips(race)) || Random.value >= chance) return fallback;
+            if (!faction && (chance <= 0f || ModCampaigns.HasTrafficShips(race) || Random.value >= chance)) return fallback;
             var pool = Candidates(race);
             if (pool.Count == 0) return fallback;
             if (strong && pool.Count > 1)
@@ -130,6 +130,22 @@ namespace GoF2Remake.Modding
                 if (length <= 0f || length > (boss ? MaxBossLength : MaxLength)) continue;   // not built (yet), or too big
                 list.Add((c.index, weight));
             }
+            // Original hull overrides have an explicit roster too. Their built-in models are
+            // already available even before custom GLB loading finishes.
+            if (key != BossKey)
+                foreach (var entry in db.OriginalFighterTraffic)
+                {
+                    int ship = entry.Key;
+                    var (races, weight) = entry.Value;
+                    var hull = db.Ship(ship);
+                    if (weight <= 0f || hull == null || ship == 13 || ship == 14 || ship == 15 ||
+                        !races.Any(r => Key(r) == key) || !ModUnlocks.ShipAvailable(ship)) continue;
+                    string cls = (hull.shipClass ?? "").ToLowerInvariant();
+                    if (cls == "frigate" || cls == "freighter" || cls == "cruiser" || cls == "carrier") continue;
+                    if (db.ShipAssembly(ship, original: true) == null) continue;
+                    if (db.ShipModels.ContainsKey(ship) && Length(ship) > MaxLength) continue;
+                    list.Add((ship, weight));
+                }
             return list;
         }
 

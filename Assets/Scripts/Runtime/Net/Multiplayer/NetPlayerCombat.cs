@@ -82,8 +82,9 @@ namespace GoF2Remake.Multiplayer
         /// other's line of fire), a finite damage up to NetGuard.MaxDamage, at its rate. (A direct RPC to the owner let a
         /// modified client destroy any player anywhere, or send NaN damage.)</summary>
         [Rpc(SendTo.Server)]
-        void HitUpRpc(float amount, Vector3 hitVector, bool byNpc, float shieldFactor, int weaponItem, ulong sourceObjectId, uint shotId, RpcParams rpc = default)
+        void HitUpRpc(float amount, Vector3 hitVector, bool byNpc, float shieldFactor, int weaponItem, ulong sourceObjectId, uint shotId, bool hasImpact, Vector3 impact, RpcParams rpc = default)
         {
+            if (hasImpact && !NetGuard.Finite(impact)) return;
             ulong shooter = rpc.Receive.SenderClientId;
             if (shooter == OwnerClientId || !NetRateLimit.Allow(shooter, NetRateLimit.Kind.Hit)) return;
             if (shotId != 0 && (sourceObjectId == 0 || NetShotRegistry.IsCanceled(sourceObjectId, shotId))) return;
@@ -108,18 +109,22 @@ namespace GoF2Remake.Multiplayer
                 shieldFactor = Gun.ShieldFactor(weapon); // typed damage never trusts a client-supplied shield multiplier
             }
             if (byNpc && weaponItem >= 0 && (by.RunsOrbit != Station || Database.Shared.Item(weaponItem) == null)) { NetRateLimit.Reject(shooter, $"an NPC hit from untrusted weapon {weaponItem}"); return; }
-            if (!byNpc && NetSquad.Same(by, this)) return;
+            if (!byNpc && SquadDamageBlocked(by, this)) return;
             if (!by.CollisionModeCompliant)
             {
                 by.CheckReportedCollisionMode();
                 return;
             }
-            NetState.Instance?.NoteHit(NetworkObjectId, shooter);
-            HitRpc(amount, hitVector, byNpc, shooter, shieldFactor, weaponItem);
+            if (!byNpc && NetState.Instance != null)
+            {
+                NetState.Instance.NoteHit(NetworkObjectId, shooter);
+                NetState.Instance.NoteBountyCombatHit(this, by);
+            }
+            HitRpc(amount, hitVector, byNpc, shooter, shieldFactor, weaponItem, hasImpact, impact);
         }
         /// <summary>The checked hit (HitUpRpc): this player's own ship takes it; destroyed by a player = a notice for everyone.</summary>
         [Rpc(SendTo.Owner, InvokePermission = RpcInvokePermission.Server)]
-        void HitRpc(float amount, Vector3 hitVector, bool byNpc, ulong shooter, float shieldFactor, int weaponItem)
+        void HitRpc(float amount, Vector3 hitVector, bool byNpc, ulong shooter, float shieldFactor, int weaponItem, bool hasImpact, Vector3 impact)
         {
             var own = level != null && level.Health != null ? level.Health.Target : null;
             if (own == null) return;
@@ -135,8 +140,89 @@ namespace GoF2Remake.Multiplayer
             var item = weaponItem >= 0 ? GoF2Remake.Data.Database.Shared.Item(weaponItem) : null;
             var damageType = item != null ? (DamageType)Mathf.Clamp(item.Attr(Gun.DamageTypeAttr), 0, 2) : DamageType.None;
             own.lastPlayerWeapon = byNpc ? -1 : weaponItem;
-            own.Damage(amount, byNpc, hitVector, shieldFactor, damageType);
-            if (alive && !own.Alive && !byNpc && NetState.Instance != null) NetState.Instance.DestroyedByRpc(shooter);
+            var previousImpact = own.LocalImpact;
+            own.LocalImpact = hasImpact ? impact : (Vector3?)null;
+            try { own.Damage(amount, byNpc, hitVector, shieldFactor, damageType); }
+            finally { own.LocalImpact = previousImpact; }
+            if (alive && !own.Alive && !byNpc && NetState.Instance != null)
+                NetState.Instance.DestroyedByRpc(shooter);
+        }
+
+
+        /// <summary>Client: an explosive or EMP blast reached a precise gate mesh.</summary>
+        public void ReportJumpgateBlast(int orbitStationIndex, int weaponItem, uint shotId,
+            Vector3 detonation, Vector3 gateSurface)
+        {
+            if (IsOwner && IsSpawned && InSpace && Station == orbitStationIndex &&
+                shotId != 0 && NetGuard.Position(detonation) && NetGuard.Position(gateSurface))
+                JumpgateBlastUpRpc(orbitStationIndex, weaponItem, shotId, detonation, gateSurface);
+        }
+
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        void JumpgateBlastUpRpc(int orbitStationIndex, int weaponItem, uint shotId,
+            Vector3 detonation, Vector3 gateSurface, RpcParams rpc = default)
+        {
+            if (!IsServer || rpc.Receive.SenderClientId != OwnerClientId ||
+                !InSpace || Station != orbitStationIndex || shotId == 0 ||
+                !NetRateLimit.Allow(OwnerClientId, NetRateLimit.Kind.Hit) ||
+                !NetGuard.Item(weaponItem) || !HasWeaponItem(weaponItem) ||
+                !NetGuard.Position(detonation) || !NetGuard.Position(gateSurface) ||
+                !NetPlayerStations.HasAttackableJumpgateAtStation(orbitStationIndex)) return;
+            var weapon = NetGame.Db.Item(weaponItem);
+            if (weapon == null) return;
+            var kind = (Gun.Kind)weapon.categoryId;
+            if (kind is not (Gun.Kind.EmpBomb or Gun.Kind.Nuke or Gun.Kind.Ionizing
+                or Gun.Kind.Mine or Gun.Kind.ShockBlast)) return;
+            float blastRadius = Mathf.Max(0, weapon.Attr(14)) * OrbitLayout.MetersPerUnit;
+            if (blastRadius <= 0f) return;
+            var layout = OrbitLayout.Build(NetGame.Db, orbitStationIndex);
+            if (layout == null || !layout.hasJumpgate) return;
+            Vector3 gateCentre = OrbitLayout.ToUnity(layout.Place(layout.jumpgate));
+            float gateRadius = layout.JumpgateRadius * OrbitLayout.MetersPerUnit;
+            if (!NetShotRegistry.TryConsumeGateBlast(NetworkObjectId, shotId, weaponItem,
+                detonation, gateSurface, gateCentre, gateRadius, blastRadius)) return;
+            float factor = Mathf.Clamp01((blastRadius - Vector3.Distance(detonation, gateSurface)) / blastRadius);
+            float structural = kind == Gun.Kind.EmpBomb ? 0f : Mathf.Max(0, weapon.Attr(9)) * factor;
+            float empDamage = Mathf.Max(0, weapon.Attr(10)) * factor;
+            if (NetPlayerStations.ApplyJumpgateCombatHit(orbitStationIndex, weaponItem, structural, empDamage))
+                NetPlayerStations.NoteOrbitalAggression(this, orbitStationIndex);
+        }
+
+
+        /// <summary>Only an exact local scenery mesh hit can request gate damage. The server
+        /// independently checks the recorded shot, mounted weapon, orbit and approximate flight path.</summary>
+        public void ReportJumpgateImpact(int orbitStationIndex, int weaponItem, uint shotId, Vector3 point)
+        {
+            if (IsOwner && IsSpawned && InSpace && Station == orbitStationIndex &&
+                shotId != 0 && NetGuard.Position(point))
+                JumpgateHitUpRpc(orbitStationIndex, weaponItem, shotId, point);
+        }
+
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        void JumpgateHitUpRpc(int orbitStationIndex, int weaponItem, uint shotId, Vector3 point,
+            RpcParams rpc = default)
+        {
+            if (!IsServer || rpc.Receive.SenderClientId != OwnerClientId ||
+                !InSpace || Station != orbitStationIndex ||
+                !NetRateLimit.Allow(OwnerClientId, NetRateLimit.Kind.Hit) ||
+                !NetGuard.Item(weaponItem) || !HasWeaponItem(weaponItem) ||
+                !NetGuard.Position(point) || shotId == 0 ||
+                !NetPlayerStations.HasAttackableJumpgateAtStation(orbitStationIndex)) return;
+            var layout = OrbitLayout.Build(NetGame.Db, orbitStationIndex);
+            if (layout == null || !layout.hasJumpgate) return;
+            Vector3 gateCentre = OrbitLayout.ToUnity(layout.Place(layout.jumpgate));
+            float gateRadius = layout.JumpgateRadius * OrbitLayout.MetersPerUnit;
+            if (!NetShotRegistry.TryConsumeGateHit(NetworkObjectId, shotId, weaponItem, point,
+                gateCentre, gateRadius)) return;
+            var weapon = NetGame.Db.Item(weaponItem);
+            if (weapon == null) return;
+            // Damage numbers are resolved from the server's item registry, never the client's report.
+            float structural = Mathf.Max(0, weapon.Attr(9));
+            float empDamage = Mathf.Max(0, weapon.Attr(10));
+            if (NetPlayerStations.ApplyJumpgateCombatHit(orbitStationIndex, weaponItem, structural, empDamage))
+                NetPlayerStations.NoteOrbitalAggression(this, orbitStationIndex);
         }
         void SendShot(int item, Vector3 position, Vector3 velocity, Vector3 up, float lifetimeMs, float homingDelayMs, ulong targetId, uint shotId) =>
             ShotUpRpc(new NetShotData(item, position, velocity, up, lifetimeMs, homingDelayMs, targetId, shotId));
@@ -149,7 +235,8 @@ namespace GoF2Remake.Multiplayer
         {
             if (!NetRateLimit.Allow(OwnerClientId, NetRateLimit.Kind.Shot)) return;
             if (!NetGuard.Shot(shot.item, shot.position, shot.velocity, shot.up, shot.lifetimeMs, shot.homingDelayMs)) { NetRateLimit.Reject(OwnerClientId, $"a shot of item {shot.item}"); return; }
-            NetShotRegistry.Register(NetworkObjectId, shot.shotId, shot.item, shot.targetId, Mathf.Max(0f, shot.lifetimeMs + 2000f));
+            NetShotRegistry.Register(NetworkObjectId, shot.shotId, shot.item, shot.targetId,
+                Mathf.Max(0f, shot.lifetimeMs + 2000f), shot.position, shot.velocity);
             if (InSpace && NetInterest.OrbitGroup(this, Station, OwnerClientId, out var to)) ShotRpc(shot, to);
         }
         [Rpc(SendTo.SpecifiedInParams, Delivery = RpcDelivery.Unreliable, InvokePermission = RpcInvokePermission.Server)]
@@ -166,7 +253,7 @@ namespace GoF2Remake.Multiplayer
             if (NetworkManager.Singleton == null || !NetworkManager.Singleton.SpawnManager.SpawnedObjects.TryGetValue(sourceObjectId, out var sourceObject)) return;
             var source = sourceObject.GetComponent<NetPlayer>();
             var defender = NetSquad.Find(requester);
-            if (source == null || defender == null || source == this || source.OwnerClientId == requester || source.Station != Station || NetSquad.Same(defender, source)) return;
+            if (source == null || defender == null || source == this || source.OwnerClientId == requester || source.Station != Station || SquadDamageBlocked(defender, source)) return;
             if (!NetShotRegistry.TryCancel(sourceObjectId, shotId, NetworkObjectId)) return;
             source.CancelShotRpc(shotId);
         }
@@ -195,7 +282,7 @@ namespace GoF2Remake.Multiplayer
             if (shooter == OwnerClientId || !NetRateLimit.Allow(shooter, NetRateLimit.Kind.Hit)) return;
             if (emp <= 0 || emp > NetGuard.MaxDamage) { NetRateLimit.Reject(shooter, $"an EMP of {emp}"); return; }
             var by = NetSquad.Find(shooter);
-            if (!NetGuard.SameOrbit(by, this) || NetSquad.Same(by, this)) return;
+            if (!NetGuard.SameOrbit(by, this) || SquadDamageBlocked(by, this)) return;
             if (!by.CollisionModeCompliant) { by.CheckReportedCollisionMode(); return; }
             EmpRpc((int)((long)emp * NetGame.EmpShieldPercent / 100), shooter);   // the session's share (server setting "empshield")
         }

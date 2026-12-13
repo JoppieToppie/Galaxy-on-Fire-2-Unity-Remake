@@ -46,9 +46,9 @@ namespace GoF2Remake.Modding
             public string where, localId, key, icon, gun, visitor;
             public Dictionary<string, string> name, description;
             public Color color = Color.white;
-            public int look, start, race = -1, gunItem = -1;
+            public int look, start, race = -1, gunItem = -1, civilianSpecies = -1;
             public float visitorScale = 1f;
-            public bool hostile, diplomats = true;
+            public bool hostile, diplomats = true, showReputation = true;
             /// <summary>"relations" as written (race references -> -1 / 0 / 1); resolved in Relations.</summary>
             public Dictionary<string, int> relationRefs = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             /// <summary>Resolved: race number -> -1 / 0 / 1.</summary>
@@ -56,7 +56,7 @@ namespace GoF2Remake.Modding
         }
 
         static readonly HashSet<string> Fields = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-            { "id", "name", "description", "icon", "color", "look", "standing", "hostile", "diplomats", "relations", "gun", "visitor", "visitorScale" };
+            { "id", "name", "description", "icon", "color", "look", "standing", "hostile", "diplomats", "relations", "gun", "visitor", "visitorScale", "showReputation", "civilianSpecies" };
 
         static int mappedRevision = -1;
         static readonly Dictionary<string, Def> byKey = new Dictionary<string, Def>(StringComparer.Ordinal);
@@ -110,6 +110,10 @@ namespace GoF2Remake.Modding
                 d.start = Mathf.Clamp(ModJson.Int(o, "standing", 0, File), -100, 100);
                 d.hostile = ModJson.Bool(o, "hostile", false, File);
                 d.diplomats = ModJson.Bool(o, "diplomats", !d.hostile, File);
+                d.showReputation = ModJson.Bool(o, "showReputation", true, File);
+                d.civilianSpecies = ModJson.Int(o, "civilianSpecies", -1, File);
+                if (d.civilianSpecies < -1 || d.civilianSpecies > 7)
+                    throw new ModJsonException($"{where}: civilianSpecies must be -1 or a stock species ID 0–7.");
                 if (ModJson.Get(o, "relations") is JToken rel)
                 {
                     if (!(rel is JObject ro)) throw new ModJsonException($"{where}: \"relations\" must be {{ \"race\": \"friend\" | \"neutral\" | \"enemy\" }}");
@@ -136,6 +140,7 @@ namespace GoF2Remake.Modding
         public static int GameRaceWord(string w) => (w ?? "").Trim().ToLowerInvariant() switch
         {
             "terran" or "terrans" => 0, "vossk" => 1, "nivelian" or "nivelians" => 2, "midorian" or "midorians" => 3,
+            "octopod" or "multipod" => 4, "cyborg" => 5, "bobolian" or "bobolan" => 6, "grey" or "gray" => 7,
             "pirate" or "pirates" => 8, "void" => 9, "specter" or "specters" => 10, _ => -1,
         };
 
@@ -280,14 +285,25 @@ namespace GoF2Remake.Modding
         {
             var d = Get(race);
             if (d == null) return 0;
-            return standings != null && standings.TryGetValue(d.key, out int v) ? v : d.start;
+            if (standings != null && standings.TryGetValue(d.key, out int v)) return v;
+            if (Flight.Standing.Independent && standings != null &&
+                standings.TryGetValue(Flight.Standing.PiracyHistoryKey, out int history) && history > 0) return -100;
+            return d.start;
         }
 
         public static void SetStanding(int race, int value)
         {
             var d = Get(race);
             if (d == null) return;
-            Session.ModRaceStanding[d.key] = Mathf.Clamp(value, -100, 100);
+            if (Flight.Standing.PiracyLocked || Flight.Standing.ServerManaged) return;
+            SetStandingKey(d.key, value);
+        }
+
+        internal static void SetStandingKey(string key, int value)
+        {
+            value = Mathf.Clamp(value, -100, 100);
+            if (Session.ModRaceStanding.TryGetValue(key, out int prior) && prior == value) return;
+            Session.ModRaceStanding[key] = value;
             StandingRevision++;
         }
 

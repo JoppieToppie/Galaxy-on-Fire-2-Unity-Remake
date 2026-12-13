@@ -203,7 +203,7 @@ namespace GoF2Remake.UI
                 for (int bay = 0, first = 1; bay < Valkyrie.HomeBays; bay++)
                     if (Facilities.At(Valkyrie.Station, bay) == null) { AddHomeRow(first == 1); first = 0; }
             for (int n = Facilities.FreeSlots; n > 0; n--) AddFreeRow(n == Facilities.FreeSlots);
-            for (int n = Facilities.Slots; n < Facilities.MaxSlots; n++)
+            for (int n = Facilities.Slots; n < Facilities.SlotLimit; n++)
             {
                 var locked = Box(rows, "facility-row");
                 locked.AddToClassList("facility-row--locked");
