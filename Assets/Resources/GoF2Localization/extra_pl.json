@@ -1,4 +1,8 @@
 {
+  "tractorCargoTooFar": "Ładunek jest zbyt daleko.",
+  "statTractorUnlimited": "Nieograniczony",
+  "statTractorPullSpeed": "Prędkość przyciągania",
+  "statTractorCount": "Liczba wiązek",
   "sectionSoundVoice": "Czat głosowy",
   "voiceChatVolumeHelp": "Jak głośno brzmią głosy innych pilotów.",
   "voiceMicVolumeHelp": "Jak głośno twój głos dociera do innych pilotów.",

@@ -1,4 +1,8 @@
 {
+  "tractorCargoTooFar": "La carga está demasiado lejos.",
+  "statTractorUnlimited": "Ilimitado",
+  "statTractorPullSpeed": "Velocidad de atracción",
+  "statTractorCount": "Número de haces",
   "sectionSoundVoice": "Chat de voz",
   "voiceChatVolumeHelp": "Lo alto que suenan las voces de los demás pilotos.",
   "voiceMicVolumeHelp": "Lo alto que llega tu propia voz a los demás pilotos.",

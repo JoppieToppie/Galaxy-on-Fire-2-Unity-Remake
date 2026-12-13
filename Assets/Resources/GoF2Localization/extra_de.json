@@ -1,4 +1,8 @@
 {
+  "tractorCargoTooFar": "Die Fracht ist zu weit entfernt.",
+  "statTractorUnlimited": "Unbegrenzt",
+  "statTractorPullSpeed": "Einzugsgeschwindigkeit",
+  "statTractorCount": "Strahlenanzahl",
   "sectionSoundVoice": "Sprachchat",
   "voiceChatVolumeHelp": "Wie laut die Stimmen der anderen Piloten sind.",
   "voiceMicVolumeHelp": "Wie laut deine eigene Stimme bei den anderen Piloten ankommt.",

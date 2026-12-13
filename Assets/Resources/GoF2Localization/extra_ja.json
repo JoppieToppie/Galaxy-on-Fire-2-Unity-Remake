@@ -1,4 +1,8 @@
 {
+  "tractorCargoTooFar": "貨物が遠すぎます。",
+  "statTractorUnlimited": "無制限",
+  "statTractorPullSpeed": "牽引速度",
+  "statTractorCount": "ビーム数",
   "sectionSoundVoice": "ボイスチャット",
   "voiceChatVolumeHelp": "ほかのパイロットの声の大きさです。",
   "voiceMicVolumeHelp": "自分の声がほかのパイロットにどれだけ大きく届くかです。",

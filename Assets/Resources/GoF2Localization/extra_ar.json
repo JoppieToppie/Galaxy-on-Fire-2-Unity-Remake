@@ -1,4 +1,8 @@
 {
+  "tractorCargoTooFar": "الحمولة بعيدة جدًا.",
+  "statTractorUnlimited": "بلا حدود",
+  "statTractorPullSpeed": "سرعة السحب",
+  "statTractorCount": "عدد الحزم",
   "sectionSoundVoice": "الدردشة الصوتية",
   "voiceChatVolumeHelp": "مدى ارتفاع أصوات الطيارين الآخرين.",
   "voiceMicVolumeHelp": "مدى ارتفاع صوتك كما يصل إلى الطيارين الآخرين.",

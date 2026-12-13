@@ -1,4 +1,8 @@
 {
+  "tractorCargoTooFar": "De vracht is te ver weg.",
+  "statTractorUnlimited": "Onbeperkt",
+  "statTractorPullSpeed": "Treksnelheid",
+  "statTractorCount": "Aantal stralen",
   "sectionSoundVoice": "Spraakchat",
   "voiceChatVolumeHelp": "Hoe luid de stemmen van de andere piloten zijn.",
   "voiceMicVolumeHelp": "Hoe luid je eigen stem bij de andere piloten aankomt.",
