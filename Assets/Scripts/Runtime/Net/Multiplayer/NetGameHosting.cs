@@ -24,9 +24,15 @@ namespace GoF2Remake.Multiplayer
         /// <summary>Hosts: online when PrepareOnlineHost reserved an allocation just before, else on this device's port.</summary>
         public static bool StartHost()
         {
+            if (NetHostPassword.Unavailable)
+            {
+                Status = Localization.Extra("mpPasswordLoadFailed", "The remembered password could not be read. Enter a password or clear the field before hosting.");
+                return false;
+            }
             var relay = hostAllocation;
             hostAllocation = null;
             PrepareSession();
+            NetAdmission.PublicJoins = PlayerPrefs.GetString("mp_set_publicjoins", "off") == "on";
             CoopSession = HostWantsCoop;
             // The co-op campaign's game: a new one, or the host's save slot (refused: Status says why).
             if (CoopSession && !NetCoop.PrepareHost(CoopNewCampaign, CoopSlot)) { Shutdown(); return false; }
@@ -47,16 +53,17 @@ namespace GoF2Remake.Multiplayer
             Seed = Environment.TickCount & 0x7fffffff;
             ushort port = HostPort;
             var m = EnsureManager();
+            if (relay == null && !CanHost(port)) { Shutdown(); return false; }
             // Online through the Relay allocation; locally listening on every adapter (LAN, Wi-Fi, a VPN like Hamachi): any
             // address of this device reaches it.
-            if (relay != null) Transport.SetRelayServerData(relay.ToRelayServerData(RelayConnection));
+            if (relay != null) { NetDirectSecurity.Relay(relay.ConnectionData, true); Transport.SetRelayServerData(relay.ToRelayServerData(RelayConnection)); }
             else
             {
                 JoinCode = null;
-                Debug.LogWarning("NetGame: direct-IP hosting does not configure transport encryption. Use only on a trusted LAN/VPN; use Unity Relay for the encrypted DTLS path.");
+                NetDirectSecurity.Host(Transport, port);
                 Transport.SetConnectionData("127.0.0.1", port, "0.0.0.0");
             }
-            if ((relay == null && !CanHost()) || !m.StartHost())
+            if (!NetAdmission.InitializeHost() || !m.StartHost())
             {
                 if (Status.Length == 0) Status = string.Format(Localization.Extra("mpHostFailed", "Could not start hosting on port {0}."), port);
                 Shutdown();
@@ -64,9 +71,11 @@ namespace GoF2Remake.Multiplayer
             }
             var state = UnityEngine.Object.Instantiate(Resources.Load<GameObject>($"{PrefabFolder}/NetState"));
             state.GetComponent<NetState>().SetSeed(Seed);
+            state.GetComponent<NetworkObject>().CheckObjectVisibility = NetAdmission.Visible;
             state.GetComponent<NetworkObject>().Spawn(false);
             SpawnPlayer(NetworkManager.ServerClientId);
-            if (JoinCode != null) GUIUtility.systemCopyBuffer = JoinCode;   // ready to paste to friends
+            if (JoinCode != null) GUIUtility.systemCopyBuffer = JoinCode;
+            else GUIUtility.systemCopyBuffer = NetDirectSecurity.Address(LocalAddress() + ":" + port);   // ready to paste to friends
             PublishIfListed(false);
             // A persistent world: the host signs in to its own profile like any player (NetProfileClient: the world is
             // entered once the profile has arrived), else a fresh game at once.
@@ -114,6 +123,7 @@ namespace GoF2Remake.Multiplayer
             // The Host card's choices win over the saved settings (they are its "command line").
             NetServerSettings.Load(option => option == "-password" || option == "-maxplayers" || option == "-allowdebug" || option == "-name");
             NetProfiles.Start();   // the profiles, factions, bans and news (before NetState: it carries the world's id)
+            NetPlayerStations.Start();   // durable player-built stations, before NetState accepts world actions
             Debug.Log($"NetGame: hosting a {(CoopSession ? "co-op campaign" : "persistent world")} in {NetProfiles.Folder}.");
         }
         /// <summary>A dedicated server (DedicatedServer, the -server command line): the session's world without a player of
@@ -126,17 +136,20 @@ namespace GoF2Remake.Multiplayer
             PrepareSession();
             NetMods.BeginHost();
             Dedicated = true;
+            if (Array.Exists(Environment.GetCommandLineArgs(), a => a.Equals("-publicjoins", StringComparison.OrdinalIgnoreCase))) NetAdmission.PublicJoins = true;
             NetProfiles.Start();   // the player profiles (before NetState: it carries the server's id)
+            NetPlayerStations.Start();   // durable player-built stations, before NetState accepts world actions
             if (!keepSeed || Seed == 0) Seed = Environment.TickCount & 0x7fffffff;   // a restart keeps the world's asteroid fields
             var m = EnsureManager();
-            if (relay != null) Transport.SetRelayServerData(relay.ToRelayServerData(RelayConnection));
+            if (relay == null && !CanHost(port)) { Shutdown(); return false; }
+            if (relay != null) { NetDirectSecurity.Relay(relay.ConnectionData, true); Transport.SetRelayServerData(relay.ToRelayServerData(RelayConnection)); }
             else
             {
                 JoinCode = null;
-                Debug.LogWarning("NetGame: direct-IP hosting does not configure transport encryption. Use only on a trusted LAN/VPN; use Unity Relay for the encrypted DTLS path.");
+                NetDirectSecurity.Host(Transport, port);
                 Transport.SetConnectionData("0.0.0.0", port, "0.0.0.0");
             }
-            if ((relay == null && !CanHost(port)) || !m.StartServer())
+            if (!NetAdmission.InitializeHost() || !m.StartServer())
             {
                 if (Status.Length == 0) Status = string.Format(Localization.Extra("mpHostFailed", "Could not start hosting on port {0}."), port);
                 Shutdown();
@@ -144,6 +157,7 @@ namespace GoF2Remake.Multiplayer
             }
             var state = UnityEngine.Object.Instantiate(Resources.Load<GameObject>($"{PrefabFolder}/NetState"));
             state.GetComponent<NetState>().SetSeed(Seed, true);
+            state.GetComponent<NetworkObject>().CheckObjectVisibility = NetAdmission.Visible;
             state.GetComponent<NetworkObject>().Spawn(false);
             PublishIfListed(true);
             return true;

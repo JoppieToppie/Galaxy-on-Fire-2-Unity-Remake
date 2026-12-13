@@ -34,7 +34,7 @@ namespace GoF2Remake.Data
             get => PlayerPrefs.GetString(Prefix + "voiceMic", "");
             set { PlayerPrefs.SetString(Prefix + "voiceMic", value ?? ""); PlayerPrefs.Save(); RaiseChanged(); }
         }
-        public static int CrewCargoDrop { get => Mathf.Clamp(Mathf.RoundToInt(Get("crewCargoDrop", CrewCargoHalf)), CrewCargoAll, CrewCargoNone); set => Set("crewCargoDrop", Mathf.Clamp(value, CrewCargoAll, CrewCargoNone)); }
+        public static int CrewCargoDrop { get => CampaignOption(Session.GameRules, "crewCargoDrop"); set => Set("crewCargoDrop", Mathf.Clamp(value, CrewCargoAll, CrewCargoNone)); }
         public static int HudMode { get => Mathf.Clamp(Mathf.RoundToInt(Get("hudMode", HudFull)), HudFull, HudOff); set => Set("hudMode", Mathf.Clamp(value, HudFull, HudOff)); }
         /// <summary>Remake (docs/UI-DESIGN.md "HUD"): the flight HUD's panels (status bars, readouts, lock plate, messages,
         /// hints, crosshair) at 70..150 % of their size, apart from the menus' Interface size (FlightHud.ApplyHudLook).</summary>
@@ -251,7 +251,7 @@ namespace GoF2Remake.Data
             get
             {
                 bool launch = GetBool("launchCamera", true);
-                if (!AutoAdvanceDialogue) return -1;
+                if (!AutoAdvanceDialogue || !SeamlessPlanetJump) return -1;   // (on in both)
                 if (!launch && !AnimatedDialogue && !HangarFlights && SystemMapAnimationSpeed == 4) return 0;
                 if (launch && AnimatedDialogue && HangarFlights && SystemMapAnimationSpeed == 1) return 1;
                 return -1;
@@ -263,15 +263,21 @@ namespace GoF2Remake.Data
             bool fancy = choice == 1;
             LaunchCamera = AnimatedDialogue = HangarFlights = fancy;
             AutoAdvanceDialogue = true;
+            SeamlessPlanetJump = true;   // (Fast and Fancy both: no loading screen between planets)
             SystemMapAnimationSpeed = fancy ? 1 : 4;
         }
         public static void ResetExperienceToRemake(bool cosmetics)
         {
             Reset(cosmetics ? CosmeticsKeys : GameplayKeys);
-            if (!cosmetics) DisableDefaultTools();
             ApplyScopedExperience(cosmetics, 1);
             if (cosmetics) ApplyPresentationPreset(1);
         }
+        public static void ResetTools()
+        {
+            Reset(ToolsKeys);
+            DisableDefaultTools();
+        }
+
         static void DisableDefaultTools()
         {
             SetQuiet("showStoryStep", 0f);
@@ -284,11 +290,12 @@ namespace GoF2Remake.Data
         {
             GameHooks.ResetControls?.Invoke();
             var all = new List<string>();
-            foreach (var group in new[] { SoundKeys, GraphicsKeys, ControlsKeys, GameplayKeys, CosmeticsKeys, AccessibilityKeys, LanguageKeys }) all.AddRange(group);
+            foreach (var group in new[] { SoundKeys, GraphicsKeys, ControlsKeys, GameplayKeys, CosmeticsKeys, ToolsKeys, AccessibilityKeys, LanguageKeys }) all.AddRange(group);
             Reset(all);
             DisableDefaultTools();
             ApplyScopedExperience(true, 1);
             ApplyPresentationPreset(1);
+            ApplyControlExperience(1);
             ApplyScopedExperience(false, 1);
             Modding.ModGameOptions.ResetSettings();   // the mods' gameplay settings (gameoptions.json "setting")
         }

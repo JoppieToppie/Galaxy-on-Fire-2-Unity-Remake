@@ -7,6 +7,12 @@ namespace GoF2Remake.Data
 {
     public static class SessionRules
     {
+        public const string KhadorSlipstream = "khadorslipstream";
+        public const string BlueprintAutocomplete = "blueprintautocomplete";
+        public const string Tutorials = "tutorials";
+        public const string KaamoUpgradesDisabled = "disablekaamoupgrades";
+        public const string MountedAmmoCargo = "ammocargo", HullEmpResistance = "hullemp";
+
         public const string CloakLosesPursuers = "cloakhides", RandomEvents = "randomevents", CapitalShips = "capitalships",
                             InformerOriginalRule = "informeroriginal", KaamoStacking = "kaamostacking", KaamoKeepsEquipment = "kaamoequipment",
                             CloakBay = "cloakbay", EmpBreaksCloak = "empcloak", SmarterNpcTargeting = "smarttargeting",
@@ -14,7 +20,7 @@ namespace GoF2Remake.Data
                             DogfightOriginal = "dogfightoriginal", DogfightEvery = "dogfightevery", Es2Aiming = "es2aiming",
                             DogfightEs2 = "dogfightes2", Es2NpcFlight = "es2flight", DerelictWrecks = "derelicts", NpcMissiles = "npcmissiles",
                             NpcShields = "npcshields", BeamAimPlayers = "beamaimpvp", SystemScaling = "systemscaling", CareerPerks = "careerperks",
-                            SessionMedals = "medals", SessionCrew = "crew", SessionFacilities = "facilities", FactionBounties = "factionbounties";
+                            SessionMedals = "medals", SessionCrew = "crew", SessionFacilities = "facilities", FactionBounties = "factionbounties", SmepFighterAi = "smepfighterai", NpcActivity = "alife";
 
         /// <summary>Remake (the GoF3 roadmap's G6; ES2's added 2026-11-06): how NPC fighters fight (Settings.NpcDogfight,
         /// Flight.Gof3Dogfight / Es2Dogfight), three rules: DogfightOriginal = GoF2's everywhere, DogfightEvery = GoF3's for every
@@ -90,12 +96,14 @@ namespace GoF2Remake.Data
                 case "gof2": case "original": case "0": return FlightStyles.Original;
                 case "free": case "es2": case "everspace": case "1": return FlightStyles.Free;
                 case "chorus": case "2": return FlightStyles.Chorus;   // remake, 2026-11-11
+                case "viewaim": case "view": case "3": return FlightStyles.ViewAim;   // remake, view aim
                 case "player": case "any": case "choice": case "unrestricted": case "-1": return PlayerFlight;
                 default: return -2;
             }
         }
 
         public static string FlightText(int style) => style == FlightStyles.Free ? "es2" : style == FlightStyles.Chorus ? "chorus"
+                                                    : style == FlightStyles.ViewAim ? "viewaim"
                                                     : style == PlayerFlight ? "player" : "gof2";
     }
 }

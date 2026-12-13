@@ -278,7 +278,7 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   (`mission kind encounter`, `MissionInfo.IsEncounter`, kind 3) with `where` space / docked / any, `weight` (the pick),
   `repeat` (minutes before the same pilot gets it again, default 45), `startsWhen` (single player), `players`. Every 2 s
   (single player: `LocalEvents` in a game scene; a session: the server in `EventRunner.Tick`) a pilot settled 30 s in one
-  place (an orbit, or docked) whose timer is due (Options > Gameplay "Random encounters": Rare 25-40 min, Normal 12-20,
+  place (an orbit, or docked) whose timer is due (campaign rule "Random encounters": Rare 25-40 min, Normal 12-20,
   Often 6-10, Off; in a session the host's) and who is free (`FreeForEncounter`: no mission run, not the original's
   freelance job, not a story or special orbit, not the co-op campaign or an arena match) gets one that fits, with the
   free squadmates in the same place as its team (`StartMission`: a bar mission's run, unsaved). The base content's

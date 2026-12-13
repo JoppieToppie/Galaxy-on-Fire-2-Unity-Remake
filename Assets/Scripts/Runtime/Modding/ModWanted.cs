@@ -24,7 +24,7 @@ namespace GoF2Remake.Modding
         {
             "id", "name", "description", "board", "race", "ship", "weapon", "secondary", "hitpoints", "reward", "loot", "lootAmount",
             "wingmen", "requiredBounties", "available", "systems", "route", "character", "portraitParts", "gender",
-            "escorts", "music", "taunt", "damageTaken", "devices", "turrets", "skin",
+            "escorts", "music", "taunt", "personality", "damageTaken", "devices", "turrets", "skin",
         };
 
         /// <summary>Database.Load (ModContent.Apply, after the ships, items and systems are numbered): every active mod's
@@ -71,6 +71,9 @@ namespace GoF2Remake.Modding
                 male = !"female".Equals(ModJson.Str(o, "gender"), StringComparison.OrdinalIgnoreCase),
                 loot = -1, secondary = -1, weapon = 0,
             };
+            if (ModJson.Str(o, "personality") is string personality &&
+                (!Enum.TryParse(personality, true, out w.personality) || !Enum.IsDefined(typeof(WantedHunt.Personality), w.personality)))
+                throw new ModJsonException($"{where}: unknown personality '{personality}'.");
             // the pilot's race (escorts, standing, the face's race) and the board that lists it
             string race = ModJson.Str(o, "race");
             w.race = race == null ? Flight.Standing.Pirate : Flight.Standing.RaceWord(race);

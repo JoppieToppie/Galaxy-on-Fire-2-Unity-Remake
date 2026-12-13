@@ -56,6 +56,8 @@ namespace GoF2Remake.Data
         static readonly int[] HuntReward = { 60000, 90000, 130000, 180000, 250000 };
 
         public static bool On => Settings.WantedRework;
+        public static bool CombatRadioOn => Modding.ModContent.RemakeFeatureEnabled("disableWantedCombatRadio")
+            && (On || Modding.ModContent.RemakeFeatureValue("enableWantedCombatRadio", 0) != 0);
 
         static int T(int tier) => Mathf.Clamp(tier, 1, MaxTier) - 1;
 
@@ -129,7 +131,8 @@ namespace GoF2Remake.Data
         public static Personality PersonalityOf(WantedData w) =>
             w == null ? Personality.None
             : w.Hunted ? CrimePersonality[Mathf.Clamp(w.huntCrime, 0, CrimePersonality.Length - 1)]
-            : !w.IsMod && w.index >= 0 && w.index < OriginalPersonality.Length ? OriginalPersonality[w.index] : Personality.None;
+            : w.IsMod ? w.personality
+            : w.index >= 0 && w.index < OriginalPersonality.Length ? OriginalPersonality[w.index] : Personality.None;
 
         /// <summary>The English lines by personality and Line (null: none; the Fanatic never runs). Extra key
         /// "wanted" + personality + the Line's name. The fight's (from Taunt0, World.Traffic.UpdateWantedChatter): taunts now
@@ -290,7 +293,8 @@ namespace GoF2Remake.Data
             int alive = 0;
             foreach (var w in db.Wanted) if (w.Hunted && w.board == board && WantedBoard.State(db, w.index)?.terminated != true) alive++;
             int made = 0;
-            for (; alive < BoardSize; alive++, made++)
+            int boardSize = Modding.ModContent.RemakeFeatureValue("wantedGeneratedBoardSize", BoardSize);
+            for (; alive < boardSize; alive++, made++)
             {
                 var h = Make(db, board);
                 if (h == null) break;

@@ -20,12 +20,90 @@ namespace GoF2Remake.UI
             var me = NetPlayer.Local;
             sb.Append(me != null ? $"{me.SquadId}|{me.Station}|{me.InHangar}|{me.InSpace}|{NetDistress.Active}|{NetFollow.Following}" : "-");
             foreach (var m in NetSquad.Members()) sb.Append('|').Append(m.OwnerClientId).Append(m.DisplayName).Append(NetCommands.WhereText(m)).Append(m.Distress);
-            foreach (var i in NetSquad.Invites) sb.Append("|i").Append(i.from);
+            foreach (var i in NetSquad.Invites) sb.Append("|i").Append(i.from).Append(NetSquad.IsFull(NetSquad.Find(i.from)));
             foreach (var p in NetPlayer.All)
                 if (p != null && p.IsSpawned && !p.IsOwner && p.InHangar && me != null && p.Station == me.Station)
                     sb.Append("|p").Append(p.OwnerClientId).Append(p.DisplayName).Append(p.SquadId).Append(NetSquad.WasInvited(p));
             return sb.ToString();
         }
+        float nextFriendRefresh;
+        string friendsKey = "";
+        string FriendsKey()
+        {
+            var state = NetState.Instance;
+            var sb = new System.Text.StringBuilder();
+            sb.Append(state != null ? state.FriendRevision : -1);
+            foreach (var p in NetPlayer.All)
+                if (p != null && p.IsSpawned && !p.IsOwner)
+                    sb.Append('|').Append(p.OwnerClientId).Append(':').Append(p.DisplayName);
+            return sb.ToString();
+        }
+
+        void UpdateFriends()
+        {
+            var state = NetState.Instance;
+            if (state == null || !state.IsSpawned) return;
+            if (Time.unscaledTime >= nextFriendRefresh)
+            {
+                nextFriendRefresh = Time.unscaledTime + 4f;
+                state.FriendListRequestRpc();
+            }
+            if (!Busy && FriendsKey() != friendsKey) Rebuild();
+        }
+
+        void BuildFriends()
+        {
+            friendsKey = FriendsKey();
+            var state = NetState.Instance;
+            if (state == null || !state.IsSpawned || !state.FriendsLoaded)
+            {
+                body.Add(Text("Loading friends...", 15, Dim));
+                return;
+            }
+            if (!state.FriendsAvailable)
+            {
+                body.Add(Text("Friends require a signed-in server profile.", 15, Dim));
+                return;
+            }
+            body.Add(Text("Accepted friends share their current orbit and docking status. Removing a friend ends location sharing.", 14, Dim));
+            Section("Friend requests");
+            int requests = 0;
+            var known = new HashSet<string>();
+            foreach (var entry in state.FriendList)
+            {
+                if (!string.IsNullOrEmpty(entry.client)) known.Add(entry.client);
+                if (!entry.request) continue;
+                requests++;
+                var friend = entry;
+                var row = Line(friend.name, Good);
+                row.Add(Btn("Accept", () => state.FriendActionRpc(1, 0, friend.id), "squad-button--accept"));
+                row.Add(Btn("Decline", () => state.FriendActionRpc(2, 0, friend.id), null));
+                body.Add(row);
+            }
+            if (requests == 0) body.Add(Text("No pending requests.", 14, Dim));
+            Section("Your friends");
+            int count = 0;
+            foreach (var entry in state.FriendList)
+            {
+                if (entry.request) continue;
+                count++;
+                var friend = entry;
+                var row = Line(friend.name + " · " + (friend.online ? friend.location : "Offline"), friend.online ? Good : Dim);
+                row.Add(Btn("Remove", () => state.FriendActionRpc(3, 0, friend.id), "squad-button--leave"));
+                body.Add(row);
+            }
+            if (count == 0) body.Add(Text("No friends added yet.", 14, Dim));
+            Section("Add online pilots");
+            foreach (var p in NetPlayer.All)
+            {
+                if (p == null || !p.IsSpawned || p.IsOwner || known.Contains(p.OwnerClientId.ToString())) continue;
+                ulong id = p.OwnerClientId;
+                var row = Line(p.DisplayName, Color.white);
+                row.Add(Btn("Add friend", () => state.FriendActionRpc(0, id, ""), "squad-button--accept"));
+                body.Add(row);
+            }
+        }
+
         void BuildSquad()
         {
             squadKey = SquadKey();
@@ -34,14 +112,15 @@ namespace GoF2Remake.UI
             {
                 var row = Line(string.Format(Localization.Extra("mpSquadInvited", "{0} invites you to their squad."), inv.name), Good);
                 var invite = inv;
-                row.Add(Btn(Localization.Extra("mpAccept", "Accept"), () => { NetSquad.Accept(invite); squadKey = ""; }, "squad-button--accept"));
+                if (NetSquad.IsFull(NetSquad.Find(inv.from))) row.Add(Text("Squad full (6/6)", 14, Dim));
+                else row.Add(Btn(Localization.Extra("mpAccept", "Accept"), () => { NetSquad.Accept(invite); squadKey = ""; }, "squad-button--accept"));
                 row.Add(Btn(Localization.Extra("mpDecline", "Decline"), () => { NetSquad.Decline(invite); squadKey = ""; }, null));
                 body.Add(row);
             }
             if (NetSquad.Invites.Count > 0 && NetMissions.AbandonWarning() is string warn && warn.Length > 0) body.Add(Text(warn, 14, Bad));
 
             var members = NetSquad.Members();
-            Section(Localization.Extra("mpSquadTitle", "Your squad"));
+            Section(Localization.Extra("mpSquadTitle", "Your squad") + $" ({members.Count}/{NetSquad.MaxMembers})");
             if (members.Count == 0)
                 body.Add(Text(Localization.Extra("mpSquadEmptyHint", "Not in a squad. Invite a pilot docked here, or accept an invitation."), 15, Dim));
             else
@@ -80,6 +159,7 @@ namespace GoF2Remake.UI
                 var row = Line(p.DisplayName, Color.white);
                 var target = p;
                 if (NetSquad.Same(p, me)) row.Add(Text(Localization.Extra("mpInYourSquad", "In your squad"), 14, Good));
+                else if (NetSquad.IsFull(me)) row.Add(Text("Squad full", 14, Dim));
                 else if (NetSquad.WasInvited(p)) row.Add(Text(Localization.Extra("mpInvited", "Invited"), 14, Dim));
                 else row.Add(Btn(Localization.Extra("mpInvite", "Invite"), () => { NetSquad.InviteTo(target); squadKey = ""; }, "squad-button--accept"));
                 body.Add(row);

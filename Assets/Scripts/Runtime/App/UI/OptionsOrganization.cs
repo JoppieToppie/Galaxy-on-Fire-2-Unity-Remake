@@ -17,25 +17,25 @@ namespace GoF2Remake.UI
                 foreach (var id in ids) result.Add(id, (page, section, group));
             }
             Add(OptionPage.Cosmetics, OptionSection.SpecialFeatures, OptionGroup.None,
-                "presentationPreset", "launchCamera", "hangarFlights", "animatedDialogue", "autoAdvance", "systemMapAnimationSpeed");
+                "presentationPreset", "launchCamera", "hangarFlights", "animatedDialogue", "autoAdvance", "systemMapAnimationSpeed", "seamlessPlanetJump");
             Add(OptionPage.Cosmetics, OptionSection.Interface, OptionGroup.None,
                 "originalUi", "inputHints", "hintScale", "shopByCategory", "kaamoSpecialUiFeatures", "autoJumpgate", "showPlayerLevel", "chatOnRadio");
             Add(OptionPage.Cosmetics, OptionSection.Hud, OptionGroup.None,
                 "hudMode", "hudScale", "hudOpacity", "farShipMarkers", "markerDistance", "dyingCargoMarkers", "interstellarDistance");
-            Add(OptionPage.Gameplay, OptionSection.Tools, OptionGroup.None,
+            Add(OptionPage.Tools, OptionSection.Tools, OptionGroup.None,
                 "showStoryStep", "speedrunTimer", "speedrunSplits", "speedrunLength", "speedrunTiming", "speedrunCompare",
                 "speedrunPosition", "speedrunLiveSplit", "speedrunReset", "speedrunFolder", "saveFolder", "debugTools");
             // Storage commands are outside the gameplay profile and the rule-editing consent gate.
             Add(OptionPage.Gameplay, OptionSection.None, OptionGroup.None, "gameplayExperience");
             Add(OptionPage.Gameplay, OptionSection.GameRules, OptionGroup.World,
                 "stationScale");
-            Add(OptionPage.Gameplay, OptionSection.GameRules, OptionGroup.Progression,
-                "kaamoKeepsEquipment");
+            Add(OptionPage.Cosmetics, OptionSection.Convenience, OptionGroup.None, "kaamoKeepsEquipment");
+            Add(OptionPage.Controls, OptionSection.ControlsFlight, OptionGroup.None, "flightStyle", "remakeFreeLook");
             // (how you fly and aim first, then what weapons and cloaks do, then collisions, then the NPCs)
             Add(OptionPage.Gameplay, OptionSection.GameRules, OptionGroup.Combat,
-                "flightStyle", "remakeFreeLook", "targetLock", "keepEnemyLock", "turretLeadAim", "targetLead", "bombArming", "ownBlastDamage", "spreadSecondaries",
-                "cloakLosesPursuers", "empBreaksCloak", "collisionDamage", "shipCollision",
-                "smarterNpcTargeting", "npcMissiles", "npcShields", "systemScaling", "npcDogfight", "es2Aiming", "es2NpcFlight", "crewCargoDrop");
+                "targetLock", "keepEnemyLock", "turretLeadAim", "targetLead", "bombArming", "ownBlastDamage", "spreadSecondaries",
+                "cloakLosesPursuers", "empBreaksCloak", "autoShieldInjection", "mountedAmmoCargo", "hullEmpResistance", "collisionDamage", "shipCollision",
+                "smarterNpcTargeting", "npcMissiles", "npcShields", "systemScaling", "npcDogfight", "es2Aiming", "es2NpcFlight", "smepFighterAi", "crewCargoDrop");
             Add(OptionPage.Gameplay, OptionSection.GameRules, OptionGroup.Flight,
                 "fastForwardMode", "hostileAutopilotFastForward");
             Add(OptionPage.Gameplay, OptionSection.GameRules, OptionGroup.Missions,
@@ -164,14 +164,14 @@ namespace GoF2Remake.UI
             (OptionPage.Sound, new string[0], new[]
             {
                 (OptionSection.SoundVolume, new[] { "master", "music", "sfx", "voice", "muteInBackground" }),
-                (OptionSection.SoundEffects, new[] { "eachWeaponSound", "challengeComboSounds", "medalSound" }),
+                (OptionSection.SoundEffects, new[] { "eachWeaponSound", "challengeComboSounds", "medalSound", "seamlessJumpVoice" }),
                 (OptionSection.SoundMusic, MusicTrackRows.Select(row => "musicTrack_" + row.track).ToArray()),
                 (OptionSection.SoundVoice, new[] { "voiceChat", "voiceMode", "voiceChatVolume", "voiceMicVolume", "voiceSensitivity", "voiceMic",
                                                    "voiceEffects", "voiceKeySounds", "voiceTalkingLabel" }),
             }),
             (OptionPage.Controls, new string[0], new[]
             {
-                (OptionSection.ControlsFlight, new[] { "sensitivity", "keyAutofire", "levelPitch", "autoRoll", "boostToggle", "cockpitInCycle" }),
+                (OptionSection.ControlsFlight, new[] { "flightStyle", "remakeFreeLook", "sensitivity", "keyAutofire", "levelPitch", "autoRoll", "boostToggle", "cockpitInCycle" }),
                 (OptionSection.ControlsInvert, new[] { "invert", "invertYaw", "invertDrillY", "invertDrillX", "invertTurretY", "invertTurretX", "invertOrbitY", "invertOrbitX" }),
                 (OptionSection.ControlsMouse, new[] { "mouseSteering", "mouseSensitivity", "mouseDeadzone" }),
                 // (the vibration with what vibrates: the controller, on a phone or tablet the device itself)
@@ -198,7 +198,7 @@ namespace GoF2Remake.UI
                                                     "bind_unlockTarget" }),
                 (OptionSection.BindNavigation, new[] { "bind_action", "bind_autopilotMenu", "bind_actionsMenu", "bind_fastForward", "bind_khadorDrive",
                                                        "bind_drill" }),
-                (OptionSection.BindEquipment, new[] { "bind_wingmen", "bind_cloak", "bind_timeExtender", "bind_device1", "bind_device2", "bind_device3",
+                (OptionSection.BindEquipment, new[] { "bind_wingmen", "bind_cloak", "bind_timeExtender", "bind_shieldInjector", "bind_device1", "bind_device2", "bind_device3",
                                                       "bind_headlights" }),
                 (OptionSection.BindCamera, new[] { "bind_camera", "bind_cockpitView", "bind_freeLookHold", "bind_hudToggle", "bind_screenshot", "bind_recordVideo" }),
                 (OptionSection.BindMultiplayer, new[] { "bind_chat", "bind_chatSend", "bind_chatChannel", "bind_multiplayerWindow", "bind_distressCall",

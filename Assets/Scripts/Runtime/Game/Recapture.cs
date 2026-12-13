@@ -50,7 +50,7 @@ namespace GoF2Remake.Data
 
         /// <summary>The reward before the level's 10 x level^3: BaseReward, x1.25 the carrier (8 turrets, launches), x1.5 the
         /// Vossk battleship (its turrets x1.6).</summary>
-        public static float Reward(int kind) => BaseReward * (kind == Vossk ? 1.5f : kind == Carrier ? 1.25f : 1f);
+        public static float Reward(int kind) => Modding.ModContent.RemakeFeatureValue("recaptureBaseReward", BaseReward) * (kind == Vossk ? 1.5f : kind == Carrier ? 1.25f : 1f);
 
         public enum State { Running, Won, Failed }
 

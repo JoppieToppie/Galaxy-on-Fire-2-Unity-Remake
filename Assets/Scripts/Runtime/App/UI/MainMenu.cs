@@ -207,6 +207,7 @@ namespace GoF2Remake.UI
             KeepKeyboardText();
 #endif
             DpadTapNavigation.Pump(root);   // D-pad taps the panel's own navigation drops (the Steam controller)
+            if (UpdatePlayerIdentitySetup()) return;
             // Remake: the debug panel (F10, LB + RB or three fingers held for a second, or five taps on the version text).
             if (screen == MenuState.Menu && Keyboard.current != null && Keyboard.current.f10Key.wasPressedThisFrame) OpenDebug();
             EscBack();
@@ -992,11 +993,12 @@ namespace GoF2Remake.UI
         static readonly (string tab, string page)[] OptionPages =
         {
             ("tabSound", "soundPage"), ("tabGraphics", "graphicsPage"), ("tabControls", "controlsPage"), ("tabBindings", "bindingsPage"), ("tabCosmetics", "cosmeticsPage"), ("tabGameplay", "gameplayPage"),
-            ("tabAccessibility", "accessibilityPage"), ("tabLanguage", "languagePage"),
+            ("tabTools", "toolsPage"), ("tabAccessibility", "accessibilityPage"), ("tabLanguage", "languagePage"),
         };
 
         static string PageName(OptionPage p) => p switch
         {
+            OptionPage.Tools => "toolsPage",
             OptionPage.Sound => "soundPage",
             OptionPage.Graphics => "graphicsPage",
             OptionPage.Controls => "controlsPage",

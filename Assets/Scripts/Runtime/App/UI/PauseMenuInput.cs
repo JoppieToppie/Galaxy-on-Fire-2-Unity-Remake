@@ -33,6 +33,8 @@ namespace GoF2Remake.UI
             }
             var kb = GoF2Remake.Multiplayer.NetChat.Keys;
             var pad = Gamepad.current;
+            if (page == Page.Handbook && (root.focusController?.focusedElement is VisualElement handbookFocus && (handbookFocus is TextField || handbookFocus.GetFirstAncestorOfType<TextField>() != null)) &&
+                (kb == null || !kb.escapeKey.wasPressedThisFrame)) return;
             if (page == Page.Options && options != null)
             {
                 if ((kb != null && (kb.escapeKey.wasPressedThisFrame || kb.backspaceKey.wasPressedThisFrame))

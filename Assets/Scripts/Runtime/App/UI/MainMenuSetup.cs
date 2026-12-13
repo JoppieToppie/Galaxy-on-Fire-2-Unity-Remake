@@ -177,7 +177,8 @@ namespace GoF2Remake.UI
             Bind("moreRulesButton", () => { RefreshModOptions(); OpenPanel("gameOptionsPanel"); });
             Bind("remakeQuickToggle", () =>
             {
-                remakeRulesNext = remakeRulesNext.With(SavedGameRules.RemakeContent, !remakeRulesNext.HasAll(SavedGameRules.RemakeContent));
+                bool remake = !remakeRulesNext.HasAll(SavedGameRules.RemakeContent);
+                remakeRulesNext = Settings.ApplyCampaignPreset(remakeRulesNext.With(SavedGameRules.RemakeContent, remake), remake);
                 RefreshSavedRuleToggles();
             });
             Bind("crewQuickToggle", () => { remakeRulesNext ^= SavedGameRules.Crew; RefreshSavedRuleToggles(); });
@@ -186,6 +187,8 @@ namespace GoF2Remake.UI
             Bind("kaamoVipToggle", () => { kaamoVipNext = !kaamoVipNext; RefreshKaamoRules(); });
             void BindRemakeRule(string id, RuleSet rule) =>
                 Bind(id + "Toggle", () => { remakeRulesNext ^= rule; RefreshSavedRuleToggles(); });
+            BindRemakeRule("mountedAmmoCargo", SavedGameRules.MountedAmmoCargo);
+            BindRemakeRule("hullEmpResistance", SavedGameRules.HullEmpResistance);
             BindRemakeRule("randomEvents", SavedGameRules.RandomEvents);
             BindRemakeRule("capitalShips", SavedGameRules.CapitalShips);
             BindRemakeRule("conflictZones", SavedGameRules.ConflictZones);
@@ -215,9 +218,15 @@ namespace GoF2Remake.UI
             Bind("optionsApply", ApplyOptions);          // the Graphics tab's staged changes (Settings.ApplyStaged)
             SetupOptions();
 
-            root.RegisterCallback<NavigationCancelEvent>(_ =>
+            root.RegisterCallback<NavigationCancelEvent>(e =>
             {
                 cancelFrame = Time.frameCount;
+                if (identityOverlay != null && identityOverlay.parent == root)
+                {
+                    e.StopPropagation();
+                    root.focusController?.IgnoreEvent(e);
+                    return;
+                }
                 if (ChoicePopup.IsOpen) { ChoicePopup.Close(); return; }   // an option's open list closes first
                 Back();
             }, TrickleDown.TrickleDown);

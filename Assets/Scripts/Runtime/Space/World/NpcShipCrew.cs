@@ -184,11 +184,11 @@ namespace GoF2Remake.World
         }
 
         /// <summary>One of the pilot's lines now and then (Crew.Chance, Traffic.CrewSay's quiet time); 'arg' fills "{0}".</summary>
-        void CrewSays(string kind, float chance = Crew.Chance, object arg = null)
+        void CrewSays(string kind, float? chance = null, object arg = null)
         {
             if (crewMember == null || traffic == null) return;
             string line = CrewLine(kind, arg);
-            if (line != null) traffic.CrewSay(line, crewMember.name, wingFace, chance);
+            if (line != null) traffic.CrewSay(line, crewMember.name, wingFace, chance ?? Crew.Chance);
         }
 
         /// <summary>A line of that kind: a mod crew's for its ship (wingmen.json "radio"; "mourn" falls back to its "lost"),

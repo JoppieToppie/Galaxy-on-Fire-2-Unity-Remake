@@ -33,6 +33,32 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void AlternatingAccelerationKeepsPredictionSuppressed()
+        {
+            var guard = new TurretTargeting.AccelerationGuard();
+            Assert.IsFalse(guard.Observe(Vector3.right * 100f, 1.0));
+            Assert.IsFalse(guard.Observe(Vector3.right * 100f, 1.08));
+            Assert.IsTrue(guard.Observe(Vector3.left * 100f, 1.16));
+            Assert.IsTrue(guard.Observe(Vector3.zero, 1.24));
+            Assert.IsTrue(guard.Observe(Vector3.right * 100f, 1.40));
+            Assert.IsTrue(guard.Observe(Vector3.left * 100f, 1.64));
+            Assert.IsTrue(guard.Observe(Vector3.left * 100f, 2.40));
+            Assert.IsFalse(guard.Observe(Vector3.left * 100f, 2.60));
+        }
+
+        [Test]
+        public void AccelerationGuardIgnoresSmallNoiseAndIsIndependent()
+        {
+            var first = new TurretTargeting.AccelerationGuard();
+            var second = new TurretTargeting.AccelerationGuard();
+            Assert.IsFalse(first.Observe(Vector3.right * 100f, 1.0));
+            Assert.IsFalse(first.Observe(Vector3.left, 1.08));
+            Assert.IsFalse(first.Observe(Vector3.right * 100f, 1.16));
+            Assert.IsTrue(first.Observe(Vector3.left * 100f, 1.24));
+            Assert.IsFalse(second.Observe(Vector3.left * 100f, 1.24));
+        }
+
+        [Test]
         public void AnyTurretItemOnAnyShipsMount()
         {
             var db = Database.Load();

@@ -13,7 +13,7 @@ namespace GoF2Remake.Flight
         public void Strafe(int dir, float dtMs)
         {
             StrafeVelocity = strafeRamp * dir * Mathf.Min(EffectiveHandling * R.strafeHandlingFactor, R.strafeMaxSpeed) * SideScale * Style.strafeScale;
-            strafeRamp = Mathf.Min(strafeRamp * Mathf.Pow(R.strafeRampGrowth, dtMs / StrafeFrameMs * Inertia), 1f);
+            strafeRamp = Mathf.Min(strafeRamp * Mathf.Pow(R.strafeRampGrowth, dtMs / StrafeFrameMs * Inertia * HandlingAccelerationUpgradeScale), 1f);
         }
         /// <summary>handleShip: while |v| &gt; 0.01 the ship moves v * dt sideways and v drops x0.7 an original frame;
         /// below it the ramp resets to 0.1. Returns this frame's sideways move in units.</summary>
@@ -42,6 +42,16 @@ namespace GoF2Remake.Flight
             if (GoF2Remake.Flight.Overheat.Hot(GoF2Remake.Flight.Overheat.Slot.Booster))   // remake: overheated (Overheat)
                 CurrentSpeed = Mathf.Max(TopSpeed, CurrentSpeed * GoF2Remake.Flight.Overheat.DamagedFactor);
             IsBoosting = true;
+        }
+        /// <summary>Remake (the seamless planet jump: Navigation settles the ship first): a running boost winds down now through
+        /// its own closing sixth, the look easing out from what it shows, then the speed back and the recharge as when it runs
+        /// out (UpdateBoost); Chorus flight's travel boost ends. Free flight's held boost ends with its key (the caller holds
+        /// the input).</summary>
+        public void WindDownBoost()
+        {
+            EndTravelBoost();
+            if (FreeFlight || !IsBoosting || boostDurationMs <= 0) return;
+            boostTimerMs = Mathf.Max(boostTimerMs, (6f - OwnBoostVisual) * (boostDurationMs / 6f));
         }
         /// <summary>
         /// Boost strength for visuals (engine flame, FOV, camera): ramps 0->1 over the first sixth of the
@@ -186,8 +196,8 @@ namespace GoF2Remake.Flight
             }
 
             // ---- no input: rates drain linearly back to zero (uses base H, not the cargo-reduced one)
-            if (!yawInput) YawRate = Mathf.MoveTowards(YawRate, 0f, dtMs * Handling / R.turnDecayDivisor * Inertia * Style.turnScale * Style.yawAccelScale);
-            if (!pitchInput) PitchRate = Mathf.MoveTowards(PitchRate, 0f, dtMs * Handling / R.turnDecayDivisor * Inertia * Style.turnScale * Style.pitchAccelScale);
+            if (!yawInput) YawRate = Mathf.MoveTowards(YawRate, 0f, dtMs * Handling / R.turnDecayDivisor * Inertia * Style.turnScale * Style.yawAccelScale * HandlingResponseUpgradeScale);
+            if (!pitchInput) PitchRate = Mathf.MoveTowards(PitchRate, 0f, dtMs * Handling / R.turnDecayDivisor * Inertia * Style.turnScale * Style.pitchAccelScale * HandlingResponseUpgradeScale);
 
             // ---- movement -------------------------------------------------------------------------
             float forward = dtMs * StepMoveSpeed(dtMs);
@@ -265,7 +275,7 @@ namespace GoF2Remake.Flight
             float target = (int)(raw / R.turnRateDivisor) * TurnScale * Style.turnScale * axisRateScale;   // remake debug: a heavy hull's lower top rate (Mass); a mod's turn bonus
             float denom = (R.turnRampBase - Sensitivity * sensitivityScale) * R.turnRampScale;
             if (denom < 1f) denom = 1f; // guard against extreme sensitivity values
-            float step = dtMs * he / denom * Inertia * Style.turnScale * axisAccelScale;   // the same time to the (scaled) top rate
+            float step = dtMs * he / denom * Inertia * Style.turnScale * axisAccelScale * HandlingResponseUpgradeScale;   // the same time to the (scaled) top rate
 
             // The original only accelerates toward the target in the input's direction and never slows an
             // over-target rate while the direction is held. That was fine for its digital input (the target is
@@ -279,6 +289,27 @@ namespace GoF2Remake.Flight
             }
             return Mathf.MoveTowards(rate, target, step);
         }
+        /// <summary>View aim (FlightStyles.ViewAim): the top turn rate at full stick, in degrees per ms (RampToward's target at
+        /// input 1, through RateToRadiansPerMs).</summary>
+        public float TopTurnDegPerMs(bool pitch)
+        {
+            int raw = (int)(R.turnRateScale * EffectiveHandling);
+            float target = (int)(raw / R.turnRateDivisor) * TurnScale * Style.turnScale * (pitch ? Style.pitchTurnScale : Style.yawTurnScale);
+            return target * RateToRadiansPerMs * Mathf.Rad2Deg;
+        }
+
+        /// <summary>View aim: how fast the turn rate ramps (RampToward's step), in degrees per ms per ms.</summary>
+        public float TurnRampDegPerMs2(bool pitch)
+        {
+            float denom = (R.turnRampBase - Sensitivity) * R.turnRampScale;
+            if (denom < 1f) denom = 1f;
+            float step = EffectiveHandling / denom * Inertia * Style.turnScale * (pitch ? Style.pitchAccelScale : Style.yawAccelScale);
+            return step * RateToRadiansPerMs * Mathf.Rad2Deg;
+        }
+
+        /// <summary>A turn rate (YawRate / PitchRate units) in degrees per ms.</summary>
+        public static float RateDegPerMs(float rate) => rate * RateToRadiansPerMs * Mathf.Rad2Deg;
+
         float AutoLevelRoll(float dtMs, Vector3 up, Vector3 right)
         {
             // "up.x" in the original = how much the ship's up vector leans sideways relative to the horizon; here: how far
@@ -310,7 +341,7 @@ namespace GoF2Remake.Flight
             levelSide = side;
 
             float dir = lean > 0f ? 1f : -1f; // roll so that the lean shrinks
-            return dir * rate * Style.rollTurnScale * Mathf.Min(dtMs, LevelMaxDtMs);
+            return dir * rate * Style.rollTurnScale * HandlingTurnUpgradeScale * Mathf.Min(dtMs, LevelMaxDtMs);
         }
         /// <summary>The boost timer alone, for frames another component moves the ship (ShipController.externalControl).</summary>
         public void TickBoost(float dtMs) => UpdateBoost(dtMs);

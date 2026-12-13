@@ -16,6 +16,18 @@ namespace GoF2Remake.Tests
 {
     public class FlightModelTests
     {
+        [TestCase(4f, 6f, 0f, 4f)]
+        [TestCase(4f, 6f, 0.5f, 5f)]
+        [TestCase(4f, 4f, 0f, 4f)]
+        [TestCase(4f, 1f, 0f, 1f)]
+        [TestCase(-1f, -3f, 0f, -3f)]
+        [TestCase(-3f, -1f, 0f, -1f)]
+        [TestCase(-2f, 2f, 0.5f, 1f)]
+        public void EngineLossLimitsOnlyPositiveForwardAcceleration(float before, float after, float share, float expected)
+        {
+            Assert.AreEqual(expected, FlightModel.LimitForwardAcceleration(before, after, share));
+        }
+
         const float RateToRad = 2f * Mathf.PI / 65536f * 0.033f;   // handleShip: rate * 1.5258789e-05 * 2 pi * 0.033
 
         static FlightModel Model(float handling = 120f, int upgrades = 0, float agility = 0f,
@@ -340,6 +352,35 @@ namespace GoF2Remake.Tests
                 for (int i = 0; i < 10; i++) Fly(m, Vector2.zero, 100f);   // 20 s
                 Assert.IsTrue(m.BoostReady);
                 Assert.AreEqual(1f, m.BoostRechargePercent);
+            }
+        }
+
+        [Test]
+        public void WindDownBoostEasesOutFromWhatItShows()
+        {
+            using (NoBoostCheat())
+            {
+                var m = Model(120f, boostSpeed: 100, boostMs: 6000, rechargeMs: 20000);
+                m.Boost();
+                m.TickBoost(2000f);
+                m.WindDownBoost();
+                Assert.IsTrue(m.IsBoosting, "it winds down, not off");
+                Assert.AreEqual(1f, m.BoostVisualPercent, 1e-4f);
+                m.TickBoost(500f);
+                Assert.AreEqual(0.5f, m.BoostVisualPercent, 1e-4f);
+                m.TickBoost(501f);
+                Assert.IsFalse(m.IsBoosting);
+                Assert.AreEqual(m.TopSpeed, m.CurrentSpeed, 1e-4f);
+                Assert.IsFalse(m.BoostReady, "the recharge runs as after any boost");
+
+                var starting = Model(120f, boostSpeed: 100, boostMs: 6000, rechargeMs: 20000);
+                starting.Boost();
+                starting.TickBoost(300f);
+                float shown = starting.BoostVisualPercent;
+                starting.WindDownBoost();
+                Assert.AreEqual(shown, starting.BoostVisualPercent, 1e-4f, "no jump in the look");
+                starting.TickBoost(1000f * shown + 1f);
+                Assert.IsFalse(starting.IsBoosting);
             }
         }
 

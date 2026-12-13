@@ -57,6 +57,7 @@ namespace GoF2Remake.Multiplayer
                           get = () => NetGame.HasPassword ? "set" : "none", apply = v => NetGame.HostPassword = v == "-" ? "" : NetGame.CleanPassword(v) },
             Num("maxplayers", "-maxplayers", "Player limit", 2, NetGame.MaxPlayersLimit, () => NetGame.MaxPlayers, v => NetGame.MaxPlayers = v,
                 "online: a higher limit needs a restart"),
+            Flag("publicjoins", "-publicjoins", "Public joining (skip approval for new players)", () => NetAdmission.PublicJoins, v => NetAdmission.PublicJoins = v, "Passwords and identity checks still apply"),
             Flag("allowdebug", "-allowdebug", "Players may use the Debug menu", () => NetGame.HostAllowsDebug,
                  v => { NetGame.HostAllowsDebug = v; NetState.Instance?.SetDebugAllowed(v); }),
             Flag("freepvp", "-freepvp", "Players may fight anywhere", () => NetGame.FreePvp,
@@ -120,11 +121,16 @@ namespace GoF2Remake.Multiplayer
             fromCommandLine.Clear();
             foreach (var s in All) if (onCommandLine(s.option)) fromCommandLine.Add(s.key);
             if (onCommandLine(NetRules.LegacyCollisionFlag)) fromCommandLine.Add(NetRules.CollisionKey);   // the old toggle's flag
+            if (onCommandLine(NetRules.LegacyRandomEventsFlag)) fromCommandLine.Add(NetRules.RandomEvents);
             saved = null;
             try { if (PathOf != null && File.Exists(PathOf)) saved = JsonUtility.FromJson<Saved>(File.ReadAllText(PathOf)); }
             catch (Exception e) { Debug.LogError($"Server: server_settings.json unreadable ({e.Message}); the defaults and the command line only."); }
             if (saved == null) saved = new Saved();
             if (saved.values == null) saved.values = new List<Entry>();
+            bool hasRandomEvents = saved.values.Exists(e => e?.key == NetRules.RandomEvents);
+            foreach (var e in saved.values)
+                if (e?.key == "pirateevents" && !hasRandomEvents) { e.key = NetRules.RandomEvents; break; }
+            saved.values.RemoveAll(e => e == null || e.key == "pirateevents");
             // The old toggle (2026-10-17): "precisecollision" on = exact, unless the mode itself was saved.
             var legacy = saved.values.Find(e => e.key == "precisecollision");
             if (legacy != null && legacy.value == "on" && !saved.values.Exists(e => e.key == NetRules.CollisionKey) && !fromCommandLine.Contains(NetRules.CollisionKey))

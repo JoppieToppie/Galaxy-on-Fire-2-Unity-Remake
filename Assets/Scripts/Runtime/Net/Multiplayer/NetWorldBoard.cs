@@ -85,7 +85,7 @@ namespace GoF2Remake.Multiplayer
             foreach (var e in save.events)
             {
                 var d = WorldDefs.Event(e.key);
-                if (d == null) continue;
+                if (!WorldDefs.CanRun(d)) continue;
                 pub.events.Add(new WorldEventPublic
                 {
                     id = e.id, station = e.station, state = e.state, killed = e.killed, budget = e.budget, race = d.race, alive = d.alive,
@@ -123,7 +123,7 @@ namespace GoF2Remake.Multiplayer
             if (verb == "" || verb == "info") return Info();
             if (verb == "donate") return Donate(by, words.Length > 1 ? words[1] : "");
             if (verb == "list")
-                return string.Format(X("worldList", "World events: {0}. Operations: {1}."), string.Join(", ", WorldDefs.Events.Select(e => e.key)),
+                return string.Format(X("worldList", "World events: {0}. Operations: {1}."), string.Join(", ", WorldDefs.Events.Where(WorldDefs.CanRun).Select(e => e.key)),
                     string.Join(", ", WorldDefs.Operations.Select(o => o.key)));
             if (by != null && !NetCommands.IsAdmin(by)) return X("worldAdminOnly", "Only admins change the world events.");
             double now = Now;
@@ -133,6 +133,7 @@ namespace GoF2Remake.Multiplayer
                 {
                     if (words.Length < 2) return X("worldStartUsage", "/world start <event> [station] [now]");
                     var def = WorldDefs.Event(words[1]);
+                    if (def != null && !WorldDefs.CanRun(def)) return X("worldEventDisabled", "That world event is disabled.");
                     if (def == null) return X("worldNoEvent", "No such world event (/world list).");
                     bool at = words.Length > 2 && int.TryParse(words[2], out int s) && NetGuard.Station(s);
                     int station = at ? int.Parse(words[2]) : (by != null && by.Station >= 0 ? by.Station : PickStation());
@@ -151,6 +152,7 @@ namespace GoF2Remake.Multiplayer
                 }
                 case "op":
                 {
+                    if (Modding.ModContent.WorldOperationsDisabled) return X("worldOpsDisabledByMod", "Community operations are disabled by an active mod.");
                     string what = words.Length > 1 ? words[1].ToLowerInvariant() : "";
                     if (what == "off") { save.operationsOff = true; dirty = true; return X("worldOpsOff", "Operations off."); }
                     if (what == "on") { save.operationsOff = false; dirty = true; return X("worldOpsOn", "Operations on."); }
@@ -198,7 +200,7 @@ namespace GoF2Remake.Multiplayer
             foreach (var e in save.events.Where(x => x.state <= 1))
             {
                 var d = WorldDefs.Event(e.key);
-                if (d == null) continue;
+                if (!WorldDefs.CanRun(d)) continue;
                 sb.Append(e.state == 0 ? string.Format(X("worldInfoSoon", "{0} at {1} in {2}. "), d.title, Place(e.station), Career.Duration(e.start - now))
                                        : string.Format(X("worldInfoNow", "{0} at {1} now ({2} left). "), d.title, Place(e.station), Career.Duration(e.end - now)));
             }

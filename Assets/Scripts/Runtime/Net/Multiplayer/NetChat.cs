@@ -144,8 +144,17 @@ namespace GoF2Remake.Multiplayer
         /// <summary>Trimmed, at most 'max' characters, no rich-text tags.</summary>
         public static string Clean(string text, int max)
         {
-            text = (text ?? "").Replace("<", "").Replace(">", "").Replace('\n', ' ').Trim();
-            return text.Length > max ? text.Substring(0, max) : text;
+            text = (text ?? "").Trim();
+            var output = new System.Text.StringBuilder();
+            foreach (char c in text ?? "")
+            {
+                if (c == '<' || c == '>' || System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.Format) continue;
+                if (char.IsControl(c)) { if (char.IsWhiteSpace(c)) output.Append(' '); }
+                else output.Append(c);
+                if (output.Length >= max) break;
+            }
+            if (output.Length > 0 && char.IsHighSurrogate(output[output.Length - 1])) output.Length--;
+            return output.ToString().Trim();
         }
 
         static string CleanCommand(string text)

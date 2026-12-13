@@ -16,6 +16,12 @@ namespace GoF2Remake.Multiplayer
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static class NetRules
     {
+        public const string KhadorSlipstream = SessionRules.KhadorSlipstream;
+        public const string BlueprintAutocomplete = SessionRules.BlueprintAutocomplete;
+        public const string Tutorials = SessionRules.Tutorials;
+        public const string KaamoUpgradesDisabled = SessionRules.KaamoUpgradesDisabled;
+        public const string MountedAmmoCargo = SessionRules.MountedAmmoCargo, HullEmpResistance = SessionRules.HullEmpResistance;
+
         public const string CloakLosesPursuers = SessionRules.CloakLosesPursuers, RandomEvents = SessionRules.RandomEvents,
                          CapitalShips = SessionRules.CapitalShips, InformerOriginalRule = SessionRules.InformerOriginalRule,
                          KaamoStacking = SessionRules.KaamoStacking, KaamoKeepsEquipment = SessionRules.KaamoKeepsEquipment,
@@ -26,7 +32,7 @@ namespace GoF2Remake.Multiplayer
                          NpcMissiles = SessionRules.NpcMissiles, NpcShields = SessionRules.NpcShields,
                          BeamAimPlayers = SessionRules.BeamAimPlayers, SystemScaling = SessionRules.SystemScaling,
                          CareerPerks = SessionRules.CareerPerks, SessionMedals = SessionRules.SessionMedals, SessionCrew = SessionRules.SessionCrew,
-                         SessionFacilities = SessionRules.SessionFacilities, FactionBounties = SessionRules.FactionBounties;
+                         SessionFacilities = SessionRules.SessionFacilities, FactionBounties = SessionRules.FactionBounties, SmepFighterAi = SessionRules.SmepFighterAi;
 
         /// <summary>One rule: its name (SessionRules; also the server setting's key), the command-line flag that sets it the
         /// other way from its default, the server window's label, and the option's default.</summary>
@@ -36,8 +42,12 @@ namespace GoF2Remake.Multiplayer
             public bool fallback;
         }
 
+        public const string LegacyRandomEventsFlag = "-nopirateevents";
+
         public static readonly List<Rule> All = new List<Rule>
         {
+            new Rule { key = MountedAmmoCargo, flag = "-ammocargo", label = "Mounted ammunition reserves cargo space", fallback = false },
+            new Rule { key = HullEmpResistance, flag = "-hullemp", label = "Hull-based EMP resistance", fallback = false },
             new Rule { key = CloakLosesPursuers, flag = "-cloakhides", label = "Cloaked players shake off NPC pursuers", fallback = false },
             new Rule { key = RandomEvents, flag = "-norandomevents", label = "Random events", fallback = true },
             new Rule { key = CapitalShips, flag = "-capitalships", label = "Capital ship enhancements", fallback = false },
@@ -58,7 +68,13 @@ namespace GoF2Remake.Multiplayer
             new Rule { key = SessionMedals, flag = "-nomedals", label = "Medals in sessions", fallback = true },
             new Rule { key = SessionCrew, flag = "-nocrew", label = "Crew pilots from the bars", fallback = true },
             new Rule { key = SessionFacilities, flag = "-nofacilities", label = "Station facilities", fallback = true },
+            new Rule { key = KhadorSlipstream, flag = "-khadorslipstream", label = "Khador Slipstream", fallback = false },
+            new Rule { key = BlueprintAutocomplete, flag = "-blueprintautocomplete", label = "Blueprint autocomplete", fallback = false },
+            new Rule { key = Tutorials, flag = "-tutorials", label = "Tutorial popups", fallback = false },
+            new Rule { key = KaamoUpgradesDisabled, flag = "-disablekaamoupgrades", label = "Disable Kaamo Club upgrades", fallback = false },
             new Rule { key = FactionBounties, flag = "-nofactionbounties", label = "Faction bounties on players", fallback = true },
+            new Rule { key = SessionRules.NpcActivity, flag = "-alife", label = "A-Life and dynamic lounge jobs", fallback = false },
+            new Rule { key = SmepFighterAi, flag = "-smepfighterai", label = "SMEP 6DOF fighter AI", fallback = false },
         };
 
         /// <summary>Every rule at its option's default (a dedicated server's start).</summary>
@@ -199,22 +215,38 @@ namespace GoF2Remake.Multiplayer
         public static bool ClientLocked => NetGame.Active && !NetGame.IsServer;
 
         /// <summary>The rules a game keeps in its save since #383 (SavedGameRules, Session.StackKaamoUpgrades), not in Options.</summary>
-        public static readonly RuleSet SaveRules = RuleSet.Of(RandomEvents, CapitalShips, DerelictWrecks, CloakBay, KaamoStacking);
+        static readonly RuleSet CampaignCombatRules = RuleSet.Of(CloakLosesPursuers, EmpBreaksCloak, NpcMissiles, NpcShields, SystemScaling);
+
+        public static readonly RuleSet SaveRules = RuleSet.Of(RandomEvents, CapitalShips, DerelictWrecks, CloakBay, KaamoStacking,
+            KhadorSlipstream, BlueprintAutocomplete, Tutorials, KaamoUpgradesDisabled,
+            MountedAmmoCargo, HullEmpResistance);
 
         /// <summary>A player host's start: its own options, but the save's rules from the co-op campaign's save
         /// ('coopSave'), else (free roam, a new campaign) the dedicated server's defaults; /set changes them in the session.
         /// Settings.LocalRules can't give these: the session start has just reset the game (NetGame.PrepareSession).</summary>
         public static RuleSet FromOptions(SaveData coopSave, out int kaamoLevel)
         {
-            var rules = Settings.LocalRules() - SaveRules;
+            var localRules = Settings.LocalRules();
+            var rules = localRules - SaveRules - CampaignCombatRules;
             kaamoLevel = SessionRules.DefaultKaamoLevel;
-            if (coopSave == null) return rules | (Defaults & SaveRules);
+            if (coopSave == null) return rules | (Defaults & SaveRules) | (localRules & CampaignCombatRules);
             var c = SaveGame.ReadCampaignRules(coopSave);
+            rules = rules.With(CloakLosesPursuers, Settings.CampaignOption(c.Rules, "cloakLosesPursuers") == 1)
+                         .With(EmpBreaksCloak, Settings.CampaignOption(c.Rules, "empBreaksCloak") == 1)
+                         .With(NpcMissiles, Settings.CampaignOption(c.Rules, "npcMissiles") == 1)
+                         .With(NpcShields, Settings.CampaignOption(c.Rules, "npcShields") == 1)
+                         .With(SystemScaling, Settings.CampaignOption(c.Rules, "systemScaling") == 1);
+            if (c.Rules.HasAny(SavedGameRules.MountedAmmoCargo)) rules |= MountedAmmoCargo;
+            if (c.Rules.HasAny(SavedGameRules.HullEmpResistance)) rules |= HullEmpResistance;
             if (c.Rules.HasAny(SavedGameRules.RandomEvents)) rules |= RandomEvents;
             if (c.Rules.HasAny(SavedGameRules.CapitalShips)) rules |= CapitalShips;
             if (c.Rules.HasAny(SavedGameRules.DerelictWrecks)) rules |= DerelictWrecks;
             if (c.Rules.HasAny(SavedGameRules.CloakBay)) rules |= CloakBay;
-            if (c.StackUpgrades) { rules |= KaamoStacking; kaamoLevel = SessionRules.ClampKaamoLevel(c.UpgradeLimit); }
+            if (c.Rules.HasAny(SavedGameRules.KhadorSlipstream)) rules |= KhadorSlipstream;
+            if (c.Rules.HasAny(SavedGameRules.BlueprintAutocomplete)) rules |= BlueprintAutocomplete;
+            if (c.Rules.HasAny(SavedGameRules.Tutorials)) rules |= Tutorials;
+            if (c.UpgradeLimit == 0) rules |= KaamoUpgradesDisabled;
+            else if (c.StackUpgrades) { rules |= KaamoStacking; kaamoLevel = SessionRules.ClampKaamoLevel(c.UpgradeLimit); }
             return rules;
         }
     }

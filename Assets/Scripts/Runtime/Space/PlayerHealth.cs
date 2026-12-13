@@ -14,8 +14,8 @@
 // Hull / shield / armor are kept in Session between levels (-1 = full; docking repairs, see StationLevel).
 // Emergency system (item 185, combat_equipment.md 2): the hull running out sets it to 1 instead, 10 s invulnerable (attr 41)
 //   inside the v_shield bubble (grows / shrinks over 5 %), sound 1115, the item is used up; kills meanwhile count for
-//   medal 43. Shield injector (227, 3.5): an empty shield takes 30 t Blue Plasma (item 202) and refills at 0.15 per ms
-//   (at least 1 per frame), sounds 2258 / 2257 / 2259. Gamma (3.6): in the supernova orbits (109-113) a 0..100 pool drains
+//   medal 43. Shield injector (227, 3.5): an empty shield takes 30 t Blue Plasma (item 202) and refills at 150 points per second
+//   by default, sounds 2258 / 2257 / 2259. Gamma (3.6): in the supernova orbits (109-113) a 0..100 pool drains
 //   at the station's rate (less with a gamma shield: x (100 - attr 52) / 100), "Warning: Gamma shield low" (3201) below 15,
 //   death at 0; full again in any other orbit.
 // Not yet: volatile cargo. EMP immunity is implicit (no points).
@@ -80,9 +80,30 @@ namespace GoF2Remake.Flight
         /// <summary>The mounted shield item (-1: none): multiplayer shows its shield look on the other players' copies.</summary>
         public int ShieldItem => shieldLookItem;
         Transform shieldLookModel;
-        int injectorCost = 30;
+        float injectorCooldownLeftMs;
         ItemData injectorItem;
         AudioSource injectorLoop;
+        public int ShieldInjectorItem => Hp.maxShield > 0f && injectorItem != null ? injectorItem.index : -1;
+        public bool ShieldInjecting => injecting;
+        public bool ShieldInjectorReady => !injecting && injectorCooldownLeftMs <= 0f;
+        public float ShieldInjectionProgress => Hp.ShieldFraction;
+        public float ShieldInjectorCooldownRemaining => InjectorCooldownRemaining(injectorItem, injectorCooldownLeftMs);
+
+        public static int InjectorCooldownMs(ItemData item) => Mathf.Max(0, item?.Attr(Device.CooldownAttr) ?? 0);
+
+        static float InjectorCooldownRemaining(ItemData item, float remainingMs)
+        {
+            int duration = InjectorCooldownMs(item);
+            return duration > 0 ? Mathf.Clamp01(remainingMs / duration) : 0f;
+        }
+
+        public static int InjectorFuelItem(ItemData item) => item.HasAttr(38) && item.Attr(38) >= 0 ? 122 : 202;
+
+        public static int InjectorFuelCost(ItemData item) =>
+            InjectorFuelItem(item) == 122 ? item.Attr(38) : Mathf.Max(0, item.Attr(59, 30));
+
+        internal static float TickInjectorCooldown(float remainingMs, float dtMs) =>
+            Cheats.NoEquipmentCooldown ? 0f : Mathf.Max(0f, remainingMs - dtMs);
         // gamma
         float gammaRate;
         bool gammaWarned;
@@ -116,7 +137,7 @@ namespace GoF2Remake.Flight
             Target.race = 0;   // the player's ship counts as Terran in NPC race checks
             Target.customDeath = true;
             Target.radius = HitRadiusUnits * M;
-            Target.hitpoints = new Hitpoints(hull, shield, armor);
+            Target.hitpoints = new Hitpoints(hull, shield, armor) { shieldRechargeDelayMs = Modding.ModContent.ShieldRechargeDelayMs };
             // Optional resistances on the mounted shield; unset values leave the original damage model unchanged.
             Hp.energyResistance = shieldItem != null ? Mathf.Clamp01(shieldItem.Attr(183) / 100f) : 0f;
             Hp.ballisticResistance = shieldItem != null ? Mathf.Clamp01(shieldItem.Attr(184) / 100f) : 0f;
@@ -134,7 +155,7 @@ namespace GoF2Remake.Flight
             EmergencyActive = false;
             var injector = Shop.FirstMounted(db, 43);
             injectorItem = injector;
-            if (injector != null) { hasInjector = true; injectorCost = injector.Attr(59, 30); }
+            hasInjector = injector != null;
             SetupGamma(db);
             SetupBlaze(db);
         }
@@ -152,14 +173,15 @@ namespace GoF2Remake.Flight
             if (repair.Attr(ItemData.RepairArmorMsAttr) > 0) armorMs = repair.Attr(ItemData.RepairArmorMsAttr);
         }
 
-        /// <summary>PlayerEgo::update's shield injector: + 0.15 a ms, at least 1 a frame, whole points; remake: an item's
-        /// injectorRate (shield points a second) adds exactly that instead. The crew's injector too (NpcShip).</summary>
-        public static float InjectorRefill(ItemData injector, float shield, float maxShield, float dtMs)
+        /// <summary>Shield points per second while a player or crew shield injector is active.</summary>
+        public static int InjectorRate(ItemData injector)
         {
-            int rate = injector != null ? injector.Attr(ItemData.InjectorRateAttr) : 0;
-            if (rate <= 0) return Mathf.Min(maxShield, (int)(shield + Mathf.Max(dtMs * 0.15f, 1f)));
-            return Mathf.Min(maxShield, shield + dtMs * rate / 1000f);
+            int rate = injector?.Attr(ItemData.InjectorRateAttr) ?? 0;
+            return rate > 0 ? rate : 150;
         }
+
+        public static float InjectorRefill(ItemData injector, float shield, float maxShield, float dtMs) =>
+            Mathf.Min(maxShield, shield + dtMs * InjectorRate(injector) / 1000f);
 
         /// <summary>Remake debug: the hull, shield and armor maxima, the shield recharge, the repair bots, the emergency system
         /// and the shield injector from the ship and equipment now (the Ships tab's hull swap, a preset loaded in flight;
@@ -194,9 +216,14 @@ namespace GoF2Remake.Flight
             hasEmergency = emergency != null;
             if (emergency != null) { emergencyItem = emergency.index; emergencyLength = emergency.Attr(41, 10000); }
             var injector = Shop.FirstMounted(db, 43);
+            if (injectorItem?.index != injector?.index)
+            {
+                injecting = false;
+                injectorCooldownLeftMs = 0f;
+                if (injectorLoop != null) injectorLoop.Stop();
+            }
             hasInjector = injector != null;
             injectorItem = injector;
-            if (injector != null) injectorCost = injector.Attr(59, 30);
         }
 
         // ---- emergency system (PlayerEgo::tryToStartEmergencySystem 0xad6f0) ------------------------------------
@@ -261,15 +288,25 @@ namespace GoF2Remake.Flight
 
         // ---- shield injector (PlayerEgo::update 0xa8f4e) ------------------------------------------------------
 
+        internal static bool ShouldStartInjection(float shield, float maxShield, bool automatic, bool manual) =>
+            shield < maxShield && (manual || (automatic && shield < 1f));
+
         void UpdateInjector(float dtMs)
         {
-            if (!hasInjector || Hp.maxShield <= 0) return;
+            injectorCooldownLeftMs = TickInjectorCooldown(injectorCooldownLeftMs, dtMs);
+            if (!hasInjector || Hp.maxShield <= 0 || dtMs <= 0f) return;
             if (!injecting)
             {
-                if (Hp.shield >= 1f || Shop.CargoOf(202) < injectorCost) return;
-                Shop.RemoveFromCargo(202, injectorCost);
+                bool manual = !Navigation.PressesBlocked && GameControls.ShieldInjector.WasPressedThisFrame();
+                if (injectorCooldownLeftMs > 0f || !ShouldStartInjection(Hp.shield, Hp.maxShield, Settings.AutoShieldInjection, manual)) return;
+                int fuel = InjectorFuelItem(injectorItem), cost = InjectorFuelCost(injectorItem);
+                if (Shop.CargoOf(fuel) < cost) return;
+                if (cost > 0)
+                {
+                    Shop.RemoveFromCargo(fuel, cost);
+                    Message?.Invoke($"-{cost} {GameNames.Item(fuel)}");
+                }
                 injecting = true;
-                Message?.Invoke($"-{injectorCost}t {Localization.Get(1476)}");
                 if (assets != null && assets.injectorInit != null) sfx.PlayOneShot(GoF2Remake.Modding.ModSounds.Get(assets.injectorInit), Settings.SfxVolume);
                 if (assets != null && assets.injectorLoop != null)
                 {
@@ -283,9 +320,10 @@ namespace GoF2Remake.Flight
             {
                 Hp.shield = InjectorRefill(injectorItem, Hp.shield, Hp.maxShield, dtMs);
                 if (injectorLoop != null) injectorLoop.pitch = 0.8f + 0.4f * Hp.ShieldFraction;   // FMOD parameter 0 = the shield fraction
-                return;
+                if (Hp.shield < Hp.maxShield) return;
             }
             injecting = false;
+            injectorCooldownLeftMs = InjectorCooldownMs(injectorItem);
             if (injectorLoop != null) injectorLoop.Stop();
             if (assets != null && assets.injectorEnd != null) sfx.PlayOneShot(GoF2Remake.Modding.ModSounds.Get(assets.injectorEnd), Settings.SfxVolume);
         }
@@ -553,6 +591,7 @@ namespace GoF2Remake.Flight
         /// <summary>One frame: 'dtMs' of world time (Time.deltaTime, 0.3 of real time while the time extender runs).</summary>
         internal void Tick(float dtMs)
         {
+            if (ship != null && Target != null) ship.Model.ForwardThrustFraction = Target.ForwardThrustFraction;
             if (Target == null) return;
             ShieldHitMs = Mathf.Max(0f, ShieldHitMs - dtMs);
             for (int i = 0; i < 4; i++) ArcMs[i] = Mathf.Max(0f, ArcMs[i] - dtMs);
@@ -565,7 +604,7 @@ namespace GoF2Remake.Flight
             float playerMs = dtMs * TimeExtender.PlayerFactor;
             UpdateEmergency(playerMs);
             UpdateGamma(dtMs);
-            Hp.RegenerateShield(playerMs * GoF2Remake.Flight.Overheat.Factor(GoF2Remake.Flight.Overheat.Slot.Shield), shieldRechargeMs);   // (remake: overheated, Overheat)
+            Hp.RegenerateShield(playerMs * GoF2Remake.Flight.Overheat.Factor(GoF2Remake.Flight.Overheat.Slot.Shield), shieldRechargeMs, dtMs);   // (remake: overheated, Overheat)
             UpdateInjector(playerMs);
             if (hasRepair) Hp.Repair(playerMs, repairHullMs, repairArmorMs);
             if (hullRegen > 0f) Hp.RegenerateHull(playerMs, hullRegen);   // remake mods: the ship's own (ships.json "hullRegen")

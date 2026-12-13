@@ -23,7 +23,7 @@ using UnityEngine.Networking;
 namespace GoF2Remake.Modding
 {
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
-    public static class ModCatalog
+    public static partial class ModCatalog
     {
         public const string Repository = "JoppieToppie/gof2r-mods";
         /// <summary>The catalog's page: how to submit a mod.</summary>
@@ -72,6 +72,7 @@ namespace GoF2Remake.Modding
             Status = State.None;
             Error = Updated = null;
             Mods = Array.Empty<Entry>();
+            Packs = Array.Empty<Pack>();
             Changed = null;
             images.Clear();
             waiting.Clear();
@@ -178,6 +179,7 @@ namespace GoF2Remake.Modding
                 var list = Parse(request.downloadHandler.text, out string error, out string updated);
                 if (list == null) { Failed(error); return; }
                 Mods = list;
+                Packs = ParsePacks(request.downloadHandler.text, list);
                 Updated = updated;
                 Status = State.Ready;
                 Debug.Log($"ModCatalog: {list.Count} mods");

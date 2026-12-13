@@ -557,7 +557,7 @@ namespace GoF2Remake.Multiplayer
         public static string FlightStyle(string args, IPilot by) => ForTargets(args, by, true, (t, rest) =>
         {
             if (!Modding.ModFlight.TryParseStyle(rest, out int style) || string.IsNullOrWhiteSpace(rest)) return Usage("flightstyle");
-            Send(t, Order.Flight, style, 0, 0, by, $"flight style {(style < 0 ? "player" : style == FlightStyles.Free ? "free" : style == FlightStyles.Chorus ? "chorus" : "original")}");
+            Send(t, Order.Flight, style, 0, 0, by, $"flight style {(style < 0 ? "player" : style == FlightStyles.Free ? "free" : style == FlightStyles.Chorus ? "chorus" : style == FlightStyles.ViewAim ? "viewaim" : "original")}");
             if (style >= 0) EventRunner.NoteFlightSet();
             return "";
         });

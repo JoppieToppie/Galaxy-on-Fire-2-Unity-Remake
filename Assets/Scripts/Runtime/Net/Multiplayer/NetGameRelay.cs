@@ -130,6 +130,7 @@ namespace GoF2Remake.Multiplayer
                 return false;
             }
             var m = EnsureManager();
+            NetDirectSecurity.Relay(join.HostConnectionData, false);
             Transport.SetRelayServerData(join.ToRelayServerData(RelayConnection));
             m.NetworkConfig.ConnectionData = Payload();
             if (!m.StartClient())
@@ -138,6 +139,7 @@ namespace GoF2Remake.Multiplayer
                 Shutdown();
                 return false;
             }
+            NetAdmission.ClientConnected(); // bound the initial approval phase as well as the later challenge
             JoinCode = code;
             return true;
         }

@@ -29,7 +29,7 @@ namespace GoF2Remake.Multiplayer
             if (model == null) return;
             // On the mounts of the build their model shows (a kit ship: theirs; else the ship's own).
             var kitBuild = ShownBuild;
-            if (turretItem.Value >= 0) turretModel = PlayerTurret.BuildStatic(NetGame.Db, ship.Value, TurretStacks(turretItem.Value), model.transform, kitBuild);
+            if (turretItem.Value.Length > 0) turretModel = PlayerTurret.BuildStatic(NetGame.Db, ship.Value, TurretStacks(turretItem.Value), model.transform, kitBuild);
             weaponModels = Modding.ModHardpoints.AttachWeapons(NetGame.Db, ship.Value, WeaponStacks(NetGame.Db, Weapons), model.transform, kitBuild);
         }
         // ---- Remote ship: model and look -------------------------------------------------------------------------
@@ -60,7 +60,7 @@ namespace GoF2Remake.Multiplayer
             }
             model.SetActive(shown);
             // Shots hit and the local ship slides along its real shape; with Original ship collision its cube and its sphere.
-            HullCollision.Attach(model, target, obstacle, HullCollision.FlyableShip(index));
+            HullCollision.AttachShip(model, target, obstacle, HullCollision.FlyableShip(index), index, TurretItems, kitBuild);
             BuildTurret();
             // Its look and sound: the exhaust (their build's exhaust style, ModExhausts, in place of the particles), the cloak,
             // the engine loop (3D, at space distances).

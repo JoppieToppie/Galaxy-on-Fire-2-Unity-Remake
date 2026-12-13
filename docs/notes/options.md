@@ -6,7 +6,8 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
 
 - **Cosmetics** has Presentation, UI, and HUD and map. Presentation offers Fast and Fancy above its individual
   settings. Fast skips launch and arrival cameras, disables animated dialogue and hangar flights, and sets
-  Map animation speed to 4×. Fancy enables those effects and uses 1×. Both turn on Autoplay dialogue.
+  Map animation speed to 4×. Fancy enables those effects and uses 1×. Both turn on Autoplay dialogue and
+  Seamless planet travel.
   Resetting Cosmetics or all tabs applies Fancy. The system map uses the same Map animation speed label.
   Autopilot takes jumpgates is in UI and defaults on. Button hints default off. Gameplay Experience does
   not change these presentation or UI preferences.
@@ -825,6 +826,12 @@ verified on a Mac or an iPhone.
 - **Station scale** (remake, experimental, 2026-11-15, Gameplay, below "Skip launch and arrival camera";
   `Settings.StationScale`, Original / 1.5x .. 6x): the orbit's stations, gates and other structures grown, the orbit
   around them with them, single player only, from the next orbit on; see "Station scale" in space-scene.md.
+- **Seamless planet travel** (remake, experimental, 2026-12-12, Cosmetics > Presentation; `Settings.SeamlessPlanetJump`,
+  on in both Fast and Fancy, so on by default; first in Gameplay > Game rules > Flight, moved on a contributor's review of
+  PR #423: it changes how a jump looks, not the rules): the planet jump as one flight of at most 8 s with no load; see
+  "Seamless planet travel" in navigation.md. "Seamless travel: hyperdrive voice" is on Sound > Effects
+  (`Settings.SeamlessJumpVoice`, in `SoundKeys`, off by default, the user, 2026-12-13; greyed out while the jump is off):
+  the ship computer's "Activating hyperdrive." as it starts.
 - **Graphics preset** (remake, 2026-10-22, the Graphics tab's first row; `Settings.PresetKeys` / `ApplyPreset`,
   `OptionsCatalog.CurrentPreset`): Low / Medium / High (the original's texts 507-509) and Ultra (2026-10-23) set render
   scale, upscaler, MSAA, post-process AA, bloom, hangar shadows, hangar depth of field, lens flare, live mod skies (off on
@@ -925,6 +932,18 @@ Difficulty, economy, Hardcore, medals, Tutorials, the Kaamo rules and the indivi
 to the save. Gameplay Experience only changes the rule preferences that remain on its page. Multiplayer
 continues to use synchronized host/server rules for options with a network override. The single-player
 setup is not a replacement for server configuration.
+
+## Campaign gameplay rules
+
+New-game Game Options and the save-slot rule editor contain Reworked Most Wanted, Random encounters,
+Crew cargo on death, Enemy shields, Enemy fighters fire missiles, Enemies by system danger, EMP breaks cloaks,
+and Cloak shakes off pursuers. Crew cargo is shown only when Crew is enabled. The new-game screen uses the existing rule cards with a title, current value and description. These options use the same
+localized labels and values as before. Gameplay Experience seeds future campaigns through its preset values.
+Turning Remake Extras on or off in New Game also sets these eight campaign choices to the Remake or Original
+Gameplay Experience values respectively. Players can then override individual choices in All Rules.
+Existing campaigns keep their own values. Saves missing a choice inherit the current profile value; the next
+save records an explicit choice, including Off. Editing a campaign rule preserves wanted progress and crew data.
+Co-op combat overrides still take priority. A continuing co-op session seeds these combat rules from the host save.
 
 ## Gameplay Experience preset values
 

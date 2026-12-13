@@ -109,6 +109,7 @@ namespace GoF2Remake.Flight
         /// have wrecked it (no aim, no fire until the next docking fits the ship again).</summary>
         public int TurretHitpoints { get; private set; }
         public bool Wrecked { get; private set; }
+        bool physicalMount;
         bool hpHooked;
 
         ShipController ship;
@@ -297,19 +298,34 @@ namespace GoF2Remake.Flight
             ship = GetComponent<ShipController>();
             weapons = GetComponent<WeaponSystem>();
             chase = chaseCamera;
+            physicalMount = mount.subsystemHp > 0;
             TurretHitpoints = Mathf.Max(0, Database.Shared.Ship(shipIndex)?.turretHitpoints ?? 0);
             Item = item.index;
             MountIndex = mountIndex;
             Hangs = mount.TurretHangs;
             IsAuto = item.Attr(16) == 1;
-            defenseReachMeters = PointDefense.ReachUnits(Database.Shared) * Gun.MetersPerUnit;
-            defenseTargets = PointDefense.TargetMask(Database.Shared);
-            missileOnlyDefense = PointDefense.Mode(Database.Shared) == 1;
+            int defenseRole = item.Attr(PointDefense.TurretRoleAttribute);
+            if (defenseRole == 1) { defenseReachMeters = 0f; defenseTargets = 0; missileOnlyDefense = false; }
+            else if (defenseRole == 2 || defenseRole == 3)
+            {
+                defenseReachMeters = item.Attr(PointDefense.Attribute) * Gun.MetersPerUnit;
+                int coverage = item.Attr(PointDefense.TargetsAttribute);
+                defenseTargets = coverage == 0 ? 7 : coverage & 7;
+                missileOnlyDefense = defenseRole == 3;
+            }
+            else
+            {
+                defenseReachMeters = PointDefense.ReachUnits(Database.Shared, true) * Gun.MetersPerUnit;
+                defenseTargets = PointDefense.TargetMask(Database.Shared, true);
+                missileOnlyDefense = PointDefense.Mode(Database.Shared, true) == 1;
+            }
             IsCollector = item.categoryId == 35;
             PullSpeed = item.Attr(49);
             CollectRange = item.Attr(51);
             picking = new TurretTargeting(TurretTargeting.Rule.Retarget, item.Attr(109) > 0 ? item.Attr(109) : AutoRangeUnits, true)
             {
+                accelerationLead = true,
+                Sensor = CombatRadar.PlayerDetects,
                 Candidate = t => t.isShip && t.hostileToPlayer && t.Alive && !t.untargetable && t.isActiveAndEnabled
                                  && !t.cloaked   // a cloaked ship (Target.cloaked, NpcShip: a Specter past a quarter of its fade)
                                  && !(t.GetComponent<World.NpcShip>() is World.NpcShip npc && npc.RadarHidden),   // KIPlayer+0x70
@@ -515,7 +531,13 @@ namespace GoF2Remake.Flight
             if (on) foreach (var other in On(gameObject)) if (other != this && other.InTurretView) other.SetTurretView(false);
             InTurretView = on;
             if (weapons != null) weapons.TurretView = on;
-            if (ship != null) { ship.steeringLocked = on; ship.CenterMouse(); }   // mouse steering's stick starts centred
+            if (ship != null)
+            {
+                ship.steeringLocked = on;
+                ship.CenterMouse();   // mouse steering's stick starts centred
+                // View aim: the aim starts where the gun points, and back on the nose after.
+                if (on) ship.ResetViewAim(AimForward); else ship.ResetViewAim();
+            }
             if (chase != null)
             {
                 // Docked at an object the chase camera is off (ObjectDocking's look-at camera): on for the turret's view.
@@ -552,12 +574,18 @@ namespace GoF2Remake.Flight
             if (core == null || !core.Valid) return;
             float dtMs = Time.deltaTime * 1000f;
             if (gun.owner == null) gun.owner = GetComponent<Target>();   // the player's Target comes after the turret
-            if (TurretHitpoints > 0 && !hpHooked && gun.owner != null) { gun.owner.Damaged += OnShipHit; hpHooked = true; }
+            if (physicalMount && gun.owner?.TurretMount(MountIndex) is Target.MountHealth part)
+            {
+                TurretHitpoints = part.health;
+                Wrecked = part.health <= 0;
+            }
+            if (!physicalMount && TurretHitpoints > 0 && !hpHooked && gun.owner != null) { gun.owner.Damaged += OnShipHit; hpHooked = true; }
             if (Wrecked)
             {
                 if (InTurretView) SetTurretView(false);
                 StopShooting();
                 core.SetAnimating(false);
+                core.Tick(dtMs, Target.All, null);
                 return;
             }
             bool halted = Time.timeScale <= 0f || GunsBlocked || Navigation.ConversationRuns;
@@ -593,13 +621,30 @@ namespace GoF2Remake.Flight
             {
                 // A hanging turret's own axes point the other way round than its upright view's: mirror the stick.
                 var stick = ship != null ? ship.SteerInput : Vector2.zero;
-                // #103: inverted like the flight; remake: the turret view's own pair, which follows the flight's until set.
-                stick = new Vector2(Settings.InvertTurretX ? -stick.x : stick.x, Settings.InvertTurretY ? -stick.y : stick.y);
-                aim.Drive(Hangs ? -stick : stick, dtMs);
-                // The camera turns with the turret, at half the gun's pitch; its up is the turret's (upright when hanging).
                 var yawAxis = mountRoot != null ? mountRoot.up : transform.up;
-                camAnchor.rotation = Quaternion.LookRotation(Vector3.Slerp(Vector3.ProjectOnPlane(aim.BarrelForward, yawAxis), aim.BarrelForward, 0.5f),
-                                                             Hangs ? -yawAxis : yawAxis);
+                if (ship != null && ship.ViewAimActive && stick.sqrMagnitude < 1e-4f)
+                {
+                    // View aim (FlightStyles.ViewAim): the mouse moves the aim (ShipController.ViewAimDirection), the turret
+                    // turns onto it at its own rate (TurretCore.StepToward, as a gunner's view) and the camera looks along
+                    // the aim (ChaseCamera's follow), so the circle stays in the middle and the turret's crosshair comes to it.
+                    var to = ship.ViewAimDirection;
+                    // The gun onto the screen's middle at the crosshair's distance (its crosshair lands in the circle).
+                    core.StepToward(ship.ViewAimPoint(Camera.main, GunPosition), dtMs);
+                    var up = Hangs ? -yawAxis : yawAxis;
+                    if (Mathf.Abs(Vector3.Dot(to, up)) > 0.999f) up = camAnchor.up;
+                    camAnchor.rotation = Quaternion.LookRotation(to, up);
+                }
+                else
+                {
+                    // Keys or a stick over view aim: the turret turns by them and the aim comes along with the gun.
+                    if (ship != null && ship.ViewAimActive) ship.ResetViewAim(aim.BarrelForward);
+                    // #103: inverted like the flight; remake: the turret view's own pair, which follows the flight's until set.
+                    stick = new Vector2(Settings.InvertTurretX ? -stick.x : stick.x, Settings.InvertTurretY ? -stick.y : stick.y);
+                    aim.Drive(Hangs ? -stick : stick, dtMs);
+                    // The camera turns with the turret, at half the gun's pitch; its up is the turret's (upright when hanging).
+                    camAnchor.rotation = Quaternion.LookRotation(Vector3.Slerp(Vector3.ProjectOnPlane(aim.BarrelForward, yawAxis), aim.BarrelForward, 0.5f),
+                                                                 Hangs ? -yawAxis : yawAxis);
+                }
                 fire = weapons != null && weapons.FireHeld && !IsCollector;   // a collector collects by aiming (GasCloudField)
                 if (IsCollector) core.SetAnimating(true);
             }
@@ -654,10 +699,12 @@ namespace GoF2Remake.Flight
         {
             var t = picking.Update(dtMs, Target.All, transform.position);
             if (t == null) return false;
-            var lead = picking.LeadPoint(t, GunPosition, gun.speedUnitsPerMs, gun.lifetimeMs);
+            var lead = Settings.TurretLeadAim && gun.isBeam ? TurretTargeting.CombatAimPoint(t, GunPosition) :
+                picking.LeadPoint(t, GunPosition, gun.speedUnitsPerMs, gun.lifetimeMs);
             bool aligned = core.StepToward(lead, dtMs);
             if (aim.LimitHit || aligned && core.Blocked) { picking.LimitHit(dtMs); return false; }   // (its own hull in the way: another target)
-            return aligned && !FriendInLine(GunPosition, lead, t, self, Target.All);
+            return aligned && (!Modding.ModContent.RemakeFeatureEnabled("disableTurretFriendlyFireCheck")
+                || !FriendInLine(GunPosition, lead, t, self, Target.All));
         }
 
         /// <summary>Remake (Discord suggestions 2026-12-01): an auto turret holds its fire while a ship that isn't hostile (a

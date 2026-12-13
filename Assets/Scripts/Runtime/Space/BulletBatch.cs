@@ -401,10 +401,11 @@ namespace GoF2Remake.Flight
         static int CurrentHits(Vector3 from, Vector3 to, float radius) => radius == Gun.HullShotRadius && Current(from, to) ? shots[ctx].hits : -1;
 
         /// <summary>HullCollision.CastScenery, from the run's sweep when it is this shot's.</summary>
-        internal static bool CastScenery(Vector3 from, Vector3 to, float radius, out Vector3 point)
+        internal static bool CastScenery(Vector3 from, Vector3 to, float radius, out Vector3 point, out HullBody body)
         {
+            body = null;
             int n = CurrentHits(from, to, radius);
-            if (n < 0) return HullCollision.CastScenery(from, to, radius, out point);
+            if (n < 0) return HullCollision.CastScenery(from, to, radius, out point, out body);
             // HullCollision.CastScenery's choice over the same hits (keep in step).
             point = to;
             float best = float.MaxValue;
@@ -416,6 +417,7 @@ namespace GoF2Remake.Flight
                 if (c == null || !c.gameObject.activeInHierarchy) continue;   // (gone from the scene since the sweep)
                 var b = HullCollision.BodyOf(c);
                 if (b == null || b.target != null || !b.Collides || !HullCollision.Shown(c)) continue;
+                body = b;
                 best = h.distance;
                 point = h.distance > 0f ? h.point : from;
             }

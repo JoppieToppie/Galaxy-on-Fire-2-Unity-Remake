@@ -169,7 +169,10 @@ namespace GoF2Remake.Data
             var order = new List<int>();
             if (equipment == null) return order;
             for (int i = 0; i < equipment.Count; i++)
-                if (equipment[i].builtIn && TypeOfItem(db, equipment[i].item) == type) order.Add(i);
+                if ((equipment[i].builtIn || IntegratedItemDefault(db, Session.ShipIndex, equipment[i]) != null) &&
+                    !TakesSlot(db, equipment[i]) && TypeOfItem(db, equipment[i].item) == type) order.Add(i);
+            // A replacement stays on its original physical mount, even when identical factory weapons are present.
+            order = order.OrderBy(i => equipment[i].integratedMount > 0 ? equipment[i].integratedMount : int.MaxValue).ToList();
             int first = order.Count;
             var at = SlotPositions(db, equipment);
             for (int i = 0; i < at.Length; i++)
@@ -187,37 +190,59 @@ namespace GoF2Remake.Data
         {
             if (equipmentIndex < 0 || equipmentIndex >= Session.Equipment.Count) return false;
             var e = Session.Equipment[equipmentIndex];
-            if (!HasSlot(db, e)) return false;
+            if (e.builtIn || !HasSlot(db, e)) return false;
             int type = TypeOf(e.item);
-            if (place < 0 || place >= SlotCount(type) || !CanMoveTo(equipmentIndex, place)) return false;
+            if (place < 0 || place >= SlotCount(type) || !CanMoveTo(equipmentIndex, place) || !CanMoveSecondary(equipmentIndex, place)) return false;
             PinSlots(db, Session.Equipment);
             if (e.slot == place + 1) return false;
             var other = Session.Equipment.Find(x => x != e && x.slot == place + 1 && HasSlot(db, x) && TypeOf(x.item) == type);
+            if (other?.builtIn == true) return false;
             if (other != null) other.slot = e.slot;
             e.slot = place + 1;
             return true;
+        }
+
+
+        bool CanMoveSecondary(int equipmentIndex, int place)
+        {
+            var e = Session.Equipment[equipmentIndex];
+            if (TypeOf(e.item) != 1) return true;
+            var ship = db.Ship(Session.ShipIndex);
+            if (!Modding.ShipClassRules.HasSecondaryReservations(ship)) return true;
+            if (!Modding.ShipClassRules.SecondarySlotFits(db.Item(e.item), ship, place + 1)) return false;
+            var positions = SlotPositions(db, Session.Equipment);
+            int from = positions[equipmentIndex];
+            for (int i = 0; i < positions.Length; i++)
+                if (positions[i] == place && TypeOf(Session.Equipment[i].item) == 1 &&
+                    !Modding.ShipClassRules.SecondarySlotFits(db.Item(Session.Equipment[i].item), ship, from + 1)) return false;
+            return true;
+        }
+
+
+        int NextLegalSlot(int equipmentIndex, int direction)
+        {
+            if (equipmentIndex < 0 || equipmentIndex >= Session.Equipment.Count) return -1;
+            var e = Session.Equipment[equipmentIndex];
+            int at = SlotPositions(db, Session.Equipment)[equipmentIndex], count = SlotCount(TypeOf(e.item));
+            if (e.builtIn || at < 0 || at >= count || count <= 1) return -1;
+            for (int i = 1; i < count; i++)
+            {
+                int to = (at + direction * i + count) % count;
+                if (CanMoveTo(equipmentIndex, to) && CanMoveSecondary(equipmentIndex, to)) return to;
+            }
+            return -1;
         }
         /// <summary>The slot after the one of the mounted item at 'equipmentIndex' (the last one wraps to the first); -1 when
         /// its type has a single slot or the item has none (the Ship tab's MOVE).</summary>
         public int NextSlot(int equipmentIndex)
         {
-            if (equipmentIndex < 0 || equipmentIndex >= Session.Equipment.Count) return -1;
-            var e = Session.Equipment[equipmentIndex];
-            int at = SlotPositions(db, Session.Equipment)[equipmentIndex], count = SlotCount(TypeOf(e.item));
-            if (at < 0 || count <= 1) return -1;
-            for (int k = 1; k < count; k++) if (CanMoveTo(equipmentIndex, (at + k) % count)) return (at + k) % count;   // past slots that refuse it
-            return -1;
+            return NextLegalSlot(equipmentIndex, 1);
         }
         /// <summary>Modified: the slot before the one of the mounted item at 'equipmentIndex' (the first one wraps to the last);
         /// -1 as NextSlot (the Ship tab's up arrow).</summary>
         public int PrevSlot(int equipmentIndex)
         {
-            if (equipmentIndex < 0 || equipmentIndex >= Session.Equipment.Count) return -1;
-            var e = Session.Equipment[equipmentIndex];
-            int at = SlotPositions(db, Session.Equipment)[equipmentIndex], count = SlotCount(TypeOf(e.item));
-            if (at < 0 || count <= 1) return -1;
-            for (int k = 1; k < count; k++) if (CanMoveTo(equipmentIndex, (at + count - k) % count)) return (at + count - k) % count;
-            return -1;
+            return NextLegalSlot(equipmentIndex, -1);
         }
         /// <summary>Indices into Session.Equipment of the flown ship's built-in items and of the fitted items in their places
         /// (InBuiltInPlace), in the order of the ship's list.</summary>
@@ -225,9 +250,39 @@ namespace GoF2Remake.Data
         {
             var list = new List<int>();
             for (int i = 0; i < Session.Equipment.Count; i++)
-                if (Session.Equipment[i].builtIn || InBuiltInPlace(db, Session.Equipment[i])) list.Add(i);
-            return list;
+                if (!TakesSlot(db, Session.Equipment[i]) && (Session.Equipment[i].builtIn || InBuiltInPlace(db, Session.Equipment[i]))) list.Add(i);
+            return list.OrderBy(i => Session.Equipment[i].integratedMount > 0 ? Session.Equipment[i].integratedMount : int.MaxValue).ToList();
         }
+
+
+        /// <summary>The original item for a dedicated factory mount on this hull, or null for ordinary fittings and rentals.</summary>
+        public static ItemStack IntegratedItemDefault(Database db, int ship, ItemStack stack)
+        {
+            if (db == null || stack == null || stack.integratedMount <= 0) return null;
+            var list = db.BuiltInItems(ship);
+            if (stack.integratedMount > list.Count) return null;
+            var original = list[stack.integratedMount - 1];
+            var factory = db.Item(original.item);
+            var fitted = db.Item(stack.item);
+            return CompatibleIntegratedItem(factory, fitted) && (!stack.builtIn || original.item == stack.item) ? original : null;
+        }
+
+
+        // Weapons match their hardpoint type; equipment must fulfil the same role (including mod device kinds).
+        static bool CompatibleIntegratedItem(ItemData factory, ItemData fitted) => factory != null && fitted != null &&
+            factory.TypeId >= 0 && factory.TypeId <= 3 && fitted.TypeId == factory.TypeId &&
+            (factory.TypeId != 3 || Shop.KindOf(factory) == Shop.KindOf(fitted));
+
+
+        // Preserve the public weapon helpers used by existing integrations and tests.
+        public static ItemStack IntegratedWeaponDefault(Database db, int ship, ItemStack stack) =>
+            TypeOfItem(db, stack?.item ?? -1) <= 2 ? IntegratedItemDefault(db, ship, stack) : null;
+
+        public bool CanReplaceIntegratedWeapon(int equipmentIndex, int item) => TypeOf(item) <= 2 && CanReplaceIntegratedItem(equipmentIndex, item);
+
+        public bool ReplaceIntegratedWeapon(int equipmentIndex, int item) => TypeOf(item) <= 2 && ReplaceIntegratedItem(equipmentIndex, item);
+
+        public int[] IntegratedWeaponReplacements(int equipmentIndex) => IntegratedItemReplacements(equipmentIndex).Where(item => TypeOf(item) <= 2).ToArray();
         /// <summary>Remake mods: a built-in item a fitted one can take over from, like the Specter's cloak (the cloak bay):
         /// one-per-ship equipment (a shield, armor, booster, scanner, drill, cloak...). Built-in weapons and turrets add to
         /// the ship's slots instead.</summary>
@@ -237,14 +292,157 @@ namespace GoF2Remake.Data
         public static bool InBuiltInPlace(Database db, ItemStack e)
         {
             if (e == null || e.builtIn || db == null) return false;
+            if (IntegratedItemDefault(db, Session.ShipIndex, e) != null) return true;
             var it = db.Item(e.item);
             if (!Replaceable(it)) return false;
-            foreach (var b in db.BuiltInItems(Session.ShipIndex)) if (Shop.KindOf(db.Item(b.item)) == Shop.KindOf(it)) return true;
+            var factory = db.BuiltInItems(Session.ShipIndex);
+            for (int j = 0; j < factory.Count; j++)
+                if (CompatibleIntegratedItem(db.Item(factory[j].item), it) &&
+                    !Session.Equipment.Exists(x => !x.builtIn && x.integratedMount == j + 1 && IntegratedItemDefault(db, Session.ShipIndex, x) != null)) return true;
+            // Legacy rental integrations retain their existing one-per-ship replacement rule.
+            if (!Modding.ModPvpPiracy.RentalEquipmentOccupiesSlots)
+                foreach (var b in HullBuiltInItems(db, Session.ShipIndex, Session.DeathLoaner).Skip(factory.Count))
+                    if (Shop.KindOf(db.Item(b.item)) == Shop.KindOf(it)) return true;
             return false;
         }
+
+
         /// <summary>Whether a mounted stack takes one of the ship's slots: not a built-in one, nor a fitted one in a built-in
         /// one's place.</summary>
-        public static bool TakesSlot(Database db, ItemStack e) => e != null && !e.builtIn && !InBuiltInPlace(db, e);
+        // Emergency rentals occupy normal slots; true hull integrations retain their dedicated mounts.
+        static bool RentalBuiltIn(Database db, ItemStack e) =>
+            e != null && e.builtIn && Session.DeathLoaner && db != null &&
+            !db.BuiltInItems(Session.ShipIndex).Exists(b => b.item == e.item);
+        /// <summary>Whether a mounted stack takes one of the ship's slots: not a built-in one, nor a fitted one in a built-in
+        /// one's place.</summary>
+        public static bool TakesSlot(Database db, ItemStack e) =>
+            e != null && (e.builtIn ? Modding.ModPvpPiracy.RentalEquipmentOccupiesSlots && RentalBuiltIn(db, e) : !InBuiltInPlace(db, e));
+
+
+        /// <summary>Remake mods: the flown ship's built-in items (ships.json "integrated": "items", Database.BuiltInItems) as
+        /// built-in stacks first in Session.Equipment, so everything that reads the mounted items (stats, guns, devices) has
+        /// them, while they take no slot (MountedOfType, FitToSlots) and can't be demounted, sold, stored or carried to another
+        /// ship (SwitchTo, EquipmentToStore). A built-in stack of another ship goes, a missing one comes (a secondary with its
+        /// starting ammo; one kept keeps what is left, the shops' missiles of its type join it); so an item used up (an
+        /// emergency system) is back at the next docking. Called where the flown ship can change and as levels start.
+        /// Returns whether anything changed.</summary>
+        static int ReturnForbiddenFitted(Database db)
+        {
+            int moved = 0;
+            for (int i = Session.Equipment.Count - 1; i >= 0; i--)
+            {
+                var e = Session.Equipment[i];
+                // Integrated hull equipment is separate from player-fittable hardpoints.
+                if (e.builtIn || string.IsNullOrEmpty(ClassRefusal(db, Session.ShipIndex, e.item))) continue;
+                int amount = UnitsOf(db, e);
+                Session.Equipment.RemoveAt(i);
+                RestoreIntegratedItem(db, e);
+                if (amount > 0) Shop.AddToCargo(e.item, amount);
+                moved++;
+            }
+            return moved;
+        }
+
+
+        // Emergency equipment is tied to the loaned hull, never a recoverable or tradeable asset.
+        // Build the owned fitting before adding rental items. No live Session state is used,
+        // so this works for remote profiles, the host and journal replay.
+        public static List<ItemStack> FitRecoveredLoanerEquipment(Database db, int ship,
+            List<ItemStack> recovered, List<ItemStack> overflow)
+        {
+            var fitted = new List<ItemStack>();
+            var hull = db.Ship(ship);
+            var slots = Modding.KitRules.Slots(hull);
+            var integrated = db.BuiltInItems(ship);
+            var capacity = slots == null ? new int[4] : new[] { slots.primary, slots.secondary, slots.turret, slots.equipment };
+            var used = new HashSet<(int type, int slot)>();
+            foreach (var entry in recovered)
+            {
+                var item = db.Item(entry.item);
+                int type = item?.TypeId ?? -1;
+                int slot = 0;
+                bool allowed = slots != null && type >= 0 && type <= 3 &&
+                    Modding.ModContent.ItemAvailableFor(entry.item, "equipment") &&
+                    string.IsNullOrEmpty(ClassRefusal(db, ship, entry.item)) &&
+                    !(GalaxyMap.IsKhadorDrive(entry.item) && GalaxyMap.HasIntegratedDrive(ship));
+                if (allowed && !Shop.CanInstallMultiple(Shop.KindOf(item)) && type != 2 &&
+                    !DuplicateSecondaryMountAllowed(db, entry.item, fitted, Modding.ModContent.MultipleSecondaryMountsEnabled) &&
+                    fitted.Exists(e => Shop.Replaces(item, db.Item(e.item)))) allowed = false;
+                bool integratedPlace = allowed && Replaceable(item) &&
+                    integrated.Exists(e => Shop.KindOf(db.Item(e.item)) == Shop.KindOf(item));
+                if (allowed && !integratedPlace && !BayTakes(db, ship, entry.item, fitted))
+                {
+                    int limit = capacity[type];
+                    for (int n = 1; n <= limit; n++)
+                        if (!used.Contains((type, n)) && (type != 1 ||
+                            Modding.ShipClassRules.SecondarySlotFits(item, hull, n))) { slot = n; break; }
+                    if (slot == 0) allowed = false;
+                }
+                if (!allowed)
+                {
+                    overflow.Add(new ItemStack(entry.item, entry.amount));
+                    continue;
+                }
+                if (slot > 0) used.Add((type, slot));
+                fitted.Add(new ItemStack(entry.item, entry.amount) { slot = slot });
+            }
+            return fitted;
+        }
+
+
+        public static List<ItemStack> HullBuiltInItems(Database db, int ship, bool deathLoaner,
+            List<ItemStack> owned = null)
+        {
+            var integrated = db.BuiltInItems(ship);
+            if (!deathLoaner) return integrated;
+            var result = new List<ItemStack>(integrated);
+            var hull = db.Ship(ship);
+            var slots = Modding.KitRules.Slots(hull);
+            if (slots == null) return result;
+            var free = new[] { slots.primary, slots.secondary, slots.turret, slots.equipment };
+            var secondaryUsed = new HashSet<int>();
+            bool fill = Modding.ModPvpPiracy.RentalFillEmptySlotsOnly && owned != null;
+            var bayOccupants = owned != null ? new List<ItemStack>(owned) : new List<ItemStack>();
+            if (fill) free[3] += BaySlot(db, ship, owned);
+            if (fill)
+                foreach (var entry in owned)
+                {
+                    if (entry == null || entry.builtIn) continue;
+                    var item = db.Item(entry.item);
+                    int type = item?.TypeId ?? -1;
+                    if (type < 0 || type > 3) continue;
+                    if (IntegratedItemDefault(db, ship, entry) != null || (Replaceable(item) && integrated.Exists(e => Shop.KindOf(db.Item(e.item)) == Shop.KindOf(item)))) continue;
+                    free[type]--;
+                    if (type == 1 && entry.slot > 0) secondaryUsed.Add(entry.slot);
+                }
+            foreach (int id in Modding.ModPvpPiracy.RentalLoadout(ship))
+            {
+                var item = db.Item(id);
+                if (item == null || item.TypeId < 0 || item.TypeId > 3 ||
+                    !string.IsNullOrEmpty(ClassRefusal(db, ship, id))) continue;
+                int type = item.TypeId;
+                if (integrated.Exists(e => e.item == id)) continue;
+                if (type == 3 && !Shop.CanInstallMultiple(Shop.KindOf(item)) &&
+                    (result.Exists(e => Shop.KindOf(db.Item(e.item)) == Shop.KindOf(item)) ||
+                     (fill && owned.Exists(e => !e.builtIn && Shop.KindOf(db.Item(e.item)) == Shop.KindOf(item))))) continue;
+                bool dedicatedBay = type == 3 && BayTakes(db, ship, id, bayOccupants);
+                if ((Modding.ModPvpPiracy.RentalEquipmentOccupiesSlots || fill) && free[type] <= 0 && !dedicatedBay) continue;
+                int slot = 0;
+                if (type == 1)
+                {
+                    for (int n = 1; n <= slots.secondary; n++)
+                        if (!secondaryUsed.Contains(n) && Modding.ShipClassRules.SecondarySlotFits(item, hull, n))
+                        { slot = n; break; }
+                    if (slot == 0) continue;
+                    secondaryUsed.Add(slot);
+                }
+                if (!dedicatedBay) free[type]--;
+                var rental = new ItemStack(id, 1) { builtIn = true, slot = slot };
+                result.Add(rental);
+                bayOccupants.Add(rental);
+            }
+            return result;
+        }
         /// <summary>Remake mods: the flown ship's built-in items (ships.json "integrated": "items", Database.BuiltInItems) as
         /// built-in stacks first in Session.Equipment, so everything that reads the mounted items (stats, guns, devices) has
         /// them, while they take no slot (MountedOfType, FitToSlots) and can't be demounted, sold, stored or carried to another
@@ -255,46 +453,91 @@ namespace GoF2Remake.Data
         public static bool SyncBuiltIn(Database db)
         {
             if (db == null || Session.Equipment == null) return false;
-            bool changed = false;
-            // A ship may have been loaded or swapped into a hull whose mod rules forbid some fitted equipment.
-            // Return those items to the hold; never silently delete them.
-            for (int i = Session.Equipment.Count - 1; i >= 0; i--)
-            {
-                var e = Session.Equipment[i];
-                if (e.builtIn) continue;
-                if (string.IsNullOrEmpty(ClassRefusal(db, Session.ShipIndex, e.item))) continue;
-                int amount = UnitsOf(db, e);
-                Session.Equipment.RemoveAt(i);
-                if (amount > 0) Shop.AddToCargo(e.item, amount);
-                changed = true;
-            }
-            var want = db.BuiltInItems(Session.ShipIndex);
+            bool changed = ReturnForbiddenFitted(db) > 0;
+            var want = HullBuiltInItems(db, Session.ShipIndex, Session.DeathLoaner, Session.Equipment);
             var matched = new bool[want.Count];
-            // A fitted item of the same one-per-ship kind has taken a built-in one's place: that one steps aside (counted as
-            // matched, so it isn't added; one present goes below).
             var replaced = new bool[want.Count];
+            int integratedCount = db.BuiltInItems(Session.ShipIndex).Count;
+            // Validate saved dedicated mount claims; at most one owned replacement per factory mount.
+            foreach (var e in Session.Equipment)
+            {
+                if (e.builtIn || e.integratedMount == 0) continue;
+                if (IntegratedItemDefault(db, Session.ShipIndex, e) != null && !replaced[e.integratedMount - 1])
+                    replaced[e.integratedMount - 1] = true;
+                else { e.integratedMount = 0; e.integratedAmmo = 0; changed = true; }
+            }
             for (int j = 0; j < want.Count; j++)
             {
                 var it = db.Item(want[j].item);
-                replaced[j] = Replaceable(it) && Session.Equipment.Exists(e => !e.builtIn && Shop.KindOf(db.Item(e.item)) == Shop.KindOf(it));
+                if (replaced[j] || !Replaceable(it)) continue;
+                // Old saves used a kind-only substitution. Bind each owned item to at most one factory mount.
+                var legacy = Session.Equipment.Find(e => !e.builtIn && e.integratedMount == 0 && Shop.KindOf(db.Item(e.item)) == Shop.KindOf(it));
+                if (legacy == null) continue;
+                replaced[j] = true;
+                if (j < integratedCount)
+                {
+                    var original = Session.Equipment.Find(e => e.builtIn && (e.integratedMount == j + 1 || e.integratedMount == 0 && e.item == want[j].item));
+                    legacy.integratedMount = j + 1;
+                    legacy.integratedAmmo = Stacked(db, want[j].item) ? Mathf.Max(0, original?.amount ?? want[j].amount) : 0;
+                    changed = true;
+                }
             }
-            for (int i = Session.Equipment.Count - 1; i >= 0; i--)
+            // Match identified factory items first, so repeated identical items cannot take each other's mounts.
+            for (int i = 0; i < Session.Equipment.Count; i++)
             {
                 var e = Session.Equipment[i];
-                if (!e.builtIn) continue;
+                if (!e.builtIn || e.integratedMount == 0) continue;
+                int k = e.integratedMount - 1;
+                if (IntegratedItemDefault(db, Session.ShipIndex, e) != null && !matched[k] && !replaced[k]) matched[k] = true;
+                else { Session.Equipment.RemoveAt(i--); changed = true; }
+            }
+            for (int i = 0; i < Session.Equipment.Count; i++)
+            {
+                var e = Session.Equipment[i];
+                if (!e.builtIn || e.integratedMount != 0) continue;
                 int k = -1;
-                for (int j = 0; j < want.Count; j++) if (!matched[j] && want[j].item == e.item) { k = j; break; }
-                if (k >= 0 && !replaced[k]) matched[k] = true;
-                else { Session.Equipment.RemoveAt(i); changed = true; }
+                for (int j = 0; j < want.Count; j++) if (!matched[j] && !replaced[j] && want[j].item == e.item) { k = j; break; }
+                if (k < 0) { Session.Equipment.RemoveAt(i--); changed = true; continue; }
+                matched[k] = true;
+                if (k < integratedCount && TypeOfItem(db, e.item) <= 3) { e.integratedMount = k + 1; changed = true; }
             }
             int at = 0;
             while (at < Session.Equipment.Count && Session.Equipment[at].builtIn) at++;
             for (int j = 0; j < want.Count; j++)
             {
                 if (matched[j] || replaced[j]) continue;
-                Session.Equipment.Insert(at++, new ItemStack(want[j].item, want[j].amount) { builtIn = true });
+                if (Modding.ModPvpPiracy.RentalEquipmentOccupiesSlots && RentalBuiltIn(db, new ItemStack(want[j].item, want[j].amount) { builtIn = true }))
+                {
+                    int type = TypeOfItem(db, want[j].item);
+                    var capacity = Modding.KitRules.Slots(db.Ship(Session.ShipIndex));
+                    int limit = type switch { 0 => capacity?.primary ?? 0, 1 => capacity?.secondary ?? 0, 2 => capacity?.turret ?? 0,
+                        3 => (capacity?.equipment ?? 0) + Session.ModLevel(2) + BaySlot(db, Session.ShipIndex, Session.Equipment), _ => 0 };
+                    if (Session.Equipment.Count(e => TakesSlot(db, e) && TypeOfItem(db, e.item) == type) >= limit &&
+                        !(type == 3 && BayTakes(db, Session.ShipIndex, want[j].item, Session.Equipment))) continue;
+                }
+                Session.Equipment.Insert(at++, new ItemStack(want[j].item, want[j].amount) { builtIn = true, slot = want[j].slot,
+                    integratedMount = j < integratedCount && TypeOfItem(db, want[j].item) <= 3 ? j + 1 : 0 });
                 changed = true;
             }
+            var slots = Modding.KitRules.Slots(db.Ship(Session.ShipIndex));
+            if (Modding.ModPvpPiracy.RentalEquipmentOccupiesSlots && Session.DeathLoaner && slots != null)
+            {
+                for (int type = 0; type <= 3; type++)
+                {
+                    int limit = type switch { 0 => slots.primary, 1 => slots.secondary, 2 => slots.turret, 3 => slots.equipment + Session.ModLevel(2) + BaySlot(db, Session.ShipIndex, Session.Equipment), _ => 0 };
+                    while (Session.Equipment.Count(e => TakesSlot(db, e) && TypeOfItem(db, e.item) == type) >
+                        (type == 3 ? slots.equipment + Session.ModLevel(2) + BaySlot(db, Session.ShipIndex, Session.Equipment) : limit))
+                    {
+                        int rentalIndex = Session.Equipment.FindLastIndex(e => RentalBuiltIn(db, e) && TypeOfItem(db, e.item) == type && !HasEquipmentBay(db, Session.ShipIndex, e.item));
+                        if (rentalIndex < 0) rentalIndex = Session.Equipment.FindLastIndex(e => RentalBuiltIn(db, e) && TypeOfItem(db, e.item) == type);
+                        if (rentalIndex < 0) break;
+                        Session.Equipment.RemoveAt(rentalIndex);
+                        changed = true;
+                    }
+                }
+            }
+            PinSlots(db, Session.Equipment);
+            if (slots != null && FitReservedSecondarySlots(db, slots.secondary) > 0) changed = true;
             if (changed) Session.SelectedSecondary = -1;
             PinSlots(db, Session.Equipment);   // the slots as they are now: an item used up in flight leaves its slot empty
             return changed;

@@ -70,7 +70,7 @@ namespace GoF2Remake.Flight
         /// <summary>null = not one of these (another version, damaged).</summary>
         public static ProxySpec Decode(string text)
         {
-            if (string.IsNullOrEmpty(text)) return null;
+            if (string.IsNullOrEmpty(text) || text.Length > 4096) return null;
             byte[] bytes;
             try { bytes = Convert.FromBase64String(text); }
             catch (FormatException) { return null; }
@@ -100,7 +100,7 @@ namespace GoF2Remake.Flight
             p.capitalProvoked = r.Bool();
             if ((flags & 16) != 0) p.cargo = ReadStacks(r);
             if ((flags & 8) != 0) p.spec = ReadSpec(r, version);
-            return r.Ok ? p : null;
+            return r.Ok && r.AtEnd ? p : null;
         }
 
         static void Stacks(WireWriter w, List<ItemStack> list)
@@ -111,7 +111,7 @@ namespace GoF2Remake.Flight
 
         static List<ItemStack> ReadStacks(WireReader r)
         {
-            int n = (int)Math.Min(r.VarULong(), 256);
+            int n = r.Count(256);
             var list = new List<ItemStack>(n);
             for (int i = 0; i < n && r.Ok; i++) list.Add(new ItemStack(r.VarInt(), r.VarInt()));
             return list;
@@ -125,7 +125,7 @@ namespace GoF2Remake.Flight
 
         static List<int> ReadInts(WireReader r)
         {
-            int n = (int)Math.Min(r.VarULong(), 256);
+            int n = r.Count(256);
             var list = new List<int>(n);
             for (int i = 0; i < n && r.Ok; i++) list.Add(r.VarInt());
             return list;
@@ -152,7 +152,7 @@ namespace GoF2Remake.Flight
             Bit(15, s.fleetBattle); Bit(16, s.turretHunter); Bit(17, s.modCapital); Bit(18, s.route != null);
             Bit(19, s.turretItems != null); Bit(20, s.extraLoot != null); Bit(21, s.wreckPrefab != null);
             Bit(22, s.name != null); Bit(23, s.fixedObject != null); Bit(24, s.turretAssembly != null); Bit(25, s.npcType != null);
-            Bit(26, s.derelict);
+            Bit(26, s.derelict); Bit(27, s.siegeMember);
             w.UInt(bits);
             w.VarInt(s.eventTag);
             w.VarInt(s.hitpoints);
@@ -217,7 +217,7 @@ namespace GoF2Remake.Flight
             s.freighter = Bit(0); s.startsDead = Bit(1); s.asleep = Bit(2); s.inactive = Bit(3); s.alwaysEnemy = Bit(4);
             s.alwaysFriend = Bit(5); s.alwaysNeutral = Bit(6); s.noLoot = Bit(7); s.stationary = Bit(8); s.deadButSelectable = Bit(9);
             s.eventWreck = Bit(10); s.guard = Bit(11); s.radarHidden = Bit(12); s.capitalPart = Bit(13); s.capitalEnhanced = Bit(14);
-            s.fleetBattle = Bit(15); s.turretHunter = Bit(16); s.modCapital = Bit(17); s.derelict = Bit(26);
+            s.fleetBattle = Bit(15); s.turretHunter = Bit(16); s.modCapital = Bit(17); s.derelict = Bit(26); s.siegeMember = Bit(27);
             s.eventTag = r.VarInt();
             s.hitpoints = r.VarInt();
             s.nameText = r.VarInt();
@@ -267,7 +267,7 @@ namespace GoF2Remake.Flight
             }
             if (Bit(18))
             {
-                int n = (int)Math.Min(r.VarULong(), MaxRoutePoints);
+                int n = r.Count(MaxRoutePoints);
                 var route = new Route(false);
                 for (int i = 0; i < n && r.Ok; i++) route.points.Add(V3(r));
                 route.loop = r.Bool();

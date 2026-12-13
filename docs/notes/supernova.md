@@ -180,8 +180,8 @@ against the FEV's LGCY data, see "Sound").
   criminal says only its `taunt`). `WantedBoardTests`. A mod's criminals
   (`wanted.json`) follow the game's 25 in `db.Wanted`: see "Mod Most Wanted" in docs/notes/mods.md.
 - **Reworked Most Wanted** (remake option, a player's suggestion, Discord 2026-11-14 "New wanted individuals": too few
-  criminals, late weapons kill them in one hit; Options > Gameplay `wantedRework`, `Settings.WantedRework`, off in the
-  Original preset, on in the Remake one; a plain option, not a session rule; `WantedHunt` plain C#, ideas from Star Citizen's
+  criminals, late weapons kill them in one hit; campaign rule `wantedRework`, `Settings.WantedRework`, off in the
+  Original preset, on in the Remake one; saved per campaign and editable from the save slot; `WantedHunt` plain C#, ideas from Star Citizen's
   bounty risk tiers, Starfield's fleeing targets and Shadow of Mordor's nemeses). Threat tier 1-5 (`PirateReports.TierName`):
   the game's by `requiredBounties` 0..5 -> 1 2 2 3 4 5, the storyline pair 1, a mod's the same way, +1 per escape
   (`WantedState.escapes`, saved with the state). `TrafficPlanSpecials.AddWanted`: hull x 1.5 / 2 / 3 / 4 / 6, a shield of a

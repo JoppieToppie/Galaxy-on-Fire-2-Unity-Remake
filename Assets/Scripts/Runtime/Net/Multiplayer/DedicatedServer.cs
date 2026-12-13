@@ -6,7 +6,7 @@
 //                    on this machine's address); listed in the server browser (NetLobby) unless -unlisted
 //   -name "..."      the server browser's name for it
 //   -password X      players need it to join (NetGame's connection approval)
-//   -maxplayers N    the player limit (default 16, 2..100: Relay's connections, the browser, the approval)
+//   -maxplayers N    the player limit (default 16, 2..150: Relay's connections, the browser, the approval)
 //   -allowdebug      the players may use the Debug menu (cheats, items, spawns); off by default (NetGame.HostAllowsDebug)
 //   -allowmods       the session runs every mod in this game's Mods folders (NetMods); off by default
 //   -port N          the local port (default 7777); -fps N the server's frame rate (default 60)
@@ -175,7 +175,7 @@ namespace GoF2Remake.Multiplayer
             if (!PrepareContent()) return;
             int fps = int.TryParse(Value("-fps"), out int f) ? Mathf.Clamp(f, 10, 240) : 60;
             port = ushort.TryParse(Value("-port"), out ushort p) && p >= 1024 ? p : NetGame.DefaultPort;
-            NetGame.MaxPlayers = int.TryParse(Value("-maxplayers"), out int mp) ? mp : NetGame.DefaultMaxPlayers;   // 2..100
+            NetGame.MaxPlayers = int.TryParse(Value("-maxplayers"), out int mp) ? mp : NetGame.DefaultMaxPlayers;   // 2..150
             NetGame.HostPassword = NetGame.CleanPassword(Value("-password"));
             NetGame.HostAllowsDebug = HasFlag("-allowdebug");
             NetMods.HostAllowsMods = HasFlag("-allowmods");
@@ -184,6 +184,7 @@ namespace GoF2Remake.Multiplayer
             NetGame.BannedItems = Value("-banitems") ?? "";
             NetRules.Host = NetRules.Defaults;   // the session's gameplay options: the defaults, a flag turns one the other way
             foreach (var r in NetRules.All) if (HasFlag(r.flag)) NetRules.Host = NetRules.Host.With(r.key, !NetRules.Host.Has(r.key));
+            if (HasFlag(NetRules.LegacyRandomEventsFlag)) NetRules.Host = NetRules.Host.With(NetRules.RandomEvents, false);
             int collision = SessionRules.ParseCollision(Value(NetRules.CollisionFlag));   // the old -precisecollision = exact
             if (collision < 0 && HasFlag(NetRules.LegacyCollisionFlag)) collision = SessionRules.CollisionExact;
             NetRules.Host = SessionRules.WithCollision(NetRules.Host, collision >= 0 ? collision : SessionRules.DefaultCollision);
@@ -310,7 +311,7 @@ namespace GoF2Remake.Multiplayer
             else
             {
                 Log($"Listening on port {port} (UDP, every network adapter). Players join on this machine's address{(port != NetGame.DefaultPort ? ":" + port : "")}.");
-                foreach (var (name, address) in NetGame.LocalAddresses()) Log($"  {name}: {address}");
+                foreach (var (name, address) in NetGame.LocalAddresses()) Log($"  {name}: {NetDirectSecurity.Address(address + ":" + port)}");
             }
             return true;
         }
@@ -532,6 +533,8 @@ namespace GoF2Remake.Multiplayer
             string rest = space < 0 ? "" : line.Substring(space + 1).Trim();
             switch (cmd)
             {
+                case "joins": case "allow": case "deny": case "blockjoin": case "forgetplayer":
+                    return NetAdmission.ConsoleCommand(cmd, rest);
                 case "help": case "?":
                     return "Commands:\n" +
                            "  status              join code / port, uptime, players\n" +

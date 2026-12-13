@@ -12,6 +12,12 @@ namespace GoF2Remake.Modding
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static class ItemStats
     {
+        // Shared IDs for Game, Space and Net. Preserve existing native IDs 191–195;
+        // ModFlight's per-axis equipment bonuses occupy 209–220. 189 belongs to ItemData.CoreYieldAttr.
+        public const int StrictShipClassAttr = 191, FixedBeamAttr = 192, TurretDefenseRoleAttr = 193,
+                         ScannerRangeAttr = 194, ScanLeadAttr = 195, StructuralDamageAttr = 208;
+        public const int TractorPullSpeedAttr = 205;
+
         /// <summary>The names a mod may use (the readable ones first; items.json's statList names work too).</summary>
         static readonly Dictionary<string, int> Ids = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
         {
@@ -43,6 +49,7 @@ namespace GoF2Remake.Modding
             // A tractor beam (sort 13) with tractorTargets 2+ pulls that many crates at once, by itself, within tractorRange
             // game units, without the salvage lock (Flight.CombatRadar's extra beams; like the transfusion beams' attr 55).
             ["tractorTargets"] = 122, ["tractorRange"] = 123,
+            ["tractorPullSpeed"] = TractorPullSpeedAttr,   // metres per second for every beam
             // tractorNoLock 1: the scanner never locks a crate, every beam picks crates by itself (an EMP'd ship is still
             // locked for a steal). Attribute 136 is items.json's "tractorColor" (0x1000000 | rgb), set as a colour, not here.
             ["tractorNoLock"] = 137,
@@ -50,6 +57,7 @@ namespace GoF2Remake.Modding
             // based on it 200): the part the shield doesn't absorb hits the armor and hull at its plain value.
             ["shieldDamage"] = 124,
             // Explicit damage channel: 0 = legacy/none, 1 = energy, 2 = ballistic.
+            ["beamAimTolerancePercent"] = 97, ["projectileSpread"] = 98, // Matches Gun constants; Modding cannot reference Flight.
             ["damageType"] = 190,   // (Flight.Gun.DamageTypeAttr; was 182, the Chorus devices' deviceElementalProof)
             // A homing weapon's shots home on the ship nearest them, friend or foe, not the lock (Flight.Gun.SeekNearestAttr:
             // the beta's bra launchers, the Exploding Bra)
@@ -65,6 +73,9 @@ namespace GoF2Remake.Modding
             ["forwardAcceleration"] = ModFlight.ForwardAcceleration,
             // Optional shield resistances, percentages (0..100).
             ["energyResistance"] = 183, ["ballisticResistance"] = 184,
+            // Player-built structures: weapons with structuralDamage 1 can damage hull integrity.
+            // EMP effects always apply independently of structural weapon eligibility.
+            ["structuralDamage"] = StructuralDamageAttr,
             // A weapon's echo (Flight.GunEcho): a second, weaker blast at each hit, echoDelayMs after it (0 = none), at
             // echoPercent of the damage, EMP and size; echoRadius is that blast's reach in game units (0 = blastRadius, 14);
             // echoExplosion is the explosion type it shows (0 ship, 8-10 scatter, 11 shock blast, 13 fireworks; -1 none).
@@ -122,7 +133,10 @@ namespace GoF2Remake.Modding
             // on each new lock (beside radarShowsCargo, 31: 1 the first cargo entry, 2 the whole hold).
             ["scanShip"] = 140, ["scanHitpoints"] = 141, ["scanWeapons"] = 142,
             // Project ship-class identification; separate from hull, hitpoint and weapon readouts.
-            ["scanClass"] = 143,
+            ["scanClass"] = 143, ["scannerRange"] = ScannerRangeAttr, ["scanLead"] = ScanLeadAttr,
+            // Strict allow-lists apply even to unclassified ships. Fixed beams do not snap onto targets.
+            // Per-mount defense roles: 0 legacy, 1 offensive, 2 balanced, 3 dedicated.
+            ["strictShipClass"] = StrictShipClassAttr, ["fixedBeam"] = FixedBeamAttr, ["turretDefenseRole"] = TurretDefenseRoleAttr,
             // Remake (a players' request, 2026-10-28): the volatile goods' build-up slowed by this percentage while mounted
             // (Flight.VolatileCargo.DampingAttr; 100 = none at all).
             ["volatileDamping"] = ItemData.VolatileDampingAttr,
@@ -132,6 +146,7 @@ namespace GoF2Remake.Modding
             ["injectorRate"] = ItemData.InjectorRateAttr,
             // Remake (2026-12-01): a cargo spoofer's chance in percent that a customs scan reads its cover load (Data.CargoSpoof).
             ["cargoSpoof"] = CargoSpoof.ChanceAttr,
+            ["cargoSpoofPenetration"] = CargoSpoof.PenetrationAttr,
             // items.json's statList names
             ["steerable"] = 15, ["handling"] = 17,
             ["loadingTimeMs"] = 11, ["range"] = 12, ["projectileSpeed"] = 13, ["magnitude"] = 14, ["shieldRegenTime"] = 19,

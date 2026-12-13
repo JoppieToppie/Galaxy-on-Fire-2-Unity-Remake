@@ -14,7 +14,9 @@ Research: `Reference/research/combat_equipment.md`. All equipment is looked up b
   menu's entry (the item's name; half-transparent while not ready) or C / right stick press pays attr 38 energy cells
   (122, "-N t Energy Cells"; not enough = 583), charges attr 36 ms (the Khador charge bar with "Cloak charging" 317),
   cloaks for attr 35 ms (2 s fades), then a 7000 ms (Extreme 12000) cooldown and "Cloak ready" (316). Cloaked
-  (`Target.cloaked`): NPCs keep chasing but don't fire, turrets don't aim, sleepers don't wake; nothing ends it early.
+  (`Target.cloaked`): NPCs keep chasing but don't fire, turrets don't aim, sleepers don't wake; nothing ends it early
+  but the seamless planet jump (remake; `Cloak.WindDown`: it fades out from what it shows through its closing 2 s, as
+  when its time runs out; see "Seamless planet travel" in docs/notes/navigation.md).
   Remake option (Options > Gameplay "EMP breaks cloaks", `Settings.EmpBreaksCloak`, on by default, a session rule;
   players' suggestion): an EMP hit (a shot or a blast) on a cloaked or charging cloak ends it at once, then the cooldown
   (`Cloak.Break`, `PlayerCloak.Break`: "Cloak disrupted!"; from NPC EMP shots, `NpcShip.EmpBreaksCloak`, and in
@@ -354,6 +356,18 @@ Research: `Reference/research/combat_equipment.md`. All equipment is looked up b
   `ItemInfo`: SPP-C1 1500 m, SPP-M50 6000 m, Crimson Drain 2000 m, Pandora Leech 1000 m, the plasma collectors (51)
   5000 / 6000 m and the PE Proton's 2750 (Android) or 4000 m (Default Economy). Only the label: RepairBeam and PlayerTurret still use the raw game units.
 
+## Phoenix SIS controls
+
+**Automatically activate Phoenix SIS** is a local gameplay option. The Original preset enables it and the
+Remake preset disables it. The rebindable **Activate Phoenix SIS** control defaults to Z on keyboard. In the EVERSPACE 2 flight layout, inertial dampeners default to I. The injector
+can start a charge at any shield level below full in either mode and is blocked while flight input is blocked.
+By default, each activation costs 30 t of Blue Plasma. A non-negative item stat `energyConsumption`
+replaces that cost with Energy Cells. The HUD icon fills with the shield while the injector runs, then
+brightens as the cooldown expires. A charge already in progress runs to completion. The item stat
+`deviceCooldownMs` sets the cooldown after a successful refill. The stock injector has no timer (0 ms).
+The HUD shows the selected secondary weapon, auto turret, shield injector, time extender, cloak and booster in that order. Other device icons follow.
+Crew pilots retain their existing equipment behavior.
+
 ## Player shield recharge and repair bots
 
 The remake advances both timers in elapsed game time and carries unused milliseconds into the next frame.
@@ -366,6 +380,7 @@ Ketar repairs one hull point every 600 ms and two armor points every 1000 ms. Ke
 700 ms. Both clocks run while the ship is alive, including when the pools are full. An armor tick
 is spent if the hull is still damaged. If both ticks fall at the same instant, hull repair happens first.
 Remake (2026-12-01, a player's request): an item's `repairHullMs` / `repairArmorMs` (attrs 146 / 147) replace those
-intervals, and a shield injector's `injectorRate` (148, shield points a second) its 0.15 a ms (`PlayerHealth.RepairRates` /
-`InjectorRefill`, the crew's gear too); unset = the original's. The item details' repair rows follow them.
+intervals, and a shield injector's `injectorRate` (148) sets its shield points per second. The default is 150 shield points
+per second. Player and crew injectors accumulate fractional shield points over elapsed time. The item details
+display the effective rate as **Shield injection per second**, with two decimal places.
 The EditMode fixture `HitpointsTests` covers frame partitions, long frames and simultaneous ticks.

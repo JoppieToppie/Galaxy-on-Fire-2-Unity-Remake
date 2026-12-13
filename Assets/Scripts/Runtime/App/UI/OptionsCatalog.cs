@@ -15,7 +15,7 @@ using UnityEngine.UIElements;
 
 namespace GoF2Remake.UI
 {
-    public enum OptionPage { Sound, Graphics, Controls, Gameplay, Language, Bindings, Accessibility, Cosmetics }
+    public enum OptionPage { Sound, Graphics, Controls, Gameplay, Language, Bindings, Accessibility, Cosmetics, Tools }
     public enum OptionSection
     {
         None, SpecialFeatures, Interface, Convenience, GameRules, Hud, Tools, Storage, Mods,
@@ -230,10 +230,12 @@ namespace GoF2Remake.UI
         /// <summary>A flight style's name (FlightStyles) for the options.</summary>
         static string StyleName(int style) => style == FlightStyles.Free ? X("flightStyleFree", "Free flight (EVERSPACE 2 style)")
                                             : style == FlightStyles.Chorus ? X("flightStyleChorus", "Chorus style")
+                                            : style == FlightStyles.ViewAim ? X("flightStyleViewAim", "View aim")
                                             : X("flightStyleOriginal", "Original");
 
         public static string PageTitle(OptionPage page) => page switch
         {
+            OptionPage.Tools => X("tabTools", "Tools"),
             OptionPage.Sound => X("tabSound", "Sound"),
             OptionPage.Graphics => Localization.Get(502),
             OptionPage.Controls => Localization.Get(498),
@@ -306,9 +308,10 @@ namespace GoF2Remake.UI
         {
             switch (page)
             {
+                case OptionPage.Tools: Settings.ResetTools(); break;
                 case OptionPage.Sound: Settings.Reset(Settings.SoundKeys); break;
                 case OptionPage.Graphics: Settings.Reset(Settings.GraphicsKeys); break;
-                case OptionPage.Controls: Settings.Reset(Settings.ControlsKeys); break;
+                case OptionPage.Controls: Settings.ResetControlPreferences(); break;
                 case OptionPage.Gameplay: Settings.ResetExperienceToRemake(false); Modding.ModGameOptions.ResetSettings(); break;
                 case OptionPage.Cosmetics: Settings.ResetExperienceToRemake(true); break;
                 case OptionPage.Language: Settings.Reset(Settings.LanguageKeys); break;
@@ -346,6 +349,21 @@ namespace GoF2Remake.UI
 
         /// <summary>The options of this platform, page by page.</summary>
         public static List<OptionDef> All()
+        {
+            var list = BuildAll();
+            list.RemoveAll(option => Settings.IsCampaignOption(option.id));
+            return list;
+        }
+
+        internal static List<OptionDef> CampaignRuleOptions()
+        {
+            var list = new List<OptionDef>();
+            AddGameplay(list);
+            list.RemoveAll(option => !Settings.IsCampaignOption(option.id));
+            return list;
+        }
+
+        static List<OptionDef> BuildAll()
         {
             var list = new List<OptionDef>
             {

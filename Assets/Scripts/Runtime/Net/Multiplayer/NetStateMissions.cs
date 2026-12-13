@@ -15,20 +15,59 @@ namespace GoF2Remake.Multiplayer
         /// <summary>The session's Pirate activity board as published (JSON; empty = none).</summary>
         public string PirateBoardJson => pirateBoard.Value.ToString();
         /// <summary>Server: the board as everyone's games read it (cut short only past 4096 bytes: 5 reports take ~1 KB).</summary>
+        string PirateSavePath => NetProfiles.Enabled ? System.IO.Path.Combine(NetProfiles.Folder, "pirate-board.json") : null;
+        bool pirateSaveDirty;
+        void LoadPirateBoard()
+        {
+            PirateReports.ServerReset();
+            try
+            {
+                if (PirateSavePath != null && System.IO.File.Exists(PirateSavePath))
+                    PirateReports.ServerRestore(System.IO.File.ReadAllText(PirateSavePath));
+            }
+            catch (System.Exception e) { Debug.LogWarning("Pirate board load failed: " + e.Message); }
+            pirateBoard.Value = PirateReports.ServerBoardJson();
+        }
+
+        void FlushPirateBoard()
+        {
+            if (pirateSaveDirty && (PirateSavePath == null || NetProfiles.Write(PirateSavePath, PirateReports.ServerSnapshot())))
+                pirateSaveDirty = false;
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+        public void PirateEscapedRpc(int id, int station, RpcParams rpc = default)
+        {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
+            ulong client = rpc.Receive.SenderClientId;
+            var pilot = NetSquad.Find(client);
+            if (pilot == null || !pilot.OrbitAuthority || !NetGuard.InOrbit(client, station) ||
+                !NetRateLimit.Allow(client, NetRateLimit.Kind.Kill)) return;
+            PirateReports.ServerEscape(Database.Shared, id, station, WarOrbitOccupied, SetPirateBoard);
+        }
+
+        internal void RecordPirateDefender(NetProxy proxy)
+        {
+            if (!IsServer || proxy == null || proxy.Spec?.spec == null) return;
+            PirateReports.ServerDefenderLoss(proxy.Spec.spec.sightingId, proxy.EventTag - 700000,
+                station => station == proxy.Station, SetPirateBoard);
+        }
+
         void SetPirateBoard(string json)
         {
             if (!IsServer) return;
             json ??= "";
             if (System.Text.Encoding.UTF8.GetByteCount(json) > 4000) return;
-            if (pirateBoard.Value.ToString() != json) pirateBoard.Value = json;
+            if (pirateBoard.Value.ToString() != json) { pirateBoard.Value = json; pirateSaveDirty = true; FlushPirateBoard(); }
         }
         /// <summary>The orbit's authority: report 'id' destroyed; 'killer' = the client whose kill it was (the sender itself
         /// for its own kill or an NPC's). Checked against the server's board and the sender's orbit. The bounty is paid here,
         /// never by the sender's game: to the killer, or split evenly across the killer's squad (every member online,
         /// wherever they are; players' suggestion).</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void WreckHackedRpc(int station, string name, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             // A player's game hacked a wreck in its orbit: the events' "on hacked" (checked: the sender is in that orbit).
             ulong client = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Kill) || !NetGuard.InOrbit(client, station)) return;
@@ -37,50 +76,98 @@ namespace GoF2Remake.Multiplayer
             var pilot = GoF2Remake.Events.EventHost.Find(client);
             if (pilot != null) GoF2Remake.Events.EventRunner.OnWreckHacked(pilot, station, name);
         }
-        [Rpc(SendTo.Server)]
-        public void ShipScannedRpc(int station, string name, RpcParams rpc = default)
+        // The radar has no finite ship-lock range. Use a generous network sanity bound,
+        // rather than imposing the tractor beam's much shorter range on ship scans.
+        public const float ScanMaxDistanceMeters = 100000f;
+
+        public static bool ScanDistanceValid(Vector3 from, Vector3 to) =>
+            NetGuard.Position(from) && NetGuard.Position(to) &&
+            (from - to).sqrMagnitude <= ScanMaxDistanceMeters * ScanMaxDistanceMeters;
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+        public void ShipScannedRpc(int station, ulong targetId, RpcParams rpc = default)
         {
-            // A player's scanner locked a ship in its orbit: the events' "on scanned" (checked: the sender is in that orbit).
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Kill) || !NetGuard.InOrbit(client, station)) return;
-            name = name ?? "";
+            var sender = NetSquad.Find(client);
+            if (sender == null || !sender.HasCurrentWreckClaimPose || sender.Hull <= 0f ||
+                !NetProfiles.HasScanEquipment(sender) || targetId == NetShots.NoTarget ||
+                NetworkManager == null || NetworkManager.SpawnManager == null ||
+                !NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(targetId, out var obj) ||
+                obj == null || !obj.IsSpawned) return;
+
+            string name;
+            var player = obj.GetComponent<NetPlayer>();
+            if (player != null)
+            {
+                if (player == sender || !player.InSpace || player.Station != station ||
+                    !player.ScanVisible || !ScanDistanceValid(sender.Position, player.Position)) return;
+                name = player.TaggedName;
+            }
+            else
+            {
+                var proxy = obj.GetComponent<NetProxy>();
+                if (proxy == null || proxy.Station != station || !proxy.ScanVisible ||
+                    !ScanDistanceValid(sender.Position, proxy.WorldPosition)) return;
+                bool team = !proxy.IsMissionShip || NetSquad.SameClient(proxy.OwnerClientId, sender);
+                name = team && !string.IsNullOrEmpty(proxy.Label)
+                    ? NetNews.Safe(proxy.Label) : GameNames.Race(proxy.Race);
+            }
+            name ??= "";
             if (name.Length > 64) name = name.Substring(0, 64);
-            var pilot = GoF2Remake.Events.EventHost.Find(client);
-            if (pilot != null) GoF2Remake.Events.EventRunner.OnShipScanned(pilot, station, name);
+            // Identity and eligibility are checked, but a client still reports lock completion.
+            // Do not treat this event alone as proof of aim or uninterrupted lock duration.
+            var pilot = EventHost.Find(client);
+            if (pilot != null) EventRunner.OnShipScanned(pilot, station, name);
         }
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void PadDockedRpc(int station, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             // A player's game docked at a station's pad outside: the events' "on pad" (checked: the sender is in that orbit).
             ulong client = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Kill) || !NetGuard.InOrbit(client, station)) return;
             var pilot = GoF2Remake.Events.EventHost.Find(client);
             if (pilot != null) GoF2Remake.Events.EventRunner.OnPadDocked(pilot, station);
         }
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void PirateSightingDoneRpc(int id, ulong killer, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Kill)) return;
             int bounty = PirateReports.ServerDone(id, station => NetGuard.InOrbit(client, station), SetPirateBoard);
             if (bounty <= 0) return;
-            if (!NetworkManager.ConnectedClients.ContainsKey(killer)) killer = client;
+            if (!NetworkManager.ConnectedClients.ContainsKey(killer))
+            {
+                // Do not reassign an ineligible/disconnected hunter's reward to the orbit authority.
+                if (Modding.ModPvpPiracy.Enabled) return;
+                killer = client;
+            }
             var team = new List<ulong>();
             var who = NetPlayer.All.Find(p => p != null && p.IsSpawned && p.OwnerClientId == killer);
-            if (who != null && who.SquadId != 0)
+            // Resolve the report even when a pirate kills it, but do not pay that bounty.
+            if (who == null || NetFactions.PirateHunter(who)) return;
+            if (who.SquadId != 0)
                 foreach (var p in NetPlayer.All)
                     if (p != null && p.IsSpawned && p.SquadId == who.SquadId && NetworkManager.ConnectedClients.ContainsKey(p.OwnerClientId))
                         team.Add(p.OwnerClientId);
             if (team.Count == 0) team.Add(killer);
             int share = Mathf.Max(1, bounty / team.Count);
-            foreach (ulong c in team) PirateBountyRpc(share, team.Count, RpcTarget.Single(c, RpcTargetUse.Temp));
+            foreach (ulong c in team)
+            {
+                var recipient = NetSquad.Find(c);
+                if (recipient != null && !NetFactions.PirateHunter(recipient))
+                    PirateBountyRpc(share, team.Count, RpcTarget.Single(c, RpcTargetUse.Temp));
+            }
         }
         /// <summary>A reported pirate's bounty (or this player's share of it, 'shares' > 1: the squad's): the flight HUD's bounty
         /// line in flight, a chat notice for a share.</summary>
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
         void PirateBountyRpc(int amount, int shares, RpcParams rpc = default)
         {
-            if (amount <= 0) return;
+            if (amount <= 0 || (Modding.ModPvpPiracy.Enabled && NetPlayer.Local?.IsPirate == true)) return;
             Career.Note(Deed.Bounty);   // the career
             var traffic = FindAnyObjectByType<GoF2Remake.World.Traffic>();
             if (traffic != null) traffic.PayBounty(amount);
@@ -91,9 +178,10 @@ namespace GoF2Remake.Multiplayer
             NetProfileClient.Upload();
         }
         /// <summary>Remake (Data.RandomEvents): the game running an orbit runs a random event there: everyone hears of it.</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void RandomEventSpottedRpc(int station, int id, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             var kind = RandomEvents.Get(id);
             if (kind == null || !NetRateLimit.Allow(client, NetRateLimit.Kind.Request)) return;
@@ -103,9 +191,10 @@ namespace GoF2Remake.Multiplayer
         }
         /// <summary>... it was won: each of its pilots still in that orbit is paid the pay, +10 % a pilot more (at most +50 %),
         /// and everyone hears who did it. Checked: the sender runs that orbit, the pay is at most the event's at rank 20.</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void RandomEventDoneRpc(int station, int id, int pay, ulong[] pilots, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             var kind = RandomEvents.Get(id);
             if (kind == null || !NetRateLimit.Allow(client, NetRateLimit.Kind.Kill)) return;
@@ -160,9 +249,10 @@ namespace GoF2Remake.Multiplayer
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
         void TollRefusedRpc(int station, int amount, RpcParams rpc = default) => NetFactionsClient.OnTollRefused(station, amount);
         /// <summary>A pilot calls their squad for help ('on') or is safe again: a notice to the squadmates with where (NetDistress).</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void DistressRpc(bool on, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             if (!NetRateLimit.Allow(rpc.Receive.SenderClientId, NetRateLimit.Kind.Request)) return;
             var from = NetSquad.Find(rpc.Receive.SenderClientId);
             if (from == null || from.SquadId == 0) return;
@@ -176,15 +266,17 @@ namespace GoF2Remake.Multiplayer
             Debug.Log($"Server: {from.DisplayName} {(on ? "calls for help" : "is safe again")} at {st?.name}.");
         }
         /// <summary>A pilot of another faction paid the toll at 'station' (their game took the credits).</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void TollPaidRpc(int station, int amount, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             if (NetRateLimit.Allow(rpc.Receive.SenderClientId, NetRateLimit.Kind.Request)) NetFactions.OnTollPaid(rpc.Receive.SenderClientId, station, amount);
         }
         /// <summary>An orbit's authority: one of the besieged station's garrison fighters died there (NetOrbit.UpdateGarrison).</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void GarrisonKillRpc(int station, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             if (NetRateLimit.Allow(rpc.Receive.SenderClientId, NetRateLimit.Kind.Kill)) NetFactions.OnGarrisonKill(rpc.Receive.SenderClientId, station);
         }
         /// <summary>Server: a notice for everyone (a claim).</summary>
@@ -195,21 +287,23 @@ namespace GoF2Remake.Multiplayer
         // ---- the event graphs' bar missions (EventMissions) ----
         /// <summary>This player docked at 'station': the event missions offered there.</summary>
         internal void RequestEventOffers(int station) => EventOffersUpRpc(station);
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         void EventOffersUpRpc(int station, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Command) || !NetGuard.Station(station)) return;
-            string offers = EventMissions.Offers(station);
+            string offers = EventMissions.Offers(station, client: client);
             if (offers.Length > 0 && offers.Length < 16000) EventOffersRpc(station, offers, RpcTarget.Single(client, RpcTargetUse.Temp));
         }
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
         void EventOffersRpc(int station, string offers, RpcParams rpc = default) => EventMissions.ReceiveOffers(station, offers);
         /// <summary>The lounge's Okay on an event mission: the server starts it for the squad.</summary>
         internal void AcceptEventMission(string name, int station) => AcceptEventMissionRpc(name ?? "", station);
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         void AcceptEventMissionRpc(string name, int station, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Command) || name.Length == 0 || name.Length > 64 || !NetGuard.Station(station)) return;
             EventMissions.OnAccept(client, name, station);
@@ -230,9 +324,10 @@ namespace GoF2Remake.Multiplayer
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
         void SendMissionToRpc(ulong client, RpcParams rpc = default) => NetMissions.SendTo(client);
         /// <summary>A squad member's mission for one player (the squad's new member): that member joins the mission's team.</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void ShareMissionToRpc(string json, ulong client, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong sender = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(sender, NetRateLimit.Kind.Mission)) return;
             var from = NetSquad.Find(sender);
@@ -255,17 +350,63 @@ namespace GoF2Remake.Multiplayer
             return null;
         }
         /// <summary>The record of 'from's mission 'm', made now with 'from' in its team if there is none.</summary>
+        static int CommissioningRace(FreelanceMission m, NetPlayer from)
+        {
+            if (m.clientRace < 0 || (m.clientRace > 10 && !Modding.ModRaces.Is(m.clientRace))) return -1;
+            if (string.IsNullOrEmpty(m.commissioningFaction) && !Modding.ModRaces.Is(m.clientRace)) return m.clientRace;
+            int faction = m.clientRace;
+            if (!string.IsNullOrEmpty(m.commissioningFaction) && !Modding.ModRaces.TryResolve(m.commissioningFaction, null, out faction))
+                return m.clientRace <= 10 ? m.clientRace : -1;
+            var def = Modding.ModRaces.Get(faction);
+            var db = NetGame.Db;
+            var station = db?.Stations.Find(x => x.index == from.Station);
+            var system = station == null ? null : db.Systems.Find(x => x.index == station.system);
+            if (def == null || system == null || NpcFactionWar.OrbitOwner(system, station.index) != faction ||
+                (m.clientRace != faction && m.clientRace != (def.civilianSpecies >= 0 ? def.civilianSpecies : def.look)))
+                return m.clientRace <= 10 ? m.clientRace : -1;
+            return faction;
+        }
+
         MissionRecord Register(FreelanceMission m, NetPlayer from)
         {
             var record = RecordOf(m.netId, from.OwnerClientId);
-            if (record != null) return record;
+            if (record != null) return record.ended ? null : record;
+            if (from.Where != NetPlayer.Place.Hangar || m.clientStation != from.Station) return null;
+            if (m.activityPirate != 0 && (!Settings.NpcActivityEnabled || m.type != MissionType.PirateHunting ||
+                m.target != from.Station || !ActiveNpcPirate(m.activityPirate, m.target))) return null;
+            if (m.dynamicPurchase)
+            {
+                var db = NetGame.Db;
+                if (!Settings.NpcActivityEnabled || m.type != MissionType.Purchase || m.target != from.Station ||
+                    db == null || !NetStock.Shared(m.target) || !NetGuard.Item(m.good) || m.amount < 1 ||
+                    m.amount > AgentGenerator.RequestedSupply(db, m.target, db.Item(m.good), NetStock.HostStockAmount(m.target, m.good)))
+                    return null;
+            }
             if (!missions.TryGetValue(m.netId, out var list)) missions[m.netId] = list = new List<MissionRecord>();
             if (list.Count >= 8) return null;   // ids are random: more teams on one id is a client making them up
-            int reward = Mathf.Clamp(m.reward, 0, MaxMissionPay);
+            if (m.activityResponse != null &&
+                (m.type != MissionType.ActivityResponse || m.target != m.activityResponse.site ||
+                 npcResponseBoard?.Claim(m.activityResponse, from.Station, m.netId,
+                     NetProfiles.AccountOf(from.OwnerClientId) ?? from.OwnerClientId.ToString()) != true))
+                return null;
+            if (m.activityResponse != null)
+            {
+                npcActivityDirty = true;
+                RefreshNpcResponseOffers();
+            }
+            int reward = Mathf.Clamp(m.activityResponse?.Reward ?? m.reward, 0, MaxMissionPay);
             record = new MissionRecord
             {
-                reward = reward, wager = m.type == MissionType.Challenge ? reward : 0, amount = Mathf.Clamp(m.amount, 0, 1023),
+                reward = reward, wager = m.type == MissionType.Challenge ? reward : 0, amount = Mathf.Clamp(m.amount, 0, 1023), clientRace = CommissioningRace(m, from),
             };
+            if (m.dynamicPurchase)
+            {
+                record.supplyStation = m.target;
+                record.supplyItem = m.good;
+            }
+            record.activityResponse = m.activityResponse?.id ?? 0;
+            record.activityPirate = m.activityPirate;
+            record.pirateOrbit = m.target;
             record.members.Add(from.OwnerClientId);
             list.Add(record);
             return record;
@@ -279,14 +420,25 @@ namespace GoF2Remake.Multiplayer
             return m != null && !m.IsEmpty && m.netId != 0;
         }
         /// <summary>A player's mission for their squadmates (a new one or an update).</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void ShareMissionRpc(string json, bool isNew, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Mission)) return;
             var from = NetSquad.Find(client);
-            if (from == null || from.SquadId == 0) return;
+            if (from == null) return;
             if (!ParseMission(json, out var m)) { NetRateLimit.Reject(client, "a malformed mission"); return; }
+            if (from.SquadId == 0)
+            {
+                if (isNew && (NetProfiles.Controls(client) || m.dynamicPurchase || m.activityPirate != 0 || m.activityResponse != null))
+                {
+                    var record = Register(m, from);
+                    if ((m.dynamicPurchase || m.activityPirate != 0 || m.activityResponse != null) && record == null)
+                        MissionRefusedRpc(m.netId, "Local conditions have changed.", RpcTarget.Single(client, RpcTargetUse.Temp));
+                }
+                return;
+            }
             long netId = m.netId;
             if (isNew)
             {
@@ -335,9 +487,10 @@ namespace GoF2Remake.Multiplayer
         /// <summary>A squad mission's end (NetMissions.Result: success with each member's share, failure, abandoned) for the
         /// rest of the squad: only from its team, once, the share bounded by the mission (a success's by its reward, a
         /// failure's by its Challenge wager, an abandon's none), so nobody can pay or charge other players at will.</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void MissionResultRpc(long netId, int result, int share, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Mission)) return;
             var from = NetSquad.Find(client);
@@ -350,9 +503,44 @@ namespace GoF2Remake.Multiplayer
                 case NetMissions.Abandoned: share = 0; break;
                 default: NetRateLimit.Reject(client, $"mission result {result}"); return;
             }
+            if (result == NetMissions.Success && record.activityPirate != 0 &&
+                (!NpcPirateDefeated(record.activityPirate) || !NetGuard.InOrbit(client, record.pirateOrbit))) return;
+            if (result == NetMissions.Success && record.supplyStation >= 0)
+            {
+                if (!NetGuard.DockedAt(client, record.supplyStation)) return;
+                if (NetStock.HostItem(record.supplyStation, record.supplyItem, record.amount, out _) > 0)
+                {
+                    dirtyStock.Add(record.supplyStation);
+                    NetStock.AddSystemMarketRefreshes(dirtyStock);
+                }
+            }
+            if (!FinishNpcResponse(record, from, netId, result)) return;
             record.ended = true;
             record.endedAt = Time.unscaledTime;
-            foreach (var p in MissionTeam(from, netId, record))
+            var team = MissionTeam(from, netId, record);
+            bool supply = result == NetMissions.Success && record.activityResponse != 0 &&
+                npcResponseBoard.Find(record.activityResponse)?.Offer.kind == ActivityResponseKind.EmergencySupply;
+            if (supply)
+            {
+                team.RemoveAll(p => !record.members.Contains(p.OwnerClientId) || p.MissionHeld != netId);
+                share = record.reward / (team.Count + 1);
+                MissionResultToRpc(netId, result, share, from.DisplayName, RpcTarget.Single(client, RpcTargetUse.Temp));
+            }
+            if (result == NetMissions.Success)
+            {
+                void Award(NetPlayer p)
+                {
+                    if (p == null || !record.members.Contains(p.OwnerClientId) ||
+                        (p != from && p.MissionHeld != netId)) return;
+                    NetProfiles.RecordRacialService(p.OwnerClientId, record.clientRace, netId);
+                    if (!Flight.Standing.Independent || NetProfiles.IsHostClient(p.OwnerClientId)) return;
+                    NetFactions.RecordReputationMove(p.OwnerClientId, record.clientRace,
+                        5 * NetProfiles.ReputationDifficultyMultiplier(NetProfiles.AccountOf(p.OwnerClientId)));
+                }
+                Award(from);
+                foreach (var p in team) Award(p);
+            }
+            foreach (var p in team)
                 MissionResultToRpc(netId, result, share, from.DisplayName, RpcTarget.Single(p.OwnerClientId, RpcTargetUse.Temp));
         }
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
@@ -360,9 +548,10 @@ namespace GoF2Remake.Multiplayer
             => NetMissions.OnResult(netId, result, share, from);
         /// <summary>The squad mission's shared progress ('status' + delta: delivered ore, the captured container, the Informer's
         /// 1 / 1000): only from its team, in the steps a game sends.</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void MissionStatusRpc(long netId, int delta, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Mission)) return;
             var from = NetSquad.Find(client);
