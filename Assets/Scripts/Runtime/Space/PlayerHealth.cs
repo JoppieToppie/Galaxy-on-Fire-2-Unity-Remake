@@ -14,8 +14,8 @@
 // Hull / shield / armor are kept in Session between levels (-1 = full; docking repairs, see StationLevel).
 // Emergency system (item 185, combat_equipment.md 2): the hull running out sets it to 1 instead, 10 s invulnerable (attr 41)
 //   inside the v_shield bubble (grows / shrinks over 5 %), sound 1115, the item is used up; kills meanwhile count for
-//   medal 43. Shield injector (227, 3.5): an empty shield takes 30 t Blue Plasma (item 202) and refills at 0.15 per ms
-//   (at least 1 per frame), sounds 2258 / 2257 / 2259. Gamma (3.6): in the supernova orbits (109-113) a 0..100 pool drains
+//   medal 43. Shield injector (227, 3.5): an empty shield takes 30 t Blue Plasma (item 202) and refills at 150 points per second
+//   by default, sounds 2258 / 2257 / 2259. Gamma (3.6): in the supernova orbits (109-113) a 0..100 pool drains
 //   at the station's rate (less with a gamma shield: x (100 - attr 52) / 100), "Warning: Gamma shield low" (3201) below 15,
 //   death at 0; full again in any other orbit.
 // Not yet: volatile cargo. EMP immunity is implicit (no points).
@@ -152,14 +152,15 @@ namespace GoF2Remake.Flight
             if (repair.Attr(ItemData.RepairArmorMsAttr) > 0) armorMs = repair.Attr(ItemData.RepairArmorMsAttr);
         }
 
-        /// <summary>PlayerEgo::update's shield injector: + 0.15 a ms, at least 1 a frame, whole points; remake: an item's
-        /// injectorRate (shield points a second) adds exactly that instead. The crew's injector too (NpcShip).</summary>
-        public static float InjectorRefill(ItemData injector, float shield, float maxShield, float dtMs)
+        /// <summary>Shield points per second while a player or crew shield injector is active.</summary>
+        public static int InjectorRate(ItemData injector)
         {
-            int rate = injector != null ? injector.Attr(ItemData.InjectorRateAttr) : 0;
-            if (rate <= 0) return Mathf.Min(maxShield, (int)(shield + Mathf.Max(dtMs * 0.15f, 1f)));
-            return Mathf.Min(maxShield, shield + dtMs * rate / 1000f);
+            int rate = injector?.Attr(ItemData.InjectorRateAttr) ?? 0;
+            return rate > 0 ? rate : 150;
         }
+
+        public static float InjectorRefill(ItemData injector, float shield, float maxShield, float dtMs) =>
+            Mathf.Min(maxShield, shield + dtMs * InjectorRate(injector) / 1000f);
 
         /// <summary>Remake debug: the hull, shield and armor maxima, the shield recharge, the repair bots, the emergency system
         /// and the shield injector from the ship and equipment now (the Ships tab's hull swap, a preset loaded in flight;
