@@ -11,6 +11,7 @@ namespace GoF2Remake.Data
     public static partial class Settings
     {
         // ---- gameplay ----------------------------------------------------------------------------------------
+        public static bool AutoShieldInjection { get => GetBool("autoShieldInjection", true); set => SetBool("autoShieldInjection", value); }
         /// <summary>The launch / arrival camera (LevelScript's start sequence); off = straight to the chase camera.</summary>
         /// <summary>VR flight: the cockpit's grabbable stick and throttle (Vr.VrControls) instead of only the controllers as a gamepad.</summary>
         public static bool VrGrabControls { get => GetBool("vrGrabControls", false); set => SetBool("vrGrabControls", value); }
