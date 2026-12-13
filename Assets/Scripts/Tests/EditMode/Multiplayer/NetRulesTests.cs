@@ -112,11 +112,13 @@ namespace GoF2Remake.Tests
         {
             var save = new SaveData
             {
-                savedGameRules = 1, gameRules = (SavedGameRules.CapitalShips | SavedGameRules.DerelictWrecks).ToString(),
+                savedGameRules = 1, gameRules = Settings.CaptureCampaignOptions(SavedGameRules.CapitalShips | SavedGameRules.DerelictWrecks).ToString(),
                 stackKaamoUpgrades = true, kaamoUpgradeLimit = 8, kaamoVipRule = 2,
             };
+            var saved = RuleSet.Parse(save.gameRules);
+            save.gameRules = Settings.WithCampaignOption(saved, "npcShields", 1).ToString();
             var m = NetRules.FromOptions(save, out int level);
-            Assert.AreEqual(RuleSet.Of(NetRules.CapitalShips, NetRules.DerelictWrecks, NetRules.KaamoStacking), m & NetRules.SaveRules);
+            Assert.IsTrue(m.HasAll(RuleSet.Of(NetRules.CapitalShips, NetRules.DerelictWrecks, NetRules.KaamoStacking, NetRules.NpcShields)));
             Assert.AreEqual(8, level);
             save.stackKaamoUpgrades = false; save.kaamoUpgradeLimit = 1;
             m = NetRules.FromOptions(save, out level);

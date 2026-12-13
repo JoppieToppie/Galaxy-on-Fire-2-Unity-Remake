@@ -34,7 +34,7 @@ namespace GoF2Remake.Data
             get => PlayerPrefs.GetString(Prefix + "voiceMic", "");
             set { PlayerPrefs.SetString(Prefix + "voiceMic", value ?? ""); PlayerPrefs.Save(); RaiseChanged(); }
         }
-        public static int CrewCargoDrop { get => Mathf.Clamp(Mathf.RoundToInt(Get("crewCargoDrop", CrewCargoHalf)), CrewCargoAll, CrewCargoNone); set => Set("crewCargoDrop", Mathf.Clamp(value, CrewCargoAll, CrewCargoNone)); }
+        public static int CrewCargoDrop { get => CampaignOption(Session.GameRules, "crewCargoDrop"); set => Set("crewCargoDrop", Mathf.Clamp(value, CrewCargoAll, CrewCargoNone)); }
         public static int HudMode { get => Mathf.Clamp(Mathf.RoundToInt(Get("hudMode", HudFull)), HudFull, HudOff); set => Set("hudMode", Mathf.Clamp(value, HudFull, HudOff)); }
         /// <summary>Remake (docs/UI-DESIGN.md "HUD"): the flight HUD's panels (status bars, readouts, lock plate, messages,
         /// hints, crosshair) at 70..150 % of their size, apart from the menus' Interface size (FlightHud.ApplyHudLook).</summary>

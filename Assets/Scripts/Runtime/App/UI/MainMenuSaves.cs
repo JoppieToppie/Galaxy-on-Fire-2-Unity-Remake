@@ -198,8 +198,40 @@ namespace GoF2Remake.UI
             Toggle(X("gateTraffic", "Traffic through jumpgates"), SavedGameRules.GateTraffic);   // remake (World.TrafficGate)
             Toggle(X("cargoSpoofer", "Cargo spoofers"), SavedGameRules.CargoSpoofer);   // remake (Data.CargoSpoof)
             Toggle(X("crew", "Crew"), SavedGameRules.Crew);   // remake (Data.Crew); turned off, the crew stays saved and waits
+            list[list.childCount - 1].name = "campaignCrewChoice";
             Toggle(X("facilities", "Station facilities"), SavedGameRules.Facilities);   // remake (Data.Facilities); off, they stay saved and wait
             Toggle(X("recaptureMissions", "Recapture missions"), SavedGameRules.Recapture);   // remake (Data.Recapture)
+            var gameplay = new VisualElement();
+            list.Add(gameplay);
+            void RefreshCrewOptions()
+            {
+                if (gameplay.Q("crewCargoDrop") is VisualElement cargo)
+                    cargo.style.display = campaignEdit.Rules.HasAny(SavedGameRules.Crew) ? DisplayStyle.Flex : DisplayStyle.None;
+            }
+            AddCampaignGameplayChoices(gameplay, () => campaignEdit.Rules, rules => campaignEdit.Rules = rules);
+            if (list.Q("campaignCrewChoice") is ChoiceRow crew) crew.Changed += _ => RefreshCrewOptions();
+            RefreshCrewOptions();
+        }
+
+        void AddCampaignGameplayChoices(VisualElement list, Func<RuleSet> read, Action<RuleSet> write)
+        {
+            foreach (var def in OptionsCatalog.CampaignRuleOptions())
+            {
+                var values = def.choices?.Invoke() ?? new[] { X("off", "Off"), X("on", "On") };
+                var row = new ChoiceRow(false)
+                {
+                    name = def.id,
+                    LabelText = def.label(),
+                    tooltip = def.description?.Invoke(),
+                };
+                row.SetWithoutNotify(values, Settings.CampaignOption(read(), def.id));
+                row.Changed += index => write(Settings.WithCampaignOption(read(), def.id, index));
+                HookFocusSound(row);
+                row.RegisterCallback<FocusInEvent>(_ => row.GetFirstAncestorOfType<ScrollView>()?.ScrollTo(row));
+                if (def.id == "crewCargoDrop" && !read().HasAny(SavedGameRules.Crew))
+                    row.style.display = DisplayStyle.None;
+                list.Add(row);
+            }
         }
 
         /// <summary>The Load panel as itself, or as the co-op host's save picker (coopSlotPick, OpenCoopSlots): its own title,

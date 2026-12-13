@@ -347,6 +347,21 @@ namespace GoF2Remake.UI
         /// <summary>The options of this platform, page by page.</summary>
         public static List<OptionDef> All()
         {
+            var list = BuildAll();
+            list.RemoveAll(option => Settings.IsCampaignOption(option.id));
+            return list;
+        }
+
+        internal static List<OptionDef> CampaignRuleOptions()
+        {
+            var list = new List<OptionDef>();
+            AddGameplay(list);
+            list.RemoveAll(option => !Settings.IsCampaignOption(option.id));
+            return list;
+        }
+
+        static List<OptionDef> BuildAll()
+        {
             var list = new List<OptionDef>
             {
                 // ---- sound
