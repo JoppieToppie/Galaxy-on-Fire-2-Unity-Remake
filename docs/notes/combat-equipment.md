@@ -14,7 +14,9 @@ Research: `Reference/research/combat_equipment.md`. All equipment is looked up b
   menu's entry (the item's name; half-transparent while not ready) or C / right stick press pays attr 38 energy cells
   (122, "-N t Energy Cells"; not enough = 583), charges attr 36 ms (the Khador charge bar with "Cloak charging" 317),
   cloaks for attr 35 ms (2 s fades), then a 7000 ms (Extreme 12000) cooldown and "Cloak ready" (316). Cloaked
-  (`Target.cloaked`): NPCs keep chasing but don't fire, turrets don't aim, sleepers don't wake; nothing ends it early.
+  (`Target.cloaked`): NPCs keep chasing but don't fire, turrets don't aim, sleepers don't wake; nothing ends it early
+  but the seamless planet jump (remake; `Cloak.WindDown`: it fades out from what it shows through its closing 2 s, as
+  when its time runs out; see "Seamless planet travel" in docs/notes/navigation.md).
   Remake option (Options > Gameplay "EMP breaks cloaks", `Settings.EmpBreaksCloak`, on by default, a session rule;
   players' suggestion): an EMP hit (a shot or a blast) on a cloaked or charging cloak ends it at once, then the cooldown
   (`Cloak.Break`, `PlayerCloak.Break`: "Cloak disrupted!"; from NPC EMP shots, `NpcShip.EmpBreaksCloak`, and in

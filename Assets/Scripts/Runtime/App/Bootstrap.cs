@@ -73,6 +73,7 @@ namespace GoF2Remake
             Visuals.ClassicBloomPass.Install();   // the "Original" bloom option
             Visuals.SharpenPass.Install();        // remake (#334): Options > Graphics "Sharpening" (AMD CAS)
             Visuals.RadialBlurPass.Install();     // Modified: the original's boost blur (post effect 0x1400002), always on
+            Visuals.HyperWarpPass.Install();      // Remake, experimental: the seamless planet jump's warp (World.HyperJump)
             Visuals.PreTransformGuard.Install();  // Android Vulkan: the scene never drawn straight to the pre-rotated back buffer
             FrameGeneration.Install();            // Windows D3D12, NVIDIA: DLSS Frame Generation and Reflex (Streamline)
             HitchLogger.Install();                // development builds: frame hitches to hitches.log

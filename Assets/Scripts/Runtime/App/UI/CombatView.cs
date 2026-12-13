@@ -402,7 +402,7 @@ namespace GoF2Remake.UI
                         DrawEmp(m, hp != null ? hp.EmpFraction : 1f);
                     }
                 foreach (var o in Target.NetShips)   // multiplayer: the other players, the host's ships on a client
-                    if (o != null && o.Alive && !o.untargetable && radar.Detects(o))
+                    if (o != null && o.Alive && !o.untargetable && radar.Detects(o) && !GoF2Remake.World.HyperJump.HiddenOnArrival(o.transform.position))
                     {
                         var m = Get(o);
                         int f = o.hostileToPlayer ? 0 : o.friendToPlayer ? 1 : 2;
