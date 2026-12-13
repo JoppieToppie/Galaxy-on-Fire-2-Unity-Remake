@@ -496,24 +496,55 @@ namespace GoF2Remake.UI
                 X("blueprintAutocompleteHelp", "Pay credits to supply missing blueprint ingredients where autocomplete is allowed."), autocompleteNext);
             Refresh("cloakBay", X("cloakBay", "Cloak bay"), ToggleValue(cloakBayNext),
                 X("cloakBayHelp", "On the Specter and Scimitar a mounted cloak takes no equipment slot."), cloakBayNext);
-            var scroll = root.Q<ScrollView>("campaignOptionsScroll");
-            var gameplay = scroll?.Q("campaignGameplayChoices");
-            if (scroll != null && gameplay == null)
-            {
-                gameplay = new VisualElement { name = "campaignGameplayChoices" };
-                scroll.Add(gameplay);
-            }
-            if (gameplay != null)
-            {
-                gameplay.Clear();
-                AddCampaignGameplayChoices(gameplay, () => remakeRulesNext, rules =>
-                {
-                    remakeRulesNext = rules;
-                    RefreshNewGamePage();
-                });
-            }
+            RefreshCampaignRuleCards();
             RefreshNewGamePage();
         }
+
+        void RefreshCampaignRuleCards()
+        {
+            var scroll = root.Q<ScrollView>("campaignOptionsScroll");
+            if (scroll == null) return;
+            var cards = scroll.Q("campaignGameplayChoices");
+            if (cards == null)
+            {
+                cards = new VisualElement { name = "campaignGameplayChoices" };
+                scroll.Insert(scroll.IndexOf(gameplayRulesHeading), cards);
+            }
+            cards.Clear();
+            foreach (var def in OptionsCatalog.CampaignRuleOptions())
+            {
+                if (def.id == "crewCargoDrop" && !remakeRulesNext.HasAny(SavedGameRules.Crew)) continue;
+                var values = def.choices?.Invoke() ?? new[] { Localization.Extra("off", "Off"), Localization.Extra("on", "On") };
+                var card = new Button { name = def.id };
+                card.AddToClassList("choice-button");
+                card.AddToClassList("choice-button--toggle");
+                var title = new Label { pickingMode = PickingMode.Ignore };
+                title.AddToClassList("choice-title");
+                title.AddToClassList("gof-semibold");
+                var description = new Label(def.description?.Invoke()) { pickingMode = PickingMode.Ignore };
+                description.AddToClassList("choice-desc");
+                card.Add(title);
+                card.Add(description);
+                void Refresh()
+                {
+                    int selected = Settings.CampaignOption(remakeRulesNext, def.id);
+                    title.text = (def.label() + ": " + values[selected]).UiCaps();
+                    card.EnableInClassList("choice-button--on", selected != 0);
+                }
+                card.clicked += () =>
+                {
+                    int next = (Settings.CampaignOption(remakeRulesNext, def.id) + 1) % values.Length;
+                    remakeRulesNext = Settings.WithCampaignOption(remakeRulesNext, def.id, next);
+                    Play(buttonRelease);
+                    Refresh();
+                    RefreshNewGamePage();
+                };
+                HookFocusSound(card);
+                Refresh();
+                cards.Add(card);
+            }
+        }
+
 
         void RefreshRemakeRule(RuleSet rule, string id, string title, string help)
         {
