@@ -211,6 +211,8 @@ namespace GoF2Remake.Multiplayer
         public static bool ClientLocked => NetGame.Active && !NetGame.IsServer;
 
         /// <summary>The rules a game keeps in its save since #383 (SavedGameRules, Session.StackKaamoUpgrades), not in Options.</summary>
+        static readonly RuleSet CampaignCombatRules = RuleSet.Of(CloakLosesPursuers, EmpBreaksCloak, NpcMissiles, NpcShields, SystemScaling);
+
         public static readonly RuleSet SaveRules = RuleSet.Of(RandomEvents, CapitalShips, DerelictWrecks, CloakBay, KaamoStacking,
             KhadorSlipstream, BlueprintAutocomplete, Tutorials, KaamoUpgradesDisabled);
 
@@ -219,10 +221,16 @@ namespace GoF2Remake.Multiplayer
         /// Settings.LocalRules can't give these: the session start has just reset the game (NetGame.PrepareSession).</summary>
         public static RuleSet FromOptions(SaveData coopSave, out int kaamoLevel)
         {
-            var rules = Settings.LocalRules() - SaveRules;
+            var localRules = Settings.LocalRules();
+            var rules = localRules - SaveRules - CampaignCombatRules;
             kaamoLevel = SessionRules.DefaultKaamoLevel;
-            if (coopSave == null) return rules | (Defaults & SaveRules);
+            if (coopSave == null) return rules | (Defaults & SaveRules) | (localRules & CampaignCombatRules);
             var c = SaveGame.ReadCampaignRules(coopSave);
+            rules = rules.With(CloakLosesPursuers, Settings.CampaignOption(c.Rules, "cloakLosesPursuers") == 1)
+                         .With(EmpBreaksCloak, Settings.CampaignOption(c.Rules, "empBreaksCloak") == 1)
+                         .With(NpcMissiles, Settings.CampaignOption(c.Rules, "npcMissiles") == 1)
+                         .With(NpcShields, Settings.CampaignOption(c.Rules, "npcShields") == 1)
+                         .With(SystemScaling, Settings.CampaignOption(c.Rules, "systemScaling") == 1);
             if (c.Rules.HasAny(SavedGameRules.RandomEvents)) rules |= RandomEvents;
             if (c.Rules.HasAny(SavedGameRules.CapitalShips)) rules |= CapitalShips;
             if (c.Rules.HasAny(SavedGameRules.DerelictWrecks)) rules |= DerelictWrecks;

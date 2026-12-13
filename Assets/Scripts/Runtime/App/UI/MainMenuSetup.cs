@@ -177,7 +177,8 @@ namespace GoF2Remake.UI
             Bind("moreRulesButton", () => { RefreshModOptions(); OpenPanel("gameOptionsPanel"); });
             Bind("remakeQuickToggle", () =>
             {
-                remakeRulesNext = remakeRulesNext.With(SavedGameRules.RemakeContent, !remakeRulesNext.HasAll(SavedGameRules.RemakeContent));
+                bool remake = !remakeRulesNext.HasAll(SavedGameRules.RemakeContent);
+                remakeRulesNext = Settings.ApplyCampaignPreset(remakeRulesNext.With(SavedGameRules.RemakeContent, remake), remake);
                 RefreshSavedRuleToggles();
             });
             Bind("crewQuickToggle", () => { remakeRulesNext ^= SavedGameRules.Crew; RefreshSavedRuleToggles(); });

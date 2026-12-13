@@ -127,6 +127,7 @@ namespace GoF2Remake.UI
                 left.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
                 new DragScroll(left);
                 left.RegisterCallback<FocusInEvent>(ev => { if (ev.target is VisualElement row) left.ScrollTo(row); });
+                left.name = "campaignOptionsScroll";
                 left.AddToClassList("game-options-left");
                 var anchor = panel.Q("gameOptionsStart");
                 anchor.parent.Insert(anchor.parent.IndexOf(anchor), body);
@@ -156,7 +157,12 @@ namespace GoF2Remake.UI
                         // (rules depend on each other, and the Options tab shows the same settings)
                         foreach (var o in gameplayRuleControls) if (o != c) o.Refresh();
                         foreach (var o in optionControls) o.Refresh();
-                        RefreshNewGamePage();
+                        if (def.id == "gameplayExperience" && !Settings.CustomGameplayExperience)
+                        {
+                            remakeRulesNext = Settings.CaptureCampaignOptions(remakeRulesNext - Settings.CampaignOptionTags);
+                            RefreshSavedRuleToggles();
+                        }
+                        else RefreshNewGamePage();
                     };
                     left.Add(c.Root);
                     gameplayRuleControls.Add(c);
@@ -176,6 +182,7 @@ namespace GoF2Remake.UI
                 body.Add(right);
                 new DragScroll(modOptionCards);   // a drag (mouse or finger) scrolls the cards sideways
             }
+            RefreshSavedRuleToggles();
             gameplayRulesHeading.text = OptionsCatalog.PageTitle(OptionPage.Gameplay).UiCaps();
             foreach (var c in gameplayRuleControls) c.Refresh();   // (changed in Options since, or a new language)
             modOptionCards.Clear();
@@ -289,7 +296,7 @@ namespace GoF2Remake.UI
 
         void ResetGameRules()
         {
-            remakeRulesNext = SavedGameRules.None;
+            remakeRulesNext = Settings.CaptureCampaignOptions(SavedGameRules.None);
             autocompleteNext = cloakBayNext = false;
             kaamoStackLimitNext = 1;
             kaamoVipNext = false;
@@ -329,7 +336,7 @@ namespace GoF2Remake.UI
             page.Q<Button>("crewQuickToggle")?.EnableInClassList("choice-button--on", crew);
             if (page.Q<Label>("crewQuickLabel") is Label cl) cl.text = (X("crew", "Crew") + ": " + (crew ? X("on", "On") : X("off", "Off"))).UiCaps();
             if (page.Q<Label>("crewQuickDesc") is Label cd) cd.text = X("crewShortHelp", "Pilots who stay, grow and can die.");
-            int changed = (remakeRulesNext - SavedGameRules.Tutorials).Count;
+            int changed = (remakeRulesNext - SavedGameRules.Tutorials - Settings.CampaignOptionTags).Count + Settings.CampaignOptionsChanged(remakeRulesNext);
             if (autocompleteNext) changed++;
             if (cloakBayNext) changed++;
             if (!KaamoFromStart) changed++;   // owned from the start is the original's (resetGame with the expansion bought)
@@ -489,8 +496,55 @@ namespace GoF2Remake.UI
                 X("blueprintAutocompleteHelp", "Pay credits to supply missing blueprint ingredients where autocomplete is allowed."), autocompleteNext);
             Refresh("cloakBay", X("cloakBay", "Cloak bay"), ToggleValue(cloakBayNext),
                 X("cloakBayHelp", "On the Specter and Scimitar a mounted cloak takes no equipment slot."), cloakBayNext);
+            RefreshCampaignRuleCards();
             RefreshNewGamePage();
         }
+
+        void RefreshCampaignRuleCards()
+        {
+            var scroll = root.Q<ScrollView>("campaignOptionsScroll");
+            if (scroll == null) return;
+            var cards = scroll.Q("campaignGameplayChoices");
+            if (cards == null)
+            {
+                cards = new VisualElement { name = "campaignGameplayChoices" };
+                scroll.Insert(scroll.IndexOf(gameplayRulesHeading), cards);
+            }
+            cards.Clear();
+            foreach (var def in OptionsCatalog.CampaignRuleOptions())
+            {
+                if (def.id == "crewCargoDrop" && !remakeRulesNext.HasAny(SavedGameRules.Crew)) continue;
+                var values = def.choices?.Invoke() ?? new[] { Localization.Extra("off", "Off"), Localization.Extra("on", "On") };
+                var card = new Button { name = def.id };
+                card.AddToClassList("choice-button");
+                card.AddToClassList("choice-button--toggle");
+                var title = new Label { pickingMode = PickingMode.Ignore };
+                title.AddToClassList("choice-title");
+                title.AddToClassList("gof-semibold");
+                var description = new Label(def.description?.Invoke()) { pickingMode = PickingMode.Ignore };
+                description.AddToClassList("choice-desc");
+                card.Add(title);
+                card.Add(description);
+                void Refresh()
+                {
+                    int selected = Settings.CampaignOption(remakeRulesNext, def.id);
+                    title.text = (def.label() + ": " + values[selected]).UiCaps();
+                    card.EnableInClassList("choice-button--on", selected != 0);
+                }
+                card.clicked += () =>
+                {
+                    int next = (Settings.CampaignOption(remakeRulesNext, def.id) + 1) % values.Length;
+                    remakeRulesNext = Settings.WithCampaignOption(remakeRulesNext, def.id, next);
+                    Play(buttonRelease);
+                    Refresh();
+                    RefreshNewGamePage();
+                };
+                HookFocusSound(card);
+                Refresh();
+                cards.Add(card);
+            }
+        }
+
 
         void RefreshRemakeRule(RuleSet rule, string id, string title, string help)
         {
