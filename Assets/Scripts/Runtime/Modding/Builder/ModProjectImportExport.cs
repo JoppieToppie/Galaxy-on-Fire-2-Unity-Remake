@@ -97,6 +97,7 @@ namespace GoF2Remake.Modding
         public string Export(out string error)
         {
             error = null;
+            string tmp = null;
             Save();
             try
             {
@@ -105,9 +106,9 @@ namespace GoF2Remake.Modding
                 // The mod installed under an earlier id: the new one takes its place, on if it was on.
                 bool renamed = old != null && !string.Equals(old.Id, Id, StringComparison.OrdinalIgnoreCase);
                 bool wasOn = renamed && ModManager.IsEnabled(old.Id);
-                if (old != null && !ModImport.Delete(old, out error, keepEnabled: !renamed)) return null;
                 Directory.CreateDirectory(folder);
-                string target = Path.Combine(folder, ZipName(folder)), tmp = target + ".tmp";
+                // Finish compression before removing the installed copy: an unreadable source or full disk leaves it usable.
+                tmp = Path.Combine(folder, "." + Guid.NewGuid().ToString("N") + ".tmp");
                 using (var zip = new ZipArchive(File.Create(tmp), ZipArchiveMode.Create))
                     foreach (var (f, rel) in ExportedFiles())
                     {
@@ -116,7 +117,8 @@ namespace GoF2Remake.Modding
                         using var src = File.OpenRead(f);
                         src.CopyTo(dst);
                     }
-                if (File.Exists(target)) File.Delete(target);
+                if (old != null && !ModImport.Delete(old, out error, keepEnabled: !renamed)) return null;
+                string target = Path.Combine(folder, ZipName(folder));
                 File.Move(tmp, target);
                 Debug.Log($"Mod Builder: exported \"{Id}\" to {target}");
                 ModManager.Scan();
@@ -124,6 +126,7 @@ namespace GoF2Remake.Modding
                 return target;
             }
             catch (Exception e) { error = e.Message; Debug.LogWarning($"Mod Builder: export of {Id} failed: {e.Message}"); return null; }
+            finally { ModImport.Discard(tmp); }
         }
         /// <summary>The zip's file name from the project's name (characters a file name can't hold become '_'); another
         /// file of that name in the folder (a different mod: the old one was removed first) gets the id appended.</summary>
@@ -134,7 +137,13 @@ namespace GoF2Remake.Modding
             if (name.Length > 60) name = name.Substring(0, 60).TrimEnd();
             if (name.Length == 0) name = Id;
             string file = name + ".zip";
-            if (File.Exists(Path.Combine(folder, file)) || Directory.Exists(Path.Combine(folder, name))) file = $"{name} ({Id}).zip";
+            int attempt = 0;
+            while (File.Exists(Path.Combine(folder, file)) || Directory.Exists(Path.Combine(folder, file))
+                   || Directory.Exists(Path.Combine(folder, Path.GetFileNameWithoutExtension(file))))
+            {
+                attempt++;
+                file = attempt == 1 ? $"{name} ({Id}).zip" : $"{name} ({Id}) {attempt}.zip";
+            }
             return file;
         }
     }

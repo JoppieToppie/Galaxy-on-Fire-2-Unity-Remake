@@ -1,0 +1,93 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using System.Text.RegularExpressions;
+using GoF2Remake.Events;
+using GoF2Remake.Modding;
+using Newtonsoft.Json.Linq;
+using NUnit.Framework;
+
+namespace GoF2Remake.Tests
+{
+    public class SiegeMissionTests : SandboxTest
+    {
+        const BindingFlags Members = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
+
+        // The real compiler/interpreter, without spawning the mission's ships or sending commands to a player.
+        static object Run(string script)
+        {
+            object[] args = { script, null };
+            var compile = typeof(EventRunner).GetMethod("Compile", Members, null,
+                new[] { typeof(string), typeof(string).MakeByRefType() }, null);
+            object program = compile.Invoke(null, args);
+            Assert.IsNull(args[1]);
+            var type = typeof(EventRunner).GetNestedType("EventRun", BindingFlags.NonPublic);
+            var run = Activator.CreateInstance(type, Members, null,
+                new object[] { "siege regression", program, null, null, 78, null, new Dictionary<string, double>() }, null);
+            var threads = (IList)type.GetField("threads", Members).GetValue(run);
+            type.GetMethod("Run", Members).Invoke(run, new object[] { threads[0], 0f });
+            return run;
+        }
+
+        static double Probe(object run, string expression) =>
+            (double)run.GetType().GetMethod("Probe", Members).Invoke(run, new object[] { expression });
+        static void Wave(object run, int wave) =>
+            run.GetType().GetMethod("SetVar", Members).Invoke(run, new object[] { "wave", (double)wave });
+        static JObject Mission() => JObject.Parse(new BaseContentSource().ReadText("events/siege_breakers.gof2mission"));
+        static JObject Waves() => ((JArray)Mission()["steps"]).OfType<JObject>().Single(s => (string)s["type"] == "repeat");
+
+        [Test]
+        public void TheEventInterpreterCountsFiveRepeatsFromOne()
+        {
+            var run = Run("set digits = 0\nrepeat 5 as wave\nset digits = digits * 10 + wave\nend\nwait 3600");
+            Assert.AreEqual(12345d, Probe(run, "digits"));
+        }
+
+        [Test]
+        public void EveryLocalizedSiegeLabelShowsWavesOneThroughFive()
+        {
+            var waves = Waves();
+            Assert.AreEqual(5, (int)waves["count"]);
+            var steps = (JArray)waves["steps"];
+            var labels = new[] { (JObject)steps[0]["title"], (JObject)steps[1]["text"] };
+            var run = Run("wait 3600");
+            for (int wave = 1; wave <= 5; wave++)
+            {
+                Wave(run, wave);
+                foreach (var label in labels)
+                    foreach (var language in label.Properties())
+                    {
+                        var expressions = Regex.Matches((string)language.Value, @"\{([^{}]+)\}");
+                        Assert.AreEqual(1, expressions.Count, language.Name + ": one displayed wave number");
+                        Assert.AreEqual((double)wave, Probe(run, expressions[0].Groups[1].Value),
+                            language.Name + ": displayed wave " + wave);
+                    }
+            }
+        }
+
+        [Test]
+        public void FlagshipIsLastWithRepairsAfterEveryEarlierWave()
+        {
+            var branches = ((JArray)Waves()["steps"]).OfType<JObject>().Where(s => (string)s["type"] == "if").ToArray();
+            var first = branches[0];
+            var middle = (JObject)first["else"][0];
+            var repair = branches[1];
+            var weak = new List<int>(); var strong = new List<int>(); var boss = new List<int>(); var healed = new List<int>();
+            var run = Run("wait 3600");
+            for (int wave = 1; wave <= 5; wave++)
+            {
+                Wave(run, wave);
+                if (Probe(run, (string)first["condition"]) != 0) weak.Add(wave);
+                else if (Probe(run, (string)middle["condition"]) != 0) strong.Add(wave);
+                else boss.Add(wave);
+                if (Probe(run, (string)repair["condition"]) != 0) healed.Add(wave);
+            }
+            CollectionAssert.AreEqual(new[] { 1, 2 }, weak, "the first two waves are scouts");
+            CollectionAssert.AreEqual(new[] { 3, 4 }, strong, "two stronger waves before the flagship");
+            CollectionAssert.AreEqual(new[] { 5 }, boss, "one flagship in the final wave");
+            CollectionAssert.AreEqual(new[] { 1, 2, 3, 4 }, healed, "repairs between all five waves");
+        }
+    }
+}

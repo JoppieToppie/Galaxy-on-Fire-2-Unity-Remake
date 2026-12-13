@@ -134,6 +134,7 @@ namespace GoF2Remake.UI
         {
             if (!Active) return;
             Active = false;
+            capturing = false;
             tools.End();   // the lens back first: the camera's field of view and near plane
             SetUiHidden(false);
             root.RemoveFromClassList("hud-photo");

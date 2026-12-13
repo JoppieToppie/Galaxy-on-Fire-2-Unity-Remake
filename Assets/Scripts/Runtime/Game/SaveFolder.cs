@@ -135,8 +135,7 @@ namespace GoF2Remake.Data
             {
                 string p = Path.Combine(dir, name), tmp = Path.Combine(dir, "." + name + ".tmp");
                 File.WriteAllText(tmp, text);
-                if (File.Exists(p)) File.Delete(p);
-                File.Move(tmp, p);
+                File.Move(tmp, p, true);
             }
 
             public void Delete(string name)
@@ -527,8 +526,7 @@ namespace GoF2Remake.Data
             Directory.CreateDirectory(Path.GetDirectoryName(local));
             string tmp = local + ".tmp";
             File.WriteAllText(tmp, text);
-            if (File.Exists(local)) File.Delete(local);
-            File.Move(tmp, local);
+            File.Move(tmp, local, true);
             // The save's own time, so the main menu's Resume (the newest slot) picks the newest game, not the newest copy.
             var when = slot >= 0 ? SavedAt(text, DateTime.MinValue) : DateTime.MinValue;
             if (when == DateTime.MinValue && rf.modified > 0) when = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddMilliseconds(rf.modified);

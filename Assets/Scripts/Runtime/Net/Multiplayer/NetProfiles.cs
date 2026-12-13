@@ -1882,7 +1882,7 @@ namespace GoF2Remake.Multiplayer
             if (index != null) Write(IndexPath, JsonUtility.ToJson(index, true));
         }
 
-        /// <summary>Through a temporary file, the previous version kept as .bak (a crash mid-write loses nothing).</summary>
+        /// <summary>Write a complete same-directory temporary file, retain the previous .bak, then replace the active path in one move.</summary>
         internal static bool Write(string path, string text)
         {
             try

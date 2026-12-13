@@ -83,8 +83,8 @@ namespace GoF2Remake.Tests
                 action.layout.width, 2f, "button width follows the row with a shared text-derived minimum");
             Assert.Greater(action.worldBound.height, cargo.worldBound.height * 0.75f,
                 "Mount fills the row with only the style-specific vertical insets");
-            Assert.LessOrEqual(action.worldBound.xMax, amount.worldBound.xMin - 1f,
-                "cargo amount has its own column to the right of Mount");
+            Assert.LessOrEqual(amount.worldBound.xMax, action.worldBound.xMin - 1f,
+                "cargo amount has its own column before Mount (intentional a970b0507 layout)");
             Assert.AreEqual(2, Session.Equipment.Count, "one ordinary click selects only");
             Click(cargo, true, 1);
             Assert.AreEqual(2, Session.Equipment.Count, "Shift-right-click does not mount");

@@ -174,12 +174,26 @@ namespace GoF2Remake.Tests
             yield return Run(3f);
         }
 
+        static IEnumerable<int> AllOrbits()
+        {
+            var db = Database.Load();
+            // Value sources run before the sandbox setup. The user's enabled mod placeholders are not native orbits.
+            int original = GoF2Remake.Modding.ModWorld.OriginalStationCount;
+            return db.Stations.Where(s => s.index >= 0 && s.index < original).Select(s => s.index).ToArray();
+        }
+
+        /// <summary>Every base-game station, including orbits outside the daily system sample.</summary>
+        [UnityTest, Category("Slow")]
+        public IEnumerator EveryStationOrbitBuildsSlow([ValueSource(nameof(AllOrbits))] int station) => EveryStationOrbitBuilds(station);
+
         /// <summary>A spread of orbits: every system's gate station, the Kaamo Club, Loma, the supernova and Void systems.</summary>
         static IEnumerable<int> OrbitSample()
         {
             var db = Database.Load();
             var picks = new SortedSet<int> { 10, 27, 57, 100, 101, 102, 108, 109, 111, 120 };
-            foreach (var s in db.Systems) if (s.jumpgateStation >= 0 && s.jumpgateStation < db.Stations.Count) picks.Add(s.jumpgateStation);
+            foreach (var s in db.Systems)
+                if (s.index < GoF2Remake.Modding.ModWorld.OriginalSystemCount && s.jumpgateStation >= 0
+                    && s.jumpgateStation < GoF2Remake.Modding.ModWorld.OriginalStationCount) picks.Add(s.jumpgateStation);
             return picks;
         }
     }

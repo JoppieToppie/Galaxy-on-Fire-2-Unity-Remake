@@ -3,7 +3,7 @@
 // Session was modelled on the original's Status, so most fields map one to one (their Status offsets in Session's
 // comments); the original's record order and offsets are in OriginalSaveData / RecordHandler::recordStoreWrite.
 //
-// Import (ToSave): the story step, its mission (rebuilt from story.json, the original's progress value kept), credits, the
+// Import (ToSave): the story step, its mission (rebuilt from story.json, the original's progress translated where its bit layout differs), credits, the
 // ship with its equipment and hold (unsaleable items kept so), the 3-station shop memory (the bar visitors come again on
 // the next docking), the stations visited and attacked, the systems shown, the known prices, the standings, medals, the
 // statistics, blueprints and products waiting, wingmen, the parked ship, the Kaamo Club, the Most Wanted board, the story
@@ -181,7 +181,7 @@ namespace GoF2Remake.Data
             var om = r.storyMission;
             if (om != null && !om.Empty && om.type == step.type)
             {
-                step.value = om.status;
+                step.value = StoryProgress(index, om.status, false);
                 step.visible = om.visible;
                 if (om.goodAmount > 0) step.goodsAmount = om.goodAmount;
             }
@@ -292,6 +292,7 @@ namespace GoF2Remake.Data
             r.level = LevelOf(s);
             r.freelanceMission = FreelanceRecord(s.freelanceMission, db, notes);
             r.storyMission = StoryRecord(s.freePlay ? null : s.storyMission, db);
+            if (!r.storyMission.Empty) r.storyMission.status = StoryProgress(s.campaignMission, r.storyMission.status, true);
             r.jumpgatesUsed = s.jumpgatesUsed; r.capturedCrates = s.cratesSalvaged; r.pirateKills = s.pirateKills;
             r.status80 = s.voidInvasionStation; r.status7c = s.voidInvasionSystem; r.voidReturnStation = 10; r.status88 = s.invasionDepartures;
             r.oreTypesMined = Flags(s.oreTypesMined, FirstOre, 11);
@@ -542,6 +543,25 @@ namespace GoF2Remake.Data
                                                mods = (mods ?? new List<int>()).Where(m => m >= 0 && m <= 3).Distinct().ToArray() });
             }
             return o;   // no bar visitors: the original rolls them when the station is new to its stack
+        }
+
+        // ModStation::OnUpdate at 116 uses station-90 (94 is bit 4); the remake packs its four bars into bits 0..3.
+        // Status::getFreighterMissionStationBit at 125 numbers the nine decoys differently, from 1 rather than 0.
+        // Both are permutations: retain unknown bits too, so export after import loses no original progress flags.
+        static int StoryProgress(int index, int value, bool toOriginal)
+        {
+            if (index == 116)
+                return (value & ~24) | ((value & 8) << 1) | ((value & 16) >> 1);
+            if (index != 125) return value;
+            int[] nativeBits = { 4, 2, 3, 9, 5, 7, 8, 1, 6, 0 }; // remake FreighterStations order; native bit 0 retained at bit 9
+            int result = value & ~1023;
+            for (int remakeBit = 0; remakeBit < nativeBits.Length; remakeBit++)
+            {
+                int from = toOriginal ? remakeBit : nativeBits[remakeBit];
+                int to = toOriginal ? nativeBits[remakeBit] : remakeBit;
+                if ((value & (1 << from)) != 0) result |= 1 << to;
+            }
+            return result;
         }
 
         static OriginalMission StoryRecord(StoryMission m, Database db)

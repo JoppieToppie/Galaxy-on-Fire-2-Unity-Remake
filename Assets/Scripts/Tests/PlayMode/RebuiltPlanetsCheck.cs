@@ -115,7 +115,9 @@ namespace GoF2Remake.Tests
                         if (on) Assert.Greater(spheres, 0, $"{st.systemName}: the map's planets as rebuilt spheres");
                         else Assert.AreEqual(0, spheres, "none with the setting off");
                         var cam = Get<Camera>(map, "cam");
-                        yield return new WaitForEndOfFrame();
+                        // These diagnostics render the camera themselves; batch mode never delivers end-of-frame waits.
+                        if (Application.isBatchMode) yield return null;
+                        else yield return new WaitForEndOfFrame();
                         var rt = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32);
                         var keep = cam.targetTexture; cam.targetTexture = rt; cam.Render(); cam.targetTexture = keep;
                         var prev = RenderTexture.active; RenderTexture.active = rt;

@@ -36,10 +36,11 @@ namespace GoF2Remake.Tests
         public void EditsAreWrittenByTheNextSave()
         {
             var db = Database.Load();
+            Session.SystemVisible = null; // a new game before its first star-map visit
             var rows = Rows(db);
+            Assert.IsNotNull(Session.SystemVisible, "opening the editor initializes the map state");
             int product = Blueprints.Products(db)[0].index;
-            int system = db.Systems[db.Systems.Count - 1].index;
-            GalaxyMap.Visibility(db);   // Session.SystemVisible set up as in a game
+            int system = db.Systems.First(s => !Session.SystemVisible[s.index]).index;
 
             rows["saveEdCredits"].set(123456);
             rows["saveEdKills"].set(77);
@@ -67,6 +68,10 @@ namespace GoF2Remake.Tests
             rows["saveEdMod1"].set(0);
             Assert.IsFalse(Blueprints.IsUnlocked(product));
             Assert.IsFalse(Session.ShipMods.Contains(1));
+            rows["saveEdSystem" + system].setBool(false);
+            Assert.IsTrue(SaveGame.Save(3));
+            Assert.IsTrue(SaveGame.TryParse(File.ReadAllText(SaveGame.SlotPath(3)), db, out var hidden, out problem), problem);
+            Assert.IsFalse(hidden.systemVisible[system], "hiding the system is saved too");
         }
 
         [Test]

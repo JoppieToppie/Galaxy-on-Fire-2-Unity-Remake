@@ -136,7 +136,7 @@ ship trade); the UI is `HangarWindow` (tabs Ship / Shop in `UI/Station`, styles 
   viewports; the two-column area needs twice that minimum plus its gap. It is a text-derived floor, not a fixed
   physical-pixel button width.
   Cargo has a full-height Mount with
-  the amount in a separate column to its right (the row's own amount hidden, `.list-row--actions`).
+  the amount in a separate column before it (a970b0507, 24 November) (the row's own amount hidden, `.list-row--actions`).
   A blueprint's full-height Edit reserves its width
   in the row flow (`.row-actions--blueprint`), so it cannot overlap the name or progress bar. Both UI styles keep
   even vertical insets. Shift + primary click uses the same Mount / Demount action and validation as the existing

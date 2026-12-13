@@ -25,6 +25,9 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   shows them under the slots as "Older auto-save · <time>" rows (`MainMenu.AddAutoSaveHistory`; not in the co-op picker);
   loading one plays on and the next docking writes slot 0. Local only: the save folder sync and save export leave them
   out. `SaveGameTests.TheLastAutoSavesAreKeptAndLoad`.
+  Filenames use invariant Gregorian time and strictly increasing milliseconds even if the clock goes backwards; rapid
+  writes never overwrite one another. A completed same-directory temporary file replaces the slot with one overwrite
+  move, rather than deleting the previous slot before renaming. This does not provide fsync-level power-loss durability.
 - **The co-op campaign's host** (2026-11-01, `SaveGame.HostSaves`; docs/notes/multiplayer-coop.md "Persistence"): the one
   session game that saves into the slots. The host continues a slot or starts a new game; while the session runs it
   auto-saves on docking, the station's Save game is there, and leaving docked saves slot 0, each save under the slot's own
@@ -62,6 +65,10 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   community, 192 store-build, 2 PC) convert and pass TryParse; three imported (a Valkyrie loaner at 56, Supernova 128,
   the PC save) loaded docked in Play mode without errors; an export of four slots read back signed with every field
   matching. Not yet: an exported save loaded in the original game on a phone.
+- **Original-save progress masks** (2026-12-06 stability audit): story steps 116 and 125 use different native and remake
+  station bits. `OriginalSaveConvert.StoryProgress` permutes them in both directions and preserves unknown flags.
+  Already converted JSON saves have no unambiguous provenance; re-import the original file instead of guessing their
+  masks. Tests cover every station and combined/unknown bits; original-device export verification is still outstanding.
 - **Deleting saves**: in the main menu's Load Game list, right-click a slot, choose Delete and hold Delete in
   the confirmation for 3 seconds. Cancel or an early release stops the deletion. The station's save picker still
   uses the hold gesture on its slot rows. `SaveGame.Delete` moves the file to `Saves/Deleted` (newest 20 kept).

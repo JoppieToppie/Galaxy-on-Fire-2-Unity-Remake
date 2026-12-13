@@ -181,6 +181,17 @@ namespace GoF2Remake.Data
 
         /// <summary>Remake (SavedGameRules.Crew): in about one bar of four (from the bar wingmen's step 16), a pilot looking
         /// for a crew to join, in place of a small talker (or as one more visitor). Not at the Kaamo Club.</summary>
+        public static bool CrewOffersAvailable(int station) => Crew.CanRecruit(station);
+
+        /// <summary>#403: an upgraded save, or Crew enabled later, can retain a lounge generated without crew.
+        /// Give that lounge its one normal roll, and persist even a losing roll so loading cannot farm recruits.</summary>
+        public static void RefreshCrewOffer(Database db, int station, StationStock stock)
+        {
+            if (stock.crewOfferChecked || !CrewOffersAvailable(station)) return;
+            stock.crewOfferChecked = true;
+            if (!stock.agents.Exists(a => a.offer == AgentOffer.Crew)) AddCrewOffer(db, station, stock.agents);
+        }
+
         static void AddCrewOffer(Database db, int station, List<Agent> agents)
         {
             if (!Crew.CanRecruit(station) || R(100) >= Crew.Rules.recruitmentChance) return;

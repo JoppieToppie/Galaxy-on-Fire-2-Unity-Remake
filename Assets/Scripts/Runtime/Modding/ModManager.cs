@@ -368,6 +368,8 @@ namespace GoF2Remake.Modding
         {
             get
             {
+                // An explicit data root reads only UserFolder (Folders); exports must stay in that root too.
+                if (!string.IsNullOrEmpty(GoF2Remake.GamePaths.Override)) return UserFolder;
 #if UNITY_EDITOR
                 return Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Mods"));
 #else

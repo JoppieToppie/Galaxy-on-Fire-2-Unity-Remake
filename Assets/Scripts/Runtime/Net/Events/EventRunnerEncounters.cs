@@ -106,6 +106,7 @@ namespace GoF2Remake.Events
             if (i < 0 || i == 10 || i == 100 || i == 101 || i == 108 || (i >= 102 && i <= 104)) return false;
             if (EventHost.Local)
             {
+                if (!LocalPilot.Instance.ReadyForEncounter) return false;
                 if (Freelance.Active || Session.EndingPending || PirateEventRules.InStoryline(i)) return false;
                 if (World.OrbitLayout.IsEmptyOrbit(i, Session.WorldIndex)) return false;
                 return true;

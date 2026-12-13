@@ -16,6 +16,8 @@ namespace GoF2Remake.Tests
         [Test]
         public void AFatalHitRightAfterTheSaveIsAbsorbed()
         {
+            using var godMode = new SettingsScope<bool>(() => Cheats.GodMode, v => Cheats.GodMode = v);
+            Cheats.GodMode = false; // exercise fatal damage even when the editor's saved debug flag is enabled
             Session.Equipment.RemoveAll(e => e.item == 185);
             Session.Equipment.Add(new ItemStack(185, 1));
             var go = new GameObject("Player");

@@ -39,7 +39,7 @@ namespace GoF2Remake.Tests
             Cheats.FreeJumps = false;
         }
 
-        /// <summary>A station of a secure system (Augmenta, security 3): no raiders to call hostiles while the tests fly.</summary>
+        /// <summary>A station of a secure system (Augmenta, security 3); incidental raiders are deactivated below.</summary>
         static int QuietStation => Db.Stations.First(s => s.system == 19).index;
 
         IEnumerator EnterOrbit(int station, int cells)
@@ -49,6 +49,8 @@ namespace GoF2Remake.Tests
             Session.LaunchedFromStation = true;
             yield return Load("Space");
             yield return WaitFor(() => Find<SpaceLevel>() != null && Find<SpaceLevel>().LaunchCameraOver && Find<SpaceLevel>().Navigation != null, 60f, "the orbit");
+            foreach (var npc in Find<SpaceLevel>().Traffic.Ships)
+                if (npc.Target != null && npc.Target.hostileToPlayer) npc.Deactivate();
             // The launch's chatter counts as hostiles for the fast-forward's rule (HostilesPresent) for a few seconds.
             yield return WaitFor(() => !Find<SpaceLevel>().Navigation.HostilesPresent, 60f, "a quiet orbit");
             yield return Run(1f);

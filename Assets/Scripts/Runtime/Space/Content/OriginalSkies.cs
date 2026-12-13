@@ -233,6 +233,29 @@ namespace GoF2Remake.Visuals
             catch (IOException e) { Debug.LogWarning($"OriginalSkies: {file}: {e.Message}"); }
         }
 
+        // Match CompressedCube/ModTextureEncoder's formats and mip layout before trusting a cache's dimensions.
+        // Otherwise a tiny corrupt file can request a huge native allocation before its first face is checked.
+        static int CachedFaceLength(int size, TextureFormat format, int mips)
+        {
+            int blockBytes = format switch
+            {
+                TextureFormat.DXT1 or TextureFormat.ETC2_RGB => 8,
+                TextureFormat.DXT5 or TextureFormat.ETC2_RGBA8 => 16,
+                _ => 0
+            };
+            if (blockBytes == 0 || size <= 0 || size > SystemInfo.maxCubemapSize || size % 4 != 0) return 0;
+            int maxMips = 1;
+            for (int n = size; n > 1; n >>= 1) maxMips++;
+            if (mips < 1 || mips > maxMips) return 0;
+            long bytes = 0;
+            for (int mip = 0, width = size; mip < mips; mip++, width = Math.Max(1, width >> 1))
+            {
+                long blocks = (width + 3L) / 4;
+                bytes += blocks * blocks * blockBytes;
+            }
+            return bytes <= int.MaxValue ? (int)bytes : 0;
+        }
+
         /// <summary>A stored cubemap ('size' its faces', or -1: whatever the file has).</summary>
         static Cubemap ReadCube(string file, string name, int size)
         {
@@ -246,18 +269,44 @@ namespace GoF2Remake.Visuals
                 size = stored;
                 var format = (TextureFormat)r.ReadInt32();
                 int mips = r.ReadInt32();
-                if (!SystemInfo.SupportsTextureFormat(format)) return null;
-                var cube = NewCube(name, format, mips, size);
+                int faceLength = CachedFaceLength(size, format, mips);
+                if (faceLength == 0 || !SystemInfo.SupportsTextureFormat(format)) return null;
+                long facesStart = r.BaseStream.Position;
                 for (int i = 0; i < 6; i++)
                 {
-                    var bytes = r.ReadBytes(r.ReadInt32());
-                    var t = new Texture2D(size, size, format, mips, false);
-                    t.LoadRawTextureData(bytes);
-                    t.Apply(false, true);
-                    Graphics.CopyTexture(t, 0, cube, i);
-                    OriginalAssemblies.Gone(t);
+                    int length = r.ReadInt32();
+                    if (length != faceLength || length > r.BaseStream.Length - r.BaseStream.Position)
+                        throw new EndOfStreamException("Incomplete cubemap face data");
+                    r.BaseStream.Seek(length, SeekOrigin.Current);
                 }
-                return cube;
+                r.BaseStream.Position = facesStart;
+                var cube = NewCube(name, format, mips, size);
+                try
+                {
+                    for (int i = 0; i < 6; i++)
+                    {
+                        int length = r.ReadInt32();
+                        if (length != faceLength || length > r.BaseStream.Length - r.BaseStream.Position)
+                            throw new EndOfStreamException("Incomplete cubemap face data");
+                        var bytes = r.ReadBytes(length);
+                        if (bytes.Length != length) throw new EndOfStreamException("Incomplete cubemap face data");
+                        var t = new Texture2D(size, size, format, mips, false);
+                        try
+                        {
+                            t.LoadRawTextureData(bytes);
+                            t.Apply(false, true);
+                            Graphics.CopyTexture(t, 0, cube, i);
+                        }
+                        finally { OriginalAssemblies.Gone(t); }
+                    }
+                    return cube;
+                }
+                catch
+                {
+                    // A corrupt/truncated cache is rebuilt by the caller; do not retain the half-uploaded GPU cube.
+                    OriginalAssemblies.Gone(cube);
+                    throw;
+                }
             }
             catch (Exception e) when (e is IOException || e is EndOfStreamException || e is UnityException || e is ArgumentException)
             {

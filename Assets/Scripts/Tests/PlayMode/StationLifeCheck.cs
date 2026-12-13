@@ -111,7 +111,9 @@ namespace GoF2Remake.Tests
         /// as the camera begins rendering). A camera of the check's own saw the planet's quad off its axis and no tonemapping.</summary>
         internal static IEnumerator Shot(string folder, string name, Vector3 eye, Vector3 at)
         {
-            yield return new WaitForEndOfFrame();
+            // These diagnostics render the camera themselves; batch mode never delivers end-of-frame waits.
+            if (Application.isBatchMode) yield return null;
+            else yield return new WaitForEndOfFrame();
             var cam = Camera.main;
             Assert.IsNotNull(cam, "the game's camera");
             var t = cam.transform;

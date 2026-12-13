@@ -15,6 +15,7 @@ using GoF2Remake.World;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
+using UnityEngine.SceneManagement;
 
 namespace GoF2Remake.Tests
 {
@@ -139,7 +140,7 @@ namespace GoF2Remake.Tests
         public IEnumerator TheGamesOwnDriveDoesBothCruisesWithNoModOn()
         {
             FreePlayAt(78);
-            Session.Equipment.Add(new ItemStack(ModContent.ItemIndexOf("gof2:khador_slipstream"), 1));
+            FitSlipstream(); // enable the saved-game rule after FreePlayAt, just like the other drive fixtures
             Session.Cargo.Add(new ItemStack(GalaxyMap.EnergyCellItem, 5));
             Assert.IsEmpty(ModManager.UserMods);
             Session.LaunchedFromStation = true;
@@ -345,12 +346,30 @@ namespace GoF2Remake.Tests
             var entry = first.Navigation.MenuEntries(true).Find(t => t.kind == Navigation.Kind.Slipstream);
             Assert.IsNotNull(entry, "the drive's entry in the Void too");
             first.Navigation.OpenMenu(true);
-            first.Navigation.ChooseMenuEntry(entry);
-            yield return WaitFor(() => Find<SpaceLevel>() != first && Find<SpaceLevel>() != null && Find<SpaceLevel>().Layout != null && Find<SpaceLevel>().Layout.interstellar, 30f, "interstellar space");
+            SpaceLevel entered = null;
+            Vector3 entryPosition = default, entryOrigin = default;
+            void CaptureEntry(Scene loaded, LoadSceneMode mode)
+            {
+                var candidate = Find<SpaceLevel>();
+                if (candidate == null || candidate.Layout == null || !candidate.Layout.interstellar || candidate.Player == null) return;
+                entered = candidate;
+                entryPosition = candidate.Player.transform.position;
+                entryOrigin = OrbitLayout.ToUnity(InterstellarSpace.PositionOf(candidate.Database, 78));
+            }
+            SceneManager.sceneLoaded += CaptureEntry;
+            try
+            {
+                first.Navigation.ChooseMenuEntry(entry);
+                yield return WaitFor(() => Find<SpaceLevel>() != first && Find<SpaceLevel>() != null && Find<SpaceLevel>().Layout != null && Find<SpaceLevel>().Layout.interstellar, 30f, "interstellar space");
+            }
+            finally { SceneManager.sceneLoaded -= CaptureEntry; }
             var space = Find<SpaceLevel>();
+            Assert.AreSame(space, entered, "the actual new scene was sampled before its first flight update");
             Assert.AreEqual(Session.VoidOrbit, Session.StationIndex, "a save here is the Void");
             Assert.IsFalse(space.Layout.alienOrbit, "the Void's rules stay behind");
-            float fromEntry = (space.Player.transform.position - OrbitLayout.ToUnity(InterstellarSpace.PositionOf(space.Database, 78))).magnitude / 0.05f;
+            // The entry carries flight across the scene load. The coroutine can resume after a movement update,
+            // so assert the actual scene-loaded pose, captured before the first Update, with the same tolerance.
+            float fromEntry = (entryPosition - entryOrigin).magnitude / 0.05f;
             Assert.AreEqual(InterstellarSpace.StartUnits, fromEntry, 10f, "beside the system the Void was entered from");
             yield return Run(1f);
             var target = space.Navigation.Targets.Where(t => t.kind == Navigation.Kind.System && t.planetOf == null)

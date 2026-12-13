@@ -217,7 +217,19 @@ namespace GoF2Remake.Tests
         public void TheGpuCacheIsMadeOnceAndReadAfter()
         {
             // the first use decodes, compresses (and renders, for a sky) and stores; a later run reads the stored data back
-            if (Directory.Exists(GameContent.GpuCache)) Directory.Delete(GameContent.GpuCache, true);
+            // Only the few inputs this test needs are copied. Never delete or write the player's shared GPU cache.
+            string isolated = Path.Combine(Sandbox, "copy");
+            foreach (string relative in new[] { "_manifest.tsv", "Textures/main/ships/battleship_terran_diffuse.png",
+                "Models/main/skyboxes/skybox_003.aem", "Models/main/skyboxes/skybox_003.gof2mesh.json",
+                "Textures/main/skyboxes/skybox_003.png" })
+            {
+                string destination = Path.Combine(isolated, relative);
+                Directory.CreateDirectory(Path.GetDirectoryName(destination));
+                File.Copy(Path.Combine(Cache, relative), destination);
+            }
+            GameContent.Root = isolated;
+            GameContent.Refresh();
+            Forget(typeof(GoF2Remake.Visuals.OriginalModels));
             Forget(typeof(OriginalTextures));
             Forget(typeof(GoF2Remake.Visuals.OriginalSkies));
             const string Tex = "Textures/main/ships/battleship_terran_diffuse.png";
@@ -231,13 +243,16 @@ namespace GoF2Remake.Tests
 
             if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) return;   // (no GPU: no sky)
             var t0 = DateTime.Now;
-            var sky = GoF2Remake.Visuals.OriginalSkies.Sky("nebula_003");
+            // Exercise the fallback renderer even in an Editor that still has the baked Resources cubemaps.
+            var render = typeof(GoF2Remake.Visuals.OriginalSkies).GetMethod("Render",
+                System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
+            var sky = (Texture)render.Invoke(null, new object[] { "nebula_003" });
             double rendered = (DateTime.Now - t0).TotalMilliseconds;
             Assert.IsNotNull(sky);
             Assert.AreEqual(1, Directory.GetFiles(Path.Combine(GameContent.GpuCache, "skies"), "nebula_003_*.sky").Length, "the sky stored");
             Forget(typeof(GoF2Remake.Visuals.OriginalSkies));
             t0 = DateTime.Now;
-            var read = GoF2Remake.Visuals.OriginalSkies.Sky("nebula_003");
+            var read = (Texture)render.Invoke(null, new object[] { "nebula_003" });
             double loaded = (DateTime.Now - t0).TotalMilliseconds;
             Assert.IsNotNull(read);
             Assert.AreNotSame(sky, read);
@@ -272,7 +287,9 @@ namespace GoF2Remake.Tests
             // a reflection: the original's own cubemap strip
             var refl = GoF2Remake.Visuals.OriginalSkies.Reflection("cubemap_skybox_003");
             Assert.IsNotNull(refl);
-            Assert.AreEqual(128, refl.width);
+            var shipped = Resources.Load<Cubemap>("GoF2Reflections/cubemap_skybox_003");
+            if (shipped != null) Assert.AreSame(shipped, refl, "the shipped upscale takes precedence while this build has it");
+            else Assert.AreEqual(128, refl.width, "the converted original strip");
         }
 
         [Test]
