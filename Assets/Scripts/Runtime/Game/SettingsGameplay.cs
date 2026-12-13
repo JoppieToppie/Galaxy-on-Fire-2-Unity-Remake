@@ -58,6 +58,14 @@ namespace GoF2Remake.Data
             return rules;
         }
 
+        public static RuleSet ApplyCampaignPreset(RuleSet rules, bool remake)
+        {
+            foreach (var value in ExperiencePresets.Gameplay)
+                if (IsCampaignOption(value.Key))
+                    rules = WithCampaignOption(rules, value.Key, Mathf.RoundToInt(remake ? value.Remake : value.Original));
+            return rules;
+        }
+
         static bool CampaignCombatRule(string rule, string id) =>
             GameHooks.SessionRule != null && GameHooks.SessionRule(rule, out bool on)
                 ? on : CampaignOption(Session.GameRules, id) == 1;
