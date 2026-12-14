@@ -195,19 +195,18 @@ namespace GoF2Remake.UI
 
         /// <summary>The game reads the project again (validate).</summary>
         internal bool ExternalReload() { if (!TrySaveNow()) return false; RequestReload(false); return true; }
-        internal void ExternalShowAdvancedEconomy() => ShowAdvancedEconomyRules();
 
-        internal bool ExternalUndo(bool redo)
+        internal string ExternalUndo(bool redo)
         {
             var h = ModBuilder.History;
-            if (h == null || Project == null) return false;
-            if (!TrySaveNow()) return false;
+            if (h == null || Project == null) return redo ? "Nothing to redo." : "Nothing to undo.";
+            if (!TrySaveNow()) return "Could not save the project.";
             var restore = BeforeUndo();
-            if (!(redo ? h.Redo() : h.Undo())) return false;
+            if (!(redo ? h.Redo() : h.Undo())) return redo ? "Nothing to redo." : "Nothing to undo.";
             restore?.Invoke();
             RequestReload(false);
             Status(redo ? T("mbRedone", "Redone.") : T("mbUndone", "Undone."), false);
-            return true;
+            return null;
         }
 
         internal void ExternalSelect(ModBuilder.Kind k) => SelectKind(k);

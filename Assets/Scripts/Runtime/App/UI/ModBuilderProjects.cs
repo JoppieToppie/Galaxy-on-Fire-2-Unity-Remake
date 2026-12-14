@@ -31,7 +31,7 @@ namespace GoF2Remake.UI
         readonly Action<VisualElement> hookFocus;
         readonly Action click;
         readonly Action<ModProject> open;
-        readonly Action<string, string, Action> ask;
+        readonly Action<string, string, Action, Action> ask;
         readonly Action<string, string> notice;
         readonly ScrollView list;
         readonly Label count, empty, note, title, meta, depsLine;
@@ -70,7 +70,7 @@ namespace GoF2Remake.UI
         };
 
         public ModBuilderProjects(VisualElement host, Action back, Action<VisualElement> hookFocus, Action click, Action<ModProject> open,
-                                  Action<string, string, Action> ask, Action<string, string> notice)
+                                  Action<string, string, Action, Action> ask, Action<string, string> notice)
         {
             this.hookFocus = hookFocus;
             this.click = click;
@@ -128,12 +128,11 @@ namespace GoF2Remake.UI
             nameField.RegisterValueChangedCallback(_ => UpdateIdHint());
             // Leaving the name (or Enter) also moves an id that doesn't match it yet (a project renamed before the id
             // followed the name) without the name being edited.
-            nameField.RegisterCallback<FocusOutEvent>(_ => { SaveIfDirty(); FollowName(); });
+            nameField.RegisterCallback<FocusOutEvent>(_ => { if (SaveIfDirty()) FollowName(); });
             nameField.RegisterCallback<KeyDownEvent>(e =>
             {
                 if (e.keyCode != KeyCode.Return && e.keyCode != KeyCode.KeypadEnter) return;
-                SaveIfDirty();
-                FollowName();
+                if (SaveIfDirty()) FollowName();
             });
             var pair = Add(fields, new VisualElement(), "mb-field-pair");
             authorField = Field(pair, T("mbAuthor", "Author"), 40, v => selected.Author = v.Trim());
@@ -145,7 +144,7 @@ namespace GoF2Remake.UI
             depsLine = Add(detailScroll, new Label(), "mods-note");
 
             var actions = Add(detail, new VisualElement(), "mods-actions", "mb-actions");
-            openButton = ActionButton(actions, T("mbOpenProject", "Open"), () => { if (selected != null) { selected.Save(); open(selected); } }, "mods-toggle");
+            openButton = ActionButton(actions, T("mbOpenProject", "Open"), () => { if (selected != null) { if (SaveIfDirty(true)) open(selected); } }, "mods-toggle");
             exportButton = ActionButton(actions, T("mbExport", "Export as mod"), Export);
             if (!Application.isMobilePlatform)
                 ActionButton(actions, T("mbFolder", "Open folder"), () => { if (selected != null) Application.OpenURL("file:///" + selected.Folder.Replace('\\', '/')); });
@@ -218,13 +217,20 @@ namespace GoF2Remake.UI
 
         bool dirty;
 
-        void SaveIfDirty()
+        bool SaveIfDirty(bool force = false)
         {
-            if (!dirty || selected == null) return;
+            if (selected == null || (!force && !dirty)) return true;
+            try { selected.Save(); }
+            catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException)
+            {
+                dirty = true;
+                notice(T("mbTitle", "Mod Builder"), e.Message);
+                return false;
+            }
             dirty = false;
-            selected.Save();
             FollowName();
             RebuildRows();
+            return true;
         }
 
         /// <summary>Opening the page: the projects read again.</summary>
@@ -239,16 +245,18 @@ namespace GoF2Remake.UI
         }
 
         /// <summary>Leaving the page: what was typed is kept.</summary>
-        public void Close()
+        public bool Close()
         {
-            SaveIfDirty();
+            if (!SaveIfDirty()) return false;
             ModManager.SyncPickedProjects(ModProject.Root);
+            return true;
         }
 
         string syncProblem;
 
         void RebuildRows()
         {
+            PruneIcons();
             if (importing) { RebuildImportRows(); return; }
             list.Clear();
             var shown = projects.Where(Matches).ToList();
@@ -293,7 +301,16 @@ namespace GoF2Remake.UI
         }
 
         // Icons read from the projects' folders, by path and change time (the list is rebuilt on every visit).
-        static readonly Dictionary<string, Texture2D> fileIcons = new Dictionary<string, Texture2D>();
+        static readonly Dictionary<string, (long ticks, Texture2D texture)> fileIcons = new();
+
+        static void PruneIcons()
+        {
+            foreach (var path in fileIcons.Keys.Where(path => !System.IO.File.Exists(path)).ToList())
+            {
+                if (fileIcons[path].texture != null) UnityEngine.Object.Destroy(fileIcons[path].texture);
+                fileIcons.Remove(path);
+            }
+        }
 
         /// <summary>The row's picture: the first ship's shop icon (its own made by the builder, an original's for an
         /// override), else the first re-skinned ship's, else the first item's (its own icon or its original's).</summary>
@@ -321,12 +338,18 @@ namespace GoF2Remake.UI
             if (string.IsNullOrEmpty(rel)) return null;
             string path = System.IO.Path.Combine(p.Folder, rel);
             if (!System.IO.File.Exists(path)) return null;
-            string key = path + "|" + System.IO.File.GetLastWriteTimeUtc(path).Ticks;
-            if (fileIcons.TryGetValue(key, out var t) && t != null) return t;
+            string key = System.IO.Path.GetFullPath(path);
+            long ticks = System.IO.File.GetLastWriteTimeUtc(path).Ticks;
+            if (fileIcons.TryGetValue(key, out var cached) && cached.texture != null)
+            {
+                if (cached.ticks == ticks) return cached.texture;
+                UnityEngine.Object.Destroy(cached.texture);
+            }
+            Texture2D t;
             try { t = ImageImport.Decode(System.IO.File.ReadAllBytes(path), rel, false, false, out _); }
             catch { t = null; }
             if (t != null) t.wrapMode = TextureWrapMode.Clamp;
-            fileIcons[key] = t;
+            fileIcons[key] = (ticks, t);
             return t;
         }
 
@@ -357,16 +380,20 @@ namespace GoF2Remake.UI
         /// <summary>The weapons with a look of their own (items.json "fx") and the weapon effects (weaponfx.json).</summary>
         static int FxCount(ModProject p) => p.Items.Count(i => i.Get("fx") != null) + p.WeaponEffects.Count;
 
-        static bool HasContent(ModProject p) => p.Ships.Count + p.Items.Count + p.WeaponEffects.Count + p.Characters.Count + p.SkinShips().Count + p.Blueprints.Count + p.Quests.Count
-                                               + p.Systems.Count + p.Stations.Count + p.Interiors.Count + p.GameOptions.Count + AudioCount(p) > 0 || p.Campaign != null
-                                               || p.EventGraphs().Count > 0;
+        static bool HasContent(ModProject p) =>
+            p.Ships.Count + p.Items.Count + p.WeaponEffects.Count + p.Characters.Count + p.SkinShips().Count + p.Blueprints.Count + p.Quests.Count
+            + p.Systems.Count + p.Stations.Count + p.Interiors.Count + p.GameOptions.Count + AudioCount(p) + p.Races.Count + p.NpcShips.Count + p.Kits.Count > 0
+            || p.Campaign != null || p.EventGraphs().Count > 0 || p.FlightRules?.HasValues == true || p.PlayerInfrastructure?.HasValues == true
+            || p.AdvancedEconomyRules?.HasValues == true || p.NpcFactionWarRules?.HasValues == true
+            || System.IO.File.Exists(System.IO.Path.Combine(p.Folder, ModPvpPiracy.File))
+            || System.IO.File.Exists(System.IO.Path.Combine(p.Folder, GoF2Remake.Multiplayer.PlayerIdentity.OriginsFile));
 
         static string Sub(ModProject p) => $"{Contents(p)}  ·  v{p.Version}  ·  {p.Modified.ToLocalTime():yyyy-MM-dd HH:mm}";
 
         void Select(ModProject p)
         {
             if (selected == p) return;
-            SaveIfDirty();
+            if (!SaveIfDirty()) return;
             selected = p;
             foreach (var row in list.Children())
                 row.EnableInClassList("mods-row--selected", row.userData == p);
@@ -391,7 +418,7 @@ namespace GoF2Remake.UI
             for (int i = 0; i < Kinds.Length; i++)
             {
                 var (key, english, desc, kind) = Kinds[i];
-                var tile = new Button(() => { if (selected != null) { click(); selected.Save(); ModBuilder.OpenKind = kind; open(selected); } });
+                var tile = new Button(() => { if (selected != null) { click(); if (!SaveIfDirty(true)) return; ModBuilder.OpenKind = kind; open(selected); } });
                 tile.AddToClassList("mb-kind");
                 Add(tile, new Label(T(key, english).ToUpperInvariant()) { pickingMode = PickingMode.Ignore }, "mb-kind-title", "gof-semibold");
                 string state = kind switch
@@ -431,6 +458,7 @@ namespace GoF2Remake.UI
 
         void Create()
         {
+            if (!SaveIfDirty()) return;
             string name = newName.value?.Trim();
             if (string.IsNullOrEmpty(name)) { newName.Focus(); return; }
             ModProject p;
@@ -557,6 +585,7 @@ namespace GoF2Remake.UI
         void StartOriginalImport(string path, string fileName)
         {
             string heading = T("modsImport", "Import mod");
+            if (!SaveIfDirty()) { ModImport.Discard(path); return; }
             string name = System.IO.Path.GetFileNameWithoutExtension(fileName ?? path);
             ModProject project;
             try { project = ModProject.Create(string.IsNullOrWhiteSpace(name) ? "Original mod" : name, ""); }
@@ -619,10 +648,11 @@ namespace GoF2Remake.UI
             var existing = projects.FirstOrDefault(p => string.Equals(p.Id, manifest.id, StringComparison.OrdinalIgnoreCase));
             void Run()
             {
+                if (!SaveIfDirty()) { done?.Invoke(); return; }
                 ModSource src;
                 try { src = open(); }
                 catch (Exception e) { done?.Invoke(); notice(heading, string.Format(T("mbImportFailed", "The mod couldn't be imported: {0}"), e.Message)); return; }
-                if (existing != null && existing == selected) { SaveIfDirty(); selected = null; }
+                if (existing != null && existing == selected) selected = null;
                 importBusy = true;
                 UiBusy.Mark(importButton, true);   // a mod of models and textures takes a while (docs/UI-DESIGN.md "Waiting")
                 string root = ModProject.Root, id = manifest.id, replace = existing?.Folder, error = null, folder = null;
@@ -637,6 +667,11 @@ namespace GoF2Remake.UI
                     done?.Invoke();
                     if (folder == null)
                     {
+                        string keep = selected?.Folder ?? replace;
+                        projects = ModProject.List();
+                        selected = projects.FirstOrDefault(p => p.Folder == keep) ?? projects.FirstOrDefault();
+                        RebuildRows();
+                        Refresh();
                         notice(heading, string.Format(T("mbImportFailed", "The mod couldn't be imported: {0}"), error ?? copy.Exception?.GetBaseException().Message));
                         return;
                     }
@@ -653,14 +688,14 @@ namespace GoF2Remake.UI
             }
             if (existing != null)
                 ask(heading, string.Format(T("mbImportReplace", "There is a project of \"{0}\" already (\"{1}\"). Replace it with this copy of the mod? Its changes are lost."),
-                                           manifest.Name, existing.Name), Run);
+                                           manifest.Name, existing.Name), Run, done);
             else Run();
         }
 
         void Export()
         {
             if (selected == null) return;
-            SaveIfDirty();
+            if (!SaveIfDirty()) return;
             string heading = T("mbExport", "Export as mod");
             void Run()
             {
@@ -668,11 +703,16 @@ namespace GoF2Remake.UI
                 if (path == null) notice(heading, string.Format(T("mbExportFailed", "The mod couldn't be exported: {0}"), error));
                 else notice(heading, string.Format(T("mbExported", "\"{0}\" is in your Mods folder:\n{1}\nTurn it on in the Mod Browser."), selected.Name, path));
             }
-            if (!HasContent(selected)) { notice(heading, T("mbExportEmpty", "This project is empty: add some content first.")); return; }
+            try
+            {
+                if (!HasContent(selected)) { notice(heading, T("mbExportEmpty", "This project is empty: add some content first.")); return; }
+            }
+            catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException)
+            { notice(heading, e.Message); return; }
             var old = selected.InstalledMod;
             if (old != null)
                 ask(heading, string.Format(T("mbExportReplace", "A mod \"{0}\" is installed (\"{1}\" v{2}). Replace it?"),
-                                           selected.Id, old.Name, old.Version), Run);
+                                           selected.Id, old.Name, old.Version), Run, null);
             else Run();
         }
 
@@ -684,11 +724,12 @@ namespace GoF2Remake.UI
             ask(heading, string.Format(T("mbDeleteText", "Delete \"{0}\" and all its files? An exported mod stays installed."), p.Name), () =>
             {
                 if (!p.Delete(out string error)) { notice(heading, string.Format(T("mbDeleteFailed", "The project couldn't be deleted: {0}"), error)); return; }
+                dirty = false;
                 projects.Remove(p);
                 selected = projects.FirstOrDefault();
                 RebuildRows();
                 Refresh();
-            });
+            }, null);
         }
     }
 }

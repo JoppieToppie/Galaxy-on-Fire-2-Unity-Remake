@@ -168,7 +168,12 @@ namespace GoF2Remake.UI
             SafeArea.KeepClear(root);
             modal = new VisualElement();
             modal.AddToClassList("mbv-modal");
-            modal.RegisterCallback<PointerDownEvent>(e => { if (e.target == modal) CloseModal(); });
+            modal.RegisterCallback<PointerDownEvent>(e =>
+            {
+                if (e.target != modal) return;
+                if (optionsView == null) CloseModal();
+                else if (!optionsView.CloseResetPrompt()) ShowMenu();
+            });
             projectLabel.text = Project != null ? Project.Name : "";
         }
 
@@ -506,7 +511,7 @@ namespace GoF2Remake.UI
 
         protected void SaveNow() => TrySaveNow();
 
-        bool TrySaveNow()
+        protected bool TrySaveNow()
         {
             try
             {
@@ -724,7 +729,7 @@ namespace GoF2Remake.UI
         /// <summary>A picker of the game's, the project's own and the other mods' content of a kind, in sections; another mod's
         /// pick makes that mod a dependency (the game reads the project again so it is on). 'none' adds a first tile that
         /// clears the field.</summary>
-        protected void PickRef(RefKind refKind, string title, Action<RefEntry> pick, Func<RefEntry, bool> filter = null, string none = null)
+        protected void PickRef(RefKind refKind, string title, Action<RefEntry> pick, Func<RefEntry, bool> filter = null, string none = null, bool registerDependency = true)
         {
             var choices = new List<(string, Texture2D, Action)>();
             if (none != null) choices.Add((none, null, () => pick(null)));
@@ -742,7 +747,7 @@ namespace GoF2Remake.UI
                 var entry = e;
                 choices.Add((string.IsNullOrEmpty(e.sub) ? e.name : $"{e.name}\n{e.sub}", RefIcon(refKind, e), () =>
                 {
-                    if (ModRefs.Use(Project, entry))
+                    if (registerDependency && ModRefs.Use(Project, entry))
                     {
                         Status(string.Format(T("mbDependencyAdded", "\"{0}\" is now a dependency: it is on whenever this mod is."), entry.group), false);
                         RequestReload(false);
@@ -772,12 +777,12 @@ namespace GoF2Remake.UI
 
         /// <summary>A field that names other content: its current pick and a Choose… button (and × to clear it when 'clear').</summary>
         protected void RefField(VisualElement parent, string caption, RefKind k, string value, Action<string> set, string none = null, bool clear = true,
-                                Func<RefEntry, bool> filter = null)
+                                Func<RefEntry, bool> filter = null, bool registerDependency = true)
         {
             Caption(parent, caption);
             var row = Row(parent);
             Add(row, new Label(RefLabel(k, value, none ?? T("mbNone", "none"))), "mbv-inline-label");
-            Act(row, T("mbChoose", "Choose…"), () => PickRef(k, caption, e => set(e?.value), filter));
+            Act(row, T("mbChoose", "Choose…"), () => PickRef(k, caption, e => set(e?.value), filter, registerDependency: registerDependency));
             if (clear && !string.IsNullOrEmpty(value)) Act(row, "×", () => set(null), "mbv-step");
         }
 
@@ -1061,12 +1066,15 @@ namespace GoF2Remake.UI
             return Database.Shared.Stations.Find(st => st.index == id)?.system ?? -1;
         }
 
+        internal string EconomyLoadError { get; private set; }
+
         void ShowAdvancedEconomyRules()
         {
-            if (Project == null) return;
+            EconomyLoadError = null;
+            if (Project == null) { EconomyLoadError = "No project is open."; return; }
             try { Project.RefreshProtectedConfigurations(); }
             catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException)
-            { Status(e.Message, true); return; }
+            { EconomyLoadError = e.Message; Status(e.Message, true); return; }
             configurationPageRevision = Project.ConfigurationRevision;
             var box = rightGroups[(int)ModBuilder.Kind.AdvancedEconomy];
             box.Clear();
@@ -1232,11 +1240,11 @@ namespace GoF2Remake.UI
                 {
                     if (picked != null && !economySystems.Contains(picked.value)) economySystems.Add(picked.value);
                     economyStockPage = 0; ShowAdvancedEconomyRules();
-                }), "mbv-add");
+                }, registerDependency: false), "mbv-add");
                 RefField(scroll, "Commodity filter", RefKind.Item, economyCommodity, value =>
                 {
                     economyCommodity = value; economyStockPage = 0; ShowAdvancedEconomyRules();
-                }, "All commodities", filter: entry => entry.type == 4);
+                }, "All commodities", filter: entry => entry.type == 4, registerDependency: false);
                 var systemIds = new HashSet<int>(economySystems.Select(reference => EconomySystem(reference, false)).Where(id => id >= 0));
                 bool ResolveCommodity(string reference, out int id) => ModContent.TryResolveItem(reference, out id) ||
                     ModContent.TryResolveItem(Project.Id + ":" + reference, out id);
@@ -1287,9 +1295,27 @@ namespace GoF2Remake.UI
                 foreach (var row in EconomyPage(scroll, matching, economyStockPage, v => economyStockPage = v))
                 {
                     int Value(string key, int fallback) => int.TryParse(row[key]?.ToString(), out int n) ? n : fallback;
-                    void Field(string key, string label, int fallback, int min) =>
-                        Int(scroll, label, Value(key, fallback), min, ModAdvancedEconomy.MaxStock,
-                            v => { row[key] = v; MarkDirty(); });
+                    void Field(string key, string label, int fallback, int min)
+                    {
+                        IntegerField field = null;
+                        field = Int(scroll, label, Value(key, fallback), min, ModAdvancedEconomy.MaxStock, v =>
+                        {
+                            int target = key == "targetStock" ? v : Value("targetStock", 100);
+                            int maximum = key == "maximumStock" ? v : Value("maximumStock", target);
+                            int initial = key == "initialStock" ? v : Value("initialStock", target);
+                            if (key == "targetStock" || key == "maximumStock" || key == "initialStock")
+                            {
+                                if (target < 1 || maximum < target || maximum > ModAdvancedEconomy.MaxStock || initial < 0 || initial > maximum)
+                                {
+                                    field.SetValueWithoutNotify(Value(key, fallback));
+                                    Status("Maximum stock must cover target and initial stock.", true);
+                                    return;
+                                }
+                            }
+                            row[key] = v;
+                            MarkDirty();
+                        });
+                    }
                     bool systemRule = row["system"] != null;
                     string location = (systemRule ? row["system"] : row["station"])?.ToString();
                     string commodity = row["item"]?.ToString();
@@ -1976,7 +2002,7 @@ namespace GoF2Remake.UI
             if (inherit) Project.RemovePlayerInfrastructureConfiguration();
             else Project.PlayerInfrastructure = rules;
             MarkDirty();
-            if (!TrySaveNow()) return;
+            if (!TrySaveNow()) { RequestReload(false); return; }
             RequestReload(false);
             RefreshPlayerInfrastructure();
             Status(T("mbSaved", "Saved."), false);

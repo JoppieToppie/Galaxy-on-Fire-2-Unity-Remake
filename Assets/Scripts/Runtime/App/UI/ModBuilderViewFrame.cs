@@ -293,7 +293,7 @@ namespace GoF2Remake.UI
             for (int i = 0; i < n; i++)
             {
                 var m = s[i];
-                int type = m.slotType == 8 ? 4 : Mathf.Clamp(m.slotType, 0, 3);
+                int type = MountType(m.slotType);
                 counts[type]++;
                 var tag = (Label)labels[i];
                 var sp = cam.WorldToScreenPoint(gizmo.WorldOf(m));

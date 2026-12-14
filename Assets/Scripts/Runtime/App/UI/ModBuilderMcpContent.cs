@@ -42,8 +42,7 @@ namespace GoF2Remake.UI
                 description = "Copies an installed mod (the Mod Browser's list: its id) into a new Mod Builder project, which keeps the mod's id so Export as mod replaces the installed copy. A project of that id is only replaced with 'replace' true. 'open' opens it at once (the open project is saved first).",
                 input = Input(("id", "string", "the installed mod's id (empty: the list of installed mods)", false), ("replace", "boolean", "replace a project with that id", false),
                               ("open", "boolean", "open it once copied", false)),
-                run = ImportMod, timeoutSeconds = 180f,
-                ask = a => string.IsNullOrEmpty(Str(a, "id")) ? null : $"make a project of the installed mod \"{Str(a, "id")}\"{(Flag(a, "replace", false) ? ", replacing its project" : "")}",
+                run = ImportMod, timeoutSeconds = 180f, permitsItself = true,
             },
             new Tool
             {
@@ -240,17 +239,21 @@ namespace GoF2Remake.UI
             var existing = ModProject.List().FirstOrDefault(p => string.Equals(p.Id, mod.Manifest.id, StringComparison.OrdinalIgnoreCase));
             if (existing != null && !Flag(a, "replace", false)) { c.Fail($"There is a project of \"{mod.Name}\" already (\"{existing.Name}\"): give 'replace' true to replace it (its changes are lost)."); return; }
             if (existing != null && Project != null && existing.Folder == Project.Folder) { c.Fail("That project is the one open: open another first."); return; }
-            string root = ModProject.Root, replace = existing?.Folder, error = null, folder = null;
-            var src = mod.Source;
-            var copy = System.Threading.Tasks.Task.Run(() => folder = ModProject.CopyMod(src, root, mod.Manifest.id, replace, out error));
-            c.Wait(() => copy.IsCompleted, () =>
+            Permit(c, existing == null ? $"make a project of {mod.Name}" : $"replace the project {existing.Name} with {mod.Name}", existing != null, () =>
             {
-                if (folder == null) { c.Fail("The mod couldn't be imported: " + (error ?? copy.Exception?.GetBaseException().Message)); return; }
-                var p = ModProject.List().FirstOrDefault(x => string.Equals(Path.GetFullPath(x.Folder), Path.GetFullPath(folder), StringComparison.OrdinalIgnoreCase));
-                if (p == null) { c.Fail("The copy was made but can't be read as a project: " + folder); return; }
-                if (p.LoadError != null) { c.Json(new JObject { ["id"] = p.Id, ["name"] = p.Name, ["error"] = "Some of it can't be read, so it can't be opened until fixed in its folder: " + p.LoadError }, "imported with errors"); return; }
-                if (!Flag(a, "open", false)) { c.Json(new JObject { ["id"] = p.Id, ["name"] = p.Name, ["folder"] = p.Folder }, "imported " + p.Name); return; }
-                SwitchTo(c, p);
+                if (existing != null && existing.Folder == Project?.Folder) { c.Fail("That project is now open."); return; }
+                string root = ModProject.Root, replace = existing?.Folder, error = null, folder = null;
+                var src = mod.Source;
+                var copy = System.Threading.Tasks.Task.Run(() => folder = ModProject.CopyMod(src, root, mod.Manifest.id, replace, out error));
+                c.Wait(() => copy.IsCompleted, () =>
+                {
+                    if (folder == null) { c.Fail("The mod couldn't be imported: " + (error ?? copy.Exception?.GetBaseException().Message)); return; }
+                    var p = ModProject.List().FirstOrDefault(x => string.Equals(Path.GetFullPath(x.Folder), Path.GetFullPath(folder), StringComparison.OrdinalIgnoreCase));
+                    if (p == null) { c.Fail("The copy was made but can't be read as a project: " + folder); return; }
+                    if (p.LoadError != null) { c.Json(new JObject { ["id"] = p.Id, ["name"] = p.Name, ["error"] = "Some of it can't be read, so it can't be opened until fixed in its folder: " + p.LoadError }, "imported with errors"); return; }
+                    if (!Flag(a, "open", false)) { c.Json(new JObject { ["id"] = p.Id, ["name"] = p.Name, ["folder"] = p.Folder }, "imported " + p.Name); return; }
+                    SwitchTo(c, p);
+                });
             });
         }
 

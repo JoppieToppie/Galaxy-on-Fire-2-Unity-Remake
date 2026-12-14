@@ -29,7 +29,7 @@ namespace GoF2Remake.UI
         /// <summary>The selected ball (its arrows shown) and its station, kept through the orbit's rebuild, which makes a new
         /// gizmo: a click that only selected rebuilt the orbit and lost the selection, so the arrows never showed and a place
         /// off the hull (the arrival, the jumpgate) couldn't be moved at all (a Discord report, 2026-11-10).</summary>
-        int orbitSelected = -1;
+        string orbitSelectedKey;
         string orbitSelectedRef;
         int[] orbitDragFrom;
 
@@ -50,7 +50,6 @@ namespace GoF2Remake.UI
             if (orbitGizmo == null || now != orbitBound)
             {
                 if (orbitGizmo == null) orbitGizmo = new GameObject("Orbit gizmo").AddComponent<ModBuilderGizmo>();
-                orbitGizmo.Selected = orbitSelectedRef == currentStation.Ref ? orbitSelected : -1;   // (Bind drops it when out of range)
                 orbitGizmo.cam = level.mainCamera;
                 orbitMounts.Clear();
                 orbitKeys.Clear();
@@ -63,6 +62,7 @@ namespace GoF2Remake.UI
                 if (o["externalDocks"] is JArray docks)
                     for (int i = 0; i < docks.Count; i++)
                         if (docks[i] is JObject dock && Units(dock["position"]) is int[] at) { orbitMounts.Add(new WeaponMount { slotType = 8, position_engine = at }); orbitKeys.Add("dock:" + i); }
+                orbitGizmo.Selected = orbitSelectedRef == currentStation.Ref ? orbitKeys.IndexOf(orbitSelectedKey) : -1;
                 orbitGizmo.Bind(orbitMounts.Count > 0 ? level.Station.transform : null, orbitMounts);
                 orbitBound = now;
             }
@@ -104,7 +104,7 @@ namespace GoF2Remake.UI
             int i = orbitGizmo != null ? orbitGizmo.Selected : -1;
             var s = currentStation;
             if (s == null || i < 0 || i >= orbitMounts.Count) return;
-            orbitSelected = i;
+            orbitSelectedKey = orbitKeys[i];
             orbitSelectedRef = s.Ref;
             var p = orbitMounts[i].position_engine;
             if (orbitDragFrom != null && p != null && p.SequenceEqual(orbitDragFrom)) return;   // only selected: nothing to build

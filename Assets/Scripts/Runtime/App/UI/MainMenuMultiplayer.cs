@@ -114,6 +114,15 @@ namespace GoF2Remake.UI
             return label;
         }
 
+        void CancelIdentity()
+        {
+            if (singlePlayerIdentity == null) { NetGame.RefuseJoin("Pilot setup cancelled."); return; }
+            singlePlayerIdentity = null;
+            identityOverlay?.RemoveFromHierarchy();
+            identityOverlay = identityBriefing = null;
+            identityBriefingIndex = 0;
+        }
+
         void BuildIdentitySetup()
         {
             identityOverlay?.RemoveFromHierarchy();
@@ -229,16 +238,7 @@ namespace GoF2Remake.UI
                 identityCode.style.display = DisplayStyle.None;
                 identityLink.style.display = DisplayStyle.None;
             }
-            var cancel = new Button(() =>
-            {
-                if (singlePlayerIdentity != null)
-                {
-                    singlePlayerIdentity = null;
-                    identityOverlay?.RemoveFromHierarchy();
-                    identityOverlay = null;
-                }
-                else NetGame.RefuseJoin("Pilot setup cancelled.");
-            }) { text = local ? "BACK" : "DISCONNECT" };
+            var cancel = new Button(CancelIdentity) { text = local ? "BACK" : "DISCONNECT" };
             scroll.Add(cancel);
             foreach (var button in new[] { identityConfirm, identityLink, cancel })
             {
@@ -405,8 +405,8 @@ namespace GoF2Remake.UI
                     identityScroll.style.display = DisplayStyle.Flex;
                     FocusIdentityChoice();
                 }) { name = "briefingContinue", text = identityBriefingIndex + 1 < pages.Count ? "CONTINUE" : "CONTINUE TO RACE SELECTION" };
-                var disconnect = new Button(() => NetGame.RefuseJoin("Pilot setup cancelled.")) { text = "DISCONNECT" };
-                foreach (var button in singlePlayerIdentity != null ? new[] { back, next } : new[] { back, next, disconnect })
+                var disconnect = new Button(CancelIdentity) { text = singlePlayerIdentity != null ? "BACK TO MENU" : "DISCONNECT" };
+                foreach (var button in new[] { back, next, disconnect })
                 {
                     button.style.minHeight = 48;
                     button.style.flexGrow = 1;
@@ -921,6 +921,12 @@ namespace GoF2Remake.UI
                             GoF2Remake.Multiplayer.NetAdmission.HostIdentity.Substring(0, 16),
                             "Join as a new player", () => { GoF2Remake.Multiplayer.NetProfileClient.ResolveLegacyTrust(false); legacyTrustPrompt = false; },
                             "Use previous profile", () => { GoF2Remake.Multiplayer.NetProfileClient.ResolveLegacyTrust(true); legacyTrustPrompt = false; });
+                        dialogNo = () =>
+                        {
+                            legacyTrustPrompt = false;
+                            started = false;
+                            NetGame.RefuseJoin("Join cancelled.");
+                        };
                     }
                     if (GoF2Remake.Multiplayer.NetAdmission.ClientStatus.Length > 0) SetMpStatus(GoF2Remake.Multiplayer.NetAdmission.ClientStatus, true);
                     yield return null;

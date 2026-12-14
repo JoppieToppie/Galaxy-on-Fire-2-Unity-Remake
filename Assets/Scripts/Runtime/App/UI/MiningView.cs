@@ -271,7 +271,9 @@ namespace GoF2Remake.UI
             if (game.Inside)
             {
                 frameAcc += dtMs / 1000f * 2f * MiningGame.LayerSpeeds[game.Layer] * 3f;
-                if (frameAcc >= 1f) { drillFrame = (drillFrame + 1) % 10; frameAcc = 0f; }
+                int steps = (int)frameAcc;
+                drillFrame = (drillFrame + steps) % 10;
+                frameAcc -= steps;
                 depthOffset += dtMs / 1000f * 2f * MiningGame.LayerSpeeds[game.Layer];
             }
             SetImage(drillBit, drillFrames[drillFrame]);

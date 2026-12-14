@@ -231,6 +231,13 @@ namespace GoF2Remake.UI
             listener = null;
             Application.logMessageReceivedThreaded -= OnLog;
             while (jobs.TryDequeue(out var j)) { j.Finish(Error(j.id, -32000, "The MCP server stopped.")); }
+            List<Call> pending;
+            lock (waiting) { pending = waiting.ToList(); waiting.Clear(); }
+            foreach (var call in pending)
+            {
+                try { call.timedOut?.Invoke(); } catch (Exception e) { Debug.LogException(e); }
+                call.Fail("The MCP server stopped.");
+            }
             Debug.Log("Mod Builder: MCP server stopped");
             Changed?.Invoke();
         }
@@ -279,6 +286,14 @@ namespace GoF2Remake.UI
             {
                 var r = Read(stream);
                 if (r == null) return;
+                var rejection = CheckHeaders(r);
+                if (rejection.HasValue)
+                {
+                    var (code, message, headers) = rejection.Value;
+                    Write(stream, code, message, headers);
+                    return;
+                }
+                if (!ReadBody(stream, r)) return;
                 var (status, body, extra) = Handle(r);
                 Write(stream, status, body, extra);
                 if (r.headers.TryGetValue("connection", out string c) && c.Equals("close", StringComparison.OrdinalIgnoreCase)) return;
@@ -310,20 +325,23 @@ namespace GoF2Remake.UI
                 int colon = lines[i].IndexOf(':');
                 if (colon > 0) r.headers[lines[i].Substring(0, colon).Trim()] = lines[i].Substring(colon + 1).Trim();
             }
-            if (r.headers.TryGetValue("content-length", out string lengthText))
-            {
-                if (!int.TryParse(lengthText, out int length) || length < 0 || length > MaxBody) return null;
-                var body = new byte[length];
-                int got = 0;
-                while (got < length)
-                {
-                    int n = stream.Read(body, got, length - got);
-                    if (n <= 0) return null;
-                    got += n;
-                }
-                r.body = Encoding.UTF8.GetString(body);
-            }
             return r;
+        }
+
+        static bool ReadBody(Stream stream, Request r)
+        {
+            if (!r.headers.TryGetValue("content-length", out string lengthText)) return true;
+            if (!int.TryParse(lengthText, out int length) || length < 0 || length > MaxBody) return false;
+            using var body = new MemoryStream();
+            var chunk = new byte[Math.Min(length, 16384)];
+            while (body.Length < length)
+            {
+                int n = stream.Read(chunk, 0, Math.Min(chunk.Length, length - (int)body.Length));
+                if (n <= 0) return false;
+                body.Write(chunk, 0, n);
+            }
+            r.body = Encoding.UTF8.GetString(body.GetBuffer(), 0, length);
+            return true;
         }
 
         static void Write(NetworkStream stream, int status, string body, string extraHeaders)
@@ -358,7 +376,7 @@ namespace GoF2Remake.UI
             return d == 0;
         }
 
-        static (int, string, string) Handle(Request r)
+        static (int, string, string)? CheckHeaders(Request r)
         {
             if (r.path != "/mcp" && r.path != "/mcp/") return (404, "", null);
             // A web page must never reach the builder (DNS rebinding, a site posting to localhost).
@@ -376,6 +394,11 @@ namespace GoF2Remake.UI
             if (r.method == "GET") return (405, "", "Allow: POST, DELETE\r\n");   // no server-sent event stream
             if (r.method == "DELETE") return (200, "", null);
             if (r.method != "POST") return (405, "", "Allow: POST, DELETE\r\n");
+            return null;
+        }
+
+        static (int, string, string) Handle(Request r)
+        {
             LastRequest = DateTime.Now;
             JToken message;
             try { message = JToken.Parse(r.body ?? ""); }
@@ -454,7 +477,7 @@ namespace GoF2Remake.UI
                     jobs.Enqueue(job);
                     // a change may wait for the player's yes first
                     float wait = tool.timeoutSeconds + (tool.readOnly || tool.noAsk ? 0f : AskSeconds) + 5f;
-                    if (!job.done.Wait(TimeSpan.FromSeconds(wait)))
+                    if (!job.done.Wait(TimeSpan.FromSeconds(wait)) && job.Cancel())
                         return Result(id, ToolText("The game didn't answer in time (a scene still loading?). Ask builder_status.", true));
                     return job.response;
                 }
@@ -541,9 +564,27 @@ namespace GoF2Remake.UI
             public JToken id;
             public Tool tool;
             public JObject args;
-            public JObject response;
+            public volatile JObject response;
+            public volatile bool cancelled;
             public readonly ManualResetEventSlim done = new ManualResetEventSlim(false);
-            public void Finish(JObject r) { if (response != null) return; response = r; done.Set(); }
+            public bool Cancel()
+            {
+                lock (this)
+                {
+                    if (response != null) return false;
+                    cancelled = true;
+                    return true;
+                }
+            }
+            public void Finish(JObject r)
+            {
+                lock (this)
+                {
+                    if (response != null || cancelled) return;
+                    response = r;
+                    done.Set();
+                }
+            }
         }
 
         /// <summary>A tool's call: answer now or later (Wait: when 'ready' holds, or after the tool's time).</summary>
@@ -556,7 +597,7 @@ namespace GoF2Remake.UI
             internal Action timedOut;
             public JObject Args => job.args;
             public string ToolName => job.tool.name;
-            public bool Answered => job.response != null;
+            public bool Answered => job.cancelled || job.response != null;
 
             public void Text(string text, bool error = false)
             {
@@ -626,7 +667,13 @@ namespace GoF2Remake.UI
             lock (waiting) due = waiting.ToList();
             foreach (var c in due)
             {
-                if (c.Answered) { lock (waiting) waiting.Remove(c); continue; }
+                if (c.Answered)
+                {
+                    lock (waiting) waiting.Remove(c);
+                    if (c.job.cancelled)
+                        try { c.timedOut?.Invoke(); } catch (Exception e) { Debug.LogException(e); }
+                    continue;
+                }
                 bool ok;
                 try { ok = c.ready(); } catch (Exception) { ok = false; }
                 if (ok)
@@ -643,6 +690,7 @@ namespace GoF2Remake.UI
             }
             for (int n = 0; n < 16 && jobs.TryDequeue(out var job); n++)
             {
+                if (job.cancelled) continue;
                 var call = new Call { job = job };
                 try
                 {

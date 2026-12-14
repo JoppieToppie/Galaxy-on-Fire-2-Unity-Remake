@@ -295,6 +295,7 @@ namespace GoF2Remake.UI
             var mod = selected != null ? ModManager.Find(selected) : null;
             detail.style.visibility = mod != null ? Visibility.Visible : Visibility.Hidden;
             if (mod == null) return;
+            preview.style.display = DisplayStyle.Flex;
             preview.style.backgroundImage = mod.Preview != null ? new StyleBackground(mod.Preview) : new StyleBackground();
             preview.EnableInClassList("mods-preview--none", mod.Preview == null);
             name.text = mod.Name;

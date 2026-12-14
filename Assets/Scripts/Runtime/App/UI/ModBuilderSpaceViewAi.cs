@@ -22,7 +22,7 @@ namespace GoF2Remake.UI
                 var s = Project.Stations.FirstOrDefault(x => x.Ref == r);
                 if (s == null) return $"No station \"{id}\" in the project.";
                 PickStation(s);
-                return null;
+                return StationNumberOf(s) < 0 ? "The game has not read this station yet. Check project messages." : null;
             }
             if (kindName == "npcShips")
             {
@@ -38,6 +38,7 @@ namespace GoF2Remake.UI
             {
                 var it = Project.Items.FirstOrDefault(x => x.Ref == r);
                 if (it == null) return $"No item \"{id}\" in the project.";
+                if (it.Original < 0 || !IsWeapon(it.Original)) return "Pick a weapon override for the range.";
                 currentFx = it;
                 currentEffect = null;
                 RebuildFx();
@@ -75,7 +76,7 @@ namespace GoF2Remake.UI
             o["entry"] = kind == ModBuilder.Kind.WeaponFx ? (currentEffect != null ? "effect:" + currentEffect.Id : currentFx?.Ref)
                        : kind == ModBuilder.Kind.NpcShips ? currentNpc?.Ref : currentStation?.Ref;
             o["orbit"] = Session.StationIndex;
-            if (kind == ModBuilder.Kind.WeaponFx) o["rangeFiring"] = !rangePaused;
+            if (kind == ModBuilder.Kind.WeaponFx) o["rangeFiring"] = !rangePaused && rangeGun != null;
             return o;
         }
 
@@ -89,7 +90,7 @@ namespace GoF2Remake.UI
             if (reset)
             {
                 aiView = false;
-                if (kind == ModBuilder.Kind.WeaponFx) RestartRange(); else if (kind == ModBuilder.Kind.NpcShips) FrameNpc(); else FrameStation();
+                if (kind == ModBuilder.Kind.WeaponFx) StartRange(); else if (kind == ModBuilder.Kind.NpcShips) FrameNpc(); else FrameStation();
                 return null;
             }
             var view = ModelViewer.Angles.FirstOrDefault(a => a.name == angle);
@@ -118,6 +119,7 @@ namespace GoF2Remake.UI
             rangePaused = !fire;
             BuildFxPage();
             if (fire) RestartRange();
+            if (fire && rangeGun == null) return "The range could not start. Check project messages.";
             return null;
         }
     }

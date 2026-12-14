@@ -99,6 +99,7 @@ namespace GoF2Remake.UI
                 ActionButton(packMembers, entry.Name + " · " + status, () =>
                 {
                     showPacks = false;
+                    search.SetValueWithoutNotify("");
                     onlineSelected = entry.id;
                     Rebuild();
                 });
@@ -109,6 +110,7 @@ namespace GoF2Remake.UI
                     messages.Add(dependency.Name + " · " + error);
             problems.text = string.Join("\n", messages);
             problems.style.display = messages.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            installButton.style.display = DisplayStyle.Flex;
             installButton.text = T("modsInstallPack", "Install Pack").UiCaps();
             installButton.SetEnabled(ModCatalog.Status == ModCatalog.State.Ready && !ModCatalog.Busy && plan.Count > 0 && errors.Count == 0);
             onlineToggle.style.display = DisplayStyle.None;

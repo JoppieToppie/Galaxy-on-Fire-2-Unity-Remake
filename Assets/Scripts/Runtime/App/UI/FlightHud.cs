@@ -153,6 +153,7 @@ namespace GoF2Remake.UI
         void OnDestroy()
         {
             combatView?.Dispose();
+            missileWarning?.Dispose();
             // The per-scene PanelSettings clone: left alive, every Space load (jumps, launches) kept another UI Toolkit
             // panel (its atlas and GPU buffers) for the rest of the run.
             if (runtimePanel != null) Destroy(runtimePanel);
@@ -320,6 +321,7 @@ namespace GoF2Remake.UI
                 UnlockTarget();
                 e.StopPropagation();
             });
+            missileWarning?.Dispose();
             missileWarning = new MissileWarningView(root, gameObject);
             BuildRadarEllipse(root.Q("radarEllipse"));
             var speedPanel = root.Q("speedPanel");
@@ -422,6 +424,7 @@ namespace GoF2Remake.UI
         public void RefreshTexts()
         {
             if (root == null) return;
+            missileWarning?.RefreshHint();
             if (jumpChargeLabel != null) jumpChargeLabel.text = Localization.Get(318).UiCaps();   // Drive charging
             root.Q<Label>("gameOverTitle").text = Localization.Get(319).UiCaps();                // Game Over
             root.Q<Label>("autopilotMenuTitle").text = Localization.Get(571).UiCaps();           // Autopilot

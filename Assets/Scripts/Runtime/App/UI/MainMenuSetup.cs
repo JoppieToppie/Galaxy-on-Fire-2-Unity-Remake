@@ -37,6 +37,9 @@ namespace GoF2Remake.UI
 
         void OnUIReload(PanelRenderer renderer, VisualElement rootElement, int version)
         {
+            CancelSlotPick();
+            if (openPanel?.name == "optionsPanel" && Settings.Staging) Settings.EndStaging();
+            openPanel = null;
             root = rootElement;
             ScrollBars.Watch(rootElement);   // Modified: the hangar's scrollbar on every scroll view that needs one
             StickScroll.Watch(rootElement);   // Remake: the right stick scrolls the long texts
@@ -318,7 +321,8 @@ namespace GoF2Remake.UI
                                         ShowDialog, ShowNotice);
             panels["modsPanel"] = modBrowser.Panel;
             // The Mod Builder's projects (remake, Modding.ModBuilder): opening one starts its hangar behind the fade.
-            modProjects = new ModBuilderProjects(modHost, Back, HookFocusSound, () => Play(buttonRelease), OpenModProject, ShowDialog, ShowNotice);
+            modProjects = new ModBuilderProjects(modHost, Back, HookFocusSound, () => Play(buttonRelease), OpenModProject,
+                (title, text, yes, no) => { ShowDialog(title, text, yes); dialogNo = no; }, ShowNotice);
             panels[Modding.ModBuilder.ProjectsPanel] = modProjects.Panel;
             // The Mod Browser's Edit in Mod Builder: the Mod Builder's page, making a project of that mod.
             modBrowser.EditInBuilder = mod =>

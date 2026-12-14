@@ -50,10 +50,15 @@ namespace GoF2Remake.UI
             f.textEdition.placeholder = T("mbAlways", "always");
             var row = Row(parent);
             Label verdict = check ? Add(parent, new Label(), "mbv-note") : null;
+            var addButton = Act(row, T("mbCondAdd", "+ Add…"), () => Join(null), "mbv-step");
+            var andButton = Act(row, T("mbCondAnd", "+ And…"), () => Join("and"), "mbv-step");
+            var orButton = Act(row, T("mbCondOr", "+ Or…"), () => Join("or"), "mbv-step");
             void Check(string text)
             {
-                if (verdict == null) return;
                 bool empty = string.IsNullOrWhiteSpace(text);
+                addButton.style.display = empty ? DisplayStyle.Flex : DisplayStyle.None;
+                andButton.style.display = orButton.style.display = empty ? DisplayStyle.None : DisplayStyle.Flex;
+                if (verdict == null) return;
                 string why = null;
                 if (!empty) EventRunner.Condition(text, out why);   // the game's own check: a bad one counts as false there
                 verdict.text = why == null ? "✓ " + T("mbCondReads", "The game reads it.") : "× " + why;
@@ -67,12 +72,6 @@ namespace GoF2Remake.UI
                 string cur = f.value?.Trim() ?? "";
                 f.value = JoinCondition(cur, op, word);   // fires set and Check
             });
-            if (string.IsNullOrWhiteSpace(value)) Act(row, T("mbCondAdd", "+ Add…"), () => Join(null), "mbv-step");
-            else
-            {
-                Act(row, T("mbCondAnd", "+ And…"), () => Join("and"), "mbv-step");
-                Act(row, T("mbCondOr", "+ Or…"), () => Join("or"), "mbv-step");
-            }
             Note(parent, T("mbConditionNote", "Empty = always. E.g. won(main), credits > 100000, quest(my_quest) == 2."));
         }
 

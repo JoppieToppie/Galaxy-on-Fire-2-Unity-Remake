@@ -308,7 +308,7 @@ namespace GoF2Remake.UI
             if (escFrame < 0 || Time.frameCount < escFrame + 2) return;
             bool handled = cancelFrame >= escFrame;
             escFrame = -10;
-            if (handled || screen != MenuState.Menu) return;
+            if (handled || (screen != MenuState.Menu && !legacyTrustPrompt)) return;
             if (ChoicePopup.IsOpen) { ChoicePopup.Close(); return; }
             Back();
         }
@@ -674,7 +674,8 @@ namespace GoF2Remake.UI
 
         void Back()
         {
-            if (screen != MenuState.Menu) return;
+            if (screen != MenuState.Menu && !legacyTrustPrompt) return;
+            if (updateProgressShown && dialogNo == null) return;
             if (dialog.ClassListContains("dialog-backdrop--shown")) { var no = dialogNo; CloseDialog(); no?.Invoke(); return; }
             if (openPanel == null) return;
             // Graphics changes not applied: apply or discard first (MainMenuOptions.AskApplyOptions comes back here).
@@ -690,7 +691,7 @@ namespace GoF2Remake.UI
             if (panels.TryGetValue(Modding.ModBuilder.ProjectsPanel, out var mbp) && openPanel == mbp)
             {
                 if (modProjects != null && modProjects.CancelImport()) return;   // the import list: the projects again
-                modProjects?.Close();
+                if (modProjects?.Close() == false) return;
             }
             if (panels.ContainsKey("modsHubPanel") && (openPanel == panels["modsPanel"] || openPanel == mbp))
             {

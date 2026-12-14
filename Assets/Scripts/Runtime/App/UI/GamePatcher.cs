@@ -563,7 +563,7 @@ namespace GoF2Remake.UI
 
         /// <summary>UWP: fetches the release's App Installer file and opens it; Windows' App Installer then asks the player
         /// and downloads the package's changed blocks. Ends Idle (opened) or Failed.</summary>
-        public static IEnumerator OpenAppInstaller()
+        public static IEnumerator OpenAppInstaller(Action handingOff = null)
         {
             if (Working) yield break;
             cancel = new CancellationTokenSource();
@@ -584,6 +584,7 @@ namespace GoF2Remake.UI
                 try { File.WriteAllBytes(path, request.downloadHandler.data); }
                 catch (Exception e) { Fail("appinstaller: " + e.Message); yield break; }
             }
+            handingOff?.Invoke();
             var launch = UwpAppInstaller.Open(path, AppInstallerUrl);
             while (!launch.IsCompleted) yield return null;
             if (launch.IsFaulted || !launch.Result)

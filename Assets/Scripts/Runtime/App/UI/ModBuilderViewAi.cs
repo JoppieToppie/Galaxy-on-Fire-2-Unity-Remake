@@ -31,14 +31,24 @@ namespace GoF2Remake.UI
                 {
                     var s = Project.Ships.FirstOrDefault(x => x.Ref == r);
                     if (s == null) return $"No ship \"{id}\" in the project.";
-                    SelectShip(s);
                     string tabName = (string)options?["tab"];
-                    if (tabName != null)
-                    {
-                        int t = Array.IndexOf(new[] { "ship", "hardpoints", "loadout" }, tabName);
-                        if (t < 0) return "tab: ship, hardpoints or loadout.";
-                        SelectTab(t);
-                    }
+                    int t = Array.IndexOf(new[] { "ship", "hardpoints", "loadout" }, tabName);
+                    if (tabName != null && t < 0) return "tab: ship, hardpoints or loadout.";
+                    SelectShip(s);
+                    if (t >= 0) SelectTab(t);
+                    return null;
+                }
+                case "kits":
+                {
+                    var kit = Project.FindKit(id);
+                    if (kit == null) return $"No kit '{id}' in the project.";
+                    currentKit = kit;
+                    currentPart = kit.Parts.FirstOrDefault();
+                    gizmo.Selected = -1;
+                    placing = -1;
+                    RebuildKits();
+                    BuildKitPage();
+                    ShowKitPreview();
                     return null;
                 }
                 case "items":
@@ -280,6 +290,7 @@ namespace GoF2Remake.UI
                         var it = db.Item(item);
                         if (it == null || it.TypeId != k) return $"{GameNames.Item(item)} isn't a {KindWords[k]} item.";
                     }
+                    if (item >= 0 && slot > SlotsOf(db, s)[k].Count) return "Fill earlier slots of this kind first.";
                     SelectTab(2);
                     SetSlot(k, slot, item);
                     break;
@@ -399,7 +410,8 @@ namespace GoF2Remake.UI
 
         // ---- hardpoints -----------------------------------------------------------------------------------------------
 
-        static readonly string[] TypeWords = { "primary", "secondary", "turret", "engine" };
+        static readonly string[] TypeWords = { "primary", "secondary", "turret", "engine", "docking" };
+        static int MountType(int slotType) => slotType == 8 ? 4 : Mathf.Clamp(slotType, 0, 3);
 
         static Vector3 GameToLocalDir(Vector3 g) => new Vector3(-g.x, g.y, g.z);
 
@@ -425,7 +437,7 @@ namespace GoF2Remake.UI
         }
 
         /// <summary>A mount by its index in the list or its tag ("P1", "E2": the type's letter and its count in the list).</summary>
-        int MountIndex(JObject a, ProjectShip s)
+        static int MountIndex(JObject a, ProjectShip s)
         {
             if (a["index"] is JValue v && v.Type == JTokenType.Integer) return (int)v;
             string tagText = ((string)a["tag"] ?? (a["index"]?.Type == JTokenType.String ? (string)a["index"] : null))?.Trim().ToUpperInvariant();
@@ -433,18 +445,18 @@ namespace GoF2Remake.UI
             int type = Array.IndexOf(TypeShort, tagText.Substring(0, 1));
             if (type < 0 || !int.TryParse(tagText.Substring(1), out int n)) return -1;
             for (int i = 0, k = 0; i < s.Mounts.Count; i++)
-                if (Mathf.Clamp(s.Mounts[i].slotType, 0, 3) == type && ++k == n) return i;
+                if (MountType(s.Mounts[i].slotType) == type && ++k == n) return i;
             return -1;
         }
 
-        JArray MountList(ProjectShip s)
+        static JArray MountList(ProjectShip s)
         {
             var list = new JArray();
-            var counts = new int[4];
+            var counts = new int[TypeShort.Length];
             for (int i = 0; i < s.Mounts.Count; i++)
             {
                 var m = s.Mounts[i];
-                int type = Mathf.Clamp(m.slotType, 0, 3);
+                int type = MountType(m.slotType);
                 var o = new JObject { ["index"] = i, ["tag"] = TypeShort[type] + ++counts[type], ["type"] = TypeWords[type], ["position"] = new JArray(m.position_engine) };
                 if (type == 2 && m.turretUp != null) o["turretUp"] = new JArray(m.turretUp);
                 if (type == 2 && m.upsideDown) o["upsideDown"] = true;
@@ -495,7 +507,7 @@ namespace GoF2Remake.UI
             if (op == "add")
             {
                 int type = Array.IndexOf(TypeWords, ((string)a["type"] ?? "").ToLowerInvariant());
-                if (type < 0) return "type: primary, secondary, turret or engine.";
+                if (type < 0 || type == 4) return "type: primary, secondary, turret or engine.";
                 if (!ParseSide(a["from"] ?? "top", out var side, out string err)) return err ?? "from: an angle or [x, y, z].";
                 var c = gizmo.LocalBounds.center;
                 var hullCentre = new Vector3(-c.x, c.y, c.z) / M;

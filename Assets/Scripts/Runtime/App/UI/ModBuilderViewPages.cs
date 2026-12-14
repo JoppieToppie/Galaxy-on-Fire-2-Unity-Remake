@@ -164,9 +164,9 @@ namespace GoF2Remake.UI
                 void TurnRow(string key, string english, Func<float> get, Action<float> set)
                 {
                     var row = Add(ship, new VisualElement(), "mbv-row");
-                    Add(row, new Label($"{T(key, english)}: {Mathf.RoundToInt(get())}�"), "mbv-inline-label");
-                    Act(row, "-90�", () => TurnModel(s, () => set(Mathf.Repeat(get() - 90f, 360f))));
-                    Act(row, "+90�", () => TurnModel(s, () => set(Mathf.Repeat(get() + 90f, 360f))));
+                    Add(row, new Label($"{T(key, english)}: {Mathf.RoundToInt(get())}°"), "mbv-inline-label");
+                    Act(row, "-90°", () => TurnModel(s, () => set(Mathf.Repeat(get() - 90f, 360f))));
+                    Act(row, "+90°", () => TurnModel(s, () => set(Mathf.Repeat(get() + 90f, 360f))));
                 }
                 TurnRow("mbYawAxis", "Turn (yaw)", () => s.ModelYaw, v => s.ModelYaw = v);
                 TurnRow("mbPitchAxis", "Tip (pitch)", () => s.ModelPitch, v => s.ModelPitch = v);
@@ -218,7 +218,7 @@ namespace GoF2Remake.UI
                         RequestReload(false);
                         BuildShipPage();
                     }));
-                if (current != null) Act(row, "�", () => { s.SetHullTexture(r, null); RequestReload(false); BuildShipPage(); }, "mbv-step");
+                if (current != null) Act(row, "×", () => { s.SetHullTexture(r, null); RequestReload(false); BuildShipPage(); }, "mbv-step");
             }
         }
         /// <summary>The ship's glowing parts (ships.json "addParts", CustomAddPart): the original's additive layers beside the
@@ -247,7 +247,7 @@ namespace GoF2Remake.UI
                         BuildShipPage();
                     }));
                 if (!string.IsNullOrEmpty(texture)) Act(row, T("mbPartTextureOff", "No texture"), () => { s.SetPartTexture(index, null); RequestReload(false); BuildShipPage(); });
-                Act(row, "�", () => { s.RemovePart(index); RequestReload(false); BuildShipPage(); }, "mbv-step");
+                Act(row, "×", () => { s.RemovePart(index); RequestReload(false); BuildShipPage(); }, "mbv-step");
             }
             if (!ModImport.Available) return;
             var arow = Add(ship, new VisualElement(), "mbv-row");
@@ -388,7 +388,7 @@ namespace GoF2Remake.UI
             {
                 int type = t;
                 var row = Add(hardpoints, new VisualElement(), "mbv-row", "mbv-slot-row");
-                Add(row, new Label(string.Format(T("mbSlotsLine", "{0} slots: {1}  �  {2} points"), T("mbType" + TypeNames[t], TypeNames[t]), s.SlotCount(t), s.MountCount(t))), "mbv-inline-label");
+                Add(row, new Label(string.Format(T("mbSlotsLine", "{0} slots: {1}  ·  {2} points"), T("mbType" + TypeNames[t], TypeNames[t]), s.SlotCount(t), s.MountCount(t))), "mbv-inline-label");
                 Act(row, "-", () => { s.SetSlotCount(type, s.SlotCount(type) - 1); MarkDirty(); BuildHardpointsPage(); BuildLoadoutPage(); }, "mbv-step");
                 Act(row, "+", () => { s.SetSlotCount(type, s.SlotCount(type) + 1); MarkDirty(); BuildHardpointsPage(); BuildLoadoutPage(); }, "mbv-step");
             }
@@ -399,7 +399,7 @@ namespace GoF2Remake.UI
             {
                 int index = i;
                 var m = s.Mounts[i];
-                int type = m.slotType == 8 ? 4 : Mathf.Clamp(m.slotType, 0, 3);
+                int type = MountType(m.slotType);
                 counts[type]++;
                 var p = m.position_engine ?? new int[3];
                 var row = new Button(() => { sound(false); gizmo.Selected = index; gizmo.Refresh(); BuildHardpointsPage(); }) { focusable = false };
@@ -422,7 +422,7 @@ namespace GoF2Remake.UI
             if (s == null || i < 0 || i >= s.Count) { px = null; return; }
             var m = s[i];
             m.position_engine ??= new int[3];
-            int type = m.slotType == 8 ? 4 : Mathf.Clamp(m.slotType, 0, 3);
+            int type = MountType(m.slotType);
             var selectedBox = Add(into ?? hardpoints, new VisualElement(), "mbv-selected");
             Heading(selectedBox, string.Format(T("mbSelectedPoint", "Selected: {0}"), T("mbType" + TypeNames[type], TypeNames[type])));
             var xyz = Add(selectedBox, new VisualElement(), "mbv-row", "mbv-xyz");
@@ -648,6 +648,7 @@ namespace GoF2Remake.UI
             var db = Database.Shared;
             var s = Current;
             var slots = SlotsOf(db, s);
+            if (item >= 0 && slot > slots[kind].Count) { Status("Fill earlier slots of this kind first.", true); return; }
             while (slots[kind].Count <= slot) slots[kind].Add(-1);
             slots[kind][slot] = item;
             var list = new List<ItemStack>();

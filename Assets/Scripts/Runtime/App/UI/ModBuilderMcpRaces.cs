@@ -106,7 +106,7 @@ namespace GoF2Remake.UI
                 return "race: \"name\" is needed (a string, or one per language).";
             if (e["look"] != null && Array.IndexOf(ProjectRace.LookRaces, ModRaces.GameRace(e["look"])) < 0)
                 return "look: terran, vossk, nivelian, midorian, pirates or void.";
-            if (e["color"] != null && !(e["color"] is JArray col && col.Count == 3 && col.All(x => x.Type == JTokenType.Integer || x.Type == JTokenType.Float)))
+            if (e["color"] != null && !(e["color"] is JArray col && col.Count == 3 && col.All(x => (x.Type == JTokenType.Integer || x.Type == JTokenType.Float) && (double)x >= 0 && (double)x <= 1)))
                 return "color: [r, g, b], each 0 to 1.";
             if (e["standing"] != null && !(e["standing"].Type == JTokenType.Integer && (int)e["standing"] >= -100 && (int)e["standing"] <= 100))
                 return "standing: a whole number from -100 to 100.";

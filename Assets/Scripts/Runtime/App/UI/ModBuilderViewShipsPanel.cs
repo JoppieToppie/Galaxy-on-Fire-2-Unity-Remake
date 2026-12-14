@@ -204,14 +204,23 @@ namespace GoF2Remake.UI
             if (!InHangar) return;
             if (launchPending || level.PlayerFlying) return;
             sound(false);
+            LaunchError = null;
             launchPending = true;
             RequestReload(false);   // the game flies what the files say now
             Status(T("mbPreparing", "Preparing the test flight…"), false);
         }
+        internal string LaunchError { get; private set; }
+
         void Launch()
         {
             launchPending = false;
-            if (ModManager.BuilderProject == null || ModManager.BuilderProject.Broken) { ShowProblems(); return; }
+            var project = ModManager.BuilderProject;
+            if (project == null || project.Broken)
+            {
+                LaunchError = project != null && project.Errors.Count > 0 ? project.Errors[0] : "The project could not be loaded.";
+                ShowProblems();
+                return;
+            }
             ModBuilder.StartTestFlight();
             if (level.PlayerShip == null || boundShip != Session.ShipIndex) { level.ReplacePlayerShip(Session.ShipIndex); boundShip = -2; }
             engineLevel = 0f;   // the take-off lights them itself (and moves, so no stationary plume)

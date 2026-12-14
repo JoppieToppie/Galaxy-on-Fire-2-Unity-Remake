@@ -522,13 +522,13 @@ namespace GoF2Remake.UI
             var r = SaveFolder.Sync();
             if (r.outcome == SaveFolder.Outcome.Unreachable && tellIfUnreachable && !saveFolderNoticeShown)
             {
-                saveFolderNoticeShown = true;
                 root.schedule.Execute(() =>
                 {
                     if (dialog.ClassListContains("dialog-backdrop--shown")) return;
                     ShowNotice(SaveFolderTitle, string.Format(X("saveFolderUnreachableNotice",
                         "Can't reach the save folder {0} ({1}). Saves stay on this device and sync when it's back."),
                         SaveFolder.DisplayName, r.problem));
+                    saveFolderNoticeShown = true;
                 }).ExecuteLater(300);
             }
             else if (r.outcome == SaveFolder.Outcome.Done) saveFolderNoticeShown = false;
