@@ -285,7 +285,16 @@ namespace GoF2Remake.World
         void OnDied(Target t)
         {
             // Fixed hosts drop immediately in this handler, before CapitalShip.OnDied.
-            if (capitalGear != null && !t.killedByNpc) CapitalShips.GrantGear(capitalGear, loot);
+            if (capitalGear != null && !t.killedByNpc)
+            {
+                // DropCrate reuses the tractor's snapshot. Award into that live hold before starting the cooldown.
+                if (stealCrate == null) CapitalShips.GrantGear(capitalGear, loot);
+                else
+                {
+                    CapitalShips.GrantGear(capitalGear, stealCrate.loot);
+                    loot = stealCrate.loot.ConvertAll(stack => stack.Clone());
+                }
+            }
             capitalGear = null;
             cloak?.Stop();
             Target.cloaked = false;

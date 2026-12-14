@@ -222,7 +222,8 @@ namespace GoF2Remake.Multiplayer
                     // Another ship, another build (customized while docked), or that build's parts just loaded: parked again.
                     bool rebuilt = known && (before.ship != p.ShipIndex || before.build != p.BuildText || (modelsChanged && p.BuildText.Length > 0));
                     if (rebuilt && traffic.HasGuest((long)id)) traffic.GuestLeaves((long)id, false);
-                    if (p.Where == NetPlayer.Place.Hangar && !traffic.HasGuest((long)id))
+                    if (p.Where == NetPlayer.Place.Hangar &&
+                        (!traffic.HasGuest((long)id) || !known || before.place != NetPlayer.Place.Hangar || before.station != here))
                     {
                         // Flies in only when seen docking from this orbit (not on this player's own arrival).
                         // (Not a player who just appears: a session start, a respawn at the station.)

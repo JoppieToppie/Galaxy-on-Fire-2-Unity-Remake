@@ -425,6 +425,8 @@ namespace GoF2Remake.World
             else if (launchFromMobile >= 0 && Mobiles.Find(m => m.Station == launchFromMobile) is MobileStation from)
             {
                 var pose = from.LaunchPose();   // remake mods: out beside the mobile station, along its course
+                // Mobile launches start on the right hull edge. Shift the slot range outward to 0..560 m.
+                if (NetSession.Active) pose.position += pose.rotation * Vector3.right * (3 * 80f);
                 root.transform.SetPositionAndRotation(pose.position, pose.rotation);
             }
             else
