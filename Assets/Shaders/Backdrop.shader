@@ -81,7 +81,7 @@ Shader "GoF2/Backdrop"
                 {
                     float2 su = float2(0.5 + (i.uv.x - 0.5) / _SunInStreak.x, 0.5 + (i.uv.y - 0.5) * _SunInStreak.y);
                     half3 sunHere = all(su > 0.0) && all(su < 1.0) ? SAMPLE_TEXTURE2D_LOD(_MainTex, sampler_MainTex, su, 0).rgb : half3(0, 0, 0);
-                    streak = min(streak, max(1.0 - sunHere, 0.0));
+                    if (any(sunHere > 0.0)) streak = min(streak, max(1.0 - sunHere, 0.0));
                 }
                 return half4(streak, t.a * _Color.a);
             }

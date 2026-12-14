@@ -138,6 +138,7 @@ public final class ClipEncoder {
                     src.limit(ySize * 2);
                     in.put(src);
                     src.clear();
+                    src.order(in.order());   // getShort/putShort must preserve both P010 bytes
                     for (int i = 0; i < cSize; i++) {
                         in.putShort(src.getShort((ySize + i) * 2));
                         in.putShort(src.getShort((ySize + cSize + i) * 2));

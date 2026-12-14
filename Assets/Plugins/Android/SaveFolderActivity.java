@@ -285,6 +285,37 @@ public class SaveFolderActivity extends Activity {
         return id;
     }
 
+    // A path alone cannot identify a provider document after another app edits or replaces it.
+    static String uploadStamp(ContentResolver resolver, Uri doc) throws Exception {
+        java.security.MessageDigest hash = java.security.MessageDigest.getInstance("SHA-256");
+        try (Cursor c = resolver.query(doc, CHILD_COLUMNS, null, null, null)) {
+            complete(c);
+            if (!c.moveToFirst()) throw new Exception("cannot identify upload");
+            hash.update((c.getString(0) + "\n" + c.getString(2) + "\n" + c.getString(3) + "\n").getBytes(StandardCharsets.UTF_8));
+        }
+        try (InputStream input = resolver.openInputStream(doc)) {
+            byte[] buffer = new byte[65536];
+            int n;
+            while ((n = input.read(buffer)) > 0) hash.update(buffer, 0, n);
+        }
+        return android.util.Base64.encodeToString(hash.digest(), android.util.Base64.NO_WRAP);
+    }
+
+    static void saveUploads(File journal, String header, Map<String, String> uploads) throws Exception {
+        if (uploads.isEmpty()) {
+            if (!journal.delete() && journal.exists()) throw new Exception("cannot clear upload journal");
+            return;
+        }
+        File temp = new File(journal.getPath() + ".tmp");
+        try (FileOutputStream pending = new FileOutputStream(temp)) {
+            pending.write((header + "\n").getBytes(StandardCharsets.UTF_8));
+            for (Map.Entry<String, String> e : uploads.entrySet())
+                pending.write((e.getKey() + "\t" + e.getValue() + "\n").getBytes(StandardCharsets.UTF_8));
+            pending.getFD().sync();
+        }
+        if (!temp.renameTo(journal)) throw new Exception("cannot save upload journal");
+    }
+
     /** Two-way: the folder's subfolder 'sub' and 'local', against what both had at the last sync ('stateFile': size and
      *  time per file on each side, for this tree only). Changed on one side = copied to the other; changed on both or no
      *  past = the newer wins; gone on one side and unchanged on the other = deleted there. Returns "in out deleted". */
@@ -324,16 +355,23 @@ public class SaveFolderActivity extends Activity {
 
         // Record an upload before opening a provider stream: failure can leave a newer, partial document.
         File journal = new File(stateFile + ".upload");
-        String retry = null;
+        Map<String, String> uploads = new HashMap<>();
         if (journal.isFile()) {
             try (BufferedReader reader = new BufferedReader(new InputStreamReader(new FileInputStream(journal), StandardCharsets.UTF_8))) {
-                if (header.equals(reader.readLine())) retry = reader.readLine();
+                if (header.equals(reader.readLine())) {
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        int tab = line.lastIndexOf('\t');
+                        if (tab < 0) uploads.put(line, "");   // old path-only journal
+                        else uploads.put(line.substring(0, tab), line.substring(tab + 1));
+                    }
+                }
             }
         }
-        Set<String> all = new HashSet<>(remote.keySet());
-        all.addAll(mine.keySet());
-        List<String> ordered = new ArrayList<>(all);
-        if (retry != null && ordered.remove(retry)) ordered.add(0, retry);
+        Set<String> ordered = new HashSet<>(remote.keySet());
+        ordered.addAll(mine.keySet());
+        uploads.keySet().retainAll(ordered);
+        List<String> unresolved = new ArrayList<>();
         int in = 0, out = 0, deleted = 0;
         for (String path : ordered) {
             Remote r = remote.get(path);
@@ -342,8 +380,25 @@ public class SaveFolderActivity extends Activity {
             boolean remoteChanged = r != null && (s == null || r.size != s[2] || r.time != s[3]);
             File file = new File(localRoot, path);
             boolean toRemote;
-            if (path.equals(retry)) {
-                if (l == null) throw new Exception("missing source of interrupted upload: " + path);
+            String stamp = uploads.get(path);
+            if (stamp != null && r != null) {
+                String current;
+                try { current = uploadStamp(resolver, DocumentsContract.buildDocumentUriUsingTree(tree, r.id)); }
+                catch (Exception unavailable) { unresolved.add(path); continue; }
+                if (stamp.isEmpty() || (stamp.equals(current) && l == null)) {
+                    // Missing source or unknown result after process death: keep both sides for manual recovery.
+                    unresolved.add(path);
+                    continue;
+                }
+                if (!stamp.equals(current)) {
+                    // A subsequent provider edit participates in the normal newer-wins rule.
+                    uploads.remove(path);
+                    stamp = null;
+                    remoteChanged = true;
+                    localChanged = l != null;
+                }
+            }
+            if (stamp != null) {
                 toRemote = true;
             } else if (l != null && r != null) {
                 if (!localChanged && !remoteChanged) continue;
@@ -351,6 +406,8 @@ public class SaveFolderActivity extends Activity {
             } else if (l != null) {
                 if (s != null && !localChanged) {
                     if (!file.delete() && file.exists()) throw new Exception("cannot delete " + file);
+                    mine.remove(path);
+                    remote.remove(path);
                     deleted++;
                     continue;
                 }   // deleted in the folder
@@ -359,16 +416,16 @@ public class SaveFolderActivity extends Activity {
                 if (s != null && !remoteChanged) {   // deleted here
                     if (!DocumentsContract.deleteDocument(resolver, DocumentsContract.buildDocumentUriUsingTree(tree, r.id)))
                         throw new Exception("cannot delete " + path);
+                    mine.remove(path);
+                    remote.remove(path);
                     deleted++;
                     continue;
                 }
                 toRemote = false;
             }
             if (toRemote) {
-                try (FileOutputStream pending = new FileOutputStream(journal)) {
-                    pending.write((header + "\n" + path + "\n").getBytes(StandardCharsets.UTF_8));
-                    pending.getFD().sync();
-                }
+                uploads.put(path, "");
+                saveUploads(journal, header, uploads);
                 Uri doc;
                 if (r != null) doc = DocumentsContract.buildDocumentUriUsingTree(tree, r.id);
                 else {
@@ -378,19 +435,28 @@ public class SaveFolderActivity extends Activity {
                             "application/octet-stream", path.substring(slash + 1));
                     if (doc == null) throw new Exception(path + " can't be made in the mods folder");
                 }
-                try (InputStream i = new FileInputStream(file); OutputStream o = resolver.openOutputStream(doc, "wt")) {
-                    copy(i, o, path);
+                try {
+                    try (InputStream i = new FileInputStream(file); OutputStream o = resolver.openOutputStream(doc, "wt")) {
+                        copy(i, o, path);
+                    }
+                    try (Cursor c = resolver.query(doc, CHILD_COLUMNS, null, null, null)) {
+                        complete(c);
+                        if (!c.moveToFirst()) throw new Exception("cannot verify " + path);
+                        Remote uploaded = new Remote();
+                        uploaded.size = c.isNull(2) ? -1 : c.getLong(2);
+                        uploaded.time = c.isNull(3) ? 0 : c.getLong(3);
+                        if (uploaded.size >= 0 && uploaded.size != l[0]) throw new Exception("incomplete upload: " + path);
+                        remote.put(path, uploaded);
+                    }
+                } catch (Exception failure) {
+                    try {
+                        uploads.put(path, uploadStamp(resolver, doc));
+                        saveUploads(journal, header, uploads);
+                    } catch (Exception unknown) { failure.addSuppressed(unknown); }
+                    throw failure;
                 }
-                try (Cursor c = resolver.query(doc, CHILD_COLUMNS, null, null, null)) {
-                    complete(c);
-                    if (!c.moveToFirst()) throw new Exception("cannot verify " + path);
-                    Remote uploaded = new Remote();
-                    uploaded.size = c.isNull(2) ? -1 : c.getLong(2);
-                    uploaded.time = c.isNull(3) ? 0 : c.getLong(3);
-                    if (uploaded.size >= 0 && uploaded.size != l[0]) throw new Exception("incomplete upload: " + path);
-                    remote.put(path, uploaded);
-                }
-                if (!journal.delete() && journal.exists()) throw new Exception("cannot clear upload journal");
+                uploads.remove(path);
+                saveUploads(journal, header, uploads);
                 out++;
             } else {
                 file.getParentFile().mkdirs();
@@ -407,6 +473,21 @@ public class SaveFolderActivity extends Activity {
             }
         }
 
+        // Only checkpoint the versions observed during reconciliation. Later edits belong to the next sync.
+        StringBuilder sb = new StringBuilder(header).append('\n');
+        for (Map.Entry<String, long[]> e : mine.entrySet()) {
+            Remote r = remote.get(e.getKey());
+            if (r == null || uploads.containsKey(e.getKey())) continue;
+            sb.append(e.getKey()).append('\t').append(e.getValue()[0]).append('\t').append(e.getValue()[1]).append('\t')
+              .append(r.size).append('\t').append(r.time).append('\n');
+        }
+        File staged = new File(stateFile + ".tmp");
+        try (OutputStream o = new FileOutputStream(staged)) {
+            o.write(sb.toString().getBytes(StandardCharsets.UTF_8));
+        }
+        if (!staged.renameTo(stateF)) throw new Exception("cannot save sync history");
+        saveUploads(journal, header, uploads);
+
         // Folders left empty (a project deleted on one side) go on both sides.
         removeEmpty(localRoot, true);
         List<String> deepestFirst = new ArrayList<>(dirs.keySet());
@@ -421,19 +502,8 @@ public class SaveFolderActivity extends Activity {
                 throw new Exception("cannot remove folder " + path);
         }
 
-        // Only checkpoint the versions observed during reconciliation. Later edits belong to the next sync.
-        StringBuilder sb = new StringBuilder(header).append('\n');
-        for (Map.Entry<String, long[]> e : mine.entrySet()) {
-            Remote r = remote.get(e.getKey());
-            if (r == null) continue;
-            sb.append(e.getKey()).append('\t').append(e.getValue()[0]).append('\t').append(e.getValue()[1]).append('\t')
-              .append(r.size).append('\t').append(r.time).append('\n');
-        }
-        File staged = new File(stateFile + ".tmp");
-        try (OutputStream o = new FileOutputStream(staged)) {
-            o.write(sb.toString().getBytes(StandardCharsets.UTF_8));
-        }
-        if (!staged.renameTo(stateF)) throw new Exception("cannot save sync history");
+        if (!unresolved.isEmpty())
+            throw new Exception("Other files synced. Check interrupted uploads and move incomplete copies out of the picked folder: " + unresolved);
         return in + " " + out + " " + deleted;
     }
 

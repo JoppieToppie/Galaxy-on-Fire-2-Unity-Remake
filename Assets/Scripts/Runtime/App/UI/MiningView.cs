@@ -132,9 +132,9 @@ namespace GoF2Remake.UI
         public bool ShowMessage(string text, int colour = 0, HudMessageKind kind = HudMessageKind.Normal)
         {
             if (messages == null) return false;
-            messageQueue.Post(text, colour, kind, Time.time);
+            bool accepted = messageQueue.Post(text, colour, kind, Time.time);
             UpdateMessages();
-            return true;
+            return accepted;
         }
 
         void UpdateMessages()

@@ -25,7 +25,7 @@ namespace GoF2Remake.Data
         /// <summary>The cache's format: raised whenever the conversion makes something differently (an importer fixed, a file
         /// added), so a cache made by an older game counts as stale (GameContent.Stale) and is converted again; the GPU caches
         /// made from it (OriginalTextures, OriginalSkies) are keyed by it too.</summary>
-        public const int FormatVersion = 1;
+        public const int FormatVersion = 2;
 
         /// <summary>The manifest's first line.</summary>
         public static string ManifestHeader => "# gof2 original cache v" + FormatVersion;
@@ -64,6 +64,13 @@ namespace GoF2Remake.Data
             foreach (var p in packages) { Phase?.Invoke("read " + Path.GetFileName(p.TrimEnd('/', '\\'))); Package(p); }
             Phase?.Invoke("tables");
             Finish();
+            if (!index.ContainsKey("Resources/GoF2Data/ships.json") || !index.ContainsKey("Localization/text_en.json"))
+            {
+                Problems.Add("Incomplete player cache: missing ship tables or English text");
+                string marker = Path.Combine(root, "_manifest.tsv");
+                if (File.Exists(marker)) File.Delete(marker);
+                return;
+            }
             var m = new StringBuilder(ManifestHeader + "\npath\tpackage\tentry\tformat\n");
             foreach (var it in Items) m.Append(it.Path).Append('\t').Append(it.Package).Append('\t').Append(it.Entry).Append('\t').Append(it.Format).Append('\n');
             Directory.CreateDirectory(root);

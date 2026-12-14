@@ -38,13 +38,13 @@ Shader "Hidden/GoF2/PhotoBlur"
             float2 uv = input.texcoord;
             float2 t = _SceneTexel;
             float4 sum = 0;
-            [unroll] for (int i = 0; i < 4; i++)
+            [unroll] for (int i = 0; i < 16; i++)
             {
-                float2 at = uv + t * float2((i & 1) ? 1.0 : -1.0, (i & 2) ? 1.0 : -1.0);
+                float2 at = uv + t * (float2(i % 4, i / 4) - 1.5);
                 float w = Weight(at);
                 sum += float4(SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_PointClamp, at).rgb * w, w);
             }
-            return sum * 0.25;
+            return sum * (1.0 / 16.0);
         }
 
         float4 Blur(float2 uv, float2 dir)

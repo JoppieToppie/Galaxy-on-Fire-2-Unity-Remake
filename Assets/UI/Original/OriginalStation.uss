@@ -639,7 +639,7 @@
 }
 
 .ui-style-original .station-funds-level {
-    left: 70px;
+    left: 172px;
     right: 65%;
     overflow: hidden;
     text-overflow: ellipsis;

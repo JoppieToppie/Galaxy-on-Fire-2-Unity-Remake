@@ -992,8 +992,10 @@ how-to `Modding/ai/README.md`), the examples `Modding/Examples/plasma_arsenal` (
   `ModProjects/` is synced both ways with the Mod Builder's projects (`SyncPickedProjects`, `SaveFolderActivity.sync`,
   on the project list's Open and Close): against the last sync's size / time per file (`mod_projects_sync.tsv`, for that
   tree only), changed on one side = copied, both or no past = the newer wins (the loser overwritten), gone on one side and
-  unchanged on the other = deleted there; empty folders removed on both sides. A failure leaves both sides as they are and
-  shows in the notes. Copies run on the main thread (the first copy of a big mod stalls the menu). The grant is let go on
+  unchanged on the other = deleted there. Completed transfers are recorded before empty folders are removed.
+  A failure appears in the notes and may leave earlier transfers in place. If an interrupted upload cannot be
+  identified or its source is missing, sync skips that file and continues with the others. Check the named file
+  and move any incomplete copy out of the picked folder before retrying. Copies run on the main thread (the first copy of a big mod stalls the menu). The grant is let go on
   "stop" unless it is the save folder's tree too (the save folder's own "This device only" lets a shared grant go).
   Compiled for Android (javac against android.jar, the player scripts); not yet run on a phone.
 - **Multiplayer** (`NetMods`): the Host card's "Mods (N on)" Off / Allowed (`mp_allow_mods`, off by default; a dedicated

@@ -64,6 +64,13 @@
     letter-spacing: 0.5px;
 }
 
+/* On short phones wrap into another column before any touch target falls off screen. */
+.ui-style-original.layout-phone .menu-screen .main-column .main-buttons,
+.ui-style-original .layout-phone .menu-screen .main-column .main-buttons {
+    flex-wrap: wrap;
+    align-content: center;
+}
+
 /* Phones keep a finger-sized bar. */
 .ui-style-original.layout-phone .menu-screen .main-buttons .menu-button,
 .ui-style-original .layout-phone .menu-screen .main-buttons .menu-button {

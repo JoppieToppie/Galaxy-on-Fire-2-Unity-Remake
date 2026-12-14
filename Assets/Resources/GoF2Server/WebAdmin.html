@@ -52,6 +52,9 @@
   [class~="min-w-[40rem]"] { min-width: 40rem; } [class~="h-[55vh]"] { height: 55vh; } [class~="h-[65vh]"] { height: 65vh; }
   .max-w-xs { max-width: 20rem; } .max-w-md { max-width: 28rem; } .max-w-7xl { max-width: 80rem; }
   .max-w-32 { max-width: 8rem; } .max-w-36 { max-width: 9rem; }
+  .size-2 { width: .5rem; height: .5rem; flex-shrink: 0; }
+  .rounded-full { border-radius: 50%; }
+  .bg-emerald-400 { background: #34d399; } .bg-slate-600 { background: #475569; }
   .size-6 { width: 1.5rem; height: 1.5rem; } .size-10 { width: 2.5rem; height: 2.5rem; }
   .overflow-x-auto { overflow-x: auto; } .overflow-y-auto { overflow-y: auto; }
   .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -252,9 +255,14 @@
     }
   });
   $("logout").addEventListener("click", async () => {
+    showLogin();
     const sent = session;
-    try { await api("/api/logout", {}); if (sent === session) showLogin(); }
-    catch { if (sent === session) toast("Logout not confirmed. Please retry.", "error"); }
+    try { await api("/api/logout", {}); }
+    catch {
+      if (sent !== session) return;
+      $("loginError").textContent = "Logout not confirmed. The server session may still be active. Close this browser before leaving.";
+      $("loginError").hidden = false;
+    }
   });
 
   function showLogin() {
@@ -319,7 +327,7 @@
     put($("serverLine"), h("span", { class: "pill border-red-500/40 text-red-300", text: text }));
   }
 
-  const passwordCommand = (line) => /^set\s+password\b/i.test(line.trim());
+  const passwordCommand = (line) => /^set\s+password\b/i.test(line.trim().replace(/^\/\s*/, ""));
   async function run(line, quiet) {
     const sent = session;
     try {
