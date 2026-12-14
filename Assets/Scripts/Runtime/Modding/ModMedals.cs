@@ -106,7 +106,8 @@ namespace GoF2Remake.Modding
         public static IReadOnlyList<Medal> All { get { Build(); return all; } }
 
         /// <summary>A tier by id (the game's four or a mod's), null = none.</summary>
-        public static Tier TierOf(string id) { Build(); return id != null && tiers.TryGetValue(id.Trim(), out var t) ? t : null; }
+        public static Tier TierOf(string id) { Build(); return LookupTier(id); }
+        static Tier LookupTier(string id) { return id != null && tiers.TryGetValue(id.Trim(), out var t) ? t : null; }
 
         /// <summary>The medal of a combined number (Achievements.Count and up), null = not a mod's.</summary>
         public static Medal At(int medal)
@@ -130,7 +131,7 @@ namespace GoF2Remake.Modding
         static void Build()
         {
             if (builtRevision == ModManager.Revision) return;
-            builtRevision = ModManager.Revision;
+            int revision = ModManager.Revision;
             tiers.Clear();
             all.Clear();
             notes.Clear();
@@ -156,7 +157,9 @@ namespace GoF2Remake.Modding
                 if (ModJson.Get(o, "tiers") is JToken tl)
                     foreach (var t in tl is JArray ta ? (IEnumerable<JToken>)ta : new[] { tl })
                     {
-                        var tier = ReadTier(mod, t, ref top);
+                        Tier tier;
+                        try { tier = ReadTier(mod, t, ref top); }
+                        catch (ModJsonException e) { Warn(mod, e.Message); continue; }
                         if (tier != null) tiers[tier.id] = tier;   // a later mod's tier of the same id wins
                     }
             }
@@ -167,13 +170,16 @@ namespace GoF2Remake.Modding
                 if (!(list is JArray medals)) { Warn(mod, $"{ModJson.Where(list, File)}: \"medals\" must be a list"); continue; }
                 foreach (var t in medals)
                 {
-                    var m = ReadMedal(mod, t);
+                    Medal m;
+                    try { m = ReadMedal(mod, t); }
+                    catch (ModJsonException e) { Warn(mod, e.Message); continue; }
                     if (m == null) continue;
                     if (all.Exists(x => string.Equals(x.key, m.key, StringComparison.OrdinalIgnoreCase)))
                     { Warn(mod, $"{m.where}: a second medal \"{m.id}\" (ignored)"); continue; }
                     all.Add(m);
                 }
             }
+            builtRevision = revision;
         }
 
         static Tier ReadTier(ModInfo mod, JToken t, ref float top)
@@ -188,7 +194,6 @@ namespace GoF2Remake.Modding
             { Warn(mod, $"{where}: \"{id}\" is one of the game's tiers (ignored)"); return null; }
             var tier = new Tier { id = id, mod = mod, name = ModJson.Text(o, "name") };
             tier.rank = ModJson.Has(o, "rank") ? ModJson.Float(o, "rank", top + 1, File) : top + 1;
-            top = Mathf.Max(top, tier.rank);
             tier.reward = Mathf.Max(0, ModJson.Int(o, "reward", 5000, File));
             string color = ModJson.Str(o, "color");
             tier.color = Color.white;
@@ -202,6 +207,7 @@ namespace GoF2Remake.Modding
                 string lower = plate.ToLowerInvariant();
                 tier.plate = lower == "elite" ? "supernova" : lower is "bronze" or "silver" or "gold" or "supernova" ? lower : plate;
             }
+            top = Mathf.Max(top, tier.rank);
             return tier;
         }
 
@@ -230,7 +236,7 @@ namespace GoF2Remake.Modding
             { Warn(mod, $"{m.where}: \"grades\" must be an object {{ \"bronze\": 10, \"gold\": \"condition\" }}"); return null; }
             foreach (var p in grades.Properties())
             {
-                var tier = TierOf(p.Name);
+                var tier = LookupTier(p.Name);
                 if (tier == null) { Warn(mod, $"{ModJson.Where(p, File)}: no tier \"{p.Name}\" (bronze, silver, gold, supernova or a mod's)"); continue; }
                 var g = new Grade { tier = tier };
                 if (p.Value.Type == JTokenType.Integer || p.Value.Type == JTokenType.Float)
@@ -250,7 +256,8 @@ namespace GoF2Remake.Modding
                 else if (reward is JObject ro)
                     foreach (var p in ro.Properties())
                     {
-                        if (p.Value.Type == JTokenType.Integer && TierOf(p.Name) != null) m.rewards[p.Name] = Mathf.Max(0, (int)p.Value);
+                        var rewardTier = LookupTier(p.Name);
+                        if (p.Value.Type == JTokenType.Integer && rewardTier != null) m.rewards[rewardTier.id] = Mathf.Max(0, (int)p.Value);
                         else Warn(mod, $"{ModJson.Where(p, File)}: \"reward\" per tier must be {{ \"gold\": 5000 }}");
                     }
                 else Warn(mod, $"{ModJson.Where(reward, File)}: \"reward\" must be credits or {{ tier: credits }}");
@@ -273,7 +280,8 @@ namespace GoF2Remake.Modding
             var u = new Unlock { tier = m.grades[0].tier };
             if (ModJson.Str(o, "tier") is string tierId)
             {
-                u.tier = m.grades.Find(g => string.Equals(g.tier.id, tierId.Trim(), StringComparison.OrdinalIgnoreCase))?.tier;
+                var wanted = LookupTier(tierId);
+                u.tier = m.grades.Find(g => g.tier == wanted)?.tier;
                 if (u.tier == null) { Warn(mod, $"{where}: \"tier\" \"{tierId}\" isn't one of the medal's grades (ignored)"); return null; }
             }
             string Ref(string field)
@@ -351,7 +359,7 @@ namespace GoF2Remake.Modding
             if (g.threshold == null) return ModUnlocks.Holds(m.mod, g.condition, m.where);
             if (count == null) return false;
             double c = count.Value, t = g.threshold.Value;
-            return m.strict ? c > t : c >= t && (t > 0 || c > 0);
+            return m.strict ? c > t : c >= t;
         }
 
         /// <summary>Achievements.Check on docking: each available medal's best grade met now; the ones that went up (combined
@@ -406,7 +414,8 @@ namespace GoF2Remake.Modding
                     if (room > 0) Shop.AddToCargo(u.item, room);
                     // What the hold has no room for is paid at the item's average price.
                     var it = db.Item(u.item);
-                    int paid = (u.amount - room) * Mathf.Max(0, (it.minPrice + it.maxPrice) / 2);
+                    long owed = (long)(u.amount - room) * Math.Max(0L, ((long)it.minPrice + it.maxPrice) / 2);
+                    long paid = Math.Min(owed, Session.MaxCredits - Session.Credits);
                     if (paid > 0) Session.Credits += paid;
                     line = string.Format(Localization.Extra("medalUnlockItem", "{0} x {1}"), u.amount, GameNames.Item(u.item))
                          + (paid > 0 ? " " + string.Format(Localization.Extra("medalUnlockItemPaid", "(no room in the hold: +{0:N0} $)"), paid) : "");

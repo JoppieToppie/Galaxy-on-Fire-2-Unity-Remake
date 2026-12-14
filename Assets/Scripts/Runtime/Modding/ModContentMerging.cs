@@ -66,6 +66,7 @@ namespace GoF2Remake.Modding
             foreach (var mod in ModManager.Active)
                 foreach (var d in Parse(mod).items)
                 {
+                    d.applied = false;
                     try
                     {
                         if (d.overrideRef != null)
@@ -74,6 +75,7 @@ namespace GoF2Remake.Modding
                             { Report(mod, $"{d.where}: \"override\": {d.overrideRef} is no item (a modded one must come from an earlier mod)"); continue; }
                             ApplyFields(db.Item(t), d.json, dflt);
                             ApplyBlueprintRestriction(t, d.json);
+                            d.applied = true;
                             continue;
                         }
                         int index = itemIndex[d.key];
@@ -90,6 +92,7 @@ namespace GoF2Remake.Modding
                         ApplyFields(item, d.json, dflt);
                         ApplyBlueprintRestriction(index, d.json);
                         db.Items.Add(item);
+                        d.applied = true;
                     }
                     catch (ModJsonException e) { Report(mod, e.Message); }
                 }
@@ -104,6 +107,7 @@ namespace GoF2Remake.Modding
             for (int i = originalItems; i <= max; i++) if (db.Item(i) == null) db.Items.Add(Placeholder(i, "?:" + i));
             db.Items.Sort((a, c) => a.index.CompareTo(c.index));
             ApplyShips(db, dflt);
+            ModUnlocks.Invalidate();
             ModBlueprints.Apply(db);   // the recipes, and the ship blueprints' prices (after the ships)
             ModWorld.Apply(db);
             ModRandomEvents.Apply(db);
@@ -147,6 +151,7 @@ namespace GoF2Remake.Modding
             foreach (var mod in ModManager.Active)
                 foreach (var d in Parse(mod).ships)
                 {
+                    d.applied = false;
                     try
                     {
                         if (d.overrideRef != null)
@@ -214,6 +219,7 @@ namespace GoF2Remake.Modding
                             ApplyNpcTurrets(db, mod, d, t);
                             ApplySubsystems(db, mod, d, t);
                             ApplyIntegrated(db, mod, d, t);
+                            d.applied = true;
                             continue;
                         }
                         int index = shipIndex[d.key];
@@ -242,6 +248,7 @@ namespace GoF2Remake.Modding
                         ApplyNpcTurrets(db, mod, d, index);
                         ApplySubsystems(db, mod, d, index);
                         ApplyIntegrated(db, mod, d, index);
+                        d.applied = true;
                     }
                     catch (ModJsonException e) { Report(mod, e.Message); }
                 }

@@ -70,6 +70,7 @@ namespace GoF2Remake.Modding
 
         public class Def
         {
+            internal bool applied;
             public ModInfo mod;
             public JObject json;
             public string where, localId, key, overrideRef, file;
@@ -102,6 +103,15 @@ namespace GoF2Remake.Modding
               "materials", "collision", "volumes", "interior", "planetTexture", "mapTexture", "mapRing", "mapPlace", "orbit", "hangar", "bar", "mobile",
               "subtitle", "description", "life", "planetSphere", "spaceMusic", "battleMusic", "facility", "race", "mapArea" };
 
+        static bool FiniteComponent(JToken value) =>
+            (value.Type == JTokenType.Integer || value.Type == JTokenType.Float) && float.IsFinite((float)value);
+
+        static float Component(JToken value, string where)
+        {
+            if (!FiniteComponent(value)) throw new ModJsonException($"{where}: expected a finite number");
+            return (float)value;
+        }
+
         /// <summary>ModContent.Parse: a mod's systems.json and stations.json into 'systems' / 'stations'.</summary>
         public static void Parse(ModInfo mod, List<Def> systems, List<Def> stations)
         {
@@ -117,7 +127,7 @@ namespace GoF2Remake.Modding
                 ModJson.Bool(o, "derelictFreighters", true, d.file);
                 if (ModJson.Str(o, "traffic") is string tr && tr != "mod" && tr != "all" && tr != "none")
                     throw new ModJsonException($"{d.where}: \"traffic\" must be \"mod\" (only mods' ships), \"all\" or \"none\" (no ships at all)");
-                if (ModJson.Has(o, "sunColor") && !(ModJson.Get(o, "sunColor") is JArray c && c.Count == 3))
+                if (ModJson.Has(o, "sunColor") && !(ModJson.Get(o, "sunColor") is JArray c && c.Count == 3 && c.All(FiniteComponent)))
                     throw new ModJsonException($"{d.where}: \"sunColor\" must be [r, g, b] (0..1)");
                 if (ModJson.Get(o, "skybox") is JToken sb) ParseSkybox(mod, sb, d.where);
                 if (ModJson.Get(o, "mapScene") is JToken ms) ParseMapScene(mod, ms, d.where, check: true);
@@ -127,7 +137,8 @@ namespace GoF2Remake.Modding
                     throw new ModJsonException($"{d.where}: \"jumpgate\" must be {{ \"model\": \"models/gate.glb\", \"size\": 15000 }}");
                 if (d.localId != null)
                 {
-                    if (!(ModJson.Get(o, "position") is JArray p) || p.Count != 3)
+                    if (!(ModJson.Get(o, "position") is JArray p) || p.Count != 3
+                        || p.Any(v => !FiniteComponent(v) || (double)v < int.MinValue || (double)v > int.MaxValue))
                         throw new ModJsonException($"{d.where}: a new system needs \"position\": [x, y, z] on the star map");
                     if (!(ModJson.Get(o, "race") is JToken r2) || r2.Type != JTokenType.String)
                     {

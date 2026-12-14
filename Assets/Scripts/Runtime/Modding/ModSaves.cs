@@ -230,7 +230,7 @@ namespace GoF2Remake.Modding
         /// <summary>Systems and stations: moved to their numbers now, or (their mod off) gone: a save docked at such a station
         /// docks at Var Hastra, its shop memory, bar visitors and records of it go, a bar mission there is dropped, the Most
         /// Wanted forget it, production waiting there waits at Var Hastra.</summary>
-        static void FixWorld(SaveData s)
+        internal static void FixWorld(SaveData s)
         {
             Func<int, int> Mapper(string kind, int original, Func<string, int> indexOf, Func<int, bool> isMod, ModRegistry.Kind regKind)
             {
@@ -243,7 +243,12 @@ namespace GoF2Remake.Modding
                         map[k.index] = indexOf(k.key);
                     }
                 // the number now (-1 = gone); an original number stays
-                return i => i < original ? i : map.TryGetValue(i, out int n) ? n : isMod(i) ? i : -1;
+                return i =>
+                {
+                    if (i < original) return i;
+                    int now = map.TryGetValue(i, out int n) ? n : isMod(i) ? i : -1;
+                    return regKind == ModRegistry.Kind.Station && !ModWorld.CreatedStation(now) ? -1 : now;
+                };
             }
             var st = Mapper("station", ModWorld.OriginalStationCount, ModWorld.StationIndexOf, ModWorld.IsModStation, ModRegistry.Kind.Station);
             var sy = Mapper("system", ModWorld.OriginalSystemCount, ModWorld.SystemIndexOf, ModWorld.IsModSystem, ModRegistry.Kind.System);

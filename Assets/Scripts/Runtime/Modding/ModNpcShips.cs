@@ -37,6 +37,7 @@ namespace GoF2Remake.Modding
     /// <summary>One NPC ship type: a game one (its unset fields the game's) or a mod's.</summary>
     public class NpcShipType
     {
+        internal NpcShipType Copy() => (NpcShipType)MemberwiseClone();
         public string key;              // "battleship" ... or "mod:id"
         public bool game;               // one of the game's own (GameKeys)
         public string kind;             // Capital / Freighter / Boss
@@ -240,7 +241,10 @@ namespace GoF2Remake.Modding
                         {
                             if (!byKey.TryGetValue(d.overrideRef, out var target))
                             { Warn(mod, $"{d.where}: no NPC ship \"{d.overrideRef}\" to change ({string.Join(", ", GameKeys)} or a mod's \"mod:id\") (ignored)"); continue; }
-                            Apply(db, d, target);
+                            var replacement = target.Copy();
+                            Apply(db, d, replacement);
+                            list[list.IndexOf(target)] = replacement;
+                            byKey[target.key] = replacement;
                             continue;
                         }
                         var e = new NpcShipType { key = d.key, kind = (ModJson.Str(d.json, "kind") ?? Capital).ToLowerInvariant() };
@@ -403,7 +407,7 @@ namespace GoF2Remake.Modding
         static NpcShipType.Escorts ReadEscorts(Database db, ModInfo mod, JObject o, string where)
         {
             var e = new NpcShipType.Escorts();
-            if (Range(ModJson.Get(o, "count"), out int a, out int b)) { e.min = Mathf.Max(0, a); e.max = Mathf.Clamp(b, e.min, 30); }
+            if (Range(ModJson.Get(o, "count"), out int a, out int b)) { e.min = Mathf.Clamp(a, 0, 30); e.max = Mathf.Clamp(b, e.min, 30); }
             if (ModJson.Get(o, "ships") is JToken ships)
                 foreach (var s in ships is JArray arr ? (IEnumerable<JToken>)arr : new[] { ships })
                     if (ShipRef(s, mod, where, "escorts.ships") is int n && n >= 0) e.ships.Add(n);

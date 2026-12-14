@@ -214,7 +214,7 @@ namespace GoF2Remake.Modding
                 string where = ModJson.Where(t, d.file);
                 float[] F(JToken a, int n)
                 {
-                    if (!(a is JArray arr) || arr.Count != n) return null;
+                    if (!(a is JArray arr) || arr.Count != n || !arr.All(FiniteComponent)) return null;
                     var v = new float[n];
                     for (int i = 0; i < n; i++) v[i] = (float)arr[i];
                     return v;

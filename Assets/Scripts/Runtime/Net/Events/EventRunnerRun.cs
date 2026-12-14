@@ -533,7 +533,7 @@ namespace GoF2Remake.Events
                 try { code = System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(sp < 0 ? args : args.Substring(sp + 1).Trim())); }
                 catch (FormatException) { throw new Exception("a Lua step's code can't be read."); }
                 if (string.IsNullOrEmpty(mod)) throw new Exception("a Lua step only runs in an event of a mod (its events/ folder).");
-                if (!Modding.ModScripts.RunCode(mod, code, running, e => Eval(Fill(e)), SetVar, out double? result, out string error)) throw new Exception(error);
+                if (!Modding.ModScripts.RunCode(mod, code, running, e => Eval(Fill(e)), SetVar, out double? result, out string error, mayWait: variable == "-")) throw new Exception(error);
                 if (variable != "-" && result != null) SetVar(variable, result.Value);
             }
 

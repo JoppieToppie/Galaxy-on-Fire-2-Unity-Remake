@@ -62,7 +62,12 @@ namespace GoF2Remake.Modding
             try
             {
                 if (Directory.Exists(location))
-                    return File.Exists(Path.Combine(location, ModManifest.FileName)) ? new FolderSource(location) : null;
+                {
+                    var folder = new FolderSource(location);
+                    if (folder.Exists(ModManifest.FileName)) return folder;
+                    folder.Dispose();
+                    return null;
+                }
                 string ext = Path.GetExtension(location).ToLowerInvariant();
                 if (File.Exists(location) && ext == ".zip")
                 {
@@ -83,8 +88,17 @@ namespace GoF2Remake.Modding
         public FolderSource(string folder)
         {
             Location = folder;
-            foreach (var f in Directory.GetFiles(folder, "*", SearchOption.AllDirectories))
-                files.Add(Normalise(f.Substring(folder.Length)));
+            void Collect(string directory)
+            {
+                foreach (var entry in Directory.EnumerateFileSystemEntries(directory))
+                {
+                    var attributes = File.GetAttributes(entry);
+                    if ((attributes & FileAttributes.ReparsePoint) != 0) continue;
+                    if ((attributes & FileAttributes.Directory) != 0) Collect(entry);
+                    else files.Add(Normalise(entry.Substring(folder.Length)));
+                }
+            }
+            Collect(folder);
             files.Sort(StringComparer.OrdinalIgnoreCase);
         }
 
@@ -113,6 +127,8 @@ namespace GoF2Remake.Modding
     /// background loaders read it from worker threads, one entry at a time.</summary>
     public class ZipSource : ModSource
     {
+        readonly long length;
+        readonly DateTime modified;
         ZipArchive zip;
         bool disposed;
         readonly object gate = new object();
@@ -122,13 +138,26 @@ namespace GoF2Remake.Modding
 
         // Shared for delete: an export or Delete in the Mod Browser can replace the zip while this source (or one a domain
         // reload left behind, open until it is collected) still reads it.
-        static ZipArchive OpenArchive(string archive) =>
-            new ZipArchive(new FileStream(archive, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete), ZipArchiveMode.Read);
+        static ZipArchive OpenArchive(string archive)
+        {
+            var stream = new FileStream(archive, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            try { return new ZipArchive(stream, ZipArchiveMode.Read); }
+            catch { stream.Dispose(); throw; }
+        }
 
         public ZipSource(string archive)
         {
             Location = archive;
+            var info = new FileInfo(archive);
+            length = info.Length;
+            modified = info.LastWriteTimeUtc;
             zip = OpenArchive(archive);
+            try { Index(); }
+            catch { zip.Dispose(); throw; }
+        }
+
+        void Index()
+        {
             var all = zip.Entries.Where(e => !string.IsNullOrEmpty(e.Name) && !Path.IsPathRooted(e.FullName) &&
                 !e.FullName.StartsWith("\\", StringComparison.Ordinal) && !e.FullName.Contains(':') &&
                 !Normalise(e.FullName).Split('/').Contains("..")).ToList();
@@ -173,6 +202,7 @@ namespace GoF2Remake.Modding
                         if (attempt > 0) Reopen();
                         bytes = ReadEntry(f, out crc);
                     }
+                    catch (ModFileException) { throw; }
                     catch (Exception e) when (e is InvalidDataException || e is IOException) { first ??= e; continue; }
                 }
                 // The CRC outside the gate, so the workers check in parallel. The inflater doesn't check it: a damaged
@@ -187,11 +217,19 @@ namespace GoF2Remake.Modding
         {
             if (!entries.TryGetValue(f, out var entry)) throw new ModFileException($"{f}: no longer in {Path.GetFileName(Location)}");
             crc = entry.Crc32;
+            if (entry.Length < 0 || entry.Length > 512L * 1024 * 1024)
+                throw new ModFileException($"{f}: invalid archive entry size ({entry.Length})");
             using var s = entry.Open();
-            using var m = entry.Length > 0 && entry.Length < int.MaxValue ? new MemoryStream((int)entry.Length) : new MemoryStream();
-            s.CopyTo(m);
-            if (m.Length != entry.Length) throw new InvalidDataException($"{m.Length} of {entry.Length} bytes");
-            return m.Length == m.Capacity ? m.GetBuffer() : m.ToArray();
+            var bytes = new byte[(int)entry.Length];
+            int offset = 0;
+            while (offset < bytes.Length)
+            {
+                int n = s.Read(bytes, offset, bytes.Length - offset);
+                if (n == 0) throw new InvalidDataException($"{offset} of {bytes.Length} bytes");
+                offset += n;
+            }
+            if (s.ReadByte() != -1) throw new InvalidDataException("More data than declared");
+            return bytes;
         }
 
         /// <summary>The archive opened again, the entries taken from the new one (under the gate).</summary>
@@ -199,12 +237,19 @@ namespace GoF2Remake.Modding
         {
             var fresh = OpenArchive(Location);
             var map = new Dictionary<string, ZipArchiveEntry>(StringComparer.OrdinalIgnoreCase);
-            foreach (var e in fresh.Entries)
+            try
             {
-                if (string.IsNullOrEmpty(e.Name)) continue;
-                string n = Normalise(e.FullName);
-                if (n.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) map[n.Substring(prefix.Length)] = e;
+                var info = new FileInfo(Location);
+                if (info.Length != length || info.LastWriteTimeUtc != modified)
+                    throw new ModFileException("The archive changed. Rescan the mods.");
+                foreach (var e in fresh.Entries)
+                {
+                    if (string.IsNullOrEmpty(e.Name)) continue;
+                    string n = Normalise(e.FullName);
+                    if (n.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) map[n.Substring(prefix.Length)] = e;
+                }
             }
+            catch { fresh.Dispose(); throw; }
             try { zip.Dispose(); } catch { }
             zip = fresh;
             entries.Clear();

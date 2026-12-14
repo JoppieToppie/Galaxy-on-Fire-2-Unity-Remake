@@ -64,7 +64,8 @@ namespace GoF2Remake.Tests
                 Assert.IsTrue(a.anim.IsPlaying("idle"));
                 Assert.AreEqual(WrapMode.Loop, a.anim["idle"].wrapMode);
                 Assert.AreEqual(WrapMode.Loop, a.anim["driftLoop"].wrapMode);
-                Assert.AreEqual(WrapMode.ClampForever, a.anim["driftStart"].wrapMode);
+                Assert.AreEqual(WrapMode.Once, a.anim["driftStart"].wrapMode);
+                Assert.AreEqual(WrapMode.Once, a.anim["driftEnd"].wrapMode);
 
                 a.SetDrift(true);
                 Assert.IsTrue(a.Drifting);

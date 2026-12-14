@@ -76,10 +76,11 @@ namespace GoF2Remake.Modding
         }
         /// <summary>A role's key part: "MetallicRoughness" alone for the factors (1, 1), so textures cached before the factors
         /// counted stay valid for them; else the factors too.</summary>
-        static string RoleKey(ModGlbImages.Role role, float metal, float rough) =>
-            role != ModGlbImages.Role.MetallicRoughness || (metal >= 1f && rough >= 1f) ? role.ToString()
-            : role + "@" + metal.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)
-                   + "," + rough.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+        internal static string RoleKey(ModGlbImages.Role role, float metal, float rough) =>
+            role != ModGlbImages.Role.MetallicRoughness || (metal == 1f && rough == 1f) ? role.ToString()
+            : role + "@" + metal.ToString("R", System.Globalization.CultureInfo.InvariantCulture)
+                   + "," + rough.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+        internal static string DecodeName(string hash) => hash + "_" + System.Guid.NewGuid().ToString("N");
         static string ImageKey(ModInfo mod, string hash, ModGlbImages.Role role, float metal, float rough) =>
             mod.Id + "|#image:" + hash + "|" + RoleKey(role, metal, rough) + (role == ModGlbImages.Role.Normal && NormalsInAlpha ? "|n" : "");
         /// <summary>A GLB's embedded image (ModGltf, ModGlbImages) as a texture for one role, made in the background once per
@@ -95,7 +96,7 @@ namespace GoF2Remake.Modding
             var remap = role == ModGlbImages.Role.MetallicRoughness ? Remap.MetallicRoughness
                       : role == ModGlbImages.Role.Normal && NormalsInAlpha ? Remap.NormalToAlpha : Remap.None;
             return Once(key, () => Decode(key, $"{mod.Id}:{hash.Substring(0, 8)} {roleKey}", mod.Id, null, hash + "|" + roleKey,
-                () => mod.LocalImage(hash + "_" + role, ext, bytes), linear, false, remap, metal, rough));
+                () => mod.LocalImage(DecodeName(hash), ext, bytes), linear, false, remap, metal, rough));
         }
         /// <summary>A texture PreloadImage made (null: none, or it couldn't be read).</summary>
         public static Texture2D Image(ModInfo mod, string hash, ModGlbImages.Role role, float metal = 1f, float rough = 1f)
@@ -108,14 +109,15 @@ namespace GoF2Remake.Modding
         {
             if (textures.ContainsKey(key)) return Task.CompletedTask;
             if (pending.TryGetValue(key, out var running)) return running;
-            var task = Run();
+            Task task = null;
+            task = Run();
             if (!task.IsCompleted) pending[key] = task;
             return task;
 
             async Task Run()
             {
                 try { await make(); }
-                finally { pending.Remove(key); }
+                finally { if (pending.TryGetValue(key, out var current) && current == task) pending.Remove(key); }
             }
         }
         /// <summary>Stores a made texture, unless the mods changed meanwhile (then it goes).</summary>
@@ -142,7 +144,7 @@ namespace GoF2Remake.Modding
             bool etc = !readable && !dxt && SystemInfo.SupportsTextureFormat(TextureFormat.ETC2_RGB) && SystemInfo.SupportsTextureFormat(TextureFormat.ETC2_RGBA8);
             bool encode = dxt || etc;
             var target = etc ? ModTextureEncoder.Target.Etc2 : ModTextureEncoder.Target.Dxt;
-            string kind = (dxt ? "dxt" : etc ? "etc2" : "gpu") + (remap == Remap.NormalToAlpha ? "-nrm" : remap == Remap.MetallicRoughness ? "-mr" : "");
+            string kind = (dxt ? "dxt" : etc ? "etc2" : "gpu") + (remap == Remap.NormalToAlpha ? "-nrm" : remap == Remap.MetallicRoughness ? "-mr2" : "");
             string cacheRoot = ModTextureCache.Root;   // persistentDataPath: main thread only
             string file = null, cacheFile = null;
             if (!readable)
@@ -161,18 +163,20 @@ namespace GoF2Remake.Modding
                         if (cacheFile != null) cached = ModTextureCache.Read(cacheFile);
                         return f;
                     });
+                    if (rev != revision || textures.ContainsKey(key)) return;
+                    if (cached != null)
+                    {
+                        await UploadTurn();
+                        if (rev != revision || textures.ContainsKey(key)) return;
+                        long upload = System.Diagnostics.Stopwatch.GetTimestamp();
+                        var entry = cached;
+                        cached = null;   // Make takes ownership, including on failure.
+                        var fromCache = ModTextureCache.Make(entry, name);
+                        Uploaded(upload);
+                        if (fromCache != null) { Store(key, fromCache, rev, wrap); return; }
+                    }
                 }
-                finally { cacheSlots.Release(); }
-                if (rev != revision || textures.ContainsKey(key)) { cached?.Dispose(); return; }
-                if (cached != null)
-                {
-                    await UploadTurn();
-                    if (rev != revision || textures.ContainsKey(key)) { cached.Dispose(); return; }
-                    long upload = System.Diagnostics.Stopwatch.GetTimestamp();
-                    var fromCache = ModTextureCache.Make(cached, name);
-                    Uploaded(upload);
-                    if (fromCache != null) { Store(key, fromCache, rev, wrap); return; }
-                }
+                finally { cached?.Dispose(); cacheSlots.Release(); }
             }
             var slots = DecodeSlots;
             await slots.WaitAsync();

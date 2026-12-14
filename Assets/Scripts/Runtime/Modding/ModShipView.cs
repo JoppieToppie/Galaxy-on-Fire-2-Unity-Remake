@@ -41,7 +41,7 @@ namespace GoF2Remake.Modding
             foreach (var key in new[] { "crosshairOffsetX", "crosshairOffsetY" })
             {
                 if (!(ModJson.Get(o, key) is JToken value)) continue;
-                if (!IsNumber(value) || float.IsNaN((float)value) || float.IsInfinity((float)value))
+                if (!IsNumber(value))
                     throw new ModJsonException($"{ModJson.Where(value, file)}: {key} must be a finite number");
                 if (Mathf.Abs((float)value) > MaxCrosshairOffset)
                     mod.Warnings.Add($"{ModJson.Where(value, file)}: {key} outside +/-{MaxCrosshairOffset} metres (clamped)");
@@ -175,7 +175,7 @@ namespace GoF2Remake.Modding
         /// <summary>A point in game units (position_engine's axes) in the ship model's frame in metres, like a mount.</summary>
         public static Vector3 ToLocal(Vector3 game, float metersPerUnit) => new Vector3(-game.x, game.y, game.z) * metersPerUnit;
 
-        static bool IsNumber(JToken t) => t != null && (t.Type == JTokenType.Integer || t.Type == JTokenType.Float);
+        static bool IsNumber(JToken t) => t != null && (t.Type == JTokenType.Integer || t.Type == JTokenType.Float) && float.IsFinite((float)t);
 
         static bool TryBoxes(JToken t, out List<(Vector3 centre, Vector3 size)> boxes)
         {

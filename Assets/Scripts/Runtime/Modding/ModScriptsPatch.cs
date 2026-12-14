@@ -123,7 +123,7 @@ namespace GoF2Remake.Modding
 
             /// <summary>ModScripts.RunCode: an event's Lua step in this mod's state. The code is a chunk whose argument is
             /// the "event" table: local event = ...</summary>
-            public bool RunCode(string code, string eventName, Func<string, double> value, Action<string, double> set, out double? result, out string error)
+            public bool RunCode(string code, string eventName, Func<string, double> value, Action<string, double> set, out double? result, out string error, bool mayWait)
             {
                 result = null;
                 error = null;
@@ -150,7 +150,7 @@ namespace GoF2Remake.Modding
                     set(name, v.Type == DataType.Boolean ? (v.Boolean ? 1 : 0) : a.AsType(1, "event.set", DataType.Number).Number);
                     return DynValue.Nil;
                 }, "event.set");
-                var r = Call(chunk, out bool ok, true, DynValue.NewTable(ev));
+                var r = Call(chunk, out bool ok, mayWait, DynValue.NewTable(ev));
                 if (!ok) { error = "its Lua step failed (the mod's script messages say why)"; return false; }
                 if (r.Type == DataType.Tuple) r = r.Tuple.Length > 0 ? r.Tuple[0] : DynValue.Nil;
                 if (r.Type == DataType.Number) result = r.Number;
@@ -206,7 +206,8 @@ namespace GoF2Remake.Modding
                     if (!isStatic) lua[1] = ToLua(self);
                     for (int i = 0; i < ps.Length; i++) lua[at + i] = usable[i] ? ToLua(args[i]) : DynValue.Nil;
 
-                    var result = Call(fn, out bool ok, false, lua);
+                    var result = InvokeLua(fn, out bool ok, false, lua, out _, () => thrown != null);
+                    thrown?.Throw();
                     object answer = null;
                     if (ok)
                     {
@@ -234,7 +235,6 @@ namespace GoF2Remake.Modding
                         Error($"game.patch {label}: taken out after {PatchFailures} errors in a row");
                         off();
                     }
-                    thrown?.Throw();
                     if (!called) return original(self, args);
                     for (int i = 0; i < ps.Length; i++) if (ScriptAccess.GoesBack(ps[i])) args[i] = lastArgs[i];
                     return lastResult;

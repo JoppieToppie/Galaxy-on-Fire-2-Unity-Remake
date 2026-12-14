@@ -34,13 +34,11 @@ namespace GoF2Remake.Modding
         public static bool AutoMountRecoveredEquipment { get; private set; } = true;
         public static bool RentalFillEmptySlotsOnly { get; private set; } = true;
 
-        static readonly Dictionary<string, List<int>> rentalLoadouts = new Dictionary<string, List<int>>();
+        static readonly Dictionary<int, List<int>> rentalLoadouts = new Dictionary<int, List<int>>();
 
         public static List<int> RentalLoadout(int ship)
         {
-            foreach (var pair in rentalLoadouts)
-                if ((int.TryParse(pair.Key, out int index) ? index : ModContent.ShipIndexOf(pair.Key)) == ship)
-                    return pair.Value;
+            if (rentalLoadouts.TryGetValue(ship, out var items)) return items;
             return new List<int> { 0, 50, 81, 68 };
         }
 
@@ -151,6 +149,7 @@ namespace GoF2Remake.Modding
             AutoMountRecoveredEquipment = true;
             RentalFillEmptySlotsOnly = true;
             rentalLoadouts.Clear();
+            bool cargoExplicit = false;
             warnedEmergencyShip = null;
             foreach (var mod in ModManager.Active)
             {
@@ -189,7 +188,8 @@ namespace GoF2Remake.Modding
                     EquipmentLossCount = Mathf.Clamp(ModJson.Int(options, "equipmentLossCount", EquipmentLossCount, File), 0, 100);
                     EquipmentLossChancePercent = Mathf.Clamp(ModJson.Int(options, "equipmentLossChancePercent", EquipmentLossChancePercent, File), 0, 100);
                     EquipmentRecoverySeconds = Mathf.Clamp(ModJson.Int(options, "equipmentRecoverySeconds", EquipmentRecoverySeconds, File), 0, 604800);
-                    CargoRecoverySeconds = Mathf.Clamp(ModJson.Int(options, "cargoRecoverySeconds", recovery, File), 0, 604800);
+                    CargoRecoverySeconds = Mathf.Clamp(ModJson.Int(options, "cargoRecoverySeconds", cargoExplicit ? CargoRecoverySeconds : recovery, File), 0, 604800);
+                    cargoExplicit |= ModJson.Has(options, "cargoRecoverySeconds");
                     RecoverCargoOnDeath = ModJson.Bool(options, "recoverCargoOnDeath", RecoverCargoOnDeath, File);
                     SecureZoneDeathPenalty = ModJson.Bool(options, "secureZoneDeathPenalty", SecureZoneDeathPenalty, File);
                     PirateSecureZoneDeathPenalty = ModJson.Bool(options, "pirateSecureZoneDeathPenalty", PirateSecureZoneDeathPenalty, File);
@@ -202,7 +202,8 @@ namespace GoF2Remake.Modding
                         {
                             var items = new List<int>();
                             foreach (var item in (JArray)row.Value) items.Add((int)item);
-                            rentalLoadouts[row.Name] = items;
+                            int index = int.TryParse(row.Name, out int number) ? number : ModContent.ShipIndexOf(row.Name);
+                            if (index >= 0) rentalLoadouts[index] = items;
                         }
                 }
                 catch (ModJsonException e) { Debug.LogWarning($"[{mod.Id}] {e.Message}"); }

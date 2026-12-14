@@ -102,8 +102,9 @@ namespace GoF2Remake.Modding
                 throw new ModJsonException($"{File}: unknown faction {reference}.");
             return race;
         }
-        static void ReadFleetRules(JObject options, ModInfo mod, Database db)
+        static System.Action ReadFleetRules(JObject options, ModInfo mod, Database db)
         {
+            System.Action apply = () => { };
             if (ModJson.Get(options, "warPairs") is JToken token)
             {
                 if (!(token is JArray list) || list.Count > 1024) throw new ModJsonException($"{File}: warPairs must be an array (max 1024).");
@@ -115,11 +116,12 @@ namespace GoF2Remake.Modding
                     if (a == b) throw new ModJsonException($"{File}: a faction cannot fight itself.");
                     parsed.Add((a,b));
                 }
-                if (!ModJson.Bool(options, "includeDefaultWars", true, File))
+                bool clear = !ModJson.Bool(options, "includeDefaultWars", true, File);
+                apply += () =>
                 {
-                    opponents.Clear();
-                }
-                foreach (var pair in parsed) Pair(pair.a, pair.b);
+                    if (clear) opponents.Clear();
+                    foreach (var pair in parsed) Pair(pair.a, pair.b);
+                };
             }
             if (ModJson.Get(options, "battleships") is JToken fleets)
             {
@@ -145,8 +147,9 @@ namespace GoF2Remake.Modding
                     }
                     parsed[race] = (chance, pool);
                 }
-                foreach (var entry in parsed) battleships[entry.Key] = entry.Value;
+                apply += () => { foreach (var entry in parsed) battleships[entry.Key] = entry.Value; };
             }
+            return apply;
         }
 
         // Default protected hubs. Additional core systems can be listed by active mods.
@@ -196,11 +199,11 @@ namespace GoF2Remake.Modding
                     var value = ModJson.Read(mod.Source, mod.Source.Exists(File) ? File : StagedFile);
                     if (value == null) continue;
                     if (!(value is JObject options)) throw new ModJsonException($"{File} must contain an object.");
-                    PirateMoveMin = Mathf.Clamp(ModJson.Int(options, "pirateMoveMin", PirateMoveMin, File), 60, 3600);
-                    PirateMoveMax = Mathf.Clamp(ModJson.Int(options, "pirateMoveMax", PirateMoveMax, File), PirateMoveMin, 7200);
-                    PirateEscapeSeconds = Mathf.Clamp(ModJson.Int(options, "pirateEscapeSeconds", PirateEscapeSeconds, File), 3, 120);
-                    PirateGuardCount = Mathf.Clamp(ModJson.Int(options, "pirateGuardCount", PirateGuardCount, File), 0, 24);
-                    PirateCapitalShip = ModJson.Int(options, "pirateCapitalShip", PirateCapitalShip, File);
+                    int nextPirateMoveMin = Mathf.Clamp(ModJson.Int(options, "pirateMoveMin", PirateMoveMin, File), 60, 3600);
+                    int nextPirateMoveMax = Mathf.Clamp(ModJson.Int(options, "pirateMoveMax", PirateMoveMax, File), nextPirateMoveMin, 7200);
+                    int nextPirateEscapeSeconds = Mathf.Clamp(ModJson.Int(options, "pirateEscapeSeconds", PirateEscapeSeconds, File), 3, 120);
+                    int nextPirateGuardCount = Mathf.Clamp(ModJson.Int(options, "pirateGuardCount", PirateGuardCount, File), 0, 24);
+                    int nextPirateCapitalShip = ModJson.Int(options, "pirateCapitalShip", PirateCapitalShip, File);
                     bool enabled = ModJson.Bool(options, "enabled", false, File);
                     bool blockRespawns = ModJson.Bool(options, "blockBattleRespawns", BlockBattleRespawns, File);
                     string music = BattleMusic;
@@ -227,8 +230,18 @@ namespace GoF2Remake.Modding
                     var frontlines = ReadSystems(options, "frontlineSystems", mod.Id);
                     var strategicSystems = ReadSystems(options, "strategicSystems", mod.Id);
                     var excluded = ReadSystems(options, "excludedSystems", mod.Id);
-                    if (enabled) ReadFleetRules(options, mod, db);
+                    int nextFormationSeparationKm = Mathf.Clamp(ModJson.Int(options, "formationSeparationKm", FormationSeparationKm, File), 20, 120);
+                    int nextFormationSpacingKm = Mathf.Clamp(ModJson.Int(options, "formationSpacingKm", FormationSpacingKm, File), 2, 12);
+                    int nextFormationDistanceKm = Mathf.Clamp(ModJson.Int(options, "formationDistanceKm", FormationDistanceKm, File), 40, 180);
+                    int nextFormationCapitalOffsetKm = Mathf.Clamp(ModJson.Int(options, "formationCapitalOffsetKm", FormationCapitalOffsetKm, File), 12, 80);
+                    var applyFleet = enabled ? ReadFleetRules(options, mod, db) : null;
                     ReadRewards(options, mod);
+                    applyFleet?.Invoke();
+                    PirateMoveMin = nextPirateMoveMin;
+                    PirateMoveMax = nextPirateMoveMax;
+                    PirateEscapeSeconds = nextPirateEscapeSeconds;
+                    PirateGuardCount = nextPirateGuardCount;
+                    PirateCapitalShip = nextPirateCapitalShip;
                     UnprotectedDefaultCores.UnionWith(unprotected);
                     ExtraCores.UnionWith(cores);
                     ExplicitFrontlines.UnionWith(frontlines);
@@ -245,10 +258,10 @@ namespace GoF2Remake.Modding
                     ShipsPerSide = ships;
                     IntervalSeconds = interval;
                     BattleSeconds = duration;
-                    FormationSeparationKm = Mathf.Clamp(ModJson.Int(options, "formationSeparationKm", FormationSeparationKm, File), 20, 120);
-                    FormationSpacingKm = Mathf.Clamp(ModJson.Int(options, "formationSpacingKm", FormationSpacingKm, File), 2, 12);
-                    FormationDistanceKm = Mathf.Clamp(ModJson.Int(options, "formationDistanceKm", FormationDistanceKm, File), 40, 180);
-                    FormationCapitalOffsetKm = Mathf.Clamp(ModJson.Int(options, "formationCapitalOffsetKm", FormationCapitalOffsetKm, File), 12, 80);
+                    FormationSeparationKm = nextFormationSeparationKm;
+                    FormationSpacingKm = nextFormationSpacingKm;
+                    FormationDistanceKm = nextFormationDistanceKm;
+                    FormationCapitalOffsetKm = nextFormationCapitalOffsetKm;
                     DoubleSidedDamageThresholdPercent = doubleSidedThreshold;
                 }
                 catch (ModJsonException e) { Debug.LogWarning($"[{mod.Id}] {e.Message}"); }
@@ -262,14 +275,16 @@ namespace GoF2Remake.Modding
             var token = ModJson.Get(options, "rewards");
             if (token == null) return;
             if (!(token is JObject root)) throw new ModJsonException($"{File}: rewards must be an object.");
-            if (root["default"] != null)
-                defaultReward = ReadReward(root["default"], defaultReward, mod.Id);
+            var nextDefault = root["default"] == null ? defaultReward : ReadReward(root["default"], defaultReward, mod.Id);
+            var parsed = new Dictionary<int, RewardSettings>(factionRewards);
             foreach (var prop in root.Properties())
             {
                 if (prop.Name == "default") continue;
                 int race = RaceRef(prop.Name, mod);
-                factionRewards[race] = ReadReward(prop.Value, RewardFor(race), mod.Id);
+                parsed[race] = ReadReward(prop.Value, parsed.TryGetValue(race, out var previous) ? previous : nextDefault, mod.Id);
             }
+            defaultReward = nextDefault;
+            foreach (var entry in parsed) factionRewards[entry.Key] = entry.Value;
         }
 
         static RewardSettings ReadReward(JToken token, RewardSettings fallback, string modId)

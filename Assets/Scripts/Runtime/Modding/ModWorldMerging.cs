@@ -50,6 +50,8 @@ namespace GoF2Remake.Modding
                 system.derelictFreighters = rule != null && ModJson.Bool(rule, "derelictFreighters", !vacant, LegacyPopulationFile);
         }
 
+        internal static bool CreatedStation(int index) => stationAt.TryGetValue(index, out var station) && station.applied;
+
         // ---- merging -------------------------------------------------------------------------------------------------
         /// <summary>ModContent.Apply: the active mods' systems and stations into the freshly read tables.</summary>
         public static void Apply(Database db)
@@ -65,7 +67,7 @@ namespace GoF2Remake.Modding
             modTrafficSystems.Clear(); noTrafficSystems.Clear(); systemAsteroids.Clear(); systemLocals.Clear(); systemRaiders.Clear(); systemPirateHeld.Clear(); systemPirateHideout.Clear(); systemNoKhador.Clear();
             if (systemAt.Count == 0 && stationAt.Count == 0 && missingSystems.Count == 0 && missingStations.Count == 0
                 && !ModManager.Active.Any(m => ModContent.Parse(m).systems.Count + ModContent.Parse(m).stations.Count > 0)) return;
-            var gates = new List<(int a, int b)>();
+            var gates = new List<(int a, int b, ModInfo owner)>();
             var gateStations = new Dictionary<int, string>();
             foreach (var mod in ModManager.Active)
             {
@@ -81,6 +83,7 @@ namespace GoF2Remake.Modding
                 }
                 foreach (var d in p.systems)
                 {
+                    d.applied = false;
                     try
                     {
                         var o = d.json;
@@ -152,7 +155,7 @@ namespace GoF2Remake.Modding
                         s.textureIndex = Mathf.Clamp(ModJson.Int(o, "sky", s.textureIndex, d.file), 0, 18);
                         foreach (var g in ModJson.Strings(o, "gates"))
                         {
-                            if (TryResolveSystem(g, out int other) && other != s.index) gates.Add((s.index, other));
+                            if (TryResolveSystem(g, out int other) && other != s.index) gates.Add((s.index, other, mod));
                             else Report(mod, $"{d.where}: gate to \"{g}\": no such system");
                         }
                         if (ModJson.Str(o, "gateStation") is string gs) gateStations[s.index] = gs;
@@ -180,8 +183,9 @@ namespace GoF2Remake.Modding
                             if (db.Assemblies.Find(a => a.name == gate.Assembly) == null)
                                 db.Assemblies.Add(new AssemblyData { name = gate.Assembly, pack = ModContent.Pack, category = "level", origin = "mod " + mod.Id });
                         }
-                        if (ModJson.Get(o, "sunColor") is JArray sc && sc.Count == 3)
+                        if (ModJson.Get(o, "sunColor") is JArray sc && sc.Count == 3 && sc.All(FiniteComponent))
                             sunColors[s.index] = new Color(Mathf.Clamp01((float)sc[0]), Mathf.Clamp01((float)sc[1]), Mathf.Clamp01((float)sc[2]));
+                        d.applied = true;
                     }
                     catch (ModJsonException e) { Report(mod, e.Message); }
                 }
@@ -190,6 +194,7 @@ namespace GoF2Remake.Modding
             {
                 foreach (var d in ModContent.Parse(mod).stations)
                 {
+                    d.applied = false;
                     try
                     {
                         var o = d.json;
@@ -210,6 +215,7 @@ namespace GoF2Remake.Modding
                             { Report(mod, $"{d.where}: the system {sd.name} has {MaxStationsPerSystem} stations already (the most a system can hold)"); continue; }
                             st = new StationData { index = index, system = sys, systemName = sd.name, techLevel = 1, textureIndex = 0 };
                             db.Stations.Add(st);
+                            d.applied = true;
                             if (mobileSpec == null) sd.stations.Add(index);
                             else { mobileSpec.mod = mod; mobileSpec.where = d.where; mobiles[index] = mobileSpec; }
                             int look = ModJson.Int(o, "looksLike", -1, d.file);
@@ -271,12 +277,17 @@ namespace GoF2Remake.Modding
                     catch (ModJsonException e) { Report(mod, e.Message); }
                 }
             }
+            ModUnlocks.Invalidate();
             // Gates both ways; a system with routes needs a gate station (its first station unless the entry names one).
-            foreach (var (a, b) in gates)
+            foreach (var (a, b, owner) in gates)
             {
                 var sa = db.Systems.Find(x => x.index == a);
                 var sb = db.Systems.Find(x => x.index == b);
-                if (sa == null || sb == null) continue;
+                if (sa == null || sb == null || sa.stations.Count == 0 || sb.stations.Count == 0)
+                {
+                    Report(owner, $"Gate {a} to {b} needs a station at both ends (ignored)");
+                    continue;
+                }
                 if (!sa.jumpRoutesTo.Contains(b)) sa.jumpRoutesTo.Add(b);
                 if (!sb.jumpRoutesTo.Contains(a)) sb.jumpRoutesTo.Add(a);
             }

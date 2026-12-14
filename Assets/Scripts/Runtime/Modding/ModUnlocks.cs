@@ -33,6 +33,8 @@ namespace GoF2Remake.Modding
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() { items.Clear(); ships.Clear(); systems.Clear(); systemsNow.Clear(); builtRevision = systemsFrame = -1; }
 
+        internal static void Invalidate() => builtRevision = -1;
+
         static void Build()
         {
             if (builtRevision == ModManager.Revision) return;
@@ -46,6 +48,7 @@ namespace GoF2Remake.Modding
                 var p = ModContent.Parse(mod);
                 foreach (var d in p.items)
                 {
+                    if (!d.applied) continue;
                     string c = ModJson.Str(d.json, "available");
                     if (string.IsNullOrWhiteSpace(c)) continue;
                     int i = d.key != null ? ModContent.ItemIndexOf(d.key) : ModContent.TryResolveItem(d.overrideRef, out int t) ? t : -1;
@@ -53,6 +56,7 @@ namespace GoF2Remake.Modding
                 }
                 foreach (var d in p.ships)
                 {
+                    if (!d.applied) continue;
                     string c = ModJson.Str(d.json, "available");
                     if (string.IsNullOrWhiteSpace(c)) continue;
                     int i = d.key != null ? ModContent.ShipIndexOf(d.key) : ModContent.TryResolveShip(d.overrideRef, out int t) ? t : -1;
@@ -60,6 +64,7 @@ namespace GoF2Remake.Modding
                 }
                 foreach (var d in p.systems)
                 {
+                    if (!d.applied) continue;
                     string c = ModJson.Str(d.json, "available");
                     if (string.IsNullOrWhiteSpace(c)) continue;
                     int i = d.key != null ? ModWorld.SystemIndexOf(d.key) : ModWorld.TryResolveSystem(d.overrideRef, out int t) ? t : -1;

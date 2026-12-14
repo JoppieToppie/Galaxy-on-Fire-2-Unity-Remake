@@ -75,6 +75,7 @@ namespace GoF2Remake.Modding
         /// <summary>After every frame's Update (ModScriptDriver.LateUpdate): "lateUpdate".</summary>
         public static void LateTick(float dt)
         {
+            Sync();
             if (vms.Count == 0) return;
             object[] args = null;   // built only when a script handles it
             for (int i = 0; i < vms.Count; i++)
@@ -136,19 +137,18 @@ namespace GoF2Remake.Modding
             readonly Dictionary<string, Texture2D> textures = new Dictionary<string, Texture2D>(StringComparer.OrdinalIgnoreCase);
             readonly List<LuaBehaviour> behaviours = new List<LuaBehaviour>();
             Table config;
-            int lastRoutine;
 
             public IEnumerable<string> CommandNames => commands.Keys;
 
             // ---- sequences ----
 
             /// <summary>A function called by the game stopped at a game.wait: it is kept and goes on later.</summary>
-            void Adopt(MoonSharp.Interpreter.Coroutine co, DynValue yielded)
+            int Adopt(MoonSharp.Interpreter.Coroutine co, DynValue yielded)
             {
                 var r = new Routine { co = co, id = nextId++ };
                 Park(r, yielded);
                 routines.Add(r);
-                lastRoutine = r.id;
+                return r.id;
             }
 
             static void Park(Routine r, DynValue yielded)
@@ -184,7 +184,7 @@ namespace GoF2Remake.Modding
                     {
                         var holds = Call(r.until, out bool ok, false);
                         if (!ok) { r.removed = true; continue; }
-                        if (holds.CastToBool()) Step(r);
+                        if (!r.removed && holds.CastToBool()) Step(r);
                     }
                     else if ((r.wait -= dt) <= 0f) Step(r);
                 }
@@ -220,11 +220,11 @@ namespace GoF2Remake.Modding
                 if (config == null) return;
                 try
                 {
-                    string json = MoonSharp.Interpreter.Serialization.Json.JsonTableConverter.TableToJson(config);
+                    string json = SerializeTable(config);
                     bool empty = string.IsNullOrEmpty(json) || json == "{}" || json == "[]";
                     if (ApprovedOverride != null) { if (empty) ConfigOverride.Remove(mod.Id); else ConfigOverride[mod.Id] = json; return; }
                     string key = ConfigKey + mod.Id;
-                    if (empty) { if (PlayerPrefs.HasKey(key)) PlayerPrefs.DeleteKey(key); }
+                    if (empty) { if (PlayerPrefs.HasKey(key)) { PlayerPrefs.DeleteKey(key); PlayerPrefs.Save(); } }
                     else if (PlayerPrefs.GetString(key, "") != json) { PlayerPrefs.SetString(key, json); PlayerPrefs.Save(); }
                 }
                 catch (Exception e) { Error("game.config can't be written: " + e.Message); }
@@ -315,9 +315,8 @@ namespace GoF2Remake.Modding
                 Fn(g, "run", a =>
                 {
                     var fn = a.AsType(0, "game.run", DataType.Function);
-                    lastRoutine = 0;
-                    Call(fn, out _, true, a.GetArray(1));
-                    return lastRoutine != 0 ? DynValue.NewNumber(lastRoutine) : DynValue.Nil;
+                    InvokeLua(fn, out _, true, a.GetArray(1), out int routine);
+                    return routine != 0 ? DynValue.NewNumber(routine) : DynValue.Nil;
                 });
 
                 // ---- any member ----
@@ -448,7 +447,8 @@ namespace GoF2Remake.Modding
                         lua[0] = self;
                         for (int i = 1; i < lua.Length; i++) lua[i] = ToLua(args[i - 1]);
                         Call(fn, out bool ok, lua);
-                        if (!ok && message != "destroyed" && ++b.Failures >= MaxFailures)
+                        if (ok) b.Failures = 0;
+                        else if (message != "destroyed" && ++b.Failures >= MaxFailures)
                         {
                             Error($"a behaviour's \"{message}\" failed {MaxFailures} times in a row: the behaviour was removed");
                             b.Detach();

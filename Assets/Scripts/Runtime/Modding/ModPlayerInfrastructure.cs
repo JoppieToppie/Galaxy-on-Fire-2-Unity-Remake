@@ -171,6 +171,7 @@ namespace GoF2Remake.Modding
             foreach (var mod in mods)
             {
                 if (!(ModContent.Parse(mod).playerInfrastructure is ModPlayerInfrastructure rules)) continue;
+                if (!rules.Enabled) continue;
                 current = rules;
                 currentRulesMod = mod;
                 minimumScales.Station = Math.Max(minimumScales.Station, rules.MinimumStationScale);

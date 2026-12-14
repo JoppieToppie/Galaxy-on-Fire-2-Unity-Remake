@@ -193,6 +193,7 @@ namespace GoF2Remake.Modding
         /// <summary>One entry of a mod's items.json.</summary>
         public class ItemDef
         {
+            internal bool applied;
             public ModInfo mod;
             public JObject json;
             public string where;            // "items.json line N", for messages
@@ -206,6 +207,7 @@ namespace GoF2Remake.Modding
         /// an existing one ("override": armor, cargo, price, priceDefault, slots, handling, race, hangarHeight).</summary>
         public class ShipDef
         {
+            internal bool applied;
             public ModInfo mod;
             public JObject json;
             public string where, localId, key, overrideRef, data;   // data: the entry as CustomShipData JSON (no texts / ids)
