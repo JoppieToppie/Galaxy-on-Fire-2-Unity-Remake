@@ -103,7 +103,7 @@ namespace GoF2Remake.UI
             DownloadBytes = ChangedBytes = 0;
             Directory.CreateDirectory(UpdateDir);
             // An earlier try for another version: its staged files are of no use; its chunks may be.
-            if (ReadState()?.version != Manifest.version && Directory.Exists(FilesDir)) Directory.Delete(FilesDir, true);
+            if (ReadState(UpdateDir)?.version != Manifest.version && Directory.Exists(FilesDir)) Directory.Delete(FilesDir, true);
             WriteState(false);
 
             var present = new List<PatchFile>();
@@ -332,9 +332,9 @@ namespace GoF2Remake.UI
         {
             var moves = new List<string>();
             foreach (var f in Changed) moves.Add(f.path);
-            string script = windows ? WindowsScript(pid, exeName, moves, Removing)
-                : mac ? MacScript(pid, InstallDir, moves, Removing, ExecPaths())
-                : LinuxScript(pid, exeName, moves, Removing, ExecPaths());
+            string script = windows ? WindowsScript(pid, exeName, moves, Removing, Manifest.removed)
+                : mac ? MacScript(pid, InstallDir, moves, Removing, ExecPaths(), Manifest.removed)
+                : LinuxScript(pid, exeName, moves, Removing, ExecPaths(), Manifest.removed);
             string path = Path.Combine(UpdateDir, windows ? "apply.cmd" : "apply.sh");
             File.WriteAllText(path, script, new UTF8Encoding(false));
             return path;
@@ -348,7 +348,7 @@ namespace GoF2Remake.UI
         }
 
         // Remove only empty directories in the way of a replacement, deepest first.
-        static List<string> BlockingDirectories(List<string> moves, List<string> removing, bool exact)
+        static List<string> BlockingDirectories(List<string> moves, IEnumerable<string> removing, bool exact)
         {
             var comparer = exact ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
             var targets = new HashSet<string>(moves, comparer);
@@ -369,14 +369,14 @@ namespace GoF2Remake.UI
             return list;
         }
 
-        static void ShellRemovals(StringBuilder sb, string root, List<string> moves, List<string> removing)
+        static void ShellRemovals(StringBuilder sb, string root, List<string> moves, List<string> removing, IEnumerable<string> obsolete = null)
         {
             foreach (var r in removing) sb.Append($"rm -f \"{root}/{r}\" || failed=1\n");
-            foreach (var dir in BlockingDirectories(moves, removing, root == ".."))
+            foreach (var dir in BlockingDirectories(moves, obsolete ?? removing, root == ".."))
                 sb.Append($"if [ -d \"{root}/{dir}\" ]; then rmdir \"{root}/{dir}\" || failed=1; fi\n");
         }
 
-        public static string WindowsScript(int pid, string exeName, List<string> moves, List<string> removing)
+        public static string WindowsScript(int pid, string exeName, List<string> moves, List<string> removing, IEnumerable<string> obsolete = null)
         {
             var sb = new StringBuilder();
             sb.Append("@echo off\r\n");
@@ -392,7 +392,7 @@ namespace GoF2Remake.UI
                 sb.Append($"if not exist \"..\\{path}\\\" del /f /q \"..\\{path}\" >nul 2>&1\r\n");
                 sb.Append($"if exist \"..\\{path}\" set failed=1\r\n");
             }
-            foreach (var dir in BlockingDirectories(moves, removing, false))
+            foreach (var dir in BlockingDirectories(moves, obsolete ?? removing, false))
                 sb.Append($"if exist \"..\\{dir.Replace('/', '\\')}\\\" rmdir \"..\\{dir.Replace('/', '\\')}\" >nul 2>&1\r\n");
             foreach (var m in moves)
             {
@@ -419,7 +419,7 @@ namespace GoF2Remake.UI
             return sb.ToString();
         }
 
-        public static string LinuxScript(int pid, string exeName, List<string> moves, List<string> removing, List<string> exec)
+        public static string LinuxScript(int pid, string exeName, List<string> moves, List<string> removing, List<string> exec, IEnumerable<string> obsolete = null)
         {
             var sb = new StringBuilder();
             sb.Append("#!/bin/sh\n");
@@ -429,9 +429,9 @@ namespace GoF2Remake.UI
             sb.Append("failed=0\n: >failed || exit 1\n");
             sb.Append("move() { mkdir -p \"$(dirname \"$2\")\" || { failed=1; return 1; }; [ ! -d \"$2\" ] || { failed=1; return 1; }; i=0; until mv -f \"$1\" \"$2\"; do i=$((i+1)); " +
                       "[ $i -ge 30 ] && { failed=1; return 1; }; sleep 1; done; }\n");
-            ShellRemovals(sb, "..", moves, removing);
+            ShellRemovals(sb, "..", moves, removing, obsolete);
             foreach (var m in moves) sb.Append($"move \"files/{m}\" \"../{m}\"\n");
-            foreach (var e in exec) sb.Append($"chmod +x \"../{e}\" || failed=1\n");
+            foreach (var e in exec) sb.Append($"[ -x \"../{e}\" ] || chmod +x \"../{e}\" || failed=1\n");
             sb.Append("[ $failed = 0 ] || exit 1\nrm -f failed\ncd .. || exit 1\n");
             sb.Append($"[ $failed = 0 ] && rm -rf \"{FolderName}\"\n");
             sb.Append($"[ \"$1\" = restart ] && nohup \"./{exeName}\" >/dev/null 2>&1 &\n");
@@ -443,7 +443,7 @@ namespace GoF2Remake.UI
         /// by its absolute path. After the moves the bundle is signed again ad hoc: the new files break its signature, and
         /// macOS refuses to open a bundle whose signature doesn't match ("damaged"). The download quarantine is cleared for
         /// the same reason, and "restart" opens the app through Launch Services. Untested on a Mac.</summary>
-        public static string MacScript(int pid, string app, List<string> moves, List<string> removing, List<string> exec)
+        public static string MacScript(int pid, string app, List<string> moves, List<string> removing, List<string> exec, IEnumerable<string> obsolete = null)
         {
             var sb = new StringBuilder();
             sb.Append("#!/bin/sh\n");
@@ -454,9 +454,9 @@ namespace GoF2Remake.UI
             sb.Append("failed=0\n: >failed || exit 1\n");
             sb.Append("move() { mkdir -p \"$(dirname \"$2\")\" || { failed=1; return 1; }; [ ! -d \"$2\" ] || { failed=1; return 1; }; i=0; until mv -f \"$1\" \"$2\"; do i=$((i+1)); " +
                       "[ $i -ge 30 ] && { failed=1; return 1; }; sleep 1; done; }\n");
-            ShellRemovals(sb, "$APP", moves, removing);
+            ShellRemovals(sb, "$APP", moves, removing, obsolete);
             foreach (var m in moves) sb.Append($"move \"files/{m}\" \"$APP/{m}\"\n");
-            foreach (var e in exec) sb.Append($"chmod +x \"$APP/{e}\" || failed=1\n");
+            foreach (var e in exec) sb.Append($"[ -x \"$APP/{e}\" ] || chmod +x \"$APP/{e}\" || failed=1\n");
             sb.Append("[ $failed = 0 ] || exit 1\ncodesign --force --deep --sign - \"$APP\" >/dev/null 2>codesign.log || failed=1\n");
             sb.Append("[ $failed = 0 ] || exit 1\n");
             sb.Append("xattr -dr com.apple.quarantine \"$APP\" 2>/dev/null\n");
@@ -472,11 +472,20 @@ namespace GoF2Remake.UI
 
         // ---- state ----------------------------------------------------------------------------------------------------
 
-        State ReadState()
+        public static string FailedTarget(string dir, string runningVersion)
+        {
+            if (!File.Exists(Path.Combine(dir, "failed"))) return null;
+            var state = ReadState(dir);
+            if (state == null || state.apk || !Version.TryParse(state.version, out var target) ||
+                !Version.TryParse(runningVersion, out var running) || target < running) return null;
+            return state.version;
+        }
+
+        static State ReadState(string dir)
         {
             try
             {
-                string p = Path.Combine(UpdateDir, StateFile);
+                string p = Path.Combine(dir, StateFile);
                 return File.Exists(p) ? UnityEngine.JsonUtility.FromJson<State>(File.ReadAllText(p)) : null;
             }
             catch (Exception) { return null; }

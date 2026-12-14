@@ -32,6 +32,7 @@ namespace GoF2Remake.UI
         public int format = CurrentFormat;
         /// <summary>The build's version (Application.version, yyyy.MM.dd.HHmm).</summary>
         public string version;
+        public string releaseTag;   // may differ from the build date
         /// <summary>"Windows", "Linux", "macOS" or "Android", as in the release files' names.</summary>
         public string platform;
         /// <summary>Where the pack files are: a URL ending in '/' (ReleaseDownloads).</summary>

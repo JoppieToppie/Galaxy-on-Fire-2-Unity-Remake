@@ -163,8 +163,12 @@ namespace GoF2Remake.UI
             foreach (var (_, m) in History(history))
             {
                 if (m.packBase?.TrimEnd('/') != packBase.TrimEnd('/')) continue;
+                // Only the pack's own confirmed manifest knows its current offsets after a rebuild.
+                string tag = !string.IsNullOrEmpty(m.releaseTag) ? m.releaseTag : m.version?.Length >= 10 ? TagOf(m.version) : null;
+                if (tag == null) continue;
+                string own = PatchManifest.PackRef(m.platform, tag);
                 foreach (var c in m.chunks)
-                    if (c != null && c.pack >= 0 && c.pack < m.packs.Length && m.packs[c.pack] != newPack && !known.ContainsKey(c.id))
+                    if (c != null && c.pack >= 0 && c.pack < m.packs.Length && m.packs[c.pack] == own && own != newPack && !known.ContainsKey(c.id))
                         known[c.id] = (m.packs[c.pack], c.offset, c.packed);
             }
             return known;
@@ -295,6 +299,7 @@ namespace GoF2Remake.UI
             var manifest = new PatchManifest
             {
                 version = build.Version,
+                releaseTag = tag,
                 platform = build.Platform,
                 packBase = packBase,
                 packs = packs.ToArray(),
@@ -343,28 +348,36 @@ namespace GoF2Remake.UI
 
         /// <summary>Adds a release's manifest (as downloaded from GitHub) to the history, named by its own platform and
         /// version. False when it isn't one.</summary>
-        public static bool AddToHistory(string history, string json)
+        public static bool AddToHistory(string history, string json, string publishedTag = null)
         {
             PatchManifest m;
             try { m = UnityEngine.JsonUtility.FromJson<PatchManifest>(json); }
             catch (Exception) { return false; }
             if (m == null || !PatchManifest.IsSafeName(m.platform) || !PatchManifest.IsSafeName(m.version) ||
                 m.Problem(null) != null) return false;
+            string tag = publishedTag ?? (!string.IsNullOrEmpty(m.releaseTag) ? m.releaseTag : m.version.Length >= 10 ? TagOf(m.version) : null);
+            if (!PatchManifest.IsSafeName(tag) || (!string.IsNullOrEmpty(m.releaseTag) && m.releaseTag != tag)) return false;
+            m.releaseTag = tag;
             Directory.CreateDirectory(history);
             string target = Path.Combine(history, HistoryName(m.platform, m.version));
-            File.WriteAllText(target + ".part", json);
-            File.Move(target + ".part", target, true);
-            // A confirmed rebuild of the same release supersedes the previous offsets of its pack.
-            if (m.version.Length >= 10)
+            string pack = PatchManifest.PackRef(m.platform, tag);
+            var superseded = new List<string>();
+            var removed = new SortedSet<string>(m.removed ?? Array.Empty<string>(), StringComparer.Ordinal);
+            var current = new HashSet<string>(m.files.Select(f => f.path),
+                m.platform == "Linux" ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase);
+            // The confirmed inventory replaces this tag's offsets, but older installs still need cleanup.
+            foreach (var (file, old) in History(history))
             {
-                string tag = TagOf(m.version);
-                string pack = PatchManifest.PackRef(m.platform, tag);
-                if (m.packs.Contains(pack))
-                    foreach (var (file, old) in History(history))
-                        if (old.platform == m.platform && old.packBase == m.packBase && old.packs.Contains(pack) &&
-                            old.version?.StartsWith(tag + ".", StringComparison.Ordinal) == true && string.CompareOrdinal(old.version, m.version) < 0)
-                            File.Delete(file);
+                if (old.platform != m.platform || old.packBase?.TrimEnd('/') != m.packBase?.TrimEnd('/')) continue;
+                if (old.releaseTag != tag && !(string.IsNullOrEmpty(old.releaseTag) && old.packs.Contains(pack))) continue;
+                if (old.files != null) foreach (var f in old.files) if (!current.Contains(f.path)) removed.Add(f.path);
+                if (old.removed != null) foreach (var r in old.removed) if (!current.Contains(r)) removed.Add(r);
+                if (file != target) superseded.Add(file);
             }
+            m.removed = removed.ToArray();
+            File.WriteAllText(target + ".part", UnityEngine.JsonUtility.ToJson(m));
+            File.Move(target + ".part", target, true);
+            foreach (var file in superseded) File.Delete(file);
             return true;
         }
 

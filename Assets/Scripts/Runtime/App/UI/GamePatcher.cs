@@ -319,6 +319,11 @@ namespace GoF2Remake.UI
             if (problem != null) { Fail("manifest: " + problem); yield break; }
 
             State = Phase.Scanning;
+            if (UpdateCheck.RepairTarget != null && manifest.version != UpdateCheck.RepairTarget)
+            {
+                Fail("The release changed since the failed update. Expected build " + UpdateCheck.RepairTarget + ".");
+                yield break;
+            }
             var install = NewInstall(manifest);
             var token = cancel.Token;
             var scan = Task.Run(() => install.Scan(token));

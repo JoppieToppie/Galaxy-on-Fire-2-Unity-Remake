@@ -138,6 +138,18 @@ namespace GoF2Remake.Tests
             Assert.AreEqual(expected, g.Ore, .01f);
         }
 
+        [TestCase(33.3333f)]
+        [TestCase(16.6667f)]
+        public void FractionalFramesExcludeExpiry(float dt)
+        {
+            var s = new NpcDeviceState(new NpcDeviceSpec { kind = NpcDeviceSpec.Kind.Cloud, durationMs = 4800f, bombEveryMs = 1200f });
+            var v = new NpcDeviceState.View { playerNear = true };
+            Assert.IsTrue(s.Step(1f, v, 0f, out _));
+            int count = s.DueBombs;
+            while (s.Active) { s.Step(dt, v, 0f, out _); count += s.DueBombs; }
+            Assert.AreEqual(4, count);
+        }
+
         [Test]
         public void LastIntervalCountsBeforeExpiry()
         {
@@ -196,7 +208,7 @@ namespace GoF2Remake.Tests
 
         string History => Path.Combine(Sandbox, "history");
 
-        PatchPublish.Result Publish(string version, string name = "Guide.txt", string text = "same", string origin = "https://example.invalid/a/")
+        PatchPublish.Result Publish(string version, string name = "Guide.txt", string text = "same", string origin = "https://example.invalid/a/", string tag = null)
         {
             string file = Path.Combine(Sandbox, "input");
             File.WriteAllText(file, text);
@@ -205,7 +217,43 @@ namespace GoF2Remake.Tests
                 Platform = "Windows", Version = version, Dir = Sandbox,
                 Files = new List<(string rel, string full)> { (name, file) },
             };
-            return PatchPublish.Run(build, History, Path.Combine(Sandbox, "output"), packBase: origin);
+            return PatchPublish.Run(build, History, Path.Combine(Sandbox, "output"), tag: tag, packBase: origin);
+        }
+
+        [Test]
+        public void RebuildUsesPublicationTagAndRetainsCleanupHistory()
+        {
+            const string tag = "2026.11.05";
+            var first = Publish("2026.11.04.0900", "old.txt", tag: tag);
+            Assert.IsTrue(PatchPublish.AddToHistory(History, File.ReadAllText(first.ManifestPath)));
+            var replacement = Publish("2026.11.04.1300", "new.txt", "changed", tag: tag);
+            Assert.IsTrue(PatchPublish.AddToHistory(History, File.ReadAllText(replacement.ManifestPath)));
+            var later = Publish("2026.11.06.0900");
+            Assert.AreEqual(1, later.NewChunks);
+            CollectionAssert.AreEquivalent(new[] { "old.txt", "new.txt" }, later.Manifest.removed);
+        }
+
+        [Test]
+        public void FailedTargetCannotDowngradeRunningBuild()
+        {
+            File.WriteAllText(Path.Combine(Sandbox, "failed"), "");
+            File.WriteAllText(Path.Combine(Sandbox, "state.json"), "{\"version\":\"2026.11.04.1300\"}");
+            Assert.IsNull(PatchInstall.FailedTarget(Sandbox, "2026.11.04.1500"));
+            Assert.AreEqual("2026.11.04.1300", PatchInstall.FailedTarget(Sandbox, "2026.11.04.0900"));
+        }
+
+        [Test]
+        public void RetryRemovesNestedDirectoriesWithoutDeletingMissingFiles()
+        {
+            var moves = new List<string> { "node" };
+            var empty = new List<string>();
+            var old = new[] { "node/sub/old.bin" };
+            string linux = PatchInstall.LinuxScript(1, "game", moves, empty, new List<string> { "game" }, old);
+            StringAssert.Contains("rmdir \"../node/sub\"", linux);
+            StringAssert.Contains("[ -x \"../game\" ] || chmod", linux);
+            StringAssert.DoesNotContain("old.bin", linux);
+            StringAssert.Contains("node\\sub", PatchInstall.WindowsScript(1, "game", moves, empty, old));
+            StringAssert.Contains("node/sub", PatchInstall.MacScript(1, "game", moves, empty, empty, old));
         }
 
         [Test]
