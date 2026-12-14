@@ -23,6 +23,7 @@ namespace GoF2Remake.Flight
         static readonly List<Target> spheres = new List<Target>();
         static readonly Stack<List<Target>> pool = new Stack<List<Target>>();
         static int builtFrame = -1;
+        internal static void Invalidate() => builtFrame = -1;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()

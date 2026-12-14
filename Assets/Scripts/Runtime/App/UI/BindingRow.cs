@@ -150,6 +150,7 @@ namespace GoF2Remake.UI
 
         void Listen(int slot)
         {
+            if (listening >= 0) return;
             if (!Usable(slot) && row.HasSlot(BindSlot.Pad)) slot = selected = (int)BindSlot.Pad;   // Enter / A on the row
             if (!row.HasSlot((BindSlot)slot) || !Usable(slot)) return;
             listening = slot;

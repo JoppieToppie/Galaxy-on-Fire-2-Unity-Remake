@@ -56,7 +56,13 @@ namespace GoF2Remake.Flight
         /// <summary>Multiplayer: pulled in, but the host hasn't confirmed this player's claim yet: it waits at the ship.</summary>
         [System.NonSerialized] public bool captureBlocked;
         /// <summary>Multiplayer: the local tractor beam started pulling it (the claim goes to the host).</summary>
-        [System.NonSerialized] public System.Action PullStarted;
+        [System.NonSerialized] public System.Action PullStarted, PullCancelled;
+
+        public void CancelPull()
+        {
+            pulled = false;
+            PullCancelled?.Invoke();
+        }
         /// <summary>A mirror of another game's crate (NetCrate): it neither drifts nor expires by itself.</summary>
         [System.NonSerialized] public bool remote;
         /// <summary>Remake: stays until emptied, no 60 s expiry (an orbit's wreck field, a stash: World.WreckField).</summary>

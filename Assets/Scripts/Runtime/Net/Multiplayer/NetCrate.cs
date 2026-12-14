@@ -255,6 +255,7 @@ namespace GoF2Remake.Multiplayer
             NetOrbit.Current.Register(this, crate);
             WriteData();
             crate.PullStarted = () => ClaimRpc();
+            crate.PullCancelled = CancelPull;
             if (crate.pulled) ClaimRpc();   // the owner's beam (an auto tractor) had it before the spawn
         }
 
@@ -285,7 +286,7 @@ namespace GoF2Remake.Multiplayer
         {
             if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong who = rpc.Receive.SenderClientId;
-            if (NetRateLimit.Allow(who, NetRateLimit.Kind.Claim) && claimant.Value == who) claimant.Value = NoClaim;
+            if (claimant.Value == who) claimant.Value = NoClaim;
         }
 
         /// <summary>The claimant's capture: the owner's crate is gone (and with it everyone's).</summary>
@@ -327,6 +328,7 @@ namespace GoF2Remake.Multiplayer
             crate.model = model;
             RefreshCopy();
             crate.PullStarted = () => ClaimRpc();
+            crate.PullCancelled = CancelPull;
             crate.CapturedHere = ReportCapture;
             smoothing.Snap();
             ApplyClaim(NetworkManager.LocalClientId);   // the claim rules from the first frame (an auto tractor grabs at once)
@@ -399,6 +401,13 @@ namespace GoF2Remake.Multiplayer
             crate.claimedByOther = outsider || otherClaims;
             // The owner's own crate: only another player's claim holds it back (its capture needs no confirmation).
             crate.captureBlocked = outsider || (IsOwner && !IsBountyDrop ? otherClaims : claimant.Value != me);
+        }
+
+        // Ordered on this object after ClaimRpc, even if the claim has not reached this client yet.
+        void CancelPull()
+        {
+            wasPulling = false;
+            if (IsSpawned) ReleaseRpc();
         }
 
         /// <summary>This player's beam let go of it without capturing it: the claim goes back.</summary>

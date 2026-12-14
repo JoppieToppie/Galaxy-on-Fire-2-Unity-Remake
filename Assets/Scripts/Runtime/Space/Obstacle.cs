@@ -196,11 +196,12 @@ namespace GoF2Remake.Flight
             var d = rotates ? baseRotation * (Quaternion.Inverse(transform.rotation) * dir) : dir;
             foreach (var v in volumes)
             {
-                if (v.Contains(p0))
+                float entry = v.RayEntry(p0, d);
+                if (entry == 0f || v.Contains(p0))
                 {
                     if (Vector3.Dot(d, OutwardNormal(v, p0)) < -0.1f) return true;
                 }
-                else if (v.RayEntry(p0, d) < float.MaxValue) return true;
+                else if (entry < float.MaxValue) return true;
             }
             return false;
         }

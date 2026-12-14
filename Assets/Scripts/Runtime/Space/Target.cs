@@ -28,6 +28,7 @@ namespace GoF2Remake.Flight
 
         public void HoldMiningRadius(bool held)
         {
+            float previous = radius;
             if (held)
             {
                 if (radius > 0f) radiusBeforeMining = radius;
@@ -37,6 +38,12 @@ namespace GoF2Remake.Flight
             {
                 if (radius == 0f) radius = radiusBeforeMining;
                 radiusBeforeMining = 0f;
+            }
+            if (radius != previous)
+            {
+                broadFrame = -1;
+                TargetGrid.Invalidate();
+                Gun.InvalidateRocks();
             }
         }
         public float maxHp = 100f;

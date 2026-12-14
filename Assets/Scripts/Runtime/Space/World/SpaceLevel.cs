@@ -565,7 +565,7 @@ namespace GoF2Remake.World
             // Docking at the story's objects (PlayerEgo::dockToDockingPoint): locked through Navigation.
             Docking = Player.gameObject.AddComponent<ObjectDocking>();
             Docking.Setup(db, Player, chase, Weapons);
-            Docking.CampaignControlsShip = () => Campaign != null && Campaign.Cutscene;
+            Docking.CampaignControlsShip = () => Campaign != null && !Campaign.Follower && Campaign.Cutscene;
             if (FreeLook != null)
                 FreeLook.Blocked = () => Cutscene || !LaunchCameraOver || (Mining != null && Mining.State != Mining.Phase.Idle)
                                          // the approach is an autopilot leg; docked (not hacking) free look is the view (#132)

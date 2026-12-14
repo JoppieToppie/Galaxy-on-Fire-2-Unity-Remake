@@ -179,6 +179,29 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void SweptContactUsesEntryPoint()
+        {
+            using var scope = new SettingsScope<bool>(() => Settings.BombArming, v => Settings.BombArming = v);
+            Settings.BombArming = false;
+            var gun = Shot(Gun.Kind.Nuke);
+            float contact = -1;
+            gun.Ignited += point => contact = point.z;
+            Assert.IsTrue(gun.Inject(Vector3.zero, Vector3.forward, Vector3.up, 1000));
+            gun.Update(30, new[] { Ship(10) }, null);
+            Assert.AreEqual(8f, contact, 0.001f);
+        }
+
+        [Test]
+        public void MiningRadiusRestoresBroadSphereWithinFrame()
+        {
+            var rock = Ship(0);
+            rock.HoldMiningRadius(true);
+            float held = rock.BroadSphere(123, out _);
+            rock.HoldMiningRadius(false);
+            Assert.Greater(rock.BroadSphere(123, out _), held);
+        }
+
+        [Test]
         public void SweptCubeCatchesCrossing()
         {
             var gun = Shot();
@@ -327,6 +350,17 @@ namespace GoF2Remake.Tests
             Assert.IsTrue(checkedBlock);
             Assert.IsFalse(nav.LeavingInterstellar);
             Assert.IsNull(nav.RunPlanet);
+        }
+
+        [Test]
+        public void SurfaceRaysOnlyEnterInward()
+        {
+            var o = Make().AddComponent<Obstacle>();
+            o.volumes.Add(CollisionVolume.Box(Vector3.zero, Vector3.one));
+            o.volumes.Add(CollisionVolume.Sphere(Vector3.zero, 1f));
+            Assert.IsFalse(o.RayInto(Vector3.right, Vector3.right));
+            Assert.IsFalse(o.RayInto(Vector3.right, Vector3.up));
+            Assert.IsTrue(o.RayInto(Vector3.right, Vector3.left));
         }
 
         [Test]
