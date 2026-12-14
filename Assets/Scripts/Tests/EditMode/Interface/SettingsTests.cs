@@ -781,7 +781,7 @@ namespace GoF2Remake.Tests
         {
             // #163: Android's 100 % is drawn at 94 % (URP's render-scale-1 path left part of the screen black), MSAA as picked.
             Assert.AreEqual(Bootstrap.AndroidFullScale, Bootstrap.AppliedRenderScale(1f, true, false));
-            Assert.GreaterOrEqual(Mathf.Abs(1f - Bootstrap.AppliedRenderScale(1f, true, false)), 0.05f);
+            Assert.LessOrEqual(Bootstrap.AppliedRenderScale(1f, true, false), 0.95f);
             Assert.AreEqual(1, Bootstrap.AppliedMsaa(1, 1f, true, false));
             Assert.AreEqual(1.25f, Bootstrap.AppliedRenderScale(1.25f, true, false));
             // The player's own MSAA, other scales, other platforms: as picked.
@@ -820,10 +820,11 @@ namespace GoF2Remake.Tests
         [Test]
         public void AndroidUnderATemporalUpscalerDrawsOneHundredPercentFarEnoughBelowItForUrp()
         {
-            Assert.AreEqual(1, Bootstrap.AppliedMsaa(1, 1f, true, true));   // temporal upscalers need MSAA off
+            Assert.AreEqual(1, Bootstrap.AppliedMsaa(4, 1f, true, true));
+            Assert.AreEqual(1, Bootstrap.AppliedMsaa(8, 1f, false, true));   // temporal upscalers need MSAA off
             Assert.AreEqual(Bootstrap.AndroidFullScale, Bootstrap.AppliedRenderScale(1f, true, true));
             // URP's kRenderScaleThreshold: closer than 0.05 to 1 is rendered as 1.
-            Assert.GreaterOrEqual(Mathf.Abs(1f - Bootstrap.AppliedRenderScale(1f, true, true)), 0.05f);
+            Assert.LessOrEqual(Bootstrap.AppliedRenderScale(1f, true, true), 0.95f);
             Assert.AreEqual(0.9f, Bootstrap.AppliedRenderScale(0.9f, true, true));
         }
 
@@ -956,7 +957,7 @@ namespace GoF2Remake.Tests
         [Test]
         public void TheResetGroupsDontOverlap()
         {
-            var groups = new[] { Settings.SoundKeys, Settings.GraphicsKeys, Settings.ControlsKeys, Settings.GameplayKeys, Settings.CosmeticsKeys, Settings.LanguageKeys };
+            var groups = new[] { Settings.SoundKeys, Settings.GraphicsKeys, Settings.ControlsKeys, Settings.GameplayKeys, Settings.CosmeticsKeys, Settings.ToolsKeys, Settings.AccessibilityKeys, Settings.LanguageKeys };
             var all = groups.SelectMany(g => g).ToList();
             Assert.AreEqual(all.Count, all.Distinct().Count(), "a key in two tabs: " + string.Join(", ", all.GroupBy(k => k).Where(g => g.Count() > 1).Select(g => g.Key)));
             CollectionAssert.DoesNotContain(all, "language", "the text language isn't reset");

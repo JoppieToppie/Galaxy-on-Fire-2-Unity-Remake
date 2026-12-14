@@ -88,7 +88,7 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
-        public void DefaultsBypassRulesConsentAndKeepBothRemakeLabelsAfterRefresh()
+        public void DefaultsBypassRulesConsentAndShowRemakeGameplayAfterRefresh()
         {
             using (new DataUiTestKit.PrefsSnapshot())
             using (new SettingsScope<bool>(() => Cheats.Unlocked, v => Cheats.Unlocked = v))
@@ -106,6 +106,8 @@ namespace GoF2Remake.Tests
                     Assert.IsFalse(view.RulesPromptOpen);
                     view.Activate(view.ResetAllButton);
                     view.RefreshTexts();
+                    var field = view.NavItems().Single(e => view.RowOf(e)?.def.id == "gameplayExperience");
+                    Assert.AreEqual(1, ((ChoiceRow)field).Index);
                     Assert.IsFalse(GameRulesAccess.Confirmed, "reset does not grant access to custom rules");
                     Assert.IsFalse(view.RulesPromptOpen);
                     Assert.AreEqual(1, Settings.CurrentScopedExperience(true));

@@ -116,7 +116,8 @@ namespace GoF2Remake.Tests
 
             public void Dispose()
             {
-                if (wasLoaded && previous != Localization.Language) Use(previous);
+                if (!wasLoaded) CallStatic(typeof(Localization), "Forget");
+                else if (previous != Localization.Language) Use(previous);
             }
         }
 
@@ -347,7 +348,7 @@ namespace GoF2Remake.Tests
                         case 'r': sb.Append('\r'); break;
                         case 't': sb.Append('\t'); break;
                         case 'u':
-                            if (i + 4 > s.Length || !int.TryParse(s.Substring(i, 4), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out int u))
+                            if (i + 4 > s.Length || !int.TryParse(s.Substring(i, 4), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out int u))
                                 throw Error("bad \\u escape");
                             sb.Append((char)u);
                             i += 4;

@@ -136,16 +136,36 @@ namespace GoF2Remake.Tests
             Assert.That(Get<int>(drag, "pointerId"), Is.EqualTo(-1));
         }
 
-        [Test]
-        public void ListRowsStillAllowDragScrolling()
+        [UnityEngine.TestTools.UnityTest]
+        public System.Collections.IEnumerator ListRowsStillAllowDragScrolling()
         {
-            var scroll = new ScrollView();
-            var row = new Button();
-            scroll.Add(row);
-            var drag = new DragScroll(scroll);
-            using var e = Pointer<PointerDownEvent>(1, 0, row);
-            Call(drag, "OnDown", e);
-            Assert.That(Get<int>(drag, "pointerId"), Is.EqualTo(PointerId.mousePointerId));
+            var window = ScriptableObject.CreateInstance<FocusWindow>();
+            try
+            {
+                window.Show();
+                var scroll = new ScrollView();
+                scroll.style.height = 100;
+                scroll.contentViewport.style.height = 100;
+                scroll.contentViewport.style.flexShrink = 0;
+                scroll.contentContainer.style.height = 500;
+                scroll.contentContainer.style.flexShrink = 0;
+                var row = new Button();
+                row.style.height = 500;
+                row.style.flexShrink = 0;
+                scroll.Add(row);
+                window.rootVisualElement.Add(scroll);
+                for (int i = 0; i < 30 && !(scroll.verticalScroller.highValue > 0); i++) yield return null;
+                Assert.Greater(scroll.verticalScroller.highValue, 0f);
+                var drag = new DragScroll(scroll);
+                using var down = Pointer<PointerDownEvent>(1, 0, row);
+                Call(drag, "OnDown", down);
+                Assert.That(Get<int>(drag, "pointerId"), Is.EqualTo(PointerId.mousePointerId));
+                using var move = Pointer<PointerMoveEvent>(1, -1, row);
+                typeof(PointerEventBase<PointerMoveEvent>).GetProperty("position").SetValue(move, new Vector3(100f, 50f));
+                Call(drag, "OnMove", move);
+                Assert.AreEqual(50f, scroll.scrollOffset.y, 0.1f);
+            }
+            finally { window.Close(); }
         }
 
         [Test]

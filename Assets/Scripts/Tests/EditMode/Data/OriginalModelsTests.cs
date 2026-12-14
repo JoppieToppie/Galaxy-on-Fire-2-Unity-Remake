@@ -20,15 +20,23 @@ namespace GoF2Remake.Tests
         static string Cache => Environment.GetEnvironmentVariable("GOF2_ORIGINAL_CACHE")
             ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "GOF2UnityRemakeMods", "aeitest", "cache_android");
 
+        string previousRoot;
+
         [SetUp]
         public void UseTheConvertedCopy()
         {
+            // Preserve a null override. Root itself resolves the temporary sandbox path.
+            previousRoot = (string)typeof(GameContent).GetField("root", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).GetValue(null);
             if (!File.Exists(Path.Combine(Cache, "_manifest.tsv"))) Assert.Ignore("no converted copy of the game at " + Cache);
             GameContent.Root = Cache;
         }
 
         [TearDown]
-        public void Back() => GameContent.Root = null;
+        public void Back()
+        {
+            GameContent.Root = previousRoot;
+            GameContent.Refresh();
+        }
 
         [TestCase("Models/main/ships/battleship_terran.fbx")]
         [TestCase("Models/main/ships/ship_001_terran.fbx")]

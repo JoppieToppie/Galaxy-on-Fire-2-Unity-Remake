@@ -574,8 +574,7 @@ namespace GoF2Remake.UI
             if (selected != null && selected.kind == RowKind.ShopItem)
             {
                 holdTotal = direction < 0 ? hangar.CargoOf(selected.item)
-                          : hangar.MaxLoad > hangar.Load ? Mathf.Min(hangar.StockOf(selected.item), hangar.MaxLoad - hangar.Load)
-                          : hangar.StockOf(selected.item);   // players' request: a full hold, the original's overfilling at a station, held too
+                          : hangar.HeldBuyUnits(selected.item);
                 if (!holdBatch) { hangar.BeginBatch(); holdBatch = true; }
             }
             else if (selected != null && selected.kind == RowKind.Ingredient)

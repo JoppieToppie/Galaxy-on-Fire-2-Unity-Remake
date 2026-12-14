@@ -196,7 +196,7 @@ namespace GoF2Remake
         /// <summary>The MSAA samples URP gets for the ones picked (after the temporal upscalers' 1): as picked, at most 4x on
         /// phones ('mobile': 8x is a tile-based GPU's worst case, and many don't support it). (Android's 100 % with MSAA off
         /// got 2x from 2026.10.24 until AppliedRenderScale took over, #163.)</summary>
-        public static int AppliedMsaa(int picked, float pickedScale, bool mobile, bool temporal) => mobile ? Mathf.Min(picked, 4) : picked;
+        public static int AppliedMsaa(int picked, float pickedScale, bool mobile, bool temporal) => temporal ? 1 : mobile ? Mathf.Min(picked, 4) : picked;
 
         // ---- upscaler ----------------------------------------------------------------------------------------
 
@@ -219,7 +219,7 @@ namespace GoF2Remake
             // STP, DLSS and FSR 2+ are temporal: URP's temporal anti-aliasing path, which needs MSAA off
             // (UniversalCameraData.IsTemporalAAEnabled). Only set when it changes (a change can rebuild render targets).
             bool temporal = IsTemporal(upscaler);
-            int msaa = AppliedMsaa(temporal ? 1 : Settings.Msaa > 0 ? Settings.Msaa : defaultMsaa, PickedRenderScale, Application.isMobilePlatform, temporal);
+            int msaa = AppliedMsaa(Settings.Msaa > 0 ? Settings.Msaa : defaultMsaa, PickedRenderScale, Application.isMobilePlatform, temporal);
             if (urp.msaaSampleCount != msaa) urp.msaaSampleCount = msaa;
             // The Post-process AA option (SMAA / FXAA / off) on the screen cameras; after the MSAA and the upscaler, which
             // decide whether the station camera can take TAA.

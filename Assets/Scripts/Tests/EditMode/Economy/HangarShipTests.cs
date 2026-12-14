@@ -257,6 +257,7 @@ namespace GoF2Remake.Tests
                 Assert.IsTrue(h.UseStored(0));
                 CollectionAssert.AreEqual(new[] { 82, 86, 37 }, Items(Session.Equipment), "the story item first, then the stored hull's");
                 Assert.AreEqual(12, AmountMounted(37));
+                Assert.AreEqual(6, Session.KaamoShips[0].equipment.Find(e => e.item == 36).amount);
                 CollectionAssert.AreEqual(new[] { 2, 2, 36, 54, 59, 73 }, Items(Session.KaamoShips[0].equipment));
                 Assert.IsEmpty(Session.KaamoItems);
             }

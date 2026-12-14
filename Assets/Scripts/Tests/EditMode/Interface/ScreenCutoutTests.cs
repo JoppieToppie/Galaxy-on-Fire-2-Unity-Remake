@@ -49,13 +49,13 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
-        public void ChangingTheOptionLaysTheScreensOutAgain()
+        public void ChangingTheOptionBumpsTheLayoutRevision()
         {
             using var cutout = new SettingsScope<int>(() => Settings.ScreenCutout, v => Settings.ScreenCutout = v);
             Settings.ScreenCutout = Settings.ScreenCutoutClear;
             int clear = UiLayout.Revision;
             Settings.ScreenCutout = Settings.ScreenCutoutFull;
-            Assert.AreNotEqual(clear, UiLayout.Revision, "UiLayout.Revision follows the option, so every screen re-applies its insets");
+            Assert.AreNotEqual(clear, UiLayout.Revision, "UiLayout.Revision follows the option");
             Settings.ScreenCutout = 7;
             Assert.AreEqual(Settings.ScreenCutoutFull, Settings.ScreenCutout, "clamped");
             CollectionAssert.Contains(Settings.GraphicsKeys, "screenCutout");

@@ -63,12 +63,12 @@ namespace GoF2Remake.Tests
             {
                 Settings.ShopByCategory = true;
                 var h = Dis(54, 1, 67, 1, 206, 1, 225, 1);   // Fluxed Matter Shield, Rhoda Blackhole, Gamma Shield II, Particle Shield
-                var sorted = h.ShopItems();
-                Assert.AreEqual(sorted.IndexOf(54) + 1, sorted.IndexOf(225));
                 var original = h.Stock.items.ConvertAll(x => x.item);
-                h.ShopItems();
+                var sorted = h.ShopItems();
                 CollectionAssert.AreEqual(original, h.Stock.items.ConvertAll(x => x.item));
+                Assert.AreEqual(sorted.IndexOf(54) + 1, sorted.IndexOf(225));
                 CollectionAssert.AreEqual(sorted, h.ShopItems());
+                CollectionAssert.AreEqual(original, h.Stock.items.ConvertAll(x => x.item));
             }
         }
 
@@ -260,20 +260,26 @@ namespace GoF2Remake.Tests
         [Test]
         public void SellAllAndBuyAllRespectHoldAndCredits()
         {
-            // the remake's Buy all: units one by one while the hold has room and the credits reach (HangarWindow.TradeAll);
-            // the hangar side only refuses on stock / credits, so the limit is on the caller: here the credits run out first
             var h = Dis(122, 50);
+            Session.Cargo.Clear();
+            Assert.Greater(h.MaxLoad - h.Load, 1);
+            Shop.AddToCargo(122, h.MaxLoad - h.Load - 1);
+            Assert.AreEqual(1, h.HeldBuyUnits(122));
+            Shop.AddToCargo(122, 1);
+            Assert.AreEqual(50, h.HeldBuyUnits(122), "a full hold at the press allows overfilling");
+            Session.Cargo.Clear();
             int price = h.PriceOf(122);   // a price depends on the item's place in the station's lists
             Session.Credits = price * 3 + 100;
-            int bought = 0;
-            while (h.Buy(122, out _) == Hangar.Result.Ok) bought++;
-            Assert.AreEqual(3, bought);
+            for (int i = 0; i < 3; i++) Assert.AreEqual(Hangar.Result.Ok, h.Buy(122, out _));
+            Assert.AreNotEqual(Hangar.Result.Ok, h.Buy(122, out _));
             Assert.AreEqual(100, Session.Credits);
-            int sold = 0;
             h.BeginBatch();
-            while (h.Sell(122) == Hangar.Result.Ok) sold++;
-            h.EndBatch();
-            Assert.AreEqual(3, sold);
+            try
+            {
+                for (int i = 0; i < 3; i++) Assert.AreEqual(Hangar.Result.Ok, h.Sell(122));
+                Assert.AreNotEqual(Hangar.Result.Ok, h.Sell(122));
+            }
+            finally { h.EndBatch(); }
             Assert.AreEqual(100 + 3 * price, Session.Credits);
             Assert.AreEqual(50, h.StockOf(122));
         }

@@ -28,7 +28,8 @@ namespace GoF2Remake.EditorTools
         {
             if (!GameContent.Installed) { Debug.LogError("GoF2: Runtime Shader Templates needs a converted copy (GOF2_ORIGINAL_CACHE, or the data folder's Original)"); return false; }
             var byKey = new SortedDictionary<string, Material>(System.StringComparer.Ordinal);
-            foreach (var m in OriginalContent.EveryMaterial())
+            using var temporary = new OriginalContent.TemporaryMaterials();
+            foreach (var m in OriginalContent.EveryMaterial(temporary))
             {
                 string key = OriginalContent.VariantKey(m);
                 if (key != null && !byKey.ContainsKey(key)) byKey[key] = m;

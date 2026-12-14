@@ -74,6 +74,15 @@ namespace GoF2Remake.Tests
             var first = branches[0];
             var middle = (JObject)first["else"][0];
             var repair = branches[1];
+            Assert.IsTrue(repair["then"].OfType<JObject>().Any(step => (string)step["type"] == "heal"), "the repair branch heals");
+            static List<JObject> Ships(JToken steps) => steps.OfType<JObject>()
+                .Where(step => (string)step["type"] == "fight")
+                .SelectMany(step => step["ships"].OfType<JObject>()).ToList();
+            var scouts = Ships(first["then"]);
+            var flagship = Ships(middle["else"]);
+            Assert.IsNotEmpty(scouts);
+            Assert.IsTrue(flagship.Any(step => step["ship"] != null && scouts.All(s => !JToken.DeepEquals(s["ship"], step["ship"]))),
+                "the final wave must spawn a ship distinct from the scouts");
             var weak = new List<int>(); var strong = new List<int>(); var boss = new List<int>(); var healed = new List<int>();
             var run = Run("wait 3600");
             for (int wave = 1; wave <= 5; wave++)

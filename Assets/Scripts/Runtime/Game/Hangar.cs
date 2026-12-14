@@ -156,6 +156,13 @@ namespace GoF2Remake.Data
 
         /// <summary>Item::isSaleable: story items (Gunant's Drill, the Alien Remains...) can't be sold or demounted (323).</summary>
         public static bool IsSaleable(int item) => !Session.Unsaleable.Contains(item);
+        /// <summary>Held BUY counts the whole stock if the hold is already full at the press.</summary>
+        public int HeldBuyUnits(int item)
+        {
+            int room = MaxLoad - Load;
+            return room > 0 ? System.Math.Min(StockOf(item), room) : StockOf(item);
+        }
+
         public int StockOf(int item) => Stock.items.Where(s => s.item == item).Sum(s => s.amount);
         public int CargoOf(int item) => Session.Cargo.Where(s => s.item == item).Sum(s => s.amount);
         public bool IsMounted(int item) => Session.Equipment.Any(e => e.item == item);

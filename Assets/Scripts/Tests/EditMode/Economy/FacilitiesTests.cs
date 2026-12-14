@@ -160,10 +160,11 @@ namespace GoF2Remake.Tests
             Assert.IsTrue(Facilities.Buy(db, st.index, choices[2]));
             Assert.AreEqual(choices[2], Facilities.At(st.index).item);
             Assert.AreEqual(new List<int> { choices[2] }, Facilities.Choices(db, st.index), "built: its product alone");
-            var other = db.Stations.Find(s => s.index != st.index && Facilities.Offered(db, s.index) && Facilities.Product(db, s.index) >= 0);
+            var other = db.Stations.Find(s => s.index != st.index && Facilities.Offered(db, s.index) && Facilities.Choices(db, s.index).Count >= 2);
+            int first = Facilities.Choices(db, other.index)[0];
             Afford(db, other.index);
             Assert.IsTrue(Facilities.Buy(db, other.index, 999999));
-            Assert.AreEqual(Facilities.Choices(db, other.index)[0], Facilities.At(other.index).item, "something not offered: its first");
+            Assert.AreEqual(first, Facilities.At(other.index).item, "something not offered: its first");
         }
 
         [Test]
@@ -290,8 +291,13 @@ namespace GoF2Remake.Tests
             Session.FacilitySlots = 1;
             Session.Credits = 10;
             Session.Cargo = new List<ItemStack>();
+            var goods = Facilities.Materials(db, st, 1);
+            Assert.IsNotEmpty(goods);
+            foreach (var (item, tons) in goods) Shop.AddToCargo(item, tons);
+            var before = Session.Cargo.ConvertAll(s => (s.item, s.amount));
             Assert.IsNotNull(Facilities.Refusal(db, st));
             Assert.False(Facilities.Buy(db, st));
+            foreach (var (item, amount) in before) Assert.AreEqual(amount, Shop.CargoOf(item));
             Assert.AreEqual(10, Session.Credits);
             Assert.IsNull(Facilities.At(st));
         }

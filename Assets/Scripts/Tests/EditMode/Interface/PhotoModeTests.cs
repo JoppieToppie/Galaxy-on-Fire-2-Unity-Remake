@@ -75,18 +75,23 @@ namespace GoF2Remake.Tests
         [Test]
         public void ResetPutsTheLookBack()
         {
-            PhotoSettings.DefaultFov = 50f;
-            PhotoSettings.Fov = 20f;
-            PhotoSettings.Roll = 30f;
-            PhotoSettings.Vignette = 0.5f;
-            PhotoSettings.Dof = PhotoSettings.DofMode.Manual;
-            PhotoSettings.Frame = 3;
-            PhotoSettings.Reset();
-            Assert.AreEqual(50f, PhotoSettings.Fov);
-            Assert.AreEqual(0f, PhotoSettings.Roll);
-            Assert.AreEqual(0f, PhotoSettings.Vignette);
-            Assert.AreEqual(PhotoSettings.DofMode.Game, PhotoSettings.Dof);
-            Assert.AreEqual(0, PhotoSettings.Frame);
+            float savedDefault = PhotoSettings.DefaultFov;
+            try
+            {
+                PhotoSettings.DefaultFov = 50f;
+                PhotoSettings.Fov = 20f;
+                PhotoSettings.Roll = 30f;
+                PhotoSettings.Vignette = 0.5f;
+                PhotoSettings.Dof = PhotoSettings.DofMode.Manual;
+                PhotoSettings.Frame = 3;
+                PhotoSettings.Reset();
+                Assert.AreEqual(50f, PhotoSettings.Fov);
+                Assert.AreEqual(0f, PhotoSettings.Roll);
+                Assert.AreEqual(0f, PhotoSettings.Vignette);
+                Assert.AreEqual(PhotoSettings.DofMode.Game, PhotoSettings.Dof);
+                Assert.AreEqual(0, PhotoSettings.Frame);
+            }
+            finally { PhotoSettings.DefaultFov = savedDefault; PhotoSettings.Reset(); }
         }
 
         [Test]
@@ -361,7 +366,10 @@ namespace GoF2Remake.Tests
             PhotoSettings.Shadows = 20f; PhotoSettings.Highlights = -20f; PhotoSettings.Fade = 0.3f; PhotoSettings.Hue = 90f;
             PhotoSettings.Reset();
             Assert.AreEqual(PhotoSettings.LookMode.None, PhotoSettings.Look);
-            Assert.AreEqual(0f, PhotoSettings.Shadows + PhotoSettings.Highlights + PhotoSettings.Fade + PhotoSettings.Hue);
+            Assert.AreEqual(0f, PhotoSettings.Shadows);
+            Assert.AreEqual(0f, PhotoSettings.Highlights);
+            Assert.AreEqual(0f, PhotoSettings.Fade);
+            Assert.AreEqual(0f, PhotoSettings.Hue);
         }
 
         [Test]
