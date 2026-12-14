@@ -137,6 +137,7 @@ public final class ClipEncoder {
                     src.clear();
                     src.limit(ySize * 2);
                     in.put(src);
+                    src.clear();
                     for (int i = 0; i < cSize; i++) {
                         in.putShort(src.getShort((ySize + i) * 2));
                         in.putShort(src.getShort((ySize + cSize + i) * 2));
@@ -232,8 +233,16 @@ public final class ClipEncoder {
     public static int dropped() { synchronized (lock) { return dropped; } }
 
     private static void endStream(MediaCodec codec, long timeUs) {
-        int index = codec.dequeueInputBuffer(100000);
-        if (index >= 0) codec.queueInputBuffer(index, 0, 0, timeUs, MediaCodec.BUFFER_FLAG_END_OF_STREAM);
+        long deadline = System.nanoTime() + 2000000000L;
+        do {
+            int index = codec.dequeueInputBuffer(10000);
+            if (index >= 0) {
+                codec.queueInputBuffer(index, 0, 0, timeUs, MediaCodec.BUFFER_FLAG_END_OF_STREAM);
+                return;
+            }
+            drain(codec, codec == video, false);
+        } while (System.nanoTime() < deadline);
+        android.util.Log.w("ClipEncoder", "Timed out queuing encoder EOS");
     }
 
     /** The encoded output so far into the muxer (or 'pending' until it starts); 'toEnd': until the end of the stream. */
@@ -243,7 +252,11 @@ public final class ClipEncoder {
         while (true) {
             int index = codec.dequeueOutputBuffer(info, toEnd ? 10000 : 0);
             if (index == MediaCodec.INFO_TRY_AGAIN_LATER) {
-                if (!toEnd || ++idle > 200) return;   // (2 s without output at the end: give up on the rest)
+                if (!toEnd) return;
+                if (++idle > 200) {
+                    android.util.Log.w("ClipEncoder", "Timed out waiting for encoder EOS");
+                    return;
+                }
                 continue;
             }
             if (index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
@@ -296,8 +309,10 @@ public final class ClipEncoder {
     }
 
     private static void releaseAll() {
-        try { if (video != null) { video.stop(); video.release(); } } catch (Exception ignored) {}
-        try { if (audio != null) { audio.stop(); audio.release(); } } catch (Exception ignored) {}
+        try { if (video != null) video.stop(); } catch (Exception ignored) {}
+        try { if (video != null) video.release(); } catch (Exception ignored) {}
+        try { if (audio != null) audio.stop(); } catch (Exception ignored) {}
+        try { if (audio != null) audio.release(); } catch (Exception ignored) {}
         try { if (muxer != null) muxer.release(); } catch (Exception ignored) {}
         video = audio = null;
         muxer = null;

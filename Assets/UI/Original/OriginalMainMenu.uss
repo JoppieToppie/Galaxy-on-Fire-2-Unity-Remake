@@ -67,7 +67,7 @@
 /* Phones keep a finger-sized bar. */
 .ui-style-original.layout-phone .menu-screen .main-buttons .menu-button,
 .ui-style-original .layout-phone .menu-screen .main-buttons .menu-button {
-    min-height: 44px;
+    min-height: 64px;
     margin-bottom: 0;
 }
 

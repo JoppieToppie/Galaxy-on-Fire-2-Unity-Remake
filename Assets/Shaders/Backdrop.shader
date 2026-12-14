@@ -76,13 +76,14 @@ Shader "GoF2/Backdrop"
                 // middle saturates and the streak vanishes into it, keeping the star's colours along its length. In linear
                 // HDR the sum kept growing, a line brighter than the sun through it. _SunInStreak maps this texel onto the
                 // sun's own quad; the streak adds per channel at most what the sun leaves below 1 there.
+                half3 streak = (t.rgb + _Tint.rgb) * _Color.rgb * lerp(1.0, _CoreGlow, core);
                 if (_SunInStreak.x > 0)
                 {
                     float2 su = float2(0.5 + (i.uv.x - 0.5) / _SunInStreak.x, 0.5 + (i.uv.y - 0.5) * _SunInStreak.y);
                     half3 sunHere = all(su > 0.0) && all(su < 1.0) ? SAMPLE_TEXTURE2D_LOD(_MainTex, sampler_MainTex, su, 0).rgb : half3(0, 0, 0);
-                    t.rgb = min(t.rgb, max(1.0 - sunHere, 0.0));
+                    streak = min(streak, max(1.0 - sunHere, 0.0));
                 }
-                return half4((t.rgb + _Tint.rgb) * _Color.rgb * lerp(1.0, _CoreGlow, core), t.a * _Color.a);
+                return half4(streak, t.a * _Color.a);
             }
             ENDHLSL
         }

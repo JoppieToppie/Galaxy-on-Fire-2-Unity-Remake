@@ -92,7 +92,7 @@ Shader "GoF2/KhadorFx"
                     o.extra.x = length(_WorldSpaceCameraPos - world);
                 #elif defined(_SPRITE)
                     float3 right = UNITY_MATRIX_I_V._m00_m10_m20, up = UNITY_MATRIX_I_V._m01_m11_m21;
-                    world += (right * i.positionOS.x * _Stretch + up * i.positionOS.y) * _Size;
+                    world = TransformObjectToWorld(float3(0, 0, 0)) + (right * i.positionOS.x * _Stretch + up * i.positionOS.y) * _Size;
                 #elif defined(_SPARKS)
                     float age = saturate((_Seconds - i.uv2.x) / i.uv2.y);
                     float seen = _Seconds > i.uv2.x && age < 1.0 ? 1.0 : 0.0;

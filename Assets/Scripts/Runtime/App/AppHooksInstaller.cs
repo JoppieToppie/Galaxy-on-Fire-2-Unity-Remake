@@ -47,9 +47,7 @@ namespace GoF2Remake
             UiHooks.FlightMessage = text =>
             {
                 var hud = Object.FindAnyObjectByType<FlightHud>();
-                if (hud == null) return false;
-                hud.ShowMessage(text);
-                return true;
+                return hud != null && hud.ShowMessage(text);
             };
             UiHooks.StationToast = text =>
             {

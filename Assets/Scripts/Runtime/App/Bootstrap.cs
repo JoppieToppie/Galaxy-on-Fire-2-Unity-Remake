@@ -554,6 +554,7 @@ namespace GoF2Remake
             bool available;
             try { available = HDROutputSettings.main != null && HDROutputSettings.main.available; }
             catch (System.Exception) { return; }
+            if (!available || !HDROutputSettings.main.HDRModeChangeRequested) hdrRequested = -1;
             bool active = available && (hdrRequested >= 0 ? hdrRequested == 1 : HDROutputSettings.main.active);
             // A display Unity can't switch at runtime (an older phone: the 2026.11.21 build stayed in HDR on a OnePlus 7T,
             // untonemapped and very dark) keeps the HDR it started in, so it gets the tonemapping too.
@@ -628,6 +629,7 @@ namespace GoF2Remake
             foreach (var v in Object.FindObjectsByType<Volume>(FindObjectsInactive.Exclude))
             {
                 if (!v.isGlobal || v.sharedProfile == null) continue;
+                if (v == hdrVolume) continue;
                 var p = v.profile;
                 if (p.TryGet(out Bloom bloom))
                 {

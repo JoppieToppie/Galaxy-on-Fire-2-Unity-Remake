@@ -129,11 +129,12 @@ namespace GoF2Remake.UI
         /// showing or waiting isn't queued again (remake: a repeated event would hold the queue up for a minute). Remake:
         /// a transient kind (a cargo scan, a target notice, a cargo gain) replaces another at once (HudMessageQueue).</summary>
         /// <param name="colour">Hud::drawEventQueue colours: 0 white, 1 red (255, 42, 0), 2 green (0, 237, 0), 3 orange (255, 128, 0).</param>
-        public void ShowMessage(string text, int colour = 0, HudMessageKind kind = HudMessageKind.Normal)
+        public bool ShowMessage(string text, int colour = 0, HudMessageKind kind = HudMessageKind.Normal)
         {
-            if (messages == null) return;
+            if (messages == null) return false;
             messageQueue.Post(text, colour, kind, Time.time);
             UpdateMessages();
+            return true;
         }
 
         void UpdateMessages()

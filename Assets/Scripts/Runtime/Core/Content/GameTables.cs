@@ -200,9 +200,11 @@ namespace GoF2Remake.Data
                     for (int k = 0; k < Math.Min(ing.Count, qty.Count); k++)
                         bp.Add(new JsonObj { { "item", ing[k] }, { "name", Txt(1274 + ing[k]) }, { "amount", qty[k] } });
                     var raw = new JsonObj();
+                    int ty = A(1);
+                    if (ty < 0 || ty >= Types.Length) throw new FormatException($"item {idx}: type {ty}");
                     foreach (var k in keys) raw.Add(k.ToString(CultureInfo.InvariantCulture), a[k]);
                     list.Add(new JsonObj { { "index", idx }, { "name", Txt(1274 + idx) }, { "description", Txt(1041 + idx) },
-                        { "type", Types[A(1)] }, { "category", Txt(221 + A(2)) }, { "categoryId", A(2) }, { "techLevel", A(3) },
+                        { "type", Types[ty] }, { "category", Txt(221 + A(2)) }, { "categoryId", A(2) }, { "techLevel", A(3) },
                         { "occurrence", A(6) }, { "minPrice", A(7) }, { "maxPrice", A(8) }, { "lowestPriceSystem", A(4) },
                         { "highestPriceSystem", A(5) }, { "stats", stats }, { "blueprint", bp }, { "rawAttributes", raw }, { "statList", statList } });
                     var sk = keys.OrderBy(k => k).ToList();

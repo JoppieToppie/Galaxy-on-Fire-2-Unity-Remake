@@ -172,15 +172,16 @@ Shader "GoF2/ChorusPlanet"
                 bool water = _CPFlags.x > 0.5, clouds = _CPFlags.y > 0.5, macroNormal = _CPFlags.z > 0.5, threshold = _CPFlags.w > 0.5;
                 float2 uvT = uv0 * float2(2.0 * _CPTiling.x, _CPTiling.x) + float2(-time * _CPTiling.w, 0.0);
                 float2 tT = float2(2.0 * _CPTiling.x, _CPTiling.x);
+                float2 macroScale = float2(tT.x != 0.0 ? round(tT.x * _CPTiling.y) / tT.x : 0.0, _CPTiling.y);
                 float3 nT = UnpackXY(Tex(TEXTURE2D_ARGS(_CPTerrainNormal, sampler_CPTerrainNormal), uvT, tT));
                 float3 n6 = float3(nT.xy * _CPNormal.x, nT.z);
-                float hM = Tex(TEXTURE2D_ARGS(_CPMacroHeight, sampler_CPTerrainNormal), uvT * _CPTiling.y, tT * _CPTiling.y).r;
+                float hM = Tex(TEXTURE2D_ARGS(_CPMacroHeight, sampler_CPTerrainNormal), uvT * macroScale, tT * macroScale).r;
                 float hT = Tex(TEXTURE2D_ARGS(_CPTerrainHeight, sampler_CPTerrainNormal), uvT, tT).r;
                 float m = saturate((hM - _CPNormal.z) * _CPNormal.w);
                 float3 n = n6;
                 if (macroNormal)
                 {
-                    float3 nM = UnpackXY(Tex(TEXTURE2D_ARGS(_CPMacroNormal, sampler_CPTerrainNormal), uvT * _CPTiling.y, tT * _CPTiling.y));
+                    float3 nM = UnpackXY(Tex(TEXTURE2D_ARGS(_CPMacroNormal, sampler_CPTerrainNormal), uvT * macroScale, tT * macroScale));
                     n = lerp(n6, float3(nM.xy * _CPNormal.y, nM.z), m);
                 }
                 // the height: "Macro As Height Treshold" (the macro map above the threshold), else the two blended by strength

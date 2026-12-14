@@ -282,3 +282,29 @@
 }
 
 /* The screens' own classes: Assets/UI/Original/Original<Screen>.uss (imported after this sheet by GoF2Theme.tss). */
+
+.ui-style-original.ui-high-contrast {
+    --gof-panel: rgb(0, 0, 0);
+    --gof-text-dim: rgba(232, 244, 250, 0.95);
+    --gof-text-disabled: rgba(216, 236, 247, 0.6);
+    --gof-line: rgba(62, 200, 255, 0.7);
+    --gof-cyan-soft: rgba(62, 200, 255, 0.85);
+    --gof-cyan-faint: rgba(62, 200, 255, 0.28);
+}
+
+.ui-style-original.ui-high-contrast .panel,
+.ui-style-original.ui-high-contrast .options-panel,
+.ui-style-original.ui-high-contrast .system-menu,
+.ui-style-original.ui-high-contrast .pause-panel,
+.ui-style-original.ui-high-contrast .hangar-window,
+.ui-style-original.ui-high-contrast .missions-window,
+.ui-style-original.ui-high-contrast .status-window,
+.ui-style-original.ui-high-contrast .dialog,
+.ui-style-original.ui-high-contrast .lounge-row,
+.ui-style-original.ui-high-contrast .hint,
+.ui-style-original.ui-high-contrast .station-menu-button,
+.ui-style-original.ui-high-contrast .chat-window,
+.ui-style-original.ui-high-contrast .mpw-window {
+    background-image: none;
+    background-color: rgb(0, 0, 0);
+}

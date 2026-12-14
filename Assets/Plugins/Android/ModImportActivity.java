@@ -46,15 +46,29 @@ public class ModImportActivity extends Activity {
         resultPath = null;
         resultName = null;
         error = null;
+        targetFolder = null;
         saveSource = source;
         saveName = name;
         from.startActivity(new Intent(from, ModImportActivity.class));
     }
 
     @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putString("targetFolder", targetFolder);
+        out.putString("saveSource", saveSource);
+        out.putString("saveName", saveName);
+    }
+
+    @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
-        if (saved != null) return;   // recreated (a turned screen): the picker's result still comes here
+        if (saved != null) {
+            targetFolder = saved.getString("targetFolder");
+            saveSource = saved.getString("saveSource");
+            saveName = saved.getString("saveName");
+            return;
+        }
         Intent pick = new Intent(saveSource != null ? Intent.ACTION_CREATE_DOCUMENT : Intent.ACTION_OPEN_DOCUMENT);
         pick.addCategory(Intent.CATEGORY_OPENABLE);
         if (saveSource != null) {
@@ -78,6 +92,7 @@ public class ModImportActivity extends Activity {
             finish();
             return;
         }
+        if (targetFolder == null && saveSource == null) { fail("the import was interrupted"); return; }
         // Copied before finishing: the read permission on the picked document belongs to this activity.
         new Thread(new Runnable() {
             public void run() {

@@ -42,7 +42,7 @@ Shader "Hidden/GoF2/PhotoBlur"
             {
                 float2 at = uv + t * float2((i & 1) ? 1.0 : -1.0, (i & 2) ? 1.0 : -1.0);
                 float w = Weight(at);
-                sum += float4(SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, at).rgb * w, w);
+                sum += float4(SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_PointClamp, at).rgb * w, w);
             }
             return sum * 0.25;
         }

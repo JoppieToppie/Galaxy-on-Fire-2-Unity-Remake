@@ -1,7 +1,7 @@
 // WebAdmin.cs
 // Remake-only: a small web page for running a dedicated server (DedicatedServer started with -web): the server's status,
 // the players (kick, bans, roles), the bans, the profiles, the factions, the settings, the console and the live log, in a
-// browser. One page (Resources/GoF2Server/WebAdmin.html: Tailwind CSS 4's browser build from jsDelivr, the rest inline)
+// browser. One page (Resources/GoF2Server/WebAdmin.html, all styles and scripts inline)
 // and a JSON API, served by a minimal HTTP/1.1 server on a TcpListener (works in the IL2CPP player; no HttpListener).
 //   -web [port]        on, default port DefaultPort (also -webport N)
 //   -webbind ADDRESS   what it listens on, default 127.0.0.1 (this machine only: an SSH tunnel or a reverse proxy reaches
@@ -368,13 +368,12 @@ namespace GoF2Remake.Multiplayer
 
         static Response Plain(int status, string text) => new Response { status = status, type = "text/plain; charset=utf-8", body = text };
 
-        /// <summary>The page, with a fresh nonce for its own scripts (the Content-Security-Policy allows only those and the
-        /// Tailwind build).</summary>
+        /// <summary>The page, with a fresh nonce for its inline script.</summary>
         static Response Page()
         {
             string nonce = Convert.ToBase64String(RandomBytes(16));
             var r = new Response { type = "text/html; charset=utf-8", body = page.Replace("{{NONCE}}", nonce) };
-            r.headers.Add($"Content-Security-Policy: default-src 'none'; script-src 'nonce-{nonce}' https://cdn.jsdelivr.net; " +
+            r.headers.Add($"Content-Security-Policy: default-src 'none'; script-src 'nonce-{nonce}'; " +
                           "style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
             return r;
         }
