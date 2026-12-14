@@ -249,8 +249,9 @@ namespace GoF2Remake.UI
         void OpenSystemMenu()
         {
             if (SystemMenuOpen || level == null || ArrivalPending) return;
-            FrameGeneration.SetMenu("station", true);   // no generated frames behind a menu
             CloseHangar();
+            if (HangarOpen || DialogOpen) return;
+            FrameGeneration.SetMenu("station", true);   // no generated frames behind a menu
             focusBeforeSystemMenu = root.focusController?.focusedElement as VisualElement;
             systemMenu.AddToClassList("station-dialog-backdrop--shown");
             ShowSystemPage(SysPage.Main);
@@ -337,9 +338,13 @@ namespace GoF2Remake.UI
         }
 
         /// <summary>Remake: a slot held down (SaveSlotRow): deleted, the list rebuilt with the same row selected.</summary>
-        void DeleteSlot(int slot)
+        bool DeleteSlot(int slot)
         {
-            if (!SaveGame.Delete(slot)) return;
+            if (!SaveGame.Delete(slot))
+            {
+                ShowDialog(Localization.Extra("deleteFailed", "The save could not be deleted."), null, true);
+                return false;
+            }
             Play(buttonRelease);
             root.schedule.Execute(() =>
             {
@@ -347,6 +352,7 @@ namespace GoF2Remake.UI
                 BuildSaveSlots();
                 if (slot < saveSlotList.contentContainer.childCount) Select(saveSlotList.contentContainer.ElementAt(slot));
             });
+            return true;
         }
 
         /// <summary>MenuTouchWindow load mode: a used slot, after 523 (the progress since the last save is lost), is loaded

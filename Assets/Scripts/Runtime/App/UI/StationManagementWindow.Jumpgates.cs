@@ -108,7 +108,11 @@ namespace GoF2Remake.UI
                     string access = gate.accessMode == PlayerJumpgateAccessMode.OwningFaction ? "faction"
                         : gate.accessMode == PlayerJumpgateAccessMode.Blacklist ? "blacklist"
                         : gate.accessMode == PlayerJumpgateAccessMode.OwnerOnly ? "owner" : "everyone";
-                    if (!drafts.ContainsKey(modeKey)) drafts[modeKey] = access;
+                    string baseKey = modeKey + "_base";
+                    if (!drafts.TryGetValue(modeKey, out var choice) || (drafts.TryGetValue(baseKey, out var prior) && choice == prior))
+                        drafts[modeKey] = access;
+                    drafts[baseKey] = access;
+                    if (drafts[modeKey] != access) AddInfo("Current gate policy", access);
                     AddChoice(modeKey, "Access policy", new List<(string, string)> { ("everyone", "Everyone"), ("faction", "Owning faction"), ("blacklist", "Blacklist"), ("owner", "Owner only") });
                     AddAction("Set gate access · orbit " + orbitId, () =>
                         Send("/station jumpgate-access " + orbitId + " " + Value(modeKey)));

@@ -275,13 +275,18 @@ namespace GoF2Remake.UI
             {
                 string message = System.Text.RegularExpressions.Regex.Replace((field.value ?? "").Trim(), @"\s+", " ");
                 if (message.Length == 0 || pending) return;
+                string submitted = field.value ?? "";
+                var submittedStation = selected?.id;
                 pending = Dispatch("/station broadcast " + id + " " + message, result =>
                 {
                     pending = false;
-                    if (result == "Official broadcast published to GalNet.")
+                    if (result == "Official broadcast published to GalNet." && selected?.id == submittedStation)
                     {
-                        drafts.Remove(key);
-                        field.SetValueWithoutNotify("");
+                        if ((field.value ?? "") == submitted && (!drafts.TryGetValue(key, out var current) || current == submitted))
+                        {
+                            drafts.Remove(key);
+                            field.SetValueWithoutNotify("");
+                        }
                         if (managementCatalogue != null) managementCatalogue.stationBroadcastReadyUtc = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + NetNews.OfficialCooldownSeconds;
                     }
                 });

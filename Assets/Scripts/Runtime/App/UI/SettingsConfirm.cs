@@ -37,7 +37,7 @@ namespace GoF2Remake.UI
             waiting = null;
         }
 
-        readonly VisualElement overlay;
+        readonly VisualElement overlay, tree;
         readonly Label text;
         readonly Button keep, revert;
         readonly float endsAt;
@@ -112,7 +112,8 @@ namespace GoF2Remake.UI
             buttons.Add(keep);
             buttons.Add(revert);
             host.Add(overlay);
-            var tree = overlay.panel.visualTree;
+            tree = overlay.panel.visualTree;
+            overlay.RegisterCallback<DetachFromPanelEvent>(_ => Close(true, true));
             tree.RegisterCallback<NavigationMoveEvent>(Swallow, TrickleDown.TrickleDown);
             tree.RegisterCallback<NavigationSubmitEvent>(Swallow, TrickleDown.TrickleDown);
             tree.RegisterCallback<NavigationCancelEvent>(Swallow, TrickleDown.TrickleDown);
@@ -164,21 +165,20 @@ namespace GoF2Remake.UI
             }
         }
 
-        void Close(bool keepValues)
+        void Close(bool keepValues, bool detaching = false)
         {
             if (Current != this) return;
             Current = null;
             tick?.Pause();
-            var tree = overlay.panel?.visualTree;
             if (tree != null)
             {
                 tree.UnregisterCallback<NavigationMoveEvent>(Swallow, TrickleDown.TrickleDown);
                 tree.UnregisterCallback<NavigationSubmitEvent>(Swallow, TrickleDown.TrickleDown);
                 tree.UnregisterCallback<NavigationCancelEvent>(Swallow, TrickleDown.TrickleDown);
             }
-            overlay.RemoveFromHierarchy();
+            if (!detaching) overlay.RemoveFromHierarchy();
             GameControls.ModalOpen = false;
-            if (keepValues) UiSounds.Confirm();
+            if (keepValues) { if (!detaching) UiSounds.Confirm(); }
             else
             {
                 UiSounds.Back();

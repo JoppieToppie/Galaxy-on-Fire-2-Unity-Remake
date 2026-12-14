@@ -63,6 +63,7 @@ namespace GoF2Remake.UI
         float placementYaw, placementPitch, placementDistance;
         int placementRequestVersion;
         bool placementOrderPending;
+        Func<PlayerStationRecord, bool> placementMatches;
         bool placementAwaitingSnapshot;
         float placementRequestDeadline;
         readonly Dictionary<string, Vector3Int> placementDrafts = new Dictionary<string, Vector3Int>();
@@ -371,14 +372,22 @@ namespace GoF2Remake.UI
             if (placementRoot != null && managementPage != "placement")
             {
                 if (Time.unscaledTime >= nextManagementQuery) RefreshManagementCatalogue();
-                if (actionRefreshPending && !placementDragging) { actionRefreshPending=false; RebuildStationList(); RebuildBody(); }
+                if ((actionRefreshPending || refresh <= 0) && !placementDragging) { actionRefreshPending = false; refresh = 2f; RebuildStationList(); RebuildBody(); }
                 return;
             }
             if (placementRoot != null)
             {
                 if (Time.unscaledTime >= nextManagementQuery) RefreshManagementCatalogue();
                 // Placement owns its own reply/snapshot synchronization and must not be rebuilt while dragging.
-                actionRefreshPending = false;
+                if (!placementDragging && (actionRefreshPending || refresh <= 0 || NetPlayerStations.StationAt(CurrentOrbit)?.id != selected?.id))
+                {
+                    actionRefreshPending = false;
+                    refresh = 2f;
+                    if (NetPlayerStations.StationAt(CurrentOrbit)?.id != selected?.id) managementPage = "overview";
+                    RebuildStationList();
+                    RebuildBody();
+                    return;
+                }
                 if (placementOrderPending && !placementDragging && Time.unscaledTime >= placementRequestDeadline)
                 {
                     placementOrderPending = false;
@@ -391,10 +400,11 @@ namespace GoF2Remake.UI
                 {
                     nextPlacementRefresh = Time.unscaledTime + 1f;
                     var live = NetPlayerStations.StationAt(CurrentOrbit);
-                    if (live?.id == selected?.id && PlacementSnapshotOf(live, placementOrbit) != placementSnapshot)
+                    bool confirmed = placementAwaitingSnapshot && placementMatches?.Invoke(live) == true;
+                    if (live?.id == selected?.id && (confirmed || PlacementSnapshotOf(live, placementOrbit) != placementSnapshot))
                     {
                         selected = live;
-                        if (placementAwaitingSnapshot) { placementAwaitingSnapshot = false; placementOrderPending = false; }
+                        if (confirmed) { placementAwaitingSnapshot = false; placementOrderPending = false; }
                         RebuildBody();
                     }
                 }
@@ -473,6 +483,9 @@ namespace GoF2Remake.UI
             placementRequestVersion++;
             placementOrderPending = false;
             placementAwaitingSnapshot = false;
+            placementMatches = null;
+            feedback.text = "";
+            feedbackTime = 0f;
             overlay.style.display = DisplayStyle.None;
             open = false;
             actionRefreshPending = false; actionSnapshotDeadline = 0; observedStationSnapshot = null;

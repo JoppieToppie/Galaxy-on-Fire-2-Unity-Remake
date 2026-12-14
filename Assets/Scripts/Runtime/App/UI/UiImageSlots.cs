@@ -99,7 +99,14 @@ namespace GoF2Remake.UI
         {
             if (hooked) return;
             hooked = true;
-            SceneManager.sceneLoaded += (_, __) => { KeepOutOfAtlas(); Fill(); };
+            SceneManager.sceneLoaded -= OnSceneLoaded;
+            SceneManager.sceneLoaded += OnSceneLoaded;
+        }
+
+        static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            KeepOutOfAtlas();
+            Fill();
         }
 
         static readonly HashSet<UnityEngine.UIElements.PanelSettings> filtered = new HashSet<UnityEngine.UIElements.PanelSettings>();
@@ -138,6 +145,7 @@ namespace GoF2Remake.UI
                 var png = ImageOf(t.name);
                 if (png == null) continue;
                 if (t.LoadImage(png, false)) n++;
+                else if (ImageOf(t.name, true) is byte[] regenerated && t.LoadImage(regenerated, false)) n++;
             }
             OriginalTextures.ReleaseAtlases();   // (decoded once for all of a fill's rectangles)
             return n;
@@ -146,19 +154,22 @@ namespace GoF2Remake.UI
         static UnityEngine.TextCore.Text.SpriteAsset textIcons;
 
         /// <summary>The PNG bytes of a slot's image (null: not a slot, or the copy hasn't it).</summary>
-        public static byte[] ImageOf(string name)
+        public static byte[] ImageOf(string name) => ImageOf(name, false);
+
+        static byte[] ImageOf(string name, bool regenerate)
         {
             if (name == TextIcons.AssetName)
-                return Made(name, TextIconsStamp(), TextIconsAtlas);
+                return Made(name, regenerate, TextIconsStamp(), TextIconsAtlas);
             // a pack's own copy first (the common pack's processed pieces; the HD pack's large FISHLABS logo over the copy's cut)
             var packed = GameContent.CachePath($"Resources/GoF2UiSlots/{name}.png");
-            if (packed != null) return File.ReadAllBytes(packed);
+            if (packed != null) return regenerate ? null : File.ReadAllBytes(packed);
             if (name.StartsWith("card_") || name == "logo_fishlabs" || name == "logo_gof2")   // (the cards, the FISHLABS logo)
-                return Made(name, Stamp("Textures/textures/gof2_logos_1440.png", "Textures/textures/gof2_campaign_select_ipad_large.png"),
+                return Made(name, regenerate, Stamp("Textures/textures/gof2_logos_1440.png", "Textures/textures/gof2_campaign_select_ipad_large.png"),
                             () => OriginalTextures.MenuImage(name)?.EncodeToPNG());
             if (Crops.TryGetValue(name, out var c))
-                return Made(name, Stamp($"Textures/textures/{c.atlas}.png") + $"{c.x},{c.y},{c.w},{c.h}",
+                return Made(name, regenerate, Stamp($"Textures/textures/{c.atlas}.png") + $"{c.x},{c.y},{c.w},{c.h}",
                             () => OriginalTextures.Crop(c.atlas, c.x, c.y, c.w, c.h, name)?.EncodeToPNG());
+            if (regenerate) return null;
             var file = Hud.Contains(name) ? GameContent.CachePath($"Resources/GoF2Hud/{name}.png") : null;
             return file != null ? File.ReadAllBytes(file) : null;
         }
@@ -173,13 +184,28 @@ namespace GoF2Remake.UI
             {
                 var file = GameContent.CachePath($"Resources/{rel}.png");
                 if (file == null) return null;
+                byte[] bytes;
+                try { bytes = File.ReadAllBytes(file); }
+                catch (System.Exception e) when (e is IOException || e is System.UnauthorizedAccessException)
+                {
+                    Debug.LogWarning("Text icon: " + e.Message);
+                    return null;
+                }
                 var t = new Texture2D(2, 2, TextureFormat.RGBA32, false);
-                return t.LoadImage(File.ReadAllBytes(file), false) ? t : null;   // (readable: Compose samples it)
+                bool loaded = false;
+                try
+                {
+                    loaded = t.LoadImage(bytes, false);
+                    return loaded ? t : null;
+                }
+                finally
+                {
+                    if (!loaded) { if (Application.isPlaying) Object.Destroy(t); else Object.DestroyImmediate(t); }
+                }
             });
             if (atlas == null) return null;
-            var png = atlas.EncodeToPNG();
-            if (Application.isPlaying) Object.Destroy(atlas); else Object.DestroyImmediate(atlas);
-            return png;
+            try { return atlas.EncodeToPNG(); }
+            finally { if (Application.isPlaying) Object.Destroy(atlas); else Object.DestroyImmediate(atlas); }
         }
 
         /// <summary>The source files' identity (path, size, change time) a made image is kept under.</summary>
@@ -201,12 +227,33 @@ namespace GoF2Remake.UI
         {
             var m = new FileInfo(Path.Combine(GameContent.Root, "_manifest.tsv"));
             var asset = textIcons != null ? textIcons : Resources.Load<UnityEngine.TextCore.Text.SpriteAsset>("Sprite Assets/" + TextIcons.AssetName);
-            return $"{(m.Exists ? m.LastWriteTimeUtc.Ticks : 0)}|{GameContent.HdActive}|{(asset != null ? asset.spriteCharacterTable.Count : 0)}";
+            return $"{(m.Exists ? m.LastWriteTimeUtc.Ticks : 0)}|{GameContent.HdActive}|{SpriteLayout(asset)}";
+        }
+
+        internal static string SpriteLayout(UnityEngine.TextCore.Text.SpriteAsset asset)
+        {
+            if (asset == null) return "";
+            var layout = new System.Text.StringBuilder();
+            foreach (var c in asset.spriteCharacterTable)
+            {
+                var r = c.glyph.glyphRect;
+                layout.Append(c.name).Append(':').Append(r.x).Append(',').Append(r.y).Append(',')
+                    .Append(r.width).Append(',').Append(r.height).Append('|');
+            }
+            return layout.ToString();
+        }
+
+        internal static bool HasPngEnvelope(byte[] data)
+        {
+            int n = data.Length;
+            return n >= 45 && data[0] == 137 && data[1] == 80 && data[2] == 78 && data[3] == 71 &&
+                   data[4] == 13 && data[5] == 10 && data[6] == 26 && data[7] == 10 &&
+                   data[n - 8] == 'I' && data[n - 7] == 'E' && data[n - 6] == 'N' && data[n - 5] == 'D';
         }
 
         /// <summary>A made image's PNG: from the copy's GPU cache when made before from the same sources, else made and kept
         /// there. Null when it can't be made.</summary>
-        static byte[] Made(string name, string stamp, System.Func<byte[]> make)
+        static byte[] Made(string name, bool regenerate, string stamp, System.Func<byte[]> make)
         {
             string file;
             using (var sha = System.Security.Cryptography.SHA256.Create())
@@ -214,7 +261,14 @@ namespace GoF2Remake.UI
                 var h = sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(stamp));
                 file = Path.Combine(GameContent.GpuCache, "ui", $"{name}_{System.BitConverter.ToString(h, 0, 8).Replace("-", "").ToLowerInvariant()}.png");
             }
-            try { if (File.Exists(file)) return File.ReadAllBytes(file); }
+            try
+            {
+                if (!regenerate && File.Exists(file))
+                {
+                    var cached = File.ReadAllBytes(file);
+                    if (HasPngEnvelope(cached)) return cached;
+                }
+            }
             catch (IOException) { }
             var png = make();
             if (png == null) return null;

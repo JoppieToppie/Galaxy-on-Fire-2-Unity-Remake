@@ -223,7 +223,9 @@ namespace GoF2Remake.UI
             var stationItems = new VisualElement[] { hangarButton, loungeButton, mapButton, missionsButton, statusButton, crewButton, facilityButton, stationManagement?.MenuButton, inspectButton, customizeButton, root.Q<Button>("netButton"), launchButton };
             VisualElement[] items;
             // A squad invitation / trade request (SquadView): its Accept and Decline, like a dialog's Yes and No.
-            bool squadPopup = !DialogOpen && SquadView.PopupOpen;
+            var focusedNow = root.focusController?.focusedElement as VisualElement;
+            bool squadPopup = !DialogOpen && SquadView.PopupOpen &&
+                (!SystemMenuOpen || System.Array.IndexOf(SquadView.PopupButtons, focusedNow) >= 0);
             if (DialogOpen) items = new VisualElement[] { dialogYes, dialogNo };
             else if (squadPopup) items = SquadView.PopupButtons;
             else if (SystemMenuOpen) items = SystemMenuItems();
@@ -304,7 +306,6 @@ namespace GoF2Remake.UI
                 root.focusController?.IgnoreEvent(e);
                 return;
             }
-            var focusedNow = root.focusController?.focusedElement as VisualElement;
             int index = System.Array.IndexOf(items, focusedNow);
             bool mainView = !DialogOpen && !squadPopup && !SystemMenuOpen && stationManagement?.IsOpen != true &&
                             !(dryDock != null && dryDock.IsOpen) && !(missions != null && missions.IsOpen) && !(status != null && status.IsOpen) && crewScreen?.IsOpen != true && facilityScreen?.IsOpen != true

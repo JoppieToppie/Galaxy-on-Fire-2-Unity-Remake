@@ -14,17 +14,22 @@ namespace GoF2Remake.UI
     {
         /// <summary>The item next to 'from' in the direction (dx -1 / 1 or dy -1 up / 1 down), or null when there is none
         /// that way. 'ok' leaves out items that can't be selected (hidden, disabled).</summary>
-        public static VisualElement Next(IList<VisualElement> items, VisualElement from, int dx, int dy, Func<VisualElement, bool> ok = null)
+        public static VisualElement Next(IList<VisualElement> items, VisualElement from, int dx, int dy, Func<VisualElement, bool> ok = null) =>
+            Next(items, from, dx, dy, ok, item => item.worldBound);
+
+        internal static VisualElement Next(IList<VisualElement> items, VisualElement from, int dx, int dy,
+                                           Func<VisualElement, bool> ok, Func<VisualElement, Rect> bounds)
         {
             if (from == null) return null;
-            var f = from.worldBound;
+            var f = bounds(from);
             if (float.IsNaN(f.x)) return null;
             VisualElement best = null;
-            float bestMain = float.MaxValue, bestCross = float.MaxValue;
+            float nearest = float.MaxValue, bestMain = float.MaxValue, bestCross = float.MaxValue;
+            for (int pass = 0; pass < 2; pass++)
             foreach (var c in items)
             {
                 if (c == null || c == from || (ok != null && !ok(c))) continue;
-                var r = c.worldBound;
+                var r = bounds(c);
                 if (float.IsNaN(r.x)) continue;
                 float main, cross;
                 if (dy != 0)
@@ -45,10 +50,11 @@ namespace GoF2Remake.UI
                     cross = Mathf.Abs(r.center.y - f.center.y);
                 }
                 // The nearest row (within 8 px counts as the same), then the closest across in it.
-                if (main < bestMain - 8f || (main <= bestMain + 8f && cross < bestCross))
+                if (pass == 0) { nearest = Mathf.Min(nearest, main); continue; }
+                if (main <= nearest + 8f && (cross < bestCross || (cross == bestCross && main < bestMain)))
                 {
                     best = c;
-                    bestMain = Mathf.Min(bestMain, main);
+                    bestMain = main;
                     bestCross = cross;
                 }
             }

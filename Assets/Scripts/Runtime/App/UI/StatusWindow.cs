@@ -494,6 +494,7 @@ namespace GoF2Remake.UI
                 right.style.paddingLeft = 0f;
             }
             if (!showMedals) { hint.text = ""; hint.style.display = DisplayStyle.None; }
+            else if (selectedMedal >= 0 && selectedMedal < medalButtons.Count) ShowHint(selectedMedal);
         }
 
         /// <summary>Q / E, LB / RB: the other tab.</summary>

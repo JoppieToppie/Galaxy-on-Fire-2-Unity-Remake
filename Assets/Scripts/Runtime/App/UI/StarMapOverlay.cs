@@ -372,7 +372,7 @@ namespace GoF2Remake.UI
                 float y = 68.5f + 30f;
                 if (sel && controller != null) { it.line1.text = controller; it.line1.style.top = y; y += 30f; }
                 it.line1.style.display = sel && controller != null ? DisplayStyle.Flex : DisplayStyle.None;
-                if (Modding.ModNpcFactionWar.Enabled && sys.index != KaamoClub.SystemIndex && it.raceIcon != null)
+                if (Modding.ModNpcFactionWar.Enabled && sys.index != KaamoClub.SystemIndex && !(sys.index == Valkyrie.SystemIndex && Valkyrie.Rebuilt) && it.raceIcon != null)
                 {
                     bool owned = ShowsWarOwner(sys, owner);
                     it.raceIcon.style.display = owned ? DisplayStyle.Flex : DisplayStyle.None;
@@ -551,6 +551,7 @@ namespace GoF2Remake.UI
             foreach (int to in current.jumpRoutesTo)
             {
                 if (to < 0 || to >= suns.Length || suns[to] == null) continue;
+                if (revealing && to == revealSystem) continue;
                 var target = suns[to].position;
                 DrawSegment(p2d, suns[currentSystem].position, target + t * (suns[currentSystem].position - target));
             }

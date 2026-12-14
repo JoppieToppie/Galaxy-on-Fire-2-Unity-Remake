@@ -114,6 +114,7 @@ namespace GoF2Remake.UI
         {
             if (level == null || missions == null || missions.IsOpen || !Story.MapUnlocked) return;
             CloseHangar();
+            if (HangarOpen || DialogOpen) return;
             facilityScreen?.Close();
             lounge?.CloseChat(false);
             if (root.focusController?.focusedElement is VisualElement f) f.Blur();
@@ -231,12 +232,12 @@ namespace GoF2Remake.UI
                 }).ExecuteLater(1);
                 return;
             }
+            if (RefuseLaunchForStory()) return;
             Session.ProgrammedStation = result.station == Session.StationIndex ? -1 : result.station;
             Session.RouteSafest = result.safestRoute;
             Session.InstantJump = result.instantJump;
             Session.EnergyCellsForNextJump = result.instantJump ? result.cells : 0;
             Session.SlipstreamDeparture = Session.SlipstreamAutopilot = result.slipstream;   // remake: out, then the Khador Slipstream
-            if (RefuseLaunchForStory()) return;
             level.Launch();
         }
 
@@ -400,6 +401,9 @@ namespace GoF2Remake.UI
                 CloseDialog();
                 a?.Invoke();
             }
+            else if (SystemMenuOpen && sysPage == SysPage.Options && optionsView != null && optionsView.CloseResetPrompt()) Play(buttonRelease);   // the defaults prompt first
+            else if (SystemMenuOpen && sysPage != SysPage.Main) { Play(buttonRelease); ShowSystemPage(SysPage.Main); }
+            else if (SystemMenuOpen) { Play(buttonRelease); CloseSystemMenu(); }
             else if (stationManagement != null && stationManagement.IsOpen) { Play(buttonRelease); stationManagement.Back(); }
             else if (dryDock != null && dryDock.IsOpen) { Play(buttonRelease); dryDock.Close(); }
             else if (missions != null && missions.IsOpen) { Play(buttonRelease); missions.Close(); }
@@ -408,9 +412,6 @@ namespace GoF2Remake.UI
             else if (facilityScreen != null && facilityScreen.IsOpen) { Play(buttonRelease); facilityScreen.Close(); }
             else if (lounge != null && lounge.ChatOpen) { Play(buttonRelease); lounge.CloseChat(); }
             else if (HangarOpen) { Play(buttonRelease); if (!hangarWindow.Back()) CloseHangar(); }
-            else if (SystemMenuOpen && sysPage == SysPage.Options && optionsView != null && optionsView.CloseResetPrompt()) Play(buttonRelease);   // the defaults prompt first
-            else if (SystemMenuOpen && sysPage != SysPage.Main) { Play(buttonRelease); ShowSystemPage(SysPage.Main); }
-            else if (SystemMenuOpen) { Play(buttonRelease); CloseSystemMenu(); }
             else if (level != null && level.View == StationView.Lounge) { Play(buttonRelease); level.SetView(StationView.Hangar); }
             else { Play(buttonRelease); OpenSystemMenu(); }
         }

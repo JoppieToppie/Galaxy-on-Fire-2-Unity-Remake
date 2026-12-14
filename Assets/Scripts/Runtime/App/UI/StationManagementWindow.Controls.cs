@@ -46,10 +46,16 @@ namespace GoF2Remake.UI
                 .Where(item => item != null && !string.IsNullOrWhiteSpace(item.name) &&
                     (allowed == null || allowed.Contains(item.index)))
                 .OrderBy(item => item.name, StringComparer.CurrentCultureIgnoreCase).ThenBy(item => item.index).ToList();
-            var names = all.GroupBy(item => item.name).ToDictionary(group => group.Key, group => group.Count());
+            var ordinals = new Dictionary<ItemData, int>();
+            foreach (var group in all.GroupBy(item => item.name))
+            {
+                if (group.Count() == 1) continue;
+                int index = 0;
+                foreach (var item in group) ordinals[item] = ++index;
+            }
             var options = new List<(string value, string label)> { ("", "Select an item") };
-            options.AddRange(all.Select(item => (item.index.ToString(), names[item.name] == 1 ? item.name :
-                item.name + " (" + item.type + ", " + (all.Where(other => other.name == item.name).ToList().IndexOf(item) + 1) + ")")));
+            options.AddRange(all.Select(item => (item.index.ToString(), !ordinals.TryGetValue(item, out int ordinal) ? item.name :
+                item.name + " (" + item.type + ", " + ordinal + ")")));
             AddChoice(key, label, options, null, true);
         }
 
@@ -282,14 +288,15 @@ namespace GoF2Remake.UI
         void AddDirectoryPager()
         {
             if (managementCatalogue == null || managementCatalogue.directoryPages < 2) return;
-            AddInfo("Pilot and faction directory", $"Page {directoryPage + 1} of {managementCatalogue.directoryPages}");
+            int shown = managementCatalogue.directoryPage;
+            AddInfo("Pilot and faction directory", $"Page {shown + 1} of {managementCatalogue.directoryPages}");
             void Move(int delta)
             {
-                directoryPage += delta;
+                directoryPage = shown + delta;
                 RefreshManagementCatalogue();
             }
-            if (directoryPage > 0) AddAction("Previous directory page", () => Move(-1));
-            if (directoryPage + 1 < managementCatalogue.directoryPages) AddAction("Next directory page", () => Move(1));
+            if (shown > 0) AddAction("Previous directory page", () => Move(-1));
+            if (shown + 1 < managementCatalogue.directoryPages) AddAction("Next directory page", () => Move(1));
         }
 
         void AddCatalogueChoice(string key, string label, string group)

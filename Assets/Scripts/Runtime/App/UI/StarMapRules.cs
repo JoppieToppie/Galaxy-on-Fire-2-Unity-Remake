@@ -527,6 +527,7 @@ namespace GoF2Remake.UI
                 draggingSystem = -1;
                 if (dragged)
                 {
+                    RecomputeOverviewBounds();
                     var sys = db.Systems.Find(x => x.index == moved);
                     if (sys != null) builder?.moved?.Invoke(moved, new Vector3(sys.mapPosition.x, sys.mapPosition.y, sys.mapPosition.z));
                     selected = centred = moved;

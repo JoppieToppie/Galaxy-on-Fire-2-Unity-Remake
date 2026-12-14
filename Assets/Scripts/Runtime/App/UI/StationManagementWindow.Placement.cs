@@ -115,8 +115,8 @@ namespace GoF2Remake.UI
                 var light = lightObject.AddComponent<Light>(); light.type = LightType.Directional; light.cullingMask = 1<<31; light.intensity = 1.4f;
             }
             var initialRings = new LineRenderer[3];
-            var ringToggle = new Toggle("Show rotation rings") { value = true }; body.Add(ringToggle);
-            var local = new Toggle("Local axes") {value=true}; body.Add(local);
+            var ringToggle = new Toggle("Show rotation rings") { value = true }; ringToggle.AddToClassList("player-station-field"); body.Add(ringToggle);
+            var local = new Toggle("Local axes") {value=true}; local.AddToClassList("player-station-field"); body.Add(local);
             Vector3 AxisOf(int i) => i==0?Vector3.right:i==1?Vector3.up:Vector3.forward;
             if (model != null)
             {
@@ -149,8 +149,8 @@ namespace GoF2Remake.UI
             }
             void Read() { angles = new Vector3Int(Mathf.Clamp(pitch.value,-360,360),Mathf.Clamp(yaw.value,-360,360),Mathf.Clamp(roll.value,-360,360)); Apply(); }
             pitch.RegisterValueChangedCallback(_=>Read()); yaw.RegisterValueChangedCallback(_=>Read()); roll.RegisterValueChangedCallback(_=>Read());
-            var axis = new PopupField<string>("Rotation axis",new List<string>{"Pitch (X)","Yaw (Y)","Roll (Z)"},1); body.Add(axis);
-            var snap = new PopupField<string>("Rotation step",new List<string>{"1","15","45","90"},1); body.Add(snap);
+            var axis = new PopupField<string>("Rotation axis",new List<string>{"Pitch (X)","Yaw (Y)","Roll (Z)"},1); axis.AddToClassList("player-station-field"); body.Add(axis);
+            var snap = new PopupField<string>("Rotation step",new List<string>{"1","15","45","90"},1); snap.AddToClassList("player-station-field"); body.Add(snap);
             void Rotate(float amount)
             {
                 var a = axis.index == 0 ? Vector3.right : axis.index == 1 ? Vector3.up : Vector3.forward;
@@ -159,8 +159,8 @@ namespace GoF2Remake.UI
             }
             AddAction("Rotate −",()=>Rotate(-int.Parse(snap.value))); AddAction("Rotate +",()=>Rotate(int.Parse(snap.value)));
             AddAction("Reset rotation",()=>{angles=Vector3Int.zero;Apply();});
-            var dragRotate = new Toggle("Drag to rotate model instead of camera"); body.Add(dragRotate);
-            var panMode = new Toggle("Pan camera (drag)"); body.Add(panMode);
+            var dragRotate = new Toggle("Drag to rotate model instead of camera"); dragRotate.AddToClassList("player-station-field"); body.Add(dragRotate);
+            var panMode = new Toggle("Pan camera (drag)"); panMode.AddToClassList("player-station-field"); body.Add(panMode);
             AddAction("Centre camera",()=>{cameraPan=Vector3.zero;CameraPose();});
             float drag=0f; bool ringDrag=false, panning=false; Plane plane=default; Vector3 last=Vector3.zero;
             Vector2 Screen(Vector2 p){p=viewport.WorldToLocal(p);return new Vector2(p.x/viewport.layout.width*camera.pixelWidth,(1-p.y/viewport.layout.height)*camera.pixelHeight);}
@@ -415,12 +415,12 @@ namespace GoF2Remake.UI
                 placementPitch = 29;
             }
             // Rotation controls operate on the same transform that will be saved by the server.
-            var rotateMode = new Toggle("Show rotation rings"); controls.Add(rotateMode);
-            var localAxes = new Toggle("Local axes") { value = true }; controls.Add(localAxes);
+            var rotateMode = new Toggle("Show rotation rings"); rotateMode.AddToClassList("player-station-field"); controls.Add(rotateMode);
+            var localAxes = new Toggle("Local axes") { value = true }; localAxes.AddToClassList("player-station-field"); controls.Add(localAxes);
             var axes = new List<string> { "Pitch (X)", "Yaw (Y)", "Roll (Z)" };
-            var axisChoice = new PopupField<string>("Rotation axis", axes, 1); controls.Add(axisChoice);
+            var axisChoice = new PopupField<string>("Rotation axis", axes, 1); axisChoice.AddToClassList("player-station-field"); controls.Add(axisChoice);
             var steps = new List<string> { "1", "15", "45", "90" };
-            var stepChoice = new PopupField<string>("Rotation step (degrees)", steps, 1); controls.Add(stepChoice);
+            var stepChoice = new PopupField<string>("Rotation step (degrees)", steps, 1); stepChoice.AddToClassList("player-station-field"); controls.Add(stepChoice);
             var pitchField = new IntegerField("Pitch (X)"); var yawField = new IntegerField("Yaw (Y)"); var rollField = new IntegerField("Roll (Z)");
             foreach (var field in new[] { pitchField, yawField, rollField }) { field.isDelayed = true; field.AddToClassList("player-station-field"); controls.Add(field); }
             var ringColors = new[] { new Color(1f,.25f,.25f), new Color(.25f,1f,.4f), new Color(.25f,.6f,1f) };
@@ -474,7 +474,7 @@ namespace GoF2Remake.UI
             }
             rotateMode.RegisterValueChangedCallback(_ => UpdateRings()); localAxes.RegisterValueChangedCallback(_ => UpdateRings());
             Vector3 orbitPan = Vector3.zero;
-            var orbitPanMode = new Toggle("Pan camera (drag)"); cameraControls.Add(orbitPanMode);
+            var orbitPanMode = new Toggle("Pan camera (drag)"); orbitPanMode.AddToClassList("player-station-field"); cameraControls.Add(orbitPanMode);
             void SetCamera()
             {
                 camera.transform.position = frame.position + orbitPan + Quaternion.Euler(placementPitch, placementYaw, 0) * new Vector3(0, 0, -placementDistance);
@@ -557,7 +557,7 @@ namespace GoF2Remake.UI
                 if (ships.Count > 0)
                 {
                     var names = ships.Select(s => s.name + " #" + s.index).ToList();
-                    var shipChoice = new PopupField<string>("Docked preview ship", names, 0); controls.Add(shipChoice);
+                    var shipChoice = new PopupField<string>("Docked preview ship", names, 0); shipChoice.AddToClassList("player-station-field"); controls.Add(shipChoice);
                     var mountRow = new VisualElement(); controls.Add(mountRow); controls.Add(previewStatus);
                     void PreviewShip()
                     {
@@ -575,7 +575,7 @@ namespace GoF2Remake.UI
                             renderer.sharedMaterials = Enumerable.Repeat(shipMaterial, renderer.sharedMaterials.Length).ToArray();
                         foreach (var collider in dockShip.GetComponentsInChildren<Collider>(true)) collider.enabled = false;
                         var mountChoice = new PopupField<string>("Ship attachment", shipMounts.Select((m, i) => "Hardpoint " + (i + 1)).ToList(), 0);
-                        mountRow.Add(mountChoice); previewMount = shipMounts[0];
+                        mountChoice.AddToClassList("player-station-field"); mountRow.Add(mountChoice); previewMount = shipMounts[0];
                         mountChoice.RegisterValueChangedCallback(_ => { previewMount = shipMounts[mountChoice.index]; UpdatePoint(); });
                         UpdatePoint();
                     }
@@ -608,7 +608,12 @@ namespace GoF2Remake.UI
                 string request = $"{command} {point.x} {point.y} {point.z} {preset.Id} {angles.x} {angles.y} {angles.z}";
                 if (!orbital) { Send(request); return; }
                 int version = ++placementRequestVersion;
-                string submittedSnapshot = PlacementSnapshotOf(station, previewOrbit);
+                var rotation = angles;
+                string submittedPreset = preset.Id;
+                int submittedStation = station.id;
+                placementMatches = record => record?.id == submittedStation && record.placements?.Any(p => p != null &&
+                    p.kind == kind && p.preset == submittedPreset && p.x == point.x && p.y == point.y && p.z == point.z &&
+                    p.hasRotation && p.pitch == rotation.x && p.yaw == rotation.y && p.roll == rotation.z) == true;
                 placementAwaitingSnapshot = false;
                 placementOrderPending = true;
                 placementRequestDeadline = Time.unscaledTime + 10f;
@@ -620,7 +625,7 @@ namespace GoF2Remake.UI
                     // The reply and replicated registry may arrive in either order. Do not allow
                     // another confirmation against stale slots or stale collision geometry.
                     var live = NetPlayerStations.StationAt(CurrentOrbit);
-                    placementAwaitingSnapshot = accepted && PlacementSnapshotOf(live, previewOrbit) == submittedSnapshot;
+                    placementAwaitingSnapshot = accepted && !placementMatches(live);
                     placementOrderPending = placementAwaitingSnapshot;
                     if (placementAwaitingSnapshot) placementRequestDeadline = Time.unscaledTime + 10f;
                     if (live?.id == selected?.id) selected = live;
@@ -744,13 +749,12 @@ namespace GoF2Remake.UI
             viewport.RegisterCallback<PointerUpEvent>(evt =>
             {
                 if (!viewport.HasPointerCapture(evt.pointerId)) return;
-                bool wasPanning = orbitPanning;
                 gizmo.EndDrag();
                 orbiting = movingInPlane = rotating = orbitPanning = placementDragging = false;
-                if (!wasPanning) UpdatePoint();
+                UpdatePoint();
                 if (viewport.HasPointerCapture(evt.pointerId)) viewport.ReleasePointer(evt.pointerId);
             });
-            viewport.RegisterCallback<PointerCaptureOutEvent>(_ => { gizmo.EndDrag(); orbiting = movingInPlane = rotating = orbitPanning = placementDragging = false; });
+            viewport.RegisterCallback<PointerCaptureOutEvent>(_ => { gizmo.EndDrag(); orbiting = movingInPlane = rotating = orbitPanning = placementDragging = false; UpdatePoint(); });
             viewport.RegisterCallback<WheelEvent>(evt =>
             {
                 placementDistance = Mathf.Clamp(placementDistance * Mathf.Pow(1.12f, evt.delta.y), 300, 170000);

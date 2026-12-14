@@ -79,7 +79,8 @@ namespace GoF2Remake.UI
         MissionsWindow missions;
         Label tickerText;
         float tickerX, tickerUnitWidth;
-        bool tickerReady, tickerHooked;
+        bool tickerReady;
+        VisualElement tickerHookedStrip;
         int tickerPointer = -1;
         float tickerLastX;
         string tickerSingle = "";
@@ -356,7 +357,7 @@ namespace GoF2Remake.UI
         bool medalsChecked, wantedChecked;
         int coopCatchUp;   // remake co-op: CoopCampaign.CatchUpSerial seen (CheckStory)
 
-        readonly System.Collections.Generic.Queue<int> medalQueue = new System.Collections.Generic.Queue<int>();
+        readonly System.Collections.Generic.Queue<(int medal, int grade, int reward)> medalQueue = new();
         VisualElement dialogPicture;
 
         // ---- medal toasts --------------------------------------------------------------------------------------
