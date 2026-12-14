@@ -9,7 +9,7 @@ sky methods in the base game, "this shouldnt require es2s files"): made here fro
   original bakes): how much of the sky its clouds cover, how bright they are, and their main colours (k-means of the bright
   pixels, weighted by light), so an orbit's clouds take its own sky's colours.
 
-    python3 -I Reference/tools/sky/nebula_clouds.py        (numpy, Pillow; light: no scope needed)
+    python3 -I Reference/tools/sky/nebula_clouds.py        (numpy, scipy, Pillow; light: no scope needed)
 """
 import json
 import os

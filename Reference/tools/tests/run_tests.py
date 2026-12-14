@@ -99,8 +99,15 @@ def main():
         print("The Editor isn't ready (not running, compiling, or in Play mode). Check `unity status`.")
         return 1
     if a.reload:
-        unity("command", "script", "eval", "--code", "UnityEditor.Compilation.CompilationPipeline.RequestScriptCompilation("
-              "UnityEditor.Compilation.RequestScriptCompilationOptions.CleanBuildCache); return 0;", timeout=60)
+        try:
+            code, out = unity("command", "script", "eval", "--code", "UnityEditor.Compilation.CompilationPipeline.RequestScriptCompilation("
+                              "UnityEditor.Compilation.RequestScriptCompilationOptions.CleanBuildCache); return 0;", timeout=60)
+        except subprocess.TimeoutExpired:
+            print("The reload request timed out.")
+            return 1
+        if code != 0:
+            print("Reload was rejected.", out.strip()[:2000])
+            return 1
         time.sleep(3)
         if not wait_ready(600):
             print("The Editor didn't finish recompiling.")
@@ -112,18 +119,38 @@ def main():
         args += ["--filter", a.filter]
     # Always asynchronous: a run with a failed test otherwise ends in the CLI's error, the names without the records.
     args += ["--async-tests", "true"]
-    started = time.time()
-    code, out = unity("command", "test", "run", "--result-only", "--timeout", str(a.timeout), *args,
-                      timeout=a.timeout + 60)
-    data = result_json(out)
+    started = time.monotonic()
     deadline = started + a.timeout
-    while time.time() < deadline:
-        time.sleep(2 if a.mode == "EditMode" else 5)
-        _, out = unity("command", "test", "status", "--result-only", timeout=60)
+    try:
+        code, out = unity("command", "test", "run", "--result-only", "--timeout", str(a.timeout), *args,
+                          timeout=max(0.01, a.timeout))
+    except subprocess.TimeoutExpired:
+        print("Test run request timed out.")
+        return 1
+    if code != 0:
+        print("Test run was rejected.", out.strip()[:2000])
+        return 1
+    data = result_json(out)
+    while time.monotonic() < deadline:
+        time.sleep(max(0, min(2 if a.mode == "EditMode" else 5, deadline - time.monotonic())))
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            data = None
+            break
+        try:
+            code, out = unity("command", "test", "status", "--result-only", timeout=remaining)
+        except subprocess.TimeoutExpired:
+            data = None
+            break
+        if code != 0:
+            print("Status request failed.", out.strip()[:2000])
+            return 1
         data = result_json(out) or {}
         state = str(find(data, "status") or "").lower() if isinstance(data, dict) else ""
         if (isinstance(data, dict) and find(data, "Summary") is not None) or state in ("completed", "error", "cancelled", "no_tests"):
             break
+    else:
+        data = None
 
     with open(os.path.join(ROOT, "Temp", "test_results.json"), "w", encoding="utf-8") as fh:
         fh.write(out)
@@ -146,7 +173,7 @@ def main():
     print("{mode}: {p}/{t} passed, {f} failed, {s} skipped{i} ({sec:.0f} s){flt}".format(
         mode=a.mode, p=count("Passed"), t=count("Total"), f=count("Failed"), s=count("Skipped"),
         i=", {} inconclusive".format(count("Inconclusive")) if count("Inconclusive") else "",
-        sec=time.time() - started, flt=" [filter {}]".format(a.filter) if a.filter else ""))
+        sec=time.monotonic() - started, flt=" [filter {}]".format(a.filter) if a.filter else ""))
     for r in failed:
         print()
         print("FAILED " + (field(r, "FullName") or "?") + " (" + str(field(r, "Status")) + ")")

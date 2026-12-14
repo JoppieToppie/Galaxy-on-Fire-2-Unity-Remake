@@ -2,7 +2,7 @@
 
     python Reference/tools/ui/contact_sheet.py Logs/UiShots/<tag> [width]
 
-Every PNG of the folder scaled to the same height, labelled with its name, in rows no wider than 'width' (default
+Every PNG of the folder scaled to fit the tile height and sheet width, labelled with its name, in rows no wider than 'width' (default
 2400 px), written as <folder>/sheet.png. Needs Pillow.
 """
 import os
@@ -17,14 +17,16 @@ ORDER = ["desktop-1080p", "desktop-720p", "desktop-4x3", "desktop-1x1", "desktop
 def main():
     folder = sys.argv[1]
     max_w = int(sys.argv[2]) if len(sys.argv) > 2 else 2400
+    if max_w < 1: raise SystemExit("width must be positive")
     names = [f[:-4] for f in os.listdir(folder) if f.endswith(".png") and f != "sheet.png"]
     names.sort(key=lambda n: (ORDER.index(n) if n in ORDER else 99, n))
     tile_h, label_h, gap = 300, 26, 8
     tiles = []
     for n in names:
         im = Image.open(os.path.join(folder, n + ".png")).convert("RGB")
-        w = round(im.width * tile_h / im.height)
-        tiles.append((n, im.resize((w, tile_h), Image.LANCZOS)))
+        scale = min(tile_h / im.height, max_w / im.width)
+        w, h = max(1, round(im.width * scale)), max(1, round(im.height * scale))
+        tiles.append((n, im.resize((w, h), Image.LANCZOS)))
     rows, row, x = [], [], 0
     for t in tiles:
         if row and x + t[1].width > max_w:
@@ -34,7 +36,7 @@ def main():
         x += t[1].width + gap
     if row:
         rows.append(row)
-    sheet_w = max(sum(t[1].width + gap for t in r) for r in rows)
+    sheet_w = max(sum(t[1].width + gap for t in r) - gap for r in rows)
     sheet = Image.new("RGB", (sheet_w, len(rows) * (tile_h + label_h + gap)), (24, 24, 24))
     d = ImageDraw.Draw(sheet)
     y = 0

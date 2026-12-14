@@ -4,9 +4,13 @@ def subrecords(data):
     i=0; xl=None
     while i+6<=len(data):
         sig=data[i:i+4]; sz=struct.unpack('<H',data[i+4:i+6])[0]; i+=6
-        if sig==b'XXXX': xl=struct.unpack('<I',data[i:i+4])[0]; i+=4; continue
+        if sig==b'XXXX':
+            if sz!=4 or i+4>len(data) or xl is not None: raise ValueError('invalid XXXX header')
+            xl=struct.unpack('<I',data[i:i+4])[0]; i+=4; continue
         if xl is not None: sz=xl; xl=None
+        if i+sz>len(data): raise ValueError(f'truncated {sig!r} subrecord')
         yield sig, data[i:i+sz]; i+=sz
+    if i!=len(data) or xl is not None: raise ValueError('incomplete subrecord header')
 with open(sys.argv[1],'rb') as f:
     h=f.read(24); size=struct.unpack('<I',h[4:8])[0]; f.seek(size,1); f.seek(0,2); end=f.tell(); f.seek(24+size)
     while f.tell()<end and want:

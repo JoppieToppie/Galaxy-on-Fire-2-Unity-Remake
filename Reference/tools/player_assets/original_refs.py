@@ -122,7 +122,7 @@ def main():
             fields = walk(text.split("\n"), assets)
             if fields: result[os.path.splitext(rel)[0]] = dict(fields)
         # (build profiles' icons, materials: not refilled here; see the note)
-    os.makedirs(os.path.dirname(a.out), exist_ok=True)
+    os.makedirs(os.path.dirname(a.out) or ".", exist_ok=True)
     json.dump(result, open(a.out, "w", encoding="utf-8"), indent=1, ensure_ascii=False, sort_keys=True)
     for k, v in result.items(): print(f"{len(v):5d}  {k}")
 

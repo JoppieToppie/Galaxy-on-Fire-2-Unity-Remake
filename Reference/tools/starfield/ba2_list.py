@@ -9,7 +9,9 @@ def names(path):
         out=[]
         for i in range(count):
             n=struct.unpack('<H',f.read(2))[0]
-            out.append(f.read(n).decode('latin1'))
+            raw=f.read(n)
+            if len(raw)!=n: raise ValueError('truncated BA2 name')
+            out.append(raw.decode('latin1'))
         return ver,typ.decode(),count,out
 for p in sys.argv[1:]:
     ver,typ,count,ns=names(p)

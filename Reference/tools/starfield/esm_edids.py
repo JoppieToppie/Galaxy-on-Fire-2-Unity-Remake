@@ -5,9 +5,13 @@ def subrecords(data):
     i=0; xl=None
     while i+6<=len(data):
         sig=data[i:i+4]; sz=struct.unpack('<H',data[i+4:i+6])[0]; i+=6
-        if sig==b'XXXX': xl=struct.unpack('<I',data[i:i+4])[0]; i+=4; continue
+        if sig==b'XXXX':
+            if sz!=4 or i+4>len(data) or xl is not None: raise ValueError('invalid XXXX header')
+            xl=struct.unpack('<I',data[i:i+4])[0]; i+=4; continue
         if xl is not None: sz=xl; xl=None
+        if i+sz>len(data): raise ValueError(f'truncated {sig!r} subrecord')
         yield sig, data[i:i+sz]; i+=sz
+    if i!=len(data) or xl is not None: raise ValueError('incomplete subrecord header')
 def walk(f, end, out, counts):
     while f.tell()<end:
         h=f.read(24)
@@ -17,7 +21,7 @@ def walk(f, end, out, counts):
             walk(f, f.tell()+size-24, out, counts); continue
         flags=struct.unpack('<I',h[8:12])[0]; fid=struct.unpack('<I',h[12:16])[0]
         s=sig.decode('latin1'); counts[s]+=1
-        if WANT is None or s not in WANT: f.seek(size,1); continue
+        if WANT is not None and s not in WANT: f.seek(size,1); continue
         data=f.read(size)
         if flags&0x40000:
             dl=struct.unpack('<I',data[:4])[0]; data=zlib.decompress(data[4:])

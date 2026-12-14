@@ -223,6 +223,8 @@ def main():
     names = [f'stars_{i:03d}' for i in range(3)] + [f'nebula_{i:03d}' for i in range(19)]
     if a.only:
         names = [n for n in names if n in a.only]
+    if any(n.startswith('nebula') for n in names) and not (a.esrgan and shutil.which(a.esrgan)):
+        sys.exit('realesrgan-ncnn-vulkan not found (--esrgan)')
     os.makedirs(OUT, exist_ok=True)
     work = a.keep or tempfile.mkdtemp(prefix='gof2sky_')
     src_dir = os.path.join(work, 'in'); dst_dir = os.path.join(work, 'out')
@@ -237,23 +239,21 @@ def main():
             stars, out = extract(faces[f], threshold=10, point_share=0.35)
             recs += star_records(f, stars)
             lin.append(out)
-        write_list(os.path.join(OUT, name + '.bytes'), recs, 1 if nebula else 0)
         lin = np.stack(lin)
         print(f'{name}: {len(recs)} stars', flush=True)
         if not nebula:
             save_strip(to_srgb(lin), os.path.join(OUT, name + '.png'))   # the halos
+            write_list(os.path.join(OUT, name + '.bytes'), recs, 0)
             continue
-        clean[name] = lin
+        clean[name] = lin, recs
         k = N // SMALL
         for f in range(6):
             big = padded_face(lin, f, N, PAD * k)
             Image.fromarray(to_srgb(shrink(big, k))).save(os.path.join(src_dir, f'{name}_{f}.png'))
 
     if clean:
-        if not a.esrgan:
-            sys.exit('realesrgan-ncnn-vulkan not found (--esrgan)')
         upscale(a.esrgan, a.models, src_dir, dst_dir)
-        for name, lin in clean.items():
+        for name, (lin, recs) in clean.items():
             out = []
             for f in range(6):
                 up = to_linear(np.asarray(Image.open(os.path.join(dst_dir, f'{name}_{f}.png')).convert('RGB')))
@@ -261,6 +261,7 @@ def main():
                 up = up[p:p + N, p:p + N]
                 out.append(to_srgb(match_tone(up, lin[f])))
             save_strip(np.stack(out), os.path.join(OUT, name + '.png'))
+            write_list(os.path.join(OUT, name + '.bytes'), recs, 1)
             print(f'{name}: upscaled', flush=True)
     if not a.keep:
         shutil.rmtree(work)
