@@ -42,6 +42,10 @@ namespace GoF2Remake.Tests
             object[] args = { "12 named \"Patrol\" at north 0 0", null };
             Assert.AreEqual(true, typeof(NetAdmin).GetMethod("TakeName", Hidden).Invoke(null, args));
             Assert.AreEqual("Patrol", args[1]);
+            object[] quoted = { "12 named \"Scout at the old station\"", null };
+            Assert.AreEqual(true, typeof(NetAdmin).GetMethod("TakeName", Hidden).Invoke(null, quoted));
+            Assert.AreEqual("Scout at the old station", quoted[1]);
+            Assert.AreEqual("12", quoted[0]);
             Assert.AreEqual(false, typeof(NetAdmin).GetMethod("TakeAt", Hidden).Invoke(null, args));
         }
 
@@ -113,6 +117,10 @@ namespace GoF2Remake.Tests
             string data = NetCrate.BuildData("1|0|0|12345.0|", stacks, key);
             Assert.LessOrEqual(Encoding.UTF8.GetByteCount(data), 509);
             Assert.AreEqual(key, NetCrate.SplitData(data)[5]);
+            string header = "1|0|0|12345.0|";
+            var full = NetCrate.SplitData(NetCrate.BuildData(header, stacks, new string('x', 509 - header.Length - 1)));
+            StringAssert.StartsWith("1000:1000", full[4]);
+            Assert.IsEmpty(full[5]);
             Assert.AreEqual("mod|path.glb", NetCrate.SplitData("1|0|0|0|1:1|mod|path.glb")[5]);
         }
 

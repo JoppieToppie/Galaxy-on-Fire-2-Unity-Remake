@@ -115,7 +115,7 @@ namespace GoF2Remake.Multiplayer
         public static bool ArrivalNear(int station, out Vector3 position, out Quaternion rotation)
         {
             position = default; rotation = Quaternion.identity;
-            if (station != helpStation || helping == ulong.MaxValue) { ClearTrip(); return false; }
+            if (station != helpStation || helping == ulong.MaxValue) return false;   // May still be travelling via a gate.
             var caller = NetSquad.Find(helping);
             helping = ulong.MaxValue;
             helpStation = int.MinValue;

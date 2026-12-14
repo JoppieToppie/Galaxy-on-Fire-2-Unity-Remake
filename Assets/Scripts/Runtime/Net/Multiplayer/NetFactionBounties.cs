@@ -135,12 +135,7 @@ namespace GoF2Remake.Multiplayer
             if (bountyFile == null) return ReputationResult.Refused;
             bountyFile.reputation.Add(pending);
             bountyDirty = true;
-            if (!SaveBounties())
-            {
-                if (pending.kind != "move") return ReputationResult.Pending;
-                bountyFile.reputation.Remove(pending);
-                return ReputationResult.Refused;
-            }
+            if (!SaveBounties()) return ReputationResult.Pending;   // TickBounties retries automatic moves too.
             return ReplayPendingReputation(pending.account) ? ReputationResult.Applied : ReputationResult.Pending;
         }
 

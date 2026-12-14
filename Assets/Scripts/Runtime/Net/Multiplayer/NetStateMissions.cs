@@ -272,10 +272,14 @@ namespace GoF2Remake.Multiplayer
         }
         /// <summary>A pilot of another faction requests the quoted toll at 'station'.</summary>
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
-        public void TollPaidRpc(int station, int amount, RpcParams rpc = default)
+        public void TollPaidRpc(int station, int amount, int upload, RpcParams rpc = default)
         {
             if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
-            if (NetRateLimit.Allow(rpc.Receive.SenderClientId, NetRateLimit.Kind.Request)) NetFactions.OnTollPaid(rpc.Receive.SenderClientId, station, amount);
+            ulong client = rpc.Receive.SenderClientId;
+            if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Request)) { TollRefused(client, station, 0); return; }
+            if (!NetProfiles.IsHostClient(client) && !NetProfiles.ConsumeActionUpload(client, upload))
+            { TollRefused(client, station, amount); return; }
+            NetFactions.OnTollPaid(client, station, amount);
         }
         /// <summary>An orbit's authority: one of the besieged station's garrison fighters died there (NetOrbit.UpdateGarrison).</summary>
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]

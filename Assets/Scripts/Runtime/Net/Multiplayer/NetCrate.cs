@@ -109,7 +109,13 @@ namespace GoF2Remake.Multiplayer
         {
             int budget = default(FixedString512Bytes).Capacity - Encoding.UTF8.GetByteCount(header) - 1;
             if (Encoding.UTF8.GetByteCount(key) > budget) key = "";
-            return header + Encode(stacks, budget - Encoding.UTF8.GetByteCount(key)) + "|" + key;
+            string loot = Encode(stacks, budget - Encoding.UTF8.GetByteCount(key));
+            if (loot.Length == 0 && key.Length > 0)
+            {
+                string full = Encode(stacks, budget);
+                if (full.Length > 0) { key = ""; loot = full; }
+            }
+            return header + loot + "|" + key;
         }
 
         // ---- the pose stream (NetPoses) -------------------------------------------------------------------------------

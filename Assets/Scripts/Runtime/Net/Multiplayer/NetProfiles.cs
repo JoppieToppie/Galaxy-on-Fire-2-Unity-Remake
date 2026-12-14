@@ -1883,7 +1883,10 @@ namespace GoF2Remake.Multiplayer
         }
 
         /// <summary>Write a complete same-directory temporary file, retain the previous .bak, then replace the active path in one move.</summary>
-        internal static bool Write(string path, string text)
+        internal static bool Write(string path, string text) => WriteFile(path, text, path + ".bak");
+        internal static bool WriteKeepingBackup(string path, string text) => WriteFile(path, text, null);
+
+        static bool WriteFile(string path, string text, string backup)
         {
             try
             {
@@ -1897,7 +1900,7 @@ namespace GoF2Remake.Multiplayer
                 }
                 // Replace the destination atomically. Deleting it before moving the temporary
                 // file leaves a crash window with no primary profile or transaction journal.
-                if (File.Exists(path)) File.Replace(tmp, path, path + ".bak");
+                if (File.Exists(path)) File.Replace(tmp, path, backup);
                 else File.Move(tmp, path);
                 return true;
             }

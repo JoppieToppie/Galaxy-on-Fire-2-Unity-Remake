@@ -744,6 +744,7 @@ namespace GoF2Remake.Multiplayer
             NetPoses.Register(this);
             if (IsOwner)
             {
+                NetFactionsClient.ResetToll();
                 Local = this;
                 spawnedAt = Time.unscaledTime;
                 ship.Value = Session.ShipIndex;
@@ -831,7 +832,7 @@ namespace GoF2Remake.Multiplayer
             All.Remove(this);
             NetPoses.Unregister(this);
             if (!IsOwner) NetPoses.Forget(OwnerClientId);
-            if (Local == this) Local = null;
+            if (Local == this) { NetFactionsClient.ResetToll(); Local = null; }
             else if (!IsOwner && NetGame.Active && !NetGame.Dedicated)
             {
                 string who = DisplayName;

@@ -60,7 +60,7 @@ namespace GoF2Remake.Multiplayer
         }
 
         /// <summary>Hosting: the session runs this game's single-player mods when modded content is allowed, else none.</summary>
-        public static void BeginHost()
+        public static bool BeginHost()
         {
             // A dedicated server has no mod browser: every usable mod in its Mods folders (in name order, dependencies first).
             if (DedicatedServer.Enabled) ModScripts.AutoApprove = true;   // nobody to ask: its operator put the mods there
@@ -73,14 +73,14 @@ namespace GoF2Remake.Multiplayer
             mods = mods.Except(unallowed).ToList();
             ModManager.BeginSession(mods.Select(m => m.Id));
             SessionList = string.Join(";", ModManager.UserMods.Select(m => m.NetSignature));
-            if (LobbyList(SessionList) != SessionList)
+            if (SessionList.Length > MaxListLength)
             {
-                Debug.LogWarning("NetMods: too many mods for a session; it runs without them");
-                ModManager.BeginSession(null);
-                SessionList = "";
+                End();
+                return false;
             }
             NetGame.ResetDb();
             Debug.Log(SessionList.Length > 0 ? $"NetMods: the session runs {SessionList}" : "NetMods: the session runs no mods");
+            return true;
         }
 
         /// <summary>Joined: the session's mods from NetState turned on for the session.</summary>

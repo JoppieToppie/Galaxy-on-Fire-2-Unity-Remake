@@ -359,7 +359,7 @@ namespace GoF2Remake.Multiplayer
 
         static Dictionary<Key, Balance> ReadRows(JObject root)
         {
-            if (root["version"]?.Type != JTokenType.Integer || ((long)root["version"] != 1 && (long)root["version"] != 2) ||
+            if (root["version"]?.Type != JTokenType.Integer || ((long)root["version"] != 1 && (long)root["version"] != 2 && (long)root["version"] != 3) ||
                 !(root["rows"] is JArray rows))
                 throw new JsonException("Unsupported advanced economy snapshot.");
             var result = new Dictionary<Key, Balance>();
@@ -482,7 +482,7 @@ namespace GoF2Remake.Multiplayer
                         throw new JsonException("Freight manifest totals do not match shipment.");
                     result[key].Cargo = lines;
                 }
-                else if ((long)root["version"] == 2)
+                else if ((long)root["version"] >= 2)
                     throw new JsonException("Missing freight cargo manifest.");
                 result[key].RaidContributors.AddRange(contributors);
                 if (row["raidThieves"] != null)
@@ -1077,7 +1077,7 @@ namespace GoF2Remake.Multiplayer
         static Dictionary<(int orbit, int tag), (int race, Vector3 position)> ReadPendingLosses(JObject root)
         {
             var pending = new Dictionary<(int, int), (int, Vector3)>();
-            if (root["pendingFreightLosses"] == null) return pending;
+            if (root["pendingFreightLosses"] == null && (long)root["version"] < 3) return pending;
             if (!(root["pendingFreightLosses"] is JArray losses)) throw new JsonException("Invalid pending freight losses.");
             foreach (var row in losses)
             {
@@ -1109,16 +1109,16 @@ namespace GoF2Remake.Multiplayer
         internal static bool RetryFreightLosses()
         {
             if (pendingFreightLosses.Count == 0) return true;
-            if (!Physical || WritesBlocked || Time.unscaledTime < nextLossRetry) return false;
+            if (WritesBlocked || Time.unscaledTime < nextLossRetry) return false;
             nextLossRetry = Time.unscaledTime + 1f;
             foreach (var pair in pendingFreightLosses.ToList())
             {
-                if (!shipments.Values.Any(s => s.FreightTag == pair.Key.tag && s.Orbit == pair.Key.orbit) ||
-                    LoseFreight(pair.Key.orbit, pair.Key.tag, pair.Value.race, pair.Value.position))
-                {
-                    pendingFreightLosses.Remove(pair.Key);
-                    dirty = true;
-                }
+                pendingFreightLosses.Remove(pair.Key);   // The successful loss snapshot must not queue it again.
+                dirty = true;
+                if (!shipments.Values.Any(s => s.FreightTag == pair.Key.tag && s.Orbit == pair.Key.orbit)) continue;
+                bool settled = false;
+                try { settled = LoseFreight(pair.Key.orbit, pair.Key.tag, pair.Value.race, pair.Value.position); }
+                finally { if (!settled) pendingFreightLosses.TryAdd(pair.Key, pair.Value); }
             }
             return pendingFreightLosses.Count == 0;
         }
@@ -1127,7 +1127,8 @@ namespace GoF2Remake.Multiplayer
         // accepting the loss; repeated reports and late reports from earlier orbits do nothing.
         static bool LoseFreight(int orbit, int tag, int race, Vector3 position)
         {
-            if (!Physical || !ModAdvancedEconomy.IsFreightTag(tag) || WritesBlocked) return false;
+            // A saved death still has to settle after physical spawning is switched off.
+            if (!Active || !ModAdvancedEconomy.IsFreightTag(tag) || WritesBlocked) return false;
             var pair = shipments.FirstOrDefault(p => p.Value.FreightTag == tag && p.Value.Orbit == orbit);
             if (pair.Value == null) return false;
             string[] keys = pair.Key.Split('|');
@@ -1776,13 +1777,26 @@ namespace GoF2Remake.Multiplayer
             var rewards = new JArray(rescueRewards.Select(pair => new JObject { ["account"] = pair.Key, ["credits"] = pair.Value }));
             var parked = new JArray(idlePilots.Select(p => new JObject { ["id"] = p.Id, ["station"] = p.Station,
                 ["race"] = p.Race, ["hull"] = p.Hull, ["trips"] = p.Trips, ["readyAt"] = p.ReadyAt }));
-            var root = new JObject { ["version"] = 2, ["rows"] = rows, ["shipments"] = cargo, ["freightWrecks"] = debris,
+            var root = new JObject { ["version"] = pendingFreightLosses.Count == 0 ? 2 : 3, ["rows"] = rows, ["shipments"] = cargo, ["freightWrecks"] = debris,
                 ["rescueRewards"] = rewards, ["idleFreightPilots"] = parked, ["npcOreReceipts"] = JObject.FromObject(npcOreReceipts) };
-            root["pendingFreightLosses"] = new JArray(pendingFreightLosses.Select(p => new JObject {
-                ["orbit"] = p.Key.orbit, ["tag"] = p.Key.tag, ["race"] = p.Value.race,
-                ["x"] = p.Value.position.x, ["y"] = p.Value.position.y, ["z"] = p.Value.position.z }));
+            WriteLosses(root, pendingFreightLosses);
             WriteLifeRoster(root);
             return root.ToString(Formatting.None);
+        }
+
+        static void WriteLosses(JObject root, Dictionary<(int orbit, int tag), (int race, Vector3 position)> losses)
+        {
+            if (losses.Count > 0 && (long)root["version"] == 2) root["version"] = 3;
+            root["pendingFreightLosses"] = new JArray(losses.Select(p => new JObject {
+                ["orbit"] = p.Key.orbit, ["tag"] = p.Key.tag, ["race"] = p.Value.race,
+                ["x"] = p.Value.position.x, ["y"] = p.Value.position.y, ["z"] = p.Value.position.z }));
+        }
+
+        static bool WriteSnapshot(string target, string json, bool pending)
+        {
+            if (!pending) return NetProfiles.Write(target, json);
+            // Older hosts also try .bak. Prepare the compatible backup before committing the primary.
+            return NetProfiles.Write(target + ".bak", json) && NetProfiles.WriteKeepingBackup(target, json);
         }
 
         // The station/profile write-ahead journal includes the entire economy snapshot.
@@ -1809,7 +1823,13 @@ namespace GoF2Remake.Multiplayer
                 {
                     if (string.IsNullOrEmpty(NetProfiles.Folder)) return false;
                     string target = Path.Combine(NetProfiles.Folder, "advanced-economy-stock.json");
-                    if (!NetProfiles.Write(target, json)) return false;
+                    var merged = new Dictionary<(int orbit, int tag), (int race, Vector3 position)>(losses);
+                    // A ship can die while the journal blocks writes. Publish those reports with the recovered state.
+                    if (loaded)
+                        foreach (var pair in pendingFreightLosses) merged[pair.Key] = pair.Value;
+                    var snapshot = (JObject)root.DeepClone();
+                    WriteLosses(snapshot, merged);
+                    if (!WriteSnapshot(target, snapshot.ToString(Formatting.None), merged.Count > 0)) return false;
                     if (recover && loaded)
                     {
                         balances.Clear(); live.Clear(); shipments.Clear(); idlePilots.Clear(); wrecks.Clear(); rescueRewards.Clear();
@@ -1819,7 +1839,7 @@ namespace GoF2Remake.Multiplayer
                         idlePilots.AddRange(parked);
                         life = roster;
                         foreach (var pair in debris) wrecks.Add(pair.Key, pair.Value);
-                        RestorePendingLosses(losses);
+                        RestorePendingLosses(merged);
                         foreach (var pair in rewards) rescueRewards.Add(pair.Key, pair.Value);
                         foreach (var pair in oreReceipts) npcOreReceipts.Add(pair.Key, pair.Value);
                     }
@@ -1865,7 +1885,7 @@ namespace GoF2Remake.Multiplayer
             if (dirty)
             {
                 nextSave = Time.unscaledTime + 10f;
-                if (NetProfiles.Write(path, Snapshot())) dirty = false;
+                if (WriteSnapshot(path, Snapshot(), pendingFreightLosses.Count > 0)) dirty = false;
             }
             if (dirty) return;
             foreach (var entry in freightNews) NetNews.PostFreight(entry.text, entry.station, entry.destination);

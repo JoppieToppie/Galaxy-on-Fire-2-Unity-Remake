@@ -76,6 +76,11 @@ namespace GoF2Remake.Multiplayer
         public static async void Publish(string name, string host, string code, int maxPlayers, bool dedicated)
         {
             Unpublish();
+            if (NetMods.LobbyList(NetMods.SessionList) != NetMods.SessionList)
+            {
+                Debug.LogWarning("NetLobby: the mod list is too long for the browser. The session is joinable by code.");
+                return;
+            }
             int gen = ++generation;
             try
             {

@@ -24,7 +24,7 @@ namespace GoF2Remake.Multiplayer
         static bool TakeName(ref string rest, out string name)
         {
             name = null;
-            var words = new List<string>(rest.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries));
+            var words = EventCutscene.Words(rest, keepQuotes: true);
             int i = words.FindIndex(w => string.Equals(w, "named", StringComparison.OrdinalIgnoreCase));
             if (i < 0) return true;
             var tail = words.GetRange(i + 1, words.Count - i - 1);

@@ -60,7 +60,7 @@ namespace GoF2Remake.Multiplayer
             if (!Dedicated) { FreeRoamEconomy = Economy.Android; NetServerSettings.ApplyHostChoices(); }   // the main menu's Session settings window wins
             // Free roam on the economy chosen (PrepareSession set Android); a co-op campaign keeps its save's (NetCoop.PrepareHost).
             if (!CoopSession && Session.Economy != FreeRoamEconomy) { Session.Economy = NetSession.Economy = FreeRoamEconomy; ResetDb(); }
-            NetMods.BeginHost();   // the host's mods when modded content is allowed, else none
+            if (!BeginHostMods()) return false;
             if (CoopSession && !NetCoop.LoadHostSave()) { Shutdown(); return false; }   // its items under the session's mods
             Seed = Environment.TickCount & 0x7fffffff;
             var m = EnsureManager();
@@ -142,6 +142,15 @@ namespace GoF2Remake.Multiplayer
             NetPlayerStations.Start();   // durable player-built stations, before NetState accepts world actions
             Debug.Log($"NetGame: hosting a {(CoopSession ? "co-op campaign" : "persistent world")} in {NetProfiles.Folder}.");
         }
+        static bool BeginHostMods()
+        {
+            if (NetMods.BeginHost()) return true;
+            Status = "Cannot host with this many mods. Reduce the selected mod list and try again.";
+            Debug.LogWarning(Status);
+            Shutdown();
+            return false;
+        }
+
         /// <summary>A dedicated server (DedicatedServer, the -server command line): the session's world without a player of
         /// its own: no NetPlayer, no scene, listening on every adapter. The host's bookkeeping (NetState, the shared stock,
         /// squads, missions, crate claims, the chat relay) runs as with a host; the orbits are run by the players in them.</summary>
@@ -152,7 +161,7 @@ namespace GoF2Remake.Multiplayer
             PrepareSession();
             Session.Economy = NetSession.Economy = FreeRoamEconomy;
             ResetDb();
-            NetMods.BeginHost();
+            if (!BeginHostMods()) return false;
             Dedicated = true;
             if (Array.Exists(Environment.GetCommandLineArgs(), a => a.Equals("-publicjoins", StringComparison.OrdinalIgnoreCase))) NetAdmission.PublicJoins = true;
             NetProfiles.Start();   // the player profiles (before NetState: it carries the server's id)

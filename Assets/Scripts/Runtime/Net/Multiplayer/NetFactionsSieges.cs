@@ -175,7 +175,6 @@ namespace GoF2Remake.Multiplayer
                     if (now >= s.garrisonBack[i]) { s.garrisonBack.RemoveAt(i); s.garrisonAlive++; changed = true; }
 
                 int att = 0, def = 0;
-                bool attackerDied = false, defenderDied = false;
                 bool attOnline = false, defOnline = false;
                 var seen = new HashSet<ulong>();
                 foreach (var p in NetPlayer.All)
@@ -194,7 +193,6 @@ namespace GoF2Remake.Multiplayer
                         if (inOrbit && !alive)
                         {
                             // Destroyed in the fight: a point for the other side; a defender respawns docked there.
-                            if (isDef) defenderDied = true; else attackerDied = true;
                             if (isDef) { s.attKills++; if (!s.respawning.Contains(id)) s.respawning.Add(id); } else s.defKills++;
                             changed = true;
                         }
@@ -257,8 +255,7 @@ namespace GoF2Remake.Multiplayer
                     continue;
                 }
                 // The fight: the white flag (a side's last pilot left the orbit alive and stays gone), then the clock.
-                if (attackerDied && att == 0) s.attLeftAlive = false;
-                if (defenderDied && def == 0) s.defLeftAlive = false;
+                // A death does not cancel another living pilot's departure in the same sample.
                 if (att > 0) { s.noAttackersSince = 0; s.attLeftAlive = false; } else if (s.noAttackersSince == 0) { s.noAttackersSince = now; changed = true; }
                 if (def > 0) { s.noDefendersSince = 0; s.defLeftAlive = false; } else if (s.noDefendersSince == 0) { s.noDefendersSince = now; changed = true; }
                 if (s.defLeftAlive && s.noDefendersSince > 0 && now - s.noDefendersSince >= SiegeForfeitSeconds)
