@@ -51,10 +51,11 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
-        public void AnIpv6AddressHasNoPortPart()
+        public void NativeIpv6IsRejectedAndMappedIpv4UsesTheDefaultPort()
         {
-            Assert.IsTrue(NetGame.ParseAddress("::1", out string ip, out ushort port));
-            Assert.AreEqual("::1", ip);
+            Assert.IsFalse(NetGame.ParseAddress("::1", out _, out _));
+            Assert.IsTrue(NetGame.ParseAddress("::ffff:127.0.0.1", out string ip, out ushort port));
+            Assert.AreEqual("127.0.0.1", ip);
             Assert.AreEqual(7777, port);
         }
 

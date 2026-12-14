@@ -30,6 +30,7 @@ namespace GoF2Remake.Multiplayer
     public static class NetMods
     {
         public const int MaxListLength = 4000;
+        internal static string LobbyList(string list) => list.Length <= 2000 ? list : "";
 
         /// <summary>The session this game hosts runs its mods (set before hosting).</summary>
         public static bool HostAllowsMods { get; set; }
@@ -72,7 +73,7 @@ namespace GoF2Remake.Multiplayer
             mods = mods.Except(unallowed).ToList();
             ModManager.BeginSession(mods.Select(m => m.Id));
             SessionList = string.Join(";", ModManager.UserMods.Select(m => m.NetSignature));
-            if (SessionList.Length > MaxListLength)
+            if (LobbyList(SessionList) != SessionList)
             {
                 Debug.LogWarning("NetMods: too many mods for a session; it runs without them");
                 ModManager.BeginSession(null);

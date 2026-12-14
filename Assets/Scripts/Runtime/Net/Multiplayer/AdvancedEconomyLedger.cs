@@ -288,6 +288,7 @@ namespace GoF2Remake.Multiplayer
                     var parked = ReadIdlePilots(root, cargo);
                     var roster = ReadLifeRoster(root, cargo);
                     var debris = ReadWrecks(root);
+                    var losses = ReadPendingLosses(root);
                     var rewards = ReadRescueRewards(root);
                     var oreReceipts = ReadNpcOreReceipts(root);
                     ValidateFreightIdentities(cargo, debris);
@@ -296,6 +297,7 @@ namespace GoF2Remake.Multiplayer
                     idlePilots.AddRange(parked);
                     life = roster;
                     foreach (var pair in debris) wrecks.Add(pair.Key, pair.Value);
+                    RestorePendingLosses(losses);
                     foreach (var pair in rewards) rescueRewards.Add(pair.Key, pair.Value);
                     foreach (var pair in oreReceipts) npcOreReceipts.Add(pair.Key, pair.Value);
                 }
@@ -307,7 +309,12 @@ namespace GoF2Remake.Multiplayer
                 return;
             }
             if (!ModAdvancedEconomy.SaveInventory || !NetProfiles.Enabled) return;
-            path = Path.Combine(NetProfiles.Folder, "advanced-economy-stock.json");
+            LoadSnapshots(NetProfiles.Folder);
+        }
+
+        static void LoadSnapshots(string folder)
+        {
+            path = Path.Combine(folder, "advanced-economy-stock.json");
             if (!File.Exists(path) && !File.Exists(path + ".bak")) return;
             foreach (string candidate in new[] { path, path + ".bak" })
             {
@@ -321,6 +328,7 @@ namespace GoF2Remake.Multiplayer
                     var parked = ReadIdlePilots(root, cargo);
                     var roster = ReadLifeRoster(root, cargo);
                     var debris = ReadWrecks(root);
+                    var losses = ReadPendingLosses(root);
                     var rewards = ReadRescueRewards(root);
                     var oreReceipts = ReadNpcOreReceipts(root);
                     ValidateFreightIdentities(cargo, debris);
@@ -329,6 +337,7 @@ namespace GoF2Remake.Multiplayer
                     idlePilots.AddRange(parked);
                     life = roster;
                     foreach (var pair in debris) wrecks.Add(pair.Key, pair.Value);
+                    RestorePendingLosses(losses);
                     foreach (var pair in rewards) rescueRewards.Add(pair.Key, pair.Value);
                     foreach (var pair in oreReceipts) npcOreReceipts.Add(pair.Key, pair.Value);
                     if (candidate != path)
@@ -339,7 +348,7 @@ namespace GoF2Remake.Multiplayer
                     return;
                 }
                 catch (Exception e) when (e is IOException || e is UnauthorizedAccessException ||
-                    e is JsonException || e is ArgumentException || e is OverflowException)
+                    e is JsonException || e is ArgumentException || e is OverflowException || e is FormatException || e is InvalidCastException)
                 {
                     Debug.LogError($"Advanced economy: cannot read {candidate}: {e.Message}");
                 }
@@ -593,13 +602,27 @@ namespace GoF2Remake.Multiplayer
             dirty = true;
         }
 
+        static bool CanManifest(Database db, Shipment ship, int source, List<CargoLine> lines)
+        {
+            if (ship.Hull <= 0 || lines.Count == 0 || lines.Exists(line => !ModContent.TryResolveItem(line.Item, out _)) ||
+                pendingFreightLosses.ContainsKey((ship.Orbit, ship.FreightTag))) return false;
+            if (string.IsNullOrEmpty(ship.FleetHull))
+            {
+                var fleet = ModAdvancedEconomy.FreightFleet(OriginRace(db, source)).Where(h => db.Ship(h.Ship) != null).ToList();
+                return ModAdvancedEconomy.PickFreightHull(fleet, ship.Amount, 0) != null;
+            }
+            if (!ModRaces.TryResolve(ship.FleetRace, null, out int race)) return false;
+            if (ship.FleetHull == "native") return db.Ship(ModAdvancedEconomy.NativeFreighter(race)) != null;
+            return ModContent.TryResolveShip(ship.FleetHull, out int hull) && db.Ship(hull) != null;
+        }
+
         static bool ResolveFleet(Database db, Shipment ship, int source, out int race, out int hull)
         {
             race = OriginRace(db, source);
             hull = ModAdvancedEconomy.NativeFreighter(race);
             if (string.IsNullOrEmpty(ship.FleetHull))
             {
-                var selected = ModAdvancedEconomy.PickFreightHull(ModAdvancedEconomy.FreightFleet(race), ship.Amount,
+                var selected = ModAdvancedEconomy.PickFreightHull(ModAdvancedEconomy.FreightFleet(race).Where(h => db.Ship(h.Ship) != null).ToList(), ship.Amount,
                     UnityEngine.Random.Range(0, int.MaxValue));
                 if (selected == null) return false;
                 AssignFleet(ship, race, selected); // old shipments keep all of their already reserved cargo
@@ -646,9 +669,9 @@ namespace GoF2Remake.Multiplayer
         static void EnsureFreightRaid(Database db, Shipment ship)
         {
             if (!Physical) return;
-            if (!ModAdvancedEconomy.FreightPirateRaids)
+            if (!ModAdvancedEconomy.FreightPirateRaids || (ship.RaidCrewId != null && (CrewOf(ship) is not PirateCrew crewAtRaid || !CrewCanRaid(db, crewAtRaid))))
             {
-                if (ship.RaidBase != 0) { distressSent.Remove(ship.RaidBase); ship.RaidContributors.Clear(); ship.RaidThieves.Clear(); ship.RaidBase = ship.RaidDead = ship.RaidPlayerKills = ship.RaidObservationSeconds = 0; ship.RaidDistressPosted = false; ship.RaidCrewId = null; dirty = true; }
+                if (ship.RaidBase != 0 || ship.RaidCrewId != null) { distressSent.Remove(ship.RaidBase); ship.RaidContributors.Clear(); ship.RaidThieves.Clear(); ship.RaidBase = ship.RaidDead = ship.RaidPlayerKills = ship.RaidObservationSeconds = 0; ship.RaidDistressPosted = false; ship.RaidCrewId = null; dirty = true; }
                 return;
             }
             int system = db.Stations.Find(s => s.index == ship.Orbit)?.system ?? -1;
@@ -943,10 +966,10 @@ namespace GoF2Remake.Multiplayer
                 manifestedAt.TryGetValue(ship.Orbit, out int manifested);
                 if (manifested >= ModAdvancedEconomy.FreightPerOrbit) continue;
                 var keys = pair.Key.Split('|');
-                if (keys.Length != 3 || !ModWorld.TryResolveStation(keys[0], out _) ||
+                if (keys.Length != 3 || !ModWorld.TryResolveStation(keys[0], out int source) ||
                     !ModWorld.TryResolveStation(keys[1], out int destination)) continue;
                 var lines = CargoRows(pair.Key, ship);
-                if (lines.Count == 0 || lines.Exists(line => !ModContent.TryResolveItem(line.Item, out _))) continue;
+                if (!CanManifest(db, ship, source, lines)) continue;
                 manifestedAt[ship.Orbit] = manifested + 1;
                 var rules = ModAdvancedEconomy.At(destination);
                 if (rules == null) continue;
@@ -1016,9 +1039,11 @@ namespace GoF2Remake.Multiplayer
                 var keys = pair.Key.Split('|');
                 if (keys.Length != 3 || !ModWorld.TryResolveStation(keys[0], out int source) ||
                     !ModWorld.TryResolveStation(keys[1], out int destination)) continue;
+                var lines = CargoRows(pair.Key, ship);
+                if (!CanManifest(db, ship, source, lines)) continue;
                 var manifest = new List<string>();
                 int item = -1;
-                foreach (var line in CargoRows(pair.Key, ship))
+                foreach (var line in lines)
                 {
                     if (!ModContent.TryResolveItem(line.Item, out int resolved)) { manifest.Clear(); break; }
                     if (item < 0) item = resolved;
@@ -1049,10 +1074,35 @@ namespace GoF2Remake.Multiplayer
 
         // A death can arrive while a station journal blocks profile writes. Do not let
         // the economic clock deliver that cargo before the death can be settled.
+        static Dictionary<(int orbit, int tag), (int race, Vector3 position)> ReadPendingLosses(JObject root)
+        {
+            var pending = new Dictionary<(int, int), (int, Vector3)>();
+            if (root["pendingFreightLosses"] == null) return pending;
+            if (!(root["pendingFreightLosses"] is JArray losses)) throw new JsonException("Invalid pending freight losses.");
+            foreach (var row in losses)
+            {
+                if (!(row is JObject o)) throw new JsonException("Invalid pending freight loss.");
+                int orbit = (int)o["orbit"], tag = (int)o["tag"];
+                var position = new Vector3((float)o["x"], (float)o["y"], (float)o["z"]);
+                if (orbit < 0 || !ModAdvancedEconomy.IsFreightTag(tag) || !NetGuard.Finite(position))
+                    throw new JsonException("Invalid freight loss position or tag.");
+                pending.Add((orbit, tag), ((int)o["race"], position));
+            }
+            return pending;
+        }
+
+        static void RestorePendingLosses(Dictionary<(int orbit, int tag), (int race, Vector3 position)> losses)
+        {
+            pendingFreightLosses.Clear();
+            foreach (var pair in losses) pendingFreightLosses.Add(pair.Key, pair.Value);
+            nextLossRetry = 0;
+        }
+
         internal static void ReportFreightLoss(int orbit, int tag, int race, Vector3 position)
         {
             if (!ModAdvancedEconomy.PhysicalFreight || !ModAdvancedEconomy.IsFreightTag(tag)) return;
             pendingFreightLosses[(orbit, tag)] = (race, position);
+            dirty = true;
             RetryFreightLosses();
         }
 
@@ -1065,7 +1115,10 @@ namespace GoF2Remake.Multiplayer
             {
                 if (!shipments.Values.Any(s => s.FreightTag == pair.Key.tag && s.Orbit == pair.Key.orbit) ||
                     LoseFreight(pair.Key.orbit, pair.Key.tag, pair.Value.race, pair.Value.position))
+                {
                     pendingFreightLosses.Remove(pair.Key);
+                    dirty = true;
+                }
             }
             return pendingFreightLosses.Count == 0;
         }
@@ -1725,6 +1778,9 @@ namespace GoF2Remake.Multiplayer
                 ["race"] = p.Race, ["hull"] = p.Hull, ["trips"] = p.Trips, ["readyAt"] = p.ReadyAt }));
             var root = new JObject { ["version"] = 2, ["rows"] = rows, ["shipments"] = cargo, ["freightWrecks"] = debris,
                 ["rescueRewards"] = rewards, ["idleFreightPilots"] = parked, ["npcOreReceipts"] = JObject.FromObject(npcOreReceipts) };
+            root["pendingFreightLosses"] = new JArray(pendingFreightLosses.Select(p => new JObject {
+                ["orbit"] = p.Key.orbit, ["tag"] = p.Key.tag, ["race"] = p.Value.race,
+                ["x"] = p.Value.position.x, ["y"] = p.Value.position.y, ["z"] = p.Value.position.z }));
             WriteLifeRoster(root);
             return root.ToString(Formatting.None);
         }
@@ -1745,6 +1801,7 @@ namespace GoF2Remake.Multiplayer
                 var parked = ReadIdlePilots(root, cargo);
                 var roster = ReadLifeRoster(root, cargo);
                 var debris = ReadWrecks(root);
+                var losses = ReadPendingLosses(root);
                 var rewards = ReadRescueRewards(root);
                 var oreReceipts = ReadNpcOreReceipts(root);
                 ValidateFreightIdentities(cargo, debris);
@@ -1762,6 +1819,7 @@ namespace GoF2Remake.Multiplayer
                         idlePilots.AddRange(parked);
                         life = roster;
                         foreach (var pair in debris) wrecks.Add(pair.Key, pair.Value);
+                        RestorePendingLosses(losses);
                         foreach (var pair in rewards) rescueRewards.Add(pair.Key, pair.Value);
                         foreach (var pair in oreReceipts) npcOreReceipts.Add(pair.Key, pair.Value);
                     }

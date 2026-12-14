@@ -240,8 +240,13 @@ namespace GoF2Remake.Multiplayer
         }
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
         void GrantRpc(long amount, RpcParams rpc = default) => NetFactionsClient.OnGrant(amount);
-        /// <summary>Server: the toll the player's game paid at 'station' wasn't taken (its profile's saved game hasn't the
-        /// credits): 'amount' back to the game, and the toll unpaid.</summary>
+        internal void TollAccepted(ulong client, int station, int amount)
+        {
+            if (IsServer) TollAcceptedRpc(station, amount, RpcTarget.Single(client, RpcTargetUse.Temp));
+        }
+        [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
+        void TollAcceptedRpc(int station, int amount, RpcParams rpc = default) => NetFactionsClient.OnTollAccepted(station, amount);
+
         internal void TollRefused(ulong client, int station, int amount)
         {
             if (IsServer) TollRefusedRpc(station, amount, RpcTarget.Single(client, RpcTargetUse.Temp));
@@ -265,7 +270,7 @@ namespace GoF2Remake.Multiplayer
                 if (p != null && p.IsSpawned && p != from && p.SquadId == from.SquadId) Notify(p.OwnerClientId, text);
             Debug.Log($"Server: {from.DisplayName} {(on ? "calls for help" : "is safe again")} at {st?.name}.");
         }
-        /// <summary>A pilot of another faction paid the toll at 'station' (their game took the credits).</summary>
+        /// <summary>A pilot of another faction requests the quoted toll at 'station'.</summary>
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void TollPaidRpc(int station, int amount, RpcParams rpc = default)
         {

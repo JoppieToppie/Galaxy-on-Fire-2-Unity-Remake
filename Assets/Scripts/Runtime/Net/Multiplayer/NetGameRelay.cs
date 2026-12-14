@@ -95,7 +95,9 @@ namespace GoF2Remake.Multiplayer
                 await SignInForOnline();
                 // Relay's connections are the others: a player host is one of the session's players.
                 int connections = DedicatedServer.Enabled ? MaxPlayers : MaxPlayers - 1;
-                var allocation = await RelayService.Instance.CreateAllocationAsync(Mathf.Clamp(connections, 1, MaxPlayersLimit));
+                const int RelayMaxConnections = 100;
+                if (connections > RelayMaxConnections) { Status = "Relay supports up to 100 remote players."; return false; }
+                var allocation = await RelayService.Instance.CreateAllocationAsync(Mathf.Clamp(connections, 1, RelayMaxConnections));
                 JoinCode = await RelayService.Instance.GetJoinCodeAsync(allocation.AllocationId);
                 hostAllocation = allocation;
                 HostRegion = allocation.Region ?? "";

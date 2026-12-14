@@ -148,7 +148,7 @@ namespace GoF2Remake.Multiplayer
             var faction = new Faction { id = Guid.NewGuid().ToString("N").Substring(0, 8), name = name, tag = tag, leader = me, created = DateTime.UtcNow.ToString("o") };
             faction.members.Add(me);
             list.factions.Add(faction);
-            Save();
+            if (!Save()) { list.factions.Remove(faction); return "Could not save the faction."; }
             RefreshTags(me);
             Debug.Log($"Server: faction [{tag}] {name} created by {NameOf(me)}.");
             NetNews.Post(NetNews.Kind.Faction, $"New faction in the sector: {NetNews.FactionName(tag, name)}, founded by {NetNews.Safe(NameOf(me))}");
@@ -181,9 +181,9 @@ namespace GoF2Remake.Multiplayer
             if (faction == null || !invites.TryGetValue(me, out var inv) || inv.faction != faction.id || inv.until < Time.realtimeSinceStartup)
                 return Localization.Extra("mpFactionNoInvite", "You have no invitation from that faction.");
             if (faction.members.Count >= MaxMembers) return string.Format(Localization.Extra("mpFactionFull", "The faction is full ({0})."), MaxMembers);
-            invites.Remove(me);
             faction.members.Add(me);
-            Save();
+            if (!Save()) { faction.members.Remove(me); return "Could not save faction membership."; }
+            invites.Remove(me);
             RefreshTags(me);
             TellFaction(faction, string.Format(Localization.Extra("mpFactionJoined", "{0} joined the faction."), NameOf(me)));
             return "";
@@ -219,9 +219,10 @@ namespace GoF2Remake.Multiplayer
             if (faction == null || faction.leader != me) return Localization.Extra("mpFactionNotLeader", "Only the faction's leader can do that.");
             string target = MemberByName(faction, who);
             if (target == null || target == me) return string.Format(Localization.Extra("mpFactionNoMember", "No faction member called \"{0}\"."), who);
+            var officers = new List<string>(faction.officers);
             if (on && !faction.officers.Contains(target)) faction.officers.Add(target);
             if (!on) faction.officers.Remove(target);
-            Save();
+            if (!Save()) { faction.officers = officers; return "Could not save the rank change."; }
             NetPlayerStations.RefreshAccessForFactionChange();
             TellFaction(faction, string.Format(on ? Localization.Extra("mpFactionPromoted", "{0} is an officer now.") : Localization.Extra("mpFactionDemoted", "{0} is no officer any more."), NameOf(target)));
             return "";
@@ -232,10 +233,11 @@ namespace GoF2Remake.Multiplayer
             if (faction == null || faction.leader != me) return Localization.Extra("mpFactionNotLeader", "Only the faction's leader can do that.");
             string target = MemberByName(faction, who);
             if (target == null || target == me) return string.Format(Localization.Extra("mpFactionNoMember", "No faction member called \"{0}\"."), who);
+            var officers = new List<string>(faction.officers);
             faction.leader = target;
             faction.officers.Remove(target);
             if (!faction.officers.Contains(me)) faction.officers.Add(me);   // the old leader stays an officer
-            Save();
+            if (!Save()) { faction.leader = me; faction.officers = officers; return "Could not save the leader change."; }
             NetPlayerStations.RefreshAccessForFactionChange();
             TellFaction(faction, string.Format(Localization.Extra("mpFactionNewLeader", "{0} leads the faction now."), NameOf(target)));
             return "";

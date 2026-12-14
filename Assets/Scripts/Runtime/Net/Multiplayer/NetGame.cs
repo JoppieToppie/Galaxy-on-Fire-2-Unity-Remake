@@ -371,6 +371,7 @@ namespace GoF2Remake.Multiplayer
             NetChat.Clear();
             NetSquad.Clear();
             NetFollow.Clear();
+            NetDistress.ClearTrip();
             NetGunner.Clear();
             NetLead.Clear();
             NetTradeClient.Clear();

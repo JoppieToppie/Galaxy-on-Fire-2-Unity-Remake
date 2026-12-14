@@ -34,6 +34,18 @@ namespace GoF2Remake.Multiplayer
             PrepareSession();
             NetAdmission.PublicJoins = PlayerPrefs.GetString("mp_set_publicjoins", "off") == "on";
             CoopSession = HostWantsCoop;
+            ushort port = HostPort;
+            if (relay == null && !CanHost(port)) { Shutdown(); return false; }
+            string staged = null;
+            if (CoopSession && CoopNewCampaign >= 0 && !NetCoop.StageCrew(out staged)) { Shutdown(); return false; }
+            bool started = false;
+            try { return started = StartPreparedHost(relay, port); }
+            catch { Shutdown(); throw; }
+            finally { NetCoop.FinishCrew(staged, started); }
+        }
+
+        static bool StartPreparedHost(Allocation relay, ushort port)
+        {
             // The co-op campaign's game: a new one, or the host's save slot (refused: Status says why).
             if (CoopSession && !NetCoop.PrepareHost(CoopNewCampaign, CoopSlot)) { Shutdown(); return false; }
             if (!Dedicated)
@@ -51,16 +63,20 @@ namespace GoF2Remake.Multiplayer
             NetMods.BeginHost();   // the host's mods when modded content is allowed, else none
             if (CoopSession && !NetCoop.LoadHostSave()) { Shutdown(); return false; }   // its items under the session's mods
             Seed = Environment.TickCount & 0x7fffffff;
-            ushort port = HostPort;
             var m = EnsureManager();
-            if (relay == null && !CanHost(port)) { Shutdown(); return false; }
             // Online through the Relay allocation; locally listening on every adapter (LAN, Wi-Fi, a VPN like Hamachi): any
             // address of this device reaches it.
             if (relay != null) { NetDirectSecurity.Relay(relay.ConnectionData, true); Transport.SetRelayServerData(relay.ToRelayServerData(RelayConnection)); }
             else
             {
                 JoinCode = null;
-                NetDirectSecurity.Host(Transport, port);
+                try { NetDirectSecurity.Host(Transport, port); }
+                catch (Exception e)
+                {
+                    Status = string.Format(Localization.Extra("mpHostFailed", "Could not start hosting on port {0}."), port) + " " + e.Message;
+                    Shutdown();
+                    return false;
+                }
                 Transport.SetConnectionData("127.0.0.1", port, "0.0.0.0");
             }
             if (!NetAdmission.InitializeHost() || !m.StartHost())
@@ -134,6 +150,8 @@ namespace GoF2Remake.Multiplayer
             var relay = hostAllocation;
             hostAllocation = null;
             PrepareSession();
+            Session.Economy = NetSession.Economy = FreeRoamEconomy;
+            ResetDb();
             NetMods.BeginHost();
             Dedicated = true;
             if (Array.Exists(Environment.GetCommandLineArgs(), a => a.Equals("-publicjoins", StringComparison.OrdinalIgnoreCase))) NetAdmission.PublicJoins = true;
@@ -146,7 +164,13 @@ namespace GoF2Remake.Multiplayer
             else
             {
                 JoinCode = null;
-                NetDirectSecurity.Host(Transport, port);
+                try { NetDirectSecurity.Host(Transport, port); }
+                catch (Exception e)
+                {
+                    Status = string.Format(Localization.Extra("mpHostFailed", "Could not start hosting on port {0}."), port) + " " + e.Message;
+                    Shutdown();
+                    return false;
+                }
                 Transport.SetConnectionData("0.0.0.0", port, "0.0.0.0");
             }
             if (!NetAdmission.InitializeHost() || !m.StartServer())

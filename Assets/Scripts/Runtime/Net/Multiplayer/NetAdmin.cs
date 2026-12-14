@@ -147,7 +147,8 @@ namespace GoF2Remake.Multiplayer
                 case Order.Give:
                     if (!NetGuard.Item(a) || b < 1) return;
                     b = Mathf.Min(b, MaxGive);
-                    if (c == 1 && docked != null && docked.Stock != null)
+                    if (c == 1 && (docked == null || docked.Stock == null)) { Notice(by, "Could not mount the item. Dock first."); break; }
+                    if (c == 1)
                         Notice(by, $"{UI.ItemInfo.ItemName(a)}: {Cheats.GiveAndMount(NetGame.Db, docked.Stock, a, b)}");
                     else
                     {

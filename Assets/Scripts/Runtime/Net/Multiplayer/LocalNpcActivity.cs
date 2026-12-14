@@ -126,8 +126,8 @@ namespace GoF2Remake.Multiplayer
             var offer = mission.activityResponse;
             if (!success) { responseBoard.Release(offer.id, -1); return; }
             if (!responseBoard.Finish(offer.id, -1, Session.StationIndex)) return;
-            if (offer.kind == ActivityResponseKind.Patrol)
-                world.SendRelief(Database.Shared, activity, offer.destination);
+            if (offer.kind == ActivityResponseKind.Patrol && world.SendRelief(Database.Shared, activity, offer.destination))
+            { Refresh(Database.Shared); return; }
             if (offer.kind == ActivityResponseKind.Recovery)
                 Freelance.StockMissionDelivery(offer.destination, offer.item, offer.amount);
             Save();

@@ -68,10 +68,10 @@ namespace GoF2Remake.Multiplayer
             var pilot = gunnerOf.Value != NetGunner.None ? NetSquad.Find(gunnerOf.Value) : null;
             if (pilot == null) return;   // a late one after the seat ended
             if (!NetGunner.ValidAim(direction)) { NetRateLimit.Reject(OwnerClientId, "a gunner's aim"); return; }
-            pilot.GunnerAimRpc(gunnerTurret.Value, direction.normalized, fire);
+            pilot.GunnerAimRpc(OwnerClientId, gunnerTurret.Value, direction.normalized, fire);
         }
 
         [Rpc(SendTo.Owner, Delivery = RpcDelivery.Unreliable, InvokePermission = RpcInvokePermission.Server)]
-        void GunnerAimRpc(int mount, Vector3 direction, bool fire) => NetGunner.OnAim(mount, direction, fire);
+        void GunnerAimRpc(ulong gunner, int mount, Vector3 direction, bool fire) => NetGunner.OnAim(gunner, mount, direction, fire);
     }
 }

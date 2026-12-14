@@ -39,25 +39,21 @@ namespace GoF2Remake.Multiplayer
         /// into the holder's bank.</summary>
         public static void OnTollPaid(ulong client, int station, int amount)
         {
-            var held = ClaimAt(station);
+            var pilot = NetSquad.Find(client);
             string account = NetProfiles.AccountOf(client);
             var payer = Of(account);
-            if (held == null || account == null || payer == null || payer.id == held.faction || Toll == 0) return;
-            if (!NetGuard.InOrbit(client, station)) return;   // a toll is paid on arriving there (TerritoryView)
-            var owner = list.factions.Find(c => c.id == held.faction);
-            if (owner == null) return;
-            // A fixed toll is the server's own amount; a percentage is what the pilot's game says it paid, at most that share
-            // of the profile's recorded worth (its credits are part of it) and at least 1.
-            int paid = Toll > 0 ? Toll : Mathf.Clamp(amount, 1, TollFor(Toll, NetProfiles.WorthOf(account)));
-            if (!NetProfiles.MoveCredits(client, account, -paid))
-            {
-                // Not in the saved game: the game's credits back, nothing to the holder (a game that only claims to pay,
-                // or one sending the toll again and again), and the toll counts as unpaid: the game marked it paid when it
-                // sent it, so the holder's fighters would have spared the pilot for nothing.
-                Debug.LogWarning($"Server: profile {account} ({NameOf(account)}, client {client}) paid a {paid:N0} credits toll its saved game doesn't hold: refused.");
-                NetState.Instance?.TollRefused(client, station, paid);
-                return;
-            }
+            var held = list == null ? null : ClaimAt(station);
+            var owner = held == null ? null : FindById(held.faction);
+            if (pilot == null || !NetProfiles.Controls(client) || owner == null || payer == null || payer.id == owner.id ||
+                Toll == 0 || !NetGuard.InOrbit(client, station) || pilot.TollStation == station)
+            { NetState.Instance?.TollRefused(client, station, 0); return; }
+            long balance = NetProfiles.CreditAmount(account);
+            int paid = TollFor(Toll, balance);
+            // Require a matching quote so a changed balance never costs more than the player accepted.
+            if (paid != amount || balance < paid || !NetProfiles.MoveCredits(client, account, -paid))
+            { NetState.Instance?.TollRefused(client, station, paid); return; }
+            pilot.AcceptToll(station);
+            NetState.Instance?.TollAccepted(client, station, paid);
             owner.bank += paid;
             Save();
             NetAudit.Bank(owner.tag, $"paid the toll at {StationName(station)}:", NameOf(account), paid, owner.bank);
@@ -103,7 +99,7 @@ namespace GoF2Remake.Multiplayer
             if (faction == null) return Localization.Extra("mpFactionNone", "You aren't in a faction.");
             var words = arg.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
             int station = DockedAt(client);
-            if (words.Length >= 2 && int.TryParse(words[1], out int given)) station = given;
+            if (words.Length >= 2 && !int.TryParse(words[1], out station)) return "/faction vat <rate> <station>";
             var held = ClaimAt(station);
             if (held == null || held.faction != faction.id) return Localization.Extra("mpVatWhere", "Dock at one of your faction's stations, or name one: /faction vat <rate> <station>.");
             if (words.Length == 0)

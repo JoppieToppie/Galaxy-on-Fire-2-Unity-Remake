@@ -56,8 +56,8 @@ namespace GoF2Remake.Multiplayer
         {
             if (!t.InSpace) return NotInSpace(t);
             if (t.Hull <= 0f) return string.Format(X("mpAdmAlreadyDead", "{0} is already destroyed."), t.DisplayName);
-            Send(t, Order.Kill, 0, 0, 0, by, "destroyed a ship");
-            EventHost.NoticeAll(string.Format(X("mpAdmKilledAll", "{0} was destroyed by {1}."), t.DisplayName, NetCommands.IssuerName(by)));
+            Send(t, Order.Kill, 0, 0, 0, by, "sent a kill order");
+            EventHost.NoticeAll(string.Format(X("mpAdmKillOrdered", "{1} sent a kill order for {0}."), t.DisplayName, NetCommands.IssuerName(by)));
             return "";
         });
         public static string Heal(string args, IPilot by) => ForTargets(args, by, false, (t, _) =>
@@ -225,7 +225,7 @@ namespace GoF2Remake.Multiplayer
                 var asm = FindAssembly(rest.Trim(), out string objectError);
                 if (asm == null) return ship == -2 ? error : objectError ?? error;
                 Send(t, Order.Object, 0, 0, 0, by, $"spawned object {asm.name}{(at != null ? " at " + at : "")}{(name != null ? " named " + name : "")}",
-                    (at != null ? asm.name + "@" + at : asm.name) + named);
+                    (at != null ? asm.name + "@" + at : asm.name) + (name != null ? NameSeparator + name : ""));
                 return string.Format(X("mpAdmObject", "Spawning {0} at {1}."), asm.name, t.DisplayName);
             }
             if (race < 0)
@@ -376,8 +376,8 @@ namespace GoF2Remake.Multiplayer
             {
                 string part = raw.Trim();
                 if (part.Length == 0) continue;
-                string digits = part.Replace("$", "").Replace(" ", "");
-                if (long.TryParse(digits, out long c) && c > 0) { credits = (int)Math.Min((long)MaxCredits, credits + c); continue; }
+                string digits = part.Replace("$", "").Trim();
+                if (long.TryParse(digits, out long c) && c > 0) { credits = (int)Math.Min((long)MaxCredits, credits + Math.Min(c, (long)MaxCredits)); continue; }
                 if (!ParseAmount(ref part, 1, MaxGive, out int amount)) { error = Usage("reward"); return false; }
                 int item = FindItem(part, out string why);
                 if (item < 0) { error = why; return false; }
@@ -452,6 +452,23 @@ namespace GoF2Remake.Multiplayer
             faces[who.ToLowerInvariant()] = spec;
             return spec;
         }
+        internal static bool TryTimerSeconds(string first, out int seconds)
+        {
+            seconds = 0;
+            int colon = first.IndexOf(':');
+            long total;
+            if (colon > 0)
+            {
+                if (!int.TryParse(first.Substring(0, colon), out int minutes) || minutes < 0 ||
+                    !int.TryParse(first.Substring(colon + 1), out int remainder) || remainder < 0 || remainder >= 60) return false;
+                total = (long)minutes * 60 + remainder;
+            }
+            else if (!long.TryParse(first, out total)) return false;
+            if (total <= 0) return false;
+            seconds = (int)Math.Min(total, 24 * 3600);
+            return true;
+        }
+
         /// <summary>A story speaker by name (whole, or the one it starts, any case); -1 = none.</summary>
         static int FindSpeaker(string name)
         {
@@ -481,12 +498,7 @@ namespace GoF2Remake.Multiplayer
                 Send(t, Order.Timer, -1, 0, 0, by, "stopped the timer", "");
                 return "";
             }
-            int seconds;
-            int colon = first.IndexOf(':');
-            if (colon > 0 && int.TryParse(first.Substring(0, colon), out int m) && int.TryParse(first.Substring(colon + 1), out int sec)) seconds = m * 60 + sec;
-            else if (!int.TryParse(first, out seconds)) return Usage("timer");
-            if (seconds <= 0) return Usage("timer");
-            seconds = Mathf.Min(seconds, 24 * 3600);
+            if (!TryTimerSeconds(first, out int seconds)) return Usage("timer");
             Send(t, Order.Timer, seconds, 0, 0, by, $"timer {seconds} s \"{label}\"", label);
             return "";
         });
@@ -622,7 +634,7 @@ namespace GoF2Remake.Multiplayer
             if (!NetTeleport.ParseStation(rest, out int station, out string after)) return Usage("waypoint");
             var c = after.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
             if (c.Length != 3) return Usage("waypoint");
-            foreach (var w in c) if (!float.TryParse(w, NumberStyles.Float, CultureInfo.InvariantCulture, out float v) || Mathf.Abs(v) > 1e7f) return Usage("waypoint");
+            foreach (var w in c) if (!float.TryParse(w, NumberStyles.Float, CultureInfo.InvariantCulture, out float v) || !NetGuard.Finite(v) || Mathf.Abs(v) > 1e7f) return Usage("waypoint");
             Send(t, Order.Waypoint, station, 0, 0, by, "waypoint", station.ToString(CultureInfo.InvariantCulture) + " " + string.Join(" ", c));
             EventRunner.NoteWaypointSet();
             return "";
@@ -816,7 +828,9 @@ namespace GoF2Remake.Multiplayer
             if (t == by) return X("mpCmdNotYourself", "Not on yourself.");
             if (NetCommands.IsHostPlayer(t) || (NetCommands.IsAdmin(t) && by != null && !NetCommands.IsHostPlayer(by)))
                 return string.Format(X("mpAdmCantMute", "{0} can't be muted."), t.DisplayName);
-            float minutes = float.TryParse(rest.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float m) && m > 0f ? m : 0f;
+            float minutes = 0f;
+            if (!string.IsNullOrWhiteSpace(rest) && (!float.TryParse(rest.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out minutes)
+                || minutes <= 0f || !NetGuard.Finite(Time.unscaledTime + minutes * 60f))) return Usage("mute");
             muted[t.OwnerClientId] = minutes > 0f ? Time.unscaledTime + minutes * 60f : float.PositiveInfinity;
             IsMuted(t.OwnerClientId, out string text);
             EventHost.NoticeTo(t, text);

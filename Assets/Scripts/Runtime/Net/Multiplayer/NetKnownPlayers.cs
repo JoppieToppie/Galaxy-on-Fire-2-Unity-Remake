@@ -31,7 +31,8 @@ namespace GoF2Remake.Multiplayer
         {
             if (!ValidId(id)) return false;
             var player = Find(id);
-            if (player == null)
+            bool inserted = player == null;
+            if (inserted)
             {
                 if (store.players.Count >= MaxPlayers) return false;
                 store.players.Add(player = new Player { id = id });
@@ -40,7 +41,7 @@ namespace GoF2Remake.Multiplayer
             player.name = NetGame.Clean(name); player.blocked = blocked;
             if (Save()) return true;
             player.name = oldName; player.blocked = oldBlocked;
-            if (oldName == null) store.players.Remove(player);
+            if (inserted) store.players.Remove(player);
             return false;
         }
         public bool Forget(string id)

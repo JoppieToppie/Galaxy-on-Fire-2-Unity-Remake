@@ -251,6 +251,12 @@ namespace GoF2Remake.Multiplayer
             foreach (var id in gone)
             {
                 traffic.GuestLeaves((long)id, false);
+                if (turrets.TryGetValue(id, out var equipment))
+                {
+                    if (equipment.turret != null) Destroy(equipment.turret);
+                    if (equipment.models != null) Destroy(equipment.models);
+                    turrets.Remove(id);
+                }
                 seen.Remove(id);
             }
             first = false;

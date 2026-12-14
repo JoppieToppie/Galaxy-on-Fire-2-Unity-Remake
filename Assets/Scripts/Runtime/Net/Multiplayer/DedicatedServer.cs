@@ -122,10 +122,11 @@ namespace GoF2Remake.Multiplayer
         /// that. Without a converted copy (and nothing built in) the server says so and quits: false.</summary>
         static bool PrepareContent()
         {
+            bool rejected = false;
             foreach (var pack in Values("-pack"))
             {
                 var info = OriginalPacks.Read(pack);
-                if (info == null) { Debug.LogError($"Server: {pack} isn't a Galaxy on Fire 2 pack"); continue; }
+                if (info == null) { rejected = true; Debug.LogError($"Server: {pack} isn't a Galaxy on Fire 2 pack"); continue; }
                 OriginalPacks.Keep(info, OriginalPacks.Folder, move: false);
                 Debug.Log($"Server: pack {info.title ?? info.name} kept");
             }
@@ -155,7 +156,7 @@ namespace GoF2Remake.Multiplayer
                 if (job.Error != null) Debug.LogError("Server: the conversion failed: " + job.Error);
                 else Debug.Log($"Server: {job.Files} files in {job.Seconds:0} s" + (job.Problems.Count > 0 ? $", {job.Problems.Count} not read" : ""));
             }
-            if (HasFlag("-convertonly")) { Application.Quit(job != null && job.Error != null ? 1 : 0); return false; }
+            if (HasFlag("-convertonly")) { Application.Quit(rejected || job?.Error != null ? 1 : 0); return false; }
             if (OriginalSetup.Needed)
             {
                 Debug.LogError("Server: no game content. This build comes without the original game's files: start it once with " +
@@ -335,22 +336,25 @@ namespace GoF2Remake.Multiplayer
         async void Reconnect()
         {
             reconnecting = true;
-            float delay = 5f;   // the old NetworkManager is destroyed a moment after the stop (NetGame.ShutdownNow)
-            Log($"Offline; starting the session again in {delay:0} s.");
-            while (instance == this)
+            try
             {
-                await Task.Delay(TimeSpan.FromSeconds(delay));   // Unity's synchronisation context: back on the main thread
-                if (instance != this || NetGame.Active) break;
-                if (await StartSession(true))
+                float delay = 5f;   // the old NetworkManager is destroyed a moment after the stop (NetGame.ShutdownNow)
+                Log($"Offline; starting the session again in {delay:0} s.");
+                while (instance == this)
                 {
-                    Log(NetGame.JoinCode != null ? "Back online. The players need to join again (the server browser, or the new join code)."
-                                                 : "Back online. The players need to join again.");
-                    break;
+                    await Task.Delay(TimeSpan.FromSeconds(delay));   // Unity's synchronisation context: back on the main thread
+                    if (instance != this || NetGame.Active) break;
+                    if (await StartSession(true))
+                    {
+                        Log(NetGame.JoinCode != null ? "Back online. The players need to join again (the server browser, or the new join code)."
+                                                     : "Back online. The players need to join again.");
+                        break;
+                    }
+                    delay = Mathf.Min(delay * 2f, 60f);
+                    Log($"Still offline ({NetGame.Status}); trying again in {delay:0} s.");
                 }
-                delay = Mathf.Min(delay * 2f, 60f);
-                Log($"Still offline ({NetGame.Status}); trying again in {delay:0} s.");
             }
-            reconnecting = false;
+            finally { reconnecting = false; }
         }
 
         static void Fail()

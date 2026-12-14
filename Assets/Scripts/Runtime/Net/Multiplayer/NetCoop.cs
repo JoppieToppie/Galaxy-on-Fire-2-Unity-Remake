@@ -95,6 +95,44 @@ namespace GoF2Remake.Multiplayer
         /// <summary>The save slot a co-op host plays (PrepareHost), null for a new campaign: its game rules are the session's.</summary>
         internal static SaveData HostSlotSave => hostSlot >= 0 ? SaveGame.Preview(hostSlot) : null;
 
+        internal static bool StageCrew(out string staged)
+        {
+            staged = null;
+            string folder = NetGame.CoopFolder;
+            if (!Directory.Exists(folder)) return true;
+            try
+            {
+                string path = folder + "." + Guid.NewGuid().ToString("N") + ".pending";
+                Directory.Move(folder, path);
+                staged = path;
+                return true;
+            }
+            catch (Exception e)
+            {
+                NetGame.Status = Localization.Extra("coopArchiveFailed", "Could not archive the last crew's games.") + " " + e.Message;
+                return false;
+            }
+        }
+
+        internal static void FinishCrew(string staged, bool started)
+        {
+            if (staged == null) return;
+            string target = NetGame.CoopFolder + (started ? ".old" : "");
+            string displaced = staged + ".previous";
+            try
+            {
+                if (Directory.Exists(target)) Directory.Move(target, displaced);
+                try { Directory.Move(staged, target); }
+                catch
+                {
+                    if (Directory.Exists(displaced) && !Directory.Exists(target)) Directory.Move(displaced, target);
+                    throw;
+                }
+                if (started && Directory.Exists(displaced)) Directory.Delete(displaced, true);
+            }
+            catch (Exception e) { Debug.LogWarning($"NetCoop: could not finish crew rotation from {staged}: {e.Message}"); }
+        }
+
         /// <summary>NetGame.StartHost: the co-op campaign's game. 'newCampaign' >= 0: a new game of that Campaign (the crew's
         /// old games in CoopFolder kept as .old); -1: the single-player save in 'slot' (LoadHostSave reads it once the
         /// session's mods are on). False (NetGame.Status says why): that slot can't be hosted.</summary>
@@ -107,18 +145,6 @@ namespace GoF2Remake.Multiplayer
             {
                 NetGame.Status = Localization.Extra("coopSlotRefused", "That save can't be hosted as a co-op campaign.");
                 return false;
-            }
-            string folder = NetGame.CoopFolder;
-            if (newCampaign >= 0 && Directory.Exists(folder))
-            {
-                try
-                {
-                    string old = folder + ".old";
-                    if (Directory.Exists(old)) Directory.Delete(old, true);
-                    Directory.Move(folder, old);
-                    Debug.Log($"NetCoop: the last crew's games are kept in {old}");
-                }
-                catch (Exception e) { Debug.LogWarning("NetCoop: couldn't put the last crew's games aside: " + e.Message); }
             }
             // The session's economy: the slot's own, or the new game's pick (NetState carries it to the guests).
             var economy = CoopCampaign.HostEconomy(save, NetGame.CoopEconomy);

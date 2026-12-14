@@ -48,8 +48,6 @@ namespace GoF2Remake.Multiplayer
             output = writer;
             commandNames = names ?? new string[0];
             clearWithEscape = vtClear;
-            Active = true;
-            lock (sync) Draw();
             var thread = new Thread(() =>
             {
                 try
@@ -65,7 +63,13 @@ namespace GoF2Remake.Multiplayer
                 catch (Exception) { }
                 Active = false;
             }) { IsBackground = true, Name = "Server console keys" };
-            thread.Start();
+            Active = true;
+            try
+            {
+                lock (sync) Draw();
+                thread.Start();
+            }
+            catch { Active = false; throw; }
         }
 
         /// <summary>A line above the input line (log, answers).</summary>

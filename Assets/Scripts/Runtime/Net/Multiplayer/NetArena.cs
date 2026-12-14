@@ -278,8 +278,11 @@ namespace GoF2Remake.Multiplayer
                         {
                             // The ones who never loaded are out (sent home, should their arena load later); the rest fight if
                             // there are two.
-                            foreach (var p in new List<ulong>(m.players)) if (!m.ready.Contains(p)) Leave(p, true);
-                            if (matches.Contains(m) && m.phase == Phase.Loading) BeginCountdown(m);
+                            var unready = m.players.FindAll(p => !m.ready.Contains(p));
+                            foreach (var p in unready) { m.players.Remove(p); challenges.Remove(p); }
+                            foreach (var p in unready) NetState.Instance?.ArenaLeave(p);
+                            if (m.players.Count < 2) End(m, null, false);
+                            else BeginCountdown(m);
                         }
                         break;
                     case Phase.Countdown:

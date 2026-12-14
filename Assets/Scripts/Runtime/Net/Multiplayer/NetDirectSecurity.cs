@@ -80,7 +80,6 @@ namespace GoF2Remake.Multiplayer
                 if (n != PacketSize || !MatchesMagic(receive)) continue;
                 float now = Time.realtimeSinceStartup;
                 if (now - window >= 10f) { window = now; total = 0; requests.Clear(); }
-                if (++total > 32) continue;
                 var ip = ((IPEndPoint)endpoint).Address;
                 if (!requests.TryGetValue(ip, out var bucket))
                 {
@@ -88,7 +87,7 @@ namespace GoF2Remake.Multiplayer
                     bucket = (now, 0);
                 }
                 requests[ip] = (bucket.at, bucket.count + 1);
-                if (bucket.count >= 4) continue;
+                if (bucket.count >= 4 || ++total > 32) continue;
                 var reply = new byte[Magic.Length + der.Length];
                 Buffer.BlockCopy(Magic, 0, reply, 0, Magic.Length);
                 Buffer.BlockCopy(der, 0, reply, Magic.Length, der.Length);

@@ -175,6 +175,7 @@ namespace GoF2Remake.Multiplayer
                     if (now >= s.garrisonBack[i]) { s.garrisonBack.RemoveAt(i); s.garrisonAlive++; changed = true; }
 
                 int att = 0, def = 0;
+                bool attackerDied = false, defenderDied = false;
                 bool attOnline = false, defOnline = false;
                 var seen = new HashSet<ulong>();
                 foreach (var p in NetPlayer.All)
@@ -193,6 +194,7 @@ namespace GoF2Remake.Multiplayer
                         if (inOrbit && !alive)
                         {
                             // Destroyed in the fight: a point for the other side; a defender respawns docked there.
+                            if (isDef) defenderDied = true; else attackerDied = true;
                             if (isDef) { s.attKills++; if (!s.respawning.Contains(id)) s.respawning.Add(id); } else s.defKills++;
                             changed = true;
                         }
@@ -217,7 +219,7 @@ namespace GoF2Remake.Multiplayer
 
                 if (!s.started)
                 {
-                    if (att > 0 && def > 0)
+                    if (now < s.expiresAt && att > 0 && def > 0)
                     {
                         s.fightStep = Step(s, now);
                         s.started = true;
@@ -255,6 +257,8 @@ namespace GoF2Remake.Multiplayer
                     continue;
                 }
                 // The fight: the white flag (a side's last pilot left the orbit alive and stays gone), then the clock.
+                if (attackerDied && att == 0) s.attLeftAlive = false;
+                if (defenderDied && def == 0) s.defLeftAlive = false;
                 if (att > 0) { s.noAttackersSince = 0; s.attLeftAlive = false; } else if (s.noAttackersSince == 0) { s.noAttackersSince = now; changed = true; }
                 if (def > 0) { s.noDefendersSince = 0; s.defLeftAlive = false; } else if (s.noDefendersSince == 0) { s.noDefendersSince = now; changed = true; }
                 if (s.defLeftAlive && s.noDefendersSince > 0 && now - s.noDefendersSince >= SiegeForfeitSeconds)
@@ -265,7 +269,8 @@ namespace GoF2Remake.Multiplayer
                     EndSiege(s, s.attKills > s.defKills, string.Format(Localization.Extra("mpSiegeScore", "The fight at {0} is over: [{1}] {2} : {3} [{4}]."),
                                                                        place, attacker.tag, s.attKills, s.defKills, defender.tag));
             }
-            if (changed) { Save(); PublishSieges(); }
+            if (changed) Save();
+            if (changed || list.sieges.Exists(s => s.publishedStep != Step(s, now))) PublishSieges();
         }
         /// <summary>NetState.DestroyedByRpc (checked there: a hit from the killer within 30 s): in a siege fight a pilot of one
         /// side destroying one of the other side in that orbit gets their ship repaired (hull, shield, armor), as the
@@ -363,6 +368,7 @@ namespace GoF2Remake.Multiplayer
                 var a = list.factions.Find(c => c.id == s.attacker);
                 var d = list.factions.Find(c => c.id == s.defender);
                 if (a == null || d == null) continue;
+                s.publishedStep = Step(s, now);
                 long left = s.started ? s.endsAt - now : s.armed ? s.expiresAt - now : s.startsAt - now;
                 sb.Append(s.station).Append('|').Append(a.tag).Append('|').Append(d.tag).Append('|').Append(s.started ? 2 : s.armed ? 1 : 0)
                   .Append('|').Append(Math.Max(0, left)).Append('|').Append(Math.Max(0, s.stake))
@@ -381,7 +387,7 @@ namespace GoF2Remake.Multiplayer
             if (faction == null) return Localization.Extra("mpFactionNone", "You aren't in a faction.");
             var words = arg.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
             int station = DockedAt(client);
-            if (words.Length >= 3 && int.TryParse(words[2], out int given)) station = given;
+            if (words.Length >= 3 && !int.TryParse(words[2], out station)) return "/faction garrison <ships> <level> <station>";
             var held = ClaimAt(station);
             if (held == null || held.faction != faction.id) return Localization.Extra("mpGarrisonWhere", "Dock at one of your faction's stations, or name one: /faction garrison <ships> <level> <station>.");
             if (words.Length == 0)
@@ -429,6 +435,13 @@ namespace GoF2Remake.Multiplayer
                     continue;
                 }
                 c.garrisonSize = 0;
+                var siege = SiegeAt(c.station);
+                if (siege != null && siege.armed)
+                {
+                    siege.garrisonAlive = 0;
+                    siege.garrisonBack.Clear();
+                    PublishSieges();
+                }
                 TellFaction(faction, string.Format(Localization.Extra("mpGarrisonUnpaid", "The bank couldn't pay {0}'s garrison ({1:N0} credits a day): it left."), StationName(c.station), cost));
             }
             return changed;

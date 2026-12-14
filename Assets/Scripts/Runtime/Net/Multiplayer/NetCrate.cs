@@ -66,7 +66,7 @@ namespace GoF2Remake.Multiplayer
             string text = data.Value.ToString();
             if (text == dataRead) return;
             dataRead = text;
-            var parts = text.Split('|');
+            var parts = SplitData(text);
             if (parts.Length < 5) return;
             int.TryParse(parts[0], out race);
             int.TryParse(parts[1], out look);
@@ -78,6 +78,17 @@ namespace GoF2Remake.Multiplayer
             keep = (flags & 8) != 0;
             lootText = parts[4];
             model = parts.Length > 5 && parts[5].Length > 0 ? parts[5] : null;
+            if (crate != null && crate.remote) RefreshCopy();
+        }
+
+        void RefreshCopy()
+        {
+            crate.fromFriend = fromFriend;
+            crate.missionCrate = missionCrate;
+            crate.missionLoot = missionLoot;
+            crate.keep = keep;
+            crate.loot.Clear();
+            foreach (var stack in Decode(lootText)) crate.loot.Add(stack);
         }
 
         static double ServerNow => NetworkManager.Singleton != null ? NetworkManager.Singleton.ServerTime.Time : 0d;
@@ -87,8 +98,18 @@ namespace GoF2Remake.Multiplayer
             int flags = (crate.fromFriend ? 1 : 0) | (crate.missionCrate ? 2 : 0) |
                 (crate.missionLoot ? 4 : 0) | (crate.keep ? 8 : 0);
             double madeAt = ServerNow - crate.AgeMs / 1000f;
-            string text = $"{crate.race}|{crate.look}|{flags}|{madeAt.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)}|{Encode(crate.loot)}|{crate.model}";
+            string header = $"{crate.race}|{crate.look}|{flags}|{madeAt.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)}|";
+            string text = BuildData(header, crate.loot, crate.model ?? "");
             if (data.Value.ToString() != text) data.Value = text;
+        }
+
+        internal static string[] SplitData(string text) => text.Split(new[] { '|' }, 6);
+
+        internal static string BuildData(string header, List<ItemStack> stacks, string key)
+        {
+            int budget = default(FixedString512Bytes).Capacity - Encoding.UTF8.GetByteCount(header) - 1;
+            if (Encoding.UTF8.GetByteCount(key) > budget) key = "";
+            return header + Encode(stacks, budget - Encoding.UTF8.GetByteCount(key)) + "|" + key;
         }
 
         // ---- the pose stream (NetPoses) -------------------------------------------------------------------------------
@@ -131,6 +152,7 @@ namespace GoF2Remake.Multiplayer
             if (NetOrbit.Current == null || NetOrbit.Current.Station != station.Value) return;
             ReadData();
             crate.remote = false;
+            crate.CapturedHere = null;
             crate.AgeMs = Mathf.Max(0f, (float)(ServerNow - born) * 1000f);
             NetOrbit.Current.AdoptCrate(this, crate);
             poseSend.sent = false;
@@ -143,7 +165,17 @@ namespace GoF2Remake.Multiplayer
         {
             if (crate == null || crate.remote) return;
             crate.remote = true;
+            reported = false;
+            crate.CapturedHere = ReportCapture;
+            dataRead = null;
             NetOrbit.Current?.ForgetCrate(crate);
+        }
+
+        void ReportCapture()
+        {
+            if (reported || claimant.Value != NetworkManager.LocalClientId) return;
+            reported = true;
+            CapturedRpc();
         }
 
         float ownedSince = -1f;
@@ -257,6 +289,7 @@ namespace GoF2Remake.Multiplayer
             if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong who = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(who, NetRateLimit.Kind.Claim) || claimant.Value != who) return;
+            if (!NetGuard.InOrbit(who, station.Value)) return;
             if (IsBountyDrop) NetworkObject.Despawn();
             else RemoveRpc();
         }
@@ -286,19 +319,9 @@ namespace GoF2Remake.Multiplayer
             crate.race = race;
             crate.look = look;
             crate.model = model;
-            crate.fromFriend = fromFriend;
-            crate.missionCrate = missionCrate;
-            crate.missionLoot = missionLoot;
-            crate.keep = keep;
-            foreach (var s in Decode(lootText)) crate.loot.Add(s);
+            RefreshCopy();
             crate.PullStarted = () => ClaimRpc();
-            crate.CapturedHere = () =>
-            {
-                // Captured here (CombatRadar): the owner removes its crate, once.
-                if (reported || claimant.Value != NetworkManager.LocalClientId) return;
-                reported = true;
-                CapturedRpc();
-            };
+            crate.CapturedHere = ReportCapture;
             smoothing.Snap();
             ApplyClaim(NetworkManager.LocalClientId);   // the claim rules from the first frame (an auto tractor grabs at once)
         }
@@ -351,6 +374,7 @@ namespace GoF2Remake.Multiplayer
                 if (!reported) BuildCopy();
                 return;
             }
+            ReadData();
             ApplyClaim(me);
             TrackPull(me);
             if (!crate.pulled)
@@ -379,15 +403,16 @@ namespace GoF2Remake.Multiplayer
             wasPulling = pulling;
         }
 
-        static string Encode(List<ItemStack> stacks)
+        static string Encode(List<ItemStack> stacks, int budget)
         {
             var sb = new StringBuilder();
             foreach (var s in stacks)
             {
                 if (s.amount <= 0) continue;
+                string entry = System.FormattableString.Invariant($"{s.item}:{s.amount}");
+                if (sb.Length + (sb.Length == 0 ? 0 : 1) + entry.Length > budget) break;
                 if (sb.Length > 0) sb.Append(',');
-                sb.Append(s.item).Append(':').Append(s.amount);
-                if (sb.Length > 480) break;
+                sb.Append(entry);
             }
             return sb.ToString();
         }

@@ -139,7 +139,9 @@ namespace GoF2Remake.Multiplayer
 
         System.Action<int> gateTravelReply;
         readonly NetworkVariable<int> factionHome = new NetworkVariable<int>(-1);   // the server's: the faction's home station, -1 = none
-        readonly NetworkVariable<int> tollStation = new NetworkVariable<int>(-1, Read, Write);   // NetFactionsClient.TollStation
+        readonly NetworkVariable<int> tollStation = new NetworkVariable<int>(-1);
+        int lastFactionDock = -1;
+        internal void AcceptToll(int at) { if (IsServer) tollStation.Value = at; }
         readonly NetworkVariable<bool> distress = new NetworkVariable<bool>(false, Read, Write);  // NetDistress: calls for help
         readonly NetworkVariable<bool> admin = new NetworkVariable<bool>(false);   // the server's: admin commands (NetCommands)
         readonly NetworkVariable<byte> staffRole = new NetworkVariable<byte>(0);   // the server's: the profile's role (NetModeration)
@@ -981,7 +983,15 @@ namespace GoF2Remake.Multiplayer
                 NetGame.Kick(OwnerClientId, "Complete your permanent pilot identity before entering the world.");
                 return;
             }
-            if (IsServer) { CheckReportedCollisionMode(); ValidateDeathRespawnArrival(); }
+            if (IsServer)
+            {
+                CheckReportedCollisionMode();
+                ValidateDeathRespawnArrival();
+                int dock = InHangar ? Station : -1;
+                if (dock >= 0 && dock != lastFactionDock) NetFactions.RecordDock(OwnerClientId, dock);
+                lastFactionDock = dock;
+                if (tollStation.Value >= 0 && Station != tollStation.Value) tollStation.Value = -1;
+            }
             if (IsServer && gunnerOf.Value != NetGunner.None) CheckGunnerSeat();
             if (!IsOwner)
             {
@@ -1038,7 +1048,6 @@ namespace GoF2Remake.Multiplayer
             }
             NetProfileClient.Tick();   // the server profile's periodic upload
             WriteEquipment();   // max hull, emergency clock, sentries (NetPlayerEquipment)
-            if (tollStation.Value != NetFactionsClient.TollStation) tollStation.Value = NetFactionsClient.TollStation;
             NetDistress.Tick(this);
             NetFollow.Tick(this);
             NetGunner.Tick(this, level);

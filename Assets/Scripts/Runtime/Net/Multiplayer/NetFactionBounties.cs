@@ -20,6 +20,7 @@ namespace GoF2Remake.Multiplayer
         {
             public string account, issuer;
             public List<long> pvpKills = new List<long>(), pveKills = new List<long>();
+            public int expiredPvp, expiredPve;   // count toward rewards without keeping old timestamps
             public List<long> kills; // Legacy records did not distinguish PvP from PvE.
             public long wantedUntil;
             public long reward;
@@ -88,6 +89,7 @@ namespace GoF2Remake.Multiplayer
                     var record = FindBounty(account, pending.issuer);
                     var piracy = piracyByAccount.TryGetValue(account, out var indexed) ? indexed : null;
                     var oldKills = record == null ? null : new List<long>(record.pveKills);
+                    int oldExpired = record?.expiredPve ?? 0;
                     long oldVested = record?.pardonedNpcReward ?? 0;
                     bool oldPirate = piracy?.pirate == true;
                     if (record != null) ForgiveNpcHistory(record);
@@ -97,7 +99,7 @@ namespace GoF2Remake.Multiplayer
                     bountyDirty = true;
                     if (!SaveBounties())
                     {
-                        if (record != null) { record.pveKills = oldKills; record.pardonedNpcReward = oldVested; }
+                        if (record != null) { record.pveKills = oldKills; record.expiredPve = oldExpired; record.pardonedNpcReward = oldVested; }
                         if (piracy != null) piracy.pirate = oldPirate;
                         bountyFile.reputation.Insert(index, pending);
                         bountyDirty = true;
@@ -126,21 +128,28 @@ namespace GoF2Remake.Multiplayer
             return true;
         }
 
-        static bool QueueReputationEvent(PendingReputation pending)
+        internal enum ReputationResult { Refused, Pending, Applied }
+
+        static ReputationResult QueueReputationEvent(PendingReputation pending)
         {
-            if (bountyFile == null) return false;
+            if (bountyFile == null) return ReputationResult.Refused;
             bountyFile.reputation.Add(pending);
             bountyDirty = true;
-            if (!SaveBounties()) return false; // retain the unsaved intent for retry
-            return ReplayPendingReputation(pending.account);
+            if (!SaveBounties())
+            {
+                if (pending.kind != "move") return ReputationResult.Pending;
+                bountyFile.reputation.Remove(pending);
+                return ReputationResult.Refused;
+            }
+            return ReplayPendingReputation(pending.account) ? ReputationResult.Applied : ReputationResult.Pending;
         }
 
-        internal static bool RecordReputationMove(ulong client, int race, int amount, bool set = false)
+        internal static ReputationResult RecordReputationMove(ulong client, int race, int amount, bool set = false)
         {
             if (!Standing.Independent || !PiracyEnabled || !NetProfiles.Controls(client) ||
-                !Standing.ReputationRace(race) || NetArena.InMatch(client)) return false;
+                !Standing.ReputationRace(race) || NetArena.InMatch(client)) return ReputationResult.Refused;
             string account = NetProfiles.AccountOf(client);
-            if (IsPirateAccount(account)) return false;
+            if (IsPirateAccount(account)) return ReputationResult.Refused;
             return QueueReputationEvent(new PendingReputation { id = Guid.NewGuid().ToString("N"),
                 kind = "move", account = account, race = race, amount = Mathf.Clamp(amount, -200, 200), set = set });
         }
@@ -163,6 +172,7 @@ namespace GoF2Remake.Multiplayer
         {
             long before = NpcReward(record);
             record.pveKills.Clear();
+            record.expiredPve = 0;
             if (record.wantedUntil > UnixNow)
                 record.pardonedNpcReward = Session.SaturatingAdd(record.pardonedNpcReward, Math.Max(0L, before - NpcReward(record)));
         }
@@ -431,10 +441,21 @@ namespace GoF2Remake.Multiplayer
             return !bountyDirty;
         }
 
+        static void TrimBountyHistory(BountyRecord record, long now)
+        {
+            int pvp = record.pvpKills.RemoveAll(k => k <= now - BountyWindowSeconds);
+            int pve = record.pveKills.RemoveAll(k => k <= now - BountyWindowSeconds);
+            if (pvp == 0 && pve == 0) return;
+            record.expiredPvp = (int)Math.Min(int.MaxValue, (long)record.expiredPvp + pvp);
+            record.expiredPve = (int)Math.Min(int.MaxValue, (long)record.expiredPve + pve);
+            bountyDirty = true;
+        }
+
         static void TickBounties()
         {
             if (bountyFile == null) return;
             long now = UnixNow;
+            foreach (var record in bountyFile.records) TrimBountyHistory(record, now);
             int before = bountyFile.records.Count + bountyFile.piracy.Count;
             bountyDirty |= bountyFile.records.RemoveAll(r => r.wantedUntil <= now && !HasPendingReputation(r.account) &&
                 !r.pvpKills.Exists(k => k > now - BountyWindowSeconds) &&
@@ -483,7 +504,7 @@ namespace GoF2Remake.Multiplayer
 
         static long NpcReward(BountyRecord record) =>
             Math.Max(0L, Math.Min((long)Modding.ModPvpPiracy.MaximumNpcBounty,
-                Session.SaturatingAdd(record.pardonedNpcReward, ((long)record.pveKills.Count + record.pvpKills.Count) / Math.Max(1, Modding.ModPvpPiracy.NpcKillsForBounty) * Modding.ModPvpPiracy.NpcBountyIncrement)) - record.deathReduction);
+                Session.SaturatingAdd(record.pardonedNpcReward, ((long)record.pveKills.Count + record.pvpKills.Count + record.expiredPvp + record.expiredPve) / Math.Max(1, Modding.ModPvpPiracy.NpcKillsForBounty) * Modding.ModPvpPiracy.NpcBountyIncrement)) - record.deathReduction);
 
         static long PirateReward(PiracyRecord record) => record.reducedBounty
             ? Modding.ModPvpPiracy.MaximumNpcBounty / 2L : Modding.ModPvpPiracy.MaximumNpcBounty;
@@ -534,6 +555,7 @@ namespace GoF2Remake.Multiplayer
                 IndexBounty(record);
             }
             bool active = record.wantedUntil > now;
+            TrimBountyHistory(record, now);
             var history = pvp ? record.pvpKills : record.pveKills;
             if (history.Count < int.MaxValue) history.Add(now);
             if (issuer.StartsWith("npc:", StringComparison.Ordinal))
@@ -904,6 +926,7 @@ namespace GoF2Remake.Multiplayer
             var piracy = piracyByAccount.TryGetValue(account, out var indexedPiracy) && indexedPiracy.pirate ? indexedPiracy : null;
             var pveKills = record?.pveKills;
             var oldPveKills = pveKills == null ? null : new List<long>(pveKills);
+            int oldExpired = record?.expiredPve ?? 0;
             long oldVested = record?.pardonedNpcReward ?? 0;
             if (record != null || piracy != null)
             {
@@ -918,7 +941,7 @@ namespace GoF2Remake.Multiplayer
                 bountyDirty = true;
                 if (!SaveBounties())
                 {
-                    if (record != null) { record.pveKills = oldPveKills; record.pardonedNpcReward = oldVested; }
+                    if (record != null) { record.pveKills = oldPveKills; record.expiredPve = oldExpired; record.pardonedNpcReward = oldVested; }
                     if (piracy != null) piracy.pirate = true;
                     bountyDirty = false;
                     if (!NetProfiles.MoveCredits(client, account, price))
@@ -1032,7 +1055,7 @@ namespace GoF2Remake.Multiplayer
                 record.reward = previous;
                 bountyDirty = false;
                 faction.bank += cost;
-                Save();
+                if (!Save()) return "Could not save bounty. Treasury refund pending save.";
                 return "Could not save bounty.";
             }
             return $"Funded bounty: {amount:N0} credits.";

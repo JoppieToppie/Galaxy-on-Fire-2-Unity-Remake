@@ -29,8 +29,7 @@ namespace GoF2Remake.Multiplayer
             if (i < 0) return true;
             var tail = words.GetRange(i + 1, words.Count - i - 1);
             var keep = words.GetRange(0, i);
-            if (tail.Count >= 4 && string.Equals(tail[tail.Count - 4], "at", StringComparison.OrdinalIgnoreCase)
-                && tail.GetRange(tail.Count - 3, 3).TrueForAll(w => float.TryParse(w, NumberStyles.Float, CultureInfo.InvariantCulture, out _)))
+            if (tail.Count >= 4 && string.Equals(tail[tail.Count - 4], "at", StringComparison.OrdinalIgnoreCase))
             {
                 keep.AddRange(tail.GetRange(tail.Count - 4, 4));
                 tail.RemoveRange(tail.Count - 4, 4);

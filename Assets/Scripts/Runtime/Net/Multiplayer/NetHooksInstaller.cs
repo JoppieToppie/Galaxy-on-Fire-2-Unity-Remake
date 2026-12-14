@@ -293,7 +293,7 @@ namespace GoF2Remake.Multiplayer
             SpaceHooks.QuietOrbit = EventRunner.QuietOrbit;
             SpaceHooks.RequestEventOffers = EventMissions.RequestOffers;
             // An event's respawn point, else a co-op guest destroyed in the leader's story orbit (beside the leader).
-            SpaceHooks.RespawnDue = ms => EventRespawn.Due(ms) || NetCoop.RespawnDue(ms);
+            SpaceHooks.RespawnDue = ms => EventRespawn.Active ? EventRespawn.Due(ms) : NetCoop.RespawnDue(ms);
             SpaceHooks.Respawn = () => { if (EventRespawn.Active) EventRespawn.Go(); else NetCoop.Respawn(); };
             SpaceHooks.CoopLevelState = NetCoop.LevelState;
             SpaceHooks.CoopRadioShown = NetCoop.Radio;

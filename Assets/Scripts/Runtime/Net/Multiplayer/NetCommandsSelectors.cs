@@ -107,6 +107,7 @@ namespace GoF2Remake.Multiplayer
         /// <summary>A selector's bracket filter: "orbit=&lt;station&gt;" (comma-separated, all must hold).</summary>
         static bool SelectorFilter(string text, out Func<IPilot, bool> where, out string error)
         {
+            List<IPilot> roster = null;
             where = p => true;
             error = null;
             foreach (string part in text.Split(','))
@@ -138,7 +139,7 @@ namespace GoF2Remake.Multiplayer
                         return false;
                     }
                     var before = where;
-                    where = p => before(p) && HoldsRole(p, role) != not;
+                    where = p => before(p) && HoldsRole(p, role, roster ??= EventRunner.Roster()) != not;
                     continue;
                 }
                 error = string.Format(X("mpSelFilter2", "Unknown selector filter \"{0}\": [orbit=<station>], [role=<number>]."), key);
@@ -147,9 +148,8 @@ namespace GoF2Remake.Multiplayer
             return true;
         }
         /// <summary>The pilot holds role 'role' of the running event's roster (EventRunner.Roster).</summary>
-        static bool HoldsRole(IPilot p, int role)
+        static bool HoldsRole(IPilot p, int role, List<IPilot> roster)
         {
-            var roster = EventRunner.Roster();
             int i = roster.IndexOf(p);
             return i >= 0 && i == (role - 1) % roster.Count;
         }
@@ -231,7 +231,8 @@ namespace GoF2Remake.Multiplayer
         {
             text = NetChat.Clean(text);
             if (text.Length == 0) return Usage(Get(global ? "g" : "l"));
-            NetState.Instance.Chat(by as NetPlayer, text, global);
+            if (NetState.Instance == null) NetChat.Notice(text);
+            else NetState.Instance.Chat(by as NetPlayer, text, global);
             return "";
         }
         static string Whisper(string args, IPilot by) => ForEachTarget(args, by, false, (to, text) =>
