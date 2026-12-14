@@ -37,7 +37,7 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   slot took, #24: the stick still pushed left for Roll's "left" was taken again for "right"). Defaults: the PC keys
   above and the controller buttons
   (LS steer, RB / LB throttle, A boost, Y level out and fast-forward (hold), RT / LT fire, D-pad right / up / down switch
-  secondary / camera / auto turret, B unlock target, X action, View autopilot menu, D-pad left actions menu, RS / LS
+  secondary / camera / turret control (toggles auto fire for an auto-only loadout), B unlock target, X action, View autopilot menu, D-pad left actions menu, RS / LS
   press cloak / time extender, RS ← / → dodge: a binding like any other (it was a fixed flick that the cloak's
   right-stick-press binding switched off; a stick binding is ignored in free look, where the stick turns the camera).
   Overrides in PlayerPrefs `controls_bindings`
@@ -325,12 +325,14 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   cockpit, and they wanted the orbit view at once): holding the camera button 0.5 s (F3, D-pad up, the touch camera
   button: `FreeLookCamera.CameraDown` / `CameraUp`, a tap cycles on release) or the "Cockpit view on / off" binding
   (`GameControls.CockpitView`, F2, no controller default) switches between the chase and cockpit view (`ToggleCockpit`),
-  and the cycle runs from whichever is the ship view: it -> turrets -> free look -> it; the HUD hints show COCKPIT (F2)
+  and a tap on F3 or D-pad up cycles from the chosen ship view to free look and back. The touch camera button
+  also cycles through manual turrets. On keyboard or controller use T or D-pad down for turret control.
+  The HUD hints show COCKPIT (F2)
   or COCKPIT (HOLD) with D-pad up. The ship view picked last is kept for the next flights (PlayerPrefs
   `flight_camera_cockpit`, `FreeLookCamera.Base`); a turret view or free look ending by itself goes back to it. The
   dodge works in it (`FreeLookCamera.ShipView`). Not offered in VR (it flies from the seat). Local only: multiplayer is
   unaffected. Back in the cycle as an option (a player's wish, 2026-11-13; Options > Controls "Camera button: include the
-  cockpit view", `Settings.CockpitInCameraCycle`, off by default): standard -> cockpit -> turrets -> free look -> standard
+  cockpit view", `Settings.CockpitInCameraCycle`, off by default): standard -> cockpit -> free look -> standard on keyboard and controller
   (`FreeLookCamera.NextMode`); the hold and F2 work as before.
 - **Free look with the mouse** (remake): with mouse steering the cursor stays captured in free look and plain mouse movement
   orbits the camera (`FreeLookCamera.mouseLook`, the mouse delta), the ship's mouse steering pauses; the middle button held

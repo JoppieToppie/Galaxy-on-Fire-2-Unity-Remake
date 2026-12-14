@@ -144,5 +144,4 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   cargo (not the story's unsaleable items) parked in it; story, map, standings and the starting ship are new.
 
 - **Proposed playthrough rules** (#311): complete experience policies are still global preferences, not saved rule
-  snapshots. The current tables, new-game draft proposal and migration/host/import requirements are documented in
-  [options.md](options.md#settings-cleanup-and-final-experience-policy). No save schema is changed by this review.
+  snapshots. See the [gameplay preset values](options.md#gameplay-experience-preset-values). No save schema is changed by this review.

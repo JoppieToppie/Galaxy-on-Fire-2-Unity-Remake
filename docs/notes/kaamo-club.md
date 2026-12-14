@@ -23,7 +23,7 @@ Research: `Reference/research/kaamo_club.md` (states, the siege, docking convers
   no prices, unsaleable goods refused (323), mounted items not listed; stored hulls with their sell value, row buttons
   332 "Use" (336 / 329 / 333: cargo and equipment move over, the old hull takes the row) and 330 "Sell" (334; X / pad X).
   One hull per type. The Midorian hangar parks the first 5 stored hulls (the original 3; its remodelled room has two more pads).
-- **Stored hulls keep their equipment** (remake, players' suggestion; Options > Gameplay "Stored ships keep their equipment",
+- **Stored hulls keep their equipment** (remake, players' suggestion; Options > Cosmetics > Convenience "Stored ships keep their equipment",
   `Settings.KaamoKeepsEquipment`, on by default; `StoredShip.equipment`, null / empty = a bare hull, older saves): a hull going
   into the club (327 Keep, a lounge seller's Keep, a mod blueprint's delivery) keeps what is mounted on it
   (`Hangar.EquipmentToStore`; the new hull starts bare) except the story's unsaleable items, which stay with the player; "Use"

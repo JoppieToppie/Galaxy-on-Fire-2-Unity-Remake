@@ -11,7 +11,7 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   `TcpListener` (POST /mcp JSON-RPC 2.0 answered as application/json: initialize (protocol 2025-06-18 / 2025-03-26 /
   2024-11-05, `Mcp-Session-Id`), ping, tools/list, tools/call (text / image content, isError); notifications 202, GET 405,
   DELETE 200). Off by default (PlayerPrefs `mb_mcp_on`, port `mb_mcp_port` 47630, `mb_mcp_token`), Windows only (player and
-  Editor, `Supported`), running only while `ModBuilder.Active` and not in a play test's own screens; 127.0.0.1 only, a
+  Editor, `Supported`), running while the builder (`ModBuilder.Active`) or Movie mode (`MovieMode.Live`) is open; 127.0.0.1 only, a
   Bearer token (constant-time), Origin / Host must be localhost (DNS rebinding). The HTTP thread never touches the Unity
   API (Localization, PlayerPrefs, Application, Time: `liveToken` / `liveVersion` are cached at Start): each call is queued
   and run on the main thread by the pump (`Call.Wait(condition, then)` for answers after a reload; screenshots at
