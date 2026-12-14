@@ -91,8 +91,12 @@ namespace GoF2Remake.Multiplayer
 
         static (long charge, long proceeds, long ownerRevenue) StationMarketSettlement(
             PlayerStationRecord station, string buyer, string seller, long price, long tax) =>
-            RaceMarketSettlement(price, tax, MarketPolicyPercent(station, buyer, "purchase"),
-                MarketPolicyPercent(station, seller, "sale"), ModPlayerInfrastructure.Current.StationRaceRevenueToOwner);
+            StationMarketSettlement(station, price, tax, MarketPolicyPercent(station, buyer, "purchase"),
+                MarketPolicyPercent(station, seller, "sale"));
+
+        static (long charge, long proceeds, long ownerRevenue) StationMarketSettlement(
+            PlayerStationRecord station, long price, long tax, int purchasePercent, int salePercent) =>
+            RaceMarketSettlement(price, tax, purchasePercent, salePercent, ModPlayerInfrastructure.Current.StationRaceRevenueToOwner);
 
         internal static bool AllowsFacilityUse(PlayerStationRecord station, string account, string facility) =>
             AllowsStationRace(station, account, "docking") && AllowsStationRace(station, account, facility);
@@ -191,7 +195,7 @@ namespace GoF2Remake.Multiplayer
             if (string.IsNullOrEmpty(account)) return "No matching server profile.";
             var previous = station.facilityRaceExemptions;
             var updated = previous == null ? new List<string>() : new List<string>(previous);
-            updated.RemoveAll(entry => entry == account);
+            updated.RemoveAll(entry => entry != null && NetProfiles.SameStationAccount(entry, account));
             if (words[0] == "add") updated.Add(account);
             station.facilityRaceExemptions = updated.Count == 0 ? null : updated;
             if (!Save())

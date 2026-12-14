@@ -158,7 +158,7 @@ namespace GoF2Remake.Multiplayer
             {
                 var route = FindNpcActivityRoute(group);
                 if (route == null || route.OreItem < 0) continue;
-                string key = JsonConvert.SerializeObject(new[] { group.Home, group.Mine, group.Faction, group.Raiders });
+                string key = JsonConvert.SerializeObject(new object[] { group.Home, group.Mine, group.Faction, group.Raiders, group.Patrol, group.OreItem });
                 int received = AdvancedEconomyLedger.ReceiveNpcOre(route.HomeOrbit, route.OreItem, key, group.Delivered);
                 if (received > 0)
                 {
@@ -182,7 +182,7 @@ namespace GoF2Remake.Multiplayer
 
         NpcActivity.Route FindNpcActivityRoute(NpcActivity.Group group) =>
             npcActivityRoutes.Find(r => r.Home == group.Home && r.Mine == group.Mine &&
-                r.Faction == group.Faction && r.Raiders == group.Raiders && r.Patrol == group.Patrol);
+                r.Faction == group.Faction && r.Raiders == group.Raiders && r.Patrol == group.Patrol && r.OreItem == group.OreItem);
 
         void BuildNpcActivityRoster()
         {
@@ -230,7 +230,7 @@ namespace GoF2Remake.Multiplayer
             foreach (var group in activity.Groups)
             {
                 var route = routes.Find(r => r.Home == group.Home && r.Mine == group.Mine &&
-                    r.Faction == group.Faction && r.Raiders == group.Raiders && r.Patrol == group.Patrol);
+                    r.Faction == group.Faction && r.Raiders == group.Raiders && r.Patrol == group.Patrol && r.OreItem == group.OreItem);
                 if (route == null || group.Job == NpcActivity.Task.Recovering) continue;
                 int orbit = NpcActivity.GroupOrbit(group, route);
                 bool raid = group.Job == NpcActivity.Task.Returning && group.Interception && group.Raider.Hull > 0;
@@ -429,7 +429,7 @@ namespace GoF2Remake.Multiplayer
             return null;
         }
         static bool SameNpcActivityRoute(NpcActivity.Route a, NpcActivity.Route b) =>
-            a.Home == b.Home && a.Mine == b.Mine && a.Faction == b.Faction && a.Raiders == b.Raiders && a.Patrol == b.Patrol;
+            a.Home == b.Home && a.Mine == b.Mine && a.Faction == b.Faction && a.Raiders == b.Raiders && a.Patrol == b.Patrol && a.OreItem == b.OreItem;
 
         static string NpcActivityStation(JObject row, string field, ModInfo mod, Database db, out int index)
         {

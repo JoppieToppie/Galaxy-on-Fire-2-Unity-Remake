@@ -109,6 +109,7 @@ namespace GoF2Remake.Multiplayer
             {
                 if (s.tag < tag || s.tag > tag + 3 || (s.station != e.station && def.kind != "heist")) continue;
                 int part = s.tag - tag;
+                if (part == 2 && !e.alliesSeen) { e.alliesSeen = true; dirty = true; }
                 if (s.flying)
                 {
                     if (part == 1) { bossFlying++; if (!e.bossSeen) { e.bossSeen = true; e.enemyCapitalSeen = true; dirty = true; } }

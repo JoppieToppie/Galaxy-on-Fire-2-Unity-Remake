@@ -60,7 +60,7 @@ namespace GoF2Remake.Multiplayer
             }
             int want = Mathf.Min(e.maxAlive, e.alive + e.alivePerPlayer * (pilots - 1));
 
-            if (e.allyRace >= 0 && e.allies > 0 && !alliesSpawned)
+            if (e.allyRace >= 0 && e.allies > 0 && !e.alliesSeen && !alliesSpawned && allies == 0)
             {
                 alliesSpawned = true;
                 SpawnFighters(e.allyRace, e.allies, DebugSpawner.Behaviour.Friendly, e.AllyTag, 1f, 1f, null);
@@ -93,7 +93,7 @@ namespace GoF2Remake.Multiplayer
             if (remaining > 0 && enemies < want)
                 SpawnFighters(e.race, Mathf.Min(4, Mathf.Min(want - enemies, remaining)), DebugSpawner.Behaviour.Hostile, e.EnemyTag, e.hull, e.guns, e.ships);
             // (A nemesis comes back each time a pilot finds its orbit again, until somebody destroys it.)
-            else if (remaining <= 0 && !string.IsNullOrEmpty(e.boss) && boss == 0 && (!e.bossSeen || e.kind == "nemesis") && !bossSpawned)
+            else if (e.killed >= e.budget && !string.IsNullOrEmpty(e.boss) && boss == 0 && (!e.bossSeen || e.kind == "nemesis") && !bossSpawned)
             {
                 bossSpawned = true;
                 SpawnBoss(e);

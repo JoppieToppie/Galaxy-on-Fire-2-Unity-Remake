@@ -1186,7 +1186,7 @@ namespace GoF2Remake.Multiplayer
             Apply(db);
             NetGuard.RefreshStations();
             if (plotClaimPrice > 0) NotifyProfileCreditChange(owner, -plotClaimPrice, "Station plot claim");
-            return $"Construction project {record.id} started for {name} in {system.name}. Plot claim: {plotClaimPrice:N0} credits. Deliver cargo within 5 km of the construction site or deposit materials from any operational station.";
+            return $"Construction project {record.id} started for {name} in {system.name}. Plot claim: {plotClaimPrice:N0} credits. Dock at the construction site to deliver materials; buy orders may be posted from any operational station.";
         }
 
         internal static bool ValidPlacementRotation(Vector3Int? rotation) => !rotation.HasValue ||
@@ -1411,7 +1411,7 @@ namespace GoF2Remake.Multiplayer
         static bool Save(bool publish)
         {
             if (persistenceFaulted || registry == null || string.IsNullOrEmpty(path)) return false;
-            if (File.Exists(TransactionPath))
+            if (ProfileWritesBlocked)
             {
                 if (!RecoverPendingTransaction())
                 {

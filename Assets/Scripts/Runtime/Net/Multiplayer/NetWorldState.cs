@@ -17,7 +17,7 @@ namespace GoF2Remake.Multiplayer
         /// <summary>0 announced, 1 running, 2 won, 3 lost.</summary>
         public int state;
         public int killed, budget, maxPresent;
-        public bool bossSeen, enemyCapitalSeen, allyCapitalSeen, graphStarted, climax;
+        public bool bossSeen, alliesSeen, enemyCapitalSeen, allyCapitalSeen, graphStarted, climax;
         public List<string> keys = new List<string>(), names = new List<string>();
         public List<int> points = new List<int>();
         public List<float> presence = new List<float>();
@@ -145,7 +145,7 @@ namespace GoF2Remake.Multiplayer
         public List<int> ships = new List<int>();
         public float hull = 1f, guns = 1f;
         public double start, end;
-        public bool bossSeen, enemyCapitalSeen, allyCapitalSeen, climax;
+        public bool bossSeen, alliesSeen, enemyCapitalSeen, allyCapitalSeen, climax;
         /// <summary>A heist: where the hot cargo is (its carrier's orbit, -1 none), who carries it.</summary>
         public int carrierStation = -1;
         public string carrierName = "";

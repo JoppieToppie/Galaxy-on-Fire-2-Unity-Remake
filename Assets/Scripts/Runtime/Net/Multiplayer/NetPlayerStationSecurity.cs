@@ -8,6 +8,7 @@ namespace GoF2Remake.Multiplayer
         int deathRespawnDestination = -1, deathOrigin = -1;
         bool deathRespawnProtected, deathRecorded, deathPenaltyRequired;
         internal string RecordedDeathPenaltyId { get; private set; }
+        string pendingForceLaunchReason;
         internal void SetRecordedDeathPenaltyId(string id)
         {
             if (IsServer && deathRecorded) RecordedDeathPenaltyId = id;
@@ -121,8 +122,25 @@ namespace GoF2Remake.Multiplayer
         {
             if (!IsOwner) return;
             if (dock == null) dock = FindAnyObjectByType<StationLevel>();
+            string message = reason ?? "You have been removed from this station.";
+            if (dock == null && InHangar)
+            {
+                pendingForceLaunchReason = message;
+                return;
+            }
             if (dock != null && InHangar) dock.Launch();
-            NetChat.Notice(reason ?? "You have been removed from this station.");
+            NetChat.Notice(message);
+        }
+
+        internal void TryPendingForceLaunch()
+        {
+            if (!IsOwner || string.IsNullOrEmpty(pendingForceLaunchReason) || !InHangar) return;
+            if (dock == null) dock = FindAnyObjectByType<StationLevel>();
+            if (dock == null) return;
+            string message = pendingForceLaunchReason;
+            pendingForceLaunchReason = null;
+            dock.Launch();
+            NetChat.Notice(message);
         }
     }
 

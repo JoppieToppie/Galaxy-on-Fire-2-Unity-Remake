@@ -413,8 +413,14 @@ namespace GoF2Remake.Multiplayer
                 if (packed.Length <= 60) p.turrets = packed;
             }
             string text = p.Encode();
-            if (System.Text.Encoding.UTF8.GetByteCount(text) > 4000) { p.spec.route = null; text = p.Encode(); }   // a very long route
-            if (spec.Value.ToString() != text) { spec.Value = text; specDirty = true; }
+            if (System.Text.Encoding.UTF8.GetByteCount(text) > 4000)
+            {
+                var routeLess = sp.Clone();
+                routeLess.route = null;
+                p.spec = routeLess;
+                text = p.Encode();   // a very long route
+            }
+            if (System.Text.Encoding.UTF8.GetByteCount(text) <= 4000 && spec.Value.ToString() != text) { spec.Value = text; specDirty = true; }
         }
 
         /// <summary>The proxy of the ship made from 's' (0 = none, or not spawned yet: written again once it is).</summary>
@@ -664,6 +670,7 @@ namespace GoF2Remake.Multiplayer
         void NpcJumpgateBlastUpRpc(int orbitStationIndex, int weaponItem, uint shotId,
             Vector3 detonation, Vector3 gateSurface, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             if (!IsServer || rpc.Receive.SenderClientId != OwnerClientId ||
                 Station != orbitStationIndex || shotId == 0 || !NetGuard.Item(weaponItem) ||
                 !NetGuard.Position(detonation) || !NetGuard.Position(gateSurface) ||
@@ -696,6 +703,7 @@ namespace GoF2Remake.Multiplayer
         void NpcJumpgateHitUpRpc(int orbitStationIndex, int weaponItem, uint shotId, Vector3 point,
             RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             if (!IsServer || rpc.Receive.SenderClientId != OwnerClientId ||
                 Station != orbitStationIndex || shotId == 0 || !NetGuard.Item(weaponItem) ||
                 !NetGuard.Position(point) || !ReportedNpcWeapon(weaponItem) ||
@@ -783,7 +791,7 @@ namespace GoF2Remake.Multiplayer
 
         /// <summary>The owner's NPC shot, through the server (only the ship's game sends its shots): checked and limited like
         /// a player's (NetPlayer.ShotUpRpc), then to the players in its orbit.</summary>
-        [Rpc(SendTo.Server, Delivery = RpcDelivery.Unreliable, InvokePermission = RpcInvokePermission.Owner)]
+        [Rpc(SendTo.Server, Delivery = RpcDelivery.Reliable, InvokePermission = RpcInvokePermission.Owner)]
         void ShotUpRpc(NetShotData shot, RpcParams rpc = default)
         {
             if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
@@ -840,9 +848,13 @@ namespace GoF2Remake.Multiplayer
             if (!byNpc && weaponItem >= 0)
             {
                 var weapon = Database.Shared.Item(weaponItem);
-                if (by == null || !by.HasWeaponItem(weaponItem) || weapon == null) { NetRateLimit.Reject(shooter, $"a hit from unmounted weapon {weaponItem}"); return; }
+                if (by == null || weapon == null || !by.HasWeaponItem(weaponItem) ||
+                    !NetShotRegistry.TryConsumePlayerHit(sourceObjectId, shotId, weaponItem, NetworkObjectId))
+                { NetRateLimit.Reject(shooter, $"an unregistered or unmounted weapon hit {weaponItem}"); return; }
+                amount = Mathf.Min(amount, Mathf.Max(0f, weapon.AttrF(9)));
                 shieldFactor = Gun.ShieldFactor(weapon); // typed damage never trusts a client-supplied shield multiplier
             }
+            else if (!byNpc) amount = Mathf.Min(amount, 100f);
             if (byNpc && weaponItem >= 0 && (by == null || by.RunsOrbit != station.Value || Database.Shared.Item(weaponItem) == null)) { NetRateLimit.Reject(shooter, $"an NPC hit from untrusted weapon {weaponItem}"); return; }
             if (by == null || !by.CollisionModeCompliant) { by?.CheckReportedCollisionMode(); return; }
             if (!byNpc) NetState.Instance?.NoteHit(NetworkObjectId, shooter);
@@ -978,7 +990,9 @@ namespace GoF2Remake.Multiplayer
             if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong who = rpc.Receive.SenderClientId;
             if (who == OwnerClientId || !NetRateLimit.Allow(who, NetRateLimit.Kind.Claim) || !St.Has(NetProxyStatus.Hackable)) return;
-            if (NetGuard.InOrbit(who, station.Value)) HackedRpc();
+            var hacker = NetSquad.Find(who);
+            if (hacker != null && NetGuard.InOrbit(who, station.Value) &&
+                (hacker.Position - ShownPosition).sqrMagnitude <= Mathf.Pow(16000f * OrbitLayout.MetersPerUnit, 2f)) HackedRpc();
         }
 
         /// <summary>The checked hack: the owner's wreck is no longer dockable (Traffic.OnHackWon's rule; the hacker's game made
@@ -1340,7 +1354,7 @@ namespace GoF2Remake.Multiplayer
             float since = Time.unscaledTime - keptSince;
             if (s.life == Dying && since > DyingSeconds) { s.life = Dead; status.Value = s; keptSince = Time.unscaledTime; return; }
             bool wreck = Spec != null && Spec.leavesWreck;
-            if (s.life == Dead && !wreck && since > GoneSeconds) { keptSince = float.MaxValue; DropStale(); }
+            if (s.life == Dead && !wreck && since > GoneSeconds) { keptSince = Time.unscaledTime; DropStale(); }
         }
 
         void Update()

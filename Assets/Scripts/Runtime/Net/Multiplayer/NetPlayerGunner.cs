@@ -28,7 +28,7 @@ namespace GoF2Remake.Multiplayer
             Transform best = null;
             foreach (Transform t in turretModel.transform)
                 if (best == null || (t.localPosition - at).sqrMagnitude < (best.localPosition - at).sqrMagnitude) best = t;
-            return best != null ? best.gameObject : null;
+            return best != null && (best.localPosition - at).sqrMagnitude <= 0.01f ? best.gameObject : null;
         }
         internal void SendGunnerAim(Vector3 direction, bool fire) => GunnerAimUpRpc(direction, fire);
 

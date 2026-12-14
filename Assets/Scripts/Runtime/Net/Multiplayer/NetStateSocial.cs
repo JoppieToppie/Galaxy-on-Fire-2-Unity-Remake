@@ -746,6 +746,11 @@ namespace GoF2Remake.Multiplayer
         {
             if (!IsServer) return;
             var parts = NetProfiles.Pack(json);
+            if (parts == null)
+            {
+                NetGame.Kick(client, "Your saved profile is too large to transfer. Contact the server administrator.");
+                return;
+            }
             int seq = ++profileSeq;
             ProfileHeaderRpc(seq, parts.Count, token ?? "", controller, guest, home, identityRequired, savedRace ?? "", savedPortrait ?? "", RpcTarget.Single(client, RpcTargetUse.Temp));
             for (int i = 0; i < parts.Count; i++) ProfileChunkRpc(seq, i, parts[i], RpcTarget.Single(client, RpcTargetUse.Temp));

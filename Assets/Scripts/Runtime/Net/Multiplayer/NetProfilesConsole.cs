@@ -497,7 +497,7 @@ namespace GoF2Remake.Multiplayer
         public static int Prune()
         {
             nextPrune = Time.realtimeSinceStartup + PruneEverySeconds;
-            if (!Enabled || index == null) return 0;
+            if (!Enabled || index == null || NetPlayerStations.ProfileWritesBlocked) return 0;
             var cutoff = DateTime.UtcNow.AddDays(-PruneDays);
             var gone = new List<Account>();
             foreach (var a in index.accounts)

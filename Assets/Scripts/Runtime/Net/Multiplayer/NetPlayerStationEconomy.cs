@@ -127,7 +127,12 @@ namespace GoF2Remake.Multiplayer
                     if (cost == null || string.IsNullOrEmpty(cost.project) || economyCosts.ContainsKey(cost.project) ||
                         (cost.project != "reconstruction" && !DefaultConstructionCosts.ContainsKey(cost.project)))
                         throw new InvalidDataException("Unknown or duplicate construction project.");
-                    economyCosts.Add(cost.project, ValidateEconomyMaterials(cost.materials));
+                    var validated = ValidateEconomyMaterials(cost.materials);
+                    long total = 0;
+                    foreach (var material in validated) total += material.amount;
+                    if (total > MaxStationConstructionUnits)
+                        throw new InvalidDataException("A construction project cannot require more than 10,000 total material units.");
+                    economyCosts.Add(cost.project, validated);
                 }
                 foreach (var recipe in economy.factoryRecipes ?? Array.Empty<EconomyRecipe>())
                 {

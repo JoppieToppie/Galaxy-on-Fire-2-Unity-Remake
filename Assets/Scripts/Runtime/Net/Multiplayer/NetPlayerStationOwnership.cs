@@ -162,7 +162,7 @@ namespace GoF2Remake.Multiplayer
                 record.name = previous;
                 return "The rename could not be committed. No fee was charged.";
             }
-            if (!ProfileWritesBlocked) NotifyProfileCreditChange(account, -StationRenamePrice, "Station rename");
+            NotifyProfileCreditChange(account, -StationRenamePrice, "Station rename");
             Apply(NetGame.Db);
             UnityEngine.Debug.Log($"Server: audit station {id}: profile {account} renamed '{previous}' to '{name}' for {StationRenamePrice:N0} credits.");
             return $"Station renamed to {name} for {StationRenamePrice:N0} credits.";
@@ -325,6 +325,8 @@ namespace GoF2Remake.Multiplayer
             var previousType = record.ownershipType;
             string previousOwner = record.ownerProfile, previousFaction = record.ownerFactionId, previousName = record.ownerName;
             bool previousFactionAccess = record.factionStorageAccess;
+            var previousFacilityRaceRules = record.facilityRaceRules;
+            var previousFacilityRaceExemptions = record.facilityRaceExemptions;
             var previousFactionPermissions = record.factionPermissions;
             long previousBuilderRelinquished = record.builderRightsRelinquishedUtc;
             var previousPermissionOverrides = ClonePermissionOverrides(record);
@@ -383,6 +385,11 @@ namespace GoF2Remake.Multiplayer
             record.factionSuccessorType = PlayerStationOwnershipType.Individual;
             record.factionSuccessorDelegateProfile = null;
             ClearOwnerVisitorRestrictions(record);
+            if (!proposal.administrativeRecovery)
+            {
+                record.facilityRaceRules = null;
+                record.facilityRaceExemptions = null;
+            }
             record.pendingTransfer = null;
             // A transfer initiated by the original builder is their voluntary relinquishment
             // of builder authority. A faction leader or later owner cannot erase those rights.
@@ -419,6 +426,8 @@ namespace GoF2Remake.Multiplayer
                 record.ownerFactionId = previousFaction;
                 record.ownerName = previousName;
                 record.factionStorageAccess = previousFactionAccess;
+                record.facilityRaceRules = previousFacilityRaceRules;
+                record.facilityRaceExemptions = previousFacilityRaceExemptions;
                 record.factionPermissions = previousFactionPermissions;
                 record.builderRightsRelinquishedUtc = previousBuilderRelinquished;
                 record.permissionOverrides = previousPermissionOverrides;

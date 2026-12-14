@@ -37,11 +37,36 @@ namespace GoF2Remake.Multiplayer
         public bool HasWeaponItem(int item)
         {
             if (item < 0) return false;
+            var saved = NetProfiles.CargoScanProfile(OwnerClientId);
+            if (NetProfiles.Enabled)
+                return (saved?.equipment?.Exists(e => e != null && e.item == item) == true) || (saved?.ship == 14 && BuiltInWeapon(item));
             foreach (int turret in UnpackTurrets(turretItem.Value)) if (turret == item) return true;
             // The flyable capital hulls have built-in turrets and the Intelli Jet / S'koonn salvo outside the normal loadout.
             if (ship.Value == 14 && (item == World.CapitalShips.TerranMissile || item == World.CapitalShips.VosskMissile || item == 48 || item == 49)) return true;
             foreach (var stack in WeaponStacks(NetGame.Db, weapons.Value.ToString())) if (stack.item == item) return true;
             return false;
+        }
+
+        bool BuiltInWeapon(int item) => ship.Value == 14 &&
+            (item == World.CapitalShips.TerranMissile || item == World.CapitalShips.VosskMissile || item == 48 || item == 49);
+
+        internal int MaxWeaponEmpDamage()
+        {
+            int max = 0;
+            var db = NetGame.Db ?? Database.Shared;
+            var equipment = NetProfiles.Enabled ? NetProfiles.CargoScanProfile(OwnerClientId)?.equipment : null;
+            if (NetProfiles.Enabled && equipment == null) return 0;
+            if (equipment != null)
+            {
+                foreach (var stack in equipment)
+                    if (stack != null) max = Mathf.Max(max, db?.Item(stack.item)?.Attr(10) ?? 0);
+            }
+            else
+            {
+                foreach (int item in TurretItems) max = Mathf.Max(max, db?.Item(item)?.Attr(10) ?? 0);
+                foreach (var stack in WeaponStacks(db, weapons.Value.ToString())) max = Mathf.Max(max, db?.Item(stack.item)?.Attr(10) ?? 0);
+            }
+            return max;
         }
         /// <summary>The build of this player's customizable ship (Modding.ModShipKits: parts, tier, colours, the save's text),
         /// "" = not a kit ship or its default build; the others show their ship so (its parts load on demand).</summary>

@@ -161,11 +161,10 @@ namespace GoF2Remake.Multiplayer
                 return;
             }
             if (!Authority || ship == null || ship.Spec.group != NpcGroup.Raider || watchedTraffic == null) return;
-            if (byPlayer && NetPlayer.Local != null) raidKillers.Add(NetPlayer.Local.OwnerClientId);
-            else if (ship.Target.killedByRemote && ship.Target.remoteKiller != ulong.MaxValue) raidKillers.Add(ship.Target.remoteKiller);
-            else return;   // an NPC's kill (the station's fighters): theirs, not the players'
-            raidKills++;
-            raidRace = ship.Race;
+            bool credited = false;
+            if (byPlayer && NetPlayer.Local != null) { raidKillers.Add(NetPlayer.Local.OwnerClientId); credited = true; }
+            else if (ship.Target.killedByRemote && ship.Target.remoteKiller != ulong.MaxValue) { raidKillers.Add(ship.Target.remoteKiller); credited = true; }
+            if (credited) { raidKills++; raidRace = ship.Race; }
             if (watchedTraffic.Ships.Exists(s => s != ship && s.Spec.group == NpcGroup.Raider && !s.Gone && s.Target != null && s.Target.Alive)) return;
             if (raidKills >= NetNews.MinDefenseKills && NetState.Instance != null && NetState.Instance.IsSpawned)
                 NetState.Instance.DefenseReportRpc(Station, raidRace, raidKills, new List<ulong>(raidKillers).ToArray());
@@ -506,6 +505,20 @@ namespace GoF2Remake.Multiplayer
                     moved = true;
                 }
                 if (!moved) break;
+            }
+            bool stillSeen = false;
+            foreach (var p in NetPlayer.All)
+            {
+                if (p == null || !p.SharesOrbit) continue;
+                var v = u - p.transform.position;
+                float dist = v.magnitude;
+                if (dist < NearRange || (dist < SightRange && Vector3.Dot(v / Mathf.Max(dist, 0.001f), p.transform.forward) > SightCos)) { stillSeen = true; break; }
+            }
+            if (stillSeen)
+            {
+                foreach (var p in NetPlayer.All)
+                    if (p != null && p.SharesOrbit)
+                        u.y = Mathf.Max(u.y, p.transform.position.y + SightRange + NearRange);
             }
             return new Vector3(u.x, u.y, -u.z) / OrbitLayout.MetersPerUnit;
         }
@@ -1432,6 +1445,7 @@ namespace GoF2Remake.Multiplayer
                 handed.Add(proxy);
             }
             if (handed.Count == 0) return;
+            bool awaitingDescriptions = handed.Exists(other => other.Life == NetProxy.Flying && !other.IsJunk && other.Spec == null);
             // Hosts before their parts (a part's spec points at its host's).
             handed.Sort((a, b) => Depth(a).CompareTo(Depth(b)));
             var built = new Dictionary<ulong, NpcShip>();
@@ -1454,6 +1468,7 @@ namespace GoF2Remake.Multiplayer
                     }
                     continue;
                 }
+                if (awaitingDescriptions && !proxy.IsJunk) continue;
                 handedSince.Remove(proxy);
                 var at = GamePosition(proxy.ShownPosition);
                 if (proxy.IsJunk)

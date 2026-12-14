@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using GoF2Remake.Data;
 using GoF2Remake.Flight;
 using GoF2Remake.Modding;
@@ -152,7 +153,7 @@ namespace GoF2Remake.Multiplayer
         internal bool SendRelief(Database db, NpcActivity activity, int station)
         {
             foreach (var orbit in ambientActivityOrbits.Values)
-                if (orbit.Station == station && !orbit.PirateBase && orbit.Ships.Count < orbit.Capacity)
+                if (orbit.Station == station && !orbit.PirateBase && orbit.Ships.Count(s => s.Pilot.Hull > 0) < orbit.Capacity)
                     return RecruitAmbientPilot(db, activity, orbit, true);
             return false;
         }

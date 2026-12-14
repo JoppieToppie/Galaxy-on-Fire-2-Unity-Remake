@@ -117,7 +117,7 @@ namespace GoF2Remake.Tests
             var before = field.GetValue(null);
             foreach (int count in new[] { -1, 65, int.MaxValue })
             {
-                Assert.DoesNotThrow(() => NetProfileClient.OnProfileHeader(int.MaxValue, count, "", false, false, -1));
+                Assert.DoesNotThrow(() => NetProfileClient.OnProfileHeader(int.MaxValue, count, "", false, false, -1, false, null, null));
                 Assert.AreSame(before, field.GetValue(null));
             }
             Assert.IsNull(NetProfiles.Unpack(new byte[65][]));
@@ -130,18 +130,20 @@ namespace GoF2Remake.Tests
             Assert.IsFalse(NetAdmission.Allowed(123456));
             // Inspect source in the editor: NGO rewrites RPC method bodies, so reflection on compiled IL would test generated wrappers.
             string folder = System.IO.Path.Combine(Application.dataPath, "Scripts/Runtime/Net/Multiplayer");
-            int checkedCount = 0;
+            int checkedCount = 0, declarationCount = 0;
             foreach (string file in System.IO.Directory.GetFiles(folder, "*.cs"))
             {
                 string source = System.IO.File.ReadAllText(file);
+                declarationCount += System.Text.RegularExpressions.Regex.Matches(source, @"\[Rpc\(SendTo\.Server[^\)]*\)\]").Count;
                 foreach (System.Text.RegularExpressions.Match rpc in System.Text.RegularExpressions.Regex.Matches(source,
-                    @"\[Rpc\(SendTo.Server[^\n]*\)\]\s*(?:(?:public|private|internal)\s+)?void\s+\w+\([^\n]*?\)\s*\{([^}]+)"))
+                    @"\[Rpc\(SendTo\.Server[^\)]*\)\]\s*(?:(?:public|private|internal|protected)\s+)?void\s+\w+\s*\([^\)]*\)\s*\{(?<body>[^}]*)",
+                    System.Text.RegularExpressions.RegexOptions.Singleline))
                 {
-                    StringAssert.StartsWith("if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;", rpc.Groups[1].Value.TrimStart(), file);
+                    StringAssert.StartsWith("if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;", rpc.Groups["body"].Value.TrimStart(), file);
                     checkedCount++;
                 }
             }
-            Assert.GreaterOrEqual(checkedCount, 83);
+            Assert.AreEqual(declarationCount, checkedCount);
         }
         [TestCase("expired")] [TestCase("abandoned")] [TestCase("old-session")] [TestCase("current")]
         public void QueuedWebActionCannotExecuteAfterItsDeadlineCancellationOrServerRestart(string scenario)

@@ -208,7 +208,11 @@ namespace GoF2Remake.Multiplayer
             if (mode != "owner" && mode != "faction")
                 return "Choose owner or faction: /station access <station id> owner|faction.";
             bool enabled = mode == "faction";
-            if (record.factionStorageAccess == enabled)
+            bool defaultsMatch = record.factionPermissions != null &&
+                record.factionPermissions.visit == enabled && record.factionPermissions.storage == enabled &&
+                record.factionPermissions.hangar == enabled && record.factionPermissions.officerVisit == enabled &&
+                record.factionPermissions.officerStorage == enabled && record.factionPermissions.officerHangar == enabled;
+            if (record.factionStorageAccess == enabled && defaultsMatch)
                 return enabled ? "Faction storage access is already enabled." : "Storage is already owner-only.";
 
             if (record.ownershipType == PlayerStationOwnershipType.Faction)

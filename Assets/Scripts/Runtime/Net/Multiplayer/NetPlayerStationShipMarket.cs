@@ -68,7 +68,8 @@ namespace GoF2Remake.Multiplayer
                 station.nextShipListingId = previousNextId;
                 return "The listing could not be saved. The ship remains in your fleet.";
             }
-            if (!(NetGame.PersistentHost && pilot.OwnerClientId == NetGame.LocalId)) NetProfiles.RefreshProfile(pilot.OwnerClientId);
+            if (!(NetGame.PersistentHost && pilot.OwnerClientId == NetGame.LocalId) && !ProfileWritesBlocked)
+                NetProfiles.RefreshProfile(pilot.OwnerClientId);
             return $"Ship #{escrow.id} listed at {station.name} for {price:N0} credits.";
         }
 
@@ -114,7 +115,7 @@ namespace GoF2Remake.Multiplayer
                 return "The ship transaction could not be saved. The hull remains in escrow.";
             }
 
-            if (!(NetGame.PersistentHost && pilot.OwnerClientId == NetGame.LocalId))
+            if (!(NetGame.PersistentHost && pilot.OwnerClientId == NetGame.LocalId) && !ProfileWritesBlocked)
             {
                 if (compactReceipt) NetState.Instance?.SendStationHullDelta(pilot.OwnerClientId, listing.hull, -charge);
                 else NetProfiles.RefreshProfile(pilot.OwnerClientId);

@@ -125,7 +125,7 @@ namespace GoF2Remake.Multiplayer
             return diff == 0;
         }
 
-        static void Save() { if (list != null) NetProfiles.Write(PathOf, JsonUtility.ToJson(list, true)); }
+        static bool Save() => list != null && NetProfiles.Write(PathOf, JsonUtility.ToJson(list, true));
 
         static void Prune()
         {
@@ -331,13 +331,18 @@ namespace GoF2Remake.Multiplayer
             bool ban = minutes != 0 && list != null && (account != null || client != null);
             if (ban)
             {
+                var previousBans = new List<Ban>(list.bans);
                 var devices = account != null ? NetProfiles.DevicesOf(account) : new List<string>();
                 if (account == null && client.HasValue) { string d = NetProfiles.DeviceOf(client.Value); if (!string.IsNullOrEmpty(d)) devices.Add(d); }
                 account = NetProfiles.CharacterRootId(account);
                 list.bans.RemoveAll(b => account != null && NetProfiles.CharacterRootId(b.account) == account);
                 list.bans.Add(new Ban { account = account ?? "", name = name, reason = reason, by = by, at = DateTime.UtcNow.ToString("o"),
                                         devices = devices, until = minutes < 0 ? 0 : Now + minutes * 60L });
-                Save();
+                if (!Save())
+                {
+                    list.bans = previousBans;
+                    return Localization.Extra("mpAdminBanSaveFailed", "The ban could not be saved; no player was removed.");
+                }
             }
             string length = minutes < 0 ? Localization.Extra("mpAdminForGood", "for good") : minutes > 0 ? string.Format(Localization.Extra("mpAdminFor", "for {0}"), Duration(minutes * 60L)) : "";
             string note = reason.Length > 0 ? $": {reason}" : "";
@@ -365,8 +370,13 @@ namespace GoF2Remake.Multiplayer
             string account = NetProfiles.CharacterRootId(NetProfiles.FindAccount(who) ?? who);
             var ban = list.bans.Find(b => NetProfiles.CharacterRootId(b.account) == account || string.Equals(b.name, who, StringComparison.OrdinalIgnoreCase));
             if (ban == null) return string.Format(Localization.Extra("mpAdminNotBanned", "\"{0}\" isn't banned."), who);
-            list.bans.Remove(ban);
-            Save();
+            int index = list.bans.IndexOf(ban);
+            list.bans.RemoveAt(index);
+            if (!Save())
+            {
+                list.bans.Insert(Math.Min(index, list.bans.Count), ban);
+                return Localization.Extra("mpAdminUnbanSaveFailed", "The ban could not be saved; it remains active.");
+            }
             Debug.Log($"Server: {by} lifted the ban on {ban.name}.");
             return string.Format(Localization.Extra("mpAdminUnbanned", "The ban on {0} is lifted."), ban.name);
         }

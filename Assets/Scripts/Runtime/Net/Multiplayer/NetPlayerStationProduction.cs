@@ -14,7 +14,7 @@ namespace GoF2Remake.Multiplayer
         public sealed class DryDockVisualStatus
         {
             public int stationId;
-            public bool installed, operational, building;
+            public bool installed, operational, building, paused;
             public int storedHulls, hullCapacity, blueprintItem = -1, shipIndex = -1;
             public string stationName, blueprintName;
             public long startedUtc, completesUtc, durationSeconds, remainingSeconds;
@@ -32,9 +32,10 @@ namespace GoF2Remake.Multiplayer
             if (record == null) return null;
             long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
             bool installed = record.offeredForClaimUtc == 0 && (record.addons?.Exists(a => a != null && a.kind == "drydock" && a.level > 0) ?? false);
-            bool building = installed && record.dryDockBuilding;
+            bool building = record.dryDockBuilding;
+            bool paused = building && record.dryDockPausedUtc > 0;
             long duration = Math.Max(1L, record.dryDockCompletesUtc - record.dryDockStartedUtc);
-            long remaining = building ? Math.Max(0L, record.dryDockCompletesUtc - now) : 0L;
+            long remaining = building ? Math.Max(0L, record.dryDockCompletesUtc - (paused ? record.dryDockPausedUtc : now)) : 0L;
             var db = NetGame.Db;
             return new DryDockVisualStatus
             {
@@ -44,6 +45,7 @@ namespace GoF2Remake.Multiplayer
                 operational = installed && !record.underConstruction && !record.destroyed && !record.retired &&
                     !record.wreckClaimOpen && !StationClosedByCombat(record.stationIndex),
                 building = building,
+                paused = paused,
                 storedHulls = NetGame.IsServer ? (record.dryDockShips?.Count ?? 0) : record.visibleDryDockHullCount,
                 hullCapacity = MaxDryDockShipsPerStation,
                 blueprintItem = building ? record.dryDockBlueprintItem : -1,
@@ -60,6 +62,33 @@ namespace GoF2Remake.Multiplayer
 
         static long nextTransactionRetryUtc;
         const int FactorySecondsPerBatch = 60;
+
+        static long PendingFactoryOutputUnits(PlayerStationRecord record)
+        {
+            long total = 0;
+            foreach (var job in record?.factoryJobs ?? new List<PlayerFactoryProductionJob>())
+                if (job != null && job.outputAmount > 0) total += job.outputAmount;
+            return total;
+        }
+
+        static void AddPendingFactoryOutputTypes(PlayerStationRecord record, HashSet<int> types)
+        {
+            foreach (var job in record?.factoryJobs ?? new List<PlayerFactoryProductionJob>())
+                if (job != null && job.outputAmount > 0) types.Add(job.outputItem);
+        }
+
+        static int StorageTypesAfterConsumption(PlayerStationRecord record,
+            List<(PlayerStationStorage stack, int amount)> consumed, int outputItem)
+        {
+            var types = new HashSet<int>();
+            foreach (var stack in record.storage ?? new List<PlayerStationStorage>())
+                if (stack != null && stack.amount > 0) types.Add(stack.item);
+            foreach (var entry in consumed ?? new List<(PlayerStationStorage, int)>())
+                if (entry.stack != null && entry.stack.amount <= entry.amount) types.Remove(entry.stack.item);
+            types.Add(outputItem);
+            AddPendingFactoryOutputTypes(record, types);
+            return types.Count;
+        }
 
         static int DryDockBuildDuration(int productId, int shipIndex)
         {
@@ -129,7 +158,7 @@ namespace GoF2Remake.Multiplayer
             // and construction do not need to be inspected every rendered frame.
             // Do not mutate wreck claims ahead of an unfinished durable transaction.
             if (registry?.stations != null && !persistenceFaulted &&
-                realtime >= nextWreckClaimTick && !File.Exists(TransactionPath))
+                realtime >= nextWreckClaimTick && !ProfileWritesBlocked)
             {
                 nextWreckClaimTick = realtime + 0.125f; // 8 Hz
                 TickWreckClaims();
@@ -144,7 +173,7 @@ namespace GoF2Remake.Multiplayer
             {
                 bool recovered = RecoverPendingTransaction();
                 bool pending = File.Exists(TransactionPath);
-                if (recovered && !pending) persistenceFaulted = false;
+                if (recovered && !ProfileWritesBlocked) persistenceFaulted = false;
                 nextTransactionRetryUtc = pending ? now + 5 : 0;
             }
             // Never advance another persistent lifecycle over an unfinished journal.
@@ -408,7 +437,7 @@ namespace GoF2Remake.Multiplayer
             var outputStack = record.storage.Find(x => x != null && x.item == recipe.output);
             if (outputStack != null && outputStack.amount > int.MaxValue - produced)
                 return "The factory output stack has reached its maximum supported quantity.";
-            if (outputStack == null && record.storage.Count >= MaxStorageItemTypes)
+            if (StorageTypesAfterConsumption(record, inputStacks, recipe.output) > MaxStorageItemTypes)
                 return "Storage has reached its item-type limit.";
 
             long stored = 0;
@@ -416,7 +445,7 @@ namespace GoF2Remake.Multiplayer
                 if (stack != null) stored += Math.Max(0, stack.amount);
             long consumed = 0;
             foreach (var input in inputStacks) consumed += input.amount;
-            if (stored - consumed + produced > capacity)
+            if (stored - consumed + produced + PendingFactoryOutputUnits(record) > capacity)
                 return "Station storage has insufficient room reserved for the factory output.";
 
             var previousStorage = new List<PlayerStationStorage>();
@@ -482,6 +511,12 @@ namespace GoF2Remake.Multiplayer
             return lines.Count > 0 ? string.Join("\n", lines) : "The factory queue is empty.";
         }
 
+        static bool HasRepeatOrderAuthority(PlayerStationRecord record, string account) =>
+            record != null && (record.ownershipType == PlayerStationOwnershipType.Individual
+                ? string.Equals(record.ownerProfile, account, StringComparison.Ordinal)
+                : HasStationPermission(record, account, PlayerStationPermission.StationOperations) &&
+                    string.Equals(NetFactions.Of(account)?.id, record.ownerFactionId, StringComparison.Ordinal));
+
         internal static string SetFactoryRepeatOrder(NetPlayer by, int id, int recipeId,
             bool continuous, int totalBatches, int batchesPerCycle)
         {
@@ -490,11 +525,7 @@ namespace GoF2Remake.Multiplayer
             if (!IsStationContext(by, record, out string account))
                 return "Dock at the station using a controlled profile to configure repeat orders.";
             if (!AllowsFacilityUse(record, account, "factory")) return FacilityUseRefusal(record, account, "factory", "Station race policy restricts this facility.");
-            bool automationAuthority = record.ownershipType == PlayerStationOwnershipType.Individual
-                ? string.Equals(record.ownerProfile, account, StringComparison.Ordinal)
-                : HasStationPermission(record, account, PlayerStationPermission.StationOperations) &&
-                    string.Equals(NetFactions.Of(account)?.id, record.ownerFactionId, StringComparison.Ordinal);
-            if (!automationAuthority)
+            if (!HasRepeatOrderAuthority(record, account))
                 return "Repeat orders are restricted to the individual station owner or authorised members of its owning faction.";
             if (!HasFactoryModule(record) || record.underConstruction)
                 return "An operational factory module is required.";
@@ -620,28 +651,32 @@ namespace GoF2Remake.Multiplayer
                 {
                     if (paused == null || !paused.paused) continue;
                     var pausedRecipe = FindFactoryRecipe(paused.recipeId);
-                    if (pausedRecipe == null || !NetGuard.Item(pausedRecipe.output) ||
+                    if (pausedRecipe == null || !HasRepeatOrderAuthority(record, paused.createdByProfile) || !NetGuard.Item(pausedRecipe.output) ||
                         NetGame.Db?.Item(pausedRecipe.output) == null) continue;
                     int resumeBatches = Math.Min(100, Math.Max(1, paused.batchesPerCycle));
                     if (!paused.continuous) resumeBatches = Math.Min(resumeBatches, Math.Max(0, paused.remainingBatches));
                     bool hasInputs = resumeBatches > 0;
                     long consumed = 0;
+                    var consumedStacks = new List<(PlayerStationStorage stack, int amount)>();
                     if (hasInputs)
                         foreach (var input in pausedRecipe.inputs)
                         {
-                            if (input.amount <= 0 || input.amount > int.MaxValue / resumeBatches ||
-                                OwnedStorageAmount(record, paused.createdByProfile, input.item) < input.amount * resumeBatches)
+                            int required = input.amount > 0 && input.amount <= int.MaxValue / resumeBatches ? input.amount * resumeBatches : 0;
+                            var stack = record.storage.Find(x => x != null && x.item == input.item);
+                            if (required <= 0 || stack == null || stack.amount < required ||
+                                OwnedStorageAmount(record, paused.createdByProfile, input.item) < required)
                             { hasInputs = false; break; }
-                            consumed += (long)input.amount * resumeBatches;
+                            consumed += required;
+                            consumedStacks.Add((stack, required));
                         }
                     long produced = (long)pausedRecipe.outputAmount * resumeBatches;
                     var pausedOutput = record.storage.Find(x => x != null && x.item == pausedRecipe.output);
                     long storedNow = 0;
                     foreach (var stack in record.storage) if (stack != null) storedNow += Math.Max(0, stack.amount);
                     if (produced <= 0 || produced > int.MaxValue ||
-                        (pausedOutput == null && record.storage.Count >= MaxStorageItemTypes) ||
+                        StorageTypesAfterConsumption(record, consumedStacks, pausedRecipe.output) > MaxStorageItemTypes ||
                         (pausedOutput != null && pausedOutput.amount > int.MaxValue - produced) ||
-                        storedNow - consumed + produced > StorageCapacity(record))
+                        storedNow - consumed + produced + PendingFactoryOutputUnits(record) > StorageCapacity(record))
                         hasInputs = false;
                     if (hasInputs)
                     {
@@ -656,7 +691,7 @@ namespace GoF2Remake.Multiplayer
                 }
                 if (!ReferenceEquals(registry, original)) return;
                 var next = record.factoryRepeatOrders.Find(x => x != null && !x.paused &&
-                    AllowsFacilityUse(record, x.createdByProfile, "factory"));
+                    HasRepeatOrderAuthority(record, x.createdByProfile) && AllowsFacilityUse(record, x.createdByProfile, "factory"));
                 if (next == null) continue;
                 var recipe = FindFactoryRecipe(next.recipeId);
                 if (recipe == null)
@@ -714,9 +749,10 @@ namespace GoF2Remake.Multiplayer
             if (output != null && output.amount > int.MaxValue - outputUnits)
                 return "The refined core stack has reached its maximum supported quantity.";
             // Validate capacity after both sides of the recipe have been applied.
-            if (output == null && record.storage.Count >= MaxStorageItemTypes)
+            var consumedTypes = new List<(PlayerStationStorage stack, int amount)> { (input, amount) };
+            if (StorageTypesAfterConsumption(record, consumedTypes, outputItem) > MaxStorageItemTypes)
                 return "Storage has reached its item-type limit.";
-            if (stored - amount + outputUnits > StorageCapacity(record))
+            if (stored - amount + outputUnits + PendingFactoryOutputUnits(record) > StorageCapacity(record))
                 return "Station storage has insufficient room for the refinery output.";
 
             var previousLots = CloneStorageLots(record);

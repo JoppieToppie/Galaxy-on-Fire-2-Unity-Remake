@@ -51,6 +51,7 @@ namespace GoF2Remake.Multiplayer
             public int TransitHop;
             public int Ore;
             public long Delivered;
+            public int OreItem = -1;
         }
 
         internal sealed class Route
@@ -153,11 +154,11 @@ namespace GoF2Remake.Multiplayer
         {
             if (NextId > TagLimit - FirstTag - 3) return false;
             var group = Groups.Find(g => g.Home == route.Home && g.Mine == route.Mine &&
-                g.Faction == route.Faction && g.Raiders == route.Raiders && g.Patrol == route.Patrol);
+                g.Faction == route.Faction && g.Raiders == route.Raiders && g.Patrol == route.Patrol && g.OreItem == route.OreItem);
             if (group == null)
             {
                 if (roll(100) >= 25) return false;
-                group = new Group { Home = route.Home, Mine = route.Mine, Faction = route.Faction, Raiders = route.Raiders, Patrol = route.Patrol };
+                group = new Group { Home = route.Home, Mine = route.Mine, Faction = route.Faction, Raiders = route.Raiders, Patrol = route.Patrol, OreItem = route.OreItem };
                 Recruit(group);
                 Groups.Add(group);
                 return true;

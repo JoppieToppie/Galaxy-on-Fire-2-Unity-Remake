@@ -869,6 +869,12 @@ namespace GoF2Remake.Multiplayer
                                (NetState.Instance != null && NetState.Instance.FreePvp) || NetState.FreeForAll || NetArena.IsArenaOrbit(other.Station)
                               || (Local != null && NetFactionsClient.SiegePvp(other.Station, Local.FactionTag, other.FactionTag)));   // a faction siege
 
+        bool ServerPvpWith(NetPlayer other) =>
+            other != null && (IsPirate || IsWanted || other.IsPirate || other.IsWanted ||
+                              (NetState.Instance != null && NetState.Instance.FreePvp) || NetState.FreeForAll ||
+                              NetArena.IsArenaOrbit(other.Station) ||
+                              NetFactionsClient.SiegePvp(Station, FactionTag, other.FactionTag));
+
 
         /// <summary>Squad membership is not itself a PvP permission. The opt-in only removes squad immunity.</summary>
         public static bool SquadDamageBlocked(bool sameSquad, bool friendlyFire) => sameSquad && !friendlyFire;
@@ -964,6 +970,7 @@ namespace GoF2Remake.Multiplayer
         {
             level = FindAnyObjectByType<SpaceLevel>();
             dock = level == null ? FindAnyObjectByType<StationLevel>() : null;
+            TryPendingForceLaunch();
             localShip = null;
             ownSparks = null;   // went with the last level's ship
             sender?.Unhook();   // the last level's guns
@@ -993,6 +1000,7 @@ namespace GoF2Remake.Multiplayer
                 lastFactionDock = dock;
                 if (tollStation.Value >= 0 && Station != tollStation.Value) tollStation.Value = -1;
             }
+            TryPendingForceLaunch();
             if (IsServer && gunnerOf.Value != NetGunner.None) CheckGunnerSeat();
             if (!IsOwner)
             {
@@ -1004,9 +1012,10 @@ namespace GoF2Remake.Multiplayer
                 if (joinNoticePending && pilot.Value.Length > 0 && Time.unscaledTime - spawnedAt > JoinNoticeSeconds)
                 {
                     joinNoticePending = false;
-                    joinAnnounced = true;
-                    // Back within QuietRejoinSeconds of leaving (a dropped connection, a relog): no notice.
-                    if (!lastLeft.TryGetValue(DisplayName, out float left) || Time.unscaledTime - left > QuietRejoinSeconds)
+                    bool recentLeave = lastLeft.TryGetValue(DisplayName, out float left) && Time.unscaledTime - left <= QuietRejoinSeconds;
+                    bool leaveWasAnnounced = lastLeaveNotice.TryGetValue(DisplayName, out float told) && told >= left;
+                    joinAnnounced = !recentLeave || leaveWasAnnounced;
+                    if (joinAnnounced)
                         NetChat.Notice(NetChat.JoinedText(DisplayName));
                 }
                 if (jumpedGate != null && (gateResetMs -= Time.deltaTime * 1000f) <= 0f) { SystemJump.ResetGate(jumpedGate); jumpedGate = null; }

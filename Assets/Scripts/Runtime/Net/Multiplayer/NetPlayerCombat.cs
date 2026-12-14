@@ -95,6 +95,7 @@ namespace GoF2Remake.Multiplayer
             shieldFactor = byNpc || float.IsNaN(shieldFactor) ? 1f : shieldFactor <= 0f ? 0f : Mathf.Clamp(shieldFactor, 0.01f, 10f);
             var by = NetSquad.Find(shooter);
             if (!NetGuard.SameOrbit(by, this)) return;   // gone from the orbit a moment ago, or a hit from elsewhere
+            if (!byNpc && !ServerPvpWith(by)) return;
             // "byNpc" is supplied by the caller, so it is not proof of an NPC hit. Only the server-selected
             // runner of this orbit may relay NPC damage. This closes the easy bypass where any client could
             // set byNpc=true to ignore PvP and squad protection. The runner still simulates NPC combat locally;
@@ -107,9 +108,12 @@ namespace GoF2Remake.Multiplayer
             if (!byNpc && weaponItem >= 0)
             {
                 var weapon = Database.Shared.Item(weaponItem);
-                if (!by.HasWeaponItem(weaponItem) || weapon == null) { NetRateLimit.Reject(shooter, $"a hit from unmounted weapon {weaponItem}"); return; }
+                if (weapon == null || !by.HasWeaponItem(weaponItem) || !NetShotRegistry.TryConsumePlayerHit(sourceObjectId, shotId, weaponItem, NetworkObjectId))
+                { NetRateLimit.Reject(shooter, $"an unregistered or unmounted weapon hit {weaponItem}"); return; }
+                amount = Mathf.Min(amount, Mathf.Max(0f, weapon.AttrF(9)));
                 shieldFactor = Gun.ShieldFactor(weapon); // typed damage never trusts a client-supplied shield multiplier
             }
+            else if (!byNpc) amount = Mathf.Min(amount, 100f);
             if (byNpc && weaponItem >= 0 && (by.RunsOrbit != Station || Database.Shared.Item(weaponItem) == null)) { NetRateLimit.Reject(shooter, $"an NPC hit from untrusted weapon {weaponItem}"); return; }
             if (!byNpc && SquadDamageBlocked(by, this)) return;
             if (!by.CollisionModeCompliant)
@@ -165,6 +169,7 @@ namespace GoF2Remake.Multiplayer
         void JumpgateBlastUpRpc(int orbitStationIndex, int weaponItem, uint shotId,
             Vector3 detonation, Vector3 gateSurface, RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             if (!IsServer || rpc.Receive.SenderClientId != OwnerClientId ||
                 !InSpace || Station != orbitStationIndex || shotId == 0 ||
                 !NetRateLimit.Allow(OwnerClientId, NetRateLimit.Kind.Hit) ||
@@ -206,6 +211,7 @@ namespace GoF2Remake.Multiplayer
         void JumpgateHitUpRpc(int orbitStationIndex, int weaponItem, uint shotId, Vector3 point,
             RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             if (!IsServer || rpc.Receive.SenderClientId != OwnerClientId ||
                 !InSpace || Station != orbitStationIndex ||
                 !NetRateLimit.Allow(OwnerClientId, NetRateLimit.Kind.Hit) ||
@@ -232,7 +238,7 @@ namespace GoF2Remake.Multiplayer
         /// finite values) and limited, then drawn by the mirrors of the players in the same orbit (NetInterest). (Unchecked,
         /// any client could put shots on any player's ship for everyone, or flood them.) Sent once, when fired (NetShotData):
         /// every game flies its own copy.</summary>
-        [Rpc(SendTo.Server, Delivery = RpcDelivery.Unreliable, InvokePermission = RpcInvokePermission.Owner)]
+        [Rpc(SendTo.Server, Delivery = RpcDelivery.Reliable, InvokePermission = RpcInvokePermission.Owner)]
         void ShotUpRpc(NetShotData shot, RpcParams rpc = default)
         {
             if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
@@ -289,6 +295,7 @@ namespace GoF2Remake.Multiplayer
             if (emp <= 0 || emp > NetGuard.MaxDamage) { NetRateLimit.Reject(shooter, $"an EMP of {emp}"); return; }
             var by = NetSquad.Find(shooter);
             if (!NetGuard.SameOrbit(by, this) || SquadDamageBlocked(by, this)) return;
+            if (by == null || emp > by.MaxWeaponEmpDamage()) return;
             if (!by.CollisionModeCompliant) { by.CheckReportedCollisionMode(); return; }
             EmpRpc((int)((long)emp * NetGame.EmpShieldPercent / 100), shooter);   // the session's share (server setting "empshield")
         }

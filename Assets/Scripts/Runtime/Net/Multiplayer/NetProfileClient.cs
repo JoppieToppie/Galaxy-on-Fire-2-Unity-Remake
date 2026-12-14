@@ -137,6 +137,8 @@ namespace GoF2Remake.Multiplayer
             ClearIdentitySetup();
             economyRevision = 0;
             outSeq = 0;
+            pendingWreckPickup = 0;
+            lastFreightResult = 0;
             serverId = server ?? "";
             seed = worldSeed;
             waiting = true;
@@ -371,6 +373,11 @@ namespace GoF2Remake.Multiplayer
             if (NetArenaClient.InMatch) return 0;   // nothing of an arena match is saved (its start uploaded the profile)
             uploadTimer = UploadSeconds;
             var parts = NetProfiles.Pack(SaveGame.ProfileJson(), latencySensitive);
+            if (parts == null || parts.Count > NetProfiles.MaxChunks)
+            {
+                NetChat.Notice("Your saved profile is too large to upload to this server.");
+                return 0;
+            }
             if (parts.Count == 0) return 0;
             int seq = ++outSeq;
             for (int i = 0; i < parts.Count; i++) NetState.Instance.UploadChunkRpc(seq, i, parts.Count, economyRevision, parts[i]);

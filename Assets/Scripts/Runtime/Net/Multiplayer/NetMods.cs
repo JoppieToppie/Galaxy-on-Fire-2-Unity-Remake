@@ -31,6 +31,7 @@ namespace GoF2Remake.Multiplayer
     {
         public const int MaxListLength = 4000;
         internal static string LobbyList(string list) => list.Length <= 2000 ? list : "";
+        const string TooManyInstalledMods = "!too-many-installed-mods";
 
         /// <summary>The session this game hosts runs its mods (set before hosting).</summary>
         public static bool HostAllowsMods { get; set; }
@@ -47,7 +48,8 @@ namespace GoF2Remake.Multiplayer
             get
             {
                 var s = string.Join(";", ModManager.Installed.Where(m => !m.Broken).Select(m => m.Id + "#" + m.NetHash));
-                return s.Length > MaxListLength ? s.Substring(0, MaxListLength) : s;
+                if (s.Length <= MaxListLength) return s;
+                return TooManyInstalledMods;
             }
         }
 
@@ -137,6 +139,8 @@ namespace GoF2Remake.Multiplayer
         public static string Refusal(string installed)
         {
             if (SessionList.Length == 0) return null;
+            if (installed == TooManyInstalledMods)
+                return "This client has too many installed mods to advertise safely. Remove unused mods and try again.";
             var missing = Missing(SessionList, installed);
             if (missing.Count == 0) return null;
             return string.Format(Localization.Extra("mpNeedsMods",
@@ -163,7 +167,13 @@ namespace GoF2Remake.Multiplayer
         }
 
         /// <summary>The server browser: this game lacks some of a listed game's mods (names), empty = it can join.</summary>
-        public static List<string> MissingForListing(string listedMods) => Missing(listedMods, InstalledList);
+        public static List<string> MissingForListing(string listedMods)
+        {
+            string installed = InstalledList;
+            return installed == TooManyInstalledMods
+                ? new List<string> { "Too many installed mods to compare" }
+                : Missing(listedMods, installed);
+        }
 
         /// <summary>The session's mods by name for the listing ("Plasma Arsenal 1.0, ...").</summary>
         public static string SessionNames => string.Join(", ", ModManager.UserMods.Select(m => $"{m.Name} {m.Version}"));

@@ -119,7 +119,7 @@ namespace GoF2Remake.Multiplayer
             var order = record.buyOrders[orderIndex];
             if (order == null || order.remaining < 1 || order.unitPrice < 1 || !NetGuard.Item(order.item) ||
                 order.unitPrice > long.MaxValue / order.remaining ||
-                order.reservedCredits < order.unitPrice * (long)order.remaining)
+                order.reservedCredits != order.unitPrice * (long)order.remaining)
                 return "That construction buy order is invalid.";
             if (amount < 1 || amount > 500 || amount > order.remaining) return "Choose 1–500 units, up to the order's remaining quantity.";
             var material = materials.Find(x => x != null && x.item == order.item);
@@ -323,7 +323,7 @@ namespace GoF2Remake.Multiplayer
                 ? new List<(string account, long delta)> { (order.fundedByProfile, order.reservedCredits) } : null;
             var banks = hasFactionFunder && order.reservedCredits > 0
                 ? new List<(string factionId, long delta)> { (order.fundedByFactionId, order.reservedCredits) } : null;
-            if (!CommitProfileTransaction(null, credits, banks))
+            if (!CommitProfileTransaction(null, credits, banks, registryOnly: order.reservedCredits == 0))
             {
                 record.buyOrders.Insert(orderIndex, order);
                 return "The cancellation could not be journalled; the order and escrow remain active.";
@@ -338,7 +338,7 @@ namespace GoF2Remake.Multiplayer
             IsOwnershipAuthority(station, account) || HasStationPermission(station, account, PlayerStationPermission.Finance);
 
         static PlayerStationMarketRule PilotMarketRule(PlayerStationRecord station, string account, string operation) =>
-            station.marketplacePilotRules?.Find(rule => rule != null && rule.account == account && rule.operation == operation);
+            station.marketplacePilotRules?.Find(rule => rule != null && NetProfiles.SameStationAccount(rule.account, account) && rule.operation == operation);
 
         internal static bool CanTradeAtMarket(PlayerStationRecord station, string account) =>
             AllowsFacilityUse(station, account, "market") && PilotMarketRule(station, account, "access") == null &&
@@ -393,7 +393,7 @@ namespace GoF2Remake.Multiplayer
                 return "Choose a percentage within the supported limits.";
             var previous = station.marketplacePilotRules;
             var rules = previous == null ? new List<PlayerStationMarketRule>() : new List<PlayerStationMarketRule>(previous);
-            rules.RemoveAll(rule => rule != null && rule.account == pilot && rule.operation == operation);
+            rules.RemoveAll(rule => rule != null && NetProfiles.SameStationAccount(rule.account, pilot) && rule.operation == operation);
             if (!inherit) rules.Add(new PlayerStationMarketRule { account = pilot, operation = operation, percent = percent, reason = reason });
             station.marketplacePilotRules = rules.Count == 0 ? null : rules;
             if (Save()) return access ? "Pilot marketplace access updated." : "Pilot tax rule updated.";
@@ -416,7 +416,7 @@ namespace GoF2Remake.Multiplayer
                 station.stationBankCredits = previous;
                 return "The donation could not be committed.";
             }
-            if (!ProfileWritesBlocked) NotifyProfileCreditChange(account, -amount, "Station bank donation");
+            NotifyProfileCreditChange(account, -amount, "Station bank donation");
             UnityEngine.Debug.Log($"Server: audit station bank {DateTime.UtcNow:O}: station {id}; profile {account}; donation {amount}; balance {station.stationBankCredits}");
             return $"Donated {amount:N0} credits to {station.name}'s station bank.";
         }
@@ -441,7 +441,7 @@ namespace GoF2Remake.Multiplayer
                 station.stationBankCredits = previous;
                 return "The withdrawal could not be committed.";
             }
-            if (!ProfileWritesBlocked) NotifyProfileCreditChange(account, amount, "Station bank withdrawal");
+            NotifyProfileCreditChange(account, amount, "Station bank withdrawal");
             UnityEngine.Debug.Log($"Server: audit station bank {DateTime.UtcNow:O}: station {id}; profile {account}; withdrawal {amount}; balance {station.stationBankCredits}");
             return $"Withdrew {amount:N0} credits from {station.name}'s station bank.";
         }
@@ -478,12 +478,14 @@ namespace GoF2Remake.Multiplayer
             if (index < 0 || listing.unitPrice > ceiling) return 0;
             units = Math.Min(500, Math.Min(units, listing.amount));
             // Include ordinary sales tax in the NPC's willingness-to-pay and budget.
+            int purchasePercent = MarketPolicyPercent(station, null, "purchase");
+            int salePercent = MarketPolicyPercent(station, listing.sellerProfile, "sale");
             long total = 0, tax = 0, charge = 0, proceeds = 0;
             while (units > 0)
             {
                 total = listing.unitPrice * units;
                 tax = (total * Math.Clamp(station.marketplaceTaxPercent, 0, 10) + 99) / 100;
-                var settlement = StationMarketSettlement(station, null, listing.sellerProfile, total, tax);
+                var settlement = StationMarketSettlement(station, total, tax, purchasePercent, salePercent);
                 charge = settlement.charge; proceeds = settlement.proceeds; tax = settlement.ownerRevenue;
                 if (charge > 0 && charge <= budget && charge <= (long)ceiling * units) break;
                 units--;
@@ -557,7 +559,7 @@ namespace GoF2Remake.Multiplayer
                 var listing = record.listings[i];
                 if (listing == null || listing.amount <= 0) continue;
                 string itemName = NetGame.Db?.Item(listing.item)?.name ?? ("Item " + listing.item);
-                lines.Add($"#{i}: {itemName} x{listing.amount:N0} — {listing.unitPrice:N0} credits each" +
+                    lines.Add($"#{i} (id {listing.id}): {itemName} x{listing.amount:N0} — {listing.unitPrice:N0} credits each" +
                     (!string.IsNullOrEmpty(listing.payoutFactionId) ? " (faction treasury)" : " (seller)"));
             }
             return string.Join("\n", lines);
@@ -624,7 +626,7 @@ namespace GoF2Remake.Multiplayer
                 stock.amount += amount;
                 return "The listing could not be saved; the goods were returned to storage where possible.";
             }
-            return "Listing #" + (record.listings.Count - 1) + " created. " + amount + " units are held in marketplace escrow.";
+            return "Listing #" + listingId + " created. " + amount + " units are held in marketplace escrow.";
         }
 
         static void NormalizeItemListingIds(PlayerStationRecord station)
@@ -676,10 +678,12 @@ namespace GoF2Remake.Multiplayer
                 result.accessMessage = "The marketplace is closed or your profile lacks access.";
                 return result;
             }
-            bool canTrade = CanTradeAtMarket(station, account);
-            if (!canTrade) result.accessMessage = MarketRefusal(station, account, "Station policy restricts marketplace access.");
-            result.canListGoods = canTrade && IsStationContext(pilot, station, out _);
-            result.canListHulls = result.canListGoods && HasStationPermission(station, account, PlayerStationPermission.Marketplace);
+            bool fullContext = IsStationContext(pilot, station, out _);
+            bool canTrade = fullContext && CanTradeAtMarket(station, account);
+            if (!fullContext) result.accessMessage = "Dock at the station with visitor access to trade marketplace goods.";
+            else if (!canTrade) result.accessMessage = MarketRefusal(station, account, "Station policy restricts marketplace access.");
+            result.canListGoods = canTrade && StorageCapacity(station) > 0;
+            result.canListHulls = canTrade && HasStationPermission(station, account, PlayerStationPermission.Marketplace);
             result.storage = StorageSnapshotFor(pilot, stationId);
             long Quote(long price, string seller) => StationMarketSettlement(station, account, seller, price,
                 (price * Math.Clamp(station.marketplaceTaxPercent, 0, 10) + 99) / 100).charge;
@@ -838,12 +842,25 @@ namespace GoF2Remake.Multiplayer
             int capacity = StorageCapacity(record);
             long stored = 0;
             foreach (var stack in record.storage) if (stack != null) stored += Math.Max(0, stack.amount);
-            if (stock == null && record.storage.Count >= MaxStorageItemTypes)
-                return "Storage has reached its item-type limit; free a slot before cancelling this listing.";
+            bool cargoFallback = false;
+            if (StorageTypesAfterConsumption(record, null, listing.item) > MaxStorageItemTypes) cargoFallback = true;
             if (stock != null && stock.amount > int.MaxValue - listing.amount)
                 return "The returned item stack has reached its maximum supported quantity.";
-            if (stored + listing.amount > capacity)
-                return "Storage has insufficient room to return this listing; withdraw or clear space first.";
+            if (stored + PendingFactoryOutputUnits(record) + listing.amount > capacity) cargoFallback = true;
+            if (cargoFallback)
+            {
+                if (NetProfiles.WreckSalvageCargoRoom(by, account) < listing.amount)
+                    return "Storage has insufficient room to return this listing, and your cargo hold is also full.";
+                record.listings.RemoveAt(listingIndex);
+                if (!CommitCargoTransaction(account, (listing.item, listing.amount)))
+                {
+                    record.listings.Insert(listingIndex, listing);
+                    return "The cancellation could not be saved; the listing remains active.";
+                }
+                if (!(NetGame.PersistentHost && by.OwnerClientId == NetGame.LocalId))
+                    NetState.Instance?.SendAdmin(by.OwnerClientId, NetAdmin.Order.Give, listing.item, listing.amount, 0, "", "Marketplace cancellation");
+                return $"Listing cancelled and {listing.amount} units returned to your cargo hold.";
+            }
 
             var previousLots = CloneStorageLots(record);
             if (stock == null) record.storage.Add(stock = new PlayerStationStorage { item = listing.item });

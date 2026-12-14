@@ -94,7 +94,7 @@ namespace GoF2Remake.Multiplayer
                     bossName = Cut(e.bossName.Length > 0 ? e.bossName : d.bossName, 32),
                     ships = d.ships.Take(12).ToList(), hull = d.hull * e.hull, guns = d.guns * e.guns, start = e.start, end = e.end,
                     carrierStation = d.kind == "heist" ? (e.carrier.Length > 0 ? CarrierStation(e) : e.cargoStation) : -1, carrierName = Cut(e.carrierName, 24),
-                    bossSeen = e.bossSeen, enemyCapitalSeen = e.enemyCapitalSeen, allyCapitalSeen = e.allyCapitalSeen, climax = e.climax,
+                    bossSeen = e.bossSeen, alliesSeen = e.alliesSeen, enemyCapitalSeen = e.enemyCapitalSeen, allyCapitalSeen = e.allyCapitalSeen, climax = e.climax,
                 });
             }
             string json = JsonUtility.ToJson(pub);

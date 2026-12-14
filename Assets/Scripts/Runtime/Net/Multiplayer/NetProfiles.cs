@@ -178,7 +178,29 @@ namespace GoF2Remake.Multiplayer
                 string path = IndexPath;
                 index = File.Exists(path) ? JsonUtility.FromJson<AccountIndex>(File.ReadAllText(path)) : null;
             }
-            catch (Exception e) { Debug.LogError($"NetProfiles: accounts.json unreadable ({e.Message}); starting a new list (the old file is kept as .bak)."); BackUp(IndexPath); index = null; }
+            catch (Exception e)
+            {
+                Debug.LogError($"NetProfiles: accounts.json unreadable ({e.Message}); trying the good backup.");
+                index = null;
+            }
+            if (index == null && File.Exists(IndexPath))
+            {
+                try { File.Copy(IndexPath, IndexPath + ".corrupt-" + DateTime.UtcNow.ToString("yyyyMMddHHmmssfff"), false); }
+                catch (Exception e) { Debug.LogError($"NetProfiles: could not quarantine corrupt accounts.json ({e.Message})."); }
+            }
+            if (index == null && File.Exists(IndexPath + ".bak"))
+            {
+                try
+                {
+                    index = JsonUtility.FromJson<AccountIndex>(File.ReadAllText(IndexPath + ".bak"));
+                    if (index != null)
+                    {
+                        try { File.Copy(IndexPath + ".bak", IndexPath, true); }
+                        catch (Exception restore) { Debug.LogWarning($"NetProfiles: using backup in memory ({restore.Message})."); }
+                    }
+                }
+                catch (Exception e) { Debug.LogError($"NetProfiles: accounts.json.bak is also unreadable ({e.Message}); starting a new list."); index = null; }
+            }
             if (index == null) index = new AccountIndex();
             if (index.accounts == null) index.accounts = new List<Account>();
             if (string.IsNullOrEmpty(index.serverId)) index.serverId = RandomHex(16);
@@ -190,7 +212,6 @@ namespace GoF2Remake.Multiplayer
             foreach (var account in index.accounts)
                 if (account != null) ScheduleRecoveries(account.id, ReadSave(account.id)?.deathRecoveries);
             Debug.Log($"Server: player profiles on: {index.accounts.Count} in {folder}.");
-            Prune();
         }
 
         static string IndexPath => Path.Combine(folder, "accounts.json");
@@ -854,8 +875,7 @@ namespace GoF2Remake.Multiplayer
             save.lastDeathPenaltyId = pending.id;
             if (!PersistRecoveryProfile(account, save)) { droppedItems = new List<int>(); return false; }
             // A failed cleanup is safe: the persisted ID prevents replay from charging again.
-            ClearPendingDeath(account);
-            return true;
+            return ClearPendingDeath(account);
         }
 
         static bool ReplayPendingDeath(string account)
@@ -942,13 +962,22 @@ namespace GoF2Remake.Multiplayer
                 if (entry.Value <= now) due.Add(entry.Key);
             foreach (string account in due)
             {
-                if (HasPendingDeath(account)) continue;
+                if (HasPendingDeath(account))
+                {
+                    ReplayPendingDeath(account);
+                    continue;
+                }
                 Login controller = null;
                 foreach (var login in logins.Values)
                     if (login.account?.id == account && login.controller) { controller = login; break; }
                 bool host = controller != null && IsHostClient(controller.client);
                 var persisted = ReadSave(account);
-                if (persisted == null) { recoveryDue.Remove(account); continue; }
+                if (persisted == null)
+                {
+                    if (!File.Exists(ProfilePath(account))) recoveryDue.Remove(account);
+                    else recoveryDue[account] = now + 60;
+                    continue;
+                }
                 var save = host ? JsonUtility.FromJson<SaveData>(SaveGame.ProfileJson()) : persisted;
                 save.deathRecoveries = persisted.deathRecoveries ?? new List<DeathRecovery>();
                 var recovery = save.deathRecoveries.Find(x => x != null && x.dueUtc <= now);
@@ -1600,7 +1629,7 @@ namespace GoF2Remake.Multiplayer
         {
             if (!Enabled || !Controls(client)) return null;
             if (!IsHostClient(client)) return ReadSave(AccountOf(client));
-            return new SaveData { equipment = Session.Equipment, cargo = Session.Cargo };
+            return new SaveData { ship = Session.ShipIndex, equipment = Session.Equipment, cargo = Session.Cargo };
         }
 
         internal static List<StoredShip> StoredShipsOf(string id, ulong client)
@@ -1988,7 +2017,11 @@ namespace GoF2Remake.Multiplayer
             // Keep the existing wire format and size limit. If fast compression cannot fit,
             // retry with the original compression level instead of sending a rejected upload.
             if (parts.Count > MaxChunks && latencySensitive) return Pack(json);
-            if (parts.Count > MaxChunks) Debug.LogError($"NetProfiles: a profile of {packed.Length} bytes gzipped is too big to send.");
+            if (parts.Count > MaxChunks)
+            {
+                Debug.LogError($"NetProfiles: a profile of {packed.Length} bytes gzipped is too big to send.");
+                return null;
+            }
             return parts;
         }
 

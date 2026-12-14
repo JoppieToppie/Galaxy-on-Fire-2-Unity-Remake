@@ -144,8 +144,7 @@ namespace GoF2Remake.Multiplayer
                 for (int i = 0; i < materials.Count; i++) materials[i].delivered = oldDelivered[i];
                 return false;
             }
-            if (!ProfileWritesBlocked)
-                foreach (var refund in refunds) NotifyProfileCreditChange(refund.account, refund.amount, "Construction buy order escrow refund");
+            foreach (var refund in refunds) NotifyProfileCreditChange(refund.account, refund.amount, "Construction buy order escrow refund");
             Debug.Log($"Server: audit station {station.id}: {kind} funded from donated construction stock.");
             return true;
         }
@@ -217,11 +216,15 @@ namespace GoF2Remake.Multiplayer
                     return "Insufficient " + ConstructionItemName(material.item) + " in cargo.";
                 changes.Add((material.item, -outstanding));
             }
+            var previousDelivered = materials.Select(material => material.delivered).ToList();
+            if (useProject)
+                foreach (var material in materials) material.delivered = material.required;
             var rollback = FundModuleConstruction(station, kind);
             bool saved = changes.Count == 0 ? Save() : CommitCargoTransaction(account, changes.ToArray());
             if (!saved)
             {
                 rollback();
+                for (int i = 0; i < materials.Count; i++) materials[i].delivered = previousDelivered[i];
                 return "The module installation could not be saved. Your cargo was kept.";
             }
             if (!(NetGame.PersistentHost && pilot.OwnerClientId == NetGame.LocalId))
@@ -261,6 +264,7 @@ namespace GoF2Remake.Multiplayer
             var previousLots = CloneStorageLots(station);
             var previousStorage = station.storage.ConvertAll(stack => stack == null ? null :
                 new PlayerStationStorage { item = stack.item, amount = stack.amount });
+            var previousDelivered = materials.Select(material => material.delivered).ToList();
             foreach (var pair in required)
             {
                 RemoveStorageLots(station, account, pair.Key, pair.Value);
@@ -268,9 +272,12 @@ namespace GoF2Remake.Multiplayer
                 stack.amount -= pair.Value;
                 if (stack.amount == 0) station.storage.Remove(stack);
             }
+            if (activeProject)
+                foreach (var material in materials) material.delivered = material.required;
             var rollback = FundModuleConstruction(station, kind);
             if (Save()) return ModuleName(kind) + (station.moduleBuildCompletesUtc > 0 ? " construction funded from storage." : " installed using your station storage.");
             rollback();
+            for (int i = 0; i < materials.Count; i++) materials[i].delivered = previousDelivered[i];
             station.storage = previousStorage;
             station.storageLots = previousLots;
             return "The module installation could not be saved. Your stored goods were kept.";
@@ -305,6 +312,14 @@ namespace GoF2Remake.Multiplayer
             Array.Find(ModuleExteriorDefaults, preset => preset.Id == id) ??
                 ModPlayerInfrastructure.Current.OrbitalStructures.FirstOrDefault(preset => !preset.Defense && preset.Id == id);
 
+        static float PlacementHitRadius(PlayerStationPlacement placement)
+        {
+            if (placement == null) return 0f;
+            if (TryDefenseSlot(placement.kind, out _))
+                return ModPlayerInfrastructure.Current.OrbitalStructures.FirstOrDefault(p => p.Defense && p.Id == placement.preset)?.HitRadius ?? 0f;
+            return SavedModuleExterior(placement.preset)?.HitRadius ?? 0f;
+        }
+
         internal static bool TryDefenseSlot(string kind, out int slot)
         {
             slot = -1;
@@ -329,9 +344,8 @@ namespace GoF2Remake.Multiplayer
             updated.RemoveAll(p => p?.kind == kind);
             foreach (var other in updated)
             {
-                if (other == null || !TryDefenseSlot(other.kind, out _)) continue;
-                var otherPreset = ModPlayerInfrastructure.Current.OrbitalStructures.FirstOrDefault(p => p.Id == other.preset && p.Defense);
-                float clearance = Math.Max(200f, preset.HitRadius + (otherPreset?.HitRadius ?? 0f));
+                if (other == null) continue;
+                float clearance = Math.Max(200f, preset.HitRadius + PlacementHitRadius(other));
                 if ((new Vector3(other.x, other.y, other.z) - offset).sqrMagnitude < clearance * clearance)
                     return "This position overlaps " + other.kind + ".";
             }
@@ -372,15 +386,15 @@ namespace GoF2Remake.Multiplayer
                 station.addons?.Exists(addon => addon != null && addon.kind == module && addon.level > 0) == true)
                 return "That installed structure already has a fixed position.";
             updated.RemoveAll(entry => entry?.kind == kind);
-            if (StructuralModuleKind(kind))
-                foreach (var entry in updated)
-                {
-                    if (entry == null) continue;
-                    var other = SavedModuleExterior(entry.preset);
-                    float separation = Math.Max(150f, preset.HitRadius + (other?.HitRadius ?? 0f));
-                    if ((new Vector3(entry.x, entry.y, entry.z) - offset).sqrMagnitude < separation * separation)
-                        return "Place the structure clear of other module exteriors.";
-                }
+            foreach (var entry in updated)
+            {
+                if (entry == null) continue;
+                bool defense = TryDefenseSlot(entry.kind, out _);
+                if (!defense && !StructuralModuleKind(kind)) continue;
+                float separation = Math.Max(defense ? 200f : 150f, preset.HitRadius + PlacementHitRadius(entry));
+                if ((new Vector3(entry.x, entry.y, entry.z) - offset).sqrMagnitude < separation * separation)
+                    return "Place the structure clear of other module exteriors.";
+            }
             if (updated.Exists(entry => entry != null && (new Vector3(entry.x, entry.y, entry.z) - offset).sqrMagnitude < 150f * 150f))
                 return "Choose a position at least 150 m from the other planned modules.";
             updated.Add(new PlayerStationPlacement { kind = kind, preset = presetId, x = x, y = y, z = z,
@@ -474,6 +488,7 @@ namespace GoF2Remake.Multiplayer
             var station = StationAt(orbit);
             if (!OperationalSponsor(station)) yield break;
             var placements = station.placements ?? new List<PlayerStationPlacement>();
+            var renderedKinds = new HashSet<string>();
             foreach (var placement in placements)
             {
                 int key = Array.IndexOf(PlacementKinds, placement?.kind);
@@ -482,7 +497,10 @@ namespace GoF2Remake.Multiplayer
                 if (station.addons?.Exists(addon => addon != null && addon.level > 0 && addon.kind == module) != true) continue;
                 var preset = SavedModuleExterior(placement.preset);
                 if (preset == null) continue;
-                yield return (-1 - key, ModuleName(module), OrbitalStructureAssembly(preset.Assembly, preset.StationModel, db),
+                string assembly = OrbitalStructureAssembly(preset.Assembly, preset.StationModel, db);
+                if (string.IsNullOrEmpty(assembly)) continue;
+                renderedKinds.Add(module);
+                yield return (-1 - key, ModuleName(module), assembly,
                     StationPosition(orbit) + new Vector3(placement.x, placement.y, placement.z), preset.ModelScale, preset.HitRadius);
             }
             // Older installations and modules built without a manual plan still need a physical combat target.
@@ -490,7 +508,7 @@ namespace GoF2Remake.Multiplayer
             for (int key = 0; key < 2; key++)
             {
                 string kind = PlacementKinds[key];
-                if (placements.Exists(entry => entry?.kind == kind) ||
+                if (renderedKinds.Contains(kind) ||
                     station.addons?.Exists(addon => addon != null && addon.kind == kind && addon.level > 0) != true) continue;
                 var preset = ModuleExteriorDefaults[key];
                 float distance = OrbitalStationClearance(GoF2Remake.World.OrbitLayout.Build(db, orbit), preset.HitRadius) + 1000f;

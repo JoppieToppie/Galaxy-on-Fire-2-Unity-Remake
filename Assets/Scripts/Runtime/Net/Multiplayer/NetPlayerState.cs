@@ -79,8 +79,10 @@ namespace GoF2Remake.Multiplayer
         public long MissionHeld => missionHeld.Value;
         /// <summary>What this player carries for the mission (NetMissions.PackCargo), handed over if they disconnect.</summary>
         public int MissionCargo => missionCargo.Value;
-        /// <summary>Remake: the mounted cargo spoofer's chance (Data.CargoSpoof; owner-written, so the server's events trust it).</summary>
-        public int CargoSpoofChance => spoofChance.Value;
+        /// <summary>Remake: the mounted cargo spoofer's chance. The server derives it from the saved loadout.</summary>
+        public int CargoSpoofChance => NetGame.IsServer && NetProfiles.Enabled
+            ? CargoSpoof.ChanceOf(NetGame.Db, NetProfiles.CargoScanProfile(OwnerClientId)?.equipment)
+            : spoofChance.Value;
         internal long PublicCargoScan => shownCargo.Value;
         static System.Collections.Generic.IReadOnlyList<ItemStack> ShownList(long packed)
         {
