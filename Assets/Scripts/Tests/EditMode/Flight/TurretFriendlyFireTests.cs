@@ -82,6 +82,17 @@ namespace GoF2Remake.Tests
             int c = core.Fire();
             Assert.GreaterOrEqual(c, 0);
             Assert.IsNull(gun.bullets[c].target, "no target given: it follows the turret's lock as before");
+
+            var next = Ship(new Vector3(150f, 0f, 500f), true);
+            first.transform.position = new Vector3(-150f, 0f, 500f);
+            gun.reloadAcc = 1e6f;
+            int d = core.Fire(next);
+            Assert.GreaterOrEqual(d, 0);
+            Assert.AreSame(next, gun.bullets[d].target);
+            Assert.AreSame(first, gun.bullets[b].target);
+            gun.Update(16f, new[] { first, next }, next);
+            Assert.Less(gun.bullets[b].velocity.x, 0f);
+            Assert.Greater(gun.bullets[c].velocity.x, 0f);
         }
     }
 }

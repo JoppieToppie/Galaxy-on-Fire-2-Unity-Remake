@@ -19,8 +19,20 @@ namespace GoF2Remake.Tests
         [Test]
         public void ScaleAmbientCount_FractionalValuesUseStochasticRounding()
         {
-            for (int i = 0; i < 100; i++)
-                Assert.That(TrafficPlan.ScaleAmbientCount(7, 0.5f), Is.InRange(3, 4));
+            var saved = UnityEngine.Random.state;
+            try
+            {
+                UnityEngine.Random.InitState(17);
+                int up = 0;
+                for (int i = 0; i < 100; i++)
+                {
+                    int n = TrafficPlan.ScaleAmbientCount(7, 0.5f);
+                    Assert.That(n, Is.InRange(3, 4));
+                    if (n == 4) up++;
+                }
+                Assert.That(up, Is.InRange(1, 99));
+            }
+            finally { UnityEngine.Random.state = saved; }
         }
 
         [Test]

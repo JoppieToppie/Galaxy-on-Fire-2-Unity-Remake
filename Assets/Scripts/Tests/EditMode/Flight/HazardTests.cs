@@ -95,9 +95,14 @@ namespace GoF2Remake.Tests
             Assert.AreEqual(4000f, new UnityEngine.Vector2(o.x, o.z).magnitude, 1e-2f, "on the cylinder's surface (ES2's VolumeSurfaceOnly)");
             Assert.AreEqual(2000f, o.y, 1e-3f, "at the top: half the height up");
             float total = 0f;
-            UnityEngine.Random.InitState(7);
-            for (int i = 0; i < 2000; i++) total += GoF2Remake.World.OrbitStorm.NextFlashMs(1f);
-            Assert.AreEqual(1000f, total / 2000f, 100f, "a flash a second on average at frequency 1");
+            var saved = UnityEngine.Random.state;
+            try
+            {
+                UnityEngine.Random.InitState(7);
+                for (int i = 0; i < 2000; i++) total += GoF2Remake.World.OrbitStorm.NextFlashMs(1f);
+                Assert.AreEqual(1000f, total / 2000f, 100f, "a flash a second on average at frequency 1");
+            }
+            finally { UnityEngine.Random.state = saved; }
         }
 
         [Test]

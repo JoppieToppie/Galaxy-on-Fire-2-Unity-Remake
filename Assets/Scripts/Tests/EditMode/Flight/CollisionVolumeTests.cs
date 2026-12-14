@@ -86,13 +86,13 @@ namespace GoF2Remake.Tests
         [Test]
         public void ProjectOutMakesTwoPasses()
         {
-            // A spans x -10..10, B x 7..17. From (9, 0, 0): A -> 10, B -> 7, A -> 10, B -> 7: two passes end inside A.
+            // The first pass pushes (9, 8) to (10, 8) then (7, 8). Only the second reaches the top of A.
             var list = new List<CollisionVolume>
             {
                 CollisionVolume.Box(Vector3.zero, new Vector3(10f, 10f, 10f)),
-                CollisionVolume.Box(new Vector3(12f, 0f, 0f), new Vector3(5f, 10f, 10f)),
+                CollisionVolume.Box(new Vector3(12f, 9f, 0f), new Vector3(5f, 10f, 10f)),
             };
-            AssertNear(new Vector3(7f, 0f, 0f), CollisionVolume.ProjectOut(new Vector3(9f, 0f, 0f), list));
+            AssertNear(new Vector3(7f, 10f, 0f), CollisionVolume.ProjectOut(new Vector3(9f, 8f, 0f), list));
         }
 
         [Test]

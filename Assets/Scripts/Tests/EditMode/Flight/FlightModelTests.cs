@@ -503,7 +503,8 @@ namespace GoF2Remake.Tests
             var a = Model(120f); a.LevelOutNow();
             var b = Model(120f); b.LevelOutNow();
             float left = LevelStep(a, 30f, 10f), right = LevelStep(b, -30f, 10f);
-            Assert.AreNotEqual(0f, left);
+            Assert.Less(left, 0f);
+            Assert.Greater(right, 0f);
             Assert.AreEqual(-left, right, 1e-6f);
         }
 

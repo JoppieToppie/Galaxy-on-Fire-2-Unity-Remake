@@ -15,6 +15,7 @@ namespace GoF2Remake.Tests
         {
             Assert.That(Sfx.PanLocal(new Vector3(500f, 0f, 0f)), Is.EqualTo(Sfx.PanAmount).Within(1e-5f));
             Assert.That(Sfx.PanLocal(new Vector3(-500f, 0f, 0f)), Is.EqualTo(-Sfx.PanAmount).Within(1e-5f));
+            Assert.AreEqual(0.85f, Sfx.PanAmount);
             Assert.That(Sfx.PanAmount, Is.LessThan(1f), "never fully one-sided");
         }
 

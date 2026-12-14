@@ -82,11 +82,12 @@ namespace GoF2Remake.Tests
             var m = new Maneuver();
             m.Start(1);
             float slide = 0f, heading = 0f;
-            while (m.Active)
+            for (int i = 0; i < 120; i++)
             {
                 m.Step(10f, 24f, out float s, out float h, out _);
                 slide += s; heading += h;
             }
+            Assert.IsFalse(m.Active);
             Assert.AreEqual(2880f, slide, 0.05f);
             Assert.AreEqual(0.006283186f * 10f / OriginalFrame.Ms * 60f, heading, 1e-5f);
         }

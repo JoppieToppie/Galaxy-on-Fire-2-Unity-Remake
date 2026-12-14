@@ -256,7 +256,7 @@ namespace GoF2Remake.Tests
             var g = ImtExtract13(4, tutorial: true);
             g.SetInput(new Vector2(1f, 0f));
             for (int i = 0; i < 1000 && g.Inside; i++) g.Update(10f);
-            Assume.That(g.Inside, Is.False);
+            Assert.IsFalse(g.Inside, "full input leaves the ring");
             g.SetInput(Vector2.zero);
             for (int i = 0; i < 100 && !g.Inside; i++) g.Update(10f);
             Assert.IsTrue(g.Inside);

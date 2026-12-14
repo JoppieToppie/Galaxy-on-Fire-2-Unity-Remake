@@ -45,7 +45,7 @@ namespace GoF2Remake.Tests
         {
             var q = new HudMessageQueue();
             for (int i = 0; i < 30; i++) q.Post("m" + i, 0, N, 0f);
-            Assert.AreEqual(HudMessageQueue.Capacity, q.WaitingCount);
+            Assert.AreEqual(20, q.WaitingCount);
         }
 
         [Test]
