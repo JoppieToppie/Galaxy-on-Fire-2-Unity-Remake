@@ -231,7 +231,7 @@ namespace GoF2Remake.World
             Modding.ModTraffic.Warm();   // remake mods: more kit parts for the NPCs' random builds, loaded while docked
             // Multiplayer: loaded after its session ended (a docking queued behind the menu): on to the menu (nothing is
             // saved, SaveGame.SessionGame).
-            if (GoF2Remake.Data.NetSession.SessionLost) SceneManager.LoadScene("MainMenu");
+            if (GoF2Remake.Data.NetSession.SessionLost) { enabled = false; SceneManager.LoadScene("MainMenu"); return; }
             db = Database.Load();
             dbRevision = Modding.ModManager.Revision;
             int station = stationOverride >= 0 ? stationOverride : Session.StationIndex;

@@ -362,6 +362,8 @@ namespace GoF2Remake.World
             }
         }
         // 78: the escape from Valkyrie (LevelScript.c 2001-2302, t = the level clock).
+        bool turretsGone78;
+
         void Tick78(float dtMs)
         {
             var station = level.Station;
@@ -448,12 +450,13 @@ namespace GoF2Remake.World
                 case 10:
                     cam.SetDolly(new Vector3(-0.7f, 1f, 4f));
                     cam.Rumble = Mathf.Clamp01(1f - stepMs / 4000f);
-                    if (stepMs >= 2151f && station != null && station.activeSelf)
+                    if (stepMs >= 2151f && !turretsGone78)
                     {
                         // The battlestation jumps away with its turrets (the camera keeps looking where it was).
                         Remove(S(0));
                         Remove(S(1));
-                        station.SetActive(false);
+                        turretsGone78 = true;
+                        if (station != null) station.SetActive(false);
                     }
                     if (stepMs >= 4001f) Step = 11;
                     break;

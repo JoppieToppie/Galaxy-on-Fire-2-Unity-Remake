@@ -137,9 +137,23 @@ namespace GoF2Remake.World
             if (marker != null) { Target.RadarObjects.Remove(marker); Destroy(marker); marker = null; }
         }
 
-        static bool NearShip(Vector3 at)
+        internal static bool SegmentNearShip(Vector3 a, Vector3 b, Vector3 centre, float radius, out Vector3 closest)
         {
-            foreach (var t in Target.All) if (ShipCorrosion.Corrodes(t, at, BurstM)) return true;
+            var delta = b - a;
+            float t = delta.sqrMagnitude > 0f ? Mathf.Clamp01(Vector3.Dot(centre - a, delta) / delta.sqrMagnitude) : 0f;
+            closest = a + t * delta;
+            return (centre - closest).sqrMagnitude < radius * radius;
+        }
+
+        bool NearShip(Vector3 next)
+        {
+            foreach (var t in Target.All)
+            {
+                if (t == null || !t.Alive || !t.isShip || t.isPlayer) continue;
+                if (!SegmentNearShip(transform.position, next, t.transform.position, BurstM, out var closest)) continue;
+                transform.position = closest;
+                return true;
+            }
             return false;
         }
 
@@ -197,7 +211,7 @@ namespace GoF2Remake.World
             if (Socketed || dt <= 0f) return;
             if (Carrier == null)
             {
-                if (Thrown && ((thrownS += dt) >= BurstAfterS || NearShip(transform.position))) { Burst(); return; }
+                if (Thrown && ((thrownS += dt) >= BurstAfterS || NearShip(transform.position + Velocity * dt))) { Burst(); return; }
                 transform.position += Velocity * dt;
                 float damping = Type != Kind.Conductor ? Damping : Conducting ? ConductingDamping : ConductorDamping;
                 Velocity *= Mathf.Exp(-damping * dt);

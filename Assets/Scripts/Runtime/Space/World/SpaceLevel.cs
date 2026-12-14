@@ -347,7 +347,7 @@ namespace GoF2Remake.World
             Session.ArrivedByLoad = false;   // a load's no-fine docking is only the station it opened
             // Multiplayer: loaded after its session ended (a docking queued behind the menu): on to the menu (nothing is
             // saved, SaveGame.SessionGame).
-            if (GoF2Remake.Data.NetSession.SessionLost) SceneManager.LoadScene("MainMenu");
+            if (GoF2Remake.Data.NetSession.SessionLost) { enabled = false; SceneManager.LoadScene("MainMenu"); return; }
             // (also the seamless planet jump's, HyperJump: read while its drive spooled)
             var ready = Session.WarpArrival || HyperJump.Carrying ? prepared : null;
             prepared = null;
@@ -437,6 +437,7 @@ namespace GoF2Remake.World
             }
             orbitInfo = Session.ArrivedBySystemJump;
             Session.ArrivedBySystemJump = false;
+            bool arrivedByTravel = Session.ArrivedByTravel;
             SpawnPlayer();
             if (!interstellar) PlaceArrivalWormhole();
             Fog = OrbitBuilder.SpawnDust(Layout);
@@ -491,7 +492,7 @@ namespace GoF2Remake.World
             // Ship combat: the player's Player object, the orbit's NPC traffic, the ship / salvage locks.
             Health = Player.gameObject.AddComponent<PlayerHealth>();
             Health.Setup(db, Player, chase, Weapons);
-            SystemJump.ApplyArrivalFailure(station, Health);
+            SystemJump.ApplyArrivalFailure(station, Health, arrivedByTravel);
             if (Navigation != null) Health.Hit += Navigation.InterruptDrive;   // remake: a hit drops a cruise drive
             if (Player.visualModel != null)   // NPC shots hit its real shape (with Original ship collision its cube)
                 HullCollision.AttachShip(Player.visualModel.gameObject, Health.Target, null, HullCollision.FlyableShip(Session.ShipIndex), Session.ShipIndex, PlayerTurret.TurretItems(db, Session.Equipment));
@@ -919,7 +920,13 @@ namespace GoF2Remake.World
                 hiddenCheckMs = HiddenCheckMs;
                 bool hidden = GalaxyMap.ForcedHidden(Layout.systemIndex);
                 if (!hidden) { hiddenMs = 0f; hiddenNowhere = false; return; }
-                if (hiddenNowhere) return;   // no shown system to go to: the player stays
+                if (hiddenNowhere)
+                {
+                    int fallback = GalaxyMap.FallbackStation(db, Layout.systemIndex);
+                    if (fallback < 0 || fallback == Layout.stationIndex) return;
+                    hiddenNowhere = false;
+                    hiddenMs = 0.001f;
+                }
                 if (hiddenMs <= 0f)
                 {
                     hiddenMs = 0.001f;

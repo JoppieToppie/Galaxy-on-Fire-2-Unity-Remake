@@ -264,6 +264,7 @@ namespace GoF2Remake.World
             Navigation.SetAutopilot(null);
             Navigation.Targets.RemoveAll(t => t.kind == Navigation.Kind.Jumpgate);
             SystemJump?.SetJumpgate(null);
+            if (Traffic != null) Traffic.Gate = null;
             // The first destruction leaves visible collidable scrap until reclamation.
         }
 
@@ -308,6 +309,7 @@ namespace GoF2Remake.World
             HullCollision.Attach(Jumpgate, null, Jumpgate.GetComponent<Obstacle>(), forceExact: true);
             Navigation.AddPlayerJumpgateTarget();
             SystemJump.SetJumpgate(Jumpgate);
+            if (Traffic != null) Traffic.Gate = Jumpgate;
         }
 
         /// <summary>The station's volumes (collision.json) and the visible jumpgate's sphere (see Obstacle).</summary>
@@ -347,14 +349,14 @@ namespace GoF2Remake.World
         /// the new model, its flight stats, the chase camera's distance and the model-bound parts (exhaust particles, cloak,
         /// mounted turret) rebuilt; the old hull's turrets go, the new one's come (the capital ships, ships 45 / 51).
         /// Session.ShipIndex and PlayerHull's pick are set first (the model is PlayerHull.Assembly).</summary>
-        public void SwapPlayerShip(int shipIndex)
+        public bool SwapPlayerShip(int shipIndex)
         {
             var ctrl = Player;
-            if (ctrl == null) return;
+            if (ctrl == null) return false;
             int before = Session.ShipIndex;
             Session.ShipIndex = shipIndex;
             var prefab = AssembledObject.LoadPrefab(PlayerHull.Assembly(db, shipIndex));
-            if (prefab == null) { Session.ShipIndex = before; return; }
+            if (prefab == null) { Session.ShipIndex = before; return false; }
             FreeLook?.SetMinOrbitDistance(Modding.ModShipView.MinOrbit(db.Ship(shipIndex)));
             FreeLook?.SetDefaultOrbitDistance(Modding.ModShipView.OrbitDistance(db.Ship(shipIndex)));
             Hangar.SyncBuiltIn(db);   // the new hull's built-in items, the old one's gone
@@ -400,6 +402,7 @@ namespace GoF2Remake.World
             hardpoints = Modding.ModHardpoints.AttachWeapons(db, shipIndex, Session.Equipment, ctrl.visualModel);
 
             PlayerHull.AttachTurrets(this);
+            return true;
         }
         void SpawnPlayer()
         {

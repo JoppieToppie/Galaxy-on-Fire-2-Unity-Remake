@@ -48,7 +48,7 @@ namespace GoF2Remake.World
         SpaceLevel level;
         CampaignLevel campaign;
         float levelMs;
-        bool briefingChecked, failed;
+        bool briefingChecked, failed, coopFailHandled;
 
         /// <summary>Remake: a completed mission's success conversation waits SuccessPauseMs (the original opens it on the
         /// frame the mission completes, while the asteroid it was mined from is still bursting); meanwhile the mission
@@ -124,9 +124,9 @@ namespace GoF2Remake.World
             }
             if (campaign != null && !failed && campaign.Failed && Story.Index == campaign.BuiltIndex) { Fail(); return; }
             if (briefingChecked) CheckSuccess();   // successCheck: the same > 5000 ms, after dialogueEvent
-            if (levelMs >= 5000f && !DialogueOpen) CheckAddonEntry();
             if (levelMs >= 5000f && !DialogueOpen && !level.Navigation.Jumping && (level.SystemJump == null || !level.SystemJump.Cinematic))
             {
+                CheckAddonEntry();
                 if (CheckReminder()) return;
                 CheckPassengerComplaint();
                 CheckChapterCall();
@@ -354,8 +354,8 @@ namespace GoF2Remake.World
         /// <summary>Remake co-op, a guest in the leader's story orbit: the leader's level failed.</summary>
         public void CoopFailed()
         {
-            if (failed || level.Leaving) return;
-            failed = true;
+            if (coopFailHandled || level.Leaving) return;
+            coopFailHandled = true;
             string text = Localization.Get(392) + "\n\n" + CoopFailText;
             if (MessageRequested == null) { level.ReturnToLastDocked(); return; }
             OpenText(text, 16, () => level.ReturnToLastDocked());

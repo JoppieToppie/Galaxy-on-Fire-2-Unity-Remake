@@ -243,7 +243,7 @@ namespace GoF2Remake.World
                     {
                         var s = S(i);
                         if (s == null) continue;
-                        if (!s.Cloaked && R(100) < 10) { s.CloakingPossible = true; s.Cloak(20000f, true); }   // cloak(20000, true)
+                        if (!s.Cloaked && UnityEngine.Random.value < 1f - Mathf.Pow(0.9f, dtMs / OriginalFrame.Ms)) { s.CloakingPossible = true; s.Cloak(20000f, true); }   // cloak(20000, true)
                         s.scriptedSpeed = stepMs * 0.05f / OriginalFrame.Ms;
                     }
                     if (stepMs >= 4000f && S(0) != null) S(0).scriptedSpeed = (stepMs - 4000f) * 0.05f / OriginalFrame.Ms;
@@ -262,12 +262,15 @@ namespace GoF2Remake.World
         }
 
         // 145 (campaign_levels_c.md 3.13).
+        float impactMs;
+
         void Tick145(float dtMs)
         {
             var harval = S(0);
             var arrayPos = new Vector3(-50000, 0, 50000);
-            // LevelScript::process 0x91: the Specters fire straight ahead from state 2 on (not in state 4 after 1 s).
-            for (int i = 1; i <= 12; i++) { var s = S(i); if (s != null) s.scriptedFire = Step >= 2 && Step != 5 && !(Step == 4 && stepMs > 1000f); }   // 5 = done
+            // The volley ends one second after impact, across the change from step 4 to 6.
+            if (Step >= 4) impactMs += dtMs;
+            for (int i = 1; i <= 12; i++) { var s = S(i); if (s != null) s.scriptedFire = Step >= 2 && (Step < 4 || impactMs <= 1000f); }
             switch (Step)
             {
                 case 0: Step = 1; break;
@@ -290,6 +293,7 @@ namespace GoF2Remake.World
                     Explosion.Spawn(0, At(arrayPos), Vector3.forward, 6f * OrbitScale.Factor, CombatAssets.Pick(combat?.explosionBig), true);   // OrbitScale: the grown array's
                     // Level+0x54 (record 23 SET_EXPLOSION_BATTLESHIP) on the array's matrix, emitting until the aftermath ends.
                     if (S(14) != null) arrayBurn = S(14).StoryBurn(WreckBurn.Battleship);   // remake co-op: on the crew's copy too
+                    impactMs = 0f;
                     Step = 4;
                     break;
                 case 4:

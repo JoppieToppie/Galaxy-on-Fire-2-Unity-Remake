@@ -48,7 +48,7 @@ namespace GoF2Remake.World
 
         void UpdateRandomEvent(float dtMs)
         {
-            if (MenuBackdrop || rOver) return;
+            if (MenuBackdrop || rOver || NetSession.Active && IsStoryOrbit) return;
             if (rEvent == null)
             {
                 if ((rCheckMs -= dtMs) > 0f || waiting.Count > 0) return;   // (all its ships in first: its middle, its count)
@@ -72,8 +72,8 @@ namespace GoF2Remake.World
                 if (s.Spec.eventSide == RandomEvents.Boss) bosses++;
                 if (s.Spec.eventSide == RandomEvents.Protect) { protect++; protectedShip = s; }
             }
-            NotePilots();
             if (!rJoined && (PilotNear(RandomEvents.JoinM) || HitByPlayer())) JoinRandomEvent();
+            NotePilots();
             // The ghost freighter: its wreck hacked (Traffic.OnHackWon cleared its docking): the ambush.
             if (rEvent.template == "ghost" && !rTriggered && trigger != null && trigger.DockingType == 0)
             {
@@ -285,7 +285,7 @@ namespace GoF2Remake.World
             if (NetSession.Active && SpaceHooks.RandomEventDone != null)
             {
                 // Multiplayer: the server pays everyone who was in it (this game's own pilot too).
-                rPilots.Add(NetSession.LocalId);
+                if (rPilots.Count == 0) return;
                 SpaceHooks.RandomEventDone(StationIndex, rEvent.id, pay, new List<ulong>(rPilots).ToArray());
                 return;
             }

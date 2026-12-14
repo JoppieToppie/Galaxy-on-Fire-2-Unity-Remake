@@ -62,7 +62,7 @@ namespace GoF2Remake.World
 
         void Update()
         {
-            if (listener == null) return;
+            if (listener == null || SpaceHooks.DockedInOrbit) return;
             var p = listener.position;
             var game = OrbitScale.ToGame(p);   // OrbitScale: the original's coordinates, as the zones' centres are
             float sfx = Settings.SfxVolume;

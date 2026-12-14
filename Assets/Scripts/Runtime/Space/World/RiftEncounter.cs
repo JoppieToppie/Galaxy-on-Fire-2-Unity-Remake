@@ -148,8 +148,21 @@ namespace GoF2Remake.World
             if (l.skybox != null && level.Layout != null) OrbitBuilder.SetupSky(level.Layout, skyOverride: l.skybox);
         }
 
+        readonly List<NpcShip> departing = new List<NpcShip>();
+        readonly Dictionary<NpcShip, double> repairs = new Dictionary<NpcShip, double>();
+        float portalWait;
+
+        internal static void Retire(List<NpcShip> ships)
+        {
+            foreach (var e in ships) if (e != null && !e.Gone && e.Target != null && e.Target.Alive) e.Vanish();
+            ships.Clear();
+        }
+
         void OnDestroy()
         {
+            if (boss != null && boss.Target != null) boss.Target.invulnerable = false;
+            Retire(departing);
+            Retire(enemies);
             if (look?.skybox != null && level != null) level.RestoreOrbitSky();
             if (Current == this) Current = null;
             Overheat.Clear();
@@ -179,8 +192,22 @@ namespace GoF2Remake.World
                 if (r >= 0) race = r;
             }
             // (ES2: the next location) a look's portal opens where the stage was fought and takes its survivors
-            if (look?.portal != null && run.Stage > 0) RiftPortal.Open(look.mod.Id + "|" + look.portal, StageMiddle(), look.portalSize * M, transform);
-            foreach (var e in enemies) if (e != null && !e.Gone && e.Target.Alive) e.Vanish();
+            Retire(departing);
+            repairs.Clear();
+            var portal = look?.portal != null && run.Stage > 0
+                ? RiftPortal.Open(look.mod.Id + "|" + look.portal, StageMiddle(), look.portalSize * M, transform) : null;
+            if (portal == null) Retire(enemies);
+            else
+            {
+                portalWait = RiftPortal.OpenS;
+                foreach (var e in enemies)
+                {
+                    if (e == null || e.Gone || !e.Target.Alive) continue;
+                    e.shootingEnabled = false;
+                    e.Target.untargetable = true;
+                    departing.Add(e);
+                }
+            }
             enemies.Clear(); kinds.Clear(); guards.Clear();
             // the last stage's hazards are left behind with it
             if (hazards != null) Destroy(hazards.gameObject);
@@ -215,6 +242,7 @@ namespace GoF2Remake.World
                 return;
             }
             float dt = Time.deltaTime;
+            if (departing.Count > 0 && (portalWait -= dt) <= 0f) Retire(departing);
             run.Tick(dt);
             var player = level.Player.transform.position;
             // the dead (any death counts, as ES2's OnEnemyDestroyed does); a kill may end the stage, which clears the list
@@ -223,6 +251,7 @@ namespace GoF2Remake.World
             foreach (var e in dead)
             {
                 if (!enemies.Remove(e) || e == null) continue;
+                repairs.Remove(e);
                 Killed(e);
                 if (Current != this) return;
             }
@@ -230,7 +259,7 @@ namespace GoF2Remake.World
             {
                 var t = e.Target;
                 if (run.HasMutator(RiftRun.HullRepair) && e.Hp.hull < e.Hp.maxHull)
-                    Repair(e, RegenShare * dt);
+                    Regenerate(e, dt);
                 if (run.HasMutator(RiftRun.Nearsighted) || run.HasMutator(RiftRun.Farsighted))
                 {
                     float d = (e.transform.position - player).magnitude;
@@ -243,6 +272,24 @@ namespace GoF2Remake.World
             if (run.IsBossStage) UpdateBoss(dt);
             else
                 for (int n = enemies.Count; n < run.MinAlive; n++) Spawn(Random.value < 0.2f ? RiftRun.Kind.Cruiser : RiftRun.Kind.Fighter, Around(SpawnSpread));
+        }
+
+        internal static int RegenStep(ref double carry, int maxHull, float dt)
+        {
+            carry += maxHull * RegenShare * (double)dt;
+            int points = (int)carry;
+            carry -= points;
+            return points;
+        }
+
+        void Regenerate(NpcShip e, float dt)
+        {
+            repairs.TryGetValue(e, out double carry);
+            var hp = e.Hp;
+            int points = RegenStep(ref carry, hp.maxHull, dt);
+            repairs[e] = carry;
+            hp.hull = Mathf.Min(hp.maxHull, hp.hull + points);
+            e.Target.hp = hp.hull;
         }
 
         void Repair(NpcShip e, float share)
@@ -529,7 +576,7 @@ namespace GoF2Remake.World
         void UpdateBoss(float dt)
         {
             if (boss == null || !boss.Target.Alive) return;
-            if (bossMending) Repair(boss, RegenShare * dt);
+            if (bossMending) Regenerate(boss, dt);
             if ((bossTimerS -= dt) > 0f) return;
             bossTimerS = Random.Range(RiftRun.BossTimerMinS, RiftRun.BossTimerMaxS);
             if (run.HasMutator(RiftRun.BossTeleportRepairs))

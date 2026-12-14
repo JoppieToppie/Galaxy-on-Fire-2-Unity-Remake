@@ -37,8 +37,9 @@ namespace GoF2Remake.World
             // 0 / 1 at the friend loop's first point, 2 / 3 at its second, 4-6 at the enemy loop's second, 7 at its first.
             for (int i = 0; i < 8; i++)
             {
-                var at = i < 2 ? friend.points[0] : i < 4 ? friend.points[1] : i < 7 ? enemy.points[1] : enemy.points[0];
-                c.SpawnShip(3, NpcTables.RandomFighter(3), at, true, s => { s.alwaysFriend = true; s.route = friend.Clone(); s.noLoot = true; });
+                var route = i < 4 ? friend : enemy;
+                var at = route.points[i < 2 || i == 7 ? 0 : 1];
+                c.SpawnShip(3, NpcTables.RandomFighter(3), at, true, s => { s.alwaysFriend = true; s.route = route.Clone(); s.noLoot = true; });
             }
             var f = c.SpawnShip(3, 15, new Vector3(-63000, -3000, 65000), false, s => { s.freighter = true; s.group = NpcGroup.Special; s.alwaysFriend = true; s.noLoot = true; });
             // LevelScript ctor: HUD / radar off, the player hidden and invulnerable; the camera by Luur, looking past it.
@@ -255,7 +256,7 @@ namespace GoF2Remake.World
                         float d = (cam.Camera.position - box.transform.position).magnitude / M;
                         cam.Rumble = (1f - Mathf.Min(d / 7000f, 1f)) * 100f;   // setRumblePercentage(p * 100, 30)
                         cam.RumbleAmplitude = 30;
-                        if (d < 200000f) box.transform.position += box.transform.forward * (10f * dtMs + 0.1f * d) * M;
+                        if (d < 200000f) box.transform.position += box.transform.forward * (10f * dtMs + 0.1f * d * dtMs / OriginalFrame.Ms) * M;
                         if (beam != null) beam.transform.position = box.transform.position;
                     }
                     // 0x8c8, 2D (FModSound::play without a position).

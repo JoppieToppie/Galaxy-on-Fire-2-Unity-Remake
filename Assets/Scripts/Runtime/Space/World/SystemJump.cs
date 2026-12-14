@@ -171,11 +171,11 @@ namespace GoF2Remake.World
         void ReportFailure(string message) =>
             arrivalFailureNotice = arrivalFailureNotice == null ? message : arrivalFailureNotice + "\n" + message;
 
-        internal void ApplyArrivalFailure(int station, PlayerHealth arrivalHealth)
+        internal void ApplyArrivalFailure(int station, PlayerHealth arrivalHealth, bool arrivedByTravel)
         {
             var pending = pendingFailureArrival;
             pendingFailureArrival = null;
-            if (!pending.HasValue || pending.Value.destination != station || !Session.ArrivedByTravel) return;
+            if (!pending.HasValue || pending.Value.destination != station || !arrivedByTravel) return;
             health = arrivalHealth;
             if (health == null || health.Target == null || health.Dead) return;
             if (pending.Value.network is GameHooks.ModJumpResult outcome) ApplyNetworkFailure(outcome);

@@ -137,14 +137,12 @@ namespace GoF2Remake.Multiplayer
             if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Kill)) return;
-            int bounty = PirateReports.ServerDone(id, station => NetGuard.InOrbit(client, station), SetPirateBoard);
-            if (bounty <= 0) return;
-            if (!NetworkManager.ConnectedClients.ContainsKey(killer))
-            {
-                // Do not reassign an ineligible/disconnected hunter's reward to the orbit authority.
-                if (Modding.ModPvpPiracy.Enabled) return;
-                killer = client;
-            }
+            var from = NetSquad.Find(client);
+            if (from == null || !from.RunsOrbitActive) return;
+            int orbit = from.RunsOrbit;
+            int bounty = PirateReports.ServerDone(id, station => station == orbit && NetGuard.InOrbit(client, station), SetPirateBoard);
+            if (bounty <= 0 || killer == ulong.MaxValue || !NetworkManager.ConnectedClients.ContainsKey(killer)
+                || !NetGuard.InOrbit(killer, orbit)) return;
             var team = new List<ulong>();
             var who = NetPlayer.All.Find(p => p != null && p.IsSpawned && p.OwnerClientId == killer);
             // Resolve the report even when a pirate kills it, but do not pay that bounty.

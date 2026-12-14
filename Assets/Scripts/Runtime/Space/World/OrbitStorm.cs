@@ -109,8 +109,21 @@ namespace GoF2Remake.World
             if (cam == null || spec == null) return;
             float dtMs = Time.deltaTime * 1000f;
             if (thunderMs >= 0f && (thunderMs -= dtMs) < 0f) PlayThunder();
-            if ((nextMs -= dtMs) > 0f) return;
-            nextMs = NextFlashMs(spec.frequency);
+            int count = Flashes(ref nextMs, dtMs, spec.frequency);
+            for (int i = 0; i < count; i++) Flash(cam);
+        }
+
+        internal static int Flashes(ref float next, float dtMs, float frequency)
+        {
+            next -= dtMs;
+            int count = 0;
+            while (next <= 0f && count < 4) { count++; next += NextFlashMs(frequency); }
+            if (next <= 0f) next = NextFlashMs(frequency);
+            return count;
+        }
+
+        void Flash(Camera cam)
+        {
             float rM = Mathf.Min(spec.radius * OrbitLayout.MetersPerUnit, cam.farClipPlane * 0.8f);   // (in front of the far plane)
             var at = cam.transform.position + FlashOffset(rM, rM * spec.heightPercent, Random.value, Random.value);
             float scale = spec.scale;

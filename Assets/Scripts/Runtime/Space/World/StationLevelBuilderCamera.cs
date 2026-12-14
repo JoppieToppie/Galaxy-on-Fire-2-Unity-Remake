@@ -34,6 +34,7 @@ namespace GoF2Remake.World
             if (GoF2Remake.Data.VrFlags.Enabled) { VrCamera(cam); return; }
             if (View == StationView.Hangar)
             {
+                if (orbit != null && orbit.ExternalDocked && customHangar == null) return;
                 // ModStation::OnUpdate: each axis eases to a new target on the other side of the base when within 5 units.
                 var p = Vector3.zero;
                 for (int i = 0; i < 3; i++)

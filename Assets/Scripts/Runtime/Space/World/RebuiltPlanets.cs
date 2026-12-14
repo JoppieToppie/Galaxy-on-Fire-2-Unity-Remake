@@ -202,6 +202,20 @@ namespace GoF2Remake.World
         }
         static readonly Dictionary<string, Look> looks = new Dictionary<string, Look>();
         static readonly HashSet<string> missing = new HashSet<string>();
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            Data.GameContent.Refreshed -= ClearCache;
+            Data.GameContent.Refreshed += ClearCache;
+            ClearCache();
+        }
+
+        public static void ClearCache()
+        {
+            missing.Clear();
+            looks.Clear();
+        }
         static Shader sceneShader, backdropShader;
 
         static Look Get(string key)
@@ -235,87 +249,102 @@ namespace GoF2Remake.World
             JObject j;
             try { j = JObject.Parse(text); }
             catch (System.Exception e) { Debug.LogWarning($"RebuiltPlanets: {key}/planet.json: {e.Message}"); return null; }
-            Texture2D Tex(string n) => Resources.Load<Texture2D>($"{Folder}/{key}/{n}") ?? PackMap(key, n);
-            var l = new Look { albedo = Tex("albedo"), face = Tex("face"), corr = Tex("corr") };
-            if (l.albedo == null || l.face == null || l.corr == null) { Debug.LogWarning($"RebuiltPlanets: {key} is missing a map"); return null; }
-            var layers = j["layers"] as JArray;
-            bool HasLayer(string n) => layers != null && layers.Exists(n);
-            if (HasLayer("emission")) l.emission = Tex("emission");
-            if (HasLayer("night")) l.night = Tex("night");
-            if (HasLayer("glow")) l.glow = Tex("glow");
-            var c = (JArray)j["centre"];
-            l.centre = new Vector2((float)c[0], (float)c[1]);
-            l.radius = (float)j["radius"];
-            l.faceHalf = (float)j["face_half"];
-            l.faceLight = V3(j["light"]);
-            var lit = (JArray)j["lit"]; var glow = (JArray)j["glow"];
-            l.curve = new Vector4((float)j["curve_from"], (float)j["curve_step"], lit.Count, 0f);
-            l.knobs = new Vector4((float)j["amb"], (float)j["gain"], (float)j["halo_in"], (float)j["peak"]);
-            var rim = V3(j["rim"]);
-            l.rimColor = new Vector4(rim.x, rim.y, rim.z, (float)j["rim_knob"]);
-            l.rimShape = new Vector4((float)j["rim_power"] * (float)j["rim_pow_knob"], 0f, 0f, 0f);
-            // the curves: the light and the glow by band, the grade's level curve over 0..its top
-            var curves = new Texture2D(256, 3, TextureFormat.RGBAHalf, false, true) { name = $"rebuilt {key} curves", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
-            var px = new Color[256 * 3];
-            for (int i = 0; i < 256; i++)
+            var l = new Look();
+            try
             {
-                px[i] = Col(lit[Mathf.Min(i, lit.Count - 1)]);
-                px[256 + i] = Col(glow[Mathf.Min(i, glow.Count - 1)]);
-            }
-            l.grade = new Vector4(1f, 0f, 0f, 0f); l.gradeGain = Vector4.one;
-            if (j["grade"] is JObject g)
-            {
-                var gx = ((JArray)g["x"]).ToObject<float[]>(); var gy = ((JArray)g["y"]).ToObject<float[]>();
-                float top = gx[gx.Length - 1];
-                for (int i = 0; i < 256; i++) { float y = Interp(i / 255f * top, gx, gy); px[512 + i] = new Color(y, y, y, 1f); }
-                l.grade = new Vector4(top, 1f, 0f, 0f);
-                var gg = V3(g["gain"]); l.gradeGain = new Vector4(gg.x, gg.y, gg.z, 1f);
-            }
-            curves.SetPixels(px); curves.Apply(false, true); l.curves = curves;
-            // the halo: u the angle from the light's, v the radius
-            var h = (JObject)j["halo"]; var hr = (JArray)h["rows"];
-            int RB = hr.Count, AB = ((JArray)hr[0]).Count;
-            l.haloR = new Vector4((float)h["r_from"], (float)h["r_to"], 0f, 0f);
-            var halo = new Texture2D(AB, RB, TextureFormat.RGBAHalf, false, true) { name = $"rebuilt {key} halo", wrapModeU = TextureWrapMode.Repeat, wrapModeV = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
-            var hp = new Color[AB * RB];
-            for (int ri = 0; ri < RB; ri++) { var row = (JArray)hr[ri]; for (int ai = 0; ai < AB; ai++) hp[ri * AB + ai] = Col(row[ai]); }
-            halo.SetPixels(hp); halo.Apply(false, true); l.halo = halo;
-            // the edge's cover (its integral out along the radius in the file): u the radius 0.9..1.1, v the angle
-            var cv = (JObject)j["cover"]; var cr = (JArray)cv["rows"]; float step = (float)cv["r_step"];
-            int NA = cr.Count, NR = ((JArray)cr[0]).Count - 1;
-            var cover = new Texture2D(NR, NA, TextureFormat.RHalf, false, true) { name = $"rebuilt {key} cover", wrapModeU = TextureWrapMode.Clamp, wrapModeV = TextureWrapMode.Repeat, filterMode = FilterMode.Bilinear };
-            var cp = new Color[NR * NA];
-            for (int a = 0; a < NA; a++)
-            {
-                var row = ((JArray)cr[a]).ToObject<float[]>();
-                for (int k = 0; k < NR; k++) { float v = Mathf.Clamp01((row[k + 1] - row[k]) / step); cp[a * NR + k] = new Color(v, v, v, 1f); }
-            }
-            cover.SetPixels(cp); cover.Apply(false, true); l.cover = cover;
-            if (j["ring"] is JObject rg)   // (the ring as its png shows it: its texture round it, the png's camera, its plane in 3D)
-            {
-                l.ring = Tex("ring");
-                if (l.ring != null)
+                Texture2D Tex(string n) => Resources.Load<Texture2D>($"{Folder}/{key}/{n}") ?? PackMap(key, n);
+                l.albedo = Tex("albedo"); l.face = Tex("face"); l.corr = Tex("corr");
+                if (l.albedo == null || l.face == null || l.corr == null) { Debug.LogWarning($"RebuiltPlanets: {key} is missing a map"); return null; }
+                var layers = j["layers"] as JArray;
+                bool HasLayer(string n) => layers != null && layers.Exists(n);
+                if (HasLayer("emission")) l.emission = Tex("emission");
+                if (HasLayer("night")) l.night = Tex("night");
+                if (HasLayer("glow")) l.glow = Tex("glow");
+                var c = (JArray)j["centre"];
+                l.centre = new Vector2((float)c[0], (float)c[1]);
+                l.radius = (float)j["radius"];
+                l.faceHalf = (float)j["face_half"];
+                l.faceLight = V3(j["light"]);
+                var lit = (JArray)j["lit"]; var glow = (JArray)j["glow"];
+                l.curve = new Vector4((float)j["curve_from"], (float)j["curve_step"], lit.Count, 0f);
+                l.knobs = new Vector4((float)j["amb"], (float)j["gain"], (float)j["halo_in"], (float)j["peak"]);
+                var rim = V3(j["rim"]);
+                l.rimColor = new Vector4(rim.x, rim.y, rim.z, (float)j["rim_knob"]);
+                l.rimShape = new Vector4((float)j["rim_power"] * (float)j["rim_pow_knob"], 0f, 0f, 0f);
+                // the curves: the light and the glow by band, the grade's level curve over 0..its top
+                var curves = l.curves = new Texture2D(256, 3, TextureFormat.RGBAHalf, false, true) { name = $"rebuilt {key} curves", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+                var px = new Color[256 * 3];
+                for (int i = 0; i < 256; i++)
                 {
-                    var pole = V3(rg["pole"]);
-                    float outer = (float)rg["outer_body_r"], to = (float)rg["r_to"];
-                    l.ringPole = new Vector4(pole.x, pole.y, pole.z, 1f);
-                    // (the quad out to where the png's ring reaches, or the 3D ring's edge seen face on)
-                    // (the 3D ring: round, its band profile from its inner edge out; the backdrop's: the png's own through its camera)
-                    l.ringProfile = Tex("ring_profile");
-                    if (l.ringProfile != null) l.ringProfile.wrapMode = TextureWrapMode.Clamp;
-                    float pTo = (float)rg["profile_to"];
-                    l.ringProfileR = new Vector4((float)rg["profile_from"], pTo, 0f, 0f);
-                    // (the quad out to where the png's ring reaches, or the 3D ring's edge seen face on)
-                    l.ringR = new Vector4((float)rg["r_from"], to, Mathf.Max((float)rg["reach"], Mathf.Max(to * outer, pTo) + 0.05f), outer);
-                    l.ringE1 = new Vector4(0f, 0f, 0f, (float)rg["near"]);
-                    l.ringE2 = Vector4.zero;
-                    var mm = (JArray)rg["png_to_plane"];
-                    l.ringM0 = Row(mm[0]); l.ringM1 = Row(mm[1]); l.ringM2 = Row(mm[2]);
+                    px[i] = Col(lit[Mathf.Min(i, lit.Count - 1)]);
+                    px[256 + i] = Col(glow[Mathf.Min(i, glow.Count - 1)]);
                 }
+                l.grade = new Vector4(1f, 0f, 0f, 0f); l.gradeGain = Vector4.one;
+                if (j["grade"] is JObject g)
+                {
+                    var gx = ((JArray)g["x"]).ToObject<float[]>(); var gy = ((JArray)g["y"]).ToObject<float[]>();
+                    float top = gx[gx.Length - 1];
+                    for (int i = 0; i < 256; i++) { float y = Interp(i / 255f * top, gx, gy); px[512 + i] = new Color(y, y, y, 1f); }
+                    l.grade = new Vector4(top, 1f, 0f, 0f);
+                    var gg = V3(g["gain"]); l.gradeGain = new Vector4(gg.x, gg.y, gg.z, 1f);
+                }
+                curves.SetPixels(px); curves.Apply(false, true);
+                // the halo: u the angle from the light's, v the radius
+                var h = (JObject)j["halo"]; var hr = (JArray)h["rows"];
+                int RB = hr.Count, AB = ((JArray)hr[0]).Count;
+                l.haloR = new Vector4((float)h["r_from"], (float)h["r_to"], 0f, 0f);
+                var halo = l.halo = new Texture2D(AB, RB, TextureFormat.RGBAHalf, false, true) { name = $"rebuilt {key} halo", wrapModeU = TextureWrapMode.Repeat, wrapModeV = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+                var hp = new Color[AB * RB];
+                for (int ri = 0; ri < RB; ri++) { var row = (JArray)hr[ri]; for (int ai = 0; ai < AB; ai++) hp[ri * AB + ai] = Col(row[ai]); }
+                halo.SetPixels(hp); halo.Apply(false, true);
+                // the edge's cover (its integral out along the radius in the file): u the radius 0.9..1.1, v the angle
+                var cv = (JObject)j["cover"]; var cr = (JArray)cv["rows"]; float step = (float)cv["r_step"];
+                int NA = cr.Count, NR = ((JArray)cr[0]).Count - 1;
+                var cover = l.cover = new Texture2D(NR, NA, TextureFormat.RHalf, false, true) { name = $"rebuilt {key} cover", wrapModeU = TextureWrapMode.Clamp, wrapModeV = TextureWrapMode.Repeat, filterMode = FilterMode.Bilinear };
+                var cp = new Color[NR * NA];
+                for (int a = 0; a < NA; a++)
+                {
+                    var row = ((JArray)cr[a]).ToObject<float[]>();
+                    for (int k = 0; k < NR; k++) { float v = Mathf.Clamp01((row[k + 1] - row[k]) / step); cp[a * NR + k] = new Color(v, v, v, 1f); }
+                }
+                cover.SetPixels(cp); cover.Apply(false, true);
+                if (j["ring"] is JObject rg)   // (the ring as its png shows it: its texture round it, the png's camera, its plane in 3D)
+                {
+                    l.ring = Tex("ring");
+                    if (l.ring != null)
+                    {
+                        var pole = V3(rg["pole"]);
+                        float outer = (float)rg["outer_body_r"], to = (float)rg["r_to"];
+                        l.ringPole = new Vector4(pole.x, pole.y, pole.z, 1f);
+                        // (the quad out to where the png's ring reaches, or the 3D ring's edge seen face on)
+                        // (the 3D ring: round, its band profile from its inner edge out; the backdrop's: the png's own through its camera)
+                        l.ringProfile = Tex("ring_profile");
+                        if (l.ringProfile != null) l.ringProfile.wrapMode = TextureWrapMode.Clamp;
+                        float pTo = (float)rg["profile_to"];
+                        l.ringProfileR = new Vector4((float)rg["profile_from"], pTo, 0f, 0f);
+                        // (the quad out to where the png's ring reaches, or the 3D ring's edge seen face on)
+                        l.ringR = new Vector4((float)rg["r_from"], to, Mathf.Max((float)rg["reach"], Mathf.Max(to * outer, pTo) + 0.05f), outer);
+                        l.ringE1 = new Vector4(0f, 0f, 0f, (float)rg["near"]);
+                        l.ringE2 = Vector4.zero;
+                        var mm = (JArray)rg["png_to_plane"];
+                        l.ringM0 = Row(mm[0]); l.ringM1 = Row(mm[1]); l.ringM2 = Row(mm[2]);
+                    }
+                }
+                if (j["companions"] is JArray comps)
+                    foreach (JObject co in comps) l.companions.Add(((string)co["key"], V3(co["offset"]), (float)co["radius"]));
+                return l;
             }
-            if (j["companions"] is JArray comps)
-                foreach (JObject co in comps) l.companions.Add(((string)co["key"], V3(co["offset"]), (float)co["radius"]));
-            return l;
+            catch (System.Exception e)
+            {
+                foreach (var tex in new[] { l.curves, l.halo, l.cover })
+                    if (tex != null)
+                    {
+                        if (Application.isPlaying) Object.Destroy(tex);
+                        else Object.DestroyImmediate(tex);
+                    }
+                Debug.LogWarning($"RebuiltPlanets: {key}/planet.json: {e.Message}");
+                return null;
+            }
         }
 
         static Vector3 V3(JToken t) { var a = (JArray)t; return new Vector3((float)a[0], (float)a[1], (float)a[2]); }

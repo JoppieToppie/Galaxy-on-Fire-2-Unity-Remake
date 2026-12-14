@@ -221,9 +221,10 @@ namespace GoF2Remake.World
             {
                 if (p.t == null) continue;
                 var c = p.r.bounds.center;
-                p.t.position += p.velocity * dt;
+                var move = p.velocity * dt;
+                p.t.position += move;
                 p.velocity *= slow;
-                p.t.RotateAround(c + p.velocity * dt, p.axis, p.spin * dt);
+                p.t.RotateAround(c + move, p.axis, p.spin * dt);
                 if (shrink < 1f && !(p.hull && dissolve))
                 {
                     // shrunk about its own middle (the piece's origin may be the model's)

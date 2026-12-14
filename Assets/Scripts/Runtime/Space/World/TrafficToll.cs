@@ -113,6 +113,13 @@ namespace GoF2Remake.World
         /// <summary>SET_FOG_STATIC (space_props.md 4): 30 sprites of 32768 units within +-40000 of the outpost, colour
         /// 0xE2282880, forever, not tied to the camera. Level::initParticleSystems adds it to the fog manager (Level+0x7c):
         /// material 20095 fog.png, additive, like the ambient fog; no HDR glow (the original blends in LDR).</summary>
+        readonly List<Material> baseFog = new List<Material>();
+
+        void OnDestroy()
+        {
+            foreach (var fog in baseFog) if (fog != null) Destroy(fog);
+        }
+
         void SpawnRedFog(Vector3 at)
         {
             var go = new GameObject("Pirate base fog");
@@ -142,6 +149,7 @@ namespace GoF2Remake.World
             if (assets != null && assets.fogMaterial != null)
             {
                 var fog = new Material(assets.fogMaterial) { name = "Pirate base fog" };
+                baseFog.Add(fog);
                 if (fog.HasProperty("_Glow")) fog.SetFloat("_Glow", 1f);
                 r.sharedMaterial = fog;
             }
@@ -238,7 +246,7 @@ namespace GoF2Remake.World
             }
             // PlayerFighter::update's death: a Most Wanted criminal pays its bounty whoever killed it; no standing hit.
             if (ship.Spec.wantedIndex >= 0) { WantedKilled(ship); if (byPlayer && ship.Target.hostileToPlayer) CountKill(ship); return; }
-            if (ship.Spec.pirateEvent == SpawnSpec.EventOutpost || ship.Spec.pirateEvent == SpawnSpec.EventBoss) PirateEventDone(ship);   // remake: the event's bounty, whoever killed it
+            if (ship.Spec.pirateEvent == SpawnSpec.EventOutpost || ship.Spec.pirateEvent == SpawnSpec.EventBoss) PirateEventDone(ship, byPlayer);
             // Player::damage: the convoy freighter ("Arms delivery") destroyed by the Liberator (0xb3) -> step 59's bonus.
             // Remake co-op: a crew member's Liberator on a freighter this game runs counts too (it reaches the leader as
             // this game's Progress); only this game's own kills counted.
