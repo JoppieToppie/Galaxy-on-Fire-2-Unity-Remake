@@ -92,6 +92,7 @@ namespace GoF2Remake.Tests
             folder = File.ReadAllText(named).Trim();
             if (Directory.Exists(folder)) Directory.Delete(folder, true);
             Directory.CreateDirectory(folder);
+            frame = 0;
         }
 
         /// <summary>From the orbit, 5 s old, through the drive's quick menu entry into the space between the systems.</summary>

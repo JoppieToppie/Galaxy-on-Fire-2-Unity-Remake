@@ -108,6 +108,7 @@ namespace GoF2Remake.Tests
                 // GOF2_MISSION_SAMPLE="a,b": those missions instead (new ones checked at once, set in the Editor's process)
                 string only = System.Environment.GetEnvironmentVariable("GOF2_MISSION_SAMPLE");
                 if (!string.IsNullOrWhiteSpace(only)) sample = only.Split(',').Select(n => n.Trim()).Where(n => n.Length > 0).ToList();
+                Assert.IsNotEmpty(sample, "missions to check");
                 foreach (string name in sample)
                 {
                     var info = EventRunner.MissionGraphs().Find(m => m.name == name);

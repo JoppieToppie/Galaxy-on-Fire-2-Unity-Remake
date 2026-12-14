@@ -43,6 +43,7 @@ namespace GoF2Remake.Tests
             var level = Find<SpaceLevel>();
             var nav = level.Navigation;
             var music = Get<AudioSource>(level.Traffic, "music");
+            bool playingBefore = music != null && music.isPlaying;
             var planet = nav.Targets.First(t => t.kind == Navigation.Kind.Planet && t.station == to);
             bool seen = level.Backdrop.PlanetLook(planet.transform, out _, out var rotHere, out _, out bool mirrorHere, out _);
             var litHere = Camera.main.transform.InverseTransformDirection(rotHere * (mirrorHere ? Vector3.left : Vector3.right));
@@ -67,8 +68,9 @@ namespace GoF2Remake.Tests
             var slow = frames.OrderByDescending(f => f.ms).Take(10).Select(f => $"{f.ms:F0} ms at {f.at:F0}");
             Debug.Log($"SeamlessPlanetJump: {frames.Count} frames, mean {frames.Average(f => f.ms):F1} ms; slowest: {string.Join(", ", slow)}");
             var musicThere = Get<AudioSource>(arrived.Traffic, "music");
-            if (music != null && music.isPlaying)
+            if (playingBefore)
             {
+                Assert.IsTrue(music != null, "the playing source survived");
                 Assert.AreSame(music, musicThere, "the same source plays on");
                 Assert.IsTrue(musicThere.isPlaying);
             }
@@ -128,6 +130,7 @@ namespace GoF2Remake.Tests
         [UnityTest]
         public IEnumerator AJumpInASessionKeepsTheOrbitsShipsFlyingAndArrivesInTheSessionsOrbit()
         {
+            bool hadName = PlayerPrefs.HasKey("mp_name");
             string savedName = PlayerPrefs.GetString("mp_name", "");
             PlayerPrefs.SetString("mp_name", "Tester");
             try
@@ -150,20 +153,20 @@ namespace GoF2Remake.Tests
                 if (planet == null) Assert.Ignore("No other planet in the session's system");
                 int to = planet.station;
                 var ships = level.Traffic.Ships.Where(s => s != null && !s.Gone).ToList();
+                Assert.IsNotEmpty(ships, "ships to follow");
                 Invoke(nav, "StartJump", planet);
                 yield return WaitFor(() => Find<HyperJump>() != null || nav.HyperSettling == null && !nav.Jumping, 8f, "the jump");
                 var jump = Find<HyperJump>();
                 if (jump == null) Assert.Ignore("No seamless jump here (HyperJumpPossible: the warp shader unsupported on this device?)");
                 yield return WaitFor(() => jump == null || Get<bool>(jump, "cleared"), 8f, "30 km out");
-                if (jump != null && Find<SpaceLevel>() == level)
+                Assert.IsTrue(jump != null, "the jump reached the clearing milestone");
+                Assert.AreSame(level, Find<SpaceLevel>());
+                Assert.IsTrue(level.Traffic.enabled, "the orbit's traffic runs on");
+                foreach (var s in ships)
                 {
-                    Assert.IsTrue(level.Traffic.enabled, "the orbit's traffic runs on");
-                    foreach (var s in ships)
-                        if (s != null && !s.Gone)
-                        {
-                            Assert.IsTrue(s.gameObject.activeSelf, "its ships fly on for the others");
-                            Assert.IsTrue(s.RadarHidden, "off this game's radar");
-                        }
+                    Assert.IsTrue(s != null && !s.Gone, "a captured ship survived");
+                    Assert.IsTrue(s.gameObject.activeSelf, "its ships fly on for the others");
+                    Assert.IsTrue(s.RadarHidden, "off this game's radar");
                 }
                 yield return WaitFor(() => Find<SpaceLevel>() != level && Find<SpaceLevel>() != null && Find<HyperJump>() == null, 15f, "the arrival");
                 var arrived = Find<SpaceLevel>();
@@ -175,7 +178,11 @@ namespace GoF2Remake.Tests
                 Assert.Less(Vector3.Angle(arrived.Player.transform.forward, ownDir), 1f, "the planet straight ahead");
                 yield return Run(2f);   // the next orbit's traffic out under the session
             }
-            finally { PlayerPrefs.SetString("mp_name", savedName); }
+            finally
+            {
+                if (hadName) PlayerPrefs.SetString("mp_name", savedName);
+                else PlayerPrefs.DeleteKey("mp_name");
+            }
         }
     }
 }

@@ -75,17 +75,21 @@ namespace GoF2Remake.Tests
             return planet;
         }
 
-        /// <summary>Up, clear of the station and the field, with the nose on the planet (the camera caught up, twice over).</summary>
+        /// <summary>Up, clear of the station and the field, with the nose on the planet (checked after the camera moves).</summary>
         static IEnumerator AimAt(SpaceLevel space, Navigation.Target planet)
         {
             var ship = space.Player.transform;
             ship.position = new Vector3(0f, 4000f, 0f);
-            for (int i = 0; i < 3; i++)
+            yield return Run(0.7f);
+            ship.rotation = Quaternion.LookRotation(planet.Position - Camera.main.transform.position, Vector3.up);
+            yield return null;
+            yield return WaitFor(() =>
             {
-                yield return Run(0.7f);
-                ship.rotation = Quaternion.LookRotation(planet.Position - Camera.main.transform.position, Vector3.up);
-            }
-            yield return Run(0.3f);
+                var direction = planet.Position - Camera.main.transform.position;
+                if (Vector3.Angle(ship.forward, direction) < 2f) return true;
+                ship.rotation = Quaternion.LookRotation(direction, Vector3.up);
+                return false;
+            }, 5f, "aimed at the planet");
         }
 
         static IEnumerator FliesThereAtCruiseSpeed(SpaceLevel from, Navigation.Target planet)

@@ -23,6 +23,7 @@ namespace GoF2Remake.Tests
     public class CoopSessionTests : PlayModeTest
     {
         string savedName;
+        bool hadName;
         bool savedCoop;
         int savedNew, savedSlot;
         Economy savedEconomy;
@@ -30,6 +31,7 @@ namespace GoF2Remake.Tests
         [SetUp]
         public void CoopHostSettings()
         {
+            hadName = PlayerPrefs.HasKey("mp_name");
             savedName = PlayerPrefs.GetString("mp_name", "");
             PlayerPrefs.SetString("mp_name", "Leader");
             savedCoop = NetGame.HostWantsCoop;
@@ -41,7 +43,8 @@ namespace GoF2Remake.Tests
         [TearDown]
         public void RestoreSettings()
         {
-            PlayerPrefs.SetString("mp_name", savedName);
+            if (hadName) PlayerPrefs.SetString("mp_name", savedName);
+            else PlayerPrefs.DeleteKey("mp_name");
             NetGame.HostWantsCoop = savedCoop;
             NetGame.CoopNewCampaign = savedNew;
             NetGame.CoopSlot = savedSlot;

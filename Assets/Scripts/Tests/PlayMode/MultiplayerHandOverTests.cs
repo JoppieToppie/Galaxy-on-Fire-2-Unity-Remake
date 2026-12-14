@@ -27,16 +27,22 @@ namespace GoF2Remake.Tests
     public class MultiplayerHandOverTests : PlayModeTest
     {
         string savedName;
+        bool hadName;
 
         [SetUp]
         public void LocalHostSettings()
         {
+            hadName = PlayerPrefs.HasKey("mp_name");
             savedName = PlayerPrefs.GetString("mp_name", "");
             PlayerPrefs.SetString("mp_name", "Tester");
         }
 
         [TearDown]
-        public void RestoreSettings() => PlayerPrefs.SetString("mp_name", savedName);
+        public void RestoreSettings()
+        {
+            if (hadName) PlayerPrefs.SetString("mp_name", savedName);
+            else PlayerPrefs.DeleteKey("mp_name");
+        }
 
         struct Before
         {
@@ -109,6 +115,8 @@ namespace GoF2Remake.Tests
                 before[p] = new Before { model = p.BoundShip.ModelPath, position = p.BoundShip.Model.position, hull = p.HullFraction, life = p.Life };
             float crateAge = crate.AgeMs;
             int livingBefore = traffic.Ships.Count(s => s != null && !s.Gone && s.Current == NpcShip.State.Fly && !string.IsNullOrEmpty(s.ModelPath));
+            var wreck = proxies.Single(p => p.BoundShip == freighter);
+            Assert.AreNotEqual(NetProxy.Flying, wreck.Life);
             var outpostProxy = proxies.First(p => p.BoundShip == outpost);
             var stunnedProxy = proxies.First(p => p.BoundShip == stunned);
             var revivedProxy = proxies.First(p => p.BoundShip == revived);
@@ -134,7 +142,8 @@ namespace GoF2Remake.Tests
                 Assert.AreEqual(b.hull, p.HullFraction, 0.01f, $"{b.model}'s hull");
             }
             // The destroyed ones: kept as they are (a wreck stays, a dying ship finishes), never rebuilt alive.
-            foreach (var pair in before.Where(x => x.Value.life != NetProxy.Flying))
+            Assert.IsTrue(wreck != null && wreck.IsSpawned && wreck.Kept, "the freighter wreck remains spawned");
+            foreach (var pair in before.Where(x => x.Key != wreck && x.Value.life != NetProxy.Flying))
                 Assert.IsTrue(pair.Key == null || !pair.Key.IsSpawned || pair.Key.Kept, $"{pair.Value.model} kept as it was");
             int livingAfter = traffic.Ships.Count(s => s != null && !s.Gone && s.Current == NpcShip.State.Fly && !string.IsNullOrEmpty(s.ModelPath));
             Assert.AreEqual(livingBefore, livingAfter, "no ship more or less (the parts made again took the old proxies)");

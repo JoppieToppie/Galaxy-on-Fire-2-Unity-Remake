@@ -22,6 +22,8 @@ namespace GoF2Remake.Tests
                 Build();
                 var firstMesh = go.GetComponent<MeshFilter>().sharedMesh;
                 var firstMaterial = go.GetComponent<MeshRenderer>().sharedMaterial;
+                Assert.IsTrue(firstMesh != null);
+                Assert.IsTrue(firstMaterial != null);
                 Assert.AreNotSame(template, firstMaterial);
                 Build();
                 yield return null;
@@ -30,6 +32,8 @@ namespace GoF2Remake.Tests
                 Assert.IsTrue(firstMaterial == null, "rebuilding releases the old private material");
                 var nextMesh = go.GetComponent<MeshFilter>().sharedMesh;
                 var nextMaterial = go.GetComponent<MeshRenderer>().sharedMaterial;
+                Assert.IsTrue(nextMesh != null);
+                Assert.IsTrue(nextMaterial != null);
                 Object.Destroy(go);
                 yield return null;
                 yield return null;

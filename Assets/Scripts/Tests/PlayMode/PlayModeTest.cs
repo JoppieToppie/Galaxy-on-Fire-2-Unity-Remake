@@ -19,6 +19,7 @@ namespace GoF2Remake.Tests
     {
         protected string Sandbox { get; private set; }
         protected static Database Db => Database.Shared;
+        float savedDifficulty;
         bool hadEnabledMods;
         string enabledMods;
 
@@ -33,6 +34,7 @@ namespace GoF2Remake.Tests
         [UnitySetUp]
         public IEnumerator EnterSandbox()
         {
+            savedDifficulty = Session.Difficulty;
             Sandbox = Path.Combine(Path.GetTempPath(), "GoF2PlayTests", Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(Sandbox);
             GamePaths.Override = Sandbox;
@@ -69,6 +71,7 @@ namespace GoF2Remake.Tests
             Multiplayer.NetGame.OnMainMenu();
             ResetModCaches();
             Session.ResetNewGame();
+            Session.Difficulty = savedDifficulty;
             GamePaths.Override = null;
             if (hadEnabledMods) PlayerPrefs.SetString("mods_enabled", enabledMods);
             else PlayerPrefs.DeleteKey("mods_enabled");
