@@ -280,9 +280,7 @@ namespace GoF2Remake.Modding
                 var old = ModManager.Find(manifest.id);
                 string folder = old != null ? ModManager.FolderOf(old) : ModManager.MainFolder;
                 Directory.CreateDirectory(folder);
-                string target = Path.Combine(folder, manifest.id + ".zip");
-                for (int i = 2; File.Exists(target) || Directory.Exists(target); i++)   // another file by that name (not a mod)
-                    target = Path.Combine(folder, $"{manifest.id}_{i}.zip");
+                string target = null;
                 string staged = Path.Combine(folder, "." + Guid.NewGuid().ToString("N") + ".tmp");
                 string backup = staged + ".old";
                 string location = old?.Source?.Location;
@@ -297,11 +295,22 @@ namespace GoF2Remake.Modding
                     File.Copy(picked, staged);
                     if (location != null)
                     {
+                        old.Release();
                         MoveOld(location, backup);
                     }
-                    try { File.Move(staged, target); }
+                    bool published = false;
+                    try
+                    {
+                        target = Path.Combine(folder, manifest.id + ".zip");
+                        for (int i = 2; File.Exists(target) || Directory.Exists(target); i++)
+                            target = Path.Combine(folder, $"{manifest.id}_{i}.zip");
+                        File.Move(staged, target);
+                        published = true;
+                        if (!ModManager.TryScan(manifest.id, target)) throw new IOException("Could not confirm installation of " + manifest.id);
+                    }
                     catch
                     {
+                        if (published) File.Delete(target);
                         if (location != null) MoveOld(backup, location);
                         throw;
                     }
@@ -318,7 +327,6 @@ namespace GoF2Remake.Modding
                     catch (Exception ex) { Debug.LogWarning($"Mods: retained backup {backup}: {ex.Message}"); }
                 }
                 Debug.Log($"Mods: imported \"{manifest.id}\" {manifest.version} from {originalName} to {target}");
-                ModManager.Scan();
                 return target;
             }
             catch (Exception e)
@@ -350,15 +358,17 @@ namespace GoF2Remake.Modding
                 if (Directory.Exists(location)) Directory.Delete(location, true);
                 else if (File.Exists(location)) File.Delete(location);
                 Debug.Log($"Mods: deleted \"{mod.Id}\" ({location})");
+                if (!ModManager.TryScan()) { error = "Deleted, but the mods list could not be refreshed."; return false; }
                 return true;
             }
             catch (Exception e)
             {
+                ModManager.Scan();
                 error = e.Message;
                 Debug.LogWarning($"Mods: can't delete {location}: {e.Message}");
                 return false;
             }
-            finally { ModManager.Scan(); }
+
         }
     }
 }

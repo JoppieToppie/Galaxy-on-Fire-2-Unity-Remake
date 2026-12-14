@@ -181,6 +181,15 @@ namespace GoF2Remake.Tests
                 c.dependencyVersions["b"] = "2";
                 CollectionAssert.AreEqual(new[] { b, c }, ModCatalog.Needed(a, out missing));
                 Assert.IsEmpty(missing);
+
+                a.dependencies.Clear();
+                a.dependencies.Add("b");
+                Installed("b").Manifest.dependencies.Clear();
+                Installed("b").Manifest.dependencies.Add("c");
+                Installed("b").Manifest.dependencyVersions["c"] = "2";
+                c.version = "2";
+                CollectionAssert.AreEqual(new[] { b }, ModCatalog.Needed(a, out missing));
+                Assert.IsEmpty(missing);
             }
             finally { property.SetValue(null, old); }
         }
@@ -287,6 +296,10 @@ namespace GoF2Remake.Tests
         {
             var mod = Open(WriteMod("test", "test", "1", "", ("A/B.png", "data")));
             Assert.IsTrue(File.Exists(mod.LocalFile("a/b.png")));
+            string added = Path.Combine(mod.Source.Location, "added.wav");
+            File.WriteAllText(added, "new");
+            Assert.AreEqual(added, mod.LocalFile("added.wav"));
+            Assert.IsNull(mod.LocalFile("../added.wav"));
             var other = new ModInfo(new ModManifest { id = "test", version = "1", disableStationFacilities = true }, mod.Source);
             Assert.AreNotEqual(mod.NetHash, other.NetHash);
             string zip = WriteZip(Path.Combine(ModsFolder, "mod.zip"), false,
@@ -310,6 +323,19 @@ namespace GoF2Remake.Tests
             Assert.Throws<ModJsonException>(() => ModJson.Strings(JObject.Parse("{'d':{}}"), "d"));
             CollectionAssert.AreEqual(new[] { "a" }, ModJson.Strings(JObject.Parse("{'d':'a'}"), "d"));
             Assert.AreEqual(1, ModJumpFx.HullAfterFailure(100, 100, 1, 0));
+        }
+
+        [Test]
+        public void ReplacingCanonicalArchiveKeepsDiscoveryPriority()
+        {
+            string target = Path.Combine(ModsFolder, "test.zip");
+            WriteZip(target, false, ("mod.json", Bytes(Manifest("test", "1"))));
+            WriteZip(Path.Combine(ModsFolder, "test0.zip"), false, ("mod.json", Bytes(Manifest("test", "2"))));
+            ModManager.Scan();
+            string picked = WriteZip(Path.Combine(Sandbox, "incoming.zip"), false, ("mod.json", Bytes(Manifest("test", "3"))));
+            var manifest = new ModManifest { id = "test", version = "3" };
+            Assert.AreEqual(target, ModImport.Install(picked, "incoming.zip", manifest, out var error), error);
+            Assert.AreEqual("3", ModManager.Find("test").Version);
         }
 
         [Test]

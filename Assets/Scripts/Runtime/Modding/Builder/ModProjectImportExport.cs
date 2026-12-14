@@ -139,6 +139,11 @@ namespace GoF2Remake.Modding
                     }
                     target = Path.Combine(folder, ZipName(folder));
                     File.Move(tmp, target);
+                    if (!ModManager.TryScan(Id, target))
+                    {
+                        File.Delete(target);
+                        throw new IOException("Could not confirm export of " + Id);
+                    }
                 }
                 catch
                 {
@@ -155,7 +160,6 @@ namespace GoF2Remake.Modding
                     catch (Exception e) { Debug.LogWarning(e.Message); }
                 Debug.Log($"Mod Builder: exported {Id} to {target}");
                 if (wasOn) ModManager.SetEnabled(old.Id, false);
-                ModManager.Scan();
                 if (wasOn) ModManager.SetEnabled(Id, true);
                 return target;
             }

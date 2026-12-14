@@ -82,7 +82,7 @@ namespace GoF2Remake.Modding
 
         /// <summary>Decodes the PNG in the background (ModMaterials' cache).</summary>
         public static Task Preload(string name) =>
-            Split(name, out var mod, out var path) ? ModMaterials.PreloadTexture(mod, path, false) : Task.CompletedTask;
+            Split(name, out var mod, out var path) ? ModMaterials.PreloadTexture(mod, path, false, wrap: TextureWrapMode.Clamp) : Task.CompletedTask;
 
         /// <summary>The texture of a "mod:" name (a skybox image; null: unreadable), decoded on first use when Preload hasn't.</summary>
         public static Texture2D Texture(string name) => Split(name, out var mod, out var path) ? ModMaterials.Texture(mod, path, false) : null;

@@ -281,10 +281,10 @@ namespace GoF2Remake.Modding
             }
             m.SetFloat("_Smoothness", e.smoothness);
             Es2Layers(mod, e, m);
-            ChorusLayers(mod, e, m);
+            bool chorusActive = ChorusLayers(mod, e, m);
             HitFlash(e, m, GlowWave(mod, e, m));
             LavaFlow(mod, e, m);
-            if (e.chorus == null || !e.chorus.On)
+            if (!chorusActive)
             {
                 var em = Texture(mod, e.emission, false);
                 bool emColor = e.emissionColor != null && e.emissionColor.Length >= 3;

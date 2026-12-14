@@ -348,9 +348,14 @@ namespace GoF2Remake.Modding
                 if (p["keys"] is JObject keys)
                     foreach (var kv in keys)
                     {
-                        var list = (JArray)kv.Value;
+                        if (!(kv.Value is JArray list)) throw new ModJsonException($"{where}: invalid keyframes for {kv.Key}");
                         var tt = new float[list.Count]; var vv = new float[list.Count];
-                        for (int i = 0; i < list.Count; i++) { tt[i] = (float)list[i][0]; vv[i] = (float)list[i][1]; last = Mathf.Max(last, tt[i]); }
+                        for (int i = 0; i < list.Count; i++)
+                        {
+                            if (!(list[i] is JArray pair) || pair.Count < 2)
+                                throw new ModJsonException($"{where}: invalid keyframe {i} for {kv.Key}");
+                            tt[i] = (float)pair[0]; vv[i] = (float)pair[1]; last = Mathf.Max(last, tt[i]);
+                        }
                         part.keys[kv.Key] = (tt, vv);
                     }
                 if (p["base"] is JObject b && b.HasValues)

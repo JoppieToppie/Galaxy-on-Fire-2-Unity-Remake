@@ -183,7 +183,7 @@ namespace GoF2Remake.Modding
             foreach (var d in All().ToList())
             {
                 loading++;
-                try { await ModMaterials.PreloadTexture(d.mod, d.portrait, false); }
+                try { await ModMaterials.PreloadTexture(d.mod, d.portrait, false, wrap: TextureWrapMode.Clamp); }
                 catch (Exception e) { if (!ModFileException.IsFileError(e)) Debug.LogException(e); else Debug.LogWarning($"Mods: {d.mod.Id}: {e.Message}"); }
                 finally { loading--; }
             }

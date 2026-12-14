@@ -237,11 +237,11 @@ namespace GoF2Remake.Modding
                         { Warn(d, $"\"ship\": {d.shipRef} is no ship"); continue; }
                         d.product = ModContent.ItemIndexOf(d.DeedKey);
                         product = db.Item(d.product);
-                        if (product == null) { Warn(d, "its blueprint item wasn't made (a mod numbering problem)"); continue; }
+                        if (product == null || ModContent.IsMissingItem(d.product)) { Warn(d, "its blueprint item wasn't made (a mod numbering problem)"); continue; }
                     }
                     else
                     {
-                        if (!ModContent.TryResolveItem(d.itemRef, out d.product) || db.Item(d.product) == null)
+                        if (!ModContent.TryResolveItem(d.itemRef, out d.product) || db.Item(d.product) == null || ModContent.IsMissingItem(d.product))
                         { Warn(d, $"\"item\": {d.itemRef} is no item"); continue; }
                         product = db.Item(d.product);
                     }
@@ -250,7 +250,7 @@ namespace GoF2Remake.Modding
                     var parts = new List<BlueprintPart>();
                     foreach (var (item, amount) in d.ingredients)
                     {
-                        if (!ModContent.TryResolveItem(item, out int ii) || db.Item(ii) == null) { parts = null; Warn(d, $"ingredient {item} is no item"); break; }
+                        if (!ModContent.TryResolveItem(item, out int ii) || db.Item(ii) == null || ModContent.IsMissingItem(ii)) { parts = null; Warn(d, $"ingredient {item} is no item"); break; }
                         parts.Add(new BlueprintPart { item = ii, name = db.Item(ii).name, amount = amount });
                     }
                     if (parts == null) continue;

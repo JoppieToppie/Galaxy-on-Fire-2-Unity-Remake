@@ -118,7 +118,9 @@ namespace GoF2Remake.Modding
             : Installed.FirstOrDefault(m => string.Equals(m.Id, id, StringComparison.OrdinalIgnoreCase));
 
         /// <summary>Reads the Mods folders again (the browser's Refresh, entering the main menu).</summary>
-        public static void Scan()
+        public static void Scan() => TryScan();
+
+        internal static bool TryScan(string expectedId = null, string expectedPath = null)
         {
             var previous = installed;
             var next = new List<ModInfo>();
@@ -139,7 +141,7 @@ namespace GoF2Remake.Modding
                     catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
                     {
                         Debug.LogWarning($"Mods: cannot list {folder}: {e.Message}");
-                        if (previous != null) throw;
+                        if (previous != null || expectedId != null) throw;
                         continue;
                     }
                     foreach (var path in entries)
@@ -157,6 +159,12 @@ namespace GoF2Remake.Modding
                         next.Add(info);
                     }
                 }
+                if (expectedId != null)
+                {
+                    var found = next.FirstOrDefault(m => m.Manifest != null && string.Equals(m.Id, expectedId, StringComparison.OrdinalIgnoreCase));
+                    if (found == null || !string.Equals(Path.GetFullPath(found.Source.Location), Path.GetFullPath(expectedPath), StringComparison.Ordinal))
+                        throw new IOException("The installed archive was not selected for " + expectedId);
+                }
                 installed = next;
                 ModContent.ClearParsed();
                 foreach (var m in installed) if (!m.Broken) ModContent.Parse(m);   // a broken content file shows in the browser
@@ -164,17 +172,35 @@ namespace GoF2Remake.Modding
             }
             catch (Exception e)
             {
-                installed = previous ?? new List<ModInfo>();
+                // The Android mirror may already have changed in place. Never publish its old
+                // manifest with the new files, or a source a caller closed before mutation.
+                installed = new List<ModInfo>();
+                if (previous != null) foreach (var m in previous)
+                {
+                    if (m.Released) continue;
+                    if (FromPickedFolder(m)) m.Release();
+                    else installed.Add(m);
+                }
                 foreach (var m in next) m.Release();
                 ModContent.ClearParsed();
                 Debug.LogWarning($"Mods: refresh failed: {e.Message}");
-                return;
+                return false;
             }
-            finally { Invalidate(); }
-            if (previous != null) foreach (var m in previous) m.Release();
-            Data.GameHooks.ModsScanned?.Invoke(installed.Where(m => m.Manifest != null).Select(m => m.Id));   // removed mods' hangar shadows
-            ModTextureCache.PruneCache(installed.Where(m => m.Manifest != null).Select(m => m.Id));   // and their cached textures
-            Debug.Log($"Mods: {installed.Count} installed ({string.Join(", ", installed.Select(m => m.Id + (IsEnabled(m.Id) ? " on" : "")))})");
+            finally
+            {
+                try { Invalidate(); }
+                catch (Exception e) { Debug.LogException(e); }
+            }
+            // Discovery committed. A cache or observer failure must not roll back the files beneath it.
+            try
+            {
+                if (previous != null) foreach (var m in previous) m.Release();
+                Data.GameHooks.ModsScanned?.Invoke(installed.Where(m => m.Manifest != null).Select(m => m.Id));   // removed mods' hangar shadows
+                ModTextureCache.PruneCache(installed.Where(m => m.Manifest != null).Select(m => m.Id));   // and their cached textures
+                Debug.Log($"Mods: {installed.Count} installed ({string.Join(", ", installed.Select(m => m.Id + (IsEnabled(m.Id) ? " on" : "")))})");
+            }
+            catch (Exception e) { Debug.LogException(e); }
+            return true;
         }
 
         static List<string> EnabledIds
@@ -237,6 +263,7 @@ namespace GoF2Remake.Modding
             var ids = EnabledIds;
             installed = installed
                 .OrderBy(m => { int i = ids.FindIndex(x => string.Equals(x, m.Id, StringComparison.OrdinalIgnoreCase)); return i < 0 ? int.MaxValue : i; })
+                .ThenBy(m => m.Broken)
                 .ThenBy(m => m.Name, StringComparer.OrdinalIgnoreCase).ToList();
         }
 
@@ -366,22 +393,24 @@ namespace GoF2Remake.Modding
             // Dependencies first, else the player's order.
             var order = new List<ModInfo>();
             var visiting = new HashSet<ModInfo>();
-            var rejected = new HashSet<ModInfo>();
+            var heights = new Dictionary<ModInfo, int>();
             bool Visit(ModInfo m, int depth)
             {
-                if (order.Contains(m)) return true;
-                if (depth > 128 || rejected.Contains(m) || !visiting.Add(m)) return false;
+                if (heights.TryGetValue(m, out int height)) return depth + height <= 128;
+                if (depth > 128 || !visiting.Add(m)) return false;
+                height = 0;
                 foreach (var d in m.Manifest.dependencies)
                 {
                     var dm = wanted.Find(w => string.Equals(w.Id, d, StringComparison.OrdinalIgnoreCase));
                     if (dm == null || !Visit(dm, depth + 1))
                     {
                         visiting.Remove(m);
-                        rejected.Add(m);
                         return false;
                     }
+                    height = Math.Max(height, 1 + heights[dm]);
                 }
                 visiting.Remove(m);
+                heights[m] = height;
                 order.Add(m);
                 return true;
             }

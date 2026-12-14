@@ -13,6 +13,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
@@ -269,17 +270,26 @@ namespace GoF2Remake.Modding
                     if (!missing.Contains(d)) result.Add(c);
                 }
             }
-            // Only requirements from the selected manifests survive to the next pass.
-            for (int pass = 0; ; pass++)
+            // If an upgrade removes the very edge that forced it, keep that choice when
+            // the plans alternate. Walk still emits only dependencies reachable from e.
+            var plans = new HashSet<string>();
+            var pinned = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for (;;)
             {
                 requiredUpgrades.Clear();
                 seen.Clear();
                 result.Clear();
                 missing.Clear();
                 Walk(e.dependencies, e.dependencyVersions);
+                requiredUpgrades.UnionWith(pinned);
                 if (upgrades.SetEquals(requiredUpgrades)) break;
-                // A cycle can alternate between installed and catalog manifests.
-                if (pass >= Mods.Count + 1) { missing.Add(e.id); break; }
+                if (!plans.Add(string.Join(",", upgrades.OrderBy(x => x, StringComparer.OrdinalIgnoreCase))))
+                {
+                    pinned.UnionWith(upgrades);
+                    pinned.UnionWith(requiredUpgrades);
+                    requiredUpgrades.UnionWith(pinned);
+                    plans.Clear();
+                }
                 (upgrades, requiredUpgrades) = (requiredUpgrades, upgrades);
             }
             notInCatalog = missing;

@@ -152,7 +152,7 @@ namespace GoF2Remake.Modding
             try
             {
                 if (string.IsNullOrEmpty(file) || System.IO.Path.IsPathRooted(file) || file.StartsWith("\\", StringComparison.Ordinal)) return null;
-                file = Source.Resolve(file);
+                file = Source.Resolve(file) ?? (Source is FolderSource ? ModSource.Normalise(file) : null);
                 if (file == null || file.Contains(':') || Array.IndexOf(file.Split('/'), "..") >= 0) return null;
                 string root = Source.Location;
                 if (!(Source is FolderSource))
@@ -163,7 +163,7 @@ namespace GoF2Remake.Modding
                 root = System.IO.Path.GetFullPath(root).TrimEnd(System.IO.Path.DirectorySeparatorChar) + System.IO.Path.DirectorySeparatorChar;
                 string path = System.IO.Path.GetFullPath(System.IO.Path.Combine(root, file));
                 if (!path.StartsWith(root, StringComparison.Ordinal)) return null;
-                if (Source is FolderSource) return path;
+                if (Source is FolderSource) return System.IO.File.Exists(path) ? path : null;
                 if (!System.IO.File.Exists(path))
                 {
                     var bytes = Source.ReadBytes(file);
@@ -205,8 +205,11 @@ namespace GoF2Remake.Modding
         // Application.temporaryCachePath may only be read on the main thread: taken when the mod is made.
         readonly string cacheRoot = Application.temporaryCachePath;
 
+        internal bool Released { get; private set; }
+
         public void Release()
         {
+            Released = true;
             if (preview != null) UnityEngine.Object.Destroy(preview);
             preview = null;
             Source?.Dispose();
