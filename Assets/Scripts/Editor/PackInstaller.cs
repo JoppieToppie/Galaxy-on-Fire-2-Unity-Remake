@@ -32,6 +32,13 @@ namespace GoF2Remake.EditorTools
             };
         }
 
+        static string AssetDestination(string root, string entry)
+        {
+            string assets = Path.GetFullPath(Path.Combine(root, "Assets")) + Path.DirectorySeparatorChar;
+            string path = Path.GetFullPath(Path.Combine(root, entry));
+            return path.StartsWith(assets, StringComparison.Ordinal) ? path : null;
+        }
+
         static bool PartsComplete(out string[] parts)
         {
             parts = new string[0];
@@ -79,8 +86,8 @@ namespace GoF2Remake.EditorTools
                     {
                         if (n++ % 50 == 0)
                             EditorUtility.DisplayProgressBar("GoF2 asset pack", "Extracting " + e.FullName, 0.3f + 0.7f * n / total);
-                        var dest = Path.GetFullPath(Path.Combine(root, e.FullName));
-                        if (!dest.StartsWith(root, StringComparison.OrdinalIgnoreCase)) continue;   // safety
+                        var dest = AssetDestination(root, e.FullName);
+                        if (dest == null) continue;
                         if (e.FullName.EndsWith("/")) { Directory.CreateDirectory(dest); continue; }
                         Directory.CreateDirectory(Path.GetDirectoryName(dest));
                         using (var src = e.Open())

@@ -49,7 +49,7 @@ namespace GoF2Remake.EditorTools
             foreach (string key in Settings)
             {
                 // Windows "set KEY=value" (the rest of the line); Linux "KEY=value  # comment" (a word or a quoted string).
-                string pattern = windows ? $"(?m)^(set {key}=)(.*)$" : $"(?m)^({key}=)(\"[^\"]*\"|\\S*)";
+                string pattern = windows ? $"(?m)^(set {key}=)(.*)$" : $"(?m)^({key}=)(\"(?:[^\"\\\\\r\n]|\\\\.)*\"|'[^'\r\n]*'|\\S*)";
                 var had = Regex.Match(old, pattern);
                 if (had.Success) text = Regex.Replace(text, pattern, m => m.Groups[1].Value + had.Groups[2].Value);
             }

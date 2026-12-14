@@ -34,13 +34,18 @@ namespace GoF2Remake.EditorTools
         static readonly string[] NetworkPackages = { "com.unity.netcode.gameobjects", "com.unity.transport", "com.unity.services.multiplayer" };
 
         /// <summary>"name version" per multiplayer package, as resolved in the lock file ("name ?" when it isn't there).</summary>
-        static string PackageVersions()
+        static string PackageVersions(string packagesDir, List<string> files)
         {
-            string lockText = File.Exists("Packages/packages-lock.json") ? File.ReadAllText("Packages/packages-lock.json") : "";
+            string path = Path.Combine(packagesDir, "packages-lock.json");
+            string lockText = File.Exists(path) ? File.ReadAllText(path) : "";
             var sb = new StringBuilder();
             foreach (var name in NetworkPackages)
             {
                 var m = Regex.Match(lockText, "\"" + Regex.Escape(name) + @"""\s*:\s*\{\s*""version""\s*:\s*""([^""]*)""");
+                string runtime = Path.Combine(packagesDir, name, "Runtime");
+                if (m.Groups[1].Value.StartsWith("file:", StringComparison.Ordinal) && Directory.Exists(runtime))
+                    foreach (var file in Directory.GetFiles(runtime, "*.cs", SearchOption.AllDirectories))
+                        files.Add(file.Replace('\\', '/'));
                 sb.Append(name).Append(' ').Append(m.Success ? m.Groups[1].Value : "?").Append('\n');
             }
             return sb.ToString();
@@ -52,10 +57,16 @@ namespace GoF2Remake.EditorTools
             foreach (var (folder, pattern) in Inputs)
                 if (Directory.Exists(folder))
                     foreach (var f in Directory.GetFiles(folder, pattern, SearchOption.AllDirectories)) files.Add(f.Replace('\\', '/'));
+            return ComputeFor("Packages", files);
+        }
+
+        static string ComputeFor(string packagesDir, List<string> files)
+        {
+            string versions = PackageVersions(packagesDir, files);
             files.Sort(StringComparer.Ordinal);
             using (var sha = SHA256.Create())
             {
-                byte[] packages = Encoding.UTF8.GetBytes(PackageVersions());
+                byte[] packages = Encoding.UTF8.GetBytes(versions);
                 sha.TransformBlock(packages, 0, packages.Length, null, 0);
                 foreach (var f in files)
                 {

@@ -41,9 +41,16 @@ namespace GoF2Remake.EditorTools
                 string p = Path.Combine(AtlasDir, name);
                 if (!File.Exists(p)) { Debug.LogWarning($"GoF2: atlas {name} missing"); return atlases[name] = null; }
                 var t = new Texture2D(2, 2, TextureFormat.RGBA32, false);
-                t.LoadImage(File.ReadAllBytes(p));
-                px = new Pixels { data = t.GetPixels32(), width = t.width, height = t.height };
-                Object.DestroyImmediate(t);
+                try
+                {
+                    if (!t.LoadImage(File.ReadAllBytes(p)))
+                    {
+                        Debug.LogError($"GoF2: atlas {name} could not be decoded");
+                        return atlases[name] = null;
+                    }
+                    px = new Pixels { data = t.GetPixels32(), width = t.width, height = t.height };
+                }
+                finally { Object.DestroyImmediate(t); }
                 return atlases[name] = px;
             }
 
@@ -58,7 +65,12 @@ namespace GoF2Remake.EditorTools
                     var icon = Atlas(e.atlas);
                     if (icon == null) continue;
                     var canvas = new Color32[PadW * PadH];
-                    if (frames.TryGetValue(e.frameImageId, out var f) && Atlas(f.atlas) != null) Blend(canvas, Atlas(f.atlas), f.rect);
+                    if (frames.TryGetValue(e.frameImageId, out var f))
+                    {
+                        var frame = Atlas(f.atlas);
+                        if (frame == null) continue;
+                        Blend(canvas, frame, f.rect);
+                    }
                     Blend(canvas, icon, e.rect);
                     var o = new Texture2D(PadW, PadH, TextureFormat.RGBA32, false);
                     o.SetPixels32(canvas);

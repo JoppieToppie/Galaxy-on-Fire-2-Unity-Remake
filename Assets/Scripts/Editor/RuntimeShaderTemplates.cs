@@ -22,9 +22,11 @@ namespace GoF2Remake.EditorTools
         public const string Dir = "Assets/Resources/" + OriginalContent.TemplateFolder;
 
         [MenuItem("GoF2/Build/Runtime Shader Templates", priority = 231)]
-        public static void Build()
+        static void BuildMenu() => Build();
+
+        public static bool Build()
         {
-            if (!GameContent.Installed) { Debug.LogError("GoF2: Runtime Shader Templates needs a converted copy (GOF2_ORIGINAL_CACHE, or the data folder's Original)"); return; }
+            if (!GameContent.Installed) { Debug.LogError("GoF2: Runtime Shader Templates needs a converted copy (GOF2_ORIGINAL_CACHE, or the data folder's Original)"); return false; }
             var byKey = new SortedDictionary<string, Material>(System.StringComparer.Ordinal);
             foreach (var m in OriginalContent.EveryMaterial())
             {
@@ -51,6 +53,7 @@ namespace GoF2Remake.EditorTools
                 if (!keep.Contains(f.Replace('\\', '/'))) AssetDatabase.DeleteAsset(f.Replace('\\', '/'));
             AssetDatabase.SaveAssets();
             Debug.Log($"GoF2: {byKey.Count} runtime shader templates in {Dir}");
+            return true;
         }
 
         static Texture2D White => Placeholder("placeholder_white", new Color32(255, 255, 255, 255));
@@ -81,8 +84,7 @@ namespace GoF2Remake.EditorTools
         /// <summary>Batch mode: -executeMethod GoF2Remake.EditorTools.RuntimeShaderTemplates.BuildAndQuit</summary>
         public static void BuildAndQuit()
         {
-            Build();
-            EditorApplication.Exit(0);
+            EditorApplication.Exit(Build() ? 0 : 1);
         }
     }
 }

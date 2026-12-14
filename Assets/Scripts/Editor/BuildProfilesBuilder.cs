@@ -44,13 +44,17 @@ namespace GoF2Remake.EditorTools
             foreach (var p in Profiles)
             {
                 string path = Folder + p.name + ".asset";
-                if (BuildProfile.GetActiveBuildProfile() == AssetDatabase.LoadAssetAtPath<BuildProfile>(path))
+                var existing = AssetDatabase.LoadAssetAtPath<BuildProfile>(path);
+                if (existing != null && BuildProfile.GetActiveBuildProfile() == existing)
                 {
                     Debug.LogWarning($"GoF2: {p.name} is the active profile, left as it is");
                     continue;
                 }
-                AssetDatabase.DeleteAsset(path);
-                if (!AssetDatabase.CopyAsset(Folder + p.from + ".asset", path))
+                string source = Folder + p.from + ".asset";
+                if (AssetDatabase.LoadAssetAtPath<BuildProfile>(source) == null)
+                    throw new InvalidOperationException($"Missing source profile {p.from}");
+                if (existing != null) AssetDatabase.DeleteAsset(path);
+                if (!AssetDatabase.CopyAsset(source, path))
                     throw new InvalidOperationException($"No build profile {p.from} to copy");
                 var profile = AssetDatabase.LoadAssetAtPath<BuildProfile>(path);
                 Call(typeof(BuildProfile), profile, "CreatePlayerSettingsFromGlobal");

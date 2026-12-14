@@ -29,13 +29,14 @@ namespace GoF2Remake.EditorTools
         [MenuItem("GoF2/Scenes/Station Scene", priority = 102)]
         public static void Build()
         {
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             try { BuildScene(); }
             catch (System.Exception e) { Debug.LogException(e); }
         }
 
         static void BuildScene()
         {
-            if (!File.Exists($"{SkyboxBaker.SpaceSkyDir}/nebula_018.png")) SkyboxBaker.BakeSpaceSkies();
+            if (!SkyboxBaker.SkiesComplete()) SkyboxBaker.BakeSpaceSkies();
             if (!File.Exists($"{ItemIconBuilder.OutDir}/item_232.png")) ItemIconBuilder.Build();
             if (!StarMapBuilder.Exists) StarMapBuilder.Build();
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -113,7 +114,7 @@ namespace GoF2Remake.EditorTools
             es.AddComponent<InputSystemUIInputModule>();
 
             RenderSettings.skybox = AssetDatabase.LoadAssetAtPath<Material>($"{SkyboxBaker.SpaceSkyDir}/SpaceSky.mat");
-            EditorSceneManager.SaveScene(scene, ScenePath);
+            if (!EditorSceneManager.SaveScene(scene, ScenePath)) { Debug.LogError($"GoF2: could not save {ScenePath}"); return; }
 
             var list = EditorBuildSettings.scenes.Where(s => s.path != ScenePath).ToList();
             int space = list.FindIndex(s => s.path == SpaceSceneBuilder.ScenePath);

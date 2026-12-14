@@ -90,13 +90,14 @@ namespace GoF2Remake.EditorTools
                     if (EditorUtility.DisplayCancelableProgressBar("GoF2", "Generated LODs: reading " + meshes[keys[i]].name, 0.2f + 0.2f * i / keys.Count)) return;
                     captured[i] = LodMeshes.Capture(meshes[keys[i]]);
                 }
-                var tasks = captured.Select((c, i) => { int min = minimum[keys[i]]; return Task.Run(() => LodMeshes.Simplify(c, min)); }).ToArray();
+                using var cancellation = new System.Threading.CancellationTokenSource();
+                var tasks = captured.Select((c, i) => { int min = minimum[keys[i]]; return Task.Run(() => LodMeshes.Simplify(c, min), cancellation.Token); }).ToArray();
                 while (!Task.WaitAll(tasks, 250))
                 {
                     int done = tasks.Count(t => t.IsCompleted);
                     if (EditorUtility.DisplayCancelableProgressBar("GoF2", $"Generated LODs: cutting {done} / {tasks.Length}", 0.4f + 0.6f * done / Mathf.Max(1, tasks.Length)))
                     {
-                        Task.WaitAll(tasks);
+                        cancellation.Cancel();
                         return;
                     }
                 }
@@ -104,30 +105,37 @@ namespace GoF2Remake.EditorTools
                 long before = 0, level1 = 0, level2 = 0;
                 int written = 0, noGain = 0;
                 var lines = new List<string>();
-                using (var w = new BinaryWriter(File.Create(OutPath)))
+                string temp = OutPath + ".tmp";
+                try
                 {
-                    w.Write(GameLods.Magic);
-                    w.Write(GameLods.Version);
-                    long countAt = w.BaseStream.Position;
-                    w.Write(0);
-                    for (int i = 0; i < keys.Count; i++)
+                    using (var w = new BinaryWriter(File.Create(temp)))
                     {
-                        var levels = tasks[i].Result;
-                        int tris = LodMeshes.Triangles(meshes[keys[i]]);
-                        if (levels.Length == 0) { noGain++; lines.Add($"  {meshes[keys[i]].name}: {tris} triangles, no level (the seams hold it)"); continue; }
-                        w.Write(keys[i]);
-                        using var payload = new MemoryStream();
-                        using (var pw = new BinaryWriter(payload, System.Text.Encoding.UTF8, true)) LodMeshes.Write(pw, levels);
-                        w.Write((int)payload.Length);
-                        w.Write(payload.GetBuffer(), 0, (int)payload.Length);
-                        written++;
-                        int t1 = levels[0].Sum(s => s.Length) / 3, t2 = levels.Length > 1 ? levels[1].Sum(s => s.Length) / 3 : t1;
-                        before += tris; level1 += t1; level2 += t2;
-                        lines.Add($"  {meshes[keys[i]].name}: {tris} -> {t1}" + (levels.Length > 1 ? $" -> {t2}" : ""));
+                        w.Write(GameLods.Magic);
+                        w.Write(GameLods.Version);
+                        long countAt = w.BaseStream.Position;
+                        w.Write(0);
+                        for (int i = 0; i < keys.Count; i++)
+                        {
+                            var levels = tasks[i].Result;
+                            int tris = LodMeshes.Triangles(meshes[keys[i]]);
+                            if (levels.Length == 0) { noGain++; lines.Add($"  {meshes[keys[i]].name}: {tris} triangles, no level (the seams hold it)"); continue; }
+                            w.Write(keys[i]);
+                            using var payload = new MemoryStream();
+                            using (var pw = new BinaryWriter(payload, System.Text.Encoding.UTF8, true)) LodMeshes.Write(pw, levels);
+                            w.Write((int)payload.Length);
+                            w.Write(payload.GetBuffer(), 0, (int)payload.Length);
+                            written++;
+                            int t1 = levels[0].Sum(s => s.Length) / 3, t2 = levels.Length > 1 ? levels[1].Sum(s => s.Length) / 3 : t1;
+                            before += tris; level1 += t1; level2 += t2;
+                            lines.Add($"  {meshes[keys[i]].name}: {tris} -> {t1}" + (levels.Length > 1 ? $" -> {t2}" : ""));
+                        }
+                        w.BaseStream.Position = countAt;
+                        w.Write(written);
                     }
-                    w.BaseStream.Position = countAt;
-                    w.Write(written);
+                    if (File.Exists(OutPath)) File.Replace(temp, OutPath, null);
+                    else File.Move(temp, OutPath);
                 }
+                finally { File.Delete(temp); }
                 AssetDatabase.ImportAsset(OutPath);
                 Debug.Log($"GoF2: Generated LODs: {written} meshes of {objects} objects with levels in {OutPath} ({new FileInfo(OutPath).Length / 1024} KB); "
                           + $"{original} objects have the original's LOD meshes ({copied} of them copies of LOD 0, cut here), {noGain} meshes gained too little. Triangles: {before} -> {level1} (level 1) -> {level2} (level 2).\n"

@@ -40,6 +40,7 @@ namespace GoF2Remake.EditorTools
         public static void Build()
         {
             var table = WeaponBuilder.LoadEventTable();
+            if (table == null) return;
             var asset = AssetDatabase.LoadAssetAtPath<EventAudio>(AssetPath);
             if (asset == null)
             {

@@ -21,13 +21,13 @@ namespace GoF2Remake.EditorTools
 
         public void OnPreprocessBuild(BuildReport report)
         {
-            int copied = Copy();
-            UnityEngine.Debug.Log($"GoF2: {copied} modding guide file(s) into the build");
             EditorApplication.delayCall += () =>
             {
                 AssetDatabase.DeleteAsset(Folder);
                 AssetDatabase.SaveAssets();
             };
+            int copied = Copy();
+            UnityEngine.Debug.Log($"GoF2: {copied} modding guide file(s) into the build");
         }
 
         /// <summary>Copies the guide's files into the Resources folder and imports them; the count copied.</summary>

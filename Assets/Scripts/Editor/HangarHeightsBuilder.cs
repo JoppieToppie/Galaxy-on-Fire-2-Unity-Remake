@@ -54,7 +54,7 @@ namespace GoF2Remake.EditorTools
                 {
                     if (StationTables.HangarRoom[h] == null) continue;
                     var room = Spawn(db, StationTables.HangarRoom[h], OrbitLayout.RotationToUnity(new Vector3(0f, Mathf.PI, 0f)), scene);
-                    if (room == null) continue;
+                    if (room == null) { Debug.LogError($"GoF2: missing hangar {StationTables.HangarRoom[h]}"); return; }
                     foreach (var mf in room.GetComponentsInChildren<MeshFilter>())
                     {
                         // The "_alpha" layers are solid too (the Midorian pad rims), and so are the "_alpha_add" ones (the
@@ -125,7 +125,7 @@ namespace GoF2Remake.EditorTools
             var entry = db.ShipAssembly(ship);
             if (entry == null) return null;
             var go = Spawn(db, entry.name, Quaternion.identity, scene);
-            if (go == null) return null;
+            if (go == null) throw new System.InvalidOperationException($"GoF2: missing ship {entry.name}");
             var asm = go.GetComponent<AssembledObject>();
             if (asm != null)
             {

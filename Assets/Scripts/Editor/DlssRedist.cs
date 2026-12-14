@@ -25,10 +25,15 @@ namespace GoF2Remake.EditorTools
             if (report.summary.result == BuildResult.Failed || report.summary.result == BuildResult.Cancelled) return;
             string folder = Path.GetDirectoryName(report.summary.outputPath);
             if (string.IsNullOrEmpty(folder)) return;
+            ReplaceDlss(folder);
             CopyPictureFilters(report.summary.outputPath);
             CopyXess(report.summary.outputPath);
             CopyFsrFrameGeneration(report.summary.outputPath);
             CopyNeural(report.summary.outputPath);
+        }
+
+        static void ReplaceDlss(string folder)
+        {
             string built = Path.Combine(folder, "nvngx_dlss.dll");
             if (!File.Exists(Source) || !File.Exists(built)) return;
             Version ours = VersionOf(Source), theirs = VersionOf(built);

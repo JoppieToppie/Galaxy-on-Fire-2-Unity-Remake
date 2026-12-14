@@ -225,9 +225,12 @@ namespace GoF2Remake.EditorTools
                 options = BuildOptions.None,
             };
             BuildSummary s;
-            ServerAudioStrip.Strip();
-            ServerAudioStrip.Active = true;
-            try { s = BuildPipeline.BuildPlayer(options).summary; }
+            try
+            {
+                ServerAudioStrip.Strip();
+                ServerAudioStrip.Active = true;
+                s = BuildPipeline.BuildPlayer(options).summary;
+            }
             finally
             {
                 ServerAudioStrip.Active = false;
@@ -275,17 +278,18 @@ namespace GoF2Remake.EditorTools
         {
             Directory.CreateDirectory(Path.GetDirectoryName(zipPath));
             if (File.Exists(zipPath)) File.Delete(zipPath);
-            var archive = ZipFile.Open(zipPath, ZipArchiveMode.Create);
-            foreach (string file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
+            using (var archive = ZipFile.Open(zipPath, ZipArchiveMode.Create))
             {
-                string rel = Path.GetRelativePath(folder, file).Replace('\\', '/');
-                if (rel.Contains("_BackUpThisFolder_ButDontShipItWithYourGame") || rel.Contains("_DoNotShip")) continue;
-                var entry = archive.CreateEntryFromFile(file, top + "/" + rel, System.IO.Compression.CompressionLevel.Optimal);
-                if (!unix) continue;
-                bool exec = rel.EndsWith(".x86_64") || rel.EndsWith(".so") || rel.EndsWith(".sh");
-                entry.ExternalAttributes = (exec ? 0x81ED : 0x81A4) << 16;   // S_IFREG | 0755 / 0644
+                foreach (string file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
+                {
+                    string rel = Path.GetRelativePath(folder, file).Replace('\\', '/');
+                    if (rel.Contains("_BackUpThisFolder_ButDontShipItWithYourGame") || rel.Contains("_DoNotShip")) continue;
+                    var entry = archive.CreateEntryFromFile(file, top + "/" + rel, System.IO.Compression.CompressionLevel.Optimal);
+                    if (!unix) continue;
+                    bool exec = rel.EndsWith(".x86_64") || rel.EndsWith(".so") || rel.EndsWith(".sh");
+                    entry.ExternalAttributes = (exec ? 0x81ED : 0x81A4) << 16;   // S_IFREG | 0755 / 0644
+                }
             }
-            archive.Dispose();
             if (unix) MarkMadeOnUnix(zipPath);
         }
 
