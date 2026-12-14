@@ -232,7 +232,7 @@ namespace GoF2Remake.UI
             actionButton.clicked += Action;
             KeepInButton(actionButton);   // Modified: it can sit inside the selected row (PlaceRowActions)
             // On a shop row it is SELL ALL CARGO (X / the left arrow still sell one unit there, SecondaryAction).
-            if (actionButton2 != null) actionButton2.clicked += () => { if (selected?.kind == RowKind.ShopItem) SellAllCargo(); else SecondaryAction(); };
+            if (actionButton2 != null) actionButton2.clicked += () => { if (selected?.kind == RowKind.ShopItem && !PlayerStorageTab) SellAllCargo(); else SecondaryAction(); };
             // Remake: inside a blueprint the trade arrows are TAKE / ADD.
             HookArrow(sellButton, -1);
             HookArrow(buyButton, 1);
@@ -678,20 +678,25 @@ namespace GoF2Remake.UI
         void GoToShopItem(int item)
         {
             if (editing < 0) return;
-            shopBlueprintMaterials.Clear();
             var parts = level.Database.Item(editing)?.blueprint;
             if (parts == null) return;
-            // Recipe totals, not outstanding quantities: unchanged by cargo or manufacturing progress.
-            foreach (var part in parts)
+            void OpenShop()
             {
-                if (shopBlueprintMaterials.TryGetValue(part.item, out int total))
-                    shopBlueprintMaterials[part.item] = total + part.amount;
-                else
-                    shopBlueprintMaterials.Add(part.item, part.amount);
+                shopBlueprintMaterials.Clear();
+                // Recipe totals, not outstanding quantities: unchanged by cargo or manufacturing progress.
+                foreach (var part in parts)
+                {
+                    if (shopBlueprintMaterials.TryGetValue(part.item, out int total))
+                        shopBlueprintMaterials[part.item] = total + part.amount;
+                    else
+                        shopBlueprintMaterials.Add(part.item, part.amount);
+                }
+                shopBlueprintHighlight = true;
+                focusShopItem = item;   // -1 = ordinary SHOP; otherwise select this SOLD HERE commodity
+                SetTab(Tab.Shop);
             }
-            shopBlueprintHighlight = true;
-            focusShopItem = item;   // -1 = ordinary SHOP; otherwise select this SOLD HERE commodity
-            SetTab(Tab.Shop);
+            if (HasPending) Commit(OpenShop);
+            else OpenShop();
         }
 
         // ---- the list's scrollbar (remake) ----

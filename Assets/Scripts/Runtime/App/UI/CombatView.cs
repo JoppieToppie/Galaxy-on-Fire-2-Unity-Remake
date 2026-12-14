@@ -77,6 +77,15 @@ namespace GoF2Remake.UI
 
         readonly TurretTargeting.HudLeadDisplay leadDisplay = new TurretTargeting.HudLeadDisplay();
         readonly Dictionary<string, Texture2D> textures = new Dictionary<string, Texture2D>();
+
+        public void Dispose()
+        {
+            foreach (var pair in textures)
+                if (pair.Value != null && (pair.Key.StartsWith("cb:") || pair.Key.StartsWith("violet:")))
+                    UnityEngine.Object.Destroy(pair.Value);
+            textures.Clear();
+        }
+
         // 3: the player's wingmen (remake #216): the friend images, tinted (FactionTextures).
         static readonly string[] Faction = { "enemy", "friend", "neutral", "friend" };
 
@@ -130,13 +139,17 @@ namespace GoF2Remake.UI
             string key = (tint == Tint.Violet ? "violet:" : "cb:") + name;
             if (textures.TryGetValue(key, out var done)) return done;
             var rt = RenderTexture.GetTemporary(src.width, src.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-            Graphics.Blit(src, rt);
             var previous = RenderTexture.active;
-            RenderTexture.active = rt;
-            var t = new Texture2D(src.width, src.height, TextureFormat.RGBA32, false) { filterMode = src.filterMode, wrapMode = src.wrapMode, name = key };
-            t.ReadPixels(new Rect(0, 0, src.width, src.height), 0, 0);
-            RenderTexture.active = previous;
-            RenderTexture.ReleaseTemporary(rt);
+            Texture2D t = null;
+            try
+            {
+                Graphics.Blit(src, rt);
+                RenderTexture.active = rt;
+                t = new Texture2D(src.width, src.height, TextureFormat.RGBA32, false) { filterMode = src.filterMode, wrapMode = src.wrapMode, name = key };
+                t.ReadPixels(new Rect(0, 0, src.width, src.height), 0, 0);
+            }
+            catch { if (t != null) UnityEngine.Object.Destroy(t); throw; }
+            finally { RenderTexture.active = previous; RenderTexture.ReleaseTemporary(rt); }
             var px = t.GetPixels32();
             for (int i = 0; i < px.Length; i++)
             {
@@ -398,7 +411,7 @@ namespace GoF2Remake.UI
                         DrawShip(m, s.transform.position, f, s.Target.HullFraction, lockedShip, cam, origin, centre);
                         // Locally simulated NPCs have real health pools, unlike network proxies' replicated fractions.
                         DrawPools(m, hp != null && hp.maxShield > 0 ? hp.ShieldFraction : -1f,
-                            hp != null && hp.maxArmor > 0 ? hp.ArmorFraction : -1f, lockedShip);
+                            hp != null && hp.maxArmor > 0 ? hp.ArmorFraction : -1f);
                         DrawEmp(m, hp != null ? hp.EmpFraction : 1f);
                     }
                 foreach (var o in Target.NetShips)   // multiplayer: the other players, the host's ships on a client
@@ -407,7 +420,7 @@ namespace GoF2Remake.UI
                         var m = Get(o);
                         int f = o.hostileToPlayer ? 0 : o.friendToPlayer ? 1 : 2;
                         DrawShip(m, o.transform.position, f, o.HullFraction, radar.Locked == o, cam, origin, centre);
-                        DrawPools(m, o.netShield, o.netArmor, radar.Locked == o);
+                        DrawPools(m, o.netShield, o.netArmor);
                         if (o.netPilot) DrawPilotName(m, o.displayName, f, radar.Locked == o);
                     }
                 foreach (var o in Target.RadarObjects)
@@ -451,7 +464,7 @@ namespace GoF2Remake.UI
                     // when the mining / navigation view wrote its own text on the shared plate meanwhile (an asteroid's ore or a
                     // planet's name stayed on the ship's plate).
                     int pct = Mathf.RoundToInt(locked.HullFraction * 100f);
-                    // Remake mods (a scanner's "scanShip"): its hull after the name, "Pirate � Phantom 85%".
+                    // Remake mods (a scanner's "scanShip"): its hull after the name, "Pirate · Phantom 85%".
                     int hull = radar.ShipScan ? locked.shipType : -1;
                     string status = locked.PlateStatus?.Invoke();   // remake (Data.Crew): what a crew pilot is doing
                     if (locked != plateTarget || pct != platePct || locked.displayName != plateName || locked.race != plateRace || hull != plateHull || lockOre.text != plateText
@@ -460,9 +473,9 @@ namespace GoF2Remake.UI
                         plateStatus = status;
                         plateTarget = locked; platePct = pct; plateName = locked.displayName; plateRace = locked.race; plateHull = hull;
                         string who = string.IsNullOrEmpty(locked.displayName) ? RaceName(locked.race) : locked.displayName;
-                        if (hull >= 0) who = $"{who} � {GameNames.Ship(hull)}";
+                        if (hull >= 0) who = $"{who} · {GameNames.Ship(hull)}";
                         lockOre.text = locked.plateNameOnly && !string.IsNullOrEmpty(locked.displayName) ? who : $"{who} {pct}%";
-                        if (!string.IsNullOrEmpty(status)) lockOre.text += $" � {status}";
+                        if (!string.IsNullOrEmpty(status)) lockOre.text += $" · {status}";
                         plateText = lockOre.text;
                         plateIcon = locked.plateNoIcon ? null
                             : Modding.ModRaces.Is(locked.race) ? Modding.ModRaces.Icon(locked.race) ?? RaceTex(Standing.Look(locked.race))   // remake mods: a faction's emblem
@@ -665,7 +678,12 @@ namespace GoF2Remake.UI
                 if (locked) { Image(m.bracket, t.bracket); Place(m.bracket, p.x - 40.5f, p.y - 40.5f); }
                 // Remake: the locked ship's bar on top of the others. 158's sentry guns appear at Harval's position (full hull);
                 // with Harval EMP'd and still, a later marker's bar covered his, which looked frozen.
-                if (locked && layer.IndexOf(m.bracket) != layer.childCount - 1) { m.bar.BringToFront(); m.fill.BringToFront(); m.bracket.BringToFront(); }
+                if (locked && layer[layer.childCount - 1] != m.bracket)
+                {
+                    m.bar.BringToFront(); m.fill.BringToFront();
+                    m.armorFill?.BringToFront(); m.shieldBar?.BringToFront(); m.shieldFill?.BringToFront();
+                    m.bracket.BringToFront();
+                }
             }
             else
             {
@@ -761,7 +779,7 @@ namespace GoF2Remake.UI
         /// <summary>Remake (multiplayer): another player's shield bar 11 px above their hull bar, and the hull bar in the status
         /// bar's red with their armor over it in yellow (Player::damage takes shield, then armor, then hull). A pool of -1 isn't
         /// there; with neither the marker stays as DrawShip drew it.</summary>
-        void DrawPools(Marker m, float shield, float armor, bool locked)
+        void DrawPools(Marker m, float shield, float armor)
         {
             bool bar = m.bar.shown;
             if (!bar || shield < 0f && armor < 0f) { HidePools(m); return; }
@@ -770,6 +788,9 @@ namespace GoF2Remake.UI
                 m.shieldBar = NewImage(); m.shieldFill = NewImage(); m.armorFill = NewImage();
                 m.shieldFill.style.backgroundImage = new StyleBackground(Tex("status_shield_fill"));
                 m.armorFill.style.backgroundImage = new StyleBackground(Tex("status_armor_fill"));
+                m.armorFill.PlaceInFront(m.fill);
+                m.shieldBar.PlaceInFront(m.armorFill);
+                m.shieldFill.PlaceInFront(m.shieldBar);
                 m.shieldFill.style.height = 6f;
                 m.armorFill.style.height = 6f;
             }
@@ -797,12 +818,6 @@ namespace GoF2Remake.UI
             {
                 Place(m.armorFill, x + 1f, y + 2f);
                 m.armorFill.style.width = Mathf.Clamp01(armor) * 110f;
-            }
-            // The armor over the hull fill; the locked ship's (which DrawShip brought to the front) its shield too, under the bracket.
-            if (layer.IndexOf(m.armorFill) < layer.IndexOf(m.fill))
-            {
-                m.armorFill.PlaceInFront(m.fill);
-                if (locked) { m.shieldBar.PlaceInFront(m.fill); m.shieldFill.PlaceInFront(m.shieldBar); }
             }
         }
 

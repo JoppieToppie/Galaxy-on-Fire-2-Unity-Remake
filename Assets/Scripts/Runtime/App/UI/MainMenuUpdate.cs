@@ -208,7 +208,11 @@ namespace GoF2Remake.UI
                     {
                         ShowDialog(UpdateTitle, X("patchAllowInstalls",
                                 "Android asks once to let this game install its updates. Allow it, come back and press Update available again."),
-                            AndroidUpdateInstaller.OpenInstallSettings);
+                            () =>
+                            {
+                                if (!AndroidUpdateInstaller.OpenInstallSettings())
+                                    ShowNotice(UpdateTitle, X("patchSettingsFailed", "Open Android Settings > Apps > GoF2 > Install unknown apps, then try Update again."));
+                            });
                         InputGlyph.SetText(root.Q<Button>("dialogYes"), X("patchOpenSettings", "Open settings").UiCaps());
                         InputGlyph.SetText(root.Q<Button>("dialogNo"), Localization.Get(425).UiCaps());   // Cancel
                         dialogRelabelled = true;

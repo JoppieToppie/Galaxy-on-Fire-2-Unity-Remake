@@ -36,7 +36,7 @@ namespace GoF2Remake.UI
         static readonly AutoResetEvent wake = new AutoResetEvent(false);
         static volatile bool stopping;
         static int dropped, fps, sampleRate;
-        static long ticksPerFrame;
+        static long ticksPerFrame, lastSlot;
         static string target, videoTemp, soundTemp, failure;
         static StringBuilder log;
 
@@ -80,8 +80,10 @@ namespace GoF2Remake.UI
                 {
                     using var p = Process.Start(new ProcessStartInfo(Exe, "-hide_banner -encoders")
                         { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true });
-                    encoders = p.StandardOutput.ReadToEnd();
-                    p.WaitForExit(10000);
+                    var output = p.StandardOutput.ReadToEndAsync();
+                    var errors = p.StandardError.ReadToEndAsync();
+                    if (!WaitForProcess(p, 10000) || !output.Wait(1000) || !errors.Wait(1000)) return false;
+                    encoders = output.Result;
                 }
                 catch (Exception e) { Debug.LogWarning("FfmpegEncoder: " + e.Message); }
             }
@@ -118,6 +120,7 @@ namespace GoF2Remake.UI
             ticksPerFrame = 10_000_000L / frameRate;
             dropped = 0;
             failure = null;
+            lastSlot = -1;
             stopping = false;
             while (frames.TryDequeue(out _)) { }
             while (sound.TryDequeue(out _)) { }
@@ -144,8 +147,10 @@ namespace GoF2Remake.UI
         public static void Video(NativeArray<byte> yuv, int w, int h, long time)
         {
             if (process == null || stopping) return;
+            long slot = (time + ticksPerFrame / 2) / ticksPerFrame;
+            if (slot > Interlocked.Read(ref lastSlot)) Interlocked.Exchange(ref lastSlot, slot);
             if (frames.Count >= MaxQueuedFrames) { dropped++; return; }   // ffmpeg is behind: the slot is filled later
-            frames.Enqueue(((time + ticksPerFrame / 2) / ticksPerFrame, yuv.ToArray()));
+            frames.Enqueue((slot, yuv.ToArray()));
             wake.Set();
         }
 
@@ -198,6 +203,8 @@ namespace GoF2Remake.UI
                         wake.WaitOne(50);
                     }
                 }
+                long end = Interlocked.Read(ref lastSlot);
+                for (; last != null && next <= end; next++) stdin.Write(last, 0, last.Length);
                 stdin.Flush();
             }
             catch (Exception e) { failure = "ffmpeg: " + e.Message; }
@@ -209,9 +216,14 @@ namespace GoF2Remake.UI
             if (process == null) return null;
             stopping = true;
             wake.Set();
-            writer.Join(30000);
+            if (!writer.Join(30000))
+            {
+                failure = "ffmpeg writer timed out";
+                Kill(process);
+                writer.Join(1000);
+            }
             try { process.StandardInput.Close(); } catch (Exception) { }
-            bool done = process.WaitForExit(120000);
+            bool done = WaitForProcess(process, 120000);
             int code = done ? process.ExitCode : -1;
             process.Dispose();
             process = null;
@@ -229,14 +241,27 @@ namespace GoF2Remake.UI
             return error;
         }
 
+        static void Kill(Process p)
+        {
+            try { p.Kill(); } catch (Exception e) { Debug.LogWarning("ffmpeg: " + e.Message); }
+        }
+
+        static bool WaitForProcess(Process p, int timeout)
+        {
+            if (p.WaitForExit(timeout)) return true;
+            Kill(p);
+            return false;
+        }
+
         static string Run(string args)
         {
             try
             {
                 using var p = Process.Start(new ProcessStartInfo(Exe, args)
                     { UseShellExecute = false, RedirectStandardError = true, CreateNoWindow = true });
-                string err = p.StandardError.ReadToEnd();
-                p.WaitForExit(120000);
+                var errors = p.StandardError.ReadToEndAsync();
+                if (!WaitForProcess(p, 120000) || !errors.Wait(1000)) return "ffmpeg mux timed out";
+                string err = errors.Result;
                 return p.ExitCode == 0 ? null : $"ffmpeg mux exited with {p.ExitCode}: {err.Trim()}";
             }
             catch (Exception e) { return "ffmpeg: " + e.Message; }

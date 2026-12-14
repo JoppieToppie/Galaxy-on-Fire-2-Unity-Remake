@@ -42,8 +42,18 @@ namespace GoF2Remake.UI
             StartCoroutine(Leave("Station"));
         }
 
+        IVisualElementScheduledItem pendingSlot;
+
+        void CancelSlotPick()
+        {
+            pendingSlot?.Pause();
+            pendingSlot = null;
+            slotChosen = false;
+        }
+
         void BuildSlots()
         {
+            CancelSlotPick();
             var list = root.Q<ScrollView>("slotList");
             list.Clear();
             var db = Database.Load();
@@ -62,7 +72,15 @@ namespace GoF2Remake.UI
                     slotChosen = true;
                     row.AddToClassList("slot-row--chosen");
                     row.schedule.Execute(() => row.RemoveFromClassList("slot-row--chosen")).ExecuteLater(SlotFlashMs);
-                    row.schedule.Execute(() => { slotChosen = false; if (coopSlotPick) PickCoopSlot(slot); else LoadSlot(slot); }).ExecuteLater(SlotFlashMs * 2);
+                    bool coop = coopSlotPick;
+                    pendingSlot = row.schedule.Execute(() =>
+                    {
+                        pendingSlot = null;
+                        slotChosen = false;
+                        if (openPanel != panels["loadPanel"] || coop != coopSlotPick) return;
+                        if (coop) PickCoopSlot(slot); else LoadSlot(slot);
+                    });
+                    pendingSlot.ExecuteLater(SlotFlashMs * 2);
                 };
                 row.RegisterCallback<PointerUpEvent>(ev =>
                 {
@@ -99,7 +117,13 @@ namespace GoF2Remake.UI
                     slotChosen = true;
                     row.AddToClassList("slot-row--chosen");
                     row.schedule.Execute(() => row.RemoveFromClassList("slot-row--chosen")).ExecuteLater(SlotFlashMs);
-                    row.schedule.Execute(() => { slotChosen = false; LoadSave(save, () => SaveGame.LoadFile(path)); }).ExecuteLater(SlotFlashMs * 2);
+                    pendingSlot = row.schedule.Execute(() =>
+                    {
+                        pendingSlot = null;
+                        slotChosen = false;
+                        if (openPanel == panels["loadPanel"] && !coopSlotPick) LoadSave(save, () => SaveGame.LoadFile(path));
+                    });
+                    pendingSlot.ExecuteLater(SlotFlashMs * 2);
                 };
                 HookFocusSound(row);
                 list.Add(row);

@@ -201,6 +201,7 @@ namespace GoF2Remake.UI
                 bool unlocked = Blueprints.IsUnlocked(item.productId) && !NetPlayerStations.IsBlueprintConsumed(item.productId);
                 var row = new Button(() => Select(item.productId))
                 {
+                    userData = item.productId,
                     text = item.name + "\n" + item.className + (unlocked ? "" : "  ·  LOCKED")
                 };
                 row.AddToClassList("drydock-blueprint-row");
@@ -255,7 +256,7 @@ namespace GoF2Remake.UI
             foreach (var child in list.Children())
             {
                 if (child is Button row)
-                    row.EnableInClassList("drydock-blueprint-row--selected", row.text.StartsWith(item.name + "\n", StringComparison.Ordinal));
+                    row.EnableInClassList("drydock-blueprint-row--selected", row.userData is int id && id == productId);
             }
         }
 
@@ -285,7 +286,7 @@ namespace GoF2Remake.UI
             else
             {
                 bool full = state.storedHulls >= state.hullCapacity;
-                statusText.text = (full ? "DRY DOCK FULL" : "DRY DOCK IDLE") +
+                statusText.text = (requestPending ? "Sending construction request to the server…" : full ? "DRY DOCK FULL" : "DRY DOCK IDLE") +
                     "\nStored hulls: " + state.storedHulls + " / " + state.hullCapacity;
                 buildButton.text = full ? "DRY DOCK FULL" : "BEGIN CONSTRUCTION";
                 if (selectedProduct >= 0) Select(selectedProduct);

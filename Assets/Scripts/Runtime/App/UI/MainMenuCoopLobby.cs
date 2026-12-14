@@ -94,6 +94,7 @@ namespace GoF2Remake.UI
         /// <summary>From the co-op save picker back to the co-op screen.</summary>
         void CloseCoopSlots()
         {
+            CancelSlotPick();
             coopSlotPick = false;
             ApplyLoadPanelMode();
             OpenPanel("multiplayerPanel");

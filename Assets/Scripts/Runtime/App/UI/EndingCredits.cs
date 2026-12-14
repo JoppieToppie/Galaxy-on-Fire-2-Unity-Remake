@@ -69,6 +69,14 @@ namespace GoF2Remake.UI
             return e;
         }
 
+        public void Reattach(VisualElement root)
+        {
+            if (done || layer == null) return;
+            layer.RemoveFromHierarchy();
+            foreach (var child in root.Children()) child.style.display = DisplayStyle.None;
+            root.Add(layer);
+        }
+
         void Build(VisualElement root, AudioSource musicSource)
         {
             foreach (var child in root.Children()) child.style.display = DisplayStyle.None;

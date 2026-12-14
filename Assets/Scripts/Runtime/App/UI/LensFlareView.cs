@@ -82,7 +82,8 @@ namespace GoF2Remake.UI
             // The sun's screen position (pixels, origin bottom-left) in panel coordinates (origin top-left).
             var sun = RuntimePanelUtils.ScreenToPanel(layer.panel, new Vector2(backdrop.SunScreen.x, Screen.height - backdrop.SunScreen.y));
             sun -= layer.worldBound.position;
-            var centre = size * 0.5f;
+            var centre = layer.panel.visualTree.worldBound.center - layer.worldBound.position;
+            glare.style.translate = new Translate(centre.x - size.x * 0.5f, centre.y - size.y * 0.5f);
             float w = ImageWidth * size.y / CanvasHeight;
             for (int i = 0; i < Elements.Length; i++)
             {

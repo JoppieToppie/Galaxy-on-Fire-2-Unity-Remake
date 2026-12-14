@@ -378,8 +378,8 @@ namespace GoF2Remake.UI
         /// <summary>Open with 'text' in the line, the cursor after it ("/": a command).</summary>
         void Open(string text)
         {
-            Open();
             field.value = text;
+            Open();
             field.schedule.Execute(() => field.SelectRange(text.Length, text.Length));
             RefreshSuggestions();
         }
@@ -635,7 +635,7 @@ namespace GoF2Remake.UI
             if (tab.parent != box) tab.style.display = session && !window && !(open && SoftKeyboard) ? DisplayStyle.Flex : DisplayStyle.None;
             UpdateStats(session);
             UpdateVoice(session && !window);
-            if (!session || window) { if (open) Suspend(); return; }
+            if (!session || window) { slashTyped = false; if (open) Suspend(); return; }
             PollKeyboard();
             if (NetChat.SendingNow != shownChannel) RefreshChannel();   // left the squad / faction: back on Local
             HookTextInput();

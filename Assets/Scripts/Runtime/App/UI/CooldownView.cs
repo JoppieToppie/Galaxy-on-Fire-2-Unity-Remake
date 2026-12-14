@@ -151,11 +151,12 @@ namespace GoF2Remake.UI
         /// <summary>'charge' 0..1 recharging (1 = ready); 'left' 0..1 what is left while the device runs, -1 = not running.</summary>
         static void Set(Slot s, int item, float charge, bool ready, float left)
         {
-            if (item < 0) { s.root.style.display = DisplayStyle.None; s.item = -1; return; }
+            if (item < 0) { s.root.style.display = DisplayStyle.None; s.item = -1; s.flashUntil = 0f; s.root.RemoveFromClassList("cooldown--flash"); return; }
             s.root.style.display = DisplayStyle.Flex;
             if (item != s.item)
             {
                 s.item = item;
+                s.flashUntil = 0f;
                 var tex = ItemInfo.ItemIcon(item);
                 s.root.style.backgroundImage = tex != null ? new StyleBackground(tex) : new StyleBackground();
                 s.wasReady = ready;

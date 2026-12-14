@@ -9,7 +9,7 @@
 // pause menu). The row itself is the focusable element, like ChoiceRow. While a key is being captured the panel's
 // navigation events are swallowed (the menus' own keys would act on it too).
 
-using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using GoF2Remake.Data;
 using GoF2Remake.Flight;
 using UnityEngine.UIElements;
@@ -27,10 +27,10 @@ namespace GoF2Remake.UI
         int listening = -1;
         string part;
 
-        static readonly HashSet<IPanel> blockedPanels = new HashSet<IPanel>();
+        static ConditionalWeakTable<IPanel, object> blockedPanels = new();
 
         [UnityEngine.RuntimeInitializeOnLoadMethod(UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() => blockedPanels.Clear();
+        static void ResetStatics() => blockedPanels = new();
 
         public BindingRow(ControlRow row)
         {
@@ -197,7 +197,8 @@ namespace GoF2Remake.UI
         /// Esc would also go back, Enter confirm, the arrows move.</summary>
         static void BlockWhileRebinding(IPanel p)
         {
-            if (p == null || !blockedPanels.Add(p)) return;
+            if (p == null || blockedPanels.TryGetValue(p, out _)) return;
+            blockedPanels.Add(p, new object());
             void Swallow(EventBase e)
             {
                 if (!GameControls.BlocksMenus) return;

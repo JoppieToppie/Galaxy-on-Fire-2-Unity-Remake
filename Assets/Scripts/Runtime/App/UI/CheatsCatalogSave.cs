@@ -43,8 +43,7 @@ namespace GoF2Remake.UI
 
             cards.Add((X("saveEdPilot", "Pilot"), new List<OptionDef>
             {
-                Number("saveEdCredits", () => X("cheatCreditsNow", "Credits"), 0, MaxCreditsShown, () => Session.Credits,
-                    v => Session.Credits = (long)Math.Round(v)),
+                CreditRow(),
                 Number("saveEdLevel", () => Localization.Get(321), 0, Session.MaxRank, () => Session.Rank, v => Cheats.SetRank((int)Math.Round(v))),
                 Number("saveEdPlayTime", () => X("saveEdPlayTime", "Playing time (hours)"), 0, 10000, () => Session.PlaySeconds / 3600f,
                     v => Session.PlaySeconds = (float)(v * 3600.0), "0.0"),
@@ -155,6 +154,20 @@ namespace GoF2Remake.UI
             Number(id, () => label, 0, MaxCount, () => get(), v => set((int)Math.Round(v)));
 
         /// <summary>A number row: a slider whose value box takes a typed number (OptionControl.BeginEdit), shown as 'format'.</summary>
+        internal static OptionDef CreditRow()
+        {
+            var row = Number("saveEdCredits", () => X("cheatCreditsNow", "Credits"), 0, MaxCreditsShown, () => Session.Credits,
+                v => Session.Credits = (long)Math.Round(v));
+            row.format = _ => Session.Credits.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            row.setTyped = text =>
+            {
+                if (!long.TryParse(text, out long value)) return false;
+                Session.Credits = Math.Clamp(value, 0L, (long)MaxCreditsShown);
+                return true;
+            };
+            return row;
+        }
+
         static OptionDef Number(string id, Func<string> label, float min, float max, Func<double> get, Action<double> set, string format = "0") =>
             new OptionDef
             {

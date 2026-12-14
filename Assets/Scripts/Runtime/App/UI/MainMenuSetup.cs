@@ -33,6 +33,8 @@ namespace GoF2Remake.UI
                 }
         }
 
+        EndingCredits endingCredits;
+
         void OnUIReload(PanelRenderer renderer, VisualElement rootElement, int version)
         {
             root = rootElement;
@@ -279,10 +281,11 @@ namespace GoF2Remake.UI
             {
                 started = true;
                 // The main story's ending plays over this scene's backdrop (ModStation's CutScene(2)), then the station.
-                if (Session.EndingPending) { EndingCredits.Begin(gameObject, root, musicSource); return; }
+                if (Session.EndingPending) { endingCredits = EndingCredits.Begin(gameObject, root, musicSource); return; }
                 foreach (var b in mainButtons.Query<Button>().ToList()) b.AddToClassList("menu-button--hidden");
                 StartCoroutine(Run());
             }
+            else if (endingCredits != null && Session.EndingPending) endingCredits.Reattach(root);
             else RestoreState();
         }
 

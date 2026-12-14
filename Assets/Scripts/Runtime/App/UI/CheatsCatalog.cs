@@ -233,6 +233,7 @@ namespace GoF2Remake.UI
                     for (int i = 0; i < items.Count; i++)
                     {
                         int index = i;
+                        string cellKey = key(items[i]);
                         var cell = new UIE.VisualElement();
                         cell.AddToClassList("debug-item-cell");
                         var image = new UIE.VisualElement { pickingMode = UIE.PickingMode.Ignore };
@@ -255,6 +256,8 @@ namespace GoF2Remake.UI
                         cell.RegisterCallback<UIE.PointerUpEvent>(e =>
                         {
                             if ((((UnityEngine.Vector2)e.position) - down).sqrMagnitude > 12f * 12f) return;
+                            var latest = current();
+                            if (index >= latest.Count || key(latest[index]) != cellKey) return;
                             setPick(index);
                             if (box.parent != null) UIE.UQueryExtensions.Q<ChoiceRow>(box.parent)?.SetWithoutNotify(Names(), index);
                         });

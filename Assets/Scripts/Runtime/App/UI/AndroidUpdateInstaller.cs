@@ -61,12 +61,13 @@ namespace GoF2Remake.UI
         }
 
         /// <summary>Opens Android's "Install unknown apps" switch for this app.</summary>
-        public static void OpenInstallSettings()
+        public static bool OpenInstallSettings()
         {
 #if UNITY_ANDROID && !UNITY_EDITOR
-            try { Call<bool>("openInstallSettings"); }
+            try { return Call<bool>("openInstallSettings"); }
             catch (System.Exception e) { Debug.LogWarning("AndroidUpdateInstaller: " + e.Message); }
 #endif
+            return false;
         }
 
         /// <summary>Hands 'apkPath' to the installer; null, or why it couldn't.</summary>

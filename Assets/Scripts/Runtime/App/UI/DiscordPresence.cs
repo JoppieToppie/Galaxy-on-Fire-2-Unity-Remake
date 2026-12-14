@@ -131,11 +131,12 @@ namespace GoF2Remake.UI
         }
 
         /// <summary>Discord takes 2..128 characters per text field.</summary>
-        static string Fit(string s)
+        internal static string Fit(string s)
         {
             if (string.IsNullOrEmpty(s)) return "--";
             if (s.Length < 2) s += " ";
-            return s.Length > 128 ? s.Substring(0, 127) + "…" : s;
+            if (s.Length <= 128) return s;
+            return s.Substring(0, char.IsHighSurrogate(s[126]) ? 126 : 127) + "…";
         }
 
         static string RaceIcon(int race) => race switch

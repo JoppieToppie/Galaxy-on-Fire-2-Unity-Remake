@@ -290,13 +290,17 @@ namespace GoF2Remake.Data
         }
 
         /// <summary>820-840 without repeats in one visit; 836 only from Terrans, 833 only from men (otherwise 824).</summary>
-        int PickSmallTalk(Agent a)
+        internal int PickSmallTalk(Agent a)
         {
-            int line = 0;
-            for (int i = 0; i < 100; i++) { line = Random.Range(0, 21); if (!smallTalkUsed.Contains(line)) break; }
+            var eligible = new List<int>(21);
+            for (int i = 0; i < 21; i++)
+            {
+                int candidate = i == 16 && a.race != 0 || i == 13 && !a.male ? 4 : i;
+                if (!smallTalkUsed.Contains(candidate)) eligible.Add(candidate);
+            }
+            if (eligible.Count == 0) { smallTalkUsed.Clear(); return PickSmallTalk(a); }
+            int line = eligible[Random.Range(0, eligible.Count)];
             smallTalkUsed.Add(line);
-            if (line == 16 && a.race != 0) line = 4;
-            if (line == 13 && !a.male) line = 4;
             return 820 + line;
         }
 

@@ -208,16 +208,16 @@ namespace GoF2Remake.UI
                 down?.Invoke();
                 e.StopPropagation();
             });
-            void Up(int id)
+            void Up(int id, bool invoke)
             {
                 if (id != pointer) return;
                 if (button.HasPointerCapture(pointer)) button.ReleasePointer(pointer);
                 pointer = -1;
                 button.RemoveFromClassList("touch-button--pressed");
-                up?.Invoke();
+                if (invoke) up?.Invoke();
             }
-            button.RegisterCallback<PointerUpEvent>(e => Up(e.pointerId));
-            button.RegisterCallback<PointerCancelEvent>(e => Up(e.pointerId));
+            button.RegisterCallback<PointerUpEvent>(e => Up(e.pointerId, true));
+            button.RegisterCallback<PointerCancelEvent>(e => Up(e.pointerId, false));
         }
     }
 }

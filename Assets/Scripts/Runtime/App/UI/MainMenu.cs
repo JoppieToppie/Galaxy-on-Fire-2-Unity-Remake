@@ -649,7 +649,11 @@ namespace GoF2Remake.UI
             root.schedule.Execute(() => MenuKeys.Refresh(menuPrompts));
             SetFocusable(mainButtons, false);
             RefreshUpdateButton();
-            p.schedule.Execute(() => FocusFirst(p)).ExecuteLater(30);
+            p.schedule.Execute(() =>
+            {
+                if (openPanel == p && !dialog.ClassListContains("dialog-backdrop--shown") && identityOverlay?.parent != root)
+                    FocusFirst(p);
+            }).ExecuteLater(30);
             if (name == "campaignPanel") { RefreshNgPlus(true); RefreshModCampaigns(); RefreshChallenge(); }
             if (name == "difficultyPanel") RefreshNewGamePage();   // remake: back from All rules too
             if (name == "modsPanel") modBrowser?.Open();
@@ -663,6 +667,7 @@ namespace GoF2Remake.UI
 
         void HidePanel(VisualElement p)
         {
+            if (p == panels["loadPanel"]) CancelSlotPick();
             p.RemoveFromClassList("panel--visible");
             p.RemoveFromClassList("panel--shown");
         }

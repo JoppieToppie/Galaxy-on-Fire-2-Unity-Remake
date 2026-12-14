@@ -88,11 +88,10 @@ namespace GoF2Remake.UI
             reporting.Configure(new UserReportingClientConfiguration(metricsGatheringMode: MetricsGatheringMode.Disabled));
             reporting.ClearOngoingReport();
 
+            bool hasScreenshot = screenshot != null && await AddScreenshot(reporting, screenshot);
             foreach (var f in Fitting(files))
-                if (f.name != "screenshot.jpg" || screenshot == null)   // the picture goes in as the report's screenshot
+                if (f.name != "screenshot.jpg" || !hasScreenshot)   // the picture goes in as the report's screenshot
                     reporting.AddAttachmentToReport(f.name, f.name, f.data, f.mediaType ?? "");
-
-            if (screenshot != null) await AddScreenshot(reporting, screenshot);
 
             reporting.CreateNewUserReport();
             if (!reporting.HasOngoingReport) return false;
@@ -113,11 +112,12 @@ namespace GoF2Remake.UI
         /// <summary>The package takes its screenshots from the screen, a camera or a render texture over a few frames (read,
         /// resize, encode): the picture taken before the form opened goes through a render texture, and the report waits
         /// (at most two seconds) until the package has it.</summary>
-        static async Task AddScreenshot(IUserReporting reporting, Texture2D screenshot)
+        static async Task<bool> AddScreenshot(IUserReporting reporting, Texture2D screenshot)
         {
-            var rt = RenderTexture.GetTemporary(screenshot.width, screenshot.height, 0);
+            RenderTexture rt = null;
             try
             {
+                rt = RenderTexture.GetTemporary(screenshot.width, screenshot.height, 0);
                 Graphics.Blit(screenshot, rt);
                 reporting.TakeScreenshot(ShotWidth, ShotHeight, rt);
                 float deadline = Time.realtimeSinceStartup + 2f;
@@ -129,10 +129,12 @@ namespace GoF2Remake.UI
                     var latest = reporting.GetLatestScreenshot();   // a new texture each call
                     if (latest == null) continue;
                     UnityEngine.Object.Destroy(latest);
-                    break;
+                    return true;
                 }
+                return false;
             }
-            finally { RenderTexture.ReleaseTemporary(rt); }
+            catch (Exception e) { Debug.LogWarning("Screenshot fallback: " + e.Message); return false; }
+            finally { if (rt != null) RenderTexture.ReleaseTemporary(rt); }
         }
 #else
         static Task<bool> SendAsync(string title, string description, List<IssueReport.Entry> files, Texture2D screenshot, Action<float> progress) =>
