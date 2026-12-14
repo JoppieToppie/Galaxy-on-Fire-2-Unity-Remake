@@ -146,12 +146,17 @@ namespace GoF2Remake.Events
         {
             if (station != offersStation || addVisitor == null || string.IsNullOrEmpty(payload)) return;
             var parsed = new List<(Offer o, string entry)>();
-            foreach (string entry in payload.Split(GS)) { var o = Parse(entry); if (o != null) parsed.Add((o, entry)); }
-            parsed = ContactPicks(parsed, station);
-            foreach (var (o, entry) in parsed)
+            foreach (string entry in payload.Split(GS))
             {
-                o.station = station;
-                o.entry = entry;
+                var offer = Parse(entry);
+                if (offer == null) continue;
+                offer.station = station;
+                offer.entry = entry;
+                parsed.Add((offer, entry));
+            }
+            parsed = ContactPicks(parsed, station);
+            foreach (var (o, _) in parsed)
+            {
                 var agent = new Agent
                 {
                     name = o.clientName, character = o.character, race = o.race, male = o.male, station = station, offer = AgentOffer.EventMission,
@@ -444,6 +449,8 @@ namespace GoF2Remake.Events
                 m.maxPlayers.ToString(CultureInfo.InvariantCulture));
         }
 
+        internal static string OfferName(string entry) => Parse(entry)?.name;
+
         static Offer Parse(string entry)
         {
             var f = (entry ?? "").Split(US);
@@ -548,7 +555,7 @@ namespace GoF2Remake.Events
             if (p == null || !NetGuard.DockedAt(client, station)) return;
             void Refuse(string why) => EventHost.NoticeTo(p, why);
             var info = EventRunner.MissionGraphs().Find(m => m.name == name);
-            if (info == null || (info.stations.Count > 0 && !info.stations.Contains(station)) || !Offered(info, station))
+            if (info == null || (info.stations.Count > 0 && !info.stations.Contains(station)) || !(OfferEntry(info, station) is string entry))
             { Refuse(X("mpEventMissionGone", "That mission isn't offered here any more.")); return; }
             var team = new HashSet<ulong> { client };
             var members = new List<IPilot> { p };
@@ -573,7 +580,7 @@ namespace GoF2Remake.Events
             string why = EventRunner.StartMission(name, team, station, p);
             if (why != null) { Refuse(why); return; }
             if (info.takers != EventMissionTakers.Anyone) Taken(name, station);
-            string payload = Entry(info, station) + US + station.ToString(CultureInfo.InvariantCulture) + US + p.DisplayName;
+            string payload = entry + US + station.ToString(CultureInfo.InvariantCulture) + US + p.DisplayName;
             foreach (var q in members) EventHost.EventMission(q.OwnerClientId, true, payload);
         }
 

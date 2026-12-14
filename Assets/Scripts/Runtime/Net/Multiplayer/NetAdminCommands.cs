@@ -47,6 +47,7 @@ namespace GoF2Remake.Multiplayer
         }
         static void Send(IPilot to, Order order, int a, int b, int c, IPilot by, string log, string text = null)
         {
+            if (order == Order.Music) EventRunner.NoteMusic(to.OwnerClientId, a != -1);
             EventHost.Send(to.OwnerClientId, order, a, b, c, text, NetCommands.IssuerName(by));
             Debug.Log($"Server: {NetCommands.IssuerName(by)} {log} ({to.DisplayName}, {to.OwnerClientId})");
         }
@@ -548,8 +549,7 @@ namespace GoF2Remake.Multiplayer
                 else if (w == "khador") flags |= EventRules.Khador;   // remake: the Khador Drive only
                 else if (w != "off") return Usage("restrict");
             }
-            Send(t, Order.Rules, flags, 0, 0, by, $"travel restricted ({flags})");
-            if (flags != 0) EventRunner.NoteRulesSet();
+            Send(t, Order.Rules, EventRunner.SetRules(t.OwnerClientId, flags), 0, 0, by, $"travel restricted ({flags})");
             return "";
         });
         /// <summary>/flightstyle [players] &lt;free | chorus | original | player&gt;: the flight style their games fly with (Events.EventFlight,
@@ -689,11 +689,9 @@ namespace GoF2Remake.Multiplayer
             if (!ParseOrbit(rest, out int station, out string after)) return false;
             var w = new List<string>(after.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries));
             var at = WormholeDefaultAt;
-            if (w.Count >= 3 && float.TryParse(w[0], NumberStyles.Float, CultureInfo.InvariantCulture, out float x)
-                && float.TryParse(w[1], NumberStyles.Float, CultureInfo.InvariantCulture, out float y)
-                && float.TryParse(w[2], NumberStyles.Float, CultureInfo.InvariantCulture, out float z))
+            if (w.Count >= 3 && EventWormhole.Num(w[0], out float x)
+                && EventWormhole.Num(w[1], out float y) && EventWormhole.Num(w[2], out float z))
             {
-                if (Mathf.Abs(x) > 1e7f || Mathf.Abs(y) > 1e7f || Mathf.Abs(z) > 1e7f) return false;
                 at = new Vector3(x, y, z);
                 w.RemoveRange(0, 3);
             }
@@ -703,7 +701,7 @@ namespace GoF2Remake.Multiplayer
             int f = w.FindLastIndex(s => s.Equals("for", StringComparison.OrdinalIgnoreCase));
             if (f >= 0)
             {
-                if (f != w.Count - 2 || !float.TryParse(w[f + 1], NumberStyles.Float, CultureInfo.InvariantCulture, out seconds) || seconds < 0f || seconds > 86400f) return false;
+                if (f != w.Count - 2 || !float.TryParse(w[f + 1], NumberStyles.Float, CultureInfo.InvariantCulture, out seconds) || !float.IsFinite(seconds) || seconds < 0f || seconds > 86400f) return false;
                 w.RemoveRange(f, 2);
             }
             if (!ParseOrbit(string.Join(" ", w), out int to, out string left) || left.Length > 0) return false;

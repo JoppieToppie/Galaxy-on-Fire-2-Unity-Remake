@@ -283,7 +283,7 @@ namespace GoF2Remake.Tests
             CollectionAssert.IsEmpty(problems);
             var lines = Lines(script);
             foreach (var l in new[] { "param waves = 3", "on near 78 0 0 100 500", "title @trigger Close", "repeat waves as wave", "if kills > 2", "else", "title @a Ace",
-                                      "ask @a 30 | Again? | Yes | No", "answer 1", "reward @a 5", "set _qr1 = random(1, 2)", "if _qr1 <= 1", "fail" })
+                                      "ask @a 30 | Again? | Yes | No", "answer 1", "reward @a 5", "set _qr1 = random(1, 2147483646)", "if _qr1 <= 1073741823", "fail" })
                 CollectionAssert.Contains(lines, l, script);
             Assert.IsNull(RunnerError(script), script);
         }

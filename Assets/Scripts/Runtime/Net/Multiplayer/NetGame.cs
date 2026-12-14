@@ -402,6 +402,7 @@ namespace GoF2Remake.Multiplayer
         /// <summary>Closes the session at once (Shutdown, NetDelayedShutdown).</summary>
         public static void ShutdownNow()
         {
+            GoF2Remake.Events.EventRules.ResetSession();
             directConnecting = false;
             joinEpoch++;
             NetDirectSecurity.Stop();
@@ -454,6 +455,7 @@ namespace GoF2Remake.Multiplayer
             NetCoop.LastSessionWasCoop = false;
             CoopCampaign.Reset();   // nothing of the last co-op session's story
             NetMods.BeginClient();   // no mods until the session's arrive (NetState) or the host picks its own (BeginHost)
+            GoF2Remake.Events.EventRules.ResetSession();
             NetStock.Reset();
             NetArena.Reset();
             NetArenaClient.Reset();

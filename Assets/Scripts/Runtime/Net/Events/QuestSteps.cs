@@ -96,14 +96,16 @@ namespace GoF2Remake.Events
         readonly QuestStepType type;
         /// <summary>A value node's expression by its id (QuestGraph.Resolve); null: no graph.</summary>
         internal readonly Func<string, string> resolve;
+        readonly Func<string, bool> orbit;
 
-        internal QuestReader(JObject step, QuestStepType type, Action<string> problem, Func<string, string> clean, Func<string, string> resolve = null)
+        internal QuestReader(JObject step, QuestStepType type, Action<string> problem, Func<string, string> clean, Func<string, string> resolve = null, Func<string, bool> orbit = null)
         {
             this.step = step;
             this.type = type;
             this.problem = problem;
             this.clean = clean;
             this.resolve = resolve;
+            this.orbit = orbit;
         }
 
         /// <summary>The expression a field wired to a value node gives (null: not wired).</summary>
@@ -179,7 +181,12 @@ namespace GoF2Remake.Events
         public bool B(string k) => Value(k) is JValue v && v.Type == JTokenType.Boolean && (bool)v;
         public string Who => S("who") is var w && w.Length > 0 ? w : "@a";
         /// <summary>A reference: a number or a key.</summary>
-        public string Ref(string k) => Wired(k) is string w ? (Plain(w) ? w : "{" + w + "}") : Value(k) is JValue v && (v.Type == JTokenType.Integer || v.Type == JTokenType.String) ? clean(v.ToString(CultureInfo.InvariantCulture)) : "";
+        public string Ref(string k)
+        {
+            if (Wired(k) is string w)
+                return orbit?.Invoke(QuestGraph.WiredValue(step[k])) == true ? clean(w) : Plain(w) ? w : "{" + w + "}";
+            return Value(k) is JValue v && (v.Type == JTokenType.Integer || v.Type == JTokenType.String) ? clean(v.ToString(CultureInfo.InvariantCulture)) : "";
+        }
 
         /// <summary>"x y z" (three numbers) or "".</summary>
         public string Xyz(string k)
@@ -255,13 +262,13 @@ namespace GoF2Remake.Events
         {
             string ship = r.S("ship");
             if (ship.Length == 0) { r.Problem("which ship (the name its Spawn or Fight step gave it)?"); return null; }
-            return QuestReader.Join(new[] { "npc", r.Who, ship, verb }.Concat(rest).ToArray());
+            return QuestReader.Join(new[] { "npc", r.Who, EventCutscene.ShipToken(ship), verb }.Concat(rest).ToArray());
         }
 
         /// <summary>/spawn's "hull 2" / "guns 1.5" from a field (empty or 1: nothing).</summary>
         static string Factor(QuestReader r, string key) => r.Has(key) && r.Arg(key) is var a && a.Length > 0 && a != "1" ? key + " " + a : "";
 
-        static string Opt(QuestReader r, string word, string key) => r.Has(key) && r.Arg(key).Length > 0 ? word + " " + r.Arg(key) : "";
+        static string Opt(QuestReader r, string word, string key) => r.Has(key) && r.Arg(key) is var arg && arg.Length > 0 && (word != "radius" || arg != "0") ? word + " " + arg : "";
 
         public static readonly List<QuestStepType> Types = new List<QuestStepType>
         {
@@ -634,7 +641,7 @@ namespace GoF2Remake.Events
         /// <summary>Every nested step list of a step (its blocks, answers, branches), with a label.</summary>
         public static IEnumerable<(string label, JArray list)> Children(JObject step)
         {
-            var t = Get((string)step["type"] ?? "");
+            var t = Get(step["type"]?.Type == JTokenType.String ? (string)step["type"] : "");
             if (t == null) yield break;
             if (t.answers && step["answers"] is JArray answers)
             {

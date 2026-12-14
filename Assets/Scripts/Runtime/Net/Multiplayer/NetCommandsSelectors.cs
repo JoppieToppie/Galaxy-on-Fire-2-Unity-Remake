@@ -97,6 +97,7 @@ namespace GoF2Remake.Multiplayer
             var named = MatchPlayer(args, out rest);
             if (named == null && ulong.TryParse(first.TrimStart('#'), out ulong id) && (named = EventHost.Find(id)) != null)   // "5" or "#5"
                 rest = space < 0 ? "" : args.Substring(space + 1).Trim();
+            if (named != null && Scope != null && !Scope(named)) { error = NobodyMatches; return list; }
             if (named != null) list.Add(named);
             else { rest = ""; error = NoPlayer(first.Length > 0 ? first : args); }
             return list;

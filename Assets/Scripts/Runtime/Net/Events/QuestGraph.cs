@@ -49,7 +49,7 @@ namespace GoF2Remake.Events
             if (port.StartsWith("answer:") || port.StartsWith("branch:"))
             {
                 var arr = step[port.StartsWith("answer:") ? "answers" : "branches"] as JArray;
-                int k = int.Parse(port.Substring(7), CultureInfo.InvariantCulture);
+                if (!int.TryParse(port.Substring(7), NumberStyles.None, CultureInfo.InvariantCulture, out int k)) return null;
                 if (arr == null || k < 0 || k >= arr.Count || !(arr[k] is JObject h)) return null;
                 holder = h;
                 key = "steps";
@@ -170,7 +170,18 @@ namespace GoF2Remake.Events
             if (to == null || to == from || !(to.Parent is JArray)) return false;
             var chainSteps = ChainFrom(to).OfType<JObject>().ToList();
             if (from != null && chainSteps.Any(c => Inside(from, c))) return false;
-            if (from != null && QuestSteps.Get((string)to["type"] ?? "")?.topOnly == true && port != Next) return false;
+            JArray target = null;
+            if (from != null)
+            {
+                if (!(from.Parent is JArray parent) || !Outputs(from).Any(p => p.port == port)) return false;
+                if ((port != Next || parent != quest["steps"]) &&
+                    chainSteps.Any(step => QuestSteps.Get(step["type"]?.ToString())?.topOnly == true)) return false;
+                if (port != Next)
+                {
+                    target = ListOf(from, port);
+                    if (target == null) return false;
+                }
+            }
             var chain = TakeChain(quest, to);
             if (from == null)
             {
@@ -190,8 +201,6 @@ namespace GoF2Remake.Events
                 foreach (var t in chain) list.Add(t);
                 return true;
             }
-            var target = ListOf(from, port);
-            if (target == null) return false;
             AddLooseChain(quest, target.ToList());
             target.RemoveAll();
             foreach (var t in chain) target.Add(t);
@@ -393,7 +402,18 @@ namespace GoF2Remake.Events
         /// loop, a missing node).</summary>
         public static string Resolve(JObject quest, string id, Action<string> problem, HashSet<string> seen = null)
         {
-            seen ??= new HashSet<string>();
+            int remaining = 4096;
+            return Expand(quest, id, problem, seen ?? new HashSet<string>(), ref remaining);
+        }
+
+        static string Expand(JObject quest, string id, Action<string> problem, HashSet<string> seen, ref int remaining)
+        {
+            if (--remaining < 0 || seen.Count >= 64)
+            {
+                if (remaining >= -1) problem("Value nodes expand too far.");
+                return "0";
+            }
+            int budget = remaining;
             var v = Value(quest, id);
             if (v == null) { problem($"a wire leads to the missing value node {id}."); return "0"; }
             if (!seen.Add(id)) { problem("value nodes wired into themselves."); return "0"; }
@@ -404,14 +424,19 @@ namespace GoF2Remake.Events
                 var def = t.inputs.FirstOrDefault(x => x.key == key);
                 var tok = v[key];
                 string wired = WiredValue(tok);
-                if (wired != null) return Resolve(quest, wired, problem, new HashSet<string>(seen));
+                if (wired != null) return Expand(quest, wired, problem, new HashSet<string>(seen), ref budget);
                 string s = tok is JValue jv && jv.Type != JTokenType.Null ? jv.ToString(CultureInfo.InvariantCulture).Trim() : def.def ?? "";
                 if (def.kind == ValueKind.Number && s.Length == 0) s = "0";
                 return s.Replace("#", "").Replace("{", "").Replace("}", "");
             }
             string Option(string key) => v[key] is JValue jv && jv.Type != JTokenType.Null ? jv.ToString(CultureInfo.InvariantCulture).Trim().Replace("#", "").Replace("{", "").Replace("}", "")
                                        : t.options.FirstOrDefault(x => x.key == key).def;
-            return t.write(Input, Option);
+            string result = t.write(Input, Option);
+            remaining = budget;
+            if (result.Length <= 65536) return result;
+            problem("Value nodes expand too far.");
+            remaining = -2;
+            return "0";
         }
     }
 }

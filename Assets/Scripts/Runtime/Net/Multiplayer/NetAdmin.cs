@@ -303,7 +303,7 @@ namespace GoF2Remake.Multiplayer
                     line.voice = Modding.ModVoices.Take(ref line.text);   // "[voice <clip>]" (the radio's 2 s delay covers the loading)
                     Modding.ModVoices.Preload(line.voice);
                     if (id == SpeakerSpec.Generated) line.portrait = who.face ?? new int[0];
-                    else if (id == SpeakerSpec.Character) { line.character = who.characterKey; line.speaker = who.DisplayName(me); }
+                    else if (id == SpeakerSpec.Character) { line.character = who.characterKey; if (line.speaker.Length == 0) line.speaker = who.DisplayName(me); }
                     else
                     {
                         line.speakerId = id >= 0 && id < StoryTable.SpeakerCount ? id : 0;
@@ -358,7 +358,7 @@ namespace GoF2Remake.Multiplayer
                                                             character = character, voice = voice });
                     }
                     // The reward pages pay when the dialogue closes (at once without pages).
-                    EventScreen.QueueDialog(list, rewards.Count == 0 ? null : (System.Action)(() => { foreach (var r in rewards) GrantReward(r.credits, r.items, r.heading); }));
+                    EventScreen.QueueDialog(list, rewards.Count == 0 ? null : (System.Action)(() => { foreach (var r in rewards) GrantReward(r.credits, r.items, r.heading); }), lasting: EventHost.Local && rewards.Count > 0);
                     break;
                 }
                 case Order.Reward:

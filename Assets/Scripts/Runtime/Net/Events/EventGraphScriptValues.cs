@@ -24,6 +24,15 @@ namespace GoF2Remake.Events
                 if (options.Count == 0) { Warning(n, "No option is wired."); return; }
                 if (options.Count == 1) { Chain(n, options[0].exit); return; }
                 string v = "_rb" + ++randomBranches;
+                for (int i = 0; i < options.Count; i++)
+                {
+                    var option = options[i];
+                    if (double.TryParse(option.weight, NumberStyles.Float, CultureInfo.InvariantCulture, out _)) continue;
+                    string key = v + "_w" + i;
+                    while (!variableNames.Add(key)) key += "_";
+                    Line($"set {key} = {option.weight}");
+                    options[i] = (option.exit, key);
+                }
                 Line($"set {v} = random(1, {string.Join(" + ", options.ConvertAll(o => o.weight))})");
                 string sum = "";
                 int opened = 0;
@@ -73,8 +82,15 @@ namespace GoF2Remake.Events
             bool IsWired(EventGraphData.Node n, string port) => inputs.ContainsKey((n.id, port));
             /// <summary>An input's expression: the wired node's, else the port's own value (a condition port's as 1 / 0).</summary>
             string Expr(EventGraphData.Node n, string port) => Expr(n, port, out _);
+            int expressions;
             string Expr(EventGraphData.Node n, string port, out int precedence)
             {
+                if (++expressions > 8192 || evaluating.Count >= 64)
+                {
+                    if (expressions <= 8193) Error(n, "Value nodes expand too far.");
+                    precedence = Atom;
+                    return "0";
+                }
                 precedence = Atom;
                 if (!inputs.TryGetValue((n.id, port), out var source))
                 {
@@ -199,7 +215,7 @@ namespace GoF2Remake.Events
             {
                 string ship = Text(n, "Ship", false).Trim();
                 if (ship.Length == 0) Error(n, "Ship: the name its Spawn node gave it.");
-                return ship;
+                return EventCutscene.ShipToken(ship);
             }
             /// <summary>A place typed in a list (a route's): a ship's name of several words quoted, as Place does.</summary>
             string QuotePlace(EventGraphData.Node n, string t)

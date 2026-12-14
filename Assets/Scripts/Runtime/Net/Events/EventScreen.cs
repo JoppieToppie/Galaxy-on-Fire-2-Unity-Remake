@@ -65,7 +65,7 @@ namespace GoF2Remake.Events
         readonly List<Button> answerButtons = new List<Button>();
         int questionId;
         float questionEnd = -1f, questionGone = -1f;
-        float questionVisibleAt = -1f;
+        float questionVisibleAt = -1f, questionSeconds;
         string[] pendingQuestion;
         VisualElement cardBox, cardPortrait;
         Label cardHeader, cardTitle, cardBy, cardDetails;
@@ -155,6 +155,7 @@ namespace GoF2Remake.Events
         {
             if (pages == null || pages.Count == 0 || Get() == null) { closed?.Invoke(); return; }
             if (dialogs.Count < 10) dialogs.Enqueue((pages, closed, lasting));
+            else closed?.Invoke();
         }
 
         /// <summary>The reward box (Layout::showMissionRewardMessage): 'title' (null = 216 "Mission accomplished!"), "+ credits"
@@ -229,14 +230,23 @@ namespace GoF2Remake.Events
 
         public static void Clear()
         {
+            dialogs.Clear();
             if (instance == null) return;
+            instance.voiceWait = -1f;
+            instance.pendingReward = null;
             instance.titleEnd = instance.timerEnd = -1f;
             instance.pending = true;
             instance.scoreText = "";
             instance.scorePending = true;
             instance.musicTrack = -1;
             instance.questionId = 0;
-            instance.cardStart = -1f;
+            instance.cardStart = instance.rewardStart = instance.questionGone = -1f;
+            instance.pendingCard = null;
+            instance.pendingQuestion = null;
+            instance.pendingMotd = null;
+            instance.motdOpen = false;
+            instance.motdClosed = null;
+            if (instance.motdBox != null) instance.motdBox.style.display = DisplayStyle.None;
         }
 
         /// <summary>An event's question: "id US seconds US speaker US question US answer US answer..." (the speaker: "" or
@@ -251,7 +261,8 @@ namespace GoF2Remake.Events
             s.questionId = id;
             s.questionVisibleAt = -1f;
             float.TryParse(f[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float seconds);
-            s.questionEnd = seconds > 0f ? EventHost.Now + seconds : float.PositiveInfinity;   // the server's deadline's clock
+            s.questionSeconds = seconds;
+            s.questionEnd = float.PositiveInfinity;
             s.questionGone = -1f;
             PlaySound((int)EventSound.Message);
         }
@@ -266,7 +277,7 @@ namespace GoF2Remake.Events
 
         void Answer(int choice)
         {
-            if (questionId == 0 || questionVisibleAt < 0f || Time.unscaledTime - questionVisibleAt < 0.25f) return;
+            if (motdOpen || pendingMotd.HasValue || questionId == 0 || questionVisibleAt < 0f || Time.unscaledTime - questionVisibleAt < 0.25f) return;
             EventHost.Answer(questionId, choice);
             questionId = 0;
             questionGone = Time.unscaledTime + (choice > 0 ? 1f : 0f);   // the picked answer shows for a second
@@ -681,7 +692,7 @@ namespace GoF2Remake.Events
             int id = who.id;
             string name = EventHost.Personalize(who.name);
             if (id == SpeakerSpec.Generated) Portrait.Show(questionPortrait, who.face, false);
-            else if (id == SpeakerSpec.Character) { Portrait.ShowCharacter(questionPortrait, who.CharacterDef, false); name = who.DisplayName(me); }
+            else if (id == SpeakerSpec.Character) { Portrait.ShowCharacter(questionPortrait, who.CharacterDef, false); if (name.Length == 0) name = who.DisplayName(me); }
             else
             {
                 if (id >= StoryTable.SpeakerCount) id = 0;
@@ -805,7 +816,7 @@ namespace GoF2Remake.Events
             }
             // A script can send dialogue and an ask in the same frame. Let the dialogue
             // finish before the higher-sorted question takes the screen and its input.
-            if (DialogueInFront)
+            if (motdOpen || pendingMotd.HasValue || DialogueInFront)
             {
                 questionBox.style.display = DisplayStyle.None;
                 questionVisibleAt = -1f;
@@ -816,6 +827,12 @@ namespace GoF2Remake.Events
             questionBox.style.display = open || lingering ? DisplayStyle.Flex : DisplayStyle.None;
             if (!open) { questionVisibleAt = -1f; if (!lingering) questionGone = -1f; return; }
             if (questionVisibleAt < 0f) questionVisibleAt = now;
+            if (questionSeconds > 0f)
+            {
+                questionEnd = EventHost.Now + questionSeconds;
+                questionSeconds = 0f;
+                EventHost.Answer(questionId, -1);
+            }
             float eventNow = EventHost.Now;
             if (eventNow >= questionEnd) { questionId = 0; return; }   // the server closes it too
             questionTimer.text = float.IsPositiveInfinity(questionEnd) ? Localization.Extra("mpAskSkip", "Esc: skip")

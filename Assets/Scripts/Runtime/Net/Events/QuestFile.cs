@@ -192,6 +192,7 @@ namespace GoF2Remake.Events
                 foreach (var st in steps.OfType<JObject>())
                 {
                     string type = Str(st, "type");
+                    type = type.ToLowerInvariant();
                     if (type == "set" && IsName(Str(st, "variable"))) names.Add(Str(st, "variable").ToLowerInvariant());
                     if (type == "repeat" && IsName(Str(st, "as"))) names.Add(Str(st, "as").ToLowerInvariant());
                     foreach (var (_, list) in QuestSteps.Children(st)) CollectNames(list);
@@ -224,7 +225,7 @@ namespace GoF2Remake.Events
                 void Problem(string m) => problems.Add($"Step {at} ({def?.english ?? type}): {m}");
                 if (def == null) { Problem($"unknown step \"{type}\"."); return; }
                 if (def.topOnly && depth > 0) { Problem("only on the quest's own line of steps, not inside a block."); return; }
-                var r = new QuestReader(st, def, Problem, Clean, id => QuestGraph.Resolve(o, id, Problem));
+                var r = new QuestReader(st, def, Problem, Clean, id => QuestGraph.Resolve(o, id, Problem), id => (string)QuestGraph.Value(o, id)?["type"] == "orbit");
                 string who = r.Who;
                 if (def.line != null)
                 {
@@ -440,7 +441,14 @@ namespace GoF2Remake.Events
                         if (branches.Count == 0) { Problem("add a branch."); break; }
                         var weights = branches.Select(b => Math.Max(0.0, b["weight"] is JValue w && (w.Type == JTokenType.Integer || w.Type == JTokenType.Float) ? (double)w : 1.0)).ToList();
                         if (branches.Count == 1) { Steps(branches[0]["steps"] as JArray ?? new JArray(), at + ".1.", depth + 1); break; }
-                        string v = "_qr" + ++randoms;
+                        double max = weights.Max();
+                        if (!double.IsFinite(max)) { Problem("branch weights must be finite."); break; }
+                        if (max == 0) { Steps(branches[0]["steps"] as JArray ?? new JArray(), at + ".1.", depth + 1); break; }
+                        // A single integer scale for both the inclusive draw and each cumulative threshold.
+                        double scale = Math.Floor((double)int.MaxValue / branches.Count);
+                        weights = weights.Select(w => w == 0 ? 0 : Math.Max(1, Math.Round(w / max * scale))).ToList();
+                        string v;
+                        do v = "_qr" + ++randoms; while (!names.Add(v));
                         string W(double d) => d.ToString("0.###", CultureInfo.InvariantCulture);
                         Line($"set {v} = random(1, {W(weights.Sum())})");
                         double sum = 0;

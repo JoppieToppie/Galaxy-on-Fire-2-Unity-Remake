@@ -119,11 +119,13 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
-        public void AMissionsScopeLimitsTheSelectorsOnly()
+        public void AMissionsScopeLimitsSelectorsAndExplicitIds()
         {
             NetCommands.Scope = p => false;
             Assert.AreEqual(NetCommands.NobodyMatches, Refused("@a", null));
-            Finds("0", null, 1);   // names and ids aren't selectors
+            Assert.AreEqual(NetCommands.NobodyMatches, Refused("0", null));
+            NetCommands.Scope = p => p == Me;
+            Finds("0", null, 1);
         }
 
         // ---- names and ids ----

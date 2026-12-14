@@ -261,6 +261,12 @@ namespace GoF2Remake.Events
                     visited.Add(on);
                     marking = on;
                     var trigger = (EventTrigger)Int(on, "Trigger");
+                    if ((uint)trigger >= TriggerWords.Length)
+                    {
+                        Error(on, "Unknown trigger.");
+                        marking = null;
+                        continue;
+                    }
                     string station = inputs.TryGetValue((on.id, "Orbit"), out var orbit)
                         ? (orbit.node.kind == "EventGetOrbitNode" ? Orbit(orbit.node) : Fail(on, "Orbit: only a Get Orbit node goes here."))
                         : "";

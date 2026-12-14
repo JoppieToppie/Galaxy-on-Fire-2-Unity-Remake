@@ -141,7 +141,9 @@ namespace GoF2Remake.Events
             public readonly int[] counts = new int[4];
             public int[] bodies;
             public readonly HashSet<ulong> waiting = new HashSet<ulong>();
-            public float deadline;
+            public float seconds;
+            public readonly Dictionary<ulong, float> deadlines = new Dictionary<ulong, float>();
+            public readonly HashSet<ulong> visible = new HashSet<ulong>();
         }
 
         /// <summary>One flow of the event: the main one, or a parallel / every block's.</summary>
@@ -340,7 +342,26 @@ namespace GoF2Remake.Events
         /// <summary>/pvp, /respawn, /restrict and /waypoint while an event's line runs them: undone when that event ends.</summary>
         internal static void NoteFreeForAll(bool on) { if (executing != null) executing.eventPvp = on; }
         internal static void NoteRespawnSet() { if (executing != null) executing.eventRespawn = true; }
-        internal static void NoteRulesSet() { if (executing != null) executing.eventRules = true; }
+        internal static int SetRules(ulong client, int flags)
+        {
+            if (executing == null) return flags | RemainingRules(client);
+            executing.rules[client] = flags;
+            return flags | RemainingRules(client);
+        }
+
+        static int RemainingRules(ulong client)
+        {
+            int flags = 0;
+            foreach (var run in runs)
+                if (run.rules.TryGetValue(client, out int mask)) flags |= mask;
+            return flags;
+        }
+
+        internal static void NoteMusic(ulong client, bool playing)
+        {
+            foreach (var run in runs) run.music.Remove(client);
+            if (playing) executing?.music.Add(client);
+        }
         internal static void NoteFlightSet() { if (executing != null) executing.eventFlight = true; }
         internal static void NoteWaypointSet() { if (executing != null) executing.eventWaypoint = true; }
         internal static void NotePickupSet() { if (executing != null) executing.eventPickup = true; }
@@ -486,7 +507,10 @@ namespace GoF2Remake.Events
             public readonly HashSet<ulong> team;
             public readonly int station;   // a mission: where it was taken (-1: none)
             public bool ended;
-            public bool eventPvp, eventRespawn, eventRules, eventWaypoint, eventWormhole, eventCutscene, eventFade, eventFlight, eventPickup;   // it turned the free for all on / set respawn points / restricted travel / a waypoint
+            public readonly Dictionary<ulong, int> rules = new Dictionary<ulong, int>();
+            public readonly HashSet<ulong> music = new HashSet<ulong>();
+            public string missionName;
+            public bool eventPvp, eventRespawn, eventWaypoint, eventWormhole, eventCutscene, eventFade, eventFlight, eventPickup;   // it turned the free for all on / set respawn points / restricted travel / a waypoint
             public bool eventLoaner;   // it lent ships ("lend"): each player's own ship back when it ends
             public GraphQuestState record;   // single player's lasting run (a quest, a bar mission): what a save keeps (null: none)
             public string objective = "";
@@ -542,8 +566,8 @@ namespace GoF2Remake.Events
                 double best = -1;
                 foreach (var sh in EventHost.EventShips())
                 {
-                    if (!sh.flying || string.IsNullOrEmpty(sh.name)) continue;
-                    if (!string.Equals(sh.name, ship, StringComparison.OrdinalIgnoreCase) && !sh.name.StartsWith(ship + " ", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (!HasBatch(sh.tag) || !sh.flying || string.IsNullOrEmpty(sh.name)) continue;
+                    if (!string.Equals(sh.name, ship, StringComparison.OrdinalIgnoreCase) && !EventCutscene.Numbered(sh.name, ship)) continue;
                     foreach (var p in pilots)
                     {
                         if (p == null || !p.InSpace || p.Hull <= 0f || p.Station != sh.station) continue;
@@ -629,10 +653,18 @@ namespace GoF2Remake.Events
                     return v;
                 }
 
+                int nesting;
+                double Nested(Func<double> read)
+                {
+                    if (++nesting > 64) throw new Exception("Expression too deeply nested.");
+                    try { return read(); }
+                    finally { nesting--; }
+                }
+
                 double Not()
                 {
-                    if (Word("not")) return Not() == 0 ? 1 : 0;
-                    if (Peek('!') && !PeekAt(1, '=')) { i++; return Not() == 0 ? 1 : 0; }
+                    if (Word("not")) return Nested(Not) == 0 ? 1 : 0;
+                    if (Peek('!') && !PeekAt(1, '=')) { i++; return Nested(Not) == 0 ? 1 : 0; }
                     return Compare();
                 }
 
@@ -677,15 +709,15 @@ namespace GoF2Remake.Events
 
                 double Unary()
                 {
-                    if (Sym("-")) return -Unary();
-                    if (Sym("+")) return Unary();
+                    if (Sym("-")) return -Nested(Unary);
+                    if (Sym("+")) return Nested(Unary);
                     return Atom();
                 }
 
                 double Atom()
                 {
                     SkipSpace();
-                    if (Sym("(")) { double v = Or(); if (!Sym(")")) throw new Exception("\")\" missing."); return v; }
+                    if (Sym("(")) { double v = Nested(Or); if (!Sym(")")) throw new Exception("\")\" missing."); return v; }
                     int start = i;
                     if (i < s.Length && (char.IsDigit(s[i]) || s[i] == '.'))
                     {
@@ -769,7 +801,7 @@ namespace GoF2Remake.Events
                             var args = new List<double>();
                             if (!Sym(")"))
                             {
-                                do args.Add(Or()); while (Sym(","));
+                                do args.Add(Nested(Or)); while (Sym(","));
                                 if (!Sym(")")) throw new Exception("\")\" missing.");
                             }
                             return Call(name, args);
@@ -803,8 +835,8 @@ namespace GoF2Remake.Events
                     double best = -1;
                     foreach (var sh in EventHost.EventShips())
                     {
-                        if (!sh.flying || string.IsNullOrEmpty(sh.name)) continue;
-                        if (!string.Equals(sh.name, ship, StringComparison.OrdinalIgnoreCase) && !sh.name.StartsWith(ship + " ", StringComparison.OrdinalIgnoreCase)) continue;
+                        if (!run.HasBatch(sh.tag) || !sh.flying || string.IsNullOrEmpty(sh.name)) continue;
+                        if (!string.Equals(sh.name, ship, StringComparison.OrdinalIgnoreCase) && !EventCutscene.Numbered(sh.name, ship)) continue;
                         alive++;
                         double d = Vector3.Distance(sh.position, point);
                         if (best < 0 || d < best) best = d;
@@ -976,8 +1008,10 @@ namespace GoF2Remake.Events
                     switch (name)
                     {
                         case "random" when a.Count == 2:
-                            int lo = (int)Math.Floor(Math.Min(a[0], a[1])), hi = (int)Math.Floor(Math.Max(a[0], a[1]));
-                            return UnityEngine.Random.Range(lo, hi + 1);
+                            double lo = Math.Clamp(Math.Floor(Math.Min(a[0], a[1])), int.MinValue, int.MaxValue);
+                            double hi = Math.Clamp(Math.Floor(Math.Max(a[0], a[1])), int.MinValue, int.MaxValue);
+                            if (hi < int.MaxValue) return UnityEngine.Random.Range((int)lo, (int)hi + 1);
+                            return Math.Min(hi, lo + Math.Floor(UnityEngine.Random.value * (hi - lo + 1)));
                         case "min" when a.Count == 2: return Math.Min(a[0], a[1]);
                         case "max" when a.Count == 2: return Math.Max(a[0], a[1]);
                         case "floor" when a.Count == 1: return Math.Floor(a[0]);

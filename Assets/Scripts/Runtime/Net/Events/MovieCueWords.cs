@@ -51,7 +51,7 @@ namespace GoF2Remake.Events
         {
             if (!Npc(command, out var w, out int ship, out int order) || string.IsNullOrWhiteSpace(name)) return command;
             w.RemoveRange(ship, order - ship);
-            w.Insert(ship, name.Trim());
+            w.Insert(ship, EventCutscene.ShipToken(name.Trim()));
             return string.Join(" ", w);
         }
 
@@ -107,7 +107,7 @@ namespace GoF2Remake.Events
             if (target.Length == 0) return optional ? string.Join(" ", w) : command;
             var words = new List<string>();
             if (optional) words.Add("at");
-            if (Is(target, "player")) words.Add("player"); else { words.Add("ship"); words.Add(target); }
+            if (Is(target, "player")) words.Add("player"); else { words.Add("ship"); words.Add(EventCutscene.ShipToken(target)); }
             w.InsertRange(start, words);
             return string.Join(" ", w);
         }
