@@ -765,7 +765,7 @@ namespace GoF2Remake.Multiplayer
             // Docked = repaired (the pose stream stops there, so its last hull would linger until the next launch's first pose).
             place.OnValueChanged += (_, now) => { if (now != (byte)Place.Space) { look.hull = WireQuant.Fraction(1f); hasPose = false; } };
             turretItem.OnValueChanged += (_, _) => { if (!IsOwner) BuildModel(ship.Value); };
-            weapons.OnValueChanged += (_, _) => BuildTurret();
+            weapons.OnValueChanged += (_, _) => { mirror?.ResetSound(); BuildTurret(); };
             build.OnValueChanged += (_, _) => BuildModel(ship.Value);
 
             target = gameObject.AddComponent<Target>();

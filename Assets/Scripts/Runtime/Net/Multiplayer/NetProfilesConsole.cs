@@ -181,8 +181,8 @@ namespace GoF2Remake.Multiplayer
             {
                 target.characterDeleted = false;
                 root.selectedCharacterSlot = oldSelection;
-                if (!Write(IndexPath, JsonUtility.ToJson(index, true)))
-                    Debug.LogError("Server: character deletion rollback could not be saved.");
+                if (!SaveIndex() && !SaveIndex())
+                    Debug.LogError("Server: character deletion rollback could not be saved. Check the tombstone before restart.");
                 return "Faction departure could not be saved safely. Try again after resolving pending station transactions.";
             }
             recoveryDue.Remove(target.id);
@@ -239,6 +239,7 @@ namespace GoF2Remake.Multiplayer
                         {
                             if (prior.originStartAsPirate && !NetFactions.GrantStartingPiracy(login.account.id))
                                 return "Starting pirate status could not be saved. Try again.";
+                            login.account.worth = Worth(prior);
                             login.account.originCompletedMissions = prior.graphQuestsDone ?? new List<string>();
                         }
                     }
@@ -306,24 +307,37 @@ namespace GoF2Remake.Multiplayer
             if (target == login.account) return Localization.Extra("mpLinkSame", "This device already uses that profile.");
             if (NeedsIdentity(target) && !NeedsIdentity(login.account))
                 return "Complete the target profile's identity on its original device before linking it.";
+            if (NetModeration.BanReason(target.id, login.device) is string banned) return banned;
             var own = login.account;
+            int position = own == null ? -1 : index.accounts.IndexOf(own);
+            var devices = own == null ? null : new List<Device>(own.devices);
+            bool remove = own != null && own.devices.Count <= 1;
             if (own != null)
             {
                 bool only = own.devices.Count <= 1;
                 if (only && own.playSeconds > 300f && !force)
                     return string.Format(Localization.Extra("mpLinkForce",
                         "This device has a profile of its own with progress: linking deletes it. Type /link {0} force to go ahead."), code);
-                if (login.controller) Demote(login);
                 own.devices.RemoveAll(d => d.device == login.device);
-                if (only) DeleteAccount(own);
+                if (remove) index.accounts.Remove(own);
+            }
+            string previousSeen = target.lastSeen;
+            target.lastSeen = Now();
+            string token = AddDevice(target, login.device);
+            if (!SaveIndex())
+            {
+                target.devices.RemoveAt(target.devices.Count - 1);
+                target.lastSeen = previousSeen;
+                if (own != null) own.devices = devices;
+                if (remove && position >= 0) index.accounts.Insert(position, own);
+                return "Could not save device link. Try again.";
             }
             links.Remove(code);
-            string token = AddDevice(target, login.device);
+            if (login.controller) Demote(login);
+            if (remove) FinishDeletion(own);
             login.account = target;
             login.controller = ControllerOf(target) == null;
             login.acceptedAt = Time.realtimeSinceStartup;
-            target.lastSeen = Now();
-            SaveIndex();
             SetObserverFlag(login.client, !login.controller || NeedsIdentity(login.account));
             SendProfile(login, token);
             Debug.Log($"Server: client {login.client} linked to profile {target.id} ({target.devices.Count} devices).");
@@ -431,7 +445,7 @@ namespace GoF2Remake.Multiplayer
         public static string Leaderboard()
         {
             if (!Enabled) return Localization.Extra("mpTopNone", "This server keeps no profiles, so no leaderboard.");
-            var list = index.accounts.FindAll(a => !a.characterDeleted && a.arenaKills + a.arenaDeaths > 0);
+            var list = index.accounts.FindAll(a => !a.characterDeleted && (a.arenaWins > 0 || a.arenaKills > 0 || a.arenaDeaths > 0));
             if (list.Count == 0) return Localization.Extra("mpTopEmpty", "No arena matches fought yet.");
             list.Sort((a, b) => a.arenaWins != b.arenaWins ? b.arenaWins.CompareTo(a.arenaWins) : b.arenaKills.CompareTo(a.arenaKills));
             var sb = new StringBuilder(Localization.Extra("mpTopTitle", "Arena leaderboard (wins, kills / deaths):"));
@@ -467,14 +481,14 @@ namespace GoF2Remake.Multiplayer
             foreach (var l in logins.Values) if (l.account == a) online.Add(l.client);
             if (online.Count > 0 && !force)
                 return $"Profile {id} ({a.name}) is online (client {string.Join(", ", online)}): kick it first, or \"profile delete {id} force\".";
+            if (!RemoveFromIndex(a)) return "Could not save profile deletion. Try again.";
             foreach (ulong c in online)
             {
                 logins.Remove(c);
                 incoming.Remove(c);
                 NetGame.Kick(c, Localization.Extra("mpProfileDeleted", "Your profile on this server was deleted."));
             }
-            DeleteAccount(a);
-            SaveIndex();
+            FinishDeletion(a);
             return $"Deleted profile {id} ({(string.IsNullOrEmpty(a.name) ? "?" : a.name)}){(online.Count > 0 ? $", {online.Count} device(s) dropped" : "")} (its file is kept as {id}.json.bak).";
         }
         /// <summary>Console "profile info": one profile's details, ban included.</summary>
@@ -510,28 +524,30 @@ namespace GoF2Remake.Multiplayer
             if (gone.Count == 0) return 0;
             string pruned = Path.Combine(folder, "Pruned");
             try { Directory.CreateDirectory(pruned); } catch (Exception e) { Debug.LogError($"NetProfiles: can't make {pruned}: {e.Message}"); }
+            int committed = 0;
             foreach (var a in gone)
             {
-                index.accounts.Remove(a);
-                NetFactions.OnAccountDeleted(a.id);
                 try
                 {
                     string file = ProfilePath(a.id);
                     string target = Path.Combine(pruned, a.id + ".json");
-                    if (File.Exists(file))
+                    string source = File.Exists(file) ? file : file + ".bak";
+                    if (File.Exists(source))
                     {
-                        File.Copy(file, target, true);
+                        File.Copy(source, target, true);
                         File.SetLastWriteTimeUtc(target, DateTime.UtcNow);   // the prune's time: the newest prunes are kept
                     }
                     // Its accounts.json entry (devices, role, statistics) beside it: "profile restore <id>" puts both back.
                     File.WriteAllText(Path.Combine(pruned, a.id + ".account.json"), JsonUtility.ToJson(a, true));
+                    if (!RemoveFromIndex(a)) continue;
+                    committed++;
+                    NetFactions.OnAccountDeleted(a.id);
                     if (File.Exists(file)) File.Delete(file);
                     if (File.Exists(file + ".bak")) File.Delete(file + ".bak");
                 }
-                catch (Exception e) { Debug.LogError($"NetProfiles: pruning {a.id}'s file failed: {e.Message}"); }
+                catch (Exception e) { Debug.LogError($"NetProfiles: pruning {a.id}'s file failed: {e.Message}"); continue; }
                 Debug.Log($"Server: profile {a.id} ({(string.IsNullOrEmpty(a.name) ? "?" : a.name)}) pruned: last seen {a.lastSeen ?? a.created}.");
             }
-            SaveIndex();
             // Only the newest pruned files stay.
             try
             {
@@ -546,8 +562,8 @@ namespace GoF2Remake.Multiplayer
                 }
             }
             catch (Exception e) { Debug.LogError($"NetProfiles: tidying {pruned} failed: {e.Message}"); }
-            Debug.Log($"Server: {gone.Count} profile(s) unused for {PruneDays} days pruned; {index.accounts.Count} left.");
-            return gone.Count;
+            Debug.Log($"Server: {committed} profile(s) unused for {PruneDays} days pruned; {index.accounts.Count} left.");
+            return committed;
         }
         /// <summary>DedicatedServer's "profile restore &lt;id&gt;": a pruned profile back (its file and its accounts.json entry, so
         /// its devices sign in to it again), its last-seen date reset so the next prune doesn't take it at once.</summary>
@@ -564,19 +580,33 @@ namespace GoF2Remake.Multiplayer
             if (a == null || a.id != id) return $"{entry} isn't profile {id}.";
             try
             {
-                if (File.Exists(file)) { File.Copy(file, ProfilePath(id), true); File.Delete(file); }
-                File.Delete(entry);
+                if (File.Exists(file)) File.Copy(file, ProfilePath(id), true);
             }
             catch (Exception e) { return $"Restoring {id} failed: {e.Message}"; }
             a.lastSeen = Now();
             index.accounts.Add(a);
-            SaveIndex();
+            if (!SaveIndex())
+            {
+                index.accounts.Remove(a);
+                return "Could not commit the restored profile. Archive retained.";
+            }
+            try { File.Delete(entry); File.Delete(file); }
+            catch (Exception e) { Debug.LogWarning($"Server: restored {id}, but archive cleanup failed: {e.Message}"); }
             Debug.Log($"Server: pruned profile {id} restored.");
             return $"Restored profile {id} ({(string.IsNullOrEmpty(a.name) ? "?" : a.name)}). It left its faction when it was pruned.";
         }
-        static void DeleteAccount(Account a)
+        static bool RemoveFromIndex(Account a)
         {
-            index.accounts.Remove(a);
+            int position = index.accounts.IndexOf(a);
+            if (position < 0) return false;
+            index.accounts.RemoveAt(position);
+            if (SaveIndex()) return true;
+            index.accounts.Insert(position, a);
+            return false;
+        }
+
+        static void FinishDeletion(Account a)
+        {
             NetFactions.OnAccountDeleted(a.id);
             BackUp(ProfilePath(a.id));
             Debug.Log($"Server: profile {a.id} deleted.");

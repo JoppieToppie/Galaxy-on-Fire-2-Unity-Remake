@@ -17,12 +17,13 @@ namespace GoF2Remake.Multiplayer
         /// <summary>The world director's published state (JSON, NetWorldClient reads it).</summary>
         public string WorldJson => world.Value.ToString();
 
-        internal void SetWorld(string json)
+        internal bool SetWorld(string json)
         {
-            if (!IsServer) return;
+            if (!IsServer) return false;
             json ??= "";
-            if (System.Text.Encoding.UTF8.GetByteCount(json) > 4000) return;
+            if (System.Text.Encoding.UTF8.GetByteCount(json) > 4000) return false;
             if (world.Value.ToString() != json) world.Value = json;
+            return true;
         }
 
         /// <summary>A game's batch of career deeds (NetCareer: kills, ore, trade profit, missions).</summary>
@@ -86,7 +87,7 @@ namespace GoF2Remake.Multiplayer
             if (leader.SquadId != 0) foreach (var p in NetPlayer.All) if (p != null && p.IsSpawned && p.SquadId == leader.SquadId) members++;
             if (members >= OpenSquadSize) { Notify(client, Localization.Extra("mpOpenSquadFull", "That squad is full.")); return; }
             if (joiner.SquadId != 0) LeaveSquad(joiner);
-            JoinSquad(leader, joiner);
+            if (joiner.SquadId != 0 || !JoinSquad(leader, joiner)) return;
             NetProfiles.SquadJoined(leader.OwnerClientId, client);
         }
 

@@ -196,6 +196,10 @@ namespace GoF2Remake.Multiplayer
             if (string.IsNullOrEmpty(index.serverId)) index.serverId = RandomHex(16);
             SaveIndex();
             NetFactions.Load();
+            // A committed tombstone can outlive an interrupted departure or a failed rollback.
+            foreach (var account in index.accounts)
+                if (account != null && account.characterDeleted && !NetFactions.TryRemoveDeletedCharacter(account.id))
+                    Debug.LogError($"Server: faction departure for deleted character {account.id} still pending.");
             NetModeration.Load();
             recoveryDue.Clear();
             nextRecoveryTick = 0f;
@@ -779,7 +783,7 @@ namespace GoF2Remake.Multiplayer
             if (save == null || pending == null || NetPlayerStations.ProfileWritesBlocked) return false;
             if (save.lastDeathPenaltyId == pending.id) { ClearPendingDeath(account); return true; }
             int emergencyShip = pending.emergencyShip;
-            if (!NetGuard.Ship(emergencyShip)) emergencyShip = Modding.ModPvpPiracy.EmergencyShip(NetGame.Db);
+            if (!NetGuard.Ship(emergencyShip)) emergencyShip = PlayerIdentity.EmergencyShip(NetGame.Db, save.playerIdentityRace);
             if (!NetGuard.Ship(emergencyShip)) return false;
             int respawn = pending.respawn;
             if (!NetFactions.CanUseDeathRespawnStation(account, respawn))
@@ -1914,10 +1918,7 @@ namespace GoF2Remake.Multiplayer
             return false;
         }
 
-        static void SaveIndex()
-        {
-            if (index != null) Write(IndexPath, JsonUtility.ToJson(index, true));
-        }
+        static bool SaveIndex() => index != null && Write(IndexPath, JsonUtility.ToJson(index, true));
 
         /// <summary>Write a complete same-directory temporary file, retain the previous .bak, then replace the active path in one move.</summary>
         internal static bool Write(string path, string text) => WriteFile(path, text, path + ".bak");

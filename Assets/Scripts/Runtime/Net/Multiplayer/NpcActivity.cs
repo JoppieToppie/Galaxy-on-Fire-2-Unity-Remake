@@ -109,6 +109,11 @@ namespace GoF2Remake.Multiplayer
                 activity.Responses.Count > 128 || activity.Responses.Exists(job => job?.Offer == null || job.Offer.id < 1))
                 throw new JsonSerializationException("Invalid NPC activity snapshot.");
 
+            var responses = new HashSet<int>();
+            foreach (var job in activity.Responses)
+                if (job.Offer.id >= activity.NextResponseId || !responses.Add(job.Offer.id))
+                    throw new JsonSerializationException("Invalid or repeated NPC response identifier.");
+
             if (activity.DefeatedRaiders.Count > 256 || activity.DefeatedRaiders.Exists(tag => !IsTag(tag)))
                 throw new JsonSerializationException("Invalid defeated raider list.");
             var ids = new HashSet<long>();
@@ -179,12 +184,11 @@ namespace GoF2Remake.Multiplayer
         internal bool Step(Route route, Func<int, bool> liveInterception, Func<int, int> roll,
             Func<int, Pilot, Pilot, bool> patrolIntervenes = null, Action<Route, int, int> cargoLost = null)
         {
-            if (NextId > TagLimit - FirstTag - 3) return false;
             var group = Groups.Find(g => g.Home == route.Home && g.Mine == route.Mine &&
                 g.Faction == route.Faction && g.Raiders == route.Raiders && g.Patrol == route.Patrol && g.OreItem == route.OreItem);
             if (group == null)
             {
-                if (roll(100) >= 25) return false;
+                if (NextId > TagLimit - FirstTag - 2 || roll(100) >= 25) return false;
                 group = new Group { Home = route.Home, Mine = route.Mine, Faction = route.Faction, Raiders = route.Raiders, Patrol = route.Patrol, OreKey = route.OreKey, OreItem = route.OreItem };
                 Recruit(group);
                 Groups.Add(group);
@@ -206,7 +210,10 @@ namespace GoF2Remake.Multiplayer
                         group.Ore = group.Patrol ? 0 : 5 + roll(11);
                         group.Interception = !string.IsNullOrEmpty(group.Raiders) && roll(100) < 30;
                         if (group.Interception && (group.Raider == null || group.Raider.Hull == 0))
-                            group.Raider = new Pilot(NextId++, group.Raiders);
+                        {
+                            if (NextId >= TagLimit - FirstTag) group.Interception = false;
+                            else group.Raider = new Pilot(NextId++, group.Raiders);
+                        }
                     }
                     group.Job = Task.Returning;
                     break;
@@ -245,7 +252,8 @@ namespace GoF2Remake.Multiplayer
                     group.Job = Task.Recovering;
                     break;
                 case Task.Recovering:
-                    if ((group.Miner.Hull == 0 || group.Escort.Hull == 0) && roll(100) >= 25)
+                    int needed = (group.Miner.Hull == 0 ? 1 : 0) + (group.Escort.Hull == 0 ? 1 : 0);
+                    if (needed > 0 && (NextId > TagLimit - FirstTag - needed || roll(100) >= 25))
                         return false;
                     Recruit(group);
                     group.Job = Task.Departing;

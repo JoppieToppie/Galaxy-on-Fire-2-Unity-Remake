@@ -94,7 +94,6 @@ namespace GoF2Remake.Multiplayer
 
         public static void Accept(Invite invite)
         {
-            invites.Remove(invite);
             if (NetState.Instance != null && NetState.Instance.IsSpawned) NetState.Instance.AcceptInviteRpc(invite.from);
         }
 

@@ -43,7 +43,7 @@ namespace GoF2Remake.Multiplayer
                 NetGame.Kick(client, banned);
                 return;
             }
-            if (!IsHostClient(client) && ReconnectRefusal(account != null ? account.id : "device " + device, name) is string tooFast)
+            if (!IsHostClient(client) && ReconnectRefusal(account != null ? account.id : "registration " + (NetAdmission.VerifiedIdentity(client) ?? device), name) is string tooFast)
             {
                 NetGame.Kick(client, tooFast);
                 return;
@@ -53,6 +53,12 @@ namespace GoF2Remake.Multiplayer
                 account = new Account { id = NewAccountId(), created = Now() };
                 newToken = AddDevice(account, device);
                 index.accounts.Add(account);
+                if (!SaveIndex())
+                {
+                    index.accounts.Remove(account);
+                    NetGame.Kick(client, "Could not save your new profile. Try again.");
+                    return;
+                }
                 Debug.Log($"Server: new profile {account.id} for {(name.Length > 0 ? name : "client " + client)} ({index.accounts.Count} in all).");
                 if (name.Length > 0)
                     NetNews.Post(NetNews.Kind.Pilot, $"New pilot in the sector: {NetNews.Safe(NetGame.Clean(name))} registers at Dis", -1, "newpilot", 120f);
@@ -133,10 +139,10 @@ namespace GoF2Remake.Multiplayer
             foreach (var pair in new List<KeyValuePair<string, (ulong from, ulong to, float until)>>(handovers))
                 if (pair.Value.from == client || pair.Value.to == client)
                 {
-                    handovers.Remove(pair.Key);
-                    if (pair.Value.from == client && logins.TryGetValue(pair.Value.to, out var waiting)) Promote(waiting);
+                    if (pair.Value.to == client) handovers.Remove(pair.Key);
+                    else CompleteHandover(pair.Key, pair.Value.to);
                 }
-            if (login.controller && ControllerOf(login.account) == null)
+            if (login.controller && ControllerOf(login.account) == null && !handovers.ContainsKey(login.account.id))
                 foreach (var other in logins.Values)
                     if (other.account == login.account) { Promote(other); break; }
         }
@@ -166,10 +172,19 @@ namespace GoF2Remake.Multiplayer
                 foreach (var pair in new List<KeyValuePair<string, (ulong from, ulong to, float until)>>(handovers))
                 {
                     if (pair.Value.until >= now) continue;
-                    handovers.Remove(pair.Key);   // no upload in time: the last saved profile
-                    if (logins.TryGetValue(pair.Value.to, out var to)) Promote(to);
+                    CompleteHandover(pair.Key, pair.Value.to);
                 }
         }
+        static void CompleteHandover(string id, ulong target)
+        {
+            if (logins.TryGetValue(target, out var waiting) && waiting.account?.id == id)
+            {
+                if (!waiting.controller) Promote(waiting);
+                if (!waiting.controller) return;
+            }
+            handovers.Remove(id);
+        }
+
         static bool HasOtherCharacterOnline(string root, string selected)
         {
             foreach (var login in logins.Values)
@@ -278,7 +293,23 @@ namespace GoF2Remake.Multiplayer
                 if (now < until) return ReconnectText(until - now);
                 reconnectBlocked.Remove(key);
             }
-            if (!recentLogins.TryGetValue(key, out var times)) recentLogins[key] = times = new List<float>();
+            if (!recentLogins.TryGetValue(key, out var times))
+            {
+                const int maxTracked = 4096;
+                if (recentLogins.Count >= maxTracked)
+                {
+                    foreach (var old in new List<string>(recentLogins.Keys))
+                    {
+                        var history = recentLogins[old];
+                        if (reconnectBlocked.TryGetValue(old, out float deadline) && deadline > now) continue;
+                        if (history.Count > 0 && now - history[history.Count - 1] <= ReconnectWindow) continue;
+                        recentLogins.Remove(old);
+                        reconnectBlocked.Remove(old);
+                    }
+                    if (recentLogins.Count >= maxTracked) return ReconnectText(ReconnectWindow);
+                }
+                recentLogins[key] = times = new List<float>();
+            }
             times.RemoveAll(t => now - t > ReconnectWindow);
             times.Add(now);
             if (times.Count <= ReconnectMax) return null;
@@ -403,6 +434,7 @@ namespace GoF2Remake.Multiplayer
         {
             if (!logins.TryGetValue(client, out var login) || login.account == null) return false;
             var account = login.account;
+            if (NetTrade.Paying(client)) return false;   // a trade payment is provisional until both parties settle
             bool handing = handovers.TryGetValue(account.id, out var handover) && handover.from == client;
             if (NeedsIdentity(account) || (!login.controller && !handing)) return false;   // incomplete profiles and observers don't write
             if (NetPlayerStations.ProfileWritesBlocked)
@@ -539,8 +571,7 @@ namespace GoF2Remake.Multiplayer
             if (!handing) NetState.Instance?.ClaimVictoryReward(pilot, save);
             if (handing)
             {
-                handovers.Remove(account.id);
-                if (logins.TryGetValue(handover.to, out var to)) Promote(to);
+                CompleteHandover(account.id, handover.to);
             }
             return true;
         }

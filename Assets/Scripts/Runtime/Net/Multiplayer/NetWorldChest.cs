@@ -26,7 +26,7 @@ namespace GoF2Remake.Multiplayer
 
         static int nextToken = TokenBase;
         /// <summary>The charges asked of the players' games; 'target' -1 a donation, else a nemesis's event id (a bounty).</summary>
-        static readonly Dictionary<int, (string key, string name, long amount, float until, int target)> charges = new Dictionary<int, (string, string, long, float, int)>();
+        static readonly Dictionary<int, (ulong client, string key, string name, long amount, float until, int target)> charges = new();
 
         /// <summary>/world donate N: the charge asked of the player's game; the answer for now ("" = wait for it).</summary>
         static string Donate(GoF2Remake.Events.IPilot by, string arg) => Charge(by, arg, MinDonation, -1);
@@ -50,7 +50,7 @@ namespace GoF2Remake.Multiplayer
             }
             int token = nextToken++;
             if (nextToken < TokenBase) nextToken = TokenBase;
-            charges[token] = (KeyOf(p), p.DisplayName, amount, Time.realtimeSinceStartup + ChargeSeconds, target);
+            charges[token] = (client, KeyOf(p), p.DisplayName, amount, Time.realtimeSinceStartup + ChargeSeconds, target);
             NetState.Instance?.Charge(client, token, amount);
             return "";
         }
@@ -58,10 +58,15 @@ namespace GoF2Remake.Multiplayer
         /// <summary>NetState.ChargedRpc: the player's game paid a donation (or couldn't).</summary>
         internal static void OnCharged(ulong client, int token, bool paid)
         {
-            if (!charges.TryGetValue(token, out var c)) return;
-            charges.Remove(token);
+            if (!charges.TryGetValue(token, out var c) || c.client != client) return;
             var p = NetSquad.Find(client);
             if (p == null || KeyOf(p) != c.key || save == null) return;
+            charges.Remove(token);
+            if (Time.realtimeSinceStartup > c.until)
+            {
+                if (paid) NetState.Instance?.Grant(client, c.amount);
+                return;
+            }
             if (!paid) { NetState.Instance?.Notify(client, Localization.Extra("mpFactionNoCredits", "You don't have that many credits.")); return; }
             if (NetProfiles.Enabled)
             {
@@ -87,23 +92,26 @@ namespace GoF2Remake.Multiplayer
             if (i >= 0)
             {
                 var f = save.donations[i].Split('|');
-                if (f.Length >= 4) { total += long.Parse(f[2], CultureInfo.InvariantCulture); renownGiven = long.Parse(f[3], CultureInfo.InvariantCulture); }
+                if (f.Length >= 4) { total = Session.SaturatingAdd(total, long.Parse(f[2], CultureInfo.InvariantCulture)); renownGiven = long.Parse(f[3], CultureInfo.InvariantCulture); }
             }
             int renown = (int)Math.Max(0, Math.Min(amount / CreditsPerRenown, WeeklyDonationRenown - renownGiven));
             int merits = (int)Math.Min(40, amount / CreditsPerMerit);
             string line = key + "|" + name.Replace('|', '/') + "|" + total.ToString(CultureInfo.InvariantCulture) + "|" + (renownGiven + renown).ToString(CultureInfo.InvariantCulture);
             if (i >= 0) save.donations[i] = line; else save.donations.Add(line);
-            save.warChest += amount;
-            save.sponsorPool += amount;
+            save.warChest = Session.SaturatingAdd(save.warChest, amount);
+            save.sponsorPool = Session.SaturatingAdd(save.sponsorPool, amount);
             if (save.hasOp && save.op.state == 0 && CurrentPhase()?.goal == "fund") Contribute(p, amount / 1000);
             NetAudit.Bank("WAR", "donated", name, amount, save.warChest);
             NetCareer.Reward(p.OwnerClientId, 0, renown, merits, string.Format(X("worldDonated", "War chest: {0:N0} cr donated. +{1} renown, +{2} merits. Thank you, pilot."), amount, renown, merits));
             // Sponsored boosts: every SponsorStep in the pool.
-            while (save.sponsorPool >= SponsorStep)
+            long steps = save.sponsorPool / SponsorStep;
+            if (steps > 0)
             {
-                save.sponsorPool -= SponsorStep;
-                save.bonus = Mathf.Min(MaxBonus, (save.bonusUntil > now ? save.bonus : 0f) + SponsorBonus);
-                save.bonusUntil = Math.Max(save.bonusUntil, now) + SponsorSeconds;
+                save.sponsorPool %= SponsorStep;
+                save.bonus = Mathf.Min(MaxBonus, (save.bonusUntil > now ? save.bonus : 0f) + steps * SponsorBonus);
+                // Career.Duration formats the remaining seconds with TimeSpan.
+                save.bonusUntil = Math.Min(TimeSpan.MaxValue.TotalSeconds - 1d,
+                    Math.Max(save.bonusUntil, now) + steps * SponsorSeconds);
                 Announce(string.Format(X("worldSponsored", "{0} sponsored the fleet: every pilot earns +{1} % renown for the next {2}!"), NetNews.Safe(name),
                     Mathf.RoundToInt(save.bonus * 100), Career.Duration(save.bonusUntil - now)), -1, NetNews.Kind.Pilot);
             }
@@ -116,7 +124,7 @@ namespace GoF2Remake.Multiplayer
         {
             if (charges.Count == 0) return;
             float t = Time.realtimeSinceStartup;
-            foreach (var k in charges.Where(kv => kv.Value.until < t).Select(kv => kv.Key).ToList()) charges.Remove(k);
+            foreach (var k in charges.Where(kv => kv.Value.until + 120f < t).Select(kv => kv.Key).ToList()) charges.Remove(k);
         }
 
         /// <summary>The week's patrons, "name|credits", the most generous first.</summary>

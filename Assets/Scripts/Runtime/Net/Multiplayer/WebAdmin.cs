@@ -39,6 +39,9 @@ namespace GoF2Remake.Multiplayer
     {
         public const int DefaultPort = 8080;
         const string Cookie = "gof2admin";
+        // Set -websecurecookie when the browser reaches this server over HTTPS through a reverse proxy.
+        static string CookieSecurity => Array.Exists(Environment.GetCommandLineArgs(),
+            a => string.Equals(a, "-websecurecookie", StringComparison.OrdinalIgnoreCase)) ? "; Secure" : "";
         const string PostHeader = "x-gof2-admin";
         const int MaxHeader = 16 * 1024, MaxBody = 32 * 1024, MaxConnections = 16, LogKeep = 1000;
         const float SessionSeconds = 12 * 3600f, IdleSeconds = 2 * 3600f, CodeSeconds = 300f;
@@ -413,7 +416,7 @@ namespace GoF2Remake.Multiplayer
                     var old = SessionOf(r, false);
                     if (old != null) sessions.Remove(old.id);
                     var res = Json(200, new Answer { ok = true });
-                    res.headers.Add($"Set-Cookie: {Cookie}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0");
+                    res.headers.Add($"Set-Cookie: {Cookie}=; Path=/; HttpOnly; SameSite=Strict{CookieSecurity}; Max-Age=0");
                     return res;
                 }
             }
@@ -485,7 +488,7 @@ namespace GoF2Remake.Multiplayer
             int role = RoleOf(s);
             Debug.Log($"Server: {s.name} logged in to the web admin from {r.ip} ({RoleName(role)}).");
             var res = Json(200, new Answer { ok = true, name = s.name, role = role });
-            res.headers.Add($"Set-Cookie: {Cookie}={s.id}; Path=/; HttpOnly; SameSite=Strict; Max-Age={(int)SessionSeconds}");
+            res.headers.Add($"Set-Cookie: {Cookie}={s.id}; Path=/; HttpOnly; SameSite=Strict{CookieSecurity}; Max-Age={(int)SessionSeconds}");
             return res;
         }
 
@@ -592,8 +595,9 @@ namespace GoF2Remake.Multiplayer
             if (line.StartsWith("/")) line = line.Substring(1);
             if (line.Length == 0) return Json(400, new Answer { text = "Type a command." });
             if (line.Length > 500) return Json(400, new Answer { text = "That command is too long." });
-            string cmd = line.Split(' ')[0].ToLowerInvariant();
-            string shown = cmd == "set" && line.Split(' ').Length > 1 && line.Split(' ')[1].Equals("password", StringComparison.OrdinalIgnoreCase)
+            var words = line.Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
+            string shown = words.Length >= 2 && words[0].Equals("set", StringComparison.OrdinalIgnoreCase) &&
+                words[1].Equals("password", StringComparison.OrdinalIgnoreCase)
                 ? "set password (hidden)" : line;
             Debug.Log($"Server: web admin {s.name} ({ip}): {shown}");
             string answer = role >= NetModeration.ServerConsole

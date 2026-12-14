@@ -216,6 +216,7 @@ namespace GoF2Remake.Multiplayer
                     dirtyStock.Add(station);
                     if (delta != 0)
                     {
+                        if (delta < 0) NetWorld.OnSold(client, station, item, -delta);
                         RecordSupplyTrade(client, station, item, -delta);
                         NetStock.AddSystemMarketRefreshes(dirtyStock);
                     }
@@ -247,11 +248,11 @@ namespace GoF2Remake.Multiplayer
                 NetRateLimit.Reject(client, $"a reservation of ship {ship} at {station}");
                 return;
             }
-            bool ok = NetStock.HostReserveShip(station, ship);
+            bool ok = NetStock.HostReserveShip(station, ship, out object shipment);
             if (ok)
             {
-                if (!reservations.TryGetValue((client, station), out var list)) reservations[(client, station)] = list = new List<int>();
-                list.Add(ship);
+                if (!reservations.TryGetValue((client, station), out var list)) reservations[(client, station)] = list = new List<(int, object)>();
+                list.Add((ship, shipment));
             }
             ReserveResultRpc(station, ship, ok, RpcTarget.Single(client, RpcTargetUse.Temp));
             if (ok) dirtyStock.Add(station);
@@ -275,11 +276,13 @@ namespace GoF2Remake.Multiplayer
                 return;
             }
             reservations.TryGetValue((client, station), out var reserved);
-            bool ok;
-            if (removed >= 0) ok = reserved != null && reserved.Remove(removed) && (added < 0 || added == from.ShipIndex || added == from.PreviousShip);
-            else ok = added >= 0 && reserved != null && reserved.Remove(added);   // the reserved row back: not bought after all
-            if (!ok) { NetRateLimit.Reject(client, $"an unreserved ship trade {removed} -> {added} at {station}"); return; }
-            if (NetStock.HostShip(station, removed, added)) dirtyStock.Add(station);
+            int ship = removed >= 0 ? removed : added;
+            int row = reserved?.FindIndex(r => r.ship == ship) ?? -1;
+            if (row < 0 || (removed >= 0 && added >= 0 && added != from.ShipIndex && added != from.PreviousShip))
+            { NetRateLimit.Reject(client, $"an unreserved ship trade {removed} -> {added} at {station}"); return; }
+            object shipment = reserved[row].shipment;
+            reserved.RemoveAt(row);
+            if (NetStock.HostShip(station, added, removed < 0 ? shipment : null)) dirtyStock.Add(station);
             if (removed >= 0 && NetProfiles.Enabled) NetFactions.OnShipBought(client, station, removed);   // a faction station's VAT
         }
         /// <summary>Host: the stock of 'station' for every player docked there.</summary>
@@ -378,7 +381,12 @@ namespace GoF2Remake.Multiplayer
             foreach (var k in oldInvites) invites.Remove(k);
             var goneReservations = new List<(ulong, int)>();
             foreach (var kv in reservations) if (kv.Value.Count == 0 || NetSquad.Find(kv.Key.client) == null) goneReservations.Add(kv.Key);
-            foreach (var k in goneReservations) reservations.Remove(k);
+            foreach (var k in goneReservations)
+            {
+                foreach (var row in reservations[k])
+                    if (NetStock.HostShip(k.Item2, row.ship, row.shipment)) dirtyStock.Add(k.Item2);
+                reservations.Remove(k);
+            }
             var goneMissions = new List<long>();
             foreach (var kv in missions)
             {

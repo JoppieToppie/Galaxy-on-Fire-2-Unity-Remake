@@ -79,7 +79,7 @@ namespace GoF2Remake.Multiplayer
         readonly List<VivoxParticipant> selves = new List<VivoxParticipant>();
         readonly HashSet<string> joined = new HashSet<string>(), ready = new HashSet<string>();
         readonly List<string> scratch = new List<string>();
-        string key, stationChannel, squadChannel, appliedTx, appliedMic;
+        string key, stationChannel, squadChannel, appliedTx, wantedTx, appliedMic;
         bool started, loggedIn, subscribed, txBusy, wasNear, wasSquad, settingsDirty = true;
         Talk toggled, shownTx;
         float nextReconcile, retryAt;
@@ -154,6 +154,12 @@ namespace GoF2Remake.Multiplayer
                 return;
             }
             if (!loggedIn) return;
+            if (VivoxService.Instance == null || !VivoxService.Instance.IsLoggedIn)
+            {
+                retryAt = Time.unscaledTime + 5f;
+                _ = Stop();
+                return;
+            }
             if (Time.unscaledTime >= nextReconcile) { nextReconcile = Time.unscaledTime + ReconcileSeconds; Reconcile(me); }
             if (settingsDirty) ApplySettings();
             UpdateTalking();
@@ -204,7 +210,7 @@ namespace GoF2Remake.Multiplayer
             selves.Clear();
             joined.Clear();
             ready.Clear();
-            stationChannel = squadChannel = appliedTx = null;
+            stationChannel = squadChannel = wantedTx = appliedTx = null;
             Unsubscribe();
             if (!was) return;
             try
@@ -372,6 +378,15 @@ namespace GoF2Remake.Multiplayer
                 keySilent = openIdle;
             }
             if (Transmitting != Talk.None && (!openIdle || SelfSpeaking())) Heard(NetPlayer.Local, Transmitting == Talk.Squad, true);
+            if (channel != wantedTx)
+            {
+                wantedTx = channel;
+                if (channel == null || txBusy)
+                {
+                    try { VivoxService.Instance.MuteInputDevice(); } catch (Exception) { }
+                    appliedTx = null;
+                }
+            }
             if (channel != appliedTx && !txBusy) _ = ApplyTx(channel);
         }
 
@@ -393,6 +408,12 @@ namespace GoF2Remake.Multiplayer
                 else
                 {
                     await vivox.SetChannelTransmissionModeAsync(TransmissionMode.Single, channel);
+                    if (!loggedIn || wantedTx != channel || !ready.Contains(channel))
+                    {
+                        vivox.MuteInputDevice();
+                        appliedTx = null;
+                        return;
+                    }
                     vivox.UnmuteInputDevice();
                 }
                 appliedTx = channel;

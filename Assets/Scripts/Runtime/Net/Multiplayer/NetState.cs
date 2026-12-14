@@ -384,6 +384,7 @@ namespace GoF2Remake.Multiplayer
             retryWarSaveAt = 0f;
             FlushFactionWar();
             FlushNpcActivity();
+            if (IsServer) NetWorld.ServerStop();
             AdvancedEconomyLedger.Flush(force: true);
             NpcFactionWar.SetNetworkCampaign(null);
             playerStationJson = "";
@@ -469,7 +470,7 @@ namespace GoF2Remake.Multiplayer
         readonly HashSet<int> dirtyStock = new HashSet<int>();
         /// <summary>Host: the dealer ships each player reserved at each station and hasn't traded or given back yet: a trade
         /// may only take a reserved row off the list, and only put back that row or the player's own old hull.</summary>
-        readonly Dictionary<(ulong client, int station), List<int>> reservations = new Dictionary<(ulong, int), List<int>>();
+        readonly Dictionary<(ulong client, int station), List<(int ship, object shipment)>> reservations = new();
 
         /// <summary>The most units one trade message may move (a whole hold or stock row at once).</summary>
         const int MaxTradeUnits = 10000;
@@ -525,6 +526,7 @@ namespace GoF2Remake.Multiplayer
             UpdatePendingSpawns();   // their senders' places arrived
             UpdateOrbitRunners();    // who runs each orbit, the ships of one who left handed on
             EventRunner.Tick();   // a running event
+            TickReportedKills();
             NetWorld.Tick();      // operations, world events, the weekly board
             if ((sweepTimer -= Time.unscaledDeltaTime) > 0f) return;
             sweepTimer = SweepSeconds;
@@ -575,6 +577,8 @@ namespace GoF2Remake.Multiplayer
                 float grace = proxy != null && proxy.IsWingman ? 5f : 20f;   // (a handover that didn't happen: never kept for ever)
                 if (!watched || Time.unscaledTime - since > grace) stale.Add(obj);
             }
+            foreach (ulong id in new List<ulong>(staleSince.Keys))
+                if (!NetworkManager.SpawnManager.SpawnedObjects.ContainsKey(id)) staleSince.Remove(id);
             NetFactions.TrackWantedSightings(sightingNpcs);
             foreach (var obj in stale) { staleSince.Remove(obj.NetworkObjectId); if (obj.IsSpawned) obj.Despawn(); }
         }

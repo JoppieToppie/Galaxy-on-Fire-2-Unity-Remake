@@ -177,6 +177,8 @@ namespace GoF2Remake.Multiplayer
                                              GoF2Remake.UI.ItemInfo.Credits(amount), shares));
             NetProfileClient.Upload();
         }
+        readonly Dictionary<int, (ulong runner, int id)> randomEvents = new();
+
         /// <summary>Remake (Data.RandomEvents): the game running an orbit runs a random event there: everyone hears of it.</summary>
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void RandomEventSpottedRpc(int station, int id, RpcParams rpc = default)
@@ -187,6 +189,8 @@ namespace GoF2Remake.Multiplayer
             if (kind == null || !NetRateLimit.Allow(client, NetRateLimit.Kind.Request)) return;
             var from = NetSquad.Find(client);
             if (from == null || from.RunsOrbit != station || !NetGuard.InOrbit(client, station)) return;
+            if (!from.RunsOrbitActive || !orbitRunners.TryGetValue(station, out ulong runner) || runner != client) return;
+            randomEvents[station] = (client, id);
             Announce(string.Format(Localization.Extra("re_spotted", "⚔ {0} out beyond {1}. Fly in to join it."), RandomEvents.Title(kind), NetNews.Place(station)));
         }
         /// <summary>... it was won: each of its pilots still in that orbit is paid the pay, +10 % a pilot more (at most +50 %),
@@ -214,7 +218,9 @@ namespace GoF2Remake.Multiplayer
                 var who = NetSquad.Find(p);
                 if (who != null) names.Add(who.DisplayName);
             }
-            if (paid.Count == 0) return;
+            if (paid.Count == 0 || !from.RunsOrbitActive || !randomEvents.TryGetValue(station, out var active) ||
+                active.runner != client || active.id != id) return;
+            randomEvents.Remove(station);
             int each = (int)(pay * Mathf.Min(1.5f, 1f + 0.1f * (paid.Count - 1)));
             foreach (ulong p in paid) RandomEventPayRpc(each, paid.Count, id, RpcTarget.Single(p, RpcTargetUse.Temp));
             if (names.Count > 0)
@@ -376,6 +382,15 @@ namespace GoF2Remake.Multiplayer
             return faction;
         }
 
+        bool MissionLimitReached(ulong client)
+        {
+            int live = 0;
+            foreach (var group in missions.Values)
+                foreach (var active in group)
+                    if (!active.ended && active.members.Contains(client) && ++live >= 8) return true;
+            return false;
+        }
+
         MissionRecord Register(FreelanceMission m, NetPlayer from)
         {
             var record = RecordOf(m.netId, from.OwnerClientId);
@@ -391,8 +406,12 @@ namespace GoF2Remake.Multiplayer
                     m.amount > AgentGenerator.RequestedSupply(db, m.target, db.Item(m.good), NetStock.HostStockAmount(m.target, m.good)))
                     return null;
             }
-            if (!missions.TryGetValue(m.netId, out var list)) missions[m.netId] = list = new List<MissionRecord>();
-            if (list.Count >= 8) return null;   // ids are random: more teams on one id is a client making them up
+            if (MissionLimitReached(from.OwnerClientId)) return null;
+            if (from.SquadId != 0)
+                foreach (var member in NetPlayer.All)
+                    if (member != null && member.IsSpawned && member != from && member.SquadId == from.SquadId &&
+                        MissionLimitReached(member.OwnerClientId)) return null;
+            if (missions.TryGetValue(m.netId, out var list) && list.Count >= 8) return null;   // ids are random: more teams on one id is a client making them up
             if (m.activityResponse != null &&
                 (m.type != MissionType.ActivityResponse || m.target != m.activityResponse.site ||
                  npcResponseBoard?.Claim(m.activityResponse, from.Station, m.netId,
@@ -417,6 +436,7 @@ namespace GoF2Remake.Multiplayer
             record.activityPirate = m.activityPirate;
             record.pirateOrbit = m.target;
             record.members.Add(from.OwnerClientId);
+            if (list == null) missions[m.netId] = list = new List<MissionRecord>();
             list.Add(record);
             return record;
         }

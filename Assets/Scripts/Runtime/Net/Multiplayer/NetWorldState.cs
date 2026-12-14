@@ -18,6 +18,7 @@ namespace GoF2Remake.Multiplayer
         public int state;
         public int killed, budget, maxPresent;
         public bool bossSeen, alliesSeen, enemyCapitalSeen, allyCapitalSeen, graphStarted, climax;
+        [NonSerialized] public bool interrupted;
         public List<string> keys = new List<string>(), names = new List<string>();
         public List<int> points = new List<int>();
         public List<float> presence = new List<float>();
@@ -43,6 +44,7 @@ namespace GoF2Remake.Multiplayer
     public class WorldOpState
     {
         public string key = "";
+        public WorldOperationDef definition;   // the active phase keeps its original rules through reloads
         public int phase, station, item = -1;
         public long total, target;
         public double phaseEnds, nextAt;
@@ -88,7 +90,7 @@ namespace GoF2Remake.Multiplayer
         public long warChest, sponsorPool;
         public int donationWeek = -1;
         public List<string> donations = new List<string>();
-        /// <summary>The records boards (NetWorldRecords): "board|key|name|value", ten a board.</summary>
+        /// <summary>The records boards (NetWorldRecords): "board|key|name|value|mode", one best per pilot.</summary>
         public List<string> records = new List<string>();
         /// <summary>Market orders (NetMarket).</summary>
         public List<MarketOrder> market = new List<MarketOrder>();

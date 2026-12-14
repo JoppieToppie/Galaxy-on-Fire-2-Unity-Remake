@@ -416,6 +416,7 @@ namespace GoF2Remake.Multiplayer
             manager.OnClientDisconnectCallback -= OnClientDisconnect;
             manager.OnClientStopped -= OnStopped;
             manager.OnServerStopped -= OnServerStopped;
+            if (manager.IsServer) NetWorld.ServerStop();
             if (manager.IsListening) manager.Shutdown();
             // A moment later: Netcode finishes its shutdown at the end of the frame (destroyed at once, its OnDestroy shut the
             // transport down a second time: "DisconnectRemoteClient should only be called on a listening server!").

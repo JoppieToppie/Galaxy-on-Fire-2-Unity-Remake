@@ -11,7 +11,8 @@ namespace GoF2Remake.Multiplayer
 {
     public static partial class NetWorld
     {
-        static WorldOperationDef OpDef => !Modding.ModContent.WorldOperationsDisabled && save != null && save.hasOp && save.op != null ? WorldDefs.Operation(save.op.key) : null;
+        static WorldOperationDef OpDef => !Modding.ModContent.WorldOperationsDisabled && save != null && save.hasOp && save.op != null ?
+            (!string.IsNullOrEmpty(save.op.definition?.key) ? save.op.definition : WorldDefs.Operation(save.op.key)) : null;
 
         static WorldPhaseDef CurrentPhase()
         {
@@ -51,7 +52,7 @@ namespace GoF2Remake.Multiplayer
             if (Modding.ModContent.WorldOperationsDisabled || save.operationsOff) return;
             if (save.hasOp && (save.op == null || OpDef == null || (save.op.state == 0 && CurrentPhase() == null)))
             { save.hasOp = false; save.op = null; dirty = true; }
-            if (WorldDefs.Operations.Count == 0) return;
+            if (!save.hasOp && WorldDefs.Operations.Count == 0) return;
             if (!save.hasOp)
             {
                 if (now >= save.nextOp) StartOperation(null, now);
@@ -90,7 +91,13 @@ namespace GoF2Remake.Multiplayer
             int station = def.station >= 0 ? def.station : PickStation();
             if (NetGame.Db?.Stations.Find(s => s.index == station) == null)
             { save.nextOp = now + 3600; return X("worldNoStation", "The operation has no valid station."); }
-            save.op = new WorldOpState { key = def.key, station = station };
+            if (save.hasOp && save.op.state == 1)
+            {
+                int old = save.op.climaxEvent;
+                save.events.RemoveAll(e => e.climax && e.id == old);
+                FinishOperation(now, false);
+            }
+            save.op = new WorldOpState { key = def.key, station = station, definition = def };
             save.hasOp = true;
             save.lastOp = def.key;
             save.opSerial++;
@@ -99,6 +106,8 @@ namespace GoF2Remake.Multiplayer
             dirty = true;
             return "";
         }
+
+        internal static long PhaseTarget(int target, float scale) => Math.Max(1L, (long)Math.Round(target * (double)scale));
 
         static void BeginPhase(double now)
         {
@@ -110,7 +119,7 @@ namespace GoF2Remake.Multiplayer
             op.state = 0;
             op.item = phase.goal == "deliver" ? (phase.item >= 0 ? phase.item : PickCommodity()) : -1;
             if (phase.goal == "deliver" && op.item < 0) op.item = 0;
-            op.target = Math.Max(1, (long)Math.Round(phase.target * save.goalScale));
+            op.target = PhaseTarget(phase.target, save.goalScale);
             op.phaseEnds = now + (phase.hours > 0 ? phase.hours * 3600.0 : def.phaseDays * 86400.0);
             if (op.phase > 0)
                 Announce(string.Format(X("worldPhaseStarted", "{0}, phase {1} of {2}: {3}."), def.title, op.phase + 1, def.phases.Count, PhaseTitle()), op.station, NetNews.Kind.Galnet);
@@ -122,8 +131,8 @@ namespace GoF2Remake.Multiplayer
         {
             var op = save.op;
             var def = OpDef;
-            float done = op.target > 0 ? Mathf.Clamp01(op.total / (float)op.target) : 0f;
-            int tier = Mathf.FloorToInt(done * def.rewardTiers + 0.0001f);
+            double done = op.target > 0 ? Math.Clamp(op.total / (double)op.target, 0d, 1d) : 0d;
+            int tier = (int)Math.Floor(done * def.rewardTiers);
             float multiplier = CurrentPhase()?.rewardMultiplier ?? 1f;
             string phaseTitle = PhaseTitle();
             var order = Enumerable.Range(0, op.keys.Count).OrderByDescending(i => op.amounts[i]).ToList();
@@ -138,17 +147,18 @@ namespace GoF2Remake.Multiplayer
                 int tokens = (int)Math.Min(int.MaxValue, (def.tokensPerTier * (double)tier + Math.Min(def.tokensShareCap, def.tokensPerShare * (double)share)) * top);
                 if (credits + renown + tokens <= 0) continue;
                 Pay(op.keys[i], credits, renown, tokens, string.Format(X("worldPhasePaid", "{0}: \"{1}\" closed at {2} %. Your part: +{3} cr, +{4} renown, +{5} merits."),
-                    def.title, phaseTitle, Mathf.RoundToInt(done * 100), credits.ToString("N0"), renown, tokens));
+                    def.title, phaseTitle, (int)Math.Round(done * 100), credits.ToString("N0"), renown, tokens));
             }
             string who = order.Count > 0 ? NetNews.Names(order.Take(3).Select(i => op.names[i]).ToList()) : "";
-            Announce(string.Format(X("worldPhaseOver", "{0}: \"{1}\" closed at {2} %{3}."), def.title, phaseTitle, Mathf.RoundToInt(done * 100),
+            Announce(string.Format(X("worldPhaseOver", "{0}: \"{1}\" closed at {2} %{3}."), def.title, phaseTitle, (int)Math.Round(done * 100),
                 order.Count > 0 ? string.Format(X("worldPhaseTop", ", led by {0}"), who) : ""), op.station, NetNews.Kind.Galnet);
-            History(string.Format(X("worldHistoryPhase", "{0}: {1} ({2} %)"), def.title, phaseTitle, Mathf.RoundToInt(done * 100)));
+            History(string.Format(X("worldHistoryPhase", "{0}: {1} ({2} %)"), def.title, phaseTitle, (int)Math.Round(done * 100)));
             op.phase++;
-            if (op.phase < def.phases.Count) { BeginPhase(now); dirty = true; return; }
+            var next = WorldDefs.Operation(op.key) ?? def;
+            if (op.phase < next.phases.Count) { op.definition = next; BeginPhase(now); dirty = true; return; }
             // The climax: the next full hour at least 45 minutes away (a time players can plan for).
             var climax = WorldDefs.Event(def.climax);
-            if (!WorldDefs.CanRun(climax)) { FinishOperation(now, done >= 1f); return; }
+            if (!WorldDefs.CanRun(climax)) { FinishOperation(now, op.total >= op.target); return; }
             double at = now + def.climaxDelayMinutes * 60.0;
             if (def.climaxIntervalMinutes > 0)
             {
@@ -159,7 +169,7 @@ namespace GoF2Remake.Multiplayer
             op.climaxEvent = e.id;
             op.state = 1;
             Announce(string.Format(X("worldClimaxSet", "{0}: the decisive battle, {1}, comes to {2} at {3} UTC. Be there!"),
-                def.title, climax.title, Place(op.station), DateTimeOffset.FromUnixTimeSeconds((long)at).UtcDateTime.ToString("HH:mm")), op.station, NetNews.Kind.Breaking);
+                def.title, climax.title, Place(e.station), DateTimeOffset.FromUnixTimeSeconds((long)at).UtcDateTime.ToString("HH:mm")), op.station, NetNews.Kind.Breaking);
             dirty = true;
         }
 

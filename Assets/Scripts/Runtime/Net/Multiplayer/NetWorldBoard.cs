@@ -23,6 +23,7 @@ namespace GoF2Remake.Multiplayer
             int week = Career.WeekOfDay((int)Math.Floor(Now / 86400.0));
             if (save.boardWeek != week)
             {
+                save.lastBoard.Clear();
                 if (save.boardWeek >= 0 && save.board.Count > 0)
                 {
                     var top = Sorted().Take(3).ToList();
@@ -82,10 +83,11 @@ namespace GoF2Remake.Multiplayer
                     climax = Cut(WorldDefs.Event(def.climax)?.title ?? "", 48),
                 };
             }
-            foreach (var e in save.events)
+            foreach (var e in save.events.OrderBy(x => x.state >= 2).ThenByDescending(x => x.climax))
             {
                 var d = WorldDefs.Event(e.key);
                 if (!WorldDefs.CanRun(d)) continue;
+                if (pub.events.Count >= 8) break;
                 pub.events.Add(new WorldEventPublic
                 {
                     id = e.id, station = e.station, state = e.state, killed = e.killed, budget = e.budget, race = d.race, alive = d.alive,
@@ -97,16 +99,29 @@ namespace GoF2Remake.Multiplayer
                     bossSeen = e.bossSeen, alliesSeen = e.alliesSeen, enemyCapitalSeen = e.enemyCapitalSeen, allyCapitalSeen = e.allyCapitalSeen, climax = e.climax,
                 });
             }
+            string json = PublicJson(pub);
+            if (json != published && state.SetWorld(json)) published = json;
+        }
+
+        internal static string PublicJson(WorldPublic pub)
+        {
             string json = JsonUtility.ToJson(pub);
-            while (Encoding.UTF8.GetByteCount(json) > 3900 && (pub.history.Count > 0 || pub.board.Count > 3))
+            while (Encoding.UTF8.GetByteCount(json) > 4000)
             {
-                if (pub.history.Count > 0) pub.history.RemoveAt(pub.history.Count - 1);
-                else pub.board.RemoveAt(pub.board.Count - 1);
+                if (pub.events.Count > 0 && pub.events[pub.events.Count - 1].state >= 2) pub.events.RemoveAt(pub.events.Count - 1);
+                else if (pub.history.Count > 0) pub.history.RemoveAt(pub.history.Count - 1);
+                else if (pub.board.Count > 0) pub.board.RemoveAt(pub.board.Count - 1);
+                else if (pub.wanted.Count > 0) pub.wanted.RemoveAt(pub.wanted.Count - 1);
+                else if (pub.patrons.Count > 0) pub.patrons.RemoveAt(pub.patrons.Count - 1);
+                else if (pub.lastBoard.Count > 0) pub.lastBoard.RemoveAt(pub.lastBoard.Count - 1);
+                else if (pub.events.Exists(e => !string.IsNullOrEmpty(e.text))) pub.events.ForEach(e => e.text = "");
+                else if (pub.hasOp && !string.IsNullOrEmpty(pub.op.text)) pub.op.text = "";
+                else if (pub.events.Count > 0) pub.events.RemoveAt(pub.events.Count - 1);
+                else if (pub.hasOp) { pub.hasOp = false; pub.op = null; }
+                else break;
                 json = JsonUtility.ToJson(pub);
             }
-            if (json == published) return;
-            published = json;
-            state.SetWorld(json);
+            return json;
         }
 
         static string Cut(string s, int n) => string.IsNullOrEmpty(s) ? "" : s.Length <= n ? s : s.Substring(0, n);
@@ -139,7 +154,7 @@ namespace GoF2Remake.Multiplayer
                     int station = at ? int.Parse(words[2]) : (by != null && by.Station >= 0 ? by.Station : PickStation());
                     if (station < 0) station = PickStation();
                     bool soon = words.Any(w => w.Equals("now", StringComparison.OrdinalIgnoreCase));   // in 5 s (tests, an admin's surprise)
-                    NewEvent(def, station, now + (soon ? 5 : 60), false);
+                    station = NewEvent(def, station, now + (soon ? 5 : 60), false).station;
                     return string.Format(soon ? X("worldStartedNow", "{0} at {1} in a moment.") : X("worldStarted", "{0} at {1} in a minute."), def.title, Place(station));
                 }
                 case "stop":
@@ -160,12 +175,12 @@ namespace GoF2Remake.Multiplayer
                     {
                         if (!save.hasOp) { save.nextOp = now; return ""; }
                         if (save.op.state == 0) { save.op.phaseEnds = now; return ""; }
+                        if (save.op.state == 1) return "The operation is waiting for its climax. It cannot skip that battle.";
                         save.op.nextAt = now; return "";
                     }
                     if (what.Length > 0)
                     {
                         if (WorldDefs.Operation(what) == null) return X("worldNoOperation", "No such operation.");
-                        save.hasOp = false; save.op = null;
                         return StartOperation(what, now);
                     }
                     return Info();
