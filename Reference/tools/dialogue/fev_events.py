@@ -103,6 +103,47 @@ def name_of_by_order(sid, ev):
     return ev[sid - GAP] if sid - GAP < len(ev) else None
 
 
+def event_waves():
+    """FEV event name -> the base name of its first converted .ogg (fmod_event_ids.txt), for voice events whose wave is
+    named otherwise."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'research', 'fmod_event_ids.txt')
+    out = {}
+    for line in open(path, encoding='utf-8'):
+        f = line.rstrip('\r\n').split('\t')
+        if len(f) < 5 or line.startswith('#') or f[4].startswith('?'):
+            continue
+        out[f[2]] = os.path.splitext(os.path.basename(f[4].split(' | ')[0]))[0]
+    return out
+
+
+def resolve_voice(name, oggs, waves):
+    """Keep the event name for re-recordings. A differently named wave needs its own stem."""
+    if not name:
+        return name, []
+    for stem in dict.fromkeys((name, waves.get(name))):
+        if not stem:
+            continue
+        keys = [stem.lower() + suffix for suffix in ('', '_alt2', '_alt')]
+        matches = {}
+        wanted = set(keys + ['de_' + key for key in keys])
+        for key, paths in oggs.items():
+            if key.lower() in wanted:
+                matches.setdefault(key.lower(), []).extend(paths)
+        files = [path for key in keys for prefix in ('', 'de_') for path in matches.get(prefix + key, [])]
+        if files:
+            return stem, files
+    return waves.get(name, name), []
+
+
+def system_events(ev):
+    name_of(0, ev)   # load the exact system order when available
+    count = len(_LGCY) if _LGCY else len(ev) + (GAP if len(ev) > GAP_START else 0)
+    for sid in range(count):
+        name = name_of(sid, ev)
+        if name is not None:
+            yield sid, name
+
+
 def voice_table():
     w = ints(0x255210, 0xbc0)
     return [(w[i], w[i + 1]) for i in range(0, len(w), 2)]
@@ -143,10 +184,10 @@ def main(a):
             n = name_of(sid, ev) or '?'
             print('%d\t%d\t%s\t%s' % (t, sid, n, ' | '.join(f for f in oggs.get(n, []) if '_deu/' not in f)))
     elif '--json' in a:
-        json.dump([{'id': i, 'name': n, 'files': oggs.get(n, [])} for i, n in enumerate(ev)],
+        json.dump([{'id': i, 'name': n, 'files': oggs.get(n, [])} for i, n in system_events(ev)],
                   open(a[a.index('--json') + 1], 'w'), indent=1)
     else:
-        for i, n in enumerate(ev):
+        for i, n in system_events(ev):
             print('%d\t%s\t%s' % (i, n, ' | '.join(f for f in oggs.get(n, []) if '_deu/' not in f)))
 
 

@@ -1,4 +1,4 @@
-import json
+import json, os
 r=json.load(open('raw_parsed.json')); L=json.load(open('lang_gb.json'))
 ATTR={0:'index',1:'type',2:'category',3:'techLevel',4:'lowestPriceSystem',5:'highestPriceSystem',6:'occurrence',7:'minPrice',8:'maxPrice',
  9:'damage',10:'empDamage',11:'loadingTimeMs',12:'range',13:'projectileSpeed',14:'magnitude',15:'steerable',16:'automatic',17:'handling',
@@ -12,6 +12,8 @@ TYPES=['primary','secondary','turret','equipment','commodity']
 RACES={i:L[406+i] for i in range(10)}
 items=[]
 for idx,it in enumerate(r['items']):
+    if len(it['ingredients']) != len(it['quantities']):
+        raise ValueError(f'item {idx}: ingredient/quantity count mismatch')
     a=dict(zip(it['attrs'][::2],it['attrs'][1::2]))
     stats={ATTR.get(k,f'attr_{k}'):v for k,v in a.items() if k>=9}
     items.append(dict(index=idx,name=L[1274+idx],description=L[1041+idx],type=TYPES[a[1]],category=L[221+a[2]],categoryId=a[2],
@@ -31,6 +33,7 @@ for k,s in enumerate(r['systems']):
         stations=s['a1'],jumpRoutesTo=s['a2'],forbiddenGoodsOrUnknown=s['a3']))
 stations=[dict(index=s['v'][0],name=s['name'],system=s['v'][1],systemName=systems[s['v'][1]]['name'] if 0<=s['v'][1]<len(systems) else None,
                techLevel=s['v'][2],textureIndex=s['v'][3]) for s in r['stations']]
+os.makedirs('out/data', exist_ok=True)
 for n,o in [('items',items),('ships',ships),('systems',systems),('stations',stations)]:
     json.dump(o,open(f'out/data/{n}.json','w'),ensure_ascii=False,indent=1)
 json.dump(L,open('out/data/text_en.json','w'),ensure_ascii=False,indent=0)

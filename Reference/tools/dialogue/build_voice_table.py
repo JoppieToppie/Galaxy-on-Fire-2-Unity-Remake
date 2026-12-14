@@ -9,10 +9,11 @@ import fev_events as F
 from binary import ROOT
 
 ev, oggs = F.events()
+waves = F.event_waves()
 items = []
 for text, sid in F.voice_table():
-    name = F.name_of(sid, ev)
-    if name and name in oggs:
+    name, files = F.resolve_voice(F.name_of(sid, ev), oggs, waves)
+    if files:
         items.append({'text': text, 'voice': name})
 out = os.path.join(ROOT, 'Assets', 'Resources', 'GoF2Data', 'voice_table.json')
 json.dump({'items': items}, open(out, 'w', encoding='utf-8'), indent=0)

@@ -1,6 +1,6 @@
 # Emulate BuildResourceList() from libgof2hdaa.so to recover the game's full resource table
 # (textures, materials, meshes with IDs) exactly as the game builds it at startup.
-import struct, json, sys
+import struct, json, sys, os, tempfile
 from elftools.elf.elffile import ELFFile
 from elftools.elf.relocation import RelocationSection
 from unicorn import *
@@ -75,8 +75,15 @@ def hook(uc, addr, size, ud):
     elif name in ('__aeabi_memcpy', '__aeabi_memcpy4', 'memcpy'):
         if r2: uc.mem_write(r0, bytes(uc.mem_read(r1, r2)))
         ret = r0
-    elif name == 'memset': uc.mem_write(r0, bytes([r1 & 0xff]) * r2); ret = r0
-    elif name in ('__aeabi_memclr', '__aeabi_memclr4'): uc.mem_write(r0, b'\0' * r1)
+    elif name in ('memset', '__aeabi_memclr', '__aeabi_memclr4'):
+        length = r2 if name == 'memset' else r1
+        if length:
+            if length > 0x8000000 or not any(lo <= r0 and r0 + length - 1 <= hi for lo, hi, _ in uc.mem_regions()):
+                raise ValueError(f'{name}: invalid fill at {r0:#x} of {length} bytes')
+            value = bytes([r1 & 0xff]) if name == 'memset' else b'\0'
+            for offset in range(0, length, 65536):
+                uc.mem_write(r0 + offset, value * min(65536, length - offset))
+        if name == 'memset': ret = r0
     elif name == 'strlen': ret = len(rdstr(r0, 4096))
     elif name == 'strcpy': s = rdstr(r1, 4096).encode() + b'\0'; uc.mem_write(r0, s); ret = r0
     elif name.endswith('AddResourceEPNS_8ResourceE'): resources.append(r1)
@@ -94,7 +101,9 @@ entry = BASE + next(s['st_value'] for s in syms if s.name == '_Z17BuildResourceL
 try:
     mu.emu_start(entry | 1, RET, count=50_000_000)
 except UcError as ex:
-    print('emu error', ex, hex(mu.reg_read(UC_ARM_REG_PC)))
+    sys.exit(f'emu error {ex} at {mu.reg_read(UC_ARM_REG_PC):#x}')
+if mu.reg_read(UC_ARM_REG_PC) != RET:
+    sys.exit('resource emulation stopped before return')
 n_c = rd32(canvas + 0x134); arr = rd32(canvas + 0x138)
 print('canvas list', n_c)
 resources += [rd32(arr + 4*i) for i in range(n_c)]
@@ -123,5 +132,10 @@ for p in resources:
     except UcError as ex:
         rec['error'] = str(ex)
     out.append(rec)
-json.dump(out, open('resources_raw.json', 'w'), indent=0)
+tmp = tempfile.NamedTemporaryFile(mode='w', dir='.', delete=False)
+try:
+    with tmp: json.dump(out, tmp, indent=0)
+    os.replace(tmp.name, 'resources_raw.json')
+finally:
+    if os.path.exists(tmp.name): os.unlink(tmp.name)
 import collections; print(collections.Counter(r.get('kind') for r in out))

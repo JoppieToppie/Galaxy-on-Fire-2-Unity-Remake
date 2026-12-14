@@ -12,7 +12,10 @@ class R:
     def usl(s): return s._u('<H')
     def fl(s): return s._u('<f')
     def c(s): return s._u('b')
-    def strb(s): n=s._u('>H'); v=s.b[s.o:s.o+n].decode('utf8','replace'); s.o+=n; return v
+    def strb(s):
+        n=s._u('>H')
+        if n>s.left(): raise ValueError(f'{s.p}: string of {n} bytes at {s.o} past end')
+        v=s.b[s.o:s.o+n].decode('utf8','replace'); s.o+=n; return v
 res={}; report={}
 def done(name,r,obj): res[name]=obj; report[name]=dict(bytes=len(r.b),leftover=r.left())
 

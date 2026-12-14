@@ -116,16 +116,19 @@ def generate_station_index(ctx, agent_station, cur_station):   # Generator::gene
 
 
 def pick_type(ctx, agent_race):           # the rnd(15) loop of Generator::createMission 0xa2a7c
-    t = 0
+    eligible = [i for i in range(15) if i != 8 and (i != 10 or agent_race <= 3)]
+    unused = [i for i in eligible if not ctx.used_types[i]]
+    if not unused:
+        ctx.used_types = [0] * 15
+        unused = eligible
+    # Preserve the original draw sequence while it succeeds, but never accept an unchecked last draw.
     for _ in range(1000):
         t = ctx.rnd(15)
-        if t == 8 or (t == 10 and agent_race > 3):
-            continue                      # purchase only through offer 5; intercept only for races 0-3
-        if not ctx.used_types[t]:
-            ctx.used_types[t] = 1
+        if t in unused:
             break
-        if sum(ctx.used_types) == 14:
-            ctx.used_types = [0] * 15
+    else:
+        t = unused[ctx.rnd(len(unused))]
+    ctx.used_types[t] = 1
     if ctx.campaign < 16:
         t = EARLY_TYPES[ctx.rnd(5)]
     return t

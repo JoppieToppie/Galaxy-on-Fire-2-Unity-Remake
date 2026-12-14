@@ -92,4 +92,7 @@ def load(path):
                 truncated=True; break
     else:
         meshes.append(read_mesh(r,ver,flags))
+    def incomplete(m):
+        return m.get('truncated',False) or any(incomplete(child) for child in m['children'])
+    truncated = truncated or any(incomplete(m) for m in meshes)
     return dict(version=ver,flags=flags,meshes=meshes,consumed=r.o,size=len(b),truncated=truncated)

@@ -76,7 +76,7 @@ def anim_json(sm):
     return out
 
 def convert(path):
-    rel = os.path.relpath(path, D)
+    rel = os.path.relpath(path, D).replace(os.sep, '/')
     rel = rel.replace('assets/', '', 1) if rel.startswith('assets/') else rel
     rel = rel.replace('3d/meshes/', '')
     base = os.path.splitext(os.path.basename(path))[0]
@@ -113,6 +113,8 @@ if __name__ == '__main__':
     files = sorted(glob.glob(D + '/**/*.aem', recursive=True))
     if len(sys.argv) > 1 and sys.argv[1] != 'all':
         files = [f for f in files if any(s in f for s in sys.argv[1:])]
+    os.makedirs(OUT, exist_ok=True)
+    if not files: print('no files matched')
     log = []
     t0 = time.time()
     for i, f in enumerate(files):

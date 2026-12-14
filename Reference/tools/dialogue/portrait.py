@@ -83,7 +83,7 @@ def main(a):
         compose([int(x) for x in a[1:6]], lowres, flip).save(a[6])
     elif a[0] == '--sheet':
         from PIL import Image, ImageDraw
-        tiles = [compose(speaker(i), lowres) for i in range(63)]
+        tiles = [compose(speaker(i), lowres, flip) for i in range(63)]
         w, h = tiles[0].size; cols = 9
         sheet = Image.new('RGBA', (cols * w, ((63 + cols - 1) // cols) * (h + 14)), (40, 40, 40, 255))
         dr = ImageDraw.Draw(sheet)
