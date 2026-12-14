@@ -49,6 +49,7 @@ namespace GoF2Remake.UI
                     RebuildKits();
                     BuildKitPage();
                     ShowKitPreview();
+                    gizmo.Bind(boundTransform, EditedMounts ?? new List<WeaponMount>());
                     return null;
                 }
                 case "items":

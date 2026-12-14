@@ -247,19 +247,23 @@ namespace GoF2Remake.UI
             {
                 var screen = ModBuilderScreen.Open;
                 if (clean) screen?.ExternalCleanView(true);
+                void RestorePanels()
+                {
+                    if (clean && screen != null && screen.Alive) screen.ExternalCleanView(false);
+                }
                 // The panels' opacity eases over the screens' USS transitions: a moment for them to be gone.
                 int f2 = Time.frameCount;
                 float t2 = Time.realtimeSinceStartup;
                 c.Wait(() => Time.frameCount > f2 + 1 && (!clean || Time.realtimeSinceStartup - t2 > 0.45f), () =>
                 {
                     var pump = ModBuilderMcpPump.Instance;
-                    if (pump == null) { screen?.ExternalCleanView(false); c.Fail("Not ready."); return; }
+                    if (pump == null) { RestorePanels(); c.Fail("Not ready."); return; }
                     pump.Capture(maxWidth, (png, w, h) =>
                     {
-                        if (clean && screen != null && screen.Alive) screen.ExternalCleanView(false);
+                        RestorePanels();
                         c.Image(png, text + (extra != null ? "\n" + extra.ToString(Newtonsoft.Json.Formatting.None) : ""));
                     });
-                });
+                }, onTimeout: RestorePanels);
             });
         }
 
@@ -371,12 +375,29 @@ namespace GoF2Remake.UI
             holder.SetActive(false);
             var load = ModGltf.Load(ModManager.BuilderProject, bytes, new GLTFast.UninterruptedDeferAgent());
             System.Threading.Tasks.Task<bool> place = null;
+            bool released = false;
+            async void ReleaseModel()
+            {
+                if (released) return;
+                released = true;
+                try
+                {
+                    await load;
+                    if (place != null) await place;
+                }
+                catch (Exception) { /* a failed load still owns the holder */ }
+                finally
+                {
+                    Object.Destroy(holder);
+                    if (load.IsCompletedSuccessfully) load.Result?.Dispose();
+                }
+            }
             c.Wait(() =>
             {
                 if (!load.IsCompleted) return false;
                 if (place == null)
                 {
-                    if (load.IsFaulted || load.Result == null) return true;
+                    if (!load.IsCompletedSuccessfully || load.Result == null) return true;
                     place = ModGltf.InstantiateMain(load.Result, holder.transform);
                 }
                 return place.IsCompleted;
@@ -384,16 +405,12 @@ namespace GoF2Remake.UI
             {
                 try
                 {
-                    if (load.IsFaulted || load.Result == null || place == null || place.IsFaulted || !place.Result) { c.Fail("The .glb couldn't be read: " + (load.Exception?.InnerException?.Message ?? "not a usable glTF")); return; }
+                    if (!load.IsCompletedSuccessfully || load.Result == null || place == null || !place.IsCompletedSuccessfully || !place.Result) { c.Fail("The .glb couldn't be read: " + (load.Exception?.InnerException?.Message ?? "not a usable glTF")); return; }
                     holder.SetActive(true);
                     Draw(holder, true);
                 }
-                finally
-                {
-                    Object.Destroy(holder);
-                    if (load.IsCompletedSuccessfully) load.Result?.Dispose();
-                }
-            });
+                finally { ReleaseModel(); }
+            }, onTimeout: ReleaseModel);
         }
 
         // ---- textures ---------------------------------------------------------------------------------------------

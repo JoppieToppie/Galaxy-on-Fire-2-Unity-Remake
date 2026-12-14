@@ -208,6 +208,19 @@ namespace GoF2Remake.Modding
             }
         }
 
+        /// <summary>Stop stepping. Only an already-started write can still change the project.</summary>
+        public async Task StopAsync()
+        {
+            pending.Clear();
+            if (work?.phase == Phase.Writing)
+            {
+                try { await work.task; }
+                catch (Exception) { /* Step records the write error */ }
+                Step();
+            }
+            Finished = true;
+        }
+
         static string Message(Task t) => t.Exception?.GetBaseException().Message ?? "failed";
 
         static IEnumerable<Item> Items(Work w)

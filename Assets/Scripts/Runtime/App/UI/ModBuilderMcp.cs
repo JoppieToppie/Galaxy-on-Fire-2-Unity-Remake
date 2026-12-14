@@ -236,7 +236,7 @@ namespace GoF2Remake.UI
             foreach (var call in pending)
             {
                 try { call.timedOut?.Invoke(); } catch (Exception e) { Debug.LogException(e); }
-                call.Fail("The MCP server stopped.");
+                if (!call.Answered) call.Fail("The MCP server stopped.");
             }
             Debug.Log("Mod Builder: MCP server stopped");
             Changed?.Invoke();
@@ -287,13 +287,17 @@ namespace GoF2Remake.UI
                 var r = Read(stream);
                 if (r == null) return;
                 var rejection = CheckHeaders(r);
+                if (!rejection.HasValue)
+                {
+                    if (!ReadBody(stream, r)) return;
+                    rejection = CheckHeaders(r);   // the player may have rotated the token during the upload
+                }
                 if (rejection.HasValue)
                 {
                     var (code, message, headers) = rejection.Value;
                     Write(stream, code, message, headers);
                     return;
                 }
-                if (!ReadBody(stream, r)) return;
                 var (status, body, extra) = Handle(r);
                 Write(stream, status, body, extra);
                 if (r.headers.TryGetValue("connection", out string c) && c.Equals("close", StringComparison.OrdinalIgnoreCase)) return;
@@ -685,7 +689,7 @@ namespace GoF2Remake.UI
                 {
                     lock (waiting) waiting.Remove(c);
                     try { c.timedOut?.Invoke(); } catch (Exception e) { Debug.LogException(e); }
-                    c.Fail(Localization.Extra("mbMcpTimeout", "The game didn't answer in time (still loading?). Ask builder_status."));
+                    if (!c.Answered) c.Fail(Localization.Extra("mbMcpTimeout", "The game didn't answer in time (still loading?). Ask builder_status."));
                 }
             }
             for (int n = 0; n < 16 && jobs.TryDequeue(out var job); n++)

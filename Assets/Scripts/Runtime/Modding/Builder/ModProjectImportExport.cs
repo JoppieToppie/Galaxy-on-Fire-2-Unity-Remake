@@ -25,7 +25,7 @@ namespace GoF2Remake.Modding
         /// complete). The mod keeps its id, so the project's Export replaces the installed copy. No Unity calls: runs on a
         /// worker thread (a mod of models and textures is hundreds of MB). Returns the project's folder for Load, or null
         /// with the error.</summary>
-        public static string CopyMod(ModSource src, string root, string id, string replaceFolder, out string error)
+        public static string CopyMod(ModSource src, string root, string id, string replaceFolder, out string error, Func<bool> beginPublish = null)
         {
             error = null;
             string tmp = Path.Combine(root, "." + id + ".import");
@@ -44,6 +44,7 @@ namespace GoF2Remake.Modding
                 }
                 // Its id stays its own (KeepsId); the rest of builder.json the builder fills in as it is used.
                 File.WriteAllText(Path.Combine(tmp, BuilderFile), new JObject { ["keepId"] = true }.ToString(Formatting.Indented));
+                if (beginPublish != null && !beginPublish()) throw new OperationCanceledException("Import cancelled.");
                 string target = replaceFolder ?? Path.Combine(root, id);
                 for (int i = 2; replaceFolder == null && Directory.Exists(target); i++) target = Path.Combine(root, $"{id}_{i}");
                 if (replaceFolder != null && Directory.Exists(replaceFolder)) Directory.Delete(replaceFolder, true);
@@ -117,10 +118,43 @@ namespace GoF2Remake.Modding
                         using var src = File.OpenRead(f);
                         src.CopyTo(dst);
                     }
-                if (old != null && !ModImport.Delete(old, out error, keepEnabled: !renamed)) return null;
-                string target = Path.Combine(folder, ZipName(folder));
-                File.Move(tmp, target);
-                Debug.Log($"Mod Builder: exported \"{Id}\" to {target}");
+                string target;
+                string location = old?.Source?.Location;
+                string backup = tmp + ".bak";
+                bool directory = location != null && Directory.Exists(location);
+                void Move(string from, string to)
+                {
+                    if (directory) Directory.Move(from, to);
+                    else File.Move(from, to);
+                }
+                bool moved = false;
+                try
+                {
+                    if (old != null)
+                    {
+                        if (location == null) throw new IOException("Missing installation path.");
+                        old.Release();
+                        Move(location, backup);
+                        moved = true;
+                    }
+                    target = Path.Combine(folder, ZipName(folder));
+                    File.Move(tmp, target);
+                }
+                catch
+                {
+                    if (moved) Move(backup, location);
+                    if (old != null) ModManager.Scan();
+                    throw;
+                }
+                if (moved)
+                    try
+                    {
+                        if (directory) Directory.Delete(backup, true);
+                        else File.Delete(backup);
+                    }
+                    catch (Exception e) { Debug.LogWarning(e.Message); }
+                Debug.Log($"Mod Builder: exported {Id} to {target}");
+                if (wasOn) ModManager.SetEnabled(old.Id, false);
                 ModManager.Scan();
                 if (wasOn) ModManager.SetEnabled(Id, true);
                 return target;

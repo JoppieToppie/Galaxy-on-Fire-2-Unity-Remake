@@ -654,6 +654,7 @@ namespace GoF2Remake.UI
                 catch (Exception e) { done?.Invoke(); notice(heading, string.Format(T("mbImportFailed", "The mod couldn't be imported: {0}"), e.Message)); return; }
                 if (existing != null && existing == selected) selected = null;
                 importBusy = true;
+                detail.SetEnabled(false);
                 UiBusy.Mark(importButton, true);   // a mod of models and textures takes a while (docs/UI-DESIGN.md "Waiting")
                 string root = ModProject.Root, id = manifest.id, replace = existing?.Folder, error = null, folder = null;
                 var copy = System.Threading.Tasks.Task.Run(() => folder = ModProject.CopyMod(src, root, id, replace, out error));
@@ -663,6 +664,7 @@ namespace GoF2Remake.UI
                     if (!copy.IsCompleted) return;
                     finished = true;
                     importBusy = false;
+                    detail.SetEnabled(true);
                     UiBusy.Mark(importButton, false);
                     done?.Invoke();
                     if (folder == null)

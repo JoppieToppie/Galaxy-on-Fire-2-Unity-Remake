@@ -194,7 +194,23 @@ namespace GoF2Remake.UI
             };
             if (!screen.ExternalSaveNow()) { c.Fail("Could not save the project; optimization not started."); return; }
             ModBuilder.History?.Commit();   // the files as they are now: what undo goes back to
-            var job = new ModOptimizer(Project.Folder, files, options);
+            var project = Project;
+            var job = new ModOptimizer(project.Folder, files, options);
+            bool Reconcile()
+            {
+                Visuals.ModLodCache.Forget(project.Id);
+                return Project == project && screen.Alive && screen.ExternalFilesChanged("optimized the models and textures");
+            }
+            async void StopOptimization()
+            {
+                try
+                {
+                    await job.StopAsync();
+                    if (job.Results.Any(r => r.error == null && r.after < r.before) && !Reconcile())
+                        Debug.LogWarning("Mod Builder: optimized files changed. Check the project before continuing.");
+                }
+                catch (Exception e) { Debug.LogException(e); }
+            }
             c.Wait(() => { job.Step(); return job.Finished; }, () =>
             {
                 bool any = job.Results.Any(r => r.error == null && r.after < r.before);
@@ -208,15 +224,14 @@ namespace GoF2Remake.UI
                 }
                 var answer = new JObject { ["before"] = job.Before, ["after"] = job.After, ["files"] = results };
                 if (!any) { answer["note"] = "Nothing got smaller: the files are as they were."; c.Json(answer, "nothing got smaller"); return; }
-                Visuals.ModLodCache.Forget(Project.Id);   // the levels of detail are made again from the optimized models
-                if (!screen.ExternalFilesChanged("optimized the models and textures"))
+                if (!Reconcile())
                 { c.Fail("Files were optimized, but project saving failed."); return; }
                 c.Wait(() => !screen.ReloadBusy, () =>
                 {
                     answer["modBytes"] = Project.ModSize();
                     c.Json(answer, $"optimized: {job.Before / 1048576f:0.0} → {job.After / 1048576f:0.0} MB");
                 });
-            });
+            }, onTimeout: StopOptimization);
         }
 
         // ---- import_mod ---------------------------------------------------------------------------------------------------
@@ -244,7 +259,25 @@ namespace GoF2Remake.UI
                 if (existing != null && existing.Folder == Project?.Folder) { c.Fail("That project is now open."); return; }
                 string root = ModProject.Root, replace = existing?.Folder, error = null, folder = null;
                 var src = mod.Source;
-                var copy = System.Threading.Tasks.Task.Run(() => folder = ModProject.CopyMod(src, root, mod.Manifest.id, replace, out error));
+                // Cancellation and publishing the staged folder compete for the same decision.
+                int state = 0;   // 0 staging, 1 publishing, 2 cancelled
+                bool BeginPublish() => System.Threading.Interlocked.CompareExchange(ref state, 1, 0) == 0;
+                var copy = System.Threading.Tasks.Task.Run(() => folder = ModProject.CopyMod(src, root, mod.Manifest.id, replace, out error, BeginPublish));
+                async void StopImport()
+                {
+                    if (System.Threading.Interlocked.CompareExchange(ref state, 2, 0) == 0)
+                    {
+                        c.Fail("Import cancelled before the project was changed.");
+                        return;
+                    }
+                    c.Fail("Import already started publishing. Check list_projects before retrying. The project will not be opened.");
+                    try
+                    {
+                        await copy;
+                        Note("import_mod", folder == null ? "Import failed: " + error : "Imported without opening: " + folder, folder == null);
+                    }
+                    catch (Exception e) { Debug.LogException(e); }
+                }
                 c.Wait(() => copy.IsCompleted, () =>
                 {
                     if (folder == null) { c.Fail("The mod couldn't be imported: " + (error ?? copy.Exception?.GetBaseException().Message)); return; }
@@ -253,7 +286,7 @@ namespace GoF2Remake.UI
                     if (p.LoadError != null) { c.Json(new JObject { ["id"] = p.Id, ["name"] = p.Name, ["error"] = "Some of it can't be read, so it can't be opened until fixed in its folder: " + p.LoadError }, "imported with errors"); return; }
                     if (!Flag(a, "open", false)) { c.Json(new JObject { ["id"] = p.Id, ["name"] = p.Name, ["folder"] = p.Folder }, "imported " + p.Name); return; }
                     SwitchTo(c, p);
-                });
+                }, onTimeout: StopImport);
             });
         }
 

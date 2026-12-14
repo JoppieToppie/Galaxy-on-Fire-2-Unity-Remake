@@ -172,13 +172,13 @@ namespace GoF2Remake.UI
                 StartCoroutine(Leave("Space"));
             }, "movie-menu-action--start");
             marks.Add(() => start.SetEnabled(station != null));   // (an orbit first)
-            foreach (var m in marks) m(); foreach (var m in stationMarks) m();
             // The clips the takes and the recorder made: play, rename, delete, the recording settings.
             if (ScreenRecorder.Supported) Act(Localization.Extra("recordedClips", "Recorded clips").UiCaps(), ScreenRecorder.ShowClips);
             var back = Add(actions, new Button(Back) { text = "‹  " + Localization.Get(170).UiCaps() }, "menu-button", "back-button", "gof-semibold", "movie-menu-back");
             HookFocusSound(back);
 
             host.Add(p);
+            foreach (var m in marks) m(); foreach (var m in stationMarks) m();
             panels["moviePanel"] = p;
             OpenPanel("moviePanel");
             p.schedule.Execute(() =>

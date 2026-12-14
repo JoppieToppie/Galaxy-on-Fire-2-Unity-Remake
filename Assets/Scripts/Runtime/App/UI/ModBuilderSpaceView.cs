@@ -302,15 +302,16 @@ namespace GoF2Remake.UI
         }
 
         /// <summary>A station picked: its orbit shows (the scene loads when it is another).</summary>
-        void PickStation(ProjectStation s)
+        bool PickStation(ProjectStation s)
         {
             currentStation = s;
             ModBuilder.SpaceStationRef = s.Ref;
             RebuildStations();
             BuildStationPage();
             int n = StationNumberOf(s);
-            if (n >= 0 && n != Session.StationIndex) { if (!TrySaveNow()) return; ModBuilder.ReloadSpace(n); }
+            if (n >= 0 && n != Session.StationIndex) { if (!TrySaveNow()) return false; ModBuilder.ReloadSpace(n); }
             else if (n < 0) Status(T("mbStationNotRead", "The game hasn't read this station yet: fix the messages above."), true);
+            return true;
         }
 
         void NewStation() => PickRef(RefKind.System, T("mbNewStationSystem", "In which system?"), e => AskText(T("mbNewStation", "+ New station"), T("mbName", "Name"), "", name =>

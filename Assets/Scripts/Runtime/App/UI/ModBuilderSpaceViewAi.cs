@@ -21,7 +21,7 @@ namespace GoF2Remake.UI
             {
                 var s = Project.Stations.FirstOrDefault(x => x.Ref == r);
                 if (s == null) return $"No station \"{id}\" in the project.";
-                PickStation(s);
+                if (!PickStation(s)) return "Could not save the project. The orbit was not changed.";
                 return StationNumberOf(s) < 0 ? "The game has not read this station yet. Check project messages." : null;
             }
             if (kindName == "npcShips")
