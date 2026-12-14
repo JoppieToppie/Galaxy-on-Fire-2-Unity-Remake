@@ -396,7 +396,7 @@ namespace GoF2Remake.UI
             amount = Mathf.Min(amount, Shop.CargoOf(item));
             if (amount > 0 && CanJettison(item))
             {
-                Shop.RemoveFromCargo(item, amount); Career.Removed(item, amount);
+                Shop.RemoveFromCargo(item, amount);
                 Crate.Jettison(level.Player.transform, item, amount, 0);   // a Terran container: the player's own
             }
             Show(Shop.CargoOf(item) > 0 ? Page.Jettison : Page.Cargo);

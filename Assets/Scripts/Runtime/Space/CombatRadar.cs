@@ -1073,7 +1073,8 @@ namespace GoF2Remake.Flight
             remoteShip?.RemoteSteal?.Invoke(entry.item, n);   // multiplayer: off the owner's ship (NetProxy)
             var mounted = db.Item(entry.item)?.TypeId == 1 ? Session.Equipment.Find(e => e.item == entry.item) : null;
             if (mounted != null) mounted.amount += n; else Shop.AddToCargo(entry.item, n);
-            if (!crate.jettisoned) Session.CratesSalvaged += n;   // Status::crateCaptured (#176: not the player's own cargo back)
+            if (crate.jettisoned) Career.RecoverCost(entry, n);
+            else Session.CratesSalvaged += n;   // Status::crateCaptured (#176: not the player's own cargo back)
             if (crate.missionCrate && Freelance.Active)
             {
                 Session.Unsaleable.Add(entry.item);   // the client's container (also a squadmate's capture, multiplayer)

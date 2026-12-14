@@ -26,9 +26,11 @@ namespace GoF2Remake.Data
         public int integratedMount;
         // Remaining factory ammo or consumable charges while an owned item occupies the dedicated mount.
         public int integratedAmmo;
+        // Cost basis parked with stored or jettisoned goods, outside the hold's career ledger.
+        public int purchasedUnits, purchasePrice;
 
         public ItemStack(int item, int amount) { this.item = item; this.amount = amount; }
-        public ItemStack Clone() => new ItemStack(item, amount) { builtIn = builtIn, slot = slot, integratedMount = integratedMount, integratedAmmo = integratedAmmo };
+        public ItemStack Clone() => new ItemStack(item, amount) { builtIn = builtIn, slot = slot, integratedMount = integratedMount, integratedAmmo = integratedAmmo, purchasedUnits = purchasedUnits, purchasePrice = purchasePrice };
     }
 
     [Serializable]

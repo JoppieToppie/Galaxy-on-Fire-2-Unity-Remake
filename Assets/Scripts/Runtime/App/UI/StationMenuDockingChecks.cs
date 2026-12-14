@@ -285,7 +285,12 @@ namespace GoF2Remake.UI
                 storyDialogue.Show(success, skipped =>
                 {
                     // Remake co-op: the leader's level took the crew past this step meanwhile: its reward, no second advance.
-                    if (!CoopCampaign.SuccessClosed(shown)) { AfterOvertakenSuccess(reward); return; }
+                    var result = CoopCampaign.CloseSuccess(shown);
+                    if (result != CoopCampaign.SuccessResult.Advance)
+                    {
+                        AfterOvertakenSuccess(result == CoopCampaign.SuccessResult.Overtaken ? reward : 0);
+                        return;
+                    }
                     // DialogueWindow::OnTouchEnd: skipping step 15's conversation starts the alarm too.
                     if (skipped && !Session.FreePlay && Session.CampaignMission == 0xf) StartVoidAlarm();
                     AfterStorySuccess();

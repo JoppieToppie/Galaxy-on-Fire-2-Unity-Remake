@@ -73,6 +73,7 @@ namespace GoF2Remake.Flight
             var back = -ship.forward;
             var crate = Spawn(ship.position + back * 30f, new[] { new ItemStack(item, amount) }, race, LookContainer);
             crate.jettisoned = true;
+            Career.StoreCost(crate.loot[0], amount);
             crate.Launch(back, 1f);
             return crate;
         }

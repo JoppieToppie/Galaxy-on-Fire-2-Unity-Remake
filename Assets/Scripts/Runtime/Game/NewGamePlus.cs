@@ -9,6 +9,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 
 namespace GoF2Remake.Data
 {
@@ -78,8 +79,17 @@ namespace GoF2Remake.Data
             {
                 int at = ships.FindIndex(x => x.ship == old.ship);
                 if (at < 0) ships.Add(new StoredShip(old.ship, Math.Max(0, Shop.RaceOfShip(old.ship)), old.shipMods));
-                else if ((old.shipMods?.Count ?? 0) > (ships[at].mods?.Count ?? 0))
-                    ships[at] = new StoredShip(old.ship, ships[at].race, old.shipMods, ships[at].equipment);
+                else if (old.shipMods != null)
+                {
+                    var stored = ships[at];
+                    var merged = new StoredShip(old.ship, stored.race, stored.mods, stored.equipment);
+                    foreach (var group in old.shipMods.GroupBy(mod => mod))
+                    {
+                        int existing = merged.mods.Count(mod => mod == group.Key);
+                        merged.mods.AddRange(group.Skip(existing));
+                    }
+                    ships[at] = merged;
+                }
             }
             Session.KaamoState = 3;
             Session.KaamoVip = old.kaamoVip;   // remake: the VIP Card stays with the club

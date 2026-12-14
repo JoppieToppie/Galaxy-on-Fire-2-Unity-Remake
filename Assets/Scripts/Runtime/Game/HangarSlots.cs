@@ -14,7 +14,10 @@ namespace GoF2Remake.Data
         /// 'place' (0-based) of 'type' on 'ship' takes 'item'. A slot's mount is the one MountOrder puts its weapon on (the
         /// built-in ones first, extra slots reusing the mounts in turn); a mount without a list takes anything, so every
         /// original ship does.</summary>
-        public static bool SlotAccepts(Database db, int ship, IList<ItemStack> equipment, int type, int place, int item)
+        public static bool SlotAccepts(Database db, int ship, IList<ItemStack> equipment, int type, int place, int item) =>
+            SlotAccepts(db, ship, equipment, type, place, item, ship == Session.ShipIndex && equipment == Session.Equipment && Session.DeathLoaner);
+
+        public static bool SlotAccepts(Database db, int ship, IList<ItemStack> equipment, int type, int place, int item, bool loaner)
         {
             if (db == null || type < 0 || type > 2 || place < 0) return true;
             var mounts = db.MountsOf(ship, type);
@@ -22,7 +25,7 @@ namespace GoF2Remake.Data
             int builtIn = 0;
             if (equipment != null) foreach (var e in equipment)
                 if (e != null && TypeOfItem(db, e.item) == type && (e.builtIn || IntegratedItemDefault(db, ship, e) != null)
-                    && !TakesSlot(db, e)) builtIn++;
+                    && !RentalSlot(db, ship, e, loaner)) builtIn++;
             return mounts[(builtIn + place) % mounts.Count].Accepts(item);
         }
         bool Takes(int type, int place, int item) => SlotAccepts(db, Session.ShipIndex, Session.Equipment, type, place, item);
@@ -81,9 +84,10 @@ namespace GoF2Remake.Data
                     for (int p = 0; p < count && free < 0; p++)
                         if (!stacks.Exists(x => x.slot == p + 1) && Fits(p)) free = p;
                     if (free >= 0) { e.slot = free + 1; continue; }
-                    if (e.builtIn || !IsSaleable(e.item)) continue;
+                    if (!e.builtIn && !IsSaleable(e.item)) continue;
                     stacks.Remove(e);
                     Session.Equipment.Remove(e);
+                    if (e.builtIn) continue;   // a rejected rental never becomes owned cargo
                     int n = UnitsOf(db, e);
                     if (n > 0) Shop.AddToCargo(e.item, n);
                     moved++;
@@ -140,7 +144,14 @@ namespace GoF2Remake.Data
         /// fills the type's first empty one, and Level::createPlayer puts each gun on the mount of its slot (Gun::setOffset).
         /// Remake: a stack's 'slot' says its place; one without (0, or a place another stack took first) gets the first free
         /// one, in list order (so an old save's gear stays in the order it had).</summary>
-        public static int[] SlotPositions(Database db, IList<ItemStack> equipment)
+        public static int[] SlotPositions(Database db, IList<ItemStack> equipment) =>
+            SlotPositions(db, equipment, e => HasSlot(db, e));
+
+        public static int[] WeaponSlotPositions(Database db, int ship, IList<ItemStack> equipment, bool loaner) =>
+            SlotPositions(db, equipment, e => e != null && TypeOfItem(db, e.item) <= 2 &&
+                (e.builtIn ? RentalSlot(db, ship, e, loaner) : IntegratedItemDefault(db, ship, e) == null));
+
+        static int[] SlotPositions(Database db, IList<ItemStack> equipment, System.Func<ItemStack, bool> takes)
         {
             var at = new int[equipment?.Count ?? 0];
             var taken = new HashSet<(int type, int place)>();
@@ -148,11 +159,11 @@ namespace GoF2Remake.Data
             {
                 at[i] = -1;
                 var e = equipment[i];
-                if (e.slot > 0 && HasSlot(db, e) && taken.Add((TypeOfItem(db, e.item), e.slot - 1))) at[i] = e.slot - 1;
+                if (e != null && e.slot > 0 && takes(e) && taken.Add((TypeOfItem(db, e.item), e.slot - 1))) at[i] = e.slot - 1;
             }
             for (int i = 0; i < at.Length; i++)
             {
-                if (at[i] >= 0 || !HasSlot(db, equipment[i])) continue;
+                if (at[i] >= 0 || !takes(equipment[i])) continue;
                 int type = TypeOfItem(db, equipment[i].item), p = 0;
                 while (!taken.Add((type, p))) p++;
                 at[i] = p;
@@ -316,6 +327,9 @@ namespace GoF2Remake.Data
         /// <summary>Whether a mounted stack takes one of the ship's slots: not a built-in one, nor a fitted one in a built-in
         /// one's place.</summary>
         // Emergency rentals occupy normal slots; true hull integrations retain their dedicated mounts.
+        static bool RentalSlot(Database db, int ship, ItemStack e, bool loaner) =>
+            loaner && e.builtIn && Modding.ModPvpPiracy.RentalEquipmentOccupiesSlots && !db.BuiltInItems(ship).Exists(b => b.item == e.item);
+
         static bool RentalBuiltIn(Database db, ItemStack e) =>
             e != null && e.builtIn && Session.DeathLoaner && db != null &&
             !db.BuiltInItems(Session.ShipIndex).Exists(b => b.item == e.item);

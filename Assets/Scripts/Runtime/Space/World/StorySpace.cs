@@ -92,8 +92,9 @@ namespace GoF2Remake.World
                     openIndex = -1;
                     openPaid = false;
                     // Remake co-op: the leader's level took the crew past this step meanwhile: its reward, no second advance.
-                    if (CoopCampaign.SuccessClosed(shown)) { if (!paid) AfterSuccess(reward); }
-                    else if (!paid) Session.Credits += CoopCampaign.Share(reward);
+                    var result = CoopCampaign.CloseSuccess(shown);
+                    if (!paid && result == CoopCampaign.SuccessResult.Advance) AfterSuccess(reward);
+                    else if (!paid && result == CoopCampaign.SuccessResult.Overtaken) Session.Credits += CoopCampaign.Share(reward);
                 });
                 pendingSuccess = null;
                 return;
@@ -246,14 +247,14 @@ namespace GoF2Remake.World
         {
             if (SuccessPending && Story.Index > pendingIndex)
             {
-                Session.Credits += CoopCampaign.Share(pendingReward);
+                if (!CoopCampaign.SuccessInvalidated) Session.Credits += CoopCampaign.Share(pendingReward);
                 successPauseMs = -1f;
                 pendingSuccess = null;
                 CoopCampaign.SuccessClosed(pendingIndex);
             }
             else if (openIndex >= 0 && !openPaid && Story.Index > openIndex)
             {
-                Session.Credits += CoopCampaign.Share(openReward);
+                if (!CoopCampaign.SuccessInvalidated) Session.Credits += CoopCampaign.Share(openReward);
                 openPaid = true;
             }
         }

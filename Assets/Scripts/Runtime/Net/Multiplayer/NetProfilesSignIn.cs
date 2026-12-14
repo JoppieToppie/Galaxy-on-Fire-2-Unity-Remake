@@ -343,7 +343,7 @@ namespace GoF2Remake.Multiplayer
         {
             var db = NetGame.Db;
             if (s == null || db == null) return 0;
-            int Clamp(int ship, List<ItemStack> equipment, List<ItemStack> cargo)
+            int Clamp(int ship, List<ItemStack> equipment, List<ItemStack> cargo, bool loaner = false)
             {
                 if (equipment == null || cargo == null) return 0;
                 var hull = db.Ship(ship);
@@ -364,17 +364,18 @@ namespace GoF2Remake.Multiplayer
                     ToHold(i);
                 }
                 // Remake mods (WeaponMount.accepts): a weapon in a slot whose hardpoint refuses it (Hangar.SlotAccepts).
-                var at = Hangar.SlotPositions(db, equipment);
+                var at = Hangar.WeaponSlotPositions(db, ship, equipment, loaner);
                 for (int i = equipment.Count - 1; i >= 0; i--)
                 {
                     var e = equipment[i];
                     int type = e == null ? 4 : db.Item(e.item)?.TypeId ?? 4;
-                    if (e == null || at[i] < 0 || type > 2 || Hangar.SlotAccepts(db, ship, equipment, type, at[i], e.item)) continue;
+                    if (e == null || at[i] < 0 || type > 2 || Hangar.SlotAccepts(db, ship, equipment, type, at[i], e.item, loaner)) continue;
+                    if (e.builtIn) { equipment.RemoveAt(i); moved++; continue; }
                     ToHold(i);
                 }
                 return moved;
             }
-            int total = Clamp(s.ship, s.equipment, s.cargo);
+            int total = Clamp(s.ship, s.equipment, s.cargo, s.deathLoaner);
             if (s.hasParkedShip && s.parkedShip != null) total += Clamp(s.parkedShip.ship, s.parkedShip.equipment, s.parkedShip.cargo);
             return total;
         }

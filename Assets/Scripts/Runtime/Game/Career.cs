@@ -330,14 +330,39 @@ namespace GoF2Remake.Data
         // ---- Trade profit
 
         /// <summary>A unit bought for 'price': the item's average cost.</summary>
-        public static void Bought(int item, int price)
+        public static void Bought(int item, int price) => AddCost(item, price, 1);
+
+        static void AddCost(int item, int price, int units)
         {
-            if (!Active || price <= 0) return;
+            if (!Active || price <= 0 || units <= 0) return;
             int i = State.costItems.IndexOf(item);
-            if (i < 0) { State.costItems.Add(item); State.costAvg.Add(price); State.costUnits.Add(1); return; }
+            if (i < 0) { State.costItems.Add(item); State.costAvg.Add(price); State.costUnits.Add(units); return; }
             int n = State.costUnits[i];
-            State.costAvg[i] = (int)((State.costAvg[i] * (long)n + price) / (n + 1));
-            State.costUnits[i] = Math.Min(n + 1, 100000);
+            State.costAvg[i] = (int)((State.costAvg[i] * (long)n + (long)price * units) / (n + (long)units));
+            State.costUnits[i] = (int)Math.Min(n + (long)units, 100000);
+        }
+
+        public static void StoreCost(ItemStack destination, int units)
+        {
+            if (!Active || units <= 0) return;
+            int i = State.costItems.IndexOf(destination.item);
+            if (i < 0) return;
+            int moved = Math.Min(units, State.costUnits[i]);
+            if (moved <= 0) return;
+            long n = destination.purchasedUnits;
+            destination.purchasePrice = (int)((destination.purchasePrice * n + (long)State.costAvg[i] * moved) / (n + moved));
+            destination.purchasedUnits += moved;
+            Removed(destination.item, moved);
+        }
+
+        public static void RecoverCost(ItemStack source, int units)
+        {
+            if (!Active || units <= 0) return;
+            int moved = Math.Min(units, source.purchasedUnits);
+            if (moved <= 0) return;
+            AddCost(source.item, source.purchasePrice, moved);
+            source.purchasedUnits -= moved;
+            if (source.purchasedUnits == 0) source.purchasePrice = 0;
         }
 
         public static void Removed(int item, int units)

@@ -481,6 +481,7 @@ namespace GoF2Remake.Data
                 int n = AddToHold(db, m, s.item, s.amount);
                 if (n <= 0) break;
                 s.amount -= n;
+                if (jettisoned) Career.RecoverCost(s, n);
                 taken.Add((s.item, n));
             }
             if (taken.Count > 0 && !jettisoned) GoF2Remake.Flight.Standing.ApplyDelict(race, 2);

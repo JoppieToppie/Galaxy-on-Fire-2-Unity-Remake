@@ -252,10 +252,17 @@ namespace GoF2Remake.Data
         /// crew along, CatchUpTo), so its close advances nothing; true outside a session. Closing it advanced a second time,
         /// from the caught-up step, which the leader followed (FollowGuestAdvance): the host skipped step 11 and got step 12's
         /// conversation leaving Kernstal, a player's report 2026-11-04.</summary>
-        public static bool SuccessClosed(int index)
+        public static bool SuccessClosed(int index) => CloseSuccess(index) == SuccessResult.Advance;
+
+        public enum SuccessResult { Advance, Overtaken, Invalidated }
+        public static bool SuccessInvalidated => Guest && successFailSerial >= 0 && successFailSerial != appliedFailSerial;
+
+        public static SuccessResult CloseSuccess(int index)
         {
             successOpen = -1;
-            return !Active || (Story.Index == index && (!Guest || successFailSerial < 0 || successFailSerial == appliedFailSerial));
+            if (!Active) return SuccessResult.Advance;
+            if (SuccessInvalidated || Story.Index < index) return SuccessResult.Invalidated;
+            return Story.Index == index ? SuccessResult.Advance : SuccessResult.Overtaken;
         }
 
         /// <summary>A scene starts (Story.ReopenUnshownSuccess): a conversation the last one cut off is gone.</summary>
@@ -276,6 +283,7 @@ namespace GoF2Remake.Data
         {
             if (!Active) return;
             crewWon.RemoveWhere(i => i < to);
+            if (Guest && leaderState?.index == to && Story.Index == to) Overwrite(leaderState);
             if (Guest && wasWon && !catchingUp) { wonLeftFrom = from; wonLeftTo = to; }
             if (Leader || catchingUp || wasWon) return;
             GameHooks.CoopAdvanced?.Invoke(from);

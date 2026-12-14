@@ -95,6 +95,24 @@ namespace GoF2Remake.Tests
         });
 
         [Test]
+        public void StoredAndPartiallyRecoveredCostsStayWithTheirUnits() => WithCareer(() =>
+        {
+            var stored = new ItemStack(7, 2);
+            Career.Bought(7, 1000);
+            Career.Bought(7, 1000);
+            Career.StoreCost(stored, 2);
+            Career.Removed(7, 1);   // a mined unit delivered while the purchased goods are stored
+            Career.RecoverCost(stored, 1);
+            Career.Sold(7, 5000);
+            Career.Sold(7, 5000);
+            Assert.AreEqual(4000, Career.State.tradeProfit);
+            Assert.AreEqual(1, stored.purchasedUnits);
+            Career.RecoverCost(stored, 1);
+            Career.Sold(7, 5000);
+            Assert.AreEqual(8000, Career.State.tradeProfit);
+        });
+
+        [Test]
         public void DeliveryConsumesPurchaseCost() => WithCareer(() =>
         {
             Career.Bought(7, 1000);
@@ -218,7 +236,7 @@ namespace GoF2Remake.Tests
             Story.Mission.won = true;
             CoopCampaign.SuccessOpened(52);
             LeaderAt(52, 1);
-            Assert.IsFalse(CoopCampaign.SuccessClosed(52));
+            Assert.AreEqual(CoopCampaign.SuccessResult.Invalidated, CoopCampaign.CloseSuccess(52));
             Assert.IsFalse(Story.Mission.won);
         });
 
@@ -231,8 +249,11 @@ namespace GoF2Remake.Tests
             Assert.IsTrue(CoopCampaign.SuccessClosed(58));
             Session.CampaignMission = 59;
             Session.StoryTargets.Clear();
-            CoopCampaign.GuestTick(new Database());
+            CoopCampaign.OnAdvanced(58, 59, true);
             CollectionAssert.AreEqual(new[] { -1, 45, 22 }, Session.StoryTargets);
+            Session.StoryTargets.Add(77);
+            CoopCampaign.GuestTick(new Database());
+            CollectionAssert.Contains(Session.StoryTargets, 77);
         });
 
         [Test]
@@ -482,13 +503,13 @@ namespace GoF2Remake.Tests
             var save = new SaveData
             {
                 ship = 5, shipMods = new List<int> { 1, 2 },
-                kaamoShips = new List<StoredShip> { new StoredShip(5, 0, new List<int>()) },
+                kaamoShips = new List<StoredShip> { new StoredShip(5, 0, new List<int> { 0, 1 }) },
                 kaamoItems = new List<ItemStack> { new ItemStack(10, int.MaxValue) },
                 equipment = new List<ItemStack> { new ItemStack(5, 1) { builtIn = true }, new ItemStack(6, 1) },
                 cargo = new List<ItemStack> { new ItemStack(10, 1) }
             };
             NewGamePlus.Apply(save);
-            CollectionAssert.AreEqual(save.shipMods, Session.KaamoShips.Single().mods);
+            CollectionAssert.AreEquivalent(new[] { 0, 1, 2 }, Session.KaamoShips.Single().mods);
             Assert.IsFalse(Session.KaamoItems.Exists(s => s.item == 5));
             Assert.IsTrue(Session.KaamoItems.Exists(s => s.item == 6));
             Assert.AreEqual(int.MaxValue, Session.KaamoItems.Single(s => s.item == 10).amount);
