@@ -425,6 +425,7 @@ namespace GoF2Remake.Flight
 
         void OnDisable()
         {
+            if (weapons != null) weapons.MenuBlocked = false;
             MenuOpen = false;
             paused = false;
             SetFastForward(false);
@@ -535,7 +536,7 @@ namespace GoF2Remake.Flight
             if (!force && (actions ? !CanOpenActions : !CanOpenMenu)) return;
             MenuIsActions = actions;
             MenuOpen = true;
-            if (weapons != null) weapons.Blocked = true;
+            if (weapons != null) weapons.MenuBlocked = true;
             ApplyTimeScale();
         }
 
@@ -543,7 +544,7 @@ namespace GoF2Remake.Flight
         {
             if (!MenuOpen) return;
             MenuOpen = false;
-            if (weapons != null) weapons.Blocked = false;
+            if (weapons != null) weapons.MenuBlocked = false;
             ApplyTimeScale();
         }
 
@@ -839,7 +840,7 @@ namespace GoF2Remake.Flight
         public bool ContinueToProgrammedStation()
         {
             int prog = Session.ProgrammedStation;
-            if (prog < 0 || Jumping) return false;
+            if (prog < 0 || Jumping || ArrivalHeld) return false;
             if (prog == layout.stationIndex) { Session.ProgrammedStation = -1; return false; }
             int system = db.Stations.Find(s => s.index == prog)?.system ?? -1;
             Target target;
@@ -872,13 +873,13 @@ namespace GoF2Remake.Flight
                 return true;
             }
             var lockDock = Locked == null ? ShipLockDocking : null;
-            if (lockDock != null) { SetAutopilot(null); Docking?.Dock(lockDock); return true; }
+            if (lockDock != null) { SetAutopilot(null); return Docking?.Dock(lockDock) == true; }
             if (Locked == null) return false;
             if (layout.alienOrbit && !ActsInAlienOrbit(Locked.kind)) return false;
             if (Locked.kind == Kind.Planet && JumpsBlocked != null && JumpsBlocked()) { Say(JumpRefusal); return false; }
             if (Locked.kind == Kind.Planet && PlanetJumpRefused != null && PlanetJumpRefused(Locked.station)) return false;
             if (Locked.kind == Kind.Planet) StartJump(Locked);
-            else if (Locked.kind == Kind.DockingTarget) { var s = Locked.dockingShip; SetAutopilot(null); Docking?.Dock(s); }
+            else if (Locked.kind == Kind.DockingTarget) { var s = Locked.dockingShip; SetAutopilot(null); return Docking?.Dock(s) == true; }
             else
             {
                 Say($"{Localization.Get(546)}: {Locked.name}", HudMessageKind.Target);                 // Target: Var Hastra Station

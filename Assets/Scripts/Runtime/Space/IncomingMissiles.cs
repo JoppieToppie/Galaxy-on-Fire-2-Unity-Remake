@@ -16,6 +16,7 @@ namespace GoF2Remake.Flight
         {
             public Vector3 position, velocity;   // Unity metres, metres per ms
             public int frame;
+            public uint generation;
             public Gun gun;                      // whose bullet it is (PointDefense shoots it down) ...
             public int index;                    // ... and which
         }
@@ -28,7 +29,8 @@ namespace GoF2Remake.Flight
 
         /// <summary>Gun.Update: bullet 'index' of 'gun' threatens the local player.</summary>
         public static void Report(Gun gun, int index, Vector3 position, Vector3 velocity) =>
-            live[(gun, index)] = new Missile { position = position, velocity = velocity, frame = Time.frameCount, gun = gun, index = index };
+            live[(gun, index)] = new Missile { position = position, velocity = velocity, frame = Time.frameCount, gun = gun, index = index,
+                generation = gun.bullets[index].shotGeneration };
 
         /// <summary>The tracked ordnance reported this frame or the last (guns and HUD update in any order); older shots go.</summary>
         public static void Collect(List<Missile> into)

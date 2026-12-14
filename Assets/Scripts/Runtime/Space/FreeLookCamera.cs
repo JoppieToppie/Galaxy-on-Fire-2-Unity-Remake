@@ -83,6 +83,17 @@ namespace GoF2Remake.Flight
         Transform anchor;
         float px, py, distance = 3800f, wheel, pinch;
         Vector2 fling, touchDrag;
+
+        public static Vector2 Coast(ref Vector2 speed, float frames)
+        {
+            float magnitude = speed.magnitude;
+            if (magnitude <= 1f) { speed = Vector2.zero; return Vector2.zero; }
+            float untilStop = Mathf.Log(1f / magnitude) / Mathf.Log(0.9f);
+            float decay = Mathf.Pow(0.9f, Mathf.Min(frames, untilStop));
+            var move = speed * ((1f - decay) / 0.1f);
+            speed = frames >= untilStop ? Vector2.zero : speed * decay;
+            return move;
+        }
         bool touchHeld;
         /// <summary>FlightHud: the cursor is captured for mouse steering, so in free look plain mouse movement orbits the
         /// camera (remake: the PC version has no mouse free look; the middle button held does the same without it).</summary>
@@ -189,14 +200,18 @@ namespace GoF2Remake.Flight
                 return;
             }
             if (Current == Mode.Turret && turretIndex + 1 < Manual().Count) { EnterTurret(turretIndex + 1, true); return; }
-            if (chase != null && Current == Mode.Standard)
-            {
-                // EVERSPACE 2's camera: the far view -> the close view -> on (ICycleCameraView)
-                if (chase.Es2Mode && !chase.es2Close) { chase.es2Close = true; Message?.Invoke(Localization.Extra("es2CloseView", "Close view")); return; }
-                chase.es2Close = false;
-            }
+            if (StepEs2Close()) return;
             Set(Next);
             RememberBase();
+        }
+
+        bool StepEs2Close()
+        {
+            if (chase == null || Current != Mode.Standard) return false;
+            if (!chase.Es2Mode || chase.es2Close) { chase.es2Close = false; return false; }
+            chase.es2Close = true;
+            Message?.Invoke(Localization.Extra("es2CloseView", "Close view"));
+            return true;
         }
 
         /// <summary>Holding the camera button this long switches the ship view (ToggleCockpit) instead of cycling.</summary>
@@ -210,6 +225,7 @@ namespace GoF2Remake.Flight
         public void CycleCameraView()
         {
             if (Blocked != null && Blocked()) return;
+            if (StepEs2Close()) return;
             Set(NextMode(Current, Base, false, Settings.CockpitInCameraCycle && !VrFlags.Enabled));
             RememberBase();
         }
@@ -527,13 +543,8 @@ namespace GoF2Remake.Flight
                 delta += new Vector2(d.x, -d.y);
                 held = true;
             }
-            if (held) fling = delta;
-            else if (fling != Vector2.zero)
-            {
-                delta = fling * frames;
-                fling *= Mathf.Pow(0.9f, frames);
-                if (fling.magnitude <= 1f) fling = Vector2.zero;
-            }
+            if (held) fling = frames > 0f ? delta / frames : Vector2.zero;
+            else if (fling != Vector2.zero) delta = Coast(ref fling, frames);
             var pad = Gamepad.current;
             if (pad != null)
             {

@@ -204,6 +204,8 @@ namespace GoF2Remake.Flight
 
         void LateUpdate()
         {
+            if (glideMs > 0f && (Time.deltaTime <= 0f || target == null)) { rumble = 0f; return; }
+            if (glideMs > 0f) transform.SetPositionAndRotation(followPos, followRot);
             Place();
             ApplyGlide();
         }
@@ -211,11 +213,15 @@ namespace GoF2Remake.Flight
         // Remake (2026-11-13, Chorus's Rite of the Hunt: BP_ActivePower_Blink's 1 s camera timeline, its RotationAlpha and
         // CameraLocationAlpha, bIgnoreTimeDilation): after a leap the camera comes over from where it was to its place
         // behind the ship, fast at first and settling (the curves read as an ease-out, 1 - (1 - t)^3), on real time.
+        Vector3 followPos;
+        Quaternion followRot;
         Vector3 glideFromPos; Quaternion glideFromRot; float glideMs, glideTotalMs;
 
         /// <summary>The camera glides from 'fromPos' / 'fromRot' to its own place over 'ms' (real time). Snap ends it.</summary>
         public void Glide(Vector3 fromPos, Quaternion fromRot, float ms)
         {
+            followPos = transform.position;
+            followRot = transform.rotation;
             glideFromPos = fromPos;
             glideFromRot = fromRot;
             glideMs = glideTotalMs = Mathf.Max(1f, ms);
@@ -227,7 +233,9 @@ namespace GoF2Remake.Flight
         void ApplyGlide()
         {
             if (glideMs <= 0f) return;
-            if (Time.timeScale > 0f) glideMs = Mathf.Max(0f, glideMs - Time.unscaledDeltaTime * 1000f);
+            followPos = transform.position;
+            followRot = transform.rotation;
+            glideMs = Mathf.Max(0f, glideMs - Time.unscaledDeltaTime * 1000f);
             float a = GlideAlpha(1f - glideMs / glideTotalMs);
             transform.SetPositionAndRotation(Vector3.Lerp(glideFromPos, transform.position, a), Quaternion.Slerp(glideFromRot, transform.rotation, a));
         }

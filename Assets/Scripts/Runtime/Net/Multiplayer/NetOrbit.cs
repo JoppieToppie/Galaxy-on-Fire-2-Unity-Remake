@@ -423,6 +423,7 @@ namespace GoF2Remake.Multiplayer
             var t = AsteroidAt(index);
             if (t == null) return;
             var spin = t.GetComponent<GoF2Remake.Visuals.Spin>();
+            if (on) t.HoldMiningRadius(false);
             if (spin != null) spin.enabled = on;
         }
 

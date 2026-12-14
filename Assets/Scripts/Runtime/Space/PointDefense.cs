@@ -152,13 +152,13 @@ namespace GoF2Remake.Flight
         public static bool Pick(Vector3 from, float reachMeters, int targetMask, out IncomingMissiles.Missile missile)
         {
             if (claimed.Count >= Capacity(Database.Shared)) { missile = default; return false; }
-            if (collectedFrame != Time.frameCount) { IncomingMissiles.Collect(incoming); collectedFrame = Time.frameCount; }
+            if (!Application.isPlaying || collectedFrame != Time.frameCount) { IncomingMissiles.Collect(incoming); collectedFrame = Time.frameCount; }
             missile = default;
             float best = reachMeters * reachMeters;
             bool found = false;
             foreach (var m in incoming)
             {
-                if (m.gun == null || !m.gun.IsActive(m.index) || Claimed((m.gun, m.index))) continue;
+                if (m.gun == null || !m.gun.IsActive(m.index) || m.gun.bullets[m.index].shotGeneration != m.generation || Claimed((m.gun, m.index))) continue;
                 if (m.gun.Mirror && (!m.gun.bullets[m.index].networkPlayerShot || m.gun.bullets[m.index].networkShotId == 0)) continue;
                 int type = m.gun.Homing ? HomingMissileTarget :
                     m.gun.kind == Gun.Kind.Rocket ? RocketTarget :
@@ -183,8 +183,8 @@ namespace GoF2Remake.Flight
         /// <summary>A shot is on its way to 'm': it is destroyed 'flightMs' from now.</summary>
         public static void Claim(IncomingMissiles.Missile m, float flightMs)
         {
-            if (m.gun != null) claimed[(m.gun, m.index)] =
-                (Time.time + (flightMs + CycleMs(Database.Shared)) / 1000f, m.gun.bullets[m.index].shotGeneration);
+            if (m.gun != null && m.gun.bullets[m.index].shotGeneration == m.generation) claimed[(m.gun, m.index)] =
+                (Time.time + (flightMs + CycleMs(Database.Shared)) / 1000f, m.generation);
         }
 
         /// <summary>The claimed missiles whose shot has arrived go (once a frame, whichever turret calls first).</summary>

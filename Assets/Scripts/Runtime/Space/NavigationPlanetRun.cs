@@ -121,6 +121,8 @@ namespace GoF2Remake.Flight
             if (!runByAutopilot && Vector3.Angle(ship.transform.forward, way) > RunLostDegrees) { RunPlanet = null; return; }
             if (way.magnitude / M >= InterstellarSpace.ArriveUnits) return;
             if (TravelBusy != null && TravelBusy()) { EndRun(); return; }
+            if (JumpsBlocked != null && JumpsBlocked()) { EndRun(); Refuse(JumpRefusal); return; }
+            if (PlanetJumpRefused != null && PlanetJumpRefused(RunPlanet.station)) { EndRun(); return; }
             int station = RunPlanet.station;
             SetAutopilot(null);
             Session.WarpLocal = true;

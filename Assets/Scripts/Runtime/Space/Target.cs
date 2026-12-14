@@ -24,6 +24,21 @@ namespace GoF2Remake.Flight
 
         [Tooltip("Half-size of the hit cube in metres.")]
         public float radius = 10f;
+        float radiusBeforeMining;
+
+        public void HoldMiningRadius(bool held)
+        {
+            if (held)
+            {
+                if (radius > 0f) radiusBeforeMining = radius;
+                radius = 0f;
+            }
+            else if (radiusBeforeMining > 0f)
+            {
+                if (radius == 0f) radius = radiusBeforeMining;
+                radiusBeforeMining = 0f;
+            }
+        }
         public float maxHp = 100f;
         public float hp = 100f;
         public bool isAsteroid;

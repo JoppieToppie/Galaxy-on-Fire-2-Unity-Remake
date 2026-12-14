@@ -338,6 +338,7 @@ namespace GoF2Remake.Flight
         Entry cloud;
         Vector3 cloudCentre;
         bool hiddenByCloud;
+        internal bool HiddenByCloud => hiddenByCloud;
 
         // the nanobots' repair over time, the virus's infected ships
         Entry repairEntry, virusEntry;

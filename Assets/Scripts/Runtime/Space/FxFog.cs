@@ -18,6 +18,20 @@ namespace GoF2Remake.Visuals
         static bool loaded;
         static readonly Dictionary<Material, Material> cache = new Dictionary<Material, Material>();
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            foreach (var copy in cache.Values)
+            {
+                if (copy == null) continue;
+                if (Application.isPlaying) Object.Destroy(copy);
+                else Object.DestroyImmediate(copy);
+            }
+            cache.Clear();
+            shader = null;
+            loaded = false;
+        }
+
         static readonly int MainTexId = Shader.PropertyToID("_MainTex"), ColorId = Shader.PropertyToID("_Color"),
             GlowId = Shader.PropertyToID("_Glow"), VertexColorId = Shader.PropertyToID("_UseVertexColor"),
             SrcBlendId = Shader.PropertyToID("_SrcBlend"), DstBlendId = Shader.PropertyToID("_DstBlend"), AdditiveId = Shader.PropertyToID("_Additive");

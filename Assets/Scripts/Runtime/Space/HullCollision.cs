@@ -285,6 +285,16 @@ namespace GoF2Remake.Flight
             forcedExact.Remove(b);
             foreach (var c in b.colliders) if (c != null) { bodies.Remove(c); UnityEngine.Object.Destroy(c.gameObject); }
             b.colliders.Clear();
+            foreach (var c in b.mountColliders)
+            {
+                if (target.Mounts != null)
+                    foreach (var mount in target.Mounts)
+                        if (ReferenceEquals(mount.collider, c)) mount.collider = null;
+                if (c == null) continue;
+                bodies.Remove(c);
+                UnityEngine.Object.Destroy(c.gameObject);
+            }
+            b.mountColliders.Clear();
             InvalidateGeometry();
             target.hull = null;
             if (b.obstacle != null && b.obstacle.hull == b) b.obstacle.hull = null;

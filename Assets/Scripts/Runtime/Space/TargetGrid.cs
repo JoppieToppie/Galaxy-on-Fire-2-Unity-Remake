@@ -51,6 +51,12 @@ namespace GoF2Remake.Flight
             return spheres;
         }
 
+        internal static bool SameCells(Vector3 from, Vector3 to)
+        {
+            foreach (float size in CellSizes) if (Key(from, size) != Key(to, size)) return false;
+            return true;
+        }
+
         static void Build(int frame)
         {
             if (builtFrame == frame) return;

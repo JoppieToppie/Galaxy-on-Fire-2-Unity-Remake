@@ -478,6 +478,11 @@ namespace GoF2Remake.Flight
                             if (Clouds.IsLive(i)) projection.Add(Clouds.PositionOf(i)); else projection.Skip();
                     projection.Project(view);
                     bool Box(int slot, out Vector3 p) => projection.OnScreen(slot, out p) && InBox(c, box, p);
+                    if (refusedCrate != null)
+                    {
+                        int index = crates.IndexOf(refusedCrate);
+                        if (tractorNoLock || index < 0 || !Box(crateAt + index, out _)) refusedCrate = null;
+                    }
                     float bestScore = float.MaxValue;
                     bool StealingFrom(Target t) => Salvaging != null && (Salvaging.stolenFromRemote == t || (Salvaging.stolenFrom != null && Salvaging.stolenFrom.Target == t));
                     bool Better(Target t, Vector3 p)   // p: t's screen point, from InBox
@@ -547,7 +552,7 @@ namespace GoF2Remake.Flight
                         for (int i = 0; i < crates.Count; i++)
                         {
                             var cr = crates[i];
-                            if (cr == Salvaging || cr.pulled || cr.claimedByOther || !DetectsPosition(cr.transform.position) || !Box(crateAt + i, out var pc)) continue;
+                            if (cr == null || cr == refusedCrate || cr == Salvaging || cr.pulled || cr.claimedByOther || !DetectsPosition(cr.transform.position) || !Box(crateAt + i, out var pc)) continue;
                             if (WithinTractorRange(cr.transform.position))
                             {
                                 if (pc.z < bestD) { bestD = pc.z; bestCrate = cr; }
@@ -576,7 +581,6 @@ namespace GoF2Remake.Flight
                 Say(Localization.Extra("tractorCargoTooFar", "Cargo is too far."));
             warnedDistantCrate = distantCrate;
 
-            if (bestCrate != null && bestCrate == refusedCrate) bestCrate = null; else refusedCrate = null;
             if (bestSteal != null && bestSteal == refusedSteal) bestSteal = null; else refusedSteal = null;
             if (best != Candidate || bestCrate != CrateCandidate || bestSteal != StealCandidate)
             {
@@ -591,6 +595,7 @@ namespace GoF2Remake.Flight
                 if (timer > lockTimeMs && Locked != Candidate)
                 {
                     Locked = Candidate;
+                    if (weapons != null) weapons.LockTarget = Locked;
                     if (assets != null && assets.targetLock != null) sfx.PlayOneShot(GoF2Remake.Modding.ModSounds.Get(assets.targetLock), Settings.SfxVolume);
                     Haptics.Play(Haptics.TargetLock);   // remake
                     ReadShip(Locked);
@@ -765,6 +770,19 @@ namespace GoF2Remake.Flight
         {
             crate.PullStarted?.Invoke();   // multiplayer: the claim
             if (crate.pulled) ReleaseExtra(extra.FindIndex(p => p.crate == crate));   // an extra beam had it: the lock's beam takes over
+            while (extra.Count > 0 && extra.Count >= tractorTargets)
+            {
+                int farthest = 0;
+                float distance = -1f;
+                for (int i = 0; i < extra.Count; i++)
+                {
+                    var other = extra[i].crate;
+                    if (other == null) { farthest = i; break; }
+                    float d = (other.transform.position - transform.position).sqrMagnitude;
+                    if (d > distance) { farthest = i; distance = d; }
+                }
+                ReleaseExtra(farthest);
+            }
             Salvaging = crate;
             Salvaging.pulled = true;
             if (beamLoop.clip != null && !beamLoop.isPlaying) beamLoop.Play();

@@ -305,7 +305,8 @@ namespace GoF2Remake.Flight
             }
         }
         /// <summary>No firing (the mining minigame blocks the guns, MGame::OnTouchBegin / OnTouchEnd).</summary>
-        public bool Blocked { get => blocked || WarpHeld; set => blocked = value; }
+        internal bool MenuBlocked { get; set; }
+        public bool Blocked { get => blocked || WarpHeld || MenuBlocked; set => blocked = value; }
         bool blocked;
         /// <summary>Blocked as set, without the warp's hold: what a caller that puts the block back as it found it reads.</summary>
         public bool BlockSet => blocked;

@@ -119,7 +119,7 @@ namespace GoF2Remake.Flight
 
         void OnDestroy()
         {
-            if (target != null) { target.cloaked = false; target.phased = false; }
+            if (target != null) { target.cloaked = target.TryGetComponent<PlayerDevices>(out var devices) && devices.HiddenByCloud; target.phased = false; }
             GoF2Remake.Visuals.CloakPass.Request(this, false);
             GoF2Remake.Visuals.CloakPass.DrawAfterHull(this, null);   // Modified
             foreach (var h in hull) foreach (var m in h.cloak) Destroy(m);
@@ -134,7 +134,7 @@ namespace GoF2Remake.Flight
             if (!Rules.Break()) return;
             if (cloaked)
             {
-                target.cloaked = false;
+                target.cloaked = target.TryGetComponent<PlayerDevices>(out var devices) && devices.HiddenByCloud;
                 target.phased = false;
                 Play();
                 Swap(false);
@@ -193,7 +193,7 @@ namespace GoF2Remake.Flight
                     Swap(true);
                     break;
                 case Cloak.Event.Ended:
-                    target.cloaked = false;
+                    target.cloaked = target.TryGetComponent<PlayerDevices>(out var devices) && devices.HiddenByCloud;
                     target.phased = false;
                     if (!quietEnd) Play();
                     quietEnd = false;

@@ -105,7 +105,10 @@ namespace GoF2Remake.Flight
             if (look == LookContainer && Modding.ModCrates.Instantiate(model, race, at, rotation) is GameObject own) return own;
             var assets = CombatAssets.Load();
             var prefab = assets != null ? assets.CrateModel(look, race) : null;
-            return prefab != null ? Instantiate(prefab, at, rotation) : new GameObject();
+            if (prefab != null) return Instantiate(prefab, at, rotation);
+            var go = new GameObject();
+            go.transform.SetPositionAndRotation(at, rotation);
+            return go;
         }
 
         /// <summary>A fixed object's crate: the 60 s start when its wreck animation ends (state 4).</summary>
@@ -148,7 +151,9 @@ namespace GoF2Remake.Flight
                 transform.position += drift * force * frames * M;
                 force *= Mathf.Pow(0.98f, frames);
             }
-            transform.Rotate(0f, dtMs / 2f / 65536f * 360f * frames, 0f, Space.Self);
+            transform.Rotate(0f, SpinDegrees(dtMs), 0f, Space.Self);
         }
+
+        public static float SpinDegrees(float dtMs) => dtMs / 2f / 65536f * 360f;
     }
 }

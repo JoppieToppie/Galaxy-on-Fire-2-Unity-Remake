@@ -13,6 +13,7 @@ namespace GoF2Remake.Flight
         /// <summary>Gun::calcCharacterCollision, mine branch: hostile ships only; pulled in from 5x their radius, ignite at 1x.</summary>
         void TestMine(int i, ref Bullet b, IReadOnlyList<Target> targets, float dtMs)
         {
+            Vector3 pull = Vector3.zero;
             for (int t = 0; t < targets.Count; t++)
             {
                 var target = targets[t];
@@ -21,10 +22,11 @@ namespace GoF2Remake.Flight
                 float r = target.radius;
                 if (Mathf.Abs(d.x) >= 5f * r || Mathf.Abs(d.y) >= 5f * r || Mathf.Abs(d.z) >= 5f * r) continue;
                 if (Mathf.Abs(d.x) < r && Mathf.Abs(d.y) < r && Mathf.Abs(d.z) < r) { Ignite(targets); return; }
-                b.velocity = d.normalized * MineSpeedUnits * MetersPerUnit;
-                b.position += d.normalized * MinePullUnitsPerFrame * MetersPerUnit * (dtMs / OriginalFrame.Ms);   // 200 units per frame
-                return;
+                if (pull == Vector3.zero) pull = d.normalized;
             }
+            if (pull == Vector3.zero) return;
+            b.velocity = pull * MineSpeedUnits * MetersPerUnit;
+            b.position += pull * MinePullUnitsPerFrame * MetersPerUnit * (dtMs / OriginalFrame.Ms);
         }
         /// <summary>PlayerEgo::left / right / up / down in rocket control: turns bullet 'i' by the stick (x yaw, y pitch)
         /// at 'rateRadPerMs' (the original's rates were stored but their reader wasn't found: a tuned rate).</summary>
