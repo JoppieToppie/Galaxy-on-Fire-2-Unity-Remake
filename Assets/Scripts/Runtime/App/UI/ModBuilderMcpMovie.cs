@@ -523,7 +523,7 @@ namespace GoF2Remake.UI
             int width = Mathf.Clamp(Int(a, "maxWidth", 640), 320, 1920);
             string error = m.ExternalPlay(record);
             if (error != null) { c.Fail("The take didn't start: " + error); return; }
-            string clip = record ? ScreenRecorder.CurrentPath : null;
+            string clip = m.ExternalTakeRecorded ? ScreenRecorder.CurrentPath : null;
             float limit = Time.realtimeSinceStartup + Mathf.Clamp(Num(a, "wait", 45f), 1f, PlayWaitMax);
             var frames = new List<(byte[] png, string caption)>();
             int next = 0;

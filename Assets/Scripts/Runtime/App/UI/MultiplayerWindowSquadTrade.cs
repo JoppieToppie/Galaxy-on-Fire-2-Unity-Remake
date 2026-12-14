@@ -220,13 +220,17 @@ namespace GoF2Remake.UI
             left.Add(Heading(Localization.Extra("mpTradeYourOffer", "Your offer") + (v.myAccepted ? "  ✓" : "")));
             var credits = Row();
             credits.Add(Text(Localization.Extra("mpTradeCredits", "Credits"), 16, Color.white));
-            var field = Field(Localization.Extra("mpPanelAmount", "Amount"), draft.credits > 0 ? draft.credits.ToString() : "", 10, 150, value =>
+            TextField field = null;
+            field = Field(Localization.Extra("mpPanelAmount", "Amount"), draft.credits > 0 ? draft.credits.ToString() : "", 10, 150, value =>
             {
                 value = value.Trim();
                 long n = 0;
-                if (value.Length > 0 && !long.TryParse(value, System.Globalization.NumberStyles.None,
-                    System.Globalization.CultureInfo.InvariantCulture, out n)) return;
-                NetTradeClient.SetCredits(n);
+                bool valid = value.Length == 0 || long.TryParse(value, System.Globalization.NumberStyles.None,
+                    System.Globalization.CultureInfo.InvariantCulture, out n);
+                if (valid) NetTradeClient.SetCredits(n);
+                // A rejected edit leaves the offer (including any acceptance) unchanged.
+                long effective = NetTradeClient.Draft.credits;
+                if (!valid || effective != n) field.SetValueWithoutNotify(effective.ToString());
             }, TouchScreenKeyboardType.NumberPad);
             field.SetEnabled(open);
             credits.Add(field);

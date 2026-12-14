@@ -32,6 +32,12 @@ namespace GoF2Remake.Events
             ship = order = -1;
             if (w.Count < 3 || !Is(w[0], "npc") || command.IndexOf('"') >= 0) return false;
             ship = w[1].StartsWith("@") ? 2 : 1;
+            if (ship == 2 && w[1].Contains("["))
+            {
+                int close = w.FindIndex(1, word => word.Contains("]"));
+                if (close < 0) return false;
+                ship = close + 1;
+            }
             for (int i = ship + 1; i < w.Count && order < 0; i++) if (EventShipOrders.IsOrder(w[i])) order = i;
             return order > 0;
         }

@@ -195,7 +195,7 @@ namespace GoF2Remake.Data
         public static Job InstallHd(OriginalPacks.Info pack, bool over)
         {
             string root = GameContent.Root, hd = GameContent.HdRoot;
-            bool copy = IsImportCopy(pack.file) || pack.file.StartsWith(Application.temporaryCachePath, StringComparison.Ordinal);
+            bool copy = pack.pickerCopy;
             return Work("GoF2 HD", job =>
             {
                 job.phase = "pack " + (pack.title ?? pack.name);

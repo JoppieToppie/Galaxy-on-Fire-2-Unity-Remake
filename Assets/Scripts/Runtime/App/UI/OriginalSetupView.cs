@@ -159,7 +159,7 @@ namespace GoF2Remake.UI
             else if (!r.cancelled && r.path != null)
             {
                 string path = r.path;
-                if (path.StartsWith(Application.temporaryCachePath, StringComparison.Ordinal))
+                if (r.copied)
                 {
                     // a picker's copy ("picked.tmp", replaced by the next pick): kept under its own name until the conversion
                     try
@@ -173,12 +173,12 @@ namespace GoF2Remake.UI
                     catch (IOException e) { pickError = e.Message; path = null; }
                 }
                 var pack = path != null ? OriginalPacks.Read(path) : null;
-                if (pack != null && OriginalPacks.IsHd(pack)) pendingHd = pack;   // (installed after the conversion: HdHow)
+                if (pack != null && OriginalPacks.IsHd(pack)) { pack.pickerCopy = r.copied; pendingHd = pack; }   // (installed after the conversion: HdHow)
                 else if (pack != null)
                 {
                     // a pack (gof2pack.json inside): kept to be written over the copy once it is converted (moved when it is a
                     // picker's copy anyway)
-                    try { OriginalPacks.Keep(pack, OriginalPacks.Folder, OriginalSetup.IsImportCopy(path)); }
+                    try { OriginalPacks.Keep(pack, OriginalPacks.Folder, r.copied); }
                     catch (IOException e) { pickError = e.Message; }
                 }
                 else if (path != null && !chosen.Contains(path)) chosen.Add(path);
@@ -355,8 +355,7 @@ namespace GoF2Remake.UI
         static void ReleaseHdCopy(string path)
         {
             if (string.IsNullOrEmpty(path)) return;
-            if (OriginalSetup.IsImportCopy(path) || path.StartsWith(Application.temporaryCachePath + Path.DirectorySeparatorChar, StringComparison.Ordinal))
-                try { File.Delete(path); } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
+            try { File.Delete(path); } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
         }
 
         void DeclineHd()
@@ -387,8 +386,8 @@ namespace GoF2Remake.UI
                 if (info == null) pickError = Localization.Extra("packNotPack", "That isn't a Galaxy on Fire 2 pack (no gof2pack.json in it).");
                 else if (!OriginalPacks.IsHd(info))
                     pickError = string.Format(T("hdNotHd", "That is the {0}, not the HD pack (Options > Graphics, Add a pack… takes it)."), info.title ?? info.name);
-                else { HdHow(info); return; }
-                ReleaseHdCopy(r.path);
+                else { info.pickerCopy = r.copied; HdHow(info); return; }
+                if (r.copied) ReleaseHdCopy(r.path);
             }
             AskHd();
         }
@@ -397,7 +396,7 @@ namespace GoF2Remake.UI
         void HdHow(OriginalPacks.Info pack)
         {
             if (hdChoicePath != pack.file) ReleaseHdCopy(hdChoicePath);
-            hdChoicePath = pack.file;
+            hdChoicePath = pack.pickerCopy ? pack.file : null;
             card.Clear();
             AskingHd = false;
             Title(T("hdHowTitle", "How should the HD resources be installed?"));

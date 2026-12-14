@@ -466,6 +466,8 @@ namespace GoF2Remake.Tests
         {
             const string fire = "npc @a Ship1 fire for 3";
             Assert.AreEqual("Ship1", MovieCueWords.NpcShip(fire));
+            Assert.AreEqual("Ship1", MovieCueWords.NpcShip("npc @a[orbit= 78] Ship1 fire"));
+            Assert.AreEqual("npc @a[orbit= 78] Ship2 fire", MovieCueWords.WithNpcShip("npc @a[orbit= 78] Ship1 fire", "Ship2"));
             Assert.AreEqual("fire", MovieCueWords.NpcOrder(fire));
             Assert.AreEqual("", MovieCueWords.NpcTarget(fire));
             Assert.AreEqual("npc @a Ship2 fire for 3", MovieCueWords.WithNpcShip(fire, "Ship2"));

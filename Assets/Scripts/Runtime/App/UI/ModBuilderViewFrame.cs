@@ -128,7 +128,9 @@ namespace GoF2Remake.UI
             if (tex != null) image.style.backgroundImage = new StyleBackground(tex);
             void Redraw()
             {
-                if (index < 0 || ModBuilder.IndexOf(s) != Session.ShipIndex || !MaybeMakeIcon(s, index, true))
+                bool? drawn = index >= 0 && ModBuilder.IndexOf(s) == Session.ShipIndex ? MaybeMakeIcon(s, index, true) : false;
+                if (drawn == null) return;   // keep the save error
+                if (!drawn.Value)
                     Status(T("mbIconWait", "The icon can be drawn once the ship's model is on the turntable."), true);
                 else BuildShipPage();
             }
@@ -145,8 +147,8 @@ namespace GoF2Remake.UI
         /// <summary>A new ship's shop icon, rendered from its model once (ShipIconMaker) into icons/&lt;id&gt;.png: when it has
         /// none, or the builder's own no longer matches its look (another model file, a turn, other hull textures). An icon
         /// the modder set by hand is left alone, unless 'force' (Recreate icon) draws it again whatever it is. True when an
-        /// icon was drawn.</summary>
-        bool MaybeMakeIcon(ProjectShip s, int index, bool force = false)
+        /// icon was drawn, null on a save error.</summary>
+        bool? MaybeMakeIcon(ProjectShip s, int index, bool force = false)
         {
             if (!MakesIcon(s) || ModBuilder.IndexOf(s) != index) return false;
             if (s.IsKitShip && kind == ModBuilder.Kind.Kits) return false;   // a preview build, not the default the icon shows
@@ -173,7 +175,7 @@ namespace GoF2Remake.UI
                 UnityEngine.Object.Destroy(icon);
                 MarkDirty();
                 Status("Could not save the project: " + e.Message, true);
-                return false;
+                return null;
             }
             ModBuilder.History?.Absorb();
             ModShips.SetIcon(index, icon);

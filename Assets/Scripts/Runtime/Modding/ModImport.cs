@@ -47,7 +47,7 @@ namespace GoF2Remake.Modding
                 Directory.CreateDirectory(folder);
                 string copy = Path.Combine(folder, "picked.tmp");
                 File.Copy(source, copy, true);
-                return new Picked { path = copy, name = Path.GetFileName(source) };
+                return new Picked { copied = true, path = copy, name = Path.GetFileName(source) };
             }
             catch (Exception e) { return new Picked { error = e.Message }; }
         }
@@ -109,7 +109,7 @@ namespace GoF2Remake.Modding
         public class Picked
         {
             public string path, name, error;
-            public bool cancelled;
+            public bool cancelled, copied;
         }
 
         /// <summary>Opens the picker; the returned poll is called until it answers (non-null): at once for the modal
@@ -180,7 +180,7 @@ namespace GoF2Remake.Modding
                     {
                         var target = await Windows.Storage.StorageFolder.GetFolderFromPathAsync(folder);
                         var copy = await file.CopyAsync(target, "picked.tmp", Windows.Storage.NameCollisionOption.ReplaceExisting);
-                        r = new Picked { path = copy.Path, name = file.Name };
+                        r = new Picked { copied = true, path = copy.Path, name = file.Name };
                     }
                 }
                 catch (Exception e) { r = new Picked { error = e.Message }; }
@@ -198,7 +198,7 @@ namespace GoF2Remake.Modding
                 {
                     int state = picker.GetStatic<int>("state");
                     if (state == 0) return null;
-                    var r = state == 1 ? new Picked { path = picker.GetStatic<string>("resultPath"), name = picker.GetStatic<string>("resultName") }
+                    var r = state == 1 ? new Picked { copied = true, path = picker.GetStatic<string>("resultPath"), name = picker.GetStatic<string>("resultName") }
                           : state == 2 ? new Picked { cancelled = true }
                           : new Picked { error = picker.GetStatic<string>("error") };
                     picker.Dispose();
@@ -214,7 +214,7 @@ namespace GoF2Remake.Modding
                 {
                     int state = GoF2FilePick_State();
                     if (state == 0) return null;
-                    return state == 1 ? new Picked { path = GoF2FilePick_Result(), name = GoF2FilePick_Name() }
+                    return state == 1 ? new Picked { copied = true, path = GoF2FilePick_Result(), name = GoF2FilePick_Name() }
                          : state == 2 ? new Picked { cancelled = true }
                          : new Picked { error = GoF2FilePick_Error() };
                 };

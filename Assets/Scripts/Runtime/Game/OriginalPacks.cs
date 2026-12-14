@@ -36,6 +36,7 @@ namespace GoF2Remake.Data
             public int version, order, files;
             public long bytes;
             [NonSerialized] public string file;
+            [NonSerialized] public bool pickerCopy;
         }
 
         /// <summary>The HD pack (order 2): installed apart, InstallHd.</summary>
@@ -134,11 +135,10 @@ namespace GoF2Remake.Data
                 {
                     var info = Read(picked.path);
                     if (info == null) line = Localization.Extra("packNotPack", "That isn't a Galaxy on Fire 2 pack (no gof2pack.json in it).");
-                    else if (IsHd(info)) { done?.Invoke(null, info); return; }
+                    else if (IsHd(info)) { info.pickerCopy = picked.copied; done?.Invoke(null, info); return; }
                     else
                     {
-                        bool copy = picked.path.StartsWith(Application.temporaryCachePath, StringComparison.Ordinal);
-                        Keep(info, Folder, move: copy);
+                        Keep(info, Folder, move: picked.copied);
                         line = string.Format(Localization.Extra("packAdded", "{0} added: it is installed at the next start."), info.title ?? info.name);
                     }
                 }

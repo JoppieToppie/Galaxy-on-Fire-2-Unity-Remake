@@ -234,9 +234,10 @@ namespace GoF2Remake.UI
             message.text = "";
             try { Play(); }
             finally { recordTakes = players; }
-            if (Playing && record && !takeRecorded) return "The take is playing but recording failed to start.";
             return Playing ? null : message.text.Length > 0 ? message.text : "The take didn't start.";
         }
+
+        internal bool ExternalTakeRecorded => takeRecorded;
 
         internal void ExternalStop() => StopTake();
 
