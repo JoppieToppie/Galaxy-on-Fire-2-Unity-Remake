@@ -61,6 +61,7 @@ namespace GoF2Remake.Modding
                     if (k == null || k.kind != "item" || string.IsNullOrEmpty(k.key)) continue;
                     if (!ModManager.InSession) ModRegistry.Adopt(ModRegistry.Kind.Item, k.key, k.index, original);
                     int now = ModContent.ItemIndexOf(k.key);
+                    if (now >= 0 && ModContent.IsMissingItem(now)) now = -1;
                     map[k.index] = now;
                     price[k.index] = Math.Max(0, k.price);
                 }

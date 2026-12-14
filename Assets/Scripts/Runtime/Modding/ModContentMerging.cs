@@ -30,12 +30,13 @@ namespace GoF2Remake.Modding
                     : string.Format(Localization.Extra("modMissingItem", "Missing item ({0})"), missing);
                 return true;
             }
-            ItemDef d = itemDefAt.TryGetValue(index, out var nd) ? nd : itemRenames.TryGetValue(index, out var rd) ? rd : null;
-            if (d == null) return false;
-            var t = description ? d.description : d.name;
-            string id = d.localId ?? d.overrideRef;
-            text = Translated(d.mod, $"items.{id}.{(description ? "description" : "name")}", t);
-            if (text == null && d.key == null) return false;   // an override that doesn't change this text
+            string Field(ItemDef entry) => Translated(entry.mod,
+                $"items.{entry.localId ?? entry.overrideRef}.{(description ? "description" : "name")}", description ? entry.description : entry.name);
+            if (itemRenames.TryGetValue(index, out var entries))
+                for (int i = entries.Count - 1; i >= 0; i--)
+                    if ((text = Field(entries[i])) != null) return true;
+            if (!itemDefAt.TryGetValue(index, out var d)) return false;
+            text = Field(d);
             text ??= description ? "" : d.key;
             return true;
         }
@@ -47,8 +48,8 @@ namespace GoF2Remake.Modding
         {
             string lang = Localization.Language;
             var p = Parse(mod);
-            if (inline != null && inline.TryGetValue(lang, out var s)) return s;
-            if (p.text.TryGetValue(lang, out var table) && table.TryGetValue(key, out s)) return s;
+            if (p.text.TryGetValue(lang, out var table) && table.TryGetValue(key, out var s)) return s;
+            if (inline != null && inline.TryGetValue(lang, out s)) return s;
             if (inline != null && (inline.TryGetValue("en", out s) || inline.TryGetValue("", out s))) return s;
             if (p.text.TryGetValue("en", out table) && table.TryGetValue(key, out s)) return s;
             return inline?.Values.FirstOrDefault();
@@ -59,6 +60,7 @@ namespace GoF2Remake.Modding
         {
             NoteOriginalCounts(db);
             EnsureMapping();
+            foreach (int index in itemDefAt.Keys) placeholderItems.Remove(index);
             ModContent.ClearBlueprintRestrictions();
             bool dflt = db.Economy == Economy.Default;
             foreach (var mod in ModManager.Active)
@@ -93,6 +95,8 @@ namespace GoF2Remake.Modding
                 }
             foreach (var kv in deedAt)
                 if (db.Item(kv.Key) == null) db.Items.Add(Deed(kv.Key, kv.Value));
+            foreach (var kv in itemDefAt)
+                if (db.Item(kv.Key) == null) placeholderItems[kv.Key] = kv.Value.key;
             foreach (var kv in placeholderItems)
                 if (db.Item(kv.Key) == null) db.Items.Add(Placeholder(kv.Key, kv.Value));
             // Gaps (a number given out to a key the registry later lost): placeholders too, so the table stays 0..N-1.
@@ -337,6 +341,10 @@ namespace GoF2Remake.Modding
                 var p = new CapitalSubsystem { kind = (ModJson.Str(o, "kind") ?? defaultKind).ToLowerInvariant(), name = ModJson.Str(o, "name"), model = ModJson.Str(o, "model") };
                 if (p.kind != "turret" && p.kind != "object" && p.kind != "hangar" && p.kind != "engine") { Report(mod, $"{at}: \"kind\" must be \"turret\", \"object\" or \"hangar\" or \"engine\""); continue; }
                 if (!((ModJson.Get(o, "position_engine") ?? ModJson.Get(o, "position")) is JArray pos) || pos.Count < 3) { Report(mod, $"{at}: a subsystem needs \"position_engine\": [x, y, z]"); continue; }
+                bool Valid(JToken token) => token == null || token is JArray a && a.Count >= 3 &&
+                    a.Take(3).All(n => (n.Type == JTokenType.Integer || n.Type == JTokenType.Float) && float.IsFinite((float)(double)n));
+                if (!Valid(pos) || !Valid(ModJson.Get(o, "turretUp")) || !Valid(ModJson.Get(o, "turretForward")))
+                { Report(mod, $"{at}: expected finite subsystem coordinates"); continue; }
                 p.position = new Vector3((float)pos[0], (float)pos[1], (float)pos[2]);
                 if (ModJson.Get(o, "turretUp") is JArray up && up.Count >= 3) p.up = new Vector3((float)up[0], (float)up[1], (float)up[2]);
                 else if (ModJson.Get(o, "upsideDown") is JValue ud && ud.Type == JTokenType.Boolean && (bool)ud) p.up = Vector3.down;
@@ -458,6 +466,8 @@ namespace GoF2Remake.Modding
         }
         static ItemData Clone(ItemData s) => new ItemData
         {
+            allowedClasses = (string[])s.allowedClasses?.Clone(), excludedClasses = (string[])s.excludedClasses?.Clone(),
+            exactAttrs = s.exactAttrs == null ? null : new Dictionary<int, float>(s.exactAttrs),
             index = s.index, name = s.name, description = s.description, type = s.type, category = s.category, categoryId = s.categoryId,
             techLevel = s.techLevel, occurrence = s.occurrence, minPrice = s.minPrice, maxPrice = s.maxPrice,
             lowestPriceSystem = s.lowestPriceSystem, highestPriceSystem = s.highestPriceSystem,
@@ -496,10 +506,10 @@ namespace GoF2Remake.Modding
             const string F = ItemsFile;
             it.techLevel = Mathf.Clamp(ModJson.Int(o, "techLevel", it.techLevel, F), 0, Shop.MaxItemTech);
             it.occurrence = ModJson.Int(o, "occurrence", it.occurrence, F);
-            if (ModJson.Get(o, "price") is JToken pr)
+            if (Range(o, "price", out int least, out int most))
             {
-                if (pr is JArray a && a.Count == 2) { it.minPrice = (int)a[0]; it.maxPrice = (int)a[1]; }
-                else it.minPrice = it.maxPrice = ModJson.Int(o, "price", it.minPrice, F);
+                it.minPrice = least;
+                it.maxPrice = most;
             }
             it.minPrice = ModJson.Int(o, "minPrice", it.minPrice, F);
             it.maxPrice = Math.Max(it.minPrice, ModJson.Int(o, "maxPrice", it.maxPrice, F));
@@ -530,7 +540,12 @@ namespace GoF2Remake.Modding
                     else it.exactAttrs?.Remove(id);
                 }
             if (ModJson.Get(o, "attributes") is JObject at)
-                foreach (var prop in at.Properties()) if (int.TryParse(prop.Name, out int id) && id > 8) SetAttr(it, id, ModJson.Int(at, prop.Name, 0, F));
+                foreach (var prop in at.Properties())
+                    if (int.TryParse(prop.Name, out int id) && id > 8)
+                    {
+                        SetAttr(it, id, ModJson.Int(at, prop.Name, 0, F));
+                        it.exactAttrs?.Remove(id);
+                    }
             if (defaultEconomy && ModJson.Get(o, "defaultEconomy") is JObject de) ApplyFields(it, de, false);
         }
         /// <summary>Sets an original attribute and the named stat that mirrors it (items.json's statList).</summary>

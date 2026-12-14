@@ -135,7 +135,7 @@ namespace GoF2Remake.Modding
                 if (ModJson.Get(o, "autocomplete") is JToken ac)
                 {
                     if (ac.Type == JTokenType.Boolean) d.autocomplete = (bool)ac;
-                    else if (ac.Type == JTokenType.Integer) { d.autocompletePrice = Math.Max(0, (int)ac); d.autocomplete = true; }
+                    else if (ac.Type == JTokenType.Integer) { d.autocompletePrice = Math.Max(0, ModJson.Int(o, "autocomplete", 0, File)); d.autocomplete = true; }
                     else throw new ModJsonException($"{ModJson.Where(ac, File)}: \"autocomplete\" is true, false or a price");
                 }
                 if (ModJson.Get(o, "lounge") is JObject lo)
@@ -238,9 +238,6 @@ namespace GoF2Remake.Modding
                         d.product = ModContent.ItemIndexOf(d.DeedKey);
                         product = db.Item(d.product);
                         if (product == null) { Warn(d, "its blueprint item wasn't made (a mod numbering problem)"); continue; }
-                        var ship = db.Ship(d.ship);
-                        product.minPrice = product.maxPrice = Math.Max(1, ship.price);
-                        deedShip[d.product] = d.ship;
                     }
                     else
                     {
@@ -275,9 +272,15 @@ namespace GoF2Remake.Modding
                     product.blueprint = parts;
                     if (d.hasMultiplayerBlueprintRestriction)
                         ModContent.SetBlueprintRestricted(d.product, d.multiplayerBlueprintRestricted);
+                    if (d.IsShip)
+                    {
+                        product.minPrice = product.maxPrice = Math.Max(1, db.Ship(d.ship).price);
+                        deedShip[d.product] = d.ship;
+                    }
                     byProduct[d.product] = d;
                 }
                 catch (Exception e) { Warn(d, e.Message); }
+                finally { if (Of(d.product) != d) d.product = -1; }
             }
         }
 
@@ -347,7 +350,7 @@ namespace GoF2Remake.Modding
         public static void UnlockAvailable()
         {
             foreach (var d in All())
-                if (d.unlocked && d.product >= 0 && !ModContent.IsBlueprintRestricted(d.product)
+                if (d.unlocked && d.product >= 0 && Of(d.product) == d && !ModContent.IsBlueprintRestricted(d.product)
                     && !Blueprints.IsUnlocked(d.product) && Available(d)) Blueprints.Unlock(d.product);
         }
 
@@ -388,7 +391,7 @@ namespace GoF2Remake.Modding
         {
             var list = new List<Def>();
             foreach (var d in All())
-                if (d.product >= 0 && byProduct.ContainsKey(d.product) && source(d) && !ModContent.IsBlueprintRestricted(d.product)
+                if (d.product >= 0 && Of(d.product) == d && source(d) && !ModContent.IsBlueprintRestricted(d.product)
                     && !Blueprints.IsUnlocked(d.product) && Available(d)) list.Add(d);
             return list;
         }

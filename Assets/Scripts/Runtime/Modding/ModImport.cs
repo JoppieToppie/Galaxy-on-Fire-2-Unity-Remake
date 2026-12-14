@@ -279,12 +279,44 @@ namespace GoF2Remake.Modding
                 // ModManifest.Read: a-z 0-9 _ -, so it is a safe file name).
                 var old = ModManager.Find(manifest.id);
                 string folder = old != null ? ModManager.FolderOf(old) : ModManager.MainFolder;
-                if (old != null && !Delete(old, out error, keepEnabled: true)) return null;
                 Directory.CreateDirectory(folder);
                 string target = Path.Combine(folder, manifest.id + ".zip");
                 for (int i = 2; File.Exists(target) || Directory.Exists(target); i++)   // another file by that name (not a mod)
                     target = Path.Combine(folder, $"{manifest.id}_{i}.zip");
-                File.Move(picked, target);
+                string staged = Path.Combine(folder, "." + Guid.NewGuid().ToString("N") + ".tmp");
+                string backup = staged + ".old";
+                string location = old?.Source?.Location;
+                bool directory = Directory.Exists(location);
+                void MoveOld(string from, string to)
+                {
+                    if (directory) Directory.Move(from, to);
+                    else File.Move(from, to);
+                }
+                try
+                {
+                    File.Copy(picked, staged);
+                    if (location != null)
+                    {
+                        MoveOld(location, backup);
+                    }
+                    try { File.Move(staged, target); }
+                    catch
+                    {
+                        if (location != null) MoveOld(backup, location);
+                        throw;
+                    }
+                }
+                catch
+                {
+                    if (old != null) ModManager.Scan();
+                    throw;
+                }
+                finally { Discard(staged); }
+                if (location != null)
+                {
+                    try { if (directory) Directory.Delete(backup, true); else File.Delete(backup); }
+                    catch (Exception ex) { Debug.LogWarning($"Mods: retained backup {backup}: {ex.Message}"); }
+                }
                 Debug.Log($"Mods: imported \"{manifest.id}\" {manifest.version} from {originalName} to {target}");
                 ModManager.Scan();
                 return target;

@@ -248,7 +248,7 @@ namespace GoF2Remake.Modding
         static readonly HashSet<int> multiplayerBlueprintRestricted = new HashSet<int>();
         static readonly Dictionary<int, string> placeholderItems = new Dictionary<int, string>();
         static readonly Dictionary<int, int> itemLook = new Dictionary<int, int>();
-        static readonly Dictionary<int, ItemDef> itemRenames = new Dictionary<int, ItemDef>();   // overrides with a name / description
+        static readonly Dictionary<int, List<ItemDef>> itemRenames = new Dictionary<int, List<ItemDef>>();   // overrides with a name / description
         static readonly Dictionary<int, ModBlueprints.Def> deedAt = new Dictionary<int, ModBlueprints.Def>();   // ship blueprints' items
         static int originalShips = -1;
         static readonly Dictionary<string, int> shipIndex = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -257,7 +257,7 @@ namespace GoF2Remake.Modding
         public static string FreightShipKey(int ship) => shipDefAt.TryGetValue(ship, out var def) && !string.IsNullOrEmpty(def.key)
             ? def.key : ship.ToString(System.Globalization.CultureInfo.InvariantCulture);
         static readonly Dictionary<int, string> placeholderShips = new Dictionary<int, string>();
-        static readonly Dictionary<int, ShipDef> shipRenames = new Dictionary<int, ShipDef>();
+        static readonly Dictionary<int, List<ShipDef>> shipRenames = new Dictionary<int, List<ShipDef>>();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
@@ -300,7 +300,8 @@ namespace GoF2Remake.Modding
                     p.text[lang] = d;
                 }
             }
-            catch (ModJsonException e) { mod.Errors.Add(e.Message); }
+            catch (Exception e) when (e is ModJsonException || e is OverflowException || e is InvalidCastException ||
+                e is FormatException || e is ArgumentException) { mod.Errors.Add(e.Message); }
             return p;
         }
 
@@ -324,7 +325,7 @@ namespace GoF2Remake.Modding
                     return 0x1000000 | rgb;
                 return -1;
             }
-            if (t is JArray a && a.Count == 3 && a.All(x => x.Type == JTokenType.Integer && (int)x >= 0 && (int)x <= 255))
+            if (t is JArray a && a.Count == 3 && a.All(x => x.Type == JTokenType.Integer && (double)x >= 0 && (double)x <= 255))
                 return 0x1000000 | ((int)a[0] << 16) | ((int)a[1] << 8) | (int)a[2];
             return -1;
         }
@@ -395,7 +396,7 @@ namespace GoF2Remake.Modding
             "sounds",     // the ship's own engine and boost sounds (ModShipSounds)
             "integrated", // a built-in Khador Drive / cloak (ApplyIntegrated)
             "camera", "cockpit", "cockpitModel", "smoke", "explosionScale", "crosshairOffsetX", "crosshairOffsetY",   // how the ship is seen (ModShipView)
-            "subsystems", "shieldMaterial", "shieldedDamage", "shieldBlocks", "hullDamage", "engineStyle", "es2Engine", "hullFactor", "hullRegen", "retreat",   // a capital ship's subsystems (World.CapitalSubsystems)
+            "subsystems", "empResistance", "shieldMaterial", "shieldedDamage", "shieldBlocks", "hullDamage", "engineStyle", "es2Engine", "hullFactor", "hullRegen", "retreat",   // a capital ship's subsystems (World.CapitalSubsystems)
             "crate", "crateSize", "wreck", "deathFx", "deathThroes", "warpIn",   // its loot container's and wreck's models (ModCrates, World.WreckBreakup)
             "wingmanDevice",   // a hired wingman's device in it (ModWingmen, Flight.WingmanDevice)
             "shieldLook",      // its shield bubble and hit flare (Flight.ShieldLook)
@@ -598,9 +599,16 @@ namespace GoF2Remake.Modding
                 bool Number(JToken n) => n is JValue v && (v.Type == JTokenType.Integer || v.Type == JTokenType.Float);
                 if (a.Count != 2 || !Number(a[0]) || !Number(a[1]))
                     throw new ModJsonException($"{ModJson.Where(t, ItemsFile)}: \"{key}\" must be a number or [least, most]");
-                min = (int)a[0]; max = (int)a[1];
+                int Endpoint(JToken value)
+                {
+                    double rounded = Math.Round((double)value);
+                    if (double.IsNaN(rounded)) throw new ModJsonException($"{ModJson.Where(value, ItemsFile)}: invalid {key}");
+                    return (int)Math.Max(int.MinValue, Math.Min(int.MaxValue, rounded));
+                }
+                min = Endpoint(a[0]); max = Endpoint(a[1]);
             }
-            else min = max = ModJson.Int(o, key, 0, ItemsFile);
+            else if (t.Type == JTokenType.Integer || t.Type == JTokenType.Float) min = max = ModJson.Int(o, key, 0, ItemsFile);
+            else throw new ModJsonException($"{ModJson.Where(t, ItemsFile)}: {key} must be a number or [least, most]");
             return true;
         }
 
@@ -608,6 +616,11 @@ namespace GoF2Remake.Modding
         {
             foreach (var f in new[] { "techLevel", "occurrence", "minPrice", "maxPrice", "lowestPriceSystem", "highestPriceSystem", "alwaysSoldAt" })
                 ModJson.Int(o, f, 0, ItemsFile);
+            Range(o, "price", out _, out _);
+            ModJson.Bool(o, "vosskOnly", false, ItemsFile);
+            if (ModJson.Get(o, "availability") is JToken availability &&
+                (!(availability is JObject rules) || rules.Properties().Any(p => p.Value.Type != JTokenType.Null && p.Value.Type != JTokenType.Boolean)))
+                throw new ModJsonException($"{where}: availability must be an object of boolean flags");
             // Tech levels: the original's run 1-10; a mod's may go up to Shop.MaxItemTech (above 10: stocked by the top tech
             // level stations, Shop.StationStocks).
             if (ModJson.Has(o, "techLevel") && ModJson.Int(o, "techLevel", 0, ItemsFile) is int tl && (tl < 0 || tl > Shop.MaxItemTech))

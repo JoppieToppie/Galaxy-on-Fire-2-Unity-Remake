@@ -21,16 +21,16 @@ namespace GoF2Remake.Modding
         }
         /// <summary>A PNG / JPG of the mod (null = none or unreadable); linear for data (normal, metallic, masks); normal for a
         /// normal map (its Android layout).</summary>
-        public static Texture2D Texture(ModInfo mod, string path, bool linear, bool readable = false, bool normal = false)
+        public static Texture2D Texture(ModInfo mod, string path, bool linear, bool readable = false, bool normal = false, TextureWrapMode? wrap = null)
         {
             Check();
             if (mod == null || string.IsNullOrEmpty(path)) return null;
-            string key = Key(mod, path, linear, readable, normal);
+            string key = Key(mod, path, linear, readable, normal) + (wrap.HasValue ? "|" + wrap : "");
             if (textures.TryGetValue(key, out var t)) return t;
             if (!readable && ModAnimatedTextures.IsAnimated(mod, path))
             {
                 // A GIF, a video or a sprite sheet: one frame's texture that plays (ModAnimatedTextures).
-                t = ModAnimatedTextures.Get(mod, path, linear);
+                t = ModAnimatedTextures.Get(mod, path, linear, wrap);
                 textures[key] = t;
                 return t;
             }
@@ -42,7 +42,7 @@ namespace GoF2Remake.Modding
             t = ImageImport.Decode(bytes, path, linear, true, out string decodeError);
             if (t == null) { Warn(mod, $"{path}: {decodeError}"); textures[key] = null; return null; }
             t.name = mod.Id + ":" + path;
-            t.wrapMode = TextureWrapMode.Repeat;
+            t.wrapMode = wrap ?? TextureWrapMode.Repeat;
             if (normal && NormalsInAlpha) t = NormalToAlpha(t);
             t.anisoLevel = 8;
             t.filterMode = FilterMode.Trilinear;

@@ -37,7 +37,7 @@ namespace GoF2Remake.Modding
     {
         public const string FileName = "mod.json";
         public const int MaxIdLength = 40;
-        static readonly Regex IdPattern = new Regex("^[a-z0-9_-]+$");
+        static readonly Regex IdPattern = new Regex(@"^[a-z0-9_-]+\z");
 
         public string id, version = "1.0", author, website, preview = "preview.png";
         /// <summary>Opt-in gameplay feature: fit one secondary item to multiple secondary hardpoints. Off by default.</summary>
@@ -236,7 +236,8 @@ namespace GoF2Remake.Modding
                     {
                         string where = $"{FileName}: \"animatedTextures\": {p.Name}";
                         if (!(p.Value is JObject e) || !(ModJson.Get(e, "sheet") is JArray sh) || sh.Count != 2
-                            || sh[0].Type != JTokenType.Integer || sh[1].Type != JTokenType.Integer || (int)sh[0] < 1 || (int)sh[1] < 1)
+                            || sh[0].Type != JTokenType.Integer || sh[1].Type != JTokenType.Integer || (double)sh[0] < 1 || (double)sh[1] < 1
+                            || (double)sh[0] * (double)sh[1] > int.MaxValue)
                         { m.warnings.Add($"{where}: needs \"sheet\": [columns, rows], whole numbers from 1 (shown as a still)"); continue; }
                         var sheet = new ModSheet { columns = (int)sh[0], rows = (int)sh[1] };
                         try
@@ -245,7 +246,7 @@ namespace GoF2Remake.Modding
                             sheet.frames = ModJson.Int(e, "frames", 0, FileName);
                         }
                         catch (ModJsonException x) { m.warnings.Add($"{where}: {x.Message} (shown as a still)"); continue; }
-                        if (sheet.fps <= 0f) { m.warnings.Add($"{where}: \"fps\" must be above 0 (shown as a still)"); continue; }
+                        if (!(sheet.fps > 0f) || !float.IsFinite(sheet.fps) || !float.IsFinite(1f / sheet.fps)) { m.warnings.Add($"{where}: \"fps\" must be above 0 (shown as a still)"); continue; }
                         m.animatedTextures[ModSource.Normalise(p.Name)] = sheet;
                     }
             }

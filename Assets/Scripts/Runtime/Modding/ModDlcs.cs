@@ -71,16 +71,23 @@ namespace GoF2Remake.Modding
         public static List<Def> All()
         {
             if (parsedRevision == ModManager.Revision && orderedFor == PlayerPrefs.GetString(OrderKey, "")) return defs;
-            parsedRevision = ModManager.Revision;
-            orderedFor = PlayerPrefs.GetString(OrderKey, "");
             var read = new List<Def>();
             foreach (var mod in ModManager.Active)
             {
-                try { var d = Read(mod); if (d != null) read.Add(d); }
+                try
+                {
+                    var d = Read(mod);
+                    if (d == null) continue;
+                    // Progress is keyed by quest name, so DLCs need distinct names.
+                    if (read.Any(other => other.quest == d.quest)) Warn(mod, $"{File}: duplicate DLC quest {d.quest} (ignored)");
+                    else read.Add(d);
+                }
                 catch (ModJsonException e) { Warn(mod, e.Message); }
             }
             defs.Clear();
             defs.AddRange(Order(read, PlayerOrder()));
+            parsedRevision = ModManager.Revision;
+            orderedFor = PlayerPrefs.GetString(OrderKey, "");
             return defs;
         }
 
@@ -141,15 +148,28 @@ namespace GoF2Remake.Modding
             };
             if (string.IsNullOrEmpty(d.quest)) throw new ModJsonException($"{File}: \"quest\" is missing (the DLC's story, an event graph)");
             if (ModJson.Get(o, "index") != null) d.index = Mathf.Max(1, ModJson.Int(o, "index", 1, File));
+            (string, int) Stack(JToken value, bool cargo)
+            {
+                var entry = value as JObject;
+                var item = entry == null && !cargo ? value : entry?["item"];
+                if (item?.Type != JTokenType.String && item?.Type != JTokenType.Integer)
+                    throw new ModJsonException($"{File}: expected an item id or number");
+                int amount = 1;
+                if (entry?["amount"] is JToken n && (n.Type != JTokenType.Integer || !int.TryParse(n.ToString(), out amount)))
+                    throw new ModJsonException($"{File}: expected a whole amount in range");
+                return ((string)item, amount);
+            }
+            foreach (string field in new[] { "equipment", "cargo" })
+                if (ModJson.Get(o, field) is JToken items && !(items is JArray)) throw new ModJsonException($"{File}: {field} must be a list");
             if (ModJson.Get(o, "equipment") is JArray eq)
             {
                 d.equipment = new List<(string, int)>();
-                foreach (var t in eq) d.equipment.Add(t is JObject e ? ((string)e["item"], e["amount"] != null ? (int)e["amount"] : 1) : ((string)t, 1));
+                foreach (var t in eq) d.equipment.Add(Stack(t, false));
             }
             if (ModJson.Get(o, "cargo") is JArray ca)
             {
                 d.cargo = new List<(string, int)>();
-                foreach (var t in ca) if (t is JObject c) d.cargo.Add(((string)c["item"], c["amount"] != null ? (int)c["amount"] : 1));
+                foreach (var t in ca) d.cargo.Add(Stack(t, true));
             }
             return d;
         }

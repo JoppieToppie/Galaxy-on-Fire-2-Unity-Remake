@@ -35,7 +35,11 @@ namespace GoF2Remake.Modding
             try
             {
                 using var reader = new JsonTextReader(new System.IO.StringReader(text)) { DateParseHandling = DateParseHandling.None };
-                return JToken.ReadFrom(reader, Settings);
+                var token = JToken.ReadFrom(reader, Settings);
+                while (reader.Read())
+                    if (reader.TokenType != JsonToken.Comment)
+                        throw new ModJsonException($"{path} line {reader.LineNumber}: unexpected content after the JSON document");
+                return token;
             }
             catch (JsonReaderException e) { throw new ModJsonException($"{path} line {e.LineNumber}: {e.Message}"); }
         }
@@ -61,8 +65,11 @@ namespace GoF2Remake.Modding
         {
             var v = Get(o, key);
             if (v == null) return fallback;
-            if (v.Type == JTokenType.Integer) return (int)Math.Max(int.MinValue, Math.Min(int.MaxValue, (long)v));
-            if (v.Type == JTokenType.Float) return (int)Math.Round((double)v);
+            if (v.Type == JTokenType.Integer || v.Type == JTokenType.Float)
+            {
+                double rounded = Math.Round((double)v);
+                if (!double.IsNaN(rounded)) return (int)Math.Max(int.MinValue, Math.Min(int.MaxValue, rounded));
+            }
             if (v.Type == JTokenType.Boolean) return (bool)v ? 1 : 0;
             if (v.Type == JTokenType.String && int.TryParse((string)v, out int n)) return n;
             throw new ModJsonException($"{Where(v, file)}: \"{key}\" must be a whole number");
@@ -82,7 +89,7 @@ namespace GoF2Remake.Modding
             var v = Get(o, key);
             if (v == null) return fallback;
             if (v.Type == JTokenType.Boolean) return (bool)v;
-            if (v.Type == JTokenType.Integer) return (long)v != 0;
+            if (v.Type == JTokenType.Integer) return (double)v != 0;
             throw new ModJsonException($"{Where(v, file)}: \"{key}\" must be true or false");
         }
 
@@ -91,7 +98,8 @@ namespace GoF2Remake.Modding
             var l = new List<string>();
             var v = Get(o, key);
             if (v is JArray a) { foreach (var e in a) if (e.Type != JTokenType.Null) l.Add(e.Type == JTokenType.String ? (string)e : e.ToString(Formatting.None)); }
-            else if (v != null) l.Add((string)v);
+            else if (v is JValue) l.Add(v.Type == JTokenType.String ? (string)v : v.ToString(Formatting.None));
+            else if (v != null) throw new ModJsonException($"{key} must be a value or a list");
             return l;
         }
 

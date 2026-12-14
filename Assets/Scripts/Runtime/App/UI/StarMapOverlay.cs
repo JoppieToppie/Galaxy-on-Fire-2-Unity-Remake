@@ -683,7 +683,9 @@ namespace GoF2Remake.UI
                 if (host < 0 || (station >= 0 ? host != station : SystemOf(host) != system)) continue;
                 string name = db.Stations.Find(x => x.index == mobile)?.name ?? "?";
                 if (station < 0) { sb.Append($" <color=#ffb347>● {name}</color>"); continue; }
-                int minutes = Mathf.Max(1, Mathf.CeilToInt((float)MobileStations.LeavesSystemIn(mobile, now) / 60f));
+                double remaining = MobileStations.LeavesSystemIn(mobile, now);
+                if (double.IsInfinity(remaining)) { sb.Append($"\n<color=#ffb347>● {name}</color>"); continue; }
+                int minutes = Mathf.Max(1, Mathf.CeilToInt((float)remaining / 60f));
                 sb.Append($"\n<color=#ffb347>● {name} · {Localization.Extra("mapMobileLeaves", "leaves in {0} min").Replace("{0}", minutes.ToString())}</color>");
             }
             return sb.ToString();

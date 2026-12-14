@@ -424,7 +424,6 @@ namespace GoF2Remake.UI
             }
             else if (tex != null && planetSource != null)
             {
-                tex.wrapModeU = TextureWrapMode.Repeat;
                 made = new Material(planetSource) { name = "map planet " + name };
                 if (made.HasProperty("_BaseMap")) { made.SetTexture("_BaseMap", tex); made.SetTextureScale("_BaseMap", Vector2.one); made.SetTextureOffset("_BaseMap", Vector2.zero); }
                 if (made.HasProperty("_BaseColor")) made.SetColor("_BaseColor", Color.white);

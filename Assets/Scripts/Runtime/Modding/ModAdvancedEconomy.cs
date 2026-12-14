@@ -437,14 +437,18 @@ namespace GoF2Remake.Modding
         // The exact same parser is used by the builder and runtime; validation never publishes settings.
         public static void ValidateConfiguration(Database db, ModInfo mod, JObject rules)
         {
-            if (!ModJson.Bool(rules, "enabled", false, File)) return;
+            if (!ModJson.Bool(rules, "enabled", false, File))
+            {
+                ModJson.Bool(rules, "economyOnlyFreighters", false, File);
+                return;
+            }
             if (db == null || mod == null) throw new ModJsonException(File + ": the builder database is not ready");
             ApplyConfiguration(db, mod, rules, true);
         }
 
         static void ApplyConfiguration(Database db, ModInfo mod, JObject o, bool validateOnly)
         {
-            // A disabled config cannot contribute any settings or rows.
+            // A disabled config may still opt into economy-only freighters.
             if (!ModJson.Bool(o, "enabled", false, File))
             {
                 if (!validateOnly && ModJson.Bool(o, "economyOnlyFreighters", false, File)) EconomyOnlyFreighters = true;
@@ -637,12 +641,12 @@ namespace GoF2Remake.Modding
                         // System-wide profiles leave emergency fuel at special stations under vanilla rules.
                         if ((station == 10 || station == 100 || station == 101) && item == GalaxyMap.EnergyCellItem)
                         {
-                            if (st != null) throw new ModJsonException(File + ": emergency energy cells cannot be managed here");
+                            if (!string.IsNullOrEmpty(st)) throw new ModJsonException(File + ": emergency energy cells cannot be managed here");
                             continue;
                         }
                         var rule = new Rule(item, initial, target, maximum,
                             production ? made : 0, consumption ? used : 0, war ? demand : 0);
-                        (st != null ? parsed : systemDefaults)[(station, item)] = rule;
+                        (!string.IsNullOrEmpty(st) ? parsed : systemDefaults)[(station, item)] = rule;
                     }
                 }
             }

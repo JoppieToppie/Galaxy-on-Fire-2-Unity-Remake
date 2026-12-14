@@ -38,6 +38,7 @@ namespace GoF2Remake.Modding
 
         public sealed class Result
         {
+            public readonly List<string> materialKeys = new List<string>();
             /// <summary>The GLB without its images.</summary>
             public byte[] glb;
             /// <summary>glTF texture index -> image index.</summary>
@@ -80,19 +81,40 @@ namespace GoF2Remake.Modding
                 else if (type == ChunkBin && binStart < 0) { binStart = pos + 8; binLength = length; }
                 pos += 8 + length;
             }
-            if (jsonStart < 0 || binStart < 0) return null;
+            if (jsonStart < 0) return null;
             var root = JObject.Parse(Encoding.UTF8.GetString(glb, jsonStart, jsonLength));
+            var result = new Result { glb = glb };
+            if (root["materials"] is JArray source)
+            {
+                var usedKeys = new HashSet<string>();
+                foreach (var m in source)
+                {
+                    string key = (string)m?["name"] ?? "";
+                    while (!usedKeys.Add(key)) key += "#" + result.materialKeys.Count;
+                    result.materialKeys.Add(key);
+                    if (m?["extras"] is JObject ex
+                        && (ex["environment"] != null || ex["rim"] != null || ex["highlightMultiplier"] != null || ex["multiplierInMap"] != null))
+                        result.gof3[key] = GoF3Params(Number(ex["environment"], 1f), Number(ex["rim"], 1f),
+                            Number(ex["highlightMultiplier"], 1f), ex["multiplierInMap"]?.Type == JTokenType.Boolean && (bool)ex["multiplierInMap"]);
+                    if (m?["extras"] is JObject ex2 && ex2["environmentCube"]?.Type == JTokenType.String)
+                        result.gof3Cube[key] = (string)ex2["environmentCube"];
+                    if (m?["extras"] is JObject ex3 && ex3["additive"]?.Type == JTokenType.Boolean && (bool)ex3["additive"])
+                        result.glow[key] = Glow.From(ex3);
+                    if (m?["extras"]?["unlit"] is JObject ux)
+                        result.unlit[key] = Unlit.From(ux);
+                }
+            }
+            Result Original() => result.gof3.Count + result.gof3Cube.Count + result.glow.Count + result.unlit.Count > 0 ? result : null;
             var images = root["images"] as JArray;
             var views = root["bufferViews"] as JArray;
             var buffers = root["buffers"] as JArray;
-            if (images == null || images.Count == 0 || views == null || buffers == null || buffers.Count != 1 || buffers[0]["uri"] != null) return null;
-            if (Mentions(root, "meshopt")) return null;   // its bufferViews point into a buffer of their own
+            if (binStart < 0 || images == null || images.Count == 0 || views == null || buffers == null || buffers.Count != 1 || buffers[0]["uri"] != null) return Original();
+            if (Mentions(root, "meshopt")) return Original();   // its bufferViews point into a buffer of their own
 
             // The bufferViews anything but an image reads (accessors, Draco...): never taken out.
             var used = new HashSet<int>();
             foreach (var p in root.Properties()) if (p.Name != "images") CollectViews(p.Value, used);
 
-            var result = new Result();
             var strip = new HashSet<int>();
             using (var md5 = MD5.Create())
                 for (int i = 0; i < images.Count; i++)
@@ -116,7 +138,7 @@ namespace GoF2Remake.Modding
                     strip.Add(v);
                     img["mimeType"] = "image/png";
                 }
-            if (result.images.Count == 0) return null;
+            if (result.images.Count == 0) return Original();
 
             if (root["textures"] is JArray textures)
                 for (int t = 0; t < textures.Count; t++)
@@ -135,19 +157,8 @@ namespace GoF2Remake.Modding
                     Mark(result, sgx?["specularGlossinessTexture"], Role.Color);
                     var mr = sgx == null ? Mark(result, pbr?["metallicRoughnessTexture"], Role.MetallicRoughness) : null;
                     mr?.mrFactors.Add((Factor(pbr?["metallicFactor"]), Factor(pbr?["roughnessFactor"])));
-                    if (m?["extras"] is JObject ex && (string)m["name"] is string mname
-                        && (ex["environment"] != null || ex["rim"] != null || ex["highlightMultiplier"] != null || ex["multiplierInMap"] != null))
-                        result.gof3[mname] = GoF3Params(Number(ex["environment"], 1f), Number(ex["rim"], 1f),
-                            Number(ex["highlightMultiplier"], 1f), ex["multiplierInMap"]?.Type == JTokenType.Boolean && (bool)ex["multiplierInMap"]);
-                    if (m?["extras"] is JObject ex2 && (string)m["name"] is string cname && ex2["environmentCube"]?.Type == JTokenType.String)
-                        result.gof3Cube[cname] = (string)ex2["environmentCube"];
-                    if (m?["extras"] is JObject ex3 && (string)m["name"] is string gname && ex3["additive"]?.Type == JTokenType.Boolean && (bool)ex3["additive"])
-                        result.glow[gname] = Glow.From(ex3);
-                    if (m?["extras"]?["unlit"] is JObject ux && (string)m["name"] is string uname)
-                    {
-                        result.unlit[uname] = Unlit.From(ux);
-                        Mark(result, ux["flow"]?["texture"], Role.Color);   // (its flow map: loaded like the others)
-                    }
+                    if (m?["extras"]?["unlit"] is JObject ux)
+                        Mark(result, ux["flow"]?["texture"], Role.Color);
                 }
 
             // The new binary chunk: every other bufferView packed (16-byte aligned), then the stand-in PNG.

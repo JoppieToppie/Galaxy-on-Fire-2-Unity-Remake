@@ -169,7 +169,7 @@ namespace GoF2Remake.Modding
         public static int HullAfterFailure(int current, int maximum, float damageFraction, float minimumFraction)
         {
             if (maximum <= 0) return current;
-            int floor = Mathf.CeilToInt(maximum * Mathf.Clamp01(minimumFraction));
+            int floor = Mathf.Max(1, Mathf.CeilToInt(maximum * Mathf.Clamp01(minimumFraction)));
             if (current <= floor) return current;
             int damage = Mathf.RoundToInt(maximum * Mathf.Clamp01(damageFraction));
             return Mathf.Max(floor, current - damage);
@@ -244,10 +244,11 @@ namespace GoF2Remake.Modding
             if (revision != ModManager.Revision) { cache.Clear(); revision = ModManager.Revision; }
             if (cache.TryGetValue(item, out var s)) return s;
             s = null;
-            if (ModContent.ItemEntry(item, out var mod, out var json, out string where) && json["jumpFx"] is JObject o)
+            if (ModContent.ItemField(item, "jumpFx", out var mod, out string where) is JObject o)
             {
-                try { s = Read(mod, o, json["jumpRules"] as JObject, where); s.item = item; }
-                catch (ModJsonException e) { Warn(mod, e.Message); }
+                try { s = Read(mod, o, ModContent.ItemField(item, "jumpRules", out _, out _) as JObject, where); s.item = item; }
+                catch (Exception e) when (e is ModJsonException || e is InvalidCastException || e is ArgumentException ||
+                    e is FormatException || e is OverflowException) { Warn(mod, e.Message); }
                 catch (Exception e) when (ModFileException.IsFileError(e)) { Warn(mod, e.Message); }
             }
             cache[item] = s;
@@ -313,15 +314,27 @@ namespace GoF2Remake.Modding
                 if (!(t is JObject p)) continue;
                 if (!string.IsNullOrEmpty(only) && (string)p["collection"] != only) continue;
                 var part = new Part { name = (string)p["name"] ?? "part", billboard = (bool?)p["billboard"] ?? false };
-                var vs = (JArray)p["verts"]; var fs = (JArray)p["faces"]; var uvs = (JArray)p["uvs"];
+                if (!(p["verts"] is JArray vs) || !(p["faces"] is JArray fs) || !(p["uvs"] is JArray uvs) ||
+                    fs.Count == 0 || fs.Count != uvs.Count) throw new ModJsonException($"{where}: invalid mesh data");
+                bool Point(JToken token, int size)
+                {
+                    if (!(token is JArray coordinates) || coordinates.Count != size) return false;
+                    foreach (var n in coordinates)
+                        if ((n.Type != JTokenType.Float && n.Type != JTokenType.Integer) || !float.IsFinite((float)(double)n)) return false;
+                    return true;
+                }
                 var verts = new List<Vector3>(); var uv = new List<Vector2>(); var tris = new List<int>();
                 for (int f = 0; f < fs.Count; f++)
                 {
-                    var face = (JArray)fs[f]; var fu = (JArray)uvs[f];
+                    if (!(fs[f] is JArray face) || face.Count < 3 || !(uvs[f] is JArray fu) || fu.Count != face.Count)
+                        throw new ModJsonException($"{where}: invalid mesh face or UV count");
                     int start = verts.Count;
                     for (int k = 0; k < face.Count; k++)
                     {
-                        var v = (JArray)vs[(int)face[k]];
+                        if (face[k].Type != JTokenType.Integer || !int.TryParse(face[k].ToString(), out int index) ||
+                            index < 0 || index >= vs.Count || !Point(vs[index], 3) || !Point(fu[k], 2))
+                            throw new ModJsonException($"{where}: invalid vertex or UV");
+                        var v = (JArray)vs[index];
                         verts.Add(new Vector3((float)v[0], (float)v[1], (float)v[2]));
                         uv.Add(new Vector2((float)fu[k][0], (float)fu[k][1]));
                     }

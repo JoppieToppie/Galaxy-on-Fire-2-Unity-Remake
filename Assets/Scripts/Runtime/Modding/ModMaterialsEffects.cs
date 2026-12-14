@@ -151,7 +151,7 @@ namespace GoF2Remake.Modding
             float k = e.emissionIntensity > 0f ? e.emissionIntensity : 1f;
             var c = Rgb(e.emissionColor, Rgb(e.color, Color.white)) * k; c.a = 1f;
             m.SetColor("_EmissionColor", c);
-            var tex = Texture(mod, e.emission ?? e.diffuse, false);
+            var tex = Texture(mod, string.IsNullOrEmpty(e.emission) ? e.diffuse : e.emission, false);
             if (tex != null) { tex.wrapMode = TextureWrapMode.Repeat; m.SetTexture("_EmissionMap", tex); }
             if (e.scroll != null && e.scroll.Length >= 2) m.SetVector("_Scroll", new Vector4(e.scroll[0], e.scroll[1], 0f, 0f));
             m.SetFloat("_UseVertexColor", e.ignoreVertexColors ? 0f : 1f);
@@ -265,9 +265,8 @@ namespace GoF2Remake.Modding
         public static Material ForkParticles(ModInfo mod, string texture, string label)
         {
             if (unlitShader == null) unlitShader = Resources.Load<Shader>("GoF2Mods/ModUnlit");
-            var tex = string.IsNullOrEmpty(texture) ? null : Texture(mod, texture, false);
+            var tex = string.IsNullOrEmpty(texture) ? null : Texture(mod, texture, false, wrap: TextureWrapMode.Clamp);
             if (unlitShader == null || tex == null) return null;
-            tex.wrapMode = TextureWrapMode.Clamp;
             var m = new Material(unlitShader) { name = label };
             m.SetTexture("_MainTex", tex);
             m.SetFloat("_UseVertexColor", 1f);

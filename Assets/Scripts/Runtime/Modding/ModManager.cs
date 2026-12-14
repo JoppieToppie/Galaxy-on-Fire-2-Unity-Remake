@@ -52,6 +52,7 @@ namespace GoF2Remake.Modding
                 try { baseContent = new ModInfo(ModManifest.Read(source), source); }
                 catch (ModJsonException e)
                 {
+                    BaseContentSource.Reset();
                     if (!baseMissed) Debug.LogWarning($"ModManager: the game's own content can't be read yet ({e.Message})");
                     baseMissed = true;
                     return null;
@@ -119,37 +120,61 @@ namespace GoF2Remake.Modding
         /// <summary>Reads the Mods folders again (the browser's Refresh, entering the main menu).</summary>
         public static void Scan()
         {
-            if (installed != null) foreach (var m in installed) m.Release();
-            installed = new List<ModInfo>();
-            CopyPickedFolder();   // its zips released above, so they can be replaced
+            var previous = installed;
+            var next = new List<ModInfo>();
+            CopyPickedFolder();
             try { Directory.CreateDirectory(UserFolder); } catch (Exception e) { Debug.LogWarning($"Mods: can't create {UserFolder}: {e.Message}"); }
-            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var folder in Folders.Distinct(StringComparer.OrdinalIgnoreCase))
+            try
             {
-                if (!Directory.Exists(folder)) continue;
-                var entries = Directory.GetDirectories(folder).Concat(Directory.GetFiles(folder))
-                    .Where(p => !Path.GetFileName(p).StartsWith(".")).OrderBy(p => p, StringComparer.OrdinalIgnoreCase);
-                foreach (var path in entries)
+                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var folder in Folders.Distinct(StringComparer.OrdinalIgnoreCase))
                 {
-                    var src = ModSource.Open(path);
-                    if (src == null) continue;
-                    ModInfo info;
-                    try { info = new ModInfo(ModManifest.Read(src), src); }
-                    catch (ModJsonException e) { info = new ModInfo(null, src); info.Errors.Add(e.Message); }
-                    if (info.Manifest != null && string.Equals(info.Id, BaseId, StringComparison.OrdinalIgnoreCase))
-                        info.Errors.Add($"the id \"{BaseId}\" is the game's own");
-                    if (info.Manifest != null && !seen.Add(info.Id))
-                        info.Errors.Add($"another mod already uses the id \"{info.Id}\" (only the first one found loads)");
-                    installed.Add(info);
+                    if (!Directory.Exists(folder)) continue;
+                    IEnumerable<string> entries;
+                    try
+                    {
+                        entries = Directory.GetDirectories(folder).Concat(Directory.GetFiles(folder))
+                            .Where(p => !Path.GetFileName(p).StartsWith(".")).OrderBy(p => p, StringComparer.OrdinalIgnoreCase);
+                    }
+                    catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                    {
+                        Debug.LogWarning($"Mods: cannot list {folder}: {e.Message}");
+                        if (previous != null) throw;
+                        continue;
+                    }
+                    foreach (var path in entries)
+                    {
+                        var src = ModSource.Open(path);
+                        if (src == null) continue;
+                        ModInfo info;
+                        try { info = new ModInfo(ModManifest.Read(src), src); }
+                        catch (ModJsonException e) { info = new ModInfo(null, src); info.Errors.Add(e.Message); }
+                        catch { src.Dispose(); throw; }
+                        if (info.Manifest != null && string.Equals(info.Id, BaseId, StringComparison.OrdinalIgnoreCase))
+                            info.Errors.Add($"the id \"{BaseId}\" is the game's own");
+                        if (info.Manifest != null && !seen.Add(info.Id))
+                            info.Errors.Add($"another mod already uses the id \"{info.Id}\" (only the first one found loads)");
+                        next.Add(info);
+                    }
                 }
+                installed = next;
+                ModContent.ClearParsed();
+                foreach (var m in installed) if (!m.Broken) ModContent.Parse(m);   // a broken content file shows in the browser
+                SortInstalled();
             }
-            ModContent.ClearParsed();
-            foreach (var m in installed) if (!m.Broken) ModContent.Parse(m);   // a broken content file shows in the browser
-            SortInstalled();
+            catch (Exception e)
+            {
+                installed = previous ?? new List<ModInfo>();
+                foreach (var m in next) m.Release();
+                ModContent.ClearParsed();
+                Debug.LogWarning($"Mods: refresh failed: {e.Message}");
+                return;
+            }
+            finally { Invalidate(); }
+            if (previous != null) foreach (var m in previous) m.Release();
             Data.GameHooks.ModsScanned?.Invoke(installed.Where(m => m.Manifest != null).Select(m => m.Id));   // removed mods' hangar shadows
             ModTextureCache.PruneCache(installed.Where(m => m.Manifest != null).Select(m => m.Id));   // and their cached textures
             Debug.Log($"Mods: {installed.Count} installed ({string.Join(", ", installed.Select(m => m.Id + (IsEnabled(m.Id) ? " on" : "")))})");
-            Invalidate();
         }
 
         static List<string> EnabledIds
@@ -264,9 +289,16 @@ namespace GoF2Remake.Modding
         static List<ModInfo> BuilderActive()
         {
             if (builderProject.Broken) return new List<ModInfo>();
-            var list = Resolve(builderProject.Manifest.dependencies.ToList());
-            list.Add(builderProject);
-            return list;
+            var ids = new List<string> { builderProject.Id };
+            for (int i = 0; i < ids.Count; i++)
+            {
+                var mod = Find(ids[i]);
+                if (mod == null || mod.Broken) continue;
+                foreach (string dep in mod.Manifest.dependencies)
+                    if (!ids.Contains(dep, StringComparer.OrdinalIgnoreCase)) ids.Add(dep);
+            }
+            var list = Resolve(ids);
+            return list.Contains(builderProject) ? list : new List<ModInfo>();
         }
 
         /// <summary>The enabled mods that need 'id', directly or through another (turning it off turns them off).</summary>
@@ -300,8 +332,22 @@ namespace GoF2Remake.Modding
                 if (d == null) return $"needs the mod \"{dep}\", which isn't installed";
                 if (d.Broken) return $"needs the mod \"{d.Name}\", which has errors";
                 if (m.Manifest.TooOld(d) is string need) return $"needs the mod \"{d.Name}\" version {need} or later (installed: {d.Version})";
-                if (sessionIds == null && !IsEnabled(dep)) return $"needs the mod \"{d.Name}\" on too";
+                if (builderProject == null && sessionIds == null && !IsEnabled(dep)) return $"needs the mod \"{d.Name}\" on too";
             }
+            var seen = new HashSet<ModInfo>();
+            var checkedMods = new HashSet<ModInfo>();
+            bool Cycle(ModInfo current, int depth)
+            {
+                if (checkedMods.Contains(current)) return false;
+                if (depth > 128 || !seen.Add(current)) return true;
+                foreach (string id in current.Manifest.dependencies)
+                    if (Find(id) is ModInfo dependency && !dependency.Broken && Cycle(dependency, depth + 1)) return true;
+                seen.Remove(current);
+                checkedMods.Add(current);
+                return false;
+            }
+            if (Cycle(m, 0)) return "dependency cycle or chain too deep";
+            if (m == builderProject && !BuilderActive().Contains(m)) return "missing, broken or outdated indirect dependency";
             return null;
         }
 
@@ -319,15 +365,25 @@ namespace GoF2Remake.Modding
             }
             // Dependencies first, else the player's order.
             var order = new List<ModInfo>();
-            void Visit(ModInfo m, int depth)
+            var visiting = new HashSet<ModInfo>();
+            var rejected = new HashSet<ModInfo>();
+            bool Visit(ModInfo m, int depth)
             {
-                if (order.Contains(m) || depth > 32) return;
+                if (order.Contains(m)) return true;
+                if (depth > 128 || rejected.Contains(m) || !visiting.Add(m)) return false;
                 foreach (var d in m.Manifest.dependencies)
                 {
                     var dm = wanted.Find(w => string.Equals(w.Id, d, StringComparison.OrdinalIgnoreCase));
-                    if (dm != null) Visit(dm, depth + 1);
+                    if (dm == null || !Visit(dm, depth + 1))
+                    {
+                        visiting.Remove(m);
+                        rejected.Add(m);
+                        return false;
+                    }
                 }
+                visiting.Remove(m);
                 order.Add(m);
+                return true;
             }
             foreach (var m in wanted) Visit(m, 0);
             return order;

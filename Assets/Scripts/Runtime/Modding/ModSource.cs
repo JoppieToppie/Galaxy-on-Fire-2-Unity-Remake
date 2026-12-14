@@ -33,7 +33,7 @@ namespace GoF2Remake.Modding
         public bool Exists(string path) => Resolve(path) != null;
 
         /// <summary>The file's own spelling of a path, matched without case; null = no such file.</summary>
-        protected string Resolve(string path)
+        protected internal string Resolve(string path)
         {
             path = Normalise(path);
             foreach (var f in Files) if (string.Equals(f, path, StringComparison.OrdinalIgnoreCase)) return f;
@@ -129,7 +129,9 @@ namespace GoF2Remake.Modding
         {
             Location = archive;
             zip = OpenArchive(archive);
-            var all = zip.Entries.Where(e => !string.IsNullOrEmpty(e.Name)).ToList();
+            var all = zip.Entries.Where(e => !string.IsNullOrEmpty(e.Name) && !Path.IsPathRooted(e.FullName) &&
+                !e.FullName.StartsWith("\\", StringComparison.Ordinal) && !e.FullName.Contains(':') &&
+                !Normalise(e.FullName).Split('/').Contains("..")).ToList();
             if (!all.Any(e => string.Equals(Normalise(e.FullName), ModManifest.FileName, StringComparison.OrdinalIgnoreCase)))
             {
                 var inner = all.FirstOrDefault(e => Normalise(e.FullName).EndsWith("/" + ModManifest.FileName, StringComparison.OrdinalIgnoreCase)

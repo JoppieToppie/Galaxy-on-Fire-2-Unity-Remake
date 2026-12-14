@@ -154,7 +154,7 @@ namespace GoF2Remake.Modding
             ["effect_35"] = 35, ["loadingSpeed_36"] = 36, ["loadingSpeed_37"] = 37, ["energyConsumption"] = 38, ["effect_41"] = 41,
             ["effect_42"] = 42, ["loadingSpeed_43"] = 43, ["speed_49"] = 49, ["magnitude_50"] = 50, ["range_51"] = 51,
             ["range_53"] = 53, ["effect_54"] = 54, ["count"] = 55, ["effect_56"] = 56, ["showInfo"] = 57, ["showOnRadar_58"] = 58,
-            ["plasmaConsumption"] = 59,
+            ["plasmaConsumption"] = 59, ["raceSpecific_guess"] = 60, ["iconIndex_guess"] = 61,
         };
 
         /// <summary>items.json's statList key for an attribute (the one ItemData.Stat reads), null = none.</summary>
