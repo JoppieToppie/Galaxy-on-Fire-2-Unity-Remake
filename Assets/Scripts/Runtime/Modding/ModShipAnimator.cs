@@ -43,7 +43,7 @@ namespace GoF2Remake.Modding
         public string[] drift = new string[3], travel = new string[3], braking = new string[3];   // start, loop, end
         public string[] weapons = new string[3], dodgeLeft = new string[3], dodgeRight = new string[3];
         public string steerLeft, steerRight, thrust, brake, bankLeft, bankRight, driftDodgeLeft, driftDodgeRight;
-        bool drifting, travelling, armed, brakingOn;
+        bool drifting, travelling, armed, brakingOn, waitingForLoop;
         float wSteerL, wSteerR, wThrust, wBrake, armedUntil;
 
         /// <summary>Adds the animator to a built ship 'root' when its entry names animations; null when it names none or the
@@ -136,12 +136,22 @@ namespace GoF2Remake.Modding
             if (anim == null || weapons[1] == null && weapons[0] == null) return;
             if (firing) armedUntil = now + WeaponsHoldSeconds;
             bool on = now < armedUntil;
-            if (on == armed) return;
-            armed = on;
             var s = weapons;
+            if (on == armed)
+            {
+                // Use the named state so the fade below also stops the loop. Queued clips are duplicates.
+                if (waitingForLoop && !anim.IsPlaying(s[0]))
+                {
+                    waitingForLoop = false;
+                    anim.CrossFade(s[1], Fade);
+                }
+                return;
+            }
+            armed = on;
+            waitingForLoop = on && s[0] != null && s[1] != null;
             if (on)
             {
-                if (s[0] != null) { anim.CrossFade(s[0], Fade); if (s[1] != null) anim.CrossFadeQueued(s[1], Fade, QueueMode.CompleteOthers); }
+                if (s[0] != null) anim.CrossFade(s[0], Fade);
                 else anim.CrossFade(s[1], Fade);
             }
             else if (s[2] != null) anim.CrossFade(s[2], Fade);   // (ClampForever: it holds the doors shut)

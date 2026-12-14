@@ -415,7 +415,7 @@ namespace GoF2Remake.Modding
                     // What the hold has no room for is paid at the item's average price.
                     var it = db.Item(u.item);
                     long owed = (long)(u.amount - room) * Math.Max(0L, ((long)it.minPrice + it.maxPrice) / 2);
-                    long paid = Math.Min(owed, Session.MaxCredits - Session.Credits);
+                    long paid = Math.Min(owed, Session.MaxCredits - Math.Max(0L, Session.Credits));
                     if (paid > 0) Session.Credits += paid;
                     line = string.Format(Localization.Extra("medalUnlockItem", "{0} x {1}"), u.amount, GameNames.Item(u.item))
                          + (paid > 0 ? " " + string.Format(Localization.Extra("medalUnlockItemPaid", "(no room in the hold: +{0:N0} $)"), paid) : "");

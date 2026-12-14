@@ -48,6 +48,22 @@ namespace GoF2Remake.Modding
             return l;
         }
 
+        // An enabled mod may have lost a station or failed to create it. Warn before dropping its records.
+        public static string StationWarning(SaveData s)
+        {
+            if (s?.modKeys == null) return "";
+            foreach (var k in s.modKeys)
+            {
+                if (k?.kind != "station" || string.IsNullOrEmpty(k.key) ||
+                    !ModManager.Active.Any(m => k.key.StartsWith(m.Id + ":", StringComparison.OrdinalIgnoreCase))) continue;
+                _ = Database.Shared;
+                if (!ModWorld.CreatedStation(ModWorld.StationIndexOf(k.key)))
+                    return string.Format(Localization.Extra("modStationMissing",
+                        "Station {0} is unavailable. Loading may relocate you and discard station records or missions."), k.key);
+            }
+            return "";
+        }
+
         /// <summary>The save's item numbers put right for the mods on now (see the file comment). Returns the refund capped to 32 bits for existing callers; the save receives the full 64-bit amount.</summary>
         public static int Fix(SaveData s)
         {

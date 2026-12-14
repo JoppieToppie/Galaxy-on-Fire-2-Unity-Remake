@@ -190,8 +190,8 @@ namespace GoF2Remake.Modding
             race = -1;
             if (string.IsNullOrWhiteSpace(reference)) return false;
             EnsureMapping();
-            if (mod != null && byKey.TryGetValue(mod.Id + ":" + reference, out var own)) { race = own.race; return true; }
             if (int.TryParse(reference, out race)) return race >= 0 && race <= 10 || byRace.ContainsKey(race);
+            if (mod != null && byKey.TryGetValue(mod.Id + ":" + reference, out var own)) { race = own.race; return true; }
             if ((race = GameRaceWord(reference)) >= 0) return true;
             if (reference.IndexOf(':') >= 0) { if (byKey.TryGetValue(reference, out var d)) { race = d.race; return true; } return false; }
             var any = byKey.Values.FirstOrDefault(x => x.localId == reference);

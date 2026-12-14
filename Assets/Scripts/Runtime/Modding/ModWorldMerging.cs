@@ -111,6 +111,7 @@ namespace GoF2Remake.Modding
                                 forbiddenGoodsOrUnknown = new List<int>(template.forbiddenGoodsOrUnknown ?? new List<int>()),
                             };
                             db.Systems.Add(s);
+                            d.applied = true;   // Retained even if a later optional field fails.
                         }
                         if (d.name != null) s.name = Text(d, "systems");
                         if (d.overrideRef != null && ModJson.Has(o, "race")) s.raceId = RaceOf(o, d, mod);

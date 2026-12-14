@@ -231,6 +231,7 @@ namespace GoF2Remake.Modding
                         ExternalDockingRules.ApplyLimits(c, d.json, ShipsFile);
                         ShipClassRules.ApplyShip(c, d.json, d.mod);
                         db.Ships.Add(c);
+                        d.applied = true;   // Retained even if a later optional field fails.
                         if (GameModels.Is(c.model, out string shipModel))
                         {
                             // One of the game's own models: nothing to build, ShipAssembly hands the game's out.
@@ -248,7 +249,6 @@ namespace GoF2Remake.Modding
                         ApplyNpcTurrets(db, mod, d, index);
                         ApplySubsystems(db, mod, d, index);
                         ApplyIntegrated(db, mod, d, index);
-                        d.applied = true;
                     }
                     catch (ModJsonException e) { Report(mod, e.Message); }
                 }

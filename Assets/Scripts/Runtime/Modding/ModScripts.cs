@@ -508,12 +508,16 @@ namespace GoF2Remake.Modding
             static string SerializeTable(Table root)
             {
                 var path = new HashSet<Table>();
+                int remaining = 100000;   // Count shared subtrees each time the JSON writer expands them.
                 void Check(Table table)
                 {
                     if (path.Count >= 64) throw new InvalidOperationException("table is too deeply nested");
                     if (!path.Add(table)) throw new InvalidOperationException("table has a loop");
                     foreach (var pair in table.Pairs)
+                    {
+                        if (--remaining < 0) throw new InvalidOperationException("table is too large");
                         if (pair.Value.Type == DataType.Table) Check(pair.Value.Table);
+                    }
                     path.Remove(table);
                 }
                 Check(root);

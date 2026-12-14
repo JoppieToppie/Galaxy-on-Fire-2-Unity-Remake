@@ -66,6 +66,7 @@ namespace GoF2Remake.Tests
         {
             WriteMod("m", Id, "1.0", "", (ModPlayerInfrastructure.FileName, "{'enabled':false,'minimumStationScale':2}"));
             ScanAndEnable(Id);
+            Assert.IsFalse(ModPlayerInfrastructure.Current.Enabled);
             Assert.AreEqual(1f, ModPlayerInfrastructure.ActiveMinimumScales.Station);
         }
 
@@ -85,8 +86,12 @@ namespace GoF2Remake.Tests
             string path = Path.Combine(GamePaths.Data, "mod_registry.json");
             File.WriteAllText(path, "{bad");
             ReloadRegistry();
-            ModRegistry.Assign(ModRegistry.Kind.Item, "x:y", OriginalItems);
+            int first = ModRegistry.Assign(ModRegistry.Kind.Item, "x:y", OriginalItems);
             Assert.AreEqual("{bad", File.ReadAllText(path));
+            File.WriteAllText(path, "{}");
+            Assert.IsTrue(ModRegistry.TryGet(ModRegistry.Kind.Item, "x:y", out int recovered));
+            Assert.AreEqual(first, recovered);
+            Assert.AreNotEqual(first, ModRegistry.Assign(ModRegistry.Kind.Item, "x:z", OriginalItems));
         }
 
         [Test]
@@ -252,6 +257,16 @@ namespace GoF2Remake.Tests
                 ModScripts.CaptureSaved();
                 Assert.AreEqual("{\"before\":1}", Session.ScriptData[Id]);
                 Assert.IsTrue(ModScripts.Lines.Any(l => l.error && l.text.Contains("loop")));
+            });
+        }
+
+        [Test]
+        public void SharedSubtreesCannotExpandIndefinitely()
+        {
+            WithScript("local t = {} for i = 1, 30 do t = {a=t,b=t} end game.saved.t = t", () =>
+            {
+                ModScripts.CaptureSaved();
+                Assert.IsTrue(ModScripts.Lines.Any(l => l.error && l.text.Contains("table is too large")));
             });
         }
 

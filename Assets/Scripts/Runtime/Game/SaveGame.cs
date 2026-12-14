@@ -533,8 +533,9 @@ namespace GoF2Remake.Data
         {
             if (NetSession.Active) return false;   // multiplayer: no single-player save into the session
             if (s == null) return false;
+            var db = Database.Shared;   // Apply the current mod revision before remapping saved stations.
             Modding.ModSaves.Fix(s);   // modded items moved to their numbers now, or removed and refunded (mods turned off)
-            DropUnknownItems(s, Database.Shared);
+            DropUnknownItems(s, db);
             Apply(s);
             Modding.ModScripts.RestoreSaved(true);   // the script mods' game.saved is this save's; "gameLoaded"
             Session.ArrivedByLoad = true;   // ModStation::setGameLoaded: the station asks no docking fine

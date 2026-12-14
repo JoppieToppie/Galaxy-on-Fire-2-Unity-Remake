@@ -207,7 +207,6 @@ namespace GoF2Remake.Modding
                     for (int i = 0; i < ps.Length; i++) lua[at + i] = usable[i] ? ToLua(args[i]) : DynValue.Nil;
 
                     var result = InvokeLua(fn, out bool ok, false, lua, out _, () => thrown != null);
-                    thrown?.Throw();
                     object answer = null;
                     if (ok)
                     {
@@ -228,6 +227,7 @@ namespace GoF2Remake.Modding
                         }
                     }
                     if (ok) { failures = 0; return answer; }
+                    thrown?.Throw();
 
                     // The function failed: the method as it was. Its own exception goes on; its own run isn't repeated.
                     if (++failures >= PatchFailures && !removed)

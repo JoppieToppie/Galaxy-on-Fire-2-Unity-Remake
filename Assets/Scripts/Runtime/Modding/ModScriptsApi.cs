@@ -24,6 +24,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.ExceptionServices;
 using GoF2Remake.Data;
 using MoonSharp.Interpreter;
 using Newtonsoft.Json.Linq;
@@ -806,19 +807,23 @@ LIMITS
                             if (removed || stopped || !ScriptAccess.OnMainThread) return Original(args);
                             bool called = false;
                             object previous = null;
+                            ExceptionDispatchInfo thrown = null;
                             var callOriginal = DynValue.NewCallback((context, supplied) =>
                             {
                                 if (original == null) return DynValue.Nil;
                                 var clr = new object[ps.Length];
                                 for (int i = 0; i < ps.Length; i++) clr[i] = ps[i].IsOut ? null : ScriptAccess.Argument(i < supplied.Count ? supplied[i] : DynValue.Nil, ps[i].ParameterType);
+                                object r;
+                                try { r = previous = Original(clr); }
+                                catch (Exception e) { thrown = ExceptionDispatchInfo.Capture(e); throw; }
                                 called = true;
-                                object r = previous = Original(clr);
                                 return r is ScriptAccess.Multi m ? DynValue.NewTuple(m.values.Select(ToLua).ToArray()) : ToLua(r);
                             }, member);
                             var lua = new DynValue[args.Length + 1];
                             lua[0] = callOriginal;
                             for (int i = 0; i < args.Length; i++) lua[i + 1] = ToLua(args[i]);
-                            var result = Call(fn, out bool ok, false, lua);
+                            var result = InvokeLua(fn, out bool ok, false, lua, out _, () => thrown != null);
+                            if (!ok) thrown?.Throw();
                             return ok ? result : called ? previous : Original(args);
                         });
                         set(mine);

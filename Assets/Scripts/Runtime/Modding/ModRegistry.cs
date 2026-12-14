@@ -63,6 +63,23 @@ namespace GoF2Remake.Modding
                             }
                         }
                     }
+                    // Keep numbers already handed to the live tables. If a repaired registry conflicts,
+                    // leave it alone until restart, when all consumers can rebuild together.
+                    if (fallback != null)
+                    {
+                        bool merged = false;
+                        foreach (var kind in fallback)
+                            foreach (var entry in kind.Value)
+                            {
+                                var entries = table[kind.Key];
+                                if (entries.TryGetValue(entry.Key, out int number) && number == entry.Value) continue;
+                                if (entries.ContainsKey(entry.Key) || entries.ContainsValue(entry.Value))
+                                    throw new InvalidDataException("number conflict for " + entry.Key);
+                                entries.Add(entry.Key, entry.Value);
+                                merged = true;
+                            }
+                        if (merged) Save();
+                    }
                 }
                 catch (Exception e)
                 {

@@ -361,9 +361,12 @@ namespace GoF2Remake.UI
         {
             if (!used) return;
             // A save made with mods that aren't on now says so too (Modding.ModSaves: their items are removed and refunded).
-            var missing = Modding.ModSaves.MissingMods(SaveGame.Preview(slot));
+            var preview = SaveGame.Preview(slot);
+            var missing = Modding.ModSaves.MissingMods(preview);
+            string warning = Modding.ModSaves.StationWarning(preview);
             string text = missing.Count == 0 ? Localization.Get(523) : Localization.Get(523) + "\n\n" + string.Format(Localization.Extra("modsMissingShort",
                 "Saved with mods that are off: {0}. Their items will be removed and refunded."), string.Join(", ", missing));
+            if (warning.Length > 0) text += "\n\n" + warning;
             ShowDialog(text, () => { if (SaveGame.Load(slot)) SceneManager.LoadScene(gameObject.scene.name); });
         }
 

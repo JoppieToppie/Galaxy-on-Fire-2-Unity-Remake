@@ -30,12 +30,14 @@ namespace GoF2Remake.UI
         void LoadSave(SaveData preview, Func<bool> load)
         {
             // A save made with mods that aren't on now: say what happens to their items first (Modding.ModSaves).
+            string warning = Modding.ModSaves.StationWarning(preview);
             var missing = Modding.ModSaves.MissingMods(preview);
-            if (missing.Count > 0)
+            if (missing.Count > 0 || warning.Length > 0)
             {
-                ShowDialog(Localization.Extra("modsMissingTitle", "Mods missing"), string.Format(Localization.Extra("modsMissingText",
+                ShowDialog(missing.Count == 0 ? Localization.Extra("stationMissingTitle", "Station unavailable") : Localization.Extra("modsMissingTitle", "Mods missing"), warning + (missing.Count == 0 ? "" :
+                    (warning.Length == 0 ? "" : "\n\n") + string.Format(Localization.Extra("modsMissingText",
                     "This game was saved with mods that aren't on: {0}.\nTheir items will be removed and refunded. Turn the mods on in Mods to keep them.\n\nLoad anyway?"),
-                    string.Join(", ", missing)), () => { if (load()) StartCoroutine(Leave("Station")); });
+                    string.Join(", ", missing))), () => { if (load()) StartCoroutine(Leave("Station")); });
                 return;
             }
             if (!load()) return;
