@@ -120,7 +120,7 @@ namespace GoF2Remake.World
 
         void StartRandomEvent()
         {
-            var ships = Ships.FindAll(EventShip);
+            var ships = Ships.FindAll(s => EventShip(s) && !s.Gone);
             if (ships.Count == 0) return;
             int id = ships[ships.Count - 1].Spec.randomEvent;   // (the newest: a debug spawn's)
             ships = ships.FindAll(x => x.Spec.randomEvent == id);
@@ -149,13 +149,18 @@ namespace GoF2Remake.World
         /// found and called at once.</summary>
         public void RestartRandomEvent()
         {
+            ResetRandomEvent();
+            StartRandomEvent();
+            if (rEvent != null) CallRandomEvent();
+        }
+
+        void ResetRandomEvent()
+        {
             if (rMarker != null) Player?.GetComponent<Navigation>()?.Targets.Remove(rMarker);
             rEvent = null; rMarker = null;
             rOver = rCalled = rJoined = rTriggered = false;
             rJoinMs = -1f; rWaveMs = rCheckMs = 0f;
             rPilots.Clear();
-            StartRandomEvent();
-            if (rEvent != null) CallRandomEvent();
         }
 
         void CallRandomEvent()

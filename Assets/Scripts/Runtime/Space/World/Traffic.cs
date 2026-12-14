@@ -448,7 +448,7 @@ namespace GoF2Remake.World
         {
             IsStoryOrbit = passive;
             if (!passive) return;
-            if (GoF2Remake.Data.NetSession.Active && rEvent != null) rOver = true;
+            if (GoF2Remake.Data.NetSession.Active && rEvent != null && !rOver) ResetRandomEvent();
             gateIncoming.Clear();
             gateReturning.Clear();
         }

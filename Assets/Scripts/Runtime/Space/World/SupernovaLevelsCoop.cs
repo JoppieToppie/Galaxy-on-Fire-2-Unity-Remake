@@ -89,7 +89,7 @@ namespace GoF2Remake.World
                         stage1.transform.SetPositionAndRotation(At(valkyrieAt), valkyrieRot);
                         stage1.SetActive(true);
                     }
-                    if (followBlastMs >= 0f && (followBlastMs += dtMs) > 6000f)
+                    if (followOpeningBlastDone && (followBlastMs += dtMs) > 6000f)
                     {
                         followBlastMs = -2000f;
                         Blast(VAt(new Vector3(-6000, 2000, -10000)), combat?.explosionMid, 5f);

@@ -171,11 +171,53 @@ namespace GoF2Remake.World
         void ReportFailure(string message) =>
             arrivalFailureNotice = arrivalFailureNotice == null ? message : arrivalFailureNotice + "\n" + message;
 
-        internal void ApplyArrivalFailure(int station, PlayerHealth arrivalHealth, bool arrivedByTravel)
+        // Apply equipment loss before any of the arrival ship's components read the mounted items.
+        internal static string PrepareArrivalEquipment(Database db, int station, bool arrivedByTravel)
+        {
+            var pending = pendingFailureArrival;
+            if (!arrivedByTravel || !pending.HasValue || pending.Value.destination != station) return null;
+            if (pending.Value.network is GameHooks.ModJumpResult outcome)
+            {
+                if (outcome.LostItem < 0) return null;
+                var item = Session.Equipment.Find(entry => entry.item == outcome.LostItem && !entry.builtIn);
+                if (item == null) return null;
+                if (item.amount > 1) item.amount--;
+                else Session.Equipment.Remove(item);
+                return GameNames.Item(outcome.LostItem);
+            }
+            var d = pending.Value.drive;
+            if (d == null || !d.hasJumpRules) return null;
+            if (d.failEquipmentLossChance > 0f && UnityEngine.Random.value < d.failEquipmentLossChance)
+            {
+                var eligible = new System.Collections.Generic.List<int>();
+                for (int i = 0; i < Session.Equipment.Count; i++)
+                {
+                    int installed = Session.Equipment[i].item;
+                    // Never select a mounted weapon, ammunition, cargo or ship component.
+                    var itemData = db.Item(installed);
+                    if (itemData != null && itemData.TypeId == 3 && !Session.Equipment[i].builtIn &&
+                        (d.failEquipmentIncludesDrive || installed != d.item))
+                        eligible.Add(i);
+                }
+                if (eligible.Count > 0)
+                {
+                    int slot = eligible[UnityEngine.Random.Range(0, eligible.Count)];
+                    var item = Session.Equipment[slot];
+                    string name = GameNames.Item(item.item);
+                    if (item.amount > 1) item.amount--;
+                    else Session.Equipment.RemoveAt(slot);
+                    return name;
+                }
+            }
+            return null;
+        }
+
+        internal void ApplyArrivalFailure(int station, PlayerHealth arrivalHealth, bool arrivedByTravel, string lostItem = null)
         {
             var pending = pendingFailureArrival;
             pendingFailureArrival = null;
             if (!pending.HasValue || pending.Value.destination != station || !arrivedByTravel) return;
+            if (lostItem != null) ReportFailure($"Misjump equipment lost: {lostItem}");
             health = arrivalHealth;
             if (health == null || health.Target == null || health.Dead) return;
             if (pending.Value.network is GameHooks.ModJumpResult outcome) ApplyNetworkFailure(outcome);
@@ -786,17 +828,6 @@ namespace GoF2Remake.World
 
         void ApplyNetworkFailure(GameHooks.ModJumpResult outcome)
         {
-            if (outcome.LostItem >= 0)
-            {
-                var item = Session.Equipment.Find(entry => entry.item == outcome.LostItem && !entry.builtIn);
-                if (item != null)
-                {
-                    if (item.amount > 1) item.amount--;
-                    else Session.Equipment.Remove(item);
-                    if (health != null && !health.Dead) health.RefreshLoadout(db, true);
-                    ReportFailure($"Misjump equipment lost: {GameNames.Item(outcome.LostItem)}");
-                }
-            }
             if (health != null && health.Target != null && !health.Dead && outcome.HullLimit > 0)
             {
                 var hp = health.Hp;
@@ -1173,29 +1204,6 @@ namespace GoF2Remake.World
             if (d == null || !d.hasJumpRules) return;
             if (health == null && ship != null) health = ship.GetComponent<PlayerHealth>();
             if (health == null || health.Target == null) return;
-            if (d.failEquipmentLossChance > 0f && UnityEngine.Random.value < d.failEquipmentLossChance)
-            {
-                var eligible = new System.Collections.Generic.List<int>();
-                for (int i = 0; i < Session.Equipment.Count; i++)
-                {
-                    int installed = Session.Equipment[i].item;
-                    // Never select a mounted weapon, ammunition, cargo or ship component.
-                    var itemData = db.Item(installed);
-                    if (itemData != null && itemData.TypeId == 3 && !Session.Equipment[i].builtIn &&
-                        (d.failEquipmentIncludesDrive || installed != d.item))
-                        eligible.Add(i);
-                }
-                if (eligible.Count > 0)
-                {
-                    int slot = eligible[UnityEngine.Random.Range(0, eligible.Count)];
-                    var item = Session.Equipment[slot];
-                    string name = GameNames.Item(item.item);
-                    if (item.amount > 1) item.amount--;
-                    else Session.Equipment.RemoveAt(slot);
-                    health.RefreshLoadout(db, true);
-                    ReportFailure($"Misjump equipment lost: {name}");
-                }
-            }
             var hp = health.Hp;
             int minimum = Mathf.CeilToInt(hp.maxHull * d.failMinimumHull);
             if (hp.maxHull > 0 && hp.hull > minimum && d.failHullDamage > 0f)

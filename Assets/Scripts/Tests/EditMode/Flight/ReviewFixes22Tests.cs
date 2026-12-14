@@ -34,6 +34,35 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void PouchStopsAtFirstProximityEvenWhenLaterShipRegisteredFirst()
+        {
+            var pouch = new GameObject("pouch");
+            var far = new GameObject("far");
+            var near = new GameObject("near");
+            try
+            {
+                far.transform.position = new Vector3(100, 27, 0);
+                near.transform.position = new Vector3(0, 27, 0);
+                far.AddComponent<Target>().isShip = true;
+                near.AddComponent<Target>().isShip = true;
+                Target.All.Add(far.GetComponent<Target>());   // OnEnable does not run in EditMode
+                Target.All.Add(near.GetComponent<Target>());
+                var item = pouch.AddComponent<Portable>();
+                var hit = typeof(Portable).GetMethod("NearShip", BindingFlags.NonPublic | BindingFlags.Instance);
+                Assert.IsTrue((bool)hit.Invoke(item, new object[] { Vector3.right * 108f }));
+                Assert.AreEqual(Vector3.zero, pouch.transform.position);
+            }
+            finally
+            {
+                Target.All.Remove(far.GetComponent<Target>());
+                Target.All.Remove(near.GetComponent<Target>());
+                Object.DestroyImmediate(pouch);
+                Object.DestroyImmediate(far);
+                Object.DestroyImmediate(near);
+            }
+        }
+
+        [Test]
         public void BurstDetectsPassBetweenSamples()
         {
             Assert.IsTrue(Portable.SegmentNearShip(new Vector3(-18, 27, 0), new Vector3(18, 27, 0),

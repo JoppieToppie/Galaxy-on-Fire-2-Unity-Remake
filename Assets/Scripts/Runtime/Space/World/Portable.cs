@@ -147,14 +147,23 @@ namespace GoF2Remake.World
 
         bool NearShip(Vector3 next)
         {
+            var start = transform.position;
+            var delta = next - start;
+            float first = float.MaxValue;
             foreach (var t in Target.All)
             {
                 if (t == null || !t.Alive || !t.isShip || t.isPlayer) continue;
-                if (!SegmentNearShip(transform.position, next, t.transform.position, BurstM, out var closest)) continue;
-                transform.position = closest;
-                return true;
+                var centre = t.transform.position;
+                if (!SegmentNearShip(start, next, centre, BurstM, out _)) continue;
+                var offset = centre - start;
+                if (offset.sqrMagnitude < BurstM * BurstM) return true;
+                float along = Vector3.Dot(offset, delta.normalized);
+                float chord = Mathf.Sqrt(Mathf.Max(0f, BurstM * BurstM - offset.sqrMagnitude + along * along));
+                first = Mathf.Min(first, Mathf.Max(0f, along - chord));
             }
-            return false;
+            if (first == float.MaxValue) return false;
+            transform.position = start + delta.normalized * first;
+            return true;
         }
 
         /// <summary>A thrown acid pouch bursts: BP_Explosion_Corrosion and its corrosion field.</summary>

@@ -167,7 +167,7 @@ namespace GoF2Remake.World
                 if (GoF2Remake.Data.NetSession.Active)
                 {
                     bool remote = ship.Target.killedByRemote && ship.Target.remoteKiller != ulong.MaxValue;
-                    ulong killer = remote ? ship.Target.remoteKiller : byPlayer ? GoF2Remake.Data.NetSession.LocalId : ulong.MaxValue;
+                    ulong killer = remote ? ship.Target.remoteKiller : (byPlayer || ship.Target.killedByPlayerAlly) ? GoF2Remake.Data.NetSession.LocalId : ulong.MaxValue;
                     SpaceHooks.PirateSightingDone?.Invoke(ship.Spec.sightingId, killer);
                     return;
                 }

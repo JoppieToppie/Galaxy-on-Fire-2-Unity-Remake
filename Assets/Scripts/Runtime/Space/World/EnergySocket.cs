@@ -52,7 +52,7 @@ namespace GoF2Remake.World
                 if (p == null || p.Socketed || p.Type == Portable.Kind.Conductor || p.Type == Portable.Kind.AcidSack || !Takes(Coil, p.Coil, (p.transform.position - transform.position).magnitude)) continue;
                 p.Seat(transform);
                 Filled = true;
-                if (body != null) body.material.color = new Color(color.r * 3f, color.g * 3f, color.b * 3f, 0.8f);
+                if (body != null) RiftHazards.SetTint(body, new Color(color.r * 3f, color.g * 3f, color.b * 3f, 0.8f));
                 if (marker != null) { Target.RadarObjects.Remove(marker); Destroy(marker); marker = null; }
                 container?.CheckUnlock();
                 return;

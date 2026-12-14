@@ -138,13 +138,21 @@ namespace GoF2Remake.Multiplayer
             ulong client = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Kill)) return;
             var from = NetSquad.Find(client);
-            if (from == null || !from.RunsOrbitActive) return;
-            int orbit = from.RunsOrbit;
+            if (from == null || !from.InSpace || from.Station < 0) return;
+            int orbit = from.Station;
+            // Traffic can report before the next periodic election. Run the same server election now.
+            if (!orbitRunners.TryGetValue(orbit, out ulong runner) || !NetGuard.InOrbit(runner, orbit))
+            {
+                runnerTimer = 0f;
+                UpdateOrbitRunners();
+            }
+            if (!from.RunsOrbitActive || from.RunsOrbit != orbit || !orbitRunners.TryGetValue(orbit, out runner) || runner != client) return;
+            // A pilot may dock or jump while the runner's report is in flight.
+            var who = killer != ulong.MaxValue && NetworkManager.ConnectedClients.ContainsKey(killer) ? NetSquad.Find(killer) : null;
+            if (who != null && !who.PirateKillIn(orbit)) return;
             int bounty = PirateReports.ServerDone(id, station => station == orbit && NetGuard.InOrbit(client, station), SetPirateBoard);
-            if (bounty <= 0 || killer == ulong.MaxValue || !NetworkManager.ConnectedClients.ContainsKey(killer)
-                || !NetGuard.InOrbit(killer, orbit)) return;
+            if (bounty <= 0) return;
             var team = new List<ulong>();
-            var who = NetPlayer.All.Find(p => p != null && p.IsSpawned && p.OwnerClientId == killer);
             // Resolve the report even when a pirate kills it, but do not pay that bounty.
             if (who == null || NetFactions.PirateHunter(who)) return;
             if (who.SquadId != 0)

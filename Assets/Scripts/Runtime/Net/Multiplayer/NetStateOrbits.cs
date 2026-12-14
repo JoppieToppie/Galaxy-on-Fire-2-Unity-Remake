@@ -23,7 +23,9 @@ namespace GoF2Remake.Multiplayer
             var here = new Dictionary<int, List<NetPlayer>>();
             foreach (var p in NetPlayer.All)
             {
-                if (p == null || !p.IsSpawned || !p.InSpace || p.Station < 0) continue;
+                if (p == null || !p.IsSpawned) continue;
+                p.ObservePirateOrbit();
+                if (!p.InSpace || p.Station < 0) continue;
                 if (!here.TryGetValue(p.Station, out var list)) here[p.Station] = list = new List<NetPlayer>();
                 list.Add(p);
             }

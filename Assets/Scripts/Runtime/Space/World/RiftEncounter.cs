@@ -204,6 +204,7 @@ namespace GoF2Remake.World
                 {
                     if (e == null || e.Gone || !e.Target.Alive) continue;
                     e.shootingEnabled = false;
+                    e.RetireRole();
                     e.Target.untargetable = true;
                     departing.Add(e);
                 }

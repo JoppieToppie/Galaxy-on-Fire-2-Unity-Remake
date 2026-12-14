@@ -274,11 +274,11 @@ namespace GoF2Remake.Flight
 
         /// <summary>Deals a hit passed on from a weak spot (or its bonus): through damageFactor, not directFactor.</summary>
         public void PassOn(float amount, bool byNpc = false, Vector3 hitVector = default, float shieldFactor = 1f, DamageType damageType = DamageType.None,
-                           ulong sourceObjectId = 0, uint shotId = 0)
+                           ulong sourceObjectId = 0, uint shotId = 0, bool playerAlly = false)
         {
             bool was = PassingOn;
             PassingOn = true;
-            try { Damage(amount, byNpc, hitVector, shieldFactor, damageType, sourceObjectId, shotId); }
+            try { Damage(amount, byNpc, hitVector, shieldFactor, damageType, sourceObjectId, shotId, playerAlly); }
             finally { PassingOn = was; }
         }
         [Tooltip("Local-space hit boxes (metres) instead of the cube (big ships).")]
@@ -295,6 +295,7 @@ namespace GoF2Remake.Flight
         [NonSerialized] public Hitpoints hitpoints;
         /// <summary>Player+0x44: the killing hit came from an NPC gun (no kill credit, no standing change).</summary>
         [NonSerialized] public bool killedByNpc;
+        [NonSerialized] public bool killedByPlayerAlly;
         /// <summary>Player+0xc4: the last hit's vector (the bullet velocity).</summary>
         [NonSerialized] public Vector3 lastHitVector;
         /// <summary>Player::damage's weapon argument: the item of the player weapon that hit last (-1 = none / an NPC).</summary>
@@ -353,7 +354,7 @@ namespace GoF2Remake.Flight
         /// <summary>Player::damage: 'byNpc' = an NPC gun fired it (friendGun); 'hitVector' = the bullet velocity;
         /// 'shieldFactor' = the weapon's x on the shield (remake, Flight.Gun.ShieldFactor; Hitpoints.Damage).</summary>
         public void Damage(float amount, bool byNpc = false, Vector3 hitVector = default, float shieldFactor = 1f,
-                           DamageType damageType = DamageType.None, ulong sourceObjectId = 0, uint shotId = 0)
+                           DamageType damageType = DamageType.None, ulong sourceObjectId = 0, uint shotId = 0, bool playerAlly = false)
         {
             if (!Alive || invulnerable || phased) return;
             if (isPlayer && Data.Cheats.GodMode) return;   // remake: the Debug panel's god mode
@@ -374,7 +375,7 @@ namespace GoF2Remake.Flight
                 int previousWeapon = byNpc ? forwardTo.lastNpcWeapon : forwardTo.lastPlayerWeapon;
                 if (byNpc) forwardTo.lastNpcWeapon = lastNpcWeapon;
                 else forwardTo.lastPlayerWeapon = lastPlayerWeapon;
-                forwardTo.PassOn(Mathf.Min(amount * damageFactor, hitpoints != null ? hitpoints.Combined : hp) * forwardFactor, byNpc, hitVector, shieldFactor, damageType, sourceObjectId, shotId);   // a shot down shot's part hit counts for nothing too
+                forwardTo.PassOn(Mathf.Min(amount * damageFactor, hitpoints != null ? hitpoints.Combined : hp) * forwardFactor, byNpc, hitVector, shieldFactor, damageType, sourceObjectId, shotId, playerAlly);   // a shot down shot's part hit counts for nothing too
                 if (byNpc) forwardTo.lastNpcWeapon = previousWeapon;
                 else forwardTo.lastPlayerWeapon = previousWeapon;
             }
@@ -403,7 +404,7 @@ namespace GoF2Remake.Flight
             DamageMount(dmg);
             Damaged?.Invoke(this, dmg, byNpc);
             if (dead && SaveFromDeath != null && SaveFromDeath()) dead = false;   // the player's emergency system
-            if (dead) { killedByNpc = byNpc; Die(true); }
+            if (dead) { killedByNpc = byNpc; killedByPlayerAlly = playerAlly; Die(true); }
         }
 
         /// <summary>Destroys it with its explosion and sound (a mined asteroid: PlayerEgo::stopMining sets HP to -1 and clears
@@ -663,7 +664,7 @@ namespace GoF2Remake.Flight
                 hp = maxHp = hitpoints.maxHull;
             }
             else hp = maxHp;
-            killedByNpc = false;
+            killedByNpc = killedByPlayerAlly = false;
             killedByRemote = false;
             remoteKiller = ulong.MaxValue;
             crate = null;

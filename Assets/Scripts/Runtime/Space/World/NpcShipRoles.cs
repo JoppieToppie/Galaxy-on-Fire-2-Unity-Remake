@@ -134,6 +134,12 @@ namespace GoF2Remake.World
             return ship != null && ship.Race == Race && ship.Current == State.Fly;
         }
 
+        internal void RetireRole()
+        {
+            TeardownRole();
+            Role = NpcRoles.Role.None;
+        }
+
         void UpdateRole(float dtMs)
         {
             if (Role == NpcRoles.Role.LootDrone) { if (Target.Alive) UpdateLootDrone(dtMs); return; }

@@ -42,7 +42,7 @@ namespace GoF2Remake.World
             if (body != null)
             {
                 float a = Mathf.Min(1f, ageMs / FadeMs, (spec.lifeMs - ageMs) / FadeMs);
-                body.material.color = new Color(Look.r, Look.g, Look.b, Look.a * a);
+                RiftHazards.SetTint(body, new Color(Look.r, Look.g, Look.b, Look.a * a));
             }
             var p = RiftHazards.Player(level);
             float r = spec.cloudRadius * M;

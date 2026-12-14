@@ -149,7 +149,7 @@ namespace GoF2Remake.World
                     if (on[i] && n.hum == null) n.hum = PuzzleSounds.Loop("conductor", n.t.gameObject);
                     else if (n.hum != null && on[i] != n.hum.isPlaying) { if (on[i]) n.hum.Play(); else n.hum.Stop(); }
                 }
-                if (n.body != null && !n.source && n.portable == null) n.body.material.color = on[i] && (!n.receiver || n.chargeS >= ConductorGraph.ChargeS) ? Lit : Dark;
+                if (n.body != null && !n.source && n.portable == null) RiftHazards.SetTint(n.body, on[i] && (!n.receiver || n.chargeS >= ConductorGraph.ChargeS) ? Lit : Dark);
                 if (n.beam != null)
                 {
                     bool show = on[i] && feeder[i] >= 0;

@@ -454,7 +454,7 @@ namespace GoF2Remake.World
                 level.Navigation?.RemoveDockingTarget(t);
                 Object.Destroy(t.gameObject);
             }
-            level.Traffic?.ConnectPlayers();
+            level.Traffic?.ConnectPlayers(level.Campaign?.PlayerExemptRace ?? -99);
             foreach (var s in level.Player.GetComponentsInChildren<Transform>(true))
                 if (s != null && s.name.StartsWith(SceneryPrefix)) Object.Destroy(s.gameObject);
             foreach (var m in level.Player.GetComponents<PlayerCapitalMissiles>()) Object.Destroy(m);
@@ -584,7 +584,7 @@ namespace GoF2Remake.World
                         Place(go.transform, pos, rot);
                     }
             }
-            level.Traffic.ConnectPlayers();   // the turrets' target lists (every other race's ship)
+            level.Traffic.ConnectPlayers(level.Campaign?.PlayerExemptRace ?? -99);   // the turrets' target lists (every other race's ship)
             if (hull.missileItem >= 0) PlayerCapitalMissiles.Attach(level, hull.missileItem, launchers);
         }
     }

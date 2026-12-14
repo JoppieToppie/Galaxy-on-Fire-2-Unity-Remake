@@ -13,6 +13,15 @@ namespace GoF2Remake.World
     public static class RiftHazards
     {
         static Material look;
+        static MaterialPropertyBlock tint;
+
+        internal static void SetTint(Renderer renderer, Color color)
+        {
+            tint ??= new MaterialPropertyBlock();
+            renderer.GetPropertyBlock(tint);
+            tint.SetColor(renderer.sharedMaterial.HasProperty("_BaseColor") ? "_BaseColor" : "_Color", color);
+            renderer.SetPropertyBlock(tint);
+        }
 
         /// <summary>A see-through sphere of 'radius' metres in 'color' under 'parent' (no collider).</summary>
         public static GameObject Sphere(Transform parent, Vector3 at, float radius, Color color, string name)
@@ -32,9 +41,7 @@ namespace GoF2Remake.World
             if (look != null)
             {
                 r.sharedMaterial = look;
-                var props = new MaterialPropertyBlock();
-                props.SetColor(look.HasProperty("_BaseColor") ? "_BaseColor" : "_Color", color);
-                r.SetPropertyBlock(props);
+                SetTint(r, color);
             }
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             r.receiveShadows = false;
