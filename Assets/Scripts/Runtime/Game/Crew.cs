@@ -210,7 +210,9 @@ namespace GoF2Remake.Data
             int cap = Rules.capAtPlayerRank ? Mathf.Min(MaximumLevel, Mathf.Max(1, Session.Rank)) : MaximumLevel;
             float max = cap >= Session.MaxRank ? Session.RankStartXp(Session.MaxRank) : Session.RankStartXp(cap + 1) - 0.01f;
             int before = m.Level;
-            m.xp = Mathf.Max(m.xp, Mathf.Min(max, m.xp + amount));
+            double total = m.xp + m.xpRemainder + amount;
+            m.xp = Mathf.Max(m.xp, (float)Math.Min(max, total));
+            m.xpRemainder = total >= max ? 0 : total - m.xp;
             int after = m.Level;
             for (int l = before + 1; l <= after; l++) GainLevel(m, l);
             if (after > before) Modding.ModScripts.Raise("crewLevelUp", m, after);
@@ -373,6 +375,7 @@ namespace GoF2Remake.Data
         {
             var stock = Session.RecentStations.Find(s => s.station == station);
             if (m == null || stock == null || HoldLoad(m) <= 0) return (0, 0, false);
+            if (KaamoClub.StorageAt(station)) stock.items = station == Valkyrie.Station ? Session.ValkyrieItems : Session.KaamoItems;
             var partner = CargoPartner;
             long before = Session.Credits;
             int units = 0;
@@ -595,12 +598,14 @@ namespace GoF2Remake.Data
         // put there and the player's own waits in Editing (the hold stays the player's: gear moves between it and theirs).
 
         /// <summary>The player's own ship while a crew ship is edited, null otherwise.</summary>
+        static int savedSecondary;
         public static ParkedShip Editing { get; private set; }
         public static CrewMember EditingMember { get; private set; }
 
         public static void BeginEdit(Database db, CrewMember m)
         {
             if (Editing != null) EndEdit();
+            savedSecondary = Session.SelectedSecondary;
             Editing = new ParkedShip
             {
                 ship = Session.ShipIndex, equipment = Session.Equipment, mods = Session.ShipMods,
@@ -632,7 +637,7 @@ namespace GoF2Remake.Data
             Session.PlayerHull = p.hull;
             Session.PlayerArmor = p.armor;
             Session.PlayerShield = p.shield;
-            Session.SelectedSecondary = -1;
+            Session.SelectedSecondary = savedSecondary;
             Editing = null;
             EditingMember = null;
         }

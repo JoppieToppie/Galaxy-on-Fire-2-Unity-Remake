@@ -394,7 +394,7 @@ namespace GoF2Remake.Flight
                 int left = Mathf.Min(Story.CargoOf(campaign.goodsItem), campaign.goodsAmount - campaign.value);
                 Tick(dtMs, OreMs, left, Localization.Get(3205), () =>
                 {
-                    Shop.RemoveFromCargo(campaign.goodsItem, 1);
+                    Shop.RemoveFromCargo(campaign.goodsItem, 1); Career.Removed(campaign.goodsItem, 1);
                     campaign.value++;
                 });
             }
@@ -407,7 +407,7 @@ namespace GoF2Remake.Flight
                 int left = Mathf.Min(Story.CargoOf(m.good), m.amount - m.status);
                 Tick(dtMs, OreMs, left, Localization.Get(3205), () =>
                 {
-                    Shop.RemoveFromCargo(m.good, 1);
+                    Shop.RemoveFromCargo(m.good, 1); Career.Removed(m.good, 1);
                     m.status++;
                     GoF2Remake.World.SpaceHooks.MissionStatus(m, 1);   // multiplayer: the squad's delivered ore
                 });

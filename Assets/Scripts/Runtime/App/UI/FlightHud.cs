@@ -531,7 +531,7 @@ namespace GoF2Remake.UI
             factionConflictCounts.text = $"{Standing.RaceName(status.defender)} {d}/{status.shipsPerSide}  |  {a}/{status.shipsPerSide} {Standing.RaceName(status.attacker)}";
             factionDefenderBar.style.width = Length.Percent(50f * d / Mathf.Max(1, status.shipsPerSide));
             factionAttackerBar.style.width = Length.Percent(50f * a / Mathf.Max(1, status.shipsPerSide));
-            long remaining = status.Remaining(NpcFactionWar.Now);
+            long remaining = status.Remaining(NpcFactionWar.StatusNow);
             string lead = d == a ? "Even" : Standing.RaceName(d > a ? status.defender : status.attacker) + " leads";
             factionConflictState.text = $"{lead}  |  {(status.Paused ? "Timer paused" : $"{remaining / 60}:{remaining % 60:00}")}";
         }

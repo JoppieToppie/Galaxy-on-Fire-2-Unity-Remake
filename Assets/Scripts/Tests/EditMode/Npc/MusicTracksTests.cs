@@ -64,7 +64,7 @@ namespace GoF2Remake.Tests
             Assert.AreEqual(C.Calm, Pick(2, playing: C.Calm, on: noLow));
             Assert.AreEqual(C.Medium, Pick(3, playing: C.Calm, on: noLow), "the other battle tracks still play");
             Assert.AreEqual(C.Medium, Pick(1, playing: C.Medium, on: noLow), "and are kept as before");
-            Assert.AreEqual(C.Calm, Pick(1, playing: C.Medium, on: AllBut(C.BattleMedium)), "a playing track turned off gives way");
+            Assert.AreEqual(C.Low, Pick(1, playing: C.Medium, on: AllBut(C.BattleMedium)), "a disabled track gives way to the enabled track for one hostile");
             var noBattle = AllBut(C.BattleLow, C.BattleMedium, C.BattleFull);
             for (int n = 1; n <= 8; n++) Assert.AreEqual(C.Calm, Pick(n, on: noBattle), n + " hostiles");
             Assert.AreEqual(C.Calm, Pick(0, fleet: true, on: noBattle), "nor a fleet battle");

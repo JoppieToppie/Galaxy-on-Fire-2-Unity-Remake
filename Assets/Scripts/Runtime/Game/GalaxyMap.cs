@@ -58,10 +58,6 @@ namespace GoF2Remake.Data
             if (Session.CompletedWorld)
                 foreach (int s in Story.RevealedSystems)
                     if (s < Session.SystemVisible.Length) Session.SystemVisible[s] = true;
-            // Remake mods: a mod campaign with its own galaxy hides every other system (Modding.ModCampaigns).
-            if (Modding.ModCampaigns.ModGalaxy)
-                foreach (var s in db.Systems)
-                    if (s.index < Session.SystemVisible.Length && !Modding.ModCampaigns.SystemAllowed(s.index)) Session.SystemVisible[s.index] = false;
             return Effective(Session.SystemVisible);
         }
 
@@ -85,14 +81,16 @@ namespace GoF2Remake.Data
         /// frame it, also on games with no mod installed any more.</summary>
         static bool[] Effective(bool[] revealed)
         {
+            bool modGalaxy = Modding.ModCampaigns.ModGalaxy;
             bool missing = false;
             for (int i = 0; i < revealed.Length && !missing; i++) missing = revealed[i] && Modding.ModWorld.IsMissingSystem(i);
-            if (Session.SystemShown.Count == 0 && !Modding.ModUnlocks.AnySystemConditions && !missing) return revealed;
+            if (Session.SystemShown.Count == 0 && !Modding.ModUnlocks.AnySystemConditions && !missing && !modGalaxy) return revealed;
             if (effective == null || effective.Length != revealed.Length) effective = new bool[revealed.Length];
             System.Array.Copy(revealed, effective, revealed.Length);
             for (int i = 0; i < effective.Length; i++)
             {
                 if (Forced(i) is bool shown) effective[i] = shown;
+                if (modGalaxy && !Modding.ModCampaigns.SystemAllowed(i)) effective[i] = false;
                 if (missing && Modding.ModWorld.IsMissingSystem(i)) effective[i] = false;
             }
             return effective;

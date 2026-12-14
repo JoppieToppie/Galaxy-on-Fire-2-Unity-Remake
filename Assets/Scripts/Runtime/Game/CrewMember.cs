@@ -17,6 +17,7 @@ namespace GoF2Remake.Data
         public int[] portrait = new int[5];
         /// <summary>Experience on the player's own scale (Session.RankStartXp): the level follows it.</summary>
         public float xp;
+        [NonSerialized] internal double xpRemainder;
         /// <summary>Skills 1..10 (Crew.SkillCap): gunnery = their guns' share of the item's damage, piloting = a tougher hull
         /// (fewer hits), nerve = breaking off to mend before it is too late.</summary>
         public int gunnery = 1, piloting = 1, nerve = 1;

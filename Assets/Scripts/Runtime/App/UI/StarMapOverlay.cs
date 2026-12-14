@@ -133,7 +133,7 @@ namespace GoF2Remake.UI
             string attacker = GoF2Remake.Flight.Standing.RaceName(battle.attacker);
             string defender = GoF2Remake.Flight.Standing.RaceName(battle.defender);
             it.warCount.text = $"{attacker} (ATK) {battle.AttackersAlive}/{battle.shipsPerSide}  ·  {defender} (DEF) {battle.DefendersAlive}/{battle.shipsPerSide}";
-            long remaining = battle.Remaining(NpcFactionWar.Now);
+            long remaining = battle.Remaining(NpcFactionWar.StatusNow);
             string clock = $"{remaining / 60:00}:{remaining % 60:00}";
             it.warTime.text = battle.Paused ? $"AUTO RESOLUTION PAUSED  ·  {clock}" :
                 $"AUTO RESOLUTION  ·  {clock}";

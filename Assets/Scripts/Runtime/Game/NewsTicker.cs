@@ -38,6 +38,7 @@ namespace GoF2Remake.Data
         public const string Separator = "    +++    ";
         static List<TickerItem> items;
         static float lastFlagTime = -1e9f;
+        internal static void ResetCooldown() => lastFlagTime = -1e9f;
 
         [Serializable] class Wrapper { public List<TickerItem> list; }
 
@@ -84,7 +85,7 @@ namespace GoF2Remake.Data
                 if (it.index == 13 && system > 21) continue;
                 if (it.flag)
                 {
-                    if (Session.PlaySeconds - lastFlagTime < 600f) continue;   // Status+0x160 / +0x170: once per 10 minutes
+                    if (Session.PlaySeconds >= lastFlagTime && Session.PlaySeconds - lastFlagTime < 600f) continue;   // Status+0x160 / +0x170: once per 10 minutes
                     lastFlagTime = Session.PlaySeconds;
                 }
                 picked.Add(it);

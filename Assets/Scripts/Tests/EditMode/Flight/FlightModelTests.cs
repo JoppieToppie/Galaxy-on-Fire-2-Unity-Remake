@@ -405,9 +405,10 @@ namespace GoF2Remake.Tests
         {
             var m = Model(120f);
             m.AddCollisionPush(2f);
-            Assert.AreEqual(20f, Fly(m, Vector2.zero, 10f).sidePushUnits, 1e-4f);
-            Assert.AreEqual(14f, Fly(m, Vector2.zero, 10f).sidePushUnits, 1e-4f);
-            for (int i = 0; i < 30; i++) Fly(m, Vector2.zero, 10f);   // 2 * 0.7^n drops below 0.01
+            const float frame = OriginalFrame.Ms;
+            Assert.AreEqual(2f * frame, Fly(m, Vector2.zero, frame).sidePushUnits, 1e-4f);
+            Assert.AreEqual(1.4f * frame, Fly(m, Vector2.zero, frame).sidePushUnits, 1e-4f);
+            for (int i = 0; i < 30; i++) Fly(m, Vector2.zero, frame);   // 2 * 0.7^n drops below 0.01
             Assert.AreEqual(0f, Fly(m, Vector2.zero, 10f).sidePushUnits);
         }
 

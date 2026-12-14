@@ -72,7 +72,7 @@ namespace GoF2Remake.Data
                 int at = Stock.items.FindIndex(s => s.item > item);
                 Stock.items.Insert(at < 0 ? Stock.items.Count : at, new ItemStack(item, 1));   // the stock stays in index order
             }
-            if (!Storage) Shared(item, 1, 0);   // multiplayer: the shared stock
+            if (!Storage) Shared(item, 1, salePrice);   // multiplayer: the shared stock
             if (!Storage)
             {
                 int got = salePrice;
@@ -228,7 +228,7 @@ namespace GoF2Remake.Data
         }
 
 
-        static void RestoreIntegratedItem(Database db, ItemStack replacement)
+        internal static void RestoreIntegratedItem(Database db, ItemStack replacement)
         {
             if (replacement.builtIn) return;
             var original = IntegratedItemDefault(db, Session.ShipIndex, replacement);
@@ -401,6 +401,7 @@ namespace GoF2Remake.Data
             var result = new List<int>();
             for (int slot = 1; slot <= capacity; slot++)
                 if (Modding.ShipClassRules.SecondarySlotFits(db.Item(item), ship, slot) &&
+                    SlotAccepts(db, Session.ShipIndex, Session.Equipment, 1, slot - 1, item) &&
                     (!occupied.TryGetValue(slot, out var stack) || stack.item == item)) result.Add(slot);
             return result.ToArray();
         }

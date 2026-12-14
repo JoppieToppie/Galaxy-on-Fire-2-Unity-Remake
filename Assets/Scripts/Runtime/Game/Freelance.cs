@@ -136,7 +136,7 @@ namespace GoF2Remake.Data
             {
                 int n = 0;
                 foreach (var s in Session.Cargo) if (s.item == item) n += s.amount;
-                Shop.RemoveFromCargo(item, n);
+                Shop.RemoveFromCargo(item, n); Career.Removed(item, n);
                 Session.Unsaleable.Remove(item);
             }
         }
@@ -285,12 +285,12 @@ namespace GoF2Remake.Data
             switch (m.type)
             {
                 case MissionType.Purchase:
-                    Shop.RemoveFromCargo(m.good, m.amount);
+                    Shop.RemoveFromCargo(m.good, m.amount); Career.Removed(m.good, m.amount);
                     if (m.dynamicPurchase && !NetSession.Active) StockMissionDelivery(m.target, m.good, m.amount);
                     break;
                 case MissionType.Passenger: Session.PassengersDelivered += m.status == -1 ? 0 : Session.Passengers; break;
                 case MissionType.Courier: Session.ContainersDelivered += m.amount; break;
-                case MissionType.StolenGoods: Shop.RemoveFromCargo(Documents, 1); break;
+                case MissionType.StolenGoods: Shop.RemoveFromCargo(Documents, 1); Career.Removed(Documents, 1); break;
             }
             if (m.activityResponse != null && !NetSession.Active) GameHooks.LocalActivityResponseEnded?.Invoke(m, true);
             int pay = m.Total;

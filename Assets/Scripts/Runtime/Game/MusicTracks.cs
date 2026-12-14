@@ -81,7 +81,7 @@ namespace GoF2Remake.Data
             int allowed = Allowed(cat, count, voidBattle, on);
             // A battle track that plays is kept until the orbit is calm (the 0xe071 set: 136, 140-142, 149-151), also when
             // the track the ship count picks now is off; only an uncovered criminal switches to 151 (with 151 on).
-            if (cat > Calm && playing > Calm && allowed != WantedCategory) allowed = playing;
+            if (cat > Calm && playing > Calm && allowed != WantedCategory && on(Track(playing, voidBattle))) allowed = playing;
             // A playing track turned off meanwhile gives way too.
             return Allowed(allowed, count, voidBattle, on);
         }

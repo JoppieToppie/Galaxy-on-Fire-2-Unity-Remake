@@ -20,7 +20,9 @@ namespace GoF2Remake.Data
             var mounts = db.MountsOf(ship, type);
             if (mounts.Count == 0) return true;
             int builtIn = 0;
-            if (equipment != null) foreach (var e in equipment) if (e != null && e.builtIn && TypeOfItem(db, e.item) == type) builtIn++;
+            if (equipment != null) foreach (var e in equipment)
+                if (e != null && TypeOfItem(db, e.item) == type && (e.builtIn || IntegratedItemDefault(db, ship, e) != null)
+                    && !TakesSlot(db, e)) builtIn++;
             return mounts[(builtIn + place) % mounts.Count].Accepts(item);
         }
         bool Takes(int type, int place, int item) => SlotAccepts(db, Session.ShipIndex, Session.Equipment, type, place, item);
@@ -71,12 +73,15 @@ namespace GoF2Remake.Data
                 var stacks = Session.Equipment.Where(e => HasSlot(db, e) && TypeOfItem(db, e.item) == type).OrderBy(e => e.slot).ToList();
                 foreach (var e in stacks.ToList())
                 {
-                    if (SlotAccepts(db, Session.ShipIndex, Session.Equipment, type, e.slot - 1, e.item)) continue;
+                    bool Fits(int place) => place >= 0 && place < count &&
+                        (type != 1 || Modding.ShipClassRules.SecondarySlotFits(db.Item(e.item), db.Ship(Session.ShipIndex), place + 1)) &&
+                        SlotAccepts(db, Session.ShipIndex, Session.Equipment, type, place, e.item);
+                    if (Fits(e.slot - 1)) continue;
                     int free = -1;
                     for (int p = 0; p < count && free < 0; p++)
-                        if (!stacks.Exists(x => x.slot == p + 1) && SlotAccepts(db, Session.ShipIndex, Session.Equipment, type, p, e.item)) free = p;
+                        if (!stacks.Exists(x => x.slot == p + 1) && Fits(p)) free = p;
                     if (free >= 0) { e.slot = free + 1; continue; }
-                    if (!IsSaleable(e.item)) continue;
+                    if (e.builtIn || !IsSaleable(e.item)) continue;
                     stacks.Remove(e);
                     Session.Equipment.Remove(e);
                     int n = UnitsOf(db, e);
@@ -101,20 +106,21 @@ namespace GoF2Remake.Data
             {
                 int n = equipment?.Count ?? 0;
                 bool changed = !ReferenceEquals(lastDb, db) || !ReferenceEquals(lastList, equipment)
-                            || lastShip != Session.ShipIndex || values.Count != n * 4;
+                            || lastShip != Session.ShipIndex || values.Count != n * 5;
                 lastDb = db;
                 lastList = equipment;
                 lastShip = Session.ShipIndex;
-                if (values.Count != n * 4)
+                if (values.Count != n * 5)
                 {
                     values.Clear();
-                    for (int i = 0; i < n * 4; i++) values.Add(int.MinValue);
+                    for (int i = 0; i < n * 5; i++) values.Add(int.MinValue);
                 }
                 for (int i = 0; i < n; i++)
                 {
                     var e = equipment[i];
-                    changed |= Set(i * 4, e == null ? 1 : 0) | Set(i * 4 + 1, e?.item ?? 0)
-                             | Set(i * 4 + 2, e != null && e.builtIn ? 1 : 0) | Set(i * 4 + 3, e?.slot ?? 0);
+                    changed |= Set(i * 5, e == null ? 1 : 0) | Set(i * 5 + 1, e?.item ?? 0)
+                             | Set(i * 5 + 2, e != null && e.builtIn ? 1 : 0) | Set(i * 5 + 3, e?.slot ?? 0)
+                             | Set(i * 5 + 4, e?.integratedMount ?? 0);
                 }
                 return changed;
             }

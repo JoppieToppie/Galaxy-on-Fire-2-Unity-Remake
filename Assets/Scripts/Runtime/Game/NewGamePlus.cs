@@ -64,9 +64,9 @@ namespace GoF2Remake.Data
                 if (list == null) return;
                 foreach (var st in list)
                 {
-                    if (st == null || st.amount <= 0 || story.Contains(st.item)) continue;
+                    if (st == null || st.builtIn || st.amount <= 0 || story.Contains(st.item)) continue;
                     var have = items.Find(x => x.item == st.item);
-                    if (have != null) have.amount += st.amount; else items.Add(new ItemStack(st.item, st.amount));
+                    if (have != null) have.amount = (int)Math.Min(int.MaxValue, (long)have.amount + st.amount); else items.Add(new ItemStack(st.item, st.amount));
                 }
             }
             AddAll(old.kaamoItems);
@@ -74,8 +74,13 @@ namespace GoF2Remake.Data
             AddAll(old.cargo);
             var ships = new List<StoredShip>();
             if (old.kaamoShips != null) foreach (var k in old.kaamoShips) if (k != null && !ships.Exists(x => x.ship == k.ship)) ships.Add(k);
-            if (old.ship >= 0 && !ships.Exists(x => x.ship == old.ship))
-                ships.Add(new StoredShip(old.ship, Math.Max(0, Shop.RaceOfShip(old.ship)), new List<int>(old.shipMods ?? new List<int>())));
+            if (old.ship >= 0)
+            {
+                int at = ships.FindIndex(x => x.ship == old.ship);
+                if (at < 0) ships.Add(new StoredShip(old.ship, Math.Max(0, Shop.RaceOfShip(old.ship)), old.shipMods));
+                else if ((old.shipMods?.Count ?? 0) > (ships[at].mods?.Count ?? 0))
+                    ships[at] = new StoredShip(old.ship, ships[at].race, old.shipMods, ships[at].equipment);
+            }
             Session.KaamoState = 3;
             Session.KaamoVip = old.kaamoVip;   // remake: the VIP Card stays with the club
             Session.KaamoItems = items;

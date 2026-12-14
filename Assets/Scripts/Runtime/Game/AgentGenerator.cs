@@ -491,19 +491,15 @@ namespace GoF2Remake.Data
         static int PickType(int agentRace)
         {
             var used = Session.UsedMissionTypes;
-            int t = 0;
-            // Multiplayer sessions also roll 15 Ore Mining (the original's generator stops at 14, freelance_missions.md 2.3;
-            // Level::createMission supports it); outside the used-types rotation.
-            bool session = NetSession.Active;
-            for (int i = 0; i < 1000; i++)
-            {
-                t = R(session ? 16 : 15);
-                if (t == MissionType.OreMining) break;
-                if (t == MissionType.Purchase || (t == MissionType.Intercept && agentRace > 3)) continue;
-                if (!used[t]) { used[t] = true; break; }
-                int n = 0; foreach (bool u in used) if (u) n++;
-                if (n >= 14) Array.Clear(used, 0, used.Length);
-            }
+            var eligible = new List<int>();
+            for (int type = 0; type < 15; type++)
+                if (type != MissionType.Purchase && (type != MissionType.Intercept || agentRace <= 3)) eligible.Add(type);
+            if (eligible.TrueForAll(type => used[type])) Array.Clear(used, 0, used.Length);
+            eligible.RemoveAll(type => used[type]);
+            // Ore mining is always available in multiplayer, outside the rotation.
+            if (NetSession.Active) eligible.Add(MissionType.OreMining);
+            int t = eligible[R(eligible.Count)];
+            if (t != MissionType.OreMining) used[t] = true;
             if (Session.CampaignMission < 16) t = EarlyTypes[R(5)];
             return t;
         }

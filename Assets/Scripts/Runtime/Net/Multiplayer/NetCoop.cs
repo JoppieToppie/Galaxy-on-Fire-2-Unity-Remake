@@ -143,6 +143,7 @@ namespace GoF2Remake.Multiplayer
             if (hostSlot < 0) return true;
             var save = SaveGame.Preview(hostSlot);
             if (save != null) Modding.ModSaves.Fix(save);
+            CoopCampaign.ConvertHostSlot(save);
             string json = save != null ? JsonUtility.ToJson(save, false) : null;
             string problem = "?";
             if (json == null || !SaveGame.TryParse(json, NetGame.Db, out _, out problem))

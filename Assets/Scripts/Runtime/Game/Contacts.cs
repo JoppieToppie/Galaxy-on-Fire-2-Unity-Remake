@@ -182,8 +182,13 @@ namespace GoF2Remake.Data
             var free = pool.Where(p => !board.Any(e => e.Key == p.Key) && p.Key != last && !gone.Contains(p.Key)).ToList();
             if (free.Count == 0) free = pool.Where(p => !board.Any(e => e.Key == p.Key) && p.Key != last).ToList();
             if (free.Count == 0 && board.Count == 0) free = pool.Where(p => !board.Any(e => e.Key == p.Key)).ToList();   // only the last one left
-            while (board.Count < BoardSize(id) && free.Count > 0)
+            while (board.Count < BoardSize(id))
             {
+                if (free.Count == 0)
+                {
+                    free = pool.Where(p => p.Key != last && !board.Any(e => e.Key == p.Key)).ToList();
+                    if (free.Count == 0) break;
+                }
                 int total = free.Sum(p => 1 + p.Value * 2), r = rng.Next(total), pick = 0;
                 for (int i = 0; i < free.Count; i++) { r -= 1 + free[i].Value * 2; if (r < 0) { pick = i; break; } }
                 double minutes = BoardMinMinutes + rng.NextDouble() * (BoardMaxMinutes - BoardMinMinutes);

@@ -45,6 +45,7 @@ namespace GoF2Remake.Data
         public static void ResetLocal() { local = null; localJson = null; }
 
         public static long Now => DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        public static long StatusNow => NetSession.Active ? (long)NetSession.UtcSeconds : Now;
         public static void SetNetworkCampaign(Campaign campaign) => NetworkCampaign = campaign;
         public static void SaveLocal() => Session.NpcFactionWarJson = localJson = LocalCampaign.Snapshot();
 
@@ -54,7 +55,7 @@ namespace GoF2Remake.Data
             if (NetSession.Active || !ModNpcFactionWar.Enabled || db == null) return;
             var campaign = LocalCampaign;
             bool changed = false;
-            while (campaign.RewardAt(LocalRewardAccount, orbit) is VictoryReward reward)
+            foreach (var reward in campaign.RewardsAt(LocalRewardAccount, orbit))
             {
                 if (Session.FactionWarRewardReceipts.Contains(reward.id))
                 {
@@ -77,7 +78,7 @@ namespace GoF2Remake.Data
                 if (!valid || quantity > Math.Max(0, Shop.FreeCargo(db)))
                 {
                     Debug.Log($"NPC faction war: local reward at {orbit} awaits valid loot and cargo room.");
-                    break;
+                    continue;
                 }
                 foreach (var row in loot) Shop.AddToCargo(row.Key, row.Value);
                 Session.AddCredits(reward.credits);
@@ -100,7 +101,7 @@ namespace GoF2Remake.Data
         public static bool TryGetBattleStatus(int system, int orbit, out BattleStatus status)
         {
             status = default;
-            return Visible?.TryGetStatus(system, orbit, Now, out status) == true;
+            return Visible?.TryGetStatus(system, orbit, StatusNow, out status) == true;
         }
 
         // A compact server snapshot for the map. A negative pausedSeconds means the deadline is running.
@@ -259,6 +260,9 @@ namespace GoF2Remake.Data
                     rewards.Add(reward);
                 }
             }
+
+            internal List<VictoryReward> RewardsAt(string account, int orbit) =>
+                rewards.FindAll(r => r.account == account && r.orbitKey == Key(orbit));
 
             public VictoryReward RewardAt(string account, int orbit) =>
                 string.IsNullOrEmpty(account) ? null :

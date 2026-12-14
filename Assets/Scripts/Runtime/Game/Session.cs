@@ -728,6 +728,7 @@ namespace GoF2Remake.Data
             FactionWarRewardReceipts = new List<string>();
             DeathRecoveries = new List<DeathRecovery>();
             PlaySeconds = 0f;
+            NewsTicker.ResetCooldown();
             StationIndex = 78;
             PreviousStationIndex = -1;
             LastDockedStation = -1;
