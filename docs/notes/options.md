@@ -797,8 +797,9 @@ verified on a Mac or an iPhone.
   gameplay rules only (`Settings.ApplyScopedExperience(false, ...)`). Changing an individual rule selects
   Custom. Restoring the previous values leaves Custom selected until you explicitly choose a preset
   (`Settings.CurrentScopedExperience`). Choosing Custom keeps the current rules. Presentation options
-  have a separate experience selector on the Cosmetics tab. Difficulty, mods and utility settings such
-  as speedrun and Discord remain separate. The launch camera and salvage marker options read "Skip ..."
+  have a separate experience selector on the Cosmetics tab. Selecting Original or Remake on the Gameplay tab resets
+  enabled mods’ gameplay settings to their defaults. Mod selection, difficulty and utility settings
+  such as speedrun and Discord remain separate. The launch camera and salvage marker options read "Skip ..."
   and "Hide ..." in the UI. Their stored keys retain their original meaning.
   **Players from before keep their options**: `MigrateExperienceDefaults` (Bootstrap, once, key `experienceDefaults`) stores
   the old default of every experience option never set when the install was played before (any option stored or a save

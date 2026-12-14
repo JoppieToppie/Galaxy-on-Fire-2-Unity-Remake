@@ -174,7 +174,8 @@ Single player is untouched: every multiplayer path runs only while `NetGame.Acti
   (`NetState.DestroyedByRpc`). A destroyed player's game over says "Tap to respawn at the station." and docks them at the
   station they last docked at (`Session.LastDockedStation`, set by `StationLevel`, saved as `lastDockedStation`), repaired
   (no save is loaded). PvP is available in arena or free-for-all matches, between opposing sides in a faction siege
-  (`NetFactionsClient.SiegePvp`), when either pilot is a pirate or wanted, or on a server started with
+  (`NetFactionsClient.SiegePvp`), when either pilot is a pirate or wanted, when an admin enables a session-wide
+  free-for-all with `/pvp on` (`NetState.FreeForAll`), or on a server started with
   `-freepvp` (`NetState.FreePvp`, `NetGame.FreePvp`). Otherwise another player's ship is
   `playerProof` (shots pass) and the owner's `HitRpc` / `EmpRpc` drop a player's hit unless the sender is in the same
   orbit and may fight (`NetPlayer.PvpWith`).

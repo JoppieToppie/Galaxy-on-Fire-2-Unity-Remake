@@ -70,7 +70,9 @@ ship trade); the UI is `HangarWindow` (tabs Ship / Shop in `UI/Station`, styles 
   unit by unit, faster and faster (an ease-in, t^2, never slower than one per 120 ms after 200 ms; the original's repeat
   was 200 ms, then 30 ms, 5 units after 4 s), the whole stack counted at the press gone after two seconds: what the hold
   has of it, or the station's stock up to the available cargo space. If the hold is already full at the press,
-  BUY counts the whole stock (see Sell all cargo). Purchases still stop when credits run out (no "not enough credits"
+  BUY counts the whole stock (see Sell all cargo). With "Mounted ammunition reserves cargo space" enabled,
+  a full hold blocks even the first purchase, so holding BUY for two seconds buys nothing.
+  Purchases still stop when credits run out (no "not enough credits"
   after some units); from the second unit (a click, one unit, shows none) a bar fills the arrow with the share of that
   stack traded (`.trade-arrow-fill`; not the time held: a small stack or one the hold's room cuts short is done sooner);
   every unit plays the buy / sell button sound (0x65 / 0x64; the original's held repeats were silent,
