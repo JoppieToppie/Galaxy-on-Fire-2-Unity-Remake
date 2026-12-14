@@ -351,7 +351,12 @@ namespace GoF2Remake.Multiplayer
             if (creator == client) return;
             if (!NetGuard.InOrbit(client, station)) { NetRateLimit.Reject(client, $"a takeover in orbit {station}, where it isn't"); return; }
             if (obj.OwnerClientId != creator && NetGuard.InOrbit(obj.OwnerClientId, station) &&
-                (!orbitRunners.TryGetValue(station, out ulong runner) || runner != client)) return;
+                (!orbitRunners.TryGetValue(station, out ulong runner) || runner != client))
+            {
+                var pilot = NetSquad.Find(client);
+                if (proxy == null || !proxy.HandedOver || !proxy.FlyingMissionObject || pilot == null ||
+                    pilot.MissionHeld == 0 || RecordOf(pilot.MissionHeld, client)?.ended != false) return;
+            }
             if (NetOrbit.InOrbit(creator, station) && obj.OwnerClientId == creator)
             {
                 // A mission orbit's takeover (FreelanceOrbit.Promote): the runner's squadmate, or anyone once the runner no

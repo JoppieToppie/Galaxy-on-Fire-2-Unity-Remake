@@ -25,6 +25,7 @@ namespace GoF2Remake.Data
         public static Func<bool> ServerOwnsReputation;
         public static Action<int, int> ReportReputationDelict;
         /// <summary>A mission was accepted: the squad gets it too.</summary>
+        public static Action MissionReplaced;
         public static Action<FreelanceMission> MissionAccepted;
         public static Func<int, (int count, int target)> LocalPirateThreat;
         public static Func<int, bool> LocalPirateDefeated;

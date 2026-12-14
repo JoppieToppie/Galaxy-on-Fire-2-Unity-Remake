@@ -88,7 +88,7 @@ namespace GoF2Remake.Multiplayer
         readonly NetworkVariable<bool> coopStarted = new NetworkVariable<bool>(true);   // a new co-op campaign: false while the crew gathers (NetCoop's lobby)
         readonly NetworkVariable<byte> economy = new NetworkVariable<byte>();   // NetSession.Economy (EconomyCode): Android but in a co-op campaign
         readonly NetworkVariable<double> utcBase = new NetworkVariable<double>();   // the server's UTC seconds minus its ServerTime (NetSession.UtcSeconds)
-        readonly NetworkVariable<FixedString4096Bytes> world = new NetworkVariable<FixedString4096Bytes>();   // NetWorld's published state (JSON)
+        readonly NetworkList<FixedString4096Bytes> world = new NetworkList<FixedString4096Bytes>();   // NetWorld's published state (JSON)
         readonly NetworkVariable<FixedString32Bytes> voiceKey = new NetworkVariable<FixedString32Bytes>();   // NetVoice's channel names: this session's own
         /// <summary>Server, co-op: the players whose story conversation is open (the leader's level holds in their orbit).</summary>
         readonly Dictionary<ulong, float> coopDialogs = new Dictionary<ulong, float>();
@@ -380,7 +380,9 @@ namespace GoF2Remake.Multiplayer
 
         public override void OnNetworkDespawn()
         {
-            if (Instance == this) { Instance = null; NetProfileClient.ClearIdentitySetup(); }
+            if (Instance != this) return;
+            Instance = null;
+            NetProfileClient.ClearIdentitySetup();
             retryWarSaveAt = 0f;
             FlushFactionWar();
             FlushNpcActivity();
@@ -515,6 +517,7 @@ namespace GoF2Remake.Multiplayer
             NetAudit.Tick();      // the shop runs that stopped, into the money log
             NetPlayerStations.Tick(); // persistent jumpgate and dry-dock construction timers
             NetProfiles.Tick();   // link codes and handovers that ran out
+            TickReportedKills();
             NetArena.Tick();      // queues, countdowns, time limits
             if (NetProfiles.Enabled) NetFactions.Tick();   // claims kept by docking members, lapses, stale deposits
             // The stations traded at this frame: their stock once for everyone docked there.
@@ -526,7 +529,6 @@ namespace GoF2Remake.Multiplayer
             UpdatePendingSpawns();   // their senders' places arrived
             UpdateOrbitRunners();    // who runs each orbit, the ships of one who left handed on
             EventRunner.Tick();   // a running event
-            TickReportedKills();
             NetWorld.Tick();      // operations, world events, the weekly board
             if ((sweepTimer -= Time.unscaledDeltaTime) > 0f) return;
             sweepTimer = SweepSeconds;

@@ -251,10 +251,18 @@ namespace GoF2Remake.Multiplayer
         }
 
         /// <summary>NetState.DestroyedByRpc: a player's ship was destroyed by another player.</summary>
-        public static void OnKill(ulong victim, ulong killer)
+        internal static int KillMatch(ulong victim, ulong killer)
+        {
+            var match = MatchOf(victim);
+            if (match == null && MatchOf(killer) == null) return 0;
+            return match != null && match.phase == Phase.Fighting && Now <= match.phaseUntil &&
+                match.players.Contains(killer) ? match.id : -1;
+        }
+
+        public static void OnKill(ulong victim, ulong killer, int? matchId = null)
         {
             var m = MatchOf(victim);
-            if (m == null || m.phase != Phase.Fighting || !m.players.Contains(killer) || killer == victim) return;
+            if (m == null || (matchId.HasValue && matchId.Value != m.id) || m.phase != Phase.Fighting || !m.players.Contains(killer) || killer == victim) return;
             m.kills[killer] = m.kills.TryGetValue(killer, out int k) ? k + 1 : 1;
             m.deaths[victim] = m.deaths.TryGetValue(victim, out int d) ? d + 1 : 1;
             Broadcast(m, string.Format(Localization.Extra("mpArenaKill", "{0} destroyed {1}."), Name(killer), Name(victim)));
@@ -289,7 +297,7 @@ namespace GoF2Remake.Multiplayer
                         if (now >= m.phaseUntil) { m.phase = Phase.Fighting; m.phaseUntil = now + m.Seconds; Broadcast(m); }
                         break;
                     case Phase.Fighting:
-                        if (now >= m.phaseUntil) End(m, Leader(m), false);
+                        if (now >= m.phaseUntil && NetState.Instance?.PendingArenaKill(m.id) != true) End(m, Leader(m), false);
                         break;
                 }
         }

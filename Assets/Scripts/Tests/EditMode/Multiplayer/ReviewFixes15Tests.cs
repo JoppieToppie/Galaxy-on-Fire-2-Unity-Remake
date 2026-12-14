@@ -48,6 +48,31 @@ namespace GoF2Remake.Tests
             Assert.AreEqual(0, JsonUtility.FromJson<WorldPublic>(json).events[0].id);
         }
 
+        [Test]
+        public void LargeBoardKeepsEveryActiveEncounter()
+        {
+            var board = new WorldPublic();
+            for (int i = 0; i < 48; i++) board.events.Add(new WorldEventPublic { id = i, state = 1 });
+            string json = NetWorld.PublicJson(board);
+            Assert.Greater(Encoding.UTF8.GetByteCount(json), 4000);
+            Assert.AreEqual(48, JsonUtility.FromJson<WorldPublic>(json).events.Count);
+            string payload = new string('界', 1299) + "🚀" + json;
+            var parts = NetState.WorldParts(payload);
+            foreach (string part in parts)
+            {
+                Assert.LessOrEqual(Encoding.UTF8.GetByteCount(part), 4000);
+                Assert.IsFalse(char.IsHighSurrogate(part[part.Length - 1]));
+            }
+            Assert.AreEqual(payload, string.Concat(parts));
+        }
+
+        [Test]
+        public void RewardTierIsExactAtBoundaries()
+        {
+            Assert.AreEqual(29, NetWorld.RewardTier(29, 100, 100));
+            Assert.AreEqual(99, NetWorld.RewardTier(long.MaxValue - 1, long.MaxValue, 100));
+        }
+
         static WorldOperationDef Operation(string climax) => new WorldOperationDef
         {
             key = "a", climax = climax,

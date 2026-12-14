@@ -614,6 +614,7 @@ namespace GoF2Remake.Multiplayer
                     if (listing != null && listing.id <= 0 && next < int.MaxValue) listing.id = next++;
                 station.nextShipListingId = next;
             }
+            NetProfiles.ReplayDepartures();
             // Persist one-time governance-field migrations for existing individual stations.
             Save();
         }

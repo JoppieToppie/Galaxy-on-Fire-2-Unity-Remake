@@ -15,15 +15,39 @@ namespace GoF2Remake.Multiplayer
         public double UtcNow => utcBase.Value > 0 && NetworkManager != null && NetworkManager.IsListening ? utcBase.Value + NetworkManager.ServerTime.Time : -1;
 
         /// <summary>The world director's published state (JSON, NetWorldClient reads it).</summary>
-        public string WorldJson => world.Value.ToString();
+        public string WorldJson
+        {
+            get
+            {
+                if (world.Count == 0) return "";
+                if (world.Count == 1) return world[0].ToString();
+                var text = new System.Text.StringBuilder();
+                foreach (var part in world) text.Append(part.ToString());
+                return text.ToString();
+            }
+        }
 
         internal bool SetWorld(string json)
         {
             if (!IsServer) return false;
             json ??= "";
-            if (System.Text.Encoding.UTF8.GetByteCount(json) > 4000) return false;
-            if (world.Value.ToString() != json) world.Value = json;
+            if (WorldJson == json) return true;
+            world.Clear();
+            foreach (var part in WorldParts(json)) world.Add(new FixedString4096Bytes(part));
             return true;
+        }
+
+        internal static System.Collections.Generic.IEnumerable<string> WorldParts(string json)
+        {
+            // Keep the usual one-message board. Large active encounters may span messages.
+            if (System.Text.Encoding.UTF8.GetByteCount(json) <= 4000) { yield return json; yield break; }
+            for (int at = 0; at < json.Length;)
+            {
+                int end = System.Math.Min(at + 1300, json.Length);
+                if (end < json.Length && char.IsHighSurrogate(json[end - 1])) end--;
+                yield return json.Substring(at, end - at);
+                at = end;
+            }
         }
 
         /// <summary>A game's batch of career deeds (NetCareer: kills, ore, trade profit, missions).</summary>

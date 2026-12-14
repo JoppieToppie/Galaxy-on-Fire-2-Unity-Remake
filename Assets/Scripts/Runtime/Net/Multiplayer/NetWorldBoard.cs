@@ -87,7 +87,7 @@ namespace GoF2Remake.Multiplayer
             {
                 var d = WorldDefs.Event(e.key);
                 if (!WorldDefs.CanRun(d)) continue;
-                if (pub.events.Count >= 8) break;
+                if (pub.events.Count >= 8 && e.state >= 2) break;
                 pub.events.Add(new WorldEventPublic
                 {
                     id = e.id, station = e.station, state = e.state, killed = e.killed, budget = e.budget, race = d.race, alive = d.alive,
@@ -116,7 +116,6 @@ namespace GoF2Remake.Multiplayer
                 else if (pub.lastBoard.Count > 0) pub.lastBoard.RemoveAt(pub.lastBoard.Count - 1);
                 else if (pub.events.Exists(e => !string.IsNullOrEmpty(e.text))) pub.events.ForEach(e => e.text = "");
                 else if (pub.hasOp && !string.IsNullOrEmpty(pub.op.text)) pub.op.text = "";
-                else if (pub.events.Count > 0) pub.events.RemoveAt(pub.events.Count - 1);
                 else if (pub.hasOp) { pub.hasOp = false; pub.op = null; }
                 else break;
                 json = JsonUtility.ToJson(pub);

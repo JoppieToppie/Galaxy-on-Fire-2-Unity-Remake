@@ -101,7 +101,7 @@ namespace GoF2Remake.Data
         /// <summary>After "Yes": the mission becomes the player's (a copy; the agent keeps its offer, marked accepted).</summary>
         public static void Accept(Database db, Agent agent)
         {
-            if (Active) Discard();
+            if (Active) { GameHooks.MissionReplaced?.Invoke(); Discard(); }
             var m = agent.mission.Clone();
             m.promisedBonus = m.CurrentBonus;   // the amount the chat promised is what the mission pays
             Session.Credits -= UpFrontCost(m);

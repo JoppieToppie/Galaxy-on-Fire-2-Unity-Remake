@@ -527,30 +527,42 @@ namespace GoF2Remake.Multiplayer
             var victim = NetSquad.Find(client);
             var by = NetSquad.Find(killer);
             if (victim == null || by == null || !HitRecently(victim.NetworkObjectId, killer, 30f)) return;
-            if (announcedDeaths.Contains(victim.NetworkObjectId)) return;
+            if (announcedDeaths.Contains(victim.NetworkObjectId) || pendingKills.ContainsKey(victim.NetworkObjectId)) return;
+            int arena = NetArena.KillMatch(client, killer);
+            if (arena < 0) return;
             // The hit RPC can arrive before the fatal pose. Allow a short window for the two to meet.
             if (!victim.HasRecordedDeath && (!victim.InSpace || victim.Hull != 0f))
             {
-                pendingKills[victim.NetworkObjectId] = (by, victim.Station, Time.unscaledTime + 5f);
+                pendingKills[victim.NetworkObjectId] = (by, victim.Station, Time.unscaledTime + 5f, arena);
                 return;
             }
-            ConfirmKill(victim, by);
+            ConfirmKill(victim, by, arena);
         }
 
-        readonly Dictionary<ulong, (NetPlayer killer, int station, float deadline)> pendingKills = new();
+        readonly Dictionary<ulong, (NetPlayer killer, int station, float deadline, int arena)> pendingKills = new();
         readonly HashSet<ulong> announcedDeaths = new();
 
-        void ConfirmKill(NetPlayer victim, NetPlayer by)
+        internal bool PendingArenaKill(int id)
+        {
+            foreach (var report in pendingKills.Values) if (report.arena == id && report.deadline >= Time.unscaledTime) return true;
+            return false;
+        }
+
+        void ConfirmKill(NetPlayer victim, NetPlayer by, int arena)
         {
             pendingKills.Remove(victim.NetworkObjectId);
             if (!announcedDeaths.Add(victim.NetworkObjectId)) return;
             ulong client = victim.OwnerClientId, killer = by.OwnerClientId;
+            if (arena != 0)
+            {
+                NetArena.OnKill(client, killer, arena);
+                return;
+            }
             if (ConsumeBountyCombat(victim, by, out bool initiated) && !NetArena.InMatch(client) && !NetArena.InMatch(killer))
             {
                 pendingPiracyDeaths[victim.NetworkObjectId] = (by, victim.Station, initiated, Time.unscaledTime + 5f);
                 ProcessPiracyDeath(victim);
             }
-            NetArena.OnKill(victim.OwnerClientId, by.OwnerClientId);   // an arena match's score
             NetFactions.OnPilotKilled(victim, by);                     // a siege fight: the killer repaired
             NetWorld.NotePvpDeath(victim.OwnerClientId);               // no nemesis from a player's kill
             NetWorld.OnPilotKilled(victim, by);                        // a faction bounty on them paid
@@ -575,7 +587,7 @@ namespace GoF2Remake.Multiplayer
                 if (!pendingKills.TryGetValue(id, out var pending)) continue;
                 if (pending.killer == null || !pending.killer.IsSpawned || pending.station != pilot.Station || pending.deadline < Time.unscaledTime)
                     pendingKills.Remove(id);
-                else if (pilot.HasRecordedDeath || (pilot.InSpace && pilot.Hull == 0f)) ConfirmKill(pilot, pending.killer);
+                else if (pilot.HasRecordedDeath || (pilot.InSpace && pilot.Hull == 0f)) ConfirmKill(pilot, pending.killer, pending.arena);
             }
             announcedDeaths.RemoveWhere(id => !NetworkManager.SpawnManager.SpawnedObjects.ContainsKey(id));
             if (pendingKills.Count > 0)
@@ -1023,10 +1035,21 @@ namespace GoF2Remake.Multiplayer
         public void ChargedRpc(int token, bool paid, RpcParams rpc = default)
         {
             if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
-            if (!NetRateLimit.Allow(rpc.Receive.SenderClientId, NetRateLimit.Kind.Mission)) return;
+            if (!NetRateLimit.Allow(rpc.Receive.SenderClientId, NetRateLimit.Kind.Mission))
+            {
+                if (token >= NetWorld.TokenBase && paid) WorldPaymentResult(rpc.Receive.SenderClientId, token, false);
+                return;
+            }
             if (token >= NetWorld.TokenBase) NetWorld.OnCharged(rpc.Receive.SenderClientId, token, paid);   // a war chest donation
             else NetFactions.OnCharged(rpc.Receive.SenderClientId, token, paid);
         }
+        internal void WorldPaymentResult(ulong client, int token, bool accepted) =>
+            WorldPaymentResultRpc(token, accepted, RpcTarget.Single(client, RpcTargetUse.Temp));
+
+        [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
+        void WorldPaymentResultRpc(int token, bool accepted, RpcParams rpc = default) =>
+            NetFactionsClient.OnWorldPayment(token, accepted);
+
         public NetFactions.PlayerWantedSnapshot PlayerWanted { get; private set; } = new NetFactions.PlayerWantedSnapshot();
         public int PlayerWantedRevision { get; private set; }
         string playerWantedJson;

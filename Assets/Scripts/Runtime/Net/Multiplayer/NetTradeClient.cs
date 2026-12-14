@@ -169,6 +169,8 @@ namespace GoF2Remake.Multiplayer
             var v = Current;
             if (v == null || v.phase != NetTrade.Phase.Open || Sending || v.myAccepted) return;
             if (Time.unscaledTime - v.theirChangedAt < ChangedHoldSeconds) return;
+            // Persist the last non-provisional snapshot before either side can enter payment.
+            NetProfileClient.Upload();
             State?.TradeConfirmRpc(v.id, v.version);
         }
 

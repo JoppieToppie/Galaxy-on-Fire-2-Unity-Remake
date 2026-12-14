@@ -107,6 +107,7 @@ namespace GoF2Remake.Multiplayer
                     }
             var login = new Login { client = client, account = account, device = device, acceptedAt = Time.realtimeSinceStartup };
             login.controller = account == null || ControllerOf(account) == null;
+            if (login.controller && account != null) handovers.Remove(account.id);
             logins[client] = login;
             if (account != null)
             {
@@ -179,6 +180,7 @@ namespace GoF2Remake.Multiplayer
         {
             if (logins.TryGetValue(target, out var waiting) && waiting.account?.id == id)
             {
+                if (ControllerOf(waiting.account) != null) { handovers.Remove(id); return; }
                 if (!waiting.controller) Promote(waiting);
                 if (!waiting.controller) return;
             }
@@ -416,7 +418,7 @@ namespace GoF2Remake.Multiplayer
         {
             if (!Enabled || seq <= 0 || data == null || data.Length > ChunkBytes || count < 1 || count > MaxChunks || part < 0 || part >= count) return;
             if (!logins.TryGetValue(client, out var login) || login.account == null ||
-                (!login.controller && !(handovers.TryGetValue(login.account.id, out var handover) && handover.from == client)) ||
+                (!login.controller && !(handovers.TryGetValue(login.account.id, out var handover) && handover.from == client && handover.until >= Time.realtimeSinceStartup && ControllerOf(login.account) == null)) ||
                 seq <= login.lastAcceptedUploadSequence || economyRevision != login.economyRevision || login.economyRevisionDirty || NetPlayerStations.ProfileWritesBlocked ||
                 !NetRateLimit.Allow(client, NetRateLimit.Kind.ProfileChunk)) return;
             if (incoming.TryGetValue(client, out var prior) && seq < prior.seq) return;
@@ -434,8 +436,8 @@ namespace GoF2Remake.Multiplayer
         {
             if (!logins.TryGetValue(client, out var login) || login.account == null) return false;
             var account = login.account;
-            if (NetTrade.Paying(client)) return false;   // a trade payment is provisional until both parties settle
-            bool handing = handovers.TryGetValue(account.id, out var handover) && handover.from == client;
+            if (NetTrade.Provisional(client)) return false;   // a trade payment is provisional until both parties settle
+            bool handing = handovers.TryGetValue(account.id, out var handover) && handover.from == client && handover.until >= Time.realtimeSinceStartup && ControllerOf(account) == null;
             if (NeedsIdentity(account) || (!login.controller && !handing)) return false;   // incomplete profiles and observers don't write
             if (NetPlayerStations.ProfileWritesBlocked)
             {

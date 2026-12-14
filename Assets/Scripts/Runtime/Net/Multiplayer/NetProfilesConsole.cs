@@ -319,7 +319,7 @@ namespace GoF2Remake.Multiplayer
                     return string.Format(Localization.Extra("mpLinkForce",
                         "This device has a profile of its own with progress: linking deletes it. Type /link {0} force to go ahead."), code);
                 own.devices.RemoveAll(d => d.device == login.device);
-                if (remove) index.accounts.Remove(own);
+                if (remove) { index.accounts.Remove(own); index.pendingDeletions.Add(own.id); }
             }
             string previousSeen = target.lastSeen;
             target.lastSeen = Now();
@@ -329,14 +329,15 @@ namespace GoF2Remake.Multiplayer
                 target.devices.RemoveAt(target.devices.Count - 1);
                 target.lastSeen = previousSeen;
                 if (own != null) own.devices = devices;
-                if (remove && position >= 0) index.accounts.Insert(position, own);
+                if (remove && position >= 0) { index.accounts.Insert(position, own); index.pendingDeletions.Remove(own.id); }
                 return "Could not save device link. Try again.";
             }
             links.Remove(code);
             if (login.controller) Demote(login);
-            if (remove) FinishDeletion(own);
+            if (remove) FinishDeletion(own.id);
             login.account = target;
             login.controller = ControllerOf(target) == null;
+            if (login.controller) handovers.Remove(target.id);
             login.acceptedAt = Time.realtimeSinceStartup;
             SetObserverFlag(login.client, !login.controller || NeedsIdentity(login.account));
             SendProfile(login, token);
@@ -356,6 +357,7 @@ namespace GoF2Remake.Multiplayer
             var player = NetSquad.Find(current.client);
             if (player != null && !player.InHangar)
                 return Localization.Extra("mpControllerFlying", "Your other device is in space: take control once it is docked.");
+            NetTrade.SettleBeforeSave(current.client);
             Demote(current);
             handovers[login.account.id] = (current.client, login.client, Time.realtimeSinceStartup + HandoverSeconds);
             NetState.Instance?.RequestUpload(current.client);
@@ -488,7 +490,7 @@ namespace GoF2Remake.Multiplayer
                 incoming.Remove(c);
                 NetGame.Kick(c, Localization.Extra("mpProfileDeleted", "Your profile on this server was deleted."));
             }
-            FinishDeletion(a);
+            if (!FinishDeletion(a.id)) return $"Deleted profile {id}. Faction and file cleanup pending recovery.";
             return $"Deleted profile {id} ({(string.IsNullOrEmpty(a.name) ? "?" : a.name)}){(online.Count > 0 ? $", {online.Count} device(s) dropped" : "")} (its file is kept as {id}.json.bak).";
         }
         /// <summary>Console "profile info": one profile's details, ban included.</summary>
@@ -539,7 +541,7 @@ namespace GoF2Remake.Multiplayer
                     }
                     // Its accounts.json entry (devices, role, statistics) beside it: "profile restore <id>" puts both back.
                     File.WriteAllText(Path.Combine(pruned, a.id + ".account.json"), JsonUtility.ToJson(a, true));
-                    if (!RemoveFromIndex(a)) continue;
+                    if (!RemoveFromIndex(a, archive: false)) continue;
                     committed++;
                     NetFactions.OnAccountDeleted(a.id);
                     if (File.Exists(file)) File.Delete(file);
@@ -595,21 +597,39 @@ namespace GoF2Remake.Multiplayer
             Debug.Log($"Server: pruned profile {id} restored.");
             return $"Restored profile {id} ({(string.IsNullOrEmpty(a.name) ? "?" : a.name)}). It left its faction when it was pruned.";
         }
-        static bool RemoveFromIndex(Account a)
+        static bool RemoveFromIndex(Account a, bool archive = true)
         {
             int position = index.accounts.IndexOf(a);
             if (position < 0) return false;
             index.accounts.RemoveAt(position);
+            if (archive) index.pendingDeletions.Add(a.id);
             if (SaveIndex()) return true;
+            if (archive) index.pendingDeletions.Remove(a.id);
             index.accounts.Insert(position, a);
             return false;
         }
 
-        static void FinishDeletion(Account a)
+        internal static void ReplayDepartures()
         {
-            NetFactions.OnAccountDeleted(a.id);
-            BackUp(ProfilePath(a.id));
-            Debug.Log($"Server: profile {a.id} deleted.");
+            if (index == null) return;
+            foreach (var account in index.accounts)
+                if (account != null && account.characterDeleted && !NetFactions.TryRemoveDeletedCharacter(account.id))
+                    Debug.LogError($"Server: faction departure for deleted character {account.id} still pending.");
+            foreach (string id in index.pendingDeletions.ToArray())
+                if (!FinishDeletion(id)) Debug.LogError($"Server: cleanup for deleted profile {id} still pending.");
+        }
+
+        static bool FinishDeletion(string id)
+        {
+            if (string.IsNullOrEmpty(id) || Path.GetFileName(id) != id || index.accounts.Exists(a => a?.id == id) ||
+                !NetFactions.TryRemoveDeletedCharacter(id)) return false;
+            string path = ProfilePath(id);
+            BackUp(path);
+            if (File.Exists(path)) return false;
+            index.pendingDeletions.Remove(id);
+            if (!SaveIndex()) { index.pendingDeletions.Add(id); return false; }
+            Debug.Log($"Server: profile {id} deleted.");
+            return true;
         }
     }
 }

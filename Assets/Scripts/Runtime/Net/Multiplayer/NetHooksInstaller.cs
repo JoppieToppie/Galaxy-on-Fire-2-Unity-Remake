@@ -54,6 +54,7 @@ namespace GoF2Remake.Multiplayer
             GameHooks.RenownBonus = () => NetWorldClient.RenownBonus;
 
             GameHooks.SquadAcceptRefusal = NetMissions.AcceptRefusal;
+            GameHooks.MissionReplaced = NetMissions.Abandon;
             GameHooks.MissionAccepted = mission =>
             {
                 if (NetGame.Active) NetMissions.OnAccepted(mission);

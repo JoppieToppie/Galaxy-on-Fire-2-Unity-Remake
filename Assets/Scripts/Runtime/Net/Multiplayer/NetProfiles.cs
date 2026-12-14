@@ -93,7 +93,7 @@ namespace GoF2Remake.Multiplayer
             public List<int> gateDiscoveredSystems = new List<int>();
         }
 
-        [Serializable] class AccountIndex { public string serverId; public List<Account> accounts = new List<Account>(); }
+        [Serializable] class AccountIndex { public List<string> pendingDeletions = new List<string>(); public string serverId; public List<Account> accounts = new List<Account>(); }
 
         /// <summary>One connected player: their profile (null = a guest) and whether this device controls it.</summary>
         class Login
@@ -192,14 +192,11 @@ namespace GoF2Remake.Multiplayer
                 return false;
             }
             if (index == null) index = new AccountIndex();
+            index.pendingDeletions ??= new List<string>();
             if (index.accounts == null) index.accounts = new List<Account>();
             if (string.IsNullOrEmpty(index.serverId)) index.serverId = RandomHex(16);
             SaveIndex();
             NetFactions.Load();
-            // A committed tombstone can outlive an interrupted departure or a failed rollback.
-            foreach (var account in index.accounts)
-                if (account != null && account.characterDeleted && !NetFactions.TryRemoveDeletedCharacter(account.id))
-                    Debug.LogError($"Server: faction departure for deleted character {account.id} still pending.");
             NetModeration.Load();
             recoveryDue.Clear();
             nextRecoveryTick = 0f;

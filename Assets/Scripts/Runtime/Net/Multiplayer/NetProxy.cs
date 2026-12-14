@@ -182,7 +182,8 @@ namespace GoF2Remake.Multiplayer
         /// <summary>Server: before the ownership change (HandOver).</summary>
         public void MarkHandedOver() { if (IsServer) handedOver.Value = true; }
         /// <summary>A flying mission ship (or the mining plant, junk) of another game, for a squadmate's takeover (FreelanceOrbit).</summary>
-        public bool MissionAdoptable => (IsMissionShip || IsJunk) && St.life == Flying && !Adopted && OtherGame;
+        internal bool FlyingMissionObject => (IsMissionShip || IsJunk) && St.life == Flying && !Adopted;
+        public bool MissionAdoptable => FlyingMissionObject && OtherGame;
         /// <summary>The ship as a spawn of this game at 'gamePosition' (its whole spec; ship -1 = not a ship).</summary>
         public SpawnSpec AdoptSpec(Vector3 gamePosition)
         {

@@ -58,13 +58,11 @@ namespace GoF2Remake.Multiplayer
         /// <summary>NetState.ChargedRpc: the player's game paid a donation (or couldn't).</summary>
         internal static void OnCharged(ulong client, int token, bool paid)
         {
-            if (!charges.TryGetValue(token, out var c) || c.client != client) return;
             var p = NetSquad.Find(client);
-            if (p == null || KeyOf(p) != c.key || save == null) return;
-            charges.Remove(token);
-            if (Time.realtimeSinceStartup > c.until)
+            if (!charges.TryGetValue(token, out var c) || c.client != client || !charges.Remove(token) ||
+                p == null || KeyOf(p) != c.key || save == null || Time.realtimeSinceStartup > c.until)
             {
-                if (paid) NetState.Instance?.Grant(client, c.amount);
+                if (paid) NetState.Instance?.WorldPaymentResult(client, token, false);
                 return;
             }
             if (!paid) { NetState.Instance?.Notify(client, Localization.Extra("mpFactionNoCredits", "You don't have that many credits.")); return; }
@@ -73,11 +71,12 @@ namespace GoF2Remake.Multiplayer
                 string id = NetProfiles.AccountOf(client);
                 if (id == null || !NetProfiles.MoveCredits(client, id, -c.amount))
                 {
-                    NetState.Instance?.Grant(client, c.amount);   // its saved game hasn't that much: back
+                    NetState.Instance?.WorldPaymentResult(client, token, false);
                     NetState.Instance?.Notify(client, X("worldDonateRefused", "The donation couldn't be taken from your saved game: dock to save it, then try again."));
                     return;
                 }
             }
+            NetState.Instance?.WorldPaymentResult(client, token, true);
             if (c.target >= 0) BountyPaid(p, c.target, c.amount);
             else Donated(p, c.key, c.name, c.amount);
         }

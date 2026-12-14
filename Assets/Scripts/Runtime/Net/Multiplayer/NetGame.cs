@@ -365,7 +365,11 @@ namespace GoF2Remake.Multiplayer
             // Leaving a server that keeps profiles: the game as it is now goes up first (queued before the disconnect).
             if (manager != null && !manager.IsServer && manager.IsConnectedClient && !closing) NetProfileClient.Upload();
             // A persistent hosted world: the host's own game straight into its profile (no network in between).
-            if (manager != null && manager.IsHost && PersistentHost && worldEntered && !closing) NetProfileClient.SaveHostNow();
+            if (manager != null && manager.IsHost && PersistentHost && worldEntered && !closing)
+            {
+                NetTrade.SettleBeforeSave(manager.LocalClientId);
+                NetProfileClient.SaveHostNow();
+            }
             NetCoop.EndHost();   // the co-op host's game saves no more
             NetAudit.Tick(true);   // the server's shop runs still open, into the log
             NetChat.Clear();

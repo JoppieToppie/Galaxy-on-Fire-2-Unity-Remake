@@ -11,6 +11,9 @@ namespace GoF2Remake.Multiplayer
 {
     public static partial class NetWorld
     {
+        internal static int RewardTier(long total, long target, int tiers) =>
+            target <= 0 ? 0 : (int)((decimal)Math.Clamp(total, 0L, target) * tiers / target);
+
         static WorldOperationDef OpDef => !Modding.ModContent.WorldOperationsDisabled && save != null && save.hasOp && save.op != null ?
             (!string.IsNullOrEmpty(save.op.definition?.key) ? save.op.definition : WorldDefs.Operation(save.op.key)) : null;
 
@@ -94,6 +97,7 @@ namespace GoF2Remake.Multiplayer
             if (save.hasOp && save.op.state == 1)
             {
                 int old = save.op.climaxEvent;
+                if (save.events.Any(e => e.climax && e.id == old && WorldDefs.Event(e.key)?.kind == "heist")) RemoveCargo();
                 save.events.RemoveAll(e => e.climax && e.id == old);
                 FinishOperation(now, false);
             }
@@ -132,7 +136,7 @@ namespace GoF2Remake.Multiplayer
             var op = save.op;
             var def = OpDef;
             double done = op.target > 0 ? Math.Clamp(op.total / (double)op.target, 0d, 1d) : 0d;
-            int tier = (int)Math.Floor(done * def.rewardTiers);
+            int tier = RewardTier(op.total, op.target, def.rewardTiers);
             float multiplier = CurrentPhase()?.rewardMultiplier ?? 1f;
             string phaseTitle = PhaseTitle();
             var order = Enumerable.Range(0, op.keys.Count).OrderByDescending(i => op.amounts[i]).ToList();
@@ -157,6 +161,7 @@ namespace GoF2Remake.Multiplayer
             var next = WorldDefs.Operation(op.key) ?? def;
             if (op.phase < next.phases.Count) { op.definition = next; BeginPhase(now); dirty = true; return; }
             // The climax: the next full hour at least 45 minutes away (a time players can plan for).
+            op.definition = def = next;
             var climax = WorldDefs.Event(def.climax);
             if (!WorldDefs.CanRun(climax)) { FinishOperation(now, op.total >= op.target); return; }
             double at = now + def.climaxDelayMinutes * 60.0;

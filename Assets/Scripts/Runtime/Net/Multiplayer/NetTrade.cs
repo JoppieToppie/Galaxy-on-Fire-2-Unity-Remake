@@ -111,6 +111,11 @@ namespace GoF2Remake.Multiplayer
         static string X(string key, string english) => Localization.Extra(key, english);
 
         internal static bool Paying(ulong client) => Of(client)?.phase == Phase.Paying;
+        internal static bool Provisional(ulong client)
+        {
+            var trade = Of(client);
+            return trade?.phase == Phase.Paying && !trade.OfferOf(client).Empty;
+        }
 
         static Trade Of(ulong client)
         {
@@ -444,6 +449,12 @@ namespace GoF2Remake.Multiplayer
             string.Format(X("mpTradeLeft", "The trade ended: {0} left the hangar."), p != null ? p.DisplayName : X("mpTradeOtherPilot", "the other pilot"));
 
         /// <summary>A player left the session: their requests go, their trade ends (an exchange in progress fails).</summary>
+        internal static void SettleBeforeSave(ulong client)
+        {
+            var trade = Of(client);
+            if (trade?.phase == Phase.Paying) Fail(trade, "Trade cancelled before saving the profile.");
+        }
+
         public static void OnDisconnect(ulong client)
         {
             expired.Clear();

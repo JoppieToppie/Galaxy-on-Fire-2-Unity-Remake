@@ -135,11 +135,14 @@ namespace GoF2Remake.Multiplayer
         /// <summary>What the local pilot pays for the toll now (the server's fixed amount, or its share of their credits; 0 = none).</summary>
         public static int TollAmount => NetState.Instance != null && NetState.Instance.Toll != 0 ? NetFactions.TollFor(NetState.Instance.Toll, Session.Credits) : 0;
 
+        static readonly Dictionary<int, long> worldPayments = new();
+        internal static bool WorldPaymentPending => worldPayments.Count != 0;
         static int pendingStation = -1, reservedToll;
         internal static bool TollPending => reservedToll > 0;
         public static int RetryStation { get; set; } = -1;
         internal static void ResetToll()
         {
+            worldPayments.Clear();
             TollStation = pendingStation = RetryStation = -1;
             reservedToll = 0;
         }
@@ -211,9 +214,20 @@ namespace GoF2Remake.Multiplayer
         internal static void OnCharge(int token, long amount)
         {
             bool paid = amount > 0 && Session.Credits >= amount;
+            bool world = token >= NetWorld.TokenBase;
+            if (world && worldPayments.ContainsKey(token)) return;
+            if (paid && world) worldPayments.Add(token, amount);
             if (paid) Session.Credits -= amount;
             NetState.Instance?.ChargedRpc(token, paid);
-            if (paid) { NetProfileClient.Upload(); RefreshStationCredits(); }
+            if (paid && !world) { NetProfileClient.Upload(); RefreshStationCredits(); }
+        }
+
+        internal static void OnWorldPayment(int token, bool accepted)
+        {
+            if (!worldPayments.Remove(token, out long amount)) return;
+            if (!accepted) Session.AddCredits(amount);
+            NetProfileClient.Upload();
+            RefreshStationCredits();
         }
 
         static void RefreshStationCredits() => UI.UiHooks.RefreshStationCredits?.Invoke();
