@@ -225,7 +225,22 @@ def main():
         names = [n for n in names if n in a.only]
     if any(n.startswith('nebula') for n in names) and not (a.esrgan and shutil.which(a.esrgan)):
         sys.exit('realesrgan-ncnn-vulkan not found (--esrgan)')
-    os.makedirs(OUT, exist_ok=True)
+    # Publish images and star lists as one directory, including untouched layers and Unity metadata.
+    if not names: return
+    parent = os.path.dirname(OUT)
+    os.makedirs(parent, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=parent, prefix='.sky-') as work:
+        stage = os.path.join(work, 'layers')
+        if os.path.isdir(OUT): shutil.copytree(OUT, stage)
+        else: os.mkdir(stage)
+        generate(a, names, stage)
+        if os.path.isdir(OUT):
+            subprocess.run(['mv', '-T', '--exchange', '--no-copy', '--', stage, OUT], check=True)
+        else:
+            os.rename(stage, OUT)
+
+
+def generate(a, names, stage):
     work = a.keep or tempfile.mkdtemp(prefix='gof2sky_')
     src_dir = os.path.join(work, 'in'); dst_dir = os.path.join(work, 'out')
     os.makedirs(src_dir, exist_ok=True); os.makedirs(dst_dir, exist_ok=True)
@@ -242,8 +257,8 @@ def main():
         lin = np.stack(lin)
         print(f'{name}: {len(recs)} stars', flush=True)
         if not nebula:
-            save_strip(to_srgb(lin), os.path.join(OUT, name + '.png'))   # the halos
-            write_list(os.path.join(OUT, name + '.bytes'), recs, 0)
+            save_strip(to_srgb(lin), os.path.join(stage, name + '.png'))   # the halos
+            write_list(os.path.join(stage, name + '.bytes'), recs, 0)
             continue
         clean[name] = lin, recs
         k = N // SMALL
@@ -260,8 +275,8 @@ def main():
                 p = PAD * 4
                 up = up[p:p + N, p:p + N]
                 out.append(to_srgb(match_tone(up, lin[f])))
-            save_strip(np.stack(out), os.path.join(OUT, name + '.png'))
-            write_list(os.path.join(OUT, name + '.bytes'), recs, 1)
+            save_strip(np.stack(out), os.path.join(stage, name + '.png'))
+            write_list(os.path.join(stage, name + '.bytes'), recs, 1)
             print(f'{name}: upscaled', flush=True)
     if not a.keep:
         shutil.rmtree(work)

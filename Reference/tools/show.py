@@ -2,9 +2,9 @@
 #   python Reference/tools/show.py "^PlayerFighter::update$" [maxchars]
 import sys, re, os
 here = os.path.dirname(os.path.abspath(__file__))
-folder = os.path.join(here, '..', 'decompiled', 'native')
-dump = max((os.path.join(folder, name) for name in ('_ALL_FUNCTIONS.c', '_all.c')),
-           key=lambda p: os.path.getmtime(p) if os.path.isfile(p) else -1)
+sys.path.insert(0, here)
+from native_pair import native_pair
+dump, _ = native_pair(os.path.join(here, '..'))
 t = open(dump, encoding='utf-8', errors='replace').read()
 pat = re.compile(sys.argv[1]); lim = int(sys.argv[2]) if len(sys.argv) > 2 else 20000
 for p in t.split('//@@FUNC\t')[1:]:

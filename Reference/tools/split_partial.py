@@ -118,6 +118,13 @@ def find_class(text, depth, code, want=None, any_depth=False):
         k = brace + 1
         while k < len(text) and not (text[k] == "}" and code[k] and depth[k] == body_depth): k += 1
         line_start = text.rfind("\n", 0, i) + 1
+        while line_start:
+            prev = text.rfind("\n", 0, line_start - 1) + 1
+            words = "".join(text[j] if code[j] else " " for j in range(prev, line_start)).split()
+            if not words or not set(words) <= {"public", "internal", "private", "protected", "static", "sealed",
+                                                "abstract", "unsafe", "partial", "readonly", "ref", "new", "file"}:
+                break
+            line_start = prev
         return line_start, brace, k, m.group(2)
     raise SystemExit("no class found")
 
@@ -307,13 +314,17 @@ def cmd_split(path, plan_path, write):
         hs, ob, cb, cls = find_class(text, depth, code, base)
     ms, titles = members(text, depth, code, ob, cb)
     head = text[:outer[0] if outer else hs]
+    def masked(prefix):
+        _, live = scan(prefix)
+        return "".join(c if live[i] or c == "\n" else " " for i, c in enumerate(prefix))
+
     def namespace(prefix):
-        matches = list(re.finditer(r"^[ \t]*namespace\s+([\w.]+)\s*(;|\{)?", prefix, re.M))
+        matches = list(re.finditer(r"^[ \t]*namespace\s+([\w.]+)\s*(;|\{)?", masked(prefix), re.M))
         if len(matches) > 1: raise SystemExit("ambiguous namespace")
         return matches[0] if matches else None
 
     def imports(prefix):
-        return "".join(l + "\n" for l in prefix.splitlines() if l.lstrip().startswith("using "))
+        return "".join(l + "\n" for l in masked(prefix).splitlines() if l.lstrip().startswith("using "))
 
     ns = namespace(head)
     usings = imports(head[:ns.start()] if ns else head)
@@ -433,7 +444,13 @@ def cmd_split(path, plan_path, write):
             originals[fn] = ex
             formats[fn] = ex_nl, ex_bom
             line_start = ex.rfind("\n", 0, ecb) + 1
-            src = ex[:line_start].rstrip("\n") + "\n\n" + "".join(body).rstrip("\n") + "\n" + ex[line_start:]
+            moved_text = "".join(body).rstrip("\n") + "\n"
+            # A previous attempt can have installed this exact suffix before the main rename failed.
+            if ex[eob + 1:line_start].endswith("\n" + moved_text):
+                originals[fn] = ex[:line_start - len(moved_text)] + ex[line_start:]
+                files[fn] = ex
+                continue
+            src = ex[:line_start].rstrip("\n") + "\n\n" + moved_text + ex[line_start:]
             files[fn] = src
             appended.add(fn)
             continue

@@ -21,31 +21,33 @@ def main():
     names = [f[:-4] for f in os.listdir(folder) if f.endswith(".png") and f != "sheet.png"]
     names.sort(key=lambda n: (ORDER.index(n) if n in ORDER else 99, n))
     tile_h, label_h, gap = 300, 26, 8
+    measure = ImageDraw.Draw(Image.new("RGB", (1, 1)))
     tiles = []
     for n in names:
         im = Image.open(os.path.join(folder, n + ".png")).convert("RGB")
         scale = min(tile_h / im.height, max_w / im.width)
         w, h = max(1, round(im.width * scale)), max(1, round(im.height * scale))
-        tiles.append((n, im.resize((w, h), Image.LANCZOS)))
+        width = min(max_w, max(w, 4 + measure.textbbox((0, 0), n)[2]))
+        tiles.append((n, im.resize((w, h), Image.LANCZOS), width))
     rows, row, x = [], [], 0
     for t in tiles:
-        if row and x + t[1].width > max_w:
+        if row and x + t[2] > max_w:
             rows.append(row)
             row, x = [], 0
         row.append(t)
-        x += t[1].width + gap
+        x += t[2] + gap
     if row:
         rows.append(row)
-    sheet_w = max(sum(t[1].width + gap for t in r) - gap for r in rows)
+    sheet_w = max(sum(t[2] + gap for t in r) - gap for r in rows)
     sheet = Image.new("RGB", (sheet_w, len(rows) * (tile_h + label_h + gap)), (24, 24, 24))
     d = ImageDraw.Draw(sheet)
     y = 0
     for r in rows:
         x = 0
-        for n, im in r:
+        for n, im, width in r:
             d.text((x + 4, y + 6), n, fill=(255, 220, 120))
             sheet.paste(im, (x, y + label_h))
-            x += im.width + gap
+            x += width + gap
         y += tile_h + label_h + gap
     out = os.path.join(folder, "sheet.png")
     sheet.save(out)

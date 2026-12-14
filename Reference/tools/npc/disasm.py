@@ -3,7 +3,7 @@
 #   python Reference/tools/npc/disasm.py --func "PlayerFighter::update"
 # Annotates: bl/blx targets (PLT imports -> demangled symbol, local code -> _FUNCTIONS.tsv name),
 # pc-relative literal loads (hex + float), vldr literal floats.
-import sys, os, struct
+import sys, os, struct, io
 from capstone import Cs, CS_ARCH_ARM, CS_MODE_THUMB
 from elftools.elf.elffile import ELFFile
 def dem(s):
@@ -27,7 +27,12 @@ def dem(s):
 HERE = os.path.dirname(os.path.abspath(__file__))
 REF = os.path.join(HERE, '..', '..')
 BASE = 0x10000
-elf = ELFFile(open(os.path.join(REF, 'binaries', 'libgof2hdaa.so'), 'rb'))
+sys.path.insert(0, os.path.dirname(HERE))
+from native_pair import native_pair
+with open(os.path.join(REF, 'binaries', 'libgof2hdaa.so'), 'rb') as source:
+    binary = source.read()
+_, tsv = native_pair(REF, binary)
+elf = ELFFile(io.BytesIO(binary))
 segs = [(s['p_vaddr'], s.data(), s['p_memsz']) for s in elf.iter_segments() if s['p_type'] == 'PT_LOAD']
 def rd(a, n):
     for v, data, size in segs:
@@ -42,9 +47,6 @@ for i, r in enumerate(relplt.iter_relocations()):
     name = dsym.get_symbol(r['r_info_sym']).name
     pltmap[plt['sh_addr'] + 0x14 + 12 * i + BASE] = dem(name)
 funcs = {}
-folder = os.path.join(REF, 'decompiled', 'native')
-tsv = max((os.path.join(folder, name) for name in ('_FUNCTIONS.tsv', '_functions.tsv')),
-          key=lambda p: os.path.getmtime(p) if os.path.isfile(p) else -1)
 for line in open(tsv, encoding='utf-8', errors='replace'):
     p = line.rstrip('\n').split('\t')
     if len(p) >= 2:

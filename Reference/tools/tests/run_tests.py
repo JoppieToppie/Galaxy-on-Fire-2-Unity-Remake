@@ -142,10 +142,11 @@ def main():
         except subprocess.TimeoutExpired:
             data = None
             break
-        if code != 0:
+        data = result_json(out) or {}
+        if code != 0 and not (isinstance(data, dict) and find(data, "Summary") is not None) and not isinstance(data, list):
             print("Status request failed.", out.strip()[:2000])
             return 1
-        data = result_json(out) or {}
+        if isinstance(data, list) and data: break
         state = str(find(data, "status") or "").lower() if isinstance(data, dict) else ""
         if (isinstance(data, dict) and find(data, "Summary") is not None) or state in ("completed", "error", "cancelled", "no_tests"):
             break
