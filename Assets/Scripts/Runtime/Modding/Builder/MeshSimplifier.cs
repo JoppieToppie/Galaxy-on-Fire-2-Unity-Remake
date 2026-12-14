@@ -36,7 +36,6 @@ namespace GoF2Remake.Modding
             Vector2[] uvs = null)
         {
             int triCount = indices.Length / 3;
-            int target = Mathf.Max(1, Mathf.RoundToInt(triCount * Mathf.Clamp01(ratio)));
             if (ratio >= 1f || triCount < 4 || positions.Length == 0) return (int[])indices.Clone();
 
             int n = positions.Length;
@@ -63,10 +62,12 @@ namespace GoF2Remake.Modding
                 int a = indices[t * 3], b = indices[t * 3 + 1], c = indices[t * 3 + 2];
                 if (a < 0 || b < 0 || c < 0 || a >= n || b >= n || c >= n) continue;
                 tri[t * 3] = a; tri[t * 3 + 1] = b; tri[t * 3 + 2] = c;
-                alive[t] = group[a] != group[b] && group[b] != group[c] && group[a] != group[c];
+                alive[t] = group[a] != group[b] && group[b] != group[c] && group[a] != group[c]
+                    && Vector3.Cross(positions[b] - positions[a], positions[c] - positions[a]).sqrMagnitude > 0f;
                 if (alive[t]) live++;
             }
 
+            int target = Mathf.Max(1, Mathf.RoundToInt(live * Mathf.Clamp01(ratio)));
             // Quadrics per group, triangle lists per vertex.
             var quadric = new Quadric[groupSize.Count];
             var vtris = new List<int>[n];

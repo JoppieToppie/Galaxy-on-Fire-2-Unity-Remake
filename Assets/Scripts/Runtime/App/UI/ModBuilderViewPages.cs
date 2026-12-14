@@ -131,7 +131,7 @@ namespace GoF2Remake.UI
                 if (gameModel)
                 {
                     // Back to the ship's own model: its own hardpoints too.
-                    s.Mounts.Clear();
+                    s.ClearMounts();
                     s.Mounts.AddRange(Database.GameMounts(s.OverrideIndex).Select(ProjectShip.Copy));
                 }
                 RequestReload(true);
@@ -740,6 +740,7 @@ namespace GoF2Remake.UI
             int type = s[i].slotType;
             int before = s.Count(x => x.slotType == type);
             s.RemoveAt(i);
+            if (s.Count == 0 && Current?.Mounts == s) Current.ClearMounts();
             if (type < 3 && SlotsFollow && Current.SlotCount(type) == before) Current.SetSlotCount(type, before - 1);   // the slots followed the points
             gizmo.Selected = -1;
             gizmo.Refresh();
@@ -790,7 +791,7 @@ namespace GoF2Remake.UI
                 b = new Bounds(Vector3.zero, b.size);
             }
             int w = G(b.extents.x * 0.45f), cy = G(b.center.y), front = G(b.max.z - b.size.z * 0.2f), back = G(b.min.z), under = G(b.min.y + b.size.y * 0.3f);
-            s.Mounts.Clear();
+            s.ClearMounts();
             s.Mounts.Add(new WeaponMount { slotType = 0, position_engine = new[] { -w, cy, front } });
             s.Mounts.Add(new WeaponMount { slotType = 0, position_engine = new[] { w, cy, front } });
             s.Mounts.Add(new WeaponMount { slotType = 1, position_engine = new[] { 0, under, G(b.center.z) } });

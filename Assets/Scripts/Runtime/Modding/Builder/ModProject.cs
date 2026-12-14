@@ -134,6 +134,7 @@ namespace GoF2Remake.Modding
         public readonly List<WeaponMount> Mounts = new List<WeaponMount>();
         /// <summary>A new ship whose default hardpoints haven't been placed yet (done once its model is built).</summary>
         public bool NeedsLayout;
+        bool mountsOmitted;
 
         public ProjectShip(JObject o)
         {
@@ -144,6 +145,7 @@ namespace GoF2Remake.Modding
         /// <summary>The hardpoints read again from the JSON (after Edit as JSON).</summary>
         public void ReadMounts()
         {
+            mountsOmitted = json["mounts"] == null;
             Mounts.Clear();
             if (json["mounts"] is JArray a)
                 foreach (var m in a.OfType<JObject>())
@@ -178,10 +180,10 @@ namespace GoF2Remake.Modding
         public int OverrideIndex => IsOverride && int.TryParse(json["override"].ToString(), out int i) ? i : -1;
         public string LocalId => json["id"] is JValue v ? (string)v : null;
         /// <summary>The key builder.json files it under: "id:<id>" / "override:<n>".</summary>
-        public string Ref => IsOverride ? "override:" + OverrideIndex : "id:" + LocalId;
+        public string Ref => IsOverride ? "override:" + (OverrideIndex >= 0 ? OverrideIndex.ToString() : ProjectEntry.RefText(json["override"])) : "id:" + LocalId;
 
         string S(string k) => json[k] is JValue v && v.Type == JTokenType.String ? (string)v : null;
-        int I(string k, int d) => json[k] is JValue v && (v.Type == JTokenType.Integer || v.Type == JTokenType.Float) ? Mathf.RoundToInt((float)v) : d;
+        int I(string k, int d) => json[k] is JValue v && (v.Type == JTokenType.Integer || v.Type == JTokenType.Float) ? ProjectEntry.IntegerValue(v) : d;
         float F(string k, float d) => json[k] is JValue v && (v.Type == JTokenType.Integer || v.Type == JTokenType.Float) ? (float)v : d;
 
         public string Name { get => S("name"); set { if (string.IsNullOrEmpty(value)) json.Remove("name"); else json["name"] = value; } }
@@ -289,8 +291,10 @@ namespace GoF2Remake.Modding
             if (!HullTexturesEditable) return;
             var o = json["materials"] is JArray a && a.Count == 1 && a[0] is JObject e ? e : new JObject { ["smoothness"] = 1 };
             if (string.IsNullOrEmpty(path)) o.Remove(role); else o[role] = path;
-            bool any = o["diffuse"] != null || o["normal"] != null || o["metallicSmoothness"] != null;
-            if (any) json["materials"] = new JArray(o); else json.Remove("materials");
+            bool onlyDefault = o.Count == 1 && o["smoothness"] is JValue smooth &&
+                (smooth.Type == JTokenType.Integer || smooth.Type == JTokenType.Float) && (double)smooth == 1;
+            if (o.Count == 0 || onlyDefault) json.Remove("materials");
+            else json["materials"] = new JArray(o);
         }
 
         static string SlotKey(int kind) => kind == 0 ? "primary" : kind == 1 ? "secondary" : kind == 2 ? "turret" : "equipment";
@@ -383,7 +387,7 @@ namespace GoF2Remake.Modding
             Model = GameModels.Ref(assembly);
             foreach (var k in new[] { "modelLength", "modelYaw", "modelPitch", "modelRoll", "modelOffset", "materials", "hangarHeight", "engineGlowRadius", "addParts" })
                 json.Remove(k);
-            Mounts.Clear();
+            ClearMounts();
             if (mounts != null) Mounts.AddRange(mounts.Select(Copy));
             NeedsLayout = false;   // the model's own hardpoints, not the builder's first guess from its box
             if (from == null) return;
@@ -411,11 +415,13 @@ namespace GoF2Remake.Modding
             for (int k = 0; k < 4; k++) if (slots[SlotKey(k)] == null) slots[SlotKey(k)] = counts[k];
         }
 
+        public void ClearMounts() { mountsOmitted = false; Mounts.Clear(); }
+
         /// <summary>The entry as written to ships.json (the hardpoints from Mounts).</summary>
         public JObject ToJson()
         {
             var o = (JObject)json.DeepClone();
-            o["mounts"] = new JArray(Mounts.Select(MountJson));
+            if (!mountsOmitted || Mounts.Count > 0) o["mounts"] = new JArray(Mounts.Select(MountJson));
             return o;
         }
 

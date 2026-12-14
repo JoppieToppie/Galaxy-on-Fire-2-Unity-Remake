@@ -145,7 +145,7 @@ namespace GoF2Remake.UI
             c.Wait(() => !screen.ReloadBusy, () => c.Json(new JObject
             {
                 ["ok"] = true, ["path"] = glbRel, ["converted"] = "the .aem was converted to .glb (only the .glb is kept)",
-                ["triangles"] = model.Triangles, ["lengthUnits"] = Math.Round(model.Length, 1),
+                ["truncated"] = model.truncated, ["triangles"] = model.Triangles, ["lengthUnits"] = Math.Round(model.Length, 1),
                 ["note"] = "A ship on it: \"model\": \"" + glbRel + "\" with \"modelLength\": " + Math.Round(model.Length, 1) + " keeps the size it had in the game.",
             }, "converted " + rel));
         }

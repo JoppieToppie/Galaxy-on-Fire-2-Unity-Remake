@@ -28,17 +28,18 @@ namespace GoF2Remake.Modding
         public static string CopyMod(ModSource src, string root, string id, string replaceFolder, out string error, Func<bool> beginPublish = null)
         {
             error = null;
-            string tmp = Path.Combine(root, "." + id + ".import");
+            if (!ModManifest.ValidId(id)) { error = "Invalid mod id."; return null; }
+            string tmp = Path.Combine(root, "." + id + "." + Guid.NewGuid().ToString("N") + ".import");
             try
             {
-                if (Directory.Exists(tmp)) Directory.Delete(tmp, true);
                 Directory.CreateDirectory(tmp);
                 string inside = Path.GetFullPath(tmp) + Path.DirectorySeparatorChar;
                 foreach (string rel in src.Files)
                 {
                     if (string.Equals(rel, BuilderFile, StringComparison.OrdinalIgnoreCase)) continue;   // the builder's own
+                    if (Path.IsPathRooted(rel) || rel.Replace('\\', '/').Split('/').Contains("..")) continue;
                     string dst = Path.GetFullPath(Path.Combine(tmp, rel));
-                    if (!dst.StartsWith(inside, StringComparison.OrdinalIgnoreCase)) continue;   // an archive's "../" path
+                    if (!dst.StartsWith(inside, StringComparison.Ordinal)) continue;   // an archive's "../" path
                     Directory.CreateDirectory(Path.GetDirectoryName(dst));
                     File.WriteAllBytes(dst, src.ReadBytes(rel));
                 }
@@ -47,9 +48,21 @@ namespace GoF2Remake.Modding
                 if (beginPublish != null && !beginPublish()) throw new OperationCanceledException("Import cancelled.");
                 string target = replaceFolder ?? Path.Combine(root, id);
                 for (int i = 2; replaceFolder == null && Directory.Exists(target); i++) target = Path.Combine(root, $"{id}_{i}");
-                if (replaceFolder != null && Directory.Exists(replaceFolder)) Directory.Delete(replaceFolder, true);
-                Directory.Move(tmp, target);
-                Directory.SetLastWriteTimeUtc(target, DateTime.UtcNow);   // the newest project: the list's top
+                Directory.SetLastWriteTimeUtc(tmp, DateTime.UtcNow);
+                string backup = null;
+                if (replaceFolder != null && Directory.Exists(target))
+                {
+                    backup = tmp + ".bak";
+                    Directory.Move(target, backup);
+                }
+                try { Directory.Move(tmp, target); }
+                catch
+                {
+                    if (backup != null && !Directory.Exists(target)) Directory.Move(backup, target);
+                    throw;
+                }
+                if (backup != null)
+                    try { Directory.Delete(backup, true); } catch (Exception e) { Debug.LogWarning(e.Message); }
                 Debug.Log($"Mod Builder: imported the mod \"{id}\" from {src.Location} into {target}");
                 return target;
             }
@@ -99,9 +112,9 @@ namespace GoF2Remake.Modding
         {
             error = null;
             string tmp = null;
-            Save();
             try
             {
+                Save();
                 var old = InstalledMod;
                 string folder = old != null ? ModManager.FolderOf(old) : ModManager.MainFolder;
                 // The mod installed under an earlier id: the new one takes its place, on if it was on.

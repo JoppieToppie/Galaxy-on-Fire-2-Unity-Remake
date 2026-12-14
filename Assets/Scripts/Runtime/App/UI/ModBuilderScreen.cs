@@ -842,7 +842,7 @@ namespace GoF2Remake.UI
                 string glb = System.IO.Path.Combine(Application.temporaryCachePath, "aem_" + Guid.NewGuid().ToString("N") + ".glb");
                 System.IO.File.WriteAllBytes(glb, AemImport.ToGlb(model, System.IO.Path.GetFileNameWithoutExtension(picked.name ?? "model")));
                 pickedAemLength = model.Length;
-                try { use(glb); }
+                try { use(glb); if (model.truncated) Status("Truncated .aem: only partial geometry was imported.", true); }
                 finally { try { System.IO.File.Delete(glb); } catch { } }
             });
 

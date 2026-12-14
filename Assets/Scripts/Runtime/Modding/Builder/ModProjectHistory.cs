@@ -91,7 +91,8 @@ namespace GoF2Remake.Modding
             catch
             {
                 // Do not consume the history step if its save failed.
-                project.RestoreState(previous.json);
+                try { Apply(previous); }
+                catch (Exception rollback) { Debug.LogWarning("Mod Builder: undo rollback failed: " + rollback.Message); }
                 throw;
             }
             from.RemoveAt(from.Count - 1);
@@ -103,24 +104,23 @@ namespace GoF2Remake.Modding
         void Apply(State s)
         {
             project.RestoreState(s.json);
-            project.Save();
             // The files: what the step has (brought back from the store where missing or different), and nothing else.
             var now = Files();
             foreach (var kv in now)
                 if (!s.files.ContainsKey(kv.Key))
                 {
                     Keep(kv.Key, kv.Value);
-                    try { File.Delete(Full(kv.Key)); } catch (Exception e) { Debug.LogWarning($"Mod Builder: undo couldn't delete {kv.Key}: {e.Message}"); }
+                    File.Delete(Full(kv.Key));
                 }
             foreach (var kv in s.files)
             {
                 if (now.TryGetValue(kv.Key, out var h) && h == kv.Value) continue;
                 string src = Path.Combine(store, kv.Value), dst = Full(kv.Key);
-                if (!File.Exists(src)) { Debug.LogWarning($"Mod Builder: undo has no copy of {kv.Key}"); continue; }
                 Directory.CreateDirectory(Path.GetDirectoryName(dst));
                 ModProject.SafeWriteBytes(dst, File.ReadAllBytes(src));
                 hashes.Remove(dst);
             }
+            project.Save();
             // Folders left empty (a skin's own textures/<model>/).
             foreach (var folder in TrackedFolders)
             {
@@ -173,8 +173,13 @@ namespace GoF2Remake.Modding
         {
             string dst = Path.Combine(store, hash);
             if (File.Exists(dst)) return;
-            try { File.Copy(Full(rel), dst); }
-            catch (Exception e) { Debug.LogWarning($"Mod Builder: undo couldn't keep {rel}: {e.Message}"); }
+            string tmp = dst + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                File.Copy(Full(rel), tmp);
+                File.Move(tmp, dst);
+            }
+            finally { try { File.Delete(tmp); } catch (Exception) { } }
         }
 
         string Hash(string path)
@@ -189,7 +194,7 @@ namespace GoF2Remake.Modding
                 hashes[path] = (info.Length, info.LastWriteTimeUtc, h);
                 return h;
             }
-            catch (Exception e) { Debug.LogWarning($"Mod Builder: undo couldn't read {path}: {e.Message}"); return null; }
+            catch (Exception e) { throw new IOException($"Mod Builder: undo could not read {path}.", e); }
         }
 
         /// <summary>The store goes (the builder closed).</summary>

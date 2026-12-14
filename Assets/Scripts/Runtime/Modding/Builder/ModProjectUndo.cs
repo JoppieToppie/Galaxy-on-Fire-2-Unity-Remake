@@ -182,6 +182,8 @@ namespace GoF2Remake.Modding
             if (error != null) return null;
             if (string.Equals(id, Id, StringComparison.Ordinal)) return this;
             string old = Id;
+            var previousIds = builder["previousIds"]?.DeepClone();
+            var previousId = manifest["id"]?.DeepClone();
             try
             {
                 var prev = PreviousIds;
@@ -189,22 +191,44 @@ namespace GoF2Remake.Modding
                 prev.RemoveAll(p => string.Equals(p, id, StringComparison.OrdinalIgnoreCase));
                 builder["previousIds"] = new JArray(prev);
                 manifest["id"] = id;
-                Save();
-                // "old:..." references in the project's own files (not a longer id that only ends in it).
-                var re = new System.Text.RegularExpressions.Regex("(?<![A-Za-z0-9_-])" + System.Text.RegularExpressions.Regex.Escape(old) + ":");
-                foreach (var f in Directory.GetFiles(Folder, "*", SearchOption.AllDirectories))
+                SaveWithChanges(() =>
                 {
-                    string ext = Path.GetExtension(f).ToLowerInvariant();
-                    if (ext != ".json" && ext != ".gof2event" && ext != ".gof2netevent" && ext != ".gof2mission" && ext != ".gof2quest") continue;
-                    if (Path.GetFileName(f) == ModManifest.FileName || Path.GetFileName(f) == BuilderFile) continue;
-                    string text = File.ReadAllText(f), changed = re.Replace(text, id + ":");
-                    if (changed != text) SafeWriteBytes(f, new System.Text.UTF8Encoding(false).GetBytes(changed));
-                }
+                    var re = new System.Text.RegularExpressions.Regex("(?<![A-Za-z0-9_-])" + System.Text.RegularExpressions.Regex.Escape(old) + ":");
+                    var utf8 = new System.Text.UTF8Encoding(false);
+                    var paths = Directory.GetFiles(Folder, "*", SearchOption.AllDirectories).Select(Path.GetFullPath)
+                        .Concat(savePlan.Keys).Distinct(StringComparer.Ordinal).ToList();
+                    foreach (var f in paths)
+                    {
+                        string ext = Path.GetExtension(f).ToLowerInvariant();
+                        if (ext != ".json" && ext != ".lua" && ext != ".gof2event" && ext != ".gof2netevent" && ext != ".gof2mission" && ext != ".gof2quest") continue;
+                        if (Path.GetFileName(f) == ModManifest.FileName || Path.GetFileName(f) == BuilderFile) continue;
+                        bool queued = savePlan.TryGetValue(f, out var bytes);
+                        if (queued && bytes == null) continue;
+                        string text = queued ? utf8.GetString(bytes) : File.ReadAllText(f);
+                        string changed = re.Replace(text, id + ":");
+                        if (changed != text) QueueSaveFile(f, utf8.GetBytes(changed));
+                    }
+                });
+            }
+            catch (Exception e)
+            {
+                if (previousId == null) manifest.Remove("id"); else manifest["id"] = previousId;
+                if (previousIds == null) builder.Remove("previousIds"); else builder["previousIds"] = previousIds;
+                error = e.Message;
+                return null;
+            }
+            try
+            {
                 string folder = Folder;
                 if (string.Equals(Path.GetFileName(Folder), old, StringComparison.OrdinalIgnoreCase))
                 {
                     string target = Path.Combine(Root, id);
-                    if (!Directory.Exists(target)) { Directory.Move(Folder, target); folder = target; }
+                    if (!Directory.Exists(target))
+                    {
+                        try { Directory.Move(Folder, target); folder = target; }
+                        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                        { Debug.LogWarning("Project id changed, keeping the existing folder: " + e.Message); }
+                    }
                 }
                 Debug.Log($"Mod Builder: the project \"{Name}\" is now the mod \"{id}\" (was \"{old}\")");
                 return Load(folder);

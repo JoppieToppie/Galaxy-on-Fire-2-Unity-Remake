@@ -165,10 +165,9 @@ namespace GoF2Remake.Modding
         /// one of that name there goes).</summary>
         public void SetSkinTexture(string textureName, string sourceFile, string scope = null)
         {
-            RemoveSkinTexture(textureName, scope);
             string dir = scope == null ? Path.Combine(Folder, ModContent.TexturesFolder) : Path.Combine(Folder, ModContent.TexturesFolder, scope);
             Directory.CreateDirectory(dir);
-            File.Copy(sourceFile, Path.Combine(dir, textureName + ".png"), true);
+            ReplaceAsset(sourceFile, Path.Combine(dir, textureName + ".png"), ImageExtensions);
         }
         public void RemoveSkinTexture(string textureName, string scope = null)
         {

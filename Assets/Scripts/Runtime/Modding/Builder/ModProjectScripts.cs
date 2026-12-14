@@ -116,7 +116,8 @@ namespace GoF2Remake.Modding
         public void RemoveScript(string name)
         {
             string path = ScriptPath(name);
-            try { if (path != null && File.Exists(path)) File.Delete(path); } catch (IOException) { }
+            if (path == null) throw new IOException("Invalid script path.");
+            File.Delete(path);
             PruneScriptFolders();
         }
 

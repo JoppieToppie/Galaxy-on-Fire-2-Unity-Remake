@@ -114,7 +114,9 @@ namespace GoF2Remake.Modding
         {
             string id = Slug(name);
             string unique = id;
-            for (int i = 2; Directory.Exists(Path.Combine(Root, unique)) || ModManager.Find(unique) != null; i++) unique = $"{id}_{i}";
+            var projects = List();
+            for (int i = 2; Directory.Exists(Path.Combine(Root, unique)) || ModManager.Find(unique) != null ||
+                 projects.Any(p => string.Equals(p.Id, unique, StringComparison.OrdinalIgnoreCase)); i++) unique = $"{id}_{i}";
             return unique;
         }
         /// <summary>A new, empty project named 'name'.</summary>
@@ -151,16 +153,7 @@ namespace GoF2Remake.Modding
                     string path = Path.Combine(folder, f);
                     if (File.Exists(path)) { var t = File.GetLastWriteTimeUtc(path); if (t > p.Modified) p.Modified = t; }
                 }
-                string ships = Path.Combine(folder, ModContent.ShipsFile);
-                if (File.Exists(ships))
-                {
-                    try
-                    {
-                        if (JToken.Parse(File.ReadAllText(ships)) is JArray list)
-                            foreach (var t in list.OfType<JObject>()) p.Ships.Add(new ProjectShip(t));
-                    }
-                    catch (Exception e) { p.LoadError = $"{ModContent.ShipsFile}: {e.Message}"; }
-                }
+                p.ReadList(ModContent.ShipsFile, o => p.Ships.Add(new ProjectShip(o)));
                 p.ReadList(ModContent.ItemsFile, o => p.Items.Add(new ProjectItem(o)));
                 p.ReadList(ModCharacters.File, o => p.Characters.Add(new ProjectCharacter(o)));
                 p.ReadList(ModWorld.SystemsFile, o => p.Systems.Add(new ProjectSystem(o)));
@@ -187,7 +180,10 @@ namespace GoF2Remake.Modding
                         // An old .gof2quest beside a .gof2mission of the same name: the new one counts.
                         if (f.EndsWith("." + ProjectQuest.LegacyExtension, StringComparison.OrdinalIgnoreCase)
                             && File.Exists(Path.ChangeExtension(f, ProjectQuest.Extension))) continue;
-                        try { p.Quests.Add(new ProjectQuest(Path.GetFileNameWithoutExtension(f), JObject.Parse(File.ReadAllText(f)))); }
+                        string name = Path.GetFileNameWithoutExtension(f);
+                        var duplicate = p.Quests.FirstOrDefault(q => string.Equals(q.Name, name, StringComparison.OrdinalIgnoreCase));
+                        if (duplicate != null) { p.LoadError ??= $"Conflicting quest names: {duplicate.Name} and {name}."; continue; }
+                        try { p.Quests.Add(new ProjectQuest(name, JObject.Parse(File.ReadAllText(f)))); }
                         catch (Exception e) { p.LoadError ??= $"{ProjectQuest.Folder}/{Path.GetFileName(f)}: {e.Message}"; }
                     }
                 string b = Path.Combine(folder, BuilderFile);
@@ -203,8 +199,9 @@ namespace GoF2Remake.Modding
             if (!File.Exists(path)) return;
             try
             {
-                if (JToken.Parse(File.ReadAllText(path)) is JArray list)
-                    foreach (var t in list.OfType<JObject>()) add(t);
+                if (!(JToken.Parse(File.ReadAllText(path)) is JArray list) || list.Any(t => !(t is JObject)))
+                    throw new IOException("Must be a list of objects.");
+                foreach (var t in list.OfType<JObject>()) add(t);
             }
             catch (Exception e) { LoadError ??= $"{file}: {e.Message}"; }
         }
@@ -383,7 +380,9 @@ namespace GoF2Remake.Modding
             { saveFailures.Add(file + ": " + e.Message); }
         }
 
-        public void Save()
+        public void Save() => SaveWithChanges(null);
+
+        void SaveWithChanges(Action prepare)
         {
             lock (saveLock)
             {
@@ -399,6 +398,7 @@ namespace GoF2Remake.Modding
                     SaveLocked();
                     if (saveFailures.Count > 0)
                         throw new IOException("Could not prepare project save: " + string.Join("; ", saveFailures));
+                    prepare?.Invoke();
                     CommitSavePlan();
                     foreach (var complete in saveCompleted) complete();
                     Modified = DateTime.UtcNow;

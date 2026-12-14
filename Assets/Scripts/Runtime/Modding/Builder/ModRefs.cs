@@ -62,6 +62,11 @@ namespace GoF2Remake.Modding
                     try { Mod(kind, m, l); }
                     catch (Exception e) { UnityEngine.Debug.LogWarning($"Mod Builder: {m.Id}: {e.Message}"); }
                 }
+            if (kind == RefKind.Quest || kind == RefKind.Music)
+            {
+                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                l.RemoveAll(entry => !seen.Add(entry.value));
+            }
             return l;
         }
 
