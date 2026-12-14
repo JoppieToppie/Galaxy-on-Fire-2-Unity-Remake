@@ -444,7 +444,7 @@ namespace GoF2Remake.World
         public bool ScriptRadarHidden => radarHidden;
         /// <summary>setCloakingPossible: may cloak on its own.</summary>
         public bool CloakingPossible { get => cloak != null && cloak.Possible; set { if (cloak != null) cloak.Possible = value; } }
-        /// <summary>PlayerFighter::cloak(ms) from a level script; 0 uncloaks.</summary>
+        /// <summary>PlayerFighter::cloak(ms) from a level script; below 1 ms picks 5000 + rnd(5000) ms.</summary>
         public void Cloak(float ms, bool instant = false) => cloak?.Cloak(ms, instant);
 
         /// <summary>A level script flies it (AI off): straight ahead at this speed (u/ms), no targeting, no firing; -1 = off.
@@ -1089,7 +1089,11 @@ namespace GoF2Remake.World
             }
             // Player::damageEmp / Player::update: Status+0x134 counts the ships disabled right now (medal 42 Jammer); a ship
             // destroyed while disabled stays counted until the next level, like the original.
-            if (disabled && !empWasDisabled && !Achievements.Has(42)) Achievements.Elite(42, ++Session.EmpDisabledNow);
+            if (disabled && !empWasDisabled)
+            {
+                ++Session.EmpDisabledNow;
+                if (!Achievements.Has(42)) Achievements.Elite(42, Session.EmpDisabledNow);
+            }
             else if (!disabled && empWasDisabled) Session.EmpDisabledNow--;
             empWasDisabled = disabled;
         }

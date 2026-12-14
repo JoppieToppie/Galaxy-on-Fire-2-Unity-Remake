@@ -965,18 +965,19 @@ namespace GoF2Remake.World
         /// shrink into it, the meshes stop at 15 s.</summary>
         public void FollowTick(float dtMs)
         {
-            if (followMs < 0f || followMs == float.MaxValue || explosion == null) return;
+            if (followMs < 0f || followMs == float.MaxValue) return;
             followMs += dtMs;
             var camera = Camera.main;
-            if (camera != null)
+            if (camera != null && explosion != null)
                 for (int i = 1; i < explosion.Length && i <= 2; i++)
                     if (explosion[i] != null) explosion[i].transform.rotation = Quaternion.LookRotation(camera.transform.forward, Vector3.up);
             if (followMs >= ShrinkFromMs && shrinking == null) BeginShrink();
             if (shrinking != null && shrinkLeft) UpdateShrink(Mathf.InverseLerp(ShrinkFromMs, ShrinkToMs, followMs));
             if (followMs >= 15000f)
             {
-                foreach (var e in explosion)
-                    if (e != null) foreach (var a in e.GetComponentsInChildren<PartAnimation>(true)) a.Pause();
+                if (explosion != null)
+                    foreach (var e in explosion)
+                        if (e != null) foreach (var a in e.GetComponentsInChildren<PartAnimation>(true)) a.Pause();
                 followMs = float.MaxValue;   // over (and never again in this level)
             }
         }

@@ -650,38 +650,44 @@ namespace GoF2Remake.World
             {
                 float t = (float)stepIndex / steps;
                 var sampled = Vector3.Lerp(previous, current, t);
-                var poseOffset = sampled - current;
                 bool resolvedContact = false;
-                for (int shapeIndex = 0; shapeIndex < smepPlayerShapes.Count; shapeIndex++)
+                for (int pass = 0; pass < 3; pass++)
                 {
-                    var shape = smepPlayerShapes[shapeIndex];
-                    float bestDepth = 0f;
-                    Vector3 bestDirection = Vector3.zero;
-                    for (int i = 0; i < smepContactCandidates.Count; i++)
+                    var poseOffset = sampled - current;
+                    bool corrected = false;
+                    for (int shapeIndex = 0; shapeIndex < smepPlayerShapes.Count; shapeIndex++)
                     {
-                        var candidate = smepContactCandidates[i];
-                        var bounds = candidate.bounds;
-                        bounds.center += poseOffset;
-                        bounds.Expand(0.16f);
-                        if (!bounds.Intersects(shape.bounds)) continue;
-                        if (!Physics.ComputePenetration(shape.collider, shape.position, shape.rotation, candidate.collider,
-                                                         candidate.position + poseOffset, candidate.rotation,
-                                                         out var direction, out float depth) || depth <= bestDepth) continue;
-                        bestDepth = depth;
-                        bestDirection = direction;
+                        var shape = smepPlayerShapes[shapeIndex];
+                        float bestDepth = 0f;
+                        Vector3 bestDirection = Vector3.zero;
+                        for (int i = 0; i < smepContactCandidates.Count; i++)
+                        {
+                            var candidate = smepContactCandidates[i];
+                            var bounds = candidate.bounds;
+                            bounds.center += poseOffset;
+                            bounds.Expand(0.16f);
+                            if (!bounds.Intersects(shape.bounds)) continue;
+                            if (!Physics.ComputePenetration(shape.collider, shape.position, shape.rotation, candidate.collider,
+                                                             candidate.position + poseOffset, candidate.rotation,
+                                                             out var direction, out float depth) || depth <= bestDepth) continue;
+                            bestDepth = depth;
+                            bestDirection = direction;
+                        }
+                        if (bestDepth > 0.001f)
+                        {
+                            sampled -= bestDirection * (bestDepth + 0.08f);
+                            corrected = resolvedContact = true;
+                            break;
+                        }
                     }
-                    if (bestDepth > 0.001f)
-                    {
-                        var resolved = sampled - bestDirection * (bestDepth + 0.08f);
-                        transform.position = resolved;
-                        Physics.SyncTransforms();
-                        smepReciprocalLastPosition = resolved;
-                        smepReciprocalHasPosition = true;
-                        resolvedContact = true;
-                        break;
-                    }
+                    if (!corrected) break;
                 }
-                if (resolvedContact) return;
+                if (!resolvedContact) continue;
+                transform.position = sampled;
+                Physics.SyncTransforms();
+                smepReciprocalLastPosition = sampled;
+                smepReciprocalHasPosition = true;
+                return;
             }
             smepReciprocalLastPosition = transform.position;
             smepReciprocalHasPosition = true;

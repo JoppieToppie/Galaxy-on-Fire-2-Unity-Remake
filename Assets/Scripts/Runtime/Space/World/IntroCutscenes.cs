@@ -40,7 +40,7 @@ namespace GoF2Remake.World
         /// <summary>Remake: the prologue's camera glide back to the ship when the fight starts (CutsceneCamera.Release).</summary>
         const float ReturnGlideMs = 5000f;
         float fxMs, fxLength;
-        bool soundsPlayed, loading, battleOver;
+        bool soundsPlayed, loading, battleOver, jumpHidden;
         float rescueTurn;
         GameObject fx;
         ShipSmoke smoke;
@@ -351,18 +351,20 @@ namespace GoF2Remake.World
                         SpawnFx(Player.position);
                         Sfx.PlayAt(assets?.timeJump, Player.position);   // 160
                         campaign.StopLoop(1);
+                        jumpHidden = false;
                         Step = 7;
                     }
                     break;
                 case 7:
-                    if (stepMs >= 2000f && Ship.visualModel != null && Ship.visualModel.gameObject.activeSelf)
+                    if (stepMs >= 2000f && !jumpHidden)
                     {
+                        jumpHidden = true;
                         campaign.StopLoop(0);
-                        SetPlayerVisible(false);
+                        if (Ship.visualModel != null) SetPlayerVisible(false);
                         cam.Rumble = 0f;
                         playerSpeed = 0f;
                     }
-                    if (fx == null || fxMs >= fxLength)
+                    if (jumpHidden && (fx == null || fxMs >= fxLength))
                     {
                         campaign.PlayMusic(assets?.timeShift, true);   // LevelScript::process state 7: music 141 Space_Combat_Mid
                         Step = 8;

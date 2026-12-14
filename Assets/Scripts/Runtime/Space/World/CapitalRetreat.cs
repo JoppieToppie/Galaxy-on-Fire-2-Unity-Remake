@@ -73,8 +73,9 @@ namespace GoF2Remake.World
             if (fxLengthMs <= 0f) StartJump();
             float into = ms - ChargeMs;
             // into the flash, faster and faster
-            speed *= Mathf.Pow(1.1f, dtMs / OriginalFrame.Ms);
-            host.transform.position += bow * speed * Time.deltaTime;
+            float jumpMs = Mathf.Min(dtMs, into);
+            speed *= Mathf.Pow(1.1f, jumpMs / OriginalFrame.Ms);
+            host.transform.position += bow * speed * (jumpMs / 1000f);
             if (into >= HideMs)
             {
                 jumped = true;

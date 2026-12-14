@@ -450,6 +450,7 @@ namespace GoF2Remake.World
             foreach (var s in Ships)
             {
                 s.enemies.Clear();
+                if (s.ScriptEnemy != null) { s.enemies.Add(s.ScriptEnemy); continue; }
                 if (Player != null && s.Race != playerExemptRace) s.enemies.Add(Player);
                 // (Remake: a random event's Specters hunt its freighters too, TrafficRandomEvents.)
                 if (freeFlight && s.Race == Standing.Specter && s.Spec.randomEvent == 0) continue;

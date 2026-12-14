@@ -137,7 +137,13 @@ namespace GoF2Remake.Visuals
         {
             // A copy of a live object carries its made renderers and its levels: back to the object as built.
             foreach (var t in GetComponentsInChildren<Transform>(true))
-                if (t != null && t != transform && t.name.Contains(Marker)) DestroyImmediate(t.gameObject);
+            {
+                if (t == null || t == transform || t.parent == null || !t.name.Contains(Marker)) continue;
+                string prefix = t.parent.name + Marker;
+                if (t.name.StartsWith(prefix, System.StringComparison.Ordinal) && int.TryParse(t.name.Substring(prefix.Length), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int level)
+                    && level > 0 && t.parent.GetComponent<MeshFilter>() != null && t.GetComponent<MeshRenderer>() != null)
+                    DestroyImmediate(t.gameObject);
+            }
             group = GetComponent<LODGroup>();
             if (ownGroup && group != null) { DestroyImmediate(group); group = null; }
             ownGroup = false;
@@ -429,13 +435,15 @@ namespace GoF2Remake.Visuals
             bool same = matsA.Count == matsB.Count;
             for (int i = 0; same && i < matsA.Count; i++) same = matsA[i] == matsB[i];
             if (!same) dst.sharedMaterials = matsA.ToArray();
-            if (src.HasPropertyBlock())
+            if (!src.HasPropertyBlock() && !dst.HasPropertyBlock()) return;
+            block ??= new MaterialPropertyBlock();
+            src.GetPropertyBlock(block);
+            dst.SetPropertyBlock(block.isEmpty ? null : block);
+            for (int i = 0; i < matsA.Count; i++)
             {
-                block ??= new MaterialPropertyBlock();
-                src.GetPropertyBlock(block);
-                dst.SetPropertyBlock(block);
+                src.GetPropertyBlock(block, i);
+                dst.SetPropertyBlock(block.isEmpty ? null : block, i);
             }
-            else if (dst.HasPropertyBlock()) dst.SetPropertyBlock(null);
         }
     }
 }

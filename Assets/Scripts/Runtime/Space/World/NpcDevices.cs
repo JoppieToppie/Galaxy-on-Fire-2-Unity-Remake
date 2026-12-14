@@ -247,11 +247,8 @@ namespace GoF2Remake.World
             }
         }
 
-        bool Shielded()
-        {
-            foreach (var kv in minions) if (kv.Key.Active && kv.Value.Count > 0) return true;
-            return false;
-        }
+        bool Shielded(NpcDeviceState state) =>
+            minions.TryGetValue(state, out var group) && group.Exists(t => t != null && t.Alive);
 
         static void Burst(Target t)
         {
@@ -290,7 +287,7 @@ namespace GoF2Remake.World
             foreach (var s in states)
             {
                 if (!s.Active) continue;
-                if (s.spec.kind == NpcDeviceSpec.Kind.Minions && Shielded()) amount *= 1f - s.spec.blockShare;
+                if (s.spec.kind == NpcDeviceSpec.Kind.Minions && Shielded(s)) amount *= 1f - s.spec.blockShare;
                 if (s.spec.kind == NpcDeviceSpec.Kind.EnergyAbsorber)
                 {
                     var hp = ship.Hp;

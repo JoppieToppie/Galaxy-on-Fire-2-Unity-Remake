@@ -305,22 +305,29 @@ namespace GoF2Remake.World
         {
             probe.backgroundColor = background;
             var rt = RenderTexture.GetTemporary(MaskWidth, MaskHeight, 24, format);
-            var request = new UniversalRenderPipeline.SingleCameraRequest { destination = rt };
-            Color[] pixels = null;
-            if (RenderPipeline.SupportsRenderRequest(probe, request))
+            var active = RenderTexture.active;
+            Texture2D tex = null;
+            try
             {
-                RenderPipeline.SubmitRenderRequest(probe, request);
-                var active = RenderTexture.active;
-                RenderTexture.active = rt;
-                var tex = new Texture2D(MaskWidth, MaskHeight, format == RenderTextureFormat.ARGBFloat ? TextureFormat.RGBAFloat : TextureFormat.RGBA32, false);
-                tex.ReadPixels(new Rect(0, 0, MaskWidth, MaskHeight), 0, 0);
-                tex.Apply();
-                pixels = tex.GetPixels();
-                Destroy(tex);
-                RenderTexture.active = active;
+                var request = new UniversalRenderPipeline.SingleCameraRequest { destination = rt };
+                Color[] pixels = null;
+                if (RenderPipeline.SupportsRenderRequest(probe, request))
+                {
+                    RenderPipeline.SubmitRenderRequest(probe, request);
+                    RenderTexture.active = rt;
+                    tex = new Texture2D(MaskWidth, MaskHeight, format == RenderTextureFormat.ARGBFloat ? TextureFormat.RGBAFloat : TextureFormat.RGBA32, false);
+                    tex.ReadPixels(new Rect(0, 0, MaskWidth, MaskHeight), 0, 0);
+                    tex.Apply();
+                    pixels = tex.GetPixels();
+                }
+                return pixels;
             }
-            RenderTexture.ReleaseTemporary(rt);
-            return pixels;
+            finally
+            {
+                RenderTexture.active = active;
+                if (tex != null) Destroy(tex);
+                RenderTexture.ReleaseTemporary(rt);
+            }
         }
 
         /// <summary>From the rest pose, 'p' is behind the room or in a window (true), or drawn in front of the room's
@@ -391,6 +398,7 @@ namespace GoF2Remake.World
             float duration = (Vector3.Distance(a0, b0) + Vector3.Distance(b0, c0)) / speed;
             float roll = Random.Range(-12f, 12f);
             int ship = pickShip();
+            int before = flying.Count;
             for (int n = 0; n < count; n++)
             {
                 var go = spawn(n == 0 || Random.value < 0.4f ? ship : pickShip());
@@ -402,7 +410,7 @@ namespace GoF2Remake.World
                 if (asm != null) asm.SetExhaust(true, HangarFlight.UsesPlayerEngine(asm));
                 flying.Add(new Flyby { go = go, a = a0 + offsets[n], b = b0 + offsets[n], c = c0 + offsets[n], duration = duration, roll = roll });
             }
-            return true;
+            return flying.Count > before;
         }
     }
 }

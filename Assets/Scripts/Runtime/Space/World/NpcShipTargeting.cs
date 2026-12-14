@@ -312,10 +312,9 @@ namespace GoF2Remake.World
         void UpdateTargetingLocal()
         {
             int n = enemies.Count;
-            int idx = targetIdx;
-            if (idx >= n) idx = -1;
-            if (!attacking) idx = -1;
-            else if (idx >= 0 && !Pursuable(enemies[idx])) attacking = false;
+            int idx = attacking && target != null ? enemies.IndexOf(target) : -1;
+            if (idx < 0 || !Pursuable(enemies[idx])) { attacking = false; idx = -1; }
+            targetIdx = idx;
             if (SmartTargeting && UpdateSmartTargeting(n, idx)) return;
             bool anyRange = TakesAtAnyRange(Race, turnedEnemy);
             if (reselectTimer < 5001f)
@@ -353,7 +352,7 @@ namespace GoF2Remake.World
                 if (n > 0 && Pursuable(enemies[idx])) { if (!InBox(enemies[idx])) idx = -1; }
                 else { idx = -1; attacking = false; }
             }
-            if (!Target.hostileToPlayer && idx == 0) { idx = 1; attacking = false; }
+            if (ScriptEnemy == null && !Target.hostileToPlayer && idx == 0) { idx = 1; attacking = false; }
             if (idx > 0)
             {
                 idx = -1;
@@ -406,6 +405,7 @@ namespace GoF2Remake.World
             target = null;
             if (idx < 0 || idx >= n)
             {
+                attacking = false;
                 if (searchMs > 0f) { attacking = false; targetPos = lastSeen; followingWaypoint = true; return; }   // the option
                 var wp = route.Waypoint;
                 // A finished route: the target is the player (PlayerFighter+0x144), so the break-off circle applies, but it isn't

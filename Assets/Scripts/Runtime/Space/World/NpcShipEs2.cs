@@ -43,6 +43,7 @@ namespace GoF2Remake.World
         bool Es2Aiming => es2Aim != null && (!smepFighterAi || SmepEnabledForTarget || Settings.Es2Aiming)
                           && attacking && !followingWaypoint && target != null;
 
+        Target es2CountFor;
         static bool PlayerTarget(Target t) => t != null && (t.isPlayer || t.netPilot);
 
         /// <summary>After the targeting (UpdateDogfight): the target's motion when GoF3's part doesn't track it, the attackers on
@@ -51,6 +52,7 @@ namespace GoF2Remake.World
         {
             if (es2Aim == null && es2Fight == null) return;
             if (dogfight == null) TrackTarget(dtMs);
+            if (es2CountFor != target) { es2CountFor = target; es2CountMs = 0f; }
             if (es2Aim != null && PlayerTarget(target) && (es2CountMs -= dtMs) <= 0f)
             {
                 es2CountMs = Es2CountMs;

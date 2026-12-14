@@ -138,6 +138,7 @@ namespace GoF2Remake.World
         /// <summary>Multiplayer: the site field's first asteroid index (NetOrbit, NetState's destroyed lists).</summary>
         public int SiteIndexBase => site != null ? site.IndexBase : -1;
         float levelMs, missionMs, timeCheckMs;
+        bool inheritedClock;
         /// <summary>Junk removal's limit: JunkTimeMs, plus (OrbitScale) the flight the scaled orbit adds to the junk's point at
         /// the base speed (the identity at 1x and in multiplayer).</summary>
         float junkLimitMs = JunkTimeMs;
@@ -274,6 +275,7 @@ namespace GoF2Remake.World
                     var assets = CombatAssets.Load();
                     var prefab = assets != null ? assets.Crate(Standing.Pirate) : null;
                     var go = prefab != null ? Instantiate(prefab, c.WorldPosition, Random.rotation) : new GameObject("Crate");
+                    if (prefab == null) go.transform.SetPositionAndRotation(c.WorldPosition, Random.rotation);
                     go.name = "Crate";
                     var crate = go.AddComponent<Crate>();
                     crate.Setup(new List<ItemStack> { new ItemStack(crateItem, 1) }, Standing.Pirate);
@@ -334,7 +336,8 @@ namespace GoF2Remake.World
             if (GoF2Remake.World.SpaceHooks.MissionResultView == (Func<int, int, string, bool>)ShowResult) GoF2Remake.World.SpaceHooks.MissionResultView = null;
             Running = true;
             NpcTables.LevelFreelanceType = mission.type;
-            if (!AdoptOldOrbit())
+            inheritedClock = AdoptOldOrbit();
+            if (!inheritedClock)
             {
                 if (localPlant != null) { localPlant.Vanish(); localPlant = null; }
                 Build();
@@ -745,6 +748,11 @@ namespace GoF2Remake.World
             var prefab = kind >= 0 && assets != null && assets.junk != null && kind < assets.junk.Length ? assets.junk[kind] : null;
             if (!taken) gamePos = GoF2Remake.World.SpaceHooks.OutOfSightOf(gamePos);   // multiplayer: not where another player looks
             var go = prefab != null ? Instantiate(prefab, ToUnity(gamePos), taken ? takenRotation : Random.rotation, transform) : new GameObject("Junk");
+            if (prefab == null)
+            {
+                go.transform.SetParent(transform, false);
+                go.transform.SetPositionAndRotation(ToUnity(gamePos), taken ? takenRotation : Random.rotation);
+            }
             junkKinds.Add(Mathf.Max(0, kind));
             go.name = "Space junk";
             var t = go.AddComponent<Target>();
@@ -879,7 +887,7 @@ namespace GoF2Remake.World
             // Remake: Ore Mining's site is far out; the briefing gives its coordinates as the waypoint.
             if (site != null)
                 body += "\n\n" + Localization.Extra("miningSiteBriefing", "The mining plant is at a remote site in this orbit. I've sent you its coordinates: follow the \"Mining site\" waypoint, mine the ore in the asteroid field around the plant and unload it there.");
-            Open(body, text, () => { if (Running) missionMs = 0f; });
+            Open(body, text, () => { if (Running && !inheritedClock) missionMs = 0f; });
             return true;
         }
 

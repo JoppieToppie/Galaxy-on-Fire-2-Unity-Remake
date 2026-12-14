@@ -514,6 +514,7 @@ namespace GoF2Remake.World
                 foreach (var r in go.GetComponentsInChildren<Renderer>(true))
                 {
                     var m = new Material(template) { renderQueue = queue };
+                    ownMaterials.Add(m);
                     m.SetTexture("_MainTex", tex);
                     m.SetFloat("_UseVertexColor", 0f);
                     r.sharedMaterial = m;
@@ -596,7 +597,12 @@ namespace GoF2Remake.World
             r.receiveShadows = false;
             r.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
             r.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
-            if (mat != null && mat.renderQueue != queue) r.material.renderQueue = queue;   // painter's order
+            if (mat != null && mat.renderQueue != queue)
+            {
+                var instance = new Material(mat) { renderQueue = queue };
+                ownMaterials.Add(instance);
+                r.sharedMaterial = instance;
+            }
             var body = new Body { t = go.transform, r = r, dir = dir, dir0 = dir, rot = rot, rot0 = rot, scale = scale };
             bodies.Add(body);
             return body;
@@ -657,7 +663,7 @@ namespace GoF2Remake.World
             {
                 if (b == null) continue;
                 var block = new MaterialPropertyBlock();
-                block.SetColor("_Color", Color.white);
+                b.r.GetPropertyBlock(block);
                 // The streak (and the supernova glow) get the core's HDR lift like the sun; over the sun's disc the streak
                 // still can't add past the sun's white (GoF2/Backdrop's _SunInStreak limit, applied before the lift).
                 block.SetFloat("_CoreGlow", core);

@@ -225,21 +225,17 @@ namespace GoF2Remake.World
         /// Terran battleship had only a freighter's roll, nothing a third of the time. 'gear': the gear is in it.</summary>
         public static List<ItemStack> RollLoot(Database db) => RollLoot(db, out _);
 
-        public static List<ItemStack> RollLoot(Database db, out bool gear)
+        public static List<ItemStack> RollLoot(Database db, out bool gear) => RollLoot(db, out gear, LootReady);
+
+        internal static List<ItemStack> RollLoot(Database db, out bool gear, bool includeGear)
         {
             var list = new List<ItemStack>();
             gear = false;
             if (db == null) return list;
-            if (LootReady)
+            if (includeGear)
             {
                 gear = true;
-                var pool = GearPool(db);
-                for (int n = 0; n < 2 && pool.Count > 0; n++)
-                {
-                    var it = pool[Random.Range(0, pool.Count)];
-                    pool.Remove(it);
-                    list.Add(new ItemStack(it.index, it.TypeId == 1 ? Random.Range(10, 21) : 1));
-                }
+                AddGear(db, list);
                 list.Add(new ItemStack(RareGoods[Random.Range(0, RareGoods.Length)], Random.Range(8, 16)));
             }
             else list.Add(new ItemStack(RareGoods[Random.Range(0, RareGoods.Length)], Random.Range(4, 9)));
@@ -259,6 +255,28 @@ namespace GoF2Remake.World
                 }
             }
             return list;
+        }
+
+        static bool AddGear(Database db, List<ItemStack> list)
+        {
+            var pool = GearPool(db);
+            if (pool.Count == 0) return false;
+            for (int n = 0; n < 2 && pool.Count > 0; n++)
+            {
+                var it = pool[Random.Range(0, pool.Count)];
+                pool.Remove(it);
+                Add(list, it.index, it.TypeId == 1 ? Random.Range(10, 21) : 1);
+            }
+            return true;
+        }
+
+        internal static void GrantGear(Database db, List<ItemStack> list)
+        {
+            if (db == null || !LootReady) return;
+            if (!AddGear(db, list)) return;
+            // The base hold starts with 4-8 t. Bring it to 8-15 t without replacing added mod cargo.
+            if (list.Count > 0 && System.Array.IndexOf(RareGoods, list[0].item) >= 0) list[0].amount += Random.Range(4, 8);
+            Session.CapitalLootReadyAt = Session.PlaySeconds + LootCooldownSeconds;
         }
 
         public const int HoldRollsMin = 2, HoldRollsMax = 3;
@@ -440,6 +458,7 @@ namespace GoF2Remake.World
         /// prices x1.25; 'store' null = unlimited.</summary>
         public static List<Offer> ResupplyOffers(Database db, PlayerHealth health, Store store)
         {
+            store?.Gear(db);
             var list = new List<Offer>();
             var hp = health != null ? health.Hp : null;
             if (hp != null && (store?.Repairs ?? true))
@@ -465,7 +484,7 @@ namespace GoF2Remake.World
                 gear.Sort((a, b) => GearOrder(db.Item(a)).CompareTo(GearOrder(db.Item(b))));
                 foreach (int item in gear)
                 {
-                    if (list.Exists(o => o.item == item)) continue;   // a mounted secondary: its rounds row
+                    if (item == GalaxyMap.EnergyCellItem || list.Exists(o => o.item == item)) continue;   // a mounted secondary: its rounds row
                     int stock = store.Left(db, item);
                     list.Add(new Offer { kind = OfferKind.Gear, item = item, have = Shop.CargoOf(item), unitPrice = UnitPrice(db, item, store), stock = stock,
                                          room = Limit(Mathf.Max(0, Shop.FreeCargo(db)), stock) });

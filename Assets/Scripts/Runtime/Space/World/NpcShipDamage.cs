@@ -279,10 +279,14 @@ namespace GoF2Remake.World
         }
 
         internal System.Action<int> HiredPilotDied;
+        internal Database capitalGear;
 
         /// <summary>Hull &lt; 1: the dying state (§5.10) / the freighter wreck (§6).</summary>
         void OnDied(Target t)
         {
+            // Fixed hosts drop immediately in this handler, before CapitalShip.OnDied.
+            if (capitalGear != null && !t.killedByNpc) CapitalShips.GrantGear(capitalGear, loot);
+            capitalGear = null;
             cloak?.Stop();
             Target.cloaked = false;
             // PlayerFighter's death: a hostile Void ship leaves 1-3 t Alien Remains (131).

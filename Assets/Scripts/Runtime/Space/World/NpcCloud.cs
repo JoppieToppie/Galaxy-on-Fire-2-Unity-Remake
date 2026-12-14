@@ -35,9 +35,10 @@ namespace GoF2Remake.World
 
         void Update()
         {
-            float dtMs = Time.deltaTime * 1000f;
+            float dtMs = Mathf.Min(Time.deltaTime * 1000f, Mathf.Max(0f, spec.lifeMs - ageMs));
             ageMs += dtMs;
-            if (ageMs >= spec.lifeMs) { Destroy(gameObject); return; }
+            if (ageMs >= spec.lifeMs) Destroy(gameObject);
+            if (dtMs <= 0f) return;
             if (body != null)
             {
                 float a = Mathf.Min(1f, ageMs / FadeMs, (spec.lifeMs - ageMs) / FadeMs);
@@ -46,11 +47,13 @@ namespace GoF2Remake.World
             var p = RiftHazards.Player(level);
             float r = spec.cloudRadius * M;
             if (p == null || !p.Alive || p.phased || (p.transform.position - transform.position).sqrMagnitude > r * r) { tickMs = 0f; return; }
-            if (spec.slowShare > 0f) p.SlowBy?.Invoke(SlowRefreshMs, 1f - spec.slowShare, false);   // (kept up while inside)
+            if (spec.slowShare > 0f) p.SlowBy?.Invoke(Mathf.Min(SlowRefreshMs, spec.lifeMs - ageMs + dtMs), 1f - spec.slowShare, false);   // (kept up while inside)
             var hp = p.hitpoints;
             if (spec.shieldPercent > 0f && hp != null && hp.shield > 0f)   // (GoF3's sphere mines: the shield alone)
                 hp.shield = Mathf.Max(0f, hp.shield - hp.maxShield * spec.shieldPercent / 100f * dtMs / 1000f);
-            if (spec.hullPercent > 0f && (tickMs += dtMs) >= TickMs)
+            if (spec.hullPercent <= 0f) return;
+            tickMs += dtMs;
+            while (tickMs >= TickMs && p.Alive)
             {
                 tickMs -= TickMs;
                 p.Damage(p.maxHp * spec.hullPercent / 100f, true, Vector3.zero, 0f);
