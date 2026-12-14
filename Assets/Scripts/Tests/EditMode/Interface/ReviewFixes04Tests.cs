@@ -57,6 +57,9 @@ namespace GoF2Remake.Tests
             Settings.DialogueHighlights = false;
             var label = new Label();
             var reveal = new TextReveal(label);
+            reveal.Begin("<потерял сознание>", false, instant: true);
+            StringAssert.Contains("<i>", label.text);
+            StringAssert.DoesNotContain("<noparse><</noparse>", label.text);
             reveal.Begin("a < b > c", false, instant: true);
             StringAssert.Contains("<noparse><</noparse>", label.text);
             StringAssert.Contains(">", label.text.Replace("<noparse><</noparse>", ""));

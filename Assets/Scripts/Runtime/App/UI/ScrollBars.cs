@@ -113,6 +113,7 @@ namespace GoF2Remake.UI
             bar.style.height = h;
             float handle = Mathf.Min(h * 0.75f, Mathf.Max(!float.IsNaN(barW) && barW > 20f ? 60f : 30f, h * viewport / content));   // finger-sized on phones
             float t = Mathf.Clamp01(view.scrollOffset.y / Mathf.Max(1f, ScrollMax));
+            thumb.style.minHeight = 0;   // handle already includes the minimum, capped for short tracks
             thumb.style.height = handle;
             thumb.style.top = t * (h - handle);
         }

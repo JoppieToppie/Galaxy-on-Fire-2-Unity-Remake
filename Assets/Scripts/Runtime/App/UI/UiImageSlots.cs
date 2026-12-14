@@ -180,6 +180,7 @@ namespace GoF2Remake.UI
         {
             var asset = textIcons != null ? textIcons : Resources.Load<UnityEngine.TextCore.Text.SpriteAsset>("Sprite Assets/" + TextIcons.AssetName);
             if (asset == null) return null;
+            bool failed = false;
             var atlas = TextIcons.Compose(asset, rel =>
             {
                 var file = GameContent.CachePath($"Resources/{rel}.png");
@@ -188,6 +189,7 @@ namespace GoF2Remake.UI
                 try { bytes = File.ReadAllBytes(file); }
                 catch (System.Exception e) when (e is IOException || e is System.UnauthorizedAccessException)
                 {
+                    failed = true;
                     Debug.LogWarning("Text icon: " + e.Message);
                     return null;
                 }
@@ -196,6 +198,7 @@ namespace GoF2Remake.UI
                 try
                 {
                     loaded = t.LoadImage(bytes, false);
+                    if (!loaded) failed = true;
                     return loaded ? t : null;
                 }
                 finally
@@ -204,7 +207,7 @@ namespace GoF2Remake.UI
                 }
             });
             if (atlas == null) return null;
-            try { return atlas.EncodeToPNG(); }
+            try { return failed ? null : atlas.EncodeToPNG(); }
             finally { if (Application.isPlaying) Object.Destroy(atlas); else Object.DestroyImmediate(atlas); }
         }
 
@@ -227,7 +230,7 @@ namespace GoF2Remake.UI
         {
             var m = new FileInfo(Path.Combine(GameContent.Root, "_manifest.tsv"));
             var asset = textIcons != null ? textIcons : Resources.Load<UnityEngine.TextCore.Text.SpriteAsset>("Sprite Assets/" + TextIcons.AssetName);
-            return $"{(m.Exists ? m.LastWriteTimeUtc.Ticks : 0)}|{GameContent.HdActive}|{SpriteLayout(asset)}";
+            return $"v2|{(m.Exists ? m.LastWriteTimeUtc.Ticks : 0)}|{GameContent.HdActive}|{SpriteLayout(asset)}";
         }
 
         internal static string SpriteLayout(UnityEngine.TextCore.Text.SpriteAsset asset)

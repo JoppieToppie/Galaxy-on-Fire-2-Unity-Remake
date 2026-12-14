@@ -499,8 +499,13 @@ namespace GoF2Remake.Data
                 string to = BinPath(slot);
                 if (File.Exists(to)) File.Delete(to);
                 File.Move(PathOf(slot), to);
-                File.SetLastWriteTimeUtc(to, DateTime.UtcNow);   // the pruning keeps the newest deletions
-                PruneBin();
+                // The slot is gone even if the archive cannot be maintained.
+                try
+                {
+                    File.SetLastWriteTimeUtc(to, DateTime.UtcNow);
+                    PruneBin();
+                }
+                catch (Exception e) { Debug.LogWarning($"SaveGame: slot {slot} archived, cleanup failed: {e.Message}"); }
                 Debug.Log($"SaveGame: slot {slot} deleted (moved to {to})");
                 SaveFolder.AfterLocalChange();
                 return true;

@@ -169,7 +169,8 @@ namespace GoF2Remake.UI
                     int close = page.IndexOf(end, i + 1);
                     if (c == '<')
                         for (int j = i + 1; j < close; j++)
-                            if (!char.IsLetter(page[j])) { close = -1; break; }
+                            if (!char.IsLetter(page[j]) && !(page[j] == ' ' && j > i + 1 && j + 1 < close &&
+                                char.IsLetter(page[j - 1]) && char.IsLetter(page[j + 1]))) { close = -1; break; }
                     if (close > i + 1 && page.IndexOf('\n', i + 1, close - i - 1) < 0) { closeMark = end; continue; }
                 }
                 sb.Append(c);

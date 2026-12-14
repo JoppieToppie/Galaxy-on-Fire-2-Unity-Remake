@@ -149,7 +149,7 @@ namespace GoF2Remake.Tests
                 Assert.IsNotNull(NetChat.Keys);
 
                 // A new-game medal toast can overlap the search field; dismiss it before testing the field's click.
-                Get<Queue<int>>(menu, "medalQueue").Clear();
+                Get<Queue<(int medal, int grade, int reward)>>(menu, "medalQueue").Clear();
                 Invoke(menu, "ShowNextMedal");
                 yield return null;
                 yield return ClickElement(field);
