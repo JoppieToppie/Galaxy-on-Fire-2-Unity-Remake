@@ -86,8 +86,24 @@ namespace GoF2Remake.Tests
             Assert.IsTrue(radio.Triggered(1));
             radio.Update(16f, new World());
             Assert.IsTrue(radio.Busy);   // line 1 shows here now
+            var control = TwoLines();
+            control.Remote = true;
+            control.CatchUp(1, 1);
+            var world = new World();
+            control.Update(16f, world);
+            control.Update(250f, world);
+            radio.Update(250f, world);
             radio.CatchUp(1, 1);   // the state again: nothing new
             Assert.IsFalse(radio.Over(1));
+            for (int i = 0; i < 1000 && !control.Over(1); i++)
+            {
+                control.Update(100f, world);
+                radio.Update(100f, world);
+                Assert.AreEqual(control.Over(1), radio.Over(1), "update " + i);
+            }
+            Assert.IsTrue(control.Over(1));
+            Assert.IsFalse(control.Busy);
+            Assert.IsFalse(radio.Busy);
         }
     }
 }

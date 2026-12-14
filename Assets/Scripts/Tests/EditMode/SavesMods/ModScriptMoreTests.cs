@@ -18,8 +18,6 @@ namespace GoF2Remake.Tests
 {
     public class ModScriptMoreTests : SavesModsTest
     {
-        public class EventWindow : UnityEditor.EditorWindow { }
-
         const string Id = "script_mod";
 
         [SetUp]
@@ -233,28 +231,23 @@ namespace GoF2Remake.Tests
                 end)"));
             Assert.AreEqual("", Errors());
             var element = ScriptElement("element");
-            var window = ScriptableObject.CreateInstance<EventWindow>();
-            try
+            using var panel = new DataUiTestKit.TestPanel();
+            panel.Root.Add(element);
+            void Click()
             {
-                window.Show();
-                window.rootVisualElement.Add(element);
-                void Click()
-                {
-                    using var click = ClickEvent.GetPooled();
-                    click.target = element;
-                    element.SendEvent(click);
-                }
-                Click();
-                Assert.AreEqual("clicked", ModScripts.Lines.Single().text);
-                ModScripts.LateTick(0.5f);
-                Click();
-                Assert.AreEqual("", Errors());
-                var lines = ModScripts.Lines.Select(l => l.text).ToList();
-                Assert.AreEqual(3, lines.Count);
-                StringAssert.StartsWith("true\tfalse", lines[1]);
-                Assert.AreEqual("late\t0.5", lines[2]);
+                using var click = ClickEvent.GetPooled();
+                click.target = element;
+                element.SendEvent(click);
             }
-            finally { window.Close(); }
+            Click();
+            Assert.AreEqual("clicked", ModScripts.Lines.Single().text);
+            ModScripts.LateTick(0.5f);
+            Click();
+            Assert.AreEqual("", Errors());
+            var lines = ModScripts.Lines.Select(l => l.text).ToList();
+            Assert.AreEqual(3, lines.Count);
+            StringAssert.StartsWith("true\tfalse", lines[1]);
+            Assert.AreEqual("late\t0.5", lines[2]);
         }
     }
 }

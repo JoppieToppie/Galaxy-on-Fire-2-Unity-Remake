@@ -13,18 +13,42 @@ IMAGE="gof2-editor:$VERSION"
 docker image inspect "$IMAGE" >/dev/null 2>&1 ||
   docker build -t "$IMAGE" --build-arg VERSION="$VERSION" --build-arg CHANGESET="$CHANGESET" -f docker/editor.Dockerfile docker
 docker volume create gof2-server-library >/dev/null
-docker run --rm -v gof2-server-library:/library "$IMAGE" chown "$(id -u):$(id -g)" /library
+owner="$(id -u):$(id -g)"
+home=$(docker volume create)
+activated=false
+common=(--rm --shm-size 2g --user "$owner" --hostname gof2-builder -e HOME=/tmp/home)
+licence=("${common[@]}" -v "$home:/tmp/home" -e UNITY_EMAIL -e UNITY_PASSWORD)
+
+finish() {
+  local rc=$? rr=0
+  trap - EXIT
+  if "$activated"; then
+    docker run "${licence[@]}" "$IMAGE" bash -c '
+      /opt/unity/Editor/Unity -batchmode -nographics -quit -returnlicense -username "$UNITY_EMAIL" -password "$UNITY_PASSWORD" \
+        -projectPath /tmp/licence -logFile /tmp/return.log
+      result=$?
+      grep -iE "returned|error" /tmp/return.log
+      exit "$result"' || rr=$?
+    if (( rr != 0 )); then echo "Unity licence return failed ($rr)" >&2; fi
+  fi
+  docker volume rm "$home" >/dev/null || echo "Could not remove temporary licence volume" >&2
+  if (( rc != 0 )); then exit "$rc"; fi
+  exit "$rr"
+}
+trap finish EXIT
+docker run --rm -v gof2-server-library:/library -v "$home:/tmp/home" "$IMAGE" chown "$owner" /library /tmp/home
 mkdir -p Build/LinuxServer Logs
-docker run --rm --shm-size 2g --user "$(id -u):$(id -g)" -e HOME=/tmp/home -e UNITY_EMAIL -e UNITY_PASSWORD -e GOF2_BUILD_VERSION \
-  -v "$PWD:/project" -v gof2-server-library:/project/Library "$IMAGE" bash -c '
-    U=/opt/unity/Editor/Unity
+docker run "${licence[@]}" "$IMAGE" bash -c '
+  /opt/unity/Editor/Data/Resources/Licensing/Client/Unity.Licensing.Client --activate-all --include-personal \
+    --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" > /tmp/activate.log 2>&1 || { cat /tmp/activate.log; exit 1; }'
+activated=true
+
+# The project gets a private copy of the activated home. Its writes cannot reach the licence return process.
+docker run "${common[@]}" -e GOF2_BUILD_VERSION -v "$home:/activated:ro" \
+  -v "$PWD:/project" -v gof2-server-library:/project/Library "$IMAGE" bash -ec '
+    mkdir -p "$HOME"
+    cp -R /activated/. "$HOME/"
     rm -f /project/Library/*.pid   # Burst / ILPP server pids from the last container: stale here
-    /opt/unity/Editor/Data/Resources/Licensing/Client/Unity.Licensing.Client --activate-all --include-personal \
-      --username "$UNITY_EMAIL" --password "$UNITY_PASSWORD" > /tmp/activate.log 2>&1 || { cat /tmp/activate.log; exit 1; }
-    # The build runs the project'\''s Editor scripts: they never see the account (only the licensing calls get it).
-    env -u UNITY_EMAIL -u UNITY_PASSWORD "$U" -batchmode -nographics -quit -projectPath /project -buildTarget Linux64 -standaloneBuildSubtarget Server \
-      -executeMethod GoF2Remake.EditorTools.ServerBuild.Batch -logFile /project/Logs/server-build.log; rc=$?
-    "$U" -batchmode -nographics -quit -returnlicense -username "$UNITY_EMAIL" -password "$UNITY_PASSWORD" \
-      -projectPath /tmp/licence -logFile /tmp/return.log; grep -iE "returned|error" /tmp/return.log
-    exit $rc'
+    exec /opt/unity/Editor/Unity -batchmode -nographics -quit -projectPath /project -buildTarget Linux64 -standaloneBuildSubtarget Server \
+      -executeMethod GoF2Remake.EditorTools.ServerBuild.Batch -logFile /project/Logs/server-build.log'
 ls -la Build/LinuxServer

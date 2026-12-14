@@ -188,11 +188,32 @@ namespace GoF2Remake.Tests
         public void PathsAreShortestAndUseRealGates()
         {
             AllVisible();
-            for (int a = 0; a < 34; a++)
-                for (int b = 0; b < 34; b++)
+            var systems = Db.Systems.ToDictionary(s => s.index);
+            foreach (int a in systems.Keys)
+            {
+                var distance = new Dictionary<int, int> { [a] = 0 };
+                var queue = new Queue<int>();
+                queue.Enqueue(a);
+                while (queue.Count > 0)
+                {
+                    int here = queue.Dequeue();
+                    foreach (int next in systems[here].jumpRoutesTo)
+                    {
+                        if (!systems.ContainsKey(next) || distance.ContainsKey(next)) continue;
+                        distance[next] = distance[here] + 1;
+                        queue.Enqueue(next);
+                    }
+                }
+                foreach (int b in systems.Keys)
                 {
                     var p = GalaxyMap.SystemPath(Db, a, b);
-                    if (p == null) continue;
+                    if (a == b || !distance.ContainsKey(b))
+                    {
+                        Assert.IsNull(p, $"{a}->{b}");
+                        continue;
+                    }
+                    Assert.IsNotNull(p, $"{a}->{b}");
+                    Assert.AreEqual(distance[b], p.Count - 1, $"{a}->{b}");
                     Assert.AreEqual(a, p[0]);
                     Assert.AreEqual(b, p[p.Count - 1]);
                     for (int k = 1; k < p.Count; k++) Assert.IsTrue(Sys(p[k - 1]).jumpRoutesTo.Contains(p[k]), $"{a}->{b}");
@@ -201,6 +222,7 @@ namespace GoF2Remake.Tests
                     Assert.IsNotNull(back, "gates work both ways");
                     Assert.AreEqual(p.Count, back.Count, $"{a}<->{b} same length both ways");
                 }
+            }
         }
 
         // ---- jumpgate route planning (remake) -------------------------------------------------------------------

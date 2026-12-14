@@ -714,8 +714,8 @@ namespace GoF2Remake.Tests
         public void NoMarkerDuringHunts(int index)
         {
             AtStep(index);
-            int target = Story.Mission.station;
-            Assert.IsFalse(Story.MapMarks(target));
+            foreach (var station in Db.Stations) Assert.IsFalse(Story.MapMarks(station.index), "station " + station.index);
+            Assert.AreEqual(Story.Mission.station, Story.MapTarget, "map centre remains separate from the hidden icon");
         }
 
         // ---- docking (ModStation::OnInitialize, campaign_flow.md 3.1) -----------------------------------------

@@ -15,6 +15,8 @@ using GoF2Remake.Flight;
 using GoF2Remake.Multiplayer;
 using NUnit.Framework;
 using UnityEngine;
+using Unity.Collections;
+using Unity.Netcode;
 
 namespace GoF2Remake.Tests
 {
@@ -84,16 +86,21 @@ namespace GoF2Remake.Tests
         [Test]
         public void RotationsIn32Bits()
         {
-            Random.InitState(7);
-            for (int i = 0; i < 500; i++)
+            var saved = Random.state;
+            try
             {
-                var q = Random.rotationUniform;
-                var back = WireQuant.UnpackRotation(WireQuant.PackRotation(q));
-                Assert.Less(Quaternion.Angle(q, back), 0.25f, $"{q.eulerAngles}");
-                var neg = WireQuant.UnpackRotation(WireQuant.PackRotation(new Quaternion(-q.x, -q.y, -q.z, -q.w)));
-                Assert.Less(Quaternion.Angle(q, neg), 0.25f, "q and -q are one rotation");
+                Random.InitState(7);
+                for (int i = 0; i < 500; i++)
+                {
+                    var q = Random.rotationUniform;
+                    var back = WireQuant.UnpackRotation(WireQuant.PackRotation(q));
+                    Assert.Less(Quaternion.Angle(q, back), 0.25f, $"{q.eulerAngles}");
+                    var neg = WireQuant.UnpackRotation(WireQuant.PackRotation(new Quaternion(-q.x, -q.y, -q.z, -q.w)));
+                    Assert.Less(Quaternion.Angle(q, neg), 0.25f, "q and -q are one rotation");
+                }
+                Assert.Less(Quaternion.Angle(Quaternion.identity, WireQuant.UnpackRotation(WireQuant.PackRotation(Quaternion.identity))), 0.01f);
             }
-            Assert.Less(Quaternion.Angle(Quaternion.identity, WireQuant.UnpackRotation(WireQuant.PackRotation(Quaternion.identity))), 0.01f);
+            finally { Random.state = saved; }
         }
 
         [Test]
@@ -367,10 +374,22 @@ namespace GoF2Remake.Tests
         {
             var st = new NetProxyStatus { race = 8, relation = NetProxy.Hostile, hull = NetProxyStatus.Hull(0.0001f), radius = 75f,
                                           flags = NetProxyStatus.EmpDisabled | NetProxyStatus.Turned, life = NetProxy.Dying, cloak = 40,
-                                          stealItem = 99, stealAmount = 12, roleFlags = 3, killer = 2, routeIndex = 4, empMs = 120 };
+                                          stealItem = 99, stealAmount = 12, roleFlags = 3, killer = 2, routeIndex = 4, empMs = 120,
+                                          shield = 567, shieldCooldown = 3, miningAsteroid = 11 };
             Assert.Greater(st.HullFraction, 0f, "a scratch of hull is not destroyed");
             Assert.IsTrue(st.Has(NetProxyStatus.Turned));
             Assert.IsFalse(st.Has(NetProxyStatus.Asleep));
+            using var writer = new FastBufferWriter(256, Allocator.Temp);
+            writer.WriteNetworkSerializable(st);
+            using var reader = new FastBufferReader(writer, Allocator.Temp);
+            reader.ReadNetworkSerializable(out NetProxyStatus back);
+            Assert.IsTrue(st.Equals(back));
+        }
+
+        [Test]
+        public void StatusEqualityIncludesHull()
+        {
+            var st = new NetProxyStatus { hull = NetProxyStatus.Hull(0.5f) };
             var copy = st;
             Assert.IsTrue(st.Equals(copy));
             copy.hull++;

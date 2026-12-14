@@ -4,7 +4,7 @@
 // each there, and the main menu stuttered while the mods loaded) and make no garbage (a managed encoder's ~25 MB per
 // texture brought a 2 s garbage collection). The encoder is the classic real-time one (J.M.P. van Waveren, "Real-Time DXT
 // Compression", 2006): per 4 x 4 block the colour bounding box inset by a sixteenth, the end points in 565, each pixel the
-// nearest of the four palette colours; DXT5's alpha the same with its eight levels. Mipmaps by 2 x 2 box filtering.
+// nearest of the four palette colours; DXT5's alpha the same with its eight levels. Mipmaps by area filtering in linear space.
 // Unity's raw row order (bottom row first) in and out, so LoadRawTextureData takes the result.
 // The work is spread over the job workers (one texture used to be one job on one core, ~40 ms for 2048 px in the Editor,
 // while the rest of a 24-thread CPU waited): a role's conversion (a glTF metallic-roughness map to URP's metallic /
@@ -39,6 +39,7 @@ namespace GoF2Remake.Modding
         {
             internal JobHandle handle;
             internal NativeArray<byte> source, mips, output;
+            internal NativeArray<float> rgb;
             internal NativeArray<int> rows, flags;   // rows: per block row its level and row; flags[0] 1 = some pixel isn't opaque
             internal int width, height, mipCount, blocks;
             internal bool linear;
@@ -79,6 +80,7 @@ namespace GoF2Remake.Modding
             public void Dispose()
             {
                 handle.Complete();
+                if (rgb.IsCreated) rgb.Dispose();
                 if (source.IsCreated) source.Dispose();
                 if (mips.IsCreated) mips.Dispose();
                 if (output.IsCreated) output.Dispose();
@@ -118,6 +120,12 @@ namespace GoF2Remake.Modding
                 rows = new NativeArray<int>(blockRows * 2, Allocator.Persistent, NativeArrayOptions.UninitializedMemory),
                 flags = new NativeArray<int>(1, Allocator.Persistent),
             };
+            work.rgb = new NativeArray<float>(256, Allocator.Persistent);
+            for (int i = 0; i < 256; i++)
+            {
+                float v = i / 255f;
+                work.rgb[i] = linear ? i : v <= 0.04045f ? v / 12.92f : Mathf.Pow((v + 0.055f) / 1.055f, 2.4f);
+            }
             int r = 0;
             for (int level = 0, lh = h; level < mipCount; level++, lh = Math.Max(1, lh / 2))
                 for (int by = 0; by < Math.Max(1, (lh + 3) / 4); by++) { work.rows[r++] = level; work.rows[r++] = by; }
@@ -144,7 +152,7 @@ namespace GoF2Remake.Modding
                 mipsDone = new MipJob
                 {
                     source = work.source, mips = work.mips, fromLevel0 = from < 0, format = format, from = Math.Max(0, from), to = to,
-                    lw = lw, lh = lh, nw = nw,
+                    lw = lw, lh = lh, nw = nw, rgb = work.rgb, srgb = !linear,
                 }.Schedule(nh, 32, mipsDone);
                 from = to;
                 to += nw * nh * 4;
@@ -209,17 +217,18 @@ namespace GoF2Remake.Modding
                 flags[0] = 0;
                 if (format == 2) return;
                 int offset = format == 0 ? 3 : 0;
-                for (int i = offset; i < source.Length; i += 4) if (source[i] < 250) { flags[0] = 1; return; }
+                for (int i = offset; i < source.Length; i += 4) if (source[i] < 255) { flags[0] = 1; return; }
             }
         }
 
-        /// <summary>One row of the next mip level (2 x 2 box filter), from the top level or the level before in 'mips'.</summary>
+        /// <summary>One row of the next mip level (area filter), from the top level or the level before in 'mips'.</summary>
         [BurstCompile]
         struct MipJob : IJobParallelFor
         {
             [ReadOnly] public NativeArray<byte> source;
             [NativeDisableParallelForRestriction] public NativeArray<byte> mips;
-            public bool fromLevel0;
+            [ReadOnly] public NativeArray<float> rgb;
+            public bool fromLevel0, srgb;
             public int format, from, to, lw, lh, nw;
 
             byte Get(int i, int c)
@@ -229,16 +238,49 @@ namespace GoF2Remake.Modding
                 return c == 0 ? r : c == 1 ? g : c == 2 ? b : a;
             }
 
+            // For 2n+1 source pixels, output x covers three pixels in the ratio (n-x) : n : (x+1).
+            static int Weight(int size, int x, int offset)
+            {
+                if (size == 1 || (size & 1) == 0) return 1;
+                int n = size / 2;
+                return offset == 0 ? n - x : offset == 1 ? n : x + 1;
+            }
+
+            float Sample(int i, int c)
+            {
+                byte v = Get(i, c);
+                return c == 3 ? v : rgb[v];
+            }
+
             public void Execute(int y)
             {
-                int y0 = Math.Min(y * 2, lh - 1), y1 = Math.Min(y * 2 + 1, lh - 1);
+                bool even = ((lw | lh) & 1) == 0;
+                int cols = lw == 1 ? 1 : 2 + (lw & 1), rows = lh == 1 ? 1 : 2 + (lh & 1);
                 for (int x = 0; x < nw; x++)
                 {
-                    int x0 = Math.Min(x * 2, lw - 1), x1 = Math.Min(x * 2 + 1, lw - 1);
-                    int i0 = y0 * lw + x0, i1 = y0 * lw + x1, i2 = y1 * lw + x0, i3 = y1 * lw + x1;
+                    int start = 2 * (y * lw + x);
                     int d = to + (y * nw + x) * 4;
                     for (int c = 0; c < 4; c++)
-                        mips[d + c] = (byte)((Get(i0, c) + Get(i1, c) + Get(i2, c) + Get(i3, c) + 2) >> 2);
+                    {
+                        float v;
+                        if (even)
+                            v = (Sample(start, c) + Sample(start + 1, c) + Sample(start + lw, c) + Sample(start + lw + 1, c)) * 0.25f;
+                        else
+                        {
+                            float sum = 0, area = 0;
+                            for (int j = 0; j < rows; j++)
+                                for (int i = 0; i < cols; i++)
+                                {
+                                    int weight = Weight(lw, x, i) * Weight(lh, y, j);
+                                    sum += weight * Sample(start + j * lw + i, c);
+                                    area += weight;
+                                }
+                            v = sum / area;
+                        }
+                        if (srgb && c != 3)
+                            v = 255f * (v <= 0.0031308f ? 12.92f * v : 1.055f * Mathf.Pow(v, 1f / 2.4f) - 0.055f);
+                        mips[d + c] = (byte)(v + 0.5f);
+                    }
                 }
             }
         }
@@ -498,8 +540,9 @@ namespace GoF2Remake.Modding
                         ulong bits = EacBlock(p, t, mult, min, max, out long e);
                         if (e < bestErr) { bestErr = e; best = bits; bestTable = t; bestMult = mult; }
                     }
-                    for (int mult = Math.Max(1, bestMult - 1); mult <= Math.Min(15, bestMult + 1); mult += 2)
+                    for (int mult = bestMult - 1; mult <= bestMult + 1; mult += 2)
                     {
+                        if (mult < 1 || mult > 15) continue;
                         ulong bits = EacBlock(p, bestTable, mult, min, max, out long e);
                         if (e < bestErr) { bestErr = e; best = bits; }
                     }

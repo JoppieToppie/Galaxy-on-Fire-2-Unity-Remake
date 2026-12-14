@@ -143,6 +143,14 @@ namespace GoF2Remake.Tests
             quad.triangles = new[] { 0, 2, 1, 0, 3, 2 };
             Assert.IsNull(SkySphereSmoothing.Fit(new List<Vector3>(quad.vertices), new List<Vector2>(quad.uv), null));
             var m = Smooth(quad);
+            var coordinates = m.uv;
+            for (int i = 0; i < 4; i++) Assert.AreEqual(quad.uv[i], coordinates[i]);
+            var distinct = new HashSet<Vector2>(coordinates);
+            const int divisions = 8;
+            Assert.AreEqual((divisions + 1) * (divisions + 1), distinct.Count);
+            for (int y = 0; y <= divisions; y++)
+                for (int x = 0; x <= divisions; x++)
+                    Assert.IsTrue(distinct.Contains(new Vector2((float)x / divisions, (float)y / divisions)), $"missing {x},{y}");
             float step = 1f / (1 << SkySphereSmoothing.Levels);
             foreach (var uv in m.uv)
             {

@@ -14,10 +14,12 @@ namespace GoF2Remake.Tests
     public class CrewTests : StoryAreaTestBase
     {
         Database db;
+        DataUiTestKit.PrefsSnapshot prefs;
 
         [SetUp]
         public void NewGameWithCrew()
         {
+            prefs = new DataUiTestKit.PrefsSnapshot();
             Session.ResetNewGame();
             Session.Difficulty = Session.DifficultyNormal;
             Session.FreePlay = true;
@@ -26,7 +28,11 @@ namespace GoF2Remake.Tests
         }
 
         [TearDown]
-        public void NothingEdited() { Crew.EndEdit(); Crew.EndCargoSwap(); }
+        public void NothingEdited()
+        {
+            try { Crew.EndEdit(); Crew.EndCargoSwap(); }
+            finally { prefs?.Dispose(); }
+        }
 
         static void SetPlayerLevel(int level) => Session.XpBonus += Session.RankStartXp(level) - Session.Xp;
 
@@ -469,6 +475,10 @@ namespace GoF2Remake.Tests
             Session.RecentStations[0] = UnityEngine.JsonUtility.FromJson<StationStock>(UnityEngine.JsonUtility.ToJson(stock));
             Shop.EnterStation(db, 3);
             Assert.AreEqual(calls, rng.Calls, "neither docking again nor saving/loading rolls again");
+            var restored = Session.RecentStations[0].agents;
+            Assert.AreEqual(offer ? 1 : 0, restored.Count(a => a.offer == AgentOffer.Crew));
+            Assert.AreEqual(AgentOffer.Mission, restored[0].offer);
+            Assert.AreEqual("Existing mission", restored[0].name);
         }
 
         [Test]

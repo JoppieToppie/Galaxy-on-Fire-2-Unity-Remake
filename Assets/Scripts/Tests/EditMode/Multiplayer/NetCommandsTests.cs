@@ -372,8 +372,16 @@ namespace GoF2Remake.Tests
             NetAdmin.Take("@a 22 all", Me);
             Assert.AreEqual(0, Shop.CargoOf(22));
             StringAssert.StartsWith("/take", NetAdmin.Take("@a", Me), "no item: the usage");
-            Assert.AreEqual("", NetAdmin.Restrict("@a khador", Me));
-            Assert.AreEqual("", NetAdmin.Restrict("@a off", Me));
+            var flags = typeof(EventRules).GetField("flags", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            var saved = flags.GetValue(null);
+            try
+            {
+                Assert.AreEqual("", NetAdmin.Restrict("@a khador", Me));
+                Assert.AreEqual(EventRules.Khador, flags.GetValue(null));
+                Assert.AreEqual("", NetAdmin.Restrict("@a off", Me));
+                Assert.AreEqual(0, flags.GetValue(null));
+            }
+            finally { flags.SetValue(null, saved); }
         }
 
         [Test]

@@ -356,16 +356,18 @@ namespace GoF2Remake.Tests
             Assert.AreEqual(10, Story.Index, "the leader's level moved the crew on: at once");
         }
 
-        [Test]
-        public void GuestTakesTheLeadersSharedFieldsAndKeepsItsWonFlag()
+        [TestCase(false)]
+        [TestCase(true)]
+        public void GuestTakesTheLeadersSharedFieldsAndKeepsItsWonFlag(bool won)
         {
-            string json = LeaderAt(116, s => { s.mission.value = 5; s.counter = 7; s.invasionStation = 33; });
+            string json = LeaderAt(116, s => { s.mission.won = false; s.mission.value = 5; s.counter = 7; s.invasionStation = 33; });
             GuestAt(116);
+            Story.Mission.won = won;
             CoopCampaign.ApplyLeader(json, db);
             Assert.AreEqual(5, Story.Mission.value);
             Assert.AreEqual(7, Session.StoryCounter);
             Assert.AreEqual(33, Session.VoidInvasionStation);
-            Assert.IsFalse(Story.Mission.won);
+            Assert.AreEqual(won, Story.Mission.won);
             Assert.IsFalse(CoopCampaign.RemoteWon);
         }
 

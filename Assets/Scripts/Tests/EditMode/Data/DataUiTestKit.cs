@@ -20,12 +20,38 @@ using GoF2Remake.UI;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.UIElements;
 
 namespace GoF2Remake.Tests
 {
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     internal static class DataUiTestKit
     {
+        // Showing a native EditorWindow in batch mode can terminate the Editor under Xvfb.
+        // Use the same editor panel without creating a presentation surface.
+        internal sealed class TestPanel : IDisposable
+        {
+            readonly ScriptableObject owner = ScriptableObject.CreateInstance<PanelSettings>();
+            readonly IPanel panel;
+            public VisualElement Root => panel.visualTree;
+
+            public TestPanel()
+            {
+                var type = typeof(IPanel).Assembly.GetType("UnityEngine.UIElements.Panel", true);
+                panel = (IPanel)type.GetMethod("CreateEditorPanel", AnyStatic).Invoke(null, new object[] { owner });
+                Root.style.width = 640;
+                Root.style.height = 480;
+            }
+
+            public void Layout() => panel.GetType().GetMethod("ValidateLayout").Invoke(panel, null);
+
+            public void Dispose()
+            {
+                ((IDisposable)panel).Dispose();
+                UnityEngine.Object.DestroyImmediate(owner);
+            }
+        }
+
         public const BindingFlags AnyStatic = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static;
 
         /// <summary>A static method by name (private ones too), invoked; an exception inside comes out unwrapped.</summary>

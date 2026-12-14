@@ -10,8 +10,6 @@ namespace GoF2Remake.Tests
 {
     public class ModPackBrowserTests : SandboxTest
     {
-        public class BrowserWindow : UnityEditor.EditorWindow { }
-
         [Test]
         public void ExploreModsOpensPackDetailsAndReturnsToIndividualMods()
         {
@@ -19,10 +17,9 @@ namespace GoF2Remake.Tests
             var changed = typeof(ModCatalog).GetField("Changed", BindingFlags.Static | BindingFlags.NonPublic);
             var listeners = changed.GetValue(null);
             void Set(string property, object value) => typeof(ModCatalog).GetProperty(property).SetValue(null, value);
-            var window = UnityEngine.ScriptableObject.CreateInstance<BrowserWindow>();
+            using var panel = new DataUiTestKit.TestPanel();
             try
             {
-                window.Show();
                 var member = new ModCatalog.Entry { id = "hulls", owner = "Author", version = "1.0", name = new Dictionary<string, string> { ["en"] = "Patrol hulls" } };
                 var pack = new ModCatalog.Pack
                 {
@@ -32,7 +29,7 @@ namespace GoF2Remake.Tests
                 };
                 Set("Mods", new[] { member }); Set("Packs", new[] { pack }); Set("Status", ModCatalog.State.Ready);
                 bool asked = false;
-                var browser = new ModBrowser(window.rootVisualElement, () => { }, _ => { }, () => { }, null,
+                var browser = new ModBrowser(panel.Root, () => { }, _ => { }, () => { }, null,
                     (_, summary, __) => { asked = true; StringAssert.Contains("Patrol hulls", summary); }, (_, __) => { });
                 var privateInstance = BindingFlags.Instance | BindingFlags.NonPublic;
                 typeof(ModBrowser).GetMethod("ShowOnline", privateInstance).Invoke(browser, new object[] { true });
@@ -59,7 +56,6 @@ namespace GoF2Remake.Tests
             finally
             {
                 Set("Mods", mods); Set("Packs", packs); Set("Status", status); changed.SetValue(null, listeners);
-                window.Close();
             }
         }
     }

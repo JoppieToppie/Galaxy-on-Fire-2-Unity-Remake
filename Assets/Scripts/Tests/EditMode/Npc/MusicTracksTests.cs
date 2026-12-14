@@ -114,6 +114,8 @@ namespace GoF2Remake.Tests
             Assert.IsFalse(C.On(C.Specters2));
             Assert.IsTrue(C.On(C.Wanted));
             Settings.Reset(Settings.SoundKeys);
+            Assert.IsTrue(C.On(C.Specters1));
+            Assert.IsTrue(C.On(C.Specters2));
             Assert.IsTrue(C.On(C.BattleLow));
             Assert.AreEqual(C.All.Length, C.All.Distinct().Count());
         }

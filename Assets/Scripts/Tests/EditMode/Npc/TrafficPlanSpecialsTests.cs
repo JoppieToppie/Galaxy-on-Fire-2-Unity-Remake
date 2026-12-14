@@ -493,17 +493,20 @@ namespace GoF2Remake.Tests
         public void DerelictCargoGoesIntoTheHold()
         {
             const int ore = 154;
-            int free = Shop.FreeCargo(Db), had = Story.CargoOf(ore);
-            var said = new System.Collections.Generic.List<string>();
-            var rest = GoF2Remake.World.WreckField.TakeAboard(Db, new System.Collections.Generic.List<ItemStack> { new ItemStack(ore, free + 5) }, said.Add);
+            var saved = Session.Cargo;
             try
             {
-                Assert.AreEqual(free, Story.CargoOf(ore) - had, "as much as the hold takes");
+                Session.Cargo = new System.Collections.Generic.List<ItemStack>();
+                int free = Shop.FreeCargo(Db);
+                Assert.Greater(free, 0);
+                var said = new System.Collections.Generic.List<string>();
+                var rest = GoF2Remake.World.WreckField.TakeAboard(Db, new System.Collections.Generic.List<ItemStack> { new ItemStack(ore, free + 5) }, said.Add);
+                Assert.AreEqual(free, Story.CargoOf(ore), "as much as the hold takes");
                 Assert.AreEqual(0, Shop.FreeCargo(Db));
                 Assert.AreEqual((ore, 5), (rest.Single().item, rest.Single().amount), "the rest for a crate");
-                Assert.AreEqual(free > 0 ? 1 : 0, said.Count);
+                Assert.AreEqual(1, said.Count);
             }
-            finally { Shop.RemoveFromCargo(ore, free); }
+            finally { Session.Cargo = saved; }
         }
 
         // A derelict's rare loot: now and then a piece of gear (a capital ship's pool), and a blueprint: one a lounge sells
@@ -642,7 +645,7 @@ namespace GoF2Remake.Tests
                 if (host == null) return;
                 carriers++;
                 var p = host.position;
-                Assert.That(p.y >= -5000 && p.y < 5000 && p.z >= 40000 && p.z < 120000, p.ToString());
+                Assert.That(p.x >= -40000 && p.x < 40000 && p.y >= -5000 && p.y < 5000 && p.z >= 40000 && p.z < 120000, p.ToString());
             });
             Assert.Greater(carriers, 0);
         }
@@ -675,7 +678,8 @@ namespace GoF2Remake.Tests
         {
             const int n = 4000;
             int battles = 0;
-            int union = Db.Systems.Find(s => s.index == 11).stations[0];
+            // Story stations never roll a fleet battle during the campaign.
+            int union = Db.Systems.Find(s => s.index == 11).stations.First(id => !PirateEventRules.InStoryline(id));
             Repeat(union, n, seed, list =>
             {
                 var hosts = list.Where(x => x.fleetBattle).ToList();
@@ -709,13 +713,22 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
-        public void NoFleetBattlesWithoutTheOptionOrBeforeStep103()
+        public void NoFleetBattlesWithoutTheOptionOrThroughStep103()
         {
             InCompletedWorld(5);
-            Repeat(70, 2000, 33, list => Assert.That(list.All(x => !x.fleetBattle)), default);
+            // These checks require normal ambient traffic in the shared test database.
+            var system = Db.Systems.Find(s => s.index == 11);
+            using var population = new SettingsScope<float>(() => system.ambientPopulation, v => system.ambientPopulation = v);
+            system.ambientPopulation = 1f;
+            Settings.CapitalShips = false;
+            Assert.AreEqual(0.0, FleetBattleShare(33));
             Settings.CapitalShips = true;
-            InFreePlay(5);   // free play outside the finished world: never
-            Repeat(70, 2000, 34, list => Assert.That(list.All(x => !x.fleetBattle)));
+            InFreePlay(5);
+            Assert.AreEqual(0.0, FleetBattleShare(34));
+            InStory(0x67, 5);
+            Assert.AreEqual(0.0, FleetBattleShare(35));
+            InStory(0x68, 5);
+            Assert.Greater(FleetBattleShare(35), 0.0);
             InCompletedWorld(5);
             Repeat(20, 2000, 35, list => Assert.That(list.All(x => !x.fleetBattle)), default);   // Midorian
             Repeat(105, 500, 36, list => Assert.That(list.All(x => !x.fleetBattle)));   // Loma
