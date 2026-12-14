@@ -96,6 +96,21 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void DenseReadableHullUsesConservativeBounds()
+        {
+            var go = new GameObject("hull");
+            var mesh = new Mesh();
+            try
+            {
+                mesh.vertices = new Vector3[33000];
+                mesh.bounds = new Bounds(Vector3.zero, new Vector3(40, 6, 6));
+                go.AddComponent<MeshFilter>().sharedMesh = mesh;
+                Assert.IsTrue(ModCapitalShips.Measure(go, Quaternion.identity).Any(box => box.Contains(new Vector3(17, 1, 1))));
+            }
+            finally { Object.DestroyImmediate(go); Object.DestroyImmediate(mesh); }
+        }
+
+        [Test]
         public void LongFacesCoverMiddleSlices()
         {
             var go = new GameObject("hull");

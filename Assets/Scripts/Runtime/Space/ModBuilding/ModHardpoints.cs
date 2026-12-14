@@ -435,7 +435,7 @@ namespace GoF2Remake.Modding
         static float HardpointsBottom(Database db, ModShipKits.Kit kit, int ship, IList<ItemStack> equipment, ModShipKits.Build shown)
         {
             float low = float.MaxValue;
-            void Add(GameObject template, Vector3 at, Quaternion extraTurn)
+            void Add(GameObject template, Vector3 at, Quaternion extraTurn, float scale = 1f)
             {
                 if (template == null) return;
                 var r = template.GetComponentsInChildren<Renderer>(true).Where(x => x is MeshRenderer || x is SkinnedMeshRenderer).ToArray();
@@ -445,7 +445,7 @@ namespace GoF2Remake.Modding
                 for (int i = 0; i < 8; i++)
                 {
                     var corner = b.center + Vector3.Scale(b.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
-                    low = Mathf.Min(low, (at + turn * (corner * kit.scale)).y);
+                    low = Mathf.Min(low, (at + turn * (corner * (kit.scale * scale))).y);
                 }
             }
             foreach (bool secondary in new[] { false, true })
@@ -468,7 +468,8 @@ namespace GoF2Remake.Modding
                         var turret = ModShips.PartTemplate(kit, kit.hardpoints.turret);
                         var at = Flight.WeaponSystem.MountToLocal(mounts[i]);
                         var turn = Quaternion.Euler(0f, 0f, 180f);
-                        Add(turret, at, turn);
+                        float scale = mounts[i].TurretScale;
+                        Add(turret, at, turn, scale);
                         if (turret == null) continue;
                         var pivot = Find(turret.transform, n => n == "pivot");
                         var gun = pivot != null ? Find(pivot, n => n.Contains("gun")) : null;
@@ -479,7 +480,7 @@ namespace GoF2Remake.Modding
                         var muzzle = MuzzleOf(gun) ?? MuzzleOf(turret.transform);
                         var end = MuzzleOf(weapon.transform);
                         Vector3 offset = muzzle != null && end != null ? Local(turret, muzzle) - Local(weapon, end) : Local(turret, gun);
-                        Add(weapon, at + turn * (KitTurn(kit) * (offset * kit.scale)), turn);
+                        Add(weapon, at + turn * (KitTurn(kit) * (offset * (kit.scale * scale))), turn, scale);
                     }
             }
             return low;

@@ -641,6 +641,7 @@ namespace GoF2Remake.Modding
             if (!any) return;
             var m = mf.sharedMesh;
             m.Clear();
+            if (v.Count > 65535) m.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
             m.SetVertices(v); m.SetNormals(n); m.SetUVs(0, uv); m.SetUVs(1, uv1); m.SetColors(col); m.SetTriangles(tri, 0);
             // (the shader spreads the points into quads and ribbons: the bounds take in the widest)
             var bounds = new Bounds(v[0], Vector3.zero);

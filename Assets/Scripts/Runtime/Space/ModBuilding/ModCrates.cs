@@ -35,6 +35,7 @@ namespace GoF2Remake.Modding
         static GameObject holder;
         static GLTFast.TimeBudgetPerFrameDeferAgent agent;
         public static int Count { get; private set; }
+        public static int Done { get; private set; }
         static int loadingRevision = -1, loadedRevision = -1, keysRevision = -1;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -42,7 +43,7 @@ namespace GoF2Remake.Modding
         {
             templates.Clear(); extents.Clear(); shipKeys.Clear(); wreckKeys.Clear(); sizes.Clear(); raceExtents.Clear(); imports.Clear();
             burnMaps.Clear(); overchargeKeys.Clear();
-            Count = 0;
+            Count = Done = 0;
             holder = null; agent = null; loadingRevision = loadedRevision = keysRevision = -1;
         }
 
@@ -238,6 +239,7 @@ namespace GoF2Remake.Modding
             catch (System.Exception e) { Debug.LogException(e); }
             if (rev != ModManager.Revision) return;
             Count = files.Count;
+            Done = 0;
             if (files.Count > 0)
             {
                 if (holder == null)
@@ -289,6 +291,7 @@ namespace GoF2Remake.Modding
             catch (System.Exception e) { Warn(mod, $"{path}: {e.Message}"); }
             finally
             {
+                if (rev == ModManager.Revision) Done++;
                 if (root != null) Object.Destroy(root);
                 import?.Dispose();
             }

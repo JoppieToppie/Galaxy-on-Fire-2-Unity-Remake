@@ -4,7 +4,7 @@
 // containers (ModCrates), music
 // (ModMusic), sound effects (ModSounds) and the ships' and weapons' own sounds (ModShipSounds), then the ships' hangar shadows (World.ShipShadowBaker: read from the cache
 // or baked, once the models are built) and the icons of the ships without their own (ModShipIcons). Busy until all are done;
-// Progress weighs each ship as four steps, each station three, each weapon two and each track, sound, hangar shadow or
+// Progress weighs each ship as four steps, each station three, each weapon two and each crate, track, sound, hangar shadow or
 // icon one.
 
 using System.Collections.Generic;
@@ -51,12 +51,12 @@ namespace GoF2Remake.Modding
                 float musicWeight = ModMusic.Count, soundWeight = ModSounds.Count + ModShipSounds.Count, textureWeight = ModTextures.Count;
                 float shadowWeight = World.ShipShadowBaker.PrebakeWanted ? ModShips.Count : 0f;
                 float iconWeight = ModShipIcons.Wanted ? ModShipIcons.Count : 0f;
-                float total = shipWeight + stationWeight + raceVisitorWeight + weaponWeight + musicWeight + soundWeight + textureWeight + shadowWeight + iconWeight;
+                float total = ModCrates.Count + shipWeight + stationWeight + raceVisitorWeight + weaponWeight + musicWeight + soundWeight + textureWeight + shadowWeight + iconWeight;
                 float skins = ModTextures.Count > 0 ? (ModTextures.Count - ModTextures.Loading) / (float)ModTextures.Count : 1f;
                 float music = ModMusic.Count > 0 ? (ModMusic.Count - ModMusic.Loading) / (float)ModMusic.Count : 1f;
                 float sounds = soundWeight > 0 ? (soundWeight - ModSounds.Loading - ModShipSounds.Loading) / soundWeight : 1f;
                 float weapons = ModWeapons.Count > 0 ? ModWeapons.Done / (float)ModWeapons.Count : 1f;
-                return (ModShips.Progress * shipWeight + ModStations.Progress * stationWeight + weapons * weaponWeight
+                return (ModCrates.Done + ModShips.Progress * shipWeight + ModStations.Progress * stationWeight + weapons * weaponWeight
                         + ModRaceVisitors.Progress * raceVisitorWeight + music * musicWeight + sounds * soundWeight + skins * textureWeight + World.ShipShadowBaker.PrebakeProgress * shadowWeight
                         + ModShipIcons.Progress * iconWeight) / total;
             }
@@ -78,6 +78,8 @@ namespace GoF2Remake.Modding
                     parts.Add(string.Format(Data.Localization.Extra("modsLoadingRaceVisitors", "Race visitors {0} / {1}"), ModRaceVisitors.Done, ModRaceVisitors.Count));
                 if (!ModWeapons.Ready && ModWeapons.Count > 0)
                     parts.Add(string.Format(Data.Localization.Extra("modsLoadingWeapons", "Weapons {0} / {1}"), ModWeapons.Done, ModWeapons.Count));
+                if (!ModCrates.Ready && ModCrates.Count > 0)
+                    parts.Add(string.Format(Data.Localization.Extra("modsLoadingCrates", "Crates {0} / {1}"), ModCrates.Done, ModCrates.Count));
                 int soundCount = ModSounds.Count + ModShipSounds.Count, soundsLeft = ModSounds.Loading + ModShipSounds.Loading;
                 if (soundsLeft > 0 && soundCount > 0)
                     parts.Add(string.Format(Data.Localization.Extra("modsLoadingSounds", "Sounds {0} / {1}"), soundCount - soundsLeft, soundCount));

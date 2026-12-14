@@ -493,7 +493,7 @@ namespace GoF2Remake.Modding
                         mod.Warnings.Add($"{ModJson.Where(p, File)}: \"{p.Name}\" in \"{name}\" only applies without a sprite or model (\"size\" sizes those; ignored)");
             if (part.size <= 0f) throw new ModJsonException($"{where}: \"{name}\": \"size\" must be above 0");
             if (ModJson.Get(o, "color") is JToken c) part.color = ParseColor(c);
-            if (ModJson.Get(o, "rotate") is JArray r && r.Count == 3) part.rotate = new Vector3(ComponentValue(r[0]), ComponentValue(r[1]), ComponentValue(r[2]));
+            if ((part.sprite != null || part.model != null) && ModJson.Get(o, "rotate") is JArray r && r.Count == 3) part.rotate = new Vector3(ComponentValue(r[0]), ComponentValue(r[1]), ComponentValue(r[2]));
             foreach (var f in (part.sprites ?? new List<string>()).Concat(new[] { part.sprite, part.model, part.texture }))
                 if (f != null && !GameModels.Is(f) && !mod.Source.Exists(f)) throw new ModJsonException($"{where}: \"{name}\": {f} isn't in the mod");
             return part;

@@ -578,7 +578,8 @@ namespace GoF2Remake.World
             if (m == null) Debug.LogWarning($"Backdrop: missing material Resources/{MaterialFolder}/{texture}");
             // Remake mods: a texture replacement named like the game's (textures/planet_000_small.png...), as on the ships.
             var replaced = Modding.ModTextures.Replace(m);
-            modTexture = replaced != m;
+            // Keep the textured quad while a replacement is pending so the batch can update it in place.
+            modTexture = replaced != m || Modding.ModTextures.PendingBackdrop(m);
             if (replaced != m && replaced.HasProperty("_MainTex") && replaced.GetTexture("_MainTex") is Texture t)
                 t.wrapMode = TextureWrapMode.Clamp;   // a single planet / sun image: no bleeding from the opposite edge
             return replaced;

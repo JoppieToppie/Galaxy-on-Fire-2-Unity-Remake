@@ -186,13 +186,21 @@ namespace GoF2Remake.Modding
             var points = new List<Vector3>();
             var faces = new List<(int offset, int[] indices)>();
             var solid = new List<Bounds>();
+            // Share the detailed geometry budget across all parts. Larger meshes use their full transformed bounds.
+            int verticesLeft = 32768, indicesLeft = 98304;
             foreach (var mf in template.GetComponentsInChildren<MeshFilter>(true))
             {
                 var mesh = mf.sharedMesh;
                 if (mesh == null || !IsHull(mf.name) || !IsHull(mf.transform.parent != null ? mf.transform.parent.name : "")) continue;
                 var m = root * mf.transform.localToWorldMatrix;
-                if (mesh.isReadable)
+                long indices = 0;
+                bool detailed = mesh.isReadable && mesh.vertexCount <= verticesLeft && mesh.subMeshCount <= 1024;
+                if (detailed)
+                    for (int i = 0; i < mesh.subMeshCount && indices <= indicesLeft; i++) indices += mesh.GetIndexCount(i);
+                if (detailed && indices <= indicesLeft)
                 {
+                    verticesLeft -= mesh.vertexCount;
+                    indicesLeft -= (int)indices;
                     var verts = mesh.vertices;
                     faces.Add((points.Count, mesh.triangles));
                     foreach (var vertex in verts) points.Add(m.MultiplyPoint3x4(vertex));

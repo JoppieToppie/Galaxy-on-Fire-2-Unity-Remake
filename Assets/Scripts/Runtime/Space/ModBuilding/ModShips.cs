@@ -290,9 +290,8 @@ namespace GoF2Remake.Modding
                 if (rev != ModManager.Revision || bytes == null) return;
                 var import = await ModGltf.Load(mod, bytes, agent);
                 if (import == null) { Warn(mod, $"{path}: could not load cockpit model"); return; }
-                var scene = await InstantiateForRevision(rev, import, holder != null ? holder.transform : null, "Cockpit interior", mod, path);
+                var scene = await InstantiateForRevision(rev, import, holder != null ? holder.transform : null, "Cockpit interior", mod, path, requireMesh: true);
                 if (scene == null || rev != ModManager.Revision) return;
-                if (ModGltf.HasNoMeshes(scene)) { Warn(mod, $"{path}: cockpit model has no meshes"); Object.Destroy(scene); return; }
                 foreach (var renderer in scene.GetComponentsInChildren<Renderer>(true))
                 {
                     renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -307,7 +306,8 @@ namespace GoF2Remake.Modding
         // Keep the import local until instantiation finishes. A newer load can release
         // the published imports while this call is awaiting glTFast.
         static async Task<GameObject> InstantiateForRevision(int rev, GLTFast.GltfImport import,
-            Transform parent, string name, ModInfo mod, string file)
+            Transform parent, string name, ModInfo mod, string file,
+            List<(GLTFast.GltfImport import, GameObject scene)> pending = null, bool requireMesh = false)
         {
             GameObject scene = null;
             bool published = false;
@@ -323,7 +323,13 @@ namespace GoF2Remake.Modding
                     Warn(mod, $"{file}: no scene to show");
                     return null;
                 }
-                imports.Add(import);
+                if (requireMesh && ModGltf.HasNoMeshes(scene))
+                {
+                    Warn(mod, $"{file}: model has no meshes");
+                    return null;
+                }
+                if (pending != null) pending.Add((import, scene));
+                else imports.Add(import);
                 published = true;
                 return scene;
             }
@@ -339,7 +345,8 @@ namespace GoF2Remake.Modding
 
         /// <summary>A ship's add parts (ships.json "addParts": its lights and engine glows beside the hull) as glTF scenes
         /// under 'parent', the ones that load; a part that doesn't is a warning and left out.</summary>
-        static async Task<List<(CustomAddPart spec, GameObject scene)>> LoadAddParts(int rev, ModInfo mod, CustomShipData c, Transform parent)
+        static async Task<List<(CustomAddPart spec, GameObject scene)>> LoadAddParts(int rev, ModInfo mod, CustomShipData c, Transform parent,
+            List<(GLTFast.GltfImport import, GameObject scene)> pending)
         {
             var parts = new List<(CustomAddPart, GameObject)>();
             if (c.addParts == null) return parts;
@@ -350,7 +357,7 @@ namespace GoF2Remake.Modding
                 if (bytes == null || rev != ModManager.Revision || parent == null) continue;
                 var import = await ModGltf.Load(mod, bytes, agent);
                 if (import == null) { Warn(mod, $"{p.model}: not a glTF model glTFast can read"); continue; }
-                var scene = await InstantiateForRevision(rev, import, parent, "scene", mod, p.model);
+                var scene = await InstantiateForRevision(rev, import, parent, "scene", mod, p.model, pending, requireMesh: true);
                 if (scene == null) continue;
                 parts.Add((p, scene));
             }
@@ -364,6 +371,8 @@ namespace GoF2Remake.Modding
             var slots = ShipSlots;
             try { await slots.WaitAsync(loadCancellation?.Token ?? default); }
             catch (System.OperationCanceledException) { return; }
+            // Retain ownership until the complete ship, including its additive parts, is accepted.
+            var pending = new List<(GLTFast.GltfImport import, GameObject scene)>();
             string label = c.name;
             if (rev == ModManager.Revision) current.Add(label);
             int counted = 0;
@@ -388,14 +397,20 @@ namespace GoF2Remake.Modding
                 var import = await ModGltf.Load(mod, bytes, agent);
                 bytes = null;
                 if (import == null) { Warn(mod, $"{c.model}: not a glTF model glTFast can read"); return; }
-                var scene = await InstantiateForRevision(rev, import, holder != null ? holder.transform : null, "scene", mod, c.model);
+                var scene = await InstantiateForRevision(rev, import, holder != null ? holder.transform : null, "scene", mod, c.model, pending);
                 if (scene == null) return;
                 if (rev != ModManager.Revision || holder == null) return;
-                if (ModGltf.HasNoMeshes(scene)) { Warn(mod, $"{c.model}: the model has no meshes to show"); Object.Destroy(scene); return; }
-                var addParts = await LoadAddParts(rev, mod, c, holder != null ? holder.transform : null);
+                var addParts = await LoadAddParts(rev, mod, c, holder.transform, pending);
                 if (rev != ModManager.Revision || holder == null) return;
+                if (ModGltf.HasNoMeshes(scene) && addParts.Count == 0)
+                {
+                    Warn(mod, $"{c.model}: the model has no meshes to show");
+                    return;
+                }
                 var template = ModShipBuilder.Build(c, mod, scene, addParts: addParts);
                 template.transform.SetParent(holder.transform, false);
+                foreach (var part in pending) imports.Add(part.import);
+                pending.Clear();
                 templates[c.index] = template;
                 names[c.index] = c.name;
                 Debug.Log($"Mods: {mod.Id}: ship {c.index} \"{c.name}\" built from {c.model}");
@@ -404,6 +419,11 @@ namespace GoF2Remake.Modding
             catch (System.Exception) { }   // a load the mods changed under (ModManager.Scan closes the old archives): a newer one runs
             finally
             {
+                foreach (var item in pending)
+                {
+                    if (item.scene != null) Object.Destroy(item.scene);
+                    item.import.Dispose();
+                }
                 if (rev == ModManager.Revision)
                 {
                     stepsDone += StepsPerShip - counted;   // the steps a failed ship skipped
