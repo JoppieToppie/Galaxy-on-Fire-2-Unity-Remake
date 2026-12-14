@@ -134,8 +134,10 @@ mission = {
         ]},
         {"type": "checkpoint", "name": "evacuated"},
         radio(HAR, r_done),
-        setv("sunk", 2),   # scripted departure is not a kill
-        iff("alive(Siege Battleship) > 0", [{"type": "shipaction", "ship": "Siege Battleship", "action": "jump"}]),
+        iff("alive(Siege Battleship) > 0", [
+            setv("sunk", 2),   # scripted departure is not a kill
+            {"type": "shipaction", "ship": "Siege Battleship", "action": "jump"},
+        ]),
         {"type": "reward", "credits": "out * 9000", "title": t_saved},
         {"type": "waypoint", "station": ST, "at": ""},
         {"type": "questorbit", "station": ST, "on": False},

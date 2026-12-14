@@ -7,7 +7,8 @@ def job(f):
         with Image.open(f) as im:
             if im.mode!='RGBA': return None
             a=im.getchannel('A')
-            out=f.replace('_normal_specular','_metallic_smoothness')
+            folder,name=os.path.split(f)
+            out=os.path.join(folder,name.replace('_normal_specular','_metallic_smoothness'))
             Image.merge('LA',(Image.new('L',im.size,0),a)).save(out,compress_level=6)
             return out
     except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as e:
