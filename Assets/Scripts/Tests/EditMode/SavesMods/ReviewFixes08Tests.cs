@@ -25,6 +25,27 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void ModNamedHuntKeepsCriminalState()
+        {
+            var saved = ModWantedSave.From(new Dictionary<string, WantedState> { ["hunt:boss"] = new WantedState { terminated = true } });
+            Assert.IsTrue(ModWantedSave.To(saved)["hunt:boss"].terminated);
+        }
+
+        [Test]
+        public void InterruptedMergeProtectsBothLayersFromReplay()
+        {
+            string root = Directory.CreateDirectory(Path.Combine(Sandbox, "base")).FullName;
+            string hd = Directory.CreateDirectory(Path.Combine(Sandbox, "hd")).FullName;
+            File.WriteAllText(Path.Combine(root, "_hd-files.txt"), "old.png");
+            File.WriteAllText(Path.Combine(root, "old.png"), "old");
+            File.WriteAllText(Path.Combine(hd, "texture.png"), "hd");
+            Assert.Throws<IOException>(() => OriginalPacks.MergeHd(root, hd, (_, _, _) => throw new IOException()));
+            OriginalPacks.Apply(OriginalPacks.Read(Pack("common")), root, null);
+            Assert.AreEqual("hd", File.ReadAllText(Path.Combine(root, "texture.png")));
+            CollectionAssert.AreEquivalent(new[] { "texture.png", "old.png" }, File.ReadAllLines(Path.Combine(root, "_hd-files.txt")));
+        }
+
+        [Test]
         public void MissingReplacementKeepsPreviousPack()
         {
             string folder = Path.Combine(Sandbox, "packs");
@@ -102,11 +123,14 @@ namespace GoF2Remake.Tests
         {
             var db = new Database();
             for (int i = 0; i <= 12; i++) db.Stations.Add(new StationData { index = i });
+            db.Stations[12].name = "Client station";
             var m = new FreelanceMission { type = MissionType.StolenGoods, clientStation = 12 };
             var convert = typeof(OriginalSaveConvert).GetMethod("FreelanceRecord", Hidden);
             var record = new OriginalRecord { freelanceMission = (OriginalMission)convert.Invoke(null, new object[] { m, db, new List<string>() }) };
             var bytes = OriginalSave.Write(record, Array.Empty<int>());
             var read = OriginalSave.Read(bytes, Array.Empty<int>());
+            Assert.AreEqual(-1, read.freelanceMission.agent.index);
+            Assert.AreEqual("Client station", read.freelanceMission.agent.stationName);
             Assert.AreEqual(12, OriginalSaveConvert.ToSave(read, db, Economy.Android, new List<string>()).freelanceMission.clientStation);
         }
 
@@ -298,10 +322,14 @@ namespace GoF2Remake.Tests
             Session.Wingmen.AddRange(new[] { "Ace", "Other", "Ace" });
             Session.WingmanShips.AddRange(new[] { 1, 2, 3 });
             Session.WingmanRaces.AddRange(new[] { 2, 3, 4 });
-            Wingmen.Died("Ace");
-            CollectionAssert.AreEqual(new[] { "Ace", "Other" }, Session.Wingmen);
-            CollectionAssert.AreEqual(new[] { 1, 2 }, Session.WingmanShips);
-            CollectionAssert.AreEqual(new[] { 2, 3 }, Session.WingmanRaces);
+            var died = Wingmen.TrackRoster();
+            died(0);
+            CollectionAssert.AreEqual(new[] { "Other", "Ace" }, Session.Wingmen);
+            CollectionAssert.AreEqual(new[] { 2, 3 }, Session.WingmanShips);
+            CollectionAssert.AreEqual(new[] { 3, 4 }, Session.WingmanRaces);
+            died(2);
+            CollectionAssert.AreEqual(new[] { "Other" }, Session.Wingmen);
+            CollectionAssert.AreEqual(new[] { 2 }, Session.WingmanShips);
         }
     }
 }

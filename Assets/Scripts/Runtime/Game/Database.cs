@@ -364,7 +364,7 @@ namespace GoF2Remake.Data
         [System.NonSerialized] public int huntTier, huntCrime;
         [System.NonSerialized] public WantedHunt.Personality personality = WantedHunt.Personality.None;
         public bool IsMod => key != null;
-        public bool Hunted => key != null && key.StartsWith(WantedHunt.KeyPrefix, System.StringComparison.Ordinal);
+        public bool Hunted => mod == null && key != null && key.StartsWith(WantedHunt.KeyPrefix, System.StringComparison.Ordinal);
     }
 
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]

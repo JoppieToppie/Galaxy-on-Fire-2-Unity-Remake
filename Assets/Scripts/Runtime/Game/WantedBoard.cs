@@ -37,6 +37,7 @@ namespace GoF2Remake.Data
     public class WantedState
     {
         public bool active, terminated;
+        [NonSerialized] public bool prunedHunt;
         public int current = -1, travelsTo = -1, lastSeen = -1;
         public int escapes;   // remake option (Settings.WantedRework): how often it got away (WantedHunt: threat, bounty)
     }
@@ -53,8 +54,7 @@ namespace GoF2Remake.Data
             var list = new List<ModWantedSave>();
             foreach (var kv in d)
             {
-                if (kv.Key.StartsWith(WantedHunt.KeyPrefix, System.StringComparison.Ordinal) &&
-                    !Session.HuntedCriminals.Exists(h => h.key == kv.Key)) continue;
+                if (kv.Value?.prunedHunt == true) continue;
                 list.Add(new ModWantedSave { key = kv.Key, state = kv.Value });
             }
             return list;

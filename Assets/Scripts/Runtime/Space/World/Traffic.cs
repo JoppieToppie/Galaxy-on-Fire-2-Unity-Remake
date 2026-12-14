@@ -360,6 +360,7 @@ namespace GoF2Remake.World
             float[] right = { -1000f, 2000f, 0f, 0f };
             float[] up = { 0f, 0f, 1000f, -1000f };
             int hired = Mathf.Min(Modding.ModWingmen.MaxTotal, names?.Count ?? 0);
+            var roster = hired > 0 ? Wingmen.TrackRoster() : null;
             for (int i = 0; i < hired + crew.Count; i++)
             {
                 int race = i < Session.WingmanRaces.Count ? Session.WingmanRaces[i] : Session.WingmanRace;
@@ -381,6 +382,7 @@ namespace GoF2Remake.World
                 var s = Create(spec);
                 s.transform.rotation = player.rotation;
                 s.MakeWingman(i, !unarmed);
+                if (i < hired) s.HiredPilotDied = roster;
                 if (m != null) { s.MakeCrew(m); flyingCrew.Add(m); }
             }
             ConnectPlayers();

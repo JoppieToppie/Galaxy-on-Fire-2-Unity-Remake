@@ -109,7 +109,12 @@ namespace GoF2Remake.Data
             void Delete(string name);
         }
 
-        sealed class DirectoryStore : IStore
+        interface IConditionalDelete
+        {
+            bool DeleteIfUnchanged(string name, string expected);
+        }
+
+        sealed class DirectoryStore : IStore, IConditionalDelete
         {
             readonly string dir;
             public DirectoryStore(string dir) { this.dir = dir; }
@@ -136,6 +141,28 @@ namespace GoF2Remake.Data
                 string p = Path.Combine(dir, name), tmp = Path.Combine(dir, "." + name + ".tmp");
                 File.WriteAllText(tmp, text);
                 File.Move(tmp, p, true);
+            }
+
+            public bool DeleteIfUnchanged(string name, string expected)
+            {
+                string path = Path.Combine(dir, name);
+                string held = path + "." + Guid.NewGuid().ToString("N") + ".held";
+                // Claim the exact file before checking it. Never remove a successor by name.
+                File.Move(path, held);
+                try
+                {
+                    if (File.ReadAllText(held) != expected) return false;
+                    File.Delete(held);
+                    return true;
+                }
+                finally
+                {
+                    if (File.Exists(held))
+                    {
+                        if (!File.Exists(path)) File.Move(held, path);
+                        else Debug.LogWarning("SaveFolder: concurrent save preserved at " + held);
+                    }
+                }
             }
 
             public void Delete(string name)
@@ -198,14 +225,17 @@ namespace GoF2Remake.Data
 
             public string Read(string name) => Call<string>("read", tree, name);
             public void Write(string name, string text) => Call("write", tree, name, text);
-            public void Delete(string name) => Call<bool>("delete", tree, name);
+            public void Delete(string name)
+            {
+                if (!Call<bool>("delete", tree, name)) throw new IOException("Could not remove " + name);
+            }
         }
 #endif
 
 #if UNITY_IOS && !UNITY_EDITOR
         /// <summary>iOS: the picked folder's bookmark opened (SaveFolderPicker.mm holds its security-scoped access), then
         /// plain file calls on its path.</summary>
-        sealed class BookmarkStore : IStore
+        sealed class BookmarkStore : IStore, IConditionalDelete
         {
             [System.Runtime.InteropServices.DllImport("__Internal")] static extern string GoF2SaveFolder_Open(string bookmark);
             readonly string bookmark;
@@ -225,6 +255,7 @@ namespace GoF2Remake.Data
             public string Read(string name) => Dir.Read(name);
             public void Write(string name, string text) => Dir.Write(name, text);
             public void Delete(string name) => Dir.Delete(name);
+            public bool DeleteIfUnchanged(string name, string expected) => Dir.DeleteIfUnchanged(name, expected);
         }
 #endif
 
@@ -414,7 +445,12 @@ namespace GoF2Remake.Data
             try
             {
                 var remote = store.List();
-                var pushed = new List<Entry>();
+                var pushed = new List<(string name, string hash, string local, int slot)>();
+                void Push(string name, string local, string text, int imported = -1)
+                {
+                    store.Write(name, text);
+                    pushed.Add((name, Hash(text), local, imported));
+                }
                 foreach (var (name, local, slot) in Files())
                 {
                     var entry = state.files.Find(e => e.name == name);
@@ -442,8 +478,16 @@ namespace GoF2Remake.Data
                         string run = JsonUtility.FromJson<Stamp>(rText).runId;
                         if (!string.IsNullOrEmpty(run) && File.Exists(DeadRun(run)))
                         {
-                            store.Delete(name);
-                            r.removed++;
+                            // A provider without a conditional operation cannot safely erase a dead run by name.
+                            if (store is IConditionalDelete conditional)
+                            {
+                                if (!conditional.DeleteIfUnchanged(name, rText) || store.List().ContainsKey(name))
+                                    throw new IOException("Save changed during cleanup: " + name);
+                                r.removed++;
+                            }
+                            else if (!hasL && !replacing) continue;
+                            else if (store.Read(name) != rText) throw new IOException("Save changed during cleanup: " + name);
+                            else if (!hasL) { DeleteVerified(store, name); r.removed++; }
                             rHash = null;
                             hasR = false;
                             state.files.Remove(entry);
@@ -455,18 +499,11 @@ namespace GoF2Remake.Data
                         if (hasR && lHash != rHash) BinText(rText, name, "import");
                         if (!hasL)
                         {
-                            if (hasR) { store.Delete(name); r.removed++; }
+                            if (hasR) { DeleteVerified(store, name); r.removed++; }
                             state.files.Remove(entry);
+                            state.imported.Remove(slot);
                         }
-                        else
-                        {
-                            Push(store, name, lText ?? File.ReadAllText(local));
-                            Record(state, ref entry, name, lHash, local, default);
-                            entry.remoteSize = -1;
-                            pushed.Add(entry);
-                            r.pushed++;
-                        }
-                        state.imported.Remove(slot);
+                        else Push(name, local, lText ?? File.ReadAllText(local), slot);
                         continue;
                     }
                     if (lHash == rHash)
@@ -479,8 +516,8 @@ namespace GoF2Remake.Data
                     bool known = entry != null;
                     if (known && rHash == entry.hash)        // only this device changed it
                     {
-                        if (lHash == null) { store.Delete(name); state.files.Remove(entry); r.removed++; }
-                        else { Push(store, name, lText ?? File.ReadAllText(local)); Record(state, ref entry, name, lHash, local, default); pushed.Add(entry); r.pushed++; }
+                        if (lHash == null) { DeleteVerified(store, name); state.files.Remove(entry); r.removed++; }
+                        else { Push(name, local, lText ?? File.ReadAllText(local)); }
                     }
                     else if (known && lHash == entry.hash)   // only the folder changed it
                     {
@@ -493,7 +530,7 @@ namespace GoF2Remake.Data
                     }
                     else if (rHash == null)                  // only this device has it
                     {
-                        Push(store, name, lText ?? File.ReadAllText(local)); Record(state, ref entry, name, lHash, local, default); pushed.Add(entry); r.pushed++;
+                        Push(name, local, lText ?? File.ReadAllText(local));
                     }
                     else                                     // both changed: the newer one wins, the other is kept
                     {
@@ -512,7 +549,7 @@ namespace GoF2Remake.Data
                         else
                         {
                             BinText(rText, name, "conflict");
-                            Push(store, name, lText); Record(state, ref entry, name, lHash, local, default); pushed.Add(entry);
+                            Push(name, local, lText);
                             Debug.Log($"SaveFolder: {name} changed on both sides, this device's (newer) kept, the folder's kept in Saves/Deleted");
                         }
                     }
@@ -523,12 +560,13 @@ namespace GoF2Remake.Data
                     var after = store.List();
                     foreach (var e in pushed)
                     {
-                        e.remoteSize = -1;
-                        if (after.TryGetValue(e.name, out var f) && store.Read(e.name) is string written && Hash(written) == e.hash)
-                        {
-                            e.remoteSize = f.size;
-                            e.remoteModified = f.modified;
-                        }
+                        var entry = state.files.Find(x => x.name == e.name);
+                        if (!after.TryGetValue(e.name, out var f) || !(store.Read(e.name) is string written) ||
+                            Hash(written) != e.hash || Hash(File.ReadAllText(e.local)) != e.hash)
+                            throw new IOException("Save changed during sync: " + e.name);
+                        Record(state, ref entry, e.name, e.hash, e.local, f);
+                        if (e.slot >= 0) state.imported.Remove(e.slot);
+                        r.pushed++;
                     }
                 }
                 SaveState(state);
@@ -562,7 +600,11 @@ namespace GoF2Remake.Data
             entry.remoteModified = rf.modified;
         }
 
-        static void Push(IStore store, string name, string text) => store.Write(name, text);
+        static void DeleteVerified(IStore store, string name)
+        {
+            store.Delete(name);
+            if (store.List().ContainsKey(name)) throw new IOException("Could not confirm deletion of " + name);
+        }
 
         static void Pull(string local, int slot, string text, RemoteFile rf)
         {

@@ -135,14 +135,26 @@ namespace GoF2Remake.Data
                 bool hdLost = Directory.Exists(final) && OriginalPacks.HdInCopy(final) && !OriginalPacks.HdInCopy(work);
                 job.phase = "swap";
                 swapping = true;
-                OriginalPacks.SwapFolder(work, final);
-                job.HdLost = hdLost;
-                if (over && installedHd.Count > 0 && Directory.Exists(hd)) Directory.Delete(hd, true);
-                foreach (var p in installedHd)
+                OriginalPacks.SwapFolder(work, final, () =>
                 {
-                    if (!over) InstallKeptHd(job, p, false, final, hd);
-                    else try { File.Delete(p.file); } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
-                }
+                    if (installedHd.Count == 0) return;
+                    if (over)
+                    {
+                        if (Directory.Exists(hd)) Directory.Delete(hd, true);
+                        return;
+                    }
+                    string staged = hd + ".new-" + Guid.NewGuid().ToString("N");
+                    try
+                    {
+                        foreach (var p in installedHd)
+                            OriginalPacks.Apply(p, staged, (d, t, e) => { job.total = t; job.done = d; job.entry = e; });
+                        OriginalPacks.SwapFolder(staged, hd);
+                    }
+                    finally { if (Directory.Exists(staged)) Directory.Delete(staged, true); }
+                });
+                job.HdLost = hdLost;
+                foreach (var p in installedHd)
+                    try { File.Delete(p.file); } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
                 job.phase = "done";
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is InvalidDataException

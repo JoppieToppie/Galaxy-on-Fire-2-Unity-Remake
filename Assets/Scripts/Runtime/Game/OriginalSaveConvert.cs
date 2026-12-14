@@ -588,6 +588,7 @@ namespace GoF2Remake.Data
                 type = m.type, clientName = m.clientName ?? "", targetName = m.targetName ?? "", campaign = false,
                 agent = m.clientStation < 0 ? null : new OriginalAgent
                 {
+                    index = -1, stationName = StationName(db, m.clientStation),
                     station = m.clientStation, system = db.Stations.Find(x => x.index == m.clientStation)?.system ?? -1,
                     name = m.clientName ?? "", male = m.clientMale, race = m.clientRace,
                     imageParts = m.clientPortrait?.Length == 5 ? m.clientPortrait.ToArray() : null,

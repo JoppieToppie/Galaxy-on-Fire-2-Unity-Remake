@@ -77,9 +77,26 @@ namespace GoF2Remake.Data
         }
 
         /// <summary>Level::wingmanDied: the name leaves the list; the last one ends the contract.</summary>
-        public static void Died(string name)
+        public static void Died(string name) => RemoveAt(Session.Wingmen.LastIndexOf(name));
+
+        // Each spawned pilot keeps its original slot. Earlier deaths shift only the live roster.
+        public static System.Action<int> TrackRoster()
         {
-            int i = Session.Wingmen.LastIndexOf(name);
+            var names = Session.Wingmen;
+            var slots = new List<int>();
+            for (int i = 0; i < names.Count; i++) slots.Add(i);
+            return slot =>
+            {
+                if (names != Session.Wingmen) return;
+                int at = slots.IndexOf(slot);
+                if (at < 0 || at >= names.Count) return;
+                slots.RemoveAt(at);
+                RemoveAt(at);
+            };
+        }
+
+        static void RemoveAt(int i)
+        {
             if (i >= 0 && i < Session.WingmanShips.Count) Session.WingmanShips.RemoveAt(i);
             if (i >= 0 && i < Session.WingmanRaces.Count) Session.WingmanRaces.RemoveAt(i);
             if (i >= 0) Session.Wingmen.RemoveAt(i);

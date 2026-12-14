@@ -278,6 +278,8 @@ namespace GoF2Remake.World
             if (Spec.wantedIndex < 0 && (Race >= 0 && Race <= 3 || Modding.ModRaces.Is(Race))) Standing.ApplyDelict(Race, 2);
         }
 
+        internal System.Action<int> HiredPilotDied;
+
         /// <summary>Hull &lt; 1: the dying state (§5.10) / the freighter wreck (§6).</summary>
         void OnDied(Target t)
         {
@@ -296,7 +298,7 @@ namespace GoF2Remake.World
                 if (bp >= 0 && !Crate.HoldsAny(bp)) Crate.Spawn(transform.position, new[] { new ItemStack(bp, 1) }, Race, Crate.LookJunk);
             }
             if (IsWingman && crewMember != null) CrewDied();   // remake (Data.Crew): gone for good, a cry, then static
-            else if (IsWingman) Wingmen.Died(Target.displayName);   // Level::wingmanDied: gone from the contract
+            else if (IsWingman) HiredPilotDied?.Invoke(wingSlot);   // Level::wingmanDied: gone from the contract
             // remake mods (wingmen.json): another wingman tells of it; the player shot down what was after a wingman
             if (IsWingman && crewMember == null) traffic.LivingWingmen.Find(w => w != this)?.WingmanSays(WingmanCrew.Lost);
             else if (!Target.killedByNpc && target != null && target.wingman) target.GetComponent<NpcShip>()?.WingmanSays(WingmanCrew.Thanks);
