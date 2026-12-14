@@ -42,6 +42,9 @@ namespace GoF2Remake.Tests
             string cue = MovieCueWords.WithNpcTarget("npc Alpha attack player", "Red Wing");
             Assert.IsTrue(EventShipOrders.TryParse(cue.Substring(4), out var p, out var error), error);
             Assert.AreEqual("Red Wing", p.other.name);
+            cue = MovieCueWords.WithNpcShip(cue, "Sky Hold");
+            Assert.AreEqual("Red Wing", MovieCueWords.NpcTarget(cue));
+            Assert.AreEqual("Sky Hold", MovieCueWords.NpcShip(cue));
             cue = MovieCueWords.WithNpcShip("npc Alpha hold", "Sky Hold");
             Assert.IsTrue(EventShipOrders.TryParse(cue.Substring(4), out p, out error), error);
             Assert.AreEqual("Sky Hold", p.ship);
@@ -142,6 +145,14 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void NamedQuestionRecipientsSurviveImport()
+        {
+            var step = Import("ask Bob 5 | Q | Yes | No\nend")["steps"][0];
+            Assert.AreEqual("Bob", (string)step["who"]);
+            Assert.AreEqual(5, (int)step["seconds"]);
+        }
+
+        [Test]
         public void RepeatCountersArePrivate()
         {
             var compile = typeof(EventRunner).GetMethod("Compile", BindingFlags.Static | BindingFlags.NonPublic);
@@ -149,8 +160,11 @@ namespace GoF2Remake.Tests
             var steps = (IList)compile.Invoke(null, args);
             Assert.IsNotNull(steps);
             string First(int n) => (string)steps[n].GetType().GetField("a").GetValue(steps[n]);
-            Assert.AreEqual("_r0 < _n0", First(2));
-            Assert.AreEqual("_r1 < _n1", First(7));
+            Assert.AreEqual("i", First(2));
+            Assert.AreEqual("_r0 < _n0", First(3));
+            Assert.AreEqual("_r1 < _n1", First(9));
+            Assert.IsFalse(QuestFile.IsName("_N0"));
+            Assert.IsFalse(QuestFile.IsName("_r1"));
             Assert.IsNotNull(EventRunner.Check("repeat 3 as _n0\nend"));
             Assert.IsNotNull(EventRunner.Check("set _r0 = 3"));
             Assert.IsNotNull(EventRunner.Check("set _R0 = 3"));

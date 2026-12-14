@@ -277,6 +277,7 @@ namespace GoF2Remake.Events
         /// belonged to (a save's come back through RestorePending).</summary>
         public static void ResetLocal()
         {
+            EventScreen.ResetGameDialogs();
             RestorePending = false;
             if (!EventHost.Local) return;
             foreach (var r in runs.ToArray()) { r.record = null; r.End(); }

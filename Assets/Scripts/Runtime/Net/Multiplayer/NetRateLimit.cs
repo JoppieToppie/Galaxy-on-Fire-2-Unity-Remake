@@ -21,7 +21,7 @@ namespace GoF2Remake.Multiplayer
         public enum Kind
         {
             ProxySpawn, CrateSpawn, Despawn, Adopt, Asteroid, Request, Chat, Command, Invite, Squad, Mission, Trade, Reserve,
-            Hangar, Hit, Shot, Fx, Claim, Kill, Siege, PlayerTrade, Pose, Career, Gunner, FreightRequest, CargoInspection, ProfileChunk, ProfileUpload, Count
+            Hangar, Hit, Shot, Fx, Claim, Kill, Siege, PlayerTrade, Pose, Career, Gunner, FreightRequest, CargoInspection, ProfileChunk, ProfileUpload, QuestionShown, Count
         }
 
         /// <summary>Per kind: the burst a client may send at once, the refill per second, and how much a dropped one counts
@@ -56,6 +56,7 @@ namespace GoF2Remake.Multiplayer
             (3f, 1f, 1f),       // CargoInspection: lock scan
             (96f, 8f, 1f),      // ProfileChunk: a 64-chunk upload may arrive in a burst
             (3f, 0.1f, 1f),     // ProfileUpload: expensive inflate / validation / durable write, not every chunk
+            (8f, 4f, 1f),       // QuestionShown: prompt display acknowledgements
         };
 
         /// <summary>Weighted drops within a minute that get a client kicked.</summary>

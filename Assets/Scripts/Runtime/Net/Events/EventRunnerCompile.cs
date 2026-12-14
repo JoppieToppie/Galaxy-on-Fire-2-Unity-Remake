@@ -93,6 +93,7 @@ namespace GoF2Remake.Events
                         string counter = "_r" + hidden, limit = "_n" + hidden++;
                         steps.Add(new Step { op = Op.Set, a = limit, b = count, line = ln });
                         steps.Add(new Step { op = Op.Set, a = counter, b = "0", line = ln });
+                        if (var != null) steps.Add(new Step { op = Op.Set, a = var, b = "0", line = ln });
                         open.Push(("repeat", steps.Count, ln, counter));
                         steps.Add(new Step { op = Op.JumpIfFalse, a = $"{counter} < {limit}", line = ln });
                         steps.Add(new Step { op = Op.Set, a = counter, b = $"{counter} + 1", line = ln });
@@ -282,7 +283,7 @@ namespace GoF2Remake.Events
         static bool IsName(string s)
         {
             if (string.IsNullOrEmpty(s) || !(char.IsLetter(s[0]) || s[0] == '_')) return false;
-            if (s.Length > 2 && s[0] == '_' && (s[1] is 'n' or 'N' or 'r' or 'R') && char.IsDigit(s[2])) return false;
+            if (QuestFile.ReservedName(s)) return false;
             foreach (char c in s) if (!char.IsLetterOrDigit(c) && c != '_') return false;
             return true;
         }

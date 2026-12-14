@@ -51,7 +51,10 @@ namespace GoF2Remake.Events
             "allgold", "allsupernova", "produced", "unlocked", "scanned", "spoofed",
         };
 
-        public static bool IsName(string s) => !string.IsNullOrEmpty(s) && Regex.IsMatch(s, "^[A-Za-z_][A-Za-z0-9_]*$");
+        internal static bool ReservedName(string s) =>
+            s != null && s.Length > 2 && s[0] == '_' && (s[1] is 'n' or 'N' or 'r' or 'R') && char.IsDigit(s[2]);
+
+        public static bool IsName(string s) => !string.IsNullOrEmpty(s) && !ReservedName(s) && Regex.IsMatch(s, "^[A-Za-z_][A-Za-z0-9_]*$");
 
         /// <summary>The script, or "" with the problems (step numbers from 1, "3.2" inside a block).</summary>
         public static string Compile(string json, List<string> problems)
@@ -175,7 +178,7 @@ namespace GoF2Remake.Events
                 foreach (var v in (o["variables"] as JArray ?? new JArray()).OfType<JObject>())
                 {
                     string name = Str(v, "name").ToLowerInvariant(), value = Expr(Str(v, "value"));
-                    if (!IsName(name)) { problems.Add($"The variable \"{name}\": a name of letters, digits and _."); continue; }
+                    if (!IsName(name)) { problems.Add($"The variable \"{name}\": use letters, digits and _ without a reserved _r or _n followed by a digit."); continue; }
                     if (value.Length == 0) value = "0";
                     Line((v["setting"] is JValue s && s.Type == JTokenType.Boolean && (bool)s ? "param " : "set ") + name + " = " + value);
                 }
@@ -373,7 +376,7 @@ namespace GoF2Remake.Events
                     {
                         string count = r.N("count"), var = Str(st, "as").Trim().ToLowerInvariant();
                         if (count.Length == 0) count = "1";
-                        if (var.Length > 0 && !IsName(var)) { Problem("the variable: letters, digits and _."); break; }
+                        if (var.Length > 0 && !IsName(var)) { Problem("the variable: letters, digits and _ without a reserved _r or _n followed by a digit."); break; }
                         Line("repeat " + count + (var.Length > 0 ? " as " + var : ""));
                         Block(st["steps"] as JArray, at, depth);
                         Line("end");

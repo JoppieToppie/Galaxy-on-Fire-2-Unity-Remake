@@ -43,8 +43,8 @@ namespace GoF2Remake.Events
                         foreach (var previous in run.asks.Values)
                             previous.waiting.Remove(p.OwnerClientId);
                     ask.waiting.Add(p.OwnerClientId);
-                    // Bound the wait for a disconnected or non-reporting client.
-                    ask.deadlines[p.OwnerClientId] = seconds > 0f && !EventHost.Local ? now + 300f + seconds : float.PositiveInfinity;
+                    // Allow five seconds for display even if the local UI or a remote acknowledgement never arrives.
+                    ask.deadlines[p.OwnerClientId] = seconds > 0f ? now + 5f + seconds : float.PositiveInfinity;
                     EventHost.Send(p.OwnerClientId, NetAdmin.Order.Ask, ask.id, 0, 0, payload, "Server");
                 }
                 asks[ask.id] = ask;
@@ -143,7 +143,17 @@ namespace GoF2Remake.Events
                 };
                 int before = runs.Count;
                 string answer = EventRunner.Start(name, text, from, by, given, team, station, next, replacing: this);
-                if (runs.Count == before) throw new Exception(answer);
+                if (runs.Count == before)
+                {
+                    // A refused successor can be restored after its graph is corrected. Keep it out of failure cleanup.
+                    if (next?.kind == GraphQuestState.KindMission)
+                    {
+                        Session.GraphQuests.Remove(record);
+                        Session.GraphQuests.Add(next);
+                        record = null;
+                    }
+                    throw new Exception(answer);
+                }
                 if (record != null)
                 {
                     Session.GraphQuests.Remove(record);

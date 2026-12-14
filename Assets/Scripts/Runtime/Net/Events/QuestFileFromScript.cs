@@ -193,6 +193,13 @@ namespace GoF2Remake.Events
                         var head = rest.Substring(0, bar).Trim();
                         var parts = rest.Substring(bar + 1).Split('|').Select(x => x.Trim()).ToList();
                         if (!SplitWho(head, out string who, out string secs)) { Command(); break; }
+                        if (!head.StartsWith("@"))
+                        {
+                            int space = head.IndexOf(' ');
+                            if (space < 1) { Command(); break; }
+                            who = head.Substring(0, space);
+                            secs = head.Substring(space + 1).Trim();
+                        }
                         var st = new JObject { ["type"] = word, ["seconds"] = NumOrText(secs) };
                         if (who != "@a") st["who"] = who;
                         string q = parts.Count > 0 ? parts[0] : "";

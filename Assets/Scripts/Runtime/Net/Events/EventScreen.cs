@@ -154,6 +154,12 @@ namespace GoF2Remake.Events
         public static void QueueDialog(List<DialogueLine> pages, System.Action closed = null, bool lasting = false)
         {
             if (pages == null || pages.Count == 0 || Get() == null) { closed?.Invoke(); return; }
+            if (lasting && closed != null)
+            {
+                int game = gameNumber;
+                var callback = closed;
+                closed = () => { if (game == gameNumber) callback(); };
+            }
             if (dialogs.Count < 10) dialogs.Enqueue((pages, closed, lasting));
             else closed?.Invoke();
         }
@@ -226,6 +232,13 @@ namespace GoF2Remake.Events
             s.timerEnd = seconds < 0f ? -1f : EventHost.Now + seconds;   // the events' clock: stops while single player is paused
             s.timerText = label ?? "";
             s.pending = true;
+        }
+
+        static int gameNumber;
+        internal static void ResetGameDialogs()
+        {
+            gameNumber++;   // A dialog already on screen can close after the game changes.
+            dialogs.Clear();
         }
 
         public static void Clear()

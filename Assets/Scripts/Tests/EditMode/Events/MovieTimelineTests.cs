@@ -498,7 +498,7 @@ namespace GoF2Remake.Tests
             Assert.IsFalse(MovieCueWords.CloakOn("npc Ship1 cloak off"));
             Assert.IsTrue(MovieCueWords.CloakOn("npc Ship1 cloak"));
             Assert.IsFalse(MovieCueWords.Npc("fade @a out 1", out _, out _, out _));
-            Assert.IsFalse(MovieCueWords.Npc("npc @a \"Red Leader\" attack player", out _, out _, out _), "a quoted name: the line is edited as it is");
+            Assert.AreEqual("Red Leader", MovieCueWords.NpcShip("npc @a \"Red Leader\" attack player"));
             foreach (string order in EventShipOrders.Orders) Assert.IsTrue(EventShipOrders.IsOrder(order));
 
             const string spawn = "spawn @a 12 enemy named Ship1 at 0 0 1000";

@@ -163,7 +163,7 @@ namespace GoF2Remake.Events
         }
 
         /// <summary>The words of an order: spaces between, "double quotes" keep one together.</summary>
-        internal static List<string> Words(string text)
+        internal static List<string> Words(string text, bool keepQuotes = false)
         {
             var list = new Tokens();
             if (string.IsNullOrEmpty(text)) return list;
@@ -177,7 +177,7 @@ namespace GoF2Remake.Events
                     int end = text.IndexOf('"', i + 1);
                     if (end < 0) end = text.Length;
                     list.quoted.Add(list.Count);
-                    list.Add(text.Substring(i + 1, end - i - 1));
+                    list.Add(keepQuotes ? text.Substring(i, Math.Min(text.Length, end + 1) - i) : text.Substring(i + 1, end - i - 1));
                     i = end + 1;
                     continue;
                 }

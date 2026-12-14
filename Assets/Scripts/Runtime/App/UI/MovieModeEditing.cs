@@ -286,7 +286,14 @@ namespace GoF2Remake.UI
             }
             if (name.Length > 0 && !ship.HasValue) { Say(string.Format(T("movieNoShip", "No \"{0}\" here now. A ship a cue spawns is there after a take."), name)); Rebuild(); return; }
             Change();
-            MovieTimeline.Attach(key, name, ship, Where);
+            if (name.Length == 0 && !MovieTimeline.KeyPose(key, Where, out _, out _))
+            {
+                // No old frame to convert from. Free the key at the current camera view.
+                key.attach = "";
+                key.position = OrbitScale.ToGame(cam.transform.position);
+                key.rotation = cam.transform.rotation;
+            }
+            else MovieTimeline.Attach(key, name, ship, Where);
             Rebuild();
         }
 

@@ -327,7 +327,7 @@ namespace GoF2Remake.Events
             Plain("set", "flow", "Set a variable", "A number the mission remembers (its variables)", r =>
             {
                 string v = r.S("variable").ToLowerInvariant(), e = r.E("value");
-                if (!QuestFile.IsName(v)) { r.Problem("name the variable (letters, digits, _)."); return null; }
+                if (!QuestFile.IsName(v)) { r.Problem("name the variable (letters, digits, _). A prefix of _r or _n followed by a digit is reserved."); return null; }
                 if (e.Length == 0) { r.Problem("write its value."); return null; }
                 return $"set {v} = {e}";
             }, F("variable", QuestFieldKind.Variable, "Variable"), F("value", QuestFieldKind.Expression, "Value (an expression)", "0")),
@@ -606,7 +606,7 @@ namespace GoF2Remake.Events
                 string code = (r.step["code"]?.ToString() ?? "").Replace("\r", "");
                 if (code.Trim().Length == 0) { r.Problem("write its code."); return null; }
                 string into = (r.step["result"]?.ToString() ?? "").Trim().ToLowerInvariant();
-                if (into.Length > 0 && !QuestFile.IsName(into)) { r.Problem("name the variable (letters, digits, _)."); return null; }
+                if (into.Length > 0 && !QuestFile.IsName(into)) { r.Problem("name the variable (letters, digits, _). A prefix of _r or _n followed by a digit is reserved."); return null; }
                 return "lua " + (into.Length > 0 ? into : "-") + " " + Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(code));
             }, F("code", QuestFieldKind.LongText, "Lua code", help: "Runs in this mod's scripts (Modding/README.md \"Scripts\"). local event = ... gives event.name, event.get(\"expression\") and event.set(\"variable\", number); return a number or true / false to put it in the variable below."),
                F("result", QuestFieldKind.Variable, "Result into a variable (optional)", optional: true)),

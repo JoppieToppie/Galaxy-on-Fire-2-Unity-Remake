@@ -706,7 +706,7 @@ namespace GoF2Remake.Multiplayer
             if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             // -1 acknowledges first display. The run checks membership and accepts it once per pilot.
-            if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Command) || choice < -1 || choice > 4) return;
+            if (choice < -1 || choice > 4 || !NetRateLimit.Allow(client, choice == -1 ? NetRateLimit.Kind.QuestionShown : NetRateLimit.Kind.Command)) return;
             EventRunner.OnAnswer(client, ask, choice);
         }
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]

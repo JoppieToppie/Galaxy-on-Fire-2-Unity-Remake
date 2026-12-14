@@ -23,13 +23,14 @@ namespace GoF2Remake.Events
                     if (Wired(n, "Option " + k)) options.Add(("Option " + k, Operand(n, "Weight " + k, Sum)));
                 if (options.Count == 0) { Warning(n, "No option is wired."); return; }
                 if (options.Count == 1) { Chain(n, options[0].exit); return; }
-                string v = "_rb" + ++randomBranches;
+                string v;
+                do { v = "_rb" + ++randomBranches; } while (!reservedNames.Add(v));
                 for (int i = 0; i < options.Count; i++)
                 {
                     var option = options[i];
                     if (double.TryParse(option.weight, NumberStyles.Float, CultureInfo.InvariantCulture, out _)) continue;
                     string key = v + "_w" + i;
-                    while (!variableNames.Add(key)) key += "_";
+                    while (!reservedNames.Add(key)) key += "_";
                     Line($"set {key} = {option.weight}");
                     options[i] = (option.exit, key);
                 }
@@ -283,13 +284,19 @@ namespace GoF2Remake.Events
                 return s;
             }
             /// <summary>A script variable's name from a blackboard name: lower case, letters, digits and _.</summary>
-            string VariableName(string name, EventGraphData.Node n)
+            static string NormalizeName(string name)
             {
                 var b = new StringBuilder();
                 foreach (char c in (name ?? "").Trim().ToLowerInvariant()) b.Append(char.IsLetterOrDigit(c) || c == '_' ? c : '_');
-                if (b.Length == 0) { Error(n, "A variable without a name."); return "_"; }
-                if (char.IsDigit(b[0])) b.Insert(0, '_');
-                string v = b.ToString();
+                if (b.Length > 0 && char.IsDigit(b[0])) b.Insert(0, '_');
+                return b.ToString();
+            }
+
+            string VariableName(string name, EventGraphData.Node n)
+            {
+                string v = NormalizeName(name);
+                if (v.Length == 0) { Error(n, "A variable without a name."); return "_"; }
+                if (QuestFile.ReservedName(v)) Error(n, $"Variable {v} is reserved for repeat counters.");
                 if (StateNames.Contains(v)) Warning(n, $"\"{v}\" is a game value (Game State): the variable can't be read.");
                 if (v == "and" || v == "or" || v == "not") Error(n, $"\"{v}\" can't be a variable name.");
                 return v;

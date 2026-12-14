@@ -55,8 +55,8 @@ namespace GoF2Remake.Events
 
         // Server: per mission and station, whether its bar offers it, until when (EventHost.Now) and the offer as sent (the
         // same visitor, a generated client's name and face too, for everyone docking there meanwhile).
-        static readonly Dictionary<(string mission, int station), (bool offered, float until, string entry)> rolls =
-            new Dictionary<(string, int), (bool, float, string)>();
+        static readonly Dictionary<(string mission, int station, bool local), (bool offered, float until, string entry)> rolls =
+            new Dictionary<(string, int, bool), (bool, float, string)>();
 
         // This game: the offers whose visitor the player has talked to (their plate then names the mission, LoungeChat.Plate).
         static readonly HashSet<(string mission, int station)> talked = new HashSet<(string, int)>();
@@ -86,7 +86,7 @@ namespace GoF2Remake.Events
         static string OfferEntry(EventRunner.MissionInfo m, int station)
         {
             float now = EventHost.Now;
-            var key = (m.name, station);
+            var key = (m.name, station, EventHost.Local);
             if (!rolls.TryGetValue(key, out var roll) || now >= roll.until)
             {
                 bool offered = m.chance >= 100 || (m.chance > 0 && UnityEngine.Random.Range(0, 100) < m.chance);
@@ -97,7 +97,7 @@ namespace GoF2Remake.Events
         }
 
         /// <summary>Server: 'm' was taken at 'station': its bar doesn't offer it again for OfferSeconds.</summary>
-        internal static void Taken(string name, int station) => rolls[(name, station)] = (false, EventHost.Now + OfferSeconds, null);
+        internal static void Taken(string name, int station) => rolls[(name, station, EventHost.Local)] = (false, EventHost.Now + OfferSeconds, null);
 
         /// <summary>LoungeChat: the player talked to an offer's visitor.</summary>
         public static void MarkTalked(Agent a)
