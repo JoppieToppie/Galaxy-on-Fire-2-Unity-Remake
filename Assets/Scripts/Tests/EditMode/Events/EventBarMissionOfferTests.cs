@@ -25,6 +25,26 @@ namespace GoF2Remake.Tests
         [TearDown]
         public void ClearRollsAfter() => EventMissions.ResetOffers();
 
+        [Test]
+        public void EventJobCountsOnceTowardTheAliothConvoy()
+        {
+            Session.CampaignMission = 13;
+            Session.StoryMission = new StoryMission { type = StoryType.FreelanceCount, value = Story.StepThirteenMissions };
+            Session.FreelanceCompleted = Story.StepThirteenMissions - 1;
+            try
+            {
+                EventMissions.RestoreActive(new GraphQuestState { offer = string.Join("\u001f",
+                    "test-job", "Test", "Test", "", "0", "1", "0", "1", "1"), station = 78 });
+                Assert.IsNotNull(EventMissions.Active);
+                Assert.IsFalse(Story.IsComplete(Db, new StoryContext { station = 78 }));
+                EventMissions.OnEnded("test-job\u001f1");
+                EventMissions.OnEnded("test-job\u001f1");
+                Assert.AreEqual(Story.StepThirteenMissions, Session.FreelanceCompleted);
+                Assert.IsTrue(Story.IsComplete(Db, new StoryContext { station = 78 }));
+            }
+            finally { EventMissions.ResetLocal(); EventScreen.Clear(); }
+        }
+
         static EventRunner.MissionInfo Mission(string name, int chance) =>
             new EventRunner.MissionInfo { name = name, title = name, client = "Keith", chance = chance };
 

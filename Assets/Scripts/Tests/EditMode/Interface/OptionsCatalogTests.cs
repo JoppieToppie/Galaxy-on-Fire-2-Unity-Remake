@@ -304,7 +304,8 @@ namespace GoF2Remake.Tests
         public void SaveRulesAreAbsentFromTheGeneralOptions()
         {
             var all = OptionsCatalog.All();
-            foreach (string id in new[] { "difficulty", "kaamoStacking", "kaamoVip", "randomEvents", "capitalShips", "derelictWrecks", "khadorSlipstream", "gateTraffic", "cloakBay", "blueprintAutocomplete", "tutorialHints", "wantedRework", "randomEncounters", "crewCargoDrop", "npcShields", "npcMissiles", "systemScaling", "empBreaksCloak", "cloakLosesPursuers" })
+            Assert.IsTrue(all.Single(o => o.id == "blueprintAutocomplete").inGameOnly);
+            foreach (string id in new[] { "difficulty", "kaamoStacking", "kaamoVip", "randomEvents", "capitalShips", "derelictWrecks", "khadorSlipstream", "gateTraffic", "cloakBay", "tutorialHints", "wantedRework", "randomEncounters", "crewCargoDrop", "npcShields", "npcMissiles", "systemScaling", "empBreaksCloak", "cloakLosesPursuers" })
                 Assert.IsFalse(all.Any(o => o.id == id), id);
         }
         [Test]

@@ -154,6 +154,12 @@ namespace GoF2Remake.World
             SetPlayerVisible(false);
             cam.LookAtUnity(At(new Vector3(-15000, 800, 75000)), null, Vector3.zero);   // OrbitScale: the absolute spot mapped (the grown station framed as before)
             cam.SetDolly(new Vector3(1f, 0f, -2f));
+            // Keep the victory party's ending theme through the two closing shots instead of switching to orbit music.
+            if ((built == 160 || built == 161) && StoryAssets.Load()?.outroSong is AudioClip ending)
+            {
+                c.MusicOwned = true;
+                c.PlayMusic(ending, true);
+            }
             if ((built == 126 || built == 133) && sn != null && sn.katashunMusic != null) { c.MusicOwned = true; c.PlayMusic(sn.katashunMusic, true); }
         }
 

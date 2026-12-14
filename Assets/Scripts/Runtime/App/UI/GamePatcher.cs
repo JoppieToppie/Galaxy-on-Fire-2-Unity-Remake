@@ -346,6 +346,11 @@ namespace GoF2Remake.UI
                       $"{install.Ranges.Count} downloads / {install.DownloadBytes / 1048576.0:0.0} MB, {install.Removing.Count} removed");
         }
 
+#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+        [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+        static extern bool GetDiskFreeSpaceEx(string directory, out long available, out long total, out long free);
+#endif
+
         static long FreeSpace(string dir)
         {
             // The mount holding dir, not its path root: on Android / Linux the root is "/" (Android's small system
@@ -353,6 +358,18 @@ namespace GoF2Remake.UI
             try
             {
                 string full = Path.GetFullPath(dir);
+                // Ask the OS about the actual update directory. A mapped drive or an Android emulated volume
+                // can report the containing system partition through DriveInfo instead.
+                string existing = full;
+                while (!string.IsNullOrEmpty(existing) && !Directory.Exists(existing)) existing = Path.GetDirectoryName(existing);
+                if (string.IsNullOrEmpty(existing)) return -1;
+#if UNITY_ANDROID && !UNITY_EDITOR
+                using var folder = new AndroidJavaObject("java.io.File", existing);
+                long available = folder.Call<long>("getUsableSpace");
+                return available > 0 ? available : -1;
+#elif UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+                return GetDiskFreeSpaceEx(existing, out long available, out _, out _) ? available : -1;
+#else
                 DriveInfo best = null;
                 foreach (var d in DriveInfo.GetDrives())
                 {
@@ -361,6 +378,7 @@ namespace GoF2Remake.UI
                     try { if (d.IsReady) best = d; } catch (Exception) { }
                 }
                 return best != null ? best.AvailableFreeSpace : -1;
+#endif
             }
             catch (Exception) { return -1; }
         }

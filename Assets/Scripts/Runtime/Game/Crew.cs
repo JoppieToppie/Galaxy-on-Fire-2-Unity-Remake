@@ -411,6 +411,15 @@ namespace GoF2Remake.Data
         /// a perfect run of the player's (D 14 .. A 37).</summary>
         public static int RockTonnes(int quality) => Mathf.RoundToInt(Rules.miningYieldMultiplier * (6 + 3 * Mathf.Clamp(quality - 4, 0, 3)));
 
+        public static int RockTonnes(int quality, ItemData drill)
+        {
+            if (drill == null || drill.Attr(33) <= 0) return RockTonnes(quality);
+            float tonnes = 0f;
+            for (int i = 0; i < Mathf.Clamp(quality, 4, 7); i++)
+                tonnes += Flight.MiningGame.OreRate(i, drill.Attr(33) / 100f) * Flight.MiningGame.LayerMs / 1000f;
+            return Mathf.Max(RockTonnes(quality), Mathf.FloorToInt(tonnes * Rules.miningYieldMultiplier));
+        }
+
         /// <summary>Killed in action: gone for good, with the ship and its gear; their hold as Settings.CrewCargoDrop says
         /// ('dropped': the crates' stacks). Returns the tonnes lost with it.</summary>
         public static int Died(CrewMember m) => Died(m, out _);
@@ -494,6 +503,7 @@ namespace GoF2Remake.Data
         {
             if (m?.equipment == null) return null;
             foreach (var e in m.equipment) if (db.Item(e.item) is ItemData it && Shop.KindOf(it) == kind) return it;
+            foreach (var e in db.BuiltInItems(m.ship)) if (db.Item(e.item) is ItemData built && Shop.KindOf(built) == kind) return built;
             return null;
         }
 

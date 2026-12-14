@@ -94,6 +94,11 @@ namespace GoF2Remake.World
         {
             cloak?.Stop();
             Current = State.Dead;
+            // Jumping and scripted departures bypass the normal hull destruction sequence.
+            if (traffic != null && !IsTurret)
+                foreach (var part in traffic.Ships)
+                    if (part != null && part.IsTurret && !part.Gone && (part.Spec.capitalHost == Spec || part.Spec.placedOn == Spec))
+                        part.Vanish();
             rig?.HideAll();
             empRig?.HideAll();
             secondRig?.HideAll();

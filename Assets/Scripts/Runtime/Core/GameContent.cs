@@ -87,7 +87,8 @@ namespace GoF2Remake.Data
         }
 
         /// <summary>The folder the GPU-ready caches made from the converted copy go to (dropped with it).</summary>
-        public static string GpuCache => Path.Combine(Root, "_gpu", "v" + OriginalConverter.FormatVersion);
+        public static string GpuCache => Path.Combine(Root, "_gpu", $"v{OriginalConverter.FormatVersion}-encoder{TextureEncoderVersion}");
+        public const int TextureEncoderVersion = 2;
 
         static string FirstLine(string path)
         {

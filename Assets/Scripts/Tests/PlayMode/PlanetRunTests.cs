@@ -232,7 +232,7 @@ namespace GoF2Remake.Tests
         }
 
         [UnityTest]
-        public IEnumerator AScriptedOrbitIsReachedByThePlainJump()
+        public IEnumerator AScriptedOrbitAllowsTheRunButKeepsItsScriptedArrival()
         {
             yield return EnterOrbit(8);
             var space = Find<SpaceLevel>();
@@ -246,14 +246,14 @@ namespace GoF2Remake.Tests
                 yield return AimAt(space, planet);
                 Hold(true);
                 yield return Run(2f);
-                Assert.IsNull(nav.RunPlanet, "the cruise doesn't take it as a run");
+                Assert.AreEqual(planet, nav.RunPlanet, "manual slipstream approach");
                 Hold(false);
                 yield return WaitFor(() => !nav.DriveCruising, 10f, "the cruise's end");
                 yield return AimAt(space, planet);
                 yield return WaitFor(() => nav.Locked == planet, 10f, "the lock");
                 Assert.IsTrue(nav.Interact());
-                Assert.IsTrue(nav.Jumping, "the original's scene");
-                Assert.IsNull(nav.RunPlanet);
+                Assert.AreEqual(planet, nav.RunPlanet, "locked slipstream approach");
+                Assert.IsTrue(Navigation.ScriptedArrival(nav.RunPlanet.station));
             }
             finally { SpaceHooks.QuietOrbit = quiet; }
         }

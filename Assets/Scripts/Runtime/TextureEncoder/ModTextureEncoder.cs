@@ -92,7 +92,7 @@ namespace GoF2Remake.Modding
         /// <summary>Starts compressing the decoded texture's top level (its width and height multiples of 4, RGBA32 / ARGB32 /
         /// RGB24), converted for its role first ('remap', with the metallic-roughness factors); null for another format. The
         /// texture can go once this returns (its pixels are copied).</summary>
-        public static Work Start(Texture2D t, bool linear, Remap remap = Remap.None, float metal = 1f, float rough = 1f, Target target = Target.Dxt)
+        public static Work Start(Texture2D t, bool linear, Remap remap = Remap.None, float metal = 1f, float rough = 1f, Target target = Target.Dxt, bool forceAlpha = false)
         {
             int format = t.format == TextureFormat.RGBA32 ? 0 : t.format == TextureFormat.ARGB32 ? 1 : t.format == TextureFormat.RGB24 ? 2 : -1;
             int w = t.width, h = t.height;
@@ -144,7 +144,8 @@ namespace GoF2Remake.Modding
                 else top = new RemapJob { source = work.source, target = work.source, format = format, width = w, remap = (int)remap, metal = metal, rough = rough }.Schedule(h, 16);
                 format = 0;
             }
-            var scan = new OpacityJob { source = work.source, format = format, flags = work.flags }.Schedule(top);
+            if (forceAlpha) work.flags[0] = 1;
+            var scan = forceAlpha ? top : new OpacityJob { source = work.source, format = format, flags = work.flags }.Schedule(top);
             var mipsDone = top;
             for (int level = 1, lw = w, lh = h, from = -1, to = 0; level < mipCount; level++)
             {

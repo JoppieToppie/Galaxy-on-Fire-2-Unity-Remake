@@ -358,7 +358,8 @@ namespace GoF2Remake.World
             flyingCrew.Clear();
             var names = Session.Wingmen;
             var crew = Crew.Flying();   // remake (SavedGameRules.Crew): the paid crew after the hired guns
-            if ((names == null || names.Count == 0) && crew.Count == 0 || player == null || Session.CampaignMission == 158) return;
+            if ((names == null || names.Count == 0) && crew.Count == 0 || player == null) return;
+            if (!Session.FreePlay && Session.CampaignMission is 81 or 95 or 99 or 109 or 119 or 126 or 133 or 158 or 160 or 161) return;
             // Level::createWingmen: not in the supernova system (27) either, before campaign 0x9e.
             if (!Session.FreePlay && Session.CampaignMission < 0x9e && (db.Stations.Find(s => s.index == StationIndex)?.system ?? -1) == 27) return;
             

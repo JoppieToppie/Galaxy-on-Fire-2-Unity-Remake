@@ -244,7 +244,11 @@ namespace GoF2Remake.UI
             b.userData = row;
             b.RegisterCallback<PointerDownEvent>(_ => menu.PlayPush(), TrickleDown.TrickleDown);
             b.clicked += () => Pick(row, true);
-            b.RegisterCallback<FocusInEvent>(_ => { if (picked != row) Pick(row, false); });
+            b.RegisterCallback<FocusInEvent>(_ =>
+            {
+                if (picked != row) Pick(row, false);
+                if (b.panel != null) list.ScrollTo(b);
+            });
             rows.Add(b);
             list.Add(b);
         }

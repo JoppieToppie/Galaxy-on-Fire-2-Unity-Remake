@@ -761,7 +761,7 @@ namespace GoF2Remake.World
             if (chase.scriptCamera) return;   // a level script's cutscene camera owns it (its Release brings the chase back)
             chase.enabled = true;   // eases from here to the chase position
             if (skipped) chase.Snap();
-            if (Session.ProgrammedStation >= 0 && !Session.InstantJump) Navigation?.ContinueToProgrammedStation();
+            if (Session.ProgrammedStation >= 0 && !Session.InstantJump && !Session.SlipstreamDeparture) Navigation?.ContinueToProgrammedStation();
         }
         /// <summary>A level that opens on its own cutscene (LevelScript ctor, index 78 / 81): no launch / arrival camera.</summary>
         public void EndStartSequence()

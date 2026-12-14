@@ -110,6 +110,7 @@ namespace GoF2Remake.UI
             bool wrap = scope == mainButtons && vertical;
             int next = i < 0 ? 0 : wrap ? (i + step + items.Count) % items.Count : Mathf.Clamp(i + step, 0, items.Count - 1);
             items[next].Focus();
+            EnsureVisible(items[next]);
             e.StopPropagation();
             root.focusController?.IgnoreEvent(e);
         }
@@ -130,7 +131,6 @@ namespace GoF2Remake.UI
             if (!panels.TryGetValue("gameOptionsPanel", out var panel) || openPanel != panel) return false;
             if (modOptionCards.parent == null || modOptionCards.parent.resolvedStyle.display == DisplayStyle.None) return false;
             var cards = Focusables(modOptionCards.contentContainer);
-            if (cards.Count == 0) return false;
             bool onCard = modOptionCards.Contains(focused);
             var d = e.direction;
             VisualElement to = null;
@@ -149,6 +149,7 @@ namespace GoF2Remake.UI
                 var column = Focusables(panel).FindAll(v => !modOptionCards.Contains(v));
                 if (d == NavigationMoveEvent.Direction.Right)
                 {
+                    if (cards.Count == 0) return false;
                     lastOptionToggle = focused;
                     to = lastOptionCard != null && cards.Contains(lastOptionCard) ? lastOptionCard : cards[0];
                 }
@@ -161,7 +162,7 @@ namespace GoF2Remake.UI
                 }
             }
             if (to == null) return false;
-            if (to != focused) Select(to);
+            if (to != focused) { Select(to); EnsureVisible(to); }
             e.StopPropagation();
             root.focusController?.IgnoreEvent(e);
             return true;

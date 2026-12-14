@@ -760,7 +760,7 @@ namespace GoF2Remake.World
             if (engine.clip != null) engine.Play();
 
             if (spec.startsDead) SetDead();
-            if ((spec.race == Standing.Specter || spec.ship == 49) && spec.fixedObject == null && modelGo != null) cloak = new NpcCloak(model);
+            if ((spec.race == Standing.Specter || spec.ship == 49) && !IsTurret && spec.fixedObject == null && modelGo != null) cloak = new NpcCloak(model);
             // Level::assignGuns: a Most Wanted criminal fires its own weapon at x4.
             if (spec.gunItem >= 0 && gun != null) SetGun(spec.gunItem, spec.gunFactor);
             else if (gun != null && spec.group != NpcGroup.Wingman) SetOwnPrimary(db, spec);

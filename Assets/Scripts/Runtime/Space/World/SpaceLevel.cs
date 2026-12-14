@@ -440,6 +440,7 @@ namespace GoF2Remake.World
             bool arrivedByTravel = Session.ArrivedByTravel;
             string lostItem = SystemJump.PrepareArrivalEquipment(db, station, arrivedByTravel);
             SpawnPlayer();
+            bool wormholeArrival = ComingFromVoid || Session.ArrivedByWormhole;
             if (!interstellar) PlaceArrivalWormhole();
             Fog = OrbitBuilder.SpawnDust(Layout);
             var backdrop = OrbitBuilder.SpawnBackdrop(Layout, mainCamera);
@@ -698,6 +699,13 @@ namespace GoF2Remake.World
             }
             // Level::createWingmen: after the mission's ships (Challenge: unarmed).
             if (plainOrbit && !builderTest && !benchmark && !challenge) Traffic.SpawnWingmen(Player.transform, FreelanceOrbit != null && FreelanceOrbit.Type == MissionType.Challenge);
+            if (wormholeArrival && Traffic != null && !StartSequenceOver)
+                foreach (var pilot in Traffic.LivingWingmen)
+                    if (!pilot.Target.invulnerable)
+                    {
+                        pilot.Target.invulnerable = true;
+                        arrivingWingmen.Add(pilot.Target);
+                    }
             Navigation.HasWingmen = () => Traffic != null && Traffic.LivingWingmen.Count > 0;
             StorySpace = gameObject.AddComponent<StorySpace>();
             StorySpace.Setup(this, Campaign);
@@ -835,6 +843,7 @@ namespace GoF2Remake.World
 
         /// <summary>Level::comingFromAlienWorld for this level (the session flag is cleared once the level is built).</summary>
         public bool ComingFromVoid { get; private set; }
+        readonly System.Collections.Generic.List<GoF2Remake.Flight.Target> arrivingWingmen = new();
 
         /// <summary>Modified: MGame::OnInitialize's Station::visit in space (not in the alien orbit): stations 109, 110,
         /// 132-134 and 102-104 always, 111 from step 0x5e (Session.WorldIndex, so the finished game's world too).</summary>
@@ -871,6 +880,11 @@ namespace GoF2Remake.World
         {
             // MGame::OnUpdate: the wingmen's contract runs down while flying (fast-forward included, not while paused).
             if (Session.Wingmen.Count > 0 && Session.WingmanContractMs > 0f) Session.WingmanContractMs = Mathf.Max(0f, Session.WingmanContractMs - Time.deltaTime * 1000f);
+            if (arrivingWingmen.Count > 0 && StartSequenceOver)
+            {
+                foreach (var pilot in arrivingWingmen) if (pilot != null) pilot.invulnerable = false;
+                arrivingWingmen.Clear();
+            }
             Traffic?.TickCrew(Time.deltaTime * 1000f);   // remake (Data.Crew): their pay, time together and experience
             if (Health == null) return;
             UpdatePlayerJumpgate();

@@ -417,7 +417,10 @@ namespace GoF2Remake.Tests
             Assert.AreEqual(4000f - 250f * db.Item(87).techLevel, Crew.MineTickMs(db.Item(87)), 0.01f);
             Assert.AreEqual(1500f, Crew.MineTickMs(new ItemData { techLevel = 20 }), "at least 1.5 s a tonne");
             Assert.AreEqual(6, Crew.RockTonnes(4), "class D");
-            Assert.AreEqual(15, Crew.RockTonnes(7), "class A, under half a perfect run's 37");
+            Assert.AreEqual(15, Crew.RockTonnes(7), "class A without a drill bonus");
+            var best = db.Items.Where(it => it.categoryId == 19).OrderByDescending(it => it.Attr(33)).First();
+            Assert.Greater(Crew.RockTonnes(7, best), Crew.RockTonnes(7));
+            Assert.Greater(Crew.RockTonnes(7, best), Crew.RockTonnes(4, best));
         }
 
         [Test]

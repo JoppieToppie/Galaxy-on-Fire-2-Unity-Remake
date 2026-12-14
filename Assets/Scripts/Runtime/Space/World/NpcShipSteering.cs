@@ -120,6 +120,8 @@ namespace GoF2Remake.World
                     var d = (es2 ? shotAt : aimPos) - pos;
                     var fireLocal = es2 ? transform.InverseTransformDirection(d.sqrMagnitude > 1e-8f ? d.normalized : fwd) : local;
                     float fr = NpcTables.FireRange * M * RoleRangeFactor;   // (remake: a sniper's reach)
+                    if (crewMember != null && gun != null && !useEmp && !useSecond)
+                        fr = (gun.isBeam ? gun.beamReach : gun.speedUnitsPerMs * gun.lifetimeMs) * M;
                     if ((!es2 || fireLocal.z > 0f) && Mathf.Abs(fireLocal.x) < NpcTables.FireCone && Mathf.Abs(fireLocal.y) < NpcTables.FireCone
                         && Mathf.Abs(d.x) < fr && Mathf.Abs(d.y) < fr && Mathf.Abs(d.z) < fr)
                     {
@@ -146,7 +148,7 @@ namespace GoF2Remake.World
             bool noSteer = drift || (IsWingman && traffic != null && traffic.LaunchCameraRunning != null && traffic.LaunchCameraRunning())
                            || Target.Controlled || !slow.CanTurn;   // remake: an EMP device's slow
             float dogSpeed = dog ? dogfight.SpeedFactor * Gof3EasySlowdown() : chorusF ? chorusFight.SpeedFactor : formationSpeed;   // (GoF3's Easy: slower in your sights)
-            float topSpeed = speed * (Target.Controlled ? 0f : slow.SpeedFactor) * roleSpeedFactor * dogSpeed * RolePace * crewPace;   // (remake mods: a pursuer's pace; remake: a crew job's, NpcShipCrew)   // units a ms (remake: a rift's)
+            float topSpeed = speed * (Target.Controlled ? 0f : slow.SpeedFactor) * roleSpeedFactor * dogSpeed * RolePace * crewPace * CrewSpeed(dtMs);   // (remake mods: a pursuer's pace; remake: a crew job's, NpcShipCrew)   // units a ms (remake: a rift's)
             bool useSmepFlight = order == null && SmepAiRules.UseCustomFlight(SmepHullEligible, ProtectedMobileTarget(target), Hp.empDisabled, !Target.Controlled && slow.CanTurn, noSteer);
             if (useSmepFlight)
             {

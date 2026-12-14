@@ -303,7 +303,7 @@ namespace GoF2Remake.World
             }
             if (crewCloak.State != Flight.Cloak.Phase.Ready || m.holdGear || crewHaul > 0 || Hp.empDisabled) return;
             bool hurt = crewAway || wingCommand == Crew.OrderFallBack || Hp.hull < Hp.maxHull * 0.35f;
-            if (!hurt || Threat(transform.position, 0f, Target) == null) return;
+            if (!hurt || Threat(transform.position, 2500f, Target) == null) return;
             if (!crewCloak.TryStart(Crew.HoldCount(m, Flight.Cloak.EnergyCellItem))) return;
             Crew.TakeFromHold(m, Flight.Cloak.EnergyCellItem, crewCloak.cells);
         }

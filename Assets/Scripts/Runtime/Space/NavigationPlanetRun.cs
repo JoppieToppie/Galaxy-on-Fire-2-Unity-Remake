@@ -10,8 +10,8 @@
 // On the planet jump's terms either way: no charge and no energy cells (CruiseDrive.Engage, RunFree), a run by hand only
 // while the nose stays near its course (RunFreeDegrees): turned further off, it pays like any cruise until it ends.
 // The run hands the ship to SystemJump only when it isn't charging or running a jump of its own (TravelBusy): then it ends.
-// Never into an orbit a script sets up on arrival (ScriptedArrival: a story mission's level, a freelance mission's, an event
-// quest's): it opens as it was written for, after the planet jump, not in a warp; the jump on its planet is the plain one.
+// The drive can approach mission planets too. SystemJump checks ScriptedArrival at the destination and
+// hands the arrival to the mission instead of continuing the warp into the orbit.
 // The backdrop's planets stay with the camera, so a run is flown at a point fixed along the way to the planet when it starts,
 // RunApproachUnits out; within ArriveUnits of it the ship goes through SystemJump into that orbit, Session.WarpLocal.
 // Single player only: a session's orbits have nothing to swap into.
@@ -58,7 +58,7 @@ namespace GoF2Remake.Flight
         /// <summary>A planet jump asked for: true when this run takes its place. False leaves it to the original's jump.</summary>
         bool StartPlanetRun(Target planet)
         {
-            if (!RunsPossible || InterstellarSpace.Drive(db) == null || ScriptedArrival(planet.station)) return false;
+            if (!RunsPossible || InterstellarSpace.Drive(db) == null) return false;
             if (RunPlanet == planet) return true;
             RunPlanet = planet;
             bool runs = DriveBlock == CruiseDrive.Stop.None;
@@ -144,7 +144,7 @@ namespace GoF2Remake.Flight
             float nearest = RunAimDegrees;
             foreach (var t in Targets)
             {
-                if (t.kind != Kind.Planet || t.hidden || t == refusedRun || ScriptedArrival(t.station)) continue;
+                if (t.kind != Kind.Planet || t.hidden || t == refusedRun) continue;
                 float angle = Vector3.Angle(ship.transform.forward, WayTo(t));
                 if (t == Locked && angle < RunAimDegrees) angle = 0f;   // on the nose too, else every frame began and lost it
                 if (angle < nearest) { nearest = angle; best = t; }

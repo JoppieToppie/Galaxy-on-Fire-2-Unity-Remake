@@ -130,6 +130,8 @@ namespace GoF2Remake.Tests
         [Test]
         public void LomaOnlyPirateRaiders()
         {
+            using var activity = new SettingsScope<bool>(() => Settings.NpcActivityEnabled, v => Settings.NpcActivityEnabled = v);
+            Settings.NpcActivityEnabled = false;
             // orbit 105 0: raiders 6-9 (mean 7.5), nothing else; all pirates.
             InFreePlay(0);
             var s = Measure(105, 8, 1500);
@@ -143,6 +145,8 @@ namespace GoF2Remake.Tests
         [Test]
         public void LomaOnExtreme()
         {
+            using var activity = new SettingsScope<bool>(() => Settings.NpcActivityEnabled, v => Settings.NpcActivityEnabled = v);
+            Settings.NpcActivityEnabled = false;
             // hardcore: nextInt(3) + 2 n, n = nextInt(4) + 6 -> 12..20
             InFreePlay(0);
             Session.Difficulty = Session.DifficultyExtreme;

@@ -22,6 +22,17 @@ namespace GoF2Remake.World
             int cm = Session.CampaignMission;
             if (layout.stationIndex == 103 && cm > 0x54 && cm != 0x87) Create(MiningPlant());
             if (layout.stationIndex == 112 && cm >= 0x80 && cm <= 0x91) Create(PlasmaArray(layout, cm));
+            if (layout.stationIndex == 112 && cm > 145)
+            {
+                // A return to Var Lupra after the array was destroyed restores the last pose, without replaying the blast.
+                var array = PlasmaArray(layout, cm);
+                var debris = OrbitBuilder.Spawn(db, "sn_plasma_array_midorian_explosion_anim", OrbitScale.Place(array.position),
+                    OrbitLayout.RotationToUnity(array.rotation), "Array debris", transform);
+                if (debris == null) return;
+                GunRig.StripForFx(debris);
+                OrbitScale.Structure(debris.transform);
+                PartAnimation.HoldAllAtEnd(debris);
+            }
         }
         /// <summary>Level::createStaticObject 0x4a88: the Mining Plant (3210), docking type 1 (the titanium goes in here);
         /// getBoundingVolume 2000.</summary>

@@ -184,6 +184,7 @@ namespace GoF2Remake.Events
 
         static EventScreen Get()
         {
+            if (!Application.isPlaying) return null;
             if (instance != null) return instance;
             var assets = StarMapAssets.Load();
             if (assets == null || assets.panelSettings == null) return null;
@@ -788,6 +789,7 @@ namespace GoF2Remake.Events
                 string me = EventHost.LocalName;
                 ShowSpeaker(f[2], me);
                 questionText.text = EventHost.Personalize(f[3]);
+                if (questionBox is ScrollView nextQuestion) nextQuestion.scrollOffset = Vector2.zero;
                 answerRow.Clear();
                 answerButtons.Clear();
                 for (int k = 4; k < f.Length && k < 8; k++)
@@ -821,7 +823,11 @@ namespace GoF2Remake.Events
                     button.Add(glyph);
                     button.RegisterCallback<PointerEnterEvent>(_ => Highlight(button, true));
                     button.RegisterCallback<PointerLeaveEvent>(_ => Highlight(button, false));
-                    button.RegisterCallback<FocusInEvent>(_ => Highlight(button, true));
+                    button.RegisterCallback<FocusInEvent>(_ =>
+                    {
+                        Highlight(button, true);
+                        if (questionBox is ScrollView scroll) scroll.ScrollTo(button);
+                    });
                     button.RegisterCallback<FocusOutEvent>(_ => Highlight(button, false));
                     answerRow.Add(button);
                     answerButtons.Add(button);
@@ -853,6 +859,12 @@ namespace GoF2Remake.Events
             if (now - questionVisibleAt < 0.25f) return;
             var kb = Keyboard.current;
             var pad = Gamepad.current;
+            if (pad != null && questionBox is ScrollView scrollBox)
+            {
+                float axis = pad.rightStick.ReadValue().y;
+                if (Mathf.Abs(axis) > 0.2f)
+                    scrollBox.verticalScroller.value -= axis * 750f * Time.unscaledDeltaTime;
+            }
             for (int k = 1; k <= answerButtons.Count; k++)
             {
                 bool key = kb != null && (kb[Key.Digit1 + (k - 1)].wasPressedThisFrame || kb[Key.Numpad1 + (k - 1)].wasPressedThisFrame);

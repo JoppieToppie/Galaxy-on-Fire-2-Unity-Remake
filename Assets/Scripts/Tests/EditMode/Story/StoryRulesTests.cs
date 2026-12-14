@@ -506,6 +506,18 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void PrismRecoveryKeepsBraMurrClosedUntilDelivery()
+        {
+            AtStep(139);
+            Assert.IsTrue(Story.BlocksDocking(131, false));
+            AtStep(140);
+            Assert.IsTrue(Story.BlocksDocking(131, false));
+            Assert.IsFalse(Story.BlocksDocking(112, false));
+            AtStep(141);
+            Assert.IsFalse(Story.BlocksDocking(131, false));
+        }
+
+        [Test]
         public void VosskShipAndSignatureNeededAt139()
         {
             AtStep(139);
