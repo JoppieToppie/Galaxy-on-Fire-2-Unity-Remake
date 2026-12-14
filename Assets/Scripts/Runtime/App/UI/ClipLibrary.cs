@@ -104,12 +104,21 @@ namespace GoF2Remake.UI
             sidecarsLeft = false;
             try { File.Delete(clip.path); }
             catch (Exception e) { Debug.LogWarning("Clips: " + e.Message); return false; }
+            sidecarsLeft = !DeleteSidecars(clip);
+            return true;
+        }
+
+        internal static bool DeleteSidecars(Clip clip)
+        {
+            // A new recording or rename may have reused the name since deletion.
+            if (File.Exists(clip.path)) return true;
+            bool removed = true;
             foreach (var ext in new[] { ".jpg", ".json" })
             {
                 try { File.Delete(Path.Combine(ThumbFolder, clip.name + ext)); }
-                catch (Exception e) { sidecarsLeft = true; Debug.LogWarning("Clips: " + e.Message); }
+                catch (Exception e) { removed = false; Debug.LogWarning("Clips: " + e.Message); }
             }
-            return true;
+            return removed;
         }
 
         /// <summary>Renames the clip (and its thumbnail and length); null, or why not (an empty or taken name, the file busy).</summary>

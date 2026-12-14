@@ -70,24 +70,23 @@ namespace GoF2Remake.UI
             return null;
         }
 
-        /// <summary>The encoder is in this ffmpeg ("libx264", "libx265"...): its -encoders list, read once.</summary>
-        static bool Has(string encoder)
+        /// <summary>Cache only a successful -encoders probe so a later recording can retry.</summary>
+        static string ProbeEncoders()
         {
             if (encoders == null)
             {
-                encoders = "";
                 try
                 {
                     using var p = Process.Start(new ProcessStartInfo(Exe, "-hide_banner -encoders")
                         { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true });
                     var output = p.StandardOutput.ReadToEndAsync();
                     var errors = p.StandardError.ReadToEndAsync();
-                    if (!WaitForProcess(p, 10000) || !output.Wait(1000) || !errors.Wait(1000)) return false;
+                    if (!WaitForProcess(p, 10000) || !output.Wait(1000) || !errors.Wait(1000) || p.ExitCode != 0) return "";
                     encoders = output.Result;
                 }
                 catch (Exception e) { Debug.LogWarning("FfmpegEncoder: " + e.Message); }
             }
-            return encoders.Contains(" " + encoder + " ");
+            return encoders ?? "";
         }
 
         /// <summary>Null, or why it couldn't start (no ffmpeg; HDR without libx265).</summary>
@@ -95,6 +94,8 @@ namespace GoF2Remake.UI
         {
             if (!Found) return "ffmpeg not found (install it, or set GOF2_FFMPEG)";
             if (process != null) return "already recording";
+            string available = ProbeEncoders();
+            bool Has(string encoder) => available.Contains(" " + encoder + " ");
             string codec;
             var a = new StringBuilder();
             if (hdr)

@@ -41,13 +41,23 @@ namespace GoF2Remake.UI
         {
             startUnix = System.DateTimeOffset.UtcNow.ToUnixTimeSeconds();
             ipc = new DiscordIpc(ApplicationId);
+            Settings.Changed += SettingsChanged;
             ipc.Start();
         }
 
         void OnDestroy()
         {
+            Settings.Changed -= SettingsChanged;
             ipc?.Dispose();
             if (instance == this) instance = null;
+        }
+
+        void SettingsChanged()
+        {
+            // Revoke reconnect replay immediately, before the next two-second update.
+            if (Settings.DiscordPresence || lastJson == null) return;
+            ipc.SetActivity(null);
+            lastJson = null;
         }
 
         void Update()

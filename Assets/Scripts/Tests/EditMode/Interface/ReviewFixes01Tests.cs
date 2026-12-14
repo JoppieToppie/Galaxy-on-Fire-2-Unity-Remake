@@ -42,6 +42,24 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void CleanupRetryLeavesReplacementClipAlone()
+        {
+            string path = ClipLibrary.NewPath("Review");
+            var clip = new ClipLibrary.Clip { name = Path.GetFileNameWithoutExtension(path), path = path };
+            Directory.CreateDirectory(ClipLibrary.ThumbFolder);
+            string info = Path.Combine(ClipLibrary.ThumbFolder, clip.name + ".json");
+            File.WriteAllText(info, "{}");
+            Assert.IsTrue(ClipLibrary.DeleteSidecars(clip));
+            Assert.IsFalse(File.Exists(info));
+
+            File.WriteAllBytes(path, new byte[16]);
+            File.WriteAllText(info, "{}");
+            Assert.IsTrue(ClipLibrary.DeleteSidecars(clip));
+            Assert.IsTrue(File.Exists(path));
+            Assert.IsTrue(File.Exists(info));
+        }
+
+        [Test]
         public void InvalidDurationIsBlank()
         {
             foreach (float seconds in new[] { 1e20f, float.PositiveInfinity, float.NegativeInfinity, float.NaN })

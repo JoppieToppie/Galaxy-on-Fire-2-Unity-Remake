@@ -28,6 +28,7 @@ namespace GoF2Remake.UI
         readonly List<VisualElement> rows = new List<VisualElement>();
         readonly List<Texture2D> thumbs = new List<Texture2D>();
         readonly List<OptionControl> settingRows = new List<OptionControl>();
+        readonly List<ClipLibrary.Clip> pendingCleanup = new List<ClipLibrary.Clip>();
         int selected;
         float deleteArmedUntil = -1f, statusUntil;
         TextField renaming;
@@ -262,6 +263,8 @@ namespace GoF2Remake.UI
                     Btn(actions, Time.unscaledTime < deleteArmedUntil ? T("clipsDeleteSure", "Delete for good?") : T("clipsDelete", "Delete"), Delete);
                 }
             }
+            if (pendingCleanup.Count > 0)
+                Btn(actions, T("clipsRetryCleanup", "Retry cleanup"), RetryCleanup);
             var spacer = new VisualElement { pickingMode = PickingMode.Ignore };
             spacer.style.flexGrow = 1;
             actions.Add(spacer);
@@ -344,6 +347,14 @@ namespace GoF2Remake.UI
             Refresh();
         }
 
+        void RetryCleanup()
+        {
+            pendingCleanup.RemoveAll(ClipLibrary.DeleteSidecars);
+            BuildActions();
+            Say(pendingCleanup.Count == 0 ? T("clipsCleanupDone", "Cleanup complete.")
+                                          : T("clipsCleanupFailed", "Clip deleted. Some thumbnail or duration files could not be removed."));
+        }
+
         void Delete()
         {
             var clip = Current;
@@ -356,6 +367,7 @@ namespace GoF2Remake.UI
                 return;
             }
             if (!ClipLibrary.Delete(clip, out bool sidecarsLeft)) { Say(T("clipsDeleteFailed", "The clip couldn't be deleted (is it open in a player?).")); return; }
+            if (sidecarsLeft) pendingCleanup.Add(clip);
             renaming = null;
             deleteArmedUntil = -1f;
             Refresh();
