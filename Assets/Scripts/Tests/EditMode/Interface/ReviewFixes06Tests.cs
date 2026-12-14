@@ -58,6 +58,36 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void FailedServerZipKeepsPreviousRelease()
+        {
+            string root = Temp();
+            try
+            {
+                string zip = Path.Combine(root, "server.zip");
+                File.WriteAllText(zip, "previous");
+                Assert.Throws<TargetInvocationException>(() => Call("ServerBuild", "Zip", Path.Combine(root, "missing"), zip, "server", true));
+                Assert.AreEqual("previous", File.ReadAllText(zip));
+                Assert.IsEmpty(Directory.GetFiles(root, "*.part"));
+            }
+            finally { Directory.Delete(root, true); }
+        }
+
+        [Test]
+        public void InvalidEnvironmentNameLeavesTerminalStatus()
+        {
+            string root = Temp();
+            try
+            {
+                string path = Path.Combine(root, "request"), result = Path.Combine(root, "result");
+                File.WriteAllText(path, "{\"profile\":\"Assets/Missing.asset\",\"env\":[\"\\u0000bad=1\"]}");
+                File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddMinutes(-1));
+                Call("BuildRequests", "ProcessRequest", path, result);
+                StringAssert.StartsWith("Failed", File.ReadAllText(result));
+            }
+            finally { Directory.Delete(root, true); }
+        }
+
+        [Test]
         public void IncompleteRequestRemainsQueued()
         {
             string root = Temp();
@@ -81,6 +111,9 @@ namespace GoF2Remake.Tests
                 File.WriteAllText(path, "PASSWORD='a b'\nNAME=\"one \\\"two\\\" three\"\n");
                 var launcher = Call("DedicatedServerLaunchers", "LinuxLauncher", "x");
                 var text = (string)Call("DedicatedServerLaunchers", "KeepSettings", path, launcher, false);
+                File.WriteAllText(path, "NAME='Alpha'Beta  # preserved\n");
+                var mixed = (string)Call("DedicatedServerLaunchers", "KeepSettings", path, launcher, false);
+                StringAssert.Contains("NAME='Alpha'Beta", mixed);
                 StringAssert.Contains("PASSWORD='a b'", text);
                 StringAssert.Contains("NAME=\"one \\\"two\\\" three\"", text);
             }
@@ -91,6 +124,8 @@ namespace GoF2Remake.Tests
         public void EnumMigrationPreservesSubtitle()
         {
             const string old = "GoF2Remake.Multiplayer.EventMathOp, Assembly-CSharp,";
+            var yaml = (string)Call("EventGraphUpgrade", "FixAssemblies", "  m_Identification: " + old);
+            StringAssert.StartsWith("  m_Identification: GoF2Remake.Events.EventMathOp,", yaml);
             string json = "{\"Subtitle\":\"" + old + "\",\"m_Identification\":\"" + old + "\"}";
             var result = (string)Call("EventGraphUpgrade", "FixAssemblies", json);
             StringAssert.Contains("\"Subtitle\":\"" + old + "\"", result);

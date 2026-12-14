@@ -33,7 +33,7 @@ namespace GoF2Remake.EditorTools
         }
 
         // "GoF2Remake.Events.EventMathOp, Assembly-CSharp," (or the old namespace) as Graph Toolkit stores an enum's type.
-        static readonly Regex EnumType = new(@"(?<field>""m_Identification""\s*:\s*"")GoF2Remake\.(?:Events|Multiplayer)\.(Event\w+), ([\w.\-]+),");
+        static readonly Regex EnumType = new(@"(?<field>""m_Identification""\s*:\s*""|(?m:^[ \t]*m_Identification:[ \t]*""?))GoF2Remake\.(?:Events|Multiplayer)\.(Event\w+), ([\w.\-]+),");
 
         /// <summary>'text' with every option enum type naming its namespace and assembly as they are now; types that don't
         /// exist (any more) are left as they are.</summary>

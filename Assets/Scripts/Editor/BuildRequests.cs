@@ -53,12 +53,10 @@ namespace GoF2Remake.EditorTools
             catch (System.IO.IOException) { return; }
             catch (System.UnauthorizedAccessException e) { Debug.LogError(e.Message); return; }
 
-            try
-            {
-                File.WriteAllText(resultPath, "Running " + request.output);
-                File.Delete(path);
-            }
-            catch (System.Exception e) { Debug.LogError($"BuildRequests: cannot claim {path} or write {resultPath}: {e.Message}"); return; }
+            try { File.WriteAllText(resultPath, "Running " + request.output); }
+            catch (System.Exception e) { Debug.LogWarning($"BuildRequests: cannot write {resultPath}: {e.Message}"); }
+            try { File.Delete(path); }
+            catch (System.Exception e) { Debug.LogError($"BuildRequests: cannot claim {path}: {e.Message}"); return; }
 
             string result;
             var saved = new System.Collections.Generic.Dictionary<string, string>(
@@ -70,6 +68,7 @@ namespace GoF2Remake.EditorTools
                     int eq = pair?.IndexOf('=') ?? -1;
                     if (eq <= 0) continue;
                     string name = pair.Substring(0, eq);
+                    if (name.Contains('\0')) throw new System.ArgumentException("Invalid environment variable name.");
                     if (!saved.ContainsKey(name)) saved.Add(name, System.Environment.GetEnvironmentVariable(name));
                     System.Environment.SetEnvironmentVariable(name, eq + 1 < pair.Length ? pair.Substring(eq + 1) : null);
                 }
@@ -82,7 +81,9 @@ namespace GoF2Remake.EditorTools
             catch (System.Exception e) { result = "Failed " + e; }
             finally
             {
-                foreach (var pair in saved) System.Environment.SetEnvironmentVariable(pair.Key, pair.Value);
+                foreach (var pair in saved)
+                    try { System.Environment.SetEnvironmentVariable(pair.Key, pair.Value); }
+                    catch (System.Exception e) { result = "Failed to restore build environment: " + e.Message; }
             }
             try { File.WriteAllText(resultPath, result); }
             catch (System.Exception e) { Debug.LogError($"BuildRequests: {resultPath}: {e.Message} ({result})"); }
