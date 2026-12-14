@@ -282,6 +282,13 @@ namespace GoF2Remake.Multiplayer
             return "Recovery authorized for the nominated successor. They must dock at the station and use /station transfer-accept " + id + " within seven days. No ownership changes until they accept.";
         }
 
+        static bool ValidRecovery(PlayerStationRecord record, PlayerStationTransferProposal proposal) =>
+            proposal.administrativeRecovery &&
+                record.ownershipType == PlayerStationOwnershipType.Individual &&
+                string.Equals(record.ownerProfile, proposal.proposedBy, StringComparison.Ordinal) &&
+                string.Equals(record.individualSuccessorProfile, proposal.targetProfile, StringComparison.Ordinal) &&
+                !string.IsNullOrEmpty(proposal.recoveryAuthorizedBy);
+
         internal static string AcceptTransfer(NetPlayer by, int id)
         {
             var record = Find(id);
@@ -304,11 +311,7 @@ namespace GoF2Remake.Multiplayer
                 ? string.Equals(account, proposal.targetProfile, StringComparison.Ordinal)
                 : IsFactionLeaderOf(account, proposal.targetFactionId);
             if (!accepted) return "This profile is not authorised to accept the pending transfer.";
-            bool validRecovery = proposal.administrativeRecovery &&
-                record.ownershipType == PlayerStationOwnershipType.Individual &&
-                string.Equals(record.ownerProfile, proposal.proposedBy, StringComparison.Ordinal) &&
-                string.Equals(record.individualSuccessorProfile, proposal.targetProfile, StringComparison.Ordinal) &&
-                !string.IsNullOrEmpty(proposal.recoveryAuthorizedBy);
+            bool validRecovery = ValidRecovery(record, proposal);
             if (proposal.administrativeRecovery && !validRecovery)
             {
                 record.pendingTransfer = null;

@@ -1172,7 +1172,11 @@ namespace GoF2Remake.Multiplayer
                 if (level.Player == null) return;
                 localShip = level.Player.transform;
             }
-            if (level.Weapons != null) sender?.Hook(level.Weapons.Guns);
+            if (level.Weapons != null)
+            {
+                sender?.Hook(level.Weapons.Guns);
+                level.Weapons.RegisterDeviceHit = RegisterDeviceHit;
+            }
             foreach (var t in level.Turrets) if (t != null && t.Gun != null) sender?.Hook(new[] { t.Gun });
             foreach (var sentry in SentryGun.All) if (sentry != null && sentry.Gun != null) sender?.Hook(new[] { sentry.Gun });
             if (atObject.Value != ObjectDocking.PlayerDocked) atObject.Value = ObjectDocking.PlayerDocked;

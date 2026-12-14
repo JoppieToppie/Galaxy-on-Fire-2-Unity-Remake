@@ -56,11 +56,16 @@ namespace GoF2Remake.Multiplayer
             recent.Clear();
         }
 
+        internal static uint NextId()
+        {
+            if (++nextShotId > ushort.MaxValue) nextShotId = 1;
+            return nextShotId;
+        }
+
         void OnFired(Gun gun, int index)
         {
             var b = gun.bullets[index];
-            if (++nextShotId > ushort.MaxValue) nextShotId = 1;
-            uint shotId = nextShotId;
+            uint shotId = NextId();
             gun.TagNetworkShot(index, shotId, sourceObjectId?.Invoke() ?? 0);
             shots[shotId] = (gun, index, b.shotGeneration);
             recent.Enqueue(shotId);

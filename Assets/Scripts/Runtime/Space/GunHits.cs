@@ -38,8 +38,8 @@ namespace GoF2Remake.Flight
             if (IsBomb) { Ignite(targets); return; }
             b.timer = -1e9f;   // gone
             SceneryHit?.Invoke(wall);
-            if (scatter) { AreaDamage(wall, targets, false); ignited?.Invoke(wall); }
-            Struck(wall);
+            if (scatter) { AreaDamage(wall, targets, false, shot: i); ignited?.Invoke(wall); }
+            Struck(i, wall);
         }
         /// <summary>Modified: 'targets' holds an asteroid (the player's guns), looked up once a frame per list.</summary>
         bool ShootsAsteroids(IReadOnlyList<Target> targets)
@@ -131,8 +131,8 @@ namespace GoF2Remake.Flight
                 if (IsBomb) { Ignite(targets); return; }   // contact: area damage, no direct hit
                 b.timer = -1e9f;   // gone
                 if (!Strike(i, hullTarget, hullPoint)) return;
-                if (scatter) { AreaDamage(hullPoint, targets, false); ignited?.Invoke(hullPoint); }   // + the burst around
-                Struck(hullPoint);
+                if (scatter) { AreaDamage(hullPoint, targets, false, shot: i); ignited?.Invoke(hullPoint); }   // + the burst around
+                Struck(i, hullPoint);
                 return;
             }
             // Remake: a hull target with a hit sphere (Target.hitSphereRadius: the player's collision probe) is hit within it too.
@@ -161,8 +161,8 @@ namespace GoF2Remake.Flight
                     var at = from + seg * k;
                     b.timer = -1e9f;   // gone
                     if (!Strike(i, s, at)) return;
-                    if (scatter) { AreaDamage(at, targets, false); ignited?.Invoke(at); }
-                    Struck(at);
+                    if (scatter) { AreaDamage(at, targets, false, shot: i); ignited?.Invoke(at); }
+                    Struck(i, at);
                     return;
                 }
             }
@@ -194,8 +194,8 @@ namespace GoF2Remake.Flight
                 if (IsBomb) { Ignite(targets); return; }   // contact: area damage, no direct hit
                 b.timer = -1e9f;   // gone
                 if (!Strike(i, target, point)) return;
-                if (scatter) { AreaDamage(point, targets, false); ignited?.Invoke(point); }   // + the burst around
-                Struck(point);
+                if (scatter) { AreaDamage(point, targets, false, shot: i); ignited?.Invoke(point); }   // + the burst around
+                Struck(i, point);
                 return;
             }
         }
@@ -218,7 +218,7 @@ namespace GoF2Remake.Flight
                 if (HullCollision.Cast(from, at + BeamDir * reach, HullShotRadius, aimedOnlyFn, out _, out var p)) at = p;
             }
             b.timer = -1e9f;   // gone
-            if (Strike(i, aimed, at)) Struck(at);
+            if (Strike(i, aimed, at)) Struck(i, at);
         }
         /// <summary>Remake mods (beamRadius, Chorus's Death Ray): the beam's pass also hits every target within beamRadius (and
         /// its own size) of its line from the muzzle 'from', out to its reach (its target or beamReach, the further), but the one it met (lastStruck); asteroids and what BeamSweeps refuses stay out.</summary>
@@ -234,7 +234,7 @@ namespace GoF2Remake.Flight
                 if (Ignores != null && Ignores(t)) continue;
                 if (BeamSweeps != null && !BeamSweeps(t)) continue;
                 var p = t.transform.position;
-                if (WithinBeam(p, from, to, r + t.radius) && Strike(i, t, p)) Struck(p);
+                if (WithinBeam(p, from, to, r + t.radius) && Strike(i, t, p)) Struck(i, p);
             }
         }
         /// <summary>Whether 'p' lies within 'radius' metres of the beam a..b.</summary>

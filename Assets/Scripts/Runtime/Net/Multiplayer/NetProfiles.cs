@@ -167,39 +167,29 @@ namespace GoF2Remake.Multiplayer
         }
 
         /// <summary>NetGame.StartServer, before NetState spawns: the accounts loaded (and the server's id made once).</summary>
-        public static void Start()
+        public static bool Start()
         {
             logins.Clear(); incoming.Clear(); links.Clear(); handovers.Clear();
             recentLogins.Clear(); reconnectBlocked.Clear(); rejectLog.Clear();
-            if (!configured) return;
+            if (!configured) return true;
+            index = null;
             try
             {
                 Directory.CreateDirectory(folder);
                 string path = IndexPath;
-                index = File.Exists(path) ? JsonUtility.FromJson<AccountIndex>(File.ReadAllText(path)) : null;
+                if (File.Exists(path))
+                {
+                    index = JsonUtility.FromJson<AccountIndex>(File.ReadAllText(path));
+                    if (index?.accounts == null) throw new IOException("Invalid account list");
+                }
+                else if (File.Exists(path + ".bak")) throw new IOException("Primary account index missing");
             }
             catch (Exception e)
             {
-                Debug.LogError($"NetProfiles: accounts.json unreadable ({e.Message}); trying the good backup.");
+                // A previous index may predate role revocations or device unlinking. Leave both files for recovery.
+                Debug.LogError($"NetProfiles: cannot load accounts.json ({e.Message}). Restore a verified current index before hosting.");
                 index = null;
-            }
-            if (index == null && File.Exists(IndexPath))
-            {
-                try { File.Copy(IndexPath, IndexPath + ".corrupt-" + DateTime.UtcNow.ToString("yyyyMMddHHmmssfff"), false); }
-                catch (Exception e) { Debug.LogError($"NetProfiles: could not quarantine corrupt accounts.json ({e.Message})."); }
-            }
-            if (index == null && File.Exists(IndexPath + ".bak"))
-            {
-                try
-                {
-                    index = JsonUtility.FromJson<AccountIndex>(File.ReadAllText(IndexPath + ".bak"));
-                    if (index != null)
-                    {
-                        try { File.Copy(IndexPath + ".bak", IndexPath, true); }
-                        catch (Exception restore) { Debug.LogWarning($"NetProfiles: using backup in memory ({restore.Message})."); }
-                    }
-                }
-                catch (Exception e) { Debug.LogError($"NetProfiles: accounts.json.bak is also unreadable ({e.Message}); starting a new list."); index = null; }
+                return false;
             }
             if (index == null) index = new AccountIndex();
             if (index.accounts == null) index.accounts = new List<Account>();
@@ -212,6 +202,7 @@ namespace GoF2Remake.Multiplayer
             foreach (var account in index.accounts)
                 if (account != null) ScheduleRecoveries(account.id, ReadSave(account.id)?.deathRecoveries);
             Debug.Log($"Server: player profiles on: {index.accounts.Count} in {folder}.");
+            return true;
         }
 
         static string IndexPath => Path.Combine(folder, "accounts.json");
@@ -744,14 +735,21 @@ namespace GoF2Remake.Multiplayer
         }
 
         static string PendingDeathPath(string account) => ProfilePath(account) + ".pending-death";
-        static bool HasPendingDeath(string account) => !string.IsNullOrEmpty(account) && File.Exists(PendingDeathPath(account));
+        static bool HasDeathFile(string account) => !string.IsNullOrEmpty(account) && File.Exists(PendingDeathPath(account));
+
+        static bool HasPendingDeath(string account)
+        {
+            if (!HasDeathFile(account)) return false;
+            return !ReadPendingDeath(account, out var pending) ||
+                (pending != null && ReadSave(account)?.lastDeathPenaltyId != pending.id);
+        }
 
         static bool ReadPendingDeath(string account, out PendingDeathPenalty pending)
         {
             pending = null;
             try
             {
-                if (!HasPendingDeath(account)) return true;
+                if (!HasDeathFile(account)) return true;
                 pending = JsonUtility.FromJson<PendingDeathPenalty>(File.ReadAllText(PendingDeathPath(account)));
                 return pending != null && !string.IsNullOrEmpty(pending.id) && pending.dueUtc > 0;
             }
@@ -779,7 +777,7 @@ namespace GoF2Remake.Multiplayer
         {
             droppedItems = new List<int>();
             if (save == null || pending == null || NetPlayerStations.ProfileWritesBlocked) return false;
-            if (save.lastDeathPenaltyId == pending.id) return ClearPendingDeath(account);
+            if (save.lastDeathPenaltyId == pending.id) { ClearPendingDeath(account); return true; }
             int emergencyShip = pending.emergencyShip;
             if (!NetGuard.Ship(emergencyShip)) emergencyShip = Modding.ModPvpPiracy.EmergencyShip(NetGame.Db);
             if (!NetGuard.Ship(emergencyShip)) return false;
@@ -875,12 +873,13 @@ namespace GoF2Remake.Multiplayer
             save.lastDeathPenaltyId = pending.id;
             if (!PersistRecoveryProfile(account, save)) { droppedItems = new List<int>(); return false; }
             // A failed cleanup is safe: the persisted ID prevents replay from charging again.
-            return ClearPendingDeath(account);
+            ClearPendingDeath(account);   // The profile already committed. Cleanup can retry independently.
+            return true;
         }
 
         static bool ReplayPendingDeath(string account)
         {
-            if (!HasPendingDeath(account)) return true;
+            if (!HasDeathFile(account)) return true;
             return ReadPendingDeath(account, out var pending) &&
                 SettlePendingDeath(account, ReadSave(account), pending, false, out _);
         }
@@ -898,6 +897,9 @@ namespace GoF2Remake.Multiplayer
             save.deathRecoveries = persisted?.deathRecoveries ?? new List<DeathRecovery>();
             save.lastDeathPenaltyId = persisted?.lastDeathPenaltyId;
             if (!ReadPendingDeath(account, out var pending)) return false;
+            // A committed file left by failed cleanup cannot stand in for a later death.
+            if (pending != null && persisted?.lastDeathPenaltyId == pending.id && pilot.RecordedDeathPenaltyId != pending.id)
+                pending = null;
             // A reconnect or startup replay may have settled this same recorded death already.
             if (pending == null && !string.IsNullOrEmpty(pilot.RecordedDeathPenaltyId) &&
                 persisted?.lastDeathPenaltyId == pilot.RecordedDeathPenaltyId)
@@ -962,14 +964,20 @@ namespace GoF2Remake.Multiplayer
                 if (entry.Value <= now) due.Add(entry.Key);
             foreach (string account in due)
             {
-                if (HasPendingDeath(account))
-                {
-                    ReplayPendingDeath(account);
-                    continue;
-                }
                 Login controller = null;
                 foreach (var login in logins.Values)
                     if (login.account?.id == account && login.controller) { controller = login; break; }
+                if (HasDeathFile(account))
+                {
+                    if (!ReadPendingDeath(account, out var pending)) continue;
+                    if (pending != null && ReadSave(account)?.lastDeathPenaltyId == pending.id) ClearPendingDeath(account);
+                    else
+                    {
+                        if (controller == null) ReplayPendingDeath(account);
+                        else if (NetSquad.Find(controller.client) is NetPlayer pilot) NetState.Instance?.EnsureDeathPenalty(pilot);
+                        continue;
+                    }
+                }
                 bool host = controller != null && IsHostClient(controller.client);
                 var persisted = ReadSave(account);
                 if (persisted == null)

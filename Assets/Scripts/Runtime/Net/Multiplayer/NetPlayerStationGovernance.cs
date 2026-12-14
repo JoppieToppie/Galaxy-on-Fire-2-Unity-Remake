@@ -344,6 +344,15 @@ namespace GoF2Remake.Multiplayer
                 return true;
             }
 
+            // A transfer grants only a visit, subject to the same bans and explicit denials as other guests.
+            var proposal = record.pendingTransfer;
+            if (permission == PlayerStationPermission.Visit && proposal != null && !record.underConstruction &&
+                !record.retired && !record.destroyed && !record.wreckClaimOpen && !record.reconstructing &&
+                proposal.expiresUtc > DateTimeOffset.UtcNow.ToUnixTimeSeconds() &&
+                (proposal.administrativeRecovery ? ValidRecovery(record, proposal) : IsOwnershipAuthority(record, proposal.proposedBy)) &&
+                (proposal.targetType == PlayerStationOwnershipType.Individual ? account == proposal.targetProfile :
+                 proposal.targetType == PlayerStationOwnershipType.Faction && IsFactionLeaderOf(account, proposal.targetFactionId))) return true;
+
             var faction = NetFactions.Of(account);
             string stationFactionId = StationFactionId(record);
             bool sameFaction = faction != null && !string.IsNullOrEmpty(stationFactionId) &&
@@ -359,10 +368,6 @@ namespace GoF2Remake.Multiplayer
         internal static bool CanVisitStation(int stationIndex, string account)
         {
             var record = StationAt(stationIndex);
-            var proposal = record?.pendingTransfer;
-            if (proposal != null && !StationClosedByCombat(stationIndex) && proposal.expiresUtc > DateTimeOffset.UtcNow.ToUnixTimeSeconds() &&
-                ((proposal.targetType == PlayerStationOwnershipType.Individual && NetProfiles.SameStationAccount(proposal.targetProfile, account)) ||
-                 (proposal.targetType == PlayerStationOwnershipType.Faction && IsFactionLeaderOf(account, proposal.targetFactionId)))) return true;
             return record == null || (!StationClosedByCombat(stationIndex) &&
                 ((HasStationPermission(record, account, PlayerStationPermission.Visit) &&
                   AllowsStationRace(record, account, "docking")) || HasRaceProtectedProperty(record, account)));
@@ -1065,7 +1070,7 @@ namespace GoF2Remake.Multiplayer
                     record.ownerName = string.IsNullOrEmpty(newOwner) ? "Unclaimed" : newOwner;
                     record.factionStorageAccess = false;
                     record.factionPermissions = NewIndividualFactionPermissionProfile(false);
-                    if (string.IsNullOrEmpty(newOwner)) record.offeredForClaimUtc = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                    if (string.IsNullOrEmpty(newOwner) && !record.underConstruction) record.offeredForClaimUtc = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
                 }
 
                 record.roleAssignments?.Clear();

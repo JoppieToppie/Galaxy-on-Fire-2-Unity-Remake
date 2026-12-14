@@ -1055,8 +1055,10 @@ namespace GoF2Remake.Flight
             if (Cheats.OneHitKills && !target.isPlayer && dmg > 0) dmg = 99999999;
             if (dmg > 0)
             {
-                if (r.gun.damageType == DamageType.None) target.Damage(dmg, false, (target.transform.position - center).normalized);
-                else target.Damage(dmg, false, (target.transform.position - center).normalized, r.gun.shieldFactor, r.gun.damageType);
+                var shot = r.gun.AreaShot;
+                target.Damage(dmg, false, (target.transform.position - center).normalized,
+                    r.gun.damageType == DamageType.None ? 1f : r.gun.shieldFactor, r.gun.damageType,
+                    shot.networkSourceObjectId, shot.networkShotId);
             }
             if (wasAlive && !target.Alive && target.isAsteroid)
             {
@@ -1070,6 +1072,8 @@ namespace GoF2Remake.Flight
             if (dmg > 0) Hit?.Invoke();
         }
 
+        public System.Func<int, (ulong source, uint id)> RegisterDeviceHit;
+
         /// <summary>Remake (Flight.Device, PlayerDevices): a device's damage and EMP on one target, credited to the player
         /// like a shot of 'item' (the kill, standing, the crosshair's hit flash).</summary>
         public void DeviceHit(Target target, float damage, int emp, Vector3 direction, int item, float shieldFactor = 1f)
@@ -1077,7 +1081,13 @@ namespace GoF2Remake.Flight
             if (target == null || !target.Alive) return;
             target.lastPlayerWeapon = item;
             if (Cheats.OneHitKills && !target.isPlayer && damage > 0f) damage = 99999999f;
-            if (damage > 0f) target.Damage(damage, false, direction, shieldFactor, item >= 0 && GoF2Remake.Data.Database.Shared.Item(item) is GoF2Remake.Data.ItemData it ? (DamageType)Mathf.Clamp(it.Attr(Gun.DamageTypeAttr), 0, 2) : DamageType.None);
+            if (damage > 0f)
+            {
+                var type = item >= 0 && GoF2Remake.Data.Database.Shared.Item(item) is GoF2Remake.Data.ItemData it
+                    ? (DamageType)Mathf.Clamp(it.Attr(Gun.DamageTypeAttr), 0, 2) : DamageType.None;
+                var shot = type != DamageType.None && target.RemoteHit != null && RegisterDeviceHit != null ? RegisterDeviceHit(item) : default;
+                target.Damage(damage, false, direction, shieldFactor, type, shot.source, shot.id);
+            }
             ApplyEmp(target, emp);
             if (damage > 0f) Hit?.Invoke();
         }

@@ -56,7 +56,7 @@ namespace GoF2Remake.Multiplayer
                 NetRules.HostKaamoLevel = kaamoLevel;
                 NetRules.HostFlight = SessionRules.DefaultFlight;   // each player's own flight model; an admin's /flightmodel changes it
             }
-            SetUpHostedWorld();
+            if (!SetUpHostedWorld()) return false;
             if (!Dedicated) { FreeRoamEconomy = Economy.Android; NetServerSettings.ApplyHostChoices(); }   // the main menu's Session settings window wins
             // Free roam on the economy chosen (PrepareSession set Android); a co-op campaign keeps its save's (NetCoop.PrepareHost).
             if (!CoopSession && Session.Economy != FreeRoamEconomy) { Session.Economy = NetSession.Economy = FreeRoamEconomy; ResetDb(); }
@@ -131,16 +131,25 @@ namespace GoF2Remake.Multiplayer
         /// <summary>Where a persistent hosted world keeps its files (the dedicated server's ServerProfiles layout).</summary>
         public static string HostedWorldFolder => System.IO.Path.Combine(GoF2Remake.GamePaths.Data, "HostedWorld");
         /// <summary>StartHost, before the NetState spawns: the persistent world's profiles and settings, or none.</summary>
-        static void SetUpHostedWorld()
+        static bool StartProfiles()
+        {
+            if (NetProfiles.Start()) return true;
+            Status = "Cannot load accounts.json. Restore a verified current account index before hosting.";
+            Shutdown();
+            return false;
+        }
+
+        static bool SetUpHostedWorld()
         {
             PersistentHost = HostWantsPersistent || CoopSession;
             NetProfiles.Configure(PersistentHost, NetProfiles.DefaultEarnPerMinute, CoopSession ? CoopFolder : PersistentHost ? HostedWorldFolder : null);
-            if (!PersistentHost) return;
+            if (!PersistentHost) return true;
             // The Host card's choices win over the saved settings (they are its "command line").
             NetServerSettings.Load(option => option == "-password" || option == "-maxplayers" || option == "-allowdebug" || option == "-name");
-            NetProfiles.Start();   // the profiles, factions, bans and news (before NetState: it carries the world's id)
+            if (!StartProfiles()) return false;
             NetPlayerStations.Start();   // durable player-built stations, before NetState accepts world actions
             Debug.Log($"NetGame: hosting a {(CoopSession ? "co-op campaign" : "persistent world")} in {NetProfiles.Folder}.");
+            return true;
         }
         static bool BeginHostMods()
         {
@@ -164,7 +173,7 @@ namespace GoF2Remake.Multiplayer
             if (!BeginHostMods()) return false;
             Dedicated = true;
             if (Array.Exists(Environment.GetCommandLineArgs(), a => a.Equals("-publicjoins", StringComparison.OrdinalIgnoreCase))) NetAdmission.PublicJoins = true;
-            NetProfiles.Start();   // the player profiles (before NetState: it carries the server's id)
+            if (!StartProfiles()) return false;
             NetPlayerStations.Start();   // durable player-built stations, before NetState accepts world actions
             if (!keepSeed || Seed == 0) Seed = Environment.TickCount & 0x7fffffff;   // a restart keeps the world's asteroid fields
             var m = EnsureManager();

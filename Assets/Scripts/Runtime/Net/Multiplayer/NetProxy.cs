@@ -849,9 +849,9 @@ namespace GoF2Remake.Multiplayer
             {
                 var weapon = Database.Shared.Item(weaponItem);
                 if (by == null || weapon == null || !by.HasWeaponItem(weaponItem) ||
-                    !NetShotRegistry.TryConsumePlayerHit(sourceObjectId, shotId, weaponItem, NetworkObjectId))
+                    sourceObjectId != by.NetworkObjectId || !NetShotRegistry.TryConsumePlayerHit(sourceObjectId, shotId, weaponItem, NetworkObjectId))
                 { NetRateLimit.Reject(shooter, $"an unregistered or unmounted weapon hit {weaponItem}"); return; }
-                amount = Mathf.Min(amount, Mathf.Max(0f, weapon.AttrF(9)));
+                amount = Mathf.Min(amount, by.DamageLimit(weapon));
                 shieldFactor = Gun.ShieldFactor(weapon); // typed damage never trusts a client-supplied shield multiplier
             }
             else if (!byNpc) amount = Mathf.Min(amount, 100f);

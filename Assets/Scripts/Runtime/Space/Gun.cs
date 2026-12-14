@@ -127,6 +127,7 @@ namespace GoF2Remake.Flight
         // resolved later in the frame still reaches the handlers that were there when the gun was updated.
         Action<int, Target, Vector3> hit;
         Action<Target, int, int, Vector3> areaHit;
+        internal Bullet AreaShot { get; private set; }
         Action<Vector3> ignited;
         /// <summary>Raised when a bullet hits: (bullet index, target, hit point). Rockets on asteroids: the bullet lives on.</summary>
         public event Action<int, Target, Vector3> Hit { add { SettleBatch(); hit += value; } remove { SettleBatch(); hit -= value; } }
@@ -493,7 +494,7 @@ namespace GoF2Remake.Flight
                 if (homing && targets != null && DistanceToSegment(goal, from, b.position) <= HullShotRadius && MayHit(homeOn, targets))
                 {
                     b.timer = -1e9f;   // gone
-                    if (Strike(i, homeOn, goal)) Struck(goal);
+                    if (Strike(i, homeOn, goal)) Struck(i, goal);
                     continue;
                 }
                 if (targets == null) continue;

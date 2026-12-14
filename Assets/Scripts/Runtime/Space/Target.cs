@@ -339,7 +339,7 @@ namespace GoF2Remake.Flight
             if (HitFilter != null) amount = HitFilter(amount, hitVector);
             if ((damageType != DamageType.None || shotId != 0) && RemoteHit != null)
             {
-                int weapon = damageType != DamageType.None ? (byNpc ? lastNpcWeapon : lastPlayerWeapon) : -1;
+                int weapon = byNpc ? lastNpcWeapon : lastPlayerWeapon;
                 RemoteHit(amount, hitVector, byNpc, shieldFactor, weapon, sourceObjectId, shotId);
                 return;
             }

@@ -51,7 +51,10 @@ namespace GoF2Remake.Multiplayer
             public int TransitHop;
             public int Ore;
             public long Delivered;
-            public int OreItem = -1;
+            public string OreKey, LegacyReceipt;
+            public int OreItem = -1;   // Read the old number only when no stable key has been resolved.
+            public bool ShouldSerializeOreItem() => OreKey == null;
+            [JsonIgnore] public string DeliveryKey => JsonConvert.SerializeObject(new object[] { Home, Mine, Faction, Raiders, Patrol, OreKey });
         }
 
         internal sealed class Route
@@ -61,6 +64,7 @@ namespace GoF2Remake.Multiplayer
             public string Faction;
             public string Raiders;
             public bool Patrol;
+            public string OreKey;
             public int HomeOrbit;
             public int MineOrbit;
             public int OreItem = -1;
@@ -139,6 +143,29 @@ namespace GoF2Remake.Multiplayer
 
         internal string Snapshot() => JsonConvert.SerializeObject(this, Formatting.Indented);
 
+        internal bool ResolveOre(List<Route> routes)
+        {
+            bool changed = false;
+            foreach (var group in Groups)
+            {
+                var candidates = routes.FindAll(r => r.Home == group.Home && r.Mine == group.Mine &&
+                    r.Faction == group.Faction && r.Raiders == group.Raiders && r.Patrol == group.Patrol);
+                if (group.OreKey == null)
+                {
+                    var match = candidates.Count == 1 ? candidates[0] :
+                        group.OreItem >= 0 ? candidates.Find(r => r.OreItem == group.OreItem) : null;
+                    if (match == null) continue;   // Don't guess between legacy routes.
+                    group.LegacyReceipt = group.OreItem < 0
+                        ? JsonConvert.SerializeObject(new[] { group.Home, group.Mine, group.Faction, group.Raiders })
+                        : JsonConvert.SerializeObject(new object[] { group.Home, group.Mine, group.Faction, group.Raiders, group.Patrol, group.OreItem });
+                    group.OreKey = match.OreKey;
+                    changed = true;
+                }
+                group.OreItem = candidates.Find(r => r.OreKey == group.OreKey)?.OreItem ?? -2;
+            }
+            return changed;
+        }
+
         internal static int GroupOrbit(Group group, Route route)
         {
             if (group.Job == Task.Departing)
@@ -158,7 +185,7 @@ namespace GoF2Remake.Multiplayer
             if (group == null)
             {
                 if (roll(100) >= 25) return false;
-                group = new Group { Home = route.Home, Mine = route.Mine, Faction = route.Faction, Raiders = route.Raiders, Patrol = route.Patrol, OreItem = route.OreItem };
+                group = new Group { Home = route.Home, Mine = route.Mine, Faction = route.Faction, Raiders = route.Raiders, Patrol = route.Patrol, OreKey = route.OreKey, OreItem = route.OreItem };
                 Recruit(group);
                 Groups.Add(group);
                 return true;

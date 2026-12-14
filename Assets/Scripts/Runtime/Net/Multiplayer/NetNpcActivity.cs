@@ -112,6 +112,7 @@ namespace GoF2Remake.Multiplayer
                 try
                 {
                     npcActivity = ReadNpcActivitySnapshot();
+                    npcActivityDirty |= npcActivity.ResolveOre(npcActivityRoutes);
                     npcResponseBoard = new NpcResponseBoard(npcActivity);
                     npcActivityDirty |= npcAmbientWorld.Step(Database.Shared, npcActivity, WarOrbitOccupied, npcResponseBoard.PatrolReassigned);
                     PublishNpcRaidPressure();
@@ -158,8 +159,7 @@ namespace GoF2Remake.Multiplayer
             {
                 var route = FindNpcActivityRoute(group);
                 if (route == null || route.OreItem < 0) continue;
-                string key = JsonConvert.SerializeObject(new object[] { group.Home, group.Mine, group.Faction, group.Raiders, group.Patrol, group.OreItem });
-                int received = AdvancedEconomyLedger.ReceiveNpcOre(route.HomeOrbit, route.OreItem, key, group.Delivered);
+                int received = AdvancedEconomyLedger.ReceiveNpcOre(route.HomeOrbit, route.OreItem, group.DeliveryKey, group.Delivered, group.LegacyReceipt);
                 if (received > 0)
                 {
                     dirtyStock.Add(route.HomeOrbit);
@@ -376,6 +376,7 @@ namespace GoF2Remake.Multiplayer
                         var route = new NpcActivity.Route
                         {
                             Home = home, Mine = mine, Faction = faction, Raiders = raiders,
+                            OreKey = oreItem < 0 ? "" : ModContent.ItemKey(oreItem) ?? oreItem.ToString(System.Globalization.CultureInfo.InvariantCulture),
                             HomeOrbit = homeOrbit, MineOrbit = mineOrbit, OreItem = oreItem, Patrol = patrol, Outbound = outbound, Inbound = inbound
                         };
                         if (!parsed.Exists(r => SameNpcActivityRoute(r, route))) parsed.Add(route);

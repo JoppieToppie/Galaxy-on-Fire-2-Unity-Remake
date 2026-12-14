@@ -292,7 +292,7 @@ namespace GoF2Remake.Multiplayer
             view = null;
             hangs = false;
             var model = pilot.SeatModel;
-            var mounts = Database.Shared.MountsOf(pilot.ShipIndex, 2);
+            var mounts = Modding.ModShipKits.MountsShown(Database.Shared, pilot.ShipIndex, 2, pilot.ShownBuild);
             var items = pilot.TurretItems;
             if (mount >= 0 && mount < mounts.Count && mount < items.Length && model != null && Database.Shared.Item(items[mount]) is ItemData item
                 && WeaponFx.Load(item.index) is WeaponFx fx && fx.turretMounted != null && !mounts[mount].builtIn)

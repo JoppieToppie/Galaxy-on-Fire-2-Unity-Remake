@@ -1702,13 +1702,19 @@ namespace GoF2Remake.Multiplayer
             return receipts;
         }
 
-        internal static int ReceiveNpcOre(int station, int item, string route, long delivered)
+        internal static int ReceiveNpcOre(int station, int item, string route, long delivered, string legacy = null)
         {
             if (!Active || WritesBlocked || delivered <= 0 ||
                 ModAdvancedEconomy.At(station)?.TryGetValue(item, out var rule) != true) return 0;
             Load();
             if (readFailed) return 0;
             npcOreReceipts.TryGetValue(route, out long credited);
+            if (legacy != null && npcOreReceipts.TryGetValue(legacy, out long previous))
+            {
+                npcOreReceipts[route] = credited = Math.Max(credited, previous);
+                npcOreReceipts.Remove(legacy);
+                dirty = true;
+            }
             if (credited >= delivered) return 0;
 
             var balance = Get(station, rule);

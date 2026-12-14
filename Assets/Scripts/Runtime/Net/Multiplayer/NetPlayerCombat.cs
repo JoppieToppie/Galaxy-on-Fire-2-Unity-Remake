@@ -108,9 +108,9 @@ namespace GoF2Remake.Multiplayer
             if (!byNpc && weaponItem >= 0)
             {
                 var weapon = Database.Shared.Item(weaponItem);
-                if (weapon == null || !by.HasWeaponItem(weaponItem) || !NetShotRegistry.TryConsumePlayerHit(sourceObjectId, shotId, weaponItem, NetworkObjectId))
+                if (weapon == null || !by.HasWeaponItem(weaponItem) || sourceObjectId != by.NetworkObjectId || !NetShotRegistry.TryConsumePlayerHit(sourceObjectId, shotId, weaponItem, NetworkObjectId))
                 { NetRateLimit.Reject(shooter, $"an unregistered or unmounted weapon hit {weaponItem}"); return; }
-                amount = Mathf.Min(amount, Mathf.Max(0f, weapon.AttrF(9)));
+                amount = Mathf.Min(amount, by.DamageLimit(weapon));
                 shieldFactor = Gun.ShieldFactor(weapon); // typed damage never trusts a client-supplied shield multiplier
             }
             else if (!byNpc) amount = Mathf.Min(amount, 100f);
@@ -232,6 +232,21 @@ namespace GoF2Remake.Multiplayer
             if (NetPlayerStations.ApplyJumpgateCombatHit(orbitStationIndex, weaponItem, structural, empDamage))
                 NetPlayerStations.NoteOrbitalAggression(this, orbitStationIndex);
         }
+        (ulong source, uint id) RegisterDeviceHit(int item)
+        {
+            uint id = NetShotSender.NextId();
+            DeviceHitUpRpc(item, id);
+            return (NetworkObjectId, id);
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        void DeviceHitUpRpc(int item, uint id, RpcParams rpc = default)
+        {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId) || !NetRateLimit.Allow(OwnerClientId, NetRateLimit.Kind.Shot)) return;
+            if (!NetGuard.Item(item) || !Shop.IsDevice(Database.Shared.Item(item)) || !HasWeaponItem(item)) return;
+            NetShotRegistry.Register(NetworkObjectId, id, item, NetShots.NoTarget, 2000f);
+        }
+
         void SendShot(int item, Vector3 position, Vector3 velocity, Vector3 up, float lifetimeMs, float homingDelayMs, ulong targetId, uint shotId) =>
             ShotUpRpc(new NetShotData(item, position, velocity, up, lifetimeMs, homingDelayMs, targetId, shotId));
         /// <summary>The owner's shot, through the server (only the owner sends this player's shots): checked (a weapon item,

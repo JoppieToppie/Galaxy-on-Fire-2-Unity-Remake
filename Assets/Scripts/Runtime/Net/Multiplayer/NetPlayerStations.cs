@@ -892,6 +892,9 @@ namespace GoF2Remake.Multiplayer
             float previousIntegrity = record.stationIntegrity;
             float previousIntegrityCapacity = record.stationIntegrityCapacity;
             var starterStorage = AddStarterStorage(record);
+            long previousOffer = record.offeredForClaimUtc;
+            if (record.ownershipType == PlayerStationOwnershipType.Individual && string.IsNullOrEmpty(record.ownerProfile))
+                record.offeredForClaimUtc = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
             record.underConstruction = false;
             record.reconstructing = false;
             record.stationIntegrityInitialized = true;
@@ -902,6 +905,7 @@ namespace GoF2Remake.Multiplayer
             {
                 if (starterStorage != null) record.addons.Remove(starterStorage);
                 record.stationBuildCompletesUtc = deadline;
+                record.offeredForClaimUtc = previousOffer;
                 record.underConstruction = wasUnderConstruction;
                 record.reconstructing = wasReconstructing;
                 record.stationIntegrityInitialized = integrityInitialized;

@@ -676,6 +676,21 @@ namespace GoF2Remake.Multiplayer
             GoF2Remake.UI.UiHooks.StationCargoChanged?.Invoke();
         }
 
+        [System.Serializable]
+        sealed class RecoveredFleet { public List<StoredShip> ships; }
+
+        internal void SendRecoveredFleet(ulong client, List<StoredShip> ships) =>
+            RecoveredFleetRpc(JsonUtility.ToJson(new RecoveredFleet { ships = ships }), RpcTarget.Single(client, RpcTargetUse.Temp));
+
+        [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
+        void RecoveredFleetRpc(string json, RpcParams rpc = default)
+        {
+            var fleet = JsonUtility.FromJson<RecoveredFleet>(json);
+            if (fleet?.ships == null) return;
+            Session.KaamoShips = fleet.ships;
+            GoF2Remake.UI.UiHooks.StationCargoChanged?.Invoke();
+        }
+
         internal void SendDeathRecoveryHull(ulong client, StoredShip hull) =>
             DeathRecoveryHullRpc(JsonUtility.ToJson(hull), RpcTarget.Single(client, RpcTargetUse.Temp));
 

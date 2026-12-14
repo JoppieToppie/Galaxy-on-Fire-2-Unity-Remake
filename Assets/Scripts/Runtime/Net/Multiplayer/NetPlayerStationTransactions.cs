@@ -378,7 +378,7 @@ namespace GoF2Remake.Multiplayer
             if (!preserveLiveRegistry)
                 foreach (var target in journal.storedShips)
                     foreach (ulong client in NetProfiles.ClientsOf(target.account))
-                        NetProfiles.RefreshProfile(client);
+                        if (!NetProfiles.IsHostClient(client)) NetState.Instance?.SendRecoveredFleet(client, target.ships);
             return true;
         }
 

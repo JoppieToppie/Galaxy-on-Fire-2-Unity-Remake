@@ -123,7 +123,7 @@ namespace GoF2Remake.Multiplayer
             if (!IsOwner) return;
             if (dock == null) dock = FindAnyObjectByType<StationLevel>();
             string message = reason ?? "You have been removed from this station.";
-            if (dock == null && InHangar)
+            if (InHangar && (dock == null || dock.PlayerFlying))
             {
                 pendingForceLaunchReason = message;
                 return;
@@ -136,7 +136,7 @@ namespace GoF2Remake.Multiplayer
         {
             if (!IsOwner || string.IsNullOrEmpty(pendingForceLaunchReason) || !InHangar) return;
             if (dock == null) dock = FindAnyObjectByType<StationLevel>();
-            if (dock == null) return;
+            if (dock == null || dock.PlayerFlying) return;
             string message = pendingForceLaunchReason;
             pendingForceLaunchReason = null;
             dock.Launch();

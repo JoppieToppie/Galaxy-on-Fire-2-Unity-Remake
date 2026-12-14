@@ -219,6 +219,7 @@ namespace GoF2Remake.Multiplayer
                 return "Faction-owned stations use faction membership permissions; individual faction-sharing cannot be changed here.";
             if (enabled && NetFactions.Of(account) == null)
                 return "Join a faction before enabling faction storage access.";
+            bool previousAccess = record.factionStorageAccess;
             record.factionStorageAccess = enabled;
             record.factionPermissions ??= new PlayerStationFactionPermissionProfile();
             bool previousDefault = record.factionPermissions.storage;
@@ -240,7 +241,7 @@ namespace GoF2Remake.Multiplayer
                 (enabled ? "allow" : "deny") + ".");
             if (!Save())
             {
-                record.factionStorageAccess = !enabled;
+                record.factionStorageAccess = previousAccess;
                 record.factionPermissions.visit = previousVisit;
                 record.factionPermissions.storage = previousDefault;
                 record.factionPermissions.hangar = previousHangar;

@@ -50,6 +50,30 @@ namespace GoF2Remake.Multiplayer
         bool BuiltInWeapon(int item) => ship.Value == 14 &&
             (item == World.CapitalShips.TerranMissile || item == World.CapitalShips.VosskMissile || item == 48 || item == 49);
 
+        internal float DamageLimit(ItemData weapon)
+        {
+            float damage = Mathf.Max(0f, weapon.AttrF(9));
+            if ((Gun.Kind)weapon.categoryId is not (Gun.Kind.Laser or Gun.Kind.Blaster or Gun.Kind.AutoCannon or Gun.Kind.Thermo or Gun.Kind.ScatterGun or Gun.Kind.Ionizing))
+                return damage;
+            var db = NetGame.Db ?? Database.Shared;
+            var profile = NetProfiles.CargoScanProfile(OwnerClientId);
+            var hull = db.Ship(profile?.ship ?? ShipIndex);
+            float stop = (hull?.flightBoth?.fullStopDamage ?? 0f) +
+                Mathf.Max(hull?.flightOriginal?.fullStopDamage ?? 0f, hull?.flightFree?.fullStopDamage ?? 0f);
+            float boost = 1f;
+            var equipment = profile?.equipment ?? (IsOwner ? Session.Equipment : null);
+            if (equipment != null)
+                foreach (var stack in equipment)
+                {
+                    var item = stack == null ? null : db.Item(stack.item);
+                    if (item == null) continue;
+                    stop += item.Attr(138);
+                    if (Shop.DeviceType(item) == Device.Type.StrikeCharge)
+                        boost = Mathf.Max(boost, item.Attr(Device.DamagePercentAttr, 100) / 100f);
+                }
+            return damage * boost * Mathf.Max(1f, 1f + stop / 100f);
+        }
+
         internal int MaxWeaponEmpDamage()
         {
             int max = 0;
