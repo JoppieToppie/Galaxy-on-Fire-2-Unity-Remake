@@ -321,7 +321,7 @@ namespace GoF2Remake.Tests
                 // The same lines (an old titled graph says it is a bar mission: "mission kind mission").
                 var a = Lines(original);
                 var b = Lines(back).Where(l => !(l == "mission kind mission" && !a.Contains(l))).ToList();
-                CollectionAssert.AreEquivalent(a, b, f + "\n" + back);
+                CollectionAssert.AreEqual(a, b, f + "\n" + back);
                 Assert.IsNull(RunnerError(back), f);
                 // Only the forms no step writes stay Command steps.
                 Assert.LessOrEqual(QuestGraph.AllSteps(json).Count(s => (string)s["type"] == "command"), 2, f);

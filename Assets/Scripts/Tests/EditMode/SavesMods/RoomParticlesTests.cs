@@ -38,13 +38,13 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
-        public void ABadParticlesEntryIsAnError()
+        public void ABadParticlesEntryIsAWarning()
         {
             WriteMod("d", "t_sparksbad", "1.0", "", ("interiors.json",
                 "[ { 'id': 'h', 'type': 'hangar', 'model': 'h.glb', 'particles': [ { 'at': [1, 2] } ] } ]"));
             ScanAndEnable("t_sparksbad");
             ModInteriors.All();
-            StringAssert.Contains("a \"particles\" entry is", AllMessages(Installed("t_sparksbad")));
+            StringAssert.Contains("a \"particles\" entry is", string.Join("|", Installed("t_sparksbad").Warnings));
         }
 
         [Test]

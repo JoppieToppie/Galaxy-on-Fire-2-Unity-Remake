@@ -759,12 +759,14 @@ namespace GoF2Remake.Tests
             Session.CampaignMission = 59;
             Session.StoryMission = new StoryMission { type = StoryType.TargetList, station = 101 };
             Session.StoryTargets = new List<int> { 56, -1, -1 };
-            SaveGame.Save(1);
-            SaveGame.Load(1);
+            Assert.IsTrue(SaveGame.Save(1));
+            Session.StoryTargets = new List<int> { 999 };
+            Assert.IsTrue(SaveGame.Load(1));
             CollectionAssert.AreEqual(new[] { 56, -1, -1 }, Session.StoryTargets);
             Session.StoryTargets = new List<int> { -1, -1, -1 };
-            SaveGame.Save(2);
-            SaveGame.Load(2);
+            Assert.IsTrue(SaveGame.Save(2));
+            Session.StoryTargets = new List<int> { 999 };
+            Assert.IsTrue(SaveGame.Load(2));
             CollectionAssert.AreEqual(new[] { -1, -1, -1 }, Session.StoryTargets);
         }
 

@@ -45,8 +45,8 @@ namespace GoF2Remake.Tests
                 Assert.IsNull(ModCrates.Instantiate("t_none|missing.glb", 0, Vector3.zero, Quaternion.identity));
                 Assert.IsNull(ModCrates.Instantiate(null, 0, Vector3.zero, Quaternion.identity));
                 var assets = CombatAssets.Load();
-                if (assets != null && assets.Crate(0) != null)
-                    Assert.IsNotNull(crate.GetComponentInChildren<MeshFilter>(), "the Terran container stands in");
+                Assume.That(assets != null && assets.Crate(0) != null, "original assets not converted");
+                Assert.IsNotNull(crate.GetComponentInChildren<MeshFilter>(), "the Terran container stands in");
             }
             finally { Object.DestroyImmediate(crate.gameObject); }
         }

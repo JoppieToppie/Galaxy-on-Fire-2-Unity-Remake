@@ -85,15 +85,17 @@ namespace GoF2Remake.Tests
         [Test]
         public void TheSkiesAreOriginalByDefault()
         {
-            Settings.Reset(new[] { "skyStyle" });
-            Assert.AreEqual(Settings.SkyOriginal, Settings.SkyStyle, "the enhanced looks invent detail: the original skies unless the player asks");
-            Assert.IsFalse(Settings.EnhancedSkies);
-            Settings.SkyStyle = Settings.SkyCombined;
-            Assert.IsTrue(Settings.EnhancedSkies, "Combined has Enhanced's layers and stars");
-            Settings.SkyStyle = Settings.SkyEs2;
-            Assert.IsFalse(Settings.EnhancedSkies, "EVERSPACE 2 style draws no painted nebula");
-            CollectionAssert.Contains(Settings.GraphicsKeys, "skyStyle", "reset with the Graphics tab");
-            Settings.SkyStyle = Settings.SkyOriginal;
+            using (new SettingsScope<int>(() => Settings.SkyStyle, v => Settings.SkyStyle = v))
+            {
+                Settings.Reset(new[] { "skyStyle" });
+                Assert.AreEqual(Settings.SkyOriginal, Settings.SkyStyle, "the enhanced looks invent detail: the original skies unless the player asks");
+                Assert.IsFalse(Settings.EnhancedSkies);
+                Settings.SkyStyle = Settings.SkyCombined;
+                Assert.IsTrue(Settings.EnhancedSkies, "Combined has Enhanced's layers and stars");
+                Settings.SkyStyle = Settings.SkyEs2;
+                Assert.IsFalse(Settings.EnhancedSkies, "EVERSPACE 2 style draws no painted nebula");
+                CollectionAssert.Contains(Settings.GraphicsKeys, "skyStyle", "reset with the Graphics tab");
+            }
         }
 
         [Test]
@@ -141,10 +143,13 @@ namespace GoF2Remake.Tests
                 Assert.AreSame(index, SkyStars.Grid(1, 16)?.index, "made once a pair of layers");
 
                 var plain = new Material(Shader.Find("GoF2/SpaceSky"));
-                OrbitBuilder.Enhance(plain, -1, -1);
-                Assert.AreEqual(Vector4.zero, plain.GetVector("_StarGrid"), "a sky of mod images only: nothing to enhance");
-                Assert.IsFalse(plain.IsKeywordEnabled(SkyStars.Keyword));
-                Object.DestroyImmediate(plain);
+                try
+                {
+                    OrbitBuilder.Enhance(plain, -1, -1);
+                    Assert.AreEqual(Vector4.zero, plain.GetVector("_StarGrid"), "a sky of mod images only: nothing to enhance");
+                    Assert.IsFalse(plain.IsKeywordEnabled(SkyStars.Keyword));
+                }
+                finally { Object.DestroyImmediate(plain); }
             }
             finally { Object.DestroyImmediate(sky); }
         }

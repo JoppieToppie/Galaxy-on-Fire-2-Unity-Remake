@@ -37,9 +37,11 @@ namespace GoF2Remake.Tests
             var q = Quest();
             var r = Patch(q, @"[ { ""op"": ""set"", ""path"": ""steps/0/pages/0/text"", ""value"": ""Hello."" } ]");
             Assert.AreEqual("Hello.", (string)r["steps"][0]["pages"][0]["text"]);
+            Assert.AreNotSame(q, r);
+            Assert.AreEqual("Hi.", (string)q["steps"][0]["pages"][0]["text"]);
             // everything else as it was, the layout too
             r["steps"][0]["pages"][0]["text"] = "Hi.";
-            Assert.IsTrue(JToken.DeepEquals(q, r));
+            Assert.IsTrue(JToken.DeepEquals(Quest(), r));
             Assert.AreEqual("Hi.", (string)q["steps"][0]["pages"][0]["text"], "the original isn't changed");
         }
 
@@ -72,6 +74,10 @@ namespace GoF2Remake.Tests
             Assert.AreEqual(2, ((JArray)r["steps"]).Count);
             Assert.AreEqual(500, (int)r["steps"][1]["then"][0]["credits"]);
             Assert.AreEqual(100, (int)r["steps"][1]["then"][1]["credits"]);
+            var middle = Patch(Quest(), "[ { 'op': 'move', 'from': 'steps/0', 'path': 'steps/1' } ]");
+            Assert.AreEqual("if", (string)middle["steps"][0]["type"]);
+            Assert.AreEqual("dialog", (string)middle["steps"][1]["type"]);
+            Assert.AreEqual("reward", (string)middle["steps"][2]["type"]);
             // within one list: the first step to the end
             var r2 = Patch(Quest(), @"[ { ""op"": ""move"", ""from"": ""steps/0"", ""path"": ""steps/-"" } ]");
             Assert.AreEqual("dialog", (string)r2["steps"][2]["type"]);
