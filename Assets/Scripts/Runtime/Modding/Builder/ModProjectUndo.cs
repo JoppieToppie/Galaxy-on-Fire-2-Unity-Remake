@@ -85,6 +85,51 @@ namespace GoF2Remake.Modding
             foreach (var k in KeptBuilderKeys) if (builder[k] != null) b[k] = builder[k].DeepClone();
             builder = b;
         }
+        // Skip Lua comments and executable tokens. Only a whole string shaped like a qualified key is a reference.
+        static string RenameLuaReferences(string text, string old, string id)
+        {
+            var result = new System.Text.StringBuilder();
+            int copied = 0;
+            for (int i = 0; i < text.Length;)
+            {
+                bool comment = text[i] == '-' && i + 1 < text.Length && text[i + 1] == '-';
+                if (comment) i += 2;
+                int start, end;
+                if (i < text.Length && text[i] == '[')
+                {
+                    int j = i + 1;
+                    while (j < text.Length && text[j] == '=') j++;
+                    if (j < text.Length && text[j] == '[')
+                    {
+                        string close = "]" + new string('=', j - i - 1) + "]";
+                        start = j + 1;
+                        end = text.IndexOf(close, start, StringComparison.Ordinal);
+                        if (end < 0) break;
+                        i = end + close.Length;
+                        if (!comment) Replace(start, end);
+                        continue;
+                    }
+                }
+                if (comment) { while (i < text.Length && text[i] != '\n' && text[i] != '\r') i++; continue; }
+                char quote = text[i++];
+                if (quote != '"' && quote != '\'') continue;
+                start = i;
+                while (i < text.Length && text[i] != quote) i += text[i] == '\\' ? 2 : 1;
+                if (i >= text.Length) break;
+                Replace(start, i++);
+            }
+            return result.Append(text, copied, text.Length - copied).ToString();
+
+            void Replace(int start, int end)
+            {
+                string value = text.Substring(start, end - start);
+                if (!value.StartsWith(old + ":", StringComparison.Ordinal) ||
+                    !System.Text.RegularExpressions.Regex.IsMatch(value.Substring(old.Length + 1), @"^[\w./-]+\z")) return;
+                result.Append(text, copied, start - copied).Append(id);
+                copied = start + old.Length;
+            }
+        }
+
         /// <summary>A content file, written once there is something in it or it was there already.</summary>
         void WriteList(string file, IEnumerable<JObject> entries)
         {
@@ -205,7 +250,7 @@ namespace GoF2Remake.Modding
                         bool queued = savePlan.TryGetValue(f, out var bytes);
                         if (queued && bytes == null) continue;
                         string text = queued ? utf8.GetString(bytes) : File.ReadAllText(f);
-                        string changed = re.Replace(text, id + ":");
+                        string changed = ext == ".lua" ? RenameLuaReferences(text, old, id) : re.Replace(text, id + ":");
                         if (changed != text) QueueSaveFile(f, utf8.GetBytes(changed));
                     }
                 });

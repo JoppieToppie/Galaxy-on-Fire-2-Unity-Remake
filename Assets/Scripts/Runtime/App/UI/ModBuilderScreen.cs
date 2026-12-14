@@ -511,12 +511,28 @@ namespace GoF2Remake.UI
 
         protected void SaveNow() => TrySaveNow();
 
+        bool historyPending;
+        void CaptureHistory()
+        {
+            try
+            {
+                ModBuilder.History?.Commit();
+                historyPending = false;
+            }
+            catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException)
+            {
+                historyPending = true;
+                saveAtMs = nowMs + 2000f;
+                Status("Project saved. Undo history unavailable, will retry. " + e.Message, true);
+            }
+        }
+
         protected bool TrySaveNow()
         {
             try
             {
                 Project?.Save();
-                ModBuilder.History?.Commit();   // a save point is an undo step (when anything changed)
+                CaptureHistory();
                 saveDirty = false;
                 return true;
             }
@@ -565,16 +581,8 @@ namespace GoF2Remake.UI
         {
             var h = ModBuilder.History;
             if (h == null || Project == null || Dragging) return;
-            if (!TrySaveNow()) return;
-            var restore = BeforeUndo();
-            if (!(redo ? h.Redo() : h.Undo()))
-            {
-                Status(redo ? T("mbNothingToRedo", "Nothing to redo.") : T("mbNothingToUndo", "Nothing to undo."), false);
-                return;
-            }
-            restore?.Invoke();
-            RequestReload(false);
-            Status(redo ? T("mbRedone", "Redone.") : T("mbUndone", "Undone."), false);
+            string error = ExternalUndo(redo);
+            if (error != null) Status(error, true);
         }
 
         // ---- modal ----------------------------------------------------------------------------------------------
@@ -2171,6 +2179,7 @@ namespace GoF2Remake.UI
             UpdateLayoutClasses();
             nowMs += dt;
             if (saveDirty && nowMs >= saveAtMs) SaveNow();
+            else if (historyPending && !saveDirty && nowMs >= saveAtMs) CaptureHistory();
             CheckConfigurationModal();
             if (IsRulesKind(kind) && Project != null && configurationPageRevision != Project.ConfigurationRevision)
             {

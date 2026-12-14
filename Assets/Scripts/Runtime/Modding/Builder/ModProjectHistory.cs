@@ -91,8 +91,8 @@ namespace GoF2Remake.Modding
             catch
             {
                 // Do not consume the history step if its save failed.
-                try { Apply(previous); }
-                catch (Exception rollback) { Debug.LogWarning("Mod Builder: undo rollback failed: " + rollback.Message); }
+                project.RestoreState(previous.json);   // The save journal owns disk rollback.
+                hashes.Clear();
                 throw;
             }
             from.RemoveAt(from.Count - 1);
@@ -106,28 +106,25 @@ namespace GoF2Remake.Modding
             project.RestoreState(s.json);
             // The files: what the step has (brought back from the store where missing or different), and nothing else.
             var now = Files();
+            var changes = new Dictionary<string, byte[]>();
             foreach (var kv in now)
-                if (!s.files.ContainsKey(kv.Key))
-                {
-                    Keep(kv.Key, kv.Value);
-                    File.Delete(Full(kv.Key));
-                }
+                if (!s.files.ContainsKey(kv.Key)) changes[Full(kv.Key)] = null;
             foreach (var kv in s.files)
-            {
-                if (now.TryGetValue(kv.Key, out var h) && h == kv.Value) continue;
-                string src = Path.Combine(store, kv.Value), dst = Full(kv.Key);
-                Directory.CreateDirectory(Path.GetDirectoryName(dst));
-                ModProject.SafeWriteBytes(dst, File.ReadAllBytes(src));
-                hashes.Remove(dst);
-            }
-            project.Save();
-            // Folders left empty (a skin's own textures/<model>/).
+                if (!now.TryGetValue(kv.Key, out var h) || h != kv.Value)
+                    changes[Full(kv.Key)] = File.ReadAllBytes(Path.Combine(store, kv.Value));
+            project.SaveHistory(changes);
+            hashes.Clear();
+            // Cleanup cannot invalidate an already published step.
             foreach (var folder in TrackedFolders)
             {
                 string dir = Path.Combine(project.Folder, folder);
                 if (!Directory.Exists(dir)) continue;
-                foreach (var d in Directory.GetDirectories(dir, "*", SearchOption.AllDirectories).OrderByDescending(d => d.Length))
-                    if (!Directory.EnumerateFileSystemEntries(d).Any()) try { Directory.Delete(d); } catch { }
+                try
+                {
+                    foreach (var d in Directory.GetDirectories(dir, "*", SearchOption.AllDirectories).OrderByDescending(d => d.Length))
+                        if (!Directory.EnumerateFileSystemEntries(d).Any()) Directory.Delete(d);
+                }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
             }
         }
 

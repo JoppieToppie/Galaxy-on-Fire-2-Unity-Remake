@@ -125,8 +125,12 @@ namespace GoF2Remake.Modding
         void PruneScriptFolders()
         {
             if (!Directory.Exists(ScriptsDir)) return;
-            foreach (string dir in Directory.GetDirectories(ScriptsDir, "*", SearchOption.AllDirectories).OrderByDescending(d => d.Length).Append(ScriptsDir))
-                try { if (Directory.Exists(dir) && !Directory.EnumerateFileSystemEntries(dir).Any()) Directory.Delete(dir); } catch (IOException) { }
+            try
+            {
+                foreach (string dir in Directory.GetDirectories(ScriptsDir, "*", SearchOption.AllDirectories).OrderByDescending(d => d.Length).Append(ScriptsDir))
+                    if (!Directory.EnumerateFileSystemEntries(dir).Any()) Directory.Delete(dir);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }   // The script change already succeeded.
         }
     }
 }

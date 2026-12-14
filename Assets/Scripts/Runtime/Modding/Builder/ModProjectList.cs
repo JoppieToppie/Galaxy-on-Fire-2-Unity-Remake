@@ -188,6 +188,19 @@ namespace GoF2Remake.Modding
                     }
                 string b = Path.Combine(folder, BuilderFile);
                 if (File.Exists(b)) { try { p.builder = JObject.Parse(File.ReadAllText(b)); } catch { p.builder = new JObject(); } }
+                // Older builders shared one key for all nonnumeric overrides. Only migrate a unique owner.
+                var overrides = p.Ships.Where(s => s.IsOverride && s.OverrideIndex == -1).Take(2).ToList();
+                if (overrides.Count == 1 && overrides[0].Ref != "override:-1")
+                {
+                    string key = overrides[0].Ref;
+                    foreach (string name in new[] { "loadouts", "icons", "iconTurns" })
+                        if (p.builder[name] is JObject section && section["override:-1"] != null && section[key] == null)
+                        {
+                            section[key] = section["override:-1"];
+                            section.Remove("override:-1");
+                        }
+                    if (p.LastShip == "override:-1") p.LastShip = key;
+                }
                 return p;
             }
             catch (Exception e) { Debug.LogWarning($"Mod Builder: can't read the project {folder}: {e.Message}"); return null; }
@@ -382,20 +395,26 @@ namespace GoF2Remake.Modding
 
         public void Save() => SaveWithChanges(null);
 
-        void SaveWithChanges(Action prepare)
+        internal void SaveHistory(Dictionary<string, byte[]> assets) => SaveWithChanges(() =>
+        {
+            foreach (var pair in assets)
+                if (!savePlan.ContainsKey(Path.GetFullPath(pair.Key))) QueueSaveFile(pair.Key, pair.Value);
+        });
+
+        void SaveWithChanges(Action prepare, bool projectFiles = true)
         {
             lock (saveLock)
             {
                 if (LoadError != null) throw new IOException("Project not saved: " + LoadError);
                 RecoverPendingSave(Folder);
-                RefreshProtectedConfigurations();
+                if (projectFiles) RefreshProtectedConfigurations();
                 saveFailures.Clear();
                 savePlan.Clear();
                 saveCompleted.Clear();
                 collectingSaveFailures = true;
                 try
                 {
-                    SaveLocked();
+                    if (projectFiles) SaveLocked();
                     if (saveFailures.Count > 0)
                         throw new IOException("Could not prepare project save: " + string.Join("; ", saveFailures));
                     prepare?.Invoke();

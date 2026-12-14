@@ -65,7 +65,9 @@ namespace GoF2Remake.Modding
             if (kind == RefKind.Quest || kind == RefKind.Music)
             {
                 var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                l.RemoveAll(entry => !seen.Add(entry.value));
+                var local = new HashSet<string>(l.Where(e => string.IsNullOrEmpty(e.modId)).Select(e => e.value), StringComparer.OrdinalIgnoreCase);
+                l.RemoveAll(entry => !string.IsNullOrEmpty(entry.modId) && local.Contains(entry.value)
+                    || !seen.Add(entry.modId + "\0" + entry.value));
             }
             return l;
         }

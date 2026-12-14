@@ -200,6 +200,24 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void OnlyUniqueOverrideInheritsLegacySettings()
+        {
+            var p = ModProject.Create("Legacy", "tests");
+            p.Ships.Clear();
+            p.Ships.Add(new ProjectShip(new JObject { ["override"] = "a:first" }));
+            p.Save();
+            File.WriteAllText(Path.Combine(p.Folder, ModProject.BuilderFile),
+                Q("{'lastShip':'override:-1','iconTurns':{'override:-1':90}}"));
+            var single = ModProject.Load(p.Folder);
+            Assert.AreEqual("override:a:first", single.LastShip);
+            Assert.AreEqual(90, single.IconTurn(single.Ships[0]));
+            File.WriteAllText(Path.Combine(p.Folder, ModContent.ShipsFile), Q("[{'override':'a:first'},{'override':'a:second'}]"));
+            var shared = ModProject.Load(p.Folder);
+            Assert.AreEqual(0, shared.IconTurn(shared.Ships[0]));
+            Assert.AreEqual(0, shared.IconTurn(shared.Ships[1]));
+        }
+
+        [Test]
         public void FailedBackupDoesNotRecordHistory()
         {
             var p = ModProject.Create("History", "tests");
@@ -327,10 +345,13 @@ namespace GoF2Remake.Tests
         public void RenamePublishesLuaWithManifest()
         {
             var p = ModProject.Create("Previous", "tests");
-            WriteFile(p.Folder, "scripts/main.lua", Bytes("require('previous:lib.util')"));
+            WriteFile(p.Folder, "scripts/main.lua", Bytes("require('previous:lib.util')\n-- 'previous:comment'\nreturn previous:run()"));
             var next = p.ChangeId("changed", out string error);
             Assert.NotNull(next, error);
-            StringAssert.Contains("changed:lib.util", File.ReadAllText(Path.Combine(next.Folder, "scripts/main.lua")));
+            string lua = File.ReadAllText(Path.Combine(next.Folder, "scripts/main.lua"));
+            StringAssert.Contains("changed:lib.util", lua);
+            StringAssert.Contains("previous:run()", lua);
+            StringAssert.Contains("previous:comment", lua);
         }
 
         [Test]

@@ -214,20 +214,19 @@ namespace GoF2Remake.Modding
             File.SetLastWriteTimeUtc(dest, DateTime.UtcNow);   // a copy keeps its source's date: the game's clip cache sees the change by it (ModAudio)
             return folder + "/" + name + ext;
         }
-        static void ReplaceAsset(string source, string destination, IEnumerable<string> extensions)
+        void ReplaceAsset(string source, string destination, IEnumerable<string> extensions)
         {
-            string tmp = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
-            try
+            byte[] bytes = File.ReadAllBytes(source);
+            SaveWithChanges(() =>
             {
-                File.Copy(source, tmp);
-                File.Move(tmp, destination, true);
                 foreach (string ext in extensions)
                 {
                     string variant = Path.ChangeExtension(destination, ext);
-                    if (!string.Equals(variant, destination, StringComparison.OrdinalIgnoreCase) && File.Exists(variant)) File.Delete(variant);
+                    if (!string.Equals(variant, destination, StringComparison.OrdinalIgnoreCase) && File.Exists(variant))
+                        QueueSaveFile(variant, null);
                 }
-            }
-            finally { try { File.Delete(tmp); } catch (Exception) { } }
+                QueueSaveFile(destination, bytes);
+            }, projectFiles: false);
         }
 
         public void RemoveAudio(string folder, string name)
