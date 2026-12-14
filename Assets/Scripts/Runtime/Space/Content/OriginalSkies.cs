@@ -27,11 +27,13 @@ namespace GoF2Remake.Visuals
         {
             // Resources loads return before insertion into either cache. The active sky owns its cube until replaced.
             var active = RenderSettings.skybox;
-            var cube = active != null && active.HasProperty("_Tex") ? active.GetTexture("_Tex") : null;
+            var bound = new HashSet<Texture> { RenderSettings.customReflectionTexture };
+            if (active != null)
+                foreach (var property in active.GetTexturePropertyNames()) bound.Add(active.GetTexture(property));
             foreach (var material in skyboxes.Values)
                 if (material != null && material != active) OriginalAssemblies.Gone(material);
             foreach (var texture in made.Values)
-                if (texture != null && texture != cube) OriginalAssemblies.Gone(texture);
+                if (texture != null && !bound.Contains(texture)) OriginalAssemblies.Gone(texture);
             made.Clear();
             skyboxes.Clear();
             GameContent.Refreshed -= ResetStatics;

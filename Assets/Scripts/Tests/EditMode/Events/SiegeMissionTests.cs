@@ -81,7 +81,9 @@ namespace GoF2Remake.Tests
             var scouts = Ships(first["then"]);
             var flagship = Ships(middle["else"]);
             Assert.IsNotEmpty(scouts);
-            Assert.IsTrue(flagship.Any(step => step["ship"] != null && scouts.All(s => !JToken.DeepEquals(s["ship"], step["ship"]))),
+            static string Ship(JObject step) => step["ship"] is JValue v && (v.Type == JTokenType.Integer || v.Type == JTokenType.String)
+                ? QuestFile.Clean(v.ToString(System.Globalization.CultureInfo.InvariantCulture)) : "";
+            Assert.IsTrue(flagship.Select(Ship).Any(ship => ship.Length > 0 && scouts.All(s => Ship(s) != ship)),
                 "the final wave must spawn a ship distinct from the scouts");
             var weak = new List<int>(); var strong = new List<int>(); var boss = new List<int>(); var healed = new List<int>();
             var run = Run("wait 3600");

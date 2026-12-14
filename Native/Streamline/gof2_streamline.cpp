@@ -552,17 +552,17 @@ HANDLE STDMETHODCALLTYPE Hook_GetFrameLatencyWaitableObject(IDXGISwapChain2* sel
     if (!real) return nullptr;
     // shortcut: an earlier call's handle is left open (the thread may be waiting on it), one per swap chain made
     int initial = 0;
-    if (s_waitableAsked.compare_exchange_strong(initial, 1))
+    if (s_waitableAsked.compare_exchange_strong(initial, -1))
     {
         s_pace = CreateSemaphoreW(nullptr, 1, 2, nullptr);
         HANDLE thread = s_pace ? CreateThread(nullptr, 0, PaceThread, nullptr, 0, nullptr) : nullptr;
-        if (thread) CloseHandle(thread);
+        if (thread) { CloseHandle(thread); s_waitableAsked.store(1); }
         else { s_waitableAsked.store(2); Log(kUnityLogTypeWarning, "no frame wait thread (%lu)", GetLastError()); }
     }
     HANDLE mine = nullptr;   // (Unity closes what it gets)
     if (s_waitableAsked.load() != 1 || !DuplicateHandle(GetCurrentProcess(), s_pace, GetCurrentProcess(), &mine, 0, FALSE, DUPLICATE_SAME_ACCESS))
     {
-        s_realWaitable.store(nullptr);
+        // Unity owns this fallback handle. Keep pacing any earlier semaphore from its own source.
         return real;
     }
     s_realWaitable.store(real);
@@ -1779,6 +1779,9 @@ void UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API Gof2Sl_SetProvider(int provider)
 
 /// The game reached its first frames with Streamline in: the start is not held against it.
 void UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API Gof2Sl_StartedOk() { RegSet(L"Starting", 0); }
+
+// Build marker for the FrameStart contract that requires a successful Reflex sleep.
+int UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API Gof2Sl_CheckedSleep() { return 1; }
 
 /// Main thread, first thing in a frame: Reflex's sleep, then the simulation start marker.
 /// 'reflexMode': 0 off, 1 low latency, 2 low latency + boost (the sleep and the markers are sent in every mode).

@@ -30,6 +30,23 @@ namespace GoF2Remake.EditorTools
             CopyXess(report.summary.outputPath);
             CopyFsrFrameGeneration(report.summary.outputPath);
             CopyNeural(report.summary.outputPath);
+            CheckFramePlugins(report.summary.outputPath);
+        }
+
+        // Inspect the packaged files without loading a Windows plugin into the build editor (which may be on Linux).
+        static void CheckFramePlugins(string exe)
+        {
+            string plugins = Path.Combine(Path.GetDirectoryName(exe), Path.GetFileNameWithoutExtension(exe) + "_Data", "Plugins", "x86_64");
+            void Check(string file, string symbol)
+            {
+                string path = Path.Combine(plugins, file);
+                if (!File.Exists(path)) return;   // optional
+                if (!System.Text.Encoding.ASCII.GetString(File.ReadAllBytes(path)).Contains(symbol + "\0"))
+                    UnityEngine.Debug.LogWarning($"{file} lacks {symbol}. Rebuild and stage the Windows plugin before release.");
+            }
+            Check("gof2_fsr.dll", "Gof2Fsr_Retiring");
+            Check("gof2_xess.dll", "Gof2Xess_Retiring");
+            Check("gof2_streamline.dll", "Gof2Sl_CheckedSleep");
         }
 
         static void ReplaceDlss(string folder)
