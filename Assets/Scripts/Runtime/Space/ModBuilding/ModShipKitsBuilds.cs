@@ -14,7 +14,7 @@ namespace GoF2Remake.Modding
     {
         /// <summary>'b' made valid for this kit and ship type: every slot one part the type may fit ('fallback''s part, else the
         /// slot's first), the tier within what the kit has.</summary>
-        public static Build Normalize(Kit kit, string type, Build b, Build fallback = null)
+        public static Build Normalize(Kit kit, string type, Build b, Build fallback = null, int ship = -1)
         {
             var n = new Build { tier = Mathf.Clamp(b?.tier ?? fallback?.tier ?? 0, 0, kit.MaxTier) };
             foreach (string slot in kit.slots)
@@ -47,8 +47,9 @@ namespace GoF2Remake.Modding
             string wc = b?.weaponColor == Build.NoSkin ? null : b != null && ResolveWeaponColor(kit, b.weaponColor, out _) ? b.weaponColor : fw;
             n.weaponColor = wc ?? (fw != null ? Build.NoSkin : null);
             // The exhaust style the same way, its colours only with it (a palette id it has, or "#RRGGBB").
-            string fe = ModExhausts.Find(fallback?.exhaust) != null ? fallback.exhaust : null;
-            string ex = b?.exhaust == Build.NoSkin ? null : ModExhausts.Find(b?.exhaust) != null ? b.exhaust : fe;
+            bool Offered(string key) => ship >= 0 ? ModExhausts.Find(key, ship) != null : ModExhausts.Find(key) != null;
+            string fe = Offered(fallback?.exhaust) ? fallback.exhaust : null;
+            string ex = b?.exhaust == Build.NoSkin ? null : Offered(b?.exhaust) ? b.exhaust : fe;
             n.exhaust = ex ?? (fe != null ? Build.NoSkin : null);
             var style = ModExhausts.Find(n.exhaust);
             if (style != null)
@@ -84,7 +85,7 @@ namespace GoF2Remake.Modding
         /// <summary>The ship number's kit ship data (null: not a kit ship).</summary>
         public static CustomShipData KitShip(int ship) => Database.Shared.Ship(ship) is CustomShipData c && !string.IsNullOrEmpty(c.kit) ? c : null;
         /// <summary>A kit ship's default build (the dealers', the NPCs').</summary>
-        public static Build DefaultBuild(CustomShipData c, Kit kit) => Normalize(kit, c.kitType, Build.Parse(c.defaultBuild));
+        public static Build DefaultBuild(CustomShipData c, Kit kit) => Normalize(kit, c.kitType, Build.Parse(c.defaultBuild), ship: c.index);
         /// <summary>The player's build of a kit ship (Session.ShipBuilds by its key; else the default), valid for the kit.</summary>
         public static Build PlayerBuild(int ship)
         {
@@ -92,7 +93,7 @@ namespace GoF2Remake.Modding
             if (kit == null) return null;
             string key = BuildKey(ship);
             var saved = key != null && Session.ShipBuilds.TryGetValue(key, out var text) ? Build.Parse(text) : null;
-            return Normalize(kit, TypeOf(ship), saved, DefaultBuildOf(ship, kit));
+            return Normalize(kit, TypeOf(ship), saved, DefaultBuildOf(ship, kit), ship);
         }
         /// <summary>The player's new build of a kit ship (the hangar's Customize screen).</summary>
         public static void SetPlayerBuild(int ship, Build b)
@@ -146,7 +147,7 @@ namespace GoF2Remake.Modding
             model = assembly.Substring(0, hash);
             foreach (var pair in assembly.Substring(hash + 1).Split(';'))
             {
-                if (pair.StartsWith(ShipToken)) int.TryParse(pair.Substring(ShipToken.Length), out ship);
+                if (pair.StartsWith(ShipToken) && !int.TryParse(pair.Substring(ShipToken.Length), out ship)) return false;
                 else if (pair.StartsWith("skin=")) skin = pair.Substring(5);
             }
             if (string.IsNullOrEmpty(skin)) skin = null;
@@ -160,7 +161,7 @@ namespace GoF2Remake.Modding
         public static Build DefaultBuildOf(int ship, Kit kit)
         {
             var c = KitShip(ship);
-            return c != null ? DefaultBuild(c, kit) : Normalize(kit, "", null);
+            return c != null ? DefaultBuild(c, kit) : Normalize(kit, "", null, ship: ship);
         }
         /// <summary>What the Customize screen offers for a ship: a kit ship's kit, else the customizations the mods give it (a
         /// kit with no parts: their skins and weapon colours), null = none.</summary>

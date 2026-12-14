@@ -175,7 +175,7 @@ namespace GoF2Remake.Modding
                 var builds = new List<ModShipKits.Build> { ModShipKits.DefaultBuild(c, kit) };
                 string key = ModContent.ShipKey(kv.Key);
                 if (key != null && Session.ShipBuilds.TryGetValue(key, out var text))
-                    builds.Add(ModShipKits.Normalize(kit, c.kitType, ModShipKits.Build.Parse(text), ModShipKits.DefaultBuild(c, kit)));
+                    builds.Add(ModShipKits.Normalize(kit, c.kitType, ModShipKits.Build.Parse(text), ModShipKits.DefaultBuild(c, kit), c.index));
                 foreach (var b in builds)
                 {
                     set.UnionWith(BuildFiles(kit, b));
@@ -219,7 +219,9 @@ namespace GoF2Remake.Modding
                     var icon = ModMaterials.Texture(mod, c.icon, false);
                     if (icon != null) icons[c.index] = icon;
                     if (!kitShips.TryGetValue(c.index, out var info)) continue;
-                    templates[c.index] = Assemble(info.mod, info.ship, info.kit, ModShipKits.DefaultBuild(c, info.kit), c.assembly);
+                    var assembled = Assemble(info.mod, info.ship, info.kit, ModShipKits.DefaultBuild(c, info.kit), c.assembly);
+                    if (assembled == null) continue;
+                    templates[c.index] = assembled;
                     names[c.index] = c.name;
                 }
                 catch (System.Exception e) { Warn(mod, $"ships.json: \"{c.name}\": {e.Message}"); Debug.LogException(e); }
@@ -389,7 +391,7 @@ namespace GoF2Remake.Modding
                 var scene = await InstantiateForRevision(rev, import, holder != null ? holder.transform : null, "scene", mod, c.model);
                 if (scene == null) return;
                 if (rev != ModManager.Revision || holder == null) return;
-                if (ModGltf.HasNoMeshes(scene)) Warn(mod, $"{c.model}: the model has no meshes to show");   // #134: an empty turntable said nothing
+                if (ModGltf.HasNoMeshes(scene)) { Warn(mod, $"{c.model}: the model has no meshes to show"); Object.Destroy(scene); return; }
                 var addParts = await LoadAddParts(rev, mod, c, holder != null ? holder.transform : null);
                 if (rev != ModManager.Revision || holder == null) return;
                 var template = ModShipBuilder.Build(c, mod, scene, addParts: addParts);
@@ -616,6 +618,12 @@ namespace GoF2Remake.Modding
                 Add(part.model, offset);
                 if (build.tier > 0 && build.tier <= part.tiers.Count) Add(part.tiers[build.tier - 1], offset);
             }
+            if (ModGltf.HasNoMeshes(scene))
+            {
+                Warn(mod, $"{name}: the kit has no meshes to show");
+                Object.Destroy(scene);
+                return null;
+            }
             // The build's mounts (its parts' exhausts carry the engine glow) and colours (ModShipKits colour slots: the engine
             // glow through the ship data, the rest on the materials).
             var data = JsonUtility.FromJson<CustomShipData>(JsonUtility.ToJson(c));
@@ -634,10 +642,18 @@ namespace GoF2Remake.Modding
             var template = ModShipBuilder.Build(data, mod, scene, kit.scale, kit.yaw, kit.materials.Exists(m => m != null && m.flame));
             template.name = name;
             template.transform.SetParent(holder.transform, false);
-            ApplySkin(template, kit, skin);
-            ApplyLivery(template, kit, build);   // (before the colours: a "livery" colour slot recolours it)
-            ApplyDecals(template, kit, build);   // (the decal colours too)
+            var intermediate = new HashSet<Material>();
+            ApplySkin(template, kit, skin, intermediate);
+            ApplyLivery(template, kit, build, intermediate);   // (before the colours: a "livery" colour slot recolours it)
+            ApplyDecals(template, kit, build, intermediate);   // (the decal colours too)
             ApplyColors(template, kit, build);
+            // These copies have never been published. Live ships can still share the final ones.
+            if (intermediate.Count > 0)
+            {
+                foreach (var renderer in template.GetComponentsInChildren<Renderer>(true))
+                    intermediate.ExceptWith(renderer.sharedMaterials);
+                foreach (var unused in intermediate) Object.Destroy(unused);
+            }
             DamageEmbers.Add(template, kit.materials.Where(m => m != null && (!string.IsNullOrEmpty(m.damageEmission) || !string.IsNullOrEmpty(m.damageDetail)) && !string.IsNullOrEmpty(m.material)).Select(m => m.material));
             EngineMaterialGlow.Add(template, kit.materials.Where(m => m != null && m.engine && !string.IsNullOrEmpty(m.material)).Select(m => m.material),
                 kit.materials.Where(m => m != null && m.boost && !string.IsNullOrEmpty(m.material)).Select(m => m.material),
@@ -658,7 +674,7 @@ namespace GoF2Remake.Modding
         /// (URP Lit's layout: R metallic, A smoothness), specularGlossiness = _SpecGlossMap (a material in URP's specular setup:
         /// RGB specular, A smoothness), normal = _BumpMap, color = _BaseColor; each texture keeps the
         /// material's tiling. A texture that doesn't load keeps the model's own.</summary>
-        static void ApplySkin(GameObject root, ModShipKits.Kit kit, ModShipKits.Skin skin)
+        static void ApplySkin(GameObject root, ModShipKits.Kit kit, ModShipKits.Skin skin, HashSet<Material> intermediate = null)
         {
             if (skin == null || skin.materials.Count == 0) return;
             var copies = new Dictionary<Material, Material>();
@@ -703,6 +719,7 @@ namespace GoF2Remake.Modding
                         if (copy.HasProperty("_Smoothness")) copy.SetFloat("_Smoothness", 1f);
                     }
                     if (Tex(spec.normal, true, true) is Texture2D nm) copy.SetTexture("_BumpMap", nm);   // the templates keep their map keywords
+                    intermediate?.Add(copy);
                     copies[m] = copy;
                     mats[i] = copy;
                     changed = true;
@@ -789,7 +806,7 @@ namespace GoF2Remake.Modding
         /// <summary>A build's livery (ModShipKits.Kit.LiveryOf) onto copies of the kit's "livery" materials: GoF2/Hull's
         /// _Livery* properties (HullForwardPass.hlsl), the projection over the ship's largest half-extent in the parts' object
         /// space (EVERSPACE 2's ShipExtent, the ship's bounding box; the parts share one origin).</summary>
-        static void ApplyLivery(GameObject root, ModShipKits.Kit kit, ModShipKits.Build build)
+        static void ApplyLivery(GameObject root, ModShipKits.Kit kit, ModShipKits.Build build, HashSet<Material> intermediate)
         {
             var livery = kit.LiveryOf(build);
             var names = kit.materials.Where(m => m != null && m.livery && !string.IsNullOrEmpty(m.material)).Select(m => m.material.ToLowerInvariant()).ToList();
@@ -832,6 +849,7 @@ namespace GoF2Remake.Modding
                     copy.SetVector("_LiveryForward", kit.liveryForward);
                     copy.SetVector("_LiveryRight", kit.liveryRight);
                     copy.SetVector("_LiveryUp", kit.liveryUp);
+                    intermediate?.Add(copy);
                     copies[m] = copy;
                     mats[i] = copy;
                     changed = true;
@@ -847,7 +865,7 @@ namespace GoF2Remake.Modding
         /// <summary>A build's decal (ModShipKits.Kit.DecalOf) onto copies of the kit's "decal" materials: its insignia or
         /// type mask as the base map in GoF2/Hull's decal mode (_DecalParams.x; the colours from the "decal1..3" colour slots,
         /// ApplyColors). No decal: the decal faces drawn by none of GoF2/Hull's passes (HullPasses).</summary>
-        static void ApplyDecals(GameObject root, ModShipKits.Kit kit, ModShipKits.Build build)
+        static void ApplyDecals(GameObject root, ModShipKits.Kit kit, ModShipKits.Build build, HashSet<Material> intermediate)
         {
             var specs = kit.materials.Where(m => m != null && !string.IsNullOrEmpty(m.decal) && !string.IsNullOrEmpty(m.material)).ToList();
             if (specs.Count == 0) return;
@@ -885,6 +903,7 @@ namespace GoF2Remake.Modding
                         copy.SetVector("_DecalParams", new Vector4(1f, 1f, 0f, 0f));
                         foreach (var pass in HullPasses) copy.SetShaderPassEnabled(pass, false);
                     }
+                    intermediate?.Add(copy);
                     copies[m] = copy;
                     mats[i] = copy;
                     changed = true;
@@ -936,11 +955,12 @@ namespace GoF2Remake.Modding
                 int s = ShipOf(assembly);
                 if (loadedRevision == ModManager.Revision && holder != null && kitShips.TryGetValue(s, out var info)
                     && EnsureBuild(s, ModShipKits.Normalize(info.kit, info.ship.kitType, ModShipKits.Build.Parse(assembly.Substring(hash + 1)),
-                                                            ModShipKits.DefaultBuild(info.ship, info.kit))))
+                                                            ModShipKits.DefaultBuild(info.ship, info.kit), s)))
                 {
                     var build = ModShipKits.Normalize(info.kit, info.ship.kitType, ModShipKits.Build.Parse(assembly.Substring(hash + 1)),
-                                                      ModShipKits.DefaultBuild(info.ship, info.kit));
+                                                      ModShipKits.DefaultBuild(info.ship, info.kit), s);
                     var made = Assemble(info.mod, info.ship, info.kit, build, assembly);
+                    if (made == null) return Template(assembly.Substring(0, hash));
                     variants[assembly] = made;
                     variantOrder.Enqueue(assembly);
                     while (variantOrder.Count > VariantCap)

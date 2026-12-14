@@ -59,7 +59,7 @@ namespace GoF2Remake.Modding
                     float t0 = keys[k - 2], t1 = keys[k];
                     return Mathf.Lerp(keys[k - 1], keys[k + 1], t1 > t0 ? (ms - t0) / (t1 - t0) : 1f);
                 }
-            return keys[keys.Length - 1];
+            return keys[(keys.Length & ~1) - 1];
         }
     }
 

@@ -145,6 +145,20 @@ namespace GoF2Remake.Modding
             return defs.Values.ToList();
         }
 
+        static float Coordinate(JToken value)
+        {
+            if ((value.Type == JTokenType.Integer || value.Type == JTokenType.Float) && float.IsFinite((float)(double)value)) return (float)(double)value;
+            throw new ModJsonException($"{ModJson.Where(value, File)}: expected a finite number");
+        }
+
+        internal static bool TryMarkerNumber(string name, string prefix, out int number)
+        {
+            number = 0;
+            if (!name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return false;
+            string rest = name.Substring(prefix.Length).TrimStart('_', ' ', '.', '-');
+            return int.TryParse(rest, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out number);
+        }
+
         static void Read(ModInfo mod)
         {
             var token = ModJson.Read(mod.Source, File);
@@ -188,7 +202,7 @@ namespace GoF2Remake.Modding
                 if (ModJson.Get(o, "visitorGlowColor") is JToken vg)
                 {
                     if (!(vg is JArray va) || va.Count != 3) throw new ModJsonException($"{where}: \"visitorGlowColor\" must be [r, g, b] (0..1)");
-                    d.visitorGlowColor = new Color((float)va[0], (float)va[1], (float)va[2]);
+                    d.visitorGlowColor = new Color(Coordinate(va[0]), Coordinate(va[1]), Coordinate(va[2]));
                 }
                 if (ModJson.Get(o, "lights") is JToken lt)
                 {
@@ -196,15 +210,15 @@ namespace GoF2Remake.Modding
                     else if (lt.Type == JTokenType.Integer || lt.Type == JTokenType.Float) d.lights = Mathf.Max(0f, (float)lt);
                     else throw new ModJsonException($"{where}: \"lights\" must be true / false or an intensity factor");
                 }
-                if (ModJson.Get(o, "dockZone") is JArray dz && dz.Count == 3) d.dockZone = new Vector3((float)dz[0], (float)dz[1], (float)dz[2]);
-                if (ModJson.Get(o, "gateSpan") is JArray gs && gs.Count == 2) d.gateSpan = new Vector2((float)gs[0], (float)gs[1]);
-                if (ModJson.Get(o, "ambient") is JArray am && am.Count == 3) d.ambient = new Color((float)am[0], (float)am[1], (float)am[2]);
-                if (ModJson.Get(o, "fog") is JArray fg && fg.Count == 4) { d.fogColor = new Color((float)fg[0], (float)fg[1], (float)fg[2]); d.fogEnd = (float)fg[3]; }
+                if (ModJson.Get(o, "dockZone") is JArray dz && dz.Count == 3) d.dockZone = new Vector3(Coordinate(dz[0]), Coordinate(dz[1]), Coordinate(dz[2]));
+                if (ModJson.Get(o, "gateSpan") is JArray gs && gs.Count == 2) d.gateSpan = new Vector2(Coordinate(gs[0]), Coordinate(gs[1]));
+                if (ModJson.Get(o, "ambient") is JArray am && am.Count == 3) d.ambient = new Color(Coordinate(am[0]), Coordinate(am[1]), Coordinate(am[2]));
+                if (ModJson.Get(o, "fog") is JArray fg && fg.Count == 4) { d.fogColor = new Color(Coordinate(fg[0]), Coordinate(fg[1]), Coordinate(fg[2])); d.fogEnd = Coordinate(fg[3]); }
                 if (ModJson.Get(o, "markers") is JObject mk)
                     foreach (var prop in mk.Properties())
                     {
                         if (!(prop.Value is JArray a) || a.Count != 3) throw new ModJsonException($"{ModJson.Where(prop, File)}: a marker is [x, y, z] (metres)");
-                        d.markers[prop.Name.Trim()] = new Vector3((float)a[0], (float)a[1], (float)a[2]);
+                        d.markers[prop.Name.Trim()] = new Vector3(Coordinate(a[0]), Coordinate(a[1]), Coordinate(a[2]));
                     }
                 if (ModJson.Get(o, "materials") is JArray mats)
                     foreach (var m in mats) d.materials.Add(JsonUtility.FromJson<CustomShipMaterial>(m.ToString()));
@@ -221,7 +235,7 @@ namespace GoF2Remake.Modding
                             if (em?.Any == true) kept.Add(em);
                             else Warn(mod, $"{ModJson.Where(e, File)}: an emitter needs a \"texture\" and a \"life\" (left out)");
                         }
-                        d.particles.Add((new Vector3((float)at[0], (float)at[1], (float)at[2]), kept));
+                        d.particles.Add((new Vector3(Coordinate(at[0]), Coordinate(at[1]), Coordinate(at[2])), kept));
                     }
                 if (defs.ContainsKey(d.key)) throw new ModJsonException($"{where}: the id \"{id}\" is used twice");
                 defs[d.key] = d;
@@ -299,10 +313,8 @@ namespace GoF2Remake.Modding
                 var p = root.transform.InverseTransformPoint(t.position);
                 if (!marks.ContainsKey(n)) marks[n] = p;
                 foreach (string prefix in new[] { "parked", "visitor", "route" })
-                    if (n.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                    if (TryMarkerNumber(n, prefix, out int k))
                     {
-                        string rest = n.Substring(prefix.Length).TrimStart('_', ' ', '.', '-');
-                        int.TryParse(new string(rest.TakeWhile(char.IsDigit).ToArray()), out int k);
                         numbered.Add((prefix, k, p));
                     }
             }
@@ -311,10 +323,8 @@ namespace GoF2Remake.Modding
             {
                 marks[kv.Key] = kv.Value;
                 foreach (string prefix in new[] { "parked", "visitor", "route" })
-                    if (kv.Key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                    if (TryMarkerNumber(kv.Key, prefix, out int k))
                     {
-                        string rest = kv.Key.Substring(prefix.Length).TrimStart('_', ' ', '.', '-');
-                        int.TryParse(new string(rest.TakeWhile(char.IsDigit).ToArray()), out int k);
                         numbered.RemoveAll(x => x.name == prefix && x.n == k);
                         numbered.Add((prefix, k, kv.Value));
                     }

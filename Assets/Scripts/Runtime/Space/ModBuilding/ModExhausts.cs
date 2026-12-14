@@ -570,16 +570,7 @@ namespace GoF2Remake.Modding
                 if (missing) return null;
             }
 
-            // The model's own exhaust out of sight.
-            foreach (var r in glow.GetComponentsInChildren<Renderer>(true))
-                if (!InHolder(r.transform) && !IsJet(r.transform)) r.forceRenderingOff = true;
-            foreach (var fx in model.GetComponentsInChildren<EngineFx>(true))
-                if (!InHolder(fx.transform)) fx.enabled = false;
-            foreach (var f in model.GetComponentsInChildren<EngineFlame>(true))
-                if (!InHolder(f.transform)) f.suppressed = true;
-
             // The holder: under the glow part, aligned with the ship's root (the mounts are in the root's frame).
-            foreach (Transform old in glow.transform) if (old.name == HolderName) UnityEngine.Object.Destroy(old.gameObject);
             var holder = new GameObject(HolderName);
             holder.transform.SetParent(glow.transform, false);
             holder.transform.SetPositionAndRotation(model.transform.position, model.transform.rotation);
@@ -596,13 +587,30 @@ namespace GoF2Remake.Modding
             // Sized by the nozzle's mean radius against the style's, x the player's size; its outline gives the cross-section.
             float Scale(WeaponMount m) => Mathf.Clamp(shapeOf[m].Mean / style.nozzle, 0.1f, 6f) * size;
             Vector2 Centre(WeaponMount m) => new Vector2(shapeOf[m].centreX, shapeOf[m].centreY);
+            void HideOriginals()
+            {
+                foreach (Transform old in glow.transform)
+                    if (old != holder.transform && old.name == HolderName) UnityEngine.Object.Destroy(old.gameObject);
+                // The model's own exhaust out of sight.
+                foreach (var r in glow.GetComponentsInChildren<Renderer>(true))
+                    if (!InHolder(r.transform) && !IsJet(r.transform)) r.forceRenderingOff = true;
+                foreach (var fx in model.GetComponentsInChildren<EngineFx>(true))
+                    if (!InHolder(fx.transform)) fx.enabled = false;
+                foreach (var f in model.GetComponentsInChildren<EngineFlame>(true))
+                    if (!InHolder(f.transform)) f.suppressed = true;
+            }
             if (!style.IsFlame)
             {
                 // GoF3's own colours, not the ship's nozzle colours: it looks the same on every ship unless the build picks
                 // others. As long for the ship as on GoF3's own hulls (EngineLength).
                 float length = EngineLength(model, shapes);
-                EngineFx.Create(holder, holder, style.fx, exhausts, style.mod, style.Key, Scale, main, second, Centre,
-                                m => shapeOf[m].Normalized(), m => length);
+                if (EngineFx.Create(holder, holder, style.fx, exhausts, style.mod, style.Key, Scale, main, second, Centre,
+                                m => shapeOf[m].Normalized(), m => length) == null)
+                {
+                    UnityEngine.Object.Destroy(holder);
+                    return null;
+                }
+                HideOriginals();
                 return holder;
             }
             var flame = holder.AddComponent<EngineFlame>();
@@ -629,6 +637,7 @@ namespace GoF2Remake.Modding
                 Warp(go, holder.transform, nozzle, turn, shapeOf[m].Normalized(), flame.ownedMeshes);
                 if (main.HasValue || second.HasValue) Recolour(member, go, main, second);
             }
+            HideOriginals();
             flame.boostOverride = !OwnShip(ship, style);
             return holder;
         }

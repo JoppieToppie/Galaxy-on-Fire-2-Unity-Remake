@@ -34,6 +34,21 @@ using UnityEngine;
 
 namespace GoF2Remake.Modding
 {
+    internal sealed class FollowedParts : MonoBehaviour
+    {
+        public readonly List<(Transform part, Transform node)> parts = new List<(Transform, Transform)>();
+
+        void OnDestroy()
+        {
+            foreach (var (part, _) in parts)
+                if (part != null)
+                {
+                    if (Application.isPlaying) Destroy(part.gameObject);
+                    else DestroyImmediate(part.gameObject);
+                }
+        }
+    }
+
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static class ModHardpoints
     {
@@ -297,13 +312,19 @@ namespace GoF2Remake.Modding
                     // "follow": onto a node of the hull, keeping its place, so it rides that part's animation (the Forsaken's
                     // gun platforms sliding out as its weapons deploy)
                     if (!string.IsNullOrEmpty(mounts[i].follow) && Find(shipModel, n => n == mounts[i].follow.ToLowerInvariant()) is Transform node)
-                        holder.SetParent(node, true);
+                    {
+                        var owner = root.GetComponent<FollowedParts>() ?? root.AddComponent<FollowedParts>();
+                        owner.parts.Add((holder, node));
+                    }
                 }
             }
             if (root != null)
             {
                 Layered(root, shipModel.gameObject.layer);
                 Colour(root, kit, shown ?? ModShipKits.PlayerBuild(ship));
+                var followed = root.GetComponent<FollowedParts>();
+                if (followed != null)
+                    foreach (var (part, node) in followed.parts) part.SetParent(node, true);
             }
             return root;
         }
@@ -443,7 +464,23 @@ namespace GoF2Remake.Modding
                 var turrets = Flight.PlayerTurret.TurretItems(db, equipment);
                 for (int i = 0; i < turrets.Count && i < mounts.Count; i++)
                     if (turrets[i] >= 0 && mounts[i].builtIn && mounts[i].upsideDown)
-                        Add(ModShips.PartTemplate(kit, kit.hardpoints.turret), Flight.WeaponSystem.MountToLocal(mounts[i]), Quaternion.Euler(0f, 0f, 180f));
+                    {
+                        var turret = ModShips.PartTemplate(kit, kit.hardpoints.turret);
+                        var at = Flight.WeaponSystem.MountToLocal(mounts[i]);
+                        var turn = Quaternion.Euler(0f, 0f, 180f);
+                        Add(turret, at, turn);
+                        if (turret == null) continue;
+                        var pivot = Find(turret.transform, n => n == "pivot");
+                        var gun = pivot != null ? Find(pivot, n => n.Contains("gun")) : null;
+                        if (gun == null) continue;
+                        string file = ModelFile(kit, "turret", db.Item(turrets[i]));
+                        var weapon = file != null ? ModShips.PartTemplate(kit, file) : null;
+                        if (weapon == null) continue;
+                        var muzzle = MuzzleOf(gun) ?? MuzzleOf(turret.transform);
+                        var end = MuzzleOf(weapon.transform);
+                        Vector3 offset = muzzle != null && end != null ? Local(turret, muzzle) - Local(weapon, end) : Local(turret, gun);
+                        Add(weapon, at + turn * (KitTurn(kit) * (offset * kit.scale)), turn);
+                    }
             }
             return low;
         }

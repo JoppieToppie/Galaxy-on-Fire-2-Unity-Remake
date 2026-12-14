@@ -111,7 +111,7 @@ namespace GoF2Remake.Modding
         void LateUpdate()
         {
             if (!ready) Setup();
-            bool pilot = flame != null && flame.Pilot && !inStation;
+            bool pilot = !inStation && (flame != null ? flame.Pilot : GetComponentInParent<ShipController>()?.Model != null);
             bool on = pilot && Headlights.On;
             var r = flares.GetComponent<Renderer>();
             if (r.enabled != on) r.enabled = on;

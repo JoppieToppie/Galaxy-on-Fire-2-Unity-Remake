@@ -86,12 +86,13 @@ namespace GoF2Remake.Modding
             if (nextBurst >= 0f)
             {
                 nextBurst -= dt;
-                if (nextBurst <= 0f)
+                for (int burst = 0; burst < 4 && nextBurst <= 0f; burst++)
                 {
-                    n = em.burstCount != null && em.burstCount.Length > 0
+                    n += em.burstCount != null && em.burstCount.Length > 0
                         ? Random.Range(em.burstCount[0], (em.burstCount.Length > 1 ? em.burstCount[1] : em.burstCount[0]) + 1) : 20;
-                    nextBurst = Mathf.Max(0.05f, Range(em.burstEvery));
+                    nextBurst += Mathf.Max(0.05f, Range(em.burstEvery));
                 }
+                nextBurst = Mathf.Max(0f, nextBurst);
             }
             else
             {

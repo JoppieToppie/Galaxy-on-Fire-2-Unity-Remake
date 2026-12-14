@@ -97,6 +97,7 @@ namespace GoF2Remake.Modding
                 }
             }
             int started = revision;
+            loading = files.Count;
             foreach (var kv in files)
             {
                 string key = kv.Key;
@@ -135,7 +136,6 @@ namespace GoF2Remake.Modding
 
         static async void Load(ModInfo mod, string file, string key, int started)
         {
-            loading++;
             string name = key.Substring(key.LastIndexOf('/') + 1);
             bool normal = name.IndexOf("_normal", StringComparison.OrdinalIgnoreCase) >= 0;   // the game's normal maps (Android layout)
             bool linear = normal || name.IndexOf("_metallic", StringComparison.OrdinalIgnoreCase) >= 0;
@@ -241,7 +241,7 @@ namespace GoF2Remake.Modding
 
         static Material CopyFor(Material m, string scope)
         {
-            if (m == null || made.Contains(m)) return null;   // already a copy (Apply again on the same object)
+            if (loading != 0 || m == null || made.Contains(m)) return null;   // already a copy (Apply again on the same object)
             // Objects without their own (nor their ship's or model's) share copies.
             string key = scope != null && (scopes.Contains(scope) || ShipScope(scope) != null || scopes.Contains(ModelScope(scope))) ? scope : "";
             if (copies.TryGetValue((key, m), out var copy)) return copy;
@@ -255,7 +255,7 @@ namespace GoF2Remake.Modding
                 copy.SetTexture(slot, mod);
             }
             if (copy != null) made.Add(copy);
-            if (copy != null || loading == 0) copies[(key, m)] = copy;   // "none" only once everything has loaded
+            copies[(key, m)] = copy;
             return copy;
         }
     }
