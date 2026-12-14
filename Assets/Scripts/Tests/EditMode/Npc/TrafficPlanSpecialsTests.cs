@@ -369,7 +369,7 @@ namespace GoF2Remake.Tests
         public void PirateBaseOutpostAndGuards(float difficulty, int guards)
         {
             // station 33 (base 1): the outpost at (50000, 200000, -100000) +-10000, asleep, crate Thermic o5 x1, guards
-            // int((d - 0.5) * 5 + 5), asleep, at the table + (+-nextInt(20000) + 10000) per axis.
+            // int((d - 0.5) * 5 + 5), asleep, at the outpost + (+-nextInt(20000) + 10000) per axis.
             InFreePlay(4);
             Session.Difficulty = difficulty;
             var table = new Vector3(50000, 200000, -100000);
@@ -392,7 +392,8 @@ namespace GoF2Remake.Tests
                 {
                     Assert.IsTrue(x.asleep && x.guard);
                     Assert.AreEqual(Standing.Pirate, x.race);
-                    var o = x.position - table;
+                    var o = x.position - outpost.position;
+                    Assert.GreaterOrEqual(o.magnitude, outpost.hitRadius + 1000f - 0.05f);
                     Assert.That(o.x > -10001 && o.x < 30000 && o.y > -10001 && o.y < 30000 && o.z > -10001 && o.z < 30000, o.ToString());
                 }
             });

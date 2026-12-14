@@ -134,7 +134,7 @@ namespace GoF2Remake.Flight
             if (manualFrame != Time.frameCount)
             {
                 PlayerTurret.On(gameObject, manualCache);   // refilled in place: no allocation
-                manualCache.RemoveAll(t => t.IsAuto);
+                manualCache.RemoveAll(t => t.IsAuto || t.Gunnered || t.Wrecked);
                 manualFrame = Time.frameCount;
             }
             return manualCache;
@@ -299,6 +299,7 @@ namespace GoF2Remake.Flight
         /// The mode's name carries the turret's number when there are several.</summary>
         void EnterTurret(int index, bool announce)
         {
+            if (GetComponent<WeaponSystem>()?.SteeringMissile == true) { Set(Base, false); return; }
             turretIndex = index;
             Current = Mode.Turret;
             var t = CurrentTurret;

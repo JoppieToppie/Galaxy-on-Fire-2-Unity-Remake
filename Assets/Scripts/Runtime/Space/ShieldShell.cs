@@ -44,7 +44,7 @@ namespace GoF2Remake.Flight
         }
 
         /// <summary>Whether it is still to come or showing.</summary>
-        public bool Alive => shell != null && ageS < Mathf.Max(0f, spec.delay) + Mathf.Max(0.05f, spec.seconds);
+        public bool Alive => shell != null && LifeAt(spec, ageS) < 1f;
 
         /// <summary>The particle's relative time at 'ageS' seconds after the overcharge started (negative before its delay).</summary>
         public static float LifeAt(CustomOvercharge spec, float ageS) => (ageS - Mathf.Max(0f, spec.delay)) / Mathf.Max(0.05f, spec.seconds);

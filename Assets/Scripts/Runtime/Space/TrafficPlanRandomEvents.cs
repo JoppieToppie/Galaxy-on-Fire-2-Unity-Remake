@@ -202,6 +202,7 @@ namespace GoF2Remake.Flight
                     // Deep Science's survey ship (a Terran freighter, named), two Terran escorts; the Void keep coming while it
                     // holds (TrafficRandomEvents, every RandomEvents.WaveSeconds).
                     var ship = Freighter(0, centre);
+                    ship.race = 0; ship.ship = 15;
                     ship.name = Localization.Extra("re_scienceShip", "Deep Science Survey");
                     ship.hitpoints = NpcTables.Hull(1, ship.ship) * 3;
                     Helpers(2, 0, centre);

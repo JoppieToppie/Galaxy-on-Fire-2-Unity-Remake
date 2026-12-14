@@ -36,12 +36,12 @@ namespace GoF2Remake.Flight
         public SpawnSpec spec;
         public List<ItemStack> cargo;
         /// <summary>The proxies (NetworkObject ids) of spec.capitalHost / battleFoe / routeAround, 0 = none.</summary>
-        public ulong hostRef, foeRef, aroundRef;
+        public ulong hostRef, foeRef, aroundRef, escortRef;
         /// <summary>A capital ship's own state (World.CapitalShip): the fighters it launched, whether it was provoked.</summary>
         public int capitalLaunched;
         public bool capitalProvoked;
 
-        const byte Version = 3;
+        const byte Version = 4;
 
         public string Encode()
         {
@@ -60,6 +60,7 @@ namespace GoF2Remake.Flight
             w.VarULong(hostRef);
             w.VarULong(foeRef);
             w.VarULong(aroundRef);
+            w.VarULong(escortRef);
             w.VarInt(capitalLaunched);
             w.Bool(capitalProvoked);
             if (cargo != null) Stacks(w, cargo);
@@ -96,6 +97,7 @@ namespace GoF2Remake.Flight
             p.hostRef = r.VarULong();
             p.foeRef = r.VarULong();
             p.aroundRef = r.VarULong();
+            if (version >= 4) p.escortRef = r.VarULong();
             p.capitalLaunched = r.VarInt();
             p.capitalProvoked = r.Bool();
             if ((flags & 16) != 0) p.cargo = ReadStacks(r);
@@ -195,6 +197,7 @@ namespace GoF2Remake.Flight
             w.Float(s.ballisticResistance);
             w.VarInt(s.randomEvent);   // (version 3: Data.RandomEvents)
             w.VarInt(s.eventSide);
+            V3(w, s.escortOffset);
             if (s.route != null)
             {
                 int n = Math.Min(s.route.points.Count, MaxRoutePoints);
@@ -265,6 +268,7 @@ namespace GoF2Remake.Flight
                 s.randomEvent = r.VarInt();
                 s.eventSide = r.VarInt();
             }
+            if (version >= 4) s.escortOffset = V3(r);
             if (Bit(18))
             {
                 int n = r.Count(MaxRoutePoints);

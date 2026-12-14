@@ -76,7 +76,7 @@ namespace GoF2Remake.Flight
             if (fraction < 0f) { s = State.Fresh; return e; }
             if (s.last < 0f) { s.last = fraction; s.broken = fraction <= 0f; return e; }
             if (fraction <= 0f && !s.broken) { s.broken = true; s.breakLeftMs = Mathf.Max(1f, spec.breakMs); s.flash = 0f; e = Event.Broke; }
-            else if (fraction > 0f && s.broken) { s.broken = false; s.restoreAgeMs = 0f; e = Event.Restored; }
+            else if (fraction > 0f && s.broken) { s.broken = false; s.breakLeftMs = 0f; s.restoreAgeMs = 0f; e = Event.Restored; }
             else if (fraction > 0f && fraction < s.last - 1e-4f) { s.flash = 1f; e = Event.Hit; }
             s.last = fraction;
             return e;
@@ -216,8 +216,8 @@ namespace GoF2Remake.Flight
 
         void Drop()
         {
-            if (bubble != null) Destroy(bubble);
-            foreach (var r in shell) if (r != null) Destroy(r.gameObject);
+            if (bubble != null) { bubble.SetActive(false); Destroy(bubble); }
+            foreach (var r in shell) if (r != null) { r.gameObject.SetActive(false); Destroy(r.gameObject); }
             shell.Clear();
             if (material != null) Destroy(material);
             bubble = null; material = null; bubbleRenderer = null;

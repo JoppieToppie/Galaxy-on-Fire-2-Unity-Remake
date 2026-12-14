@@ -52,8 +52,8 @@ namespace GoF2Remake.Flight
         {
             if (!ShipUnsettled) { StartHyperJump(planet); return; }
             SetAutopilot(null);
-            SetFastForward(false);
             Extender?.Cancel();
+            SetFastForward(false);
             HyperSettling = planet;
             settleMs = settleSteadyMs = 0f;
             settleSpeed = ship.SpeedMetersPerSecond;
@@ -107,8 +107,8 @@ namespace GoF2Remake.Flight
         {
             var level = FindAnyObjectByType<SpaceLevel>();
             SetAutopilot(null);
-            SetFastForward(false);
             Extender?.Cancel();   // a running slow-down would stretch the 8 s (TimeExtender: it carries on through the other jumps)
+            SetFastForward(false);
             jumpTarget = planet;
             Jumping = true;
             hyperDriven = true;

@@ -1025,7 +1025,7 @@ namespace GoF2Remake.World
             {
                 if (!Hp.empDisabled)
                 {
-                    float step = (Spec.speed > 0f ? Spec.speed : NpcTables.FreighterSpeed) * slow.SpeedFactor * dtMs * M;
+                    float step = (Spec.speed > 0f ? Spec.speed : NpcTables.FreighterSpeed) * (Target.Controlled ? 0f : slow.SpeedFactor) * dtMs * M;
                     if (Modding.ModAdvancedEconomy.IsFreightTag(Spec.eventTag) && Spec.route?.points.Count > 0)
                     {
                         Vector3 end = ToUnity(Spec.route.points[0]);
@@ -1072,7 +1072,7 @@ namespace GoF2Remake.World
         /// <summary>PlayerFighter::update 0xf3138: the EMP spark systems emit while the ship is disabled.</summary>
         void UpdateSparks()
         {
-            bool on = Hp.empDisabled || slow.Active;   // remake: an EMP device's slow sparks too
+            bool on = Hp.empDisabled || Target.Controlled || slow.Active;   // remake: an EMP device's slow sparks too
             if (on && sparks == null) sparks = new EmpSparks(transform);
             sparks?.SetEmitting(on);
         }

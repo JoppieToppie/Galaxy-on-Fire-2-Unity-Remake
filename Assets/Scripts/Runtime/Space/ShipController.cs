@@ -384,8 +384,13 @@ namespace GoF2Remake.Flight
             return false;
         }
 
+        static Vector3 AutopilotDirection(Vector3 forward, Vector3 right, Vector3 to) =>
+            Vector3.Dot(forward, to) < -0.9999f ? (to + right * 0.02f).normalized : to;
+
         void Update()
         {
+            ManeuverSlide = Vector3.zero;
+            StrafeSlide = Vector3.zero;
             UpdateEngineParts();
             // Remake: a boost shakes off the homing missiles locked on this ship (Gun, Target.boosting).
             if (selfTarget == null)
@@ -462,8 +467,6 @@ namespace GoF2Remake.Flight
             Model.ChorusFlight = ChorusFlightActive;
             if (useBuiltInInput && !inputLocked) ReadDodgeInput();
             if (Maneuver.Active && (inputLocked || steeringLocked)) Maneuver.Cancel();
-            ManeuverSlide = Vector3.zero;
-            StrafeSlide = Vector3.zero;
             if (Maneuver.Active)
             {
                 // PlayerEgo::updateManeuver instead of handleShip (also over the autopilot's steering).
@@ -545,6 +548,7 @@ namespace GoF2Remake.Flight
                 // world up (the ship levels out, no roll).
                 float turn = Mathf.Min(stats.handling / 100f + 0.2f * stats.handlingUpgrades + 2.7f, 4f) * Model.TurnScale;   // remake debug: a heavy hull turns slower
                 var to = (autopilotTarget() - transform.position).normalized;
+                to = AutopilotDirection(transform.forward, transform.right, to);
                 // Remake: without the original's (int): at 30 fps it rounds off under 1 %, at 261 fps up to 10 % a frame, a
                 // wobble on the autopilot (Discord report, 2026-10-18).
                 var dir = (transform.forward + (to - transform.forward) * (dtMs * turn / 4096f)).normalized;

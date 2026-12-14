@@ -403,7 +403,7 @@ namespace GoF2Remake.Multiplayer
                 wingman = ship.IsWingman,
                 spec = sp,
                 cargo = new List<ItemStack>(),
-                hostRef = RefOf(sp.capitalHost), foeRef = RefOf(sp.battleFoe), aroundRef = RefOf(sp.routeAround),
+                hostRef = RefOf(sp.capitalHost), foeRef = RefOf(sp.battleFoe), aroundRef = RefOf(sp.routeAround), escortRef = RefOf(sp.escortLeader),
             };
             foreach (var c in ship.CargoList) p.cargo.Add(new ItemStack(c.item, c.amount));
             var capital = ship.GetComponent<CapitalShip>();

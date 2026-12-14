@@ -352,7 +352,7 @@ namespace GoF2Remake.Flight
             }
             // Late-campaign Specter raids (100 < campaign < 0x91): (campaign / 144 * 15 + 5) % (x2 Extreme), 2-4 (x2).
             int specters = 0;
-            if (population > 0f && story && cm > 100 && cm < 0x91)
+            if (!informer && population > 0f && story && cm > 100 && cm < 0x91)
             {
                 int p = (int)(cm / 144f * 15f + 5f) << (hardcore ? 1 : 0);
                 if (Random.Range(0, 100) < p) specters = (Random.Range(0, 3) + 2) << (hardcore ? 1 : 0);
@@ -368,7 +368,7 @@ namespace GoF2Remake.Flight
             if (story && system.index == 27 && cm < 0x9e) { local = jumpers = freighters = raiders = 0; raidersOn = terran = vossk = false; }
             // Remake (CapitalShips): now and then a fleet battle (a Terran and a Vossk capital ship with their wings) instead of
             // the single capital ship special.
-            bool fleetBattle = !Modding.ModNpcFactionWar.Enabled && population > 0f && FleetBattleHere(db, station, system, sysRace, baseSystem, story);
+            bool fleetBattle = !informer && !Modding.ModNpcFactionWar.Enabled && population > 0f && FleetBattleHere(db, station, system, sysRace, baseSystem, story);
             if (fleetBattle) terran = vossk = false;
             // Remake mods (Modding.ModCapitalShips): a mod's capital ship of the system's race in the special's place (Terran /
             // Vossk at the "Mod ships in traffic" chance), or in a Nivelian / Midorian system, which has none, at the same 30 %.

@@ -36,6 +36,7 @@ namespace GoF2Remake.Flight
         NpcShip[] ships;   // the slot's ship when this game runs it, null for another game's (Target.NetShips)
         Transform[] beams;
         float[] acc, sendMs;
+        readonly System.Collections.Generic.Dictionary<Target, float> fractions = new System.Collections.Generic.Dictionary<Target, float>();
         float retargetMs;
         Target player;      // the beam's owner: the player's ship, or the crew ship carrying it
         Hitpoints playerHp; // the owner's pools (the transfusion fills its shield)
@@ -117,12 +118,15 @@ namespace GoF2Remake.Flight
         /// <summary>The local player's ship in a slot (a crew beam's): healed here, not through the network.</summary>
         static bool Local(Target t, NpcShip s) => s == null && t != null && t.isPlayer;
 
+        static bool Drainable(Target t, NpcShip s) => t != null && t.Alive && !t.cloaked && !t.invulnerable &&
+            !t.phased && !t.playerProof && !t.untargetable && t.hostileToPlayer && (s == null || !s.RadarHidden && s.Hp.vulnerable);
+
         bool Candidate(NpcShip s)
         {
             if (s == null || s == crew || s.Gone || s.Current != NpcShip.State.Fly || s.Asleep || !s.Target.Alive) return false;
             if ((s.transform.position - transform.position).magnitude / M >= rangeUnits) return false;
             if (transfusion)
-                return s.Target.hostileToPlayer && !s.Target.untargetable && playerHp != null && playerHp.maxShield > 0
+                return Drainable(s.Target, s) && playerHp != null && playerHp.maxShield > 0
                        && playerHp.shield < playerHp.maxShield;
             return s.Target.friendToPlayer && s.Hp.hull < s.Hp.maxHull;
         }
@@ -137,7 +141,7 @@ namespace GoF2Remake.Flight
             if (t == null || !t.isActiveAndEnabled || t.isPlayer || !t.Alive || t.untargetable) return false;
             if ((t.transform.position - transform.position).magnitude / M >= rangeUnits) return false;
             if (transfusion)
-                return t.hostileToPlayer && !t.playerProof && !t.phased && t.RemoteDamage != null && playerHp != null
+                return Drainable(t, null) && t.RemoteDamage != null && playerHp != null
                        && playerHp.maxShield > 0 && playerHp.shield < playerHp.maxShield;
             return t.friendToPlayer && t.RemoteHeal != null && t.hp < t.maxHp;
         }
@@ -156,17 +160,27 @@ namespace GoF2Remake.Flight
             int worst = -1;
             for (int i = 0; i < slots.Length; i++)
                 if (Hull(slots[i], ships[i]) > hull && (worst < 0 || Hull(slots[i], ships[i]) > Hull(slots[worst], ships[worst]))) worst = i;
-            if (worst >= 0) { slots[worst] = t; ships[worst] = s; }
+            if (worst >= 0) { ReleaseSlot(worst); slots[worst] = t; ships[worst] = s; }
+        }
+
+        void ReleaseSlot(int i)
+        {
+            var t = slots[i];
+            if (t != null && t.Alive && ships[i] == null && !Local(t, null) && (!transfusion || Drainable(t, null))) Send(i, true);
+            slots[i] = null;
+            ships[i] = null;
+            acc[i] = sendMs[i] = 0f;
         }
 
         void Retarget()
         {
+            fractions.Clear();
             for (int i = 0; i < slots.Length; i++)
             {
-                // points still owed to another game's ship that leaves the slot go now
-                if (slots[i] != null && ships[i] == null && !Local(slots[i], null)) Send(i, true);
-                slots[i] = null;
-                ships[i] = null;
+                var old = slots[i];
+                float fraction = acc[i] - Mathf.Floor(acc[i]);
+                ReleaseSlot(i);
+                if (old != null) fractions[old] = fraction;
             }
             if (traffic == null || !Working) return;
             // a crew pilot's repair beam: the player's ship is a friendly ship to mend too
@@ -175,6 +189,8 @@ namespace GoF2Remake.Flight
                 && (p.transform.position - transform.position).magnitude / M < rangeUnits) Offer(p, null);
             foreach (var s in traffic.Ships) if (Candidate(s)) Offer(s.Target, s);
             foreach (var t in Target.NetShips) if (RemoteCandidate(t)) Offer(t, null);   // empty in single player
+            for (int i = 0; i < slots.Length; i++)
+                if (slots[i] != null && fractions.TryGetValue(slots[i], out float remainder)) acc[i] = remainder;
         }
 
         /// <summary>Another game's ship: the whole points gathered go to its owner, batched every RemoteSendMs ('now': at
@@ -202,10 +218,10 @@ namespace GoF2Remake.Flight
             {
                 var t = slots[i];
                 var s = ships[i];
-                if (t != null && (!Working || !t.Alive || (s != null ? s.Gone || s.Current != NpcShip.State.Fly : !t.isActiveAndEnabled)))
+                if (t == null || !Working || !t.Alive || transfusion && !Drainable(t, s) || (s != null ? s.Gone || s.Current != NpcShip.State.Fly : !t.isActiveAndEnabled))
                 {
-                    slots[i] = t = null;
-                    ships[i] = s = null;
+                    ReleaseSlot(i);
+                    t = null; s = null;
                 }
                 var beam = beams[i];
                 if (t == null) { if (beam != null && beam.gameObject.activeSelf) beam.gameObject.SetActive(false); continue; }
@@ -221,14 +237,22 @@ namespace GoF2Remake.Flight
                     if (playerHp != null && playerHp.shield < playerHp.maxShield)
                     {
                         acc[i] += amount;
-                        if (s == null) Send(i, false);
+                        float drained = 0f;
+                        if (s == null)
+                        {
+                            // The remote damage callback has no acknowledgement of applied points.
+                            Send(i, false);
+                            drained = amount;
+                        }
                         else while (acc[i] >= 1f && s.Target.Alive)
                         {
                             acc[i] -= 1f;
+                            float before = s.Hp.Combined;
                             s.Target.Damage(1f, crew != null);
+                            drained += Mathf.Clamp(before - Mathf.Max(0f, s.Hp.Combined), 0f, 1f);
                             if (crew != null && !s.Target.Alive) crew.CrewBeamKill();   // their kill, as a gun's
                         }
-                        playerHp.shield = Mathf.Min(playerHp.maxShield, playerHp.shield + amount);
+                        playerHp.shield = Mathf.Min(playerHp.maxShield, playerHp.shield + drained);
                     }
                 }
                 else

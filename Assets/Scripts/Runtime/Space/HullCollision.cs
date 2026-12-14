@@ -62,6 +62,28 @@ namespace GoF2Remake.Flight
         }
         static readonly List<Renderer> lowLods = new List<Renderer>();
         static SphereCollider avoidanceProbe;
+
+        static void EnsureProbe()
+        {
+            if (avoidanceProbe == null)
+            {
+                var go = new GameObject("NPC hull avoidance probe") { hideFlags = HideFlags.HideAndDontSave, layer = ProbeLayer };
+                avoidanceProbe = go.AddComponent<SphereCollider>();
+                avoidanceProbe.isTrigger = true;
+            }
+        }
+
+        internal static bool SphereContact(Collider collider, Vector3 centre, float radius, out Vector3 surface)
+        {
+            EnsureProbe();
+            avoidanceProbe.radius = radius;
+            surface = default;
+            if (!Physics.ComputePenetration(avoidanceProbe, centre, Quaternion.identity, collider,
+                collider.transform.position, collider.transform.rotation, out var away, out float depth)) return false;
+            surface = centre - away * (radius - depth);
+            return true;
+        }
+
         static int syncedFrame = -1;
 
         // The last sweep in 'hits' (ShotSweep): a shot asks twice along the same path, CastScenery for the station and
@@ -480,12 +502,7 @@ namespace GoF2Remake.Flight
             var body = obstacle != null ? obstacle.hull : null;
             if (body == null || !body.NavigationActive) return false;
             Sync();
-            if (avoidanceProbe == null)
-            {
-                var go = new GameObject("NPC hull avoidance probe") { hideFlags = HideFlags.HideAndDontSave, layer = ProbeLayer };
-                avoidanceProbe = go.AddComponent<SphereCollider>();
-                avoidanceProbe.isTrigger = true;
-            }
+            EnsureProbe();
             avoidanceProbe.radius = Mathf.Max(0.1f, clearance);
             float deepest = 0f;
             foreach (var c in body.colliders)

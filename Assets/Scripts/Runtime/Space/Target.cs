@@ -242,7 +242,9 @@ namespace GoF2Remake.Flight
         [NonSerialized] public float jammedUntil = -1f;
         /// <summary>Remake (Chorus's Rite of Control letting a ship go): its slow lifted at once (NpcShip's; null = none).</summary>
         [NonSerialized] public Action ClearSlow;
-        public bool Jammed => Time.time < jammedUntil;
+        [NonSerialized] public float controlUntil = -1f;
+        public bool Controlled => Time.time < controlUntil;
+        public bool Jammed => Controlled || Time.time < jammedUntil;
         /// <summary>Remake: a player's ship boosting (ShipController for the local one, NetPlayer for the others): homing
         /// missiles locked on it lose their lock (Gun). NPC ships never set it.</summary>
         [NonSerialized] public bool boosting;
@@ -576,7 +578,7 @@ namespace GoF2Remake.Flight
             float bestD = float.MaxValue;
             foreach (var collider in hull.colliders)
             {
-                if (collider == null || !collider.enabled) continue;
+                if (collider == null || !collider.enabled || !collider.gameObject.activeInHierarchy) continue;
                 Vector3 point;
                 // Physics.ClosestPoint does not support non-convex MeshColliders. Turret lead
                 // can query these on ordinary ship hulls, so use their world AABB as a safe,

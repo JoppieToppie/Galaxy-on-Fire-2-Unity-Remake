@@ -99,12 +99,20 @@ namespace GoF2Remake.Flight
             waiting.Enqueue(i);
         }
 
-        /// <summary>Remake co-op: the leader is on line 'line' (CoopLevelState.radioLine): one this radio hasn't had shows
-        /// now, the lines before it count as shown (on the leader they are over once a later one shows).</summary>
-        public void CatchUp(int line)
+        public int CompletedPrefix
         {
-            if (line < 0 || line >= lines.Count || triggered[line]) return;
-            MarkShown(line);
+            get
+            {
+                int n = 0;
+                while (n < over.Length && over[n]) n++;
+                return n;
+            }
+        }
+
+        // Lines can trigger out of order. Only the leader's explicit completed prefix can retire earlier lines.
+        public void CatchUp(int line, int completed = 0)
+        {
+            if (completed > CompletedPrefix) MarkShown(completed);
             ShowRemote(line);
         }
 
@@ -160,12 +168,12 @@ namespace GoF2Remake.Flight
 
         void Show(int i)
         {
-            Shown?.Invoke(i);
             showing = i;
             showMs = 0f;
             float perLine = StoryTable.UsesAlienFont(lines[i].speaker) ? AlienCharsPerLine : CharsPerLine;
             int n = Mathf.Max(1, Mathf.CeilToInt(Localization.Get(lines[i].text).Length / perLine));
             durationMs = n * LineMs + ExtraMs;
+            Shown?.Invoke(i);
         }
 
         /// <summary>RadioMessage::triggered 0x17c5d8.</summary>

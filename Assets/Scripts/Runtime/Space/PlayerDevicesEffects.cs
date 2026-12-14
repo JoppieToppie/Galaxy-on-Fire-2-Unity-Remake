@@ -60,6 +60,8 @@ namespace GoF2Remake.Flight
             if (thrown != null) Unjam(thrown);
             held = thrown = null;
             if (tethered != null) Tether(null, null);
+            overchargeBubble?.Hide(); overchargeShell?.Hide();
+            overchargeBubble = null; overchargeShell = null; overchargeEntry = null;
             if (self != null) self.Damaged -= OnSelfDamaged;
             if (fxRoot != null) Destroy(fxRoot.gameObject);
             foreach (var b in beamPool) if (b != null) Destroy(b.gameObject);

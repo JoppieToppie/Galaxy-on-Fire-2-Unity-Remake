@@ -1482,6 +1482,7 @@ namespace GoF2Remake.Multiplayer
                 spec.capitalHost = SpecOf(built, p.hostRef);
                 spec.battleFoe = SpecOf(built, p.foeRef);
                 spec.routeAround = SpecOf(built, p.aroundRef);
+                spec.escortLeader = SpecOf(built, p.escortRef);
                 if (spec.capitalHost == null) spec.capitalPart = spec.capitalPart && p.hostRef == 0;   // its host is gone: a ship of its own
                 int before = level.Traffic.Ships.Count;
                 var st = proxy.Status;
@@ -1549,7 +1550,7 @@ namespace GoF2Remake.Multiplayer
         static int Depth(NetProxy p)
         {
             var s = p.Spec;
-            return s == null ? 0 : (s.hostRef != 0 ? 2 : 0) + (s.foeRef != 0 || s.aroundRef != 0 ? 1 : 0);
+            return s == null ? 0 : (s.escortRef != 0 ? 4 : 0) + (s.hostRef != 0 ? 2 : 0) + (s.foeRef != 0 || s.aroundRef != 0 ? 1 : 0);
         }
 
         static SpawnSpec SpecOf(Dictionary<ulong, NpcShip> built, ulong proxyId) =>

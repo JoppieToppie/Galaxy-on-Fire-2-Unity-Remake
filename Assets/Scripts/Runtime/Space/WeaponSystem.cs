@@ -377,6 +377,7 @@ namespace GoF2Remake.Flight
         /// loops and pools gone (a swapped hull kept firing from the previous ship's mounts).</summary>
         public void Rebuild(Database db, int shipIndex, IList<ItemStack> equipment)
         {
+            KillLiberator();
             StopLoops();
             foreach (var r in rigs) if (r.loop != null) Destroy(r.loop);
             rigs.Clear();
@@ -450,6 +451,7 @@ namespace GoF2Remake.Flight
                     // Level::createPlayer: damage = int(attr9 * damageFactor), reload = int(attr11 * fireRate), type-0 items only.
                     gun.damage = (int)(gun.damage * damageFactor * Career.More(Perk.Gunnery));   // remake: the career's Gunnery
                     gun.reloadMs = Mathf.Max(1f, (int)(gun.reloadMs * fireRate * Career.Less(Perk.RapidLoader)));   // ... and Rapid Loader
+                    gun.reloadAcc = gun.reloadMs + 1f;
                 }
                 if (gun.isBeam && item.Attr(Modding.ItemStats.FixedBeamAttr) == 0)
                 {
@@ -476,6 +478,7 @@ namespace GoF2Remake.Flight
                 }
                 rigs.Add(rig);
             }
+            if (!MixedPrimaries()) PrimaryGroup = 0;
             // MGame::OnInitialize: keep the saved selection while that item is mounted, else the first secondary slot.
             int saved = Session.SelectedSecondary;
             SelectedSecondary = rigs.Exists(r => r.gun.isSecondary && r.gun.itemIndex == saved) ? saved
@@ -606,6 +609,13 @@ namespace GoF2Remake.Flight
         /// which primaries the fire button fires: 0 all (the original), 1 the damage guns, 2 the EMP guns. Kept per flight.</summary>
         public int PrimaryGroup { get; private set; }
 
+        bool MixedPrimaries()
+        {
+            bool emp = false, dmg = false;
+            foreach (var r in rigs) if (!r.gun.isSecondary) { if (IsEmpGun(r.gun)) emp = true; else dmg = true; }
+            return emp && dmg;
+        }
+
         /// <summary>Remake: a session bans the gun's item (GameHooks.SessionItemBanned, the server's "banitems").</summary>
         static bool Banned(Gun g) => GameHooks.SessionItemBanned != null && GameHooks.SessionItemBanned(g.itemIndex);
 
@@ -619,9 +629,7 @@ namespace GoF2Remake.Flight
         /// mounted; the HUD names the choice.</summary>
         public void CyclePrimaryGroup()
         {
-            bool emp = false, dmg = false;
-            foreach (var r in rigs) if (!r.gun.isSecondary) { if (IsEmpGun(r.gun)) emp = true; else dmg = true; }
-            if (!emp || !dmg) { PrimaryGroup = 0; return; }
+            if (!MixedPrimaries()) { PrimaryGroup = 0; return; }
             PrimaryGroup = (PrimaryGroup + 1) % 3;
             GetComponent<Navigation>()?.Post(PrimaryGroup == 0 ? Localization.Extra("primaryGroupAll", "Primary weapons: all")
                 : PrimaryGroup == 1 ? Localization.Extra("primaryGroupDamage", "Primary weapons: damage guns")
@@ -757,7 +765,7 @@ namespace GoF2Remake.Flight
                     gun.reloadAcc -= dtMs * (1f - GoF2Remake.Flight.Overheat.DamagedFactor);
                 if (r.loop != null)
                 {
-                    bool firing = primaryHeld && !gun.isSecondary && InGroup(PrimaryGroup, gun) && Sounds(r);
+                    bool firing = fires && !gun.isSecondary && Sounds(r);
                     if (firing)
                     {
                         // Held again while ending: it just carries on.
@@ -1013,14 +1021,7 @@ namespace GoF2Remake.Flight
                     Vector3 candidate;
                     if (body.playerStationOrbit >= 0 || body.orbitalStructureId > 0 || body.orbitalStructureId is -1 or -2)
                     {
-                        // ClosestPoint does not support the non-convex station meshes. The bounds
-                        // only select rays; the contact itself must come from the exact collider.
-                        Vector3 aim = collider.bounds.ClosestPoint(centre) - centre;
-                        if ((aim.sqrMagnitude < 0.001f ||
-                            !collider.Raycast(new Ray(centre, aim.normalized), out var hit, nearest)) &&
-                            !collider.Raycast(new Ray(centre, (collider.bounds.center - centre).normalized), out hit, nearest))
-                            continue;
-                        candidate = hit.point;
+                        if (!HullCollision.SphereContact(collider, centre, radius, out candidate)) continue;
                     }
                     else candidate = collider.ClosestPoint(centre);
                     float distance = Vector3.Distance(centre, candidate);

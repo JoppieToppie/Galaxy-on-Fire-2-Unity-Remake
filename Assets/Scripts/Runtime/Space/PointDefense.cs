@@ -199,7 +199,7 @@ namespace GoF2Remake.Flight
                 bool same = Claimed(key);   // (false: a newer missile flies in its slot)
                 claimed.Remove(key);
                 var (gun, i) = key;
-                if (!same || !gun.IsActive(i)) continue;   // it hit, ran out or was shaken off meanwhile
+                if (!same || !gun.IsActive(i) || gun.bullets[i].lockLost) continue;   // it hit, ran out or was shaken off meanwhile
                 if (gun.Mirror)
                 {
                     var shot = gun.bullets[i];

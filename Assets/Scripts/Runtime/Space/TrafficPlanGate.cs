@@ -97,10 +97,14 @@ namespace GoF2Remake.Flight
             for (int i = 0; i < escorts; i++)
             {
                 float side = (i % 2 == 0 ? 1f : -1f) * (2500f + 1000f * (i / 2));
+                var leader = list[i % freighters];
+                var offset = new Vector3(side, 800f * (i % 3), -3000f - 1000f * (i / 2));
+                var up = Vector3.Cross(ahead, right).normalized;
                 list.Add(new SpawnSpec
                 {
-                    group = NpcGroup.Gate, race = sysRace, ship = NpcTables.RandomFighter(sysRace), position = at + right * side,
-                    escortLeader = list[i % freighters], escortOffset = new Vector3(side, 800f * (i % 3), -3000f - 1000f * (i / 2)),
+                    group = NpcGroup.Gate, race = sysRace, ship = NpcTables.RandomFighter(sysRace),
+                    position = leader.position + right * offset.x + up * offset.y + ahead * offset.z,
+                    escortLeader = leader, escortOffset = offset,
                 });
             }
             return list;

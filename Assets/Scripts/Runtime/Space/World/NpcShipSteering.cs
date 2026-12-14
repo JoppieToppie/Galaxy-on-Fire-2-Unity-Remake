@@ -140,10 +140,10 @@ namespace GoF2Remake.World
 
             // LevelScript::process: during the launch / arrival camera every wingman drifts (KIPlayer+0x129, no steering).
             bool noSteer = drift || (IsWingman && traffic != null && traffic.LaunchCameraRunning != null && traffic.LaunchCameraRunning())
-                           || !slow.CanTurn;   // remake: an EMP device's slow
+                           || Target.Controlled || !slow.CanTurn;   // remake: an EMP device's slow
             float dogSpeed = dog ? dogfight.SpeedFactor * Gof3EasySlowdown() : chorusF ? chorusFight.SpeedFactor : formationSpeed;   // (GoF3's Easy: slower in your sights)
-            float topSpeed = speed * slow.SpeedFactor * roleSpeedFactor * dogSpeed * RolePace * crewPace;   // (remake mods: a pursuer's pace; remake: a crew job's, NpcShipCrew)   // units a ms (remake: a rift's)
-            bool useSmepFlight = SmepAiRules.UseCustomFlight(SmepHullEligible, ProtectedMobileTarget(target), Hp.empDisabled, slow.CanTurn, noSteer);
+            float topSpeed = speed * (Target.Controlled ? 0f : slow.SpeedFactor) * roleSpeedFactor * dogSpeed * RolePace * crewPace;   // (remake mods: a pursuer's pace; remake: a crew job's, NpcShipCrew)   // units a ms (remake: a rift's)
+            bool useSmepFlight = SmepAiRules.UseCustomFlight(SmepHullEligible, ProtectedMobileTarget(target), Hp.empDisabled, !Target.Controlled && slow.CanTurn, noSteer);
             if (useSmepFlight)
             {
                 // A hull can override its base speed while retaining NPC boost and pacing, and every axis shares the cap.
