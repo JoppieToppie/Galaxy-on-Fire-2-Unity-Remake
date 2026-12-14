@@ -190,8 +190,9 @@ namespace GoF2Remake.Data
             return s;
         }
 
-        static OriginalMission ReadMission(In r)
+        static OriginalMission ReadMission(In r, int depth = 0)
         {
+            if (depth > 8) throw new InvalidDataException("Nested mission data is too deep");
             var m = new OriginalMission { type = r.Int() };
             if (m.Empty) return m;
             m.clientName = r.Str(); m.targetName = r.Str(); m.targetStationName = r.Str(); m.targetSystemName = r.Str();
@@ -200,12 +201,13 @@ namespace GoF2Remake.Data
             m.clientRace = r.Int(); m.costs = r.Int(); m.bonus = r.Int(); m.reward = r.Int(); m.targetStation = r.Int();
             m.difficulty = r.Int(); m.goodIndex = r.Int(); m.goodAmount = r.Int(); m.status = r.Int();
             m.visible = r.Bool();
-            if (r.Int() > 0) m.agent = ReadAgent(r);
+            if (r.Int() > 0) m.agent = ReadAgent(r, depth + 1);
             return m;
         }
 
-        static OriginalAgent ReadAgent(In r)
+        static OriginalAgent ReadAgent(In r, int depth = 0)
         {
+            if (depth > 8) throw new InvalidDataException("Nested mission data is too deep");
             var a = new OriginalAgent
             {
                 costs = r.Int(), sellSystem = r.Int(), sellBlueprint = r.Int(), eventState = r.Int(), index = r.Int(), offer = r.Int(),
@@ -216,7 +218,7 @@ namespace GoF2Remake.Data
             a.imageParts = r.OptionalInts();
             if (a.index > 0x12) a.sellMod = r.Int();   // writeAgent: only the Kaamo Club's mechanics (agents 19+) sell mods
             a.missionText = r.Str(); a.name = r.Str(); a.stationName = r.Str(); a.systemName = r.Str(); a.text8 = r.Str(); a.textC = r.Str();
-            if (r.Int() > 0) a.mission = ReadMission(r);
+            if (r.Int() > 0) a.mission = ReadMission(r, depth + 1);
             return a;
         }
 

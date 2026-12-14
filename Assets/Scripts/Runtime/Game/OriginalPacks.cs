@@ -58,12 +58,16 @@ namespace GoF2Remake.Data
                 if (e == null) return null;
                 using var r = new StreamReader(e.Open());
                 var info = JsonUtility.FromJson<Info>(r.ReadToEnd());
-                if (info == null || string.IsNullOrEmpty(info.name)) return null;
+                if (info == null || !SafeName(info.name)) return null;
                 info.file = path;
                 return info;
             }
             catch (Exception e) when (e is IOException || e is InvalidDataException || e is UnauthorizedAccessException || e is ArgumentException) { return null; }
         }
+
+        static bool SafeName(string name) => !string.IsNullOrWhiteSpace(name) && name != "." && !name.Contains("..") &&
+            !Path.IsPathRooted(name) && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 &&
+            name.IndexOfAny(new[] { '/', '\\', ':', '\t', '\r', '\n' }) < 0;
 
         /// <summary>The kept packs, in the order they are written (common, gap, HD; then by name).</summary>
         public static List<Info> Kept(string folder)
@@ -85,7 +89,16 @@ namespace GoF2Remake.Data
             var applied = Applied(root);
             var hd = hdRoot != null ? Applied(hdRoot) : new Dictionary<string, int>();
             bool Has(Dictionary<string, int> d, Info p) => d.TryGetValue(p.name, out int v) && v == p.version;
-            return Kept(folder).Where(p => !Has(applied, p) && !(IsHd(p) && Has(hd, p))).ToList();
+            var pending = new List<Info>();
+            bool replay = false;
+            foreach (var p in Kept(folder))
+            {
+                if (IsHd(p) && Has(hd, p)) continue;
+                if (!replay && Has(applied, p)) continue;
+                pending.Add(p);
+                replay = true;
+            }
+            return pending;
         }
 
         public static Dictionary<string, int> Applied(string root)
@@ -104,12 +117,24 @@ namespace GoF2Remake.Data
         /// <summary>Keeps a picked pack in 'folder' under its own name (replacing an older one of that name); its new path.</summary>
         public static string Keep(Info info, string folder, bool move)
         {
-            Directory.CreateDirectory(folder);
-            foreach (var old in Kept(folder).Where(p => p.name == info.name && p.file != info.file)) File.Delete(old.file);
-            string to = Path.Combine(folder, info.name + Extension);
-            if (Path.GetFullPath(to) == Path.GetFullPath(info.file)) return to;
-            if (File.Exists(to)) File.Delete(to);
-            if (move) File.Move(info.file, to); else File.Copy(info.file, to);
+            if (!SafeName(info.name)) throw new InvalidDataException("Invalid pack name");
+            string root = Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            string to = Path.GetFullPath(Path.Combine(root, info.name + Extension));
+            if (!to.StartsWith(root, StringComparison.Ordinal)) throw new InvalidDataException("Invalid pack path");
+            string source = Path.GetFullPath(info.file);
+            if (source == to) return to;
+            Directory.CreateDirectory(root);
+            var old = Kept(root).Where(p => p.name == info.name).ToList();
+            string temp = to + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                File.Copy(source, temp);
+                File.Move(temp, to, true);
+            }
+            finally { if (File.Exists(temp)) File.Delete(temp); }
+            if (move && !string.Equals(source, to, StringComparison.OrdinalIgnoreCase)) File.Delete(source);
+            foreach (var p in old)
+                if (!string.Equals(p.file, to, StringComparison.OrdinalIgnoreCase) && p.file != source) File.Delete(p.file);
             info.file = to;
             return to;
         }
@@ -149,27 +174,86 @@ namespace GoF2Remake.Data
         }
 
         /// <summary>Writes the pack's files over the converted copy at 'root' and records it (a worker thread may call it).</summary>
-        public static void Apply(Info pack, string root, Action<int, int, string> progress)
+        public static void Apply(Info pack, string root, Action<int, int, string> progress) => Apply(pack, root, progress, null);
+
+        internal static void Apply(Info pack, string root, Action<int, int, string> progress, List<Info> replay)
         {
             string full = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
-            using (var z = ZipFile.OpenRead(pack.file))
+            string stage = full.TrimEnd(Path.DirectorySeparatorChar) + ".pack-" + Guid.NewGuid().ToString("N");
+            string files = Path.Combine(stage, "files");
+            string backups = Path.Combine(stage, "backups");
+            var installed = new Stack<string>();
+            bool keepBackups = false;
+            try
             {
-                int done = 0, total = z.Entries.Count;
-                foreach (var e in z.Entries)
+                Directory.CreateDirectory(files);
+                var applied = Applied(root);
+                var protectedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                string hdList = Path.Combine(root, "_hd-files.txt");
+                if (!IsHd(pack) && File.Exists(hdList)) protectedPaths.UnionWith(File.ReadAllLines(hdList));
+                using (var z = ZipFile.OpenRead(pack.file))
                 {
-                    done++;
-                    if (e.FullName == ManifestName || e.FullName.EndsWith("/")) continue;
-                    string target = Path.GetFullPath(Path.Combine(root, e.FullName));
-                    if (!target.StartsWith(full, StringComparison.Ordinal)) throw new InvalidDataException($"{pack.name}: {e.FullName} points outside the copy");
-                    if (e.FullName.StartsWith("_", StringComparison.Ordinal)) continue;   // (the copy's own bookkeeping: never a pack's)
+                    int done = 0, total = z.Entries.Count;
+                    foreach (var e in z.Entries)
+                    {
+                        done++;
+                        if (e.FullName == ManifestName || e.FullName.EndsWith("/")) continue;
+                        string target = Path.GetFullPath(Path.Combine(root, e.FullName.Replace('\\', '/')));
+                        if (!target.StartsWith(full, StringComparison.Ordinal)) throw new InvalidDataException($"{pack.name}: {e.FullName} points outside the copy");
+                        string rel = target.Substring(full.Length);
+                        if (rel.Split(Path.DirectorySeparatorChar).Any(part => part.StartsWith("_", StringComparison.Ordinal)) ||
+                            protectedPaths.Contains(rel.Replace(Path.DirectorySeparatorChar, '/'))) continue;
+                        string staged = Path.Combine(files, rel);
+                        Directory.CreateDirectory(Path.GetDirectoryName(staged));
+                        e.ExtractToFile(staged, true);
+                        progress?.Invoke(done, total, e.FullName);
+                    }
+                }
+                var paths = Directory.GetFiles(files, "*", SearchOption.AllDirectories).Select(p => p.Substring(files.Length + 1)).ToList();
+                if (IsHd(pack))
+                {
+                    applied["hd"] = pack.version;
+                    File.WriteAllLines(Path.Combine(files, "_hd-files.txt"), paths.Select(p => p.Replace(Path.DirectorySeparatorChar, '/')));
+                    paths.Add("_hd-files.txt");
+                }
+                // If the next pack fails, Pending must still replay its overrides on retry.
+                if (replay != null) foreach (var later in replay) if (!IsHd(later)) applied.Remove(later.name);
+                applied[pack.name] = pack.version;
+                File.WriteAllLines(Path.Combine(files, "_packs.tsv"), applied.Select(kv => kv.Key + "\t" + kv.Value));
+                paths.Add("_packs.tsv");
+                foreach (string rel in paths)
+                {
+                    string target = Path.Combine(root, rel);
+                    string backup = Path.Combine(backups, rel);
                     Directory.CreateDirectory(Path.GetDirectoryName(target));
-                    e.ExtractToFile(target, true);
-                    progress?.Invoke(done, total, e.FullName);
+                    if (File.Exists(target))
+                    {
+                        Directory.CreateDirectory(Path.GetDirectoryName(backup));
+                        File.Move(target, backup);
+                    }
+                    installed.Push(rel);
+                    File.Move(Path.Combine(files, rel), target);
                 }
             }
-            var applied = Applied(root);
-            applied[pack.name] = pack.version;
-            File.WriteAllLines(Path.Combine(root, "_packs.tsv"), applied.Select(kv => kv.Key + "\t" + kv.Value));
+            catch
+            {
+                foreach (string rel in installed)
+                {
+                    try
+                    {
+                        string target = Path.Combine(root, rel), backup = Path.Combine(backups, rel);
+                        if (File.Exists(backup)) File.Move(backup, target, true);
+                        else if (File.Exists(target)) File.Delete(target);
+                    }
+                    catch (Exception) { keepBackups = true; }
+                }
+                if (keepBackups) throw new IOException("Pack rollback incomplete. Backups retained in " + stage);
+                throw;
+            }
+            finally
+            {
+                if (!keepBackups) try { if (Directory.Exists(stage)) Directory.Delete(stage, true); } catch (Exception) { }
+            }
         }
 
         // ---- the HD pack
@@ -207,8 +291,21 @@ namespace GoF2Remake.Data
             if (Directory.Exists(work)) Directory.Delete(work, true);
             try { Apply(pack, work, progress); }
             catch { try { if (Directory.Exists(work)) Directory.Delete(work, true); } catch (Exception) { } throw; }
-            if (Directory.Exists(final)) Directory.Delete(final, true);
-            Directory.Move(work, final);
+            SwapFolder(work, final);
+        }
+
+        internal static void SwapFolder(string work, string final)
+        {
+            string backup = final + ".old-" + Guid.NewGuid().ToString("N");
+            bool hadOld = Directory.Exists(final);
+            if (hadOld) Directory.Move(final, backup);
+            try { Directory.Move(work, final); }
+            catch
+            {
+                if (hadOld) Directory.Move(backup, final);
+                throw;
+            }
+            if (hadOld) try { Directory.Delete(backup, true); } catch (Exception) { }
         }
 
         /// <summary>The HD folder's files moved over the copy (the space of the originals they replace freed; no way back but
@@ -217,6 +314,12 @@ namespace GoF2Remake.Data
         {
             string from = Path.GetFullPath(hdRoot).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
             var files = Directory.GetFiles(from, "*", SearchOption.AllDirectories);
+            // Keep the full list across retries even if some files were already moved.
+            string index = Path.Combine(from, "_hd-files.txt");
+            var paths = new HashSet<string>(files.Select(f => f.Substring(from.Length).Replace(Path.DirectorySeparatorChar, '/'))
+                .Where(rel => !rel.StartsWith("_", StringComparison.Ordinal)));
+            if (File.Exists(index)) paths.UnionWith(File.ReadAllLines(index));
+            else File.WriteAllLines(index, paths);
             int done = 0;
             foreach (var f in files)
             {
@@ -225,12 +328,12 @@ namespace GoF2Remake.Data
                 if (rel.StartsWith("_", StringComparison.Ordinal)) continue;   // (its own bookkeeping)
                 string to = Path.Combine(root, rel);
                 Directory.CreateDirectory(Path.GetDirectoryName(to));
-                if (File.Exists(to)) File.Delete(to);
-                File.Move(f, to);
+                File.Move(f, to, true);
                 progress?.Invoke(done, files.Length, rel.Replace(Path.DirectorySeparatorChar, '/'));
             }
             var applied = Applied(root);
             foreach (var kv in Applied(hdRoot)) applied[kv.Key] = kv.Value;
+            File.WriteAllLines(Path.Combine(root, "_hd-files.txt"), paths);
             File.WriteAllLines(Path.Combine(root, "_packs.tsv"), applied.Select(kv => kv.Key + "\t" + kv.Value));
             Directory.Delete(hdRoot, true);
         }

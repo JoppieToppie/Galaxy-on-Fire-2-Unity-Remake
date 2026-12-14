@@ -100,6 +100,7 @@ namespace GoF2Remake.Data
         static void Run(Job job, List<string> packages, List<string> copies, string final, string work, string packs, string hd, bool over)
         {
             var t0 = DateTime.UtcNow;
+            bool swapping = false;
             try
             {
                 if (Directory.Exists(work)) Directory.Delete(work, true);
@@ -120,23 +121,35 @@ namespace GoF2Remake.Data
                                                                       : "it has no " + missing + " (an incomplete copy, or another game)");
                 // the kept packs over it (what the copy doesn't provide), before it replaces the old copy (an HD folder
                 // stays as it is: it outlives the copy)
+                var installedHd = new List<OriginalPacks.Info>();
                 foreach (var p in OriginalPacks.Kept(packs))
                 {
                     job.phase = "pack " + (p.title ?? p.name); job.done = job.total = 0;
-                    if (OriginalPacks.IsHd(p)) InstallKeptHd(job, p, over, work, hd);
+                    if (OriginalPacks.IsHd(p))
+                    {
+                        if (over) OriginalPacks.Apply(p, work, (d, t, e) => { job.total = t; job.done = d; job.entry = e; });
+                        installedHd.Add(p);
+                    }
                     else OriginalPacks.Apply(p, work, (d, t, e) => { job.total = t; job.done = d; job.entry = e; });
                 }
-                job.HdLost = Directory.Exists(final) && OriginalPacks.HdInCopy(final) && !OriginalPacks.HdInCopy(work);
+                bool hdLost = Directory.Exists(final) && OriginalPacks.HdInCopy(final) && !OriginalPacks.HdInCopy(work);
                 job.phase = "swap";
-                if (Directory.Exists(final)) Directory.Delete(final, true);
-                Directory.Move(work, final);
+                swapping = true;
+                OriginalPacks.SwapFolder(work, final);
+                job.HdLost = hdLost;
+                if (over && installedHd.Count > 0 && Directory.Exists(hd)) Directory.Delete(hd, true);
+                foreach (var p in installedHd)
+                {
+                    if (!over) InstallKeptHd(job, p, false, final, hd);
+                    else try { File.Delete(p.file); } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
+                }
                 job.phase = "done";
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is InvalidDataException
                                       || e is NotSupportedException || e is FormatException || e is ArgumentException)
             {
                 job.Error = e.Message;
-                try { if (Directory.Exists(work)) Directory.Delete(work, true); } catch (Exception) { }
+                try { if (!swapping && Directory.Exists(work)) Directory.Delete(work, true); } catch (Exception) { }
             }
             finally
             {
@@ -163,11 +176,12 @@ namespace GoF2Remake.Data
                 var t0 = DateTime.UtcNow;
                 try
                 {
-                    foreach (var p in pending)
+                    for (int i = 0; i < pending.Count; i++)
                     {
+                        var p = pending[i];
                         job.phase = "pack " + (p.title ?? p.name); job.done = job.total = 0;
                         if (OriginalPacks.IsHd(p)) InstallKeptHd(job, p, over, root, hd);
-                        else OriginalPacks.Apply(p, root, (d, t, e) => { job.total = t; job.done = d; job.entry = e; });
+                        else OriginalPacks.Apply(p, root, (d, t, e) => { job.total = t; job.done = d; job.entry = e; }, pending.GetRange(i + 1, pending.Count - i - 1));
                         job.Files += p.files;
                     }
                     job.phase = "done";

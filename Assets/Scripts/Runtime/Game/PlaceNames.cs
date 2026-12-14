@@ -56,7 +56,12 @@ namespace GoF2Remake.Data
         static void Write(Database db)
         {
             foreach (var s in db.Systems) s.name = Of(true, s.index) ?? (originals.TryGetValue((true, s.index), out var o) ? o : s.name);
-            foreach (var s in db.Stations) s.name = Of(false, s.index) ?? (originals.TryGetValue((false, s.index), out var o) ? o : s.name);
+            foreach (var s in db.Stations)
+            {
+                s.name = Of(false, s.index) ?? (originals.TryGetValue((false, s.index), out var o) ? o : s.name);
+                var system = db.Systems.Find(x => x.index == s.system);
+                if (system != null) s.systemName = system.name;
+            }
         }
 
         /// <summary>SaveGame: the renames as a list.</summary>

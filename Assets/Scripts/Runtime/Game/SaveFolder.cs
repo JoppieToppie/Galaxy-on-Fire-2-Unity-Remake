@@ -277,8 +277,9 @@ namespace GoF2Remake.Data
 
             public void Write(string name, string text)
             {
-                var f = Wait(Folder.CreateFileAsync(name, Windows.Storage.CreationCollisionOption.ReplaceExisting));
+                var f = Wait(Folder.CreateFileAsync("." + name + ".tmp", Windows.Storage.CreationCollisionOption.ReplaceExisting));
                 Wait(Windows.Storage.FileIO.WriteTextAsync(f, text));
+                Wait(f.MoveAsync(Folder, name, Windows.Storage.NameCollisionOption.ReplaceExisting));
             }
 
             public void Delete(string name)
@@ -313,6 +314,7 @@ namespace GoF2Remake.Data
         class State
         {
             public string target;
+            public List<int> imported;
             public List<Entry> files = new List<Entry>();
         }
 
@@ -371,7 +373,7 @@ namespace GoF2Remake.Data
         }
 
         /// <summary>When a save was made (its savedAtUtc), or a file's own time; MinValue: unknown.</summary>
-        [Serializable] class Stamp { public string savedAtUtc; }
+        [Serializable] class Stamp { public string savedAtUtc, runId; }
 
         static DateTime SavedAt(string json, DateTime fallback)
         {
@@ -432,6 +434,41 @@ namespace GoF2Remake.Data
                         continue;
                     }
 
+                    bool replacing = slot >= 0 && state.imported != null && state.imported.Contains(slot);
+                    if (slot >= 0 && hasR && (rText != null || !hasL || replacing))
+                    {
+                        rText ??= store.Read(name);
+                        if (!Readable(slot, rText)) continue;
+                        string run = JsonUtility.FromJson<Stamp>(rText).runId;
+                        if (!string.IsNullOrEmpty(run) && File.Exists(DeadRun(run)))
+                        {
+                            store.Delete(name);
+                            r.removed++;
+                            rHash = null;
+                            hasR = false;
+                            state.files.Remove(entry);
+                            entry = null;
+                        }
+                    }
+                    if (replacing)
+                    {
+                        if (hasR && lHash != rHash) BinText(rText, name, "import");
+                        if (!hasL)
+                        {
+                            if (hasR) { store.Delete(name); r.removed++; }
+                            state.files.Remove(entry);
+                        }
+                        else
+                        {
+                            Push(store, name, lText ?? File.ReadAllText(local));
+                            Record(state, ref entry, name, lHash, local, default);
+                            entry.remoteSize = -1;
+                            pushed.Add(entry);
+                            r.pushed++;
+                        }
+                        state.imported.Remove(slot);
+                        continue;
+                    }
                     if (lHash == rHash)
                     {
                         if (lHash == null) state.files.Remove(entry);
@@ -485,7 +522,14 @@ namespace GoF2Remake.Data
                     // What the folder made of the written files (its sizes and times), so they aren't read again next time.
                     var after = store.List();
                     foreach (var e in pushed)
-                        if (after.TryGetValue(e.name, out var f)) { e.remoteSize = f.size; e.remoteModified = f.modified; }
+                    {
+                        e.remoteSize = -1;
+                        if (after.TryGetValue(e.name, out var f) && store.Read(e.name) is string written && Hash(written) == e.hash)
+                        {
+                            e.remoteSize = f.size;
+                            e.remoteModified = f.modified;
+                        }
+                    }
                 }
                 SaveState(state);
             }
@@ -514,7 +558,7 @@ namespace GoF2Remake.Data
             var li = new FileInfo(local);
             entry.localSize = li.Exists ? li.Length : -1;
             entry.localTicks = li.Exists ? li.LastWriteTimeUtc.Ticks : 0;
-            entry.remoteSize = rf.size;
+            entry.remoteSize = rf.size == 0 ? -1 : rf.size;
             entry.remoteModified = rf.modified;
         }
 
@@ -527,11 +571,15 @@ namespace GoF2Remake.Data
             string tmp = local + ".tmp";
             File.WriteAllText(tmp, text);
             File.Move(tmp, local, true);
-            // The save's own time, so the main menu's Resume (the newest slot) picks the newest game, not the newest copy.
-            var when = slot >= 0 ? SavedAt(text, DateTime.MinValue) : DateTime.MinValue;
-            if (when == DateTime.MinValue && rf.modified > 0) when = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddMilliseconds(rf.modified);
-            if (when != DateTime.MinValue && when <= DateTime.UtcNow.AddDays(1)) File.SetLastWriteTimeUtc(local, when);
             Revision++;
+            try
+            {
+                // The save's own time, so the main menu's Resume (the newest slot) picks the newest game, not the newest copy.
+                var when = slot >= 0 ? SavedAt(text, DateTime.MinValue) : DateTime.MinValue;
+                if (when == DateTime.MinValue && rf.modified > 0) when = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddMilliseconds(rf.modified);
+                if (when != DateTime.MinValue && when <= DateTime.UtcNow.AddDays(1)) File.SetLastWriteTimeUtc(local, when);
+            }
+            catch (Exception e) { Debug.LogWarning("SaveFolder: couldn't set the save time: " + e.Message); }
         }
 
         /// <summary>A local file kept in Saves/Deleted before it is replaced or removed.</summary>
@@ -567,6 +615,32 @@ namespace GoF2Remake.Data
             catch (Exception e) { Debug.LogWarning("SaveFolder: " + e.Message); }
         }
 
+        // Remember the replacement until each slot has synced, even if the mirror is offline during import.
+        internal static void RecordImport()
+        {
+            if (!Chosen) return;
+            var state = LoadState(Target);
+            state.imported = new List<int>();
+            for (int i = 0; i < SaveGame.SlotCount; i++) state.imported.Add(i);
+            // Commit the sync intent before the importer gives up its rollback opportunity.
+            string temp = StatePath + ".import";
+            File.WriteAllText(temp, JsonUtility.ToJson(state, true));
+            File.Move(temp, StatePath, true);
+        }
+
+        static string DeadRun(string id) => Path.Combine(LocalSaves, "DeadRuns", Hash(id));
+
+        internal static void MarkDead(string id)
+        {
+            try
+            {
+                string path = DeadRun(id);
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                File.WriteAllText(path, "");
+            }
+            catch (Exception e) { Debug.LogWarning("SaveFolder: couldn't record hardcore death: " + e.Message); }
+        }
+
         // ---- choosing --------------------------------------------------------------------------------------------------
 
         /// <summary>What a folder holds before it is taken: its saves and this device's (counts), or why it can't be used.</summary>
@@ -596,6 +670,12 @@ namespace GoF2Remake.Data
         /// <summary>Takes a folder: remembered, the start applied and the first sync run.</summary>
         public static Result Choose(string target, string displayName, Start start)
         {
+            try
+            {
+                string problem = StoreFor(target).Check();
+                if (problem != null) return Unreachable(problem);
+            }
+            catch (Exception e) { return Unreachable(e.Message); }
             string old = Target;
             if (!string.IsNullOrEmpty(old) && old != target) ReleaseGrant(old);
             ForgetState();

@@ -40,17 +40,34 @@ namespace GoF2Remake.Data
         {
             if (hooked) return;
             hooked = true;
-            SceneManager.sceneLoaded += (scene, _) =>
+            SceneManager.sceneLoaded -= Loaded;
+            SceneManager.sceneLoaded += Loaded;
+            SceneManager.sceneUnloaded -= Unloaded;
+            SceneManager.sceneUnloaded += Unloaded;
+            GameContent.Refreshed -= Refreshed;
+            GameContent.Refreshed += Refreshed;
+        }
+
+        static void Refreshed() { map = null; filled.Clear(); }
+
+        static void Unloaded(Scene scene)
+        {
+            filled.RemoveWhere(target => target == null);
+            foreach (var key in new List<(UnityEngine.Object, string)>(lazy.Keys))
+                if (key.Item1 == null) lazy.Remove(key);
+            beforeScene.RemoveAll(entry => entry.target == null);
+        }
+
+        static void Loaded(Scene scene, LoadSceneMode mode)
+        {
+            // (the test runner's own first scene doesn't count: its Entities World isn't the game's scenes')
+            if (!sceneLoaded && !scene.name.StartsWith("InitTestScene", StringComparison.Ordinal))
             {
-                // (the test runner's own first scene doesn't count: its Entities World isn't the game's scenes')
-                if (!sceneLoaded && !scene.name.StartsWith("InitTestScene", StringComparison.Ordinal))
-                {
-                    sceneLoaded = true;
-                    foreach (var (target, path, asset) in beforeScene) if (target != null) Set(target, path, asset);
-                    beforeScene.Clear();
-                }
-                FillScene(scene);
-            };
+                sceneLoaded = true;
+                foreach (var (target, path, asset) in beforeScene) if (target != null) Set(target, path, asset);
+                beforeScene.Clear();
+            }
+            FillScene(scene);
         }
 
         static Dictionary<string, Dictionary<string, string>> Map
@@ -128,8 +145,7 @@ namespace GoF2Remake.Data
             if (lazy.TryGetValue((target, $"{field}[{i}]"), out var asset))
             {
                 v = Resolve(typeof(T), asset) as T;
-                if (v != null) list[i] = v;
-                lazy.Remove((target, $"{field}[{i}]"));
+                if (v != null) { list[i] = v; lazy.Remove((target, $"{field}[{i}]")); }
             }
             return v;
         }

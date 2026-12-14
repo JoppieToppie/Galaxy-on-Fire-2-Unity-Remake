@@ -55,11 +55,12 @@ namespace GoF2Remake.Data
             catch (Exception e) { result = new Picked { error = e.Message }; }
             return () => result;
 #elif UNITY_ANDROID
+            AndroidJavaClass picker = null;
             try
             {
                 using var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
                 using var activity = player.GetStatic<AndroidJavaObject>("currentActivity");
-                var picker = new AndroidJavaClass("com.joppietoppie.gof2remake.SaveFolderActivity");
+                picker = new AndroidJavaClass("com.joppietoppie.gof2remake.SaveFolderActivity");
                 picker.CallStatic("start", activity);
                 return () =>
                 {
@@ -72,7 +73,7 @@ namespace GoF2Remake.Data
                     return r;
                 };
             }
-            catch (Exception e) { return () => new Picked { error = e.Message }; }
+            catch (Exception e) { picker?.Dispose(); return () => new Picked { error = e.Message }; }
 #elif UNITY_IOS
             try
             {
@@ -146,12 +147,10 @@ namespace GoF2Remake.Data
             {
                 UseShellExecute = false,
                 RedirectStandardOutput = true,
-                RedirectStandardError = true,
                 CreateNoWindow = true,
             };
             using var p = System.Diagnostics.Process.Start(info);
             string output = p.StandardOutput.ReadToEnd();
-            p.StandardError.ReadToEnd();
             p.WaitForExit();
             return p.ExitCode == 0 ? output.Trim() : "";
         }

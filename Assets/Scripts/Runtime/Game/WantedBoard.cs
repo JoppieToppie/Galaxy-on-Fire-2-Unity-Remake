@@ -51,7 +51,12 @@ namespace GoF2Remake.Data
         public static List<ModWantedSave> From(Dictionary<string, WantedState> d)
         {
             var list = new List<ModWantedSave>();
-            foreach (var kv in d) list.Add(new ModWantedSave { key = kv.Key, state = kv.Value });
+            foreach (var kv in d)
+            {
+                if (kv.Key.StartsWith(WantedHunt.KeyPrefix, System.StringComparison.Ordinal) &&
+                    !Session.HuntedCriminals.Exists(h => h.key == kv.Key)) continue;
+                list.Add(new ModWantedSave { key = kv.Key, state = kv.Value });
+            }
             return list;
         }
 
@@ -351,7 +356,7 @@ namespace GoF2Remake.Data
             var st = State(db, index);
             if (st == null || st.terminated || index >= db.Wanted.Count) return;
             st.escapes++;
-            st.active = true;
+            st.active = false;
             st.current = st.lastSeen = station;
             var from = SystemOf(db, station);
             if (from == null) return;
@@ -365,7 +370,9 @@ namespace GoF2Remake.Data
                 if (p == null || p.Count < lo || p.Count > hi) continue;
                 st.travelsTo = s;
                 var next = p.Count > 1 ? db.Systems.Find(x => x.index == p[1]) : null;
-                if (next != null && next.jumpgateStation >= 0) st.current = next.jumpgateStation;
+                if (next == null || next.jumpgateStation < 0 || next.jumpgateStation == station) continue;
+                st.current = next.jumpgateStation;
+                st.active = true;
                 return;
             }
         }

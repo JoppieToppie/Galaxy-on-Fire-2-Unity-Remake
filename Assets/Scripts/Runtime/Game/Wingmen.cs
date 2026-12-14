@@ -79,10 +79,10 @@ namespace GoF2Remake.Data
         /// <summary>Level::wingmanDied: the name leaves the list; the last one ends the contract.</summary>
         public static void Died(string name)
         {
-            int i = Session.Wingmen.IndexOf(name);
+            int i = Session.Wingmen.LastIndexOf(name);
             if (i >= 0 && i < Session.WingmanShips.Count) Session.WingmanShips.RemoveAt(i);
             if (i >= 0 && i < Session.WingmanRaces.Count) Session.WingmanRaces.RemoveAt(i);
-            Session.Wingmen.Remove(name);
+            if (i >= 0) Session.Wingmen.RemoveAt(i);
             if (Session.Wingmen.Count == 0) Dismiss();
         }
 

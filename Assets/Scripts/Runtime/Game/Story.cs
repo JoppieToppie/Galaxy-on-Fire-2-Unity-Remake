@@ -758,7 +758,7 @@ namespace GoF2Remake.Data
         {
             // Generator::getItemBuyList (shop.md 4.3): Var Hastra before step 7 stocks the tutorial gear 0 / 22 / 55 at price 0
             // (steps 5-6: "go and get yourself a weapon and some armor plating"); selling there pays the same 0.
-            if (station == 78 && Session.CampaignMission < 7) return 0;
+            if (station == 78 && Session.CampaignMission < 7 && (item == 0 || item == 22 || item == 55)) return 0;
             return Index == 20 && station == 55 && item == 41 ? 0 : price;
         }
 

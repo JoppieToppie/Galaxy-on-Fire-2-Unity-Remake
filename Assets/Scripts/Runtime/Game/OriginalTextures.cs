@@ -24,7 +24,7 @@ namespace GoF2Remake.Data
             images.Clear();
             data.Clear();
             crops.Clear();
-            atlases.Clear();
+            ReleaseAtlases();
             GameContent.Refreshed -= ResetStatics;
             GameContent.Refreshed += ResetStatics;   // (a new copy converted)
         }
@@ -79,8 +79,9 @@ namespace GoF2Remake.Data
         /// <summary>The PNG decoded (the normal maps rewritten for URP), compressed with its mipmaps and stored.</summary>
         static Texture2D Decode(string path, string name, Kind kind, bool linear, string fmt, string cacheFile)
         {
+            var bytes = File.ReadAllBytes(path);
             var src = new Texture2D(2, 2, TextureFormat.RGBA32, false, linear) { name = name };
-            if (!src.LoadImage(File.ReadAllBytes(path), false)) { Gone(src); return null; }
+            if (!src.LoadImage(bytes, false)) { Gone(src); return null; }
             if (kind == Kind.Normal)
             {
                 // The game's normal maps carry specular in alpha (its own metallic map has it). URP reads a normal map's X
@@ -125,8 +126,9 @@ namespace GoF2Remake.Data
             var path = GameContent.CachePath("Resources/" + resourcesPath + ".png");
             if (path != null)
             {
+                var bytes = File.ReadAllBytes(path);
                 t = new Texture2D(2, 2, TextureFormat.RGBA32, false) { name = Path.GetFileName(resourcesPath) };
-                if (t.LoadImage(File.ReadAllBytes(path), true))
+                if (t.LoadImage(bytes, true))
                 {
                     bool repeat = resourcesPath.StartsWith("GoF2Hud/strip_");
                     t.wrapMode = repeat ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
@@ -148,8 +150,9 @@ namespace GoF2Remake.Data
             var path = GameContent.CachePath(projectPath);
             if (path != null)
             {
+                var bytes = File.ReadAllBytes(path);
                 t = new Texture2D(2, 2, TextureFormat.RGBA32, false) { name = Path.GetFileNameWithoutExtension(projectPath) };
-                if (t.LoadImage(File.ReadAllBytes(path), true)) { t.wrapMode = TextureWrapMode.Clamp; t.filterMode = FilterMode.Bilinear; }
+                if (t.LoadImage(bytes, true)) { t.wrapMode = TextureWrapMode.Clamp; t.filterMode = FilterMode.Bilinear; }
                 else { Gone(t); t = null; }
             }
             if (t != null || GameContent.Installed) images[projectPath] = t;
@@ -168,8 +171,9 @@ namespace GoF2Remake.Data
             using var timing = ContentTimings.Measure("data image");
             var file = GameContent.CachePath(path);
             if (file == null) return null;
+            var bytes = File.ReadAllBytes(file);
             t = new Texture2D(2, 2, TextureFormat.RGBA32, mipmaps, linear) { name = Path.GetFileNameWithoutExtension(path) };
-            if (!t.LoadImage(File.ReadAllBytes(file), true)) { Gone(t); return null; }
+            if (!t.LoadImage(bytes, true)) { Gone(t); return null; }
             t.wrapModeU = wrapU; t.wrapModeV = wrapV; t.filterMode = filter;
             if (mipmaps) t.anisoLevel = 4;
             return data[path] = t;
@@ -199,8 +203,9 @@ namespace GoF2Remake.Data
             if (file == null) return null;
             if (!atlases.TryGetValue(file, out var src))
             {
+                var bytes = File.ReadAllBytes(file);
                 src = new Texture2D(2, 2, TextureFormat.RGBA32, false);
-                if (!src.LoadImage(File.ReadAllBytes(file), false)) { Gone(src); src = null; }
+                if (!src.LoadImage(bytes, false)) { Gone(src); src = null; }
                 atlases[file] = src;
             }
             if (src == null || x + w > src.width || y + h > src.height) return null;
