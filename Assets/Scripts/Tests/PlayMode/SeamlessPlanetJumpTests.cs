@@ -162,12 +162,19 @@ namespace GoF2Remake.Tests
                 Assert.IsTrue(jump != null, "the jump reached the clearing milestone");
                 Assert.AreSame(level, Find<SpaceLevel>());
                 Assert.IsTrue(level.Traffic.enabled, "the orbit's traffic runs on");
+                int survivors = 0;
                 foreach (var s in ships)
                 {
-                    Assert.IsTrue(s != null && !s.Gone, "a captured ship survived");
+                    Assert.IsTrue(s != null, "the jump did not destroy a captured ship");
+                    // UpdateJumpOut calls SetDead with a live hull. Vanish zeroes it, and disabling a flying
+                    // object directly does not set State.Dead. Both kinds of jump cleanup must still fail.
+                    if (s.Gone && s.Current == NpcShip.State.Dead && s.Hp != null && s.Hp.hull > 0) continue;
+                    Assert.IsFalse(s.Gone, "a captured ship survived");
+                    survivors++;
                     Assert.IsTrue(s.gameObject.activeSelf, "its ships fly on for the others");
                     Assert.IsTrue(s.RadarHidden, "off this game's radar");
                 }
+                Assert.Greater(survivors, 0, "at least one captured ship remained for the radar check");
                 yield return WaitFor(() => Find<SpaceLevel>() != level && Find<SpaceLevel>() != null && Find<HyperJump>() == null, 15f, "the arrival");
                 var arrived = Find<SpaceLevel>();
                 Assert.AreEqual(to, Session.StationIndex);

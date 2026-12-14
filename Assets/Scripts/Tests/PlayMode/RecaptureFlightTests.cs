@@ -119,11 +119,10 @@ namespace GoF2Remake.Tests
             Assert.AreEqual(8, turrets.Count, "the carrier's turrets");
             yield return WaitFor(() => dialogs.Count >= 1, 20f, "the briefing");
             long credits = Session.Credits;
-            var m = Freelance.Mission;
             host.Target.Damage(1e9f);
             yield return WaitFor(() => !Freelance.Active, 30f, "the failure");
-            Assert.IsTrue(m.failed, "the destroyed hull fails the mission");
-            Assert.AreEqual(2, dialogs.Count);
+            Assert.AreEqual(2, dialogs.Count, "the briefing and the failure");
+            StringAssert.EndsWith("\n\n" + Localization.Get(392), dialogs[1], "the failure dialog");
             Assert.AreEqual(credits, Session.Credits, "nothing paid");
         }
 
