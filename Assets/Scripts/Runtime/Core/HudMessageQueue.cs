@@ -49,6 +49,7 @@ namespace GoF2Remake.Flight
             if (string.IsNullOrEmpty(text)) return;
             if (!IsTransient(kind))
             {
+                Update(now);
                 if (waiting.Count >= Capacity) return;
                 if (Showing && current.text == text) return;
                 foreach (var m in waiting) if (m.text == text) return;

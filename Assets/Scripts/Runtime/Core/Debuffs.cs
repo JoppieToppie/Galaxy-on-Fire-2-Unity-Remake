@@ -67,7 +67,7 @@ namespace GoF2Remake.Flight
                     }
                 }
             }
-            else tickMs = 0f;
+            if (dots.Count == 0) tickMs = 0f;
             for (int i = vulns.Count - 1; i >= 0; i--)
             {
                 var v = vulns[i];

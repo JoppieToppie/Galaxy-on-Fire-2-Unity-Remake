@@ -51,7 +51,7 @@ namespace GoF2Remake.UI
         /// <summary>Unpacked size of the changed files, after Scan (the disk space Assemble needs).</summary>
         public long ChangedBytes { get; private set; }
         /// <summary>Nothing to download or move: the folder already is that build.</summary>
-        public bool UpToDate => Changed.Count == 0 && Removing.Count == 0;
+        public bool UpToDate => Changed.Count == 0 && Removing.Count == 0 && !File.Exists(Path.Combine(UpdateDir, "failed"));
 
         /// <summary>Progress of Scan / Assemble in bytes (read from any thread).</summary>
         public long Done => Interlocked.Read(ref done);
@@ -66,7 +66,7 @@ namespace GoF2Remake.UI
         class State
         {
             public string version;
-            public bool ready;
+            public bool ready, apk;
         }
 
         readonly Func<string, string> localPath;
@@ -347,6 +347,35 @@ namespace GoF2Remake.UI
             return list;
         }
 
+        // Remove only empty directories in the way of a replacement, deepest first.
+        static List<string> BlockingDirectories(List<string> moves, List<string> removing, bool exact)
+        {
+            var comparer = exact ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
+            var targets = new HashSet<string>(moves, comparer);
+            // After a failed apply the obsolete files may already be gone, leaving an empty directory at a file target.
+            var dirs = new HashSet<string>(targets, comparer);
+            foreach (var file in removing)
+            {
+                var parents = new List<string>();
+                for (int slash = file.LastIndexOf('/'); slash > 0; slash = file.LastIndexOf('/', slash - 1))
+                {
+                    string parent = file.Substring(0, slash);
+                    parents.Add(parent);
+                    if (targets.Contains(parent)) { dirs.UnionWith(parents); break; }
+                }
+            }
+            var list = new List<string>(dirs);
+            list.Sort((a, b) => b.Length.CompareTo(a.Length));
+            return list;
+        }
+
+        static void ShellRemovals(StringBuilder sb, string root, List<string> moves, List<string> removing)
+        {
+            foreach (var r in removing) sb.Append($"rm -f \"{root}/{r}\" || failed=1\n");
+            foreach (var dir in BlockingDirectories(moves, removing, root == ".."))
+                sb.Append($"if [ -d \"{root}/{dir}\" ]; then rmdir \"{root}/{dir}\" || failed=1; fi\n");
+        }
+
         public static string WindowsScript(int pid, string exeName, List<string> moves, List<string> removing)
         {
             var sb = new StringBuilder();
@@ -355,21 +384,31 @@ namespace GoF2Remake.UI
             sb.Append("cd /d \"%~dp0\"\r\n");
             sb.Append(":wait\r\n");
             sb.Append($"tasklist /FI \"PID eq {pid}\" /NH 2>nul | find \"{pid}\" >nul && (ping -n 2 127.0.0.1 >nul & goto wait)\r\n");
-            sb.Append("set failed=0\r\n");
+            sb.Append("set failed=0\r\n>failed echo Applying update\r\n");
+            foreach (var r in removing)
+            {
+                string path = r.Replace('/', '\\');
+                if (path.Contains("*") || path.Contains("?")) throw new InvalidDataException("Invalid removal path");
+                sb.Append($"if not exist \"..\\{path}\\\" del /f /q \"..\\{path}\" >nul 2>&1\r\n");
+                sb.Append($"if exist \"..\\{path}\" set failed=1\r\n");
+            }
+            foreach (var dir in BlockingDirectories(moves, removing, false))
+                sb.Append($"if exist \"..\\{dir.Replace('/', '\\')}\\\" rmdir \"..\\{dir.Replace('/', '\\')}\" >nul 2>&1\r\n");
             foreach (var m in moves)
             {
                 string win = m.Replace('/', '\\');
-                string dir = Path.GetDirectoryName(win);
+                string dir = Path.GetDirectoryName(m)?.Replace('/', '\\');
                 if (!string.IsNullOrEmpty(dir)) sb.Append($"if not exist \"..\\{dir}\" mkdir \"..\\{dir}\"\r\n");
                 sb.Append($"call :move \"files\\{win}\" \"..\\{win}\"\r\n");
             }
-            foreach (var r in removing) sb.Append($"del /f /q \"..\\{r.Replace('/', '\\')}\" >nul 2>&1\r\n");
+            sb.Append("if not %failed%==0 exit /b 1\r\ndel /q failed\r\n");
             sb.Append("cd /d \"%~dp0..\"\r\n");
             sb.Append($"if \"%~1\"==\"restart\" start \"\" \"{exeName.Replace('/', '\\')}\"\r\n");
             // A file that wouldn't move keeps the folder (and the game tries again on its next update).
             sb.Append($"if %failed%==0 (goto) 2>nul & rmdir /s /q \"{FolderName}\"\r\n");
             sb.Append("exit /b 0\r\n");
             sb.Append(":move\r\n");
+            sb.Append("if exist \"%~2\\\" (set failed=1 & exit /b 1)\r\n");
             sb.Append("set tries=0\r\n");
             sb.Append(":again\r\n");
             sb.Append("move /y %1 %2 >nul 2>&1 && exit /b 0\r\n");
@@ -387,13 +426,13 @@ namespace GoF2Remake.UI
             sb.Append("# Galaxy on Fire 2 Remake update: waits for the game to quit, moves the new files in.\n");
             sb.Append("cd \"$(dirname \"$0\")\" || exit 1\n");
             sb.Append($"while kill -0 {pid} 2>/dev/null; do sleep 0.5; done\n");
-            sb.Append("failed=0\n");
-            sb.Append("move() { mkdir -p \"$(dirname \"$2\")\"; i=0; until mv -f \"$1\" \"$2\"; do i=$((i+1)); " +
+            sb.Append("failed=0\n: >failed || exit 1\n");
+            sb.Append("move() { mkdir -p \"$(dirname \"$2\")\" || { failed=1; return 1; }; [ ! -d \"$2\" ] || { failed=1; return 1; }; i=0; until mv -f \"$1\" \"$2\"; do i=$((i+1)); " +
                       "[ $i -ge 30 ] && { failed=1; return 1; }; sleep 1; done; }\n");
+            ShellRemovals(sb, "..", moves, removing);
             foreach (var m in moves) sb.Append($"move \"files/{m}\" \"../{m}\"\n");
-            foreach (var e in exec) sb.Append($"[ -f \"../{e}\" ] && chmod +x \"../{e}\"\n");
-            foreach (var r in removing) sb.Append($"rm -f \"../{r}\"\n");
-            sb.Append("cd .. || exit 1\n");
+            foreach (var e in exec) sb.Append($"chmod +x \"../{e}\" || failed=1\n");
+            sb.Append("[ $failed = 0 ] || exit 1\nrm -f failed\ncd .. || exit 1\n");
             sb.Append($"[ $failed = 0 ] && rm -rf \"{FolderName}\"\n");
             sb.Append($"[ \"$1\" = restart ] && nohup \"./{exeName}\" >/dev/null 2>&1 &\n");
             sb.Append("exit 0\n");
@@ -412,15 +451,16 @@ namespace GoF2Remake.UI
             sb.Append("cd \"$(dirname \"$0\")\" || exit 1\n");
             sb.Append($"APP={ShellQuote(app)}\n");
             sb.Append($"while kill -0 {pid} 2>/dev/null; do sleep 0.5; done\n");
-            sb.Append("failed=0\n");
-            sb.Append("move() { mkdir -p \"$(dirname \"$2\")\"; i=0; until mv -f \"$1\" \"$2\"; do i=$((i+1)); " +
+            sb.Append("failed=0\n: >failed || exit 1\n");
+            sb.Append("move() { mkdir -p \"$(dirname \"$2\")\" || { failed=1; return 1; }; [ ! -d \"$2\" ] || { failed=1; return 1; }; i=0; until mv -f \"$1\" \"$2\"; do i=$((i+1)); " +
                       "[ $i -ge 30 ] && { failed=1; return 1; }; sleep 1; done; }\n");
+            ShellRemovals(sb, "$APP", moves, removing);
             foreach (var m in moves) sb.Append($"move \"files/{m}\" \"$APP/{m}\"\n");
-            foreach (var e in exec) sb.Append($"[ -f \"$APP/{e}\" ] && chmod +x \"$APP/{e}\"\n");
-            foreach (var r in removing) sb.Append($"rm -f \"$APP/{r}\"\n");
-            sb.Append("codesign --force --deep --sign - \"$APP\" >/dev/null 2>&1\n");
+            foreach (var e in exec) sb.Append($"chmod +x \"$APP/{e}\" || failed=1\n");
+            sb.Append("[ $failed = 0 ] || exit 1\ncodesign --force --deep --sign - \"$APP\" >/dev/null 2>codesign.log || failed=1\n");
+            sb.Append("[ $failed = 0 ] || exit 1\n");
             sb.Append("xattr -dr com.apple.quarantine \"$APP\" 2>/dev/null\n");
-            sb.Append("cd .. || exit 1\n");
+            sb.Append("[ $failed = 0 ] || exit 1\nrm -f failed\ncd .. || exit 1\n");
             sb.Append($"[ $failed = 0 ] && rm -rf \"{FolderName}\"\n");
             sb.Append("[ \"$1\" = restart ] && open \"$APP\"\n");
             sb.Append("exit 0\n");
@@ -443,7 +483,7 @@ namespace GoF2Remake.UI
         }
 
         void WriteState(bool ready) =>
-            File.WriteAllText(Path.Combine(UpdateDir, StateFile), UnityEngine.JsonUtility.ToJson(new State { version = Manifest.version, ready = ready }));
+            File.WriteAllText(Path.Combine(UpdateDir, StateFile), UnityEngine.JsonUtility.ToJson(new State { version = Manifest.version, ready = ready, apk = InstallDir == null }));
 
         /// <summary>On start: an _update folder left by an update to this very version (applied, but the script couldn't
         /// remove its own folder) is deleted. Returns true when it was.</summary>
@@ -458,7 +498,9 @@ namespace GoF2Remake.UI
             {
                 if (!File.Exists(state)) return false;
                 var s = UnityEngine.JsonUtility.FromJson<State>(File.ReadAllText(state));
-                if (s == null || s.version != runningVersion) return false;
+                if (s == null || s.version != runningVersion || File.Exists(Path.Combine(dir, "failed"))) return false;
+                string files = Path.Combine(dir, "files");
+                if (!s.apk && Directory.Exists(files) && Directory.GetFiles(files, "*", SearchOption.AllDirectories).Length != 0) return false;
                 Directory.Delete(dir, true);
                 return true;
             }

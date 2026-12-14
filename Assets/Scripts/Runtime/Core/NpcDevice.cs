@@ -88,7 +88,7 @@ namespace GoF2Remake.Flight
         }
 
         public bool Active => activeMs > 0f;
-        public bool Ready => activeMs <= 0f && cooldownMs <= 0f;
+        public bool Ready => activeMs <= 0f && cooldownMs <= 0f && !Pending;
         /// <summary>FlashGrenade: thrown, the flash still to come (ms).</summary>
         public bool Pending => delayMs > 0f;
         /// <summary>BombSpreader, MineLayer: the mines to drop after the last Step.</summary>
@@ -115,14 +115,14 @@ namespace GoF2Remake.Flight
             if (activeMs > 0f)
             {
                 if (spec.Lays && spec.bombEveryMs > 0f)
-                    for (bombMs -= dtMs; bombMs <= 0f && activeMs - dtMs > 0f; bombMs += spec.bombEveryMs) DueBombs++;
+                    for (bombMs -= dtMs; bombMs <= 0f && bombMs + dtMs < activeMs; bombMs += spec.bombEveryMs) DueBombs++;
                 if ((activeMs -= dtMs) <= 0f) cooldownMs = spec.cooldownMs;
                 return false;
             }
             if (cooldownMs > 0f) cooldownMs -= dtMs;
             bool tick = false;
             if (spec.everyMs > 0f && (intervalMs -= dtMs) <= 0f) { intervalMs += spec.everyMs; tick = random01 < spec.chance; }
-            if (cooldownMs > 0f || !v.playerNear) return false;
+            if (!Ready || !v.playerNear) return false;
             bool evt = !spec.HasEvent || spec.onHit && v.hit || tick;
             if (!evt || !Conditions(v)) return false;
             activeMs = System.Math.Max(1f, spec.durationMs);

@@ -183,7 +183,7 @@ namespace GoF2Remake.Tests
             }
             finally { Random.state = saved; }
             Assert.AreEqual(1, g.Layer);
-            Assert.AreEqual(0f, g.LayerTime, "6010 ms: the layer timer starts again");
+            Assert.AreEqual(0f, g.LayerTime, "6000 ms: the layer timer starts again");
         }
 
         [Test]

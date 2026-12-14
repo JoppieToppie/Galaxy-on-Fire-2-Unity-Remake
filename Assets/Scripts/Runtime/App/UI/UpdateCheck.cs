@@ -135,7 +135,10 @@ namespace GoF2Remake.UI
                 LatestTag = release.tag_name.Trim();
                 ReleaseUrl = string.IsNullOrEmpty(release.html_url) ? ReleasesPage : release.html_url;
                 assets = release.assets;
-                Available = IsNewer(LatestTag, buildVersion);
+                Available = IsNewer(LatestTag, buildVersion) ||
+                    (GamePatcher.KindHere == GamePatcher.Kind.Files && TryParseDate(LatestTag, out int released) &&
+                     TryParseDate(buildVersion, out int built) && released == built &&
+                     System.IO.File.Exists(System.IO.Path.Combine(GamePatcher.UpdateDir, "failed")));
                 if (Available) Debug.Log($"UpdateCheck: {LatestTag} is out (this build {buildVersion})");
                 Changed?.Invoke();
             }

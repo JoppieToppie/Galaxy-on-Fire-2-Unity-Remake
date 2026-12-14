@@ -157,13 +157,16 @@ namespace GoF2Remake.UI
 
         /// <summary>Every chunk earlier publishes put in a pack: id -> pack reference, offset, packed size. Chunks in
         /// 'newPack' are left out: publishing a release's platform again writes that pack anew.</summary>
-        static Dictionary<string, (string pack, long offset, int packed)> Published(string history, string newPack)
+        static Dictionary<string, (string pack, long offset, int packed)> Published(string history, string newPack, string packBase)
         {
             var known = new Dictionary<string, (string, long, int)>();
             foreach (var (_, m) in History(history))
+            {
+                if (m.packBase?.TrimEnd('/') != packBase.TrimEnd('/')) continue;
                 foreach (var c in m.chunks)
                     if (c != null && c.pack >= 0 && c.pack < m.packs.Length && m.packs[c.pack] != newPack && !known.ContainsKey(c.id))
                         known[c.id] = (m.packs[c.pack], c.offset, c.packed);
+            }
             return known;
         }
 
@@ -171,7 +174,7 @@ namespace GoF2Remake.UI
         public static string TagOf(string version) => version.Substring(0, 10);
 
         /// <summary>Publishes 'build' as release 'tag' (null: the version's date): its pack and manifest into 'outDir', the
-        /// manifest also into 'history'. 'packBase': where the packs are read (GitHub's release downloads).</summary>
+        /// history added only after publication through AddToHistory. 'packBase': where the packs are read (GitHub's release downloads).</summary>
         public static Result Run(Build build, string history, string outDir, string tag = null, string packBase = PatchManifest.ReleaseDownloads,
             Action<string, float> progress = null, CancellationToken cancel = default)
         {
@@ -182,7 +185,7 @@ namespace GoF2Remake.UI
             Directory.CreateDirectory(history);
             Directory.CreateDirectory(outDir);
             string newPack = PatchManifest.PackRef(build.Platform, tag);
-            var known = Published(history, newPack);
+            var known = Published(history, newPack, packBase);
 
             long total = build.Files.Sum(f => new FileInfo(f.full).Length), done = 0;
             var chunks = new List<PatchChunk>();
@@ -256,6 +259,9 @@ namespace GoF2Remake.UI
                                     got += read;
                                 }
                             }
+                            using var hash = SHA256.Create();
+                            if (PatchChunker.Id(hash, raw, 0, m.size) != chunks[m.index].id)
+                                throw new IOException(m.file + " changed while publishing");
                             var deflated = PatchInstall.Deflate(raw, 0, m.size);
                             packed[j] = deflated.Length < m.size ? deflated : raw;
                         });
@@ -272,19 +278,15 @@ namespace GoF2Remake.UI
                         progress?.Invoke("Packing new chunks", 0.4f + 0.6f * (b + n) / missing.Count);
                     }
                 }
-                if (File.Exists(packPath)) File.Delete(packPath);
-                File.Move(temp, packPath);
             }
 
             // Earlier versions' files that this one no longer has.
-            var current = new HashSet<string>(build.Files.Select(f => f.rel));
+            var current = new HashSet<string>(build.Files.Select(f => f.rel),
+                build.Linux ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase);
             var removed = new SortedSet<string>(StringComparer.Ordinal);
-            var superseded = new List<string>();
-            foreach (var (file, m) in History(history))
+            foreach (var (_, m) in History(history))
             {
-                if (m.files == null || m.platform != build.Platform) continue;
-                // An earlier publish of this release and platform (a rebuild): its pack is the one just written anew.
-                if (m.packs.Contains(newPack) && m.version != build.Version) superseded.Add(file);
+                if (m.files == null || m.platform != build.Platform || m.packBase?.TrimEnd('/') != packBase.TrimEnd('/')) continue;
                 if (m.version == build.Version) continue;
                 foreach (var f in m.files) if (!current.Contains(f.path)) removed.Add(f.path);
                 if (m.removed != null) foreach (var r in m.removed) if (!current.Contains(r)) removed.Add(r);
@@ -303,10 +305,28 @@ namespace GoF2Remake.UI
             string problem = manifest.Problem(build.Platform);
             if (problem != null) throw new InvalidOperationException("the manifest would be refused: " + problem);
             string json = UnityEngine.JsonUtility.ToJson(manifest);
-            foreach (var file in superseded) File.Delete(file);
-            File.WriteAllText(Path.Combine(history, HistoryName(build.Platform, build.Version)), json);
             string outPath = Path.Combine(outDir, ManifestAssetName(build.Platform, tag));
-            File.WriteAllText(outPath, json);
+            File.WriteAllText(outPath + ".part", json);
+            cancel.ThrowIfCancellationRequested();
+            // Retain the prior pack until its replacement manifest has also been published.
+            string backup = null;
+            if (packPath != null)
+            {
+                if (File.Exists(packPath))
+                {
+                    backup = packPath + "." + Guid.NewGuid().ToString("N") + ".old";
+                    File.Replace(packPath + ".part", packPath, backup);
+                }
+                else File.Move(packPath + ".part", packPath);
+            }
+            try { File.Move(outPath + ".part", outPath, true); }
+            catch
+            {
+                if (backup != null) File.Move(backup, packPath, true);
+                else if (packPath != null) File.Delete(packPath);
+                throw;
+            }
+            if (backup != null) File.Delete(backup);
             progress?.Invoke("Done", 1f);
             return new Result
             {
@@ -328,9 +348,23 @@ namespace GoF2Remake.UI
             PatchManifest m;
             try { m = UnityEngine.JsonUtility.FromJson<PatchManifest>(json); }
             catch (Exception) { return false; }
-            if (m == null || m.Problem(null) != null) return false;
+            if (m == null || !PatchManifest.IsSafeName(m.platform) || !PatchManifest.IsSafeName(m.version) ||
+                m.Problem(null) != null) return false;
             Directory.CreateDirectory(history);
-            File.WriteAllText(Path.Combine(history, HistoryName(m.platform, m.version)), json);
+            string target = Path.Combine(history, HistoryName(m.platform, m.version));
+            File.WriteAllText(target + ".part", json);
+            File.Move(target + ".part", target, true);
+            // A confirmed rebuild of the same release supersedes the previous offsets of its pack.
+            if (m.version.Length >= 10)
+            {
+                string tag = TagOf(m.version);
+                string pack = PatchManifest.PackRef(m.platform, tag);
+                if (m.packs.Contains(pack))
+                    foreach (var (file, old) in History(history))
+                        if (old.platform == m.platform && old.packBase == m.packBase && old.packs.Contains(pack) &&
+                            old.version?.StartsWith(tag + ".", StringComparison.Ordinal) == true && string.CompareOrdinal(old.version, m.version) < 0)
+                            File.Delete(file);
+            }
             return true;
         }
 
@@ -410,11 +444,10 @@ namespace GoF2Remake.UI
             Directory.CreateDirectory(outDir);
             string packageFile = $"GoF2Remake-UWP-{tag}{Path.GetExtension(msix)}";
             string target = Path.Combine(outDir, packageFile);
-            if (!string.Equals(Path.GetFullPath(msix), Path.GetFullPath(target), StringComparison.OrdinalIgnoreCase))
+            if (!string.Equals(Path.GetFullPath(msix), Path.GetFullPath(target), StringComparison.Ordinal))
             {
                 File.Copy(msix, target + ".part", true);
-                if (File.Exists(target)) File.Delete(target);
-                File.Move(target + ".part", target);
+                File.Move(target + ".part", target, true);
             }
             string xml = AppInstallerXml($"https://github.com/{PatchManifest.Repository}/releases/latest/download/{AppInstallerName}",
                 PatchManifest.ReleaseDownloads + tag + "/" + packageFile, id);

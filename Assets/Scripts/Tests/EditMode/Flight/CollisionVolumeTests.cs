@@ -57,7 +57,7 @@ namespace GoF2Remake.Tests
             var s = CollisionVolume.Sphere(Vector3.zero, 10f);
             AssertNear(new Vector3(6f, 8f, 0f), s.Project(new Vector3(3f, 4f, 0f)));
             AssertNear(new Vector3(30f, 0f, 0f), s.Project(new Vector3(30f, 0f, 0f)), "outside: unchanged");
-            AssertNear(Vector3.zero, s.Project(Vector3.zero), "the centre has no direction");
+            AssertNear(Vector3.up * 10f, s.Project(Vector3.zero), "the centre projects to the surface along the fallback direction");
             var off = CollisionVolume.Sphere(new Vector3(100f, 0f, 0f), 10f);
             AssertNear(new Vector3(100f, 0f, 10f), off.Project(new Vector3(100f, 0f, 2f)));
         }

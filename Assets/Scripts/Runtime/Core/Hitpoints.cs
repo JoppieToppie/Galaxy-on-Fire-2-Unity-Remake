@@ -191,7 +191,7 @@ namespace GoF2Remake.Flight
             if (!empDisabled) return;
             empTimer += dtMs;
             emp = empRecoveryMs > 0f ? (int)(empTimer / empRecoveryMs * maxEmp) : maxEmp;
-            if (emp > maxEmp || empRecoveryMs <= 0f) { emp = maxEmp; empDisabled = false; }
+            if (empTimer >= empRecoveryMs || empRecoveryMs <= 0f) { emp = maxEmp; empDisabled = false; }
         }
 
         /// <summary>Every 100 ms of shield time restores the corresponding fraction of the advertised recharge, after the configured delay.</summary>

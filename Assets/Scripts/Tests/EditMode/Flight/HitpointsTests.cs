@@ -345,11 +345,6 @@ namespace GoF2Remake.Tests
             Assert.IsTrue(h.empDisabled);
             h.Update(7500f);
             Assert.AreEqual(40, h.emp);
-            Assert.IsTrue(h.empDisabled, "back only when past the maximum");
-            h.Update(1f);                    // int(15001 / 15000 * 40) = 40: not past it yet
-            Assert.IsTrue(h.empDisabled);
-            h.Update(400f);                  // int(41.07) = 41 > 40
-            Assert.AreEqual(40, h.emp);
             Assert.IsFalse(h.empDisabled);
         }
 

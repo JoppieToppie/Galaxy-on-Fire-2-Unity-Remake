@@ -70,7 +70,8 @@ namespace GoF2Remake.UI
                 if (!IsSafePackRef(p)) return "pack " + p;
             foreach (var c in chunks)
                 if (c == null || !PatchChunker.IsId(c.id) || c.size <= 0 || c.size > PatchChunker.MaxSize || c.packed < 0
-                    || c.pack < 0 || c.pack >= packs.Length || c.offset < 0)
+                    || c.pack < 0 || c.pack >= packs.Length || c.offset < 0 || c.packed > PatchInstall.MaxRange
+                    || c.offset > long.MaxValue - c.DownloadSize)
                     return "chunk " + c?.id;
             foreach (var f in files)
             {

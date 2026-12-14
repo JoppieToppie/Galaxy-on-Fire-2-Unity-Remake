@@ -72,7 +72,7 @@ namespace GoF2Remake.Flight
         {
             if (n <= 0) return;
             Regular = Mathf.Min(maxRegular, Regular + n);
-            if (Full) Progress = 0f;
+            if (Full) { Progress = 0f; Starved = false; }
         }
 
         /// <summary>'n' bonus pips past the maximum for 'seconds' each (Chorus's 10 s by default; AddBonusEnergy).</summary>
@@ -108,7 +108,7 @@ namespace GoF2Remake.Flight
                 Burn?.Invoke();
                 if (HasFuel != null && !HasFuel() && !Full) { Progress = 0f; Starved = true; break; }   // (the last crystal went)
             }
-            if (Full) Progress = 0f;
+            if (Full) { Progress = 0f; Starved = false; }
         }
 
         /// <summary>How far toward 'cost' the pool is, 0..1 (1 = it can be paid): the HUD's sweep.</summary>
@@ -119,6 +119,7 @@ namespace GoF2Remake.Flight
         {
             Regular = maxRegular;
             Progress = DelayLeft = 0f;
+            Starved = false;
             bonus.Clear();
         }
     }
