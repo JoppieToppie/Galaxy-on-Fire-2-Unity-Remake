@@ -234,12 +234,19 @@ namespace GoF2Remake.Flight
                 var hull = CollisionVolume.ForStation(GoF2Remake.World.OrbitBuilder.StationLook(station), false);
                 var first = SpawnVolumes(terranKind);
                 var second = SpawnVolumes(SpawnSpec.CapitalVossk);
-                for (int tries = 0; tries < 40; tries++)
+                float fallback = 200000f;
+                for (int tries = 0; ; tries++)
                 {
-                    c = new Vector3(Random.Range(0, 60000) - 30000, Random.Range(0, 16000) - 8000, Random.Range(0, 40000) + 110000);
+                    if (tries < 40)
+                        c = new Vector3(Random.Range(0, 60000) - 30000, Random.Range(0, 16000) - 8000, Random.Range(0, 40000) + 110000);
+                    else
+                    {
+                        if (float.IsInfinity(fallback)) return;
+                        c = Vector3.forward * fallback;
+                        fallback *= 2f;
+                    }
                     if (!Touches(hull, first, c - half) && !Touches(hull, second, c + half)
                         && !AtMenuCamera(first, c - half) && !AtMenuCamera(second, c + half)) break;
-                    if (tries == 39) return;
                 }
             }
             var terran = list[AddCapitalShipAt(db, list, terranKind, c - half, true)];

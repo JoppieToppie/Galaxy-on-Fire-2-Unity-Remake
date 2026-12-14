@@ -426,8 +426,14 @@ namespace GoF2Remake.Flight
 
         /// <summary>A sphere of 'radius' swept from 'from' to 'to': the distance to the first shown hull 'valid' accepts that
         /// it runs into on the way (not one it starts inside: the penetration push takes those); false = none.</summary>
-        public static bool Sweep(Vector3 from, Vector3 to, float radius, Func<HullBody, bool> valid, out float distance)
+        public static bool Sweep(Vector3 from, Vector3 to, float radius, Func<HullBody, bool> valid, out float distance) =>
+            SweepContact(from, to, radius, valid, out distance, out _, out _);
+
+        internal static bool SweepContact(Vector3 from, Vector3 to, float radius, Func<HullBody, bool> valid,
+            out float distance, out HullBody body, out Vector3 normal)
         {
+            body = null;
+            normal = default;
             distance = 0f;
             var d = to - from;
             float len = d.magnitude;
@@ -442,6 +448,8 @@ namespace GoF2Remake.Flight
                 var b = BodyOf(hits[i].collider);
                 if (b == null || !b.Collides || !valid(b) || !Shown(hits[i].collider)) continue;
                 best = hits[i].distance;
+                body = b;
+                normal = hits[i].normal;
             }
             if (best == float.MaxValue) return false;
             distance = best;

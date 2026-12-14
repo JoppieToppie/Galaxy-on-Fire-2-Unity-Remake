@@ -84,7 +84,7 @@ namespace GoF2Remake.Multiplayer
 
             if (e.kind == "fleet")
             {
-                if (!fleetSpawned && !e.enemyCapitalSeen && boss == 0) { fleetSpawned = true; SpawnFleet(e, station); return; }
+                if (!fleetSpawned && !e.enemyCapitalSeen && boss == 0) { fleetSpawned = SpawnFleet(e, station); return; }
                 if (boss > 0 && enemies < want) SpawnFighters(e.race, Mathf.Min(3, want - enemies), DebugSpawner.Behaviour.Hostile, e.EnemyTag, e.hull, e.guns, e.ships);
                 return;
             }
@@ -156,10 +156,11 @@ namespace GoF2Remake.Multiplayer
         }
 
         /// <summary>The fleet battle: the Vossk side the enemy (its capital ship the boss), the Terran side with the players.</summary>
-        void SpawnFleet(WorldEventPublic e, int station)
+        bool SpawnFleet(WorldEventPublic e, int station)
         {
             var list = new List<SpawnSpec>();
             TrafficPlan.AddFleetBattle(level.Database, list, station, null);
+            if (list.Count == 0) return false;
             foreach (var s in list)
             {
                 var host = s.capitalHost ?? s;
@@ -171,6 +172,7 @@ namespace GoF2Remake.Multiplayer
                 level.Traffic.SpawnShip(s);
             }
             level.Traffic.ConnectPlayers();
+            return true;
         }
     }
 }

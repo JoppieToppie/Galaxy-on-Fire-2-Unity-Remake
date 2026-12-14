@@ -275,7 +275,7 @@ namespace GoF2Remake.World
         {
             if (!Follower || s.station != CoopStation) return;
             coopLeaderSeenAt = Time.unscaledTime;
-            if (intro != null) { Radio?.CatchUp(s.radioLine, s.radioCompleted); return; }   // the prologue / rescue runs its own cutscenes here
+            if (intro != null) { Radio?.CatchUp(s.radioLine, s.radioCompleted, preservePlayback: true); return; }   // the prologue / rescue runs its own cutscenes here
             if (s.index != BuiltIndex)
             {
                 // The leader's level went on to the next step on the same ships (4 -> 5): that step's radio.

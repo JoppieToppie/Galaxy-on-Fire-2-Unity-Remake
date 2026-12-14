@@ -1437,7 +1437,8 @@ namespace GoF2Remake.Multiplayer
             if (level.Traffic == null) return;
             handed.Clear();
             float now = Time.unscaledTime;
-            foreach (var proxy in FindObjectsByType<NetProxy>())
+            var proxies = FindObjectsByType<NetProxy>();
+            foreach (var proxy in proxies)
             {
                 if (!proxy.IsSpawned || !proxy.HandedOver || !proxy.Orphan || proxy.Kept || proxy.Adopted || proxy.Station != Station) continue;
                 if (!handedSince.ContainsKey(proxy)) handedSince[proxy] = now;
@@ -1483,6 +1484,16 @@ namespace GoF2Remake.Multiplayer
                 spec.battleFoe = SpecOf(built, p.foeRef);
                 spec.routeAround = SpecOf(built, p.aroundRef);
                 spec.escortLeader = SpecOf(built, p.escortRef);
+                if (p.escortRef != 0 && spec.escortLeader == null)
+                {
+                    var leader = System.Array.Find(proxies, x => x != proxy && x.IsSpawned && x.NetworkObjectId == p.escortRef
+                        && x.Station == Station && x.Life == NetProxy.Flying && !x.Kept && !x.Adopted);
+                    if (leader != null)
+                    {
+                        if (leader.BoundShip == null) continue;   // ownership can arrive in a later transfer
+                        spec.escortLeader = leader.BoundShip.Spec;
+                    }
+                }
                 if (spec.capitalHost == null) spec.capitalPart = spec.capitalPart && p.hostRef == 0;   // its host is gone: a ship of its own
                 int before = level.Traffic.Ships.Count;
                 var st = proxy.Status;

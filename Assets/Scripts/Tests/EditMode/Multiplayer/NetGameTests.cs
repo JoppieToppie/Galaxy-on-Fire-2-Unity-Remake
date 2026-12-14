@@ -199,7 +199,7 @@ namespace GoF2Remake.Tests
             Assert.AreEqual("editor", BuildVersion.Text);
             Assert.AreEqual("editor", BuildVersion.Fingerprint);
             Assert.AreEqual("editor", NetGame.Version);
-            Assert.AreEqual("editor", NetGame.Protocol, "sessions compare the fingerprint");
+            Assert.AreEqual("editor-proxy4-coop2", NetGame.Protocol, "Editor sessions compare the wire version");
         }
 
         [Test]

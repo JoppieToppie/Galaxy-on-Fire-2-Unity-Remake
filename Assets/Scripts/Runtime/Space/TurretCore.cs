@@ -329,8 +329,8 @@ namespace GoF2Remake.Flight
             var off = shotOffsetUnits;
             if (alternateSides) off.x = alternate ? -80f : 80f;
             var origin = ShotOrigin(off);
-            if (Gun.Ready && IntoOwnHull(origin)) return -1;
             if (alternateSides) alternate = !alternate;
+            if (Gun.Ready && IntoOwnHull(origin)) return -1;
             pinTo = Gun.missiles && homing != null && homing.Alive && Modding.ModContent.RemakeFeatureEnabled("disableTurretMissileTargetLock") ? homing : null;
             int b = Gun.TryFire(origin, Quaternion.LookRotation(BarrelForward, BarrelUp), false);
             pinTo = null;

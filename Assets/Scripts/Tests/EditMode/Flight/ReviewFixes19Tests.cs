@@ -84,6 +84,18 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void IntroCatchUpKeepsQueuedLocalLines()
+        {
+            var radio = new Radio(new List<RadioLine> { new RadioLine(), new RadioLine(), new RadioLine() }) { Remote = true };
+            radio.ShowRemote(1);
+            radio.ShowRemote(2);
+            radio.CatchUp(2, 3, preservePlayback: true);
+            Assert.IsTrue(radio.Over(0));
+            Assert.IsFalse(radio.Over(1));
+            Assert.IsFalse(radio.Over(2));
+        }
+
+        [Test]
         public void RadioIndexDoesNotImplyCompletion()
         {
             var radio = new Radio(new List<RadioLine> { new RadioLine(), new RadioLine(), new RadioLine() }) { Remote = true };

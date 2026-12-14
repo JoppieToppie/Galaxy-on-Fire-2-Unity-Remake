@@ -133,14 +133,22 @@ namespace GoF2Remake.Flight
         {
             if (manualFrame != Time.frameCount)
             {
+                var active = Current == Mode.Turret && turretIndex >= 0 && turretIndex < manualCache.Count ? manualCache[turretIndex] : null;
                 PlayerTurret.On(gameObject, manualCache);   // refilled in place: no allocation
                 manualCache.RemoveAll(t => t.IsAuto || t.Gunnered || t.Wrecked);
                 manualFrame = Time.frameCount;
+                if (!ReferenceEquals(active, null))
+                {
+                    turretIndex = manualCache.IndexOf(active);
+                    if (turretIndex < 0 && active != null) active.SetTurretView(false);
+                }
             }
             return manualCache;
         }
         readonly System.Collections.Generic.List<PlayerTurret> manualCache = new System.Collections.Generic.List<PlayerTurret>();
         int manualFrame = -1;
+
+        bool HasNextTurret => Manual().Count > turretIndex + 1 && turretIndex >= 0;
 
         PlayerTurret CurrentTurret
         {
@@ -166,7 +174,7 @@ namespace GoF2Remake.Flight
 
         /// <summary>MGame::nextCamId: the mode the camera button leads to (remake: Turret again while another manual turret
         /// follows).</summary>
-        public Mode Next => NextMode(Current, Base, Current == Mode.Turret ? turretIndex + 1 < Manual().Count : TurretMode,
+        public Mode Next => NextMode(Current, Base, Current == Mode.Turret ? HasNextTurret : TurretMode,
                                      Settings.CockpitInCameraCycle && !VrFlags.Enabled);
 
         /// <summary>The cycle's rule. 'turretNext': a (further) turret view follows. 'cockpit' (Options > Controls, off by
@@ -184,7 +192,7 @@ namespace GoF2Remake.Flight
             // there at all).
             if (DockedView != null && DockedView() && (Blocked == null || !Blocked()))
             {
-                if (Current == Mode.Turret && turretIndex + 1 < Manual().Count) { EnterTurret(turretIndex + 1, true); return; }
+                if (Current == Mode.Turret && HasNextTurret) { EnterTurret(turretIndex + 1, true); return; }
                 bool turrets = TurretMode && TurretAllowed != null && TurretAllowed();
                 Set(Current != Mode.Turret && turrets ? Mode.Turret : Mode.FreeLook);
                 if (Current == Mode.Standard) Set(Mode.FreeLook);   // a turret view refused
@@ -194,12 +202,12 @@ namespace GoF2Remake.Flight
             {
                 // Docked at an object: standard -> each manual turret -> standard (PlayerEgo::setTurretMode allows it there).
                 if (TurretAllowed == null || !TurretAllowed() || !TurretMode) { if (Current != Mode.Standard) Set(Mode.Standard); RememberBase(); return; }
-                if (Current == Mode.Turret && turretIndex + 1 < Manual().Count) { EnterTurret(turretIndex + 1, true); return; }
+                if (Current == Mode.Turret && HasNextTurret) { EnterTurret(turretIndex + 1, true); return; }
                 Set(ShipView ? Mode.Turret : Mode.Standard);
                 RememberBase();
                 return;
             }
-            if (Current == Mode.Turret && turretIndex + 1 < Manual().Count) { EnterTurret(turretIndex + 1, true); return; }
+            if (Current == Mode.Turret && HasNextTurret) { EnterTurret(turretIndex + 1, true); return; }
             if (StepEs2Close()) return;
             Set(Next);
             RememberBase();
@@ -241,7 +249,7 @@ namespace GoF2Remake.Flight
                 return;
             }
             if (Current != Mode.Turret) Set(Mode.Turret);
-            else if (turretIndex + 1 < Manual().Count) EnterTurret(turretIndex + 1, true);
+            else if (HasNextTurret) EnterTurret(turretIndex + 1, true);
             else Set(Base);
         }
 
@@ -300,6 +308,7 @@ namespace GoF2Remake.Flight
         void EnterTurret(int index, bool announce)
         {
             if (GetComponent<WeaponSystem>()?.SteeringMissile == true) { Set(Base, false); return; }
+            Manual();
             turretIndex = index;
             Current = Mode.Turret;
             var t = CurrentTurret;

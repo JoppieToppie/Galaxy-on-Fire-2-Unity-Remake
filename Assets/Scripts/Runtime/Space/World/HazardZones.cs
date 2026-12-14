@@ -173,7 +173,7 @@ namespace GoF2Remake.World
             {
                 var hp = health.Hp;
                 int cap = Mathf.Max(1, Mathf.FloorToInt(hp.maxHull * Hazards.RadiationFactor(Hazards.RadiationTokens)));
-                if (hp.hull > cap) { hp.hull = cap; health.Target.hp = cap; }
+                if (hp.hull > cap) { hp.hull = cap; hp.hullHit = true; health.Target.hp = cap; }
             }
         }
     }

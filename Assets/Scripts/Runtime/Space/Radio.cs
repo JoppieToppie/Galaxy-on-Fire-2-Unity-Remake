@@ -110,9 +110,15 @@ namespace GoF2Remake.Flight
         }
 
         // Lines can trigger out of order. Only the leader's explicit completed prefix can retire earlier lines.
-        public void CatchUp(int line, int completed = 0)
+        public void CatchUp(int line, int completed = 0, bool preservePlayback = false)
         {
-            if (completed > CompletedPrefix) MarkShown(completed);
+            if (preservePlayback)
+            {
+                // Intro timing depends on local playback. Only fill gaps for lines we never received.
+                for (int i = 0; i < completed && i < lines.Count; i++)
+                    if (!triggered[i]) triggered[i] = over[i] = true;
+            }
+            else if (completed > CompletedPrefix) MarkShown(completed);
             ShowRemote(line);
         }
 

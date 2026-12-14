@@ -220,6 +220,8 @@ namespace GoF2Remake.Flight
             {
                 var previous = lastRotation * Quaternion.Inverse(transform.rotation);
                 float fraction = 1f;
+                HullBody contact = null;
+                Vector3 normal = default;
                 foreach (var box in hullBoxes)
                 {
                     var t = box.transform;
@@ -227,10 +229,19 @@ namespace GoF2Remake.Flight
                     var start = lastPosition + previous * (end - pos);
                     var ext = Abs(Vector3.Scale(box.size * 0.5f, t.lossyScale));
                     float radius = Mathf.Min(ext.x, Mathf.Min(ext.y, ext.z));
-                    if (radius > 0f && HullCollision.Sweep(start, end, radius, solid, out float distance))
-                        fraction = Mathf.Min(fraction, distance / Vector3.Distance(start, end));
+                    if (radius <= 0f || !HullCollision.SweepContact(start, end, radius, solid, out float distance, out var body, out var n)) continue;
+                    float at = distance / Vector3.Distance(start, end);
+                    if (at > fraction) continue;
+                    fraction = at;
+                    contact = body;
+                    normal = n;
                 }
-                if (fraction < 1f) transform.position = lastPosition + step * fraction;
+                if (contact != null)
+                {
+                    transform.position = lastPosition + step * fraction;
+                    // A tangent stop has no penetration for the push pass to report.
+                    HullImpact(contact.obstacle, normal);
+                }
                 return;
             }
             if (len < r * 0.5f) return;
@@ -270,11 +281,16 @@ namespace GoF2Remake.Flight
                 var o = body.obstacle;
                 if (!Physics.ComputePenetration(shape, t.position, t.rotation, c, c.transform.position, c.transform.rotation, out var dir, out float dist)) continue;
                 transform.position += dir * dist;   // moves 'shape' with it
-                Ram(dir);
-                if (o.isStation) TouchingStation = true;
-                scraping = true;
-                Hit();
+                HullImpact(o, dir);
             }
+        }
+
+        void HullImpact(Obstacle o, Vector3 normal)
+        {
+            Ram(normal);
+            if (o.isStation) TouchingStation = true;
+            if (!scraping) Hit();
+            scraping = true;
         }
 
         /// <summary>Metres: the probe sphere round the ship's centre, a third of the model's largest extent (the original

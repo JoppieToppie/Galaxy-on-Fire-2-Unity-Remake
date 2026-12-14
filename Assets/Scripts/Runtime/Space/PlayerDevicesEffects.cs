@@ -196,13 +196,20 @@ namespace GoF2Remake.Flight
         float BlinkDistance(float want) => BlinkDistance(transform.position, transform.forward, want, null);
 
         /// <summary>The same from 'from' along 'dir', 'ignore''s own hull left out (the Hunt's way back from its target).</summary>
-        float BlinkDistance(Vector3 from, Vector3 dir, float want, Target ignore)
+        float BlinkDistance(Vector3 from, Vector3 dir, float want, Target ignore) =>
+            BlinkContact(from, dir, want, ignore, out _);
+
+        float BlinkContact(Vector3 from, Vector3 dir, float want, Target ignore, out Target blocker)
         {
+            blocker = null;
             float probe = BlinkProbe();
             float hit = float.MaxValue;
-            if (HullCollision.Any && HullCollision.Sweep(from, from + dir * want, probe,
-                    b => b != null && b.obstacle != null && b.obstacle.Active && b.Collides && (ignore == null || b.target != ignore), out float hullHit))
-                hit = Mathf.Min(hit, hullHit);
+            if (HullCollision.Any && HullCollision.SweepContact(from, from + dir * want, probe,
+                    b => b != null && b.obstacle != null && b.obstacle.Active && b.Collides && (ignore == null || b.target != ignore), out float hullHit, out var body, out _))
+            {
+                hit = hullHit;
+                blocker = body.target;
+            }
             // the landmarks' volumes (those without hulls): sampled along the way
             var all = Obstacle.All;
             for (int i = 0; i < all.Count; i++)
@@ -213,7 +220,12 @@ namespace GoF2Remake.Flight
                 {
                     float d = want * k / 20f;
                     if (d >= hit) break;
-                    if (o.Touches(from + dir * d, out _)) { hit = Mathf.Min(hit, d); break; }
+                    if (!o.Touches(from + dir * d, out _)) continue;
+                    var owner = o.GetComponentInParent<Target>();
+                    if (ignore != null && owner == ignore) break;
+                    hit = d;
+                    blocker = owner;
+                    break;
                 }
             }
             // the asteroids' cubes as spheres of their radius
@@ -227,7 +239,7 @@ namespace GoF2Remake.Flight
                 if (along < 0f || along - t.radius > want) continue;
                 float side = (c - dir * along).magnitude;
                 if (side > t.radius + probe) continue;
-                hit = Mathf.Min(hit, along - t.radius);
+                if (along - t.radius < hit) { hit = along - t.radius; blocker = null; }
             }
             return Device.Blink(want, hit, probe);
         }

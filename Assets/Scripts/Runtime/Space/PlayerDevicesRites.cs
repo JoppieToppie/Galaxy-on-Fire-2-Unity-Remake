@@ -237,9 +237,9 @@ namespace GoF2Remake.Flight
             if (tossAt != null && tossAt.Alive) thrownDir = (tossAt.transform.position - thrown.transform.position).normalized;   // (homing)
             var from = thrown.transform.position;
             float step = thrownSpeed * dt;
-            float nearest = BlinkDistance(from, thrownDir, step, thrown);
+            float nearest = BlinkContact(from, thrownDir, step, thrown, out var blocker);
             // a ship in the way: it takes the Rite's damage and the thrown one dies (CollisionDamageOtherTargets / FromOtherTarget)
-            Target hitShip = null;
+            Target hitShip = nearest < step && Affects(blocker) ? blocker : null;
             foreach (var t in Target.All)
             {
                 if (t == thrown || !Affects(t)) continue;
@@ -256,7 +256,7 @@ namespace GoF2Remake.Flight
                 hitShip = t;
             }
             bool geometry = hitShip == null && nearest < step;
-            thrown.transform.position = from + thrownDir * nearest;
+            thrown.transform.position = from + thrownDir * Mathf.Clamp(nearest, 0f, step);
             if (thrownDir.sqrMagnitude > 1e-6f) thrown.transform.rotation = Quaternion.LookRotation(thrownDir, thrown.transform.up);
             if (hitShip != null || geometry)
             {
