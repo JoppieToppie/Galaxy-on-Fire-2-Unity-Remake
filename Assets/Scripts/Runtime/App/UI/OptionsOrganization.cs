@@ -39,6 +39,7 @@ namespace GoF2Remake.UI
             Add(OptionPage.Gameplay, OptionSection.GameRules, OptionGroup.Flight,
                 "fastForwardMode", "hostileAutopilotFastForward");
             Add(OptionPage.Gameplay, OptionSection.GameRules, OptionGroup.Missions,
+                "npcActivityEnabled",
                 "informerRule", "playOnInConversations", "modShipTraffic", "randomEncounters", "wantedRework");
             return result;
         }

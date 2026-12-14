@@ -221,12 +221,14 @@ namespace GoF2Remake.UI
             // turned on takes a restart (Streamline starts with the game).
             var nis = Slider("nisSharpness", OptionPage.Graphics, () => X("nisSharpness", "NVIDIA Image Scaling sharpening"), 0f, 1f,
                 () => Settings.NisSharpness, v => Settings.NisSharpness = v, v => v <= 0.005f ? X("off", "Off") : Percent(v));
+            nis.fromShown = v => v / 100f;
             nis.description = () => FrameGeneration.PictureHelp(X("nisSharpnessHelp", "Sharpens the finished picture with NVIDIA Image Scaling's filter. Useful with DLSS, which has no sharpening of its own."));
             nis.visible = () => FrameGeneration.SharpeningOffered;
             list.Add(nis);
             // Remake (#334): AMD's Contrast Adaptive Sharpening, on every GPU (Visuals.SharpenPass).
             var sharpening = Slider("sharpening", OptionPage.Graphics, () => X("sharpening", "Sharpening"), 0f, 1f,
                 () => Settings.Sharpening, v => Settings.Sharpening = v, v => v <= 0.005f ? X("off", "Off") : Percent(v));
+            sharpening.fromShown = v => v / 100f;
             sharpening.description = () => X("sharpeningHelp", "Sharpens the finished picture with AMD's Contrast Adaptive Sharpening, on any graphics card. Edges get crisper without halos. Not with HDR.");
             list.Add(sharpening);
             var vibrance = Toggle("dynamicVibrance", OptionPage.Graphics, () => "RTX Dynamic Vibrance", () => Settings.DynamicVibrance, v => Settings.DynamicVibrance = v);

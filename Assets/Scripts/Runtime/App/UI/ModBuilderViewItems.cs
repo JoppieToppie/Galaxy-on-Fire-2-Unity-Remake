@@ -252,6 +252,14 @@ namespace GoF2Remake.UI
                 Act(row, "Reset", () => { fx.Remove(key); ItemEdited(); BuildItemPage(); });
                 JsonButton(itemPage, camera, () => { ItemEdited(); BuildItemPage(); }, "Edit all camera settings and keyframes.");
                 var spec = ModJumpFx.ReadCinematic(camera);
+                bool departure = key == "departureCamera";
+                var slider = new Slider("Preview time (ms)", 0f, Mathf.Max(3000f, spec.MinimumDuration));
+                var sample = new Label();
+                void Sample(float time)
+                {
+                    var pos = ModJumpFx.ReadCinematic(camera).Position(time, departure ? new Vector3(2000, 300, -2000) : new Vector3(1000, 500, 7000), departure ? new Vector3(-5, 2, -5) : Vector3.zero);
+                    sample.text = $"{time:0} ms: offset {pos}";
+                }
                 void Vec(string field, string title, Vector3 fallback)
                 {
                     var v = field == "cameraOffset" ? spec.offset ?? fallback : field == "cameraDrift" ? spec.drift ?? fallback : field == "cameraLookOffset" ? spec.lookOffset ?? fallback : field == "cameraRotation" ? spec.rotation ?? fallback : spec.shipRotation ?? fallback;
@@ -270,6 +278,7 @@ namespace GoF2Remake.UI
                             input.SetValueWithoutNotify(v[i]);
                             camera[field] = new JArray(v.x, v.y, v.z);
                             ItemEdited();
+                            Sample(slider.value);
                         });
                     }
                 }
@@ -284,9 +293,10 @@ namespace GoF2Remake.UI
                         if (float.IsNaN(e.newValue) || float.IsInfinity(e.newValue)) { input.SetValueWithoutNotify(value); return; }
                         value = Mathf.Clamp(e.newValue, field == "cameraFov" ? 10f : 0f, field == "cameraFov" ? 150f : field == "shipSpeed" ? 100f : 120000f);
                         input.SetValueWithoutNotify(value); camera[field] = value; ItemEdited();
+                        if (field == "durationMs") slider.highValue = Mathf.Max(3000f, ModJumpFx.ReadCinematic(camera).MinimumDuration);
+                        Sample(slider.value);
                     });
                 }
-                bool departure = key == "departureCamera";
                 Vec("cameraOffset", "Offset", departure ? new Vector3(2000, 300, -2000) : new Vector3(1000, 500, 7000));
                 Vec("cameraDrift", "Drift", departure ? new Vector3(-5, 2, -5) : Vector3.zero);
                 Vec("cameraLookOffset", "Look offset", Vector3.zero);
@@ -307,13 +317,6 @@ namespace GoF2Remake.UI
                 }
                 var frames = camera["cameraKeyframes"] as JArray;
                 Note(itemPage, "Camera keyframes override offset and drift. Rotation overrides look-at when specified in JSON.");
-                var slider = new Slider("Preview time (ms)", 0f, Mathf.Max(3000f, spec.MinimumDuration));
-                var sample = new Label();
-                void Sample(float time)
-                {
-                    var pos = ModJumpFx.ReadCinematic(camera).Position(time, departure ? new Vector3(2000, 300, -2000) : new Vector3(1000, 500, 7000), departure ? new Vector3(-5, 2, -5) : Vector3.zero);
-                    sample.text = $"{time:0} ms: offset {pos}";
-                }
                 itemPage.Add(slider); itemPage.Add(sample);
                 slider.RegisterValueChangedCallback(e => Sample(e.newValue)); Sample(0f);
                 Act(itemPage, "Add camera keyframe at preview time", () =>
@@ -725,7 +728,12 @@ namespace GoF2Remake.UI
             if (index < 0 || itemsChanged || reloadPending || reloading)
             {
                 itemsChanged = false;
-                afterReload.Add(() => FitItem(it));
+                var ship = Current;
+                afterReload.Add(() =>
+                {
+                    if (Current == ship && Project.Items.Contains(it)) FitItem(it);
+                    else Status("Fitting cancelled because the ship or item changed.", false);
+                });
                 if (!reloadPending && !reloading) RequestReload(false);
                 Status(T("mbUpdating", "Updating the preview…"), false);
                 return;
@@ -742,7 +750,11 @@ namespace GoF2Remake.UI
             }
             var slots = SlotsOf(db, s);
             if (kind < 3)
-                for (int i = 0; i < s.SlotCount(kind); i++) SetSlot(kind, i, index);
+            {
+                slots[kind].Clear();
+                for (int i = 0; i < s.SlotCount(kind); i++) slots[kind].Add(index);
+                CommitLoadout(s, slots);
+            }
             else
             {
                 int slot = slots[3].FindIndex(i => db.Item(i)?.category == data.category);

@@ -134,6 +134,7 @@ namespace GoF2Remake.UI
             var haptics = Slider("haptics", OptionPage.Controls, () => X("haptics", "Vibration"), 0f, 1f,
                 () => Settings.HapticsIntensity, v => { Settings.HapticsIntensity = v; Flight.Haptics.Preview(); },
                 v => v <= 0f ? X("off", "Off") : Percent(v));
+            haptics.fromShown = v => v / 100f;
             haptics.description = () => Application.isMobilePlatform
                 ? X("hapticsHelpMobile", "Phone vibration and controller rumble for hits, explosions, boosts, jumps and mining.")
                 : X("hapticsHelp", "Controller rumble for hits, explosions, shots, boosts, jumps and mining.");

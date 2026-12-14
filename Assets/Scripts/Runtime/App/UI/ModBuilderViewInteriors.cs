@@ -100,13 +100,13 @@ namespace GoF2Remake.UI
             ModBuilder.PreviewInterior = key;
             ModBuilder.InteriorIsBar = r.IsBar;
             ModBuilder.RoomViewSet = false;
-            RebuildRoom();
+            RebuildRoom(false);
         }
 
         /// <summary>The game reads the project, builds the room again, and the scene loads with it.</summary>
-        void RebuildRoom()
+        void RebuildRoom(bool keepView = true)
         {
-            SaveRoomView();
+            if (keepView) SaveRoomView();
             RequestReload(false);
             afterReload.Add(() =>
             {
@@ -238,7 +238,7 @@ namespace GoF2Remake.UI
             free.EnableInClassList("mbv-seg--on", !gameCamera);
             var game = Act(vrow, T("mbGameCamera", "Game camera"), () => { gameCamera = true; BuildInteriorPage(); }, "mbv-seg");
             game.EnableInClassList("mbv-seg--on", gameCamera);
-            Act(vrow, T("mbRebuildRoom", "Rebuild"), RebuildRoom);
+            Act(vrow, T("mbRebuildRoom", "Rebuild"), () => RebuildRoom());
 
             // ---- markers ----
             Heading(interiorPage, T("mbMarkers", "Markers"));
@@ -484,9 +484,10 @@ namespace GoF2Remake.UI
                     ball.name = "Marker " + name;
                     var mr = ball.GetComponent<MeshRenderer>();
                     markerMaterial ??= Vr.VrPanels.FromTemplate("VrGlass", "Universal Render Pipeline/Unlit");   // Unlit is stripped from builds without a template (#115)
-                    var mat = new Material(markerMaterial);
-                    mat.SetColor("_BaseColor", colour);
-                    mr.sharedMaterial = mat;
+                    mr.sharedMaterial = markerMaterial;
+                    var properties = new MaterialPropertyBlock();
+                    properties.SetColor("_BaseColor", colour);
+                    mr.SetPropertyBlock(properties);
                     mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                     markerBalls[name] = ball;
                 }

@@ -149,7 +149,13 @@ namespace GoF2Remake.UI
                 // button back to it; the length above is what the model is fitted to.
                 var fileRow = Add(ship, new VisualElement(), "mbv-row");
                 var fileScale = Add(fileRow, new Label(), "mbv-inline-label");
-                float HullScale() { var h = HullOf(boundTransform); return h != null && !reloading ? h.localScale.x : 0f; }
+                float HullScale()
+                {
+                    if (reloadPending || reloading || Current != s || boundShip != ModBuilder.IndexOf(s) ||
+                        boundTransform == null || boundTransform != level.PlayerShip) return 0f;
+                    var h = HullOf(boundTransform);
+                    return h != null ? h.localScale.x : 0f;
+                }
                 void ShowFileScale() => fileScale.text = HullScale() is float f && f > 0f
                     ? string.Format(T("mbFileScale", "{0}% of the model file's size"), (f * 100f).ToString(f < 0.1f ? "0.##" : "0.#"))
                     : T("mbFileScaleWait", "Size against the file: once the ship is built");
@@ -613,12 +619,13 @@ namespace GoF2Remake.UI
                 ModBuilder.ApplyShip();
                 BuildLoadoutPage();
             });
+            Note(loadout, "Items are fitted in order. Removing an item moves the following items up.");
             var slots = SlotsOf(db, s);
             for (int kind = 0; kind < 4; kind++)
             {
                 if (s.SlotCount(kind) <= 0) continue;
                 Heading(loadout, T("mbKind" + kind, kind == 0 ? "Primary weapons" : kind == 1 ? "Secondary weapons" : kind == 2 ? "Turrets" : "Equipment"));
-                for (int i = 0; i < s.SlotCount(kind); i++)
+                for (int i = 0; i < Mathf.Min(s.SlotCount(kind), slots[kind].Count + 1); i++)
                 {
                     int k = kind, slot = i;
                     int item = slot < slots[k].Count ? slots[k][slot] : -1;
@@ -651,6 +658,10 @@ namespace GoF2Remake.UI
             if (item >= 0 && slot > slots[kind].Count) { Status("Fill earlier slots of this kind first.", true); return; }
             while (slots[kind].Count <= slot) slots[kind].Add(-1);
             slots[kind][slot] = item;
+            CommitLoadout(s, slots);
+        }
+        void CommitLoadout(ProjectShip s, List<int>[] slots)
+        {
             var list = new List<ItemStack>();
             for (int k = 0; k < 4; k++)
                 for (int i = 0; i < Mathf.Min(slots[k].Count, s.SlotCount(k)); i++)

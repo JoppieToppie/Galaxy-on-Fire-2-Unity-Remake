@@ -2211,7 +2211,7 @@ namespace GoF2Remake.UI
         protected bool ReadCommonKeys(Func<bool> escape = null)
         {
             var kb = Keyboard.current;
-            if (kb == null) return true;
+            if (kb == null || (optionsView != null && OptionControl.ConsumingEditKeys)) return true;
             var focused = root.panel?.focusController?.focusedElement as VisualElement;
             bool typing = focused != null && TextFieldKeys.InTextField(focused);
             if (kb.escapeKey.wasPressedThisFrame)

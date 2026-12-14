@@ -692,7 +692,10 @@ namespace GoF2Remake.UI
                 var k = GoF2Remake.Multiplayer.NetChat.Keys;
                 if ((k != null && k.escapeKey.wasPressedThisFrame) || (Gamepad.current != null && (Gamepad.current.buttonEast.wasPressedThisFrame || Gamepad.current.startButton.wasPressedThisFrame))
                     || (!MultiplayerWindow.TypingAny && GameControls.MultiplayerWindow.WasPressedThisFrame()))
-                    MultiplayerWindow.CloseAny();
+                {
+                    if (PilotCardView.IsOpen) PilotCardView.Close();
+                    else MultiplayerWindow.CloseAny();
+                }
                 return;
             }
             if (GoF2Remake.Multiplayer.NetGame.Active && !GoF2Remake.Multiplayer.NetChat.Typing && (health == null || !health.Dead))

@@ -443,6 +443,7 @@ namespace GoF2Remake.UI
                 case Drag.Move:
                 {
                     var p = moveStart + (Vector2)(pos - dragStart) / zoom;
+                    positionChanged = true;
                     if (dragNode is string) QuestGraph.SetPos(quest, p.x, p.y, "startPos"); else QuestGraph.SetPos((JObject)dragNode, p.x, p.y);
                     if (nodes.TryGetValue(dragNode, out var box)) { box.style.left = Mathf.Round(p.x); box.style.top = Mathf.Round(p.y); }
                     break;
@@ -469,9 +470,6 @@ namespace GoF2Remake.UI
             {
                 case Drag.Pan:
                     if (!moved && e.button == 0) Select(null);
-                    break;
-                case Drag.Move:
-                    if (moved) edited?.Invoke();
                     break;
                 case Drag.Flow:
                 {
@@ -537,12 +535,12 @@ namespace GoF2Remake.UI
             if (vt.output == QuestGraph.ValueKind.Players) return false;
             if (want == QuestGraph.ValueKind.Number && vt.output == QuestGraph.ValueKind.Orbit) return true;   // an orbit is a station's number
             // A value node fed (through its inputs) by the owner would loop.
-            if (IsValue(owner) && Feeds(owner, value, 0)) return false;
+            if (IsValue(owner) && Feeds(quest, owner, value, 0, new HashSet<JObject>())) return false;
             return true;
         }
 
         /// <summary>'a' is wired (directly or further back) into 'b'.</summary>
-        bool Feeds(JObject a, JObject b, int depth)
+        internal static bool Feeds(JObject quest, JObject a, JObject b, int depth, HashSet<JObject> visited)
         {
             if (depth > 40) return true;
             foreach (var p in b.Properties())
@@ -550,13 +548,17 @@ namespace GoF2Remake.UI
                 string id = QuestGraph.WiredValue(p.Value);
                 if (id == null) continue;
                 var v = QuestGraph.Value(quest, id);
-                if (v == a || v != null && Feeds(a, v, depth + 1)) return true;
+                if (v == a || v != null && visited.Add(v) && Feeds(quest, a, v, depth + 1, visited)) return true;
             }
             return false;
         }
 
+        bool positionChanged;
+
         void EndDrag()
         {
+            bool notify = positionChanged;
+            positionChanged = false;
             if (pointerId >= 0 && this.HasPointerCapture(pointerId)) this.ReleasePointer(pointerId);
             pointerId = -1;
             drag = Drag.None;
@@ -564,6 +566,7 @@ namespace GoF2Remake.UI
             dragPort = null;
             dragGrab = null;
             wireLayer.MarkDirtyRepaint();
+            if (notify) edited?.Invoke();
         }
 
         void OnWheel(WheelEvent e)

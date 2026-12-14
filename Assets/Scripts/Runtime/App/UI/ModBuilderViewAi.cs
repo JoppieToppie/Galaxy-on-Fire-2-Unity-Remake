@@ -293,6 +293,7 @@ namespace GoF2Remake.UI
                     }
                     if (item >= 0 && slot > SlotsOf(db, s)[k].Count) return "Fill earlier slots of this kind first.";
                     SelectTab(2);
+                    if (slot > SlotsOf(db, Current)[k].Count) return "Fill preceding slots first. Items are fitted in order.";
                     SetSlot(k, slot, item);
                     break;
                 }

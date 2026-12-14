@@ -21,6 +21,8 @@ namespace GoF2Remake.UI
             sosButton = null;
             plate?.RemoveFromHierarchy();
             window?.RemoveFromHierarchy();
+            scrim?.RemoveFromHierarchy();
+            isOpen = false;
             sheet = Resources.Load<StyleSheet>("GoF2Net/Squad");
             host = parent;
             large = UiScale.Large(parent);
@@ -230,7 +232,7 @@ namespace GoF2Remake.UI
         void SelectTab(Tab t)
         {
             tab = t;
-            confirmLeave = false;
+            confirmKey = "";
             BuildTabs();
             ShowPane();
             Rebuild();

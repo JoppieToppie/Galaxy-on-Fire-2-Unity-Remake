@@ -42,6 +42,7 @@ namespace GoF2Remake.UI
         /// ShutterFps; on to MaxShutter a long exposure (a player's request, 2026-11: the orbit's world barely streaked in
         /// a 24th of a second), 1/24 s to MaxLongSeconds evenly in photographic stops.</summary>
         public static float Shutter;
+        internal static bool ShutterChosen;
         /// <summary>The motion blur's samples along each streak (Visuals.PhotoMotionPass): one of SampleCounts, 32 by default.</summary>
         public static int Samples = 32;
         public static readonly int[] SampleCounts = { 8, 16, 32, 64, 128 };
@@ -82,6 +83,7 @@ namespace GoF2Remake.UI
             Dof = DofMode.Game;
             Focus = 0.5f;
             Blur = 0.5f;
+            ShutterChosen = false;
             Shutter = Zoom = 0f;
             Samples = 32;
             Exposure = Contrast = Saturation = Vignette = Grain = 0f;
@@ -240,7 +242,9 @@ namespace GoF2Remake.UI
         {
             int want = Size >= 2 ? 4 : Size == 1 ? 2 : 1;
             int fit = Mathf.Max(1, MaxShotPixels / Mathf.Max(1, Mathf.Max(w, h)));
-            return Mathf.Clamp(Mathf.Min(want, fit), 1, 4);
+            int scale = Mathf.Clamp(Mathf.Min(want, fit), 1, 4);
+            while (scale > 1 && (long)w * h > (128L << 20) / (scale * scale)) scale--;
+            return scale;
         }
 
         public static float FrameAspect => Frame > 0 && Frame < FrameAspects.Length ? FrameAspects[Frame] : 0f;

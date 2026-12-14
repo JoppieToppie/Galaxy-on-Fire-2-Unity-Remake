@@ -385,6 +385,7 @@ namespace GoF2Remake.UI
             if (ChoicePopup.IsOpen) { Play(buttonRelease); ChoicePopup.Close(); }
             else if (OptionInfo.IsOpen) { Play(buttonRelease); OptionInfo.Hide(); }
             else if (infoWindow != null && infoWindow.IsOpen) { Play(buttonRelease); infoWindow.Close(); }
+            else if (PilotCardView.IsOpen) { Play(buttonRelease); PilotCardView.Close(); }
             else if (MultiplayerWindow.IsOpenAny) { Play(buttonRelease); MultiplayerWindow.CloseAny(); }   // multiplayer: the faction window
             else if (SquadView.PopupOpen) { Play(buttonRelease); SquadView.DeclinePopup(); }   // multiplayer: the invitation's Decline
             else if (DialogOpen)

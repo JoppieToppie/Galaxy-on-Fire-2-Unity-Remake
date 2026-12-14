@@ -222,10 +222,10 @@ namespace GoF2Remake.UI
             credits.Add(Text(Localization.Extra("mpTradeCredits", "Credits"), 16, Color.white));
             var field = Field(Localization.Extra("mpPanelAmount", "Amount"), draft.credits > 0 ? draft.credits.ToString() : "", 10, 150, value =>
             {
+                value = value.Trim();
                 long n = 0;
-                // 64-bit credits: saturating at the top (more digits than that keep the top).
-                foreach (char c in value)
-                    if (c >= '0' && c <= '9') n = n > (long.MaxValue - (c - '0')) / 10 ? long.MaxValue : n * 10 + (c - '0');
+                if (value.Length > 0 && !long.TryParse(value, System.Globalization.NumberStyles.None,
+                    System.Globalization.CultureInfo.InvariantCulture, out n)) return;
                 NetTradeClient.SetCredits(n);
             }, TouchScreenKeyboardType.NumberPad);
             field.SetEnabled(open);

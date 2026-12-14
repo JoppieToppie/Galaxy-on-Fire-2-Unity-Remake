@@ -350,8 +350,19 @@ namespace GoF2Remake.UI
             pick.Focus();
         }
 
+        string hdChoicePath;
+
+        static void ReleaseHdCopy(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return;
+            if (OriginalSetup.IsImportCopy(path) || path.StartsWith(Application.temporaryCachePath + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+                try { File.Delete(path); } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
+        }
+
         void DeclineHd()
         {
+            ReleaseHdCopy(hdChoicePath);
+            hdChoicePath = null;
             AskingHd = false;
             PlayerPrefs.SetInt(OriginalSetup.HdAskedPref, 1);
             PlayerPrefs.Save();
@@ -377,8 +388,7 @@ namespace GoF2Remake.UI
                 else if (!OriginalPacks.IsHd(info))
                     pickError = string.Format(T("hdNotHd", "That is the {0}, not the HD pack (Options > Graphics, Add a pack… takes it)."), info.title ?? info.name);
                 else { HdHow(info); return; }
-                if (OriginalSetup.IsImportCopy(r.path) || r.path.StartsWith(Application.temporaryCachePath, StringComparison.Ordinal))
-                    try { File.Delete(r.path); } catch (IOException) { }
+                ReleaseHdCopy(r.path);
             }
             AskHd();
         }
@@ -386,6 +396,8 @@ namespace GoF2Remake.UI
         /// <summary>The HD pack picked: kept beside the originals (switchable) or written over them (less space).</summary>
         void HdHow(OriginalPacks.Info pack)
         {
+            if (hdChoicePath != pack.file) ReleaseHdCopy(hdChoicePath);
+            hdChoicePath = pack.file;
             card.Clear();
             AskingHd = false;
             Title(T("hdHowTitle", "How should the HD resources be installed?"));
@@ -408,6 +420,7 @@ namespace GoF2Remake.UI
         void InstallHd(OriginalPacks.Info pack, bool over)
         {
             if (job != null) return;
+            hdChoicePath = null;
             PlayerPrefs.SetInt(OriginalPacks.HdModePref, over ? 1 : 0);
             PlayerPrefs.SetInt(OriginalSetup.HdAskedPref, 1);
             PlayerPrefs.Save();

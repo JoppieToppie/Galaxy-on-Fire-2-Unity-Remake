@@ -37,7 +37,7 @@ namespace GoF2Remake.UI
                 (kb == null || !kb.escapeKey.wasPressedThisFrame)) return;
             if (page == Page.Options && options != null)
             {
-                if ((kb != null && (kb.escapeKey.wasPressedThisFrame || kb.backspaceKey.wasPressedThisFrame))
+                if ((kb != null && kb.escapeKey.wasPressedThisFrame)
                     || (pad != null && (pad.buttonEast.wasPressedThisFrame || pad.startButton.wasPressedThisFrame)))
                 {
                     // An option's open drop-down or its "?" window closes first, as in the main menu (MainMenu.EscBack):
@@ -54,6 +54,7 @@ namespace GoF2Remake.UI
                         || (pad != null && (pad.buttonEast.wasPressedThisFrame || pad.startButton.wasPressedThisFrame));
             if (back)
             {
+                if (ChoicePopup.IsOpen) { ChoicePopup.Close(); return; }
                 if (page == Page.Choice) actions[actions.Count - 1]?.Invoke();   // the second answer (or the only one)
                 else if (page == Page.Main) Close(); else Show(page == Page.Jettison ? Page.Cargo : Page.Main);
                 return;

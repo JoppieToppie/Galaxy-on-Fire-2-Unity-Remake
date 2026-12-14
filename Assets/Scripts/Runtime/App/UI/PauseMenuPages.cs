@@ -531,6 +531,7 @@ namespace GoF2Remake.UI
         {
             if (options == null) return;
             var items = options.NavItems();
+            if (items.Count == 0) return;
             optionIndex = Mathf.Clamp(optionIndex, 0, items.Count - 1);
             if (InputMode.Current == InputKind.Touch) { options.Select(null); return; }
             if (pointerDriven)
@@ -576,6 +577,8 @@ namespace GoF2Remake.UI
             if (tab != 0) { ButtonSound?.Invoke(false); options.StepTab(tab); return; }   // Modified: the tab's sound
 
             var items = options.NavItems();
+            if (items.Count == 0) return;
+            optionIndex = Mathf.Clamp(optionIndex, 0, items.Count - 1);
             int move = Vertical(kb, pad);
             // Modified: the keys take over from the mouse (the first press only shows the highlight when it was over nothing).
             if (move != 0 && KeysTakeOver()) { HighlightOptions(); HoverSound?.Invoke(); return; }

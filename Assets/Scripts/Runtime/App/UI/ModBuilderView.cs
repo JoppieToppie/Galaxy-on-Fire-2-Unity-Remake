@@ -84,7 +84,7 @@ namespace GoF2Remake.UI
             viewport.RegisterCallback<PointerDownEvent>(OnPointerDown);
             viewport.RegisterCallback<PointerMoveEvent>(OnPointerMove);
             viewport.RegisterCallback<PointerUpEvent>(OnPointerUp);
-            viewport.RegisterCallback<PointerCaptureOutEvent>(_ => EndDrag());
+            viewport.RegisterCallback<PointerCaptureOutEvent>(e => { if (e.pointerId == dragPointer) EndDrag(); });
             viewport.RegisterCallback<WheelEvent>(e => { OnWheel(e.delta.y); e.StopPropagation(); });
             labels = Add(root, new VisualElement { pickingMode = PickingMode.Ignore }, "mbv-labels");
         }

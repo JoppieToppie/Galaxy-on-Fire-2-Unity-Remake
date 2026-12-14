@@ -80,7 +80,12 @@ namespace GoF2Remake.UI
         /// <summary>(a key made before the shake: one number longer)</summary>
         public static void SetShake(MovieEffectKey key, float shake)
         {
-            if (key.values.Length <= ShakeIndex) Array.Resize(ref key.values, ShakeIndex + 1);
+            if (key.values.Length <= ShakeIndex)
+            {
+                int start = key.values.Length;
+                Array.Resize(ref key.values, ShakeIndex + 1);
+                for (int i = start; i < ShakeIndex; i++) key.values[i] = Values[i].get();
+            }
             key.values[ShakeIndex] = Mathf.Clamp01(shake);
         }
 

@@ -113,6 +113,7 @@ namespace GoF2Remake.UI
             py = Mathf.Clamp(-pitch / 0.005f, -200f, 200f);
             fling = Vector2.zero;
             wheel = 0f;
+            dragging = false; draggingFinger = -1; dragTravel = 0f; pinchSpan = -1f;
             messageMs = 0f;
             message.text = "";
             SetUiHidden(false);
@@ -182,24 +183,21 @@ namespace GoF2Remake.UI
             Vector2 delta = Vector2.zero;
             bool held = false;
             // One finger / the mouse: turn; two fingers: zoom.
-            var ts = Touchscreen.current;
-            int down = 0;
-            if (ts != null) foreach (var t in ts.touches) if (t.press.isPressed) down++;
+            int down = tools.ViewTouches(OverControl, out var a, out var b, out bool touching);
             if (down >= 2)
             {
-                Vector2 a = Vector2.zero, b = Vector2.zero; int n = 0;
-                foreach (var t in ts.touches) if (t.press.isPressed) { if (n == 0) a = t.position.ReadValue(); else if (n == 1) b = t.position.ReadValue(); n++; }
                 float span = (a - b).magnitude * scale;
                 if (pinchSpan >= 0f) distance += (span - pinchSpan) * -50f;
                 pinchSpan = span;
+                dragging = false;
                 draggingFinger = -1;
             }
             else
             {
                 pinchSpan = -1f;
                 Vector2? pos = null;
-                if (down == 1) pos = ts.primaryTouch.position.ReadValue();
-                else if (Mouse.current != null && Mouse.current.leftButton.isPressed) pos = Mouse.current.position.ReadValue();
+                if (down == 1) pos = a;
+                else if (!touching && Mouse.current != null && Mouse.current.leftButton.isPressed) pos = Mouse.current.position.ReadValue();
                 // A press that began on the panel (a slider) or a button stays theirs when the pointer leaves them.
                 bool overUi = tools.PressOverUi(pos, OverControl);
                 if (pos.HasValue && !overUi)
@@ -211,7 +209,7 @@ namespace GoF2Remake.UI
                     // vertical drags inverted, a drag up takes it down (the ship tips up with the finger), like the hangar's
                     // Inspect ship and the Mod Builder's orbit.
                     lastPointer = pos.Value;
-                    fling = delta;
+                    fling = delta / Mathf.Max(frames, 1e-3f);
                     held = true;
                 }
                 else if (dragging)
@@ -269,6 +267,7 @@ namespace GoF2Remake.UI
 
         void SetUiHidden(bool hidden)
         {
+            if (hidden && tools.PanelOpen) tools.ToggleSettings();
             uiHidden = hidden;
             overlay.EnableInClassList("orbit-view--clean", hidden);
         }
@@ -372,10 +371,19 @@ namespace GoF2Remake.UI
                 using var media = new AndroidJavaClass("android.provider.MediaStore$Images$Media");
                 using var uri = media.GetStatic<AndroidJavaObject>("EXTERNAL_CONTENT_URI");
                 using var item = resolver.Call<AndroidJavaObject>("insert", uri, values);
-                if (item == null) return null;
-                using var stream = resolver.Call<AndroidJavaObject>("openOutputStream", item);
-                stream.Call("write", png);
-                stream.Call("close");
+                if (item == null) throw new IOException("MediaStore insert returned null");
+                try
+                {
+                    using var stream = resolver.Call<AndroidJavaObject>("openOutputStream", item);
+                    if (stream == null) throw new IOException("MediaStore stream unavailable");
+                    try { stream.Call("write", png); }
+                    finally { stream.Call("close"); }
+                }
+                catch
+                {
+                    resolver.Call<int>("delete", item, null, null);
+                    throw;
+                }
                 return "Pictures/Galaxy on Fire 2/" + name;
             }
             catch (Exception e) { Debug.LogWarning("PhotoMode: MediaStore " + e.Message); }
@@ -409,12 +417,16 @@ namespace GoF2Remake.UI
             }
 #endif
             // The fallback: <persistentDataPath>/Screenshots (Android without MediaStore, UWP, an unwritable Pictures folder).
-            string dir = Path.Combine(GoF2Remake.GamePaths.Data, "Screenshots");
-            Directory.CreateDirectory(dir);
-            string saved = Path.Combine(dir, name);
-            File.WriteAllBytes(saved, png);
-            Debug.Log("PhotoMode: saved to " + dir);
-            return saved;
+            try
+            {
+                string dir = Path.Combine(GoF2Remake.GamePaths.Data, "Screenshots");
+                Directory.CreateDirectory(dir);
+                string saved = Path.Combine(dir, name);
+                File.WriteAllBytes(saved, png);
+                Debug.Log("PhotoMode: saved to " + dir);
+                return saved;
+            }
+            catch (Exception e) { Debug.LogWarning("PhotoMode: Screenshots " + e.Message); return null; }
         }
     }
 }

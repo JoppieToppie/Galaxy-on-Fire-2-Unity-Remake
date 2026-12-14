@@ -87,7 +87,7 @@ namespace GoF2Remake.UI
         Button plateButton;
         Label status;
         Tab tab;
-        bool isOpen, voids, force, confirmLeave;
+        bool isOpen, voids, force;
         string tagText = "", nameText = "", amountText = "", linkText = "", reasonText = "", minutesText = "5";
         string sayText = "", filterText = "", tokenText = "", confirmKey = "";
         readonly Dictionary<string, string> settingEdits = new Dictionary<string, string>();
@@ -157,7 +157,7 @@ namespace GoF2Remake.UI
         {
             orbitManagement?.Close();
             tab = t;
-            confirmLeave = false;
+            confirmKey = "";
             BuildTabs();
             if (isOpen) { ShowPane(); Rebuild(); }
             else Open();
@@ -171,6 +171,7 @@ namespace GoF2Remake.UI
             sosButton?.RemoveFromHierarchy();
             plate?.RemoveFromHierarchy();
             window?.RemoveFromHierarchy();
+            scrim?.RemoveFromHierarchy();
             flightColumn?.RemoveFromHierarchy();
             SetConstructionNavigation(null);
         }
@@ -191,7 +192,7 @@ namespace GoF2Remake.UI
             if (!NetGame.Active) return;
             orbitManagement?.Close();
             isOpen = true;
-            confirmLeave = false;
+            confirmKey = "";
             window.style.display = DisplayStyle.Flex;
             if (scrim != null) { scrim.style.display = DisplayStyle.Flex; scrim.BringToFront(); }
             window.BringToFront();
@@ -204,6 +205,7 @@ namespace GoF2Remake.UI
 
         void Close()
         {
+            PilotCardView.Close();
             isOpen = false;
             pressedSince = -1f;
             if (window != null) window.style.display = DisplayStyle.None;
@@ -237,7 +239,9 @@ namespace GoF2Remake.UI
             bool unread = unreadChat && !(isOpen && tab == Tab.Chat);
             string label = plate == plateButton ? Localization.Extra("mpMultiplayer", "Multiplayer") : Localization.Extra("mpFactionArena", "Faction · Arena");
             plateButton.text = (label + (waiting || unread ? "  •" : "")).UiCaps();
-            if (isOpen && tab == Tab.Squad && SquadKey() != squadKey) Rebuild();
+            if (isOpen && status.text == "…" && Time.unscaledTime >= answerUntil)
+                status.text = Localization.Extra("mpNoAnswerYet", "No answer yet. Check chat.");
+            if (isOpen && tab == Tab.Squad && !Busy && SquadKey() != squadKey) Rebuild();
             if (isOpen && LiveTab(tab) && !Busy && LiveKey() != liveKey) Rebuild();
             if (isOpen && tab == Tab.Trade && TradeKey() != tradeKey && !Busy) Rebuild();
             if (isOpen && tab == Tab.Friends) UpdateFriends();
@@ -295,11 +299,16 @@ namespace GoF2Remake.UI
             NetPanel.Request();
         }
 
-        void Send(string command)
+        void AwaitAnswer()
         {
             answerUntil = Time.unscaledTime + 4f;
             status.text = "…";
-            confirmLeave = false;
+            confirmKey = "";
+        }
+
+        void Send(string command)
+        {
+            AwaitAnswer();
             NetPanel.Command(command);
         }
 

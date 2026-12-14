@@ -67,6 +67,7 @@ namespace GoF2Remake.UI
         {
             info = error = null;
             if (source == null) { error = "No model."; return null; }
+            if (o.angles != null && o.angles.Length > 12) { error = "Contact sheet limit: 12 angles."; return null; }
             var angles = (o.angles == null || o.angles.Length == 0 ? DefaultAngles : o.angles).Select(a => a.Trim().ToLowerInvariant()).ToList();
             foreach (var a in angles) if (!Angles.Any(x => x.name == a)) { error = $"Unknown angle '{a}': {string.Join(", ", Angles.Select(x => x.name))}."; return null; }
             int tile = Mathf.Clamp(o.tile, 128, 1024);
@@ -275,14 +276,20 @@ namespace GoF2Remake.UI
             cam.backgroundColor = background;
             cam.Render();
             var prev = RenderTexture.active;
-            RenderTexture.active = rt;
-            var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGBA32, false);
-            tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
-            tex.Apply();
-            RenderTexture.active = prev;
-            var px = tex.GetPixels32();
-            Gone(tex);
-            return px;
+            Texture2D tex = null;
+            try
+            {
+                RenderTexture.active = rt;
+                tex = new Texture2D(rt.width, rt.height, TextureFormat.RGBA32, false);
+                tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+                tex.Apply();
+                return tex.GetPixels32();
+            }
+            finally
+            {
+                RenderTexture.active = prev;
+                if (tex != null) Gone(tex);
+            }
         }
 
         /// <summary>Down to the tile size (a box filter); with 'white' the alpha from the two backgrounds.</summary>

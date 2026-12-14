@@ -88,16 +88,25 @@ namespace GoF2Remake.UI
         }
 
         /// <summary>The project ship that flies a kit (its first), null = none yet.</summary>
-        ProjectShip KitShipOf(ProjectKit k) =>
-            k == null ? null : Project.Ships.FirstOrDefault(s => string.Equals(s.Kit, k.Id, StringComparison.OrdinalIgnoreCase)
-                                                                 || string.Equals(s.Kit, Project.Key(k.Id), StringComparison.OrdinalIgnoreCase));
+        ProjectShip KitShipOf(ProjectKit k) => k == null ? null : Project.Ships.FirstOrDefault(s => UsesKit(s, k));
+
+        bool UsesKit(ProjectShip ship, ProjectKit kit) => ship.IsKitShip &&
+            (string.Equals(ship.Kit, kit.Id, StringComparison.OrdinalIgnoreCase) ||
+             string.Equals(ship.Kit, Project.Key(kit.Id), StringComparison.OrdinalIgnoreCase));
 
         /// <summary>The turntable: the kit's ship in its default build with the selected part (at the preview tier) in its
         /// slot.</summary>
         void ShowKitPreview()
         {
             var ship = KitShipOf(currentKit);
-            if (ship == null) { ModBuilder.PreviewBuild = null; return; }
+            if (ship == null)
+            {
+                ModBuilder.PreviewBuild = null;
+                gizmo.Bind(null, null);
+                ModBuilder.ApplyShip();
+                boundShip = -2;
+                return;
+            }
             var parts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (var pair in ship.BuildText().Split(';'))
             {
@@ -148,6 +157,7 @@ namespace GoF2Remake.UI
                 RequestReload(false);
                 RebuildKits();
                 BuildKitPage();
+                ShowKitPreview();
             });
         }
 
@@ -263,7 +273,7 @@ namespace GoF2Remake.UI
                 Act(row, T("mbRename", "Rename"), () => AskSlotName(T("mbRename", "Rename"), slot, v =>
                 {
                     k.RenameSlot(slot, v);
-                    foreach (var s in Project.Ships.Where(s => s.IsKitShip && s.BuildPart(slot) != null)) { s.SetBuildPart(v, s.BuildPart(slot)); s.SetBuildPart(slot, null); }
+                    foreach (var s in Project.Ships.Where(s => UsesKit(s, k) && s.BuildPart(slot) != null)) { s.SetBuildPart(v, s.BuildPart(slot)); s.SetBuildPart(slot, null); }
                     KitEdited(true);
                 }), "mbv-step");
                 Act(row, "×", () => Confirm(T("mbKitRemoveSlot", "Remove slot"),
@@ -422,7 +432,7 @@ namespace GoF2Remake.UI
                 {
                     k.RemovePart(p);
                     foreach (var f in p.Tiers.Prepend(p.Model)) DeleteUnusedModel(f);
-                    foreach (var s in Project.Ships.Where(s => s.IsKitShip && s.BuildPart(p.Slot) == p.Id)) s.SetBuildPart(p.Slot, null);
+                    foreach (var s in Project.Ships.Where(s => UsesKit(s, k) && s.BuildPart(p.Slot) == p.Id)) s.SetBuildPart(p.Slot, null);
                     currentPart = k.Parts.FirstOrDefault();
                     gizmo.Selected = -1;
                     RequestReload(false);
