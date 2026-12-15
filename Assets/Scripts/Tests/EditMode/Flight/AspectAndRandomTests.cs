@@ -124,6 +124,8 @@ namespace GoF2Remake.Tests
         {
             CollectionAssert.AreEqual(new[] { 1426010965, 1639209600, 981296483, 547328344 },
                 Draw(new JavaRandom(123456789L), int.MaxValue, 4));
+            // The first 31 bits equal the bound, so this must return the second draw.
+            Assert.AreEqual(554899859, new JavaRandom(186643064605892L).NextInt(int.MaxValue));
         }
 
         [Test]

@@ -16,7 +16,8 @@ namespace GoF2Remake.Multiplayer
             public int item;
             public Vector3 origin, velocity;
             public float startedAt, expiresAt;
-            public bool canceled, interceptable, gateHitConsumed, stationHitConsumed, orbitalHitConsumed;
+            public bool canceled, interceptable, gateHitConsumed, stationHitConsumed, orbitalHitConsumed, playerHitConsumed;
+            public HashSet<ulong> victims;
             public int moduleHitMask;
         }
         static readonly Dictionary<(ulong source, uint id), Shot> shots = new Dictionary<(ulong, uint), Shot>();
@@ -67,6 +68,24 @@ namespace GoF2Remake.Multiplayer
             if (moduleId != 0 && moduleId is not (-1 or -2)) return false;
             int mask = moduleId == 0 ? 0 : 1 << (-moduleId - 1);
             return TryConsumeStructureContact(source, id, item, point, surface, centre, radius, false, orbital: true, moduleMask: mask);
+        }
+
+        internal static bool TryConsumePlayerHit(ulong source, uint id, int item, ulong target)
+        {
+            if (source == 0 || id == 0 || target == 0 || !NetGuard.Item(item)) return false;
+            Prune();
+            // The lock is used for interception, not necessarily the ship struck.
+            if (!shots.TryGetValue((source, id), out var shot) || shot.item != item ||
+                shot.canceled || shot.playerHitConsumed || Time.time >= shot.expiresAt) return false;
+            var weapon = (NetGame.Db ?? Database.Shared)?.Item(item);
+            if (weapon != null && (weapon.Attr(14) > 0 || (Gun.Kind)weapon.categoryId == Gun.Kind.ShockBlast))
+            {
+                shot.victims ??= new HashSet<ulong>();
+                if (!shot.victims.Add(target)) return false;
+            }
+            else shot.playerHitConsumed = true;
+            shots[(source, id)] = shot;
+            return true;
         }
 
         static bool TryConsumeStructureContact(ulong source, uint id, int item, Vector3 shotPoint,

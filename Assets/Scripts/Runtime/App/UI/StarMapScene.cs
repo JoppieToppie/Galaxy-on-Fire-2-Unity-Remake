@@ -99,6 +99,13 @@ namespace GoF2Remake.UI
                     foreach (var a in w.GetComponentsInChildren<GoF2Remake.Visuals.PartAnimation>(true)) a.loop = true;
                 }
             }
+            RecomputeOverviewBounds();
+            start = current != null ? new Vector2(GalaxyMap.SunPosition(current).x, GalaxyMap.SunPosition(current).y) / 20f : Vector2.zero;
+            pan = Vector2.zero;
+            UpdateCamera();
+        }
+        void RecomputeOverviewBounds()
+        {
             // The overview's frame: every visible system's sun (game units).
             overviewMin = new Vector2(float.MaxValue, float.MaxValue);
             overviewMax = new Vector2(float.MinValue, float.MinValue);
@@ -116,9 +123,6 @@ namespace GoF2Remake.UI
                 zCount++;
             }
             if (zCount == 0) { overviewMin = overviewMax = Vector2.zero; overviewNearZ = overviewFarZ = 3000f; }
-            start = current != null ? new Vector2(GalaxyMap.SunPosition(current).x, GalaxyMap.SunPosition(current).y) / 20f : Vector2.zero;
-            pan = Vector2.zero;
-            UpdateCamera();
         }
         void UpdateWormhole()
         {
@@ -355,7 +359,15 @@ namespace GoF2Remake.UI
         {
             if (modPlanetRevision != Modding.ModManager.Revision)
             {
-                foreach (var m in modPlanetMaterials.Values) if (m != null) Destroy(m);
+                foreach (var m in modPlanetMaterials.Values)
+                {
+                    if (!ReferenceEquals(m, null) && planetMaterials.TryGetValue(m, out var lit))
+                    {
+                        if (lit != null) Destroy(lit);
+                        planetMaterials.Remove(m);
+                    }
+                    if (m != null) Destroy(m);
+                }
                 modPlanetMaterials.Clear();
                 modPlanetRevision = Modding.ModManager.Revision;
             }
@@ -412,7 +424,6 @@ namespace GoF2Remake.UI
             }
             else if (tex != null && planetSource != null)
             {
-                tex.wrapModeU = TextureWrapMode.Repeat;
                 made = new Material(planetSource) { name = "map planet " + name };
                 if (made.HasProperty("_BaseMap")) { made.SetTexture("_BaseMap", tex); made.SetTextureScale("_BaseMap", Vector2.one); made.SetTextureOffset("_BaseMap", Vector2.zero); }
                 if (made.HasProperty("_BaseColor")) made.SetColor("_BaseColor", Color.white);

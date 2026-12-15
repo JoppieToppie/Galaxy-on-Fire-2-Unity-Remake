@@ -57,8 +57,12 @@ namespace GoF2Remake.Modding
             public void Dispose()
             {
                 var old = activeStationUi;
-                activeStationUi = this;
-                try { Raise("stationUi", screen, Page); }
+                try
+                {
+                    Sync();
+                    activeStationUi = this;
+                    Raise("stationUi", screen, Page);
+                }
                 finally
                 {
                     activeStationUi = old;
@@ -104,6 +108,8 @@ namespace GoF2Remake.Modding
 
         sealed partial class Vm
         {
+            string StationControlName(string id) => "mod-ui-" + mod.Id.Length + "-" + mod.Id + "-" + id;
+
             void BuildStationUiApi(Table g)
             {
                 var api = new Table(script);
@@ -195,7 +201,7 @@ namespace GoF2Remake.Modding
                     string id = Arg(a, 1), direction = Arg(a, 2);
                     if (parent == null || parent is TextElement || string.IsNullOrWhiteSpace(id) || id.Length > 80 ||
                         (direction != "row" && direction != "column")) return DynValue.False;
-                    string name = "mod-ui-" + mod.Id + "-" + id;
+                    string name = StationControlName(id);
                     if (pass.Find(name) != null) return DynValue.False;
                     var panel = new VisualElement { name = name };
                     panel.style.flexDirection = direction == "row" ? FlexDirection.Row : FlexDirection.Column;
@@ -215,7 +221,7 @@ namespace GoF2Remake.Modding
                 string id = a.AsType(1, "game.stationUi", DataType.String).String;
                 string text = a.AsType(2, "game.stationUi", DataType.String).String;
                 if (parent == null || parent is TextElement || string.IsNullOrWhiteSpace(id) || id.Length > 80 || text.Length > 4096) return DynValue.False;
-                string name = "mod-ui-" + mod.Id + "-" + id;
+                string name = StationControlName(id);
                 if (pass.Find(name) != null) return DynValue.False;
                 string screen = pass.screen, page = pass.Page;
                 TextElement control;

@@ -215,6 +215,7 @@ namespace GoF2Remake.Multiplayer
             public List<long> garrisonBack = new List<long>();            // when each dead one comes back (Unix seconds)
             [NonSerialized] public float killWindowStart = -100f;
             [NonSerialized] public int killsInWindow;
+            [NonSerialized] public int publishedStep = -1;
             // Each pilot of the two factions at the last tick (the fight's deaths and departures, the defenders' docks).
             [NonSerialized] public Dictionary<ulong, (bool attacker, bool inOrbit, bool alive, bool docked)> last = new Dictionary<ulong, (bool, bool, bool, bool)>();
         }
@@ -243,6 +244,7 @@ namespace GoF2Remake.Multiplayer
         static void ResetStatics()
         {
             bountyFile = null; bountyDirty = false;
+            factionsDirty = false;
             list = null; invites.Clear(); charges.Clear(); deferredStationTax.Clear(); claimTimer = siegeTimer = 0f; taxDirty = false;
             ClaimCost = DefaultClaimCost; MaxClaims = DefaultMaxClaims; LapseDays = DefaultLapseDays;
             SiegeCost = DefaultSiegeCost; Toll = DefaultToll;
@@ -255,6 +257,7 @@ namespace GoF2Remake.Multiplayer
         /// <summary>NetProfiles.Start: the factions loaded.</summary>
         public static void Load()
         {
+            factionsDirty = false;
             invites.Clear();
             deferredStationTax.Clear();
             try
@@ -292,7 +295,13 @@ namespace GoF2Remake.Multiplayer
             PublishClaims();
         }
 
-        static bool Save() => list != null && NetProfiles.Write(PathOf, JsonUtility.ToJson(list, true));
+        static bool factionsDirty;
+        static bool Save()
+        {
+            if (list == null) return false;
+            factionsDirty = !NetProfiles.Write(PathOf, JsonUtility.ToJson(list, true));
+            return !factionsDirty;
+        }
 
         /// <summary>Find a faction by its stable ID, null = unknown.</summary>
         public static Faction FindById(string id) => string.IsNullOrEmpty(id) || list == null

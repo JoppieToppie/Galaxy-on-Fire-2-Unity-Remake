@@ -193,14 +193,11 @@ namespace GoF2Remake.Flight
         /// <summary>BP_Telekinesis_Debuff's JamBrains: no fire, no flight of its own, no turning.</summary>
         static void Jam(Target t, float ms)
         {
-            t.SlowBy?.Invoke(ms, 0f, true);
-            t.jammedUntil = Mathf.Max(t.jammedUntil, Time.time + ms / 1000f);
+            t.controlUntil = Time.time + ms / 1000f;
         }
         static void Unjam(Target t)
         {
-            if (t == null) return;
-            t.jammedUntil = Time.time;
-            t.ClearSlow?.Invoke();
+            if (t != null) t.controlUntil = -1f;
         }
         /// <summary>The second press: the held ship thrown at the ship in the sights within the toss's reach (the lock first),
         /// else straight ahead (ActivateToss, CollectTossToTarget).</summary>
@@ -240,19 +237,26 @@ namespace GoF2Remake.Flight
             if (tossAt != null && tossAt.Alive) thrownDir = (tossAt.transform.position - thrown.transform.position).normalized;   // (homing)
             var from = thrown.transform.position;
             float step = thrownSpeed * dt;
-            var to = from + thrownDir * step;
+            float nearest = BlinkContact(from, thrownDir, step, thrown, out var blocker);
             // a ship in the way: it takes the Rite's damage and the thrown one dies (CollisionDamageOtherTargets / FromOtherTarget)
-            Target hitShip = null;
+            Target hitShip = nearest < step && Affects(blocker) ? blocker : null;
             foreach (var t in Target.All)
             {
                 if (t == thrown || !Affects(t)) continue;
                 var c = t.transform.position - from;
-                float along = Mathf.Clamp(Vector3.Dot(c, thrownDir), 0f, step);
-                float r = t.radius + thrown.radius;
-                if ((c - thrownDir * along).sqrMagnitude <= r * r) { hitShip = t; break; }
+                float along = Vector3.Dot(c, thrownDir);
+                float radius = t.radius + thrown.radius;
+                float chord = radius * radius - (c - thrownDir * along).sqrMagnitude;
+                if (chord < 0f) continue;
+                float half = Mathf.Sqrt(chord);
+                if (along + half < 0f) continue;
+                float contact = Mathf.Max(0f, along - half);
+                if (contact > nearest) continue;
+                nearest = contact;
+                hitShip = t;
             }
-            bool geometry = hitShip == null && BlinkDistance(from, thrownDir, step, thrown) < step;   // (a hull, a landmark, an asteroid)
-            thrown.transform.position = to;
+            bool geometry = hitShip == null && nearest < step;
+            thrown.transform.position = from + thrownDir * Mathf.Clamp(nearest, 0f, step);
             if (thrownDir.sqrMagnitude > 1e-6f) thrown.transform.rotation = Quaternion.LookRotation(thrownDir, thrown.transform.up);
             if (hitShip != null || geometry)
             {

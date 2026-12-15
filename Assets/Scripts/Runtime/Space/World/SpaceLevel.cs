@@ -347,7 +347,7 @@ namespace GoF2Remake.World
             Session.ArrivedByLoad = false;   // a load's no-fine docking is only the station it opened
             // Multiplayer: loaded after its session ended (a docking queued behind the menu): on to the menu (nothing is
             // saved, SaveGame.SessionGame).
-            if (GoF2Remake.Data.NetSession.SessionLost) SceneManager.LoadScene("MainMenu");
+            if (GoF2Remake.Data.NetSession.SessionLost) { enabled = false; SceneManager.LoadScene("MainMenu"); return; }
             // (also the seamless planet jump's, HyperJump: read while its drive spooled)
             var ready = Session.WarpArrival || HyperJump.Carrying ? prepared : null;
             prepared = null;
@@ -437,7 +437,10 @@ namespace GoF2Remake.World
             }
             orbitInfo = Session.ArrivedBySystemJump;
             Session.ArrivedBySystemJump = false;
+            bool arrivedByTravel = Session.ArrivedByTravel;
+            string lostItem = SystemJump.PrepareArrivalEquipment(db, station, arrivedByTravel);
             SpawnPlayer();
+            bool wormholeArrival = ComingFromVoid || Session.ArrivedByWormhole;
             if (!interstellar) PlaceArrivalWormhole();
             Fog = OrbitBuilder.SpawnDust(Layout);
             var backdrop = OrbitBuilder.SpawnBackdrop(Layout, mainCamera);
@@ -491,7 +494,7 @@ namespace GoF2Remake.World
             // Ship combat: the player's Player object, the orbit's NPC traffic, the ship / salvage locks.
             Health = Player.gameObject.AddComponent<PlayerHealth>();
             Health.Setup(db, Player, chase, Weapons);
-            SystemJump.ApplyArrivalFailure(station, Health);
+            SystemJump.ApplyArrivalFailure(station, Health, arrivedByTravel, lostItem);
             if (Navigation != null) Health.Hit += Navigation.InterruptDrive;   // remake: a hit drops a cruise drive
             if (Player.visualModel != null)   // NPC shots hit its real shape (with Original ship collision its cube)
                 HullCollision.AttachShip(Player.visualModel.gameObject, Health.Target, null, HullCollision.FlyableShip(Session.ShipIndex), Session.ShipIndex, PlayerTurret.TurretItems(db, Session.Equipment));
@@ -565,6 +568,7 @@ namespace GoF2Remake.World
             // Docking at the story's objects (PlayerEgo::dockToDockingPoint): locked through Navigation.
             Docking = Player.gameObject.AddComponent<ObjectDocking>();
             Docking.Setup(db, Player, chase, Weapons);
+            Docking.CampaignControlsShip = () => Campaign != null && !Campaign.Follower && Campaign.Cutscene;
             if (FreeLook != null)
                 FreeLook.Blocked = () => Cutscene || !LaunchCameraOver || (Mining != null && Mining.State != Mining.Phase.Idle)
                                          // the approach is an autopilot leg; docked (not hacking) free look is the view (#132)
@@ -695,6 +699,13 @@ namespace GoF2Remake.World
             }
             // Level::createWingmen: after the mission's ships (Challenge: unarmed).
             if (plainOrbit && !builderTest && !benchmark && !challenge) Traffic.SpawnWingmen(Player.transform, FreelanceOrbit != null && FreelanceOrbit.Type == MissionType.Challenge);
+            if (wormholeArrival && Traffic != null && !StartSequenceOver)
+                foreach (var pilot in Traffic.LivingWingmen)
+                    if (!pilot.Target.invulnerable)
+                    {
+                        pilot.Target.invulnerable = true;
+                        arrivingWingmen.Add(pilot.Target);
+                    }
             Navigation.HasWingmen = () => Traffic != null && Traffic.LivingWingmen.Count > 0;
             StorySpace = gameObject.AddComponent<StorySpace>();
             StorySpace.Setup(this, Campaign);
@@ -832,6 +843,7 @@ namespace GoF2Remake.World
 
         /// <summary>Level::comingFromAlienWorld for this level (the session flag is cleared once the level is built).</summary>
         public bool ComingFromVoid { get; private set; }
+        readonly System.Collections.Generic.List<GoF2Remake.Flight.Target> arrivingWingmen = new();
 
         /// <summary>Modified: MGame::OnInitialize's Station::visit in space (not in the alien orbit): stations 109, 110,
         /// 132-134 and 102-104 always, 111 from step 0x5e (Session.WorldIndex, so the finished game's world too).</summary>
@@ -868,6 +880,11 @@ namespace GoF2Remake.World
         {
             // MGame::OnUpdate: the wingmen's contract runs down while flying (fast-forward included, not while paused).
             if (Session.Wingmen.Count > 0 && Session.WingmanContractMs > 0f) Session.WingmanContractMs = Mathf.Max(0f, Session.WingmanContractMs - Time.deltaTime * 1000f);
+            if (arrivingWingmen.Count > 0 && StartSequenceOver)
+            {
+                foreach (var pilot in arrivingWingmen) if (pilot != null) pilot.invulnerable = false;
+                arrivingWingmen.Clear();
+            }
             Traffic?.TickCrew(Time.deltaTime * 1000f);   // remake (Data.Crew): their pay, time together and experience
             if (Health == null) return;
             UpdatePlayerJumpgate();
@@ -918,7 +935,13 @@ namespace GoF2Remake.World
                 hiddenCheckMs = HiddenCheckMs;
                 bool hidden = GalaxyMap.ForcedHidden(Layout.systemIndex);
                 if (!hidden) { hiddenMs = 0f; hiddenNowhere = false; return; }
-                if (hiddenNowhere) return;   // no shown system to go to: the player stays
+                if (hiddenNowhere)
+                {
+                    int fallback = GalaxyMap.FallbackStation(db, Layout.systemIndex);
+                    if (fallback < 0 || fallback == Layout.stationIndex) return;
+                    hiddenNowhere = false;
+                    hiddenMs = 0.001f;
+                }
                 if (hiddenMs <= 0f)
                 {
                     hiddenMs = 0.001f;

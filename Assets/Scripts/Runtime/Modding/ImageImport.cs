@@ -115,14 +115,27 @@ namespace GoF2Remake.Modding
 
         // ---- AEI (the game's "AEimage") ----------------------------------------------------------------------
 
+        static void Dimensions(int w, int h)
+        {
+            if (w <= 0 || h <= 0 || w > 16384 || h > 16384 || (long)w * h > 67108864)
+                throw new InvalidDataException("Invalid or oversized image dimensions.");
+        }
+
+        static void Payload(byte[] b, int offset, long bytes)
+        {
+            if (offset < 0 || offset + bytes > b.Length) throw new InvalidDataException("Incomplete image data.");
+        }
+
         static Color32[] Aei(byte[] b, out int w, out int h, out string error)
         {
             error = null;
             int type = b[8];
             w = U16(b, 9); h = U16(b, 11);
+            Dimensions(w, h);
             int o = 15 + 8 * U16(b, 13);   // after the regions
             if (type == 1 || type == 3 || type == 0x81)
             {
+                Payload(b, o, 4L * w * h);
                 var px = new Color32[w * h];
                 for (int i = 0; i < px.Length; i++, o += 4) px[i] = new Color32(b[o], b[o + 1], b[o + 2], b[o + 3]);
                 return px;
@@ -148,6 +161,7 @@ namespace GoF2Remake.Modding
         {
             error = null;
             h = I32(b, 12); w = I32(b, 16);
+            Dimensions(w, h);
             int flags = I32(b, 80);
             string fourCC = System.Text.Encoding.ASCII.GetString(b, 84, 4);
             if ((flags & 0x4) != 0)
@@ -163,6 +177,7 @@ namespace GoF2Remake.Modding
             }
             int bits = I32(b, 88), rMask = I32(b, 92), gMask = I32(b, 96), bMask = I32(b, 100), aMask = I32(b, 104);
             if (bits != 24 && bits != 32) { error = $"This DDS has {bits} bits per pixel: save it as PNG."; return null; }
+            Payload(b, 128, (long)w * h * (bits / 8));
             var px = new Color32[w * h];
             int step = bits / 8, o = 128;
             byte Channel(int v, int mask)
@@ -188,6 +203,7 @@ namespace GoF2Remake.Modding
             error = null;
             int idLength = b[0], colorMapType = b[1], type = b[2];
             w = U16(b, 12); h = U16(b, 14);
+            Dimensions(w, h);
             int bpp = b[16], desc = b[17];
             bool topFirst = (desc & 0x20) != 0;
             if (colorMapType != 0 || (type != 2 && type != 3 && type != 10 && type != 11) || (bpp != 8 && bpp != 24 && bpp != 32))
@@ -196,6 +212,19 @@ namespace GoF2Remake.Modding
                 return null;
             }
             int o = 18 + idLength, step = bpp / 8, n = w * h;
+            if (type == 2 || type == 3) Payload(b, o, (long)n * step);
+            else
+            {
+                for (int at = o, left = n; left > 0;)
+                {
+                    int head = b[at++], count = (head & 127) + 1;
+                    if (count > left) throw new InvalidDataException("Invalid TGA packet.");
+                    int bytes = (head >= 128 ? 1 : count) * step;
+                    Payload(b, at, bytes);
+                    at += bytes;
+                    left -= count;
+                }
+            }
             var raw = new Color32[n];
             Color32 Read(ref int p)
             {
@@ -213,6 +242,8 @@ namespace GoF2Remake.Modding
                     if ((head & 0x80) != 0) { var c = Read(ref o); for (int k = 0; k < count && i < n; k++) raw[i++] = c; }
                     else for (int k = 0; k < count && i < n; k++) raw[i++] = Read(ref o);
                 }
+            if ((desc & 0x10) != 0)
+                for (int y = 0; y < h; y++) Array.Reverse(raw, y * w, w);
             if (topFirst) return raw;
             var px = new Color32[n];
             for (int y = 0; y < h; y++) Array.Copy(raw, (h - 1 - y) * w, px, y * w, w);
@@ -228,20 +259,30 @@ namespace GoF2Remake.Modding
             w = I32(b, 18);
             int rawH = I32(b, 22);
             h = Math.Abs(rawH);
+            Dimensions(w, h);
             int bpp = U16(b, 28), compression = I32(b, 30);
             if ((bpp != 8 && bpp != 24 && bpp != 32) || (compression != 0 && compression != 3))
             {
                 error = "This BMP's kind isn't read here (8-bit with a palette, 24 / 32-bit, uncompressed): save it as PNG.";
                 return null;
             }
+            if (compression == 3 && (bpp != 32 || dib < 40 || dataAt < 66 || I32(b, 54) != 0xff0000 ||
+                I32(b, 58) != 0xff00 || I32(b, 62) != 0xff || (dib >= 56 && I32(b, 66) != 0 && I32(b, 66) != unchecked((int)0xff000000))))
+            {
+                error = "Unsupported BMP channel masks: save it as PNG.";
+                return null;
+            }
+            bool alpha = compression == 3 && dib >= 56 && I32(b, 66) != 0;
             Color32[] palette = null;
             if (bpp == 8)
             {
                 int colours = dib >= 36 && I32(b, 46) > 0 ? I32(b, 46) : 256;
+                if (colours > 256 || dib < 40 || 14L + dib + 4L * colours > dataAt) throw new InvalidDataException("Invalid BMP palette.");
                 palette = new Color32[colours];
                 for (int i = 0; i < colours; i++) { int p = 14 + dib + 4 * i; palette[i] = new Color32(b[p + 2], b[p + 1], b[p], 255); }
             }
             int rowBytes = (w * bpp / 8 + 3) & ~3;
+            Payload(b, dataAt, (long)rowBytes * h);
             var px = new Color32[w * h];
             for (int y = 0; y < h; y++)
             {
@@ -249,7 +290,7 @@ namespace GoF2Remake.Modding
                 for (int x = 0; x < w; x++)
                 {
                     int p = src + x * bpp / 8;
-                    px[y * w + x] = bpp == 8 ? palette[b[p]] : new Color32(b[p + 2], b[p + 1], b[p], bpp == 32 && compression == 0 ? (byte)255 : bpp == 32 ? b[p + 3] : (byte)255);
+                    px[y * w + x] = bpp == 8 ? palette[b[p]] : new Color32(b[p + 2], b[p + 1], b[p], alpha ? b[p + 3] : (byte)255);
                 }
             }
             return px;
@@ -262,8 +303,9 @@ namespace GoF2Remake.Modding
         /// RGB = kind 1, explicit alpha = 3, interpolated alpha = 5) with ATC's own colour palette. Top row first.</summary>
         static Color32[] Bc(byte[] b, int o, int w, int h, int kind, bool atc = false)
         {
-            var px = new Color32[w * h];
             int bw = (w + 3) / 4, bh = (h + 3) / 4, blockBytes = kind == 1 ? 8 : 16;
+            Payload(b, o, (long)bw * bh * blockBytes);
+            var px = new Color32[w * h];
             var colours = new Color32[4];
             var alphas = new byte[8];
             for (int by = 0; by < bh; by++)
@@ -343,6 +385,7 @@ namespace GoF2Remake.Modding
         {
             int bw = twoBpp ? 8 : 4;
             int nbx = Math.Max(w / bw, 2), nby = Math.Max(h / 4, 2), words = nbx * nby;
+            Payload(b, o, 8L * words);
             int minBlocks = Math.Min(nbx, nby);
             var colA = new int[words * 4];
             var colB = new int[words * 4];
@@ -479,8 +522,9 @@ namespace GoF2Remake.Modding
         /// <summary>ETC1 blocks (the phone version's textures), top row first.</summary>
         static Color32[] Etc1(byte[] b, int o, int w, int h)
         {
-            var px = new Color32[w * h];
             int bw = (w + 3) / 4, bh = (h + 3) / 4;
+            Payload(b, o, (long)bw * bh * 8);
+            var px = new Color32[w * h];
             for (int by = 0; by < bh; by++)
                 for (int bx = 0; bx < bw; bx++, o += 8)
                 {

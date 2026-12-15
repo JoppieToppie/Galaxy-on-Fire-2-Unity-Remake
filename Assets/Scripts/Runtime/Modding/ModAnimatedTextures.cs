@@ -86,12 +86,13 @@ namespace GoF2Remake.Modding
         }
 
         /// <summary>The texture showing the file's animation (null: unreadable, warned).</summary>
-        public static Texture2D Get(ModInfo mod, string path, bool linear)
+        public static Texture2D Get(ModInfo mod, string path, bool linear, TextureWrapMode? wrap = null)
         {
-            string key = Key(mod, path, linear);
+            string key = Key(mod, path, linear) + (wrap.HasValue ? "|" + wrap : "");
             if (anims.TryGetValue(key, out var a)) return a?.target;
             try { a = IsVideo(path) ? Video(mod, path, linear) : Frames(mod, path, linear); }
             catch (System.Exception e) { Warn(mod, $"{path}: {e.Message}"); a = null; }
+            if (a?.target != null && wrap.HasValue) a.target.wrapMode = wrap.Value;
             anims[key] = a;
             return a?.target;
         }
@@ -99,61 +100,74 @@ namespace GoF2Remake.Modding
         static Anim Frames(ModInfo mod, string path, bool linear)
         {
             var list = new List<Texture2D>();
-            var seconds = new List<float>();
-            int w, h;
-            if (IsGif(path))
+            Texture2D target = null;
+            try
             {
-                Preload(mod, path);
-                var d = decoding[mod.Id + "|" + ModSource.Normalise(path).ToLowerInvariant()].Result;
-                if (d.frames == null) { Warn(mod, $"{path}: {d.error}"); return null; }
-                w = d.width; h = d.height;
-                foreach (var f in d.frames) { list.Add(MakeFrame(f.pixels, w, h, linear)); seconds.Add(f.delayMs / 1000f); }
-                d.frames = null;   // the pixels are on the graphics card now
-            }
-            else
-            {
-                var sheet = mod.Manifest.Sheet(path);
-                var bytes = mod.Source.ReadBytes(path);
-                if (bytes == null) { Warn(mod, $"{path}: file not found"); return null; }
-                var image = ImageImport.Decode(bytes, path, linear, false, out string error);
-                if (image == null) { Warn(mod, $"{path}: {error}"); return null; }
-                try
+                var seconds = new List<float>();
+                int w, h;
+                if (IsGif(path))
                 {
-                    w = image.width / sheet.columns;
-                    h = image.height / sheet.rows;
-                    if (w < 1 || h < 1) { Warn(mod, $"{path}: {image.width} x {image.height} pixels can't hold {sheet.columns} x {sheet.rows} frames"); return null; }
-                    if (w * sheet.columns != image.width || h * sheet.rows != image.height)
-                        Warn(mod, $"{path}: {image.width} x {image.height} pixels don't split evenly into {sheet.columns} x {sheet.rows} frames (the edges are left out)");
-                    var all = image.GetPixels32();
-                    int count = Mathf.Min(sheet.Count, MaxFrames);
-                    var px = new Color32[w * h];
-                    for (int f = 0; f < count; f++)
-                    {
-                        int x0 = f % sheet.columns * w, y0 = image.height - (f / sheet.columns + 1) * h;   // rows from the top
-                        for (int y = 0; y < h; y++) System.Array.Copy(all, (y0 + y) * image.width + x0, px, y * w, w);
-                        list.Add(MakeFrame(px, w, h, linear));
-                        seconds.Add(1f / sheet.fps);
-                    }
+                    Preload(mod, path);
+                    string key = mod.Id + "|" + ModSource.Normalise(path).ToLowerInvariant();
+                    var d = decoding[key].Result;
+                    decoding.Remove(key);
+                    if (d.frames == null) { Warn(mod, $"{path}: {d.error}"); return null; }
+                    w = d.width; h = d.height;
+                    foreach (var f in d.frames) { list.Add(MakeFrame(f.pixels, w, h, linear)); seconds.Add(f.delayMs / 1000f); }
                 }
-                finally { Gone(image); }
-            }
-            var a = new Anim { mod = mod, path = path, frames = list.ToArray(), ends = Ends(seconds) };
-            a.frames[0].name = a.frames.Length > 1 ? mod.Id + ":" + path + " (frame 1)" : mod.Id + ":" + path;
-            if (a.frames.Length == 1) { a.target = a.frames[0]; a.frames = new Texture2D[0]; return a; }
-            if (SystemInfo.copyTextureSupport == UnityEngine.Rendering.CopyTextureSupport.None)
-            {
-                if (!copyWarned) { copyWarned = true; Debug.LogWarning("Mods: this graphics card can't copy textures; animated textures show their first frame"); }
-                a.target = a.frames[0];
+                else
+                {
+                    var sheet = mod.Manifest.Sheet(path);
+                    var bytes = mod.Source.ReadBytes(path);
+                    if (bytes == null) { Warn(mod, $"{path}: file not found"); return null; }
+                    var image = ImageImport.Decode(bytes, path, linear, false, out string error);
+                    if (image == null) { Warn(mod, $"{path}: {error}"); return null; }
+                    try
+                    {
+                        w = image.width / sheet.columns;
+                        h = image.height / sheet.rows;
+                        if (w < 1 || h < 1) { Warn(mod, $"{path}: {image.width} x {image.height} pixels can't hold {sheet.columns} x {sheet.rows} frames"); return null; }
+                        if (w * sheet.columns != image.width || h * sheet.rows != image.height)
+                            Warn(mod, $"{path}: {image.width} x {image.height} pixels don't split evenly into {sheet.columns} x {sheet.rows} frames (the edges are left out)");
+                        var all = image.GetPixels32();
+                        int count = Mathf.Min(sheet.Count, MaxFrames);
+                        var px = new Color32[w * h];
+                        for (int f = 0; f < count; f++)
+                        {
+                            int x0 = f % sheet.columns * w, y0 = image.height - (f / sheet.columns + 1) * h;   // rows from the top
+                            for (int y = 0; y < h; y++) System.Array.Copy(all, (y0 + y) * image.width + x0, px, y * w, w);
+                            list.Add(MakeFrame(px, w, h, linear));
+                            seconds.Add(1f / sheet.fps);
+                        }
+                    }
+                    finally { Gone(image); }
+                }
+                var a = new Anim { mod = mod, path = path, frames = list.ToArray(), ends = Ends(seconds) };
+                a.frames[0].name = a.frames.Length > 1 ? mod.Id + ":" + path + " (frame 1)" : mod.Id + ":" + path;
+                if (a.frames.Length == 1) { a.target = a.frames[0]; a.frames = new Texture2D[0]; return a; }
+                if (SystemInfo.copyTextureSupport == UnityEngine.Rendering.CopyTextureSupport.None)
+                {
+                    if (!copyWarned) { copyWarned = true; Debug.LogWarning("Mods: this graphics card can't copy textures; animated textures show their first frame"); }
+                    a.target = a.frames[0];
+                    return a;
+                }
+                var first = a.frames[0];
+                target = new Texture2D(w, h, first.format, first.mipmapCount, linear);
+                a.target = target;
+                target.name = mod.Id + ":" + path;
+                Style(a.target);
+                a.target.Apply(false, true);
+                Graphics.CopyTexture(first, a.target);
+                a.shown = 0;
+                EnsureHost();
                 return a;
             }
-            var first = a.frames[0];
-            a.target = new Texture2D(w, h, first.format, first.mipmapCount, linear) { name = mod.Id + ":" + path };
-            Style(a.target);
-            a.target.Apply(false, true);
-            Graphics.CopyTexture(first, a.target);
-            a.shown = 0;
-            EnsureHost();
-            return a;
+            catch
+            {
+                foreach (var texture in list) Gone(texture);
+                if (target != null) Gone(target);
+                throw;
+            }
         }
 
         static float[] Ends(List<float> seconds)
@@ -179,12 +193,16 @@ namespace GoF2Remake.Modding
         static Texture2D MakeFrame(Color32[] px, int w, int h, bool linear)
         {
             var t = new Texture2D(w, h, TextureFormat.RGBA32, true, linear);
-            t.SetPixels32(px);
-            t.Apply(true, false);
-            if (w % 4 == 0 && h % 4 == 0) t.Compress(true);
-            Style(t);
-            t.Apply(false, true);
-            return t;
+            try
+            {
+                t.SetPixels32(px);
+                t.Apply(true, false);
+                if (w % 4 == 0 && h % 4 == 0) t.Compress(true);
+                Style(t);
+                t.Apply(false, true);
+                return t;
+            }
+            catch { Gone(t); throw; }
         }
 
         static void Style(Texture t)
@@ -245,7 +263,7 @@ namespace GoF2Remake.Modding
             {
                 if (a == null || a.target == null) continue;
                 if (a.video != null) { TickVideo(a); continue; }
-                if (a.frames.Length < 2) continue;
+                if (a.frames == null || a.frames.Length < 2) continue;
                 int f = FrameAt(a.ends, t);
                 if (f == a.shown || a.frames[f] == null) continue;
                 Graphics.CopyTexture(a.frames[f], a.target);

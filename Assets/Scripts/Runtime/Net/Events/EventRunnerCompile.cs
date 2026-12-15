@@ -86,16 +86,18 @@ namespace GoF2Remake.Events
                         break;
                     case "repeat":
                     {
-                        string count = rest, var = "_r" + hidden;
+                        string count = rest, var = null;
                         int asAt = rest.LastIndexOf(" as ", StringComparison.OrdinalIgnoreCase);
                         if (asAt >= 0) { count = rest.Substring(0, asAt).Trim(); var = rest.Substring(asAt + 4).Trim().ToLowerInvariant(); }
-                        if (count.Length == 0 || !IsName(var)) { error = Err(X("mpEventBadRepeat", "repeat <count> [as <variable>].")); return null; }
-                        string limit = "_n" + hidden++;
+                        if (count.Length == 0 || (var != null && !IsName(var))) { error = Err(X("mpEventBadRepeat", "repeat <count> [as <variable>].")); return null; }
+                        string counter = "_r" + hidden, limit = "_n" + hidden++;
                         steps.Add(new Step { op = Op.Set, a = limit, b = count, line = ln });
-                        steps.Add(new Step { op = Op.Set, a = var, b = "0", line = ln });
-                        open.Push(("repeat", steps.Count, ln, var));
-                        steps.Add(new Step { op = Op.JumpIfFalse, a = $"{var} < {limit}", line = ln });
-                        steps.Add(new Step { op = Op.Set, a = var, b = $"{var} + 1", line = ln });
+                        steps.Add(new Step { op = Op.Set, a = counter, b = "0", line = ln });
+                        if (var != null) steps.Add(new Step { op = Op.Set, a = var, b = "0", line = ln });
+                        open.Push(("repeat", steps.Count, ln, counter));
+                        steps.Add(new Step { op = Op.JumpIfFalse, a = $"{counter} < {limit}", line = ln });
+                        steps.Add(new Step { op = Op.Set, a = counter, b = $"{counter} + 1", line = ln });
+                        if (var != null) steps.Add(new Step { op = Op.Set, a = var, b = counter, line = ln });
                         break;
                     }
                     case "end":
@@ -281,6 +283,7 @@ namespace GoF2Remake.Events
         static bool IsName(string s)
         {
             if (string.IsNullOrEmpty(s) || !(char.IsLetter(s[0]) || s[0] == '_')) return false;
+            if (QuestFile.ReservedName(s)) return false;
             foreach (char c in s) if (!char.IsLetterOrDigit(c) && c != '_') return false;
             return true;
         }

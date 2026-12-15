@@ -793,19 +793,14 @@ verified on a Mac or an iPhone.
 - Frame rate option (`Settings.FrameRate`: 30 / 60 / 120 / Uncapped / V-Sync, default V-Sync; 60 on Android, the user's choice
   2026-10-22: a 120 Hz phone at 120 heats up and throttles; 60 on iOS too since 2026-11-14, `Settings.IosDefaults`) is
   applied by `Bootstrap.ApplyFrameRate`.
-- **Game experience** (remake, 2026-11-04, the Gameplay tab's first row, after a player's request: "a preset 'Vanilla'
-  toggle ... vanilla should be default"; `Settings.ExperienceKeys` / `ApplyExperience` / `CurrentExperience`): Original /
-  Cosmetic / Remake set the experience options at once; the row shows the one they match, else Custom (picking it sets
-  nothing; one changed option makes it Custom, like the graphics preset). **Original is every option's default**, so a
-  fresh install plays the original game: no hangar flights or animated dialogue, the original's lock, informer rule, ship
-  collision and Kaamo Club, no pirate events, capital ship enhancements, cloak rules, smarter NPCs, conversations running,
-  ship cruise, Khador Slipstream or bomb arming (weapons.md "Bomb arming"). Cosmetic = that plus hangar flights and animated dialogue; Remake = every addition on
-  (Mixed collision, the VIP Card bought at the club). The original's own launch camera and salvage markers are on in all
-  three (turned off, Custom). Not in it: utilities and HUD looks (tutorials, button hints, HUD mode / size / opacity, far
-  ship marker style, auto-play dialogue, which AUTO also switches, speedrun, story step, Discord, difficulty, mods).
-  **Every row reads off (or its first choice) = the original**: the launch camera and salvage markers became "Skip ..." /
-  "Hide ..." toggles, the target lock and informer rule toggles ("Smart target lock", "Lenient informer missions"), the
-  collision and VIP Card choices list Original / Off first; only the UI maps them, the stored keys keep their meaning.
+- **Game experience** on the Gameplay tab offers Original, Remake and Custom. Original and Remake apply
+  gameplay rules only (`Settings.ApplyScopedExperience(false, ...)`). Changing an individual rule selects
+  Custom. Restoring the previous values leaves Custom selected until you explicitly choose a preset
+  (`Settings.CurrentScopedExperience`). Choosing Custom keeps the current rules. Presentation options
+  have a separate experience selector on the Cosmetics tab. Selecting Original or Remake on the Gameplay tab resets
+  enabled mods’ gameplay settings to their defaults. Mod selection, difficulty and utility settings
+  such as speedrun and Discord remain separate. The launch camera and salvage marker options read "Skip ..."
+  and "Hide ..." in the UI. Their stored keys retain their original meaning.
   **Players from before keep their options**: `MigrateExperienceDefaults` (Bootstrap, once, key `experienceDefaults`) stores
   the old default of every experience option never set when the install was played before (any option stored or a save
   slot; Android's collision stays Original), so their row shows Remake-like values or Custom. A dedicated server's rules are

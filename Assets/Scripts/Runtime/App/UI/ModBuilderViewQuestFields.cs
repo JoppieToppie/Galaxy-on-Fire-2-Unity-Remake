@@ -419,13 +419,15 @@ namespace GoF2Remake.UI
             Act(row, T("mbGameVoice", "Game's line…"), () => AskText(T("mbGameVoice", "Game's line…"), T("mbVoiceName", "The voice line's name (voices.md)"), value, set, 80), "mbv-step");
             if (value != null) Act(row, "×", () => set(null), "mbv-step");
         }
+        ProjectQuest customStart;
         void BuildStartsWhen(ProjectQuest q)
         {
             string w = q.StartsWhen.Trim();
-            int mode = w.Length == 0 ? 0 : w == "never" ? 4 : Matches(w, @"^quest\((.+)\)\s*==\s*2$", out string qa) ? 1
+            int mode = customStart == q ? 5 : w.Length == 0 ? 0 : w == "never" ? 4 : Matches(w, @"^quest\((.+)\)\s*==\s*2$", out string qa) ? 1
                      : Matches(w, @"^visited\((.+)\)$", out string va) ? 2 : Matches(w, @"^campaign\s*>=\s*(\d+)$", out string ca) ? 3 : 5;
             Segments(questPage, T("mbStartsWhen", "Starts"), StartModes.Select(m => T("mbStart_" + m.Replace(" ", ""), m)).ToArray(), mode, n =>
             {
+                customStart = n == 5 ? q : null;
                 q.StartsWhen = n switch { 0 => "", 4 => "never", 1 => $"quest({Project.Quests.FirstOrDefault(o => o != q)?.Name ?? "my_quest"}) == 2",
                                           2 => $"visited({Session.StationIndex})", 3 => "campaign >= 20", _ => w };
                 QuestEdited(true);
@@ -447,7 +449,7 @@ namespace GoF2Remake.UI
                     Note(questPage, T("mbStoryStepNote", "The GoF2 story's step; -1 in free play and mod campaigns."));
                     break;
                 case 5:
-                    ConditionField(questPage, T("mbCondition", "Condition"), w, v => { q.StartsWhen = v ?? ""; QuestEdited(); });
+                    ConditionField(questPage, T("mbCondition", "Condition"), w, v => { customStart = null; q.StartsWhen = v ?? ""; QuestEdited(); });
                     break;
             }
         }
@@ -492,7 +494,7 @@ namespace GoF2Remake.UI
             BuildStartsWhen(q);
             Note(questPage, T("mbMissionProgressionNote", "Multiplayer: use rank, standing(race), missionscompleted(race) and quest(name), combined with and/or. Every squad member must qualify."));
             FlagButton(Row(questPage), T("mbOnlyOnce", "Only once: no bar offers it again once completed"), q.Get("once") is JValue once && once.Type == JTokenType.Boolean && (bool)once,
-                       v => { q.Set("once", v ? (JToken)true : null); QuestEdited(); });
+                       v => { q.Set("once", v ? (JToken)true : null); QuestEdited(true); });
             Text(questPage, T("mbOffer", "What the visitor says"), q.Offer, 600, v => { q.Offer = v; QuestEdited(); }, true);
             RefField(questPage, T("mbClient", "The client"), RefKind.Character, q.Client, v => { q.Client = v; QuestEdited(true); }, T("mbClientAny", "someone of the station's race"));
             Caption(questPage, T("mbOfferedAt", "Offered at"));
@@ -503,8 +505,8 @@ namespace GoF2Remake.UI
             if (stations.Count > 0) Act(row, "×", () => { q.Stations = null; QuestEdited(true); }, "mbv-step");
             var players = q.Get("players") as JArray;
             int min = players != null && players.Count > 0 ? (int)players[0] : 1, max = players != null && players.Count > 1 ? (int)players[1] : 4;
-            Int(questPage, T("mbMinPilots", "Pilots: at least"), min, 1, 16, v => { q.Set("players", new JArray(v, Math.Max(v, max))); QuestEdited(); });
-            Int(questPage, T("mbMaxPilotsFull", "Pilots: at most"), max, 1, 16, v => { q.Set("players", new JArray(Math.Min(min, v), v)); QuestEdited(); });
+            Int(questPage, T("mbMinPilots", "Pilots: at least"), min, 1, 16, v => { min = v; max = Math.Max(v, max); q.Set("players", new JArray(min, max)); QuestEdited(true); });
+            Int(questPage, T("mbMaxPilotsFull", "Pilots: at most"), max, 1, 16, v => { max = v; min = Math.Min(min, v); q.Set("players", new JArray(min, max)); QuestEdited(true); });
             int chance = q.Get("chance") is JValue cv && (cv.Type == JTokenType.Integer || cv.Type == JTokenType.Float) ? (int)Math.Round((double)cv) : EventRunner.MissionInfo.DefaultChance;
             Int(questPage, T("mbOfferChance", "Bars offering it (%)"), chance, 0, 100, v => { q.Set("chance", v); QuestEdited(); });
             string takers = q.Get("takers")?.ToString() ?? "";
@@ -555,7 +557,7 @@ namespace GoF2Remake.UI
             var problems = new List<string>();
             QuestFile.Compile(q.ToJson(), problems);
             if (problems.Count > 0) { Status("× " + problems[0], true); return; }
-            SaveNow();
+            if (!TrySaveNow()) return;
             ModBuilder.Reload();
             afterReload.Clear();
             string why = ModBuilderPlay.StartQuest(q.Name);

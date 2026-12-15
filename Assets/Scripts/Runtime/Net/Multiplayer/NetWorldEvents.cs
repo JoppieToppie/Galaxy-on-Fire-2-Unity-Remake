@@ -12,9 +12,12 @@ namespace GoF2Remake.Multiplayer
 {
     public static partial class NetWorld
     {
+        internal static int EventStation(WorldEventDef def, int station, bool climax) =>
+            !climax && def.station >= 0 ? def.station : station;
+
         static WorldEventState NewEvent(WorldEventDef def, int station, double start, bool climax)
         {
-            if (def.station >= 0) station = def.station;
+            station = EventStation(def, station, climax);
             var e = new WorldEventState
             {
                 id = ++save.eventSerial % 200000, key = def.key, station = station, start = start, end = start + def.minutes * 60.0,
@@ -36,7 +39,7 @@ namespace GoF2Remake.Multiplayer
             if (save.events.Any(e => e.state <= 1 && !e.climax && e.key != NemesisKey)) return;   // one skirmish at a time (a nemesis waits beside them)
             var def = WorldDefs.Pick(WorldDefs.Events.Where(d => d.weight > 0 && WorldDefs.CanRun(d)).ToList(), d => d.weight, rng);
             if (def == null) return;
-            int station = PickStation();
+            int station = def.station >= 0 ? def.station : PickStation();
             if (OpDef != null && save.op.station == station) return;
             NewEvent(def, station, now + Modding.ModContent.WorldRules.skirmishAnnouncementMinutes * 60.0, false);
         }
@@ -46,15 +49,15 @@ namespace GoF2Remake.Multiplayer
             for (int i = save.events.Count - 1; i >= 0; i--)
             {
                 var e = save.events[i];
+                if (e.state >= 2)
+                {
+                    if (now > e.end + KeepEndedSeconds) { save.events.RemoveAt(i); dirty = true; }
+                    continue;
+                }
                 var def = WorldDefs.Event(e.key);
                 if (def == null)
                 {
                     CancelEvent(i, e, now);
-                    continue;
-                }
-                if (e.state >= 2)
-                {
-                    if (now > e.end + KeepEndedSeconds) { save.events.RemoveAt(i); dirty = true; }
                     continue;
                 }
                 if (!WorldDefs.CanRun(def))
@@ -62,21 +65,23 @@ namespace GoF2Remake.Multiplayer
                     CancelEvent(i, e, now);
                     continue;
                 }
-                if (e.state == 0)
+                bool starting = e.state == 0;
+                if (starting)
                 {
                     if (now < e.start) continue;
                     e.state = 1;
                     dirty = true;
                     Announce(string.Format(X("worldEventBegins", "{0} has begun at {1}!"), def.title, Place(e.station)), e.station);
                 }
-                RunEvent(e, def, now, dt);
+                if (e.interrupted) { CancelEvent(i, e, now); continue; }
+                RunEvent(e, def, now, starting || now >= e.end ? 0f : Mathf.Min(dt, 2f));
             }
         }
 
         static void CancelEvent(int index, WorldEventState e, double now)
         {
             save.events.RemoveAt(index);
-            if (!Modding.ModContent.WorldOperationsDisabled && e.climax && save.hasOp && save.op.climaxEvent == e.id)
+            if (!Modding.ModContent.WorldOperationsDisabled && e.climax && save.hasOp && save.op.state == 1 && save.op.climaxEvent == e.id)
                 FinishOperation(now, false);
             dirty = true;
         }
@@ -109,6 +114,7 @@ namespace GoF2Remake.Multiplayer
             {
                 if (s.tag < tag || s.tag > tag + 3 || (s.station != e.station && def.kind != "heist")) continue;
                 int part = s.tag - tag;
+                if (part == 2 && !e.alliesSeen) { e.alliesSeen = true; dirty = true; }
                 if (s.flying)
                 {
                     if (part == 1) { bossFlying++; if (!e.bossSeen) { e.bossSeen = true; e.enemyCapitalSeen = true; dirty = true; } }
@@ -227,7 +233,7 @@ namespace GoF2Remake.Multiplayer
             else if (won) Announce(string.Format(X("worldEventWonPlain", "Victory at {0}: {1} is over!{2}"), Place(e.station), def.title, ace), e.station);
             else Announce(string.Format(X("worldEventLost", "{0} at {1} was lost.{2}"), def.title, Place(e.station), ace), e.station);
             History(string.Format(won ? X("worldHistoryWon", "{0} at {1}: won") : X("worldHistoryLost", "{0} at {1}: lost"), def.title, Place(e.station)));
-            if (!Modding.ModContent.WorldOperationsDisabled && e.climax && save.hasOp && save.op.climaxEvent == e.id) FinishOperation(now, won);
+            if (!Modding.ModContent.WorldOperationsDisabled && e.climax && save.hasOp && save.op.state == 1 && save.op.climaxEvent == e.id) FinishOperation(now, won);
             dirty = true;
         }
     }

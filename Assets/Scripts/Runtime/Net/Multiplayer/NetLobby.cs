@@ -76,9 +76,15 @@ namespace GoF2Remake.Multiplayer
         public static async void Publish(string name, string host, string code, int maxPlayers, bool dedicated)
         {
             Unpublish();
+            if (NetMods.LobbyList(NetMods.SessionList) != NetMods.SessionList)
+            {
+                Debug.LogWarning("NetLobby: the mod list is too long for the browser. The session is joinable by code.");
+                return;
+            }
             int gen = ++generation;
             try
             {
+                int count = PlayerCount(), pvp = NetGame.FreePvp ? 1 : 0;
                 var lobby = await LobbyService.Instance.CreateLobbyAsync(Trim(name, 60), Mathf.Clamp(maxPlayers, 1, NetGame.MaxPlayersLimit), new CreateLobbyOptions
                 {
                     IsPrivate = false,
@@ -88,12 +94,12 @@ namespace GoF2Remake.Multiplayer
                         [KeyProtocol] = Public(NetGame.Protocol),
                         [KeyCode] = Public(code),
                         [KeyHost] = Public(Trim(host, NetGame.MaxNameLength)),
-                        [KeyPlayers] = Public(PlayerCount().ToString(), DataObject.IndexOptions.N1),
+                        [KeyPlayers] = Public(count.ToString(), DataObject.IndexOptions.N1),
                         [KeyServer] = Public(dedicated ? "1" : "0"),
                         [KeyPassword] = Public(NetGame.HasPassword ? "1" : "0"),
-                        [KeyMods] = Public(Trim(NetMods.SessionList, 2000)),
+                        [KeyMods] = Public(NetMods.SessionList),
                         [KeyModNames] = Public(Trim(NetMods.SessionNames, 300)),
-                        [KeyPvp] = Public(NetGame.FreePvp ? "1" : "0"),
+                        [KeyPvp] = Public(pvp.ToString()),
                         [KeyRegion] = Public(Trim(NetGame.HostRegion, 40)),
                         [KeyCoop] = Public(NetGame.CoopSession ? "1" : "0"),
                         [KeyEconomy] = Public(NetSession.EconomyCode(NetSession.Economy).ToString()),
@@ -106,8 +112,8 @@ namespace GoF2Remake.Multiplayer
                     return;
                 }
                 lobbyId = lobby.Id;
-                lastCount = PlayerCount();
-                lastPvp = NetGame.FreePvp ? 1 : 0;
+                lastCount = count;
+                lastPvp = pvp;
                 Debug.Log($"NetLobby: listed \"{lobby.Name}\" in the server browser");
                 Keep(gen);
             }
@@ -136,8 +142,6 @@ namespace GoF2Remake.Multiplayer
                     int pvp = NetGame.FreePvp ? 1 : 0;   // the server settings / web admin can switch it while the game runs
                     if (count != lastCount || pvp != lastPvp)
                     {
-                        lastCount = count;
-                        lastPvp = pvp;
                         await LobbyService.Instance.UpdateLobbyAsync(lobbyId, new UpdateLobbyOptions
                         {
                             Data = new Dictionary<string, DataObject>
@@ -146,6 +150,9 @@ namespace GoF2Remake.Multiplayer
                                 [KeyPvp] = Public(pvp.ToString()),
                             },
                         });
+                        if (gen != generation) return;
+                        lastCount = count;
+                        lastPvp = pvp;
                     }
                     if (sinceBeat >= HeartbeatSeconds && lobbyId != null)
                     {

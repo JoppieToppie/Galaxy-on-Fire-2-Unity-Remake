@@ -80,6 +80,14 @@ namespace GoF2Remake.Tests
         [Test]
         public void TheOptionIsOffByDefaultAndTheMapIsTheIdentity()
         {
+            const string preset = "gameplayExperienceCustom";
+            using var custom = new SettingsScope<float>(() => Settings.Raw(preset), value =>
+            {
+                if (float.IsNaN(value)) Settings.Reset(new[] { preset });
+                else Settings.SetRaw(preset, value);
+            });
+            using var original = new SettingsScope<float>(() => Settings.StationScale, v => Settings.StationScale = v);
+            Settings.Reset(new[] { "stationScale" });
             Assert.AreEqual(1f, Settings.StationScale);
             var layout = OrbitLayout.Build(Db, 0);
             OrbitScale.Use(layout);

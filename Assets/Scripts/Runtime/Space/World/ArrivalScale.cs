@@ -67,7 +67,8 @@ namespace GoF2Remake.World
         /// <summary>Everything back at its own size and culled as before, for good.</summary>
         public void Restore()
         {
-            Apply(1f);
+            size = 1f;
+            foreach (var (t, full, _) in items) if (t != null) t.localScale = full;
             items.Clear();
             foreach (var group in groups)
             {

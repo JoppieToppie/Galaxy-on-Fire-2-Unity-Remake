@@ -208,6 +208,19 @@ namespace GoF2Remake.Modding
             }
         }
 
+        /// <summary>Stop stepping. Only an already-started write can still change the project.</summary>
+        public async Task StopAsync()
+        {
+            pending.Clear();
+            if (work?.phase == Phase.Writing)
+            {
+                try { await work.task; }
+                catch (Exception) { /* Step records the write error */ }
+                Step();
+            }
+            Finished = true;
+        }
+
         static string Message(Task t) => t.Exception?.GetBaseException().Message ?? "failed";
 
         static IEnumerable<Item> Items(Work w)
@@ -333,9 +346,13 @@ namespace GoF2Remake.Modding
                 output = changed ? Rebuild(w) : null;
             }
             if (output == null || output.Length >= w.bytes.Length) return;   // nothing smaller: the file stays
-            string tmp = w.path + ".optimizing";
-            File.WriteAllBytes(tmp, output);
-            File.Move(tmp, w.path, true);
+            string tmp = w.path + ".optimizing." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                File.WriteAllBytes(tmp, output);
+                File.Move(tmp, w.path, true);
+            }
+            finally { try { File.Delete(tmp); } catch (Exception) { } }
             w.after = output.LongLength;
         }
 
@@ -392,17 +409,15 @@ namespace GoF2Remake.Modding
                         Use(p["indices"]);
                     }
             bool changed = false;
-            int total = 0;
             foreach (var m in meshes)
                 if (m?["primitives"] is JArray prims)
                     foreach (var p in prims.OfType<JObject>())
                     {
                         int before = 0, after = ReducePrimitive(w, p, users, ref before);
                         if (after >= 0) changed = true;   // -1: left alone; else welded and / or cut
-                        total += after >= 0 ? after : before;
                     }
             if (!changed) return false;
-            w.trianglesAfter = total;
+            w.trianglesAfter = Triangles(w.root);
             DropUnusedViews(w);
             return true;
         }
@@ -443,6 +458,7 @@ namespace GoF2Remake.Modding
             // game's .aem files, many exports) is otherwise all seams to the simplifier, which then removes nothing.
             bool welded = readable && Weld(bytes, attrAccs.Select(a => a.acc).ToList(), indices);
             var reduced = options.triangles < 1f ? MeshSimplifier.Simplify(positions, indices, options.triangles) : (int[])indices.Clone();
+            if (reduced.Length == 0) return -1;
             if (reduced.Length >= idxAcc.count && !(welded && own)) return -1;
 
             // The vertices still used, in their old order, when every attribute is this primitive's alone.
@@ -459,10 +475,12 @@ namespace GoF2Remake.Modding
                 foreach (var (name, acc) in attrAccs)
                 {
                     int es = acc.ElementSize;
-                    var data = new byte[kept * es];
+                    int stride = (es + 3) & ~3;
+                    var data = new byte[checked(kept * stride)];
                     for (int i = 0; i < remap.Length; i++)
-                        if (remap[i] >= 0) Buffer.BlockCopy(bytes, acc.offset + i * acc.stride, data, remap[i] * es, es);
+                        if (remap[i] >= 0) Buffer.BlockCopy(bytes, acc.offset + i * acc.stride, data, remap[i] * stride, es);
                     PutAccessor(w, acc, data, kept, ArrayBuffer);
+                    if (stride != es) w.root["bufferViews"][(int)acc.json["bufferView"]]["byteStride"] = stride;
                     if (name == "POSITION") SetBounds(acc.json, data, kept);
                     else { acc.json.Remove("min"); acc.json.Remove("max"); }
                 }
@@ -473,10 +491,18 @@ namespace GoF2Remake.Modding
             for (int i = 0; i < reduced.Length; i++)
                 if (wide) Buffer.BlockCopy(BitConverter.GetBytes((uint)reduced[i]), 0, idx, i * 4, 4);
                 else Buffer.BlockCopy(BitConverter.GetBytes((ushort)reduced[i]), 0, idx, i * 2, 2);
+            bool ownIndices = users.TryGetValue(idxAcc.index, out int iu) && iu == 1;
+            if (!ownIndices)
+            {
+                var accessors = (JArray)w.root["accessors"];
+                idxAcc.json = (JObject)idxAcc.json.DeepClone();
+                prim["indices"] = accessors.Count;
+                accessors.Add(idxAcc.json);
+            }
             idxAcc.json["componentType"] = wide ? 5125 : 5123;
             idxAcc.json.Remove("min");
             idxAcc.json.Remove("max");
-            PutAccessor(w, idxAcc, idx, reduced.Length, ElementArrayBuffer, users.TryGetValue(idxAcc.index, out int iu) && iu == 1);
+            PutAccessor(w, idxAcc, idx, reduced.Length, ElementArrayBuffer, ownIndices);
             return reduced.Length / 3;
         }
 
@@ -622,13 +648,19 @@ namespace GoF2Remake.Modding
             var dst = new Color32[nw * nh];
             for (int y = 0; y < nh; y++)
             {
-                int y0 = Math.Min(h - 1, y * 2), y1 = Math.Min(h - 1, y * 2 + 1);
+                int yEnd = y == nh - 1 ? h : y * 2 + 2;
                 for (int x = 0; x < nw; x++)
                 {
-                    int x0 = Math.Min(w - 1, x * 2), x1 = Math.Min(w - 1, x * 2 + 1);
-                    Color32 a = src[y0 * w + x0], b = src[y0 * w + x1], c = src[y1 * w + x0], d = src[y1 * w + x1];
-                    dst[y * nw + x] = new Color32((byte)((a.r + b.r + c.r + d.r + 2) >> 2), (byte)((a.g + b.g + c.g + d.g + 2) >> 2),
-                                                  (byte)((a.b + b.b + c.b + d.b + 2) >> 2), (byte)((a.a + b.a + c.a + d.a + 2) >> 2));
+                    int xEnd = x == nw - 1 ? w : x * 2 + 2;
+                    int r = 0, g = 0, b = 0, a = 0, count = 0;
+                    for (int j = y * 2; j < yEnd; j++)
+                        for (int i = x * 2; i < xEnd; i++)
+                        {
+                            var pixel = src[j * w + i];
+                            r += pixel.r; g += pixel.g; b += pixel.b; a += pixel.a; count++;
+                        }
+                    byte Mean(int sum) => (byte)((sum + count / 2) / count);
+                    dst[y * nw + x] = new Color32(Mean(r), Mean(g), Mean(b), Mean(a));
                 }
             }
             w = nw;

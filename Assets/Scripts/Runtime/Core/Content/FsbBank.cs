@@ -37,6 +37,7 @@ namespace GoF2Remake.Data
         public readonly List<Sample> Samples = new List<Sample>();
         byte[] file; int dataStart;
 
+        static readonly int[] ChannelCounts = { 1, 2, 6, 8 };
         static readonly int[] Rates = { 4000, 8000, 11000, 11025, 16000, 22050, 24000, 32000, 44100, 48000, 96000 };
 
         public static FsbBank Read(byte[] b)
@@ -46,41 +47,53 @@ namespace GoF2Remake.Data
             var bank = new FsbBank { file = b, Version = I32(b, 4), Codec = I32(b, 0x18) };
             int count = I32(b, 8), headers = I32(b, 12), names = I32(b, 16), dataSize = I32(b, 20);
             int head = bank.Version == 0 ? 0x40 : 0x3C;
-            bank.dataStart = head + headers + names;
-            if (bank.dataStart > b.Length) throw new FormatException("the bank's tables run past its end");
+            if (count < 0 || headers < 0 || names < 0 || dataSize < 0 || count > headers / 8 || names > 0 && count > names / 4
+                || (long)head + headers + names + dataSize > b.Length) throw new FormatException("invalid bank tables");
+            int headerEnd = head + headers;
+            bank.dataStart = headerEnd + names;
             int o = head;
             for (int i = 0; i < count; i++)
             {
+                if (headerEnd - o < 8) throw new FormatException("missing sample header");
                 ulong raw = U64(b, o); o += 8;
                 var s = new Sample
                 {
                     Frequency = Rates[Math.Min((int)((raw >> 1) & 0xF), Rates.Length - 1)],
-                    Channels = (int)((raw >> 5) & 1) + 1,
-                    DataOffset = (int)(((raw >> 6) & 0x0FFFFFFF) * 16),
+                    Channels = ChannelCounts[(int)((raw >> 5) & 3)],
+                    DataOffset = unchecked((int)(((raw >> 7) & 0x07FFFFFF) * 32)),
                     SampleCount = (long)((raw >> 34) & 0x3FFFFFFF),
                 };
                 bool more = (raw & 1) != 0;
                 while (more)
                 {
+                    if (headerEnd - o < 4) throw new FormatException("missing chunk header");
                     uint c = (uint)I32(b, o); o += 4;
                     more = (c & 1) != 0;
                     int size = (int)((c >> 1) & 0xFFFFFF), type = (int)((c >> 25) & 0x7F);
+                    if (size > headerEnd - o || type == 1 && size < 1 || type == 2 && size < 4 || type == 3 && size < 8)
+                        throw new FormatException("invalid sample chunk size");
                     if (type == 1) s.Channels = b[o];
                     else if (type == 2) s.Frequency = I32(b, o);
                     else if (type == 3) { s.LoopStart = I32(b, o); s.LoopEnd = I32(b, o + 4); }
                     o += size;
                 }
+                if (s.Channels < 1) throw new FormatException("missing sample channels");
+                if (s.DataOffset < 0 || s.DataOffset > dataSize) throw new FormatException("invalid sample offset");
                 bank.Samples.Add(s);
             }
             for (int i = 0; i < count; i++)
             {
                 var s = bank.Samples[i];
                 int end = i + 1 < count ? bank.Samples[i + 1].DataOffset : dataSize;
+                if (end < s.DataOffset) throw new FormatException("sample offsets out of order");
                 s.DataLength = end - s.DataOffset;
                 if (names > 0)
                 {
-                    int nb = head + headers, at = nb + I32(b, nb + 4 * i), z = at;
-                    while (z < b.Length && b[z] != 0) z++;
+                    int offset = I32(b, headerEnd + 4 * i);
+                    if (offset < 4 * count || offset >= names) throw new FormatException("invalid sample name offset");
+                    int at = headerEnd + offset, z = at;
+                    while (z < bank.dataStart && b[z] != 0) z++;
+                    if (z == bank.dataStart) throw new FormatException("unterminated sample name");
                     s.Name = Encoding.UTF8.GetString(b, at, z - at);
                 }
                 else s.Name = "sample_" + i;
@@ -168,6 +181,7 @@ namespace GoF2Remake.Data
         /// bytes. 'samples' trims the last block's tail.</summary>
         public static byte[] XboxIma(ReadOnlySpan<byte> d, int channels, long samples)
         {
+            if (channels < 1 || channels > 255) throw new FormatException("invalid channel count");
             int block = 0x24 * channels, perBlock = 64;
             int blocks = d.Length / block;
             long total = Math.Min(samples > 0 ? samples : long.MaxValue, (long)blocks * perBlock);

@@ -214,12 +214,13 @@ namespace GoF2Remake.UI
             var (a, b) = RangeOf(o, key, d);
             Caption(parent, label);
             var row = Row(parent, "mbv-xyz");
-            void Put(int x, int y) { if (y < x) y = x; o[key] = x == y ? (JToken)x : new JArray(x, y); NpcEdited(false); }
+            IntegerField most = null;
+            void Put(int x, int y) { if (y < x) { b = y = x; most.SetValueWithoutNotify(y); } o[key] = x == y ? (JToken)x : new JArray(x, y); NpcEdited(false); }
             Int(row, T("mbLeast", "Least"), a, lo, hi, v => { a = v; Put(a, b); });
-            Int(row, T("mbMost", "Most"), b, lo, hi, v => { b = v; Put(a, b); });
+            most = Int(row, T("mbMost", "Most"), b, lo, hi, v => { b = v; Put(a, b); });
         }
 
-        /// <summary>A list of references ("races", "systems", "ships") as rows with � and an Add. button.</summary>
+        /// <summary>A list of references ("races", "systems", "ships") as rows with × and an Add. button.</summary>
         void RefList(VisualElement parent, string caption, RefKind k, JObject o, string key, string none)
         {
             Caption(parent, caption);
@@ -232,9 +233,9 @@ namespace GoF2Remake.UI
                     var row = Row(parent);
                     string v = ProjectEntry.RefText(arr[i]) ?? arr[i].ToString();
                     Add(row, new Label(RefLabel(k, v, v)), "mbv-inline-label");
-                    Act(row, "�", () => { arr.RemoveAt(at); if (arr.Count == 0) o.Remove(key); NpcEdited(); }, "mbv-step");
+                    Act(row, "×", () => { arr.RemoveAt(at); if (arr.Count == 0) o.Remove(key); NpcEdited(); }, "mbv-step");
                 }
-            Act(parent, T("mbAddRef", "+ Add."), () => PickRef(k, caption, e =>
+            Act(parent, T("mbAddRef", "+ Add…"), () => PickRef(k, caption, e =>
             {
                 if (e == null) return;
                 var a = o[key] as JArray ?? new JArray();
@@ -258,7 +259,7 @@ namespace GoF2Remake.UI
                     var row = Row(parent);
                     string item = ProjectEntry.RefText(e["item"]);
                     Add(row, new Label(RefLabel(RefKind.Item, item, "?")), "mbv-inline-label");
-                    Act(row, "�", () => { arr.RemoveAt(at); if (arr.Count == 0) o.Remove(key); NpcEdited(); }, "mbv-step");
+                    Act(row, "×", () => { arr.RemoveAt(at); if (arr.Count == 0) o.Remove(key); NpcEdited(); }, "mbv-step");
                     RangeRow(parent, T("mbAmount", "Amount"), e, "amount", 1, 1, 9999);
                     if (chance) Float(parent, T("mbChancePct", "Chance (%)"), Num(e, "chance", 100f), 0f, 100f, v => { SetNum(e, "chance", v >= 100f ? (float?)null : v); NpcEdited(false); });
                 }
@@ -278,7 +279,7 @@ namespace GoF2Remake.UI
             var o = s.Section(key, false);
             FlagButton(Row(parent), label, o != null, on =>
             {
-                if (on) make?.Invoke(s.Section(key, true)); else s.DropSection(key);
+                if (on) { var section = s.Section(key, true); make?.Invoke(section); } else s.DropSection(key);
             }, () => NpcEdited());
             return o != null;
         }
@@ -289,6 +290,7 @@ namespace GoF2Remake.UI
         {
             npcPage.Clear();
             var s = currentNpc;
+            if (npcPlace == 2 && s?.Kind != ModNpcShips.Capital) npcPlace = 0;
             if (s == null) { Note(npcPage, T("mbPickNpcShip", "Add an NPC ship on the left to start.")); return; }
             var t = NpcType(s);
             Act(npcPage, T("mbTestFly", "Test fly"), TestFlyNpc);
@@ -547,7 +549,7 @@ namespace GoF2Remake.UI
                 var line = Row(npcPage);
                 var pos = ProjectNpcShip.Xyz(p["position"] ?? p["position_engine"]) ?? Vector3.zero;
                 Act(line, $"{at + 1}. {KindLabel(k)}  ({pos.x:0}, {pos.y:0}, {pos.z:0})", () => { SelectNpcPoint(at); }, on ? "mbv-toggle--on" : "mbv-step");
-                Act(line, "�", () => { hp.RemoveAt(at); if (npcGizmo != null) npcGizmo.Selected = -1; NpcEdited(); ShowNpcPreview(false); }, "mbv-step");
+                Act(line, "×", () => { hp.RemoveAt(at); if (npcGizmo != null) npcGizmo.Selected = -1; NpcEdited(); ShowNpcPreview(false); }, "mbv-step");
                 if (!on) continue;
                 Segments(npcPage, null, HardpointKinds.Select(KindLabel).ToArray(), Array.IndexOf(HardpointKinds, k), n =>
                 {
@@ -619,7 +621,7 @@ namespace GoF2Remake.UI
         void AddNpcPoint(int what, Vector3? game, Vector3 upGame)
         {
             var s = currentNpc;
-            if (s == null) return;
+            if (s == null || (what == 2 && s.Kind != ModNpcShips.Capital)) return;
             if (game == null)
             {
                 var b = npcGizmo != null && npcPreview != null ? npcGizmo.LocalBounds : new Bounds(Vector3.zero, Vector3.one * 100f);

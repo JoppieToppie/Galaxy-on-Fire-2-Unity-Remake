@@ -234,8 +234,7 @@ Research: `Reference/research/combat_equipment.md`. All equipment is looked up b
     (`ChaseCamera.Glide` after `Snap`, read as an ease-out 1 - (1 - t)^3: the curves' tangents in the dump don't agree
     with their Auto mode). The ship's model is scaled (Chorus's Transition drives its material, not read); a death, a
     cutscene or a jump puts it back (`PlayerDevices.Cancel` -> `EndHunt`); a target gone meanwhile: no leap. Not ported
-    yet: the HUD's target highlight, BlinkTargets (interactables), upgrade A (bonus energy after the leap), upgrade B
-    (+50 % damage for 5 s, BP_Player_Buff_Blink_UpgradeB), the supercharged version's 2200 m final blow.
+    yet: the HUD's target highlight, BlinkTargets (interactables), the supercharged version's 2200 m final blow.
   - **Rite of the Storm** (`Device.Type.RiteStorm` 24, Chorus's Pulse Zap: BP_ActivePower_Pulse_Zap Range 100000 cm,
     ShieldDamage 300, ChainRange 10000, ChainInterval 0.25, EnergyCost 2, Cooldown 0.5, Duration 0; BP_Buff_Pulse Duration 4
     with JamTarget / JamWeakpoint / JamMissile): the target as the Hunt's (`RiteTarget`) but `Stormable` (turrets and weak

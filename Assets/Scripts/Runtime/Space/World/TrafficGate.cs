@@ -36,6 +36,9 @@ namespace GoF2Remake.World
         readonly Dictionary<NpcShip, float> gateStay = new Dictionary<NpcShip, float>();
         readonly List<SpawnSpec> gateSpecs = new List<SpawnSpec>();
 
+        public static bool UseEconomyGateFreight(bool physical, bool session, bool singlePlayer) =>
+            physical && (session || singlePlayer);
+
         void UpdateGate(float dtMs)
         {
             if (Gate == null || !Gate.activeInHierarchy) return;
@@ -64,8 +67,8 @@ namespace GoF2Remake.World
             if (!TrafficPlan.GateTrafficHere(StationIndex, sys, IsStoryOrbit, gateSpecs)) return;
             var at = OrbitScale.ToGame(Gate.transform.position);
             // The ledger supplies civilian freighters when physical freight is active.
-            bool useEconomyFreight = Modding.ModAdvancedEconomy.PhysicalFreight
-                && (NetSession.Active || Modding.ModAdvancedEconomy.SinglePlayerEnabled);
+            bool useEconomyFreight = UseEconomyGateFreight(Modding.ModAdvancedEconomy.PhysicalFreight,
+                NetSession.Active, Modding.ModAdvancedEconomy.SinglePlayerEnabled);
             int shipCap = Modding.ModContent.RemakeFeatureValue("gateTrafficShipCap", TrafficPlan.GateShipCap);
             switch (TrafficPlan.GateRoll(Random.value, convoyHere))
             {

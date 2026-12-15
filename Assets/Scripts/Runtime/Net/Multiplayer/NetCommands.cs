@@ -297,7 +297,7 @@ namespace GoF2Remake.Multiplayer
             new Command { name = "coop", usage = "[strength 0|25|50|100|150|200] [spawns 0|25|50|100|150|200] [rewards shared|full]", arg = Arg.Text,
                 available = () => NetCoop.Active && LocalIsAdmin, allowed = IsAdmin, run = NetCoop.Command,
                 description = () => X("mpCmdCoop", "the host: the co-op campaign's enemy strength, enemy ships and story credits") },
-            new Command { name = "flightmodel", usage = "[gof2 | es2 | player]", arg = Arg.Text, available = () => LocalIsAdmin, allowed = IsAdmin,
+            new Command { name = "flightmodel", optional = true, usage = "[gof2 | es2 | player]", arg = Arg.Text, available = () => LocalIsAdmin, allowed = IsAdmin,
                 run = FlightModel,
                 description = () => X("mpCmdFlightModel", "admins: the flight model for everyone: gof2, es2 or player (each player's own)") },
             new Command { name = "settings", available = () => LocalRole >= NetModeration.Admin, allowed = Anyone,

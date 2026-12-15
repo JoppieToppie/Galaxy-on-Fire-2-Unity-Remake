@@ -323,7 +323,7 @@ namespace GoF2Remake.UI
                 var row = Row(fxPage);
                 // "sprite": one file, or a list of them shown one per shot (at random, or in turn with "order": "cycle").
                 var sprites = o["sprite"] is JArray sl ? sl.Select(t => (string)t).ToList() : new List<string> { (string)o["sprite"] ?? "" };
-                Add(row, new Label(sprites.Count > 1 ? string.Format(T("mbSpriteCount", "{0} sprites, one per shot"), sprites.Count) : System.IO.Path.GetFileName(sprites[0])), "mbv-inline-label");
+                Add(row, new Label(sprites.Count == 0 ? T("mbNone", "none") : sprites.Count > 1 ? string.Format(T("mbSpriteCount", "{0} sprites, one per shot"), sprites.Count) : System.IO.Path.GetFileName(sprites[0])), "mbv-inline-label");
                 Act(row, T("mbReplaceFile", "Replace…"), () => PickTexture(T("mbPickSprite", "Choose the sprite (white on black)"), path =>
                 {
                     o["sprite"] = Project.AddFile(path, "fx", FxFileId + "_" + part, System.IO.Path.GetExtension(path));
@@ -390,17 +390,29 @@ namespace GoF2Remake.UI
                 Float(fxPage, T("mbSizeUnits", "Size (units; a blaster bolt is ~1600)"), Num("size", 200f), 1f, 100000f, v => Set("size", v));
             }
             // A colour for the recoloured, sprite and model parts.
-            var col = o["color"] is JArray ca && ca.Count >= 3 ? new Color((float)ca[0], (float)ca[1], (float)ca[2]) : (Color?)null;
-            if (col != null && (col.Value.r > 1f || col.Value.g > 1f || col.Value.b > 1f)) col = new Color(col.Value.r / 255f, col.Value.g / 255f, col.Value.b / 255f);
+            var col = FxColour(o);
             Caption(fxPage, T("mbColour", "Colour (0..1)") + (col == null ? "  (" + T("mbAsMade", "as made") + ")" : ""));
             var crow = Row(fxPage, "mbv-xyz");
             var c = col ?? Color.white;
-            float R3(float f) => Mathf.Round(f * 1000f) / 1000f;
-            Float(crow, "R", c.r, 0f, 1f, v => Set("color", new JArray(R3(v), R3(c.g), R3(c.b))));
-            Float(crow, "G", c.g, 0f, 1f, v => Set("color", new JArray(R3(c.r), R3(v), R3(c.b))));
-            Float(crow, "B", c.b, 0f, 1f, v => Set("color", new JArray(R3(c.r), R3(c.g), R3(v))));
+            Float(crow, "R", c.r, 0f, 1f, v => Set("color", ChangedColour(o, 0, v)));
+            Float(crow, "G", c.g, 0f, 1f, v => Set("color", ChangedColour(o, 1, v)));
+            Float(crow, "B", c.b, 0f, 1f, v => Set("color", ChangedColour(o, 2, v)));
             if (col != null) Act(crow, "×", () => { o.Remove("color"); FxEdited(); }, "mbv-step");
             Float(fxPage, T("mbGlow", "Glow (above 1 blooms; the game's 2.5)"), Num("glow", 2.5f), 0f, 20f, v => Set("glow", v));
+        }
+
+        static Color? FxColour(JObject o)
+        {
+            if (!(o["color"] is JArray a) || a.Count < 3) return null;
+            var c = new Color((float)a[0], (float)a[1], (float)a[2]);
+            return c.r > 1f || c.g > 1f || c.b > 1f ? new Color(c.r / 255f, c.g / 255f, c.b / 255f) : c;
+        }
+
+        static JArray ChangedColour(JObject o, int channel, float value)
+        {
+            var c = FxColour(o) ?? Color.white;
+            c[channel] = Mathf.Round(value * 1000f) / 1000f;
+            return new JArray(c.r, c.g, c.b);
         }
 
         /// <summary>fx "trail": the smoke trail behind the shots (rockets and missiles have one; any weapon can get one).</summary>
@@ -426,13 +438,12 @@ namespace GoF2Remake.UI
                 return;
             }
             float Num(string k, float d) => o[k] is JValue v && (v.Type == JTokenType.Float || v.Type == JTokenType.Integer) ? (float)v : d;
-            var c = o["color"] is JArray ca && ca.Count >= 3 ? new Color((float)ca[0], (float)ca[1], (float)ca[2]) : Color.white;
-            float R3(float f) => Mathf.Round(f * 1000f) / 1000f;
+            var c = FxColour(o) ?? Color.white;
             Caption(fxPage, T("mbTrailColour", "Colour at the start (0..1; it fades to nothing)"));
             var crow = Row(fxPage, "mbv-xyz");
-            Float(crow, "R", c.r, 0f, 1f, v => { o["color"] = new JArray(R3(v), R3(c.g), R3(c.b)); FxEdited(false); });
-            Float(crow, "G", c.g, 0f, 1f, v => { o["color"] = new JArray(R3(c.r), R3(v), R3(c.b)); FxEdited(false); });
-            Float(crow, "B", c.b, 0f, 1f, v => { o["color"] = new JArray(R3(c.r), R3(c.g), R3(v)); FxEdited(false); });
+            Float(crow, "R", c.r, 0f, 1f, v => { o["color"] = ChangedColour(o, 0, v); FxEdited(false); });
+            Float(crow, "G", c.g, 0f, 1f, v => { o["color"] = ChangedColour(o, 1, v); FxEdited(false); });
+            Float(crow, "B", c.b, 0f, 1f, v => { o["color"] = ChangedColour(o, 2, v); FxEdited(false); });
             Float(fxPage, T("mbTrailWidth", "Width (units; a rocket's 100)"), Num("width", 100f), 5f, 2000f, v => { o["width"] = v; FxEdited(false); });
             Float(fxPage, T("mbTrailLength", "Lasts (ms; a rocket's 3000)"), Num("length", 3000f), 100f, 15000f, v => { o["length"] = v; FxEdited(false); });
         }
@@ -490,6 +501,7 @@ namespace GoF2Remake.UI
             var asm = Database.Shared.ShipAssembly(Session.ShipIndex == 28 ? 5 : 28, original: true);
             var prefab = asm != null ? AssembledObject.LoadPrefab(asm) : null;
             var go = prefab != null ? UnityEngine.Object.Instantiate(prefab, at, Quaternion.LookRotation(-ship.forward), rangeRoot) : new GameObject("drone");
+            if (prefab == null) go.transform.SetParent(rangeRoot, false);
             go.name = "Mod Builder target drone";
             go.transform.position = at;
             drone = go.AddComponent<Target>();

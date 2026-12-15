@@ -81,6 +81,11 @@ o_kill = L("Destroy the spy ship before it reaches the jump point", "دمّر س
            "Уничтожь корабль шпиона до точки прыжка", "在间谍船到达跃迁点前摧毁它")
 f_escaped = L("The spy escaped.", "هرب الجاسوس.", "Der Spion ist entkommen.", "El espía escapó.", "L'espion s'est échappé.", "जासूस बच निकला।", "La spia è fuggita.",
               "スパイに逃げられた。", "첩자가 달아났다.", "De spion is ontsnapt.", "Szpieg uciekł.", "O espião escapou.", "Шпион ушёл.", "间谍逃走了。")
+f_lost = L("The spy was lost before identification.", "فُقد الجاسوس قبل التعرف عليه.", "Der Spion ging vor der Identifizierung verloren.",
+           "Se perdió al espía antes de identificarlo.", "L'espion a été perdu avant son identification.", "पहचान से पहले ही जासूस खो गया।",
+           "La spia è stata persa prima di essere identificata.", "特定する前にスパイを見失った。", "신원을 확인하기 전에 스파이를 놓쳤습니다.",
+           "De spion ging verloren vóór de identificatie.", "Utracono szpiega przed identyfikacją.", "O espião foi perdido antes da identificação.",
+           "Шпион потерян до опознания.", "在确认身份前失去了间谍的踪迹。")
 f_shot = L("You destroyed an innocent freighter.", "لقد دمّرت سفينة شحن بريئة.", "Du hast einen unschuldigen Frachter zerstört.", "Destruiste un carguero inocente.",
            "Tu as détruit un cargo innocent.", "तुमने एक बेगुनाह मालवाहक नष्ट कर दिया।", "Hai distrutto un cargo innocente.", "無実の貨物船を破壊してしまった。",
            "무고한 화물선을 파괴했다.", "Je hebt een onschuldig vrachtschip vernietigd.", "Zniszczyłeś niewinny frachtowiec.", "Você destruiu um cargueiro inocente.",
@@ -143,6 +148,7 @@ for i, (name, at, route) in enumerate(TR, start=1):
         iff(f"found == 0 and spy == {i} and scanned({name}) > 0", [setv("found", i)]),
         iff(f"found == 0 and spy != {i} and seen{i} == 0 and scanned({name}) > 0",
             [setv(f"seen{i}", 1), radio(COR, r_clean), {"type": "points", "who": "@a[role=1]", "amount": 1}]),
+        iff(f"hunt == 1 and found == 0 and spy == {i} and alive({name}) == 0", [setv("hunt", 0), {"type": "fail", "title": f_lost}]),
         iff(f"hunt == 1 and spy != {i} and alive({name}) == 0", [setv("hunt", 0), {"type": "fail", "title": f_shot}]),
     ]
 steps += [

@@ -30,8 +30,9 @@ namespace GoF2Remake.Tests
                     Assert.IsNotNull(counter);
                     yield return WaitFor(() => Get<Label>(counter, "label") != null, 10f, "FPS label");
                     Time.timeScale = 0f;
-                    yield return Run(0.7f);
                     var label = Get<Label>(counter, "label");
+                    label.text = "";
+                    yield return WaitFor(() => !string.IsNullOrEmpty(label.text), 5f, "FPS refresh while paused");
                     StringAssert.Contains("FPS", label.text);
                     Assert.AreEqual(DisplayStyle.Flex, label.resolvedStyle.display);
                     if (scene == "MainMenu")

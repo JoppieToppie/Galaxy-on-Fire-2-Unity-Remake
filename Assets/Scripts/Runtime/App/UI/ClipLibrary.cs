@@ -97,19 +97,28 @@ namespace GoF2Remake.UI
         }
 
         /// <summary>The clip, its thumbnail and its length gone for good; false when the file couldn't be deleted.</summary>
-        public static bool Delete(Clip clip)
+        public static bool Delete(Clip clip) => Delete(clip, out _);
+
+        public static bool Delete(Clip clip, out bool sidecarsLeft)
         {
-            try
-            {
-                File.Delete(clip.path);
-                foreach (var ext in new[] { ".jpg", ".json" })
-                {
-                    string side = Path.Combine(ThumbFolder, clip.name + ext);
-                    if (File.Exists(side)) File.Delete(side);
-                }
-                return true;
-            }
+            sidecarsLeft = false;
+            try { File.Delete(clip.path); }
             catch (Exception e) { Debug.LogWarning("Clips: " + e.Message); return false; }
+            sidecarsLeft = !DeleteSidecars(clip);
+            return true;
+        }
+
+        internal static bool DeleteSidecars(Clip clip)
+        {
+            // A new recording or rename may have reused the name since deletion.
+            if (File.Exists(clip.path)) return true;
+            bool removed = true;
+            foreach (var ext in new[] { ".jpg", ".json" })
+            {
+                try { File.Delete(Path.Combine(ThumbFolder, clip.name + ext)); }
+                catch (Exception e) { removed = false; Debug.LogWarning("Clips: " + e.Message); }
+            }
+            return removed;
         }
 
         /// <summary>Renames the clip (and its thumbnail and length); null, or why not (an empty or taken name, the file busy).</summary>
@@ -119,19 +128,25 @@ namespace GoF2Remake.UI
             if (name.Length == 0) return Localization.Extra("clipsNameEmpty", "Type a name.");
             if (string.Equals(name, clip.name, StringComparison.Ordinal)) return null;
             string path = Path.Combine(Path.GetDirectoryName(clip.path), name + Extension);
-            if (File.Exists(path)) return string.Format(Localization.Extra("clipsNameTaken", "There is already a clip called {0}."), name);
+            if (File.Exists(path) || File.Exists(Path.Combine(ThumbFolder, name + ".jpg")) || File.Exists(Path.Combine(ThumbFolder, name + ".json")))
+                return string.Format(Localization.Extra("clipsNameTaken", "There is already a clip called {0}."), name);
             try
             {
+                string old = clip.name;
                 File.Move(clip.path, path);
+                clip.name = name;
+                clip.path = path;
+                clip.thumbnail = null;
                 foreach (var ext in new[] { ".jpg", ".json" })
                 {
-                    string side = Path.Combine(ThumbFolder, clip.name + ext);
-                    if (File.Exists(side)) File.Move(side, Path.Combine(ThumbFolder, name + ext));
+                    string side = Path.Combine(ThumbFolder, old + ext);
+                    if (!File.Exists(side)) continue;
+                    string destination = Path.Combine(ThumbFolder, name + ext);
+                    File.Move(side, destination);
+                    if (ext == ".jpg") clip.thumbnail = destination;
                 }
             }
             catch (Exception e) { return e.Message; }
-            clip.name = name;
-            clip.path = path;
             return null;
         }
 
@@ -169,7 +184,7 @@ namespace GoF2Remake.UI
         }
 
         public static string Duration(float seconds) =>
-            seconds < 0f ? "" : seconds >= 3600f ? TimeSpan.FromSeconds(seconds).ToString(@"h\:mm\:ss") : TimeSpan.FromSeconds(seconds).ToString(@"m\:ss");
+            float.IsNaN(seconds) || seconds < 0f || seconds > 1e9f ? "" : seconds >= 3600f ? TimeSpan.FromSeconds(seconds).ToString(@"h\:mm\:ss") : TimeSpan.FromSeconds(seconds).ToString(@"m\:ss");
 
         public static string Bytes(long bytes) =>
             bytes >= 1L << 30 ? (bytes / (double)(1L << 30)).ToString("0.0", CultureInfo.InvariantCulture) + " GB"

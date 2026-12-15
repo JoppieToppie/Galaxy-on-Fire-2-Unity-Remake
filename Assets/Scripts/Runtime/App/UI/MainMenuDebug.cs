@@ -114,6 +114,7 @@ namespace GoF2Remake.UI
             if (!panels.ContainsKey("debugPanel") || openPanel == panels["debugPanel"]) return;
             if (dialog.ClassListContains("dialog-backdrop--shown")) return;
             if (!Cheats.Allowed) return;
+            if (openPanel == panels["optionsPanel"] && Settings.HasStaged) { AskApplyOptions(); return; }
             if (!Cheats.Unlocked)
             {
                 RequestDebugAccess(() => { Cheats.Unlocked = true; OpenDebug(); });
@@ -221,6 +222,8 @@ namespace GoF2Remake.UI
 
         void StartAtStep(int index)
         {
+            pendingDlc = null;
+            pendingModCampaign = null;
             pendingStartIndex = index;
             pendingCampaign = CampaignOf(index);
             OpenDifficultyForNewGame();

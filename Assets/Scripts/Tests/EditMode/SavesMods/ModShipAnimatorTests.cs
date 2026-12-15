@@ -11,7 +11,16 @@ namespace GoF2Remake.Tests
 {
     public class ModShipAnimatorTests
     {
-        static GameObject Model(params string[] clips)
+        readonly System.Collections.Generic.List<AnimationClip> created = new();
+
+        [TearDown]
+        public void ReleaseClips()
+        {
+            foreach (var clip in created) Object.DestroyImmediate(clip);
+            created.Clear();
+        }
+
+        GameObject Model(params string[] clips)
         {
             var root = new GameObject("ship");
             var hull = new GameObject("hull"); hull.transform.SetParent(root.transform, false);
@@ -19,6 +28,7 @@ namespace GoF2Remake.Tests
             foreach (var name in clips)
             {
                 var clip = new AnimationClip { legacy = true, name = name };
+                created.Add(clip);
                 clip.SetCurve("", typeof(Transform), "localPosition.x", AnimationCurve.Linear(0f, 0f, 1f, 1f));
                 anim.AddClip(clip, name);
             }
@@ -64,7 +74,8 @@ namespace GoF2Remake.Tests
                 Assert.IsTrue(a.anim.IsPlaying("idle"));
                 Assert.AreEqual(WrapMode.Loop, a.anim["idle"].wrapMode);
                 Assert.AreEqual(WrapMode.Loop, a.anim["driftLoop"].wrapMode);
-                Assert.AreEqual(WrapMode.ClampForever, a.anim["driftStart"].wrapMode);
+                Assert.AreEqual(WrapMode.Once, a.anim["driftStart"].wrapMode);
+                Assert.AreEqual(WrapMode.Once, a.anim["driftEnd"].wrapMode);
 
                 a.SetDrift(true);
                 Assert.IsTrue(a.Drifting);

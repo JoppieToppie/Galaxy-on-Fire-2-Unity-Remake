@@ -35,7 +35,7 @@ namespace GoF2Remake.Flight
         /// (PlayerEgo's int(2 b / 100) + 2 u/ms, over the base 2) x 3.2 / 3, so the Me'al boosts like EVERSPACE 2's
         /// measured x3.2: Linear / Cyclotron x1.6, Synchrotron x2.67, Polytron x4.27.</summary>
         float FreeBoostFactor => OverheatedBoost(Style.boostFactor > 0 ? Style.boostFactor / 100f   // a mod's (ModFlight)
-            : boostSpeedValue > R.baseSpeed ? boostSpeedValue / R.baseSpeed * R.freeBoostScale : R.freeBoostFallback);
+            : boostSpeedValue > R.baseSpeed ? Mathf.Max(1f, boostSpeedValue / R.baseSpeed * R.freeBoostScale) : R.freeBoostFallback);
         /// <summary>Remake (2026-11-04): an overheated booster (Flight.Overheat, a rift's Overheated Systems) boosts at
         /// DamagedFactor of its speed, never below the unboosted top speed.</summary>
         static float OverheatedBoost(float factor) =>
@@ -97,7 +97,12 @@ namespace GoF2Remake.Flight
             freeRoll = Mathf.MoveTowards(freeRoll, roll * rollTop, rollTop / FreeRollRamp * dtMs);
             float rollRad = -freeRoll * dtMs;
             rollLevelled = false;
-            if (IsLeveling) { rollRad += AutoLevelRoll(dtMs, shipUp, shipRight) * RollScale; if (rollLevelled) IsLeveling = false; }
+            float pitchRad = freePitch * dtMs;
+            if (IsLeveling)
+            {
+                rollRad += AutoLevelRoll(dtMs, shipUp, shipRight) * RollScale;
+                pitchRad += LevelNose(dtMs, shipUp, shipRight, Mathf.Abs(input.aim.y) > 1e-4f);
+            }
             // The original's rate units for whatever reads them (a full-stick rate = 750 H / 63).
             YawRate = freeYaw / RateToRadiansPerMs;
             PitchRate = freePitch / RateToRadiansPerMs;
@@ -156,15 +161,16 @@ namespace GoF2Remake.Flight
             {
                 // Each translation axis has its own acceleration. Boost amplifies whichever axes are requested,
                 // rather than injecting forward thrust. Zero preserves the legacy shared side acceleration.
-                float sideTop = top * Style.strafeScale;
-                float hoverTopAccel = top * Style.strafeScale * Style.hoverScale;
+                float sideTop = R.equalDirectionalTopSpeed ? top : top * Style.strafeScale * R.freeStrafeShare;
+                float hoverTopAccel = R.equalDirectionalTopSpeed ? top : top * Style.strafeScale * Style.hoverScale * R.freeHoverShare;
+                float reverseTopAccel = R.equalDirectionalTopSpeed ? top : top * R.freeReverseShare * Style.reverseScale;
                 float reverseAccel = (R.freeAccelReverse > 0f ? R.freeAccelReverse : R.freeAccelSide) * Style.reverseAccelScale;
                 float strafeAccel = (R.freeAccelStrafe > 0f ? R.freeAccelStrafe : R.freeAccelSide) * Style.strafeAccelScale;
                 float hoverAccel = (R.freeAccelHover > 0f ? R.freeAccelHover : R.freeAccelSide) * Style.hoverAccelScale;
                 float boostAccel = IsBoosting ? R.freeBoostAccel : 1f;
-                var accels = new Vector3((strafeAccel / 1000f) * sideTop * R.freeStrafeShare * sideShare * boostAccel,
-                                         (hoverAccel / 1000f) * hoverTopAccel * R.freeHoverShare * sideShare * boostAccel,
-                                         (thrust < 0f ? (reverseAccel / 1000f) * top * R.freeReverseShare * Style.reverseScale * sideShare : accelFwd) * boostAccel);
+                var accels = new Vector3((strafeAccel / 1000f) * sideTop * sideShare * boostAccel,
+                                         (hoverAccel / 1000f) * hoverTopAccel * sideShare * boostAccel,
+                                         (thrust < 0f ? (reverseAccel / 1000f) * reverseTopAccel * sideShare : accelFwd) * boostAccel);
                 float accel = inpMag * Vector3.Scale(accels, targetDir).magnitude;
                 float ease = 1f;
                 if (damp)
@@ -193,13 +199,11 @@ namespace GoF2Remake.Flight
             VisualYawBank = Mathf.Clamp(input.aim.x * 0.8f - strafe * 0.6f, -1f, 1f) * he;
             VisualPitchBank = Mathf.Clamp(input.aim.y * 0.8f - hover * 0.4f, -1f, 1f) * he;
 
-            float pushUnits = 0f;
-            if (Mathf.Abs(collisionPush) > CollisionPushCutoff) { pushUnits = collisionPush * dtMs; collisionPush *= R.collisionPushDecay; }
-            else collisionPush = 0f;
+            float pushUnits = CollisionDisplacement(dtMs);
 
             return new FrameResult
             {
-                pitchDeg = freePitch * dtMs * Mathf.Rad2Deg,
+                pitchDeg = pitchRad * Mathf.Rad2Deg,
                 yawDeg = freeYaw * dtMs * Mathf.Rad2Deg,
                 rollDeg = rollRad * Mathf.Rad2Deg,
                 move = FreeVelocity * dtMs,

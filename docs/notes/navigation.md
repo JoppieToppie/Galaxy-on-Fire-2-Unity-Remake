@@ -183,7 +183,8 @@ the player ship) and `NavigationView` (flight HUD).
   extender (the item's name; half-transparent while recharging), so one key reaches every device. V / K open Wingmen /
   Khador Drive directly.
 - **Fast-forward** (hold the touch button, Tab, or controller Y) while the autopilot, an asteroid approach or an object
-  docking's approach runs, the target is >= 20000 units (1 km) away and no hostile ship is around: `Time.timeScale` = 5
+  docking's approach runs, the target is >= 20000 units (1 km) away and no hostile ship is around. Single-player autopilot can ignore
+  nearby hostiles with "Time speedup near hostiles" enabled in Time speedup mode. Fast-forward sets `Time.timeScale` to 5
   for the whole game; stops on release, arrival or when the autopilot ends. Multiplayer (remake): the shared world can't
   run 5x for one player, so the held button is a **cruise mode** under the same rules (`Navigation.Cruise`,
   `CruiseFactor`): only the player's forward movement up to x5 (`ShipController`'s step, `Mining`'s approach; turns,
@@ -527,6 +528,5 @@ the player ship) and `NavigationView` (flight HUD).
   Manual locked-object flight, mining/docking approaches without autopilot, jump/drive/device and
   near-arrival restrictions retain their existing behavior. This does not grant invulnerability or change radar hostility.
 
-- **Time speedup near hostiles (UI)**: the stored choice stays editable in either single-player fast-forward mode.
-  Ship cruise makes it ineffective; selecting cruise does not clear or disable the preference. Multiplayer/co-op
+- **Time speedup near hostiles (UI)**: Ship cruise disables the row and preserves its value for Time speedup. Multiplayer/co-op
   still disables the control and rejects the simulation override.

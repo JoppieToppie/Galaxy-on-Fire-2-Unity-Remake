@@ -173,11 +173,11 @@ namespace GoF2Remake.Multiplayer
             if (!IsServer || text.Length == 0) return;
             if (sender != null && NetAdmin.IsMuted(sender.OwnerClientId, out string mutedText)) { NoticeTo(sender, mutedText); return; }   // /mute
             if (sender == null) ServerChat(NetCommands.IssuerName(null), text);
-            else if (!global && NetKaamoInstances.Enabled && NetKaamoInstances.Physical(sender.Station) == KaamoClub.Station)
+            else if (!global)
             {
                 foreach (var p in NetPlayer.All)
                     if (p != null && p.IsSpawned && p.Station == sender.Station &&
-                        NetKaamoInstances.SameHangar(sender, p, KaamoClub.Station) &&
+                        NetKaamoInstances.SameHangar(sender, p, NetKaamoInstances.Physical(sender.Station)) &&
                         ((p.InSpace && sender.InSpace) || (p.InHangar && sender.InHangar)))
                         KaamoChatRpc(sender.OwnerClientId, sender.TaggedName, text, sender.Station, sender.InSpace, sender.InHangar,
                             RpcTarget.Single(p.OwnerClientId, RpcTargetUse.Temp));
@@ -196,7 +196,7 @@ namespace GoF2Remake.Multiplayer
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
         void KaamoChatRpc(ulong sender, string from, string text, int station, bool inSpace, bool inHangar, RpcParams rpc = default)
         {
-            if (NetKaamoInstances.SameHangar(NetSquad.Find(sender), NetPlayer.Local, KaamoClub.Station))
+            if (NetKaamoInstances.SameHangar(NetSquad.Find(sender), NetPlayer.Local, NetKaamoInstances.Physical(station)))
                 NetChat.Receive(sender, from, text, false, station, inSpace, inHangar);
         }
         /// <summary>Server: /w, a private message passed on to that player only, and a copy back to the sender (null = the
@@ -527,12 +527,42 @@ namespace GoF2Remake.Multiplayer
             var victim = NetSquad.Find(client);
             var by = NetSquad.Find(killer);
             if (victim == null || by == null || !HitRecently(victim.NetworkObjectId, killer, 30f)) return;
+            if (announcedDeaths.Contains(victim.NetworkObjectId) || pendingKills.ContainsKey(victim.NetworkObjectId)) return;
+            int arena = NetArena.KillMatch(client, killer);
+            if (arena < 0) return;
+            // The hit RPC can arrive before the fatal pose. Allow a short window for the two to meet.
+            if (!victim.HasRecordedDeath && (!victim.InSpace || victim.Hull != 0f))
+            {
+                pendingKills[victim.NetworkObjectId] = (by, victim.Station, Time.unscaledTime + 5f, arena);
+                return;
+            }
+            ConfirmKill(victim, by, arena);
+        }
+
+        readonly Dictionary<ulong, (NetPlayer killer, int station, float deadline, int arena)> pendingKills = new();
+        readonly HashSet<ulong> announcedDeaths = new();
+
+        internal bool PendingArenaKill(int id)
+        {
+            foreach (var report in pendingKills.Values) if (report.arena == id && report.deadline >= Time.unscaledTime) return true;
+            return false;
+        }
+
+        void ConfirmKill(NetPlayer victim, NetPlayer by, int arena)
+        {
+            pendingKills.Remove(victim.NetworkObjectId);
+            if (!announcedDeaths.Add(victim.NetworkObjectId)) return;
+            ulong client = victim.OwnerClientId, killer = by.OwnerClientId;
+            if (arena != 0)
+            {
+                NetArena.OnKill(client, killer, arena);
+                return;
+            }
             if (ConsumeBountyCombat(victim, by, out bool initiated) && !NetArena.InMatch(client) && !NetArena.InMatch(killer))
             {
                 pendingPiracyDeaths[victim.NetworkObjectId] = (by, victim.Station, initiated, Time.unscaledTime + 5f);
                 ProcessPiracyDeath(victim);
             }
-            NetArena.OnKill(victim.OwnerClientId, by.OwnerClientId);   // an arena match's score
             NetFactions.OnPilotKilled(victim, by);                     // a siege fight: the killer repaired
             NetWorld.NotePvpDeath(victim.OwnerClientId);               // no nemesis from a player's kill
             NetWorld.OnPilotKilled(victim, by);                        // a faction bounty on them paid
@@ -545,6 +575,25 @@ namespace GoF2Remake.Multiplayer
         readonly HashSet<ulong> registeredPiracyDeaths = new HashSet<ulong>();
         readonly HashSet<ulong> attemptedBountyDrops = new HashSet<ulong>();
         readonly HashSet<ulong> witnessedLiveFlight = new HashSet<ulong>();
+
+        void TickReportedKills()
+        {
+            if (pendingKills.Count == 0 && announcedDeaths.Count == 0) return;
+            foreach (var pilot in NetPlayer.All)
+            {
+                if (pilot == null || !pilot.IsSpawned) continue;
+                ulong id = pilot.NetworkObjectId;
+                if (!pilot.HasRecordedDeath && pilot.InSpace && pilot.Hull > 0f) announcedDeaths.Remove(id);
+                if (!pendingKills.TryGetValue(id, out var pending)) continue;
+                if (pending.killer == null || !pending.killer.IsSpawned || pending.station != pilot.Station || pending.deadline < Time.unscaledTime)
+                    pendingKills.Remove(id);
+                else if (pilot.HasRecordedDeath || (pilot.InSpace && pilot.Hull == 0f)) ConfirmKill(pilot, pending.killer, pending.arena);
+            }
+            announcedDeaths.RemoveWhere(id => !NetworkManager.SpawnManager.SpawnedObjects.ContainsKey(id));
+            if (pendingKills.Count > 0)
+                foreach (ulong id in new List<ulong>(pendingKills.Keys))
+                    if (!NetworkManager.SpawnManager.SpawnedObjects.ContainsKey(id)) pendingKills.Remove(id);
+        }
 
         void TickPiracyDeaths()
         {
@@ -676,6 +725,21 @@ namespace GoF2Remake.Multiplayer
             GoF2Remake.UI.UiHooks.StationCargoChanged?.Invoke();
         }
 
+        [System.Serializable]
+        sealed class RecoveredFleet { public List<StoredShip> ships; }
+
+        internal void SendRecoveredFleet(ulong client, List<StoredShip> ships) =>
+            RecoveredFleetRpc(JsonUtility.ToJson(new RecoveredFleet { ships = ships }), RpcTarget.Single(client, RpcTargetUse.Temp));
+
+        [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
+        void RecoveredFleetRpc(string json, RpcParams rpc = default)
+        {
+            var fleet = JsonUtility.FromJson<RecoveredFleet>(json);
+            if (fleet?.ships == null) return;
+            Session.KaamoShips = fleet.ships;
+            GoF2Remake.UI.UiHooks.StationCargoChanged?.Invoke();
+        }
+
         internal void SendDeathRecoveryHull(ulong client, StoredShip hull) =>
             DeathRecoveryHullRpc(JsonUtility.ToJson(hull), RpcTarget.Single(client, RpcTargetUse.Temp));
 
@@ -705,7 +769,8 @@ namespace GoF2Remake.Multiplayer
         {
             if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
-            if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Command) || choice < 0 || choice > 4) return;
+            // -1 acknowledges first display. The run checks membership and accepts it once per pilot.
+            if (choice < -1 || choice > 4 || !NetRateLimit.Allow(client, choice == -1 ? NetRateLimit.Kind.QuestionShown : NetRateLimit.Kind.Command)) return;
             EventRunner.OnAnswer(client, ask, choice);
         }
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
@@ -745,6 +810,11 @@ namespace GoF2Remake.Multiplayer
         {
             if (!IsServer) return;
             var parts = NetProfiles.Pack(json);
+            if (parts == null)
+            {
+                NetGame.Kick(client, "Your saved profile is too large to transfer. Contact the server administrator.");
+                return;
+            }
             int seq = ++profileSeq;
             ProfileHeaderRpc(seq, parts.Count, token ?? "", controller, guest, home, identityRequired, savedRace ?? "", savedPortrait ?? "", RpcTarget.Single(client, RpcTargetUse.Temp));
             for (int i = 0; i < parts.Count; i++) ProfileChunkRpc(seq, i, parts[i], RpcTarget.Single(client, RpcTargetUse.Temp));
@@ -965,10 +1035,21 @@ namespace GoF2Remake.Multiplayer
         public void ChargedRpc(int token, bool paid, RpcParams rpc = default)
         {
             if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
-            if (!NetRateLimit.Allow(rpc.Receive.SenderClientId, NetRateLimit.Kind.Mission)) return;
+            if (!NetRateLimit.Allow(rpc.Receive.SenderClientId, NetRateLimit.Kind.Mission))
+            {
+                if (token >= NetWorld.TokenBase && paid) WorldPaymentResult(rpc.Receive.SenderClientId, token, false);
+                return;
+            }
             if (token >= NetWorld.TokenBase) NetWorld.OnCharged(rpc.Receive.SenderClientId, token, paid);   // a war chest donation
             else NetFactions.OnCharged(rpc.Receive.SenderClientId, token, paid);
         }
+        internal void WorldPaymentResult(ulong client, int token, bool accepted) =>
+            WorldPaymentResultRpc(token, accepted, RpcTarget.Single(client, RpcTargetUse.Temp));
+
+        [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
+        void WorldPaymentResultRpc(int token, bool accepted, RpcParams rpc = default) =>
+            NetFactionsClient.OnWorldPayment(token, accepted);
+
         public NetFactions.PlayerWantedSnapshot PlayerWanted { get; private set; } = new NetFactions.PlayerWantedSnapshot();
         public int PlayerWantedRevision { get; private set; }
         string playerWantedJson;

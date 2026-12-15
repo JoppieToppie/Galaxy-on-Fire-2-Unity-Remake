@@ -114,7 +114,7 @@ namespace GoF2Remake.Multiplayer
                 return held.faction == faction.id ? Localization.Extra("mpFactionOwnClaim", "Your faction holds this station already.")
                                             : string.Format(Localization.Extra("mpFactionClaimedBy", "[{0}] {1} holds this station."), owner?.tag, owner?.name);
             }
-            int count = list.claims.FindAll(c => c.faction == faction.id).Count;
+            int count = list.claims.FindAll(c => c.faction == faction.id).Count + list.sieges.FindAll(s => s.attacker == faction.id).Count;
             if (count >= MaxClaims) return string.Format(Localization.Extra("mpFactionMaxClaims", "A faction holds at most {0} stations."), MaxClaims);
             list.lapsed.RemoveAll(l => l.until <= UnixNow);
             var locked = list.lapsed.Find(l => l.station == station);
@@ -122,11 +122,18 @@ namespace GoF2Remake.Multiplayer
                 return string.Format(Localization.Extra("mpFactionLapsedLock", "This station's claim lapsed: it can't be claimed for another {0:0.#} hours."), (locked.until - UnixNow) / 3600f);
             if (faction.bank < ClaimCost)
                 return string.Format(Localization.Extra("mpFactionClaimCost", "A claim costs {0:N0} credits from the bank (it has {1:N0}): /faction deposit N."), ClaimCost, faction.bank);
+            int previousHome = faction.home;
             faction.bank -= ClaimCost;
             string now = DateTime.UtcNow.ToString("o");
             list.claims.Add(new Claim { station = station, faction = faction.id, claimed = now, lastDock = now });
             if (faction.home < 0 || ClaimAt(faction.home)?.faction != faction.id) faction.home = station;
-            Save();
+            if (!Save())
+            {
+                list.claims.RemoveAt(list.claims.Count - 1);
+                faction.bank += ClaimCost;
+                faction.home = previousHome;
+                return "Could not save the claim.";
+            }
             PublishClaims();
             RefreshHomes(faction);
             Debug.Log($"Server: [{faction.tag}] claimed {st.name}.");
@@ -140,9 +147,10 @@ namespace GoF2Remake.Multiplayer
             if (faction == null || !IsOfficer(faction, me)) return Localization.Extra("mpFactionNotOfficer", "Only a faction's leader and officers can do that.");
             var held = ClaimAt(DockedAt(client));
             if (held == null || held.faction != faction.id) return Localization.Extra("mpFactionNotYours", "Dock at one of your faction's stations first.");
+            int previousHome = faction.home;
             list.claims.Remove(held);
             if (faction.home == held.station) faction.home = list.claims.Find(c => c.faction == faction.id)?.station ?? -1;
-            Save();
+            if (!Save()) { list.claims.Add(held); faction.home = previousHome; return "Could not release the claim."; }
             PublishClaims();
             RefreshHomes(faction);
             TellFaction(faction, string.Format(Localization.Extra("mpFactionUnclaimed", "Your faction gave up {0}."), StationName(held.station)));
@@ -155,8 +163,9 @@ namespace GoF2Remake.Multiplayer
             if (faction == null || !IsOfficer(faction, me)) return Localization.Extra("mpFactionNotOfficer", "Only a faction's leader and officers can do that.");
             var held = ClaimAt(DockedAt(client));
             if (held == null || held.faction != faction.id) return Localization.Extra("mpFactionNotYours", "Dock at one of your faction's stations first.");
+            int previousHome = faction.home;
             faction.home = held.station;
-            Save();
+            if (!Save()) { faction.home = previousHome; return "Could not save the faction home."; }
             RefreshHomes(faction);
             TellFaction(faction, string.Format(Localization.Extra("mpFactionHome", "{0} is your faction's home now."), StationName(held.station)));
             return "";
@@ -198,6 +207,15 @@ namespace GoF2Remake.Multiplayer
             NetState.Instance.SetClaims(sb.ToString());
         }
         /// <summary>NetState: spawned on the server (the claims go out once it exists).</summary>
+        internal static void RecordDock(ulong client, int station)
+        {
+            if (list == null || !NetProfiles.Controls(client)) return;
+            var held = ClaimAt(station);
+            if (held == null || SiegeAt(station) != null || OfClient(client)?.id != held.faction) return;
+            held.lastDock = DateTime.UtcNow.ToString("o");
+            factionsDirty = true;
+        }
+
         public static void OnStateSpawned() { PublishClaims(); PublishSieges(); NetState.Instance?.SetToll(Toll); }
         /// <summary>NetState.Update (server): members docked at a claim keep it; claims nobody kept lapse; old deposits drop.</summary>
         public static void Tick()
@@ -210,7 +228,7 @@ namespace GoF2Remake.Multiplayer
             if ((claimTimer -= Time.unscaledDeltaTime) > 0f) return;
             claimTimer = ClaimTickSeconds;
             TickBounties();
-            bool changed = taxDirty;   // the trade tax since the last write (saved once a minute)
+            bool changed = taxDirty || factionsDirty;   // the trade tax since the last write (saved once a minute)
             taxDirty = false;
             string now = DateTime.UtcNow.ToString("o");
             foreach (var p in NetPlayer.All)
@@ -227,7 +245,7 @@ namespace GoF2Remake.Multiplayer
                 if (DaysSince(c.lastDock) < LapseDays) continue;
                 var siege = SiegeAt(c.station);
                 var holderTag = list.factions.Find(x => x.id == c.faction)?.tag;
-                if (siege != null && siege.defender == c.faction && list.factions.Exists(x => x.id == siege.attacker))
+                if (siege != null && siege.armed && siege.defender == c.faction && list.factions.Exists(x => x.id == siege.attacker))
                 {
                     // Lapsing under siege: the station goes to the attackers (the stake back to them).
                     EndSiege(siege, true, string.Format(Localization.Extra("mpSiegeLapsed", "Nobody of [{0}] kept {1} under siege: the claim lapsed."), holderTag, StationName(c.station)));
@@ -252,7 +270,7 @@ namespace GoF2Remake.Multiplayer
             }
             if (changed)
             {
-                if (!NetProfiles.Write(PathOf, JsonUtility.ToJson(list, true))) taxDirty = true;
+                if (!Save()) taxDirty = true;
                 PublishClaims();
             }
         }

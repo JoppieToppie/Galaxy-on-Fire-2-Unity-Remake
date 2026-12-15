@@ -227,14 +227,17 @@ namespace GoF2Remake.Data
             for (int i = 0; i < parts.Count; i++) if (Invested(db, state, i) > 0) return false;
             return true;
         }
-        /// <summary>210 / 223 can't be started in a system without gate routes (528).</summary>
+        /// <summary>210 / 223 require gate routes (528), except for Chromo Plasma after Supernova.</summary>
         public static bool CanStartIn(Database db, int product, int station)
         {
             if (IsRestricted(product) || !Modding.ModContent.ItemAvailableFor(product, "blueprints")) return false;
             if (Modding.ModBlueprints.RequiresDryDock(product, db) && GameHooks.HasDryDockAtStation?.Invoke(station) != true) return false;
             if (!NeedsRoutes.Contains(product)) return true;
             int sys = db.Stations.Find(x => x.index == station)?.system ?? -1;
-            var routes = db.Systems.Find(x => x.index == sys)?.jumpRoutesTo;
+            var system = db.Systems.Find(x => x.index == sys);
+            // The story supplies a production station for the first run. Later runs can start at gateless Kothar too.
+            if (system != null && product == 210 && Session.CampaignMission >= Story.LastIndex && IsUnlocked(product)) return true;
+            var routes = system?.jumpRoutesTo;
             return routes != null && routes.Count > 0;
         }
 

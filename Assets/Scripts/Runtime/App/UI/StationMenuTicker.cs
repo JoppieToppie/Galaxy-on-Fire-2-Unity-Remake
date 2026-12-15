@@ -43,9 +43,10 @@ namespace GoF2Remake.UI
         /// turntable's (ModStation::OnTouchBegin returns once the ticker took it).</summary>
         void HookTickerDrag()
         {
-            if (tickerHooked || tickerText == null) return;
-            tickerHooked = true;
-            var strip = tickerText.parent;
+            var strip = tickerText?.parent;
+            if (strip == null || tickerHookedStrip == strip) return;
+            tickerHookedStrip = strip;
+            tickerPointer = -1;
             strip.RegisterCallback<PointerDownEvent>(e =>
             {
                 if (tickerPointer >= 0 || !tickerReady || e.button != 0) return;

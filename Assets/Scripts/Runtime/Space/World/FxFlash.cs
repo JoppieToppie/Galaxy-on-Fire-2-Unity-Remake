@@ -46,7 +46,7 @@ namespace GoF2Remake.World
             var c = e.color != null && e.color.Length >= 3 ? new Color(e.color[0], e.color[1], e.color[2]) : Color.white;
             float peak = Mathf.Max(c.r, Mathf.Max(c.g, c.b));
             f.colour = peak > 1e-6f ? c / peak : Color.white;
-            f.intensity = Mathf.Max(0f, e.lightIntensity);
+            f.intensity = peak > 1e-6f ? Mathf.Max(0f, e.lightIntensity) : 0f;
             f.colorOverLife = e.colorOverLife; f.alphaOverLife = e.alphaOverLife; f.sizeOverLife = e.sizeOverLife;
             f.Apply();
             return f;
@@ -89,7 +89,14 @@ namespace GoF2Remake.World
         }
 
         /// <summary>A "loop" light: no flash after this one; it ends with it.</summary>
-        public void StopLooping() => Looping = false;
+        public void StopLooping()
+        {
+            Looping = false;
+            if (t >= delayS) return;
+            lifeS = delayS = 0f;
+            Apply();
+            if (Application.isPlaying) Destroy(gameObject);
+        }
 
         /// <summary>'dt' seconds on (Update; the tests step it).</summary>
         public void Step(float dt)

@@ -67,7 +67,14 @@ namespace GoF2Remake.Flight
         bool hasRepair, exploded;
         /// <summary>Remake mods: the ship's own hull regeneration a second (ships.json "hullRegen"), 0 = none.</summary>
         float hullRegen;
-        float lastCombined, deathMs;
+        float deathMs;
+
+        void ApplyShieldResistances(ItemData shieldItem)
+        {
+            // Optional resistances on the mounted shield; unset values leave the original damage model unchanged.
+            Hp.energyResistance = shieldItem != null ? Mathf.Clamp01(shieldItem.Attr(183) / 100f) : 0f;
+            Hp.ballisticResistance = shieldItem != null ? Mathf.Clamp01(shieldItem.Attr(184) / 100f) : 0f;
+        }
         // emergency system
         bool hasEmergency;
         float emergencyMs, emergencyLength = 10000f;
@@ -138,15 +145,12 @@ namespace GoF2Remake.Flight
             Target.customDeath = true;
             Target.radius = HitRadiusUnits * M;
             Target.hitpoints = new Hitpoints(hull, shield, armor) { shieldRechargeDelayMs = Modding.ModContent.ShieldRechargeDelayMs };
-            // Optional resistances on the mounted shield; unset values leave the original damage model unchanged.
-            Hp.energyResistance = shieldItem != null ? Mathf.Clamp01(shieldItem.Attr(183) / 100f) : 0f;
-            Hp.ballisticResistance = shieldItem != null ? Mathf.Clamp01(shieldItem.Attr(184) / 100f) : 0f;
+            ApplyShieldResistances(shieldItem);
             if (Session.PlayerHull >= 0) Hp.hull = Mathf.Clamp(Session.PlayerHull, 1, hull);
             if (Session.PlayerArmor >= 0) Hp.armor = Mathf.Clamp(Session.PlayerArmor, 0, armor);
             if (Session.PlayerShield >= 0f) Hp.shield = Mathf.Clamp(Session.PlayerShield, 0f, shield);
             Target.hp = Hp.hull;
             Target.maxHp = hull;
-            lastCombined = Hp.Combined;
             if (weapons != null) weapons.Owner = Target;
 
             var emergency = Shop.FirstMounted(db, 27);
@@ -195,6 +199,7 @@ namespace GoF2Remake.Flight
             float armorShare = Hp.maxArmor > 0 ? (float)Hp.armor / Hp.maxArmor : 1f;
             int hull = Career.HullPoints(Modding.ModShipKits.Armor(db.Ship(Session.ShipIndex), 100) + 40 * Session.ModLevel(0));
             var shieldItem = Shop.FirstMounted(db, 9);
+            ApplyShieldResistances(shieldItem);
             var armorItem = Shop.FirstMounted(db, 10);
             var repair = Shop.FirstMounted(db, 15);
             int shield = shieldItem != null ? Career.ShieldPoints(shieldItem.Attr(18)) : 0;   // remake: Shield Tuning, ship mastery
@@ -211,7 +216,6 @@ namespace GoF2Remake.Flight
             Hp.maxArmor = armor; Hp.armor = keepFractions ? Mathf.RoundToInt(armor * armorShare) : armor;
             Target.hp = Hp.hull;
             Target.maxHp = hull;
-            lastCombined = Hp.Combined;
             var emergency = Shop.FirstMounted(db, 27);
             hasEmergency = emergency != null;
             if (emergency != null) { emergencyItem = emergency.index; emergencyLength = emergency.Attr(41, 10000); }
@@ -568,7 +572,6 @@ namespace GoF2Remake.Flight
             if (Session.PlayerArmor >= 0) Hp.armor = Mathf.Clamp(Session.PlayerArmor, 0, Hp.maxArmor);
             if (Session.PlayerShield >= 0f) Hp.shield = Mathf.Clamp(Session.PlayerShield, 0f, Hp.maxShield);
             Target.hp = Hp.hull;
-            lastCombined = Hp.Combined;
         }
 
         void OnDestroy()
@@ -611,9 +614,7 @@ namespace GoF2Remake.Flight
             Target.hp = Hp.hull;
             UpdateDamageSmoke();
 
-            float combined = Hp.Combined;
-            if (combined < lastCombined) OnHit();
-            lastCombined = combined;
+            if (Hp.hullHit || Hp.armorHit || Hp.shieldHit || Gamma >= 0f && Gamma < 1f && !Hp.Alive) OnHit();
 
             if (!Hp.Alive) StartDeath();
         }

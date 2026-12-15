@@ -26,6 +26,27 @@ namespace GoF2Remake.Multiplayer
         public Vector3 Position => posePosition;
         public Quaternion Rotation => poseRotation;
         public Place Where => (Place)place.Value;
+        int observedOrbit = -1, departedOrbit = -1;
+        float departedAt;
+
+        internal void ObservePirateOrbit()
+        {
+            int now = InSpace ? Station : -1;
+            if (now == observedOrbit) return;
+            if (observedOrbit >= 0)
+            {
+                departedOrbit = observedOrbit;
+                departedAt = Time.unscaledTime;
+            }
+            observedOrbit = now;
+        }
+
+        internal bool PirateKillIn(int orbit)
+        {
+            ObservePirateOrbit();
+            return observedOrbit == orbit || (departedOrbit == orbit && Time.unscaledTime - departedAt <= 2f);
+        }
+
         public bool InSpace => Where == Place.Space && Station != NetKaamoInstances.Invalid;
         /// <summary>Docked (taking off included).</summary>
         public bool InHangar => Where == Place.Hangar || Where == Place.Departing;
@@ -79,8 +100,10 @@ namespace GoF2Remake.Multiplayer
         public long MissionHeld => missionHeld.Value;
         /// <summary>What this player carries for the mission (NetMissions.PackCargo), handed over if they disconnect.</summary>
         public int MissionCargo => missionCargo.Value;
-        /// <summary>Remake: the mounted cargo spoofer's chance (Data.CargoSpoof; owner-written, so the server's events trust it).</summary>
-        public int CargoSpoofChance => spoofChance.Value;
+        /// <summary>Remake: the mounted cargo spoofer's chance. The server derives it from the saved loadout.</summary>
+        public int CargoSpoofChance => NetGame.IsServer && NetProfiles.Enabled
+            ? CargoSpoof.ChanceOf(NetGame.Db, NetProfiles.CargoScanProfile(OwnerClientId)?.equipment)
+            : spoofChance.Value;
         internal long PublicCargoScan => shownCargo.Value;
         static System.Collections.Generic.IReadOnlyList<ItemStack> ShownList(long packed)
         {

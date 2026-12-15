@@ -253,7 +253,7 @@ namespace GoF2Remake.UI
             col.Add(more);
             var motto = Row();
             motto.Add(Field(Localization.Extra("cardMotto", "Your motto"), mottoText ?? Career.State.motto, 48, 360, v => mottoText = v));
-            motto.Add(Btn(Localization.Extra("cardSave", "Save"), () => { Career.State.motto = (mottoText ?? "").Trim(); mottoText = null; Rebuild(); }, "squad-button--accept"));
+            motto.Add(Btn(Localization.Extra("cardSave", "Save"), () => { Career.State.motto = (mottoText ?? Career.State.motto ?? "").Trim(); mottoText = null; Rebuild(); }, "squad-button--accept"));
             col.Add(motto);
             col.Add(Text(Localization.Extra("cardHint", "Other pilots see your face, rank, motto and record on your card (the Pilots tab, a name in the chat) and in their radio when you talk."), 16, Dim));
             row.Add(col);
@@ -459,7 +459,7 @@ namespace GoF2Remake.UI
             var buttons = Row();
             buttons.Add(Btn(Localization.Extra("pilotCard", "Card"), () => PilotCardView.Show(window, p), null));
             if (p.LookingForWing && !NetSquad.Same(me, p))
-                buttons.Add(Btn(Localization.Extra("pilotJoin", "Join"), () => { NetState.Instance?.JoinOpenSquadRpc(p.OwnerClientId); status.text = "…"; }, "squad-button--accept"));
+                buttons.Add(Btn(Localization.Extra("pilotJoin", "Join"), () => { AwaitAnswer(); NetState.Instance?.JoinOpenSquadRpc(p.OwnerClientId); }, "squad-button--accept"));
             if (me != null && me.InHangar && p.InHangar && p.Station == me.Station && !NetSquad.Same(me, p))
                 buttons.Add(Btn(NetSquad.WasInvited(p) ? Localization.Extra("mpInvited", "Invited") : Localization.Extra("mpInvite", "Invite"), () => { NetSquad.InviteTo(p); Rebuild(); }, null));
             buttons.Add(Btn(Localization.Extra("pilotWhisper", "Whisper"), () => Whisper(p.DisplayName), null));

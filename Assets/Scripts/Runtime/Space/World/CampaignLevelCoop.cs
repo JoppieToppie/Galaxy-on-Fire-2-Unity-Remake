@@ -148,7 +148,7 @@ namespace GoF2Remake.World
                 {
                     station = CoopStation, index = BuiltIndex, cutscene = Cutscene, invulnerable = PlayerInvulnerable, hold = Held,
                     missionMs = MissionMs, timeLimitMs = TimeLimitMs, routeIndex = PlayerRoute != null ? PlayerRoute.index : 0,
-                    fadeAlpha = FadeAlpha, fadeColor = FadeColor, radioLine = coopRadioLine,
+                    fadeAlpha = FadeAlpha, fadeColor = FadeColor, radioLine = coopRadioLine, radioCompleted = Radio?.CompletedPrefix ?? 0,
                     holeVisible = level.Wormhole != null && level.Wormhole.Visible,
                     holePosition = level.Wormhole != null ? level.Wormhole.GamePosition : Vector3.zero,
                     holeTimer = level.Wormhole != null ? level.Wormhole.Timer : 0,
@@ -275,13 +275,14 @@ namespace GoF2Remake.World
         {
             if (!Follower || s.station != CoopStation) return;
             coopLeaderSeenAt = Time.unscaledTime;
-            if (intro != null) { Radio?.CatchUp(s.radioLine); return; }   // the prologue / rescue runs its own cutscenes here
+            if (intro != null) { Radio?.CatchUp(s.radioLine, s.radioCompleted, preservePlayback: true); return; }   // the prologue / rescue runs its own cutscenes here
             if (s.index != BuiltIndex)
             {
                 // The leader's level went on to the next step on the same ships (4 -> 5): that step's radio.
                 BuiltIndex = s.index;
                 Radio = new Radio(FollowerRadio(s.index)) { Remote = true };
             }
+            Radio?.CatchUp(s.radioLine, s.radioCompleted);
             bool wasCutscene = Cutscene;
             Cutscene = s.cutscene;
             if (wasCutscene && !s.cutscene) EndFollowedCutscene();

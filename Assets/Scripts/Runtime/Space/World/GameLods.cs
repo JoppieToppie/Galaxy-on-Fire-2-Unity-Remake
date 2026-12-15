@@ -63,11 +63,12 @@ namespace GoF2Remake.Visuals
             Load();
             made = System.Array.Empty<Mesh>();
             if (data != null && offsets.TryGetValue(LodMeshes.Key(mesh), out int offset))
+            {
+                var list = new List<Mesh>();
                 try
                 {
                     using var r = new BinaryReader(new MemoryStream(data, offset, data.Length - offset, false));
                     var levels = LodMeshes.Read(r);
-                    var list = new List<Mesh>();
                     for (int l = 0; l < levels.Length; l++)
                     {
                         var m = LodMeshes.Build(mesh, levels[l], $"{mesh.name}_lod_gen{l + 1}");
@@ -76,7 +77,13 @@ namespace GoF2Remake.Visuals
                     }
                     made = list.ToArray();
                 }
-                catch (System.Exception e) { Debug.LogWarning($"GameLods: {mesh.name}: {e.Message}"); }
+                catch (System.Exception e)
+                {
+                    foreach (var m in list)
+                        if (Application.isPlaying) Object.Destroy(m); else Object.DestroyImmediate(m);
+                    Debug.LogWarning($"GameLods: {mesh.name}: {e.Message}");
+                }
+            }
             built[mesh] = made;
             return made;
         }

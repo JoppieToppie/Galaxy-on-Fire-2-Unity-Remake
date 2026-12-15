@@ -171,6 +171,7 @@ namespace GoF2Remake.UI
 
             buyArrow.RegisterCallback<PointerDownEvent>(e =>
             {
+                if (e.pointerType == UnityEngine.UIElements.PointerType.mouse && e.button != 0) return;
                 if (heldPointer >= 0 || buyArrow.ClassListContains("trade-arrow--disabled")) return;
                 heldPointer = e.pointerId;
                 buyArrow.CapturePointer(e.pointerId);
@@ -220,8 +221,7 @@ namespace GoF2Remake.UI
         {
             if (!IsOpen) return;
             IsOpen = false;
-            ReleaseArrow();
-            heldKey = false;
+            CancelHold();
             window.style.display = DisplayStyle.None;
             closed?.Invoke();
         }
@@ -231,7 +231,7 @@ namespace GoF2Remake.UI
         {
             if (!IsOpen) return;
             IsOpen = false;
-            ReleaseArrow();
+            CancelHold();
             window.style.display = DisplayStyle.None;
         }
 
@@ -347,6 +347,7 @@ namespace GoF2Remake.UI
         void Select(int index, bool sound)
         {
             if (index < 0 || index >= rows.Count || index == selected) return;
+            CancelHold();
             selected = index;
             for (int i = 0; i < rows.Count; i++) rows[i].row.EnableInClassList("list-row--selected", i == selected);
             if (sound) playButton?.Invoke(true);
@@ -442,6 +443,14 @@ namespace GoF2Remake.UI
             holdDone = 1;
             holdTotal = selected >= 0 && selected < rows.Count ? Mathf.Max(1, rows[selected].offer.room) : 1;
             Buy(1);
+        }
+
+        void CancelHold()
+        {
+            ReleaseArrow();
+            heldKey = false;
+            heldMs = 0f;
+            holdDone = 0;
         }
 
         void ReleaseArrow()

@@ -3,11 +3,7 @@
 // the project open (on every Editor load and before an iOS build; each setting only while it still has Unity's default, so a
 // choice made in Player settings stays):
 //   bundle id            com.joppietoppie.gof2remake (Android's; was the URP template's com.Unity-Technologies...)
-//   home indicator       auto-hidden (prefersHomeIndicatorAutoHidden): it fades out while nothing touches the screen's
-//                        bottom edge, the touch controls sit just above it
-//   system gestures      deferred on the top and bottom edges (preferredScreenEdgesDeferringSystemGestures): a swipe from
-//                        an edge during flight (the stick, the fire cluster, a throttle drag) shows the grabber first
-//                        instead of opening the Notification / Control Center or leaving the game
+// Project settings own the home indicator and system gestures.
 // The safe area itself (the notch / Dynamic Island on the left or right in landscape, the home indicator's strip at the
 // bottom) is kept clear at runtime by UI.SafeArea.
 // Info.plist (after the Xcode project is written):
@@ -62,18 +58,7 @@ namespace GoF2Remake.EditorTools
                 PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, BundleId);
                 changed = true;
             }
-            if (!PlayerSettings.iOS.hideHomeButton)
-            {
-                PlayerSettings.iOS.hideHomeButton = true;
-                changed = true;
-            }
-            if (PlayerSettings.iOS.deferSystemGesturesMode == UnityEngine.iOS.SystemGestureDeferMode.None)
-            {
-                PlayerSettings.iOS.deferSystemGesturesMode =
-                    UnityEngine.iOS.SystemGestureDeferMode.TopEdge | UnityEngine.iOS.SystemGestureDeferMode.BottomEdge;
-                changed = true;
-            }
-            if (changed) Debug.Log("IosPlayerSetup: iOS player settings set (bundle id, home indicator, edge gestures).");
+            if (changed) Debug.Log("IosPlayerSetup: iOS bundle id set.");
             return changed;
         }
 

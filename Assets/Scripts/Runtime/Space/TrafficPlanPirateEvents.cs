@@ -150,7 +150,7 @@ namespace GoF2Remake.Flight
                         group = NpcGroup.Guard, race = Standing.Pirate, ship = Fighter(), asleep = true, guard = true, pirateEvent = SpawnSpec.EventGuard,
                         sightingId = sightingId, eventTag = sightingId >= 0 ? 700000 + g + 1 : 0,
                         placedOn = outpost,   // OrbitScale: parked round the grown outpost, out of its hull
-                        position = at + new Vector3(S() * Random.Range(0, 20000) + 10000, S() * Random.Range(0, 20000) + 10000, S() * Random.Range(0, 20000) + 10000),
+                        position = GuardPosition(outpost, new Vector3(S() * Random.Range(0, 20000) + 10000, S() * Random.Range(0, 20000) + 10000, S() * Random.Range(0, 20000) + 10000)),
                     });
                 }
                 int capital = Modding.ModNpcFactionWar.PirateCapitalShip;

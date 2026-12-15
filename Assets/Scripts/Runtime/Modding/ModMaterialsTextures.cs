@@ -12,25 +12,28 @@ namespace GoF2Remake.Modding
 {
     public static partial class ModMaterials
     {
+        static string WrapKey(ModInfo mod, string path, bool linear, bool readable, bool normal, TextureWrapMode? wrap) =>
+            Key(mod, path, linear, readable, normal) + (wrap.HasValue ? "|" + wrap : "");
+
         /// <summary>Whether a texture of the mod is loaded (Texture returns it without reading the file; also true for a file
         /// that failed, which Texture answers with null).</summary>
-        public static bool Has(ModInfo mod, string path, bool linear, bool readable = false, bool normal = false)
+        public static bool Has(ModInfo mod, string path, bool linear, bool readable = false, bool normal = false, TextureWrapMode? wrap = null)
         {
             Check();
-            return mod == null || string.IsNullOrEmpty(path) || textures.ContainsKey(Key(mod, path, linear, readable, normal));
+            return mod == null || string.IsNullOrEmpty(path) || textures.ContainsKey(WrapKey(mod, path, linear, readable, normal, wrap));
         }
         /// <summary>A PNG / JPG of the mod (null = none or unreadable); linear for data (normal, metallic, masks); normal for a
         /// normal map (its Android layout).</summary>
-        public static Texture2D Texture(ModInfo mod, string path, bool linear, bool readable = false, bool normal = false)
+        public static Texture2D Texture(ModInfo mod, string path, bool linear, bool readable = false, bool normal = false, TextureWrapMode? wrap = null)
         {
             Check();
             if (mod == null || string.IsNullOrEmpty(path)) return null;
-            string key = Key(mod, path, linear, readable, normal);
+            string key = WrapKey(mod, path, linear, readable, normal, wrap);
             if (textures.TryGetValue(key, out var t)) return t;
             if (!readable && ModAnimatedTextures.IsAnimated(mod, path))
             {
                 // A GIF, a video or a sprite sheet: one frame's texture that plays (ModAnimatedTextures).
-                t = ModAnimatedTextures.Get(mod, path, linear);
+                t = ModAnimatedTextures.Get(mod, path, linear, wrap);
                 textures[key] = t;
                 return t;
             }
@@ -42,7 +45,7 @@ namespace GoF2Remake.Modding
             t = ImageImport.Decode(bytes, path, linear, true, out string decodeError);
             if (t == null) { Warn(mod, $"{path}: {decodeError}"); textures[key] = null; return null; }
             t.name = mod.Id + ":" + path;
-            t.wrapMode = TextureWrapMode.Repeat;
+            t.wrapMode = wrap ?? TextureWrapMode.Repeat;
             if (normal && NormalsInAlpha) t = NormalToAlpha(t);
             t.anisoLevel = 8;
             t.filterMode = FilterMode.Trilinear;
@@ -62,21 +65,22 @@ namespace GoF2Remake.Modding
         static SemaphoreSlim CacheSlots => cacheSlots ??= new SemaphoreSlim(Application.isMobilePlatform ? 4 : 16);
         /// <summary>Decodes a texture in the background into the cache Texture reads (nothing when it is there already, or
         /// when the background way fails: Texture then loads it the plain way).</summary>
-        public static Task PreloadTexture(ModInfo mod, string path, bool linear, bool readable = false, bool normal = false)
+        public static Task PreloadTexture(ModInfo mod, string path, bool linear, bool readable = false, bool normal = false, TextureWrapMode? wrap = null)
         {
             Check();
             if (mod == null || string.IsNullOrEmpty(path)) return Task.CompletedTask;
             if (!readable && ModAnimatedTextures.IsAnimated(mod, path)) return ModAnimatedTextures.Preload(mod, path);
-            string key = Key(mod, path, linear, readable, normal);
+            string key = WrapKey(mod, path, linear, readable, normal, wrap);
             var remap = normal && NormalsInAlpha ? Remap.NormalToAlpha : Remap.None;
-            return Once(key, () => Decode(key, mod.Id + ":" + path, mod.Id, path, null, () => mod.LocalFile(path), linear, readable, remap));
+            return Once(key, () => Decode(key, mod.Id + ":" + path, mod.Id, path, null, () => mod.LocalFile(path), linear, readable, remap, wrap: wrap));
         }
         /// <summary>A role's key part: "MetallicRoughness" alone for the factors (1, 1), so textures cached before the factors
         /// counted stay valid for them; else the factors too.</summary>
-        static string RoleKey(ModGlbImages.Role role, float metal, float rough) =>
-            role != ModGlbImages.Role.MetallicRoughness || (metal >= 1f && rough >= 1f) ? role.ToString()
-            : role + "@" + metal.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)
-                   + "," + rough.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+        internal static string RoleKey(ModGlbImages.Role role, float metal, float rough) =>
+            role != ModGlbImages.Role.MetallicRoughness || (metal == 1f && rough == 1f) ? role.ToString()
+            : role + "@" + metal.ToString("R", System.Globalization.CultureInfo.InvariantCulture)
+                   + "," + rough.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+        internal static string DecodeName(string hash) => hash + "_" + System.Guid.NewGuid().ToString("N");
         static string ImageKey(ModInfo mod, string hash, ModGlbImages.Role role, float metal, float rough) =>
             mod.Id + "|#image:" + hash + "|" + RoleKey(role, metal, rough) + (role == ModGlbImages.Role.Normal && NormalsInAlpha ? "|n" : "");
         /// <summary>A GLB's embedded image (ModGltf, ModGlbImages) as a texture for one role, made in the background once per
@@ -92,7 +96,7 @@ namespace GoF2Remake.Modding
             var remap = role == ModGlbImages.Role.MetallicRoughness ? Remap.MetallicRoughness
                       : role == ModGlbImages.Role.Normal && NormalsInAlpha ? Remap.NormalToAlpha : Remap.None;
             return Once(key, () => Decode(key, $"{mod.Id}:{hash.Substring(0, 8)} {roleKey}", mod.Id, null, hash + "|" + roleKey,
-                () => mod.LocalImage(hash + "_" + role, ext, bytes), linear, false, remap, metal, rough));
+                () => mod.LocalImage(DecodeName(hash), ext, bytes), linear, false, remap, metal, rough));
         }
         /// <summary>A texture PreloadImage made (null: none, or it couldn't be read).</summary>
         public static Texture2D Image(ModInfo mod, string hash, ModGlbImages.Role role, float metal = 1f, float rough = 1f)
@@ -105,21 +109,22 @@ namespace GoF2Remake.Modding
         {
             if (textures.ContainsKey(key)) return Task.CompletedTask;
             if (pending.TryGetValue(key, out var running)) return running;
-            var task = Run();
+            Task task = null;
+            task = Run();
             if (!task.IsCompleted) pending[key] = task;
             return task;
 
             async Task Run()
             {
                 try { await make(); }
-                finally { pending.Remove(key); }
+                finally { if (pending.TryGetValue(key, out var current) && current == task) pending.Remove(key); }
             }
         }
         /// <summary>Stores a made texture, unless the mods changed meanwhile (then it goes).</summary>
-        static void Store(string key, Texture2D t, int rev)
+        static void Store(string key, Texture2D t, int rev, TextureWrapMode? wrap)
         {
             if (rev != revision || textures.ContainsKey(key)) { Object.Destroy(t); return; }
-            t.wrapMode = TextureWrapMode.Repeat;
+            t.wrapMode = wrap ?? TextureWrapMode.Repeat;
             t.anisoLevel = 8;
             t.filterMode = FilterMode.Trilinear;
             made.Add(t);
@@ -130,7 +135,7 @@ namespace GoF2Remake.Modding
         /// needs no decode slot (its data is compressed already): many are read at once (CacheSlots), only the decodes wait
         /// for DecodeSlots.</summary>
         static async Task Decode(string key, string name, string modId, string path, string content, System.Func<string> localFile,
-            bool linear, bool readable, Remap remap, float metal = 1f, float rough = 1f)
+            bool linear, bool readable, Remap remap, float metal = 1f, float rough = 1f, TextureWrapMode? wrap = null)
         {
             int rev = revision;
             // Desktop GPUs read DXT, phones ETC2: the worker threads compress it with its own mipmaps (ModTextureEncoder);
@@ -139,7 +144,7 @@ namespace GoF2Remake.Modding
             bool etc = !readable && !dxt && SystemInfo.SupportsTextureFormat(TextureFormat.ETC2_RGB) && SystemInfo.SupportsTextureFormat(TextureFormat.ETC2_RGBA8);
             bool encode = dxt || etc;
             var target = etc ? ModTextureEncoder.Target.Etc2 : ModTextureEncoder.Target.Dxt;
-            string kind = (dxt ? "dxt" : etc ? "etc2" : "gpu") + (remap == Remap.NormalToAlpha ? "-nrm" : remap == Remap.MetallicRoughness ? "-mr" : "");
+            string kind = (dxt ? "dxt" : etc ? "etc2" : "gpu") + (remap == Remap.NormalToAlpha ? "-nrm" : remap == Remap.MetallicRoughness ? "-mr2" : "");
             string cacheRoot = ModTextureCache.Root;   // persistentDataPath: main thread only
             string file = null, cacheFile = null;
             if (!readable)
@@ -158,18 +163,20 @@ namespace GoF2Remake.Modding
                         if (cacheFile != null) cached = ModTextureCache.Read(cacheFile);
                         return f;
                     });
+                    if (rev != revision || textures.ContainsKey(key)) return;
+                    if (cached != null)
+                    {
+                        await UploadTurn();
+                        if (rev != revision || textures.ContainsKey(key)) return;
+                        long upload = System.Diagnostics.Stopwatch.GetTimestamp();
+                        var entry = cached;
+                        cached = null;   // Make takes ownership, including on failure.
+                        var fromCache = ModTextureCache.Make(entry, name);
+                        Uploaded(upload);
+                        if (fromCache != null) { Store(key, fromCache, rev, wrap); return; }
+                    }
                 }
-                finally { cacheSlots.Release(); }
-                if (rev != revision || textures.ContainsKey(key)) { cached?.Dispose(); return; }
-                if (cached != null)
-                {
-                    await UploadTurn();
-                    if (rev != revision || textures.ContainsKey(key)) { cached.Dispose(); return; }
-                    long upload = System.Diagnostics.Stopwatch.GetTimestamp();
-                    var fromCache = ModTextureCache.Make(cached, name);
-                    Uploaded(upload);
-                    if (fromCache != null) { Store(key, fromCache, rev); return; }
-                }
+                finally { cached?.Dispose(); cacheSlots.Release(); }
             }
             var slots = DecodeSlots;
             await slots.WaitAsync();
@@ -231,7 +238,7 @@ namespace GoF2Remake.Modding
                     // The cache file written straight from the encoder's buffer, which goes once it is written.
                     if (cacheFile != null) _ = WriteCache(cacheFile, c, linear, work);
                     else work.Dispose();
-                    Store(key, c, rev);
+                    Store(key, c, rev, wrap);
                     return;
                 }
                 if (!readable)
@@ -245,7 +252,7 @@ namespace GoF2Remake.Modding
                     if (cacheFile != null) WriteCache(cacheFile, t, linear, t.GetRawTextureData());
                     t.Apply(false, true);
                 }
-                Store(key, t, rev);
+                Store(key, t, rev, wrap);
             }
             finally
             {

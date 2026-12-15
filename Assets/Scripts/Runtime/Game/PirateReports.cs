@@ -147,10 +147,11 @@ namespace GoF2Remake.Data
         }
 
         /// <summary>A session's warnings already radioed on this game (the shared reports carry no per-player flag).</summary>
-        static readonly HashSet<int> warnedHere = new HashSet<int>();
+        static readonly HashSet<(int, int, float)> warnedHere = new HashSet<(int, int, float)>();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() => warnedHere.Clear();
+        static void ResetStatics() => ClearWarnings();
+        public static void ClearWarnings() => warnedHere.Clear();
 
         /// <summary>The active (not done, not expired) sighting at 'station', null = none.</summary>
         public static PirateSighting At(int station)
@@ -318,10 +319,10 @@ namespace GoF2Remake.Data
         {
             if (!Enabled) return null;
             float now = Now;
-            var s = Session.PirateSightings.Find(x => x.system == system && Active(x, now) && !x.warned && !warnedHere.Contains(x.id));
+            var s = Session.PirateSightings.Find(x => x.system == system && Active(x, now) && !x.warned && !warnedHere.Contains((x.id, x.system, x.reportedAt)));
             if (s == null) return null;
             s.warned = true;
-            warnedHere.Add(s.id);
+            warnedHere.Add((s.id, s.system, s.reportedAt));
             return s.boss
                 ? string.Format(Localization.Extra("pirateWarningBoss", "Attention, pilots: the pirate {0} has been spotted in this system. There is a bounty on their head. Fly carefully."), s.name)
                 : Localization.Extra("pirateWarningOutpost", "Attention, pilots: a pirate outpost has been reported in this system. Expect raids and fly carefully.");

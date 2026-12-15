@@ -117,12 +117,18 @@ namespace GoF2Remake.UI
             return Hex(0x009C3B);
         }
 
+        static readonly (float, float)[] SmallStars = { (10f, 2f), (12f, 4f), (12f, 7f), (10f, 9f) };
+        static readonly bool[] SolidBars = { false, false, false };
+        static readonly bool[] BrokenBars = { true, true, true };
+        static readonly bool[] BrokenOuter = { true, false, true };
+        static readonly bool[] BrokenMiddle = { false, true, false };
+
         static Color China(float x, float y)
         {
             // 30 x 20 units: the big star at (5, 5), the small ones round it.
             float X = x * 30f, Y = y * 20f;
             if (Star(X, Y, 5f, 5f, 3f)) return Hex(0xFFDE00);
-            foreach (var (cx, cy) in new[] { (10f, 2f), (12f, 4f), (12f, 7f), (10f, 9f) })
+            foreach (var (cx, cy) in SmallStars)
                 if (Star(X, Y, cx, cy, 1f)) return Hex(0xFFDE00);
             return Hex(0xEE1C25);
         }
@@ -172,12 +178,12 @@ namespace GoF2Remake.UI
             if (Mathf.Abs(v) <= Mathf.Abs(bv))
             {
                 along = Mathf.Abs(u); across = v;
-                broken = u < 0f ? new[] { false, false, false } : new[] { true, true, true };
+                broken = u < 0f ? SolidBars : BrokenBars;
             }
             else
             {
                 along = Mathf.Abs(bu); across = bv;
-                broken = bu > 0f ? new[] { true, false, true } : new[] { false, true, false };
+                broken = bu > 0f ? BrokenOuter : BrokenMiddle;
             }
             const float bar = 1f / 24f, gap = 1f / 48f, start = R * 1.5f;
             if (Mathf.Abs(across) <= 0.125f && along >= start && along <= start + 3f * bar + 2f * gap)

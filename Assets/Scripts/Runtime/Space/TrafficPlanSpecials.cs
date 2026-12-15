@@ -101,7 +101,7 @@ namespace GoF2Remake.Flight
             System.Func<Vector3> roll = kind != SpawnSpec.CapitalVossk
                 ? () => new Vector3(Random.Range(0, 80000) - 40000, Random.Range(0, 10000) - 5000, Random.Range(0, 80000) + 40000)
                 : () => new Vector3(Random.Range(0, 80000) - 40000, Random.Range(0, 40000) - 20000, Random.Range(0, 80000) + 60000);
-            return ClearOfStation(station, CapitalVolumes(kind), roll);
+            return ClearOfStation(station, SpawnVolumes(kind), roll);
         }
         /// <summary>Remake (Data.Recapture): the freelance Recapture's hijacked capital ship of 'kind' in front of 'station', its
         /// enhancements on (turrets, escorts, killable hull): the hull, its turrets and escorts all pirates (one race, so none
@@ -115,6 +115,16 @@ namespace GoF2Remake.Flight
             var at = ClearOfStation(station, CollisionVolume.ForFreighter(ship, race),
                 () => new Vector3(Random.Range(0, 80000) - 40000, Random.Range(0, 10000) - 5000, Random.Range(0, 80000) + 80000));
             list.Add(Modding.ModCapitalShips.Spawn(ship, race, at));
+        }
+        static List<CollisionVolume> SpawnVolumes(int kind)
+        {
+            var type = ModNpcShips.Changed(NpcKeyOf(kind));
+            if (type == null) return CapitalVolumes(kind);
+            int race = kind == SpawnSpec.CapitalVossk ? 1 : 0;
+            int ship = type.ship;
+            if (ship >= 0 && ship != 13 && ship != 14 && ship != 15 && !CustomShips.IsCustom(ship)) ship = race == 1 ? 13 : 15;
+            var volumes = ship < 0 ? CapitalVolumes(kind) : CollisionVolume.ForFreighter(ship, race);
+            return CollisionVolume.Scaled(volumes, type.scale);
         }
         static List<CollisionVolume> CapitalVolumes(int kind) => kind == SpawnSpec.CapitalBattleship ? CollisionVolume.ForFreighter(14, 0)
             : CollisionVolume.ForStaticObject(kind == SpawnSpec.CapitalCarrier ? 2005 : 2006);
@@ -222,11 +232,21 @@ namespace GoF2Remake.Flight
             if (centre == null)
             {
                 var hull = CollisionVolume.ForStation(GoF2Remake.World.OrbitBuilder.StationLook(station), false);
-                for (int tries = 0; tries < 40; tries++)
+                var first = SpawnVolumes(terranKind);
+                var second = SpawnVolumes(SpawnSpec.CapitalVossk);
+                float fallback = 200000f;
+                for (int tries = 0; ; tries++)
                 {
-                    c = new Vector3(Random.Range(0, 60000) - 30000, Random.Range(0, 16000) - 8000, Random.Range(0, 40000) + 110000);
-                    if (!Touches(hull, CapitalVolumes(terranKind), c - half) && !Touches(hull, CapitalVolumes(SpawnSpec.CapitalVossk), c + half)
-                        && !AtMenuCamera(CapitalVolumes(terranKind), c - half) && !AtMenuCamera(CapitalVolumes(SpawnSpec.CapitalVossk), c + half)) break;
+                    if (tries < 40)
+                        c = new Vector3(Random.Range(0, 60000) - 30000, Random.Range(0, 16000) - 8000, Random.Range(0, 40000) + 110000);
+                    else
+                    {
+                        if (float.IsInfinity(fallback)) return;
+                        c = Vector3.forward * fallback;
+                        fallback *= 2f;
+                    }
+                    if (!Touches(hull, first, c - half) && !Touches(hull, second, c + half)
+                        && !AtMenuCamera(first, c - half) && !AtMenuCamera(second, c + half)) break;
                 }
             }
             var terran = list[AddCapitalShipAt(db, list, terranKind, c - half, true)];
@@ -264,6 +284,12 @@ namespace GoF2Remake.Flight
             var hull = CollisionVolume.ForStation(GoF2Remake.World.OrbitBuilder.StationLook(station), false);
             Vector3 p = roll();
             for (int i = 0; i < 40 && (Touches(hull, ship, p) || AtMenuCamera(ship, p)); i++) p = roll();
+            // Required encounters still need a ship. Leave the random box if every roll overlapped.
+            for (float z = 200000f; Touches(hull, ship, p) || AtMenuCamera(ship, p); z *= 2f)
+            {
+                if (float.IsInfinity(z)) throw new System.InvalidOperationException("No finite clear spawn position");
+                p = Vector3.forward * z;
+            }
             return p;
         }
         /// <summary>The ship's volumes at 'gamePos' reach within MenuCameraMargin of the menu camera.</summary>
@@ -329,9 +355,16 @@ namespace GoF2Remake.Flight
                 {
                     group = NpcGroup.Guard, race = Standing.Pirate, ship = NpcTables.RandomFighter(Standing.Pirate), asleep = true, guard = true,
                     placedOn = outpost,   // OrbitScale: parked round the grown outpost, out of its hull
-                    position = table + new Vector3(S() * Random.Range(0, 20000) + 10000, S() * Random.Range(0, 20000) + 10000, S() * Random.Range(0, 20000) + 10000),
+                    position = GuardPosition(outpost, new Vector3(S() * Random.Range(0, 20000) + 10000, S() * Random.Range(0, 20000) + 10000, S() * Random.Range(0, 20000) + 10000)),
                 });
             }
+        }
+        static Vector3 GuardPosition(SpawnSpec outpost, Vector3 offset)
+        {
+            float minimum = outpost.hitRadius + 1000f;
+            if (offset.sqrMagnitude < minimum * minimum)
+                offset = (offset.sqrMagnitude < 1f ? Vector3.forward : offset.normalized) * minimum;
+            return outpost.position + offset;
         }
         static Vector3 RaiderSpawn() => new Vector3(Random.Range(0, 100000) - 50000, 0f, Random.Range(0, 50000) + 50000);
         static void AddRaiders(List<SpawnSpec> list, int n, int race, Vector3 spawn)

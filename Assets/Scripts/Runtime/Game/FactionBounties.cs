@@ -99,11 +99,11 @@ namespace GoF2Remake.Data
         {
             var paid = new List<Bounty>();
             why = Refusal.NoBounty;
-            if (!On || string.IsNullOrEmpty(target) || !Active.Exists(b => b.target == target)) return paid;
+            if (!On || string.IsNullOrEmpty(target) || !Active.Exists(b => b.target == target && now < b.end)) return paid;
             if (string.IsNullOrEmpty(killer) || killer == target) { why = Refusal.Self; return paid; }
             if (squadmates) { why = Refusal.Squadmate; return paid; }
             if (paidAt.TryGetValue((killer, target), out double at) && now - at < PairCooldown) { why = Refusal.Cooldown; return paid; }
-            foreach (var b in Active.FindAll(x => x.target == target))
+            foreach (var b in Active.FindAll(x => x.target == target && now < x.end))
             {
                 if (killerStanding(b.race) <= Threshold) { why = Refusal.KillerEnemy; continue; }
                 Active.Remove(b);

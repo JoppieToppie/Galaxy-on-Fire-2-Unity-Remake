@@ -42,7 +42,10 @@ namespace GoF2Remake.Tests
         [Test]
         public void AnotherModsEffectByItsKey()
         {
-            var defs = DefsOf("[ { 'id': 'red', 'base': 2, 'impact': false } ]", "[ { 'id': 'gun', 'base': 1, 'fx': 't_fxlib:red' } ]");
+            WriteMod("fxlib", Mod, "1.0", "", ("weaponfx.json", "[ { 'id': 'red', 'base': 2, 'impact': false } ]"));
+            WriteMod("consumer", "t_consumer", "1.0", "", ("items.json", "[ { 'id': 'gun', 'base': 1, 'fx': 't_fxlib:red' } ]"));
+            ScanAndEnable(Mod, "t_consumer");
+            var defs = ModDefs();
             Assert.AreEqual(2, defs.Single().look);
             Assert.IsTrue(defs.Single().impact.remove);
         }

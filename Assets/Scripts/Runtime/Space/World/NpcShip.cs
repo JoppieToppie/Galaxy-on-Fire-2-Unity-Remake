@@ -444,7 +444,7 @@ namespace GoF2Remake.World
         public bool ScriptRadarHidden => radarHidden;
         /// <summary>setCloakingPossible: may cloak on its own.</summary>
         public bool CloakingPossible { get => cloak != null && cloak.Possible; set { if (cloak != null) cloak.Possible = value; } }
-        /// <summary>PlayerFighter::cloak(ms) from a level script; 0 uncloaks.</summary>
+        /// <summary>PlayerFighter::cloak(ms) from a level script; below 1 ms picks 5000 + rnd(5000) ms.</summary>
         public void Cloak(float ms, bool instant = false) => cloak?.Cloak(ms, instant);
 
         /// <summary>A level script flies it (AI off): straight ahead at this speed (u/ms), no targeting, no firing; -1 = off.
@@ -760,7 +760,7 @@ namespace GoF2Remake.World
             if (engine.clip != null) engine.Play();
 
             if (spec.startsDead) SetDead();
-            if ((spec.race == Standing.Specter || spec.ship == 49) && spec.fixedObject == null && modelGo != null) cloak = new NpcCloak(model);
+            if ((spec.race == Standing.Specter || spec.ship == 49) && !IsTurret && spec.fixedObject == null && modelGo != null) cloak = new NpcCloak(model);
             // Level::assignGuns: a Most Wanted criminal fires its own weapon at x4.
             if (spec.gunItem >= 0 && gun != null) SetGun(spec.gunItem, spec.gunFactor);
             else if (gun != null && spec.group != NpcGroup.Wingman) SetOwnPrimary(db, spec);
@@ -1025,7 +1025,7 @@ namespace GoF2Remake.World
             {
                 if (!Hp.empDisabled)
                 {
-                    float step = (Spec.speed > 0f ? Spec.speed : NpcTables.FreighterSpeed) * slow.SpeedFactor * dtMs * M;
+                    float step = (Spec.speed > 0f ? Spec.speed : NpcTables.FreighterSpeed) * (Target.Controlled ? 0f : slow.SpeedFactor) * dtMs * M;
                     if (Modding.ModAdvancedEconomy.IsFreightTag(Spec.eventTag) && Spec.route?.points.Count > 0)
                     {
                         Vector3 end = ToUnity(Spec.route.points[0]);
@@ -1072,7 +1072,7 @@ namespace GoF2Remake.World
         /// <summary>PlayerFighter::update 0xf3138: the EMP spark systems emit while the ship is disabled.</summary>
         void UpdateSparks()
         {
-            bool on = Hp.empDisabled || slow.Active;   // remake: an EMP device's slow sparks too
+            bool on = Hp.empDisabled || Target.Controlled || slow.Active;   // remake: an EMP device's slow sparks too
             if (on && sparks == null) sparks = new EmpSparks(transform);
             sparks?.SetEmitting(on);
         }
@@ -1089,7 +1089,11 @@ namespace GoF2Remake.World
             }
             // Player::damageEmp / Player::update: Status+0x134 counts the ships disabled right now (medal 42 Jammer); a ship
             // destroyed while disabled stays counted until the next level, like the original.
-            if (disabled && !empWasDisabled && !Achievements.Has(42)) Achievements.Elite(42, ++Session.EmpDisabledNow);
+            if (disabled && !empWasDisabled)
+            {
+                ++Session.EmpDisabledNow;
+                if (!Achievements.Has(42)) Achievements.Elite(42, Session.EmpDisabledNow);
+            }
             else if (!disabled && empWasDisabled) Session.EmpDisabledNow--;
             empWasDisabled = disabled;
         }

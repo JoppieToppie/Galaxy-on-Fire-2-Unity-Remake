@@ -42,8 +42,7 @@ namespace GoF2Remake.UI
                 description = "Copies an installed mod (the Mod Browser's list: its id) into a new Mod Builder project, which keeps the mod's id so Export as mod replaces the installed copy. A project of that id is only replaced with 'replace' true. 'open' opens it at once (the open project is saved first).",
                 input = Input(("id", "string", "the installed mod's id (empty: the list of installed mods)", false), ("replace", "boolean", "replace a project with that id", false),
                               ("open", "boolean", "open it once copied", false)),
-                run = ImportMod, timeoutSeconds = 180f,
-                ask = a => string.IsNullOrEmpty(Str(a, "id")) ? null : $"make a project of the installed mod \"{Str(a, "id")}\"{(Flag(a, "replace", false) ? ", replacing its project" : "")}",
+                run = ImportMod, timeoutSeconds = 180f, permitsItself = true,
             },
             new Tool
             {
@@ -146,7 +145,7 @@ namespace GoF2Remake.UI
             c.Wait(() => !screen.ReloadBusy, () => c.Json(new JObject
             {
                 ["ok"] = true, ["path"] = glbRel, ["converted"] = "the .aem was converted to .glb (only the .glb is kept)",
-                ["triangles"] = model.Triangles, ["lengthUnits"] = Math.Round(model.Length, 1),
+                ["truncated"] = model.truncated, ["triangles"] = model.Triangles, ["lengthUnits"] = Math.Round(model.Length, 1),
                 ["note"] = "A ship on it: \"model\": \"" + glbRel + "\" with \"modelLength\": " + Math.Round(model.Length, 1) + " keeps the size it had in the game.",
             }, "converted " + rel));
         }
@@ -195,7 +194,23 @@ namespace GoF2Remake.UI
             };
             if (!screen.ExternalSaveNow()) { c.Fail("Could not save the project; optimization not started."); return; }
             ModBuilder.History?.Commit();   // the files as they are now: what undo goes back to
-            var job = new ModOptimizer(Project.Folder, files, options);
+            var project = Project;
+            var job = new ModOptimizer(project.Folder, files, options);
+            bool Reconcile()
+            {
+                Visuals.ModLodCache.Forget(project.Id);
+                return Project == project && screen.Alive && screen.ExternalFilesChanged("optimized the models and textures");
+            }
+            async void StopOptimization()
+            {
+                try
+                {
+                    await job.StopAsync();
+                    if (job.Results.Any(r => r.error == null && r.after < r.before) && !Reconcile())
+                        Debug.LogWarning("Mod Builder: optimized files changed. Check the project before continuing.");
+                }
+                catch (Exception e) { Debug.LogException(e); }
+            }
             c.Wait(() => { job.Step(); return job.Finished; }, () =>
             {
                 bool any = job.Results.Any(r => r.error == null && r.after < r.before);
@@ -209,15 +224,14 @@ namespace GoF2Remake.UI
                 }
                 var answer = new JObject { ["before"] = job.Before, ["after"] = job.After, ["files"] = results };
                 if (!any) { answer["note"] = "Nothing got smaller: the files are as they were."; c.Json(answer, "nothing got smaller"); return; }
-                Visuals.ModLodCache.Forget(Project.Id);   // the levels of detail are made again from the optimized models
-                if (!screen.ExternalFilesChanged("optimized the models and textures"))
+                if (!Reconcile())
                 { c.Fail("Files were optimized, but project saving failed."); return; }
                 c.Wait(() => !screen.ReloadBusy, () =>
                 {
                     answer["modBytes"] = Project.ModSize();
                     c.Json(answer, $"optimized: {job.Before / 1048576f:0.0} → {job.After / 1048576f:0.0} MB");
                 });
-            });
+            }, onTimeout: StopOptimization);
         }
 
         // ---- import_mod ---------------------------------------------------------------------------------------------------
@@ -240,17 +254,39 @@ namespace GoF2Remake.UI
             var existing = ModProject.List().FirstOrDefault(p => string.Equals(p.Id, mod.Manifest.id, StringComparison.OrdinalIgnoreCase));
             if (existing != null && !Flag(a, "replace", false)) { c.Fail($"There is a project of \"{mod.Name}\" already (\"{existing.Name}\"): give 'replace' true to replace it (its changes are lost)."); return; }
             if (existing != null && Project != null && existing.Folder == Project.Folder) { c.Fail("That project is the one open: open another first."); return; }
-            string root = ModProject.Root, replace = existing?.Folder, error = null, folder = null;
-            var src = mod.Source;
-            var copy = System.Threading.Tasks.Task.Run(() => folder = ModProject.CopyMod(src, root, mod.Manifest.id, replace, out error));
-            c.Wait(() => copy.IsCompleted, () =>
+            Permit(c, existing == null ? $"make a project of {mod.Name}" : $"replace the project {existing.Name} with {mod.Name}", existing != null, () =>
             {
-                if (folder == null) { c.Fail("The mod couldn't be imported: " + (error ?? copy.Exception?.GetBaseException().Message)); return; }
-                var p = ModProject.List().FirstOrDefault(x => string.Equals(Path.GetFullPath(x.Folder), Path.GetFullPath(folder), StringComparison.OrdinalIgnoreCase));
-                if (p == null) { c.Fail("The copy was made but can't be read as a project: " + folder); return; }
-                if (p.LoadError != null) { c.Json(new JObject { ["id"] = p.Id, ["name"] = p.Name, ["error"] = "Some of it can't be read, so it can't be opened until fixed in its folder: " + p.LoadError }, "imported with errors"); return; }
-                if (!Flag(a, "open", false)) { c.Json(new JObject { ["id"] = p.Id, ["name"] = p.Name, ["folder"] = p.Folder }, "imported " + p.Name); return; }
-                SwitchTo(c, p);
+                if (existing != null && existing.Folder == Project?.Folder) { c.Fail("That project is now open."); return; }
+                string root = ModProject.Root, replace = existing?.Folder, error = null, folder = null;
+                var src = mod.Source;
+                // Cancellation and publishing the staged folder compete for the same decision.
+                int state = 0;   // 0 staging, 1 publishing, 2 cancelled
+                bool BeginPublish() => System.Threading.Interlocked.CompareExchange(ref state, 1, 0) == 0;
+                var copy = System.Threading.Tasks.Task.Run(() => folder = ModProject.CopyMod(src, root, mod.Manifest.id, replace, out error, BeginPublish));
+                async void StopImport()
+                {
+                    if (System.Threading.Interlocked.CompareExchange(ref state, 2, 0) == 0)
+                    {
+                        c.Fail("Import cancelled before the project was changed.");
+                        return;
+                    }
+                    c.Fail("Import already started publishing. Check list_projects before retrying. The project will not be opened.");
+                    try
+                    {
+                        await copy;
+                        Note("import_mod", folder == null ? "Import failed: " + error : "Imported without opening: " + folder, folder == null);
+                    }
+                    catch (Exception e) { Debug.LogException(e); }
+                }
+                c.Wait(() => copy.IsCompleted, () =>
+                {
+                    if (folder == null) { c.Fail("The mod couldn't be imported: " + (error ?? copy.Exception?.GetBaseException().Message)); return; }
+                    var p = ModProject.List().FirstOrDefault(x => string.Equals(Path.GetFullPath(x.Folder), Path.GetFullPath(folder), StringComparison.OrdinalIgnoreCase));
+                    if (p == null) { c.Fail("The copy was made but can't be read as a project: " + folder); return; }
+                    if (p.LoadError != null) { c.Json(new JObject { ["id"] = p.Id, ["name"] = p.Name, ["error"] = "Some of it can't be read, so it can't be opened until fixed in its folder: " + p.LoadError }, "imported with errors"); return; }
+                    if (!Flag(a, "open", false)) { c.Json(new JObject { ["id"] = p.Id, ["name"] = p.Name, ["folder"] = p.Folder }, "imported " + p.Name); return; }
+                    SwitchTo(c, p);
+                }, onTimeout: StopImport);
             });
         }
 

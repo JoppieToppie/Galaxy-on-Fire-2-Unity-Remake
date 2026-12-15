@@ -134,6 +134,7 @@ namespace GoF2Remake.UI
             var haptics = Slider("haptics", OptionPage.Controls, () => X("haptics", "Vibration"), 0f, 1f,
                 () => Settings.HapticsIntensity, v => { Settings.HapticsIntensity = v; Flight.Haptics.Preview(); },
                 v => v <= 0f ? X("off", "Off") : Percent(v));
+            haptics.fromShown = v => v / 100f;
             haptics.description = () => Application.isMobilePlatform
                 ? X("hapticsHelpMobile", "Phone vibration and controller rumble for hits, explosions, boosts, jumps and mining.")
                 : X("hapticsHelp", "Controller rumble for hits, explosions, shots, boosts, jumps and mining.");
@@ -295,6 +296,12 @@ namespace GoF2Remake.UI
                 () => Settings.TargetLead, v => Settings.TargetLead = v);
             targetLead.description = () => X("targetLeadHelp", "A small mark shows where to aim so your primary weapons hit the locked ship as it moves. Off: aim by eye, as in the original.");
             list.Add(targetLead);
+            var autocomplete = Toggle("blueprintAutocomplete", OptionPage.Gameplay, () => X("blueprintAutocomplete", "Blueprint autocomplete"),
+                () => Settings.BlueprintAutocomplete, v => Settings.BlueprintAutocomplete = v);
+            autocomplete.inGameOnly = true;
+            autocomplete.visible = () => !NetSession.SessionGame;
+            autocomplete.description = () => X("blueprintAutocompleteHelp", "Pay credits to supply missing blueprint ingredients where autocomplete is allowed.");
+            list.Add(autocomplete);
             var smartTargeting = Toggle("smarterNpcTargeting", OptionPage.Gameplay, () => X("smarterNpcTargeting", "Smarter NPC targeting"),
                 () => Settings.SmarterNpcTargeting, v => Settings.SmarterNpcTargeting = v);
             smartTargeting.description = () => X("smarterNpcTargetingHelp", "Enemy fighters spread over nearby targets instead of all going for you.");

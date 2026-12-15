@@ -121,7 +121,7 @@ mission = {
         {"type": "waituntil", "condition": "dc == 1 and dp == 1"},
         setv("hunt", 0),
         {"type": "waypoint", "station": ST, "at": ""},
-        iff("running == 0", [{"type": "reward", "credits": "30000", "title": t_step}, {"type": "points", "who": "@alive[orbit={st}]", "amount": 3}]),
+        iff("running == 0 and tp - tc <= 30 and tc - tp <= 30", [{"type": "reward", "credits": "30000", "title": t_step}, {"type": "points", "who": "@alive[orbit={st}]", "amount": 3}]),
         radio(HAL, r_done),
         {"type": "questorbit", "station": ST, "on": False},
         {"type": "goto", "station": ST, "dock": True, "objective": o_dock},

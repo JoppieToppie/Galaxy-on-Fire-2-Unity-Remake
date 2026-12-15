@@ -77,26 +77,33 @@ namespace GoF2Remake.Data
             var m = new AemMesh { Version = VersionOf(b) };
             var r = new Reader(b) { Pos = 7 };
             if ((m.Version & (V2 | V3 | V4 | V5)) != 0) r.Pos += 2;
-            m.Flags = r.U8();
-            if ((m.Version & (V3 | V4 | V5)) != 0)
+            bool enhanced = (m.Version & (V3 | V4 | V5)) != 0;
+            int n;
+            try
             {
-                int n = r.U16();
+                m.Flags = r.U8();
+                n = enhanced ? r.U16() : 1;
+            }
+            catch (EndOfData) { throw new FormatException("the mesh header ends early"); }
+            if (enhanced)
+            {
                 for (int i = 0; i < Math.Max(n, 1); i++)
                 {
-                    try { m.Parts.Add(ReadPart(r, m.Version, m.Flags)); }
+                    try { m.Parts.Add(ReadPart(r, m.Version, m.Flags, ref m.Truncated, 0)); }
                     catch (EndOfData) { m.Truncated = true; break; }
                 }
             }
             else
             {
-                try { m.Parts.Add(ReadPart(r, m.Version, m.Flags)); }
+                try { m.Parts.Add(ReadPart(r, m.Version, m.Flags, ref m.Truncated, 0)); }
                 catch (EndOfData) { throw new FormatException("the mesh ends early"); }
             }
             return m;
         }
 
-        static Part ReadPart(Reader r, int ver, int flags)
+        static Part ReadPart(Reader r, int ver, int flags, ref bool truncated, int depth)
         {
+            if (depth >= 256) throw new FormatException("mesh hierarchy too deep");
             var p = new Part();
             bool enh = (ver & (V3 | V4 | V5)) != 0, old = (ver & (AE | V2 | V3)) != 0;
             if (enh) p.Pivot = r.F32s(3);
@@ -145,9 +152,10 @@ namespace GoF2Remake.Data
                 // part would run into its end too and be dropped)
                 p.BoundingSphere = null; p.Position = p.Rotation = p.Scale = null; p.Extra = null; p.V5Tracks = null;
                 p.ExtraMode = -1; p.HasAnimation = false; children = 0;
+                truncated = true;
                 r.Pos = r.Length;
             }
-            for (int i = 0; i < children; i++) p.Children.Add(ReadPart(r, ver, flags));
+            for (int i = 0; i < children; i++) p.Children.Add(ReadPart(r, ver, flags, ref truncated, depth + 1));
             return p;
         }
 

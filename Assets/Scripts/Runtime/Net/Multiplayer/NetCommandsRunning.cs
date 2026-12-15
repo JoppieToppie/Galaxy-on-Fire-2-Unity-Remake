@@ -37,6 +37,7 @@ namespace GoF2Remake.Multiplayer
                 command.local(args);
             else if (Ready)
                 NetState.Instance.ServerCommandRpc(command.name, args);
+            else NetChat.Notice(X("mpCmdNotReady", "The session is not ready yet."));
             return true;
         }
         static void Help()

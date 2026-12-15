@@ -72,10 +72,18 @@ namespace GoF2Remake.Tests
                 string scene = Story.StartAtMission(Database.Load(), step);
                 Assert.IsFalse(string.IsNullOrEmpty(scene), "a scene to load");
                 yield return LoadBeforeFlight(scene);
+                Assert.AreEqual(Scale, OrbitScale.Chosen);
                 if (scene == "Space")
                 {
                     yield return WaitFor(() => Find<SpaceLevel>() != null && Find<SpaceLevel>().Player != null, 60f, "the story orbit");
-                    AssertClear(Find<SpaceLevel>());
+                    var level = Find<SpaceLevel>();
+                    if (level.Station != null)
+                    {
+                        Assert.IsTrue(level.Layout.Scaled);
+                        Assert.AreEqual(Scale, OrbitScale.Factor);
+                        Assert.AreEqual(Scale, level.Station.transform.localScale.x, 0.01f);
+                    }
+                    AssertClear(level);
                     ResumeFlight(beforeTimeScale);
                     yield return Run(4f);
                     AssertPlayerClear(Find<SpaceLevel>());

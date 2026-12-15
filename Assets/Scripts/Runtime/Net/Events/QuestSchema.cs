@@ -145,7 +145,21 @@ namespace GoF2Remake.Events
             var props = new JObject { ["type"] = new JObject { ["const"] = t.type } };
             var required = new JArray("type");
             foreach (var f in t.fields)
-                if (props[f.key] == null) props[f.key] = FieldSchema(f);
+            {
+                if (props[f.key] != null) continue;
+                props[f.key] = FieldSchema(f);
+                if (!f.optional && f.def == null && f.showKey == null && t.type != "note" && t.type != "title") required.Add(f.key);
+            }
+            switch (t.type)
+            {
+                case "goto": required.Add("station"); break;
+                case "cargo": required.Add("item"); break;
+                case "fight": required.Add("ships"); break;
+                case "dialog": required.Add("pages"); break;
+                case "radio": required.Add("text"); break;
+            }
+            if (t.answers) required.Add("answers");
+            if (t.branches) required.Add("branches");
             if (CustomFields.TryGetValue(t.type, out var custom))
                 foreach (var (key, type, what) in custom) props[key] = CustomFieldSchema(type, what);
             foreach (var b in t.blocks) props[b.key] = Desc(StepsRef, "the steps of \"" + b.english + "\"");
@@ -203,19 +217,21 @@ namespace GoF2Remake.Events
                 {
                     ["format"] = new JObject { ["const"] = "gof2mission" },
                     ["title"] = Text("the title (story and bar missions need one)"),
-                    ["kind"] = new JObject { ["type"] = "string", ["enum"] = new JArray("quest", "mission", "event"), ["default"] = "quest",
+                    ["kind"] = new JObject { ["type"] = "string", ["enum"] = new JArray("quest", "mission", "event", "encounter"), ["default"] = "quest",
                                              ["description"] = "quest: a story mission, starts by itself when startsWhen holds; mission: a bar mission offered in the Space Lounges; event: started by /event or another's startevent step" },
+                    ["where"] = new JObject { ["type"] = "string", ["enum"] = new JArray("space", "docked", "any"), ["default"] = "space", ["description"] = "Where an encounter can start" },
+                    ["weight"] = new JObject { ["type"] = "integer", ["minimum"] = 0, ["description"] = "Relative encounter weight" },
                     ["startsWhen"] = Str("a story mission's start: \"\" at once, \"never\" only by a startquest step, else a condition (visited(78), quest(other) == 2, campaign >= 20...); a bar mission: no bar offers it until it holds; persistent multiplayer supports rank, standing(race), missionscompleted(race), quest(name) and arithmetic/boolean operators"),
                     ["once"] = new JObject { ["type"] = "boolean", ["description"] = "a bar mission: once completed, no bar offers it again to that character (quest(name) then reads 2)" },
                     ["races"] = new JObject { ["type"] = "array", ["items"] = Ref("a stock race word, numeric stock race ID or mod_id:race"), ["description"] = "allowed player races; omitted or empty: all. Every multiplayer participant must qualify." },
                     ["reward"] = new JObject { ["type"] = "integer", ["minimum"] = 0, ["description"] = "credits paid at complete" },
-                    ["repeat"] = new JObject { ["type"] = "number", ["minimum"] = 0, ["description"] = "a story mission that comes again: this many minutes of playing time after it was done, as soon as its startsWhen holds then (add a chance to it, random(1, 300) == 1, for a random moment; 0 / left out: once)" },
+                    ["repeat"] = new JObject { ["type"] = "number", ["minimum"] = 0, ["description"] = "Cooldown in minutes for recurring story missions and encounters. Zero uses the default encounter cooldown or makes a story mission one-time." },
                     ["offer"] = Text("a bar mission: what the visitor says"),
                     ["client"] = Str("a bar mission's client: a story character, \"mod_id:character\", \"vossk K'ekki\"; empty: someone of the station's race"),
                     ["stations"] = new JObject { ["type"] = "array", ["items"] = Ref("a station"), ["description"] = "a bar mission is offered at (empty: everywhere)" },
                     ["chance"] = new JObject { ["type"] = "integer", ["minimum"] = 0, ["maximum"] = 100, ["description"] = "a bar mission: the percentage of its stations' bars offering it (default 35; each station decides for 30 minutes and drops it for 30 once taken; 100: always)" },
                     ["takers"] = new JObject { ["type"] = "string", ["enum"] = new JArray("universe", "station", "any"), ["description"] = "a bar mission: who can take it: universe (default) one squad at a time anywhere, offered nowhere meanwhile; station: one per station, other stations still offer it; any: any number of squads, at one station too" },
-                    ["players"] = new JObject { ["type"] = "array", ["minItems"] = 2, ["maxItems"] = 2, ["items"] = new JObject { ["type"] = "integer" }, ["description"] = "a bar mission's pilots [min, max] (multiplayer)" },
+                    ["players"] = new JObject { ["type"] = "array", ["minItems"] = 2, ["maxItems"] = 2, ["items"] = new JObject { ["type"] = "integer" }, ["description"] = "Minimum and maximum pilots for a bar mission or encounter" },
                     ["variables"] = new JObject
                     {
                         ["type"] = "array", ["description"] = "numbers the mission keeps; {name} in a text shows one",

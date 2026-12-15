@@ -198,13 +198,13 @@ namespace GoF2Remake.UI
             bool mine = ship == Session.ShipIndex;
             int Lv(int mod) => mine ? Session.ModLevel(mod) : 0;
             string Plus(int mod) => Lv(mod) > 0 ? " (+)" : "";
-            Row(T(165), (s.armor + 40 * Lv(0)) + Plus(0), Cmp(s.armor, cur?.armor ?? 0));
-            Row(T(166), $"{s.cargo + 30 * Lv(1)} t" + Plus(1), Cmp(s.cargo, cur?.cargo ?? 0));
+            Row(T(165), (s.armor + 40 * Lv(0)) + Plus(0), Cmp(s.armor + 40 * Lv(0), (cur?.armor ?? 0) + 40 * Session.ModLevel(0)));
+            Row(T(166), $"{s.cargo + 30 * Lv(1)} t" + Plus(1), Cmp(s.cargo + 30 * Lv(1), (cur?.cargo ?? 0) + 30 * Session.ModLevel(1)));
             Row(T(265), s.slots.primary.ToString(), Cmp(s.slots.primary, cur?.slots.primary ?? 0));
             Row(T(266), s.slots.secondary.ToString(), Cmp(s.slots.secondary, cur?.slots.secondary ?? 0));
             Row(T(267), s.slots.turret.ToString(), Cmp(s.slots.turret, cur?.slots.turret ?? 0));
-            Row(T(269), (s.slots.equipment + Lv(2)) + Plus(2), Cmp(s.slots.equipment, cur?.slots.equipment ?? 0));
-            Row(T(164), (Mathf.RoundToInt(s.handling) + 20 * Lv(3)) + Plus(3), Cmp(s.handling, cur?.handling ?? 0));
+            Row(T(269), (s.slots.equipment + Lv(2)) + Plus(2), Cmp(s.slots.equipment + Lv(2), (cur?.slots.equipment ?? 0) + Session.ModLevel(2)));
+            Row(T(164), (Mathf.RoundToInt(s.handling) + 20 * Lv(3)) + Plus(3), Cmp(s.handling + 20 * Lv(3), (cur?.handling ?? 0) + 20 * Session.ModLevel(3)));
             if (showPrice) Row(T(132), ItemInfo.Credits(price));
             text.text = GameNames.ShipDescription(ship);
             if (mine) ItemInfo.FillModLines(modLines, Session.ShipMods);   // the Kaamo Club mods under the description

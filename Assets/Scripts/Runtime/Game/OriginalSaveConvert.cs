@@ -166,6 +166,8 @@ namespace GoF2Remake.Data
                 if (st == null || !Station(st.index)) continue;
                 s.recentStations.RemoveAll(x => x.station == st.index);
                 var stock = new StationStock { station = st.index, items = Goods(st.items), ships = st.ships.Where(x => Ship(x.ship)).Select(x => x.ship).ToList() };
+                foreach (var group in st.items.Where(x => x != null && x.price == 0 && x.amount > 0 && Item(x.item)).GroupBy(x => x.item))
+                    stock.freeUnits.Add(new ItemStack(group.Key, (int)Math.Min(int.MaxValue, group.Sum(x => (long)x.amount))));
                 foreach (var sh in st.ships) if (sh.mods.Length > 0 && Ship(sh.ship)) stock.shipMods.Add(new StoredShip(sh.ship, sh.race, sh.mods.ToList()));
                 s.recentStations.Add(stock);   // agents empty: the next docking rolls the bar (Shop.EnterStation)
             }
@@ -228,7 +230,7 @@ namespace GoF2Remake.Data
             s.wanted = new List<WantedState>();
             foreach (var w in r.wanted.OrderBy(w => w.index))
             {
-                if (w.index < 0 || w.index >= db.Wanted.Count) continue;
+                if (w.index < s.wanted.Count || w.index >= db.Wanted.Count) continue;
                 while (s.wanted.Count < w.index) s.wanted.Add(new WantedState());
                 s.wanted.Add(new WantedState { active = w.active, terminated = w.terminated, current = Station(w.location) ? w.location : -1,
                                                travelsTo = Station(w.travelsTo) ? w.travelsTo : -1, lastSeen = Station(w.lastSeen) ? w.lastSeen : -1 });
@@ -584,6 +586,13 @@ namespace GoF2Remake.Data
             return new OriginalMission
             {
                 type = m.type, clientName = m.clientName ?? "", targetName = m.targetName ?? "", campaign = false,
+                agent = m.clientStation < 0 ? null : new OriginalAgent
+                {
+                    index = -1, stationName = StationName(db, m.clientStation),
+                    station = m.clientStation, system = db.Stations.Find(x => x.index == m.clientStation)?.system ?? -1,
+                    name = m.clientName ?? "", male = m.clientMale, race = m.clientRace,
+                    imageParts = m.clientPortrait?.Length == 5 ? m.clientPortrait.ToArray() : null,
+                },
                 targetStationName = st?.name ?? "", targetSystemName = st != null ? db.Systems.Find(x => x.index == st.system)?.name ?? "" : "",
                 clientImage = m.clientPortrait != null && m.clientPortrait.Length == 5 ? m.clientPortrait.ToArray() : null,
                 clientRace = m.clientRace, costs = m.costs, bonus = m.promisedBonus >= 0 ? m.promisedBonus : m.bonus, reward = m.reward,

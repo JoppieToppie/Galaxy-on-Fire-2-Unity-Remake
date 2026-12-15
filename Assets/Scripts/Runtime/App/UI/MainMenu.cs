@@ -308,7 +308,7 @@ namespace GoF2Remake.UI
             if (escFrame < 0 || Time.frameCount < escFrame + 2) return;
             bool handled = cancelFrame >= escFrame;
             escFrame = -10;
-            if (handled || screen != MenuState.Menu) return;
+            if (handled || (screen != MenuState.Menu && !legacyTrustPrompt)) return;
             if (ChoicePopup.IsOpen) { ChoicePopup.Close(); return; }
             Back();
         }
@@ -430,7 +430,8 @@ namespace GoF2Remake.UI
         /// <summary>Remake mods: waits on the loading screen in 'view' while the mods that are on load (at most 'limit' s).</summary>
         IEnumerator WaitForMods(ModLoadingView view, float limit)
         {
-            if (!Modding.ModLoading.Busy) yield break;   // (this first check starts every loader)
+            Modding.ModLoading.Preload();
+            if (!Modding.ModLoading.Busy) yield break;
             if (!Modding.ModLoading.HasWork)
             {
                 // Nothing to load (no mods, or only quests): the loaders finish within a frame or two, without the screen.
@@ -649,7 +650,11 @@ namespace GoF2Remake.UI
             root.schedule.Execute(() => MenuKeys.Refresh(menuPrompts));
             SetFocusable(mainButtons, false);
             RefreshUpdateButton();
-            p.schedule.Execute(() => FocusFirst(p)).ExecuteLater(30);
+            p.schedule.Execute(() =>
+            {
+                if (openPanel == p && !dialog.ClassListContains("dialog-backdrop--shown") && identityOverlay?.parent != root)
+                    FocusFirst(p);
+            }).ExecuteLater(30);
             if (name == "campaignPanel") { RefreshNgPlus(true); RefreshModCampaigns(); RefreshChallenge(); }
             if (name == "difficultyPanel") RefreshNewGamePage();   // remake: back from All rules too
             if (name == "modsPanel") modBrowser?.Open();
@@ -663,13 +668,15 @@ namespace GoF2Remake.UI
 
         void HidePanel(VisualElement p)
         {
+            if (p == panels["loadPanel"]) CancelSlotPick();
             p.RemoveFromClassList("panel--visible");
             p.RemoveFromClassList("panel--shown");
         }
 
         void Back()
         {
-            if (screen != MenuState.Menu) return;
+            if (screen != MenuState.Menu && !legacyTrustPrompt) return;
+            if (updateProgressShown && dialogNo == null) return;
             if (dialog.ClassListContains("dialog-backdrop--shown")) { var no = dialogNo; CloseDialog(); no?.Invoke(); return; }
             if (openPanel == null) return;
             // Graphics changes not applied: apply or discard first (MainMenuOptions.AskApplyOptions comes back here).
@@ -685,7 +692,7 @@ namespace GoF2Remake.UI
             if (panels.TryGetValue(Modding.ModBuilder.ProjectsPanel, out var mbp) && openPanel == mbp)
             {
                 if (modProjects != null && modProjects.CancelImport()) return;   // the import list: the projects again
-                modProjects?.Close();
+                if (modProjects?.Close() == false) return;
             }
             if (panels.ContainsKey("modsHubPanel") && (openPanel == panels["modsPanel"] || openPanel == mbp))
             {

@@ -388,7 +388,7 @@ namespace GoF2Remake.Modding
                 if (build.tier > 0 && build.tier <= part.tierMounts.Count) fromParts.AddRange(part.tierMounts[build.tier - 1]);
             }
             var all = new List<WeaponMount>();
-            foreach (int type in new[] { 0, 1, 2, 3, 4, 5 })
+            foreach (int type in new[] { 0, 1, 2, 3, 4, 5, 6, 7, 8 })
             {
                 var own = fromParts.Where(m => m.slotType == type).ToList();
                 all.AddRange(own.Count > 0 ? own : (c.mounts ?? new List<WeaponMount>()).Where(m => m.slotType == type));
@@ -447,7 +447,7 @@ namespace GoF2Remake.Modding
             var c = KitShip(ship);
             var kit = KitOf(c);
             if (kit == null) return db.MountsOf(ship, slotType);
-            var b = build != null ? Normalize(kit, c.kitType, build, DefaultBuild(c, kit)) : DefaultBuild(c, kit);
+            var b = build != null ? Normalize(kit, c.kitType, build, DefaultBuild(c, kit), ship) : DefaultBuild(c, kit);
             return MountsFor(c, kit, b).Where(m => m.slotType == slotType).ToList();
         }
 
@@ -463,7 +463,7 @@ namespace GoF2Remake.Modding
         public static Build RemoteBuild(int ship, string text)
         {
             var kit = CustomizationOf(ship);
-            return kit == null ? null : Normalize(kit, TypeOf(ship), string.IsNullOrEmpty(text) ? null : Build.Parse(text), DefaultBuildOf(ship, kit));
+            return kit == null ? null : Normalize(kit, TypeOf(ship), string.IsNullOrEmpty(text) ? null : Build.Parse(text), DefaultBuildOf(ship, kit), ship);
         }
 
         public static List<WeaponMount> BuildMounts(int ship, int slotType)

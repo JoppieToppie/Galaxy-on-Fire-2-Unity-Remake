@@ -721,10 +721,12 @@ namespace GoF2Remake.Tests
                 Session.ShipIndex = 44;
                 Session.Equipment = Enumerable.Range(0, 16).Select(_ => new ItemStack(64, 1)).ToList();
                 Session.Cargo.Add(new ItemStack(94, 1));
-                Settings.CloakBay = true;
-                Assert.AreEqual(Hangar.Result.Ok, Dis().CanMount(94, out _));
                 Settings.CloakBay = false;
                 Assert.AreEqual(Hangar.Result.NoFreeSlot, Dis().CanMount(94, out _), "the original: a slot like any equipment");
+                Settings.CloakBay = true;
+                Assert.IsTrue(Dis().Mount(94));
+                Assert.AreEqual(1, Hangar.BaySlot(Db, 44, Session.Equipment));
+                Assert.AreEqual(0, Shop.CargoOf(94));
             }
         }
 

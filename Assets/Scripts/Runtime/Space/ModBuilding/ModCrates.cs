@@ -34,6 +34,8 @@ namespace GoF2Remake.Modding
         static readonly List<GLTFast.GltfImport> imports = new List<GLTFast.GltfImport>();
         static GameObject holder;
         static GLTFast.TimeBudgetPerFrameDeferAgent agent;
+        public static int Count { get; private set; }
+        public static int Done { get; private set; }
         static int loadingRevision = -1, loadedRevision = -1, keysRevision = -1;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -41,6 +43,7 @@ namespace GoF2Remake.Modding
         {
             templates.Clear(); extents.Clear(); shipKeys.Clear(); wreckKeys.Clear(); sizes.Clear(); raceExtents.Clear(); imports.Clear();
             burnMaps.Clear(); overchargeKeys.Clear();
+            Count = Done = 0;
             holder = null; agent = null; loadingRevision = loadedRevision = keysRevision = -1;
         }
 
@@ -234,6 +237,9 @@ namespace GoF2Remake.Modding
                 }
             }
             catch (System.Exception e) { Debug.LogException(e); }
+            if (rev != ModManager.Revision) return;
+            Count = files.Count;
+            Done = 0;
             if (files.Count > 0)
             {
                 if (holder == null)
@@ -259,26 +265,36 @@ namespace GoF2Remake.Modding
 
         static async Task LoadOne(int rev, string key, ModInfo mod)
         {
+            GLTFast.GltfImport import = null;
+            GameObject root = null;
             string path = key.Substring(key.IndexOf('|') + 1);
             try
             {
                 var bytes = await Task.Run(() => mod.Source.ReadBytes(path));
                 if (rev != ModManager.Revision || holder == null) return;
                 if (bytes == null) { Warn(mod, $"{ModContent.ShipsFile}: the crate \"{path}\" isn't in the mod (the race's container is used)"); return; }
-                var import = await ModGltf.Load(mod, bytes, agent);
+                import = await ModGltf.Load(mod, bytes, agent);
                 if (import == null) { Warn(mod, $"{path}: not a glTF model glTFast can read"); return; }
-                imports.Add(import);
                 if (rev != ModManager.Revision || holder == null) return;
-                var root = new GameObject($"{mod.Id}:{path}");
+                root = new GameObject($"{mod.Id}:{path}");
                 root.transform.SetParent(holder.transform, false);
-                if (!await ModGltf.InstantiateMain(import, root.transform)) { Object.Destroy(root); Warn(mod, $"{path}: no scene to show"); return; }
-                if (rev != ModManager.Revision || holder == null) { Object.Destroy(root); return; }
+                if (!await ModGltf.InstantiateMain(import, root.transform)) { Warn(mod, $"{path}: no scene to show"); return; }
+                if (rev != ModManager.Revision || holder == null) return;
                 foreach (var c in root.GetComponentsInChildren<Collider>(true)) Object.Destroy(c);
                 if (materials.TryGetValue(key, out var specs)) ApplyMaterials(mod, root, specs, $"{mod.Id}:{path}");
-                templates[key] = root;
                 extents[key] = LargestExtent(root);
+                templates[key] = root;
+                imports.Add(import);
+                import = null;
+                root = null;
             }
             catch (System.Exception e) { Warn(mod, $"{path}: {e.Message}"); }
+            finally
+            {
+                if (rev == ModManager.Revision) Done++;
+                if (root != null) Object.Destroy(root);
+                import?.Dispose();
+            }
         }
 
         /// <summary>An orbit container model's "materials" (like a station model's: ModStations), by mesh / material name.</summary>

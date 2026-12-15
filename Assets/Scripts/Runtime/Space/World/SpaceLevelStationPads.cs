@@ -17,9 +17,22 @@ namespace GoF2Remake.World
         /// <summary>The fixed object name of a station's port: no assembly of that name, so it has no model.</summary>
         public const string StationPortObject = "station_pads";
 
+        NpcShip stationPadPort;
+
+        void RemoveStationPads()
+        {
+            if (stationPadPort == null) return;
+            if (Docking != null && Docking.Target == stationPadPort) Docking.Abort();
+            Traffic?.Ships.Remove(stationPadPort);
+            Navigation?.RemoveDockingTarget(stationPadPort);
+            Destroy(stationPadPort.gameObject);
+            stationPadPort = null;
+        }
+
         /// <summary>The port of 'station''s pads (stations.json "orbit.pads"), none without pads.</summary>
         void SpawnStationPads(int station)
         {
+            RemoveStationPads();
             if (Traffic == null || Modding.ModWorld.StationPads(station).Count == 0) return;
             var st = db.Stations.Find(s => s.index == station);
             int race = db.Systems.Find(s => s.index == Layout.systemIndex)?.raceId ?? 0;
@@ -32,10 +45,12 @@ namespace GoF2Remake.World
                 name = string.Format(Localization.Extra("stationPadsName", "{0}: docking pads"), st?.name ?? ""),
             });
             if (port == null) return;
+            stationPadPort = port;
             port.LocalOnly = true;
+            port.transform.position = SpaceHooks.StationPosition(station);
             port.Target.untargetable = true;
             if (SpaceHooks.PlayerStationRotation?.Invoke(station) is Quaternion turn)
-                port.transform.SetPositionAndRotation(SpaceHooks.StationPosition(station), turn);
+                port.transform.rotation = turn;
         }
     }
 }

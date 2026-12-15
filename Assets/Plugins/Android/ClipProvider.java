@@ -82,20 +82,23 @@ public class ClipProvider extends ContentProvider {
         values.put(MediaStore.Video.Media.MIME_TYPE, "video/mp4");
         values.put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/Galaxy on Fire 2");
         values.put(MediaStore.Video.Media.IS_PENDING, 1);
-        Uri item = resolver.insert(MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values);
-        if (item == null) return "the gallery refused it";
-        try (InputStream in = new FileInputStream(f); OutputStream out = resolver.openOutputStream(item)) {
-            byte[] buffer = new byte[1 << 16];
-            int n;
-            while ((n = in.read(buffer)) > 0) out.write(buffer, 0, n);
+        Uri item = null;
+        try {
+            item = resolver.insert(MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values);
+            if (item == null) return "the gallery refused it";
+            try (InputStream in = new FileInputStream(f); OutputStream out = resolver.openOutputStream(item)) {
+                byte[] buffer = new byte[1 << 16];
+                int n;
+                while ((n = in.read(buffer)) > 0) out.write(buffer, 0, n);
+            }
+            values.clear();
+            values.put(MediaStore.Video.Media.IS_PENDING, 0);
+            if (resolver.update(item, values, null, null) == 0) throw new java.io.IOException("the gallery refused publication");
+            return "";
         } catch (Exception e) {
-            resolver.delete(item, null, null);
+            if (item != null) try { resolver.delete(item, null, null); } catch (Exception ignored) {}
             return e.toString();
         }
-        values.clear();
-        values.put(MediaStore.Video.Media.IS_PENDING, 0);
-        resolver.update(item, values, null, null);
-        return "";
     }
 
     File fileFor(Uri uri) { return find(getContext(), uri.getLastPathSegment()); }

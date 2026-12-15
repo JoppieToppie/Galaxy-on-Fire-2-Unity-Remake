@@ -51,6 +51,7 @@ namespace GoF2Remake.Multiplayer
 
         class Entry
         {
+            public readonly object shipment = new object();
             public List<ItemStack> items;
             public List<int> ships;
             public float made;
@@ -459,7 +460,7 @@ namespace GoF2Remake.Multiplayer
                 back++;
             }
             if (back == 0) return;
-            Session.Credits += price * back;
+            Session.AddCredits((long)price * back);
             NetChat.Notice(string.Format(Localization.Extra("mpSoldOut", "Sold out: another pilot bought the last {0}."), UI.ItemInfo.ItemName(item)));
             Changed?.Invoke(station);
         });
@@ -615,6 +616,7 @@ namespace GoF2Remake.Multiplayer
                 if (!IsRare(r.item) || r.amount <= 0) continue;
                 int at = e.items.FindIndex(x => x.item > r.item);
                 e.items.Insert(at < 0 ? e.items.Count : at, new ItemStack(r.item, r.amount));
+                if (old.resale.TryGetValue(r.item, out int resold)) e.resale[r.item] = Math.Min(resold, r.amount);
             }
             e.rareNext = old.rareNext;
             e.rareDue = old.rareDue;
@@ -1025,13 +1027,15 @@ namespace GoF2Remake.Multiplayer
         }
 
         /// <summary>A dealer ship's reservation: taken from the host's list (false = none left: another pilot has it).</summary>
-        internal static bool HostReserveShip(int station, int ship)
+        internal static bool HostReserveShip(int station, int ship, out object shipment)
         {
+            shipment = null;
             if (Shop.UsesPlayerMarketplace(station)) return false;
             var e = Get(station);
             int row = e.ships.IndexOf(ship);
             if (row < 0) return false;
             e.ships.RemoveAt(row);
+            shipment = e.shipment;
             return true;
         }
 
@@ -1155,15 +1159,13 @@ namespace GoF2Remake.Multiplayer
             return delta;
         }
 
-        /// <summary>A dealer trade at 'station': the row 'removed' becomes 'added' (in place), or goes / comes.</summary>
-        internal static bool HostShip(int station, int removed, int added)
+        /// <summary>A reserved hull has already left the dealer. Only put back a return from this shipment, or a trade-in.</summary>
+        internal static bool HostShip(int station, int added, object returning = null)
         {
-            if (Shop.UsesPlayerMarketplace(station)) return false;
+            if (added < 0 || Shop.UsesPlayerMarketplace(station)) return false;
             var e = Get(station);
-            int row = removed >= 0 ? e.ships.IndexOf(removed) : -1;
-            if (row >= 0 && added >= 0) e.ships[row] = added;
-            else if (row >= 0) e.ships.RemoveAt(row);
-            else if (added >= 0 && e.ships.Count < MaxShips) e.ships.Add(added);
+            if ((returning != null && returning != e.shipment) || e.ships.Count >= MaxShips) return false;
+            e.ships.Add(added);
             return true;
         }
 

@@ -100,7 +100,7 @@ namespace GoF2Remake.Events
 
             /// <summary>Ends the run: its scoreboard, music, respawn points, travel restrictions, waypoint and free for all go
             /// for its players; its questions close.</summary>
-            public void End()
+            public void End(bool switching = false)
             {
                 if (ended) return;
                 ended = true;
@@ -110,9 +110,9 @@ namespace GoF2Remake.Events
                 {
                     foreach (var p in Players())
                     {
-                        EventHost.Send(p.OwnerClientId, NetAdmin.Order.Music, -1, 0, 0, "", "Server");
+                        if (music.Contains(p.OwnerClientId)) EventHost.Send(p.OwnerClientId, NetAdmin.Order.Music, -1, 0, 0, "", "Server");
                         if (eventRespawn) EventHost.Send(p.OwnerClientId, NetAdmin.Order.Respawn, -1, 0, 0, "off", "Server");
-                        if (eventRules) EventHost.Send(p.OwnerClientId, NetAdmin.Order.Rules, 0, 0, 0, "", "Server");
+                        if (rules.ContainsKey(p.OwnerClientId)) EventHost.Send(p.OwnerClientId, NetAdmin.Order.Rules, RemainingRules(p.OwnerClientId), 0, 0, "", "Server");
                         if (eventFlight) EventHost.Send(p.OwnerClientId, NetAdmin.Order.Flight, -1, 0, 0, "", "Server");
                         if (eventWaypoint) EventHost.Send(p.OwnerClientId, NetAdmin.Order.Waypoint, 0, 0, 0, "off", "Server");
                         if (eventWormhole) EventHost.Send(p.OwnerClientId, NetAdmin.Order.Wormhole, 0, 0, 0, "close", "Server");
@@ -129,7 +129,7 @@ namespace GoF2Remake.Events
                 threads.Clear();
                 handlers.Clear();
                 current = null;
-                if (team != null) EventMissions.Ended(team, running, succeeded ? EventMissions.Outcome.Success : failed ? EventMissions.Outcome.Failure : EventMissions.Outcome.Stopped);
+                if (!switching && team != null) EventMissions.Ended(team, missionName ?? running, succeeded ? EventMissions.Outcome.Success : failed ? EventMissions.Outcome.Failure : EventMissions.Outcome.Stopped);
             }
 
             public void SetVar(string name, double value) => vars[name] = value;
@@ -175,7 +175,10 @@ namespace GoF2Remake.Events
                         if (s.depth != 0) continue;
                         switch (s.op)
                         {
-                            case Op.Handler: AddHandler(s, k + 1); break;
+                            case Op.Handler:
+                                try { AddHandler(s, k + 1); }
+                                catch (Exception e) { Debug.LogWarning($"Event {running}: handler at line {s.line}: {e.Message}"); }
+                                break;
                             case Op.Fork: if (threads.Count < MaxThreads) threads.Add(new Thread { pc = k + 1 }); break;
                             case Op.Score: scoreMode = Mode(s.a); break;
                             case Op.Scoreboard: scoreboardOn = s.a == "on"; scoreboardTitle = Fill(s.b ?? ""); break;
@@ -533,7 +536,7 @@ namespace GoF2Remake.Events
                 try { code = System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(sp < 0 ? args : args.Substring(sp + 1).Trim())); }
                 catch (FormatException) { throw new Exception("a Lua step's code can't be read."); }
                 if (string.IsNullOrEmpty(mod)) throw new Exception("a Lua step only runs in an event of a mod (its events/ folder).");
-                if (!Modding.ModScripts.RunCode(mod, code, running, e => Eval(Fill(e)), SetVar, out double? result, out string error)) throw new Exception(error);
+                if (!Modding.ModScripts.RunCode(mod, code, running, e => Eval(Fill(e)), SetVar, out double? result, out string error, mayWait: variable == "-")) throw new Exception(error);
                 if (variable != "-" && result != null) SetVar(variable, result.Value);
             }
 
@@ -552,8 +555,16 @@ namespace GoF2Remake.Events
                 if (answer.Length > 0) Debug.Log($"Server: event {running}: {name}: {answer.Replace('\n', ' ')}");
             }
 
+            void DropBarMission()
+            {
+                if (record?.kind != GraphQuestState.KindMission) return;
+                Session.GraphQuests.Remove(record);
+                record = null;
+            }
+
             void Finish()
             {
+                DropBarMission();
                 Debug.Log($"Server: the event {running} ended");
                 Notify(string.Format(X("mpEventEnded", "The event {0} ended."), running));
                 End();
@@ -561,6 +572,7 @@ namespace GoF2Remake.Events
 
             void Fail(string why)
             {
+                DropBarMission();
                 Debug.LogWarning($"Server: the event {running} stopped: {why}");
                 Notify(string.Format(X("mpEventFailed", "The event {0} stopped: {1}"), running, why));
                 End();

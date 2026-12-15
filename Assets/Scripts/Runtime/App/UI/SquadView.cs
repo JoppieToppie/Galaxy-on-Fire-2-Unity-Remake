@@ -87,7 +87,7 @@ namespace GoF2Remake.UI
             invitePopup = Popup(sheet, Localization.Extra("mpInviteTitle", "Squad invitation"), out inviteText,
                                 Localization.Extra("mpAccept", "Accept"), () => { if (shownInvite != null) NetSquad.Accept(shownInvite); shownInvite = null; },
                                 Localization.Extra("mpDecline", "Decline"), () => { if (shownInvite != null) NetSquad.Decline(shownInvite); shownInvite = null; },
-                                out inviteAccept, out inviteDecline);
+                                out inviteAccept, out inviteDecline, () => shownInvite);
             parent.Add(invitePopup);
 
             // A trade request (NetTradeClient): the same popup.
@@ -98,7 +98,7 @@ namespace GoF2Remake.UI
                                    shownTrade = null;
                                },
                                Localization.Extra("mpDecline", "Decline"), () => { if (shownTrade != null) NetTradeClient.Decline(shownTrade); shownTrade = null; },
-                               out tradeAccept, out tradeDecline);
+                               out tradeAccept, out tradeDecline, () => shownTrade);
             parent.Add(tradePopup);
             BuildCodePlate(parent, sheet);
             Refresh();
@@ -170,7 +170,7 @@ namespace GoF2Remake.UI
         /// the message as running text, and the two answers as the shared button kinds (the yes primary) carrying the
         /// controller's A / B inside them, as a dialog's do.</summary>
         static VisualElement Popup(StyleSheet sheet, string title, out Label text, string yes, System.Action onYes,
-                                   string no, System.Action onNo, out Button yesButton, out Button noButton)
+                                   string no, System.Action onNo, out Button yesButton, out Button noButton, System.Func<object> request)
         {
             var popup = new VisualElement();
             popup.AddToClassList("squad-invite");
@@ -187,8 +187,8 @@ namespace GoF2Remake.UI
             popup.Add(text);
             var row = new VisualElement();
             row.AddToClassList("squad-invite-buttons");
-            yesButton = PopupButton(yes, onYes, true);
-            noButton = PopupButton(no, onNo, false);
+            yesButton = PopupButton(yes, onYes, true, request);
+            noButton = PopupButton(no, onNo, false, request);
             row.Add(yesButton);
             row.Add(noButton);
             popup.Add(row);
@@ -197,9 +197,17 @@ namespace GoF2Remake.UI
 
         /// <summary>One answer: the rework's secondary button, primary for the yes, focusable (the keys and a controller
         /// answer the popup) and with its controller glyph inside it (A only on the focused one, like a dialog's).</summary>
-        static Button PopupButton(string text, System.Action onClick, bool primary)
+        static Button PopupButton(string text, System.Action onClick, bool primary, System.Func<object> request)
         {
-            var b = new Button(onClick) { text = text.UiCaps(), focusable = true };
+            object pressed = null;
+            var b = new Button(() =>
+            {
+                var captured = pressed;
+                pressed = null;
+                if (captured == null || ReferenceEquals(captured, request())) onClick();
+            }) { text = text.UiCaps(), focusable = true };
+            b.RegisterCallback<PointerDownEvent>(_ => pressed = request(), TrickleDown.TrickleDown);
+            b.RegisterCallback<NavigationSubmitEvent>(_ => pressed = null, TrickleDown.TrickleDown);
             b.AddToClassList("gof-button");
             if (primary) b.AddToClassList("gof-button--primary");
             InputGlyph.PadPrompt(b, primary ? PadButton.A : PadButton.B, primary);

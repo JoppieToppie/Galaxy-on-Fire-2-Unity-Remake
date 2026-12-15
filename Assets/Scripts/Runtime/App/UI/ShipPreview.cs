@@ -58,6 +58,7 @@ namespace GoF2Remake.UI
         Transform model;
         RenderTexture rt;
         float yawPx, flingPx, lastX, travel;
+        long lastMoveMs;
         int pointer = -1;
         // Remake (phone GPU cost): the camera is off and renders on demand (RenderNow): when the turn, the ship or the
         // texture changes, the slow auto-spin at most 30 times a second. It drew every frame while the box was open.
@@ -95,6 +96,7 @@ namespace GoF2Remake.UI
             {
                 if (pointer >= 0) return;
                 pointer = e.pointerId;
+                lastMoveMs = e.timestamp;
                 lastX = e.position.x;
                 travel = 0f;
                 flingPx = 0f;
@@ -109,7 +111,8 @@ namespace GoF2Remake.UI
                 travel += Mathf.Abs(dx);
                 // The ship follows the finger: dragging right turns its near side right.
                 yawPx -= dx;
-                flingPx = -dx;
+                flingPx = -dx / Mathf.Max((e.timestamp - lastMoveMs) / FrameMs, 1f / FrameMs);
+                lastMoveMs = e.timestamp;
             });
             Element.RegisterCallback<PointerUpEvent>(e =>
             {

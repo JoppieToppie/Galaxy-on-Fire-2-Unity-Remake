@@ -97,7 +97,11 @@ half3 HullWreckEmission(float3 positionWS, bool noiseBurn = true)
 // a depth pass's world position from its pixel (their varyings carry none)
 float3 HullWreckPixelToWorld(float4 positionCS)
 {
-    return ComputeWorldSpacePosition(positionCS.xy / _ScaledScreenParams.xy, positionCS.z, UNITY_MATRIX_I_VP);
+    float z = positionCS.z;
+#if !UNITY_REVERSED_Z
+    z = lerp(UNITY_NEAR_CLIP_VALUE, 1.0, z);
+#endif
+    return ComputeWorldSpacePosition(positionCS.xy / _ScaledScreenParams.xy, z, UNITY_MATRIX_I_VP);
 }
 
 #endif

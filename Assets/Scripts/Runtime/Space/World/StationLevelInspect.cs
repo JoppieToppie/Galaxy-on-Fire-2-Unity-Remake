@@ -206,6 +206,7 @@ namespace GoF2Remake.World
         }
         void LaunchNow()
         {
+            if (NetSession.SessionGame) GameHooks.ProfileUpload?.Invoke();   // Include equipment changed in the hangar.
             Session.LastDepartureTime = Time.realtimeSinceStartup;   // Status+0x70, for computerTradeGoods
             Session.ArrivedByTravel = false;
             Session.LaunchedFromStation = true;

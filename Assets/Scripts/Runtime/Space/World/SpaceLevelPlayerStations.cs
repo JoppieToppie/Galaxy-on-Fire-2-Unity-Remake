@@ -273,6 +273,11 @@ namespace GoF2Remake.World
             visiblePlayerStationModel = model;
             Layout.stationObject = modelPresent;
             Layout.hasStation = operational;
+            if (!operational || moved || modelChanged)
+            {
+                RemoveStationPads();
+                Traffic?.SetStation(null);
+            }
 
             if ((!modelPresent || moved || modelChanged) && Station != null)
             {
@@ -304,8 +309,10 @@ namespace GoF2Remake.World
             {
                 if (Es2 == null) Es2 = Es2Dock.Attach(Station, orbit, Player, chase);
                 if (!playerStationDockPointsSpawned) SpawnPlayerStationDockPoints(orbit);
+                else if (stationPadPort == null) SpawnStationPads(orbit);
             }
             var station = db.Stations.Find(value => value != null && value.index == orbit);
+            Traffic?.SetStation(operational && Station != null ? Station.transform : null);
             Navigation.StationObject = Station;
             Navigation.RefreshPlayerStation(orbit, operational, ownerName ?? GameNames.Station(station));
         }

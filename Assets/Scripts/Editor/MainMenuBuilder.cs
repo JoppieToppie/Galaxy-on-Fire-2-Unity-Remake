@@ -49,13 +49,13 @@ namespace GoF2Remake.EditorTools
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             BuildImages();
-            MakeSplashScene();   // (the menu scene below replaces it as the open scene)
+            if (!MakeSplashScene()) return;   // (the menu scene below replaces it as the open scene)
             BuildAppIcons();
             BuildFonts();
             var panelSettings = BuildPanelSettings();
             var profile = BuildVolumeProfile();
             SpaceSceneBuilder.BuildBackdropMaterials();   // the backdrop orbit uses the flight level's sky + materials
-            if (!System.IO.File.Exists($"{SkyboxBaker.SpaceSkyDir}/nebula_018.png")) SkyboxBaker.BakeSpaceSkies();
+            if (!SkyboxBaker.SkiesComplete()) SkyboxBaker.BakeSpaceSkies();
             AssetDatabase.ImportAsset(MenuDir, ImportAssetOptions.ImportRecursive | ImportAssetOptions.ForceUpdate);
             BuildScene(panelSettings, profile);
         }
@@ -152,7 +152,7 @@ namespace GoF2Remake.EditorTools
             MakeSplashScene();
         }
 
-        static void MakeSplashScene()
+        static bool MakeSplashScene()
         {
             PlayerSettings.SplashScreen.show = false;
             PlayerSettings.SplashScreen.logos = new PlayerSettings.SplashScreenLogo[0];
@@ -165,9 +165,10 @@ namespace GoF2Remake.EditorTools
             var splash = go.AddComponent<StartupSplash>();
             splash.logos = SplashLogos();
             Directory.CreateDirectory("Assets/Scenes");
-            EditorSceneManager.SaveScene(scene, SplashScenePath);
+            if (!EditorSceneManager.SaveScene(scene, SplashScenePath)) { Debug.LogError($"GoF2: could not save {SplashScenePath}"); return false; }
             AddToBuildSettings(SplashScenePath, 0);
             AssetDatabase.SaveAssets();
+            return true;
         }
 
         static Texture2D[] SplashLogos() => new[]
@@ -545,7 +546,7 @@ namespace GoF2Remake.EditorTools
             es.AddComponent<EventSystem>();
             es.AddComponent<InputSystemUIInputModule>();
 
-            EditorSceneManager.SaveScene(scene, ScenePath);
+            if (!EditorSceneManager.SaveScene(scene, ScenePath)) { Debug.LogError($"GoF2: could not save {ScenePath}"); return; }
             AddToBuildSettings(SplashScenePath, 0);
             AddToBuildSettings(ScenePath, 1);
             AddToBuildSettings(SpaceSceneBuilder.ScenePath, 2);

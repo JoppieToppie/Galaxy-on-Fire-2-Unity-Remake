@@ -160,15 +160,22 @@ namespace GoF2Remake.Tests
         [Test]
         public void EconomyFreightCanOwnCivilianGateArrivals()
         {
+            bool economy = World.Traffic.UseEconomyGateFreight(true, false, true);
+            Assert.IsTrue(economy);
+            Assert.IsTrue(World.Traffic.UseEconomyGateFreight(true, true, false));
+            Assert.IsFalse(World.Traffic.UseEconomyGateFreight(true, false, false));
+            Assert.IsFalse(World.Traffic.UseEconomyGateFreight(false, true, true));
             InFreePlay();
             var sys = TerranSystem();
             int station = Db.Stations.First(s => s.system == sys.index).index;
             for (int n = 0; n < 40; n++)
-                Assert.IsFalse(TrafficPlan.GateArrival(station, sys, Vector3.zero, allowFreighter: false).freighter);
+                Assert.IsFalse(TrafficPlan.GateArrival(station, sys, Vector3.zero, allowFreighter: !economy).freighter);
 
             var civilian = TrafficPlan.GateConvoy(Db, sys, Vector3.zero, Vector3.forward, Vector3.right,
-                capitalAllowed: false, allowCivilian: false);
+                capitalAllowed: false, allowCivilian: !economy);
             Assert.IsEmpty(civilian);
+            Assert.IsNotEmpty(TrafficPlan.GateConvoy(Db, sys, Vector3.zero, Vector3.forward, Vector3.right,
+                capitalAllowed: false, allowCivilian: true));
         }
 
         [Test]

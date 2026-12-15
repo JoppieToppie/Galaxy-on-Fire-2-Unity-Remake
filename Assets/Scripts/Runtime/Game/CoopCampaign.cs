@@ -130,7 +130,7 @@ namespace GoF2Remake.Data
         static int appliedFailSerial = -1;
         /// <summary>A guest: the step it last left through its own success conversation (-1 = none): ahead of a leader still
         /// on it, it waits for the leader rather than being set back (GuestTick).</summary>
-        static int wonLeftFrom = -1;
+        static int wonLeftFrom = -1, wonLeftTo = -1, successFailSerial = -1;
         // The leader's own bookkeeping (in its State).
         static int crewMissions, crewMissionsIndex = -1, failSerial;
         static readonly HashSet<long> missionsCounted = new HashSet<long>();
@@ -147,7 +147,7 @@ namespace GoF2Remake.Data
             successOpen = waitingIndex = -1;
             waitingSince = aheadSince = -1f;
             catchingUp = false;
-            appliedFailSerial = wonLeftFrom = -1;
+            appliedFailSerial = wonLeftFrom = wonLeftTo = successFailSerial = -1;
             crewMissions = 0;
             crewMissionsIndex = -1;
             failSerial = 0;
@@ -246,16 +246,23 @@ namespace GoF2Remake.Data
 
         /// <summary>This game's success conversation of step 'index' opens (in flight from the success pause on): no catch-up
         /// moves the step on under it.</summary>
-        public static void SuccessOpened(int index) { if (Active) successOpen = index; }
+        public static void SuccessOpened(int index) { if (Active) { successOpen = index; successFailSerial = appliedFailSerial; } }
 
         /// <summary>That conversation closed: false when the step moved on under it all the same (the leader's level took the
         /// crew along, CatchUpTo), so its close advances nothing; true outside a session. Closing it advanced a second time,
         /// from the caught-up step, which the leader followed (FollowGuestAdvance): the host skipped step 11 and got step 12's
         /// conversation leaving Kernstal, a player's report 2026-11-04.</summary>
-        public static bool SuccessClosed(int index)
+        public static bool SuccessClosed(int index) => CloseSuccess(index) == SuccessResult.Advance;
+
+        public enum SuccessResult { Advance, Overtaken, Invalidated }
+        public static bool SuccessInvalidated => Guest && successFailSerial >= 0 && successFailSerial != appliedFailSerial;
+
+        public static SuccessResult CloseSuccess(int index)
         {
             successOpen = -1;
-            return !Active || Story.Index == index;
+            if (!Active) return SuccessResult.Advance;
+            if (SuccessInvalidated || Story.Index < index) return SuccessResult.Invalidated;
+            return Story.Index == index ? SuccessResult.Advance : SuccessResult.Overtaken;
         }
 
         /// <summary>A scene starts (Story.ReopenUnshownSuccess): a conversation the last one cut off is gone.</summary>
@@ -276,7 +283,8 @@ namespace GoF2Remake.Data
         {
             if (!Active) return;
             crewWon.RemoveWhere(i => i < to);
-            if (Guest && wasWon && !catchingUp) wonLeftFrom = from;
+            if (Guest && leaderState?.index == to && Story.Index == to) Overwrite(leaderState);
+            if (Guest && wasWon && !catchingUp) { wonLeftFrom = from; wonLeftTo = to; }
             if (Leader || catchingUp || wasWon) return;
             GameHooks.CoopAdvanced?.Invoke(from);
         }
@@ -417,10 +425,12 @@ namespace GoF2Remake.Data
             SetCrewLimit(s.crewLimit);
             KaamoOwned = s.kaamo;
             GrantKaamo();
-            if (appliedFailSerial < 0) appliedFailSerial = s.failSerial;
+            if (appliedFailSerial < 0) { appliedFailSerial = s.failSerial; if (successOpen >= 0) successFailSerial = s.failSerial; }
             if (s.failSerial != appliedFailSerial)
             {
                 appliedFailSerial = s.failSerial;
+                wonLeftFrom = wonLeftTo = -1;
+                if (Story.Index == s.index && Story.Mission != null) Story.Mission.won = false;
                 crewWon.Clear();   // the chain's steps are won again
                 if (Story.Index > s.index) ForceTo(s);   // the failed chain starts again
             }
@@ -446,14 +456,19 @@ namespace GoF2Remake.Data
             // A step this guest left through its own success conversation, the leader still in (or before) its own: the leader
             // follows through it, so the guest waits ahead. Set back after 120 s, it was paid the step and ran its moves again
             // (every 120 s while the leader sat in the hangar or its conversation).
-            if (Story.Index > leaderState.index && leaderState.index == wonLeftFrom && Story.Index == wonLeftFrom + 1) aheadSince = -1f;
+            if (Story.Index > leaderState.index && leaderState.index == wonLeftFrom && Story.Index == wonLeftTo) aheadSince = -1f;
             else if (Story.Index > leaderState.index)
             {
                 if (aheadSince < 0f) aheadSince = Time.unscaledTime;
                 else if (Time.unscaledTime - aheadSince > AheadSeconds) { Debug.Log($"CoopCampaign: step {Story.Index} ahead of the leader's {leaderState.index} too long"); ForceTo(leaderState); }
             }
             else aheadSince = -1f;
-            if (baseline == null || baseline.index != Story.Index) { baseline = Snapshot(); return; }
+            if (baseline == null || baseline.index != Story.Index)
+            {
+                if (Story.Index == leaderState.index) Overwrite(leaderState);
+                else baseline = Snapshot();
+                return;
+            }
             SendProgress();
         }
 
@@ -623,6 +638,12 @@ namespace GoF2Remake.Data
                 if (parked != null && string.IsNullOrEmpty(parked.lentBy)) { parked.ship = s.kitShip; parked.equipment = kit; }
                 else { Session.ShipIndex = s.kitShip; Session.Equipment = kit; }
             }
+        }
+
+        public static void ConvertHostSlot(SaveData save)
+        {
+            if (save?.campaignMission == 13 && save.storyMission?.type == StoryType.FreelanceCount)
+                save.storyMission.value = Story.StepThirteenMissions;
         }
 
         /// <summary>A co-op profile (SaveGame.ApplyProfile): the campaign's world, not the finished one.</summary>

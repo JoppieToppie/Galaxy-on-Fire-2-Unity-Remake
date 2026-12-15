@@ -49,6 +49,7 @@ namespace GoF2Remake.Modding
                 if (!devices.TryGetValue(mod, out var l)) devices[mod] = l = new List<int>();
                 l.Add(ship.index);
             }
+            bool capSet = false;
             foreach (var mod in ModManager.Active)
             {
                 JToken token;
@@ -56,16 +57,27 @@ namespace GoF2Remake.Modding
                 catch (ModJsonException e) { Warn(mod, e.Message); continue; }
                 if (token == null) continue;
                 if (!(token is JObject o)) { Warn(mod, $"{File}: must be an object {{ \"chance\", \"ships\", \"radio\" }}"); continue; }
-                if (ModJson.Get(o, "multipleGroups") is JToken multiple && multiple.Type == JTokenType.Boolean) MultipleGroups = (bool)multiple;
-                if (ModJson.Get(o, "extendContracts") is JToken extend && extend.Type == JTokenType.Boolean) ExtendContracts = (bool)extend;
-                ExtensionPricePercent = Mathf.Clamp(ModJson.Int(o, "extensionPricePercent", ExtensionPricePercent, File), 1, 99);
-                ExtensionSeconds = Mathf.Clamp(ModJson.Int(o, "extensionSeconds", ExtensionSeconds, File), 60, 86400);
-                MinGroupSize = Mathf.Clamp(ModJson.Int(o, "minGroupSize", MinGroupSize, File), 1, 24);
-                MaxGroupSize = Mathf.Clamp(ModJson.Int(o, "maxGroupSize", MaxGroupSize, File), MinGroupSize, 24);
-                MaxTotal = Mathf.Clamp(ModJson.Int(o, "maxTotal", MultipleGroups ? Mathf.Max(12, MaxTotal) : MaxGroupSize, File), MaxGroupSize, 48);
-                var crew = Read(mod, o, devices.TryGetValue(mod, out var own) ? own : new List<int>());
-                if (crew.ships.Count == 0) continue;
-                db.WingmanCrews.Add(crew);
+                try
+                {
+                    bool groups = ModJson.Bool(o, "multipleGroups", MultipleGroups, File);
+                    bool extend = ModJson.Bool(o, "extendContracts", ExtendContracts, File);
+                    int price = Mathf.Clamp(ModJson.Int(o, "extensionPricePercent", ExtensionPricePercent, File), 1, 99);
+                    int seconds = Mathf.Clamp(ModJson.Int(o, "extensionSeconds", ExtensionSeconds, File), 60, 86400);
+                    int min = Mathf.Clamp(ModJson.Int(o, "minGroupSize", MinGroupSize, File), 1, 24);
+                    int max = Mathf.Clamp(ModJson.Int(o, "maxGroupSize", MaxGroupSize, File), min, 24);
+                    int total = Mathf.Clamp(ModJson.Int(o, "maxTotal", capSet ? MaxTotal : groups ? 12 : max, File), max, 48);
+                    var crew = Read(mod, o, devices.TryGetValue(mod, out var own) ? own : new List<int>());
+                    MultipleGroups = groups;
+                    ExtendContracts = extend;
+                    ExtensionPricePercent = price;
+                    ExtensionSeconds = seconds;
+                    MinGroupSize = min;
+                    MaxGroupSize = max;
+                    MaxTotal = total;
+                    capSet |= groups || ModJson.Has(o, "maxTotal");
+                    if (crew.ships.Count > 0) db.WingmanCrews.Add(crew);
+                }
+                catch (ModJsonException e) { Warn(mod, e.Message); }
             }
         }
 

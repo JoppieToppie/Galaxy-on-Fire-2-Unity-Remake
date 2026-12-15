@@ -365,12 +365,17 @@ namespace GoF2Remake.Multiplayer
             // Leaving a server that keeps profiles: the game as it is now goes up first (queued before the disconnect).
             if (manager != null && !manager.IsServer && manager.IsConnectedClient && !closing) NetProfileClient.Upload();
             // A persistent hosted world: the host's own game straight into its profile (no network in between).
-            if (manager != null && manager.IsHost && PersistentHost && worldEntered && !closing) NetProfileClient.SaveHostNow();
+            if (manager != null && manager.IsHost && PersistentHost && worldEntered && !closing)
+            {
+                NetTrade.SettleBeforeSave(manager.LocalClientId);
+                NetProfileClient.SaveHostNow();
+            }
             NetCoop.EndHost();   // the co-op host's game saves no more
             NetAudit.Tick(true);   // the server's shop runs still open, into the log
             NetChat.Clear();
             NetSquad.Clear();
             NetFollow.Clear();
+            NetDistress.ClearTrip();
             NetGunner.Clear();
             NetLead.Clear();
             NetTradeClient.Clear();
@@ -402,6 +407,7 @@ namespace GoF2Remake.Multiplayer
         /// <summary>Closes the session at once (Shutdown, NetDelayedShutdown).</summary>
         public static void ShutdownNow()
         {
+            GoF2Remake.Events.EventRules.ResetSession();
             directConnecting = false;
             joinEpoch++;
             NetDirectSecurity.Stop();
@@ -414,6 +420,7 @@ namespace GoF2Remake.Multiplayer
             manager.OnClientDisconnectCallback -= OnClientDisconnect;
             manager.OnClientStopped -= OnStopped;
             manager.OnServerStopped -= OnServerStopped;
+            if (manager.IsServer) NetWorld.ServerStop();
             if (manager.IsListening) manager.Shutdown();
             // A moment later: Netcode finishes its shutdown at the end of the frame (destroyed at once, its OnDestroy shut the
             // transport down a second time: "DisconnectRemoteClient should only be called on a listening server!").
@@ -454,6 +461,7 @@ namespace GoF2Remake.Multiplayer
             NetCoop.LastSessionWasCoop = false;
             CoopCampaign.Reset();   // nothing of the last co-op session's story
             NetMods.BeginClient();   // no mods until the session's arrive (NetState) or the host picks its own (BeginHost)
+            GoF2Remake.Events.EventRules.ResetSession();
             NetStock.Reset();
             NetArena.Reset();
             NetArenaClient.Reset();

@@ -22,6 +22,17 @@ namespace GoF2Remake.World
             int cm = Session.CampaignMission;
             if (layout.stationIndex == 103 && cm > 0x54 && cm != 0x87) Create(MiningPlant());
             if (layout.stationIndex == 112 && cm >= 0x80 && cm <= 0x91) Create(PlasmaArray(layout, cm));
+            if (layout.stationIndex == 112 && cm > 145)
+            {
+                // A return to Var Lupra after the array was destroyed restores the last pose, without replaying the blast.
+                var array = PlasmaArray(layout, cm);
+                var debris = OrbitBuilder.Spawn(db, "sn_plasma_array_midorian_explosion_anim", OrbitScale.Place(array.position),
+                    OrbitLayout.RotationToUnity(array.rotation), "Array debris", transform);
+                if (debris == null) return;
+                GunRig.StripForFx(debris);
+                OrbitScale.Structure(debris.transform);
+                PartAnimation.HoldAllAtEnd(debris);
+            }
         }
         /// <summary>Level::createStaticObject 0x4a88: the Mining Plant (3210), docking type 1 (the titanium goes in here);
         /// getBoundingVolume 2000.</summary>
@@ -83,13 +94,14 @@ namespace GoF2Remake.World
             if (ship != null && ship.Spec.eventWreck) { ship.DockingType = 0; return; }   // an event's wreck: its "on hacked" does the rest
             int k = ship != null ? ship.Spec.hiddenBlueprint : -1;
             if (k < 0 || k >= TrafficPlan.HiddenBlueprints.Length || (Session.HiddenBlueprintsFound & (1 << k)) != 0) return;
-            Session.HiddenBlueprintsFound |= 1 << k;
             if (Blueprints.IsRestricted(TrafficPlan.HiddenBlueprints[k].blueprint))
             {
+                GameHooks.FlightMessage?.Invoke(Localization.Extra("bpRestricted", "This blueprint is unavailable in this multiplayer session."));
                 ship.DockingType = 0;
                 return;
             }
             Blueprints.Unlock(TrafficPlan.HiddenBlueprints[k].blueprint);
+            Session.HiddenBlueprintsFound |= 1 << k;
             ship.DockingType = 0;
             QueueLine(3156 + k, 0, $"BLUEPRINT_RECOVERED_{k}");
         }
@@ -470,7 +482,12 @@ namespace GoF2Remake.World
             }
             // Radar::draw 0x157c6c: while 143 IntroAtmo plays nothing switches.
             var introAtmo = StoryAssets.Load()?.introAtmo;
-            if (introAtmo != null && music.clip == introAtmo && music.isPlaying) { music.volume = fade * Settings.MusicVolume * GoF2Remake.World.SpaceHooks.SceneMusic; return; }
+            if (introAtmo != null && music.clip == introAtmo && music.isPlaying)
+            {
+                fade = Mathf.Min(1f, fade + dt / 1.5f);
+                music.volume = fade * Settings.MusicVolume * GoF2Remake.World.SpaceHooks.SceneMusic;
+                return;
+            }
             // In the alien orbit, at a Void-attacked station and at campaign 0x10 every fight is 136 Space_Combat_Void.
             bool voidBattle = VoidAttack || (!Session.FreePlay && Session.CampaignMission == 0x10);
             // Radar::draw's category (MusicTracks.Category, which skips the tracks turned off in Options > Sound):

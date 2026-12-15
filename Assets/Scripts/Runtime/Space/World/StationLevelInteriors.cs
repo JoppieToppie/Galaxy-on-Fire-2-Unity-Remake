@@ -474,7 +474,6 @@ namespace GoF2Remake.World
             if (System.Array.IndexOf(slotTaken, false) < 0) return false;
             int slot;
             do slot = Random.Range(0, slotTaken.Length); while (slotTaken[slot]);
-            slotTaken[slot] = true;
             int i = visitors.Count;
             {
                 int race = SpaceHooks.WeightedLoungeRace(db, Layout.stationIndex) ??
@@ -490,6 +489,7 @@ namespace GoF2Remake.World
                 var customVisitor = string.IsNullOrEmpty(silhouette) && Modding.ModRaces.Is(race) ? Modding.ModRaceVisitors.Prefab(race) : null;
                 prefab = customVisitor ?? VisitorPrefab(StationTables.VisitorForSilhouette(silhouette, Modding.ModRaces.Look(race), !agent.male));
                 if (prefab == null) return false;
+                slotTaken[slot] = true;
                 var feet = SlotFeet(slot);
                 var v = new Visitor { feet = feet, agent = agent };
                 v.body = Instantiate(prefab, feet, Quaternion.identity, barRoot).transform;

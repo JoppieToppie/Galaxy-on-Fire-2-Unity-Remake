@@ -134,17 +134,33 @@ namespace GoF2Remake.Flight
                 return free;
             }
 
+            Vector3 Spread()
+            {
+                var dir = Vector3.forward;
+                if (spreadError > 0f)
+                {
+                    // each axis += rnd(int(err)) * 0.01 - err * 0.005, i.e. uniform in [-err/200, err/200)
+                    float e = spreadError;
+                    dir += new Vector3(UnityEngine.Random.Range(0, (int)e) * 0.01f - e * 0.005f,
+                                       UnityEngine.Random.Range(0, (int)e) * 0.01f - e * 0.005f, 0f);
+                }
+                return dir.normalized;
+            }
+
             if (salvoShots > 1)
             {
                 // Remake (mods): salvoShots shots side by side, each sent on its own (multiplayer mirrors them all).
+                int available = 0;
+                foreach (var slot in bullets) if (slot.timer <= FreeLimit) available++;
+                int shots = Mathf.Min(salvoShots, available);
                 int made = 0;
-                for (int i = 0; i < bullets.Length && made < salvoShots; i++)
+                for (int i = 0; i < bullets.Length && made < shots; i++)
                 {
                     if (bullets[i].timer > FreeLimit) continue;
                     ref var c = ref bullets[i];
-                    float side = (made - (salvoShots - 1) * 0.5f) * SalvoSpreadUnits * MetersPerUnit;
+                    float side = (made - (shots - 1) * 0.5f) * SalvoSpreadUnits * MetersPerUnit;
                     c.position = Spawn() + rotation * Vector3.right * side;
-                    c.velocity = Launch(Vector3.forward) * speedUnitsPerMs * MetersPerUnit;
+                    c.velocity = Launch(Spread()) * speedUnitsPerMs * MetersPerUnit;
                     c.up = up;
                     c.timer = lifetimeMs;
                     c.age = 0f;
@@ -157,18 +173,10 @@ namespace GoF2Remake.Flight
                 return free;
             }
 
-            var dir = Vector3.forward;
-            if (spreadError > 0f)
-            {
-                // each axis += rnd(int(err)) * 0.01 - err * 0.005, i.e. uniform in [-err/200, err/200)
-                float e = spreadError;
-                dir += new Vector3(UnityEngine.Random.Range(0, (int)e) * 0.01f - e * 0.005f,
-                                   UnityEngine.Random.Range(0, (int)e) * 0.01f - e * 0.005f, 0f);
-            }
             ref var b = ref bullets[free];
             b.position = Spawn();
             b.velocity = kind == Kind.Mine ? (fwd + up).normalized * MineSpeedUnits * MetersPerUnit
-                                           : Launch(dir.normalized) * speedUnitsPerMs * MetersPerUnit;
+                                           : Launch(Spread()) * speedUnitsPerMs * MetersPerUnit;
             b.up = up;
             b.timer = lifetimeMs;
             b.age = 0f;

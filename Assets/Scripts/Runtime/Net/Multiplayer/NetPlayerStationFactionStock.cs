@@ -42,14 +42,19 @@ namespace GoF2Remake.Multiplayer
                 target.donatedConstructionStock ??= new List<PlayerStationStorage>();
                 foreach (var material in legacy.materials)
                 {
-                    if (material == null || material.amount <= 0) continue;
+                    if (material == null || material.amount <= 0 || !AcceptsConstructionStock(target, material.item)) continue;
+                    long totalStock = 0;
+                    foreach (var stack in target.donatedConstructionStock)
+                        if (stack != null) totalStock += Math.Max(0, stack.amount);
+                    if (totalStock >= MaxStationConstructionUnits) continue;
                     var existing = target.donatedConstructionStock.Find(stack => stack != null && stack.item == material.item);
                     if (existing == null)
                     {
                         existing = new PlayerStationStorage { item = material.item };
                         target.donatedConstructionStock.Add(existing);
                     }
-                    int move = (int)Math.Min(material.amount, Math.Max(0L, (long)int.MaxValue - existing.amount));
+                    int move = (int)Math.Min(material.amount, Math.Min(MaxStationConstructionUnits - totalStock,
+                        Math.Max(0L, (long)int.MaxValue - existing.amount)));
                     existing.amount += move;
                     material.amount -= move;
                 }

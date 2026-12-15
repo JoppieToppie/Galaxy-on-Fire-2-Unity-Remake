@@ -119,7 +119,7 @@ mission = {
         {"type": "spawn", "who": "@r[orbit={st}]", "ship": 15, "count": 2, "race": "terran", "behaviour": "neutral", "name": "Payroll", "at": "60000 4000 200000", "hull": "2 + 0.5 * (players - 1)"},
         {"type": "spawn", "who": "@r[orbit={st}]", "ship": 7, "count": "2 + floor(players / 2)", "race": "terran", "behaviour": "neutral", "name": "Convoy Guard", "at": "64000 6000 196000"},
         {"type": "wait", "seconds": 3},
-        {"type": "shiproute", "ship": "Payroll", "route": "station 60000 4000 200000 / station 0 6000 120000 / station -80000 0 60000", "speed": 0.8, "then": "jump"},
+        {"type": "shiproute", "ship": "Payroll", "route": "station 60000 4000 200000 / station 0 6000 120000 / station -80000 0 60000", "speed": 0.8, "then": "hold"},
         {"type": "shipfollow", "ship": "Convoy Guard", "leader": "ship Payroll", "escort": True, "offset": "0 800 -2500"},
         {"type": "waypoint", "station": ST, "at": "60000 4000 200000"},
         {"type": "objective", "text": o_hit, "station": ST},

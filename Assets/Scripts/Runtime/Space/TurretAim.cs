@@ -95,8 +95,8 @@ namespace GoF2Remake.Flight
             var d = (world - gunNode.position).normalized;
             float x = Vector3.Dot(d, gunNode.right), y = Vector3.Dot(d, gunNode.up), z = Vector3.Dot(d, gunNode.forward);
             LimitHit = false;
-            if (Mathf.Abs(x) > DeadZone || z < 0f) Yaw += (x >= 0f ? 1f : -1f) * yawRatePerMs * dtMs;
-            if (Mathf.Abs(y) > DeadZone) Turn(0f, (y > 0f ? 1f : -1f) * pitchRatePerMs * dtMs);
+            if (Mathf.Abs(x) > DeadZone || z < 0f) Yaw += Mathf.Clamp(Mathf.Atan2(x, z), -yawRatePerMs * dtMs, yawRatePerMs * dtMs);
+            if (Mathf.Abs(y) > DeadZone) Turn(0f, Mathf.Clamp(Mathf.Atan2(y, Mathf.Sqrt(x * x + z * z)), -pitchRatePerMs * dtMs, pitchRatePerMs * dtMs));
             Apply();
             return Mathf.Abs(x) <= DeadZone && Mathf.Abs(y) <= DeadZone && z > 0f;
         }

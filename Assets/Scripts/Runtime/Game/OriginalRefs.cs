@@ -33,24 +33,64 @@ namespace GoF2Remake.Data
         static readonly List<(UnityEngine.Object target, string path, string asset)> beforeScene = new List<(UnityEngine.Object, string, string)>();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { map = null; filled.Clear(); lazy.Clear(); beforeScene.Clear(); hooked = sceneLoaded = false; }
+        static void ResetStatics() { map = null; filled.Clear(); generated.Clear(); lazy.Clear(); beforeScene.Clear(); hooked = sceneLoaded = false; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Hook()
         {
             if (hooked) return;
             hooked = true;
-            SceneManager.sceneLoaded += (scene, _) =>
+            SceneManager.sceneLoaded -= Loaded;
+            SceneManager.sceneLoaded += Loaded;
+            SceneManager.sceneUnloaded -= Unloaded;
+            SceneManager.sceneUnloaded += Unloaded;
+            GameContent.Refreshing -= Detach;
+            GameContent.Refreshing += Detach;
+            GameContent.CachesReset -= Refill;
+            GameContent.CachesReset += Refill;
+            GameContent.Refreshed -= Refreshed;
+            GameContent.Refreshed += Refreshed;
+        }
+
+        static void Refreshed() { map = null; filled.Clear(); }
+
+        // Tables may stay loaded through an HD change. Only replace references we supplied ourselves.
+        static readonly Dictionary<(UnityEngine.Object target, string path), (string asset, object value)> generated = new();
+
+        static void Detach()
+        {
+            foreach (var entry in generated)
+                if (entry.Key.target != null && entry.Value.value != null)
+                    Set(entry.Key.target, entry.Key.path, entry.Value.asset, entry.Value.value);
+        }
+
+        static void Refill()
+        {
+            if (!GameContent.Installed) return;
+            foreach (var entry in new List<(UnityEngine.Object target, string path)>(generated.Keys))
+                if (entry.target != null) Set(entry.target, entry.path, generated[entry].asset);
+        }
+
+        static void Unloaded(Scene scene)
+        {
+            foreach (var key in new List<(UnityEngine.Object target, string path)>(generated.Keys))
+                if (key.target == null) generated.Remove(key);
+            filled.RemoveWhere(target => target == null);
+            foreach (var key in new List<(UnityEngine.Object, string)>(lazy.Keys))
+                if (key.Item1 == null) lazy.Remove(key);
+            beforeScene.RemoveAll(entry => entry.target == null);
+        }
+
+        static void Loaded(Scene scene, LoadSceneMode mode)
+        {
+            // (the test runner's own first scene doesn't count: its Entities World isn't the game's scenes')
+            if (!sceneLoaded && !scene.name.StartsWith("InitTestScene", StringComparison.Ordinal))
             {
-                // (the test runner's own first scene doesn't count: its Entities World isn't the game's scenes')
-                if (!sceneLoaded && !scene.name.StartsWith("InitTestScene", StringComparison.Ordinal))
-                {
-                    sceneLoaded = true;
-                    foreach (var (target, path, asset) in beforeScene) if (target != null) Set(target, path, asset);
-                    beforeScene.Clear();
-                }
-                FillScene(scene);
-            };
+                sceneLoaded = true;
+                foreach (var (target, path, asset) in beforeScene) if (target != null) Set(target, path, asset);
+                beforeScene.Clear();
+            }
+            FillScene(scene);
         }
 
         static Dictionary<string, Dictionary<string, string>> Map
@@ -128,8 +168,7 @@ namespace GoF2Remake.Data
             if (lazy.TryGetValue((target, $"{field}[{i}]"), out var asset))
             {
                 v = Resolve(typeof(T), asset) as T;
-                if (v != null) list[i] = v;
-                lazy.Remove((target, $"{field}[{i}]"));
+                if (v != null) { list[i] = v; lazy.Remove((target, $"{field}[{i}]")); }
             }
             return v;
         }
@@ -192,9 +231,18 @@ namespace GoF2Remake.Data
         static readonly Regex Step = new Regex(@"^([A-Za-z_][A-Za-z0-9_]*)(?:\[(\d+)\])?$");
 
         /// <summary>Sets the field at 'path' ("a[3].b[0]") of 'obj' when it is empty.</summary>
-        static void Set(object obj, string path, string asset)
+        static void Set(UnityEngine.Object obj, string path, string asset, object detach = null)
         {
-            try { SetPath(obj, path.Split('.'), 0, asset); }
+            object ResolveField(Type type)
+            {
+                if (detach != null) return null;
+                var value = Resolve(type, asset);
+                if (Application.isPlaying && (asset.EndsWith(".prefab", StringComparison.OrdinalIgnoreCase)
+                    || asset.StartsWith("Skyboxes/", StringComparison.OrdinalIgnoreCase)))
+                    generated[(obj, path)] = (asset, value);
+                return value;
+            }
+            try { SetPath(obj, path.Split('.'), 0, ResolveField, detach); }
             catch (Exception e) when (e is ArgumentException || e is InvalidCastException || e is IndexOutOfRangeException || e is TargetException)
             {
                 Debug.LogWarning($"OriginalRefs: {path}: {e.Message}");
@@ -202,7 +250,7 @@ namespace GoF2Remake.Data
         }
 
         /// <summary>Returns the (possibly replaced) value of 'obj' after setting below it: a struct comes back changed.</summary>
-        static object SetPath(object obj, string[] steps, int i, string asset)
+        static object SetPath(object obj, string[] steps, int i, Func<Type, object> resolve, object detach)
         {
             var m = Step.Match(steps[i]);
             if (!m.Success || obj == null) return obj;
@@ -217,15 +265,15 @@ namespace GoF2Remake.Data
                 var elemType = f.FieldType.IsArray ? f.FieldType.GetElementType() : f.FieldType.IsGenericType ? f.FieldType.GetGenericArguments()[0] : typeof(object);
                 if (last)
                 {
-                    if (IsEmpty(list[at])) { var v = Resolve(elemType, asset); if (v != null) list[at] = v; }
+                    if (detach != null ? ReferenceEquals(list[at], detach) : IsEmpty(list[at])) list[at] = resolve(elemType);
                 }
-                else list[at] = SetPath(list[at], steps, i + 1, asset);
+                else list[at] = SetPath(list[at], steps, i + 1, resolve, detach);
             }
             else if (last)
             {
-                if (IsEmpty(value)) { var v = Resolve(f.FieldType, asset); if (v != null) f.SetValue(obj, v); }
+                if (detach != null ? ReferenceEquals(value, detach) : IsEmpty(value)) f.SetValue(obj, resolve(f.FieldType));
             }
-            else f.SetValue(obj, SetPath(value, steps, i + 1, asset));
+            else f.SetValue(obj, SetPath(value, steps, i + 1, resolve, detach));
             return obj;
         }
 

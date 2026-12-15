@@ -23,6 +23,7 @@ namespace GoF2Remake.Flight
         static readonly List<Target> spheres = new List<Target>();
         static readonly Stack<List<Target>> pool = new Stack<List<Target>>();
         static int builtFrame = -1;
+        internal static void Invalidate() => builtFrame = -1;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
@@ -49,6 +50,12 @@ namespace GoF2Remake.Flight
         {
             Build(frame);
             return spheres;
+        }
+
+        internal static bool SameCells(Vector3 from, Vector3 to)
+        {
+            foreach (float size in CellSizes) if (Key(from, size) != Key(to, size)) return false;
+            return true;
         }
 
         static void Build(int frame)

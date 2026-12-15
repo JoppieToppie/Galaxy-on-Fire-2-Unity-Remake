@@ -175,7 +175,7 @@ namespace GoF2Remake.Modding
                 var builds = new List<ModShipKits.Build> { ModShipKits.DefaultBuild(c, kit) };
                 string key = ModContent.ShipKey(kv.Key);
                 if (key != null && Session.ShipBuilds.TryGetValue(key, out var text))
-                    builds.Add(ModShipKits.Normalize(kit, c.kitType, ModShipKits.Build.Parse(text), ModShipKits.DefaultBuild(c, kit)));
+                    builds.Add(ModShipKits.Normalize(kit, c.kitType, ModShipKits.Build.Parse(text), ModShipKits.DefaultBuild(c, kit), c.index));
                 foreach (var b in builds)
                 {
                     set.UnionWith(BuildFiles(kit, b));
@@ -219,7 +219,9 @@ namespace GoF2Remake.Modding
                     var icon = ModMaterials.Texture(mod, c.icon, false);
                     if (icon != null) icons[c.index] = icon;
                     if (!kitShips.TryGetValue(c.index, out var info)) continue;
-                    templates[c.index] = Assemble(info.mod, info.ship, info.kit, ModShipKits.DefaultBuild(c, info.kit), c.assembly);
+                    var assembled = Assemble(info.mod, info.ship, info.kit, ModShipKits.DefaultBuild(c, info.kit), c.assembly);
+                    if (assembled == null) continue;
+                    templates[c.index] = assembled;
                     names[c.index] = c.name;
                 }
                 catch (System.Exception e) { Warn(mod, $"ships.json: \"{c.name}\": {e.Message}"); Debug.LogException(e); }
@@ -288,9 +290,8 @@ namespace GoF2Remake.Modding
                 if (rev != ModManager.Revision || bytes == null) return;
                 var import = await ModGltf.Load(mod, bytes, agent);
                 if (import == null) { Warn(mod, $"{path}: could not load cockpit model"); return; }
-                var scene = await InstantiateForRevision(rev, import, holder != null ? holder.transform : null, "Cockpit interior", mod, path);
+                var scene = await InstantiateForRevision(rev, import, holder != null ? holder.transform : null, "Cockpit interior", mod, path, requireMesh: true);
                 if (scene == null || rev != ModManager.Revision) return;
-                if (ModGltf.HasNoMeshes(scene)) { Warn(mod, $"{path}: cockpit model has no meshes"); Object.Destroy(scene); return; }
                 foreach (var renderer in scene.GetComponentsInChildren<Renderer>(true))
                 {
                     renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -305,7 +306,8 @@ namespace GoF2Remake.Modding
         // Keep the import local until instantiation finishes. A newer load can release
         // the published imports while this call is awaiting glTFast.
         static async Task<GameObject> InstantiateForRevision(int rev, GLTFast.GltfImport import,
-            Transform parent, string name, ModInfo mod, string file)
+            Transform parent, string name, ModInfo mod, string file,
+            List<(GLTFast.GltfImport import, GameObject scene)> pending = null, bool requireMesh = false)
         {
             GameObject scene = null;
             bool published = false;
@@ -321,7 +323,13 @@ namespace GoF2Remake.Modding
                     Warn(mod, $"{file}: no scene to show");
                     return null;
                 }
-                imports.Add(import);
+                if (requireMesh && ModGltf.HasNoMeshes(scene))
+                {
+                    Warn(mod, $"{file}: model has no meshes");
+                    return null;
+                }
+                if (pending != null) pending.Add((import, scene));
+                else imports.Add(import);
                 published = true;
                 return scene;
             }
@@ -337,7 +345,8 @@ namespace GoF2Remake.Modding
 
         /// <summary>A ship's add parts (ships.json "addParts": its lights and engine glows beside the hull) as glTF scenes
         /// under 'parent', the ones that load; a part that doesn't is a warning and left out.</summary>
-        static async Task<List<(CustomAddPart spec, GameObject scene)>> LoadAddParts(int rev, ModInfo mod, CustomShipData c, Transform parent)
+        static async Task<List<(CustomAddPart spec, GameObject scene)>> LoadAddParts(int rev, ModInfo mod, CustomShipData c, Transform parent,
+            List<(GLTFast.GltfImport import, GameObject scene)> pending)
         {
             var parts = new List<(CustomAddPart, GameObject)>();
             if (c.addParts == null) return parts;
@@ -348,7 +357,7 @@ namespace GoF2Remake.Modding
                 if (bytes == null || rev != ModManager.Revision || parent == null) continue;
                 var import = await ModGltf.Load(mod, bytes, agent);
                 if (import == null) { Warn(mod, $"{p.model}: not a glTF model glTFast can read"); continue; }
-                var scene = await InstantiateForRevision(rev, import, parent, "scene", mod, p.model);
+                var scene = await InstantiateForRevision(rev, import, parent, "scene", mod, p.model, pending, requireMesh: true);
                 if (scene == null) continue;
                 parts.Add((p, scene));
             }
@@ -362,6 +371,8 @@ namespace GoF2Remake.Modding
             var slots = ShipSlots;
             try { await slots.WaitAsync(loadCancellation?.Token ?? default); }
             catch (System.OperationCanceledException) { return; }
+            // Retain ownership until the complete ship, including its additive parts, is accepted.
+            var pending = new List<(GLTFast.GltfImport import, GameObject scene)>();
             string label = c.name;
             if (rev == ModManager.Revision) current.Add(label);
             int counted = 0;
@@ -386,14 +397,20 @@ namespace GoF2Remake.Modding
                 var import = await ModGltf.Load(mod, bytes, agent);
                 bytes = null;
                 if (import == null) { Warn(mod, $"{c.model}: not a glTF model glTFast can read"); return; }
-                var scene = await InstantiateForRevision(rev, import, holder != null ? holder.transform : null, "scene", mod, c.model);
+                var scene = await InstantiateForRevision(rev, import, holder != null ? holder.transform : null, "scene", mod, c.model, pending);
                 if (scene == null) return;
                 if (rev != ModManager.Revision || holder == null) return;
-                if (ModGltf.HasNoMeshes(scene)) Warn(mod, $"{c.model}: the model has no meshes to show");   // #134: an empty turntable said nothing
-                var addParts = await LoadAddParts(rev, mod, c, holder != null ? holder.transform : null);
+                var addParts = await LoadAddParts(rev, mod, c, holder.transform, pending);
                 if (rev != ModManager.Revision || holder == null) return;
+                if (ModGltf.HasNoMeshes(scene) && addParts.Count == 0)
+                {
+                    Warn(mod, $"{c.model}: the model has no meshes to show");
+                    return;
+                }
                 var template = ModShipBuilder.Build(c, mod, scene, addParts: addParts);
                 template.transform.SetParent(holder.transform, false);
+                foreach (var part in pending) imports.Add(part.import);
+                pending.Clear();
                 templates[c.index] = template;
                 names[c.index] = c.name;
                 Debug.Log($"Mods: {mod.Id}: ship {c.index} \"{c.name}\" built from {c.model}");
@@ -402,6 +419,11 @@ namespace GoF2Remake.Modding
             catch (System.Exception) { }   // a load the mods changed under (ModManager.Scan closes the old archives): a newer one runs
             finally
             {
+                foreach (var item in pending)
+                {
+                    if (item.scene != null) Object.Destroy(item.scene);
+                    item.import.Dispose();
+                }
                 if (rev == ModManager.Revision)
                 {
                     stepsDone += StepsPerShip - counted;   // the steps a failed ship skipped
@@ -616,6 +638,12 @@ namespace GoF2Remake.Modding
                 Add(part.model, offset);
                 if (build.tier > 0 && build.tier <= part.tiers.Count) Add(part.tiers[build.tier - 1], offset);
             }
+            if (ModGltf.HasNoMeshes(scene))
+            {
+                Warn(mod, $"{name}: the kit has no meshes to show");
+                Object.Destroy(scene);
+                return null;
+            }
             // The build's mounts (its parts' exhausts carry the engine glow) and colours (ModShipKits colour slots: the engine
             // glow through the ship data, the rest on the materials).
             var data = JsonUtility.FromJson<CustomShipData>(JsonUtility.ToJson(c));
@@ -634,10 +662,18 @@ namespace GoF2Remake.Modding
             var template = ModShipBuilder.Build(data, mod, scene, kit.scale, kit.yaw, kit.materials.Exists(m => m != null && m.flame));
             template.name = name;
             template.transform.SetParent(holder.transform, false);
-            ApplySkin(template, kit, skin);
-            ApplyLivery(template, kit, build);   // (before the colours: a "livery" colour slot recolours it)
-            ApplyDecals(template, kit, build);   // (the decal colours too)
+            var intermediate = new HashSet<Material>();
+            ApplySkin(template, kit, skin, intermediate);
+            ApplyLivery(template, kit, build, intermediate);   // (before the colours: a "livery" colour slot recolours it)
+            ApplyDecals(template, kit, build, intermediate);   // (the decal colours too)
             ApplyColors(template, kit, build);
+            // These copies have never been published. Live ships can still share the final ones.
+            if (intermediate.Count > 0)
+            {
+                foreach (var renderer in template.GetComponentsInChildren<Renderer>(true))
+                    intermediate.ExceptWith(renderer.sharedMaterials);
+                foreach (var unused in intermediate) Object.Destroy(unused);
+            }
             DamageEmbers.Add(template, kit.materials.Where(m => m != null && (!string.IsNullOrEmpty(m.damageEmission) || !string.IsNullOrEmpty(m.damageDetail)) && !string.IsNullOrEmpty(m.material)).Select(m => m.material));
             EngineMaterialGlow.Add(template, kit.materials.Where(m => m != null && m.engine && !string.IsNullOrEmpty(m.material)).Select(m => m.material),
                 kit.materials.Where(m => m != null && m.boost && !string.IsNullOrEmpty(m.material)).Select(m => m.material),
@@ -658,7 +694,7 @@ namespace GoF2Remake.Modding
         /// (URP Lit's layout: R metallic, A smoothness), specularGlossiness = _SpecGlossMap (a material in URP's specular setup:
         /// RGB specular, A smoothness), normal = _BumpMap, color = _BaseColor; each texture keeps the
         /// material's tiling. A texture that doesn't load keeps the model's own.</summary>
-        static void ApplySkin(GameObject root, ModShipKits.Kit kit, ModShipKits.Skin skin)
+        static void ApplySkin(GameObject root, ModShipKits.Kit kit, ModShipKits.Skin skin, HashSet<Material> intermediate = null)
         {
             if (skin == null || skin.materials.Count == 0) return;
             var copies = new Dictionary<Material, Material>();
@@ -703,6 +739,7 @@ namespace GoF2Remake.Modding
                         if (copy.HasProperty("_Smoothness")) copy.SetFloat("_Smoothness", 1f);
                     }
                     if (Tex(spec.normal, true, true) is Texture2D nm) copy.SetTexture("_BumpMap", nm);   // the templates keep their map keywords
+                    intermediate?.Add(copy);
                     copies[m] = copy;
                     mats[i] = copy;
                     changed = true;
@@ -789,7 +826,7 @@ namespace GoF2Remake.Modding
         /// <summary>A build's livery (ModShipKits.Kit.LiveryOf) onto copies of the kit's "livery" materials: GoF2/Hull's
         /// _Livery* properties (HullForwardPass.hlsl), the projection over the ship's largest half-extent in the parts' object
         /// space (EVERSPACE 2's ShipExtent, the ship's bounding box; the parts share one origin).</summary>
-        static void ApplyLivery(GameObject root, ModShipKits.Kit kit, ModShipKits.Build build)
+        static void ApplyLivery(GameObject root, ModShipKits.Kit kit, ModShipKits.Build build, HashSet<Material> intermediate)
         {
             var livery = kit.LiveryOf(build);
             var names = kit.materials.Where(m => m != null && m.livery && !string.IsNullOrEmpty(m.material)).Select(m => m.material.ToLowerInvariant()).ToList();
@@ -832,6 +869,7 @@ namespace GoF2Remake.Modding
                     copy.SetVector("_LiveryForward", kit.liveryForward);
                     copy.SetVector("_LiveryRight", kit.liveryRight);
                     copy.SetVector("_LiveryUp", kit.liveryUp);
+                    intermediate?.Add(copy);
                     copies[m] = copy;
                     mats[i] = copy;
                     changed = true;
@@ -847,7 +885,7 @@ namespace GoF2Remake.Modding
         /// <summary>A build's decal (ModShipKits.Kit.DecalOf) onto copies of the kit's "decal" materials: its insignia or
         /// type mask as the base map in GoF2/Hull's decal mode (_DecalParams.x; the colours from the "decal1..3" colour slots,
         /// ApplyColors). No decal: the decal faces drawn by none of GoF2/Hull's passes (HullPasses).</summary>
-        static void ApplyDecals(GameObject root, ModShipKits.Kit kit, ModShipKits.Build build)
+        static void ApplyDecals(GameObject root, ModShipKits.Kit kit, ModShipKits.Build build, HashSet<Material> intermediate)
         {
             var specs = kit.materials.Where(m => m != null && !string.IsNullOrEmpty(m.decal) && !string.IsNullOrEmpty(m.material)).ToList();
             if (specs.Count == 0) return;
@@ -885,6 +923,7 @@ namespace GoF2Remake.Modding
                         copy.SetVector("_DecalParams", new Vector4(1f, 1f, 0f, 0f));
                         foreach (var pass in HullPasses) copy.SetShaderPassEnabled(pass, false);
                     }
+                    intermediate?.Add(copy);
                     copies[m] = copy;
                     mats[i] = copy;
                     changed = true;
@@ -936,11 +975,12 @@ namespace GoF2Remake.Modding
                 int s = ShipOf(assembly);
                 if (loadedRevision == ModManager.Revision && holder != null && kitShips.TryGetValue(s, out var info)
                     && EnsureBuild(s, ModShipKits.Normalize(info.kit, info.ship.kitType, ModShipKits.Build.Parse(assembly.Substring(hash + 1)),
-                                                            ModShipKits.DefaultBuild(info.ship, info.kit))))
+                                                            ModShipKits.DefaultBuild(info.ship, info.kit), s)))
                 {
                     var build = ModShipKits.Normalize(info.kit, info.ship.kitType, ModShipKits.Build.Parse(assembly.Substring(hash + 1)),
-                                                      ModShipKits.DefaultBuild(info.ship, info.kit));
+                                                      ModShipKits.DefaultBuild(info.ship, info.kit), s);
                     var made = Assemble(info.mod, info.ship, info.kit, build, assembly);
+                    if (made == null) return Template(assembly.Substring(0, hash));
                     variants[assembly] = made;
                     variantOrder.Enqueue(assembly);
                     while (variantOrder.Count > VariantCap)

@@ -36,7 +36,7 @@ namespace GoF2Remake.Events
                 return stray;
             }
             string kind = "event";
-            bool titled = false, sawStep = false;
+            bool titled = false, sawStep = false, kindGiven = false;
             int commands = 0;
             var lines = (script ?? "").Replace("\r", "").Split('\n');
             for (int n = 0; n < lines.Length; n++)
@@ -81,7 +81,18 @@ namespace GoF2Remake.Events
                         switch (key)
                         {
                             case "title": o["title"] = v; titled = true; break;
-                            case "kind": kind = v.ToLowerInvariant() == "quest" ? "quest" : v.ToLowerInvariant() == "mission" ? "mission" : "event"; break;
+                            case "kind":
+                                kind = v.ToLowerInvariant();
+                                kindGiven = kind is "event" or "mission" or "quest" or "encounter";
+                                if (!kindGiven) kind = "event";
+                                break;
+                            case "where": o["where"] = v.ToLowerInvariant(); break;
+                            case "contact": o["contact"] = v; break;
+                            case "weight": case "replevel": case "repgain": case "difficulty":
+                                if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out int number))
+                                    o[key == "replevel" ? "repLevel" : key == "repgain" ? "repGain" : key] = number;
+                                else notes.Add($"Line {n + 1}: invalid {key} value, left out.");
+                                break;
                             case "starts": o["startsWhen"] = v; break;
                             case "once": o["once"] = true; break;
                             case "repeat":
@@ -116,8 +127,11 @@ namespace GoF2Remake.Events
                     case "set":
                     {
                         int eq = rest.IndexOf('=');
-                        string name = eq > 0 ? rest.Substring(0, eq).Trim() : "", value = eq > 0 ? rest.Substring(eq + 1).Trim() : "";
-                        if (!sawStep && open.Count == 0 && IsName(name) && !name.StartsWith("_"))
+                        if (eq <= 0 || (eq + 1 < rest.Length && rest[eq + 1] == '=')) eq = rest.IndexOf(' ');
+                        if (eq <= 0) { Command(); break; }
+                        string name = rest.Substring(0, eq).Trim(), value = rest.Substring(eq + 1).Trim();
+                        if (!IsName(name) || value.Length == 0) { Command(); break; }
+                        if (marker == null && !sawStep && open.Count == 0 && !name.StartsWith("_"))
                             variables.Add(new JObject { ["name"] = name, ["value"] = value });
                         else Add(new JObject { ["type"] = "set", ["variable"] = name, ["value"] = value });
                         break;
@@ -159,7 +173,7 @@ namespace GoF2Remake.Events
                     case "every": Push(new JObject { ["type"] = "every", ["seconds"] = NumOrText(rest) }, "every", "steps"); break;
                     case "on":
                     {
-                        var w = rest.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+                        var w = Words(rest).ToArray();
                         var st = new JObject { ["type"] = "on", ["trigger"] = w.Length > 0 ? w[0].ToLowerInvariant() : "died" };
                         if (w.Length > 0 && w[0].ToLowerInvariant() == "near" && w.Length >= 6)
                         {
@@ -178,8 +192,14 @@ namespace GoF2Remake.Events
                         if (bar < 0) { Command(); break; }
                         var head = rest.Substring(0, bar).Trim();
                         var parts = rest.Substring(bar + 1).Split('|').Select(x => x.Trim()).ToList();
-                        int last = head.LastIndexOf(' ');
-                        string who = last > 0 ? head.Substring(0, last).Trim() : "@a", secs = last > 0 ? head.Substring(last + 1) : head;
+                        if (!SplitWho(head, out string who, out string secs)) { Command(); break; }
+                        if (!head.StartsWith("@"))
+                        {
+                            int space = head.IndexOf(' ');
+                            if (space < 1) { Command(); break; }
+                            who = head.Substring(0, space);
+                            secs = head.Substring(space + 1).Trim();
+                        }
                         var st = new JObject { ["type"] = word, ["seconds"] = NumOrText(secs) };
                         if (who != "@a") st["who"] = who;
                         string q = parts.Count > 0 ? parts[0] : "";
@@ -199,8 +219,8 @@ namespace GoF2Remake.Events
                         { notes.Add($"Line {n + 1}: \"{line}\" outside its question, left out."); break; }
                         var q = open.Peek().step;
                         JArray list;
-                        if (k == 0) { list = new JArray(); q["none"] = list; }
-                        else if (q["answers"] is JArray answers && k <= answers.Count) { list = new JArray(); answers[k - 1]["steps"] = list; }
+                        if (k == 0 && open.Peek().kind == "vote") { list = new JArray(); q["none"] = list; }
+                        else if (q["answers"] is JArray answers && k >= 1 && k <= answers.Count) { list = new JArray(); answers[k - 1]["steps"] = list; }
                         else { notes.Add($"Line {n + 1}: no answer {k}, left out."); break; }
                         open.Push((list, word, q));
                         break;
@@ -210,6 +230,8 @@ namespace GoF2Remake.Events
                         else notes.Add($"Line {n + 1}: an end without its block, left out.");
                         break;
                     case "objective":
+                        if (n + 1 >= lines.Length || !lines[n + 1].TrimStart().TrimStart('/').StartsWith("target ", StringComparison.OrdinalIgnoreCase))
+                        { Command(); break; }
                         Add(new JObject { ["type"] = "objective", ["text"] = rest.Replace("\\n", "\n") });
                         break;
                     case "target":
@@ -255,22 +277,30 @@ namespace GoF2Remake.Events
                     case "score": Add(new JObject { ["type"] = "score", ["mode"] = rest }); break;
                     case "winner": Add(new JObject { ["type"] = "winner", ["mode"] = rest }); break;
                     case "scoreboard":
-                        Add(rest.StartsWith("on") ? new JObject { ["type"] = "scoreboard", ["show"] = true, ["title"] = rest.Substring(2).Trim() } : new JObject { ["type"] = "scoreboard", ["show"] = false });
+                    {
+                        int space = rest.IndexOf(' ');
+                        string mode = (space < 0 ? rest : rest.Substring(0, space)).ToLowerInvariant();
+                        if (mode != "on" && mode != "off") { Command(); break; }
+                        var st = new JObject { ["type"] = "scoreboard", ["show"] = mode == "on" };
+                        if (space >= 0) st["title"] = rest.Substring(space + 1).Trim();
+                        Add(st);
                         break;
+                    }
                     case "pvp": Add(new JObject { ["type"] = "pvp", ["on"] = rest.Trim().ToLowerInvariant() == "on" }); break;
                     case "dialog":
                     {
                         if (!SplitWho(rest, out string who, out string body) || body.Split('|').Any(x => x.Trim().StartsWith("reward", StringComparison.OrdinalIgnoreCase))) { Command(); break; }
                         var pages = new JArray();
-                        string last = "player";
+                        string last = null;
+                        var faces = new Dictionary<string, string>();
                         bool ok = true;
                         foreach (var part in body.Split('|'))
                         {
                             string p = part.Trim();
-                            int colon = p.IndexOf(" : ", StringComparison.Ordinal);
+                            int colon = Multiplayer.NetAdmin.SplitSpeaker(p, faces, out _);
                             var page = new JObject();
-                            if (colon > 0) { last = p.Substring(0, colon).Trim(); p = p.Substring(colon + 3).Trim(); }
-                            else if (p.StartsWith(": ")) p = p.Substring(2);
+                            if (colon > 0) { last = p.Substring(0, colon).Trim(); p = p.Substring(colon + 1).Trim(); }
+                            else if (last == null || p.Contains(":")) { ok = false; break; }
                             var vm = Regex.Match(p, @"\s*\[voice ([^\]\s]+)\]");
                             if (vm.Success) { page["voice"] = vm.Groups[1].Value; p = p.Remove(vm.Index, vm.Length).Trim(); }
                             if (p.Length == 0) { ok = false; break; }
@@ -335,7 +365,7 @@ namespace GoF2Remake.Events
             }
             if (open.Count > 0) notes.Add("A block had no end: it was closed at the end.");
             if (!titled && kind != "event") o["title"] = fallbackTitle;
-            if (kind == "event" && titled) kind = "mission";   // an old graph with a Mission title is a bar mission (EventRunner.Info)
+            if (!kindGiven && kind == "event" && titled) kind = "mission";   // an old graph with a Mission title is a bar mission (EventRunner.Info)
             o["kind"] = kind;
             if (variables.Count > 0) o["variables"] = variables;
             // A quest's script ends with "complete" by itself: not a step of its own. One that ends without it doesn't complete
@@ -367,6 +397,22 @@ namespace GoF2Remake.Events
             if (cur.Length > 0) words.Add(cur.ToString());
             return words;
         }
+        static IEnumerable<string> RewardParts(string text)
+        {
+            int start = 0, depth = 0;
+            for (int i = 0; i < text.Length; i++)
+            {
+                if (text[i] == '{') depth++;
+                else if (text[i] == '}') depth--;
+                else if (text[i] == '+' && depth == 0)
+                {
+                    yield return text.Substring(start, i - start);
+                    start = i + 1;
+                }
+            }
+            yield return text.Substring(start);
+        }
+
         static bool IsNumberOrExpr(string w) => double.TryParse(w, NumberStyles.Float, CultureInfo.InvariantCulture, out _) || w.StartsWith("{") && w.EndsWith("}");
         /// <summary>A command line the builder has a step for, as that step (null: it stays a Command step). Only the forms the
         /// step writes back the same way.</summary>
@@ -487,11 +533,15 @@ namespace GoF2Remake.Events
                     var st = St("reward");
                     if (bar >= 0) st["title"] = body.Substring(bar + 1).Trim();
                     var items = new JArray();
-                    foreach (var part in (bar < 0 ? body : body.Substring(0, bar)).Split('+').Select(x => x.Trim()).Where(x => x.Length > 0))
+                    foreach (var part in RewardParts(bar < 0 ? body : body.Substring(0, bar)).Select(x => x.Trim()).Where(x => x.Length > 0))
                     {
                         if (IsNumberOrExpr(part)) { if (st["credits"] != null) return null; st["credits"] = NumOrText(part); continue; }
-                        var m = Regex.Match(part, @"^(.+?)\s+(\d+)$");
-                        if (m.Success) items.Add(new JObject { ["item"] = RefToken(m.Groups[1].Value.Trim()), ["amount"] = int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture) });
+                        var m = Regex.Match(part, @"^(.+?)\s+([0-9]+)$");
+                        if (m.Success)
+                        {
+                            if (!int.TryParse(m.Groups[2].Value, NumberStyles.None, CultureInfo.InvariantCulture, out int amount)) return null;
+                            items.Add(new JObject { ["item"] = RefToken(m.Groups[1].Value.Trim()), ["amount"] = amount });
+                        }
                         else items.Add(new JObject { ["item"] = RefToken(part), ["amount"] = 1 });
                     }
                     if (items.Count > 0) st["items"] = items;
@@ -506,6 +556,8 @@ namespace GoF2Remake.Events
                     if (at >= 1 && at == w.Count - 4 && w.Skip(at + 1).All(IsNumberOrExpr)) { st["at"] = string.Join(" ", w.Skip(at + 1)); end = at; }
                     int named = w.IndexOf("named");
                     if (named >= 1 && named < end) { st["name"] = string.Join(" ", w.Skip(named + 1).Take(end - named - 1)); end = named; }
+                    foreach (string f in new[] { "guns", "hull" })
+                        if (end >= 3 && w[end - 2] == f && IsNumberOrExpr(w[end - 1])) { st[f] = NumOrText(w[end - 1]); end -= 2; }
                     if (end == 2 && w[0] == "type")
                     {
                         // spawn type <key> [named ...] [at x y z] (QuestSteps "spawntype")
@@ -513,8 +565,6 @@ namespace GoF2Remake.Events
                         st["npc"] = w[1];
                         return st;
                     }
-                    foreach (string f in new[] { "guns", "hull" })
-                        if (end >= 3 && w[end - 2] == f && IsNumberOrExpr(w[end - 1])) { st[f] = NumOrText(w[end - 1]); end -= 2; }
                     int tur = w.IndexOf("turrets");
                     if (tur >= 1 && tur == end - 2) { st["turrets"] = w[tur + 1]; end = tur; }
                     if (end >= 2 && BehaviourWords.Contains(w[end - 1])) { st["behaviour"] = w[end - 1]; end--; }
@@ -557,7 +607,7 @@ namespace GoF2Remake.Events
             return body.Length > 0;
         }
         static JToken NumOrText(string s) =>
-            double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out double d) ? (Math.Abs(d - Math.Round(d)) < 1e-9 ? (JToken)(long)Math.Round(d) : d) : s.Trim('{', '}');
+            double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out double d) ? (d == Math.Truncate(d) && d >= long.MinValue && d < 9223372036854775808d ? (JToken)(long)d : d) : s.Trim('{', '}');
         static JToken RefToken(string s) => int.TryParse(s, out int i) ? (JToken)i : s;
     }
 }

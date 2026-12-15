@@ -25,10 +25,32 @@ namespace GoF2Remake.EditorTools
             if (report.summary.result == BuildResult.Failed || report.summary.result == BuildResult.Cancelled) return;
             string folder = Path.GetDirectoryName(report.summary.outputPath);
             if (string.IsNullOrEmpty(folder)) return;
+            ReplaceDlss(folder);
             CopyPictureFilters(report.summary.outputPath);
             CopyXess(report.summary.outputPath);
             CopyFsrFrameGeneration(report.summary.outputPath);
             CopyNeural(report.summary.outputPath);
+            CheckFramePlugins(report.summary.outputPath);
+        }
+
+        // Inspect the packaged files without loading a Windows plugin into the build editor (which may be on Linux).
+        static void CheckFramePlugins(string exe)
+        {
+            string plugins = Path.Combine(Path.GetDirectoryName(exe), Path.GetFileNameWithoutExtension(exe) + "_Data", "Plugins", "x86_64");
+            void Check(string file, string symbol)
+            {
+                string path = Path.Combine(plugins, file);
+                if (!File.Exists(path)) return;   // optional
+                if (!System.Text.Encoding.ASCII.GetString(File.ReadAllBytes(path)).Contains(symbol + "\0"))
+                    UnityEngine.Debug.LogWarning($"{file} lacks {symbol}. Rebuild and stage the Windows plugin before release.");
+            }
+            Check("gof2_fsr.dll", "Gof2Fsr_Retiring");
+            Check("gof2_xess.dll", "Gof2Xess_Retiring");
+            Check("gof2_streamline.dll", "Gof2Sl_CheckedSleep");
+        }
+
+        static void ReplaceDlss(string folder)
+        {
             string built = Path.Combine(folder, "nvngx_dlss.dll");
             if (!File.Exists(Source) || !File.Exists(built)) return;
             Version ours = VersionOf(Source), theirs = VersionOf(built);

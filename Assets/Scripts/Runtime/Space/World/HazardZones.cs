@@ -23,6 +23,7 @@ namespace GoF2Remake.World
         float heatTickMs, radiationMs, frostMs, corrodedMs, corrosionTickMs, corrosionDamage, damageTickMs;
         int inside = -1;
         System.Func<bool> corroded;
+        readonly System.Collections.Generic.List<Material> owned = new();
         Material[] overlays = new Material[0];
         Renderer[] overlayViews = new Renderer[0];
         UnityEngine.Rendering.Volume heatBloom;
@@ -38,7 +39,7 @@ namespace GoF2Remake.World
             if (spec?.hazards != null) h.zones = spec.hazards.ToArray();
             var looks = new GameObject("Hazard volumes");
             looks.transform.SetParent(level.transform, false);
-            h.overlays = HazardLooks.Build(looks.transform, h.zones, out h.overlayViews);
+            h.overlays = HazardLooks.Build(looks.transform, h.zones, out h.overlayViews, h.owned);
             h.heatBloom = HazardLooks.HeatBloom(looks.transform, h.zones);
             h.corroded = () => h.corrodedMs > 0f;
             PlayerDebuffs.Register(h.corroded, () => h.corrodedMs = 0f);   // (a System Recovery Routine lifts it)
@@ -48,6 +49,7 @@ namespace GoF2Remake.World
         void OnDestroy()
         {
             if (corroded != null) PlayerDebuffs.Unregister(corroded);
+            foreach (var m in owned) if (m != null) Destroy(m);
             foreach (var m in overlays) if (m != null) Destroy(m);
             if (heatBloom != null && heatBloom.sharedProfile != null) Destroy(heatBloom.sharedProfile);
         }
@@ -173,7 +175,7 @@ namespace GoF2Remake.World
             {
                 var hp = health.Hp;
                 int cap = Mathf.Max(1, Mathf.FloorToInt(hp.maxHull * Hazards.RadiationFactor(Hazards.RadiationTokens)));
-                if (hp.hull > cap) { hp.hull = cap; health.Target.hp = cap; }
+                if (hp.hull > cap) { hp.hull = cap; hp.hullHit = true; health.Target.hp = cap; }
             }
         }
     }

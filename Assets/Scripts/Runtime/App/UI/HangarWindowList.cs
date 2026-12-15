@@ -406,7 +406,7 @@ namespace GoF2Remake.UI
                     .ThenBy(entry => entry.price).ToList();
                 var cargo = playerMarket.canListGoods ? Session.Cargo.Where(stack => stack.amount > 0 &&
                     level.Database.Item(stack.item) != null && Hangar.IsSaleable(stack.item) && hangar.TypeOf(stack.item) == type &&
-                    !group.Any(entry => entry.item == stack.item)).Select(stack => stack.item).Distinct().ToArray() : Array.Empty<int>();
+                    !group.Any(entry => entry.item == stack.item && !entry.mine)).Select(stack => stack.item).Distinct().ToArray() : Array.Empty<int>();
                 if (group.Count == 0 && cargo.Length == 0) continue;
                 AddHeader(T(typeHeaders[type]));
                 foreach (var entry in group)

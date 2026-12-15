@@ -14,10 +14,12 @@ namespace GoF2Remake.Tests
     public class CrewTests : StoryAreaTestBase
     {
         Database db;
+        DataUiTestKit.PrefsSnapshot prefs;
 
         [SetUp]
         public void NewGameWithCrew()
         {
+            prefs = new DataUiTestKit.PrefsSnapshot();
             Session.ResetNewGame();
             Session.Difficulty = Session.DifficultyNormal;
             Session.FreePlay = true;
@@ -26,7 +28,11 @@ namespace GoF2Remake.Tests
         }
 
         [TearDown]
-        public void NothingEdited() { Crew.EndEdit(); Crew.EndCargoSwap(); }
+        public void NothingEdited()
+        {
+            try { Crew.EndEdit(); Crew.EndCargoSwap(); }
+            finally { prefs?.Dispose(); }
+        }
 
         static void SetPlayerLevel(int level) => Session.XpBonus += Session.RankStartXp(level) - Session.Xp;
 
@@ -411,7 +417,10 @@ namespace GoF2Remake.Tests
             Assert.AreEqual(4000f - 250f * db.Item(87).techLevel, Crew.MineTickMs(db.Item(87)), 0.01f);
             Assert.AreEqual(1500f, Crew.MineTickMs(new ItemData { techLevel = 20 }), "at least 1.5 s a tonne");
             Assert.AreEqual(6, Crew.RockTonnes(4), "class D");
-            Assert.AreEqual(15, Crew.RockTonnes(7), "class A, under half a perfect run's 37");
+            Assert.AreEqual(15, Crew.RockTonnes(7), "class A without a drill bonus");
+            var best = db.Items.Where(it => it.categoryId == 19).OrderByDescending(it => it.Attr(33)).First();
+            Assert.Greater(Crew.RockTonnes(7, best), Crew.RockTonnes(7));
+            Assert.Greater(Crew.RockTonnes(7, best), Crew.RockTonnes(4, best));
         }
 
         [Test]
@@ -469,6 +478,10 @@ namespace GoF2Remake.Tests
             Session.RecentStations[0] = UnityEngine.JsonUtility.FromJson<StationStock>(UnityEngine.JsonUtility.ToJson(stock));
             Shop.EnterStation(db, 3);
             Assert.AreEqual(calls, rng.Calls, "neither docking again nor saving/loading rolls again");
+            var restored = Session.RecentStations[0].agents;
+            Assert.AreEqual(offer ? 1 : 0, restored.Count(a => a.offer == AgentOffer.Crew));
+            Assert.AreEqual(AgentOffer.Mission, restored[0].offer);
+            Assert.AreEqual("Existing mission", restored[0].name);
         }
 
         [Test]

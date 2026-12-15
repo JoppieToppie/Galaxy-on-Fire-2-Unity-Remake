@@ -32,6 +32,7 @@ namespace GoF2Remake.UI
         public int format = CurrentFormat;
         /// <summary>The build's version (Application.version, yyyy.MM.dd.HHmm).</summary>
         public string version;
+        public string releaseTag;   // may differ from the build date
         /// <summary>"Windows", "Linux", "macOS" or "Android", as in the release files' names.</summary>
         public string platform;
         /// <summary>Where the pack files are: a URL ending in '/' (ReleaseDownloads).</summary>
@@ -70,7 +71,8 @@ namespace GoF2Remake.UI
                 if (!IsSafePackRef(p)) return "pack " + p;
             foreach (var c in chunks)
                 if (c == null || !PatchChunker.IsId(c.id) || c.size <= 0 || c.size > PatchChunker.MaxSize || c.packed < 0
-                    || c.pack < 0 || c.pack >= packs.Length || c.offset < 0)
+                    || c.pack < 0 || c.pack >= packs.Length || c.offset < 0 || c.packed > PatchInstall.MaxRange
+                    || c.offset > long.MaxValue - c.DownloadSize)
                     return "chunk " + c?.id;
             foreach (var f in files)
             {

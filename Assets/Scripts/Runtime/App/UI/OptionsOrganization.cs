@@ -30,6 +30,7 @@ namespace GoF2Remake.UI
             Add(OptionPage.Gameplay, OptionSection.GameRules, OptionGroup.World,
                 "stationScale");
             Add(OptionPage.Cosmetics, OptionSection.Convenience, OptionGroup.None, "kaamoKeepsEquipment");
+            Add(OptionPage.Gameplay, OptionSection.GameRules, OptionGroup.Progression, "blueprintAutocomplete");
             Add(OptionPage.Controls, OptionSection.ControlsFlight, OptionGroup.None, "flightStyle", "remakeFreeLook");
             // (how you fly and aim first, then what weapons and cloaks do, then collisions, then the NPCs)
             Add(OptionPage.Gameplay, OptionSection.GameRules, OptionGroup.Combat,
@@ -39,6 +40,7 @@ namespace GoF2Remake.UI
             Add(OptionPage.Gameplay, OptionSection.GameRules, OptionGroup.Flight,
                 "fastForwardMode", "hostileAutopilotFastForward");
             Add(OptionPage.Gameplay, OptionSection.GameRules, OptionGroup.Missions,
+                "npcActivityEnabled",
                 "informerRule", "playOnInConversations", "modShipTraffic", "randomEncounters", "wantedRework");
             return result;
         }

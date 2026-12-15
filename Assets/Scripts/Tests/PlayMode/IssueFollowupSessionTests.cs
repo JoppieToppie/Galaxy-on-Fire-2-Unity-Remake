@@ -70,66 +70,72 @@ namespace GoF2Remake.Tests
             yield return Run(0.4f);
             Assert.IsTrue(EventScreen.QuestionOpen);
             Assert.AreEqual(DisplayStyle.Flex, box.resolvedStyle.display);
-            foreach (var size in new[] { new Vector2Int(960, 540), new Vector2Int(640, 360) })
+            int width = Screen.width, height = Screen.height;
+            var mode = Screen.fullScreenMode;
+            try
             {
-                Screen.SetResolution(size.x, size.y, FullScreenMode.Windowed);
+                foreach (var size in new[] { new Vector2Int(960, 540), new Vector2Int(640, 360) })
+                {
+                    Screen.SetResolution(size.x, size.y, FullScreenMode.Windowed);
+                    yield return Run(0.3f);
+                    foreach (var button in box.Query<Button>().ToList())
+                    {
+                        Assert.Greater(button.worldBound.width, 0f);
+                        Assert.Greater(button.worldBound.height, 0f);
+                        Assert.IsTrue(((ScrollView)box).contentViewport.worldBound.Contains(button.worldBound.center),
+                            "answer buttons must be inside the visible viewport");
+                    }
+                    string folder = Environment.GetEnvironmentVariable("GOF2_FOLLOWUP_CAPTURES");
+                    if (!string.IsNullOrEmpty(folder))
+                    {
+                        Directory.CreateDirectory(folder);
+                        var settings = (PanelSettings)typeof(EventScreen).GetField("runtimePanel", Private).GetValue(events);
+                        var previousTarget = settings.targetTexture;
+                        var target = RenderTexture.GetTemporary(size.x, size.y, 0, RenderTextureFormat.ARGB32);
+                        var previousActive = RenderTexture.active;
+                        var image = new Texture2D(size.x, size.y, TextureFormat.RGBA32, false);
+                        try
+                        {
+                            RenderTexture.active = target;
+                            GL.Clear(true, true, Color.clear);
+                            settings.targetTexture = target;
+                            yield return Run(0.3f);
+                            RenderTexture.active = target;
+                            GL.Clear(true, true, Color.clear);
+                            yield return null;
+                            foreach (var button in box.Query<Button>().ToList())
+                                Assert.IsTrue(((ScrollView)box).contentViewport.worldBound.Contains(button.worldBound.center),
+                                    "answer buttons must remain visible at the capture resolution");
+                            RenderTexture.active = target;
+                            image.ReadPixels(new Rect(0, 0, size.x, size.y), 0, 0);
+                            image.Apply();
+                            File.WriteAllBytes(Path.Combine(folder, "question-" + size.x + "x" + size.y + ".png"), image.EncodeToPNG());
+                        }
+                        finally
+                        {
+                            settings.targetTexture = previousTarget;
+                            RenderTexture.active = previousActive;
+                            UnityEngine.Object.Destroy(image);
+                            RenderTexture.ReleaseTemporary(target);
+                        }
+                    }
+                }
+                EventScreen.CloseQuestion(9001);
+                yield return null;
+                Assert.IsFalse(EventScreen.QuestionOpen);
+                EventScreen.ShowQuestion("9002\u001f0\u001f0\u001eKeith\u001e\u001f" +
+                    string.Join("\n", Enumerable.Repeat("A long conversation must remain readable before choosing.", 30)) + "\u001fContinue\u001fDecline");
+                yield return Run(0.4f);
+                var scroll = (ScrollView)box;
+                Assert.Greater(scroll.contentContainer.worldBound.height, scroll.contentViewport.worldBound.height,
+                    "long questions must scroll rather than expand beyond the screen");
+                var last = box.Query<Button>().ToList().Last();
+                scroll.ScrollTo(last);
                 yield return Run(0.3f);
-                foreach (var button in box.Query<Button>().ToList())
-                {
-                    Assert.Greater(button.worldBound.width, 0f);
-                    Assert.Greater(button.worldBound.height, 0f);
-                    Assert.IsTrue(((ScrollView)box).contentViewport.worldBound.Contains(button.worldBound.center),
-                        "answer buttons must be inside the visible viewport");
-                }
-                string folder = Environment.GetEnvironmentVariable("GOF2_FOLLOWUP_CAPTURES");
-                if (!string.IsNullOrEmpty(folder))
-                {
-                    Directory.CreateDirectory(folder);
-                    var settings = (PanelSettings)typeof(EventScreen).GetField("runtimePanel", Private).GetValue(events);
-                    var previousTarget = settings.targetTexture;
-                    var target = RenderTexture.GetTemporary(size.x, size.y, 0, RenderTextureFormat.ARGB32);
-                    var previousActive = RenderTexture.active;
-                    var image = new Texture2D(size.x, size.y, TextureFormat.RGBA32, false);
-                    try
-                    {
-                        RenderTexture.active = target;
-                        GL.Clear(true, true, Color.clear);
-                        settings.targetTexture = target;
-                        yield return Run(0.3f);
-                        RenderTexture.active = target;
-                        GL.Clear(true, true, Color.clear);
-                        yield return null;
-                        foreach (var button in box.Query<Button>().ToList())
-                            Assert.IsTrue(((ScrollView)box).contentViewport.worldBound.Contains(button.worldBound.center),
-                                "answer buttons must remain visible at the capture resolution");
-                        RenderTexture.active = target;
-                        image.ReadPixels(new Rect(0, 0, size.x, size.y), 0, 0);
-                        image.Apply();
-                        File.WriteAllBytes(Path.Combine(folder, "question-" + size.x + "x" + size.y + ".png"), image.EncodeToPNG());
-                    }
-                    finally
-                    {
-                        settings.targetTexture = previousTarget;
-                        RenderTexture.active = previousActive;
-                        UnityEngine.Object.Destroy(image);
-                        RenderTexture.ReleaseTemporary(target);
-                    }
-                }
+                Assert.IsTrue(scroll.contentViewport.worldBound.Contains(last.worldBound.center), "long-question answers remain reachable");
+                EventScreen.CloseQuestion(9002);
             }
-            EventScreen.CloseQuestion(9001);
-            yield return null;
-            Assert.IsFalse(EventScreen.QuestionOpen);
-            EventScreen.ShowQuestion("9002\u001f0\u001f0\u001eKeith\u001e\u001f" +
-                string.Join("\n", Enumerable.Repeat("A long conversation must remain readable before choosing.", 30)) + "\u001fContinue\u001fDecline");
-            yield return Run(0.4f);
-            var scroll = (ScrollView)box;
-            Assert.Greater(scroll.contentContainer.worldBound.height, scroll.contentViewport.worldBound.height,
-                "long questions must scroll rather than expand beyond the screen");
-            var last = box.Query<Button>().ToList().Last();
-            scroll.ScrollTo(last);
-            yield return Run(0.3f);
-            Assert.IsTrue(scroll.contentViewport.worldBound.Contains(last.worldBound.center), "long-question answers remain reachable");
-            EventScreen.CloseQuestion(9002);
+            finally { Screen.SetResolution(width, height, mode); }
         }
 
         [UnityTest]

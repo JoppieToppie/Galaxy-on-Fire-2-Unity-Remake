@@ -249,8 +249,9 @@ namespace GoF2Remake.UI
         void OpenSystemMenu()
         {
             if (SystemMenuOpen || level == null || ArrivalPending) return;
-            FrameGeneration.SetMenu("station", true);   // no generated frames behind a menu
             CloseHangar();
+            if (HangarOpen || DialogOpen) return;
+            FrameGeneration.SetMenu("station", true);   // no generated frames behind a menu
             focusBeforeSystemMenu = root.focusController?.focusedElement as VisualElement;
             systemMenu.AddToClassList("station-dialog-backdrop--shown");
             ShowSystemPage(SysPage.Main);
@@ -337,9 +338,13 @@ namespace GoF2Remake.UI
         }
 
         /// <summary>Remake: a slot held down (SaveSlotRow): deleted, the list rebuilt with the same row selected.</summary>
-        void DeleteSlot(int slot)
+        bool DeleteSlot(int slot)
         {
-            if (!SaveGame.Delete(slot)) return;
+            if (!SaveGame.Delete(slot))
+            {
+                ShowDialog(Localization.Extra("deleteFailed", "The save could not be deleted."), null, true);
+                return false;
+            }
             Play(buttonRelease);
             root.schedule.Execute(() =>
             {
@@ -347,6 +352,7 @@ namespace GoF2Remake.UI
                 BuildSaveSlots();
                 if (slot < saveSlotList.contentContainer.childCount) Select(saveSlotList.contentContainer.ElementAt(slot));
             });
+            return true;
         }
 
         /// <summary>MenuTouchWindow load mode: a used slot, after 523 (the progress since the last save is lost), is loaded
@@ -355,9 +361,12 @@ namespace GoF2Remake.UI
         {
             if (!used) return;
             // A save made with mods that aren't on now says so too (Modding.ModSaves: their items are removed and refunded).
-            var missing = Modding.ModSaves.MissingMods(SaveGame.Preview(slot));
+            var preview = SaveGame.Preview(slot);
+            var missing = Modding.ModSaves.MissingMods(preview);
+            string warning = Modding.ModSaves.StationWarning(preview);
             string text = missing.Count == 0 ? Localization.Get(523) : Localization.Get(523) + "\n\n" + string.Format(Localization.Extra("modsMissingShort",
                 "Saved with mods that are off: {0}. Their items will be removed and refunded."), string.Join(", ", missing));
+            if (warning.Length > 0) text += "\n\n" + warning;
             ShowDialog(text, () => { if (SaveGame.Load(slot)) SceneManager.LoadScene(gameObject.scene.name); });
         }
 

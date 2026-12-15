@@ -140,9 +140,14 @@ namespace GoF2Remake
         public static void FlushContexts(ScriptableRenderContext context, Camera camera)
         {
             var instance = Instance;
-            if (instance == null) return;
             cleanupCmd ??= new CommandBuffer { name = "Upscaler context cleanup (remake)" };
-            instance.CleanupExpiredContexts(cleanupCmd);
+            if (instance != null) instance.CleanupExpiredContexts(cleanupCmd);
+#if UNITY_STANDALONE_WIN || UNITY_STANDALONE_LINUX
+            LinuxFsr.Reap(cleanupCmd);
+#endif
+#if UNITY_STANDALONE_WIN
+            GoF2Remake.Xess.Reap(cleanupCmd);
+#endif
             if (cleanupCmd.sizeInBytes > 0)
             {
                 context.ExecuteCommandBuffer(cleanupCmd);

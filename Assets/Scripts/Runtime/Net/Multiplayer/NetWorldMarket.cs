@@ -21,7 +21,7 @@ namespace GoF2Remake.Multiplayer
     public static partial class NetWorld
     {
         public const int MarketIdBase = 1 << 29;
-        const float MarketFee = 0.05f, MarketPaySeconds = 20f;
+        const float MarketPaySeconds = 20f;
         const int MaxOrdersEach = 10;
         const long MaxPrice = 100000000;
 
@@ -50,21 +50,24 @@ namespace GoF2Remake.Multiplayer
             string verb = w.Length > 0 ? w[0].ToLowerInvariant() : "";
             if (verb == "all")
             {
-                var best = save.market.GroupBy(o => o.item).Select(g => g.OrderBy(o => o.price).First()).OrderBy(o => ItemName(o.item)).Take(15).ToList();
+                var best = save.market.Where(o => Available(o) > 0).GroupBy(o => o.item).Select(g => g.OrderBy(o => o.price).First()).OrderBy(o => ItemName(o.item)).Take(15).ToList();
                 return best.Count == 0 ? X("marketEmpty", "No market orders on this server.")
-                    : string.Join("\n", best.Select(o => string.Format(X("marketBest", "{0}: {1:N0} cr at {2} ({3} units)"), ItemName(o.item), o.price, Place(o.station), o.amount)));
+                    : string.Join("\n", best.Select(o => string.Format(X("marketBest", "{0}: {1:N0} cr at {2} ({3} units)"), ItemName(o.item), o.price, Place(o.station), Available(o))));
             }
             if (!p.InHangar || !NetGuard.Station(p.Station)) return X("marketDocked", "Dock at a station to use its market.");
             int station = p.Station;
             if (verb == "")
             {
-                var here = save.market.Where(o => o.station == station && o.amount > 0).OrderBy(o => o.item).ThenBy(o => o.price).Take(20).ToList();
+                var here = save.market.Where(o => o.station == station && Available(o) > 0).OrderBy(o => o.item).ThenBy(o => o.price).Take(20).ToList();
                 return here.Count == 0 ? string.Format(X("marketNoneHere", "No market orders at {0}. /market sell <item> <amount> <price each>"), Place(station))
-                    : string.Join("\n", here.Select(o => string.Format(X("marketRow", "#{0} {1} x{2}: {3:N0} cr each ({4})"), o.id, ItemName(o.item), o.amount, o.price, o.name)));
+                    : string.Join("\n", here.Select(o => string.Format(X("marketRow", "#{0} {1} x{2}: {3:N0} cr each ({4})"), o.id, ItemName(o.item), Available(o), o.price, o.name)));
             }
             if (NetProfiles.Enabled && (NetProfiles.AccountOf(p.OwnerClientId) == null || !NetProfiles.Controls(p.OwnerClientId)))
                 return X("marketProfile", "The market needs your profile on this server, on the device that controls it.");
             string key = KeyOf(p);
+            if ((verb == "sell" || verb == "buy") &&
+                marketPays.Values.Count(q => q.client == p.OwnerClientId) + latePays.Values.Count(q => q.client == p.OwnerClientId) >= 16)
+                return "Too many pending market payments. Try again later.";
             switch (verb)
             {
                 case "sell":
@@ -75,7 +78,7 @@ namespace GoF2Remake.Multiplayer
                     int item = NetAdmin.FindItem(string.Join(" ", w.Skip(1).Take(w.Length - 3)), out string error);
                     if (item < 0) return error;
                     if (!NetTrade.Tradeable(item)) return X("marketNotTradeable", "That can't be sold to other pilots.");
-                    if (save.market.Count(o => o.key == key) >= MaxOrdersEach) return string.Format(X("marketTooMany", "{0} orders at most: cancel one first."), MaxOrdersEach);
+                    if (save.market.Count(o => o.key == key) + marketPays.Values.Count(q => q.sell && q.key == key) >= MaxOrdersEach) return string.Format(X("marketTooMany", "{0} orders at most: cancel one first."), MaxOrdersEach);
                     var order = new MarketOrder { station = station, item = item, amount = amount, price = price, key = key, name = p.DisplayName.Replace('|', '/') };
                     var offer = new NetTrade.Offer();
                     offer.items.Add(new ItemStack(item, amount));
@@ -87,13 +90,15 @@ namespace GoF2Remake.Multiplayer
                     var order = w.Length > 1 && int.TryParse(w[1].TrimStart('#'), out int id) ? save.market.Find(o => o.id == id && o.station == station) : null;
                     if (order == null) return X("marketNoOrder", "No such order here (/market lists them).");
                     if (order.key == key) return X("marketOwn", "That's your own order: /market cancel it.");
-                    if (order.amount <= 0) return X("marketBusy", "Someone is buying that order right now.");
-                    int amount = w.Length > 2 && int.TryParse(w[2], out int a) ? Mathf.Clamp(a, 1, order.amount) : order.amount;
+                    int available = Available(order);
+                    if (available <= 0) return X("marketBusy", "Someone is buying that order right now.");
+                    int amount = available;
+                    if (w.Length > 3 || (w.Length == 3 && (!int.TryParse(w[2], out amount) || amount < 1 || amount > available)))
+                        return "/market buy <number> [amount]";
                     long total = order.price * amount;
                     if (NetProfiles.Enabled && total > NetProfiles.SpendableCredits(p.OwnerClientId, NetProfiles.AccountOf(p.OwnerClientId)))
                         return string.Format(Localization.Extra("mpFactionSavedShort", "Your saved game has {0:N0} credits: dock to save it, then deposit."),
                             NetProfiles.SpendableCredits(p.OwnerClientId, NetProfiles.AccountOf(p.OwnerClientId)));
-                    order.amount -= amount;   // held for this buyer while their game pays (back if it doesn't)
                     AskPay(p, new MarketPay { order = order, amount = amount, total = total }, new NetTrade.Offer { credits = total });
                     return "";
                 }
@@ -152,7 +157,6 @@ namespace GoF2Remake.Multiplayer
             marketPays.Remove(id);
             if (save == null || p == null)
             {
-                if (!pay.sell) pay.order.amount += pay.amount;
                 return;
             }
             if (pay.sell)
@@ -171,17 +175,20 @@ namespace GoF2Remake.Multiplayer
             if (!ok || (pay.account != null && !NetProfiles.MoveCredits(client, pay.account, -pay.total)))
             {
                 if (ok) NetState.Instance?.TradeDeliver(client, 0, new NetTrade.Offer { credits = pay.total }.Pack(), true, "");
-                pay.order.amount += pay.amount;
                 NetState.Instance?.Notify(client, Localization.Extra("mpFactionNoCredits", "You don't have that many credits."));
                 return;
             }
+            pay.order.amount -= pay.amount;
             Deliver(p, pay.order.item, pay.amount, false, pay.order.name);
-            long earned = (long)(pay.total * (1f - MarketFee));
+            long earned = SellerProceeds(pay.total);
             Pay(pay.order.key, earned, 0, 0, string.Format(X("marketSold", "Market: {0} bought {1} x{2} at {3}. +{4:N0} cr (after the 5 % fee)."),
                 NetNews.Safe(pay.name), ItemName(pay.order.item), pay.amount, Place(pay.order.station), earned));
             if (pay.order.amount <= 0 && !MarketHeld(pay.order)) save.market.Remove(pay.order);
             dirty = true;
         }
+
+        static int Available(MarketOrder order) => order.amount - marketPays.Values.Where(q => !q.sell && q.order == order).Sum(q => q.amount);
+        internal static long SellerProceeds(long total) => total * 95 / 100;
 
         /// <summary>A purchase on the order still waits for its payment: its held units may come back, so the order
         /// stays listed (and can't be cancelled) until then, else those units would be lost.</summary>
@@ -190,14 +197,13 @@ namespace GoF2Remake.Multiplayer
         /// <summary>Payments that never came back: a held purchase goes back on sale.</summary>
         static void ExpireMarketPays()
         {
-            if (marketPays.Count == 0) return;
             float t = Time.realtimeSinceStartup;
+            foreach (int id in latePays.Where(kv => kv.Value.until + 120f < t).Select(kv => kv.Key).ToList()) latePays.Remove(id);
+            if (marketPays.Count == 0) return;
             foreach (var kv in marketPays.Where(kv => kv.Value.until < t).ToList())
             {
                 marketPays.Remove(kv.Key);
                 latePays[kv.Key] = kv.Value;
-                if (latePays.Count > 200) latePays.Remove(latePays.Keys.Min());
-                if (!kv.Value.sell) kv.Value.order.amount += kv.Value.amount;
             }
         }
     }

@@ -28,6 +28,7 @@ namespace GoF2Remake.EditorTools
         [MenuItem("GoF2/Scenes/Space Scene", priority = 101)]
         public static void Build()
         {
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             try
             {
                 BuildBackdropMaterials();
@@ -36,7 +37,7 @@ namespace GoF2Remake.EditorTools
                 HudImageBuilder.Build();
                 StarMapBuilder.Build();
                 CombatAssetsBuilder.Build();
-                if (!File.Exists($"{SkyboxBaker.SpaceSkyDir}/nebula_018.png")) SkyboxBaker.BakeSpaceSkies();
+                if (!SkyboxBaker.SkiesComplete()) SkyboxBaker.BakeSpaceSkies();
                 BuildScene();
             }
             catch (System.Exception e) { Debug.LogException(e); }

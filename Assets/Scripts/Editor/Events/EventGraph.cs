@@ -45,7 +45,7 @@ namespace GoF2Remake.EditorTools
         {
             var problems = new List<EventGraphScript.Problem>();
             string text = EventGraphCompiler.Compile(this, problems, out var nodes);
-            if (problems.Count == 0 && EventRunner.Check(text) is string error)
+            if (!problems.Exists(p => !p.warning) && EventRunner.Check(text) is string error)
                 problems.Add(new EventGraphScript.Problem { message = "Script: " + error });
             foreach (var p in problems)
             {

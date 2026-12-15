@@ -163,6 +163,14 @@ namespace GoF2Remake.UI
         static string Pct(float v) => $"{Mathf.RoundToInt(v * 100f)} %";
         static string Signed(float v, string unit = "") => (v > 0f ? "+" : "") + v.ToString(Mathf.Abs(v) < 10f && unit == " EV" ? "0.0" : "0") + unit;
 
+        internal static OptionDef ShutterOption(Func<bool> visible) =>
+            new OptionDef { kind = OptionKind.Slider, label = () => T("photoShutter", "Shutter angle"), min = 0f, max = PhotoSettings.MaxShutter,
+                get = () => PhotoSettings.Shutter, set = v => { PhotoSettings.ShutterChosen = true; PhotoSettings.Shutter = Mathf.Round(v); },
+                editText = () => PhotoSettings.Shutter.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                fromShown = v => Mathf.Clamp(v, 0f, PhotoSettings.MaxShutter),
+                format = v => PhotoSettings.ShutterText(v, T("photoOff", "Off")), defaultValue = () => 0f, visible = visible,
+                description = () => T("photoShutterHelp", "Motion blur: how long the shutter stays open, as a film camera's angle at 24 frames a second (180° is the film look, 1/48 s). What was moving when the game froze streaks: in the orbit the camera flies with your ship, so the world rushes past it; the free camera stands still and the ships streak by. Past 360° it becomes a long exposure, up to 2 s, for long light trails.") };
+
         IEnumerable<OptionDef> Defs()
         {
             yield return new OptionDef { id = "mode", kind = OptionKind.Choice, segmented = true, label = () => T("photoCamera", "Camera"),
@@ -193,11 +201,7 @@ namespace GoF2Remake.UI
             // Remake (a player's request, 2026-11): motion blur from the ships' velocities before the freeze
             // (Visuals.PhotoMotionPass). Flight only: nothing moves in the hangar.
             // Past 360 deg a long exposure (a player's request, 2026-11), up to 2 s; a typed number is an angle.
-            yield return new OptionDef { kind = OptionKind.Slider, label = () => T("photoShutter", "Shutter angle"), min = 0f, max = PhotoSettings.MaxShutter,
-                get = () => PhotoSettings.Shutter, set = v => PhotoSettings.Shutter = Mathf.Round(v),
-                fromShown = v => Mathf.Clamp(v, 0f, PhotoSettings.LongFrom),
-                format = v => PhotoSettings.ShutterText(v, T("photoOff", "Off")), defaultValue = () => 0f, visible = () => !hangar,
-                description = () => T("photoShutterHelp", "Motion blur: how long the shutter stays open, as a film camera's angle at 24 frames a second (180° is the film look, 1/48 s). What was moving when the game froze streaks: in the orbit the camera flies with your ship, so the world rushes past it; the free camera stands still and the ships streak by. Past 360° it becomes a long exposure, up to 2 s, for long light trails.") };
+            yield return ShutterOption(() => !hangar);
             // Remake (the user's request 2026-12-01, beside the Graphics option's samples): the motion blur's samples.
             yield return new OptionDef { kind = OptionKind.Choice, label = () => T("photoSamples", "Motion blur samples"),
                 choices = () => Array.ConvertAll(PhotoSettings.SampleCounts, n => n.ToString()),
@@ -314,6 +318,8 @@ namespace GoF2Remake.UI
             freeRange = range;
             floorY = floor;
             orbitPose = pose;
+            uiTouches.Clear();
+            wasPressed = false;
             hangar = hangarMode;
             active = cam != null;
             if (!active) return;
@@ -323,7 +329,7 @@ namespace GoF2Remake.UI
             PhotoSettings.DefaultFov = PhotoSettings.Fov = Mathf.Clamp(savedFov, PhotoSettings.MinFov, PhotoSettings.MaxFov);
             // The game's motion blur carries into the frozen frame (the user, 2026-12-01) while the photo's shutter is off: the
             // same open time, its angle's share of the last frame (a hitch capped at 1/20 s), as the photo's 24 fps angle.
-            if (!hangar && PhotoSettings.Shutter <= 0f && Settings.ShutterAngle > 0f)
+            if (!hangar && !PhotoSettings.ShutterChosen && PhotoSettings.Shutter <= 0f && Settings.ShutterAngle > 0f)
                 PhotoSettings.Shutter = Mathf.Round(PhotoSettings.ShutterFor(Settings.ShutterAngle / 360f * Mathf.Min(Time.unscaledDeltaTime, 0.05f)));
             if (PhotoSettings.Free) StartFree();
             SetupEffects();
@@ -451,6 +457,34 @@ namespace GoF2Remake.UI
             return pressOverUi;
         }
 
+        readonly HashSet<int> uiTouches = new();
+
+        internal int ViewTouches(Func<Vector2, bool> overControl, out Vector2 a, out Vector2 b, out bool touching)
+        {
+            a = b = Vector2.zero;
+            touching = false;
+            var screen = Touchscreen.current;
+            if (screen == null) return 0;
+            int count = 0;
+            for (int i = 0; i < screen.touches.Count; i++)
+            {
+                var t = screen.touches[i];
+                if (!t.press.isPressed) { uiTouches.Remove(i); continue; }
+                touching = true;
+                if (t.press.wasPressedThisFrame)
+                {
+                    var start = t.startPosition.ReadValue();
+                    if (OverPanel(start) || overControl?.Invoke(start) == true) uiTouches.Add(i);
+                    else uiTouches.Remove(i);
+                }
+                if (uiTouches.Contains(i)) continue;
+                if (count == 0) a = t.position.ReadValue();
+                else if (count == 1) b = t.position.ReadValue();
+                count++;
+            }
+            return count;
+        }
+
         // ---- input ------------------------------------------------------------------------------------------------
 
         /// <summary>The keys this adds, every frame: F / X the free camera, Tab / View the panel; with the panel open its
@@ -528,13 +562,9 @@ namespace GoF2Remake.UI
             }
             // Pointer: the mouse (left or right button) looks toward the drag; a finger grabs the view (the other way);
             // two fingers: a pinch moves forward / back, the pair dragged slides the camera.
-            var ts = Touchscreen.current;
-            int down = 0;
-            if (ts != null) foreach (var t in ts.touches) if (t.press.isPressed) down++;
+            int down = ViewTouches(overControl, out var a, out var b, out bool touching);
             if (down >= 2)
             {
-                Vector2 a = Vector2.zero, b = Vector2.zero; int n = 0;
-                foreach (var t in ts.touches) if (t.press.isPressed) { if (n == 0) a = t.position.ReadValue(); else if (n == 1) b = t.position.ReadValue(); n++; }
                 float span = (a - b).magnitude * scale;
                 var mid = (a + b) * 0.5f * scale;
                 if (pinchSpan >= 0f)
@@ -555,8 +585,8 @@ namespace GoF2Remake.UI
                 pinchSpan = -1f;
                 Vector2? pos = null;
                 bool touch = down == 1;
-                if (touch) pos = ts.primaryTouch.position.ReadValue();
-                else if (Mouse.current != null && (Mouse.current.leftButton.isPressed || Mouse.current.rightButton.isPressed)) pos = Mouse.current.position.ReadValue();
+                if (touch) pos = a;
+                else if (!touching && Mouse.current != null && (Mouse.current.leftButton.isPressed || Mouse.current.rightButton.isPressed)) pos = Mouse.current.position.ReadValue();
                 bool overUi = PressOverUi(pos, overControl);
                 if (pos.HasValue && !overUi)
                 {
@@ -753,7 +783,11 @@ namespace GoF2Remake.UI
             if (camData != null) camData.volumeLayerMask = savedMask;
             camData = null;
             if (volumeGo != null) UnityEngine.Object.Destroy(volumeGo);
-            if (profile != null) UnityEngine.Object.Destroy(profile);
+            if (profile != null)
+            {
+                foreach (var component in profile.components) if (component != null) UnityEngine.Object.Destroy(component);
+                UnityEngine.Object.Destroy(profile);
+            }
             volumeGo = null;
             profile = null;
         }
@@ -914,7 +948,7 @@ namespace GoF2Remake.UI
             {
                 overlay.style.visibility = visibility;
                 panel.style.display = panelDisplay;
-                notice.style.display = noticeDisplay;
+                notice.style.display = noticeMs > 0f ? noticeDisplay : DisplayStyle.None;
                 FpsCounter.Suppressed = fps;
             };
             captureRestore = restore;
@@ -938,17 +972,27 @@ namespace GoF2Remake.UI
                     var rect = PhotoSettings.FrameRect(shot.width, shot.height, PhotoSettings.FrameAspect);
                     if (rect.width != shot.width || rect.height != shot.height)
                     {
-                        var cut = new Texture2D(rect.width, rect.height, TextureFormat.RGB24, false);
+                        int stride = shot.format == TextureFormat.RGB24 ? 3 : shot.format == TextureFormat.RGBA32 ? 4 : 0;
+                        var cut = new Texture2D(rect.width, rect.height, stride == 0 ? TextureFormat.RGB24 : shot.format, false);
                         try
                         {
-                            cut.SetPixels(shot.GetPixels(rect.x, rect.y, rect.width, rect.height));
+                            if (stride != 0)
+                            {
+                                var src = shot.GetPixelData<byte>(0);
+                                var dst = cut.GetPixelData<byte>(0);
+                                int row = rect.width * stride;
+                                for (int y = 0; y < rect.height; y++)
+                                    Unity.Collections.NativeArray<byte>.Copy(src, ((rect.y + y) * shot.width + rect.x) * stride, dst, y * row, row);
+                            }
+                            else for (int y = 0; y < rect.height; y++)
+                                cut.SetPixels(0, y, rect.width, 1, shot.GetPixels(rect.x, rect.y + y, rect.width, 1));
                             cut.Apply();
                         }
                         catch { UnityEngine.Object.Destroy(cut); throw; }
                         UnityEngine.Object.Destroy(shot);
                         shot = cut;
                     }
-                    saved = PhotoMode.StoreAt(shot.EncodeToPNG(), $"GoF2_{DateTime.Now:yyyyMMdd_HHmmss}.png");
+                    saved = PhotoMode.StoreAt(shot.EncodeToPNG(), $"GoF2_{DateTime.Now:yyyyMMdd_HHmmss_fff}_{Guid.NewGuid():N}.png");
                     ok = saved != null;
                 }
                 catch (Exception e) { Debug.LogWarning("Photo mode screenshot: " + e.Message); }

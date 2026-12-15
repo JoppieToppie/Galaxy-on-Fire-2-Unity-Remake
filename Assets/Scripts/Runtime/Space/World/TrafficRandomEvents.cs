@@ -48,7 +48,7 @@ namespace GoF2Remake.World
 
         void UpdateRandomEvent(float dtMs)
         {
-            if (MenuBackdrop || rOver) return;
+            if (MenuBackdrop || rOver || NetSession.Active && IsStoryOrbit) return;
             if (rEvent == null)
             {
                 if ((rCheckMs -= dtMs) > 0f || waiting.Count > 0) return;   // (all its ships in first: its middle, its count)
@@ -72,8 +72,8 @@ namespace GoF2Remake.World
                 if (s.Spec.eventSide == RandomEvents.Boss) bosses++;
                 if (s.Spec.eventSide == RandomEvents.Protect) { protect++; protectedShip = s; }
             }
-            NotePilots();
             if (!rJoined && (PilotNear(RandomEvents.JoinM) || HitByPlayer())) JoinRandomEvent();
+            NotePilots();
             // The ghost freighter: its wreck hacked (Traffic.OnHackWon cleared its docking): the ambush.
             if (rEvent.template == "ghost" && !rTriggered && trigger != null && trigger.DockingType == 0)
             {
@@ -120,7 +120,7 @@ namespace GoF2Remake.World
 
         void StartRandomEvent()
         {
-            var ships = Ships.FindAll(EventShip);
+            var ships = Ships.FindAll(s => EventShip(s) && !s.Gone);
             if (ships.Count == 0) return;
             int id = ships[ships.Count - 1].Spec.randomEvent;   // (the newest: a debug spawn's)
             ships = ships.FindAll(x => x.Spec.randomEvent == id);
@@ -149,13 +149,18 @@ namespace GoF2Remake.World
         /// found and called at once.</summary>
         public void RestartRandomEvent()
         {
+            ResetRandomEvent();
+            StartRandomEvent();
+            if (rEvent != null) CallRandomEvent();
+        }
+
+        void ResetRandomEvent()
+        {
             if (rMarker != null) Player?.GetComponent<Navigation>()?.Targets.Remove(rMarker);
             rEvent = null; rMarker = null;
             rOver = rCalled = rJoined = rTriggered = false;
             rJoinMs = -1f; rWaveMs = rCheckMs = 0f;
             rPilots.Clear();
-            StartRandomEvent();
-            if (rEvent != null) CallRandomEvent();
         }
 
         void CallRandomEvent()
@@ -285,7 +290,7 @@ namespace GoF2Remake.World
             if (NetSession.Active && SpaceHooks.RandomEventDone != null)
             {
                 // Multiplayer: the server pays everyone who was in it (this game's own pilot too).
-                rPilots.Add(NetSession.LocalId);
+                if (rPilots.Count == 0) return;
                 SpaceHooks.RandomEventDone(StationIndex, rEvent.id, pay, new List<ulong>(rPilots).ToArray());
                 return;
             }

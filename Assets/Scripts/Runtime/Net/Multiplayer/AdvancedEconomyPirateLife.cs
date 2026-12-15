@@ -44,7 +44,7 @@ namespace GoF2Remake.Multiplayer
             return true;
         }
 
-        static void RefitCrew(PirateCrew crew, bool fresh)
+        static void RefitCrew(Database db, PirateCrew crew, bool fresh)
         {
             if (fresh)
             {
@@ -56,7 +56,7 @@ namespace GoF2Remake.Multiplayer
             }
             for (int i = 0; i < CrewSize; i++)
             {
-                if ((crew.Dead & (1 << i)) != 0)
+                if ((crew.Dead & (1 << i)) != 0 || !ModContent.TryResolveShip(crew.Ships[i], out int hull) || db.Ship(hull) == null)
                 {
                     crew.MemberIds[i] = Guid.NewGuid().ToString("N");
                     crew.Ships[i] = ModContent.FreightShipKey(NpcTables.RandomFighter(Standing.Pirate));
@@ -84,7 +84,7 @@ namespace GoF2Remake.Multiplayer
                     if (life.Crews.Count >= MaxPirateCrews) break;
                     if (life.Crews.Exists(c => c.Home == key && c.Slot == slot)) continue;
                     var crew = new PirateCrew { Home = key, Station = key, Slot = slot };
-                    RefitCrew(crew, true);
+                    RefitCrew(db, crew, true);
                     life.Crews.Add(crew);
                 }
             }
@@ -104,12 +104,13 @@ namespace GoF2Remake.Multiplayer
                     crew.Station = crew.Home;
                     crew.Returning = false;
                     crew.ReadyAt = CrewBaseReady(now);
-                    RefitCrew(crew, true); // new group and new individuals, not resurrected casualties
+                    RefitCrew(db, crew, true); // new group and new individuals, not resurrected casualties
                     continue;
                 }
+                if (!crew.Returning && !CrewCanRaid(db, crew)) { crew.Returning = true; dirty = true; }
                 if (crew.Returning && current == home)
                 {
-                    RefitCrew(crew, false); // surviving registrations retained, lost pilots replaced
+                    RefitCrew(db, crew, false); // surviving registrations retained, lost pilots replaced
                     crew.Returning = false;
                     crew.ReadyAt = CrewBaseReady(now);
                     continue;

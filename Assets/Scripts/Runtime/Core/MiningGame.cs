@@ -5,7 +5,7 @@
 // like the original's layout; the view scales them to the panel.
 //   inside the layer:  ore += yield * ((layer + 1) / 7 * 2.35 + 0.15) t/s, the layer timer runs (6 s per layer)
 //   outside:           no ore, no progress, a 2.5 s energy budget for the whole session drains; empty = lost, no ore
-//   drift:             re-rolled every 0.5..2.5 s (first after 2.5 s) at +-(0.5..1.1) / steadiness, x0.3 on the core layer
+//   drift:             re-rolled every 0..2 s (timer starts at 500..2499 ms after the first 2.5 s) at +-(0.5..1.1) / steadiness, x0.3 on the core layer
 //   input:             +-3 * v^2 per axis (MiningGame::left/right/up/down), movement dt * (input + drift) / 10 px
 // All layers done = won (class A also yields a core). Deviation: releasing the stick stops the player's part of the
 // movement (the original keeps the last non-zero input, mining.md 4.4).
@@ -93,7 +93,7 @@ namespace GoF2Remake.Flight
         public bool Update(float dtMs)
         {
             if (Won || Lost) return false;
-            bool wasInside = IsInCurrentLayer();
+            bool wasInside = Inside;
             driftTimer += dtMs;
             if (driftTimer > 2500f)
             {
@@ -107,19 +107,21 @@ namespace GoF2Remake.Flight
 
             Inside = IsInCurrentLayer();
             if (Inside != wasInside) InsideChanged?.Invoke(Inside);
-            if (!Inside)
+            while (dtMs > 0f)
             {
-                OutsideMs += dtMs;
-                if (OutsideMs > EnergyMs) { OutsideMs = EnergyMs; Ore = 0f; Lost = true; return false; }
-                return true;
-            }
-
-            float old = Ore;
-            Ore += dtMs * OreRate(Layer, Yield) * (LayerMs / LayerDurationMs) / 1000f;
-            if ((int)Ore > (int)old) NewTon?.Invoke();
-            LayerTime += dtMs;
-            if (LayerTime > LayerDurationMs)
-            {
+                if (!Inside)
+                {
+                    OutsideMs += dtMs;
+                    if (OutsideMs > EnergyMs) { OutsideMs = EnergyMs; Ore = 0f; Lost = true; return false; }
+                    break;
+                }
+                float use = Mathf.Min(dtMs, LayerDurationMs - LayerTime);
+                float old = Ore;
+                Ore += use * OreRate(Layer, Yield) * (LayerMs / LayerDurationMs) / 1000f;
+                if ((int)Ore > (int)old) NewTon?.Invoke();
+                LayerTime += use;
+                dtMs -= use;
+                if (LayerTime < LayerDurationMs) break;
                 LayerTime = 0f;
                 Layer++;
                 if (Layer >= Quality)
@@ -129,6 +131,8 @@ namespace GoF2Remake.Flight
                     GotCore = HasCore;
                     return false;
                 }
+                Inside = IsInCurrentLayer();
+                if (!Inside) InsideChanged?.Invoke(false);
             }
             return true;
         }

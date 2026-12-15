@@ -126,9 +126,15 @@ namespace GoF2Remake.UI
             NetPlayer.Local?.RequestManagementCatalogue(stationId, directoryPage, catalogue =>
             {
                 if (!open || selected?.id != stationId || catalogue == null) return;
+                var previous = managementCatalogue;
                 managementCatalogue = catalogue;
                 directoryPage = catalogue.directoryPage;
-                refresh = 0;
+                // A routine poll must not discard the preview camera or an unsaved placement.
+                if (placementRoot == null || previous == null || previous.canConstruction != catalogue.canConstruction ||
+                    previous.canManage != catalogue.canManage || previous.canOwnership != catalogue.canOwnership ||
+                    previous.canSecurity != catalogue.canSecurity || previous.canManageMarket != catalogue.canManageMarket ||
+                    previous.canAppearance != catalogue.canAppearance || previous.canAnnounce != catalogue.canAnnounce)
+                    refresh = 0;
                 if (afterAction) actionRefreshPending = true;
             });
         }

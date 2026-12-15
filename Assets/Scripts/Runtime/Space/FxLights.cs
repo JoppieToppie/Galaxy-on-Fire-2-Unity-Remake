@@ -17,11 +17,11 @@ namespace GoF2Remake.Flight
         struct Offer { public Vector3 position; public Color colour; public float range, intensity, distance; }
         static readonly Offer[] best = new Offer[Max];
         static int count, frame = -1;
-        static Vector3 eye;
+        static readonly System.Collections.Generic.List<Offer> offers = new(64);
         static FxLightsRunner runner;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { count = 0; frame = -1; runner = null; }
+        static void ResetStatics() { Clear(); frame = -1; runner = null; }
 
         /// <summary>The option is on (callers skip their work otherwise).</summary>
         public static bool On => Settings.FxLights;
@@ -33,29 +33,41 @@ namespace GoF2Remake.Flight
             if (frame != Time.frameCount)
             {
                 frame = Time.frameCount;
-                count = 0;
-                var cam = Camera.main;
-                eye = cam != null ? cam.transform.position : Vector3.zero;
+                offers.Clear();
                 if (runner == null && Application.isPlaying) runner = new GameObject("Fx lights").AddComponent<FxLightsRunner>();
             }
-            float d = (position - eye).sqrMagnitude;
+            offers.Add(new Offer { position = position, colour = colour, range = range, intensity = intensity });
+        }
+
+        static void Rank(Offer offer, Vector3 eye)
+        {
+            float d = (offer.position - eye).sqrMagnitude;
             int at = count;
             while (at > 0 && best[at - 1].distance > d) at--;
             if (at >= Max) return;
             for (int i = Mathf.Min(count, Max - 1); i > at; i--) best[i] = best[i - 1];
-            best[at] = new Offer { position = position, colour = colour, range = range, intensity = intensity, distance = d };
+            offer.distance = d;
+            best[at] = offer;
             if (count < Max) count++;
         }
 
         /// <summary>Forgets this frame's offers (tests: edit mode runs many in one frame).</summary>
-        public static void Clear() => count = 0;
+        public static void Clear() { count = 0; offers.Clear(); }
 
         /// <summary>The order the offers are kept in (tests): the nearest first.</summary>
-        public static int Kept => frame == Time.frameCount ? count : 0;
-        public static Vector3 KeptAt(int i) => best[i].position;
+        public static int Kept => Count(true);
+        public static Vector3 KeptAt(int i) { Count(true); return best[i].position; }
 
         /// <summary>The kept offers of this frame (FxLightsRunner): how many, and each one's light.</summary>
-        internal static int Count(bool on) => frame == Time.frameCount && on ? count : 0;
+        internal static int Count(bool on)
+        {
+            if (frame != Time.frameCount || !on) return 0;
+            var cam = Camera.main;
+            var eye = cam != null ? cam.transform.position : Vector3.zero;
+            count = 0;
+            foreach (var offer in offers) Rank(offer, eye);
+            return count;
+        }
         internal static void Get(int i, out Vector3 position, out Color colour, out float range, out float intensity)
         { var o = best[i]; position = o.position; colour = o.colour; range = o.range; intensity = o.intensity; }
     }

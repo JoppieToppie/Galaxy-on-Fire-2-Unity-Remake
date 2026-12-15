@@ -414,7 +414,12 @@ namespace GoF2Remake.UI
             if (outstanding == null || outstanding.Count == 0) return null;
             var labels = outstanding.ConvertAll(entry => (NetGame.Db?.Item(entry.item)?.name ?? ("Unavailable material")) +
                 " · " + (entry.required - entry.delivered).ToString("N0") + " needed");
-            int index = Math.Max(0, outstanding.FindIndex(entry => entry.item.ToString() == material));
+            int index = outstanding.FindIndex(entry => entry.item.ToString() == material);
+            if (index < 0)
+            {
+                if (!string.IsNullOrEmpty(material)) { amount = ""; updateAmount(amount); }
+                index = 0;
+            }
             updateMaterial(outstanding[index].item.ToString());
             var row = Row();
             var picker = new DropdownField(labels, index);

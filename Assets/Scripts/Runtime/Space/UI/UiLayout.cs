@@ -237,7 +237,7 @@ namespace GoF2Remake.UI
                 root.EnableInClassList("layout-phone", d == Device.Phone);
                 root.EnableInClassList("layout-handheld", d == Device.Handheld);
                 root.EnableInClassList("layout-tv", d == Device.Tv);
-                root.EnableInClassList("ui-large", Large(ppu));
+                root.EnableInClassList("ui-large", Large(ppu, d, Screen.dpi));
                 // Modified: the UI drawn larger than the 1080 design (a small screen, a handheld, Options "Interface size"):
                 // the shop's item and ship icons don't grow with it (HangarWindow.uss), they took too much of the lists.
                 root.EnableInClassList("ui-scale-up", r.scale >= 1.15f);
@@ -283,10 +283,11 @@ namespace GoF2Remake.UI
 
         /// <summary>The body text would still be under BodyMinInches on this screen at 'pixelsPerUnit' (a phone or
         /// handheld with a dense screen): the lists and buttons take their large variant (ui-large).</summary>
-        public static bool Large(float pixelsPerUnit)
+        public static bool Large(float pixelsPerUnit) => Large(pixelsPerUnit, Detect(Screen.width, Screen.height), Screen.dpi);
+
+        public static bool Large(float pixelsPerUnit, Device device, float dpi)
         {
-            float dpi = Screen.dpi;
-            if (dpi <= 0f || !UnityEngine.Device.Application.isMobilePlatform && DebugDevice() == 0) return false;
+            if (dpi <= 0f || !UnityEngine.Device.Application.isMobilePlatform && device != Device.Handheld && DebugDevice() == 0) return false;
             return BodyUnits * pixelsPerUnit / dpi < BodyMinInches;
         }
 

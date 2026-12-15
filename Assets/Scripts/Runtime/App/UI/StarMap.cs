@@ -211,6 +211,12 @@ namespace GoF2Remake.UI
                 name = tex.name + " (map glow)", useMipMap = true, autoGenerateMips = false,
                 wrapMode = tex.wrapMode, filterMode = tex.filterMode, anisoLevel = tex.anisoLevel,
             };
+            if (!rt.Create())
+            {
+                rt.Release();
+                UnityEngine.Object.Destroy(rt);
+                return gammaSuns[from] = from;
+            }
             BlitGammaSun(tex, rt);
             gammaBlits.Add((rt, tex));
             var copy = new Material(from) { name = from.name + " (map glow)" };
@@ -230,7 +236,7 @@ namespace GoF2Remake.UI
         void BlitGammaSun(Texture source, RenderTexture rt)
         {
             sunGammaBlit.SetFloat("_Power", SunGlowPower);
-            if (!rt.IsCreated()) rt.Create();
+            if (!rt.IsCreated() && !rt.Create()) return;
             var active = RenderTexture.active;
             Graphics.Blit(source, rt, sunGammaBlit);
             RenderTexture.active = active;
@@ -481,8 +487,9 @@ namespace GoF2Remake.UI
                 }
                 else if (pointer < 0 && vel.sqrMagnitude > 0.25f)
                 {
-                    pan += vel * f;
-                    vel *= Mathf.Pow(0.9f, f);
+                    float decay = Mathf.Pow(0.9f, f);
+                    pan += vel * ((1f - decay) / (1f - 0.9f));
+                    vel *= decay;
                     if (vel.magnitude <= 0.5f) vel = Vector2.zero;
                 }
                 // Pan limits: a spring back inside [-500, 120] x [-400, 140] (camera / 20). Not while centring a system:
@@ -516,9 +523,10 @@ namespace GoF2Remake.UI
                 AddWhoosh(Mathf.Min(Mathf.Abs(yawVel + pitchVel) * 0.01f, 10f) * f);
                 if (pointer < 0 && (Mathf.Abs(yawVel) > 0.5f || Mathf.Abs(pitchVel) > 0.5f))
                 {
-                    yaw = Mathf.Repeat(yaw + yawVel * f, 65536f);
-                    pitch = Mathf.Clamp(pitch + pitchVel * f, -8192f, 8192f);
                     float decay = Mathf.Pow(0.9f, f);
+                    float distance = (1f - decay) / (1f - 0.9f);
+                    yaw = Mathf.Repeat(yaw + yawVel * distance, 65536f);
+                    pitch = Mathf.Clamp(pitch + pitchVel * distance, -8192f, 8192f);
                     yawVel *= decay;
                     pitchVel *= decay;
                 }

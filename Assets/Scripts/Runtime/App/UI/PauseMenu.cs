@@ -256,6 +256,7 @@ namespace GoF2Remake.UI
         /// <summary>A scene change with the menu open (a multiplayer session ending): the sound comes back.</summary>
         void OnDestroy()
         {
+            if (Photo != null && Photo.Active) Photo.Exit();
             if (IsOpen) AudioListener.pause = audioWasPaused;
         }
 

@@ -174,13 +174,15 @@ namespace GoF2Remake.UI
             Show(list, onClosed);
         }
 
-        public void Show(List<DialogueLine> list, Action<bool> onClosed)
+        public void Show(List<DialogueLine> list, Action<bool> onClosed) => Show(list, onClosed, false);
+
+        void Show(List<DialogueLine> list, Action<bool> onClosed, bool asMessage)
         {
             if (root == null || list.Count == 0) { onClosed?.Invoke(false); return; }
             pages.Clear();
             pages.AddRange(list);
             closed = onClosed;
-            message = false;
+            message = asMessage;
             page = 0;
             openedAt = Time.unscaledTime;
             seenUpTo = -1;
@@ -193,17 +195,13 @@ namespace GoF2Remake.UI
         /// <summary>The one-page note from a bar agent (DialogueWindow(mission, level, mode)): name, generated portrait, OK.</summary>
         public void ShowAgentMessage(string body, string name, int[] portraitParts, Action onClosed, string voiceLine = null)
         {
-            Show(new List<DialogueLine> { new DialogueLine { speaker = -1, text = body, agentName = name, agentPortrait = portraitParts, voice = voiceLine } }, _ => onClosed?.Invoke());
-            message = true;
-            LoadPage();
+            Show(new List<DialogueLine> { new DialogueLine { speaker = -1, text = body, agentName = name, agentPortrait = portraitParts, voice = voiceLine } }, _ => onClosed?.Invoke(), true);
         }
 
         /// <summary>The one-page note: text, a speaker's portrait and name, OK.</summary>
         public void ShowMessage(string body, int speakerId, Action onClosed)
         {
-            Show(new List<DialogueLine> { new DialogueLine { speaker = speakerId, text = body } }, _ => onClosed?.Invoke());
-            message = true;
-            LoadPage();
+            Show(new List<DialogueLine> { new DialogueLine { speaker = speakerId, text = body } }, _ => onClosed?.Invoke(), true);
         }
 
         void LoadPage()

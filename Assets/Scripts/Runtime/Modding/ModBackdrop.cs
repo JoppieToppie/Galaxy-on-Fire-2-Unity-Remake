@@ -49,9 +49,12 @@ namespace GoF2Remake.Modding
                     try
                     {
                         if (!(ModJson.Read(mod.Source, LookFile) is Newtonsoft.Json.Linq.JObject o)) continue;
+                        float g = ModJson.Float(o, "planetGlow", 2f, LookFile);
+                        float f = ModJson.Float(o, "planetFlare", 0.35f, LookFile);
+                        if (!float.IsFinite(g) || !float.IsFinite(f)) throw new ModJsonException("Expected finite glow and flare.");
                         starPlanets = string.Equals(ModJson.Str(o, "planets"), "star", System.StringComparison.OrdinalIgnoreCase);
-                        planetGlow = Mathf.Max(0f, ModJson.Float(o, "planetGlow", 2f, LookFile));
-                        planetFlare = Mathf.Clamp01(ModJson.Float(o, "planetFlare", 0.35f, LookFile));
+                        planetGlow = Mathf.Max(0f, g);
+                        planetFlare = Mathf.Clamp01(f);
                     }
                     catch (System.Exception e) { Debug.LogWarning($"Mods: {mod.Id}: {LookFile}: {e.Message}"); }
                 }
@@ -79,7 +82,7 @@ namespace GoF2Remake.Modding
 
         /// <summary>Decodes the PNG in the background (ModMaterials' cache).</summary>
         public static Task Preload(string name) =>
-            Split(name, out var mod, out var path) ? ModMaterials.PreloadTexture(mod, path, false) : Task.CompletedTask;
+            Split(name, out var mod, out var path) ? ModMaterials.PreloadTexture(mod, path, false, wrap: TextureWrapMode.Clamp) : Task.CompletedTask;
 
         /// <summary>The texture of a "mod:" name (a skybox image; null: unreadable), decoded on first use when Preload hasn't.</summary>
         public static Texture2D Texture(string name) => Split(name, out var mod, out var path) ? ModMaterials.Texture(mod, path, false) : null;
@@ -88,17 +91,17 @@ namespace GoF2Remake.Modding
         public static Material Material(string name, bool sun)
         {
             if (revision != ModManager.Revision) { foreach (var m in materials.Values) if (m != null) Object.Destroy(m); materials.Clear(); revision = ModManager.Revision; }
-            if (materials.TryGetValue(name, out var mat)) return mat;
+            string key = (sun ? "sun|" : "planet|") + name;
+            if (materials.TryGetValue(key, out var mat)) return mat;
             if (!Split(name, out var mod, out var path)) return null;
-            var tex = ModMaterials.Texture(mod, path, false);
+            var tex = ModMaterials.Texture(mod, path, false, wrap: TextureWrapMode.Clamp);
             string templateName = sun ? "sun_000" : "planet_000_big";
             var template = Resources.Load<Material>($"GoF2Backdrop/{templateName}")
                            ?? GoF2Remake.Data.OriginalRefs.Find<Material>($"Resources/GoF2Backdrop/{templateName}.mat");
-            if (tex == null || template == null) return materials[name] = null;
-            tex.wrapMode = TextureWrapMode.Clamp;
+            if (tex == null || template == null) return materials[key] = null;
             mat = new Material(template) { name = name };
             mat.SetTexture("_MainTex", tex);
-            return materials[name] = mat;
+            return materials[key] = mat;
         }
     }
 }

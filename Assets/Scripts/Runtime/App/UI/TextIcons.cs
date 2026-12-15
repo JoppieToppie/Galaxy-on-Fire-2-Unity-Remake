@@ -54,14 +54,22 @@ namespace GoF2Remake.UI
             }
             if (w == 0 || h == 0) return null;
             var atlas = new Texture2D(w, h, TextureFormat.RGBA32, false) { name = AssetName };
-            atlas.SetPixels32(new Color32[w * h]);
-            foreach (var c in asset.spriteCharacterTable)
+            try
             {
-                var r = c.glyph.glyphRect;
-                Draw(atlas, r.x, r.y, c.name, load);
+                atlas.SetPixels32(new Color32[w * h]);
+                foreach (var c in asset.spriteCharacterTable)
+                {
+                    var r = c.glyph.glyphRect;
+                    Draw(atlas, r.x, r.y, c.name, load);
+                }
+                atlas.Apply();
+                return atlas;
             }
-            atlas.Apply();
-            return atlas;
+            catch
+            {
+                if (Application.isPlaying) UnityEngine.Object.Destroy(atlas); else UnityEngine.Object.DestroyImmediate(atlas);
+                throw;
+            }
         }
 
         /// <summary>One cell (bottom left at x0, y0): the coin and the heart drawn, the others from their image.</summary>
@@ -72,8 +80,8 @@ namespace GoF2Remake.UI
             string path = SourceOf(name, out bool plate);
             var src = path != null ? load(path) : null;
             if (src == null) { Debug.LogWarning($"TextIcons: {name}: no {path ?? "source"} image"); return; }
-            Blit(atlas, x0, y0, src, plate);
-            if (Application.isPlaying) UnityEngine.Object.Destroy(src); else UnityEngine.Object.DestroyImmediate(src);
+            try { Blit(atlas, x0, y0, src, plate); }
+            finally { if (Application.isPlaying) UnityEngine.Object.Destroy(src); else UnityEngine.Object.DestroyImmediate(src); }
         }
 
         /// <summary>'src' scaled to fit the cell (keeping its aspect), centred; a shop plate ('plate') by its centre square.</summary>

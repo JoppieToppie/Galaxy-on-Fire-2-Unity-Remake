@@ -181,7 +181,7 @@ namespace GoF2Remake.Modding
             var l = Lines(file);
             if (l == null) return null;
             int from = Mathf.Clamp(line, 1, Math.Max(1, l.Length)) - 1;
-            int to = Math.Min(l.Length, from + Math.Max(1, count));
+            int to = from + Math.Min(Math.Max(1, count), l.Length - from);
             var sb = new StringBuilder();
             for (int i = from; i < to; i++)
             {

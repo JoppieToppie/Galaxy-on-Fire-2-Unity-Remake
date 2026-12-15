@@ -230,7 +230,7 @@ namespace GoF2Remake.Data
             get
             {
                 var up = TurretUpLocal;
-                var face = up.y < -0.9999f ? Quaternion.Euler(0f, 0f, 180f) : Quaternion.FromToRotation(Vector3.up, up);
+                var face = up.y < -0.9999f ? Quaternion.FromToRotation(Vector3.down, up) * Quaternion.Euler(0f, 0f, 180f) : Quaternion.FromToRotation(Vector3.up, up);
                 return face * Quaternion.AngleAxis(TurretHeading, Vector3.up);
             }
         }
@@ -364,7 +364,7 @@ namespace GoF2Remake.Data
         [System.NonSerialized] public int huntTier, huntCrime;
         [System.NonSerialized] public WantedHunt.Personality personality = WantedHunt.Personality.None;
         public bool IsMod => key != null;
-        public bool Hunted => key != null && key.StartsWith(WantedHunt.KeyPrefix, System.StringComparison.Ordinal);
+        public bool Hunted => mod == null && key != null && key.StartsWith(WantedHunt.KeyPrefix, System.StringComparison.Ordinal);
     }
 
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
@@ -524,6 +524,7 @@ namespace GoF2Remake.Data
         static Economy sharedEconomy;
         static int sharedRevision = -1;
         static string sharedCampaign;
+        static bool sharedCompleted;
         /// <summary>The database a Load is applying the mods to: what Shared answers meanwhile. Code the mods' entries run
         /// (a kit ship's mounts, read through Shared) would otherwise load Shared, which applies the mods again, and so on: a
         /// stack overflow that took the Editor down (a kit ship with "npcTurrets", 2026-10-24).</summary>
@@ -539,12 +540,14 @@ namespace GoF2Remake.Data
             {
                 if (applying != null) return applying;
                 if (shared == null || sharedEconomy != Session.Economy || sharedRevision != Modding.ModManager.Revision
-                    || sharedCampaign != Session.ModCampaign)   // a mod campaign's scripts may change it for that campaign only (#313)
+                    || sharedCompleted != Session.CompletedWorld || sharedCampaign != Session.ModCampaign)   // a mod campaign's scripts may change it for that campaign only (#313)
                 {
                     sharedEconomy = Session.Economy;
                     sharedCampaign = Session.ModCampaign;
+                    sharedCompleted = Session.CompletedWorld;
                     sharedRevision = Modding.ModManager.Revision;
-                    shared = Load();
+                    try { shared = Load(); }
+                    catch { shared = null; sharedRevision = -1; throw; }
                     // (the load may have made the first scan of the Mods folders, which bumps the revision: it is this one's)
                     sharedRevision = Modding.ModManager.Revision;
                 }
@@ -555,7 +558,7 @@ namespace GoF2Remake.Data
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetShared()
         {
-            shared = null; sharedRevision = -1; applying = null;
+            shared = null; sharedRevision = -1; applying = null; gameMounts = null;
             GameContent.Refreshed -= ResetShared;
             GameContent.Refreshed += ResetShared;   // (the player's copy converted: the tables are read again)
         }
@@ -666,7 +669,8 @@ namespace GoF2Remake.Data
             int hash = name?.IndexOf(Modding.KitRules.VariantSeparator) ?? -1;
             if (hash > 0)
             {
-                var own = Assemblies.FirstOrDefault(a => a.name == name.Substring(0, hash));
+                string baseName = name.Substring(0, hash);
+                var own = Assemblies.FirstOrDefault(a => a.name == baseName);
                 return own == null ? null : new AssemblyData { name = name, pack = own.pack, category = own.category, root = own.root,
                                                                origin = own.pack == Modding.ModContent.Pack ? "kit build" : "skin" };
             }

@@ -40,7 +40,7 @@ namespace GoF2Remake.World
         {
             if (b == null || b.Length < 12 || b[0] != Magic[0] || b[1] != Magic[1] || b[2] != Magic[2] || b[3] != Magic[3]) return new Star[0];
             int n = System.BitConverter.ToInt32(b, 4), layer = System.BitConverter.ToInt32(b, 8);
-            if (n < 0 || b.Length < 12 + n * 28) return new Star[0];
+            if (n < 0 || n > (b.Length - 12) / 28) return new Star[0];
             var stars = new Star[n];
             for (int i = 0; i < n; i++)
             {
@@ -117,10 +117,11 @@ namespace GoF2Remake.World
         static readonly Dictionary<string, Star[]> lists = new();
         static readonly Dictionary<(int, int), (Texture2D index, Texture2D data)> grids = new();
         static readonly List<(int, int)> recent = new();
-        const int KeptGrids = 4;   // (one dropped from here is unloaded with the next scene's unused assets once no sky has it)
+        static readonly List<(Texture2D index, Texture2D data)> retired = new();
+        const int KeptGrids = 4;   // (release evicted pairs at sky setup once no material or blend uses them)
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { lists.Clear(); grids.Clear(); recent.Clear(); }
+        static void ResetStatics() { lists.Clear(); grids.Clear(); recent.Clear(); retired.Clear(); }
 
         /// <summary>The star list of a GoF2SkyHd layer ("stars_000", "nebula_016"); empty without it.</summary>
         public static Star[] List(string layer)
@@ -178,8 +179,28 @@ namespace GoF2Remake.World
             var grid = (index, data);
             grids[key] = grid;
             recent.Add(key);
-            if (recent.Count > KeptGrids) { grids.Remove(recent[0]); recent.RemoveAt(0); }
+            if (recent.Count > KeptGrids) { retired.Add(grids[recent[0]]); grids.Remove(recent[0]); recent.RemoveAt(0); }
             return grid;
+        }
+
+        // An evicted grid may still be in a rift material or the destination of a sky blend.
+        internal static void ReleaseUnusedGrids()
+        {
+            if (retired.Count == 0) return;
+            var live = new HashSet<Texture> { Shader.GetGlobalTexture("_BlendStarIndex"), Shader.GetGlobalTexture("_BlendStarData") };
+            foreach (var m in Resources.FindObjectsOfTypeAll<Material>())
+            {
+                if (m.HasProperty("_StarIndex")) live.Add(m.GetTexture("_StarIndex"));
+                if (m.HasProperty("_StarData")) live.Add(m.GetTexture("_StarData"));
+            }
+            for (int i = retired.Count - 1; i >= 0; i--)
+            {
+                var g = retired[i];
+                if (g.index != null && live.Contains(g.index) || g.data != null && live.Contains(g.data)) continue;
+                retired.RemoveAt(i);
+                if (Application.isPlaying) { Object.Destroy(g.index); Object.Destroy(g.data); }
+                else { Object.DestroyImmediate(g.index); Object.DestroyImmediate(g.data); }
+            }
         }
 
         /// <summary>The grid on a GoF2/SpaceSky (or KhadorRift) material: _StarGrid (grid size, data width; 0: off).</summary>

@@ -330,12 +330,19 @@ namespace GoF2Remake.Modding
             return look;
         }
 
+        static float ComponentValue(JToken value)
+        {
+            if ((value.Type == JTokenType.Integer || value.Type == JTokenType.Float) && float.IsFinite((float)(double)value))
+                return (float)(double)value;
+            throw new ModJsonException($"{ModJson.Where(value, File)}: expected a finite number");
+        }
+
         static Color TrailColour(JToken c)
         {
             if (c.Type == JTokenType.String && ColorUtility.TryParseHtmlString((string)c, out var html)) return html;
             if (c is JArray a && a.Count >= 3)
             {
-                float r = (float)a[0], g = (float)a[1], b = (float)a[2], al = a.Count > 3 ? (float)a[3] : 1f;
+                float r = ComponentValue(a[0]), g = ComponentValue(a[1]), b = ComponentValue(a[2]), al = a.Count > 3 ? ComponentValue(a[3]) : 1f;
                 if (r > 1f || g > 1f || b > 1f || al > 1f) { r /= 255f; g /= 255f; b /= 255f; if (al > 1f) al /= 255f; }
                 return new Color(r, g, b, al);
             }
@@ -486,7 +493,7 @@ namespace GoF2Remake.Modding
                         mod.Warnings.Add($"{ModJson.Where(p, File)}: \"{p.Name}\" in \"{name}\" only applies without a sprite or model (\"size\" sizes those; ignored)");
             if (part.size <= 0f) throw new ModJsonException($"{where}: \"{name}\": \"size\" must be above 0");
             if (ModJson.Get(o, "color") is JToken c) part.color = ParseColor(c);
-            if (ModJson.Get(o, "rotate") is JArray r && r.Count == 3) part.rotate = new Vector3((float)r[0], (float)r[1], (float)r[2]);
+            if ((part.sprite != null || part.model != null) && ModJson.Get(o, "rotate") is JArray r && r.Count == 3) part.rotate = new Vector3(ComponentValue(r[0]), ComponentValue(r[1]), ComponentValue(r[2]));
             foreach (var f in (part.sprites ?? new List<string>()).Concat(new[] { part.sprite, part.model, part.texture }))
                 if (f != null && !GameModels.Is(f) && !mod.Source.Exists(f)) throw new ModJsonException($"{where}: \"{name}\": {f} isn't in the mod");
             return part;
@@ -724,19 +731,29 @@ namespace GoF2Remake.Modding
             if (rev != ModManager.Revision || holder == null) return null;
             if (bytes == null) { Warn(d.mod, $"{d.where}: {d.turretModel} not found"); return null; }
             var import = await ModGltf.Load(d.mod, bytes, agent);
-            bytes = null;
-            if (import == null) { Warn(d.mod, $"{d.turretModel}: not a glTF model glTFast can read"); return null; }
-            imports.Add(import);
-            if (rev != ModManager.Revision || holder == null) return null;
-            var root = new GameObject($"{d.mod.Id}:{d.label} turret");
-            root.transform.SetParent(holder.transform, false);
-            owned.Add(root);
-            if (!await ModGltf.InstantiateMain(import, root.transform)) { Warn(d.mod, $"{d.turretModel}: no scene to show"); return null; }
-            if (rev != ModManager.Revision || holder == null) return null;
-            if (d.turretMaterials != null && d.turretMaterials.Count > 0)
-                ModShipBuilder.ApplyMaterials(d.mod, d.turretMaterials, root.GetComponentsInChildren<Renderer>(true), d.label);
-            Reshape(root.transform, TurretRig(root.transform), d);
-            return root;
+            GameObject root = null;
+            try
+            {
+                bytes = null;
+                if (import == null) { Warn(d.mod, $"{d.turretModel}: not a glTF model glTFast can read"); return null; }
+                if (rev != ModManager.Revision || holder == null) return null;
+                root = new GameObject($"{d.mod.Id}:{d.label} turret");
+                root.transform.SetParent(holder.transform, false);
+                if (!await ModGltf.InstantiateMain(import, root.transform)) { Warn(d.mod, $"{d.turretModel}: no scene to show"); return null; }
+                if (rev != ModManager.Revision || holder == null) return null;
+                if (d.turretMaterials != null && d.turretMaterials.Count > 0)
+                    ModShipBuilder.ApplyMaterials(d.mod, d.turretMaterials, root.GetComponentsInChildren<Renderer>(true), d.label);
+                Reshape(root.transform, TurretRig(root.transform), d);
+                imports.Add(import);
+                owned.Add(root);
+                import = null;
+                return root;
+            }
+            finally
+            {
+                if (import != null && root != null) Object.Destroy(root);
+                import?.Dispose();
+            }
         }
 
         /// <summary>A turret model's "pivot" right under its root (glTFast may put the scene under a node of its own) with a
@@ -824,133 +841,150 @@ namespace GoF2Remake.Modding
             string tex = p.sprite ?? p.texture;
             if (p.sprites != null) await Task.WhenAll(p.sprites.Select(s => ModMaterials.PreloadTexture(d.mod, s, false)));
             else if (tex != null) await ModMaterials.PreloadTexture(d.mod, tex, false);
+            if (rev != ModManager.Revision || holder == null) return null;
             GameObject visual = null;
-            bool gameModel = GameModels.Is(p.model, out string partGame);
-            if (gameModel)
+            GLTFast.GltfImport import = null;
+            GameObject root = null;
+            bool accepted = false;
+            try
             {
-                // One of the game's models ("gof2:<name>"): its copy instead of a file (the part's root owns it).
-                visual = GameModel(d, partGame, PartNames[kind], own: false);
-                if (visual == null) return null;
-            }
-            else if (p.model != null)
-            {
-                var bytes = await Task.Run(() => d.mod.Source.ReadBytes(p.model));
-                if (rev != ModManager.Revision || holder == null) return null;
-                if (bytes == null) { Warn(d.mod, $"{d.where}: {p.model} not found"); return null; }
-                var import = await ModGltf.Load(d.mod, bytes, agent);
-                bytes = null;
-                if (import == null) { Warn(d.mod, $"{p.model}: not a glTF model glTFast can read"); return null; }
-                imports.Add(import);
-                if (rev != ModManager.Revision || holder == null) return null;
-                visual = new GameObject("model");
-                visual.transform.SetParent(holder.transform, false);
-                if (!await ModGltf.InstantiateMain(import, visual.transform)) { Object.Destroy(visual); Warn(d.mod, $"{p.model}: no scene to show"); return null; }
-                if (rev != ModManager.Revision || holder == null) return null;
-            }
-            var root = new GameObject($"{d.mod.Id}:{d.label} {PartNames[kind]}");
-            root.transform.SetParent(holder.transform, false);
-            owned.Add(root);
-            Material mat = tex != null ? FxMaterial(d, p, tex, root.name) : null;
-            List<Renderer> variants = null;
-            if (p.sprite != null)
-            {
-                if (mat == null) { Object.Destroy(root); return null; }
-                visual = new GameObject("sprite");
-                visual.AddComponent<MeshFilter>().sharedMesh = Quad();
-                var first = visual.AddComponent<MeshRenderer>();
-                first.sharedMaterial = mat;
-                visual.transform.localScale = new Vector3(p.size, p.size * Mathf.Max(0.01f, p.stretch), p.size) * M;
-                visual.transform.SetParent(root.transform, false);
-                if (beam) FitBeamSprite(visual.transform, p.size);
-                if (p.sprites != null && p.sprites.Count > 1)
+                bool gameModel = GameModels.Is(p.model, out string partGame);
+                if (gameModel)
                 {
-                    // A sprite list: the others as quads on the first's, one shown per shot (ModFxPart.variants).
-                    variants = new List<Renderer> { first };
-                    for (int i = 1; i < p.sprites.Count; i++)
-                    {
-                        var m = FxMaterial(d, p, p.sprites[i], $"{root.name} {i + 1}");
-                        if (m == null) continue;
-                        var v = new GameObject($"sprite {i + 1}");
-                        v.AddComponent<MeshFilter>().sharedMesh = Quad();
-                        var r = v.AddComponent<MeshRenderer>();
-                        r.sharedMaterial = m;
-                        r.enabled = false;
-                        v.transform.SetParent(visual.transform, false);
-                        variants.Add(r);
-                    }
+                    // One of the game's models ("gof2:<name>"): its copy instead of a file (the part's root owns it).
+                    visual = GameModel(d, partGame, PartNames[kind], own: false);
+                    if (visual == null) return null;
                 }
-            }
-            else
-            {
-                visual.name = "model";
-                // A beam's model: on a node of its own, fitted below to 'size' across and one game unit along +Z.
-                var fit = beam ? new GameObject("beam fit").transform : null;
-                if (fit != null) fit.SetParent(root.transform, false);
-                visual.transform.SetParent(fit != null ? fit : root.transform, false);
-                visual.transform.localRotation = Quaternion.Euler(p.rotate);
-                var renderers = visual.GetComponentsInChildren<Renderer>(true);
-                if (mat != null)
-                    foreach (var r in renderers)
+                else if (p.model != null)
+                {
+                    var bytes = await Task.Run(() => d.mod.Source.ReadBytes(p.model));
+                    if (rev != ModManager.Revision || holder == null) return null;
+                    if (bytes == null) { Warn(d.mod, $"{d.where}: {p.model} not found"); return null; }
+                    import = await ModGltf.Load(d.mod, bytes, agent);
+                    bytes = null;
+                    if (import == null) { Warn(d.mod, $"{p.model}: not a glTF model glTFast can read"); return null; }
+                    if (rev != ModManager.Revision || holder == null) return null;
+                    visual = new GameObject("model");
+                    visual.transform.SetParent(holder.transform, false);
+                    if (!await ModGltf.InstantiateMain(import, visual.transform)) { Warn(d.mod, $"{p.model}: no scene to show"); return null; }
+                    if (rev != ModManager.Revision || holder == null) return null;
+                }
+                root = new GameObject($"{d.mod.Id}:{d.label} {PartNames[kind]}");
+                root.transform.SetParent(holder.transform, false);
+                Material mat = tex != null ? FxMaterial(d, p, tex, root.name) : null;
+                List<Renderer> variants = null;
+                if (p.sprite != null)
+                {
+                    if (mat == null) return null;
+                    visual = new GameObject("sprite");
+                    visual.AddComponent<MeshFilter>().sharedMesh = Quad();
+                    var first = visual.AddComponent<MeshRenderer>();
+                    first.sharedMaterial = mat;
+                    visual.transform.localScale = new Vector3(p.size, p.size * Mathf.Max(0.01f, p.stretch), p.size) * M;
+                    visual.transform.SetParent(root.transform, false);
+                    if (beam) FitBeamSprite(visual.transform, p.size);
+                    if (p.sprites != null && p.sprites.Count > 1)
                     {
-                        var mats = r.sharedMaterials;
-                        for (int i = 0; i < mats.Length; i++) mats[i] = mat;
-                        r.sharedMaterials = mats;
-                        // The GoF2 Shader Graphs multiply by the vertex colour (every game material has it on): white
-                        // where the model has none.
-                        var mesh = ModShipBuilder.MeshOf(r);
-                        if (mesh != null && mesh.colors32.Length == 0 && mesh.isReadable)
+                        // A sprite list: the others as quads on the first's, one shown per shot (ModFxPart.variants).
+                        variants = new List<Renderer> { first };
+                        for (int i = 1; i < p.sprites.Count; i++)
                         {
-                            // A game model's mesh is the game's own asset: a copy takes the colours.
-                            if (gameModel)
-                            {
-                                if (!r.TryGetComponent<MeshFilter>(out var mf)) continue;
-                                mesh = Object.Instantiate(mesh);
-                                owned.Add(mesh);
-                                mf.sharedMesh = mesh;
-                            }
-                            mesh.colors32 = White(mesh.vertexCount);
+                            var m = FxMaterial(d, p, p.sprites[i], $"{root.name} {i + 1}");
+                            if (m == null) continue;
+                            var v = new GameObject($"sprite {i + 1}");
+                            v.AddComponent<MeshFilter>().sharedMesh = Quad();
+                            var r = v.AddComponent<MeshRenderer>();
+                            r.sharedMaterial = m;
+                            r.enabled = false;
+                            v.transform.SetParent(visual.transform, false);
+                            variants.Add(r);
                         }
                     }
-                // The largest extent to 'size' game units, centred on the part's origin.
-                var b = ModShipBuilder.BoundsIn(root.transform, renderers);
-                if (fit != null)
-                {
-                    float across = Mathf.Max(b.size.x, b.size.y);
-                    var scale = new Vector3(across > 0f ? p.size * M / across : 1f, across > 0f ? p.size * M / across : 1f, b.size.z > 1e-6f ? M / b.size.z : 1f);
-                    fit.localScale = scale;
-                    fit.localPosition = new Vector3(0f, 0f, 0.5f * M) - Vector3.Scale(b.center, scale);
                 }
                 else
                 {
-                    float largest = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
-                    if (largest > 0f) visual.transform.localScale *= p.size * M / largest;
-                    b = ModShipBuilder.BoundsIn(root.transform, renderers);
-                    visual.transform.localPosition -= b.center;
+                    visual.name = "model";
+                    // A beam's model: on a node of its own, fitted below to 'size' across and one game unit along +Z.
+                    var fit = beam ? new GameObject("beam fit").transform : null;
+                    if (fit != null) fit.SetParent(root.transform, false);
+                    visual.transform.SetParent(fit != null ? fit : root.transform, false);
+                    visual.transform.localRotation = Quaternion.Euler(p.rotate);
+                    var renderers = visual.GetComponentsInChildren<Renderer>(true);
+                    if (mat != null)
+                        foreach (var r in renderers)
+                        {
+                            var mats = r.sharedMaterials;
+                            for (int i = 0; i < mats.Length; i++) mats[i] = mat;
+                            r.sharedMaterials = mats;
+                            // The GoF2 Shader Graphs multiply by the vertex colour (every game material has it on): white
+                            // where the model has none.
+                            var mesh = ModShipBuilder.MeshOf(r);
+                            if (mesh != null && mesh.colors32.Length == 0 && mesh.isReadable)
+                            {
+                                // A game model's mesh is the game's own asset: a copy takes the colours.
+                                if (gameModel)
+                                {
+                                    if (!r.TryGetComponent<MeshFilter>(out var mf)) continue;
+                                    mesh = Object.Instantiate(mesh);
+                                    owned.Add(mesh);
+                                    mf.sharedMesh = mesh;
+                                }
+                                mesh.colors32 = White(mesh.vertexCount);
+                            }
+                        }
+                    // The largest extent to 'size' game units, centred on the part's origin.
+                    var b = ModShipBuilder.BoundsIn(root.transform, renderers);
+                    if (fit != null)
+                    {
+                        float across = Mathf.Max(b.size.x, b.size.y);
+                        var scale = new Vector3(across > 0f ? p.size * M / across : 1f, across > 0f ? p.size * M / across : 1f, b.size.z > 1e-6f ? M / b.size.z : 1f);
+                        fit.localScale = scale;
+                        fit.localPosition = new Vector3(0f, 0f, 0.5f * M) - Vector3.Scale(b.center, scale);
+                    }
+                    else
+                    {
+                        float largest = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z));
+                        if (largest > 0f) visual.transform.localScale *= p.size * M / largest;
+                        b = ModShipBuilder.BoundsIn(root.transform, renderers);
+                        visual.transform.localPosition -= b.center;
+                    }
+                }
+                foreach (var r in visual.GetComponentsInChildren<Renderer>(true))
+                {
+                    r.shadowCastingMode = ShadowCastingMode.Off;
+                    r.receiveShadows = false;
+                }
+                var fxPart = visual.AddComponent<ModFxPart>();
+                fxPart.lifetimeMs = p.lifetimeMs;
+                fxPart.grow = p.grow;
+                fxPart.fade = p.fade && mat != null;
+                fxPart.additive = p.additive;
+                fxPart.spin = p.spin;
+                fxPart.beam = beam && p.sprite != null;
+                fxPart.faceCamera = p.sprite != null && !p.alongFlight && !beam;
+                fxPart.alongFlight = p.sprite != null && p.alongFlight && !beam;
+                fxPart.variants = variants?.ToArray();
+                fxPart.cycle = p.cycle;
+                fxPart.cycleKey = root.name;
+                if (p.sprite != null) { fxPart.columns = p.columns; fxPart.rows = p.rows; fxPart.fps = p.fps; fxPart.randomFrame = p.randomFrame; }
+                fxPart.roll = p.roll;
+                fxPart.colorOverLife = p.colorOverLife;
+                fxPart.alphaOverLife = p.alphaOverLife;
+                fxPart.sizeOverLife = p.sizeOverLife;
+                if (import != null) imports.Add(import);
+                owned.Add(root);
+                accepted = true;
+                return root;
+            }
+            finally
+            {
+                if (!accepted)
+                {
+                    if (visual != null && (root == null || !visual.transform.IsChildOf(root.transform))) Object.Destroy(visual);
+                    if (root != null) Object.Destroy(root);
+                    import?.Dispose();
                 }
             }
-            foreach (var r in visual.GetComponentsInChildren<Renderer>(true))
-            {
-                r.shadowCastingMode = ShadowCastingMode.Off;
-                r.receiveShadows = false;
-            }
-            var fxPart = visual.AddComponent<ModFxPart>();
-            fxPart.lifetimeMs = p.lifetimeMs;
-            fxPart.grow = p.grow;
-            fxPart.fade = p.fade && mat != null;
-            fxPart.additive = p.additive;
-            fxPart.spin = p.spin;
-            fxPart.beam = beam && p.sprite != null;
-            fxPart.faceCamera = p.sprite != null && !p.alongFlight && !beam;
-            fxPart.alongFlight = p.sprite != null && p.alongFlight && !beam;
-            fxPart.variants = variants?.ToArray();
-            fxPart.cycle = p.cycle;
-            fxPart.cycleKey = root.name;
-            if (p.sprite != null) { fxPart.columns = p.columns; fxPart.rows = p.rows; fxPart.fps = p.fps; fxPart.randomFrame = p.randomFrame; }
-            fxPart.roll = p.roll;
-            fxPart.colorOverLife = p.colorOverLife;
-            fxPart.alphaOverLife = p.alphaOverLife;
-            fxPart.sizeOverLife = p.sizeOverLife;
-            return root;
         }
 
         /// <summary>A sprite's / textured model's material: the fx template (added or blended) with the mod's image, the

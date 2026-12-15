@@ -638,6 +638,15 @@
     -unity-text-align: middle-center;
 }
 
+.ui-style-original .station-funds-level {
+    left: 172px;
+    right: 65%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    -unity-text-align: middle-left;
+}
+
 .ui-style-original .station-funds-credits {
     right: 0;
     -unity-text-align: middle-right;

@@ -423,7 +423,7 @@ namespace GoF2Remake.Vr
         public Ray? WorldPointer { get; private set; }
         /// <summary>The pointer's select this frame: the right trigger (a headset) or the left mouse button (the simulation).</summary>
         public bool SelectPressed { get; private set; }
-        bool selectWasDown;
+        bool selectWasDown, uiPress;
 
         /// <summary>The laser to 'point' (VrStation, after the rig: a visitor or the ship under it).</summary>
         public void ShowLaserTo(Vector3 point)
@@ -457,10 +457,12 @@ namespace GoF2Remake.Vr
             }
             SelectPressed = down && !selectWasDown;
             selectWasDown = down;
+            if (!down || SelectPressed) uiPress = false;
             if (laser != null) laser.enabled = false;
-            if (flight && !Flight.Navigation.InputHalted) { VrPad.SetPointer(false, default, false, 0f); return; }
+            if (flight && !Flight.Navigation.InputHalted) { uiPress = false; VrPad.SetPointer(false, default, false, 0f); return; }
             bool onScreen = HitScreen(ray, out Vector2 uv, out float distance);
             bool ui = onScreen && panels.UiAt(uv);
+            if (SelectPressed) uiPress = ui;
             if (ui && laser != null)
             {
                 laser.enabled = true;
@@ -471,7 +473,7 @@ namespace GoF2Remake.Vr
             if (VrMode.Headset)
             {
                 var pixel = new Vector2(uv.x * UnityEngine.Screen.width, uv.y * UnityEngine.Screen.height);
-                VrPad.SetPointer(onScreen, pixel, ui && down, 0f);
+                VrPad.SetPointer(onScreen, pixel, uiPress && down, 0f);
             }
         }
 

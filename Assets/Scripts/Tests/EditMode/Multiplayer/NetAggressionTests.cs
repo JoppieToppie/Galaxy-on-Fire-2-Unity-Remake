@@ -64,6 +64,9 @@ namespace GoF2Remake.Tests
         [Test]
         public void NegativeDamageCountsAsAHitOnly()
         {
+            NetAggression.Hit(21, -100f);
+            NetAggression.Hit(21, 50f);
+            Assert.IsTrue(NetAggression.IsHostile(21));
             NetAggression.Hit(11, -100f);
             NetAggression.Hit(11, 49f);
             Assert.IsFalse(NetAggression.IsHostile(11), "no damage from a negative hit, 2 hits");
@@ -118,7 +121,12 @@ namespace GoF2Remake.Tests
         public void HitsWhileHostileKeepItHostile()
         {
             NetAggression.Hit(20, 100f);
+            var until = (System.Collections.Generic.Dictionary<ulong, float>)typeof(NetAggression)
+                .GetField("until", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static).GetValue(null);
+            until[20] = Time.unscaledTime + 1f;
+            float now = Time.unscaledTime;
             NetAggression.Hit(20, 1f);
+            Assert.GreaterOrEqual(until[20], now + NetAggression.HostileSeconds - 0.01f);
             Assert.IsTrue(NetAggression.IsHostile(20));
         }
 
@@ -179,8 +187,9 @@ namespace GoF2Remake.Tests
                 s.Push(Vector3.zero);
                 s.Apply(t, Quaternion.identity);
                 s.Push(new Vector3(0, 0, 10f));
-                s.Apply(t, Quaternion.identity);
-                Assert.That(t.position.z, Is.InRange(0f, 10f + 1e-3f));
+                s.Apply(t, Quaternion.identity, 1f / 60f);
+                Assert.Greater(t.position.z, 0f);
+                Assert.Less(t.position.z, 10f);
                 Assert.AreEqual(0f, t.position.x, 1e-4f);
             });
         }

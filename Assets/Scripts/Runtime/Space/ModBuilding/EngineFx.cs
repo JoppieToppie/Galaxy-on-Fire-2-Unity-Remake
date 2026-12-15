@@ -121,10 +121,10 @@ namespace GoF2Remake.Modding
 
         /// <summary>Sets it up on a ship template: the parts under 'glowPart' (the engine glow part: they go with the engines),
         /// one per exhaust mount of 'c'.</summary>
-        public static void Add(GameObject root, GameObject glowPart, CustomShipData c, ModInfo mod)
+        public static EngineFx Add(GameObject root, GameObject glowPart, CustomShipData c, ModInfo mod)
         {
-            if (c?.engineFx == null || c.mounts == null) return;
-            CreateShaped(root, glowPart, c.engineFx, c.mounts, mod, c.assembly ?? c.name);
+            if (c?.engineFx == null || c.mounts == null) return null;
+            return CreateShaped(root, glowPart, c.engineFx, c.mounts, mod, c.assembly ?? c.name);
         }
 
         /// <summary>Create with each exhaust sized by its mount's fxScale and shaped by its mount's "outline" (the nozzle's
@@ -170,7 +170,8 @@ namespace GoF2Remake.Modding
             e.secondTint = second ?? Color.clear;
             if (!string.IsNullOrEmpty(fx.meshes)) e.MeshParts(fx, mod, label);
             e.ForkEmitters(fx, mod, label);
-            if (e.partMeshes.Count == 0 && e.forkTrailMaterial == null && e.forkBoostMaterial == null && e.forkContrailMaterial == null)
+            if ((e.nozzles.Count == 0 || (e.partMeshes.Count == 0 && e.forkTrailMaterial == null && e.forkBoostMaterial == null)) &&
+                (e.forkContrailMaterial == null || e.contrailPoints.Count == 0))
             {
                 DestroyImmediate(e);
                 return null;
@@ -198,8 +199,9 @@ namespace GoF2Remake.Modding
                 string key = $"{mod?.Id}|{fx.meshes}|{k}|{fx.meshGlow}";
                 if (!partCache.TryGetValue(key, out var made) || made.mesh == null || made.mat == null)
                 {
-                    made = (PartMesh(p, $"{label} {p.name}"), PartMaterial(p, mod, fx, $"{label} {p.name}"));
-                    if (made.mat == null) continue;
+                    var material = PartMaterial(p, mod, fx, $"{label} {p.name}");
+                    if (material == null) continue;
+                    made = (PartMesh(p, $"{label} {p.name}"), material);
                     partCache[key] = made;
                 }
                 partMeshes.Add(made.mesh);
@@ -246,7 +248,6 @@ namespace GoF2Remake.Modding
 
         static Material PartMaterial(EnginePart p, ModInfo mod, CustomEngineFx fx, string name)
         {
-            var mat = new Material(meshShader) { name = name, renderQueue = (int)RenderQueue.Transparent };
             Texture2D Tex(string file)
             {
                 if (string.IsNullOrEmpty(file)) return null;
@@ -257,6 +258,7 @@ namespace GoF2Remake.Modding
             }
             var tex = p.useTex ? Tex(p.texture) : null;
             if (p.useTex && tex == null) return null;
+            var mat = new Material(meshShader) { name = name, renderQueue = (int)RenderQueue.Transparent };
             if (tex != null) mat.SetTexture("_MainTex", tex);
             var flow = p.flow ? Tex(p.flowMap) : null;
             if (flow != null) mat.SetTexture("_FlowMap", flow);

@@ -1,4 +1,4 @@
-import struct, sys, os, zlib
+import struct, sys, os, zlib, ntpath
 # GNRL (BTDX v1/v2) extractor. Usage: ba2_extract.py <ba2> <outdir> <substring...>
 def read_header(f):
     h=f.read(24); magic,ver,typ,count,nto=struct.unpack('<4sI4sIQ',h)
@@ -16,9 +16,13 @@ def entries(f,count,hdr):
 def names(f,count,nto):
     f.seek(nto); out=[]
     for i in range(count):
-        n=struct.unpack('<H',f.read(2))[0]; out.append(f.read(n).decode('latin1'))
+        n=struct.unpack('<H',f.read(2))[0]
+        raw=f.read(n)
+        if len(raw)!=n: raise ValueError('truncated BA2 name')
+        out.append(raw.decode('latin1'))
     return out
 p,outdir=sys.argv[1],sys.argv[2]; subs=[s.lower() for s in sys.argv[3:]]
+root=os.path.realpath(outdir)
 with open(p,'rb') as f:
     ver,typ,count,nto,hdr=read_header(f); print(f'v{ver} {typ} count={count} hdr={hdr}')
     ents=entries(f,count,hdr); ns=names(f,count,nto)
@@ -27,4 +31,9 @@ with open(p,'rb') as f:
         f.seek(off); d=f.read(psz if psz else usz)
         if psz: d=zlib.decompress(d)
         assert len(d)==usz,(n,len(d),usz)
-        o=os.path.join(outdir,n.replace('\\','/')); os.makedirs(os.path.dirname(o),exist_ok=True); open(o,'wb').write(d); print('wrote',n,usz)
+        name=n.replace('\\','/')
+        o=os.path.realpath(os.path.join(root,name))
+        if ntpath.splitdrive(name)[0] or name.startswith('/') or o==root or os.path.commonpath([root,o])!=root:
+            print('skipping invalid output path',repr(n),file=sys.stderr)
+            continue
+        os.makedirs(os.path.dirname(o),exist_ok=True); open(o,'wb').write(d); print('wrote',n,usz)

@@ -25,30 +25,44 @@ namespace GoF2Remake.Modding
         /// complete). The mod keeps its id, so the project's Export replaces the installed copy. No Unity calls: runs on a
         /// worker thread (a mod of models and textures is hundreds of MB). Returns the project's folder for Load, or null
         /// with the error.</summary>
-        public static string CopyMod(ModSource src, string root, string id, string replaceFolder, out string error)
+        public static string CopyMod(ModSource src, string root, string id, string replaceFolder, out string error, Func<bool> beginPublish = null)
         {
             error = null;
-            string tmp = Path.Combine(root, "." + id + ".import");
+            if (!ModManifest.ValidId(id)) { error = "Invalid mod id."; return null; }
+            string tmp = Path.Combine(root, "." + id + "." + Guid.NewGuid().ToString("N") + ".import");
             try
             {
-                if (Directory.Exists(tmp)) Directory.Delete(tmp, true);
                 Directory.CreateDirectory(tmp);
                 string inside = Path.GetFullPath(tmp) + Path.DirectorySeparatorChar;
                 foreach (string rel in src.Files)
                 {
                     if (string.Equals(rel, BuilderFile, StringComparison.OrdinalIgnoreCase)) continue;   // the builder's own
+                    if (Path.IsPathRooted(rel) || rel.Replace('\\', '/').Split('/').Contains("..")) continue;
                     string dst = Path.GetFullPath(Path.Combine(tmp, rel));
-                    if (!dst.StartsWith(inside, StringComparison.OrdinalIgnoreCase)) continue;   // an archive's "../" path
+                    if (!dst.StartsWith(inside, StringComparison.Ordinal)) continue;   // an archive's "../" path
                     Directory.CreateDirectory(Path.GetDirectoryName(dst));
                     File.WriteAllBytes(dst, src.ReadBytes(rel));
                 }
                 // Its id stays its own (KeepsId); the rest of builder.json the builder fills in as it is used.
                 File.WriteAllText(Path.Combine(tmp, BuilderFile), new JObject { ["keepId"] = true }.ToString(Formatting.Indented));
+                if (beginPublish != null && !beginPublish()) throw new OperationCanceledException("Import cancelled.");
                 string target = replaceFolder ?? Path.Combine(root, id);
                 for (int i = 2; replaceFolder == null && Directory.Exists(target); i++) target = Path.Combine(root, $"{id}_{i}");
-                if (replaceFolder != null && Directory.Exists(replaceFolder)) Directory.Delete(replaceFolder, true);
-                Directory.Move(tmp, target);
-                Directory.SetLastWriteTimeUtc(target, DateTime.UtcNow);   // the newest project: the list's top
+                Directory.SetLastWriteTimeUtc(tmp, DateTime.UtcNow);
+                string backup = null;
+                if (replaceFolder != null && Directory.Exists(target))
+                {
+                    backup = tmp + ".bak";
+                    Directory.Move(target, backup);
+                }
+                try { Directory.Move(tmp, target); }
+                catch
+                {
+                    if (backup != null && !Directory.Exists(target)) Directory.Move(backup, target);
+                    throw;
+                }
+                if (backup != null)
+                    try { Directory.Delete(backup, true); } catch (Exception e) { Debug.LogWarning(e.Message); }
                 Debug.Log($"Mod Builder: imported the mod \"{id}\" from {src.Location} into {target}");
                 return target;
             }
@@ -98,9 +112,9 @@ namespace GoF2Remake.Modding
         {
             error = null;
             string tmp = null;
-            Save();
             try
             {
+                Save();
                 var old = InstalledMod;
                 string folder = old != null ? ModManager.FolderOf(old) : ModManager.MainFolder;
                 // The mod installed under an earlier id: the new one takes its place, on if it was on.
@@ -117,11 +131,48 @@ namespace GoF2Remake.Modding
                         using var src = File.OpenRead(f);
                         src.CopyTo(dst);
                     }
-                if (old != null && !ModImport.Delete(old, out error, keepEnabled: !renamed)) return null;
-                string target = Path.Combine(folder, ZipName(folder));
-                File.Move(tmp, target);
-                Debug.Log($"Mod Builder: exported \"{Id}\" to {target}");
-                ModManager.Scan();
+                string target;
+                string location = old?.Source?.Location;
+                string backup = tmp + ".bak";
+                bool directory = location != null && Directory.Exists(location);
+                void Move(string from, string to)
+                {
+                    if (directory) Directory.Move(from, to);
+                    else File.Move(from, to);
+                }
+                bool moved = false;
+                try
+                {
+                    if (old != null)
+                    {
+                        if (location == null) throw new IOException("Missing installation path.");
+                        old.Release();
+                        Move(location, backup);
+                        moved = true;
+                    }
+                    target = Path.Combine(folder, ZipName(folder));
+                    File.Move(tmp, target);
+                    if (!ModManager.TryScan(Id, target))
+                    {
+                        File.Delete(target);
+                        throw new IOException("Could not confirm export of " + Id);
+                    }
+                }
+                catch
+                {
+                    if (moved) Move(backup, location);
+                    if (old != null) ModManager.Scan();
+                    throw;
+                }
+                if (moved)
+                    try
+                    {
+                        if (directory) Directory.Delete(backup, true);
+                        else File.Delete(backup);
+                    }
+                    catch (Exception e) { Debug.LogWarning(e.Message); }
+                Debug.Log($"Mod Builder: exported {Id} to {target}");
+                if (wasOn) ModManager.SetEnabled(old.Id, false);
                 if (wasOn) ModManager.SetEnabled(Id, true);
                 return target;
             }

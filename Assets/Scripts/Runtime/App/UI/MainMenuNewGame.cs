@@ -559,6 +559,23 @@ namespace GoF2Remake.UI
 
         void BeginGame(Economy economy)
         {
+            if (!GoF2Remake.Multiplayer.NetGame.Active && Modding.ModPlayerInfrastructure.Current.PlayerIdentityEnabled)
+            {
+                singlePlayerIdentity = (race, portrait) =>
+                {
+                    var db = InitializeGame(economy);
+                    Session.PlayerIdentityRace = race;
+                    Session.PlayerIdentityPortrait = portrait;
+                    StartSelectedGame(db);
+                };
+                BuildIdentitySetup();
+                return;
+            }
+            StartSelectedGame(InitializeGame(economy));
+        }
+
+        Database InitializeGame(Economy economy)
+        {
             Session.ResetNewGame();   // Status::resetGame: Phantom at Var Hastra (Mido)
             Session.GameRules = remakeRulesNext;
             Settings.TutorialHints = tutorialsNext;
@@ -576,19 +593,7 @@ namespace GoF2Remake.UI
             Modding.ModGameOptions.ApplyChoices();   // remake mods: the options picked in the Game options panel
             // Remake mods (#313): the campaign is known before its database loads, so a script's "database" handler can tell.
             if (pendingModCampaign != null) Session.ModCampaign = pendingModCampaign.Id;
-            var db = Database.Load();
-            if (!GoF2Remake.Multiplayer.NetGame.Active && Modding.ModPlayerInfrastructure.Current.PlayerIdentityEnabled)
-            {
-                singlePlayerIdentity = (race, portrait) =>
-                {
-                    Session.PlayerIdentityRace = race;
-                    Session.PlayerIdentityPortrait = portrait;
-                    StartSelectedGame(db);
-                };
-                BuildIdentitySetup();
-                return;
-            }
-            StartSelectedGame(db);
+            return Database.Load();
         }
 
         void StartSelectedGame(Database db)

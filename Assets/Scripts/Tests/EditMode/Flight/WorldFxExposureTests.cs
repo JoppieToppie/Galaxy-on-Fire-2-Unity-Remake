@@ -65,7 +65,7 @@ namespace GoF2Remake.Tests
                 {
                     material.EnableKeyword("_SPRITE");
                     material.SetTexture("_Sheet", scene);
-                    material.SetFloat("_Size", 0f);
+                    material.SetFloat("_Size", 1f);
                     material.SetColor("_Tint", Color.white);
                 }
                 if (exposureEnabled) Shader.EnableKeyword("_EXPOSURE"); else Shader.DisableKeyword("_EXPOSURE");

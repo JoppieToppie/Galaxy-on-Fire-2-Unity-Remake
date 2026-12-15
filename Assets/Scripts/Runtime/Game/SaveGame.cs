@@ -476,6 +476,7 @@ namespace GoF2Remake.Data
         public static int DeleteRun(string runId)
         {
             if (string.IsNullOrEmpty(runId)) return 0;
+            SaveFolder.MarkDead(runId);
             int deleted = 0;
             for (int i = 0; i < SlotCount; i++)
             {
@@ -485,7 +486,7 @@ namespace GoF2Remake.Data
                 catch (Exception e) { Debug.LogWarning($"SaveGame: couldn't delete slot {i}: {e.Message}"); }
             }
             Debug.Log($"SaveGame: hardcore death, {deleted} save(s) of the run deleted");
-            if (deleted > 0) SaveFolder.AfterLocalChange();   // gone from the save folder too
+            SaveFolder.AfterLocalChange();   // gone from the save folder too
             return deleted;
         }
 
@@ -499,8 +500,13 @@ namespace GoF2Remake.Data
                 string to = BinPath(slot);
                 if (File.Exists(to)) File.Delete(to);
                 File.Move(PathOf(slot), to);
-                File.SetLastWriteTimeUtc(to, DateTime.UtcNow);   // the pruning keeps the newest deletions
-                PruneBin();
+                // The slot is gone even if the archive cannot be maintained.
+                try
+                {
+                    File.SetLastWriteTimeUtc(to, DateTime.UtcNow);
+                    PruneBin();
+                }
+                catch (Exception e) { Debug.LogWarning($"SaveGame: slot {slot} archived, cleanup failed: {e.Message}"); }
                 Debug.Log($"SaveGame: slot {slot} deleted (moved to {to})");
                 SaveFolder.AfterLocalChange();
                 return true;
@@ -527,8 +533,9 @@ namespace GoF2Remake.Data
         {
             if (NetSession.Active) return false;   // multiplayer: no single-player save into the session
             if (s == null) return false;
+            var db = Database.Shared;   // Apply the current mod revision before remapping saved stations.
             Modding.ModSaves.Fix(s);   // modded items moved to their numbers now, or removed and refunded (mods turned off)
-            DropUnknownItems(s, Database.Shared);
+            DropUnknownItems(s, db);
             Apply(s);
             Modding.ModScripts.RestoreSaved(true);   // the script mods' game.saved is this save's; "gameLoaded"
             Session.ArrivedByLoad = true;   // ModStation::setGameLoaded: the station asks no docking fine
@@ -891,7 +898,14 @@ namespace GoF2Remake.Data
             Session.Hardcore = s.hardcore;
             Session.NoMedals = s.noMedals;
             Session.NpcFactionWarJson = s.npcFactionWar;
-            if (!string.IsNullOrEmpty(s.runId)) Session.RunId = s.runId;   // an older save keeps the new id ResetNewGame made
+            if (!string.IsNullOrEmpty(s.runId)) Session.RunId = s.runId;
+            else
+            {
+                // Pre-v15 saves need the same sorting seed on every load.
+                using var sha = System.Security.Cryptography.SHA256.Create();
+                var digest = sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(JsonUtility.ToJson(s)));
+                Session.RunId = BitConverter.ToString(digest, 0, 16).Replace("-", "").ToLowerInvariant();
+            }
             Session.PlaySeconds = s.playSeconds;
             Session.Campaign = (Campaign)s.campaign;
             Session.Difficulty = s.difficulty;
@@ -946,7 +960,7 @@ namespace GoF2Remake.Data
             Session.XpBonus = s.xpBonus;
             Session.LevelSeen = -1;   // no level-up notice for the loaded level
             Session.PirateKills = s.pirateKills;
-            if (s.standing != null && s.standing.Length == 2) Session.Standing = s.standing;
+            if (s.standing != null && s.standing.Length == 2) Session.Standing = new[] { Mathf.Clamp(s.standing[0], -100, 100), Mathf.Clamp(s.standing[1], -100, 100) };
             Session.ModRaceStanding = new Dictionary<string, int>(StringComparer.Ordinal);
             foreach (var e in (s.modRaceStanding != null && s.modRaceStanding.Count > 0 ? s.modRaceStanding : s.factionStanding) ?? new List<string>())
             {

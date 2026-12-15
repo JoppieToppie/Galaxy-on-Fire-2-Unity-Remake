@@ -79,6 +79,7 @@ namespace GoF2Remake.Multiplayer
     [Serializable]
     public class WorldOperationDef
     {
+        [NonSerialized] internal WorldOperationDef previous;
         public string key = "", title = "", text = "";
         public List<WorldPhaseDef> phases = new List<WorldPhaseDef>();
         public string climax = "";
@@ -156,12 +157,22 @@ namespace GoF2Remake.Multiplayer
                 }
             }
             // Cross-file references are checked after every mod has had a chance to load.
-            Operations.RemoveAll(o =>
+            ResolveOperations();
+        }
+
+        internal static void ResolveOperations()
+        {
+            for (int i = Operations.Count - 1; i >= 0; i--)
             {
-                if (string.IsNullOrEmpty(o.climax) || Event(o.climax) != null) return false;
-                Problems.Add($"{o.key}: unknown climax event {o.climax}");
-                return true;
-            });
+                var o = Operations[i];
+                while (o != null && !string.IsNullOrEmpty(o.climax) && Event(o.climax) == null)
+                {
+                    Problems.Add($"{o.key}: unknown climax event {o.climax}");
+                    o = o.previous;
+                }
+                if (o == null) Operations.RemoveAt(i);
+                else { o.previous = null; Operations[i] = o; }
+            }
         }
 
         /// <summary>One file's entries; a key already known is replaced. False with a problem noted when it can't be read.</summary>
@@ -186,6 +197,7 @@ namespace GoF2Remake.Multiplayer
             {
                 string why = CheckOperation(o);
                 if (why != null) { Problems.Add($"{from}: {o?.key}: {why}"); continue; }
+                o.previous = Operation(o.key);
                 Operations.RemoveAll(x => string.Equals(x.key, o.key, StringComparison.OrdinalIgnoreCase));
                 Operations.Add(o);
             }
@@ -220,6 +232,7 @@ namespace GoF2Remake.Multiplayer
             e.maxAlive = Mathf.Clamp(e.maxAlive, 1, 40);
             e.alive = Mathf.Clamp(e.alive, 1, e.maxAlive);
             e.budget = Mathf.Clamp(e.budget, 0, 2000);
+            e.budgetPerPlayer = Mathf.Clamp(e.budgetPerPlayer, 0, 2000);
             e.hull = Mathf.Clamp(e.hull, 0.1f, 50f);
             e.guns = Mathf.Clamp(e.guns, 0.1f, 50f);
             e.winBonus = Mathf.Clamp(e.winBonus, 0f, 1f);
@@ -268,6 +281,8 @@ namespace GoF2Remake.Multiplayer
                         return "unknown delivery item " + phase.itemKey;
                     phase.item = item;
                 }
+                if (phase.goal == "deliver" && phase.item >= 0 && NetGame.Db?.Item(phase.item) == null)
+                    return "unknown delivery item " + phase.item;
             }
             o.title = string.IsNullOrEmpty(o.title) ? o.key : o.title;
             o.text ??= ""; o.climax ??= "";

@@ -116,14 +116,14 @@ namespace GoF2Remake.Modding
         /// set(variable, number)). The number or true / false it returns is 'result' (null: nothing). False with 'error'
         /// when that mod's scripts aren't running (not allowed yet, or no such mod) or the code failed.</summary>
         public static bool RunCode(string modId, string code, string eventName, Func<string, double> value, Action<string, double> set,
-                                   out double? result, out string error)
+                                   out double? result, out string error, bool mayWait = true)
         {
             result = null;
             error = null;
             Sync();
             var vm = vms.Find(v => string.Equals(v.mod.Id, modId, StringComparison.OrdinalIgnoreCase));
             if (vm == null) { error = $"a Lua step needs the scripts of the mod \"{modId}\" to be allowed (the Mods screen)"; return false; }
-            return vm.RunCode(code, eventName, value, set, out result, out error);
+            return vm.RunCode(code, eventName, value, set, out result, out error, mayWait);
         }
 
         /// <summary>The files that run by themselves: those directly in scripts/, main.lua first.</summary>
@@ -224,7 +224,6 @@ namespace GoF2Remake.Modding
                 Starts++;
                 foreach (var m in run) vms.Add(new Vm(m));
                 foreach (var vm in vms.ToArray()) vm.Start();
-                seenRevision = ModManager.Revision;
             }
             finally { syncing = false; }
         }
@@ -357,7 +356,12 @@ namespace GoF2Remake.Modding
                 {
                     if (stopped) break;
                     string module = file.Substring(Folder.Length + 1, file.Length - Folder.Length - 1 - Extension.Length);
-                    Call(require, DynValue.NewString(module));
+                    if (!module.Contains(".")) Call(require, DynValue.NewString(module));
+                    else
+                    {
+                        try { Call(script.LoadString(mod.Source.ReadText(file), null, mod.Id + ":" + file)); }
+                        catch (Exception e) when (e is InterpreterException || ModFileException.IsFileError(e)) { Error(e.Message); }
+                    }
                 }
             }
 
@@ -393,8 +397,12 @@ namespace GoF2Remake.Modding
 
             /// <summary>'mayWait' false: the caller needs the answer now (a hook, a command, a condition), so a game.wait
             /// in it is an error.</summary>
-            public DynValue Call(DynValue fn, out bool ok, bool mayWait, params DynValue[] args)
+            public DynValue Call(DynValue fn, out bool ok, bool mayWait, params DynValue[] args) =>
+                InvokeLua(fn, out ok, mayWait, args, out _);
+
+            DynValue InvokeLua(DynValue fn, out bool ok, bool mayWait, DynValue[] args, out int routine, Func<bool> originalFailed = null)
             {
+                routine = 0;
                 ok = false;
                 if (stopped || fn == null || (fn.Type != DataType.Function && fn.Type != DataType.ClrFunction)) return DynValue.Nil;
                 MoonSharp.Interpreter.Coroutine co = null;
@@ -410,13 +418,14 @@ namespace GoF2Remake.Modding
                     if (co.State == CoroutineState.Suspended)
                     {
                         if (!mayWait) { Error("game.wait can't be used here (a hook, a command or a condition answers at once): start a game.run"); return DynValue.Nil; }
-                        Adopt(co, result);   // game.wait / game.waitUntil: the rest of the function runs later
+                        routine = Adopt(co, result);   // game.wait / game.waitUntil: the rest of the function runs later
                         ok = true;
                         return DynValue.Nil;
                     }
                     ok = true;
                     return result ?? DynValue.Nil;
                 }
+                catch (Exception) when (originalFailed?.Invoke() == true) { return DynValue.Nil; }
                 catch (InterpreterException e) { Error(e.DecoratedMessage ?? e.Message); }
                 catch (Exception e)
                 {
@@ -496,6 +505,25 @@ namespace GoF2Remake.Modding
                 if (handlers.TryGetValue("update", out var list) && list.Count > 0) Run("update", list, new[] { DynValue.NewNumber(dt) });
             }
 
+            static string SerializeTable(Table root)
+            {
+                var path = new HashSet<Table>();
+                int remaining = 100000;   // Count shared subtrees each time the JSON writer expands them.
+                void Check(Table table)
+                {
+                    if (path.Count >= 64) throw new InvalidOperationException("table is too deeply nested");
+                    if (!path.Add(table)) throw new InvalidOperationException("table has a loop");
+                    foreach (var pair in table.Pairs)
+                    {
+                        if (--remaining < 0) throw new InvalidOperationException("table is too large");
+                        if (pair.Value.Type == DataType.Table) Check(pair.Value.Table);
+                    }
+                    path.Remove(table);
+                }
+                Check(root);
+                return MoonSharp.Interpreter.Serialization.Json.JsonTableConverter.TableToJson(root);
+            }
+
             // ---- game.saved ----
 
             public void CaptureSaved()
@@ -503,7 +531,7 @@ namespace GoF2Remake.Modding
                 if (stopped || saved == null) return;
                 try
                 {
-                    string json = MoonSharp.Interpreter.Serialization.Json.JsonTableConverter.TableToJson(saved);
+                    string json = SerializeTable(saved);
                     if (string.IsNullOrEmpty(json) || json == "{}" || json == "[]") Session.ScriptData.Remove(mod.Id);
                     else Session.ScriptData[mod.Id] = json;
                 }
@@ -557,9 +585,12 @@ namespace GoF2Remake.Modding
             {
                 int colon = (file ?? "").IndexOf(':');
                 var from = colon > 0 ? (string.Equals(file.Substring(0, colon), mod.Id, StringComparison.OrdinalIgnoreCase) ? mod
-                    : ModManager.Active.FirstOrDefault(m => string.Equals(m.Id, file.Substring(0, colon), StringComparison.OrdinalIgnoreCase))) : null;
+                    : ModManager.Active.FirstOrDefault(m => string.Equals(m.Id, file.Substring(0, colon), StringComparison.OrdinalIgnoreCase) && !m.Broken && IsApproved(m))) : null;
+                string path = file?.Substring(colon + 1);
+                if (from != null && (!path.StartsWith(Folder + "/", StringComparison.OrdinalIgnoreCase)
+                    || !path.EndsWith(Extension, StringComparison.OrdinalIgnoreCase) || path.Contains("/../") || path.Contains("\\"))) from = null;
                 string text = null;
-                try { text = from?.Source.ReadText(file.Substring(colon + 1)); }
+                try { text = from?.Source.ReadText(path); }
                 catch (Exception e) when (ModFileException.IsFileError(e)) { throw new ScriptRuntimeException(e.Message); }
                 if (text == null) throw new ScriptRuntimeException($"no script file \"{file}\" (scripts load from the mod's {Folder}/ folder only)");
                 return text;

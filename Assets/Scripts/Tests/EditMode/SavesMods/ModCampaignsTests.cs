@@ -211,12 +211,13 @@ namespace GoF2Remake.Tests
             Assert.AreEqual(64, Session.ShipIndex);
             Assert.AreEqual("233x1", Describe(Session.Equipment));
             Assert.IsTrue(ModCampaigns.ModGalaxy);
+            var visible = GalaxyMap.Visibility(db);
             for (int s = 0; s < OriginalSystems; s++)
             {
-                Assert.IsFalse(Session.SystemVisible[s], "system " + s);
+                Assert.IsFalse(visible[s], "system " + s);
                 Assert.IsFalse(ModCampaigns.SystemAllowed(s), "system " + s);
             }
-            Assert.IsTrue(Session.SystemVisible[34]);
+            Assert.IsTrue(visible[34]);
             Assert.IsTrue(ModCampaigns.SystemAllowed(34));
             Assert.IsFalse(ModCampaigns.StationAllowed(db, 78));
             Assert.IsTrue(ModCampaigns.StationAllowed(db, 135));

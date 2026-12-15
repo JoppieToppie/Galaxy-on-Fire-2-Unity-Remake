@@ -10,6 +10,13 @@ namespace GoF2Remake.Flight
 {
     public partial class Gun
     {
+        bool ArmedAt(in Bullet b, Vector3 point)
+        {
+            float speed = b.velocity.magnitude;
+            float remaining = speed > 1e-6f ? Mathf.Max(0f, Vector3.Dot(b.position - point, b.velocity) / (speed * speed)) : 0f;
+            return BombArmed(b.age - remaining, speedUnitsPerMs, Settings.BombArming);
+        }
+
         /// <summary>Modified (a player's request): every shot, friend's or foe's, stops on the orbit's station and jumpgate
         /// (HullCollision.CastScenery) instead of flying through them as in the original: a ship in front of the hull is
         /// still hit first; else the shot ends at the hull with its impact (a bomb goes off there, a scatter shot bursts).
@@ -28,18 +35,27 @@ namespace GoF2Remake.Flight
             if ((object)rock != null) { onHull = false; wall = rockPoint; }
             if (!onHull && (object)rock == null)
             {
-                TestTargets(i, ref b, targets, from);
+                TestTargets(i, ref b, targets, from, b);
                 return;
             }
+            bool dud = onHull && IsBomb && !ArmedAt(b, wall);
+            var fullStep = b;   // keep the endpoint for contact age even when scenery clips the path
             b.position = wall;   // the path ends at the hull / rock: only what lies before it can be hit
-            TestTargets(i, ref b, targets, from);
+            TestTargets(i, ref b, targets, from, fullStep, dud);
             if (b.timer <= -1e8f) return;   // a target took it on the way
             if (onHull && sceneryBody != null) sceneryImpact?.Invoke(i, sceneryBody, wall);
-            if (IsBomb) { Ignite(targets); return; }
+            if (IsBomb)
+            {
+                if (!dud) { Ignite(targets); return; }
+                b.timer = -1e9f;
+                SceneryHit?.Invoke(wall);
+                Struck(wall);
+                return;
+            }
             b.timer = -1e9f;   // gone
             SceneryHit?.Invoke(wall);
-            if (scatter) { AreaDamage(wall, targets, false); ignited?.Invoke(wall); }
-            Struck(wall);
+            if (scatter) { AreaDamage(wall, targets, false, shot: i); ignited?.Invoke(wall); }
+            Struck(i, wall);
         }
         /// <summary>Modified: 'targets' holds an asteroid (the player's guns), looked up once a frame per list.</summary>
         bool ShootsAsteroids(IReadOnlyList<Target> targets)
@@ -97,6 +113,8 @@ namespace GoF2Remake.Flight
             at = Mathf.Max(0f, -bd - Mathf.Sqrt(disc));
             return at < best;
         }
+        internal static void InvalidateRocks() => rocksFrame = -1;
+
         internal static List<Rock> Rocks()
         {
             int frame = Time.frameCount;
@@ -112,27 +130,29 @@ namespace GoF2Remake.Flight
             }
             return rocks;
         }
-        void TestTargets(int i, ref Bullet b, IReadOnlyList<Target> targets, Vector3 from)
+        void TestTargets(int i, ref Bullet b, IReadOnlyList<Target> targets, Vector3 from, Bullet fullStep, bool dud = false)
         {
             int frame = Time.frameCount;
-            var probe = b.position - b.velocity;
+            var probe = scatter || isBeam ? b.position - b.velocity : from;
+            var end = scatter || isBeam ? probe : b.position;
             // Remake (HullCollision): ships, stations' objects and turrets are hit on their real shape: the first hull along
             // this frame's path whose target this gun may hit. Scatter guns keep their proximity cube.
             // Scatter guns keep their proximity cube for fighters but burst on a big object's (hit boxes: the carrier, a
             // station's object) real hull: its boxes, grown by the fuse's x1.5-x3, filled the sky around the 102 carrier.
             bool hulls = HullCollision.Any;
             // Remake (Settings.BombArming): an unarmed bomb meets no hull and no ship; it still kills asteroids (the loop).
-            bool unarmed = IsBomb && !BombArmed(b.age, speedUnitsPerMs, Settings.BombArming);
+            bool unarmed = dud || (IsBomb && !BombArmed(b.age, speedUnitsPerMs, Settings.BombArming));
             castTargets = targets;
             mayHitFn ??= t => MayHit(t, castTargets);   // one delegate per gun, not one per shot and frame
             mayHitBigFn ??= t => BigTarget(t) && MayHit(t, castTargets);
-            if (hulls && !unarmed && BulletBatch.Cast(from, b.position, HullShotRadius, scatter ? mayHitBigFn : mayHitFn, out var hullTarget, out var hullPoint))
+            if (hulls && !unarmed && BulletBatch.Cast(from, b.position, HullShotRadius, scatter ? mayHitBigFn : mayHitFn, out var hullTarget, out var hullPoint)
+                && (!IsBomb || ArmedAt(fullStep, hullPoint)))
             {
-                if (IsBomb) { Ignite(targets); return; }   // contact: area damage, no direct hit
+                if (IsBomb) { b.position = hullPoint; Ignite(targets); return; }
                 b.timer = -1e9f;   // gone
                 if (!Strike(i, hullTarget, hullPoint)) return;
-                if (scatter) { AreaDamage(hullPoint, targets, false); ignited?.Invoke(hullPoint); }   // + the burst around
-                Struck(hullPoint);
+                if (scatter) { AreaDamage(hullPoint, targets, false, shot: i); ignited?.Invoke(hullPoint); }   // + the burst around
+                Struck(i, hullPoint);
                 return;
             }
             // Remake: a hull target with a hit sphere (Target.hitSphereRadius: the player's collision probe) is hit within it too.
@@ -148,6 +168,7 @@ namespace GoF2Remake.Flight
                     if ((object)o == null || o.hitSphereRadius <= 0f || o == null || !o.HasHull) continue;
                     // The distance first: MayHit walks the whole list (both are free of side effects; Ignores only reads).
                     if (DistanceToSegment(o.transform.position, from, b.position) > o.hitSphereRadius || !MayHit(o, targets)) continue;
+                    if (IsBomb && !ArmedAt(fullStep, ClosestOnSegment(o.transform.position, from, b.position))) continue;
                     if (ReferenceEquals(withSphere, targets)) { s = o; break; }
                     int at = IndexIn(targets, o);
                     if (at < first) { first = at; s = o; }
@@ -155,19 +176,19 @@ namespace GoF2Remake.Flight
                 if (s != null)
                 {
                     var c = s.transform.position;
-                    if (IsBomb) { Ignite(targets); return; }   // contact: area damage, no direct hit
                     var seg = b.position - from;
                     float k = seg.sqrMagnitude > 1e-12f ? Mathf.Clamp01(Vector3.Dot(c - from, seg) / seg.sqrMagnitude) : 1f;
                     var at = from + seg * k;
+                    if (IsBomb) { b.position = at; Ignite(targets); return; }
                     b.timer = -1e9f;   // gone
                     if (!Strike(i, s, at)) return;
-                    if (scatter) { AreaDamage(at, targets, false); ignited?.Invoke(at); }
-                    Struck(at);
+                    if (scatter) { AreaDamage(at, targets, false, shot: i); ignited?.Invoke(at); }
+                    Struck(i, at);
                     return;
                 }
             }
             // A long list: only the grid's targets near the shot (TargetGrid), taken in the list's order as the walk finds them.
-            bool gridded = !scatter && Gridded(targets);
+            bool gridded = !scatter && Gridded(targets) && TargetGrid.SameCells(probe, end);
             if (gridded)
             {
                 nearShot.Clear();
@@ -175,27 +196,28 @@ namespace GoF2Remake.Flight
             }
             for (int after = -1; ;)
             {
-                var target = gridded ? FirstStruckNear(targets, probe, frame, hulls, after, out after)
-                                     : FirstStruck(targets, probe, frame, hulls, scatter, after, out after);
+                Vector3 contact;
+                var target = gridded ? FirstStruckNear(targets, probe, end, frame, hulls, after, out after, out contact)
+                                     : FirstStruck(targets, probe, end, frame, hulls, scatter, after, out after, out contact);
                 if ((object)target == null) return;
                 // Remake: a shot inside a big hull's boxes and a smaller target's cube (a capital ship's turret on its hull)
                 // hits the smaller one. Gun::calcCharacterCollision takes the first target of the list, and the host comes
                 // before its turrets, so most turrets, inside the hull's boxes, couldn't be shot (the hull took it); shots
                 // anywhere else on the hull still hit the hull.
                 if (target.boxes != null && target.boxes.Length > 0) target = SmallerInside(target, probe, targets, frame);
-                var point = b.position;
+                var point = scatter || isBeam ? b.position : contact;
                 if (target.isAsteroid && KillsAsteroids)
                 {
                     // Asteroid contact: destroyed outright, the rocket / bomb keeps flying (not consumed).
                     hit?.Invoke(i, target, point);
                     continue;
                 }
-                if (IsBomb && unarmed) continue;   // not armed yet: flies on through the ship's cube
-                if (IsBomb) { Ignite(targets); return; }   // contact: area damage, no direct hit
+                if (IsBomb && (unarmed || !ArmedAt(fullStep, point))) continue;   // not armed yet: flies on through the ship's cube
+                if (IsBomb) { b.position = point; Ignite(targets); return; }   // contact: area damage, no direct hit
                 b.timer = -1e9f;   // gone
                 if (!Strike(i, target, point)) return;
-                if (scatter) { AreaDamage(point, targets, false); ignited?.Invoke(point); }   // + the burst around
-                Struck(point);
+                if (scatter) { AreaDamage(point, targets, false, shot: i); ignited?.Invoke(point); }   // + the burst around
+                Struck(i, point);
                 return;
             }
         }
@@ -218,7 +240,7 @@ namespace GoF2Remake.Flight
                 if (HullCollision.Cast(from, at + BeamDir * reach, HullShotRadius, aimedOnlyFn, out _, out var p)) at = p;
             }
             b.timer = -1e9f;   // gone
-            if (Strike(i, aimed, at)) Struck(at);
+            if (Strike(i, aimed, at)) Struck(i, at);
         }
         /// <summary>Remake mods (beamRadius, Chorus's Death Ray): the beam's pass also hits every target within beamRadius (and
         /// its own size) of its line from the muzzle 'from', out to its reach (its target or beamReach, the further), but the one it met (lastStruck); asteroids and what BeamSweeps refuses stay out.</summary>
@@ -226,6 +248,7 @@ namespace GoF2Remake.Flight
         {
             var met = lastStruck;
             var to = from + BeamDir * Mathf.Max(BeamLengthUnits, beamReach) * MetersPerUnit;
+            if (HullCollision.Any && BulletBatch.CastScenery(from, to, HullShotRadius, out var wall, out _)) to = wall;
             float r = beamRadius * MetersPerUnit;
             for (int k = 0; k < targets.Count; k++)
             {
@@ -234,7 +257,7 @@ namespace GoF2Remake.Flight
                 if (Ignores != null && Ignores(t)) continue;
                 if (BeamSweeps != null && !BeamSweeps(t)) continue;
                 var p = t.transform.position;
-                if (WithinBeam(p, from, to, r + t.radius) && Strike(i, t, p)) Struck(p);
+                if (WithinBeam(p, from, to, r + t.radius) && Strike(i, t, p)) Struck(i, p);
             }
         }
         /// <summary>Whether 'p' lies within 'radius' metres of the beam a..b.</summary>
@@ -256,40 +279,72 @@ namespace GoF2Remake.Flight
             return true;
         }
         /// <summary>The first target of 'targets' after index 'after' the shot at 'probe' strikes, and its index; null = none.</summary>
-        Target FirstStruck(IReadOnlyList<Target> targets, Vector3 probe, int frame, bool hulls, bool scatter, int after, out int index)
+        Target FirstStruck(IReadOnlyList<Target> targets, Vector3 probe, Vector3 end, int frame, bool hulls, bool scatter, int after, out int index, out Vector3 contact)
         {
+            contact = probe;
             for (int t = after + 1; t < targets.Count; t++)
-                if (Strikes(targets[t], probe, frame, hulls, scatter)) { index = t; return targets[t]; }
+                if (Strikes(targets[t], probe, end, frame, hulls, scatter, out contact)) { index = t; return targets[t]; }
             index = targets.Count;
             return null;
         }
         /// <summary>FirstStruck through the grid: of the targets near the shot (nearShot, from TargetGrid) it strikes, the one
         /// first in 'targets' after 'after'.</summary>
-        Target FirstStruckNear(IReadOnlyList<Target> targets, Vector3 probe, int frame, bool hulls, int after, out int index)
+        Target FirstStruckNear(IReadOnlyList<Target> targets, Vector3 probe, Vector3 end, int frame, bool hulls, int after, out int index, out Vector3 contact)
         {
+            contact = probe;
             Target struck = null;
             index = int.MaxValue;
             for (int t = 0; t < nearShot.Count; t++)
             {
                 var o = nearShot[t];
-                if (!Strikes(o, probe, frame, hulls, false)) continue;
+                if (!Strikes(o, probe, end, frame, hulls, false, out var point)) continue;
                 int at = IndexIn(targets, o);
-                if (at > after && at < index) { index = at; struck = o; }
+                if (at > after && at < index) { index = at; struck = o; contact = point; }
             }
             if ((object)struck == null) index = targets.Count;
             return struck;
         }
         /// <summary>The shot at 'probe' (the bullet's last position) strikes 'target' (not one a hull test handles).</summary>
-        bool Strikes(Target target, Vector3 probe, int frame, bool hulls, bool scatter)
+        bool Strikes(Target target, Vector3 probe, Vector3 end, int frame, bool hulls, bool scatter, out Vector3 contact)
         {
+            contact = probe;
             // The cheap sphere test first (Target.MayContain, measured once a frame): most targets are nowhere near the
             // bullet, and Unity's null check and HasHull cost a native call each (every shot against every target was a
             // third of a 20-fleet-battle frame). Scatter guns' cube grows with the distance, so they keep the full test.
-            if ((object)target == null || (!scatter && !target.MayContain(probe, frame))) return false;
+            if ((object)target == null) return false;
+            if (!scatter)
+            {
+                float reach = target.BroadSphere(frame, out var centre);
+                if (reach < 0f || (centre - ClosestOnSegment(centre, probe, end)).sqrMagnitude > reach * reach) return false;
+            }
             if (hulls && target != null && target.HasHull && (!scatter || BigTarget(target))) return false;   // tested above
             if (target == null || target == owner || !target.Alive || target.phased) return false;   // phased: flies through
             if (Ignores != null && Ignores(target)) return false;
-            return scatter ? InScatterCube(target, probe) : target.Contains(probe);
+            if (scatter) return InScatterCube(target, probe);
+            if (target.Contains(probe)) return true;
+            if (end == probe) return false;
+            float first = float.MaxValue;
+            if (target.boxes == null || target.boxes.Length == 0)
+            {
+                if (target.radius <= 0f) return false;
+                first = Entry(new Bounds(target.transform.position, Vector3.one * (2f * target.radius)), probe, end);
+            }
+            else
+            {
+                var a = target.transform.InverseTransformPoint(probe);
+                var b = target.transform.InverseTransformPoint(end);
+                foreach (var box in target.boxes) first = Mathf.Min(first, Entry(box, a, b));
+            }
+            if (first > 1f) return false;
+            contact = Vector3.Lerp(probe, end, first);
+            return true;
+        }
+
+        static float Entry(Bounds box, Vector3 from, Vector3 to)
+        {
+            var delta = to - from;
+            return box.IntersectRay(new Ray(from, delta), out float distance) && distance >= 0f && delta.sqrMagnitude > 0f
+                ? distance / delta.magnitude : float.MaxValue;
         }
         static bool Gridded(IReadOnlyList<Target> targets) => targets.Count >= GridFrom && Application.isPlaying;
         static int IndexIn(IReadOnlyList<Target> targets, Target t)
@@ -298,12 +353,14 @@ namespace GoF2Remake.Flight
             return int.MaxValue;
         }
         /// <summary>How far 'p' is from the segment a..b (metres).</summary>
-        internal static float DistanceToSegment(Vector3 p, Vector3 a, Vector3 b)
+        internal static float DistanceToSegment(Vector3 p, Vector3 a, Vector3 b) => Vector3.Distance(p, ClosestOnSegment(p, a, b));
+
+        static Vector3 ClosestOnSegment(Vector3 p, Vector3 a, Vector3 b)
         {
             var ab = b - a;
             float len2 = ab.sqrMagnitude;
             float t = len2 > 1e-12f ? Mathf.Clamp01(Vector3.Dot(p - a, ab) / len2) : 0f;
-            return Vector3.Distance(p, a + ab * t);
+            return a + ab * t;
         }
         /// <summary>A big object with a mesh hull: hit boxes (capital ships, freighters) or a hit radius past 2000 units (the
         /// story's static objects: 102's carrier is +-6000, its fuse cube up to 900 m across).</summary>

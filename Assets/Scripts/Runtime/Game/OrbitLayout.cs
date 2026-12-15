@@ -600,7 +600,6 @@ namespace GoF2Remake.World
         public void ArrivalPose(int previousStation, out Vector3 position, out Quaternion facing)
         {
             var game = ArrivalPoint(previousStation);
-            facing = Quaternion.LookRotation(-DirToUnity(game).normalized, Vector3.up);
             // Level::init: arriving in Loma's black market (system 25) puts the player 40 000 further along game +z.
             if (systemIndex == 25) game += new Vector3(0f, 0f, 40000f);
             var placed = Place(game);
@@ -614,6 +613,7 @@ namespace GoF2Remake.World
                     placed = centre + (fromGate.sqrMagnitude > 1f ? fromGate.normalized : Vector3.forward) * clearance;
             }
             position = ToUnity(placed);
+            facing = Quaternion.LookRotation(-DirToUnity(Unplace(placed)).normalized, Vector3.up);
         }
 
         /// <summary>Remake: an arrival by cruise to this orbit's planet (Navigation.RunPlanet): as far out as any, on the near side

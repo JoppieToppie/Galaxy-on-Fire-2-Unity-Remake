@@ -102,9 +102,11 @@ namespace GoF2Remake
                 yield return null;
             }
             yield return Wait(() => SceneManager.GetActiveScene().name == "MainMenu", 1f, "the main menu");
+            if (!lastWaitOk) { FinishCheck(); yield break; }
             // The mods that are on: everything they load (the loading screen's work: models, hangar shadows, ship icons).
             float modsStart = Time.realtimeSinceStartup;
             yield return Wait(() => !Modding.ModLoading.Busy, 900f, "the mods to load");
+            if (!lastWaitOk) { FinishCheck(); yield break; }
             var built = Modding.ModShips.Built.ToList();
             if (built.Count > 0)
                 Line($"mods loaded in {Time.realtimeSinceStartup - modsStart:0} s: {built.Count} mod ship(s); icons drawn from the model " +
@@ -144,11 +146,17 @@ namespace GoF2Remake
             Shot("menu");
             Line("  content: " + ContentTimings.Report(reset: true));
             yield return Fps("menu");
-            yield return PanelShot("menu_ui");
-            Settings.OriginalUi = true;   // (the Original interface style: its pieces are UiImageSlots' placeholders)
-            yield return new WaitForSecondsRealtime(2f);
-            yield return PanelShot("menu_ui_original");
-            Settings.OriginalUi = false;
+            bool originalWas = Settings.OriginalUi;
+            try
+            {
+                Settings.OriginalUi = false;
+                yield return null;
+                yield return PanelShot("menu_ui");
+                Settings.OriginalUi = true;   // (the Original interface style: its pieces are UiImageSlots' placeholders)
+                yield return new WaitForSecondsRealtime(2f);
+                yield return PanelShot("menu_ui_original");
+            }
+            finally { Settings.OriginalUi = originalWas; }
             // the HD window over the menu (Options > Graphics "HD resources…")
             var menuRoot = FindAnyObjectByType<UI.MainMenu>()?.Root;
             if (menuRoot != null && UI.HdWindow.Show(menuRoot))
@@ -173,6 +181,7 @@ namespace GoF2Remake
                 Session.LaunchedFromStation = true;
                 SceneManager.LoadScene("Space");
                 yield return Wait(() => SceneManager.GetActiveScene().name == "Space", 60f, "the orbit");
+                if (!lastWaitOk) continue;
                 yield return new WaitForSecondsRealtime(6f);
                 Shot($"orbit_{station:000}");
                 Line("  content: " + ContentTimings.Report(reset: true));
@@ -187,20 +196,23 @@ namespace GoF2Remake
             Session.StationIndex = Mathf.Max(0, StationOf(dock));
             SceneManager.LoadScene("Station");
             yield return Wait(() => SceneManager.GetActiveScene().name == "Station", 60f, "the station");
-            yield return new WaitForSecondsRealtime(6f);
-            Shot("station");
-            Line("  content: " + ContentTimings.Report(reset: true));
-            Glow("station");
-            yield return Fps("station");
-            if (fsrQuality >= 0 && fsrLite == 2)
-                foreach (bool on in new[] { true, false })
-                {
-                    Settings.Fsr4Lite = on;
-                    yield return new WaitForSecondsRealtime(3f);
-                    Shot(on ? "station_lite" : "station_full_again");
-                    Line($"FSR 4 Lite switched {(on ? "on" : "off")} in the hangar (available: {UpscalerFramework.Fsr4LiteAvailable})");
-                    yield return Fps(on ? "station_lite" : "station_full_again");
-                }
+            if (lastWaitOk)
+            {
+                yield return new WaitForSecondsRealtime(6f);
+                Shot("station");
+                Line("  content: " + ContentTimings.Report(reset: true));
+                Glow("station");
+                yield return Fps("station");
+                if (fsrQuality >= 0 && fsrLite == 2)
+                    foreach (bool on in new[] { true, false })
+                    {
+                        Settings.Fsr4Lite = on;
+                        yield return new WaitForSecondsRealtime(3f);
+                        Shot(on ? "station_lite" : "station_full_again");
+                        Line($"FSR 4 Lite switched {(on ? "on" : "off")} in the hangar (available: {UpscalerFramework.Fsr4LiteAvailable})");
+                        yield return Fps(on ? "station_lite" : "station_full_again");
+                    }
+            }
             if (fsrQuality >= 0 || renderScale > 0f)
             {
                 Settings.Fsr4Lite = fsrLiteWas;
@@ -208,6 +220,11 @@ namespace GoF2Remake
                 Settings.UpscalerQuality = upscalerQualityWas;
                 Settings.RenderScale = renderScaleWas;
             }
+            FinishCheck();
+        }
+
+        void FinishCheck()
+        {
             Line(bad == 0 ? "OK" : $"FAILED: {bad} problem(s)");
             File.WriteAllText(Path.Combine(folder, "report.txt"), report.ToString());
             Application.Quit(bad == 0 ? 0 : 1);
@@ -219,6 +236,7 @@ namespace GoF2Remake
             var map = UI.StarMap.Open(Database.Load(), UI.StarMapMode.Station, true, _ => { });
             if (map == null) { bad++; Line("FAILED: the star map didn't open"); yield break; }
             yield return Wait(() => map != null && map.WorldReady, 30f, "the star map");
+            if (!lastWaitOk) { if (map != null) map.CloseForCheck(); yield break; }
             yield return new WaitForSecondsRealtime(1f);
             // the galaxy view round the first of them, and the full map (the mods' map scene nebulae, their markers)
             int first = int.TryParse(mapSystems[0], out int f0) ? f0 : Modding.ModWorld.SystemIndexOf(mapSystems[0]);
@@ -229,8 +247,7 @@ namespace GoF2Remake
                 yield return new WaitForEndOfFrame();
                 var g = ScreenCapture.CaptureScreenshotAsTexture();
                 string gname = full ? "map_full" : "map_galaxy";
-                File.WriteAllBytes(Path.Combine(folder, gname + ".png"), g.EncodeToPNG());
-                Destroy(g);
+                SaveShot(gname, g);
                 Line($"{gname}: {map.MapGalaxyReport()}");
             }
             foreach (string key in mapSystems)
@@ -241,8 +258,7 @@ namespace GoF2Remake
                 yield return new WaitForEndOfFrame();
                 var tex = ScreenCapture.CaptureScreenshotAsTexture();
                 string name = $"map_{system:000}";
-                File.WriteAllBytes(Path.Combine(folder, name + ".png"), tex.EncodeToPNG());
-                Destroy(tex);
+                SaveShot(name, tex);
                 string mapReport = map.MapSceneReport();
                 if (!mapReport.Contains("(0 with a lost shader)") && mapReport != "no map scene") bad++;
                 Line($"{name} ({key}): {mapReport}");
@@ -278,21 +294,48 @@ namespace GoF2Remake
         {
             var pr = FindObjectsByType<UnityEngine.UIElements.PanelRenderer>(FindObjectsInactive.Exclude).FirstOrDefault(p => p.GetComponent<UI.MainMenu>() != null)
                      ?? FindAnyObjectByType<UnityEngine.UIElements.PanelRenderer>();
-            if (pr == null || pr.panelSettings == null) { Line($"{name}: no panel"); yield break; }
+            if (pr == null || pr.panelSettings == null) { bad++; Line($"FAILED: {name}: no panel"); yield break; }
             var rt = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
             var settings = pr.panelSettings;
             var before = settings.targetTexture;
-            settings.targetTexture = rt;
-            for (int i = 0; i < 6; i++) yield return null;
+            try
+            {
+                settings.targetTexture = rt;
+                for (int i = 0; i < 6; i++) yield return null;
+                ReadShot(name, rt, TextureFormat.RGBA32);
+            }
+            finally
+            {
+                if (settings != null) settings.targetTexture = before;
+                rt.Release();
+                Destroy(rt);
+            }
+        }
+
+        void ReadShot(string name, RenderTexture rt, TextureFormat format)
+        {
             var was = RenderTexture.active;
-            RenderTexture.active = rt;
-            var t = new Texture2D(1600, 900, TextureFormat.RGBA32, false);
-            t.ReadPixels(new Rect(0, 0, 1600, 900), 0, 0);
-            t.Apply();
-            RenderTexture.active = was;
-            settings.targetTexture = before;
-            File.WriteAllBytes(Path.Combine(folder, name + ".png"), t.EncodeToPNG());
-            Destroy(t); rt.Release(); Destroy(rt);
+            var t = new Texture2D(rt.width, rt.height, format, false);
+            try
+            {
+                RenderTexture.active = rt;
+                t.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+                t.Apply();
+            }
+            catch { Destroy(t); throw; }
+            finally { RenderTexture.active = was; }
+            SaveShot(name, t);
+        }
+
+        void SaveShot(string name, Texture2D t)
+        {
+            try { File.WriteAllBytes(Path.Combine(folder, name + ".png"), t.EncodeToPNG()); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                bad++;
+                Line($"FAILED: writing {name}.png: {e.Message}");
+            }
+            finally { Destroy(t); }
         }
 
         /// <summary>-gof2fps: the frame rate over fpsSeconds of the view as it is (after a second to settle), uncapped.</summary>
@@ -359,11 +402,13 @@ namespace GoF2Remake
         }
 #endif
 
+        bool lastWaitOk;
         IEnumerator Wait(Func<bool> done, float seconds, string what)
         {
             float end = Time.realtimeSinceStartup + seconds;
             while (!done() && Time.realtimeSinceStartup < end) yield return null;
-            if (!done()) { bad++; Line($"timed out waiting for {what}"); }
+            lastWaitOk = done();
+            if (!lastWaitOk) { bad++; Line($"timed out waiting for {what}"); }
         }
 
         /// <summary>The main camera's view as a png, and the renderers drawn with Unity's error shader.</summary>
@@ -378,20 +423,22 @@ namespace GoF2Remake
             {
                 var rt = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32);
                 var prev = cam.targetTexture;
-                cam.targetTexture = rt;
-                cam.Render();
-                cam.targetTexture = prev;
                 var was = RenderTexture.active;
-                RenderTexture.active = rt;
-                var t = new Texture2D(1600, 900, TextureFormat.RGB24, false);
-                t.ReadPixels(new Rect(0, 0, 1600, 900), 0, 0);
-                t.Apply();
-                RenderTexture.active = was;
-                File.WriteAllBytes(Path.Combine(folder, name + ".png"), t.EncodeToPNG());
-                Destroy(t);
-                rt.Release();
-                Destroy(rt);
+                try
+                {
+                    cam.targetTexture = rt;
+                    cam.Render();
+                    ReadShot(name, rt, TextureFormat.RGB24);
+                }
+                finally
+                {
+                    cam.targetTexture = prev;
+                    RenderTexture.active = was;
+                    rt.Release();
+                    Destroy(rt);
+                }
             }
+            else bad++;
             if (broken.Count > 0) bad++;
             var cross = Resources.FindObjectsOfTypeAll<Texture2D>().FirstOrDefault(t => t.name == "crosshair");
             Line($"{name}: scene {SceneManager.GetActiveScene().name}, {renderers.Length} renderers, {broken.Count} with a lost shader" +
@@ -412,22 +459,25 @@ namespace GoF2Remake
             foreach (var m in FindObjectsByType<World.MobileStation>(FindObjectsInactive.Exclude)) targets.Add(($"{name}_mobile_{n++}", m.gameObject));
             var t = cam.transform;
             Vector3 pos = t.position; Quaternion rot = t.rotation; float far = cam.farClipPlane, near = cam.nearClipPlane;
-            foreach (var (shot, go) in targets)
+            try
             {
-                var rs = go.GetComponentsInChildren<Renderer>(false).Where(r => r.enabled && !(r is ParticleSystemRenderer)).ToList();
-                if (rs.Count == 0) { Line($"{shot}: no renderers"); continue; }
-                var b = rs[0].bounds;
-                foreach (var r in rs) b.Encapsulate(r.bounds);
-                var dir = pos - b.center;
-                if (dir.sqrMagnitude < 1f) dir = new Vector3(0.4f, 0.35f, -1f);
-                float dist = b.extents.magnitude / Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad) * 1.05f;
-                t.position = b.center + dir.normalized * dist;
-                t.LookAt(b.center);
-                cam.farClipPlane = Mathf.Max(far, dist + b.extents.magnitude * 2f);
-                cam.nearClipPlane = Mathf.Max(near, dist * 0.001f);
-                Shot(shot);
+                foreach (var (shot, go) in targets)
+                {
+                    var rs = go.GetComponentsInChildren<Renderer>(false).Where(r => r.enabled && !(r is ParticleSystemRenderer)).ToList();
+                    if (rs.Count == 0) { Line($"{shot}: no renderers"); continue; }
+                    var b = rs[0].bounds;
+                    foreach (var r in rs) b.Encapsulate(r.bounds);
+                    var dir = pos - b.center;
+                    if (dir.sqrMagnitude < 1f) dir = new Vector3(0.4f, 0.35f, -1f);
+                    float dist = b.extents.magnitude / Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad) * 1.05f;
+                    t.position = b.center + dir.normalized * dist;
+                    t.LookAt(b.center);
+                    cam.farClipPlane = Mathf.Max(far, dist + b.extents.magnitude * 2f);
+                    cam.nearClipPlane = Mathf.Max(near, dist * 0.001f);
+                    Shot(shot);
+                }
             }
-            t.SetPositionAndRotation(pos, rot); cam.farClipPlane = far; cam.nearClipPlane = near;
+            finally { t.SetPositionAndRotation(pos, rot); cam.farClipPlane = far; cam.nearClipPlane = near; }
         }
 
         void Line(string s)

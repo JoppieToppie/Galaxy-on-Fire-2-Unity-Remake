@@ -23,7 +23,9 @@ namespace GoF2Remake.Multiplayer
             var here = new Dictionary<int, List<NetPlayer>>();
             foreach (var p in NetPlayer.All)
             {
-                if (p == null || !p.IsSpawned || !p.InSpace || p.Station < 0) continue;
+                if (p == null || !p.IsSpawned) continue;
+                p.ObservePirateOrbit();
+                if (!p.InSpace || p.Station < 0) continue;
                 if (!here.TryGetValue(p.Station, out var list)) here[p.Station] = list = new List<NetPlayer>();
                 list.Add(p);
             }
@@ -31,6 +33,7 @@ namespace GoF2Remake.Multiplayer
             foreach (int orbit in orbitRunners.Keys) if (!here.ContainsKey(orbit)) (empty ??= new List<int>()).Add(orbit);
             if (empty != null) foreach (int orbit in empty)
             {
+                randomEvents.Remove(orbit);
                 orbitRunners.Remove(orbit);   // its objects go with the sweep
                 siegeGrants.Remove(orbit);
                 siegeFighterCounts.Remove(orbit);
@@ -49,6 +52,8 @@ namespace GoF2Remake.Multiplayer
                 if (runner == null)
                     foreach (var p in pair.Value)
                         if (runner == null || p.OwnerClientId < runner.OwnerClientId) runner = p;
+                if (randomEvents.TryGetValue(pair.Key, out var active) && active.runner != runner.OwnerClientId)
+                    randomEvents.Remove(pair.Key);
                 orbitRunners[pair.Key] = runner.OwnerClientId;
             }
             foreach (var p in NetPlayer.All)
@@ -271,14 +276,20 @@ namespace GoF2Remake.Multiplayer
         {
             if (!NetRateLimit.Allow(client, crate ? NetRateLimit.Kind.CrateSpawn : NetRateLimit.Kind.ProxySpawn)) return;
             if (localId < 0 || !NetGuard.Orbit(station) || !NetKaamoInstances.MayRequest(client, station) || NetSquad.Find(client) == null) { NetRateLimit.Reject(client, $"a spawn {localId} in orbit {station}"); return; }
-            owned.TryGetValue(client, out var n);
-            if (crate ? n.crates >= MaxCrates : n.proxies >= MaxProxies + (Modding.ModNpcFactionWar.Enabled ? 2 * Mathf.Max(0, Modding.ModNpcFactionWar.ShipsPerSide - 24) : 0)) { NetRateLimit.Reject(client, crate ? "too many crates" : "too many ships"); return; }
+            if (AtSpawnLimit(client, crate)) return;
             var request = new SpawnRequest { client = client, station = station, localId = localId, crate = crate, time = Time.unscaledTime };
             if (NetGuard.InOrbit(client, station)) Spawn(request);
             else if (pendingSpawns.Count < MaxPendingSpawns) pendingSpawns.Add(request);
         }
+        bool AtSpawnLimit(ulong client, bool crate)
+        {
+            owned.TryGetValue(client, out var n);
+            if (crate ? n.crates >= MaxCrates : n.proxies >= MaxProxies + (Modding.ModNpcFactionWar.Enabled ? 2 * Mathf.Max(0, Modding.ModNpcFactionWar.ShipsPerSide - 24) : 0)) { NetRateLimit.Reject(client, crate ? "too many crates" : "too many ships"); return true; }
+            return false;
+        }
         void Spawn(SpawnRequest r)
         {
+            if (!NetAdmission.Allowed(r.client) || AtSpawnLimit(r.client, r.crate)) return;
             owned.TryGetValue(r.client, out var n);
             if (r.crate)
             {
@@ -309,6 +320,9 @@ namespace GoF2Remake.Multiplayer
         /// <summary>The waiting spawn requests: their senders arrived in that orbit, or they go.</summary>
         void UpdatePendingSpawns()
         {
+            if (hangarRequests.Count > 0)
+                foreach (ulong id in new List<ulong>(hangarRequests.Keys))
+                    if (hangarRequests[id].until < Time.unscaledTime) hangarRequests.Remove(id);
             if (pendingSpawns.Count == 0) return;
             float now = Time.unscaledTime;
             pendingSpawns.RemoveAll(r =>
@@ -338,6 +352,13 @@ namespace GoF2Remake.Multiplayer
             ulong creator = proxy != null ? proxy.Creator : obj.OwnerClientId;
             if (creator == client) return;
             if (!NetGuard.InOrbit(client, station)) { NetRateLimit.Reject(client, $"a takeover in orbit {station}, where it isn't"); return; }
+            if (obj.OwnerClientId != creator && NetGuard.InOrbit(obj.OwnerClientId, station) &&
+                (!orbitRunners.TryGetValue(station, out ulong runner) || runner != client))
+            {
+                var pilot = NetSquad.Find(client);
+                if (proxy == null || !proxy.HandedOver || !proxy.FlyingMissionObject || pilot == null ||
+                    pilot.MissionHeld == 0 || RecordOf(pilot.MissionHeld, client)?.ended != false) return;
+            }
             if (NetOrbit.InOrbit(creator, station) && obj.OwnerClientId == creator)
             {
                 // A mission orbit's takeover (FreelanceOrbit.Promote): the runner's squadmate, or anyone once the runner no
@@ -369,6 +390,7 @@ namespace GoF2Remake.Multiplayer
                 NetRateLimit.Reject(client, $"a hangar ship at {station}");
                 return;
             }
+            if (HangarRunner(client, station)?.OwnerClientId != client) return;
             foreach (var p in NetPlayer.All)
                 if (p != null && p.IsSpawned && p.OwnerClientId != client && p.InHangar && p.Station == station && NetKaamoInstances.SameHangar(NetSquad.Find(client), p, station))
                     HangarNpcToRpc(landing, key, ship, yaw, RpcTarget.Single(p.OwnerClientId, RpcTargetUse.Temp));
@@ -382,11 +404,20 @@ namespace GoF2Remake.Multiplayer
             if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong client = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(client, NetRateLimit.Kind.Request) || !NetGuard.Station(station) || !NetGuard.DockedAt(client, station)) return;
+            var runner = HangarRunner(client, station);
+            if (runner == null || runner.OwnerClientId == client) return;
+            hangarRequests[client] = (runner.OwnerClientId, station, Time.unscaledTime + 10f);
+            HangarSnapshotAskRpc(client, RpcTarget.Single(runner.OwnerClientId, RpcTargetUse.Temp));
+        }
+        readonly Dictionary<ulong, (ulong runner, int station, float until)> hangarRequests = new();
+
+        static NetPlayer HangarRunner(ulong client, int station)
+        {
             NetPlayer runner = null;
             foreach (var p in NetPlayer.All)
-                if (p != null && p.IsSpawned && p.OwnerClientId != client && p.InHangar && p.Station == station && p.HangarRun && NetKaamoInstances.SameHangar(NetSquad.Find(client), p, station)
+                if (p != null && p.IsSpawned && p.InHangar && p.Station == station && p.HangarRun && NetKaamoInstances.SameHangar(NetSquad.Find(client), p, station)
                     && (runner == null || p.OwnerClientId < runner.OwnerClientId)) runner = p;
-            if (runner != null) HangarSnapshotAskRpc(client, RpcTarget.Single(runner.OwnerClientId, RpcTargetUse.Temp));
+            return runner;
         }
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
         void HangarSnapshotAskRpc(ulong requester, RpcParams rpc = default) => NetHangar.Current?.SendSnapshot(requester);
@@ -404,6 +435,9 @@ namespace GoF2Remake.Multiplayer
                 NetRateLimit.Reject(client, "a hangar snapshot");
                 return;
             }
+            if (!hangarRequests.TryGetValue(requester, out var request) || request.runner != client ||
+                request.station != to.Station || request.until < Time.unscaledTime || HangarRunner(requester, to.Station)?.OwnerClientId != client) return;
+            hangarRequests.Remove(requester);
             HangarSnapshotToRpc(data ?? "", RpcTarget.Single(requester, RpcTargetUse.Temp));
         }
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]

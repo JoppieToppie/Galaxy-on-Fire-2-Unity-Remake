@@ -48,6 +48,22 @@ namespace GoF2Remake.Modding
             return l;
         }
 
+        // An enabled mod may have lost a station or failed to create it. Warn before dropping its records.
+        public static string StationWarning(SaveData s)
+        {
+            if (s?.modKeys == null) return "";
+            foreach (var k in s.modKeys)
+            {
+                if (k?.kind != "station" || string.IsNullOrEmpty(k.key) ||
+                    !ModManager.Active.Any(m => k.key.StartsWith(m.Id + ":", StringComparison.OrdinalIgnoreCase))) continue;
+                _ = Database.Shared;
+                if (!ModWorld.CreatedStation(ModWorld.StationIndexOf(k.key)))
+                    return string.Format(Localization.Extra("modStationMissing",
+                        "Station {0} is unavailable. Loading may relocate you and discard station records or missions."), k.key);
+            }
+            return "";
+        }
+
         /// <summary>The save's item numbers put right for the mods on now (see the file comment). Returns the refund capped to 32 bits for existing callers; the save receives the full 64-bit amount.</summary>
         public static int Fix(SaveData s)
         {
@@ -61,6 +77,7 @@ namespace GoF2Remake.Modding
                     if (k == null || k.kind != "item" || string.IsNullOrEmpty(k.key)) continue;
                     if (!ModManager.InSession) ModRegistry.Adopt(ModRegistry.Kind.Item, k.key, k.index, original);
                     int now = ModContent.ItemIndexOf(k.key);
+                    if (now >= 0 && ModContent.IsMissingItem(now)) now = -1;
                     map[k.index] = now;
                     price[k.index] = Math.Max(0, k.price);
                 }
@@ -229,7 +246,7 @@ namespace GoF2Remake.Modding
         /// <summary>Systems and stations: moved to their numbers now, or (their mod off) gone: a save docked at such a station
         /// docks at Var Hastra, its shop memory, bar visitors and records of it go, a bar mission there is dropped, the Most
         /// Wanted forget it, production waiting there waits at Var Hastra.</summary>
-        static void FixWorld(SaveData s)
+        internal static void FixWorld(SaveData s)
         {
             Func<int, int> Mapper(string kind, int original, Func<string, int> indexOf, Func<int, bool> isMod, ModRegistry.Kind regKind)
             {
@@ -242,7 +259,12 @@ namespace GoF2Remake.Modding
                         map[k.index] = indexOf(k.key);
                     }
                 // the number now (-1 = gone); an original number stays
-                return i => i < original ? i : map.TryGetValue(i, out int n) ? n : isMod(i) ? i : -1;
+                return i =>
+                {
+                    if (i < original) return i;
+                    int now = map.TryGetValue(i, out int n) ? n : isMod(i) ? i : -1;
+                    return regKind == ModRegistry.Kind.Station && !ModWorld.CreatedStation(now) ? -1 : now;
+                };
             }
             var st = Mapper("station", ModWorld.OriginalStationCount, ModWorld.StationIndexOf, ModWorld.IsModStation, ModRegistry.Kind.Station);
             var sy = Mapper("system", ModWorld.OriginalSystemCount, ModWorld.SystemIndexOf, ModWorld.IsModSystem, ModRegistry.Kind.System);

@@ -120,7 +120,8 @@ namespace GoF2Remake.Modding
         void OnEnable()
         {
             drive?.Reset();
-            hasLast = false;
+            hasLast = hasLastTurn = false;
+            Spin = Vector3.zero;
             ship = null;
             inStation = EngineDrive.IsStationModel(transform);
         }

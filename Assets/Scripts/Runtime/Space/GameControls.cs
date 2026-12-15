@@ -691,6 +691,7 @@ namespace GoF2Remake.Flight
             var idx = row.slots[(int)slot];
             if (idx == null) { done?.Invoke(); return; }
             Suspend(true);
+            captureDone = done;
             RebindPart(row, slot, 0, prompt, done);
         }
 
@@ -816,8 +817,11 @@ namespace GoF2Remake.Flight
             op?.Dispose();
         }
 
+        static Action captureDone;
+
         static void Finish(Action done)
         {
+            captureDone = null;
             rebindEndFrame = Time.frameCount;
             Suspend(false);
             Save();
@@ -829,14 +833,9 @@ namespace GoF2Remake.Flight
         public static void CancelRebind()
         {
             if (operation == null) return;
-            var op = operation;
-            operation = null;
-            InputSystem.onAfterUpdate -= CancelFromOtherDevice;
-            op.Dispose();
-            rebindEndFrame = Time.frameCount;
-            Suspend(false);
-            Save();
-            Changed?.Invoke();
+            var done = captureDone;
+            Dispose();
+            Finish(done);
         }
 
         /// <summary>Unbinds one slot (a right click on it in the options).</summary>

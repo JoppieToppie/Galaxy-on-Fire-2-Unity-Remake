@@ -35,6 +35,7 @@ namespace GoF2Remake.Tests
             material.SetTexture("_MainTex", source);
             bool wide = hdr == 1;
             var target = new RenderTexture(w, h * 3 / 2, 0, wide ? RenderTextureFormat.R16 : RenderTextureFormat.R8, RenderTextureReadWrite.Linear);
+            var previousActive = RenderTexture.active;
             try
             {
                 Graphics.Blit(source, target, material, 0);
@@ -49,6 +50,7 @@ namespace GoF2Remake.Tests
             }
             finally
             {
+                RenderTexture.active = previousActive;
                 Object.DestroyImmediate(source);
                 Object.DestroyImmediate(material);
                 target.Release();
@@ -110,6 +112,7 @@ namespace GoF2Remake.Tests
             material.SetFloat("_Flip", 0f);
             material.SetTexture("_MainTex", source);   // as ScreenRecorder does
             var target = new RenderTexture(W, H * 3 / 2, 0, RenderTextureFormat.R8, RenderTextureReadWrite.Linear);
+            var previousActive = RenderTexture.active;
             try
             {
                 Graphics.Blit(source, target, material, 0);   // (the packing pass; pass -1 would run the thumbnail pass over it)
@@ -129,6 +132,7 @@ namespace GoF2Remake.Tests
             }
             finally
             {
+                RenderTexture.active = previousActive;
                 Object.DestroyImmediate(source);
                 Object.DestroyImmediate(material);
                 target.Release();

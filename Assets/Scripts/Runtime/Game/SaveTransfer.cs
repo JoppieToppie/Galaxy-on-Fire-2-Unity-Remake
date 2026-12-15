@@ -162,6 +162,7 @@ namespace GoF2Remake.Data
             }
             catch (Exception e) { return Fail("the old backup folder can't be cleared (" + backup + "): " + e.Message, path); }
 
+            var installed = new HashSet<int>();
             // 3. write: the new slots to .import files, the old ones to BeforeImport, then the .import files into place
             try
             {
@@ -172,39 +173,46 @@ namespace GoF2Remake.Data
                     Directory.CreateDirectory(backup);
                     File.Move(SaveGame.SlotPath(i), Path.Combine(backup, Path.GetFileName(SaveGame.SlotPath(i))));
                 }
-                foreach (var kv in slots) File.Move(SaveGame.SlotPath(kv.Key) + ".import", SaveGame.SlotPath(kv.Key));
+                foreach (var kv in slots)
+                {
+                    File.Move(SaveGame.SlotPath(kv.Key) + ".import", SaveGame.SlotPath(kv.Key));
+                    installed.Add(kv.Key);
+                }
+                SaveFolder.RecordImport();
             }
             catch (Exception e)
             {
                 Debug.LogError("SaveTransfer: import failed while writing: " + e);
-                Restore(backup, slots.Keys);
+                if (!Restore(backup, installed)) return Fail("writing the saves failed (check the remaining backups in " + backup + "): " + e.Message, path);
                 return Fail("writing the saves failed (the old saves were put back): " + e.Message, path);
             }
             Debug.Log($"SaveTransfer: {slots.Count} saves imported from {path} (the replaced ones are in {backup})");
-            SaveFolder.AfterLocalChange();   // remake: the chosen save folder takes the imported slots
+            SaveFolder.AfterLocalChange();
             return new Result { outcome = Outcome.Done, path = path, slots = slots.Count };
         }
 
         /// <summary>A failed import: drops the half-written slots and moves the backed-up ones back.</summary>
-        static void Restore(string backup, IEnumerable<int> imported)
+        static bool Restore(string backup, HashSet<int> installed)
         {
-            try
+            bool restored = true;
+            for (int i = 0; i < SaveGame.SlotCount; i++)
             {
-                var written = new HashSet<int>(imported);
-                for (int i = 0; i < SaveGame.SlotCount; i++)
+                string p = SaveGame.SlotPath(i);
+                try
                 {
-                    string p = SaveGame.SlotPath(i);
-                    if (File.Exists(p + ".import")) File.Delete(p + ".import");
                     string old = Path.Combine(backup, Path.GetFileName(p));
-                    if (File.Exists(old))
-                    {
-                        if (File.Exists(p)) File.Delete(p);
-                        File.Move(old, p);
-                    }
-                    else if (written.Contains(i) && File.Exists(p)) File.Delete(p);   // a slot that was empty before
+                    if (installed.Contains(i)) File.Delete(p);
+                    if (File.Exists(old)) File.Move(old, p);
                 }
+                catch (Exception e)
+                {
+                    restored = false;
+                    Debug.LogError($"SaveTransfer: restoring slot {i} from {backup} failed: {e.Message}");
+                }
+                try { if (File.Exists(p + ".import")) File.Delete(p + ".import"); }
+                catch (Exception e) { Debug.LogWarning("SaveTransfer: " + e.Message); }
             }
-            catch (Exception e) { Debug.LogError("SaveTransfer: restoring the old saves failed (they are in " + backup + "): " + e.Message); }
+            return restored;
         }
 
         static bool TryReadBundle(string text, out Dictionary<int, string> slots, out string problem)

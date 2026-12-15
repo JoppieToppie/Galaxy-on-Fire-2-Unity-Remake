@@ -23,6 +23,7 @@ namespace GoF2Remake.Tests
                 .OrderBy(m => Contacts.StableHash(m.name + day)).Take(5).Select(m => m.name).ToList();
             string only = System.Environment.GetEnvironmentVariable("GOF2_ENCOUNTER_SAMPLE");
             if (!string.IsNullOrWhiteSpace(only)) sample = only.Split(',').Select(n => n.Trim()).Where(n => n.Length > 0).ToList();
+            Assert.IsNotEmpty(sample, "encounters to check");
             var problems = new List<string>();
             string current = null;
             void Log(string text, string stack, LogType type)

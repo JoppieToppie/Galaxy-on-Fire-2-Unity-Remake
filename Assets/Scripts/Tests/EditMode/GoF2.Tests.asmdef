@@ -3,6 +3,7 @@
     "rootNamespace": "GoF2Remake.Tests",
     "references": [
         "GoF2.Core",
+        "GoF2.TextureEncoder",
         "GoF2.Game",
         "GoF2.Space",
         "GoF2.Net",

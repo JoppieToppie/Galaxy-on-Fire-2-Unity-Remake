@@ -28,6 +28,7 @@ namespace GoF2Remake.UI
         readonly List<VisualElement> rows = new List<VisualElement>();
         readonly List<Texture2D> thumbs = new List<Texture2D>();
         readonly List<OptionControl> settingRows = new List<OptionControl>();
+        readonly List<ClipLibrary.Clip> pendingCleanup = new List<ClipLibrary.Clip>();
         int selected;
         float deleteArmedUntil = -1f, statusUntil;
         TextField renaming;
@@ -191,13 +192,20 @@ namespace GoF2Remake.UI
             image.style.marginRight = 16;
             if (clip.thumbnail != null)
             {
+                Texture2D tex = null;
                 try
                 {
-                    var tex = new Texture2D(2, 2);
-                    if (tex.LoadImage(System.IO.File.ReadAllBytes(clip.thumbnail))) { thumbs.Add(tex); image.style.backgroundImage = new StyleBackground(tex); }
-                    else UnityEngine.Object.Destroy(tex);
+                    byte[] bytes = System.IO.File.ReadAllBytes(clip.thumbnail);
+                    tex = new Texture2D(2, 2);
+                    if (tex.LoadImage(bytes))
+                    {
+                        image.style.backgroundImage = new StyleBackground(tex);
+                        thumbs.Add(tex);
+                        tex = null;
+                    }
                 }
                 catch (Exception) { }
+                finally { if (tex != null) UnityEngine.Object.Destroy(tex); }
             }
             row.Add(image);
             var text = new VisualElement { pickingMode = PickingMode.Ignore };
@@ -255,6 +263,8 @@ namespace GoF2Remake.UI
                     Btn(actions, Time.unscaledTime < deleteArmedUntil ? T("clipsDeleteSure", "Delete for good?") : T("clipsDelete", "Delete"), Delete);
                 }
             }
+            if (pendingCleanup.Count > 0)
+                Btn(actions, T("clipsRetryCleanup", "Retry cleanup"), RetryCleanup);
             var spacer = new VisualElement { pickingMode = PickingMode.Ignore };
             spacer.style.flexGrow = 1;
             actions.Add(spacer);
@@ -262,7 +272,7 @@ namespace GoF2Remake.UI
             Btn(actions, T("clipsOpenFolder", "Open folder"), () =>
             {
                 System.IO.Directory.CreateDirectory(ClipLibrary.Folder);
-                Application.OpenURL("file:///" + ClipLibrary.Folder.Replace('\\', '/'));
+                Application.OpenURL(new Uri(ClipLibrary.Folder).AbsoluteUri);
             });
 #endif
             Btn(actions, T("hudBack", "BACK"), Close);
@@ -286,7 +296,7 @@ namespace GoF2Remake.UI
             try { System.Diagnostics.Process.Start("explorer.exe", $"\"{clip.path}\""); }
             catch (Exception e) { Say(e.Message); }
 #else
-            Application.OpenURL("file://" + clip.path);
+            Application.OpenURL(new Uri(clip.path).AbsoluteUri);
 #endif
         }
 
@@ -332,9 +342,17 @@ namespace GoF2Remake.UI
             var clip = Current;
             if (clip == null) return;
             string error = ClipLibrary.Rename(clip, name);
-            if (error != null) { Say(error); return; }
             renaming = null;
+            if (error != null) { Refresh(); Say(error); return; }
             Refresh();
+        }
+
+        void RetryCleanup()
+        {
+            pendingCleanup.RemoveAll(ClipLibrary.DeleteSidecars);
+            BuildActions();
+            Say(pendingCleanup.Count == 0 ? T("clipsCleanupDone", "Cleanup complete.")
+                                          : T("clipsCleanupFailed", "Clip deleted. Some thumbnail or duration files could not be removed."));
         }
 
         void Delete()
@@ -348,9 +366,13 @@ namespace GoF2Remake.UI
                 BuildActions();
                 return;
             }
-            if (!ClipLibrary.Delete(clip)) { Say(T("clipsDeleteFailed", "The clip couldn't be deleted (is it open in a player?).")); return; }
-            Say(string.Format(T("clipsDeleted", "{0} deleted."), clip.name));
+            if (!ClipLibrary.Delete(clip, out bool sidecarsLeft)) { Say(T("clipsDeleteFailed", "The clip couldn't be deleted (is it open in a player?).")); return; }
+            if (sidecarsLeft) pendingCleanup.Add(clip);
+            renaming = null;
+            deleteArmedUntil = -1f;
             Refresh();
+            Say(sidecarsLeft ? T("clipsCleanupFailed", "Clip deleted. Some thumbnail or duration files could not be removed.")
+                             : string.Format(T("clipsDeleted", "{0} deleted."), clip.name));
         }
 
         // ---- every frame ---------------------------------------------------------------------------------------

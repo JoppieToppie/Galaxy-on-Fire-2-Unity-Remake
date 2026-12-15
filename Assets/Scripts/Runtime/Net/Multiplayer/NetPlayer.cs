@@ -139,7 +139,9 @@ namespace GoF2Remake.Multiplayer
 
         System.Action<int> gateTravelReply;
         readonly NetworkVariable<int> factionHome = new NetworkVariable<int>(-1);   // the server's: the faction's home station, -1 = none
-        readonly NetworkVariable<int> tollStation = new NetworkVariable<int>(-1, Read, Write);   // NetFactionsClient.TollStation
+        readonly NetworkVariable<int> tollStation = new NetworkVariable<int>(-1);
+        int lastFactionDock = -1;
+        internal void AcceptToll(int at) { if (IsServer) tollStation.Value = at; }
         readonly NetworkVariable<bool> distress = new NetworkVariable<bool>(false, Read, Write);  // NetDistress: calls for help
         readonly NetworkVariable<bool> admin = new NetworkVariable<bool>(false);   // the server's: admin commands (NetCommands)
         readonly NetworkVariable<byte> staffRole = new NetworkVariable<byte>(0);   // the server's: the profile's role (NetModeration)
@@ -742,6 +744,7 @@ namespace GoF2Remake.Multiplayer
             NetPoses.Register(this);
             if (IsOwner)
             {
+                NetFactionsClient.ResetToll();
                 Local = this;
                 spawnedAt = Time.unscaledTime;
                 ship.Value = Session.ShipIndex;
@@ -762,7 +765,7 @@ namespace GoF2Remake.Multiplayer
             // Docked = repaired (the pose stream stops there, so its last hull would linger until the next launch's first pose).
             place.OnValueChanged += (_, now) => { if (now != (byte)Place.Space) { look.hull = WireQuant.Fraction(1f); hasPose = false; } };
             turretItem.OnValueChanged += (_, _) => { if (!IsOwner) BuildModel(ship.Value); };
-            weapons.OnValueChanged += (_, _) => BuildTurret();
+            weapons.OnValueChanged += (_, _) => { mirror?.ResetSound(); BuildTurret(); };
             build.OnValueChanged += (_, _) => BuildModel(ship.Value);
 
             target = gameObject.AddComponent<Target>();
@@ -829,7 +832,7 @@ namespace GoF2Remake.Multiplayer
             All.Remove(this);
             NetPoses.Unregister(this);
             if (!IsOwner) NetPoses.Forget(OwnerClientId);
-            if (Local == this) Local = null;
+            if (Local == this) { NetFactionsClient.ResetToll(); Local = null; }
             else if (!IsOwner && NetGame.Active && !NetGame.Dedicated)
             {
                 string who = DisplayName;
@@ -865,6 +868,12 @@ namespace GoF2Remake.Multiplayer
             other != null && (other.IsPirate || other.IsWanted || (Local != null && (Local.IsPirate || Local.IsWanted)) ||
                                (NetState.Instance != null && NetState.Instance.FreePvp) || NetState.FreeForAll || NetArena.IsArenaOrbit(other.Station)
                               || (Local != null && NetFactionsClient.SiegePvp(other.Station, Local.FactionTag, other.FactionTag)));   // a faction siege
+
+        bool ServerPvpWith(NetPlayer other) =>
+            other != null && (IsPirate || IsWanted || other.IsPirate || other.IsWanted ||
+                              (NetState.Instance != null && NetState.Instance.FreePvp) || NetState.FreeForAll ||
+                              NetArena.IsArenaOrbit(other.Station) ||
+                              NetFactionsClient.SiegePvp(Station, FactionTag, other.FactionTag));
 
 
         /// <summary>Squad membership is not itself a PvP permission. The opt-in only removes squad immunity.</summary>
@@ -961,6 +970,7 @@ namespace GoF2Remake.Multiplayer
         {
             level = FindAnyObjectByType<SpaceLevel>();
             dock = level == null ? FindAnyObjectByType<StationLevel>() : null;
+            TryPendingForceLaunch();
             localShip = null;
             ownSparks = null;   // went with the last level's ship
             sender?.Unhook();   // the last level's guns
@@ -981,7 +991,16 @@ namespace GoF2Remake.Multiplayer
                 NetGame.Kick(OwnerClientId, "Complete your permanent pilot identity before entering the world.");
                 return;
             }
-            if (IsServer) { CheckReportedCollisionMode(); ValidateDeathRespawnArrival(); }
+            if (IsServer)
+            {
+                CheckReportedCollisionMode();
+                ValidateDeathRespawnArrival();
+                int dock = InHangar ? Station : -1;
+                if (dock >= 0 && dock != lastFactionDock) NetFactions.RecordDock(OwnerClientId, dock);
+                lastFactionDock = dock;
+                if (tollStation.Value >= 0 && Station != tollStation.Value) tollStation.Value = -1;
+            }
+            TryPendingForceLaunch();
             if (IsServer && gunnerOf.Value != NetGunner.None) CheckGunnerSeat();
             if (!IsOwner)
             {
@@ -993,9 +1012,10 @@ namespace GoF2Remake.Multiplayer
                 if (joinNoticePending && pilot.Value.Length > 0 && Time.unscaledTime - spawnedAt > JoinNoticeSeconds)
                 {
                     joinNoticePending = false;
-                    joinAnnounced = true;
-                    // Back within QuietRejoinSeconds of leaving (a dropped connection, a relog): no notice.
-                    if (!lastLeft.TryGetValue(DisplayName, out float left) || Time.unscaledTime - left > QuietRejoinSeconds)
+                    bool recentLeave = lastLeft.TryGetValue(DisplayName, out float left) && Time.unscaledTime - left <= QuietRejoinSeconds;
+                    bool leaveWasAnnounced = lastLeaveNotice.TryGetValue(DisplayName, out float told) && told >= left;
+                    joinAnnounced = !recentLeave || leaveWasAnnounced;
+                    if (joinAnnounced)
                         NetChat.Notice(NetChat.JoinedText(DisplayName));
                 }
                 if (jumpedGate != null && (gateResetMs -= Time.deltaTime * 1000f) <= 0f) { SystemJump.ResetGate(jumpedGate); jumpedGate = null; }
@@ -1038,7 +1058,6 @@ namespace GoF2Remake.Multiplayer
             }
             NetProfileClient.Tick();   // the server profile's periodic upload
             WriteEquipment();   // max hull, emergency clock, sentries (NetPlayerEquipment)
-            if (tollStation.Value != NetFactionsClient.TollStation) tollStation.Value = NetFactionsClient.TollStation;
             NetDistress.Tick(this);
             NetFollow.Tick(this);
             NetGunner.Tick(this, level);
@@ -1153,7 +1172,11 @@ namespace GoF2Remake.Multiplayer
                 if (level.Player == null) return;
                 localShip = level.Player.transform;
             }
-            if (level.Weapons != null) sender?.Hook(level.Weapons.Guns);
+            if (level.Weapons != null)
+            {
+                sender?.Hook(level.Weapons.Guns);
+                level.Weapons.RegisterDeviceHit = RegisterDeviceHit;
+            }
             foreach (var t in level.Turrets) if (t != null && t.Gun != null) sender?.Hook(new[] { t.Gun });
             foreach (var sentry in SentryGun.All) if (sentry != null && sentry.Gun != null) sender?.Hook(new[] { sentry.Gun });
             if (atObject.Value != ObjectDocking.PlayerDocked) atObject.Value = ObjectDocking.PlayerDocked;

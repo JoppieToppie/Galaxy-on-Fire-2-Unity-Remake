@@ -323,7 +323,7 @@ namespace GoF2Remake.UI
             f.AddToClassList("gof-semibold");
             f.selectAllOnFocus = first == null;
             f.selectAllOnMouseUp = false;
-            f.SetValueWithoutNotify(first ?? EditText(sliderValue.text));
+            f.SetValueWithoutNotify(first ?? def.editText?.Invoke() ?? (def.setTyped != null ? sliderValue.text : EditText(sliderValue.text)));
             // Its own presses: not the slider's (a drag) or the row's.
             f.RegisterCallback<PointerDownEvent>(e => e.StopPropagation());
             f.RegisterCallback<PointerUpEvent>(e => e.StopPropagation());
@@ -385,13 +385,20 @@ namespace GoF2Remake.UI
             return false;
         }
 
+        static int editClosedFrame = -1;
+        internal static bool ConsumingEditKeys => GameControls.TextEntryOpen || editClosedFrame == Time.frameCount;
+
         /// <summary>The edit box goes, the value set from it ('commit') or not.</summary>
         void EndEdit(bool commit)
         {
             var f = editField;
             if (f == null) return;
             editField = null;
-            if (commit && TryNumber(f.value, out float typed))
+            if (commit && def.setTyped != null)
+            {
+                if (def.setTyped(f.value)) { Refresh(); NotifyChanged(); }
+            }
+            else if (commit && TryNumber(f.value, out float typed))
             {
                 float v = Mathf.Clamp(FromShown(typed), slider.lowValue, slider.highValue);
                 if (!float.IsNaN(v))
@@ -412,6 +419,7 @@ namespace GoF2Remake.UI
             if (refocus && Field.panel != null) Field.Focus();
             if (editTookTyping) Multiplayer.NetChat.SetTyping(false);
             editTookTyping = false;
+            editClosedFrame = Time.frameCount;
             GameControls.TextEntryOpen = false;
         }
 

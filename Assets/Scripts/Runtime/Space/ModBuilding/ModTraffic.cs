@@ -32,7 +32,7 @@ namespace GoF2Remake.Modding
         const float MaxBossLength = 400f;
 
         static readonly Dictionary<int, float> lengths = new Dictionary<int, float>();
-        static int lengthRevision = -1;
+        static int lengthRevision = -1, nextSkin;
         // Candidates per race key, made again after CacheSeconds (an "available" condition may come true meanwhile) or a
         // change of the mods: a fighter roll is cheap again (a full scan took ~2 ms).
         static readonly Dictionary<int, (List<(int ship, float weight)> list, float made, int revision)> cache =
@@ -42,7 +42,7 @@ namespace GoF2Remake.Modding
         const float CacheSeconds = 5f;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { lengths.Clear(); lengthRevision = -1; cache.Clear(); }
+        static void ResetStatics() { lengths.Clear(); lengthRevision = -1; nextSkin = 0; cache.Clear(); }
 
         /// <summary>The fighter 'fallback' (the game's pick for 'race'), or now and then one of the mods' ships of that race.</summary>
         public static int Pick(int race, int fallback, bool strong = false)
@@ -181,7 +181,7 @@ namespace GoF2Remake.Modding
             foreach (var kv in picked.colors) b.colors[kv.Key] = kv.Value;
             if (picked.livery != null) b.livery = picked.livery;
             if (picked.decal != null) b.decal = picked.decal;
-            return ModShipKits.Normalize(kit, c.kitType, b, fallback);
+            return ModShipKits.Normalize(kit, c.kitType, b, fallback, ship);
         }
 
         /// <summary>Docked (Warm): the Most Wanted criminals' skins start loading, a few a docking, so they fly in them.</summary>
@@ -190,9 +190,10 @@ namespace GoF2Remake.Modding
             var db = Database.Shared;
             if (db?.Wanted == null) return;
             int started = 0;
-            foreach (var w in db.Wanted)
+            for (int i = 0; i < db.Wanted.Count && started < WarmBuilds; i++)
             {
-                if (started >= WarmBuilds) break;
+                nextSkin %= db.Wanted.Count;
+                var w = db.Wanted[nextSkin++];
                 if (string.IsNullOrEmpty(w.skin) || !(SkinBuild(w.ship, w.skin) is ModShipKits.Build b) || ModShips.BuildLoaded(w.ship, b)) continue;
                 ModShips.Warm(w.ship, b);
                 started++;
@@ -249,14 +250,14 @@ namespace GoF2Remake.Modding
                 if (picked.livery != null) b.livery = picked.livery;
                 if (picked.decal != null) b.decal = picked.decal;
             }
-            var n = ModShipKits.Normalize(kit, c.kitType, b, fallback);
+            var n = ModShipKits.Normalize(kit, c.kitType, b, fallback, ship);
             if (!loadedOnly) return n;
             // The tier's extensions or the skin's textures not loaded yet: lower tiers, then without the skin.
             while (n.tier > 0 && !ModShips.BuildLoaded(ship, n)) n.tier--;
             if (!ModShips.BuildLoaded(ship, n) && (n.skin != ModShipKits.Build.NoSkin || n.livery != ModShipKits.Build.NoSkin || n.decal != ModShipKits.Build.NoSkin))
             {
                 n.skin = n.livery = n.decal = ModShipKits.Build.NoSkin;
-                n = ModShipKits.Normalize(kit, c.kitType, n, fallback);
+                n = ModShipKits.Normalize(kit, c.kitType, n, fallback, ship);
             }
             return ModShips.BuildLoaded(ship, n) ? n : fallback;
         }

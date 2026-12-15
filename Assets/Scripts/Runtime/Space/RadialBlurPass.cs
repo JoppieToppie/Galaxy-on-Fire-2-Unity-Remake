@@ -48,7 +48,7 @@ namespace GoF2Remake.Visuals
                 if (shader == null || !shader.isSupported) return;
                 instance.material = CoreUtils.CreateEngineMaterial(shader);
             }
-            Vector3 vp = cam.WorldToViewportPoint(chase.target.transform.position);
+            Vector3 vp = cam.WorldToViewportPoint(chase.firstPerson ? cam.transform.position + cam.transform.forward : chase.target.transform.position);
             if (vp.z <= 0f) return;   // behind the camera: no origin to blur toward
             instance.material.SetVector(OriginId, new Vector4(vp.x, vp.y, 0f, 0f));
             instance.material.SetFloat(StrengthId, strength);

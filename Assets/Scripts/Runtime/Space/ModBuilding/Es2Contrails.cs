@@ -149,6 +149,7 @@ namespace GoF2Remake.Modding
                             t.spawnDue -= 1f;
                             // (spread along the way flown this frame: the oldest of this frame's births first)
                             float age = t.spawnDue / Rate;
+                            if (age >= life) continue;
                             t.points.Add(new Particle { pos = Vector3.Lerp(at, t.last, dt > 0f ? Mathf.Clamp01(age / dt) : 0f), age = age, life = life });
                         }
                     }

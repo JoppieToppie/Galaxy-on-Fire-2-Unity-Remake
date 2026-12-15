@@ -183,9 +183,12 @@ namespace GoF2Remake.UI
         /// <summary>InputSystem.onBeforeUpdate: each virtual pad's state from its controller, in the same update. Only the
         /// controllers GameController lists now are read (the list holds them), so a pad gone since the last Sync is
         /// skipped.</summary>
+        static readonly HashSet<Gamepad> fed = new();
+
         static void Feed()
         {
             if (broken || pads.Count == 0 || InputState.currentUpdateType == InputUpdateType.BeforeRender) return;
+            fed.Clear();
             var pool = Objc.objc_autoreleasePoolPush();
             try
             {
@@ -198,7 +201,10 @@ namespace GoF2Remake.UI
                     var g = Objc.Send(controller, Objc.selExtendedGamepad);
                     if (g == IntPtr.Zero) continue;
                     InputSystem.QueueStateEvent(pad, Read(g));
+                    fed.Add(pad);
                 }
+                foreach (var pad in pads.Values)
+                    if (pad != null && pad.added && !fed.Contains(pad)) InputSystem.QueueStateEvent(pad, default(GamepadState));
             }
             catch (Exception e) { Debug.LogException(e); broken = true; }
             finally { Objc.objc_autoreleasePoolPop(pool); }

@@ -36,7 +36,8 @@ namespace GoF2Remake.Flight
         const float SettleAlignDegrees = 1.5f, SettleSteadyMs = 300f, SettleMaxMs = 5000f;
         float settleMs, settleSteadyMs, settleSpeed;
         Vector3 settleGoal;
-        bool settleLocked;
+        bool settleLocked, settleBlocked;
+        System.Func<Vector3> settleSteer;
 
         /// <summary>The ship isn't at its own steady speed: a boost (or its look) runs, Chorus flight's travel boost, the
         /// fast-forward cruise or the cruise drive, a heavy hull still running down from one.</summary>
@@ -51,8 +52,8 @@ namespace GoF2Remake.Flight
         {
             if (!ShipUnsettled) { StartHyperJump(planet); return; }
             SetAutopilot(null);
-            SetFastForward(false);
             Extender?.Cancel();
+            SetFastForward(false);
             HyperSettling = planet;
             settleMs = settleSteadyMs = 0f;
             settleSpeed = ship.SpeedMetersPerSecond;
@@ -60,7 +61,8 @@ namespace GoF2Remake.Flight
             settleLocked = ship.inputLocked;
             ship.inputLocked = true;   // (free flight's held boost lets go with it)
             ship.Model.WindDownBoost();
-            ship.autopilotTarget = () => settleGoal;
+            settleBlocked = weapons != null && weapons.BlockSet;
+            ship.autopilotTarget = settleSteer = () => settleGoal;
             if (weapons != null) weapons.Blocked = true;
             ship.GetComponent<PlayerEngine>()?.FadeOutBoostSound();   // (the afterburner's sound goes with it)
             Cloak?.Disengage();
@@ -71,7 +73,12 @@ namespace GoF2Remake.Flight
         {
             if (HyperSettling == null) return false;
             var planet = HyperSettling;
-            if (ship.autopilotTarget == null) { EndHyperSettle(); if (weapons != null) weapons.Blocked = false; return false; }   // taken over (death, a script)
+            if (!ReferenceEquals(ship.autopilotTarget, settleSteer))
+            {
+                EndHyperSettle();
+                if (weapons != null) weapons.Blocked = settleBlocked;
+                return false;
+            }
             if (dtMs <= 0f) return true;   // paused
             settleMs += dtMs;
             float speed = ship.SpeedMetersPerSecond;
@@ -90,7 +97,8 @@ namespace GoF2Remake.Flight
         {
             HyperSettling = null;
             ship.inputLocked = settleLocked;
-            ship.autopilotTarget = null;
+            if (ReferenceEquals(ship.autopilotTarget, settleSteer)) ship.autopilotTarget = null;
+            settleSteer = null;
         }
 
         /// <summary>PlayerEgo::dockToPlanet as a seamless flight: the original's hold, "Activating hyperdrive." on the HUD, the
@@ -99,8 +107,8 @@ namespace GoF2Remake.Flight
         {
             var level = FindAnyObjectByType<SpaceLevel>();
             SetAutopilot(null);
-            SetFastForward(false);
             Extender?.Cancel();   // a running slow-down would stretch the 8 s (TimeExtender: it carries on through the other jumps)
+            SetFastForward(false);
             jumpTarget = planet;
             Jumping = true;
             hyperDriven = true;

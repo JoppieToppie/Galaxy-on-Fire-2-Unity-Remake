@@ -21,10 +21,10 @@ ship trade); the UI is `HangarWindow` (tabs Ship / Shop in `UI/Station`, styles 
   signatures 500 000 / 7500 (Android: only at 107, attr 61), shields / armor / repair bots ~×2.5, blueprint recipes several
   times the ingredients (Khador Drive 200 / 10 Pyresium), starter weapons / scanner / drill cheaper, ships ×0.5-0.8; a few
   stats (mining lasers' attrs 32 / 33, PE Proton 17 / 49-51), tech levels and Night Owl's 3 / 2 secondary slots.
-  Multiplayer sessions use Android (the shared stock), but a co-op campaign plays the host's economy (2026-11-05, a
+  Multiplayer sessions use Android by default (the shared stock), but a co-op campaign plays the host's economy (2026-11-05, a
   Discord player's question: `NetSession.Economy`, the hosted save's or the new game's pick; NetState's spawn data
   carries it to every guest before its tables load, see docs/notes/multiplayer-coop.md "Economy"). Free roam, persistent
-  worlds and dedicated servers stay Android: their balance (the Betty + 10 000 start, `Database.CronusSessionPrice`,
+  worlds and dedicated servers default to Android because their balance (the Betty + 10 000 start, `Database.CronusSessionPrice`,
   faction VAT and tolls, rewards) is tuned on the Android prices and a persistent world's profiles all grew under them;
   remake (2026-12-01, players' request): the server setting `economy` (`-economy default`, `/set economy`, the host's
   Session settings window; `NetGame.FreeRoamEconomy`, read at hosting, `StartHost` reloads the tables) picks Default
@@ -69,7 +69,10 @@ ship trade); the UI is `HangarWindow` (tabs Ship / Shop in `UI/Station`, styles 
   storage; `HeldTrade`, `HangarWindow.TradeAll`): a held ‹ SELL / BUY › (pointer, A / D, the arrows, the D-pad) trades
   unit by unit, faster and faster (an ease-in, t^2, never slower than one per 120 ms after 200 ms; the original's repeat
   was 200 ms, then 30 ms, 5 units after 4 s), the whole stack counted at the press gone after two seconds: what the hold
-  has of it, or the station's stock as far as the hold has room, as far as the credits reach (no "not enough credits"
+  has of it, or the station's stock up to the available cargo space. If the hold is already full at the press,
+  BUY counts the whole stock (see Sell all cargo). With "Mounted ammunition reserves cargo space" enabled,
+  a full hold blocks even the first purchase, so holding BUY for two seconds buys nothing.
+  Purchases still stop when credits run out (no "not enough credits"
   after some units); from the second unit (a click, one unit, shows none) a bar fills the arrow with the share of that
   stack traded (`.trade-arrow-fill`; not the time held: a small stack or one the hold's room cuts short is done sooner);
   every unit plays the buy / sell button sound (0x65 / 0x64; the original's held repeats were silent,

@@ -39,7 +39,7 @@ namespace GoF2Remake.Flight
 
         static readonly List<IncomingMissiles.Missile> incoming = new List<IncomingMissiles.Missile>();
         // -> when it dies (Time.time) and the shot generation when claimed (a newer shot can reuse the same bullet slot)
-        static readonly Dictionary<(Gun, int), (float dueAt, uint generation)> claimed = new Dictionary<(Gun, int), (float, uint)>();
+        static readonly Dictionary<(Gun, int), (float dueAt, uint generation, Vector3 course)> claimed = new();
         static readonly List<(Gun, int)> due = new List<(Gun, int)>();
         static int collectedFrame = -1, tickedFrame = -1;
 
@@ -152,13 +152,13 @@ namespace GoF2Remake.Flight
         public static bool Pick(Vector3 from, float reachMeters, int targetMask, out IncomingMissiles.Missile missile)
         {
             if (claimed.Count >= Capacity(Database.Shared)) { missile = default; return false; }
-            if (collectedFrame != Time.frameCount) { IncomingMissiles.Collect(incoming); collectedFrame = Time.frameCount; }
+            if (!Application.isPlaying || collectedFrame != Time.frameCount) { IncomingMissiles.Collect(incoming); collectedFrame = Time.frameCount; }
             missile = default;
             float best = reachMeters * reachMeters;
             bool found = false;
             foreach (var m in incoming)
             {
-                if (m.gun == null || !m.gun.IsActive(m.index) || Claimed((m.gun, m.index))) continue;
+                if (m.gun == null || !m.gun.IsActive(m.index) || m.gun.bullets[m.index].shotGeneration != m.generation || Claimed((m.gun, m.index))) continue;
                 if (m.gun.Mirror && (!m.gun.bullets[m.index].networkPlayerShot || m.gun.bullets[m.index].networkShotId == 0)) continue;
                 int type = m.gun.Homing ? HomingMissileTarget :
                     m.gun.kind == Gun.Kind.Rocket ? RocketTarget :
@@ -183,8 +183,8 @@ namespace GoF2Remake.Flight
         /// <summary>A shot is on its way to 'm': it is destroyed 'flightMs' from now.</summary>
         public static void Claim(IncomingMissiles.Missile m, float flightMs)
         {
-            if (m.gun != null) claimed[(m.gun, m.index)] =
-                (Time.time + (flightMs + CycleMs(Database.Shared)) / 1000f, m.gun.bullets[m.index].shotGeneration);
+            if (m.gun != null && m.gun.bullets[m.index].shotGeneration == m.generation) claimed[(m.gun, m.index)] =
+                (Time.time + (flightMs + CycleMs(Database.Shared)) / 1000f, m.generation, m.velocity);
         }
 
         /// <summary>The claimed missiles whose shot has arrived go (once a frame, whichever turret calls first).</summary>
@@ -196,10 +196,13 @@ namespace GoF2Remake.Flight
             foreach (var kv in claimed) if (Time.time >= kv.Value.dueAt) due.Add(kv.Key);
             foreach (var key in due)
             {
+                var course = claimed[key].course;
                 bool same = Claimed(key);   // (false: a newer missile flies in its slot)
                 claimed.Remove(key);
                 var (gun, i) = key;
-                if (!same || !gun.IsActive(i)) continue;   // it hit, ran out or was shaken off meanwhile
+                if (!same || !gun.IsActive(i)) continue;
+                // Losing guidance leaves a shot on its course. Only discard it if it turned away.
+                if (gun.bullets[i].lockLost && Vector3.Dot(course, gun.bullets[i].velocity) < 0f) continue;
                 if (gun.Mirror)
                 {
                     var shot = gun.bullets[i];

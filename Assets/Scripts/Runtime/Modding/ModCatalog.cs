@@ -13,6 +13,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
@@ -89,6 +90,13 @@ namespace GoF2Remake.Modding
 
         /// <summary>catalog.json read: its mods (those with a valid id, version and trusted download), or null with the error.</summary>
         public static List<Entry> Parse(string json, out string error, out string updated)
+        {
+            error = updated = null;
+            try { return ParseEntries(json, out error, out updated); }
+            catch (Exception e) { error = "unreadable catalog (" + e.Message + ")"; return null; }
+        }
+
+        static List<Entry> ParseEntries(string json, out string error, out string updated)
         {
             error = updated = null;
             JObject root;
@@ -226,21 +234,64 @@ namespace GoF2Remake.Modding
         {
             var result = new List<Entry>();
             var missing = new List<string>();
-            var seen = new HashSet<string> { e.id };
-            void Walk(Entry of)
+            // A later edge can require upgrading a previously satisfactory installation.
+            // Rebuild the order with those upgrades so obsolete dependencies disappear.
+            var upgrades = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var requiredUpgrades = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            void Walk(List<string> dependencies, Dictionary<string, string> versions)
             {
-                foreach (string d in of.dependencies)
+                foreach (string d in dependencies)
                 {
-                    if (!seen.Add(d)) continue;
+                    versions.TryGetValue(d, out string need);
+                    bool Enough(string version) => need == null || ModManifest.VersionAtLeast(version, need);
+                    if (string.Equals(d, e.id, StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (!Enough(e.version) && !missing.Contains(d)) missing.Add(d);
+                        continue;
+                    }
                     var installed = ModManager.Find(d);
-                    bool fine = installed != null && (!of.dependencyVersions.TryGetValue(d, out string need) || ModManifest.VersionAtLeast(installed.Version, need));
+                    bool retain = installed?.Manifest != null && Enough(installed.Version);
+                    if (retain && !upgrades.Contains(d))
+                    {
+                        if (seen.Add(d)) Walk(installed.Manifest.dependencies, installed.Manifest.dependencyVersions);
+                        continue;
+                    }
                     var c = Find(d);
-                    if (c == null) { if (!fine) missing.Add(d); continue; }
-                    Walk(c);
-                    if (!fine) result.Add(c);
+                    if (c == null || !Enough(c.version))
+                    {
+                        if (!missing.Contains(d)) missing.Add(d);
+                        result.Remove(c);
+                        continue;
+                    }
+                    if (!retain) requiredUpgrades.Add(d);
+                    if (!seen.Add(d)) continue;
+                    Walk(c.dependencies, c.dependencyVersions);
+                    if (!missing.Contains(d)) result.Add(c);
                 }
             }
-            Walk(e);
+            // If an upgrade removes the very edge that forced it, keep that choice when
+            // the plans alternate. Walk still emits only dependencies reachable from e.
+            var plans = new HashSet<string>();
+            var pinned = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for (;;)
+            {
+                requiredUpgrades.Clear();
+                seen.Clear();
+                result.Clear();
+                missing.Clear();
+                Walk(e.dependencies, e.dependencyVersions);
+                requiredUpgrades.UnionWith(pinned);
+                if (upgrades.SetEquals(requiredUpgrades)) break;
+                if (!plans.Add(string.Join(",", upgrades.OrderBy(x => x, StringComparer.OrdinalIgnoreCase))))
+                {
+                    pinned.UnionWith(upgrades);
+                    pinned.UnionWith(requiredUpgrades);
+                    requiredUpgrades.UnionWith(pinned);
+                    plans.Clear();
+                }
+                (upgrades, requiredUpgrades) = (requiredUpgrades, upgrades);
+            }
             notInCatalog = missing;
             return result;
         }
@@ -348,11 +399,15 @@ namespace GoF2Remake.Modding
                     {
                         // Back on the main thread through the poll: only plain fields are set here.
                         string bad = t.IsFaulted ? t.Exception?.GetBaseException().Message : t.Result;
-                        if (bad != null) { Discard(path); d.error = bad; }
-                        else d.path = path;
-                        d.verifying = false;
-                        System.Threading.Thread.MemoryBarrier();   // path / error before done
-                        d.done = true;
+                        lock (d)
+                        {
+                            if (d.cancelled) Discard(path);
+                            else if (bad != null) { Discard(path); d.error = bad; }
+                            else d.path = path;
+                            d.verifying = false;
+                            System.Threading.Thread.MemoryBarrier();   // path / error before done
+                            d.done = true;
+                        }
                     });
                 };
             }
@@ -368,8 +423,12 @@ namespace GoF2Remake.Modding
         public static void Cancel()
         {
             var d = Current;
-            if (d == null || d.done) return;
-            d.cancelled = true;
+            if (d == null) return;
+            lock (d)
+            {
+                if (d.done) return;
+                d.cancelled = true;
+            }
             d.request?.Abort();
         }
 

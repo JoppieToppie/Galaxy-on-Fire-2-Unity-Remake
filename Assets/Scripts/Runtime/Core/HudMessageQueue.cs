@@ -44,17 +44,18 @@ namespace GoF2Remake.Flight
 
         public static bool IsTransient(HudMessageKind kind) => kind != HudMessageKind.Normal;
 
-        public void Post(string text, int colour, HudMessageKind kind, float now)
+        public bool Post(string text, int colour, HudMessageKind kind, float now)
         {
-            if (string.IsNullOrEmpty(text)) return;
+            if (string.IsNullOrEmpty(text)) return false;
             if (!IsTransient(kind))
             {
-                if (waiting.Count >= Capacity) return;
-                if (Showing && current.text == text) return;
-                foreach (var m in waiting) if (m.text == text) return;
+                Update(now);
+                if (Showing && current.text == text) return true;
+                foreach (var m in waiting) if (m.text == text) return true;
+                if (waiting.Count >= Capacity) return false;
                 waiting.Add(new Message(text, colour, kind));
                 Update(now);
-                return;
+                return true;
             }
 
             // A gain still waiting takes the new one in (it hasn't been seen yet); another kind's waiting one is replaced.
@@ -62,7 +63,7 @@ namespace GoF2Remake.Flight
             if (same >= 0 && kind == HudMessageKind.Gain)
             {
                 var merged = MergeGains(waiting[same].text, text);
-                if (merged != null) { waiting[same] = new Message(merged, colour, kind); return; }
+                if (merged != null) { waiting[same] = new Message(merged, colour, kind); return true; }
             }
             waiting.RemoveAll(m => m.kind == kind);
             Update(now);
@@ -76,18 +77,19 @@ namespace GoF2Remake.Flight
                         current = new Message(merged, colour, kind);
                         end = now + Seconds;
                         Version++;
-                        return;
+                        return true;
                     }
                 }
                 if (!waiting.Exists(m => !IsTransient(m.kind)))
                 {
                     Show(new Message(text, colour, kind), now);
-                    return;
+                    return true;
                 }
             }
-            if (waiting.Count >= Capacity) return;
+            if (waiting.Count >= Capacity) return false;
             waiting.Add(new Message(text, colour, kind));
             Update(now);
+            return true;
         }
 
         /// <summary>Ends the shown message after its time and shows the next.</summary>

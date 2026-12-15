@@ -5,7 +5,6 @@
 
 using System.Collections;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using GoF2Remake.Data;
 using GoF2Remake.UI;
@@ -99,15 +98,28 @@ namespace GoF2Remake.Tests
         public IEnumerator StationWindowsOpenAndClose()
         {
             FreePlayAt(78);
+            // Back should close the window itself, without first dismissing a tutorial.
+            foreach (int hint in new[] { 8, 0xd, 0x13, 0x18 }) Session.Hints.Add(hint);
             yield return Load("Station");
             var menu = Find<StationMenu>();
             yield return WaitFor(() => !Get<bool>(menu, "UiBlocked") && !Get<bool>(menu, "ArrivalPending"), 15f, "the station menu");
-            foreach (var open in new[] { "OpenHangar", "OpenLounge", "OpenMissions", "OpenStatus", "OpenSystemMenu" })
+            var station = Find<StationLevel>();
+            bool Showing(string open) => open switch
+            {
+                "OpenHangar" => Get<bool>(menu, "HangarOpen"),
+                "OpenLounge" => station.View == StationView.Lounge,
+                "OpenMissions" => Get<bool>(Get<object>(menu, "missions"), "IsOpen"),
+                "OpenStatus" => Get<bool>(Get<object>(menu, "status"), "IsOpen"),
+                _ => Get<bool>(menu, "SystemMenuOpen")
+            };
+            string[] windows = { "OpenHangar", "OpenLounge", "OpenMissions", "OpenStatus", "OpenSystemMenu" };
+            foreach (var open in windows)
             {
                 Invoke(menu, open);
+                yield return WaitFor(() => Showing(open), 5f, open);
                 yield return Run(0.6f);
                 Invoke(menu, "Back");
-                yield return Run(0.4f);
+                yield return WaitFor(() => !windows.Any(Showing) && !Get<bool>(menu, "UiBlocked"), 5f, "back from " + open);
             }
         }
 
@@ -152,11 +164,14 @@ namespace GoF2Remake.Tests
         {
             FreePlayAt(70);
             yield return Load("Station");
-            yield return Run(3f);
-            SaveGame.AutoSave();
-            string saves = Path.Combine(Sandbox, "Saves");
-            Assert.IsTrue(Directory.Exists(saves) && Directory.GetFiles(saves).Length > 0, "the auto-save in the sandbox");
+            Find<StationLevel>().Launch();
+            yield return WaitFor(() => Find<SpaceLevel>() != null && Find<SpaceLevel>().Player != null &&
+                                       Find<SpaceLevel>().LaunchCameraOver, 60f, "ready to dock");
+            Session.Credits += 12345;
             long credits = Session.Credits;
+            Find<SpaceLevel>().Dock();
+            yield return WaitFor(() => Find<StationLevel>() != null, 30f, "docked");
+            yield return WaitFor(() => SaveGame.Preview(SaveGame.AutoSaveSlot)?.credits == credits, 10f, "the docking auto-save");
             Session.Credits = 1;
             Assert.IsTrue(SaveGame.Load(SaveGame.AutoSaveSlot), "loading it back");
             Assert.AreEqual(credits, Session.Credits);

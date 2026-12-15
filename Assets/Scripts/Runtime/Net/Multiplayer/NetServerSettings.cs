@@ -151,9 +151,10 @@ namespace GoF2Remake.Multiplayer
             if (s == null) return Localization.Extra("mpSetUnknown", "Unknown setting. /settings lists them.");
             if (Check(s, ref value) is string problem) return problem;
             s.apply(value);
-            Remember(s.key, value);
+            bool persisted = Remember(s.key, value);
             Debug.Log($"Server: {by} set {s.key} to {(s.kind == Kind.Password ? (value == "-" ? "none" : "(hidden)") : s.get())}.");
             string answer = string.Format(Localization.Extra("mpSetDone", "{0} is {1} now."), s.label, s.kind == Kind.Password ? s.get() : s.get());
+            if (!persisted) answer += " Applied for this session only. Could not save the setting.";
             if (s.note != null) answer += " (" + s.note + ")";
             if (fromCommandLine.Contains(s.key)) answer += " " + string.Format(Localization.Extra("mpSetCli", "The launcher's command line sets it too ({0}): change it there as well, or the next start puts that back."), s.option);
             return answer;
@@ -256,15 +257,15 @@ namespace GoF2Remake.Multiplayer
             }
         }
 
-        static void Remember(string key, string value)
+        static bool Remember(string key, string value)
         {
             if (saved == null) saved = new Saved();
             saved.values.RemoveAll(e => e.key == key);
             saved.values.Add(new Entry { key = key, value = value });
             string path = PathOf;
-            if (path == null) return;
+            if (path == null) return true;
             try { Directory.CreateDirectory(Path.GetDirectoryName(path)); } catch (Exception) { }
-            NetProfiles.Write(path, JsonUtility.ToJson(saved, true));
+            return NetProfiles.Write(path, JsonUtility.ToJson(saved, true));
         }
 
         /// <summary>/settings and the console's settings: every setting with its value.</summary>

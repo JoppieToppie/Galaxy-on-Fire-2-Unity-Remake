@@ -91,7 +91,8 @@ namespace GoF2Remake.Modding
             catch
             {
                 // Do not consume the history step if its save failed.
-                project.RestoreState(previous.json);
+                project.RestoreState(previous.json);   // The save journal owns disk rollback.
+                hashes.Clear();
                 throw;
             }
             from.RemoveAt(from.Count - 1);
@@ -103,31 +104,27 @@ namespace GoF2Remake.Modding
         void Apply(State s)
         {
             project.RestoreState(s.json);
-            project.Save();
             // The files: what the step has (brought back from the store where missing or different), and nothing else.
             var now = Files();
+            var changes = new Dictionary<string, byte[]>();
             foreach (var kv in now)
-                if (!s.files.ContainsKey(kv.Key))
-                {
-                    Keep(kv.Key, kv.Value);
-                    try { File.Delete(Full(kv.Key)); } catch (Exception e) { Debug.LogWarning($"Mod Builder: undo couldn't delete {kv.Key}: {e.Message}"); }
-                }
+                if (!s.files.ContainsKey(kv.Key)) changes[Full(kv.Key)] = null;
             foreach (var kv in s.files)
-            {
-                if (now.TryGetValue(kv.Key, out var h) && h == kv.Value) continue;
-                string src = Path.Combine(store, kv.Value), dst = Full(kv.Key);
-                if (!File.Exists(src)) { Debug.LogWarning($"Mod Builder: undo has no copy of {kv.Key}"); continue; }
-                Directory.CreateDirectory(Path.GetDirectoryName(dst));
-                ModProject.SafeWriteBytes(dst, File.ReadAllBytes(src));
-                hashes.Remove(dst);
-            }
-            // Folders left empty (a skin's own textures/<model>/).
+                if (!now.TryGetValue(kv.Key, out var h) || h != kv.Value)
+                    changes[Full(kv.Key)] = File.ReadAllBytes(Path.Combine(store, kv.Value));
+            project.SaveHistory(changes);
+            hashes.Clear();
+            // Cleanup cannot invalidate an already published step.
             foreach (var folder in TrackedFolders)
             {
                 string dir = Path.Combine(project.Folder, folder);
                 if (!Directory.Exists(dir)) continue;
-                foreach (var d in Directory.GetDirectories(dir, "*", SearchOption.AllDirectories).OrderByDescending(d => d.Length))
-                    if (!Directory.EnumerateFileSystemEntries(d).Any()) try { Directory.Delete(d); } catch { }
+                try
+                {
+                    foreach (var d in Directory.GetDirectories(dir, "*", SearchOption.AllDirectories).OrderByDescending(d => d.Length))
+                        if (!Directory.EnumerateFileSystemEntries(d).Any()) Directory.Delete(d);
+                }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
             }
         }
 
@@ -173,8 +170,13 @@ namespace GoF2Remake.Modding
         {
             string dst = Path.Combine(store, hash);
             if (File.Exists(dst)) return;
-            try { File.Copy(Full(rel), dst); }
-            catch (Exception e) { Debug.LogWarning($"Mod Builder: undo couldn't keep {rel}: {e.Message}"); }
+            string tmp = dst + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                File.Copy(Full(rel), tmp);
+                File.Move(tmp, dst);
+            }
+            finally { try { File.Delete(tmp); } catch (Exception) { } }
         }
 
         string Hash(string path)
@@ -189,7 +191,7 @@ namespace GoF2Remake.Modding
                 hashes[path] = (info.Length, info.LastWriteTimeUtc, h);
                 return h;
             }
-            catch (Exception e) { Debug.LogWarning($"Mod Builder: undo couldn't read {path}: {e.Message}"); return null; }
+            catch (Exception e) { throw new IOException($"Mod Builder: undo could not read {path}.", e); }
         }
 
         /// <summary>The store goes (the builder closed).</summary>

@@ -22,7 +22,9 @@ namespace GoF2Remake.Modding
         public JObject Json => json;
 
         protected string S(string k) => json[k] is JValue v && v.Type == JTokenType.String ? (string)v : null;
-        protected int? N(string k) => json[k] is JValue v && (v.Type == JTokenType.Integer || v.Type == JTokenType.Float) ? Mathf.RoundToInt((float)v) : (int?)null;
+        internal static int IntegerValue(JToken value) => value.Type == JTokenType.Integer
+            ? (int)System.Math.Clamp((long)value, int.MinValue, int.MaxValue) : Mathf.RoundToInt((float)value);
+        protected int? N(string k) => json[k] is JValue v && (v.Type == JTokenType.Integer || v.Type == JTokenType.Float) ? IntegerValue(v) : (int?)null;
         protected bool B(string k, bool d) => json[k] is JValue v && v.Type == JTokenType.Boolean ? (bool)v : d;
         protected void SetS(string k, string v) { if (string.IsNullOrEmpty(v)) json.Remove(k); else json[k] = v; }
         protected void SetN(string k, int? v) { if (v == null) json.Remove(k); else json[k] = v.Value; }
@@ -124,7 +126,7 @@ namespace GoF2Remake.Modding
         public int? StockMin => N("stock") ?? StockRange(0);
         public int? StockMax => N("stock") ?? StockRange(1);
 
-        int? StockRange(int end) => json["stock"] is JArray a && a.Count >= 2 ? Mathf.RoundToInt((float)a[end]) : (int?)null;
+        int? StockRange(int end) => json["stock"] is JArray a && a.Count >= 2 ? IntegerValue(a[end]) : (int?)null;
 
         /// <summary>Sets it: null = none, one number when least and most are the same, else [least, most].</summary>
         public void SetStock(int? min, int? max)
@@ -140,8 +142,8 @@ namespace GoF2Remake.Modding
 
         int? PriceShorthand(int end)
         {
-            if (json["price"] is JValue v && (v.Type == JTokenType.Integer || v.Type == JTokenType.Float)) return Mathf.RoundToInt((float)v);
-            if (json["price"] is JArray a && a.Count >= 2) return Mathf.RoundToInt((float)a[end]);
+            if (json["price"] is JValue v && (v.Type == JTokenType.Integer || v.Type == JTokenType.Float)) return IntegerValue(v);
+            if (json["price"] is JArray a && a.Count >= 2) return IntegerValue(a[end]);
             return null;
         }
 
@@ -168,7 +170,7 @@ namespace GoF2Remake.Modding
             if (!(json["stats"] is JObject o)) return null;
             foreach (var p in o.Properties())
                 if (ItemStats.IdOf(p.Name) == attribute && p.Value is JValue v && (v.Type == JTokenType.Integer || v.Type == JTokenType.Float))
-                    return Mathf.RoundToInt((float)v);
+                    return IntegerValue(v);
             return null;
         }
 

@@ -37,10 +37,29 @@ namespace GoF2Remake.World
                 return;
             }
             Transform pivot = null, barrel = null;
-            if (model != null) TurretCore.FindNodes(model, out pivot, out barrel);
+            bool sentryModel = Spec.turretAssembly.StartsWith("sn_sentry_gun_00") && model != null;
+            if (sentryModel)
+            {
+                // As in SentryGun, the entire model turns. There are no pivot or barrel meshes.
+                pivot = new GameObject("yaw").transform;
+                pivot.SetParent(transform, false);
+                barrel = new GameObject("gun").transform;
+                barrel.SetParent(pivot, false);
+                model.SetParent(barrel, false);
+            }
+            else if (model != null) TurretCore.FindNodes(model, out pivot, out barrel);
             // Pitch counter -600 .. +100 ms at 2 pi / 4096 rad per ms: about 52.7 deg up, 8.8 deg down.
-            turretCore = TurretCore.Wrap(model, pivot, barrel, pivot != null && barrel != null ? TurretCore.StaticAim(pivot, barrel) : null,
-                                         TurretCore.ShotFrom.AheadOfBarrel);
+            if (sentryModel)
+            {
+                var aim = new TurretAim(pivot, barrel) { yawRatePerMs = TurretAim.RadPerMs, pitchRatePerMs = TurretAim.RadPerMs };
+                turretCore = TurretCore.Wrap(transform, pivot, barrel, aim, TurretCore.ShotFrom.Muzzle);
+                var muzzle = new GameObject("muzzle").transform;
+                muzzle.SetParent(barrel, false);
+                muzzle.localPosition = Vector3.forward * (Spec.turretAssembly.EndsWith("003") ? 300f : 250f) * M;
+                turretCore.SetMuzzle(muzzle);
+            }
+            else turretCore = TurretCore.Wrap(model, pivot, barrel, pivot != null && barrel != null ? TurretCore.StaticAim(pivot, barrel) : null,
+                                              TurretCore.ShotFrom.AheadOfBarrel);
             MakeTurretPicking();
             gunBase = (int)(NpcTables.GunDamage(Spec, false, true, out gunSpeed) * Spec.gunFactor);   // gunFactor: the remake's CapitalShips
             // Level::assignGuns: a sentry gun object (0x49c0 / 0x49c1 / 0x49c2 = sn_sentry_gun_001..003) fires its item's

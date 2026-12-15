@@ -17,9 +17,12 @@ namespace GoF2Remake.UI
     public partial class MovieMode
     {
         // ---- the timeline view -------------------------------------------------------------------------------
+        readonly Dictionary<(VisualElement lane, int bucket), List<float>> markerTimes = new();
+
         void Rebuild()
         {
-            discardArmed = discardArmed && dirty;
+            if (!dirty) discardArmed = null;
+            markerTimes.Clear();
             movie.FitLength();
             nameField.SetValueWithoutNotify(movie.name);
             viewButton.text = shotView ? T("movieViewShot", "VIEW: KEYS (V)") : T("movieViewFree", "VIEW: FREE (V)");
@@ -89,7 +92,14 @@ namespace GoF2Remake.UI
             if (summary) { m.AddToClassList("movie-marker--summary"); m.pickingMode = PickingMode.Ignore; }
             m.style.left = Length.Percent(Percent(time));
             int stacked = 0;
-            foreach (var other in lane.Children()) if (Mathf.Abs(TimeOf(other.userData) - time) < ViewSpan * 0.006f) stacked++;
+            float width = ViewSpan * 0.006f;
+            int bucket = Mathf.FloorToInt((time - viewStart) / width);
+            for (int b = bucket - 1; b <= bucket + 1 && stacked < 3; b++)
+                if (markerTimes.TryGetValue((lane, b), out var times))
+                    foreach (float other in times)
+                        if (Mathf.Abs(other - time) < width && ++stacked == 3) break;
+            if (!markerTimes.TryGetValue((lane, bucket), out var group)) markerTimes[(lane, bucket)] = group = new List<float>();
+            group.Add(time);
             if (stacked > 0) { m.style.top = 6f + Mathf.Min(stacked, 2) * 5f; m.style.marginLeft = -6f + Mathf.Min(stacked, 3) * 6f; }
             if (item is MovieCue c) m.tooltip = MovieTimeline.Clean(c.command);
             else if (item is MovieSpeedKey s) m.tooltip = "x" + Num(s.speed, "0.##");

@@ -55,8 +55,8 @@ namespace GoF2Remake.Multiplayer
                 rows = high ? rows.OrderByDescending(r => r.value).ToList() : rows.OrderBy(r => r.value).ToList();
                 var list = Records;
                 list.RemoveAll(l => l.StartsWith(board + "|", StringComparison.Ordinal));
-                foreach (var r in rows.Take(RecordsKept))
-                    list.Add(board + "|" + r.key + "|" + r.name + "|" + r.value.ToString("R", CultureInfo.InvariantCulture));
+                foreach (var r in rows)
+                    list.Add(board + "|" + r.key + "|" + r.name + "|" + r.value.ToString("R", CultureInfo.InvariantCulture) + (high ? "|h" : "|l"));
                 dirty = true;
             }
             int rank = rows.FindIndex(r => r.key == key) + 1;
@@ -91,8 +91,9 @@ namespace GoF2Remake.Multiplayer
             if (found == null) return X("recordsNoBoard", "No such board (/records lists them).");
             // Times are kept lowest first, scores highest first: the stored order is the board's.
             var rows = Rows(found, false);
-            bool high = rows.Count > 1 && rows[0].value > rows[rows.Count - 1].value;
-            return BoardName(found) + ": " + string.Join(", ", rows.Select((r, i) => $"{i + 1}. {r.name} {RecordValue(r.value, high)}"));
+            var first = (Records.FirstOrDefault(l => l.StartsWith(found + "|", StringComparison.Ordinal)) ?? "").Split('|');
+            bool high = first.Length > 4 ? first[4] == "h" : rows.Count > 1 && rows[0].value > rows[rows.Count - 1].value;
+            return BoardName(found) + ": " + string.Join(", ", rows.Take(RecordsKept).Select((r, i) => $"{i + 1}. {r.name} {RecordValue(r.value, high)}"));
         }
     }
 }

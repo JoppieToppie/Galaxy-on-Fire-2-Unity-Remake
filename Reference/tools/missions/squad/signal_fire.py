@@ -109,6 +109,12 @@ def wave(target, text, at):
             {"type": "shipattack", "ship": "Jammer", "target": "ship " + target}]
 
 
+loss_checks = [
+    iff("guard == 1 and lostn == 0 and alive(North Relay) == 0", [setv("lostn", 1), radio(OKA, r_lost_n)]),
+    iff("guard == 1 and losts == 0 and alive(South Relay) == 0", [setv("losts", 1), radio(OKA, r_lost_s)]),
+    iff("guard == 1 and lostn == 1 and losts == 1", [setv("guard", 0), {"type": "fail", "title": f_both}]),
+]
+
 mission = {
     "format": "gof2mission", "kind": "mission", "title": title, "client": OKA, "offer": offer,
     "stations": [55, 56, 57, 40, 41, 42, 43, 44, 65, 67, 69, 80, 82, 84],
@@ -127,9 +133,7 @@ mission = {
         {"type": "shipaction", "ship": "South Relay", "action": "hold"},
         setv("guard", 1),
         {"type": "every", "seconds": 2, "steps": [
-            iff("guard == 1 and lostn == 0 and alive(North Relay) == 0", [setv("lostn", 1), radio(OKA, r_lost_n)]),
-            iff("guard == 1 and losts == 0 and alive(South Relay) == 0", [setv("losts", 1), radio(OKA, r_lost_s)]),
-            iff("guard == 1 and lostn == 1 and losts == 1", [setv("guard", 0), {"type": "fail", "title": f_both}]),
+            *loss_checks,
         ]},
         iff("players >= 2", [radio(OKA, r_north, "@a[role=1]"), radio(OKA, r_south, "@a[role=2]")]),
         {"type": "waypoint", "station": ST, "at": xyz(N)},
@@ -145,6 +149,7 @@ mission = {
             iff("guard == 1", [{"type": "points", "who": "@alive[orbit={st}]", "amount": 1}]),
         ]},
         {"type": "timer", "stop": True},
+        *loss_checks,
         setv("guard", 0),
         setv("relays", "2 - lostn - losts"),
         radio(OKA, r_done),

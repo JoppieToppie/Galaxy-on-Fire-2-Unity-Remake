@@ -210,7 +210,9 @@ namespace GoF2Remake.Data
             int cap = Rules.capAtPlayerRank ? Mathf.Min(MaximumLevel, Mathf.Max(1, Session.Rank)) : MaximumLevel;
             float max = cap >= Session.MaxRank ? Session.RankStartXp(Session.MaxRank) : Session.RankStartXp(cap + 1) - 0.01f;
             int before = m.Level;
-            m.xp = Mathf.Max(m.xp, Mathf.Min(max, m.xp + amount));
+            double total = m.xp + m.xpRemainder + amount;
+            m.xp = Mathf.Max(m.xp, (float)Math.Min(max, total));
+            m.xpRemainder = total >= max ? 0 : total - m.xp;
             int after = m.Level;
             for (int l = before + 1; l <= after; l++) GainLevel(m, l);
             if (after > before) Modding.ModScripts.Raise("crewLevelUp", m, after);
@@ -373,6 +375,7 @@ namespace GoF2Remake.Data
         {
             var stock = Session.RecentStations.Find(s => s.station == station);
             if (m == null || stock == null || HoldLoad(m) <= 0) return (0, 0, false);
+            if (KaamoClub.StorageAt(station)) stock.items = station == Valkyrie.Station ? Session.ValkyrieItems : Session.KaamoItems;
             var partner = CargoPartner;
             long before = Session.Credits;
             int units = 0;
@@ -407,6 +410,15 @@ namespace GoF2Remake.Data
         /// <summary>What one rock gives a crew pilot before it breaks up: class D (quality 4) 6 t .. A (7) 15 t, under half
         /// a perfect run of the player's (D 14 .. A 37).</summary>
         public static int RockTonnes(int quality) => Mathf.RoundToInt(Rules.miningYieldMultiplier * (6 + 3 * Mathf.Clamp(quality - 4, 0, 3)));
+
+        public static int RockTonnes(int quality, ItemData drill)
+        {
+            if (drill == null || drill.Attr(33) <= 0) return RockTonnes(quality);
+            float tonnes = 0f;
+            for (int i = 0; i < Mathf.Clamp(quality, 4, 7); i++)
+                tonnes += Flight.MiningGame.OreRate(i, drill.Attr(33) / 100f) * Flight.MiningGame.LayerMs / 1000f;
+            return Mathf.Max(RockTonnes(quality), Mathf.FloorToInt(tonnes * Rules.miningYieldMultiplier));
+        }
 
         /// <summary>Killed in action: gone for good, with the ship and its gear; their hold as Settings.CrewCargoDrop says
         /// ('dropped': the crates' stacks). Returns the tonnes lost with it.</summary>
@@ -478,6 +490,7 @@ namespace GoF2Remake.Data
                 int n = AddToHold(db, m, s.item, s.amount);
                 if (n <= 0) break;
                 s.amount -= n;
+                if (jettisoned) Career.RecoverCost(s, n);
                 taken.Add((s.item, n));
             }
             if (taken.Count > 0 && !jettisoned) GoF2Remake.Flight.Standing.ApplyDelict(race, 2);
@@ -490,6 +503,7 @@ namespace GoF2Remake.Data
         {
             if (m?.equipment == null) return null;
             foreach (var e in m.equipment) if (db.Item(e.item) is ItemData it && Shop.KindOf(it) == kind) return it;
+            foreach (var e in db.BuiltInItems(m.ship)) if (db.Item(e.item) is ItemData built && Shop.KindOf(built) == kind) return built;
             return null;
         }
 
@@ -595,12 +609,14 @@ namespace GoF2Remake.Data
         // put there and the player's own waits in Editing (the hold stays the player's: gear moves between it and theirs).
 
         /// <summary>The player's own ship while a crew ship is edited, null otherwise.</summary>
+        static int savedSecondary;
         public static ParkedShip Editing { get; private set; }
         public static CrewMember EditingMember { get; private set; }
 
         public static void BeginEdit(Database db, CrewMember m)
         {
             if (Editing != null) EndEdit();
+            savedSecondary = Session.SelectedSecondary;
             Editing = new ParkedShip
             {
                 ship = Session.ShipIndex, equipment = Session.Equipment, mods = Session.ShipMods,
@@ -632,7 +648,7 @@ namespace GoF2Remake.Data
             Session.PlayerHull = p.hull;
             Session.PlayerArmor = p.armor;
             Session.PlayerShield = p.shield;
-            Session.SelectedSecondary = -1;
+            Session.SelectedSecondary = savedSecondary;
             Editing = null;
             EditingMember = null;
         }

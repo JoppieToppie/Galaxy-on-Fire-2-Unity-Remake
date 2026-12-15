@@ -52,7 +52,7 @@ namespace GoF2Remake.UI
             ("missions", "events/<name>.gof2mission", "name (the file name: letters, digits, _)", ModBuilder.Kind.Quests),
             ("campaign", "campaign.json", "(one per mod)", ModBuilder.Kind.Campaigns),
             (InfrastructureKind, ModPlayerInfrastructure.FileName, "(one per mod; empty inherits the active rules)", ModBuilder.Kind.PlayerInfrastructure),
-            (EconomyKind, ModAdvancedEconomy.File, "(one per mod)", ModBuilder.Kind.PlayerInfrastructure),
+            (EconomyKind, ModAdvancedEconomy.File, "(one per mod)", ModBuilder.Kind.AdvancedEconomy),
             ("manifest", "mod.json", "(the mod itself: name, description, version, author, website, credits, dependencies)", ModBuilder.Kind.Ships),
         };
 
@@ -698,10 +698,11 @@ namespace GoF2Remake.UI
             var screen = Screen(out string why);
             if (screen == null) { c.Fail(why); return; }
             string rel = Str(a, "path");
-            bool infrastructure = string.Equals(rel?.Trim(), ModPlayerInfrastructure.FileName, StringComparison.OrdinalIgnoreCase);
-            bool factionWar = string.Equals(rel?.Trim(), ModNpcFactionWar.File, StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(rel?.Trim().Replace('\\', '/').TrimStart('/'), ModNpcFactionWar.StagedFile, StringComparison.OrdinalIgnoreCase);
-            bool economy = string.Equals(rel?.Trim(), ModAdvancedEconomy.File, StringComparison.OrdinalIgnoreCase);
+            string norm = (rel ?? "").Replace('\\', '/').Trim().TrimStart('/');
+            bool infrastructure = string.Equals(norm, ModPlayerInfrastructure.FileName, StringComparison.OrdinalIgnoreCase);
+            bool factionWar = string.Equals(norm, ModNpcFactionWar.File, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(norm, ModNpcFactionWar.StagedFile, StringComparison.OrdinalIgnoreCase);
+            bool economy = string.Equals(norm, ModAdvancedEconomy.File, StringComparison.OrdinalIgnoreCase);
             string full = infrastructure || factionWar || economy ? null : ProjectPath(rel, true, out why);
             if (!infrastructure && !factionWar && !economy && full == null) { c.Fail(why); return; }
             byte[] bytes;
@@ -747,13 +748,13 @@ namespace GoF2Remake.UI
             string ext = Path.GetExtension(full).ToLowerInvariant();
             if (ext == ".aem") { WriteAem(c, screen, rel, bytes); return; }   // the game's own model: kept as .glb
             if (ext == ".glb" && (bytes.Length < 4 || bytes[0] != 'g' || bytes[1] != 'l' || bytes[2] != 'T' || bytes[3] != 'F')) { c.Fail("Not a glTF binary (.glb)."); return; }
-            if (string.Equals(rel?.Trim(), ModPvpPiracy.File, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(norm, ModPvpPiracy.File, StringComparison.OrdinalIgnoreCase))
             {
                 try { ModPvpPiracy.Validate(JObject.Parse(Encoding.UTF8.GetString(bytes))); }
                 catch (Exception error) when (error is JsonException || error is ModJsonException || error is FormatException || error is OverflowException)
                 { c.Fail(error.Message); return; }
             }
-            if (string.Equals(rel?.Trim(), GoF2Remake.Multiplayer.PlayerIdentity.OriginsFile, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(norm, GoF2Remake.Multiplayer.PlayerIdentity.OriginsFile, StringComparison.OrdinalIgnoreCase))
             {
                 try { GoF2Remake.Multiplayer.PlayerIdentity.ValidateOrigins(JObject.Parse(Encoding.UTF8.GetString(bytes))); }
                 catch (Exception error) when (error is JsonException || error is ModJsonException || error is FormatException || error is OverflowException)
@@ -838,10 +839,13 @@ namespace GoF2Remake.UI
                     if (path != null) EventGraphScript.FromFile(File.ReadAllText(path), problems);
                     var errs = problems.Where(p => !p.warning).Select(p => (p.node != null ? p.node + ": " : "") + p.message).ToList();
                     if (errs.Count > 0) quests[g + " (graph)"] = new JArray(errs);
+                    foreach (var warning in problems.Where(p => p.warning))
+                        ((JArray)o["warnings"]).Add(g + " (graph): " + (warning.node != null ? warning.node + ": " : "") + warning.message);
                 }
                 if (quests.HasValues) o["missions"] = quests;
-                o["ok"] = (mod == null || mod.Errors.Count == 0) && !quests.HasValues;
-                c.Json(o, (bool)o["ok"] ? "valid" : $"{mod?.Errors.Count ?? 0} errors, {quests.Count} missions with problems");
+                int errorCount = ((JArray)o["errors"]).Count;
+                o["ok"] = errorCount == 0 && !quests.HasValues;
+                c.Json(o, (bool)o["ok"] ? "valid" : $"{errorCount} errors, {quests.Count} missions with problems");
             });
         }
 
@@ -905,7 +909,7 @@ namespace GoF2Remake.UI
             if (MovieMode.Live != null) { MovieShot(c, Flag(a, "clean", false), Mathf.Clamp(Int(a, "maxWidth", 1280), 320, 3840), () => MovieNow().ToString(Newtonsoft.Json.Formatting.None)); return; }
             if (a["clean"] is JValue cl && cl.Type == JTokenType.Boolean && (bool)cl && ModBuilderScreen.Open != null && ModBuilderScreen.Open.Alive)
             {
-                Answer(c, true, true, $"{SceneManager.GetActiveScene().name}, the builder's panels hidden");
+                Answer(c, true, true, $"{SceneManager.GetActiveScene().name}, the builder's panels hidden", maxWidth: Mathf.Clamp(Int(a, "maxWidth", 1280), 320, 3840));
                 return;
             }
             int w = Mathf.Clamp(Int(a, "maxWidth", 1280), 320, 3840);
@@ -916,7 +920,7 @@ namespace GoF2Remake.UI
         {
             var screen = Screen(out string why);
             if (screen == null) { c.Fail(why); return; }
-            if (!screen.ExternalUndo(redo)) { c.Fail(redo ? "Nothing to redo." : "Nothing to undo."); return; }
+            if (screen.ExternalUndo(redo) is string error) { c.Fail(error); return; }
             c.Text(redo ? "Redone." : "Undone.");
         }
 
@@ -925,12 +929,16 @@ namespace GoF2Remake.UI
             int k = KindIndex(a);
             var screen = Screen(out string why);
             if (screen == null) { c.Fail(why); return; }
-            if (Kinds[k].kind == EconomyKind) { screen.ExternalShowAdvancedEconomy(); c.Text("The builder shows advanced economy."); return; }
             var show = Kinds[k].show;
             screen.ExternalSelect(show);
             // Another scene's kind loads it: answered once the builder is back.
             c.Wait(() => ModBuilderScreen.Open != null && ModBuilderScreen.Open.Alive && ModBuilderScreen.Open.CurrentKind == show,
-                   () => c.Text($"The builder shows {show}."));
+                   () =>
+                   {
+                       if (show == ModBuilder.Kind.AdvancedEconomy && ModBuilderScreen.Open.EconomyLoadError is string error)
+                           c.Fail(error);
+                       else c.Text($"The builder shows {show}.");
+                   });
         }
     }
 }

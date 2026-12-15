@@ -74,7 +74,7 @@ namespace GoF2Remake.World
         {
             float dtMs = Time.deltaTime * 1000f * TimeExtender.PlayerFactor;
             if (missiles == null || dtMs <= 0f) return;
-            var lockTarget = salvoTarget != null && salvoTarget.Alive && !salvoTarget.cloaked ? salvoTarget : null;
+            var lockTarget = Hostile(salvoTarget) ? salvoTarget : null;
             missiles.Update(dtMs, Target.All, lockTarget);
             rig.UpdateVisuals(dtMs, Camera.main, transform.up);
             cooldownMs -= dtMs;

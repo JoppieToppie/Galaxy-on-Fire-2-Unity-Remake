@@ -55,6 +55,7 @@ namespace GoF2Remake.World
             pitch = Mathf.Asin(Mathf.Clamp(d.y / Mathf.Max(d.magnitude, 1e-3f), -1f, 1f));
             // Re-begun on a rebuilt ship (the Mod Builder): the zoom stays where it was; it jumped back to the first close-up.
             targetDistance = Mathf.Clamp(Active ? targetDistance : radius * FocusRadii, minDistance, maxDistance);
+            lastOrbit = null;
             shownDistance = 0f;   // Modified: the walls' limit found again for this orbit (the first Apply takes it at once)
             walled = false;
             Active = true;   // re-entered mid-blend, the blend goes on from where it is
@@ -67,7 +68,7 @@ namespace GoF2Remake.World
         public bool Unbounded { get; set; }
 
         /// <summary>Gone at once (the view left the hangar): no blend back.</summary>
-        public void Reset() { Unbounded = false; Active = false; Blend = 0f; shownDistance = 0f; walled = false; ClearPhoto(); }
+        public void Reset() { Unbounded = false; Active = false; Blend = 0f; shownDistance = 0f; lastOrbit = null; walled = false; ClearPhoto(); }
 
         /// <summary>The photo tools' free pose, roll and field of view gone (the blend back has ended).</summary>
         void ClearPhoto() { free = false; RollDeg = 0f; FovDeg = 0f; }
@@ -130,6 +131,7 @@ namespace GoF2Remake.World
         public System.Func<Vector3, Vector3, float, float> Blocked;
         /// <summary>Modified: the distance shown (the orbit's, or less where a wall is in the way); 0 = not found yet.</summary>
         float shownDistance;
+        Pose? lastOrbit;
         /// <summary>Modified: a wall held the camera in at the last Apply (it eases back out from there).</summary>
         bool walled;
         float tickMs;
@@ -168,22 +170,49 @@ namespace GoF2Remake.World
         public float Apply(Transform camera, Vector3 hangarPos, Quaternion hangarRot, float hangarNear)
         {
             if (!Shown) return hangarNear;
+            float b = Mathf.SmoothStep(0f, 1f, Blend);
+            float Reject()
+            {
+                if (lastOrbit is Pose pose)
+                    camera.SetPositionAndRotation(Vector3.Lerp(hangarPos, pose.position, b), Quaternion.Slerp(hangarRot, pose.rotation, b));
+                return Mathf.Min(hangarNear, WallNear);
+            }
             var dir = Direction;
             // Modified: the orbit stays inside the room: the camera stops short of a wall between it and the hull (Blocked:
             // StationLevel's cast against the room's meshes), easing back out once the way is clear.
             // In at once (never through the wall); out at once where nothing held it (the zoom eases by itself: a per-frame
             // ease here lagged every zoom-out, by the frame rate); out from a wall eased by the time passed.
             float want = distance;
-            if (!free && !Unbounded && Blocked != null) want = Mathf.Min(distance, Mathf.Max(Blocked(centre + pan, dir, distance), radius * 1.05f));
+            float previous = shownDistance;
+            if (!free && !Unbounded && Blocked != null)
+            {
+                want = Mathf.Min(distance, Blocked(centre + pan, dir, distance));
+                if (want < radius * 1.05f) return Reject();
+            }
             if (shownDistance <= 0f || want <= shownDistance || !walled) shownDistance = want;
             else shownDistance = Mathf.Lerp(shownDistance, want, 1f - Mathf.Exp(-WallEase * tickMs));
+            if (!free && !Unbounded)
+            {
+                float lift = floorY + FloorClearance - centre.y - pan.y;
+                for (int attempt = 0; attempt < 3 && dir.y * shownDistance < lift - 1e-4f; attempt++)
+                {
+                    pitch = Mathf.Clamp(Mathf.Asin(Mathf.Clamp(lift / shownDistance, -1f, 1f)), -MaxPitch, MaxPitch);
+                    dir = Direction;
+                    if (Blocked != null) shownDistance = Mathf.Min(shownDistance, Blocked(centre + pan, dir, shownDistance));
+                }
+                if (shownDistance < radius * 1.05f || dir.y * shownDistance < lift - 1e-4f)
+                {
+                    shownDistance = previous;
+                    return Reject();
+                }
+            }
             walled = shownDistance < distance - 0.01f;
             var pos = free ? freePos : centre + pan + dir * shownDistance;
             var rot = (free ? freeRot : Quaternion.LookRotation(-dir, Vector3.up)) * Quaternion.AngleAxis(RollDeg, Vector3.forward);
-            float b = Mathf.SmoothStep(0f, 1f, Blend);
+            if (!free) lastOrbit = new Pose(pos, rot);
             camera.SetPositionAndRotation(Vector3.Lerp(hangarPos, pos, b), Quaternion.Slerp(hangarRot, rot, b));
             // In front of the hull at the closest: the camera's distance from it (the free camera may go anywhere near it).
-            float gap = (free ? Vector3.Distance(freePos, centre) : distance) - radius;
+            float gap = (free ? Vector3.Distance(freePos, centre) : shownDistance) - radius;
             float orbitNear = Mathf.Clamp(gap * 0.5f, free ? 0.05f : 0.1f, hangarNear);
             // Modified: never past the room's walls either: the camera stops 0.9 m from a wall (the free camera 0.4 m;
             // StationLevel's casts), and a near plane set by the hull's distance cut through the wall, showing what's behind

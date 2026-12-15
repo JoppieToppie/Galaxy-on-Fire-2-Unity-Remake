@@ -149,7 +149,7 @@ namespace GoF2Remake.Tests
         {
             // §8: 23 -> 20 000, 31 -> 30 000 (the success dialogues before 32), plus nothing else before 44.
             Story.StartAtMission(Db, 32);
-            Assert.That(Session.Credits, Is.GreaterThanOrEqualTo(50000));
+            Assert.AreEqual(50000, Session.Credits);
         }
 
         [Test]

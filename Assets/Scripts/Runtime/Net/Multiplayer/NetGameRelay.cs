@@ -38,8 +38,8 @@ namespace GoF2Remake.Multiplayer
         /// <summary>The game's version as shown (the build's date and time, BuildVersion); "editor" in the Editor.</summary>
         public static string Version => Application.isEditor ? "editor" : Application.version;
         /// <summary>What the sessions compare (the connection approval, the server browser): the code's fingerprint, the same
-        /// for every build of the same code whenever it was built (BuildVersion.Fingerprint); "editor" in the Editor.</summary>
-        public static string Protocol => GoF2Remake.UI.BuildVersion.Fingerprint;
+        /// for every build of the same code whenever it was built (BuildVersion.Fingerprint); the Editor carries an explicit wire version.</summary>
+        public static string Protocol => Application.isEditor ? "editor-proxy4-coop2" : GoF2Remake.UI.BuildVersion.Fingerprint;
         /// <summary>"ABC123": a Relay join code (6 letters / digits, no dots or colons), not an address.</summary>
         public static bool IsJoinCode(string text)
         {
@@ -95,7 +95,9 @@ namespace GoF2Remake.Multiplayer
                 await SignInForOnline();
                 // Relay's connections are the others: a player host is one of the session's players.
                 int connections = DedicatedServer.Enabled ? MaxPlayers : MaxPlayers - 1;
-                var allocation = await RelayService.Instance.CreateAllocationAsync(Mathf.Clamp(connections, 1, MaxPlayersLimit));
+                const int RelayMaxConnections = 100;
+                if (connections > RelayMaxConnections) { Status = "Relay supports up to 100 remote players."; return false; }
+                var allocation = await RelayService.Instance.CreateAllocationAsync(Mathf.Clamp(connections, 1, RelayMaxConnections));
                 JoinCode = await RelayService.Instance.GetJoinCodeAsync(allocation.AllocationId);
                 hostAllocation = allocation;
                 HostRegion = allocation.Region ?? "";

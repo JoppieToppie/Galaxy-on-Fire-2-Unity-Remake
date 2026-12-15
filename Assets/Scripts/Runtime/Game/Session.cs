@@ -477,7 +477,7 @@ namespace GoF2Remake.Data
         /// <summary>The top of the credits (long.MaxValue).</summary>
         public const long MaxCredits = long.MaxValue;
         /// <summary>'amount' (either sign) onto the credits, saturating at 0 .. MaxCredits for a gain past the top.</summary>
-        public static void AddCredits(long amount) => Credits = SaturatingAdd(Credits, amount);
+        public static void AddCredits(long amount) => Credits = System.Math.Max(0L, SaturatingAdd(Credits, amount));
         /// <summary>a + b clamped to long's range instead of wrapping.</summary>
         public static long SaturatingAdd(long a, long b)
         {
@@ -728,6 +728,7 @@ namespace GoF2Remake.Data
             FactionWarRewardReceipts = new List<string>();
             DeathRecoveries = new List<DeathRecovery>();
             PlaySeconds = 0f;
+            NewsTicker.ResetCooldown();
             StationIndex = 78;
             PreviousStationIndex = -1;
             LastDockedStation = -1;
@@ -873,6 +874,9 @@ namespace GoF2Remake.Data
             SystemShown = new Dictionary<int, bool>();
             VisitedStations = new HashSet<int> { 78 };
             PlaceNames.Clear();
+            PirateHold.Clear();
+            PirateReports.ClearWarnings();
+            RandomEvents.Clear();
             ShipsBought = new HashSet<string>();
             ModMedals = new Dictionary<string, string>(System.StringComparer.Ordinal);
             StockSeen = new Dictionary<string, int>(System.StringComparer.Ordinal);

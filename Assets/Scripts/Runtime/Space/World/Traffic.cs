@@ -53,6 +53,12 @@ namespace GoF2Remake.World
         public Vector3 StationPosition { get; private set; }
         /// <summary>The orbit has a station (StationPosition): a crew pilot can haul to it (Data.Crew).</summary>
         public bool HasStation { get; private set; }
+
+        public void SetStation(Transform station)
+        {
+            HasStation = station != null;
+            if (station != null) StationPosition = station.position;
+        }
         /// <summary>Radar+0x1b8: hostile living ships (0 without a scanner).</summary>
         public int HostileCount { get; private set; }
         public event Action<string> Message;
@@ -95,8 +101,7 @@ namespace GoF2Remake.World
             // MGame::OnInitialize: the elite medal counters that only count within one level.
             if (hasScanner) Session.BlindKills = 0;
             Session.EmpDisabledNow = Session.RocketAsteroids = 0;
-            if (station != null) StationPosition = station.transform.position;
-            HasStation = station != null;
+            SetStation(station != null ? station.transform : null);
 
             fxRoot = new GameObject("NPC weapon fx").transform;
             fxRoot.SetParent(transform, false);
@@ -353,13 +358,15 @@ namespace GoF2Remake.World
             flyingCrew.Clear();
             var names = Session.Wingmen;
             var crew = Crew.Flying();   // remake (SavedGameRules.Crew): the paid crew after the hired guns
-            if ((names == null || names.Count == 0) && crew.Count == 0 || player == null || Session.CampaignMission == 158) return;
+            if ((names == null || names.Count == 0) && crew.Count == 0 || player == null) return;
+            if (!Session.FreePlay && Session.CampaignMission is 81 or 95 or 99 or 109 or 119 or 126 or 133 or 158 or 160 or 161) return;
             // Level::createWingmen: not in the supernova system (27) either, before campaign 0x9e.
             if (!Session.FreePlay && Session.CampaignMission < 0x9e && (db.Stations.Find(s => s.index == StationIndex)?.system ?? -1) == 27) return;
             
             float[] right = { -1000f, 2000f, 0f, 0f };
             float[] up = { 0f, 0f, 1000f, -1000f };
             int hired = Mathf.Min(Modding.ModWingmen.MaxTotal, names?.Count ?? 0);
+            var roster = hired > 0 ? Wingmen.TrackRoster() : null;
             for (int i = 0; i < hired + crew.Count; i++)
             {
                 int race = i < Session.WingmanRaces.Count ? Session.WingmanRaces[i] : Session.WingmanRace;
@@ -381,6 +388,7 @@ namespace GoF2Remake.World
                 var s = Create(spec);
                 s.transform.rotation = player.rotation;
                 s.MakeWingman(i, !unarmed);
+                if (i < hired) s.HiredPilotDied = roster;
                 if (m != null) { s.MakeCrew(m); flyingCrew.Add(m); }
             }
             ConnectPlayers();
@@ -437,7 +445,14 @@ namespace GoF2Remake.World
 
         /// <summary>Multiplayer: this player now runs the orbit (took it over): its relaunches and raider waves run
         /// (Traffic.Setup had it passive), unless the level itself keeps it passive (a story, mission or siege orbit).</summary>
-        public void SetPassive(bool passive) => IsStoryOrbit = passive;
+        public void SetPassive(bool passive)
+        {
+            IsStoryOrbit = passive;
+            if (!passive) return;
+            if (GoF2Remake.Data.NetSession.Active && rEvent != null && !rOver) ResetRandomEvent();
+            gateIncoming.Clear();
+            gateReturning.Clear();
+        }
 
         /// <summary>Level::connectPlayers: each ship's enemy list is the player first, then every ship of another race.
         /// 'playerExempt': ships of these races leave the player out (campaign 16 / 24 / 28: the Void attack the others).</summary>
@@ -448,9 +463,10 @@ namespace GoF2Remake.World
             foreach (var s in Ships)
             {
                 s.enemies.Clear();
-                if (Player != null && s.Race != playerExemptRace) s.enemies.Add(Player);
+                if (s.ScriptEnemy != null) { s.enemies.Add(s.ScriptEnemy); continue; }
+                if (!s.PlayerOwned && Player != null && s.Race != playerExemptRace) s.enemies.Add(Player);
                 // (Remake: a random event's Specters hunt its freighters too, TrafficRandomEvents.)
-                if (freeFlight && s.Race == Standing.Specter && s.Spec.randomEvent == 0) continue;
+                if (!s.PlayerOwned && freeFlight && s.Race == Standing.Specter && s.Spec.randomEvent == 0) continue;
                 // Remake (a player's report): a wreck held at its end (deadButSelectable: the Supernova's hidden-blueprint freighters, mods'
                 // derelicts) is nobody's target; the Terran one at Wah'norr drew the orbit's Vossk onto it (invulnerable decor).
                 // Level::connectPlayers 0xcc330: race != shooter's race, or the shooter is a wingman (every other ship is in a
@@ -458,7 +474,7 @@ namespace GoF2Remake.World
                 // EMP shots flew through big ships). Not the other wingmen (the original's stray hits on them: left out).
                 // Remake: a loot drone (Flight.NpcRoles) is the player's to hunt, the other ships ignore it (ES2's bIgnoredByAI).
                 foreach (var o in Ships)
-                    if (o != s && (o.Race != s.Race || (s.IsWingman && !o.IsWingman)) && !o.Spec.deadButSelectable && !o.Spec.stationPort
+                    if (o != s && (s.PlayerOwned ? !o.PlayerOwned : o.Race != s.Race || (s.IsWingman && !o.IsWingman)) && !o.Spec.deadButSelectable && !o.Spec.stationPort
                         && o.Role != NpcRoles.Role.LootDrone) s.enemies.Add(o.Target);
             }
         }
@@ -480,6 +496,7 @@ namespace GoF2Remake.World
             public string character;    // a mod's character ("mod_id:id", Modding.ModCharacters): its portrait
             public string voice;        // Globals::getDialogueSoundId (the story's radio calls)
             public bool hiss;           // remake (Data.Crew): radio static under it (a crew pilot's death)
+            public float delayMs = 2000f;
             public bool now;            // remake: shown at once, without the radio's 2 s delay
         }
 

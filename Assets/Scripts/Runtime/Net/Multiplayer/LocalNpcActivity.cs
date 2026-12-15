@@ -52,6 +52,7 @@ namespace GoF2Remake.Multiplayer
                     Debug.LogError($"Local A-Life data could not be loaded: {ex.Message}");
                     return;
                 }
+                activity.ResolveOre(routes);
                 responseBoard = new NpcResponseBoard(activity);
                 world.Step(db, activity, Occupied, responseBoard.PatrolReassigned);
                 Refresh(db);
@@ -73,7 +74,7 @@ namespace GoF2Remake.Multiplayer
             foreach (var route in routes)
             {
                 var group = activity.Groups.Find(g => g.Home == route.Home && g.Mine == route.Mine &&
-                    g.Faction == route.Faction && g.Raiders == route.Raiders && g.Patrol == route.Patrol);
+                    g.Faction == route.Faction && g.Raiders == route.Raiders && g.Patrol == route.Patrol && g.OreItem == route.OreItem);
                 if (group != null && (responseBoard.EscortHolding(route, group) || responseBoard.ReplacementHolding(route, group))) continue;
                 activity.Step(route, tag => ranLive.Contains(tag), max => Random.Range(0, max),
                     world.TryCoverRaid, (r, orbit, amount) =>
@@ -92,10 +93,9 @@ namespace GoF2Remake.Multiplayer
             foreach (var group in activity.Groups)
             {
                 var route = routes.Find(r => r.Home == group.Home && r.Mine == group.Mine &&
-                    r.Faction == group.Faction && r.Raiders == group.Raiders && r.Patrol == group.Patrol);
+                    r.Faction == group.Faction && r.Raiders == group.Raiders && r.Patrol == group.Patrol && r.OreItem == group.OreItem);
                 if (route == null || route.OreItem < 0) continue;
-                string key = JsonConvert.SerializeObject(new[] { group.Home, group.Mine, group.Faction, group.Raiders });
-                int received = AdvancedEconomyLedger.ReceiveNpcOre(route.HomeOrbit, route.OreItem, key, group.Delivered);
+                int received = AdvancedEconomyLedger.ReceiveNpcOre(route.HomeOrbit, route.OreItem, group.DeliveryKey, group.Delivered, group.LegacyReceipt);
                 if (received > 0) NetNews.NpcDelivery(route.HomeOrbit, route.OreItem, received);
             }
             AdvancedEconomyLedger.Flush();
@@ -126,8 +126,8 @@ namespace GoF2Remake.Multiplayer
             var offer = mission.activityResponse;
             if (!success) { responseBoard.Release(offer.id, -1); return; }
             if (!responseBoard.Finish(offer.id, -1, Session.StationIndex)) return;
-            if (offer.kind == ActivityResponseKind.Patrol)
-                world.SendRelief(Database.Shared, activity, offer.destination);
+            if (offer.kind == ActivityResponseKind.Patrol && world.SendRelief(Database.Shared, activity, offer.destination))
+            { Refresh(Database.Shared); return; }
             if (offer.kind == ActivityResponseKind.Recovery)
                 Freelance.StockMissionDelivery(offer.destination, offer.item, offer.amount);
             Save();

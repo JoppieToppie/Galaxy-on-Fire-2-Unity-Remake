@@ -42,8 +42,9 @@ namespace GoF2Remake.Tests
                 enemy.transform.position = core.GunPosition + core.BarrelForward * 120f;
                 enemy.transform.rotation = Quaternion.LookRotation(core.BarrelForward, core.BarrelUp);
                 var targets = new[] { target };
-                var sources = core.Root.GetComponentsInChildren<AudioSource>(true)
+                AudioSource[] Loops() => core.Root.GetComponentsInChildren<AudioSource>(true)
                     .Where(a => a.loop && a.clip == Modding.ModSounds.Get(fx.shot)).ToArray();
+                var sources = Loops();
                 Assert.AreEqual(1, sources.Length, "a looping turret must own one loop, not stack a full clip per shot");
                 var loop = sources[0];
                 // NPC turrets intentionally wait three seconds before their first target pick.
@@ -55,12 +56,14 @@ namespace GoF2Remake.Tests
                     Assert.Less(core.SinceShotMs, 1f, "the aligned turret actually fired");
                     yield return null;
                 }
+                Assert.AreSame(loop, Loops().Single());
                 Assert.IsTrue(loop.isPlaying, "the loop plays throughout the burst");
                 mounted.Update(600f, targets, targets, false);
                 Assert.IsFalse(loop.isPlaying, "holding fire stops its sound");
                 core.Gun.reloadAcc = core.Gun.WaitMs + 1f;
                 mounted.Update(20f, targets, targets, true);
                 yield return null;
+                Assert.AreSame(loop, Loops().Single());
                 Assert.IsTrue(loop.isPlaying);
                 mounted.HideAll();
                 Assert.IsFalse(loop.isPlaying, "death or despawning stops its sound too");

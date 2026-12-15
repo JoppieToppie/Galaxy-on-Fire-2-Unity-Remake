@@ -406,7 +406,7 @@
 .ui-style-original .map-side .key-box {
     position: absolute;
     right: 0;
-    bottom: 40px;
+    bottom: 100%;   /* .map-side takes the full action stack’s height */
     margin-bottom: 0;
 }
 

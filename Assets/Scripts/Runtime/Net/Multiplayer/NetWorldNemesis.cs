@@ -42,7 +42,7 @@ namespace GoF2Remake.Multiplayer
             {
                 if (p == null || !p.IsSpawned || p.Observer) continue;
                 ulong id = p.OwnerClientId;
-                if (!(p.InSpace && p.Hull <= 0f)) { downed.Remove(id); pvpDowned.Remove(id); continue; }
+                if (!(p.InSpace && p.Hull <= 0f)) { if (downed.Remove(id) || !p.InSpace) pvpDowned.Remove(id); continue; }
                 if (!downed.Add(id) || def == null || pvpDowned.Contains(id) || !NetGuard.Station(p.Station) || p.Station == 25) continue;
                 Downed(p, def, now);
             }
@@ -100,10 +100,10 @@ namespace GoF2Remake.Multiplayer
             var w = (args ?? "").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
             if (w.Length == 0)
                 return string.Join("\n", (list.Count == 0 ? new[] { X("bountyNone", "No nemesis is at large.") }
-                    : list.Select((e, i) => string.Format(X("bountyRow", "{0}. {1} at {2}: rank {3}, {4:N0} cr, {5} left"),
-                        i + 1, e.bossName, Place(e.station), e.rank, e.bounty, Career.Duration(e.end - Now)))).Concat(WantedLines()));
-            if (w.Length < 2 || !int.TryParse(w[0], out int n) || n < 1 || n > list.Count) return X("bountyUsage", "/bounty <number> <credits> (the numbers: /bounty).");
-            string error = Charge(by, w[1], MinBounty, list[n - 1].id);
+                    : list.Select(e => string.Format(X("bountyRow", "{0}. {1} at {2}: rank {3}, {4:N0} cr, {5} left"),
+                        e.id, e.bossName, Place(e.station), e.rank, e.bounty, Career.Duration(e.end - Now)))).Concat(WantedLines()));
+            if (w.Length < 2 || !int.TryParse(w[0], out int n) || !list.Any(e => e.id == n && e.end > Now)) return X("bountyUsage", "/bounty <number> <credits> (the numbers: /bounty).");
+            string error = Charge(by, w[1], MinBounty, n);
             return error;
         }
 

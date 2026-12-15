@@ -328,6 +328,11 @@ namespace GoF2Remake.Multiplayer
             gate.ownerFactionId = station.ownerFactionId;
             gate.ownerName = station.ownerName;
             gate.accessFactionId = accessFaction;
+            if (station.ownershipType == PlayerStationOwnershipType.Faction && gate.accessMode == PlayerJumpgateAccessMode.OwnerOnly)
+            {
+                gate.accessMode = PlayerJumpgateAccessMode.OwningFaction;
+                changed = true;
+            }
             return changed;
         }
 
@@ -346,10 +351,10 @@ namespace GoF2Remake.Multiplayer
         static Action RestoreSponsoredGateOwnership(PlayerStationRecord station)
         {
             var saved = new List<(PlayerJumpgateRecord Gate, PlayerStationOwnershipType Type, string Profile,
-                string Faction, string Name, string AccessFaction, long Started, long Completes)>();
+                string Faction, string Name, string AccessFaction, PlayerJumpgateAccessMode AccessMode, long Started, long Completes)>();
             foreach (var gate in registry.jumpgates)
                 if (gate != null && gate.sponsorStationId == station.id && !gate.permanentlyDestroyed)
-                    saved.Add((gate, gate.ownershipType, gate.ownerProfile, gate.ownerFactionId, gate.ownerName, gate.accessFactionId, gate.startedUtc, gate.completesUtc));
+                    saved.Add((gate, gate.ownershipType, gate.ownerProfile, gate.ownerFactionId, gate.ownerName, gate.accessFactionId, gate.accessMode, gate.startedUtc, gate.completesUtc));
             return () =>
             {
                 foreach (var entry in saved)
@@ -359,6 +364,7 @@ namespace GoF2Remake.Multiplayer
                     entry.Gate.ownerFactionId = entry.Faction;
                     entry.Gate.ownerName = entry.Name;
                     entry.Gate.accessFactionId = entry.AccessFaction;
+                    entry.Gate.accessMode = entry.AccessMode;
                     entry.Gate.startedUtc = entry.Started;
                     entry.Gate.completesUtc = entry.Completes;
                 }
@@ -407,7 +413,7 @@ namespace GoF2Remake.Multiplayer
             {
                 if (gate == null) continue;
                 PlayerStationRecord sponsor = gate.sponsorStationId > 0 ? Find(gate.sponsorStationId) : null;
-                if (sponsor == null && gate.sponsorStationId <= 0)
+                if (sponsor == null && gate.sponsorStationId == 0)
                 {
                     PlayerStationRecord candidate = null;
                     int matches = 0;
@@ -429,7 +435,7 @@ namespace GoF2Remake.Multiplayer
                         changed = true;
                     }
                 }
-                if (sponsor != null && gate.constructionStationId <= 0)
+                if (sponsor != null && gate.constructionStationId == 0)
                 {
                     changed |= CopyStationOwnershipToGate(sponsor, gate);
                     gate.constructionStationId = sponsor.id;
@@ -512,6 +518,8 @@ namespace GoF2Remake.Multiplayer
                     ((gate.accessMode == PlayerJumpgateAccessMode.Everyone &&
                       (gate.raceAccess == null || gate.raceAccess.Count == 0) &&
                       (gate.blacklist == null || gate.blacklist.Count == 0) &&
+                      (!Modding.ModPlayerInfrastructure.Current.JumpgateRacePoliciesEnabled ||
+                       JumpgateRaceDefaults(gate)?.Exists(rule => rule != null && rule.state == PlayerStationPermissionState.Deny) != true) &&
                       JumpgateAccessAllowed(gate, null, null)) ||
                      (Modding.ModAdvancedEconomy.RestrictedGateRouting && gate.HasNpcEconomyConsent)))
                     yield return (gate.system, gate.destinationSystem);
@@ -1284,6 +1292,10 @@ namespace GoF2Remake.Multiplayer
                 long remaining = Math.Max(0, gate.completesUtc - (pausedAt > 0 ? pausedAt : DateTimeOffset.UtcNow.ToUnixTimeSeconds()));
                 lines.Add("Status: under construction, " + TimeText(remaining) + " remaining");
             }
+            else if (gate.empShutdownUntilUtc > DateTimeOffset.UtcNow.ToUnixTimeSeconds())
+                lines.Add("Status: EMP shutdown, " + TimeText(gate.empShutdownUntilUtc - DateTimeOffset.UtcNow.ToUnixTimeSeconds()) + " remaining");
+            else if (gate.combatStateInitialized && gate.structuralIntegrity <= 0f || gate.explosionPending)
+                lines.Add("Status: disabled");
             else lines.Add("Status: operational");
             if (!gate.building && gate.destinationChangedUtc > 0)
             {

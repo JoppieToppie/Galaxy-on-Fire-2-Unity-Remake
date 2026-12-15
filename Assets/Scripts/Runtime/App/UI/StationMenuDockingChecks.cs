@@ -58,6 +58,21 @@ namespace GoF2Remake.UI
             return true;
         }
 
+        internal static void PayMedals(System.Collections.Generic.IEnumerable<int> improved,
+                                       System.Collections.Generic.Queue<(int medal, int grade, int reward)> medalQueue)
+        {
+            foreach (int m in improved)
+            {
+                if (m == 0) continue;
+                int grade = Achievements.Grade(m);
+                var modMedal = m >= Achievements.Count ? Modding.ModMedals.At(m) : null;   // remake mods: a mod's medal, its tier's (or its own) reward
+                int reward = Session.IsExtreme ? 0 : modMedal != null ? Modding.ModMedals.Reward(modMedal)
+                           : grade == 1 ? 5000 : grade == 2 ? 2500 : grade == 3 ? 1000 : 0;
+                Session.AddCredits(reward);
+                medalQueue.Enqueue((m, grade, reward));
+            }
+        }
+
         /// <summary>Achievements::checkForNewMedal on docking: "New medal!" (353) with each improved medal.</summary>
         bool CheckMedals()
         {
@@ -65,7 +80,8 @@ namespace GoF2Remake.UI
             medalsChecked = true;
             var improved = Achievements.Check(level.Database);
             medalQueue.Clear();
-            foreach (int m in improved) if (m != 0) medalQueue.Enqueue(m);
+            PayMedals(improved, medalQueue);
+            if (medalQueue.Count > 0) RefreshCredits();
             // Remake mods: a ship a mod medal just put on sale here joins this visit's dealer (ModMedals.AddShips).
             if (improved.Count > 0 && level.Stock != null)
             {
@@ -130,13 +146,8 @@ namespace GoF2Remake.UI
         {
             if (medalToast != null) { medalToast.RemoveFromHierarchy(); medalToast = null; }
             if (medalQueue.Count == 0) return;
-            int m = medalQueue.Dequeue();
-            int grade = Achievements.Grade(m);
-            var modMedal = Modding.ModMedals.At(m);   // remake mods: a mod's medal, its tier's (or its own) reward
-            int reward = Session.IsExtreme ? 0 : modMedal != null ? Modding.ModMedals.Reward(modMedal)
-                       : grade == 1 ? 5000 : grade == 2 ? 2500 : grade == 3 ? 1000 : 0;
-            Session.Credits += reward;
-            RefreshCredits();
+            var (m, grade, reward) = medalQueue.Dequeue();
+            var modMedal = Modding.ModMedals.At(m);
 
             var toast = new VisualElement { name = "medalToast" };
             toast.AddToClassList("medal-toast");
@@ -274,7 +285,12 @@ namespace GoF2Remake.UI
                 storyDialogue.Show(success, skipped =>
                 {
                     // Remake co-op: the leader's level took the crew past this step meanwhile: its reward, no second advance.
-                    if (!CoopCampaign.SuccessClosed(shown)) { AfterOvertakenSuccess(reward); return; }
+                    var result = CoopCampaign.CloseSuccess(shown);
+                    if (result != CoopCampaign.SuccessResult.Advance)
+                    {
+                        AfterOvertakenSuccess(result == CoopCampaign.SuccessResult.Overtaken ? reward : 0);
+                        return;
+                    }
                     // DialogueWindow::OnTouchEnd: skipping step 15's conversation starts the alarm too.
                     if (skipped && !Session.FreePlay && Session.CampaignMission == 0xf) StartVoidAlarm();
                     AfterStorySuccess();
@@ -527,6 +543,7 @@ namespace GoF2Remake.UI
             ShowDialog(Localization.Get(477), () =>
             {
                 KaamoClub.Buy();
+                RefreshTexts();
                 level.Stock.items = Session.KaamoItems;   // the (cleared) storage is the station's stock now
                 RefreshCredits();
                 Session.Autosave();

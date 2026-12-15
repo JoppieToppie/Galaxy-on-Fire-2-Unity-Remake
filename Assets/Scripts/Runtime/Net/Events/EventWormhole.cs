@@ -38,9 +38,10 @@ namespace GoF2Remake.Events
                 DontDestroyOnLoad(go);
                 instance = go.AddComponent<EventWormhole>();
             }
-            instance.Close();
+            if (text == "close") { instance.Close(); return; }
             if (TryParse(text, out int s, out var p, out int to, out float seconds))
             {
+                instance.Close();
                 instance.open = true;
                 instance.station = s;
                 instance.point = p;
@@ -63,7 +64,7 @@ namespace GoF2Remake.Events
             return true;
         }
 
-        static bool Num(string s, out float v) =>
+        internal static bool Num(string s, out float v) =>
             float.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out v) && !float.IsNaN(v) && !float.IsInfinity(v) && Mathf.Abs(v) < 1e7f;
 
         void Close()

@@ -125,6 +125,32 @@ namespace GoF2Remake.Tests
                 QualitySettings.globalTextureMipmapLimit = previous;
             }
         }
+        [Test]
+        public void LastFaceAloneNeedsAlphaAndTheWholeCubeReloads()
+        {
+            RequireGpu();
+            Assume.That(SystemInfo.SupportsTextureFormat(TextureFormat.DXT5) || SystemInfo.SupportsTextureFormat(TextureFormat.ETC2_RGBA8));
+            var strip = Strip();
+            Cubemap made = null, cached = null;
+            try
+            {
+                strip.SetPixel(5 * Size, 0, new Color32(100, 100, 100, 254));
+                strip.Apply(false, false);
+                string file = Path.Combine(Sandbox, "mixed.sky");
+                made = Make(strip, "mixed cube", file);
+                Assert.That(made.format, Is.EqualTo(TextureFormat.DXT5).Or.EqualTo(TextureFormat.ETC2_RGBA8));
+                cached = Read(file, "mixed cached");
+                Assert.IsNotNull(cached);
+                Assert.AreEqual(made.format, cached.format);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(strip);
+                if (made != null) UnityEngine.Object.DestroyImmediate(made);
+                if (cached != null) UnityEngine.Object.DestroyImmediate(cached);
+            }
+        }
+
         static void CacheFile(string file, int size, TextureFormat format, int mips, int faceLength)
         {
             using var writer = new BinaryWriter(File.Create(file));

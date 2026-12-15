@@ -179,7 +179,7 @@ namespace GoF2Remake.Tests
             Assert.IsFalse(crate.pulled, "let go of");
             Assert.AreEqual(cargo, Shop.CargoLoad(), "nothing went in the hold");
             Assert.AreEqual(new[] { Localization.Get(322) }, messages.ToArray());
-            Assert.AreSame(crate, typeof(CombatRadar).GetField("refusedCrate", Private).GetValue(radar), "not locked again at once");
+            CollectionAssert.Contains((HashSet<Crate>)typeof(CombatRadar).GetField("refusedCrates", Private).GetValue(radar), crate, "not locked again at once");
             Assert.AreEqual(standing, Session.Standing, "no standing lost for it");
         }
 

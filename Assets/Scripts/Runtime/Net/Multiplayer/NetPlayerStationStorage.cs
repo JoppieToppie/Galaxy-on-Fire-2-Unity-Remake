@@ -215,6 +215,8 @@ namespace GoF2Remake.Multiplayer
                 stored += entry.amount;
                 types.Add(entry.item);
             }
+            long pending = PendingFactoryOutputUnits(record);
+            AddPendingFactoryOutputTypes(record, types);
             foreach (var pair in items)
             {
                 if (pair.Value <= 0 || pair.Value > int.MaxValue) return false;
@@ -224,7 +226,7 @@ namespace GoF2Remake.Multiplayer
             }
             long incoming = 0;
             foreach (var amount in items.Values) incoming += amount;
-            return stored + incoming <= StorageCapacity(record) && types.Count <= MaxStorageItemTypes;
+            return stored + pending + incoming <= StorageCapacity(record) && types.Count <= MaxStorageItemTypes;
         }
 
         static void EnsureStorageLots(PlayerStationRecord record)
@@ -481,7 +483,8 @@ namespace GoF2Remake.Multiplayer
             var record = Find(id);
             if (record == null) return "No player station with that id exists.";
             if (!CanManageHangar(by, record, out _, recoverProperty: true)) return "Dry dock access is private to the owner and authorised faction members.";
-            if (!(record.addons?.Exists(a => a != null && a.kind == "drydock" && a.level > 0) ?? false))
+            if (!(record.addons?.Exists(a => a != null && a.kind == "drydock" && a.level > 0) ?? false) &&
+                !(record.dryDockBuilding && record.dryDockPausedUtc > 0))
                 return "This station has no dry dock module.";
             record.dryDockShips ??= new List<StoredShip>();
             var lines = new List<string> { "Dry dock at " + record.name + ":" };
@@ -489,9 +492,10 @@ namespace GoF2Remake.Multiplayer
             {
                 long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
                 long total = Math.Max(1L, record.dryDockCompletesUtc - record.dryDockStartedUtc);
-                long remaining = Math.Max(0L, record.dryDockCompletesUtc - now);
+                bool paused = record.dryDockPausedUtc > 0;
+                long remaining = Math.Max(0L, record.dryDockCompletesUtc - (paused ? record.dryDockPausedUtc : now));
                 float progress = Math.Max(0f, Math.Min(1f, 1f - remaining / (float)total));
-                lines.Add("UNDER CONSTRUCTION: " + (NetGame.Db?.Ship(record.dryDockShip)?.name ?? ("Ship " + record.dryDockShip)));
+                lines.Add((paused ? "PAUSED: " : "UNDER CONSTRUCTION: ") + (NetGame.Db?.Ship(record.dryDockShip)?.name ?? ("Ship " + record.dryDockShip)));
                 lines.Add("Blueprint item: " + record.dryDockBlueprintItem);
                 lines.Add("Progress: " + (progress * 100f).ToString("0.0") + "%");
                 lines.Add("Time remaining: " + remaining + " seconds");
@@ -641,12 +645,16 @@ namespace GoF2Remake.Multiplayer
             snapshot.canDeposit = CanManageStorage(by, record, out _);
             snapshot.canWithdraw = true;
             snapshot.cargoRoom = NetProfiles.WreckSalvageCargoRoom(by, account);
+            var owned = new Dictionary<int, long>();
+            foreach (var lot in record.storageLots)
+                if (lot != null && lot.amount > 0 && NetProfiles.SameStationAccount(lot.ownerProfile, account))
+                    owned[lot.item] = (owned.TryGetValue(lot.item, out long amount) ? amount : 0) + lot.amount;
             foreach (var stack in record.storage)
             {
                 if (stack == null || stack.amount <= 0) continue;
                 snapshot.used += stack.amount;
-                int owned = OwnedStorageAmount(record, account, stack.item);
-                if (owned > 0) snapshot.items.Add(new PlayerStationStorage { item = stack.item, amount = owned });
+                int amount = (int)Math.Min(int.MaxValue, owned.TryGetValue(stack.item, out long total) ? total : 0);
+                if (amount > 0) snapshot.items.Add(new PlayerStationStorage { item = stack.item, amount = amount });
             }
             bool useDryDock = record.addons?.Exists(addon => addon?.kind == "drydock" && addon.level > 0) == true &&
                 CanManageHangar(by, record, out _, recoverProperty: true);
@@ -735,11 +743,16 @@ namespace GoF2Remake.Multiplayer
                 long stored = 0;
                 foreach (var entry in record.storage)
                     if (entry != null) stored += Math.Max(0, entry.amount);
-                if (stored + amount > capacity)
+                if (stored + PendingFactoryOutputUnits(record) + amount > capacity)
                     return "Storage has room for only " + Math.Max(0L, capacity - stored) + " more units.";
                 if (stack != null && stack.amount > int.MaxValue - amount)
                     return "That storage stack has reached its maximum supported quantity.";
-                if (stack == null && record.storage.Count >= MaxStorageItemTypes)
+                var incomingTypes = new HashSet<int>();
+                foreach (var entry in record.storage)
+                    if (entry != null && entry.amount > 0) incomingTypes.Add(entry.item);
+                AddPendingFactoryOutputTypes(record, incomingTypes);
+                incomingTypes.Add(item);
+                if (incomingTypes.Count > MaxStorageItemTypes)
                     return "Storage has reached its item-type limit.";
                 var depositLots = CloneStorageLots(record);
                 if (stack == null)

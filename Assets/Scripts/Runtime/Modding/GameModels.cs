@@ -20,6 +20,7 @@ namespace GoF2Remake.Modding
             name = null;
             if (string.IsNullOrEmpty(model) || !model.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase)) return false;
             name = model.Substring(Prefix.Length).Trim();
+            if (name.Length == 0) { name = null; return false; }
             return true;
         }
 

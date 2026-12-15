@@ -137,7 +137,7 @@ Shader "GoF2/KhadorRift"
                 Rim(i);
                 float3 view = normalize(mul((float3x3)_RiftTurn, i.world - _WorldSpaceCameraPos));
                 float3 axis = normalize(_RiftAxis);
-                half3 c = Warp(view, axis, 1.0, 1.0) * _Exposure + WarpWeb(view, axis, 1.0, 1.0, _WarpTime);
+                half3 c = Warp(view, axis, 1.0, 1.0, i.positionCS.xy) + WarpWeb(view, axis, 1.0, 1.0, _WarpTime);
                 return half4(c, 1);
             }
             ENDHLSL

@@ -33,7 +33,7 @@ namespace GoF2Remake.EditorTools
         }
 
         // "GoF2Remake.Events.EventMathOp, Assembly-CSharp," (or the old namespace) as Graph Toolkit stores an enum's type.
-        static readonly Regex EnumType = new(@"GoF2Remake\.(?:Events|Multiplayer)\.(Event\w+), ([\w.\-]+),");
+        static readonly Regex EnumType = new(@"(?<field>""m_Identification""\s*:\s*""|(?m:^[ \t]*m_Identification:[ \t]*""?))GoF2Remake\.(?:Events|Multiplayer)\.(Event\w+), ([\w.\-]+),");
 
         /// <summary>'text' with every option enum type naming its namespace and assembly as they are now; types that don't
         /// exist (any more) are left as they are.</summary>
@@ -42,7 +42,7 @@ namespace GoF2Remake.EditorTools
             string assembly = typeof(EventMathOp).Assembly.GetName().Name;
             return EnumType.Replace(text, m =>
                 typeof(EventMathOp).Assembly.GetType("GoF2Remake.Events." + m.Groups[1].Value) is { IsEnum: true }
-                    ? $"GoF2Remake.Events.{m.Groups[1].Value}, {assembly}," : m.Value);
+                    ? m.Groups["field"].Value + $"GoF2Remake.Events.{m.Groups[1].Value}, {assembly}," : m.Value);
         }
 
         static void Reassemble(string path)
@@ -61,7 +61,7 @@ namespace GoF2Remake.EditorTools
             string text = File.ReadAllText(path);
             string target = AssetDatabase.GenerateUniqueAssetPath(Path.ChangeExtension(path, "." + EventGraph.Extension).Replace('\\', '/'));
             // The new type names first: MoveAsset imports the file at its new path at once.
-            File.WriteAllText(path, FixAssemblies(text.Replace("GoF2Remake.Multiplayer.Event", "GoF2Remake.Events.Event")));
+            File.WriteAllText(path, FixAssemblies(text));
             string error = AssetDatabase.MoveAsset(path, target);
             if (!string.IsNullOrEmpty(error)) { Debug.LogWarning($"GoF2: couldn't rename {path} to {target}: {error}"); return; }
             AssetDatabase.ImportAsset(target);

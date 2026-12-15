@@ -70,6 +70,8 @@ namespace GoF2Remake.Data
                 img.Regions.Add(new Region { x = U16(b, o), y = U16(b, o + 2), width = U16(b, o + 4), height = U16(b, o + 6) });
             if (!pixels) return img;
             int w = img.Width, h = img.Height;
+            if (w == 0 || h == 0) throw new FormatException("empty image");
+            if ((long)w * h * 4 > int.MaxValue) throw new FormatException("image too large");
             switch (img.Type)
             {
                 case 0x01: case 0x03: case 0x81:
@@ -84,7 +86,11 @@ namespace GoF2Remake.Data
             if (!CanRead(img.Type)) throw new FormatException($"AEimage type 0x{img.Type:x2} isn't supported");
             if (o + 4 > b.Length) throw new FormatException("no data size");
             int count = (int)U32(b, o); o += 4;
-            if (count < 0 || o + count > b.Length) throw new FormatException("data runs past the end");
+            if (count < 0 || count > b.Length - o) throw new FormatException("data runs past the end");
+            long required = (long)((w + 3) / 4) * ((h + 3) / 4) * (img.Type == 0x24 || img.Type == 0x26 ? 16 : 8);
+            if (img.Type == 0x10 || img.Type == 0x12 || img.Type == 0x0d)
+                required = (long)Math.Max(w / (img.Type == 0x0d ? 8 : 4), 2) * Math.Max(h / 4, 2) * 8;
+            if (count < required) throw new FormatException("compressed image too short");
             var data = new ReadOnlySpan<byte>(b, o, count);
             switch (img.Type)
             {
@@ -100,6 +106,8 @@ namespace GoF2Remake.Data
         /// <summary>A region's pixels (rows top first) cut out of Rgba.</summary>
         public byte[] Crop(Region r)
         {
+            if (r.x < 0 || r.y < 0 || r.width < 0 || r.height < 0 || r.width > Width - r.x || r.height > Height - r.y)
+                throw new ArgumentOutOfRangeException(nameof(r));
             var o = new byte[r.width * r.height * 4];
             for (int y = 0; y < r.height; y++)
                 Buffer.BlockCopy(Rgba, ((r.y + y) * Width + r.x) * 4, o, y * r.width * 4, r.width * 4);
@@ -123,9 +131,11 @@ namespace GoF2Remake.Data
 
         public static byte[] Decode(ReadOnlySpan<byte> data, int width, int height, Kind kind)
         {
-            var o = new byte[width * height * 4];
+            if (width <= 0 || height <= 0 || (long)width * height > int.MaxValue / 4)
+                throw new FormatException("invalid DXT dimensions");
             int bw = (width + 3) / 4, bh = (height + 3) / 4, size = kind == Kind.Dxt1 ? 8 : 16;
-            if (data.Length < bw * bh * size) throw new FormatException("DXT data too short");
+            if (data.Length < (long)bw * bh * size) throw new FormatException("DXT data too short");
+            var o = new byte[width * height * 4];
             Span<byte> px = stackalloc byte[64];
             Span<byte> alpha = stackalloc byte[16];
             Span<byte> a = stackalloc byte[8];
@@ -203,9 +213,11 @@ namespace GoF2Remake.Data
 
         public static byte[] Decode(ReadOnlySpan<byte> data, int width, int height)
         {
-            var o = new byte[width * height * 4];
+            if (width <= 0 || height <= 0 || (long)width * height > int.MaxValue / 4)
+                throw new FormatException("invalid ETC1 dimensions");
             int bw = (width + 3) / 4, bh = (height + 3) / 4;
-            if (data.Length < bw * bh * 8) throw new FormatException("ETC1 data too short");
+            if (data.Length < (long)bw * bh * 8) throw new FormatException("ETC1 data too short");
+            var o = new byte[width * height * 4];
             for (int by = 0; by < bh; by++)
             for (int bx = 0; bx < bw; bx++)
             {
@@ -266,7 +278,9 @@ namespace GoF2Remake.Data
             int ww = twoBpp ? 8 : 4, wh = 4;
             int xw = Math.Max(width / ww, 2), yw = Math.Max(height / wh, 2);
             int pw = xw * ww, ph = yw * wh;   // the padded size the words cover
-            if (data.Length < xw * yw * 8) throw new FormatException("PVRTC data too short");
+            if (width <= 0 || height <= 0 || pw < width || ph < height || (xw & (xw - 1)) != 0 || (yw & (yw - 1)) != 0
+                || (long)pw * ph > int.MaxValue / 4) throw new FormatException("invalid PVRTC dimensions");
+            if (data.Length < (long)xw * yw * 8) throw new FormatException("PVRTC data too short");
             var words = new uint[xw * yw * 2];
             for (int i = 0; i < words.Length; i++)
                 words[i] = (uint)(data[i * 4] | data[i * 4 + 1] << 8 | data[i * 4 + 2] << 16 | data[i * 4 + 3] << 24);
@@ -353,9 +367,9 @@ namespace GoF2Remake.Data
                                 (int r, int g, int b, int a) S, int[] o, bool twoBpp)
         {
             int ww = twoBpp ? 8 : 4, wh = 4;
-            int[] hp = { P.r * ww, P.g * ww, P.b * ww, P.a * ww }, hr = { R.r * ww, R.g * ww, R.b * ww, R.a * ww };
-            int[] qp = { Q.r - P.r, Q.g - P.g, Q.b - P.b, Q.a - P.a }, sr = { S.r - R.r, S.g - R.g, S.b - R.b, S.a - R.a };
-            var res = new int[4]; var dy = new int[4];
+            Span<int> hp = stackalloc int[4] { P.r * ww, P.g * ww, P.b * ww, P.a * ww }; Span<int> hr = stackalloc int[4] { R.r * ww, R.g * ww, R.b * ww, R.a * ww };
+            Span<int> qp = stackalloc int[4] { Q.r - P.r, Q.g - P.g, Q.b - P.b, Q.a - P.a }; Span<int> sr = stackalloc int[4] { S.r - R.r, S.g - R.g, S.b - R.b, S.a - R.a };
+            Span<int> res = stackalloc int[4]; Span<int> dy = stackalloc int[4];
             for (int x = 0; x < ww; x++)
             {
                 for (int c = 0; c < 4; c++) { res[c] = 4 * hp[c]; dy[c] = hr[c] - hp[c]; }

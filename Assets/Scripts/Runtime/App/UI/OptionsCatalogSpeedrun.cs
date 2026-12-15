@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using GoF2Remake.Data;
 using UnityEngine;
+using UnityEngine.UIElements;
 
 namespace GoF2Remake.UI
 {
@@ -123,7 +124,15 @@ namespace GoF2Remake.UI
                     description = () => X("speedrunFolderHelp", "Runs are saved as LiveSplit splits files (.lss) for LiveSplit and splits.io. Put other .lss files here to compare against them."),
                     action = () =>
                     {
-                        System.IO.Directory.CreateDirectory(Speedrun.Folder);
+                        var row = OptionControl.Pressing?.Root;
+                        row?.Q<Label>("runs-folder-error")?.RemoveFromHierarchy();
+                        try { System.IO.Directory.CreateDirectory(Speedrun.Folder); }
+                        catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException)
+                        {
+                            Debug.LogWarning("Speedrun: " + e.Message);
+                            row?.Add(new Label(e.Message) { name = "runs-folder-error", enableRichText = false, style = { whiteSpace = WhiteSpace.Normal } });
+                            return;
+                        }
                         Application.OpenURL("file:///" + Speedrun.Folder.Replace('\\', '/'));
                     },
                     visible = on,

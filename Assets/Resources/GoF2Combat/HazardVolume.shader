@@ -101,8 +101,8 @@ Shader "GoF2/HazardVolume"
             half4 frag(Varyings i) : SV_Target
             {
                 float inside = CameraInside();
-                float2 uv = i.positionCS.xy / _ScreenParams.xy;
-                float aspect = _ScreenParams.x / _ScreenParams.y;
+                float2 uv = i.positionCS.xy / _ScaledScreenParams.xy;
+                float aspect = _ScaledScreenParams.x / _ScaledScreenParams.y;
                 float2 tuv = uv * float2(aspect, 1.0);
                 float d = length(uv - 0.5);
                 float opacity = max(_Amount, 1e-4);

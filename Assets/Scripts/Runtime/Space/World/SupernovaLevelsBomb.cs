@@ -118,6 +118,8 @@ namespace GoF2Remake.World
         }
 
         // 105 (process 7180-7865).
+        bool bombLaunched;
+
         void Tick105(float dtMs)
         {
             var light = LightGame;
@@ -206,13 +208,14 @@ namespace GoF2Remake.World
                     Step = 11;
                     break;
                 case 11:
-                    if (bomb == null && stepMs >= 2500f)
+                    if (!bombLaunched && stepMs >= 2500f)
                     {
+                        bombLaunched = true;
                         bomb = Scenery("rocket_explosive", ToGame(Player.position), Player.rotation, "Reverse-matter bomb");
                         if (bomb != null) cam.SetTarget(bomb.transform);
                         Sfx.PlayAt(StoryAssets.Load()?.probeLaunch, Player.position);   // 14 Explosion_Bomb_AMR_Tormentor
                     }
-                    if (bomb == null) break;
+                    if (!bombLaunched) break;
                     if (stepMs >= 9000f && stepMs - dtMs < 9000f && sn != null) Sfx.PlayAt(sn.explosion, Player.position);
                     if (stepMs >= 9000f && level.Backdrop != null) level.Backdrop.sunScaleFactor *= Mathf.Pow(0.95f, dtMs / OriginalFrame.Ms);
                     if (stepMs >= 10000f) { c.Fade(false, Color.white, 500f); Step = 12; }

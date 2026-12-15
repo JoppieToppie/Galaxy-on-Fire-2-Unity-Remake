@@ -25,7 +25,12 @@ namespace GoF2Remake.Modding
         /// <summary>capital, freighter or boss (a change: the game ship's own).</summary>
         public string Kind
         {
-            get => IsOverride ? KindOfGame(OverrideRef) : S("kind") ?? ModNpcShips.Capital;
+            get
+            {
+                if (!IsOverride) return S("kind") ?? ModNpcShips.Capital;
+                string key = OverrideRef;
+                return key != null && key.Contains(":") ? ModNpcShips.Get(key)?.kind ?? KindOfGame(key) : KindOfGame(key);
+            }
             set { if (!IsOverride) SetS("kind", value); }
         }
         /// <summary>Its hull: a ships.json ship (a number or a key), null = looksLike's / the game's.</summary>
@@ -43,8 +48,8 @@ namespace GoF2Remake.Modding
         public float? ExplosionScale { get => F("explosionScale"); set => SetF("explosionScale", value); }
         /// <summary>Its size, x the hull's (1 = unset).</summary>
         public float Scale { get => F("scale") ?? 1f; set => SetF("scale", Mathf.Approximately(value, 1f) ? (float?)null : value); }
-        public bool Missiles { get => B("missiles", true); set => SetB("missiles", value, true); }
-        public bool Retreat { get => B("retreat", false); set => SetB("retreat", value, false); }
+        public bool Missiles { get => B("missiles", true); set { if (IsOverride) json["missiles"] = value; else SetB("missiles", value, true); } }
+        public bool Retreat { get => B("retreat", false); set { if (IsOverride) json["retreat"] = value; else SetB("retreat", value, false); } }
 
         /// <summary>The hardpoints list (made on first use with 'make'), null = none: its hull's own turrets.</summary>
         public JArray Hardpoints(bool make)

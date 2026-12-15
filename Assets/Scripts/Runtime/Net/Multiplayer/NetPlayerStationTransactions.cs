@@ -65,7 +65,16 @@ namespace GoF2Remake.Multiplayer
         // Fail closed while absolute journal targets may still be replayed. Profile uploads
         // cannot safely replace a durable target until recovery has completed.
         internal static bool ProfileWritesBlocked => NetGame.IsServer &&
-            !string.IsNullOrEmpty(TransactionPath) && File.Exists(TransactionPath);
+            !string.IsNullOrEmpty(TransactionPath) && File.Exists(TransactionPath) && !CompletedTransactionJournal();
+
+        static bool CompletedTransactionJournal()
+        {
+            try
+            {
+                return File.Exists(TransactionPath) && JsonUtility.FromJson<StationTransactionJournal>(File.ReadAllText(TransactionPath))?.completed == true;
+            }
+            catch { return false; }
+        }
 
         /// <summary>Apply a committed profile-credit delta to its online controller's live game.</summary>
         internal static void NotifyProfileCreditChange(string account, long delta, string reason)
@@ -164,7 +173,7 @@ namespace GoF2Remake.Multiplayer
             bool registryUnchanged = false)
         {
             if (!NetGame.IsServer || persistenceFaulted || registry == null || string.IsNullOrEmpty(path)) return false;
-            if (File.Exists(TransactionPath))
+            if (ProfileWritesBlocked)
             {
                 if (!RecoverPendingTransaction())
                 {
@@ -278,6 +287,11 @@ namespace GoF2Remake.Multiplayer
                     if (target != null && string.IsNullOrEmpty(target.account)) target.account = journal.account;
                 if (journal.cargo.Exists(x => x == null || string.IsNullOrEmpty(x.account)))
                     throw new InvalidDataException("journal contains a cargo target without an account");
+                if (journal.completed)
+                {
+                    CleanupCompletedJournal();
+                    return true;
+                }
                 if (!FinishTransaction(journal)) return false;
                 Debug.Log("NetPlayerStations: recovered an interrupted station/profile transaction.");
                 return true;
@@ -291,7 +305,7 @@ namespace GoF2Remake.Multiplayer
 
         static bool FinishTransaction(StationTransactionJournal journal, bool preserveLiveRegistry = false, bool registryUnchanged = false)
         {
-            if (journal.completed) return CleanupCompletedJournal();
+            if (journal.completed) { CleanupCompletedJournal(); return true; }
             // Validate the economy snapshot and registry before changing any participant's durable balance.
             Func<bool, bool> persistEconomy = null;
             if (!string.IsNullOrEmpty(journal.advancedEconomyJson) &&
@@ -360,7 +374,12 @@ namespace GoF2Remake.Multiplayer
             journal.completed = true;
             if (!NetProfiles.Write(TransactionPath, JsonUtility.ToJson(journal, true))) return false;
             if (!skipRegistry) NetState.Instance?.PublishPlayerStations(Snapshot);
-            return CleanupCompletedJournal();
+            CleanupCompletedJournal();
+            if (!preserveLiveRegistry)
+                foreach (var target in journal.storedShips)
+                    foreach (ulong client in NetProfiles.ClientsOf(target.account))
+                        if (!NetProfiles.IsHostClient(client)) NetState.Instance?.SendRecoveredFleet(client, target.ships);
+            return true;
         }
 
         static bool CleanupCompletedJournal()

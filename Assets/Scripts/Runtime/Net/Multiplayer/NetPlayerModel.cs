@@ -40,12 +40,18 @@ namespace GoF2Remake.Multiplayer
         void BuildModel(int index)
         {
             if (model != null) Destroy(model);
+            model = null;
             if (index < 0 || NetGame.Dedicated) return;   // a dedicated server shows nobody
             // A customizable ship in this player's build (its parts loading meanwhile show the default build; ModShips.ModelsChanged
             // builds it again), any other ship its own model.
             var kitBuild = Modding.ModShipKits.RemoteBuild(index, BuildText);
             var prefab = AssembledObject.LoadPrefab(kitBuild != null ? Modding.ModShipKits.VariantAssembly(index, kitBuild) : Database.Shared.ShipAssembly(index));
-            if (prefab == null) return;
+            if (prefab == null)
+            {
+                if (obstacle != null) { obstacle.volumes.Clear(); obstacle.enabled = false; }
+                if (target != null) { target.enabled = false; target.radius = 0f; target.untargetable = true; }
+                return;
+            }
             model = Instantiate(prefab, transform, false);
             model.GetComponent<AssembledObject>()?.SetPlayerVariant(true);
             // The hit cube and the collision sphere from the model's size (its renderers' bounds, at the origin pose).
@@ -59,6 +65,8 @@ namespace GoF2Remake.Multiplayer
                 obstacle.volumes.Add(CollisionVolume.Sphere(Vector3.zero, size * CollisionScale));
             }
             model.SetActive(shown);
+            if (target != null) { target.enabled = shown; target.untargetable = !shown; }
+            if (obstacle != null) obstacle.enabled = shown && !look.phase;
             // Shots hit and the local ship slides along its real shape; with Original ship collision its cube and its sphere.
             HullCollision.AttachShip(model, target, obstacle, HullCollision.FlyableShip(index), index, TurretItems, kitBuild);
             BuildTurret();
@@ -82,14 +90,15 @@ namespace GoF2Remake.Multiplayer
         {
             shown = on;
             if (model != null) model.SetActive(on);
-            if (target != null) { target.enabled = on; target.untargetable = !on; }
-            if (obstacle != null) obstacle.enabled = on;
+            if (target != null) { target.enabled = on && model != null; target.untargetable = !target.enabled; }
+            if (obstacle != null) obstacle.enabled = on && model != null && !look.phase;
             if (!on) { mirror?.Clear(); sparks?.SetEmitting(false); if (engineLoop != null) engineLoop.Stop(); }
             else smoothing.Snap();
         }
         /// <summary>Remote, shown: the glow, the engine loop, the cloak and the EMP lightning from the owner's state.</summary>
         void ApplyLook(float dtMs)
         {
+            if (model == null) return;
             bool cloaked = look.cloak > 0, hidden = look.cloak >= 25;
             asm?.SetExhaust(look.engine && !hidden, true);
             cloakLook?.Show(look.cloak, dtMs);
@@ -98,11 +107,11 @@ namespace GoF2Remake.Multiplayer
                 target.cloaked = cloaked;          // NPCs keep chasing but hold their fire (Target.cloaked)
                 // Off the radar, its markers and the lock (a lock held is dropped, CombatRadar) as soon as the cloak engages,
                 // like the original's Player+0x5e; the auto turrets and sentries ignore it too.
-                target.untargetable = cloaked;
+                target.untargetable = !shown || cloaked;
                 target.boosting = look.boost > 0;   // remake: a boost (or the cloak) shakes off the missiles homing on them (Gun)
                 target.phased = look.phase;          // remake: a phase cloak: shots and blasts pass through
             }
-            if (obstacle != null) obstacle.enabled = !look.phase;   // and the local ship flies through it
+            if (obstacle != null) obstacle.enabled = shown && !look.phase;   // and the local ship flies through it
             if (engineLoop != null)
             {
                 bool run = look.engine && !hidden;

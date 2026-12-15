@@ -100,8 +100,7 @@ namespace GoF2Remake.Modding
                 };
                 int race = -1;
                 var raceRef = group["race"];
-                if (raceRef != null && !int.TryParse(raceRef.ToString(), out race) &&
-                    !ModRaces.TryResolve(raceRef.ToString(), null, out race))
+                if (raceRef != null && raceRef.ToString() != "-1" && !ModRaces.TryResolve(raceRef.ToString(), null, out race))
                     throw new JsonException($"Unknown race '{raceRef}'.");
                 int count = (int?)group["count"] ?? 1;
                 float spread = (float?)group["spread"] ?? 10000f;

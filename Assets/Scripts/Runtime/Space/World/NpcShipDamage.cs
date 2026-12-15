@@ -94,6 +94,11 @@ namespace GoF2Remake.World
         {
             cloak?.Stop();
             Current = State.Dead;
+            // Jumping and scripted departures bypass the normal hull destruction sequence.
+            if (traffic != null && !IsTurret)
+                foreach (var part in traffic.Ships)
+                    if (part != null && part.IsTurret && !part.Gone && (part.Spec.capitalHost == Spec || part.Spec.placedOn == Spec))
+                        part.Vanish();
             rig?.HideAll();
             empRig?.HideAll();
             secondRig?.HideAll();
@@ -135,7 +140,7 @@ namespace GoF2Remake.World
             if (dmg > 0)
             {
                 t.lastNpcWeapon = gun.itemIndex;
-                t.Damage(dmg, true, (t.transform.position - center).normalized, 1f, gun.damageType);
+                t.Damage(dmg, true, (t.transform.position - center).normalized, 1f, gun.damageType, playerAlly: PlayerOwned || IsWingman);
                 t.lastNpcWeapon = -1;
             }
             if (emp > 0 && !t.isPlayer && t.hitpoints != null) t.hitpoints.DamageEmp(emp);
@@ -161,7 +166,7 @@ namespace GoF2Remake.World
             else if (hit.isPlayer && ObjectDocking.PlayerDocked) dmg = (int)(dmg * 0.75f);
             else if (!hit.isPlayer && RemoteDockedAtObject != null && RemoteDockedAtObject(hit)) dmg = (int)(dmg * 0.75f);   // multiplayer
             hit.lastNpcWeapon = g.itemIndex;
-            hit.Damage(dmg, true, g.bullets[bullet].velocity, 1f, g.damageType);
+            hit.Damage(dmg, true, g.bullets[bullet].velocity, 1f, g.damageType, playerAlly: PlayerOwned || IsWingman);
             hit.lastNpcWeapon = -1;
             if (IsWingman && wasAlive && !hit.Alive && !hit.isPlayer)
             {
@@ -278,9 +283,24 @@ namespace GoF2Remake.World
             if (Spec.wantedIndex < 0 && (Race >= 0 && Race <= 3 || Modding.ModRaces.Is(Race))) Standing.ApplyDelict(Race, 2);
         }
 
+        internal System.Action<int> HiredPilotDied;
+        internal Database capitalGear;
+
         /// <summary>Hull &lt; 1: the dying state (§5.10) / the freighter wreck (§6).</summary>
         void OnDied(Target t)
         {
+            // Fixed hosts drop immediately in this handler, before CapitalShip.OnDied.
+            if (capitalGear != null && !t.killedByNpc)
+            {
+                // DropCrate reuses the tractor's snapshot. Award into that live hold before starting the cooldown.
+                if (stealCrate == null) CapitalShips.GrantGear(capitalGear, loot);
+                else
+                {
+                    CapitalShips.GrantGear(capitalGear, stealCrate.loot);
+                    loot = stealCrate.loot.ConvertAll(stack => stack.Clone());
+                }
+            }
+            capitalGear = null;
             cloak?.Stop();
             Target.cloaked = false;
             // PlayerFighter's death: a hostile Void ship leaves 1-3 t Alien Remains (131).
@@ -296,7 +316,7 @@ namespace GoF2Remake.World
                 if (bp >= 0 && !Crate.HoldsAny(bp)) Crate.Spawn(transform.position, new[] { new ItemStack(bp, 1) }, Race, Crate.LookJunk);
             }
             if (IsWingman && crewMember != null) CrewDied();   // remake (Data.Crew): gone for good, a cry, then static
-            else if (IsWingman) Wingmen.Died(Target.displayName);   // Level::wingmanDied: gone from the contract
+            else if (IsWingman) HiredPilotDied?.Invoke(wingSlot);   // Level::wingmanDied: gone from the contract
             // remake mods (wingmen.json): another wingman tells of it; the player shot down what was after a wingman
             if (IsWingman && crewMember == null) traffic.LivingWingmen.Find(w => w != this)?.WingmanSays(WingmanCrew.Lost);
             else if (!Target.killedByNpc && target != null && target.wingman) target.GetComponent<NpcShip>()?.WingmanSays(WingmanCrew.Thanks);

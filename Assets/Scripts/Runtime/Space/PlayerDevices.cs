@@ -248,8 +248,9 @@ namespace GoF2Remake.Flight
 
         readonly List<Entry> spent = new List<Entry>();
         bool voidStarved;
-        // the Senses' key held (its slot, -1 = none) and for how long; the next fire's range
-        int senseKey = -1;
+        // A consumable can leave the list while the original key is held.
+        Entry senseEntry;
+        InputAction senseKey;
         float senseHeldMs;
         bool senseLong;
 
@@ -257,6 +258,7 @@ namespace GoF2Remake.Flight
         public void Cancel()
         {
             foreach (var e in devices) if (e.rules.Cancel()) End(e);
+            senseEntry = null; senseKey = null;
             EndHunt();   // (a leap under way: the model back, no leap)
             stormLeft = 0;
         }
@@ -272,17 +274,21 @@ namespace GoF2Remake.Flight
                 if (devices[i].rules.type == Device.Type.RiteSenses)
                 {
                     // Remake (Chorus's Scan): a tap scans close by; held SensesChargeMs, the long range
-                    if (key.WasPressedThisFrame()) { senseKey = i; senseHeldMs = 0f; }
-                    if (senseKey != i) continue;
-                    if (key.IsPressed())
-                    {
-                        senseHeldMs += Time.unscaledDeltaTime * 1000f;
-                        if (senseHeldMs >= Device.SensesChargeMs) { senseKey = -1; Use(i, true); }
-                    }
-                    else { senseKey = -1; Use(i); }
+                    if (key.WasPressedThisFrame()) { senseEntry = devices[i]; senseKey = key; senseHeldMs = 0f; }
                     continue;
                 }
                 if (key.WasPressedThisFrame()) Use(i);
+            }
+            if (senseEntry != null)
+            {
+                int slot = devices.IndexOf(senseEntry);
+                bool heldKey = senseKey.IsPressed();
+                if (heldKey) senseHeldMs += Time.unscaledDeltaTime * 1000f;
+                if (slot < 0 || !heldKey || senseHeldMs >= Device.SensesChargeMs)
+                {
+                    senseEntry = null; senseKey = null;
+                    if (slot >= 0) Use(slot, heldKey);
+                }
             }
             for (int i = devices.Count - 1; i >= 0; i--)
             {
@@ -314,6 +320,6 @@ namespace GoF2Remake.Flight
 
         /// <summary>The ships a device acts on: hostile, alive, not phased or out of the player's reach.</summary>
         bool Affects(Target t) =>
-            (object)t != null && t != self && t.isShip && !t.isPlayer && t.hostileToPlayer && t.Alive && !t.phased && !t.playerProof && t.isActiveAndEnabled;
+            t != null && t != self && t.isShip && !t.isPlayer && t.hostileToPlayer && t.Alive && !t.phased && !t.playerProof && t.isActiveAndEnabled;
     }
 }

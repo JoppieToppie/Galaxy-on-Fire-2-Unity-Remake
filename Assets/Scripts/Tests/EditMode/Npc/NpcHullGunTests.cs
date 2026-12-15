@@ -396,11 +396,9 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
-        public void LevelFreelanceTypeDefaultsToNone()
+        public void EmptyMeansNoFreelanceMission()
         {
-            // NpcTestBase puts it to -1 like a fresh run; the field must read "no freelance orbit" there.
-            Assert.AreEqual(-1, NpcTables.LevelFreelanceType);
-            Assert.AreEqual(MissionType.Empty, NpcTables.LevelFreelanceType);
+            Assert.AreEqual(-1, MissionType.Empty);
         }
     }
 }

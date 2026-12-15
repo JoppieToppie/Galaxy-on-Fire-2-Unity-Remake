@@ -17,6 +17,7 @@ namespace GoF2Remake.World
     {
         /// <summary>The leader's script step this follower has played up to (-1 = not a follower's scenery).</summary>
         int followStep = -1;
+        bool followOpeningBlastDone;
         float followMs, followBlastMs = -1f, followBurnMs = -1f, leaderAtMs;
         bool followCaughtUp;
         Vector3 leaderValkyrieAt;
@@ -76,9 +77,10 @@ namespace GoF2Remake.World
                     break;
                 case 9:
                     // Tick157 state 9's blasts and burning stage 1 (after radio 13).
-                    if (followBlastMs < 0f && Over(13))
+                    if (!followOpeningBlastDone && Over(13))
                     {
                         Blast(VAt(new Vector3(-2000, 1000, -8000)), combat?.explosionMid, 5f);
+                        followOpeningBlastDone = true;
                         followBlastMs = 0f;
                         followBurnMs = 300f;
                     }
@@ -87,7 +89,7 @@ namespace GoF2Remake.World
                         stage1.transform.SetPositionAndRotation(At(valkyrieAt), valkyrieRot);
                         stage1.SetActive(true);
                     }
-                    if (followBlastMs >= 0f && (followBlastMs += dtMs) > 6000f)
+                    if (followOpeningBlastDone && (followBlastMs += dtMs) > 6000f)
                     {
                         followBlastMs = -2000f;
                         Blast(VAt(new Vector3(-6000, 2000, -10000)), combat?.explosionMid, 5f);
@@ -130,6 +132,7 @@ namespace GoF2Remake.World
             switch (step)
             {
                 case 9:
+                    followOpeningBlastDone = false;
                     followBlastMs = followBurnMs = -1f;
                     break;
                 case 10:
@@ -139,7 +142,7 @@ namespace GoF2Remake.World
                 case 11:
                     beamOn = false;
                     // The beam (0x4a75 + 0x4a76 / 0x4a77) at the Valkyrie facing (0, 0, -1), up (0, 1, 0), hidden until it fires.
-                    beam = Scenery("sn_plasma_gun_fx_valkyrie_beam_anim_add", OrbitScale.Place(valkyrieAt), Quaternion.LookRotation(Dir(new Vector3(0, 0, -1)), Vector3.up), "Plasma beam");
+                    beam = Scenery("sn_plasma_gun_fx_valkyrie_beam_anim_add", OrbitScale.Place(!show && hasLeaderValkyrieAt ? leaderValkyrieAt : valkyrieAt), Quaternion.LookRotation(Dir(new Vector3(0, 0, -1)), Vector3.up), "Plasma beam");
                     if (beam != null) { OrbitScale.Structure(beam.transform); beam.SetActive(false); SetBeamAnimating(false); }
                     if (!show) followMs = 6000f;   // arrived late: the beam fires as soon as Alice's line allows
                     break;

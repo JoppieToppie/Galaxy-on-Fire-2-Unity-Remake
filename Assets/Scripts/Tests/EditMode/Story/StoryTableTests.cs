@@ -155,13 +155,13 @@ namespace GoF2Remake.Tests
             {
                 foreach (var p in s.briefing.Concat(s.success))
                 {
-                    Assert.That(p.speaker, Is.InRange(0, 99), "step " + s.index);
+                    Assert.That(p.speaker, Is.InRange(0, StoryTable.SpeakerCount - 1), "step " + s.index);
                     Assert.That(p.text, Is.GreaterThan(0), "step " + s.index);
                     Assert.IsNotNull(p.voice);
                 }
                 foreach (var r in s.radio)
                 {
-                    Assert.That(r.speaker, Is.GreaterThanOrEqualTo(0), "radio of step " + s.index);
+                    Assert.That(r.speaker, Is.InRange(0, StoryTable.SpeakerCount), "radio of step " + s.index);   // radio also uses 63, past the portraits
                     Assert.That(r.text, Is.GreaterThan(0));
                     Assert.That(r.count, Is.GreaterThanOrEqualTo(1));
                 }
@@ -210,8 +210,12 @@ namespace GoF2Remake.Tests
                 Settings.TutorialHints = false;
                 Assert.AreEqual(0, StoryTable.Shown(StoryTable.Step(0).briefing).Count, "index 0's whole briefing");
                 foreach (var s in StoryTable.Steps)
-                    foreach (var p in StoryTable.Shown(s.success))
-                        Assert.IsFalse(p.speaker == 16 && TutorialPages.Contains(p.text), "step " + s.index + " page " + p.text);
+                    foreach (var pages in new[] { s.briefing, s.success })
+                    {
+                        if (pages == null || (s.index == 0 && ReferenceEquals(pages, s.briefing))) continue;
+                        var expected = pages.Where(p => !(p.speaker == 16 && TutorialPages.Contains(p.text))).ToList();
+                        CollectionAssert.AreEqual(expected, StoryTable.Shown(pages), "step " + s.index);
+                    }
                 var shown23 = StoryTable.Shown(StoryTable.Step(23).success);
                 Assert.IsTrue(shown23.Exists(p => p.text == 191) && shown23.Exists(p => p.text == 192), "story Info pages stay");
                 var step7 = StoryTable.Step(7).briefing;

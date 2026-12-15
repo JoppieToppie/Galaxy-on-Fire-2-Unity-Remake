@@ -614,6 +614,7 @@ namespace GoF2Remake.Multiplayer
                     if (listing != null && listing.id <= 0 && next < int.MaxValue) listing.id = next++;
                 station.nextShipListingId = next;
             }
+            NetProfiles.ReplayDepartures();
             // Persist one-time governance-field migrations for existing individual stations.
             Save();
         }
@@ -892,6 +893,9 @@ namespace GoF2Remake.Multiplayer
             float previousIntegrity = record.stationIntegrity;
             float previousIntegrityCapacity = record.stationIntegrityCapacity;
             var starterStorage = AddStarterStorage(record);
+            long previousOffer = record.offeredForClaimUtc;
+            if (record.ownershipType == PlayerStationOwnershipType.Individual && string.IsNullOrEmpty(record.ownerProfile))
+                record.offeredForClaimUtc = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
             record.underConstruction = false;
             record.reconstructing = false;
             record.stationIntegrityInitialized = true;
@@ -902,6 +906,7 @@ namespace GoF2Remake.Multiplayer
             {
                 if (starterStorage != null) record.addons.Remove(starterStorage);
                 record.stationBuildCompletesUtc = deadline;
+                record.offeredForClaimUtc = previousOffer;
                 record.underConstruction = wasUnderConstruction;
                 record.reconstructing = wasReconstructing;
                 record.stationIntegrityInitialized = integrityInitialized;
@@ -1186,7 +1191,7 @@ namespace GoF2Remake.Multiplayer
             Apply(db);
             NetGuard.RefreshStations();
             if (plotClaimPrice > 0) NotifyProfileCreditChange(owner, -plotClaimPrice, "Station plot claim");
-            return $"Construction project {record.id} started for {name} in {system.name}. Plot claim: {plotClaimPrice:N0} credits. Deliver cargo within 5 km of the construction site or deposit materials from any operational station.";
+            return $"Construction project {record.id} started for {name} in {system.name}. Plot claim: {plotClaimPrice:N0} credits. Dock at the construction site to deliver materials; buy orders may be posted from any operational station.";
         }
 
         internal static bool ValidPlacementRotation(Vector3Int? rotation) => !rotation.HasValue ||
@@ -1411,7 +1416,7 @@ namespace GoF2Remake.Multiplayer
         static bool Save(bool publish)
         {
             if (persistenceFaulted || registry == null || string.IsNullOrEmpty(path)) return false;
-            if (File.Exists(TransactionPath))
+            if (ProfileWritesBlocked)
             {
                 if (!RecoverPendingTransaction())
                 {

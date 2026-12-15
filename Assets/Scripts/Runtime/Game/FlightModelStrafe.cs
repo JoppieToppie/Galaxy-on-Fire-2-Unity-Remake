@@ -26,13 +26,14 @@ namespace GoF2Remake.Flight
         }
         public void SetThrottle(float value) => Throttle = Mathf.Clamp01(value);
         public bool HasBooster => hasBooster;
-        public bool BoostReady => FreeFlight ? !IsBoosting && hasBooster && boostEnergy >= R.boostRestartEnergy
+        public bool BoostReady => FreeFlight ? (ChorusFlight ? !IsBoosting && hasBooster : CanStartBoost)
                                              : !IsBoosting && hasBooster && boostTimerMs >= 0;
         /// <summary>0 at recharge start, 1 when ready (free flight: the energy pool).</summary>
         public float BoostRechargePercent => FreeFlight ? boostEnergy :
             boostTimerMs >= 0 || boostRechargeMs <= 0 ? 1f : 1f + (float)boostTimerMs / boostRechargeMs;
         /// <summary>What is left of a running boost, 1 at its start, 0 when it ends (or none runs).</summary>
-        public float BoostLeftPercent => IsBoosting && boostDurationMs > 0 ? Mathf.Clamp01(1f - (float)boostTimerMs / boostDurationMs) : 0f;
+        public float BoostLeftPercent => !IsBoosting ? 0f : FreeFlight ? (ChorusFlight ? 1f : boostEnergy) :
+            boostDurationMs > 0 ? Mathf.Clamp01(1f - (float)boostTimerMs / boostDurationMs) : 0f;
         public void Boost()
         {
             if (FreeFlight || !BoostReady) return;   // free flight: the boost is held (BoostHeld)
@@ -124,6 +125,39 @@ namespace GoF2Remake.Flight
             if ((levelSteerArmed || levelMs >= R.levelGraceMs) && push >= R.levelCancelInput) IsLeveling = false;
         }
         public void AddCollisionPush(float amount) => collisionPush += amount;
+
+        float CollisionDisplacement(float dtMs)
+        {
+            if (Mathf.Abs(collisionPush) <= CollisionPushCutoff) { collisionPush = 0f; return 0f; }
+            if (dtMs <= 0f) return 0f;
+            float decay = Mathf.Clamp01(R.collisionPushDecay);
+            float factor = Mathf.Pow(decay, dtMs / StrafeFrameMs);
+            float distance = collisionPush * (decay >= 0.99999f ? dtMs : StrafeFrameMs * (1f - factor) / (1f - decay));
+            collisionPush *= factor;
+            return distance;
+        }
+
+        float LevelNose(float dtMs, Vector3 shipUp, Vector3 shipRight, bool pitchInput)
+        {
+            float pitchRad = 0f;
+            bool pitchLevelled = true;
+            if (LevelPitch && !pitchInput)
+            {
+                // The nose's angle above the horizon; a positive local-X turn lowers the nose.
+                var fwd = Vector3.Cross(shipRight, shipUp).normalized;
+                float above = Mathf.Asin(Mathf.Clamp(fwd.y, -1f, 1f));
+                if (Mathf.Abs(above) > LevelPitchDone)
+                {
+                    pitchLevelled = false;
+                    float rate = R.levelPitchRate * Mathf.Clamp01(Mathf.Abs(above) / 0.17f + 0.25f) * RollScale;
+                    // Upside down (the roll not done yet) the ship's own pitch axis turns the other way.
+                    float sign = shipUp.y >= 0f ? 1f : -1f;
+                    pitchRad += sign * Mathf.Sign(above) * Mathf.Min(Mathf.Abs(above), rate * Mathf.Min(dtMs, LevelMaxDtMs));
+                }
+            }
+            if (rollLevelled && pitchLevelled) { IsLeveling = false; rollLevelled = false; }
+            return pitchRad;
+        }
         /// <summary>
         /// Advances one frame.
         /// </summary>
@@ -177,22 +211,7 @@ namespace GoF2Remake.Flight
             float rollRad = IsLeveling && !steep ? AutoLevelRoll(dtMs, shipUp, shipRight) * RollScale : 0f;
             if (IsLeveling)
             {
-                bool pitchLevelled = true;
-                if (LevelPitch && !pitchInput)
-                {
-                    // The nose's angle above the horizon; a positive local-X turn lowers the nose.
-                    var fwd = Vector3.Cross(shipRight, shipUp).normalized;
-                    float above = Mathf.Asin(Mathf.Clamp(fwd.y, -1f, 1f));
-                    if (Mathf.Abs(above) > LevelPitchDone)
-                    {
-                        pitchLevelled = false;
-                        float rate = R.levelPitchRate * Mathf.Clamp01(Mathf.Abs(above) / 0.17f + 0.25f) * RollScale;
-                        // Upside down (the roll not done yet) the ship's own pitch axis turns the other way.
-                        float sign = shipUp.y >= 0f ? 1f : -1f;
-                        pitchRad += sign * Mathf.Sign(above) * Mathf.Min(Mathf.Abs(above), rate * Mathf.Min(dtMs, LevelMaxDtMs));
-                    }
-                }
-                if (rollLevelled && pitchLevelled) { IsLeveling = false; rollLevelled = false; }
+                pitchRad += LevelNose(dtMs, shipUp, shipRight, pitchInput);
             }
 
             // ---- no input: rates drain linearly back to zero (uses base H, not the cargo-reduced one)
@@ -203,13 +222,7 @@ namespace GoF2Remake.Flight
             float forward = dtMs * StepMoveSpeed(dtMs);
             UpdateSpeedBonuses(dtMs, MoveSpeed);   // the full-stop / low-speed passives count in the original flight too
 
-            float push = 0f;
-            if (Mathf.Abs(collisionPush) > CollisionPushCutoff)
-            {
-                push = collisionPush * dtMs;
-                collisionPush *= R.collisionPushDecay;
-            }
-            else collisionPush = 0f;
+            float push = CollisionDisplacement(dtMs);
 
             UpdateBoost(dtMs);
 
@@ -319,7 +332,7 @@ namespace GoF2Remake.Flight
             float lean = -right.y;
             float upY = up.y;
 
-            if (Mathf.Abs(lean) < R.levelDoneLean && upY > 0f)
+            if (Mathf.Abs(lean) <= Mathf.Max(1e-4f, R.levelDoneLean) && upY > 0f)
             {
                 rollLevelled = true;
                 levelSide = 0;

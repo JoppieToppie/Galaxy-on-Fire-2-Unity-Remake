@@ -4,10 +4,10 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
 
 ## UI and platforms
 
-- **Free flight** (remake, Options > Controls toggle "Free flight (EVERSPACE 2 style)", `Settings.FlightStyle`,
-  `FlightStyles`; off by default, and off is the original flight and key layout unchanged; single player and sessions,
-  it only changes how the player's own ship flies): built
-  after EVERSPACE 2: its numbers come from recordings of the game measured by `Reference/tools/es2flight/es2measure.py`
+- **Free flight** (remake). Under Options > Controls > Flight style, choose "Free flight (EVERSPACE 2 style)"
+  (`Settings.FlightStyle` 1). Original is the default. The choice affects only your own ship in single player
+  and multiplayer. Free flight is modelled after EVERSPACE 2. Its numbers come from recordings of the game
+  measured by `Reference/tools/es2flight/es2measure.py`
   and from its asset values, its velocity step (2026-10-25) from the game's decompiled
   `UShipMovementComponent::ApplyControlInputToVelocity` and `BP_Ship_Player`'s tick
   (`Reference/research/es2_flight_measurements.md`, "The decompiled movement"). `FlightModel.StepFree` (plain C#):

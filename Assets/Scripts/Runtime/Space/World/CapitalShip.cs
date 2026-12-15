@@ -65,7 +65,7 @@ namespace GoF2Remake.World
         Traffic traffic;
         CombatAssets assets;
         int playerHits, playerDamage, playerDamageTotal;
-        bool warned, provoked, gearLoot;
+        bool warned, provoked;
         float sinceAttackMs = float.MaxValue, waveMs;
         int launched;
         Database db;
@@ -109,11 +109,12 @@ namespace GoF2Remake.World
             // Every enhanced host carries a crate (the Terran battleship had only a freighter's roll). Remake mods: a type's own
             // "loot" was rolled with its spec (TrafficPlan.RollNpcLoot), the game's crate added only with "keep".
             var loot = host.Spec.npcType?.loot;
+            host.capitalGear = (loot == null || loot.keep) && !NpcFactionWar.IsWarTag(host.Spec.eventTag) ? db : null;
             if (host.Spec.noLoot && NpcFactionWar.IsWarTag(host.Spec.eventTag)) host.SetLoot(new List<ItemStack>());
-            else if (loot == null) host.SetLoot(CapitalShips.RollLoot(db, out c.gearLoot));
+            else if (loot == null) host.SetLoot(CapitalShips.RollLoot(db, out _, false));
             else if (loot.keep)
             {
-                var all = CapitalShips.RollLoot(db, out c.gearLoot);
+                var all = CapitalShips.RollLoot(db, out _, false);
                 if (host.Spec.lootItem >= 0) CapitalShips.Add(all, host.Spec.lootItem, Mathf.Max(1, host.Spec.lootAmount));
                 if (host.Spec.extraLoot != null) foreach (var st in host.Spec.extraLoot) CapitalShips.Add(all, st.item, st.amount);
                 host.SetLoot(all);
@@ -531,7 +532,6 @@ namespace GoF2Remake.World
                 Standing.ApplyDelict(ship.Race, 20);
                 if (ship.Spec.capital == SpawnSpec.CapitalVossk) Achievements.Progress(39, ++Session.BattleshipsDestroyed);   // a battleship (1667) too
             }
-            if (gearLoot) Session.CapitalLootReadyAt = Session.PlaySeconds + CapitalShips.LootCooldownSeconds;
         }
 
         /// <summary>A fleet battle's capital ship died: the winners call it and pay a player who helped. Not when the enemy

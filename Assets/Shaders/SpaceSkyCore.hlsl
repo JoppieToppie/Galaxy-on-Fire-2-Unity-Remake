@@ -307,7 +307,9 @@ half3 BaseStars(float3 d)
 }
 
 // The sky toward the world direction 'world'.
-half3 Sky(float3 world)
+#include "Assets/Shaders/GoF2Deband.hlsl"
+
+half3 Sky(float3 world, float2 pixel)
 {
     float3 d = mul((float3x3)_SkyRotation, world);
     #if defined(_CHORUS_SKY)
@@ -321,6 +323,7 @@ half3 Sky(float3 world)
     #else
     half3 c = BaseNebula(d) + BaseStars(d);
     #endif
+    c = GoF2Deband(c, pixel) * _Exposure;
     if (_SkyBlend > 0.001)
     {
         float3 e = mul((float3x3)_BlendRotation, world);
@@ -329,12 +332,12 @@ half3 Sky(float3 world)
         #if defined(_SKY_STARPOINTS)
         if (_BlendStarGrid.x > 0) other += StarPoints(TEXTURE2D_ARGS(_BlendStarIndex, sampler_BlendStarIndex), TEXTURE2D_ARGS(_BlendStarData, sampler_BlendStarData), _BlendStarGrid, e, _BlendStarsGain, _BlendNebulaGain);
         #endif
-        c = lerp(c, other * _BlendExposure / max(_Exposure, 0.001), _SkyBlend);
+        c = lerp(c, GoF2Deband(other, pixel) * _BlendExposure, _SkyBlend);
     }
     return c;
 }
 
-half3 Warp(float3 view, float3 axis, float level, float khador)
+half3 Warp(float3 view, float3 axis, float level, float khador, float2 pixel)
 {
     float3 x = normalize(cross(axis, abs(axis.y) < 0.9 ? float3(0, 1, 0) : float3(1, 0, 0)));
     float3 y = cross(axis, x);
@@ -342,7 +345,7 @@ half3 Warp(float3 view, float3 axis, float level, float khador)
     float turn = atan2(dot(view, y), dot(view, x));
     float around = turn / (2.0 * PI) + 0.5;
     float3 out_ = x * cos(turn) + y * sin(turn);
-    float amount = smoothstep(0.02, 0.4, ring) * level;     // the calm centre
+    float amount = smoothstep(0.02, 0.4, ring) * (1.0 - smoothstep(0.85, 1.0, ring)) * level;     // the calm centre
     half3 sky = 0;
     for (int k = 0; k < 2; k++)
     {
@@ -351,7 +354,7 @@ half3 Warp(float3 view, float3 axis, float level, float khador)
         float jitter = SAMPLE_TEXTURE2D_LOD(_WarpNoise, sampler_WarpNoise, float2(around * 2.0, 0.13 + k * 0.37), 0).r;
         float stretched = ring * 0.16 + 0.12 + (phase - 0.5) * 0.3 + (jitter - 0.5) * 0.18;
         float angle = lerp(ring, stretched, amount) * PI;
-        sky += Sky(axis * cos(angle) + out_ * sin(angle)) * weight;
+        sky += Sky(axis * cos(angle) + out_ * sin(angle), pixel) * weight;
     }
     float bands = SAMPLE_TEXTURE2D_LOD(_WarpNoise, sampler_WarpNoise, float2(around * 6.0, ring * 1.1 - _WarpTime * 0.5), 0).r
                 * SAMPLE_TEXTURE2D_LOD(_WarpDetail, sampler_WarpDetail, float2(around * 3.0 + 0.3, ring * 0.7 - _WarpTime * 0.8), 0).r;

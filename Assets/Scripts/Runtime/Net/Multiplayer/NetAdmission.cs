@@ -75,6 +75,9 @@ namespace GoF2Remake.Multiplayer
         public static bool Allowed(ulong client) => current != null && current.manager != null &&
             current.manager.IsServer && !current.manager.ShutdownInProgress && NetGame.Active && (client == NetworkManager.ServerClientId || current.admitted.Contains(client));
 
+        internal static string VerifiedIdentity(ulong client) =>
+            Allowed(client) && current.identities.TryGetValue(client, out string id) ? id : null;
+
         internal static bool Visible(ulong client) => Allowed(client);
 
         bool PermitMessage(ulong sender, Type messageType, int bytes)

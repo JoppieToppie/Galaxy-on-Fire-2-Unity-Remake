@@ -44,6 +44,7 @@ namespace GoF2Remake.Flight
         public const float ConstructionCubeHalf = 100f;
         /// <summary>Set by the level: why this target refuses docking now (null: it doesn't), e.g. an event's Restrict Travel.</summary>
         public Func<NpcShip, string> Refusal;
+        internal Func<bool> CampaignControlsShip;
 
         const float M = 0.05f;
         const float EnterMs = 2000f, LeaveMs = 1500f, ApproachReachUnits = 1400f;
@@ -102,7 +103,7 @@ namespace GoF2Remake.Flight
         Vector3 approachLocal, dockLocal, dockDirLocal, pivotLocal;
         Transform takenObject;   // the approach point reserved (SpacePoints.Take) while approaching / docked
         int takenPoint = -1;
-        Vector3 fromPos, toPos;
+        Vector3 fromPos, fromLocal, toPos;
         Quaternion fromRot, toRot;
         float phaseMs, tickMs;
         bool noCabinShown, transferDoneShown, hackWonReported;
@@ -187,6 +188,7 @@ namespace GoF2Remake.Flight
             phaseMs = 0f;
             fromPos = ship.transform.position;
             fromRot = ship.transform.rotation;
+            if (Target != null) fromLocal = Target.transform.InverseTransformPoint(fromPos);
             toPos = Target != null ? Target.transform.TransformPoint(approachLocal) : fromPos;
             toRot = fromRot;
         }
@@ -394,7 +396,7 @@ namespace GoF2Remake.Flight
                 int left = Mathf.Min(Story.CargoOf(campaign.goodsItem), campaign.goodsAmount - campaign.value);
                 Tick(dtMs, OreMs, left, Localization.Get(3205), () =>
                 {
-                    Shop.RemoveFromCargo(campaign.goodsItem, 1);
+                    Shop.RemoveFromCargo(campaign.goodsItem, 1); Career.Removed(campaign.goodsItem, 1);
                     campaign.value++;
                 });
             }
@@ -407,7 +409,7 @@ namespace GoF2Remake.Flight
                 int left = Mathf.Min(Story.CargoOf(m.good), m.amount - m.status);
                 Tick(dtMs, OreMs, left, Localization.Get(3205), () =>
                 {
-                    Shop.RemoveFromCargo(m.good, 1);
+                    Shop.RemoveFromCargo(m.good, 1); Career.Removed(m.good, 1);
                     m.status++;
                     GoF2Remake.World.SpaceHooks.MissionStatus(m, 1);   // multiplayer: the squad's delivered ore
                 });
@@ -438,6 +440,11 @@ namespace GoF2Remake.Flight
         {
             phaseMs += dtMs;
             float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(phaseMs / LeaveMs));
+            if (Target != null)
+            {
+                fromPos = Target.transform.TransformPoint(fromLocal);
+                toPos = Target.transform.TransformPoint(approachLocal);
+            }
             ship.transform.position = Vector3.Lerp(fromPos, toPos, t);
             ship.ExternalSpeedMetersPerSecond = 0f;
             if (phaseMs >= LeaveMs) Release();
@@ -452,13 +459,16 @@ namespace GoF2Remake.Flight
             FreePoint();
             Hacking = null;
             TransferLabel = null;
-            ship.externalControl = false;
-            ship.autopilotTarget = null;
+            if (CampaignControlsShip?.Invoke() != true)
+            {
+                ship.externalControl = false;
+                ship.autopilotTarget = null;
+                if (weapons != null) weapons.Blocked = false;
+            }
             SetExhaust(true);
-            if (weapons != null) weapons.Blocked = false;
             // Modified: not behind the ship at once after an undock (easeCamera): the chase camera
             // eases over from where it is (a player's request: it jumped there).
-            if (chase != null)
+            if (chase != null && !chase.scriptCamera)
             {
                 chase.enabled = true;
                 if (!easeCamera && chase.follow == null) chase.Snap();

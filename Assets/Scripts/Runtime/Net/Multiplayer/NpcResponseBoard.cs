@@ -65,7 +65,8 @@ namespace GoF2Remake.Multiplayer
                 proposed.pilotTag != job.Offer.pilotTag || proposed.waypoint != job.Offer.waypoint)
                 return false;
             if (job.Claim == claim && job.Account == account && !job.Finished && job.Expires > Now) return true;
-            if (!Available(job)) return false;
+            if (!Available(job) || activity.Responses.Exists(other => other.Claim != 0 && other.Account == account &&
+                !other.Finished && other.Expires > Now)) return false;
             job.Claim = claim;
             job.Account = account;
             job.Expires = Now + 1800;
@@ -142,11 +143,11 @@ namespace GoF2Remake.Multiplayer
         {
             activity.Responses.RemoveAll(job => job.Expires <= Now || (job.Finished && !IsFreightResponse(job) &&
                 job.Offer.kind != ActivityResponseKind.EmergencySupply));
-            if (activity.Responses.Count >= 128 || activity.NextResponseId >= int.MaxValue) return null;
             string siteKey = Key(site), issuerKey = Key(issuer);
             var existing = activity.Responses.Find(job => job.Offer.kind == kind && job.Issuer == issuerKey &&
                 (kind == ActivityResponseKind.Patrol || job.Offer.pilotTag == pilotTag && job.Site == siteKey && job.Offer.item == item && job.Offer.pilot == pilot));
             if (existing != null) return existing.Finished ? null : existing;
+            if (activity.Responses.Count >= 128 || activity.NextResponseId >= int.MaxValue) return null;
             var layout = OrbitLayout.Build(Database.Shared, site);
             if (layout == null) return null;
             Vector3 point = kind == ActivityResponseKind.Patrol ? layout.Place(layout.hasJumpgate ? layout.jumpgate : layout.hiddenJumpgate) :

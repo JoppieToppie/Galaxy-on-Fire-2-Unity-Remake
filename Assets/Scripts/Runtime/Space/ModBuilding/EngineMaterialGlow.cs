@@ -6,7 +6,7 @@
 // ship a station spawns (StationLevel.SpawnShip sets followEngine) they also follow the engine glow part
 // (AssembledObject.playerVariantParts' engine_glow): dark on the turntable and the pads, lit through a hangar flight.
 // Materials marked "boost" (boost vents) glow only while boosting, with the boost (EngineDrive above 1). Changes ease over
-// a quarter second. The materials are this ship's own copies (renderer.materials), so other ships of the model keep theirs.
+// a quarter second. The materials are this ship's own copies, so other ships of the model keep theirs.
 // A material's "engineIdle" (0..1) is its share at throttle 0: 1 = steady like the game's own engine glow (lit whenever the
 // engines run, dark on a parked ship), as a modder asked; the default 0 follows the throttle.
 
@@ -29,11 +29,12 @@ namespace GoF2Remake.Modding
         {
             public Material mat;
             public Color emission;
+            public bool engine, boost;
             public float idle, level = -1f;
         }
 
         readonly List<Glowing> glowing = new List<Glowing>();
-        readonly List<Glowing> boosting = new List<Glowing>();
+        internal readonly HashSet<Material> owned = new HashSet<Material>();
         GameObject engineGlow;
         Visuals.EngineDrive drive;
         bool ready;
@@ -68,25 +69,30 @@ namespace GoF2Remake.Modding
                 engineGlow = asm.playerVariantParts.FirstOrDefault(p => p != null && p.name.Contains("engine_glow"));
                 if (engineGlow == null) engineGlow = asm.playerVariantParts.FirstOrDefault(p => p != null);
             }
-            Collect(materials, materialIdle, glowing);
-            Collect(boostMaterials, null, boosting);
-        }
-
-        void Collect(string[] names, float[] idles, List<Glowing> into)
-        {
-            var wanted = names.Select(m => m.ToLowerInvariant()).ToArray();
-            if (wanted.Length == 0) return;
+            var damage = GetComponent<DamageEmbers>();
+            var engines = materials.Select(m => m.ToLowerInvariant()).ToArray();
+            var boosts = boostMaterials.Select(m => m.ToLowerInvariant()).ToArray();
             foreach (var r in GetComponentsInChildren<Renderer>(true))
             {
                 var shared = r.sharedMaterials;
-                if (!shared.Any(m => m != null && Match(m.name, wanted) >= 0)) continue;
-                var own = r.materials;   // this ship's copies
-                for (int i = 0; i < own.Length; i++)
+                bool changed = false;
+                for (int i = 0; i < shared.Length; i++)
                 {
-                    int k = own[i] != null && i < shared.Length && shared[i] != null ? Match(shared[i].name, wanted) : -1;
-                    if (k < 0 || !own[i].HasProperty("_EmissionColor")) continue;
-                    into.Add(new Glowing { mat = own[i], emission = own[i].GetColor("_EmissionColor"), idle = idles != null && k < idles.Length ? idles[k] : 0f });
+                    var m = shared[i];
+                    if (m == null || !m.HasProperty("_EmissionColor")) continue;
+                    int k = Match(m.name, engines);
+                    bool boost = Match(m.name, boosts) >= 0;
+                    if (k < 0 && !boost) continue;
+                    if (damage == null || !damage.owned.Contains(m))
+                    {
+                        shared[i] = m = new Material(m) { name = m.name };
+                        owned.Add(m);
+                        changed = true;
+                    }
+                    glowing.Add(new Glowing { mat = m, engine = k >= 0, boost = boost, emission = m.GetColor("_EmissionColor"),
+                        idle = k >= 0 && k < materialIdle.Length ? materialIdle[k] : 0f });
                 }
+                if (changed) r.sharedMaterials = shared;
             }
         }
 
@@ -101,11 +107,11 @@ namespace GoF2Remake.Modding
         void Update()
         {
             if (!ready) { Setup(); drive = new Visuals.EngineDrive(transform); }
-            if (glowing.Count == 0 && boosting.Count == 0) return;
+            if (glowing.Count == 0) return;
             float d = drive.Sample(Time.deltaTime, followEngine ? engineGlow : null);
             bool off = (followEngine && !On) || drive.Off;   // free flight with no thrust: dark like a parked ship
-            foreach (var g in glowing) Ease(g, Target(d, g.idle, off));
-            foreach (var g in boosting) Ease(g, off ? 0f : Mathf.Clamp01(d - 1f));
+            foreach (var g in glowing)
+                Ease(g, Mathf.Max(g.engine ? Target(d, g.idle, off) : 0f, g.boost && !off ? Mathf.Clamp01(d - 1f) : 0f));
         }
 
         static void Ease(Glowing g, float target)
@@ -121,8 +127,7 @@ namespace GoF2Remake.Modding
 
         void OnDestroy()
         {
-            foreach (var g in glowing) if (g.mat != null) Destroy(g.mat);
-            foreach (var g in boosting) if (g.mat != null) Destroy(g.mat);
+            foreach (var m in owned) if (m != null) { if (Application.isPlaying) Destroy(m); else DestroyImmediate(m); }
         }
     }
 }

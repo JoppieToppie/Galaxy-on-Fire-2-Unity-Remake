@@ -137,6 +137,8 @@ namespace GoF2Remake.Multiplayer
             ClearIdentitySetup();
             economyRevision = 0;
             outSeq = 0;
+            pendingWreckPickup = 0;
+            lastFreightResult = 0;
             serverId = server ?? "";
             seed = worldSeed;
             waiting = true;
@@ -366,11 +368,16 @@ namespace GoF2Remake.Multiplayer
 
         static int UploadSnapshot(bool handover, bool latencySensitive = false)
         {
-            if (NetStock.PriceTradePending || NetPlayer.Local?.StationStoragePending == true || !Active || waiting || Guest || (!Controller && !handover) || NetState.Instance == null || !NetState.Instance.IsSpawned) return 0;
+            if (NetFactionsClient.TollPending || NetFactionsClient.WorldPaymentPending || NetStock.PriceTradePending || NetPlayer.Local?.StationStoragePending == true || !Active || waiting || Guest || (!Controller && !handover) || NetState.Instance == null || !NetState.Instance.IsSpawned) return 0;
             if (SaveGame.HostSaves) return 0;   // the co-op host's game is in its save slots
             if (NetArenaClient.InMatch) return 0;   // nothing of an arena match is saved (its start uploaded the profile)
             uploadTimer = UploadSeconds;
             var parts = NetProfiles.Pack(SaveGame.ProfileJson(), latencySensitive);
+            if (parts == null || parts.Count > NetProfiles.MaxChunks)
+            {
+                NetChat.Notice("Your saved profile is too large to upload to this server.");
+                return 0;
+            }
             if (parts.Count == 0) return 0;
             int seq = ++outSeq;
             for (int i = 0; i < parts.Count; i++) NetState.Instance.UploadChunkRpc(seq, i, parts.Count, economyRevision, parts[i]);

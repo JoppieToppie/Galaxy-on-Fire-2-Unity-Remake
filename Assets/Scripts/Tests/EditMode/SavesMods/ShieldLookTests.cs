@@ -72,16 +72,19 @@ namespace GoF2Remake.Tests
         public void TheBubbleFacesOutward()
         {
             var mesh = ShieldLook.MakeSphere(8, 4);
-            var v = mesh.vertices;
-            var t = mesh.triangles;
-            for (int i = 0; i < t.Length; i += 3)
+            try
             {
-                var a = v[t[i]]; var b = v[t[i + 1]]; var c = v[t[i + 2]];
-                var n = Vector3.Cross(b - a, c - a);
-                if (n.sqrMagnitude < 1e-10f) continue;   // the poles' slivers
-                Assert.Greater(Vector3.Dot(n, (a + b + c) / 3f), 0f, $"triangle {i / 3}");
+                var v = mesh.vertices;
+                var t = mesh.triangles;
+                for (int i = 0; i < t.Length; i += 3)
+                {
+                    var a = v[t[i]]; var b = v[t[i + 1]]; var c = v[t[i + 2]];
+                    var n = Vector3.Cross(b - a, c - a);
+                    if (n.sqrMagnitude < 1e-10f) continue;   // the poles' slivers
+                    Assert.Greater(Vector3.Dot(n, (a + b + c) / 3f), 0f, $"triangle {i / 3}");
+                }
             }
-            Object.DestroyImmediate(mesh);
+            finally { Object.DestroyImmediate(mesh); }
         }
 
         [Test]

@@ -1,12 +1,18 @@
 import struct, sys
 def load(path, lengthprefixed):
     d=open(path,'rb').read(); n,size=struct.unpack('<II',d[:8]); base=8+n*8; out={}
+    end=base+size
+    if end>len(d): raise ValueError("truncated string table")
     for i in range(n):
         sid,off=struct.unpack('<II',d[8+i*8:16+i*8]); p=base+off
+        if off>=size: raise ValueError(f"invalid string offset {off}")
         if lengthprefixed:
-            l=struct.unpack('<I',d[p:p+4])[0]; s=d[p+4:p+4+l]
+            if p+4>end: raise ValueError("missing string length")
+            l=struct.unpack('<I',d[p:p+4])[0]
+            if p+4+l>end: raise ValueError("truncated string")
+            s=d[p+4:p+4+l]
         else:
-            e=d.index(b'\0',p); s=d[p:e]
+            e=d.index(b'\0',p,end); s=d[p:e]
         out[sid]=s.rstrip(b'\0').decode('utf-8','replace')
     return out
 if __name__=='__main__':

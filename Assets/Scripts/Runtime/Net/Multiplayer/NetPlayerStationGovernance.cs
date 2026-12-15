@@ -281,6 +281,8 @@ namespace GoF2Remake.Multiplayer
             foreach (var ban in record.bans ?? new List<PlayerStationBan>())
                 if (ban != null && ban.source == PlayerStationBanSource.OriginalBuilder)
                     ban.source = PlayerStationBanSource.OwnerAuthority;
+            var seenBans = new HashSet<(string, bool, PlayerStationBanSource)>();
+            record.bans?.RemoveAll(ban => ban != null && !seenBans.Add((ban.account, ban.faction, ban.source)));
         }
 
         static PlayerStationBan FindBan(PlayerStationRecord record, string target, PlayerStationBanSource source, bool faction)
@@ -341,6 +343,15 @@ namespace GoF2Remake.Multiplayer
                 // checked against opposing-faction restrictions when they are created.
                 return true;
             }
+
+            // A transfer grants only a visit, subject to the same bans and explicit denials as other guests.
+            var proposal = record.pendingTransfer;
+            if (permission == PlayerStationPermission.Visit && proposal != null && !record.underConstruction &&
+                !record.retired && !record.destroyed && !record.wreckClaimOpen && !record.reconstructing &&
+                proposal.expiresUtc > DateTimeOffset.UtcNow.ToUnixTimeSeconds() &&
+                (proposal.administrativeRecovery ? ValidRecovery(record, proposal) : IsOwnershipAuthority(record, proposal.proposedBy)) &&
+                (proposal.targetType == PlayerStationOwnershipType.Individual ? account == proposal.targetProfile :
+                 proposal.targetType == PlayerStationOwnershipType.Faction && IsFactionLeaderOf(account, proposal.targetFactionId))) return true;
 
             var faction = NetFactions.Of(account);
             string stationFactionId = StationFactionId(record);
@@ -521,7 +532,7 @@ namespace GoF2Remake.Multiplayer
             string ownerFactionId = StationFactionId(record);
             if (!string.IsNullOrEmpty(targetFactionId) && !string.IsNullOrEmpty(ownerFactionId) &&
                 !string.Equals(targetFactionId, ownerFactionId, StringComparison.Ordinal) &&
-                !(builder && permission == PlayerStationPermission.Visit))
+                !(builder && permission == PlayerStationPermission.Visit) && state == PlayerStationPermissionState.Allow)
                 return "Players from an opposing faction cannot be granted station permissions. The original builder may still individually allow, deny or inherit visitor access for a specific player.";
             record.permissionOverrides ??= new List<PlayerStationPermissionOverride>();
             var previous = FindPermissionOverride(record, targetAccount, permission);
@@ -773,9 +784,6 @@ namespace GoF2Remake.Multiplayer
             // current owner and delegated construction managers may act only while the builder
             // is absent; a transfer by someone other than the builder does not remove this right.
             if (OriginalBuilderInSession(record)) return false;
-
-            if (record.ownershipType == PlayerStationOwnershipType.Individual)
-                return NetProfiles.SameStationAccount(record.ownerProfile, account);
 
             return HasStationPermission(record, account, PlayerStationPermission.Construction);
         }
@@ -1062,6 +1070,7 @@ namespace GoF2Remake.Multiplayer
                     record.ownerName = string.IsNullOrEmpty(newOwner) ? "Unclaimed" : newOwner;
                     record.factionStorageAccess = false;
                     record.factionPermissions = NewIndividualFactionPermissionProfile(false);
+                    if (string.IsNullOrEmpty(newOwner) && !record.underConstruction) record.offeredForClaimUtc = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
                 }
 
                 record.roleAssignments?.Clear();
@@ -1085,7 +1094,7 @@ namespace GoF2Remake.Multiplayer
                 record.factionSuccessorDelegateProfile = null;
                 RecordHistory(record, factionId, "faction-dissolved-ownership-resolved", record.ownerProfile,
                     string.IsNullOrEmpty(record.ownerProfile)
-                        ? "No valid successor or recoverable original builder was available; station remains an unowned recoverable orphan."
+                        ? "No valid successor or recoverable original builder was available; station was opened for public claim."
                         : "Station ownership resolved to " + (record.ownershipType == PlayerStationOwnershipType.Faction
                             ? "successor faction " + record.ownerFactionId : "individual profile " + record.ownerProfile) +
                           ". Dissolved-faction roles, permission overrides, bans and pending transfers were cleared; original-builder restrictions were retained.");
@@ -1155,7 +1164,7 @@ namespace GoF2Remake.Multiplayer
             if (!dissolving && individualStations.Count == 0 && factionStations.Count == 0) return true;
 
             // A pending transaction may replace the registry during Save.
-            if (System.IO.File.Exists(TransactionPath))
+            if (ProfileWritesBlocked)
             {
                 RecoverPendingTransaction();
                 return false;
@@ -1166,6 +1175,9 @@ namespace GoF2Remake.Multiplayer
             {
                 record.factionStorageAccess = false;
                 record.factionPermissions = NewIndividualFactionPermissionProfile(false);
+                foreach (var gate in registry.jumpgates ?? new List<PlayerJumpgateRecord>())
+                    if (gate != null && gate.sponsorStationId == record.id && gate.ownershipType == PlayerStationOwnershipType.Individual)
+                        gate.accessFactionId = null;
                 RecordHistory(record, account, "owner-left-faction", null,
                     "Former faction defaults were revoked; individually assigned permissions remain.");
             }

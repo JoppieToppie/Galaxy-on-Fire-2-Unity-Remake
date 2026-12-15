@@ -113,6 +113,8 @@ namespace GoF2Remake.World
         Gun MakeGun(ItemData item, float damage, float reloadMs = 0f)
         {
             bool rocket = item.categoryId == (int)Gun.Kind.Rocket || item.categoryId == (int)Gun.Kind.Missile || item.categoryId == (int)Gun.Kind.ClusterMissile;
+            if (crewMember != null && item.TypeId == 0)
+                return new Gun(item, Vector3.zero, false) { owner = Target, damage = damage, reloadMs = reloadMs > 0f ? reloadMs : NpcTables.GunReloadMs };
             if (!rocket)
                 return new Gun(item, damage, reloadMs > 0f ? reloadMs : NpcTables.GunReloadMs, NpcTables.GunPool, NpcTables.GunLifetimeMs, gunSpeed) { owner = Target, emp = item.Attr(10) };
             int pool = item.categoryId == (int)Gun.Kind.ClusterMissile ? Mathf.Max(1, item.index - 211) : NpcTables.GunPool;

@@ -96,6 +96,14 @@ namespace GoF2Remake.EditorTools
         {
             string name = Path.GetFileNameWithoutExtension(assetPath).ToLowerInvariant();
             if (KeepsFullMips(assetPath, name)) ((TextureImporter)assetImporter).ignoreMipmapLimit = true;
+            if (assetPath == HullIconBuilder.FramePath)
+            {
+                var frame = (TextureImporter)assetImporter;
+                ShopIcon(frame);
+                frame.textureCompression = TextureImporterCompression.Uncompressed;
+                frame.isReadable = true;
+                return;
+            }
             if (assetPath.StartsWith(ItemIconBuilder.OutDir + "/")) { ShopIcon((TextureImporter)assetImporter); return; }
             if (assetPath.StartsWith(ImportSettings.Root + "/Resources/GoF2Reflections/")) { ReflectionCube((TextureImporter)assetImporter); return; }
             if (IsUiImage(assetPath)) { UiImage((TextureImporter)assetImporter); return; }
@@ -380,14 +388,14 @@ namespace GoF2Remake.EditorTools
         [MenuItem("GoF2/Build/Missing Prefabs Only", priority = 242)]
         public static void BuildMissing()
         {
-            Build(true);
+            if (!Build(true)) return;
             AssemblyBuilder.BuildMissing();
         }
 
-        static void Build(bool onlyMissing)
+        static bool Build(bool onlyMissing)
         {
             var json = AssetDatabase.LoadAssetAtPath<TextAsset>(R("Resources/GoF2Data/resources.json"));
-            if (json == null) { Debug.LogError("GoF2: resources.json not found"); return; }
+            if (json == null) { Debug.LogError("GoF2: resources.json not found"); return false; }
             var table = JsonUtility.FromJson<ResTable>(json.text);
             bool urp = IsURP();
             Directory.CreateDirectory(R("Materials"));
@@ -411,7 +419,13 @@ namespace GoF2Remake.EditorTools
             int made = 0, missing = 0, n = 0;
             foreach (var mesh in table.meshes)
             {
-                if (n++ % 10 == 0 && EditorUtility.DisplayCancelableProgressBar("GoF2", "Prefabs: " + mesh.model, (float)n / table.meshes.Length)) break;
+                if (n++ % 10 == 0 && EditorUtility.DisplayCancelableProgressBar("GoF2", "Prefabs: " + mesh.model, (float)n / table.meshes.Length))
+                {
+                    EditorUtility.ClearProgressBar();
+                    AssetDatabase.SaveAssets();
+                    Debug.LogWarning("GoF2: prefab build cancelled");
+                    return false;
+                }
                 var outPath = R("Prefabs/" + Path.ChangeExtension(mesh.model.Substring("Models/".Length), ".prefab"));
                 if (onlyMissing && AssetDatabase.LoadAssetAtPath<GameObject>(outPath) != null) continue;
                 var src = AssetDatabase.LoadAssetAtPath<GameObject>(R(mesh.model));
@@ -447,6 +461,7 @@ namespace GoF2Remake.EditorTools
             AssetDatabase.SaveAssets();
             if (!onlyMissing) PostProcessing.ApplyGlow();
             Debug.Log($"GoF2: {mats.Count} materials, {made} prefabs created ({missing} meshes referenced by the game were not shipped in the OBB). Pipeline: {(urp ? "URP" : "Built-in")}");
+            return true;
         }
 
         static Texture2D Tex(string rel) => string.IsNullOrEmpty(rel) ? null : AssetDatabase.LoadAssetAtPath<Texture2D>(R(rel));

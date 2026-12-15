@@ -45,12 +45,15 @@ namespace GoF2Remake.Flight
         {
             slideUnits = headingRad = modelYawRate = 0f;
             if (!Active) return;
-            float k = Mathf.Max(0f, 1f - t / durationMs);
+            if (durationMs <= 0f) { Cancel(); return; }
+            float end = Mathf.Min(t + dtMs, durationMs);
+            float span = end - t;
+            float k = 1f - (t + end) / (2f * durationMs);
             float side = Type == 1 ? 1f : -1f;
-            slideUnits = side * dtMs * slide * k * handling;
-            headingRad = side * k * turn * (dtMs / FrameMs);        // swipe left: the nose turns right
+            slideUnits = side * span * slide * k * handling;
+            headingRad = side * k * turn * (span / FrameMs);        // swipe left: the nose turns right
             modelYawRate = -side * Mathf.Sin(Mathf.PI * t / durationMs) * handling * 0.05f * 750f * bank;
-            t += dtMs;
+            t = end;
             if (t >= durationMs) Type = 0;
         }
     }

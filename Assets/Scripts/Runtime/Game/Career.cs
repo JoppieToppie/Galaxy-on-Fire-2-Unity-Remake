@@ -121,9 +121,16 @@ namespace GoF2Remake.Data
 
         public static int RankOf(long renown)
         {
-            int r = 0;
-            while (r < 9999 && RankStart(r + 1) <= renown) r++;
-            return r;
+            if (renown <= 0) return 0;
+            // RankStart(r) = r * (30r + 170). Divide before comparing to avoid overflowing at the next rank.
+            int low = 0, high = (int)Math.Sqrt(renown / 30.0) + 1;
+            while (low + 1 < high)
+            {
+                int mid = low + (high - low) / 2;
+                if (mid <= renown / (30L * mid + 170)) low = mid;
+                else high = mid;
+            }
+            return low;
         }
 
         public static int Rank => RankOf(State.renown);
@@ -183,7 +190,7 @@ namespace GoF2Remake.Data
         {
             int mates = Math.Min(3, Math.Max(0, GameHooks.WingmatesNearby?.Invoke() ?? 0));
             if (mates == 0) return 1f;
-            return 1f + 0.1f * mates + 0.05f * PerkLevel(Perk.Wingman);
+            return 1f + 0.1f * mates + (PerksOn ? 0.05f * PerkLevel(Perk.Wingman) : 0f);
         }
 
         /// <summary>A deed done: renown (with the wing bonus; 'renown' >= 0 sets the base), ship mastery, the contracts.
@@ -323,14 +330,50 @@ namespace GoF2Remake.Data
         // ---- Trade profit
 
         /// <summary>A unit bought for 'price': the item's average cost.</summary>
-        public static void Bought(int item, int price)
+        public static void Bought(int item, int price) => AddCost(item, price, 1);
+
+        static void AddCost(int item, int price, int units)
         {
-            if (!Active || price <= 0) return;
+            if (!Active || price <= 0 || units <= 0) return;
             int i = State.costItems.IndexOf(item);
-            if (i < 0) { State.costItems.Add(item); State.costAvg.Add(price); State.costUnits.Add(1); return; }
+            if (i < 0) { State.costItems.Add(item); State.costAvg.Add(price); State.costUnits.Add(units); return; }
             int n = State.costUnits[i];
-            State.costAvg[i] = (int)((State.costAvg[i] * (long)n + price) / (n + 1));
-            State.costUnits[i] = Math.Min(n + 1, 100000);
+            State.costAvg[i] = (int)((State.costAvg[i] * (long)n + (long)price * units) / (n + (long)units));
+            State.costUnits[i] = (int)Math.Min(n + (long)units, 100000);
+        }
+
+        public static void StoreCost(ItemStack destination, int units)
+        {
+            if (!Active || units <= 0) return;
+            int i = State.costItems.IndexOf(destination.item);
+            if (i < 0) return;
+            int moved = Math.Min(units, State.costUnits[i]);
+            if (moved <= 0) return;
+            long n = destination.purchasedUnits;
+            destination.purchasePrice = (int)((destination.purchasePrice * n + (long)State.costAvg[i] * moved) / (n + moved));
+            destination.purchasedUnits += moved;
+            Removed(destination.item, moved);
+        }
+
+        public static void RecoverCost(ItemStack source, int units)
+        {
+            if (!Active || units <= 0) return;
+            int moved = Math.Min(units, source.purchasedUnits);
+            if (moved <= 0) return;
+            AddCost(source.item, source.purchasePrice, moved);
+            source.purchasedUnits -= moved;
+            if (source.purchasedUnits == 0) source.purchasePrice = 0;
+        }
+
+        public static void Removed(int item, int units)
+        {
+            if (!Active || units <= 0) return;
+            int i = State.costItems.IndexOf(item);
+            if (i < 0) return;
+            if ((State.costUnits[i] -= units) > 0) return;
+            State.costItems.RemoveAt(i);
+            State.costAvg.RemoveAt(i);
+            State.costUnits.RemoveAt(i);
         }
 
         /// <summary>A unit sold for 'price': the profit over what it cost counts (Deed.TradeProfit). Ore mined or loot has no
@@ -341,7 +384,7 @@ namespace GoF2Remake.Data
             int i = State.costItems.IndexOf(item);
             if (i < 0) return;
             int profit = price - State.costAvg[i];
-            if (--State.costUnits[i] <= 0) { State.costItems.RemoveAt(i); State.costAvg.RemoveAt(i); State.costUnits.RemoveAt(i); }
+            Removed(item, 1);
             if (profit > 0) Note(Deed.TradeProfit, profit);
         }
 

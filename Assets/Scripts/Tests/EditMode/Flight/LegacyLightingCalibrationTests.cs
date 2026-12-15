@@ -99,7 +99,7 @@ namespace GoF2Remake.Tests
                 if (shaderName == "GoF2/KhadorFx")
                 {
                     material.EnableKeyword("_SPRITE"); material.SetTexture("_Sheet", gray);
-                    material.SetFloat("_Size", 0f); material.SetColor("_Tint", Color.white);
+                    material.SetFloat("_Size", 1f); material.SetColor("_Tint", Color.white);
                 }
                 Shader.EnableKeyword("_EXPOSURE");
                 foreach (string keyword in fogKeywords) Shader.DisableKeyword(keyword);

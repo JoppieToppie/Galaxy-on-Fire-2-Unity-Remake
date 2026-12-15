@@ -25,6 +25,15 @@ namespace GoF2Remake.Visuals
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
+            // Resources loads return before insertion into either cache. The active sky owns its cube until replaced.
+            var active = RenderSettings.skybox;
+            var bound = new HashSet<Texture> { RenderSettings.customReflectionTexture };
+            if (active != null)
+                foreach (var property in active.GetTexturePropertyNames()) bound.Add(active.GetTexture(property));
+            foreach (var material in skyboxes.Values)
+                if (material != null && material != active) OriginalAssemblies.Gone(material);
+            foreach (var texture in made.Values)
+                if (texture != null && !bound.Contains(texture)) OriginalAssemblies.Gone(texture);
             made.Clear();
             skyboxes.Clear();
             GameContent.Refreshed -= ResetStatics;
@@ -179,8 +188,17 @@ namespace GoF2Remake.Visuals
         static Texture CompressedCube(Texture2D strip, string name, string cacheFile)
         {
             int size = strip.height;   // (a 6:1 strip: the rendered skies' FaceSize, the HD pack's 2048)
-            bool dxt = SystemInfo.SupportsTextureFormat(TextureFormat.DXT1);
-            bool etc = !dxt && SystemInfo.SupportsTextureFormat(TextureFormat.ETC2_RGB);
+            // Compression is a property of the entire cube. A single translucent face needs alpha on all six.
+            bool alpha = strip.format != TextureFormat.RGB24;
+            if (strip.format == TextureFormat.RGBA32 || strip.format == TextureFormat.ARGB32)
+            {
+                alpha = false;
+                var pixels = strip.GetPixelData<byte>(0);
+                for (int i = strip.format == TextureFormat.RGBA32 ? 3 : 0; i < pixels.Length; i += 4)
+                    if (pixels[i] < 255) { alpha = true; break; }
+            }
+            bool dxt = SystemInfo.SupportsTextureFormat(alpha ? TextureFormat.DXT5 : TextureFormat.DXT1);
+            bool etc = !dxt && SystemInfo.SupportsTextureFormat(alpha ? TextureFormat.ETC2_RGBA8 : TextureFormat.ETC2_RGB);
             if ((!dxt && !etc) || SystemInfo.copyTextureSupport == CopyTextureSupport.None || size % 4 != 0)
                 return FromStrip(strip, name);
             var target = etc ? Modding.ModTextureEncoder.Target.Etc2 : Modding.ModTextureEncoder.Target.Dxt;
@@ -193,7 +211,7 @@ namespace GoF2Remake.Visuals
                 var face = new Texture2D(size, size, TextureFormat.RGBA32, false, false);
                 face.SetPixels(Face(strip, i, true));
                 face.Apply(false, false);
-                var work = Modding.ModTextureEncoder.Start(face, false, Modding.ModTextureEncoder.Remap.None, 1f, 1f, target);
+                var work = Modding.ModTextureEncoder.Start(face, false, Modding.ModTextureEncoder.Remap.None, 1f, 1f, target, forceAlpha: alpha);
                 OriginalAssemblies.Gone(face);
                 if (work == null) { if (cube != null) OriginalAssemblies.Gone(cube); return FromStrip(strip, name); }
                 var t = work.Upload(name);

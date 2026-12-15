@@ -23,7 +23,7 @@ A fitted or integrated cloak generator gives a passive detection multiplier even
 
 The rule covers ship markers, local/remote ship locks, lock loss, radar junk and manual salvage candidates/markers. It does not change visual models, cloak, spectral-filter gas clouds, navigation/docking, autonomous tractor beams, weapons' independent ranges or network replication. Existing scan readout/lock-time settings still apply.
 
-Verification: test a 100000-unit scanner against an ordinary target at 5 km, a stealth fighter at 2.5 km and a carrier at 10 km. Check just inside/outside each limit, lock loss while leaving range, empty/no modifiers, remote NPCs and players, and free-look camera offsets. A scanner without the attribute must retain its original behavior.
+Verification: test a 100000-unit scanner against an ordinary target at 5 km, a stealth fighter at 2.5 km and an uncloaked carrier without a cloak generator at 10 km with `"carrier": 200` in `scannerClassDetectionPercent` (5 km by default). Check just inside/outside each limit, lock loss while leaving range, empty/no modifiers, remote NPCs and players, and free-look camera offsets. A scanner without the attribute must retain its original behavior.
 
 ## NPC sensors and turret detection
 

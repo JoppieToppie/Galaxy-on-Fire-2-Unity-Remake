@@ -118,13 +118,27 @@ namespace GoF2Remake.Tests
                         // These diagnostics render the camera themselves; batch mode never delivers end-of-frame waits.
                         if (Application.isBatchMode) yield return null;
                         else yield return new WaitForEndOfFrame();
+                        var keep = cam.targetTexture;
+                        var prev = RenderTexture.active;
                         var rt = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32);
-                        var keep = cam.targetTexture; cam.targetTexture = rt; cam.Render(); cam.targetTexture = keep;
-                        var prev = RenderTexture.active; RenderTexture.active = rt;
-                        var tex = new Texture2D(1280, 720, TextureFormat.RGB24, false); tex.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0); tex.Apply();
-                        RenderTexture.active = prev;
-                        File.WriteAllBytes(Path.Combine(folder, $"map_{stIdx}_{(on ? "3d" : "png")}.png"), tex.EncodeToPNG());
-                        Object.Destroy(rt); Object.Destroy(tex);
+                        Texture2D tex = null;
+                        try
+                        {
+                            cam.targetTexture = rt;
+                            cam.Render();
+                            RenderTexture.active = rt;
+                            tex = new Texture2D(1280, 720, TextureFormat.RGB24, false);
+                            tex.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0);
+                            tex.Apply();
+                            File.WriteAllBytes(Path.Combine(folder, $"map_{stIdx}_{(on ? "3d" : "png")}.png"), tex.EncodeToPNG());
+                        }
+                        finally
+                        {
+                            cam.targetTexture = keep;
+                            RenderTexture.active = prev;
+                            Object.Destroy(rt);
+                            if (tex != null) Object.Destroy(tex);
+                        }
                         Invoke(map, "Close", new GoF2Remake.UI.StarMapResult { station = -1 });
                         yield return null;
                     }

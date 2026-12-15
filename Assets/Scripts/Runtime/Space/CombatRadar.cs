@@ -262,7 +262,8 @@ namespace GoF2Remake.Flight
         bool noTractorShown;
         // Remake (#45, like Mining's "No drill installed."): salvage refused for want of a tractor beam; ignored until it leaves
         // the crosshair box.
-        Crate refusedCrate, warnedDistantCrate;
+        readonly System.Collections.Generic.HashSet<Crate> refusedCrates = new();
+        Crate warnedDistantCrate;
         Target refusedSteal;
         Transform beam;
         GameObject beamPrefab;
@@ -414,7 +415,7 @@ namespace GoF2Remake.Flight
             if (weapons != null) weapons.LockTarget = Locked;
             // PlayerEgo::isInTurretMode: the turret view neither locks ships nor keeps the tractor beam pulling.
             bool turretView = weapons != null && weapons.TurretView;
-            if (turretView && Salvaging != null) { Salvaging.pulled = false; Salvaging = null; }
+            if (turretView && Salvaging != null) { Salvaging.CancelPull(); Salvaging = null; }
             UpdateSalvage(dtMs);
             UpdateExtraBeams(dtMs, !turretView && health != null && !health.Dead && nav != null && !nav.Jumping,
                              nav != null && !nav.Paused && !nav.Conversation && !nav.MenuOpen && !nav.RadarOff);
@@ -478,6 +479,12 @@ namespace GoF2Remake.Flight
                             if (Clouds.IsLive(i)) projection.Add(Clouds.PositionOf(i)); else projection.Skip();
                     projection.Project(view);
                     bool Box(int slot, out Vector3 p) => projection.OnScreen(slot, out p) && InBox(c, box, p);
+                    if (refusedCrates.Count > 0)
+                        refusedCrates.RemoveWhere(crate =>
+                        {
+                            int index = crates.IndexOf(crate);
+                            return tractorNoLock || crate == null || index < 0 || !Box(crateAt + index, out _);
+                        });
                     float bestScore = float.MaxValue;
                     bool StealingFrom(Target t) => Salvaging != null && (Salvaging.stolenFromRemote == t || (Salvaging.stolenFrom != null && Salvaging.stolenFrom.Target == t));
                     bool Better(Target t, Vector3 p)   // p: t's screen point, from InBox
@@ -547,7 +554,7 @@ namespace GoF2Remake.Flight
                         for (int i = 0; i < crates.Count; i++)
                         {
                             var cr = crates[i];
-                            if (cr == Salvaging || cr.pulled || cr.claimedByOther || !DetectsPosition(cr.transform.position) || !Box(crateAt + i, out var pc)) continue;
+                            if (cr == null || refusedCrates.Contains(cr) || cr == Salvaging || cr.pulled || cr.claimedByOther || !DetectsPosition(cr.transform.position) || !Box(crateAt + i, out var pc)) continue;
                             if (WithinTractorRange(cr.transform.position))
                             {
                                 if (pc.z < bestD) { bestD = pc.z; bestCrate = cr; }
@@ -576,7 +583,6 @@ namespace GoF2Remake.Flight
                 Say(Localization.Extra("tractorCargoTooFar", "Cargo is too far."));
             warnedDistantCrate = distantCrate;
 
-            if (bestCrate != null && bestCrate == refusedCrate) bestCrate = null; else refusedCrate = null;
             if (bestSteal != null && bestSteal == refusedSteal) bestSteal = null; else refusedSteal = null;
             if (best != Candidate || bestCrate != CrateCandidate || bestSteal != StealCandidate)
             {
@@ -591,6 +597,7 @@ namespace GoF2Remake.Flight
                 if (timer > lockTimeMs && Locked != Candidate)
                 {
                     Locked = Candidate;
+                    if (weapons != null) weapons.LockTarget = Locked;
                     if (assets != null && assets.targetLock != null) sfx.PlayOneShot(GoF2Remake.Modding.ModSounds.Get(assets.targetLock), Settings.SfxVolume);
                     Haptics.Play(Haptics.TargetLock);   // remake
                     ReadShip(Locked);
@@ -609,7 +616,7 @@ namespace GoF2Remake.Flight
                         // Radar::draw: 540 "No tractor beam."; remake: once, and the salvage lock is dropped (the ring goes)
                         // instead of staying full.
                         if (!noTractorShown) { noTractorShown = true; Message?.Invoke(Localization.Get(540), 0, HudMessageKind.Normal); }
-                        refusedCrate = CrateCandidate;
+                        refusedCrates.Add(CrateCandidate);
                         refusedSteal = StealCandidate;
                         CrateCandidate = null;
                         StealCandidate = null;
@@ -620,7 +627,7 @@ namespace GoF2Remake.Flight
                         // Modified (a player's report): no room in the hold, no pull: the beam pulled the crate in only for
                         // "Cargo hold is full." at the ship. The message once (322) and the lock dropped, as without a beam.
                         if (!noTractorShown) { noTractorShown = true; Message?.Invoke(Localization.Get(322), 0, HudMessageKind.Normal); }
-                        refusedCrate = CrateCandidate;
+                        refusedCrates.Add(CrateCandidate);
                         refusedSteal = StealCandidate;
                         CrateCandidate = null;
                         StealCandidate = null;
@@ -763,8 +770,22 @@ namespace GoF2Remake.Flight
 
         void StartSalvage(Crate crate)
         {
-            crate.PullStarted?.Invoke();   // multiplayer: the claim
-            if (crate.pulled) ReleaseExtra(extra.FindIndex(p => p.crate == crate));   // an extra beam had it: the lock's beam takes over
+            int existing = extra.FindIndex(p => p.crate == crate);
+            if (existing < 0) crate.PullStarted?.Invoke();
+            else ReleaseExtra(existing, transfer: true);   // an extra beam had it: the lock's beam takes over
+            while (extra.Count > 0 && extra.Count >= tractorTargets)
+            {
+                int farthest = 0;
+                float distance = -1f;
+                for (int i = 0; i < extra.Count; i++)
+                {
+                    var other = extra[i].crate;
+                    if (other == null) { farthest = i; break; }
+                    float d = (other.transform.position - transform.position).sqrMagnitude;
+                    if (d > distance) { farthest = i; distance = d; }
+                }
+                ReleaseExtra(farthest);
+            }
             Salvaging = crate;
             Salvaging.pulled = true;
             if (beamLoop.clip != null && !beamLoop.isPlaying) beamLoop.Play();
@@ -810,12 +831,12 @@ namespace GoF2Remake.Flight
             UpdateBeamLoop();
         }
 
-        void ReleaseExtra(int i)
+        void ReleaseExtra(int i, bool transfer = false)
         {
             if (i < 0 || i >= extra.Count) return;
             var p = extra[i];
             extra.RemoveAt(i);
-            if (p.crate != null && p.crate != Salvaging) p.crate.pulled = false;
+            if (!transfer && p.crate != null && p.crate != Salvaging) p.crate.CancelPull();
             if (p.beam != null) Destroy(p.beam.gameObject);
         }
 
@@ -965,14 +986,14 @@ namespace GoF2Remake.Flight
                 return;
             }
             // Multiplayer: another player got it first (NetCrate's claim).
-            if (Salvaging.claimedByOther) { Salvaging.pulled = false; Salvaging = null; return; }
+            if (Salvaging.claimedByOther) { Salvaging.CancelPull(); Salvaging = null; return; }
             // Modified: the hold filled while it came (another beam's crate, a mission's cargo): let go of it, a steal's crate
             // goes (the ship keeps its cargo), and it isn't locked again while it stays in the box.
             if (Shop.FreeCargo(db) <= 0 && NeedsRoom(Salvaging))
             {
                 Message?.Invoke(Localization.Get(322), 0, HudMessageKind.Normal);
                 if (Salvaging.stolenFrom != null || remote != null) Destroy(Salvaging.gameObject);
-                else { Salvaging.pulled = false; refusedCrate = Salvaging; }
+                else { Salvaging.CancelPull(); refusedCrates.Add(Salvaging); }
                 Salvaging = null;
                 return;
             }
@@ -1007,10 +1028,10 @@ namespace GoF2Remake.Flight
             if (crate.CollectStationSalvage != null)
             {
                 int room = Shop.FreeCargo(db);
-                crate.pulled = false;
+                crate.CancelPull();
                 if (room > 0) crate.CollectStationSalvage(room);
                 else Message?.Invoke(Localization.Get(322), 1, HudMessageKind.Normal);
-                refusedCrate = crate;
+                refusedCrates.Add(crate);
                 return;
             }
             var entry = crate.loot.Find(s => s.amount > 0);
@@ -1052,8 +1073,8 @@ namespace GoF2Remake.Flight
                 }
                 else
                 {
-                    crate.pulled = false;   // multiplayer: the claim goes back (NetCrate.TrackPull)
-                    refusedCrate = crate;
+                    crate.CancelPull();   // multiplayer: the claim goes back (NetCrate.TrackPull)
+                    refusedCrates.Add(crate);
                 }
                 return;
             }
@@ -1073,7 +1094,8 @@ namespace GoF2Remake.Flight
             remoteShip?.RemoteSteal?.Invoke(entry.item, n);   // multiplayer: off the owner's ship (NetProxy)
             var mounted = db.Item(entry.item)?.TypeId == 1 ? Session.Equipment.Find(e => e.item == entry.item) : null;
             if (mounted != null) mounted.amount += n; else Shop.AddToCargo(entry.item, n);
-            if (!crate.jettisoned) Session.CratesSalvaged += n;   // Status::crateCaptured (#176: not the player's own cargo back)
+            if (crate.jettisoned) Career.RecoverCost(entry, n);
+            else Session.CratesSalvaged += n;   // Status::crateCaptured (#176: not the player's own cargo back)
             if (crate.missionCrate && Freelance.Active)
             {
                 Session.Unsaleable.Add(entry.item);   // the client's container (also a squadmate's capture, multiplayer)
@@ -1103,8 +1125,8 @@ namespace GoF2Remake.Flight
             if (keepRest && crate.HasLoot)
             {
                 Message?.Invoke(Localization.Get(322), 1, HudMessageKind.Normal);
-                crate.pulled = false;
-                refusedCrate = crate;
+                crate.CancelPull();
+                refusedCrates.Add(crate);
                 return;
             }
             crate.CapturedHere?.Invoke();   // multiplayer: the capture reaches the crate's owner (NetCrate)

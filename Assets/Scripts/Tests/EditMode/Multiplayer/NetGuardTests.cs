@@ -426,9 +426,14 @@ namespace GoF2Remake.Tests
         [Test]
         public void AFloodOf1500DropsKicks()
         {
-            // Chat weighs 1 per drop: kicked at the 1500th (not yet at the 1490th probe).
-            int drops = DropsUntilKicked(2001, NetRateLimit.Kind.Chat, NetRateLimit.Kind.Shot, 2000);
-            Assert.AreEqual(1500, drops);
+            bool StillAllowed(ulong client, int drops)
+            {
+                Burst(client, NetRateLimit.Kind.Chat);   // includes the first drop
+                for (int i = 1; i < drops; i++) Assert.IsFalse(NetRateLimit.Allow(client, NetRateLimit.Kind.Chat));
+                return NetRateLimit.Allow(client, NetRateLimit.Kind.Shot);
+            }
+            Assert.IsTrue(StillAllowed(2001, 1499));
+            Assert.IsFalse(StillAllowed(2011, 1500));
         }
 
         [Test]
@@ -458,7 +463,8 @@ namespace GoF2Remake.Tests
         [Test]
         public void ResetForgetsTheKick()
         {
-            DropsUntilKicked(2005, NetRateLimit.Kind.Chat, NetRateLimit.Kind.Shot, 2000);
+            Assert.AreNotEqual(-1, DropsUntilKicked(2005, NetRateLimit.Kind.Chat, NetRateLimit.Kind.Shot, 2000));
+            Assert.IsFalse(NetRateLimit.Allow(2005, NetRateLimit.Kind.Command));
             NetRateLimit.Reset();
             Assert.IsTrue(NetRateLimit.Allow(2005, NetRateLimit.Kind.Chat));
         }
@@ -518,6 +524,10 @@ namespace GoF2Remake.Tests
             Assert.AreEqual(128, rules.StorageItemTypes);
             Assert.AreEqual(500000, rules.StationRenamePrice);
             Assert.IsFalse(rules.SiegeRespawnFactionOfficers);
+            foreach (var invalid in new[] { "{\"storageCapacityPerLevel\":0}", "{\"storageCapacityPerLevel\":1000001}",
+                                             "{\"storageItemTypes\":4097}", "{\"stationRenamePrice\":-1}" })
+                Assert.Throws<GoF2Remake.Modding.ModJsonException>(() => GoF2Remake.Modding.ModPlayerInfrastructure.Parse(
+                    Newtonsoft.Json.Linq.JObject.Parse(invalid)), invalid);
             Assert.IsTrue(rules.SiegeRespawnStationAdministrators);
         }
 

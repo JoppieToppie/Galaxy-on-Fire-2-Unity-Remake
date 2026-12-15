@@ -75,31 +75,37 @@ namespace GoF2Remake.EditorTools
             var atlases = new System.Collections.Generic.Dictionary<string, Texture2D>();
             Directory.CreateDirectory(OutDir);
             var written = new System.Collections.Generic.List<(string path, bool repeat)>();
-            foreach (var im in Images)
+            try
             {
-                if (!atlases.TryGetValue(im.atlas, out var src))
+                foreach (var im in Images)
                 {
-                    string file = AtlasDir + im.atlas;
-                    if (!File.Exists(file)) { Debug.LogError($"GoF2: {file} missing"); continue; }
-                    src = new Texture2D(2, 2, TextureFormat.RGBA32, false);
-                    src.LoadImage(File.ReadAllBytes(file));
-                    atlases[im.atlas] = src;
-                }
-                int n = Mathf.Max(1, im.frames), fw = im.w / n;
-                for (int f = 0; f < n; f++)
-                {
-                    string path = im.frames > 0 ? $"{OutDir}/{im.name}_{f:00}.png" : $"{OutDir}/{im.name}.png";
-                    var px = src.GetPixels(im.x + f * fw, src.height - im.y - im.h, fw, im.h);   // rects are top-left based
-                    if (Bled(im.name)) BleedEdges(px, fw, im.h);
-                    var o = new Texture2D(fw, im.h, TextureFormat.RGBA32, false);
-                    o.SetPixels(px);
-                    o.Apply();
-                    File.WriteAllBytes(path, o.EncodeToPNG());
-                    Object.DestroyImmediate(o);
-                    written.Add((path, im.repeat));
+                    if (!atlases.TryGetValue(im.atlas, out var src))
+                    {
+                        string file = AtlasDir + im.atlas;
+                        if (!File.Exists(file)) { Debug.LogError($"GoF2: {file} missing"); continue; }
+                        src = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+                        atlases[im.atlas] = src;
+                        if (!src.LoadImage(File.ReadAllBytes(file))) { Debug.LogError($"GoF2: {file} could not be decoded"); return; }
+                    }
+                    int n = Mathf.Max(1, im.frames), fw = im.w / n;
+                    for (int f = 0; f < n; f++)
+                    {
+                        string path = im.frames > 0 ? $"{OutDir}/{im.name}_{f:00}.png" : $"{OutDir}/{im.name}.png";
+                        var px = src.GetPixels(im.x + f * fw, src.height - im.y - im.h, fw, im.h);   // rects are top-left based
+                        if (Bled(im.name)) BleedEdges(px, fw, im.h);
+                        var o = new Texture2D(fw, im.h, TextureFormat.RGBA32, false);
+                        try
+                        {
+                            o.SetPixels(px);
+                            o.Apply();
+                            File.WriteAllBytes(path, o.EncodeToPNG());
+                        }
+                        finally { Object.DestroyImmediate(o); }
+                        written.Add((path, im.repeat));
+                    }
                 }
             }
-            foreach (var t in atlases.Values) Object.DestroyImmediate(t);
+            finally { foreach (var t in atlases.Values) Object.DestroyImmediate(t); }
             AssetDatabase.Refresh();
             foreach (var (path, repeat) in written)
             {

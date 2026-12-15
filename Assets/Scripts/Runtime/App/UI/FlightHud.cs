@@ -152,6 +152,8 @@ namespace GoF2Remake.UI
 
         void OnDestroy()
         {
+            combatView?.Dispose();
+            missileWarning?.Dispose();
             // The per-scene PanelSettings clone: left alive, every Space load (jumps, launches) kept another UI Toolkit
             // panel (its atlas and GPU buffers) for the rest of the run.
             if (runtimePanel != null) Destroy(runtimePanel);
@@ -309,6 +311,7 @@ namespace GoF2Remake.UI
             transferCounter.AddToClassList("transfer-counter--hidden");
             root.Add(transferCounter);
             navView = new NavigationView(root);
+            combatView?.Dispose();
             combatView = new CombatView(root);
             // Remake: on touch a tap on the lock plate unlocks the ship locked (Unlock target); pickable only meanwhile.
             lockPlate = root.Q("lockPlate");
@@ -318,6 +321,7 @@ namespace GoF2Remake.UI
                 UnlockTarget();
                 e.StopPropagation();
             });
+            missileWarning?.Dispose();
             missileWarning = new MissileWarningView(root, gameObject);
             BuildRadarEllipse(root.Q("radarEllipse"));
             var speedPanel = root.Q("speedPanel");
@@ -420,6 +424,7 @@ namespace GoF2Remake.UI
         public void RefreshTexts()
         {
             if (root == null) return;
+            missileWarning?.RefreshHint();
             if (jumpChargeLabel != null) jumpChargeLabel.text = Localization.Get(318).UiCaps();   // Drive charging
             root.Q<Label>("gameOverTitle").text = Localization.Get(319).UiCaps();                // Game Over
             root.Q<Label>("autopilotMenuTitle").text = Localization.Get(571).UiCaps();           // Autopilot
@@ -526,7 +531,7 @@ namespace GoF2Remake.UI
             factionConflictCounts.text = $"{Standing.RaceName(status.defender)} {d}/{status.shipsPerSide}  |  {a}/{status.shipsPerSide} {Standing.RaceName(status.attacker)}";
             factionDefenderBar.style.width = Length.Percent(50f * d / Mathf.Max(1, status.shipsPerSide));
             factionAttackerBar.style.width = Length.Percent(50f * a / Mathf.Max(1, status.shipsPerSide));
-            long remaining = status.Remaining(NpcFactionWar.Now);
+            long remaining = status.Remaining(NpcFactionWar.StatusNow);
             string lead = d == a ? "Even" : Standing.RaceName(d > a ? status.defender : status.attacker) + " leads";
             factionConflictState.text = $"{lead}  |  {(status.Paused ? "Timer paused" : $"{remaining / 60}:{remaining % 60:00}")}";
         }
@@ -687,7 +692,10 @@ namespace GoF2Remake.UI
                 var k = GoF2Remake.Multiplayer.NetChat.Keys;
                 if ((k != null && k.escapeKey.wasPressedThisFrame) || (Gamepad.current != null && (Gamepad.current.buttonEast.wasPressedThisFrame || Gamepad.current.startButton.wasPressedThisFrame))
                     || (!MultiplayerWindow.TypingAny && GameControls.MultiplayerWindow.WasPressedThisFrame()))
-                    MultiplayerWindow.CloseAny();
+                {
+                    if (PilotCardView.IsOpen) PilotCardView.Close();
+                    else MultiplayerWindow.CloseAny();
+                }
                 return;
             }
             if (GoF2Remake.Multiplayer.NetGame.Active && !GoF2Remake.Multiplayer.NetChat.Typing && (health == null || !health.Dead))
@@ -699,7 +707,7 @@ namespace GoF2Remake.UI
             // (not while a modal reads the keys itself: the benchmark's Esc ends the run, and the pause menu flashed up first)
             if (!GameControls.BlocksMenus
                 && ((GoF2Remake.Multiplayer.NetChat.Keys != null && GoF2Remake.Multiplayer.NetChat.Keys.escapeKey.wasPressedThisFrame)
-                    || (Gamepad.current != null && Gamepad.current.startButton.wasPressedThisFrame)))
+                    || ((health == null || !health.Dead) && Gamepad.current != null && Gamepad.current.startButton.wasPressedThisFrame)))
             {
                 // MenuTouchWindow(1): the pause menu; after the player's death straight back to the main menu.
                 if (health != null && health.Dead) BackToMenu(); else OpenPause();
@@ -1057,9 +1065,15 @@ namespace GoF2Remake.UI
         /// <summary>The lock plate's text without a ship's hull percentage at its end ("Terran 85%" -> "Terran").</summary>
         public static string PlateName(string text)
         {
-            if (string.IsNullOrEmpty(text) || !text.EndsWith("%")) return text;
-            int cut = text.LastIndexOf(' ');
-            return cut > 0 ? text.Substring(0, cut) : text;
+            if (string.IsNullOrEmpty(text)) return text;
+            for (int i = text.Length - 1; i > 1; i--)
+            {
+                if (text[i] != '%' || i + 1 < text.Length && !char.IsWhiteSpace(text[i + 1])) continue;
+                int cut = i - 1;
+                while (cut >= 0 && char.IsDigit(text[cut])) cut--;
+                if (cut > 0 && cut < i - 1 && char.IsWhiteSpace(text[cut])) return text.Substring(0, cut);
+            }
+            return text;
         }
 
         // After Update: the views clear and set the shared plate in turn there.

@@ -154,12 +154,17 @@ namespace GoF2Remake.Multiplayer
                     continue;
                 }
                 var rules = ModAdvancedEconomy.At(station);
-                if (rules == null) continue;
                 long delivered = 0;
                 foreach (var line in actor.MiningCargo)
                 {
-                    if (!ModContent.TryResolveItem(line.Item, out int item) || !rules.TryGetValue(item, out var rule) ||
-                        !ModAdvancedEconomy.Eligible(db, item)) continue;
+                    if (rules == null || !ModContent.TryResolveItem(line.Item, out int item) || !rules.TryGetValue(item, out var rule) ||
+                        !ModAdvancedEconomy.Eligible(db, item))
+                    {
+                        UnityEngine.Debug.LogWarning($"Mining: dropping {line.Amount} of {line.Item} without an eligible market rule.");
+                        line.Amount = 0;
+                        dirty = true;
+                        continue;
+                    }
                     var balance = Get(station, rule);
                     int amount = Math.Min(line.Amount, Math.Max(0, rule.Maximum - balance.Amount));
                     if (amount <= 0) continue;

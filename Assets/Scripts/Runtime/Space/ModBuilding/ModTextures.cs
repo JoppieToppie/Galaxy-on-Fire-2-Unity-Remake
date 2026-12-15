@@ -97,6 +97,7 @@ namespace GoF2Remake.Modding
                 }
             }
             int started = revision;
+            loading = files.Count;
             foreach (var kv in files)
             {
                 string key = kv.Key;
@@ -131,11 +132,12 @@ namespace GoF2Remake.Modding
             if (textures.Count == 0 || !Application.isPlaying) return;
             foreach (var a in UnityEngine.Object.FindObjectsByType<Visuals.AssembledObject>(FindObjectsInactive.Include))
                 Apply(a.gameObject, a.ModScope);
+            foreach (var backdrop in UnityEngine.Object.FindObjectsByType<World.Backdrop>(FindObjectsInactive.Include))
+                ApplyToRenderers(backdrop.gameObject, null, true);
         }
 
         static async void Load(ModInfo mod, string file, string key, int started)
         {
-            loading++;
             string name = key.Substring(key.LastIndexOf('/') + 1);
             bool normal = name.IndexOf("_normal", StringComparison.OrdinalIgnoreCase) >= 0;   // the game's normal maps (Android layout)
             bool linear = normal || name.IndexOf("_metallic", StringComparison.OrdinalIgnoreCase) >= 0;
@@ -156,7 +158,9 @@ namespace GoF2Remake.Modding
 
         /// <summary>Puts the mods' textures on an assembled object's renderers (its own material copies), the ones for its
         /// scope (its assembly's name, textures/&lt;scope&gt;/) first. Cheap without any.</summary>
-        public static void Apply(GameObject root, string scope = null)
+        public static void Apply(GameObject root, string scope = null) => ApplyToRenderers(root, scope, false);
+
+        static void ApplyToRenderers(GameObject root, string scope, bool backdrop)
         {
             if (root == null || !Application.isPlaying) return;
             if (revision != ModManager.Revision) Preload();
@@ -168,7 +172,11 @@ namespace GoF2Remake.Modding
                 for (int i = 0; i < mats.Length; i++)
                 {
                     var copy = CopyFor(mats[i], scope);
-                    if (copy != null) { mats[i] = copy; changed = true; }
+                    if (copy == null) continue;
+                    if (backdrop && copy.HasProperty("_MainTex") && copy.GetTexture("_MainTex") is Texture t)
+                        t.wrapMode = TextureWrapMode.Clamp;
+                    mats[i] = copy;
+                    changed = true;
                 }
                 if (changed) r.sharedMaterials = mats;
             }
@@ -239,9 +247,12 @@ namespace GoF2Remake.Modding
             return hash > 0 ? scope.Substring(0, hash) : scope;
         }
 
+        internal static bool PendingBackdrop(Material m) => loading > 0 && m != null && m.HasProperty("_MainTex")
+            && m.GetTexture("_MainTex") is Texture t && names.Contains(t.name);
+
         static Material CopyFor(Material m, string scope)
         {
-            if (m == null || made.Contains(m)) return null;   // already a copy (Apply again on the same object)
+            if (loading != 0 || m == null || made.Contains(m)) return null;   // already a copy (Apply again on the same object)
             // Objects without their own (nor their ship's or model's) share copies.
             string key = scope != null && (scopes.Contains(scope) || ShipScope(scope) != null || scopes.Contains(ModelScope(scope))) ? scope : "";
             if (copies.TryGetValue((key, m), out var copy)) return copy;
@@ -255,7 +266,7 @@ namespace GoF2Remake.Modding
                 copy.SetTexture(slot, mod);
             }
             if (copy != null) made.Add(copy);
-            if (copy != null || loading == 0) copies[(key, m)] = copy;   // "none" only once everything has loaded
+            copies[(key, m)] = copy;
             return copy;
         }
     }

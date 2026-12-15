@@ -31,6 +31,7 @@ namespace GoF2Remake.Modding
             public readonly List<int> indices = new List<int>();
             public bool hasNormals = true, hasUvs = true;
             public int parts;
+            public bool truncated;
             public Bounds Bounds
             {
                 get
@@ -50,7 +51,7 @@ namespace GoF2Remake.Modding
             /// Mod Builder's polygon reduction to remove.</summary>
             public Model Welded()
             {
-                var o = new Model { hasNormals = hasNormals, hasUvs = hasUvs, parts = parts };
+                var o = new Model { hasNormals = hasNormals, hasUvs = hasUvs, parts = parts, truncated = truncated };
                 var first = new Dictionary<(Vector3, Vector3, Vector2), int>(positions.Count);
                 var map = new int[positions.Count];
                 for (int i = 0; i < positions.Count; i++)
@@ -95,7 +96,7 @@ namespace GoF2Remake.Modding
                 for (int i = 0; i < top; i++)
                 {
                     try { Part(r, ver, flags, model); }
-                    catch (EndOfStreamException) { if (model.positions.Count == 0) throw; break; }   // a truncated file: what was read
+                    catch (EndOfStreamException) { if (model.positions.Count == 0) throw; model.truncated = true; break; }   // a truncated file: what was read
                 }
                 if (model.indices.Count == 0) { error = "The model has no triangles."; return null; }
                 return model;
@@ -115,8 +116,9 @@ namespace GoF2Remake.Modding
             return h.StartsWith("AEMesh", StringComparison.Ordinal) ? AE : 0;
         }
 
-        static void Part(Reader r, int ver, int flags, Model m)
+        static void Part(Reader r, int ver, int flags, Model m, int depth = 0)
         {
+            if (depth > 256) throw new InvalidDataException("The .aem nesting limit was exceeded.");
             bool enhanced = (ver & (V3 | V4 | V5)) != 0;
             bool small = (ver & (AE | V2 | V3)) != 0;
             if (enhanced) r.Skip(12);   // the pivot (the animations')
@@ -168,7 +170,7 @@ namespace GoF2Remake.Modding
             if (!enhanced) return;
             SkipAnimation(r, ver);
             int children = r.U16();
-            for (int i = 0; i < children; i++) Part(r, ver, flags, m);
+            for (int i = 0; i < children; i++) Part(r, ver, flags, m, depth + 1);
         }
 
         static void SkipAnimation(Reader r, int ver)
@@ -199,7 +201,7 @@ namespace GoF2Remake.Modding
             public int U16() { Need(2); int v = b[o] | b[o + 1] << 8; o += 2; return v; }
             public int I16() { Need(2); int v = (short)(b[o] | b[o + 1] << 8); o += 2; return v; }
             public int I32() { Need(4); int v = BitConverter.ToInt32(b, o); o += 4; return v; }
-            public float F32() { Need(4); float v = BitConverter.ToSingle(b, o); o += 4; return v; }
+            public float F32() { Need(4); float v = BitConverter.ToSingle(b, o); o += 4; if (!float.IsFinite(v)) throw new InvalidDataException("Non-finite vertex data."); return v; }
         }
 
         // ---- .glb ---------------------------------------------------------------------------------------------

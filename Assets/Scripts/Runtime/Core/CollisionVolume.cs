@@ -108,7 +108,8 @@ namespace GoF2Remake.Flight
             if (sphere)
             {
                 float len = d.magnitude;
-                if (len >= radius || len < 1e-6f) return p;
+                if (len >= radius) return p;
+                if (len < 1e-6f) return centre + Vector3.up * radius;
                 return centre + d * (radius / len);
             }
             // The smallest of the 6 face distances wins (x-, x+, y-, y+, z-, z+ in the original's order).

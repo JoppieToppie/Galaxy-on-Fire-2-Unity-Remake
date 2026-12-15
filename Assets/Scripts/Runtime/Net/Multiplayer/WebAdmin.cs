@@ -1,7 +1,7 @@
 // WebAdmin.cs
 // Remake-only: a small web page for running a dedicated server (DedicatedServer started with -web): the server's status,
 // the players (kick, bans, roles), the bans, the profiles, the factions, the settings, the console and the live log, in a
-// browser. One page (Resources/GoF2Server/WebAdmin.html: Tailwind CSS 4's browser build from jsDelivr, the rest inline)
+// browser. One page (Resources/GoF2Server/WebAdmin.html, all styles and scripts inline)
 // and a JSON API, served by a minimal HTTP/1.1 server on a TcpListener (works in the IL2CPP player; no HttpListener).
 //   -web [port]        on, default port DefaultPort (also -webport N)
 //   -webbind ADDRESS   what it listens on, default 127.0.0.1 (this machine only: an SSH tunnel or a reverse proxy reaches
@@ -39,6 +39,9 @@ namespace GoF2Remake.Multiplayer
     {
         public const int DefaultPort = 8080;
         const string Cookie = "gof2admin";
+        // Set -websecurecookie when the browser reaches this server over HTTPS through a reverse proxy.
+        static string CookieSecurity => Array.Exists(Environment.GetCommandLineArgs(),
+            a => string.Equals(a, "-websecurecookie", StringComparison.OrdinalIgnoreCase)) ? "; Secure" : "";
         const string PostHeader = "x-gof2-admin";
         const int MaxHeader = 16 * 1024, MaxBody = 32 * 1024, MaxConnections = 16, LogKeep = 1000;
         const float SessionSeconds = 12 * 3600f, IdleSeconds = 2 * 3600f, CodeSeconds = 300f;
@@ -365,13 +368,12 @@ namespace GoF2Remake.Multiplayer
 
         static Response Plain(int status, string text) => new Response { status = status, type = "text/plain; charset=utf-8", body = text };
 
-        /// <summary>The page, with a fresh nonce for its own scripts (the Content-Security-Policy allows only those and the
-        /// Tailwind build).</summary>
+        /// <summary>The page, with a fresh nonce for its inline script.</summary>
         static Response Page()
         {
             string nonce = Convert.ToBase64String(RandomBytes(16));
             var r = new Response { type = "text/html; charset=utf-8", body = page.Replace("{{NONCE}}", nonce) };
-            r.headers.Add($"Content-Security-Policy: default-src 'none'; script-src 'nonce-{nonce}' https://cdn.jsdelivr.net; " +
+            r.headers.Add($"Content-Security-Policy: default-src 'none'; script-src 'nonce-{nonce}'; " +
                           "style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
             return r;
         }
@@ -413,7 +415,7 @@ namespace GoF2Remake.Multiplayer
                     var old = SessionOf(r, false);
                     if (old != null) sessions.Remove(old.id);
                     var res = Json(200, new Answer { ok = true });
-                    res.headers.Add($"Set-Cookie: {Cookie}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0");
+                    res.headers.Add($"Set-Cookie: {Cookie}=; Path=/; HttpOnly; SameSite=Strict{CookieSecurity}; Max-Age=0");
                     return res;
                 }
             }
@@ -485,7 +487,7 @@ namespace GoF2Remake.Multiplayer
             int role = RoleOf(s);
             Debug.Log($"Server: {s.name} logged in to the web admin from {r.ip} ({RoleName(role)}).");
             var res = Json(200, new Answer { ok = true, name = s.name, role = role });
-            res.headers.Add($"Set-Cookie: {Cookie}={s.id}; Path=/; HttpOnly; SameSite=Strict; Max-Age={(int)SessionSeconds}");
+            res.headers.Add($"Set-Cookie: {Cookie}={s.id}; Path=/; HttpOnly; SameSite=Strict{CookieSecurity}; Max-Age={(int)SessionSeconds}");
             return res;
         }
 
@@ -592,8 +594,9 @@ namespace GoF2Remake.Multiplayer
             if (line.StartsWith("/")) line = line.Substring(1);
             if (line.Length == 0) return Json(400, new Answer { text = "Type a command." });
             if (line.Length > 500) return Json(400, new Answer { text = "That command is too long." });
-            string cmd = line.Split(' ')[0].ToLowerInvariant();
-            string shown = cmd == "set" && line.Split(' ').Length > 1 && line.Split(' ')[1].Equals("password", StringComparison.OrdinalIgnoreCase)
+            var words = line.Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
+            string shown = words.Length >= 2 && words[0].Equals("set", StringComparison.OrdinalIgnoreCase) &&
+                words[1].Equals("password", StringComparison.OrdinalIgnoreCase)
                 ? "set password (hidden)" : line;
             Debug.Log($"Server: web admin {s.name} ({ip}): {shown}");
             string answer = role >= NetModeration.ServerConsole

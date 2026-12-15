@@ -14,10 +14,10 @@ namespace GoF2Remake.World
     {
         bool RadioBlocked => LevelMissionActive != null && LevelMissionActive();
         /// <summary>A story speaker's line in the radio box (Level::createRadioMessage 0x13 / 0x1b), with its voice.</summary>
-        public void QueueLine(int text, int speakerId, string voice = null)
+        public void QueueLine(int text, int speakerId, string voice = null, float delayMs = 2000f)
         {
             if (RadioBlocked) return;
-            chatterQueue.Enqueue(new Chatter { text = Localization.Get(text), speaker = StoryTable.SpeakerName(speakerId), speakerId = speakerId, voice = voice });
+            chatterQueue.Enqueue(new Chatter { text = Localization.Get(text), speaker = StoryTable.SpeakerName(speakerId), speakerId = speakerId, voice = voice, delayMs = delayMs });
         }
         /// <summary>The generic line on screen (after the 2000 ms delay), null = none.</summary>
         public Chatter ChatterVisible => chatter != null && chatterMs >= 2000f ? chatter : null;
@@ -110,7 +110,7 @@ namespace GoF2Remake.World
         /// <summary>Remake: the chatter stays up at least until its voice clip is over (as Radio.HoldFor).</summary>
         public void HoldChatter(float ms) { if (chatter != null) chatterDurationMs = Mathf.Max(chatterDurationMs, ms); }
         /// <summary>Radio::update: hidden 2000 ms, then lines * 2000 + 1500 ms (world time).</summary>
-        void UpdateChatter(float dtMs)
+        internal void UpdateChatter(float dtMs)
         {
             if (wingmanQuietMs > 0f) wingmanQuietMs -= dtMs;
             if (crewQuietMs > 0f) crewQuietMs -= dtMs;
@@ -124,7 +124,7 @@ namespace GoF2Remake.World
             }
             if (chatterQueue.Count == 0) return;
             chatter = chatterQueue.Dequeue();
-            chatterMs = chatter.now ? 2000f : 0f;
+            chatterMs = chatter.now ? 2000f : 2000f - chatter.delayMs;
             chatterDurationMs = Mathf.Max(1, Mathf.CeilToInt(chatter.text.Length / 55f)) * 2000f + 1500f;
         }
         /// <summary>A HUD message (Hud::hudEvent), e.g. "Signature invalid".</summary>
@@ -148,7 +148,7 @@ namespace GoF2Remake.World
         /// <summary>The event's outpost or boss destroyed (whoever did it): the pirates' "Nooooo!" for an outpost and its turrets
         /// going with it, and the bounty (outpost 10 000 + 1500 per rank, boss 4000 + 1500 per rank; x1.5 in a Dangerous
         /// system; a Pirate activity report's own bounty, set when it was reported, and the report marked done).</summary>
-        public void PirateEventDone(NpcShip ship)
+        public void PirateEventDone(NpcShip ship, bool byPlayer)
         {
             int rank = Mathf.Min(Session.Rank, 20);
             bool outpost = ship.Spec.pirateEvent == SpawnSpec.EventOutpost;
@@ -167,7 +167,7 @@ namespace GoF2Remake.World
                 if (GoF2Remake.Data.NetSession.Active)
                 {
                     bool remote = ship.Target.killedByRemote && ship.Target.remoteKiller != ulong.MaxValue;
-                    ulong killer = remote ? ship.Target.remoteKiller : GoF2Remake.Data.NetSession.LocalId;
+                    ulong killer = remote ? ship.Target.remoteKiller : (byPlayer || ship.Target.killedByPlayerAlly) ? GoF2Remake.Data.NetSession.LocalId : ulong.MaxValue;
                     SpaceHooks.PirateSightingDone?.Invoke(ship.Spec.sightingId, killer);
                     return;
                 }
@@ -210,7 +210,7 @@ namespace GoF2Remake.World
             for (int i = 0; i < VoidTalkCounts[c] && start + i < VoidTalk.Length; i++)
             {
                 var (image, text) = VoidTalk[start + i];
-                QueueLine(text, image, GenericVoice.For(text));
+                QueueLine(text, image, GenericVoice.For(text), i == 0 ? 5000f : 2000f);
             }
         }
     }

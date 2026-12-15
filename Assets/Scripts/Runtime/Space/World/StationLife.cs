@@ -31,7 +31,7 @@ namespace GoF2Remake.World
         public class Drone
         {
             public Transform transform;
-            public float start, sign, cooldownS, weldS;
+            public float start, sign, cooldownS, weldS, sparkDue;
             public State state;
             public Vector3 target, spotAt, spotNormal;
             public Quaternion targetRotation;
@@ -168,7 +168,8 @@ namespace GoF2Remake.World
                             if (Approach(d, d.target, d.targetRotation, Vector3.zero, dt, ReachedM)) { d.state = State.Welding; d.weldS = Random.Range(WeldMinS, WeldMaxS); }
                             break;
                         case State.Welding:
-                            if (Random.value < dt * 30f) Spark(d);
+                            d.sparkDue += dt * 30f;
+                            for (int n = 0; d.sparkDue >= 1f && n < 4; n++) { Spark(d); d.sparkDue -= 1f; }
                             if ((d.weldS -= dt) <= 0f) { d.state = State.Back; d.cooldownS = Random.value * CooldownMaxS; }
                             break;
                         case State.Back:

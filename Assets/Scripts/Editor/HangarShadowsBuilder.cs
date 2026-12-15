@@ -36,7 +36,6 @@ namespace GoF2Remake.EditorTools
             foreach (var a in db.Assemblies) if (a.category == "ships" && a.pack != Modding.ModShips.Pack) names.Add(a.name);
             var set = AssetDatabase.LoadAssetAtPath<ShipShadowSet>(SetPath);
             if (set == null) { set = ScriptableObject.CreateInstance<ShipShadowSet>(); AssetDatabase.CreateAsset(set, SetPath); }
-            set.entries.Clear();
             var scene = EditorSceneManager.NewPreviewScene();
             var made = new List<(ShipShadowSet.Entry entry, string path)>();
             try
@@ -61,7 +60,7 @@ namespace GoF2Remake.EditorTools
             foreach (var p in new List<string>(made.ConvertAll(m => m.path)) { ovalPath })
             {
                 var ti = (TextureImporter)AssetImporter.GetAtPath(p);
-                if (ti == null) continue;
+                if (ti == null) { Debug.LogError($"GoF2: missing importer for {p}"); return; }
                 ti.textureType = TextureImporterType.Default;
                 ti.alphaIsTransparency = false;
                 ti.alphaSource = TextureImporterAlphaSource.FromInput;
@@ -74,9 +73,13 @@ namespace GoF2Remake.EditorTools
             foreach (var (entry, path) in made)
             {
                 entry.texture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
-                set.entries.Add(entry);
+                if (entry.texture == null) { Debug.LogError($"GoF2: missing shadow {path}"); return; }
             }
-            set.oval = AssetDatabase.LoadAssetAtPath<Texture2D>(ovalPath);
+            var oval = AssetDatabase.LoadAssetAtPath<Texture2D>(ovalPath);
+            if (oval == null) { Debug.LogError($"GoF2: missing shadow {ovalPath}"); return; }
+            set.entries.Clear();
+            foreach (var item in made) set.entries.Add(item.entry);
+            set.oval = oval;
             var shader = Shader.Find("GoF2/HangarShadow");
             var mat = AssetDatabase.LoadAssetAtPath<Material>(MaterialPath);
             if (mat == null && shader != null) { mat = new Material(shader); AssetDatabase.CreateAsset(mat, MaterialPath); }

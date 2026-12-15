@@ -16,7 +16,8 @@ namespace GoF2Remake.UI
     {
         readonly string clientId;
         readonly object gate = new object();
-        string pendingActivity;    // JSON object, or "null" to clear; null = nothing new
+        string desiredActivity;    // replay after reconnect
+        Stream activePipe;
         Thread thread;
         volatile bool running;
 
@@ -33,10 +34,15 @@ namespace GoF2Remake.UI
         /// <summary>The activity to show (a JSON object), or null to clear it.</summary>
         public void SetActivity(string activityJson)
         {
-            lock (gate) pendingActivity = activityJson ?? "null";
+            lock (gate) desiredActivity = activityJson ?? "null";
         }
 
-        public void Dispose() => running = false;
+        public void Dispose()
+        {
+            Stream pipe;
+            lock (gate) { running = false; pipe = activePipe; }
+            try { pipe?.Dispose(); } catch (Exception) { }
+        }
 
         void Run()
         {
@@ -49,6 +55,11 @@ namespace GoF2Remake.UI
                 if (pipe == null) { Sleep(15000); continue; }
                 try
                 {
+                    lock (gate)
+                    {
+                        if (!running) return;
+                        activePipe = pipe;
+                    }
                     Write(pipe, 0, "{\"v\":1,\"client_id\":\"" + clientId + "\"}");
                     Read(pipe);   // READY
                     UnityEngine.Debug.Log("DiscordIpc: connected to Discord");
@@ -56,7 +67,7 @@ namespace GoF2Remake.UI
                     while (running)
                     {
                         string activity;
-                        lock (gate) { activity = pendingActivity; pendingActivity = null; }
+                        lock (gate) activity = desiredActivity;
                         if (activity != null && activity != lastSent)
                         {
                             string nonce = Guid.NewGuid().ToString("N");
@@ -70,7 +81,11 @@ namespace GoF2Remake.UI
                     }
                 }
                 catch (Exception) { /* Discord closed or the pipe broke: reconnect later */ }
-                finally { try { pipe.Dispose(); } catch (Exception) { } }
+                finally
+                {
+                    lock (gate) activePipe = null;
+                    try { pipe.Dispose(); } catch (Exception) { }
+                }
                 if (running) Sleep(15000);
             }
 #endif

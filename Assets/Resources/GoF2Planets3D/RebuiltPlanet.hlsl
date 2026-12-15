@@ -221,12 +221,12 @@ half4 RebuiltFrag(Varyings i, out float depthOut : SV_Depth) : SV_Target
             float2 pp = abs(w3.z) > 1e-6 ? w3.xy / w3.z : float2(1e3, 1e3);
             bool hidden = r < 1.0 && sign(pp.y) != _RingE1.w;   // (its far half behind the body)
             float rv = (length(pp) - _RingR.x) / (_RingR.y - _RingR.x);
+            float2 ruv = float2(atan2(pp.y, pp.x) / (2.0 * PI) + 0.5, rv);
+            float ruAlt = frac(ruv.x + 0.5) - 0.5;   // (the mip from an angle that doesn't wrap here)
+            float2 rdx = ddx(ruv), rdy = ddy(ruv), adx = float2(ddx(ruAlt), ddy(ruAlt));
+            if (dot(adx, adx) < rdx.x * rdx.x + rdy.x * rdy.x) { rdx.x = adx.x; rdy.x = adx.y; }
             if (!hidden && rv >= 0.0 && rv <= 1.0)
             {
-                float2 ruv = float2(atan2(pp.y, pp.x) / (2.0 * PI) + 0.5, rv);
-                float ruAlt = frac(ruv.x + 0.5) - 0.5;   // (the mip from an angle that doesn't wrap here)
-                float2 rdx = ddx(ruv), rdy = ddy(ruv), adx = float2(ddx(ruAlt), ddy(ruAlt));
-                if (dot(adx, adx) < rdx.x * rdx.x + rdy.x * rdy.x) { rdx.x = adx.x; rdy.x = adx.y; }
                 float4 rg = SAMPLE_TEXTURE2D_GRAD(_Ring, sampler_Ring, ruv, rdx, rdy);
                 outc = outc * (1.0 - rg.a) + rg.rgb;
                 alpha = alpha * (1.0 - rg.a) + rg.a;

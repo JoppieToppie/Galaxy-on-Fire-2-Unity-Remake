@@ -442,6 +442,9 @@ namespace GoF2Remake.Flight
         {
             if (InTurretView) SetTurretView(false);
             if (hpHooked && gun?.owner != null) gun.owner.Damaged -= OnShipHit;
+            core?.Destroy();
+            if (loop != null) Destroy(loop);
+            if (collectLoop != null) Destroy(collectLoop);
         }
 
         /// <summary>Remake mods (turretHitpoints): a hit on the ship wears down the turrets on the side it came from (its
@@ -469,7 +472,7 @@ namespace GoF2Remake.Flight
             var group = On(gameObject);
             var firstAuto = group.Find(t => t.IsAuto);
             if (firstAuto != null && (!manualFirst || !group.Exists(t => !t.IsAuto))) { firstAuto.SetAuto(!firstAuto.AutoEnabled); return; }
-            var manual = group.FindAll(t => !t.IsAuto && !t.Gunnered);   // a squadmate's turret (NetGunner) is skipped
+            var manual = group.FindAll(t => !t.IsAuto && !t.Gunnered && !t.Wrecked);   // a squadmate's turret (NetGunner) is skipped
             if (manual.Count == 0 && group.Exists(t => t.Gunnered)) { group[0].Message?.Invoke(Localization.Extra("turretManned", "Another player is controlling this turret.")); return; }
             int at = manual.FindIndex(t => t.InTurretView);
             if (at < 0) { if (manual.Count > 0) manual[0].SetTurretView(true); }
@@ -526,7 +529,7 @@ namespace GoF2Remake.Flight
                 (herald.Count > 0 ? herald[0] : this).Message?.Invoke(Localization.Extra("turretManned", "Another player is controlling this turret."));
                 return;
             }
-            if (on && (IsAuto || weapons == null || GunsBlocked || Time.timeScale <= 0f || Navigation.ConversationRuns)) return;
+            if (on && (Wrecked || IsAuto || weapons == null || weapons.SteeringMissile || GunsBlocked || Time.timeScale <= 0f || Navigation.ConversationRuns)) return;
             if (InTurretView == on) return;
             if (on) foreach (var other in On(gameObject)) if (other != this && other.InTurretView) other.SetTurretView(false);
             InTurretView = on;

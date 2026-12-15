@@ -161,7 +161,10 @@ namespace GoF2Remake.Tests
             Assert.AreSame(reward, campaign.RewardAt("profile:a", AlphaStation));
             Assert.IsNull(campaign.RewardAt("profile:b", AlphaStation));
             Assert.IsNull(campaign.RewardAt("profile:a", SoloStation));
-            Assert.IsNull(NpcFactionWar.Campaign.Read(campaign.Snapshot(true)).RewardAt("profile:a", AlphaStation));
+            var shared = campaign.Snapshot(true);
+            StringAssert.DoesNotContain("battle-reward", shared);
+            StringAssert.DoesNotContain("profile:a", shared);
+            Assert.IsNull(NpcFactionWar.Campaign.Read(shared).RewardAt("profile:a", AlphaStation));
             var restored = NpcFactionWar.Campaign.Read(campaign.Snapshot());
             Assert.AreEqual("battle-reward", restored.RewardAt("profile:a", AlphaStation).id);
             restored.ReplaceOrbitRewards(AlphaStation, new NpcFactionWar.VictoryReward[0]);

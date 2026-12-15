@@ -50,11 +50,11 @@ namespace GoF2Remake.World
             ageMs += Time.deltaTime * 1000f;
             if (owner == null || ageMs >= spec.lifeMs) { Destroy(gameObject); return; }
             float a = Mathf.Clamp01(Mathf.Min(ageMs / FadeMs, (spec.lifeMs - ageMs) / FadeMs));
-            if (body != null) body.material.color = new Color(Mouth.r, Mouth.g, Mouth.b, Mouth.a * a);
+            if (body != null) RiftHazards.SetTint(body, new Color(Mouth.r, Mouth.g, Mouth.b, Mouth.a * a));
             if (exitBody != null)
             {
                 exitBody.transform.position = ExitPoint;
-                exitBody.material.color = new Color(Exit.r, Exit.g, Exit.b, Exit.a * a);
+                RiftHazards.SetTint(exitBody, new Color(Exit.r, Exit.g, Exit.b, Exit.a * a));
             }
             var p = RiftHazards.Player(level);
             float r = spec.radius * M;

@@ -264,6 +264,7 @@ namespace GoF2Remake.World
         }
 
         // 157 (campaign_levels_c.md 3.17): the fight, then the ending of the add-on's story.
+        bool openingBlastDone;
         void Tick157(float dtMs)
         {
             var harval = S(21);
@@ -387,6 +388,7 @@ namespace GoF2Remake.World
                     Player.rotation = Quaternion.LookRotation(Dir(Vector3.forward), Vector3.up);
                     playerSpeed = 10f;
                     burnMs = -1f;
+                    openingBlastDone = false;
                     blastMs = -1f;
                     Step = 9;
                     break;
@@ -407,9 +409,10 @@ namespace GoF2Remake.World
                     }
                     // After radio 13 the first explosion (0x8c4) at + (-2000, 1000, -8000); 300 ms later burning stage 1;
                     // then one every 8000 ms at + (-6000, 2000, -10000) (the timer restarts at -2000 after 6000).
-                    if (blastMs < 0f && Over(13))
+                    if (!openingBlastDone && Over(13))
                     {
                         Blast(VAt(new Vector3(-2000, 1000, -8000)), combat?.explosionMid, 5f);
+                        openingBlastDone = true;
                         blastMs = 0f;
                         burnMs = 300f;
                     }

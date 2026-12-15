@@ -131,7 +131,7 @@ namespace GoF2Remake.UI
                 if (gameModel)
                 {
                     // Back to the ship's own model: its own hardpoints too.
-                    s.Mounts.Clear();
+                    s.ClearMounts();
                     s.Mounts.AddRange(Database.GameMounts(s.OverrideIndex).Select(ProjectShip.Copy));
                 }
                 RequestReload(true);
@@ -149,7 +149,13 @@ namespace GoF2Remake.UI
                 // button back to it; the length above is what the model is fitted to.
                 var fileRow = Add(ship, new VisualElement(), "mbv-row");
                 var fileScale = Add(fileRow, new Label(), "mbv-inline-label");
-                float HullScale() { var h = HullOf(boundTransform); return h != null && !reloading ? h.localScale.x : 0f; }
+                float HullScale()
+                {
+                    if (reloadPending || reloading || Current != s || boundShip != ModBuilder.IndexOf(s) ||
+                        boundTransform == null || boundTransform != level.PlayerShip) return 0f;
+                    var h = HullOf(boundTransform);
+                    return h != null ? h.localScale.x : 0f;
+                }
                 void ShowFileScale() => fileScale.text = HullScale() is float f && f > 0f
                     ? string.Format(T("mbFileScale", "{0}% of the model file's size"), (f * 100f).ToString(f < 0.1f ? "0.##" : "0.#"))
                     : T("mbFileScaleWait", "Size against the file: once the ship is built");
@@ -164,9 +170,9 @@ namespace GoF2Remake.UI
                 void TurnRow(string key, string english, Func<float> get, Action<float> set)
                 {
                     var row = Add(ship, new VisualElement(), "mbv-row");
-                    Add(row, new Label($"{T(key, english)}: {Mathf.RoundToInt(get())}�"), "mbv-inline-label");
-                    Act(row, "-90�", () => TurnModel(s, () => set(Mathf.Repeat(get() - 90f, 360f))));
-                    Act(row, "+90�", () => TurnModel(s, () => set(Mathf.Repeat(get() + 90f, 360f))));
+                    Add(row, new Label($"{T(key, english)}: {Mathf.RoundToInt(get())}°"), "mbv-inline-label");
+                    Act(row, "-90°", () => TurnModel(s, () => set(Mathf.Repeat(get() - 90f, 360f))));
+                    Act(row, "+90°", () => TurnModel(s, () => set(Mathf.Repeat(get() + 90f, 360f))));
                 }
                 TurnRow("mbYawAxis", "Turn (yaw)", () => s.ModelYaw, v => s.ModelYaw = v);
                 TurnRow("mbPitchAxis", "Tip (pitch)", () => s.ModelPitch, v => s.ModelPitch = v);
@@ -218,7 +224,7 @@ namespace GoF2Remake.UI
                         RequestReload(false);
                         BuildShipPage();
                     }));
-                if (current != null) Act(row, "�", () => { s.SetHullTexture(r, null); RequestReload(false); BuildShipPage(); }, "mbv-step");
+                if (current != null) Act(row, "×", () => { s.SetHullTexture(r, null); RequestReload(false); BuildShipPage(); }, "mbv-step");
             }
         }
         /// <summary>The ship's glowing parts (ships.json "addParts", CustomAddPart): the original's additive layers beside the
@@ -247,7 +253,7 @@ namespace GoF2Remake.UI
                         BuildShipPage();
                     }));
                 if (!string.IsNullOrEmpty(texture)) Act(row, T("mbPartTextureOff", "No texture"), () => { s.SetPartTexture(index, null); RequestReload(false); BuildShipPage(); });
-                Act(row, "�", () => { s.RemovePart(index); RequestReload(false); BuildShipPage(); }, "mbv-step");
+                Act(row, "×", () => { s.RemovePart(index); RequestReload(false); BuildShipPage(); }, "mbv-step");
             }
             if (!ModImport.Available) return;
             var arow = Add(ship, new VisualElement(), "mbv-row");
@@ -388,7 +394,7 @@ namespace GoF2Remake.UI
             {
                 int type = t;
                 var row = Add(hardpoints, new VisualElement(), "mbv-row", "mbv-slot-row");
-                Add(row, new Label(string.Format(T("mbSlotsLine", "{0} slots: {1}  �  {2} points"), T("mbType" + TypeNames[t], TypeNames[t]), s.SlotCount(t), s.MountCount(t))), "mbv-inline-label");
+                Add(row, new Label(string.Format(T("mbSlotsLine", "{0} slots: {1}  ·  {2} points"), T("mbType" + TypeNames[t], TypeNames[t]), s.SlotCount(t), s.MountCount(t))), "mbv-inline-label");
                 Act(row, "-", () => { s.SetSlotCount(type, s.SlotCount(type) - 1); MarkDirty(); BuildHardpointsPage(); BuildLoadoutPage(); }, "mbv-step");
                 Act(row, "+", () => { s.SetSlotCount(type, s.SlotCount(type) + 1); MarkDirty(); BuildHardpointsPage(); BuildLoadoutPage(); }, "mbv-step");
             }
@@ -399,7 +405,7 @@ namespace GoF2Remake.UI
             {
                 int index = i;
                 var m = s.Mounts[i];
-                int type = m.slotType == 8 ? 4 : Mathf.Clamp(m.slotType, 0, 3);
+                int type = MountType(m.slotType);
                 counts[type]++;
                 var p = m.position_engine ?? new int[3];
                 var row = new Button(() => { sound(false); gizmo.Selected = index; gizmo.Refresh(); BuildHardpointsPage(); }) { focusable = false };
@@ -422,7 +428,7 @@ namespace GoF2Remake.UI
             if (s == null || i < 0 || i >= s.Count) { px = null; return; }
             var m = s[i];
             m.position_engine ??= new int[3];
-            int type = m.slotType == 8 ? 4 : Mathf.Clamp(m.slotType, 0, 3);
+            int type = MountType(m.slotType);
             var selectedBox = Add(into ?? hardpoints, new VisualElement(), "mbv-selected");
             Heading(selectedBox, string.Format(T("mbSelectedPoint", "Selected: {0}"), T("mbType" + TypeNames[type], TypeNames[type])));
             var xyz = Add(selectedBox, new VisualElement(), "mbv-row", "mbv-xyz");
@@ -613,12 +619,13 @@ namespace GoF2Remake.UI
                 ModBuilder.ApplyShip();
                 BuildLoadoutPage();
             });
+            Note(loadout, "Items are fitted in order. Removing an item moves the following items up.");
             var slots = SlotsOf(db, s);
             for (int kind = 0; kind < 4; kind++)
             {
                 if (s.SlotCount(kind) <= 0) continue;
                 Heading(loadout, T("mbKind" + kind, kind == 0 ? "Primary weapons" : kind == 1 ? "Secondary weapons" : kind == 2 ? "Turrets" : "Equipment"));
-                for (int i = 0; i < s.SlotCount(kind); i++)
+                for (int i = 0; i < Mathf.Min(s.SlotCount(kind), slots[kind].Count + 1); i++)
                 {
                     int k = kind, slot = i;
                     int item = slot < slots[k].Count ? slots[k][slot] : -1;
@@ -648,8 +655,13 @@ namespace GoF2Remake.UI
             var db = Database.Shared;
             var s = Current;
             var slots = SlotsOf(db, s);
+            if (item >= 0 && slot > slots[kind].Count) { Status("Fill earlier slots of this kind first.", true); return; }
             while (slots[kind].Count <= slot) slots[kind].Add(-1);
             slots[kind][slot] = item;
+            CommitLoadout(s, slots);
+        }
+        void CommitLoadout(ProjectShip s, List<int>[] slots)
+        {
             var list = new List<ItemStack>();
             for (int k = 0; k < 4; k++)
                 for (int i = 0; i < Mathf.Min(slots[k].Count, s.SlotCount(k)); i++)
@@ -728,6 +740,7 @@ namespace GoF2Remake.UI
             int type = s[i].slotType;
             int before = s.Count(x => x.slotType == type);
             s.RemoveAt(i);
+            if (s.Count == 0 && Current?.Mounts == s) Current.ClearMounts();
             if (type < 3 && SlotsFollow && Current.SlotCount(type) == before) Current.SetSlotCount(type, before - 1);   // the slots followed the points
             gizmo.Selected = -1;
             gizmo.Refresh();
@@ -778,7 +791,7 @@ namespace GoF2Remake.UI
                 b = new Bounds(Vector3.zero, b.size);
             }
             int w = G(b.extents.x * 0.45f), cy = G(b.center.y), front = G(b.max.z - b.size.z * 0.2f), back = G(b.min.z), under = G(b.min.y + b.size.y * 0.3f);
-            s.Mounts.Clear();
+            s.ClearMounts();
             s.Mounts.Add(new WeaponMount { slotType = 0, position_engine = new[] { -w, cy, front } });
             s.Mounts.Add(new WeaponMount { slotType = 0, position_engine = new[] { w, cy, front } });
             s.Mounts.Add(new WeaponMount { slotType = 1, position_engine = new[] { 0, under, G(b.center.z) } });

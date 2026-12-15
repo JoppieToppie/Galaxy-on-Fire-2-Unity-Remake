@@ -264,6 +264,7 @@ namespace GoF2Remake.World
             Navigation.SetAutopilot(null);
             Navigation.Targets.RemoveAll(t => t.kind == Navigation.Kind.Jumpgate);
             SystemJump?.SetJumpgate(null);
+            if (Traffic != null) Traffic.Gate = null;
             // The first destruction leaves visible collidable scrap until reclamation.
         }
 
@@ -308,6 +309,7 @@ namespace GoF2Remake.World
             HullCollision.Attach(Jumpgate, null, Jumpgate.GetComponent<Obstacle>(), forceExact: true);
             Navigation.AddPlayerJumpgateTarget();
             SystemJump.SetJumpgate(Jumpgate);
+            if (Traffic != null) Traffic.Gate = Jumpgate;
         }
 
         /// <summary>The station's volumes (collision.json) and the visible jumpgate's sphere (see Obstacle).</summary>
@@ -347,14 +349,14 @@ namespace GoF2Remake.World
         /// the new model, its flight stats, the chase camera's distance and the model-bound parts (exhaust particles, cloak,
         /// mounted turret) rebuilt; the old hull's turrets go, the new one's come (the capital ships, ships 45 / 51).
         /// Session.ShipIndex and PlayerHull's pick are set first (the model is PlayerHull.Assembly).</summary>
-        public void SwapPlayerShip(int shipIndex)
+        public bool SwapPlayerShip(int shipIndex)
         {
             var ctrl = Player;
-            if (ctrl == null) return;
+            if (ctrl == null) return false;
             int before = Session.ShipIndex;
             Session.ShipIndex = shipIndex;
             var prefab = AssembledObject.LoadPrefab(PlayerHull.Assembly(db, shipIndex));
-            if (prefab == null) { Session.ShipIndex = before; return; }
+            if (prefab == null) { Session.ShipIndex = before; return false; }
             FreeLook?.SetMinOrbitDistance(Modding.ModShipView.MinOrbit(db.Ship(shipIndex)));
             FreeLook?.SetDefaultOrbitDistance(Modding.ModShipView.OrbitDistance(db.Ship(shipIndex)));
             Hangar.SyncBuiltIn(db);   // the new hull's built-in items, the old one's gone
@@ -400,6 +402,7 @@ namespace GoF2Remake.World
             hardpoints = Modding.ModHardpoints.AttachWeapons(db, shipIndex, Session.Equipment, ctrl.visualModel);
 
             PlayerHull.AttachTurrets(this);
+            return true;
         }
         void SpawnPlayer()
         {
@@ -425,6 +428,8 @@ namespace GoF2Remake.World
             else if (launchFromMobile >= 0 && Mobiles.Find(m => m.Station == launchFromMobile) is MobileStation from)
             {
                 var pose = from.LaunchPose();   // remake mods: out beside the mobile station, along its course
+                // Mobile launches start on the right hull edge. Shift the slot range outward to 0..560 m.
+                if (NetSession.Active) pose.position += pose.rotation * Vector3.right * (3 * 80f);
                 root.transform.SetPositionAndRotation(pose.position, pose.rotation);
             }
             else
@@ -756,7 +761,7 @@ namespace GoF2Remake.World
             if (chase.scriptCamera) return;   // a level script's cutscene camera owns it (its Release brings the chase back)
             chase.enabled = true;   // eases from here to the chase position
             if (skipped) chase.Snap();
-            if (Session.ProgrammedStation >= 0 && !Session.InstantJump) Navigation?.ContinueToProgrammedStation();
+            if (Session.ProgrammedStation >= 0 && !Session.InstantJump && !Session.SlipstreamDeparture) Navigation?.ContinueToProgrammedStation();
         }
         /// <summary>A level that opens on its own cutscene (LevelScript ctor, index 78 / 81): no launch / arrival camera.</summary>
         public void EndStartSequence()

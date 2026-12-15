@@ -24,6 +24,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.ExceptionServices;
 using GoF2Remake.Data;
 using MoonSharp.Interpreter;
 using Newtonsoft.Json.Linq;
@@ -357,6 +358,7 @@ LIMITS
 
         static void ShowDefinedTutorials()
         {
+            SyncDefinedTutorials();
             if (definedPending.Count == 0) return;
             SceneHandle scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().handle;
             for (int i = 0; i < definedPending.Count; i++)
@@ -378,7 +380,8 @@ LIMITS
                         });
                     if (!shown) continue;
                     definedPending.RemoveAt(i);
-                    // Nonblocking hints have no acknowledgement button. Read them in the handbook to complete.
+                    if (t.presentation == "hint" && !t.handbook && generation == tutorialGeneration && ReferenceEquals(save, Session.ScriptData))
+                        CompleteDefined(t);
                     definedLast[DefinedKey(t.mod, t.id)] = Time.realtimeSinceStartup;
                     return;
                 }
@@ -410,13 +413,12 @@ LIMITS
             var t = tutorials[0];
             try
             {
-                int generation = tutorialGeneration;
                 var save = Session.ScriptData;
                 if (GameHooks.TutorialPopupAcknowledged != null)
                 {
                     if (!GameHooks.TutorialPopupAcknowledged(t.title, t.text, () =>
                     {
-                        if (generation == tutorialGeneration && ReferenceEquals(save, Session.ScriptData)) t.shown?.Invoke();
+                        if (ReferenceEquals(save, Session.ScriptData)) t.shown?.Invoke();
                     })) return;
                 }
                 else
@@ -797,25 +799,32 @@ LIMITS
                             for (int i = 0; i < ps.Length; i++) if (ps[i].ParameterType.IsByRef) values.Add(clr[i]);
                             return new ScriptAccess.Multi { values = values.ToArray() };
                         }
-                        var callOriginal = DynValue.NewCallback((context, args) =>
-                        {
-                            if (original == null) return DynValue.Nil;
-                            var clr = new object[ps.Length];
-                            for (int i = 0; i < ps.Length; i++) clr[i] = ps[i].IsOut ? null : ScriptAccess.Argument(i < args.Count ? args[i] : DynValue.Nil, ps[i].ParameterType);
-                            object r = Original(clr);
-                            return r is ScriptAccess.Multi m ? DynValue.NewTuple(m.values.Select(ToLua).ToArray()) : ToLua(r);
-                        }, member);
                         bool removed = false;
                         Delegate mine = null;
                         mine = ScriptAccess.MakeDelegate(dt, args =>
                         {
                             // Off, stopped or called from a worker thread: the game's own delegate, untouched.
                             if (removed || stopped || !ScriptAccess.OnMainThread) return Original(args);
+                            bool called = false;
+                            object previous = null;
+                            ExceptionDispatchInfo thrown = null;
+                            var callOriginal = DynValue.NewCallback((context, supplied) =>
+                            {
+                                if (original == null) return DynValue.Nil;
+                                var clr = new object[ps.Length];
+                                for (int i = 0; i < ps.Length; i++) clr[i] = ps[i].IsOut ? null : ScriptAccess.Argument(i < supplied.Count ? supplied[i] : DynValue.Nil, ps[i].ParameterType);
+                                object r;
+                                try { r = previous = Original(clr); }
+                                catch (Exception e) { thrown = ExceptionDispatchInfo.Capture(e); throw; }
+                                called = true;
+                                return r is ScriptAccess.Multi m ? DynValue.NewTuple(m.values.Select(ToLua).ToArray()) : ToLua(r);
+                            }, member);
                             var lua = new DynValue[args.Length + 1];
                             lua[0] = callOriginal;
                             for (int i = 0; i < args.Length; i++) lua[i + 1] = ToLua(args[i]);
-                            var result = Call(fn, out bool ok, false, lua);
-                            return ok ? result : Original(args);   // a failing hook leaves the game as it was
+                            var result = InvokeLua(fn, out bool ok, false, lua, out _, () => thrown != null);
+                            if (!ok) thrown?.Throw();
+                            return ok ? result : called ? previous : Original(args);
                         });
                         set(mine);
                         off = () => { removed = true; if (ReferenceEquals(get(), mine)) set(original); };

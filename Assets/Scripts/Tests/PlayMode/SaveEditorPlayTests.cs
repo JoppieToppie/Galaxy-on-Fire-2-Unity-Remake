@@ -46,7 +46,9 @@ namespace GoF2Remake.Tests
             ((Slider)Row("saveEdStanding0").Field).value = -60;
             ((Slider)Row("saveEdMod1").Field).value = 2;
             Row("saveEdMedal3").Step(1);
+            int kaamoBefore = Session.KaamoState;
             Row("saveEdKaamoState").Step(1);
+            Assert.AreNotEqual(kaamoBefore, Session.KaamoState);
             ((Toggle)Row("saveEdKaamoVip").Field).value = true;
             var system = controls.First(c => c.def.id.StartsWith("saveEdSystem") && !((Toggle)c.Field).value);
             int systemIndex = int.Parse(system.def.id.Substring("saveEdSystem".Length));

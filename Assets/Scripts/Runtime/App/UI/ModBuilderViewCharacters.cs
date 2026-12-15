@@ -267,13 +267,13 @@ namespace GoF2Remake.UI
             new DragScroll(scroll);
             var grid = Add(scroll, new VisualElement(), "mbv-picker-grid");
             var names = Enumerable.Range(0, StoryTable.SpeakerCount).Select(StoryTable.OriginalSpeakerName).ToList();
-            var seen = new HashSet<string>();
             for (int i = 0; i < names.Count; i++)
             {
                 string n = names[i];
-                if (string.IsNullOrWhiteSpace(n) || !seen.Add(n)) continue;   // one tile per name (the generic speakers repeat)
+                if (string.IsNullOrWhiteSpace(n)) continue;
                 int speaker = i;
-                string value = names.Count(x => x == n) == 1 ? n : speaker.ToString();
+                bool repeated = names.Count(x => x == n) > 1;
+                string value = repeated ? speaker.ToString() : n;
                 var tile = new Button(() =>
                 {
                     sound(false);
@@ -285,7 +285,7 @@ namespace GoF2Remake.UI
                 var clip = Add(tile, new VisualElement { pickingMode = PickingMode.Ignore }, "mbv-speaker-clip");
                 var portrait = Add(clip, new VisualElement { pickingMode = PickingMode.Ignore }, "mbv-portrait", "mbv-portrait--small");
                 Portrait.ShowSpeaker(portrait, speaker, false, original: true);
-                Add(tile, new Label(n) { pickingMode = PickingMode.Ignore }, "mbv-tile-name");
+                Add(tile, new Label(repeated ? $"{n} ({speaker})" : n) { pickingMode = PickingMode.Ignore }, "mbv-tile-name");
                 grid.Add(tile);
             }
             Act(boxEl, T("mbCancel", "Cancel"), CloseModal);

@@ -173,6 +173,7 @@ namespace GoF2Remake.Modding
                 if (!(ModContent.Parse(mod).playerInfrastructure is ModPlayerInfrastructure rules)) continue;
                 current = rules;
                 currentRulesMod = mod;
+                if (!rules.Enabled) continue;
                 minimumScales.Station = Math.Max(minimumScales.Station, rules.MinimumStationScale);
                 minimumScales.Jumpgate = Math.Max(minimumScales.Jumpgate, rules.MinimumJumpgateScale);
             }

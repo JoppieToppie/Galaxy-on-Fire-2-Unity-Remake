@@ -81,6 +81,15 @@ namespace GoF2Remake.World
                 {
                     accelerationLead = true,
                     Sensor = ship.Detects,
+                    // Prefer an uncovered threat in range, keeping a shared target when it is the only one.
+                    Measure = (e, from, _) =>
+                    {
+                        float distance = (e.transform.position - from).magnitude;
+                        if (!ship.IsWingman || distance >= t.picking.rangeUnits * 0.05f) return distance;
+                        foreach (var other in set.turrets)
+                            if (other != t && other.picking?.Current == e) return distance;
+                        return distance * 0.25f;
+                    },
                     // no aiming at a cloaked target; a wingman's (a crew pilot's turrets, Data.Crew) at what is hostile to the
                     // player, as the player's own turrets
                     Candidate = e => e != null && e.Targetable && !e.cloaked

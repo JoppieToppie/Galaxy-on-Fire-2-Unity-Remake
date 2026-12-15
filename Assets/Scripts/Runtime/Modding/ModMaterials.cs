@@ -281,25 +281,28 @@ namespace GoF2Remake.Modding
             }
             m.SetFloat("_Smoothness", e.smoothness);
             Es2Layers(mod, e, m);
-            ChorusLayers(mod, e, m);
+            bool chorusActive = ChorusLayers(mod, e, m);
             HitFlash(e, m, GlowWave(mod, e, m));
             LavaFlow(mod, e, m);
-            var em = Texture(mod, e.emission, false);
-            bool emColor = e.emissionColor != null && e.emissionColor.Length >= 3;
-            if (em != null || emColor)
+            if (!chorusActive)
             {
-                m.SetTexture("_EmissionMap", em);
-                var ec = Rgb(e.emissionColor, Color.white) * e.emissionIntensity;
-                ec.a = 1f;
-                m.SetColor("_EmissionColor", ec);
-                Glowing(m);
-            }
-            else m.SetColor("_EmissionColor", Color.black);
-            if (em == null && !emColor && !string.IsNullOrEmpty(e.damageEmission))
-            {
-                // Battle damage embers: dark until DamageEmbers lights them with the hull damage.
-                var dmg = Texture(mod, e.damageEmission, false);
-                if (dmg != null) { m.SetTexture("_EmissionMap", dmg); Glowing(m); m.SetOverrideTag(DamageEmbersTag, "1"); }
+                var em = Texture(mod, e.emission, false);
+                bool emColor = e.emissionColor != null && e.emissionColor.Length >= 3;
+                if (em != null || emColor)
+                {
+                    m.SetTexture("_EmissionMap", em);
+                    var ec = Rgb(e.emissionColor, Color.white) * e.emissionIntensity;
+                    ec.a = 1f;
+                    m.SetColor("_EmissionColor", ec);
+                    Glowing(m);
+                }
+                else m.SetColor("_EmissionColor", Color.black);
+                if (em == null && !emColor && !string.IsNullOrEmpty(e.damageEmission))
+                {
+                    // Battle damage embers: dark until DamageEmbers lights them with the hull damage.
+                    var dmg = Texture(mod, e.damageEmission, false);
+                    if (dmg != null) { m.SetTexture("_EmissionMap", dmg); Glowing(m); m.SetOverrideTag(DamageEmbersTag, "1"); }
+                }
             }
             if (clip && !glass) m.SetFloat("_Cutoff", e.alphaClip);
             m.SetFloat("_Cull", e.doubleSided ? (float)CullMode.Off : (float)CullMode.Back);
@@ -421,10 +424,10 @@ namespace GoF2Remake.Modding
             if (g.NormalTexture != null) m.SetFloat("_BumpScale", g.NormalTexture.scale);
             var emissive = g.Emissive;
             var emMap = Tex(g.EmissiveTexture, "_EmissionMap");
-            if (emMap != null || emissive.maxColorComponent > 0f)
+            if (emissive.maxColorComponent > 0f)
             {
                 m.SetTexture("_EmissionMap", emMap);
-                m.SetColor("_EmissionColor", emMap != null && emissive.maxColorComponent <= 0f ? Color.white : emissive);
+                m.SetColor("_EmissionColor", emissive);
                 Glowing(m);
             }
             else m.SetColor("_EmissionColor", Color.black);

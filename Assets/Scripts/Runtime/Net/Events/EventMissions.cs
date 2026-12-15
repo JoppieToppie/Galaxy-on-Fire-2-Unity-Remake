@@ -55,8 +55,8 @@ namespace GoF2Remake.Events
 
         // Server: per mission and station, whether its bar offers it, until when (EventHost.Now) and the offer as sent (the
         // same visitor, a generated client's name and face too, for everyone docking there meanwhile).
-        static readonly Dictionary<(string mission, int station), (bool offered, float until, string entry)> rolls =
-            new Dictionary<(string, int), (bool, float, string)>();
+        static readonly Dictionary<(string mission, int station, bool local), (bool offered, float until, string entry)> rolls =
+            new Dictionary<(string, int, bool), (bool, float, string)>();
 
         // This game: the offers whose visitor the player has talked to (their plate then names the mission, LoungeChat.Plate).
         static readonly HashSet<(string mission, int station)> talked = new HashSet<(string, int)>();
@@ -86,7 +86,7 @@ namespace GoF2Remake.Events
         static string OfferEntry(EventRunner.MissionInfo m, int station)
         {
             float now = EventHost.Now;
-            var key = (m.name, station);
+            var key = (m.name, station, EventHost.Local);
             if (!rolls.TryGetValue(key, out var roll) || now >= roll.until)
             {
                 bool offered = m.chance >= 100 || (m.chance > 0 && UnityEngine.Random.Range(0, 100) < m.chance);
@@ -97,7 +97,7 @@ namespace GoF2Remake.Events
         }
 
         /// <summary>Server: 'm' was taken at 'station': its bar doesn't offer it again for OfferSeconds.</summary>
-        internal static void Taken(string name, int station) => rolls[(name, station)] = (false, EventHost.Now + OfferSeconds, null);
+        internal static void Taken(string name, int station) => rolls[(name, station, EventHost.Local)] = (false, EventHost.Now + OfferSeconds, null);
 
         /// <summary>LoungeChat: the player talked to an offer's visitor.</summary>
         public static void MarkTalked(Agent a)
@@ -146,12 +146,17 @@ namespace GoF2Remake.Events
         {
             if (station != offersStation || addVisitor == null || string.IsNullOrEmpty(payload)) return;
             var parsed = new List<(Offer o, string entry)>();
-            foreach (string entry in payload.Split(GS)) { var o = Parse(entry); if (o != null) parsed.Add((o, entry)); }
-            parsed = ContactPicks(parsed, station);
-            foreach (var (o, entry) in parsed)
+            foreach (string entry in payload.Split(GS))
             {
-                o.station = station;
-                o.entry = entry;
+                var offer = Parse(entry);
+                if (offer == null) continue;
+                offer.station = station;
+                offer.entry = entry;
+                parsed.Add((offer, entry));
+            }
+            parsed = ContactPicks(parsed, station);
+            foreach (var (o, _) in parsed)
+            {
                 var agent = new Agent
                 {
                     name = o.clientName, character = o.character, race = o.race, male = o.male, station = station, offer = AgentOffer.EventMission,
@@ -444,6 +449,8 @@ namespace GoF2Remake.Events
                 m.maxPlayers.ToString(CultureInfo.InvariantCulture));
         }
 
+        internal static string OfferName(string entry) => Parse(entry)?.name;
+
         static Offer Parse(string entry)
         {
             var f = (entry ?? "").Split(US);
@@ -548,7 +555,7 @@ namespace GoF2Remake.Events
             if (p == null || !NetGuard.DockedAt(client, station)) return;
             void Refuse(string why) => EventHost.NoticeTo(p, why);
             var info = EventRunner.MissionGraphs().Find(m => m.name == name);
-            if (info == null || (info.stations.Count > 0 && !info.stations.Contains(station)) || !Offered(info, station))
+            if (info == null || (info.stations.Count > 0 && !info.stations.Contains(station)) || !(OfferEntry(info, station) is string entry))
             { Refuse(X("mpEventMissionGone", "That mission isn't offered here any more.")); return; }
             var team = new HashSet<ulong> { client };
             var members = new List<IPilot> { p };
@@ -573,7 +580,7 @@ namespace GoF2Remake.Events
             string why = EventRunner.StartMission(name, team, station, p);
             if (why != null) { Refuse(why); return; }
             if (info.takers != EventMissionTakers.Anyone) Taken(name, station);
-            string payload = Entry(info, station) + US + station.ToString(CultureInfo.InvariantCulture) + US + p.DisplayName;
+            string payload = entry + US + station.ToString(CultureInfo.InvariantCulture) + US + p.DisplayName;
             foreach (var q in members) EventHost.EventMission(q.OwnerClientId, true, payload);
         }
 

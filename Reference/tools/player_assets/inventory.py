@@ -93,8 +93,8 @@ def classify(path):
 
 
 def git_files():
-    out = subprocess.run(["git", "ls-files", "Assets"], capture_output=True, text=True, check=True).stdout.split("\n")
-    return [f for f in out if f]
+    out = subprocess.run(["git", "ls-files", "-z", "Assets"], capture_output=True, check=True).stdout.split(b"\0")
+    return [os.fsdecode(f) for f in out if f]
 
 
 def guid_of(meta):
@@ -172,7 +172,7 @@ def main():
     }
     if a.ipa: report["ipa_check"] = ipa_check(a.ipa, files)
     os.makedirs(a.out, exist_ok=True)
-    json.dump(report, open(os.path.join(a.out, "inventory.json"), "w", encoding="utf-8"), indent=1, ensure_ascii=False)
+    json.dump(report, open(os.path.join(a.out, "inventory.json"), "w", encoding="utf-8"), indent=1, ensure_ascii=True)
     for k, v in report["summary"].items(): print(f"{k:9s} {v['files']:6d} files")
     print()
     for p, v in folders.items(): print(f"{v['kind']:9s} {v['files']:5d}  {p}")

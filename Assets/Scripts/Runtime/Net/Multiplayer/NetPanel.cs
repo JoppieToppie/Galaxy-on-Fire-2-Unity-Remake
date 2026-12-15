@@ -136,6 +136,7 @@ namespace GoF2Remake.Multiplayer
             }
             NetArena.FillPanel(client, s);
             var parts = NetProfiles.Pack(JsonUtility.ToJson(s));
+            if (parts == null) return;
             int seq = ++outSeq;
             for (int i = 0; i < parts.Count; i++) NetState.Instance?.PanelChunk(client, seq, i, parts.Count, parts[i]);
         }

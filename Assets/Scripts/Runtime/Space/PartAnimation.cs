@@ -505,22 +505,24 @@ namespace GoF2Remake.Visuals
         static Vector3 Map(Vector3 src, AxisMap[] map) =>
             new Vector3(src[map[0].source] * map[0].sign, src[map[1].source] * map[1].sign, src[map[2].source] * map[2].sign);
 
-        void Update()
+        void Update() => Advance(Time.deltaTime * 1000f);
+
+        void Advance(float dtMs)
         {
             if (!play) return;
-            timeMs += Time.deltaTime * 1000f * speed;
+            timeMs += dtMs * speed;
             // Transform::Update 0x7e388: past the end a loop goes on from the range start, a one-shot stops at the end; a
             // one-shot never shows the keys before its start either. A range that starts at its end (one key only: the
             // magma asteroid, the wrecked freighter's lights) holds that pose.
             float start = Mathf.Clamp(loopStartMs, 0f, lengthMs);
             if (timeMs > lengthMs)
             {
-                if (loop) Loops++;
                 float span = lengthMs - start;
+                if (loop && span > 0f) Loops += 1 + (int)((timeMs - lengthMs) / span);
                 timeMs = loop && span > 0f ? start + (timeMs - lengthMs) % span : lengthMs;
             }
             if (timeMs < start) timeMs = start;
-            if (onlyWhenSeen && !poseNext && !Seen()) { if (!loop && timeMs >= lengthMs) play = false; return; }
+            if (onlyWhenSeen && !poseNext && (loop || timeMs < lengthMs) && !Seen()) return;
             poseNext = false;
             Apply();
             // A finished one-shot holds its last pose: applied once, not again every frame for the rest of the level (the

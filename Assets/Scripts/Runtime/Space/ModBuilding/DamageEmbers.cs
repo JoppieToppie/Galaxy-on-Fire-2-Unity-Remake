@@ -43,23 +43,34 @@ namespace GoF2Remake.Modding
             c.materials = c.materials.Concat(list).Distinct().ToArray();
         }
 
+        internal readonly HashSet<Material> owned = new HashSet<Material>();
+
         void Setup()
         {
             ready = true;
             seed = Random.value * 100f;
+            var engine = GetComponent<EngineMaterialGlow>();
             var wanted = materials.Select(m => m.ToLowerInvariant()).ToArray();
             foreach (var r in GetComponentsInChildren<Renderer>(true))
             {
                 var shared = r.sharedMaterials;
                 if (!shared.Any(m => m != null && Matches(m.name, wanted))) continue;
-                var own = r.materials;   // this ship's copies
-                for (int i = 0; i < own.Length; i++)
+                for (int i = 0; i < shared.Length; i++)
                 {
-                    if (own[i] == null || i >= shared.Length || shared[i] == null || !Matches(shared[i].name, wanted)) continue;
-                    // (only a material whose emission is the damage mask: the cyber strips' and lights' own emission stays theirs)
-                    if (own[i].GetTag(ModMaterials.DamageEmbersTag, false) == "1" && own[i].HasProperty(EmissionId)) glowing.Add(own[i]);
-                    if (own[i].HasProperty("_DetailMask") && own[i].GetTexture("_DetailMask") != null) charring.Add(own[i]);
+                    var m = shared[i];
+                    if (m == null || !Matches(m.name, wanted)) continue;
+                    bool glow = m.GetTag(ModMaterials.DamageEmbersTag, false) == "1" && m.HasProperty(EmissionId);
+                    bool damage = m.HasProperty("_DetailMask") && m.GetTexture("_DetailMask") != null;
+                    if (!glow && !damage) continue;
+                    if (engine == null || !engine.owned.Contains(m))
+                    {
+                        shared[i] = m = new Material(m) { name = m.name };
+                        owned.Add(m);
+                    }
+                    if (glow) glowing.Add(m);
+                    if (damage) charring.Add(m);
                 }
+                r.sharedMaterials = shared;
             }
         }
 
@@ -93,7 +104,7 @@ namespace GoF2Remake.Modding
 
         void OnDestroy()
         {
-            foreach (var m in glowing.Concat(charring).Distinct()) if (m != null) Destroy(m);
+            foreach (var m in owned) if (m != null) { if (Application.isPlaying) Destroy(m); else DestroyImmediate(m); }
         }
     }
 }

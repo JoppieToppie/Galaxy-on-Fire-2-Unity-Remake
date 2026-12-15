@@ -315,7 +315,11 @@ namespace GoF2Remake.Data
             {
                 var h = Session.HuntedCriminals[i];
                 if (h.board != board || !(Session.ModWanted.TryGetValue(h.key, out var st) && st.terminated)) continue;
-                if (++dead > keepDead) Session.HuntedCriminals.RemoveAt(i);
+                if (++dead > keepDead)
+                {
+                    st.prunedHunt = true;
+                    Session.HuntedCriminals.RemoveAt(i);
+                }
             }
         }
 

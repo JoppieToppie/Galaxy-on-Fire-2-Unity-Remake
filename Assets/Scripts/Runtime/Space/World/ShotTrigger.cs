@@ -50,7 +50,7 @@ namespace GoF2Remake.World
             // dark: MI_Blockout_Glow_Red_Flicker; lit: MI_Blockout_Glow_Green
             var c = lit ? Lit : Dark * (Mathf.PerlinNoise(ageS * 8f, index) > 0.35f ? 1f : 0.35f);
             c.a = 0.9f;
-            body.material.color = c;
+            RiftHazards.SetTint(body, c);
         }
     }
 }

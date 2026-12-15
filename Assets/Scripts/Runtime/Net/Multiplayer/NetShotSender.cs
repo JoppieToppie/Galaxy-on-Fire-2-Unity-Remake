@@ -22,8 +22,9 @@ namespace GoF2Remake.Multiplayer
         readonly Func<Target> lockTarget;
         readonly Func<ulong> sourceObjectId;
         static uint nextShotId;
-        readonly Dictionary<uint, (Gun gun, int index, uint generation)> shots = new Dictionary<uint, (Gun, int, uint)>();
-        readonly Queue<uint> recent = new Queue<uint>();
+        readonly Dictionary<uint, (Gun gun, int index, uint generation, ulong serial)> shots = new Dictionary<uint, (Gun, int, uint, ulong)>();
+        readonly Queue<(uint id, ulong serial)> recent = new Queue<(uint, ulong)>();
+        ulong serial;
 
         public NetShotSender(ShotHandler onShot, Action<int, Vector3> onBlast, Func<Target> lockTarget, Func<ulong> sourceObjectId = null)
         {
@@ -56,15 +57,24 @@ namespace GoF2Remake.Multiplayer
             recent.Clear();
         }
 
+        internal static uint NextId()
+        {
+            if (++nextShotId > ushort.MaxValue) nextShotId = 1;
+            return nextShotId;
+        }
+
         void OnFired(Gun gun, int index)
         {
             var b = gun.bullets[index];
-            if (++nextShotId > ushort.MaxValue) nextShotId = 1;
-            uint shotId = nextShotId;
+            uint shotId = NextId();
             gun.TagNetworkShot(index, shotId, sourceObjectId?.Invoke() ?? 0);
-            shots[shotId] = (gun, index, b.shotGeneration);
-            recent.Enqueue(shotId);
-            while (recent.Count > 8192) shots.Remove(recent.Dequeue());
+            shots[shotId] = (gun, index, b.shotGeneration, ++serial);
+            recent.Enqueue((shotId, serial));
+            while (recent.Count > 8192)
+            {
+                var old = recent.Dequeue();
+                if (shots.TryGetValue(old.id, out var current) && current.serial == old.serial) shots.Remove(old.id);
+            }
             var position = gun.isBeam ? b.position - gun.BeamDir * gun.BeamLengthUnits * Gun.MetersPerUnit : b.position;
             var velocity = gun.isBeam ? gun.BeamDir : b.velocity;
             // A beam's target is the one it hit (its bullet sits on it); homing weapons follow the gun's own lock (a capital

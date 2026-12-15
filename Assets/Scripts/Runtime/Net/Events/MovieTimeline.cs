@@ -290,15 +290,16 @@ namespace GoF2Remake.Events
         {
             var k = track.keys;
             if (track.speeds.Count == 0 || k.Count == 0 || t <= k[0].time) return t;
-            // shortcut: summed in 20 ms steps from the first key at every call, a running sum once movies with such keys run for many minutes
-            const float Step = 0.02f;
-            float at = k[0].time;
-            for (float s = k[0].time; s < t; s += Step)
+            const double Step = 0.02;
+            double start = k[0].time, at = start;
+            double duration = Math.Min(MaxLength, (double)t - start);
+            int steps = (int)Math.Ceiling(duration / Step);
+            for (int i = 0; i < steps; i++)
             {
-                float d = Mathf.Min(Step, t - s);
-                at += SpeedAt(track.speeds, s + d * 0.5f, 0f) * d;
+                double d = Math.Min(Step, duration - i * Step);
+                at += SpeedAt(track.speeds, (float)(start + i * Step + d * 0.5), 0f) * d;
             }
-            return at;
+            return (float)at;
         }
 
         /// <summary>An object's turn on top of its path's rotation at 't' (degrees: nose up, to the right, roll to the
@@ -393,7 +394,7 @@ namespace GoF2Remake.Events
         /// <summary>Attaches a key to a ship (or frees it, 'ship' null) so that its view now stays what it is.</summary>
         public static void Attach(MovieCameraKey k, string name, Pose? ship, Func<string, Pose?> where)
         {
-            KeyPose(k, where, out var game, out var rotation);
+            if (!KeyPose(k, where, out var game, out var rotation)) return;
             k.attach = ship.HasValue ? name : "";
             if (!ship.HasValue) { k.position = game; k.rotation = rotation; return; }
             var inverse = Quaternion.Inverse(ship.Value.rotation);
@@ -510,7 +511,13 @@ namespace GoF2Remake.Events
             foreach (var t in m.tracks) { t.target ??= ""; t.spawn ??= ""; t.keys ??= new List<MovieCameraKey>(); t.speeds ??= new List<MovieSpeedKey>(); t.turns ??= new List<MovieTurnKey>(); }
             if (m.version < 2) { m.endSet = true; m.version = 2; }
             foreach (var k in m.keys) { k.look ??= ""; k.attach ??= ""; }
-            foreach (var t in m.tracks) foreach (var k in t.keys) { k.look ??= ""; k.attach ??= ""; }
+            float TimeOf(float time) => float.IsFinite(time) ? Mathf.Clamp(time, 0f, MaxLength) : 0f;
+            foreach (var t in m.tracks)
+            {
+                foreach (var k in t.keys) { k.time = TimeOf(k.time); k.look ??= ""; k.attach ??= ""; }
+                foreach (var k in t.speeds) k.time = TimeOf(k.time);
+                foreach (var k in t.turns) k.time = TimeOf(k.time);
+            }
             foreach (var k in m.speeds) { k.speed = Mathf.Clamp(k.speed, MinSpeed, MaxSpeed); k.ramp = Mathf.Clamp(k.ramp, 0f, MaxRamp); }
             m.length = Mathf.Clamp(m.length, MinLength, MaxLength);
             m.Sort();

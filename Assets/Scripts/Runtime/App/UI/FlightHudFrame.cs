@@ -18,7 +18,7 @@ namespace GoF2Remake.UI
         /// cursor is captured and the mouse steers (ShipController.mouseSteering); a ring marks the mouse crosshair
         /// (PlayerEgo+0x94, the centre + the offset), the normal crosshair keeps showing the aim (+0xa0).</summary>
         /// <summary>A line on the HUD's message plate (single player's event notices, EventHost).</summary>
-        public void ShowMessage(string text) => miningView?.ShowMessage(text);
+        public bool ShowMessage(string text) => miningView != null && miningView.ShowMessage(text);
         void UpdateMouseSteering()
         {
             if (ship == null || level == null) return;

@@ -421,7 +421,7 @@ namespace GoF2Remake.Data
             var stock = Session.RecentStations.Find(s => s.station == station);
             if (stock == null) stock = PushStation(db, station);
             else if (Session.LastDepartureTime >= 0f && Time.realtimeSinceStartup - Session.LastDepartureTime > TradeGoodsDelaySeconds
-                     && station != 108 && !(GameHooks.StockShared?.Invoke(station) ?? false))   // multiplayer: the host's stock resets instead
+                     && station != 108 && !KaamoClub.StorageAt(station) && !(GameHooks.StockShared?.Invoke(station) ?? false))   // multiplayer: the host's stock resets instead
             {
                 foreach (var row in stock.items)
                 {

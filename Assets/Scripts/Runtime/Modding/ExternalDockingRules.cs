@@ -20,6 +20,10 @@ namespace GoF2Remake.Modding
         /// <summary>ModContent.ParseShips: accept only the documented per-ship docking roles.</summary>
         public static void CheckShip(JObject o, string where, ModInfo mod, string file)
         {
+            ModJson.Bool(o, "canMine", true, file);
+            ModJson.Bool(o, "canHack", true, file);
+            ModJson.Bool(o, "canDockObjects", true, file);
+            ModJson.Int(o, "turretHitpoints", 0, file);
             var token = ModJson.Get(o, "dockingRole");
             if (token == null || token.Type == JTokenType.Null) return;
             if (token.Type != JTokenType.String)
@@ -44,7 +48,7 @@ namespace GoF2Remake.Modding
         /// <summary>Apply an optional role; null or an empty string clears an earlier mod's setting.</summary>
         public static void ApplyShip(ShipData ship, JObject o)
         {
-            if (!ModJson.Has(o, "dockingRole")) return;
+            if (!o.TryGetValue("dockingRole", StringComparison.OrdinalIgnoreCase, out _)) return;
             string role = ModJson.Str(o, "dockingRole")?.Trim();
             ship.dockingRole = string.IsNullOrEmpty(role) ? null : role.ToLowerInvariant();
         }

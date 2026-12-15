@@ -12,6 +12,7 @@ namespace GoF2Remake.Tests
         public void CharacterSlotsAreOptIn()
         {
             var rules = ModPlayerInfrastructure.Parse(new JObject());
+            Assert.IsFalse(rules.PlayerIdentityEnabled);
             Assert.AreEqual(1, rules.MaxCharacterSlots);
             Assert.AreEqual(300, rules.CharacterSwitchCooldownSeconds);
         }

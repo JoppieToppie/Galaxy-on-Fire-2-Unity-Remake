@@ -79,6 +79,7 @@ namespace GoF2Remake.World
         /// a ship flying a goto / follow order or a fixed speed keeps that speed.</summary>
         public void CueBoost()
         {
+            if (Spec.speed > 0f || evasionOff) return;
             boosting = true;
             targetSpeed = NpcTables.BoostSpeed;
             boostTimer = 0f;

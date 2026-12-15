@@ -311,11 +311,12 @@ namespace GoF2Remake.UI
                 ev.StopPropagation();
             });
             e.RegisterCallback<PointerCancelEvent>(ev => { if (ev.pointerId == pointer) { Release(); cancelled?.Invoke(); } });
-            e.RegisterCallback<PointerCaptureOutEvent>(_ => { if (pointer >= 0) { pointer = -1; held.Remove(e); } });
+            e.RegisterCallback<PointerCaptureOutEvent>(ev => { if (ev.pointerId == pointer) { pointer = -1; held.Remove(e); cancelled?.Invoke(); } });
             void Release()
             {
-                if (pointer >= 0 && e.HasPointerCapture(pointer)) e.ReleasePointer(pointer);
+                int id = pointer;
                 pointer = -1;
+                if (id >= 0 && e.HasPointerCapture(id)) e.ReleasePointer(id);
                 held.Remove(e);
             }
             return e;
@@ -374,15 +375,15 @@ namespace GoF2Remake.UI
                 e.StopPropagation();
             });
             stickArea.RegisterCallback<PointerMoveEvent>(e => { if (e.pointerId == stickPointer) MoveKnob(e.position); });
-            void Up(int id)
+            void Up(int id, bool cancelled = false)
             {
                 if (id != stickPointer) return;
-                stickTapped = Time.unscaledTime - lastStickPress <= StickTapSeconds;
+                stickTapped = !cancelled && Time.unscaledTime - lastStickPress <= StickTapSeconds;
                 if (stickArea.HasPointerCapture(stickPointer)) stickArea.ReleasePointer(stickPointer);
                 ReleaseStick();
             }
             stickArea.RegisterCallback<PointerUpEvent>(e => Up(e.pointerId));
-            stickArea.RegisterCallback<PointerCancelEvent>(e => Up(e.pointerId));
+            stickArea.RegisterCallback<PointerCancelEvent>(e => Up(e.pointerId, true));
             stickArea.RegisterCallback<PointerCaptureOutEvent>(_ => ReleaseStick());
         }
 
@@ -517,6 +518,7 @@ namespace GoF2Remake.UI
         {
             ReleaseAll();
             autofire = false;
+            lastFirePress = -10f;
         }
 
         static void ReleaseCaptures(VisualElement e)
@@ -718,7 +720,8 @@ namespace GoF2Remake.UI
             var was = frame.mode;
             frame = f;
             if (f.mode != Mode.Full && was == Mode.Full) ReleaseAll();
-            if (f.mode != Mode.Full) autofire = false;
+            if (f.mode != Mode.Full) { autofire = false; lastFirePress = -10f; }
+            if (f.freeLook && aimPointer >= 0) EndAim();
             // NavigationView's autopilot / fast-forward block goes with the controls: it shows it only while they do, but
             // the HUD skips that update under the pause menu, so the block stayed there (and over cutscenes it was shown).
             if (navButtons != null && (f.mode == Mode.Off || f.mode == Mode.PauseOnly)) navButtons.style.display = DisplayStyle.None;
@@ -784,6 +787,8 @@ namespace GoF2Remake.UI
             Place(turret, bg + new Vector2(160f, -134f));
             secondaryPos = bg + (left ? new Vector2(-2f, 189f) : new Vector2(144f, 298f));
             Place(secondary, secondaryPos);
+            if (frame.freeFlight && !frame.cursor && !frame.steeringMissile && !frame.chorus && boostPos.y < stickHome.y + ColumnGap / 2f + ColumnButton)
+                boostPos.x = Mathf.Max(boostPos.x, stickHome.x + StickHitX + 24f + ColumnButton + ColumnGap);
             Place(boost, boostPos);
             LayoutFreeFlight();
             Place(plate, new Vector2(w / 2f - 187f, h - 37f));

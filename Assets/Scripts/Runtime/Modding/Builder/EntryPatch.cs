@@ -30,6 +30,8 @@ namespace GoF2Remake.Modding
             {
                 if (!(ops[i] is JObject op)) { error = $"op {i}: not an object."; return null; }
                 string kind = ((string)op["op"] ?? "").ToLowerInvariant(), path = (string)op["path"];
+                if (path == null && (kind == "set" || kind == "insert" || kind == "remove" || kind == "move" || kind == "test"))
+                { error = $"op {i}: path is required (an empty string for the whole entry)."; return null; }
                 string why = kind switch
                 {
                     "set" => Set(doc, path, op["value"]),

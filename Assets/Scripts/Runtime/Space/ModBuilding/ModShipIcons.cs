@@ -114,21 +114,24 @@ namespace GoF2Remake.Modding
                 string dir = Path.GetFullPath(Path.Combine(CacheRoot, mod.Id));
                 modDirs.Add(dir);
                 file = Path.Combine(dir, Key(template, mod) + ".png");
+                Texture2D pending = null;
                 try
                 {
                     if (File.Exists(file))
                     {
-                        var cached = new Texture2D(2, 2, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "mod ship icon" };
-                        if (cached.LoadImage(File.ReadAllBytes(file), true))
+                        var bytes = File.ReadAllBytes(file);
+                        var cached = pending = new Texture2D(2, 2, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "mod ship icon" };
+                        if (cached.LoadImage(bytes, true))
                         {
                             usedFiles.Add(file);
                             made.Add(cached);
+                            pending = null;
                             return cached;
                         }
-                        Object.Destroy(cached);
                     }
                 }
                 catch (System.Exception e) { Debug.LogWarning($"Mods: ship icon cache ({mod.Id}): {e.Message}"); }
+                finally { if (pending != null) Object.Destroy(pending); }
             }
             var icon = ShipIconMaker.Make(template);
             if (icon == null) return null;
@@ -162,6 +165,16 @@ namespace GoF2Remake.Modding
                 foreach (var m in r.sharedMaterials)
                 {
                     if (m == null) continue;
+                    void Add(float value) => text.Append(':').Append(value.ToString("R", System.Globalization.CultureInfo.InvariantCulture));
+                    foreach (string property in new[] { "_BaseColor", "_EmissionColor", "_LiveryColor", "_DecalColor1", "_DecalColor2", "_DecalColor3" })
+                        if (m.HasProperty(property))
+                        {
+                            text.Append(property);
+                            Color color = m.GetColor(property);
+                            Add(color.r); Add(color.g); Add(color.b); Add(color.a);
+                        }
+                    foreach (string property in new[] { "_Metallic", "_Smoothness" })
+                        if (m.HasProperty(property)) { text.Append(property); Add(m.GetFloat(property)); }
                     var tex = m.HasProperty("_BaseMap") ? m.GetTexture("_BaseMap") : m.mainTexture;
                     text.Append(';').Append(m.shader != null ? m.shader.name : "").Append(':')
                         .Append(tex != null ? $"{tex.name}@{tex.width}x{tex.height}" : "-");

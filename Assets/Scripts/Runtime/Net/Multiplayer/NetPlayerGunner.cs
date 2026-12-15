@@ -28,7 +28,7 @@ namespace GoF2Remake.Multiplayer
             Transform best = null;
             foreach (Transform t in turretModel.transform)
                 if (best == null || (t.localPosition - at).sqrMagnitude < (best.localPosition - at).sqrMagnitude) best = t;
-            return best != null ? best.gameObject : null;
+            return best != null && (best.localPosition - at).sqrMagnitude <= 0.01f ? best.gameObject : null;
         }
         internal void SendGunnerAim(Vector3 direction, bool fire) => GunnerAimUpRpc(direction, fire);
 
@@ -68,10 +68,10 @@ namespace GoF2Remake.Multiplayer
             var pilot = gunnerOf.Value != NetGunner.None ? NetSquad.Find(gunnerOf.Value) : null;
             if (pilot == null) return;   // a late one after the seat ended
             if (!NetGunner.ValidAim(direction)) { NetRateLimit.Reject(OwnerClientId, "a gunner's aim"); return; }
-            pilot.GunnerAimRpc(gunnerTurret.Value, direction.normalized, fire);
+            pilot.GunnerAimRpc(OwnerClientId, gunnerTurret.Value, direction.normalized, fire);
         }
 
         [Rpc(SendTo.Owner, Delivery = RpcDelivery.Unreliable, InvokePermission = RpcInvokePermission.Server)]
-        void GunnerAimRpc(int mount, Vector3 direction, bool fire) => NetGunner.OnAim(mount, direction, fire);
+        void GunnerAimRpc(ulong gunner, int mount, Vector3 direction, bool fire) => NetGunner.OnAim(gunner, mount, direction, fire);
     }
 }

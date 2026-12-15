@@ -20,9 +20,13 @@ namespace GoF2Remake.Tests
 
         string language;
 
+        string previousRoot;
+
         [SetUp]
         public void UseTheConvertedCopy()
         {
+            // Preserve a null override. Root itself resolves the temporary sandbox path.
+            previousRoot = (string)typeof(GameContent).GetField("root", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).GetValue(null);
             if (!File.Exists(Path.Combine(Cache, "_manifest.tsv"))) Assert.Ignore("no converted copy of the game at " + Cache);
             GameContent.Root = Cache;
             language = Localization.Language;
@@ -31,7 +35,8 @@ namespace GoF2Remake.Tests
         [TearDown]
         public void Back()
         {
-            GameContent.Root = null;
+            GameContent.Root = previousRoot;
+            GameContent.Refresh();
             if (language != null) Localization.Load(language, LanguageTables.TableFor(language));
         }
 
@@ -44,20 +49,23 @@ namespace GoF2Remake.Tests
             var png = UI.UiImageSlots.ImageOf(UI.TextIcons.AssetName);
             Assert.IsNotNull(png);
             var atlas = new Texture2D(2, 2);
-            Assert.IsTrue(atlas.LoadImage(png));
-            Assert.AreEqual(UI.TextIcons.Cell * UI.TextIcons.Columns, atlas.width);
-            int filled = 0;
-            foreach (var c in asset.spriteCharacterTable)
+            try
             {
-                var r = c.glyph.glyphRect;
-                var px = atlas.GetPixels(r.x, r.y, r.width, r.height);
-                bool any = false;
-                foreach (var p in px) if (p.a > 0.5f) { any = true; break; }
-                if (any) filled++;
-                else Assert.Fail(c.name + ": an empty cell");
+                Assert.IsTrue(atlas.LoadImage(png));
+                Assert.AreEqual(UI.TextIcons.Cell * UI.TextIcons.Columns, atlas.width);
+                int filled = 0;
+                foreach (var c in asset.spriteCharacterTable)
+                {
+                    var r = c.glyph.glyphRect;
+                    var px = atlas.GetPixels(r.x, r.y, r.width, r.height);
+                    bool any = false;
+                    foreach (var p in px) if (p.a > 0.5f) { any = true; break; }
+                    if (any) filled++;
+                    else Assert.Fail(c.name + ": an empty cell");
+                }
+                Assert.Greater(filled, 300, "the HUD icons and every shop icon");
             }
-            Assert.Greater(filled, 300, "the HUD icons and every shop icon");
-            UnityEngine.Object.DestroyImmediate(atlas);
+            finally { UnityEngine.Object.DestroyImmediate(atlas); }
         }
 
         [Test]
@@ -88,9 +96,9 @@ namespace GoF2Remake.Tests
                 if (e.pack == GoF2Remake.Modding.ModShips.Pack) continue;
                 var t = GoF2Remake.Visuals.OriginalAssemblies.Template(e);
                 if (t == null) { failed.Add(e.name); continue; }
-                built++;
                 int r = t.GetComponentsInChildren<UnityEngine.Renderer>(true).Length;
                 if (r == 0) failed.Add(e.name + " (no renderers)");
+                else built++;
                 renderers += r;
             }
             UnityEngine.Debug.Log($"PlayerCopyTests: {built} assemblies built ({renderers} renderers); not built: {string.Join(", ", failed)}");
@@ -189,7 +197,8 @@ namespace GoF2Remake.Tests
             var templates = Resources.LoadAll<Material>(GoF2Remake.Visuals.OriginalContent.TemplateFolder)
                                      .Select(GoF2Remake.Visuals.OriginalContent.VariantKey).ToHashSet();
             Assert.IsNotEmpty(templates, "the templates (GoF2 > Build > Runtime Shader Templates)");
-            var missing = GoF2Remake.Visuals.OriginalContent.EveryMaterial().Select(GoF2Remake.Visuals.OriginalContent.VariantKey)
+            using var temporary = new GoF2Remake.Visuals.OriginalContent.TemporaryMaterials();
+            var missing = GoF2Remake.Visuals.OriginalContent.EveryMaterial(temporary).Select(GoF2Remake.Visuals.OriginalContent.VariantKey)
                                     .Where(k => k != null && !templates.Contains(k)).Distinct().ToList();
             Assert.IsEmpty(missing, "no template (run GoF2 > Build > Runtime Shader Templates): " + string.Join("; ", missing));
             TestContext.WriteLine($"{templates.Count} templates");

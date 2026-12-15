@@ -175,7 +175,7 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   portrait rendered to a PNG, `Portrait.RenderSpeaker`, and name). Tests `ModAudioNamesTests`.
 - **Voice-over** (`ModVoices`, `ModAudio`): "[voice <clip>]" in a Dialog page or a Radio line (`ModVoices.Take` in
   `NetAdmin.Apply`'s Dialog / Radio orders); the clip is an original voice line by its event name or a mod's
-  `voices/<de|en>/<clip>.ogg|wav|mp3`, else `voices/<clip>.*`; loaded in the background (`Preload` when the order arrives;
+  `voices/<language>/<clip>.ogg|wav|mp3` for any offered language, else `voices/<clip>.*`; loaded in the background (`Preload` when the order arrives;
   `ModAudio.Load`: UnityWebRequestMultimedia from the folder, a zip's file copied to temporaryCachePath/ModAudio first);
   `StoryAssets.Voice` falls back to `ModVoices.Get`, so the dialogue window and the radio box play it; `EventScreen` holds a
   queued dialogue up to 3 s while its clips load.

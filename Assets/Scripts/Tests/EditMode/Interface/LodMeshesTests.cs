@@ -288,6 +288,7 @@ namespace GoF2Remake.Tests
         [Test]
         public void TheOptionIsOnByDefault()
         {
+            using var prefs = new DataUiTestKit.PrefsSnapshot();
             PlayerPrefs.DeleteKey("gof2.lods");
             Settings.Reset(new[] { "lods" });
             Assert.IsTrue(Settings.Lods, "on by default on every platform");

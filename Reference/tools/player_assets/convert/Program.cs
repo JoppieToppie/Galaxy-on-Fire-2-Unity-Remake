@@ -11,6 +11,6 @@ static class Program
         foreach (var g in c.Items.GroupBy(i => i.Path.Split('/')[0])) Console.WriteLine($"{g.Key}: {g.Count()}");
         foreach (var p in c.Problems) Console.WriteLine("problem: " + p);
         Console.WriteLine($"{c.Items.Count} files, {c.Problems.Count} problems, {(DateTime.Now - t0).TotalSeconds:0.0} s");
-        return 0;
+        return System.IO.File.Exists(System.IO.Path.Combine(a[0], "_manifest.tsv")) ? 0 : 1;
     }
 }

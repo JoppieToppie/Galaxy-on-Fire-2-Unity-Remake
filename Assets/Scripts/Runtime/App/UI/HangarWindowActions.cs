@@ -361,6 +361,7 @@ namespace GoF2Remake.UI
         /// keyboard on the hold's amount (PadKeyboard, as the Kaamo search); Done trades to it.</summary>
         public void PadAmountEntry()
         {
+            if (PlayerMarketplace) return;
             if (!IsOpen || amountField == null || selected == null || selected.kind != RowKind.ShopItem) return;
             menu.PlayPush();
             amountItem = selected.item;
@@ -371,6 +372,7 @@ namespace GoF2Remake.UI
 
         void BeginAmountEntry()
         {
+            if (PlayerMarketplace) return;
             if (selected == null || selected.kind != RowKind.ShopItem || amountField.style.display == DisplayStyle.Flex) return;
             padAmount = false;
             amountItem = selected.item;
@@ -395,6 +397,7 @@ namespace GoF2Remake.UI
         /// batch, so a session's shared stock hears one message.</summary>
         void TradeTo(int item, int target)
         {
+            if (PlayerMarketplace) return;
             int have = hangar.CargoOf(item), start = have, need = 0;
             target = Mathf.Max(0, target);
             bool broke = false;
@@ -491,6 +494,7 @@ namespace GoF2Remake.UI
                 var target = dragging ? dragTarget : null;
                 dragMoved = dragging;
                 EndSlotDrag(e);
+                if (dragMoved) list.schedule.Execute(() => dragMoved = false);
                 if (target != null) MoveSlot(row.equipment, target.place);
             });
             e.RegisterCallback<PointerCaptureOutEvent>(_ => { if (dragRow == row) EndSlotDrag(e); });
@@ -522,7 +526,7 @@ namespace GoF2Remake.UI
         {
             arrow.RegisterCallback<PointerDownEvent>(e =>
             {
-                if (heldPointer >= 0 || arrow.ClassListContains("trade-arrow--disabled")) return;
+                if (e.button != 0 || heldPointer >= 0 || arrow.ClassListContains("trade-arrow--disabled")) return;
                 heldPointer = e.pointerId;
                 heldDirection = direction;
                 arrow.CapturePointer(e.pointerId);
@@ -570,8 +574,7 @@ namespace GoF2Remake.UI
             if (selected != null && selected.kind == RowKind.ShopItem)
             {
                 holdTotal = direction < 0 ? hangar.CargoOf(selected.item)
-                          : hangar.MaxLoad > hangar.Load ? Mathf.Min(hangar.StockOf(selected.item), hangar.MaxLoad - hangar.Load)
-                          : hangar.StockOf(selected.item);   // players' request: a full hold, the original's overfilling at a station, held too
+                          : hangar.HeldBuyUnits(selected.item);
                 if (!holdBatch) { hangar.BeginBatch(); holdBatch = true; }
             }
             else if (selected != null && selected.kind == RowKind.Ingredient)

@@ -48,6 +48,12 @@ namespace GoF2Remake.UI
             viewport.RegisterCallback<PointerDownEvent>(OnPointerDown);
             viewport.RegisterCallback<PointerMoveEvent>(OnPointerMove);
             viewport.RegisterCallback<PointerUpEvent>(OnPointerUp);
+            viewport.RegisterCallback<PointerCaptureOutEvent>(_ => EndPointerDrag());
+            viewport.RegisterCallback<PointerCancelEvent>(e =>
+            {
+                if (viewport.HasPointerCapture(e.pointerId)) viewport.ReleasePointer(e.pointerId);
+                EndPointerDrag();
+            });
             viewport.RegisterCallback<WheelEvent>(e => { if (!ModalOpen) distance = Mathf.Clamp(distance * Mathf.Pow(0.85f, -Mathf.Sign(e.delta.y)), radius * 0.3f, radius * 12f); e.StopPropagation(); });
         }
 
@@ -105,7 +111,7 @@ namespace GoF2Remake.UI
             };
         }
 
-        protected override bool Dragging => dragging || panning || npcDragging;
+        protected override bool Dragging => dragging || panning || npcDragging || orbitDragging;
 
         // ---- the camera -------------------------------------------------------------------------------------------
 
@@ -162,7 +168,7 @@ namespace GoF2Remake.UI
         void OnPointerMove(PointerMoveEvent e)
         {
             if (!viewport.HasPointerCapture(e.pointerId)) return;
-            if (!UiPointerButtons.AnyHeld(e)) { viewport.ReleasePointer(e.pointerId); dragging = panning = false; NpcPointerUp(); OrbitPointerUp(); return; }
+            if (!UiPointerButtons.AnyHeld(e)) { viewport.ReleasePointer(e.pointerId); EndPointerDrag(); return; }
             if (npcDragging) { NpcPointerMove(); return; }
             if (orbitDragging) { OrbitPointerMove(); return; }
             var p = ScreenPos();
@@ -181,6 +187,12 @@ namespace GoF2Remake.UI
         {
             if (!viewport.HasPointerCapture(e.pointerId)) return;
             viewport.ReleasePointer(e.pointerId);
+            EndPointerDrag();
+        }
+
+        void EndPointerDrag()
+        {
+            if (!Dragging) return;
             dragging = panning = false;
             NpcPointerUp();
             OrbitPointerUp();
@@ -238,7 +250,7 @@ namespace GoF2Remake.UI
         {
             var choices = new List<(string, Texture2D, Action)>
             {
-                (T("mbPlayHere", "Play from this orbit's station"), null, () => { SaveNow(); ModBuilder.Reload(); ModBuilderPlay.Start(); }),
+                (T("mbPlayHere", "Play from this orbit's station"), null, () => { if (!TrySaveNow()) return; ModBuilder.Reload(); ModBuilderPlay.Start(); }),
             };
             int station = currentStation != null ? StationNumberOf(currentStation) : -1;
             var orbit = currentStation != null ? Obj(currentStation, "orbit") : null;
@@ -253,9 +265,9 @@ namespace GoF2Remake.UI
                         string label = string.Format(T("mbPlayExternalDock", "Test {0} externally docked · point {1}"), selectedShip.Name ?? selectedShip.LocalId, point + 1);
                         choices.Add((label, null, () =>
                         {
-                            ModBuilder.Ship = selectedShip;
                             Project.LastShip = selectedShip.Ref;
-                            SaveNow();
+                            if (!TrySaveNow()) return;
+                            ModBuilder.Ship = selectedShip;
                             ModBuilder.Reload();
                             ModBuilderPlay.StartExternalDockTest(station, point);
                         }));
@@ -290,15 +302,16 @@ namespace GoF2Remake.UI
         }
 
         /// <summary>A station picked: its orbit shows (the scene loads when it is another).</summary>
-        void PickStation(ProjectStation s)
+        bool PickStation(ProjectStation s)
         {
             currentStation = s;
             ModBuilder.SpaceStationRef = s.Ref;
             RebuildStations();
             BuildStationPage();
             int n = StationNumberOf(s);
-            if (n >= 0 && n != Session.StationIndex) { SaveNow(); ModBuilder.ReloadSpace(n); }
+            if (n >= 0 && n != Session.StationIndex) { if (!TrySaveNow()) return false; ModBuilder.ReloadSpace(n); }
             else if (n < 0) Status(T("mbStationNotRead", "The game hasn't read this station yet: fix the messages above."), true);
+            return true;
         }
 
         void NewStation() => PickRef(RefKind.System, T("mbNewStationSystem", "In which system?"), e => AskText(T("mbNewStation", "+ New station"), T("mbName", "Name"), "", name =>
@@ -325,16 +338,22 @@ namespace GoF2Remake.UI
         }
 
         /// <summary>The game reads the project, then the station's orbit loads (its looks built again).</summary>
+        int orbitReloadGeneration;
+        protected override void OnReloadStarted() => orbitReloadGeneration++;
+
         void OrbitAfterReload(ProjectStation st)
         {
             RequestReload(true);
-            afterReload.Add(() =>
+            int queuedAt = orbitReloadGeneration;
+            void ShowOrbit()
             {
+                if (queuedAt == orbitReloadGeneration) { afterReload.Add(ShowOrbit); return; }
                 if (kind != ModBuilder.Kind.Stations || st != currentStation) return;
                 int n = StationNumberOf(st);
                 if (n < 0) { Status(T("mbStationNotRead", "The game hasn't read this station yet: fix the messages above."), true); return; }
                 ModBuilder.ReloadSpace(n);
-            });
+            }
+            afterReload.Add(ShowOrbit);
             Status(T("mbOrbitRebuilding", "Building the orbit again…"), false);
         }
 
@@ -374,7 +393,7 @@ namespace GoF2Remake.UI
             Heading(stationPage, isNew ? T("mbNewStationSub", "New station") : string.Format(T("mbChanges", "Changes {0}"), RefLabel(RefKind.Station, s.OverrideRef, s.OverrideRef)));
             if (isNew) Note(stationPage, string.Format(T("mbStationKey", "Other content names it {0}."), Project.Key(s.LocalId)));
             int shown = StationNumberOf(s);
-            if (shown >= 0 && shown != Session.StationIndex) Act(stationPage, T("mbShowOrbit", "Show its orbit"), () => { SaveNow(); ModBuilder.ReloadSpace(shown); });
+            if (shown >= 0 && shown != Session.StationIndex) Act(stationPage, T("mbShowOrbit", "Show its orbit"), () => { if (!TrySaveNow()) return; ModBuilder.ReloadSpace(shown); });
             Text(stationPage, T("mbName", "Name"), s.Name, 40, v => { s.Name = v.Trim(); Edited(false); RebuildStations(); });
             Text(stationPage, T("mbStationSubtitle", "What it is (under its name on the star map)"), s.Subtitle, 60, v => { s.Subtitle = v.Trim(); Edited(false); });
             Text(stationPage, T("mbStationLore", "Description (on the star map and in its system's news ticker)"), s.Description, 1000,
@@ -477,7 +496,7 @@ namespace GoF2Remake.UI
             {
                 int n = StationNumberOf(s);
                 if (n < 0) { Status(T("mbStationNotRead", "The game hasn't read this station yet: fix the messages above."), true); return; }
-                SaveNow();
+                if (!TrySaveNow()) return;
                 ModBuilder.Reload();
                 Session.StationIndex = n;
                 ModBuilderPlay.Start();
@@ -600,8 +619,14 @@ namespace GoF2Remake.UI
                     Add(drow, new Label(string.Format(T("mbOrbitExternalDockN", "External dock {0}"), i + 1)), "mbv-inline-label");
                     Act(drow, "×", () => { externalDocks.Remove(dock); if (externalDocks.Count == 0) o.Remove("externalDocks"); Save(true); }, "mbv-step");
                     XyzRow(stationPage, T("mbOrbitExternalDockAt", "Attachment position (game units)"), dock, "position", () => Save());
-                    if (!(dock["rotation"] is JArray)) dock["rotation"] = new JArray(0, 0, 0);
-                    var rot = (JArray)dock["rotation"];
+                    var rot = dock["rotation"] as JArray;
+                    if (rot == null || rot.Count != 3 || rot.Any(v => v.Type != JTokenType.Integer && v.Type != JTokenType.Float))
+                    {
+                        float Angle(int axis) => rot != null && axis < rot.Count && (rot[axis].Type == JTokenType.Integer || rot[axis].Type == JTokenType.Float)
+                            ? (float)rot[axis] : 0f;
+                        rot = new JArray(Angle(0), Angle(1), Angle(2));
+                        dock["rotation"] = rot;
+                    }
                     Float(stationPage, T("mbDockingRotX", "Rotation X (degrees)"), rot[0].Value<float>(), -360f, 360f, v => { rot[0] = Math.Round(v, 2); Save(); });
                     Float(stationPage, T("mbDockingRotY", "Rotation Y (degrees)"), rot[1].Value<float>(), -360f, 360f, v => { rot[1] = Math.Round(v, 2); Save(); });
                     Float(stationPage, T("mbDockingRotZ", "Rotation Z (degrees)"), rot[2].Value<float>(), -360f, 360f, v => { rot[2] = Math.Round(v, 2); Save(); });

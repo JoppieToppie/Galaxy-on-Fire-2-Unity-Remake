@@ -204,11 +204,11 @@ namespace GoF2Remake.UI
             var end = Row();
             end.style.marginTop = 16;
             if (leader && s.members.Count <= 1 || !leader)
-                end.Add(Btn(confirmLeave ? Localization.Extra("mpPanelConfirmLeave", "Really leave?") : Localization.Extra("mpPanelLeave", "Leave the faction"),
-                            () => { if (confirmLeave) Send("/faction leave"); else { confirmLeave = true; Rebuild(); } }, "squad-button--leave"));
+                end.Add(Btn(confirmKey == "leave" ? Localization.Extra("mpPanelConfirmLeave", "Really leave?") : Localization.Extra("mpPanelLeave", "Leave the faction"),
+                            () => { if (confirmKey == "leave") Send("/faction leave"); else { confirmKey = "leave"; Rebuild(); } }, "squad-button--leave"));
             if (leader)
-                end.Add(Btn(confirmLeave ? Localization.Extra("mpPanelConfirmDisband", "Really disband? The bank is lost") : Localization.Extra("mpPanelDisband", "Disband"),
-                            () => { if (confirmLeave) Send("/faction disband"); else { confirmLeave = true; Rebuild(); } }, "squad-button--leave"));
+                end.Add(Btn(confirmKey == "disband" ? Localization.Extra("mpPanelConfirmDisband", "Really disband? The bank is lost") : Localization.Extra("mpPanelDisband", "Disband"),
+                            () => { if (confirmKey == "disband") Send("/faction disband"); else { confirmKey = "disband"; Rebuild(); } }, "squad-button--leave"));
             body.Add(end);
         }
         /// <summary>A claim's garrison (NetFactions): what it is, and for officers steppers for ships / level and Set with the
@@ -284,7 +284,7 @@ namespace GoF2Remake.UI
             opt.RegisterValueChangedCallback(e => voids = e.newValue);
             opt.style.marginTop = 6;
             body.Add(opt);
-            string suffix = voids ? " voids" : "";
+            string Suffix() => voids ? " voids" : "";
 
             Section(Localization.Extra("mpPanelDuel", "Duel (1v1)"));
             body.Add(Text(string.Format(Localization.Extra("mpPanelDuelHint", "First to {0} kills, or the most after {1} min. Both pilots docked."),
@@ -294,7 +294,7 @@ namespace GoF2Remake.UI
                 if (p.self) continue;
                 string state = p.inMatch ? Localization.Extra("mpPanelBusy", "in a match") : !p.docked ? Localization.Extra("mpPanelInSpace", "in space") : "";
                 var row = Line((p.tag.Length > 0 ? $"[{p.tag}] " : "") + p.name + (state.Length > 0 ? $"  ({state})" : ""), state.Length > 0 ? Dim : Color.white);
-                if (state.Length == 0 && s.dockedStation >= 0) row.Add(Btn(Localization.Extra("mpPanelChallenge", "Challenge"), () => Send($"/duel {p.name}{suffix}"), "squad-button--accept"));
+                if (state.Length == 0 && s.dockedStation >= 0) row.Add(Btn(Localization.Extra("mpPanelChallenge", "Challenge"), () => Send($"/duel {p.name}{Suffix()}"), "squad-button--accept"));
                 body.Add(row);
             }
             if (s.pilots.Count <= 1) body.Add(Text(Localization.Extra("mpPanelNobody", "Nobody else is online."), 14, Dim));
@@ -309,7 +309,7 @@ namespace GoF2Remake.UI
                                            s.queueCount, NetArena.FfaMaxPlayers) + (s.queueStartsIn >= 0f ? "  ·  " + string.Format(Localization.Extra("mpPanelStartsIn", "starts in {0:0} s"), s.queueStartsIn) : ""), 16, Good));
                 ffa.Add(Btn(Localization.Extra("mpPanelLeaveQueue", "Leave the queue"), () => Send("/leave"), "squad-button--leave"));
             }
-            else if (s.dockedStation >= 0) ffa.Add(Btn(Localization.Extra("mpPanelJoinFfa", "Join"), () => Send("/ffa" + suffix), "squad-button--accept"));
+            else if (s.dockedStation >= 0) ffa.Add(Btn(Localization.Extra("mpPanelJoinFfa", "Join"), () => Send("/ffa" + Suffix()), "squad-button--accept"));
             body.Add(ffa);
 
             Section(Localization.Extra("mpPanelMatches", "Matches"));
@@ -357,8 +357,10 @@ namespace GoF2Remake.UI
                 Section(Localization.Extra("mpPanelClaimServer", "Claim this server"));
                 body.Add(Text(Localization.Extra("mpPanelClaimHint", "Server owner: the admin token is in the server's log and admin_token.txt."), 14, Dim));
                 var claim = Row();
-                claim.Add(Field(Localization.Extra("mpPanelToken", "Admin token"), tokenText, 64, 260, v => tokenText = v));
-                claim.Add(Btn(Localization.Extra("mpPanelClaimButton", "Claim"), () => { Send($"/claimadmin {tokenText.Trim()}"); tokenText = ""; }, "squad-button--accept"));
+                var tokenField = Field(Localization.Extra("mpPanelToken", "Admin token"), tokenText, 64, 260, v => tokenText = v);
+                tokenField.isPasswordField = true;
+                claim.Add(tokenField);
+                claim.Add(Btn(Localization.Extra("mpPanelClaimButton", "Claim"), () => { Send($"/claimadmin {tokenField.value.Trim()}"); tokenText = ""; tokenField.SetValueWithoutNotify(""); }, "squad-button--accept"));
                 body.Add(claim);
             }
         }
@@ -495,12 +497,14 @@ namespace GoF2Remake.UI
             }
         }
         /// <summary>A dangerous button: the first press arms it ("Really?"), the second acts.</summary>
-        Button Confirm(string label, string key, string command)
+        Button Confirm(string label, string key, string command) => Confirm(label, key, () => command);
+
+        Button Confirm(string label, string key, Func<string> command)
         {
             bool armed = confirmKey == key;
             return Btn(armed ? Localization.Extra("mpPanelReally", "Really?") + " " + label : label, () =>
             {
-                if (confirmKey == key) { confirmKey = ""; Send(command); }
+                if (confirmKey == key) { confirmKey = ""; Send(command()); }
                 else { confirmKey = key; Rebuild(); }
             }, "squad-button--leave");
         }
@@ -534,8 +538,7 @@ namespace GoF2Remake.UI
                                         admin ? Localization.Extra("mpPanelAdminHintAdmin", ", or for good") : string.Format(Localization.Extra("mpPanelAdminHintOp", " (ops: at most {0} hours)"), NetModeration.MaxOpBanMinutes / 60)), 14, Dim));
 
             Section(Localization.Extra("mpPanelPilotsOnline", "Pilots online"));
-            string minutes = int.TryParse(minutesText.Trim(), out int m) && m >= 0 ? m.ToString() : NetModeration.KickMinutes.ToString();
-            string reason = reasonText.Trim();
+            int Minutes() => int.TryParse(minutesText.Trim(), out int m) && m >= 0 ? m : NetModeration.KickMinutes;
             foreach (var p in s.pilots)
             {
                 string rank = RoleLabel(p.role);
@@ -543,11 +546,11 @@ namespace GoF2Remake.UI
                 if (!p.self && s.role > p.role)
                 {
                     string target = "#" + p.client;
-                    row.Add(Btn(Localization.Extra("mpPanelKick", "Kick"), () => Send($"/kick {target} {minutes} {reason}"), "squad-button--leave"));
-                    row.Add(Btn(Localization.Extra("mpPanelTempBan", "Ban (minutes)"), () => Send($"/tempban {target} {Mathf.Max(1, int.Parse(minutes))} {reason}"), "squad-button--leave"));
+                    row.Add(Btn(Localization.Extra("mpPanelKick", "Kick"), () => Send($"/kick {target} {Minutes()} {reasonText.Trim()}"), "squad-button--leave"));
+                    row.Add(Btn(Localization.Extra("mpPanelTempBan", "Ban (minutes)"), () => Send($"/tempban {target} {Mathf.Max(1, Minutes())} {reasonText.Trim()}"), "squad-button--leave"));
                     if (admin)
                     {
-                        row.Add(Confirm(Localization.Extra("mpPanelBanForGood", "Ban for good"), "ban" + target, $"/ban {target} {reason}"));
+                        row.Add(Confirm(Localization.Extra("mpPanelBanForGood", "Ban for good"), "ban" + target, () => $"/ban {target} {reasonText.Trim()}"));
                         if (p.role == NetModeration.Player) row.Add(Btn(Localization.Extra("mpPanelOp", "Make op"), () => Send($"/op {target}"), "squad-button--accept"));
                         if (p.role == NetModeration.Op) row.Add(Btn(Localization.Extra("mpPanelDeop", "Remove op"), () => Send($"/deop {target}"), null));
                         if (master && p.role < NetModeration.Admin) row.Add(Btn(Localization.Extra("mpPanelMakeAdmin", "Make admin"), () => Send($"/admin {target}"), "squad-button--accept"));
@@ -597,7 +600,7 @@ namespace GoF2Remake.UI
                 {
                     string id = pr.id;
                     if (pr.banned) row.Add(Btn(Localization.Extra("mpPanelUnban", "Unban"), () => Send($"/unban {id}"), "squad-button--accept"));
-                    else row.Add(Confirm(Localization.Extra("mpPanelBanForGood", "Ban for good"), "banp" + id, $"/ban {id} {reasonText.Trim()}"));
+                    else row.Add(Confirm(Localization.Extra("mpPanelBanForGood", "Ban for good"), "banp" + id, () => $"/ban {id} {reasonText.Trim()}"));
                     if (pr.role == NetModeration.Player) row.Add(Btn(Localization.Extra("mpPanelOp", "Make op"), () => Send($"/op {id}"), null));
                     if (pr.role == NetModeration.Op) row.Add(Btn(Localization.Extra("mpPanelDeop", "Remove op"), () => Send($"/deop {id}"), null));
                     if (master && pr.role < NetModeration.Admin) row.Add(Btn(Localization.Extra("mpPanelMakeAdmin", "Make admin"), () => Send($"/admin {id}"), null));

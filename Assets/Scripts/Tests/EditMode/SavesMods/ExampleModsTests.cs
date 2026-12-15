@@ -8,6 +8,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
+using Newtonsoft.Json.Linq;
 using GoF2Remake.Data;
 using GoF2Remake.Events;
 using GoF2Remake.Modding;
@@ -98,13 +100,28 @@ namespace GoF2Remake.Tests
         {
             if (ExamplesFolder == null) Assert.Ignore("Modding/Examples isn't in this checkout");
             string tests = RepoPath("Assets", "Scripts", "Tests");
-            string all = string.Join("\n", Directory.GetFiles(tests, "*.cs", SearchOption.AllDirectories).Select(File.ReadAllText));
+            var covered = new HashSet<string>();
+            foreach (var file in Directory.GetFiles(tests, "*.cs", SearchOption.AllDirectories))
+            {
+                var code = Regex.Replace(File.ReadAllText(file), @"(?m)//.*$|(?s:/\*.*?\*/)", "");
+                var calls = Path.GetFileName(file) == "ContentExampleModsTests.cs" ? "Load|CopyExample" : "Example|WriteExample|CopyExample";
+                foreach (Match call in Regex.Matches(code, @"\b(?:" + calls + @")\s*\(([^()]*)\)"))
+                    foreach (Match id in Regex.Matches(call.Groups[1].Value, "\"([^\"]+)\"")) covered.Add(id.Groups[1].Value);
+                foreach (Match id in Regex.Matches(code, @"\bconst string (\w+)\s*=\s*""([^""]+)"""))
+                    if (Regex.IsMatch(code, @"\bCopyExample\(\s*" + id.Groups[1].Value + @"\s*\)") ||
+                        code.Contains("\"Modding\", \"Examples\", " + id.Groups[1].Value + ")"))
+                        covered.Add(id.Groups[2].Value);
+            }
             foreach (string dir in Directory.GetDirectories(ExamplesFolder))
             {
                 string name = Path.GetFileName(dir);
                 var manifest = File.ReadAllText(Path.Combine(dir, "mod.json"));
-                StringAssert.Contains("\"description\"", manifest, name);
-                StringAssert.Contains("\"" + name + "\"", all, name + ": no test names it beyond loading (ExampleModsTests)");
+                var json = JObject.Parse(manifest);
+                var description = json["description"];
+                Assert.IsTrue(description is JObject translations
+                    ? translations.Properties().Any(p => p.Value.Type == JTokenType.String && !string.IsNullOrWhiteSpace((string)p.Value))
+                    : description?.Type == JTokenType.String && !string.IsNullOrWhiteSpace((string)description), name);
+                Assert.IsTrue(covered.Contains(name), name + ": no test loads this example directly");
             }
         }
     }

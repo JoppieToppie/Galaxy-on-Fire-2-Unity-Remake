@@ -121,6 +121,7 @@ namespace GoF2Remake.Modding
                 if (cycle)
                 {
                     turns.TryGetValue(cycleKey ?? name, out pick);
+                    pick = ((pick % variants.Length) + variants.Length) % variants.Length;
                     turns[cycleKey ?? name] = (pick + 1) % variants.Length;
                 }
                 else pick = Random.Range(0, variants.Length);
@@ -151,11 +152,11 @@ namespace GoF2Remake.Modding
         }
 
         /// <summary>The sheet's frame 'ageMs' after the shot: from 'start', at 'fps' looping, else once over 'lifetimeMs'.</summary>
-        public static int FrameAt(int frames, int start, float fps, float lifetimeMs, float ageMs)
+        public static int FrameAt(int frames, int start, float fps, float lifetimeMs, float ageMs, bool random = false)
         {
             if (frames <= 1) return 0;
             if (fps > 0f) return (start + Mathf.FloorToInt(ageMs * 0.001f * fps)) % frames;
-            if (lifetimeMs > 0f && start == 0) return Mathf.Min(frames - 1, Mathf.FloorToInt(Mathf.Clamp01(ageMs / lifetimeMs) * frames));
+            if (!random && lifetimeMs > 0f && start == 0) return Mathf.Min(frames - 1, Mathf.FloorToInt(Mathf.Clamp01(ageMs / lifetimeMs) * frames));
             return start;
         }
 
@@ -197,7 +198,7 @@ namespace GoF2Remake.Modding
 
         void Apply()
         {
-            ShowFrame(FrameAt(Frames, startFrame, fps, lifetimeMs, ageMs));
+            ShowFrame(FrameAt(Frames, startFrame, fps, lifetimeMs, ageMs, randomFrame));
             if (lifetimeMs <= 0f) return;
             float t = Mathf.Clamp01(ageMs / lifetimeMs);
             float g = Mathf.Lerp(1f, grow, t) * Sample(sizeOverLife, t);

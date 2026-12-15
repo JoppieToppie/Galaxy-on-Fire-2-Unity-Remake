@@ -427,7 +427,7 @@ half3 GlowWave(float2 uv)
     half3 p = SAMPLE_TEXTURE2D(_WavePattern, sampler_LinearRepeat, uv * _WaveParams.y).rgb;
     half4 m = SAMPLE_TEXTURE2D(_WaveMask, sampler_LinearRepeat, uv);
     half mask = _WaveParams.w < 0.5 ? m.r : (_WaveParams.w < 1.5 ? m.g : m.b);
-    half phase = frac(p.g - p.b - (half)(_Time.y * _WaveParams.z));
+    float phase = frac((float)p.g - p.b - frac(_Time.y * _WaveParams.z));
     half t = 1.0h - 2.0h * abs(phase - 0.5h);
     return lerp((half3)_WaveMin.rgb, (half3)_WaveMax.rgb, t) * (t * p.r * mask * (half)_WaveParams.x);
 }
@@ -842,8 +842,10 @@ void HullPassFragment(
         // next to GoF3's own render; lit from above it has lit tops and dark undersides. The main light's term is taken
         // out and the one from above put in (the room and the game's ships keep the main light).
         BRDFData brdf = InitializeBRDFData(surfaceData, IsSpecularSetup(), UseAlphaPremultiply());
-        Light key = GetMainLight();
+        half4 mask = CalculateShadowMask(inputData);
+        Light key = GetMainLight(inputData.shadowCoord, inputData.positionWS, mask);
         Light top = key;
+        top.shadowAttenuation = 1;
         top.direction = half3(normalize(_GoF2PbrLight.xyz));
         top.color = key.color * _GoF2PbrLightColor;
         bool highlights = UseSpecularHighlights();

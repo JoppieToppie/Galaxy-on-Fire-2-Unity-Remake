@@ -19,6 +19,7 @@ namespace GoF2Remake.Tests
         {
             var a = new ItemStack(36, 6);
             var b = a.Clone();
+            Assert.AreEqual(6, b.amount);
             b.amount = 1;
             Assert.AreEqual(6, a.amount);
             Assert.AreEqual(36, b.item);
@@ -73,13 +74,14 @@ namespace GoF2Remake.Tests
         public void TakingARowsModsRemovesThem()
         {
             var s = new StationStock { ships = new List<int> { 10 } };
-            s.PutMods(10, new List<int> { 0, 0 });
+            var mods = new List<int> { 0, 0 };
+            s.PutMods(10, mods);
+            mods.Add(5);
+            CollectionAssert.AreEqual(new[] { 0, 0 }, s.ModsOf(10));
             var taken = s.TakeMods(10);
             CollectionAssert.AreEqual(new[] { 0, 0 }, taken);
             Assert.IsEmpty(s.shipMods);
             Assert.IsEmpty(s.TakeMods(10));
-            taken.Add(5);
-            Assert.IsEmpty(s.ModsOf(10), "a copy");
         }
 
         [Test]

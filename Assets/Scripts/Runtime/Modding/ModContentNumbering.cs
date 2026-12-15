@@ -63,10 +63,14 @@ namespace GoF2Remake.Modding
             foreach (var kv in itemDefAt) itemLook[kv.Key] = LookOf(kv.Key, 0);
             foreach (var mod in ModManager.Active)
                 foreach (var d in Parse(mod).items)
-                    if (d.overrideRef != null && (d.name != null || d.description != null) && TryResolveItem(d.overrideRef, out int t)) itemRenames[t] = d;
+                    if (d.overrideRef != null && TryResolveItem(d.overrideRef, out int t))
+                    {
+                        if (!itemRenames.TryGetValue(t, out var entries)) itemRenames[t] = entries = new List<ItemDef>();
+                        entries.Add(d);
+                    }
             foreach (var mod in ModManager.Active)
                 foreach (var d in Parse(mod).items)
-                    if (d.overrideRef != null && d.json["availability"] is JObject rules &&
+                    if (d.overrideRef != null && ModJson.Get(d.json, "availability") is JObject rules &&
                         TryResolveItem(d.overrideRef, out int number))
                         itemAvailability[number] = rules;
             // Shop icons ("icon"): a new item's own, or an override's for the item it changes (the later mod wins).
@@ -109,7 +113,11 @@ namespace GoF2Remake.Modding
                     if (!shipIndex.ContainsKey(kv.Key) && kv.Value >= originalShips) placeholderShips[kv.Value] = kv.Key;
             foreach (var mod in ModManager.Active)
                 foreach (var d in Parse(mod).ships)
-                    if (d.overrideRef != null && (d.name != null || d.description != null) && TryResolveShip(d.overrideRef, out int t)) shipRenames[t] = d;
+                    if (d.overrideRef != null && TryResolveShip(d.overrideRef, out int t))
+                    {
+                        if (!shipRenames.TryGetValue(t, out var entries)) shipRenames[t] = entries = new List<ShipDef>();
+                        entries.Add(d);
+                    }
         }
         /// <summary>A ship reference ("12" or "mod:id") to its number in the current numbering.</summary>
         public static bool TryResolveShip(string reference, out int index)
@@ -291,11 +299,13 @@ namespace GoF2Remake.Modding
                     : string.Format(Localization.Extra("modMissingShip", "Missing ship ({0})"), missing);
                 return true;
             }
-            ShipDef d = shipDefAt.TryGetValue(index, out var nd) ? nd : shipRenames.TryGetValue(index, out var rd) ? rd : null;
-            if (d == null) return false;
-            string id = d.localId ?? d.overrideRef;
-            text = Translated(d.mod, $"ships.{id}.{(description ? "description" : "name")}", description ? d.description : d.name);
-            if (text == null && d.key == null) return false;
+            string Field(ShipDef entry) => Translated(entry.mod,
+                $"ships.{entry.localId ?? entry.overrideRef}.{(description ? "description" : "name")}", description ? entry.description : entry.name);
+            if (shipRenames.TryGetValue(index, out var entries))
+                for (int i = entries.Count - 1; i >= 0; i--)
+                    if ((text = Field(entries[i])) != null) return true;
+            if (!shipDefAt.TryGetValue(index, out var d)) return false;
+            text = Field(d);
             text ??= description ? "" : d.key;
             return true;
         }
@@ -325,7 +335,8 @@ namespace GoF2Remake.Modding
         public static bool ItemEntry(int index, out ModInfo mod, out JObject json, out string where)
         {
             EnsureMapping();
-            ItemDef d = itemDefAt.TryGetValue(index, out var nd) ? nd : itemRenames.TryGetValue(index, out var rd) ? rd : null;
+            if (!itemDefAt.TryGetValue(index, out var d) && itemRenames.TryGetValue(index, out var entries))
+                d = entries.FindLast(entry => entry.name != null || entry.description != null);
             mod = d?.mod; json = d?.json; where = d?.where;
             return d != null && d.json != null;
         }
@@ -337,9 +348,9 @@ namespace GoF2Remake.Modding
             EnsureMapping();
             JObject rules = null;
             if (itemDefAt.TryGetValue(index, out var definition))
-                rules = definition.json["availability"] as JObject;
+                rules = ModJson.Get(definition.json, "availability") as JObject;
             if (itemAvailability.TryGetValue(index, out var applied)) rules = applied;
-            return (bool?)rules?[source] ?? true;
+            return rules == null || !(ModJson.Get(rules, source) is JValue flag) || flag.Type != JTokenType.Boolean || (bool)flag;
         }
 
 

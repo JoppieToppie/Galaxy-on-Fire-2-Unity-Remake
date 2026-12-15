@@ -234,7 +234,7 @@ for g in groups:
         ids = [(m['ids'][0] if m['ids'] else None, m) for m in members]
         ids = [(i, m) for i, m in ids if i and fbx_exists(model_of(i)) and model_of(i) == m['model']]
         if len(ids) < 2 or any(i in covered for i, _ in ids): continue
-        main = next(((i, m) for i, m in ids if not m['layers']), ids[0])
+        main = next((x for x in ids if not x[1]['layers']), ids[0])
         e = dict(name=slug(base), pack=pack_of(main[1]['model']), category=main[1]['model'].split('/')[2],
                  origin='name-based (no assembling code found; layers share one transform)', notes='',
                  root=main[0], parts=[], lodDistances=[], lastVisibleDistance=0.0, scale=[], spawnRotation=[], explosionModel='')

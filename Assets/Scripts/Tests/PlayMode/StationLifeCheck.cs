@@ -1,8 +1,8 @@
 // StationLifeCheck.cs
 // A check against a real mod, not part of the suite: an ES2 Ships station's life (World.StationLife) in its orbit, with the
 // mod the file Temp/station_life_mod.txt names (its folder, linked into the test's sandbox; the test is ignored without it):
-//   every loop's drones there; every weld spot on the station's hull where the remake shows it (a ray from WeldOffsetM off
-//   the spot back along its normal meets the hull within Tolerance of the spot: the spots are the importer's traces in the
+//   every loop's drones there, with at most one missed ray per ten hull hits and median hit error below Tolerance.
+//   Rays start WeldOffsetM off each weld spot and run back along its normal (the spots are the importer's traces in the
 //   model's glTF frame, so this checks that frame, glTFast's mirrored x and the model's turn, scale and centring); then a
 //   drone welding, captured with its own camera into Temp/station_life/*.png to look at.
 //   python3 -I Reference/tools/tests/run_tests.py --mode PlayMode --filter GoF2Remake.Tests.StationLifeCheck

@@ -41,7 +41,6 @@ namespace GoF2Remake.EditorTools
         /// <summary>STP on every UniversalRenderPipelineAsset of the project; 'save' writes them to disk (before a build).</summary>
         public static void Enforce(bool save)
         {
-            bool changed = false;
             foreach (var guid in AssetDatabase.FindAssets("t:UniversalRenderPipelineAsset", new[] { "Assets" }))   // not the package's own
             {
                 var asset = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(AssetDatabase.GUIDToAssetPath(guid));
@@ -52,14 +51,13 @@ namespace GoF2Remake.EditorTools
                     Debug.Log($"UrpStpGuard: {asset.name} had upscaling filter {asset.upscalingFilter}; set back to STP (keeps STP in builds).");
                     asset.upscalingFilter = UpscalingFilterSelection.STP;
                     EditorUtility.SetDirty(asset);
-                    changed = true;
                 }
 #pragma warning restore 618
 #if ENABLE_UPSCALER_FRAMEWORK
-                changed |= EnforcePriority(asset);
+                EnforcePriority(asset);
 #endif
             }
-            if (changed && save) AssetDatabase.SaveAssets();
+            if (save) AssetDatabase.SaveAssets();
         }
 
 #if ENABLE_UPSCALER_FRAMEWORK

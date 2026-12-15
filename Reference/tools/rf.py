@@ -7,7 +7,7 @@ here = os.path.dirname(os.path.abspath(__file__))
 e = ELFFile(open(os.path.join(here, '..', 'binaries', 'libgof2hdaa.so'), 'rb'))
 def rd(a):
     for s in e.iter_segments():
-        if s['p_type'] == 'PT_LOAD' and s['p_vaddr'] <= a < s['p_vaddr'] + s['p_filesz']:
+        if s['p_type'] == 'PT_LOAD' and s['p_vaddr'] <= a and a + 4 <= s['p_vaddr'] + s['p_filesz']:
             return s.data()[a - s['p_vaddr']:a - s['p_vaddr'] + 4]
 for x in sys.argv[1:]:
     b = rd(int(x, 16) - 0x10000)

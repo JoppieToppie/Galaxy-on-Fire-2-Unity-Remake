@@ -136,6 +136,7 @@ namespace GoF2Remake.Flight
             mesh = new Mesh { name = "Rocket trail" };
             mesh.MarkDynamic();
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            go.AddComponent<RocketTrailMesh>().owned = mesh;
             var r = go.AddComponent<MeshRenderer>();
             r.sharedMaterial = material;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -245,7 +246,13 @@ namespace GoF2Remake.Flight
         public void Destroy()
         {
             if (go != null) Object.Destroy(go);
-            if (mesh != null) Object.Destroy(mesh);
         }
+    }
+
+    // Runtime only: the whole rig can be destroyed without calling RocketTrail.Destroy.
+    sealed class RocketTrailMesh : MonoBehaviour
+    {
+        internal Mesh owned;
+        void OnDestroy() { if (owned != null) Destroy(owned); }
     }
 }

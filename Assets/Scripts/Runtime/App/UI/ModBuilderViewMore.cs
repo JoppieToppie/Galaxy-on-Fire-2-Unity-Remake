@@ -38,7 +38,7 @@ namespace GoF2Remake.UI
             RefField(itemPage, T("mbAlwaysSoldAt", "Always in stock at"), RefKind.Station, ProjectEntry.RefText(it.Get("alwaysSoldAt")),
                      v => { it.Set("alwaysSoldAt", v == null ? null : ProjectEntry.RefToken(v)); ItemEdited(); BuildItemPage(); }, T("mbNoStation", "no station"));
             bool vossk = it.Get("vosskOnly") is JValue vo && vo.Type == JTokenType.Boolean && (bool)vo;
-            FlagButton(Row(itemPage), T("mbVosskOnly", "Only Vossk systems sell it"), vossk, v => { it.Set("vosskOnly", v ? (JToken)true : null); ItemEdited(); });
+            FlagButton(Row(itemPage), T("mbVosskOnly", "Only Vossk systems sell it"), vossk, v => { it.Set("vosskOnly", v ? (JToken)true : null); ItemEdited(); }, BuildItemPage);
             ConditionField(itemPage, T("mbAvailable", "Sold (and dropped) only when"), (string)it.Get("available"), v => { it.Set("available", v); ItemEdited(); });
 
             // Default Economy: the prices when the player picked the PC / Mac economy (the rest stays the item's).

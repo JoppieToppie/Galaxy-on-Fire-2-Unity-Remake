@@ -176,11 +176,12 @@ namespace GoF2Remake.UI
             if (error != null) return error;
             var restore = BeforeUndo();
             Project.RestoreState(state);
-            if (!TrySaveNow()) return "Could not save the edit. The builder retains the pending changes; see its status for details.";
-            ModBuilder.History?.Commit();
+            bool saved = TrySaveNow();
             restore?.Invoke();
-            RequestReload(false);
-            Status(string.Format(T("mbAiChanged", "AI: {0}"), what), false);
+            reloadPending = true;
+            reloadAtMs = nowMs;
+            if (!saved) return "Could not save the edit. The builder retains the pending changes; see its status for details.";
+            if (!historyPending) Status(string.Format(T("mbAiChanged", "AI: {0}"), what), false);
             return null;
         }
 
@@ -195,19 +196,29 @@ namespace GoF2Remake.UI
 
         /// <summary>The game reads the project again (validate).</summary>
         internal bool ExternalReload() { if (!TrySaveNow()) return false; RequestReload(false); return true; }
-        internal void ExternalShowAdvancedEconomy() => ShowAdvancedEconomyRules();
 
-        internal bool ExternalUndo(bool redo)
+        internal string ExternalUndo(bool redo)
         {
             var h = ModBuilder.History;
-            if (h == null || Project == null) return false;
-            if (!TrySaveNow()) return false;
+            if (h == null || Project == null) return redo ? "Nothing to redo." : "Nothing to undo.";
+            if (!TrySaveNow()) return "Could not save the project.";
+            if (historyPending) return "Undo history unavailable. Try again after the history backup succeeds.";
             var restore = BeforeUndo();
-            if (!(redo ? h.Redo() : h.Undo())) return false;
+            try
+            {
+                if (!(redo ? h.Redo() : h.Undo())) return redo ? T("mbNothingToRedo", "Nothing to redo.") : T("mbNothingToUndo", "Nothing to undo.");
+            }
+            catch (Exception e)
+            {
+                restore?.Invoke();
+                string message = (redo ? "Redo failed. " : "Undo failed. ") + e.Message;
+                Status(message, true);
+                return message;
+            }
             restore?.Invoke();
             RequestReload(false);
             Status(redo ? T("mbRedone", "Redone.") : T("mbUndone", "Undone."), false);
-            return true;
+            return null;
         }
 
         internal void ExternalSelect(ModBuilder.Kind k) => SelectKind(k);

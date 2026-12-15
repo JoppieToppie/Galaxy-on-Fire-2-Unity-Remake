@@ -88,7 +88,7 @@ namespace GoF2Remake.Multiplayer
         readonly NetworkVariable<bool> coopStarted = new NetworkVariable<bool>(true);   // a new co-op campaign: false while the crew gathers (NetCoop's lobby)
         readonly NetworkVariable<byte> economy = new NetworkVariable<byte>();   // NetSession.Economy (EconomyCode): Android but in a co-op campaign
         readonly NetworkVariable<double> utcBase = new NetworkVariable<double>();   // the server's UTC seconds minus its ServerTime (NetSession.UtcSeconds)
-        readonly NetworkVariable<FixedString4096Bytes> world = new NetworkVariable<FixedString4096Bytes>();   // NetWorld's published state (JSON)
+        readonly NetworkList<FixedString4096Bytes> world = new NetworkList<FixedString4096Bytes>();   // NetWorld's published state (JSON)
         readonly NetworkVariable<FixedString32Bytes> voiceKey = new NetworkVariable<FixedString32Bytes>();   // NetVoice's channel names: this session's own
         /// <summary>Server, co-op: the players whose story conversation is open (the leader's level holds in their orbit).</summary>
         readonly Dictionary<ulong, float> coopDialogs = new Dictionary<ulong, float>();
@@ -380,10 +380,13 @@ namespace GoF2Remake.Multiplayer
 
         public override void OnNetworkDespawn()
         {
-            if (Instance == this) { Instance = null; NetProfileClient.ClearIdentitySetup(); }
+            if (Instance != this) return;
+            Instance = null;
+            NetProfileClient.ClearIdentitySetup();
             retryWarSaveAt = 0f;
             FlushFactionWar();
             FlushNpcActivity();
+            if (IsServer) NetWorld.ServerStop();
             AdvancedEconomyLedger.Flush(force: true);
             NpcFactionWar.SetNetworkCampaign(null);
             playerStationJson = "";
@@ -469,7 +472,7 @@ namespace GoF2Remake.Multiplayer
         readonly HashSet<int> dirtyStock = new HashSet<int>();
         /// <summary>Host: the dealer ships each player reserved at each station and hasn't traded or given back yet: a trade
         /// may only take a reserved row off the list, and only put back that row or the player's own old hull.</summary>
-        readonly Dictionary<(ulong client, int station), List<int>> reservations = new Dictionary<(ulong, int), List<int>>();
+        readonly Dictionary<(ulong client, int station), List<(int ship, object shipment)>> reservations = new();
 
         /// <summary>The most units one trade message may move (a whole hold or stock row at once).</summary>
         const int MaxTradeUnits = 10000;
@@ -514,6 +517,7 @@ namespace GoF2Remake.Multiplayer
             NetAudit.Tick();      // the shop runs that stopped, into the money log
             NetPlayerStations.Tick(); // persistent jumpgate and dry-dock construction timers
             NetProfiles.Tick();   // link codes and handovers that ran out
+            TickReportedKills();
             NetArena.Tick();      // queues, countdowns, time limits
             if (NetProfiles.Enabled) NetFactions.Tick();   // claims kept by docking members, lapses, stale deposits
             // The stations traded at this frame: their stock once for everyone docked there.
@@ -575,6 +579,8 @@ namespace GoF2Remake.Multiplayer
                 float grace = proxy != null && proxy.IsWingman ? 5f : 20f;   // (a handover that didn't happen: never kept for ever)
                 if (!watched || Time.unscaledTime - since > grace) stale.Add(obj);
             }
+            foreach (ulong id in new List<ulong>(staleSince.Keys))
+                if (!NetworkManager.SpawnManager.SpawnedObjects.ContainsKey(id)) staleSince.Remove(id);
             NetFactions.TrackWantedSightings(sightingNpcs);
             foreach (var obj in stale) { staleSince.Remove(obj.NetworkObjectId); if (obj.IsSpawned) obj.Despawn(); }
         }

@@ -260,17 +260,22 @@ namespace GoF2Remake.Tests
             var all = OptionsCatalog.All().Where(o => IsValue(o) && !NotSettings.Contains(o.id)).ToList();
             foreach (var page in SettingsPages())
             {
-                // Change one option on every other tab, reset this tab: the others stay changed.
-                var others = all.Where(o => o.page != page).GroupBy(o => o.page).Select(g => g.First()).ToList();
-                var changed = new List<(OptionDef o, float v)>();
-                foreach (var o in others)
+                foreach (var o in all.Where(o => o.page != page))
                 {
-                    float d = Read(o);
-                    if (Change(o, d) && Math.Abs(Read(o) - d) > 1e-4f) changed.Add((o, Read(o)));
+                    float before = Read(o);
+                    if (!Change(o, before)) continue;
+                    float changed = Read(o);
+                    if (Math.Abs(changed - before) > 1e-4f)
+                    {
+                        OptionsCatalog.ResetPage(page);
+                        // Resetting an experience also applies its preset to rows on other tabs.
+                        var preset = page == OptionPage.Cosmetics || page == OptionPage.Gameplay
+                            ? ExperiencePresets.ForScope(page == OptionPage.Cosmetics).FirstOrDefault(v => v.Key == o.id)
+                            : null;
+                        Assert.AreEqual(preset?.Remake ?? changed, Read(o), 1e-4f, $"resetting {page} changed {o.id} ({o.page})");
+                    }
+                    OptionsCatalog.ResetPage(o.page);
                 }
-                OptionsCatalog.ResetPage(page);
-                foreach (var (o, v) in changed) Assert.AreEqual(v, Read(o), 1e-4f, $"resetting {page} changed {o.id} ({o.page})");
-                foreach (var p in SettingsPages()) OptionsCatalog.ResetPage(p);
             }
         }
 
@@ -299,7 +304,8 @@ namespace GoF2Remake.Tests
         public void SaveRulesAreAbsentFromTheGeneralOptions()
         {
             var all = OptionsCatalog.All();
-            foreach (string id in new[] { "difficulty", "kaamoStacking", "kaamoVip", "randomEvents", "capitalShips", "derelictWrecks", "khadorSlipstream", "gateTraffic", "cloakBay", "blueprintAutocomplete", "tutorialHints", "wantedRework", "randomEncounters", "crewCargoDrop", "npcShields", "npcMissiles", "systemScaling", "empBreaksCloak", "cloakLosesPursuers" })
+            Assert.IsTrue(all.Single(o => o.id == "blueprintAutocomplete").inGameOnly);
+            foreach (string id in new[] { "difficulty", "kaamoStacking", "kaamoVip", "randomEvents", "capitalShips", "derelictWrecks", "khadorSlipstream", "gateTraffic", "cloakBay", "tutorialHints", "wantedRework", "randomEncounters", "crewCargoDrop", "npcShields", "npcMissiles", "systemScaling", "empBreaksCloak", "cloakLosesPursuers" })
                 Assert.IsFalse(all.Any(o => o.id == id), id);
         }
         [Test]
@@ -495,6 +501,7 @@ namespace GoF2Remake.Tests
             Assert.Less(UiLayout.PhoneMaxInches, 8.3f, "an iPad mini stays a desktop layout");
         }
 
+        [Test]
         public void InterfaceStyleBelongsToCosmeticsUiAndItsReset()
         {
             var row = OptionsCatalog.All().Single(o => o.id == "originalUi");

@@ -293,6 +293,7 @@ namespace GoF2Remake.World
                 var bp = cam.WorldToScreenPoint(p + Axis(i) * len);
                 if (bp.z <= 0f) continue;
                 var b = (Vector2)bp;
+                if ((b - a).magnitude < Reach(12f, 0.12f) * 1.5f) continue;
                 // Only the arrow's outer 80 % (the ball itself drags over the surface).
                 var from = Vector2.Lerp(a, b, Touch ? 0.45f : 0.2f);
                 float d = DistanceToSegment(screen, from, b);

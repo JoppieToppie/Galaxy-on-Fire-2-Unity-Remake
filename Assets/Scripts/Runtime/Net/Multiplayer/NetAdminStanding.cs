@@ -27,8 +27,9 @@ namespace GoF2Remake.Multiplayer
             if (Standing.Independent && t is NetPlayer pilot && NetProfiles.Controls(pilot.OwnerClientId) && !NetProfiles.IsHostClient(pilot.OwnerClientId))
             {
                 int sideRace = modRace != null ? Modding.ModRaces.Get(modRace).race : race;
-                if (!NetFactions.RecordReputationMove(pilot.OwnerClientId, sideRace, amount, set))
-                    return "Standing change was not applied (piracy lock or pending profile recovery).";
+                var outcome = NetFactions.RecordReputationMove(pilot.OwnerClientId, sideRace, amount, set);
+                if (outcome == NetFactions.ReputationResult.Pending) return "Standing change queued for recovery. Do not repeat it.";
+                if (outcome == NetFactions.ReputationResult.Refused) return "Standing change was refused.";
             }
             else Send(t, Order.Standing, race, amount, set ? 1 : 0, by, $"standing {words[0]} {(set ? "set to " : "")}{amount}", modRace);
             string side = modRace != null ? Modding.ModRaces.Name(Modding.ModRaces.Get(modRace).race) : Standing.RaceName(race);

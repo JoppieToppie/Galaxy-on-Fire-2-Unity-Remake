@@ -27,11 +27,16 @@ namespace GoF2Remake.World
 
         // ---- sky, light, fog ---------------------------------------------------------------------------------
 
+        static Material installedSky;
+
         public static void SetupSky(OrbitLayout layout, float ambientIntensity = 1f, int nebulaOverride = -1, Modding.ModWorld.Skybox skyOverride = null)
         {
             var sky = MakeSky(layout, nebulaOverride, skyOverride);
             if (sky == null) return;
             RenderSettings.skybox = sky;
+            if (installedSky != null && installedSky != sky) Object.Destroy(installedSky);
+            installedSky = sky;
+            SkyStars.ReleaseUnusedGrids();
             RenderSettings.ambientMode = AmbientMode.Skybox;
             RenderSettings.ambientIntensity = ambientIntensity;
             RenderSettings.defaultReflectionMode = DefaultReflectionMode.Skybox;
@@ -478,7 +483,7 @@ namespace GoF2Remake.World
             if (name == "station_void") PartAnimation.HoldAllAfterOneOff(go);
             else if ((layout.stationIndex == 101 && Session.CampaignMission >= 0x50) || (layout.alienOrbit && Story.Dlc1Won)) PartAnimation.HoldAllAtEnd(go);
             else if (layout.stationIndex == 101 || layout.alienOrbit) PartAnimation.HoldAll(go);
-            if (name == KaamoClub) PlaceKaamoClubLights(go);   // Remake: its ring of blinking lights on the hull
+            if (go != null && name == KaamoClub) PlaceKaamoClubLights(go);   // Remake: its ring of blinking lights on the hull
             return go;
         }
 

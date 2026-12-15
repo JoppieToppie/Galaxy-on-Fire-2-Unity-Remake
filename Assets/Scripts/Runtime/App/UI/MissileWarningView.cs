@@ -67,6 +67,12 @@ namespace GoF2Remake.UI
             layer.schedule.Execute(Apply).Every(0);
         }
 
+        public void Dispose()
+        {
+            if (source != null) Object.Destroy(source);
+            if (beep != null) Object.Destroy(beep);
+        }
+
         /// <summary>Two short tones (1320 Hz then 1760 Hz, 45 ms each with soft edges): the alarm's beep.</summary>
         static AudioClip MakeBeep()
         {

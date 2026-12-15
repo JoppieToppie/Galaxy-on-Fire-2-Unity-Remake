@@ -62,6 +62,28 @@ namespace GoF2Remake.Flight
         }
         static readonly List<Renderer> lowLods = new List<Renderer>();
         static SphereCollider avoidanceProbe;
+
+        static void EnsureProbe()
+        {
+            if (avoidanceProbe == null)
+            {
+                var go = new GameObject("NPC hull avoidance probe") { hideFlags = HideFlags.HideAndDontSave, layer = ProbeLayer };
+                avoidanceProbe = go.AddComponent<SphereCollider>();
+                avoidanceProbe.isTrigger = true;
+            }
+        }
+
+        internal static bool SphereContact(Collider collider, Vector3 centre, float radius, out Vector3 surface)
+        {
+            EnsureProbe();
+            avoidanceProbe.radius = radius;
+            surface = default;
+            if (!Physics.ComputePenetration(avoidanceProbe, centre, Quaternion.identity, collider,
+                collider.transform.position, collider.transform.rotation, out var away, out float depth)) return false;
+            surface = centre - away * (radius - depth);
+            return true;
+        }
+
         static int syncedFrame = -1;
 
         // The last sweep in 'hits' (ShotSweep): a shot asks twice along the same path, CastScenery for the station and
@@ -285,6 +307,16 @@ namespace GoF2Remake.Flight
             forcedExact.Remove(b);
             foreach (var c in b.colliders) if (c != null) { bodies.Remove(c); UnityEngine.Object.Destroy(c.gameObject); }
             b.colliders.Clear();
+            foreach (var c in b.mountColliders)
+            {
+                if (target.Mounts != null)
+                    foreach (var mount in target.Mounts)
+                        if (ReferenceEquals(mount.collider, c)) mount.collider = null;
+                if (c == null) continue;
+                bodies.Remove(c);
+                UnityEngine.Object.Destroy(c.gameObject);
+            }
+            b.mountColliders.Clear();
             InvalidateGeometry();
             target.hull = null;
             if (b.obstacle != null && b.obstacle.hull == b) b.obstacle.hull = null;
@@ -394,8 +426,14 @@ namespace GoF2Remake.Flight
 
         /// <summary>A sphere of 'radius' swept from 'from' to 'to': the distance to the first shown hull 'valid' accepts that
         /// it runs into on the way (not one it starts inside: the penetration push takes those); false = none.</summary>
-        public static bool Sweep(Vector3 from, Vector3 to, float radius, Func<HullBody, bool> valid, out float distance)
+        public static bool Sweep(Vector3 from, Vector3 to, float radius, Func<HullBody, bool> valid, out float distance) =>
+            SweepContact(from, to, radius, valid, out distance, out _, out _);
+
+        internal static bool SweepContact(Vector3 from, Vector3 to, float radius, Func<HullBody, bool> valid,
+            out float distance, out HullBody body, out Vector3 normal)
         {
+            body = null;
+            normal = default;
             distance = 0f;
             var d = to - from;
             float len = d.magnitude;
@@ -410,6 +448,8 @@ namespace GoF2Remake.Flight
                 var b = BodyOf(hits[i].collider);
                 if (b == null || !b.Collides || !valid(b) || !Shown(hits[i].collider)) continue;
                 best = hits[i].distance;
+                body = b;
+                normal = hits[i].normal;
             }
             if (best == float.MaxValue) return false;
             distance = best;
@@ -470,12 +510,7 @@ namespace GoF2Remake.Flight
             var body = obstacle != null ? obstacle.hull : null;
             if (body == null || !body.NavigationActive) return false;
             Sync();
-            if (avoidanceProbe == null)
-            {
-                var go = new GameObject("NPC hull avoidance probe") { hideFlags = HideFlags.HideAndDontSave, layer = ProbeLayer };
-                avoidanceProbe = go.AddComponent<SphereCollider>();
-                avoidanceProbe.isTrigger = true;
-            }
+            EnsureProbe();
             avoidanceProbe.radius = Mathf.Max(0.1f, clearance);
             float deepest = 0f;
             foreach (var c in body.colliders)

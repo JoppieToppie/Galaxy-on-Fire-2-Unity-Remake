@@ -97,7 +97,13 @@ namespace GoF2Remake.Tests
         {
             string r = ModdingGuide.Range("reference.md", 1, 3000);
             Assert.LessOrEqual(r.Length, ModdingGuide.MaxChars + 100);
-            StringAssert.Contains("it goes on at line", r);
+            var footer = System.Text.RegularExpressions.Regex.Match(r, @"it goes on at line (\d+) of 3000\]$");
+            Assert.IsTrue(footer.Success);
+            int next = int.Parse(footer.Groups[1].Value);
+            var rows = r.Split('\n').Where(line => line.StartsWith("row ")).ToArray();
+            Assert.AreEqual(next - 1, rows.Length);
+            StringAssert.StartsWith($"row {next - 1} ", rows.Last());
+            StringAssert.StartsWith($"row {next} ", ModdingGuide.Range("reference.md", next, 1));
             StringAssert.StartsWith("row 10 ", ModdingGuide.Range("reference.md", 10, 2));
         }
 

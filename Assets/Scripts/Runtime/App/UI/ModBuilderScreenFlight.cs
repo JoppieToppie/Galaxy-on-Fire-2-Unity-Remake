@@ -36,6 +36,12 @@ namespace GoF2Remake.UI
         /// below; 'rebuild' draws the list again (after a reset or a toggle).</summary>
         protected void FlightRulesFields(VisualElement parent, JObject rules, Action rebuild)
         {
+            var inherited = Flight.FlightRules.Default;
+            if (rules != Project.FlightRules && Project.FlightRules != null)
+            {
+                try { inherited = inherited.Clone().Apply(Modding.ModFlight.ReadRules(Project.FlightRules, Modding.ModFlight.File, null)); }
+                catch (Modding.ModJsonException e) { Status(e.Message, true); return; }
+            }
             if (rules.Count > 0) Act(parent, T("mbFlightRulesReset", "All back to the game's"), () => { rules.RemoveAll(); MarkDirty(); rebuild(); });
             foreach (var f in Flight.FlightRules.Fields)
             {
@@ -44,13 +50,13 @@ namespace GoF2Remake.UI
                 string label = T("mbRule_" + name, Regex.Replace(name, "(?<=[a-z])([A-Z])", " $1").ToLowerInvariant());
                 if (f.FieldType == typeof(bool))
                 {
-                    bool def = (bool)f.GetValue(Flight.FlightRules.Default);
+                    bool def = (bool)f.GetValue(inherited);
                     bool cur = rules[name] is JValue b && b.Type == JTokenType.Boolean ? (bool)b : def;
                     FlagButton(Row(parent), label, cur, on => { if (on == def) rules.Remove(name); else rules[name] = on; }, rebuild);
                 }
                 else
                 {
-                    float def = (float)f.GetValue(Flight.FlightRules.Default);
+                    float def = (float)f.GetValue(inherited);
                     float cur = rules[name] is JValue v && (v.Type == JTokenType.Integer || v.Type == JTokenType.Float) ? (float)v : def;
                     var r = f.GetCustomAttribute<RangeAttribute>();
                     Float(parent, label, cur, r?.min ?? float.MinValue, r?.max ?? float.MaxValue, x =>

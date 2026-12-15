@@ -28,14 +28,17 @@ namespace GoF2Remake.World
         /// <summary>PlayerFighter::push 0xf3c50 (checked in the disassembly): f = the time left / T; each frame the ship moves
         /// dir x dt x its speed (+0x1e0) x 3 (2 - f) x T / 5000 (a full push 6 -> 12 u/ms) and turns by f x the tumble
         /// (a random unit vector x 0.2 rad per original frame).</summary>
+        float smepPreviousSteerDtMs;
+
         void UpdatePush(float dtMs)
         {
             if (pushMs <= 0f) return;
-            pushMs -= dtMs;
+            float used = Mathf.Min(pushMs, dtMs);
+            pushMs -= used;
             float T = Mathf.Max(1f, pushTotalMs);
             float f = Mathf.Max(0f, pushMs) / T;
-            transform.position += pushDir * (dtMs * speed * 3f * (2f - f) * (T / PushMaxMs)) * M;
-            transform.Rotate(pushTumble.normalized, f * pushTumble.magnitude * Mathf.Rad2Deg * dtMs / OriginalFrame.Ms, Space.World);
+            transform.position += pushDir * (used * speed * 3f * (2f - f) * (T / PushMaxMs)) * M;
+            transform.Rotate(pushTumble.normalized, f * pushTumble.magnitude * Mathf.Rad2Deg * used / OriginalFrame.Ms, Space.World);
         }
 
         Vector3 AimAt(Target t, float dtMs)
@@ -61,13 +64,14 @@ namespace GoF2Remake.World
             var smepBeforePosition = pos;
             // Observe actual displacement while conventional flight is active so SMEP
             // can resume without inventing full-speed forward momentum.
-            if (smepPreviousSteerFrame == Time.frameCount - 1 && dtMs > 0f && M > 0f)
-                smepObservedVelocity = (smepBeforePosition - smepPreviousSteerPosition) / (dtMs * M);
+            if (smepPreviousSteerFrame == Time.frameCount - 1 && smepPreviousSteerDtMs > 0f && M > 0f)
+                smepObservedVelocity = (smepBeforePosition - smepPreviousSteerPosition) / (smepPreviousSteerDtMs * M);
             else if (es2FlownFrame >= Time.frameCount - 1)
                 smepObservedVelocity = es2Vel / 1000f;
             else
                 smepObservedVelocity = Vector3.zero;
             smepPreviousSteerPosition = smepBeforePosition;
+            smepPreviousSteerDtMs = dtMs;
             smepPreviousSteerFrame = Time.frameCount;
             // Turn and fire at the class-appropriate combat aim point; the break-off range remains measured to its centre.
             var aimPos = attacking && !followingWaypoint && target != null ? AimAt(target, dtMs) : targetPos;
@@ -116,6 +120,8 @@ namespace GoF2Remake.World
                     var d = (es2 ? shotAt : aimPos) - pos;
                     var fireLocal = es2 ? transform.InverseTransformDirection(d.sqrMagnitude > 1e-8f ? d.normalized : fwd) : local;
                     float fr = NpcTables.FireRange * M * RoleRangeFactor;   // (remake: a sniper's reach)
+                    if (crewMember != null && gun != null && !useEmp && !useSecond)
+                        fr = (gun.isBeam ? gun.beamReach : gun.speedUnitsPerMs * gun.lifetimeMs) * M;
                     if ((!es2 || fireLocal.z > 0f) && Mathf.Abs(fireLocal.x) < NpcTables.FireCone && Mathf.Abs(fireLocal.y) < NpcTables.FireCone
                         && Mathf.Abs(d.x) < fr && Mathf.Abs(d.y) < fr && Mathf.Abs(d.z) < fr)
                     {
@@ -140,10 +146,10 @@ namespace GoF2Remake.World
 
             // LevelScript::process: during the launch / arrival camera every wingman drifts (KIPlayer+0x129, no steering).
             bool noSteer = drift || (IsWingman && traffic != null && traffic.LaunchCameraRunning != null && traffic.LaunchCameraRunning())
-                           || !slow.CanTurn;   // remake: an EMP device's slow
+                           || Target.Controlled || !slow.CanTurn;   // remake: an EMP device's slow
             float dogSpeed = dog ? dogfight.SpeedFactor * Gof3EasySlowdown() : chorusF ? chorusFight.SpeedFactor : formationSpeed;   // (GoF3's Easy: slower in your sights)
-            float topSpeed = speed * slow.SpeedFactor * roleSpeedFactor * dogSpeed * RolePace * crewPace;   // (remake mods: a pursuer's pace; remake: a crew job's, NpcShipCrew)   // units a ms (remake: a rift's)
-            bool useSmepFlight = SmepAiRules.UseCustomFlight(SmepHullEligible, ProtectedMobileTarget(target), Hp.empDisabled, slow.CanTurn, noSteer);
+            float topSpeed = speed * (Target.Controlled ? 0f : slow.SpeedFactor) * roleSpeedFactor * dogSpeed * RolePace * crewPace * CrewSpeed(dtMs);   // (remake mods: a pursuer's pace; remake: a crew job's, NpcShipCrew)   // units a ms (remake: a rift's)
+            bool useSmepFlight = order == null && SmepAiRules.UseCustomFlight(SmepHullEligible, ProtectedMobileTarget(target), Hp.empDisabled, !Target.Controlled && slow.CanTurn, noSteer);
             if (useSmepFlight)
             {
                 // A hull can override its base speed while retaining NPC boost and pacing, and every axis shares the cap.
@@ -151,7 +157,7 @@ namespace GoF2Remake.World
                 if (smepHullBaseSpeed > 0f) topSpeed *= smepHullBaseSpeed / Mathf.Max(0.01f, baseSpeed);
             }
             // SMEP owns movement and steering when active. ES2 is only the fallback controller.
-            bool useEs2Flight = es2Flight && !useSmepFlight;
+            bool useEs2Flight = order == null && es2Flight && !useSmepFlight;
             if (!useSmepFlight)
             {
                 // Preserve the outgoing 6DOF momentum on the exact frame that
@@ -353,13 +359,13 @@ namespace GoF2Remake.World
                 }
                 case NpcOrder.Kind.Dock:
                 {
-                    goal = Vector3.zero;   // the station sits at the orbit's origin
+                    goal = traffic != null && traffic.HasStation ? traffic.StationPosition : Vector3.zero;
                     bool inside = false;
                     foreach (var ob in Obstacle.All)
                         // (the station's volumes only: a ship out of the jumpgate's ring, or passing a mobile station, isn't docked)
                         if (ob != null && ob.isStation && ob.Active && ob.Touches(pos, out _)) { inside = true; break; }
                     float dockM = OrbitScale.RadiusMeters(o.radius * M);   // OrbitScale: a distance from the (grown) station
-                    if (inside || pos.sqrMagnitude < dockM * dockM) { LeaveQuietly(); return true; }
+                    if (inside || (pos - goal).sqrMagnitude < dockM * dockM) { LeaveQuietly(); return true; }
                     break;
                 }
                 default:
