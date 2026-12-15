@@ -367,7 +367,7 @@
 }
 
 .ui-style-original .energy-line {
-    bottom: 52px;
+    bottom: 124px;
     font-size: var(--text-body);
     text-shadow: 0 0 0 rgba(0, 0, 0, 0);
 }
@@ -406,7 +406,7 @@
 .ui-style-original .map-side .key-box {
     position: absolute;
     right: 0;
-    bottom: 40px;
+    bottom: 100%;   /* .map-side takes the full action stack’s height */
     margin-bottom: 0;
 }
 

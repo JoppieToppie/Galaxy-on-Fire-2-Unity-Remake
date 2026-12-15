@@ -110,6 +110,13 @@ namespace GoF2Remake.Multiplayer
 
         static string X(string key, string english) => Localization.Extra(key, english);
 
+        internal static bool Paying(ulong client) => Of(client)?.phase == Phase.Paying;
+        internal static bool Provisional(ulong client)
+        {
+            var trade = Of(client);
+            return trade?.phase == Phase.Paying && !trade.OfferOf(client).Empty;
+        }
+
         static Trade Of(ulong client)
         {
             foreach (var t in trades.Values) if (t.Has(client)) return t;
@@ -128,7 +135,7 @@ namespace GoF2Remake.Multiplayer
         {
             if (from == null || to == null) return "";
             if (from == to) return X("mpTradeSelf", "You can't trade with yourself.");
-            if (!from.InHangar || !to.InHangar || from.Station != to.Station)
+            if (!from.InHangar || !to.InHangar || from.Station != to.Station || !NetKaamoInstances.SameHangar(from, to, from.Station))
                 return X("mpTradeHangarOnly", "Trades are only possible while docked in the same hangar.");
             if (Of(from.OwnerClientId) != null) return X("mpTradeBusySelf", "You are trading already.");
             if (Of(to.OwnerClientId) != null) return string.Format(X("mpTradeBusyOther", "{0} is trading with someone else."), to.DisplayName);
@@ -149,7 +156,7 @@ namespace GoF2Remake.Multiplayer
                 return;
             }
             requests.Remove((from, client));
-            if (!asker.InHangar || !me.InHangar || asker.Station != me.Station)
+            if (!asker.InHangar || !me.InHangar || asker.Station != me.Station || !NetKaamoInstances.SameHangar(asker, me, me.Station))
             {
                 Notify(client, X("mpTradeHangarOnly", "Trades are only possible while docked in the same hangar."));
                 return;
@@ -181,7 +188,7 @@ namespace GoF2Remake.Multiplayer
             if (!trades.TryGetValue(id, out var t) || !t.Has(client) || t.phase != Phase.Open) return;
             if (!TryParse(packed, out var offer, out string problem)) { NetRateLimit.Reject(client, "a trade offer with " + problem); return; }
             var current = t.OfferOf(client);
-            if (current.Same(offer)) return;
+            if (current.Same(offer)) { SendState(t); return; }
             if (client == t.a) t.offerA = offer; else t.offerB = offer;
             t.version++;
             t.acceptA = t.acceptB = false;
@@ -228,6 +235,11 @@ namespace GoF2Remake.Multiplayer
 
         static void StartPaying(Trade t)
         {
+            if (NetProfiles.Enabled && NetPlayerStations.ProfileWritesBlocked)
+            {
+                End(t, "Profile recovery is pending. Try again later.");
+                return;
+            }
             // Credits are checked against each profile's saved game (NetProfiles.MoveCredits): a game claiming credits it
             // never had can't hand them to another player.
             string who = NetProfiles.Enabled ? Unsaved(t.a, t.offerA) ?? Unsaved(t.b, t.offerB) : null;
@@ -426,7 +438,7 @@ namespace GoF2Remake.Multiplayer
                     var pa = NetSquad.Find(t.a);
                     var pb = NetSquad.Find(t.b);
                     if (!Docked(pa, t.station)) End(t, Left(pa));
-                    else if (!Docked(pb, t.station)) End(t, Left(pb));
+                    else if (!Docked(pb, t.station) || !NetKaamoInstances.SameHangar(pa, pb, t.station)) End(t, Left(pb));
                 }
                 else if (t.phase == Phase.Paying && now - t.payStart > PaySeconds)
                     Fail(t, X("mpTradeTimeout", "The trade fell through: no answer in time."));
@@ -437,6 +449,12 @@ namespace GoF2Remake.Multiplayer
             string.Format(X("mpTradeLeft", "The trade ended: {0} left the hangar."), p != null ? p.DisplayName : X("mpTradeOtherPilot", "the other pilot"));
 
         /// <summary>A player left the session: their requests go, their trade ends (an exchange in progress fails).</summary>
+        internal static void SettleBeforeSave(ulong client)
+        {
+            var trade = Of(client);
+            if (trade?.phase == Phase.Paying) Fail(trade, "Trade cancelled before saving the profile.");
+        }
+
         public static void OnDisconnect(ulong client)
         {
             expired.Clear();

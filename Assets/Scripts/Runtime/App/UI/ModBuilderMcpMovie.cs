@@ -324,24 +324,28 @@ namespace GoF2Remake.UI
         {
             var m = Film(out string why, a.Count > 0);
             if (m == null) { c.Fail(why); return; }
+            int rate = -1, height = -1, aspect = -1;
             if (a["frameRate"] != null)
             {
                 int i = Array.IndexOf(Settings.RecordFrameRates, Int(a, "frameRate", -1));
                 if (i < 0) throw new ArgumentException("frameRate: one of " + string.Join(", ", Settings.RecordFrameRates));
-                m.ExternalFrameRate(i);
+                rate = i;
             }
             if (a["resolution"] != null)
             {
                 int i = Array.IndexOf(Settings.RecordHeights, Int(a, "resolution", -1));
                 if (i < 0) throw new ArgumentException("resolution: one of " + string.Join(", ", Settings.RecordHeights));
-                Settings.RecordResolution = i;
+                height = i;
             }
             if (a["aspect"] != null)
             {
                 int i = Array.IndexOf(Settings.RecordAspectNames, Str(a, "aspect") ?? "");
                 if (i < 0) throw new ArgumentException("aspect: one of " + string.Join(", ", Settings.RecordAspectNames.Select(n => "\"" + n + "\"")));
-                Settings.RecordAspect = i;
+                aspect = i;
             }
+            if (rate >= 0) m.ExternalFrameRate(rate);
+            if (height >= 0) Settings.RecordResolution = height;
+            if (aspect >= 0) Settings.RecordAspect = aspect;
             c.Json(MovieClipSettings(m), "clip settings");
         }
 
@@ -519,16 +523,23 @@ namespace GoF2Remake.UI
             int width = Mathf.Clamp(Int(a, "maxWidth", 640), 320, 1920);
             string error = m.ExternalPlay(record);
             if (error != null) { c.Fail("The take didn't start: " + error); return; }
-            string clip = record ? ScreenRecorder.CurrentPath : null;
+            string clip = m.ExternalTakeRecorded ? ScreenRecorder.CurrentPath : null;
             float limit = Time.realtimeSinceStartup + Mathf.Clamp(Num(a, "wait", 45f), 1f, PlayWaitMax);
             var frames = new List<(byte[] png, string caption)>();
             int next = 0;
-            bool Over() { var l = MovieMode.Live; return l == null || !l.Playing || Time.realtimeSinceStartup > limit; }
+            float lastClock = 0f;
+            bool Over()
+            {
+                var l = MovieMode.Live;
+                if (l != null) lastClock = l.ExternalClock;
+                return l == null || !l.Playing || Time.realtimeSinceStartup > limit;
+            }
             void Finish()
             {
                 var l = MovieMode.Live;
                 bool running = l != null && l.Playing;
                 string text = running ? FormattableString.Invariant($"The take is still running ({l.ExternalClock:0.0} of {length:0.0} s): movie_status says when it ended, screenshot shows it now, movie_stop ends it.")
+                                      : l == null || lastClock < length - 0.001f ? FormattableString.Invariant($"The take stopped at {lastClock:0.0} of {length:0.0} s.")
                                       : FormattableString.Invariant($"The take ran to its end ({length:0.0} s).") + (next < shots.Count ? $" {shots.Count - next} of the shots weren't reached." : "");
                 if (record) text += clip != null ? $" Recorded: {clip.Replace('\\', '/')} (the game finishes writing it a moment after the take)." : " The recording didn't start.";
                 if (frames.Count > 0) c.Images(frames, text); else c.Text(text);

@@ -62,6 +62,7 @@ namespace GoF2Remake.World
                     if (!copies.TryGetValue(m, out var c))
                     {
                         c = new Material(m) { name = m.name + " (no highlights)" };
+                        StationRoomMaterials.Own(room, c);
                         c.SetFloat("_SpecularHighlights", 0f);
                         c.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
                         copies[m] = c;

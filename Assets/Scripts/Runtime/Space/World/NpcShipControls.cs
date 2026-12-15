@@ -113,6 +113,8 @@ namespace GoF2Remake.World
         Gun MakeGun(ItemData item, float damage, float reloadMs = 0f)
         {
             bool rocket = item.categoryId == (int)Gun.Kind.Rocket || item.categoryId == (int)Gun.Kind.Missile || item.categoryId == (int)Gun.Kind.ClusterMissile;
+            if (crewMember != null && item.TypeId == 0)
+                return new Gun(item, Vector3.zero, false) { owner = Target, damage = damage, reloadMs = reloadMs > 0f ? reloadMs : NpcTables.GunReloadMs };
             if (!rocket)
                 return new Gun(item, damage, reloadMs > 0f ? reloadMs : NpcTables.GunReloadMs, NpcTables.GunPool, NpcTables.GunLifetimeMs, gunSpeed) { owner = Target, emp = item.Attr(10) };
             int pool = item.categoryId == (int)Gun.Kind.ClusterMissile ? Mathf.Max(1, item.index - 211) : NpcTables.GunPool;
@@ -328,7 +330,7 @@ namespace GoF2Remake.World
                 foreach (var s in traffic.Ships)
                 {
                     if (s == this || s.Gone || s.IsWingman || s.Current != State.Fly || s.Hidden) continue;
-                    if (s.Target.Alive && s.Target.hostileToPlayer) { target = s.Target; attacking = true; break; }
+                    if (s.Target.Alive && s.Target.hostileToPlayer && Detects(s.Target)) { target = s.Target; attacking = true; break; }
                 }
             // Multiplayer: another game's hostile ship here (the orbit's authority runs them).
             if (!attacking && wingCommand != 3 && wingCommand != 4 && gun != null && !crewAway && GoF2Remake.Data.NetSession.Active)
@@ -344,8 +346,9 @@ namespace GoF2Remake.World
         void FormUpOn(Transform lead, float spread)
         {
             Vector3 f = lead.forward, r = lead.right, u = lead.up;
-            Vector3 off = wingSlot == 0 ? -r * 4000f - f * 3000f : wingSlot == 1 ? r * 4000f - f * 3000f
-                        : wingSlot == 2 ? u * 2000f - f * 2000f : -u * 2000f - f * 2000f;   // remake: a crew's fourth pilot below
+            Vector3 off = wingSlot % 4 == 0 ? -r * 4000f - f * 3000f : wingSlot % 4 == 1 ? r * 4000f - f * 3000f
+                        : wingSlot % 4 == 2 ? u * 2000f - f * 2000f : -u * 2000f - f * 2000f;   // remake: a crew's fourth pilot below
+            off -= f * (wingSlot / 4 * 2200f);
             targetPos = lead.position + off * (spread * M);
             followingWaypoint = true;
         }

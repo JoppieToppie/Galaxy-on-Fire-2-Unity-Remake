@@ -39,7 +39,8 @@ def near(what, x, y, z, r):
 def write(key, mission, folder):
     path = os.path.join(folder, key + ".gof2mission.bytes")
     text = json.dumps(mission, ensure_ascii=False, indent=1) + "\n"
-    io.open(path, "w", encoding="utf-8", newline="\n").write(text)
+    with io.open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
     # every translated text has all 14 languages
     def check(v):
         if isinstance(v, dict):

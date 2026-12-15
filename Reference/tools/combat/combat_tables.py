@@ -66,6 +66,8 @@ def npc_hull(level, campaign=0, game_won=False, difficulty=0.5, fixed=False, shi
     if ship == 0x33: hp = int(hp * 1.7)
     elif ship == 0x31: hp = int(hp * 17.0)
     elif ship == 0x2c: hp = int(hp * 2.25)
+    if 0 <= campaign - 0x31 < 8 and (0x8f >> (campaign - 0x31)) & 1:
+        hp = 270
     if fixed:                       # PlayerFixedObject (freighter, battleship)
         hp *= 25 if ship == 14 else 5
     return int(hp + hp * (difficulty - 0.5))

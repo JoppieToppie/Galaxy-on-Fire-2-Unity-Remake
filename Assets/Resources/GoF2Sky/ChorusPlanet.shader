@@ -172,15 +172,22 @@ Shader "GoF2/ChorusPlanet"
                 bool water = _CPFlags.x > 0.5, clouds = _CPFlags.y > 0.5, macroNormal = _CPFlags.z > 0.5, threshold = _CPFlags.w > 0.5;
                 float2 uvT = uv0 * float2(2.0 * _CPTiling.x, _CPTiling.x) + float2(-time * _CPTiling.w, 0.0);
                 float2 tT = float2(2.0 * _CPTiling.x, _CPTiling.x);
+                // Cross-fade the two longitude branches near the seam without rounding fractional repeats.
+                float2 macroTiles = tT * _CPTiling.y;
+                float2 macroUV = uvT * _CPTiling.y;
+                float2 across = macroUV - float2(macroTiles.x, 0.0);
+                float seam = smoothstep(1.15, 1.25, ua);
                 float3 nT = UnpackXY(Tex(TEXTURE2D_ARGS(_CPTerrainNormal, sampler_CPTerrainNormal), uvT, tT));
                 float3 n6 = float3(nT.xy * _CPNormal.x, nT.z);
-                float hM = Tex(TEXTURE2D_ARGS(_CPMacroHeight, sampler_CPTerrainNormal), uvT * _CPTiling.y, tT * _CPTiling.y).r;
+                float hM = lerp(Tex(TEXTURE2D_ARGS(_CPMacroHeight, sampler_CPTerrainNormal), macroUV, macroTiles).r,
+                                Tex(TEXTURE2D_ARGS(_CPMacroHeight, sampler_CPTerrainNormal), across, macroTiles).r, seam);
                 float hT = Tex(TEXTURE2D_ARGS(_CPTerrainHeight, sampler_CPTerrainNormal), uvT, tT).r;
                 float m = saturate((hM - _CPNormal.z) * _CPNormal.w);
                 float3 n = n6;
                 if (macroNormal)
                 {
-                    float3 nM = UnpackXY(Tex(TEXTURE2D_ARGS(_CPMacroNormal, sampler_CPTerrainNormal), uvT * _CPTiling.y, tT * _CPTiling.y));
+                    float3 nM = UnpackXY(lerp(Tex(TEXTURE2D_ARGS(_CPMacroNormal, sampler_CPTerrainNormal), macroUV, macroTiles),
+                                              Tex(TEXTURE2D_ARGS(_CPMacroNormal, sampler_CPTerrainNormal), across, macroTiles), seam));
                     n = lerp(n6, float3(nM.xy * _CPNormal.y, nM.z), m);
                 }
                 // the height: "Macro As Height Treshold" (the macro map above the threshold), else the two blended by strength

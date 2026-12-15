@@ -34,7 +34,7 @@ namespace GoF2Remake
         static extern int unsetenv(string name);
 
         [DllImport("libc", SetLastError = true)]
-        static extern int execv(string path, string[] argv);
+        static extern int execv(string path, IntPtr[] argv);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void Relaunch()
@@ -47,19 +47,35 @@ namespace GoF2Remake
                 if (Environment.GetEnvironmentVariable("GOF2_KEEP_STEAMDECK") == "1") return;
                 if (Application.isBatchMode || Multiplayer.DedicatedServer.Enabled) return;
 
-                string[] args = CommandLine();
+                byte[][] args = CommandLine();
                 if (args == null || args.Length == 0) return;
-                var argv = new string[args.Length + 1];   // execv wants a null-terminated array
-                Array.Copy(args, argv, args.Length);
-
-                if (setenv(Marker, "1", 1) != 0) return;
-                if (unsetenv("SteamDeck") != 0) { unsetenv(Marker); return; }
-                Debug.Log("SteamDeckRelaunch: SteamDeck is set (Unity's Steam Deck path stalls the render loop, #232), restarting without it");
-                execv("/proc/self/exe", argv);
-                // Only gets here when execv failed: put the environment back and run as before.
-                Debug.LogWarning($"SteamDeckRelaunch: execv failed (errno {Marshal.GetLastWin32Error()}), carrying on with SteamDeck set");
-                setenv("SteamDeck", deck, 1);
-                unsetenv(Marker);
+                var argv = new IntPtr[args.Length + 1];   // null-terminated array of NUL-terminated byte strings
+                try
+                {
+                    for (int i = 0; i < args.Length; i++)
+                    {
+                        argv[i] = Marshal.AllocHGlobal(args[i].Length + 1);
+                        Marshal.Copy(args[i], 0, argv[i], args[i].Length);
+                        Marshal.WriteByte(argv[i], args[i].Length, 0);
+                    }
+                    if (setenv(Marker, "1", 1) != 0) return;
+                    try
+                    {
+                        if (unsetenv("SteamDeck") != 0) return;
+                        Debug.Log("SteamDeckRelaunch: restarting without SteamDeck (#232)");
+                        execv("/proc/self/exe", argv);
+                        Debug.LogWarning($"SteamDeckRelaunch: execv failed (errno {Marshal.GetLastWin32Error()})");
+                    }
+                    finally
+                    {
+                        setenv("SteamDeck", deck, 1);
+                        unsetenv(Marker);
+                    }
+                }
+                finally
+                {
+                    foreach (IntPtr arg in argv) if (arg != IntPtr.Zero) Marshal.FreeHGlobal(arg);
+                }
             }
             catch (Exception e)
             {
@@ -68,24 +84,25 @@ namespace GoF2Remake
         }
 
         /// <summary>The original argv, argv[0] included: /proc/self/cmdline (exact, NUL-separated), else the runtime's copy.</summary>
-        static string[] CommandLine()
+        static byte[][] CommandLine()
         {
             try
             {
                 byte[] raw = File.ReadAllBytes("/proc/self/cmdline");
-                var list = new List<string>();
+                var list = new List<byte[]>();
                 int start = 0;
-                for (int i = 0; i < raw.Length; i++)
+                for (int i = 0; i <= raw.Length; i++)
                 {
-                    if (raw[i] != 0) continue;
-                    list.Add(Encoding.UTF8.GetString(raw, start, i - start));
+                    if (i < raw.Length ? raw[i] != 0 : start == i) continue;
+                    var arg = new byte[i - start];
+                    Array.Copy(raw, start, arg, 0, arg.Length);
+                    list.Add(arg);
                     start = i + 1;
                 }
-                if (start < raw.Length) list.Add(Encoding.UTF8.GetString(raw, start, raw.Length - start));
                 if (list.Count > 0) return list.ToArray();
             }
             catch (Exception) { }
-            return Environment.GetCommandLineArgs();
+            return Array.ConvertAll(Environment.GetCommandLineArgs(), arg => Encoding.UTF8.GetBytes(arg));
         }
 #endif
     }

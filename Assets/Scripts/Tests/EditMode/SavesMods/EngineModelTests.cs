@@ -180,7 +180,7 @@ namespace GoF2Remake.Tests
             {
                 var trail = new CustomForkEmitter
                 {
-                    texture = "fx/particles/beam.png", life = new[] { 1.8f, 1.8f }, sizeStart = new[] { 5f, 5f },
+                    texture = "fx/particles/beam.png", life = new[] { 5f, 5f }, sizeStart = new[] { 5f, 5f },
                     sizeMid = new[] { 5f, 5f }, sizeEnd = new[] { 5f, 5f }, sizeMidTime = 0.62f, rate = 30f, max = 60,
                     colors = new[] { 0.16f, 1f, 0.96f, 1f, 0f, 0.33f, 0.93f, 0.22f, 0.06f, 0.11f, 0.45f, 0.1f, 0f, 0f, 0f, 0f },
                     colorTimes = new[] { 0f, 0.0145f, 0.73f, 1f },
@@ -204,8 +204,15 @@ namespace GoF2Remake.Tests
                 var mesh = run.GetComponent<MeshFilter>().sharedMesh;
                 Assert.AreEqual(30 * 4, mesh.vertexCount, 16, "30 a second, a quad each (and the first frame's few)");
                 Assert.Greater(mesh.bounds.size.z, 80f, "spread along the 100 m flown");
-                for (int k = 0; k < 30; k++) update.Invoke(e, new object[] { 0.1f, null, true });
-                Assert.LessOrEqual(mesh.vertexCount, 60 * 4, "never past max");
+                bool full = false;
+                for (int k = 0; k < 30; k++)
+                {
+                    ship.transform.position += Vector3.forward * 10f;
+                    update.Invoke(e, new object[] { 0.1f, null, true });
+                    Assert.LessOrEqual(mesh.vertexCount, 60 * 4, "never past max");
+                    full |= mesh.vertexCount == 60 * 4;
+                }
+                Assert.IsTrue(full, "the moving ship fills the buffer before any particle expires");
                 var colour = typeof(EngineFx).GetMethod("ForkColour", BindingFlags.Static | BindingFlags.NonPublic);
                 var mid = (Color)colour.Invoke(null, new object[] { trail, 0.73f });
                 Assert.AreEqual(0.45f, mid.b, 1e-3f, "the third key at its time");

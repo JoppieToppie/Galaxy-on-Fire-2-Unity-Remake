@@ -4,9 +4,12 @@
 #   python Reference/tools/npc/npc_tables.py orbit 78 10     Monte-Carlo of the traffic of station 78 at player level 10
 # All distances in game units, times in ms. Functions mirror the original function names.
 import json, os, random, sys
+from functools import lru_cache
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, '..', '..', '..', 'Assets', 'Resources', 'GoF2Data')
+
+@lru_cache(maxsize=None)
 def load(name):
     return json.load(open(os.path.join(DATA, name), encoding='utf-8'))
 

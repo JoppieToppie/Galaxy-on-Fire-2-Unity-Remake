@@ -24,6 +24,7 @@ namespace GoF2Remake.Data
     {
         public int kind, target, progress;
         public bool weekly, done;
+        public List<int> stations = new List<int>();
         public ContractKind Kind => (ContractKind)kind;
     }
 
@@ -119,9 +120,15 @@ namespace GoF2Remake.Data
 
         static void Advance(Deed deed, long amount)
         {
-            foreach (var c in State.contracts)
+            foreach (var c in State.contracts.ToArray())
             {
                 if (c.done || !Counts(c.Kind, deed)) continue;
+                if (c.Kind == ContractKind.Stations)
+                {
+                    c.stations ??= new List<int>();
+                    if (State.lastDock < 0 || c.stations.Contains(State.lastDock)) continue;
+                    c.stations.Add(State.lastDock);
+                }
                 c.progress = (int)Math.Min(c.target, c.progress + amount);
                 if (c.progress >= c.target) Complete(c);
             }
@@ -135,7 +142,8 @@ namespace GoF2Remake.Data
             long credits = ContractCredits(c);
             State.tokens += tokens;
             Session.Credits += credits;
-            Note(Deed.Contract, 1, renown);
+            AddRenown(renown, false);
+            GameHooks.CareerDeed?.Invoke(Deed.Contract, 1);
             GameHooks.Notice?.Invoke(string.Format(Localization.Extra("contractDone", "Contract done: {0} (+{1} renown, +{2} merits, +{3} cr)"),
                 ContractText(c), renown, tokens, credits.ToString("N0")));
         }
@@ -177,7 +185,8 @@ namespace GoF2Remake.Data
 
         public static bool Reroll(CareerContract c)
         {
-            if (!CanReroll(c)) return false;
+            Refresh();
+            if (!CanReroll(c) || !State.contracts.Contains(c)) return false;
             var have = new HashSet<ContractKind>();
             foreach (var o in State.contracts) if (!o.weekly) have.Add(o.Kind);
             var fresh = Roll(State.seed ^ 0x5bd1e995, Day, false, 1, have);

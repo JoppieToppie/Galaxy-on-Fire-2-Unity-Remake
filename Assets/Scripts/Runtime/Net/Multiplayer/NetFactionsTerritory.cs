@@ -20,9 +20,18 @@ namespace GoF2Remake.Multiplayer
             if (faction == null) return Localization.Extra("mpFactionNone", "You aren't in a faction.");
             if (!TryAmount(arg, out long amount)) return "/faction deposit N";
             if (!NetProfiles.Controls(client)) return Localization.Extra("mpFactionController", "Do that on the device that controls your profile.");
-            long saved = NetProfiles.SpendableCredits(client, me);
+            if (NetPlayerStations.ProfileWritesBlocked) return "Faction treasury recovery is pending.";
+            long saved = NetProfiles.CreditAmount(me);
             if (amount > saved)
                 return string.Format(Localization.Extra("mpFactionSavedShort", "Your saved game has {0:N0} credits: dock to save it, then deposit."), saved);
+            if (faction.bank > long.MaxValue - amount) return "The faction treasury cannot hold that deposit.";
+            // The host's live balance is authoritative. Do not pre-charge it and then debit it again.
+            if (NetProfiles.IsHostClient(client))
+            {
+                if (!NetPlayerStations.CommitFactionBankTransfer(me, faction.id, amount)) return "The deposit could not be committed.";
+                AnnounceDeposit(faction, me, amount);
+                return "";
+            }
             int token = nextCharge++;
             charges[token] = (me, faction.id, amount, Time.realtimeSinceStartup + ChargeSeconds);
             NetState.Instance?.Charge(client, token, amount);
@@ -39,7 +48,8 @@ namespace GoF2Remake.Multiplayer
             charges.Remove(token);
             var faction = list?.factions.Find(x => x.id == c.faction);
             if (!paid) { NetState.Instance?.Notify(client, Localization.Extra("mpFactionNoCredits", "You don't have that many credits.")); return; }
-            if (!NetProfiles.MoveCredits(client, c.account, -c.amount))
+            if (faction == null || Of(c.account)?.id != c.faction || !NetProfiles.Controls(client) ||
+                !NetPlayerStations.CommitFactionBankTransfer(c.account, c.faction, c.amount))
             {
                 // The game says it paid, but its saved game hasn't that much (spent since, or a game that only claims to
                 // have the credits): nothing banked, the game's credits back.
@@ -48,11 +58,12 @@ namespace GoF2Remake.Multiplayer
                 NetState.Instance?.Notify(client, string.Format(Localization.Extra("mpFactionSavedShort", "Your saved game has {0:N0} credits: dock to save it, then deposit."), NetProfiles.SpendableCredits(client, c.account)));
                 return;
             }
-            if (faction == null) { Grant(client, c.account, c.amount); return; }   // the faction went meanwhile: back to the player
-            faction.bank += c.amount;
-            Save();
-            NetAudit.Bank(faction.tag, "deposited", NameOf(c.account), c.amount, faction.bank);
-            TellFaction(faction, string.Format(Localization.Extra("mpFactionDeposited", "{0} put {1:N0} credits into the bank ({2:N0})."), NameOf(c.account), c.amount, faction.bank));
+            AnnounceDeposit(faction, c.account, c.amount);
+        }
+        static void AnnounceDeposit(Faction faction, string account, long amount)
+        {
+            NetAudit.Bank(faction.tag, "deposited", NameOf(account), amount, faction.bank);
+            TellFaction(faction, string.Format(Localization.Extra("mpFactionDeposited", "{0} put {1:N0} credits into the bank ({2:N0})."), NameOf(account), amount, faction.bank));
         }
         static string Withdraw(ulong client, string me, string arg)
         {
@@ -60,10 +71,11 @@ namespace GoF2Remake.Multiplayer
             if (faction == null || !IsOfficer(faction, me)) return Localization.Extra("mpFactionNotOfficer", "Only a faction's leader and officers can do that.");
             if (!TryAmount(arg, out long amount)) return "/faction withdraw N";
             if (!NetProfiles.Controls(client)) return Localization.Extra("mpFactionController", "Do that on the device that controls your profile.");
+            if (NetPlayerStations.ProfileWritesBlocked) return "Faction treasury recovery is pending.";
             if (faction.bank < amount) return string.Format(Localization.Extra("mpFactionBankShort", "The bank has {0:N0} credits."), faction.bank);
-            faction.bank -= amount;
-            Save();
-            Grant(client, me, amount);
+            if (!NetPlayerStations.CommitFactionBankTransfer(me, faction.id, -amount))
+                return "The withdrawal could not be committed; no credits were transferred.";
+            if (!NetProfiles.IsHostClient(client)) NetState.Instance?.Grant(client, amount);
             NetAudit.Bank(faction.tag, "withdrew", NameOf(me), amount, faction.bank);
             TellFaction(faction, string.Format(Localization.Extra("mpFactionWithdrew", "{0} took {1:N0} credits from the bank ({2:N0})."), NameOf(me), amount, faction.bank));
             return "";
@@ -102,7 +114,7 @@ namespace GoF2Remake.Multiplayer
                 return held.faction == faction.id ? Localization.Extra("mpFactionOwnClaim", "Your faction holds this station already.")
                                             : string.Format(Localization.Extra("mpFactionClaimedBy", "[{0}] {1} holds this station."), owner?.tag, owner?.name);
             }
-            int count = list.claims.FindAll(c => c.faction == faction.id).Count;
+            int count = list.claims.FindAll(c => c.faction == faction.id).Count + list.sieges.FindAll(s => s.attacker == faction.id).Count;
             if (count >= MaxClaims) return string.Format(Localization.Extra("mpFactionMaxClaims", "A faction holds at most {0} stations."), MaxClaims);
             list.lapsed.RemoveAll(l => l.until <= UnixNow);
             var locked = list.lapsed.Find(l => l.station == station);
@@ -110,11 +122,18 @@ namespace GoF2Remake.Multiplayer
                 return string.Format(Localization.Extra("mpFactionLapsedLock", "This station's claim lapsed: it can't be claimed for another {0:0.#} hours."), (locked.until - UnixNow) / 3600f);
             if (faction.bank < ClaimCost)
                 return string.Format(Localization.Extra("mpFactionClaimCost", "A claim costs {0:N0} credits from the bank (it has {1:N0}): /faction deposit N."), ClaimCost, faction.bank);
+            int previousHome = faction.home;
             faction.bank -= ClaimCost;
             string now = DateTime.UtcNow.ToString("o");
             list.claims.Add(new Claim { station = station, faction = faction.id, claimed = now, lastDock = now });
             if (faction.home < 0 || ClaimAt(faction.home)?.faction != faction.id) faction.home = station;
-            Save();
+            if (!Save())
+            {
+                list.claims.RemoveAt(list.claims.Count - 1);
+                faction.bank += ClaimCost;
+                faction.home = previousHome;
+                return "Could not save the claim.";
+            }
             PublishClaims();
             RefreshHomes(faction);
             Debug.Log($"Server: [{faction.tag}] claimed {st.name}.");
@@ -128,9 +147,10 @@ namespace GoF2Remake.Multiplayer
             if (faction == null || !IsOfficer(faction, me)) return Localization.Extra("mpFactionNotOfficer", "Only a faction's leader and officers can do that.");
             var held = ClaimAt(DockedAt(client));
             if (held == null || held.faction != faction.id) return Localization.Extra("mpFactionNotYours", "Dock at one of your faction's stations first.");
+            int previousHome = faction.home;
             list.claims.Remove(held);
             if (faction.home == held.station) faction.home = list.claims.Find(c => c.faction == faction.id)?.station ?? -1;
-            Save();
+            if (!Save()) { list.claims.Add(held); faction.home = previousHome; return "Could not release the claim."; }
             PublishClaims();
             RefreshHomes(faction);
             TellFaction(faction, string.Format(Localization.Extra("mpFactionUnclaimed", "Your faction gave up {0}."), StationName(held.station)));
@@ -143,8 +163,9 @@ namespace GoF2Remake.Multiplayer
             if (faction == null || !IsOfficer(faction, me)) return Localization.Extra("mpFactionNotOfficer", "Only a faction's leader and officers can do that.");
             var held = ClaimAt(DockedAt(client));
             if (held == null || held.faction != faction.id) return Localization.Extra("mpFactionNotYours", "Dock at one of your faction's stations first.");
+            int previousHome = faction.home;
             faction.home = held.station;
-            Save();
+            if (!Save()) { faction.home = previousHome; return "Could not save the faction home."; }
             RefreshHomes(faction);
             TellFaction(faction, string.Format(Localization.Extra("mpFactionHome", "{0} is your faction's home now."), StationName(held.station)));
             return "";
@@ -186,18 +207,28 @@ namespace GoF2Remake.Multiplayer
             NetState.Instance.SetClaims(sb.ToString());
         }
         /// <summary>NetState: spawned on the server (the claims go out once it exists).</summary>
+        internal static void RecordDock(ulong client, int station)
+        {
+            if (list == null || !NetProfiles.Controls(client)) return;
+            var held = ClaimAt(station);
+            if (held == null || SiegeAt(station) != null || OfClient(client)?.id != held.faction) return;
+            held.lastDock = DateTime.UtcNow.ToString("o");
+            factionsDirty = true;
+        }
+
         public static void OnStateSpawned() { PublishClaims(); PublishSieges(); NetState.Instance?.SetToll(Toll); }
         /// <summary>NetState.Update (server): members docked at a claim keep it; claims nobody kept lapse; old deposits drop.</summary>
         public static void Tick()
         {
-            if (list == null) return;
+            if (list == null || NetPlayerStations.ProfileWritesBlocked) return;
+            FlushDeferredStationTax();
             if ((siegeTimer -= Time.unscaledDeltaTime) <= 0f) { siegeTimer = SiegeTickSeconds; TickSieges(SiegeTickSeconds); }
             if (charges.Count > 0)
                 foreach (var key in new List<int>(charges.Keys)) if (charges[key].until < Time.realtimeSinceStartup) charges.Remove(key);
             if ((claimTimer -= Time.unscaledDeltaTime) > 0f) return;
             claimTimer = ClaimTickSeconds;
-            if (list.claims.Count == 0) return;
-            bool changed = taxDirty;   // the trade tax since the last write (saved once a minute)
+            TickBounties();
+            bool changed = taxDirty || factionsDirty;   // the trade tax since the last write (saved once a minute)
             taxDirty = false;
             string now = DateTime.UtcNow.ToString("o");
             foreach (var p in NetPlayer.All)
@@ -214,7 +245,7 @@ namespace GoF2Remake.Multiplayer
                 if (DaysSince(c.lastDock) < LapseDays) continue;
                 var siege = SiegeAt(c.station);
                 var holderTag = list.factions.Find(x => x.id == c.faction)?.tag;
-                if (siege != null && siege.defender == c.faction && list.factions.Exists(x => x.id == siege.attacker))
+                if (siege != null && siege.armed && siege.defender == c.faction && list.factions.Exists(x => x.id == siege.attacker))
                 {
                     // Lapsing under siege: the station goes to the attackers (the stake back to them).
                     EndSiege(siege, true, string.Format(Localization.Extra("mpSiegeLapsed", "Nobody of [{0}] kept {1} under siege: the claim lapsed."), holderTag, StationName(c.station)));
@@ -237,7 +268,11 @@ namespace GoF2Remake.Multiplayer
                     : $"{NetNews.Place(c.station)} is unclaimed again", c.station);
                 changed = true;
             }
-            if (changed) { Save(); PublishClaims(); }
+            if (changed)
+            {
+                if (!Save()) taxDirty = true;
+                PublishClaims();
+            }
         }
     }
 }

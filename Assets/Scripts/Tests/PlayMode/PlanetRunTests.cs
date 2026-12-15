@@ -17,9 +17,14 @@ namespace GoF2Remake.Tests
     {
         // (the base game's Khador Slipstream these tests fly is an option, off by default since "Original is now every option's default"
         //  (9e1b06c68): on for each test here, put back after)
-        bool slipstreamWas;
-        [SetUp] public void SlipstreamOn() { slipstreamWas = Settings.KhadorSlipstream; Settings.KhadorSlipstream = true; }
-        [TearDown] public void SlipstreamBack() { Settings.KhadorSlipstream = slipstreamWas; }
+        // (and the seamless planet jump, on by default since it is a presentation option, off: the plain jump's scene is checked)
+        bool slipstreamWas, seamlessWas;
+        [SetUp] public void SlipstreamOn()
+        {
+            slipstreamWas = Settings.KhadorSlipstream; Settings.KhadorSlipstream = true;
+            seamlessWas = Settings.SeamlessPlanetJump; Settings.SeamlessPlanetJump = false;
+        }
+        [TearDown] public void SlipstreamBack() { Settings.KhadorSlipstream = slipstreamWas; Settings.SeamlessPlanetJump = seamlessWas; }
 
         /// <summary>Gome C, of a secure system of five stations (Augmenta, security 3): no raiders to call hostiles while it flies.</summary>
         const int Station = 95;
@@ -32,6 +37,7 @@ namespace GoF2Remake.Tests
             for (int rolls = 0; ; rolls++)
             {
                 FreePlayAt(Station);
+                Settings.KhadorSlipstream = true;   // (a save rule now: the new game above cleared SetUp's)
                 Session.Difficulty = Session.DifficultyNormal;
                 drive = FitSlipstream();
                 if (cells > 0) Session.Cargo.Add(new ItemStack(GalaxyMap.EnergyCellItem, cells));
@@ -69,17 +75,21 @@ namespace GoF2Remake.Tests
             return planet;
         }
 
-        /// <summary>Up, clear of the station and the field, with the nose on the planet (the camera caught up, twice over).</summary>
+        /// <summary>Up, clear of the station and the field, with the nose on the planet (checked after the camera moves).</summary>
         static IEnumerator AimAt(SpaceLevel space, Navigation.Target planet)
         {
             var ship = space.Player.transform;
             ship.position = new Vector3(0f, 4000f, 0f);
-            for (int i = 0; i < 3; i++)
+            yield return Run(0.7f);
+            ship.rotation = Quaternion.LookRotation(planet.Position - Camera.main.transform.position, Vector3.up);
+            yield return null;
+            yield return WaitFor(() =>
             {
-                yield return Run(0.7f);
-                ship.rotation = Quaternion.LookRotation(planet.Position - Camera.main.transform.position, Vector3.up);
-            }
-            yield return Run(0.3f);
+                var direction = planet.Position - Camera.main.transform.position;
+                if (Vector3.Angle(ship.forward, direction) < 2f) return true;
+                ship.rotation = Quaternion.LookRotation(direction, Vector3.up);
+                return false;
+            }, 5f, "aimed at the planet");
         }
 
         static IEnumerator FliesThereAtCruiseSpeed(SpaceLevel from, Navigation.Target planet)
@@ -222,7 +232,7 @@ namespace GoF2Remake.Tests
         }
 
         [UnityTest]
-        public IEnumerator AScriptedOrbitIsReachedByThePlainJump()
+        public IEnumerator AScriptedOrbitAllowsTheRunButKeepsItsScriptedArrival()
         {
             yield return EnterOrbit(8);
             var space = Find<SpaceLevel>();
@@ -236,14 +246,14 @@ namespace GoF2Remake.Tests
                 yield return AimAt(space, planet);
                 Hold(true);
                 yield return Run(2f);
-                Assert.IsNull(nav.RunPlanet, "the cruise doesn't take it as a run");
+                Assert.AreEqual(planet, nav.RunPlanet, "manual slipstream approach");
                 Hold(false);
                 yield return WaitFor(() => !nav.DriveCruising, 10f, "the cruise's end");
                 yield return AimAt(space, planet);
                 yield return WaitFor(() => nav.Locked == planet, 10f, "the lock");
                 Assert.IsTrue(nav.Interact());
-                Assert.IsTrue(nav.Jumping, "the original's scene");
-                Assert.IsNull(nav.RunPlanet);
+                Assert.AreEqual(planet, nav.RunPlanet, "locked slipstream approach");
+                Assert.IsTrue(Navigation.ScriptedArrival(nav.RunPlanet.station));
             }
             finally { SpaceHooks.QuietOrbit = quiet; }
         }

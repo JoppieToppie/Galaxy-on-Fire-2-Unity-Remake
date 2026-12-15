@@ -51,7 +51,10 @@ namespace GoF2Remake.Events
             "allgold", "allsupernova", "produced", "unlocked", "scanned", "spoofed",
         };
 
-        public static bool IsName(string s) => !string.IsNullOrEmpty(s) && Regex.IsMatch(s, "^[A-Za-z_][A-Za-z0-9_]*$");
+        internal static bool ReservedName(string s) =>
+            s != null && s.Length > 2 && s[0] == '_' && (s[1] is 'n' or 'N' or 'r' or 'R') && char.IsDigit(s[2]);
+
+        public static bool IsName(string s) => !string.IsNullOrEmpty(s) && !ReservedName(s) && Regex.IsMatch(s, "^[A-Za-z_][A-Za-z0-9_]*$");
 
         /// <summary>The script, or "" with the problems (step numbers from 1, "3.2" inside a block).</summary>
         public static string Compile(string json, List<string> problems)
@@ -130,7 +133,7 @@ namespace GoF2Remake.Events
                 {
                     Line("mission kind mission");
                     Line("mission title " + title);
-                    // Single player: offered only while startsWhen holds; once: never again once completed.
+                    // Per-character mission eligibility in single player and persistent multiplayer.
                     string barStarts = Str(o, "startsWhen").Trim();
                     if (barStarts.Length > 0) Line("mission starts " + Expr(barStarts));
                     if (Bool(o, "once", false)) Line("mission once");
@@ -155,10 +158,27 @@ namespace GoF2Remake.Events
                     var stations = Refs(o["stations"]);
                     if (stations.Count > 0) Line("mission stations " + string.Join(", ", stations));
                 }
+                if (o["races"] != null)
+                {
+                    if (!(o["races"] is JArray raceArray)) problems.Add("races must be an array of race references.");
+                    else
+                    {
+                        var allowed = new List<string>();
+                        foreach (var entry in raceArray)
+                        {
+                            string reference = entry is JValue v && (v.Type == JTokenType.Integer || v.Type == JTokenType.String)
+                                ? v.ToString(CultureInfo.InvariantCulture).Trim() : "";
+                            if (!EventRunner.MissionInfo.ValidRaceReference(reference))
+                                problems.Add("Invalid race reference in races.");
+                            else allowed.Add(reference);
+                        }
+                        if (allowed.Count > 0) Line("mission races " + string.Join(", ", allowed));
+                    }
+                }
                 foreach (var v in (o["variables"] as JArray ?? new JArray()).OfType<JObject>())
                 {
                     string name = Str(v, "name").ToLowerInvariant(), value = Expr(Str(v, "value"));
-                    if (!IsName(name)) { problems.Add($"The variable \"{name}\": a name of letters, digits and _."); continue; }
+                    if (!IsName(name)) { problems.Add($"The variable \"{name}\": use letters, digits and _ without a reserved _r or _n followed by a digit."); continue; }
                     if (value.Length == 0) value = "0";
                     Line((v["setting"] is JValue s && s.Type == JTokenType.Boolean && (bool)s ? "param " : "set ") + name + " = " + value);
                 }
@@ -175,6 +195,7 @@ namespace GoF2Remake.Events
                 foreach (var st in steps.OfType<JObject>())
                 {
                     string type = Str(st, "type");
+                    type = type.ToLowerInvariant();
                     if (type == "set" && IsName(Str(st, "variable"))) names.Add(Str(st, "variable").ToLowerInvariant());
                     if (type == "repeat" && IsName(Str(st, "as"))) names.Add(Str(st, "as").ToLowerInvariant());
                     foreach (var (_, list) in QuestSteps.Children(st)) CollectNames(list);
@@ -207,7 +228,7 @@ namespace GoF2Remake.Events
                 void Problem(string m) => problems.Add($"Step {at} ({def?.english ?? type}): {m}");
                 if (def == null) { Problem($"unknown step \"{type}\"."); return; }
                 if (def.topOnly && depth > 0) { Problem("only on the quest's own line of steps, not inside a block."); return; }
-                var r = new QuestReader(st, def, Problem, Clean, id => QuestGraph.Resolve(o, id, Problem));
+                var r = new QuestReader(st, def, Problem, Clean, id => QuestGraph.Resolve(o, id, Problem), id => (string)QuestGraph.Value(o, id)?["type"] == "orbit");
                 string who = r.Who;
                 if (def.line != null)
                 {
@@ -355,7 +376,7 @@ namespace GoF2Remake.Events
                     {
                         string count = r.N("count"), var = Str(st, "as").Trim().ToLowerInvariant();
                         if (count.Length == 0) count = "1";
-                        if (var.Length > 0 && !IsName(var)) { Problem("the variable: letters, digits and _."); break; }
+                        if (var.Length > 0 && !IsName(var)) { Problem("the variable: letters, digits and _ without a reserved _r or _n followed by a digit."); break; }
                         Line("repeat " + count + (var.Length > 0 ? " as " + var : ""));
                         Block(st["steps"] as JArray, at, depth);
                         Line("end");
@@ -423,7 +444,14 @@ namespace GoF2Remake.Events
                         if (branches.Count == 0) { Problem("add a branch."); break; }
                         var weights = branches.Select(b => Math.Max(0.0, b["weight"] is JValue w && (w.Type == JTokenType.Integer || w.Type == JTokenType.Float) ? (double)w : 1.0)).ToList();
                         if (branches.Count == 1) { Steps(branches[0]["steps"] as JArray ?? new JArray(), at + ".1.", depth + 1); break; }
-                        string v = "_qr" + ++randoms;
+                        double max = weights.Max();
+                        if (!double.IsFinite(max)) { Problem("branch weights must be finite."); break; }
+                        if (max == 0) { Steps(branches[0]["steps"] as JArray ?? new JArray(), at + ".1.", depth + 1); break; }
+                        // A single integer scale for both the inclusive draw and each cumulative threshold.
+                        double scale = Math.Floor((double)int.MaxValue / branches.Count);
+                        weights = weights.Select(w => w == 0 ? 0 : Math.Max(1, Math.Round(w / max * scale))).ToList();
+                        string v;
+                        do v = "_qr" + ++randoms; while (!names.Add(v));
                         string W(double d) => d.ToString("0.###", CultureInfo.InvariantCulture);
                         Line($"set {v} = random(1, {W(weights.Sum())})");
                         double sum = 0;

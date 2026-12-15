@@ -6,6 +6,7 @@
 // ships.json "materials" entries replace them all (the PR #34 ships), so the GLB carries only the geometry.
 
 using System.IO;
+using System.Linq;
 using GLTFast.Export;
 using GLTFast.Logging;
 using UnityEditor;
@@ -18,12 +19,20 @@ namespace GoF2Remake.EditorTools
         [MenuItem("Assets/GoF2/Export Model As GLB (Mods)", priority = 2010)]
         static void ExportSelected()
         {
-            foreach (var o in Selection.objects)
+            var groups = Selection.objects.OfType<GameObject>().Where(o => !string.IsNullOrEmpty(AssetDatabase.GetAssetPath(o)))
+                .GroupBy(o => Path.ChangeExtension(AssetDatabase.GetAssetPath(o), ".glb"), System.StringComparer.OrdinalIgnoreCase);
+            foreach (var group in groups)
             {
-                string path = AssetDatabase.GetAssetPath(o);
-                if (!(o is GameObject go)) continue;
-                string glb = Path.ChangeExtension(path, ".glb");
-                Debug.Log(Export(go, glb, false) ? $"GoF2: {glb} written" : $"GoF2: exporting {path} failed");
+                string glb = group.Key;
+                var go = group.First();
+                string path = AssetDatabase.GetAssetPath(go);
+                if (group.Count() > 1 || string.Equals(glb, path, System.StringComparison.OrdinalIgnoreCase))
+                {
+                    Debug.LogWarning($"GoF2: conflicting export path {glb}, skipped");
+                    continue;
+                }
+                try { Debug.Log(Export(go, glb, false) ? $"GoF2: {glb} written" : $"GoF2: exporting {path} failed"); }
+                catch (System.Exception e) { Debug.LogError($"GoF2: exporting {path} failed: {e.GetBaseException().Message}"); }
             }
         }
 
@@ -45,8 +54,16 @@ namespace GoF2Remake.EditorTools
                     plainMaterials ? new PlainMaterialExport() : null);
                 if (!export.AddScene(new[] { go }, modelAsset.name)) return false;
                 Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(glbPath)));
-                var task = export.SaveToFileAndDispose(glbPath, true);
-                return task.IsCompleted && task.Result;
+                string temp = glbPath + "." + System.Guid.NewGuid().ToString("N") + ".tmp";
+                try
+                {
+                    var task = export.SaveToFileAndDispose(temp, true);
+                    if (!task.IsCompleted || !task.Result) return false;
+                    if (File.Exists(glbPath)) File.Replace(temp, glbPath, null);
+                    else File.Move(temp, glbPath);
+                    return true;
+                }
+                finally { File.Delete(temp); }
             }
             finally { Object.DestroyImmediate(go); }
         }

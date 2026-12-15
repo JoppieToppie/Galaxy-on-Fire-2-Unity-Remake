@@ -90,7 +90,8 @@ logic (plain C#); `MiningView` draws the lock ring, ore plate, HUD messages and 
   sparks, every ton a chunk of the asteroid's own mesh with a glow and a sparkling trail spiralling into the ship (0.7 s +
   1 s per 900 m); the ton enters the hold as it is cut (`Mining.Launch`; the chunk is the look only, its arrival a haptic:
   delivering on arrival put chunks still flying at a scene change into the next scene's state, after a failed mission the
-  reloaded save's), a class-A rock keeping one ton of room free for its core (`BeamRoom`). Extreme: half the ore while
+  reloaded save's), with room reserved for the full core yield on class-A rocks that have a core
+  (`BeamRoom` uses the drill's `CoreYield`, one ton by default). Extreme: half the ore while
   the rock stands, the withheld half when it is depleted (`MiningBeamExtraction` halveUnfinished, like
   `PlayerEgo::stopMining` halving an unfinished run). The mod's icon is its own: items.json `icon` (any mod
   item, or an override's for an original item, a new item without one its nearest base's; `ModContent.ItemIcon`, read by

@@ -53,11 +53,13 @@ namespace GoF2Remake.Multiplayer
             this.ignores = ignores;
         }
 
+        internal void ResetSound() => soundItem = -1;
+
         /// <summary>The pools went with the last scene: the mirrors are made again on their next shot.</summary>
         void Refresh()
         {
-            if (fxRoot == null) { if (mirrors.Count > 0) mirrors.Clear(); return; }
-            if (generation != rootGeneration) { mirrors.Clear(); generation = rootGeneration; }
+            if (fxRoot == null) { ResetSound(); if (mirrors.Count > 0) mirrors.Clear(); return; }
+            if (generation != rootGeneration) { ResetSound(); mirrors.Clear(); generation = rootGeneration; }
         }
 
         Mirror Get(int item)
@@ -114,14 +116,15 @@ namespace GoF2Remake.Multiplayer
             if (clip != null) ShotVoices.PlayAt(clip, position, 0.8f);
         }
 
-        /// <summary>A blast of that weapon at 'point': its explosion, and the nearest mirrored bullet is gone.</summary>
+        /// <summary>A blast of that weapon at 'point': its explosion, and only a nearby mirrored bullet is gone.</summary>
         public void Blast(int item, Vector3 point)
         {
             var m = Get(item);
             if (m == null) return;
             m.rig.ShowBlast(point, Vector3.forward);
             int nearest = -1;
-            float best = float.MaxValue;
+            float radius = m.gun.magnitude * Gun.MetersPerUnit;
+            float best = radius * radius;
             for (int i = 0; i < m.gun.bullets.Length; i++)
             {
                 if (!m.gun.IsActive(i)) continue;
@@ -146,6 +149,7 @@ namespace GoF2Remake.Multiplayer
 
         public void Clear()
         {
+            ResetSound();
             Refresh();
             foreach (var m in mirrors.Values) { m.gun.RemoveAll(); m.rig.HideAll(); }
         }

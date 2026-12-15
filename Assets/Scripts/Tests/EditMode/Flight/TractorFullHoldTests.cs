@@ -24,7 +24,12 @@ namespace GoF2Remake.Tests
         [TearDown]
         public void CleanUp()
         {
-            foreach (var go in made) if (go != null) Object.DestroyImmediate(go);
+            foreach (var go in made)
+            {
+                if (go == null) continue;
+                if (go.TryGetComponent<Crate>(out var crate)) Crate.All.Remove(crate);
+                Object.DestroyImmediate(go);
+            }
             made.Clear();
         }
 
@@ -55,6 +60,106 @@ namespace GoF2Remake.Tests
         static void Capture(CombatRadar radar, Crate crate) =>
             typeof(CombatRadar).GetMethod("Capture", Private).Invoke(radar, new object[] { crate });
 
+        CombatRadar RangeRadar(Database db, List<string> messages, int mode, int count = 1)
+        {
+            var radar = Radar(db, messages);
+            var go = radar.gameObject;
+            typeof(CombatRadar).GetProperty(nameof(CombatRadar.HasScanner)).SetValue(radar, true);
+            typeof(CombatRadar).GetField("nav", Private).SetValue(radar, go.AddComponent<Navigation>());
+            typeof(CombatRadar).GetField("health", Private).SetValue(radar, go.AddComponent<PlayerHealth>());
+            typeof(CombatRadar).GetField("tractorItem", Private).SetValue(radar, 68);
+            typeof(CombatRadar).GetField("tractorMode", Private).SetValue(radar, mode);
+            typeof(CombatRadar).GetField("tractorLockMs", Private).SetValue(radar, 1000);
+            typeof(CombatRadar).GetField("tractorTargets", Private).SetValue(radar, count);
+            typeof(CombatRadar).GetField("tractorRangeSquared", Private).SetValue(radar, 100f * 100f);
+
+            var view = new GameObject("tractor test camera");
+            made.Add(view);
+            view.tag = "MainCamera";
+            view.transform.position = Vector3.back * 10f;
+            view.AddComponent<Camera>();
+            return radar;
+        }
+
+        Crate WaitingCrate(Database db, float distance)
+        {
+            var crate = PulledCrate(CargoItem(db), 1);
+            crate.pulled = false;
+            crate.transform.position = Vector3.forward * distance;
+            // EditMode does not run Crate.OnEnable.
+            if (!Crate.All.Contains(crate)) Crate.All.Add(crate);
+            return crate;
+        }
+
+        static void Scan(CombatRadar radar, float elapsedMs) =>
+            typeof(CombatRadar).GetMethod("UpdateRadar", Private).Invoke(radar, new object[] { elapsedMs });
+
+        [Test]
+        public void ManualScanDropsItsLockAndWarnsOnceWhenCargoLeavesRange()
+        {
+            var db = Database.Shared;
+            var messages = new List<string>();
+            var radar = RangeRadar(db, messages, 0);
+            var crate = WaitingCrate(db, 90f);
+
+            Scan(radar, 600f);
+            Assert.AreSame(crate, radar.CrateCandidate);
+            Assert.GreaterOrEqual(radar.LockFrame, 0);
+
+            crate.transform.position = Vector3.forward * 110f;
+            Scan(radar, 500f);
+            Scan(radar, 500f);
+            Assert.IsNull(radar.CrateCandidate);
+            Assert.AreEqual(-1, radar.LockFrame);
+            Assert.IsFalse(crate.pulled);
+            Assert.That(messages, Is.EqualTo(new[] { Localization.Extra("tractorCargoTooFar", "Cargo is too far.") }));
+
+            crate.transform.position = Vector3.forward * 90f;
+            Scan(radar, 600f);
+            Assert.IsFalse(crate.pulled, "the old lock progress was dropped");
+            Scan(radar, 401f);
+            Assert.AreSame(crate, radar.Salvaging);
+        }
+
+        [TestCase(1)]
+        [TestCase(2)]
+        public void AutomaticBeamSilentlySkipsDistantCargo(int mode)
+        {
+            var db = Database.Shared;
+            var messages = new List<string>();
+            var radar = RangeRadar(db, messages, mode);
+            var crate = WaitingCrate(db, 110f);
+
+            Scan(radar, 1200f);
+            Assert.IsNull(radar.Salvaging);
+            Assert.IsFalse(crate.pulled);
+            Assert.IsEmpty(messages);
+
+            crate.transform.position = Vector3.forward * 90f;
+            Scan(radar, 0f);
+            Assert.AreSame(crate, radar.Salvaging);
+            Assert.IsEmpty(messages);
+        }
+
+        [Test]
+        public void ExtraBeamUsesTheSameRangeAsTheMainBeam()
+        {
+            var db = Database.Shared;
+            var messages = new List<string>();
+            var radar = RangeRadar(db, messages, 2, count: 2);
+            var near = WaitingCrate(db, 90f);
+            var far = WaitingCrate(db, 110f);
+
+            Scan(radar, 0f);
+            Assert.IsTrue(near.pulled);
+            Assert.IsFalse(far.pulled);
+
+            far.transform.position = Vector3.forward * 95f;
+            Scan(radar, 0f);
+            Assert.IsTrue(far.pulled);
+            Assert.IsEmpty(messages);
+        }
+
         [Test]
         public void ACrateStaysInSpaceWhenTheHoldIsFull()
         {
@@ -74,7 +179,7 @@ namespace GoF2Remake.Tests
             Assert.IsFalse(crate.pulled, "let go of");
             Assert.AreEqual(cargo, Shop.CargoLoad(), "nothing went in the hold");
             Assert.AreEqual(new[] { Localization.Get(322) }, messages.ToArray());
-            Assert.AreSame(crate, typeof(CombatRadar).GetField("refusedCrate", Private).GetValue(radar), "not locked again at once");
+            CollectionAssert.Contains((HashSet<Crate>)typeof(CombatRadar).GetField("refusedCrates", Private).GetValue(radar), crate, "not locked again at once");
             Assert.AreEqual(standing, Session.Standing, "no standing lost for it");
         }
 

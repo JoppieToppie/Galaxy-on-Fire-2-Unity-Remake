@@ -14,36 +14,45 @@ namespace GoF2Remake.Flight
     {
         struct Shot
         {
+            public Target owner;
             public GunRig rig;
             public int index;
             public uint generation;
             public Transform Model => rig != null && rig.gun.IsActive(index) && rig.gun.bullets[index].shotGeneration == generation ? rig.Projectile(index) : null;
         }
 
-        static Shot newest;
-        static readonly Dictionary<Target, Shot> byOwner = new Dictionary<Target, Shot>();
+        static readonly List<Shot> shots = new List<Shot>();
+        static int pruneAt = 256;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { newest = default; byOwner.Clear(); }
+        static void ResetStatics() { shots.Clear(); pruneAt = 256; }
 
         /// <summary>A rocket / missile weapon's rig (GunRig's constructor): its shots are the newest from now on.</summary>
         internal static void Watch(GunRig rig)
         {
             rig.gun.Fired += (gun, i) =>
             {
-                var shot = new Shot { rig = rig, index = i, generation = gun.bullets[i].shotGeneration };
-                newest = shot;
-                if (gun.owner == null) return;
-                if (byOwner.Count > 256) byOwner.Clear();   // (ships long gone: a session's worth of owners)
-                byOwner[gun.owner] = shot;
+                if (shots.Count >= pruneAt)
+                {
+                    shots.RemoveAll(s => s.Model == null);
+                    pruneAt = shots.Count + 256;
+                }
+                shots.Add(new Shot { owner = gun.owner, rig = rig, index = i, generation = gun.bullets[i].shotGeneration });
             };
         }
 
         /// <summary>The model of the newest missile still in flight: 'owner''s, or anyone's (null). Null: none flies.</summary>
         public static Transform Newest(Target owner = null)
         {
-            if (owner == null) return newest.Model;
-            return byOwner.TryGetValue(owner, out var shot) ? shot.Model : null;
+            for (int i = shots.Count - 1; i >= 0; i--)
+            {
+                var shot = shots[i];
+                if (owner != null && shot.owner != owner) continue;
+                var model = shot.Model;
+                if (model != null) return model;
+                shots.RemoveAt(i);
+            }
+            return null;
         }
     }
 }

@@ -32,6 +32,7 @@ namespace GoF2Remake.Tests
         {
             var a = TouchControls.FreeAim(new Vector2(3f * R, 3f * R), Dz);
             Assert.AreEqual(1f, a.magnitude, 1e-4f);
+            Assert.Greater(a.x, 0f);
             Assert.AreEqual(a.x, -a.y, 1e-4f);   // panel y runs down, the aim's up
         }
 

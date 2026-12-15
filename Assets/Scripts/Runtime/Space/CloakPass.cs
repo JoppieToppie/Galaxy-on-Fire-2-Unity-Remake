@@ -140,6 +140,7 @@ namespace GoF2Remake.Visuals
         {
             public RendererListHandle list;
             public TextureHandle scene;
+            public int cullingMask;
         }
 
         public override void RecordRenderGraph(RenderGraph renderGraph, ContextContainer frameData)
@@ -158,6 +159,7 @@ namespace GoF2Remake.Visuals
             using (var lightsBuilder = renderGraph.AddRasterRenderPass<PassData>("GoF2 Cloak Lights", out var lightsData))
             {
                 lightsData.list = depthList;
+                lightsData.cullingMask = camera.camera.cullingMask;
                 lightsBuilder.UseRendererList(depthList);
                 lightsBuilder.AllowPassCulling(false);
                 lightsBuilder.SetRenderAttachment(resources.activeColorTexture, 0);
@@ -169,6 +171,7 @@ namespace GoF2Remake.Visuals
                     foreach (var glow in afterHull.Values)
                         glow?.ForEachDeferred(r =>
                         {
+                            if ((d.cullingMask & (1 << r.gameObject.layer)) == 0) return;
                             var mats = r.sharedMaterials;
                             for (int i = 0; i < mats.Length; i++)
                             {

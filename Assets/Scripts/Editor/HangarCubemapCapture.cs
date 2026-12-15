@@ -150,8 +150,12 @@ namespace GoF2Remake.EditorTools
             hangarQueue.Add((8, Race(101)));                       // and its battlestation
             hangarLevel = level;
             hangarDone = 0;
-            NextHangar();
-            EditorApplication.update += StepHangars;
+            try
+            {
+                NextHangar();
+                EditorApplication.update += StepHangars;
+            }
+            catch (System.Exception e) { Debug.LogException(e); StopHangars(false); }
         }
 
         static void NextHangar()
@@ -165,23 +169,30 @@ namespace GoF2Remake.EditorTools
         {
             if (!Application.isPlaying || hangarLevel == null) { StopHangars(false); return; }
             if (Time.frameCount < hangarWaitFrame) return;
-            var (hangar, _) = hangarQueue[0];
-            EditorUtility.DisplayProgressBar("GoF2", $"Hangar reflection cubemap {hangar}", hangarDone / 6f);
-            if (hangarLevel.HangarRoom != null) { CaptureHangar(hangarLevel); hangarDone++; }
-            hangarQueue.RemoveAt(0);
-            if (hangarQueue.Count > 0) NextHangar();
-            else StopHangars(true);
+            try
+            {
+                var (hangar, _) = hangarQueue[0];
+                EditorUtility.DisplayProgressBar("GoF2", $"Hangar reflection cubemap {hangar}", hangarDone / 6f);
+                if (hangarLevel.HangarRoom != null) { CaptureHangar(hangarLevel); hangarDone++; }
+                hangarQueue.RemoveAt(0);
+                if (hangarQueue.Count > 0) NextHangar();
+                else StopHangars(true);
+            }
+            catch (System.Exception e) { Debug.LogException(e); StopHangars(false); }
         }
 
         static void StopHangars(bool finished)
         {
-            EditorApplication.update -= StepHangars;
-            EditorUtility.ClearProgressBar();
-            if (hangarLevel != null) hangarLevel.RestoreHangar();
-            hangarLevel = null;
-            hangarQueue.Clear();
+            try { if (hangarLevel != null) hangarLevel.RestoreHangar(); }
+            finally
+            {
+                EditorApplication.update -= StepHangars;
+                hangarLevel = null;
+                hangarQueue.Clear();
+                EditorUtility.ClearProgressBar();
+            }
             Debug.Log(finished ? $"GoF2: {hangarDone} hangar reflection cubemaps captured ({FaceSize} px faces) to {OutDir}."
-                               : "GoF2: the hangar captures stopped (Play mode left).");
+                               : "GoF2: the hangar captures stopped.");
         }
 
         static void CaptureHangar(StationLevel level)
@@ -287,15 +298,23 @@ namespace GoF2Remake.EditorTools
 
         static void Write(string name, Texture2D strip)
         {
-            Directory.CreateDirectory(OutDir);
             string path = $"{OutDir}/{name}.png";
-            bool isNew = !File.Exists(path);
-            File.WriteAllBytes(path, strip.EncodeToPNG());
-            Object.DestroyImmediate(strip);
+            try
+            {
+                Directory.CreateDirectory(OutDir);
+                File.WriteAllBytes(path, strip.EncodeToPNG());
+            }
+            finally { Object.DestroyImmediate(strip); }
             AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
-            if (!isNew) return;
             // As the original's reflection cubemaps are imported.
             var ti = (TextureImporter)AssetImporter.GetAtPath(path);
+            if (ti.textureShape == TextureImporterShape.TextureCube && ti.mipmapEnabled && ti.sRGBTexture
+                && ti.generateCubemap == TextureImporterGenerateCubemap.AutoCubemap)
+            {
+                var current = new TextureImporterSettings();
+                ti.ReadTextureSettings(current);
+                if (current.cubemapConvolution == TextureImporterCubemapConvolution.Specular) return;
+            }
             ti.textureShape = TextureImporterShape.TextureCube;
             ti.generateCubemap = TextureImporterGenerateCubemap.AutoCubemap;
             var settings = new TextureImporterSettings();

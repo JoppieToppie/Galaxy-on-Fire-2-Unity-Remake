@@ -33,7 +33,7 @@ def cmp_texture(args):
     if a.shape == b.shape:
         if (a == b).all(): return "exact", None
         import numpy as np
-        m = ((a[..., :3].astype(float) - b[..., :3].astype(float)) ** 2).mean()
+        m = ((a.astype(float) - b.astype(float)) ** 2).mean()
         psnr = 10 * np.log10(255 ** 2 / max(m, 1e-12))
         # the same picture, encoded better in the project (KiritoJPK's 2026-10-07 textures): a quality difference
         return ("lower", f"same size, {psnr:.0f} dB") if psnr >= 30 else ("differs", f"pixels, {psnr:.0f} dB")
@@ -42,7 +42,7 @@ def cmp_texture(args):
         from PIL import Image
         import numpy as np
         s = np.asarray(Image.fromarray(a).resize((b.shape[1], b.shape[0]), Image.BOX)).astype(float)
-        m = ((s[..., :3] - b[..., :3].astype(float)) ** 2).mean()
+        m = ((s - b.astype(float)) ** 2).mean()
         psnr = 99.0 if m == 0 else 10 * np.log10(255 ** 2 / m)
         return ("lower", f"{b.shape[1]}x{b.shape[0]} of {a.shape[1]}x{a.shape[0]}, {psnr:.0f} dB") if psnr >= 20 else ("differs", f"lower and {psnr:.0f} dB")
     return "differs", f"{b.shape[1]}x{b.shape[0]} vs {a.shape[1]}x{a.shape[0]}"
@@ -79,12 +79,17 @@ def cmp_mesh(project_sidecar, cache_sidecar):
 
 def duration(path):
     """Seconds of an .ogg / .wav / .mp3 (ffprobe for the compressed ones)."""
-    if path.endswith(".wav"):
-        with wave.open(path) as w: return w.getnframes() / w.getframerate()
-    import subprocess
-    out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path],
-                         capture_output=True, text=True).stdout.strip()
-    return float(out) if out else -1.0
+    import math, subprocess
+    try:
+        if path.endswith(".wav"):
+            with wave.open(path) as w: value = w.getnframes() / w.getframerate()
+        else:
+            out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path],
+                                 capture_output=True, text=True, check=True).stdout.strip()
+            value = float(out)
+        return value if math.isfinite(value) and value >= 0 else None
+    except (OSError, EOFError, ValueError, ZeroDivisionError, wave.Error, subprocess.CalledProcessError):
+        return None
 
 
 def cmp_audio(args):
@@ -92,6 +97,7 @@ def cmp_audio(args):
     cache = next((cache_stem + e for e in EXT_AUDIO if os.path.exists(cache_stem + e)), None)
     if cache is None: return "missing", None
     a, b = duration(project), duration(cache)
+    if a is None or b is None: return "differs", "unreadable"
     # the project's are Ogg Vorbis re-encodes of the same samples: the same length within a frame or two
     return ("exact", None) if abs(a - b) <= 0.06 else ("differs", f"{b:.2f} s vs {a:.2f} s")
 
@@ -107,34 +113,37 @@ def main():
     A = os.path.join(a.project, "Assets")
     verdict = collections.defaultdict(dict)   # asset -> edition -> (kind, detail)
 
-    textures = [os.path.relpath(os.path.join(r, f), A) for r, _, fs in os.walk(os.path.join(A, "Textures")) for f in fs
+    def local(root, key): return os.path.join(root, *key.split("/"))
+
+    textures = [os.path.relpath(os.path.join(r, f), A).replace(os.sep, "/") for r, _, fs in os.walk(os.path.join(A, "Textures")) for f in fs
                 if f.endswith(".png") and "_metallic_smoothness" not in f]
     with ProcessPoolExecutor(a.jobs) as ex:
         for ed, cache in eds.items():
-            res = ex.map(cmp_texture, [(os.path.join(A, t), os.path.join(cache, t)) for t in textures], chunksize=8)
+            res = ex.map(cmp_texture, [(local(A, t), local(cache, t)) for t in textures], chunksize=8)
             for t, r in zip(textures, res): verdict[t][ed] = r
     for r, _, fs in os.walk(os.path.join(A, "Models")):
         for f in fs:
             if not f.endswith(".gof2mesh.json"): continue
-            rel = os.path.relpath(os.path.join(r, f), A)
-            for ed, cache in eds.items(): verdict[rel][ed] = cmp_mesh(os.path.join(A, rel), os.path.join(cache, rel))
-    audio = [os.path.relpath(os.path.join(r, f), A) for r, _, fs in os.walk(os.path.join(A, "Audio")) for f in fs if f.endswith(".ogg")]
+            rel = os.path.relpath(os.path.join(r, f), A).replace(os.sep, "/")
+            for ed, cache in eds.items(): verdict[rel][ed] = cmp_mesh(local(A, rel), local(cache, rel))
+    audio = [os.path.relpath(os.path.join(r, f), A).replace(os.sep, "/") for r, _, fs in os.walk(os.path.join(A, "Audio")) for f in fs if f.endswith(".ogg")]
     with ProcessPoolExecutor(a.jobs) as ex:
         for ed, cache in eds.items():
-            res = ex.map(cmp_audio, [(os.path.join(A, p), os.path.join(cache, p[:-4])) for p in audio], chunksize=16)
+            res = ex.map(cmp_audio, [(local(A, p), local(cache, p[:-4])) for p in audio], chunksize=16)
             for p, r in zip(audio, res): verdict[p][ed] = r
     # the data tables the converter rebuilds from the .bin files (GameTables): an edition without a table's .bin (the macOS
     # app has none of the Supernova / Valkyrie ones) needs the project's; the same values = exact
-    made = set()
-    for cache in eds.values():
-        d = os.path.join(cache, "Resources", "GoF2Data")
-        if os.path.isdir(d): made |= {f for f in os.listdir(d) if f.endswith(".json")}
-    for f in sorted(made):
-        rel = os.path.join("Resources", "GoF2Data", f)
-        if not os.path.exists(os.path.join(A, rel)): continue
-        proj = json.load(open(os.path.join(A, rel), encoding="utf-8"))
+    tables = {"agents", "wanted", "names", "ticker", "shipparts", "stationparts", "collision", "wreck_collisions",
+              "static_collisions", "collision_test", "v_collisions", "weapons_hd", "weapons_sd", "docks_hd", "docks",
+              "items", "item_attributes", "ships", "systems", "stations"}
+    for f in sorted(os.listdir(os.path.join(A, "Resources", "GoF2Data"))):
+        if not f.endswith(".json"): continue
+        if f[:-5] not in tables and not f.endswith("_weapons.json") and "docking_points" not in f: continue
+        rel = "Resources/GoF2Data/" + f
+        if not os.path.exists(local(A, rel)): continue
+        proj = json.load(open(local(A, rel), encoding="utf-8"))
         for ed, cache in eds.items():
-            p = os.path.join(cache, rel)
+            p = local(cache, rel)
             verdict[rel][ed] = ("missing", None) if not os.path.exists(p) else \
                 (("exact", None) if json.load(open(p, encoding="utf-8")) == proj else ("differs", "table values"))
     # text: per string

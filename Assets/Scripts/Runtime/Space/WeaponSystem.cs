@@ -87,12 +87,13 @@ namespace GoF2Remake.Flight
                     long current = System.Math.Max(0, stack.amount);
                     long capacity = int.MaxValue - current;
                     if (capacity <= 0) continue;
-                    int amount = (int)System.Math.Min(capacity, share);
+                    int amount = (int)System.Math.Min(remaining, System.Math.Min(capacity, share));
                     if (amount <= 0) continue;
                     stack.amount = (int)(current + amount);
                     remaining -= amount;
                     added += amount;
                     changed = true;
+                    if (remaining == 0) break;
                 }
                 if (!changed) break;
             }
@@ -111,6 +112,13 @@ namespace GoF2Remake.Flight
         /// <summary>The flight HUD's PC cursor mode: true while the mouse is over one of its buttons, so a click there (the
         /// fire button's own, the boost, the menus...) isn't also the mouse's fire / missile binding.</summary>
         [System.NonSerialized] public System.Func<bool> mouseOverControls;
+        internal System.Func<Target> SubsystemShortcutTarget;
+        internal System.Action CycleLockedSubsystem;
+
+        const float SubsystemDoubleTapSeconds = 0.25f;
+        Gamepad pendingSecondaryPad;
+        Target pendingSubsystemTarget;
+        float pendingSecondaryUntil;
         // The controls are GameControls' (rebindable): FirePrimary, FireSecondary, SwitchSecondary.
         static InputAction firePrimaryAction => GameControls.FirePrimary;
         static InputAction fireSecondaryAction => GameControls.FireSecondary;
@@ -282,9 +290,23 @@ namespace GoF2Remake.Flight
             }
         }
         /// <summary>More than one secondary item is mounted (the HUD offers the switch).</summary>
-        public bool CanCycleSecondary { get { int n = 0, last = -1; foreach (var r in rigs) if (r.gun.isSecondary && r.gun.itemIndex != last) { last = r.gun.itemIndex; n++; } return n > 1; } }
+        public bool CanCycleSecondary
+        {
+            get
+            {
+                int? first = null;
+                foreach (var r in rigs)
+                {
+                    if (!r.gun.isSecondary) continue;
+                    if (!first.HasValue) first = r.gun.itemIndex;
+                    else if (r.gun.itemIndex != first.Value) return true;
+                }
+                return false;
+            }
+        }
         /// <summary>No firing (the mining minigame blocks the guns, MGame::OnTouchBegin / OnTouchEnd).</summary>
-        public bool Blocked { get => blocked || WarpHeld; set => blocked = value; }
+        internal bool MenuBlocked { get; set; }
+        public bool Blocked { get => blocked || WarpHeld || MenuBlocked; set => blocked = value; }
         bool blocked;
         /// <summary>Blocked as set, without the warp's hold: what a caller that puts the block back as it found it reads.</summary>
         public bool BlockSet => blocked;
@@ -339,7 +361,11 @@ namespace GoF2Remake.Flight
             shotSource.spatialBlend = 0f;
         }
 
-        void OnDisable() => StopLoops();
+        void OnDisable()
+        {
+            ClearSecondaryTap();
+            StopLoops();
+        }
 
         void OnDestroy()
         {
@@ -351,6 +377,7 @@ namespace GoF2Remake.Flight
         /// loops and pools gone (a swapped hull kept firing from the previous ship's mounts).</summary>
         public void Rebuild(Database db, int shipIndex, IList<ItemStack> equipment)
         {
+            KillLiberator();
             StopLoops();
             foreach (var r in rigs) if (r.loop != null) Destroy(r.loop);
             rigs.Clear();
@@ -424,8 +451,13 @@ namespace GoF2Remake.Flight
                     // Level::createPlayer: damage = int(attr9 * damageFactor), reload = int(attr11 * fireRate), type-0 items only.
                     gun.damage = (int)(gun.damage * damageFactor * Career.More(Perk.Gunnery));   // remake: the career's Gunnery
                     gun.reloadMs = Mathf.Max(1f, (int)(gun.reloadMs * fireRate * Career.Less(Perk.RapidLoader)));   // ... and Rapid Loader
+                    gun.reloadAcc = gun.reloadMs + 1f;
                 }
-                if (gun.isBeam) gun.AutoAim = BeamTarget;
+                if (gun.isBeam && item.Attr(Modding.ItemStats.FixedBeamAttr) == 0)
+                {
+                    float tolerance = Mathf.Clamp(item.Attr(Gun.BeamAimToleranceAttr, 100), 0, 1000) * 0.01f;
+                    if (tolerance > 0f) gun.AutoAim = () => BeamTarget(tolerance, gun);
+                }
                 if (gun.beamRadius > 0f) gun.BeamSweeps = t => t.isShip ? t.hostileToPlayer || t == LockTarget : !t.friendToPlayer;   // remake mods: a wide beam
                 if (gun.heatShots > 0)   // remake mods: a gun that overheats (heatShots)
                     gun.OverheatStarted += g => Message?.Invoke(string.Format(Localization.Extra("weaponOverheated", "{0} overheated"),
@@ -446,6 +478,7 @@ namespace GoF2Remake.Flight
                 }
                 rigs.Add(rig);
             }
+            if (!MixedPrimaries()) PrimaryGroup = 0;
             // MGame::OnInitialize: keep the saved selection while that item is mounted, else the first secondary slot.
             int saved = Session.SelectedSecondary;
             SelectedSecondary = rigs.Exists(r => r.gun.isSecondary && r.gun.itemIndex == saved) ? saved
@@ -484,6 +517,20 @@ namespace GoF2Remake.Flight
             }
             gun.owner = owner;
             gun.Hit += (i, target, point) => OnHit(rig, i, target, point);
+            gun.BlastDetonation += (i, centre) => OnStructureBlast(gun, i, centre);
+            // Scenery collision supplies the actual mesh body, not just a position near a gate.
+            gun.SceneryImpact += (i, body, point) =>
+            {
+                if (body == null || !HullCollision.IsForcedExact(body)) return;
+                var reportContact = GoF2Remake.World.SpaceHooks.ReportInfrastructureContact;
+                uint shotId = gun.bullets[i].networkShotId;
+                if (body.orbitalStructureId > 0 || body.orbitalStructureId is -1 or -2)
+                    reportContact?.Invoke(GoF2Remake.World.InfrastructureContactKind.OrbitalStructure, body.orbitalStructureId, gun.itemIndex, shotId, point, point, false);
+                else if (body.playerStationOrbit >= 0)
+                    reportContact?.Invoke(GoF2Remake.World.InfrastructureContactKind.Station, body.playerStationOrbit, gun.itemIndex, shotId, point, point, false);
+                else if (body.playerJumpgateOrbit >= 0)
+                    reportContact?.Invoke(GoF2Remake.World.InfrastructureContactKind.Jumpgate, body.playerJumpgateOrbit, gun.itemIndex, shotId, point, point, false);
+            };
             gun.AreaHit += (target, dmg, emp, center) => OnAreaHit(rig, target, dmg, emp, center);
             gun.Ignited += point => OnIgnited(rig, point);
             gun.Expired += _ => Session.RocketAsteroids = 0;   // Gun::update: a rocket / missile ran out (medal 41)
@@ -562,6 +609,13 @@ namespace GoF2Remake.Flight
         /// which primaries the fire button fires: 0 all (the original), 1 the damage guns, 2 the EMP guns. Kept per flight.</summary>
         public int PrimaryGroup { get; private set; }
 
+        bool MixedPrimaries()
+        {
+            bool emp = false, dmg = false;
+            foreach (var r in rigs) if (!r.gun.isSecondary) { if (IsEmpGun(r.gun)) emp = true; else dmg = true; }
+            return emp && dmg;
+        }
+
         /// <summary>Remake: a session bans the gun's item (GameHooks.SessionItemBanned, the server's "banitems").</summary>
         static bool Banned(Gun g) => GameHooks.SessionItemBanned != null && GameHooks.SessionItemBanned(g.itemIndex);
 
@@ -575,9 +629,7 @@ namespace GoF2Remake.Flight
         /// mounted; the HUD names the choice.</summary>
         public void CyclePrimaryGroup()
         {
-            bool emp = false, dmg = false;
-            foreach (var r in rigs) if (!r.gun.isSecondary) { if (IsEmpGun(r.gun)) emp = true; else dmg = true; }
-            if (!emp || !dmg) { PrimaryGroup = 0; return; }
+            if (!MixedPrimaries()) { PrimaryGroup = 0; return; }
             PrimaryGroup = (PrimaryGroup + 1) % 3;
             GetComponent<Navigation>()?.Post(PrimaryGroup == 0 ? Localization.Extra("primaryGroupAll", "Primary weapons: all")
                 : PrimaryGroup == 1 ? Localization.Extra("primaryGroupDamage", "Primary weapons: damage guns")
@@ -592,6 +644,55 @@ namespace GoF2Remake.Flight
             int i = items.IndexOf(SelectedSecondary);
             SelectedSecondary = items[(i + 1) % items.Count];
             Session.SelectedSecondary = SelectedSecondary;
+        }
+
+        void ClearSecondaryTap()
+        {
+            pendingSecondaryPad = null;
+            pendingSubsystemTarget = null;
+        }
+
+        void UpdateSecondarySwitch()
+        {
+            if (Navigation.PressesBlocked || !useBuiltInInput || !cycleSecondaryAction.enabled)
+            {
+                ClearSecondaryTap();
+                return;
+            }
+
+            float now = Time.unscaledTime;
+            bool pressed = cycleSecondaryAction.WasPressedThisFrame();
+            var pad = cycleSecondaryAction.activeControl?.device as Gamepad;
+            bool dpadRight = pressed && pad != null && cycleSecondaryAction.activeControl == pad.dpad.right;
+            var target = dpadRight ? SubsystemShortcutTarget?.Invoke() : null;
+
+            if (pendingSecondaryPad != null)
+            {
+                if (!pendingSecondaryPad.added)
+                    ClearSecondaryTap();
+                else if (now >= pendingSecondaryUntil || pressed)
+                {
+                    bool doubleTap = now < pendingSecondaryUntil && dpadRight && pad == pendingSecondaryPad
+                        && target != null && target == pendingSubsystemTarget;
+                    ClearSecondaryTap();
+                    if (doubleTap)
+                    {
+                        CycleLockedSubsystem?.Invoke();
+                        return;
+                    }
+                    CycleSecondary();
+                }
+            }
+
+            if (!pressed) return;
+            if (target == null)
+            {
+                CycleSecondary();
+                return;
+            }
+            pendingSecondaryPad = pad;
+            pendingSubsystemTarget = target;
+            pendingSecondaryUntil = now + SubsystemDoubleTapSeconds;
         }
 
         // ---- per frame ----------------------------------------------------------------------------------------
@@ -628,7 +729,7 @@ namespace GoF2Remake.Flight
             if (primaryHeld && FireClaimed != null && FireClaimed()) primaryHeld = false;   // the mining beam
             if (!halted && !TurretView && useBuiltInInput && fireSecondaryAction.WasReleasedThisFrame() && !secondaryLatched) FireSecondary();
             if (!secondaryPressed) secondaryLatched = false;
-            if (!Navigation.PressesBlocked && useBuiltInInput && cycleSecondaryAction.WasPressedThisFrame()) CycleSecondary();
+            UpdateSecondarySwitch();
             if (!Navigation.PressesBlocked && useBuiltInInput && primaryGroupAction.WasPressedThisFrame()) CyclePrimaryGroup();
 
             if (liberator != null) UpdateLiberator(dtMs);
@@ -664,7 +765,7 @@ namespace GoF2Remake.Flight
                     gun.reloadAcc -= dtMs * (1f - GoF2Remake.Flight.Overheat.DamagedFactor);
                 if (r.loop != null)
                 {
-                    bool firing = primaryHeld && !gun.isSecondary && InGroup(PrimaryGroup, gun) && Sounds(r);
+                    bool firing = fires && !gun.isSecondary && Sounds(r);
                     if (firing)
                     {
                         // Held again while ending: it just carries on.
@@ -733,12 +834,58 @@ namespace GoF2Remake.Flight
         /// <summary>A shot from the mount on the banked model (FirePose: the wings' muzzles through a turn), flying along the
         /// ship's own heading: PlayerEgo::shoot -> Player::shoot passes the unbanked Player matrix to Gun::shootAt, so the
         /// bullets keep to the crosshair (taking the tilted model's heading put them 8-16 deg off the nose while pitching).</summary>
-        int Fire(Gun g)
+        Vector3 FireOrigin(Gun g, Transform pose) => pose == transform ? transform.position
+            : pose.position + pose.rotation * g.mountLocal - transform.rotation * g.mountLocal;
+
+        int Fire(Gun g) => g.TryFire(FireOrigin(g, FirePose), transform.rotation);
+
+        /// <summary>One PIP per distinct primary ballistic profile. Matching mounts use their mean muzzle.</summary>
+        public struct LeadProfile
         {
+            public float speed, lifetime, beamRange;
+            public bool beam;
+            public Vector3 muzzle;
+            public int count, item;
+        }
+
+        public void CollectLeadProfiles(List<LeadProfile> profiles)
+        {
+            profiles.Clear();
             var pose = FirePose;
-            if (pose == transform) return g.TryFire(transform);
-            var origin = pose.position + pose.rotation * g.mountLocal - transform.rotation * g.mountLocal;
-            return g.TryFire(origin, transform.rotation);   // TryFire adds rotation * (mountLocal + the forward offset) again
+            var rotation = transform.rotation;
+            foreach (var rig in rigs)
+            {
+                var g = rig.gun;
+                if (g.isSecondary || (!g.isBeam && !(g.kind == Gun.Kind.Laser || g.kind == Gun.Kind.Blaster ||
+                    g.kind == Gun.Kind.AutoCannon || g.kind == Gun.Kind.Thermo || g.kind == Gun.Kind.ScatterGun))) continue;
+                float speed = g.isBeam ? 0f : g.speedUnitsPerMs * Gun.MetersPerUnit * 1000f;
+                float lifetime = g.isBeam ? 0f : g.lifetimeMs * 0.001f;
+                float beamRange = g.isBeam ? g.beamReach * Gun.MetersPerUnit : 0f;
+                if (!g.isBeam && (!(speed > 0f) || !(lifetime > 0f))) continue;
+                Vector3 muzzle = g.ShotSpawn(FireOrigin(g, pose), rotation);
+                int match = -1;
+                for (int i = 0; i < profiles.Count; i++)
+                {
+                    var p = profiles[i];
+                    if (p.beam == g.isBeam && p.speed == speed && p.lifetime == lifetime && p.beamRange == beamRange)
+                    { match = i; break; }
+                }
+                if (match < 0) profiles.Add(new LeadProfile { speed = speed, lifetime = lifetime, beamRange = beamRange,
+                    beam = g.isBeam, muzzle = muzzle, count = 1, item = g.itemIndex });
+                else
+                {
+                    var p = profiles[match];
+                    p.muzzle += muzzle;
+                    p.count++;
+                    profiles[match] = p;
+                }
+            }
+            for (int i = 0; i < profiles.Count; i++)
+            {
+                var p = profiles[i];
+                p.muzzle /= p.count;
+                profiles[i] = p;
+            }
         }
 
         void OnShot(Rig r, bool sound = true)
@@ -787,23 +934,36 @@ namespace GoF2Remake.Flight
         /// Remake (#100), with the Smart target lock (Settings.OriginalTargetLock off, the default): a friendly or neutral ship
         /// only when it is the radar's lock (LockTarget); the beam snapped onto the nearest ship whatever its side, and a
         /// friendly flying between the player and the enemy took the shots and turned its race.</summary>
-        Target BeamTarget()
+        // Stock guns retain their original asymmetric acquisition limits; explicit beam reach is spherical.
+        public static bool BeamTargetInRange(Vector3 offset, bool isShip, Gun gun)
+        {
+            if (gun.hasCustomBeamReach)
+                return offset.sqrMagnitude <= Mathf.Pow(gun.beamReach * M, 2f);
+            return isShip ? offset.sqrMagnitude < Mathf.Pow(BeamRangeUnits * M, 2f)
+                          : Mathf.Abs(offset.x) < BeamObjectCubeUnits * M &&
+                            Mathf.Abs(offset.y) < BeamObjectCubeUnits * M &&
+                            Mathf.Abs(offset.z) < BeamObjectCubeUnits * M;
+        }
+
+        Target BeamTarget(float tolerance, Gun gun)
         {
             bool smart = !Settings.OriginalTargetLock;
             var cam = Camera.main;
             if (cam == null) return null;
-            var aim = cam.WorldToScreenPoint(ChaseCamera.AimOrigin(transform) + transform.forward * 22000f * M);
-            float box = Screen.width / 16f, best = float.MaxValue;
+            var view = GetComponent<FreeLookCamera>();
+            var offset = Modding.ModShipView.CrosshairOffset(db?.Ship(Session.ShipIndex), view != null && view.FirstPersonActive);
+            // Free-look locks can use the camera centre, but forward weapons retain their ship-local aim reference.
+            var aim = cam.WorldToScreenPoint(CombatRadar.ShipCrosshairWorldPoint(transform, offset));
+            float box = Screen.width / 16f * tolerance, best = float.MaxValue;
             Target found = null;
             foreach (var t in Target.All)
             {
                 if (t == null || t == owner || !t.Alive || t.untargetable || !t.isActiveAndEnabled || t.playerProof) continue;   // multiplayer: squadmates
-                if (t.isAsteroid) continue;   // the remake's beams took a rock near the crosshair while fighting
+                if (t.isAsteroid || !CombatRadar.PlayerDetects(t)) continue;   // beam auto-aim needs sensor contact
                 if (smart && t.isShip && !t.hostileToPlayer && t != LockTarget) continue;
                 if (t.netPilot && !Settings.BeamAimPlayers) continue;   // remake: the session's rule (lasers in PvP)
                 var d = t.transform.position - transform.position;
-                if (t.isShip ? d.magnitude >= BeamRangeUnits * M
-                             : Mathf.Abs(d.x) >= BeamObjectCubeUnits * M || Mathf.Abs(d.y) >= BeamObjectCubeUnits * M || Mathf.Abs(d.z) >= BeamObjectCubeUnits * M) continue;
+                if (!BeamTargetInRange(d, t.isShip, gun)) continue;
                 var p = cam.WorldToScreenPoint(t.transform.position);
                 if (p.z <= 0f || Mathf.Abs(p.x - aim.x) >= box || Mathf.Abs(p.y - aim.y) >= box) continue;
                 float dist = d.sqrMagnitude;
@@ -838,6 +998,47 @@ namespace GoF2Remake.Flight
             Hit?.Invoke();
         }
 
+        /// <summary>Only a blast that actually reaches a shown, precise gate mesh reports its
+        /// closest contact point. The server rechecks the recorded projectile and damage formula.</summary>
+        static void OnStructureBlast(Gun gun, int bullet, Vector3 centre)
+        {
+            if (gun == null || gun.magnitude <= 0f || bullet < 0 || bullet >= gun.bullets.Length) return;
+            uint shotId = gun.bullets[bullet].networkShotId;
+            var reportContact = GoF2Remake.World.SpaceHooks.ReportInfrastructureContact;
+            if (reportContact == null || shotId == 0) return;
+            float radius = gun.magnitude * M;
+            Physics.SyncTransforms();  // bombs can detonate on expiry without a preceding hull cast
+            foreach (var body in HullCollision.ForcedExactBodies)
+            {
+                if (body == null || (body.playerJumpgateOrbit < 0 && body.playerStationOrbit < 0 && body.orbitalStructureId <= 0 && body.orbitalStructureId is not (-1 or -2)) ||
+                    !HullCollision.IsForcedExact(body) || !body.Collides) continue;
+                float nearest = radius;
+                Vector3 surface = default;
+                bool found = false;
+                foreach (var collider in body.colliders)
+                {
+                    if (collider == null || !collider.enabled || !HullCollision.Shown(collider)) continue;
+                    Vector3 candidate;
+                    if (body.playerStationOrbit >= 0 || body.orbitalStructureId > 0 || body.orbitalStructureId is -1 or -2)
+                    {
+                        if (!HullCollision.SphereContact(collider, centre, radius, out candidate)) continue;
+                    }
+                    else candidate = collider.ClosestPoint(centre);
+                    float distance = Vector3.Distance(centre, candidate);
+                    if (distance > nearest) continue;
+                    nearest = distance;
+                    surface = candidate;
+                    found = true;
+                }
+                if (!found) continue;
+                if (body.orbitalStructureId > 0 || body.orbitalStructureId is -1 or -2)
+                    reportContact(GoF2Remake.World.InfrastructureContactKind.OrbitalStructure, body.orbitalStructureId, gun.itemIndex, shotId, centre, surface, true);
+                else if (body.playerStationOrbit >= 0)
+                    reportContact(GoF2Remake.World.InfrastructureContactKind.Station, body.playerStationOrbit, gun.itemIndex, shotId, centre, surface, true);
+                else reportContact(GoF2Remake.World.InfrastructureContactKind.Jumpgate, body.playerJumpgateOrbit, gun.itemIndex, shotId, centre, surface, true);
+            }
+        }
+
         /// <summary>Gun::calcCharacterCollision on an asteroid: a rocket / missile / cluster missile / ionizing missile
         /// (sorts 4, 5, 40, 34) counts toward 41 Asteroid Hazard (Status+0x12c, reset when a rocket runs out), the Liberator
         /// (0xb3) toward 44 Hot Shot (+0x144, reset when one is fired).</summary>
@@ -856,8 +1057,10 @@ namespace GoF2Remake.Flight
             if (Cheats.OneHitKills && !target.isPlayer && dmg > 0) dmg = 99999999;
             if (dmg > 0)
             {
-                if (r.gun.damageType == DamageType.None) target.Damage(dmg, false, (target.transform.position - center).normalized);
-                else target.Damage(dmg, false, (target.transform.position - center).normalized, r.gun.shieldFactor, r.gun.damageType);
+                var shot = r.gun.AreaShot;
+                target.Damage(dmg, false, (target.transform.position - center).normalized,
+                    r.gun.damageType == DamageType.None ? 1f : r.gun.shieldFactor, r.gun.damageType,
+                    shot.networkSourceObjectId, shot.networkShotId);
             }
             if (wasAlive && !target.Alive && target.isAsteroid)
             {
@@ -871,6 +1074,8 @@ namespace GoF2Remake.Flight
             if (dmg > 0) Hit?.Invoke();
         }
 
+        public System.Func<int, (ulong source, uint id)> RegisterDeviceHit;
+
         /// <summary>Remake (Flight.Device, PlayerDevices): a device's damage and EMP on one target, credited to the player
         /// like a shot of 'item' (the kill, standing, the crosshair's hit flash).</summary>
         public void DeviceHit(Target target, float damage, int emp, Vector3 direction, int item, float shieldFactor = 1f)
@@ -878,7 +1083,13 @@ namespace GoF2Remake.Flight
             if (target == null || !target.Alive) return;
             target.lastPlayerWeapon = item;
             if (Cheats.OneHitKills && !target.isPlayer && damage > 0f) damage = 99999999f;
-            if (damage > 0f) target.Damage(damage, false, direction, shieldFactor, item >= 0 && GoF2Remake.Data.Database.Shared.Item(item) is GoF2Remake.Data.ItemData it ? (DamageType)Mathf.Clamp(it.Attr(Gun.DamageTypeAttr), 0, 2) : DamageType.None);
+            if (damage > 0f)
+            {
+                var type = item >= 0 && GoF2Remake.Data.Database.Shared.Item(item) is GoF2Remake.Data.ItemData it
+                    ? (DamageType)Mathf.Clamp(it.Attr(Gun.DamageTypeAttr), 0, 2) : DamageType.None;
+                var shot = type != DamageType.None && target.RemoteHit != null && RegisterDeviceHit != null ? RegisterDeviceHit(item) : default;
+                target.Damage(damage, false, direction, shieldFactor, type, shot.source, shot.id);
+            }
             ApplyEmp(target, emp);
             if (damage > 0f) Hit?.Invoke();
         }

@@ -27,6 +27,8 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#include <shellapi.h>
+#pragma comment(lib, "shell32.lib")
 #include <psapi.h>
 #include <intrin.h>
 #include <d3d12.h>
@@ -156,7 +158,8 @@ sl::ViewportHandle s_viewport(0);
 uint32_t s_modeSet = UINT32_MAX, s_framesSet;
 bool s_swapChecked;
 // Read by the main thread
-std::atomic<uint32_t> s_dlssgStatus{0}, s_maxFrames{0}, s_vsyncOk{0}, s_presentedSum{0}, s_presentedFrames{0}, s_generating{0};
+std::atomic<uint32_t> s_dlssgStatus{0}, s_maxFrames{0}, s_vsyncOk{0}, s_generating{0};
+std::atomic<uint64_t> s_presented{0};   // frames above, presents below
 std::atomic<uint32_t> s_tagErrors{0}, s_dynamicOk{0}, s_reflexAvailable{0}, s_neuralErrors{0}, s_neuralRuns{0};
 std::atomic<uint32_t> s_pictureErrors{0}, s_pictureRuns{0};
 
@@ -199,14 +202,14 @@ void RegSet(const wchar_t* name, DWORD value)
 
 bool HasArgument(const wchar_t* argument)
 {
-    const wchar_t* line = GetCommandLineW();
-    size_t n = wcslen(argument);
-    for (const wchar_t* at = line; (at = wcsstr(at, argument)) != nullptr; at += n)
-    {
-        wchar_t after = at[n];
-        if ((at == line || at[-1] == L' ' || at[-1] == L'"') && (after == 0 || after == L' ' || after == L'"')) return true;
-    }
-    return false;
+    int count = 0;
+    auto args = CommandLineToArgvW(GetCommandLineW(), &count);
+    if (!args) return false;
+    bool found = false;
+    for (int i = 1; i < count; i++)
+        if (!_wcsicmp(args[i], argument)) { found = true; break; }
+    LocalFree(args);
+    return found;
 }
 
 /// A testing switch of the environment is on: set to something, and not to 0 (a variable that is there but empty,
@@ -548,17 +551,21 @@ HANDLE STDMETHODCALLTYPE Hook_GetFrameLatencyWaitableObject(IDXGISwapChain2* sel
     HANDLE real = s_realGetFrameLatencyWaitableObject(self);
     if (!real) return nullptr;
     // shortcut: an earlier call's handle is left open (the thread may be waiting on it), one per swap chain made
-    s_realWaitable.store(real);
-    if (!s_waitableAsked.exchange(1))
+    int initial = 0;
+    if (s_waitableAsked.compare_exchange_strong(initial, -1))
     {
         s_pace = CreateSemaphoreW(nullptr, 1, 2, nullptr);
         HANDLE thread = s_pace ? CreateThread(nullptr, 0, PaceThread, nullptr, 0, nullptr) : nullptr;
-        if (thread) CloseHandle(thread);
+        if (thread) { CloseHandle(thread); s_waitableAsked.store(1); }
         else { s_waitableAsked.store(2); Log(kUnityLogTypeWarning, "no frame wait thread (%lu)", GetLastError()); }
     }
     HANDLE mine = nullptr;   // (Unity closes what it gets)
     if (s_waitableAsked.load() != 1 || !DuplicateHandle(GetCurrentProcess(), s_pace, GetCurrentProcess(), &mine, 0, FALSE, DUPLICATE_SAME_ACCESS))
+    {
+        // Unity owns this fallback handle. Keep pacing any earlier semaphore from its own source.
         return real;
+    }
+    s_realWaitable.store(real);
     return mine;
 }
 
@@ -1499,8 +1506,6 @@ void OnFrameEnd(const FrameEndData* d)
     uint32_t recompose = mode && d->recompose ? 1u : 0u;
     if (mode != s_modeSet || frames != s_framesSet || target != targetSet || (mode && recompose != recomposeSet))
     {
-        targetSet = target;
-        recomposeSet = recompose;
         sl::DLSSGOptions options{};
         options.mode = mode == 2 ? sl::DLSSGMode::eDynamic : mode == 1 ? sl::DLSSGMode::eOn : sl::DLSSGMode::eOff;
         options.numFramesToGenerate = frames;
@@ -1513,8 +1518,13 @@ void OnFrameEnd(const FrameEndData* d)
         if (onlyGenerated) options.flags |= sl::DLSSGFlags::eShowOnlyInterpolatedFrame;
         sl::Result result = slDLSSGSetOptions(s_viewport, options);
         if (result != sl::Result::eOk) Log(kUnityLogTypeWarning, "slDLSSGSetOptions failed (%d)", (int)result);
-        s_modeSet = mode;
-        s_framesSet = frames;
+        else
+        {
+            targetSet = target;
+            recomposeSet = recompose;
+            s_modeSet = mode;
+            s_framesSet = frames;
+        }
     }
 
     sl::DLSSGState state{};
@@ -1524,8 +1534,7 @@ void OnFrameEnd(const FrameEndData* d)
         s_maxFrames = state.numFramesToGenerateMax;
         s_vsyncOk = state.bIsVsyncSupportAvailable == sl::Boolean::eTrue ? 1u : 0u;
         s_dynamicOk = state.bIsDynamicMFGSupported == sl::Boolean::eTrue ? 1u : 0u;
-        s_presentedSum += state.numFramesActuallyPresented;
-        s_presentedFrames++;
+        s_presented.fetch_add((1ull << 32) + state.numFramesActuallyPresented);
         s_generating = mode && state.status == sl::DLSSGStatus::eOk && state.numFramesActuallyPresented > 1 ? 1u : 0u;
     }
 }
@@ -1619,8 +1628,7 @@ void FsrOnFrameEnd(const FrameEndData* d)
     bool on = d->mode != 0 && d->tagged && s_fsrEnabled;
     // Off on a frame without tags (a loading screen, a menu, the option): FSR must not use stale buffers
     if (!on && s_fsrEnabled && s_fsrContext) FsrConfigure(false, d->frame);
-    s_presentedSum += on ? 2u : 1u;
-    s_presentedFrames++;
+    s_presented.fetch_add((1ull << 32) + (on ? 2u : 1u));
     s_generating = on ? 1u : 0u;
 }
 
@@ -1772,6 +1780,9 @@ void UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API Gof2Sl_SetProvider(int provider)
 /// The game reached its first frames with Streamline in: the start is not held against it.
 void UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API Gof2Sl_StartedOk() { RegSet(L"Starting", 0); }
 
+// Build marker for the FrameStart contract that requires a successful Reflex sleep.
+int UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API Gof2Sl_CheckedSleep() { return 1; }
+
 /// Main thread, first thing in a frame: Reflex's sleep, then the simulation start marker.
 /// 'reflexMode': 0 off, 1 low latency, 2 low latency + boost (the sleep and the markers are sent in every mode).
 /// 'frameLimitUs': Reflex's own frame rate cap, the frame's time in microseconds (0 = none): the driver paces to it in
@@ -1799,12 +1810,13 @@ int UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API Gof2Sl_FrameStart(uint32_t frame,
             modeSet = reflexMode;
         }
     }
+    bool slept = false;
     if (sl::FrameToken* token = Token(frame))
     {
-        slReflexSleep(*token);
+        slept = slReflexSleep(*token) == sl::Result::eOk;
         slPCLSetMarker(sl::PCLMarker::eSimulationStart, *token);
     }
-    return frameLimitUs != 0 && limitSet == frameLimitUs ? 1 : 0;
+    return frameLimitUs != 0 && limitSet == frameLimitUs && s_reflexAvailable.load() && slept ? 1 : 0;
 }
 
 /// Main thread, first thing in a frame (before the input is read): AMD Anti-Lag 2's delay, and its own frame rate cap
@@ -1902,7 +1914,8 @@ void UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API Gof2Sl_GetInfo(Gof2SlInfo* info)
     info->neuralRuns = s_neuralRuns.load();
     info->pictureErrors = s_pictureErrors.load();
     info->pictureRuns = s_pictureRuns.load();
-    uint32_t frames = s_presentedFrames.exchange(0), sum = s_presentedSum.exchange(0);
+    uint64_t counts = s_presented.exchange(0);
+    uint32_t frames = uint32_t(counts >> 32), sum = uint32_t(counts);
     info->presentedPerFrame = frames ? (float)sum / (float)frames : 0.f;
     info->latencyMs = LatencyMs();
 }

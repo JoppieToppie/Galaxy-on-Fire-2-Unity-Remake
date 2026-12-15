@@ -27,7 +27,10 @@ namespace GoF2Remake.Tests
             Session.Credits = price + 123L;
             var cargo = Session.Cargo;
             var equipment = Session.Equipment;
+            Session.ShipMods = new List<int> { 3 };
             var mods = Session.ShipMods;
+            var beforeMods = mods.ToArray();
+            var beforeEquipment = equipment.ConvertAll(e => (e.item, e.amount));
 
             Assert.IsTrue(h.BuyShipToKaamo(8));
             Assert.AreEqual(123, Session.Credits, "full purchase price; no trade-in credit");
@@ -35,6 +38,8 @@ namespace GoF2Remake.Tests
             Assert.AreSame(cargo, Session.Cargo);
             Assert.AreSame(equipment, Session.Equipment);
             Assert.AreSame(mods, Session.ShipMods);
+            CollectionAssert.AreEqual(beforeMods, mods);
+            CollectionAssert.AreEqual(beforeEquipment, equipment.ConvertAll(e => (e.item, e.amount)));
             Assert.AreEqual(2, Session.Passengers);
             Assert.AreEqual(100, Session.Cargo.Find(s => s.item == 122).amount);
             CollectionAssert.AreEqual(new[] { 2, 1 }, Session.KaamoShips.Find(s => s.ship == 8).mods);

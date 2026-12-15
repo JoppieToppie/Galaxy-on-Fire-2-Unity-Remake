@@ -152,15 +152,16 @@ namespace GoF2Remake.UI
             string summary = string.Format(T("mbOptDone", "Optimized: {0} → {1}."), Megabytes(job.Before), Megabytes(job.After));
             int trisBefore = job.Results.Sum(r => r.trianglesBefore), trisAfter = job.Results.Sum(r => r.trianglesAfter);
             if (trisAfter < trisBefore) summary += " " + string.Format(T("mbOptTrianglesDone", "Triangles: {0} → {1}."), trisBefore.ToString("N0"), trisAfter.ToString("N0"));
+            if (!any) summary = T("mbOptNothing", "Nothing got smaller: the files are as they were.");
             if (errors.Count > 0) summary += "\n× " + string.Join("\n× ", errors.Take(3).Select(r => $"{r.path}: {r.error}"));
-            optimizeSummary = any ? summary : T("mbOptNothing", "Nothing got smaller: the files are as they were.");
+            optimizeSummary = summary;
             Status(optimizeSummary, errors.Count > 0);
             if (any)
             {
                 Visuals.ModLodCache.Forget(Project.Id);   // the levels of detail are made again from the optimized models
                 RequestReload(false);
             }
-            if (ModalOpen && optimizeProgress != null) ShowOptimize(optimizeFocus);
+            if (ModalOpen && optimizeProgress?.panel != null) ShowOptimize(optimizeFocus);
         }
 
         void UpdateOptimizeProgress()

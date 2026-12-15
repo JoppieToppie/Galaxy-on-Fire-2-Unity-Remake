@@ -12,6 +12,12 @@ namespace GoF2Remake.Modding
 {
     public static partial class ModShipKits
     {
+        static float Coordinate(JToken v)
+        {
+            if ((v.Type == JTokenType.Integer || v.Type == JTokenType.Float) && float.IsFinite((float)(double)v)) return (float)(double)v;
+            throw new ModJsonException($"{ModJson.Where(v, File)}: expected a finite number");
+        }
+
         static void Read(ModInfo mod, List<Kit> into)
         {
             if (!(ModJson.Read(mod.Source, File) is JToken token)) return;
@@ -57,8 +63,11 @@ namespace GoF2Remake.Modding
                     p.anchor = ModJson.Str(po, "anchor");
                     if (ModJson.Get(po, "anchors") is JObject an)
                         foreach (var ap in an.Properties())
-                            if (ap.Value is JArray av && av.Count >= 3)
-                                p.anchors[ap.Name] = new Vector3((float)av[0], (float)av[1], (float)av[2]);
+                        {
+                            if (!(ap.Value is JArray av) || av.Count != 3)
+                                throw new ModJsonException($"{ModJson.Where(ap, File)}: expected three anchor coordinates");
+                            p.anchors[ap.Name] = new Vector3(Coordinate(av[0]), Coordinate(av[1]), Coordinate(av[2]));
+                        }
                     if (!partIds.Add(p.id)) throw new ModJsonException($"{pwhere}: the part id \"{p.id}\" is used twice in this kit");
                     if (string.IsNullOrEmpty(p.slot) || !ModManifest.ValidId(p.slot)) throw new ModJsonException($"{pwhere}: \"slot\" is missing (e.g. \"wings\")");
                     if (Build.Reserved(p.slot)) throw new ModJsonException($"{pwhere}: \"{p.slot}\" can't be a slot's name (a build uses it)");
@@ -84,6 +93,8 @@ namespace GoF2Remake.Modding
                     k.parts.Add(p);
                 }
                 var slots = ModJson.Strings(o, "slots");
+                if (slots != null && slots.Count != slots.Distinct(StringComparer.OrdinalIgnoreCase).Count())
+                    throw new ModJsonException($"{where}: duplicate slot");
                 k.slots = slots != null && slots.Count > 0 ? slots : k.parts.Select(p => p.slot).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
                 foreach (var p in k.parts)
                     if (!k.slots.Contains(p.slot, StringComparer.OrdinalIgnoreCase))
@@ -121,7 +132,7 @@ namespace GoF2Remake.Modding
                     id = ModJson.Str(eo, "id"), name = ModJson.Text(eo, "name"),
                     metallic = ModJson.Float(eo, "metallic", -1f, file), smoothness = ModJson.Float(eo, "smoothness", -1f, file),
                 };
-                if (string.IsNullOrEmpty(c.id)) throw new ModJsonException($"{ModJson.Where(e, file)}: a palette colour needs an \"id\"");
+                if (string.IsNullOrEmpty(c.id) || c.id.IndexOfAny(new[] { ';', '=', '#' }) >= 0 || c.id.Trim() != c.id) throw new ModJsonException($"{ModJson.Where(e, file)}: a palette colour needs an \"id\"");
                 if (!TryHex(ModJson.Str(eo, "color"), out c.color)) throw new ModJsonException($"{ModJson.Where(e, file)}: \"color\" must be \"#RRGGBB\"");
                 list.Add(c);
             }
@@ -199,7 +210,7 @@ namespace GoF2Remake.Modding
             {
                 if (!(ModJson.Get(x, field) is JToken t)) return null;
                 if (!(t is JArray a) || a.Count < 3) throw new ModJsonException($"{w}: \"{field}\" must be [r, g, b] (0..1)");
-                return a.Take(3).Select(v => (float)v).ToArray();
+                return a.Take(3).Select(Coordinate).ToArray();
             }
             foreach (var t in list)
             {
@@ -290,7 +301,7 @@ namespace GoF2Remake.Modding
                 if (ModJson.Get(lo, "color") is JToken c)
                 {
                     if (c.Type == JTokenType.String) { if (!TryHex((string)c, out l.color)) throw new ModJsonException($"{lw}: \"color\" is \"#RRGGBB\" or [r, g, b]"); }
-                    else if (c is JArray ca && ca.Count >= 3) l.color = new Color((float)ca[0], (float)ca[1], (float)ca[2]);
+                    else if (c is JArray ca && ca.Count >= 3) l.color = new Color(Coordinate(ca[0]), Coordinate(ca[1]), Coordinate(ca[2]));
                     else throw new ModJsonException($"{lw}: \"color\" is \"#RRGGBB\" or [r, g, b]");
                 }
                 l.metallic = Mathf.Clamp01(ModJson.Float(lo, "metallic", 0f, file));
@@ -302,7 +313,7 @@ namespace GoF2Remake.Modding
                 {
                     if (!(ModJson.Get(lo, field) is JToken pt)) return def;
                     if (!(pt is JArray pa) || pa.Count < 2) throw new ModJsonException($"{lw}: \"{field}\" must be [x, y]");
-                    return new Vector2((float)pa[0], (float)pa[1]);
+                    return new Vector2(Coordinate(pa[0]), Coordinate(pa[1]));
                 }
                 l.scale = Pair("scale", Vector2.one);
                 if (Mathf.Abs(l.scale.x) < 1e-3f || Mathf.Abs(l.scale.y) < 1e-3f) throw new ModJsonException($"{lw}: \"scale\" can't be 0");
@@ -361,17 +372,17 @@ namespace GoF2Remake.Modding
                     foreach (var c in ca)
                     {
                         if (!(c is JArray cn) || cn.Count == 0) throw new ModJsonException($"{tw}: each curve must be a list of numbers");
-                        tr.curves.Add(cn.Select(x => (float)x).ToArray());
+                        tr.curves.Add(cn.Select(Coordinate).ToArray());
                     }
                 }
                 if (ModJson.Get(to, "mesh") is JToken mt)
                 {
                     if (!(mt is JObject mo)) throw new ModJsonException($"{tw}: \"mesh\" must be {{ \"positions\", \"normals\", \"uv\", \"indices\" }}");
-                    float[] F(string field) => ModJson.Get(mo, field) is JArray a ? a.Select(x => (float)x).ToArray() : new float[0];
+                    float[] F(string field) => ModJson.Get(mo, field) is JArray a ? a.Select(Coordinate).ToArray() : new float[0];
                     var pos = F("positions"); var nrm = F("normals"); var uv = F("uv");
-                    var idx = ModJson.Get(mo, "indices") is JArray ia ? ia.Select(x => (int)x).ToArray() : new int[0];
+                    var idx = ModJson.Get(mo, "indices") is JArray ia ? ia.Select(x => x.Type == JTokenType.Integer && int.TryParse(x.ToString(), out int index) ? index : -1).ToArray() : new int[0];
                     int n = pos.Length / 3;
-                    if (n == 0 || nrm.Length != n * 3 || uv.Length != n * 2 || idx.Length % 3 != 0 || idx.Any(i => i < 0 || i >= n))
+                    if (n == 0 || pos.Length % 3 != 0 || nrm.Length != n * 3 || uv.Length != n * 2 || idx.Length % 3 != 0 || idx.Any(i => i < 0 || i >= n))
                         throw new ModJsonException($"{tw}: \"mesh\" needs 3 numbers per position and normal, 2 per uv and triangles of valid indices");
                     tr.mesh = new TrailMesh
                     {

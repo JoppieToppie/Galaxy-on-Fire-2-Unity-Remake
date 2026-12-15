@@ -7,7 +7,7 @@
 // capital ship enhancements off, the informer missions' original rule off, stackable Kaamo upgrades on, stored ships keep
 // their equipment on, the cloak bay on, EMP breaks cloaks on, smarter NPC targeting on; the ship collision mode, mixed by default, a setting of its own) and flags (-cloakhides,
 // -norandomevents, -capitalships, -informeroriginal, -nokaamostacking, -nokaamoequipment, -nocloakbay, -noempcloak,
-// -smarttargeting, -shipcollision exact|mixed|original, the old -precisecollision = exact); the setting ranges (2..100 players,
+// -smarttargeting, -shipcollision exact|mixed|original, the old -precisecollision = exact); the setting ranges (2..150 players,
 // 0..100 claims per faction, 1..3650 lapse days).
 
 using System.IO;
@@ -24,6 +24,8 @@ namespace GoF2Remake.Tests
     {
         static readonly (string key, string flag, bool on)[] Documented =
         {
+            ("ammocargo", "-ammocargo", false),
+            ("hullemp", "-hullemp", false),
             ("cloakhides", "-cloakhides", false),
             ("randomevents", "-norandomevents", true),
             ("capitalships", "-capitalships", false),
@@ -44,11 +46,16 @@ namespace GoF2Remake.Tests
             ("medals", "-nomedals", true),
             ("crew", "-nocrew", true),
             ("facilities", "-nofacilities", true),
+            ("khadorslipstream", "-khadorslipstream", false),
+            ("blueprintautocomplete", "-blueprintautocomplete", false),
+            ("tutorials", "-tutorials", false),
+            ("disablekaamoupgrades", "-disablekaamoupgrades", false),
             ("factionbounties", "-nofactionbounties", true),
+            ("smepfighterai", "-smepfighterai", false),
         };
 
         [Test]
-        public void TwentyRulesWithTheirFlagsAndDefaults()
+        public void SessionRulesHaveTheirDocumentedFlagsAndDefaults()
         {
             Assert.AreEqual(Documented.Length, NetRules.All.Count);
             foreach (var (key, flag, on) in Documented)
@@ -112,17 +119,94 @@ namespace GoF2Remake.Tests
         {
             var save = new SaveData
             {
-                savedGameRules = 1, gameRules = (SavedGameRules.CapitalShips | SavedGameRules.DerelictWrecks).ToString(),
+                savedGameRules = 1, gameRules = Settings.CaptureCampaignOptions(SavedGameRules.CapitalShips | SavedGameRules.DerelictWrecks
+                    | SavedGameRules.KhadorSlipstream | SavedGameRules.BlueprintAutocomplete | SavedGameRules.Tutorials).ToString(),
                 stackKaamoUpgrades = true, kaamoUpgradeLimit = 8, kaamoVipRule = 2,
             };
+            var saved = RuleSet.Parse(save.gameRules);
+            save.gameRules = Settings.WithCampaignOption(saved, "npcShields", 1).ToString();
             var m = NetRules.FromOptions(save, out int level);
-            Assert.AreEqual(RuleSet.Of(NetRules.CapitalShips, NetRules.DerelictWrecks, NetRules.KaamoStacking), m & NetRules.SaveRules);
+            Assert.AreEqual(RuleSet.Of(NetRules.CapitalShips, NetRules.DerelictWrecks, NetRules.KaamoStacking,
+                NetRules.KhadorSlipstream, NetRules.BlueprintAutocomplete, NetRules.Tutorials), m & NetRules.SaveRules);
+            Assert.IsTrue(m.HasAll(RuleSet.Of(NetRules.CapitalShips, NetRules.DerelictWrecks, NetRules.KaamoStacking, NetRules.NpcShields)));
             Assert.AreEqual(8, level);
             save.stackKaamoUpgrades = false; save.kaamoUpgradeLimit = 1;
             m = NetRules.FromOptions(save, out level);
             Assert.IsFalse(m.Has(NetRules.KaamoStacking));
             Assert.AreEqual(SessionRules.DefaultKaamoLevel, level);
         }
+
+        [Test]
+        public void CoopKaamoOffKeepsPurchasedLevels()
+        {
+            var save = new SaveData { kaamoUpgradeLimit = 0, kaamoVipRule = 2 };
+            var off = NetRules.FromOptions(save, out int level);
+            Assert.IsTrue(off.Has(NetRules.KaamoUpgradesDisabled));
+            Assert.IsFalse(off.Has(NetRules.KaamoStacking));
+            Assert.AreEqual(SessionRules.DefaultKaamoLevel, level);
+            save.kaamoUpgradeLimit = 1;
+            Assert.IsFalse(NetRules.FromOptions(save, out _).Has(NetRules.KaamoUpgradesDisabled));
+
+            var host = NetRules.Host;
+            var provider = NetSession.SessionGameProvider;
+            var hook = GameHooks.SessionRule;
+            try
+            {
+                NetRules.Host = off;
+                NetSession.SessionGameProvider = () => true;
+                GameHooks.SessionRule = (string rule, out bool on) => { on = off.Has(rule); return true; };
+                var mods = new System.Collections.Generic.List<int> { 0, 0, 0, 0, 0, 0 };
+                Assert.IsFalse(Session.KaamoUpgradesEnabled);
+                Assert.AreEqual(0, Session.ModLevel(mods, 0));
+                var clamp = typeof(NetProfiles).GetMethod("ClampMods", BindingFlags.Static | BindingFlags.NonPublic);
+                Assert.AreEqual(0, clamp.Invoke(null, new object[] { new SaveData { shipMods = mods } }));
+                Assert.AreEqual(6, mods.Count);
+            }
+            finally
+            {
+                NetRules.Host = host;
+                NetSession.SessionGameProvider = provider;
+                GameHooks.SessionRule = hook;
+            }
+        }
+
+
+        [TestCase(SessionRules.KhadorSlipstream, "khadorSlipstream")]
+        [TestCase(SessionRules.BlueprintAutocomplete, "blueprintAutocomplete")]
+        [TestCase(SessionRules.Tutorials, "tutorials")]
+        public void CampaignRulesUseTheServerValueDuringMultiplayer(string bit, string savedRule)
+        {
+            var provider = NetSession.SessionGameProvider;
+            var hook = GameHooks.SessionRule;
+            var localRules = Session.GameRules;
+            System.Func<bool> read = () => bit switch
+            {
+                SessionRules.KhadorSlipstream => Settings.KhadorSlipstream,
+                SessionRules.BlueprintAutocomplete => Settings.BlueprintAutocomplete,
+                _ => Settings.TutorialHints,
+            };
+            try
+            {
+                Session.GameRules = RuleSet.Of(savedRule);
+                NetSession.SessionGameProvider = () => false;
+                GameHooks.SessionRule = (string _, out bool on) => { on = false; return true; };
+                Assert.IsTrue(read(), "offline uses the save");
+                NetSession.SessionGameProvider = () => true;
+                Assert.IsFalse(read(), "server off overrides the save");
+                GameHooks.SessionRule = (string _, out bool on) => { on = false; return false; };
+                Assert.IsFalse(read(), "wait for the server rules");
+                Session.GameRules = SavedGameRules.None;
+                GameHooks.SessionRule = (string rule, out bool on) => { on = rule == bit; return true; };
+                Assert.IsTrue(read(), "server on overrides the save");
+            }
+            finally
+            {
+                NetSession.SessionGameProvider = provider;
+                GameHooks.SessionRule = hook;
+                Session.GameRules = localRules;
+            }
+        }
+
 
         [Test]
         public void OutsideASessionNoRuleIsTheSessions()
@@ -238,7 +322,7 @@ namespace GoF2Remake.Tests
             try
             {
                 NetServerSettings.Set("maxplayers", "500", "test");
-                Assert.AreEqual(100, NetGame.MaxPlayers);
+                Assert.AreEqual(150, NetGame.MaxPlayers);
                 NetServerSettings.Set("MAXPLAYERS", "1", "test");
                 Assert.AreEqual(2, NetGame.MaxPlayers, "keys in any case");
                 NetServerSettings.Set("maxclaims", "-5", "test");
@@ -246,7 +330,7 @@ namespace GoF2Remake.Tests
                 NetServerSettings.Set("claimdays", "0", "test");
                 Assert.AreEqual(1, NetFactions.LapseDays);
                 NetServerSettings.Set("maxplayers", "1,000", "test");
-                Assert.AreEqual(100, NetGame.MaxPlayers, "thousands separators are fine");
+                Assert.AreEqual(150, NetGame.MaxPlayers, "thousands separators are fine");
             }
             finally { EndSettings(); }
         }

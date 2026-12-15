@@ -123,6 +123,13 @@ how-to `Modding/ai/README.md`), the examples `Modding/Examples/plasma_arsenal` (
   `ShopStockTests`, `StoryRulesTests`; Play mode `ModderRequestsFlightTests` (an npcships.json capital on the battleship's
   hull with three hardpoints: three turret parts, one destroyed alone, the rest gone with the hull, its escorts; a loaner
   swapped in flight and back; the beam's materials tinted). Not tested in multiplayer.
+- **Ship classes and docking:** `ExternalDockingRules` uses `ShipClassRules.IsLargeShipClass`: frigates, freighters,
+  cruisers and carriers dock externally, with authored ship hardpoints and station attachments; other or unclassified
+  ships use the hangar, regardless of hull size. The legacy `dockingRole` field does not override eligibility.
+  `AsteroidVolumeCollision` applies volume-based asteroid collision to classified large NPC ships.
+- **Duplicate secondary mounts:** `multipleSecondaryMounts` is opt-in through the active mod manifest. Matching
+  mounted secondaries share an ammunition pool; restocking distributes only the rounds actually purchased or supplied,
+  including when individual stacks are saturated. Mounts remain individually configurable in the hangar.
 - **Built-in equipment and a steady engine glow** (remake, a modder's requests, 2026-10-16): ships.json `integrated` (new
   ships and overrides; `ModContent.ApplyIntegrated`): `khadorDrive` true / false (`Database.IntegratedDrives`, defaults
   37 / 38 / 40, `Ship::hasJumpDriveIntegrated`; read by `GalaxyMap.HasIntegratedDrive` through `Database.Shared`) and
@@ -183,6 +190,13 @@ how-to `Modding/ai/README.md`), the examples `Modding/Examples/plasma_arsenal` (
   from another device; `ModRegistry.Adopt` takes the save's number when free) and removes a missing mod's items (equipment,
   cargo, Kaamo storage, the parked ship refunded at the saved price; shop rows, bar sellers, records, blueprints, a Purchase
   mission dropped). Imports accept a modded number the save names (`ModSaves.Names`).
+  Hidden ship blueprint items carry their stable `mod:blueprint:id` key too: unlocks, invested materials and waiting ships
+  survive a reload. Crew hulls, mounted equipment and cargo follow the same remapping/refund rules. If a crew hull's mod
+  is disabled, its price is refunded, the pilot keeps their identity, skills and pay, and receives a bare Phantom; surviving
+  mounted gear moves into that pilot's hold and upgrades belonging to the missing hull are cleared.
+  Refund multiplication and totals use 64-bit credits with saturation at the credit limit; the legacy public `Fix`
+  return value remains an int capped at its maximum. Recorded mean prices widen before addition, so expensive mod
+  items cannot overflow into a negative saved price. An older already-invalid negative price remains a zero refund.
 - **Mod campaigns** (`ModCampaigns`, a mod's `campaign.json`: name, description, image, imageHover, showTitle, startStation,
   startShip, credits, equipment, cargo, standing, raceStanding (mods' races, mods-world.md "Mod races"), quest, galaxy
   mod | all, items mod | all, ships mod | all, trafficShips per race): a card after the three campaign cards, picked the same way (`MainMenu.RefreshModCampaigns` / `ModCard` /
@@ -326,14 +340,6 @@ how-to `Modding/ai/README.md`), the examples `Modding/Examples/plasma_arsenal` (
   ship's own `engineFx` takes each mount's `outline` like an exhaust style (`EngineFx.CreateShaped`,
   `ModExhausts.OutlineOf`: the cards reach the nozzle's shape, the trails along its long side, centred on it); the GoF3
   capitals get GoF3's large engine on their nozzles, shaped to them (see Mobile stations).
-- **Big ships break asteroids** (PR #374, 2026-11-28): an NPC hull whose ships.json class is frigate / freighter / cruiser /
-  carrier (`ShipClassRules`) gets `World.AsteroidVolumeCollision`: every 30 frames it asks `AsteroidTargetGrid` (the
-  asteroids' spatial grid, registered in `Target.OnEnable` / `OrbitBuilder.SpawnField`) for the rocks in reach, and a rock
-  touching its `Obstacle` volumes dies (`Damage(9999)`, the usual death and crate). Unclassified hulls are unchanged.
-- **Several launchers of one secondary** (PR #376, 2026-11-28): mod.json `"multipleSecondaryMounts": true` (part of the
-  multiplayer signature) lets a ship mount the same secondary on more than one hardpoint (`Hangar.CanMount`); its rigs then
-  share one `SecondaryAmmoPool` over the mounted stacks (a restock is split evenly, so either can be unmounted with ammo).
-  Without such a mod each mount keeps its own stack, as before.
 - **Capital ship subsystems** (remake, 2026-10-24, the user's request: EVERSPACE 2's warships and its Dreadnought
   encounter; `World.CapitalSubsystems`, ships.json `"subsystems"` parsed by `ModContent.ApplySubsystems` into
   `Database.ShipSubsystems`, `Data.CapitalSubsystem`): Traffic.Create attaches it to a `modCapital` spec with
@@ -570,12 +576,6 @@ how-to `Modding/ai/README.md`), the examples `Modding/Examples/plasma_arsenal` (
   replacement flight model as a hangar ship while the additive Station scene was unloading, capping its drive and hiding
   boost effects. Hangar models keep their context when carried under the orbit's station hull; other orbit ships retain
   flight effects. Tests `EngineStationContextTests` cover flight inputs, hangar previews and all five effect components.
-  **External docking** (PR merged 2026-11-19, `SpaceLevelExternalDocks`, `ExternalDockingRules`): a ship with
-  `"dockingRole": "external"`, a slotType 8 hardpoint and a station's `orbit.externalDocks` point attaches to the hull
-  outside, never a hangar. Every other ship the player can own lands in the hangar whatever its size: the PR also refused
-  hulls over 150 m (`PlayerHull.Big`) there, which stranded big mod ships outside (Discord 2026-11-21, the UNSC
-  Savannah); taken out 2026-11-28, the hangar shrinks them (`PlayerHull.FitHangar`). Not done: changing equipment while
-  externally docked.
 - **Base content** (`ModManager.BaseContent`, `BaseContentSource`, `Resources/GoF2Base`, 2026-11-01): what the remake adds to the
   game itself, so far the Khador Slipstream, its blueprint and Khador at Thynome, the Ka'ruuk (2026-11-29, below), the two
   Masquerade cargo spoofers (2026-12-01, shop.md "Cargo spoofer") and 17 long
@@ -992,8 +992,10 @@ how-to `Modding/ai/README.md`), the examples `Modding/Examples/plasma_arsenal` (
   `ModProjects/` is synced both ways with the Mod Builder's projects (`SyncPickedProjects`, `SaveFolderActivity.sync`,
   on the project list's Open and Close): against the last sync's size / time per file (`mod_projects_sync.tsv`, for that
   tree only), changed on one side = copied, both or no past = the newer wins (the loser overwritten), gone on one side and
-  unchanged on the other = deleted there; empty folders removed on both sides. A failure leaves both sides as they are and
-  shows in the notes. Copies run on the main thread (the first copy of a big mod stalls the menu). The grant is let go on
+  unchanged on the other = deleted there. Completed transfers are recorded before empty folders are removed.
+  A failure appears in the notes and may leave earlier transfers in place. If an interrupted upload cannot be
+  identified or its source is missing, sync skips that file and continues with the others. Check the named file
+  and move any incomplete copy out of the picked folder before retrying. Copies run on the main thread (the first copy of a big mod stalls the menu). The grant is let go on
   "stop" unless it is the save folder's tree too (the save folder's own "This device only" lets a shared grant go).
   Compiled for Android (javac against android.jar, the player scripts); not yet run on a phone.
 - **Multiplayer** (`NetMods`): the Host card's "Mods (N on)" Off / Allowed (`mp_allow_mods`, off by default; a dedicated
@@ -1017,3 +1019,12 @@ how-to `Modding/ai/README.md`), the examples `Modding/Examples/plasma_arsenal` (
   with their texts / stats / icon, bought, mounted and fired with the N'saan's fx, a save with the mod turned off (the warning,
   removal, refund, placeholder), hosting with mods allowed (the session list, NetState, the join check both ways) and off (the
   original tables), the Host card row. Not yet: the server browser's Modded tag against a real listed game, a client build.
+
+
+## Curated mod packs
+
+The community catalog can publish an optional `packs` array alongside the existing `mods` array in format 1. Explore Mods has Mods and Mod Packs views. A pack carries its author, description, supported game versions, ordered member list, load-order guidance, and evidence from testing the full configuration. Each member opens its normal mod detail page.
+
+Install Pack summarizes missing mods and updates before confirmation. It uses the existing verified download and mod installer, resolves dependencies first, and skips members that are current or newer. Game and member version bounds are checked before installation. Successful members remain installed if another member fails. Independent remaining members can finish, and a retry plans only the work still missing. A failed dependency prevents its dependents from installing. Individual enable choices and existing load order are retained. Newly installed members follow the normal disabled-by-default and script-permission flow.
+
+Authors submit `packs/<id>.json` to the companion catalog repository. The owner must also own every published member mod. The catalog checker validates ownership, references, version ranges, unique membership, and the required rationale and test evidence. Maintainers review mechanics, balance, progression, override conflicts, and narrative continuity before merging. Material membership and compatibility changes require renewed review. Older game clients continue to read the individual mods catalog.

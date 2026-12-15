@@ -19,13 +19,29 @@ namespace GoF2Remake.Tests
     {
         protected string Sandbox { get; private set; }
         protected static Database Db => Database.Shared;
+        float savedDifficulty;
+        bool hadEnabledMods;
+        string enabledMods;
+
+        static void ResetModCaches()
+        {
+            // A new data root must not inherit the previous root's parsed mods, open archives or pending loads.
+            foreach (var type in new[] { typeof(GoF2Remake.Modding.ModManager), typeof(GoF2Remake.Modding.ModRegistry), typeof(GoF2Remake.Modding.ModTextureCache) })
+                type.GetMethod("ResetStatics", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).Invoke(null, null);
+            GoF2Remake.Modding.ModContent.ClearParsed();
+        }
 
         [UnitySetUp]
         public IEnumerator EnterSandbox()
         {
+            savedDifficulty = Session.Difficulty;
             Sandbox = Path.Combine(Path.GetTempPath(), "GoF2PlayTests", Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(Sandbox);
             GamePaths.Override = Sandbox;
+            hadEnabledMods = PlayerPrefs.HasKey("mods_enabled");
+            enabledMods = PlayerPrefs.GetString("mods_enabled", "");
+            PlayerPrefs.SetString("mods_enabled", "");
+            ResetModCaches();
             Application.runInBackground = true;
             Time.timeScale = 1f;
             Session.ResetNewGame();
@@ -36,6 +52,9 @@ namespace GoF2Remake.Tests
         public IEnumerator LeaveSandbox()
         {
             if (Multiplayer.NetGame.Active) Multiplayer.NetGame.ShutdownNow();
+            // (as the main menu does: the ended session's game left behind, else the next test's Space / Station load went to
+            // the menu, NetSession.SessionLost, and timed out)
+            Multiplayer.NetGame.OnMainMenu();
             AudioListener.pause = false;
             Time.timeScale = 1f;
             // An empty scene, so the next test starts without the last one's level running.
@@ -47,8 +66,15 @@ namespace GoF2Remake.Tests
                 if (s != empty && s.isLoaded) yield return SceneManager.UnloadSceneAsync(s);
             }
             yield return null;
+            // Production returns through the menu before another single-player game. Its session-owned guard must end
+            // here too, after the old scenes are gone, or the next test's orbit correctly redirects back to the menu.
+            Multiplayer.NetGame.OnMainMenu();
+            ResetModCaches();
             Session.ResetNewGame();
+            Session.Difficulty = savedDifficulty;
             GamePaths.Override = null;
+            if (hadEnabledMods) PlayerPrefs.SetString("mods_enabled", enabledMods);
+            else PlayerPrefs.DeleteKey("mods_enabled");
             try { if (Directory.Exists(Sandbox)) Directory.Delete(Sandbox, true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
         }
 
@@ -56,6 +82,7 @@ namespace GoF2Remake.Tests
         /// returns its item.</summary>
         protected static int FitSlipstream()
         {
+            Settings.KhadorSlipstream = true; // a saved-game rule: enable after FreePlayAt reset this game's rules
             int drive = Modding.ModContent.ItemIndexOf("gof2:khador_slipstream");
             Session.Equipment.Add(new ItemStack(drive, 1));
             return drive;

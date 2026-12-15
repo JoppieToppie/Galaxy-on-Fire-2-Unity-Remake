@@ -60,7 +60,7 @@ Shader "GoF2/NebulaCloud"
             struct Varyings
             {
                 float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; float4 rnd : TEXCOORD1; float3 normalWS : TEXCOORD2;
-                float4 view : TEXCOORD3; float size : TEXCOORD4; float4 edge : TEXCOORD5; float4 color : COLOR; UNITY_VERTEX_OUTPUT_STEREO
+                float3 view : TEXCOORD3; float size : TEXCOORD4; float4 edge : TEXCOORD5; float4 color : COLOR; UNITY_VERTEX_OUTPUT_STEREO
             };
 
             Varyings vert(Attributes i)
@@ -77,7 +77,7 @@ Shader "GoF2/NebulaCloud"
                 o.uv = i.uv;
                 o.rnd = i.rnd;
                 o.normalWS = TransformObjectToWorldNormal(i.normalOS);
-                o.view = float4(v / max(dist, 1e-3), dist);
+                o.view = v;
                 o.color = i.color;
                 o.size = i.size.x;
                 o.edge = i.edge;
@@ -114,12 +114,14 @@ Shader "GoF2/NebulaCloud"
                 // its opacity: the mask through Bias, ^Exponent, Contrast, x Density, faded round its edge
                 // (the radial falloff squared: linear, a piece's round edge showed once its light saturated)
                 float dens = Contrast(pow(max(Bias(m, _Bias), 0.0), _Exponent), _Contrast) * radial * radial * _Density;
-                float facing = abs(dot(normalize(i.normalWS), i.view.xyz));
+                float dist = length(i.view);
+                float3 dir = i.view / max(dist, 1e-3);
+                float facing = abs(dot(normalize(i.normalWS), dir));
                 dens *= saturate((facing - _FresnelMin) / max(1.0 - _FresnelMin, 1e-3));   // edge-on: gone (FresnelFadeMin)
                 // near the camera: gone within its own size (a piece km wide filled the view as a disc), and within _NearFade
-                dens *= saturate((i.view.w - 0.6 * i.size) / max(0.8 * i.size, 1.0)) * saturate((i.view.w - _NearFade) / max(_NearFade, 1.0));
+                dens *= saturate((dist - 0.6 * i.size) / max(0.8 * i.size, 1.0)) * saturate((dist - _NearFade) / max(_NearFade, 1.0));
                 // forward scattering toward the sun (^32), toward its colour
-                float toSun = saturate((dot(i.view.xyz, _SunDir.xyz) + 1.0) * 0.5);
+                float toSun = saturate((dot(dir, _SunDir.xyz) + 1.0) * 0.5);
                 col = lerp(col, _SunColor.rgb * max(max(col.r, col.g), col.b), pow(toSun, 32.0) * _SunScatter * 0.5);
                 return half4(col * dens * _Intensity, saturate(dens * _Absorb));   // (premultiplied: it covers some of what is behind)
             }

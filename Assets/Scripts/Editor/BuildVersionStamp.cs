@@ -33,20 +33,17 @@ namespace GoF2Remake.EditorTools
             if (string.IsNullOrWhiteSpace(stamp)) stamp = CommitStamp();
             if (string.IsNullOrWhiteSpace(stamp))
                 stamp = System.DateTime.Now.ToString(GoF2Remake.UI.BuildVersion.Format, System.Globalization.CultureInfo.InvariantCulture);
-            PlayerSettings.bundleVersion = stamp;
-            string fingerprint = BuildFingerprint.Compute();
-            System.IO.Directory.CreateDirectory(BuildFingerprint.Folder);
-            System.IO.File.WriteAllText(BuildFingerprint.FilePath, fingerprint);
-            AssetDatabase.ImportAsset(BuildFingerprint.FilePath, ImportAssetOptions.ForceSynchronousImport);
-            UnityEngine.Debug.Log($"GoF2: build version {stamp}, fingerprint {fingerprint}");
             // UWP: the package version is four numbers up to 65535 each: yyyy.M.d.HHmm (2026.10.02.0008 -> 2026.10.2.8).
             var savedWsa = PlayerSettings.WSA.packageVersion;
             bool wsa = report.summary.platform == BuildTarget.WSAPlayer;
+            System.Version version = null;
             if (wsa)
             {
                 var p = stamp.Split('.');
-                if (p.Length == 4 && int.TryParse(p[0], out int y) && int.TryParse(p[1], out int mo) && int.TryParse(p[2], out int d) && int.TryParse(p[3], out int hm))
-                    PlayerSettings.WSA.packageVersion = new System.Version(y, mo, d, hm);
+                if (p.Length != 4 || !ushort.TryParse(p[0], out var y) || !ushort.TryParse(p[1], out var mo)
+                    || !ushort.TryParse(p[2], out var d) || !ushort.TryParse(p[3], out var hm))
+                    throw new System.ArgumentException("Invalid UWP version " + stamp);
+                version = new System.Version(y, mo, d, hm);
             }
             // The build saves the project settings with the stamp in them: put the value back and save them again.
             EditorApplication.delayCall += () =>
@@ -56,6 +53,13 @@ namespace GoF2Remake.EditorTools
                 AssetDatabase.DeleteAsset(BuildFingerprint.Folder);   // only in the build (git-ignored meanwhile)
                 AssetDatabase.SaveAssets();
             };
+            if (wsa) PlayerSettings.WSA.packageVersion = version;
+            PlayerSettings.bundleVersion = stamp;
+            string fingerprint = BuildFingerprint.Compute();
+            System.IO.Directory.CreateDirectory(BuildFingerprint.Folder);
+            System.IO.File.WriteAllText(BuildFingerprint.FilePath, fingerprint);
+            AssetDatabase.ImportAsset(BuildFingerprint.FilePath, ImportAssetOptions.ForceSynchronousImport);
+            UnityEngine.Debug.Log($"GoF2: build version {stamp}, fingerprint {fingerprint}");
         }
 
         /// <summary>A git command's output in the project folder; null when git isn't there or it failed.</summary>
@@ -70,9 +74,14 @@ namespace GoF2Remake.EditorTools
                 };
                 using (var p = System.Diagnostics.Process.Start(info))
                 {
-                    string output = p.StandardOutput.ReadToEnd();
-                    if (!p.WaitForExit(5000) || p.ExitCode != 0) return null;
-                    return output.Trim();
+                    var output = p.StandardOutput.ReadToEndAsync();
+                    p.BeginErrorReadLine();
+                    if (!p.WaitForExit(5000))
+                    {
+                        try { p.Kill(); } catch (System.Exception) { }
+                        return null;
+                    }
+                    return p.ExitCode == 0 && output.Wait(1000) ? output.Result.Trim() : null;
                 }
             }
             catch (System.Exception) { return null; }

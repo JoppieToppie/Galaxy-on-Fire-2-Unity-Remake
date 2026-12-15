@@ -27,16 +27,22 @@ namespace GoF2Remake.Tests
     public class MultiplayerHandOverTests : PlayModeTest
     {
         string savedName;
+        bool hadName;
 
         [SetUp]
         public void LocalHostSettings()
         {
+            hadName = PlayerPrefs.HasKey("mp_name");
             savedName = PlayerPrefs.GetString("mp_name", "");
             PlayerPrefs.SetString("mp_name", "Tester");
         }
 
         [TearDown]
-        public void RestoreSettings() => PlayerPrefs.SetString("mp_name", savedName);
+        public void RestoreSettings()
+        {
+            if (hadName) PlayerPrefs.SetString("mp_name", savedName);
+            else PlayerPrefs.DeleteKey("mp_name");
+        }
 
         struct Before
         {
@@ -70,13 +76,26 @@ namespace GoF2Remake.Tests
             var outpost = traffic.SpawnShip(new SpawnSpec
             {
                 group = NpcGroup.Outpost, race = Standing.Pirate, ship = -1, position = at + new Vector3(30000f, 0f, 0f),
-                fixedObject = "station_pirates", collisionId = 1002, hitRadius = 7500f, hitpoints = 5000,
+                fixedObject = "station_pirates", collisionId = 1002, hitRadius = 7500f, hitpoints = 5000, siegeMember = true,
                 wreckPrefab = assets != null ? assets.outpostWreck : null, explosionScale = 8f, stationary = true, nameText = 441,
             });
             var myfft = traffic.SpawnShip(new SpawnSpec { group = NpcGroup.Local, race = Standing.Pirate, ship = 45, position = at + new Vector3(-20000f, 0f, 0f) });
             var freighter = traffic.SpawnShip(new SpawnSpec { group = NpcGroup.Freighter, race = 0, ship = 12, freighter = true, position = at + new Vector3(0f, 5000f, 20000f) });
             var doomed = traffic.SpawnShip(new SpawnSpec { group = NpcGroup.Local, race = 0, ship = 2, position = at + new Vector3(0f, -5000f, 10000f) });
             var stunned = traffic.SpawnShip(new SpawnSpec { group = NpcGroup.Local, race = 1, ship = 6, position = at + new Vector3(5000f, 0f, 10000f) });
+            // A jumper is authored dead, then relaunched by Traffic.UpdateOrbit. Its original spawn flag must not
+            // kill the living copy when another runner reconstructs it.
+            var revived = traffic.SpawnShip(new SpawnSpec { group = NpcGroup.Jumper, race = 0, ship = 33,
+                position = at + new Vector3(0f, 10000f, 10000f), startsDead = true });
+            Assert.IsTrue(revived.Gone, "the authored jumper waits for its launch");
+            revived.Revive(revived.transform.position);
+            Assert.IsFalse(revived.Gone, "the jumper is now flying");
+            // This check isolates migration from a random battle or a jumper leaving between snapshot and adoption.
+            foreach (var npc in traffic.Ships)
+            {
+                npc.shootingEnabled = false;
+                if (npc.Spec.group == NpcGroup.Jumper) npc.frozen = true;
+            }
             traffic.ConnectPlayers();
             var crate = Crate.Spawn(level.Player.transform.position + level.Player.transform.forward * 200f, new[] { new ItemStack(1, 5) }, 0, 0);
             yield return Run(3f);   // their proxies spawned (NetOrbit's scan) and their first status written
@@ -96,7 +115,11 @@ namespace GoF2Remake.Tests
                 before[p] = new Before { model = p.BoundShip.ModelPath, position = p.BoundShip.Model.position, hull = p.HullFraction, life = p.Life };
             float crateAge = crate.AgeMs;
             int livingBefore = traffic.Ships.Count(s => s != null && !s.Gone && s.Current == NpcShip.State.Fly && !string.IsNullOrEmpty(s.ModelPath));
+            var wreck = proxies.Single(p => p.BoundShip == freighter);
+            Assert.AreNotEqual(NetProxy.Flying, wreck.Life);
+            var outpostProxy = proxies.First(p => p.BoundShip == outpost);
             var stunnedProxy = proxies.First(p => p.BoundShip == stunned);
+            var revivedProxy = proxies.First(p => p.BoundShip == revived);
             var netCrate = Object.FindObjectsByType<NetCrate>().FirstOrDefault(c => c.IsSpawned);
             Assert.IsNotNull(netCrate, "the crate is shared");
             Assert.IsTrue(before.Values.Any(b => b.life == NetProxy.Dying || b.life == NetProxy.Dead), "a ship being destroyed");
@@ -119,11 +142,17 @@ namespace GoF2Remake.Tests
                 Assert.AreEqual(b.hull, p.HullFraction, 0.01f, $"{b.model}'s hull");
             }
             // The destroyed ones: kept as they are (a wreck stays, a dying ship finishes), never rebuilt alive.
-            foreach (var pair in before.Where(x => x.Value.life != NetProxy.Flying))
+            Assert.IsTrue(wreck != null && wreck.IsSpawned && wreck.Kept, "the freighter wreck remains spawned");
+            foreach (var pair in before.Where(x => x.Key != wreck && x.Value.life != NetProxy.Flying))
                 Assert.IsTrue(pair.Key == null || !pair.Key.IsSpawned || pair.Key.Kept, $"{pair.Value.model} kept as it was");
             int livingAfter = traffic.Ships.Count(s => s != null && !s.Gone && s.Current == NpcShip.State.Fly && !string.IsNullOrEmpty(s.ModelPath));
             Assert.AreEqual(livingBefore, livingAfter, "no ship more or less (the parts made again took the old proxies)");
+            Assert.IsTrue(outpostProxy.BoundShip.Spec.siegeMember, "the rebuilt outpost retains siege identity");
+            Assert.AreEqual(1, traffic.Ships.Count(s => s != null && !s.Gone && s.Spec.siegeMember), "only the original siege outpost survives");
             Assert.IsTrue(stunnedProxy.BoundShip != null && stunnedProxy.BoundShip.Hp.empDisabled, "still EMP-disabled");
+            Assert.IsTrue(revivedProxy.IsSpawned && revivedProxy.BoundShip != null && !revivedProxy.BoundShip.Gone,
+                "a relaunched jumper remains alive after adoption");
+            Assert.IsTrue(revived.Spec.startsDead, "adoption does not rewrite the original spawn plan");
             yield return Run(1f);   // the crate's takeover (NetCrate's update)
             Assert.IsTrue(netCrate.IsSpawned, "the crate is still there");
             Assert.IsTrue(crate != null && !crate.remote, "and is this game's own again");

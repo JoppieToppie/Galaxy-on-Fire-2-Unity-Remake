@@ -34,29 +34,34 @@ namespace GoF2Remake.World
             if (GoF2Remake.Data.VrFlags.Enabled) { VrCamera(cam); return; }
             if (View == StationView.Hangar)
             {
-                // ModStation::OnUpdate: each axis eases to a new target on the other side of the base when within 5 units.
-                var p = Vector3.zero;
-                for (int i = 0; i < 3; i++)
+                bool external = orbit != null && orbit.ExternalDocked && customHangar == null;
+                if (external && !Inspect.Shown) return;
+                if (!external)
                 {
-                    drift[i].Increase(dtMs);
-                    if (Mathf.Abs(drift[i].Value - drift[i].Target) < 5f) NextDriftLeg(i, drift[i].Value);
-                    p[i] = drift[i].Value;
+                    // ModStation::OnUpdate: each axis eases to a new target on the other side of the base when within 5 units.
+                    var p = Vector3.zero;
+                    for (int i = 0; i < 3; i++)
+                    {
+                        drift[i].Increase(dtMs);
+                        if (Mathf.Abs(drift[i].Value - drift[i].Target) < 5f) NextDriftLeg(i, drift[i].Value);
+                        p[i] = drift[i].Value;
+                    }
+                    if (customHangar != null)
+                    {
+                        // A custom hangar: its "camera" marker, drifting a few metres, looking at "camera_target" (else the pad).
+                        // EVERSPACE 2's dock: the CineCamera stays on its spring arm (no drift).
+                        var at = hangarRoot.TransformPoint(customHangar.camera) + (Es2Docked ? Vector3.zero : OrbitLayout.ToUnity(p));
+                        cam.SetPositionAndRotation(at, Quaternion.LookRotation(hangarRoot.TransformPoint(customHangar.cameraTarget) - at, hangarRoot.up));
+                        SetCustomLens(customHangar.def, StationTables.HangarFov, StationTables.HangarNear, StationTables.HangarFar, false);
+                    }
+                    else
+                    {
+                        var r = StationTables.HangarCameraRot[HangarIndex];
+                        cam.SetPositionAndRotation(shipPivot + OrbitLayout.ToUnity(p), CameraRotation(r.x, r.y, StationTables.HangarCameraRoll));
+                        SetLens(StationTables.HangarFov, StationTables.HangarNear, StationTables.HangarFar, false);
+                    }
+                    hangarView = HangarFlight.View.Of(mainCamera);   // the room's view, before the orbit below moves the camera
                 }
-                if (customHangar != null)
-                {
-                    // A custom hangar: its "camera" marker, drifting a few metres, looking at "camera_target" (else the pad).
-                    // EVERSPACE 2's dock: the CineCamera stays on its spring arm (no drift).
-                    var at = hangarRoot.TransformPoint(customHangar.camera) + (Es2Docked ? Vector3.zero : OrbitLayout.ToUnity(p));
-                    cam.SetPositionAndRotation(at, Quaternion.LookRotation(hangarRoot.TransformPoint(customHangar.cameraTarget) - at, hangarRoot.up));
-                    SetCustomLens(customHangar.def, StationTables.HangarFov, StationTables.HangarNear, StationTables.HangarFar, false);
-                }
-                else
-                {
-                    var r = StationTables.HangarCameraRot[HangarIndex];
-                    cam.SetPositionAndRotation(shipPivot + OrbitLayout.ToUnity(p), CameraRotation(r.x, r.y, StationTables.HangarCameraRoll));
-                    SetLens(StationTables.HangarFov, StationTables.HangarNear, StationTables.HangarFar, false);
-                }
-                hangarView = HangarFlight.View.Of(mainCamera);   // the room's view, before the orbit below moves the camera
                 // Remake: Inspect ship, from the hangar pose just set to the orbit around the ship (and back).
                 if (Inspect.Shown || Inspect.Active)
                 {

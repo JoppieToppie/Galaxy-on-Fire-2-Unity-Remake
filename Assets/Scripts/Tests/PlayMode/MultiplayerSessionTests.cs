@@ -18,10 +18,12 @@ namespace GoF2Remake.Tests
     public class MultiplayerSessionTests : PlayModeTest
     {
         string savedName;
+        bool hadName;
 
         [SetUp]
         public void LocalHostSettings()
         {
+            hadName = PlayerPrefs.HasKey("mp_name");
             savedName = PlayerPrefs.GetString("mp_name", "");
             PlayerPrefs.SetString("mp_name", "Tester");
         }
@@ -29,7 +31,8 @@ namespace GoF2Remake.Tests
         [TearDown]
         public void RestoreSettings()
         {
-            PlayerPrefs.SetString("mp_name", savedName);
+            if (hadName) PlayerPrefs.SetString("mp_name", savedName);
+            else PlayerPrefs.DeleteKey("mp_name");
         }
 
         [UnityTest]

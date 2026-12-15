@@ -51,7 +51,11 @@ namespace GoF2Remake.Data
         }
 
         /// <summary>LiveSplit's game time text ("h:mm:ss.ff").</summary>
-        public static string GameTime(double ms) => TimeSpan.FromMilliseconds(Math.Max(0, ms)).ToString(@"h\:mm\:ss\.ff", CultureInfo.InvariantCulture);
+        public static string GameTime(double ms)
+        {
+            var time = TimeSpan.FromMilliseconds(Math.Max(0, ms));
+            return ((long)time.TotalHours).ToString(CultureInfo.InvariantCulture) + time.ToString(@"\:mm\:ss\.ff", CultureInfo.InvariantCulture);
+        }
 
         /// <summary>Starts the connecting thread (the option's toggle, the first command).</summary>
         public static void Begin()

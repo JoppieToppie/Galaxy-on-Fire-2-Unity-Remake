@@ -82,13 +82,13 @@ namespace GoF2Remake.Modding
         {
             if (parsedRevision != ModManager.Revision)
             {
-                parsedRevision = ModManager.Revision;
                 defs.Clear();
                 foreach (var mod in ModManager.Active)
                 {
                     try { var d = Read(mod); if (d != null) defs.Add(d); }
                     catch (ModJsonException e) { Warn(mod, e.Message); }
                 }
+                parsedRevision = ModManager.Revision;
             }
             return defs;
         }
@@ -119,17 +119,28 @@ namespace GoF2Remake.Modding
             }
             if (string.IsNullOrEmpty(d.startStation)) throw new ModJsonException($"{File}: \"startStation\" is missing (where the game begins)");
             if (string.IsNullOrEmpty(d.startShip)) throw new ModJsonException($"{File}: \"startShip\" is missing (the ship the player begins with)");
+            string Reference(JToken value) => value?.Type == JTokenType.String || value?.Type == JTokenType.Integer
+                ? (string)value : throw new ModJsonException($"{File}: expected an id or number");
+            int Number(JToken value) => value?.Type == JTokenType.Integer && int.TryParse(value.ToString(), out int n)
+                ? n : throw new ModJsonException($"{File}: expected a whole number in range");
+            (string, int) Stack(JObject item) => (Reference(item["item"]), item["amount"] == null ? 1 : Number(item["amount"]));
+            foreach (string field in new[] { "equipment", "cargo", "standing" })
+                if (ModJson.Get(o, field) is JToken items && !(items is JArray)) throw new ModJsonException($"{File}: {field} must be a list");
             if (ModJson.Get(o, "medals") is JToken md)
             {
                 if (!(md is JArray ma)) throw new ModJsonException($"{File}: \"medals\" must be a list [0, \"champion\", \"mod_id:medal\"]");
-                d.medals = ma.Select(x => ((string)x)?.Trim()).Where(x => !string.IsNullOrEmpty(x))
+                d.medals = ma.Select(x => Reference(x).Trim()).Where(x => !string.IsNullOrEmpty(x))
                              .Select(x => int.TryParse(x, out _) || x.Contains(':') ? x : mod.Id + ":" + x).ToList();
             }
             if (ModJson.Get(o, "equipment") is JArray eq)
-                foreach (var t in eq) d.equipment.Add(t is JObject e ? ((string)e["item"], e["amount"] != null ? (int)e["amount"] : 1) : ((string)t, 1));
+                foreach (var t in eq) d.equipment.Add(t is JObject e ? Stack(e) : (Reference(t), 1));
             if (ModJson.Get(o, "cargo") is JArray ca)
-                foreach (var t in ca) if (t is JObject c) d.cargo.Add(((string)c["item"], c["amount"] != null ? (int)c["amount"] : 1));
-            if (ModJson.Get(o, "standing") is JArray st && st.Count == 2) d.standing = new[] { Mathf.Clamp((int)st[0], -100, 100), Mathf.Clamp((int)st[1], -100, 100) };
+                foreach (var t in ca) d.cargo.Add(t is JObject c ? Stack(c) : throw new ModJsonException($"{File}: expected a cargo entry"));
+            if (ModJson.Get(o, "standing") is JArray st)
+            {
+                if (st.Count != 2) throw new ModJsonException($"{File}: standing requires two numbers");
+                d.standing = new[] { Mathf.Clamp(Number(st[0]), -100, 100), Mathf.Clamp(Number(st[1]), -100, 100) };
+            }
             if (ModJson.Get(o, "raceStanding") is JToken fs)
             {
                 // Remake: the start toward mods' races (resolved when the game starts: the mod races are numbered then)
@@ -146,7 +157,7 @@ namespace GoF2Remake.Modding
                 {
                     int race = RaceOf(prop.Name);
                     if (race < 0) { Warn(mod, $"{File}: trafficShips: unknown race \"{prop.Name}\" (terran, vossk, nivelian, midorian, pirate)"); continue; }
-                    d.trafficShips[race] = prop.Value is JArray arr ? arr.Select(x => (string)x).Where(x => !string.IsNullOrEmpty(x)).ToList() : new List<string>();
+                    d.trafficShips[race] = prop.Value is JArray arr ? arr.Select(Reference).Where(x => !string.IsNullOrEmpty(x)).ToList() : throw new ModJsonException($"{File}: expected a list of traffic ships");
                 }
             return d;
         }
@@ -206,9 +217,10 @@ namespace GoF2Remake.Modding
         }
 
         /// <summary>The system exists for this game (always, unless the campaign keeps only its own galaxy).</summary>
-        public static bool SystemAllowed(int system)
+        public static bool SystemAllowed(int system) => SystemAllowed(Current, system);
+
+        static bool SystemAllowed(Def c, int system)
         {
-            var c = Current;
             if (c == null || !c.modGalaxy) return true;
             var owner = ModWorld.SystemOwner(system);
             return owner != null && Allowed(c).Contains(owner.Id);
@@ -272,6 +284,9 @@ namespace GoF2Remake.Modding
             error = null;
             if (!ModWorld.TryResolveStation(c.startStation, out int station) || db.Stations.Find(s => s.index == station) == null)
             { error = $"{c.Name}: startStation \"{c.startStation}\" is no station"; return null; }
+            int system = db.Stations.Find(s => s.index == station).system;
+            if (c.modGalaxy && (system < 0 || !SystemAllowed(c, system)))
+            { error = $"{c.Name}: startStation is outside the campaign galaxy"; return null; }
             if (!ModContent.TryResolveShip(c.startShip, out int ship) || db.Ship(ship) == null)
             { error = $"{c.Name}: startShip \"{c.startShip}\" is no ship"; return null; }
             Session.ModCampaign = c.Id;

@@ -217,12 +217,16 @@ namespace GoF2Remake.World
 
         /// <summary>Player 'id' is parked here, landing or about to land.</summary>
         public bool HasGuest(long id) => parked.Exists(p => p.guest == id) || (flying != null && flying.guest == id && flight.arriving)
-                                         || orders.Exists(o => o.id == id && o.arrive);
+                                         || orders.Exists(o => !o.npc && o.id == id && o.arrive);
 
         /// <summary>Player 'id' docked here with ship 'ship': flies in ('fly', the flights on), else parked at once.</summary>
         public void GuestArrives(long id, int ship, bool fly)
         {
-            if (HasGuest(id)) return;
+            if (HasGuest(id))
+            {
+                orders.RemoveAll(o => !o.npc && o.id == id && !o.arrive);
+                return;
+            }
             if (fly && flights) orders.Add(new GuestOrder { id = id, ship = ship, arrive = true });
             else ParkGuest(id, ship);
         }
@@ -230,8 +234,8 @@ namespace GoF2Remake.World
         /// <summary>Player 'id' left: takes off ('fly', the flights on; after landing if it is still coming in), else gone at once.</summary>
         public void GuestLeaves(long id, bool fly)
         {
-            if (orders.RemoveAll(o => o.id == id && o.arrive) > 0) return;   // never landed
-            if (orders.Exists(o => o.id == id) || (flying != null && flying.guest == id && !flight.arriving)) return;   // leaving already
+            if (orders.RemoveAll(o => !o.npc && o.id == id && o.arrive) > 0) return;   // never landed
+            if (orders.Exists(o => !o.npc && o.id == id) || (flying != null && flying.guest == id && !flight.arriving)) return;   // leaving already
             fly &= flights;
             if (flying != null && flying.guest == id)
             {

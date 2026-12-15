@@ -14,6 +14,9 @@ namespace GoF2Remake.Data
     public static class CargoSpoof
     {
         /// <summary>ItemStats "cargoSpoof": the chance in percent that a customs scan reads the cover load.</summary>
+        public const int PenetrationAttr = 205;
+        // -1 is an empty manifest, encoded the same way as an empty hold.
+        static readonly int[] CoverGoods = { 97, 98, 105, 118, 120, 125, -1 };
         public const int ChanceAttr = 149;   // (146-148 are the repair bots and shield injectors)
 
         /// <summary>What a fooled scan reads: Basic Food, the whole hold's tonnage of it.</summary>
@@ -50,7 +53,7 @@ namespace GoF2Remake.Data
         public static ItemStack Shown(IReadOnlyList<ItemStack> hold, int chance) => Unpack(ShownPacked(hold, chance));
 
         /// <summary>Shown as Pack gives it, without allocating (NetPlayer checks it every frame).</summary>
-        public static long ShownPacked(IReadOnlyList<ItemStack> hold, int chance)
+        public static long ShownPacked(IReadOnlyList<ItemStack> hold, int chance, int? coverSeed = null)
         {
             if (hold == null) return 0;
             int tons = 0;
@@ -63,7 +66,36 @@ namespace GoF2Remake.Data
                 tons += c.amount;
             }
             if (first == null) return 0;
-            return chance > 0 ? Pack(CoverGood, tons) : Pack(first.item, first.amount);
+            int cover = coverSeed.HasValue ? CoverGoods[(int)((uint)coverSeed.Value % CoverGoods.Length)] : CoverGood;
+            if (chance <= 0) return Pack(first.item, first.amount);
+            return cover < 0 ? 0 : Pack(cover, tons);
+        }
+
+        /// <summary>The highest unit-value cargo entry. Equal prices retain the hold's order.</summary>
+        public static ItemStack HighestValue(Database db, IReadOnlyList<ItemStack> hold)
+        {
+            if (db == null || hold == null) return null;
+            ItemStack best = null;
+            int bestPrice = -1;
+            foreach (var stack in hold)
+            {
+                if (stack == null || stack.amount <= 0) continue;
+                var item = db.Item(stack.item);
+                if (item == null) continue;
+                int price = AgentGenerator.SinglePrice(item);
+                if (price <= bestPrice) continue;
+                best = stack;
+                bestPrice = price;
+            }
+            return best;
+        }
+
+        public static int PenetrationOf(ItemData scanner)
+        {
+            if (scanner == null || scanner.Attr(31) <= 0) return 0;
+            string key = Modding.ModContent.ItemKey(scanner.index) ?? scanner.index.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            return Modding.ModContent.RemakeFeatureValue("cargoSpoofScanner:" + key,
+                System.Math.Clamp(scanner.Attr(PenetrationAttr), 0, 100));
         }
 
         /// <summary>A shop in a system of this security (0 Dangerous .. 3 Secure, GalaxyMap.SecurityOf) may stock a spoofer.</summary>

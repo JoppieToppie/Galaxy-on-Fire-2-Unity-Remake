@@ -121,7 +121,8 @@ namespace GoF2Remake.Tests
             long credits = Session.Credits;
             host.Target.Damage(1e9f);
             yield return WaitFor(() => !Freelance.Active, 30f, "the failure");
-            Assert.AreEqual(2, dialogs.Count);
+            Assert.AreEqual(2, dialogs.Count, "the briefing and the failure");
+            StringAssert.EndsWith("\n\n" + Localization.Get(392), dialogs[1], "the failure dialog");
             Assert.AreEqual(credits, Session.Credits, "nothing paid");
         }
 

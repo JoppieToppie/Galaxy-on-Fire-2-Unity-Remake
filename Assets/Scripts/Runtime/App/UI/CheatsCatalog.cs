@@ -233,6 +233,7 @@ namespace GoF2Remake.UI
                     for (int i = 0; i < items.Count; i++)
                     {
                         int index = i;
+                        string cellKey = key(items[i]);
                         var cell = new UIE.VisualElement();
                         cell.AddToClassList("debug-item-cell");
                         var image = new UIE.VisualElement { pickingMode = UIE.PickingMode.Ignore };
@@ -255,6 +256,8 @@ namespace GoF2Remake.UI
                         cell.RegisterCallback<UIE.PointerUpEvent>(e =>
                         {
                             if ((((UnityEngine.Vector2)e.position) - down).sqrMagnitude > 12f * 12f) return;
+                            var latest = current();
+                            if (index >= latest.Count || key(latest[index]) != cellKey) return;
                             setPick(index);
                             if (box.parent != null) UIE.UQueryExtensions.Q<ChoiceRow>(box.parent)?.SetWithoutNotify(Names(), index);
                         });
@@ -538,7 +541,7 @@ namespace GoF2Remake.UI
                 Choice("debugRandomEvent", () => X("debugRandomEventPick", "Random event"), false,
                     () => Array.ConvertAll(RandomEvents.All, k => RandomEvents.Title(k)), () => randomEventPick, i => randomEventPick = i),
                 Button("debugSpawnRandomEvent", () => X("debugSpawnRandomEvent", "Spawn random event"), () =>
-                    notify?.Invoke(World.DebugSpawner.SpawnRandomEvent(level, randomEventPick + 1))),
+                    notify?.Invoke(World.DebugSpawner.SpawnRandomEvent(level, RandomEvents.DebugId(randomEventPick)))),
                 // Remake mods: the mods' own NPC ship types (npcships.json), whatever their spawn rules.
                 Choice("debugNpcType", () => X("debugNpcType", "Mod NPC ship"), false,
                     () =>

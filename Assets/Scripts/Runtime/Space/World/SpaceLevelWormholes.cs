@@ -217,12 +217,107 @@ namespace GoF2Remake.World
             MovePlayer(position, rotation);
             return true;
         }
+        /// <summary>The server has committed destruction. Keep the hull as reclaimable scenery,
+        /// but remove its navigation and travel functionality; later reclamation may rebuild it.</summary>
+        bool playerJumpgateWreck, playerJumpgateExplosionPlayed, playerJumpgatePermanentlyDestroyed;
+        long playerJumpgateEmpUntilUtc;
+
+        public bool PlayerJumpgateEmpDisabled =>
+            playerJumpgateEmpUntilUtc > System.DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+
+        public void OnPlayerJumpgateEmpShutdown(long untilUtc)
+        {
+            if (Layout == null || Jumpgate == null) return;
+            playerJumpgateEmpUntilUtc = System.Math.Max(playerJumpgateEmpUntilUtc, untilUtc);
+            // Keep the visual model, physical obstacle, and targeting marker intact.
+            // SystemJump.GateBlocked refuses interactions until the server's deadline.
+        }
+
+        public void OnPlayerJumpgateDestroyed(bool permanent = false)
+        {
+            if (permanent) playerJumpgateExplosionPlayed = false;
+            SetPlayerJumpgateWreck(true);
+            if (permanent && Jumpgate != null)
+            {
+                // A rebuilt gate's second destruction ends the lifecycle. Scrap is recoverable,
+                // but permanent destruction leaves no obstructing gate model in the orbit.
+                Destroy(Jumpgate);
+                Jumpgate = null;
+                if (Layout != null) Layout.hasJumpgate = false;
+                playerJumpgateWreck = false;
+                playerJumpgatePermanentlyDestroyed = true;
+            }
+        }
+
+        /// <summary>Also used when entering an orbit that already contains a persisted scrap hull.
+        /// Only a fresh server destruction event plays the explosion.</summary>
+        void SetPlayerJumpgateWreck(bool explode)
+        {
+            if (Jumpgate == null || Layout == null || Navigation == null) return;
+            if (explode && !playerJumpgateExplosionPlayed)
+            {
+                Explosion.Spawn(Jumpgate.transform.position, 7f);
+                playerJumpgateExplosionPlayed = true;
+            }
+            if (playerJumpgateWreck) return;
+            playerJumpgateWreck = true;
+            Navigation.SetAutopilot(null);
+            Navigation.Targets.RemoveAll(t => t.kind == Navigation.Kind.Jumpgate);
+            SystemJump?.SetJumpgate(null);
+            if (Traffic != null) Traffic.Gate = null;
+            // The first destruction leaves visible collidable scrap until reclamation.
+        }
+
+        /// <summary>Reconstruction is confirmed by the persistent server, not inferred from
+        /// a client's potentially stale station registry snapshot.</summary>
+        public void OnPlayerJumpgateRestored(Vector3 gatePosition, int modelPreset, string modelReference)
+        {
+            if (Layout == null || Navigation == null || SystemJump == null) return;
+            Layout.jumpgate = gatePosition;
+            Layout.ConfirmedPlayerGatePreset = modelPreset;
+            Layout.ConfirmedPlayerGateReference = modelReference;
+            playerJumpgateWreck = false;
+            playerJumpgatePermanentlyDestroyed = false;
+            playerJumpgateExplosionPlayed = false;
+            if (Jumpgate != null)
+            {
+                Jumpgate.SetActive(false);
+                Destroy(Jumpgate);
+                Jumpgate = null;
+            }
+            Layout.hasJumpgate = true;
+            UpdatePlayerJumpgate(true);
+        }
+
+        /// <summary>
+        /// A timed player-built gate can finish while its orbit is already loaded. Materialize the same gate model,
+        /// collision and navigation landmark that a fresh orbit load would create.
+        /// </summary>
+        void UpdatePlayerJumpgate(bool serverConfirmed = false)
+        {
+            if (Layout == null || Navigation == null || SystemJump == null ||
+                playerJumpgateWreck || playerJumpgatePermanentlyDestroyed ||
+                (!serverConfirmed && GameHooks.HasPlayerJumpgate?.Invoke(Layout.stationIndex) != true)) return;
+            if (Jumpgate != null) return;
+            var refreshed = serverConfirmed ? Layout : OrbitLayout.Build(db, Layout.stationIndex);
+            if (refreshed == null || !refreshed.hasJumpgate) return;
+            Layout.hasJumpgate = true;
+            Layout.jumpgate = refreshed.jumpgate;
+            Jumpgate = OrbitBuilder.SpawnJumpgate(db, Layout, forcePlayerGate: serverConfirmed);
+            if (Jumpgate == null) return;
+            OrbitBuilder.AddObstacles(Layout, null, Jumpgate);
+            HullCollision.Attach(Jumpgate, null, Jumpgate.GetComponent<Obstacle>(), forceExact: true);
+            Navigation.AddPlayerJumpgateTarget();
+            SystemJump.SetJumpgate(Jumpgate);
+            if (Traffic != null) Traffic.Gate = Jumpgate;
+        }
+
         /// <summary>The station's volumes (collision.json) and the visible jumpgate's sphere (see Obstacle).</summary>
         void AddObstacles()
         {
             OrbitBuilder.AddObstacles(Layout, Station, Jumpgate);
             // Remake: the player slides along their real shapes (HullCollision); shots pass them as in the original.
-            if (Station != null) HullCollision.Attach(Station, null, Station.GetComponent<Obstacle>());
+            if (Station != null) AttachStationHull();
             if (Jumpgate != null) HullCollision.Attach(Jumpgate, null, Jumpgate.GetComponent<Obstacle>());
             // Remake mods: a station of its own model sizes the dock range and the launch point.
             var own = Modding.ModWorld.ModelOf(Layout.stationIndex);
@@ -254,14 +349,14 @@ namespace GoF2Remake.World
         /// the new model, its flight stats, the chase camera's distance and the model-bound parts (exhaust particles, cloak,
         /// mounted turret) rebuilt; the old hull's turrets go, the new one's come (the capital ships, ships 45 / 51).
         /// Session.ShipIndex and PlayerHull's pick are set first (the model is PlayerHull.Assembly).</summary>
-        public void SwapPlayerShip(int shipIndex)
+        public bool SwapPlayerShip(int shipIndex)
         {
             var ctrl = Player;
-            if (ctrl == null) return;
+            if (ctrl == null) return false;
             int before = Session.ShipIndex;
             Session.ShipIndex = shipIndex;
             var prefab = AssembledObject.LoadPrefab(PlayerHull.Assembly(db, shipIndex));
-            if (prefab == null) { Session.ShipIndex = before; return; }
+            if (prefab == null) { Session.ShipIndex = before; return false; }
             FreeLook?.SetMinOrbitDistance(Modding.ModShipView.MinOrbit(db.Ship(shipIndex)));
             FreeLook?.SetDefaultOrbitDistance(Modding.ModShipView.OrbitDistance(db.Ship(shipIndex)));
             Hangar.SyncBuiltIn(db);   // the new hull's built-in items, the old one's gone
@@ -276,7 +371,7 @@ namespace GoF2Remake.World
             // Remake mods: the exhaust style of the ship's build (ModExhausts; before the exhaust particles, which it replaces).
             if (PlayerHull.OwnEngines(db)) Modding.ModExhausts.Apply(db, shipIndex, model, Modding.ModShipKits.PlayerBuild(shipIndex));
             ctrl.visualModel = model.transform;
-            if (Health != null) HullCollision.Attach(model, Health.Target, null, HullCollision.FlyableShip(shipIndex));
+            if (Health != null) HullCollision.AttachShip(model, Health.Target, null, HullCollision.FlyableShip(shipIndex), shipIndex, PlayerTurret.TurretItems(Database.Shared, Session.Equipment));
 
             var ship = db.Ship(shipIndex);
             var equipment = new System.Collections.Generic.List<ItemData>();
@@ -307,6 +402,7 @@ namespace GoF2Remake.World
             hardpoints = Modding.ModHardpoints.AttachWeapons(db, shipIndex, Session.Equipment, ctrl.visualModel);
 
             PlayerHull.AttachTurrets(this);
+            return true;
         }
         void SpawnPlayer()
         {
@@ -315,17 +411,30 @@ namespace GoF2Remake.World
             var root = new GameObject($"Player ({ship?.name})");
             if (Session.ArrivedByTravel)
             {
-                Layout.ArrivalPose(Session.PreviousStationIndex, out var arrival, out var facing);
+                // Remake, experimental (HyperJump): the seamless planet jump flies straight at the planet and stops before the
+                // station facing it, as a cruise to it does (the user: the planet ahead the whole way, not beside at the end).
+                Vector3 arrival;
+                Quaternion facing;
+                if (hyperArrival)
+                {
+                    Layout.PlanetArrivalPose(Session.PreviousStationIndex, out arrival, out facing);
+                    if (HyperJump.ArrivalFacing is Quaternion turned) facing = turned;   // (the planet ahead as the jump left it)
+                    // Multiplayer: players jumping to the planet together stop side by side, 80 m apart by client id (the launch's slots)
+                    if (NetSession.Active) arrival += facing * Vector3.right * (((int)(NetSession.LocalId % 8) - 3) * 80f);
+                }
+                else Layout.ArrivalPose(Session.PreviousStationIndex, out arrival, out facing);
                 root.transform.SetPositionAndRotation(arrival, facing);
             }
             else if (launchFromMobile >= 0 && Mobiles.Find(m => m.Station == launchFromMobile) is MobileStation from)
             {
                 var pose = from.LaunchPose();   // remake mods: out beside the mobile station, along its course
+                // Mobile launches start on the right hull edge. Shift the slot range outward to 0..560 m.
+                if (NetSession.Active) pose.position += pose.rotation * Vector3.right * (3 * 80f);
                 root.transform.SetPositionAndRotation(pose.position, pose.rotation);
             }
             else
                 root.transform.SetPositionAndRotation(
-                    OrbitScale.ToUnity(UndockPoint),
+                    OrbitScale.ToUnity(UndockPoint) + SpaceHooks.StationPosition(Layout.stationIndex),
                     OrbitLayout.RotationToUnity(new Vector3(0f, (Random.value < 0.5f ? 1 : -1) * OrbitLayout.UndockYaw / 65536f * 2f * Mathf.PI, 0f)));
             // Modified: at Luur the station is turned -45 deg (OrbitBuilder.SpawnStation), and the undock point with it, about the
             // station (a player's request): out of its hangar, in front of it as at any other station. Arrivals stay as they were.
@@ -338,7 +447,11 @@ namespace GoF2Remake.World
             else if (NetSession.Active) root.transform.position += root.transform.right * (((int)(NetSession.LocalId % 8) - 3) * 80f);
             // Multiplayer: answering a squadmate's distress call, next to them (NetDistress).
             if (GoF2Remake.Data.NetSession.Active && Session.ArrivedByTravel && SpaceHooks.DistressArrival != null && SpaceHooks.DistressArrival(Layout.stationIndex, out var near, out var nearFacing))
-                root.transform.SetPositionAndRotation(near, nearFacing);
+            {
+                // (the seamless planet jump stops there, still facing the planet it flew at: nothing on the screen turns)
+                if (hyperArrival) root.transform.position = near;
+                else root.transform.SetPositionAndRotation(near, nearFacing);
+            }
             // LevelScript::LevelScript 0x160380: at Coromesk (103) from campaign 0x55 on (or at 0x87), outside the Void, every
             // start is at (70000, 0, 100000) facing the station (the mining plant stands at the origin from then on).
             int cm = Session.CampaignMission;
@@ -369,7 +482,8 @@ namespace GoF2Remake.World
             // of the station, the gate and the asteroids, facing the station. With "arrivalFx" the drive's jump (failed or not)
             // ends with the 2D hyper_drive fx bringing the ship in (BeginDriveArrival).
             var jumpDriveSpec = (Session.DriveArrival || Session.DriveFailArrival) && Session.ArrivedByTravel && !Layout.interstellar && !warpArrival
-                ? Modding.ModJumpFx.ActiveDrive() : null;
+                ? (Session.DriveArrivalSpec ?? Modding.ModJumpFx.ActiveDrive()) : null;
+            Session.DriveArrivalSpec = null;
             bool driveFailed = jumpDriveSpec != null && Session.DriveFailArrival;
             bool driveArrival = jumpDriveSpec != null && jumpDriveSpec.arrivalFx;
             Session.DriveArrival = Session.DriveFailArrival = false;
@@ -471,9 +585,10 @@ namespace GoF2Remake.World
             // ChallengeOrbit's MovePlayer places it again around the round's start.
             challengeFlyIn = SupernovaChallenge.Active && !GoF2Remake.Data.NetSession.Active && GoF2Remake.World.SpaceHooks.Arena == null;
             if (challengeFlyIn) Session.ArrivedByTravel = true;
-            if (warpArrival) { launchTravel = true; Session.LaunchedFromStation = Session.ArrivedByTravel = false; }
+            if (warpArrival || hyperArrival) { launchTravel = true; Session.LaunchedFromStation = Session.ArrivedByTravel = false; }
             else if (Session.LaunchedFromStation || Session.ArrivedByTravel) StartLaunchCamera();
-            if (driveArrival) BeginDriveArrival(driveFailed);
+            if (driveArrival || jumpDriveSpec?.arrivalCamera?.HasCamera == true || (jumpDriveSpec?.arrivalCamera?.MinimumDuration ?? 0f) > 0f)
+                BeginDriveArrival(driveFailed, jumpDriveSpec, driveArrival);
         }
 
         // Modified: a mod drive's arrival (ModJumpFx "arrivalFx"; IntroCutscenes' time jump end, steps 10 / 11): sound 159, the
@@ -482,6 +597,7 @@ namespace GoF2Remake.World
         const float DriveFailMinUnits = 60000f, DriveShowMs = 2500f;
         float driveArrivalMs = -1f, driveArrivalLength;
         bool driveHolding;
+        Modding.ModJumpFx.Cinematic arrivalCinematic;
         GameObject driveFx;
         readonly System.Collections.Generic.List<Material> driveFxMaterials = new System.Collections.Generic.List<Material>();
         /// <summary>A mod drive's arrival fx is still running (the ship invulnerable, the arrival camera waiting).</summary>
@@ -516,10 +632,17 @@ namespace GoF2Remake.World
             return true;
         }
 
-        void BeginDriveArrival(bool failed)
+        void BeginDriveArrival(bool failed, Modding.ModJumpFx.Spec drive, bool withFx)
         {
             driveArrivalMs = 0f;
             driveArrivalLength = 3000f;
+            arrivalCinematic = drive?.arrivalCamera;
+            if (!withFx)
+            {
+                driveArrivalLength = Mathf.Max(DriveShowMs, arrivalCinematic.MinimumDuration);
+                driveHolding = false;
+                return;
+            }
             driveHolding = true;
             Player.externalControl = true;
             Player.ExternalSpeedMetersPerSecond = 0f;
@@ -530,7 +653,6 @@ namespace GoF2Remake.World
             driveFx = Instantiate(assets.hyperDrive, Player.transform.position, mainCamera.transform.rotation * Quaternion.Euler(0f, 180f, 0f));
             // The mounted mod drive's own texture: its "texture", or "failTexture" after a failure (the game's own, purple,
             // when it names none); copies of the fx's materials before PartAnimation copies them for the fades.
-            var drive = Modding.ModJumpFx.ActiveDrive();
             string path = drive == null ? null : failed ? drive.failTexture : drive.texture;
             var tex = string.IsNullOrEmpty(path) ? null : Modding.ModMaterials.Texture(drive.mod, path, false);
             if (tex != null) tex.wrapMode = TextureWrapMode.Repeat;   // the hyper_drive meshes map past 0..1 (AssetImport.FxRepeats)
@@ -552,6 +674,17 @@ namespace GoF2Remake.World
         {
             if (driveArrivalMs < 0f) return;
             driveArrivalMs += Time.deltaTime * 1000f;
+            if (arrivalCinematic?.HasCamera == true && mainCamera != null && launchCameraMs > 0f && Settings.LaunchCamera && !chase.scriptCamera)
+            {
+                var frame = Player.transform;
+                var offset = arrivalCinematic.Position(driveArrivalMs, new Vector3(1000f, 500f, 7000f));
+                mainCamera.transform.position = frame.TransformPoint(offset * M);
+                var aim = frame.TransformPoint((arrivalCinematic.lookOffset ?? Vector3.zero) * M);
+                var direction = aim - mainCamera.transform.position;
+                if (arrivalCinematic.rotation.HasValue) mainCamera.transform.rotation = frame.rotation * Quaternion.Euler(arrivalCinematic.rotation.Value);
+                else if (direction.sqrMagnitude > 1e-6f) mainCamera.transform.rotation = Quaternion.LookRotation(direction, frame.up);
+                if (arrivalCinematic.fov.HasValue) mainCamera.fieldOfView = Aspect.VerticalFov(arrivalCinematic.fov.Value, mainCamera.aspect);
+            }
             if (driveFx != null) driveFx.transform.rotation = mainCamera.transform.rotation * Quaternion.Euler(0f, 180f, 0f);   // +z at the viewer
             if (driveHolding && driveArrivalMs >= DriveShowMs)
             {
@@ -559,12 +692,13 @@ namespace GoF2Remake.World
                 if (Player.visualModel != null) Player.visualModel.gameObject.SetActive(true);
                 Player.externalControl = false;
             }
-            if (driveArrivalMs < Mathf.Max(driveArrivalLength, DriveShowMs)) return;
+            if (driveArrivalMs < Mathf.Max(Mathf.Max(driveArrivalLength, DriveShowMs), arrivalCinematic?.MinimumDuration ?? 0f)) return;
             if (driveFx != null) Destroy(driveFx);
             driveFx = null;
             foreach (var m in driveFxMaterials) if (m != null) Destroy(m);
             driveFxMaterials.Clear();
             driveArrivalMs = -1f;
+            arrivalCinematic = null;
         }
         /// <summary>Level::init with initStreamOutPosition (space_level_setup.md 4): into the gate orbit at the hidden gate
         /// (landmark 2); else 4 x the planet billboard (-20000 * dir) of the station the player came from, or (0, 0, 100000)
@@ -627,7 +761,7 @@ namespace GoF2Remake.World
             if (chase.scriptCamera) return;   // a level script's cutscene camera owns it (its Release brings the chase back)
             chase.enabled = true;   // eases from here to the chase position
             if (skipped) chase.Snap();
-            if (Session.ProgrammedStation >= 0 && !Session.InstantJump) Navigation?.ContinueToProgrammedStation();
+            if (Session.ProgrammedStation >= 0 && !Session.InstantJump && !Session.SlipstreamDeparture) Navigation?.ContinueToProgrammedStation();
         }
         /// <summary>A level that opens on its own cutscene (LevelScript ctor, index 78 / 81): no launch / arrival camera.</summary>
         public void EndStartSequence()

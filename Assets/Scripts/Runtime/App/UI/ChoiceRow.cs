@@ -81,6 +81,8 @@ namespace GoF2Remake.UI
         {
             texts ??= Array.Empty<string>();
             bool rebuild = segments != null && segments.childCount != texts.Length;
+            if (dropdown != null && ChoicePopup.IsOpenFor(dropdown) && !System.Linq.Enumerable.SequenceEqual(choices, texts))
+                ChoicePopup.Close();
             choices = texts;
             index = texts.Length == 0 ? 0 : Math.Clamp(current, -1, texts.Length - 1);
             if (rebuild)

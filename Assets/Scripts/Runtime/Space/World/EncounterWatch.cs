@@ -26,8 +26,9 @@ namespace GoF2Remake.World
         int pay, wavesLeft, waveSize;
         bool loot;
         Vector3 centreGame;
+        bool hasCentre;
 
-        public static EncounterWatch Start(SpaceLevel level, List<NpcShip> ships, int pay, bool loot, int waves = 1, int waveSize = 0, Vector3 centre = default)
+        public static EncounterWatch Start(SpaceLevel level, List<NpcShip> ships, int pay, bool loot, int waves = 1, int waveSize = 0, Vector3? centre = null)
         {
             if (level == null) return null;
             var w = new GameObject("Encounter watch").AddComponent<EncounterWatch>();
@@ -37,7 +38,8 @@ namespace GoF2Remake.World
             w.loot = loot;
             w.wavesLeft = Mathf.Max(1, waves) - 1;
             w.waveSize = waveSize;
-            w.centreGame = centre;
+            w.hasCentre = centre.HasValue;
+            w.centreGame = centre.GetValueOrDefault();
             return w;
         }
 
@@ -54,7 +56,7 @@ namespace GoF2Remake.World
             if (ships.Count > 0)
             {
                 var c = ships[0] != null ? ships[0].transform.position : level.Player.transform.position;
-                if (centreGame != default) c = OrbitScale.ToUnity(centreGame);   // (OrbitScale: the original's coordinates, mapped)
+                if (hasCentre) c = OrbitScale.ToUnity(centreGame);   // (OrbitScale: the original's coordinates, mapped)
                 if ((level.Player.transform.position - c).sqrMagnitude > LeaveM * LeaveM) { Destroy(gameObject); return; }
             }
             if (AnyLeft(ships)) return;

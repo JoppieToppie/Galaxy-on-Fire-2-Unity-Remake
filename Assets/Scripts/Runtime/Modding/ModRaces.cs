@@ -46,9 +46,9 @@ namespace GoF2Remake.Modding
             public string where, localId, key, icon, gun, visitor;
             public Dictionary<string, string> name, description;
             public Color color = Color.white;
-            public int look, start, race = -1, gunItem = -1;
+            public int look, start, race = -1, gunItem = -1, civilianSpecies = -1;
             public float visitorScale = 1f;
-            public bool hostile, diplomats = true;
+            public bool hostile, diplomats = true, showReputation = true;
             /// <summary>"relations" as written (race references -> -1 / 0 / 1); resolved in Relations.</summary>
             public Dictionary<string, int> relationRefs = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             /// <summary>Resolved: race number -> -1 / 0 / 1.</summary>
@@ -56,7 +56,7 @@ namespace GoF2Remake.Modding
         }
 
         static readonly HashSet<string> Fields = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-            { "id", "name", "description", "icon", "color", "look", "standing", "hostile", "diplomats", "relations", "gun", "visitor", "visitorScale" };
+            { "id", "name", "description", "icon", "color", "look", "standing", "hostile", "diplomats", "relations", "gun", "visitor", "visitorScale", "showReputation", "civilianSpecies" };
 
         static int mappedRevision = -1;
         static readonly Dictionary<string, Def> byKey = new Dictionary<string, Def>(StringComparer.Ordinal);
@@ -69,6 +69,7 @@ namespace GoF2Remake.Modding
             mappedRevision = -1; byKey.Clear(); byRace.Clear(); missing.Clear();
             foreach (var e in emblems.Values) Gone(e.tex);
             emblems.Clear();
+            sweptRevision = -1;
         }
 
         // ---- parsing (ModContent.Parse) --------------------------------------------------------------------------------
@@ -102,6 +103,9 @@ namespace GoF2Remake.Modding
                 if (ModJson.Get(o, "color") is JToken c)
                 {
                     if (!(c is JArray a) || a.Count != 3) throw new ModJsonException($"{where}: \"color\" must be [r, g, b] (0..1)");
+                    foreach (var value in a)
+                        if ((value.Type != JTokenType.Float && value.Type != JTokenType.Integer) || !float.IsFinite((float)value))
+                            throw new ModJsonException($"{where}: color needs three finite numbers");
                     d.color = new Color(Mathf.Clamp01((float)a[0]), Mathf.Clamp01((float)a[1]), Mathf.Clamp01((float)a[2]));
                 }
                 d.look = ModJson.Has(o, "look") ? GameRace(ModJson.Get(o, "look")) : 0;
@@ -110,11 +114,16 @@ namespace GoF2Remake.Modding
                 d.start = Mathf.Clamp(ModJson.Int(o, "standing", 0, File), -100, 100);
                 d.hostile = ModJson.Bool(o, "hostile", false, File);
                 d.diplomats = ModJson.Bool(o, "diplomats", !d.hostile, File);
+                d.showReputation = ModJson.Bool(o, "showReputation", true, File);
+                d.civilianSpecies = ModJson.Int(o, "civilianSpecies", -1, File);
+                if (d.civilianSpecies < -1 || d.civilianSpecies > 7)
+                    throw new ModJsonException($"{where}: civilianSpecies must be -1 or a stock species ID 0–7.");
                 if (ModJson.Get(o, "relations") is JToken rel)
                 {
                     if (!(rel is JObject ro)) throw new ModJsonException($"{where}: \"relations\" must be {{ \"race\": \"friend\" | \"neutral\" | \"enemy\" }}");
                     foreach (var p in ro.Properties())
                     {
+                        if (p.Value.Type != JTokenType.String) throw new ModJsonException($"{where}: relation must be a string");
                         int v = ((string)p.Value ?? "").Trim().ToLowerInvariant() switch { "friend" => Friend, "neutral" => Neutral, "enemy" => Enemy, _ => 2 };
                         if (v == 2) throw new ModJsonException($"{ModJson.Where(p, File)}: a relation is \"friend\", \"neutral\" or \"enemy\"");
                         d.relationRefs[p.Name] = v;
@@ -129,13 +138,14 @@ namespace GoF2Remake.Modding
         public static int GameRace(JToken t)
         {
             if (t == null) return -1;
-            if (t.Type == JTokenType.Integer) { int v = (int)t; return v >= 0 && v <= 10 ? v : -1; }
-            return GameRaceWord((string)t);
+            if (t.Type == JTokenType.Integer) return int.TryParse(t.ToString(), out int v) && v >= 0 && v <= 10 ? v : -1;
+            return t.Type == JTokenType.String ? GameRaceWord((string)t) : -1;
         }
 
         public static int GameRaceWord(string w) => (w ?? "").Trim().ToLowerInvariant() switch
         {
             "terran" or "terrans" => 0, "vossk" => 1, "nivelian" or "nivelians" => 2, "midorian" or "midorians" => 3,
+            "octopod" or "multipod" => 4, "cyborg" => 5, "bobolian" or "bobolan" => 6, "grey" or "gray" => 7,
             "pirate" or "pirates" => 8, "void" => 9, "specter" or "specters" => 10, _ => -1,
         };
 
@@ -145,6 +155,7 @@ namespace GoF2Remake.Modding
         {
             if (mappedRevision == ModManager.Revision) return;
             mappedRevision = ModManager.Revision;
+            SweepEmblems();
             byKey.Clear(); byRace.Clear(); missing.Clear();
             bool session = ModManager.InSession;
             int next = FirstRace;
@@ -180,9 +191,9 @@ namespace GoF2Remake.Modding
             if (string.IsNullOrWhiteSpace(reference)) return false;
             EnsureMapping();
             if (int.TryParse(reference, out race)) return race >= 0 && race <= 10 || byRace.ContainsKey(race);
+            if (mod != null && byKey.TryGetValue(mod.Id + ":" + reference, out var own)) { race = own.race; return true; }
             if ((race = GameRaceWord(reference)) >= 0) return true;
             if (reference.IndexOf(':') >= 0) { if (byKey.TryGetValue(reference, out var d)) { race = d.race; return true; } return false; }
-            if (mod != null && byKey.TryGetValue(mod.Id + ":" + reference, out var own)) { race = own.race; return true; }
             var any = byKey.Values.FirstOrDefault(x => x.localId == reference);
             if (any != null) { race = any.race; return true; }
             race = -1;
@@ -236,6 +247,20 @@ namespace GoF2Remake.Modding
 
         static void Gone(Texture2D t) { if (t == null) return; if (Application.isPlaying) UnityEngine.Object.Destroy(t); else UnityEngine.Object.DestroyImmediate(t); }
 
+        static int sweptRevision = -1;
+        static void SweepEmblems()
+        {
+            if (sweptRevision == ModManager.Revision) return;
+            sweptRevision = ModManager.Revision;
+            var active = new HashSet<string>(ModManager.Active.Select(m => m.Id), StringComparer.OrdinalIgnoreCase);
+            foreach (var key in emblems.Keys.ToArray())
+                if (!active.Contains(key.Substring(0, key.IndexOf('|'))))
+                {
+                    Gone(emblems[key].tex);
+                    emblems.Remove(key);
+                }
+        }
+
         class EmblemEntry { public int revision; public byte[] bytes; public Texture2D tex; }
         static readonly Dictionary<string, EmblemEntry> emblems = new Dictionary<string, EmblemEntry>();
 
@@ -245,6 +270,7 @@ namespace GoF2Remake.Modding
         public static Texture2D Emblem(ModInfo mod, string path)
         {
             if (mod == null || string.IsNullOrEmpty(path)) return null;
+            SweepEmblems();
             string key = mod.Id + "|" + ModSource.Normalise(path).ToLowerInvariant();
             if (emblems.TryGetValue(key, out var e) && e.revision == ModManager.Revision) return e.tex;
             byte[] bytes = null;
@@ -280,14 +306,25 @@ namespace GoF2Remake.Modding
         {
             var d = Get(race);
             if (d == null) return 0;
-            return standings != null && standings.TryGetValue(d.key, out int v) ? v : d.start;
+            if (standings != null && standings.TryGetValue(d.key, out int v)) return v;
+            if (Flight.Standing.Independent && standings != null &&
+                standings.TryGetValue(Flight.Standing.PiracyHistoryKey, out int history) && history > 0) return -100;
+            return d.start;
         }
 
         public static void SetStanding(int race, int value)
         {
             var d = Get(race);
             if (d == null) return;
-            Session.ModRaceStanding[d.key] = Mathf.Clamp(value, -100, 100);
+            if (Flight.Standing.PiracyLocked || Flight.Standing.ServerManaged) return;
+            SetStandingKey(d.key, value);
+        }
+
+        internal static void SetStandingKey(string key, int value)
+        {
+            value = Mathf.Clamp(value, -100, 100);
+            if (Session.ModRaceStanding.TryGetValue(key, out int prior) && prior == value) return;
+            Session.ModRaceStanding[key] = value;
             StandingRevision++;
         }
 

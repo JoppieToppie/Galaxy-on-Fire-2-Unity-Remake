@@ -12,6 +12,7 @@ using GoF2Remake.Data;
 using GoF2Remake.Modding;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.UIElements;
 
 namespace GoF2Remake.Tests
 {
@@ -222,12 +223,31 @@ namespace GoF2Remake.Tests
         [Test]
         public void InterfaceEventsAndLateUpdate()
         {
-            Run(("scripts/main.lua", "local e = import('UnityEngine.UIElements.VisualElement').__new() local h = game.uiEvent(e, 'ClickEvent', function(evt) print('clicked') end) print(game.off(h), pcall(game.uiEvent, e, 'Vector3', print)) game.on('lateUpdate', function(dt) print('late', dt) end)"));
+            Run(("scripts/main.lua", @"element = import('UnityEngine.UIElements.VisualElement').__new()
+                local h = game.uiEvent(element, 'ClickEvent', function(evt) print('clicked') end)
+                game.on('lateUpdate', function(dt)
+                    print(game.off(h), pcall(game.uiEvent, element, 'Vector3', print))
+                    print('late', dt)
+                end)"));
+            Assert.AreEqual("", Errors());
+            var element = ScriptElement("element");
+            using var panel = new DataUiTestKit.TestPanel();
+            panel.Root.Add(element);
+            void Click()
+            {
+                using var click = ClickEvent.GetPooled();
+                click.target = element;
+                element.SendEvent(click);
+            }
+            Click();
+            Assert.AreEqual("clicked", ModScripts.Lines.Single().text);
             ModScripts.LateTick(0.5f);
+            Click();
             Assert.AreEqual("", Errors());
             var lines = ModScripts.Lines.Select(l => l.text).ToList();
-            StringAssert.StartsWith("true\tfalse", lines[0]);
-            Assert.AreEqual("late\t0.5", lines[1]);
+            Assert.AreEqual(3, lines.Count);
+            StringAssert.StartsWith("true\tfalse", lines[1]);
+            Assert.AreEqual("late\t0.5", lines[2]);
         }
     }
 }

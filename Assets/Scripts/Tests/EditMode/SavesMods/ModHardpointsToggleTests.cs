@@ -78,7 +78,9 @@ namespace GoF2Remake.Tests
                 Assert.IsFalse(ModHardpoints.Hidden(ship, ModShipKits.Build.Parse("weapons=on")));
                 var plain = ModShipKits.VariantAssembly(ship, ModShipKits.Build.Parse("body=b;tier=0"));
                 var hidden = ModShipKits.VariantAssembly(ship, ModShipKits.PlayerBuild(ship));
-                Assert.AreEqual(plain?.name, hidden?.name, "the same model: the toggle works on the instance");
+                Assert.IsNotNull(plain);
+                Assert.IsNotNull(hidden);
+                Assert.AreEqual(plain.name, hidden.name, "the same model: the toggle works on the instance");
             }
             finally { Session.ShipBuilds.Remove(ModShipKits.BuildKey(ship)); }
         }

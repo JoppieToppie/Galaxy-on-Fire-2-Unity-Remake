@@ -100,7 +100,7 @@ namespace GoF2Remake.Data
         /// <summary>Every system visible on the star map (Session.SystemVisible).</summary>
         public static void RevealAllSystems()
         {
-            if (Session.SystemVisible == null) return;
+            GalaxyMap.Visibility(Database.Shared); // also works before the map has been opened
             for (int i = 0; i < Session.SystemVisible.Length; i++) Session.SystemVisible[i] = true;
         }
 
@@ -139,12 +139,17 @@ namespace GoF2Remake.Data
                 var e = Session.Equipment[i];
                 if (e.item != item || e.builtIn) continue;   // a mod hull's built-in items stay
                 int units = Mathf.Max(1, e.amount), take = Mathf.Min(want - taken, units);
-                if (take >= units) Session.Equipment.RemoveAt(i);
+                if (take >= units)
+                {
+                    Session.Equipment.RemoveAt(i);
+                    if (e.integratedMount > 0) Hangar.RestoreIntegratedItem(Database.Shared, e);
+                }
                 else e.amount -= take;
                 taken += take;
                 unmounted = true;
             }
             if (Shop.CargoOf(item) == 0 && !Session.Equipment.Exists(e => e.item == item)) Session.Unsaleable.Remove(item);
+            Career.Removed(item, taken);
             return taken;
         }
 
@@ -185,7 +190,9 @@ namespace GoF2Remake.Data
             {
                 if (i == 13 || i == 14 || i == 15 || i == Session.ShipIndex) continue;
                 if (Modding.ModContent.IsMissingShip(i) || db.ShipAssembly(i) == null) continue;   // a mod that is off; 50 / 53 have no model
-                if (KaamoClub.Store(i, Shop.RaceOfShip(i), new List<int>())) ships++;
+                if (Session.KaamoShips.Exists(s => s.ship == i)) continue;
+                Session.KaamoShips.Add(new StoredShip(i, Shop.RaceOfShip(i), new List<int>()));
+                ships++;
             }
             return string.Format(Localization.Extra("cheatKaamoFilled", "Kaamo Club owned: {0} items and {1} ships added to its storage (Shima system)."), items, ships);
         }

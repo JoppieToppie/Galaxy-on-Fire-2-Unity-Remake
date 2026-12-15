@@ -88,7 +88,9 @@ namespace GoF2Remake.Tests
             Assert.IsNotNull(g, AllMessages(mod));
             Assert.AreEqual((16, 16), (g.width, g.height));
             Assert.AreSame(g, ModMaterials.Texture(mod, "textures/glow.gif", false), "every use shares it");
-            Assert.AreEqual((8, 4), (ModMaterials.Texture(mod, "textures/still.png", false).width, 4), "a plain image stays one");
+            var plain = ModMaterials.Texture(mod, "textures/still.png", false);
+            Assert.IsNotNull(plain, AllMessages(mod));
+            Assert.AreEqual((8, 4), (plain.width, plain.height), "a plain image stays one");
             ModMaterials.Release();
         }
 

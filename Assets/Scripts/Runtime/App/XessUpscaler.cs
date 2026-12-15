@@ -112,6 +112,21 @@ namespace GoF2Remake
             cmd.IssuePluginEventAndData(eventFunc, eventId, slot);
         }
 
+        [DllImport(Lib)] static extern int Gof2Xess_Retiring();
+        static bool canPoll = true;
+        static int polledFrame = -1;
+
+        internal static void Reap(CommandBuffer cmd)
+        {
+            if (!ready || !canPoll || polledFrame == Time.frameCount) return;
+            polledFrame = Time.frameCount;
+            try
+            {
+                if (Gof2Xess_Retiring() != 0) cmd.IssuePluginEventAndData(eventFunc, EventDestroy, IntPtr.Zero);
+            }
+            catch (EntryPointNotFoundException) { canPoll = false; }   // an older plugin
+        }
+
         public static void Destroy(CommandBuffer cmd, int handle)
         {
             if (handle < 0) return;

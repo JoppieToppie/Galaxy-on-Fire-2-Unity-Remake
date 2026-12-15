@@ -16,6 +16,7 @@ namespace GoF2Remake.Tests
         const BindingFlags Any = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
 
         readonly List<GameObject> made = new List<GameObject>();
+        readonly List<bool> expected = new List<bool>();
         readonly List<Spin> spins = new List<Spin>();
         readonly List<Transform> twins = new List<Transform>();
 
@@ -28,7 +29,7 @@ namespace GoF2Remake.Tests
         {
             foreach (var s in spins) if (s != null && Registered(s)) Call(s, "OnDisable");
             foreach (var go in made) if (go != null) Object.DestroyImmediate(go);
-            made.Clear(); spins.Clear(); twins.Clear();
+            made.Clear(); spins.Clear(); twins.Clear(); expected.Clear();
         }
 
         void Make(int count)
@@ -48,6 +49,8 @@ namespace GoF2Remake.Tests
                 s.degreesPerSecond = rate;
                 if (!Registered(s)) Call(s, "OnEnable");
                 spins.Add(s);
+                expected.Add(true);
+                Assert.IsTrue(Registered(s));
 
                 var twin = new GameObject("Twin " + i).transform;
                 made.Add(twin.gameObject);
@@ -61,7 +64,8 @@ namespace GoF2Remake.Tests
             Spin.Step(dt);
             for (int i = 0; i < spins.Count; i++)
             {
-                if (!Registered(spins[i])) continue;
+                Assert.AreEqual(expected[i], Registered(spins[i]));
+                if (!expected[i]) continue;
                 var d = spins[i].degreesPerSecond;
                 if (d.x != 0f || d.y != 0f || d.z != 0f) twins[i].Rotate(d * dt, Space.Self);
             }
@@ -99,9 +103,15 @@ namespace GoF2Remake.Tests
             Make(Spin.JobFrom + 12);
             StepBoth(0.02f);
             // swaps the list (28 -> 19, still the job): the job's copy is rebuilt
-            for (int i = 1; i < spins.Count; i += 3) Call(spins[i], "OnDisable");
+            for (int i = 1; i < spins.Count; i += 3)
+            {
+                Call(spins[i], "OnDisable");
+                expected[i] = false;
+            }
             StepBoth(0.03f);
             Call(spins[1], "OnEnable");
+            expected[1] = true;
+            Assert.IsTrue(Registered(spins[1]));
             StepBoth(0.025f);
             AssertSame();
 

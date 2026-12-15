@@ -76,7 +76,8 @@ namespace GoF2Remake.World
                 var off = transform.position - at;
                 float d = off.magnitude, hold2 = GuardHoldM;
                 targetPos = at + (d > 1f ? off / d : transform.forward) * hold2;
-                crewPace = Mathf.Clamp((d - hold2) / hold2, 0f, 1f);   // waiting there, nearly still
+                float gap = Mathf.Abs(d - hold2);
+                crewPace = gap < 20f ? 0f : Mathf.Clamp(gap / hold2, 0.15f, 1f);
                 followingWaypoint = true;
                 return true;
             }
@@ -233,15 +234,19 @@ namespace GoF2Remake.World
             if (m == null) return;
             if (crewBotHullMs > 0f && Hp.hull < Hp.maxHull) { Hp.Repair(dtMs, crewBotHullMs, crewBotArmorMs); Target.hp = Hp.hull; }
             if (crewCloak != null) UpdateCrewCloak(dtMs, m);
+            crewInjectorCooldownLeftMs = PlayerHealth.TickInjectorCooldown(crewInjectorCooldownLeftMs, dtMs);
             if (m.holdGear) { EndCrewInjector(false); return; }
             if (Hp.maxShield <= 0 || !(Crew.Mounted(db, m, 43) is ItemData injector)) return;
             if (!crewInjecting)
             {
-                int cost = injector.Attr(59, 30);
-                if (Hp.shield >= 1f || Crew.HoldCount(m, 202) < cost) return;
-                Crew.TakeFromHold(m, 202, cost);
+                int fuel = PlayerHealth.InjectorFuelItem(injector), cost = PlayerHealth.InjectorFuelCost(injector);
+                if (crewInjectorCooldownLeftMs > 0f || Hp.shield >= 1f || Crew.HoldCount(m, fuel) < cost) return;
+                if (cost > 0)
+                {
+                    Crew.TakeFromHold(m, fuel, cost);
+                    traffic.Warn(string.Format(Localization.Extra("crewInjector", "{0}: shield injector, -{1} t {2}"), m.name, cost, GameNames.Item(fuel)));
+                }
                 crewInjecting = true;
-                traffic.Warn(string.Format(Localization.Extra("crewInjector", "{0}: shield injector, -{1} t {2}"), m.name, cost, GameNames.Item(202)));
                 if (assets != null) Sfx.PlayAt(assets.injectorInit, transform.position);
                 crewInjectorLoop = CrewLoop(crewInjectorLoop, assets != null ? assets.injectorLoop : null);
             }
@@ -253,8 +258,9 @@ namespace GoF2Remake.World
                     Sfx.Place(crewInjectorLoop, transform.position, 1f);
                     crewInjectorLoop.pitch = 0.8f + 0.4f * Hp.ShieldFraction;   // FMOD parameter 0 = the shield fraction
                 }
-                return;
+                if (Hp.shield < Hp.maxShield) return;
             }
+            crewInjectorCooldownLeftMs = PlayerHealth.InjectorCooldownMs(injector);
             EndCrewInjector(true);
         }
 
@@ -297,7 +303,7 @@ namespace GoF2Remake.World
             }
             if (crewCloak.State != Flight.Cloak.Phase.Ready || m.holdGear || crewHaul > 0 || Hp.empDisabled) return;
             bool hurt = crewAway || wingCommand == Crew.OrderFallBack || Hp.hull < Hp.maxHull * 0.35f;
-            if (!hurt || Threat(transform.position, 0f, Target) == null) return;
+            if (!hurt || Threat(transform.position, 2500f, Target) == null) return;
             if (!crewCloak.TryStart(Crew.HoldCount(m, Flight.Cloak.EnergyCellItem))) return;
             Crew.TakeFromHold(m, Flight.Cloak.EnergyCellItem, crewCloak.cells);
         }

@@ -1,5 +1,5 @@
 // ExternalDockingRules.cs
-// External docking is explicitly opt-in per ship. The hardpoint and station attachment are also required.
+// External docking follows canonical large ship classes. The hardpoint and station attachment are also required.
 using System;
 using GoF2Remake.Data;
 using Newtonsoft.Json.Linq;
@@ -8,17 +8,22 @@ namespace GoF2Remake.Modding
 {
     public static class ExternalDockingRules
     {
-        /// <summary>External role is explicit; ordinary ships retain their size-based internal-docking rule.</summary>
-        public static bool CanDockExternally(ShipData ship) =>
-            string.Equals(ship?.dockingRole, "external", StringComparison.OrdinalIgnoreCase);
+        /// <summary>Only the four canonical large classes may dock externally, including when a legacy role field is absent.</summary>
+        public static bool CanDockExternally(ShipData ship) => ShipClassRules.IsLargeShipClass(ship);
 
-        /// <summary>Any ship but an external-role one lands in a hangar, however big (the hangar shrinks a hull over 150 m:
-        /// PlayerHull.FitHangar); an external role never falls back to a hangar.</summary>
+        /// <summary>Noncapital roles remain internal only. Oversized internal hulls are fitted to the hangar by PlayerHull.FitHangar.</summary>
         public static bool CanDockInternally(ShipData ship) => !CanDockExternally(ship);
+
+        /// <summary>Compatibility overload: hull size no longer prevents an internal-role ship from landing.</summary>
+        public static bool CanDockInternally(ShipData ship, bool largeHull) => CanDockInternally(ship);
 
         /// <summary>ModContent.ParseShips: accept only the documented per-ship docking roles.</summary>
         public static void CheckShip(JObject o, string where, ModInfo mod, string file)
         {
+            ModJson.Bool(o, "canMine", true, file);
+            ModJson.Bool(o, "canHack", true, file);
+            ModJson.Bool(o, "canDockObjects", true, file);
+            ModJson.Int(o, "turretHitpoints", 0, file);
             var token = ModJson.Get(o, "dockingRole");
             if (token == null || token.Type == JTokenType.Null) return;
             if (token.Type != JTokenType.String)
@@ -43,7 +48,7 @@ namespace GoF2Remake.Modding
         /// <summary>Apply an optional role; null or an empty string clears an earlier mod's setting.</summary>
         public static void ApplyShip(ShipData ship, JObject o)
         {
-            if (!ModJson.Has(o, "dockingRole")) return;
+            if (!o.TryGetValue("dockingRole", StringComparison.OrdinalIgnoreCase, out _)) return;
             string role = ModJson.Str(o, "dockingRole")?.Trim();
             ship.dockingRole = string.IsNullOrEmpty(role) ? null : role.ToLowerInvariant();
         }

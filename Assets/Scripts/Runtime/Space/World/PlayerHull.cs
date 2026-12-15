@@ -450,9 +450,11 @@ namespace GoF2Remake.World
             {
                 if (!t.PlayerOwned) continue;
                 t.Vanish();
-                t.transform.SetParent(null, true);
-                t.gameObject.SetActive(false);
+                level.Traffic?.Ships.Remove(t);
+                level.Navigation?.RemoveDockingTarget(t);
+                Object.Destroy(t.gameObject);
             }
+            level.Traffic?.ConnectPlayers(level.Campaign?.PlayerExemptRace ?? -99);
             foreach (var s in level.Player.GetComponentsInChildren<Transform>(true))
                 if (s != null && s.name.StartsWith(SceneryPrefix)) Object.Destroy(s.gameObject);
             foreach (var m in level.Player.GetComponents<PlayerCapitalMissiles>()) Object.Destroy(m);
@@ -474,10 +476,16 @@ namespace GoF2Remake.World
             // The ship to go back to: the one flown before the first debug hull (a pick the player has since flown away from,
             // by buying or a story swap, counts as none).
             bool onDebugHull = PickedKey.Length > 0 && before != null && before.key == PickedKey;
-            if (!onDebugHull) PlayerPrefs.SetInt(PreviousPref, Session.ShipIndex);
+            int previous = Session.ShipIndex;
+            string picked = PickedKey;
             SetPicked(hull.key);
-            if (level != null) level.SwapPlayerShip(hull.stats);
-            else
+            if (level != null && !level.SwapPlayerShip(hull.stats))
+            {
+                SetPicked(picked);
+                return X("debugHullFailed", "Could not change the ship.");
+            }
+            if (!onDebugHull) { PlayerPrefs.SetInt(PreviousPref, previous); PlayerPrefs.Save(); }
+            if (level == null)
             {
                 Session.ShipIndex = hull.stats;
                 docked?.ReplacePlayerShip(hull.stats);
@@ -491,10 +499,15 @@ namespace GoF2Remake.World
             var current = Current(Db);
             if (PickedKey.Length == 0 || current == null || current.key != PickedKey) { SetPicked(null); return X("debugHullOwn", "You already fly your own ship."); }
             int ship = PlayerPrefs.GetInt(PreviousPref, 10);
-            PlayerPrefs.DeleteKey(PreviousPref);
             SetPicked(null);
-            if (level != null) level.SwapPlayerShip(ship);
-            else
+            if (level != null && !level.SwapPlayerShip(ship))
+            {
+                SetPicked(current.key);
+                return X("debugHullFailed", "Could not change the ship.");
+            }
+            PlayerPrefs.DeleteKey(PreviousPref);
+            PlayerPrefs.Save();
+            if (level == null)
             {
                 Session.ShipIndex = ship;
                 docked?.ReplacePlayerShip(ship);
@@ -571,7 +584,7 @@ namespace GoF2Remake.World
                         Place(go.transform, pos, rot);
                     }
             }
-            level.Traffic.ConnectPlayers();   // the turrets' target lists (every other race's ship)
+            level.Traffic.ConnectPlayers(level.Campaign?.PlayerExemptRace ?? -99);   // the turrets' target lists (every other race's ship)
             if (hull.missileItem >= 0) PlayerCapitalMissiles.Attach(level, hull.missileItem, launchers);
         }
     }

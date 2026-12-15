@@ -55,10 +55,13 @@ def get_random_enemy_fighter(race, rnd, dlc1_won=False):
         if (u < 16 and (0x8101 >> u) & 1) or SHIP_RACE[u] != r: continue
         return u
 
+def name_units(name):
+    return len(name.encode('utf-16-le')) // 2
+
 def wingman_ship(name, race):
     """Level::createWingmen 0xcb338: AERandom::setSeed(5 * name.length) right before getRandomEnemyFighter(race), so
     a wingman's ship depends only on the length of its name (UTF-16 units) and the hired race."""
-    return get_random_enemy_fighter(race, JavaRandom(5 * len(name)))
+    return get_random_enemy_fighter(race, JavaRandom(5 * name_units(name)))
 
 # ---- wanted -------------------------------------------------------------------------------------------------
 EXCLUDED_SYSTEMS = {6, 25, 26, 27, 28}          # Wolf-Reiser, Loma, Shima, Ginoya, Talidor
@@ -90,14 +93,32 @@ def valid_station(st, visible):
 def activate(i, rnd, visible):
     """Status::activateNewWanted 0xba2ac, the part after the board / mission / bounty checks."""
     lo, hi = jump_bounds(i)
-    while True:
+    eligible = [st for st in range(135) if st in STATIONS and valid_station(st, visible)]
+    # Keep the original random draws on normal maps. A sparse map gets a finite fallback.
+    if len({STATIONS[s]['system'] for s in eligible}) < 2:
+        raise SystemExit('need two visible eligible systems')
+    allowed = set(eligible)
+    for _ in range(1000):
         s1 = rnd.randrange(135)
-        while not valid_station(s1, visible): s1 = rnd.randrange(135)
-        s2 = rnd.randrange(135)
-        while not (valid_station(s2, visible) and STATIONS[s2]['system'] != STATIONS[s1]['system']):
+        if s1 not in allowed: continue
+        for _ in range(135):
             s2 = rnd.randrange(135)
+            if s2 in allowed and STATIONS[s2]['system'] != STATIONS[s1]['system']: break
+        else:
+            continue
         p = gate_path(STATIONS[s1]['system'], STATIONS[s2]['system'], visible)
         if p and lo <= len(p) <= hi: break
+    else:
+        paths, pairs = {}, []
+        for s1 in eligible:
+            for s2 in eligible:
+                key = STATIONS[s1]['system'], STATIONS[s2]['system']
+                if key[0] == key[1]: continue
+                if key not in paths: paths[key] = gate_path(*key, visible)
+                p = paths[key]
+                if p and lo <= len(p) <= hi: pairs.append((s1, s2, p))
+        if not pairs: raise SystemExit(f'no visible station pair with a path of {lo}..{hi} nodes')
+        s1, s2, p = pairs[rnd.randrange(len(pairs))]
     sysx = p[rnd.randrange(len(p))]
     cur = SYSTEMS[sysx]['stations'][rnd.randrange(len(SYSTEMS[sysx]['stations']))]
     return dict(lastSeen=s1, travelsTo=s2, current=cur)
@@ -142,8 +163,10 @@ MEDALS = [(0, -1, -1), (5, 15, 30), (11, 8, 5), (11, 8, 5), (250, 100, 50), (200
 
 def cmd_wingman(a):
     name, race = a[0], int(a[1])
+    if not 0 <= race < len(RACE):
+        raise SystemExit(f'usage: wingman NAME RACE (0..{len(RACE)-1})')
     s = wingman_ship(name, race)
-    print(f'{name!r} (len {len(name)}, seed {5 * len(name)}), race {race} {RACE[race]} -> ship {s} {ship_name(s)}')
+    print(f'{name!r} (len {name_units(name)}, seed {5 * name_units(name)}), race {race} {RACE[race]} -> ship {s} {ship_name(s)}')
     print('all lengths 3..30 for this race:', {n: wingman_ship('x' * n, race) for n in range(3, 31)})
 
 def cmd_formation(_):

@@ -26,6 +26,7 @@ namespace GoF2Remake.UI
         int audioGroup;
         AudioSource audioPreview;
         string playing;
+        bool previewFromPicker;
         Button pickerPlaying;    // the audio picker's ▶ of the clip playing
 
         static readonly (string key, string english)[] AudioGroups = { ("mbMusic", "Music"), ("mbSounds", "Sound effects"), ("mbVoices", "Voice lines") };
@@ -209,6 +210,7 @@ namespace GoF2Remake.UI
             var clip = get?.Invoke();
             if (clip == null) { Status(T("mbNoPreview", "There is no recording of it to play."), true); return; }
             EnsurePreviewSource();
+            previewFromPicker = true;
             playing = key;
             audioPreview.clip = clip;
             audioPreview.volume = volume;
@@ -277,7 +279,14 @@ namespace GoF2Remake.UI
             playing = path;
             ModAudio.Load(mod, path, clip =>
             {
-                if (playing != path || clip == null) { if (clip == null) Status(T("mbAudioUnreadable", "The file couldn't be played.") + (ModAudio.LastError != null ? " (" + ModAudio.LastError + ")" : ""), true); return; }
+                if (playing != path) return;
+                if (clip == null)
+                {
+                    playing = null;
+                    Status(T("mbAudioUnreadable", "The file couldn't be played.") + (ModAudio.LastError != null ? " (" + ModAudio.LastError + ")" : ""), true);
+                    BuildAudioPage();
+                    return;
+                }
                 EnsurePreviewSource();
                 level.MusicHeld = true;
                 audioPreview.clip = clip;
@@ -292,10 +301,10 @@ namespace GoF2Remake.UI
         void UpdateAudio()
         {
             if (playing == null || audioPreview == null) return;
-            if (pickerPlaying != null && !ModalOpen) { StopAudio(); return; }
+            if (previewFromPicker && !ModalOpen) { StopAudio(); return; }
             if (!audioPreview.isPlaying)   // ended, or its clip went (the file replaced: ModAudio.Sweep)
             {
-                bool fromPicker = pickerPlaying != null;
+                bool fromPicker = previewFromPicker;
                 StopAudio();
                 if (!fromPicker && kind == ModBuilder.Kind.Audio) BuildAudioPage();
             }
@@ -303,6 +312,7 @@ namespace GoF2Remake.UI
 
         void StopAudio()
         {
+            previewFromPicker = false;
             playing = null;
             if (level != null) level.MusicHeld = false;
             if (pickerPlaying != null) { pickerPlaying.text = "▶"; pickerPlaying = null; }

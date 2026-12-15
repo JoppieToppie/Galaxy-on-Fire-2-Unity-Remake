@@ -25,7 +25,12 @@ namespace GoF2Remake.Modding
         /// <summary>capital, freighter or boss (a change: the game ship's own).</summary>
         public string Kind
         {
-            get => IsOverride ? KindOfGame(OverrideRef) : S("kind") ?? ModNpcShips.Capital;
+            get
+            {
+                if (!IsOverride) return S("kind") ?? ModNpcShips.Capital;
+                string key = OverrideRef;
+                return key != null && key.Contains(":") ? ModNpcShips.Get(key)?.kind ?? KindOfGame(key) : KindOfGame(key);
+            }
             set { if (!IsOverride) SetS("kind", value); }
         }
         /// <summary>Its hull: a ships.json ship (a number or a key), null = looksLike's / the game's.</summary>
@@ -36,14 +41,15 @@ namespace GoF2Remake.Modding
         /// <summary>null = its kind's (a boss hostile, the others by the standing).</summary>
         public bool? Hostile { get => json["hostile"] is JValue v && v.Type == JTokenType.Boolean ? (bool)v : (bool?)null; set { if (value == null) json.Remove("hostile"); else json["hostile"] = value.Value; } }
         public int? Hull { get => N("hull"); set => SetN("hull", value); }
+        public float EmpResistance { get => F("empResistance") ?? 0f; set => SetF("empResistance", Mathf.Clamp(value, 0f, 95f)); }
         public float HullFactor { get => F("hullFactor") ?? 1f; set => SetF("hullFactor", Mathf.Approximately(value, 1f) ? (float?)null : value); }
         public float GunFactor { get => F("gunFactor") ?? 1f; set => SetF("gunFactor", Mathf.Approximately(value, 1f) ? (float?)null : value); }
         public float? Speed { get => F("speed"); set => SetF("speed", value); }
         public float? ExplosionScale { get => F("explosionScale"); set => SetF("explosionScale", value); }
         /// <summary>Its size, x the hull's (1 = unset).</summary>
         public float Scale { get => F("scale") ?? 1f; set => SetF("scale", Mathf.Approximately(value, 1f) ? (float?)null : value); }
-        public bool Missiles { get => B("missiles", true); set => SetB("missiles", value, true); }
-        public bool Retreat { get => B("retreat", false); set => SetB("retreat", value, false); }
+        public bool Missiles { get => B("missiles", true); set { if (IsOverride) json["missiles"] = value; else SetB("missiles", value, true); } }
+        public bool Retreat { get => B("retreat", false); set { if (IsOverride) json["retreat"] = value; else SetB("retreat", value, false); } }
 
         /// <summary>The hardpoints list (made on first use with 'make'), null = none: its hull's own turrets.</summary>
         public JArray Hardpoints(bool make)

@@ -24,6 +24,28 @@ namespace GoF2Remake.Flight
 
         [Tooltip("Half-size of the hit cube in metres.")]
         public float radius = 10f;
+        float radiusBeforeMining;
+
+        public void HoldMiningRadius(bool held)
+        {
+            float previous = radius;
+            if (held)
+            {
+                if (radius > 0f) radiusBeforeMining = radius;
+                radius = 0f;
+            }
+            else if (radiusBeforeMining > 0f)
+            {
+                if (radius == 0f) radius = radiusBeforeMining;
+                radiusBeforeMining = 0f;
+            }
+            if (radius != previous)
+            {
+                broadFrame = -1;
+                TargetGrid.Invalidate();
+                Gun.InvalidateRocks();
+            }
+        }
         public float maxHp = 100f;
         public float hp = 100f;
         public bool isAsteroid;
@@ -48,7 +70,87 @@ namespace GoF2Remake.Flight
         public bool isShip;
         /// <summary>Multiplayer (NetPlayer): the database ship another player flies, -1 = not a player's ship (an NPC's comes from
         /// its spawn spec). A class scanner reads the ship's class from it (Modding.ShipClassRules).</summary>
+        public sealed class MountHealth
+        {
+            public Data.WeaponMount mount;
+            public int slot, health;
+            public Vector3 localPosition;
+            public SphereCollider collider;
+            public string Name => string.Format(mount.slotType == 3 ? Data.Localization.Extra("hudEngineNumber", "Engine {0}") : Data.Localization.Extra("hudTurretNumber", "Turret {0}"), slot + 1);
+        }
+
+        public System.Collections.Generic.List<MountHealth> Mounts { get; private set; }
+        public Transform MountFrame { get; private set; }
+        public float ForwardThrustFraction { get; private set; } = 1f;
+        public Vector3? LocalImpact { get; set; }
+
+        public void ConfigureMounts(GameObject model, int ship, IReadOnlyList<int> turretItems, GoF2Remake.Modding.ModShipKits.Build kit)
+        {
+            if (MountFrame == model.transform && Mounts != null) return;
+            MountFrame = model.transform;
+            Mounts = null;
+            ForwardThrustFraction = 1f;
+            if (ship < 0 || Data.Database.Shared == null) return;
+            for (int type = 2; type <= 3; type++)
+            {
+                var mounts = kit == null ? Data.Database.Shared.MountsOf(ship, type) : GoF2Remake.Modding.ModShipKits.MountsShown(Data.Database.Shared, ship, type, kit);
+                for (int i = 0; i < mounts.Count && (type == 3 || i < (turretItems?.Count ?? 0)); i++)
+                {
+                    var m = mounts[i];
+                    if (m.subsystemHp <= 0 || (type == 2 && turretItems[i] < 0)) continue;
+                    Mounts ??= new System.Collections.Generic.List<MountHealth>();
+                    Mounts.Add(new MountHealth { mount = m, slot = i, health = m.subsystemHp, localPosition = WeaponSystem.MountToLocal(m) });
+                }
+            }
+        }
+
+        public MountHealth TurretMount(int slot) => Mounts?.Find(m => m.mount.slotType == 2 && m.slot == slot);
+
+        public void DamageAt(Vector3? localPoint, float amount, bool byNpc, Vector3 direction, float shieldFactor, DamageType type)
+        {
+            var previous = LocalImpact;
+            LocalImpact = localPoint;
+            try { Damage(amount, byNpc, direction, shieldFactor, type); }
+            finally { LocalImpact = previous; }
+        }
+
+        public void RepairMounts()
+        {
+            if (Mounts == null) return;
+            foreach (var m in Mounts) m.health = m.mount.subsystemHp;
+            ForwardThrustFraction = 1f;
+        }
+
+        void DamageMount(int damage)
+        {
+            if (damage <= 0 || !LocalImpact.HasValue || Mounts == null) return;
+            var point = LocalImpact.Value;
+            MountHealth nearest = null;
+            float best = float.PositiveInfinity;
+            foreach (var m in Mounts)
+            {
+                float radius = m.mount.HitRadiusUnits * 0.05f;
+                float distance = (point - m.localPosition).sqrMagnitude;
+                if (distance > radius * radius * 1.001f || distance >= best) continue;
+                nearest = m;
+                best = distance;
+            }
+            if (nearest == null || nearest.health <= 0) return;
+            nearest.health = Mathf.Max(0, nearest.health - damage);
+            if (nearest.health > 0 || nearest.mount.slotType != 3) return;
+            float live = 0f, total = 0f;
+            foreach (var m in Mounts)
+            {
+                if (m.mount.slotType != 3) continue;
+                total += m.mount.ForwardWeight;
+                if (m.health > 0) live += m.mount.ForwardWeight;
+            }
+            ForwardThrustFraction = total > 0f ? live / total : 1f;
+        }
+
         [NonSerialized] public int netShipIndex = -1;
+        /// <summary>Fitted cloak generator signature, independent of active cloaking (NetPlayer).</summary>
+        [NonSerialized] public bool passiveStealthGenerator;
         /// <summary>Multiplayer (NetPlayer): another player's hold as a cargo scanner reads it (Data.CargoSpoof.Shown: the first
         /// entry, or a spoofer's cover load), null = empty.</summary>
         [NonSerialized] public System.Collections.Generic.IReadOnlyList<GoF2Remake.Data.ItemStack> netCargo;
@@ -105,6 +207,7 @@ namespace GoF2Remake.Flight
         /// which this player's tractor beam may steal (CombatRadar); RemoteSteal(item, amount) takes it off the owner's ship.</summary>
         [NonSerialized] public int netStealItem = -1, netStealAmount;
         [NonSerialized] public Action<int, int> RemoteSteal;
+        [NonSerialized] public Action<int> CollectFreight;
         /// <summary>Multiplayer: a cargo steal candidate on another game's ship (KIPlayer+0x20 on the owner's side).</summary>
         public bool NetStealable => RemoteSteal != null && netStealItem >= 0 && netStealAmount > 0;
         /// <summary>Multiplayer: the killing hit came from another player (NetProxy): counts as the player's for a freelance
@@ -120,8 +223,9 @@ namespace GoF2Remake.Flight
         /// <summary>Multiplayer: another player's ship (NetPlayer, not a proxied NPC or sentry): its marker carries the pilot's
         /// name (CombatView), so players stand apart from the NPCs of the same colour.</summary>
         [NonSerialized] public bool netPilot;
-        /// <summary>Multiplayer (NetPlayer): the owning device's platform and whether it is still using touch controls.
-        /// Defaults are conservative until the owner's first state update: mobile touch is protected from advanced AI.</summary>
+        /// <summary>Multiplayer (NetPlayer): whether the owner uses the mobile AI policy (mobile device or active gamepad),
+        /// and separately whether a mobile device uses touch. The legacy mobilePlatform flag carries the AI policy.
+        /// Defaults are conservative until the owner's first state update.</summary>
         [NonSerialized] public bool mobilePlatform = true, mobileTouchControls = true;
         /// <summary>Remake (#216, players' request): one of the player's own wingmen (NpcShip.MakeWingman). The original draws
         /// them in the plain friend green; the HUD markers (CombatView) and the VR scope (VrRadar) draw them blue so they stand
@@ -138,7 +242,9 @@ namespace GoF2Remake.Flight
         [NonSerialized] public float jammedUntil = -1f;
         /// <summary>Remake (Chorus's Rite of Control letting a ship go): its slow lifted at once (NpcShip's; null = none).</summary>
         [NonSerialized] public Action ClearSlow;
-        public bool Jammed => Time.time < jammedUntil;
+        [NonSerialized] public float controlUntil = -1f;
+        public bool Controlled => Time.time < controlUntil;
+        public bool Jammed => Controlled || Time.time < jammedUntil;
         /// <summary>Remake: a player's ship boosting (ShipController for the local one, NetPlayer for the others): homing
         /// missiles locked on it lose their lock (Gun). NPC ships never set it.</summary>
         [NonSerialized] public bool boosting;
@@ -168,11 +274,11 @@ namespace GoF2Remake.Flight
 
         /// <summary>Deals a hit passed on from a weak spot (or its bonus): through damageFactor, not directFactor.</summary>
         public void PassOn(float amount, bool byNpc = false, Vector3 hitVector = default, float shieldFactor = 1f, DamageType damageType = DamageType.None,
-                           ulong sourceObjectId = 0, uint shotId = 0)
+                           ulong sourceObjectId = 0, uint shotId = 0, bool playerAlly = false)
         {
             bool was = PassingOn;
             PassingOn = true;
-            try { Damage(amount, byNpc, hitVector, shieldFactor, damageType, sourceObjectId, shotId); }
+            try { Damage(amount, byNpc, hitVector, shieldFactor, damageType, sourceObjectId, shotId, playerAlly); }
             finally { PassingOn = was; }
         }
         [Tooltip("Local-space hit boxes (metres) instead of the cube (big ships).")]
@@ -189,6 +295,7 @@ namespace GoF2Remake.Flight
         [NonSerialized] public Hitpoints hitpoints;
         /// <summary>Player+0x44: the killing hit came from an NPC gun (no kill credit, no standing change).</summary>
         [NonSerialized] public bool killedByNpc;
+        [NonSerialized] public bool killedByPlayerAlly;
         /// <summary>Player+0xc4: the last hit's vector (the bullet velocity).</summary>
         [NonSerialized] public Vector3 lastHitVector;
         /// <summary>Player::damage's weapon argument: the item of the player weapon that hit last (-1 = none / an NPC).</summary>
@@ -219,6 +326,17 @@ namespace GoF2Remake.Flight
 
         /// <summary>(target, damage, byNpc) after every hit, before the death check.</summary>
         public event Action<Target, int, bool> Damaged;
+        // Actual fraction of maximum hull removed by one applied hit, before death callbacks.
+        // Unlike Damaged's raw damage, this excludes shields, armor, resisted damage and overkill.
+        public event Action<Target, double, bool> HullDamageApplied;
+
+        double DamageHullFraction()
+        {
+            double fraction = hitpoints != null
+                ? (hitpoints.maxHull > 0 ? hitpoints.hull / (double)hitpoints.maxHull : 0d)
+                : (maxHp > 0f ? hp / (double)maxHp : 0d);
+            return Math.Max(0d, Math.Min(1d, fraction));
+        }
         public event Action<Target> Died;
 
         void OnEnable()
@@ -236,7 +354,7 @@ namespace GoF2Remake.Flight
         /// <summary>Player::damage: 'byNpc' = an NPC gun fired it (friendGun); 'hitVector' = the bullet velocity;
         /// 'shieldFactor' = the weapon's x on the shield (remake, Flight.Gun.ShieldFactor; Hitpoints.Damage).</summary>
         public void Damage(float amount, bool byNpc = false, Vector3 hitVector = default, float shieldFactor = 1f,
-                           DamageType damageType = DamageType.None, ulong sourceObjectId = 0, uint shotId = 0)
+                           DamageType damageType = DamageType.None, ulong sourceObjectId = 0, uint shotId = 0, bool playerAlly = false)
         {
             if (!Alive || invulnerable || phased) return;
             if (isPlayer && Data.Cheats.GodMode) return;   // remake: the Debug panel's god mode
@@ -246,7 +364,7 @@ namespace GoF2Remake.Flight
             if (HitFilter != null) amount = HitFilter(amount, hitVector);
             if ((damageType != DamageType.None || shotId != 0) && RemoteHit != null)
             {
-                int weapon = damageType != DamageType.None ? (byNpc ? lastNpcWeapon : lastPlayerWeapon) : -1;
+                int weapon = byNpc ? lastNpcWeapon : lastPlayerWeapon;
                 RemoteHit(amount, hitVector, byNpc, shieldFactor, weapon, sourceObjectId, shotId);
                 return;
             }
@@ -257,7 +375,7 @@ namespace GoF2Remake.Flight
                 int previousWeapon = byNpc ? forwardTo.lastNpcWeapon : forwardTo.lastPlayerWeapon;
                 if (byNpc) forwardTo.lastNpcWeapon = lastNpcWeapon;
                 else forwardTo.lastPlayerWeapon = lastPlayerWeapon;
-                forwardTo.PassOn(Mathf.Min(amount * damageFactor, hitpoints != null ? hitpoints.Combined : hp) * forwardFactor, byNpc, hitVector, shieldFactor, damageType, sourceObjectId, shotId);   // a shot down shot's part hit counts for nothing too
+                forwardTo.PassOn(Mathf.Min(amount * damageFactor, hitpoints != null ? hitpoints.Combined : hp) * forwardFactor, byNpc, hitVector, shieldFactor, damageType, sourceObjectId, shotId, playerAlly);   // a shot down shot's part hit counts for nothing too
                 if (byNpc) forwardTo.lastNpcWeapon = previousWeapon;
                 else forwardTo.lastPlayerWeapon = previousWeapon;
             }
@@ -265,6 +383,7 @@ namespace GoF2Remake.Flight
             amount *= damageFactor;
             int dmg = Mathf.Max(0, (int)amount);
             lastHitVector = hitVector;
+            double hullBefore = HullDamageApplied != null ? DamageHullFraction() : 0d;
             bool dead;
             if (hitpoints != null)
             {
@@ -277,9 +396,15 @@ namespace GoF2Remake.Flight
                 hp -= amount;
                 dead = hp <= 0f;
             }
+            if (HullDamageApplied != null)
+            {
+                double lost = hullBefore - DamageHullFraction();
+                if (lost > 0d) HullDamageApplied(this, lost, byNpc);
+            }
+            DamageMount(dmg);
             Damaged?.Invoke(this, dmg, byNpc);
             if (dead && SaveFromDeath != null && SaveFromDeath()) dead = false;   // the player's emergency system
-            if (dead) { killedByNpc = byNpc; Die(true); }
+            if (dead) { killedByNpc = byNpc; killedByPlayerAlly = playerAlly; Die(true); }
         }
 
         /// <summary>Destroys it with its explosion and sound (a mined asteroid: PlayerEgo::stopMining sets HP to -1 and clears
@@ -418,6 +543,34 @@ namespace GoF2Remake.Flight
             return transform.TransformPoint(best);
         }
 
+        // Cache the collision-hull centre once per frame; every attacker shares it.
+        int combatCenterFrame = -1;
+        Vector3 combatCenter;
+
+        /// <summary>Geometric centre of the collision volumes, not a sampled mesh vertex or a model pivot.
+        /// Prefer local hit boxes, then enabled collider bounds; fall back to the target's position.</summary>
+        public Vector3 CombatCenter()
+        {
+            if (combatCenterFrame == Time.frameCount) return combatCenter;
+            combatCenterFrame = Time.frameCount;
+            if (boxes != null && boxes.Length > 0)
+            {
+                var bounds = boxes[0];
+                for (int i = 1; i < boxes.Length; i++) bounds.Encapsulate(boxes[i]);
+                return combatCenter = transform.TransformPoint(bounds.center);
+            }
+            bool found = false;
+            Bounds world = default;
+            if (hull != null && hull.colliders != null)
+                foreach (var collider in hull.colliders)
+                {
+                    if (collider == null || !collider.enabled || !collider.gameObject.activeInHierarchy) continue;
+                    if (!found) { world = collider.bounds; found = true; }
+                    else world.Encapsulate(collider.bounds);
+                }
+            return combatCenter = found ? world.center : transform.position;
+        }
+
         /// <summary>The point on the target's exact collision meshes nearest 'from'; position when there is no mesh hull.</summary>
         public Vector3 NearestHullPoint(Vector3 from)
         {
@@ -426,7 +579,7 @@ namespace GoF2Remake.Flight
             float bestD = float.MaxValue;
             foreach (var collider in hull.colliders)
             {
-                if (collider == null || !collider.enabled) continue;
+                if (collider == null || !collider.enabled || !collider.gameObject.activeInHierarchy) continue;
                 Vector3 point;
                 // Physics.ClosestPoint does not support non-convex MeshColliders. Turret lead
                 // can query these on ordinary ship hulls, so use their world AABB as a safe,
@@ -504,13 +657,14 @@ namespace GoF2Remake.Flight
             {
                 hitpoints.hull = hitpoints.maxHull;
                 hitpoints.shield = hitpoints.maxShield;
+                hitpoints.RestoreShieldRechargeDelay(0f);
                 hitpoints.armor = hitpoints.maxArmor;
                 hitpoints.emp = hitpoints.maxEmp;
                 hitpoints.empDisabled = false;
                 hp = maxHp = hitpoints.maxHull;
             }
             else hp = maxHp;
-            killedByNpc = false;
+            killedByNpc = killedByPlayerAlly = false;
             killedByRemote = false;
             remoteKiller = ulong.MaxValue;
             crate = null;

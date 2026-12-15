@@ -14,9 +14,9 @@ namespace GoF2Remake.Data
         public static float Sensitivity { get => Get("sensitivity", 1f); set => Set("sensitivity", Mathf.Clamp(value, 0f, 2.2f)); }
         /// <summary>Flight steering, up / down inverted (options[0x10]'s "Invert controls", 500; every input: stick, keys,
         /// touch, tilt, mouse).</summary>
-        public static bool InvertPitch { get => GetBool("invertPitch", false); set { SetBool("invertPitch", value); cache.Remove("invertTurretY"); } }
+        public static bool InvertPitch { get => GetBool("invertPitch", false); set { cache.Remove("invertTurretY"); SetBool("invertPitch", value); } }
         /// <summary>Remake: flight steering, left / right inverted.</summary>
-        public static bool InvertYaw { get => GetBool("invertYaw", false); set { SetBool("invertYaw", value); cache.Remove("invertTurretX"); } }
+        public static bool InvertYaw { get => GetBool("invertYaw", false); set { cache.Remove("invertTurretX"); SetBool("invertYaw", value); } }
         /// <summary>Remake (a players' request): the manual turret view inverted on its own, up / down and left / right
         /// (PlayerTurret). Until set, each follows the flight's (#103's behaviour; the flight setters drop the cached value).</summary>
         public static bool InvertTurretY { get => GetBool("invertTurretY", InvertPitch); set => SetBool("invertTurretY", value); }

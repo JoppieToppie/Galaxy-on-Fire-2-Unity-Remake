@@ -26,7 +26,7 @@ namespace GoF2Remake.UI
     public static class InputMode
     {
         const float StickThreshold = 0.35f;   // sticks drift; only count a deliberate push
-        const float MouseThreshold = 4f;      // pixels per event
+        const float MouseThreshold = 4f;      // pixels in a burst
 
         public static InputKind Current { get; private set; }
 
@@ -203,7 +203,14 @@ namespace GoF2Remake.UI
                 case Mouse mouse:
                     // Touches on some platforms also arrive as a simulated mouse: ignore those.
                     if (Current == InputKind.Touch && Touchscreen.current != null && Touchscreen.current.primaryTouch.isInProgress) return;
-                    if (mouse.delta.ReadValueFromEvent(e, out Vector2 moved) && moved != Vector2.zero) { lastMouseMove = Time.unscaledTime; MousePointing = true; }
+                    if (mouse.delta.ReadValueFromEvent(e, out Vector2 moved) && moved != Vector2.zero)
+                    {
+                        float now = Time.unscaledTime;
+                        if (now < lastMouseMove || now - lastMouseMove > 0.25f) mouseTravel = 0f;
+                        mouseTravel += moved.magnitude;
+                        lastMouseMove = now;
+                        MousePointing = true;
+                    }
                     if (!MouseUsed(e, mouse)) return;
                     MousePointing = true;
                     kind = InputKind.KeyboardMouse;
@@ -217,7 +224,7 @@ namespace GoF2Remake.UI
             Changed?.Invoke();
         }
 
-        static float lastMouseMove = -1f;
+        static float lastMouseMove = -1f, mouseTravel;
 
         /// <summary>The mouse itself moved in the last moment. A menu that gives the focus to what the pointer enters asks this
         /// first: a list scrolled by the keys or a controller slides its rows under a resting cursor, and they took the focus
@@ -267,7 +274,7 @@ namespace GoF2Remake.UI
 
         static bool MouseUsed(InputEventPtr e, Mouse mouse)
         {
-            if (mouse.delta.ReadValueFromEvent(e, out Vector2 d) && d.sqrMagnitude >= MouseThreshold * MouseThreshold) return true;
+            if (mouseTravel >= MouseThreshold) { mouseTravel = 0f; return true; }
             if (mouse.scroll.ReadValueFromEvent(e, out Vector2 scroll) && scroll != Vector2.zero) return true;
             if (mouse.middleButton.ReadValueFromEvent(e, out float m) && m > 0.5f) return true;
             if (mouse.leftButton.ReadValueFromEvent(e, out float l) && l > 0.5f) return true;

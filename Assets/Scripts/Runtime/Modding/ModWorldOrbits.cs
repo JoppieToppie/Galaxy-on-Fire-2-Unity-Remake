@@ -25,7 +25,7 @@ namespace GoF2Remake.Modding
         }
         /// <summary>stations.json "orbit" (see OrbitSpec). 'mod' reports the ores it can't resolve when 'resolve' is set
         /// (Apply; Parse only checks the shape).</summary>
-        static OrbitSpec ParseOrbit(ModInfo mod, JToken t, string where, Func<string, int> resolve)
+        internal static OrbitSpec ParseOrbit(ModInfo mod, JToken t, string where, Func<string, int> resolve)
         {
             if (!(t is JObject o)) throw new ModJsonException($"{where}: \"orbit\" must be an object {{ \"station\": ..., \"asteroids\": ... }}");
             foreach (var p in o.Properties())
@@ -96,7 +96,7 @@ namespace GoF2Remake.Modding
                     foreach (var p in h.Properties())
                         if (p.Name != "kind" && p.Name != "centre" && p.Name != "center" && p.Name != "radius" && p.Name != "dps" && p.Name != "raiderDps") Report(mod, $"{where}: unknown hazard field \"{p.Name}\" (ignored)");
                     var kindName = ModJson.Str(h, "kind") ?? "";
-                    if (!Enum.TryParse(kindName, true, out HazardKind kind) || int.TryParse(kindName, out _))
+                    if (!Enum.TryParse(kindName, true, out HazardKind kind) || !string.Equals(Enum.GetName(typeof(HazardKind), kind), kindName.Trim(), StringComparison.OrdinalIgnoreCase))
                         throw new ModJsonException($"{where}: a hazard's \"kind\" is \"heat\", \"radiation\", \"frost\", \"corrosion\" or \"damage\"");
                     var centre = Xyz(h, "centre", where) ?? Xyz(h, "center", where);
                     if (!centre.HasValue) throw new ModJsonException($"{where}: a hazard needs \"centre\": [x, y, z]");
@@ -122,7 +122,7 @@ namespace GoF2Remake.Modding
                 var spec = new GasCloudSpec { plasma = ModJson.Get(g, "plasma") is JToken plasmaRef ? (plasmaRef.Type == JTokenType.Integer ? ((int)plasmaRef).ToString() : (string)plasmaRef) : null, clouds = new List<Vector3>() };
                 if (ModJson.Get(g, "clouds") is JArray cl)
                     foreach (var c in cl)
-                        if (c is JArray v && v.Count == 3) spec.clouds.Add(new Vector3((float)v[0], (float)v[1], (float)v[2]));
+                        if (c is JArray v && v.Count == 3 && v.All(FiniteComponent)) spec.clouds.Add(new Vector3((float)v[0], (float)v[1], (float)v[2]));
                         else Report(mod, $"{where}: a gas cloud is [x, y, z] (left out)");
                 if (spec.clouds.Count > 0) s.gasClouds = spec;
             }
@@ -170,7 +170,7 @@ namespace GoF2Remake.Modding
                     foreach (var p in m.Properties())
                         if (!MinefieldFields.Contains(p.Name)) Report(mod, $"{where}: unknown minefield field \"{p.Name}\" (ignored)");
                     var kindName = ModJson.Str(m, "kind") ?? "kinetic";
-                    if (!Enum.TryParse(kindName, true, out MinefieldSpec.Kind kind) || int.TryParse(kindName, out _))
+                    if (!Enum.TryParse(kindName, true, out MinefieldSpec.Kind kind) || !string.Equals(Enum.GetName(typeof(MinefieldSpec.Kind), kind), kindName.Trim(), StringComparison.OrdinalIgnoreCase))
                         throw new ModJsonException($"{where}: a minefield's \"kind\" is \"kinetic\", \"web\", \"cryo\", \"thermal\" or \"corrosion\"");
                     var centre = Xyz(m, "centre", where) ?? Xyz(m, "center", where);
                     if (!centre.HasValue) throw new ModJsonException($"{where}: a minefield needs \"centre\": [x, y, z]");
@@ -379,7 +379,7 @@ namespace GoF2Remake.Modding
                                     if (ModJson.Get(co, field) is JArray arr)
                                         foreach (var ce in arr)
                                             if (ce is JArray xyz && (xyz.Count == 3 || xyz.Count == 4) && xyz.All(v => v.Type == JTokenType.Integer || v.Type == JTokenType.Float))
-                                            { if (list.Count < 12) list.Add(new Vector4((float)xyz[0], (float)xyz[1], (float)xyz[2], xyz.Count == 4 ? Mathf.Clamp((float)xyz[3], 1f, 40000f) : 0f)); }
+                                            { if (list.Count < 12) list.Add(new Vector4((float)xyz[0], (float)xyz[1], (float)xyz[2], xyz.Count == 4 && (float)xyz[3] > 0f ? Mathf.Clamp((float)xyz[3], 1f, 40000f) : 0f)); }
                                             else Report(mod, $"{where}: a conductor's place is [x, y, z] or [x, y, z, radius] (left out)");
                                 cs.radius = Mathf.Clamp(ModJson.Float(co, "radius", 4000f, StationsFile), 100f, 40000f);
                                 cs.receiverRadius = Mathf.Clamp(ModJson.Float(co, "receiverRadius", 40f, StationsFile), 1f, 40000f);
@@ -456,7 +456,7 @@ namespace GoF2Remake.Modding
                 s.fog = true;
                 if (ModJson.Get(f, "color") is JToken c)
                 {
-                    if (!(c is JArray ca) || ca.Count != 3) throw new ModJsonException($"{where}: fog \"color\" must be [r, g, b] (0..1)");
+                    if (!(c is JArray ca) || ca.Count != 3 || !ca.All(FiniteComponent)) throw new ModJsonException($"{where}: fog \"color\" must be [r, g, b] (0..1)");
                     s.fogColor = new Color(Mathf.Clamp01((float)ca[0]), Mathf.Clamp01((float)ca[1]), Mathf.Clamp01((float)ca[2]));
                 }
                 if (ModJson.Has(f, "end")) s.fogEnd = Mathf.Clamp(ModJson.Float(f, "end", 100000f, StationsFile), 5000f, 1000000f);
@@ -464,7 +464,7 @@ namespace GoF2Remake.Modding
             else if (fog != null) throw new ModJsonException($"{where}: orbit \"fog\" is false or {{ \"color\": [r, g, b], \"end\": units }}");
             if (ModJson.Get(o, "sun") is JToken sun)
             {
-                if (!(sun is JArray sa) || sa.Count != 2) throw new ModJsonException($"{where}: orbit \"sun\" must be [yaw, pitch] (degrees)");
+                if (!(sun is JArray sa) || sa.Count != 2 || !sa.All(FiniteComponent)) throw new ModJsonException($"{where}: orbit \"sun\" must be [yaw, pitch] (degrees)");
                 s.sun = new Vector2((float)sa[0], Mathf.Clamp((float)sa[1], -89f, 89f));
             }
             if (ModJson.Get(o, "light2") is JToken l2)
@@ -474,7 +474,7 @@ namespace GoF2Remake.Modding
                 {
                     if (ModJson.Get(lo, "color") is JToken lc)
                     {
-                        if (!(lc is JArray la) || la.Count != 3) throw new ModJsonException($"{where}: orbit light2 \"color\" must be [r, g, b] (0..2)");
+                        if (!(lc is JArray la) || la.Count != 3 || !la.All(FiniteComponent)) throw new ModJsonException($"{where}: orbit light2 \"color\" must be [r, g, b] (0..2)");
                         s.light2Color = new Color(Mathf.Clamp((float)la[0], 0f, 2f), Mathf.Clamp((float)la[1], 0f, 2f), Mathf.Clamp((float)la[2], 0f, 2f));
                     }
                     if (ModJson.Has(lo, "yaw") || ModJson.Has(lo, "pitch"))
@@ -484,7 +484,7 @@ namespace GoF2Remake.Modding
             }
             if (ModJson.Get(o, "ambient") is JToken am)
             {
-                if (!(am is JArray aa) || aa.Count != 3) throw new ModJsonException($"{where}: orbit \"ambient\" must be [r, g, b] (0..1)");
+                if (!(am is JArray aa) || aa.Count != 3 || !aa.All(FiniteComponent)) throw new ModJsonException($"{where}: orbit \"ambient\" must be [r, g, b] (0..1)");
                 s.ambient = new Color(Mathf.Clamp01((float)aa[0]), Mathf.Clamp01((float)aa[1]), Mathf.Clamp01((float)aa[2]), 1f);
             }
             if (ModJson.Get(o, "skybox") is JToken sb) s.skybox = ParseSkybox(mod, sb, $"{where}: orbit");
@@ -508,6 +508,38 @@ namespace GoF2Remake.Modding
                 if (ModJson.Has(po, "pitch")) s.planetPitch = Mathf.Clamp(ModJson.Float(po, "pitch", 0f, StationsFile), -89f, 89f);
             }
             return s;
+        }
+        /// <summary>A system's star map view as a 3D scene (systems.json "mapScene"), null: the game's planets round its sun.</summary>
+        public static MapScene MapSceneOf(int system) => mapScenes.TryGetValue(system, out var s) ? s : null;
+        /// <summary>The node of its system's map scene a station's ring stands on (stations.json "mapArea"), null: none.</summary>
+        public static string MapAreaOf(int station) => mapAreas.TryGetValue(station, out var a) ? a : null;
+        /// <summary>Every map scene model, one per mod and file (ModStations loads them).</summary>
+        public static List<MapScene> MapSceneModels()
+        {
+            Database.Load();
+            var seen = new HashSet<string>(); var list = new List<MapScene>();
+            foreach (var s in mapScenes.Values) if (seen.Add(s.Key)) list.Add(s);
+            return list;
+        }
+        /// <summary>A system's own star map marker images (systems.json "mapMarkers"), null: the game's.</summary>
+        public static MapMarkers MapMarkersOf(int system) => mapMarkers.TryGetValue(system, out var m) ? m : null;
+        /// <summary>systems.json "mapMarkers": { "ring": "textures/ring.png", "selected": "...", "pulse": "..." }, each optional.</summary>
+        static MapMarkers ParseMapMarkers(ModInfo mod, JToken t, string where, bool check)
+        {
+            if (!(t is JObject o)) throw new ModJsonException($"{where}: \"mapMarkers\" must be {{ \"ring\": \"textures/ring.png\", \"selected\": ..., \"pulse\": ... }}");
+            var m = new MapMarkers { mod = mod, ring = ModJson.Str(o, "ring"), selected = ModJson.Str(o, "selected"), pulse = ModJson.Str(o, "pulse") };
+            if (check)
+                foreach (var f in new[] { m.ring, m.selected, m.pulse })
+                    if (f != null && !mod.Source.Exists(f)) throw new ModJsonException($"{where}: the mapMarkers image {f} isn't in the mod");
+            return m;
+        }
+        /// <summary>systems.json "mapScene": { "model": "models/map.glb", "camera": "&lt;name&gt;", "fov": degrees (default 22) }.</summary>
+        static MapScene ParseMapScene(ModInfo mod, JToken t, string where, bool check)
+        {
+            if (!(t is JObject o) || !(ModJson.Str(o, "model") is string model) || !(ModJson.Str(o, "camera") is string camera))
+                throw new ModJsonException($"{where}: \"mapScene\" must be {{ \"model\": \"models/map.glb\", \"camera\": \"<name>\", \"fov\": 22 }}");
+            if (check && !mod.Source.Exists(model)) throw new ModJsonException($"{where}: the mapScene model {model} isn't in the mod");
+            return new MapScene { mod = mod, model = model, camera = camera, fov = Mathf.Clamp(ModJson.Float(o, "fov", 22f, SystemsFile), 5f, 120f) };
         }
         /// <summary>stations.json "mapPlace": { "angle": degrees, "distance": map units }.</summary>
         static MapPlace ParseMapPlace(JToken t, string where)

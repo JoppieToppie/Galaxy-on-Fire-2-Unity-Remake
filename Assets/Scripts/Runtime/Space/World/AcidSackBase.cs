@@ -50,7 +50,7 @@ namespace GoF2Remake.World
             sack = Portable.Make(transform.parent, transform.position + transform.up * (StalkM + Portable.RadiusM), Portable.Kind.AcidSack);
             sack.Level = level;
             spitS = Random.Range(SpitMinS, SpitMaxS);
-            regrowS = -1f;
+            regrowS = chargeS = -1f;
         }
 
         void Update()

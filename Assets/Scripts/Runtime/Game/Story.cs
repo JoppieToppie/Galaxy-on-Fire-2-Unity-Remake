@@ -364,6 +364,8 @@ namespace GoF2Remake.Data
         {
             if (station == Session.VoidOrbit) return true;   // Level::collideStation: no docking at the Void station
             if (Index >= 49 && Index <= 54 && station != 74) return true;
+            // The prism pickup advances the story in space. Leave Bra'Murr before docking again.
+            if (!Session.FreePlay && station == 131 && (Index == 139 || Index == 140)) return true;
             return BlocksJumps(station, storyOrbit);
         }
 
@@ -758,7 +760,7 @@ namespace GoF2Remake.Data
         {
             // Generator::getItemBuyList (shop.md 4.3): Var Hastra before step 7 stocks the tutorial gear 0 / 22 / 55 at price 0
             // (steps 5-6: "go and get yourself a weapon and some armor plating"); selling there pays the same 0.
-            if (station == 78 && Session.CampaignMission < 7) return 0;
+            if (station == 78 && Session.CampaignMission < 7 && (item == 0 || item == 22 || item == 55)) return 0;
             return Index == 20 && station == 55 && item == 41 ? 0 : price;
         }
 
@@ -789,7 +791,7 @@ namespace GoF2Remake.Data
                     // signature (0xbe is asked only of the other Vossk ships, DAT_0025454c = race 1); it was asked of it too.
                     int ship = Session.ShipIndex;
                     if (ship == 42) return -1;
-                    bool vossk = ship >= 0 && ship < Shop.ShipRace.Length && Shop.ShipRace[ship] == 1;
+                    bool vossk = Shop.RaceOfShip(ship) == 1;
                     return vossk && Session.Equipment.Exists(e => e.item == 190) ? -1 : 3215;
                 }
                 case 142:   // a spectral filter, a plasma collector and 15 ionizing missiles; 1 t free cargo

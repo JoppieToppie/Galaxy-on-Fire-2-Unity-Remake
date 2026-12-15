@@ -190,12 +190,16 @@ namespace GoF2Remake.Visuals
                 // The texture's rows as Direct3D stores them (the first is the top); a PNG from Unity's bottom-up rows
                 var rows = request.GetData<byte>();
                 var texture = new Texture2D(w, h, TextureFormat.R8, false);
-                var pixels = new byte[w * h];
-                for (int y = 0; y < h; y++) Unity.Collections.NativeArray<byte>.Copy(rows, y * w, pixels, (h - 1 - y) * w, w);
-                texture.LoadRawTextureData(pixels);
-                System.IO.File.WriteAllBytes(System.IO.Path.Combine(dumpPath, "ui_alpha.png"), texture.EncodeToPNG());
-                UnityEngine.Object.Destroy(texture);
-                Debug.Log("Frame generation: wrote the interface alpha (" + w + " x " + h + ")");
+                try
+                {
+                    var pixels = new byte[w * h];
+                    for (int y = 0; y < h; y++) Unity.Collections.NativeArray<byte>.Copy(rows, y * w, pixels, (h - 1 - y) * w, w);
+                    texture.LoadRawTextureData(pixels);
+                    System.IO.File.WriteAllBytes(System.IO.Path.Combine(dumpPath, "ui_alpha.png"), texture.EncodeToPNG());
+                    Debug.Log("Frame generation: wrote the interface alpha (" + w + " x " + h + ")");
+                }
+                catch (System.Exception e) { Debug.LogWarning($"Frame generation: could not save UI alpha in {dumpPath}: {e.Message}"); }
+                finally { UnityEngine.Object.Destroy(texture); }
             });
         }
 

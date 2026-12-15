@@ -29,17 +29,17 @@ Shader "Hidden/GoF2/HdrCalibration"
                 float paper = max(_Nits.x, 1.0);
                 float value = 0.0;
                 // Left block and its diamond (the same shape either way up)
-                float2 block = float2(0.27, 0.58), half = float2(0.19, 0.27);
-                if (abs(uv.x - block.x) < half.x && abs(uv.y - block.y) < half.y)
+                float2 block = float2(0.27, 0.58), halfSize = float2(0.19, 0.27);
+                if (abs(uv.x - block.x) < halfSize.x && abs(uv.y - block.y) < halfSize.y)
                 {
-                    float2 d = abs(uv - block) / half;
+                    float2 d = abs(uv - block) / halfSize;
                     value = (d.x + d.y < 0.55 ? _Nits.y : 10000.0) / paper;
                 }
                 // Right bands
                 float2 bands = float2(0.73, 0.58);
-                if (abs(uv.x - bands.x) < half.x && abs(uv.y - bands.y) < half.y)
+                if (abs(uv.x - bands.x) < halfSize.x && abs(uv.y - bands.y) < halfSize.y)
                 {
-                    float t = (uv.y - (bands.y - half.y)) / (half.y * 2.0);
+                    float t = (uv.y - (bands.y - halfSize.y)) / (halfSize.y * 2.0);
                     #if UNITY_UV_STARTS_AT_TOP
                     t = 1.0 - t;
                     #endif

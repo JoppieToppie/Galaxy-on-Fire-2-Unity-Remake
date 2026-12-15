@@ -31,6 +31,15 @@ namespace GoF2Remake.World
         int item, amount, pay;
         bool told, helped;
         float repairLeft;
+        double repairCarry;
+
+        internal static int RepairStep(ref double carry, float dt)
+        {
+            carry += RepairPerS * (double)dt;
+            int step = (int)carry;
+            carry -= step;
+            return step;
+        }
 
         void OnEnable() => Active.Add(this);
         void OnDisable() => Active.Remove(this);
@@ -108,7 +117,7 @@ namespace GoF2Remake.World
                 var hp = ship.Hp;
                 if (hp != null && repairLeft > 0f)   // (EnqueueHullRepair at 75 a second)
                 {
-                    int step = Mathf.Min(Mathf.CeilToInt(RepairPerS * Time.deltaTime), (int)repairLeft);
+                    int step = Mathf.Min(RepairStep(ref repairCarry, Time.deltaTime), (int)repairLeft);
                     hp.hull = Mathf.Min(hp.maxHull, hp.hull + step);
                     ship.Target.hp = hp.hull;
                     repairLeft -= step;

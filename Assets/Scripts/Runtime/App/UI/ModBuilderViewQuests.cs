@@ -96,11 +96,12 @@ namespace GoF2Remake.UI
             }
             else if (q.Kind == "mission") BuildMissionOffer(q);
             else Note(questPage, T("mbEventKindNote", "An event runs for everyone when an admin starts it (/event <name>) or a Next event step does."));
+            if (q.Kind != "event") BuildQuestRaces(q);
             if (q.Kind != "event") Int(questPage, T("mbRewardCredits", "Reward (credits)"), q.Reward, 0, 999999999, v => { q.Reward = v; QuestEdited(); });
             BuildVariables(q);
             if (q.Kind != "event")
                 FlagButton(Row(questPage), T("mbAutoComplete", "Completes after its last step"), !(q.Get("autoComplete") is JValue ac && ac.Type == JTokenType.Boolean && !(bool)ac),
-                           v => { q.Set("autoComplete", v ? null : (JToken)false); QuestEdited(); });
+                           v => { q.Set("autoComplete", v ? null : (JToken)false); QuestEdited(true); });
         }
 
         void BuildVariables(ProjectQuest q)
@@ -115,7 +116,7 @@ namespace GoF2Remake.UI
                 Act(row, "×", () => { o.Remove(); q.TidyVariables(); QuestEdited(true); }, "mbv-step");
                 Text(box, T("mbVariableStart", "Starts at (an expression)"), o["value"]?.ToString() ?? "0", 120, s => { o["value"] = Num(s); QuestEdited(); });
                 FlagButton(Row(box), T("mbVariableSetting", "Setting (/event name=value changes it)"), o["setting"] is JValue sv && sv.Type == JTokenType.Boolean && (bool)sv,
-                           b => { if (b) o["setting"] = true; else o.Remove("setting"); QuestEdited(); });
+                           b => { if (b) o["setting"] = true; else o.Remove("setting"); QuestEdited(true); });
             }
             Act(questPage, T("mbAddVariable", "+ Variable"), () => AskText(T("mbAddVariable", "+ Variable"), T("mbVariableName", "Name (letters, digits, _)"), "", name =>
             {
@@ -128,8 +129,8 @@ namespace GoF2Remake.UI
             Note(questPage, T("mbVariablesNote", "Numbers the mission remembers: set them, test them (kills > goal), show them as {wave}."));
         }
 
-        static JToken Num(string s) =>
-            double.TryParse((s ?? "").Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double d) ? (Math.Abs(d - Math.Round(d)) < 1e-9 ? (JToken)(long)Math.Round(d) : d) : (JToken)(s ?? "").Trim();
+        internal static JToken Num(string s) =>
+            double.TryParse((s ?? "").Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double d) ? (d >= long.MinValue && d < 9223372036854775808d && Math.Abs(d - Math.Round(d)) < 1e-9 ? (JToken)(long)Math.Round(d) : d) : (JToken)(s ?? "").Trim();
 
         // ---- the step tree ------------------------------------------------------------------------------------
 

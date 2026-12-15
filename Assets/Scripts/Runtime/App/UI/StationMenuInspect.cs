@@ -282,13 +282,17 @@ namespace GoF2Remake.UI
                 float span = (a - b).magnitude;
                 if (inspectPinch > 1f && span > 1f) insp.Zoom(inspectPinch / span);
                 inspectPinch = span;
+                inspectFling = Vector2.zero;
                 inspectDragging = false;
             }
             else
             {
                 inspectPinch = -1f;
                 Vector2? pos = null;
-                if (down == 1) pos = ts.primaryTouch.position.ReadValue();
+                if (down == 1)
+                {
+                    foreach (var t in ts.touches) if (t.press.isPressed) { pos = t.position.ReadValue(); break; }
+                }
                 else if (Mouse.current != null && Mouse.current.leftButton.isPressed) pos = Mouse.current.position.ReadValue();
                 // A press that began on the settings panel (a slider) or a button stays theirs when the pointer leaves them.
                 bool overUi = inspectTools.PressOverUi(pos, OverInspectButton);
@@ -299,7 +303,7 @@ namespace GoF2Remake.UI
                     delta.y = -delta.y;   // remake (players' request): a drag up takes the camera down, as in Action Freeze
                     inspectDragTravel += delta.magnitude;
                     inspectLast = pos.Value;
-                    inspectFling = delta;
+                    inspectFling = delta / Mathf.Max(frames, 1e-3f);
                     held = true;
                 }
                 else if (inspectDragging)

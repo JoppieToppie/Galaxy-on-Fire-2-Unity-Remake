@@ -35,6 +35,7 @@ namespace GoF2Remake.UI
 {
     public sealed partial class MovieMode
     {
+        readonly Dictionary<string, Transform> spawnedByTrack = new(StringComparer.OrdinalIgnoreCase);
         static readonly Color ObjectPathColor = new Color(0.24f, 0.78f, 1f, 0.9f);
 
         /// <summary>The track a key belongs to; null: the camera's (or none).</summary>
@@ -72,11 +73,15 @@ namespace GoF2Remake.UI
             if (spawnTried.TryGetValue(track.target, out int tried) && Time.frameCount - tried < 60) return null;
             spawnTried[track.target] = Time.frameCount;
             if (!MovieTimeline.PathAt(track.keys, t, out var p, out _, out _, out _, Where)) return null;
+            lookTargets.Remove(track.target);
+            var existing = Find(track.target);
+            if (existing != null) return existing;
             string said = GoF2Remake.Multiplayer.NetCommands.RunOnServer("spawn",
                 $"@a {track.spawn} named {track.target} at {Mathf.RoundToInt(p.x)} {Mathf.RoundToInt(p.y)} {Mathf.RoundToInt(p.z)}", null);
             trackSpawned.Add(track.target);
             lookTargets.Remove(track.target);
             var at = Find(track.target);
+            if (at != null) spawnedByTrack[track.target] = at;
             if (at == null && !Playing && !string.IsNullOrEmpty(said)) Say(said);
             return at;
         }
@@ -84,7 +89,8 @@ namespace GoF2Remake.UI
         /// <summary>A track's ship taken out of the scene: gone at once (NpcShip.Vanish: no explosion, no wreck).</summary>
         bool Unspawn(string name)
         {
-            var at = Find(name);
+            spawnedByTrack.TryGetValue(name, out var at);
+            spawnedByTrack.Remove(name);
             if (at != null)
             {
                 var ship = at.GetComponentInParent<NpcShip>();
@@ -147,11 +153,13 @@ namespace GoF2Remake.UI
         /// the way the camera looks; 'whereItIs': the object's pose now instead. A key there is updated.</summary>
         void AddObjectKey(bool whereItIs = false)
         {
-            if (activeTrack < 0 || activeTrack >= movie.tracks.Count) AddTrack();
+            bool create = activeTrack < 0 || activeTrack >= movie.tracks.Count;
+            if (create && whereItIs) return;
+            if (create) AddTrack();
             var track = movie.tracks[activeTrack];
             var at = Find(track.target);
             if (at == null && (whereItIs || track.target.Length == 0 || track.spawn.Length == 0)) { Say(string.Format(T("movieNoShip", "No \"{0}\" here now. A ship a cue spawns is there after a take."), track.target)); return; }
-            Change();
+            if (!create) Change();
             var key = track.keys.Find(k => Mathf.Abs(k.time - playhead) < Snap * 0.5f);
             string attach = key != null ? key.attach : "";
             if (key == null) { key = new MovieCameraKey { time = playhead }; track.keys.Add(key); }
@@ -263,9 +271,14 @@ namespace GoF2Remake.UI
 
         /// <summary>The track whose ship the command names; below 0: none. The player's track takes its own orders only
         /// ("npc @a player fire"): "player" is in half of the other commands.</summary>
-        int TrackNaming(string command)
+        int TrackNaming(string command) => TrackNaming(movie, command);
+
+        internal static int TrackNaming(MovieTimeline movie, string command)
         {
             if (movie.tracks.Count == 0) return -1;
+            string actor = MovieCueWords.NpcShip(command);
+            if (actor.Length > 0)
+                return movie.tracks.FindIndex(t => string.Equals(t.target, actor, StringComparison.OrdinalIgnoreCase));
             var words = MovieTimeline.Clean(command).Split(' ');
             for (int i = 0; i < movie.tracks.Count; i++)
             {
@@ -289,7 +302,7 @@ namespace GoF2Remake.UI
             if (track.spawn.Length > 0) Field(Pair(T("movieTrackObject", "Object")), "movie-field--name", v => SetTrack(track, v.Trim(), track.spawn)).SetValueWithoutNotify(track.target);
             else PickName(T("movieTrackObject", "Object"), track, "object", ShipNames(), track.target, false, v => { if (v.Length > 0) SetTrack(track, v, track.spawn); });
             Check(T("movieTrackSpawns", "The track spawns it"), track.spawn.Length > 0,
-                  v => { RemoveSpawn(track.target); track.spawn = v ? Session.ShipIndex + " neutral" : ""; if (v && string.Equals(track.target, "player", StringComparison.OrdinalIgnoreCase)) track.target = NewShipName(); });
+                  v => { if (track.spawn.Length > 0) RemoveSpawn(track.target); track.spawn = v ? Session.ShipIndex + " neutral" : ""; if (v && string.Equals(track.target, "player", StringComparison.OrdinalIgnoreCase)) track.target = NewShipName(); });
             if (track.spawn.Length > 0)
             {
                 SpawnPicks(track.spawn, v => SetTrack(track, track.target, v));
@@ -316,7 +329,7 @@ namespace GoF2Remake.UI
         void SetTrack(MovieObjectTrack track, string target, string spawn)
         {
             Change();
-            RemoveSpawn(track.target);
+            if (track.spawn.Length > 0) RemoveSpawn(track.target);
             track.target = target;
             track.spawn = spawn;
             lookTargets.Clear();

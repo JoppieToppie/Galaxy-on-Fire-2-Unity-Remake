@@ -33,7 +33,9 @@ namespace GoF2Remake.Data
                 if (p + 2 > b.Length) throw new FormatException("a .lang file ends inside a length");
                 int n = b[p] << 8 | b[p + 1]; p += 2;
                 if (p + n > b.Length) throw new FormatException("a .lang file ends inside a string");
-                o.Add(utf8.GetString(b, p, n)); p += n;
+                try { o.Add(utf8.GetString(b, p, n)); }
+                catch (DecoderFallbackException e) { throw new FormatException("invalid UTF-8 in language file", e); }
+                p += n;
             }
             return o;
         }

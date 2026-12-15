@@ -75,9 +75,19 @@ namespace GoF2Remake.Visuals
         public static string VariantKey(Material m) =>
             m == null || m.shader == null ? null : m.shader.name + "|" + string.Join(" ", m.shaderKeywords.OrderBy(k => k, StringComparer.Ordinal));
 
+        /// <summary>Only the temporary sky materials. Keep them alive until the template copies are complete.</summary>
+        public sealed class TemporaryMaterials : List<Material>, IDisposable
+        {
+            public void Dispose()
+            {
+                foreach (var material in this) if (material != null) OriginalAssemblies.Gone(material);
+                Clear();
+            }
+        }
+
         /// <summary>Every material the content layer makes from the converted copy (the resource table's, the backdrop's,
         /// the galaxy map's sun) and the plain ones the skies render with: what the shader templates cover.</summary>
-        public static IEnumerable<Material> EveryMaterial()
+        public static IEnumerable<Material> EveryMaterial(TemporaryMaterials temporary)
         {
             var table = OriginalMaterials.Table;
             if (table.materials != null)
@@ -94,7 +104,10 @@ namespace GoF2Remake.Visuals
             foreach (var n in new[] { "GoF2/Unlit", "GoF2/Additive", "Skybox/Cubemap" })
             {
                 var sh = Shader.Find(n);
-                if (sh != null) yield return new Material(sh) { name = n };
+                if (sh == null) continue;
+                var material = new Material(sh) { name = n };
+                temporary.Add(material);
+                yield return material;
             }
         }
 

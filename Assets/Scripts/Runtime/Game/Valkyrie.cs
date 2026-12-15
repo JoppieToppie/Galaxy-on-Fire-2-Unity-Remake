@@ -79,7 +79,7 @@ namespace GoF2Remake.Data
             int s = Open;
             if (!Available || s < 0) return 0;
             if (Session.ValkyrieDelivered == null || Session.ValkyrieDelivered.Length != StageGoods[s].Length)
-                Session.ValkyrieDelivered = new int[StageGoods[s].Length];
+                System.Array.Resize(ref Session.ValkyrieDelivered, StageGoods[s].Length);
             int total = 0;
             var goods = Goods(s);
             for (int i = 0; i < goods.Length; i++)

@@ -79,13 +79,16 @@ namespace GoF2Remake.Data
         {
             if (b.Length < 12 || b[0] != 'R' || b[1] != 'I' || b[2] != 'F' || b[3] != 'F') throw new FormatException("not a WAV file");
             int o = 12, channels = 1, rate = 44100, bits = 16, dataAt = -1, dataLen = 0;
-            while (o + 8 <= b.Length)
+            while (o <= b.Length - 8)
             {
                 int len = BitConverter.ToInt32(b, o + 4);
                 string id = System.Text.Encoding.ASCII.GetString(b, o, 4);
+                if (len < 0 || len > b.Length - o - 8 || (id == "fmt " && len < 16))
+                    throw new FormatException("invalid WAV chunk size");
                 if (id == "fmt ") { channels = BitConverter.ToInt16(b, o + 10); rate = BitConverter.ToInt32(b, o + 12); bits = BitConverter.ToInt16(b, o + 22); }
                 else if (id == "data") { dataAt = o + 8; dataLen = Math.Min(len, b.Length - dataAt); break; }
-                o += 8 + len + (len & 1);
+                o += 8 + len;
+                if (o < b.Length) o += len & 1;
             }
             if (dataAt < 0 || bits != 16 || channels < 1) throw new FormatException("not 16-bit PCM");
             int samples = dataLen / 2;
@@ -120,8 +123,11 @@ namespace GoF2Remake.Data
             }
             var all = new float[frames * channels];
             int read = 0, n;
-            while (read < all.Length && (n = probe.ReadSamples(all, read, all.Length - read)) > 0) read += n;
-            probe.Dispose();
+            using (probe)
+                while (read < all.Length && (n = probe.ReadSamples(all, read, all.Length - read)) > 0) read += n;
+            read -= read % channels;
+            if (read <= 0) throw new FormatException("no complete MP3 frames");
+            if (read < all.Length) Array.Resize(ref all, read);
             var c = AudioClip.Create(name, read / channels, channels, rate, false);
             c.SetData(all, 0);
             return c;

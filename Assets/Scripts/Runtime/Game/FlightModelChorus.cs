@@ -38,7 +38,12 @@ namespace GoF2Remake.Flight
             chorusTravel = true;
             chorusTravelReached = false;
         }
-        void EndTravelBoost() { chorusTravel = false; chorusTravelReached = false; }
+        void EndTravelBoost()
+        {
+            if (chorusTravel) IsBoosting = false;
+            chorusTravel = false;
+            chorusTravelReached = false;
+        }
         /// <summary>Chorus flight's dash (UDashComponent, the dodge keys): -1 left, +1 right. A press while one runs is kept
         /// for its end when it comes within the last BufferTimeWindow; true = started or buffered.</summary>
         public bool ChorusDash(int dir)
@@ -102,7 +107,7 @@ namespace GoF2Remake.Flight
             float factor = chorusDrift == 1 ? ChorusCurve(ChorusDriftTurn, speedShare) : ChorusCurve(ChorusTurnBySpeed, Mathf.Max(0f, v.z) / top);
             float maxRate = baseRate * factor;
             float step = baseRate / (ChorusTurnRampMs / Mathf.Max(0.05f, Inertia))
-                         * (chorusTravel ? ChorusTravelTurnAccel : IsBoosting ? ChorusBoostTurnAccel : 1f) * dtMs;
+                         * (chorusTravel ? ChorusTravelTurnAccel : IsBoosting ? ChorusBoostTurnAccel : 1f) * HandlingResponseUpgradeScale * dtMs;
             freeYaw = ChorusRate(freeYaw, Mathf.Clamp(input.aim.x, -1f, 1f) * maxRate, step);
             YawInput = Mathf.Clamp(input.aim.x, -1f, 1f);
             freePitch = ChorusRate(freePitch, Mathf.Clamp(input.aim.y, -1f, 1f) * maxRate, step);
@@ -115,7 +120,12 @@ namespace GoF2Remake.Flight
             freeRoll = roll * baseRate * RollScale;   // the roll isn't accelerated: AngularVelocity.Z = input x max
             float rollRad = -freeRoll * dtMs;
             rollLevelled = false;
-            if (IsLeveling) { rollRad += AutoLevelRoll(dtMs, shipUp, shipRight) * RollScale; if (rollLevelled) IsLeveling = false; }
+            float pitchRad = freePitch * dtMs;
+            if (IsLeveling)
+            {
+                rollRad += AutoLevelRoll(dtMs, shipUp, shipRight) * RollScale;
+                pitchRad += LevelNose(dtMs, shipUp, shipRight, Mathf.Abs(input.aim.y) > 1e-4f);
+            }
             YawRate = freeYaw / RateToRadiansPerMs;
             PitchRate = freePitch / RateToRadiansPerMs;
 
@@ -124,7 +134,7 @@ namespace GoF2Remake.Flight
             if (chorusTravel && thrust < ChorusBrakeAxis) EndTravelBoost();   // the brake ends it
             if (chorusTravel) thrust = 1f;   // ApplyThrustInput: the throttle is held full while it runs
             ThrustInput = new Vector3(0f, 0f, thrust);
-            float accelScale = Style.accelScale * FreeEaseFwdMs / (FreeEaseFwdMs + AccelMs);   // a mod's bonus, a heavy hull
+            float accelScale = Style.accelScale * FreeEaseFwdMs / (FreeEaseFwdMs + AccelMs) * HandlingAccelerationUpgradeScale;   // a mod's bonus, a heavy hull
             if (chorusDrift == 1)
             {
                 // Drifting: no thrust and no lateral damping; the world-space velocity keeps its direction while the nose turns
@@ -159,7 +169,7 @@ namespace GoF2Remake.Flight
                 rate = curve != null ? ChorusCurve(curve, fwd / top) : ChorusRecoveryAccel;                    // DRIFT RECOVERING
                 // The input's size scales the rate, not the target (1 with no input); LinearAccelX on every state.
                 rate *= perMs * accelScale * (thrust == 0f ? 1f : Mathf.Abs(thrust));
-                fwd = Mathf.MoveTowards(fwd, target, rate * dtMs);
+                fwd = LimitForwardAcceleration(fwd, Mathf.MoveTowards(fwd, target, rate * dtMs), ForwardThrustFraction);
                 // Sideways and up / down (a drift's slide, a hit) fade together, by the whole speed's curve.
                 var side = new Vector2(v.x, v.y);
                 float sm = side.magnitude;
@@ -207,13 +217,11 @@ namespace GoF2Remake.Flight
             VisualYawBank = Mathf.Clamp(input.aim.x * 0.8f - lateral * 0.5f, -1f, 1f) * he;
             VisualPitchBank = Mathf.Clamp(input.aim.y * 0.8f, -1f, 1f) * he;
 
-            float pushUnits = 0f;
-            if (Mathf.Abs(collisionPush) > CollisionPushCutoff) { pushUnits = collisionPush * dtMs; collisionPush *= CollisionPushDecay; }
-            else collisionPush = 0f;
+            float pushUnits = CollisionDisplacement(dtMs);
 
             return new FrameResult
             {
-                pitchDeg = freePitch * dtMs * Mathf.Rad2Deg,
+                pitchDeg = pitchRad * Mathf.Rad2Deg,
                 yawDeg = freeYaw * dtMs * Mathf.Rad2Deg,
                 rollDeg = rollRad * Mathf.Rad2Deg,
                 move = FreeVelocity * dtMs + dashMove,
@@ -229,8 +237,12 @@ namespace GoF2Remake.Flight
             else if (Mathf.Abs(target) < Mathf.Abs(rate)) return target;
             return Mathf.MoveTowards(rate, target, step);
         }
+        bool lowSpeedNow;
+
         public void Configure(FlightStats s)
         {
+            lowSpeedNow = false;
+            lowSpeedMs = 0f;
             stats = s;
             R = s.rules ?? FlightRules.Default;
             strafeRamp = R.strafeRampStart;
@@ -248,7 +260,7 @@ namespace GoF2Remake.Flight
         void FillStyle(StyleState st, FlightStats s, FlightTuning t)
         {
             // Ship::getHandling() = handling/100 + 0.2 per handling upgrade
-            float baseH = s.handling / 100f + R.handlingPerUpgrade * s.handlingUpgrades;
+            float baseH = s.handling / 100f + (R.percentageHandlingUpgrades ? 0f : R.handlingPerUpgrade * s.handlingUpgrades);
             // PlayerEgo ctor: H = (h + h*agility/100) * 20
             st.handling = (baseH + baseH * (t.agility / 100f)) * 20f;
 
@@ -264,7 +276,7 @@ namespace GoF2Remake.Flight
             // Remake, for mods (ModFlight): the style's bonuses.
             var b = t.bonus ?? new FlightBonus();
             st.speedScale = FlightBonus.Scale(b.topSpeed);
-            st.turnScale = FlightBonus.Scale(b.turnRate);
+            st.turnScale = FlightBonus.Scale(b.turnRate) * HandlingTurnUpgradeScale;
             st.strafeScale = FlightBonus.Scale(b.strafeSpeed);
             st.accelScale = FlightBonus.Scale(b.acceleration);
             st.pitchTurnScale = FlightBonus.Scale(b.pitchTurnRate); st.yawTurnScale = FlightBonus.Scale(b.yawTurnRate); st.rollTurnScale = FlightBonus.Scale(b.rollTurnRate);
@@ -279,12 +291,13 @@ namespace GoF2Remake.Flight
         public float WeaponDamageFactor => AtFullStop ? Mathf.Max(0.1f, 1f + Style.fullStopDamage / 100f) : 1f;
         /// <summary>The damage the ship takes x this: 1 - lowSpeedResistance % once it has flown below 30 m/s for a second
         /// (Target.damageFactor on the player's ship), else 1.</summary>
-        public float DamageTakenFactor => lowSpeedMs >= R.lowSpeedDelayMs ? Mathf.Clamp(1f - Style.lowSpeedResistance / 100f, 0f, 1f) : 1f;
+        public float DamageTakenFactor => lowSpeedNow && lowSpeedMs >= R.lowSpeedDelayMs ? Mathf.Clamp(1f - Style.lowSpeedResistance / 100f, 0f, 1f) : 1f;
         /// <summary>Each frame's speed (units / ms, the velocity's magnitude) for the passives above.</summary>
         void UpdateSpeedBonuses(float dtMs, float speed)
         {
             AtFullStop = speed < R.fullStopSpeed;
-            lowSpeedMs = speed <= R.lowSpeedSpeed ? lowSpeedMs + Mathf.Max(0f, dtMs) : 0f;
+            lowSpeedNow = speed <= R.lowSpeedSpeed;
+            lowSpeedMs = lowSpeedNow ? lowSpeedMs + Mathf.Max(0f, dtMs) : 0f;
         }
         /// <summary>Handling after the hardcore-mode cargo penalty: H*(0.6 + 0.4*(1 - load/max)).</summary>
         public float EffectiveHandling

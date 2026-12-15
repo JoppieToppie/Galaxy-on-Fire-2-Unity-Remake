@@ -5,12 +5,14 @@
 // (auto shutdown) and is started again on the next pulse; a reset (the app back from the background, an audio session
 // change) or a stop marks it for a restart. Devices without a Taptic Engine (iPads, the iPod touch) report no support.
 
+#include <atomic>
 #import <Foundation/Foundation.h>
 #import <CoreHaptics/CoreHaptics.h>
 
 static CHHapticEngine* gof2Engine = nil;
 static id<CHHapticPatternPlayer> gof2Player = nil;
 static volatile BOOL gof2Running = NO;
+static std::atomic<unsigned> gof2Generation{0};
 static int gof2Supported = -1;   // unknown
 
 static BOOL gof2EnsureEngine()
@@ -19,15 +21,21 @@ static BOOL gof2EnsureEngine()
     {
         NSError* error = nil;
         gof2Engine = [[CHHapticEngine alloc] initAndReturnError:&error];
-        if (gof2Engine == nil) { gof2Supported = 0; return NO; }
+        if (gof2Engine == nil) return NO;
         gof2Engine.playsHapticsOnly = YES;      // no audio: the game's own sounds go through Unity
         gof2Engine.autoShutdownEnabled = YES;   // idle = off, saves power
         // Core Haptics calls these on its own queue; the pulses read and replace gof2Player on the main thread (Unity's),
         // and a strong static assigned from two threads can over-release the player: both handled on the main thread.
-        gof2Engine.resetHandler = ^{ dispatch_async(dispatch_get_main_queue(), ^{ gof2Running = NO; gof2Player = nil; }); };
-        gof2Engine.stoppedHandler = ^(CHHapticEngineStoppedReason reason) {
-            dispatch_async(dispatch_get_main_queue(), ^{ gof2Running = NO; gof2Player = nil; });
+        void (^stopped)(void) = ^{
+            unsigned generation = gof2Generation.load();
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (generation != gof2Generation.load()) return;
+                gof2Running = NO;
+                gof2Player = nil;
+            });
         };
+        gof2Engine.resetHandler = stopped;
+        gof2Engine.stoppedHandler = ^(CHHapticEngineStoppedReason reason) { stopped(); };
     }
     if (!gof2Running)
     {
@@ -68,7 +76,7 @@ extern "C"
         id<CHHapticPatternPlayer> player = [gof2Engine createPlayerWithPattern:pattern error:&error];
         if (player == nil) { gof2Running = NO; return; }   // the engine went away meanwhile: started again next time
         if (gof2Player != nil) [gof2Player stopAtTime:CHHapticTimeImmediate error:nil];
-        if ([player startAtTime:CHHapticTimeImmediate error:&error]) gof2Player = player;
+        if ([player startAtTime:CHHapticTimeImmediate error:&error]) { ++gof2Generation; gof2Player = player; }
         else { gof2Running = NO; gof2Player = nil; }
     }
 

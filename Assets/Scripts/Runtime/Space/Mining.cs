@@ -42,6 +42,8 @@ namespace GoF2Remake.Flight
         /// <summary>Optional mod rule: why the current ship cannot mine (null = allowed).</summary>
         public static Func<int, string> MineRefusal = ship => Database.Shared.Ship(ship)?.noMining == true
             ? Localization.Extra("shipCantMine", "This ship can't mine.") : null;   // remake mods: ships.json "canMine": false
+        static string MiningRefusal(int ship) =>
+            GoF2Remake.World.SpaceHooks.MiningClassRefusal(ship) ?? MineRefusal?.Invoke(ship);
 
         const float M = 0.05f;
         // 0x46abe000 (22000 units); remake mods: the flown ship's "crosshairDistance" (Modding.ModShipView.CrosshairMeters)
@@ -175,7 +177,20 @@ namespace GoF2Remake.Flight
             // Destroyed: the approach / landing / minigame drops without handing anything back (#132: the fire button or the
             // asteroid going ran Undock, which gave the steering, guns and chase camera back on the death screen).
             if (health == null) health = GetComponent<PlayerHealth>();   // added after Mining (SpaceLevel.Awake)
-            if (health != null && health.Dead) { if (State != Phase.Idle) DropOnDeath(); return; }
+            if (health != null && health.Dead)
+            {
+                if (State != Phase.Idle) DropOnDeath();
+                if (beamOn || Beaming != null)
+                {
+                    Beaming = null;
+                    beamOn = false;
+                    beamTarget = null;
+                    beamFx?.Off();
+                    drillSound.Stop();
+                    beamCut.Clear();
+                }
+                return;
+            }
             float dtMs = Time.deltaTime * 1000f;
             // MGame::OnTouchBegin 0x1a838c: the fire button is the mining button too. During the approach, the landing and
             // the settle it turns the autopilot off (hudEvent 6, dockToAsteroid(null), Hud::releaseAllKeys: that press
@@ -219,7 +234,7 @@ namespace GoF2Remake.Flight
         void UpdateLock(float dtMs)
         {
             // A class rule blocks both ordinary drilling and the beam: remove the asteroid lock before either can start.
-            string refusal = MineRefusal?.Invoke(Session.ShipIndex);
+            string refusal = MiningRefusal(Session.ShipIndex);
             if (!string.IsNullOrEmpty(refusal))
             {
                 if (!miningBlockedNoticeShown) Say(refusal);
@@ -314,7 +329,7 @@ namespace GoF2Remake.Flight
         {
             if (State == Phase.Idle)
             {
-                string refusal = MineRefusal?.Invoke(Session.ShipIndex);
+                string refusal = MiningRefusal(Session.ShipIndex);
                 if (!string.IsNullOrEmpty(refusal)) { Say(refusal); return false; }
             }
             switch (State)
@@ -427,7 +442,7 @@ namespace GoF2Remake.Flight
             };
             Game.NewTon += () => Haptics.Play(Haptics.DrillTon);   // remake
             stutterMs = 0f;
-            Target.radius = 0f;   // Player radius 0: can't be hit or collided while mined
+            Target.HoldMiningRadius(true);   // Player radius 0: can't be hit or collided while mined
             State = Phase.Mining;
             miners = 1;
             if (weapons != null) weapons.Blocked = true;   // PlayerEgo::isMining: no guns, no missiles, no boost
@@ -580,6 +595,7 @@ namespace GoF2Remake.Flight
                 var spin = Target.GetComponent<Spin>();
                 bool othersOn = GoF2Remake.World.SpaceHooks.SharedOrbit != null
                                 && GoF2Remake.World.SpaceHooks.SharedOrbit.OthersOn(Target);
+                if (!othersOn) Target.HoldMiningRadius(false);
                 if (spin != null && !othersOn) spin.enabled = true;
             }
             State = Phase.Idle;
@@ -601,6 +617,7 @@ namespace GoF2Remake.Flight
                 // Multiplayer: not while another player is still on it (NetOrbit starts it once they have left).
                 bool othersOn = GoF2Remake.World.SpaceHooks.SharedOrbit != null
                                 && GoF2Remake.World.SpaceHooks.SharedOrbit.OthersOn(Target);
+                if (!othersOn) Target.HoldMiningRadius(false);
                 if (spin != null && !othersOn) spin.enabled = true;
             }
             State = Phase.Idle;
@@ -638,7 +655,7 @@ namespace GoF2Remake.Flight
         /// locked asteroid (the nose on it, in reach, room in the hold). Otherwise the press stays the guns': a far or missed
         /// asteroid or a full hold no longer silences them (a locked asteroid behind an enemy did, mid-fight).</summary>
         bool BeamClaimsFire() =>
-            BeamMode && State == Phase.Idle && string.IsNullOrEmpty(MineRefusal?.Invoke(Session.ShipIndex))
+            BeamMode && State == Phase.Idle && string.IsNullOrEmpty(MiningRefusal(Session.ShipIndex))
             && (beamOn || (Locked != null && Locked.Alive && !beamRefused && StartRefusal(Locked) == null));
 
         /// <summary>The radius of the rock's visible surface in metres: about 0.85 of the mesh's bounding radius (the hit radius
@@ -649,9 +666,15 @@ namespace GoF2Remake.Flight
         float AlongToRock(Target t, out float surface)
         {
             surface = SurfaceRadius(t);
-            var oc = ship.transform.position - t.transform.position;
-            float b = Vector3.Dot(oc, ship.transform.forward), disc = b * b - (oc.sqrMagnitude - surface * surface);
-            return disc >= 0f ? Mathf.Max(0f, -b - Mathf.Sqrt(disc)) : -1f;
+            return RayToRock(ship.transform.position - t.transform.position, ship.transform.forward, surface);
+        }
+
+        public static float RayToRock(Vector3 oc, Vector3 heading, float surface)
+        {
+            float b = Vector3.Dot(oc, heading), disc = b * b - (oc.sqrMagnitude - surface * surface);
+            if (disc < 0f) return -1f;
+            float root = Mathf.Sqrt(disc);
+            return -b + root < 0f ? -1f : Mathf.Max(0f, -b - root);
         }
 
         /// <summary>Why the beam can't start on 't' (null = it can; "" = the heading misses the rock: no message).</summary>

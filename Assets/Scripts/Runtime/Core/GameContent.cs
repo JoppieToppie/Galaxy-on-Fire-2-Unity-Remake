@@ -87,7 +87,8 @@ namespace GoF2Remake.Data
         }
 
         /// <summary>The folder the GPU-ready caches made from the converted copy go to (dropped with it).</summary>
-        public static string GpuCache => Path.Combine(Root, "_gpu", "v" + OriginalConverter.FormatVersion);
+        public static string GpuCache => Path.Combine(Root, "_gpu", $"v{OriginalConverter.FormatVersion}-encoder{TextureEncoderVersion}");
+        public const int TextureEncoderVersion = 2;
 
         static string FirstLine(string path)
         {
@@ -106,12 +107,17 @@ namespace GoF2Remake.Data
         {
             installed = null;
             hdActive = null;
+            Refreshing?.Invoke();
             Refreshed?.Invoke();
+            CachesReset?.Invoke();
         }
 
         /// <summary>After Refresh: what was read from the cache (or found missing in it) is to be read again. The caches
         /// subscribe as they reset their statics (never cleared here: their order is undefined).</summary>
         public static event System.Action Refreshed;
+
+        // Detach generated references before the caches destroy them, refill only after every cache reset.
+        public static event System.Action Refreshing, CachesReset;
 
         /// <summary>A file of the cache by its path there ("Resources/GoF2Data/items.json"): the HD folder's while it is on,
         /// else the copy's; null when neither has it.</summary>

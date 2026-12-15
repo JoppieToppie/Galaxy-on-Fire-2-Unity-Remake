@@ -43,12 +43,22 @@ namespace GoF2Remake.Flight
             stormLastAt = t.transform.position;
         }
         /// <summary>The chain: every deviceGrowMs the nearest other ship the Storm may strike within its jump of the last one.</summary>
+        static bool StrikeDue(ref float elapsed, float interval)
+        {
+            if (elapsed < interval) return false;
+            elapsed -= interval;
+            return true;
+        }
+
         void UpdateStorm(float dtMs)
         {
             if (stormEntry == null || stormLeft <= 0) return;
             stormMs += dtMs;
-            if (stormMs < Mathf.Max(50f, stormEntry.growMs)) return;
-            stormMs = 0f;
+            float interval = Mathf.Max(50f, stormEntry.growMs);
+            while (stormLeft > 0 && stormEntry != null && StrikeDue(ref stormMs, interval)) JumpStorm();
+        }
+        void JumpStorm()
+        {
             var at = stormLast != null ? stormLast.transform.position : stormLastAt;
             float r = StormReach(stormEntry), best = r * r;
             Target next = null;
@@ -92,7 +102,8 @@ namespace GoF2Remake.Flight
                     float dmg = Device.OverchargeDamage(cost, e.damagePercent);
                     bool beam = e.rules.type == Device.Type.OverchargeBeam;
                     float range = e.radius * M;
-                    var all = Target.All;
+                    using var snapshot = UnityEngine.Pool.ListPool<Target>.Get(out var all);
+                    all.AddRange(Target.All);
                     for (int i = all.Count - 1; i >= 0; i--)
                     {
                         var t = all[i];
@@ -193,7 +204,8 @@ namespace GoF2Remake.Flight
                     {
                         // every hostile ship within deviceRange2 of the way flown takes the device's damage (ES2's sphere trace)
                         float r2 = e.range2 * M;
-                        var all = Target.All;
+                        using var snapshot = UnityEngine.Pool.ListPool<Target>.Get(out var all);
+                        all.AddRange(Target.All);
                         for (int i = all.Count - 1; i >= 0; i--)
                         {
                             var t = all[i];
@@ -275,7 +287,8 @@ namespace GoF2Remake.Flight
             try
             {
                 float r = tetherEntry.radius * M;
-                var all = Target.All;
+                using var snapshot = UnityEngine.Pool.ListPool<Target>.Get(out var all);
+                all.AddRange(Target.All);
                 for (int i = all.Count - 1; i >= 0; i--)
                 {
                     var o = all[i];
@@ -502,7 +515,8 @@ namespace GoF2Remake.Flight
         void Slow(Entry e, Vector3 centre, float radius, HashSet<Target> reached)
         {
             float factor = Device.SlowFactor(e.slowPercent);
-            var all = Target.All;
+            using var snapshot = UnityEngine.Pool.ListPool<Target>.Get(out var all);
+            all.AddRange(Target.All);
             for (int i = all.Count - 1; i >= 0; i--)
             {
                 var t = all[i];
@@ -524,9 +538,14 @@ namespace GoF2Remake.Flight
             {
                 case Device.Type.EmpShot:
                     Explosion.Spawn(11, p, dir, e.radius / ShockScaleUnits, null, false);
-                    Slow(e, p, e.radius * M, null);
-                    if (Affects(t) && t.SlowBy != null && (t.transform.position - p).sqrMagnitude > e.radius * M * e.radius * M)
-                        t.SlowBy(e.rules.durationMs, Device.SlowFactor(e.slowPercent), true);   // a big hull whose centre lies beyond the radius
+                    var reached = new HashSet<Target>();
+                    Slow(e, p, e.radius * M, reached);
+                    if (Affects(t) && !reached.Contains(t))
+                    {
+                        t.lastPlayerWeapon = e.item.index;
+                        t.SlowBy?.Invoke(e.rules.durationMs, Device.SlowFactor(e.slowPercent), true);
+                        if (e.emp > 0) weapons?.DeviceHit(t, 0f, e.emp, dir, e.item.index);
+                    }
                     break;
                 case Device.Type.ShieldDisruptor:
                     ShieldHit(e, t, dir);

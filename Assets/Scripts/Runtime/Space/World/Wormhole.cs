@@ -35,7 +35,10 @@ namespace GoF2Remake.World
         public const float RadiusUnits = 40000f, InsideUnits = 1000f;
         const int OpenMs = 60000, ShrinkMs = 3000, GrowMs = 3000;
 
-        int timer;          // +0x150
+        double elapsedMs;
+        int timer { get => (int)System.Math.Floor(elapsedMs); set => elapsedMs = value; }
+
+        internal static void AdvanceTimer(ref double ms, float dt) => ms += dt * 1000.0;
         int scale = 4096;   // +0x154, 4096 = full size
         bool missionLock = true;   // +0x15c
         GameObject model;
@@ -155,12 +158,11 @@ namespace GoF2Remake.World
         void Update()
         {
             if (!Visible) return;
-            int dt = Mathf.RoundToInt(Time.deltaTime * 1000f);
-            timer += dt;
+            AdvanceTimer(ref elapsedMs, Time.deltaTime);
             if (Mirrored)
             {
                 // The leader's: grown, open or shrunk by its timer only (the leader's states say where it goes or hides).
-                timer = Mathf.Min(timer, mirrorCap);
+                if (elapsedMs > mirrorCap) timer = mirrorCap;
                 scale = timer < 0 ? 4096 - (int)(-timer / (float)GrowMs * 4096f)
                       : timer > OpenMs ? 4096 - (int)((timer - OpenMs) / (float)ShrinkMs * 4096f) : 4096;
                 scale = Mathf.Clamp(scale, 0, 4096);

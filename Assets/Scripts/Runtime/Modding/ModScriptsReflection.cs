@@ -43,7 +43,10 @@ namespace GoF2Remake.Modding
         {
             if (type.IsByRef) type = type.GetElementType();
             if (v != null && (v.Type == DataType.Function || v.Type == DataType.ClrFunction) && typeof(Delegate).IsAssignableFrom(type) && type != typeof(Delegate))
+            {
+                if (v.Type != DataType.Function) throw new ScriptRuntimeException("a Lua function is needed");
                 return MakeDelegate(type, v);
+            }
             return FromLua(v, type);
         }
 

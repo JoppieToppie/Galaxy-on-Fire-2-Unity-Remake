@@ -24,9 +24,10 @@ namespace GoF2Remake.Modding
         public enum Kind { Item, Ship, System, Station, Race }
 
         static Dictionary<Kind, Dictionary<string, int>> table;
+        static bool dirty, unreadable;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() => table = null;
+        static void ResetStatics() { table = null; dirty = unreadable = false; }
 
         static string FilePath => Path.Combine(GoF2Remake.GamePaths.Data, "mod_registry.json");
         static string OldPath => Path.Combine(ModManager.UserFolder, "registry.json");
@@ -35,19 +36,58 @@ namespace GoF2Remake.Modding
         {
             get
             {
-                if (table != null) return table;
+                if (table != null && !unreadable)
+                {
+                    if (dirty) Save();
+                    return table;
+                }
+                var fallback = table;
+                unreadable = false;
                 table = new Dictionary<Kind, Dictionary<string, int>>();
                 foreach (Kind k in Enum.GetValues(typeof(Kind))) table[k] = new Dictionary<string, int>(StringComparer.Ordinal);
                 try
                 {
                     if (!File.Exists(FilePath) && File.Exists(OldPath)) File.Move(OldPath, FilePath);
-                    if (File.Exists(FilePath) && JToken.Parse(File.ReadAllText(FilePath)) is JObject o)
+                    if (File.Exists(FilePath))
+                    {
+                        var o = JObject.Parse(File.ReadAllText(FilePath));
                         foreach (Kind k in Enum.GetValues(typeof(Kind)))
-                            if ((o[Key(k)] ?? (k == Kind.Race ? o["factions"] : null)) is JObject entries)   // (mod races' old name)
-                                foreach (var p in entries.Properties())
-                                    if (p.Value.Type == JTokenType.Integer) table[k][p.Name] = (int)p.Value;
+                        {
+                            var value = o[Key(k)] ?? (k == Kind.Race ? o["factions"] : null);
+                            if (value == null) continue;
+                            if (!(value is JObject entries)) throw new InvalidDataException(Key(k));
+                            foreach (var p in entries.Properties())
+                            {
+                                if (p.Value.Type != JTokenType.Integer) throw new InvalidDataException(p.Name);
+                                table[k][p.Name] = (int)p.Value;
+                            }
+                        }
+                    }
+                    // Keep numbers already handed to the live tables. If a repaired registry conflicts,
+                    // leave it alone until restart, when all consumers can rebuild together.
+                    if (fallback != null)
+                    {
+                        bool merged = false;
+                        foreach (var kind in fallback)
+                            foreach (var entry in kind.Value)
+                            {
+                                var entries = table[kind.Key];
+                                if (entries.TryGetValue(entry.Key, out int number) && number == entry.Value) continue;
+                                if (entries.ContainsKey(entry.Key) || entries.ContainsValue(entry.Value))
+                                    throw new InvalidDataException("number conflict for " + entry.Key);
+                                entries.Add(entry.Key, entry.Value);
+                                merged = true;
+                            }
+                        if (merged) Save();
+                    }
                 }
-                catch (Exception e) { Debug.LogWarning($"Mods: registry.json unreadable ({e.Message}); numbering anew"); }
+                catch (Exception e)
+                {
+                    unreadable = true;
+                    if (fallback != null) table = fallback;
+                    else foreach (var entries in table.Values) entries.Clear();
+                    Debug.LogWarning($"Mods: registry.json unreadable ({e.Message}), leaving it unchanged");
+                }
                 return table;
             }
         }
@@ -78,6 +118,8 @@ namespace GoF2Remake.Modding
             var t = Table[kind];
             if (t.TryGetValue(key, out int have)) return have == index;
             if (index < originalCount || t.ContainsValue(index)) return false;
+            // Bound sparse imports by the number of real entries, even across repeated adoptions.
+            if (index > (long)originalCount + t.Count + 4096 || index == int.MaxValue) return false;
             t[key] = index;
             Save();
             return true;
@@ -85,16 +127,22 @@ namespace GoF2Remake.Modding
 
         static void Save()
         {
+            if (unreadable) return;
+            dirty = true;
             try
             {
                 var o = new JObject();
-                foreach (var kv in Table)
+                foreach (var kv in table)
                 {
                     var e = new JObject();
                     foreach (var p in kv.Value) e[p.Key] = p.Value;
                     o[Key(kv.Key)] = e;
                 }
-                File.WriteAllText(FilePath, o.ToString());
+                string tmp = FilePath + ".tmp";
+                File.WriteAllText(tmp, o.ToString());
+                if (File.Exists(FilePath)) File.Replace(tmp, FilePath, null);
+                else File.Move(tmp, FilePath);
+                dirty = false;
             }
             catch (Exception e) { Debug.LogWarning($"Mods: can't write registry.json: {e.Message}"); }
         }

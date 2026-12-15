@@ -132,7 +132,7 @@ Research: `Reference/research/space_level_setup.md`, `space_backdrop.md` (+ `spa
 - **Phones' fill rate and lights** (2026-11-30): the flight scene's costs a phone feels, cut on the low settings only.
   - **Fog sprites at Low**: SET_FOG's 15 additive sprites of 10 000 units (500 m, `OrbitBuilder.SpawnDust`, `SpaceDust`)
     wrap round the camera at full strength from 50 m in, so 2-5 of them cover the whole screen at any time. At detail
-    distance Low (`Settings.DetailDistance` 0: the Low preset, Android's default; the same test as `Settings.LiveSkies`)
+    distance Low (`Settings.DetailDistance` 0: the Low preset, Android's default)
     the orbit gets 6 of 6000 units: thinner haze, about a third of the overdraw. From the next orbit; the Fog option (the
     scene's linear fog, off from Medium down) doesn't touch them, so Medium keeps the original's 15.
   - **Cloak copy** (`CloakPass`): the frame's copy runs only while a requested cloak is on screen: `Request(owner, on,
@@ -155,6 +155,13 @@ Research: `Reference/research/space_level_setup.md`, `space_backdrop.md` (+ `spa
     `GoF2/HazardCloud`'s per-pixel noise is left: baking it needs a new texture asset.
 - **Fog in builds**: Graphics > Fog Modes is Custom (Linear / Exp / Exp2 kept, `m_FogStripping: 1`, PR #106): on Automatic
   the fog variants were stripped, since no scene has fog on (the game turns it on from code).
+- **Unity7 lighting calibration** (7000.0a23, URP17.7): the engine divides its BRDF by PI and migrates default
+  exposure to `-log2(PI)`. `HullForwardPass` divides only the older manual cube/rim, GoF3 lighting, authored emission
+  and radial-fog colour by PI. The gamma-sun path first recovers the legacy diffuse before its nonlinear conversion.
+  Standard URP lighting keeps its own normalization. This prevents a0.2 legacy reflection becoming0.628 at default
+  exposure. Unlit backgrounds, panels, travel effects and Cloak keep their authored/copy colours; adding the BRDF
+  exposure multiplier there would brighten them again. `LegacyLightingCalibrationTests` checks actual GPU pixels
+  against the previous formula and standard Lit/Unlit controls, including gamma lighting, fog and mod emission.
 - **Hull reflection** (`GoF2/Hull` = `Assets/Shaders/Hull.shader`, a copy of URP 17.7's Lit.shader with one change:
   ForwardLit's fragment is `HullForwardPass.hlsl`'s, URP's own plus the original's `BumpRimCubeShader` terms from the
   fragment source in libgof2hdaa.so: + cubemap(reflect) x clamp(smoothstep(0.6, 1, 1 - N.V), spec^2, 2 spec + rim) +
@@ -175,7 +182,13 @@ Research: `Reference/research/space_level_setup.md`, `space_backdrop.md` (+ `spa
   Matched by eye to GoF3's own render of the Cronus (thumbs/ship_terran_020); the room and the game's ships are unchanged.
   `ModAssetsGuard` puts the keyword back before a build (else the variant is stripped). A mod's hangar / bar goes back to
   Lit (`ModMaterials.PlainLit`; it enables the material's keywords again after the shader switch, which dropped
-  `_EMISSION`, so every mod room lost its glow until 2026-10-24). Tests `ModHullLightingTests`. Measured: no frame-time
+  `_EMISSION`, so every mod room lost its glow until 2026-10-24). A player build keeps only the variants its materials
+  use, and none of the game's own is URP Lit with emission outside a transparent one: `Resources/GoF2Mods/RoomVariants`
+  (`ModMaterials.RoomVariants`) holds each mod template as `PlainLit` makes it (URP Lit, `_GOF2_PBR` left out), else
+  the rooms glowed only in the Editor, which compiles a missing variant on demand (the GoF3 Manticore's hangar, its
+  lighting baked into its emission, a flat grey in the releases until 2026-11-21). A glowing mod material carries
+  `RealtimeDirectEmission` (`ModMaterials.Glowing`; it had `None`, and the 2026.11.20 release drew every mod object but
+  the kit ships without its emission). Tests `ModHullLightingTests`. Measured: no frame-time
   difference (a 4K frame filled with hull, on, off and plain Lit within ±0.1 ms). When URP is updated, copy its Lit.shader
   again and redo the two marked lines. Anything that picks hull renderers by shader name accepts "GoF2/Hull" (the cloaks,
   the star map). Its materials keep the MotionVectors pass on (2026-10-28): URP's LitShader editor, which the shader

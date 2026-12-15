@@ -89,11 +89,11 @@ namespace GoF2Remake.Vr
         }
 
         /// <summary>VrRig, each frame: where the laser hits the UI (screen pixels, origin bottom-left), the click and the
-        /// scroll; 'hit' false = pointing at nothing (the virtual mouse stays where it was, buttons up).</summary>
+        /// scroll; 'hit' false = pointing at nothing (the virtual mouse stays where it was, retaining a captured press).</summary>
         public static void SetPointer(bool hit, Vector2 screen, bool down, float scroll)
         {
             if (hit) pointerPosition = screen;
-            pointerDown = hit && down;
+            pointerDown = down;
             pointerScroll = hit ? scroll : 0f;
         }
 

@@ -130,6 +130,8 @@ namespace GoF2Remake.Tests
         [Test]
         public void LomaOnlyPirateRaiders()
         {
+            using var activity = new SettingsScope<bool>(() => Settings.NpcActivityEnabled, v => Settings.NpcActivityEnabled = v);
+            Settings.NpcActivityEnabled = false;
             // orbit 105 0: raiders 6-9 (mean 7.5), nothing else; all pirates.
             InFreePlay(0);
             var s = Measure(105, 8, 1500);
@@ -143,27 +145,37 @@ namespace GoF2Remake.Tests
         [Test]
         public void LomaOnExtreme()
         {
+            using var activity = new SettingsScope<bool>(() => Settings.NpcActivityEnabled, v => Settings.NpcActivityEnabled = v);
+            Settings.NpcActivityEnabled = false;
             // hardcore: nextInt(3) + 2 n, n = nextInt(4) + 6 -> 12..20
             InFreePlay(0);
             Session.Difficulty = Session.DifficultyExtreme;
+            // These checks require normal ambient traffic in the shared test database.
+            var system = SystemOf(105);
+            using var population = new SettingsScope<float>(() => system.ambientPopulation, v => system.ambientPopulation = v);
+            system.ambientPopulation = 1f;
             var s = Measure(105, 10, 1500);
-            Assert.GreaterOrEqual(s.minRaidersNonZero, 12);
-            Assert.LessOrEqual(s.maxRaiders, 20);
+            Assert.AreEqual(1.0, s.raidersAny);
+            Assert.AreEqual(12, s.minRaidersNonZero);
+            Assert.AreEqual(20, s.maxRaiders);
+            Assert.AreEqual(0.0, s.local + s.jumpers + s.freighters);
         }
 
-        [Test]
-        public void PirateLootOrbits()
+        [TestCase(132)]
+        [TestCase(133)]
+        public void PirateLootOrbits(int station)
         {
             // systems 32 / 33 (orbit 132 0): 10-13 pirates (mean 11.5) with double hull, speed 3.5, around the player.
             InFreePlay(5);
             var player = new Vector3(0f, 0f, 500000f);
-            var s = Measure(132, 11, 1000, player);
+            var s = Measure(station, 11, 1000, player);
             Assert.AreEqual(11.5, s.raiders, 0.12);
             Assert.AreEqual(10, s.minRaidersNonZero);
             Assert.AreEqual(13, s.maxRaiders);
             Assert.AreEqual(0.0, s.local + s.jumpers + s.freighters);
-            Repeat(133, 100, 12, list =>
+            Repeat(station, 100, 12, list =>
             {
+                Assert.That(Count(list, NpcGroup.Raider), Is.InRange(10, 13));
                 foreach (var r in list.Where(x => x.group == NpcGroup.Raider))
                 {
                     Assert.AreEqual(Standing.Pirate, r.race);
@@ -203,6 +215,68 @@ namespace GoF2Remake.Tests
                 var c = CountGroups(list);
                 Assert.AreEqual(0, c.local + c.jumpers + c.freighters + c.raiders);
             });
+        }
+
+        [Test]
+        public void LowPopulationDoesNotRestoreTheFourPatrolFallback()
+        {
+            InFreePlay(0);
+            var system = SystemOf(78);
+            system.ambientPopulation = 0.01f;
+            system.derelictFreighters = false;
+            Repeat(78, 500, 1900, list =>
+            {
+                Assert.LessOrEqual(Count(list, NpcGroup.Local), 1,
+                    "a scaled-down non-empty plan must not become the four-patrol fallback");
+            });
+        }
+
+        [Test]
+        public void ZeroPopulationDoesNotRestoreTheEmptyOrbitPatrolFallback()
+        {
+            InFreePlay(0);
+            var system = SystemOf(78);
+            system.ambientPopulation = 0f;
+            system.derelictFreighters = false;
+            Repeat(78, 100, 1901, list =>
+            {
+                var counts = CountGroups(list);
+                Assert.AreEqual(0, counts.local + counts.jumpers + counts.freighters + counts.raiders);
+            });
+        }
+
+        [Test]
+        public void ZeroPopulationSuppressesRandomLateCampaignSpecterRaids()
+        {
+            InStory(120, 0);
+            var system = SystemOf(20);
+            system.ambientPopulation = 0f;
+            system.derelictFreighters = false;
+            int specters = 0;
+            Repeat(20, 500, 1904, list => specters += list.Count(s => s.race == Standing.Specter));
+            Assert.AreEqual(0, specters);
+        }
+
+        [Test]
+        public void DerelictFreightersRemainIndependentOfAmbientPopulation()
+        {
+            InFreePlay(0);
+            var system = SystemOf(20);
+            system.ambientPopulation = 0f;
+            system.derelictFreighters = true;
+            Settings.DerelictWrecks = true;
+            int wrecks = 0;
+            Repeat(20, 500, 1902, list =>
+            {
+                wrecks += list.Count(s => s.derelict);
+                var counts = CountGroups(list);
+                Assert.AreEqual(0, counts.local + counts.jumpers + counts.freighters + counts.raiders,
+                    "zero ambient population must not restore ordinary traffic");
+            });
+            Assert.Greater(wrecks, 0, "the independent per-system derelict toggle should still permit random wrecks");
+
+            system.derelictFreighters = false;
+            Repeat(20, 100, 1903, list => Assert.IsFalse(list.Exists(s => s.derelict)));
         }
 
         // ---- difficulty ----------------------------------------------------------------------------------------
@@ -343,8 +417,9 @@ namespace GoF2Remake.Tests
                     Assert.That(l.position.x >= -30000 && l.position.x < 30000 && l.position.y >= -30000 && l.position.y < 30000
                                 && l.position.z >= 0 && l.position.z < 70000, l.position.ToString());
                 }
-                for (int i = 1; i < locals.Count; i++)
-                    Assert.Less((locals[i].position - locals[0].position).magnitude, 80000f * 1.75f, "one shared point");
+                if (locals.Count < 2) return;
+                for (int axis = 0; axis < 3; axis++)
+                    Assert.Less(locals.Max(l => l.position[axis]) - locals.Min(l => l.position[axis]), 40000f, "one shared point");
             });
         }
 
@@ -459,5 +534,62 @@ namespace GoF2Remake.Tests
             InStory(0x2a);
             Repeat(20, 500, 36, list => Assert.AreEqual(0, Count(list, NpcGroup.Raider)));
         }
+        [Test]
+        public void ZeroPopulationSuppressesRandomAmbientTrafficAndSpecialGroups()
+        {
+            InFreePlay(0);
+            var stations = new List<int> { 20, 102, 103, 104, 105, 132, 133 };
+            int pirateBaseStation = Db.Stations.First(s => PirateBases.SystemHasBase(Db, s.system)).index;
+            stations.Add(pirateBaseStation);
+
+            foreach (int station in stations)
+            {
+                SystemOf(station).ambientPopulation = 0f;
+                var list = Build(station);
+                Assert.AreEqual(0, Count(list, NpcGroup.Local), "locals at " + station);
+                Assert.AreEqual(0, Count(list, NpcGroup.Jumper), "jumpers at " + station);
+                Assert.AreEqual(0, Count(list, NpcGroup.Freighter), "freighters at " + station);
+                Assert.AreEqual(0, Count(list, NpcGroup.Raider), "raiders at " + station);
+                Assert.AreEqual(0, Count(list, NpcGroup.Escort), "ambient escorts at " + station);
+            }
+        }
+
+        [Test]
+        public void FractionalPopulationScalesSpecialPirateOrbitGroups()
+        {
+            InFreePlay(0);
+            SystemOf(105).ambientPopulation = 0.5f; // Loma: vanilla mean 7.5 raiders
+            double total = 0;
+            Repeat(105, 2000, 831, list =>
+            {
+                int count = Count(list, NpcGroup.Raider);
+                Assert.That(count, Is.InRange(3, 5));
+                total += count;
+            });
+            Assert.AreEqual(3.75, total / 2000, 0.12);
+        }
+
+        [Test]
+        public void PerSystemDerelictToggleIsIndependentOfAmbientTrafficAndGlobalOption()
+        {
+            InFreePlay(0);
+            var system = SystemOf(120);
+            system.ambientPopulation = 1f;
+            system.derelictFreighters = false;
+            Settings.DerelictWrecks = true;
+            Repeat(120, 500, 832, list => Assert.IsFalse(list.Exists(s => s.derelict), "disabled for this system"));
+
+            system.derelictFreighters = true;
+            system.ambientPopulation = 1f;
+            Settings.DerelictWrecks = true;
+            int wrecks = 0;
+            Repeat(120, 1000, 833, list => { if (list.Exists(s => s.derelict)) wrecks++; });
+            Assert.Greater(wrecks, 0, "derelict toggle independently disables this spawn category");
+
+            system.ambientPopulation = 1f;
+            Settings.DerelictWrecks = false;
+            Repeat(120, 500, 834, list => Assert.IsFalse(list.Exists(s => s.derelict), "global gameplay option is the master switch"));
+        }
+
     }
 }

@@ -507,6 +507,8 @@ Shader "GoF2/Hull"
             }
             half HullDepthOnlyFragment(Varyings input) : SV_TARGET
             {
+                UNITY_SETUP_INSTANCE_ID(input);
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
                 HullWreckClip(HullWreckPixelToWorld(input.positionCS));
             #if defined(_ALPHATEST_ON)
                 if (ChorusIsShell()) ChorusShellClip(input.uv, input.positionCS.xy);
@@ -581,6 +583,8 @@ Shader "GoF2/Hull"
             #endif
             )
             {
+                UNITY_SETUP_INSTANCE_ID(input);
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
                 HullWreckClip(HullWreckPixelToWorld(input.positionCS));
             #if defined(REQUIRES_UV_INTERPOLATOR)
                 if (ChorusIsShell()) ChorusShellClip(input.uv, input.positionCS.xy);

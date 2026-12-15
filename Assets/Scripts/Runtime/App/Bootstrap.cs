@@ -73,6 +73,7 @@ namespace GoF2Remake
             Visuals.ClassicBloomPass.Install();   // the "Original" bloom option
             Visuals.SharpenPass.Install();        // remake (#334): Options > Graphics "Sharpening" (AMD CAS)
             Visuals.RadialBlurPass.Install();     // Modified: the original's boost blur (post effect 0x1400002), always on
+            Visuals.HyperWarpPass.Install();      // Remake, experimental: the seamless planet jump's warp (World.HyperJump)
             Visuals.PreTransformGuard.Install();  // Android Vulkan: the scene never drawn straight to the pre-rotated back buffer
             FrameGeneration.Install();            // Windows D3D12, NVIDIA: DLSS Frame Generation and Reflex (Streamline)
             HitchLogger.Install();                // development builds: frame hitches to hitches.log
@@ -195,7 +196,7 @@ namespace GoF2Remake
         /// <summary>The MSAA samples URP gets for the ones picked (after the temporal upscalers' 1): as picked, at most 4x on
         /// phones ('mobile': 8x is a tile-based GPU's worst case, and many don't support it). (Android's 100 % with MSAA off
         /// got 2x from 2026.10.24 until AppliedRenderScale took over, #163.)</summary>
-        public static int AppliedMsaa(int picked, float pickedScale, bool mobile, bool temporal) => mobile ? Mathf.Min(picked, 4) : picked;
+        public static int AppliedMsaa(int picked, float pickedScale, bool mobile, bool temporal) => temporal ? 1 : mobile ? Mathf.Min(picked, 4) : picked;
 
         // ---- upscaler ----------------------------------------------------------------------------------------
 
@@ -218,7 +219,7 @@ namespace GoF2Remake
             // STP, DLSS and FSR 2+ are temporal: URP's temporal anti-aliasing path, which needs MSAA off
             // (UniversalCameraData.IsTemporalAAEnabled). Only set when it changes (a change can rebuild render targets).
             bool temporal = IsTemporal(upscaler);
-            int msaa = AppliedMsaa(temporal ? 1 : Settings.Msaa > 0 ? Settings.Msaa : defaultMsaa, PickedRenderScale, Application.isMobilePlatform, temporal);
+            int msaa = AppliedMsaa(Settings.Msaa > 0 ? Settings.Msaa : defaultMsaa, PickedRenderScale, Application.isMobilePlatform, temporal);
             if (urp.msaaSampleCount != msaa) urp.msaaSampleCount = msaa;
             // The Post-process AA option (SMAA / FXAA / off) on the screen cameras; after the MSAA and the upscaler, which
             // decide whether the station camera can take TAA.
@@ -553,6 +554,7 @@ namespace GoF2Remake
             bool available;
             try { available = HDROutputSettings.main != null && HDROutputSettings.main.available; }
             catch (System.Exception) { return; }
+            if (!available || !HDROutputSettings.main.HDRModeChangeRequested) hdrRequested = -1;
             bool active = available && (hdrRequested >= 0 ? hdrRequested == 1 : HDROutputSettings.main.active);
             // A display Unity can't switch at runtime (an older phone: the 2026.11.21 build stayed in HDR on a OnePlus 7T,
             // untonemapped and very dark) keeps the HDR it started in, so it gets the tonemapping too.
@@ -627,6 +629,7 @@ namespace GoF2Remake
             foreach (var v in Object.FindObjectsByType<Volume>(FindObjectsInactive.Exclude))
             {
                 if (!v.isGlobal || v.sharedProfile == null) continue;
+                if (v == hdrVolume) continue;
                 var p = v.profile;
                 if (p.TryGet(out Bloom bloom))
                 {

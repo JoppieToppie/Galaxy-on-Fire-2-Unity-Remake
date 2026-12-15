@@ -98,7 +98,12 @@ namespace GoF2Remake.Events
                 case "fire":
                 case "missile":
                     if (p.verb == "fire") p.seconds = 2f;
-                    if (EventCutscene.Number(w, i, out float item)) { p.item = Mathf.RoundToInt(item); i++; }
+                    if (EventCutscene.Number(w, i, out float item))
+                    {
+                        if (p.verb == "fire" && p.ship.Equals("player", StringComparison.OrdinalIgnoreCase))
+                        { error = "player fire cannot select an item"; return false; }
+                        p.item = Mathf.RoundToInt(item); i++;
+                    }
                     break;
                 case "cloak":
                     if (i < w.Count && (w[i].Equals("on", StringComparison.OrdinalIgnoreCase) || w[i].Equals("off", StringComparison.OrdinalIgnoreCase)))
@@ -124,6 +129,8 @@ namespace GoF2Remake.Events
                         if (!EventCutscene.ParsePlace(w, ref i, out p.other, out error)) return false;
                         if (p.other.kind != EventCutscene.PlaceKind.Player && p.other.kind != EventCutscene.PlaceKind.Ship)
                         { error = "at needs player or ship \"name\""; return false; }
+                        if (p.verb == "fire" && p.ship.Equals("player", StringComparison.OrdinalIgnoreCase))
+                        { error = "player fire cannot aim at a target"; return false; }
                         p.at = true;
                         break;
                     case "offset":
@@ -167,7 +174,7 @@ namespace GoF2Remake.Events
             {
                 if (s == null || s.Gone || s.Target == null || !s.Target.Alive || string.IsNullOrEmpty(s.Target.displayName)) continue;
                 string n = s.Target.displayName;
-                if (string.Equals(n, p.ship, StringComparison.OrdinalIgnoreCase) || n.StartsWith(p.ship + " ", StringComparison.OrdinalIgnoreCase)) ships.Add(s);
+                if (string.Equals(n, p.ship, StringComparison.OrdinalIgnoreCase) || EventCutscene.Numbered(n, p.ship)) ships.Add(s);
             }
             for (int k = 0; k < ships.Count; k++) Give(level, ships[k], p, k);
             return ships.Count;

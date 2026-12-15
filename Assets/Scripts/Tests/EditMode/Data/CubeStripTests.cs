@@ -38,9 +38,11 @@ namespace GoF2Remake.Tests
         {
             Directory.CreateDirectory(Dir);
             string path = $"{Dir}/strip_{(horizontal ? "h" : "v")}.png";
+            Texture2D strip = null;
+            Cubemap made = null;
             try
             {
-                var strip = Strip(horizontal);
+                strip = Strip(horizontal);
                 var png = strip.EncodeToPNG();
                 File.WriteAllBytes(path, png);
                 AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
@@ -55,7 +57,7 @@ namespace GoF2Remake.Tests
                 ti.SaveAndReimport();
                 var imported = AssetDatabase.LoadAssetAtPath<Cubemap>(path);
                 Assert.IsNotNull(imported, "imported as a cubemap");
-                var made = OriginalSkies.FromStrip(png, "test", linear: true, mipmaps: false);
+                made = OriginalSkies.FromStrip(png, "test", linear: true, mipmaps: false);
                 Assert.IsNotNull(made);
                 for (int f = 0; f < 6; f++)
                 {
@@ -64,10 +66,11 @@ namespace GoF2Remake.Tests
                     for (int i = 0; i < a.Length; i++)
                         Assert.AreEqual((Color32)a[i], (Color32)b[i], $"face {(CubemapFace)f}, pixel {i % S}, {i / S}");
                 }
-                Object.DestroyImmediate(made);
             }
             finally
             {
+                if (made != null) Object.DestroyImmediate(made);
+                if (strip != null) Object.DestroyImmediate(strip);
                 AssetDatabase.DeleteAsset(Dir);
             }
         }

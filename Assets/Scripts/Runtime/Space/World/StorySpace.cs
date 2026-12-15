@@ -48,7 +48,7 @@ namespace GoF2Remake.World
         SpaceLevel level;
         CampaignLevel campaign;
         float levelMs;
-        bool briefingChecked, failed;
+        bool briefingChecked, failed, coopFailHandled;
 
         /// <summary>Remake: a completed mission's success conversation waits SuccessPauseMs (the original opens it on the
         /// frame the mission completes, while the asteroid it was mined from is still bursting); meanwhile the mission
@@ -92,8 +92,9 @@ namespace GoF2Remake.World
                     openIndex = -1;
                     openPaid = false;
                     // Remake co-op: the leader's level took the crew past this step meanwhile: its reward, no second advance.
-                    if (CoopCampaign.SuccessClosed(shown)) { if (!paid) AfterSuccess(reward); }
-                    else if (!paid) Session.Credits += CoopCampaign.Share(reward);
+                    var result = CoopCampaign.CloseSuccess(shown);
+                    if (!paid && result == CoopCampaign.SuccessResult.Advance) AfterSuccess(reward);
+                    else if (!paid && result == CoopCampaign.SuccessResult.Overtaken) Session.Credits += CoopCampaign.Share(reward);
                 });
                 pendingSuccess = null;
                 return;
@@ -123,9 +124,9 @@ namespace GoF2Remake.World
             }
             if (campaign != null && !failed && campaign.Failed && Story.Index == campaign.BuiltIndex) { Fail(); return; }
             if (briefingChecked) CheckSuccess();   // successCheck: the same > 5000 ms, after dialogueEvent
-            if (levelMs >= 5000f && !DialogueOpen) CheckAddonEntry();
             if (levelMs >= 5000f && !DialogueOpen && !level.Navigation.Jumping && (level.SystemJump == null || !level.SystemJump.Cinematic))
             {
+                CheckAddonEntry();
                 if (CheckReminder()) return;
                 CheckPassengerComplaint();
                 CheckChapterCall();
@@ -246,14 +247,14 @@ namespace GoF2Remake.World
         {
             if (SuccessPending && Story.Index > pendingIndex)
             {
-                Session.Credits += CoopCampaign.Share(pendingReward);
+                if (!CoopCampaign.SuccessInvalidated) Session.Credits += CoopCampaign.Share(pendingReward);
                 successPauseMs = -1f;
                 pendingSuccess = null;
                 CoopCampaign.SuccessClosed(pendingIndex);
             }
             else if (openIndex >= 0 && !openPaid && Story.Index > openIndex)
             {
-                Session.Credits += CoopCampaign.Share(openReward);
+                if (!CoopCampaign.SuccessInvalidated) Session.Credits += CoopCampaign.Share(openReward);
                 openPaid = true;
             }
         }
@@ -353,8 +354,8 @@ namespace GoF2Remake.World
         /// <summary>Remake co-op, a guest in the leader's story orbit: the leader's level failed.</summary>
         public void CoopFailed()
         {
-            if (failed || level.Leaving) return;
-            failed = true;
+            if (coopFailHandled || level.Leaving) return;
+            coopFailHandled = true;
             string text = Localization.Get(392) + "\n\n" + CoopFailText;
             if (MessageRequested == null) { level.ReturnToLastDocked(); return; }
             OpenText(text, 16, () => level.ReturnToLastDocked());

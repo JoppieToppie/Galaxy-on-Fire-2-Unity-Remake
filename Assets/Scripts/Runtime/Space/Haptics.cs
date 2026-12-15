@@ -165,9 +165,15 @@ namespace GoF2Remake.Flight
                 PhoneVibrator.Pulse(pulse.phoneMs, pulse.phoneAmplitude * Settings.HapticsIntensity);
         }
 
+        bool wasHalted;
+        public static float RumbleInterval(float sentMs) => Mathf.Min(PhoneRumbleEvery, sentMs * 0.0008f);
+
         void Update()
         {
-            if (Halted) mixer.ClearGame();
+            bool halted = Halted;
+            if (halted && !wasHalted) PhoneVibrator.Cancel();
+            wasHalted = halted;
+            if (halted) mixer.ClearGame();
             float k = Settings.HapticsIntensity;
             var motors = mixer.Evaluate(Time.unscaledDeltaTime * 1000f) * k;
             var route = Route;
@@ -189,8 +195,8 @@ namespace GoF2Remake.Flight
                 float r = mixer.LastRumble * k;
                 if (r >= PhoneRumbleMinimum && Time.unscaledTime >= nextPhoneRumble)
                 {
-                    nextPhoneRumble = Time.unscaledTime + PhoneRumbleEvery;
-                    PhoneVibrator.Pulse(PhoneRumbleMs, r);
+                    float sentMs = PhoneVibrator.Pulse(PhoneRumbleMs, r);
+                    if (sentMs > 0f) nextPhoneRumble = Time.unscaledTime + RumbleInterval(sentMs);
                 }
             }
         }

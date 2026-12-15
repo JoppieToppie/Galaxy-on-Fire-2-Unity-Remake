@@ -23,11 +23,17 @@ namespace GoF2Remake.World
             crewLastHull = Hp.hull;
             Target.SaveFromDeath = CrewEmergency;   // their emergency system, if fitted (NpcShipCrewOrders)
             Target.PlateStatus = CrewStatus;        // the lock plate: what they are doing
+            var equipment = new System.Collections.Generic.List<ItemData>();
+            foreach (var e in db.BuiltInItems(m.ship)) equipment.Add(db.Item(e.item));
+            foreach (var e in m.equipment) equipment.Add(db.Item(e.item));
+            crewFlight = Database.BuildFlightStats(db.Ship(m.ship), equipment).original;
+            crewTractor = Crew.Mounted(db, m, 13);
             SetupCrewGear(m);                       // their beams, cloak and repair bot, as the player's (NpcShipCrewOrders)
             if (gun == null) return;   // unarmed (a Challenge)
             var (item, damage, reload) = Crew.Primary(db, m);
             if (item < 0) { rig?.HideAll(); gun = null; return; }
             SetGun(item, damage / Mathf.Max(1f, gunBase), reload);
+            if (gun != null && gun.isBeam) gun.AutoAim = () => target;
             var (second, secondDamage) = Crew.Secondary(db, m);
             // their missiles count down from the mounted launcher's rounds and reload from their hold (the user's wish)
             crewLauncher = second >= 0 ? m.equipment.Find(e => e.item == second && db.Item(e.item)?.TypeId == 1) : null;
@@ -78,6 +84,27 @@ namespace GoF2Remake.World
 
         // ---- the crew's orders: mine asteroids, collect cargo ----------------------------------------------------------
 
+        ItemData crewTractor;
+        FlightTuning crewFlight;
+        float crewBoostLeft, crewBoostCooldown;
+
+        float CrewSpeed(float dtMs)
+        {
+            if (crewFlight == null) return 1f;
+            float pace = FlightBonus.Scale(crewFlight.bonus.topSpeed);
+            crewBoostCooldown = Mathf.Max(0f, crewBoostCooldown - dtMs);
+            bool chase = CrewGearOn && !Hp.empDisabled && attacking && target != null
+                && (target.transform.position - transform.position).sqrMagnitude > 1500f * 1500f;
+            if (chase && crewBoostCooldown <= 0f && crewFlight.boostRechargeMs > 0)
+            {
+                crewBoostLeft = crewFlight.boostDurationMs;
+                crewBoostCooldown = crewBoostLeft + crewFlight.boostRechargeMs;
+            }
+            if (crewBoostLeft <= 0f) return pace;
+            crewBoostLeft -= dtMs;
+            return chase && !boosting ? pace * FlightBonus.Scale(crewFlight.boostSpeed) : pace;
+        }
+
         const float TaskRangeM = 2500f;          // the rocks and crates within this of the player (m)
         const float EnemyNearM = 1500f;          // an enemy this near (m, the warn line's TailM): fight first, then back to work
 
@@ -105,7 +132,7 @@ namespace GoF2Remake.World
                 return;
             }
             if (wingCommand == Crew.OrderMine) Mine(dtMs, player.transform.position);
-            else if (wingCommand == Crew.OrderCollect) Collect(player.transform.position);
+            else if (wingCommand == Crew.OrderCollect) Collect(dtMs, player.transform.position);
             else Salvage(dtMs);
         }
 
@@ -115,7 +142,8 @@ namespace GoF2Remake.World
             {
                 crewRock = null;
                 crewDug = 0;
-                float best = TaskRangeM * TaskRangeM;
+                const float miningRange = 10000f;
+                float best = miningRange * miningRange;
                 foreach (var t in Target.All)
                 {
                     if (t == null || !t.isAsteroid || !t.Alive || t.oreItem < 0 || !t.gameObject.activeInHierarchy) continue;
@@ -138,7 +166,7 @@ namespace GoF2Remake.World
             crewTaskMs -= tick;
             if (Crew.AddToHold(db, crewMember, crewRock.oreItem, 1) <= 0) return;   // (full: the next frame forms up)
             crewDug++;
-            if (crewDug < Crew.RockTonnes(crewRock.quality)) return;
+            if (crewDug < Crew.RockTonnes(crewRock.quality, Crew.Drill(db, crewMember))) return;
             traffic.Warn(string.Format(Localization.Extra("crewMined", "{0}: {1} t {2}"), crewMember.name, crewDug, GameNames.Item(crewRock.oreItem)));
             crewRock.Explode();   // as a mined rock: no crate
             if (Crew.AddXp(crewMember, 1f)) CrewLevelUp();
@@ -146,7 +174,7 @@ namespace GoF2Remake.World
             crewDug = 0;
         }
 
-        void Collect(Vector3 playerPos)
+        void Collect(float dtMs, Vector3 playerPos)
         {
             if (crewCrate == null || !crewCrate.HasLoot || crewCrate.pulled || crewCrate.claimedByOther)
             {
@@ -164,7 +192,13 @@ namespace GoF2Remake.World
             crewTaskPos = crewCrate.transform.position;
             float to = (crewCrate.transform.position - transform.position).magnitude;
             if (to < 400f) crewPace = Mathf.Clamp(to / 400f, 0.25f, 1f);   // slowing in so it isn't overshot
-            if (to > 90f) return;
+            if (to > 90f)
+            {
+                if (CrewGearOn && !Hp.empDisabled && crewTractor != null && to <= CombatRadar.TractorReachUnits(crewTractor) * M)
+                    crewCrate.transform.position = Vector3.MoveTowards(crewCrate.transform.position, transform.position,
+                        CombatRadar.TractorPullSpeed(crewTractor) * dtMs / 1000f);
+                return;
+            }
             var c2 = crewCrate;
             crewCrate = null;
             foreach (var (item, units) in Crew.TakeLoot(db, crewMember, c2.loot, c2.jettisoned, c2.race))
@@ -184,11 +218,11 @@ namespace GoF2Remake.World
         }
 
         /// <summary>One of the pilot's lines now and then (Crew.Chance, Traffic.CrewSay's quiet time); 'arg' fills "{0}".</summary>
-        void CrewSays(string kind, float chance = Crew.Chance, object arg = null)
+        void CrewSays(string kind, float? chance = null, object arg = null)
         {
             if (crewMember == null || traffic == null) return;
             string line = CrewLine(kind, arg);
-            if (line != null) traffic.CrewSay(line, crewMember.name, wingFace, chance);
+            if (line != null) traffic.CrewSay(line, crewMember.name, wingFace, chance ?? Crew.Chance);
         }
 
         /// <summary>A line of that kind: a mod crew's for its ship (wingmen.json "radio"; "mourn" falls back to its "lost"),

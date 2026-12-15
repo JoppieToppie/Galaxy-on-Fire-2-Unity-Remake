@@ -40,6 +40,7 @@ namespace GoF2Remake.UI
         ModShipKits.Build build;
         int row;
         float holdMs;
+        int lastV, lastH;
         enum Kind { Part, Tier, Skin, Livery, Decal, Trail, WeaponColor, WeaponModels, Exhaust, ExhaustSize, ExhaustColor, Preset, Color, Strength }
         readonly List<(Kind kind, string key, Label value, VisualElement line, VisualElement swatch)> rows = new List<(Kind, string, Label, VisualElement, VisualElement)>();
         int presetIndex = -1;
@@ -121,6 +122,7 @@ namespace GoF2Remake.UI
         /// <summary>Opens the panel on a kit ship's current build.</summary>
         public void Show(string shipName, ModShipKits.Kit kit, string type, ModShipKits.Build current, int ship = -1)
         {
+            holdMs = 0f;
             this.kit = kit;
             this.ship = ship;
             this.type = type;
@@ -565,6 +567,9 @@ namespace GoF2Remake.UI
                     + (stick.x > 0.6f ? 1 : stick.x < -0.6f ? -1 : 0);
             v = Math.Sign(v); h = Math.Sign(h);
             if (v == 0 && h == 0) { holdMs = 0f; return; }
+            if (v != 0) h = 0;
+            if (lastV != v || lastH != h) holdMs = 0f;
+            lastV = v; lastH = h;
             bool first = holdMs == 0f;
             holdMs += Math.Max(1f, dtMs);
             if (!first && holdMs < 350f) return;

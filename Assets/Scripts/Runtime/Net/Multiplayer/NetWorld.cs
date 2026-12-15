@@ -55,6 +55,8 @@ namespace GoF2Remake.Multiplayer
         {
             running = !NetGame.CoopSession;
             published = null;
+            dirty = false;
+            charges.Clear();
             downed.Clear(); pvpDowned.Clear(); marketPays.Clear(); latePays.Clear(); memoryRecords.Clear(); bounties.Clear();   // a new session's client ids
             if (!running) { save = null; return; }
             WorldDefs.Load();
@@ -67,8 +69,11 @@ namespace GoF2Remake.Multiplayer
             save ??= new WorldSave();
             Fix(save);
             double now = Now;
-            if (save.nextSkirmish < now) save.nextSkirmish = now + 20 * 60;   // the first a while after the start
-            if (!save.hasOp && save.nextOp < now) save.nextOp = now + 60;
+            var rules = Modding.ModContent.WorldRules;
+            if (rules.skirmishHours >= 0) save.skirmishHours = rules.skirmishHours;
+            if (rules.goalScale >= 0) save.goalScale = rules.goalScale;
+            if (save.nextSkirmish < now) save.nextSkirmish = now + rules.initialSkirmishDelayMinutes * 60.0;
+            if (!save.hasOp && save.nextOp < now) save.nextOp = now + rules.initialOperationDelayMinutes * 60.0;
             foreach (var p in WorldDefs.Problems) Debug.LogWarning("Server: world events: " + p);
             Debug.Log($"Server: world director, {WorldDefs.Events.Count} events and {WorldDefs.Operations.Count} operations.");
             Publish();
@@ -80,6 +85,7 @@ namespace GoF2Remake.Multiplayer
             s.events.RemoveAll(e => e == null);
             foreach (var e in s.events)
             {
+                if (e.graphStarted && e.state == 1) e.interrupted = true;
                 e.keys ??= new List<string>(); e.names ??= new List<string>(); e.points ??= new List<int>();
                 e.presence ??= new List<float>(); e.counted ??= new List<long>(); e.squads ??= new List<int>();
                 e.title ??= ""; e.bossName ??= ""; e.carrier ??= ""; e.carrierName ??= "";
@@ -93,7 +99,9 @@ namespace GoF2Remake.Multiplayer
                 s.op.keys ??= new List<string>(); s.op.names ??= new List<string>(); s.op.amounts ??= new List<long>();
                 if (s.op.names.Count != s.op.keys.Count || s.op.amounts.Count != s.op.keys.Count) { s.op.keys.Clear(); s.op.names.Clear(); s.op.amounts.Clear(); }
             }
-            if (s.hasOp && (s.op == null || WorldDefs.Operation(s.op.key) == null)) { s.hasOp = false; s.op = null; }
+            if (s.op != null && s.op.state == 0 && string.IsNullOrEmpty(s.op.definition?.key))
+                s.op.definition = WorldDefs.Operation(s.op.key);
+            if (s.hasOp && (s.op == null || (string.IsNullOrEmpty(s.op.definition?.key) && WorldDefs.Operation(s.op.key) == null))) { s.hasOp = false; s.op = null; }
             s.pending ??= new List<WorldPending>();
             s.board ??= new List<string>(); s.lastBoard ??= new List<string>(); s.history ??= new List<string>();
             s.donations ??= new List<string>(); s.records ??= new List<string>(); s.market ??= new List<MarketOrder>();
@@ -102,10 +110,15 @@ namespace GoF2Remake.Multiplayer
 
         static void Save()
         {
-            dirty = false;
-            if (save == null || !NetProfiles.Enabled || string.IsNullOrEmpty(NetProfiles.Folder)) return;
-            try { NetProfiles.Write(PathOf, JsonUtility.ToJson(save, true)); }
+            if (save == null || !NetProfiles.Enabled || string.IsNullOrEmpty(NetProfiles.Folder)) { dirty = false; return; }
+            try { dirty = !NetProfiles.Write(PathOf, JsonUtility.ToJson(save, true)); }
             catch (Exception e) { Debug.LogError($"Server: world.json couldn't be written: {e.Message}"); }
+        }
+
+        internal static void ServerStop()
+        {
+            if (dirty) Save();
+            running = false;
         }
 
         // ---- the tick
@@ -152,7 +165,19 @@ namespace GoF2Remake.Multiplayer
         {
             var p = Online(key);
             if (p != null) NetCareer.Reward(p.OwnerClientId, credits, renown, tokens, text);
-            else save.pending.Add(new WorldPending { key = key, credits = credits, renown = renown, tokens = tokens, text = text });
+            else
+            {
+                var pending = save.pending.Find(r => r.key == key && r.credits <= long.MaxValue - credits &&
+                    r.renown <= int.MaxValue - renown && r.tokens <= int.MaxValue - tokens);
+                if (pending == null) save.pending.Add(new WorldPending { key = key, credits = credits, renown = renown, tokens = tokens, text = text });
+                else
+                {
+                    pending.credits += credits;
+                    pending.renown += renown;
+                    pending.tokens += tokens;
+                    pending.text = $"World rewards: +{pending.credits:N0} credits, +{pending.renown:N0} renown, +{pending.tokens:N0} merits.";
+                }
+            }
             dirty = true;
         }
 
@@ -168,7 +193,6 @@ namespace GoF2Remake.Multiplayer
                 save.pending.RemoveAt(i);
                 dirty = true;
             }
-            if (save.pending.Count > 2000) save.pending.RemoveRange(0, save.pending.Count - 2000);
         }
 
         static void History(string line)
@@ -244,6 +268,7 @@ namespace GoF2Remake.Multiplayer
 
         static void Contribute(NetPlayer p, long amount)
         {
+            if (amount <= 0 || Now >= save.op.phaseEnds) return;
             string key = KeyOf(p);
             if (key == null) return;
             var op = save.op;

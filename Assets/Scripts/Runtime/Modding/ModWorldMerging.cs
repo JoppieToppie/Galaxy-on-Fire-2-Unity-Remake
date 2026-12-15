@@ -12,26 +12,78 @@ namespace GoF2Remake.Modding
 {
     public static partial class ModWorld
     {
+        const string LegacyPopulationFile = "text/npc_population.json";
+
+        static string PopulationRuleKey(string name) =>
+            new string((name ?? "").Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
+
+        static JObject ReadLegacyPopulation(ModInfo mod)
+        {
+            if (!mod.Source.Exists(LegacyPopulationFile)) return null;
+            try
+            {
+                if (ModJson.Read(mod.Source, LegacyPopulationFile) is JObject config) return config;
+                Report(mod, LegacyPopulationFile + " must contain a JSON object.");
+            }
+            catch (ModJsonException error) { Report(mod, error.Message); }
+            return null;
+        }
+
+        static void ApplyLegacyPopulation(ModInfo mod, JObject config, Dictionary<string, JObject> rules,
+            JObject definition, SystemData system, bool newSystem)
+        {
+            if (config == null) return;
+            if (!rules.TryGetValue(PopulationRuleKey(ModJson.Str(definition, "id")), out var rule))
+                rules.TryGetValue(PopulationRuleKey(system.name), out rule);
+            var raceKey = ModRaces.Get(system.raceId)?.key;
+            // The older configuration used a project race named "miscallaneous" for unpopulated systems.
+            // SystemData.race is the display template's race, so use the actual mod race key.
+            bool vacantRace = string.Equals(raceKey, mod.Id + ":miscallaneous", StringComparison.OrdinalIgnoreCase);
+            if (!ModJson.Has(definition, "population") && (newSystem || rule?["population"] != null))
+            {
+                float fallback = vacantRace ? 0f : ModJson.Float(config, "defaultPopulation", system.ambientPopulation, LegacyPopulationFile);
+                float population = rule == null ? fallback : ModJson.Float(rule, "population", fallback, LegacyPopulationFile);
+                if (!float.IsNaN(population)) system.ambientPopulation = Mathf.Clamp(population, 0f, 4f);
+            }
+            bool vacant = newSystem && vacantRace && system.ambientPopulation <= 0f;
+            if (!ModJson.Has(definition, "derelictFreighters") && (rule?["derelictFreighters"] != null || vacant))
+                system.derelictFreighters = rule != null && ModJson.Bool(rule, "derelictFreighters", !vacant, LegacyPopulationFile);
+        }
+
+        internal static bool CreatedStation(int index) => stationAt.TryGetValue(index, out var station) && station.applied;
+
         // ---- merging -------------------------------------------------------------------------------------------------
         /// <summary>ModContent.Apply: the active mods' systems and stations into the freshly read tables.</summary>
         public static void Apply(Database db)
         {
             NoteOriginalCounts(db);
+            // Restore vanilla defaults before applying active mods.
+            foreach (var system in db.Systems) { system.ambientPopulation = 1f; system.derelictFreighters = true; }
             EnsureMapping();
             systemSpaceMusic.Clear(); systemStationMusic.Clear(); systemBattleMusic.Clear(); stationMusic.Clear(); stationSpaceMusic.Clear(); stationBattleMusic.Clear(); stationSubtitle.Clear(); stationLore.Clear();
             stationModels.Clear(); gateModels.Clear(); stationInterior.Clear(); stationRaces.Clear(); planetTextures.Clear(); planetSpheres.Clear(); sunTextures.Clear(); sunColors.Clear(); skyboxes.Clear();
-            mapTextures.Clear(); mapRings.Clear(); orbits.Clear(); mapPlaces.Clear();
+            mapTextures.Clear(); mapRings.Clear(); orbits.Clear(); mapPlaces.Clear(); mapScenes.Clear(); mapAreas.Clear(); mapMarkers.Clear();
             stationHangar.Clear(); stationBar.Clear(); stationFacility.Clear(); mobiles.Clear();
             modTrafficSystems.Clear(); noTrafficSystems.Clear(); systemAsteroids.Clear(); systemLocals.Clear(); systemRaiders.Clear(); systemPirateHeld.Clear(); systemPirateHideout.Clear(); systemNoKhador.Clear();
             if (systemAt.Count == 0 && stationAt.Count == 0 && missingSystems.Count == 0 && missingStations.Count == 0
                 && !ModManager.Active.Any(m => ModContent.Parse(m).systems.Count + ModContent.Parse(m).stations.Count > 0)) return;
-            var gates = new List<(int a, int b)>();
+            var gates = new List<(int a, int b, ModInfo owner)>();
             var gateStations = new Dictionary<int, string>();
             foreach (var mod in ModManager.Active)
             {
                 var p = ModContent.Parse(mod);
+                var legacyPopulation = ReadLegacyPopulation(mod);
+                Dictionary<string, JObject> populationRules = null;
+                if (legacyPopulation != null)
+                {
+                    populationRules = new Dictionary<string, JObject>(StringComparer.Ordinal);
+                    if (legacyPopulation["systems"] is JObject configured)
+                        foreach (var entry in configured.Properties())
+                            if (entry.Value is JObject rule) populationRules[PopulationRuleKey(entry.Name)] = rule;
+                }
                 foreach (var d in p.systems)
                 {
+                    d.applied = false;
                     try
                     {
                         var o = d.json;
@@ -51,6 +103,7 @@ namespace GoF2Remake.Modding
                             s = new SystemData
                             {
                                 index = index, raceId = race, race = template.race, initiallyVisible = true, jumpgateStation = -1,
+                                ambientPopulation = 1f, derelictFreighters = true,
                                 mapPosition = new MapPos { x = (int)pos[0], y = (int)pos[1], z = (int)pos[2] },
                                 textureIndex = template.textureIndex,
                                 stations = new List<int>(), jumpRoutesTo = new List<int>(),
@@ -58,6 +111,7 @@ namespace GoF2Remake.Modding
                                 forbiddenGoodsOrUnknown = new List<int>(template.forbiddenGoodsOrUnknown ?? new List<int>()),
                             };
                             db.Systems.Add(s);
+                            d.applied = true;   // Retained even if a later optional field fails.
                         }
                         if (d.name != null) s.name = Text(d, "systems");
                         if (d.overrideRef != null && ModJson.Has(o, "race")) s.raceId = RaceOf(o, d, mod);
@@ -95,11 +149,14 @@ namespace GoF2Remake.Modding
                             if (l.Count > 0) into[s.index] = l;
                         }
                         s.securityLevel = Mathf.Clamp(ModJson.Int(o, "security", s.securityLevel, d.file), 0, 3);
+                        if (ModJson.Has(o, "population")) s.ambientPopulation = Mathf.Clamp(ModJson.Float(o, "population", 1f, d.file), 0f, 4f);
+                        if (ModJson.Has(o, "derelictFreighters")) s.derelictFreighters = ModJson.Bool(o, "derelictFreighters", true, d.file);
+                        ApplyLegacyPopulation(mod, legacyPopulation, populationRules, o, s, d.overrideRef == null);
                         s.initiallyVisible = ModJson.Bool(o, "visible", s.initiallyVisible, d.file);
                         s.textureIndex = Mathf.Clamp(ModJson.Int(o, "sky", s.textureIndex, d.file), 0, 18);
                         foreach (var g in ModJson.Strings(o, "gates"))
                         {
-                            if (TryResolveSystem(g, out int other) && other != s.index) gates.Add((s.index, other));
+                            if (TryResolveSystem(g, out int other) && other != s.index) gates.Add((s.index, other, mod));
                             else Report(mod, $"{d.where}: gate to \"{g}\": no such system");
                         }
                         if (ModJson.Str(o, "gateStation") is string gs) gateStations[s.index] = gs;
@@ -108,6 +165,8 @@ namespace GoF2Remake.Modding
                         ReadBattleMusic(mod, o, d.where, systemBattleMusic, s.index);
                         if (ModJson.Str(o, "sunTexture") is string sun) sunTextures[s.index] = BackdropName(mod, sun);
                         if (ModJson.Get(o, "skybox") is JToken skyToken) skyboxes[s.index] = ParseSkybox(mod, skyToken, d.where);
+                        if (ModJson.Get(o, "mapScene") is JToken sceneToken && ParseMapScene(mod, sceneToken, d.where, check: false) is MapScene scene) mapScenes[s.index] = scene;
+                        if (ModJson.Get(o, "mapMarkers") is JToken markerToken && ParseMapMarkers(mod, markerToken, d.where, check: false) is MapMarkers markers) mapMarkers[s.index] = markers;
                         if (ModJson.Get(o, "jumpgate") is JObject jgo && ModJson.Str(jgo, "model") is string gm)
                         {
                             var gate = new StationModel
@@ -125,8 +184,9 @@ namespace GoF2Remake.Modding
                             if (db.Assemblies.Find(a => a.name == gate.Assembly) == null)
                                 db.Assemblies.Add(new AssemblyData { name = gate.Assembly, pack = ModContent.Pack, category = "level", origin = "mod " + mod.Id });
                         }
-                        if (ModJson.Get(o, "sunColor") is JArray sc && sc.Count == 3)
+                        if (ModJson.Get(o, "sunColor") is JArray sc && sc.Count == 3 && sc.All(FiniteComponent))
                             sunColors[s.index] = new Color(Mathf.Clamp01((float)sc[0]), Mathf.Clamp01((float)sc[1]), Mathf.Clamp01((float)sc[2]));
+                        d.applied = true;
                     }
                     catch (ModJsonException e) { Report(mod, e.Message); }
                 }
@@ -135,6 +195,7 @@ namespace GoF2Remake.Modding
             {
                 foreach (var d in ModContent.Parse(mod).stations)
                 {
+                    d.applied = false;
                     try
                     {
                         var o = d.json;
@@ -155,6 +216,7 @@ namespace GoF2Remake.Modding
                             { Report(mod, $"{d.where}: the system {sd.name} has {MaxStationsPerSystem} stations already (the most a system can hold)"); continue; }
                             st = new StationData { index = index, system = sys, systemName = sd.name, techLevel = 1, textureIndex = 0 };
                             db.Stations.Add(st);
+                            d.applied = true;
                             if (mobileSpec == null) sd.stations.Add(index);
                             else { mobileSpec.mod = mod; mobileSpec.where = d.where; mobiles[index] = mobileSpec; }
                             int look = ModJson.Int(o, "looksLike", -1, d.file);
@@ -185,6 +247,7 @@ namespace GoF2Remake.Modding
                         if (ModJson.Get(o, "orbit") is JToken orbitToken)
                             orbits[st.index] = ParseOrbit(mod, orbitToken, d.where, r => ModContent.TryResolveItem(r, out int item) && db.Item(item) != null ? item : -1);
                         if (ModJson.Get(o, "mapPlace") is JToken placeToken) mapPlaces[st.index] = ParseMapPlace(placeToken, d.where);
+                        if (ModJson.Str(o, "mapArea") is string area) mapAreas[st.index] = area;
                         // A custom room: "mod_id:interior_id", or this mod's own id.
                         if (ModJson.Str(o, "hangar") is string hk) stationHangar[st.index] = hk.Contains(":") ? hk : mod.Id + ":" + hk;
                         // ("bar": "none": the station has no Space Lounge, NoBar)
@@ -215,12 +278,17 @@ namespace GoF2Remake.Modding
                     catch (ModJsonException e) { Report(mod, e.Message); }
                 }
             }
+            ModUnlocks.Invalidate();
             // Gates both ways; a system with routes needs a gate station (its first station unless the entry names one).
-            foreach (var (a, b) in gates)
+            foreach (var (a, b, owner) in gates)
             {
                 var sa = db.Systems.Find(x => x.index == a);
                 var sb = db.Systems.Find(x => x.index == b);
-                if (sa == null || sb == null) continue;
+                if (sa == null || sb == null || sa.stations.Count == 0 || sb.stations.Count == 0)
+                {
+                    Report(owner, $"Gate {a} to {b} needs a station at both ends (ignored)");
+                    continue;
+                }
                 if (!sa.jumpRoutesTo.Contains(b)) sa.jumpRoutesTo.Add(b);
                 if (!sb.jumpRoutesTo.Contains(a)) sb.jumpRoutesTo.Add(a);
             }

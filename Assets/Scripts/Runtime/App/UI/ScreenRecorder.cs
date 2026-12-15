@@ -425,12 +425,12 @@ namespace GoF2Remake.UI
         {
             if (!recording) return;
             recording = false;
-            float seconds = (lastSlot + 1) / (float)Mathf.Max(1, fps);
             // No frame was taken (the Editor's Game view wasn't drawn, so no end of frame came): one now. A file without a
             // picture is the likely cause of the encoder's stop never returning (the Editor hung after a take, 2026-12-02;
             // not reproduced since).
             if (lastSlot < 0) Frame(session);
             AsyncGPUReadback.WaitAllRequests();   // the frames in flight go in first
+            float seconds = (lastSlot + 1) / (float)Mathf.Max(1, fps);
             // A locked clip whose picture fell behind its sound (the device drew slower than the clip's rate): sound was cut.
             bool behind = locked && hearing && System.Threading.Interlocked.Read(ref audioCut) > Mathf.Max(1, rate) / 4;
             if (locked)

@@ -24,6 +24,7 @@ namespace GoF2Remake.UI
         readonly VisualElement panel;
         readonly Label title;
         readonly VisualElement column;
+        readonly ScrollView scroll;
         readonly List<(Button button, Action action)> buttons = new List<(Button, Action)>();
         readonly Action<bool> playButton;
         readonly Action hover;
@@ -69,7 +70,7 @@ namespace GoF2Remake.UI
             title.style.whiteSpace = WhiteSpace.Normal;
             panel.Add(title);
             // A long list (a mod's object with many options) scrolls, like the autopilot menu.
-            var scroll = new ScrollView { focusable = false };
+            scroll = new ScrollView { focusable = false };
             scroll.style.flexShrink = 1;
             column = scroll.contentContainer;
             // #366: a ScrollView in an auto-height panel is only its scroller's height (its viewport's flex-basis is 0): the
@@ -177,14 +178,21 @@ namespace GoF2Remake.UI
                 float y = pad.dpad.ReadValue().y + pad.leftStick.ReadValue().y;
                 if (y > 0.5f) dir = -1; else if (y < -0.5f) dir = 1;
             }
-            if (dir != moveDirection)
+            int held = dir;
+            if (dir == 0 && pad != null)
             {
-                moveDirection = dir;
+                if (pad.dpad.up.wasPressedThisFrame) dir = -1;
+                else if (pad.dpad.down.wasPressedThisFrame) dir = 1;
+            }
+            if (dir != moveDirection || dir != held)
+            {
+                moveDirection = held;
                 if (dir != 0)
                 {
                     // The first key press after the mouse only shows the highlight where it is.
                     if (!pointer) selected = (selected + dir + buttons.Count) % buttons.Count;
                     pointer = false;
+                    scroll.ScrollTo(buttons[selected].button);
                     hover?.Invoke();
                     Highlight();
                 }

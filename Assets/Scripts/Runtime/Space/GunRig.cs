@@ -61,9 +61,6 @@ namespace GoF2Remake.Flight
         readonly List<Light> muzzleLights = new List<Light>();
         public const float MuzzleLightRange = 14f, MuzzleLightIntensity = 3f;
         readonly Dictionary<Renderer, Material[]> ownMaterials = new Dictionary<Renderer, Material[]>();
-        /// <summary>The frame of the last UpdateVisuals: CameraFacing takes over facing this rig's objects once it is past.</summary>
-        internal int visualsFrame = -10;
-
         /// <param name="fxRoot">Parent of the projectiles and impacts (world space).</param>
         /// <param name="muzzleParent">The ship (null = no muzzle flash).</param>
         public GunRig(Gun gun, WeaponFx fx, Transform fxRoot, Transform muzzleParent, int impactPool = 4)
@@ -89,7 +86,7 @@ namespace GoF2Remake.Flight
                     go.name = $"{fx.projectile.name} {i}";
                     StripForFx(go);
                     EnableFades(go);
-                    if (billboard) CameraFacing.ForRig(go, this);
+                    if (billboard) CameraFacing.ForRig(go);
                     go.SetActive(false);
                     projectiles[i] = go.transform;
                 }
@@ -132,7 +129,7 @@ namespace GoF2Remake.Flight
                     impacts[i] = Object.Instantiate(fx.impact, fxRoot);
                     StripForFx(impacts[i]);
                     EnableFades(impacts[i]);
-                    CameraFacing.ForRig(impacts[i], this);   // "_lookat" meshes
+                    CameraFacing.ForRig(impacts[i]);   // "_lookat" meshes
                     impacts[i].SetActive(false);
                 }
                 impactParts = new (PartAnimation[], Modding.ModFxPart[])[impactPool];
@@ -145,12 +142,13 @@ namespace GoF2Remake.Flight
         /// for rockets, missiles, cluster missiles and thermo guns, a fire-sprite system for EMP bombs.</summary>
         public void EnableTrails()
         {
+            var look = fx != null ? fx.trail : null;   // a mod's trail (items.json fx "trail")
+            if (look != null && look.none) return;
             if (flames == null && RocketTrail.HasMissileTrail(gun))
             {
                 flames = new ParticleSystem[gun.bullets.Length];
                 for (int i = 0; i < flames.Length; i++) flames[i] = RocketTrail.MissileTrail(gun, fxRoot);
             }
-            var look = fx != null ? fx.trail : null;   // a mod's trail (items.json fx "trail")
             var rec = look != null && (look.none || look.width > 0f || look.lifeMs > 0f || look.color != Color.white) ? RocketTrail.For(gun, look) : RocketTrail.For(gun);
             if (rec == null || trails != null) return;
             var mat = RocketTrail.MaterialFor(gun);
@@ -408,7 +406,6 @@ namespace GoF2Remake.Flight
 
         public void UpdateVisuals(float dtMs, Camera cam, Vector3 fallbackForward)
         {
-            visualsFrame = Time.frameCount;
             if (gun.isBeam)
             {
                 UpdateBeam(dtMs);

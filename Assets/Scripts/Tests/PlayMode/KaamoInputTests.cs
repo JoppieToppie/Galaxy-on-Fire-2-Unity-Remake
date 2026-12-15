@@ -114,11 +114,11 @@ namespace GoF2Remake.Tests
         public IEnumerator KaamoSearchRequiresExplicitEntryAndReturnsHangarKeys([Values(false, true)] bool originalUi)
         {
             using (new SettingsScope<bool>(() => Settings.OriginalUi, v => Settings.OriginalUi = v))
-            using (new SettingsScope<int>(() => Settings.KaamoVipMode, v => Settings.KaamoVipMode = v))
+            using (new SettingsScope<bool>(() => Settings.KaamoSpecialUiFeatures, v => Settings.KaamoSpecialUiFeatures = v))
             {
                 Settings.OriginalUi = originalUi;
-                Settings.KaamoVipMode = Settings.KaamoVipCard;
                 FreePlayAt(KaamoClub.Station);
+                Settings.KaamoSpecialUiFeatures = true; // free storage UI tools are independent of the membership rule
                 Session.KaamoState = 3;
                 Session.KaamoItems.Add(new ItemStack(109, 5));
                 yield return Load("Station");
@@ -149,7 +149,7 @@ namespace GoF2Remake.Tests
                 Assert.IsNotNull(NetChat.Keys);
 
                 // A new-game medal toast can overlap the search field; dismiss it before testing the field's click.
-                Get<Queue<int>>(menu, "medalQueue").Clear();
+                Get<Queue<(int medal, int grade, int reward)>>(menu, "medalQueue").Clear();
                 Invoke(menu, "ShowNextMedal");
                 yield return null;
                 yield return ClickElement(field);

@@ -19,7 +19,7 @@ namespace GoF2Remake.UI
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public class CrewScreen
     {
-        public const int ExtendMinutes = 60;
+        public static int ExtendMinutes => Crew.Rules.extendMinutes;
 
         readonly StationMenu menu;
         readonly StationLevel level;
@@ -190,7 +190,7 @@ namespace GoF2Remake.UI
         {
             var items = new List<VisualElement>(rows);
             foreach (var b in new[] { equip, hold, extend, dismiss, swap })
-                if (b.resolvedStyle.display != DisplayStyle.None && b.enabledSelf && card.resolvedStyle.display != DisplayStyle.None) items.Add(b);
+                if (b.resolvedStyle.display != DisplayStyle.None && b.enabledSelf && actions.resolvedStyle.display != DisplayStyle.None && card.resolvedStyle.display != DisplayStyle.None) items.Add(b);
             items.Add(back);
             return items.ToArray();
         }
@@ -244,7 +244,11 @@ namespace GoF2Remake.UI
             b.userData = row;
             b.RegisterCallback<PointerDownEvent>(_ => menu.PlayPush(), TrickleDown.TrickleDown);
             b.clicked += () => Pick(row, true);
-            b.RegisterCallback<FocusInEvent>(_ => { if (picked != row) Pick(row, false); });
+            b.RegisterCallback<FocusInEvent>(_ =>
+            {
+                if (picked != row) Pick(row, false);
+                if (b.panel != null) list.ScrollTo(b);
+            });
             rows.Add(b);
             list.Add(b);
         }
@@ -282,29 +286,33 @@ namespace GoF2Remake.UI
             card.style.display = DisplayStyle.Flex;
             var m = row >= 0 ? Session.CrewMembers[row] : null;
             int ship = m != null ? m.ship : Traffic.HiredGunShip(level.Database, -1 - row);
-            Preview(m, ship);
+            bool changed = Preview(m, ship);
             // the user's wish: the ship in the middle of the screen, as Inspect ship frames it (its camera only: no overlay or
             // controls, StationMenu leaves its input alone while this screen is open); begun again on each new hull
             level.InspectFrameX = 0.5f;
-            level.EndInspect();     // (a fresh orbit: each hull framed at its own size, not the last one's zoom)
-            level.BeginInspect();
+            if (changed || !level.Inspect.Active)
+            {
+                level.EndInspect();
+                level.BeginInspect();
+            }
             FillCard(m, row, ship);
         }
 
         /// <summary>Their ship on the pad in the flown ship's place (EndPreview puts the player's back).</summary>
-        void Preview(CrewMember m, int ship)
+        bool Preview(CrewMember m, int ship)
         {
             var db = level.Database;
             if (m != null)
             {
-                if (Crew.EditingMember == m) return;
+                if (Crew.EditingMember == m) return false;
                 Crew.BeginEdit(db, m);
                 level.ReplacePlayerShip(Session.ShipIndex);
-                return;
+                return true;
             }
-            if (ship < 0 || Crew.EditingMember != null && Crew.EditingMember.id < 0 && Crew.EditingMember.ship == ship) return;
+            if (ship < 0 || Crew.EditingMember != null && Crew.EditingMember.id < 0 && Crew.EditingMember.ship == ship) return false;
             Crew.BeginEdit(db, new CrewMember { id = -1, ship = ship });
             level.ReplacePlayerShip(ship);
+            return true;
         }
 
         void EndPreview()
@@ -343,12 +351,12 @@ namespace GoF2Remake.UI
             int lvl = m.Level;
             levelLabel.style.display = DisplayStyle.Flex;
             levelFill.parent.style.display = DisplayStyle.Flex;
-            levelLabel.text = lvl >= Session.MaxRank ? $"{Localization.Get(321)} {lvl}"
+            levelLabel.text = lvl >= Crew.MaximumLevel ? $"{Localization.Get(321)} {lvl}"
                 : $"{Localization.Get(321)} {lvl}   ·   {Mathf.FloorToInt(Crew.Progress(m) * 100f)} %";
             levelFill.style.width = Length.Percent(Crew.Progress(m) * 100f);
-            Stat(X("crewGunnery", "Gunnery"), $"{m.gunnery} / 10");
-            Stat(X("crewPiloting", "Piloting"), $"{m.piloting} / 10");
-            Stat(X("crewNerve", "Nerve"), $"{m.nerve} / 10");
+            Stat(X("crewGunnery", "Gunnery"), $"{m.gunnery} / {Crew.MaximumSkill}");
+            Stat(X("crewPiloting", "Piloting"), $"{m.piloting} / {Crew.MaximumSkill}");
+            Stat(X("crewNerve", "Nerve"), $"{m.nerve} / {Crew.MaximumSkill}");
             Stat(Localization.Get(176), m.kills.ToString());
             Stat(X("crewTogether", "Flown together"), Crew.Duration(m.flownMs));
             Stat(X("crewContract", "Paid time"), m.Paid ? Crew.Duration(m.paidMs) : string.Format(X("crewLeavesIn", "Unpaid, leaves in {0}"), Crew.Duration(m.graceMs)));

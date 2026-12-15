@@ -27,6 +27,7 @@ namespace GoF2Remake.UI
         int pointerId = -1;
         Vector2 startPos, lastPos;
         float startOffset, velocity;
+        long lastMoveMs;
         bool dragging;
         IVisualElementScheduledItem inertia;
 
@@ -86,6 +87,7 @@ namespace GoF2Remake.UI
             if (OwnsDrag(e.target as VisualElement)) return;   // text selection, sliders and scroll bars own their gestures
             pointerId = e.pointerId;
             startPos = lastPos = e.position;
+            lastMoveMs = e.timestamp;
             startOffset = Along(scroll.scrollOffset);
             velocity = 0f;
             dragging = false;
@@ -115,7 +117,9 @@ namespace GoF2Remake.UI
                 target.CapturePointer(pointerId);   // from here on the list owns the gesture
             }
             float dy = Along(p) - Along(lastPos);
-            velocity = Mathf.Lerp(velocity, -dy, 0.5f);
+            float frames = Mathf.Max(1f, e.timestamp - lastMoveMs) / 16.67f;
+            velocity = Mathf.Lerp(velocity, -dy / frames, 1f - Mathf.Pow(0.5f, frames));
+            lastMoveMs = e.timestamp;
             lastPos = p;
             SetOffset(startOffset - (Along(p) - Along(startPos)));
             e.StopImmediatePropagation();   // also keeps the ScrollView's own touch handling from doubling it
@@ -128,7 +132,7 @@ namespace GoF2Remake.UI
             {
                 target.ReleasePointer(pointerId);
                 e.StopImmediatePropagation();   // a drag is not a click
-                StartInertia();
+                if (e.timestamp - lastMoveMs <= 100) StartInertia();
             }
             pointerId = -1;
             dragging = false;

@@ -32,6 +32,7 @@ namespace GoF2Remake.Modding
             public string id, key, portrait;
             public Dictionary<string, string> name;
             public int race;            // game race or ModRaces number
+            public bool playerPortrait;
             public bool hasRace;      // false: inherit the event client's race
             public bool hasGender;    // false: inherit the event client's gender
             public string silhouette; // optional lounge visitor mesh, independent of race/name colour
@@ -47,14 +48,15 @@ namespace GoF2Remake.Modding
                 get
                 {
                     if (name == null || name.Count == 0) return id;
-                    if (name.TryGetValue(Localization.Language, out var s) || name.TryGetValue("en", out s) || name.TryGetValue("", out s)) return s;
-                    return name.Values.First();
+                    foreach (string language in new[] { Localization.Language, "en", "" })
+                        if (language != null && name.TryGetValue(language, out var value) && !string.IsNullOrEmpty(value)) return value;
+                    return name.Values.FirstOrDefault(n => !string.IsNullOrEmpty(n)) ?? id;
                 }
             }
         }
 
         static readonly HashSet<string> Fields = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-            { "id", "name", "portrait", "race", "gender", "silhouette", "mirrored", "frame", "background", "replaces" };
+            { "id", "name", "portrait", "race", "gender", "silhouette", "mirrored", "frame", "background", "replaces", "playerPortrait" };
 
         static readonly Dictionary<string, Def> defs = new Dictionary<string, Def>(StringComparer.OrdinalIgnoreCase);
         static int parsedRevision = -1, loading;
@@ -99,6 +101,7 @@ namespace GoF2Remake.Modding
                     mirrored = ModJson.Bool(o, "mirrored", false, File),
                     frame = ModJson.Bool(o, "frame", true, File),
                     background = ModJson.Bool(o, "background", true, File),
+                    playerPortrait = ModJson.Bool(o, "playerPortrait", false, File),
                     replaces = ModJson.Str(o, "replaces"),
                     silhouette = ModJson.Str(o, "silhouette"),
                 };
@@ -137,7 +140,7 @@ namespace GoF2Remake.Modding
             var all = All();
             if (defs.TryGetValue(who, out var exact)) return exact;
             var byId = all.Where(d => d.id.Equals(who, StringComparison.OrdinalIgnoreCase)).ToList();
-            if (byId.Count == 1) return byId[0];
+            if (byId.Count > 0) return byId.Count == 1 ? byId[0] : null;
             var byName = all.Where(d => d.name != null && d.name.Values.Any(n => n.Equals(who, StringComparison.OrdinalIgnoreCase))).ToList();
             return byName.Count == 1 ? byName[0] : null;
         }
@@ -171,9 +174,7 @@ namespace GoF2Remake.Modding
         public static Texture2D Portrait(Def d)
         {
             if (d == null) return null;
-            var t = ModMaterials.Texture(d.mod, d.portrait, false);
-            if (t != null) t.wrapMode = TextureWrapMode.Clamp;
-            return t;
+            return ModMaterials.Texture(d.mod, d.portrait, false, wrap: TextureWrapMode.Clamp);
         }
 
         /// <summary>Starts decoding every character's portrait in the background (the main menu's start, ModLoading).</summary>
@@ -182,7 +183,7 @@ namespace GoF2Remake.Modding
             foreach (var d in All().ToList())
             {
                 loading++;
-                try { await ModMaterials.PreloadTexture(d.mod, d.portrait, false); }
+                try { await ModMaterials.PreloadTexture(d.mod, d.portrait, false, wrap: TextureWrapMode.Clamp); }
                 catch (Exception e) { if (!ModFileException.IsFileError(e)) Debug.LogException(e); else Debug.LogWarning($"Mods: {d.mod.Id}: {e.Message}"); }
                 finally { loading--; }
             }

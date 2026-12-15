@@ -76,6 +76,8 @@ namespace GoF2Remake.Tests
             Assert.IsTrue(Session.SystemVisible.All(v => v));
             Session.SystemVisible = null;
             Assert.DoesNotThrow(Cheats.RevealAllSystems);
+            Assert.IsNotNull(Session.SystemVisible, "reveal works before the map was first opened");
+            Assert.IsTrue(Session.SystemVisible.All(v => v));
         }
 
         [Test]

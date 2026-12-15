@@ -36,6 +36,7 @@ namespace GoF2Remake.Modding
         static readonly string[] Core = { ModManifest.FileName, "items.json", "blueprints.json", "icons/khador_slipstream.png", "icons/karuuk.png" };
 
         static string[] all;
+        internal static void Reset() { missions = null; all = null; }
         static string[] All => all ??= Core.Concat(Missions.Select(m => "events/" + m + ".gof2mission")).ToArray();
 
         public BaseContentSource() { Location = "GoF2Base"; }

@@ -119,7 +119,7 @@ Research behind it: Elite Dangerous (Pilots Federation ranks, engineers, communi
   play together, larger ones, the bar missions are very short"): 29 long bar missions in the base content
   (`Resources/GoF2Base/events/<name>.gof2mission.bytes`, found by `BaseContentSource.Missions` (`Resources.LoadAll`, no
   list to keep); read through the base
-  content like a mod's, so single player's bars offer them too, and a session's), 1 to 4 pilots, 15-30 minutes, several
+  content like a mod's, so single player's bars offer them too, and a session's), 1 to 6 pilots, 15-30 minutes, several
   stages each: The Long Haul (a convoy across Mido and Magnetar, a raider chief), Siege Breakers (five waves and a pirate
   flagship at the station, garrison ships beside you, respawns), The Black Box (hack three hulks, a Vossk ambush, a
   wormhole to the culprit), The Red Baron (an ace chased through three systems, a surrender vote), The Lost Patrol (four

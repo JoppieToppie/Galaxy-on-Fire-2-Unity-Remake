@@ -110,7 +110,7 @@ d_end = L("Whatever that was, it was guarding something. When I find out what, I
 
 ST = "{st}"
 P = {"a": (-90000, 12000, 150000), "b": (70000, -8000, 210000), "c": (-20000, 25000, 330000)}
-RANGE, NEED = 6000, 40   # metres, seconds of holding
+RANGE, NEED = 96000, 40   # 6 km on the HUD (16 units/m), seconds of holding
 
 
 def spot(k):

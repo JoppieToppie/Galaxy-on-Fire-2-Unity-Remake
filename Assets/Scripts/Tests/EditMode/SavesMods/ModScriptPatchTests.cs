@@ -182,8 +182,14 @@ namespace GoF2Remake.Tests
         [Test]
         public void TheMethodsOwnExceptionReachesTheCaller()
         {
-            using (PatchRuntime.Add(Method(typeof(Achievements), "Threshold"), (original, self, args) => original(self, args)))
+            bool entered = false;
+            using (PatchRuntime.Add(Method(typeof(Achievements), "Threshold"), (original, self, args) =>
+            {
+                entered = true;
+                return original(self, args);
+            }))
                 Assert.Throws<IndexOutOfRangeException>(() => Achievements.Threshold(9999, 1), "not wrapped by the reflection call");
+            Assert.IsTrue(entered);
         }
 
         [Test]
@@ -281,9 +287,12 @@ namespace GoF2Remake.Tests
         [Test]
         public void TheMethodsOwnExceptionPassesThroughAScript()
         {
-            Run("game.patch('Achievements', 'Threshold', function(original, medal, grade) return original(medal, grade) end)");
-            Assert.AreEqual(Achievements.Threshold(5, 1), Achievements.Threshold(5, 1));
+            Run("game.patch('Achievements', 'Threshold', function(original, medal, grade) print('in') return original(medal, grade) end)");
+            Assert.AreEqual("", Errors());
+            Achievements.Threshold(5, 1);
+            Assert.AreEqual("in", Out());
             Assert.Throws<IndexOutOfRangeException>(() => Achievements.Threshold(9999, 1));
+            Assert.AreEqual("in|in", Out());
         }
 
         [Test]

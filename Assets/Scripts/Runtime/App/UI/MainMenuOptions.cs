@@ -148,6 +148,7 @@ namespace GoF2Remake.UI
             });
             InputGlyph.SetText(root.Q<Button>("dialogYes"), GameRulesAccess.Enable.UiCaps());
             InputGlyph.SetText(root.Q<Button>("dialogNo"), Localization.Get(425).UiCaps());
+            dialogRelabelled = true;
         }
 
         void RequestDebugAccess(Action accepted)
@@ -159,6 +160,7 @@ namespace GoF2Remake.UI
             });
             InputGlyph.SetText(root.Q<Button>("dialogYes"), GameRulesAccess.DebugEnable.UiCaps());
             InputGlyph.SetText(root.Q<Button>("dialogNo"), Localization.Get(425).UiCaps());
+            dialogRelabelled = true;
         }
 
         void ApplySettings()
@@ -290,6 +292,7 @@ namespace GoF2Remake.UI
             Set("tabGraphics", OptionsCatalog.PageTitle(OptionPage.Graphics).UiCaps());
             Set("tabControls", OptionsCatalog.PageTitle(OptionPage.Controls).UiCaps());
             Set("tabBindings", OptionsCatalog.PageTitle(OptionPage.Bindings).UiCaps());
+            Set("tabTools", OptionsCatalog.PageTitle(OptionPage.Tools).UiCaps());
             Set("tabGameplay", OptionsCatalog.PageTitle(OptionPage.Gameplay).UiCaps());
             Set("tabCosmetics", OptionsCatalog.PageTitle(OptionPage.Cosmetics).UiCaps());
             Set("tabAccessibility", OptionsCatalog.PageTitle(OptionPage.Accessibility).UiCaps());

@@ -43,8 +43,8 @@ namespace GoF2Remake.Data
             foreach (var kv in values)
             {
                 WriteQuiet(kv.Key, kv.Value);
-                if (kv.Key != "cosmeticExperienceCustom" && Array.IndexOf(CosmeticsKeys, kv.Key) >= 0) WriteQuiet("cosmeticExperienceCustom", 1f);
-                if (kv.Key != "gameplayExperienceCustom" && Array.IndexOf(GameplayKeys, kv.Key) >= 0) WriteQuiet("gameplayExperienceCustom", 1f);
+                if (kv.Key != "cosmeticExperienceCustom" && ExperiencePresets.Contains(true, kv.Key)) WriteQuiet("cosmeticExperienceCustom", 1f);
+                if (kv.Key != "gameplayExperienceCustom" && ExperiencePresets.Contains(false, kv.Key)) WriteQuiet("gameplayExperienceCustom", 1f);
             }
             PlayerPrefs.Save();
             StagedChanged?.Invoke();

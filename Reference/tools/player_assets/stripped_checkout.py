@@ -92,25 +92,27 @@ def lfs_pull_kept(cwd, files):
     return len(kept)
 
 
+def set_patterns(cwd, rules):
+    # Let Git migrate core.bare and core.worktree when enabling worktree configuration.
+    subprocess.run(["git", "sparse-checkout", "set", "--no-cone", "--stdin"], cwd=cwd, check=True,
+                   input="\n".join(rules) + "\n", text=True, env={**os.environ, "GIT_LFS_SKIP_SMUDGE": "1"})
+
+
 def apply(cwd):
     # (.meta files an earlier run switched to a texture import: back as committed, before the rules are worked out again)
-    edited = [l[2:] for l in git("ls-files", "-v", "Assets", cwd=cwd).split("\n") if l.startswith("h ") and l.endswith(".meta")]
+    edited = [l[2:] for l in git("ls-files", "-z", "-v", "Assets", cwd=cwd).split("\0") if l.startswith("h ") and l.endswith(".meta")]
     if edited:
         git("update-index", "--no-assume-unchanged", *edited, cwd=cwd)
         git("checkout", "--", *edited, cwd=cwd)
-    files = [f for f in git("ls-files", "Assets", cwd=cwd).split("\n") if f]
+    files = [f for f in git("ls-files", "-z", "Assets", cwd=cwd).split("\0") if f]
     rules = patterns(files, cwd)
-    path = git("rev-parse", "--git-path", "info/sparse-checkout", cwd=cwd).strip()
-    path = path if os.path.isabs(path) else os.path.join(cwd, path)
-    git("config", "core.sparseCheckout", "true", cwd=cwd)
-    git("config", "core.sparseCheckoutCone", "false", cwd=cwd)
+    set_patterns(cwd, rules)
     # (the placeholders sit at left-out paths: without this git clears their skip-worktree bit and calls them changed,
     # one `git add -A` from committing a placeholder over the real image)
     git("config", "--worktree", "sparse.expectFilesOutsideOfPatterns", "true", cwd=cwd)
-    open(path, "w").write("\n".join(rules) + "\n")
     git("sparse-checkout", "reapply", cwd=cwd, env={**os.environ, "GIT_LFS_SKIP_SMUDGE": "1"})
     # (a former placeholder whose file is kept now: the committed file back, its LFS content fetched below)
-    stale = [f for f in git("diff", "--name-only", cwd=cwd).split("\n")
+    stale = [f for f in git("diff", "-z", "--name-only", cwd=cwd).split("\0")
              if f and os.path.exists(os.path.join(cwd, f)) and open(os.path.join(cwd, f), "rb").read() == placeholder_png()]
     if stale: subprocess.run(["git", "checkout", "--", *stale], cwd=cwd, check=True, env={**os.environ, "GIT_LFS_SKIP_SMUDGE": "1"})
     n = lfs_pull_kept(cwd, files)
@@ -137,19 +139,14 @@ def apply(cwd):
 def main():
     cmd = sys.argv[1] if len(sys.argv) > 1 else "patterns"
     if cmd == "patterns":
-        files = [f for f in git("ls-files", "Assets").split("\n") if f]
+        files = [f for f in git("ls-files", "-z", "Assets").split("\0") if f]
         print("\n".join(patterns(files)))
     elif cmd == "create":
         d, rev = os.path.abspath(sys.argv[2]), sys.argv[3] if len(sys.argv) > 3 else "HEAD"
         env = {**os.environ, "GIT_LFS_SKIP_SMUDGE": "1"}
         subprocess.run(["git", "worktree", "add", "--no-checkout", "--detach", d, rev], check=True, env=env)
-        git("config", "core.sparseCheckout", "true", cwd=d)
-        git("config", "core.sparseCheckoutCone", "false", cwd=d)
-        files = [f for f in git("ls-tree", "-r", "--name-only", rev, "Assets", cwd=d).split("\n") if f]
-        path = git("rev-parse", "--git-path", "info/sparse-checkout", cwd=d).strip()
-        path = path if os.path.isabs(path) else os.path.join(d, path)
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        open(path, "w").write("\n".join(patterns(files, d)) + "\n")
+        files = [f for f in git("ls-tree", "-z", "-r", "--name-only", rev, "Assets", cwd=d).split("\0") if f]
+        set_patterns(d, patterns(files, d))
         subprocess.run(["git", "checkout", "--detach", rev], cwd=d, check=True, env=env)
         apply(d)
     elif cmd == "apply":

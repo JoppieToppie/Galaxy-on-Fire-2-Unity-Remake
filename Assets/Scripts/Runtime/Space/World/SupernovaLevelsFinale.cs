@@ -174,6 +174,9 @@ namespace GoF2Remake.World
             var hans = S(0);
             var valkyrie = S(1);
             var dock = level.Docking;
+            // These pauses start when the radio finishes, not when its shot begins (LevelScript::process 0x9a).
+            int waitLine = Step >= 1 && Step <= 6 ? Step : Step == 9 ? 7 : -1;
+            if (waitLine >= 0 && !Over(waitLine)) stepMs = 0f;
             switch (Step)
             {
                 case 0:
@@ -261,6 +264,7 @@ namespace GoF2Remake.World
         }
 
         // 157 (campaign_levels_c.md 3.17): the fight, then the ending of the add-on's story.
+        bool openingBlastDone;
         void Tick157(float dtMs)
         {
             var harval = S(21);
@@ -384,6 +388,7 @@ namespace GoF2Remake.World
                     Player.rotation = Quaternion.LookRotation(Dir(Vector3.forward), Vector3.up);
                     playerSpeed = 10f;
                     burnMs = -1f;
+                    openingBlastDone = false;
                     blastMs = -1f;
                     Step = 9;
                     break;
@@ -404,9 +409,10 @@ namespace GoF2Remake.World
                     }
                     // After radio 13 the first explosion (0x8c4) at + (-2000, 1000, -8000); 300 ms later burning stage 1;
                     // then one every 8000 ms at + (-6000, 2000, -10000) (the timer restarts at -2000 after 6000).
-                    if (blastMs < 0f && Over(13))
+                    if (!openingBlastDone && Over(13))
                     {
                         Blast(VAt(new Vector3(-2000, 1000, -8000)), combat?.explosionMid, 5f);
+                        openingBlastDone = true;
                         blastMs = 0f;
                         burnMs = 300f;
                     }
@@ -442,7 +448,9 @@ namespace GoF2Remake.World
                         cam.Rumble = 100f;
                         cam.RumbleAmplitude = 30;
                     }
-                    if (!Over(15) || stepMs <= 3000f) break;
+                    // The dialogue pause has its own clock; the explosion's timer keeps running while Keith speaks.
+                    if (!Over(15)) { stepMs = 0f; break; }
+                    if (stepMs <= 3000f || timerMs < 9000f) break;
                     beamOn = false;
                     // The beam (0x4a75 + 0x4a76 / 0x4a77) at the Valkyrie facing (0, 0, -1), up (0, 1, 0); never re-aimed.
                     beam = Scenery("sn_plasma_gun_fx_valkyrie_beam_anim_add", OrbitScale.Place(valkyrieAt), Quaternion.LookRotation(Dir(new Vector3(0, 0, -1)), Vector3.up), "Plasma beam");

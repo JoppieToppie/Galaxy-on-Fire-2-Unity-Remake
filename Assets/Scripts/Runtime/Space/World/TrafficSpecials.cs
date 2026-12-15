@@ -22,6 +22,17 @@ namespace GoF2Remake.World
             int cm = Session.CampaignMission;
             if (layout.stationIndex == 103 && cm > 0x54 && cm != 0x87) Create(MiningPlant());
             if (layout.stationIndex == 112 && cm >= 0x80 && cm <= 0x91) Create(PlasmaArray(layout, cm));
+            if (layout.stationIndex == 112 && cm > 145)
+            {
+                // A return to Var Lupra after the array was destroyed restores the last pose, without replaying the blast.
+                var array = PlasmaArray(layout, cm);
+                var debris = OrbitBuilder.Spawn(db, "sn_plasma_array_midorian_explosion_anim", OrbitScale.Place(array.position),
+                    OrbitLayout.RotationToUnity(array.rotation), "Array debris", transform);
+                if (debris == null) return;
+                GunRig.StripForFx(debris);
+                OrbitScale.Structure(debris.transform);
+                PartAnimation.HoldAllAtEnd(debris);
+            }
         }
         /// <summary>Level::createStaticObject 0x4a88: the Mining Plant (3210), docking type 1 (the titanium goes in here);
         /// getBoundingVolume 2000.</summary>
@@ -51,6 +62,12 @@ namespace GoF2Remake.World
         {
             if (ship != null && ship.Spec.modBlueprint >= 0)
             {
+                if (Blueprints.IsRestricted(ship.Spec.modBlueprint))
+                {
+                    ship.DockingType = 0;
+                    GameHooks.FlightMessage?.Invoke(Localization.Extra("bpRestricted", "This blueprint is unavailable in this multiplayer session."));
+                    return;
+                }
                 // Remake mods: a derelict's blueprint is learnt at once, like the hidden blueprints' (players' feedback,
                 // 2026-11-13: it was a data crate to pull in, which needs a tractor beam; #242: players didn't know to).
                 ship.DockingType = 0;
@@ -77,8 +94,14 @@ namespace GoF2Remake.World
             if (ship != null && ship.Spec.eventWreck) { ship.DockingType = 0; return; }   // an event's wreck: its "on hacked" does the rest
             int k = ship != null ? ship.Spec.hiddenBlueprint : -1;
             if (k < 0 || k >= TrafficPlan.HiddenBlueprints.Length || (Session.HiddenBlueprintsFound & (1 << k)) != 0) return;
-            Session.HiddenBlueprintsFound |= 1 << k;
+            if (Blueprints.IsRestricted(TrafficPlan.HiddenBlueprints[k].blueprint))
+            {
+                GameHooks.FlightMessage?.Invoke(Localization.Extra("bpRestricted", "This blueprint is unavailable in this multiplayer session."));
+                ship.DockingType = 0;
+                return;
+            }
             Blueprints.Unlock(TrafficPlan.HiddenBlueprints[k].blueprint);
+            Session.HiddenBlueprintsFound |= 1 << k;
             ship.DockingType = 0;
             QueueLine(3156 + k, 0, $"BLUEPRINT_RECOVERED_{k}");
         }
@@ -111,7 +134,11 @@ namespace GoF2Remake.World
                 damageAfterSurrender = 0;
                 WantedBoard.OnSurrender(db, w.index, StationIndex);
             }
-            if (w != null && WantedHunt.On && !wantedSurrendered && wantedShip.alwaysEnemy) { UpdateWantedEscape(w); UpdateWantedChatter(w); }
+            if (w != null && !wantedSurrendered && wantedShip.alwaysEnemy)
+            {
+                if (WantedHunt.On) UpdateWantedEscape(w);
+                if (WantedHunt.CombatRadioOn) UpdateWantedChatter(w);
+            }
         }
         /// <summary>Remake option "Reworked Most Wanted" (Data.WantedHunt): the criminal talks on the radio in the fight, by its
         /// personality, paced like a person (WantedHunt.FightRadio: a few lines a fight, long uneven pauses, never over other
@@ -237,7 +264,7 @@ namespace GoF2Remake.World
             if (reward > 0) BountyCollected?.Invoke(reward);
             WantedRadio();
             // remake option "Reworked Most Wanted": its last words by its personality (not the storyline pair's)
-            if (WantedHunt.On && !WantedBoard.IsStoryline(w.index) && WantedHunt.Say(w, WantedHunt.Line.Last) is string last)
+            if (WantedHunt.CombatRadioOn && !WantedBoard.IsStoryline(w.index) && WantedHunt.Say(w, WantedHunt.Line.Last) is string last)
                 chatterQueue.Enqueue(CriminalSays(w, last, null));
             WantedLine(3151 + UnityEngine.Random.Range(0, 5), -1, w);   // Level::killWanted: "a job well done"
         }
@@ -314,7 +341,7 @@ namespace GoF2Remake.World
             foreach (var s in Ships)
             {
                 if (!s.Gone || s.Spec.eventTag != 0) continue;   // an event's ships never come back by themselves (remake)
-                if (s.Spec.group == NpcGroup.Local && s.Spec.wantedIndex < 0) { s.Revive(StationPosition); continue; }   // not the criminal
+                if (s.Spec.group == NpcGroup.Local && s.Spec.wantedIndex < 0 && !LifeReplacedPatrols.Contains(s)) { s.Revive(StationPosition); continue; }   // not the criminal
                 if (s.Spec.group == NpcGroup.Raider && deadRaiders > 1 && raiderWaves < 2 && Player != null
                     && (s.Race == Standing.Void || Security == 0 || (Security == 1 && raidersRespawned <= 2)))
                 {
@@ -391,10 +418,57 @@ namespace GoF2Remake.World
             if (StationIndex == 10 || StationIndex == 100) return assets.deepScienceMusic;
             return RaceSpaceMusic();   // a mod system's own "spaceMusic", else the race's
         }
+        /// <summary>Remake (HyperJump): the seamless planet jump's swap is no new start for the music. The playing source
+        /// itself leaves this orbit (out of its scene, kept through the load) and the next orbit's traffic takes it over as it
+        /// plays (AdoptCarriedMusic): the same track at the same sample, with nothing copied or sought.</summary>
+        public static void CarryMusic(Traffic from)
+        {
+            DropCarriedMusic();
+            if (from == null || from.music == null || from.music.clip == null || !from.music.isPlaying) return;
+            var source = from.music;
+            from.music = null;   // (this orbit's traffic lets go of it: UpdateMusic has nothing left to do)
+            source.transform.SetParent(null, false);
+            DontDestroyOnLoad(source.gameObject);
+            carriedMusic = source;
+            carriedCategory = from.musicCategory;
+        }
+
+        /// <summary>A carried track nobody takes over (the jump ended in another kind of level): it stops.</summary>
+        public static void DropCarriedMusic()
+        {
+            if (carriedMusic != null) Destroy(carriedMusic.gameObject);
+            carriedMusic = null;
+            carriedCategory = -1;
+        }
+
+        /// <summary>The track carried over the seamless planet jump becomes this orbit's (Setup): its source moved in, its
+        /// category this orbit's until the music's own rule picks another (held while the ship arrives, UpdateMusic).</summary>
+        void AdoptCarriedMusic()
+        {
+            if (carriedMusic == null) return;
+            var own = music;
+            music = carriedMusic;
+            carriedMusic = null;
+            music.transform.SetParent(transform, false);   // (into this orbit's scene)
+            if (own != null && own != music) Destroy(own.gameObject);
+            musicCategory = carriedCategory;
+            pendingCategory = -1;
+            carriedCategory = -1;
+            fade = 1f;
+        }
+
         void UpdateMusic(float dt)
         {
             if (assets == null || music == null) return;
             if (MusicMuted) { if (music.isPlaying) music.Stop(); musicCategory = pendingCategory = -1; return; }
+            // Remake: while the seamless planet jump slows into this orbit (HyperJump) the carried track plays on, whatever the
+            // radar counts meanwhile (the orbit's ships still out of its reach): no switch, no restart.
+            if (HyperJump.HoldsMusic && musicCategory >= 0)
+            {
+                fade = Mathf.Min(1f, fade + dt / 1.5f);
+                music.volume = fade * Settings.MusicVolume * GoF2Remake.World.SpaceHooks.SceneMusic;
+                return;
+            }
             // MGame::OnRender2D skips Radar::draw while LevelScript's cutscene flag is set, so nothing switches the music
             // during a story cutscene (index 14's arrest: the pirates vanish, the battle track plays on).
             // The track's fade-in goes on: a level in its cutscene from the start (the Supernova's "Meanwhile..." orbits,
@@ -408,7 +482,12 @@ namespace GoF2Remake.World
             }
             // Radar::draw 0x157c6c: while 143 IntroAtmo plays nothing switches.
             var introAtmo = StoryAssets.Load()?.introAtmo;
-            if (introAtmo != null && music.clip == introAtmo && music.isPlaying) { music.volume = fade * Settings.MusicVolume * GoF2Remake.World.SpaceHooks.SceneMusic; return; }
+            if (introAtmo != null && music.clip == introAtmo && music.isPlaying)
+            {
+                fade = Mathf.Min(1f, fade + dt / 1.5f);
+                music.volume = fade * Settings.MusicVolume * GoF2Remake.World.SpaceHooks.SceneMusic;
+                return;
+            }
             // In the alien orbit, at a Void-attacked station and at campaign 0x10 every fight is 136 Space_Combat_Void.
             bool voidBattle = VoidAttack || (!Session.FreePlay && Session.CampaignMission == 0x10);
             // Radar::draw's category (MusicTracks.Category, which skips the tracks turned off in Options > Sound):

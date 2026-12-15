@@ -53,7 +53,7 @@ namespace GoF2Remake
                 file.WriteLine($"# {SystemInfo.graphicsDeviceType}, {SystemInfo.graphicsDeviceName}, {Screen.width}x{Screen.height} @ {Screen.currentResolution.refreshRateRatio.value:0} Hz");
                 file.WriteLine($"# frames over {ThresholdMs} ms: time, frame, ms, scene +seconds, mission / station, tags");
             }
-            catch (System.Exception e) { Debug.LogWarning("HitchLogger: no log file: " + e.Message); }
+            catch (System.Exception e) { lock (fileLock) CloseFile(); Debug.LogWarning("HitchLogger: no log file: " + e.Message); }
             gcCount = System.GC.CollectionCount(0);
             SceneManager.sceneLoaded += OnSceneLoaded;
             Application.logMessageReceivedThreaded += OnLog;
@@ -65,8 +65,15 @@ namespace GoF2Remake
         {
             SceneManager.sceneLoaded -= OnSceneLoaded;
             Application.logMessageReceivedThreaded -= OnLog;
-            WriteSummary();
-            lock (fileLock) { file?.Dispose(); file = null; }
+            try { WriteSummary(); }
+            finally { lock (fileLock) CloseFile(); }
+        }
+
+        void CloseFile()
+        {
+            try { file?.Dispose(); }
+            catch (IOException) { }
+            finally { file = null; }
         }
 
         void OnSceneLoaded(Scene scene, LoadSceneMode mode)
@@ -130,7 +137,11 @@ namespace GoF2Remake
 
         void Write(string line)
         {
-            lock (fileLock) file?.WriteLine(line);
+            lock (fileLock)
+            {
+                try { file?.WriteLine(line); }
+                catch (IOException) { CloseFile(); }
+            }
             if (!line.StartsWith("   ")) Debug.Log("[Hitch] " + line);
         }
     }

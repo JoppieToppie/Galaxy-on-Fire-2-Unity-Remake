@@ -9,7 +9,10 @@ class R:
 def lang(p):
     b=open(p,'rb').read(); o=0; out=[]
     while o+2<=len(b):
-        n=struct.unpack('>H',b[o:o+2])[0]; o+=2; out.append(b[o:o+n].decode('utf8','replace')); o+=n
+        n=struct.unpack('>H',b[o:o+2])[0]; o+=2
+        if o+n>len(b): raise ValueError(f'{p}: short string at {o}')
+        out.append(b[o:o+n].decode('utf8','replace')); o+=n
+    if o!=len(b): raise ValueError(f'{p}: partial string length at {o}')
     return out
 L=lang('x/apk/assets/gb.lang'); print('lang strings',len(L))
 r=R(D+'ships.bin'); ships=[[r.i() for _ in range(9)] for _ in range(64)]; print('ships left',r.left()); print(ships[:5])

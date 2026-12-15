@@ -314,6 +314,8 @@ namespace Unity.Netcode
         }
         [Tooltip("We multiply every chunks priority by this value (default: 1k) just before passing said chunks to ghost importance scaling function pointers, to allow said scaling functions to play with -- and therefore return -- better, more fine-grained values.")]
         [Min(1)]
+        // Match Unity 7's component layout when this data is embedded in NetcodeConfig in a player build.
+        [SerializeField]
         internal ushort m_ImportanceScalingMultiplier;
 
         /// <summary>

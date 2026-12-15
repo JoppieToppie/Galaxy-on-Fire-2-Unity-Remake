@@ -39,17 +39,26 @@ namespace GoF2Remake.UI
             b.AddToClassList("chat-mic");
             if (talk == NetVoice.Talk.Squad) b.AddToClassList("chat-mic--squad");
             // Held: the press takes the pointer, so the release arrives here wherever the finger ends up.
+            int heldPointer = -1;
             b.RegisterCallback<PointerDownEvent>(e =>
             {
+                if (heldPointer >= 0) return;
+                heldPointer = e.pointerId;
                 NetVoice.TouchHeld = talk;
                 b.CapturePointer(e.pointerId);
                 b.AddToClassList("chat-mic--on");
                 e.StopPropagation();
             }, TrickleDown.TrickleDown);
-            EventCallback<PointerUpEvent> up = e => { ReleaseMic(b, talk); b.ReleasePointer(e.pointerId); };
-            b.RegisterCallback(up, TrickleDown.TrickleDown);
-            b.RegisterCallback<PointerCancelEvent>(_ => ReleaseMic(b, talk));
-            b.RegisterCallback<PointerCaptureOutEvent>(_ => ReleaseMic(b, talk));
+            void Release(int id)
+            {
+                if (heldPointer != id) return;
+                heldPointer = -1;
+                ReleaseMic(b, talk);
+                if (b.HasPointerCapture(id)) b.ReleasePointer(id);
+            }
+            b.RegisterCallback<PointerUpEvent>(e => Release(e.pointerId), TrickleDown.TrickleDown);
+            b.RegisterCallback<PointerCancelEvent>(e => Release(e.pointerId));
+            b.RegisterCallback<PointerCaptureOutEvent>(e => Release(e.pointerId));
             return b;
         }
 

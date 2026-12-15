@@ -79,7 +79,8 @@ namespace GoF2Remake.Flight
     public class NpcDeviceState
     {
         public readonly NpcDeviceSpec spec;
-        float activeMs, cooldownMs, intervalMs, delayMs, bombMs;
+        float cooldownMs, intervalMs, delayMs;
+        double elapsedMs, durationMs, bombMs;
 
         public NpcDeviceState(NpcDeviceSpec spec)
         {
@@ -87,8 +88,8 @@ namespace GoF2Remake.Flight
             intervalMs = spec.everyMs;
         }
 
-        public bool Active => activeMs > 0f;
-        public bool Ready => activeMs <= 0f && cooldownMs <= 0f;
+        public bool Active => elapsedMs < durationMs;
+        public bool Ready => !Active && cooldownMs <= 0f && !Pending;
         /// <summary>FlashGrenade: thrown, the flash still to come (ms).</summary>
         public bool Pending => delayMs > 0f;
         /// <summary>BombSpreader, MineLayer: the mines to drop after the last Step.</summary>
@@ -112,20 +113,22 @@ namespace GoF2Remake.Flight
             flashed = false;
             DueBombs = 0;
             if (delayMs > 0f && (delayMs -= dtMs) <= 0f) flashed = true;
-            if (activeMs > 0f)
+            if (Active)
             {
+                elapsedMs += dtMs;
                 if (spec.Lays && spec.bombEveryMs > 0f)
-                    for (bombMs -= dtMs; bombMs <= 0f && activeMs - dtMs > 0f; bombMs += spec.bombEveryMs) DueBombs++;
-                if ((activeMs -= dtMs) <= 0f) cooldownMs = spec.cooldownMs;
+                    for (; bombMs <= elapsedMs && bombMs < durationMs; bombMs += spec.bombEveryMs) DueBombs++;
+                if (!Active) cooldownMs = spec.cooldownMs;
                 return false;
             }
             if (cooldownMs > 0f) cooldownMs -= dtMs;
             bool tick = false;
             if (spec.everyMs > 0f && (intervalMs -= dtMs) <= 0f) { intervalMs += spec.everyMs; tick = random01 < spec.chance; }
-            if (cooldownMs > 0f || !v.playerNear) return false;
+            if (!Ready || !v.playerNear) return false;
             bool evt = !spec.HasEvent || spec.onHit && v.hit || tick;
             if (!evt || !Conditions(v)) return false;
-            activeMs = System.Math.Max(1f, spec.durationMs);
+            elapsedMs = 0;
+            durationMs = System.Math.Max(1f, spec.durationMs);
             if (spec.kind == NpcDeviceSpec.Kind.FlashGrenade) delayMs = System.Math.Max(1f, spec.delayMs);
             if (spec.Lays) { DueBombs = 1; bombMs = spec.bombEveryMs; }
             return true;
@@ -156,6 +159,6 @@ namespace GoF2Remake.Flight
         public float FlashOpacity(float facingDeg) =>
             facingDeg >= 90f ? 0f : spec.strength * (float)System.Math.Cos(facingDeg * System.Math.PI / 180.0);
 
-        public void Reset() { activeMs = cooldownMs = delayMs = bombMs = 0f; intervalMs = spec.everyMs; DueBombs = 0; }
+        public void Reset() { elapsedMs = durationMs = bombMs = 0; cooldownMs = delayMs = 0f; intervalMs = spec.everyMs; DueBombs = 0; }
     }
 }

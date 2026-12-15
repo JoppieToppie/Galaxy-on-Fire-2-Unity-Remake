@@ -23,7 +23,6 @@ namespace GoF2Remake.Modding
             {
                 var t = Texture(mod, path, true);
                 if (t == null) return Solid(none, true);
-                t.wrapMode = TextureWrapMode.Repeat;
                 return t;
             }
             var black = Solid(Color.black, false);
@@ -38,8 +37,7 @@ namespace GoF2Remake.Modding
             m.SetTexture("_Es2WearMap", Map(c.innerVariation, Color.black));
             m.SetTexture("_Es2WearNoiseMap", Map(c.ice, Color.black));
             m.SetTexture("_ChorusPalette", Map(c.dirt, Color.black));
-            var breath = Texture(mod, c.breath, true);
-            if (breath != null) breath.wrapMode = TextureWrapMode.Clamp;
+            var breath = Texture(mod, c.breath, true, wrap: TextureWrapMode.Clamp);
             m.SetTexture("_ChorusDirtRough", breath != null ? breath : Solid(Color.black, true));
             m.SetTexture("_EmissionMap", null);
             m.SetColor("_EmissionColor", Color.black);   // (the layer makes the emission itself)
@@ -66,7 +64,6 @@ namespace GoF2Remake.Modding
             {
                 var t = Texture(mod, path, linear, normal: normal);
                 if (t == null) return normal ? null : Solid(none, linear);
-                t.wrapMode = TextureWrapMode.Repeat;
                 return t;
             }
             var a = Map(c.diffuseA, false, Color.grey);
@@ -84,8 +81,7 @@ namespace GoF2Remake.Modding
             m.SetTexture("_ChorusPalette", Map(c.maskB, true, Color.black));
             m.SetTexture("_Es2WearMap", Map(c.heightmap, true, Color.grey));
             m.SetTexture("_Es2WearNoiseMap", Map(c.variation, true, Color.grey));
-            var breath = Texture(mod, c.breath, true);
-            if (breath != null) breath.wrapMode = TextureWrapMode.Clamp;
+            var breath = Texture(mod, c.breath, true, wrap: TextureWrapMode.Clamp);
             m.SetTexture("_ChorusDirtRough", breath != null ? breath : Solid(new Color(1f, 0f, 0f, 1f)));
             m.SetVector(ChorusParamsId, new Vector4(4f, Mathf.Max(1f, c.scaleA), Mathf.Max(1f, c.scaleB), Mathf.Max(0f, c.emissionScale)));
             m.SetVector(ChorusAccentId, Rgba(c.macroColor ?? new[] { 0f, 0f, 0f }, c.macroColor != null ? Mathf.Clamp01(c.macroAmount) : 0f));
@@ -105,15 +101,15 @@ namespace GoF2Remake.Modding
         /// _EmissionMap Trim Emissive, _DetailAlbedoMap / _DetailMask the dirt and its mask), and the palette and dirt roughness
         /// in their own. The template's keywords stay (no detail or occlusion keyword: Lit doesn't apply them itself). Off
         /// (_ChorusParams.x 0) without a kind or a palette, as the templates have it.</summary>
-        static void ChorusLayers(ModInfo mod, CustomShipMaterial e, Material m)
+        static bool ChorusLayers(ModInfo mod, CustomShipMaterial e, Material m)
         {
             var c = e.chorus;
-            if (c == null || !c.On) return;
-            if (c.Shell) { ChorusShell(mod, c, m); return; }
-            if (c.Crystal) { ChorusCrystal(mod, c, m); return; }
-            if (c.Tissue) { ChorusTissue(mod, c, m); return; }
+            if (c == null || !c.On) return false;
+            if (c.Shell) return ChorusShell(mod, c, m);
+            if (c.Crystal) { ChorusCrystal(mod, c, m); return true; }
+            if (c.Tissue) { ChorusTissue(mod, c, m); return true; }
             var palette = Texture(mod, c.palette, true);
-            if (palette == null) return;
+            if (palette == null) return false;
             bool plating = c.Plating;
             m.SetTexture("_ChorusPalette", palette);
             var diffuse = Texture(mod, c.tilingDiffuse, false);
@@ -158,6 +154,7 @@ namespace GoF2Remake.Modding
                 var dr = Texture(mod, c.dirtRoughness, true);
                 m.SetTexture("_ChorusDirtRough", dr != null ? dr : Solid(new Color(0.5f, 0f, 1f, 1f)));
             }
+            return true;
         }
         /// <summary>Chorus's M_Guilt_Shell (a "chorus" block of kind "shell"; GoF2/Hull's ChorusShell): the mask in _BaseMap
         /// (the shadow pass reads its alpha), the flowing noise in _OcclusionMap, the flow vectors in _DetailNormalMap (read as
@@ -165,10 +162,10 @@ namespace GoF2Remake.Modding
         /// emission's scale), _ChorusAccent (rgb emissiveColor, a emissiveIntensity), _ChorusAccent2 (x emissiveExponent, y
         /// centerRadius, z flowSpeed, w flowStrength), _ChorusEmitR (x armsFade, y coverage, z erode, w masterAlpha),
         /// _ChorusEmitG (x push, y pushNoise, z baseColor, w metallic), _ChorusEmitB (x roughness).</summary>
-        static void ChorusShell(ModInfo mod, ChorusLayersSpec c, Material m)
+        static bool ChorusShell(ModInfo mod, ChorusLayersSpec c, Material m)
         {
             var mask = Texture(mod, c.mask, true);
-            if (mask == null) return;
+            if (mask == null) return false;
             m.SetTexture("_BaseMap", mask); m.SetTexture("_MainTex", mask);
             m.SetTextureScale("_BaseMap", Vector2.one); m.SetTextureScale("_MainTex", Vector2.one);
             m.SetColor("_BaseColor", Color.white);
@@ -195,6 +192,7 @@ namespace GoF2Remake.Modding
             m.SetVector(ChorusEmitBId, new Vector4(Mathf.Clamp01(c.roughness), 0f, 0f, 0f));
             m.SetVector(ChorusKickerId, Vector4.zero);
             m.SetVector(ChorusDirtId, Vector4.zero);
+            return true;
         }
         /// <summary>A "portal" block (Chorus's FTL portal, its glow or Guilt's core) on GoF2/ChorusPortal: its maps as data (linear), the curve
         /// row clamped; World.PortalRefraction gives it the scene behind (URP's opaque texture).</summary>
@@ -205,9 +203,8 @@ namespace GoF2Remake.Modding
             var m = new Material(portalShader) { name = name };
             void Map(string prop, string path, TextureWrapMode wrap)
             {
-                var t = Texture(mod, path, true);
+                var t = Texture(mod, path, true, wrap: wrap);
                 if (t == null) return;
-                t.wrapMode = wrap;
                 m.SetTexture(prop, t);
             }
             Map("_Noise", p.noise, TextureWrapMode.Repeat);
@@ -240,7 +237,6 @@ namespace GoF2Remake.Modding
             {
                 var t = Texture(mod, path, true);
                 if (t == null) return;
-                t.wrapMode = TextureWrapMode.Repeat;
                 m.SetTexture(prop, t);
             }
             Map("_Mask", p.mask); Map("_Noise", p.noise);
@@ -269,7 +265,6 @@ namespace GoF2Remake.Modding
             {
                 var t = Texture(mod, path, true);
                 if (t == null) return;
-                t.wrapMode = TextureWrapMode.Repeat;
                 m.SetTexture(prop, t);
             }
             Map("_Tiled", r.tiled); Map("_Strip", r.strip); Map("_Lightning", r.lightning);

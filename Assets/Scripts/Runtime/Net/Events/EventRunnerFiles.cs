@@ -176,14 +176,16 @@ namespace GoF2Remake.Events
                 return "";
             }
             if (Running) return string.Format(X("mpEventBusy", "The event {0} is running: /event stop first."), Global.running);
-            var words = args.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
-            string name = words[0];
+            var words = EventCutscene.Words(args);
+            int firstSetting = 1;
+            while (firstSetting < words.Count && !words[firstSetting].Contains("=")) firstSetting++;
+            string name = string.Join(" ", words.GetRange(0, firstSetting));
             string text = Load(name, out string from, out string graphError);
             if (text == null) return string.Format(X("mpEventMissing", "No event \"{0}\". /event list shows them."), name);
             if (graphError != null) return string.Format(X("mpEventError", "{0}: {1}"), name, graphError);
             // Settings: "name=value" after the event's name.
             var given = new Dictionary<string, double>();
-            for (int i = 1; i < words.Length; i++)
+            for (int i = firstSetting; i < words.Count; i++)
             {
                 int eq = words[i].IndexOf('=');
                 if (eq <= 0 || !double.TryParse(words[i].Substring(eq + 1), NumberStyles.Float, CultureInfo.InvariantCulture, out double v))
@@ -234,7 +236,7 @@ namespace GoF2Remake.Events
 
         /// <summary>A new run of the event: a global one (team null), or a bar mission's for its team, taken at 'station'.</summary>
         static string Start(string name, string text, string from, IPilot by, Dictionary<string, double> given, HashSet<ulong> team = null, int station = -1,
-                            GraphQuestState record = null, string resumeAt = null)
+                            GraphQuestState record = null, string resumeAt = null, EventRun replacing = null)
         {
             var compiled = Compile(text, out string error);
             if (compiled == null) return string.Format(X("mpEventError", "{0}: {1}"), name, error);
@@ -244,14 +246,24 @@ namespace GoF2Remake.Events
                 if (!known.Contains(key))
                     return known.Count == 0 ? string.Format(X("mpEventNoSettings", "{0} has no settings."), name)
                         : string.Format(X("mpEventUnknownSetting", "{0} has no setting \"{1}\" (settings: {2})."), name, key, string.Join(", ", known));
-            if (runs.Count >= MaxRuns) return X("mpEventTooMany", "Too many events and missions are running.");
+            if (replacing == null && runs.Count >= MaxRuns) return X("mpEventTooMany", "Too many events and missions are running.");
             var info = Info(compiled);
             info.name = name;
+            if (info.races.Count > 0)
+            {
+                if (team == null && !EventHost.Local)
+                    return "Race-restricted missions must start for an eligible team, not as a global multiplayer event.";
+                if (team == null ? !info.AllowsPilot(0) : System.Linq.Enumerable.Any(team, client => !info.AllowsPilot(client)))
+                    return "This mission is restricted to the selected races; every participating pilot must qualify.";
+            }
             var run = new EventRun(name, compiled, info, team, station, by, given) { record = record };
             // (Load's 'from' is the mod's id for a mod's event, else a file's path or "built in")
             run.mod = System.Linq.Enumerable.FirstOrDefault(Modding.ModManager.Active, m => m.Manifest != null && string.Equals(m.Manifest.id, from, StringComparison.Ordinal))?.Id;
             if (record != null && record.kind == GraphQuestState.KindQuest) run.SetVar("autostop", 0);   // a quest lasts
             if (resumeAt != null) run.Resume(resumeAt);
+            run.missionName = replacing?.missionName ?? replacing?.running;
+            if (run.missionName == null && record?.kind == GraphQuestState.KindMission)
+                run.missionName = EventMissions.OfferName(record.offer);
             runs.Add(run);
             LocalEvents.Ensure();   // single player: its runner ticks the runs
             Debug.Log($"Server: {NetCommands.IssuerName(by)} started the {(team != null ? "mission" : "event")} {name} ({from}, {compiled.Count} steps"
@@ -301,6 +313,9 @@ namespace GoF2Remake.Events
                         break;
                     case "chance":
                         if (double.TryParse(v.TrimEnd('%'), NumberStyles.Float, CultureInfo.InvariantCulture, out double pc)) info.chance = Mathf.Clamp((int)Math.Round(pc), 0, 100);
+                        break;
+                    case "races":
+                        foreach (string part in v.Split(',')) if (!string.IsNullOrWhiteSpace(part)) info.races.Add(part.Trim());
                         break;
                     case "contact":
                         info.contact = v.Trim().ToLowerInvariant();

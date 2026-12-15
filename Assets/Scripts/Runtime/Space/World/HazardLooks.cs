@@ -42,7 +42,7 @@ namespace GoF2Remake.World
 
         /// <summary>The volumes' particles under 'parent'; the inside overlays (null for the kinds without one), one per zone, and
         /// their renderers ('views', for SetOverlay).</summary>
-        public static Material[] Build(Transform parent, Modding.ModWorld.HazardSpec[] zones, out Renderer[] views)
+        public static Material[] Build(Transform parent, Modding.ModWorld.HazardSpec[] zones, out Renderer[] views, List<Material> owned)
         {
             var overlays = new Material[zones.Length];
             views = new Renderer[zones.Length];
@@ -61,25 +61,25 @@ namespace GoF2Remake.World
                 switch (z.kind)
                 {
                     case Modding.ModWorld.HazardKind.Corrosion:
-                        Clouds(root.transform, cloudShader, r, c, 0f, 1.5f, 5f, 2f, 4f, 1f, 2f);
-                        Motes(root.transform, assets, r, c, GlowCell, 60f, 0.4f, 1f, 0.02f, 0.06f, 0f);
+                        Clouds(owned, root.transform, cloudShader, r, c, 0f, 1.5f, 5f, 2f, 4f, 1f, 2f);
+                        Motes(owned, root.transform, assets, r, c, GlowCell, 60f, 0.4f, 1f, 0.02f, 0.06f, 0f);
                         break;
                     case Modding.ModWorld.HazardKind.Radiation:
-                        Clouds(root.transform, cloudShader, r, c, 1f, 2f, 3f, 3f, 5f, 1f, 2f);
-                        Motes(root.transform, assets, r, c, SparkCell, 30f, 0.5f, 1f, 0.01f, 0.03f, 0f);
+                        Clouds(owned, root.transform, cloudShader, r, c, 1f, 2f, 3f, 3f, 5f, 1f, 2f);
+                        Motes(owned, root.transform, assets, r, c, SparkCell, 30f, 0.5f, 1f, 0.01f, 0.03f, 0f);
                         overlays[i] = Overlay(root.transform, overlayShader, r, new Vector4(1f, 1f, 0.39f, 1f), 2f, out views[i]);   // (RadiationColor, linear)
                         break;
                     case Modding.ModWorld.HazardKind.Frost:
-                        Clouds(root.transform, cloudShader, r, c, 2f, 1.2f, 3f, 3f, 5f, 0.8f, 1.5f);
-                        Motes(root.transform, assets, r, c, GlowCell, 40f, 2f, 4f, 0.015f, 0.04f, 30f);
+                        Clouds(owned, root.transform, cloudShader, r, c, 2f, 1.2f, 3f, 3f, 5f, 0.8f, 1.5f);
+                        Motes(owned, root.transform, assets, r, c, GlowCell, 40f, 2f, 4f, 0.015f, 0.04f, 30f);
                         overlays[i] = Overlay(root.transform, overlayShader, r, new Vector4(0.8f, 0.92f, 1f, 1f), 1f, out views[i]);
                         break;
                     case Modding.ModWorld.HazardKind.Heat:
-                        Clouds(root.transform, cloudShader, r, c, 0f, 0.4f, 2f, 3f, 5f, 0.8f, 1.6f);
+                        Clouds(owned, root.transform, cloudShader, r, c, 0f, 0.4f, 2f, 3f, 5f, 0.8f, 1.6f);
                         break;
                     default:
                         Fire(root.transform, assets, r);
-                        Motes(root.transform, assets, r, c, GlowCell, 25f, 0.6f, 1.2f, 0.01f, 0.03f, 0f);
+                        Motes(owned, root.transform, assets, r, c, GlowCell, 25f, 0.6f, 1.2f, 0.01f, 0.03f, 0f);
                         break;
                 }
             }
@@ -148,7 +148,7 @@ namespace GoF2Remake.World
 
         /// <summary>Clouds through the volume (GoF2/HazardCloud in 'mode', 'glow' bright): 'rate' a second for lifeMin-lifeMax
         /// s, sizeMin-sizeMax x the radius; their centre fed to the shader (the Center stream) to vary each one's pattern.</summary>
-        static void Clouds(Transform parent, Shader shader, float radius, Color c, float mode, float glow, float rate, float lifeMin, float lifeMax, float sizeMin, float sizeMax)
+        static void Clouds(List<Material> owned, Transform parent, Shader shader, float radius, Color c, float mode, float glow, float rate, float lifeMin, float lifeMax, float sizeMin, float sizeMax)
         {
             if (shader == null) return;
             var ps = MakeSystem(parent, "Clouds", radius, Mathf.CeilToInt(rate * lifeMax) + 2, rate, lifeMin, lifeMax);
@@ -159,6 +159,7 @@ namespace GoF2Remake.World
             rot.z = new ParticleSystem.MinMaxCurve(-0.15f, 0.15f);
             FadeInOut(ps, c, 1f);
             var m = new Material(shader) { name = "Hazard clouds" };
+            owned.Add(m);
             m.SetFloat("_Mode", mode);
             m.SetFloat("_Glow", glow);
             var r = ps.GetComponent<ParticleSystemRenderer>();
@@ -169,7 +170,7 @@ namespace GoF2Remake.World
 
         /// <summary>Small motes (bubbles, sparks, shards) of particles.png cell 'cell', sizeMin-sizeMax x the radius; 'spin'
         /// degrees a second at most.</summary>
-        static void Motes(Transform parent, CombatAssets assets, float radius, Color c, int cell, float rate, float lifeMin, float lifeMax, float sizeMin, float sizeMax, float spin)
+        static void Motes(List<Material> owned, Transform parent, CombatAssets assets, float radius, Color c, int cell, float rate, float lifeMin, float lifeMax, float sizeMin, float sizeMax, float spin)
         {
             var ps = MakeSystem(parent, "Motes", radius, Mathf.CeilToInt(rate * lifeMax) + 4, rate, lifeMin, lifeMax);
             var main = ps.main;
@@ -181,7 +182,9 @@ namespace GoF2Remake.World
                 rot.z = new ParticleSystem.MinMaxCurve(-spin * Mathf.Deg2Rad, spin * Mathf.Deg2Rad);
             }
             FadeInOut(ps, c, 1f);
-            Finish(ps, Tinted(assets != null ? assets.particlesMaterial : null, "Hazard motes"), ShipExhaust.CellQuad(cell), 0.5f);
+            var mat = Tinted(assets != null ? assets.particlesMaterial : null, "Hazard motes");
+            if (mat != null) owned.Add(mat);
+            Finish(ps, mat, ShipExhaust.CellQuad(cell), 0.5f);
         }
 
         /// <summary>The burning prop's fire: GoF2's burning ships' fire sprites (4 x 4 sheet, once over the life), rising slowly.</summary>

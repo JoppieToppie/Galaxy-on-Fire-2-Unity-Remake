@@ -42,9 +42,9 @@ namespace GoF2Remake.Multiplayer
 
         static readonly List<Request> requests = new List<Request>();
         static readonly Dictionary<ulong, float> asked = new Dictionary<ulong, float>();
-        static NetTrade.Offer draft = new NetTrade.Offer();
+        static NetTrade.Offer draft = new NetTrade.Offer(), lastSent;
         static bool dirty;
-        static float sendAt;
+        static float sendAt, retryAt;
 
         /// <summary>The open trade (null = none).</summary>
         public static View Current { get; private set; }
@@ -83,7 +83,7 @@ namespace GoF2Remake.Multiplayer
         public static NetTrade.Offer Draft => draft;
 
         /// <summary>The draft has changes the server hasn't confirmed yet (Accept waits for them).</summary>
-        public static bool Sending => dirty || (Current != null && !Current.mine.Same(draft));
+        public static bool Sending => dirty || (Current != null && lastSent != null) || (Current != null && !Current.mine.Same(draft));
 
         /// <summary>A unit of 'item' in the hold may go into an offer.</summary>
         public static bool Tradeable(int item) => NetTrade.Tradeable(item) && Hangar.IsSaleable(item);
@@ -169,6 +169,8 @@ namespace GoF2Remake.Multiplayer
             var v = Current;
             if (v == null || v.phase != NetTrade.Phase.Open || Sending || v.myAccepted) return;
             if (Time.unscaledTime - v.theirChangedAt < ChangedHoldSeconds) return;
+            // Persist the last non-provisional snapshot before either side can enter payment.
+            NetProfileClient.Upload();
             State?.TradeConfirmRpc(v.id, v.version);
         }
 
@@ -204,7 +206,9 @@ namespace GoF2Remake.Multiplayer
             v.myAccepted = myAccepted;
             v.theirAccepted = theirAccepted;
             v.phase = (NetTrade.Phase)phase;
-            if (!dirty) draft = Copy(v.mine);   // the server's word, unless this player is still editing
+            if (opened) lastSent = null;
+            if (lastSent != null && lastSent.Same(v.mine)) lastSent = null;
+            if (!dirty && lastSent == null) draft = Copy(v.mine);
             Bump();
             if (opened)
             {
@@ -300,10 +304,20 @@ namespace GoF2Remake.Multiplayer
                 }
                 if (trimmed) Changed();
             }
-            if (dirty && Time.unscaledTime >= sendAt && State != null)
+            if (lastSent != null && v.phase == NetTrade.Phase.Open && Time.unscaledTime >= retryAt && State != null)
+            {
+                retryAt = Time.unscaledTime + 2f;
+                State.TradeOfferRpc(v.id, lastSent.Pack());
+            }
+            if (dirty && lastSent == null && Time.unscaledTime >= sendAt && State != null)
             {
                 dirty = false;
-                if (v.phase == NetTrade.Phase.Open && !draft.Same(v.mine)) State.TradeOfferRpc(v.id, draft.Pack());
+                if (v.phase == NetTrade.Phase.Open && !draft.Same(v.mine))
+                {
+                    lastSent = Copy(draft);
+                    retryAt = Time.unscaledTime + 2f;
+                    State.TradeOfferRpc(v.id, draft.Pack());
+                }
                 Bump();
             }
         }

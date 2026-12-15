@@ -243,7 +243,7 @@ namespace GoF2Remake.UI
             EditorVSync(true);
         }
 
-        static bool editorVSyncWas;
+        static readonly Dictionary<UnityEngine.Object, bool> editorVSyncWas = new();
 
         /// <summary>The Editor's Game view has a V-Sync of its own ("VSync (Game view only)"), which the game's frame rate
         /// option doesn't reach: off for a run (it held one at the display's 144 Hz), then as it was.</summary>
@@ -255,9 +255,10 @@ namespace GoF2Remake.UI
             if (vsync == null) return;
             foreach (var view in Resources.FindObjectsOfTypeAll(type))
             {
-                if (!restore) editorVSyncWas = (bool)vsync.GetValue(view);
-                vsync.SetValue(view, restore && editorVSyncWas);
+                if (!restore) editorVSyncWas.TryAdd(view, (bool)vsync.GetValue(view));
+                if (editorVSyncWas.TryGetValue(view, out bool was)) vsync.SetValue(view, restore && was);
             }
+            if (restore) editorVSyncWas.Clear();
 #endif
         }
 
@@ -318,21 +319,26 @@ namespace GoF2Remake.UI
             ShowLive(s, false);
             var ship = level != null ? level.Player : null;
             var heading = ship != null ? ship.transform.rotation : Quaternion.identity;
-            float flown = 0f, tickAt = 0f;
+            int flownSteps = 0;
+            float tickAt = 0f;
             double start = Time.realtimeSinceStartupAsDouble, last = start, shownAt = start;
             int shownFrames = 0;
             float cpuNow = 0f, gpuNow = 0f;
             while (last - start < s.seconds)
             {
-                // The ship's path: a slow weave about the heading it had, by the game's clock.
+                // The ship's path: a slow weave about the heading it had, by the benchmark clock.
                 if (ship != null)
                 {
                     ship.externalControl = ship.inputLocked = true;
                     ship.ExternalSpeedMetersPerSecond = s.speed;
-                    flown += Time.deltaTime;
                     var t = ship.transform;
-                    t.rotation = heading * Quaternion.Euler(Mathf.Sin(flown * 0.35f) * 6f, Mathf.Sin(flown * 0.25f) * 25f, 0f);
-                    t.position += t.forward * (s.speed * Time.deltaTime);
+                    int due = (int)((last - start) * 120.0);
+                    while (flownSteps < due)
+                    {
+                        float flown = (flownSteps++ + 0.5f) / 120f;
+                        t.rotation = heading * Quaternion.Euler(Mathf.Sin(flown * 0.35f) * 6f, Mathf.Sin(flown * 0.25f) * 25f, 0f);
+                        t.position += t.forward * (s.speed / 120f);
+                    }
                 }
                 if (s.tick != null && level != null && last - start >= tickAt) { tickAt += 0.25f; s.tick(level, (float)(last - start)); }
                 FrameTimingManager.CaptureFrameTimings();
@@ -419,7 +425,7 @@ namespace GoF2Remake.UI
             report.api = $"{SystemInfo.graphicsDeviceType}, {SystemInfo.graphicsDeviceVersion}";
             report.settings = SettingsShown();
             reportPath = Save(report);
-            if (AutoRun) { Application.Quit(); return; }
+            if (AutoRun) { Application.Quit(reportPath == null ? 1 : 0); return; }
             resultsPending = true;
             LeaveGame();
             SceneManager.LoadScene(MenuScene);
@@ -475,7 +481,6 @@ namespace GoF2Remake.UI
                 Directory.CreateDirectory(folder);
                 string name = "benchmark_" + DateTime.Now.ToString("yyyyMMdd_HHmmss", Inv);
                 string path = Path.Combine(folder, name + ".json");
-                File.WriteAllText(path, JsonUtility.ToJson(r, true));
                 var csv = new StringBuilder("scene,frame_ms\n");
                 int scene = 0;
                 for (int i = 0; i < allMs.Count; i++)
@@ -483,7 +488,10 @@ namespace GoF2Remake.UI
                     while (scene + 1 < sceneStarts.Count && i >= sceneStarts[scene + 1]) scene++;
                     csv.Append(Steps[scene].english).Append(',').Append(allMs[i].ToString("0.###", Inv)).Append('\n');
                 }
-                File.WriteAllText(Path.Combine(folder, name + "_frames.csv"), csv.ToString());
+                string frames = Path.Combine(folder, name + "_frames.csv");
+                File.WriteAllText(path, JsonUtility.ToJson(r, true));
+                try { File.WriteAllText(frames, csv.ToString()); }
+                catch { File.Delete(path); throw; }
                 Debug.Log("Benchmark: written to " + path);
                 return path;
             }
@@ -579,13 +587,17 @@ namespace GoF2Remake.UI
 
         void ApplySuggestions(bool rerun)
         {
+            var failures = new List<string>();
             foreach (var suggestion in suggestions)
             {
                 try { suggestion.apply(); }
-                catch (Exception e) { Debug.LogWarning($"Benchmark: {suggestion.text}: {e.Message}"); }
+                catch (Exception e) { failures.Add(suggestion.text); Debug.LogWarning($"Benchmark: {suggestion.text}: {e.Message}"); }
             }
-            if (Settings.Staging && Settings.HasStaged) Settings.ApplyStaged();
-            applied = true;
+            try { if (Settings.Staging && Settings.HasStaged) Settings.ApplyStaged(); }
+            catch (Exception e) { failures.Add(e.Message); Debug.LogWarning("Benchmark: " + e.Message); }
+            applied = failures.Count == 0;
+            suggestionNote = applied ? null : X("benchmarkApplyFailed", "Could not apply") + "\n" + string.Join("\n", failures);
+            if (!applied) { ShowResults(); return; }
             Debug.Log($"Benchmark: {suggestions.Count} suggestion(s) applied" + (rerun ? ", running again" : ""));
             if (rerun) Rerun(); else ShowResults();
         }
@@ -807,7 +819,7 @@ namespace GoF2Remake.UI
             footer.style.alignItems = Align.Center;
             footer.style.flexWrap = Wrap.Wrap;
             footer.style.justifyContent = Justify.FlexEnd;
-            status = Say(footer, reportPath != null ? reportPath : "", 16, Dim);
+            status = Say(footer, reportPath ?? X("benchmarkWriteFailed", "Results could not be saved."), 16, Dim);
             status.style.flexGrow = 1;
             status.style.flexShrink = 1;
             FooterButton(X("benchmarkSaveImage", "Save image"), SaveImage, true);
@@ -917,17 +929,17 @@ namespace GoF2Remake.UI
             for (int i = 0; i < 6; i++) yield return null;   // (laid out at that size and drawn)
             string path = null;
             Texture2D shot = null;
+            var was = RenderTexture.active;
             try
             {
-                var was = RenderTexture.active;
                 RenderTexture.active = rt;
                 shot = new Texture2D(Width, Height, TextureFormat.RGB24, false);
                 shot.ReadPixels(new Rect(0, 0, Width, Height), 0, 0);
                 shot.Apply();
-                RenderTexture.active = was;
                 path = PhotoMode.StoreAt(shot.EncodeToPNG(), $"GoF2_benchmark_{DateTime.Now:yyyyMMdd_HHmmss}.png");
             }
             catch (Exception e) { Debug.LogWarning("Benchmark: image: " + e.Message); }
+            finally { RenderTexture.active = was; }
             runtimePanel.targetTexture = null;
             if (shot != null) Destroy(shot);
             rt.Release();

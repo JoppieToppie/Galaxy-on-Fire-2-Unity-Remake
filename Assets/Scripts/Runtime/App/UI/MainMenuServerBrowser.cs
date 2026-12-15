@@ -59,7 +59,7 @@ namespace GoF2Remake.UI
             // once a minute); the rows fill their ping in when it lands.
             GoF2Remake.Multiplayer.NetPing.Measure(list.ConvertAll(x => x.region));
             // Unchanged since the last refresh: the rows stay (a controller's focus on one too).
-            var key = new System.Text.StringBuilder();
+            var key = new System.Text.StringBuilder().Append(Localization.Language).Append('|');
             foreach (var e in list) key.Append(e.code).Append(e.name).Append(e.players).Append('/').Append(e.maxPlayers).Append(e.password).Append(e.mods).Append(e.pvp).Append('|');
             if (key.ToString() == serverListKey) yield break;
             serverListKey = key.ToString();

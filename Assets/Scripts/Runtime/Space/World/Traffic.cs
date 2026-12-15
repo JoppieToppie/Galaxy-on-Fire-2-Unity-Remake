@@ -24,9 +24,25 @@ using UnityEngine;
 
 namespace GoF2Remake.World
 {
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public partial class Traffic : MonoBehaviour
     {
         const float M = 0.05f;
+
+        /// <summary>Remake (HyperJump, the seamless planet jump): the orbit left's music source itself, playing on across the
+        /// swap (no copy, no seek: not a sample lost) until the next orbit's traffic takes it over (CarryMusic /
+        /// AdoptCarriedMusic), with the category it was playing.</summary>
+        static AudioSource carriedMusic;
+        static int carriedCategory = -1;
+        /// <summary>Remake (HyperJump): the next orbit's ships as the seamless planet jump planned them while its drive spooled
+        /// (their models loaded on the way), taken by that orbit's traffic in place of a plan of its own (CarryPlan).</summary>
+        static List<SpawnSpec> carriedPlan;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetCarriedMusic() { carriedMusic = null; carriedCategory = -1; carriedPlan = null; }
+
+        /// <summary>Remake (HyperJump): the next orbit's ships, planned ahead (null drops a plan carried).</summary>
+        public static void CarryPlan(List<SpawnSpec> plan) => carriedPlan = plan;
 
         public readonly List<NpcShip> Ships = new List<NpcShip>();
         public Target Player { get; private set; }
@@ -37,6 +53,12 @@ namespace GoF2Remake.World
         public Vector3 StationPosition { get; private set; }
         /// <summary>The orbit has a station (StationPosition): a crew pilot can haul to it (Data.Crew).</summary>
         public bool HasStation { get; private set; }
+
+        public void SetStation(Transform station)
+        {
+            HasStation = station != null;
+            if (station != null) StationPosition = station.position;
+        }
         /// <summary>Radar+0x1b8: hostile living ships (0 without a scanner).</summary>
         public int HostileCount { get; private set; }
         public event Action<string> Message;
@@ -54,7 +76,10 @@ namespace GoF2Remake.World
         /// instead of createMission), so no normal traffic; the campaign level spawns its ships with SpawnShip. 'oneAFrame':
         /// remake, the ships come in over the next frames (Update) instead of in this one, the enemies only once the warp has
         /// ended (ReleaseEnemies: an arrival at speed, SystemApproach).</summary>
-        public void Setup(Database database, OrbitLayout layout, Target player, GameObject station, bool storyOrbit = false, Wormhole wormhole = null, bool oneAFrame = false)
+        /// <param name="spread">Remake (the seamless planet jump, HyperJump): the planned ships come one a frame from the next on,
+        /// as they are (nothing held back or grown in): the scene's build doesn't hitch the flight in for them.</param>
+        public void Setup(Database database, OrbitLayout layout, Target player, GameObject station, bool storyOrbit = false, Wormhole wormhole = null, bool oneAFrame = false,
+                          bool spread = false)
         {
             db = database;
             Wormhole = wormhole;
@@ -67,7 +92,8 @@ namespace GoF2Remake.World
             this.storyOrbit = storyOrbit;
             var sys = db.Systems.Find(s => s.index == layout.systemIndex);
             // (a mod race's system keeps its mod race: its locals, kills and alarms; the tables use its look, Standing.Look)
-            SystemRace = Modding.ModRaces.Is(sys?.raceId ?? 0) ? sys.raceId : Mathf.Clamp(sys?.raceId ?? 0, 0, 3);
+            int owner = NpcFactionWar.OrbitOwner(sys, StationIndex);
+            SystemRace = Modding.ModRaces.Is(owner) ? owner : Mathf.Clamp(owner, 0, 3);
             AttackRace = Standing.EnemyRaceOf(SystemRace);
             Security = sys?.securityLevel ?? 0;
             blackMarket = layout.systemIndex == 25;
@@ -75,13 +101,14 @@ namespace GoF2Remake.World
             // MGame::OnInitialize: the elite medal counters that only count within one level.
             if (hasScanner) Session.BlindKills = 0;
             Session.EmpDisabledNow = Session.RocketAsteroids = 0;
-            if (station != null) StationPosition = station.transform.position;
-            HasStation = station != null;
+            SetStation(station != null ? station.transform : null);
 
             fxRoot = new GameObject("NPC weapon fx").transform;
             fxRoot.SetParent(transform, false);
             IsStoryOrbit = storyOrbit;
             var flownPast = SystemApproach.TakeShips();
+            var planned = carriedPlan;   // (the seamless planet jump's, only for its arrival: spread)
+            carriedPlan = null;
             bool wormholeHere = wormhole != null && wormhole.Visible;
             // The approach planned without the orbit's wormhole, where a Void raid comes from (TrafficPlan): planned again here.
             if (!storyOrbit && flownPast != null && oneAFrame && !wormholeHere)
@@ -92,17 +119,23 @@ namespace GoF2Remake.World
             }
             else if (!storyOrbit)
             {
-                var plan = TrafficPlan.Build(db, StationIndex, sys, player != null ? OrbitScale.ToGame(player.transform.position) : Vector3.zero,   // (OrbitScale: the original's coordinates)
+                var plan = spread && planned != null && !wormholeHere ? planned
+                         : TrafficPlan.Build(db, StationIndex, sys, player != null ? OrbitScale.ToGame(player.transform.position) : Vector3.zero,   // (OrbitScale: the original's coordinates)
                                              wormholeHere ? wormhole.GamePosition : (Vector3?)null);
                 foreach (var spec in plan) waiting.Enqueue(spec);
             }
             if (!oneAFrame || waiting.Count == 0) SystemApproach.DropShips();
-            music = gameObject.AddComponent<AudioSource>();
+            // (on a child of its own: the seamless planet jump hands the playing source on to the next orbit, CarryMusic)
+            var musicHolder = new GameObject("Music");
+            musicHolder.transform.SetParent(transform, false);
+            music = musicHolder.AddComponent<AudioSource>();
             music.loop = true;
             music.playOnAwake = false;
             music.spatialBlend = 0f;
+            AdoptCarriedMusic();
             orbit = layout;
             if (oneAFrame && waiting.Count > 0) { holdEnemies = true; return; }
+            if (spread && waiting.Count > 0) return;   // (Update: one a frame, then ShipsPlaced)
             while (waiting.Count > 0) Create(waiting.Dequeue());
             ShipsPlaced();
         }
@@ -189,8 +222,9 @@ namespace GoF2Remake.World
         /// with its heading and hull.</summary>
         public NpcShip Adopt(SpawnSpec spec, Quaternion rotation, float hullFraction)
         {
-            var ship = Create(spec);
+            var ship = Create(spec, adopted: true);
             ship.transform.rotation = rotation;
+            if (NpcFactionWar.IsWarTag(spec.eventTag)) ship.GetComponent<CapitalSubsystems>()?.BuildNow();
             var hp = ship.Hp;
             if (hp != null && hp.maxHull > 0)
             {
@@ -209,14 +243,35 @@ namespace GoF2Remake.World
                       : spec.fixedObject != null ? db.AssemblyByName(spec.fixedObject)
                       // Ship 13 is the Vossk freighter whatever the race (Globals::getShipGroup; its boxes too): step 40's
                       // Errkt flies it as race 0 until it appears (createShip(0, 1, 0xd)) and showed the Terran model.
-                      : spec.freighter && !spec.modCapital ? db.AssemblyByName(NpcTables.FreighterAssembly(spec.ship == 13 ? 1 : spec.race))
+                      : spec.freighter && !spec.modCapital && (!Modding.ModAdvancedEconomy.IsFreightTag(spec.eventTag) || spec.ship == 13 || spec.ship == 15) ? db.AssemblyByName(NpcTables.FreighterAssembly(spec.ship == 13 ? 1 : spec.race))
                                        : Modding.ModTraffic.Assembly(spec.ship, spec.skin) ?? ShipAssembly(db, spec.ship, spec.race);   // remake mods: a kit ship's random build (a criminal's own skin)
         }
 
-        NpcShip Create(SpawnSpec spec)
+        // Runs once at creation, on the game owning this NPC. A takeover retains the transmitted spec instead of rerolling.
+        void ApplyFighterShield(SpawnSpec spec)
         {
+            if (!Modding.ModContent.FighterNpcShieldsEnabled || spec.shield > 0 || spec.ship < 0 || spec.freighter
+                || spec.fixedObject != null || spec.turretAssembly != null || spec.capital != 0 || spec.modCapital
+                || spec.stationPort || spec.deadButSelectable || spec.eventWreck || spec.derelict)
+                return;
+            var shipClass = Modding.ShipClassRules.ClassOf(db?.Ship(spec.ship));
+            if (shipClass == Modding.ShipClassRules.Frigate || shipClass == Modding.ShipClassRules.Freighter
+                || shipClass == Modding.ShipClassRules.Cruiser || shipClass == Modding.ShipClassRules.Carrier)
+                return;
+            int rank = Session.Rank;
+            float chance = NpcTables.FighterShieldChance(rank, Session.DifficultyFactor);
+            if (chance <= 0f || (chance < 1f && UnityEngine.Random.value >= chance)) return;
+            int hull = spec.hitpoints > 0 ? spec.hitpoints : NpcTables.Hull(0, spec.ship);
+            spec.shield = NpcTables.FighterShieldCapacity(rank, hull);
+            spec.shieldRechargeMs = NpcTables.FighterShieldRechargeMs;
+        }
+
+        NpcShip Create(SpawnSpec spec, bool adopted = false)
+        {
+            if (!adopted) ApplyFighterShield(spec);
             var entry = AssemblyOf(db, spec);
-            var prefab = AssembledObject.LoadPrefab(entry);
+            // A construction site supplies its own generated cube; never instantiate a stock pad model behind it.
+            var prefab = spec.dockingType == ObjectDocking.ConstructionSite ? null : AssembledObject.LoadPrefab(entry);
             // Remake: a turret object built from a turret item shows the item's turret (a mod's own model too).
             var itemTurret = spec.turretAssembly != null && spec.turretItem >= 0 ? WeaponFx.Load(spec.turretItem)?.turretMounted : null;
             if (itemTurret != null) prefab = itemTurret;
@@ -227,6 +282,18 @@ namespace GoF2Remake.World
             // Multiplayer: the clients' proxies load the same prefab (an item's turret by its item, NetProxy).
             ship.ModelPath = itemTurret != null ? NpcShip.TurretModelPrefix + spec.turretItem : AssembledObject.PrefabPath(entry);
             ship.Setup(this, db, spec, prefab, fxRoot);
+            if (!NetSession.Active && factionBattle is NpcFactionWar.Battle war && war.IsRosterTag(spec.eventTag) &&
+                !spec.capitalPart && !ship.IsTurret)
+            {
+                ship.Target.Damaged += (_, damage, byNpc) =>
+                {
+                    if (!byNpc && damage > 0) NpcFactionWar.LocalCampaign.RecordLocalHit(war, spec.eventTag, ship.Race, 0d, true);
+                };
+                ship.Target.HullDamageApplied += (_, fraction, byNpc) =>
+                {
+                    if (!byNpc) NpcFactionWar.LocalCampaign.RecordLocalHit(war, spec.eventTag, ship.Race, fraction, false);
+                };
+            }
             // Remake (generic turrets): turret items on its turret mount (SpawnSpec.turretItems, a mod's "npcTurrets") take the
             // fighter turret's place, which sits on that mount.
             if (spec.turretAssembly == null && spec.fixedObject == null && !spec.freighter && !spec.noFighterTurret && FighterTurretAssembly(spec.ship) != null
@@ -239,7 +306,7 @@ namespace GoF2Remake.World
             if (subsystems == null && spec.modCapital) db.ShipSubsystems.TryGetValue(spec.ship, out subsystems);
             if (subsystems != null && subsystems.Count > 0) CapitalSubsystems.Attach(ship, this, db, subsystems);
             // ... one that jumps away instead of dying (ships.json "retreat": EVERSPACE 2's Dreadnought; npcships.json too)
-            if ((spec.modCapital && CustomShips.Get(spec.ship)?.retreat == true) || spec.npcType?.retreat == true) CapitalRetreat.Attach(ship, this);
+            if (!NpcFactionWar.IsWarTag(spec.eventTag) && ((spec.modCapital && CustomShips.Get(spec.ship)?.retreat == true) || spec.npcType?.retreat == true)) CapitalRetreat.Attach(ship, this);
             // ... a freighter's escort follows it, fighting what it meets on the way (TrafficPlan.AddNpcEscorts).
             if (spec.escortLeader != null && Ships.Find(x => x != null && x.Spec == spec.escortLeader) is NpcShip leader)
                 ship.SetOrder(new NpcOrder { kind = NpcOrder.Kind.Follow, leader = leader.transform, offset = spec.escortOffset, fight = true });
@@ -265,7 +332,8 @@ namespace GoF2Remake.World
             bool myfft = host.Spec.ship == 45;
             var spec = new SpawnSpec
             {
-                group = NpcGroup.Turret, race = myfft ? Standing.Pirate : 0, ship = -1, turretAssembly = "turret_002_static",
+                group = NpcGroup.Turret, race = NpcFactionWar.IsWarTag(host.Spec.eventTag) ? host.Race : myfft ? Standing.Pirate : 0, ship = -1, turretAssembly = "turret_002_static",
+                eventTag = NpcFactionWar.IsWarTag(host.Spec.eventTag) ? NpcFactionWar.AuxiliaryTag(host.Spec.eventTag) : 0,
                 hitpoints = Mathf.Max(1, host.Hp.maxHull), noLoot = true, nameText = 1666, stationary = true,
                 alwaysEnemy = host.Spec.alwaysEnemy, alwaysFriend = host.Spec.alwaysFriend, position = host.Spec.position,
             };
@@ -290,18 +358,21 @@ namespace GoF2Remake.World
             flyingCrew.Clear();
             var names = Session.Wingmen;
             var crew = Crew.Flying();   // remake (SavedGameRules.Crew): the paid crew after the hired guns
-            if ((names == null || names.Count == 0) && crew.Count == 0 || player == null || Session.CampaignMission == 158) return;
+            if ((names == null || names.Count == 0) && crew.Count == 0 || player == null) return;
+            if (!Session.FreePlay && Session.CampaignMission is 81 or 95 or 99 or 109 or 119 or 126 or 133 or 158 or 160 or 161) return;
             // Level::createWingmen: not in the supernova system (27) either, before campaign 0x9e.
             if (!Session.FreePlay && Session.CampaignMission < 0x9e && (db.Stations.Find(s => s.index == StationIndex)?.system ?? -1) == 27) return;
-            int race = Session.WingmanRace;
+            
             float[] right = { -1000f, 2000f, 0f, 0f };
             float[] up = { 0f, 0f, 1000f, -1000f };
-            int hired = Mathf.Min(3, names?.Count ?? 0);
-            for (int i = 0; i < hired + crew.Count && i < Crew.MaxSlots; i++)
+            int hired = Mathf.Min(Modding.ModWingmen.MaxTotal, names?.Count ?? 0);
+            var roster = hired > 0 ? Wingmen.TrackRoster() : null;
+            for (int i = 0; i < hired + crew.Count; i++)
             {
+                int race = i < Session.WingmanRaces.Count ? Session.WingmanRaces[i] : Session.WingmanRace;
                 var m = i >= hired ? crew[i - hired] : null;
                 int ship = m != null ? m.ship : HiredGunShip(db, i);
-                var pos = player.position + (player.right * right[i] - player.forward * 2000f + Vector3.up * up[i]) * 0.05f;
+                var pos = player.position + (player.right * right[i % 4] - player.forward * (2000f + i / 4 * 2200f) + Vector3.up * up[i % 4]) * 0.05f;
                 var spec = new SpawnSpec
                 {
                     group = NpcGroup.Wingman, race = m != null ? m.race : race, ship = ship, alwaysFriend = true, noLoot = true, name = m != null ? m.name : names[i],
@@ -317,6 +388,7 @@ namespace GoF2Remake.World
                 var s = Create(spec);
                 s.transform.rotation = player.rotation;
                 s.MakeWingman(i, !unarmed);
+                if (i < hired) s.HiredPilotDied = roster;
                 if (m != null) { s.MakeCrew(m); flyingCrew.Add(m); }
             }
             ConnectPlayers();
@@ -328,7 +400,7 @@ namespace GoF2Remake.World
         {
             var names = Session.Wingmen;
             if (names == null || i < 0 || i >= names.Count) return -1;
-            int race = Session.WingmanRace;
+            int race = i < Session.WingmanRaces.Count ? Session.WingmanRaces[i] : Session.WingmanRace;
             var state = UnityEngine.Random.state;
             UnityEngine.Random.InitState(5 * names[i].Length);
             int ship = NpcTables.RandomFighter(race <= 3 || Modding.ModRaces.Is(race) ? race : Standing.Pirate);   // races 4-7: the pirate pool
@@ -373,7 +445,14 @@ namespace GoF2Remake.World
 
         /// <summary>Multiplayer: this player now runs the orbit (took it over): its relaunches and raider waves run
         /// (Traffic.Setup had it passive), unless the level itself keeps it passive (a story, mission or siege orbit).</summary>
-        public void SetPassive(bool passive) => IsStoryOrbit = passive;
+        public void SetPassive(bool passive)
+        {
+            IsStoryOrbit = passive;
+            if (!passive) return;
+            if (GoF2Remake.Data.NetSession.Active && rEvent != null && !rOver) ResetRandomEvent();
+            gateIncoming.Clear();
+            gateReturning.Clear();
+        }
 
         /// <summary>Level::connectPlayers: each ship's enemy list is the player first, then every ship of another race.
         /// 'playerExempt': ships of these races leave the player out (campaign 16 / 24 / 28: the Void attack the others).</summary>
@@ -384,9 +463,10 @@ namespace GoF2Remake.World
             foreach (var s in Ships)
             {
                 s.enemies.Clear();
-                if (Player != null && s.Race != playerExemptRace) s.enemies.Add(Player);
+                if (s.ScriptEnemy != null) { s.enemies.Add(s.ScriptEnemy); continue; }
+                if (!s.PlayerOwned && Player != null && s.Race != playerExemptRace) s.enemies.Add(Player);
                 // (Remake: a random event's Specters hunt its freighters too, TrafficRandomEvents.)
-                if (freeFlight && s.Race == Standing.Specter && s.Spec.randomEvent == 0) continue;
+                if (!s.PlayerOwned && freeFlight && s.Race == Standing.Specter && s.Spec.randomEvent == 0) continue;
                 // Remake (a player's report): a wreck held at its end (deadButSelectable: the Supernova's hidden-blueprint freighters, mods'
                 // derelicts) is nobody's target; the Terran one at Wah'norr drew the orbit's Vossk onto it (invulnerable decor).
                 // Level::connectPlayers 0xcc330: race != shooter's race, or the shooter is a wingman (every other ship is in a
@@ -394,7 +474,7 @@ namespace GoF2Remake.World
                 // EMP shots flew through big ships). Not the other wingmen (the original's stray hits on them: left out).
                 // Remake: a loot drone (Flight.NpcRoles) is the player's to hunt, the other ships ignore it (ES2's bIgnoredByAI).
                 foreach (var o in Ships)
-                    if (o != s && (o.Race != s.Race || (s.IsWingman && !o.IsWingman)) && !o.Spec.deadButSelectable && !o.Spec.stationPort
+                    if (o != s && (s.PlayerOwned ? !o.PlayerOwned : o.Race != s.Race || (s.IsWingman && !o.IsWingman)) && !o.Spec.deadButSelectable && !o.Spec.stationPort
                         && o.Role != NpcRoles.Role.LootDrone) s.enemies.Add(o.Target);
             }
         }
@@ -416,6 +496,7 @@ namespace GoF2Remake.World
             public string character;    // a mod's character ("mod_id:id", Modding.ModCharacters): its portrait
             public string voice;        // Globals::getDialogueSoundId (the story's radio calls)
             public bool hiss;           // remake (Data.Crew): radio static under it (a crew pilot's death)
+            public float delayMs = 2000f;
             public bool now;            // remake: shown at once, without the radio's 2 s delay
         }
 
@@ -507,6 +588,7 @@ namespace GoF2Remake.World
             float dtMs = Time.deltaTime * 1000f;
             Navigation.SyncMusic(music, ref musicHeld);   // on through conversations, paused by the pause menu
             UpdateOrbit(dtMs);
+            UpdateFactionWar();
             UpdateGate(dtMs);   // remake: ships through the jumpgate (TrafficGate)
             UpdateAlienAttackers(dtMs);
             UpdateChatter(dtMs);
@@ -529,7 +611,175 @@ namespace GoF2Remake.World
                 foreach (var t in Target.NetShips)
                     if (t != null && t.enabled && !t.untargetable && !t.isPlayer && t.Alive && t.hostileToPlayer) hostiles++;
             HostileCount = hostiles;
-            if (!MenuBackdrop) UpdateMusic(Time.unscaledDeltaTime);   // the menu plays its own theme
+            if (!MenuBackdrop) { EncounterMusic.ObserveFactionTraffic(this); UpdateMusic(Time.unscaledDeltaTime); }   // the menu plays its own theme
+        }
+
+        NpcFactionWar.Battle? factionBattle;
+        float nextWarCheck;
+
+        public bool TryGetFactionBattleStatus(out NpcFactionWar.BattleStatus status) =>
+            NpcFactionWar.TryGetBattleStatus(systemIndex, StationIndex, out status);
+
+        public bool CanHostLife => !MenuBackdrop && !IsStoryOrbit && !VoidAttack && !holdEnemies && waiting.Count == 0 &&
+            Player != null && Player.Alive && !TrafficPlan.InformerOrbit(StationIndex);
+
+        public bool CanHostFactionBattle => Modding.ModNpcFactionWar.Enabled && CanHostLife;
+        internal readonly HashSet<NpcShip> LifeReplacedPatrols = new HashSet<NpcShip>();
+
+        public void BeginFactionBattle(NpcFactionWar.Battle battle, int[] casualties = null)
+        {
+            if (battle.orbit != StationIndex || !CanHostFactionBattle || factionBattle?.id == battle.id || battle.expires < NpcFactionWar.Now) return;
+            RetireFactionBattle();
+            factionBattle = battle;
+            var lostSlots = casualties == null ? null : new HashSet<int>(casualties);
+            float half = Modding.ModNpcFactionWar.FormationSeparationKm * 500f;
+            float spacing = Modding.ModNpcFactionWar.FormationSpacingKm * 1000f;
+            float centre = Modding.ModNpcFactionWar.FormationDistanceKm * 1000f;
+            int width = Mathf.CeilToInt(Mathf.Sqrt(battle.shipsPerSide));
+            // Deterministic combat pockets: both factions share the same grid, but each slot
+            // occupies its own offset. Re-entering an orbit never rerolls the roster geometry.
+            float cell = Mathf.Max(spacing * 2.5f, 2f * half / Mathf.Max(1, width));
+            var fighters = new List<NpcShip>();
+            for (int slot = 0; slot < 2 * battle.shipsPerSide; slot++)
+            {
+                if (lostSlots?.Contains(slot) == true) continue;
+                bool defender = slot < battle.shipsPerSide;
+                int race = defender ? battle.defender : battle.attacker;
+                int column = slot % battle.shipsPerSide;
+                int capital = defender ? battle.defenderHull : battle.attackerHull;
+                float equipment = battle.EquipmentFactor(defender);
+                float sign = defender ? -1f : 1f;
+                if (column == 0 && capital > 0)
+                {
+                    var capitalPosition = new Vector3(sign * (cell * width * 0.5f + Modding.ModNpcFactionWar.FormationCapitalOffsetKm * 1000f), 7000f, centre);
+                    foreach (var spec in TrafficPlan.WarBattleship(db, race, capital, capitalPosition, battle.Tag(slot)))
+                    {
+                        if (equipment != 1f)
+                        {
+                            if (spec.hitpoints > 0 && spec.hitpoints < 9999999) spec.hitpoints = Mathf.Max(1, Mathf.RoundToInt(spec.hitpoints * equipment));
+                            spec.gunFactor *= equipment;
+                            spec.secondaryFactor *= equipment;
+                            if (spec.shield > 0) spec.shield = Mathf.Max(1, Mathf.RoundToInt(spec.shield * equipment));
+                        }
+                        SpawnShip(spec);
+                    }
+                    continue;
+                }
+                int row = column / width, wing = column % width;
+                float angle = ((column * 137 + battle.id % 360) % 360) * Mathf.Deg2Rad;
+                var pocket = new Vector3((row - (width - 1) * 0.5f) * cell,
+                    7000f + ((column % 3) - 1) * spacing * 0.6f,
+                    centre + (wing - (width - 1) * 0.5f) * cell);
+                var offset = new Vector3(Mathf.Cos(angle), 0.25f * Mathf.Sin(angle * 2f), Mathf.Sin(angle)) * (spacing * 0.5f);
+                var p = pocket + sign * offset;
+                var approach = pocket - sign * offset;
+                var route = new Route(true);
+                route.points.Add(approach);
+                route.points.Add(pocket + new Vector3(-offset.z, spacing * 0.5f, offset.x) * sign);
+                route.points.Add(p);
+                int hull = NpcTables.RandomFighter(race);
+                var fighter = SpawnShip(new SpawnSpec { group = NpcGroup.Special, race = race, ship = hull,
+                    position = p, route = route, eventTag = battle.Tag(slot), noLoot = true,
+                    hitpoints = equipment == 1f ? -1 : Mathf.Max(1, Mathf.RoundToInt(NpcTables.Hull(0, hull) * equipment)),
+                    gunFactor = equipment, secondaryFactor = equipment });
+                if (fighter != null) fighters.Add(fighter);
+            }
+            // Face the nearest surviving opponent, not an empty slot left by abstract attrition.
+            // Do not force an attack order: existing scanner, hostility and target-selection rules remain authoritative.
+            foreach (var fighter in fighters)
+            {
+                NpcShip nearest = null;
+                float best = float.PositiveInfinity;
+                foreach (var other in fighters)
+                {
+                    if (other.Race == fighter.Race) continue;
+                    float distance = (other.transform.position - fighter.transform.position).sqrMagnitude;
+                    if (distance < best) { best = distance; nearest = other; }
+                }
+                if (nearest == null) continue;
+                var direction = nearest.transform.position - fighter.transform.position;
+                if (direction.sqrMagnitude > 0.001f) fighter.transform.rotation = Quaternion.LookRotation(direction, Vector3.up);
+            }
+            ConnectPlayers();
+            Message?.Invoke($"{Standing.RaceName(battle.attacker)} and {Standing.RaceName(battle.defender)} fleets are fighting for this orbit.");
+        }
+
+        void RetireFactionBattle()
+        {
+            if (!factionBattle.HasValue) return;
+            EndFactionBattle(factionBattle.Value);
+        }
+
+        // The server can retire a fleet even if this runner inherited its ships from another player.
+        public void EndFactionBattle(NpcFactionWar.Battle battle)
+        {
+            if (factionBattle?.id == battle.id) factionBattle = null;
+            foreach (var ship in Ships)
+            {
+                if (ship == null || ship.Gone) continue;
+                if (battle.OwnsTag(ship.Spec.eventTag)) ship.Spec.eventTag = 0;
+            }
+        }
+
+        void UpdateFactionWar()
+        {
+            if (!Modding.ModNpcFactionWar.Enabled) { RetireFactionBattle(); return; }
+            if (Time.unscaledTime < nextWarCheck) return;
+            nextWarCheck = Time.unscaledTime + 5f;
+            var system = db.Systems.Find(s => s.index == systemIndex);
+            int owner = NpcFactionWar.OrbitOwner(system, StationIndex);
+            if (owner >= 0 && owner != SystemRace)
+            {
+                SystemRace = owner;
+                AttackRace = Standing.EnemyRaceOf(owner);
+            }
+            long now = NpcFactionWar.Now;
+            // Multiplayer expiry is decided by the server; its deadline can pause/resume after spawning.
+            if (!NetSession.Active && factionBattle.HasValue && !NpcFactionWar.LocalCampaign.TryGetBattle(StationIndex, now, out _))
+            {
+                var expired = factionBattle.Value;
+                // A resolved battle also disappears from the campaign, but only a genuinely expired
+                // active battle should produce a timeout headline.
+                if (NpcFactionWar.LocalCampaign.RemoveBattle(expired))
+                {
+                    NpcFactionWar.SaveLocal();
+                    NetSession.PublishWarNews(expired.orbit, "Faction battle ended without a decisive victory at ");
+                }
+                RetireFactionBattle();
+            }
+            if (NetSession.Active || !CanHostFactionBattle) return;
+            var campaign = NpcFactionWar.LocalCampaign;
+            if (campaign.TryGetBattle(StationIndex, now, out var existing))
+            {
+                BeginFactionBattle(existing, campaign.Casualties(existing));
+                return;
+            }
+            if (campaign.TryStart(db, StationIndex, now, out var battle))
+            {
+                NpcFactionWar.SaveLocal();
+                BeginFactionBattle(battle);
+                NetSession.PublishWarNews(battle.orbit, $"{Standing.RaceName(battle.attacker)} and {Standing.RaceName(battle.defender)} fleets are fighting at ");
+                Modding.ModScripts.Raise("npcFactionBattleStarted", battle.orbit, battle.system, battle.defender, battle.attacker, battle.shipsPerSide);
+            }
+        }
+
+        public void RecordLocalFactionWarCasualty(NpcShip ship)
+        {
+            if (NetSession.Active || !factionBattle.HasValue || !NpcFactionWar.IsWarTag(ship.Spec.eventTag)) return;
+            var battle = factionBattle.Value;
+            if (ship.Spec.capitalPart || ship.IsTurret || !NpcFactionWar.LocalCampaign.RecordLocalCasualty(battle, ship.Spec.eventTag, ship.Race,
+                !ship.Target.killedByNpc, NpcFactionWar.Now, out int winner)) return;
+            NpcFactionWar.SaveLocal();
+            Message?.Invoke($"{Standing.RaceName(winner)} won the battle for this orbit.");
+            if (NpcFactionWar.LocalCampaign.RewardAt(NpcFactionWar.LocalRewardAccount, battle.orbit) != null)
+                Message?.Invoke("Victory reward available. Dock at this station to collect it.");
+            int owner = NpcFactionWar.OrbitOwner(db.Systems.Find(s => s.index == battle.system), StationIndex);
+            SystemRace = owner;
+            AttackRace = Standing.EnemyRaceOf(owner);
+            NetSession.PublishWarNews(battle.orbit, winner == battle.attacker
+                ? $"{Standing.RaceName(winner)} captured "
+                : $"{Standing.RaceName(winner)} repelled the attack at ");
+            Modding.ModScripts.Raise("npcFactionBattleResolved", battle.orbit, battle.system, winner, winner == battle.attacker);
         }
 
         /// <summary>The main menu's backdrop (CutScene(2)): the orbit's traffic without the level's music.</summary>

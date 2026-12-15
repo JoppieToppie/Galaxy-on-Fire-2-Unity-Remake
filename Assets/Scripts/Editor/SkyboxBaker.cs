@@ -36,6 +36,14 @@ namespace GoF2Remake.EditorTools
 
         public const string SpaceSkyDir = ImportSettings.Root + "/Resources/GoF2Sky";
 
+        public static bool SkiesComplete()
+        {
+            if (!File.Exists($"{SpaceSkyDir}/SpaceSky.mat")) return false;
+            for (int i = 0; i < 3; i++) if (!File.Exists($"{SpaceSkyDir}/stars_{i:000}.png")) return false;
+            for (int t = 0; t < 19; t++) if (!File.Exists($"{SpaceSkyDir}/nebula_{t:000}.png")) return false;
+            return true;
+        }
+
         public static string MaterialPath(int index) => $"{OutDir}/skybox_{index:000}.mat";
 
         [MenuItem("GoF2/Build/Space Skies", priority = 224)]
@@ -124,48 +132,51 @@ namespace GoF2Remake.EditorTools
         static Cubemap BakeCube(string pngPath, params (Mesh mesh, string shader, Texture tex)[] layers)
         {
             var strip = new Texture2D(FaceSize * 6, FaceSize, TextureFormat.RGB24, false);
-            var scene = EditorSceneManager.NewPreviewScene();
-            var rt = new RenderTexture(FaceSize, FaceSize, 24, RenderTextureFormat.ARGB32);
-            var mats = new Material[layers.Length];
+            var prev = RenderTexture.active;
             try
             {
-                for (int i = 0; i < layers.Length; i++) mats[i] = Layer(scene, layers[i].mesh, Shader.Find(layers[i].shader), layers[i].tex);
-
-                var camGo = new GameObject("SkyboxCamera");
-                UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(camGo, scene);
-                var cam = camGo.AddComponent<Camera>();
-                cam.scene = scene;
-                cam.clearFlags = CameraClearFlags.SolidColor;
-                cam.backgroundColor = Color.black;
-                cam.fieldOfView = 90f;
-                cam.aspect = 1f;
-                cam.nearClipPlane = 0.1f;
-                cam.farClipPlane = 1000f;
-                cam.targetTexture = rt;
-                cam.GetUniversalAdditionalCameraData().renderPostProcessing = false;
-
-                var prev = RenderTexture.active;
-                for (int f = 0; f < 6; f++)
+                var scene = EditorSceneManager.NewPreviewScene();
+                var rt = new RenderTexture(FaceSize, FaceSize, 24, RenderTextureFormat.ARGB32);
+                var mats = new Material[layers.Length];
+                try
                 {
-                    camGo.transform.rotation = Quaternion.LookRotation(FaceForward[f], FaceUp[f]);
-                    cam.Render();
-                    RenderTexture.active = rt;
-                    strip.ReadPixels(new Rect(0, 0, FaceSize, FaceSize), f * FaceSize, 0);
-                }
-                RenderTexture.active = prev;
-                strip.Apply();
-                cam.targetTexture = null;
-            }
-            finally
-            {
-                EditorSceneManager.ClosePreviewScene(scene);
-                rt.Release();
-                Object.DestroyImmediate(rt);
-                foreach (var m in mats) if (m != null) Object.DestroyImmediate(m);
-            }
+                    for (int i = 0; i < layers.Length; i++) mats[i] = Layer(scene, layers[i].mesh, Shader.Find(layers[i].shader), layers[i].tex);
 
-            File.WriteAllBytes(pngPath, strip.EncodeToPNG());
-            Object.DestroyImmediate(strip);
+                    var camGo = new GameObject("SkyboxCamera");
+                    UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(camGo, scene);
+                    var cam = camGo.AddComponent<Camera>();
+                    cam.scene = scene;
+                    cam.clearFlags = CameraClearFlags.SolidColor;
+                    cam.backgroundColor = Color.black;
+                    cam.fieldOfView = 90f;
+                    cam.aspect = 1f;
+                    cam.nearClipPlane = 0.1f;
+                    cam.farClipPlane = 1000f;
+                    cam.targetTexture = rt;
+                    cam.GetUniversalAdditionalCameraData().renderPostProcessing = false;
+
+                    for (int f = 0; f < 6; f++)
+                    {
+                        camGo.transform.rotation = Quaternion.LookRotation(FaceForward[f], FaceUp[f]);
+                        cam.Render();
+                        RenderTexture.active = rt;
+                        strip.ReadPixels(new Rect(0, 0, FaceSize, FaceSize), f * FaceSize, 0);
+                    }
+                    strip.Apply();
+                    cam.targetTexture = null;
+                }
+                finally
+                {
+                    RenderTexture.active = prev;
+                    EditorSceneManager.ClosePreviewScene(scene);
+                    rt.Release();
+                    Object.DestroyImmediate(rt);
+                    foreach (var m in mats) if (m != null) Object.DestroyImmediate(m);
+                }
+
+                File.WriteAllBytes(pngPath, strip.EncodeToPNG());
+            }
+            finally { Object.DestroyImmediate(strip); }
             AssetDatabase.ImportAsset(pngPath, ImportAssetOptions.ForceSynchronousImport);
             var ti = (TextureImporter)AssetImporter.GetAtPath(pngPath);
             ti.textureShape = TextureImporterShape.TextureCube;

@@ -40,15 +40,18 @@ namespace GoF2Remake.UI
             popup = new VisualElement { pickingMode = PickingMode.Position };
             popup.AddToClassList("choice-popup");
             popup.style.position = Position.Absolute;
-            int shown = Mathf.Min(values.Length, MaxVisible);
+            float available = root.resolvedStyle.height - 2f * Margin - 10f;   // 4 px padding and a 1 px border per side
+            float height = Mathf.Min(values.Length, MaxVisible) * rowHeight;
+            if (!float.IsNaN(available)) height = Mathf.Clamp(available, 0f, height);
+            int shown = Mathf.Max(1, Mathf.FloorToInt(height / rowHeight));
             var scroll = new ScrollView(ScrollViewMode.Vertical)
             {
                 horizontalScrollerVisibility = ScrollerVisibility.Hidden,
-                verticalScrollerVisibility = values.Length > MaxVisible ? ScrollerVisibility.AlwaysVisible : ScrollerVisibility.Hidden,
+                verticalScrollerVisibility = values.Length * rowHeight > height ? ScrollerVisibility.AlwaysVisible : ScrollerVisibility.Hidden,
             };
             scroll.AddToClassList("choice-popup-scroll");
             // The theme's scroll content is absolutely placed (its own height): the view gets the rows' height itself.
-            scroll.style.height = shown * rowHeight;
+            scroll.style.height = height;
             popup.Add(scroll);
             for (int i = 0; i < values.Length; i++)
             {
@@ -77,16 +80,22 @@ namespace GoF2Remake.UI
                 item.clicked += () => { Close(); pick?.Invoke(index); };
                 scroll.Add(item);
             }
+            popup.RegisterCallback<DetachFromPanelEvent>(OnDetach);
             root.Add(popup);
             popup.BringToFront();
             owner = box;
             host = root;
             host.RegisterCallback<PointerDownEvent>(OutsidePress, TrickleDown.TrickleDown);
-            int first = Mathf.Clamp(current - MaxVisible / 2, 0, Mathf.Max(0, values.Length - shown));
+            int first = Mathf.Clamp(current - shown / 2, 0, Mathf.Max(0, values.Length - shown));
             scroll.schedule.Execute(() => scroll.scrollOffset = new Vector2(0f, first * rowHeight));
             popup.RegisterCallback<GeometryChangedEvent>(_ => Place());
             Place();
             follow = popup.schedule.Execute(Follow).Every(100);
+        }
+
+        static void OnDetach(DetachFromPanelEvent e)
+        {
+            if (e.target == popup) Close();
         }
 
         /// <summary>Closes the list (if open).</summary>
@@ -97,6 +106,7 @@ namespace GoF2Remake.UI
             host?.UnregisterCallback<PointerDownEvent>(OutsidePress, TrickleDown.TrickleDown);
             host = null;
             owner = null;
+            popup?.UnregisterCallback<DetachFromPanelEvent>(OnDetach);
             popup?.RemoveFromHierarchy();
             popup = null;
         }

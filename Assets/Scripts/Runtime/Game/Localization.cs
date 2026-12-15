@@ -120,6 +120,6 @@ namespace GoF2Remake.Data
         }
 
         // The converted table lost a few non-ASCII symbols (U+FFFD); restore the ones the menus show.
-        static string Clean(string s) => s.Replace("Fire 2�", "Fire 2®").Replace("� 20", "© 20").Replace("\r\n", "\n");
+        static string Clean(string s) => s.Replace("cargo from beging damaged", "cargo from being damaged").Replace("Fire 2�", "Fire 2®").Replace("� 20", "© 20").Replace("\r\n", "\n");
     }
 }

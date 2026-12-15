@@ -97,18 +97,25 @@ namespace GoF2Remake.EditorTools
             string srcPath = src != null ? AssetDatabase.GetAssetPath(src) : null;
             if (string.IsNullOrEmpty(srcPath) || !File.Exists(srcPath)) { Debug.LogWarning("GoF2: the engine glow's texture is missing"); return null; }
             var t = new Texture2D(2, 2, TextureFormat.RGBA32, false);
-            t.LoadImage(File.ReadAllBytes(srcPath));
-            var px = t.GetPixels32();
-            for (int i = 0; i < px.Length; i++)
-            {
-                byte v = (byte)Mathf.Max(px[i].r, Mathf.Max(px[i].g, px[i].b));
-                px[i] = new Color32(v, v, v, px[i].a);
-            }
-            SmoothGlow(px, t.width, t.height);
-            t.SetPixels32(px);
             string texPath = Dir + "/ModEngineGlowWhite.png";
-            File.WriteAllBytes(texPath, t.EncodeToPNG());
-            Object.DestroyImmediate(t);
+            try
+            {
+                if (!t.LoadImage(File.ReadAllBytes(srcPath)))
+                {
+                    Debug.LogError($"GoF2: {srcPath} could not be decoded");
+                    return AssetDatabase.LoadAssetAtPath<Material>(Dir + "/ModEngineGlowTint.mat");
+                }
+                var px = t.GetPixels32();
+                for (int i = 0; i < px.Length; i++)
+                {
+                    byte v = (byte)Mathf.Max(px[i].r, Mathf.Max(px[i].g, px[i].b));
+                    px[i] = new Color32(v, v, v, px[i].a);
+                }
+                SmoothGlow(px, t.width, t.height);
+                t.SetPixels32(px);
+                File.WriteAllBytes(texPath, t.EncodeToPNG());
+            }
+            finally { Object.DestroyImmediate(t); }
             AssetDatabase.ImportAsset(texPath);
             var srcImp = (TextureImporter)AssetImporter.GetAtPath(srcPath);
             var imp = (TextureImporter)AssetImporter.GetAtPath(texPath);
@@ -124,7 +131,7 @@ namespace GoF2Remake.EditorTools
             string matPath = Dir + "/ModEngineGlowTint.mat";
             var m = AssetDatabase.LoadAssetAtPath<Material>(matPath);
             if (m == null) { m = new Material(glow) { name = "ModEngineGlowTint" }; AssetDatabase.CreateAsset(m, matPath); }
-            else m.CopyPropertiesFromMaterial(glow);
+            else { m.shader = glow.shader; m.CopyPropertiesFromMaterial(glow); }
             var white = AssetDatabase.LoadAssetAtPath<Texture2D>(texPath);
             foreach (var p in m.GetTexturePropertyNames())
                 if (m.GetTexture(p) == src) m.SetTexture(p, white);

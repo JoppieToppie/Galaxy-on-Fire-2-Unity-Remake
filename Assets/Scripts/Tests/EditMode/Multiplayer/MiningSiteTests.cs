@@ -97,12 +97,14 @@ namespace GoF2Remake.Tests
             Transform Build()
             {
                 var saved = Random.state;
-                Random.InitState(site.seed);
-                var t = OrbitBuilder.SpawnField(db, layout, site.fieldCentre, site.bigCount + site.smallCount, site.bigCount,
-                                                MiningSite.BigSide, MiningSite.SmallSide, 158, null,
-                                                u => site.Blocks(new Vector3(u.x, u.y, -u.z) / OrbitLayout.MetersPerUnit), "Mining site asteroids");
-                Random.state = saved;
-                return t;
+                try
+                {
+                    Random.InitState(site.seed);
+                    return OrbitBuilder.SpawnField(db, layout, site.fieldCentre, site.bigCount + site.smallCount, site.bigCount,
+                                                    MiningSite.BigSide, MiningSite.SmallSide, 158, null,
+                                                    u => site.Blocks(new Vector3(u.x, u.y, -u.z) / OrbitLayout.MetersPerUnit), "Mining site asteroids");
+                }
+                finally { Random.state = saved; }
             }
             var a = Build();
             var b = Build();

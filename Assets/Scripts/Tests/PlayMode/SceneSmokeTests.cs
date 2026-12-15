@@ -5,7 +5,6 @@
 
 using System.Collections;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using GoF2Remake.Data;
 using GoF2Remake.UI;
@@ -99,15 +98,28 @@ namespace GoF2Remake.Tests
         public IEnumerator StationWindowsOpenAndClose()
         {
             FreePlayAt(78);
+            // Back should close the window itself, without first dismissing a tutorial.
+            foreach (int hint in new[] { 8, 0xd, 0x13, 0x18 }) Session.Hints.Add(hint);
             yield return Load("Station");
             var menu = Find<StationMenu>();
             yield return WaitFor(() => !Get<bool>(menu, "UiBlocked") && !Get<bool>(menu, "ArrivalPending"), 15f, "the station menu");
-            foreach (var open in new[] { "OpenHangar", "OpenLounge", "OpenMissions", "OpenStatus", "OpenSystemMenu" })
+            var station = Find<StationLevel>();
+            bool Showing(string open) => open switch
+            {
+                "OpenHangar" => Get<bool>(menu, "HangarOpen"),
+                "OpenLounge" => station.View == StationView.Lounge,
+                "OpenMissions" => Get<bool>(Get<object>(menu, "missions"), "IsOpen"),
+                "OpenStatus" => Get<bool>(Get<object>(menu, "status"), "IsOpen"),
+                _ => Get<bool>(menu, "SystemMenuOpen")
+            };
+            string[] windows = { "OpenHangar", "OpenLounge", "OpenMissions", "OpenStatus", "OpenSystemMenu" };
+            foreach (var open in windows)
             {
                 Invoke(menu, open);
+                yield return WaitFor(() => Showing(open), 5f, open);
                 yield return Run(0.6f);
                 Invoke(menu, "Back");
-                yield return Run(0.4f);
+                yield return WaitFor(() => !windows.Any(Showing) && !Get<bool>(menu, "UiBlocked"), 5f, "back from " + open);
             }
         }
 
@@ -152,11 +164,14 @@ namespace GoF2Remake.Tests
         {
             FreePlayAt(70);
             yield return Load("Station");
-            yield return Run(3f);
-            SaveGame.AutoSave();
-            string saves = Path.Combine(Sandbox, "Saves");
-            Assert.IsTrue(Directory.Exists(saves) && Directory.GetFiles(saves).Length > 0, "the auto-save in the sandbox");
+            Find<StationLevel>().Launch();
+            yield return WaitFor(() => Find<SpaceLevel>() != null && Find<SpaceLevel>().Player != null &&
+                                       Find<SpaceLevel>().LaunchCameraOver, 60f, "ready to dock");
+            Session.Credits += 12345;
             long credits = Session.Credits;
+            Find<SpaceLevel>().Dock();
+            yield return WaitFor(() => Find<StationLevel>() != null, 30f, "docked");
+            yield return WaitFor(() => SaveGame.Preview(SaveGame.AutoSaveSlot)?.credits == credits, 10f, "the docking auto-save");
             Session.Credits = 1;
             Assert.IsTrue(SaveGame.Load(SaveGame.AutoSaveSlot), "loading it back");
             Assert.AreEqual(credits, Session.Credits);
@@ -174,12 +189,26 @@ namespace GoF2Remake.Tests
             yield return Run(3f);
         }
 
+        static IEnumerable<int> AllOrbits()
+        {
+            var db = Database.Load();
+            // Value sources run before the sandbox setup. The user's enabled mod placeholders are not native orbits.
+            int original = GoF2Remake.Modding.ModWorld.OriginalStationCount;
+            return db.Stations.Where(s => s.index >= 0 && s.index < original).Select(s => s.index).ToArray();
+        }
+
+        /// <summary>Every base-game station, including orbits outside the daily system sample.</summary>
+        [UnityTest, Category("Slow")]
+        public IEnumerator EveryStationOrbitBuildsSlow([ValueSource(nameof(AllOrbits))] int station) => EveryStationOrbitBuilds(station);
+
         /// <summary>A spread of orbits: every system's gate station, the Kaamo Club, Loma, the supernova and Void systems.</summary>
         static IEnumerable<int> OrbitSample()
         {
             var db = Database.Load();
             var picks = new SortedSet<int> { 10, 27, 57, 100, 101, 102, 108, 109, 111, 120 };
-            foreach (var s in db.Systems) if (s.jumpgateStation >= 0 && s.jumpgateStation < db.Stations.Count) picks.Add(s.jumpgateStation);
+            foreach (var s in db.Systems)
+                if (s.index < GoF2Remake.Modding.ModWorld.OriginalSystemCount && s.jumpgateStation >= 0
+                    && s.jumpgateStation < GoF2Remake.Modding.ModWorld.OriginalStationCount) picks.Add(s.jumpgateStation);
             return picks;
         }
     }

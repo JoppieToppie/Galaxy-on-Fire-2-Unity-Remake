@@ -55,6 +55,7 @@ namespace GoF2Remake.UI
 
             // A grid of tiles under its heading; the picked tile is framed (Mark).
             var marks = new List<Action>();
+            var stationMarks = new List<Action>();
             VisualElement Grid(VisualElement column, string heading, bool grows, out ScrollView scroll)
             {
                 Add(column, new Label(heading.UiCaps()), "movie-pick-heading", "gof-semibold");
@@ -63,10 +64,10 @@ namespace GoF2Remake.UI
                 new DragScroll(scroll);
                 return Add(scroll, new VisualElement(), "movie-pick-grid");
             }
-            Button Tile(VisualElement grid, ScrollView scroll, Func<bool> picked, Action pick, Texture2D image, string imageClass, string name, string sub)
+            Button Tile(List<Action> group, VisualElement grid, ScrollView scroll, Func<bool> picked, Action pick, Texture2D image, string imageClass, string name, string sub)
             {
                 var tile = new Button();
-                tile.clicked += () => { Play(buttonRelease); pick(); foreach (var m in marks) m(); };
+                tile.clicked += () => { Play(buttonRelease); pick(); foreach (var m in marks) m(); foreach (var m in stationMarks) m(); };
                 tile.AddToClassList("movie-pick-tile");
                 if (imageClass != null)
                 {
@@ -77,7 +78,7 @@ namespace GoF2Remake.UI
                 if (!string.IsNullOrEmpty(sub)) Add(tile, new Label(sub) { pickingMode = PickingMode.Ignore }, "movie-pick-sub");
                 tile.RegisterCallback<FocusInEvent>(_ => scroll.ScrollTo(tile));   // (a controller walks the grid: it stays in view)
                 HookFocusSound(tile);
-                marks.Add(() => { if (tile.panel != null) tile.EnableInClassList("movie-pick-tile--picked", picked()); });
+                group.Add(() => { if (tile.panel != null) tile.EnableInClassList("movie-pick-tile--picked", picked()); });
                 grid.Add(tile);
                 return tile;
             }
@@ -90,12 +91,13 @@ namespace GoF2Remake.UI
 
             void FillStations()
             {
+                stationMarks.Clear();
                 stationGrid.Clear();
                 if (station == null) return;
                 foreach (var st in db.StationsIn(station.system))
                 {
                     var mine = st;
-                    Tile(stationGrid, stationScroll, () => station == mine, () => station = mine, null, null, st.name, Localization.Get(133) + " " + st.techLevel);
+                    Tile(stationMarks, stationGrid, stationScroll, () => station == mine, () => station = mine, null, null, st.name, Localization.Get(133) + " " + st.techLevel);
                 }
             }
             Button pickedSystem = null;
@@ -106,7 +108,7 @@ namespace GoF2Remake.UI
                 bool modRace = Modding.ModRaces.Is(sys.raceId);
                 bool owned = GalaxyMap.HasOwner(sys.index) && (sys.raceId >= 0 && sys.raceId <= 3 || modRace);
                 var logo = !owned ? null : modRace ? Modding.ModRaces.Icon(sys.raceId) : OriginalTextures.Image($"GoF2Hud/logo_{sys.raceId}");
-                var tile = Tile(systemGrid, systemScroll, () => station != null && station.system == mine.index, () =>
+                var tile = Tile(marks, systemGrid, systemScroll, () => station != null && station.system == mine.index, () =>
                 {
                     if (station != null && station.system == mine.index) return;
                     station = db.StationsIn(mine.index).First();
@@ -170,13 +172,13 @@ namespace GoF2Remake.UI
                 StartCoroutine(Leave("Space"));
             }, "movie-menu-action--start");
             marks.Add(() => start.SetEnabled(station != null));   // (an orbit first)
-            foreach (var m in marks) m();
             // The clips the takes and the recorder made: play, rename, delete, the recording settings.
             if (ScreenRecorder.Supported) Act(Localization.Extra("recordedClips", "Recorded clips").UiCaps(), ScreenRecorder.ShowClips);
             var back = Add(actions, new Button(Back) { text = "‹  " + Localization.Get(170).UiCaps() }, "menu-button", "back-button", "gof-semibold", "movie-menu-back");
             HookFocusSound(back);
 
             host.Add(p);
+            foreach (var m in marks) m(); foreach (var m in stationMarks) m();
             panels["moviePanel"] = p;
             OpenPanel("moviePanel");
             p.schedule.Execute(() =>

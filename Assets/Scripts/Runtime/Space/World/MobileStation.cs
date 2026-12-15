@@ -26,7 +26,8 @@ namespace GoF2Remake.World
         /// <summary>Its dock range in game units (bounding radius + 6000).</summary>
         public float DockRangeUnits { get; private set; } = 16000f;
         /// <summary>The model's half extents in its own frame (metres).</summary>
-        public Vector3 HalfSize { get; private set; }
+        public Vector3 HalfSize => LocalBounds.extents;
+        public Bounds LocalBounds { get; private set; }
         public Obstacle Obstacle { get; private set; }
         /// <summary>The player has been outside its dock range since the level began (a launch starts inside it).</summary>
         public bool LeftRange;
@@ -72,9 +73,17 @@ namespace GoF2Remake.World
             bool any = false;
             foreach (var r in model.GetComponentsInChildren<MeshRenderer>(true))
             {
-                if (!any) { bounds = r.bounds; any = true; } else bounds.Encapsulate(r.bounds);
+                var local = r.localBounds;
+                var toRoot = root.transform.worldToLocalMatrix * r.localToWorldMatrix;
+                for (int i = 0; i < 8; i++)
+                {
+                    var corner = new Vector3((i & 1) == 0 ? local.min.x : local.max.x, (i & 2) == 0 ? local.min.y : local.max.y,
+                                             (i & 4) == 0 ? local.min.z : local.max.z);
+                    var point = toRoot.MultiplyPoint3x4(corner);
+                    if (!any) { bounds = new Bounds(point, Vector3.zero); any = true; } else bounds.Encapsulate(point);
+                }
             }
-            ms.HalfSize = bounds.extents;
+            ms.LocalBounds = bounds;
             float radius = 0f;
             for (int c = 0; c < 8; c++)
             {
@@ -136,8 +145,8 @@ namespace GoF2Remake.World
         /// <summary>Where a launch from it comes out: beside it (its right), clear of its hull, facing along its course.</summary>
         public Pose LaunchPose()
         {
-            var side = transform.right * (HalfSize.x + 3000f * M);
-            return new Pose(transform.position + side + Vector3.up * (HalfSize.y * 0.25f), transform.rotation);
+            var local = LocalBounds.center + new Vector3(HalfSize.x + 3000f * M, HalfSize.y * 0.25f, 0f);
+            return new Pose(transform.TransformPoint(local), transform.rotation);
         }
     }
 }

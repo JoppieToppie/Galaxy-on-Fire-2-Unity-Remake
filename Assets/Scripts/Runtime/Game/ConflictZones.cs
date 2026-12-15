@@ -55,7 +55,8 @@ namespace GoF2Remake.Data
             // Loma, the supernova system, the pirate loot orbits, a mod's hideout, a pirate base's system (as FleetBattleHere).
             if (s.index == 25 || s.index == 27 || s.index == 32 || s.index == 33 || Modding.ModWorld.PirateHideout(s.index)) return 0;
             if (PirateBases.SystemHasBase(db, s.index)) return 0;
-            return Border(db, s) ? BorderChance : InnerChance;
+            return Border(db, s) ? Modding.ModContent.RemakeFeatureValue("conflictBorderChance", BorderChance)
+                : Modding.ModContent.RemakeFeatureValue("conflictInnerChance", InnerChance);
         }
 
         /// <summary>The battle going on in 'system' (null = none, or zones off).</summary>
@@ -84,7 +85,7 @@ namespace GoF2Remake.Data
             for (int i = order.Count - 1; i > 0; i--) { int k = Random.Range(0, i + 1); (order[i], order[k]) = (order[k], order[i]); }
             foreach (var s in order)
             {
-                if (Session.Conflicts.Count >= MaxZones) return;
+                if (Session.Conflicts.Count >= Modding.ModContent.RemakeFeatureValue("conflictMaxZones", MaxZones)) return;
                 if (Session.Conflicts.Exists(z => z.system == s.index)) continue;
                 int chance = Chance(db, s);
                 if (chance <= 0 || Random.Range(0, 100) >= chance) continue;

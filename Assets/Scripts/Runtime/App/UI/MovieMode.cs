@@ -57,7 +57,7 @@ namespace GoF2Remake.UI
 
         // Editing (MovieModeEditing.cs): the movie before each change, as JSON; the lanes' window in seconds (span 0: the
         // whole movie); the camera path's preview; the focus a key pulled away from the Camera settings' own.
-        static readonly List<string> undo = new List<string>(), redo = new List<string>();
+        static readonly List<(string json, int frameRate)> undo = new(), redo = new();
         float viewStart, viewSpan;
         bool previewing, focusHeld, dragChanged;
         float userFocus;
@@ -128,7 +128,7 @@ namespace GoF2Remake.UI
         float playhead, clock, messageMs;
         object selected;                          // a MovieCue or a MovieCameraKey
         object dragging;                          // the marker being dragged, or this (the playhead)
-        bool discardArmed;
+        string discardArmed;
         InputKind hintsKind = (InputKind)(-1);
         readonly HashSet<int> takeTags = new HashSet<int>();
         readonly List<GameObject> takeObjects = new List<GameObject>();
@@ -215,7 +215,7 @@ namespace GoF2Remake.UI
             nameField = Field(file, "movie-field--name", v => { Change(); movie.name = v; });
             Btn(file, T("movieSave", "SAVE"), Save);
             more = Btn(file, T("movieMore", "MOVIE ▲"), () => Menu(more,
-                (T("movieNew", "NEW"), () => Discarding(() => Opened(new MovieTimeline { station = Session.StationIndex }))),
+                (T("movieNew", "NEW"), () => Discarding("new", () => Opened(new MovieTimeline { station = Session.StationIndex }))),
                 (T("movieOpen", "OPEN"), ShowFiles),
                 (ScreenRecorder.Supported ? T("recordedClips", "Recorded clips").UiCaps() : null, ScreenRecorder.ShowClips),
                 (ScreenRecorder.Supported ? T("movieClipSettings", "CLIP SETTINGS") : null, () => { selected = null; activeTrack = -1; clipSettings = !clipSettings; Rebuild(); }),
@@ -450,6 +450,7 @@ namespace GoF2Remake.UI
             if (!Active) return;
             if (Playing) StopTake();
             Active = false;
+            capturing = false;
             AiExit();
             previewing = false;
             RemoveTrackSpawns();   // the tracks' own ships are the movie's, not the game's
@@ -882,7 +883,7 @@ namespace GoF2Remake.UI
             foreach (var n in list)
             {
                 string name = n;
-                Btn(files, name, () => Discarding(() =>
+                Btn(files, name, () => Discarding("open:" + name, () =>
                 {
                     var m = MovieTimeline.Load(name);
                     if (m == null) { Say(string.Format(T("movieUnreadable", "{0} couldn't be read."), name)); return; }
@@ -895,10 +896,10 @@ namespace GoF2Remake.UI
         }
 
         /// <summary>Unsaved changes: the first press warns, the second goes ahead.</summary>
-        void Discarding(Action go)
+        void Discarding(string action, Action go)
         {
-            if (dirty && !discardArmed) { discardArmed = true; Say(T("movieUnsaved", "Unsaved changes: press again to drop them.")); return; }
-            discardArmed = false;
+            if (dirty && discardArmed != action) { discardArmed = action; Say(T("movieUnsaved", "Unsaved changes: press again to drop them.")); return; }
+            discardArmed = null;
             go();
         }
 

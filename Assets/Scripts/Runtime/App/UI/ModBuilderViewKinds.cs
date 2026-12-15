@@ -64,6 +64,7 @@ namespace GoF2Remake.UI
         void DisposeKinds()
         {
             EndInteriorView();
+            if (markerMaterial != null) UnityEngine.Object.Destroy(markerMaterial);
             CloseMap();
             StopAudio();
             DisposeScripts();
@@ -76,7 +77,7 @@ namespace GoF2Remake.UI
         static bool ShipKind(ModBuilder.Kind k) => k == ModBuilder.Kind.Ships || k == ModBuilder.Kind.Items || k == ModBuilder.Kind.Skins
                                                  || k == ModBuilder.Kind.Blueprints || k == ModBuilder.Kind.Campaigns || k == ModBuilder.Kind.Kits;
         /// <summary>The kind edits hardpoints on the turntable ship: a ship's own, or a kit part's (ModBuilderViewKits).</summary>
-        bool EditsMounts => kind == ModBuilder.Kind.Ships || kind == ModBuilder.Kind.Kits;
+        bool EditsMounts => kind == ModBuilder.Kind.Ships || (kind == ModBuilder.Kind.Kits && currentKit != null && Current != null && UsesKit(Current, currentKit));
         /// <summary>The hardpoints the gizmo edits: the selected kit part's in the Kits kind, else the current ship's.</summary>
         List<WeaponMount> EditedMounts => kind == ModBuilder.Kind.Kits ? currentPart?.Mounts : Current?.Mounts;
         /// <summary>A ship's slot counts follow its hardpoints (a kit part's are its own "slots", set on its page).</summary>
@@ -101,6 +102,8 @@ namespace GoF2Remake.UI
             if (place != ModBuilder.Place.Map && k != ModBuilder.Kind.AiTools) level.SetView(bar ? StationView.Lounge : StationView.Hangar);
             viewport.pickingMode = place == ModBuilder.Place.Map ? PickingMode.Ignore : PickingMode.Position;   // the map takes the pointer
             root.EnableInClassList("mbv-root--map", place == ModBuilder.Place.Map);
+            if (dragPointer >= 0) viewport.ReleasePointer(dragPointer);
+            dragPointer = -1;
             drag = Drag.None;
             fling = Vector2.zero;
             // Test fly only where flying tests what is edited: a ship, an item fitted to it, a skin. Blueprints and the
@@ -110,6 +113,9 @@ namespace GoF2Remake.UI
             root.EnableInClassList("mbv-root--bar", !flies);   // no Test fly: the right panel reaches the bottom
             // The script editor takes the 3D view's place: its panel as wide as the screen allows.
             root.EnableInClassList("mbv-root--scripts", k == ModBuilder.Kind.Scripts);
+            root.EnableInClassList("mbv-root--infrastructure", k == ModBuilder.Kind.PlayerInfrastructure || IsRulesKind(k));
+            if (IsRulesKind(k)) RefreshRulesPage();
+            if (k == ModBuilder.Kind.PlayerInfrastructure) ShowPlayerInfrastructure();
             if (was == ModBuilder.Kind.Scripts && k != ModBuilder.Kind.Scripts) SaveScript();
             if (k == ModBuilder.Kind.Scripts) ShowScripts();
             uiEngines.style.display = turntable ? StyleKeyword.Null : DisplayStyle.None;
@@ -131,7 +137,7 @@ namespace GoF2Remake.UI
             if (k == ModBuilder.Kind.Systems) { RebuildSystems(); BuildSystemPage(); OpenMap(); }
             if (k == ModBuilder.Kind.Races) { RebuildModRaces(); BuildModRacePage(); OpenMap(); }
             // The turntable swaps between the project's ship, the skinned game ship and the campaign's start ship.
-            if (SwapsTurntable(was) != SwapsTurntable(k) && (int)was >= 0) { ModBuilder.ApplyShip(); boundShip = -2; }
+            if ((SwapsTurntable(was) || SwapsTurntable(k)) && was != k && (int)was >= 0) { ModBuilder.ApplyShip(); boundShip = -2; }
             if (ships) { RebuildShips(); BuildHardpointsPage(); BuildLoadoutPage(); }
         }
         /// <summary>The kinds Test fly is offered in.</summary>
@@ -158,6 +164,8 @@ namespace GoF2Remake.UI
             if (kind == ModBuilder.Kind.Systems) { RebuildSystems(); BuildSystemPage(); RefreshMap(); }
             if (kind == ModBuilder.Kind.Races) { RebuildModRaces(); BuildModRacePage(); RefreshMap(); }
             if (kind == ModBuilder.Kind.Interiors) { RebuildInteriors(); BuildInteriorPage(); }
+            if (kind == ModBuilder.Kind.PlayerInfrastructure) RefreshPlayerInfrastructure();
+            if (IsRulesKind(kind)) RefreshRulesPage();
         }
         protected override Action BeforeUndo()
         {

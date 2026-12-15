@@ -154,7 +154,7 @@ class Reader:
         self.b, self.pos, self.end = b, pos, end
 
     def take(self, n):
-        if self.pos + n > self.end:
+        if n < 0 or self.pos + n > self.end:
             raise EOFError('read of %d bytes at %d runs past %d' % (n, self.pos, self.end))
         d = self.b[self.pos:self.pos + n]
         self.pos += n
@@ -452,6 +452,8 @@ class Parser:
         out, end = [], 0
         while True:
             size, cid = r.u32(), r.take(4)
+            if size < 8:
+                raise ValueError(f"invalid music chunk size {size} at {r.pos - 8}")
             if self.v < 0x300000:
                 cid = cid[::-1]
             cid = cid.decode('latin1')

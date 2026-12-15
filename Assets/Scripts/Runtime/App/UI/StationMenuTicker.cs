@@ -43,9 +43,10 @@ namespace GoF2Remake.UI
         /// turntable's (ModStation::OnTouchBegin returns once the ticker took it).</summary>
         void HookTickerDrag()
         {
-            if (tickerHooked || tickerText == null) return;
-            tickerHooked = true;
-            var strip = tickerText.parent;
+            var strip = tickerText?.parent;
+            if (strip == null || tickerHookedStrip == strip) return;
+            tickerHookedStrip = strip;
+            tickerPointer = -1;
             strip.RegisterCallback<PointerDownEvent>(e =>
             {
                 if (tickerPointer >= 0 || !tickerReady || e.button != 0) return;
@@ -88,6 +89,7 @@ namespace GoF2Remake.UI
         /// (the original scrolled one text in from the right edge).</summary>
         void UpdateTicker()
         {
+            GoF2Remake.Multiplayer.NetStock.TickLocal();
             if (tickerText == null || root.ClassListContains("ticker-off")) return;
             float strip = tickerText.parent.resolvedStyle.width;
             if (float.IsNaN(strip) || strip <= 0f) return;
@@ -112,7 +114,7 @@ namespace GoF2Remake.UI
             bool wrapped = tickerX <= -tickerUnitWidth;
             WrapTicker();
             // Multiplayer: new news, or the items' ages ("5 min ago") a minute old: rebuilt as the copy wraps.
-            if (wrapped && (tickerNewsDirty || (GoF2Remake.Multiplayer.NetGame.Active && Time.unscaledTime - tickerBuiltAt > 60f)))
+            if (wrapped && (tickerNewsDirty || ((GoF2Remake.Multiplayer.NetGame.Active || GoF2Remake.Multiplayer.NetNews.LocalPublishingAllowed) && Time.unscaledTime - tickerBuiltAt > 60f)))
             {
                 SetupTicker(true);
                 return;

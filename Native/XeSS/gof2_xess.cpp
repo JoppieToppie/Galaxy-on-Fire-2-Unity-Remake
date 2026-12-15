@@ -20,6 +20,7 @@
 #include <cstdio>
 #include <string>
 #include <vector>
+#include <atomic>
 
 #include "IUnityInterface.h"
 #include "IUnityGraphics.h"
@@ -44,7 +45,8 @@ char s_status[256] = "not started";
 xess_context_handle_t s_query;   // a context for the main thread's questions (the input resolution of a quality mode)
 xess_context_handle_t s_contexts[kSlots];
 
-struct Pending { xess_context_handle_t context; ULONGLONG at; };
+struct Pending { xess_context_handle_t context; ULONGLONG at; UINT64 fence; };
+std::atomic<bool> s_retiring{false};
 std::vector<Pending> s_pending;   // render thread only
 
 void Log(UnityLogType type, const char* format, ...)
@@ -113,22 +115,32 @@ bool IsDepth(ID3D12Resource* resource)
     }
 }
 
-/// Contexts given up a while ago: the GPU is done with them.
+/// Retire after the last submission completes. Only fall back to elapsed time without a frame fence.
 void Reap(bool all)
 {
     ULONGLONG now = GetTickCount64();
+    auto* fence = all ? nullptr : s_d3d12->GetFrameFence();
+    UINT64 completed = fence ? fence->GetCompletedValue() : 0;
     for (size_t i = 0; i < s_pending.size();)
     {
-        if (!all && now - s_pending[i].at < 2000) { i++; continue; }
+        const auto& pending = s_pending[i];
+        if (!all && (pending.fence ? completed == UINT64_MAX || completed < pending.fence : now - pending.at < 2000))
+        {
+            i++;
+            continue;
+        }
         xessDestroyContext(s_pending[i].context);
         s_pending.erase(s_pending.begin() + i);
     }
+    s_retiring = !s_pending.empty();
 }
 
 void Release(int handle)
 {
     if (handle < 0 || handle >= kSlots || !s_contexts[handle]) return;
-    s_pending.push_back({s_contexts[handle], GetTickCount64()});
+    UINT64 fence = s_d3d12->GetFrameFence() ? s_d3d12->GetNextFrameFenceValue() : 0;
+    s_pending.push_back({s_contexts[handle], GetTickCount64(), fence});
+    s_retiring = true;
     s_contexts[handle] = nullptr;
 }
 
@@ -304,5 +316,6 @@ int UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API Gof2Xess_InputResolution(int qual
     return 1;
 }
 
+int UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API Gof2Xess_Retiring() { return s_retiring.load() ? 1 : 0; }
 UnityRenderingEventAndData UNITY_INTERFACE_EXPORT UNITY_INTERFACE_API Gof2Xess_EventFunc() { return OnRenderEvent; }
 }

@@ -136,6 +136,11 @@
     transition-timing-function: ease-out-cubic;
 }
 
+.ui-reduce-motion .slot-list .slot-row {
+    transition-duration: 0s;
+    transition-delay: 0s;
+}
+
 .can-hover .slot-list .slot-row:hover,
 .slot-list .slot-row:focus {
     padding-left: 28px;
@@ -1451,21 +1456,6 @@
     font-size: var(--text-small);
 }
 
-/* Each card's one action, Join and Host: the primary button (docs/UI-DESIGN.md "Buttons"). */
-.mp-join-button,
-.mp-host-button {
-    color: #FFFFFF;
-    background-color: var(--button-primary-fill);
-    border-color: var(--button-primary-line);
-}
-
-.can-hover .mp-join-button:hover,
-.mp-join-button:focus,
-.can-hover .mp-host-button:hover,
-.mp-host-button:focus {
-    background-color: var(--button-primary-focus-fill);
-}
-
 /* the host card's choice: Public / Invite only / Local network */
 .mp-mode-row {
     flex-grow: 0;
@@ -1693,6 +1683,21 @@
     color: #FFFFFF;
     border-color: var(--button-focus-line);
     background-color: var(--button-focus-fill);
+}
+
+/* Each card's one action, Join and Host: the primary button (docs/UI-DESIGN.md "Buttons"). */
+.mp-join-button,
+.mp-host-button {
+    color: #FFFFFF;
+    background-color: var(--button-primary-fill);
+    border-color: var(--button-primary-line);
+}
+
+.can-hover .mp-join-button:hover,
+.mp-join-button:focus,
+.can-hover .mp-host-button:hover,
+.mp-host-button:focus {
+    background-color: var(--button-primary-focus-fill);
 }
 
 .menu-root .mp-action:active {

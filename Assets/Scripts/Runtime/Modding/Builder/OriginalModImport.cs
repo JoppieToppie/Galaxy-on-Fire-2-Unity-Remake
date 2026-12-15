@@ -89,6 +89,9 @@ namespace GoF2Remake.Modding
             {
                 var files = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);   // by base name (no folder, no extension)
                 var names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                const int maxEntry = 256 * 1024 * 1024;
+                long remaining = 512L * 1024 * 1024;
+                var buffer = new byte[65536];
                 using (var zip = Open(zipPath))
                     foreach (var e in zip.Entries)
                     {
@@ -98,7 +101,14 @@ namespace GoF2Remake.Modding
                         using (var s = e.Open())
                         using (var m = new MemoryStream())
                         {
-                            s.CopyTo(m);
+                            if (e.Length > maxEntry || e.Length > remaining) throw new InvalidDataException("Original mod exceeds the import size limit.");
+                            int read;
+                            while ((read = s.Read(buffer, 0, buffer.Length)) > 0)
+                            {
+                                if (m.Length + read > maxEntry || read > remaining) throw new InvalidDataException("Original mod exceeds the import size limit.");
+                                remaining -= read;
+                                m.Write(buffer, 0, read);
+                            }
                             files[key] = m.ToArray();
                         }
                         names[key] = e.FullName;
@@ -110,12 +120,15 @@ namespace GoF2Remake.Modding
                 // The ships whose hull the mod replaces: by the HD versions' names ("ship_000_midorian", ShipsByModel) or the
                 // first release's ("ship_00").
                 var atlases = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);   // an atlas .aei -> its PNG in the project
+                var importedShips = new HashSet<int>();
                 foreach (var (model, ship, firstRelease) in HullNames(ships))
                 {
                     string hullKey = model + ".aem";
-                    if (!files.TryGetValue(hullKey, out var hullBytes) || used.Contains(hullKey)) continue;
+                    if (!files.TryGetValue(hullKey, out var hullBytes) || used.Contains(hullKey) || importedShips.Contains(ship)) continue;
                     var mesh = AemImport.Read(hullBytes, out string error);
                     if (mesh == null) { result.unused.Add($"{names[hullKey]} ({error})"); used.Add(hullKey); continue; }
+                    importedShips.Add(ship);
+                    if (mesh.truncated) result.unused.Add($"{names[hullKey]} (truncated, only partial geometry imported)");
                     string glb = Path.Combine(temp, model + ".glb");
                     File.WriteAllBytes(glb, AemImport.ToGlb(mesh, model));
                     var s = project.AddOverride(db, ship);
@@ -137,6 +150,7 @@ namespace GoF2Remake.Modding
                         if (files[other].AsSpan().SequenceEqual(hullBytes) || part != null && SameShape(part, mesh)) { result.hullCopies++; continue; }
                         string role = PartRole(Path.GetFileNameWithoutExtension(other).Substring(model.Length), firstRelease);
                         if (role == null || part == null) { result.unused.Add(part == null ? $"{names[other]} ({partError})" : names[other]); continue; }
+                        if (part.truncated) result.unused.Add($"{names[other]} (truncated, only partial geometry imported)");
                         string partGlb = Path.Combine(temp, Path.GetFileNameWithoutExtension(other) + ".glb");
                         File.WriteAllBytes(partGlb, AemImport.ToGlb(part, Path.GetFileNameWithoutExtension(other)));
                         s.AddPart(role, project.AddModel(partGlb, $"ship_{ship}_{role}"), atlasPath);
@@ -152,10 +166,13 @@ namespace GoF2Remake.Modding
                     }
                     if (files.TryGetValue(model + "_normal_specular.aei", out var normal))
                     {
-                        if (WritePng(normal, Path.Combine(temp, "n.png"), Channels.Normal))
+                        bool normalOk = WritePng(normal, Path.Combine(temp, "n.png"), Channels.Normal);
+                        if (normalOk)
                             s.SetHullTexture("normal", project.AddTexture(Path.Combine(temp, "n.png"), $"ship_{ship}_normal"));
-                        if (WritePng(normal, Path.Combine(temp, "s.png"), Channels.Smoothness))
+                        bool smoothOk = WritePng(normal, Path.Combine(temp, "s.png"), Channels.Smoothness);
+                        if (smoothOk)
                             s.SetHullTexture("metallicSmoothness", project.AddTexture(Path.Combine(temp, "s.png"), $"ship_{ship}_metallic_smoothness"));
+                        if (!normalOk && !smoothOk) result.unused.Add(names[model + "_normal_specular.aei"] + " (cannot decode)");
                         used.Add(model + "_normal_specular.aei");
                     }
                     result.hulls.Add((ship, names[hullKey], mesh.Triangles, textured));
@@ -232,7 +249,7 @@ namespace GoF2Remake.Modding
             foreach (var key in keys)
             {
                 string k = key.ToLowerInvariant();
-                if (!k.StartsWith("tex_") || !k.EndsWith("_ships.aei")) continue;
+                if (k.Length < 4 + "_ships.aei".Length || !k.StartsWith("tex_") || !k.EndsWith("_ships.aei")) continue;
                 string middle = k.Substring(4, k.Length - 4 - "_ships.aei".Length);
                 if (middle.Length < 3 || !word.StartsWith(middle.Length > word.Length ? middle.Substring(0, word.Length) : middle)) continue;
                 if (!atlases.ContainsKey(key))

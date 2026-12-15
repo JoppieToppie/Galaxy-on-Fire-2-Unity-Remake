@@ -14,6 +14,9 @@ namespace GoF2Remake.Modding
     {
         // Modified: true while EnsureMapping loads the tables for the original counts.
         static bool loadingForCounts;
+        // An override may contain only availability rules, with no name or price change.
+        // Store these separately from itemRenames so all item overrides are supported.
+        static readonly Dictionary<int, JObject> itemAvailability = new Dictionary<int, JObject>();
 
         /// <summary>The numbers of the active mods' content (again after ModManager.Revision changes).</summary>
         static void EnsureMapping()
@@ -32,6 +35,7 @@ namespace GoF2Remake.Modding
             _ = ModManager.Active;   // read first: the first read may scan the mods, a new revision, and map all this again inside the loops
             mappedRevision = ModManager.Revision;
             itemIndex.Clear(); itemDefAt.Clear(); placeholderItems.Clear(); itemLook.Clear(); itemRenames.Clear(); deedAt.Clear();
+            itemAvailability.Clear();
             bool session = ModManager.InSession;
             int next = originalItems;
             // A session numbers afresh: its mods first, so they keep the numbers they had before there was any base content.
@@ -59,7 +63,16 @@ namespace GoF2Remake.Modding
             foreach (var kv in itemDefAt) itemLook[kv.Key] = LookOf(kv.Key, 0);
             foreach (var mod in ModManager.Active)
                 foreach (var d in Parse(mod).items)
-                    if (d.overrideRef != null && (d.name != null || d.description != null) && TryResolveItem(d.overrideRef, out int t)) itemRenames[t] = d;
+                    if (d.overrideRef != null && TryResolveItem(d.overrideRef, out int t))
+                    {
+                        if (!itemRenames.TryGetValue(t, out var entries)) itemRenames[t] = entries = new List<ItemDef>();
+                        entries.Add(d);
+                    }
+            foreach (var mod in ModManager.Active)
+                foreach (var d in Parse(mod).items)
+                    if (d.overrideRef != null && ModJson.Get(d.json, "availability") is JObject rules &&
+                        TryResolveItem(d.overrideRef, out int number))
+                        itemAvailability[number] = rules;
             // Shop icons ("icon"): a new item's own, or an override's for the item it changes (the later mod wins).
             itemIcons.Clear();
             foreach (var mod in ModManager.Active)
@@ -100,7 +113,11 @@ namespace GoF2Remake.Modding
                     if (!shipIndex.ContainsKey(kv.Key) && kv.Value >= originalShips) placeholderShips[kv.Value] = kv.Key;
             foreach (var mod in ModManager.Active)
                 foreach (var d in Parse(mod).ships)
-                    if (d.overrideRef != null && (d.name != null || d.description != null) && TryResolveShip(d.overrideRef, out int t)) shipRenames[t] = d;
+                    if (d.overrideRef != null && TryResolveShip(d.overrideRef, out int t))
+                    {
+                        if (!shipRenames.TryGetValue(t, out var entries)) shipRenames[t] = entries = new List<ShipDef>();
+                        entries.Add(d);
+                    }
         }
         /// <summary>A ship reference ("12" or "mod:id") to its number in the current numbering.</summary>
         public static bool TryResolveShip(string reference, out int index)
@@ -213,7 +230,8 @@ namespace GoF2Remake.Modding
             if (originalShips < 0) return false;
             foreach (var mod in ModManager.Active)
                 foreach (var d in Parse(mod).ships)
-                    if (d.overrideRef != null && ModJson.Has(d.json, "model") && !GameModels.Is(ModJson.Str(d.json, "model"))
+                    if (d.overrideRef != null && ModJson.Has(d.json, "cockpitModel")) return true;
+                    else if (d.overrideRef != null && ModJson.Has(d.json, "model") && !GameModels.Is(ModJson.Str(d.json, "model"))
                         && TryResolveShip(d.overrideRef, out int t) && t < originalShips)
                         return true;
             return false;
@@ -225,6 +243,22 @@ namespace GoF2Remake.Modding
             var l = new List<(ModInfo, CustomShipData)>();
             foreach (var kv in shipDefAt.OrderBy(k => k.Key)) l.Add((kv.Value.mod, ShipData(kv.Key, kv.Value)));
             return l;
+        }
+        /// <summary>Effective optional first-person models, including overrides of original and mod ships.</summary>
+        public static Dictionary<int, (ModInfo mod, string path)> CockpitModels()
+        {
+            EnsureMapping();
+            var result = new Dictionary<int, (ModInfo mod, string path)>();
+            foreach (var mod in ModManager.Active)
+                foreach (var d in Parse(mod).ships)
+                {
+                    if (!ModJson.Has(d.json, "cockpitModel")) continue;
+                    if (!TryResolveShip(d.overrideRef ?? d.key, out int index)) continue;
+                    string path = ModJson.Str(d.json, "cockpitModel");
+                    if (string.IsNullOrEmpty(path)) result.Remove(index);
+                    else result[index] = (mod, path);
+                }
+            return result;
         }
         public static string ShipKey(int index)
         {
@@ -265,11 +299,13 @@ namespace GoF2Remake.Modding
                     : string.Format(Localization.Extra("modMissingShip", "Missing ship ({0})"), missing);
                 return true;
             }
-            ShipDef d = shipDefAt.TryGetValue(index, out var nd) ? nd : shipRenames.TryGetValue(index, out var rd) ? rd : null;
-            if (d == null) return false;
-            string id = d.localId ?? d.overrideRef;
-            text = Translated(d.mod, $"ships.{id}.{(description ? "description" : "name")}", description ? d.description : d.name);
-            if (text == null && d.key == null) return false;
+            string Field(ShipDef entry) => Translated(entry.mod,
+                $"ships.{entry.localId ?? entry.overrideRef}.{(description ? "description" : "name")}", description ? entry.description : entry.name);
+            if (shipRenames.TryGetValue(index, out var entries))
+                for (int i = entries.Count - 1; i >= 0; i--)
+                    if ((text = Field(entries[i])) != null) return true;
+            if (!shipDefAt.TryGetValue(index, out var d)) return false;
+            text = Field(d);
             text ??= description ? "" : d.key;
             return true;
         }
@@ -299,10 +335,24 @@ namespace GoF2Remake.Modding
         public static bool ItemEntry(int index, out ModInfo mod, out JObject json, out string where)
         {
             EnsureMapping();
-            ItemDef d = itemDefAt.TryGetValue(index, out var nd) ? nd : itemRenames.TryGetValue(index, out var rd) ? rd : null;
+            if (!itemDefAt.TryGetValue(index, out var d) && itemRenames.TryGetValue(index, out var entries))
+                d = entries.FindLast(entry => entry.name != null || entry.description != null);
             mod = d?.mod; json = d?.json; where = d?.where;
             return d != null && d.json != null;
         }
+
+        /// <summary>Optional per-source availability restrictions in items.json. Absent means allowed.
+        /// Works on original overrides as well as new mod items; the latest explicit override wins.</summary>
+        public static bool ItemAvailableFor(int index, string source)
+        {
+            EnsureMapping();
+            JObject rules = null;
+            if (itemDefAt.TryGetValue(index, out var definition))
+                rules = ModJson.Get(definition.json, "availability") as JObject;
+            if (itemAvailability.TryGetValue(index, out var applied)) rules = applied;
+            return rules == null || !(ModJson.Get(rules, source) is JValue flag) || flag.Type != JTokenType.Boolean || (bool)flag;
+        }
+
 
         /// <summary>Item 'index''s items.json field 'key' from the mod that adds it or, the later in the load order winning, one
         /// that changes it ("override"; ItemEntry sees only those that rename it); null = none (ModShieldLook's "shieldLook").</summary>
@@ -353,6 +403,7 @@ namespace GoF2Remake.Modding
         public static string ItemKey(int index)
         {
             EnsureMapping();
+            if (deedAt.TryGetValue(index, out var blueprint)) return blueprint.DeedKey;
             return itemDefAt.TryGetValue(index, out var d) ? d.key : placeholderItems.TryGetValue(index, out var k) ? k : null;
         }
         /// <summary>A modded item whose mod isn't on (a placeholder: never sold, worth nothing).</summary>
@@ -364,6 +415,7 @@ namespace GoF2Remake.Modding
         {
             EnsureMapping();
             foreach (var kv in itemDefAt) yield return new KeyValuePair<int, string>(kv.Key, kv.Value.key);
+            foreach (var kv in deedAt) yield return new KeyValuePair<int, string>(kv.Key, kv.Value.DeedKey);
         }
     }
 }

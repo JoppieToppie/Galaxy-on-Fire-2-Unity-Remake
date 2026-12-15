@@ -33,8 +33,13 @@ namespace GoF2Remake.UI
                 }
         }
 
+        EndingCredits endingCredits;
+
         void OnUIReload(PanelRenderer renderer, VisualElement rootElement, int version)
         {
+            CancelSlotPick();
+            if (openPanel?.name == "optionsPanel" && Settings.Staging) Settings.EndStaging();
+            openPanel = null;
             root = rootElement;
             ScrollBars.Watch(rootElement);   // Modified: the hangar's scrollbar on every scroll view that needs one
             StickScroll.Watch(rootElement);   // Remake: the right stick scrolls the long texts
@@ -177,7 +182,8 @@ namespace GoF2Remake.UI
             Bind("moreRulesButton", () => { RefreshModOptions(); OpenPanel("gameOptionsPanel"); });
             Bind("remakeQuickToggle", () =>
             {
-                remakeRulesNext = remakeRulesNext.With(SavedGameRules.RemakeContent, !remakeRulesNext.HasAll(SavedGameRules.RemakeContent));
+                bool remake = !remakeRulesNext.HasAll(SavedGameRules.RemakeContent);
+                remakeRulesNext = Settings.ApplyCampaignPreset(remakeRulesNext.With(SavedGameRules.RemakeContent, remake), remake);
                 RefreshSavedRuleToggles();
             });
             Bind("crewQuickToggle", () => { remakeRulesNext ^= SavedGameRules.Crew; RefreshSavedRuleToggles(); });
@@ -186,6 +192,8 @@ namespace GoF2Remake.UI
             Bind("kaamoVipToggle", () => { kaamoVipNext = !kaamoVipNext; RefreshKaamoRules(); });
             void BindRemakeRule(string id, RuleSet rule) =>
                 Bind(id + "Toggle", () => { remakeRulesNext ^= rule; RefreshSavedRuleToggles(); });
+            BindRemakeRule("mountedAmmoCargo", SavedGameRules.MountedAmmoCargo);
+            BindRemakeRule("hullEmpResistance", SavedGameRules.HullEmpResistance);
             BindRemakeRule("randomEvents", SavedGameRules.RandomEvents);
             BindRemakeRule("capitalShips", SavedGameRules.CapitalShips);
             BindRemakeRule("conflictZones", SavedGameRules.ConflictZones);
@@ -215,9 +223,15 @@ namespace GoF2Remake.UI
             Bind("optionsApply", ApplyOptions);          // the Graphics tab's staged changes (Settings.ApplyStaged)
             SetupOptions();
 
-            root.RegisterCallback<NavigationCancelEvent>(_ =>
+            root.RegisterCallback<NavigationCancelEvent>(e =>
             {
                 cancelFrame = Time.frameCount;
+                if (identityOverlay != null && identityOverlay.parent == root)
+                {
+                    e.StopPropagation();
+                    root.focusController?.IgnoreEvent(e);
+                    return;
+                }
                 if (ChoicePopup.IsOpen) { ChoicePopup.Close(); return; }   // an option's open list closes first
                 Back();
             }, TrickleDown.TrickleDown);
@@ -270,10 +284,11 @@ namespace GoF2Remake.UI
             {
                 started = true;
                 // The main story's ending plays over this scene's backdrop (ModStation's CutScene(2)), then the station.
-                if (Session.EndingPending) { EndingCredits.Begin(gameObject, root, musicSource); return; }
+                if (Session.EndingPending) { endingCredits = EndingCredits.Begin(gameObject, root, musicSource); return; }
                 foreach (var b in mainButtons.Query<Button>().ToList()) b.AddToClassList("menu-button--hidden");
                 StartCoroutine(Run());
             }
+            else if (endingCredits != null && Session.EndingPending) endingCredits.Reattach(root);
             else RestoreState();
         }
 
@@ -306,7 +321,8 @@ namespace GoF2Remake.UI
                                         ShowDialog, ShowNotice);
             panels["modsPanel"] = modBrowser.Panel;
             // The Mod Builder's projects (remake, Modding.ModBuilder): opening one starts its hangar behind the fade.
-            modProjects = new ModBuilderProjects(modHost, Back, HookFocusSound, () => Play(buttonRelease), OpenModProject, ShowDialog, ShowNotice);
+            modProjects = new ModBuilderProjects(modHost, Back, HookFocusSound, () => Play(buttonRelease), OpenModProject,
+                (title, text, yes, no) => { ShowDialog(title, text, yes); dialogNo = no; }, ShowNotice);
             panels[Modding.ModBuilder.ProjectsPanel] = modProjects.Panel;
             // The Mod Browser's Edit in Mod Builder: the Mod Builder's page, making a project of that mod.
             modBrowser.EditInBuilder = mod =>

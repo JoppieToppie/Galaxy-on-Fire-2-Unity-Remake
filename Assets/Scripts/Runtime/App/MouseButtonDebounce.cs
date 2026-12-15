@@ -30,10 +30,47 @@ namespace GoF2Remake
         class State
         {
             public Mouse mouse;
-            public readonly bool[] pressed = new bool[Buttons];   // the state taken
-            public readonly bool[] reported = new bool[Buttons];  // the device's last report
-            public readonly double[] changedAt = new double[Buttons];
+            public readonly Switch[] buttons = new Switch[Buttons];
             public bool unsettled;
+            public double queuedAt = double.NaN;
+        }
+
+        internal struct Switch
+        {
+            bool taken, reported;
+            double changedAt;
+            // Each accepted edge reverses the state, so a count suffices for the FIFO.
+            int pending;
+
+            public Switch(bool initial)
+            {
+                taken = reported = initial;
+                changedAt = double.NegativeInfinity;
+                pending = 0;
+            }
+
+            public bool Waiting => pending != 0 || reported != taken;
+            public bool Due(double time) => pending != 0 || reported != taken && time - changedAt >= DebounceSeconds;
+
+            void Advance(double time, bool deferred)
+            {
+                if (reported == taken || time - changedAt < DebounceSeconds) return;
+                taken = reported;
+                changedAt = deferred ? changedAt + DebounceSeconds : time;
+                pending++;
+            }
+
+            public bool Next(double time, bool? report)
+            {
+                Advance(time, true);
+                if (report.HasValue)
+                {
+                    reported = report.Value;
+                    Advance(time, false);
+                }
+                if (pending > 0) pending--;
+                return (pending & 1) == 0 ? taken : !taken;
+            }
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -64,26 +101,19 @@ namespace GoF2Remake
             if (!states.TryGetValue(device.deviceId, out var s))
             {
                 states[device.deviceId] = s = new State { mouse = mouse };
-                for (int i = 0; i < Buttons; i++) s.reported[i] = s.pressed[i] = Button(mouse, i)?.isPressed ?? false;
+                for (int i = 0; i < Buttons; i++) s.buttons[i] = new Switch(Button(mouse, i)?.isPressed ?? false);
             }
             double t = ptr.time;
+            bool flush = t == s.queuedAt;
+            if (flush) s.queuedAt = double.NaN;
             for (int i = 0; i < Buttons; i++)
             {
                 var button = Button(mouse, i);
                 if (button == null || !button.ReadValueFromEvent(ptr, out float v)) continue;
                 bool p = v >= button.pressPointOrDefault;
-                s.reported[i] = p;
-                if (p == s.pressed[i]) continue;
-                if (t - s.changedAt[i] < DebounceSeconds)
-                {
-                    button.WriteValueIntoEvent(s.pressed[i] ? 1f : 0f, ptr);   // a bounce: keep the state just taken
-                    s.unsettled = true;
-                }
-                else
-                {
-                    s.pressed[i] = p;
-                    s.changedAt[i] = t;
-                }
+                bool value = s.buttons[i].Next(t, flush ? (bool?)null : p);
+                if (p != value) button.WriteValueIntoEvent(value ? 1f : 0f, ptr);
+                s.unsettled |= s.buttons[i].Waiting;
             }
         }
 
@@ -99,25 +129,18 @@ namespace GoF2Remake
                 bool due = false, waiting = false;
                 for (int i = 0; i < Buttons; i++)
                 {
-                    if (s.reported[i] == s.pressed[i]) continue;
-                    if (now - s.changedAt[i] >= DebounceSeconds) due = true;
-                    else waiting = true;
+                    due |= s.buttons[i].Due(now);
+                    waiting |= s.buttons[i].Waiting;
                 }
                 s.unsettled = waiting || due;
                 if (!due) continue;
                 using (StateEvent.From(s.mouse, out var ev))
                 {
                     ev.time = now;
-                    // The device's current state, with the buttons as last reported; no movement or scroll (Mouse adds
-                    // each event's delta and scroll to the frame's).
+                    // OnEvent drains one edge per button without treating this snapshot as another raw report.
+                    s.queuedAt = ev.time;
                     s.mouse.delta.WriteValueIntoEvent(Vector2.zero, ev);
                     s.mouse.scroll.WriteValueIntoEvent(Vector2.zero, ev);
-                    for (int i = 0; i < Buttons; i++)
-                    {
-                        var button = Button(s.mouse, i);
-                        if (button != null && s.reported[i] != s.pressed[i] && now - s.changedAt[i] >= DebounceSeconds)
-                            button.WriteValueIntoEvent(s.reported[i] ? 1f : 0f, ev);
-                    }
                     InputSystem.QueueEvent(ev);
                 }
             }

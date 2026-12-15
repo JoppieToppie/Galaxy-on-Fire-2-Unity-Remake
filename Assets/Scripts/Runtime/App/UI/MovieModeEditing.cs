@@ -18,6 +18,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using GoF2Remake.Data;
 using GoF2Remake.Events;
 using GoF2Remake.Flight;
 using GoF2Remake.World;
@@ -29,6 +30,9 @@ namespace GoF2Remake.UI
     public sealed partial class MovieMode
     {
         const int UndoSteps = 100;
+        internal static bool TryFinite(string text, out float value) =>
+            float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value) &&
+            !float.IsNaN(value) && !float.IsInfinity(value);
         static readonly Color PathColor = new Color(1f, 0.65f, 0.19f, 0.9f), PathShadow = new Color(0f, 0f, 0f, 0.45f);
         readonly Dictionary<string, Pose> lookLast = new Dictionary<string, Pose>(StringComparer.OrdinalIgnoreCase);
 
@@ -37,7 +41,8 @@ namespace GoF2Remake.UI
         /// <summary>Before every change to the movie: an undo step.</summary>
         void Change()
         {
-            undo.Add(movie.ToJson());
+            discardArmed = null;
+            undo.Add((movie.ToJson(), Settings.RecordFrameRate));
             if (undo.Count > UndoSteps) undo.RemoveAt(0);
             redo.Clear();
             dirty = true;
@@ -46,18 +51,22 @@ namespace GoF2Remake.UI
         void Undo() => Step(undo, redo);
         void Redo() => Step(redo, undo);
 
-        void Step(List<string> from, List<string> to)
+        void Step(List<(string json, int frameRate)> from, List<(string json, int frameRate)> to)
         {
             if (from.Count == 0) return;
-            var m = MovieTimeline.FromJson(from[from.Count - 1]);
+            var entry = from[from.Count - 1];
+            var m = MovieTimeline.FromJson(entry.json);
             from.RemoveAt(from.Count - 1);
             if (m == null) return;
-            to.Add(movie.ToJson());
+            discardArmed = null;
+            to.Add((movie.ToJson(), Settings.RecordFrameRate));
+            Settings.RecordFrameRate = entry.frameRate;
             movie = m;
             selected = null;   // (the markers are new objects)
             if (activeTrack >= movie.tracks.Count) activeTrack = -1;
             dirty = true;
             lookTargets.Clear();
+            ShowEffects();
             Rebuild();
         }
 
@@ -73,6 +82,7 @@ namespace GoF2Remake.UI
             undo.Clear();
             redo.Clear();
             lookTargets.Clear();
+            ShowEffects();
             Rebuild();
         }
 
@@ -276,7 +286,14 @@ namespace GoF2Remake.UI
             }
             if (name.Length > 0 && !ship.HasValue) { Say(string.Format(T("movieNoShip", "No \"{0}\" here now. A ship a cue spawns is there after a take."), name)); Rebuild(); return; }
             Change();
-            MovieTimeline.Attach(key, name, ship, Where);
+            if (name.Length == 0 && !MovieTimeline.KeyPose(key, Where, out _, out _))
+            {
+                // No old frame to convert from. Free the key at the current camera view.
+                key.attach = "";
+                key.position = OrbitScale.ToGame(cam.transform.position);
+                key.rotation = cam.transform.rotation;
+            }
+            else MovieTimeline.Attach(key, name, ship, Where);
             Rebuild();
         }
 
@@ -497,14 +514,14 @@ namespace GoF2Remake.UI
             {
                 Field(Pair(T("movieEnd", "End of the movie (s)")), "movie-field--short", v =>
                 {
-                    if (float.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out float s)) { Change(); SetEnd(s); } else Rebuild();
+                    if (TryFinite(v, out float s)) { Change(); SetEnd(s); } else Rebuild();
                 }).SetValueWithoutNotify(Num(movie.length, "0.##"));
                 Check(T("movieEndAuto", "Right after the last marker"), !movie.endSet, v => movie.endSet = !v);
                 return;
             }
             var timeField = Field(Pair(T("movieTime", "Time (s)")), "movie-field--short", v =>
             {
-                if (!float.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out float t)) return;
+                if (!TryFinite(v, out float t)) return;
                 t = Mathf.Clamp(Mathf.Round(t / Snap) * Snap, 0f, MovieTimeline.MaxLength);   // (on a frame)
                 Change();
                 SetTime(selected, t);
@@ -519,12 +536,12 @@ namespace GoF2Remake.UI
                 float slowest = SpeedsOf(speedKey) == movie.speeds ? MovieTimeline.MinSpeed : 0f;
                 Field(Pair(T("movieSpeed", "Speed (x)")), "movie-field--short", v =>
                 {
-                    if (float.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out float s)) { Change(); speedKey.speed = Mathf.Clamp(s, slowest, MovieTimeline.MaxSpeed); }
+                    if (TryFinite(v, out float s)) { Change(); speedKey.speed = Mathf.Clamp(s, slowest, MovieTimeline.MaxSpeed); }
                     Rebuild();
                 }).SetValueWithoutNotify(Num(speedKey.speed, "0.##"));
                 Field(Pair(T("movieRamp", "Ramp (s)")), "movie-field--short", v =>
                 {
-                    if (float.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out float s)) { Change(); speedKey.ramp = Mathf.Clamp(s, 0f, MovieTimeline.MaxRamp); }
+                    if (TryFinite(v, out float s)) { Change(); speedKey.ramp = Mathf.Clamp(s, 0f, MovieTimeline.MaxRamp); }
                     Rebuild();
                 }).SetValueWithoutNotify(Num(speedKey.ramp, "0.##"));
                 PickTween(speedKey.tween, i => speedKey.tween = i);
@@ -533,7 +550,7 @@ namespace GoF2Remake.UI
             {
                 void Angle(string label, int axis) => Field(Pair(label), "movie-field--short", v =>
                 {
-                    if (float.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out float a)) { Change(); turnKey.turn[axis] = Mathf.Clamp(a, -3600f, 3600f); }
+                    if (TryFinite(v, out float a)) { Change(); turnKey.turn[axis] = Mathf.Clamp(a, -3600f, 3600f); }
                     Rebuild();
                 }).SetValueWithoutNotify(Num(turnKey.turn[axis], "0.#"));
                 Angle(T("movieTurnPitch", "Nose up (°)"), 0);
@@ -547,7 +564,7 @@ namespace GoF2Remake.UI
                 if (effectKey.blend) PickTween(effectKey.tween, i => effectKey.tween = i);
                 Field(Pair(T("movieShake", "Camera shake (0-1)")), "movie-field--short", v =>
                 {
-                    if (float.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out float s)) { Change(); MovieEffects.SetShake(effectKey, s); }
+                    if (TryFinite(v, out float s)) { Change(); MovieEffects.SetShake(effectKey, s); }
                     Rebuild();
                 }).SetValueWithoutNotify(Num(MovieEffects.ShakeOf(effectKey), "0.##"));
                 Btn(inspector, T("movieEffectTake", "TAKE THE LOOK NOW"), () => { Change(); MovieEffects.Capture(effectKey); Rebuild(); });
@@ -581,7 +598,7 @@ namespace GoF2Remake.UI
                 {
                     var fov = Field(Pair(T("movieFov", "Field of view")), "movie-field--short", v =>
                     {
-                        if (float.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out float f)) { Change(); key.fov = Mathf.Clamp(f, PhotoSettings.MinFov, PhotoSettings.MaxFov); }
+                        if (TryFinite(v, out float f)) { Change(); key.fov = Mathf.Clamp(f, PhotoSettings.MinFov, PhotoSettings.MaxFov); }
                         Rebuild();
                     });
                     fov.SetValueWithoutNotify(Num(key.fov, "0.#"));

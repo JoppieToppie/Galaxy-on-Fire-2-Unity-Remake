@@ -275,8 +275,8 @@ namespace GoF2Remake.World
         void UpdateWaves(float dtMs)
         {
             waveMs += dtMs;
-            if (waveMs <= WaveMs) return;
-            waveMs = 0f;
+            if (waveMs < WaveMs) return;
+            waveMs -= WaveMs;
             var player = level.Player.transform.position;
             foreach (var s in specters)
             {

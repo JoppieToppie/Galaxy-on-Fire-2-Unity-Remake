@@ -36,7 +36,27 @@ namespace GoF2Remake.Flight
 
         public static void Calibrate()
         {
+            var sensor = Accelerometer.current;
+            if (sensor == null) return;
+            bool ready = sensor.enabled;
             var v = Read();
+            InputSystem.onAfterUpdate -= Retry;
+            if (ready && v.sqrMagnitude >= 1e-6f) Store(v);
+            else InputSystem.onAfterUpdate += Retry;
+        }
+
+        static void Retry()
+        {
+            var sensor = Accelerometer.current;
+            if (sensor == null || !sensor.enabled) { InputSystem.onAfterUpdate -= Retry; return; }
+            var v = Read();
+            if (!(v.sqrMagnitude >= 1e-6f)) return;
+            InputSystem.onAfterUpdate -= Retry;
+            Store(v);
+        }
+
+        static void Store(Vector3 v)
+        {
             Settings.TiltCalX = v.z > 0f ? 2f - Mathf.Min(v.x, 1f) : v.x;
             Settings.TiltCalZ = v.z;
             Settings.TiltCalibrated = true;

@@ -42,6 +42,7 @@ namespace GoF2Remake.EditorTools
         /// <summary>How long each size is left to settle before its screenshot.</summary>
         public static double SettleSeconds = 1.5;
 
+        static bool active;
         public static string Status { get; private set; } = "idle";
         public static string Folder { get; private set; }
 
@@ -59,15 +60,19 @@ namespace GoF2Remake.EditorTools
         public static void Run(string tag, Shot[] shots = null)
         {
             if (!EditorApplication.isPlaying) { Status = "error: Play mode only"; Debug.LogWarning("UiShots: Play mode only."); return; }
-            if (queue.Count > 0) { Status = "error: busy"; return; }
+            if (active) { Debug.LogWarning("UiShots: busy"); return; }
+            var list = shots ?? Standard;
+            if (list.Length == 0) { Status = "error: no shots"; return; }
             Folder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs", "UiShots", tag));
             Directory.CreateDirectory(Folder);
             foreach (var f in Directory.GetFiles(Folder, "*.png")) File.Delete(f);
             PlayModeWindow.GetRenderingResolution(out oldW, out oldH);
             oldDevice = PlayerPrefs.GetInt("debug_ui_device", 0);
-            foreach (var s in shots ?? Standard) queue.Enqueue(s);
+            active = true;
+            foreach (var s in list) queue.Enqueue(s);
             Status = "running";
-            Next();
+            try { Next(); }
+            catch { Finish("error: failed to start"); throw; }
             EditorApplication.update -= Tick;
             EditorApplication.update += Tick;
         }
@@ -102,6 +107,7 @@ namespace GoF2Remake.EditorTools
         static void Finish(string status)
         {
             EditorApplication.update -= Tick;
+            active = false;
             queue.Clear();
             PlayerPrefs.SetInt("debug_ui_device", oldDevice);
             if (oldW > 0 && oldH > 0) PlayModeWindow.SetCustomRenderingResolution(oldW, oldH, "UiShot");

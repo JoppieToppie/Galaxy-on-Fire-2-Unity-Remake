@@ -72,8 +72,13 @@ namespace GoF2Remake.Tests
         [Test]
         public void SomeKnownNamesAreNotEmpty()
         {
-            foreach (int i in new[] { 0, 85, 122, 179, 232 }) Assert.IsFalse(string.IsNullOrEmpty(GameNames.Item(i)), "item " + i);
-            foreach (int s in new[] { 0, 10, 14, 63 }) Assert.IsFalse(string.IsNullOrEmpty(GameNames.Ship(s)), "ship " + s);
+            void Check(string name, string label)
+            {
+                Assert.IsFalse(string.IsNullOrEmpty(name), label);
+                Assert.IsFalse(name.StartsWith("#"), label);
+            }
+            foreach (int i in new[] { 0, 85, 122, 179, 232 }) Check(GameNames.Item(i), "item " + i);
+            foreach (int s in new[] { 0, 10, 14, 63 }) Check(GameNames.Ship(s), "ship " + s);
         }
 
         [TestCase(0, "0$")]
@@ -102,10 +107,10 @@ namespace GoF2Remake.Tests
         public void NoRawNameBlockReadsOutsideGameNames()
         {
             string root = Path.Combine(UnityEngine.Application.dataPath, "Scripts");
-            var raw = new Regex(@"Localization\.Get\(\s*(?:(?:1274|1041|913|977)\s*\+|[A-Za-z_][\w.\[\]]*\s*\+\s*(?:1274|1041|913|977)\b)");
+            var raw = new Regex(@"Localization\.Get\s*\(\s*(?:(?:1274|1041|913|977)\s*\+|[A-Za-z_][\w.\[\]]*\s*\+\s*(?:1274|1041|913|977)\b)");
             var offenders = Directory.GetFiles(root, "*.cs", SearchOption.AllDirectories)
                 .Where(f => !f.Replace('\\', '/').Contains("/Tests/") && Path.GetFileName(f) != "GameNames.cs")
-                .Where(f => raw.IsMatch(File.ReadAllText(f)))
+                .Where(f => raw.IsMatch(Regex.Replace(File.ReadAllText(f), @"//[^\n]*", "")))
                 .Select(Path.GetFileName).ToList();
             CollectionAssert.IsEmpty(offenders, "use GameNames.Item / ItemDescription / Ship / ShipDescription");
         }

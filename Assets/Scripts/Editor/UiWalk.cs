@@ -39,6 +39,7 @@ namespace GoF2Remake.EditorTools
             log.Append("start: ").AppendLine(Focused());
             Status = "running";
             wait = 3;
+            current = null;
             down = false;
             EditorApplication.update -= Tick;
             EditorApplication.update += Tick;

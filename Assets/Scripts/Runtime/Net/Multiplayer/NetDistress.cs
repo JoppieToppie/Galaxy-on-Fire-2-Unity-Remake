@@ -33,7 +33,8 @@ namespace GoF2Remake.Multiplayer
         static int helpStation = int.MinValue;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { Active = false; helping = ulong.MaxValue; helpStation = int.MinValue; }
+        static void ResetStatics() { Active = false; ClearTrip(); }
+        internal static void ClearTrip() { helping = ulong.MaxValue; helpStation = int.MinValue; }
 
         /// <summary>The squad window / "/sos": call for help (or end the call). A message for the player, null = none.</summary>
         public static string Toggle()
@@ -59,6 +60,7 @@ namespace GoF2Remake.Multiplayer
         /// <summary>NetPlayer (the owner, every frame): the call ends on docking, leaving space or after MaxSeconds.</summary>
         public static void Tick(NetPlayer me)
         {
+            if (Session.ProgrammedStation != helpStation && Session.StationIndex != helpStation) ClearTrip();
             if (!Active) return;
             if (me == null || !me.InSpace && me.Where != NetPlayer.Place.None || Time.unscaledTime - since > MaxSeconds || NetSquad.LocalSquad == 0) Cancel(true);
         }
@@ -113,7 +115,7 @@ namespace GoF2Remake.Multiplayer
         public static bool ArrivalNear(int station, out Vector3 position, out Quaternion rotation)
         {
             position = default; rotation = Quaternion.identity;
-            if (station != helpStation || helping == ulong.MaxValue) return false;
+            if (station != helpStation || helping == ulong.MaxValue) return false;   // May still be travelling via a gate.
             var caller = NetSquad.Find(helping);
             helping = ulong.MaxValue;
             helpStation = int.MinValue;

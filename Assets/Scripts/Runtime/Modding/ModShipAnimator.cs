@@ -43,7 +43,7 @@ namespace GoF2Remake.Modding
         public string[] drift = new string[3], travel = new string[3], braking = new string[3];   // start, loop, end
         public string[] weapons = new string[3], dodgeLeft = new string[3], dodgeRight = new string[3];
         public string steerLeft, steerRight, thrust, brake, bankLeft, bankRight, driftDodgeLeft, driftDodgeRight;
-        bool drifting, travelling, armed, brakingOn;
+        bool drifting, travelling, armed, brakingOn, waitingForLoop;
         float wSteerL, wSteerR, wThrust, wBrake, armedUntil;
 
         /// <summary>Adds the animator to a built ship 'root' when its entry names animations; null when it names none or the
@@ -62,7 +62,7 @@ namespace GoF2Remake.Modding
             a.steerLeft = Pose(anim, spec.steerLeft); a.steerRight = Pose(anim, spec.steerRight);
             a.thrust = Pose(anim, spec.thrust); a.brake = Pose(anim, spec.brake);
             a.bankLeft = Pose(anim, spec.bankLeft); a.bankRight = Pose(anim, spec.bankRight);
-            a.weapons = Layered(State(anim, spec.weapons), anim, 1);
+            a.weapons = Layered(State(anim, spec.weapons, true), anim, 1);
             a.dodgeLeft = Layered(State(anim, spec.dodgeLeft), anim, 3); a.dodgeRight = Layered(State(anim, spec.dodgeRight), anim, 3);
             a.driftDodgeLeft = Layered(new[] { Has(anim, spec.driftDodgeLeft) }, anim, 3)[0];
             a.driftDodgeRight = Layered(new[] { Has(anim, spec.driftDodgeRight) }, anim, 3)[0];
@@ -74,12 +74,12 @@ namespace GoF2Remake.Modding
 
         static string Has(Animation anim, string clip) => !string.IsNullOrEmpty(clip) && anim[clip] != null ? clip : null;
 
-        static string[] State(Animation anim, ShipStateAnimation s)
+        static string[] State(Animation anim, ShipStateAnimation s, bool weapons = false)
         {
             var n = new[] { Has(anim, s?.start), Has(anim, s?.loop), Has(anim, s?.end) };
-            if (n[0] != null) anim[n[0]].wrapMode = WrapMode.ClampForever;
+            if (n[0] != null) anim[n[0]].wrapMode = n[1] == null ? WrapMode.ClampForever : WrapMode.Once;
             if (n[1] != null) anim[n[1]].wrapMode = WrapMode.Loop;
-            if (n[2] != null) anim[n[2]].wrapMode = WrapMode.ClampForever;
+            if (n[2] != null) anim[n[2]].wrapMode = weapons ? WrapMode.ClampForever : WrapMode.Once;
             return n;
         }
 
@@ -136,15 +136,30 @@ namespace GoF2Remake.Modding
             if (anim == null || weapons[1] == null && weapons[0] == null) return;
             if (firing) armedUntil = now + WeaponsHoldSeconds;
             bool on = now < armedUntil;
-            if (on == armed) return;
-            armed = on;
             var s = weapons;
+            if (on == armed)
+            {
+                // Use the named state so the fade below also stops the loop. Queued clips are duplicates.
+                if (waitingForLoop && !anim.IsPlaying(s[0]))
+                {
+                    waitingForLoop = false;
+                    anim.CrossFade(s[1], Fade);
+                }
+                return;
+            }
+            armed = on;
+            waitingForLoop = on && s[0] != null && s[1] != null;
             if (on)
             {
-                if (s[0] != null) { anim.CrossFade(s[0], Fade); if (s[1] != null) anim.CrossFadeQueued(s[1], Fade, QueueMode.CompleteOthers); }
+                if (s[0] != null) anim.CrossFade(s[0], Fade);
                 else anim.CrossFade(s[1], Fade);
             }
             else if (s[2] != null) anim.CrossFade(s[2], Fade);   // (ClampForever: it holds the doors shut)
+            else
+            {
+                if (s[1] != null) anim.Blend(s[1], 0f, Fade);
+                if (s[0] != null) anim.Blend(s[0], 0f, Fade);
+            }
         }
 
         /// <summary>Chorus flight's dash began: -1 left, +1 right; out of a drift its own clip.</summary>

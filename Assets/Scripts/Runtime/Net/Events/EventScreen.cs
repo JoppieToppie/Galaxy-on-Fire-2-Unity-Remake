@@ -65,6 +65,7 @@ namespace GoF2Remake.Events
         readonly List<Button> answerButtons = new List<Button>();
         int questionId;
         float questionEnd = -1f, questionGone = -1f;
+        float questionVisibleAt = -1f, questionSeconds;
         string[] pendingQuestion;
         VisualElement cardBox, cardPortrait;
         Label cardHeader, cardTitle, cardBy, cardDetails;
@@ -102,7 +103,9 @@ namespace GoF2Remake.Events
         }
 
         /// <summary>An event's question is waiting for this player's answer: their other input rests meanwhile.</summary>
-        public static bool QuestionOpen => instance != null && ((instance.questionId != 0 && EventHost.ScreensActive) || instance.motdOpen);
+        bool DialogueInFront => dialogs.Count > 0 || (UiHooks.LatestDialogue != null && UiHooks.LatestDialogue.IsOpen);
+
+        public static bool QuestionOpen => instance != null && ((instance.questionId != 0 && EventHost.ScreensActive && !instance.DialogueInFront) || instance.motdOpen);
 
         /// <summary>The server's message of the day is showing (QuestionOpen includes it: the other input rests).</summary>
         public static bool MotdOpen => instance != null && instance.motdOpen;
@@ -151,7 +154,14 @@ namespace GoF2Remake.Events
         public static void QueueDialog(List<DialogueLine> pages, System.Action closed = null, bool lasting = false)
         {
             if (pages == null || pages.Count == 0 || Get() == null) { closed?.Invoke(); return; }
+            if (lasting && closed != null)
+            {
+                int game = gameNumber;
+                var callback = closed;
+                closed = () => { if (game == gameNumber) callback(); };
+            }
             if (dialogs.Count < 10) dialogs.Enqueue((pages, closed, lasting));
+            else closed?.Invoke();
         }
 
         /// <summary>The reward box (Layout::showMissionRewardMessage): 'title' (null = 216 "Mission accomplished!"), "+ credits"
@@ -174,6 +184,7 @@ namespace GoF2Remake.Events
 
         static EventScreen Get()
         {
+            if (!Application.isPlaying) return null;
             if (instance != null) return instance;
             var assets = StarMapAssets.Load();
             if (assets == null || assets.panelSettings == null) return null;
@@ -224,16 +235,32 @@ namespace GoF2Remake.Events
             s.pending = true;
         }
 
+        static int gameNumber;
+        internal static void ResetGameDialogs()
+        {
+            gameNumber++;   // A dialog already on screen can close after the game changes.
+            dialogs.Clear();
+        }
+
         public static void Clear()
         {
+            dialogs.Clear();
             if (instance == null) return;
+            instance.voiceWait = -1f;
+            instance.pendingReward = null;
             instance.titleEnd = instance.timerEnd = -1f;
             instance.pending = true;
             instance.scoreText = "";
             instance.scorePending = true;
             instance.musicTrack = -1;
             instance.questionId = 0;
-            instance.cardStart = -1f;
+            instance.cardStart = instance.rewardStart = instance.questionGone = -1f;
+            instance.pendingCard = null;
+            instance.pendingQuestion = null;
+            instance.pendingMotd = null;
+            instance.motdOpen = false;
+            instance.motdClosed = null;
+            if (instance.motdBox != null) instance.motdBox.style.display = DisplayStyle.None;
         }
 
         /// <summary>An event's question: "id US seconds US speaker US question US answer US answer..." (the speaker: "" or
@@ -246,8 +273,10 @@ namespace GoF2Remake.Events
             if (f.Length < 6 || !int.TryParse(f[0], out int id)) return;
             s.pendingQuestion = f;
             s.questionId = id;
+            s.questionVisibleAt = -1f;
             float.TryParse(f[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float seconds);
-            s.questionEnd = seconds > 0f ? EventHost.Now + seconds : float.PositiveInfinity;   // the server's deadline's clock
+            s.questionSeconds = seconds;
+            s.questionEnd = float.PositiveInfinity;
             s.questionGone = -1f;
             PlaySound((int)EventSound.Message);
         }
@@ -262,7 +291,7 @@ namespace GoF2Remake.Events
 
         void Answer(int choice)
         {
-            if (questionId == 0) return;
+            if (motdOpen || pendingMotd.HasValue || questionId == 0 || questionVisibleAt < 0f || Time.unscaledTime - questionVisibleAt < 0.25f) return;
             EventHost.Answer(questionId, choice);
             questionId = 0;
             questionGone = Time.unscaledTime + (choice > 0 ? 1f : 0f);   // the picked answer shows for a second
@@ -493,9 +522,22 @@ namespace GoF2Remake.Events
             questionRow.style.position = Position.Absolute;
             questionRow.style.left = questionRow.style.right = 0;
             questionRow.style.bottom = 110;
+            questionRow.style.top = 0;
+            questionRow.style.justifyContent = Justify.FlexEnd;
             questionRow.style.alignItems = Align.Center;
             root.Add(questionRow);
-            questionBox = new VisualElement { pickingMode = PickingMode.Position };
+            var questionScroll = new ScrollView(ScrollViewMode.Vertical) { pickingMode = PickingMode.Position };
+            questionBox = questionScroll;
+            questionScroll.contentContainer.style.flexShrink = 0;
+            // An auto-height ScrollView collapses its viewport. Size it from the natural content, capped by the screen.
+            void SizeQuestion()
+            {
+                float content = questionScroll.contentContainer.layout.height, available = questionRow.contentRect.height;
+                if (content > 0 && available > 0) questionScroll.style.height = Mathf.Min(content + 4, available);
+            }
+            questionScroll.contentContainer.RegisterCallback<GeometryChangedEvent>(_ => SizeQuestion());
+            questionRow.RegisterCallback<GeometryChangedEvent>(_ => SizeQuestion());
+            questionBox.style.maxHeight = Length.Percent(100);
             var q = questionBox.style;
             q.width = 1100;
             q.maxWidth = Length.Percent(92);
@@ -508,6 +550,7 @@ namespace GoF2Remake.Events
             var header = new VisualElement { pickingMode = PickingMode.Ignore };
             var h = header.style;
             h.flexDirection = FlexDirection.Row;
+            h.flexShrink = 0;
             h.alignItems = Align.Center;
             h.paddingTop = 12; h.paddingRight = 18; h.paddingBottom = 10; h.paddingLeft = 20;
             h.backgroundColor = new Color(62f / 255f, 200f / 255f, 1f, 0.08f);
@@ -523,6 +566,7 @@ namespace GoF2Remake.Events
             questionSpeaker = new VisualElement { pickingMode = PickingMode.Ignore };
             var body = questionSpeaker.style;
             body.flexDirection = FlexDirection.Row;
+            body.flexShrink = 0;
             body.paddingTop = 16; body.paddingRight = 20; body.paddingLeft = 16;
             questionBox.Add(questionSpeaker);
             questionPortrait = new VisualElement { pickingMode = PickingMode.Ignore };
@@ -539,6 +583,7 @@ namespace GoF2Remake.Events
             questionText.style.flexGrow = 1;
             answerRow = new VisualElement { pickingMode = PickingMode.Position };
             var c = answerRow.style;
+            c.flexShrink = 0;
             c.paddingTop = 12; c.paddingRight = 20; c.paddingBottom = 16; c.paddingLeft = 196;
             questionBox.Add(answerRow);
             questionBox.style.display = DisplayStyle.None;
@@ -657,13 +702,13 @@ namespace GoF2Remake.Events
             questionName.text = Localization.Extra("mpAskTitle", "Question").UiCaps();
             if (!on) return;
             SpeakerSpec.TryParse(spec, '\u001e', out var who);
+            who = who.ResolveLocalReader();
             int id = who.id;
-            string name = f[1].Replace("%player%", me);
+            string name = EventHost.Personalize(who.name);
             if (id == SpeakerSpec.Generated) Portrait.Show(questionPortrait, who.face, false);
-            else if (id == SpeakerSpec.Character) { Portrait.ShowCharacter(questionPortrait, who.CharacterDef, false); name = who.DisplayName(me); }
+            else if (id == SpeakerSpec.Character) { Portrait.ShowCharacter(questionPortrait, who.CharacterDef, false); if (name.Length == 0) name = who.DisplayName(me); }
             else
             {
-                if (id == -2) { id = 0; name = me; }
                 if (id >= StoryTable.SpeakerCount) id = 0;
                 Portrait.ShowSpeaker(questionPortrait, id, id == 0);
                 if (name.Length == 0) name = StoryTable.SpeakerName(id);
@@ -741,15 +786,16 @@ namespace GoF2Remake.Events
             {
                 var f = pendingQuestion;
                 pendingQuestion = null;
-                string me = NetPlayer.Local != null ? NetPlayer.Local.DisplayName : "";
+                string me = EventHost.LocalName;
                 ShowSpeaker(f[2], me);
-                questionText.text = f[3].Replace("%player%", me);
+                questionText.text = EventHost.Personalize(f[3]);
+                if (questionBox is ScrollView nextQuestion) nextQuestion.scrollOffset = Vector2.zero;
                 answerRow.Clear();
                 answerButtons.Clear();
                 for (int k = 4; k < f.Length && k < 8; k++)
                 {
                     int choice = k - 3;
-                    var button = new Button(() => Answer(choice)) { text = $"{choice}.  {f[k]}" };
+                    var button = new Button(() => Answer(choice)) { text = $"{choice}.  {EventHost.Personalize(f[k])}" };
                     var bs = button.style;
                     bs.backgroundColor = Color.clear;
                     bs.borderTopWidth = bs.borderBottomWidth = bs.borderRightWidth = 0;
@@ -777,22 +823,48 @@ namespace GoF2Remake.Events
                     button.Add(glyph);
                     button.RegisterCallback<PointerEnterEvent>(_ => Highlight(button, true));
                     button.RegisterCallback<PointerLeaveEvent>(_ => Highlight(button, false));
-                    button.RegisterCallback<FocusInEvent>(_ => Highlight(button, true));
+                    button.RegisterCallback<FocusInEvent>(_ =>
+                    {
+                        Highlight(button, true);
+                        if (questionBox is ScrollView scroll) scroll.ScrollTo(button);
+                    });
                     button.RegisterCallback<FocusOutEvent>(_ => Highlight(button, false));
                     answerRow.Add(button);
                     answerButtons.Add(button);
                 }
             }
+            // A script can send dialogue and an ask in the same frame. Let the dialogue
+            // finish before the higher-sorted question takes the screen and its input.
+            if (motdOpen || pendingMotd.HasValue || DialogueInFront)
+            {
+                questionBox.style.display = DisplayStyle.None;
+                questionVisibleAt = -1f;
+                return;
+            }
             bool open = questionId != 0 && EventHost.ScreensActive;
             bool lingering = !open && questionGone >= 0f && now < questionGone;
             questionBox.style.display = open || lingering ? DisplayStyle.Flex : DisplayStyle.None;
-            if (!open) { if (!lingering) questionGone = -1f; return; }
+            if (!open) { questionVisibleAt = -1f; if (!lingering) questionGone = -1f; return; }
+            if (questionVisibleAt < 0f) questionVisibleAt = now;
+            if (questionSeconds > 0f)
+            {
+                questionEnd = EventHost.Now + questionSeconds;
+                questionSeconds = 0f;
+                EventHost.Answer(questionId, -1);
+            }
             float eventNow = EventHost.Now;
             if (eventNow >= questionEnd) { questionId = 0; return; }   // the server closes it too
             questionTimer.text = float.IsPositiveInfinity(questionEnd) ? Localization.Extra("mpAskSkip", "Esc: skip")
                 : $"{Mathf.CeilToInt(questionEnd - eventNow)} s  ·  " + Localization.Extra("mpAskSkip", "Esc: skip");
+            if (now - questionVisibleAt < 0.25f) return;
             var kb = Keyboard.current;
             var pad = Gamepad.current;
+            if (pad != null && questionBox is ScrollView scrollBox)
+            {
+                float axis = pad.rightStick.ReadValue().y;
+                if (Mathf.Abs(axis) > 0.2f)
+                    scrollBox.verticalScroller.value -= axis * 750f * Time.unscaledDeltaTime;
+            }
             for (int k = 1; k <= answerButtons.Count; k++)
             {
                 bool key = kb != null && (kb[Key.Digit1 + (k - 1)].wasPressedThisFrame || kb[Key.Numpad1 + (k - 1)].wasPressedThisFrame);

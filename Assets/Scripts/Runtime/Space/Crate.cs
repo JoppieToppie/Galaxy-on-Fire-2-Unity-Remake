@@ -48,6 +48,7 @@ namespace GoF2Remake.Flight
 
         /// <summary>Multiplayer (NetCrate): this player's beam captured it (CombatRadar, just before it is destroyed).</summary>
         [System.NonSerialized] public System.Action CapturedHere;
+        [System.NonSerialized] public System.Action<int> CollectStationSalvage;
         /// <summary>Multiplayer: dropped by a freelance mission's ship or junk: only the mission's team can take it (NetCrate).</summary>
         [System.NonSerialized] public bool missionLoot;
         /// <summary>Multiplayer (NetCrate): another player's tractor beam has it; the radar leaves it alone.</summary>
@@ -55,7 +56,13 @@ namespace GoF2Remake.Flight
         /// <summary>Multiplayer: pulled in, but the host hasn't confirmed this player's claim yet: it waits at the ship.</summary>
         [System.NonSerialized] public bool captureBlocked;
         /// <summary>Multiplayer: the local tractor beam started pulling it (the claim goes to the host).</summary>
-        [System.NonSerialized] public System.Action PullStarted;
+        [System.NonSerialized] public System.Action PullStarted, PullCancelled;
+
+        public void CancelPull()
+        {
+            pulled = false;
+            PullCancelled?.Invoke();
+        }
         /// <summary>A mirror of another game's crate (NetCrate): it neither drifts nor expires by itself.</summary>
         [System.NonSerialized] public bool remote;
         /// <summary>Remake: stays until emptied, no 60 s expiry (an orbit's wreck field, a stash: World.WreckField).</summary>
@@ -72,6 +79,7 @@ namespace GoF2Remake.Flight
             var back = -ship.forward;
             var crate = Spawn(ship.position + back * 30f, new[] { new ItemStack(item, amount) }, race, LookContainer);
             crate.jettisoned = true;
+            Career.StoreCost(crate.loot[0], amount);
             crate.Launch(back, 1f);
             return crate;
         }
@@ -103,7 +111,10 @@ namespace GoF2Remake.Flight
             if (look == LookContainer && Modding.ModCrates.Instantiate(model, race, at, rotation) is GameObject own) return own;
             var assets = CombatAssets.Load();
             var prefab = assets != null ? assets.CrateModel(look, race) : null;
-            return prefab != null ? Instantiate(prefab, at, rotation) : new GameObject();
+            if (prefab != null) return Instantiate(prefab, at, rotation);
+            var go = new GameObject();
+            go.transform.SetPositionAndRotation(at, rotation);
+            return go;
         }
 
         /// <summary>A fixed object's crate: the 60 s start when its wreck animation ends (state 4).</summary>
@@ -146,7 +157,9 @@ namespace GoF2Remake.Flight
                 transform.position += drift * force * frames * M;
                 force *= Mathf.Pow(0.98f, frames);
             }
-            transform.Rotate(0f, dtMs / 2f / 65536f * 360f * frames, 0f, Space.Self);
+            transform.Rotate(0f, SpinDegrees(dtMs), 0f, Space.Self);
         }
+
+        public static float SpinDegrees(float dtMs) => dtMs / 2f / 65536f * 360f;
     }
 }

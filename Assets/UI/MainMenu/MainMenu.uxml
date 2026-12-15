@@ -1,5 +1,6 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
     <ui:Style src="MainMenu.uss" />
+    <ui:Style src="../Dialogue/Dialogue.uss" />
     <ui:Style src="../GoF2InputGlyphs.uss" />
     <ui:VisualElement name="root" class="menu-root">
         <ui:VisualElement name="sideShade" class="side-shade" picking-mode="Ignore" />
@@ -10,11 +11,11 @@
             <ui:VisualElement name="mainColumn" class="main-column">
                 <ui:VisualElement name="mainButtons" class="main-buttons">
                     <ui:Button name="resumeButton" class="menu-button list-primary list-hero gof-semibold delay-1" />
-                    <ui:Button name="newGameButton" class="menu-button list-primary gof-semibold delay-2" />
+                    <ui:Button name="loadButton" class="menu-button list-primary gof-semibold delay-2" />
                     <ui:Button name="coopButton" class="menu-button list-primary gof-semibold delay-3" />
                     <ui:Button name="multiplayerButton" class="menu-button list-primary gof-semibold delay-4" />
                     <ui:VisualElement class="list-divider" picking-mode="Ignore" />
-                    <ui:Button name="loadButton" class="menu-button list-secondary gof-semibold delay-5" />
+                    <ui:Button name="newGameButton" class="menu-button list-secondary gof-semibold delay-5" />
                     <ui:Button name="optionsButton" class="menu-button list-secondary gof-semibold delay-6" />
                     <ui:Button name="extrasButton" class="menu-button list-secondary gof-semibold delay-7" />
                     <ui:Button name="debugButton" class="menu-button list-secondary gof-semibold delay-8" />
@@ -146,6 +147,14 @@
                     <ui:Label name="remakeOptionsTitle" class="panel-title gof-semibold" />
                     <ui:VisualElement class="panel-accent" />
                     <ui:ScrollView name="remakeOptionsScroll" class="remake-options-scroll">
+                        <ui:Button name="mountedAmmoCargoToggle" class="choice-button choice-button--toggle">
+                            <ui:Label name="mountedAmmoCargoLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
+                            <ui:Label name="mountedAmmoCargoDesc" class="choice-desc" picking-mode="Ignore" />
+                        </ui:Button>
+                        <ui:Button name="hullEmpResistanceToggle" class="choice-button choice-button--toggle">
+                            <ui:Label name="hullEmpResistanceLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
+                            <ui:Label name="hullEmpResistanceDesc" class="choice-desc" picking-mode="Ignore" />
+                        </ui:Button>
                         <ui:Button name="randomEventsToggle" class="choice-button choice-button--toggle">
                             <ui:Label name="randomEventsLabel" class="choice-title gof-semibold" picking-mode="Ignore" />
                             <ui:Label name="randomEventsDesc" class="choice-desc" picking-mode="Ignore" />
@@ -239,6 +248,7 @@
                         <ui:Button name="tabBindings" class="tab-button gof-semibold" />
                         <ui:Button name="tabCosmetics" class="tab-button gof-semibold" />
                         <ui:Button name="tabGameplay" class="tab-button gof-semibold" />
+                        <ui:Button name="tabTools" class="tab-button gof-semibold" />
                         <ui:Button name="tabAccessibility" class="tab-button gof-semibold" />
                         <ui:Button name="tabLanguage" class="tab-button gof-semibold" />
                     </ui:VisualElement>
@@ -248,6 +258,7 @@
                     <ui:ScrollView name="controlsPage" class="tab-page options-scroll" />
                     <ui:ScrollView name="bindingsPage" class="tab-page options-scroll" />
                     <ui:ScrollView name="gameplayPage" class="tab-page options-scroll" />
+                    <ui:ScrollView name="toolsPage" class="tab-page options-scroll" />
                     <ui:ScrollView name="cosmeticsPage" class="tab-page options-scroll" />
                     <ui:ScrollView name="accessibilityPage" class="tab-page options-scroll" />
                     <ui:ScrollView name="languagePage" class="tab-page options-scroll">

@@ -162,6 +162,37 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void WindDownFadesOutFromWhatItShows()
+        {
+            var full = UTool();
+            full.TryStart(1);
+            full.Update(2001f);
+            full.Update(3000f);
+            Assert.IsTrue(full.WindDown());
+            Assert.IsTrue(full.Cloaked, "it fades out, not off");
+            Assert.AreEqual(100f, full.Percentage, 1e-3f);
+            Assert.AreEqual(Cloak.Event.None, full.Update(1000f));
+            Assert.AreEqual(50f, full.Percentage, 1e-3f);
+            Assert.AreEqual(Cloak.Event.Ended, full.Update(1001f));
+            Assert.AreEqual(Cloak.Phase.Cooldown, full.State);
+
+            var fadingIn = UTool();
+            fadingIn.TryStart(1);
+            fadingIn.Update(2001f);
+            fadingIn.Update(600f);
+            float shown = fadingIn.Percentage;
+            fadingIn.WindDown();
+            Assert.AreEqual(shown, fadingIn.Percentage, 1e-3f, "no jump in the look");
+            Assert.AreEqual(Cloak.Event.Ended, fadingIn.Update(2000f * shown / 100f + 1f));
+
+            var charging = UTool();
+            charging.TryStart(1);
+            Assert.IsTrue(charging.WindDown());
+            Assert.AreEqual(Cloak.Phase.Cooldown, charging.State);
+            Assert.IsFalse(UTool().WindDown());
+        }
+
+        [Test]
         public void NothingToBreakWhenReadyOrRecharging()
         {
             var c = UTool();

@@ -40,7 +40,10 @@ namespace GoF2Remake.Modding
                 ["gameOptions"] = new JArray(GameOptions.Select(c => c.ToJson())),
                 ["npcShips"] = new JArray(NpcShips.Select(c => c.ToJson())),
                 ["campaign"] = Campaign != null ? (JToken)Campaign.ToJson() : JValue.CreateNull(),
-                ["flightRules"] = FlightRules.DeepClone(),
+                ["flightRules"] = CaptureConfiguration(ModFlight.File, FlightRules),
+                ["playerInfrastructure"] = CaptureConfiguration(ModPlayerInfrastructure.FileName, PlayerInfrastructure),
+                ["npcFactionWar"] = CaptureConfiguration(ModNpcFactionWar.File, NpcFactionWarRules),
+                ["advancedEconomy"] = CaptureConfiguration(ModAdvancedEconomy.File, AdvancedEconomyRules),
                 ["quests"] = quests,
                 ["builder"] = b,
             };
@@ -70,7 +73,11 @@ namespace GoF2Remake.Modding
             GameOptions.Clear(); GameOptions.AddRange(Objects(state, "gameOptions").Select(o => new ProjectGameOption(o)));
             NpcShips.Clear(); NpcShips.AddRange(Objects(state, "npcShips").Select(o => new ProjectNpcShip(o)));
             Campaign = state["campaign"] is JObject c ? new ProjectCampaign((JObject)c.DeepClone()) : null;
-            FlightRules = state["flightRules"] is JObject fr ? (JObject)fr.DeepClone() : new JObject();
+            FlightRules = RestoreConfiguration(ModFlight.File, state["flightRules"]);
+            PlayerInfrastructure = RestoreConfiguration(ModPlayerInfrastructure.FileName, state["playerInfrastructure"]);
+            NpcFactionWarRules = RestoreConfiguration(ModNpcFactionWar.File, state["npcFactionWar"]);
+            AdvancedEconomyRules = RestoreConfiguration(ModAdvancedEconomy.File, state["advancedEconomy"]);
+            ConfigurationRevision++;
             Quests.Clear();
             if (state["quests"] is JObject qs)
                 foreach (var prop in qs.Properties()) if (prop.Value is JObject qo) Quests.Add(new ProjectQuest(prop.Name, (JObject)qo.DeepClone()));
@@ -78,6 +85,51 @@ namespace GoF2Remake.Modding
             foreach (var k in KeptBuilderKeys) if (builder[k] != null) b[k] = builder[k].DeepClone();
             builder = b;
         }
+        // Skip Lua comments and executable tokens. Only a whole string shaped like a qualified key is a reference.
+        static string RenameLuaReferences(string text, string old, string id)
+        {
+            var result = new System.Text.StringBuilder();
+            int copied = 0;
+            for (int i = 0; i < text.Length;)
+            {
+                bool comment = text[i] == '-' && i + 1 < text.Length && text[i + 1] == '-';
+                if (comment) i += 2;
+                int start, end;
+                if (i < text.Length && text[i] == '[')
+                {
+                    int j = i + 1;
+                    while (j < text.Length && text[j] == '=') j++;
+                    if (j < text.Length && text[j] == '[')
+                    {
+                        string close = "]" + new string('=', j - i - 1) + "]";
+                        start = j + 1;
+                        end = text.IndexOf(close, start, StringComparison.Ordinal);
+                        if (end < 0) break;
+                        i = end + close.Length;
+                        if (!comment) Replace(start, end);
+                        continue;
+                    }
+                }
+                if (comment) { while (i < text.Length && text[i] != '\n' && text[i] != '\r') i++; continue; }
+                char quote = text[i++];
+                if (quote != '"' && quote != '\'') continue;
+                start = i;
+                while (i < text.Length && text[i] != quote) i += text[i] == '\\' ? 2 : 1;
+                if (i >= text.Length) break;
+                Replace(start, i++);
+            }
+            return result.Append(text, copied, text.Length - copied).ToString();
+
+            void Replace(int start, int end)
+            {
+                string value = text.Substring(start, end - start);
+                if (!value.StartsWith(old + ":", StringComparison.Ordinal) ||
+                    !System.Text.RegularExpressions.Regex.IsMatch(value.Substring(old.Length + 1), @"^[\w./-]+\z")) return;
+                result.Append(text, copied, start - copied).Append(id);
+                copied = start + old.Length;
+            }
+        }
+
         /// <summary>A content file, written once there is something in it or it was there already.</summary>
         void WriteList(string file, IEnumerable<JObject> entries)
         {
@@ -87,10 +139,58 @@ namespace GoF2Remake.Modding
         }
         void Write(string file, string text)
         {
-            string path = Path.Combine(Folder, file), tmp = path + ".tmp";
-            File.WriteAllText(tmp, text);
-            if (File.Exists(path)) File.Delete(path);
-            File.Move(tmp, path);
+            string path = Path.Combine(Folder, file);
+            byte[] bytes = new System.Text.UTF8Encoding(false).GetBytes(text);
+            if (collectingSaveFailures) QueueSaveFile(path, bytes);
+            else SafeWriteBytes(path, bytes);
+        }
+
+        public static void SafeWriteBytes(string path, byte[] bytes)
+        {
+            lock (saveLock)
+            {
+                if (File.Exists(path))
+                {
+                    try
+                    {
+                        if (new FileInfo(path).Length == bytes.LongLength && File.ReadAllBytes(path).SequenceEqual(bytes)) return;
+                    }
+                    catch (IOException) { }
+                }
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                string tmp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                try
+                {
+                    File.WriteAllBytes(tmp, bytes);
+                    RetryFileOperation(() =>
+                    {
+                        if (File.Exists(path)) File.Replace(tmp, path, null);
+                        else File.Move(tmp, path);
+                    });
+                }
+                finally
+                {
+                    try { File.Delete(tmp); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+                }
+            }
+        }
+
+        static void RetryFileOperation(Action action)
+        {
+            for (int attempt = 0; ; attempt++)
+            {
+                try { action(); return; }
+                catch (IOException) when (attempt < 3)
+                {
+                    System.Threading.Thread.Sleep(25 * (attempt + 1));
+                }
+            }
+        }
+
+        void DeleteSavedFile(string path)
+        {
+            if (collectingSaveFailures) QueueSaveFile(path, null);
+            else RetryFileOperation(() => File.Delete(path));
         }
         /// <summary>Why 'id' can't be this project's new mod id (null = it can): the mod.json rules, and no other project
         /// or installed mod (but this project's own export) may have it.</summary>
@@ -127,6 +227,8 @@ namespace GoF2Remake.Modding
             if (error != null) return null;
             if (string.Equals(id, Id, StringComparison.Ordinal)) return this;
             string old = Id;
+            var previousIds = builder["previousIds"]?.DeepClone();
+            var previousId = manifest["id"]?.DeepClone();
             try
             {
                 var prev = PreviousIds;
@@ -134,22 +236,44 @@ namespace GoF2Remake.Modding
                 prev.RemoveAll(p => string.Equals(p, id, StringComparison.OrdinalIgnoreCase));
                 builder["previousIds"] = new JArray(prev);
                 manifest["id"] = id;
-                Save();
-                // "old:..." references in the project's own files (not a longer id that only ends in it).
-                var re = new System.Text.RegularExpressions.Regex("(?<![A-Za-z0-9_-])" + System.Text.RegularExpressions.Regex.Escape(old) + ":");
-                foreach (var f in Directory.GetFiles(Folder, "*", SearchOption.AllDirectories))
+                SaveWithChanges(() =>
                 {
-                    string ext = Path.GetExtension(f).ToLowerInvariant();
-                    if (ext != ".json" && ext != ".gof2event" && ext != ".gof2netevent" && ext != ".gof2mission" && ext != ".gof2quest") continue;
-                    if (Path.GetFileName(f) == ModManifest.FileName || Path.GetFileName(f) == BuilderFile) continue;
-                    string text = File.ReadAllText(f), changed = re.Replace(text, id + ":");
-                    if (changed != text) File.WriteAllText(f, changed);
-                }
+                    var re = new System.Text.RegularExpressions.Regex("(?<![A-Za-z0-9_-])" + System.Text.RegularExpressions.Regex.Escape(old) + ":");
+                    var utf8 = new System.Text.UTF8Encoding(false);
+                    var paths = Directory.GetFiles(Folder, "*", SearchOption.AllDirectories).Select(Path.GetFullPath)
+                        .Concat(savePlan.Keys).Distinct(StringComparer.Ordinal).ToList();
+                    foreach (var f in paths)
+                    {
+                        string ext = Path.GetExtension(f).ToLowerInvariant();
+                        if (ext != ".json" && ext != ".lua" && ext != ".gof2event" && ext != ".gof2netevent" && ext != ".gof2mission" && ext != ".gof2quest") continue;
+                        if (Path.GetFileName(f) == ModManifest.FileName || Path.GetFileName(f) == BuilderFile) continue;
+                        bool queued = savePlan.TryGetValue(f, out var bytes);
+                        if (queued && bytes == null) continue;
+                        string text = queued ? utf8.GetString(bytes) : File.ReadAllText(f);
+                        string changed = ext == ".lua" ? RenameLuaReferences(text, old, id) : re.Replace(text, id + ":");
+                        if (changed != text) QueueSaveFile(f, utf8.GetBytes(changed));
+                    }
+                });
+            }
+            catch (Exception e)
+            {
+                if (previousId == null) manifest.Remove("id"); else manifest["id"] = previousId;
+                if (previousIds == null) builder.Remove("previousIds"); else builder["previousIds"] = previousIds;
+                error = e.Message;
+                return null;
+            }
+            try
+            {
                 string folder = Folder;
                 if (string.Equals(Path.GetFileName(Folder), old, StringComparison.OrdinalIgnoreCase))
                 {
                     string target = Path.Combine(Root, id);
-                    if (!Directory.Exists(target)) { Directory.Move(Folder, target); folder = target; }
+                    if (!Directory.Exists(target))
+                    {
+                        try { Directory.Move(Folder, target); folder = target; }
+                        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                        { Debug.LogWarning("Project id changed, keeping the existing folder: " + e.Message); }
+                    }
                 }
                 Debug.Log($"Mod Builder: the project \"{Name}\" is now the mod \"{id}\" (was \"{old}\")");
                 return Load(folder);

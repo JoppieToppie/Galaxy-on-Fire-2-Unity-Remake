@@ -356,16 +356,18 @@ namespace GoF2Remake.Tests
             Assert.AreEqual(10, Story.Index, "the leader's level moved the crew on: at once");
         }
 
-        [Test]
-        public void GuestTakesTheLeadersSharedFieldsAndKeepsItsWonFlag()
+        [TestCase(false)]
+        [TestCase(true)]
+        public void GuestTakesTheLeadersSharedFieldsAndKeepsItsWonFlag(bool won)
         {
-            string json = LeaderAt(116, s => { s.mission.value = 5; s.counter = 7; s.invasionStation = 33; });
+            string json = LeaderAt(116, s => { s.mission.won = false; s.mission.value = 5; s.counter = 7; s.invasionStation = 33; });
             GuestAt(116);
+            Story.Mission.won = won;
             CoopCampaign.ApplyLeader(json, db);
             Assert.AreEqual(5, Story.Mission.value);
             Assert.AreEqual(7, Session.StoryCounter);
             Assert.AreEqual(33, Session.VoidInvasionStation);
-            Assert.IsFalse(Story.Mission.won);
+            Assert.AreEqual(won, Story.Mission.won);
             Assert.IsFalse(CoopCampaign.RemoteWon);
         }
 
@@ -551,6 +553,25 @@ namespace GoF2Remake.Tests
             leader = true;
             Assert.IsTrue(CoopCampaign.FollowGuestAdvance(148, db));
             Assert.AreEqual(151, Story.Index, "the broker at Kalun Amir");
+        }
+
+        [Test]
+        public void NewBarMissionsCountOnceForTheCrewsConvoyWait()
+        {
+            LeaderAt(13);
+            leader = true;
+            CoopCampaign.LeaderTick();
+            var context = new StoryContext { docked = true, station = 79 };
+            var team = new HashSet<ulong> { 1, 2 }; // host need not be a taker; one server completion for both guests
+            GoF2Remake.Events.EventMissions.Ended(team, "audit_graph", GoF2Remake.Events.EventMissions.Outcome.Failure);
+            GoF2Remake.Events.EventMissions.Ended(team, "audit_graph", GoF2Remake.Events.EventMissions.Outcome.Stopped);
+            Assert.AreEqual(0, CoopCampaign.CrewMissions, "failed and discarded jobs do not count");
+            for (int job = 1; job <= 3; job++)
+            {
+                GoF2Remake.Events.EventMissions.Ended(team, "audit_graph", GoF2Remake.Events.EventMissions.Outcome.Success);
+                Assert.AreEqual(job, CoopCampaign.CrewMissions, "one job, not one per squad member");
+                Assert.AreEqual(job == 3, Story.IsComplete(db, context), "the convoy unlocks after the three jobs");
+            }
         }
 
         [Test]

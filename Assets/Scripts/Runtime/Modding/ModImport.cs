@@ -47,7 +47,7 @@ namespace GoF2Remake.Modding
                 Directory.CreateDirectory(folder);
                 string copy = Path.Combine(folder, "picked.tmp");
                 File.Copy(source, copy, true);
-                return new Picked { path = copy, name = Path.GetFileName(source) };
+                return new Picked { copied = true, path = copy, name = Path.GetFileName(source) };
             }
             catch (Exception e) { return new Picked { error = e.Message }; }
         }
@@ -109,7 +109,7 @@ namespace GoF2Remake.Modding
         public class Picked
         {
             public string path, name, error;
-            public bool cancelled;
+            public bool cancelled, copied;
         }
 
         /// <summary>Opens the picker; the returned poll is called until it answers (non-null): at once for the modal
@@ -180,7 +180,7 @@ namespace GoF2Remake.Modding
                     {
                         var target = await Windows.Storage.StorageFolder.GetFolderFromPathAsync(folder);
                         var copy = await file.CopyAsync(target, "picked.tmp", Windows.Storage.NameCollisionOption.ReplaceExisting);
-                        r = new Picked { path = copy.Path, name = file.Name };
+                        r = new Picked { copied = true, path = copy.Path, name = file.Name };
                     }
                 }
                 catch (Exception e) { r = new Picked { error = e.Message }; }
@@ -198,7 +198,7 @@ namespace GoF2Remake.Modding
                 {
                     int state = picker.GetStatic<int>("state");
                     if (state == 0) return null;
-                    var r = state == 1 ? new Picked { path = picker.GetStatic<string>("resultPath"), name = picker.GetStatic<string>("resultName") }
+                    var r = state == 1 ? new Picked { copied = true, path = picker.GetStatic<string>("resultPath"), name = picker.GetStatic<string>("resultName") }
                           : state == 2 ? new Picked { cancelled = true }
                           : new Picked { error = picker.GetStatic<string>("error") };
                     picker.Dispose();
@@ -214,7 +214,7 @@ namespace GoF2Remake.Modding
                 {
                     int state = GoF2FilePick_State();
                     if (state == 0) return null;
-                    return state == 1 ? new Picked { path = GoF2FilePick_Result(), name = GoF2FilePick_Name() }
+                    return state == 1 ? new Picked { copied = true, path = GoF2FilePick_Result(), name = GoF2FilePick_Name() }
                          : state == 2 ? new Picked { cancelled = true }
                          : new Picked { error = GoF2FilePick_Error() };
                 };
@@ -279,14 +279,54 @@ namespace GoF2Remake.Modding
                 // ModManifest.Read: a-z 0-9 _ -, so it is a safe file name).
                 var old = ModManager.Find(manifest.id);
                 string folder = old != null ? ModManager.FolderOf(old) : ModManager.MainFolder;
-                if (old != null && !Delete(old, out error, keepEnabled: true)) return null;
                 Directory.CreateDirectory(folder);
-                string target = Path.Combine(folder, manifest.id + ".zip");
-                for (int i = 2; File.Exists(target) || Directory.Exists(target); i++)   // another file by that name (not a mod)
-                    target = Path.Combine(folder, $"{manifest.id}_{i}.zip");
-                File.Move(picked, target);
+                string target = null;
+                string staged = Path.Combine(folder, "." + Guid.NewGuid().ToString("N") + ".tmp");
+                string backup = staged + ".old";
+                string location = old?.Source?.Location;
+                bool directory = Directory.Exists(location);
+                void MoveOld(string from, string to)
+                {
+                    if (directory) Directory.Move(from, to);
+                    else File.Move(from, to);
+                }
+                try
+                {
+                    File.Copy(picked, staged);
+                    if (location != null)
+                    {
+                        old.Release();
+                        MoveOld(location, backup);
+                    }
+                    bool published = false;
+                    try
+                    {
+                        target = Path.Combine(folder, manifest.id + ".zip");
+                        for (int i = 2; File.Exists(target) || Directory.Exists(target); i++)
+                            target = Path.Combine(folder, $"{manifest.id}_{i}.zip");
+                        File.Move(staged, target);
+                        published = true;
+                        if (!ModManager.TryScan(manifest.id, target)) throw new IOException("Could not confirm installation of " + manifest.id);
+                    }
+                    catch
+                    {
+                        if (published) File.Delete(target);
+                        if (location != null) MoveOld(backup, location);
+                        throw;
+                    }
+                }
+                catch
+                {
+                    if (old != null) ModManager.Scan();
+                    throw;
+                }
+                finally { Discard(staged); }
+                if (location != null)
+                {
+                    try { if (directory) Directory.Delete(backup, true); else File.Delete(backup); }
+                    catch (Exception ex) { Debug.LogWarning($"Mods: retained backup {backup}: {ex.Message}"); }
+                }
                 Debug.Log($"Mods: imported \"{manifest.id}\" {manifest.version} from {originalName} to {target}");
-                ModManager.Scan();
                 return target;
             }
             catch (Exception e)
@@ -318,15 +358,17 @@ namespace GoF2Remake.Modding
                 if (Directory.Exists(location)) Directory.Delete(location, true);
                 else if (File.Exists(location)) File.Delete(location);
                 Debug.Log($"Mods: deleted \"{mod.Id}\" ({location})");
+                if (!ModManager.TryScan()) { error = "Deleted, but the mods list could not be refreshed."; return false; }
                 return true;
             }
             catch (Exception e)
             {
+                ModManager.Scan();
                 error = e.Message;
                 Debug.LogWarning($"Mods: can't delete {location}: {e.Message}");
                 return false;
             }
-            finally { ModManager.Scan(); }
+
         }
     }
 }

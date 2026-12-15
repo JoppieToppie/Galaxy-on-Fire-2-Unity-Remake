@@ -325,12 +325,17 @@ namespace GoF2Remake.Data
 
         /// <summary>The HUD images: (Resources path without extension, RGBA, width, height) each; strips become numbered
         /// frames (name_00...), as HudImageBuilder writes them.</summary>
-        public static IEnumerable<(string path, byte[] rgba, int w, int h)> HudImages(Func<string, Atlas> atlas)
+        public static IEnumerable<(string path, byte[] rgba, int w, int h)> HudImages(Func<string, Atlas> atlas, Action<string> problem = null)
         {
             foreach (var im in Hud)
             {
                 var a = atlas(Stem(im.atlas));
                 if (a == null) continue;
+                if (im.x + im.w > a.Width || im.y + im.h > a.Height)
+                {
+                    problem?.Invoke($"{im.atlas}: image outside the atlas at {im.x}, {im.y}");
+                    continue;
+                }
                 int frames = Math.Max(1, im.frames), fw = im.w / frames;
                 for (int f = 0; f < frames; f++)
                 {
@@ -345,14 +350,24 @@ namespace GoF2Remake.Data
 
         /// <summary>The shop icons (ItemIconBuilder): the item's / ship's image over its type's frame, centred on a 180 x 88
         /// canvas with a clear border.</summary>
-        public static IEnumerable<(string path, byte[] rgba, int w, int h)> ItemIcons(Func<string, Atlas> atlas)
+        public static IEnumerable<(string path, byte[] rgba, int w, int h)> ItemIcons(Func<string, Atlas> atlas, Action<string> problem = null)
         {
             foreach (var ic in ItemIconTable.Icons)
             {
                 var a = atlas(ic.atlas);
                 if (a == null) continue;
+                if (ic.x + ic.w > a.Width || ic.y + ic.h > a.Height)
+                {
+                    problem?.Invoke($"{ic.atlas}: image outside the atlas at {ic.x}, {ic.y}");
+                    continue;
+                }
                 var canvas = new byte[IconW * IconH * 4];
                 var fa = ic.frameAtlas.Length > 0 ? atlas(ic.frameAtlas) : null;
+                if (fa != null && (ic.fx + ic.fw > fa.Width || ic.fy + ic.fh > fa.Height))
+                {
+                    problem?.Invoke($"{ic.frameAtlas}: frame outside the atlas");
+                    continue;
+                }
                 if (fa != null) Blend(canvas, fa, ic.fx, ic.fy, ic.fw, ic.fh);
                 Blend(canvas, a, ic.x, ic.y, ic.w, ic.h);
                 yield return ($"Resources/GoF2Icons/{ic.kind}_{ic.index:000}", canvas, IconW, IconH);
@@ -362,7 +377,7 @@ namespace GoF2Remake.Data
             {
                 if (ic.kind != "ship" || ic.frameAtlas.Length == 0) continue;
                 var fa = atlas(ic.frameAtlas);
-                if (fa == null) break;
+                if (fa == null || ic.fx + ic.fw > fa.Width || ic.fy + ic.fh > fa.Height) break;
                 var frame = new byte[IconW * IconH * 4];
                 Blend(frame, fa, ic.fx, ic.fy, ic.fw, ic.fh);
                 yield return ("Resources/GoF2Icons/frame_ship", frame, IconW, IconH);

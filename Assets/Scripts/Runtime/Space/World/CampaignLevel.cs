@@ -51,6 +51,7 @@ namespace GoF2Remake.World
         public SpaceLevel Level => level;
         public Traffic Traffic => traffic;
         MainCampaignLevels main;
+        internal int PlayerExemptRace => main?.PlayerExemptRace ?? -99;
         /// <summary>Remake co-op, a follower: the main campaign's effects it plays of the leader's level (OnLeaderFx); never
         /// ticked as a level (main is the leader's / single player's).</summary>
         MainCampaignLevels coopFx;

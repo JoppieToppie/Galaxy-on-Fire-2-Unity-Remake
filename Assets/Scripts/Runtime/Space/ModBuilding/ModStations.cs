@@ -6,7 +6,8 @@
 // far). OrbitBuilder.StationAssembly names it "modstation_NNN" (pack "mod"), AssembledObject.LoadPrefab hands the template
 // out; while it isn't built (or failed) the "looksLike" station stands in. Also its collision (Volumes) and the mods'
 // planet / sun textures, decoded in the background beside the models (ModBackdrop). Loaded like the ships, all at once in
-// the background from the main menu's start (Preload; ModLoading's loading screen waits for Ready).
+// the background from the main menu's start (Preload; ModLoading's loading screen waits for Ready). Also the star map's
+// system scenes (systems.json "mapScene", MapScene): each model once, kept whole under the holder for StarMap to copy.
 
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -26,6 +27,7 @@ namespace GoF2Remake.Modding
 
         static readonly Dictionary<int, GameObject> templates = new Dictionary<int, GameObject>();
         static readonly Dictionary<int, GameObject> lifeUnits = new Dictionary<int, GameObject>();
+        static readonly Dictionary<string, GameObject> mapScenes = new Dictionary<string, GameObject>();
         static readonly List<GLTFast.GltfImport> imports = new List<GLTFast.GltfImport>();
         static GameObject holder;
         static GLTFast.TimeBudgetPerFrameDeferAgent agent;
@@ -36,7 +38,7 @@ namespace GoF2Remake.Modding
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
-            templates.Clear(); lifeUnits.Clear(); imports.Clear(); current.Clear();
+            templates.Clear(); lifeUnits.Clear(); mapScenes.Clear(); imports.Clear(); current.Clear();
             holder = null; agent = null; loadingRevision = loadedRevision = -1; steps = stepsDone = 0; Count = Done = Backdrops = 0;
         }
 
@@ -73,6 +75,8 @@ namespace GoF2Remake.Modding
             templates.Clear();
             foreach (var t in lifeUnits.Values) if (t != null) Object.Destroy(t);
             lifeUnits.Clear();
+            foreach (var t in mapScenes.Values) if (t != null) Object.Destroy(t);
+            mapScenes.Clear();
             foreach (var i in imports) i.Dispose();
             imports.Clear();
             if (holder == null)
@@ -92,16 +96,18 @@ namespace GoF2Remake.Modding
             var models = new List<ModWorld.StationModel>(ModWorld.Models());
             var interiors = new List<ModInteriors.Def>(ModInteriors.All());
             var backdrops = new List<string>(ModWorld.BackdropTextures());
-            Count = models.Count + interiors.Count;
+            var scenes = ModWorld.MapSceneModels();
+            Count = models.Count + interiors.Count + scenes.Count;
             Backdrops = backdrops.Count;
             Done = 0;
-            steps = (models.Count + interiors.Count) * 3 + backdrops.Count;
+            steps = (models.Count + interiors.Count + scenes.Count) * 3 + backdrops.Count;
             stepsDone = 0;
             current.Clear();
             var tasks = new List<Task>();
             foreach (var m in models) tasks.Add(LoadOne(rev, m));
             foreach (var d in interiors) tasks.Add(LoadInterior(rev, d));
             foreach (var b in backdrops) tasks.Add(LoadBackdrop(rev, b));
+            foreach (var s in scenes) tasks.Add(LoadMapScene(rev, s));
             await Task.WhenAll(tasks);
             if (rev != ModManager.Revision) return;
             loadedRevision = rev;
@@ -152,6 +158,8 @@ namespace GoF2Remake.Modding
             string label = s.label ?? s.model;
             current.Add(label);
             int counted = 0;
+            GLTFast.GltfImport import = null;
+            GameObject scene = null;
             try
             {
                 var textures = new List<Task>();
@@ -160,6 +168,7 @@ namespace GoF2Remake.Modding
                 {
                     // One of the game's own models ("gof2:<name>"): a copy of its prefab instead of a file.
                     await Task.WhenAll(textures);
+                    if (rev != ModManager.Revision) return;
                     counted += 2; stepsDone += 2;
                     if (rev != ModManager.Revision || holder == null) return;
                     var asmData = GameModels.Find(Data.Database.Shared, gameModel);
@@ -175,47 +184,104 @@ namespace GoF2Remake.Modding
                 var file = Task.Run(() => s.mod.Source.ReadBytes(s.model));
                 await Task.WhenAll(textures);
                 var bytes = await file;
-                counted++; stepsDone++;
                 if (rev != ModManager.Revision) return;
-                if (bytes == null) { Warn(s.mod, $"stations.json: \"{label}\": model {s.model} not found"); return; }
-                var import = await ModGltf.Load(s.mod, bytes, agent);
-                bytes = null;
-                if (import == null) { Warn(s.mod, $"{s.model}: not a glTF model glTFast can read"); return; }
-                imports.Add(import);
                 counted++; stepsDone++;
-                if (rev != ModManager.Revision || holder == null) return;
-                var scene = new GameObject("scene");
+                if (bytes == null) { Warn(s.mod, $"stations.json: \"{label}\": model {s.model} not found"); return; }
+                import = await ModGltf.Load(s.mod, bytes, agent);
+                bytes = null;
+                if (rev != ModManager.Revision) return;
+                if (import == null) { Warn(s.mod, $"{s.model}: not a glTF model glTFast can read"); return; }
+                if (holder == null) return;
+                counted++; stepsDone++;
+                scene = new GameObject("scene");
                 scene.transform.SetParent(holder.transform, false);
-                if (!await ModGltf.InstantiateMain(import, scene.transform)) { Object.Destroy(scene); Warn(s.mod, $"{s.model}: no scene to show"); return; }
+                if (!await ModGltf.InstantiateMain(import, scene.transform)) { Warn(s.mod, $"{s.model}: no scene to show"); return; }
                 if (rev != ModManager.Revision || holder == null) return;
                 ModGltf.LoopAnimations(scene);   // its glTF node animations (a gate's turning rings, a station's moving parts) loop, as a ship's do
                 var template = Build(s, scene);
                 template.transform.SetParent(holder.transform, false);
                 templates[s.station] = template;
-                if (s.life != null) await LoadLifeUnit(s, import);
+                var accepted = import;
+                imports.Add(accepted);
+                scene = null;
+                import = null;
+                if (s.life != null) await LoadLifeUnit(rev, s, accepted);
                 Debug.Log($"Mods: {s.mod.Id}: station {s.station} \"{label}\" built from {s.model}");
             }
             catch (System.Exception e) when (rev == ModManager.Revision) { Warn(s.mod, $"{s.model}: {e.Message}"); if (!ModFileException.IsFileError(e)) Debug.LogException(e); }
             catch (System.Exception) { }   // a stale load (the mods changed meanwhile)
             finally
             {
-                if (rev == ModManager.Revision) { stepsDone += 3 - counted; Done++; }
-                current.Remove(label);
+                if (scene != null) Object.Destroy(scene);
+                import?.Dispose();
+                if (rev == ModManager.Revision) { stepsDone += 3 - counted; Done++; current.Remove(label); }
             }
         }
 
+        /// <summary>A star map system scene's model (systems.json "mapScene"): read once per mod and file, its glTF scene kept
+        /// whole (its node names are the cameras and areas StarMap looks up) under the hidden holder.</summary>
+        static async Task LoadMapScene(int rev, ModWorld.MapScene s)
+        {
+            string label = s.model;
+            current.Add(label);
+            int counted = 0;
+            GLTFast.GltfImport import = null;
+            GameObject scene = null;
+            try
+            {
+                var bytes = await Task.Run(() => s.mod.Source.ReadBytes(s.model));
+                if (rev != ModManager.Revision) return;
+                counted++; stepsDone++;
+                if (bytes == null) { Warn(s.mod, $"systems.json: mapScene model {s.model} not found"); return; }
+                import = await ModGltf.Load(s.mod, bytes, agent);
+                bytes = null;
+                if (rev != ModManager.Revision) return;
+                if (import == null) { Warn(s.mod, $"{s.model}: not a glTF model glTFast can read"); return; }
+                if (holder == null) return;
+                counted++; stepsDone++;
+                scene = new GameObject("map scene " + s.Key);
+                scene.transform.SetParent(holder.transform, false);
+                if (!await ModGltf.InstantiateMain(import, scene.transform)) { Warn(s.mod, $"{s.model}: no scene to show"); return; }
+                if (rev != ModManager.Revision || holder == null) return;
+                ModGltf.LoopAnimations(scene);
+                foreach (var r in scene.GetComponentsInChildren<Renderer>(true)) { r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false; }
+                mapScenes[s.Key] = scene;
+                imports.Add(import);
+                scene = null;
+                import = null;
+                Debug.Log($"Mods: {s.mod.Id}: map scene {s.model} built");
+            }
+            catch (System.Exception e) when (rev == ModManager.Revision) { Warn(s.mod, $"{s.model}: {e.Message}"); if (!ModFileException.IsFileError(e)) Debug.LogException(e); }
+            catch (System.Exception) { }
+            finally
+            {
+                if (scene != null) Object.Destroy(scene);
+                import?.Dispose();
+                if (rev == ModManager.Revision) { stepsDone += 3 - counted; Done++; current.Remove(label); }
+            }
+        }
+
+        /// <summary>A system's map scene model as loaded (inactive, under the holder: copy it), null while it loads or when it
+        /// failed.</summary>
+        public static GameObject MapScene(ModWorld.MapScene s) => s != null && mapScenes.TryGetValue(s.Key, out var g) ? g : null;
+
         /// <summary>Remake (2026-11-04): a station's life unit (stations.json "life", World.StationLife): its model file's scene
         /// "life.scene", dressed in the station's materials, kept beside the template.</summary>
-        static async Task LoadLifeUnit(ModWorld.StationModel s, GLTFast.GltfImport import)
+        static async Task LoadLifeUnit(int rev, ModWorld.StationModel s, GLTFast.GltfImport import)
         {
             int index = -1;
             for (int i = 0; i < import.SceneCount; i++) if (import.GetSceneName(i) == s.life.scene) index = i;
             if (index < 0) { Warn(s.mod, $"stations.json: \"{s.label ?? s.model}\": {s.model} has no scene \"{s.life.scene}\" for its life"); return; }
             var unit = new GameObject("life unit");
             unit.transform.SetParent(holder.transform, false);
-            if (!await import.InstantiateSceneAsync(unit.transform, index) || holder == null) { Object.Destroy(unit); return; }
-            DressMaterials(s, unit.GetComponentsInChildren<Renderer>(true));
-            lifeUnits[s.station] = unit;
+            try
+            {
+                if (!await import.InstantiateSceneAsync(unit.transform, index) || rev != ModManager.Revision || holder == null) return;
+                DressMaterials(s, unit.GetComponentsInChildren<Renderer>(true));
+                lifeUnits[s.station] = unit;
+                unit = null;
+            }
+            finally { if (unit != null) Object.Destroy(unit); }
         }
 
         /// <summary>The station's life unit (LoadLifeUnit) to copy, null without one.</summary>
@@ -227,6 +293,8 @@ namespace GoF2Remake.Modding
             string label = d.label;
             current.Add(label);
             int counted = 0;
+            GLTFast.GltfImport import = null;
+            GameObject scene = null;
             try
             {
                 var textures = new List<Task>();
@@ -242,6 +310,7 @@ namespace GoF2Remake.Modding
                     // One of the game's rooms ("gof2:hangar_terran"): a copy of its prefab, as the game places it (the bars
                     // turned 180 deg like StationLevel's), its markers from "markers".
                     await Task.WhenAll(textures);
+                    if (rev != ModManager.Revision) return;
                     counted += 2; stepsDone += 2;
                     if (rev != ModManager.Revision || holder == null) return;
                     var asmData = GameModels.Find(Data.Database.Shared, gameModel);
@@ -262,24 +331,29 @@ namespace GoF2Remake.Modding
                 var file = Task.Run(() => d.mod.Source.ReadBytes(d.model));
                 await Task.WhenAll(textures);
                 var bytes = await file;
-                counted++; stepsDone++;
                 if (rev != ModManager.Revision) return;
-                if (bytes == null) { Warn(d.mod, $"{ModInteriors.File}: \"{d.id}\": model {d.model} not found"); return; }
-                var import = await ModGltf.Load(d.mod, bytes, agent);
-                bytes = null;
-                if (import == null) { Warn(d.mod, $"{d.model}: not a glTF model glTFast can read"); return; }
-                imports.Add(import);
                 counted++; stepsDone++;
-                if (rev != ModManager.Revision || holder == null) return;
-                var scene = new GameObject("scene");
+                if (bytes == null) { Warn(d.mod, $"{ModInteriors.File}: \"{d.id}\": model {d.model} not found"); return; }
+                import = await ModGltf.Load(d.mod, bytes, agent);
+                bytes = null;
+                if (rev != ModManager.Revision) return;
+                if (import == null) { Warn(d.mod, $"{d.model}: not a glTF model glTFast can read"); return; }
+                if (holder == null) return;
+                counted++; stepsDone++;
+                scene = new GameObject("scene");
                 scene.transform.SetParent(holder.transform, false);
-                if (!await ModGltf.InstantiateMain(import, scene.transform)) { Object.Destroy(scene); Warn(d.mod, $"{d.model}: no scene to show"); return; }
+                if (!await ModGltf.InstantiateMain(import, scene.transform)) { Warn(d.mod, $"{d.model}: no scene to show"); return; }
+                if (rev != ModManager.Revision || holder == null) return;
+                ModGltf.LoopAnimations(scene);   // a room's glTF node animations (the GoF3 Manticore hangar's drones) loop, as a station's do
                 if (rev != ModManager.Revision || holder == null) return;
                 var room = ModInteriors.Build(d, scene);
                 if (room != null)
                 {
                     ModMaterials.PlainLit(room);   // a room: no hull reflection (the game's hangars and bars have none)
                     room.transform.SetParent(holder.transform, false);
+                    imports.Add(import);
+                    scene = null;
+                    import = null;
                     Debug.Log($"Mods: {d.mod.Id}: {(d.hangar ? "hangar" : "bar")} \"{d.id}\" built from {d.model}");
                 }
             }
@@ -287,8 +361,9 @@ namespace GoF2Remake.Modding
             catch (System.Exception) { }   // a stale load (the mods changed meanwhile)
             finally
             {
-                if (rev == ModManager.Revision) { stepsDone += 3 - counted; Done++; }
-                current.Remove(label);
+                if (scene != null) Object.Destroy(scene);
+                import?.Dispose();
+                if (rev == ModManager.Revision) { stepsDone += 3 - counted; Done++; current.Remove(label); }
             }
         }
 
@@ -366,7 +441,7 @@ namespace GoF2Remake.Modding
 
         /// <summary>The collision of a placed mod station (OrbitBuilder.AddObstacles): its "volumes" (game units around the
         /// station), else a box / sphere of the model's bounds, or none. Axis-aligned like the originals'.</summary>
-        public static List<CollisionVolume> Volumes(ModWorld.StationModel s, GameObject placed)
+        public static List<CollisionVolume> Volumes(ModWorld.StationModel s, GameObject placed, float scale = 1f)
         {
             var list = new List<CollisionVolume>();
             var pos = placed.transform.position;
@@ -374,8 +449,9 @@ namespace GoF2Remake.Modding
             {
                 foreach (var v in s.volumes)
                 {
-                    var c = pos + new Vector3(v.centre.x, v.centre.y, -v.centre.z) * M;
-                    list.Add(v.sphere ? CollisionVolume.Sphere(c, v.radius * M) : CollisionVolume.Box(c, v.half * M));
+                    float units = M * scale;
+                    var c = new Vector3(v.centre.x, v.centre.y, -v.centre.z) * units;
+                    list.Add(v.sphere ? CollisionVolume.Sphere(c, v.radius * units) : CollisionVolume.Box(c, v.half * units));
                 }
                 return list;
             }
@@ -387,8 +463,10 @@ namespace GoF2Remake.Modding
                 if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
             }
             if (!any) return list;
-            if (s.collision == "sphere") list.Add(CollisionVolume.Sphere(b.center, Mathf.Max(b.extents.x, Mathf.Max(b.extents.y, b.extents.z))));
-            else list.Add(CollisionVolume.Box(b.center, b.extents));
+            // Renderer bounds already include the placed model’s scale. Obstacles take centres relative to their owner.
+            var centre = b.center - pos;
+            if (s.collision == "sphere") list.Add(CollisionVolume.Sphere(centre, Mathf.Max(b.extents.x, Mathf.Max(b.extents.y, b.extents.z))));
+            else list.Add(CollisionVolume.Box(centre, b.extents));
             return list;
         }
     }

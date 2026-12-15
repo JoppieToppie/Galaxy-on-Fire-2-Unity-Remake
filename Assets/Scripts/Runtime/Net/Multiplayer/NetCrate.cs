@@ -28,6 +28,8 @@ namespace GoF2Remake.Multiplayer
     public sealed class NetCrate : NetworkBehaviour, World.IOrbitCrate, INetPosed
     {
         const ulong NoClaim = ulong.MaxValue;
+        const int BountyDropId = int.MinValue;
+        const float BountyDropSeconds = 60f;
 
         static readonly NetworkVariableReadPermission Read = NetworkVariableReadPermission.Everyone;
         static readonly NetworkVariableWritePermission Owner = NetworkVariableWritePermission.Owner;
@@ -42,7 +44,7 @@ namespace GoF2Remake.Multiplayer
         string dataRead;
         int race = -1, look = -1;
         string model;
-        bool fromFriend, missionCrate, missionLoot;
+        bool fromFriend, missionCrate, missionLoot, keep;
         double born;
         string lootText = "";
         Vector3 posePosition;
@@ -64,7 +66,7 @@ namespace GoF2Remake.Multiplayer
             string text = data.Value.ToString();
             if (text == dataRead) return;
             dataRead = text;
-            var parts = text.Split('|');
+            var parts = SplitData(text);
             if (parts.Length < 5) return;
             int.TryParse(parts[0], out race);
             int.TryParse(parts[1], out look);
@@ -73,18 +75,47 @@ namespace GoF2Remake.Multiplayer
             fromFriend = (flags & 1) != 0;
             missionCrate = (flags & 2) != 0;
             missionLoot = (flags & 4) != 0;
+            keep = (flags & 8) != 0;
             lootText = parts[4];
             model = parts.Length > 5 && parts[5].Length > 0 ? parts[5] : null;
+            if (crate != null && crate.remote) RefreshCopy();
+        }
+
+        void RefreshCopy()
+        {
+            crate.fromFriend = fromFriend;
+            crate.missionCrate = missionCrate;
+            crate.missionLoot = missionLoot;
+            crate.keep = keep;
+            crate.loot.Clear();
+            foreach (var stack in Decode(lootText)) crate.loot.Add(stack);
         }
 
         static double ServerNow => NetworkManager.Singleton != null ? NetworkManager.Singleton.ServerTime.Time : 0d;
 
         void WriteData()
         {
-            int flags = (crate.fromFriend ? 1 : 0) | (crate.missionCrate ? 2 : 0) | (crate.missionLoot ? 4 : 0);
+            int flags = (crate.fromFriend ? 1 : 0) | (crate.missionCrate ? 2 : 0) |
+                (crate.missionLoot ? 4 : 0) | (crate.keep ? 8 : 0);
             double madeAt = ServerNow - crate.AgeMs / 1000f;
-            string text = $"{crate.race}|{crate.look}|{flags}|{madeAt.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)}|{Encode(crate.loot)}|{crate.model}";
+            string header = $"{crate.race}|{crate.look}|{flags}|{madeAt.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)}|";
+            string text = BuildData(header, crate.loot, crate.model ?? "");
             if (data.Value.ToString() != text) data.Value = text;
+        }
+
+        internal static string[] SplitData(string text) => text.Split(new[] { '|' }, 6);
+
+        internal static string BuildData(string header, List<ItemStack> stacks, string key)
+        {
+            int budget = default(FixedString512Bytes).Capacity - Encoding.UTF8.GetByteCount(header) - 1;
+            if (Encoding.UTF8.GetByteCount(key) > budget) key = "";
+            string loot = Encode(stacks, budget - Encoding.UTF8.GetByteCount(key));
+            if (loot.Length == 0 && key.Length > 0)
+            {
+                string full = Encode(stacks, budget);
+                if (full.Length > 0) { key = ""; loot = full; }
+            }
+            return header + loot + "|" + key;
         }
 
         // ---- the pose stream (NetPoses) -------------------------------------------------------------------------------
@@ -127,6 +158,7 @@ namespace GoF2Remake.Multiplayer
             if (NetOrbit.Current == null || NetOrbit.Current.Station != station.Value) return;
             ReadData();
             crate.remote = false;
+            crate.CapturedHere = null;
             crate.AgeMs = Mathf.Max(0f, (float)(ServerNow - born) * 1000f);
             NetOrbit.Current.AdoptCrate(this, crate);
             poseSend.sent = false;
@@ -139,7 +171,17 @@ namespace GoF2Remake.Multiplayer
         {
             if (crate == null || crate.remote) return;
             crate.remote = true;
+            reported = false;
+            crate.CapturedHere = ReportCapture;
+            dataRead = null;
             NetOrbit.Current?.ForgetCrate(crate);
+        }
+
+        void ReportCapture()
+        {
+            if (reported || claimant.Value != NetworkManager.LocalClientId) return;
+            reported = true;
+            CapturedRpc();
         }
 
         float ownedSince = -1f;
@@ -166,9 +208,10 @@ namespace GoF2Remake.Multiplayer
         {
             if (crate != null) Destroy(crate.gameObject);
         }
-        int pendingStation = -1, pendingId = -1;
+        int pendingStation = -1, pendingId = -1, pendingBountyItem = -1;
 
         public int Station => station.Value;
+        internal bool IsBountyDrop => localId.Value == BountyDropId;
         /// <summary>Host: when it was spawned (NetState's sweep waits for its owner's position to arrive).</summary>
         public float SpawnedAt { get; private set; }
 
@@ -177,6 +220,16 @@ namespace GoF2Remake.Multiplayer
         {
             pendingStation = stationIndex;
             pendingId = id;
+        }
+
+        internal void InitBountyDrop(int orbit, int item, Vector3 position, Quaternion rotation)
+        {
+            Init(orbit, BountyDropId);
+            pendingBountyItem = item;
+            posePosition = position;
+            poseRotation = rotation;
+            hasPose = true;
+            smoothing.Push(position);
         }
 
         public override void OnNetworkSpawn()
@@ -188,8 +241,9 @@ namespace GoF2Remake.Multiplayer
                 station.Value = pendingStation;
                 localId.Value = pendingId;
                 SpawnedAt = Time.unscaledTime;
+                if (IsBountyDrop) data.Value = $"{Standing.Pirate}|{Crate.LookContainer}|0|0|{pendingBountyItem}:1|";
             }
-            if (!IsOwner) return;
+            if (!IsOwner || IsBountyDrop) return;
             crate = NetOrbit.Current != null && NetOrbit.Current.Station == station.Value ? NetOrbit.Current.Crate(localId.Value) : null;
             if (crate == null)
             {
@@ -201,19 +255,21 @@ namespace GoF2Remake.Multiplayer
             NetOrbit.Current.Register(this, crate);
             WriteData();
             crate.PullStarted = () => ClaimRpc();
+            crate.PullCancelled = CancelPull;
             if (crate.pulled) ClaimRpc();   // the owner's beam (an auto tractor) had it before the spawn
         }
 
         public override void OnNetworkDespawn()
         {
             NetPoses.Unregister(this);
-            if (!IsOwner && crate != null) Destroy(crate.gameObject);
+            if ((!IsOwner || IsBountyDrop) && crate != null) Destroy(crate.gameObject);
         }
 
         /// <summary>A beam started pulling it: the claim, if nobody has it yet.</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         void ClaimRpc(RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong who = rpc.Receive.SenderClientId;
             if (!NetRateLimit.Allow(who, NetRateLimit.Kind.Claim)) return;
             // Only a player flying in the crate's orbit (a claim from elsewhere would hold every crate of the session back).
@@ -225,19 +281,24 @@ namespace GoF2Remake.Multiplayer
         }
 
         /// <summary>The claimant's beam let go (or they left the orbit): anyone may take it again.</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         void ReleaseRpc(RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong who = rpc.Receive.SenderClientId;
-            if (NetRateLimit.Allow(who, NetRateLimit.Kind.Claim) && claimant.Value == who) claimant.Value = NoClaim;
+            if (claimant.Value == who) claimant.Value = NoClaim;
         }
 
         /// <summary>The claimant's capture: the owner's crate is gone (and with it everyone's).</summary>
-        [Rpc(SendTo.Server)]
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         void CapturedRpc(RpcParams rpc = default)
         {
+            if (!NetAdmission.Allowed(rpc.Receive.SenderClientId)) return;
             ulong who = rpc.Receive.SenderClientId;
-            if (NetRateLimit.Allow(who, NetRateLimit.Kind.Claim) && claimant.Value == who) RemoveRpc();
+            if (!NetRateLimit.Allow(who, NetRateLimit.Kind.Claim) || claimant.Value != who) return;
+            if (!NetGuard.InOrbit(who, station.Value)) return;
+            if (IsBountyDrop) NetworkObject.Despawn();
+            else RemoveRpc();
         }
 
         [Rpc(SendTo.Owner, InvokePermission = RpcInvokePermission.Server)]
@@ -265,18 +326,10 @@ namespace GoF2Remake.Multiplayer
             crate.race = race;
             crate.look = look;
             crate.model = model;
-            crate.fromFriend = fromFriend;
-            crate.missionCrate = missionCrate;
-            crate.missionLoot = missionLoot;
-            foreach (var s in Decode(lootText)) crate.loot.Add(s);
+            RefreshCopy();
             crate.PullStarted = () => ClaimRpc();
-            crate.CapturedHere = () =>
-            {
-                // Captured here (CombatRadar): the owner removes its crate, once.
-                if (reported || claimant.Value != NetworkManager.LocalClientId) return;
-                reported = true;
-                CapturedRpc();
-            };
+            crate.PullCancelled = CancelPull;
+            crate.CapturedHere = ReportCapture;
             smoothing.Snap();
             ApplyClaim(NetworkManager.LocalClientId);   // the claim rules from the first frame (an auto tractor grabs at once)
         }
@@ -287,7 +340,12 @@ namespace GoF2Remake.Multiplayer
             ulong me = NetworkManager.LocalClientId;
             // A claimant who left (the session or the crate's orbit: docked, jumped, dead) loses the claim.
             if (IsServer && claimant.Value != NoClaim && !NetOrbit.InOrbit(claimant.Value, station.Value)) claimant.Value = NoClaim;
-            if (IsOwner)
+            if (IsServer && IsBountyDrop && Time.unscaledTime - SpawnedAt >= BountyDropSeconds)
+            {
+                NetworkObject.Despawn();
+                return;
+            }
+            if (IsOwner && !IsBountyDrop)
             {
                 if (crate != null && crate.remote) TakeOverCopy();
                 if (crate == null || crate.remote)
@@ -324,6 +382,7 @@ namespace GoF2Remake.Multiplayer
                 if (!reported) BuildCopy();
                 return;
             }
+            ReadData();
             ApplyClaim(me);
             TrackPull(me);
             if (!crate.pulled)
@@ -341,7 +400,14 @@ namespace GoF2Remake.Multiplayer
             bool otherClaims = claimant.Value != NoClaim && claimant.Value != me;
             crate.claimedByOther = outsider || otherClaims;
             // The owner's own crate: only another player's claim holds it back (its capture needs no confirmation).
-            crate.captureBlocked = outsider || (IsOwner ? otherClaims : claimant.Value != me);
+            crate.captureBlocked = outsider || (IsOwner && !IsBountyDrop ? otherClaims : claimant.Value != me);
+        }
+
+        // Ordered on this object after ClaimRpc, even if the claim has not reached this client yet.
+        void CancelPull()
+        {
+            wasPulling = false;
+            if (IsSpawned) ReleaseRpc();
         }
 
         /// <summary>This player's beam let go of it without capturing it: the claim goes back.</summary>
@@ -352,15 +418,16 @@ namespace GoF2Remake.Multiplayer
             wasPulling = pulling;
         }
 
-        static string Encode(List<ItemStack> stacks)
+        static string Encode(List<ItemStack> stacks, int budget)
         {
             var sb = new StringBuilder();
             foreach (var s in stacks)
             {
                 if (s.amount <= 0) continue;
+                string entry = System.FormattableString.Invariant($"{s.item}:{s.amount}");
+                if (sb.Length + (sb.Length == 0 ? 0 : 1) + entry.Length > budget) break;
                 if (sb.Length > 0) sb.Append(',');
-                sb.Append(s.item).Append(':').Append(s.amount);
-                if (sb.Length > 480) break;
+                sb.Append(entry);
             }
             return sb.ToString();
         }

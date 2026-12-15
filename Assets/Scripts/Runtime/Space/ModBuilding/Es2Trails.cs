@@ -156,6 +156,7 @@ namespace GoF2Remake.Modding
                     // (spread over the frame like Niagara's interpolated spawn: this frame's oldest birth first)
                     float age = rate > 0f ? e.due / rate : 0f;
                     var p = Spawn(e, opacity, scale, colour, hangar, distance);
+                    if (age >= Mathf.Max(p.life, 1e-5f)) continue;
                     float easeAge = hangar ? 0f : 1f - Mathf.Pow(Smoothing, age * FalloffTime * (sfFall ? sf : 1f));
                     p.vel = Vector3.Lerp(p.vel, inherit, easeAge);
                     p.pos += p.vel * age;

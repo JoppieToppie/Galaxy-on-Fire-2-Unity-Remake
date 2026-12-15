@@ -59,10 +59,11 @@ namespace GoF2Remake.Multiplayer
 
         static NetworkManager manager;
         static readonly HashSet<ulong> playersSpawned = new HashSet<ulong>();
-        static bool worldEntered, transportConnected, sessionGame;
+        static bool worldEntered, transportConnected, sessionGame, directConnecting;
+        static int joinEpoch;
 
         /// <summary>A session runs (hosting, or a client connecting / connected); not while the host is closing it.</summary>
-        public static bool Active => manager != null && manager.IsListening && !closing;
+        public static bool Active => manager != null && (manager.IsListening || directConnecting) && !closing;
 
         /// <summary>The game in memory is a session's (from PrepareSession until the main menu opens after it), even once the
         /// connection is gone: SaveGame never saves it, and a level loaded after the session ended goes to the menu.</summary>
@@ -82,6 +83,7 @@ namespace GoF2Remake.Multiplayer
         static void ResetStatics()
         {
             manager = null;
+            directConnecting = false; joinEpoch++; NetDirectSecurity.Stop();
             closing = quitAfter = worldEntered = transportConnected = sessionGame = lostHandled = false;
             Dedicated = false;
             CoopSession = false;
@@ -95,7 +97,7 @@ namespace GoF2Remake.Multiplayer
         public static bool IsServer => Active && manager.IsServer;
         public static ulong LocalId => Active ? manager.LocalClientId : 0;
         /// <summary>Connected to the host (or hosting).</summary>
-        public static bool Connected => Active && (manager.IsServer || manager.IsConnectedClient);
+        public static bool Connected => Active && (manager.IsServer || (manager.IsConnectedClient && NetAdmission.ClientVerified && NetState.Instance != null && NetState.Instance.IsSpawned));
         static Database db;
         static int dbMods = -1;
         /// <summary>The game data, loaded once for the multiplayer code's look-ups (turrets, models), and again whenever the
@@ -170,8 +172,7 @@ namespace GoF2Remake.Multiplayer
         /// <summary>Trimmed, at most MaxNameLength characters, no rich-text tags (the lock plate is a rich-text Label).</summary>
         public static string Clean(string name)
         {
-            name = (name ?? "").Replace("<", "").Replace(">", "").Trim();
-            return name.Length > MaxNameLength ? name.Substring(0, MaxNameLength) : name;
+            return NetChat.Clean((name ?? "").Trim(), MaxNameLength);
         }
 
         /// <summary>A session ended while playing: the main menu opens the Multiplayer panel with a popup of Status.</summary>
@@ -192,7 +193,7 @@ namespace GoF2Remake.Multiplayer
         // ---- Unity Relay (online sessions) ------------------------------------------------------------------
 
         /// <summary>The default and the largest session (players, a host's own included; Relay takes at most 100).</summary>
-        public const int DefaultMaxPlayers = 16, MaxPlayersLimit = 100;
+        public const int DefaultMaxPlayers = 16, MaxPlayersLimit = 150;
 
         static int maxPlayers = DefaultMaxPlayers;
 
@@ -251,23 +252,44 @@ namespace GoF2Remake.Multiplayer
         {
             PrepareSession();
             hostEndReason = null;
-            if (!ParseAddress(address, out string ip, out ushort port))
+            if (!NetDirectSecurity.Parse(address, out string plain, out byte[] pin))
             {
-                Status = string.Format(Localization.Extra("mpBadAddress", "\"{0}\" is not an address (like 192.168.1.20 or 192.168.1.20:7778)."), address.Trim());
+                Status = "Copy the host’s secure address (address#fingerprint), or use a Relay join code.";
                 sessionGame = false;   // no session started
                 return false;
             }
-            var m = EnsureManager();
-            Debug.LogWarning("NetGame: joining by direct IP; this project does not configure transport encryption for direct-IP connections. Prefer Unity Relay or a trusted LAN/VPN.");
-            Transport.SetConnectionData(ip, port);
-            m.NetworkConfig.ConnectionData = Payload();
-            if (!m.StartClient())
+            if (!ParseAddress(plain, out string ip, out ushort port))
             {
-                Status = Localization.Extra("mpJoinFailed", "Could not connect.");
-                Shutdown();
+                Status = string.Format(Localization.Extra("mpBadAddress", "\"{0}\" is not an address (like 192.168.1.20 or 192.168.1.20:7778)."), plain);
+                sessionGame = false;
                 return false;
             }
-            return true;   // NetState reaching this client (EnterWorld) starts the game
+            var m = EnsureManager();
+            directConnecting = true;
+            ConnectDirect(m, ip, port, pin, ++joinEpoch);
+            return true;   // verification and the pinned DTLS handshake finish asynchronously
+        }
+
+        static async void ConnectDirect(NetworkManager m, string ip, ushort port, byte[] pin, int epoch)
+        {
+            try
+            {
+                string certificate = await NetDirectSecurity.Fetch(ip, port, pin);
+                if (epoch != joinEpoch || manager != m) return;
+                NetDirectSecurity.Client(Transport, certificate, pin);
+                Transport.SetConnectionData(ip, port);
+                m.NetworkConfig.ConnectionData = Payload();
+                directConnecting = false;
+                if (!m.StartClient()) { Status = Localization.Extra("mpJoinFailed", "Could not connect."); Shutdown(); }
+                else NetAdmission.ClientConnected(); // register and start the deadline before NGO approval arrives
+            }
+            catch (Exception ex)
+            {
+                if (epoch != joinEpoch || manager != m) return;
+                Status = ex.Message;
+                ShutdownNow();
+                sessionGame = false;
+            }
         }
 
         /// <summary>The world's state is here (the host at once, a client when NetState spawns): the seed, then the game
@@ -343,12 +365,17 @@ namespace GoF2Remake.Multiplayer
             // Leaving a server that keeps profiles: the game as it is now goes up first (queued before the disconnect).
             if (manager != null && !manager.IsServer && manager.IsConnectedClient && !closing) NetProfileClient.Upload();
             // A persistent hosted world: the host's own game straight into its profile (no network in between).
-            if (manager != null && manager.IsHost && PersistentHost && worldEntered && !closing) NetProfileClient.SaveHostNow();
+            if (manager != null && manager.IsHost && PersistentHost && worldEntered && !closing)
+            {
+                NetTrade.SettleBeforeSave(manager.LocalClientId);
+                NetProfileClient.SaveHostNow();
+            }
             NetCoop.EndHost();   // the co-op host's game saves no more
             NetAudit.Tick(true);   // the server's shop runs still open, into the log
             NetChat.Clear();
             NetSquad.Clear();
             NetFollow.Clear();
+            NetDistress.ClearTrip();
             NetGunner.Clear();
             NetLead.Clear();
             NetTradeClient.Clear();
@@ -380,6 +407,10 @@ namespace GoF2Remake.Multiplayer
         /// <summary>Closes the session at once (Shutdown, NetDelayedShutdown).</summary>
         public static void ShutdownNow()
         {
+            GoF2Remake.Events.EventRules.ResetSession();
+            directConnecting = false;
+            joinEpoch++;
+            NetDirectSecurity.Stop();
             closing = false;
             quitAfter = false;
             InLobby = false;
@@ -389,6 +420,7 @@ namespace GoF2Remake.Multiplayer
             manager.OnClientDisconnectCallback -= OnClientDisconnect;
             manager.OnClientStopped -= OnStopped;
             manager.OnServerStopped -= OnServerStopped;
+            if (manager.IsServer) NetWorld.ServerStop();
             if (manager.IsListening) manager.Shutdown();
             // A moment later: Netcode finishes its shutdown at the end of the frame (destroyed at once, its OnDestroy shut the
             // transport down a second time: "DisconnectRemoteClient should only be called on a listening server!").
@@ -429,6 +461,7 @@ namespace GoF2Remake.Multiplayer
             NetCoop.LastSessionWasCoop = false;
             CoopCampaign.Reset();   // nothing of the last co-op session's story
             NetMods.BeginClient();   // no mods until the session's arrive (NetState) or the host picks its own (BeginHost)
+            GoF2Remake.Events.EventRules.ResetSession();
             NetStock.Reset();
             NetArena.Reset();
             NetArenaClient.Reset();
@@ -455,7 +488,7 @@ namespace GoF2Remake.Multiplayer
 
         /// <summary>Betty's slots (1 primary, 1 secondary, 3 equipment): Nirai Impulse EX 1 (0), Targe Shield (50), Telta
         /// Quickscan (81), IMT Extract 1.3 (86); all saleable, the secondary slot empty.</summary>
-        static List<ItemStack> StartEquipment() => new List<ItemStack>
+        internal static List<ItemStack> StartEquipment() => new List<ItemStack>
         {
             new ItemStack(0, 1), new ItemStack(50, 1), new ItemStack(81, 1), new ItemStack(86, 1),
         };
@@ -470,6 +503,10 @@ namespace GoF2Remake.Multiplayer
             transport.MaxConnectAttempts = 10;   // a wrong address gives up after about 10 s
             transport.DisconnectTimeoutMS = 5000;   // a player whose game closed without leaving is gone after 5 s (default 30)
             manager = go.AddComponent<NetworkManager>();
+            NetAdmission.Attach(manager);
+            // A retiring manager lives another 0.25 scaled seconds (also while the menu is paused). A new host must
+            // own its spawns now, rather than inheriting that non-listening singleton during a quick rehost.
+            if (NetworkManager.Singleton != manager) manager.SetSingleton();
             go.AddComponent<NetVoice>();   // voice chat, gone with the session (a dedicated server's turns itself off)
             // No scene management: every player loads their own scenes (the shared world, see the header).
             // Connection approval: every connecting game sends its version (ConnectionData) and only the exact same one gets
@@ -582,10 +619,16 @@ namespace GoF2Remake.Multiplayer
         static void OnClientConnected(ulong clientId)
         {
             if (manager == null) return;
-            if (!manager.IsServer) { if (clientId == manager.LocalClientId) transportConnected = true; return; }
+            if (!manager.IsServer) { if (clientId == manager.LocalClientId) { transportConnected = true; NetAdmission.ClientConnected(); } return; }
             // The host is closing (its goodbye is out): a player connecting now is turned away with the reason.
             if (closing) { if (clientId != NetworkManager.ServerClientId) manager.DisconnectClient(clientId, Localization.Extra("mpHostLeft", "The host ended the session.")); return; }
-            SpawnPlayer(clientId);
+            if (clientId == NetworkManager.ServerClientId) SpawnPlayer(clientId);
+            else NetAdmission.Begin(clientId);
+        }
+
+        internal static void AdmissionComplete(ulong clientId)
+        {
+            if (manager != null && manager.IsServer && !closing && NetAdmission.Allowed(clientId)) SpawnPlayer(clientId);
         }
 
         /// <summary>Netcode stopped this session by itself (not ShutdownNow, which unsubscribes first): like a lost host.</summary>
@@ -623,6 +666,7 @@ namespace GoF2Remake.Multiplayer
         {
             if (!playersSpawned.Add(clientId)) return;
             var player = UnityEngine.Object.Instantiate(Resources.Load<GameObject>($"{PrefabFolder}/NetPlayer"));
+            player.GetComponent<NetworkObject>().CheckObjectVisibility = NetAdmission.Visible;
             player.GetComponent<NetworkObject>().SpawnAsPlayerObject(clientId, false);
         }
 
@@ -633,6 +677,7 @@ namespace GoF2Remake.Multiplayer
             {
                 // That player's ship goes at once (NGO removes a player object with its owner; this also covers a late one),
                 // and so does what they showed of their orbit (NGO destroys the objects a leaving client owns).
+                NetAdmission.Forget(clientId);
                 playersSpawned.Remove(clientId);
                 NetProfiles.OnDisconnect(clientId);   // its profile's control goes to its next device online
                 NetArena.OnDisconnect(clientId);      // out of their queue or match

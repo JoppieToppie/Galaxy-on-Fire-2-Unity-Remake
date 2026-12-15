@@ -146,10 +146,26 @@ namespace GoF2Remake.Events
 
         // ---- the shot's text ----------------------------------------------------------------------------------------
 
-        /// <summary>The words of an order: spaces between, "double quotes" keep one together.</summary>
-        internal static List<string> Words(string text)
+        sealed class Tokens : List<string>
         {
-            var list = new List<string>();
+            public readonly HashSet<int> quoted = new HashSet<int>();
+        }
+
+        internal static string ShipToken(string name) =>
+            !name.Contains("\"") && (name.Contains(" ") || Keywords.Contains(name)) ? "\"" + name + "\"" : name;
+
+        internal static bool Numbered(string display, string name)
+        {
+            if (!display.StartsWith(name + " ", StringComparison.OrdinalIgnoreCase) || display.Length <= name.Length + 1) return false;
+            for (int i = name.Length + 1; i < display.Length; i++)
+                if (display[i] < '0' || display[i] > '9') return false;
+            return true;
+        }
+
+        /// <summary>The words of an order: spaces between, "double quotes" keep one together.</summary>
+        internal static List<string> Words(string text, bool keepQuotes = false)
+        {
+            var list = new Tokens();
             if (string.IsNullOrEmpty(text)) return list;
             int i = 0;
             while (i < text.Length)
@@ -160,7 +176,8 @@ namespace GoF2Remake.Events
                 {
                     int end = text.IndexOf('"', i + 1);
                     if (end < 0) end = text.Length;
-                    list.Add(text.Substring(i + 1, end - i - 1));
+                    list.quoted.Add(list.Count);
+                    list.Add(keepQuotes ? text.Substring(i, Math.Min(text.Length, end + 1) - i) : text.Substring(i + 1, end - i - 1));
                     i = end + 1;
                     continue;
                 }
@@ -192,7 +209,7 @@ namespace GoF2Remake.Events
                 i++;
                 if (place.kind == PlaceKind.Ship)
                 {
-                    if (i >= w.Count || Keywords.Contains(w[i])) { error = "ship needs the ship's name"; return false; }
+                    if (i >= w.Count || (Keywords.Contains(w[i]) && !(w is Tokens tokens && tokens.quoted.Contains(i)))) { error = "ship needs the ship's name"; return false; }
                     place.name = w[i++];
                 }
             }
@@ -278,7 +295,7 @@ namespace GoF2Remake.Events
                             if (target != null && target.Alive && string.Equals(target.displayName, p.name, StringComparison.OrdinalIgnoreCase)) { t = target.transform; break; }
                         if (t == null)   // numbered by the spawn ("Name 1"): the first of them
                             foreach (var target in FindObjectsByType<Target>())
-                                if (target != null && target.Alive && target.displayName != null && target.displayName.StartsWith(p.name + " ", StringComparison.OrdinalIgnoreCase)) { t = target.transform; break; }
+                                if (target != null && target.Alive && target.displayName != null && Numbered(target.displayName, p.name)) { t = target.transform; break; }
                         ships[p.name] = t;
                     }
                     if (t == null) return false;
@@ -297,7 +314,7 @@ namespace GoF2Remake.Events
             {
                 if (t == null || t == except || !t.Alive || !t.gameObject.activeInHierarchy || string.IsNullOrEmpty(t.displayName)) continue;
                 if (string.Equals(t.displayName, name, StringComparison.OrdinalIgnoreCase)) return t;
-                if (first == null && t.displayName.StartsWith(name + " ", StringComparison.OrdinalIgnoreCase)) first = t;
+                if (first == null && Numbered(t.displayName, name)) first = t;
             }
             return first;
         }
@@ -418,18 +435,18 @@ namespace GoF2Remake.Events
             var level = appliedTo;
             if (shot == null || level == null || level.mainCamera == null) return;
             var cam = level.mainCamera;
+            if (!appliedShot)
+            {
+                if (!Resolve(level, shot.from, out fromAt)) return;
+                toAt = fromAt;
+                if (shot.to.HasValue && !Resolve(level, shot.to.Value, out toAt)) return;
+                appliedShot = true;
+            }
             if (!cameraOwned)
             {
                 var chase = cam.GetComponent<ChaseCamera>();
                 if (chase != null) { chase.enabled = false; chase.scriptCamera = true; }
                 cameraOwned = true;
-            }
-            if (!appliedShot)
-            {
-                Resolve(level, shot.from, out fromAt);
-                toAt = fromAt;
-                if (shot.to.HasValue) Resolve(level, shot.to.Value, out toAt);
-                appliedShot = true;
             }
             shotT = shot.seconds <= 0f ? 1f : Mathf.Min(1f, shotT + Time.deltaTime / shot.seconds);
             float e = shotT * shotT * (3f - 2f * shotT);   // eased in and out

@@ -59,7 +59,7 @@ namespace GoF2Remake.Modding
             text ??= "";
             if (File.Exists(path) && File.ReadAllText(path) == text) return false;
             Directory.CreateDirectory(Path.GetDirectoryName(path));
-            File.WriteAllText(path, text, new UTF8Encoding(false));
+            SafeWriteBytes(path, new UTF8Encoding(false).GetBytes(text));
             return true;
         }
 
@@ -116,7 +116,8 @@ namespace GoF2Remake.Modding
         public void RemoveScript(string name)
         {
             string path = ScriptPath(name);
-            try { if (path != null && File.Exists(path)) File.Delete(path); } catch (IOException) { }
+            if (path == null) throw new IOException("Invalid script path.");
+            File.Delete(path);
             PruneScriptFolders();
         }
 
@@ -124,8 +125,12 @@ namespace GoF2Remake.Modding
         void PruneScriptFolders()
         {
             if (!Directory.Exists(ScriptsDir)) return;
-            foreach (string dir in Directory.GetDirectories(ScriptsDir, "*", SearchOption.AllDirectories).OrderByDescending(d => d.Length).Append(ScriptsDir))
-                try { if (Directory.Exists(dir) && !Directory.EnumerateFileSystemEntries(dir).Any()) Directory.Delete(dir); } catch (IOException) { }
+            try
+            {
+                foreach (string dir in Directory.GetDirectories(ScriptsDir, "*", SearchOption.AllDirectories).OrderByDescending(d => d.Length).Append(ScriptsDir))
+                    if (!Directory.EnumerateFileSystemEntries(dir).Any()) Directory.Delete(dir);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }   // The script change already succeeded.
         }
     }
 }

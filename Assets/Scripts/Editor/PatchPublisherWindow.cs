@@ -74,7 +74,7 @@ namespace GoF2Remake.EditorTools
 
         [Serializable] class ReleaseList { public Release[] items; }
         [Serializable] class Release { public string tag_name; public bool draft; public Asset[] assets; }
-        [Serializable] class Asset { public string name; public string browser_download_url; }
+        [Serializable] class Asset { public long id; public string updated_at, name, browser_download_url; }
 
         /// <summary>Downloads the .patch.json files of the GitHub releases into the history (those not fetched before).
         /// Returns how many were added.</summary>
@@ -94,10 +94,14 @@ namespace GoF2Remake.EditorTools
                 if (r == null || r.draft || r.assets == null) continue;
                 foreach (var a in r.assets)
                 {
-                    if (a?.name == null || !a.name.EndsWith(".patch.json") || fetched.Contains(r.tag_name + "/" + a.name)) continue;
+                    if (a?.name == null || !a.name.EndsWith(".patch.json")) continue;
+                    string revision = $"{r.tag_name}/{a.name}/{a.id}/{a.updated_at}";
+                    if (a.id != 0 && fetched.Contains(revision)) continue;
                     string text = await http.GetStringAsync(a.browser_download_url);
-                    if (PatchPublish.AddToHistory(HistoryDir, text)) added++;
-                    fetched.Add(r.tag_name + "/" + a.name);
+                    if (!PatchPublish.AddToHistory(HistoryDir, text, r.tag_name))
+                        throw new InvalidDataException("Invalid patch history: " + a.name);
+                    added++;
+                    fetched.Add(revision);
                 }
             }
             File.WriteAllLines(fetchedList, fetched.OrderBy(s => s, StringComparer.Ordinal));
@@ -127,8 +131,8 @@ namespace GoF2Remake.EditorTools
                 {
                     status = "Fetching earlier releases' manifests from GitHub";
                     progress = 0f;
-                    try { lines.Add($"History: {await FetchHistory()} manifests fetched from GitHub"); }
-                    catch (Exception e) { lines.Add("History: GitHub not reached (" + e.Message + "), using what " + HistoryDir + " has"); }
+                    // Unverified cached offsets may refer to an asset replaced under the same tag.
+                    if (builds.Count > 0) lines.Add($"History: {await FetchHistory()} manifests fetched from GitHub");
                     foreach (var b in builds)
                     {
                         var r = PatchPublish.Run(b, HistoryDir, OutDir, tag, progress: (s, f) => { status = b.Platform + ": " + s; progress = f; });

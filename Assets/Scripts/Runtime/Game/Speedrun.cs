@@ -161,15 +161,21 @@ namespace GoF2Remake.Data
         static string PathOf(SpeedrunRoute route) => Path.Combine(Folder, route.FileName);
 
         /// <summary>The route's file, or a new one (also when the file's segments no longer match the route's).</summary>
-        public static LiveSplitRun Load(SpeedrunRoute route)
+        public static LiveSplitRun Load(SpeedrunRoute route) => Load(route, out _);
+
+        static LiveSplitRun Load(SpeedrunRoute route, out bool failed)
         {
+            failed = false;
             LiveSplitRun run = null;
             try
             {
                 string path = PathOf(route);
-                if (File.Exists(path)) run = LiveSplitRun.Parse(File.ReadAllText(path));
+                run = LiveSplitRun.Parse(File.ReadAllText(path));
+                failed = run == null;
             }
-            catch (Exception e) { Debug.LogWarning("Speedrun: can't read the runs file: " + e.Message); }
+            catch (FileNotFoundException) { }
+            catch (DirectoryNotFoundException) { }
+            catch (Exception e) { failed = true; Debug.LogWarning("Speedrun: can't read the runs file: " + e.Message); }
             if (run == null || run.segments.Count != route.segments.Count) return LiveSplitRun.NewFor(route);
             for (int i = 0; i < run.segments.Count; i++) run.segments[i].name = route.segments[i].name;
             return run;
@@ -179,15 +185,15 @@ namespace GoF2Remake.Data
         static bool Record(bool finished)
         {
             if (Route == null) return false;
-            var run = Load(Route);
+            var run = Load(Route, out bool failed);
+            if (failed) return false;
             bool pb = run.AddAttempt(Splits, finished ? Route.segments.Count : Segment, started, Now(), UsesGameTime);
             try
             {
                 Directory.CreateDirectory(Folder);
                 string path = PathOf(Route), temp = path + ".tmp";
                 File.WriteAllText(temp, run.Write(), new System.Text.UTF8Encoding(false));
-                if (File.Exists(path)) File.Delete(path);
-                File.Move(temp, path);
+                File.Move(temp, path, true);
             }
             catch (Exception e) { Debug.LogWarning("Speedrun: can't save the run: " + e.Message); }
             return pb;

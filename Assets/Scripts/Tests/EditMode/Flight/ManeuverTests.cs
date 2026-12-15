@@ -30,8 +30,8 @@ namespace GoF2Remake.Tests
             var m = new Maneuver();
             m.Start(1);
             m.Step(10f, 24f, out float slide, out float heading, out float yaw);
-            Assert.AreEqual(10f * 4f * 24f * 0.05f, slide, 1e-4f);                 // 48 units to the left
-            Assert.AreEqual(0.006283186f * 10f / OriginalFrame.Ms, heading, 1e-7f);    // nose to the right
+            Assert.AreEqual(48f * (1f - 5f / 1200f), slide, 1e-4f);
+            Assert.AreEqual(0.006283186f * 10f / OriginalFrame.Ms * (1f - 5f / 1200f), heading, 1e-7f);    // nose to the right
             Assert.AreEqual(0f, yaw, 1e-5f);                                         // sin(0)
         }
 
@@ -78,18 +78,18 @@ namespace GoF2Remake.Tests
         [Test]
         public void TotalSlideAndTurn()
         {
-            // sum over 120 frames of 10 ms: slide 48 * sum(1 - i / 120) = 48 * 60.5 = 2904 units, heading 0.006283186 per
-            // original frame (OriginalFrame.Ms) x 10 ms x 60.5
+            // The integral of the linear falloff is half the duration.
             var m = new Maneuver();
             m.Start(1);
             float slide = 0f, heading = 0f;
-            while (m.Active)
+            for (int i = 0; i < 120; i++)
             {
                 m.Step(10f, 24f, out float s, out float h, out _);
                 slide += s; heading += h;
             }
-            Assert.AreEqual(2904f, slide, 0.05f);
-            Assert.AreEqual(0.006283186f * 10f / OriginalFrame.Ms * 60.5f, heading, 1e-5f);
+            Assert.IsFalse(m.Active);
+            Assert.AreEqual(2880f, slide, 0.05f);
+            Assert.AreEqual(0.006283186f * 10f / OriginalFrame.Ms * 60f, heading, 1e-5f);
         }
 
         [Test]

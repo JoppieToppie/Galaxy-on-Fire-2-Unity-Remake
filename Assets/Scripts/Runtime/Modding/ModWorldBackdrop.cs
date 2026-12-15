@@ -62,7 +62,7 @@ namespace GoF2Remake.Modding
             if (ModJson.Get(o, "rotation") is JToken r)
             {
                 if (!(r is JArray a) || a.Count != 3) throw new ModJsonException($"{where}: skybox \"rotation\" must be [x, y, z] degrees");
-                s.rotation = new Vector3((float)a[0], (float)a[1], (float)a[2]);
+                s.rotation = new Vector3(Component(a[0], where), Component(a[1], where), Component(a[2], where));
             }
             if (ModJson.Get(o, "chorus") is JToken c) s.chorus = ParseChorusSky(mod, c, where + " skybox chorus");
             return s;
@@ -206,11 +206,11 @@ namespace GoF2Remake.Modding
                     if (check && !mod.Source.Exists(file)) throw new ModJsonException($"{where}: the planetSphere map {file} isn't in the mod");
                     spec.maps[p.Name] = file;
                 }
-            if (ModJson.Get(o, "atmosphere") is JArray a && a.Count >= 3) spec.atmosphere = new Color((float)a[0], (float)a[1], (float)a[2]);
+            if (ModJson.Get(o, "atmosphere") is JArray a && a.Count >= 3) spec.atmosphere = new Color(Component(a[0], where), Component(a[1], where), Component(a[2], where));
             if (ModJson.Get(o, "colors") is JArray cs && cs.Count >= 2 && cs[0] is JArray c1 && c1.Count >= 3 && cs[1] is JArray c2 && c2.Count >= 3)
             {
-                spec.color1 = new Vector3((float)c1[0], (float)c1[1], (float)c1[2]);
-                spec.color2 = new Vector3((float)c2[0], (float)c2[1], (float)c2[2]);
+                spec.color1 = new Vector3(Component(c1[0], where), Component(c1[1], where), Component(c1[2], where));
+                spec.color2 = new Vector3(Component(c2[0], where), Component(c2[1], where), Component(c2[2], where));
             }
             if (ModJson.Has(o, "variation")) spec.variation = Mathf.Repeat(ModJson.Float(o, "variation", 0f, StationsFile), 1f);
             if (ModJson.Get(o, "chorus") is JToken c) spec.chorus = ParseChorusPlanet(mod, c, where + " planetSphere chorus");
@@ -242,7 +242,7 @@ namespace GoF2Remake.Modding
                 {
                     if (p.Value.Type == JTokenType.Float || p.Value.Type == JTokenType.Integer) c.values[p.Name] = new[] { (float)p.Value };
                     else if (p.Value is JArray a && a.Count >= 3 && a.All(x => x.Type == JTokenType.Float || x.Type == JTokenType.Integer))
-                        c.values[p.Name] = a.Select(x => (float)x).ToArray();
+                        c.values[p.Name] = a.Select(x => Component(x, where)).ToArray();
                     else Report(mod, $"{where}: value \"{p.Name}\" is a number or [r, g, b] (ignored)");
                 }
             return c;

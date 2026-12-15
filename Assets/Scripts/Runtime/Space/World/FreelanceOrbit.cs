@@ -138,6 +138,9 @@ namespace GoF2Remake.World
         /// <summary>Multiplayer: the site field's first asteroid index (NetOrbit, NetState's destroyed lists).</summary>
         public int SiteIndexBase => site != null ? site.IndexBase : -1;
         float levelMs, missionMs, timeCheckMs;
+        bool inheritedClock;
+        ulong? sampledRunner;
+        long sampledMission;
         /// <summary>Junk removal's limit: JunkTimeMs, plus (OrbitScale) the flight the scaled orbit adds to the junk's point at
         /// the base speed (the identity at 1x and in multiplayer).</summary>
         float junkLimitMs = JunkTimeMs;
@@ -224,6 +227,8 @@ namespace GoF2Remake.World
             foreach (var p in SpaceHooks.Proxies)
             {
                 if (!p.IsSpawned || p.Station != station || !p.MissionAdoptable) continue;
+                if (sampledRunner.HasValue && p.Creator != sampledRunner.Value) continue;
+                if (mission.type == MissionType.JunkRemoval && (!p.IsJunk || !sampledRunner.HasValue)) continue;
                 var at = GamePos(p.WorldPosition);
                 int role = p.RoleFlags;
                 if (p.IsJunk)
@@ -251,6 +256,7 @@ namespace GoF2Remake.World
                     if ((role & RoleCarrier) != 0 && mission.status == 0) { spec.missionCrate = crateItem; spec.nameText = 1611; spec.name = null; }
                     if ((role & RoleRival) != 0 && PlayerRoute != null) spec.route = PlayerRoute.Clone();
                     var s = traffic.Adopt(spec, p.WorldRotation, p.HullFraction);
+                    p.RestoreShield(s);
                     s.MissionShip = true;
                     foreach (var id in p.Aggressors) s.aggressors.Add(id);
                     if ((role & RoleNoFire) != 0) s.shootingEnabled = false;
@@ -273,6 +279,7 @@ namespace GoF2Remake.World
                     var assets = CombatAssets.Load();
                     var prefab = assets != null ? assets.Crate(Standing.Pirate) : null;
                     var go = prefab != null ? Instantiate(prefab, c.WorldPosition, Random.rotation) : new GameObject("Crate");
+                    if (prefab == null) go.transform.SetPositionAndRotation(c.WorldPosition, Random.rotation);
                     go.name = "Crate";
                     var crate = go.AddComponent<Crate>();
                     crate.Setup(new List<ItemStack> { new ItemStack(crateItem, 1) }, Standing.Pirate);
@@ -333,7 +340,12 @@ namespace GoF2Remake.World
             if (GoF2Remake.World.SpaceHooks.MissionResultView == (Func<int, int, string, bool>)ShowResult) GoF2Remake.World.SpaceHooks.MissionResultView = null;
             Running = true;
             NpcTables.LevelFreelanceType = mission.type;
-            if (!AdoptOldOrbit())
+            bool adopted = AdoptOldOrbit();
+            // Only a clock sampled from this mission's runner can survive the first briefing.
+            inheritedClock = adopted && sampledRunner.HasValue && sampledMission != 0 && sampledMission == mission.netId
+                && (mission.type != MissionType.JunkRemoval || seenJunk);
+            if (!inheritedClock) missionMs = timeCheckMs = 0f;
+            if (!adopted)
             {
                 if (localPlant != null) { localPlant.Vanish(); localPlant = null; }
                 Build();
@@ -378,6 +390,14 @@ namespace GoF2Remake.World
             {
                 if (level.StartSequenceOver && FirstHere()) Promote();
                 return;
+            }
+            if (sampledRunner != runner.OwnerClientId || sampledMission != mission.netId)
+            {
+                sampledRunner = runner.OwnerClientId;
+                sampledMission = mission.netId;
+                seenJunk = seenEnemies = seenFriends = false;
+                scanMs = 0f;
+                missionMs = runner.MissionClock;
             }
             runnerScore = runner.MissionScore;
             missionMs = Mathf.Abs(missionMs + dt - runner.MissionClock) > 1000f ? runner.MissionClock : missionMs + dt;
@@ -470,6 +490,15 @@ namespace GoF2Remake.World
 
         void Build()
         {
+            if (mission.activityResponse is ActivityResponseOffer response)
+            {
+                if (!response.TracksShip)
+                {
+                    MarkRoute(level.Layout.Unplace(OrbitScale.ToGame(response.waypoint)));
+                    PlayerRoute.name = response.Title;
+                }
+                return;
+            }
             float hc = 1f + (Session.Difficulty - 0.5f);
             int d = mission.difficulty;
             float df = d / 10f;
@@ -534,6 +563,7 @@ namespace GoF2Remake.World
                 case MissionType.PirateHunting:
                 {
                     var at = HasField ? level.Layout.asteroidCentre : CreateRoute(Random.Range(2, 4)).points[0];
+                    if (mission.activityPirate != 0) break;
                     int n = (int)(((int)(df * 5f) + 2) * hc);
                     for (int i = 0; i < n; i++) Spawn(Standing.Pirate, at + Jitter(), s => s.asleep = true);
                     MarkRoute(at);
@@ -734,6 +764,11 @@ namespace GoF2Remake.World
             var prefab = kind >= 0 && assets != null && assets.junk != null && kind < assets.junk.Length ? assets.junk[kind] : null;
             if (!taken) gamePos = GoF2Remake.World.SpaceHooks.OutOfSightOf(gamePos);   // multiplayer: not where another player looks
             var go = prefab != null ? Instantiate(prefab, ToUnity(gamePos), taken ? takenRotation : Random.rotation, transform) : new GameObject("Junk");
+            if (prefab == null)
+            {
+                go.transform.SetParent(transform, false);
+                go.transform.SetPositionAndRotation(ToUnity(gamePos), taken ? takenRotation : Random.rotation);
+            }
             junkKinds.Add(Mathf.Max(0, kind));
             go.name = "Space junk";
             var t = go.AddComponent<Target>();
@@ -793,10 +828,46 @@ namespace GoF2Remake.World
             // Multiplayer: the squad plays on while this runner is dead (a result then comes without its dialog).
             bool dead = level.Health != null && level.Health.Dead;
             if (dead && !GoF2Remake.Data.NetSession.Active) return;
-            if (GoF2Remake.Data.NetSession.Active && levelMs < 15000f && LowerRunnerHere()) { Demote(); return; }
+            if (mission.activityResponse == null && GoF2Remake.Data.NetSession.Active && levelMs < 15000f && LowerRunnerHere()) { Demote(); return; }
             if (!level.StartSequenceOver) return;
+            if (mission.activityPirate != 0 && PlayerRoute == null &&
+                SpaceHooks.NpcActivityTargetPosition?.Invoke(mission.activityPirate) is Vector3 raidPosition)
+            {
+                MarkRoute(level.Layout.Unplace(OrbitScale.ToGame(raidPosition)));
+                PlayerRoute.name = Localization.Extra("npcActivityRaidWaypoint", "Pirate patrol");
+                RouteText = EncodeRoute(PlayerRoute);
+                level.Navigation?.SetRoute(PlayerRoute, true);
+            }
             // MGame::OnUpdate: dialogueEvent only once the level clock (MGame+0x48) is past 5000 ms.
             if (!briefed && !dead && levelMs > 5000f && Brief()) return;
+            if (mission.activityResponse is ActivityResponseOffer response)
+            {
+                int progress = GameHooks.ActivityResponseProgress?.Invoke(response.id) ?? -1;
+                if (progress < 0) { if (dead) Resolve(false); else Fail(); return; }
+                if (progress > 0)
+                {
+                    if (PlayerRoute != null)
+                    {
+                        SpaceHooks.Notice?.Invoke("Objective complete. Return to the destination market to finish the contract.");
+                        level.Navigation?.SetRoute(null);
+                        PlayerRoute = null;
+                    }
+                    return;
+                }
+                if (response.TracksShip && SpaceHooks.NpcActivityTargetPosition?.Invoke(response.pilotTag) is Vector3 shipPosition)
+                {
+                    Vector3 point = OrbitScale.ToGame(shipPosition);
+                    if (PlayerRoute?.Waypoint == null)
+                    {
+                        MarkRoute(point);
+                        PlayerRoute.name = response.Title;
+                        PlayerRoute.loop = true;
+                        level.Navigation?.SetRoute(PlayerRoute, true);
+                    }
+                    else PlayerRoute.points[0] = point;
+                }
+                return;
+            }
             if (Failed()) { if (dead) Resolve(false); else Fail(); return; }
             // Level+0x130: the time limit, checked every 5000 ms.
             if (mission.type == MissionType.JunkRemoval && (timeCheckMs += dt) >= 5000f)
@@ -828,11 +899,11 @@ namespace GoF2Remake.World
             int t = mission.type;
             if (t == MissionType.Courier || t == MissionType.Purchase || t == MissionType.Passenger) return false;
             int text = t == MissionType.Challenge ? 372 : t == MissionType.JunkRemoval ? 378 : t == MissionType.Recapture ? -1 : 379 + Random.Range(0, 5);
-            string body = text < 0 ? Recapture.Briefing(mission.good) : Localization.Get(text);
+            string body = mission.activityResponse?.Briefing(level.Database) ?? (text < 0 ? Recapture.Briefing(mission.good) : Localization.Get(text));
             // Remake: Ore Mining's site is far out; the briefing gives its coordinates as the waypoint.
             if (site != null)
                 body += "\n\n" + Localization.Extra("miningSiteBriefing", "The mining plant is at a remote site in this orbit. I've sent you its coordinates: follow the \"Mining site\" waypoint, mine the ore in the asteroid field around the plant and unload it there.");
-            Open(body, text, () => { if (Running) missionMs = 0f; });
+            Open(body, text, () => { if (Running && !inheritedClock) missionMs = 0f; });
             return true;
         }
 
@@ -842,6 +913,7 @@ namespace GoF2Remake.World
 
         bool Won()
         {
+            if (mission.activityPirate != 0) return GameHooks.LocalPirateDefeated?.Invoke(mission.activityPirate) == true;
             switch (mission.type)
             {
                 case MissionType.Recovery:
@@ -867,6 +939,7 @@ namespace GoF2Remake.World
 
         bool Failed()
         {
+            if (mission.activityPirate != 0 && !Settings.NpcActivityEnabled) return true;
             switch (mission.type)
             {
                 case MissionType.Recovery:

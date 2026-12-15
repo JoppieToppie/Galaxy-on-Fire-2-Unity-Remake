@@ -232,6 +232,7 @@ namespace GoF2Remake.UI
             for (int i = 2; File.Exists(target) || Pending().Contains(Path.GetFileName(target)); i++)
                 target = Path.Combine(Folder, baseName + "_" + i + ext);
             File.Copy(path, target);
+            assets.Remove(FilePrefix + target);
             try { File.Delete(path); } catch { }
             Settings.UiFont = FilePrefix + Path.GetFileName(target);
             return null;
@@ -245,6 +246,9 @@ namespace GoF2Remake.UI
             if (!key.StartsWith(FilePrefix, StringComparison.Ordinal)) return;
             string name = key.Substring(FilePrefix.Length);
             Settings.UiFont = "";
+            loadedKey = null;
+            loaded = null;
+            assets.Remove(FilePrefix + Path.Combine(Folder, name));
             try { File.Delete(Path.Combine(Folder, name)); }
             catch (Exception)
             {

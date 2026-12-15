@@ -208,8 +208,8 @@ namespace GoF2Remake.UI
                     b.Derelict = derelict;
                     BlueprintEdited();
                 }, T("mbAnyOrbit", "any orbit"));
-                string pos = derelict["position"] is JArray pa && pa.Count == 3 ? $"{(float)pa[0]:0} {(float)pa[1]:0} {(float)pa[2]:0}" : "";
-                Text(blueprintPage, T("mbDerelictAt", "At x y z (game units, /pos; empty: somewhere ahead of the station)"), pos, 40, v =>
+                string pos = derelict["position"] is JArray pa && pa.Count == 3 ? FormattableString.Invariant($"{(float)pa[0]:R} {(float)pa[1]:R} {(float)pa[2]:R}") : "";
+                Text(blueprintPage, T("mbDerelictAt", "At x y z (game units, /pos; empty: somewhere ahead of the station)"), pos, 64, v =>
                 {
                     var parts = (v ?? "").Split(new[] { ' ', ',' }, StringSplitOptions.RemoveEmptyEntries);
                     var inv = System.Globalization.CultureInfo.InvariantCulture;

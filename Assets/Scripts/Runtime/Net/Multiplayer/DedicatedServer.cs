@@ -6,7 +6,7 @@
 //                    on this machine's address); listed in the server browser (NetLobby) unless -unlisted
 //   -name "..."      the server browser's name for it
 //   -password X      players need it to join (NetGame's connection approval)
-//   -maxplayers N    the player limit (default 16, 2..100: Relay's connections, the browser, the approval)
+//   -maxplayers N    the player limit (default 16, 2..150: Relay's connections, the browser, the approval)
 //   -allowdebug      the players may use the Debug menu (cheats, items, spawns); off by default (NetGame.HostAllowsDebug)
 //   -allowmods       the session runs every mod in this game's Mods folders (NetMods); off by default
 //   -port N          the local port (default 7777); -fps N the server's frame rate (default 60)
@@ -122,10 +122,11 @@ namespace GoF2Remake.Multiplayer
         /// that. Without a converted copy (and nothing built in) the server says so and quits: false.</summary>
         static bool PrepareContent()
         {
+            bool rejected = false;
             foreach (var pack in Values("-pack"))
             {
                 var info = OriginalPacks.Read(pack);
-                if (info == null) { Debug.LogError($"Server: {pack} isn't a Galaxy on Fire 2 pack"); continue; }
+                if (info == null) { rejected = true; Debug.LogError($"Server: {pack} isn't a Galaxy on Fire 2 pack"); continue; }
                 OriginalPacks.Keep(info, OriginalPacks.Folder, move: false);
                 Debug.Log($"Server: pack {info.title ?? info.name} kept");
             }
@@ -155,7 +156,7 @@ namespace GoF2Remake.Multiplayer
                 if (job.Error != null) Debug.LogError("Server: the conversion failed: " + job.Error);
                 else Debug.Log($"Server: {job.Files} files in {job.Seconds:0} s" + (job.Problems.Count > 0 ? $", {job.Problems.Count} not read" : ""));
             }
-            if (HasFlag("-convertonly")) { Application.Quit(job != null && job.Error != null ? 1 : 0); return false; }
+            if (HasFlag("-convertonly")) { Application.Quit(rejected || job?.Error != null ? 1 : 0); return false; }
             if (OriginalSetup.Needed)
             {
                 Debug.LogError("Server: no game content. This build comes without the original game's files: start it once with " +
@@ -175,7 +176,7 @@ namespace GoF2Remake.Multiplayer
             if (!PrepareContent()) return;
             int fps = int.TryParse(Value("-fps"), out int f) ? Mathf.Clamp(f, 10, 240) : 60;
             port = ushort.TryParse(Value("-port"), out ushort p) && p >= 1024 ? p : NetGame.DefaultPort;
-            NetGame.MaxPlayers = int.TryParse(Value("-maxplayers"), out int mp) ? mp : NetGame.DefaultMaxPlayers;   // 2..100
+            NetGame.MaxPlayers = int.TryParse(Value("-maxplayers"), out int mp) ? mp : NetGame.DefaultMaxPlayers;   // 2..150
             NetGame.HostPassword = NetGame.CleanPassword(Value("-password"));
             NetGame.HostAllowsDebug = HasFlag("-allowdebug");
             NetMods.HostAllowsMods = HasFlag("-allowmods");
@@ -184,6 +185,7 @@ namespace GoF2Remake.Multiplayer
             NetGame.BannedItems = Value("-banitems") ?? "";
             NetRules.Host = NetRules.Defaults;   // the session's gameplay options: the defaults, a flag turns one the other way
             foreach (var r in NetRules.All) if (HasFlag(r.flag)) NetRules.Host = NetRules.Host.With(r.key, !NetRules.Host.Has(r.key));
+            if (HasFlag(NetRules.LegacyRandomEventsFlag)) NetRules.Host = NetRules.Host.With(NetRules.RandomEvents, false);
             int collision = SessionRules.ParseCollision(Value(NetRules.CollisionFlag));   // the old -precisecollision = exact
             if (collision < 0 && HasFlag(NetRules.LegacyCollisionFlag)) collision = SessionRules.CollisionExact;
             NetRules.Host = SessionRules.WithCollision(NetRules.Host, collision >= 0 ? collision : SessionRules.DefaultCollision);
@@ -310,7 +312,7 @@ namespace GoF2Remake.Multiplayer
             else
             {
                 Log($"Listening on port {port} (UDP, every network adapter). Players join on this machine's address{(port != NetGame.DefaultPort ? ":" + port : "")}.");
-                foreach (var (name, address) in NetGame.LocalAddresses()) Log($"  {name}: {address}");
+                foreach (var (name, address) in NetGame.LocalAddresses()) Log($"  {name}: {NetDirectSecurity.Address(address + ":" + port)}");
             }
             return true;
         }
@@ -334,22 +336,25 @@ namespace GoF2Remake.Multiplayer
         async void Reconnect()
         {
             reconnecting = true;
-            float delay = 5f;   // the old NetworkManager is destroyed a moment after the stop (NetGame.ShutdownNow)
-            Log($"Offline; starting the session again in {delay:0} s.");
-            while (instance == this)
+            try
             {
-                await Task.Delay(TimeSpan.FromSeconds(delay));   // Unity's synchronisation context: back on the main thread
-                if (instance != this || NetGame.Active) break;
-                if (await StartSession(true))
+                float delay = 5f;   // the old NetworkManager is destroyed a moment after the stop (NetGame.ShutdownNow)
+                Log($"Offline; starting the session again in {delay:0} s.");
+                while (instance == this)
                 {
-                    Log(NetGame.JoinCode != null ? "Back online. The players need to join again (the server browser, or the new join code)."
-                                                 : "Back online. The players need to join again.");
-                    break;
+                    await Task.Delay(TimeSpan.FromSeconds(delay));   // Unity's synchronisation context: back on the main thread
+                    if (instance != this || NetGame.Active) break;
+                    if (await StartSession(true))
+                    {
+                        Log(NetGame.JoinCode != null ? "Back online. The players need to join again (the server browser, or the new join code)."
+                                                     : "Back online. The players need to join again.");
+                        break;
+                    }
+                    delay = Mathf.Min(delay * 2f, 60f);
+                    Log($"Still offline ({NetGame.Status}); trying again in {delay:0} s.");
                 }
-                delay = Mathf.Min(delay * 2f, 60f);
-                Log($"Still offline ({NetGame.Status}); trying again in {delay:0} s.");
             }
-            reconnecting = false;
+            finally { reconnecting = false; }
         }
 
         static void Fail()
@@ -532,6 +537,8 @@ namespace GoF2Remake.Multiplayer
             string rest = space < 0 ? "" : line.Substring(space + 1).Trim();
             switch (cmd)
             {
+                case "joins": case "allow": case "deny": case "blockjoin": case "forgetplayer":
+                    return NetAdmission.ConsoleCommand(cmd, rest);
                 case "help": case "?":
                     return "Commands:\n" +
                            "  status              join code / port, uptime, players\n" +

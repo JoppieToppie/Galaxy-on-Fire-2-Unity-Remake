@@ -132,7 +132,9 @@ namespace GoF2Remake.Tests
         {
             string build = Path.Combine(Sandbox, "Build");
             WriteBuild(build, version, files, linux);
-            return PatchPublish.Run(PatchPublish.Inspect(build), Store, Out, packBase: "https://example.invalid/releases/download/");
+            var result = PatchPublish.Run(PatchPublish.Inspect(build), Store, Out, packBase: "https://example.invalid/releases/download/");
+            Assert.IsTrue(PatchPublish.AddToHistory(Store, File.ReadAllText(result.ManifestPath)));
+            return result;
         }
 
         /// <summary>The bytes of 'range' from the store's pack (what the HTTP range request returns).</summary>
@@ -431,7 +433,8 @@ namespace GoF2Remake.Tests
             var b = PatchPublish.Inspect(Path.Combine(dir, "old.apk"));
             Assert.AreEqual("Android", b.Platform);
             Assert.AreEqual("2026.11.02.0755", b.Version);
-            PatchPublish.Run(b, Store, Out, packBase: "https://example.invalid/releases/download/");
+            var published = PatchPublish.Run(b, Store, Out, packBase: "https://example.invalid/releases/download/");
+            Assert.IsTrue(PatchPublish.AddToHistory(Store, File.ReadAllText(published.ManifestPath)));
             var r = PatchPublish.Run(PatchPublish.Inspect(Path.Combine(dir, "new.apk")), Store, Out, packBase: "https://example.invalid/releases/download/");
             Assert.IsNull(r.Manifest.Problem("Android"));
             Assert.AreEqual(PatchManifest.ApkName, r.Manifest.files.Single().path);
@@ -533,6 +536,7 @@ namespace GoF2Remake.Tests
             Assert.AreEqual("Contents/MacOS/GoF2Remake", b.Exe);
             Assert.AreEqual("2026.11.02.0755", b.Version);
             var first = PatchPublish.Run(b, Store, Out, packBase: "https://example.invalid/releases/download/");
+            Assert.IsTrue(PatchPublish.AddToHistory(Store, File.ReadAllText(first.ManifestPath)));
             Assert.AreEqual(Path.Combine(Out, "GoF2Remake-macOS-2026.11.02.patch.json"), first.ManifestPath);
             Assert.IsNull(first.Manifest.Problem("macOS"));
             var exec = first.Manifest.files.Where(f => f.exec).Select(f => f.path).ToList();

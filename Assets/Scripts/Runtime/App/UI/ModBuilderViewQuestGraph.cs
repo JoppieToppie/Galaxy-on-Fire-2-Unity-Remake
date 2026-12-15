@@ -152,7 +152,7 @@ namespace GoF2Remake.UI
                     RefField(questPage, T("mbItem", "Item"), RefKind.Item, cur, x => { v[key] = ProjectEntry.RefToken(x ?? "22"); Changed(true); }, clear: false);
                 else if (key == "name" && t.type == "quest")
                     RefField(questPage, T("mbQuestField", "Mission"), RefKind.Quest, cur, x => { if (x != null) { v[key] = x; Changed(true); } }, clear: false);
-                else Text(questPage, T("mbValueOpt_" + key, label), cur, 200, x => { v[key] = x.Trim(); Changed(false); });
+                else Text(questPage, T("mbValueOpt_" + key, label), cur, 200, x => { v[key] = x.Trim(); Changed(true); });
             }
             foreach (var (key, kindOf, label, def) in t.inputs)
             {
@@ -166,7 +166,7 @@ namespace GoF2Remake.UI
                 }
                 else if (kindOf == QuestGraph.ValueKind.Orbit)
                     RefField(questPage, T("mbValueIn_" + key, label), RefKind.Station, v[key]?.ToString() ?? (def.Length > 0 ? def : null), x => { if (x == null) v.Remove(key); else v[key] = ProjectEntry.RefToken(x); Changed(true); }, T("mbNone", "none"));
-                else Text(questPage, T("mbValueIn_" + key, label), v[key]?.ToString() ?? def, 200, x => { v[key] = Num(x); Changed(false); });
+                else Text(questPage, T("mbValueIn_" + key, label), v[key]?.ToString() ?? def, 200, x => { v[key] = Num(x); Changed(true); });
             }
             var problems = new List<string>();
             string expr = QuestGraph.Resolve(q.Json, (string)v["id"], problems.Add);
@@ -266,15 +266,15 @@ namespace GoF2Remake.UI
             if (!EventGraphScript.IsGraph(text)) { Status(T("mbNotGraph", "That isn't an event graph (a .gof2event the Unity Editor saved)."), true); return; }
             string name = Path.GetFileNameWithoutExtension(picked.name ?? picked.path);
             string src = Path.Combine(Application.temporaryCachePath, "mb_graph_" + Guid.NewGuid().ToString("N") + ".gof2event");
-            File.Copy(picked.path, src, true);
             var choices = new List<(string, Texture2D, Action)>
             {
                 (T("mbConvertSteps", "Convert to steps") + "\n" + T("mbConvertStepsWhat", "Edit it here; the lines the builder has no step for stay Command steps"), null,
-                    () => { try { ConvertGraph(name, text); } finally { try { File.Delete(src); } catch { } } }),
+                    () => ConvertGraph(name, text)),
                 (T("mbKeepGraph", "Add it as it is") + "\n" + T("mbKeepGraphWhat", "It runs as the Unity Editor made it; edit it there"), null, () =>
                 {
                     try
                     {
+                        File.WriteAllText(src, text);
                         string added = Project.AddEventGraph(src);
                         currentGraph = added;
                         currentQuest = null;
@@ -316,7 +316,7 @@ namespace GoF2Remake.UI
             var top = Row(questPage);
             Act(top, T("mbPlayQuest", "Play it"), () =>
             {
-                SaveNow();
+                if (!TrySaveNow()) return;
                 ModBuilder.Reload();
                 afterReload.Clear();
                 string why = ModBuilderPlay.StartQuest(name);
