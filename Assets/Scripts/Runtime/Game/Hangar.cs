@@ -75,6 +75,7 @@ namespace GoF2Remake.Data
         // this docking is kept (NewDocking clears them; another station starts afresh).
         static readonly Dictionary<int, int> pinned = new Dictionary<int, int>();
         static int pinnedStation = -1;
+        static Economy pinnedEconomy;
 
         /// <summary>A new docking (StationLevel): its prices are worked out afresh.</summary>
         public static void NewDocking()
@@ -85,7 +86,12 @@ namespace GoF2Remake.Data
 
         void PinPrices()
         {
-            if (pinnedStation != Station) { pinned.Clear(); pinnedStation = Station; }
+            if (pinnedStation != Station || pinnedEconomy != db.Economy)
+            {
+                pinned.Clear();
+                pinnedStation = Station;
+                pinnedEconomy = db.Economy;
+            }
             foreach (var item in prices.Keys.ToList())
             {
                 if (pinned.TryGetValue(item, out int p)) prices[item] = p;

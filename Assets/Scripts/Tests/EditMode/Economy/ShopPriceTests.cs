@@ -208,6 +208,20 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void PinnedTractorPricesFollowTheEconomyAtTheSameStation()
+        {
+            foreach (var economy in new[] { Economy.Android, Economy.Default, Economy.Android })
+            {
+                Session.Economy = economy;
+                var db = Database.Load();
+                var shop = new Hangar(db, Stock(134, 68, 1));
+                int expected = Shop.PriceList(db, 134, new[] { 68 })[0];
+                Assert.AreEqual(expected, shop.BuyPriceOf(68), economy.ToString());
+                Assert.AreEqual(expected, shop.SellPriceOf(68), economy.ToString());
+            }
+        }
+
+        [Test]
         public void PinnedPricesBelongToOneStation()
         {
             new Hangar(Db, Stock(134, 122, 10));
