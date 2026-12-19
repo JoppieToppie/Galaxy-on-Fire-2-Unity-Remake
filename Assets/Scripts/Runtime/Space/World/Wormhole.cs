@@ -22,6 +22,8 @@
 // story rules; SpaceLevel rides it to its own destination.
 // Remake co-op: a follower's story wormhole shows the leader's (Mirror: shown, place, timer from CoopLevelState), with
 // none of its own opening, closing or moving (a Discord report 2026-11-17: the second pilot saw no wormhole).
+// Remake (Options > Cosmetics "Wormhole", Settings.SeamlessWormhole): drawn as a ball of bent space (View, WormholeView) in place
+// of the model; every rule above stays. WormholeRide, the flight through it, holds it open meanwhile (HoldOpen).
 
 using GoF2Remake.Data;
 using GoF2Remake.Visuals;
@@ -33,16 +35,24 @@ namespace GoF2Remake.World
     {
         const float M = OrbitLayout.MetersPerUnit;
         public const float RadiusUnits = 40000f, InsideUnits = 1000f;
+        /// <summary>LevelScript: the wormhole of an arrival is this far behind the player.</summary>
+        public const float BehindUnits = 10000f;
         const int OpenMs = 60000, ShrinkMs = 3000, GrowMs = 3000;
 
         int timer;          // +0x150
         int scale = 4096;   // +0x154, 4096 = full size
         bool missionLock = true;   // +0x15c
-        GameObject model;
+        GameObject model, modelPrefab;
         Vector3 baseScale = Vector3.one;
         AudioSource loop;
 
         public bool Visible { get; private set; }
+        /// <summary>How far open it is, 0..1.</summary>
+        public float Size => scale / 4096f;
+        /// <summary>Remake: the ball of bent space it is drawn as; null with the original's model (ShowStyle).</summary>
+        public WormholeView View { get; private set; }
+        /// <summary>Remake (WormholeRide): its clock waits while the ship is in it.</summary>
+        [System.NonSerialized] public bool HoldOpen;
         /// <summary>isShrinking: past its 60 s (no pull any more).</summary>
         public bool Shrinking => timer > OpenMs;
         /// <summary>Its place in the original's game coordinates (OrbitScale.ToGame: SetPosition maps it).</summary>
@@ -67,13 +77,9 @@ namespace GoF2Remake.World
             var w = go.AddComponent<Wormhole>();
             if (assets != null && assets.wormhole != null)
             {
-                w.model = Instantiate(assets.wormhole, go.transform, false);
-                w.baseScale = w.model.transform.localScale;
-                foreach (var a in w.model.GetComponentsInChildren<PartAnimation>(true))
-                {
-                    a.loop = true;   // animation state 2 (the spin's direction: PartAnimation's rotation map)
-                }
+                w.modelPrefab = assets.wormhole;
             }
+            w.ShowStyle();
             w.loop = go.AddComponent<AudioSource>();
             w.loop.playOnAwake = false;
             w.loop.loop = true;
@@ -86,6 +92,34 @@ namespace GoF2Remake.World
             w.SetVisible(visible);
             return w;
         }
+
+        /// <summary>Remake: the original's model or the ball of bent space, as the option says (a change shows at once, but not
+        /// in the middle of a flight through it).</summary>
+        void ShowStyle()
+        {
+            bool seamless = Application.isPlaying && WormholeView.Wanted;
+            if (HoldOpen || (seamless ? View != null : model != null || modelPrefab == null && View == null)) return;
+            if (seamless)
+            {
+                if (model != null) Destroy(model);
+                model = null;
+                View = WormholeView.Attach(this);
+                return;
+            }
+            if (View != null) Destroy(View.gameObject);
+            View = null;
+            if (modelPrefab == null) return;
+            model = Instantiate(modelPrefab, transform, false);
+            baseScale = model.transform.localScale;
+            foreach (var a in model.GetComponentsInChildren<PartAnimation>(true))
+            {
+                a.loop = true;   // animation state 2 (the spin's direction: PartAnimation's rotation map)
+            }
+            model.SetActive(Visible);
+        }
+
+        void OnEnable() => Settings.Changed += ShowStyle;
+        void OnDisable() => Settings.Changed -= ShowStyle;
 
         /// <summary>'game': a station-anchored spot in the original's coordinates, mapped (OrbitScale; its size and pull stay).</summary>
         public void SetPosition(Vector3 game) => transform.position = OrbitScale.ToUnity(game);
@@ -122,6 +156,12 @@ namespace GoF2Remake.World
             if (timer < OpenMs) timer = OpenMs;
         }
 
+        /// <summary>Remake (WormholeRide): the ship is out of it: it shrinks from now on (its 60 s are over), by its own rules.</summary>
+        public void CloseNow()
+        {
+            if (timer <= OpenMs) timer = OpenMs + 1;
+        }
+
         public void FreeMissionLock() => missionLock = false;
 
         /// <summary>Remake co-op: as the leader's wormhole is ('game': its place in the original's coordinates). A timer that
@@ -154,7 +194,7 @@ namespace GoF2Remake.World
 
         void Update()
         {
-            if (!Visible) return;
+            if (!Visible || HoldOpen) return;
             int dt = Mathf.RoundToInt(Time.deltaTime * 1000f);
             timer += dt;
             if (Mirrored)

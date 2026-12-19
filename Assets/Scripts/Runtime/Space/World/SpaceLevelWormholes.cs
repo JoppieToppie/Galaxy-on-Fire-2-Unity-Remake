@@ -32,19 +32,65 @@ namespace GoF2Remake.World
             {
                 // Remake events: out of an event's wormhole, one closing 10000 units behind the player (like the Void's).
                 Session.ArrivedByWormhole = false;
-                var behind = Player.transform.position - Player.transform.forward * 10000f * M;
+                var behind = Player.transform.position - Player.transform.forward * Wormhole.BehindUnits * M;
                 var hole = Wormhole.Spawn(StoryAssets.Load(), OrbitScale.ToGame(behind), true);   // (OrbitScale: Spawn maps it back)
                 hole.FreeMissionLock();
                 hole.ResetTimer(true);
                 hole.player = Player.transform;
+                arrivalHole = hole;
             }
             if (Wormhole == null) return;
             Wormhole.player = Player.transform;
             if (!(ComingFromVoid || Layout.alienOrbit) || Story.Index >= 43) return;
-            var p = Player.transform.position - Player.transform.forward * 10000f * M;
+            var p = Player.transform.position - Player.transform.forward * Wormhole.BehindUnits * M;
             Wormhole.ResetTimer(true);
             Wormhole.transform.position = p;
             Wormhole.SetVisible(true);
+            if (arrivalHole == null) arrivalHole = Wormhole;
+        }
+
+        // ---- remake: the flight through it (WormholeRide, Settings.SeamlessWormhole) ---------------------------------------
+
+        Wormhole arrivalHole;        // the one an arrival came out of
+        WormholeRide wormholeRide;
+        /// <summary>The ship is in the wormhole, on its way to the next orbit: this one's script, clock and cameras hold still.</summary>
+        public bool WormholeRiding => wormholeRide != null && wormholeRide.GoingIn;
+
+        /// <summary>Where 'hole' leads (a station, Session.VoidOrbit the Void's); false: nowhere (an arrival's, closing).</summary>
+        public bool WormholeDestination(Wormhole hole, out int station)
+        {
+            station = 0;
+            if (hole == null || Layout == null) return false;
+            if (hole == EventWormhole) { station = eventWormholeTo; return true; }
+            if (hole != Wormhole) return false;
+            station = Layout.alienOrbit ? Session.VoidReturnStation : Session.VoidOrbit;
+            return true;
+        }
+
+        /// <summary>The ride into 'hole': flown through, 'leave' (the original's ride) at its middle; or 'leave' at once.</summary>
+        void RideInto(Wormhole hole, System.Action leave)
+        {
+            if (!WormholeRide.Possible(this, hole)) { leave(); return; }
+            riding = true;
+            Leaving = true;   // the story checks stop, as they did for the load
+            wormholeRide = WormholeRide.Begin(this, hole, () => { Leaving = false; leave(); });
+            Health.invulnerable = true;   // (from this frame on, not the next Update's)
+            if (Collision != null) Collision.off = true;
+        }
+
+        /// <summary>WormholeRide, out of the mouth at the arrival point: the end of the launch camera.</summary>
+        public void EndWormholeArrival()
+        {
+            wormholeRide = null;
+            EndLaunchCamera(false);
+        }
+
+        /// <summary>The next orbit: swapped in at the middle of the passage, else loaded.</summary>
+        static void LoadNextOrbit()
+        {
+            string scene = SceneManager.GetActiveScene().name;
+            if (WormholeRide.Carrying) SwapScene(scene);
+            else SceneManager.LoadScene(scene);
         }
         /// <summary>Entering the wormhole now kills the player (MGame::OnUpdate: 29 / 41, and 40 until Errkt's freighter has
         /// gone through).</summary>
@@ -72,12 +118,52 @@ namespace GoF2Remake.World
         /// leader's ride takes the crew (CoopTravel). Its own ride ran Story.Advance and rode alone (24: the leader then
         /// followed the guest's advance inside 24's level), and at 40 it killed: a follower's script event stays 0.</summary>
         bool FollowsLeadersHole => Campaign != null && Campaign.Follower && !Campaign.LeaderAway;
+        // ---- remake debug: a wormhole that stays, between two places (Session.WormholeTest) -------------------------------
+
+        /// <summary>How far before the ship the test's wormhole opens (units; 2.5 km): outside its pull, a short flight.</summary>
+        public const float WormholeTestAheadUnits = 50000f;
+        int wormholeTestSerial;
+        bool wormholeTestOpen;
+
+        /// <summary>The Debug page's wormhole test (the user, 2026-12-19: "a wormhole that never closes, to test the crossing
+        /// between two places"): while it is on, this orbit, if it is one of the test's two places, has an event's wormhole to
+        /// the other (held open, none of the story's rules), opened before the ship once the player flies: at the order, after
+        /// a launch, and after each arrival, so the crossing can be flown there and back. It closes when the test ends. Single
+        /// player (a session's wormholes are its host's: /wormhole).</summary>
+        const float WormholeTestHoldSeconds = 6f;
+        float wormholeTestHeld;
+
+        void UpdateWormholeTest()
+        {
+            int serial = Session.WormholeTestSerial;
+            if (serial == wormholeTestSerial) return;
+            if (!Session.WormholeTest)
+            {
+                wormholeTestSerial = serial;
+                if (wormholeTestOpen) CloseEventWormhole();
+                wormholeTestOpen = false;
+                return;
+            }
+            if (NetSession.Active || riding || Leaving || Player == null || !LaunchCameraOver || Cutscene || wormholeRide != null
+                || (Health != null && Health.Dead)) return;
+            // (once the mouth the ride came out of has closed, a few seconds: its pictures' textures are this one's then,
+            // WormholePanorama's spares; three made right after an arrival were three stalls of 40-60 ms)
+            if (arrivalHole != null && arrivalHole.View != null && arrivalHole.View.Leaving && (wormholeTestHeld += Time.deltaTime) < WormholeTestHoldSeconds) return;
+            wormholeTestSerial = serial;
+            if (!Session.WormholeTestLeads(Layout.alienOrbit ? Session.VoidOrbit : Layout.stationIndex, out int to)) return;
+            var p = Player.transform;
+            OpenEventWormhole(OrbitScale.ToGame(p.position + p.forward * (WormholeTestAheadUnits * M)), to);
+            wormholeTestOpen = true;
+        }
+
         /// <summary>MGame::OnUpdate, PlayerEgo::isInWormhole (see the header).</summary>
         void UpdateWormholeRide()
         {
+            WormholePanorama.Tick();   // (a picture's texture is kept a while for the next: WormholePanorama)
+            UpdateWormholeTest();
             if (!riding && Collision != null && Collision.InEventWormhole && Health != null && !Health.Dead && EventWormhole != null)
             {
-                RideEventWormhole();
+                RideInto(EventWormhole, RideEventWormhole);
                 return;
             }
             if (riding || Collision == null || !Collision.InWormhole || Health == null || Health.Dead) return;
@@ -100,9 +186,12 @@ namespace GoF2Remake.World
             {
                 if (WormholeKills) { if (!WormholeHeld) { Health.Kill(); riding = Health.Dead; } return; }   // the original sets HP 0 every frame: an emergency system or god mode tries again
                 if (index == 40) Session.LastFreighterHull = Campaign.FreighterHull;
-                if (index < 41) Story.Advance(db);
             }
-            RideWormhole();
+            RideInto(Wormhole, () =>
+            {
+                if (active && index < 41) Story.Advance(db);
+                RideWormhole();
+            });
         }
         /// <summary>The ride: into the alien orbit (remembering this station as Status+0x84), or out of it back there; the
         /// hull etc. are kept (Status), a stream-out arrival with the wormhole behind the player.</summary>
@@ -121,7 +210,7 @@ namespace GoF2Remake.World
             Session.LaunchedFromStation = false;
             Session.ComingFromVoid = true;
             Session.ProgrammedStation = -1;
-            SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+            LoadNextOrbit();
         }
         /// <summary>Opens (or moves) the event's wormhole at 'game' (game units in this orbit); flying in takes the player to
         /// 'destination' (a station, Session.VoidOrbit the Void's home).</summary>
@@ -142,6 +231,7 @@ namespace GoF2Remake.World
             {
                 EventWormhole.SetPosition(game);
                 EventWormhole.SetVisible(true);
+                EventWormhole.View?.Forget();   // (it may lead elsewhere now)
             }
             EventWormhole.Open();
         }
@@ -163,7 +253,7 @@ namespace GoF2Remake.World
             Session.LaunchedFromStation = false;
             Session.ProgrammedStation = -1;
             Session.ArrivedByWormhole = true;
-            SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+            LoadNextOrbit();
         }
         /// <summary>A level script's jump to another orbit (MGame::OnTouchEnd after index 64's / 80's success conversation:
         /// switch_to_target_setting, departStation, initStreamOutPosition): hull, shield and armor kept, a stream-out arrival;
@@ -598,6 +688,7 @@ namespace GoF2Remake.World
             mainCamera.transform.rotation = Quaternion.LookRotation(Player.transform.position - mainCamera.transform.position, Player.transform.up);
             if (challengeFlyIn) { challengeFlyStart = mainCamera.transform.position; challengeFlyMs = 0f; }
             PlaceArrivalWormhole();
+            if (wormholeRide != null && wormholeRide.ComingOut) wormholeRide.Rebase();   // remake: it comes out there
         }
         /// <summary>The player's ship to another pose in flight, the chase camera with it (remake: a boss's wormhole,
         /// NpcWormhole); nothing else moves.</summary>

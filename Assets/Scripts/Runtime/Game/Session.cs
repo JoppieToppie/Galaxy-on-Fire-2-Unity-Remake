@@ -320,6 +320,31 @@ namespace GoF2Remake.Data
         public static bool ComingFromVoid;
         /// <summary>Remake events: the next level starts with a wormhole closing behind the player (an event's wormhole ride).</summary>
         public static bool ArrivedByWormhole;
+        /// <summary>Remake debug (the pause menu's Debug page, CheatsCatalog.WormholeTest; World.SpaceLevel.UpdateWormholeTest;
+        /// the user, 2026-12-19: "a debug scene that just opens a wormhole that never closes, to test the crossing between two
+        /// places"): a wormhole held open between two places (stations, VoidOrbit the Void's home): each of the two orbits
+        /// opens one to the other before the ship. Every order (to open one, to close it) counts the serial up, and the orbit
+        /// follows. Not saved; a new or loaded game ends it.</summary>
+        public static bool WormholeTest;
+        public static int WormholeTestA, WormholeTestB, WormholeTestSerial;
+        public static void StartWormholeTest(int a, int b)
+        {
+            WormholeTestA = a;
+            WormholeTestB = b;
+            WormholeTest = true;
+            WormholeTestSerial++;
+        }
+        public static void EndWormholeTest()
+        {
+            WormholeTest = false;
+            WormholeTestSerial++;
+        }
+        /// <summary>Where the test's wormhole in 'station's orbit leads; false: no test, or not one of its two places.</summary>
+        public static bool WormholeTestLeads(int station, out int to)
+        {
+            to = station == WormholeTestA ? WormholeTestB : WormholeTestA;
+            return WormholeTest && WormholeTestA != WormholeTestB && (station == WormholeTestA || station == WormholeTestB);
+        }
         /// <summary>Level::initStreamOutPositionAfterCutscene: index 143 won in space at Var Lupra, so the 144 cutscene's reload
         /// into the 145 attack is a stream-out arrival (LevelScript::process 0x90). Not saved, like the original's static.</summary>
         public static bool StreamOutAfterCutscene;
@@ -797,6 +822,7 @@ namespace GoF2Remake.Data
             VoidReturnStation = 10;
             ComingFromVoid = false;
             ArrivedByWormhole = false;
+            if (WormholeTest) EndWormholeTest();
             StreamOutAfterCutscene = false;
             LastFreighterHull = -1;
             EndingPending = false;

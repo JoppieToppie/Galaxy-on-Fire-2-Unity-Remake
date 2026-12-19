@@ -237,6 +237,11 @@ namespace GoF2Remake.UI
                 () => Settings.SeamlessPlanetJump, v => Settings.SeamlessPlanetJump = v);
             seamlessJump.description = () => X("seamlessPlanetJumpHelp", "A jump to another planet is one flight with no loading: the hyperdrive spools up, space warps as the ship accelerates, and it slows into the next orbit within 8 seconds. In multiplayer too; story and mission arrivals keep the original jump.");
             list.Add(seamlessJump);
+            // Remake (the user's request, 2026-12-18; World.WormholeView): the wormholes' look and ride, a change shows at once.
+            list.Add(Choice("seamlessWormhole", OptionPage.Gameplay, () => X("seamlessWormhole", "Wormhole"), false,
+                () => new[] { X("seamlessWormholeOriginal", "Original"), X("seamlessWormholeRemastered", "Remastered, seamless") },
+                () => Settings.SeamlessWormhole ? 1 : 0, i => Settings.SeamlessWormhole = i == 1,
+                () => X("seamlessWormholeHelp", "Remastered: a sphere of bent space. Fly in, and a few seconds through its tunnel you come out in the other system with no loading. Original: the 2010 model and a cut to the next place. The story is the same either way.")));
             var seamlessVoice = Toggle("seamlessJumpVoice", OptionPage.Sound, () => X("seamlessJumpVoice", "Seamless travel: hyperdrive voice"),
                 () => Settings.SeamlessJumpVoice, v => Settings.SeamlessJumpVoice = v);
             seamlessVoice.description = () => X("seamlessJumpVoiceHelp", "The ship computer says \"Activating hyperdrive\" as a seamless planet jump starts.");

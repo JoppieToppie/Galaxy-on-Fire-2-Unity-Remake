@@ -141,7 +141,8 @@ namespace GoF2Remake.Flight
             Message?.Invoke(Localization.Extra("cloakDisrupted", "Cloak disrupted!"));
         }
 
-        /// <summary>Remake (the seamless planet jump, HyperJump): the cloak comes off as the drive engages, through its own
+        /// <summary>Remake (the seamless planet jump, HyperJump; a wormhole's passage, WormholeRide, as the ship goes in, the
+        /// user 2026-12-19): the cloak comes off as the drive engages, through its own
         /// closing fade (Cloak.WindDown: the hull dissolving back in, then its cooldown, as when its time runs out; Update
         /// plays it), well over before the next orbit takes over; a charge just ends. Its sound plays as the fade starts
         /// (the user, 2026-12-13: at its end it came only after the drive's "Activating hyperdrive.", as if held back), not
@@ -165,6 +166,7 @@ namespace GoF2Remake.Flight
         {
             if (Rules == null || !Rules.Available || !target.Alive) return;
             if (FindAnyObjectByType<GoF2Remake.World.HyperJump>() != null) return;   // remake: not in the seamless planet jump
+            if (FindAnyObjectByType<GoF2Remake.World.WormholeRide>() != null) return;   // ... nor in a wormhole's passage
             bool free = Cheats.FreeJumps;   // remake: the Debug panel's free jumps cover the cloak's cells too
             if (!Rules.TryStart(free ? int.MaxValue : Shop.CargoOf(Cloak.EnergyCellItem)))
             {

@@ -121,6 +121,15 @@ namespace GoF2Remake.UI
                     buttons.AddToClassList("debug-buttons");
                     card.Add(buttons);
                     foreach (var def in defs) if (def.kind == OptionKind.Button) Row(def, buttons, "debug-action");
+                    // A wormhole that stays (CheatsCatalog.WormholeTest): where it leads, then its buttons.
+                    var holeDefs = CheatsCatalog.WormholeTest(db, level, Notify);
+                    var holeCard = Card(content, X("debugWormholeTitle", "Wormhole test"));
+                    holeCard.AddToClassList("debug-card--below");
+                    foreach (var def in holeDefs) if (def.kind != OptionKind.Button) Row(def, holeCard);
+                    var holeButtons = new VisualElement();
+                    holeButtons.AddToClassList("debug-buttons");
+                    holeCard.Add(holeButtons);
+                    foreach (var def in holeDefs) if (def.kind == OptionKind.Button) Row(def, holeButtons, "debug-action");
                     break;
                 }
                 case 2:

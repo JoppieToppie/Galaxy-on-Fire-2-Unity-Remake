@@ -5,6 +5,8 @@
 //               child on HullLayer, under one kinematic Rigidbody on the model's root (HullBody); the models are imported
 //               with Read/Write for this (AssetImport.IsHullModel), mods' glTF models are readable already. A mesh is
 //               cooked once (Physics.BakeMesh) and shared by every collider using it.
+//   Warm        a model's hull meshes cooked ahead on worker threads (the flight through a wormhole reads the arrival's
+//               station, gate and ships ahead, Visuals.ModelWarmup): Attach finds them done, or waits for the rest
 //   Cast        shots (Gun): a sphere cast along the shot's path this frame, the nearest hull a shot may hit
 //   Overlap     the player's ship (PlayerCollision): the hulls touching its probe sphere, pushed out of with
 //               Physics.ComputePenetration; Sweep: the probe swept from last frame's place, so a fast ship (boost,
@@ -41,6 +43,9 @@ namespace GoF2Remake.Flight
 
         static readonly Dictionary<Collider, HullBody> bodies = new Dictionary<Collider, HullBody>();
         static readonly HashSet<Mesh> baked = new HashSet<Mesh>();
+        // Meshes being cooked on worker threads (Warm), by the job doing it. (The key keeps the mesh loaded meanwhile.)
+        static readonly Dictionary<Mesh, Unity.Jobs.JobHandle> cooking = new Dictionary<Mesh, Unity.Jobs.JobHandle>();
+        static readonly List<Mesh> fresh = new List<Mesh>();
         static readonly RaycastHit[] hits = new RaycastHit[64];
         static readonly List<Renderer> lowLods = new List<Renderer>();
         static int syncedFrame = -1;
@@ -79,6 +84,8 @@ namespace GoF2Remake.Flight
         static void ResetStatics()
         {
             bodies.Clear();
+            foreach (var job in cooking.Values) job.Complete();
+            cooking.Clear();
             baked.Clear();
             syncedFrame = -1;
             Suppressed = false;
@@ -138,16 +145,7 @@ namespace GoF2Remake.Flight
             }
             if (body == null)
             {
-                lowLods.Clear();
-                foreach (var g in model.GetComponentsInChildren<LODGroup>(true))
-                {
-                    var lods = g.GetLODs();
-                    // Only what the lower levels alone show: a mesh kept in every level (AutoLods' levels of a mod hull keep
-                    // its small parts) is LOD 0's too.
-                    var first = lods.Length > 0 ? new HashSet<Renderer>(lods[0].renderers) : new HashSet<Renderer>();
-                    for (int i = 1; i < lods.Length; i++)
-                        foreach (var r in lods[i].renderers) if (r != null && !first.Contains(r)) lowLods.Add(r);
-                }
+                GatherLowLods(model);
                 var meshes = new List<MeshFilter>();
                 // The same mesh in the same place once: the assembled prefabs' copied LOD renderers carry their LOD 0 mesh
                 // (AssemblyBuilder.PointCopiesAtHull), and AutoLods' "off" cuts them from the LODGroup that marks them low.
@@ -163,7 +161,7 @@ namespace GoF2Remake.Flight
                 foreach (var mf in meshes)
                 {
                     var mesh = mf.sharedMesh;
-                    if (baked.Add(mesh)) Physics.BakeMesh(mesh.GetEntityId(), false);
+                    Cook(mesh);
                     var go = new GameObject("Hull") { layer = HullLayer };
                     go.transform.SetParent(mf.transform, false);
                     var c = go.AddComponent<MeshCollider>();
@@ -178,6 +176,72 @@ namespace GoF2Remake.Flight
             if (obstacle != null) obstacle.hull = body;
             if (target != null) target.hull = body;
             return body;
+        }
+
+        /// <summary>The renderers only the lower levels of detail of 'model' show, into 'lowLods' (IsHullMesh reads it).</summary>
+        static void GatherLowLods(GameObject model)
+        {
+            lowLods.Clear();
+            foreach (var g in model.GetComponentsInChildren<LODGroup>(true))
+            {
+                var lods = g.GetLODs();
+                // Only what the lower levels alone show: a mesh kept in every level (AutoLods' levels of a mod hull keep
+                // its small parts) is LOD 0's too.
+                var first = lods.Length > 0 ? new HashSet<Renderer>(lods[0].renderers) : new HashSet<Renderer>();
+                for (int i = 1; i < lods.Length; i++)
+                    foreach (var r in lods[i].renderers) if (r != null && !first.Contains(r)) lowLods.Add(r);
+            }
+        }
+
+        /// <summary>'mesh' cooked for its colliders: here and now the first time it is used, unless Warm has it (then the
+        /// rest of that cooking is waited for).</summary>
+        static void Cook(Mesh mesh)
+        {
+            if (cooking.TryGetValue(mesh, out var job))
+            {
+                job.Complete();
+                cooking.Remove(mesh);
+                baked.Add(mesh);
+            }
+            else if (baked.Add(mesh)) Physics.BakeMesh(mesh.GetEntityId(), false);
+        }
+
+        struct CookJob : Unity.Jobs.IJobParallelFor
+        {
+            [Unity.Collections.ReadOnly] public Unity.Collections.NativeArray<EntityId> meshes;
+            // (thread-safe: Unity's own example cooks in a job. Inlined: no mod's patch runs on a worker thread, PatchWeaver)
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public void Execute(int index) => Physics.BakeMesh(meshes[index], false);
+        }
+
+        /// <summary>Remake: the hull meshes of 'model' (a prefab will do: an Attach on a copy of it uses the same meshes) cooked
+        /// ahead on worker threads, so that Attach doesn't cook them in the frame that builds the object (a station's hull
+        /// took most of the frame a wormhole's ride swaps the orbits in; the user's play test, 2026-12-19). True while any of
+        /// it is still being cooked: ask again. Nothing under Original ship collision (no hulls are built) or outside play.</summary>
+        public static bool Warm(GameObject model)
+        {
+            if (model == null || Suppressed || !Application.isPlaying || Mode == GoF2Remake.Data.SessionRules.CollisionOriginal) return false;
+            GatherLowLods(model);
+            fresh.Clear();
+            bool busy = false;
+            foreach (var mf in model.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (!IsHullMesh(mf)) continue;
+                var mesh = mf.sharedMesh;
+                if (baked.Contains(mesh) || fresh.Contains(mesh)) continue;
+                if (!cooking.TryGetValue(mesh, out var job)) fresh.Add(mesh);
+                else if (job.IsCompleted) Cook(mesh);
+                else busy = true;
+            }
+            if (fresh.Count == 0) return busy;
+            var ids = new Unity.Collections.NativeArray<EntityId>(fresh.Count, Unity.Collections.Allocator.Persistent);
+            for (int i = 0; i < fresh.Count; i++) ids[i] = fresh[i].GetEntityId();
+            var run = Unity.Jobs.IJobParallelForExtensions.Schedule(new CookJob { meshes = ids }, fresh.Count, 1);
+            run = ids.Dispose(run);
+            Unity.Jobs.JobHandle.ScheduleBatchedJobs();
+            foreach (var mesh in fresh) cooking[mesh] = run;
+            fresh.Clear();
+            return true;
         }
 
         /// <summary>LOD 0's shape: not a lower LOD, not an additive / light / engine-glow layer, readable.</summary>
@@ -236,7 +300,7 @@ namespace GoF2Remake.Flight
             if (body == null || mf == null || mf.sharedMesh == null || !mf.sharedMesh.isReadable || mf.sharedMesh.vertexCount == 0) return;
             foreach (var existing in body.colliders) if (existing != null && existing.sharedMesh == mf.sharedMesh && existing.transform.parent == mf.transform) return;
             var mesh = mf.sharedMesh;
-            if (baked.Add(mesh)) Physics.BakeMesh(mesh.GetEntityId(), false);
+            Cook(mesh);
             var go = new GameObject("Hull") { layer = HullLayer };
             go.transform.SetParent(mf.transform, false);
             var c = go.AddComponent<MeshCollider>();

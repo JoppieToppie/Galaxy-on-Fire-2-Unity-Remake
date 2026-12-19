@@ -63,6 +63,10 @@ namespace GoF2Remake.Data
         /// nor in an arena. A presentation option (Cosmetics, on in both Fast and Fancy: ApplyPresentationPreset; a
         /// contributor's review of PR #423, 2026-12-12), each player's own in a session.</summary>
         public static bool SeamlessPlanetJump { get => GetBool("seamlessPlanetJump", true); set => SetBool("seamlessPlanetJump", value); }
+        /// <summary>Remake (the user's request, 2026-12-18; World.WormholeView / WormholeRide): the Void's and the events' wormholes as a
+        /// ball of bent space with the other region in it, flown through into the next orbit with no load to see. Off = the
+        /// original's model and its cut to the next level. A presentation option (Cosmetics), each player's own in a session.</summary>
+        public static bool SeamlessWormhole { get => GetBool("seamlessWormhole", true); set => SetBool("seamlessWormhole", value); }
         /// <summary>... and the ship computer's "Activating hyperdrive." (RADIO_0_12, text 1686) as it starts (the user, 2026-12-12;
         /// Sound > Effects, off by default).</summary>
         public static bool SeamlessJumpVoice { get => GetBool("seamlessJumpVoice", false); set => SetBool("seamlessJumpVoice", value); }

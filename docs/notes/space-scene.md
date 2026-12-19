@@ -298,6 +298,265 @@ Research: `Reference/research/space_level_setup.md`, `space_backdrop.md` (+ `spa
   into the alien orbit (this station remembered as `Session.VoidReturnStation`, Status+0x84) or back out to it, arrival
   as a stream-out with the wormhole 10000 behind the player closing after a second (`LevelScript` ctor 0x16056c). HUD:
   545 "Wormhole" near the centre, icon 0x450 (`GoF2Hud/wormhole_icon`) elsewhere, never locked.
+- **Spherical wormhole** (remake, the user's request, 2026-12-18; Options > Cosmetics "Wormhole": Original / Remastered,
+  seamless, `Settings.SeamlessWormhole`, on by default): the wormhole drawn as a ball of bent space by effects only, with
+  none of the original's model or textures, and flown through into the next orbit with no load. The rules above (place,
+  timer, pull, who may ride, what the story does) are the original's in both; a change of the option shows at once.
+  - The look (`WormholeView`, `GoF2PostFx/Wormhole.shader`): the wormhole of the film Interstellar. The user,
+    2026-12-18, three times: of a first look with a ring of swirling arms round a clear window onto the other side, "a
+    dark ball with light round it", "not the other side seen at once", "that film's is the real one, its passage too";
+    of a second, a dark ball with a white hoop and the far station dim in its middle, with stills of the film's ball and
+    passage: what is over there is bent in it, "it can't be that the station over there is plain to see with no bending
+    at all"; and of that second look's passage, walls of bright streaks: "not up to standard". The light's way through
+    it is worked out, not painted (`WormholeOptics`): the film makers' own space, the three-parameter "Dneg" metric of
+    James, von Tunzelmann, Franklin and Thorne, "Visualizing Interstellar's Wormhole" (arXiv:1502.03809, eq. 5), with
+    the film's numbers: throat 0.01 mouth radii long, lensing width 0.05 (`ThroatSeen`, `LensingWidth`). A 256 x 1 table
+    of end angles (and how fast they change) for where the camera is, made again only once the camera has moved 0.2 % of
+    its way. What that gives is the paper's picture: all of what lies through the hole in the ball, as a mirrored ball
+    would show it (its middle what lies straight on, its rim what lies behind the far mouth), a sharp edge, and this
+    side's stars and planets pushed aside only next to it (8 degrees at 1.3 radii, 3 at 2). What was in the ball at
+    first was the other side: all of it, then its sky and no more (the middle of the ball is where the picture is bent
+    least, so a station there stood plain, and a sun on the way flown, the Void's, is a ring in every further image of
+    its sky). The user, 2026-12-18, with a still of that ball (the Void's violet clouds in it, in a grey region), after
+    "the wormhole doesn't show the other region's colours directly" of the passage: "this wormhole, before one goes in,
+    takes the current region's background directly, not the other side's", and its view "has to be moving as well, then
+    once in the wormhole the player will feel it joins on with no seam". So the ball shows the passage itself as it is
+    before a ride (below): a tube whose walls are this region's own sky (`WormholeView.Sky`, a cube map of its sky
+    alone; the shader's `Tubed`), running at the pace a ride begins with (`WormholeTimeline.RestRate`, half a radius a
+    second), seen through the ball: where the light through the ball ends is where a ray lies in the tube. The dark the
+    tube is lost in is the ball's middle, its walls come out of that and go by toward the rim, and the rim is the dark
+    behind. Nothing of the other end shows in it (the option's help no longer says the ball "shows the place it leads
+    to"). A sky in the ball and in the passage is shown as the film's stills have it, black with stars and the bright
+    hearts of its clouds (the shader's `Deep`: light `Knee` times that sky's mean is half gone, and a bright sky such as
+    the Void's is no brighter in it than a dim one, `Exposure`), and its stars are put back as points (`Stars`: a
+    picture of a sky pressed together five or ten times has none left; a star is in the pixels whose piece of sky it
+    lies in, so it stays a point where the picture is pressed and is drawn out where it is stretched). Its stars are 0.7
+    pixels wide while the ball is small in the distance and the passage's own 1.5 as it fills the view (`StarFine`,
+    `StarWide`). Painted on it are only a faint line at the rim, a pixel or two wide and lit by what is bright in this
+    region where it went round (`RimLight`), and a breath of it on the limb. The level's fog sprites (SET_FOG: 500 m
+    wide, facing the view plane) thin out from 4.5 mouth radii to none at 2 (`WormholeView.Dust`, `SpaceDust.Thin`, a
+    second say beside the jumps' `Fade`): they laid a grey veil over the dark ball, cut off in a disc where each met the
+    ball's depth. This region bent round the ball comes from a cube map drawn ahead one side a frame (with its sun and
+    planets), with the screen itself where the bent ray lands on it; the passage's two skies from two more, each a sky
+    alone, this region's first (the ball shows nothing until it has it), all three the same size (the sky left was at
+    half the size while only the passage's walls showed it). Mouth radius 400 m, space bent out to 4.6 radii. What is
+    nearer to the camera than 1.6 times its own ship (110 m at least) is never bent: with a fixed distance the hull
+    vanished on the way out, only its engine glow left.
+  - The passage (`WormholeTimeline.Passage`, the shader's `Tubed`, `Meet` and `Ahead`; drawn, not the light's way worked
+    out): a tube of sky with no mouth at either end, swaying and in folds as it goes. Its walls are the two regions'
+    skies themselves, bent round the way flown and running past, dark with their stars as points: the sky left at first,
+    laid over little by little by the sky ahead. The ball shows that tube already, so going in is its picture opening
+    out round the ship and nothing else; at the end the sky ahead as it is comes up the tube with the arrival in it,
+    small in the tube's far end, and is drawn out less and less until it is the space flown in. Nothing is painted,
+    nothing is faded in, and nothing is done to the ship.
+    How it came to that: the user, 2026-12-18, of eight looks in turn. Of the same optics with the throat drawn out to 4
+    radii (the paper's fig. 13: the far sky a ball ahead in shells of itself): "in the passage the space stops turning
+    for no reason, and the turning isn't right either; handle it with a background that changes colour, like Star
+    Citizen's wormhole", whose crossing "is the more sensible one, only very long". Of a tube of drifting cloud: "why is
+    the tunnel blurred as if under a sheet of frosted acrylic?" Of a tube with a wall like a mirror of water, coloured
+    from one sky's tint to the other's, a light at its end: "what I want is the inside to be the same as that starry sky
+    seen from outside, this is no different from flying inside plastic film"; "the exit is still a white point of light,
+    I want a gentle fading out at the end, not like crawling out of a pipe"; "the tunnel doesn't change colour, it
+    slowly becomes the other starry sky's colour"; "in the end it feels like a dimension unfolding, not a pipe's way
+    out", and going in the same. Then the user described a passage, with a drawing of a wormhole as two sheets of space
+    joined by a throat: the whole universe wrapped round the player, who sees their own doubles come nearer from far
+    away, the ship drawn out longer and longer and then shorter again, the skies' pictures "replaced little by little by
+    laying one over the other, one fading in, one fading out", and all of it again in reverse on the way out. Built so
+    (both skies folded in toward the middle of the ride and out again, the one laid over the other for 2.3 s, twelve
+    doubles of the hull, the ship drawn out to 3.2 lengths), it got: "drop the step with the doubles; and the effect
+    still feels a bit odd. Can you look up the authoritative theory papers on Interstellar's wormhole and how this
+    effect is done well? All I am satisfied with now is the hole's outer look and the effect of entering it, nothing of
+    what comes after." The paper (VI, a camera flown through its wormhole) has no tunnel in a wormhole as short as the
+    film's: the trip "was quick and not terribly interesting, visually", the picture in the ball "appears to scale up
+    from its center, growing in size until it fills the frame", and then "only the new galaxy can be seen, because we
+    now are actually inside that new galaxy"; a tunnel only in a long throat ("like traveling through a long tunnel, too
+    much like things seen in previous movies": ring within ring of the far sky, IV, the first of the looks); and the
+    film's own shots of the inside are the renderer's pictures under "layers of interpretive effects animation", its
+    artists' work. Built as the paper's trip (the sky flown into alone, opening out from its middle, 1.5 s in and 2.5 s
+    out), with a still of it: "the thing is, Interstellar's wormhole does have that kind of tube. I simply didn't want a
+    tube to go in by and a tube to come out of, which doesn't mean it isn't to look like a tube; coming out is a slow
+    withdrawal from the distortion into normal space. And the wormhole doesn't show the other region's colours directly,
+    or there could be no background of sky boxes changing gradually." So what the earlier looks taught was drawn too
+    wide: a tube it is to be, only made of the skies (no wall of its own, no haze, no tint, no light at its end), with
+    no rim where it begins and no hole where it ends. Built so behind a ball that still showed the other end's sky, at
+    rest, and went over into the tube's walls from the picture's edge inward within a second, it got the two sentences
+    quoted under the look above: the ball shows this region's sky, moving, and going in joins on with no seam. And of
+    that look's end (the tube opening out into the sky ahead, each ray's place in the band going over to its place in
+    that sky, and the arrival coming into sight in it within a second), with three stills: the arrival "isn't
+    good-looking, although it's right": "there shouldn't be ripples on water" (rings, where a band of sky laid again and
+    again along the tube went over into a sky that lies once), "the station comes fading in, of all things: that is
+    still less acceptable", and of a tube straight as a ruler "the tunnel needs some feel of folds and waves, for a
+    passage can't be a straight line".
+    The tube (`Tubed`): a ray `depth` radii down the wall (`Meet`; in a straight tube the cotangent of its angle off the
+    way flown: the wall beside the camera at a right angle to the way, the far wall toward the way) shows a band of the
+    sky round the way, 35 to 145 degrees off it (`BandFrom`, `BandSpan`), once every 6 radii (`TubeLong`), and the walls
+    run past: half a radius a second in the ball, and on a ride 9.7 radii more (`Look.run`, `RunRadii`: half a radius a
+    second at its ends, 1.8 in the middle). So what a sky has beside the way is drawn out along the tube beside the
+    camera and small down the tube, comes out of its far end and goes by, as a wall does (the film's tube: dark, with
+    stars and the bright hearts of clouds drawn out along it). A place in the sky keeps its side of the way, so nothing
+    turns (the first look's rings read as a space that turns), and the band leaves out what lies along the way, which a
+    tube draws round into arcs. The band is laid twice, half a length apart, the one fading where the other begins anew:
+    no seam. Either way down the tube the wall is lost in the dark (`DarkFrom`, `DarkOver`; its stars go out little by
+    little): there is no end to see, and no light. Stars are put back as points (`Stars`) and drawn out along the tube
+    by what the walls run in 0.02 s (`Shutter`: the paper's fig. 12, the streaks in the film's ball "are a result of
+    motion blur", its shutter "approximately 0.02 seconds"); the clouds by 0.3 of that (`CloudTrail`: with all of it the
+    wall was a blur, not a sky).
+    Its shape (`Line`, `Lean`, `Wide`): the tube's middle line sways off the way flown, up to two thirds of a radius to
+    either side and up and down (`LineOff`), in waves 13 to 26 radii long, and its wall is drawn in and let out along it
+    by a fifth or so (`WideBy`: two and three times round and all round, waves 6 to 10 radii long). Both lie in the tube
+    as its walls do and run past with them, the camera on the middle line and looking along it: so the tube ahead sways
+    as its bends come, its dark end is off the middle of the view and at times behind a bend, and the walls go by in
+    folds. Long waves and no more than these, each standing where it is round the tube: short ones are the ripples
+    again, and a wave that goes round is a tube that turns. Where a ray meets that wall is stepped to (`Meet`: eight
+    steps, each the room left to the wall over how fast the ray comes nearer to it, no further than 2.5 radii; a bend
+    the far tube is hidden behind is met where it hides it), and with none of the shape there the first step is the
+    straight tube's place. The ball's tube is the same one, bends and all (`_Clear.y`), each wave a whole number of
+    times in what the walls' run is counted in (`WormholeView.FlowWrap`, 600 radii).
+    What the sway is laid by across the way (`WormholeView.TubeFrame`, the shader's `_Frame`) is level in the region
+    the ride began in, and on the way out it is that same direction as the eye has it: made in the region left (`_Other`
+    turns the way into it) and turned back. The shader made it from each region's own up before. The ship keeps how it
+    lay as it comes in and is upright in the next region, so for a ship that had come in rolled (one that has pitched
+    and turned is: `ShipController` turns it about its own axes) the bends stood round the way by that roll at the
+    swap, and the tube's dark end lay to the other side from one frame to the next (the user's third play test,
+    2026-12-19, with two stills a frame apart: "the most important problem is that the transition doesn't join: this
+    second the wormhole still lies this way, the next it has suddenly become that"; their recording has the one jump
+    3.0 s into the ride, at the swap). A ship flown in level showed nothing, which is how the films made of the ride
+    had missed it: filmed on its back, the picture's step at the swap was 3.2 times a frame's usual one before and is
+    1.1 times now; banked 70 degrees and pitched 20, 3.5 before and 1.2 now. The ride's clock and the walls' run go on
+    over the swap to the millisecond as well (`WormholeRide.carriedOver`; `TakeOver` sets the run after its first
+    `LateUpdate`, which had run the walls on a frame's worth as in a ball at rest). The ride's line in the log says
+    how the ship lay (`pitched .. rolled .. deg`).
+    Going in is the ball's picture opening out. On a ride the tube is seen folded toward the way flown (`Look.seen`; a
+    fold f: what lies at the half angle whose tangent is e^f t shows at t, a Moebius map of the sphere, so nothing in it
+    is sheared and it has no edge) by `FoldSeen` (0.6) as the ship is taken, which is how the ball has it from where the
+    ride begins (the ball's middle is pressed 1.76 times there, 0.38 radii before the mouth), and that fold goes within
+    2 s (`SeenMs`), on as it did while the ball grew and at rest at the end: the tube opens out round the ship. In the
+    first 0.3 s (`ShownMs`) a ray's place in the tube moves from where the ball's light has it to where that fold has
+    it, one picture all the while (the two laid over each other for those 0.3 s showed every star twice), and what else
+    is on the screen, this region bent round the ball, goes over to the tube. The walls run on from where they were in
+    the ball (`WormholeView.flowed`, handed over the swap too) at the pace they had. They are the sky left as they come:
+    nothing of the other region's colours shows in the first 1.3 s. From then to 4.0 s they go over to the sky ahead
+    (`Look.mix`, 0.69 at the swap), the one sky laid over the other, neither tinted. Coming out (`Ahead`), the sky ahead
+    as it is comes up the tube with all that is in it: from 3.3 s to 5.8 s, from 10 radii down the tube (lost in the
+    dark there) to the camera, ever slower (`Look.near`). It is a wall of the tube as well, but all of that sky once
+    along it, drawn out along the way flown 3.1 times (`Stretch`, as much as the bands are: its sides long beside the
+    ship, what lies ahead small down the tube), and the walls of bands go over into it half a band's length behind where
+    it begins. So a band of sky laid again and again never goes over into a sky that lies once in the same place, which
+    is what the rings were. From 3.4 s to 4.9 s the tube's bends and folds go (`Look.bent`), from 4.6 s to 5.6 s the
+    dark it is lost in draws back down it (`Look.lost`; the last of it, a spot in the middle of the view, goes out
+    before it is a black bead on what lies there), and from 5.0 s to 6.8 s the stretch goes (`Look.tube`,
+    `Look.stretch`), at rest at the end: the arrival, a third of its size in the far end of the tube, comes out of the
+    dark there and grows to where it is, and at a stretch of none the passage is the screen behind it (`placed`: the
+    depth is the scene's again). The bends first, all of them: a bent tube hides its own far end, and what lies straight
+    ahead showed round that hidden end, a station drawn in to a point and a planet with corners (films, 2026-12-18).
+    From 5.1 s to 6.8 s that sky goes from the dark it has in the ball to its own light (`plain`); its sun, its planets
+    and what is solid are in their own light from the first (dark with the sky, a planet's dim side was a black blot
+    that came to light where it stood: fading in once more). What of the level is see-through (its fog, its motes, the
+    sun's glare) comes back in the last 0.4 s (`arrival`). Nothing in all of it is laid over the picture and faded in,
+    and there is nothing to fly out of.
+    What that sky is made of (`Ahead`): the region's picture with its sun and planets (`WormholeView.Around`, a cube map
+    drawn a side a frame from the swap on, `DrawAround`: they are see-through, drawn after the screen's own copy of
+    itself, which has none of them), and over it what is solid where that place is on the screen (the level, drawn
+    behind the passage: its station, rocks and ships, told by the screen's depth; never what is nearer than the ship
+    flown, and going out toward the screen's edge while the sky is drawn out, when the view holds more of it than the
+    screen does). Its stars are put back as points like the walls', none in front of what is solid or of a sun or planet
+    (told by where `Around` and the sky alone differ). `Around` was made for a view that held more than the screen: with
+    the sky alone there the Void's planet, half off the screen, was cut off straight where the screen ended (frames of
+    the ride into the Void, 2026-12-18). It is drawn under the level's own lights (`WormholeRide.Place` sets them for it
+    and back, `WormholeLights.Blend(1, 1)`): drawn while the lights were on their way over, its planet was lit from
+    another side than the screen's and showed its night side there. After the ride it is what the mouth come out of
+    bends of this region, and that mouth's ball shows the tube with this region's sky, as every ball does. A sky lies as
+    it does in its own region (`_Other`, the ride's join), so nothing has to turn into place. Both skies are in the tube
+    on both sides of the swap, each without its sun and planets: going in, this region's is `WormholeView.Sky` and the
+    other end's `Remote`; the ride takes both over the swap (`HandOver`, `TakeOver`), where they change places (the sky
+    flown into is the next view's `Local`, the sky left its `Remote`). The frame of the swap shows the picture of the
+    frame before it (measured on the films: no change).
+    The light on the hull goes over on the way in (`WormholeLights`, `Look.light`, 0.6 s to 2.8 s): the two regions
+    light it differently (another sun from another side, of another colour), and with each level's own lights the lit
+    side jumped across and turned the next sky's colour in the one frame of the swap. So the scene's two lights,
+    GoF2/Hull's globals of them and the rim colour are those of the region left blended into those of the region ahead,
+    the other region's directions turned as the ride joins the two; and what the hull shows of a sky itself (its
+    reflection cube map, the URP reflection, the sky's ambient light: each scene's own, not to be blended) is gone by
+    1.5 s and the next region's comes over 2.2 s after the swap (`Look.lit`, 0 at the swap), so the swap changes nothing
+    that shows. The level's motes (SET_STARS, `SpaceLevel.Motes`) fade with its fog: they hung in the passage like
+    pebbles.
+  - The ride (`WormholeRide`, clock `WormholeTimeline`): 3.0 s in, 4.0 s out (the request's "a few seconds' crossing").
+    On the way in the ship flies on as it flew, the way it was heading and the way up it was, wherever in the mouth it
+    is (the user, 2026-12-18, of a ship that had come in aslant and was turned toward the middle: "fix the slanted
+    fly-in, being set straight looks very odd"; `SeamlessWormholeTests` holds its heading to half a degree); the camera
+    glides behind it in 1.3 s (`GatherMs`), and the passage takes over from the ball within 0.3 s (it lies round the
+    ball's middle at first, round the way flown after 0.7 s, `AxisMs`).
+    It flies there by itself, whatever it came in with (`WormholeRide.Settle`; the user's first play test of a build,
+    2026-12-19: a ship that flew in boosting sat far ahead in the view all the way through, the boost's look and sound
+    still on, "it has to be set back, the boost taken off and its sound faded out"; and a cloaked one kept its cloak,
+    "it has to drop the cloak itself, as the seamless jump does"). As before the seamless planet jump, a boost winds
+    down through its own closing sixth and its sound fades (`FlightModel.WindDownBoost`,
+    `PlayerEngine.FadeOutBoostSound`), and the cloak comes off through its own closing fade (`PlayerCloak.Disengage`: 2
+    s at most, over before the swap, where the next orbit's ship has none on; `PlayerCloak.Use` does nothing while a
+    ride runs). The autopilot ends, and the navigation is held from the mouth to the arrival (`Navigation.HoldForRide`,
+    `RideHeld`: no fast-forward, cruise or cruise drive, nothing to interact with). What put the ship far ahead: the
+    chase camera trails a ship by its speed (`ChaseCamera.SteadyPose`), and the ride took its place behind the ship, for
+    both halves, from the speed the ship came in with, a boost's or the cruise's 5x; it is the place for the ship's own
+    top speed at most now, the ship slows to that speed as the camera gathers there, and the view narrows to its own
+    width with it (a boost's wider one stayed, and jumped at the swap: the next orbit's camera has no boost to show).
+    `SeamlessWormholeTests` flies in boosting and cloaked.
+    What still shows of the ball meanwhile is what
+    showed from outside, seen from where it was seen and from ever nearer, never from the mouth itself (there the
+    light's way has all of what lies through it in a line). In the middle of the passage, in one frame, the original's
+    ride runs (the story's step, the session's fields) with `SpaceLevel.SwapScene` in place of the load; the skies go
+    over with it, so the passage goes on as it was. It ends at the original's arrival point; the launch camera counts as
+    running until then, so the radio, the scripts and the controls wait as they did. The level's script holds still on
+    the way in (`SpaceLevel.WormholeRiding`), and nothing hurts the ship. Once the passage hides the region, the rest of
+    the way in is flown 30 km off from it: a missile chasing the ship had exploded in the passage. The engines' plume
+    goes along on that leap (`WormholeRide.Carry`: its particles live in the world; left where they were, and that
+    frame's flung off by the leap, the engines were dark for one frame in the middle of the passage;
+    `SeamlessWormholeTests` holds the plume to the ship).
+  - The swap's frame (the user's play test, 2026-12-19: "there is a clear hitch in the crossing, it isn't smooth; it
+    must be the preloading"; it was: unlike the planet jump, the ride prepared nothing of its arrival but the two
+    skies). Measured in the Editor (batch mode, 640x480, Mixed collision, real-clock frame lengths, a normal frame
+    1.3 ms; never in a player: there the ride's own line in the log says it, below). Before: two or three slow frames
+    in a row, 40 + 60 (+ 25) ms to an orbit seen before and 70 + 97 + 34 up to 139 + 156 + 87 ms to a new one, and
+    three to five more of 40-60 ms right after the ride where a wormhole opened again (the Debug page's). Now: one
+    frame of 34-38 ms (48-118 ms to an orbit new to the session, then 23-26 ms), 20-47 ms as the ships come, nothing
+    after the ride. What does it:
+    - `WormholeView.Prepare` reads the arrival ahead while the hole is in sight (`OrbitBuilder.WarmArrival`: the
+      station, the jumpgate, the asteroids, the sun's and the planets' pictures, the reflection cube; `ModelWarmup`:
+      `Resources.LoadAsync`, a mod's or a skin's template one a frame) and has the collision hulls cooked on worker
+      threads (`HullCollision.Warm`: `Physics.BakeMesh` in a job, `Cook` takes its result or waits for it). The swap's
+      frame had read them from disk and cooked them itself (the cooking warning in the user's Player.log).
+    - The arrival's ships (`Traffic.Setup`'s `spread`) come from the fourth frame on, one a frame, each once its model
+      is read (asked for in the frame after the build: asked for in it, the scene's synchronous load waited for them
+      all; `SpreadPatience`: read on the spot after 180 frames). No plan of them is made ahead as the planet jump
+      makes one (`HyperJump.Prepare`): the ranks, the story's step and the session's fields it is drawn from change at
+      the swap.
+    - A picture's texture (a cube of 2048 a side with mips and depth, over 200 MB: making one took 40-55 ms) is kept
+      30 s for the next picture (`WormholePanorama`'s spares, `Take` / `Tick`): the swap let one go and made another
+      in its one frame, a hole opening after an arrival made three. The arrival's own picture is begun in the third
+      frame out (`AroundFromFrame`). The Debug page's wormhole opens once the mouth behind has closed
+      (`WormholeView.Leaving`, 6 s at most) and takes that one's.
+    - The sky's ambient probe (`SkyReflection.Update`, six read-backs) is taken once, not twice (`SetupSky`'s `ambient`:
+      a level swapped in gets it in `OnSwapped`, when its scene is the active one); the next orbit's tables are read
+      400 ms into the ride (`TablesMs`), no longer in the leap's frame.
+    - Left in the swap's frame: the level's build (`SpaceLevel.Awake` and its instantiations), the old level's
+      destruction, the kept HUD taking the new level (UI Toolkit's layout, 12-15 ms). The first crossing of an Editor
+      session has two more frames of ~80 ms as the ships come (`NpcShip.Update` alone 51 ms of its own in the plain
+      profiler: taken for the Editor compiling it on first use, not checked in a player).
+    - `WormholeRide: out. Frames (real ms): in worst .. (at ..), the swap .. then .., out worst .. (at ..), mean ..` in
+      the log after every ride (`WormholeRide.Frames`): the real lengths of its frames on that machine.
+    - Never measure this with `-deepprofiling`: it ran the machine out of memory (2026-12-19). The plain profiler
+      with `Profiler.maxUsedMemory` capped, or the ride's line.
+    The HUD is kept as in the planet jump's swap (a new one made the frame ~280 ms). The Void's planet (size and turn
+    drawn at random at every build) is that of the layout the mouth flown into made ahead, as its arrival point is
+    (`WormholeRide.CarriedVoid`); built anew, two planets showed across the screen's edge.
+  - The original's cut stays for the option off, VR, a device that can't draw it, the end of 42 (the script fades to black
+    first) and a co-op follower (the leader's move takes it along).
+  - Tests: `WormholeOpticsTests`, `SeamlessWormholeTests` (an event's, the story's 24 into the Void and back, a ship that
+    comes in boosting and cloaked, the Debug page's wormhole that stays, the arrival read ahead with its hull cooked
+    and the ride's line in the log, a ship that comes in all but on its back (the way down the tube and what its bends
+    are laid by stay where they were, to the eye, to half a degree over the swap), a ride in a hosted session (the
+    same ride and swap; the arrival is the session's orbit, run by the player as the first one there), the option).
+    For flying it by hand: the pause menu's Debug page, Actions, "Wormhole test" (docs/notes/debug-tools.md): a
+    wormhole that stays open, and one leading back at the other end.
 - **Alien orbit** (`Session.VoidOrbit` = station −1, the Void's home, `OrbitLayout.alienOrbit`): the Void station
   (`station_void`, collision 1001, plus the remake's 400 m boxes for the outer blades and lower spire the 1001 volumes
   miss at its held 13.6 km pose, `CollisionVolume.VoidStationExtras`, #37; battlestation after the Valkyrie add-on,
