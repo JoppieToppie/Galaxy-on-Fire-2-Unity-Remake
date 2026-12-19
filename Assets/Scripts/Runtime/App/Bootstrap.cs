@@ -73,6 +73,7 @@ namespace GoF2Remake
             Visuals.ClassicBloomPass.Install();   // the "Original" bloom option
             Visuals.SharpenPass.Install();        // remake (#334): Options > Graphics "Sharpening" (AMD CAS)
             Visuals.RadialBlurPass.Install();     // Modified: the original's boost blur (post effect 0x1400002), always on
+            Visuals.HyperWarpPass.Install();      // Remake, experimental: the seamless planet jump's warp (World.HyperJump)
             Visuals.PreTransformGuard.Install();  // Android Vulkan: the scene never drawn straight to the pre-rotated back buffer
             FrameGeneration.Install();            // Windows D3D12, NVIDIA: DLSS Frame Generation and Reflex (Streamline)
             HitchLogger.Install();                // development builds: frame hitches to hitches.log
@@ -145,9 +146,12 @@ namespace GoF2Remake
             ApplyVolume();
         }
 
-        /// <summary>The master volume, or silence while the window is in the background with "Mute in background" on.</summary>
+        /// <summary>The master volume, or silence while the window is in the background with "Mute in background" on, and in
+        /// a process that has no window at all (batch mode: a background test run, a server; as SplashMusic and UiSounds keep
+        /// quiet there. The user, 2026-12-19: "mute while testing": a play-mode run in the background played the levels'
+        /// music and shots aloud).</summary>
         static void ApplyVolume() =>
-            AudioListener.volume = Settings.MuteInBackground && !focused && !Application.isMobilePlatform ? 0f : Settings.MasterVolume;
+            AudioListener.volume = Application.isBatchMode || (Settings.MuteInBackground && !focused && !Application.isMobilePlatform) ? 0f : Settings.MasterVolume;
 
         static void ApplyAll()
         {

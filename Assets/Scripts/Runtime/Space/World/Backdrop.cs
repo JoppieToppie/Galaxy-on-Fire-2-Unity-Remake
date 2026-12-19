@@ -59,6 +59,7 @@ namespace GoF2Remake.World
             public Vector2 discCentre;   // (and its disc in the png: its centre, its radius, in the png's width)
             public float discRadius;
             public readonly List<MeshRenderer> extra = new List<MeshRenderer>();   // (its companions' renderers)
+            public Body ring;            // remake (HyperJump): its ring billboard, if it has one
             public readonly List<(Vector3 at, float radius)> extraAt = new List<(Vector3, float)>();   // (and where they lie, in its radii)
             public MeshRenderer shell;   // remake mods: its atmosphere (GoF2/Es2Atmosphere), faded with it
             public Body starStreak;      // remake mods: the star's horizontal streak (additive)
@@ -153,6 +154,7 @@ namespace GoF2Remake.World
                         var ring = Make(p.texture + "_ring", ringMat, 2902, dir, rot, p.scale * 4f);
                         SetProps(ring.t, mirror, Color.clear);
                         rings.Add(ring);
+                        rb.ring = ring;
                     }
                     continue;
                 }
@@ -180,6 +182,7 @@ namespace GoF2Remake.World
                     var ring = Make(p.texture + "_ring", ringMat, 2902, dir, rot, p.scale * 4f);
                     SetProps(ring.t, mirror, Color.clear);
                     rings.Add(ring);
+                    body.ring = ring;
                 }
             }
             sunGlowStyle = -1;
@@ -238,6 +241,244 @@ namespace GoF2Remake.World
 
         /// <summary>A planet's size of its own here, by its transform (PlanetTargets).</summary>
         public float PlanetScale(Transform planet) => planets.Find(p => p.t == planet)?.scale ?? 0f;
+
+        // ---- the seamless planet jump (HyperJump): the planet flown at handed from one orbit's backdrop to the next one's
+
+        /// <summary>Remake (HyperJump): a planet of this backdrop as drawn now: its direction from the camera, its quad's turn, its
+        /// size on its quad (its own scale x planetSize; the orbit planet's zoom in), its png's mirroring and tint. False when
+        /// it isn't this backdrop's.</summary>
+        public bool PlanetLook(Transform planet, out Vector3 dir, out Quaternion rot, out float drawn, out bool mirror, out Color tint)
+        {
+            var b = planets.Find(p => p.t == planet);
+            dir = b != null ? b.dir : Vector3.forward;
+            rot = b != null ? b.rot : Quaternion.identity;
+            drawn = b == null ? 0f : (b.orbitPlanet ? OrbitPlanetBase() : b.scale) * planetSize;
+            mirror = false;
+            tint = Color.clear;
+            if (b == null) return false;
+            propsBlock ??= new MaterialPropertyBlock();
+            b.r.GetPropertyBlock(propsBlock);
+            mirror = propsBlock.GetFloat(MirrorId) > 0.5f;
+            tint = propsBlock.GetColor(TintId);
+            return true;
+        }
+
+        /// <summary>Remake (HyperJump): the orbit planet's direction and quad turn as this orbit has them (before any Turn).</summary>
+        public bool OrbitPlanetPose(out Vector3 dir, out Quaternion rot)
+        {
+            var b = planets.Find(p => p.orbitPlanet);
+            dir = b != null ? b.dir0 : Vector3.forward;
+            rot = b != null ? b.rot0 : Quaternion.identity;
+            return b != null;
+        }
+
+        /// <summary>Remake (HyperJump): the orbit planet's size on its quad before planetSize, as LateUpdate draws it now (its own
+        /// scale and the zoom by orbitZ or the camera; none in a ring orbit or the alien orbit). 0 without an orbit planet.</summary>
+        public float OrbitPlanetBase()
+        {
+            var b = planets.Find(p => p.orbitPlanet);
+            if (b == null) return 0f;
+            return layout != null && !layout.ringOrbit && !layout.alienOrbit ? b.scale + Zoom(cam != null ? cam.transform.position : Vector3.zero) : b.scale;
+        }
+
+        /// <summary>Remake (HyperJump): the orbit planet's png mirroring and tint as this orbit built it (its lit rim on its sun's
+        /// side). False without an orbit planet.</summary>
+        public bool OrbitPlanetOwnLook(out bool mirror, out Color tint)
+        {
+            var b = planets.Find(p => p.orbitPlanet);
+            mirror = false;
+            tint = Color.clear;
+            if (b == null) return false;
+            builtLook ??= (MirrorOf(b), TintOf(b));
+            (mirror, tint) = builtLook.Value;
+            return true;
+        }
+
+        /// <summary>Remake (HyperJump): the orbit planet mirrored as 'mirror' says (null: its own) and tinted 'tint' blended
+        /// 'ownTint' (0..1) toward its own tint (another orbit's look of the same planet). A rebuilt sphere's companions move
+        /// with its mirroring.</summary>
+        public void OrbitPlanetLook(bool? mirror, Color tint, float ownTint = 0f)
+        {
+            var b = planets.Find(p => p.orbitPlanet);
+            if (b == null) return;
+            builtLook ??= (MirrorOf(b), TintOf(b));
+            bool m = mirror ?? builtLook.Value.mirror;
+            var c = Color.Lerp(tint, builtLook.Value.tint, Mathf.Clamp01(ownTint));
+            if (b.rebuilt != null && b.mirror != m)
+            {
+                // (the companions' places mirror with it, RebuiltPlanets.Companions)
+                for (int i = 0; i < b.extraAt.Count; i++) b.extraAt[i] = (new Vector3(-b.extraAt[i].at.x, b.extraAt[i].at.y, b.extraAt[i].at.z), b.extraAt[i].radius);
+                b.mirror = m;
+                placedValid = false;
+            }
+            SetLook(b.r, m, c);
+            foreach (var e in b.extra) SetLook(e, m, c);
+            if (b.ring != null) SetLook(b.ring.r, m, Color.clear);
+        }
+        (bool mirror, Color tint)? builtLook;
+
+        // ---- the orbit planet's stand-in (HyperJump) -------------------------------------------------------------------
+
+        /// <summary>The orbit planet as another orbit draws it, drawn over it (AddOrbitPlanetStandIn), null without one.</summary>
+        Body standIn;
+
+        /// <summary>Remake (HyperJump; the user, 2026-12-13: the planet flown at turned upside down at once where the two orbits
+        /// mirror it the other way): a copy of the orbit planet (its companions, its ring) drawn over it, turned half round the
+        /// way to it and mirrored 'mirror', tinted 'tint': the other orbit's look of it, where this one is laid on half round
+        /// (HyperJump.HandOverTurn), until it fades (FadeOrbitPlanetStandIn) under the warp. Not for a mod's star or lit sphere.
+        /// False when there is nothing to copy.</summary>
+        public bool AddOrbitPlanetStandIn(bool mirror, Color tint)
+        {
+            var b = planets.Find(p => p.orbitPlanet);
+            if (b == null || standIn != null || b.sphere || b.star) return false;
+            var roll = Quaternion.AngleAxis(180f, b.dir0);
+            standIn = CopyBody(b, roll, mirror, tint);
+            if (b.ring != null)
+            {
+                standIn.ring = CopyBody(b.ring, roll, mirror, Color.clear);
+                rings.Add(standIn.ring);
+            }
+            placedValid = false;
+            return true;
+        }
+
+        /// <summary>The stand-in's opacity and its ring's.</summary>
+        public void FadeOrbitPlanetStandIn(float shown, float ringShown)
+        {
+            if (standIn == null) return;
+            FadeBody(standIn, shown);
+            if (standIn.ring != null) FadeBody(standIn.ring, ringShown);
+        }
+
+        /// <summary>The stand-in gone (faded out).</summary>
+        public void DropOrbitPlanetStandIn()
+        {
+            if (standIn == null) return;
+            foreach (var x in new[] { standIn.ring, standIn })
+            {
+                if (x == null) continue;
+                bodies.Remove(x);
+                rings.Remove(x);
+                Destroy(x.t.gameObject);
+            }
+            standIn = null;
+        }
+
+        /// <summary>The stand-in's transform as LateUpdate placed it (tests), null without one.</summary>
+        public Transform OrbitPlanetStandIn => standIn?.t;
+
+        /// <summary>A copy of 'b' turned 'roll' (about its own way) with its png mirrored 'mirror' and tinted 'tint', drawn after it
+        /// (one sorting order up, its queue kept: a lower one went under the sky's layers), turning with the bodies (Turn).</summary>
+        Body CopyBody(Body b, Quaternion roll, bool mirror, Color tint)
+        {
+            var go = Instantiate(b.t.gameObject, transform);
+            go.name = b.t.name + " (stand-in)";
+            var turn = b.rot * Quaternion.Inverse(b.rot0);
+            var c = new Body
+            {
+                t = go.transform, r = go.GetComponent<MeshRenderer>(), dir = b.dir, dir0 = b.dir0,
+                rot0 = roll * b.rot0, scale = b.scale, rebuilt = b.rebuilt, mirror = mirror,
+                discCentre = b.discCentre, discRadius = b.discRadius,
+            };
+            c.rot = turn * c.rot0;
+            for (int i = 0; i < b.extra.Count; i++)
+            {
+                var e = go.transform.GetChild(b.extra[i].transform.GetSiblingIndex()).GetComponent<MeshRenderer>();
+                c.extra.Add(e);
+                var (at, radius) = b.extraAt[i];
+                // (the companions' places mirror with it, RebuiltPlanets.Companions)
+                c.extraAt.Add((mirror != b.mirror && b.rebuilt != null ? new Vector3(-at.x, at.y, at.z) : at, radius));
+                SetLook(e, mirror, tint);
+            }
+            foreach (var r in go.GetComponentsInChildren<Renderer>()) r.sortingOrder += 1;
+            SetLook(c.r, mirror, tint);
+            bodies.Add(c);
+            return c;
+        }
+
+        /// <summary>Remake (HyperJump): a ring billboard for the orbit planet of a planet ring orbit (the orbit itself draws the ring
+        /// sky instead; the planet seen from afar, flown at, has its ring as the other orbits show it).</summary>
+        public void AddOrbitPlanetRing()
+        {
+            var b = planets.Find(p => p.orbitPlanet);
+            if (b == null || b.ring != null || layout == null || !layout.ringOrbit) return;
+            var ringMat = Load("sn_planet_ring");
+            if (ringMat == null) return;
+            var ring = Make(b.t.name + "_ring", ringMat, 2902, b.dir0, b.rot0, b.scale * 4f);
+            SetProps(ring.t, MirrorOf(b), Color.clear);
+            ring.dir = b.dir;
+            ring.rot = b.rot;
+            rings.Add(ring);
+            b.ring = ring;
+            placedValid = false;
+        }
+
+        /// <summary>Remake (HyperJump): one planet's opacity, and its ring's (after Fade, which sets every body).</summary>
+        public void FadePlanet(Transform planet, float shown, float ringShown) => FadePlanet(planets.Find(p => p.t == planet), shown, ringShown);
+
+        /// <summary>Remake (HyperJump): the orbit planet's opacity, and its ring's.</summary>
+        public void FadeOrbitPlanet(float shown, float ringShown) => FadePlanet(planets.Find(p => p.orbitPlanet), shown, ringShown);
+
+        void FadePlanet(Body b, float shown, float ringShown)
+        {
+            if (b == null) return;
+            FadeBody(b, shown);
+            if (b.ring != null) FadeBody(b.ring, ringShown);
+        }
+
+        void FadeBody(Body b, float f)
+        {
+            fadeBlock ??= new MaterialPropertyBlock();
+            bool added = b.r.sharedMaterial != null && b.r.sharedMaterial.HasProperty("_DstBlend") && b.r.sharedMaterial.GetFloat("_DstBlend") == (float)BlendMode.One;
+            b.r.GetPropertyBlock(fadeBlock);
+            fadeBlock.SetColor("_Color", added ? new Color(f, f, f, f) : new Color(1f, 1f, 1f, f));
+            b.r.SetPropertyBlock(fadeBlock);
+            if (b.shell != null) b.shell.SetPropertyBlock(fadeBlock);
+            foreach (var e in b.extra)
+            {
+                e.GetPropertyBlock(fadeBlock);
+                fadeBlock.SetColor("_Color", new Color(1f, 1f, 1f, f));
+                e.SetPropertyBlock(fadeBlock);
+            }
+        }
+
+        static readonly int MirrorId = Shader.PropertyToID("_Mirror"), TintId = Shader.PropertyToID("_Tint");
+        MaterialPropertyBlock propsBlock;
+
+        bool MirrorOf(Body b)
+        {
+            propsBlock ??= new MaterialPropertyBlock();
+            b.r.GetPropertyBlock(propsBlock);
+            return propsBlock.GetFloat(MirrorId) > 0.5f;
+        }
+
+        Color TintOf(Body b)
+        {
+            propsBlock ??= new MaterialPropertyBlock();
+            b.r.GetPropertyBlock(propsBlock);
+            return propsBlock.GetColor(TintId);
+        }
+
+        /// <summary>A renderer's _Mirror and _Tint (SetProps's) set, its other block values (the fade's _Color) kept.</summary>
+        void SetLook(Renderer r, bool mirror, Color tint)
+        {
+            if (r == null) return;
+            propsBlock ??= new MaterialPropertyBlock();
+            r.GetPropertyBlock(propsBlock);
+            propsBlock.SetFloat(MirrorId, mirror ? 1f : 0f);
+            propsBlock.SetColor(TintId, tint);
+            r.SetPropertyBlock(propsBlock);
+        }
+
+        /// <summary>getPlanetScaleFactor's zoom for a camera at 'at' (Unity), or by orbitZ when that is set.</summary>
+        float Zoom(Vector3 at)
+        {
+            // (OrbitScale: the camera's place in the original's coordinates; an approach's orbitZ comes unmapped)
+            float gameZ = orbitZ.HasValue ? -orbitZ.Value / OrbitLayout.MetersPerUnit
+                        : layout != null && layout.Scaled ? layout.Unplace(new Vector3(at.x, at.y, -at.z) / OrbitLayout.MetersPerUnit).z
+                        : -at.z / OrbitLayout.MetersPerUnit;
+            return Mathf.Clamp(gameZ / -800000f, -0.2f, 0.2f);
+        }
 
         /// <summary>A level script's scale on the sun billboard (the supernova cutscenes: planets[0] x0.95 / x4 per frame).</summary>
         [System.NonSerialized] public float sunScaleFactor = 1f;
@@ -501,11 +742,7 @@ namespace GoF2Remake.World
             }
 
             // getPlanetScaleFactor: f = clamp(camera game z / -800000, -0.2, 0.2) (game z = -Unity z / 0.05).
-            // (OrbitScale: the camera's place in the original's coordinates; an approach's orbitZ comes unmapped)
-            float gameZ = orbitZ.HasValue ? -orbitZ.Value / OrbitLayout.MetersPerUnit
-                        : layout != null && layout.Scaled ? layout.Unplace(new Vector3(c.x, c.y, -c.z) / OrbitLayout.MetersPerUnit).z
-                        : -c.z / OrbitLayout.MetersPerUnit;
-            float zoom = Mathf.Clamp(gameZ / -800000f, -0.2f, 0.2f);
+            float zoom = Zoom(c);
             foreach (var p in planets)
             {
                 // StarSystem::render: not in the alien orbit or a planet ring orbit (the orbit planet stays at its size).
@@ -531,6 +768,13 @@ namespace GoF2Remake.World
                     Place(p.starStreak, c, starRot, new Vector3(size * (1f + ef * StarStreakLength), size * StarStreakHeight, 1f));
                     Show(p.starStreak.t.gameObject, ef > 0f);
                 }
+            }
+            if (standIn != null)
+            {
+                // (as big as the orbit planet it stands over)
+                float k = (standIn.scale + (!layout.ringOrbit && !layout.alienOrbit ? zoom : 0f)) * planetSize;
+                if (standIn.rebuilt != null) PlaceRebuilt(standIn, c, k);
+                else Place(standIn, c, standIn.rot, Vector3.one * k);
             }
             foreach (var r in rings) Place(r, c, r.rot, Vector3.one * (r.scale * planetSize));
             placedFor = PlacementKey();

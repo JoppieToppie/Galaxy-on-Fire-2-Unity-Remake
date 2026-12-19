@@ -79,15 +79,19 @@ namespace GoF2Remake.Tests
         public void PresentationPresetsApplyOnlyTheirOptionsAndResetToFancy()
         {
             Settings.InputHints = false;
+            Settings.SeamlessPlanetJump = false;
             Settings.ApplyPresentationPreset(0);
             Assert.IsFalse(Settings.LaunchCamera || Settings.HangarFlights || Settings.AnimatedDialogue);
-            Assert.IsTrue(Settings.AutoAdvanceDialogue);
+            Assert.IsTrue(Settings.AutoAdvanceDialogue && Settings.SeamlessPlanetJump, "Fast: no loading screen between planets either");
             Assert.AreEqual(4, Settings.SystemMapAnimationSpeed);
             Assert.AreEqual(0, Settings.CurrentPresentationPreset);
+            Settings.SeamlessPlanetJump = false;
+            Assert.AreEqual(-1, Settings.CurrentPresentationPreset, "the seamless jump off is neither preset");
+            Settings.SeamlessPlanetJump = true;
             Settings.SystemMapAnimationSpeed = 2;
             Assert.AreEqual(-1, Settings.CurrentPresentationPreset);
             OptionsCatalog.ResetPage(OptionPage.Cosmetics);
-            Assert.IsTrue(Settings.LaunchCamera && Settings.HangarFlights && Settings.AnimatedDialogue && Settings.AutoAdvanceDialogue);
+            Assert.IsTrue(Settings.LaunchCamera && Settings.HangarFlights && Settings.AnimatedDialogue && Settings.AutoAdvanceDialogue && Settings.SeamlessPlanetJump);
             Assert.AreEqual(1, Settings.SystemMapAnimationSpeed);
             Assert.AreEqual(1, Settings.CurrentPresentationPreset);
             Assert.IsFalse(Settings.InputHints);

@@ -12,7 +12,7 @@ namespace GoF2Remake.Tests
         public void EveryScopedPreferenceHasAnExplicitPresetValue(bool cosmetics)
         {
             var keys = cosmetics ? Settings.CosmeticsKeys.Concat(new[] { "rebuiltPlanets", "cameraShake", "remasteredEffects" }) : Settings.GameplayKeys;
-            var excluded = new[] { "cosmeticExperienceCustom", "gameplayExperienceCustom", "preciseShipCollision", "autoJumpgate", "systemMapAnimationSpeed",
+            var excluded = new[] { "cosmeticExperienceCustom", "gameplayExperienceCustom", "preciseShipCollision", "autoJumpgate", "systemMapAnimationSpeed", "seamlessPlanetJump", "seamlessWormhole",
                 "showStoryStep", "speedrunTimer", "speedrunSplits", "speedrunLength", "speedrunTiming", "speedrunCompare",
                 "speedrunPosition", "speedrunLiveSplit" };
             CollectionAssert.AreEquivalent(keys.Except(excluded), ExperiencePresets.ForScope(cosmetics).Select(v => v.Key));

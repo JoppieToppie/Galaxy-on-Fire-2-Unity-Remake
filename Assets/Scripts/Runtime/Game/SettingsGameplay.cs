@@ -57,6 +57,19 @@ namespace GoF2Remake.Data
         /// <summary>Remake, experimental (OrbitScale, the user's request 2026-11-15): the stations, gates and other structures
         /// of an orbit at 1x..6x their size, the orbit grown around them (1 = the original; single player only). Read when
         /// an orbit is built: a change shows in the next one.</summary>
+        /// <summary>Remake, experimental (the user's request, 2026-12-12; World.HyperJump, Data.HyperJumpTimeline): a planet jump
+        /// is one flight into the next orbit, at most 8 s, with no load to wait for: "Activating hyperdrive.", the warp, the
+        /// next orbit coming out of it. Off = the original's jump. Never into an orbit a script opens (Navigation.ScriptedArrival)
+        /// nor in an arena. A presentation option (Cosmetics, on in both Fast and Fancy: ApplyPresentationPreset; a
+        /// contributor's review of PR #423, 2026-12-12), each player's own in a session.</summary>
+        public static bool SeamlessPlanetJump { get => GetBool("seamlessPlanetJump", true); set => SetBool("seamlessPlanetJump", value); }
+        /// <summary>Remake (the user's request, 2026-12-18; World.WormholeView / WormholeRide): the Void's and the events' wormholes as a
+        /// ball of bent space with the other region in it, flown through into the next orbit with no load to see. Off = the
+        /// original's model and its cut to the next level. A presentation option (Cosmetics), each player's own in a session.</summary>
+        public static bool SeamlessWormhole { get => GetBool("seamlessWormhole", true); set => SetBool("seamlessWormhole", value); }
+        /// <summary>... and the ship computer's "Activating hyperdrive." (RADIO_0_12, text 1686) as it starts (the user, 2026-12-12;
+        /// Sound > Effects, off by default).</summary>
+        public static bool SeamlessJumpVoice { get => GetBool("seamlessJumpVoice", false); set => SetBool("seamlessJumpVoice", value); }
         public static float StationScale
         {
             get => Snap(Get("stationScale", 1f));

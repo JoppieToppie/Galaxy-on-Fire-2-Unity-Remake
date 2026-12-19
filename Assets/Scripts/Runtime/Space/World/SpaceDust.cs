@@ -16,12 +16,19 @@ namespace GoF2Remake.World
         const float M = OrbitLayout.MetersPerUnit;
 
         Color full;
+        float faded = 1f, thinned = 1f;
 
         /// <summary>The sprites' strength, 0..1: an arrival from between the systems eases its fog in (Visuals.WarpSky).</summary>
-        public void Fade(float amount)
+        public void Fade(float amount) { faded = amount; Show(); }
+
+        /// <summary>A second say on their strength, whatever else fades them: none of them by the mouth of a spherical wormhole
+        /// (WormholeView: a veil of grey over a ball that is to be dark).</summary>
+        public void Thin(float amount) { thinned = amount; Show(); }
+
+        void Show()
         {
             var mat = GetComponent<MeshRenderer>().sharedMaterial;
-            if (mat != null) mat.SetColor("_Color", new Color(full.r, full.g, full.b, full.a * amount));
+            if (mat != null) mat.SetColor("_Color", new Color(full.r, full.g, full.b, full.a * faded * thinned));
         }
 
         public void Build(Material material, int count, float minSizeUnits, float maxSizeUnits, Color color,

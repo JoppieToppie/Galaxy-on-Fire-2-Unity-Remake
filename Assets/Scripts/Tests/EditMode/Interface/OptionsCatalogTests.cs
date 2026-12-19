@@ -49,7 +49,7 @@ namespace GoF2Remake.Tests
         public void CosmeticsAndGameplayUseTheAgreedSubsections()
         {
             var all = OptionsCatalog.All();
-            foreach (var id in new[] { "launchCamera", "hangarFlights", "animatedDialogue" })
+            foreach (var id in new[] { "launchCamera", "hangarFlights", "animatedDialogue", "seamlessPlanetJump", "seamlessWormhole" })
             {
                 var row = all.First(o => o.id == id);
                 Assert.AreEqual(OptionPage.Cosmetics, row.page, id);
@@ -74,6 +74,10 @@ namespace GoF2Remake.Tests
                 Assert.AreEqual(cosmetic ? OptionPage.Cosmetics : OptionPage.Gameplay, row.page);
                 Assert.AreEqual(cosmetic ? OptionSection.SpecialFeatures : OptionSection.GameRules, row.section);
             }
+            // (the seamless jump's voice with the other sound effects: a contributor's review of PR #423)
+            var voice = all.First(o => o.id == "seamlessJumpVoice");
+            Assert.AreEqual(OptionPage.Sound, voice.page);
+            Assert.AreEqual(OptionSection.SoundEffects, voice.section);
             Assert.AreEqual(OptionPage.Accessibility, all.First(o => o.id == "discordPresence").page);
             var rules = all.Where(o => o.section == OptionSection.GameRules).ToList();
             Assert.IsFalse(all.Any(o => o.id == "cosmeticExperience"));

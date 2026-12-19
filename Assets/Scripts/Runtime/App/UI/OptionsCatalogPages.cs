@@ -231,6 +231,22 @@ namespace GoF2Remake.UI
                 () => World.OrbitScale.Choices.Select(c => c <= 1f ? X("stationScaleOriginal", "Original") : c.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "×").ToArray(),
                 () => Mathf.Max(0, System.Array.IndexOf(World.OrbitScale.Choices, Settings.StationScale)), i => Settings.StationScale = World.OrbitScale.Choices[i],
                 () => X("stationScaleHelp", "Stations, jumpgates and other structures are bigger, and the orbit around them grows with them. Shown from the next orbit on. Single player only.")));
+            // Remake, experimental (the user's request, 2026-12-12; World.HyperJump): the planet jump as one seamless flight. On
+            // Cosmetics > Presentation (OptionsOrganization; on in Fast and Fancy), its voice on Sound > Effects (a contributor's review).
+            var seamlessJump = Toggle("seamlessPlanetJump", OptionPage.Gameplay, () => X("seamlessPlanetJump", "Seamless planet travel (experimental)"),
+                () => Settings.SeamlessPlanetJump, v => Settings.SeamlessPlanetJump = v);
+            seamlessJump.description = () => X("seamlessPlanetJumpHelp", "A jump to another planet is one flight with no loading: the hyperdrive spools up, space warps as the ship accelerates, and it slows into the next orbit within 8 seconds. In multiplayer too; story and mission arrivals keep the original jump.");
+            list.Add(seamlessJump);
+            // Remake (the user's request, 2026-12-18; World.WormholeView): the wormholes' look and ride, a change shows at once.
+            list.Add(Choice("seamlessWormhole", OptionPage.Gameplay, () => X("seamlessWormhole", "Wormhole"), false,
+                () => new[] { X("seamlessWormholeOriginal", "Original"), X("seamlessWormholeRemastered", "Remastered, seamless") },
+                () => Settings.SeamlessWormhole ? 1 : 0, i => Settings.SeamlessWormhole = i == 1,
+                () => X("seamlessWormholeHelp", "Remastered: a sphere of bent space. Fly in, and a few seconds through its tunnel you come out in the other system with no loading. Original: the 2010 model and a cut to the next place. The story is the same either way.")));
+            var seamlessVoice = Toggle("seamlessJumpVoice", OptionPage.Sound, () => X("seamlessJumpVoice", "Seamless travel: hyperdrive voice"),
+                () => Settings.SeamlessJumpVoice, v => Settings.SeamlessJumpVoice = v);
+            seamlessVoice.description = () => X("seamlessJumpVoiceHelp", "The ship computer says \"Activating hyperdrive\" as a seamless planet jump starts.");
+            seamlessVoice.enabled = () => Settings.SeamlessPlanetJump;
+            list.Add(seamlessVoice);
             list.Add(Toggle("hangarFlights", OptionPage.Gameplay, () => X("hangarFlights", "Hangar arrival and take-off"),
                 () => Settings.HangarFlights, v => Settings.HangarFlights = v));
             list.Add(Toggle("collisionDamage", OptionPage.Gameplay, () => X("collisionDamage", "Collision damage"),

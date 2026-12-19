@@ -92,7 +92,21 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   to the nearest hit box, so a capital ship counts by its hull) and Hostile only (`hostileToPlayer`: turrets and sentry
   guns too) / All ships / Everything (asteroids, every Target); each takes the One-hit kills hit from the player (loot,
   bounties and standing as if shot; the story's invulnerable ships survive; never the player or another player,
-  `netPilot`); **Give items** (item type, item (a
+  `netPilot`); and **Wormhole test**
+  (`CheatsCatalog.WormholeTest`, `Session.WormholeTest`, `SpaceLevel.UpdateWormholeTest`, 2026-12-19, the user after the
+  first play test of the spherical wormhole: "a debug scene that just opens a wormhole that never closes, to test the
+  crossing between two places"): "Leads to" (every other system, arriving at its first station, then the Void), "Open a
+  wormhole that stays" and "Close it". While the test is on, each of its two places (the orbit it was ordered in and the
+  one picked) has an event's wormhole to the other, held open (`OpenEventWormhole`: no timer, none of the story's rules,
+  the autopilot menu's Wormhole marker), 2.5 km before the ship (`WormholeTestAheadUnits`: outside its 2 km pull) as
+  soon as the player flies: at the order, after a launch and after each arrival (there once the mouth behind has closed,
+  ~3 s: its pictures' textures are the new one's, none made in flight, space-scene.md "The swap's frame"), so the
+  crossing can be flown there and back as often as wanted; ordering it again opens it before the ship anew. Not saved
+  (`Session.ResetNewGame` ends it: a new or loaded game, the main menu); single player (in a session the button says
+  to use `/wormhole`). Texts
+  `debugWormhole*` in all 13 extra_<lang>.json. Tests `SeamlessWormholeTests.TheDebugPagesWormholeStaysAndOneLeadsBack`
+  and `TheDebugPageOrdersTheWormholeTest` (the card's rows on the pause menu's page));
+  **Give items** (item type, item (a
   grid of the type's shop icons with their names: a tap / click picks, the picked one framed and scrolled into view, two
   rows visible, the cells sharing each row's width; its stepper is an invisible focus stop for keys / controllers:
   selected, the grid is framed amber, left / right step through the icons and up / down a row
