@@ -123,5 +123,33 @@ Shader "GoF2/ModUnlit"
             }
             ENDHLSL
         }
+
+        // A mod hull can be alpha blended and therefore skip the normal depth buffer. CloakPass uses this pass as a
+        // late, colourless depth source for the gamma shield blaze; it keeps station/capital/mod hulls in front of the
+        // haze without changing the material's requested colour blend or _ZWrite setting.
+        Pass
+        {
+            Name "GoF2BlazeDepth"
+            Tags { "LightMode" = "GoF2BlazeDepth" }
+            ZWrite On
+            ZTest LEqual
+            ColorMask 0
+            Cull [_Cull]
+            HLSLPROGRAM
+            #pragma vertex BlazeDepthVertex
+            #pragma fragment BlazeDepthFragment
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
+            struct BlazeDepthAttributes { float4 positionOS : POSITION; };
+            struct BlazeDepthVaryings { float4 positionCS : SV_POSITION; };
+            BlazeDepthVaryings BlazeDepthVertex(BlazeDepthAttributes i)
+            {
+                BlazeDepthVaryings o;
+                o.positionCS = TransformObjectToHClip(i.positionOS.xyz);
+                return o;
+            }
+            half4 BlazeDepthFragment(BlazeDepthVaryings i) : SV_TARGET { return 0; }
+            ENDHLSL
+        }
     }
 }

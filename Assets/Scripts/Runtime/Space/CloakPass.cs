@@ -22,6 +22,8 @@ namespace GoF2Remake.Visuals
     {
         static readonly ShaderTagId Tag = new ShaderTagId("GoF2Cloak");
         static readonly ShaderTagId DepthAllTag = new ShaderTagId("GoF2CloakDepthAll");   // Modified
+        static readonly ShaderTagId BlazeDepthTag = new ShaderTagId("GoF2BlazeDepth");
+        static readonly ShaderTagId DepthOnlyTag = new ShaderTagId("DepthOnly");
         static readonly int SceneId = Shader.PropertyToID("_GoF2CloakScene");
         // owner -> the renderers it draws through the pass (null: counted as always on screen)
         static readonly Dictionary<object, Renderer[]> owners = new Dictionary<object, Renderer[]>();
@@ -154,7 +156,14 @@ namespace GoF2Remake.Visuals
             // Modified (2026-11-17): the cloaked hulls' whole depth, then the cloaked ships' own lights and glow
             // (CloakGlow.Defer) against it: those on the far side of the invisible hull stay hidden, the near ones go into
             // the copy below and are refracted (bent and wobbled) with the rest. The other transparents are drawn already.
-            var depthAll = RenderingUtils.CreateDrawingSettings(DepthAllTag, rendering, camera, lights, SortingCriteria.CommonOpaque);
+            // The gamma blaze is drawn after transparents, so the normal opaque depth buffer is not enough: hulls made
+            // from alpha/additive materials (and mod unlit hull parts) may not have written depth at their normal queue.
+            // Draw the standard URP depth family here, plus the explicit mod-hull pass, before copying the scene that
+            // BlazeHaze samples. The first pass keeps the existing cloaked-hull behaviour; the fallback covers every
+            // ordinary ship, station and capital hull without changing their colour pass.
+            var depthAll = RenderingUtils.CreateDrawingSettings(BlazeDepthTag, rendering, camera, lights, SortingCriteria.CommonOpaque);
+            depthAll.SetShaderPassName(1, DepthOnlyTag);
+            depthAll.SetShaderPassName(2, DepthAllTag);
             var depthList = renderGraph.CreateRendererList(new RendererListParams(rendering.cullResults, depthAll, new FilteringSettings(RenderQueueRange.all)));
             using (var lightsBuilder = renderGraph.AddRasterRenderPass<PassData>("GoF2 Cloak Lights", out var lightsData))
             {
