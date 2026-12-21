@@ -176,7 +176,8 @@ namespace GoF2Remake.UI
             Func<bool> gazeAvailable = () => Vr.VrMode.Headset && Vr.VrEyeGaze.Current != null && Vr.VrEyeGaze.Current.IsTracked;
             list.Add(new OptionDef { id = "vrEyeTrackingStatus", page = OptionPage.Controls, kind = OptionKind.Button,
                 label = () => gazeAvailable() ? X("vrEyeTrackingAvailable", "Eye tracking: available") : X("vrEyeTrackingUnavailable", "Eye tracking: not available"),
-                visible = () => Vr.VrMode.Enabled, enabled = () => false });
+                description = () => X("vrEyeTrackingStatusHelp", "Available when the headset's runtime offers eye gaze (XR_EXT_eye_gaze_interaction) and is tracking your eyes. The eye options below need it. Eye data stays on this machine."),
+                action = () => { }, visible = () => Vr.VrMode.Enabled, enabled = () => false });
             var pointWith = Choice("vrPointWith", OptionPage.Controls, () => X("vrPointWith", "Point with"), true,
                 () => new[] { X("vrPointController", "Controller"), X("vrPointEyes", "Eyes"), X("vrPointEyesDwell", "Eyes + dwell") },
                 () => Settings.VrPointWith, i => Settings.VrPointWith = i);
@@ -192,7 +193,7 @@ namespace GoF2Remake.UI
             targetEyes.visible = () => Vr.VrMode.Enabled; targetEyes.enabled = gazeAvailable; list.Add(targetEyes);
             var aimEyes = Toggle("vrAimWithEyes", OptionPage.Controls, () => X("vrAimWithEyes", "Aim with eyes"),
                 () => Settings.VrAimWithEyes, v => Settings.VrAimWithEyes = v);
-            aimEyes.description = () => X("vrAimWithEyesHelp", "Converges the guns on your gaze point within the same 4° cone as mouse aim. Missiles are unchanged; eye data stays on this machine.");
+            aimEyes.description = () => X("vrAimWithEyesHelp", "Converges the guns on your gaze point within the same 4° cone as mouse aim. Missiles are unchanged. Eye data stays on this machine.");
             aimEyes.visible = () => Vr.VrMode.Enabled; aimEyes.enabled = gazeAvailable; list.Add(aimEyes);
             var foveation = Choice("vrFoveation", OptionPage.Controls, () => X("vrFoveation", "VR foveated rendering"), true,
                 () => new[] { X("off", "Off"), X("low", "Low"), X("medium", "Medium"), X("high", "High") },
