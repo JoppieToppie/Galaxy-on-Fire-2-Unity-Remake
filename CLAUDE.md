@@ -67,12 +67,6 @@ This file holds only what every task needs. Everything about one area of the gam
   without its docs and tests): a9's built-in Entities 6.7 dropped the DOTS Hierarchy window, so the registry package's
   `Editor/Authoring/HierarchyDrawers.cs` didn't compile; its `DotsHierarchyItemDecorator` is removed there. Delete the folder
   once a newer Netcode for Entities compiles on the Editor in use.
-- **Embedded `Packages/com.unity.xr.openxr`** (OpenXR 1.19.0, unpacked from the Editor's own
-  `Data/Resources/PackageManager/Editor/com.unity.xr.openxr-1.19.0.tgz` without its docs, samples and tests,
-  2026-12-02): a23's built-in XR Management 7.0 made `XRManagerSettings.loaders` an error, and OpenXR's
-  `Runtime/TestTooling/MockOpenXREnvironmentSettings.cs` still uses it (1.19.0 and the registry's 7.0.0-pre.1 alike), so
-  nothing in the project compiled. The copy's only change is those two lines (`TryRemoveLoader` / `TryAddLoader`, marked
-  `GoF2`). Delete the folder once an OpenXR package compiles on the Editor in use.
 - **After a Unity update** (a20, 2026-11-20): URP comes with the Editor, and `GoF2/Hull` is a marked-up copy of URP's
   Lit shader (`Assets/Shaders/Hull.shader`, `HullLitForwardPass.hlsl`, `HullInput.hlsl`): when URP changes under it the
   hulls stop compiling (a20: `UniversalFragmentPBR` lost its last argument, the geometric normal moved into
