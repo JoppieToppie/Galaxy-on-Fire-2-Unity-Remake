@@ -150,6 +150,11 @@ namespace GoF2Remake.UI
             vrHorizon.description = () => X("vrCockpitHorizonHelp", "Shows a level line fixed to the cockpit for a steadier reference while turning.");
             vrHorizon.visible = () => Vr.VrMode.Enabled;
             list.Add(vrHorizon);
+            var vrReticle = Toggle("vrAimReticle", OptionPage.Controls, () => X("vrAimReticle", "VR ship-fixed aim reticle"),
+                () => Settings.VrAimReticle, v => Settings.VrAimReticle = v);
+            vrReticle.description = () => X("vrAimReticleHelp", "Keeps a reticle on the ship's forward axis and shows lock, scanner and travel status beside it.");
+            vrReticle.visible = () => Vr.VrMode.Enabled;
+            list.Add(vrReticle);
             // Remake: haptic feedback (Haptics), the controller's rumble and the phone's vibration; moving it plays a sample.
             var haptics = Slider("haptics", OptionPage.Controls, () => X("haptics", "Vibration"), 0f, 1f,
                 () => Settings.HapticsIntensity, v => { Settings.HapticsIntensity = v; Flight.Haptics.Preview(); },

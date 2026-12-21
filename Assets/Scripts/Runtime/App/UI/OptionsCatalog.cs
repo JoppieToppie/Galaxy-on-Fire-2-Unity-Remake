@@ -544,6 +544,7 @@ namespace GoF2Remake.UI
             ["vrStickExponent"] = ("vrStickExponentHelp", "Higher values soften small movements while keeping full deflection at the edge."),
             ["vrStickSeparateYawRoll"] = ("vrStickSeparateYawRollHelp", "Left stick steers yaw and pitch; right stick left and right rolls the ship."),
             ["vrCockpitHorizon"] = ("vrCockpitHorizonHelp", "Shows a level line fixed to the cockpit for a steadier reference while turning."),
+            ["vrAimReticle"] = ("vrAimReticleHelp", "Keeps a reticle on the ship's forward axis and shows lock, scanner and travel status beside it."),
             ["deadzone"] = ("deadzoneHelp", "How far a controller stick moves before it counts, so a worn stick doesn't drift."),
             ["launchCamera"] = ("launchCameraHelp", "A camera watches your ship fly past as you launch or arrive. Off: straight to the chase camera."),
             ["hangarFlights"] = ("hangarFlightsHelp", "Your ship flies into the hangar when you dock and out when you launch, and other ships come and go."),
