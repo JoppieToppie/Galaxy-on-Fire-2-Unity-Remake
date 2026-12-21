@@ -13,6 +13,7 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
+using GoF2Remake.Data;
 
 namespace GoF2Remake.Vr
 {
@@ -45,6 +46,19 @@ namespace GoF2Remake.Vr
         public static float LeftGrip => lGrip != null ? lGrip.ReadValue<float>() : 0f;
         /// <summary>The right grip (VrRig: grabbing with the laser), 0..1.</summary>
         public static float RightGrip => rGrip != null ? rGrip.ReadValue<float>() : 0f;
+        /// <summary>The VR comfort-filtered flight stick, before it is copied to the virtual gamepad.</summary>
+        public static Vector2 FlightStick => Comfort(lStick != null ? lStick.ReadValue<Vector2>() : Vector2.zero);
+        /// <summary>The optional VR roll axis: right-stick horizontal, with the same comfort filter.</summary>
+        public static float FlightRoll => Settings.VrStickSeparateYawRoll ? Comfort(rStick != null ? rStick.ReadValue<Vector2>() : Vector2.zero).x : 0f;
+        /// <summary>The physical mouse, excluding the virtual pointer used by the VR controller.</summary>
+        public static Mouse PhysicalMouse
+        {
+            get
+            {
+                foreach (var mouse in Mouse.all) if (mouse != pointer) return mouse;
+                return null;
+            }
+        }
         /// <summary>Both thumbsticks clicked together (VrRig: recentre the view, #205).</summary>
         public static bool BothSticksClicked => lClick != null && rClick != null && lClick.IsPressed() && rClick.IsPressed();
 
@@ -100,12 +114,22 @@ namespace GoF2Remake.Vr
         static float Read(InputAction action) => action != null ? action.ReadValue<float>() : 0f;
         static bool Pressed(InputAction action) => action != null && action.IsPressed();
 
+        /// <summary>Radial dead zone followed by a power curve; kept here so every VR stick consumer agrees.</summary>
+        public static Vector2 Comfort(Vector2 value)
+        {
+            float magnitude = Mathf.Clamp01(value.magnitude);
+            float deadzone = Settings.VrStickDeadzone;
+            if (magnitude <= deadzone) return Vector2.zero;
+            float scaled = Mathf.Pow((magnitude - deadzone) / Mathf.Max(0.001f, 1f - deadzone), Settings.VrStickExponent);
+            return value / magnitude * scaled;
+        }
+
         static void Feed()
         {
             if (pad == null || map == null) return;
             var s = new GamepadState
             {
-                leftStick = lStick.ReadValue<Vector2>(),
+                leftStick = FlightStick,
                 rightStick = rStick.ReadValue<Vector2>(),
                 leftTrigger = Read(lTrigger),
                 rightTrigger = Read(rTrigger),

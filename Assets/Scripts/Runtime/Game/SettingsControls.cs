@@ -91,5 +91,13 @@ namespace GoF2Remake.Data
         /// <summary>Remake (a player's wish, 2026-10-17): how solid the touch controls are drawn, 0.3..1 (TouchControls.Draw).</summary>
         public static float TouchOpacity { get => Mathf.Clamp(Get("touchOpacity", 1f), 0.3f, 1f); set => Set("touchOpacity", Mathf.Clamp(value, 0.3f, 1f)); }
         public static float StickDeadzone { get => Get("stickDeadzone", DefaultDeadzone); set => Set("stickDeadzone", Mathf.Clamp(value, 0.05f, 0.4f)); }
+        /// <summary>VR's virtual flight stick dead zone, applied before its response curve.</summary>
+        public static float VrStickDeadzone { get => Get("vrStickDeadzone", 0.12f); set => Set("vrStickDeadzone", Mathf.Clamp(value, 0f, 0.35f)); }
+        /// <summary>VR's virtual flight stick exponent: 1 is linear, larger values soften the centre.</summary>
+        public static float VrStickExponent { get => Get("vrStickExponent", 1.35f); set => Set("vrStickExponent", Mathf.Clamp(value, 0.5f, 2.5f)); }
+        /// <summary>VR: put roll on the right-stick horizontal axis while the left stick keeps yaw and pitch.</summary>
+        public static bool VrStickSeparateYawRoll { get => GetBool("vrStickSeparateYawRoll", false); set => SetBool("vrStickSeparateYawRoll", value); }
+        /// <summary>VR: show a level line fixed to the cockpit instead of leaving the horizon entirely to the view.</summary>
+        public static bool VrCockpitHorizon { get => GetBool("vrCockpitHorizon", false); set => SetBool("vrCockpitHorizon", value); }
     }
 }

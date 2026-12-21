@@ -18,6 +18,7 @@
 // launch / arrival camera, the turret view, the dodge and computer control, which hand the ship back where they left it.
 
 using GoF2Remake.UI;
+using GoF2Remake.Vr;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -565,7 +566,8 @@ namespace GoF2Remake.Flight
                 // Original: yaw positive = left. Unity yaw positive = right, so negate.
                 transform.Rotate(r.pitchDeg, -r.yawDeg, r.rollDeg, Space.Self);
                 // Remake: manual roll (keys 1 / 3, the touch Level button slid sideways); rolling ends an auto-level.
-                float roll = inputLocked || steeringLocked || halted ? 0f : Mathf.Clamp((useBuiltInInput ? GameControls.Roll.ReadValue<float>() : 0f) + touchRoll, -1f, 1f);
+                float roll = inputLocked || steeringLocked || halted ? 0f : Mathf.Clamp((useBuiltInInput ? GameControls.Roll.ReadValue<float>() : 0f) + touchRoll
+                    + (VrMode.Headset ? VrPad.FlightRoll : 0f), -1f, 1f);
                 if (Mathf.Abs(roll) > 0.01f)
                 {
                     Model.StopLeveling();

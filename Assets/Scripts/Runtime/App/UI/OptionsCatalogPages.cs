@@ -130,6 +130,26 @@ namespace GoF2Remake.UI
                 () => Settings.VrGrabControls, v => Settings.VrGrabControls = v);
             vrGrab.visible = () => Vr.VrMode.Enabled;
             list.Add(vrGrab);
+            var vrDeadzone = Slider("vrStickDeadzone", OptionPage.Controls, () => X("vrStickDeadzone", "VR stick dead zone"), 0f, 0.35f,
+                () => Settings.VrStickDeadzone, v => Settings.VrStickDeadzone = v, Percent);
+            vrDeadzone.description = () => X("vrStickDeadzoneHelp", "A small centre zone stops an unsteady thumbstick from turning the ship.");
+            vrDeadzone.visible = () => Vr.VrMode.Enabled;
+            list.Add(vrDeadzone);
+            var vrCurve = Slider("vrStickExponent", OptionPage.Controls, () => X("vrStickExponent", "VR stick response curve"), 0.5f, 2.5f,
+                () => Settings.VrStickExponent, v => Settings.VrStickExponent = v, v => v.ToString("0.00"));
+            vrCurve.description = () => X("vrStickExponentHelp", "Higher values soften small movements while keeping full deflection at the edge.");
+            vrCurve.visible = () => Vr.VrMode.Enabled;
+            list.Add(vrCurve);
+            var vrRoll = Toggle("vrStickSeparateYawRoll", OptionPage.Controls, () => X("vrStickSeparateYawRoll", "VR stick: separate yaw and roll"),
+                () => Settings.VrStickSeparateYawRoll, v => Settings.VrStickSeparateYawRoll = v);
+            vrRoll.description = () => X("vrStickSeparateYawRollHelp", "Left stick steers yaw and pitch; right stick left and right rolls the ship.");
+            vrRoll.visible = () => Vr.VrMode.Enabled;
+            list.Add(vrRoll);
+            var vrHorizon = Toggle("vrCockpitHorizon", OptionPage.Controls, () => X("vrCockpitHorizon", "VR cockpit-fixed horizon line"),
+                () => Settings.VrCockpitHorizon, v => Settings.VrCockpitHorizon = v);
+            vrHorizon.description = () => X("vrCockpitHorizonHelp", "Shows a level line fixed to the cockpit for a steadier reference while turning.");
+            vrHorizon.visible = () => Vr.VrMode.Enabled;
+            list.Add(vrHorizon);
             // Remake: haptic feedback (Haptics), the controller's rumble and the phone's vibration; moving it plays a sample.
             var haptics = Slider("haptics", OptionPage.Controls, () => X("haptics", "Vibration"), 0f, 1f,
                 () => Settings.HapticsIntensity, v => { Settings.HapticsIntensity = v; Flight.Haptics.Preview(); },

@@ -75,6 +75,10 @@ namespace GoF2Remake.Data
         /// <summary>The launch / arrival camera (LevelScript's start sequence); off = straight to the chase camera.</summary>
         /// <summary>VR flight: the cockpit's grabbable stick and throttle (Vr.VrControls) instead of only the controllers as a gamepad.</summary>
         public static bool VrGrabControls { get => GetBool("vrGrabControls", false); set => SetBool("vrGrabControls", value); }
+        /// <summary>Whether the one-time first-flight VR grab hint has been shown.</summary>
+        public static bool VrGrabHintShown { get => GetBool("vrGrabHintShown", false); set => SetBool("vrGrabHintShown", value); }
+        /// <summary>VR: the ship-fixed aim marker and its scanner / travel status.</summary>
+        public static bool VrAimReticle { get => GetBool("vrAimReticle", true); set => SetBool("vrAimReticle", value); }
         /// <summary>The launch / arrival fly-in camera (off in VR: a moving outside camera is a motion-sickness trigger).</summary>
         public static bool LaunchCamera { get => GetBool("launchCamera", true) && !VrFlags.Enabled; set => SetBool("launchCamera", value); }
         /// <summary>Remake: the ship flies into the hangar after docking and out of it when launching (HangarFlight).</summary>
