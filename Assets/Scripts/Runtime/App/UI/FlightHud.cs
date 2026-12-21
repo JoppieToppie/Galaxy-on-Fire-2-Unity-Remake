@@ -336,6 +336,7 @@ namespace GoF2Remake.UI
                 voiceSource.ignoreListenerPause = true;
             }
             storyDialogue = new DialogueView(root, voiceSource) { ButtonSound = PlayButton };
+            UiHooks.ConversationInFrontProvider = () => storyDialogue?.IsOpen == true;
             movie?.Exit();
             pauseMenu?.Close();   // a UI reload rebuilds it: don't leave the game paused
             pauseMenu = new PauseMenu(root, BackToMenu);

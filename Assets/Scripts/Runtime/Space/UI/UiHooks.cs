@@ -39,6 +39,8 @@ namespace GoF2Remake.UI
     {
         /// <summary>The newest dialogue window (DialogueView.Latest), null = none.</summary>
         public static Func<IDialogueWindow> LatestDialogueProvider;
+        /// <summary>A scene conversation that is not a DialogueView (for example a lounge agent chat).</summary>
+        public static Func<bool> ConversationInFrontProvider;
         /// <summary>A line on the flight HUD's message line; false = no flight HUD in this scene.</summary>
         public static Func<string, bool> FlightMessage;
         /// <summary>A toast in the station menu; false = no station menu in this scene.</summary>
@@ -51,5 +53,6 @@ namespace GoF2Remake.UI
         public static Action OpenTrade;
 
         public static IDialogueWindow LatestDialogue => LatestDialogueProvider?.Invoke();
+        public static bool ConversationInFront => ConversationInFrontProvider?.Invoke() == true;
     }
 }

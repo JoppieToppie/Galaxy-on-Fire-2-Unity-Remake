@@ -53,5 +53,13 @@ namespace GoF2Remake.Tests
                         Assert.IsEmpty(m.GetParameters(), t.Name + "." + m.Name + " can't run at startup with arguments");
             }
         }
+
+        [Test]
+        public void EncounterQuestionWaitsForAnyOpenConversation()
+        {
+            Assert.IsTrue(GoF2Remake.Events.EventScreen.DialogueBlocksQuestion(false, true, false));
+            Assert.IsTrue(GoF2Remake.Events.EventScreen.DialogueBlocksQuestion(false, false, true));
+            Assert.IsFalse(GoF2Remake.Events.EventScreen.DialogueBlocksQuestion(false, false, false));
+        }
     }
 }
