@@ -48,8 +48,8 @@ namespace GoF2Remake.Flight
         public bool ViewAimStyle => Data.FlightStyles.Current == Data.FlightStyles.ViewAim && useBuiltInInput && !tiltMode
                                      && !Data.VrFlags.Enabled;
         public bool MouseAimStyle => Data.Settings.MouseAim && useBuiltInInput && !tiltMode && !Data.VrFlags.Enabled;
-        bool EyeAimStyle => Data.Settings.VrAimWithEyes && useBuiltInInput && !tiltMode && GoF2Remake.Vr.VrEyeGaze.Current != null
-                            && GoF2Remake.Vr.VrEyeGaze.Current.IsTracked;
+        bool EyeAimStyle => Data.Settings.VrAimWithEyes && useBuiltInInput && !tiltMode && Data.VrFlags.Enabled
+                            && Data.VrFlags.GazeTracked;
         public bool MouseAimActive => ViewAimActive && MouseAimStyle;
         public Vector3 GunAimDirection => ViewAimActive ? ViewAimDirection : transform.forward;
         public Quaternion GunAimRotation
@@ -289,7 +289,7 @@ namespace GoF2Remake.Flight
             var mouse = Mouse.current;
             ViewAimActive = false;
             if (!mouseSteering || mouse == null) { MouseOffset = Vector2.zero; MouseInDeadzone = true; viewAimValid = false; return Vector2.zero; }
-            if (EyeAimStyle && !steeringLocked) return ReadAimDirection(GoF2Remake.Vr.VrEyeGaze.Current.Direction, Camera.main);
+            if (EyeAimStyle && !steeringLocked) return ReadAimDirection(Data.VrFlags.GazeRay.direction, Camera.main);
             if (MouseAimStyle && !steeringLocked) return ReadMouseAim(mouse);
             if (Model.FreeFlight) return ReadVirtualStick(mouse);
             // View aim: the ship's flight, and the turret view (steering locked: the mouse moves the aim, PlayerTurret turns

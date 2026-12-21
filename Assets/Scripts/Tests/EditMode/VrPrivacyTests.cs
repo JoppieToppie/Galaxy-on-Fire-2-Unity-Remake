@@ -11,7 +11,12 @@ namespace GoF2Remake.Tests
         {
             string root = Path.Combine(Application.dataPath, "Scripts/Runtime/Net");
             foreach (var file in Directory.GetFiles(root, "*.cs", SearchOption.AllDirectories))
-                StringAssert.DoesNotContain("VrEyeGaze", File.ReadAllText(file), file);
+            {
+                string text = File.ReadAllText(file);
+                StringAssert.DoesNotContain("VrEyeGaze", text, file);
+                StringAssert.DoesNotContain("GazeRay", text, file);      // VrFlags' bridge to the flight code
+                StringAssert.DoesNotContain("GazeTracked", text, file);
+            }
         }
     }
 }

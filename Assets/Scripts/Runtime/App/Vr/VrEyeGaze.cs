@@ -25,7 +25,7 @@ namespace GoF2Remake.Vr
 
         void OnDestroy()
         {
-            if (Current == this) Current = null;
+            if (Current == this) { Current = null; VrFlags.GazeTracked = false; }
         }
 
         void Update()
@@ -33,6 +33,7 @@ namespace GoF2Remake.Vr
             if (!VrMode.Headset)
             {
                 IsTracked = false;
+                VrFlags.GazeTracked = false;
                 return;
             }
 
@@ -56,6 +57,8 @@ namespace GoF2Remake.Vr
                 var space = VrRig.Current != null ? VrRig.Current.TrackingSpace : transform;
                 GazeRay = new Ray(space.TransformPoint(sample.pose.position), space.rotation * sample.pose.rotation * Vector3.forward);
             }
+            VrFlags.GazeTracked = IsTracked;
+            VrFlags.GazeRay = GazeRay;
         }
 
         /// <summary>Pure filter used by the runtime source and EditMode tests.</summary>

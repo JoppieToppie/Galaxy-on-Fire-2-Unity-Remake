@@ -13,6 +13,10 @@ namespace GoF2Remake.Data
         public static bool Simulated;
         /// <summary>Latest VR flight roll input, bridged from the App assembly to the Space assembly.</summary>
         public static float FlightRoll;
+        /// <summary>The filtered eye gaze (VrEyeGaze, GoF2.App) bridged to the Space assembly: tracked this frame, and its ray
+        /// in world space. Local only: never sent, saved or logged.</summary>
+        public static bool GazeTracked;
+        public static UnityEngine.Ray GazeRay;
         /// <summary>A real headset.</summary>
         public static bool Headset => Enabled && !Simulated;
         /// <summary>The pilot's eye point in the ship's frame (VrCockpit: the chase camera sits there in VR).</summary>

@@ -459,10 +459,10 @@ namespace GoF2Remake.Flight
                 bool cameraTargeting = GoF2Remake.Modding.ModShipView.FreeLookTargeting(db?.Ship(Session.ShipIndex), Settings.RemakeFreeLook);
                 var offset = Modding.ModShipView.CrosshairOffset(db?.Ship(Session.ShipIndex), freeLook != null && freeLook.FirstPersonActive);
                 var c = LockCrosshairPoint(cam, transform, cameraTargeting && freeLook != null && freeLook.FreeLookActive, offset);
-                bool eyeTargeting = GoF2Remake.Data.Settings.VrTargetWithEyes && GoF2Remake.Vr.VrEyeGaze.Current != null
-                                    && GoF2Remake.Vr.VrEyeGaze.Current.IsTracked;
+                bool eyeTargeting = GoF2Remake.Data.Settings.VrTargetWithEyes && GoF2Remake.Data.VrFlags.Enabled
+                                    && GoF2Remake.Data.VrFlags.GazeTracked;
                 if (eyeTargeting)
-                    c = cam.WorldToScreenPoint(GoF2Remake.Vr.VrEyeGaze.Current.GazeRay.GetPoint(100f));
+                    c = cam.WorldToScreenPoint(GoF2Remake.Data.VrFlags.GazeRay.GetPoint(100f));
                 var view = new ScreenView(cam);
                 float box = eyeTargeting
                     ? Mathf.Tan(GoF2Remake.Data.Settings.MouseAimGunConeDegrees * Mathf.Deg2Rad) * view.Height
