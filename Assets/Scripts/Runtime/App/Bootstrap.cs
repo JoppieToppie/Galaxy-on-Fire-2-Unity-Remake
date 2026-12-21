@@ -86,7 +86,7 @@ namespace GoF2Remake
             UI.StoryStepLabel.Install();          // the story step and station, bottom right (for bug screenshots)
             UI.SpeedrunOverlay.Install();         // the speedrun timer and its splits (Settings.SpeedrunTimer)
             Vr.VrMode.Start();                    // -vr / -vrsim: OpenXR and the VR rig per scene
-            if (Vr.VrMode.Headset) Vr.VrPad.Install();   // the VR controllers as a gamepad, the laser as a mouse
+            if (Vr.VrMode.Enabled) Vr.VrPad.Install();   // VR controllers / desktop mouse as a gamepad and virtual panel pointer
             Settings.Changed -= ApplyAll;
             Settings.Changed += ApplyAll;
             SceneManager.sceneLoaded -= OnSceneLoaded;

@@ -213,7 +213,9 @@ namespace GoF2Remake.Vr
                 var picked = panel.Pick(new Vector2(uv.x * size.x, (1f - uv.y) * size.y));
                 if (picked == null || picked == panel.visualTree) continue;
                 var b = picked.worldBound;
-                if (b.width > size.x * 0.9f && b.height > size.y * 0.9f) continue;   // a full-screen layer (gesture zone, backdrop)
+                // The map's full-screen gesture surface is the map itself, not a backdrop: it must receive desktop mouse
+                // clicks after being projected through the floating screen.
+                if (picked.name != "mapTouch" && b.width > size.x * 0.9f && b.height > size.y * 0.9f) continue;
                 return true;
             }
             return false;
