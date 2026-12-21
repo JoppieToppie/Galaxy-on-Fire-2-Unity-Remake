@@ -56,7 +56,10 @@ namespace GoF2Remake.UI
             cam.farClipPlane = 64000f * M;
             cam.depth = 50f;
             var data = camGo.AddComponent<UniversalAdditionalCameraData>();
-            data.renderPostProcessing = true;
+            // The hangar camera is disabled immediately before this camera is created. Do not carry its global bloom or
+            // exposure history into the first map frame: on Metal that history can brighten the solid clear before the map
+            // background has covered it. The map's own sprites are authored at their final brightness and do not need it.
+            data.renderPostProcessing = false;
             data.stopNaN = true;   // #248: one bad pixel on the camera's first frame can't bloom over the whole screen
             data.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
             Visuals.ScreenAntialiasing.Register(cam);   // SMAA, FXAA or none by the Post-process AA option

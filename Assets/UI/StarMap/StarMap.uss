@@ -5,6 +5,8 @@
 
 .map-root {
     flex-grow: 1;
+    /* Opaque from the panel's first frame, before the newly-created map camera has presented. */
+    background-color: rgb(0, 0, 0);
 }
 
 .map-view {
