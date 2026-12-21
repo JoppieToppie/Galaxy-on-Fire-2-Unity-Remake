@@ -431,7 +431,15 @@ namespace GoF2Remake.Multiplayer
             var character = baseName.Contains(":") ? Modding.ModCharacters.Find(baseName) : null;
             if (character != null) return SpeakerSpec.OfCharacter(character, rename, '\u001f');
             int speaker = FindSpeaker(baseName);
-            if (speaker >= 0) return speaker + "\u001f" + rename + "\u001f";
+            if (speaker >= 0)
+            {
+                // Some late story names have no portrait. Keep the name but use a deterministic fallback face.
+                if (StoryTable.PortraitLayers(speaker).Count > 0) return speaker + "\u001f" + rename + "\u001f";
+                string fallbackName = rename.Length > 0 ? rename : StoryTable.SpeakerName(speaker);
+                string fallback = GeneratedSpeaker(baseName, fallbackName, 0, true);
+                faces[who.ToLowerInvariant()] = fallback;
+                return fallback;
+            }
             character = Modding.ModCharacters.Find(baseName);
             if (character != null) return SpeakerSpec.OfCharacter(character, rename, '\u001f');
             if (faces.TryGetValue(who.ToLowerInvariant(), out string known)) return known;
@@ -448,9 +456,17 @@ namespace GoF2Remake.Multiplayer
             string name = NetChat.Clean(string.Join(" ", words)).Replace("\u001f", " ");
             if (name.Length == 0) name = Localization.Get(406 + race);
             // Remake (contacts, 2026-11-30): a named speaker has one face everywhere (seeded by the words that name them).
-            string spec = "-1\u001f" + name + "\u001f" + string.Join(",", Career.MakeFace(new System.Random(Contacts.StableHash(who)), race, male));
+            string spec = GeneratedSpeaker(who, name, race, male);
             faces[who.ToLowerInvariant()] = spec;
             return spec;
+        }
+
+        /// <summary>A valid portrait for an event speaker. Pirates, Void and Specters are factions, not portrait bodies.</summary>
+        static string GeneratedSpeaker(string seed, string name, int race, bool male)
+        {
+            int portraitRace = Flight.Standing.Look(race);
+            if (portraitRace < 0 || portraitRace > 3) portraitRace = 0;
+            return "-1\u001f" + name + "\u001f" + string.Join(",", Career.MakeFace(new System.Random(Contacts.StableHash(seed)), portraitRace, male));
         }
         internal static bool TryTimerSeconds(string first, out int seconds)
         {
