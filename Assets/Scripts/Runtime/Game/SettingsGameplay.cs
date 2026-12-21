@@ -153,19 +153,20 @@ namespace GoF2Remake.Data
         {
             get => GameHooks.SessionRule != null && GameHooks.SessionRule(R.PirateOutposts, out bool on)
                 ? RandomEvents && !on : SavedGameRules.RandomEventPart(Session.GameRules, SavedGameRules.NoPirateOutposts, RandomEvents);
-            set { SetSavedRule(SavedGameRules.NoPirateOutposts, !value); GameHooks.RuleChangedByHost?.Invoke(R.PirateOutposts, value); }
+            // The session rules are opt-outs (nopirateoutposts…): the host turns one on to switch the part off.
+            set { SetSavedRule(SavedGameRules.NoPirateOutposts, !value); GameHooks.RuleChangedByHost?.Invoke(R.PirateOutposts, !value); }
         }
         public static bool PirateActivityBoard
         {
             get => GameHooks.SessionRule != null && GameHooks.SessionRule(R.PirateActivityBoard, out bool on)
                 ? RandomEvents && !on : SavedGameRules.RandomEventPart(Session.GameRules, SavedGameRules.NoPirateActivityBoard, RandomEvents);
-            set { SetSavedRule(SavedGameRules.NoPirateActivityBoard, !value); GameHooks.RuleChangedByHost?.Invoke(R.PirateActivityBoard, value); }
+            set { SetSavedRule(SavedGameRules.NoPirateActivityBoard, !value); GameHooks.RuleChangedByHost?.Invoke(R.PirateActivityBoard, !value); }
         }
         public static bool LargeEvents
         {
             get => GameHooks.SessionRule != null && GameHooks.SessionRule(R.LargeEvents, out bool on)
                 ? RandomEvents && !on : SavedGameRules.RandomEventPart(Session.GameRules, SavedGameRules.NoLargeEvents, RandomEvents);
-            set { SetSavedRule(SavedGameRules.NoLargeEvents, !value); GameHooks.RuleChangedByHost?.Invoke(R.LargeEvents, value); }
+            set { SetSavedRule(SavedGameRules.NoLargeEvents, !value); GameHooks.RuleChangedByHost?.Invoke(R.LargeEvents, !value); }
         }
         /// <summary>Remake (players' suggestion): the Kaamo Club mechanics sell their upgrade again, the price doubling per
         /// level (LoungeChat.ModPrice); off = the original's one of each. Levels already fitted stay either way. A session
