@@ -146,9 +146,12 @@ namespace GoF2Remake
             ApplyVolume();
         }
 
-        /// <summary>The master volume, or silence while the window is in the background with "Mute in background" on.</summary>
+        /// <summary>The master volume, or silence while the window is in the background with "Mute in background" on, and in
+        /// a process that has no window at all (batch mode: a background test run, a server; as SplashMusic and UiSounds keep
+        /// quiet there. The user, 2026-12-19: "mute while testing": a play-mode run in the background played the levels'
+        /// music and shots aloud).</summary>
         static void ApplyVolume() =>
-            AudioListener.volume = Settings.MuteInBackground && !focused && !Application.isMobilePlatform ? 0f : Settings.MasterVolume;
+            AudioListener.volume = Application.isBatchMode || (Settings.MuteInBackground && !focused && !Application.isMobilePlatform) ? 0f : Settings.MasterVolume;
 
         static void ApplyAll()
         {

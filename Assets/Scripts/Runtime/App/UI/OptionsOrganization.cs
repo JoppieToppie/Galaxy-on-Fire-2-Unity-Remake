@@ -17,7 +17,7 @@ namespace GoF2Remake.UI
                 foreach (var id in ids) result.Add(id, (page, section, group));
             }
             Add(OptionPage.Cosmetics, OptionSection.SpecialFeatures, OptionGroup.None,
-                "presentationPreset", "launchCamera", "hangarFlights", "animatedDialogue", "autoAdvance", "systemMapAnimationSpeed", "seamlessPlanetJump");
+                "presentationPreset", "launchCamera", "hangarFlights", "animatedDialogue", "autoAdvance", "systemMapAnimationSpeed", "seamlessPlanetJump", "seamlessWormhole");
             Add(OptionPage.Cosmetics, OptionSection.Interface, OptionGroup.None,
                 "originalUi", "inputHints", "hintScale", "shopByCategory", "kaamoSpecialUiFeatures", "autoJumpgate", "showPlayerLevel", "chatOnRadio");
             Add(OptionPage.Cosmetics, OptionSection.Hud, OptionGroup.None,

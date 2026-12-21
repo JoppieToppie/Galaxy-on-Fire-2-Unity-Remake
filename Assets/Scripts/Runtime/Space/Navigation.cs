@@ -611,7 +611,7 @@ namespace GoF2Remake.Flight
         {
             get
             {
-                if (Interstellar || Jumping || TimeExtender.Active) return false;   // (the drive has the button there)
+                if (Interstellar || Jumping || RideHeld || TimeExtender.Active) return false;   // (the drive has the button there)
                 // Only waive the radar-contact restriction, not arrival/jump/device restrictions or session authority.
                 if (FastForwardRadioBlocked) return false;
                 if (HostilesPresent && !(Autopilot && !NetSession.Active && !Settings.FastForwardCruise
@@ -864,7 +864,7 @@ namespace GoF2Remake.Flight
         /// so the touch fire button shoots instead.</summary>
         public bool Interact()
         {
-            if (Jumping) return false;
+            if (Jumping || RideHeld) return false;
             if (Autopilot)
             {
                 Say(Localization.Get(571) + " " + Localization.Get(39));   // Autopilot Off
@@ -891,6 +891,17 @@ namespace GoF2Remake.Flight
 
         /// <summary>Remake: an arrival's warp is easing out: it runs its course, no drive and no autopilot till then.</summary>
         public bool ArrivalHeld { get; set; }
+
+        /// <summary>Remake (World.WormholeRide): the ship is in a wormhole's passage, from the mouth to its arrival: no
+        /// fast-forward, cruise or cruise drive, and nothing to interact with.</summary>
+        public bool RideHeld { get; private set; }
+        /// <summary>The passage takes the ship ('held') or lets it go. Taking it ends the fast-forward at once (the time's
+        /// scale; the cruise runs down by itself, UpdateCruise); the cruise drive drops by its own rules (DriveBlock).</summary>
+        public void HoldForRide(bool held)
+        {
+            RideHeld = held;
+            if (held) SetFastForward(false);
+        }
 
         /// <summary>PlayerEgo::setAutoPilot: throttle to 100 % when turning on; turning off clears the locks.</summary>
         public void SetAutopilot(Target target)

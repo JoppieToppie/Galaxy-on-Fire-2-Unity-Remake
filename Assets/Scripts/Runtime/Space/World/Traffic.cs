@@ -76,8 +76,10 @@ namespace GoF2Remake.World
         /// instead of createMission), so no normal traffic; the campaign level spawns its ships with SpawnShip. 'oneAFrame':
         /// remake, the ships come in over the next frames (Update) instead of in this one, the enemies only once the warp has
         /// ended (ReleaseEnemies: an arrival at speed, SystemApproach).</summary>
-        /// <param name="spread">Remake (the seamless planet jump, HyperJump): the planned ships come one a frame from the next on,
-        /// as they are (nothing held back or grown in): the scene's build doesn't hitch the flight in for them.</param>
+        /// <param name="spread">Remake (the seamless planet jump, HyperJump; a wormhole's ride, WormholeRide): the planned ships
+        /// come one a frame, as they are (nothing held back or grown in): the scene's build doesn't hitch the flight in for
+        /// them. None in the swap's own first frames, and each once its model is read and its hull cooked in the background
+        /// (SpreadHolds, Visuals.ModelWarmup).</param>
         public void Setup(Database database, OrbitLayout layout, Target player, GameObject station, bool storyOrbit = false, Wormhole wormhole = null, bool oneAFrame = false,
                           bool spread = false)
         {
@@ -135,7 +137,11 @@ namespace GoF2Remake.World
             AdoptCarriedMusic();
             orbit = layout;
             if (oneAFrame && waiting.Count > 0) { holdEnemies = true; return; }
-            if (spread && waiting.Count > 0) return;   // (Update: one a frame, then ShipsPlaced)
+            if (spread && waiting.Count > 0)   // (Update: one a frame, then ShipsPlaced)
+            {
+                spreading = true;
+                return;
+            }
             while (waiting.Count > 0) Create(waiting.Dequeue());
             ShipsPlaced();
         }
@@ -562,9 +568,27 @@ namespace GoF2Remake.World
 
         bool musicHeld;
 
+        // A spread arrival (Setup's 'spread'): the first ship comes SpreadFirstFrames after the level's build (that frame and
+        // the next have the swap's work in them), and a ship whose model is still being read in the background waits for it,
+        // SpreadPatience frames at most in all (then each is read on the spot, as before). The models are asked for in the
+        // frame after the build: asked for in it, the scene's load waited for them all.
+        const int SpreadFirstFrames = 3, SpreadPatience = 180;
+        bool spreading;
+        int spreadFrames, spreadWaited;
+
+        bool SpreadHolds()
+        {
+            if (!spreading) return false;
+            if (++spreadFrames == 2) foreach (var spec in waiting) ModelWarmup.Request(AssemblyOf(db, spec));
+            if (spreadFrames <= SpreadFirstFrames) return true;
+            if (spreadWaited >= SpreadPatience || ModelWarmup.Ready(AssemblyOf(db, waiting.Peek()))) return false;
+            spreadWaited++;
+            return true;
+        }
+
         void Update()
         {
-            if (waiting.Count > 0)
+            if (waiting.Count > 0 && !SpreadHolds())
             {
                 var spec = waiting.Dequeue();
                 if (holdEnemies && Enemy(spec)) heldEnemies.Add(spec);

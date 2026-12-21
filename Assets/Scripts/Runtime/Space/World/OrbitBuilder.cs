@@ -29,7 +29,11 @@ namespace GoF2Remake.World
 
         static Material installedSky;
 
-        public static void SetupSky(OrbitLayout layout, float ambientIntensity = 1f, int nebulaOverride = -1, Modding.ModWorld.Skybox skyOverride = null)
+        /// <param name="ambient">False: the sky's ambient light isn't worked out (six pictures of the sky read back from the
+        /// graphics card, which holds the frame until it has drawn them): for a level swapped in (SpaceLevel.SwapScene), whose
+        /// Awake sets the sky of the scene it replaces and sets its own a moment later, once it is the active one.</param>
+        public static void SetupSky(OrbitLayout layout, float ambientIntensity = 1f, int nebulaOverride = -1, Modding.ModWorld.Skybox skyOverride = null,
+                                    bool ambient = true)
         {
             var sky = MakeSky(layout, nebulaOverride, skyOverride);
             if (sky == null) return;
@@ -40,7 +44,7 @@ namespace GoF2Remake.World
             RenderSettings.ambientMode = AmbientMode.Skybox;
             RenderSettings.ambientIntensity = ambientIntensity;
             RenderSettings.defaultReflectionMode = DefaultReflectionMode.Skybox;
-            SkyReflection.Update();   // the ambient light
+            if (ambient) SkyReflection.Update();   // the ambient light
             SkyReflection.SetSystem(layout);   // the hulls' reflection: the system's cubemap (ChangeCubeTexture)
 
             GoF2Remake.World.SpaceHooks.SceneFog(layout.fog);   // off below Quality High
@@ -346,6 +350,30 @@ namespace GoF2Remake.World
             if (!layout.hasJumpgate) return;
             if (layout.ModJumpgateAssembly is string modGate) AssembledObject.LoadPrefab(db.AssemblyByName(modGate));
             else if (layout.JumpgateAssembly != null) AssembledObject.LoadPrefab(db.AssemblyByName(layout.JumpgateAssembly));
+        }
+
+        /// <summary>Remake (WormholeView, the flight through a wormhole): what the swap into 'layout' builds, read in the
+        /// background from now on (Visuals.ModelWarmup: no frame waits for it, where WarmOrbitModels reads at once): the
+        /// station's and the jumpgate's models and their collision hulls, the asteroids' and their explosion's, the sun's and
+        /// the planets' pictures and the system's reflection. (Its sky the wormhole has drawn already.)</summary>
+        public static void WarmArrival(Database db, OrbitLayout layout)
+        {
+            if (db == null || layout == null) return;
+            if (layout.stationObject && StationAssembly(db, layout) is string station) ModelWarmup.Request(db.AssemblyByName(station));
+            if (layout.hasJumpgate)
+            {
+                if (layout.ModJumpgateAssembly is string modGate) ModelWarmup.Request(db.AssemblyByName(modGate));
+                else if (layout.JumpgateAssembly != null) ModelWarmup.Request(db.AssemblyByName(layout.JumpgateAssembly));
+            }
+            if (layout.asteroidCount > 0)
+            {
+                ModelWarmup.Request(db.AssemblyByName(layout.AsteroidAssembly), false);
+                ModelWarmup.Request(db.AssemblyByName(layout.AsteroidAssembly + "_explosion_anim"), false);
+            }
+            if (!Modding.ModBackdrop.IsMod(layout.sunTexture)) ModelWarmup.RequestAsset<Material>($"{OriginalBackdrop.Folder}/{layout.sunTexture}");
+            foreach (var planet in layout.planets)
+                if (planet.texture != null && !Modding.ModBackdrop.IsMod(planet.texture)) ModelWarmup.RequestAsset<Material>($"{OriginalBackdrop.Folder}/{planet.texture}");
+            ModelWarmup.RequestAsset<Cubemap>("GoF2Reflections/" + SkyReflection.SystemCubeName(layout));
         }
 
         public static GameObject Spawn(Database db, string assembly, Vector3 gamePos, Quaternion rot, string label, Transform parent)
@@ -760,9 +788,12 @@ namespace GoF2Remake.World
 
         /// <summary>SET_STARS + SET_FOG around the camera (Level::initParticleSystems 0xcc990). Returns the fog; the space between
         /// the systems has none, nothing but distance there.</summary>
-        public static SpaceDust SpawnDust(OrbitLayout layout, Transform parent = null)
+        public static SpaceDust SpawnDust(OrbitLayout layout, Transform parent = null) => SpawnDust(layout, out _, parent);
+
+        /// <summary>... 'motes': the small sprites the ship flies through (SET_STARS).</summary>
+        public static SpaceDust SpawnDust(OrbitLayout layout, out SpaceDust motes, Transform parent = null)
         {
-            var stars = new GameObject("SpaceDust").AddComponent<SpaceDust>();
+            var stars = motes = new GameObject("SpaceDust").AddComponent<SpaceDust>();
             stars.transform.SetParent(parent, false);
             stars.Build(Visuals.OriginalBackdrop.Get("space_particle"), 500, 20f, 60f, Color.white, 10000f, 5000f, 2000f);
             if (layout.interstellar) return null;

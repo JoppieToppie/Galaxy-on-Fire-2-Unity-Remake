@@ -171,7 +171,9 @@ default, clear of the safe area; at the top centre the flight HUD's lock plate a
 (#165, Sound tab, `Settings.MedalSound`: the remake's chime, the original's info blip, or none; the toast in
 `StationMenu`), the four battle music groups in story order
 (Sound tab, `MusicTracks`, "Music tracks off" in npcs-and-combat.md), mute in background (desktop,
-`Settings.MuteInBackground`: `Bootstrap` zeroes the listener volume while the window is unfocused), double-press fire
+`Settings.MuteInBackground`: `Bootstrap` zeroes the listener volume while the window is unfocused; and always in batch
+mode, `Application.isBatchMode`: a background test run or a server makes no sound, the user 2026-12-19: "mute while
+testing"), double-press fire
 for auto-fire (`Settings.KeyAutofire`, off by default: the touch fire button's 249 ms latch, `AutofireLatch`, on the
 keyboard / mouse / controller fire binding; the PC version had none), the voice language (the Language tab under the
 language buttons: As text / English / Deutsch, `Settings.VoiceLanguage` / `GermanVoices`; every voice goes through
@@ -827,6 +829,8 @@ verified on a Mac or an iPhone.
   "Seamless planet travel" in navigation.md. "Seamless travel: hyperdrive voice" is on Sound > Effects
   (`Settings.SeamlessJumpVoice`, in `SoundKeys`, off by default, the user, 2026-12-13; greyed out while the jump is off):
   the ship computer's "Activating hyperdrive." as it starts.
+- **Wormhole** (remake, 2026-12-18, Cosmetics; `Settings.SeamlessWormhole`, Original / Remastered, seamless, on by
+  default): the ball of bent space flown through with no load; see "Spherical wormhole" in space-scene.md.
 - **Graphics preset** (remake, 2026-10-22, the Graphics tab's first row; `Settings.PresetKeys` / `ApplyPreset`,
   `OptionsCatalog.CurrentPreset`): Low / Medium / High (the original's texts 507-509) and Ultra (2026-10-23) set render
   scale, upscaler, MSAA, post-process AA, bloom, hangar shadows, hangar depth of field, lens flare, live mod skies (off on

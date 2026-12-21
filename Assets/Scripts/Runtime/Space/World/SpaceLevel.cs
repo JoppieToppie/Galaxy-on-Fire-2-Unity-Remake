@@ -164,11 +164,13 @@ namespace GoF2Remake.World
         WarpSky warpSky;
         /// <summary>The warp holds everything: between the systems and until an arrival's has ended nobody fires or is hurt.</summary>
         /// <summary>How much of the HUD shows as the ship comes out of the Khador Slipstream's hole (Visuals.WarpSky).</summary>
-        public float HudShown => Mathf.Min(warpSky != null ? warpSky.HudShown : 1f, hyper != null ? hyper.HudShown : 1f);
+        public float HudShown => WormholeRiding ? 0f : Mathf.Min(warpSky != null ? warpSky.HudShown : 1f, hyper != null ? hyper.HudShown : 1f);
         public bool WarpHolds => (Layout != null && Layout.interstellar && !(Navigation != null && Navigation.OutOfSlipstream && Navigation.PullOut <= 0f))
                                  || (warpSky != null && warpSky.Arriving);   // remake: out of the slipstream, an encounter is met there
         /// <summary>The orbit's fog sprites; null between the systems.</summary>
         public SpaceDust Fog { get; private set; }
+        /// <summary>The small sprites the ship flies through (the original's SET_STARS).</summary>
+        public SpaceDust Motes { get; private set; }
         public GameObject Station { get; private set; }
         /// <summary>Remake mods: the mobile stations cruising through this orbit now (Modding.MobileStations).</summary>
         public readonly System.Collections.Generic.List<MobileStation> Mobiles = new System.Collections.Generic.List<MobileStation>();
@@ -341,6 +343,8 @@ namespace GoF2Remake.World
 
         void Awake()
         {
+            // (swapped in, SwapScene: the scene replaced is the active one until this one is loaded, OnSwapped)
+            bool swappedIn = replaced.IsValid() && replaced.isLoaded;
             ClearReplaced();
             Story.ReopenUnshownSuccess();   // #88
             HullCollision.Suppressed = false;   // the main menu's backdrop had them off (whichever scene's code runs first)
@@ -348,8 +352,8 @@ namespace GoF2Remake.World
             // Multiplayer: loaded after its session ended (a docking queued behind the menu): on to the menu (nothing is
             // saved, SaveGame.SessionGame).
             if (GoF2Remake.Data.NetSession.SessionLost) { enabled = false; SceneManager.LoadScene("MainMenu"); return; }
-            // (also the seamless planet jump's, HyperJump: read while its drive spooled)
-            var ready = Session.WarpArrival || HyperJump.Carrying ? prepared : null;
+            // (also the seamless planet jump's, HyperJump: read while its drive spooled; a wormhole's ride, WormholeRide: on the way in)
+            var ready = Session.WarpArrival || HyperJump.Carrying || WormholeRide.Carrying ? prepared : null;
             prepared = null;
             db = ready ?? Database.Load();
             // MGame::OnUpdate: a frame's dt is capped at 150 ms (a hitch never jumps the game far ahead).
@@ -366,6 +370,8 @@ namespace GoF2Remake.World
             warpArrival = Session.WarpArrival && plainOrbit;
             hyperArrival = HyperJump.Carrying && plainOrbit && !warpArrival;   // Remake, experimental: the seamless planet jump
             if (!hyperArrival) HyperJump.Drop();
+            bool rideArrival = WormholeRide.Carrying && plainOrbit && !warpArrival && Session.ArrivedByTravel;   // Remake: flown through a wormhole
+            if (!rideArrival) WormholeRide.Drop();
             LocalArrival = warpArrival && Session.WarpLocal;
             Session.WarpLocal = false;
             flownIn = warpArrival && ready != null;
@@ -396,6 +402,12 @@ namespace GoF2Remake.World
             OrbitScale.Use(Layout);   // Remake, experimental: the station scale's map of this orbit (Options > Gameplay)
             if (warpArrival && Layout.alienOrbit && Session.WarpArrivalPoint is Vector3 shown) Layout.hiddenJumpgate = shown;   // where the approach was
             Session.WarpArrivalPoint = null;
+            if (rideArrival && Layout.alienOrbit && WormholeRide.CarriedVoid is OrbitLayout seen)   // ... and the one seen through the wormhole, its planet too
+            {
+                Layout.hiddenJumpgate = seen.hiddenJumpgate;
+                Layout.planets.Clear();
+                Layout.planets.AddRange(seen.planets);
+            }
             if (interstellar) InterstellarSpace.Clear(Layout);
             var st = db.Stations.Find(s => s.index == station);
             StationInfo = st;
@@ -403,7 +415,9 @@ namespace GoF2Remake.World
             Debug.Log($"SpaceLevel: station {station} {st?.name} (system {Layout.systemIndex} {st?.systemName}), " +
                       $"gate {Layout.hasJumpgate}, {Layout.asteroidCount} asteroids");
 
-            OrbitBuilder.SetupSky(Layout, ambientIntensity);
+            // (swapped in: the sky's ambient light once, when this scene is the active one, ApplySkyAndLights; worked out
+            // here it was the replaced scene's, and one more read-back from the graphics card in the swap's frame)
+            OrbitBuilder.SetupSky(Layout, ambientIntensity, ambient: !swappedIn);
             OrbitBuilder.SetupLights(Layout, sunLight, planetLight, sunIntensityAt2, planetLightIntensity);
             SetupCamera();
             // Status::inEmptyOrbit: Var Hastra (78) has no station while the index is 0 or 1 (the prologue and the rescue);
@@ -442,7 +456,8 @@ namespace GoF2Remake.World
             SpawnPlayer();
             bool wormholeArrival = ComingFromVoid || Session.ArrivedByWormhole;
             if (!interstellar) PlaceArrivalWormhole();
-            Fog = OrbitBuilder.SpawnDust(Layout);
+            Fog = OrbitBuilder.SpawnDust(Layout, out var motes);
+            Motes = motes;
             var backdrop = OrbitBuilder.SpawnBackdrop(Layout, mainCamera);
             if (!interstellar) SkyExtras = SkyLayers.Spawn(Layout, mainCamera);   // ring sky, storms, supernova flares, asteroid belt
             if (!interstellar) NebulaClouds.Spawn(Layout);   // remake: Options > Graphics "Nebula clouds" (ES2's local nebulae)
@@ -546,7 +561,7 @@ namespace GoF2Remake.World
             ownPassive = storyOrbit || (freelanceOrbit && (Freelance.Mission?.activityPirate ?? 0) == 0 && Freelance.Mission?.activityResponse == null) || siege || pirateHeld || questOrbit || builderTest || benchmark || studio || challenge || interstellar || (arena != null && !arena.voids);
             Traffic.LevelMissionActive = () => (storyOrbit && Story.IsLevelMission(station)) || (missionHere && Freelance.IsMissionOrbit(station));
             Traffic.Setup(db, Layout, Health.Target, Station, ownPassive || (GoF2Remake.Data.NetSession.Active && !NetAuthority), Wormhole,
-                          warpArrival && !missionHere && !GoF2Remake.Data.NetSession.Active, spread: hyperArrival);
+                          warpArrival && !missionHere && !GoF2Remake.Data.NetSession.Active, spread: hyperArrival || rideArrival);
             // Remake: a cruise drive's encounters (NavigationCruiseDrive, CruiseEncounterSpawner): only where the traffic is this
             // player's own and nothing scripted runs (a multiplayer orbit another player runs rolls none); between the systems
             // (single player only) they pull the ship out of the slipstream (CruiseEncounters.Between).
@@ -562,7 +577,7 @@ namespace GoF2Remake.World
             Traffic.RadarHidden = () => Cutscene;
             // No locks or lock sounds (the scanner off). Remake: also in the planet jump, the jumpgate / Khador Drive scenes and
             // while a level script holds the controls (its cutscene camera moves before or after Cutscene says so).
-            Navigation.RadarHidden = () => Cutscene || !LaunchCameraOver || Navigation.Jumping || (warpSky != null && warpSky.Arriving)
+            Navigation.RadarHidden = () => Cutscene || WormholeRiding || !LaunchCameraOver || Navigation.Jumping || (warpSky != null && warpSky.Arriving)
                 || (SystemJump != null && SystemJump.Cinematic) || (Player != null && Player.inputLocked);
             PlayerHull.AttachTurrets(this);   // remake debug: a capital ship's turrets on the player's hull (PlayerHull)
             // Docking at the story's objects (PlayerEgo::dockToDockingPoint): locked through Navigation.
@@ -570,7 +585,7 @@ namespace GoF2Remake.World
             Docking.Setup(db, Player, chase, Weapons);
             Docking.CampaignControlsShip = () => Campaign != null && !Campaign.Follower && Campaign.Cutscene;
             if (FreeLook != null)
-                FreeLook.Blocked = () => Cutscene || !LaunchCameraOver || (Mining != null && Mining.State != Mining.Phase.Idle)
+                FreeLook.Blocked = () => Cutscene || WormholeRiding || !LaunchCameraOver || (Mining != null && Mining.State != Mining.Phase.Idle)
                                          // the approach is an autopilot leg; docked (not hacking) free look is the view (#132)
                                          || (Docking != null && Docking.Busy && Docking.State != ObjectDocking.Phase.Approach && Docking.State != ObjectDocking.Phase.Leaving && !DockedLook)   // Modified: the undock keeps the docked free look (FreeLookCamera)
                                          || (Navigation != null && (Navigation.Jumping || Navigation.HyperArriving))
@@ -751,6 +766,7 @@ namespace GoF2Remake.World
             // Remake, experimental: the seamless planet jump slows into the orbit; after the traffic was planned at the arrival
             // point (TrafficPlan goes by the player's position), so the orbit's ships are about where the ship stops.
             if (hyperArrival) (hyper = gameObject.AddComponent<HyperJump>()).Arrive(this);
+            if (rideArrival) wormholeRide = WormholeRide.Arrive(this, arrivalHole);
             if (Modding.ModBuilder.TestFlying) gameObject.AddComponent<ModBuilderRange>().Setup(this);
             if (Modding.ModBuilder.InSpace) HoldForBuilder();
         }
@@ -868,13 +884,13 @@ namespace GoF2Remake.World
         /// <summary>Devices was made again (the HUD hears its messages).</summary>
         public event System.Action DevicesChanged;
 
-        bool ExtenderBlocked => launchCameraMs > 0f || Navigation.Jumping || Navigation.HyperArriving || (SystemJump != null && SystemJump.Cinematic) || Cutscene
+        bool ExtenderBlocked => WormholeRiding || launchCameraMs > 0f || Navigation.Jumping || Navigation.HyperArriving || (SystemJump != null && SystemJump.Cinematic) || Cutscene
                                 || Health == null || Health.Dead;
 
         /// <summary>Modified: what ends a running time extender: a cinematic, the launch camera or the player's death. Not the
         /// jumps any more (the jumpgate / Khador drive scenes, the planet jump): a running slow-down carries on through them
         /// (it can't be started there, ExtenderBlocked) until the next place loads, which ends it (TimeExtender.OnDestroy).</summary>
-        bool ExtenderCancelled => launchCameraMs > 0f || Cutscene || Health == null || Health.Dead;
+        bool ExtenderCancelled => WormholeRiding || launchCameraMs > 0f || Cutscene || Health == null || Health.Dead;
 
         void Update()
         {
@@ -893,7 +909,7 @@ namespace GoF2Remake.World
             if (Weapons != null) Weapons.WarpHeld = warpHolds;
             Navigation.ArrivalHeld = warpSky != null && warpSky.Arriving;
             if (Traffic != null) Traffic.HoldFire = warpHolds || Navigation.ConversationRuns;   // remake: a conversation the game runs on through
-            Health.invulnerable = warpHolds || launchCameraMs > 0f || DriveArriving || Navigation.Jumping || Navigation.HyperArriving || (SystemJump != null && SystemJump.Cinematic) || Es2Busy || DockedInOrbit
+            Health.invulnerable = warpHolds || WormholeRiding || launchCameraMs > 0f || DriveArriving || Navigation.Jumping || Navigation.HyperArriving || (SystemJump != null && SystemJump.Cinematic) || Es2Busy || DockedInOrbit
                                   || (Campaign != null && (Campaign.PlayerInvulnerable || Campaign.Held)) || (StorySpace != null && StorySpace.SuccessPending)
                                   || GoF2Remake.World.SpaceHooks.Invulnerable || Navigation.ConversationRuns || SpaceHooks.Gunner;
             // Modified: while a mod drive's jump has hidden the ship (vanished into its effect, or not yet out of the arrival fx),
@@ -901,7 +917,7 @@ namespace GoF2Remake.World
             // sentries drop it). The gate's and the Khador Drive's scenes are left as they are.
             // Multiplayer's gunner seat (NetGunner): the own ship is parked inside the pilot's, out of every fight.
             SetSceneHidden((SystemJump != null && SystemJump.ModDriveHidden) || DriveArrivalHidden || SpaceHooks.Gunner);
-            Collision.off = warpHolds || launchCameraMs > 0f || DriveArriving || Navigation.Jumping || Navigation.HyperArriving || (SystemJump != null && SystemJump.Cinematic) || Es2Busy || DockedInOrbit
+            Collision.off = warpHolds || WormholeRiding || launchCameraMs > 0f || DriveArriving || Navigation.Jumping || Navigation.HyperArriving || (SystemJump != null && SystemJump.Cinematic) || Es2Busy || DockedInOrbit
                             || (Campaign != null && Campaign.CollisionOff) || SpaceHooks.Gunner;   // PlayerEgo+0x144
             Collision.ignoreGate = Navigation.GoingToGate;
             // Hostiles, or a radio line on screen, block fast-forward (MGame::OnUpdate).
@@ -1014,6 +1030,7 @@ namespace GoF2Remake.World
                 return;
             }
             if (launchCameraMs <= 0f) return;
+            if (wormholeRide != null && wormholeRide.ComingOut) return;   // remake: out of a wormhole (WormholeRide ends it)
             // A level script took the camera (the prologue / rescue scripts own it from the start): the fly-in is over.
             if (chase.scriptCamera) { EndLaunchCamera(true); return; }
             // Remake option: no launch / arrival camera = skipped at once (the camera never showed: it snaps behind the ship).

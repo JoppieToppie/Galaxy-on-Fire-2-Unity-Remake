@@ -357,7 +357,8 @@ simulates an orbit's traffic) and `ship_combat.md` (+ `Reference/tools/combat/co
   without a hull and the player met the box round the whole model, km wide)
   on layer 24, under a kinematic Rigidbody on the model's root (no simulation is needed: the queries sync the transforms
   once a frame); the hull models are imported with Read/Write for it (`AssetImport.IsHullModel`: ships, stations,
-  jumpgates, turrets, misc; a mod's glTF is readable), each mesh cooked once (`Physics.BakeMesh`). Shots
+  jumpgates, turrets, misc; a mod's glTF is readable), each mesh cooked once (`Physics.BakeMesh`; ahead on worker
+  threads for a wormhole's arrival, `HullCollision.Warm`, space-scene.md "The swap's frame"). Shots
   (`Gun.TestHits`): a 3 m sphere cast along each shot's path this frame hits the nearest hull whose target the gun may
   hit (stations' hulls have no target: shots pass, as the original), so a turret in front of its hull takes the shot and
   gaps let shots through; scatter guns keep their proximity cube for fighters but burst on a big object's real hull

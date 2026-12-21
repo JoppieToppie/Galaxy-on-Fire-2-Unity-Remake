@@ -49,7 +49,7 @@ namespace GoF2Remake.Tests
         public void CosmeticsAndGameplayUseTheAgreedSubsections()
         {
             var all = OptionsCatalog.All();
-            foreach (var id in new[] { "launchCamera", "hangarFlights", "animatedDialogue", "seamlessPlanetJump" })
+            foreach (var id in new[] { "launchCamera", "hangarFlights", "animatedDialogue", "seamlessPlanetJump", "seamlessWormhole" })
             {
                 var row = all.First(o => o.id == id);
                 Assert.AreEqual(OptionPage.Cosmetics, row.page, id);
