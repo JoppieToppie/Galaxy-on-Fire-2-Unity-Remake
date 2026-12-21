@@ -194,14 +194,23 @@ namespace GoF2Remake.Flight
         /// station a docking target stands in for).</summary>
         bool Solid(HullBody body)
         {
-            var o = body != null ? body.obstacle : null;
-            if (o == null || !o.Active || !body.Collides) return false;   // not taken by the ship collision mode: the volumes (CheckLandmarks)
+            if (body == null || !body.Collides) return false;
+            var o = body.obstacle;
+            // Capital subsystems, turrets and some assembled mod parts have a real hull but no Obstacle. They are
+            // non-flyable hulls, so they must still block the player; only a flyable hull (and our own hull) is allowed
+            // through here. Original mode still leaves these out through HullBody.Collides.
+            if (o == null)
+                return UnownedHullBlocksPlayer(body, health != null ? health.Target : null);
+            if (!o.Active) return false;   // not taken by the ship collision mode: the volumes (CheckLandmarks)
             if (ignoreGate && o.cubeIsContact) return false;
             if (docking != null && docking.State == ObjectDocking.Phase.Approach && docking.Target != null
                 && (o.gameObject == docking.Target.gameObject
                     || (o.isStation && (o.transform.position - docking.Target.transform.position).sqrMagnitude < 1f))) return false;
             return true;
         }
+
+        internal static bool UnownedHullBlocksPlayer(HullBody body, Target ownTarget) =>
+            body != null && body.target != ownTarget && !body.flyableShip;
 
         /// <summary>Remake (after a contributor's precise-collision version, 2026-10-11): the probe sphere swept from last
         /// frame's place to this one; a hull it runs into on the way stops the ship short of it, so a fast ship (boost,

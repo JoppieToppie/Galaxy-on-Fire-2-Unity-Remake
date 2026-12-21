@@ -95,5 +95,20 @@ namespace GoF2Remake.Tests
             Assert.AreEqual(13f, pushed.z, 0.001f);
             Assert.IsFalse(station.TouchesSphere(pushed, 3f, out _));
         }
+
+        [Test]
+        public void NonFlyableHullWithoutObstacleStillBlocksThePlayer()
+        {
+            var hullObject = new GameObject("capital subsystem hull");
+            var hull = hullObject.AddComponent<HullBody>();
+            hull.flyableShip = false;
+            var target = hullObject.AddComponent<Target>();
+            hull.target = target;
+
+            Assert.IsTrue(PlayerCollision.UnownedHullBlocksPlayer(hull, null));
+            Assert.IsFalse(PlayerCollision.UnownedHullBlocksPlayer(hull, target), "the player's own hull must not self-collide");
+
+            Object.DestroyImmediate(hullObject);
+        }
     }
 }
