@@ -275,7 +275,10 @@ namespace GoF2Remake.Data
         /// saves kept them) the player's old options.</summary>
         static RuleSet RulesOf(SaveData save)
         {
-            var rules = save.savedGameRules == 0 ? Settings.LegacySaveRules()
+            // Before campaign rules were stored in a save, blueprint autocomplete was part of the
+            // old game experience and could not be disabled per save. Do not let the current
+            // profile's newer toggle rewrite that history when an old slot is opened.
+            var rules = save.savedGameRules == 0 ? Settings.LegacySaveRules() | SavedGameRules.BlueprintAutocomplete
                 : !string.IsNullOrEmpty(save.gameRules) ? SavedGameRules.Renamed(RuleSet.Parse(save.gameRules))
                 : SavedGameRules.FromLegacyMask(save.savedGameRules - 1);
             return Settings.CaptureCampaignOptions(rules);
