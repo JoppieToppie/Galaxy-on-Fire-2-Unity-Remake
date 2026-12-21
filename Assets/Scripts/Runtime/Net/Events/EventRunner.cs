@@ -186,6 +186,7 @@ namespace GoF2Remake.Events
             public readonly HashSet<long> down = new HashSet<long>();
             /// <summary>The orbits its ships were seen in, kept after they vanish (CheckEmpty).</summary>
             public readonly HashSet<int> stations = new HashSet<int>();
+            public readonly EventNamedTargetTracker named = new EventNamedTargetTracker();
         }
 
 
@@ -834,15 +835,22 @@ namespace GoF2Remake.Events
                     }
                     int alive = 0;
                     double best = -1;
+                    bool namedQuery = name == "alive";
                     foreach (var sh in EventHost.EventShips())
                     {
-                        if (!run.HasBatch(sh.tag) || !sh.flying || string.IsNullOrEmpty(sh.name)) continue;
+                        if (!run.HasBatch(sh.tag) || string.IsNullOrEmpty(sh.name)) continue;
                         if (!string.Equals(sh.name, ship, StringComparison.OrdinalIgnoreCase) && !EventCutscene.Numbered(sh.name, ship)) continue;
+                        if (namedQuery)
+                        {
+                            run.ObserveNamed(sh);
+                            continue;
+                        }
+                        if (!sh.flying) continue;
                         alive++;
                         double d = Vector3.Distance(sh.position, point);
                         if (best < 0 || d < best) best = d;
                     }
-                    return name == "alive" ? alive : best;
+                    return namedQuery ? run.NamedTargetAlive(ship) : best;
                 }
 
                 static float Coord(string s) => float.TryParse(s.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float v)

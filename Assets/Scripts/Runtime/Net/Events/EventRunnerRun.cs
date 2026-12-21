@@ -98,6 +98,20 @@ namespace GoF2Remake.Events
 
             public bool HasAsk(int id) => asks.ContainsKey(id);
 
+            internal void ObserveNamed(EventHost.Ship ship)
+            {
+                if (batches.TryGetValue(ship.tag, out var batch)) batch.named.Observe(ship.name, ship.flying, ship.killer);
+            }
+
+            internal double NamedTargetAlive(string name)
+            {
+                foreach (var batch in batches.Values)
+                    if (batch.named.WasSeen(name) && !batch.named.IsAlive(name)) return 0;
+                // A target that has not appeared yet is still live. An orbit handover, cinematic, or delayed spawn
+                // must not pay its bounty.
+                return 1;
+            }
+
             /// <summary>Ends the run: its scoreboard, music, respawn points, travel restrictions, waypoint and free for all go
             /// for its players; its questions close.</summary>
             public void End(bool switching = false)
