@@ -1,4 +1,5 @@
 {
+  "mouseAim": "Mouse aim", "mouseAimHelp": "The reticle follows the mouse and the ship turns toward it.", "reticleSize": "Reticle size", "reticleHighContrast": "High-contrast reticle", "reticleColor": "Reticle colour", "reticleColorBlue": "Blue", "reticleColorWhite": "White", "reticleColorYellow": "Yellow", "reticleColorCyan": "Cyan", "reticleColorGreen": "Green", "reticleColorRed": "Red",
   "tractorCargoTooFar": "货物距离太远。",
   "statTractorUnlimited": "无限",
   "statTractorPullSpeed": "牵引速度",

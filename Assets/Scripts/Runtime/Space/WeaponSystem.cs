@@ -837,7 +837,14 @@ namespace GoF2Remake.Flight
         Vector3 FireOrigin(Gun g, Transform pose) => pose == transform ? transform.position
             : pose.position + pose.rotation * g.mountLocal - transform.rotation * g.mountLocal;
 
-        int Fire(Gun g) => g.TryFire(FireOrigin(g, FirePose), transform.rotation);
+        int Fire(Gun g)
+        {
+            // Mouse aim is a small, server-safe convergence assist for the player's primary guns. Secondary launchers,
+            // lock-on missiles and turret rules keep their existing firing direction and homing behavior.
+            var ship = shipController != null ? shipController : GetComponent<ShipController>();
+            Quaternion rotation = !g.isSecondary ? ship.GunAimRotation : transform.rotation;
+            return g.TryFire(FireOrigin(g, FirePose), rotation);
+        }
 
         /// <summary>One PIP per distinct primary ballistic profile. Matching mounts use their mean muzzle.</summary>
         public struct LeadProfile

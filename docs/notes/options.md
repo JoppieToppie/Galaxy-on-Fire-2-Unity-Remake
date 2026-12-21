@@ -1,5 +1,8 @@
 # Options and localization
 
+Mouse aim is a Controls setting beside Mouse steering. Reticle size (100 / 150 / 200 %), high contrast and colour are
+stored player options and also apply to the VR reticle.
+
 Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments citing `CLAUDE.md "<section>"` mean the section or bullet of that name here.
 
 ## UI and platforms

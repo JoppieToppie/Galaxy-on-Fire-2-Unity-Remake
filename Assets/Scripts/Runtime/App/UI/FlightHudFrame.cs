@@ -119,14 +119,22 @@ namespace GoF2Remake.UI
             {
                 viewAimRing = new VisualElement { pickingMode = PickingMode.Ignore };
                 viewAimRing.AddToClassList("view-aim");
+                viewAimRing.AddToClassList("mouse-aim-reticle");
                 var inner = new VisualElement { pickingMode = PickingMode.Ignore };
                 inner.AddToClassList("view-aim__inner");
                 viewAimRing.Add(inner);
                 crosshair.parent.Insert(crosshair.parent.IndexOf(crosshair), viewAimRing);
             }
             if (viewAimRing == null) return;
-            bool on = ship != null && ship.ViewAimActive && (nav == null || !nav.Autopilot) && viewAimRing.panel != null;
+            bool on = ship != null && ship.ViewAimActive && (ship.MouseAimActive || ship.ViewAimStyle)
+                && (nav == null || !nav.Autopilot) && viewAimRing.panel != null;
             viewAimRing.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
+            viewAimRing.EnableInClassList("reticle-high-contrast", Settings.ReticleHighContrast);
+            float scale = Settings.ReticleSizePercent * 0.01f;
+            viewAimRing.style.width = 96f * scale;
+            viewAimRing.style.height = 96f * scale;
+            viewAimRing.style.marginLeft = -48f * scale;
+            viewAimRing.style.marginTop = -48f * scale;
             if (!on) return;
             var p = RuntimePanelUtils.ScreenToPanel(viewAimRing.panel, new Vector2(Screen.width * 0.5f, Screen.height * 0.5f));
             var parent = viewAimRing.parent.worldBound;

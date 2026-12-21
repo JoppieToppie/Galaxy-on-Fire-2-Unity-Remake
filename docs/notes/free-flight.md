@@ -1,5 +1,8 @@
 # Free flight
 
+Mouse aim is available in Original, Free and Chorus flight. It reuses the view-aim direction, but Free and Chorus feed it
+through their own turn rates and ramps; the guns converge only inside a constant four-degree cone.
+
 Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments citing `CLAUDE.md "<section>"` mean the section or bullet of that name here.
 
 ## UI and platforms

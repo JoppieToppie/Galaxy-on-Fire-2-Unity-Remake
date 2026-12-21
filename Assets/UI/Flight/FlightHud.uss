@@ -1881,6 +1881,10 @@
     justify-content: center;
 }
 
+/* Mouse aim keeps the aim circle visible while the ship's ordinary crosshair shows its current gun direction. */
+.mouse-aim-reticle { border-width: 3px; border-color: rgba(255, 255, 255, 0.9); background-color: rgba(120, 220, 255, 0.12); }
+.reticle-high-contrast { border-width: 4px; border-color: white; background-color: rgba(255, 255, 255, 0.35); }
+
 .view-aim__inner {
     width: 84px;
     height: 84px;

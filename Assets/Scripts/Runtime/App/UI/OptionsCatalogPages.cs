@@ -85,6 +85,10 @@ namespace GoF2Remake.UI
                 var mouseSteering = Toggle("mouseSteering", OptionPage.Controls, () => X("mouseSteering", "Mouse steering"), () => Settings.MouseSteering, v => Settings.MouseSteering = v);
                 mouseSteering.visible = hasMouse;
                 list.Add(mouseSteering);
+                var mouseAim = Toggle("mouseAim", OptionPage.Controls, () => X("mouseAim", "Mouse aim"), () => Settings.MouseAim, v => Settings.MouseAim = v);
+                mouseAim.description = () => X("mouseAimHelp", "The reticle follows the mouse and the ship turns toward it. Off: the mouse is a virtual joystick.");
+                mouseAim.visible = hasMouse;
+                list.Add(mouseAim);
                 // Remake: a dead zone around the centre, so a mouse near the middle leaves the ship flying straight.
                 var mouseDeadzone = Slider("mouseDeadzone", OptionPage.Controls, () => X("mouseDeadzone", "Mouse steering dead zone"), 0f, 0.3f,
                     () => Settings.MouseDeadzone, v => Settings.MouseDeadzone = v, Percent);
@@ -99,6 +103,20 @@ namespace GoF2Remake.UI
                 mouseSensitivity.description = () => X("mouseSensitivityHelp", "How far the mouse moves the crosshair: steering, the mining drill and free look.");
                 mouseSensitivity.visible = hasMouse;
                 list.Add(mouseSensitivity);
+                var reticleSize = Choice("reticleSize", OptionPage.Controls, () => X("reticleSize", "Reticle size"), true,
+                    () => new[] { "100 %", "150 %", "200 %" }, () => Settings.ReticleSizePercent == 100 ? 0 : Settings.ReticleSizePercent == 150 ? 1 : 2,
+                    i => Settings.ReticleSizePercent = new[] { 100, 150, 200 }[Mathf.Clamp(i, 0, 2)]);
+                reticleSize.description = () => X("reticleSizeHelp", "Sizes the flight and VR reticles.");
+                list.Add(reticleSize);
+                var reticleContrast = Toggle("reticleHighContrast", OptionPage.Controls, () => X("reticleHighContrast", "High-contrast reticle"),
+                    () => Settings.ReticleHighContrast, v => Settings.ReticleHighContrast = v);
+                reticleContrast.description = () => X("reticleHighContrastHelp", "Uses a thick outline and bright fill for clearer aiming.");
+                list.Add(reticleContrast);
+                var reticleColor = Choice("reticleColor", OptionPage.Controls, () => X("reticleColor", "Reticle colour"), false,
+                    () => new[] { X("reticleColorBlue", "Blue"), X("reticleColorWhite", "White"), X("reticleColorYellow", "Yellow"), X("reticleColorCyan", "Cyan"), X("reticleColorGreen", "Green"), X("reticleColorRed", "Red") },
+                    () => Settings.ReticleColor, i => Settings.ReticleColor = i);
+                reticleColor.description = () => X("reticleColorHelp", "Chooses the colour of the flight and VR reticles.");
+                list.Add(reticleColor);
             }
             // Remake (#61): the original's Configure screen (Options > Controls, 494 / 495) moved the touch controls' left
             // group and right cluster up and down; here as two sliders, shown when the touch controls are in use.

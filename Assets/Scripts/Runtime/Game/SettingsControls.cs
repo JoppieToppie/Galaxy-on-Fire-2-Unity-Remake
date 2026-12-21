@@ -36,6 +36,13 @@ namespace GoF2Remake.Data
         public static Vector2 OrbitTurn(Vector2 d) => new Vector2(InvertOrbitX ? -d.x : d.x, InvertOrbitY ? -d.y : d.y);
         /// <summary>Globals::mouseCursorActivated (the PC version): the mouse moves the crosshair and steers (desktop only).</summary>
         public static bool MouseSteering { get => GetBool("mouseSteering", true); set => SetBool("mouseSteering", value); }
+        /// <summary>Mouse aim: the pointer moves a world-space aim direction and the ship follows it. Off keeps the
+        /// virtual joystick used by MouseSteering. View aim remains a legacy alias for this behavior.</summary>
+        public static bool MouseAim { get => GetBool("mouseAim", false); set => SetBool("mouseAim", value); }
+        public const float MouseAimGunConeDegrees = 4f;
+        public static int ReticleSizePercent { get => Mathf.Clamp(Mathf.RoundToInt(Get("reticleSize", 100f)), 100, 200); set => Set("reticleSize", Mathf.Clamp(value, 100, 200)); }
+        public static bool ReticleHighContrast { get => GetBool("reticleHighContrast", false); set => SetBool("reticleHighContrast", value); }
+        public static int ReticleColor { get => Mathf.Clamp(Mathf.RoundToInt(Get("reticleColor", 0f)), 0, 5); set => Set("reticleColor", Mathf.Clamp(value, 0, 5)); }
         /// <summary>Remake: the controller hints' button icons (InputMode.Style): 0 Auto (the controller last used: Sony's
         /// PlayStation, Nintendo's Switch, any other Xbox), 1 always Xbox, 2 always PlayStation, 3 always Switch (#162).</summary>
         public static int PadGlyphs { get => Mathf.Clamp(Mathf.RoundToInt(Get("padGlyphs", PadGlyphsAuto)), 0, 3); set => Set("padGlyphs", Mathf.Clamp(value, 0, 3)); }
@@ -59,6 +66,16 @@ namespace GoF2Remake.Data
         /// Remake (2026-11-11): or Chorus's (FlightStyles.Chorus, FlightModel.StepChorus: forward-only thrust, a held boost and
         /// a held drift), with its own key layout.</summary>
         public static int FlightStyle { get => Mathf.Clamp(Mathf.RoundToInt(Get("flightStyle", FlightStyles.Original)), 0, FlightStyles.Count - 1); set => Set("flightStyle", Mathf.Clamp(value, 0, FlightStyles.Count - 1)); }
+        /// <summary>Converts the old View aim choice to the new Original + Mouse aim pair. Kept explicit so loading a
+        /// save can migrate once without changing the legacy option's meaning for callers that still display it.</summary>
+        public static void MigrateViewAimSetting()
+        {
+            if (FlightStyle == FlightStyles.ViewAim && !MouseAim)
+            {
+                MouseAim = true;
+                FlightStyle = FlightStyles.Original;
+            }
+        }
         /// <summary>Remake: EVERSPACE 2's auto-roll in free flight (FlightModel.AutoRoll): the ship rolls itself level with the
         /// horizon, gently, once it leans past 15 degrees; off by default (EVERSPACE 2 turns it on for a controller only).</summary>
         public static bool AutoRoll { get => GetBool("autoRoll", false); set => SetBool("autoRoll", value); }
