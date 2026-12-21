@@ -8,6 +8,13 @@ namespace GoF2Remake.Tests
     {
         static string ShaderSource(string path) => File.ReadAllText(Path.Combine(Application.dataPath, path));
 
+        static int PassIndex(string shader, string pass)
+        {
+            var material = new Material(Shader.Find(shader));
+            try { return material.FindPass(pass); }
+            finally { Object.DestroyImmediate(material); }
+        }
+
         [Test]
         public void BlazePassesUseDepthTestingAndHullFamiliesHaveALateDepthSource()
         {
@@ -20,8 +27,8 @@ namespace GoF2Remake.Tests
 
             Assert.That(Shader.Find("GoF2/Hull"), Is.Not.Null, "stock and mod hulls need URP's DepthOnly pass");
             Assert.That(Shader.Find("GoF2/ModUnlit"), Is.Not.Null, "mod unlit hulls need the late blaze depth pass");
-            Assert.GreaterOrEqual(Shader.Find("GoF2/Hull").FindPass("DepthOnly"), 0);
-            Assert.GreaterOrEqual(Shader.Find("GoF2/ModUnlit").FindPass("GoF2BlazeDepth"), 0);
+            Assert.GreaterOrEqual(PassIndex("GoF2/Hull", "DepthOnly"), 0);
+            Assert.GreaterOrEqual(PassIndex("GoF2/ModUnlit", "GoF2BlazeDepth"), 0);
             StringAssert.Contains("BlazeDepthTag", ShaderSource("Scripts/Runtime/Space/CloakPass.cs"));
             StringAssert.Contains("DepthOnlyTag", ShaderSource("Scripts/Runtime/Space/CloakPass.cs"));
         }
