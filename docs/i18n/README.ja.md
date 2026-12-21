@@ -30,7 +30,7 @@
   <a href="https://github.com/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake?label=release"></a>
   <a href="https://github.com/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake/total"></a>
   <img alt="Platforms" src="https://img.shields.io/badge/platforms-Windows%20%7C%20Linux%20%7C%20Android%20%7C%20UWP-blue">
-  <img alt="Unity" src="https://img.shields.io/badge/Unity-7000.0.0a12-black?logo=unity">
+  <img alt="Unity" src="https://img.shields.io/badge/Unity-7000.0.0b2-black?logo=unity">
   <a href="../../LICENSE.md"><img alt="License" src="https://img.shields.io/badge/license-Apache%202.0-green"></a>
   <br>
   <a href="https://github.com/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake?style=flat&logo=github"></a>
@@ -307,7 +307,7 @@ Windows ビルドを `-vr` 付きで起動します（例：`GoF2Remake.exe -vr`
 
 ### 必要なもの
 
-- **Unity 7000.0.0a12**（アルファ版。Unity Hub からインストール）。ビルドするプラットフォーム用のビルドサポートモジュールを
+- **Unity 7000.0.0b2**（ベータ版。Unity Hub からインストール）。ビルドするプラットフォーム用のビルドサポートモジュールを
   追加してください：*Windows Build Support (IL2CPP)*、*Linux Build Support (IL2CPP)*、*Android Build Support*、サーバービルド用の
   *Dedicated Server* モジュール。
 - **Git** と **[Git LFS](https://git-lfs.com)**。モデル、テクスチャ、サウンドは LFS 上で約 2.1 GB あり、プロジェクト専用の LFS
@@ -325,7 +325,7 @@ git lfs install
 git clone https://github.com/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake.git
 ```
 
-1. クローンしたフォルダを Unity 7000.0.0a12 で Unity Hub から開きます（*Add > Add project from disk*）。最初のインポートには
+1. クローンしたフォルダを Unity 7000.0.0b2 で Unity Hub から開きます（*Add > Add project from disk*）。最初のインポートには
    時間がかかります。
 2. `Assets/Scenes/Splash.unity`（ロゴを飛ばすなら `MainMenu.unity`）を開いて **Play** を押します。
 
