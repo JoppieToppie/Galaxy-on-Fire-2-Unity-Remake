@@ -9,6 +9,12 @@
 // just carries on as before. Not in the Editor, a dedicated server (UNITY_SERVER, batch mode, -server) or other
 // platforms. GOF2_KEEP_STEAMDECK=1 turns the restart off (to test whether a newer Unity has fixed the player).
 // Without the restart, the player-side workaround is the Steam launch option  env -u SteamDeck %command%
+// The same restart also drops SteamVirtualGamepadInfo (#427: the Deck's controller ignored when started through Steam).
+// Steam points it at a file that names slot 0 the real Deck controller (28de:1205); the engine's SDL then reports
+// Steam's virtual pad as that controller, and Steam's own SDL_GAMECONTROLLER_IGNORE_DEVICES drops it, so the Input
+// System never gets a gamepad. Without it the virtual pad stays an Xbox 360 pad and works. It is read before game code
+// runs too, so it goes in the restart: on a launch with SteamDeck set, and on one without it (Desktop Mode) whose file
+// lists the Deck controller. Workaround without the restart:  env -u SteamVirtualGamepadInfo %command%
 
 #if UNITY_STANDALONE_LINUX && !UNITY_EDITOR && !UNITY_SERVER
 using System;
@@ -25,6 +31,8 @@ namespace GoF2Remake
     {
         /// <summary>Set in the restarted process's environment: it was started by Steam on a Steam Deck.</summary>
         public const string Marker = "GOF2_STEAMDECK";
+        /// <summary>Steam's virtual gamepad slot list (#427), dropped in the restart.</summary>
+        public const string PadInfo = "SteamVirtualGamepadInfo";
 
 #if UNITY_STANDALONE_LINUX && !UNITY_EDITOR && !UNITY_SERVER
         [DllImport("libc", SetLastError = true)]
@@ -42,7 +50,10 @@ namespace GoF2Remake
             try
             {
                 string deck = Environment.GetEnvironmentVariable("SteamDeck");
-                if (string.IsNullOrEmpty(deck) || deck == "0") return;
+                bool deckSet = !string.IsNullOrEmpty(deck) && deck != "0";
+                string pads = Environment.GetEnvironmentVariable(PadInfo);
+                bool dropPads = !string.IsNullOrEmpty(pads) && (deckSet || ListsDeckController(pads));
+                if (!deckSet && !dropPads) return;
                 if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable(Marker))) return;   // already restarted once
                 if (Environment.GetEnvironmentVariable("GOF2_KEEP_STEAMDECK") == "1") return;
                 if (Application.isBatchMode || Multiplayer.DedicatedServer.Enabled) return;
@@ -61,14 +72,16 @@ namespace GoF2Remake
                     if (setenv(Marker, "1", 1) != 0) return;
                     try
                     {
-                        if (unsetenv("SteamDeck") != 0) return;
-                        Debug.Log("SteamDeckRelaunch: restarting without SteamDeck (#232)");
+                        if (deckSet && unsetenv("SteamDeck") != 0) return;
+                        if (dropPads && unsetenv(PadInfo) != 0) return;
+                        Debug.Log($"SteamDeckRelaunch: restarting without{(deckSet ? " SteamDeck (#232)" : "")}{(dropPads ? " " + PadInfo + " (#427)" : "")}");
                         execv("/proc/self/exe", argv);
                         Debug.LogWarning($"SteamDeckRelaunch: execv failed (errno {Marshal.GetLastWin32Error()})");
                     }
                     finally
                     {
-                        setenv("SteamDeck", deck, 1);
+                        if (deckSet) setenv("SteamDeck", deck, 1);
+                        if (dropPads) setenv(PadInfo, pads, 1);
                         unsetenv(Marker);
                     }
                 }
@@ -105,5 +118,25 @@ namespace GoF2Remake
             return Array.ConvertAll(Environment.GetCommandLineArgs(), arg => Encoding.UTF8.GetBytes(arg));
         }
 #endif
+
+        /// <summary>#427: whether the file SteamVirtualGamepadInfo names lists the Deck's own controller (Valve 28de:1205),
+        /// which makes the engine's SDL report Steam's virtual pad as it. False when the file can't be read.</summary>
+        internal static bool ListsDeckController(string path)
+        {
+            try { return System.IO.File.Exists(path) && DeckControllerIn(System.IO.File.ReadAllText(path)); }
+            catch (System.Exception) { return false; }
+        }
+
+        /// <summary>A virtualgamepadinfo.txt's text: a slot line with VID=0x28de and PID=0x1205 (any case, any order).</summary>
+        internal static bool DeckControllerIn(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return false;
+            foreach (var line in text.Split('\n'))
+            {
+                string l = line.Replace(" ", "").ToLowerInvariant();
+                if (l.Contains("vid=0x28de") && l.Contains("pid=0x1205")) return true;
+            }
+            return false;
+        }
     }
 }
