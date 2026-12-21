@@ -59,10 +59,13 @@ namespace GoF2Remake.UI
             searchField.AddToClassList("gof-field");
             searchField.AddToClassList("hangar-search");
             searchField.tabIndex = -1;
+            // Directional navigation must stay in the Store rows. A search is entered only by a tap or the explicit SEARCH
+            // action; otherwise iOS treats the controller's focus move as text entry and opens its keyboard.
+            searchField.focusable = false;
             SetSearchFocus(false);
             searchField.RegisterCallback<PointerDownEvent>(e =>
             {
-                if (e.button == 0) { EnableSearchEntry(); searchField.Focus(); }
+                if (e.button == 0) { EnableSearchEntry(); FocusSearchField(); }
             }, TrickleDown.TrickleDown);
             searchField.RegisterValueChangedCallback(e =>
             {
@@ -82,6 +85,7 @@ namespace GoF2Remake.UI
             {
                 if (e.relatedTarget is VisualElement to && Inside(to, searchField)) return;
                 SetSearchFocus(false);
+                searchField.focusable = false;
             });
             searchField.RegisterCallback<KeyDownEvent>(e =>
             {
@@ -121,6 +125,14 @@ namespace GoF2Remake.UI
         {
             searchField?.Blur();
             SetSearchFocus(false);
+            if (searchField != null) searchField.focusable = false;
+        }
+
+        void FocusSearchField()
+        {
+            if (searchField == null) return;
+            searchField.focusable = true;
+            searchField.Focus();
         }
 
         void SetSearchFocus(bool on)
@@ -199,8 +211,8 @@ namespace GoF2Remake.UI
             if (!SearchTab) return;
             menu.PlayPush();
             EnableSearchEntry();
-            if (pad) { PadKeyboard.Open(screenRoot, searchField); return; }
-            searchField.schedule.Execute(() => { if (SearchTab && searchRequested) searchField.Focus(); });
+            if (pad) { searchField.focusable = true; PadKeyboard.Open(screenRoot, searchField); return; }
+            searchField.schedule.Execute(() => { if (SearchTab && searchRequested) FocusSearchField(); });
         }
 
         /// <summary>The sort button / R / the controller's left stick press: the next order.</summary>
