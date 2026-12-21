@@ -11,6 +11,8 @@ namespace GoF2Remake.Data
         public static bool Enabled;
         /// <summary>The desktop simulation (-vrsim): the VR layout without a headset.</summary>
         public static bool Simulated;
+        /// <summary>Latest VR flight roll input, bridged from the App assembly to the Space assembly.</summary>
+        public static float FlightRoll;
         /// <summary>A real headset.</summary>
         public static bool Headset => Enabled && !Simulated;
         /// <summary>The pilot's eye point in the ship's frame (VrCockpit: the chase camera sits there in VR).</summary>

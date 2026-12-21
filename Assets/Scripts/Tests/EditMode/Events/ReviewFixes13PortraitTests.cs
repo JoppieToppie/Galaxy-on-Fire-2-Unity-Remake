@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using GoF2Remake.Events;
 using GoF2Remake.Modding;
 using GoF2Remake.Data;
+using GoF2Remake.Multiplayer;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 

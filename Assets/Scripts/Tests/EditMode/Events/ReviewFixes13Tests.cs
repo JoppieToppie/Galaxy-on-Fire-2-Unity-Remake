@@ -3,7 +3,7 @@ using NUnit.Framework;
 
 namespace GoF2Remake.Tests
 {
-    public class ReviewFixes13Tests
+    public class ReviewFixes13EventTests
     {
         [Test]
         public void ArrivalAndCinematicDoNotDestroyANamedTarget()

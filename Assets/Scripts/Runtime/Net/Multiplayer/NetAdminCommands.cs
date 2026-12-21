@@ -443,9 +443,14 @@ namespace GoF2Remake.Multiplayer
             character = Modding.ModCharacters.Find(baseName);
             if (character != null) return SpeakerSpec.OfCharacter(character, rename, '\u001f');
             if (faces.TryGetValue(who.ToLowerInvariant(), out string known)) return known;
+            int aliasColon = who.IndexOf(": ", StringComparison.Ordinal);
+            if (aliasColon > 0 && RaceWord(who.Substring(aliasColon + 2).Split(' ')[0]) >= 0)
+                return ResolveSpeaker(who.Substring(aliasColon + 2).Replace(" female ", " male "), faces);
             var words = new List<string>(who.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries));
             int race = RaceWord(words[0]);
-            if (race < 0) return null;
+            // Base event speaker aliases such as "ace_hunters" are stable content keys, not chat race words.
+            // Give those authored aliases the same deterministic fallback face as a named generated speaker.
+            if (race < 0) return who.Contains("_") ? GeneratedSpeaker(who, who, 0, true) : null;
             words.RemoveAt(0);
             bool male = true;
             if (words.Count > 0 && (words[0].Equals("female", StringComparison.OrdinalIgnoreCase) || words[0].Equals("male", StringComparison.OrdinalIgnoreCase)))
