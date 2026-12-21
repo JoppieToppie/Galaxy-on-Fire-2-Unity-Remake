@@ -77,3 +77,24 @@ Index, Vive, WMR, Reverb G2, Khronos simple). Code in `Scripts/Runtime/App/Vr` (
   instanced stereo macros (UNITY_VERTEX_INPUT_INSTANCE_ID, UNITY_VERTEX_OUTPUT_STEREO, the setup in vert / frag,
   `multi_compile_instancing`): without them they drew into the left eye only, so the right eye had no sky. A new
   hand-written shader drawn by a scene camera needs them too. Not verified with a headset.
+
+## Eye tracking and foveation
+
+OpenXR eye tracking is optional. `VrSetup` enables Unity's Eye Gaze Interaction feature, which requests
+`XR_EXT_eye_gaze_interaction`; runtimes that do not advertise it continue to start normally. The runtime gaze source is
+filtered for short fixation smoothing, snaps across saccades, and holds a tracked pose for four frames through a blink.
+After that loss is reported as untracked and every eye option falls back to the controller path immediately.
+
+`Point with` supports Controller (default), Eyes, and Eyes + dwell. The trigger or A button still clicks in the eye modes;
+the dwell timer is adjustable from 0.6 to 2.0 seconds. `Target with eyes` selects inside a 4-degree cone and otherwise uses
+the normal target choice. `Aim with eyes` reuses the mouse-aim convergence path and is off by default; lock-on missiles are
+unchanged. Eye data is local-only: it is not saved, logged, telemetered, put in session rules, or sent in multiplayer.
+
+The optional VR foveation setting controls the game's own `XRDisplaySubsystem` foveation level (Off / Low / Medium / High,
+default Off) and enables gaze-allowed rendering only when the display subsystem reports support. SteamVR's eye-tracked
+streaming foveation on a Steam Frame is separate from this setting.
+
+On a headset, check that Options > Controls says `Eye tracking: available`, then check the three pointer modes, blink and
+saccade fallback, target selection, and the optional aim reticle. Confirm the foveation row is enabled only when the runtime
+reports display support. For the owner's Steam Frame, use SteamVR and Vulkan; the Frame documentation confirms the eye
+tracking extension, but PC-streaming availability must be checked on the actual runtime.

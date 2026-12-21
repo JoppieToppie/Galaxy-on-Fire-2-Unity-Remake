@@ -48,6 +48,8 @@ namespace GoF2Remake.Flight
         public bool ViewAimStyle => Data.FlightStyles.Current == Data.FlightStyles.ViewAim && useBuiltInInput && !tiltMode
                                      && !Data.VrFlags.Enabled;
         public bool MouseAimStyle => Data.Settings.MouseAim && useBuiltInInput && !tiltMode && !Data.VrFlags.Enabled;
+        bool EyeAimStyle => Data.Settings.VrAimWithEyes && useBuiltInInput && !tiltMode && GoF2Remake.Vr.VrEyeGaze.Current != null
+                            && GoF2Remake.Vr.VrEyeGaze.Current.IsTracked;
         public bool MouseAimActive => ViewAimActive && MouseAimStyle;
         public Vector3 GunAimDirection => ViewAimActive ? ViewAimDirection : transform.forward;
         public Quaternion GunAimRotation
@@ -287,6 +289,7 @@ namespace GoF2Remake.Flight
             var mouse = Mouse.current;
             ViewAimActive = false;
             if (!mouseSteering || mouse == null) { MouseOffset = Vector2.zero; MouseInDeadzone = true; viewAimValid = false; return Vector2.zero; }
+            if (EyeAimStyle && !steeringLocked) return ReadAimDirection(GoF2Remake.Vr.VrEyeGaze.Current.Direction, Camera.main);
             if (MouseAimStyle && !steeringLocked) return ReadMouseAim(mouse);
             if (Model.FreeFlight) return ReadVirtualStick(mouse);
             // View aim: the ship's flight, and the turret view (steering locked: the mouse moves the aim, PlayerTurret turns
@@ -376,6 +379,13 @@ namespace GoF2Remake.Flight
             float degPerPx = (cam != null ? cam.fieldOfView : 60f) / Mathf.Max(1f, Screen.height);
             ViewAimDirection = ViewAim.Move(ViewAimDirection, Data.Settings.MouseMove(mouse.delta.ReadValue()), degPerPx,
                                              basis.up, basis.right, transform.forward, 180f);
+            return ReadAimDirection(ViewAimDirection, cam);
+        }
+
+        Vector2 ReadAimDirection(Vector3 direction, Camera cam)
+        {
+            ViewAimDirection = direction.sqrMagnitude > 1e-6f ? direction.normalized : transform.forward;
+            ViewAimActive = true;
             if (Model.FreeFlight) return Model.AimInputForDirection(transform.rotation, ViewAimDirection);
             var to = ViewAimPoint(cam, ChaseCamera.AimOrigin(transform)) - ChaseCamera.AimOrigin(transform);
             var off = ViewAim.Offset(transform.rotation, to.sqrMagnitude > 1e-6f ? to.normalized : ViewAimDirection);

@@ -116,5 +116,12 @@ namespace GoF2Remake.Data
         public static bool VrStickSeparateYawRoll { get => GetBool("vrStickSeparateYawRoll", false); set => SetBool("vrStickSeparateYawRoll", value); }
         /// <summary>VR: show a level line fixed to the cockpit instead of leaving the horizon entirely to the view.</summary>
         public static bool VrCockpitHorizon { get => GetBool("vrCockpitHorizon", false); set => SetBool("vrCockpitHorizon", value); }
+        public const int VrPointController = 0, VrPointEyes = 1, VrPointEyesDwell = 2;
+        public const int VrFoveationOff = 0, VrFoveationLow = 1, VrFoveationMedium = 2, VrFoveationHigh = 3;
+        public static int VrPointWith { get => Mathf.Clamp(Mathf.RoundToInt(Get("vrPointWith", VrPointController)), VrPointController, VrPointEyesDwell); set => Set("vrPointWith", Mathf.Clamp(value, VrPointController, VrPointEyesDwell)); }
+        public static float VrDwellTime { get => Mathf.Clamp(Get("vrDwellTime", 1.2f), 0.6f, 2f); set => Set("vrDwellTime", Mathf.Clamp(value, 0.6f, 2f)); }
+        public static bool VrTargetWithEyes { get => GetBool("vrTargetWithEyes", false); set => SetBool("vrTargetWithEyes", value); }
+        public static bool VrAimWithEyes { get => GetBool("vrAimWithEyes", false); set => SetBool("vrAimWithEyes", value); }
+        public static int VrFoveation { get => Mathf.Clamp(Mathf.RoundToInt(Get("vrFoveation", VrFoveationOff)), VrFoveationOff, VrFoveationHigh); set => Set("vrFoveation", Mathf.Clamp(value, VrFoveationOff, VrFoveationHigh)); }
     }
 }

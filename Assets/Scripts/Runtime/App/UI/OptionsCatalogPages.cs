@@ -173,6 +173,32 @@ namespace GoF2Remake.UI
             vrReticle.description = () => X("vrAimReticleHelp", "Keeps a reticle on the ship's forward axis and shows lock, scanner and travel status beside it.");
             vrReticle.visible = () => Vr.VrMode.Enabled;
             list.Add(vrReticle);
+            Func<bool> gazeAvailable = () => Vr.VrMode.Headset && Vr.VrEyeGaze.Current != null && Vr.VrEyeGaze.Current.IsTracked;
+            list.Add(new OptionDef { id = "vrEyeTrackingStatus", page = OptionPage.Controls, kind = OptionKind.Button,
+                label = () => gazeAvailable() ? X("vrEyeTrackingAvailable", "Eye tracking: available") : X("vrEyeTrackingUnavailable", "Eye tracking: not available"),
+                visible = () => Vr.VrMode.Enabled, enabled = () => false });
+            var pointWith = Choice("vrPointWith", OptionPage.Controls, () => X("vrPointWith", "Point with"), true,
+                () => new[] { X("vrPointController", "Controller"), X("vrPointEyes", "Eyes"), X("vrPointEyesDwell", "Eyes + dwell") },
+                () => Settings.VrPointWith, i => Settings.VrPointWith = i);
+            pointWith.description = () => X("vrPointWithHelp", "Eyes move the panel pointer; the controller trigger or A button clicks. Eye data stays on this machine.");
+            pointWith.visible = () => Vr.VrMode.Enabled; pointWith.enabled = gazeAvailable; list.Add(pointWith);
+            var dwell = Slider("vrDwellTime", OptionPage.Controls, () => X("vrDwellTime", "Dwell time"), 0.6f, 2f,
+                () => Settings.VrDwellTime, v => Settings.VrDwellTime = v, v => v.ToString("0.0") + " s");
+            dwell.description = () => X("vrDwellTimeHelp", "How long to look at a control before Eyes + dwell clicks it. Eye data stays on this machine.");
+            dwell.visible = () => Vr.VrMode.Enabled && Settings.VrPointWith == Settings.VrPointEyesDwell; dwell.enabled = gazeAvailable; list.Add(dwell);
+            var targetEyes = Toggle("vrTargetWithEyes", OptionPage.Controls, () => X("vrTargetWithEyes", "Target with eyes"),
+                () => Settings.VrTargetWithEyes, v => Settings.VrTargetWithEyes = v);
+            targetEyes.description = () => X("vrTargetWithEyesHelp", "Select target picks the ship nearest your gaze within 4°. With no gaze or no ship there, the usual choice is used. Eye data stays on this machine.");
+            targetEyes.visible = () => Vr.VrMode.Enabled; targetEyes.enabled = gazeAvailable; list.Add(targetEyes);
+            var aimEyes = Toggle("vrAimWithEyes", OptionPage.Controls, () => X("vrAimWithEyes", "Aim with eyes"),
+                () => Settings.VrAimWithEyes, v => Settings.VrAimWithEyes = v);
+            aimEyes.description = () => X("vrAimWithEyesHelp", "Converges the guns on your gaze point within the same 4° cone as mouse aim. Missiles are unchanged; eye data stays on this machine.");
+            aimEyes.visible = () => Vr.VrMode.Enabled; aimEyes.enabled = gazeAvailable; list.Add(aimEyes);
+            var foveation = Choice("vrFoveation", OptionPage.Controls, () => X("vrFoveation", "VR foveated rendering"), true,
+                () => new[] { X("off", "Off"), X("low", "Low"), X("medium", "Medium"), X("high", "High") },
+                () => Settings.VrFoveation, i => Settings.VrFoveation = i);
+            foveation.description = () => X("vrFoveationHelp", "Reduces the game's own VR rendering cost where the runtime supports it. SteamVR's Frame streaming foveation is separate. Eye data stays on this machine.");
+            foveation.visible = () => Vr.VrMode.Enabled; foveation.enabled = () => Vr.VrFoveation.Available; list.Add(foveation);
             // Remake: haptic feedback (Haptics), the controller's rumble and the phone's vibration; moving it plays a sample.
             var haptics = Slider("haptics", OptionPage.Controls, () => X("haptics", "Vibration"), 0f, 1f,
                 () => Settings.HapticsIntensity, v => { Settings.HapticsIntensity = v; Flight.Haptics.Preview(); },

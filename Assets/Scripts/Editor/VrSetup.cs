@@ -23,7 +23,13 @@ namespace GoF2Remake.EditorTools
         [MenuItem("GoF2/Setup/Configure VR (OpenXR)", priority = 401)]
         public static void Configure()
         {
-            var group = BuildTargetGroup.Standalone;
+            Configure(BuildTargetGroup.Standalone);
+            Configure(BuildTargetGroup.Android);
+            AssetDatabase.SaveAssets();
+        }
+
+        static void Configure(BuildTargetGroup group)
+        {
             if (!EditorBuildSettings.TryGetConfigObject(XRGeneralSettings.settingsKey, out XRGeneralSettingsPerBuildTarget perTarget) || perTarget == null)
             {
                 perTarget = AssetDatabase.LoadAssetAtPath<XRGeneralSettingsPerBuildTarget>(PerTargetPath);
@@ -42,14 +48,25 @@ namespace GoF2Remake.EditorTools
 
             var openXr = OpenXRSettings.GetSettingsForBuildTargetGroup(group);
             int profiles = 0;
+            bool gaze = false, foveation = false;
             if (openXr != null)
             {
-                foreach (var feature in openXr.GetFeatures<OpenXRInteractionFeature>())
+                foreach (var feature in openXr.GetFeatures<OpenXRFeature>())
                 {
                     bool want = feature is OculusTouchControllerProfile || feature is MetaQuestTouchPlusControllerProfile
                                 || feature is ValveIndexControllerProfile || feature is HTCViveControllerProfile
                                 || feature is MicrosoftMotionControllerProfile || feature is HPReverbG2ControllerProfile
                                 || feature is KHRSimpleControllerProfile;
+                    if (feature is EyeGazeInteraction)
+                    {
+                        feature.enabled = true; // XR_EXT_eye_gaze_interaction is optional; the feature declines cleanly when absent.
+                        gaze = true;
+                    }
+                    if (feature is FoveatedRenderingFeature)
+                    {
+                        feature.enabled = true; // the runtime may omit the listed foveation extensions without blocking OpenXR.
+                        foveation = true;
+                    }
                     if (!want) continue;
                     feature.enabled = true;
                     profiles++;
@@ -59,8 +76,7 @@ namespace GoF2Remake.EditorTools
             }
             EditorUtility.SetDirty(general);
             EditorUtility.SetDirty(perTarget);
-            AssetDatabase.SaveAssets();
-            Debug.Log($"VrSetup: OpenXR loader for Standalone {(assigned ? "assigned" : "already assigned")}, start on launch off, {profiles} controller profiles on.");
+            Debug.Log($"VrSetup: OpenXR loader for {group} {(assigned ? "assigned" : "already assigned")}, start on launch off, {profiles} controller profiles, eye gaze {(gaze ? "on" : "missing")}, foveation {(foveation ? "on" : "missing")}.");
         }
     }
 }

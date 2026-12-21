@@ -459,8 +459,16 @@ namespace GoF2Remake.Flight
                 bool cameraTargeting = GoF2Remake.Modding.ModShipView.FreeLookTargeting(db?.Ship(Session.ShipIndex), Settings.RemakeFreeLook);
                 var offset = Modding.ModShipView.CrosshairOffset(db?.Ship(Session.ShipIndex), freeLook != null && freeLook.FirstPersonActive);
                 var c = LockCrosshairPoint(cam, transform, cameraTargeting && freeLook != null && freeLook.FreeLookActive, offset);
+                bool eyeTargeting = GoF2Remake.Data.Settings.VrTargetWithEyes && GoF2Remake.Vr.VrEyeGaze.Current != null
+                                    && GoF2Remake.Vr.VrEyeGaze.Current.IsTracked;
+                if (eyeTargeting)
+                    c = cam.WorldToScreenPoint(GoF2Remake.Vr.VrEyeGaze.Current.GazeRay.GetPoint(100f));
                 var view = new ScreenView(cam);
-                float box = view.Width / 16f, bestD = float.MaxValue, stealD = float.MaxValue;
+                float box = eyeTargeting
+                    ? Mathf.Tan(GoF2Remake.Data.Settings.MouseAimGunConeDegrees * Mathf.Deg2Rad) * view.Height
+                      / (2f * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad))
+                    : view.Width / 16f;
+                float bestD = float.MaxValue, stealD = float.MaxValue;
                 if (c.z > 0f)
                 {
                     // Remake: the smarter lock (see the header): hostile first, then the nearest to the crosshair; no
