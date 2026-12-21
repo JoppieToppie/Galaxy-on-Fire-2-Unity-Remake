@@ -5184,4 +5184,5 @@
   "mbNewNpcShip": "+ Nueva nave de PNJ",
   "mbChangeNpcShip": "Modificar una nave de PNJ del juego",
   "mbPickNpcShip": "Añade una nave de PNJ a la izquierda para empezar a editar."
+  ,"pirateOutposts": "Puestos y jefes piratas", "pirateOutpostsHelp": "Los puestos y jefes piratas con nombre pueden aparecer en órbitas peligrosas o arriesgadas.", "pirateActivityBoard": "Tablón de actividad pirata", "pirateActivityBoardHelp": "La ventana de misiones informa de avistamientos piratas y recompensas.", "largeEvents": "Grandes eventos aleatorios", "largeEventsHelp": "Grandes eventos raros aparecen fuera de las estaciones: batallas de flotas, asaltos, convoyes y grietas del Void."
 }

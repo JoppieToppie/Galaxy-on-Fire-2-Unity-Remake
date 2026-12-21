@@ -5184,4 +5184,5 @@
   "mbNewNpcShip": "+ Nouveau vaisseau PNJ",
   "mbChangeNpcShip": "Modifier un vaisseau PNJ du jeu",
   "mbPickNpcShip": "Ajoutez un vaisseau PNJ à gauche pour commencer."
+  ,"pirateOutposts": "Avant-postes et chefs pirates", "pirateOutpostsHelp": "Des avant-postes et chefs pirates nommés peuvent apparaître dans les orbites dangereuses ou risquées.", "pirateActivityBoard": "Tableau d’activité pirate", "pirateActivityBoardHelp": "La fenêtre des missions signale les pirates aperçus et les primes.", "largeEvents": "Grands événements aléatoires", "largeEventsHelp": "De rares grands événements apparaissent au-delà des stations : batailles de flottes, raids, convois et failles du Void."
 }

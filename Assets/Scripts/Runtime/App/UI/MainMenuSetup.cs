@@ -195,6 +195,11 @@ namespace GoF2Remake.UI
             BindRemakeRule("mountedAmmoCargo", SavedGameRules.MountedAmmoCargo);
             BindRemakeRule("hullEmpResistance", SavedGameRules.HullEmpResistance);
             BindRemakeRule("randomEvents", SavedGameRules.RandomEvents);
+            void BindRandomPart(string id, RuleSet optOut) =>
+                Bind(id + "Toggle", () => { remakeRulesNext = SavedGameRules.WithRandomEventPart(remakeRulesNext, optOut, !SavedGameRules.RandomEventPart(remakeRulesNext, optOut, remakeRulesNext.HasAny(SavedGameRules.RandomEvents))); RefreshSavedRuleToggles(); });
+            BindRandomPart("pirateOutposts", SavedGameRules.NoPirateOutposts);
+            BindRandomPart("pirateActivityBoard", SavedGameRules.NoPirateActivityBoard);
+            BindRandomPart("largeEvents", SavedGameRules.NoLargeEvents);
             BindRemakeRule("capitalShips", SavedGameRules.CapitalShips);
             BindRemakeRule("conflictZones", SavedGameRules.ConflictZones);
             BindRemakeRule("derelictWrecks", SavedGameRules.DerelictWrecks);

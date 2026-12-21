@@ -484,6 +484,7 @@ namespace GoF2Remake.UI
             RefreshRemakeRule(SavedGameRules.MountedAmmoCargo, "mountedAmmoCargo", "Mounted ammunition reserves cargo space", "Every 100 mounted secondary rounds reserve one tonne, rounded up. This choice belongs to this save.");
             RefreshRemakeRule(SavedGameRules.HullEmpResistance, "hullEmpResistance", "Hull-based EMP resistance", "NPC EMP capacity scales with hull and armor. Stronger ships recover faster. This choice belongs to this save.");
             RefreshRemakeRule(SavedGameRules.RandomEvents, "randomEvents", "Random events", "Now and then an orbit holds a pirate outpost or boss with a bounty, or a rare large event out beyond the station: fleet battles, raids, convoys, Void rifts. Join one by flying into it.");
+            RefreshRandomEventParts();
             RefreshRemakeRule(SavedGameRules.CapitalShips, "capitalShips", "Capital ship enhancements", "Capital ships get escorts and stronger turrets. Carriers and Vossk battleships can be destroyed and docked at.");
             RefreshRemakeRule(SavedGameRules.ConflictZones, "conflictZones", "Conflict zones", "With capital ship enhancements: Terran and Vossk fleets fight in known systems, most often on their border, marked on the star map. Off: a battle now and then in any orbit.");
             RefreshRemakeRule(SavedGameRules.DerelictWrecks, "derelictWrecks", "Derelict freighters", "Dock with derelict freighters and hack them for cargo.");
@@ -500,6 +501,23 @@ namespace GoF2Remake.UI
                 X("cloakBayHelp", "On the Specter and Scimitar a mounted cloak takes no equipment slot."), cloakBayNext);
             RefreshCampaignRuleCards();
             RefreshNewGamePage();
+        }
+
+        void RefreshRandomEventParts()
+        {
+            bool master = remakeRulesNext.HasAny(SavedGameRules.RandomEvents);
+            void Refresh(string id, string title, string description, bool enabled)
+            {
+                var b = root.Q<Button>(id + "Toggle");
+                if (b == null) return;
+                b.SetEnabled(master);
+                b.EnableInClassList("choice-button--on", enabled);
+                root.Q<Label>(id + "Label").text = (title + ": " + (enabled ? Localization.Extra("on", "On") : Localization.Extra("off", "Off"))).UiCaps();
+                root.Q<Label>(id + "Desc").text = description;
+            }
+            Refresh("pirateOutposts", Localization.Extra("pirateOutposts", "Pirate outposts and bosses"), Localization.Extra("pirateOutpostsHelp", "Pirate outposts and named pirate bosses can appear in dangerous or risky orbits."), SavedGameRules.RandomEventPart(remakeRulesNext, SavedGameRules.NoPirateOutposts, master));
+            Refresh("pirateActivityBoard", Localization.Extra("pirateActivityBoard", "Pirate activity board"), Localization.Extra("pirateActivityBoardHelp", "The Missions window reports pirate sightings and bounties."), SavedGameRules.RandomEventPart(remakeRulesNext, SavedGameRules.NoPirateActivityBoard, master));
+            Refresh("largeEvents", Localization.Extra("largeEvents", "Large random events"), Localization.Extra("largeEventsHelp", "Rare large events appear beyond stations: fleet battles, raids, convoys and Void rifts."), SavedGameRules.RandomEventPart(remakeRulesNext, SavedGameRules.NoLargeEvents, master));
         }
 
         void RefreshCampaignRuleCards()

@@ -55,7 +55,7 @@ namespace GoF2Remake.Data
         const float ContractFactor = 1.25f;
 
         /// <summary>The board runs: the option on (in a session the session's rule).</summary>
-        public static bool Enabled => Settings.RandomEvents;
+        public static bool Enabled => Settings.PirateActivityBoard;
 
         public static bool RecordDefenderLoss(PirateSighting s, int slot)
         {

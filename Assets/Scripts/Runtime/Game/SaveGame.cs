@@ -304,7 +304,8 @@ namespace GoF2Remake.Data
                     && rules.Difficulty != Session.DifficultyHard && rules.Difficulty != Session.DifficultyExtreme)
                 || rules.UpgradeLimit < 0 || rules.UpgradeLimit > SessionRules.MaxKaamoLevel) return false;
 
-            var editable = SavedGameRules.RemakeContent | SavedGameRules.BlueprintAutocomplete | SavedGameRules.CloakBay | Settings.CampaignOptionTags;
+            var editable = SavedGameRules.RemakeContent | SavedGameRules.NoPirateOutposts | SavedGameRules.NoPirateActivityBoard
+                         | SavedGameRules.NoLargeEvents | SavedGameRules.BlueprintAutocomplete | SavedGameRules.CloakBay | Settings.CampaignOptionTags;
             string path = PathOf(slot);
             string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try

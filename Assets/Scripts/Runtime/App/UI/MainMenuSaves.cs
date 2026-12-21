@@ -187,16 +187,17 @@ namespace GoF2Remake.UI
                 row.RegisterCallback<FocusInEvent>(_ => list.ScrollTo(row));
                 list.Add(row);
             }
-            void Choice(string title, string[] values, int index, Action<int> change)
+            ChoiceRow Choice(string title, string[] values, int index, Action<int> change)
             {
                 var row = new ChoiceRow(false) { LabelText = title };
                 row.SetWithoutNotify(values, index);
                 row.Changed += change;
                 Add(row);
+                return row;
             }
-            void Toggle(string title, RuleSet rule)
+            ChoiceRow Toggle(string title, RuleSet rule)
             {
-                Choice(title, new[] { off, on }, campaignEdit.Rules.HasAny(rule) ? 1 : 0, i => campaignEdit.Rules = campaignEdit.Rules.With(rule, i == 1));
+                return Choice(title, new[] { off, on }, campaignEdit.Rules.HasAny(rule) ? 1 : 0, i => campaignEdit.Rules = campaignEdit.Rules.With(rule, i == 1));
             }
             float[] difficulties = { Session.DifficultyEasy, Session.DifficultyNormal, Session.DifficultyHard, Session.DifficultyExtreme };
             Choice(X("difficulty", "Difficulty"), Array.ConvertAll(difficulties, Session.DifficultyName),
@@ -215,7 +216,30 @@ namespace GoF2Remake.UI
             });
             Toggle(X("blueprintAutocomplete", "Blueprint autocomplete"), SavedGameRules.BlueprintAutocomplete);
             Toggle(X("cloakBay", "Cloak bay"), SavedGameRules.CloakBay);
-            Toggle(X("randomEvents", "Random events"), SavedGameRules.RandomEvents);
+            var randomEvents = Toggle(X("randomEvents", "Random events"), SavedGameRules.RandomEvents);
+            ChoiceRow RandomToggle(string title, RuleSet optOut) => Choice(title, new[] { off, on }, SavedGameRules.RandomEventPart(campaignEdit.Rules, optOut) ? 1 : 0,
+                i => campaignEdit.Rules = SavedGameRules.WithRandomEventPart(campaignEdit.Rules, optOut, i == 1));
+            var pirateOutposts = RandomToggle(X("pirateOutposts", "Pirate outposts and bosses"), SavedGameRules.NoPirateOutposts);
+            var pirateActivityBoard = RandomToggle(X("pirateActivityBoard", "Pirate activity board"), SavedGameRules.NoPirateActivityBoard);
+            var largeEvents = RandomToggle(X("largeEvents", "Large random events"), SavedGameRules.NoLargeEvents);
+            pirateOutposts.AddToClassList("random-event-subrule");
+            pirateActivityBoard.AddToClassList("random-event-subrule");
+            largeEvents.AddToClassList("random-event-subrule");
+            pirateOutposts.tooltip = X("pirateOutpostsHelp", "Pirate outposts and named pirate bosses can appear in dangerous or risky orbits.");
+            pirateActivityBoard.tooltip = X("pirateActivityBoardHelp", "The Missions window reports pirate sightings and bounties.");
+            largeEvents.tooltip = X("largeEventsHelp", "Rare large events appear beyond stations: fleet battles, raids, convoys and Void rifts.");
+            void RefreshRandomEventParts()
+            {
+                bool master = campaignEdit.Rules.HasAny(SavedGameRules.RandomEvents);
+                pirateOutposts.SetEnabled(master);
+                pirateActivityBoard.SetEnabled(master);
+                largeEvents.SetEnabled(master);
+                pirateOutposts.SetWithoutNotify(new[] { off, on }, SavedGameRules.RandomEventPart(campaignEdit.Rules, SavedGameRules.NoPirateOutposts, master) ? 1 : 0);
+                pirateActivityBoard.SetWithoutNotify(new[] { off, on }, SavedGameRules.RandomEventPart(campaignEdit.Rules, SavedGameRules.NoPirateActivityBoard, master) ? 1 : 0);
+                largeEvents.SetWithoutNotify(new[] { off, on }, SavedGameRules.RandomEventPart(campaignEdit.Rules, SavedGameRules.NoLargeEvents, master) ? 1 : 0);
+            }
+            randomEvents.Changed += _ => RefreshRandomEventParts();
+            RefreshRandomEventParts();
             Toggle(X("capitalShips", "Capital ship enhancements"), SavedGameRules.CapitalShips);
             Toggle(X("conflictZones", "Conflict zones"), SavedGameRules.ConflictZones);   // remake (Data.ConflictZones); off, the 3 % roll
             Toggle(X("derelictWrecks", "Derelict freighters"), SavedGameRules.DerelictWrecks);

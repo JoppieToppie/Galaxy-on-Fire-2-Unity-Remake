@@ -23,6 +23,8 @@ namespace GoF2Remake.Multiplayer
         public const string MountedAmmoCargo = SessionRules.MountedAmmoCargo, HullEmpResistance = SessionRules.HullEmpResistance;
 
         public const string CloakLosesPursuers = SessionRules.CloakLosesPursuers, RandomEvents = SessionRules.RandomEvents,
+                         PirateOutposts = SessionRules.PirateOutposts, PirateActivityBoard = SessionRules.PirateActivityBoard,
+                         LargeEvents = SessionRules.LargeEvents,
                          CapitalShips = SessionRules.CapitalShips, InformerOriginalRule = SessionRules.InformerOriginalRule,
                          KaamoStacking = SessionRules.KaamoStacking, KaamoKeepsEquipment = SessionRules.KaamoKeepsEquipment,
                          CloakBay = SessionRules.CloakBay, EmpBreaksCloak = SessionRules.EmpBreaksCloak,
@@ -50,6 +52,9 @@ namespace GoF2Remake.Multiplayer
             new Rule { key = HullEmpResistance, flag = "-hullemp", label = "Hull-based EMP resistance", fallback = false },
             new Rule { key = CloakLosesPursuers, flag = "-cloakhides", label = "Cloaked players shake off NPC pursuers", fallback = false },
             new Rule { key = RandomEvents, flag = "-norandomevents", label = "Random events", fallback = true },
+            new Rule { key = PirateOutposts, flag = "-nopirateoutposts", label = "Pirate outposts and bosses", fallback = false },
+            new Rule { key = PirateActivityBoard, flag = "-nopirateactivityboard", label = "Pirate activity board", fallback = false },
+            new Rule { key = LargeEvents, flag = "-nolargeevents", label = "Large random events", fallback = false },
             new Rule { key = CapitalShips, flag = "-capitalships", label = "Capital ship enhancements", fallback = false },
             new Rule { key = InformerOriginalRule, flag = "-informeroriginal", label = "Informer missions: the original's rule", fallback = false },
             new Rule { key = KaamoStacking, flag = "-nokaamostacking", label = "Stackable Kaamo Club upgrades", fallback = true },
@@ -239,6 +244,9 @@ namespace GoF2Remake.Multiplayer
             if (c.Rules.HasAny(SavedGameRules.MountedAmmoCargo)) rules |= MountedAmmoCargo;
             if (c.Rules.HasAny(SavedGameRules.HullEmpResistance)) rules |= HullEmpResistance;
             if (c.Rules.HasAny(SavedGameRules.RandomEvents)) rules |= RandomEvents;
+            if (!SavedGameRules.RandomEventPart(c.Rules, SavedGameRules.NoPirateOutposts, c.Rules.HasAny(SavedGameRules.RandomEvents))) rules |= PirateOutposts;
+            if (!SavedGameRules.RandomEventPart(c.Rules, SavedGameRules.NoPirateActivityBoard, c.Rules.HasAny(SavedGameRules.RandomEvents))) rules |= PirateActivityBoard;
+            if (!SavedGameRules.RandomEventPart(c.Rules, SavedGameRules.NoLargeEvents, c.Rules.HasAny(SavedGameRules.RandomEvents))) rules |= LargeEvents;
             if (c.Rules.HasAny(SavedGameRules.CapitalShips)) rules |= CapitalShips;
             if (c.Rules.HasAny(SavedGameRules.DerelictWrecks)) rules |= DerelictWrecks;
             if (c.Rules.HasAny(SavedGameRules.CloakBay)) rules |= CloakBay;

@@ -13,7 +13,8 @@ namespace GoF2Remake.Data
         public const string KaamoUpgradesDisabled = "disablekaamoupgrades";
         public const string MountedAmmoCargo = "ammocargo", HullEmpResistance = "hullemp";
 
-        public const string CloakLosesPursuers = "cloakhides", RandomEvents = "randomevents", CapitalShips = "capitalships",
+        public const string CloakLosesPursuers = "cloakhides", RandomEvents = "randomevents", PirateOutposts = "nopirateoutposts",
+                            PirateActivityBoard = "nopirateactivityboard", LargeEvents = "nolargeevents", CapitalShips = "capitalships",
                             InformerOriginalRule = "informeroriginal", KaamoStacking = "kaamostacking", KaamoKeepsEquipment = "kaamoequipment",
                             CloakBay = "cloakbay", EmpBreaksCloak = "empcloak", SmarterNpcTargeting = "smarttargeting",
                             PreciseShipCollision = "precisecollision", OriginalCollision = "originalcollision",

@@ -18,7 +18,7 @@ namespace GoF2Remake.Flight
         static bool AddRandomEvent(List<SpawnSpec> list, Database db, int station, SystemData system, int sysRace, bool skip)
         {
             if (skip) return false;
-            var kind = RandomEvents.Roll(station, system, sysRace);
+            var kind = Settings.LargeEvents ? RandomEvents.Roll(station, system, sysRace) : null;
             if (kind == null) return false;
             AddRandomEventShips(db, list, kind.id, station, sysRace, RandomEventSpot(station), PilotsHere(station));
             return true;

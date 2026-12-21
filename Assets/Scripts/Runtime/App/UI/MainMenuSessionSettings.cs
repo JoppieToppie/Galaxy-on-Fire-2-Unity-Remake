@@ -92,6 +92,20 @@ namespace GoF2Remake.UI
             label.AddToClassList("mp-debug-label");
             label.AddToClassList("gof-semibold");
             row.Add(label);
+            string subDescription = s.key switch
+            {
+                NetRules.PirateOutposts => SX("pirateOutpostsHelp", "Pirate outposts and named pirate bosses can appear in dangerous or risky orbits."),
+                NetRules.PirateActivityBoard => SX("pirateActivityBoardHelp", "The Missions window reports pirate sightings and bounties."),
+                NetRules.LargeEvents => SX("largeEventsHelp", "Rare large events appear beyond stations: fleet battles, raids, convoys and Void rifts."),
+                _ => null,
+            };
+            if (subDescription != null)
+            {
+                row.AddToClassList("random-event-subrule");
+                var note = new Label(subDescription);
+                note.AddToClassList("mp-debug-note");
+                row.Add(note);
+            }
             string[] values = s.kind == NetServerSettings.Kind.Toggle ? new[] { "off", "on" }
                             : s.key == NetRules.FlightKey ? new[] { "player", "gof2", "es2", "chorus" }
                             : s.key == NetRules.CollisionKey ? new[] { "original", "mixed", "exact" }
@@ -118,11 +132,13 @@ namespace GoF2Remake.UI
                     segments.Add(b);
                     buttons.Add(b);
                 }
-                row.Add(segments);
+                    row.Add(segments);
                 sessionRows.Add(() =>
                 {
                     string now = NetServerSettings.HostValue(s);
                     for (int i = 0; i < values.Length; i++) buttons[i].EnableInClassList("choice-segment--active", values[i] == now);
+                        if (s.key == NetRules.PirateOutposts || s.key == NetRules.PirateActivityBoard || s.key == NetRules.LargeEvents)
+                            segments.SetEnabled(NetRules.Host.Has(NetRules.RandomEvents));
                 });
             }
             else
@@ -148,6 +164,9 @@ namespace GoF2Remake.UI
         {
             "cloakhides" => SX("cloakLosesPursuers", "Cloak shakes off pursuers"),
             "randomevents" => SX("randomEvents", "Random events"),
+            NetRules.PirateOutposts => SX("pirateOutposts", "Pirate outposts and bosses"),
+            NetRules.PirateActivityBoard => SX("pirateActivityBoard", "Pirate activity board"),
+            NetRules.LargeEvents => SX("largeEvents", "Large random events"),
             "capitalships" => SX("capitalShips", "Capital ship enhancements"),
             "informeroriginal" => SX("mpSessionInformer", "Informer missions: the original's rule"),
             "kaamostacking" => SX("kaamoStacking", "Stackable Kaamo Club upgrades"),

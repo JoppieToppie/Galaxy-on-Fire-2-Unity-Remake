@@ -1947,6 +1947,21 @@
     padding: 12px 20px;
 }
 
+.random-event-subrule {
+    margin-left: var(--space-xxl);
+    border-left-width: 2px;
+}
+
+.mp-debug-row.random-event-subrule {
+    margin-left: var(--space-xxl);
+}
+
+.mp-debug-note {
+    color: var(--gof-text-dim);
+    font-size: var(--text-small);
+    white-space: normal;
+}
+
 #difficultyPanel .choice-desc,
 #gameOptionsPanel .choice-desc {
     margin-top: 3px;

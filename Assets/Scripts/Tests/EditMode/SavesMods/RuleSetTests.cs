@@ -56,5 +56,43 @@ namespace GoF2Remake.Tests
             Assert.AreEqual(SavedGameRules.All - Settings.CampaignOptionTags - SavedGameRules.MountedAmmoCargo - SavedGameRules.HullEmpResistance,
                 SavedGameRules.FromLegacyMask(-1) & SavedGameRules.All, "every old bit has its name");
         }
+
+        [Test]
+        public void OldRandomEventSavesKeepAllThreePartsOn()
+        {
+            var rules = SaveGame.ReadCampaignRules(new SaveData { savedGameRules = 2 }).Rules;
+            Assert.IsTrue(SavedGameRules.RandomEventPart(rules, SavedGameRules.NoPirateOutposts));
+            Assert.IsTrue(SavedGameRules.RandomEventPart(rules, SavedGameRules.NoPirateActivityBoard));
+            Assert.IsTrue(SavedGameRules.RandomEventPart(rules, SavedGameRules.NoLargeEvents));
+        }
+
+        [Test]
+        public void EachRandomEventOptOutDisablesOnlyItsPart()
+        {
+            var rules = SavedGameRules.RandomEvents;
+            Assert.IsFalse(SavedGameRules.RandomEventPart(rules | SavedGameRules.NoPirateOutposts, SavedGameRules.NoPirateOutposts));
+            Assert.IsTrue(SavedGameRules.RandomEventPart(rules | SavedGameRules.NoPirateOutposts, SavedGameRules.NoPirateActivityBoard));
+            Assert.IsTrue(SavedGameRules.RandomEventPart(rules | SavedGameRules.NoPirateOutposts, SavedGameRules.NoLargeEvents));
+            Assert.IsFalse(SavedGameRules.RandomEventPart(rules | SavedGameRules.NoPirateActivityBoard, SavedGameRules.NoPirateActivityBoard));
+            Assert.IsFalse(SavedGameRules.RandomEventPart(rules | SavedGameRules.NoLargeEvents, SavedGameRules.NoLargeEvents));
+        }
+
+        [Test]
+        public void RandomEventMasterOffDisablesEveryPart()
+        {
+            var rules = SavedGameRules.None;
+            Assert.IsFalse(SavedGameRules.RandomEventPart(rules, SavedGameRules.NoPirateOutposts, false));
+            Assert.IsFalse(SavedGameRules.RandomEventPart(rules, SavedGameRules.NoPirateActivityBoard, false));
+            Assert.IsFalse(SavedGameRules.RandomEventPart(rules, SavedGameRules.NoLargeEvents, false));
+        }
+
+        [Test]
+        public void RandomEventPartSetterStoresOnlyTheOptOut()
+        {
+            var rules = SavedGameRules.WithRandomEventPart(SavedGameRules.RandomEvents, SavedGameRules.NoLargeEvents, false);
+            Assert.IsTrue(rules.Has("randomEvents"));
+            Assert.IsTrue(rules.Has("noLargeEvents"));
+            Assert.IsFalse(rules.Has("noPirateOutposts"));
+        }
     }
 }

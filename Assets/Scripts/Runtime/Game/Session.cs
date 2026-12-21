@@ -42,6 +42,9 @@ namespace GoF2Remake.Data
         /// <summary>Random events (was "Pirate outposts and bosses", "pirateEvents"; renamed 2026-12-01, the user's call):
         /// the pirate outposts and bosses and the rare large events (Data.RandomEvents). Older saves' name: Renamed.</summary>
         public static readonly RuleSet RandomEvents = RuleSet.Of("randomEvents");
+        public static readonly RuleSet NoPirateOutposts = RuleSet.Of("noPirateOutposts");
+        public static readonly RuleSet NoPirateActivityBoard = RuleSet.Of("noPirateActivityBoard");
+        public static readonly RuleSet NoLargeEvents = RuleSet.Of("noLargeEvents");
         public static readonly RuleSet CapitalShips = RuleSet.Of("capitalShips");
         public static readonly RuleSet DerelictWrecks = RuleSet.Of("derelictWrecks");
         public static readonly RuleSet CloakBay = RuleSet.Of("cloakBay");
@@ -92,6 +95,11 @@ namespace GoF2Remake.Data
 
         /// <summary>A rule's name (the single name of a one-rule set).</summary>
         public static string NameOf(RuleSet rule) => rule != null && rule.Count == 1 ? rule.First() : rule?.ToString();
+
+        public static bool RandomEventPart(RuleSet rules, RuleSet optOut, bool master = true) => master && !(rules ?? None).HasAny(optOut);
+
+        public static RuleSet WithRandomEventPart(RuleSet rules, RuleSet optOut, bool enabled) =>
+            (rules ?? None).With(optOut, !enabled);
     }
 
     public enum Campaign { GalaxyOnFire2, Valkyrie, Supernova }

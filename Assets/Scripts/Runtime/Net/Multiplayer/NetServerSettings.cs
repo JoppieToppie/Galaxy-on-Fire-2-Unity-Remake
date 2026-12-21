@@ -88,7 +88,10 @@ namespace GoF2Remake.Multiplayer
             foreach (var r in NetRules.All)
             {
                 string rule = r.key;
-                list.Insert(at++, Flag(r.key, r.flag, r.label, () => NetRules.Host.Has(rule), v => NetRules.Set(rule, v)));
+                bool randomChild = rule == NetRules.PirateOutposts || rule == NetRules.PirateActivityBoard || rule == NetRules.LargeEvents;
+                list.Insert(at++, randomChild
+                    ? Flag(r.key, r.flag, r.label, () => !NetRules.Host.Has(rule), v => NetRules.Set(rule, !v))
+                    : Flag(r.key, r.flag, r.label, () => NetRules.Host.Has(rule), v => NetRules.Set(rule, v)));
                 if (rule == NetRules.KaamoStacking)
                     list.Insert(at++, Num(NetRules.KaamoLevelKey, NetRules.KaamoLevelFlag, NetRules.KaamoLevelLabel,
                         SessionRules.MinKaamoLevel, SessionRules.MaxKaamoLevel, () => NetRules.HostKaamoLevel, NetRules.SetKaamoLevel,

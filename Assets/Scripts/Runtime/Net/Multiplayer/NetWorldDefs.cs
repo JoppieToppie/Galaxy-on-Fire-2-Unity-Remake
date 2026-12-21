@@ -121,7 +121,7 @@ namespace GoF2Remake.Multiplayer
             if (e == null) return false;
             if (e.kind != "random") return true;
             var scenario = RandomEvents.Get(e.scenario);
-            return NetRules.Host.Has(SessionRules.RandomEvents) && scenario != null && scenario.worldEvent
+            return NetRules.Host.Has(SessionRules.RandomEvents) && !NetRules.Host.Has(SessionRules.LargeEvents) && scenario != null && scenario.worldEvent
                 && (!scenario.capital || NetRules.Host.Has(SessionRules.CapitalShips));
         }
 

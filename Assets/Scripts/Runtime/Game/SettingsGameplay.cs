@@ -149,6 +149,24 @@ namespace GoF2Remake.Data
             return best;
         }
         public static bool RandomEvents { get => GameHooks.SessionRule != null && GameHooks.SessionRule(R.RandomEvents, out bool on) ? on : HasSavedRule(SavedGameRules.RandomEvents); set => SetSavedRule(SavedGameRules.RandomEvents, value); }
+        public static bool PirateOutposts
+        {
+            get => GameHooks.SessionRule != null && GameHooks.SessionRule(R.PirateOutposts, out bool on)
+                ? RandomEvents && !on : SavedGameRules.RandomEventPart(Session.GameRules, SavedGameRules.NoPirateOutposts, RandomEvents);
+            set { SetSavedRule(SavedGameRules.NoPirateOutposts, !value); GameHooks.RuleChangedByHost?.Invoke(R.PirateOutposts, value); }
+        }
+        public static bool PirateActivityBoard
+        {
+            get => GameHooks.SessionRule != null && GameHooks.SessionRule(R.PirateActivityBoard, out bool on)
+                ? RandomEvents && !on : SavedGameRules.RandomEventPart(Session.GameRules, SavedGameRules.NoPirateActivityBoard, RandomEvents);
+            set { SetSavedRule(SavedGameRules.NoPirateActivityBoard, !value); GameHooks.RuleChangedByHost?.Invoke(R.PirateActivityBoard, value); }
+        }
+        public static bool LargeEvents
+        {
+            get => GameHooks.SessionRule != null && GameHooks.SessionRule(R.LargeEvents, out bool on)
+                ? RandomEvents && !on : SavedGameRules.RandomEventPart(Session.GameRules, SavedGameRules.NoLargeEvents, RandomEvents);
+            set { SetSavedRule(SavedGameRules.NoLargeEvents, !value); GameHooks.RuleChangedByHost?.Invoke(R.LargeEvents, value); }
+        }
         /// <summary>Remake (players' suggestion): the Kaamo Club mechanics sell their upgrade again, the price doubling per
         /// level (LoungeChat.ModPrice); off = the original's one of each. Levels already fitted stay either way. A session
         /// rule.</summary>
@@ -349,6 +367,9 @@ namespace GoF2Remake.Data
             if (HasSavedRule(SavedGameRules.HullEmpResistance)) m |= R.HullEmpResistance;
             if (GetBool("cloakLosesPursuers", false)) m |= R.CloakLosesPursuers;
             if (HasSavedRule(SavedGameRules.RandomEvents)) m |= R.RandomEvents;
+            if (!PirateOutposts && HasSavedRule(SavedGameRules.RandomEvents)) m |= R.PirateOutposts;
+            if (!PirateActivityBoard && HasSavedRule(SavedGameRules.RandomEvents)) m |= R.PirateActivityBoard;
+            if (!LargeEvents && HasSavedRule(SavedGameRules.RandomEvents)) m |= R.LargeEvents;
             if (HasSavedRule(SavedGameRules.CapitalShips)) m |= R.CapitalShips;
             if (GetBool("informerOriginalRule", true)) m |= R.InformerOriginalRule;
             if (Session.StackKaamoUpgrades) m |= R.KaamoStacking;

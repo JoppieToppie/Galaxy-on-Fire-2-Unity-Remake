@@ -5184,4 +5184,5 @@
   "mbNewNpcShip": "+ 새 NPC 함선",
   "mbChangeNpcShip": "게임의 NPC 함선 변경",
   "mbPickNpcShip": "편집을 시작하려면 왼쪽에서 NPC 함선을 추가하세요."
+  ,"pirateOutposts": "해적 전초기지와 두목", "pirateOutpostsHelp": "위험하거나 불안정한 궤도에 해적 전초기지와 이름 있는 해적 두목이 나타날 수 있습니다.", "pirateActivityBoard": "해적 활동 게시판", "pirateActivityBoardHelp": "임무 창에서 해적 목격 정보와 현상금을 확인합니다.", "largeEvents": "대규모 무작위 이벤트", "largeEventsHelp": "정거장 밖에 함대전, 습격, 호송대, 보이드 균열 같은 드문 대규모 이벤트가 나타납니다."
 }

@@ -171,7 +171,7 @@ namespace GoF2Remake.Data
         public static bool Allowed(int station, SystemData system)
         {
             bool story = !Session.FreePlay;
-            if (system == null || !Settings.RandomEvents || (story && Session.CampaignMission < 0x10) || Session.Rank < 2) return false;
+            if (system == null || !Settings.LargeEvents || (story && Session.CampaignMission < 0x10) || Session.Rank < 2) return false;
             if (PirateBases.SystemHasBase(Database.Shared, system.index) || KaamoClub.SiegeAt(station)) return false;
             if (station == 100 || station == 101 || station == 108 || station == 10 || (station >= 102 && station <= 104)) return false;
             if (system.index == 15 || system.index == 25 || system.index == 27 || system.index == 32 || system.index == 33) return false;

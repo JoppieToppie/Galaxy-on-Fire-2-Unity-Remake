@@ -5184,4 +5184,5 @@
   "mbNewNpcShip": "+ 新建 NPC 舰船",
   "mbChangeNpcShip": "修改原版 NPC 舰船",
   "mbPickNpcShip": "在左侧添加一艘 NPC 舰船以开始编辑。"
+  ,"pirateOutposts": "海盗前哨站和头目", "pirateOutpostsHelp": "危险或高风险轨道上可能出现海盗前哨站和有名的海盗头目。", "pirateActivityBoard": "海盗活动公告板", "pirateActivityBoardHelp": "任务窗口会报告海盗目击和悬赏。", "largeEvents": "大型随机事件", "largeEventsHelp": "空间站外会出现罕见的大型事件：舰队战、突袭、护航队和虚空裂隙。"
 }
