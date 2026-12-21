@@ -100,7 +100,7 @@ namespace GoF2Remake.Events
 
             internal void ObserveNamed(EventHost.Ship ship)
             {
-                if (batches.TryGetValue(ship.tag, out var batch)) batch.named.Observe(ship.name, ship.flying, ship.killer);
+                if (batches.TryGetValue(ship.tag, out var batch)) batch.named.Observe(ship.name, ship.flying, ship.killer, ship.destroyed);
             }
 
             internal double NamedTargetAlive(string name)

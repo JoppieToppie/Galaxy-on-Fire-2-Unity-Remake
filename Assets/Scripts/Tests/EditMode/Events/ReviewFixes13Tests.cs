@@ -10,7 +10,7 @@ namespace GoF2Remake.Tests
         {
             var target = new EventNamedTargetTracker();
             Assert.IsTrue(target.IsAlive("Lady Ashe"), "an unobserved target is not a kill");
-            target.Observe("Lady Ashe", true, ulong.MaxValue);
+            target.Observe("Lady Ashe", true, ulong.MaxValue, false);
             Assert.IsTrue(target.IsAlive("Lady Ashe"), "the arrival/cinematic state is still flying");
         }
 
@@ -18,20 +18,30 @@ namespace GoF2Remake.Tests
         public void DestroyingANamedTargetByAPlayerPaysOnce()
         {
             var target = new EventNamedTargetTracker();
-            target.Observe("Lady Ashe", true, ulong.MaxValue);
-            target.Observe("Lady Ashe", false, 7);
+            target.Observe("Lady Ashe", true, ulong.MaxValue, false);
+            target.Observe("Lady Ashe", false, 7, true);
             Assert.IsFalse(target.IsAlive("Lady Ashe"));
-            target.Observe("Lady Ashe", false, 7);
+            target.Observe("Lady Ashe", false, 7, true);
             Assert.IsFalse(target.IsAlive("Lady Ashe"), "the target stays destroyed and cannot pay again");
         }
 
         [Test]
-        public void AnNpcDeathDoesNotCompleteTheBountyTarget()
+        public void AHiddenOrAbsentTargetStaysAlive()
         {
             var target = new EventNamedTargetTracker();
-            target.Observe("Lady Ashe", true, ulong.MaxValue);
-            target.Observe("Lady Ashe", false, ulong.MaxValue);
-            Assert.IsTrue(target.IsAlive("Lady Ashe"), "NPC or cinematic removal cannot pay the player");
+            target.Observe("Lady Ashe", true, ulong.MaxValue, false);
+            target.Observe("Lady Ashe", false, ulong.MaxValue, false);   // hidden for a cutscene, or unloading
+            Assert.IsTrue(target.IsAlive("Lady Ashe"), "a cutscene or orbit change is not a kill");
+        }
+
+        [Test]
+        public void AnNpcKillStillCompletesTheTargetSoTheMissionCanFinish()
+        {
+            var target = new EventNamedTargetTracker();
+            target.Observe("Lady Ashe", true, ulong.MaxValue, false);
+            target.Observe("Lady Ashe", false, ulong.MaxValue, true);
+            Assert.IsFalse(target.IsAlive("Lady Ashe"), "else the mission could never finish");
+            Assert.IsFalse(target.PlayerDestroyed("Lady Ashe"));
         }
 
         [Test]
@@ -39,10 +49,10 @@ namespace GoF2Remake.Tests
         {
             var target = new EventNamedTargetTracker();
             string[] aces = { "Silver Fox", "Gravedigger", "Lady Ashe" };
-            target.Observe(aces[0], false, 1);
-            target.Observe(aces[1], false, 1);
+            target.Observe(aces[0], false, 1, true);
+            target.Observe(aces[1], false, 1, true);
             Assert.IsFalse(target.AllDestroyed(aces));
-            target.Observe(aces[2], false, 1);
+            target.Observe(aces[2], false, 1, true);
             Assert.IsTrue(target.AllDestroyed(aces));
         }
     }
