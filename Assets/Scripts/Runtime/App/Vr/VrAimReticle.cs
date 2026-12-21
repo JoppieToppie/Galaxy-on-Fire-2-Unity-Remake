@@ -57,8 +57,10 @@ namespace GoF2Remake.Vr
             var level = FindAnyObjectByType<World.SpaceLevel>();
             var ship = level != null ? level.Player : null;
             if (ship == null) return;
-            marker.position = ShipForwardPoint(ship.transform.position, ship.transform.rotation, Distance);
-            marker.rotation = ship.transform.rotation;
+            bool eyeAim = Settings.VrAimWithEyes && VrEyeGaze.Current != null && VrEyeGaze.Current.IsTracked;
+            marker.position = eyeAim ? VrEyeGaze.Current.GazeRay.GetPoint(Distance)
+                                     : ShipForwardPoint(ship.transform.position, ship.transform.rotation, Distance);
+            marker.rotation = eyeAim ? Quaternion.LookRotation(VrEyeGaze.Current.Direction, ship.transform.up) : ship.transform.rotation;
             var radar = level.Radar;
             var nav = level.Navigation;
             if (radar != null && radar.Locked != null) state.text = "LOCKED";

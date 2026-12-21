@@ -46,6 +46,7 @@ namespace GoF2Remake.Vr
         Transform tracking, head, leftHand, rightHand, screen, mapScreen;
         VrPanels panels;
         LineRenderer laser;
+        LineRenderer dwellIndicator;
         RenderTexture mapTexture;
         Material mapMaterial;
         Camera mapCamera;
@@ -82,6 +83,7 @@ namespace GoF2Remake.Vr
         /// <summary>The controllers' poses (null without a headset): VrControls grabs the stick and the throttle.</summary>
         public Transform LeftHand => leftHand;
         public Transform RightHand => rightHand;
+        public Transform TrackingSpace => tracking;
 
         /// <summary>The right controller's position (VrStation: grabbing the ship).</summary>
         public Vector3 RightHandPosition => rightHand != null ? rightHand.position : head.position;
@@ -161,7 +163,16 @@ namespace GoF2Remake.Vr
                 laser.material.SetColor("_BaseColor", new Color(0.4f, 0.85f, 1f, 0.8f));
                 laser.gameObject.layer = UiLayer;
                 laser.enabled = false;
+                dwellIndicator = rightHand.gameObject.AddComponent<LineRenderer>();
+                dwellIndicator.useWorldSpace = true;
+                dwellIndicator.positionCount = 33;
+                dwellIndicator.widthMultiplier = 0.006f;
+                dwellIndicator.material = VrPanels.ScreenMaterial(3350);
+                dwellIndicator.material.SetColor("_BaseColor", new Color(0.25f, 0.95f, 1f, 0.9f));
+                dwellIndicator.enabled = false;
             }
+            gameObject.AddComponent<VrEyeGaze>();
+            gameObject.AddComponent<VrFoveation>();
 
             screen = new GameObject("VR Screen").transform;
             screen.SetParent(transform, false);
@@ -426,6 +437,8 @@ namespace GoF2Remake.Vr
         /// <summary>The pointer's select this frame: the right trigger (a headset) or the left mouse button (the simulation).</summary>
         public bool SelectPressed { get; private set; }
         bool selectWasDown, uiPress;
+        Vector2 lastGazePixel;
+        readonly VrDwellTimer dwell = new VrDwellTimer();
 
         /// <summary>The laser to 'point' (VrStation, after the rig: a visitor or the ship under it).</summary>
         public void ShowLaserTo(Vector3 point)
@@ -446,7 +459,14 @@ namespace GoF2Remake.Vr
             Ray ray;
             var desktop = VrPad.PhysicalMouse;
             bool desktopUsed = desktop != null && (InputMode.MousePointing || desktop.leftButton.isPressed || desktop.leftButton.wasPressedThisFrame);
-            if (VrMode.Headset && !desktopUsed)
+            bool eyePointer = VrMode.Headset && !desktopUsed && GoF2Remake.Data.Settings.VrPointWith != GoF2Remake.Data.Settings.VrPointController
+                              && VrEyeGaze.Current != null && VrEyeGaze.Current.IsTracked;
+            if (eyePointer)
+            {
+                ray = VrEyeGaze.Current.GazeRay;
+                down = VrPad.RightTrigger > 0.6f || VrPad.RightPrimary;
+            }
+            else if (VrMode.Headset && !desktopUsed)
             {
                 if (rightHand == null) return;
                 var raw = new Ray(rightHand.position, rightHand.forward);
@@ -471,12 +491,44 @@ namespace GoF2Remake.Vr
             if (flight && !Flight.Navigation.InputHalted) { uiPress = false; VrPad.SetPointer(false, default, false, 0f); return; }
             bool onScreen = HitScreen(ray, out Vector2 uv, out float distance);
             bool ui = onScreen && panels.UiAt(uv);
+            bool dwellClick = false;
+            if (eyePointer && ui && GoF2Remake.Data.Settings.VrPointWith == GoF2Remake.Data.Settings.VrPointEyesDwell)
+            {
+                var pixel = new Vector2(uv.x * Screen.width, uv.y * Screen.height);
+                if (lastGazePixel == Vector2.zero || !VrPointerHysteresis.KeepSelection(Vector2.Distance(lastGazePixel, pixel), 28f))
+                {
+                    lastGazePixel = pixel;
+                    dwell.Update(false, 0f, 1f);
+                }
+                else dwellClick = dwell.Update(true, Time.unscaledDeltaTime, GoF2Remake.Data.Settings.VrDwellTime);
+            }
+            else if (!ui) { lastGazePixel = Vector2.zero; dwell.Update(false, 0f, 1f); }
             if (SelectPressed) uiPress = ui;
+            if (dwellClick) uiPress = true;
             if (ui && laser != null)
             {
                 laser.enabled = true;
                 laser.SetPosition(0, ray.origin);
                 laser.SetPosition(1, ray.GetPoint(Mathf.Min(distance, LaserLength)));
+            }
+            if (dwellIndicator != null)
+            {
+                bool showDwell = eyePointer && ui && GoF2Remake.Data.Settings.VrPointWith == GoF2Remake.Data.Settings.VrPointEyesDwell;
+                dwellIndicator.enabled = showDwell;
+                if (showDwell)
+                {
+                    var centre = ray.GetPoint(Mathf.Max(0.02f, distance - 0.01f));
+                    var right = Vector3.Cross(ray.direction, Vector3.up);
+                    if (right.sqrMagnitude < 1e-4f) right = Vector3.Cross(ray.direction, Vector3.right);
+                    right.Normalize();
+                    var up = Vector3.Cross(right, ray.direction).normalized;
+                    float fill = Mathf.Clamp01(dwell.Progress);
+                    for (int i = 0; i < 33; i++)
+                    {
+                        float a = (i / 32f) * Mathf.PI * 2f * fill;
+                        dwellIndicator.SetPosition(i, centre + (right * Mathf.Cos(a) + up * Mathf.Sin(a)) * 0.025f);
+                    }
+                }
             }
             if (!ui) WorldPointer = ray;
             var pixel = desktopUsed && desktop != null

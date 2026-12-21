@@ -39,6 +39,7 @@ namespace GoF2Remake.Vr
 
         /// <summary>The right trigger (also the laser's click), 0..1.</summary>
         public static float RightTrigger => rTrigger != null ? rTrigger.ReadValue<float>() : 0f;
+        public static bool RightPrimary => Pressed(a);
         /// <summary>The grips are the gamepad's LB / RB (the throttle steps); off while the cockpit's stick and throttle are
         /// grabbed with them (VrControls, the option).</summary>
         public static bool GripsAsShoulders = true;

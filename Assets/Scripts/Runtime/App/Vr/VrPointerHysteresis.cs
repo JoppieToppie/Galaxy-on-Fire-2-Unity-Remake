@@ -12,6 +12,9 @@ namespace GoF2Remake.Vr
             return distanceToCurrent <= keepRadius + switchMargin ? current : candidate;
         }
 
+        public static bool KeepSelection(float distanceToCurrent, float keepRadius, float switchMargin = 0f) =>
+            distanceToCurrent <= keepRadius + switchMargin;
+
         /// <summary>Low-pass the controller pose so a menu hover does not follow sub-pixel hand tremor.</summary>
         public static Ray SmoothRay(Ray previous, Ray next, float deltaTime, float response = 18f)
         {
