@@ -194,7 +194,11 @@ namespace GoF2Remake.Data
                     // Multiplayer: only the squad member carrying the containers / passengers delivers them.
                     return station == m.target && (GameHooks.CanDeliver?.Invoke(m) ?? true) ? DockResult.Success : DockResult.None;
                 case MissionType.Purchase:
-                    return station == m.target && CargoCount(m.good) >= m.amount ? DockResult.Success : DockResult.None;
+                    // Handed in where it was given (target = the agent's station). Remake (#430): also at the client's station
+                    // for a save whose mission got a random target (AgentGenerator.PickType's fall-through, fixed since)
+                    // and could never be handed in there.
+                    return (station == m.target || station == m.clientStation) && CargoCount(m.good) >= m.amount
+                        ? DockResult.Success : DockResult.None;
                 case MissionType.Informer:
                     if (Session.InformerFailed) return DockResult.Failure;
                     return Session.InformerKilled ? DockResult.Success : DockResult.None;
