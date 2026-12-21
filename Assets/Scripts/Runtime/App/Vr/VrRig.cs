@@ -494,10 +494,10 @@ namespace GoF2Remake.Vr
             bool dwellClick = false;
             if (eyePointer && ui && GoF2Remake.Data.Settings.VrPointWith == GoF2Remake.Data.Settings.VrPointEyesDwell)
             {
-                var pixel = new Vector2(uv.x * Screen.width, uv.y * Screen.height);
-                if (lastGazePixel == Vector2.zero || !VrPointerHysteresis.KeepSelection(Vector2.Distance(lastGazePixel, pixel), 28f))
+                var gazePixel = new Vector2(uv.x * UnityEngine.Screen.width, uv.y * UnityEngine.Screen.height);
+                if (lastGazePixel == Vector2.zero || !VrPointerHysteresis.KeepSelection(Vector2.Distance(lastGazePixel, gazePixel), 28f))
                 {
-                    lastGazePixel = pixel;
+                    lastGazePixel = gazePixel;
                     dwell.Update(false, 0f, 1f);
                 }
                 else dwellClick = dwell.Update(true, Time.unscaledDeltaTime, GoF2Remake.Data.Settings.VrDwellTime);

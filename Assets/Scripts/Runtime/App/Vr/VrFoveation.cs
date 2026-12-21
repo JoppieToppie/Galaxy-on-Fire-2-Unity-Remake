@@ -14,9 +14,12 @@ namespace GoF2Remake.Vr
         {
             SubsystemManager.GetSubsystems(displays);
             Available = false;
+            // The GPU / platform's foveation support (Vulkan fragment density maps, Metal rasterization rates, ...); the
+            // XR display applies the level only where the runtime's provider takes it.
+            if (SystemInfo.foveatedRenderingCaps == UnityEngine.Rendering.FoveatedRenderingCaps.None) return;
             foreach (var display in displays)
             {
-                if (display == null || !display.running || !display.supportsFoveatedRendering) continue;
+                if (display == null || !display.running) continue;
                 Available = true;
                 display.foveatedRenderingLevel = Mathf.Clamp01(GoF2Remake.Data.Settings.VrFoveation / 3f);
                 display.foveatedRenderingFlags = VrEyeGaze.Current != null && VrEyeGaze.Current.IsTracked
