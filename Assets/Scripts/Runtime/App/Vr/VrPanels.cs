@@ -141,6 +141,11 @@ namespace GoF2Remake.Vr
         public static Material ScreenMaterial(int queue)
         {
             var m = FromTemplate("VrScreen", "Universal Render Pipeline/Unlit");
+            var stereoShader = Resources.Load<Shader>("GoF2Vr/VrStereoUnlit");
+            if (stereoShader != null) m.shader = stereoShader;
+            // OpenXR single-pass instanced rendering needs the instanced stereo variant for every generated quad.
+            // This covers the laser, map, cockpit displays and radar dots alike.
+            m.enableInstancing = true;
             m.SetFloat("_Surface", 1f);   // transparent
             m.SetFloat("_Blend", 0f);     // alpha
             m.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
