@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using GoF2Remake.Data;
 using GoF2Remake.Modding;
 using GoF2Remake.Visuals;
+using GoF2Remake.Vr;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering.Universal;
@@ -66,6 +67,13 @@ namespace GoF2Remake.UI
             }
             return -1;
         }
+
+        float SystemDistance(int system, Vector2 p)
+        {
+            if (system < 0 || system >= suns.Length || suns[system] == null || !Project(suns[system].position, out var q))
+                return float.MaxValue;
+            return Vector2.Distance(q, p);
+        }
         int PlanetAt(Vector2 p)
         {
             for (int k = 0; k < planetObjects.Count; k++)
@@ -74,6 +82,13 @@ namespace GoF2Remake.UI
                 if (Mathf.Abs(q.x - p.x) <= TapRadius && Mathf.Abs(q.y - p.y) <= TapRadius) return k;
             }
             return -1;
+        }
+
+        float PlanetDistance(int planet, Vector2 p)
+        {
+            if (planet < 0 || planet >= planetObjects.Count || planetObjects[planet] == null
+                || !Project(planetObjects[planet].position, out var q)) return float.MaxValue;
+            return Vector2.Distance(q, p);
         }
         /// <summary>The second tap on the centred system: allowed for the current system and its gate neighbours, or any
         /// visible system with a drive (SolarSystem::systemIsInSystemRoutes), else 420. Remake: the station's and the gate's maps
@@ -487,7 +502,7 @@ namespace GoF2Remake.UI
             var p = (Vector2)e.localPosition;
             var d = p - lastPos;
             lastPos = p;
-            bool far = Mathf.Abs(p.x - downPos.x) > 3f || Mathf.Abs(p.y - downPos.y) > 3f;
+            bool far = Mathf.Abs(p.x - downPos.x) > DragStartPixels || Mathf.Abs(p.y - downPos.y) > DragStartPixels;
             if (!systemView && (InOverview || pinch.Count > 1)) { if (far) dragged = true; return; }
             if (!systemView && draggingSystem >= 0)
             {
@@ -501,7 +516,13 @@ namespace GoF2Remake.UI
                 pan += d * DragScale;
                 vel = d * DragScale;
                 AddWhoosh(Mathf.Min(Mathf.Abs(vel.x + vel.y), 10f));
-                if (far && !dragged) { selected = centred = -1; cells = 0; PlanRoute(-1); }
+                if (selected >= 0)
+                {
+                    int candidate = SystemAt(p);
+                    int held = VrPointerHysteresis.ResolveSelection(selected, candidate, SystemDistance(selected, p), TapRadius, SelectionHysteresis);
+                    if (held != selected) Select(held);
+                }
+                if (far && !dragged && selected < 0) { centred = -1; cells = 0; PlanRoute(-1); }
             }
             else
             {
@@ -509,7 +530,13 @@ namespace GoF2Remake.UI
                 pitch = Mathf.Clamp(pitch - d.y * DragScale * 50f, -8192f, 8192f);
                 yawVel = d.x * DragScale * 50f;
                 pitchVel = -d.y * DragScale * 50f;
-                if (far && !dragged) selectedPlanet = frontPlanet = -1;
+                if (selectedPlanet >= 0)
+                {
+                    int candidate = PlanetAt(p);
+                    selectedPlanet = VrPointerHysteresis.ResolveSelection(selectedPlanet, candidate,
+                        PlanetDistance(selectedPlanet, p), TapRadius, SelectionHysteresis);
+                }
+                if (far && !dragged && selectedPlanet < 0) frontPlanet = -1;
             }
             if (far) dragged = true;
         }

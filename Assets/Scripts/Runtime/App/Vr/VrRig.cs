@@ -61,6 +61,8 @@ namespace GoF2Remake.Vr
         float fadeAlpha, rigYaw;
         Vector3 lastCameraPosition;
         Quaternion lastCameraRotation;
+        Ray smoothedPointer;
+        bool hasSmoothedPointer;
 
         /// <summary>In flight a cutscene holds the camera: the stabilised view, no cockpit.</summary>
         public bool Cinematic { get; private set; }
@@ -445,7 +447,12 @@ namespace GoF2Remake.Vr
             if (VrMode.Headset)
             {
                 if (rightHand == null) return;
-                ray = new Ray(rightHand.position, rightHand.forward);
+                var raw = new Ray(rightHand.position, rightHand.forward);
+                ray = hasSmoothedPointer
+                    ? VrPointerHysteresis.SmoothRay(smoothedPointer, raw, Time.unscaledDeltaTime)
+                    : raw;
+                smoothedPointer = ray;
+                hasSmoothedPointer = true;
                 down = VrPad.RightTrigger > 0.6f;
             }
             else
