@@ -32,6 +32,7 @@ namespace GoF2Remake.Flight
     public sealed class RocketTrail
     {
         const float M = 0.05f;
+        const float MinimumSectionDistance = 3.8729835f; // sqrt(6000) original units, converted to remake metres
 
         public sealed class Record
         {
@@ -91,6 +92,17 @@ namespace GoF2Remake.Flight
         public static bool HasMissileTrail(Gun gun) =>
             gun != null && (gun.kind == Gun.Kind.EmpBomb || gun.kind == Gun.Kind.Nuke || gun.kind == Gun.Kind.Ionizing || gun.kind == Gun.Kind.ShockBlast)
             && gun.lookIndex != 179;
+
+        /// <summary>The minimum distance between smoke sections, in remake metres.</summary>
+        public static float SectionDistance => MinimumSectionDistance;
+
+        /// <summary>A single, stable ribbon axis. The fallback is essential when the missile points at the camera.</summary>
+        public static Vector3 RibbonSide(Vector3 tangent, Vector3 toCamera, Vector3 fallback)
+        {
+            var side = Vector3.Cross(tangent, toCamera);
+            if (side.sqrMagnitude < 1e-8f) side = fallback;
+            return side.sqrMagnitude > 1e-8f ? side.normalized : Vector3.right;
+        }
 
         /// <summary>Record 12 (setRadar's last case, addSystem(Level+0x84, bullet, 0xc)) for a bomb, record 47 on the fireworks'
         /// sparks for the Fireworks (232); null otherwise. Emission off: Play / Stop per launch, the pose set each frame.</summary>
@@ -195,11 +207,16 @@ namespace GoF2Remake.Flight
                 // emitTrail: a new section once +0x94 (dt summed) reaches the record's +0x28 ms and the emitter is at least
                 // sqrt(6000) units from the last section's start (+0x80); meanwhile the head follows the bullet (Build).
                 sinceSection += dtMs;
-                if (sinceSection >= rec.sectionMs && (position - last).sqrMagnitude >= 6000f * M * M)
+                if (sinceSection >= rec.sectionMs && (position - last).sqrMagnitude >= MinimumSectionDistance * MinimumSectionDistance)
                 {
-                    Push(position);
+                    // Preserve the original cadence while filling large frame/speed gaps. A single late section made
+                    // the ribbon visibly faceted and changed its apparent LOD from frame to frame.
+                    float distance = Vector3.Distance(last, position);
+                    int sections = Mathf.Max(1, Mathf.CeilToInt(distance / MinimumSectionDistance));
+                    for (int section = 1; section <= sections; section++)
+                        Push(Vector3.Lerp(last, position, section / (float)sections));
                     last = position;
-                    sinceSection = 0f;
+                    sinceSection -= rec.sectionMs;
                 }
             }
             while (count > 0 && clock - born[first] >= rec.lifeMs) { first = (first + 1) % rec.pool; count--; }
@@ -215,16 +232,16 @@ namespace GoF2Remake.Flight
             Vector3 min = new Vector3(float.MaxValue, float.MaxValue, float.MaxValue), max = -min;
             Vector3 P(int k) => k < count ? points[(first + k) % rec.pool] : head.Value;
             float Age(int k) => k < count ? clock - born[(first + k) % rec.pool] : 0f;
+            Vector3 trailTangent = n > 1 ? P(n - 1) - P(0) : Vector3.zero;
+            Vector3 fallback = cam.transform.right;
+            Vector3 sideAxis = RibbonSide(trailTangent, camPos - P(0), fallback) * half;
             for (int k = 0; k < n; k++)
             {
                 var p = P(k);
-                var t = P(Mathf.Min(k + 1, n - 1)) - P(Mathf.Max(k - 1, 0));
-                var side = Vector3.Cross(t, camPos - p);
-                side = side.sqrMagnitude > 1e-8f ? side.normalized * half : Vector3.zero;
-                verts[k * 2] = p - side;
-                verts[k * 2 + 1] = p + side;
-                min = Vector3.Min(min, Vector3.Min(p - side, p + side));
-                max = Vector3.Max(max, Vector3.Max(p - side, p + side));
+                verts[k * 2] = p - sideAxis;
+                verts[k * 2 + 1] = p + sideAxis;
+                min = Vector3.Min(min, Vector3.Min(p - sideAxis, p + sideAxis));
+                max = Vector3.Max(max, Vector3.Max(p - sideAxis, p + sideAxis));
                 // the whole strip per section, mirrored every other one; u across, v along
                 float v = (k & 1) == 0 ? rec.uv.yMin : rec.uv.yMax;
                 uvs[k * 2] = new Vector2(rec.uv.xMin, v);
