@@ -294,6 +294,7 @@ namespace GoF2Remake.Flight
             if (best != null && best == refusedNoDrill) best = null;
             else refusedNoDrill = null;
             if (best != Candidate) { Candidate = best; lockTimer = 0f; }
+            if (best != null) navigation?.PreferAsteroidTarget();
             if (Candidate == null) { Locked = null; LockFrame = -1; wasLocked = false; return; }
 
             lockTimer += dtMs;

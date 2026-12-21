@@ -135,6 +135,20 @@ namespace GoF2Remake.Tests
             Assert.Greater(Score(200f, 1000f, 20f, candidate: true), Score(60f, 1000f, 20f), "but not against one clearly nearer");
         }
 
+        [Test]
+        public void TitaniumStoryStepLetsTheAsteroidOwnTheTargetAfterAStationScan()
+        {
+            var mission = new GoF2Remake.Data.StoryMission
+            {
+                type = GoF2Remake.Data.StoryType.AmountReached, goodsItem = 155, goodsAmount = 140
+            };
+            Assert.IsTrue(GoF2Remake.Data.Story.ManualAsteroidTargetingAllowed(mission, 135, false));
+            Assert.IsTrue(TargetLockRules.DockPromptVisible(true, true), "the prompt is visible for the current station in range");
+            Assert.IsFalse(TargetLockRules.DockPromptVisible(false, true), "an asteroid selection removes the station prompt");
+            Assert.IsFalse(TargetLockRules.DockPromptVisible(true, false), "a distant station cannot show DOCK");
+            Assert.IsFalse(GoF2Remake.Data.Story.ManualAsteroidTargetingAllowed(mission, 135, true), "free play has no story-forced target");
+        }
+
         // Discord report 2026-10-21: "the tractor beam can't take loot from EMP-disabled ships". The radar only looked for a
         // steal among its own traffic, so in a session the players whose game didn't run the orbit's NPCs saw an EMP'd NPC
         // (another game's NetProxy) as a plain ship lock and could never steal from it.

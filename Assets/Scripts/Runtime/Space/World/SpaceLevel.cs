@@ -617,6 +617,7 @@ namespace GoF2Remake.World
             };
             Navigation.Docking = Docking;
             Navigation.Ships = Traffic.Ships;
+            Navigation.DockPromptInRange = Docking.InPromptRange;
             Collision.docking = Docking;
             Docking.HackWon += ship =>
             {
@@ -745,6 +746,7 @@ namespace GoF2Remake.World
                                            || SpaceHooks.PlayerJumpgateOffline?.Invoke(Layout.stationIndex) == true;
             Radar = Player.gameObject.AddComponent<CombatRadar>();
             Radar.Setup(db, Player, Navigation, Mining, Weapons, Health, Traffic);
+            Navigation.ClearShipLock = Radar.ClearForAsteroid;
             Radar.Clouds = GasClouds;
             Traffic.LockedTarget = () => Radar != null ? Radar.Locked : null;   // locking a Most Wanted criminal uncovers it
             // Equipment (combat_equipment.md): the cloak (autopilot menu entry), the time extender, the repair / transfusion beams.

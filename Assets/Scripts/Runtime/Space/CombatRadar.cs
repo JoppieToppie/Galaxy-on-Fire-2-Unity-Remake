@@ -237,6 +237,19 @@ namespace GoF2Remake.Flight
             if (weapons != null) weapons.LockTarget = null;
             return true;
         }
+
+        /// <summary>Yield a sticky station scan to the mining lock. The target plate, candidate and weapon lock all belong
+        /// to the asteroid choice from this point until a new ship is deliberately scanned.</summary>
+        public void ClearForAsteroid()
+        {
+            Locked = Candidate = null;
+            CrateCandidate = null;
+            StealCandidate = null;
+            LockFrame = -1;
+            timer = 0f;
+            if (weapons != null) weapons.LockTarget = null;
+            Publish();
+        }
         public event Action<string, int, HudMessageKind> Message;   // text, colour (0 white, 1 red, 2 green), kind
 
         /// <summary>A HUD message of the level's own (SpaceLevel), through the same plate.</summary>
@@ -428,8 +441,11 @@ namespace GoF2Remake.Flight
             // asteroid (+0xc) doesn't stop it: a ship in the box wins and the asteroid lock waits (Navigation.ShipLockActive).
             // Remake (a player's request, 2026-10-15: an AB-4 beam kept the lasers from ever locking): with the smart lock
             // a pulling tractor beam no longer stops the ship lock; only crate, steal and cloud locks wait for it.
-            bool blocked = nav.Autopilot || nav.Jumping || nav.HyperArriving || nav.LandmarkLocked || (Salvaging != null && Settings.OriginalTargetLock)
+            bool oreOwnsTarget = GoF2Remake.Data.Story.AllowsManualAsteroidTargeting && mining != null
+                                 && (mining.Candidate != null || mining.Locked != null);
+            bool blocked = nav.Autopilot || nav.Jumping || nav.HyperArriving || nav.LandmarkLocked || oreOwnsTarget || (Salvaging != null && Settings.OriginalTargetLock)
                            || (mining != null && mining.State != Mining.Phase.Idle);
+            if (oreOwnsTarget && Locked != null) ClearForAsteroid();
             Target best = null;
             Crate bestCrate = null, distantCrate = null;
             Target bestSteal = null;
