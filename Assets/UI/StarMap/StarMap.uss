@@ -391,6 +391,8 @@
 .map-dialog {
     width: 90%;
     max-width: 700px;
+    min-width: 0;
+    flex-shrink: 1;
     padding: 36px 44px;
     background-color: var(--gof-panel);
     border-width: 1px;
@@ -410,33 +412,52 @@
     flex-direction: row;
     flex-wrap: wrap;   /* three answers (the drive, the gates, No) on a phone */
     justify-content: flex-end;
+    width: 100%;
+    min-width: 0;
+    flex-shrink: 1;
 }
 
 .map-dialog-button {
     margin-left: var(--space-m);
     margin-top: var(--space-s);
     min-width: 160px;
+    max-width: 100%;
+    flex-shrink: 1;
 }
 
 /* Modified: a choice between two ways (the drive or the gates, the fastest or the safest route): the two answers stacked in
    the middle, a Back button at the top right in place of No (StarMapRules.ShowDialog). */
 .map-dialog--choice {
-    max-width: 640px;
+    width: 90%;
+    max-width: 560px;
+    padding-left: 28px;
+    padding-right: 28px;
 }
 
 /* the text keeps to the top, clear of the Back button beside it */
 .map-dialog--choice .map-dialog-text {
-    margin-right: 120px;
+    margin-right: 0;
+    padding-right: 100px;
 }
 
 .map-dialog--choice .map-dialog-buttons {
     flex-direction: column;
-    align-items: center;
+    align-items: stretch;
 }
 
 .map-dialog--choice .map-dialog-button {
     margin-left: 0;
-    min-width: 320px;
+    width: 100%;
+    min-width: 0;
+    white-space: normal;
+}
+
+/* A phone or a 4:3 panel must never let the dialog's padding turn a percentage width into an
+   overflowing outer box. The buttons are allowed to wrap their labels instead of escaping it. */
+.layout-narrow .map-dialog,
+.layout-phone .map-dialog {
+    padding-left: 24px;
+    padding-right: 24px;
 }
 
 .map-dialog-back {
