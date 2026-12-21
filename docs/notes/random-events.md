@@ -3,7 +3,8 @@
 Rare, unscripted, large-scale events in free flight (players' feedback 2026-12-01: "players really liked the large scale
 capital ship battle, can we add more rare large scale unscripted events?"). One per orbit at most, in single player and
 multiplayer, under the save / session rule **Random events** (was "Pirate outposts and bosses"; it still keeps the
-pirate outposts and bosses, capital-ships-and-pirates.md "Pirate events").
+pirate outposts and bosses, capital-ships-and-pirates.md "Pirate events"). The master can be narrowed with three
+child switches: Pirate outposts and bosses, Pirate activity board, and Large random events.
 
 ## Status
 
@@ -25,6 +26,11 @@ An old server settings file's `pirateevents` key is migrated when `randomevents`
   `SessionRules.RandomEvents` ("randomevents"), `NetRules` flag `-norandomevents`, label "Random events". UI ids
   `randomEvents` (New Game toggle `randomEventsToggle/Label/Desc` in MainMenu.uxml, Saves, session settings); texts
   `randomEvents` / `randomEventsHelp` in every `extra_<lang>.json`.
+- The three child switches are opt-outs in saves: `noPirateOutposts`, `noPirateActivityBoard`, and `noLargeEvents`.
+  A missing child tag means on, so old saves keep all three. Their multiplayer session counterparts are the opt-out
+  rules `nopirateoutposts`, `nopirateactivityboard`, and `nolargeevents`, also missing by default. They only matter
+  while `RandomEvents` is on. The corresponding UI ids are `pirateOutposts`, `pirateActivityBoard`, and `largeEvents`;
+  each has a translated label and help string in all 13 extra tables.
 - Old PlayerPrefs key `pirateEvents` stays as is in the legacy migration lists (`Settings.ExperienceKeys`,
   `LegacySaveRules`): it is the old option's stored value, not the rule's name.
 

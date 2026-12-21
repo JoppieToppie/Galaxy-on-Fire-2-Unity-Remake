@@ -16,6 +16,12 @@ Notes moved from `CLAUDE.md` (its index lists every notes file). Code comments c
   Applying a named preset replaces the preferences listed in `ExperiencePresets.Gameplay`.
   Keep enemy lock is disabled without Smart target lock. Time speedup near hostiles is disabled in Ship cruise
   and multiplayer. Both rows stay visible and keep their selected values.
+- **Random events** is a master save/session rule. While it is on, its indented child rules independently control pirate
+  outposts and bosses, the Pirate activity board, and large events. The children are disabled when the master is off;
+  missing child tags mean on for compatibility with older saves and sessions.
+- **Bar visitors** are capped by the existing lounge slots: the normal generator makes 3–5 agents, crew can add at most
+  one (six total), and event-mission visitors can use only remaining physical slots (seven in the built-in bars).
+  The reported crowding is therefore the designed upper bound, not an accumulation bug or a Random events side effect.
 - **Default settings** resets the selected tab or all tabs. The Gameplay reset applies its Remake preference
   defaults and turns off story-step reporting, speedrun timing, LiveSplit and Debug tools. Cosmetics reset
   restores Fancy presentation and the default UI preferences. Save-bound campaign rules are
