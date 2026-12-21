@@ -1,5 +1,5 @@
 {
-  "mouseAim": "Mouse aim", "mouseAimHelp": "The reticle follows the mouse and the ship turns toward it.", "reticleSize": "Reticle size", "reticleHighContrast": "High-contrast reticle", "reticleColor": "Reticle colour", "reticleColorBlue": "Blue", "reticleColorWhite": "White", "reticleColorYellow": "Yellow", "reticleColorCyan": "Cyan", "reticleColorGreen": "Green", "reticleColorRed": "Red",
+  "mouseAim": "鼠标瞄准", "mouseAimHelp": "准星跟随鼠标，飞船朝准星转向。关闭时：鼠标作为虚拟摇杆。", "reticleSize": "准星大小", "reticleSizeHelp": "设置飞行和 VR 准星的大小。", "reticleHighContrast": "高对比度准星", "reticleHighContrastHelp": "使用粗轮廓和明亮填充，让瞄准更清晰。", "reticleColor": "准星颜色", "reticleColorHelp": "选择飞行和 VR 准星的颜色。", "reticleColorBlue": "蓝色", "reticleColorWhite": "白色", "reticleColorYellow": "黄色", "reticleColorCyan": "青色", "reticleColorGreen": "绿色", "reticleColorRed": "红色", "vrStickDeadzone": "VR 摇杆死区", "vrStickDeadzoneHelp": "中心的小区域可防止不稳的摇杆让飞船转向。", "vrStickExponent": "VR 摇杆响应曲线", "vrStickExponentHelp": "数值越高，小幅移动越柔和，边缘处仍保持满偏转。", "vrStickSeparateYawRoll": "VR 摇杆：偏航与翻滚分开", "vrStickSeparateYawRollHelp": "左摇杆控制偏航和俯仰；右摇杆左右推动让飞船翻滚。", "vrCockpitHorizon": "VR 座舱固定地平线", "vrCockpitHorizonHelp": "在座舱中显示一条固定的水平线，转向时提供更稳定的参照。", "vrAimReticle": "VR 舰体固定瞄准准星", "vrAimReticleHelp": "将准星保持在飞船前向轴上，并在旁边显示锁定、扫描器和航行状态。",
   "tractorCargoTooFar": "货物距离太远。",
   "statTractorUnlimited": "无限",
   "statTractorPullSpeed": "牵引速度",
