@@ -552,6 +552,12 @@
     width: 380px;
 }
 
+/* At the compact breakpoint the cargo plate and the level/XP plate cannot share the narrow station header safely.
+   Cargo is actionable (it gates launch), so keep it and drop the lower-priority progression readout. */
+.layout-compact .station-funds-level {
+    display: none;
+}
+
 /* Inspect ship (and its Customize screen): the menu's dark shades fade with the menu, so the view (and its screenshots) has
    no dark gradient on the left. */
 .side-shade,

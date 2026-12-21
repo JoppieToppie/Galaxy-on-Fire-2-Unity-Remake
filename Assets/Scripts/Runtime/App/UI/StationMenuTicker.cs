@@ -241,13 +241,16 @@ namespace GoF2Remake.UI
             }
             // Remake (the user's request 2026-11-29): the level and the XP to the next, and a notice when it goes up.
             // remake (Settings.ShowPlayerLevel): the line and the notice can be hidden; the level is still followed
-            bool show = Settings.ShowPlayerLevel;
+            // The cargo plate gates launch and remains useful at every size; the level/XP line is optional and is
+            // removed from the compact station header before it can compete with the cargo text.
+            bool show = Settings.ShowPlayerLevel && !root.ClassListContains("layout-compact");
             string line = show ? PlayerLevel.Line() : "";
-            if (fundsLevel != null && line != shownLevel)
+            var display = show ? DisplayStyle.Flex : DisplayStyle.None;
+            if (fundsLevel != null && (line != shownLevel || fundsLevel.resolvedStyle.display != display))
             {
                 shownLevel = line;
                 fundsLevel.text = line;
-                fundsLevel.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
+                fundsLevel.style.display = display;
             }
             if (PlayerLevel.LevelUp() is string up && show) ShowToast(up);
             // Remake multiplayer: the career's rank-up and the world's banner.
