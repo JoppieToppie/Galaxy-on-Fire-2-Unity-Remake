@@ -41,7 +41,7 @@ namespace GoF2Remake.EditorTools
                 if (unityFoveation != null) unityFoveation.enabled = true;
                 foreach (var feature in settings.GetFeatures<OpenXRFeature>())
                 {
-                    if (feature is MetaQuestFeature || feature is OculusQuestFeature)
+                    if (feature is MetaQuestFeature)
                         feature.enabled = false;
                     EditorUtility.SetDirty(feature);
                 }

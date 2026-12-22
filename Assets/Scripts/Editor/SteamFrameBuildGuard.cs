@@ -62,8 +62,7 @@ namespace GoF2Remake.EditorTools
             settings.renderMode = OpenXRSettings.RenderMode.SinglePassInstanced;
             foreach (var feature in settings.GetFeatures<OpenXRFeature>())
             {
-                if (feature is UnityEngine.XR.OpenXR.Features.MetaQuestSupport.MetaQuestFeature
-                    || feature is UnityEngine.XR.OpenXR.Features.MetaQuestSupport.OculusQuestFeature)
+                if (feature is UnityEngine.XR.OpenXR.Features.MetaQuestSupport.MetaQuestFeature)
                     feature.enabled = false;
                 if (feature.GetType().FullName == "Valve.OpenXR.Utils.ValveOpenXRRenderRegionsFeature")
                 {
@@ -85,7 +84,8 @@ namespace GoF2Remake.EditorTools
             var general = perTarget.SettingsForBuildTarget(BuildTargetGroup.Android);
             if (general == null) return;
             general.InitManagerOnStart = false;
-            for (int i = general.Manager.loaders.Count - 1; i >= 0; i--) general.Manager.TryRemoveLoader(general.Manager.loaders[i]);
+            foreach (var loader in new System.Collections.Generic.List<XRLoader>(general.Manager.activeLoaders))
+                general.Manager.TryRemoveLoader(loader);
             var settings = OpenXRSettings.GetSettingsForBuildTargetGroup(BuildTargetGroup.Android);
             if (settings != null)
                 foreach (var feature in settings.GetFeatures<OpenXRFeature>())

@@ -77,7 +77,6 @@ namespace GoF2Remake.Visuals
 
         static void OnBeginCamera(ScriptableRenderContext context, Camera cam)
         {
-            if (GoF2Remake.Vr.SteamFrameRuntime.IsBuild) return;
             if (owners.Count == 0 || !AnyShown()) return;
             if (cam.cameraType != CameraType.Game && cam.cameraType != CameraType.SceneView) return;
             var data = cam.GetUniversalAdditionalCameraData();
