@@ -35,6 +35,7 @@ namespace GoF2Remake.EditorTools
             ("Windows D3D11", "Windows", BuildTarget.StandaloneWindows64, GraphicsDeviceType.Direct3D11),
             ("Android Vulkan", "Android™", BuildTarget.Android, GraphicsDeviceType.Vulkan),
             ("Android GLES3", "Android™", BuildTarget.Android, GraphicsDeviceType.OpenGLES3),
+            ("Android VR (Steam Frame)", "Android Vulkan", BuildTarget.Android, GraphicsDeviceType.Vulkan),
         };
 
         [MenuItem("GoF2/Build/Backend Build Profiles", priority = 224)]
@@ -61,11 +62,34 @@ namespace GoF2Remake.EditorTools
                 var settings = profile.GetComponent<BuildProfilePlayerSettings>();
                 Call(typeof(BuildProfilePlayerSettings), settings, "SetUseDefaultGraphicsAPIs", p.target, false);
                 Call(typeof(BuildProfilePlayerSettings), settings, "SetGraphicsAPIs", p.target, new[] { p.api }, false);
+                if (p.name == "Android VR (Steam Frame)") ConfigureSteamFrameProfile(settings);
                 EditorUtility.SetDirty(settings);
                 EditorUtility.SetDirty(profile);
                 AssetDatabase.SaveAssetIfDirty(profile);
                 Debug.Log($"GoF2: build profile {p.name}: {p.api} only");
             }
+        }
+
+        static void ConfigureSteamFrameProfile(BuildProfilePlayerSettings settings)
+        {
+            var serialized = new SerializedObject(settings);
+            var defines = serialized.FindProperty("scriptingDefineSymbols");
+            if (defines != null)
+            {
+                var android = defines.FindPropertyRelative("Android");
+                if (android != null) android.stringValue = "SENTIS_ANALYTICS_ENABLED;APP_UI_EDITOR_ONLY;GOF2_STEAM_FRAME_VR";
+            }
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            // The profile is a copy of Android Vulkan. These values are also checked by the Frame build guard.
+            var min = serialized.FindProperty("AndroidMinSdkVersion");
+            if (min != null) min.intValue = 29;
+            var id = serialized.FindProperty("applicationIdentifier");
+            if (id != null)
+            {
+                var android = id.FindPropertyRelative("Android");
+                if (android != null) android.stringValue = "com.joppietoppie.gof2remake.vr";
+            }
+            serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 
         static void MakePlatformProfile(string name, BuildTarget target)

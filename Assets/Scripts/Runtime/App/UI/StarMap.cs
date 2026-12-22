@@ -42,6 +42,7 @@ using System.Collections.Generic;
 using GoF2Remake.Data;
 using GoF2Remake.Modding;
 using GoF2Remake.Visuals;
+using GoF2Remake.Vr;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering.Universal;
@@ -54,7 +55,7 @@ namespace GoF2Remake.UI
     {
         const float M = 0.05f;
         const int Layer = 31;
-        const float TapRadius = 60f, DragScale = 0.325f, ZoomMs = 32768f / 15f;
+        const float TapRadius = 60f, SelectionHysteresis = 20f, DragStartPixels = 12f, DragScale = 0.325f, ZoomMs = 32768f / 15f;
         const float HeaderBottom = 58f, FooterHeight = 74f;
 
         public static StarMap Current { get; private set; }

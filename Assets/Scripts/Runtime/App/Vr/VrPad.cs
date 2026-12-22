@@ -13,6 +13,7 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
+using GoF2Remake.Data;
 
 namespace GoF2Remake.Vr
 {
@@ -38,6 +39,7 @@ namespace GoF2Remake.Vr
 
         /// <summary>The right trigger (also the laser's click), 0..1.</summary>
         public static float RightTrigger => rTrigger != null ? rTrigger.ReadValue<float>() : 0f;
+        public static bool RightPrimary => Pressed(a);
         /// <summary>The grips are the gamepad's LB / RB (the throttle steps); off while the cockpit's stick and throttle are
         /// grabbed with them (VrControls, the option).</summary>
         public static bool GripsAsShoulders = true;
@@ -45,6 +47,19 @@ namespace GoF2Remake.Vr
         public static float LeftGrip => lGrip != null ? lGrip.ReadValue<float>() : 0f;
         /// <summary>The right grip (VrRig: grabbing with the laser), 0..1.</summary>
         public static float RightGrip => rGrip != null ? rGrip.ReadValue<float>() : 0f;
+        /// <summary>The VR comfort-filtered flight stick, before it is copied to the virtual gamepad.</summary>
+        public static Vector2 FlightStick => Comfort(lStick != null ? lStick.ReadValue<Vector2>() : Vector2.zero);
+        /// <summary>The optional VR roll axis: right-stick horizontal, with the same comfort filter.</summary>
+        public static float FlightRoll => Data.VrFlags.FlightRoll;
+        /// <summary>The physical mouse, excluding the virtual pointer used by the VR controller.</summary>
+        public static Mouse PhysicalMouse
+        {
+            get
+            {
+                foreach (var device in Mouse.all) if (device is Mouse mouse && mouse != pointer) return mouse;
+                return null;
+            }
+        }
         /// <summary>Both thumbsticks clicked together (VrRig: recentre the view, #205).</summary>
         public static bool BothSticksClicked => lClick != null && rClick != null && lClick.IsPressed() && rClick.IsPressed();
 
@@ -59,19 +74,20 @@ namespace GoF2Remake.Vr
         {
             if (map != null) return;
             map = new InputActionMap("VrControllers");
-            lStick = Add("lStick", "Vector2", "<XRController>{LeftHand}/thumbstick", "<XRController>{LeftHand}/trackpad", "<XRController>{LeftHand}/primary2DAxis");
-            rStick = Add("rStick", "Vector2", "<XRController>{RightHand}/thumbstick", "<XRController>{RightHand}/trackpad", "<XRController>{RightHand}/primary2DAxis");
-            lTrigger = Add("lTrigger", "Axis", "<XRController>{LeftHand}/trigger");
-            rTrigger = Add("rTrigger", "Axis", "<XRController>{RightHand}/trigger");
-            lGrip = Add("lGrip", "Axis", "<XRController>{LeftHand}/grip");
-            rGrip = Add("rGrip", "Axis", "<XRController>{RightHand}/grip");
-            a = Add("a", "Button", "<XRController>{RightHand}/primaryButton");
-            b = Add("b", "Button", "<XRController>{RightHand}/secondaryButton");
-            x = Add("x", "Button", "<XRController>{LeftHand}/primaryButton");
-            y = Add("y", "Button", "<XRController>{LeftHand}/secondaryButton");
-            menu = Add("menu", "Button", "<XRController>{LeftHand}/menu", "<XRController>{LeftHand}/menuButton");
-            lClick = Add("lClick", "Button", "<XRController>{LeftHand}/thumbstickClicked", "<XRController>{LeftHand}/trackpadClicked", "<XRController>{LeftHand}/primary2DAxisClick");
-            rClick = Add("rClick", "Button", "<XRController>{RightHand}/thumbstickClicked", "<XRController>{RightHand}/trackpadClicked", "<XRController>{RightHand}/primary2DAxisClick");
+            const string left = "{LeftHand}", right = "{RightHand}";
+            lStick = Add("lStick", "Vector2", "<XRController>" + left + "/thumbstick", "<XRController>" + left + "/trackpad", "<XRController>" + left + "/primary2DAxis", "<SteamFrameController>" + left + "/thumbstick");
+            rStick = Add("rStick", "Vector2", "<XRController>" + right + "/thumbstick", "<XRController>" + right + "/trackpad", "<XRController>" + right + "/primary2DAxis", "<SteamFrameController>" + right + "/thumbstick");
+            lTrigger = Add("lTrigger", "Axis", "<XRController>" + left + "/trigger", "<SteamFrameController>" + left + "/trigger");
+            rTrigger = Add("rTrigger", "Axis", "<XRController>" + right + "/trigger", "<SteamFrameController>" + right + "/trigger");
+            lGrip = Add("lGrip", "Axis", "<XRController>" + left + "/grip", "<SteamFrameController>" + left + "/grip");
+            rGrip = Add("rGrip", "Axis", "<XRController>" + right + "/grip", "<SteamFrameController>" + right + "/grip");
+            a = Add("a", "Button", "<XRController>" + right + "/primaryButton", "<SteamFrameController>" + right + "/faceButtonBottom");
+            b = Add("b", "Button", "<XRController>" + right + "/secondaryButton", "<SteamFrameController>" + right + "/faceButtonOutside");
+            x = Add("x", "Button", "<XRController>" + left + "/primaryButton", "<SteamFrameController>" + left + "/faceButtonBottom");
+            y = Add("y", "Button", "<XRController>" + left + "/secondaryButton", "<SteamFrameController>" + left + "/faceButtonOutside");
+            menu = Add("menu", "Button", "<XRController>" + left + "/menu", "<XRController>" + left + "/menuButton", "<SteamFrameController>" + left + "/menu");
+            lClick = Add("lClick", "Button", "<XRController>" + left + "/thumbstickClicked", "<XRController>" + left + "/trackpadClicked", "<XRController>" + left + "/primary2DAxisClick", "<SteamFrameController>" + left + "/thumbstickClicked");
+            rClick = Add("rClick", "Button", "<XRController>" + right + "/thumbstickClicked", "<XRController>" + right + "/trackpadClicked", "<XRController>" + right + "/primary2DAxisClick", "<SteamFrameController>" + right + "/thumbstickClicked");
             map.Enable();
             pad = InputSystem.AddDevice<Gamepad>("VR Controllers");
             pointer = InputSystem.AddDevice<Mouse>("VR Pointer");
@@ -100,12 +116,23 @@ namespace GoF2Remake.Vr
         static float Read(InputAction action) => action != null ? action.ReadValue<float>() : 0f;
         static bool Pressed(InputAction action) => action != null && action.IsPressed();
 
+        /// <summary>Radial dead zone followed by a power curve; kept here so every VR stick consumer agrees.</summary>
+        public static Vector2 Comfort(Vector2 value)
+        {
+            float magnitude = Mathf.Clamp01(value.magnitude);
+            float deadzone = Settings.VrStickDeadzone;
+            if (magnitude <= deadzone) return Vector2.zero;
+            float scaled = Mathf.Pow((magnitude - deadzone) / Mathf.Max(0.001f, 1f - deadzone), Settings.VrStickExponent);
+            return value / magnitude * scaled;
+        }
+
         static void Feed()
         {
             if (pad == null || map == null) return;
+            Data.VrFlags.FlightRoll = Settings.VrStickSeparateYawRoll && rStick != null ? Comfort(rStick.ReadValue<Vector2>()).x : 0f;
             var s = new GamepadState
             {
-                leftStick = lStick.ReadValue<Vector2>(),
+                leftStick = FlightStick,
                 rightStick = rStick.ReadValue<Vector2>(),
                 leftTrigger = Read(lTrigger),
                 rightTrigger = Read(rTrigger),

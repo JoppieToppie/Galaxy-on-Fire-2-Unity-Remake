@@ -834,10 +834,20 @@ namespace GoF2Remake.Flight
         /// <summary>A shot from the mount on the banked model (FirePose: the wings' muzzles through a turn), flying along the
         /// ship's own heading: PlayerEgo::shoot -> Player::shoot passes the unbanked Player matrix to Gun::shootAt, so the
         /// bullets keep to the crosshair (taking the tilted model's heading put them 8-16 deg off the nose while pitching).</summary>
-        Vector3 FireOrigin(Gun g, Transform pose) => pose == transform ? transform.position
-            : pose.position + pose.rotation * g.mountLocal - transform.rotation * g.mountLocal;
+        /// Gun.ShotSpawn adds launch * mountLocal; the origin takes it back off so the shot leaves the model's mount (pose's)
+        /// whichever way it flies (an aimed primary's launch rotation isn't the ship's; CodeRabbit, PR 31).
+        Vector3 FireOrigin(Gun g, Transform pose, Quaternion launch) => pose == transform
+            ? transform.position + transform.rotation * g.mountLocal - launch * g.mountLocal
+            : pose.position + pose.rotation * g.mountLocal - launch * g.mountLocal;
 
-        int Fire(Gun g) => g.TryFire(FireOrigin(g, FirePose), transform.rotation);
+        int Fire(Gun g)
+        {
+            // Mouse aim is a small, server-safe convergence assist for the player's primary guns. Secondary launchers,
+            // lock-on missiles and turret rules keep their existing firing direction and homing behavior.
+            var ship = shipController != null ? shipController : GetComponent<ShipController>();
+            Quaternion rotation = !g.isSecondary ? ship.GunAimRotation : transform.rotation;
+            return g.TryFire(FireOrigin(g, FirePose, rotation), rotation);
+        }
 
         /// <summary>One PIP per distinct primary ballistic profile. Matching mounts use their mean muzzle.</summary>
         public struct LeadProfile
@@ -862,7 +872,7 @@ namespace GoF2Remake.Flight
                 float lifetime = g.isBeam ? 0f : g.lifetimeMs * 0.001f;
                 float beamRange = g.isBeam ? g.beamReach * Gun.MetersPerUnit : 0f;
                 if (!g.isBeam && (!(speed > 0f) || !(lifetime > 0f))) continue;
-                Vector3 muzzle = g.ShotSpawn(FireOrigin(g, pose), rotation);
+                Vector3 muzzle = g.ShotSpawn(FireOrigin(g, pose, rotation), rotation);
                 int match = -1;
                 for (int i = 0; i < profiles.Count; i++)
                 {

@@ -72,6 +72,15 @@ namespace GoF2Remake.Data
         public static StoryMission Mission => Session.StoryMission;
         public static StoryStep Step => StoryTable.Step(Index);
 
+        /// <summary>Story ore missions leave the player in a mining orbit with a dockable plant. The plant is a useful
+        /// landmark, but it must not own the radar while the player is choosing an asteroid to mine. Keep this rule data
+        /// driven so another story ore step cannot reintroduce the same sticky target.</summary>
+        public static bool ManualAsteroidTargetingAllowed(StoryMission mission, int index, bool freePlay) =>
+            !freePlay && index >= 0 && mission != null && mission.type == StoryType.AmountReached
+            && mission.goodsItem >= 154 && mission.goodsItem <= 164;
+
+        public static bool AllowsManualAsteroidTargeting => ManualAsteroidTargetingAllowed(Mission, Index, Session.FreePlay);
+
         /// <summary>Where the current mission is: its target station, or for type 0xa1 (index 40) the station the Void attack
         /// (Status+0x80, shown on the map by the early-warning wormhole). -1 = none / the alien orbit.</summary>
         public static int TargetStation => Mission == null ? -1

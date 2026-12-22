@@ -32,7 +32,7 @@
   <a href="https://github.com/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake/releases/latest"><img alt="Najnowsze wydanie" src="https://img.shields.io/github/v/release/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake?label=release"></a>
   <a href="https://github.com/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake/releases"><img alt="Pobrania" src="https://img.shields.io/github/downloads/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake/total"></a>
   <img alt="Platformy" src="https://img.shields.io/badge/platforms-Windows%20%7C%20Linux%20%7C%20Android%20%7C%20UWP-blue">
-  <img alt="Unity" src="https://img.shields.io/badge/Unity-7000.0.0a12-black?logo=unity">
+  <img alt="Unity" src="https://img.shields.io/badge/Unity-7000.0.0b2-black?logo=unity">
   <a href="../../LICENSE.md"><img alt="Licencja" src="https://img.shields.io/badge/license-Apache%202.0-green"></a>
   <br>
   <a href="https://github.com/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake/stargazers"><img alt="Gwiazdki" src="https://img.shields.io/github/stars/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake?style=flat&logo=github"></a>
@@ -321,7 +321,7 @@ po prostu zagrać, użyj [wydania](#play); aby dodać zawartość, zwykle wystar
 
 ### Wymagania
 
-- **Unity 7000.0.0a12** (wersja alfa, instalowana przez Unity Hub). Dodaj moduły obsługi platform, dla których budujesz:
+- **Unity 7000.0.0b2** (wersja beta, instalowana przez Unity Hub). Dodaj moduły obsługi platform, dla których budujesz:
   *Windows Build Support (IL2CPP)*, *Linux Build Support (IL2CPP)*, *Android Build Support* oraz moduły *Dedicated
   Server* do buildów serwera.
 - **Git** z **[Git LFS](https://git-lfs.com)**. Modele, tekstury i dźwięki zajmują około 2,1 GB w LFS i są pobierane z
@@ -339,7 +339,7 @@ git lfs install
 git clone https://github.com/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake.git
 ```
 
-1. Otwórz sklonowany folder w Unity Hub (*Add > Add project from disk*) z Unity 7000.0.0a12. Pierwszy import trochę
+1. Otwórz sklonowany folder w Unity Hub (*Add > Add project from disk*) z Unity 7000.0.0b2. Pierwszy import trochę
    trwa.
 2. Otwórz `Assets/Scenes/Splash.unity` (albo `MainMenu.unity`, by pominąć logo) i naciśnij **Play**.
 

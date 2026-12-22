@@ -162,6 +162,7 @@ namespace GoF2Remake.Events
             public ulong killer;   // ulong.MaxValue: not destroyed by a player
             public long key;
             public bool flying;
+            public bool destroyed;     // really destroyed (by anyone), not just absent or hidden for a cutscene
             public string name;        // Spawn's "named" (the lock-plate name), "" = none
             public Vector3 position;   // game units, in its station's orbit
         }
@@ -188,7 +189,7 @@ namespace GoF2Remake.Events
                     ships.Add(new Ship
                     {
                         tag = s.Spec.eventTag, station = Session.StationIndex, key = System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(s), flying = alive && s.gameObject.activeInHierarchy,
-                        killer = !alive && t != null && !t.killedByNpc ? 0UL : ulong.MaxValue,
+                        killer = !alive && t != null && !t.killedByNpc ? 0UL : ulong.MaxValue, destroyed = t != null && !alive,
                         name = t != null ? t.displayName ?? "" : "", position = ToGame(s.transform.position),
                     });
                 }
@@ -197,7 +198,7 @@ namespace GoF2Remake.Events
             foreach (var proxy in Object.FindObjectsByType<NetProxy>())
             {
                 if (proxy == null || !proxy.IsSpawned || proxy.EventTag == 0) continue;
-                ships.Add(new Ship { tag = proxy.EventTag, station = proxy.Station, killer = proxy.Killer, flying = proxy.FlyingNow,
+                ships.Add(new Ship { tag = proxy.EventTag, station = proxy.Station, killer = proxy.Killer, flying = proxy.FlyingNow, destroyed = !proxy.FlyingNow,
                                      key = (long)proxy.NetworkObjectId,   // (the same through a handover to another game)
                                       name = proxy.Label, position = ToGame(proxy.WorldPosition) });   // (the pose stream's: a server draws nothing)
             }

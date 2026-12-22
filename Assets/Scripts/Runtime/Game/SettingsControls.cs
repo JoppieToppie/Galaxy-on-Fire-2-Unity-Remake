@@ -36,6 +36,13 @@ namespace GoF2Remake.Data
         public static Vector2 OrbitTurn(Vector2 d) => new Vector2(InvertOrbitX ? -d.x : d.x, InvertOrbitY ? -d.y : d.y);
         /// <summary>Globals::mouseCursorActivated (the PC version): the mouse moves the crosshair and steers (desktop only).</summary>
         public static bool MouseSteering { get => GetBool("mouseSteering", true); set => SetBool("mouseSteering", value); }
+        /// <summary>Mouse aim: the pointer moves a world-space aim direction and the ship follows it. Off keeps the
+        /// virtual joystick used by MouseSteering. View aim remains a legacy alias for this behavior.</summary>
+        public static bool MouseAim { get => GetBool("mouseAim", false); set => SetBool("mouseAim", value); }
+        public const float MouseAimGunConeDegrees = 4f;
+        public static int ReticleSizePercent { get => Mathf.Clamp(Mathf.RoundToInt(Get("reticleSize", 100f)), 100, 200); set => Set("reticleSize", Mathf.Clamp(value, 100, 200)); }
+        public static bool ReticleHighContrast { get => GetBool("reticleHighContrast", false); set => SetBool("reticleHighContrast", value); }
+        public static int ReticleColor { get => Mathf.Clamp(Mathf.RoundToInt(Get("reticleColor", 0f)), 0, 5); set => Set("reticleColor", Mathf.Clamp(value, 0, 5)); }
         /// <summary>Remake: the controller hints' button icons (InputMode.Style): 0 Auto (the controller last used: Sony's
         /// PlayStation, Nintendo's Switch, any other Xbox), 1 always Xbox, 2 always PlayStation, 3 always Switch (#162).</summary>
         public static int PadGlyphs { get => Mathf.Clamp(Mathf.RoundToInt(Get("padGlyphs", PadGlyphsAuto)), 0, 3); set => Set("padGlyphs", Mathf.Clamp(value, 0, 3)); }
@@ -59,6 +66,16 @@ namespace GoF2Remake.Data
         /// Remake (2026-11-11): or Chorus's (FlightStyles.Chorus, FlightModel.StepChorus: forward-only thrust, a held boost and
         /// a held drift), with its own key layout.</summary>
         public static int FlightStyle { get => Mathf.Clamp(Mathf.RoundToInt(Get("flightStyle", FlightStyles.Original)), 0, FlightStyles.Count - 1); set => Set("flightStyle", Mathf.Clamp(value, 0, FlightStyles.Count - 1)); }
+        /// <summary>Converts the old View aim choice to the new Original + Mouse aim pair. Kept explicit so loading a
+        /// save can migrate once without changing the legacy option's meaning for callers that still display it.</summary>
+        public static void MigrateViewAimSetting()
+        {
+            if (FlightStyle == FlightStyles.ViewAim && !MouseAim)
+            {
+                MouseAim = true;
+                FlightStyle = FlightStyles.Original;
+            }
+        }
         /// <summary>Remake: EVERSPACE 2's auto-roll in free flight (FlightModel.AutoRoll): the ship rolls itself level with the
         /// horizon, gently, once it leans past 15 degrees; off by default (EVERSPACE 2 turns it on for a controller only).</summary>
         public static bool AutoRoll { get => GetBool("autoRoll", false); set => SetBool("autoRoll", value); }
@@ -91,5 +108,20 @@ namespace GoF2Remake.Data
         /// <summary>Remake (a player's wish, 2026-10-17): how solid the touch controls are drawn, 0.3..1 (TouchControls.Draw).</summary>
         public static float TouchOpacity { get => Mathf.Clamp(Get("touchOpacity", 1f), 0.3f, 1f); set => Set("touchOpacity", Mathf.Clamp(value, 0.3f, 1f)); }
         public static float StickDeadzone { get => Get("stickDeadzone", DefaultDeadzone); set => Set("stickDeadzone", Mathf.Clamp(value, 0.05f, 0.4f)); }
+        /// <summary>VR's virtual flight stick dead zone, applied before its response curve.</summary>
+        public static float VrStickDeadzone { get => Get("vrStickDeadzone", 0.12f); set => Set("vrStickDeadzone", Mathf.Clamp(value, 0f, 0.35f)); }
+        /// <summary>VR's virtual flight stick exponent: 1 is linear, larger values soften the centre.</summary>
+        public static float VrStickExponent { get => Get("vrStickExponent", 1.35f); set => Set("vrStickExponent", Mathf.Clamp(value, 0.5f, 2.5f)); }
+        /// <summary>VR: put roll on the right-stick horizontal axis while the left stick keeps yaw and pitch.</summary>
+        public static bool VrStickSeparateYawRoll { get => GetBool("vrStickSeparateYawRoll", false); set => SetBool("vrStickSeparateYawRoll", value); }
+        /// <summary>VR: show a level line fixed to the cockpit instead of leaving the horizon entirely to the view.</summary>
+        public static bool VrCockpitHorizon { get => GetBool("vrCockpitHorizon", false); set => SetBool("vrCockpitHorizon", value); }
+        public const int VrPointController = 0, VrPointEyes = 1, VrPointEyesDwell = 2;
+        public const int VrFoveationOff = 0, VrFoveationLow = 1, VrFoveationMedium = 2, VrFoveationHigh = 3;
+        public static int VrPointWith { get => Mathf.Clamp(Mathf.RoundToInt(Get("vrPointWith", VrPointController)), VrPointController, VrPointEyesDwell); set => Set("vrPointWith", Mathf.Clamp(value, VrPointController, VrPointEyesDwell)); }
+        public static float VrDwellTime { get => Mathf.Clamp(Get("vrDwellTime", 1.2f), 0.6f, 2f); set => Set("vrDwellTime", Mathf.Clamp(value, 0.6f, 2f)); }
+        public static bool VrTargetWithEyes { get => GetBool("vrTargetWithEyes", false); set => SetBool("vrTargetWithEyes", value); }
+        public static bool VrAimWithEyes { get => GetBool("vrAimWithEyes", false); set => SetBool("vrAimWithEyes", value); }
+        public static int VrFoveation { get => Mathf.Clamp(Mathf.RoundToInt(Get("vrFoveation", VrFoveationOff)), VrFoveationOff, VrFoveationHigh); set => Set("vrFoveation", Mathf.Clamp(value, VrFoveationOff, VrFoveationHigh)); }
     }
 }

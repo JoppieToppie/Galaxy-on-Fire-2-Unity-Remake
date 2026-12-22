@@ -10,6 +10,7 @@
 // shown in the cockpit; the left console has the speed handle (VrControls).
 
 using GoF2Remake.Flight;
+using GoF2Remake.Data;
 using GoF2Remake.UI;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -35,6 +36,9 @@ namespace GoF2Remake.Vr
         readonly System.Collections.Generic.List<Renderer> renderers = new System.Collections.Generic.List<Renderer>();
         readonly System.Collections.Generic.List<(Material material, Rect region)> displays = new System.Collections.Generic.List<(Material, Rect)>();
         RenderTexture hudTexture;
+        GameObject horizonLine;
+        TextMesh grabHint;
+        float grabHintUntil;
 
         public void Init(VrRig owner, VrPanels screenPanels)
         {
@@ -47,7 +51,42 @@ namespace GoF2Remake.Vr
             glass = VrPanels.FromTemplate("VrGlass", "Universal Render Pipeline/Unlit");
             glass.SetColor("_BaseColor", new Color(0.015f, 0.03f, 0.045f));
             Build();
+            BuildHorizonLine();
+            BuildGrabHint();
+            gameObject.AddComponent<VrAimReticle>().Init(rig, glass);
             gameObject.AddComponent<VrControls>().Init(rig, frame);   // the grabbable stick and throttle (an option)
+        }
+
+        void BuildGrabHint()
+        {
+            if (Settings.VrGrabHintShown || !VrMode.Headset) return;
+            var go = new GameObject("VR first flight grab hint");
+            go.transform.SetParent(transform, false);
+            go.transform.localPosition = new Vector3(0f, 0.34f, 1.15f);
+            go.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            grabHint = go.AddComponent<TextMesh>();
+            grabHint.anchor = TextAnchor.MiddleCenter;
+            grabHint.alignment = TextAlignment.Center;
+            grabHint.fontSize = 32;
+            grabHint.characterSize = 0.005f;
+            grabHint.text = "GRIP THE STICK AND THROTTLE\nOptions > Controls > VR flight";
+            grabHint.color = new Color(0.25f, 0.95f, 1f, 0.95f);
+        }
+
+        void BuildHorizonLine()
+        {
+            horizonLine = new GameObject("VR cockpit horizon line");
+            horizonLine.transform.SetParent(transform, false);
+            horizonLine.transform.localPosition = new Vector3(0f, 0.02f, 1.25f);
+            for (int i = -1; i <= 1; i += 2)
+            {
+                var part = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                Destroy(part.GetComponent<Collider>());
+                part.transform.SetParent(horizonLine.transform, false);
+                part.transform.localPosition = new Vector3(i * 0.22f, 0f, 0f);
+                part.transform.localScale = new Vector3(0.38f, 0.008f, 0.004f);
+                part.GetComponent<MeshRenderer>().sharedMaterial = glass;
+            }
         }
 
         // ---- the model -----------------------------------------------------------------------------------------
@@ -147,6 +186,12 @@ namespace GoF2Remake.Vr
         void LateUpdate()
         {
             HidePlayerHull();
+            if (horizonLine != null) horizonLine.SetActive(Settings.VrCockpitHorizon);
+            if (grabHint != null)
+            {
+                if (grabHintUntil == 0f) { grabHintUntil = Time.unscaledTime + 8f; Settings.VrGrabHintShown = true; }
+                grabHint.gameObject.SetActive(Time.unscaledTime < grabHintUntil);
+            }
             // The flight HUD's texture: the displays show their regions, the canopy only the middle.
             if (hudPanel == null)
             {

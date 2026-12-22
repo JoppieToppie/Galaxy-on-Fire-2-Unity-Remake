@@ -30,7 +30,7 @@
   <a href="https://github.com/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake/releases/latest"><img alt="Laatste release" src="https://img.shields.io/github/v/release/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake?label=release"></a>
   <a href="https://github.com/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake/total"></a>
   <img alt="Platforms" src="https://img.shields.io/badge/platforms-Windows%20%7C%20Linux%20%7C%20Android%20%7C%20UWP-blue">
-  <img alt="Unity" src="https://img.shields.io/badge/Unity-7000.0.0a12-black?logo=unity">
+  <img alt="Unity" src="https://img.shields.io/badge/Unity-7000.0.0b2-black?logo=unity">
   <a href="../../LICENSE.md"><img alt="Licentie" src="https://img.shields.io/badge/license-Apache%202.0-green"></a>
   <br>
   <a href="https://github.com/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake/stargazers"><img alt="Sterren" src="https://img.shields.io/github/stars/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake?style=flat&logo=github"></a>
@@ -315,7 +315,7 @@ Dit onderdeel is voor het aanpassen van het spel zelf: de code, scènes en asset
 
 ### Vereisten
 
-- **Unity 7000.0.0a12** (een alpha, te installeren via Unity Hub). Voeg de ondersteuningsmodules toe voor de platforms die je
+- **Unity 7000.0.0b2** (een bèta, te installeren via Unity Hub). Voeg de ondersteuningsmodules toe voor de platforms die je
   bouwt: *Windows Build Support (IL2CPP)*, *Linux Build Support (IL2CPP)*, *Android Build Support*, en de *Dedicated
   Server*-modules voor serverbuilds.
 - **Git** met **[Git LFS](https://git-lfs.com)**. De modellen, texturen en geluiden zijn ongeveer 2,1 GB in LFS, opgehaald
@@ -333,7 +333,7 @@ git lfs install
 git clone https://github.com/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake.git
 ```
 
-1. Open de gekloonde map in Unity Hub (*Add > Add project from disk*) met Unity 7000.0.0a12. De eerste import duurt even.
+1. Open de gekloonde map in Unity Hub (*Add > Add project from disk*) met Unity 7000.0.0b2. De eerste import duurt even.
 2. Open `Assets/Scenes/Splash.unity` (of `MainMenu.unity` om de logo's over te slaan) en druk op **Play**.
 
 De scènes zijn `Splash` (buildindex 0), `MainMenu`, `Space` (het vluchtlevel) en `Station` (aangemeerd). De gegenereerde

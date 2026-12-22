@@ -16,7 +16,9 @@ namespace GoF2Remake.Vr
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public sealed class VrControls : MonoBehaviour
     {
-        const float GrabReach = 0.12f, FullDeflection = 0.06f, FullTwist = 45f, MaxTilt = 20f, StickLength = 0.14f;
+        // Keep the physical feel numbers together: 12 cm reach, 6 cm full travel, a small centre zone and a softened curve.
+        const float GrabReach = 0.12f, FullDeflection = 0.06f, GrabDeadzone = 0.08f, GrabExponent = 1.25f;
+        const float FullTwist = 45f, MaxTilt = 20f, StickLength = 0.14f;
         static readonly Vector3 StickBase = new Vector3(0.6f, -0.425f, 0.32f);
         static readonly Vector3 HandleFrom = new Vector3(-0.6f, -0.395f, 0.08f), HandleTo = new Vector3(-0.6f, -0.395f, 0.36f);
 
@@ -30,6 +32,7 @@ namespace GoF2Remake.Vr
         Transform stickPivot, stickTop, handle;
         MeshRenderer stickGrip, handleKnob;
         Material handleMaterial, handleHeld;
+        Material handleNear;
         bool stickHeld, handleHeld2, rightWas, leftWas;
         Vector3 stickGrabHand;
         Quaternion stickGrabRotation;
@@ -41,6 +44,8 @@ namespace GoF2Remake.Vr
             handleMaterial.SetColor("_BaseColor", new Color(0.2f, 0.2f, 0.22f));
             handleHeld = new Material(frame) { name = "VR handle held" };
             handleHeld.SetColor("_BaseColor", new Color(0.85f, 0.55f, 0.15f));
+            handleNear = new Material(frame) { name = "VR handle in reach" };
+            handleNear.SetColor("_BaseColor", new Color(0.25f, 0.75f, 1f));
             var parts = new GameObject("VR stick and throttle").transform;
             parts.SetParent(transform, false);
             // The side-stick: a base on the right console, a short shaft turning about its foot, a grip on top.
@@ -102,7 +107,7 @@ namespace GoF2Remake.Vr
                 if (stickHeld)
                 {
                     var d = rightLocal - stickGrabHand;
-                    var steer = new Vector2(Mathf.Clamp(d.x / FullDeflection, -1f, 1f), Mathf.Clamp(-d.z / FullDeflection, -1f, 1f));
+                    var steer = new Vector2(Curve(d.x / FullDeflection), Curve(-d.z / FullDeflection));
                     Steer = steer;
                     var now = Quaternion.Inverse(transform.rotation) * rig.RightHand.rotation;
                     float roll = Mathf.DeltaAngle(0f, (Quaternion.Inverse(stickGrabRotation) * now).eulerAngles.z);
@@ -110,10 +115,12 @@ namespace GoF2Remake.Vr
                 }
             }
             // Not held: the ship's own steering (controllers, keys) tilts it.
-            var tilt = stickHeld && Steer.HasValue ? Steer.Value : Vector2.ClampMagnitude(ship.SteerInput, 1f);
+            // Re-centre the physical stick when released; the ship may still be steered by its other input device.
+            var tilt = stickHeld && Steer.HasValue ? Steer.Value : Vector2.zero;
             stickPivot.localRotation = Quaternion.Slerp(stickPivot.localRotation, Quaternion.Euler(-tilt.y * MaxTilt, 0f, -tilt.x * MaxTilt),
                                                         stickHeld ? 1f : Time.unscaledDeltaTime * 12f);
-            stickGrip.sharedMaterial = stickHeld ? handleHeld : handleMaterial;
+            bool stickNear = canGrab && Vector3.Distance(transform.InverseTransformPoint(rig.RightHand.position), StickBase + Vector3.up * StickLength) < GrabReach;
+            stickGrip.sharedMaterial = stickHeld ? handleHeld : stickNear ? handleNear : handleMaterial;
 
             // The speed handle.
             float t;
@@ -130,9 +137,18 @@ namespace GoF2Remake.Vr
             }
             t = ship.Model != null ? ship.Model.Throttle : 0f;
             handle.localPosition = Vector3.Lerp(HandleFrom, HandleTo, t);
-            handleKnob.sharedMaterial = handleHeld2 ? handleHeld : handleMaterial;
+            bool handleNearHand = canGrab && Vector3.Distance(transform.InverseTransformPoint(rig.LeftHand.position), handle.localPosition + Vector3.up * 0.095f) < GrabReach;
+            handleKnob.sharedMaterial = handleHeld2 ? handleHeld : handleNearHand ? handleNear : handleMaterial;
             rightWas = right;
             leftWas = left;
+        }
+
+        static float Curve(float value)
+        {
+            float sign = Mathf.Sign(value), magnitude = Mathf.Clamp01(Mathf.Abs(value));
+            if (magnitude <= GrabDeadzone) return 0f;
+            magnitude = Mathf.Pow((magnitude - GrabDeadzone) / (1f - GrabDeadzone), GrabExponent);
+            return sign * magnitude;
         }
 
         void Release(Flight.ShipController ship)
@@ -156,6 +172,7 @@ namespace GoF2Remake.Vr
         {
             if (handleMaterial != null) Destroy(handleMaterial);
             if (handleHeld != null) Destroy(handleHeld);
+            if (handleNear != null) Destroy(handleNear);
         }
     }
 }

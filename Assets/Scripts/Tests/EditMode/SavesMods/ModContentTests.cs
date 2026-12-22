@@ -145,6 +145,24 @@ namespace GoF2Remake.Tests
             Assert.AreEqual(600, swarm.maxPrice);
         }
 
+        [Test]
+        public void BrokenModInTheLoadOrderDoesNotHideModsAfterItAndReloadIsStable()
+        {
+            WriteMod("before", "before_mod", files: ("items.json", "[{ 'id': 'before', 'base': 12, 'name': 'Before' } ]"));
+            WriteMod("broken", "broken_mod", files: ("items.json", "{ 'not': 'a list' }"));
+            WriteMod("after", "after_mod", files: ("items.json", "[{ 'id': 'after', 'base': 36, 'name': 'After' } ]"));
+            ScanAndEnable("before_mod", "broken_mod", "after_mod");
+
+            var first = Database.Load();
+            Assert.IsTrue(Installed("broken_mod").Broken);
+            Assert.IsNotNull(first.Item(ModContent.ItemIndexOf("before_mod:before")));
+            Assert.IsNotNull(first.Item(ModContent.ItemIndexOf("after_mod:after")));
+            var keys = first.Items.Select(i => i.modKey).Where(k => k != null).ToArray();
+
+            var second = Database.Load();
+            CollectionAssert.AreEqual(keys, second.Items.Select(i => i.modKey).Where(k => k != null).ToArray());
+        }
+
         /// <summary>The base content's items (gof2:...), which grow as the remake adds its own.</summary>
         static int BaseItems(Database db) => db.Items.Count(i => i.modded && i.modKey != null && i.modKey.StartsWith("gof2:"));
 

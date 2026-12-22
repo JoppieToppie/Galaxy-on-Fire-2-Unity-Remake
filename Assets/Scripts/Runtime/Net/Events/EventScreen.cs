@@ -103,7 +103,11 @@ namespace GoF2Remake.Events
         }
 
         /// <summary>An event's question is waiting for this player's answer: their other input rests meanwhile.</summary>
-        bool DialogueInFront => dialogs.Count > 0 || (UiHooks.LatestDialogue != null && UiHooks.LatestDialogue.IsOpen);
+        public static bool DialogueBlocksQuestion(bool queuedConversation, bool sceneConversation, bool latestDialogue)
+            => queuedConversation || sceneConversation || latestDialogue;
+
+        bool DialogueInFront => DialogueBlocksQuestion(dialogs.Count > 0, UiHooks.ConversationInFront,
+            UiHooks.LatestDialogue != null && UiHooks.LatestDialogue.IsOpen);
 
         public static bool QuestionOpen => instance != null && ((instance.questionId != 0 && EventHost.ScreensActive && !instance.DialogueInFront) || instance.motdOpen);
 

@@ -48,6 +48,7 @@ namespace GoF2Remake.Flight
 
         const float M = 0.05f;
         const float EnterMs = 2000f, LeaveMs = 1500f, ApproachReachUnits = 1400f;
+        const float PromptRangeUnits = 16000f;
         const float CircleUnits = 4000f, CircleMs = 4000f;
         float circleMs;
         const float PassengerMs = 1500f, OreMs = 1000f;
@@ -86,6 +87,10 @@ namespace GoF2Remake.Flight
         /// at a grown structure in its own scale (divided by NpcShip.StructureScale), so fast-forward stops as far out by its size.</summary>
         public float ApproachDistanceUnits => State == Phase.Approach && Target != null && ship != null
             ? (Target.transform.TransformPoint(approachLocal) - ship.transform.position).magnitude / M / Target.StructureScale : -1f;
+
+        /// <summary>The HUD may offer DOCK only for the current object within the original station interaction range.</summary>
+        public bool InPromptRange(NpcShip target) => target != null && ship != null
+            && (target.transform.position - ship.transform.position).magnitude / M / Mathf.Max(1f, target.StructureScale) < PromptRangeUnits;
 
         public string PromptText =>
             State == Phase.Docked ? Localization.Extra("hudUndock", "UNDOCK")

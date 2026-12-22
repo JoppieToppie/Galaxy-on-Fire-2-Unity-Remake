@@ -211,6 +211,7 @@ namespace GoF2Remake.Events
                 b.seen.Add(ship.key);
                 b.stations.Add(ship.station);
                 if (!ship.flying) b.down.Add(ship.key);
+                b.named.Observe(ship.name, ship.flying, ship.killer, ship.destroyed);
             }
 
             /// <summary>This event's living spawned ships (only the enemies), the ones on their way included.</summary>

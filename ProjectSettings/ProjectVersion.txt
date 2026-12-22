@@ -1,2 +1,2 @@
-m_EditorVersion: 7000.0.0a23
-m_EditorVersionWithRevision: 7000.0.0a23 (44b2333ec962)
+m_EditorVersion: 7000.0.0b2
+m_EditorVersionWithRevision: 7000.0.0b2 (60b2a45256de)

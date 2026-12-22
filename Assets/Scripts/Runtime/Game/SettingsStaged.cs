@@ -11,7 +11,8 @@ namespace GoF2Remake.Data
     public static partial class Settings
     {
         /// <summary>Changes wait for Apply.</summary>
-        public static bool HasStaged => staged.Count > 0;
+        public static bool HasStaged => staged.Count > 0 || stagedFrameRefreshRate.HasValue;
+        static int? stagedFrameRefreshRate;
         static bool StagedNow => stagedView > 0 && appliedView == 0;
         public static void BeginStaging() => Staging = true;
         /// <summary>The options screen closed: what was not applied is dropped.</summary>
@@ -30,14 +31,15 @@ namespace GoF2Remake.Data
         }
         public static void DiscardStaged()
         {
-            if (staged.Count == 0) return;
+            if (staged.Count == 0 && !stagedFrameRefreshRate.HasValue) return;
             staged.Clear();
+            stagedFrameRefreshRate = null;
             StagedChanged?.Invoke();
         }
         /// <summary>Writes the staged changes, with one Changed.</summary>
         public static void ApplyStaged()
         {
-            if (staged.Count == 0) return;
+            if (staged.Count == 0 && !stagedFrameRefreshRate.HasValue) return;
             var values = new List<KeyValuePair<string, float>>(staged);
             staged.Clear();
             foreach (var kv in values)
@@ -46,9 +48,19 @@ namespace GoF2Remake.Data
                 if (kv.Key != "cosmeticExperienceCustom" && ExperiencePresets.Contains(true, kv.Key)) WriteQuiet("cosmeticExperienceCustom", 1f);
                 if (kv.Key != "gameplayExperienceCustom" && ExperiencePresets.Contains(false, kv.Key)) WriteQuiet("gameplayExperienceCustom", 1f);
             }
+            if (stagedFrameRefreshRate.HasValue) { PlayerPrefs.SetInt("steamFrameRefreshRate", stagedFrameRefreshRate.Value); stagedFrameRefreshRate = null; }
             PlayerPrefs.Save();
             StagedChanged?.Invoke();
             RaiseChanged();
+        }
+        public static int FrameRefreshRateIndex
+        {
+            get => stagedView > 0 && appliedView == 0 && stagedFrameRefreshRate.HasValue ? stagedFrameRefreshRate.Value : PlayerPrefs.GetInt("steamFrameRefreshRate", -1);
+            set
+            {
+                if (StagedNow) { if (value == PlayerPrefs.GetInt("steamFrameRefreshRate", -1)) stagedFrameRefreshRate = null; else stagedFrameRefreshRate = value; StagedChanged?.Invoke(); }
+                else PlayerPrefs.SetInt("steamFrameRefreshRate", value);
+            }
         }
         /// <summary>Until disposed, options are read and written as staged (nothing without an open options screen).</summary>
         public static StagedScope ViewStaged() => new StagedScope(Staging, false);

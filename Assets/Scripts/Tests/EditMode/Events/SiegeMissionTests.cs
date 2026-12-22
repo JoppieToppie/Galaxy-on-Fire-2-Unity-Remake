@@ -33,8 +33,9 @@ namespace GoF2Remake.Tests
 
         static double Probe(object run, string expression) =>
             (double)run.GetType().GetMethod("Probe", Members).Invoke(run, new object[] { expression });
-        static void Wave(object run, int wave) =>
-            run.GetType().GetMethod("SetVar", Members).Invoke(run, new object[] { "wave", (double)wave });
+        static void Set(object run, string name, int value) =>
+            run.GetType().GetMethod("SetVar", Members).Invoke(run, new object[] { name, (double)value });
+        static void Wave(object run, int wave) => Set(run, "wave", wave);
         static JObject Mission() => JObject.Parse(new BaseContentSource().ReadText("events/siege_breakers.gof2mission"));
         static JObject Waves() => ((JArray)Mission()["steps"]).OfType<JObject>().Single(s => (string)s["type"] == "repeat");
 
@@ -43,6 +44,33 @@ namespace GoF2Remake.Tests
         {
             var run = Run("set digits = 0\nrepeat 5 as wave\nset digits = digits * 10 + wave\nend\nwait 3600");
             Assert.AreEqual(12345d, Probe(run, "digits"));
+        }
+
+        [Test]
+        public void GauntletRoundsUseOneBasedLabelsRewardsAndTotal()
+        {
+            var mission = JObject.Parse(new BaseContentSource().ReadText("events/the_gauntlet.gof2mission"));
+            var repeat = ((JArray)mission["steps"]).OfType<JObject>().Single(s => (string)s["type"] == "repeat");
+            Assert.AreEqual(7, (int)repeat["count"]);
+            var steps = (JArray)repeat["steps"];
+            var reward = steps.OfType<JObject>().Single(s => (string)s["type"] == "reward");
+            var labels = new[] { (JObject)steps[0]["title"], (JObject)steps[1]["text"], (JObject)reward["title"] };
+            Assert.AreEqual("6000 * round", (string)reward["credits"]);
+            var run = Run("set cleared = 0\nrepeat 7 as round\nset cleared = round\nend\nwait 3600");
+            for (int round = 1; round <= 7; round++)
+            {
+                Set(run, "round", round);
+                foreach (var label in labels)
+                    foreach (var language in label.Properties())
+                    {
+                        var expressions = Regex.Matches((string)language.Value, @"\{([^{}]+)\}");
+                        Assert.IsNotEmpty(expressions, language.Name + ": round label has a counter");
+                        Assert.AreEqual((double)round, Probe(run, expressions[0].Groups[1].Value),
+                            language.Name + ": displayed round " + round);
+                    }
+                Assert.AreEqual(6000d * round, Probe(run, (string)reward["credits"]));
+            }
+            Assert.AreEqual(7d, Probe(run, "cleared"));
         }
 
         [Test]

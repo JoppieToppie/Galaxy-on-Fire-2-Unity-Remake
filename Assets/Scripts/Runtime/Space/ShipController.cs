@@ -47,6 +47,20 @@ namespace GoF2Remake.Flight
         /// the cursor); keys, a controller and touch steer it as the original.</summary>
         public bool ViewAimStyle => Data.FlightStyles.Current == Data.FlightStyles.ViewAim && useBuiltInInput && !tiltMode
                                      && !Data.VrFlags.Enabled;
+        public bool MouseAimStyle => Data.Settings.MouseAim && useBuiltInInput && !tiltMode && !Data.VrFlags.Enabled;
+        bool EyeAimStyle => Data.Settings.VrAimWithEyes && useBuiltInInput && !tiltMode && Data.VrFlags.Enabled
+                            && Data.VrFlags.GazeTracked;
+        public bool MouseAimActive => ViewAimActive && MouseAimStyle;
+        public Vector3 GunAimDirection => ViewAimActive ? ViewAimDirection : transform.forward;
+        public Quaternion GunAimRotation
+        {
+            get
+            {
+                var d = GunAimDirection;
+                return Vector3.Angle(transform.forward, d) <= Data.Settings.MouseAimGunConeDegrees
+                    ? Quaternion.LookRotation(d, transform.up) : transform.rotation;
+            }
+        }
         /// <summary>View aim steers this frame (the style, the mouse captured, the ship the player's to fly).</summary>
         public bool ViewAimActive { get; private set; }
         /// <summary>View aim: the world direction the mouse points (the HUD's blue circle); the ship's forward while unused.</summary>
@@ -274,7 +288,9 @@ namespace GoF2Remake.Flight
         {
             var mouse = Mouse.current;
             ViewAimActive = false;
+            if (EyeAimStyle && !steeringLocked && Data.VrFlags.GazeTracked) return ReadAimDirection(Data.VrFlags.GazeRay.direction, Camera.main);
             if (!mouseSteering || mouse == null) { MouseOffset = Vector2.zero; MouseInDeadzone = true; viewAimValid = false; return Vector2.zero; }
+            if (MouseAimStyle && !steeringLocked) return ReadMouseAim(mouse);
             if (Model.FreeFlight) return ReadVirtualStick(mouse);
             // View aim: the ship's flight, and the turret view (steering locked: the mouse moves the aim, PlayerTurret turns
             // the turret onto it), also docked at an object; not other computer control, nor the other locks (the Liberator,
@@ -349,6 +365,33 @@ namespace GoF2Remake.Flight
             float x = ViewAim.Axis(off.x, Model.TopTurnDegPerMs(false), Model.TurnRampDegPerMs2(false));
             float y = ViewAim.Axis(off.y, Model.TopTurnDegPerMs(true), Model.TurnRampDegPerMs2(true));
             return new Vector2(x, y);
+        }
+
+        Vector2 ReadMouseAim(Mouse mouse)
+        {
+            MouseOffset = Vector2.zero;
+            MouseInDeadzone = true;
+            if (!viewAimValid || (autopilotTarget != null && !steeringLocked)) ResetViewAim();
+            if (autopilotTarget != null && !steeringLocked) return Vector2.zero;
+            ViewAimActive = true;
+            var cam = Camera.main;
+            var basis = cam != null ? cam.transform : transform;
+            float degPerPx = (cam != null ? cam.fieldOfView : 60f) / Mathf.Max(1f, Screen.height);
+            ViewAimDirection = ViewAim.Move(ViewAimDirection, Data.Settings.MouseMove(mouse.delta.ReadValue()), degPerPx,
+                                             basis.up, basis.right, transform.forward, 180f);
+            return ReadAimDirection(ViewAimDirection, cam);
+        }
+
+        Vector2 ReadAimDirection(Vector3 direction, Camera cam)
+        {
+            ViewAimDirection = direction.sqrMagnitude > 1e-6f ? direction.normalized : transform.forward;
+            ViewAimActive = true;
+            var to = ViewAimPoint(cam, ChaseCamera.AimOrigin(transform)) - ChaseCamera.AimOrigin(transform);
+            var aimPoint = to.sqrMagnitude > 1e-6f ? to.normalized : ViewAimDirection;
+            if (Model.FreeFlight) return Model.AimInputForDirection(transform.rotation, aimPoint);
+            var off = ViewAim.Offset(transform.rotation, aimPoint);
+            return new Vector2(ViewAim.Axis(off.x, Model.TopTurnDegPerMs(false), Model.TurnRampDegPerMs2(false)),
+                               ViewAim.Axis(off.y, Model.TopTurnDegPerMs(true), Model.TurnRampDegPerMs2(true)));
         }
 
         Target selfTarget;
@@ -565,7 +608,8 @@ namespace GoF2Remake.Flight
                 // Original: yaw positive = left. Unity yaw positive = right, so negate.
                 transform.Rotate(r.pitchDeg, -r.yawDeg, r.rollDeg, Space.Self);
                 // Remake: manual roll (keys 1 / 3, the touch Level button slid sideways); rolling ends an auto-level.
-                float roll = inputLocked || steeringLocked || halted ? 0f : Mathf.Clamp((useBuiltInInput ? GameControls.Roll.ReadValue<float>() : 0f) + touchRoll, -1f, 1f);
+                float roll = inputLocked || steeringLocked || halted ? 0f : Mathf.Clamp((useBuiltInInput ? GameControls.Roll.ReadValue<float>() : 0f) + touchRoll
+                    + Data.VrFlags.FlightRoll, -1f, 1f);
                 if (Mathf.Abs(roll) > 0.01f)
                 {
                     Model.StopLeveling();

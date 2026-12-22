@@ -489,6 +489,7 @@ namespace GoF2Remake.UI
                 if (before != d.getIndex()) confirm.Add((row, before));
             }
             Settings.ApplyStaged();
+            Vr.SteamFrameRuntime.ApplyRefreshRate();
             foreach (var (row, before) in confirm) SettingsConfirm.Changed(row, before);
         }
 
@@ -540,6 +541,16 @@ namespace GoF2Remake.UI
             ["gyroSensitivity"] = ("gyroSensitivityHelp", "How strongly tilting the controller turns the ship."),
             ["mouseSteering"] = ("mouseSteeringHelp", "The mouse steers the ship. Off: the cursor clicks the on-screen buttons. M or the middle mouse button switches it in flight."),
             ["vrGrabControls"] = ("vrGrabControlsHelp", "Grab the cockpit's stick and throttle with the controllers' grips. Off: the controllers work like a gamepad."),
+            ["vrStickDeadzone"] = ("vrStickDeadzoneHelp", "A small centre zone stops an unsteady thumbstick from turning the ship."),
+            ["vrStickExponent"] = ("vrStickExponentHelp", "Higher values soften small movements while keeping full deflection at the edge."),
+            ["vrStickSeparateYawRoll"] = ("vrStickSeparateYawRollHelp", "Left stick steers yaw and pitch; right stick left and right rolls the ship."),
+            ["vrCockpitHorizon"] = ("vrCockpitHorizonHelp", "Shows a level line fixed to the cockpit for a steadier reference while turning."),
+            ["vrAimReticle"] = ("vrAimReticleHelp", "Keeps a reticle on the ship's forward axis and shows lock, scanner and travel status beside it."),
+            ["vrPointWith"] = ("vrPointWithHelp", "Eyes move the panel pointer; the controller trigger or A button clicks. Eye data stays on this machine."),
+            ["vrDwellTime"] = ("vrDwellTimeHelp", "How long to look at a control before Eyes + dwell clicks it. Eye data stays on this machine."),
+            ["vrTargetWithEyes"] = ("vrTargetWithEyesHelp", "Select target picks the ship nearest your gaze within 4°. With no gaze or no ship there, the usual choice is used. Eye data stays on this machine."),
+            ["vrAimWithEyes"] = ("vrAimWithEyesHelp", "Converges the guns on your gaze point within the same 4° cone as mouse aim. Missiles are unchanged; eye data stays on this machine."),
+            ["vrFoveation"] = ("vrFoveationHelp", "Reduces the game's own VR rendering cost where the runtime supports it. SteamVR's Frame streaming foveation is separate. Eye data stays on this machine."),
             ["deadzone"] = ("deadzoneHelp", "How far a controller stick moves before it counts, so a worn stick doesn't drift."),
             ["launchCamera"] = ("launchCameraHelp", "A camera watches your ship fly past as you launch or arrive. Off: straight to the chase camera."),
             ["hangarFlights"] = ("hangarFlightsHelp", "Your ship flies into the hangar when you dock and out when you launch, and other ships come and go."),

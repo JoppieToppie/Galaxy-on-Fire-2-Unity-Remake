@@ -39,6 +39,9 @@ namespace GoF2Remake.Vr
         /// <summary>What was asked for: 0 off, 1 a headset, 2 the simulation.</summary>
         static int Requested()
         {
+#if GOF2_STEAM_FRAME_VR
+            return 1;
+#else
             if (Flag("-vrsim")) return 2;
             if (Flag("-vr")) return 1;
 #if UNITY_EDITOR
@@ -48,6 +51,7 @@ namespace GoF2Remake.Vr
             return PlayerPrefs.GetInt("debug_vr", 0);
 #else
             return 0;
+#endif
 #endif
         }
 
@@ -63,6 +67,9 @@ namespace GoF2Remake.Vr
             }
             Enabled = true;
             Simulated = want == 2;
+#if GOF2_STEAM_FRAME_VR
+            SteamFrameRuntime.ApplyRefreshRate();
+#endif
             Debug.Log(Simulated ? "VrMode: the VR layout, simulated on the desktop (-vrsim)." : "VrMode: OpenXR started.");
             SceneManager.sceneLoaded -= OnSceneLoaded;
             SceneManager.sceneLoaded += OnSceneLoaded;

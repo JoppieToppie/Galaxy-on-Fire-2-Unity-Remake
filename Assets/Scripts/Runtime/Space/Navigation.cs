@@ -335,7 +335,9 @@ namespace GoF2Remake.Flight
         /// candidate (+8, and local_f8 in the candidate test), a crate on the tractor beam (+0x1c) or the autopilot; a
         /// landmark or planet that is only a candidate (+0x28 / +0x18) doesn't stop it (both rings fill).</summary>
         /// The remake's lockable route waypoint blocks nothing (the original can't lock it, #28).</summary>
-        public bool BlocksAsteroidLock => (Locked != null && Locked.kind != Kind.Waypoint) || Autopilot || Jumping || ShipLockActive;
+        public bool BlocksAsteroidLock => (!GoF2Remake.Data.Story.AllowsManualAsteroidTargeting && Locked != null && Locked.kind != Kind.Waypoint)
+                                          || Autopilot || Jumping
+                                          || (!GoF2Remake.Data.Story.AllowsManualAsteroidTargeting && ShipLockActive);
         /// <summary>A landmark (station, jumpgate, docking target) is locked: Radar+0x24, which stops the ship lock's timer
         /// (Radar::draw 0x1558ae); a planet lock (+0x14) doesn't, nor the remake's waypoint (the junk of a Junk removal lies
         /// around it: its lock wiped every junk candidate, #28).</summary>
@@ -345,6 +347,9 @@ namespace GoF2Remake.Flight
         /// <summary>Modified: the ship locked by the scanner when it is one to dock at now (NpcShip.ShipMarker, OffersDocking):
         /// the action docks there, as a docking target lock does.</summary>
         public NpcShip ShipLockDocking => ShipLocked != null && ShipLocked.TryGetComponent<NpcShip>(out var s) && s.ShipMarker && s.OffersDocking && !s.Inactive ? s : null;
+        /// <summary>CombatRadar clears its ship lock when Mining selects an asteroid. This prevents the scanner's old
+        /// station lock from being republished after the player has chosen ore.</summary>
+        [NonSerialized] public Action ClearShipLock;
         /// <summary>CombatRadar's ship lock this frame, null = none (StillLockUnits).</summary>
         [NonSerialized] public Transform ShipLocked;
         /// <summary>Radar+0x54: hostile ships around (Traffic): no fast-forward.</summary>
@@ -358,9 +363,9 @@ namespace GoF2Remake.Flight
         public string PromptText =>
             Jumping ? null
             : Autopilot ? Localization.Extra("hudAutopilotOff", "AUTOPILOT OFF")
-            : Locked == null ? (ShipLockDocking != null ? Localization.Extra("hudDock", "DOCK") : null)
+            : Locked == null ? (ShipLockDocking != null && DockPromptVisible(ShipLockDocking) ? Localization.Extra("hudDock", "DOCK") : null)
             : Locked.kind == Kind.Planet ? Localization.Extra("hudJump", "JUMP")
-            : Locked.kind == Kind.DockingTarget ? Localization.Extra("hudDock", "DOCK")
+            : Locked.kind == Kind.DockingTarget ? (DockPromptVisible(Locked.dockingShip) ? Localization.Extra("hudDock", "DOCK") : null)
             : layout != null && layout.alienOrbit ? null   // MGame::OnTouchBegin: no autopilot to the Void station
             : Localization.Extra("hudAutopilot", "AUTOPILOT");
 
@@ -377,6 +382,27 @@ namespace GoF2Remake.Flight
         bool wasLocked, fastForwardHeld;
         float jumpMs, gateRadiusUnits = OrbitLayout.GateRadius;
         Target jumpTarget;
+
+        /// <summary>Set by SpaceLevel for object-docking targets. A null callback keeps the normal lock behavior for
+        /// lightweight tests and non-scene users.</summary>
+        [NonSerialized] public Func<NpcShip, bool> DockPromptInRange;
+
+        bool DockPromptVisible(NpcShip station) => TargetLockRules.DockPromptVisible(
+            station != null && (ShipLockDocking == station || Locked != null && Locked.dockingShip == station),
+            DockPromptInRange == null || DockPromptInRange(station));
+
+        /// <summary>Mining has explicit ownership of asteroid selection during story ore missions. Drop every competing
+        /// lock at once; otherwise the next HUD frame can still show DOCK or AUTOPILOT.</summary>
+        public void PreferAsteroidTarget()
+        {
+            if (!GoF2Remake.Data.Story.AllowsManualAsteroidTargeting) return;
+            Locked = Candidate = null;
+            LockTimer = 0f;
+            wasLocked = false;
+            ShipLockActive = false;
+            ShipLocked = null;
+            ClearShipLock?.Invoke();
+        }
 
         public void Setup(Database database, OrbitLayout layout, Backdrop backdrop, ShipController controller,
                           Mining miningSystem, ChaseCamera chaseCamera, WeaponSystem weaponSystem)
@@ -766,6 +792,14 @@ namespace GoF2Remake.Flight
             UpdateRoute();
             UpdateDockingTargets();
             if (Docking != null && Docking.Busy) { Candidate = Locked = null; LockTimer = 0f; wasLocked = false; return; }
+            // Once the ore lock has a candidate, the story's waypoint or plant must not win the next navigation frame.
+            // Mining calls PreferAsteroidTarget as it acquires the candidate; this guard covers either script update order.
+            if (GoF2Remake.Data.Story.AllowsManualAsteroidTargeting && mining != null
+                && (mining.Candidate != null || mining.Locked != null))
+            {
+                PreferAsteroidTarget();
+                return;
+            }
             if (wormholeTarget != null) wormholeTarget.hidden = !wormhole.Visible;
             if (eventWormholeTarget != null) eventWormholeTarget.hidden = eventWormhole == null || !eventWormhole.Visible;
             UpdateStationShown();

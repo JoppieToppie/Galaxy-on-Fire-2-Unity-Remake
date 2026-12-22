@@ -3131,7 +3131,8 @@ ship: `player 0 0 20000` is far ahead of it), `ship <name> [x y z]`. A place rel
 the order arrives (a route doesn't move along with them); Follow and Attack keep after their ship.
 
 To wait for a ship, two values work in **Wait Until** / **If** (an **Expression** node): `alive(Blue Wing)` (how many of
-them still fly) and `distance(Blue Wing, 0, 0, 30000)` (game units from the nearest of them to that point, -1 when none);
+them still fly), `killed(Blue Wing)` (how many of them the players destroyed: a ship an NPC killed is no longer alive
+but not the players' kill, so pay a bounty on this) and `distance(Blue Wing, 0, 0, 30000)` (game units from the nearest of them to that point, -1 when none);
 `distance(player, 0, 0, 30000)` is the same for the event's players alive in space, so a graph can ask a player to stay near
 a point (an **Every** that counts the seconds while it is 2000 or less: a scan).
 A ship that docked, jumped out, vanished or fled is gone but nobody's kill, and an event's ships never come back by

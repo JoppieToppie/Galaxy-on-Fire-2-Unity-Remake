@@ -244,6 +244,7 @@ namespace GoF2Remake.UI
                 voiceSource.spatialBlend = 0f;
             }
             storyDialogue = new DialogueView(root, voiceSource) { ButtonSound = push => Play(push ? buttonPush : buttonRelease) };
+            UiHooks.ConversationInFrontProvider = () => lounge?.ChatOpen == true || storyDialogue?.IsOpen == true;
             storyDialogue.PageShown = id => { if (id == 1833) StartVoidAlarm(); };
             Bind("menuButton", OpenSystemMenu);
             // Rework (docs/UI-DESIGN.md "Button prompts"): the shop's controls are the visible hint row under the window again

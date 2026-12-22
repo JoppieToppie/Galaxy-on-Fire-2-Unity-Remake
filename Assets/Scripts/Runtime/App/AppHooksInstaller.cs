@@ -44,6 +44,7 @@ namespace GoF2Remake
                 return menu != null && menu.TryModTutorial(title, text);
             };
             UiHooks.LatestDialogueProvider = () => DialogueView.Latest;
+            UiHooks.ConversationInFrontProvider = () => DialogueView.Latest?.IsOpen == true;
             UiHooks.FlightMessage = text =>
             {
                 var hud = Object.FindAnyObjectByType<FlightHud>();

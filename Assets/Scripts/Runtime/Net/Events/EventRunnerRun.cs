@@ -98,6 +98,34 @@ namespace GoF2Remake.Events
 
             public bool HasAsk(int id) => asks.ContainsKey(id);
 
+            internal void ObserveNamed(EventHost.Ship ship)
+            {
+                if (batches.TryGetValue(ship.tag, out var batch)) batch.named.Observe(ship.name, ship.flying, ship.killer, ship.destroyed);
+            }
+
+            internal double NamedTargetAlive(string name)
+            {
+                int alive = 0; bool seen = false;
+                foreach (var batch in batches.Values)
+                {
+                    int batchAlive = batch.named.MatchingAlive(name);
+                    if (batchAlive > 0) { alive += batchAlive; seen = true; }
+                    else if (batch.named.SeenMatching(name)) seen = true;
+                }
+                if (seen) return alive;
+                // A target that has not appeared yet is still live. An orbit handover, cinematic, or delayed spawn
+                // must not pay its bounty.
+                return 1;
+            }
+
+            /// <summary>killed(): the targets 'name' names (numbered members too) that the players destroyed, in every batch.</summary>
+            internal double NamedTargetKilled(string name)
+            {
+                int killed = 0;
+                foreach (var batch in batches.Values) killed += batch.named.MatchingPlayerDestroyed(name);
+                return killed;
+            }
+
             /// <summary>Ends the run: its scoreboard, music, respawn points, travel restrictions, waypoint and free for all go
             /// for its players; its questions close.</summary>
             public void End(bool switching = false)

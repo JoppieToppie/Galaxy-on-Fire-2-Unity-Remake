@@ -94,7 +94,13 @@ namespace GoF2Remake.Modding
                         db.Items.Add(item);
                         d.applied = true;
                     }
-                    catch (ModJsonException e) { Report(mod, e.Message); }
+                    catch (Exception e)
+                    {
+                        // Content is isolated by entry: a malformed item must not unwind the
+                        // database merge and hide every mod after it in the load order.
+                        Report(mod, $"{d.where}: stopped after an error, earlier fields were kept: {e.Message}");
+                        if (!(e is ModJsonException)) Debug.LogWarning($"Mods: {mod.Id}: {d.where}: {e.Message}");
+                    }
                 }
             foreach (var kv in deedAt)
                 if (db.Item(kv.Key) == null) db.Items.Add(Deed(kv.Key, kv.Value));
@@ -250,7 +256,11 @@ namespace GoF2Remake.Modding
                         ApplySubsystems(db, mod, d, index);
                         ApplyIntegrated(db, mod, d, index);
                     }
-                    catch (ModJsonException e) { Report(mod, e.Message); }
+                    catch (Exception e)
+                    {
+                        Report(mod, $"{d.where}: skipped after an error: {e.Message}");
+                        if (!(e is ModJsonException)) Debug.LogWarning($"Mods: {mod.Id}: {d.where}: {e.Message}");
+                    }
                 }
             foreach (var kv in placeholderShips)
                 if (db.Ship(kv.Key) == null) db.Ships.Add(PlaceholderShip(kv.Key));

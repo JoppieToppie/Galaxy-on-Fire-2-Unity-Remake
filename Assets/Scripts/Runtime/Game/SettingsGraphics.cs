@@ -10,6 +10,8 @@ namespace GoF2Remake.Data
 {
     public static partial class Settings
     {
+        public static bool FoldAwareLayout { get => GetBool("foldAwareLayout", !Application.isMobilePlatform || IosDefaults); set => SetBool("foldAwareLayout", value); }
+        public static bool AdaptToHeat { get => GetBool("adaptToHeat", IosDefaults); set => SetBool("adaptToHeat", value); }
         public static DisplayMode DisplayMode
         {
             get => (DisplayMode)Mathf.Clamp(Mathf.RoundToInt(Get("displayMode", 0f)), 0, (int)DisplayMode.Windowed);
@@ -277,8 +279,20 @@ namespace GoF2Remake.Data
         public static bool IosDefaults => iosDefaultsOverride ?? Application.platform == RuntimePlatform.IPhonePlayer;
         public static void OverrideIosDefaults(bool? ios) { iosDefaultsOverride = ios; cache.Clear(); }
         /// <summary>A preset option's default: the Low preset's value on Android, Medium's on iOS, else 'other'.</summary>
-        static float Default(string key, float other) =>
-            AndroidDefaults ? PresetValue(PresetLow, key) : IosDefaults ? PresetValue(PresetMedium, key) : other;
+        static float Default(string key, float other)
+        {
+#if GOF2_STEAM_FRAME_VR
+            // The Steam Frame build: Android's Low preset (FSR 1 included), but at FrameRenderScale and with MSAA 4x (in VR the
+            // post anti-aliasing alone shimmers differently in each eye). Defaults only: the Graphics options change them.
+            if (key == "renderScale") return FrameRenderScale;
+            if (key == "msaa") return FrameMsaa;
+            if (key == "textureQuality") return 1f;
+#endif
+            return AndroidDefaults ? PresetValue(PresetLow, key) : IosDefaults ? PresetValue(PresetMedium, key) : other;
+        }
+        /// <summary>The Steam Frame build's default render scale (FSR 1 upscales it) and MSAA (SteamFrameRuntime).</summary>
+        public const float FrameRenderScale = 0.82f;
+        public const int FrameMsaa = 4;
         /// <summary>The chase camera's vertical field of view in degrees (at 16:9; the original's is OriginalFov).</summary>
         public static float FieldOfView { get => Get("fov", OriginalFov); set => Set("fov", Mathf.Clamp(value, 55f, 95f)); }
         /// <summary>Camera shake and rumble strength, 0..1 (hits, collisions, explosions, cutscenes): 1 = the original's (the

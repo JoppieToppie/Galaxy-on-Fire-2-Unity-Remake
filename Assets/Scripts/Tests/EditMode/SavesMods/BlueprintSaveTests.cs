@@ -7,6 +7,7 @@
 using System.IO;
 using System.Text.RegularExpressions;
 using GoF2Remake.Data;
+using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 
 namespace GoF2Remake.Tests
@@ -113,6 +114,35 @@ namespace GoF2Remake.Tests
             DataUiTestKit.ClearSettingsCache();
             Assert.IsTrue(SaveGame.Load(5));
             Assert.IsTrue(Session.StackKaamoUpgrades);
+            Assert.AreEqual(Settings.KaamoVipCard, Settings.KaamoVipMode);
+        }
+
+        [Test]
+        public void OldFormatSlotKeepsAutocompleteAndKaamoVipWhenProfileRulesChanged()
+        {
+            using var prefs = new DataUiTestKit.PrefsSnapshot();
+            Session.GameRules = SavedGameRules.BlueprintAutocomplete;
+            Session.KaamoState = 3;
+            Session.KaamoVip = true;
+            Settings.KaamoVipMode = Settings.KaamoVipCard;
+            Assert.IsTrue(SaveGame.Save(5));
+
+            var path = SaveGame.SlotPath(5);
+            var json = JObject.Parse(File.ReadAllText(path));
+            json.Remove("savedGameRules");
+            json.Remove("gameRules");
+            json.Remove("stackKaamoUpgrades");
+            json.Remove("kaamoUpgradeLimit");
+            json.Remove("kaamoVipRule");
+            File.WriteAllText(path, json.ToString());
+
+            UnityEngine.PlayerPrefs.SetFloat(DataUiTestKit.SettingsPrefix + "blueprintAutocomplete", 0);
+            UnityEngine.PlayerPrefs.SetFloat(DataUiTestKit.SettingsPrefix + "kaamoVip", Settings.KaamoVipOff);
+            DataUiTestKit.ClearSettingsCache();
+            Session.ResetNewGame();
+            Assert.IsTrue(SaveGame.Load(5));
+            Assert.IsTrue(Session.GameRules.HasAny(SavedGameRules.BlueprintAutocomplete));
+            Assert.IsTrue(Session.KaamoVip);
             Assert.AreEqual(Settings.KaamoVipCard, Settings.KaamoVipMode);
         }
 

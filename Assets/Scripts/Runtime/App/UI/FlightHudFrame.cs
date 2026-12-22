@@ -119,16 +119,45 @@ namespace GoF2Remake.UI
             {
                 viewAimRing = new VisualElement { pickingMode = PickingMode.Ignore };
                 viewAimRing.AddToClassList("view-aim");
+                viewAimRing.AddToClassList("mouse-aim-reticle");
                 var inner = new VisualElement { pickingMode = PickingMode.Ignore };
                 inner.AddToClassList("view-aim__inner");
                 viewAimRing.Add(inner);
                 crosshair.parent.Insert(crosshair.parent.IndexOf(crosshair), viewAimRing);
             }
             if (viewAimRing == null) return;
-            bool on = ship != null && ship.ViewAimActive && (nav == null || !nav.Autopilot) && viewAimRing.panel != null;
+            bool on = ship != null && ship.ViewAimActive && (ship.MouseAimActive || ship.ViewAimStyle)
+                && (nav == null || !nav.Autopilot) && viewAimRing.panel != null;
             viewAimRing.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
+            viewAimRing.EnableInClassList("reticle-high-contrast", Settings.ReticleHighContrast);
+            // Reticle colour: the stylesheet's (and its high-contrast class's) for the default, else the picked one.
+            var ringColor = Settings.ReticleColor == 0 ? new StyleColor(StyleKeyword.Null)
+                : new StyleColor(Vr.VrAimReticle.ReticleColor(Settings.ReticleColor, Settings.ReticleHighContrast));
+            viewAimRing.style.borderTopColor = ringColor; viewAimRing.style.borderBottomColor = ringColor;
+            viewAimRing.style.borderLeftColor = ringColor; viewAimRing.style.borderRightColor = ringColor;
+            var innerRing = viewAimRing.Q<VisualElement>(className: "view-aim__inner");
+            if (innerRing != null)
+            {
+                var c = Vr.VrAimReticle.ReticleColor(Settings.ReticleColor, Settings.ReticleHighContrast);
+                innerRing.style.backgroundColor = Settings.ReticleColor == 0 ? new StyleColor(StyleKeyword.Null) : new StyleColor(new Color(c.r, c.g, c.b, 0.35f));
+            }
+            float scale = Settings.ReticleSizePercent * 0.01f;
+            viewAimRing.style.width = 96f * scale;
+            viewAimRing.style.height = 96f * scale;
+            viewAimRing.style.marginLeft = -48f * scale;
+            viewAimRing.style.marginTop = -48f * scale;
             if (!on) return;
-            var p = RuntimePanelUtils.ScreenToPanel(viewAimRing.panel, new Vector2(Screen.width * 0.5f, Screen.height * 0.5f));
+            // The middle of the screen, where the camera looks along the aim; ES2's free-flight camera follows the ship's
+            // nose instead (ChaseCamera.Es2Mode), so there the aim direction is projected (CodeRabbit, PR 31).
+            var cam = Camera.main;
+            var chase = cam != null ? cam.GetComponent<ChaseCamera>() : null;
+            var screenPoint = new Vector3(Screen.width * 0.5f, Screen.height * 0.5f, 1f);
+            if (chase != null && chase.Es2Mode)
+            {
+                var aimed = cam.WorldToScreenPoint(ship.transform.position + ship.ViewAimDirection * 100f);
+                if (aimed.z > 0f) screenPoint = aimed;
+            }
+            var p = RuntimePanelUtils.ScreenToPanel(viewAimRing.panel, new Vector2(screenPoint.x, screenPoint.y));
             var parent = viewAimRing.parent.worldBound;
             viewAimRing.style.left = p.x - parent.x;   // unchanged values cost no layout
             viewAimRing.style.top = p.y - parent.y;

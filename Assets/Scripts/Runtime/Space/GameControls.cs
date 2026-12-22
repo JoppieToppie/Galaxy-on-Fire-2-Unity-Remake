@@ -187,7 +187,7 @@ namespace GoF2Remake.Flight
             ThrottleLever.expectedControlType = "Axis";
             {
                 var row = new ControlRow { id = "throttleLever", label = () => X("ctlThrottleLever", "Throttle lever (axis)"), action = ThrottleLever, padType = "Axis" };
-                row.slots[2] = new[] { Add(ThrottleLever, null, PadGroup) };
+                row.slots[2] = new[] { Add(ThrottleLever, "<Joystick>/throttle", PadGroup) };
                 rows.Add(row);
             }
             // All stock gamepad buttons are in use. Actions offers subsystem selection without a direct binding.
@@ -196,6 +196,7 @@ namespace GoF2Remake.Flight
             // trigger out of the box (the only controls every joystick has; the Input System's stick deadzone, Options
             // "Stick deadzone", applies). Not in a slot, so not rebindable; the controller column takes joystick controls too.
             Steer.AddBinding("<Joystick>/stick", groups: PadGroup);
+            Roll.AddBinding("<Joystick>/twist", groups: PadGroup);
             FirePrimary.AddBinding("<Joystick>/trigger", groups: PadGroup);
             ShieldInjector = Button("shieldInjector", () => X("ctlShieldInjector", "Activate Phoenix SIS"), "<Keyboard>/z", null, null);
 

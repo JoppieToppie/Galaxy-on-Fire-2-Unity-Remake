@@ -32,7 +32,7 @@
   <a href="https://github.com/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake/releases/latest"><img alt="नवीनतम रिलीज़" src="https://img.shields.io/github/v/release/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake?label=release"></a>
   <a href="https://github.com/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake/releases"><img alt="डाउनलोड" src="https://img.shields.io/github/downloads/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake/total"></a>
   <img alt="प्लेटफ़ॉर्म" src="https://img.shields.io/badge/platforms-Windows%20%7C%20Linux%20%7C%20Android%20%7C%20UWP-blue">
-  <img alt="Unity" src="https://img.shields.io/badge/Unity-7000.0.0a12-black?logo=unity">
+  <img alt="Unity" src="https://img.shields.io/badge/Unity-7000.0.0b2-black?logo=unity">
   <a href="../../LICENSE.md"><img alt="लाइसेंस" src="https://img.shields.io/badge/license-Apache%202.0-green"></a>
   <br>
   <a href="https://github.com/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake/stargazers"><img alt="स्टार" src="https://img.shields.io/github/stars/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake?style=flat&logo=github"></a>
@@ -307,7 +307,7 @@ Windows बिल्ड को `-vr` के साथ शुरू करें 
 
 ### ज़रूरतें
 
-- **Unity 7000.0.0a12** (एक अल्फ़ा, Unity Hub से इंस्टॉल करें)। जिन प्लेटफ़ॉर्म के लिए आप बिल्ड बनाते हैं उनके बिल्ड सपोर्ट मॉड्यूल जोड़ें:
+- **Unity 7000.0.0b2** (एक बीटा, Unity Hub से इंस्टॉल करें)। जिन प्लेटफ़ॉर्म के लिए आप बिल्ड बनाते हैं उनके बिल्ड सपोर्ट मॉड्यूल जोड़ें:
   *Windows Build Support (IL2CPP)*, *Linux Build Support (IL2CPP)*, *Android Build Support*, और सर्वर बिल्ड के लिए *Dedicated
   Server* मॉड्यूल।
 - **Git** और **[Git LFS](https://git-lfs.com)**। मॉडल, टेक्सचर और आवाज़ें LFS में लगभग 2.1 GB हैं, जो प्रोजेक्ट के अपने LFS सर्वर से
@@ -325,7 +325,7 @@ git lfs install
 git clone https://github.com/JoppieToppie/Galaxy-on-Fire-2-Unity-Remake.git
 ```
 
-1. क्लोन किए गए फ़ोल्डर को Unity 7000.0.0a12 के साथ Unity Hub में खोलें (*Add > Add project from disk*)। पहला इम्पोर्ट
+1. क्लोन किए गए फ़ोल्डर को Unity 7000.0.0b2 के साथ Unity Hub में खोलें (*Add > Add project from disk*)। पहला इम्पोर्ट
    कुछ समय लेता है।
 2. `Assets/Scenes/Splash.unity` खोलें (लोगो छोड़ने के लिए `MainMenu.unity`) और **Play** दबाएँ।
 

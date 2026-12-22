@@ -85,6 +85,10 @@ namespace GoF2Remake.UI
                 var mouseSteering = Toggle("mouseSteering", OptionPage.Controls, () => X("mouseSteering", "Mouse steering"), () => Settings.MouseSteering, v => Settings.MouseSteering = v);
                 mouseSteering.visible = hasMouse;
                 list.Add(mouseSteering);
+                var mouseAim = Toggle("mouseAim", OptionPage.Controls, () => X("mouseAim", "Mouse aim"), () => Settings.MouseAim, v => Settings.MouseAim = v);
+                mouseAim.description = () => X("mouseAimHelp", "The reticle follows the mouse and the ship turns toward it. Off: the mouse is a virtual joystick.");
+                mouseAim.visible = hasMouse;
+                list.Add(mouseAim);
                 // Remake: a dead zone around the centre, so a mouse near the middle leaves the ship flying straight.
                 var mouseDeadzone = Slider("mouseDeadzone", OptionPage.Controls, () => X("mouseDeadzone", "Mouse steering dead zone"), 0f, 0.3f,
                     () => Settings.MouseDeadzone, v => Settings.MouseDeadzone = v, Percent);
@@ -99,6 +103,20 @@ namespace GoF2Remake.UI
                 mouseSensitivity.description = () => X("mouseSensitivityHelp", "How far the mouse moves the crosshair: steering, the mining drill and free look.");
                 mouseSensitivity.visible = hasMouse;
                 list.Add(mouseSensitivity);
+                var reticleSize = Choice("reticleSize", OptionPage.Controls, () => X("reticleSize", "Reticle size"), true,
+                    () => new[] { "100 %", "150 %", "200 %" }, () => Settings.ReticleSizePercent == 100 ? 0 : Settings.ReticleSizePercent == 150 ? 1 : 2,
+                    i => Settings.ReticleSizePercent = new[] { 100, 150, 200 }[Mathf.Clamp(i, 0, 2)]);
+                reticleSize.description = () => X("reticleSizeHelp", "Sizes the flight and VR reticles.");
+                list.Add(reticleSize);
+                var reticleContrast = Toggle("reticleHighContrast", OptionPage.Controls, () => X("reticleHighContrast", "High-contrast reticle"),
+                    () => Settings.ReticleHighContrast, v => Settings.ReticleHighContrast = v);
+                reticleContrast.description = () => X("reticleHighContrastHelp", "Uses a thick outline and bright fill for clearer aiming.");
+                list.Add(reticleContrast);
+                var reticleColor = Choice("reticleColor", OptionPage.Controls, () => X("reticleColor", "Reticle colour"), false,
+                    () => new[] { X("reticleColorBlue", "Blue"), X("reticleColorWhite", "White"), X("reticleColorYellow", "Yellow"), X("reticleColorCyan", "Cyan"), X("reticleColorGreen", "Green"), X("reticleColorRed", "Red") },
+                    () => Settings.ReticleColor, i => Settings.ReticleColor = i);
+                reticleColor.description = () => X("reticleColorHelp", "Chooses the colour of the flight and VR reticles.");
+                list.Add(reticleColor);
             }
             // Remake (#61): the original's Configure screen (Options > Controls, 494 / 495) moved the touch controls' left
             // group and right cluster up and down; here as two sliders, shown when the touch controls are in use.
@@ -130,6 +148,58 @@ namespace GoF2Remake.UI
                 () => Settings.VrGrabControls, v => Settings.VrGrabControls = v);
             vrGrab.visible = () => Vr.VrMode.Enabled;
             list.Add(vrGrab);
+            var vrDeadzone = Slider("vrStickDeadzone", OptionPage.Controls, () => X("vrStickDeadzone", "VR stick dead zone"), 0f, 0.35f,
+                () => Settings.VrStickDeadzone, v => Settings.VrStickDeadzone = v, Percent);
+            vrDeadzone.description = () => X("vrStickDeadzoneHelp", "A small centre zone stops an unsteady thumbstick from turning the ship.");
+            vrDeadzone.visible = () => Vr.VrMode.Enabled;
+            list.Add(vrDeadzone);
+            var vrCurve = Slider("vrStickExponent", OptionPage.Controls, () => X("vrStickExponent", "VR stick response curve"), 0.5f, 2.5f,
+                () => Settings.VrStickExponent, v => Settings.VrStickExponent = v, v => v.ToString("0.00"));
+            vrCurve.description = () => X("vrStickExponentHelp", "Higher values soften small movements while keeping full deflection at the edge.");
+            vrCurve.visible = () => Vr.VrMode.Enabled;
+            list.Add(vrCurve);
+            var vrRoll = Toggle("vrStickSeparateYawRoll", OptionPage.Controls, () => X("vrStickSeparateYawRoll", "VR stick: separate yaw and roll"),
+                () => Settings.VrStickSeparateYawRoll, v => Settings.VrStickSeparateYawRoll = v);
+            vrRoll.description = () => X("vrStickSeparateYawRollHelp", "Left stick steers yaw and pitch; right stick left and right rolls the ship.");
+            vrRoll.visible = () => Vr.VrMode.Enabled;
+            list.Add(vrRoll);
+            var vrHorizon = Toggle("vrCockpitHorizon", OptionPage.Controls, () => X("vrCockpitHorizon", "VR cockpit-fixed horizon line"),
+                () => Settings.VrCockpitHorizon, v => Settings.VrCockpitHorizon = v);
+            vrHorizon.description = () => X("vrCockpitHorizonHelp", "Shows a level line fixed to the cockpit for a steadier reference while turning.");
+            vrHorizon.visible = () => Vr.VrMode.Enabled;
+            list.Add(vrHorizon);
+            var vrReticle = Toggle("vrAimReticle", OptionPage.Controls, () => X("vrAimReticle", "VR ship-fixed aim reticle"),
+                () => Settings.VrAimReticle, v => Settings.VrAimReticle = v);
+            vrReticle.description = () => X("vrAimReticleHelp", "Keeps a reticle on the ship's forward axis and shows lock, scanner and travel status beside it.");
+            vrReticle.visible = () => Vr.VrMode.Enabled;
+            list.Add(vrReticle);
+            Func<bool> gazeAvailable = () => Vr.VrMode.Headset && Vr.VrEyeGaze.Current != null && Vr.VrEyeGaze.Current.IsTracked;
+            list.Add(new OptionDef { id = "vrEyeTrackingStatus", page = OptionPage.Controls, kind = OptionKind.Button,
+                label = () => gazeAvailable() ? X("vrEyeTrackingAvailable", "Eye tracking: available") : X("vrEyeTrackingUnavailable", "Eye tracking: not available"),
+                description = () => X("vrEyeTrackingStatusHelp", "Available when the headset's runtime offers eye gaze (XR_EXT_eye_gaze_interaction) and is tracking your eyes. The eye options below need it. Eye data stays on this machine."),
+                action = () => { }, visible = () => Vr.VrMode.Enabled, enabled = () => false });
+            var pointWith = Choice("vrPointWith", OptionPage.Controls, () => X("vrPointWith", "Point with"), true,
+                () => new[] { X("vrPointController", "Controller"), X("vrPointEyes", "Eyes"), X("vrPointEyesDwell", "Eyes + dwell") },
+                () => Settings.VrPointWith, i => Settings.VrPointWith = i);
+            pointWith.description = () => X("vrPointWithHelp", "Eyes move the panel pointer; the controller trigger or A button clicks. Eye data stays on this machine.");
+            pointWith.visible = () => Vr.VrMode.Enabled; pointWith.enabled = gazeAvailable; list.Add(pointWith);
+            var dwell = Slider("vrDwellTime", OptionPage.Controls, () => X("vrDwellTime", "Dwell time"), 0.6f, 2f,
+                () => Settings.VrDwellTime, v => Settings.VrDwellTime = v, v => v.ToString("0.0") + " s");
+            dwell.description = () => X("vrDwellTimeHelp", "How long to look at a control before Eyes + dwell clicks it. Eye data stays on this machine.");
+            dwell.visible = () => Vr.VrMode.Enabled && Settings.VrPointWith == Settings.VrPointEyesDwell; dwell.enabled = gazeAvailable; list.Add(dwell);
+            var targetEyes = Toggle("vrTargetWithEyes", OptionPage.Controls, () => X("vrTargetWithEyes", "Target with eyes"),
+                () => Settings.VrTargetWithEyes, v => Settings.VrTargetWithEyes = v);
+            targetEyes.description = () => X("vrTargetWithEyesHelp", "Select target picks the ship nearest your gaze within 4°. With no gaze or no ship there, the usual choice is used. Eye data stays on this machine.");
+            targetEyes.visible = () => Vr.VrMode.Enabled; targetEyes.enabled = gazeAvailable; list.Add(targetEyes);
+            var aimEyes = Toggle("vrAimWithEyes", OptionPage.Controls, () => X("vrAimWithEyes", "Aim with eyes"),
+                () => Settings.VrAimWithEyes, v => Settings.VrAimWithEyes = v);
+            aimEyes.description = () => X("vrAimWithEyesHelp", "Converges the guns on your gaze point within the same 4° cone as mouse aim. Missiles are unchanged. Eye data stays on this machine.");
+            aimEyes.visible = () => Vr.VrMode.Enabled; aimEyes.enabled = gazeAvailable; list.Add(aimEyes);
+            var foveation = Choice("vrFoveation", OptionPage.Controls, () => X("vrFoveation", "VR foveated rendering"), true,
+                () => new[] { X("off", "Off"), X("low", "Low"), X("medium", "Medium"), X("high", "High") },
+                () => Settings.VrFoveation, i => Settings.VrFoveation = i);
+            foveation.description = () => X("vrFoveationHelp", "Reduces the game's own VR rendering cost where the runtime supports it. SteamVR's Frame streaming foveation is separate. Eye data stays on this machine.");
+            foveation.visible = () => Vr.VrMode.Enabled; foveation.enabled = () => Vr.VrFoveation.Available; list.Add(foveation);
             // Remake: haptic feedback (Haptics), the controller's rumble and the phone's vibration; moving it plays a sample.
             var haptics = Slider("haptics", OptionPage.Controls, () => X("haptics", "Vibration"), 0f, 1f,
                 () => Settings.HapticsIntensity, v => { Settings.HapticsIntensity = v; Flight.Haptics.Preview(); },

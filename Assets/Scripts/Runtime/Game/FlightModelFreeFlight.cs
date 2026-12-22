@@ -8,6 +8,17 @@ namespace GoF2Remake.Flight
 {
     public partial class FlightModel
     {
+        /// <summary>Free flight's own turn input for a world-space mouse aim. The rates and ramps include the active
+        /// flight rules and free-flight modifiers, so mouse aim does not borrow original-flight handling.</summary>
+        public Vector2 AimInputForDirection(Quaternion rotation, Vector3 aimWorld)
+        {
+            Vector2 offset = ViewAim.Offset(rotation, aimWorld);
+            float he = EffectiveHandling;
+            return new Vector2(ViewAim.Axis(offset.x, FreeTopYawRate(he) * Mathf.Rad2Deg,
+                                             1f / Mathf.Max(1e-6f, FreeYawRamp) * FreeTopYawRate(he) * Mathf.Rad2Deg),
+                               ViewAim.Axis(offset.y, FreeTopPitchRate(he) * Mathf.Rad2Deg,
+                                             1f / Mathf.Max(1e-6f, FreePitchRamp) * FreeTopPitchRate(he) * Mathf.Rad2Deg));
+        }
         /// <summary>Free flight: a fresh boost press would start one now (the pool at BoostRestartEnergy or more and not spent;
         /// EVERSPACE 2's StartBoosting returns silently on an empty pool).</summary>
         public bool CanStartBoost => hasBooster && !IsBoosting && boostEnergy >= R.boostRestartEnergy && !boostSpent;
