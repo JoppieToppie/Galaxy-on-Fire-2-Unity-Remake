@@ -101,6 +101,13 @@ generator).
   Texts `missionRecapture`, `recaptureOffer` / `Briefing` / `Radio` and the three ship names. Debug page (Cheats):
   "Take a recapture mission here" (each press the next ship; turns both rules on), then launch. Not in
   multiplayer (the hijacked ship isn't a squad's mission ship). Tests `RecaptureTests`.
+- **The remake's own bar missions in single player** (#432, 2026-12-22: a 40 000 job in the first lounge beside the
+  original's 2 000 ones, eight visitors where the original has 3 - 5): `EventMissions.Offers` offers a GoF2Base mission
+  (`MissionInfo.baseContent`) only once its reward is within `EventMissions.ProgressCap` (4 000 + 20 x rank^3 before
+  campaign 16, 15 000 + 20 x rank^3 from then on and in free play: none in a new game, 35 000 at rank 10, nearly all at
+  rank 20), and at most `MaxRemakeOffers` (2) of them in a bar, the pick kept per bar for `OfferSeconds`; a contact (one
+  visitor, `ContactPicks`) has the reward gate only, the mission running now is always offered. Mods' missions keep their
+  own "starts"; multiplayer is unchanged. Tests `EventBarMissionOfferTests`.
 - **Missions window** (`MissionsWindow`): Story and Freelance side by side, Show on map (`StarMapMode.Mission`: view
   only, centred on the target, story / freelance icons; like the original it doesn't program the autopilot: the
   station's Map does), Discard (418). The story text is every step's objective (`MissionsWindow::init` 0x17a604:

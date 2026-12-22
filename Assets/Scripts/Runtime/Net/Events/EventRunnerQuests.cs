@@ -48,6 +48,7 @@ namespace GoF2Remake.Events
                 var info = Info(compiled);
                 info.name = name;
                 info.builtIn = from == X("mpEventBuiltIn", "built in");
+                info.baseContent = from == Modding.ModManager.BaseId;
                 graphCache.Add(info);
             }
             return graphCache;

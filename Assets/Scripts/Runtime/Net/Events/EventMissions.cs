@@ -491,6 +491,8 @@ namespace GoF2Remake.Events
         internal static string Offers(int station, bool singlePlayer = false, ulong? client = null)
         {
             var list = new List<string>();
+            var remake = new List<(EventRunner.MissionInfo m, string entry)>();
+            int cap = singlePlayer ? ProgressCap(Session.Rank, Session.CampaignMission, Session.FreePlay) : int.MaxValue;
             foreach (var m in EventRunner.MissionGraphs())
                 if (!m.AllowsPilot(client ?? 0)) continue;
                 else if (client.HasValue && (NetProfiles.OriginMissionBlocked(client.Value, m.name) || !StartableForPilot(m, client.Value))) continue;
@@ -499,9 +501,52 @@ namespace GoF2Remake.Events
                 // Single player: the mods' and the Events folder's graphs for one pilot (the built-ins are multiplayer examples).
                 if ((m.stations.Count == 0 || m.stations.Contains(station)) && (!singlePlayer || (m.minPlayers <= 1 && !m.builtIn && Startable(m)))
                     && (m.takers != EventMissionTakers.OneInUniverse || !EventRunner.MissionTaken(m.name))   // one squad in the universe
+                    && (!singlePlayer || !m.baseContent || IsActive(m) || RewardOf(m) <= cap)   // #432: not before its time
                     && OfferEntry(m, station) is string entry)
-                    list.Add(entry);
+                {
+                    // (a contact is one visitor whatever their board holds: ContactPicks; only the reward gate applies)
+                    if (singlePlayer && m.baseContent && string.IsNullOrEmpty(m.contact)) remake.Add((m, entry)); else list.Add(entry);
+                }
+            if (remake.Count > 0) list.AddRange(PickRemakeOffers(remake, station));
             return string.Join(GS.ToString(), list);
+        }
+
+        // ---- the remake's own missions in single player (#432) -------------------------------------------------------
+        // The original's lounge holds 3 - 5 visitors (Generator::createAgents), its freelance jobs paying a few thousand
+        // early on: 1 500 - 5 500 x the distance, + 10 x rank^3 (AgentGenerator's Generator::createMission). The remake's
+        // own missions (GoF2Base, 8 000 - 350 000) came on top at every station from the first dock, a 40 000 job beside
+        // the original's 2 000 ones and eight visitors in the lounge. Single player now offers one only once its reward is
+        // within ProgressCap, and at most MaxRemakeOffers of them in a bar; mods' missions keep their own "starts".
+
+        /// <summary>The most remake missions one bar offers at a time besides a contact (the mission running now comes on top).</summary>
+        public const int MaxRemakeOffers = 2;
+
+        /// <summary>The highest remake mission reward single player offers at this progress: 20 x rank^3 (twice the original
+        /// freelance's rank term) above 4 000 before campaign 16 (where the original's jobs stay at difficulty 1 - 2) and
+        /// 15 000 from then on (and in free play). Rank 0: 4 000 (none); rank 10, campaign 16+: 35 000; rank 20: 175 000.</summary>
+        public static int ProgressCap(int rank, int campaign, bool freePlay)
+        {
+            rank = Math.Max(0, Math.Min(rank, Session.MaxRank));
+            int floor = !freePlay && campaign < 16 ? 4000 : 15000;
+            return floor + 20 * rank * rank * rank;
+        }
+
+        static int RewardOf(EventRunner.MissionInfo m) =>
+            double.TryParse(m.reward, NumberStyles.Float, CultureInfo.InvariantCulture, out double r) ? (int)Math.Max(0, Math.Min(int.MaxValue, r)) : 0;
+
+        static bool IsActive(EventRunner.MissionInfo m) => Active != null && Active.name == m.name;
+
+        /// <summary>At most MaxRemakeOffers of 'offers' (the running mission always), the same pick for a bar for OfferSeconds.</summary>
+        static List<string> PickRemakeOffers(List<(EventRunner.MissionInfo m, string entry)> offers, int station)
+        {
+            var picked = offers.FindAll(o => IsActive(o.m)).ConvertAll(o => o.entry);
+            var rest = offers.FindAll(o => !IsActive(o.m));
+            rest.Sort((a, b) => string.CompareOrdinal(a.m.name, b.m.name));
+            var rng = new System.Random(station * 7919 + (int)(EventHost.Now / OfferSeconds));
+            for (int i = rest.Count - 1; i > 0; i--) { int j = rng.Next(i + 1); (rest[i], rest[j]) = (rest[j], rest[i]); }
+            int limit = picked.Count + MaxRemakeOffers;
+            for (int i = 0; i < rest.Count && picked.Count < limit; i++) picked.Add(rest[i].entry);
+            return picked;
         }
 
         /// <summary>Persistent multiplayer: evaluate the requirements against the requesting character, never the host's Session.</summary>

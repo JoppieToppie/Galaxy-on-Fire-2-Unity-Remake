@@ -25,6 +25,53 @@ namespace GoF2Remake.Tests
         [TearDown]
         public void ClearRollsAfter() => EventMissions.ResetOffers();
 
+        // #432: the remake's own missions in single player wait for the progress their reward fits, at most two a bar.
+        [Test]
+        public void ProgressCapGrowsWithRankAndTheCampaign()
+        {
+            Assert.AreEqual(4000, EventMissions.ProgressCap(0, 0, false));
+            Assert.AreEqual(15000 + 20000, EventMissions.ProgressCap(10, 20, false));
+            Assert.AreEqual(15000 + 20000, EventMissions.ProgressCap(10, 0, true));
+            Assert.AreEqual(15000 + 160000, EventMissions.ProgressCap(25, 50, false));
+        }
+
+        static HashSet<string> RemakeMissions(bool contacts) => new HashSet<string>(EventRunner.MissionGraphs()
+            .Where(m => m.baseContent && (contacts || string.IsNullOrEmpty(m.contact))).Select(m => m.name));
+
+        static IEnumerable<string> OfferedNames(int station) =>
+            EventMissions.Offers(station, true).Split('\u001d').Where(e => e.Length > 0).Select(e => e.Split('\u001f')[0]);
+
+        [Test]
+        public void ANewGamesBarsOfferNoRemakeMission()
+        {
+            var remake = RemakeMissions(true);
+            Assert.Greater(remake.Count, 0, "the base content's missions load");
+            Assert.LessOrEqual(Session.Rank, 1);
+            foreach (int station in new[] { 70, 72, 74, 75, 77, 79 })
+                foreach (string name in OfferedNames(station))
+                    Assert.IsFalse(remake.Contains(name), $"{name} at station {station}");
+        }
+
+        [Test]
+        public void ABarOffersAtMostTwoRemakeMissionsLater()
+        {
+            var remake = RemakeMissions(false);
+            Session.CampaignMission = 40;
+            Session.XpBonus = 5000;   // rank 20
+            try
+            {
+                int offered = 0;
+                foreach (int station in new[] { 70, 72, 74, 75, 77, 79, 21, 23, 5, 8 })
+                {
+                    int here = OfferedNames(station).Count(remake.Contains);
+                    Assert.LessOrEqual(here, EventMissions.MaxRemakeOffers, $"station {station}");
+                    offered += here;
+                }
+                Assert.Greater(offered, 0, "late in the game they are offered");
+            }
+            finally { Session.XpBonus = 0; }
+        }
+
         [Test]
         public void EventJobCountsOnceTowardTheAliothConvoy()
         {

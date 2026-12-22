@@ -240,6 +240,7 @@ namespace GoF2Remake.Events
             // any bar offers it; "mission once": done with success, no bar offers it again in this game (Session.GraphQuestsDone).
             public bool once;
             public bool builtIn;    // one of the game's own examples (Resources/GoF2Events): multiplayer only
+            public bool baseContent;   // the remake's own (ModManager.BaseContent): single player gates it by progress (#432)
             // Remake (Data.Contacts): the client's contact id, the reputation level the mission needs, what completing it adds.
             public string contact = "";
             public int repLevel, repGain = -1;
