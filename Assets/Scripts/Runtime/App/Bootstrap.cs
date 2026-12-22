@@ -63,6 +63,7 @@ namespace GoF2Remake
             defaultLodBias = QualitySettings.lodBias;
             defaultAniso = QualitySettings.anisotropicFiltering;
             defaultMipLimit = QualitySettings.globalTextureMipmapLimit;
+            Vr.SteamFrameRuntime.ApplyPacing();
             defaultDeadzone = InputSystem.settings.defaultDeadzoneMin;
 
             ApplyAll();
@@ -70,10 +71,13 @@ namespace GoF2Remake
 #if UNITY_WSA && ENABLE_WINMD_SUPPORT && !UNITY_EDITOR
             UwpDisplay.Install();                 // UWP: the display's real pixel size (a 4K TV, an Xbox), not its view pixels
 #endif
-            Visuals.ClassicBloomPass.Install();   // the "Original" bloom option
-            Visuals.SharpenPass.Install();        // remake (#334): Options > Graphics "Sharpening" (AMD CAS)
-            Visuals.RadialBlurPass.Install();     // Modified: the original's boost blur (post effect 0x1400002), always on
-            Visuals.HyperWarpPass.Install();      // Remake, experimental: the seamless planet jump's warp (World.HyperJump)
+            if (!Vr.SteamFrameRuntime.IsBuild)
+            {
+                Visuals.ClassicBloomPass.Install();   // the "Original" bloom option
+                Visuals.SharpenPass.Install();        // remake (#334): Options > Graphics "Sharpening" (AMD CAS)
+                Visuals.RadialBlurPass.Install();     // Modified: the original's boost blur (post effect 0x1400002), always on
+                Visuals.HyperWarpPass.Install();      // Remake, experimental: the seamless planet jump's warp (World.HyperJump)
+            }
             Visuals.PreTransformGuard.Install();  // Android Vulkan: the scene never drawn straight to the pre-rotated back buffer
             FrameGeneration.Install();            // Windows D3D12, NVIDIA: DLSS Frame Generation and Reflex (Streamline)
             HitchLogger.Install();                // development builds: frame hitches to hitches.log
@@ -158,12 +162,19 @@ namespace GoF2Remake
             if (!Application.isPlaying) return;
             ApplyFrameRate();
             ApplyVolume();
-            if (urp != null) urp.renderScale = AppliedRenderScale(PickedRenderScale, Android, IsTemporal(ActiveUpscaler));
+            if (urp != null) urp.renderScale = Vr.SteamFrameRuntime.IsBuild ? Vr.SteamFrameRuntime.RenderScale
+                : AppliedRenderScale(PickedRenderScale, Android, IsTemporal(ActiveUpscaler));
             ApplyUpscaling();
-            QualitySettings.lodBias = defaultLodBias * Settings.DetailDistanceFactor;
+            QualitySettings.lodBias = Vr.SteamFrameRuntime.IsBuild ? Vr.SteamFrameRuntime.LodBias : defaultLodBias * Settings.DetailDistanceFactor;
+            if (Vr.SteamFrameRuntime.IsBuild)
+            {
+                QualitySettings.shadowDistance = Vr.SteamFrameRuntime.ShadowDistance;
+                QualitySettings.particleRaycastBudget = Vr.SteamFrameRuntime.ParticleBudget;
+            }
             ApplyTextureFiltering();
             // Texture quality: the mipmap levels skipped (a change reloads the textures: only when it changes).
-            if (QualitySettings.globalTextureMipmapLimit != Settings.TextureQuality) QualitySettings.globalTextureMipmapLimit = Settings.TextureQuality;
+            if (QualitySettings.globalTextureMipmapLimit != (Vr.SteamFrameRuntime.IsBuild ? Vr.SteamFrameRuntime.TextureMipmapLimit : Settings.TextureQuality))
+                QualitySettings.globalTextureMipmapLimit = Vr.SteamFrameRuntime.IsBuild ? Vr.SteamFrameRuntime.TextureMipmapLimit : Settings.TextureQuality;
             if (!Mathf.Approximately(InputSystem.settings.defaultDeadzoneMin, Settings.StickDeadzone))
                 InputSystem.settings.defaultDeadzoneMin = Settings.StickDeadzone;
             ApplyFog();
@@ -208,6 +219,12 @@ namespace GoF2Remake
         static void ApplyUpscaling()
         {
             if (!Application.isPlaying || urp == null) return;
+#if GOF2_STEAM_FRAME_VR
+            urp.upscalingFilter = UpscalingFilterSelection.Auto;
+            urp.msaaSampleCount = Vr.SteamFrameRuntime.MobileMsaa;
+            Visuals.ScreenAntialiasing.ApplyAll();
+            return;
+#endif
             int upscaler = ActiveUpscaler;
 #if ENABLE_UPSCALER_FRAMEWORK
             UpscalerFramework.Apply(UpscalerId(upscaler), Settings.UpscalerQuality, Settings.Fsr4Lite, Settings.DlssPreset);
@@ -339,6 +356,10 @@ namespace GoF2Remake
         public static void ApplyFrameRate()
         {
             if (!Application.isPlaying) return;
+#if GOF2_STEAM_FRAME_VR
+            Vr.SteamFrameRuntime.ApplyPacing();
+            return;
+#else
             bool mobile = Application.isMobilePlatform;
             // A benchmark run measures what the device can do: no limit, no V-Sync (Data.Benchmark).
             switch (Benchmark.Active ? FrameRate.Uncapped : Settings.FrameRate)
@@ -353,6 +374,7 @@ namespace GoF2Remake
                     break;
                 default: Limit(Settings.FrameRateLimit(Settings.FrameRate)); break;
             }
+#endif
         }
 
         static void Limit(int fps)
@@ -636,7 +658,7 @@ namespace GoF2Remake
                 var p = v.profile;
                 if (p.TryGet(out Bloom bloom))
                 {
-                    bloom.active = Settings.Bloom;
+                    bloom.active = !Vr.SteamFrameRuntime.IsBuild && Settings.Bloom;
                     // The strength option scales the profile asset's own intensity ('p' is this volume's runtime copy).
                     if (v.sharedProfile.TryGet(out Bloom own)) bloom.intensity.value = own.intensity.value * Settings.BloomStrength;
                     // Phones (tile-based GPUs): each bloom mip is a pass with a store and a load; fewer, smaller, cheaper ones.

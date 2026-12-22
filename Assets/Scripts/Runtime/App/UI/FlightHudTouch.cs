@@ -16,6 +16,7 @@ namespace GoF2Remake.UI
     {
         void BuildTouchControls()
         {
+            if (Vr.VrMode.Enabled) return;
             touch = new TouchControls(root.Q("touchLayer"), root, root.Q("navButtons"))
             {
                 FirePressed = OnTouchFire,

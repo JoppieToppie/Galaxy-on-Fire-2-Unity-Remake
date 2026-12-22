@@ -13,6 +13,8 @@ using UnityEngine.XR.Management;
 using UnityEngine.XR.OpenXR;
 using UnityEngine.XR.OpenXR.Features;
 using UnityEngine.XR.OpenXR.Features.Interactions;
+using UnityEngine.XR.OpenXR.Features.MetaQuestSupport;
+using UnityEditor.XR.OpenXR.Features;
 
 namespace GoF2Remake.EditorTools
 {
@@ -24,8 +26,33 @@ namespace GoF2Remake.EditorTools
         public static void Configure()
         {
             Configure(BuildTargetGroup.Standalone);
-            Configure(BuildTargetGroup.Android);
             AssetDatabase.SaveAssets();
+        }
+
+        [MenuItem("GoF2 > Setup > Configure Steam Frame native VR", priority = 402)]
+        public static void ConfigureSteamFrame()
+        {
+            Configure(BuildTargetGroup.Android);
+            var settings = OpenXRSettings.GetSettingsForBuildTargetGroup(BuildTargetGroup.Android);
+            if (settings != null)
+            {
+                settings.renderMode = OpenXRSettings.RenderMode.SinglePassInstanced;
+                var unityFoveation = settings.GetFeature<FoveatedRenderingFeature>();
+                if (unityFoveation != null) unityFoveation.enabled = true;
+                foreach (var feature in settings.GetFeatures<OpenXRFeature>())
+                {
+                    if (feature is MetaQuestFeature || feature is OculusQuestFeature)
+                        feature.enabled = false;
+                    EditorUtility.SetDirty(feature);
+                }
+            }
+            OpenXRFeatureSetManager.InitializeFeatureSets();
+            var valve = OpenXRFeatureSetManager.GetFeatureSetWithId(BuildTargetGroup.Android, "com.valvesoftware.openxr.utils.featureset");
+            if (valve == null) throw new System.InvalidOperationException("Valve OpenXR Utils feature set is not installed.");
+            valve.isEnabled = true;
+            OpenXRFeatureSetManager.SetFeaturesFromEnabledFeatureSets(BuildTargetGroup.Android);
+            AssetDatabase.SaveAssets();
+            Debug.Log("VrSetup: Steam Frame Android configuration enabled; phone builds remain loader-free unless the Frame profile is active.");
         }
 
         static void Configure(BuildTargetGroup group)

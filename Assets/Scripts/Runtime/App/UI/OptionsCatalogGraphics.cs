@@ -32,11 +32,31 @@ namespace GoF2Remake.UI
                     () => { int i = sizes.IndexOf(Settings.Resolution); return i < 0 ? 0 : i + 1; },
                     i => Settings.Resolution = i <= 0 ? Vector2Int.zero : sizes[i - 1])));
             }
-            list.Add(Choice("frameRate", OptionPage.Graphics, () => X("frameRate", "Frame rate"), true,
-                () => Bootstrap.FrameRateChoices().Select(r => r == FrameRate.Uncapped ? X("fpsUncapped", "UNCAPPED") : r == FrameRate.VSync ? X("fpsVSync", "V-SYNC")
-                                                                : Settings.FrameRateLimit(r).ToString()).ToArray(),
-                () => Math.Max(0, Bootstrap.FrameRateChoices().IndexOf(Settings.FrameRate)),
-                i => { var l = Bootstrap.FrameRateChoices(); Settings.FrameRate = l[Math.Clamp(i, 0, l.Count - 1)]; }));
+            var frameRate = Choice("frameRate", OptionPage.Graphics, () => X("frameRate", "Frame rate"), true,
+                () => Vr.VrMode.Enabled && Vr.SteamFrameRuntime.IsBuild
+                    ? Vr.SteamFrameRuntime.SupportedRefreshRates().Select(r => r.ToString("0.#") + " Hz").ToArray()
+                    : Bootstrap.FrameRateChoices().Select(r => r == FrameRate.Uncapped ? X("fpsUncapped", "UNCAPPED") : r == FrameRate.VSync ? X("fpsVSync", "V-SYNC")
+                                                                    : Settings.FrameRateLimit(r).ToString()).ToArray(),
+                () => Vr.VrMode.Enabled && Vr.SteamFrameRuntime.IsBuild
+                    ? (Vr.SteamFrameRuntime.SettingsRefreshRateIndex < 0
+                        ? Mathf.Max(0, Vr.SteamFrameRuntime.SupportedRefreshRates().Count - 1)
+                        : Vr.SteamFrameRuntime.SettingsRefreshRateIndex)
+                    : Math.Max(0, Bootstrap.FrameRateChoices().IndexOf(Settings.FrameRate)),
+                i =>
+                {
+                    if (Vr.VrMode.Enabled && Vr.SteamFrameRuntime.IsBuild)
+                    {
+                        var rates = Vr.SteamFrameRuntime.SupportedRefreshRates();
+                        if (rates.Count > 0) Vr.SteamFrameRuntime.SettingsRefreshRateIndex = Mathf.Clamp(i, 0, rates.Count - 1);
+                        Vr.SteamFrameRuntime.ApplyRefreshRate();
+                    }
+                    else
+                    {
+                        var l = Bootstrap.FrameRateChoices(); Settings.FrameRate = l[Math.Clamp(i, 0, l.Count - 1)];
+                    }
+                },
+                () => X("frameRateHelp", "The maximum frames per second the game renders. V-Sync follows the display refresh rate."));
+            list.Add(frameRate);
             // The original's Quality (504) in its parts: fire and smoke, fog, detail distance (Settings.FireSmoke etc.).
             var fireSmoke = Toggle("fireSmoke", OptionPage.Graphics, () => X("fireSmoke", "Fire and smoke"), () => Settings.FireSmoke, v => Settings.FireSmoke = v);
             fireSmoke.description = () => X("fireSmokeHelp", "Damaged ships trail smoke and fire, and ships and wrecks burn as they are destroyed.");
