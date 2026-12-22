@@ -1,6 +1,7 @@
 # CodeRabbit: review each new pull request once automatically; pushes to an open
 # pull request are not re-reviewed unless someone comments "@coderabbitai review".
-# Reviews are billed per 50 files, so generated, binary and vendored files are left out.
+# Reviews are billed per 50 files and capped at 100, so generated, binary and vendored files, translations, docs and
+# style/config files are left out; code, shaders and native sources stay.
 reviews:
   auto_review:
     enabled: true
@@ -15,3 +16,11 @@ reviews:
     - "!Assets/Settings/Build Profiles/**"
     - "!ProjectSettings/**"
     - "!Library/**"
+    - "!Assets/Resources/GoF2Localization/**"
+    - "!docs/**"
+    - "!*.md"
+    - "!**/*.uss"
+    - "!**/*.asmdef"
+    - "!Packages/manifest.json"
+    - "!.coderabbit.yaml"
+    - "!Native/DuoPostureProbe/**"
