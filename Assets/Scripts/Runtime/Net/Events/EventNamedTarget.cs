@@ -39,6 +39,15 @@ namespace GoF2Remake.Events
                     count++;
             return count;
         }
+        /// <summary>The targets 'group' names that the player or their side destroyed.</summary>
+        public int MatchingPlayerDestroyed(string group)
+        {
+            int count = 0;
+            foreach (var name in seen)
+                if ((name.Equals(group ?? "", StringComparison.OrdinalIgnoreCase) || EventCutscene.Numbered(name, group ?? "")) && PlayerDestroyed(name))
+                    count++;
+            return count;
+        }
         /// <summary>Whether 'group' or a numbered member of it was seen.</summary>
         public bool SeenMatching(string group)
         {

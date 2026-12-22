@@ -67,6 +67,18 @@ namespace GoF2Remake.Tests
         }
 
         [Test]
+        public void AnNpcKillEndsTheTargetButIsntThePlayers()
+        {
+            var target = new EventNamedTargetTracker();
+            target.Observe("Silver Fox", true, ulong.MaxValue, false);
+            target.Observe("Silver Fox", false, ulong.MaxValue, true);   // an NPC's kill
+            Assert.AreEqual(0, target.MatchingAlive("Silver Fox"));
+            Assert.AreEqual(0, target.MatchingPlayerDestroyed("Silver Fox"));
+            target.Observe("Blue Wing 1", false, 0UL, true);                // the player's
+            Assert.AreEqual(1, target.MatchingPlayerDestroyed("Blue Wing"));
+        }
+
+        [Test]
         public void ANewBatchCanHaveALivingSameNamedTarget()
         {
             var dead = new EventNamedTargetTracker();

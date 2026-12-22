@@ -772,8 +772,10 @@ namespace GoF2Remake.Events
                             i++;
                             return run.PilotsAt(arg, name == "docked");
                         }
-                        if ((name == "alive" || name == "distance" || name == "scanned") && Peek('('))
+                        if ((name == "alive" || name == "killed" || name == "distance" || name == "scanned") && Peek('('))
                         {
+                            // killed(<ship name>): how many of them the players destroyed (an NPC's kill ends alive() too, but
+                            // isn't theirs: a bounty waits for this).
                             // alive(<ship name>): how many of the event's ships of that name fly; distance(<ship name>, x, y, z):
                             // game units from the nearest of them to that point of its orbit (-1: none); distance(player, x, y, z)
                             // the same for the event's players (remake, the GoF3 Ships mod's beacon scans: staying near a point).
@@ -835,7 +837,7 @@ namespace GoF2Remake.Events
                     }
                     int alive = 0;
                     double best = -1;
-                    bool namedQuery = name == "alive";
+                    bool namedQuery = name == "alive" || name == "killed";
                     foreach (var sh in EventHost.EventShips())
                     {
                         if (!run.HasBatch(sh.tag) || string.IsNullOrEmpty(sh.name)) continue;
@@ -850,7 +852,7 @@ namespace GoF2Remake.Events
                         double d = Vector3.Distance(sh.position, point);
                         if (best < 0 || d < best) best = d;
                     }
-                    return namedQuery ? run.NamedTargetAlive(ship) : best;
+                    return name == "killed" ? run.NamedTargetKilled(ship) : namedQuery ? run.NamedTargetAlive(ship) : best;
                 }
 
                 static float Coord(string s) => float.TryParse(s.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float v)

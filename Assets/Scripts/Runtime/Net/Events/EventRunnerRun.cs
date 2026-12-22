@@ -118,6 +118,14 @@ namespace GoF2Remake.Events
                 return 1;
             }
 
+            /// <summary>killed(): the targets 'name' names (numbered members too) that the players destroyed, in every batch.</summary>
+            internal double NamedTargetKilled(string name)
+            {
+                int killed = 0;
+                foreach (var batch in batches.Values) killed += batch.named.MatchingPlayerDestroyed(name);
+                return killed;
+            }
+
             /// <summary>Ends the run: its scoreboard, music, respawn points, travel restrictions, waypoint and free for all go
             /// for its players; its questions close.</summary>
             public void End(bool switching = false)

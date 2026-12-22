@@ -45,7 +45,7 @@ namespace GoF2Remake.Events
         static readonly HashSet<string> StateWords = new HashSet<string>
         {
             "enemies", "ships", "time", "missionstation", "toppoints", "players", "inspace", "docked", "dead", "campaign", "credits",
-            "rank", "station", "system", "ship", "kills", "systemsvisited", "random", "min", "max", "floor", "count", "alive", "distance",
+            "rank", "station", "system", "ship", "kills", "systemsvisited", "random", "min", "max", "floor", "count", "alive", "killed", "distance",
             "cargo", "has", "visited", "quest", "option", "won", "inorbit", "rep", "and", "or", "not", "main", "valkyrie", "supernova",
             "randomstation", "stationname", "systemname", "standing", "medals", "bought", "gold", "silver", "bronze", "any",
             "allgold", "allsupernova", "produced", "unlocked", "scanned", "spoofed",
