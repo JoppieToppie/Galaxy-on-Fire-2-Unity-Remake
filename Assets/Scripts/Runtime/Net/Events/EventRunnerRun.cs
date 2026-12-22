@@ -105,8 +105,14 @@ namespace GoF2Remake.Events
 
             internal double NamedTargetAlive(string name)
             {
+                int alive = 0; bool seen = false;
                 foreach (var batch in batches.Values)
-                    if (batch.named.WasSeen(name) && !batch.named.IsAlive(name)) return 0;
+                {
+                    int batchAlive = batch.named.MatchingAlive(name);
+                    if (batchAlive > 0) { alive += batchAlive; seen = true; }
+                    else if (batch.named.SeenMatching(name)) seen = true;
+                }
+                if (seen) return alive;
                 // A target that has not appeared yet is still live. An orbit handover, cinematic, or delayed spawn
                 // must not pay its bounty.
                 return 1;

@@ -55,5 +55,26 @@ namespace GoF2Remake.Tests
             target.Observe(aces[2], false, 1, true);
             Assert.IsTrue(target.AllDestroyed(aces));
         }
+
+        [Test]
+        public void NumberedNamedGroupCountsLivingMembers()
+        {
+            var target = new EventNamedTargetTracker();
+            target.Observe("Blue Wing 1", true, ulong.MaxValue, false);
+            target.Observe("Blue Wing 2", true, ulong.MaxValue, false);
+            target.Observe("Blue Wing 1", false, ulong.MaxValue, true);
+            Assert.AreEqual(1, target.MatchingAlive("Blue Wing"));
+        }
+
+        [Test]
+        public void ANewBatchCanHaveALivingSameNamedTarget()
+        {
+            var dead = new EventNamedTargetTracker();
+            var fresh = new EventNamedTargetTracker();
+            dead.Observe("Ace", false, ulong.MaxValue, true);
+            fresh.Observe("Ace", true, ulong.MaxValue, false);
+            Assert.AreEqual(0, dead.MatchingAlive("Ace"));
+            Assert.AreEqual(1, fresh.MatchingAlive("Ace"));
+        }
     }
 }

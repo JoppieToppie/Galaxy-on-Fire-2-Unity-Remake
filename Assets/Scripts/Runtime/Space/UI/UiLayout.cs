@@ -76,6 +76,7 @@ namespace GoF2Remake.UI
                                       + (TvDetected ? 7 : 0) + DebugDevice() * 13 + Settings.ScreenCutout * 17 + Settings.UiTextScalePercent * 100000
                                       + (Settings.HighContrast ? 1 : 0) * 30000000 + (Settings.ReduceMotion ? 1 : 0) * 60000000
                                       + (Settings.ColorblindMarkers ? 1 : 0) * 120000000 + DuoPosture.Revision
+                                      + (Settings.FoldAwareLayout ? 1 : 0) * 480000000
                                       + (Settings.OriginalUi ? 1 : 0) * 240000000 + UiFont.Revision + settle * 7919;
 
         /// <summary>Modified: the first layout of a run could come too early (in the Editor's Play mode the panel kept its old

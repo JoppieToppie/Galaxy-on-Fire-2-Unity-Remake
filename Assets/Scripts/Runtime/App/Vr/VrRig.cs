@@ -458,7 +458,7 @@ namespace GoF2Remake.Vr
             bool down;
             Ray ray;
             var desktop = VrPad.PhysicalMouse;
-            bool desktopUsed = desktop != null && (InputMode.MousePointing || desktop.leftButton.isPressed || desktop.leftButton.wasPressedThisFrame);
+            bool desktopUsed = desktop != null && (desktop.leftButton.isPressed || desktop.leftButton.wasPressedThisFrame || desktop.delta.ReadValue().sqrMagnitude > 1f);
             bool eyePointer = VrMode.Headset && !desktopUsed && GoF2Remake.Data.Settings.VrPointWith != GoF2Remake.Data.Settings.VrPointController
                               && VrEyeGaze.Current != null && VrEyeGaze.Current.IsTracked;
             if (eyePointer)
@@ -534,7 +534,7 @@ namespace GoF2Remake.Vr
             var pixel = desktopUsed && desktop != null
                 ? desktop.position.ReadValue()
                 : new Vector2(uv.x * UnityEngine.Screen.width, uv.y * UnityEngine.Screen.height);
-            VrPad.SetPointer(onScreen, pixel, uiPress && down, 0f);
+            VrPad.SetPointer(onScreen, pixel, uiPress && (down || dwellClick), 0f);
         }
 
         /// <summary>Where 'ray' hits the floating screen: (u, v) from its bottom-left corner.</summary>

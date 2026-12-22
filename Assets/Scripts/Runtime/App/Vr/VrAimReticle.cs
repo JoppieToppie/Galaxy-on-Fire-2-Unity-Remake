@@ -16,12 +16,12 @@ namespace GoF2Remake.Vr
         Transform marker;
         TextMesh state;
         Material material;
+        readonly System.Collections.Generic.List<(Transform bar, bool horizontal)> bars = new System.Collections.Generic.List<(Transform, bool)>();
 
         public void Init(VrRig owner, Material template)
         {
             rig = owner;
             material = new Material(template) { name = "VR aim reticle" };
-            material.SetColor("_BaseColor", new Color(0.25f, 0.95f, 1f, 0.95f));
             marker = new GameObject("VR ship aim reticle").transform;
             marker.SetParent(transform, false);
             marker.localPosition = Vector3.forward * Distance;
@@ -34,6 +34,7 @@ namespace GoF2Remake.Vr
                 bar.transform.localPosition = offset;
                 bar.transform.localScale = new Vector3(offset.y == 0f ? BarLength : BarWidth, offset.y == 0f ? BarWidth : BarLength, 0.002f);
                 bar.GetComponent<MeshRenderer>().sharedMaterial = material;
+                bars.Add((bar.transform, offset.y == 0f));
             }
             var label = new GameObject("VR aim reticle state");
             label.transform.SetParent(marker, false);
@@ -44,7 +45,6 @@ namespace GoF2Remake.Vr
             state.alignment = TextAlignment.Center;
             state.fontSize = 32;
             state.characterSize = 0.004f;
-            state.color = new Color(0.25f, 0.95f, 1f, 0.95f);
             state.text = "AIM";
         }
 
@@ -58,9 +58,17 @@ namespace GoF2Remake.Vr
             var ship = level != null ? level.Player : null;
             if (ship == null) return;
             bool eyeAim = Settings.VrAimWithEyes && VrEyeGaze.Current != null && VrEyeGaze.Current.IsTracked;
-            marker.position = eyeAim ? VrEyeGaze.Current.GazeRay.GetPoint(Distance)
-                                     : ShipForwardPoint(ship.transform.position, ship.transform.rotation, Distance);
-            marker.rotation = eyeAim ? Quaternion.LookRotation(VrEyeGaze.Current.Direction, ship.transform.up) : ship.transform.rotation;
+            var rotation = eyeAim ? ship.GunAimRotation : ship.transform.rotation;
+            marker.position = ShipForwardPoint(ship.transform.position, rotation, Distance);
+            marker.rotation = rotation;
+            // Reticle size (100 - 200 %) and high contrast (thicker bars), as on the flat screen.
+            float size = Settings.ReticleSizePercent * 0.01f;
+            marker.localScale = new Vector3(size, size, 1f);
+            float width = Settings.ReticleHighContrast ? BarWidth * 1.75f : BarWidth;
+            foreach (var (bar, horizontal) in bars)
+                bar.localScale = new Vector3(horizontal ? BarLength : width, horizontal ? width : BarLength, 0.002f);
+            var color = ReticleColor(Settings.ReticleColor, Settings.ReticleHighContrast);
+            material.SetColor("_BaseColor", color); state.color = color;
             var radar = level.Radar;
             var nav = level.Navigation;
             if (radar != null && radar.Locked != null) state.text = "LOCKED";
@@ -70,6 +78,13 @@ namespace GoF2Remake.Vr
                 state.text = "TRAVEL: " + nav.AutopilotTarget.name;
             else if (radar == null || !radar.HasScanner) state.text = "SCANNER OFF";
             else state.text = "NO TARGET IN CONE";
+        }
+
+        public static Color ReticleColor(int color, bool contrast)
+        {
+            Color result = color == 1 ? Color.white : color == 2 ? Color.yellow : color == 3 ? Color.cyan : color == 4 ? Color.green : color == 5 ? Color.red : new Color(0.25f, 0.95f, 1f);
+            result.a = contrast ? 1f : 0.95f;
+            return result;
         }
 
         /// <summary>A testable point on the ship's forward axis, independent of the player's head pose.</summary>

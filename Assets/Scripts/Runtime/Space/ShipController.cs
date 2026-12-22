@@ -288,8 +288,8 @@ namespace GoF2Remake.Flight
         {
             var mouse = Mouse.current;
             ViewAimActive = false;
+            if (EyeAimStyle && !steeringLocked && Data.VrFlags.GazeTracked) return ReadAimDirection(Data.VrFlags.GazeRay.direction, Camera.main);
             if (!mouseSteering || mouse == null) { MouseOffset = Vector2.zero; MouseInDeadzone = true; viewAimValid = false; return Vector2.zero; }
-            if (EyeAimStyle && !steeringLocked) return ReadAimDirection(Data.VrFlags.GazeRay.direction, Camera.main);
             if (MouseAimStyle && !steeringLocked) return ReadMouseAim(mouse);
             if (Model.FreeFlight) return ReadVirtualStick(mouse);
             // View aim: the ship's flight, and the turret view (steering locked: the mouse moves the aim, PlayerTurret turns
@@ -386,9 +386,10 @@ namespace GoF2Remake.Flight
         {
             ViewAimDirection = direction.sqrMagnitude > 1e-6f ? direction.normalized : transform.forward;
             ViewAimActive = true;
-            if (Model.FreeFlight) return Model.AimInputForDirection(transform.rotation, ViewAimDirection);
             var to = ViewAimPoint(cam, ChaseCamera.AimOrigin(transform)) - ChaseCamera.AimOrigin(transform);
-            var off = ViewAim.Offset(transform.rotation, to.sqrMagnitude > 1e-6f ? to.normalized : ViewAimDirection);
+            var aimPoint = to.sqrMagnitude > 1e-6f ? to.normalized : ViewAimDirection;
+            if (Model.FreeFlight) return Model.AimInputForDirection(transform.rotation, aimPoint);
+            var off = ViewAim.Offset(transform.rotation, aimPoint);
             return new Vector2(ViewAim.Axis(off.x, Model.TopTurnDegPerMs(false), Model.TurnRampDegPerMs2(false)),
                                ViewAim.Axis(off.y, Model.TopTurnDegPerMs(true), Model.TurnRampDegPerMs2(true)));
         }

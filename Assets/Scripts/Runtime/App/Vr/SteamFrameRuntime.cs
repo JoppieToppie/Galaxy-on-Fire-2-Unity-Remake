@@ -89,8 +89,8 @@ namespace GoF2Remake.Vr
 
         public static int SettingsRefreshRateIndex
         {
-            get => PlayerPrefs.GetInt("steamFrameRefreshRate", -1);
-            set => PlayerPrefs.SetInt("steamFrameRefreshRate", value);
+            get => Data.Settings.FrameRefreshRateIndex;
+            set => Data.Settings.FrameRefreshRateIndex = value;
         }
 
         public static void ApplyPacing()

@@ -489,6 +489,7 @@ namespace GoF2Remake.UI
                 if (before != d.getIndex()) confirm.Add((row, before));
             }
             Settings.ApplyStaged();
+            Vr.SteamFrameRuntime.ApplyRefreshRate();
             foreach (var (row, before) in confirm) SettingsConfirm.Changed(row, before);
         }
 

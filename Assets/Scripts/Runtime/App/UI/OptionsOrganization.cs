@@ -183,7 +183,7 @@ namespace GoF2Remake.UI
                 (OptionSection.ControlsTouch, UnityEngine.Application.isMobilePlatform
                     ? new[] { "touchLeftHeight", "touchRightHeight", "floatingTouchStick", "touchOpacity", "haptics" }
                     : new[] { "touchLeftHeight", "touchRightHeight", "floatingTouchStick", "touchOpacity" }),
-                (OptionSection.ControlsVr, new[] { "vrGrabControls", "vrStickDeadzone", "vrStickExponent", "vrStickSeparateYawRoll", "vrCockpitHorizon", "vrAimReticle" }),
+                (OptionSection.ControlsVr, new[] { "vrGrabControls", "vrStickDeadzone", "vrStickExponent", "vrStickSeparateYawRoll", "vrCockpitHorizon", "vrAimReticle", "vrEyeTrackingStatus", "vrPointWith", "vrDwellTime", "vrTargetWithEyes", "vrAimWithEyes", "vrFoveation" }),
             }),
             (OptionPage.Accessibility, new string[0], new[]
             {

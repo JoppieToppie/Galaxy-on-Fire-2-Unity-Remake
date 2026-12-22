@@ -210,11 +210,15 @@ namespace GoF2Remake.UI
         /// <summary>Per frame: the tags follow the visitors' heads on screen.</summary>
         public void Update()
         {
+            bool wasRevealing = chatReveal.Running;
             chatReveal.Tick(Time.unscaledDeltaTime * 1000f);
             if (chat != null && choiceButtons.Count > 0)
             {
                 bool ready = !chatReveal.Running;
                 foreach (var button in choiceButtons) button.SetEnabled(ready);
+                // The reveal ended: the first answer, unless the player moved off the default (BACK) meanwhile.
+                if (wasRevealing && ready && (root.focusController?.focusedElement == null || root.focusController.focusedElement == chatClose))
+                    menu.Focus(choiceButtons[0]);
             }
             if (built && numbered != (InputMode.Current == InputKind.KeyboardMouse)) RefreshMarks();   // the numbers follow the input
             bool on = Active;

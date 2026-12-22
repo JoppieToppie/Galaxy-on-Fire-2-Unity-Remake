@@ -84,10 +84,11 @@ namespace GoF2Remake.UI
             var fxLights = Toggle("fxLights", OptionPage.Graphics, () => X("fxLights", "Shot and explosion lights"), () => Settings.FxLights, v => Settings.FxLights = v);
             fxLights.description = () => X("fxLightsHelp", "Shots, missiles and explosions light up the ships and stations near them, the eight nearest at a time. Costs some performance.");
             list.Add(fxLights);
-            list.Add(Choice("detailDistance", OptionPage.Graphics, () => X("detailDistance", "Detail distance"), true,
+            var detailDistance = Choice("detailDistance", OptionPage.Graphics, () => X("detailDistance", "Detail distance"), true,
                 () => new[] { Localization.Get(507), Localization.Get(508), Localization.Get(509), X("presetUltra", "Ultra") },
                 () => Settings.DetailDistance, i => Settings.DetailDistance = i,
-                () => X("detailDistanceHelp", "How far away ships, stations and asteroids keep their full detail before simpler models take over.")));
+                () => X("detailDistanceHelp", "How far away ships, stations and asteroids keep their full detail before simpler models take over."));
+            list.Add(detailDistance);
             // DLSS / FSR 2+ pick their own render resolution (the Upscaler quality below): no render scale while one is on.
             // MetalFX keeps the render scale (its input resolution; URP clamps it into MetalFX Temporal's supported range).
             bool DlssOrFsrOn() => Bootstrap.ActiveUpscaler == Settings.UpscalerDlss || Bootstrap.ActiveUpscaler == Settings.UpscalerFsrTemporal
@@ -258,6 +259,7 @@ namespace GoF2Remake.UI
                 () => Settings.Sharpening, v => Settings.Sharpening = v, v => v <= 0.005f ? X("off", "Off") : Percent(v));
             sharpening.fromShown = v => v / 100f;
             sharpening.description = () => X("sharpeningHelp", "Sharpens the finished picture with AMD's Contrast Adaptive Sharpening, on any graphics card. Edges get crisper without halos. Not with HDR.");
+            sharpening.visible = () => !Vr.SteamFrameRuntime.IsBuild;
             list.Add(sharpening);
             var vibrance = Toggle("dynamicVibrance", OptionPage.Graphics, () => "RTX Dynamic Vibrance", () => Settings.DynamicVibrance, v => Settings.DynamicVibrance = v);
             vibrance.description = () => FrameGeneration.PictureHelp(X("dynamicVibranceHelp", "NVIDIA's AI filter for more vivid colours, without crushing the details the way plain saturation does. GeForce RTX cards."));
@@ -318,10 +320,11 @@ namespace GoF2Remake.UI
                     _ => X("postAaSmaa", "SMAA: smooths every edge of the finished image, sharper than FXAA. Stations use temporal AA where they can."),
                 }));
             // Remake: the textures' mipmap levels skipped on loading (Settings.TextureQuality); less memory on phones.
-            list.Add(Choice("textureQuality", OptionPage.Graphics, () => X("textureQuality", "Texture quality"), true,
+            var textureQuality = Choice("textureQuality", OptionPage.Graphics, () => X("textureQuality", "Texture quality"), true,
                 () => new[] { X("textureFull", "Full"), X("textureHalf", "Half"), X("textureQuarter", "Quarter") },
                 () => Settings.TextureQuality, i => Settings.TextureQuality = i,
-                () => X("textureQualityHelp", "Half and Quarter load smaller textures: less memory and faster on phones, a little blurrier up close.")));
+                () => X("textureQualityHelp", "Half and Quarter load smaller textures: less memory and faster on phones, a little blurrier up close."));
+            list.Add(textureQuality);
             list.Add(Choice("textureFiltering", OptionPage.Graphics, () => X("textureFiltering", "Texture filtering"), true,
                 () => new[] { X("filterBilinear", "Bilinear"), X("filterAnisotropic", "Anisotropic"), X("filterForced", "Forced"), X("filterForced16", "Forced 16×") },
                 () => Settings.TextureFiltering, i => Settings.TextureFiltering = i,
@@ -400,14 +403,17 @@ namespace GoF2Remake.UI
             }
             // Remake: the remake's bloom (the HDR glow of lights and effects), the original's (every bright pixel, ClassicBloomPass)
             // or both (#45).
-            list.Add(Choice("bloom", OptionPage.Graphics, () => X("bloom", "Bloom"), true,
+            var bloom = Choice("bloom", OptionPage.Graphics, () => X("bloom", "Bloom"), true,
                 () => new[] { X("off", "Off"), X("bloomRemake", "Remake"), X("bloomOriginal", "Original"), X("bloomBoth", "Both") },
-                () => Mathf.Clamp(Settings.BloomStyle, 0, 3), i => Settings.BloomStyle = i));
+                () => Mathf.Clamp(Settings.BloomStyle, 0, 3), i => Settings.BloomStyle = i);
+            bloom.visible = () => !Vr.SteamFrameRuntime.IsBuild;
+            list.Add(bloom);
             // Remake (a player's wish, 2026-10-18): the remake bloom's strength, shown with Remake and Both.
             var bloomStrength = Slider("bloomStrength", OptionPage.Graphics, () => X("bloomStrength", "Bloom strength"), 0.25f, 2f,
                 () => Settings.BloomStrength, v => Settings.BloomStrength = v, Percent);
             bloomStrength.description = () => X("bloomStrengthHelp", "How strong the Remake glow is. The Original glow stays as it is.");
             bloomStrength.enabled = () => Settings.Bloom;
+            bloomStrength.visible = () => !Vr.SteamFrameRuntime.IsBuild;
             list.Add(bloomStrength);
             // Remake (players' request 2026-11): motion blur by shutter angle and its samples (Settings.ShutterAngle,
             // Bootstrap.ApplyPostProcessing). Steps of 15 deg.

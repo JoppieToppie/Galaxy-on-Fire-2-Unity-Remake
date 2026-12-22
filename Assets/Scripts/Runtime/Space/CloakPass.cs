@@ -165,17 +165,24 @@ namespace GoF2Remake.Visuals
             depthAll.SetShaderPassName(1, DepthOnlyTag);
             depthAll.SetShaderPassName(2, DepthAllTag);
             var depthList = renderGraph.CreateRendererList(new RendererListParams(rendering.cullResults, depthAll, new FilteringSettings(RenderQueueRange.all)));
+            // Depth only, with no colour target bound: some shaders' DepthOnly passes write colour (EmissiveCube's and
+            // Hull's ColorMask R), which would overwrite the scene's red channel before the copy below.
+            using (var depthBuilder = renderGraph.AddRasterRenderPass<PassData>("GoF2 Blaze Depth", out var depthData))
+            {
+                depthData.list = depthList;
+                depthBuilder.UseRendererList(depthList);
+                depthBuilder.AllowPassCulling(false);
+                depthBuilder.SetRenderAttachmentDepth(resources.activeDepthTexture, AccessFlags.ReadWrite);
+                depthBuilder.SetRenderFunc((PassData d, RasterGraphContext ctx) => ctx.cmd.DrawRendererList(d.list));
+            }
             using (var lightsBuilder = renderGraph.AddRasterRenderPass<PassData>("GoF2 Cloak Lights", out var lightsData))
             {
-                lightsData.list = depthList;
                 lightsData.cullingMask = camera.camera.cullingMask;
-                lightsBuilder.UseRendererList(depthList);
                 lightsBuilder.AllowPassCulling(false);
                 lightsBuilder.SetRenderAttachment(resources.activeColorTexture, 0);
                 lightsBuilder.SetRenderAttachmentDepth(resources.activeDepthTexture, AccessFlags.ReadWrite);
                 lightsBuilder.SetRenderFunc((PassData d, RasterGraphContext ctx) =>
                 {
-                    ctx.cmd.DrawRendererList(d.list);
                     var cmd = ctx.cmd;
                     foreach (var glow in afterHull.Values)
                         glow?.ForEachDeferred(r =>

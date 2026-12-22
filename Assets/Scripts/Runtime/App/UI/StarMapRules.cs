@@ -573,7 +573,7 @@ namespace GoF2Remake.UI
                 if (vel.magnitude <= 3f) vel = Vector2.zero;
                 if (selected >= 0)
                 {
-                    if (centred == selected) TryZoomIn();
+                    if (!dragged && centred == selected) TryZoomIn();
                     else { autoCentre = true; centred = -1; }
                 }
             }
@@ -585,7 +585,7 @@ namespace GoF2Remake.UI
                 if (pressedPlanet < 0) { if (!dragged) selectedPlanet = frontPlanet = -1; }
                 else if (selectedPlanet >= 0)
                 {
-                    if (selectedPlanet == frontPlanet) Confirm(selectedPlanet);
+                    if (!dragged && selectedPlanet == frontPlanet) Confirm(selectedPlanet);
                     else { Play(assets.planetRelease); autoRotate = true; }
                 }
             }

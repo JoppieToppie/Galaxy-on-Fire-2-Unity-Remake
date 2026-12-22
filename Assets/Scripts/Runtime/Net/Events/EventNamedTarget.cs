@@ -29,6 +29,24 @@ namespace GoF2Remake.Events
 
         public bool WasSeen(string name) => seen.Contains(name ?? "");
 
+        /// <summary>The living targets 'group' names: the name itself or its numbered members ("Blue Wing 1", as
+        /// EventCutscene.Numbered matches them).</summary>
+        public int MatchingAlive(string group)
+        {
+            int count = 0;
+            foreach (var name in seen)
+                if ((name.Equals(group ?? "", StringComparison.OrdinalIgnoreCase) || EventCutscene.Numbered(name, group ?? "")) && IsAlive(name))
+                    count++;
+            return count;
+        }
+        /// <summary>Whether 'group' or a numbered member of it was seen.</summary>
+        public bool SeenMatching(string group)
+        {
+            foreach (var name in seen)
+                if (name.Equals(group ?? "", StringComparison.OrdinalIgnoreCase) || EventCutscene.Numbered(name, group ?? "")) return true;
+            return false;
+        }
+
         public bool AllDestroyed(IEnumerable<string> names)
         {
             foreach (string name in names)

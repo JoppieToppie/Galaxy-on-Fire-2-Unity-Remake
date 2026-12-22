@@ -38,7 +38,6 @@ namespace GoF2Remake.Vr
         RenderTexture hudTexture;
         GameObject horizonLine;
         TextMesh grabHint;
-        Material grabHintMaterial;
         float grabHintUntil;
 
         public void Init(VrRig owner, VrPanels screenPanels)
@@ -71,11 +70,7 @@ namespace GoF2Remake.Vr
             grabHint.fontSize = 32;
             grabHint.characterSize = 0.005f;
             grabHint.text = "GRIP THE STICK AND THROTTLE\nOptions > Controls > VR flight";
-            grabHintMaterial = new Material(glass) { name = "VR grab hint" };
-            grabHintMaterial.SetColor("_BaseColor", new Color(0.25f, 0.95f, 1f, 0.95f));
-            grabHint.GetComponent<MeshRenderer>().sharedMaterial = grabHintMaterial;
-            grabHintUntil = Time.unscaledTime + 8f;
-            Settings.VrGrabHintShown = true;
+            grabHint.color = new Color(0.25f, 0.95f, 1f, 0.95f);
         }
 
         void BuildHorizonLine()
@@ -192,7 +187,11 @@ namespace GoF2Remake.Vr
         {
             HidePlayerHull();
             if (horizonLine != null) horizonLine.SetActive(Settings.VrCockpitHorizon);
-            if (grabHint != null) grabHint.gameObject.SetActive(Time.unscaledTime < grabHintUntil);
+            if (grabHint != null)
+            {
+                if (grabHintUntil == 0f) { grabHintUntil = Time.unscaledTime + 8f; Settings.VrGrabHintShown = true; }
+                grabHint.gameObject.SetActive(Time.unscaledTime < grabHintUntil);
+            }
             // The flight HUD's texture: the displays show their regions, the canopy only the middle.
             if (hudPanel == null)
             {
@@ -248,7 +247,6 @@ namespace GoF2Remake.Vr
         {
             if (frame != null) Destroy(frame);
             if (glass != null) Destroy(glass);
-            if (grabHintMaterial != null) Destroy(grabHintMaterial);
             foreach (var (m, _) in displays) if (m != null) Destroy(m);
         }
     }

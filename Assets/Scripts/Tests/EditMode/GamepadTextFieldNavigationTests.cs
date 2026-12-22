@@ -16,8 +16,10 @@ namespace GoF2Remake.Tests
             StringAssert.Contains("searchField.focusable = true", source);
 
             string navigation = File.ReadAllText(Path.Combine(Application.dataPath, "Scripts/Runtime/App/UI/MainMenuNavigation.cs"));
-            StringAssert.Contains("&& !(v is TextField)", navigation);
-            StringAssert.DoesNotContain("element is TextField", navigation);
+            // The store's own field is kept out (above); the main menu's fields (multiplayer address, identity link code)
+            // stay reachable by controller (CodeRabbit, PR 31).
+            StringAssert.DoesNotContain("&& !(v is TextField)", navigation);
+            StringAssert.Contains("element is Button || element is Toggle || element is TextField", navigation);
         }
     }
 }

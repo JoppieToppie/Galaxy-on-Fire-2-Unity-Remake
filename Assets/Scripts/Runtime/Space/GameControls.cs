@@ -187,8 +187,7 @@ namespace GoF2Remake.Flight
             ThrottleLever.expectedControlType = "Axis";
             {
                 var row = new ControlRow { id = "throttleLever", label = () => X("ctlThrottleLever", "Throttle lever (axis)"), action = ThrottleLever, padType = "Axis" };
-                row.slots[2] = new[] { Add(ThrottleLever, null, PadGroup) };
-                ThrottleLever.AddBinding("<Joystick>/throttle", groups: PadGroup);
+                row.slots[2] = new[] { Add(ThrottleLever, "<Joystick>/throttle", PadGroup) };
                 rows.Add(row);
             }
             // All stock gamepad buttons are in use. Actions offers subsystem selection without a direct binding.

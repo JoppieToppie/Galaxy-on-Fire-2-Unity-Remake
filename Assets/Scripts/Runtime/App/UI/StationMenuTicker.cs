@@ -243,16 +243,16 @@ namespace GoF2Remake.UI
             // remake (Settings.ShowPlayerLevel): the line and the notice can be hidden; the level is still followed
             // The cargo plate gates launch and remains useful at every size; the level/XP line is optional and is
             // removed from the compact station header before it can compete with the cargo text.
-            bool show = Settings.ShowPlayerLevel && !root.ClassListContains("layout-compact");
-            string line = show ? PlayerLevel.Line() : "";
-            var display = show ? DisplayStyle.Flex : DisplayStyle.None;
+            bool showHeader = Settings.ShowPlayerLevel && !root.ClassListContains("layout-compact");
+            string line = showHeader ? PlayerLevel.Line() : "";
+            var display = showHeader ? DisplayStyle.Flex : DisplayStyle.None;
             if (fundsLevel != null && (line != shownLevel || fundsLevel.resolvedStyle.display != display))
             {
                 shownLevel = line;
                 fundsLevel.text = line;
                 fundsLevel.style.display = display;
             }
-            if (PlayerLevel.LevelUp() is string up && show) ShowToast(up);
+            if (PlayerLevel.LevelUp() is string up && Settings.ShowPlayerLevel) ShowToast(up);
             // Remake multiplayer: the career's rank-up and the world's banner.
             if (Career.RankUp() is string rank) ShowToast(rank);
             worldBanner?.Tick();

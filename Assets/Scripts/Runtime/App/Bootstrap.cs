@@ -25,7 +25,8 @@ namespace GoF2Remake
     {
         // The project's own values, the "default" of the render scale / MSAA options and the base of the LOD bias.
         static AnisotropicFiltering defaultAniso = AnisotropicFiltering.Enable;
-        static float defaultRenderScale = 1f, defaultLodBias = 1f, defaultDeadzone = Settings.DefaultDeadzone;
+        static float defaultRenderScale = 1f, defaultLodBias = 1f, defaultDeadzone = Settings.DefaultDeadzone, defaultShadowDistance;
+        static int defaultParticleRaycastBudget;
         static int defaultMsaa = 1, defaultMipLimit;
 #if !ENABLE_UPSCALER_FRAMEWORK
         static UpscalingFilterSelection defaultUpscaling = UpscalingFilterSelection.Auto;
@@ -63,6 +64,8 @@ namespace GoF2Remake
             defaultLodBias = QualitySettings.lodBias;
             defaultAniso = QualitySettings.anisotropicFiltering;
             defaultMipLimit = QualitySettings.globalTextureMipmapLimit;
+            defaultShadowDistance = QualitySettings.shadowDistance;
+            defaultParticleRaycastBudget = QualitySettings.particleRaycastBudget;
             Vr.SteamFrameRuntime.ApplyPacing();
             defaultDeadzone = InputSystem.settings.defaultDeadzoneMin;
 
@@ -118,6 +121,8 @@ namespace GoF2Remake
                 RenderPipelineManager.endCameraRendering -= UpscalerFramework.FlushContexts;
                 QualitySettings.vSyncCount = editorVSync;
                 QualitySettings.lodBias = defaultLodBias;
+                QualitySettings.shadowDistance = defaultShadowDistance;
+                QualitySettings.particleRaycastBudget = defaultParticleRaycastBudget;
                 QualitySettings.anisotropicFiltering = defaultAniso;
                 Texture.SetGlobalAnisotropicFilteringLimits(-1, -1);
                 QualitySettings.globalTextureMipmapLimit = defaultMipLimit;
@@ -165,7 +170,7 @@ namespace GoF2Remake
             ApplyVolume();
             if (urp != null) urp.renderScale = AppliedRenderScale(PickedRenderScale, Android, IsTemporal(ActiveUpscaler));
             ApplyUpscaling();
-            QualitySettings.lodBias = Vr.SteamFrameRuntime.IsBuild ? Vr.SteamFrameRuntime.LodBias : defaultLodBias * Settings.DetailDistanceFactor;
+            QualitySettings.lodBias = Vr.SteamFrameRuntime.IsBuild ? Vr.SteamFrameRuntime.LodBias * Settings.DetailDistanceFactor : defaultLodBias * Settings.DetailDistanceFactor;
             if (Vr.SteamFrameRuntime.IsBuild)
             {
                 QualitySettings.shadowDistance = Vr.SteamFrameRuntime.ShadowDistance;
@@ -173,8 +178,8 @@ namespace GoF2Remake
             }
             ApplyTextureFiltering();
             // Texture quality: the mipmap levels skipped (a change reloads the textures: only when it changes).
-            if (QualitySettings.globalTextureMipmapLimit != (Vr.SteamFrameRuntime.IsBuild ? Vr.SteamFrameRuntime.TextureMipmapLimit : Settings.TextureQuality))
-                QualitySettings.globalTextureMipmapLimit = Vr.SteamFrameRuntime.IsBuild ? Vr.SteamFrameRuntime.TextureMipmapLimit : Settings.TextureQuality;
+            int mipLimit = Settings.TextureQuality;
+            if (QualitySettings.globalTextureMipmapLimit != mipLimit) QualitySettings.globalTextureMipmapLimit = mipLimit;
             if (!Mathf.Approximately(InputSystem.settings.defaultDeadzoneMin, Settings.StickDeadzone))
                 InputSystem.settings.defaultDeadzoneMin = Settings.StickDeadzone;
             ApplyFog();

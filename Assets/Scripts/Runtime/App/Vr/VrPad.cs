@@ -50,14 +50,7 @@ namespace GoF2Remake.Vr
         /// <summary>The VR comfort-filtered flight stick, before it is copied to the virtual gamepad.</summary>
         public static Vector2 FlightStick => Comfort(lStick != null ? lStick.ReadValue<Vector2>() : Vector2.zero);
         /// <summary>The optional VR roll axis: right-stick horizontal, with the same comfort filter.</summary>
-        public static float FlightRoll
-        {
-            get
-            {
-                Data.VrFlags.FlightRoll = Settings.VrStickSeparateYawRoll ? Comfort(rStick != null ? rStick.ReadValue<Vector2>() : Vector2.zero).x : 0f;
-                return Data.VrFlags.FlightRoll;
-            }
-        }
+        public static float FlightRoll => Data.VrFlags.FlightRoll;
         /// <summary>The physical mouse, excluding the virtual pointer used by the VR controller.</summary>
         public static Mouse PhysicalMouse
         {
@@ -136,6 +129,7 @@ namespace GoF2Remake.Vr
         static void Feed()
         {
             if (pad == null || map == null) return;
+            Data.VrFlags.FlightRoll = Settings.VrStickSeparateYawRoll && rStick != null ? Comfort(rStick.ReadValue<Vector2>()).x : 0f;
             var s = new GamepadState
             {
                 leftStick = FlightStick,

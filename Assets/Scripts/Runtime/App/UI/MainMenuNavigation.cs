@@ -26,7 +26,7 @@ namespace GoF2Remake.UI
             {
                 var current = root.focusController?.focusedElement as VisualElement;
                 if (TextFieldKeys.IsTyping(e, current)) { Swallow(e); return; }
-                var choices = Focusables(identityOverlay).FindAll(element => element is Button || element is Toggle);
+                var choices = Focusables(identityOverlay).FindAll(element => element is Button || element is Toggle || element is TextField);
                 if (choices.Count > 0)
                 {
                     int dx = e.direction == NavigationMoveEvent.Direction.Left ? -1 : e.direction == NavigationMoveEvent.Direction.Right ? 1 : 0;
@@ -249,7 +249,6 @@ namespace GoF2Remake.UI
             var list = new List<VisualElement>();
             var stop = scopeShown ? scope : scope.parent;
             scope.Query<VisualElement>().Where(v => v.focusable && v.canGrabFocus && v.enabledInHierarchy && (v == scope || v.resolvedStyle.display != DisplayStyle.None)
-                                                     && !(v is TextField)
                                                      && !(v.parent is BaseField<float>) && !(v.parent is BaseField<int>) && !(v.parent is Toggle)
                                                      && !InsideTextField(v) && IsShown(v, stop))
                 .ForEach(list.Add);

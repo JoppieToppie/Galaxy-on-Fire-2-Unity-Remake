@@ -410,6 +410,16 @@ namespace GoF2Remake.Multiplayer
             spec = null;
             for (int colon = page.IndexOf(':'); colon > 0; colon = page.IndexOf(':', colon + 1))
             {
+                // A colon right before a word is a mod character key's ("frontier_systems:vega"): the mod id alone mustn't
+                // be taken as a speaker (ResolveSpeaker's underscore alias fallback would) when the whole key names one.
+                if (colon + 1 < page.Length && !char.IsWhiteSpace(page[colon + 1]))
+                {
+                    int next = page.IndexOf(':', colon + 1);
+                    string key = next > 0 ? page.Substring(0, next).Trim() : "";
+                    int asAt = key.IndexOf(" as ", StringComparison.OrdinalIgnoreCase);
+                    if (asAt > 0) key = key.Substring(0, asAt).Trim();
+                    if (key.Length > 0 && Modding.ModCharacters.Find(key) != null) continue;
+                }
                 spec = ResolveSpeaker(page.Substring(0, colon).Trim(), faces);
                 if (spec != null) return colon;
             }

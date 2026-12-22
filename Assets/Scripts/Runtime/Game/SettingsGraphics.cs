@@ -286,6 +286,7 @@ namespace GoF2Remake.Data
             // post anti-aliasing alone shimmers differently in each eye). Defaults only: the Graphics options change them.
             if (key == "renderScale") return FrameRenderScale;
             if (key == "msaa") return FrameMsaa;
+            if (key == "textureQuality") return 1f;
 #endif
             return AndroidDefaults ? PresetValue(PresetLow, key) : IosDefaults ? PresetValue(PresetMedium, key) : other;
         }

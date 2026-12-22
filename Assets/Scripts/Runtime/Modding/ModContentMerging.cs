@@ -98,7 +98,7 @@ namespace GoF2Remake.Modding
                     {
                         // Content is isolated by entry: a malformed item must not unwind the
                         // database merge and hide every mod after it in the load order.
-                        Report(mod, $"{d.where}: skipped after an error: {e.Message}");
+                        Report(mod, $"{d.where}: stopped after an error, earlier fields were kept: {e.Message}");
                         if (!(e is ModJsonException)) Debug.LogWarning($"Mods: {mod.Id}: {d.where}: {e.Message}");
                     }
                 }

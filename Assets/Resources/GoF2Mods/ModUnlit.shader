@@ -140,15 +140,36 @@ Shader "GoF2/ModUnlit"
             #pragma fragment BlazeDepthFragment
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
-            struct BlazeDepthAttributes { float4 positionOS : POSITION; };
-            struct BlazeDepthVaryings { float4 positionCS : SV_POSITION; };
+            // The forward pass's material block, unchanged (the SRP Batcher needs it identical in every pass).
+            TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
+            CBUFFER_START(UnityPerMaterial)
+                float4 _MainTex_ST;
+                half4 _Color, _Color1, _Color2, _RimColor;
+                float _UseVertexColor, _Colorize, _ColorizeVertex, _ColorizeMode, _ColorizeMul, _Alpha, _Fade;
+                float4 _Rim, _Scroll, _Flow, _FlowSpeed, _AngleBlend;
+                float _SrcBlend, _DstBlend, _BlendOp, _ZWrite, _Cull;
+            CBUFFER_END
+
+            struct BlazeDepthAttributes { float4 positionOS : POSITION; float2 uv : TEXCOORD0; half4 color : COLOR; };
+            struct BlazeDepthVaryings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; half4 color : COLOR; };
             BlazeDepthVaryings BlazeDepthVertex(BlazeDepthAttributes i)
             {
                 BlazeDepthVaryings o;
                 o.positionCS = TransformObjectToHClip(i.positionOS.xyz);
+                o.uv = TRANSFORM_TEX(i.uv, _MainTex) + _Scroll.xy * _Time.y;
+                o.color = i.color;
                 return o;
             }
-            half4 BlazeDepthFragment(BlazeDepthVaryings i) : SV_TARGET { return 0; }
+            // Only the parts the forward pass draws mostly opaque write depth: the texture's, the colour's, the vertex
+            // colour's alpha, _Alpha and _Fade as there (not the flow map or angle blend); a see-through part of a mod
+            // mesh doesn't hide the blaze behind its whole outline.
+            half4 BlazeDepthFragment(BlazeDepthVaryings i) : SV_TARGET
+            {
+                half a = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv).a * _Color.a * _Alpha * _Fade;
+                if (_UseVertexColor > 0.5) a *= i.color.a;
+                clip(a - 0.5h);
+                return 0;
+            }
             ENDHLSL
         }
     }

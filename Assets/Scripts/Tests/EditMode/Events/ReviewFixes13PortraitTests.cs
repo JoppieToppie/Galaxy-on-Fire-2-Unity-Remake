@@ -40,7 +40,8 @@ namespace GoF2Remake.Tests
             {
                 Assert.IsNotNull(parsed.face, speaker);
                 Assert.AreEqual(5, parsed.face.Length, speaker);
-                Assert.That(parsed.face[0], Is.InRange(0, 3), speaker + ": valid portrait body");
+                // The race sets 0 - 3, or Career.MakeFace's female Terran set 10.
+                Assert.That(parsed.face[0], Is.InRange(0, 3).Or.EqualTo(10), speaker + ": valid portrait body");
             }
             else if (parsed.id >= 0)
                 Assert.Greater(StoryTable.PortraitLayers(parsed.id).Count, 0, speaker + ": story portrait");
@@ -61,7 +62,7 @@ namespace GoF2Remake.Tests
             foreach (string name in BaseContentSource.Missions)
             {
                 string text = source.ReadText("events/" + name + ".gof2mission");
-                foreach (string speaker in Speakers(JObject.Parse(text))) AssertPortrait(name + ": " + speaker);
+                foreach (string speaker in Speakers(JObject.Parse(text))) AssertPortrait(speaker);
             }
         }
     }
