@@ -1,0 +1,17 @@
+# CodeRabbit: review each new pull request once automatically; pushes to an open
+# pull request are not re-reviewed unless someone comments "@coderabbitai review".
+# Reviews are billed per 50 files, so generated, binary and vendored files are left out.
+reviews:
+  auto_review:
+    enabled: true
+    auto_incremental_review: false
+    drafts: false
+  path_filters:
+    - "!Packages/com.unity.xr.openxr/**"
+    - "!Packages/packages-lock.json"
+    - "!**/*.meta"
+    - "!docs/i18n/**"
+    - "!**/*.bytes"
+    - "!Assets/Settings/Build Profiles/**"
+    - "!ProjectSettings/**"
+    - "!Library/**"
